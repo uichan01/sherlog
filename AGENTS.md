@@ -1,8 +1,19 @@
-# Sherlog 프로젝트 개발 지침
+# SHERLOG 프로젝트 개발 지침
 
 ## 필수 문서
 
 개발을 시작하기 전에 반드시 `docs/PROJECT_SPEC.md`를 읽고 프로젝트의 목적, 기능 범위, 데이터 흐름, 담당자 구분을 확인한다.
+
+코드나 문서를 변경하기 전에는 `docs/BRANCH_STRATEGY.md`도 읽고 브랜치 역할과 Merge Request 흐름을 확인한다.
+
+## 브랜치 작업 원칙
+
+- `main`은 배포 브랜치, `dev`는 통합 개발 브랜치로 사용한다.
+- 일반 작업은 최신 `origin/dev`에서 `feat/<topic>` 브랜치를 생성해 진행한다.
+- `main`과 `dev`에는 직접 기능을 구현하거나 커밋하지 않는다.
+- `feat/*` Merge Request의 Target은 항상 `dev`로 설정한다.
+- `dev`에서 `main`으로의 병합은 사용자가 배포를 명시적으로 요청한 경우에만 진행한다.
+- 상세 명령과 예외 절차는 `docs/BRANCH_STRATEGY.md`를 따른다.
 
 ## 프로젝트 핵심 원칙
 
