@@ -92,8 +92,28 @@ Merge Request를 올리기 전에 확인합니다.
 - [ ] 디버그 파일과 민감 정보가 포함되지 않았는가
 - [ ] 관련 문서와 데이터 계약을 갱신했는가
 - [ ] Source가 `feat/*`, Target이 `dev`인가
+- [ ] `Delete source branch` 옵션을 활성화했는가
 
-리뷰 반영 후 Merge Request로 `dev`에 병합합니다. 병합된 기능 브랜치는 원격과 로컬에서 정리할 수 있습니다.
+리뷰 반영 후 Merge Request로 `dev`에 병합합니다.
+
+## 병합 후 기능 브랜치 삭제
+
+`feat/*` 브랜치는 `dev` 병합 완료를 확인한 직후 원격과 로컬에서 모두 삭제합니다. 이미 병합된 기능 브랜치를 장기간 유지하거나 재사용하지 않습니다.
+
+Merge Request를 생성할 때 GitLab의 `Delete source branch` 옵션을 활성화해 원격 브랜치가 병합과 함께 자동 삭제되도록 합니다. 자동 삭제되지 않았다면 다음 명령으로 정리합니다.
+
+```bash
+git push origin --delete feat/<topic>
+git switch dev
+git pull --ff-only origin dev
+git branch -d feat/<topic>
+git fetch --prune origin
+```
+
+- Merge Request의 상태가 `Merged`인지 확인하기 전에는 브랜치를 삭제하지 않습니다.
+- 로컬 브랜치는 `git branch -d`로만 삭제합니다. 병합되지 않은 커밋이 있다는 경고가 나오면 강제 삭제하지 말고 병합 상태를 다시 확인합니다.
+- 원격 브랜치가 GitLab에서 자동 삭제되었다면 `git push origin --delete`는 생략합니다.
+- 삭제한 기능 브랜치 이름을 새 작업에 재사용하지 않고, 새 `feat/<topic>` 브랜치를 최신 `dev`에서 다시 생성합니다.
 
 ## 배포 절차
 
@@ -130,6 +150,7 @@ Codex는 저장소에서 변경 작업을 시작할 때 다음 순서를 지킵�
 5. 사용자에게 커밋·푸시·Merge Request 권한이 확인된 범위에서만 외부 변경을 수행합니다.
 6. Merge Request의 기본 Target은 `dev`로 설정합니다.
 7. `dev → main` Merge Request는 사용자가 배포를 명시적으로 요청한 경우에만 생성합니다.
-8. 기존 미추적 파일과 다른 작업자의 변경을 임의로 포함하거나 삭제하지 않습니다.
+8. `feat/*`가 `dev`에 병합되면 병합 완료를 확인하고 해당 원격·로컬 브랜치를 삭제합니다.
+9. 기존 미추적 파일과 다른 작업자의 변경을 임의로 포함하거나 삭제하지 않습니다.
 
 사용자가 특정 브랜치나 흐름을 명시하면 그 지시가 이 문서보다 우선합니다.
