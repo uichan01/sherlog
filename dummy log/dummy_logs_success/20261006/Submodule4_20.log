@@ -1,0 +1,26 @@
+[2026/10/06 20:06:21.657][Module1] (  826-I-Func_code.cpp      ) [Submodule4] ===> Run FUNCTION3 mode.
+[2026/10/06 20:06:21.673][Module1] (  602-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 20:06:21.715][Module1] (  834-I-Func_code.cpp      ) submodule4 temp : 250.9
+[2026/10/06 20:06:21.717][Module1] (  326-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 20:06:21.718][Module1] (  877-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 20:06:21.757][Module1] (  458-I-Func_code.cpp      ) submodule3 pressure : 361.217 Torr
+[2026/10/06 20:06:21.760][Module1] (  431-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 20:06:21.761][Module1] (  599-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 20:06:21.854][Module1] (  565-I-Func_code.cpp      ) submodule4 volt : 102.9
+[2026/10/06 20:06:21.856][Module1] (  820-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 20:06:21.859][Module1] (  332-I-Func_code.cpp      ) Runtime is 39.161(sec)
+[2026/10/06 20:06:21.866][Module1] (  842-I-Func_code.cpp      ) [Submodule4] ===> End FUNCTION3 mode [SUCCESS]
+[2026/10/06 20:11:53.172][Module1] (  676-I-Func_code.cpp      ) [Submodule4] ===> Run FUNCTION112 mode.
+[2026/10/06 20:11:53.210][Module1] (  484-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 20:11:53.300][Module1] (  378-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 20:11:53.301][Module1] (  396-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 20:11:53.360][Module1] (  326-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 20:11:53.362][Module1] (  424-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 20:11:56.891][Module1] (  482-I-Func_code.cpp      ) ERROR : WaitSeconds Error
+[2026/10/06 20:11:56.910][Module1] (  208-I-Func_code.cpp      ) [Submodule4] ===> End FUNCTION112 mode [ABORTED]
+[2026/10/06 20:52:37.126][Module1] (  413-I-Func_code.cpp      ) [Submodule4] ===> Run FUNCTION3 mode.
+[2026/10/06 20:52:37.149][Module1] (  557-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 20:52:37.162][Module1] (  446-I-Func_code.cpp      ) submodule5 pressure : 117.829 Torr
+[2026/10/06 20:52:37.165][Module1] (  501-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 20:52:37.167][Module1] (  220-I-Func_code.cpp      ) Runtime is 26.336(sec)
+[2026/10/06 20:52:37.172][Module1] (  421-I-Func_code.cpp      ) [Submodule4] ===> End FUNCTION3 mode [SUCCESS]

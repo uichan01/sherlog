@@ -1,0 +1,29 @@
+[2026/10/06 23:18:18.683][Module1] (  476-I-Func_code.cpp      ) [Submodule8] ===> Run FUNCTION24 mode.
+[2026/10/06 23:18:18.709][Module1] (  775-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 23:18:18.724][Module1] (  960-I-Func_code.cpp      ) submodule4 volt : 59.3
+[2026/10/06 23:18:18.727][Module1] (  755-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 23:18:18.728][Module1] (  442-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 23:18:18.768][Module1] (  825-I-Func_code.cpp      ) wafer id : Wafer23
+[2026/10/06 23:18:18.769][Module1] (  478-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 23:18:18.772][Module1] (  660-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 23:18:18.799][Module1] (  685-I-Func_code.cpp      ) wafer id : Wafer03
+[2026/10/06 23:18:18.801][Module1] (  484-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 23:18:18.804][Module1] (  838-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 23:18:18.893][Module1] (  330-I-Func_code.cpp      ) submodule2 volt : 279.1
+[2026/10/06 23:18:18.896][Module1] (  462-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 23:18:18.897][Module1] (  227-I-Func_code.cpp      ) Runtime is 4.345(sec)
+[2026/10/06 23:18:18.905][Module1] (  506-I-Func_code.cpp      ) [Submodule8] ===> End FUNCTION24 mode [SUCCESS]
+[2026/10/06 23:49:23.525][Module1] (  562-I-Func_code.cpp      ) [Submodule8] ===> Run FUNCTION124 mode.
+[2026/10/06 23:49:23.565][Module1] (  608-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 23:49:23.655][Module1] (  375-I-Func_code.cpp      ) wafer id : Wafer16
+[2026/10/06 23:49:23.656][Module1] (  629-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 23:49:23.659][Module1] (  232-I-Func_code.cpp      ) Runtime is 6.676(sec)
+[2026/10/06 23:49:23.664][Module1] (  582-I-Func_code.cpp      ) [Submodule8] ===> End FUNCTION124 mode [SUCCESS]
+[2026/10/06 23:52:46.061][Module1] (  842-I-Func_code.cpp      ) [Submodule8] ===> Run FUNCTION122 arg1 arg2 mode.
+[2026/10/06 23:52:46.085][Module1] (  738-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 23:52:46.148][Module1] (  427-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 23:52:46.149][Module1] (  568-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 23:52:46.177][Module1] (  893-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 23:52:46.178][Module1] (  473-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 23:52:49.480][Module1] (  522-I-Func_code.cpp      ) ERROR : Timeout Error
+[2026/10/06 23:52:49.491][Module1] (  245-I-Func_code.cpp      ) [Submodule8] ===> End FUNCTION122 mode [ABORTED]

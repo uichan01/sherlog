@@ -1,0 +1,27 @@
+[2026/10/06 21:04:45.930][Module1] (  515-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION106 mode.
+[2026/10/06 21:04:45.932][Module1] (  365-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 21:04:45.993][Module1] (  898-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 21:04:45.996][Module1] (  512-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 21:04:46.013][Module1] (  420-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 21:04:46.014][Module1] (  484-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 21:04:46.357][Module1] (  668-I-Func_code.cpp      ) ERROR : Timeout Error
+[2026/10/06 21:04:46.372][Module1] (  919-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION106 mode [ABORTED]
+[2026/10/06 21:45:35.667][Module1] (  863-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION104 mode.
+[2026/10/06 21:45:35.695][Module1] (  556-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 21:45:37.411][Module1] (  302-I-Func_code.cpp      ) ERROR : Interlock Error
+[2026/10/06 21:45:37.420][Module1] (  502-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION104 mode [ABORTED]
+[2026/10/06 21:46:52.806][Module1] (  340-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION5 arg1 arg2 mode.
+[2026/10/06 21:46:52.848][Module1] (  321-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 21:46:52.863][Module1] (  319-I-Func_code.cpp      ) wafer id : Wafer20
+[2026/10/06 21:46:52.865][Module1] (  693-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 21:46:52.867][Module1] (  529-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 21:46:52.880][Module1] (  923-I-Func_code.cpp      ) submodule4 volt : 73.8
+[2026/10/06 21:46:52.882][Module1] (  568-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 21:46:52.885][Module1] (  328-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 21:46:52.909][Module1] (  994-I-Func_code.cpp      ) ...
+[2026/10/06 21:46:52.911][Module1] (  847-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 21:46:52.913][Module1] (  886-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 21:46:52.975][Module1] (  587-I-Func_code.cpp      ) submodule5 volt : 307.6
+[2026/10/06 21:46:52.978][Module1] (  580-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 21:46:52.979][Module1] (  397-I-Func_code.cpp      ) Runtime is 44.946(sec)
+[2026/10/06 21:46:52.988][Module1] (  350-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION5 mode [SUCCESS]

@@ -1,0 +1,10 @@
+[2026/10/07 03:37:50.400][Module1] (  431-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION5 arg1 arg2 mode.
+[2026/10/07 03:37:50.448][Module1] (  580-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 03:37:50.488][Module1] (  585-I-Func_code.cpp      ) recipe : TEST_RCP_02
+[2026/10/07 03:37:50.490][Module1] (  591-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 03:37:50.493][Module1] (  262-I-Func_code.cpp      ) Runtime is 23.995(sec)
+[2026/10/07 03:37:50.500][Module1] (  432-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION5 mode [SUCCESS]
+[2026/10/07 03:42:37.631][Module1] (  780-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION5 arg1 arg2 mode.
+[2026/10/07 03:42:37.678][Module1] (  454-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 03:42:47.678][Module1] (  569-I-Func_code.cpp      ) ERROR : Timeout occurred (10000ms) - subfunction1
+[2026/10/07 03:42:47.681][Module1] (  611-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION5 mode [ABORTED]

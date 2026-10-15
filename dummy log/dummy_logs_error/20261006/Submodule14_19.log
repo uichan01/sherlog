@@ -1,0 +1,29 @@
+[2026/10/06 19:05:57.102][Module1] (  703-I-Func_code.cpp      ) [Submodule14] ===> Run FUNCTION37 arg1 mode.
+[2026/10/06 19:05:57.125][Module1] (  443-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 19:05:57.163][Module1] (  974-I-Func_code.cpp      ) submodule3 volt : 257.8
+[2026/10/06 19:05:57.165][Module1] (  510-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 19:05:57.168][Module1] (  821-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 19:05:57.256][Module1] (  953-I-Func_code.cpp      ) wafer id : Wafer04
+[2026/10/06 19:05:57.259][Module1] (  372-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 19:05:57.262][Module1] (  669-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 19:05:57.276][Module1] (  317-I-Func_code.cpp      ) submodule2 volt : 154.7
+[2026/10/06 19:05:57.279][Module1] (  369-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 19:05:57.280][Module1] (  520-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 19:05:57.317][Module1] (  384-I-Func_code.cpp      ) wafer id : Wafer14
+[2026/10/06 19:05:57.320][Module1] (  849-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 19:05:57.323][Module1] (  271-I-Func_code.cpp      ) Runtime is 27.723(sec)
+[2026/10/06 19:05:57.325][Module1] (  713-I-Func_code.cpp      ) [Submodule14] ===> End FUNCTION37 mode [SUCCESS]
+[2026/10/06 19:08:19.997][Module1] (  375-I-Func_code.cpp      ) [Submodule14] ===> Run FUNCTION141 mode.
+[2026/10/06 19:08:20.036][Module1] (  752-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 19:08:20.059][Module1] (  818-I-Func_code.cpp      ) submodule1 pressure : 391.605 Torr
+[2026/10/06 19:08:20.061][Module1] (  438-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 19:08:20.064][Module1] (  207-I-Func_code.cpp      ) Runtime is 39.57(sec)
+[2026/10/06 19:08:20.067][Module1] (  382-I-Func_code.cpp      ) [Submodule14] ===> End FUNCTION141 mode [SUCCESS]
+[2026/10/06 19:41:39.755][Module1] (  788-I-Func_code.cpp      ) [Submodule14] ===> Run FUNCTION36 mode.
+[2026/10/06 19:41:39.776][Module1] (  828-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 19:41:39.813][Module1] (  712-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 19:41:39.815][Module1] (  366-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 19:41:39.828][Module1] (  813-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 19:41:39.829][Module1] (  573-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 19:41:40.816][Module1] (  276-I-Func_code.cpp      ) ERROR : Robot Position Error
+[2026/10/06 19:41:40.831][Module1] (  145-I-Func_code.cpp      ) [Submodule14] ===> End FUNCTION36 mode [ABORTED]

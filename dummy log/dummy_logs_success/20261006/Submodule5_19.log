@@ -1,0 +1,27 @@
+[2026/10/06 19:00:45.761][Module1] (  632-I-Func_code.cpp      ) [Submodule5] ===> Run FUNCTION4 arg1 arg2 arg3 mode.
+[2026/10/06 19:00:45.803][Module1] (  718-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 19:00:45.842][Module1] (  996-I-Func_code.cpp      ) submodule5 pressure : 321.907 Torr
+[2026/10/06 19:00:45.844][Module1] (  508-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 19:00:45.846][Module1] (  870-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 19:00:45.936][Module1] (  441-I-Func_code.cpp      ) wafer id : Wafer25
+[2026/10/06 19:00:45.939][Module1] (  421-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 19:00:45.942][Module1] (  400-I-Func_code.cpp      ) Runtime is 10.34(sec)
+[2026/10/06 19:00:45.945][Module1] (  636-I-Func_code.cpp      ) [Submodule5] ===> End FUNCTION4 mode [SUCCESS]
+[2026/10/06 19:47:27.775][Module1] (  161-I-Func_code.cpp      ) [Submodule5] ===> Run FUNCTION9 mode.
+[2026/10/06 19:47:27.807][Module1] (  455-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 19:47:27.832][Module1] (  437-I-Func_code.cpp      ) submodule5 pressure : 751.299 Torr
+[2026/10/06 19:47:27.834][Module1] (  625-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 19:47:27.837][Module1] (  833-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 19:47:27.855][Module1] (  510-I-Func_code.cpp      ) submodule3 temp : 267.7
+[2026/10/06 19:47:27.858][Module1] (  355-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 19:47:27.861][Module1] (  527-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 19:47:27.887][Module1] (  353-I-Func_code.cpp      ) submodule2 temp : 166.0
+[2026/10/06 19:47:27.890][Module1] (  444-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 19:47:27.891][Module1] (  244-I-Func_code.cpp      ) Runtime is 5.651(sec)
+[2026/10/06 19:47:27.901][Module1] (  179-I-Func_code.cpp      ) [Submodule5] ===> End FUNCTION9 mode [SUCCESS]
+[2026/10/06 19:50:44.632][Module1] (  576-I-Func_code.cpp      ) [Submodule5] ===> Run FUNCTION113 mode.
+[2026/10/06 19:50:44.633][Module1] (  577-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 19:50:44.695][Module1] (  401-I-Func_code.cpp      ) ...
+[2026/10/06 19:50:44.697][Module1] (  796-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 19:50:44.700][Module1] (  247-I-Func_code.cpp      ) Runtime is 23.921(sec)
+[2026/10/06 19:50:44.704][Module1] (  593-I-Func_code.cpp      ) [Submodule5] ===> End FUNCTION113 mode [SUCCESS]

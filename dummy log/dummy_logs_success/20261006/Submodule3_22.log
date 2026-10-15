@@ -1,0 +1,19 @@
+[2026/10/06 22:02:57.546][Module1] (  445-I-Func_code.cpp      ) [Submodule3] ===> Run FUNCTION109 arg1 mode.
+[2026/10/06 22:02:57.551][Module1] (  725-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 22:02:57.568][Module1] (  702-I-Func_code.cpp      ) submodule3 volt : 109.9
+[2026/10/06 22:02:57.570][Module1] (  765-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 22:02:57.572][Module1] (  682-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 22:02:57.588][Module1] (  746-I-Func_code.cpp      ) ...
+[2026/10/06 22:02:57.589][Module1] (  474-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 22:02:57.590][Module1] (  677-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 22:02:57.618][Module1] (  637-I-Func_code.cpp      ) submodule1 pressure : 84.212 Torr
+[2026/10/06 22:02:57.621][Module1] (  688-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 22:02:57.623][Module1] (  441-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 22:02:57.649][Module1] (  984-I-Func_code.cpp      ) wafer id : Wafer14
+[2026/10/06 22:02:57.650][Module1] (  834-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 22:02:57.653][Module1] (  322-I-Func_code.cpp      ) Runtime is 10.824(sec)
+[2026/10/06 22:02:57.661][Module1] (  454-I-Func_code.cpp      ) [Submodule3] ===> End FUNCTION109 mode [SUCCESS]
+[2026/10/06 22:11:17.473][Module1] (  553-I-Func_code.cpp      ) [Submodule3] ===> Run FUNCTION7 arg1 mode.
+[2026/10/06 22:11:17.509][Module1] (  395-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 22:11:19.745][Module1] (  270-I-Func_code.cpp      ) ERROR : WaitSeconds Error
+[2026/10/06 22:11:19.759][Module1] (  597-I-Func_code.cpp      ) [Submodule3] ===> End FUNCTION7 mode [ABORTED]

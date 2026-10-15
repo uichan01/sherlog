@@ -1,0 +1,14 @@
+[2026/10/06 19:55:00.000][Module1] (  734-I-Alarm_code.cpp     ) ALARM OCCURRED : [1992] Sensor Read Error
+[2026/10/06 19:58:38.000][Module1] (  526-I-Alarm_code.cpp     ) ALARM CLEARED : [1992] Sensor Read Error
+[2026/10/06 19:59:33.312][Module1] (  502-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION101 arg1 arg2 mode.
+[2026/10/06 19:59:33.314][Module1] (  663-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 19:59:33.356][Module1] (  586-I-Func_code.cpp      ) recipe : TEST_RCP_01
+[2026/10/06 19:59:33.357][Module1] (  455-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 19:59:33.359][Module1] (  440-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 19:59:33.416][Module1] (  619-I-Func_code.cpp      ) wafer id : Wafer19
+[2026/10/06 19:59:33.419][Module1] (  637-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 19:59:33.421][Module1] (  434-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 19:59:33.509][Module1] (  448-I-Func_code.cpp      ) wafer id : Wafer17
+[2026/10/06 19:59:33.512][Module1] (  878-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 19:59:33.513][Module1] (  342-I-Func_code.cpp      ) Runtime is 14.288(sec)
+[2026/10/06 19:59:33.522][Module1] (  526-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION101 mode [SUCCESS]

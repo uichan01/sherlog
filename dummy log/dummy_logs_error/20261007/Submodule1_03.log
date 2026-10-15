@@ -1,0 +1,9 @@
+[2026/10/07 03:01:58.000][Module1] (  663-I-Alarm_code.cpp     ) ALARM CLEARED : [4973] Temperature Out of Range
+[2026/10/07 03:15:00.000][Module1] (  998-I-Alarm_code.cpp     ) ALARM OCCURRED : [4318] WaitSeconds Error
+[2026/10/07 03:17:15.228][Module1] (  792-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION10 mode.
+[2026/10/07 03:17:15.263][Module1] (  732-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 03:17:15.350][Module1] (  858-I-Func_code.cpp      ) ...
+[2026/10/07 03:17:15.352][Module1] (  525-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 03:17:15.354][Module1] (  201-I-Func_code.cpp      ) Runtime is 26.517(sec)
+[2026/10/07 03:17:15.357][Module1] (  815-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION10 mode [SUCCESS]
+[2026/10/07 03:18:23.000][Module1] (  605-I-Alarm_code.cpp     ) ALARM CLEARED : [4318] WaitSeconds Error

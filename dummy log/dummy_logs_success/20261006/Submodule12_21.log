@@ -1,0 +1,14 @@
+[2026/10/06 21:25:39.961][Module1] (  633-I-Func_code.cpp      ) [Submodule12] ===> Run FUNCTION136 arg1 arg2 mode.
+[2026/10/06 21:25:39.991][Module1] (  831-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 21:25:40.017][Module1] (  750-I-Func_code.cpp      ) submodule5 pressure : 581.522 Torr
+[2026/10/06 21:25:40.019][Module1] (  611-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 21:25:40.021][Module1] (  308-I-Func_code.cpp      ) Runtime is 20.761(sec)
+[2026/10/06 21:25:40.026][Module1] (  653-I-Func_code.cpp      ) [Submodule12] ===> End FUNCTION136 mode [SUCCESS]
+[2026/10/06 21:29:31.335][Module1] (  892-I-Func_code.cpp      ) [Submodule12] ===> Run FUNCTION136 arg1 arg2 mode.
+[2026/10/06 21:29:31.341][Module1] (  364-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 21:29:31.384][Module1] (  847-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 21:29:31.386][Module1] (  739-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 21:29:31.414][Module1] (  516-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 21:29:31.416][Module1] (  574-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 21:29:34.360][Module1] (  948-I-Func_code.cpp      ) ERROR : Motion Error
+[2026/10/06 21:29:34.370][Module1] (  445-I-Func_code.cpp      ) [Submodule12] ===> End FUNCTION136 mode [ABORTED]

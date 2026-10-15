@@ -1,0 +1,46 @@
+[2026/10/07 03:00:30.062][Module1] (  385-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION2 mode.
+[2026/10/07 03:00:30.066][Module1] (  456-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 03:00:30.109][Module1] (  337-I-Func_code.cpp      ) submodule4 volt : 373.0
+[2026/10/07 03:00:30.110][Module1] (  455-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 03:00:30.112][Module1] (  245-I-Func_code.cpp      ) Runtime is 38.535(sec)
+[2026/10/07 03:00:30.115][Module1] (  388-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION2 mode [SUCCESS]
+[2026/10/07 03:03:11.261][Module1] (  593-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION2 mode.
+[2026/10/07 03:03:11.293][Module1] (  344-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 03:03:11.308][Module1] (  376-I-Func_code.cpp      ) submodule2 temp : 22.1
+[2026/10/07 03:03:11.311][Module1] (  430-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/07 03:03:11.313][Module1] (  755-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 03:03:11.403][Module1] (  958-I-Func_code.cpp      ) recipe : TEST_RCP_03
+[2026/10/07 03:03:11.404][Module1] (  854-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 03:03:11.407][Module1] (  658-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 03:03:11.449][Module1] (  708-I-Func_code.cpp      ) ...
+[2026/10/07 03:03:11.452][Module1] (  693-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 03:03:11.453][Module1] (  662-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 03:03:11.544][Module1] (  633-I-Func_code.cpp      ) submodule5 pressure : 385.495 Torr
+[2026/10/07 03:03:11.545][Module1] (  579-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 03:03:11.548][Module1] (  362-I-Func_code.cpp      ) Runtime is 19.583(sec)
+[2026/10/07 03:03:11.549][Module1] (  618-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION2 mode [SUCCESS]
+[2026/10/07 03:05:49.139][Module1] (  890-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION106 mode.
+[2026/10/07 03:05:49.175][Module1] (  639-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 03:05:49.262][Module1] (  318-I-Func_code.cpp      ) recipe : TEST_RCP_02
+[2026/10/07 03:05:49.264][Module1] (  707-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 03:05:49.265][Module1] (  362-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 03:05:49.280][Module1] (  548-I-Func_code.cpp      ) recipe : TEST_RCP_01
+[2026/10/07 03:05:49.283][Module1] (  446-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/07 03:05:49.285][Module1] (  222-I-Func_code.cpp      ) Runtime is 3.901(sec)
+[2026/10/07 03:05:49.288][Module1] (  897-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION106 mode [SUCCESS]
+[2026/10/07 03:08:31.913][Module1] (  377-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION5 arg1 arg2 mode.
+[2026/10/07 03:08:31.941][Module1] (  735-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/07 03:08:32.003][Module1] (  932-I-Func_code.cpp      ) ...
+[2026/10/07 03:08:32.005][Module1] (  589-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/07 03:08:32.008][Module1] (  311-I-Func_code.cpp      ) Runtime is 4.193(sec)
+[2026/10/07 03:08:32.013][Module1] (  382-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION5 mode [SUCCESS]
+[2026/10/07 03:37:50.400][Module1] (  431-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION5 arg1 arg2 mode.
+[2026/10/07 03:37:50.448][Module1] (  580-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 03:37:50.488][Module1] (  585-I-Func_code.cpp      ) recipe : TEST_RCP_02
+[2026/10/07 03:37:50.490][Module1] (  591-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 03:37:50.493][Module1] (  262-I-Func_code.cpp      ) Runtime is 23.995(sec)
+[2026/10/07 03:37:50.500][Module1] (  432-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION5 mode [SUCCESS]
+[2026/10/07 03:42:37.631][Module1] (  780-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION5 arg1 arg2 mode.
+[2026/10/07 03:42:37.678][Module1] (  454-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 03:42:47.678][Module1] (  569-I-Func_code.cpp      ) ERROR : Timeout occurred (10000ms) - subfunction1
+[2026/10/07 03:42:47.681][Module1] (  611-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION5 mode [ABORTED]

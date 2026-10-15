@@ -1,0 +1,24 @@
+[2026/10/07 01:03:34.714][Module1] (  369-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION22 arg1 arg2 mode.
+[2026/10/07 01:03:34.717][Module1] (  567-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/07 01:03:34.775][Module1] (  541-I-Func_code.cpp      ) submodule3 volt : 355.2
+[2026/10/07 01:03:34.777][Module1] (  374-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/07 01:03:34.780][Module1] (  336-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 01:03:34.869][Module1] (  342-I-Func_code.cpp      ) submodule1 pressure : 674.514 Torr
+[2026/10/07 01:03:34.870][Module1] (  336-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 01:03:34.872][Module1] (  530-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 01:03:34.964][Module1] (  847-I-Func_code.cpp      ) submodule3 temp : 277.9
+[2026/10/07 01:03:34.967][Module1] (  688-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 01:03:34.970][Module1] (  204-I-Func_code.cpp      ) Runtime is 30.762(sec)
+[2026/10/07 01:03:34.979][Module1] (  385-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION22 mode [SUCCESS]
+[2026/10/07 01:33:18.464][Module1] (  201-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION121 mode.
+[2026/10/07 01:33:18.472][Module1] (  740-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/07 01:33:18.497][Module1] (  533-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/07 01:33:18.499][Module1] (  764-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 01:33:18.539][Module1] (  725-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 01:33:18.542][Module1] (  397-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 01:33:21.402][Module1] (  537-I-Func_code.cpp      ) ERROR : Temperature Out of Range
+[2026/10/07 01:33:21.413][Module1] (  781-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION121 mode [ABORTED]
+[2026/10/07 01:58:44.780][Module1] (  507-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION23 mode.
+[2026/10/07 01:58:44.799][Module1] (  441-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/07 01:59:14.799][Module1] (  522-I-Func_code.cpp      ) ERROR : Timeout occurred (30000ms) - subfunction2
+[2026/10/07 01:59:14.809][Module1] (  816-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION23 mode [ABORTED]

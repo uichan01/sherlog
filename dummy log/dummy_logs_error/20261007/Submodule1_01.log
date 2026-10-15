@@ -1,0 +1,26 @@
+[2026/10/07 01:17:23.275][Module1] (  227-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION101 arg1 arg2 mode.
+[2026/10/07 01:17:23.318][Module1] (  483-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 01:17:23.358][Module1] (  359-I-Func_code.cpp      ) wafer id : Wafer18
+[2026/10/07 01:17:23.361][Module1] (  381-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 01:17:23.363][Module1] (  864-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 01:17:23.452][Module1] (  945-I-Func_code.cpp      ) submodule3 temp : 272.8
+[2026/10/07 01:17:23.453][Module1] (  450-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 01:17:23.456][Module1] (  538-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 01:17:23.468][Module1] (  362-I-Func_code.cpp      ) submodule5 temp : 304.0
+[2026/10/07 01:17:23.471][Module1] (  565-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/07 01:17:23.473][Module1] (  290-I-Func_code.cpp      ) Runtime is 0.726(sec)
+[2026/10/07 01:17:23.482][Module1] (  250-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION101 mode [SUCCESS]
+[2026/10/07 01:54:00.000][Module1] (  882-I-Alarm_code.cpp     ) ALARM OCCURRED : [8994] WaitSeconds Error
+[2026/10/07 01:56:35.335][Module1] (  763-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION103 arg1 mode.
+[2026/10/07 01:56:35.365][Module1] (  419-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/07 01:56:35.423][Module1] (  764-I-Func_code.cpp      ) wafer id : Wafer18
+[2026/10/07 01:56:35.425][Module1] (  853-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/07 01:56:35.427][Module1] (  458-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 01:56:35.517][Module1] (  755-I-Func_code.cpp      ) wafer id : Wafer12
+[2026/10/07 01:56:35.518][Module1] (  671-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 01:56:35.519][Module1] (  857-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 01:56:35.561][Module1] (  517-I-Func_code.cpp      ) ...
+[2026/10/07 01:56:35.564][Module1] (  321-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 01:56:35.565][Module1] (  262-I-Func_code.cpp      ) Runtime is 35.406(sec)
+[2026/10/07 01:56:35.568][Module1] (  789-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION103 mode [SUCCESS]
+[2026/10/07 01:57:24.000][Module1] (  261-I-Alarm_code.cpp     ) ALARM CLEARED : [8994] WaitSeconds Error

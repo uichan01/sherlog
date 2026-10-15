@@ -1,0 +1,31 @@
+[2026/10/06 19:35:20.794][Module1] (  577-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION119 mode.
+[2026/10/06 19:35:20.817][Module1] (  668-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 19:35:20.858][Module1] (  346-I-Func_code.cpp      ) wafer id : Wafer12
+[2026/10/06 19:35:20.861][Module1] (  526-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 19:35:20.864][Module1] (  316-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 19:35:20.888][Module1] (  883-I-Func_code.cpp      ) wafer id : Wafer11
+[2026/10/06 19:35:20.889][Module1] (  811-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 19:35:20.892][Module1] (  563-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 19:35:20.935][Module1] (  488-I-Func_code.cpp      ) wafer id : Wafer24
+[2026/10/06 19:35:20.938][Module1] (  360-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 19:35:20.941][Module1] (  219-I-Func_code.cpp      ) Runtime is 1.523(sec)
+[2026/10/06 19:35:20.942][Module1] (  602-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION119 mode [SUCCESS]
+[2026/10/06 19:48:36.131][Module1] (  589-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION22 arg1 arg2 mode.
+[2026/10/06 19:48:36.134][Module1] (  703-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 19:49:36.134][Module1] (  981-I-Func_code.cpp      ) ERROR : Timeout occurred (60000ms) - subfunction3
+[2026/10/06 19:49:36.137][Module1] (  568-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION22 mode [ABORTED]
+[2026/10/06 19:57:49.603][Module1] (  575-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION119 mode.
+[2026/10/06 19:57:49.609][Module1] (  814-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 19:57:49.646][Module1] (  879-I-Func_code.cpp      ) recipe : TEST_RCP_01
+[2026/10/06 19:57:49.649][Module1] (  449-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 19:57:49.652][Module1] (  667-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 19:57:49.709][Module1] (  669-I-Func_code.cpp      ) recipe : TEST_RCP_01
+[2026/10/06 19:57:49.711][Module1] (  780-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 19:57:49.713][Module1] (  340-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 19:57:49.730][Module1] (  883-I-Func_code.cpp      ) recipe : TEST_RCP_03
+[2026/10/06 19:57:49.731][Module1] (  685-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 19:57:49.734][Module1] (  674-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 19:57:49.795][Module1] (  793-I-Func_code.cpp      ) wafer id : Wafer12
+[2026/10/06 19:57:49.798][Module1] (  306-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 19:57:49.801][Module1] (  312-I-Func_code.cpp      ) Runtime is 39.692(sec)
+[2026/10/06 19:57:49.804][Module1] (  583-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION119 mode [SUCCESS]

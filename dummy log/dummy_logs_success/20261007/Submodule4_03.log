@@ -1,0 +1,15 @@
+[2026/10/07 03:37:44.359][Module1] (  269-I-Func_code.cpp      ) [Submodule4] ===> Run FUNCTION112 mode.
+[2026/10/07 03:37:44.373][Module1] (  883-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 03:37:44.387][Module1] (  397-I-Func_code.cpp      ) ...
+[2026/10/07 03:37:44.388][Module1] (  721-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/07 03:37:44.389][Module1] (  429-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 03:37:44.431][Module1] (  942-I-Func_code.cpp      ) submodule4 pressure : 371.989 Torr
+[2026/10/07 03:37:44.433][Module1] (  684-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 03:37:44.435][Module1] (  396-I-Func_code.cpp      ) Runtime is 3.399(sec)
+[2026/10/07 03:37:44.437][Module1] (  282-I-Func_code.cpp      ) [Submodule4] ===> End FUNCTION112 mode [SUCCESS]
+[2026/10/07 03:38:08.875][Module1] (  108-I-Func_code.cpp      ) [Submodule4] ===> Run FUNCTION112 mode.
+[2026/10/07 03:38:08.894][Module1] (  312-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 03:38:08.984][Module1] (  824-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 03:38:08.985][Module1] (  707-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/07 03:38:11.149][Module1] (  332-I-Func_code.cpp      ) ERROR : Vacuum Error
+[2026/10/07 03:38:11.156][Module1] (  585-I-Func_code.cpp      ) [Submodule4] ===> End FUNCTION112 mode [ABORTED]

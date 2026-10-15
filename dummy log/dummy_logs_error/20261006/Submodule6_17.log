@@ -1,0 +1,27 @@
+[2026/10/06 17:04:32.454][Module1] (  342-I-Func_code.cpp      ) [Submodule6] ===> Run FUNCTION20 mode.
+[2026/10/06 17:04:32.491][Module1] (  373-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 17:04:32.553][Module1] (  683-I-Func_code.cpp      ) ...
+[2026/10/06 17:04:32.555][Module1] (  601-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 17:04:32.558][Module1] (  464-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 17:04:32.572][Module1] (  820-I-Func_code.cpp      ) recipe : TEST_RCP_02
+[2026/10/06 17:04:32.575][Module1] (  652-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 17:04:32.576][Module1] (  896-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 17:04:32.633][Module1] (  728-I-Func_code.cpp      ) recipe : TEST_RCP_03
+[2026/10/06 17:04:32.636][Module1] (  424-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 17:04:32.639][Module1] (  355-I-Func_code.cpp      ) Runtime is 35.919(sec)
+[2026/10/06 17:04:32.647][Module1] (  364-I-Func_code.cpp      ) [Submodule6] ===> End FUNCTION20 mode [SUCCESS]
+[2026/10/06 17:51:32.979][Module1] (  810-I-Func_code.cpp      ) [Submodule6] ===> Run FUNCTION116 arg1 mode.
+[2026/10/06 17:51:33.004][Module1] (  647-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 17:51:33.032][Module1] (  525-I-Func_code.cpp      ) ...
+[2026/10/06 17:51:33.035][Module1] (  535-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 17:51:33.037][Module1] (  661-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 17:51:33.098][Module1] (  867-I-Func_code.cpp      ) submodule5 volt : 3.9
+[2026/10/06 17:51:33.099][Module1] (  787-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 17:51:33.101][Module1] (  523-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 17:51:33.142][Module1] (  534-I-Func_code.cpp      ) submodule2 temp : 184.7
+[2026/10/06 17:51:33.143][Module1] (  555-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 17:51:33.146][Module1] (  459-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 17:51:33.189][Module1] (  793-I-Func_code.cpp      ) submodule1 volt : 48.0
+[2026/10/06 17:51:33.191][Module1] (  622-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 17:51:33.193][Module1] (  347-I-Func_code.cpp      ) Runtime is 40.416(sec)
+[2026/10/06 17:51:33.198][Module1] (  826-I-Func_code.cpp      ) [Submodule6] ===> End FUNCTION116 mode [SUCCESS]

@@ -1,0 +1,18 @@
+[2026/10/07 00:07:09.297][Module1] (  746-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION102 mode.
+[2026/10/07 00:07:09.346][Module1] (  330-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 00:07:09.359][Module1] (  500-I-Func_code.cpp      ) submodule2 temp : 312.2
+[2026/10/07 00:07:09.360][Module1] (  480-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/07 00:07:09.362][Module1] (  321-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 00:07:09.380][Module1] (  976-I-Func_code.cpp      ) submodule2 pressure : 231.856 Torr
+[2026/10/07 00:07:09.381][Module1] (  839-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/07 00:07:09.384][Module1] (  366-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/07 00:07:09.441][Module1] (  913-I-Func_code.cpp      ) submodule2 pressure : 404.742 Torr
+[2026/10/07 00:07:09.443][Module1] (  550-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/07 00:07:09.444][Module1] (  350-I-Func_code.cpp      ) Runtime is 34.339(sec)
+[2026/10/07 00:07:09.448][Module1] (  774-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION102 mode [SUCCESS]
+[2026/10/07 00:49:20.267][Module1] (  500-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION101 arg1 arg2 mode.
+[2026/10/07 00:49:20.295][Module1] (  524-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/07 00:49:20.354][Module1] (  346-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/07 00:49:20.356][Module1] (  758-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 00:49:24.013][Module1] (  326-I-Func_code.cpp      ) ERROR : Timeout Error
+[2026/10/07 00:49:24.032][Module1] (  996-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION101 mode [ABORTED]

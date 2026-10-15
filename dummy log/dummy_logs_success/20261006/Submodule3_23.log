@@ -1,0 +1,10 @@
+[2026/10/06 23:06:07.256][Module1] (  336-I-Func_code.cpp      ) [Submodule3] ===> Run FUNCTION108 mode.
+[2026/10/06 23:06:07.265][Module1] (  354-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 23:06:07.283][Module1] (  936-I-Func_code.cpp      ) submodule4 pressure : 459.484 Torr
+[2026/10/06 23:06:07.286][Module1] (  398-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 23:06:07.287][Module1] (  333-I-Func_code.cpp      ) Runtime is 29.749(sec)
+[2026/10/06 23:06:07.295][Module1] (  362-I-Func_code.cpp      ) [Submodule3] ===> End FUNCTION108 mode [SUCCESS]
+[2026/10/06 23:13:22.816][Module1] (  386-I-Func_code.cpp      ) [Submodule3] ===> Run FUNCTION107 arg1 arg2 arg3 mode.
+[2026/10/06 23:13:22.861][Module1] (  829-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 23:13:24.726][Module1] (  187-I-Func_code.cpp      ) ERROR : Robot Position Error
+[2026/10/06 23:13:24.734][Module1] (  837-I-Func_code.cpp      ) [Submodule3] ===> End FUNCTION107 mode [ABORTED]

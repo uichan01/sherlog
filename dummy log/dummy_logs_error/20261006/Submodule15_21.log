@@ -1,0 +1,22 @@
+[2026/10/06 21:15:51.694][Module1] (  508-I-Func_code.cpp      ) [Submodule15] ===> Run FUNCTION144 arg1 arg2 mode.
+[2026/10/06 21:15:51.701][Module1] (  618-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 21:16:01.701][Module1] (  277-I-Func_code.cpp      ) ERROR : Timeout occurred (10000ms) - subfunction3
+[2026/10/06 21:16:01.711][Module1] (  546-I-Func_code.cpp      ) [Submodule15] ===> End FUNCTION144 mode [ABORTED]
+[2026/10/06 21:30:34.232][Module1] (  415-I-Func_code.cpp      ) [Submodule15] ===> Run FUNCTION38 arg1 mode.
+[2026/10/06 21:30:34.249][Module1] (  310-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 21:30:34.286][Module1] (  606-I-Func_code.cpp      ) wafer id : Wafer23
+[2026/10/06 21:30:34.287][Module1] (  740-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 21:30:34.289][Module1] (  536-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 21:30:34.382][Module1] (  961-I-Func_code.cpp      ) ...
+[2026/10/06 21:30:34.384][Module1] (  687-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 21:30:34.385][Module1] (  308-I-Func_code.cpp      ) Runtime is 11.835(sec)
+[2026/10/06 21:30:34.389][Module1] (  432-I-Func_code.cpp      ) [Submodule15] ===> End FUNCTION38 mode [SUCCESS]
+[2026/10/06 21:40:45.692][Module1] (  367-I-Func_code.cpp      ) [Submodule15] ===> Run FUNCTION38 arg1 mode.
+[2026/10/06 21:40:45.736][Module1] (  553-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 21:40:45.777][Module1] (  900-I-Func_code.cpp      ) ...
+[2026/10/06 21:40:45.778][Module1] (  830-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 21:40:45.779][Module1] (  469-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 21:40:45.842][Module1] (  721-I-Func_code.cpp      ) submodule5 pressure : 500.45 Torr
+[2026/10/06 21:40:45.845][Module1] (  391-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 21:40:45.846][Module1] (  398-I-Func_code.cpp      ) Runtime is 28.628(sec)
+[2026/10/06 21:40:45.852][Module1] (  394-I-Func_code.cpp      ) [Submodule15] ===> End FUNCTION38 mode [SUCCESS]

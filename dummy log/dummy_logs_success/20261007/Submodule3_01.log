@@ -1,0 +1,16 @@
+[2026/10/07 01:38:05.147][Module1] (  586-I-Func_code.cpp      ) [Submodule3] ===> Run FUNCTION7 arg1 mode.
+[2026/10/07 01:38:05.181][Module1] (  684-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 01:38:15.181][Module1] (  190-I-Func_code.cpp      ) ERROR : Timeout occurred (10000ms) - subfunction1
+[2026/10/07 01:38:15.182][Module1] (  519-I-Func_code.cpp      ) [Submodule3] ===> End FUNCTION7 mode [ABORTED]
+[2026/10/07 01:38:47.735][Module1] (  418-I-Func_code.cpp      ) [Submodule3] ===> Run FUNCTION6 mode.
+[2026/10/07 01:38:47.737][Module1] (  684-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 01:38:47.827][Module1] (  342-I-Func_code.cpp      ) recipe : TEST_RCP_01
+[2026/10/07 01:38:47.829][Module1] (  845-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 01:38:47.831][Module1] (  370-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 01:38:47.872][Module1] (  456-I-Func_code.cpp      ) wafer id : Wafer12
+[2026/10/07 01:38:47.874][Module1] (  480-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 01:38:47.877][Module1] (  576-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 01:38:47.968][Module1] (  761-I-Func_code.cpp      ) submodule5 pressure : 203.981 Torr
+[2026/10/07 01:38:47.969][Module1] (  775-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 01:38:47.972][Module1] (  297-I-Func_code.cpp      ) Runtime is 27.465(sec)
+[2026/10/07 01:38:47.978][Module1] (  419-I-Func_code.cpp      ) [Submodule3] ===> End FUNCTION6 mode [SUCCESS]

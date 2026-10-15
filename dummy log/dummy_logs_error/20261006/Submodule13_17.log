@@ -1,0 +1,19 @@
+[2026/10/06 17:08:39.444][Module1] (  539-I-Func_code.cpp      ) [Submodule13] ===> Run FUNCTION138 arg1 mode.
+[2026/10/06 17:08:39.469][Module1] (  846-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 17:08:42.469][Module1] (  304-I-Func_code.cpp      ) ERROR : Timeout occurred (3000ms) - subfunction1
+[2026/10/06 17:08:42.475][Module1] (  114-I-Func_code.cpp      ) [Submodule13] ===> End FUNCTION138 mode [ABORTED]
+[2026/10/06 17:20:14.100][Module1] (  304-I-Func_code.cpp      ) [Submodule13] ===> Run FUNCTION35 mode.
+[2026/10/06 17:20:14.115][Module1] (  899-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 17:20:14.175][Module1] (  768-I-Func_code.cpp      ) submodule2 temp : 91.3
+[2026/10/06 17:20:14.178][Module1] (  498-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 17:20:14.181][Module1] (  269-I-Func_code.cpp      ) Runtime is 16.137(sec)
+[2026/10/06 17:20:14.185][Module1] (  315-I-Func_code.cpp      ) [Submodule13] ===> End FUNCTION35 mode [SUCCESS]
+[2026/10/06 17:41:52.309][Module1] (  543-I-Func_code.cpp      ) [Submodule13] ===> Run FUNCTION139 mode.
+[2026/10/06 17:41:52.330][Module1] (  711-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 17:41:52.389][Module1] (  811-I-Func_code.cpp      ) recipe : TEST_RCP_01
+[2026/10/06 17:41:52.390][Module1] (  778-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 17:41:52.392][Module1] (  744-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 17:41:52.483][Module1] (  720-I-Func_code.cpp      ) wafer id : Wafer22
+[2026/10/06 17:41:52.485][Module1] (  365-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 17:41:52.488][Module1] (  305-I-Func_code.cpp      ) Runtime is 9.161(sec)
+[2026/10/06 17:41:52.493][Module1] (  570-I-Func_code.cpp      ) [Submodule13] ===> End FUNCTION139 mode [SUCCESS]

@@ -1,0 +1,45 @@
+[2026/10/06 20:22:41.521][Module1] (  128-I-Func_code.cpp      ) [Submodule13] ===> Run FUNCTION138 arg1 mode.
+[2026/10/06 20:22:41.538][Module1] (  571-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 20:22:41.625][Module1] (  890-I-Func_code.cpp      ) wafer id : Wafer17
+[2026/10/06 20:22:41.626][Module1] (  560-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 20:22:41.627][Module1] (  301-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 20:22:41.688][Module1] (  979-I-Func_code.cpp      ) submodule1 pressure : 721.145 Torr
+[2026/10/06 20:22:41.689][Module1] (  607-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 20:22:41.692][Module1] (  304-I-Func_code.cpp      ) Runtime is 13.919(sec)
+[2026/10/06 20:22:41.698][Module1] (  141-I-Func_code.cpp      ) [Submodule13] ===> End FUNCTION138 mode [SUCCESS]
+[2026/10/06 20:35:55.992][Module1] (  196-I-Func_code.cpp      ) [Submodule13] ===> Run FUNCTION34 arg1 arg2 mode.
+[2026/10/06 20:35:56.003][Module1] (  369-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 20:35:56.027][Module1] (  965-I-Func_code.cpp      ) wafer id : Wafer16
+[2026/10/06 20:35:56.028][Module1] (  426-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 20:35:56.031][Module1] (  340-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 20:35:56.090][Module1] (  682-I-Func_code.cpp      ) submodule2 pressure : 335.03 Torr
+[2026/10/06 20:35:56.091][Module1] (  723-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 20:35:56.094][Module1] (  569-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 20:35:56.156][Module1] (  407-I-Func_code.cpp      ) submodule1 temp : 264.5
+[2026/10/06 20:35:56.158][Module1] (  684-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 20:35:56.159][Module1] (  218-I-Func_code.cpp      ) Runtime is 25.656(sec)
+[2026/10/06 20:35:56.163][Module1] (  209-I-Func_code.cpp      ) [Submodule13] ===> End FUNCTION34 mode [SUCCESS]
+[2026/10/06 20:36:25.607][Module1] (  624-I-Func_code.cpp      ) [Submodule13] ===> Run FUNCTION34 arg1 arg2 mode.
+[2026/10/06 20:36:25.627][Module1] (  442-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 20:36:25.715][Module1] (  705-I-Func_code.cpp      ) wafer id : Wafer05
+[2026/10/06 20:36:25.716][Module1] (  771-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 20:36:25.717][Module1] (  505-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 20:36:25.740][Module1] (  868-I-Func_code.cpp      ) submodule2 temp : 97.9
+[2026/10/06 20:36:25.742][Module1] (  305-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 20:36:25.744][Module1] (  225-I-Func_code.cpp      ) Runtime is 7.171(sec)
+[2026/10/06 20:36:25.752][Module1] (  642-I-Func_code.cpp      ) [Submodule13] ===> End FUNCTION34 mode [SUCCESS]
+[2026/10/06 20:45:29.671][Module1] (  233-I-Func_code.cpp      ) [Submodule13] ===> Run FUNCTION35 mode.
+[2026/10/06 20:45:29.695][Module1] (  825-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 20:45:29.753][Module1] (  450-I-Func_code.cpp      ) submodule4 volt : 75.2
+[2026/10/06 20:45:29.755][Module1] (  409-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 20:45:29.758][Module1] (  546-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 20:45:29.770][Module1] (  386-I-Func_code.cpp      ) recipe : TEST_RCP_01
+[2026/10/06 20:45:29.772][Module1] (  741-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 20:45:29.773][Module1] (  706-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 20:45:29.799][Module1] (  732-I-Func_code.cpp      ) ...
+[2026/10/06 20:45:29.800][Module1] (  601-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 20:45:29.801][Module1] (  480-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 20:45:29.862][Module1] (  524-I-Func_code.cpp      ) submodule3 volt : 211.8
+[2026/10/06 20:45:29.863][Module1] (  354-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 20:45:29.864][Module1] (  261-I-Func_code.cpp      ) Runtime is 25.886(sec)
+[2026/10/06 20:45:29.866][Module1] (  251-I-Func_code.cpp      ) [Submodule13] ===> End FUNCTION35 mode [SUCCESS]

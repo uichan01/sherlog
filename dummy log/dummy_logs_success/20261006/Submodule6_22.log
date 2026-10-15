@@ -1,0 +1,14 @@
+[2026/10/06 22:09:26.707][Module1] (  613-I-Func_code.cpp      ) [Submodule6] ===> Run FUNCTION21 arg1 mode.
+[2026/10/06 22:09:26.738][Module1] (  831-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 22:09:26.761][Module1] (  874-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 22:09:26.763][Module1] (  838-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 22:09:26.823][Module1] (  621-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 22:09:26.824][Module1] (  770-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 22:09:31.491][Module1] (  450-I-Func_code.cpp      ) ERROR : Temperature Out of Range
+[2026/10/06 22:09:31.509][Module1] (  462-I-Func_code.cpp      ) [Submodule6] ===> End FUNCTION21 mode [ABORTED]
+[2026/10/06 22:24:01.987][Module1] (  179-I-Func_code.cpp      ) [Submodule6] ===> Run FUNCTION118 arg1 arg2 mode.
+[2026/10/06 22:24:02.022][Module1] (  716-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 22:24:02.109][Module1] (  400-I-Func_code.cpp      ) submodule3 volt : 256.1
+[2026/10/06 22:24:02.111][Module1] (  527-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 22:24:02.113][Module1] (  400-I-Func_code.cpp      ) Runtime is 42.83(sec)
+[2026/10/06 22:24:02.115][Module1] (  185-I-Func_code.cpp      ) [Submodule6] ===> End FUNCTION118 mode [SUCCESS]

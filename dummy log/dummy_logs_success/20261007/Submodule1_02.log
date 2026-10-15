@@ -1,0 +1,16 @@
+[2026/10/07 02:00:40.751][Module1] (  810-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION10 mode.
+[2026/10/07 02:00:40.771][Module1] (  613-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 02:00:40.859][Module1] (  366-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 02:00:40.860][Module1] (  597-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 02:00:40.900][Module1] (  832-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 02:00:40.903][Module1] (  836-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/07 02:00:43.970][Module1] (  544-I-Func_code.cpp      ) ERROR : WaitSeconds Error
+[2026/10/07 02:00:43.975][Module1] (  450-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION10 mode [ABORTED]
+[2026/10/07 02:08:00.000][Module1] (  536-I-Alarm_code.cpp     ) ALARM OCCURRED : [9523] Temperature Out of Range
+[2026/10/07 02:09:47.000][Module1] (  104-I-Alarm_code.cpp     ) ALARM CLEARED : [9523] Temperature Out of Range
+[2026/10/07 02:56:20.390][Module1] (  362-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION1 arg1 mode.
+[2026/10/07 02:56:20.409][Module1] (  683-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 02:56:20.500][Module1] (  850-I-Func_code.cpp      ) submodule1 temp : 117.8
+[2026/10/07 02:56:20.503][Module1] (  307-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 02:56:20.506][Module1] (  371-I-Func_code.cpp      ) Runtime is 2.947(sec)
+[2026/10/07 02:56:20.510][Module1] (  390-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION1 mode [SUCCESS]

@@ -1,0 +1,10 @@
+[2026/10/06 18:18:00.000][Module1] (  883-I-Alarm_code.cpp     ) ALARM OCCURRED : [5436] Temperature Out of Range
+[2026/10/06 18:21:26.000][Module1] (  544-I-Alarm_code.cpp     ) ALARM CLEARED : [5436] Temperature Out of Range
+[2026/10/06 18:36:13.668][Module1] (  675-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION10 mode.
+[2026/10/06 18:36:13.717][Module1] (  427-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 18:36:13.733][Module1] (  974-I-Func_code.cpp      ) submodule1 pressure : 188.737 Torr
+[2026/10/06 18:36:13.736][Module1] (  755-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 18:36:13.737][Module1] (  377-I-Func_code.cpp      ) Runtime is 25.969(sec)
+[2026/10/06 18:36:13.743][Module1] (  692-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION10 mode [SUCCESS]
+[2026/10/06 18:39:00.000][Module1] (  464-I-Alarm_code.cpp     ) ALARM OCCURRED : [4801] Timeout Error
+[2026/10/06 18:42:32.000][Module1] (  954-I-Alarm_code.cpp     ) ALARM CLEARED : [4801] Timeout Error
