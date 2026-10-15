@@ -69,6 +69,13 @@
 - GitLab 프로젝트 `1458002`의 **Settings → Integrations → Active integrations**에는 활성 통합이 없습니다. `GitLab for Jira Cloud app` 설정 폼은 그룹 연결 시 자동 활성화되며 이 폼에서 직접 켤 수 없다고 표시합니다.
 - 현재 계정의 Jira 전체 관리 권한은 없습니다. Jira 관리자와 GitLab 그룹 관리자가 연결을 설정한 뒤 실제 MR 이벤트를 검증해야 합니다. 공용 `s15-final` 그룹 전체를 임의로 연결하지 않습니다.
 
+## 저장소 문서 반영과 실제 MR 확인
+
+- `docs`의 Markdown 파일명은 영문 대문자·숫자·언더바 형식으로 통일했습니다. `JIRA_CONVENTION.md`, `templates/JIRA_ISSUE_DESCRIPTION.md`로 변경하고 관련 링크를 갱신했습니다.
+- 문서 작업 브랜치는 `feat/jira-convention`이며, [초안 MR !4](https://lab.ssafy.com/s15-final/S15P31B107/-/merge_requests/4)의 Target은 `dev`입니다. 주 작업은 `S15P31B107-8`입니다.
+- MR !4 생성 후 J-05의 지난 30일 감사 로그를 확인했으나, 확인 시점에는 `16:34:47` 구성 변경 1건만 보이고 MR 생성 실행 기록은 없었습니다. 실제 이벤트 수신·동작은 검증 완료로 처리하지 않습니다.
+- 문서 파일명·내부 링크·`git diff --check` 검증을 통과했습니다. 관리자 연동 전이므로 MR은 초안으로 두고 병합하지 않습니다.
+
 ## 관리자에게 필요한 연동 작업
 
 1. Jira의 설치된 GitLab 앱이 `lab.ssafy.com`을 대상으로 구성되어 있는지 확인합니다.
