@@ -12,6 +12,7 @@
 - 일반 작업은 최신 `origin/dev`에서 `feat/<topic>` 브랜치를 생성해 진행한다.
 - `main`과 `dev`에는 직접 기능을 구현하거나 커밋하지 않는다.
 - `feat/*` Merge Request의 Target은 항상 `dev`로 설정한다.
+- `feat/*` 브랜치는 `dev` 병합 완료를 확인한 직후 원격과 로컬에서 모두 삭제한다.
 - `dev`에서 `main`으로의 병합은 사용자가 배포를 명시적으로 요청한 경우에만 진행한다.
 - 상세 명령과 예외 절차는 `docs/BRANCH_STRATEGY.md`를 따른다.
 
