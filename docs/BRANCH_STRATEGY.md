@@ -38,7 +38,7 @@ git pull --ff-only origin dev
 git switch -c feat/<topic>
 ```
 
-브랜치 이름은 영문 소문자와 하이픈을 사용합니다.
+브랜치 설명부는 영문 소문자와 하이픈을 사용합니다. Jira 이슈와 연결하는 작업은 `feat/<ISSUE-KEY>-<topic>` 형식을 사용하고, 이슈 키는 Jira의 대문자 원형을 보존합니다. 세부 기준은 [Jira 컨벤션](JIRA_CONVENTION.md)을 따릅니다.
 
 ```text
 feat/log-parser
@@ -46,7 +46,10 @@ feat/run-end-pairing
 feat/analysis-api
 feat/result-timeline
 feat/update-readme
+feat/S15P31B107-123-run-end-pairing
 ```
+
+위 이슈 번호는 형식 예시입니다. 실제 Jira 이슈 생성 결과를 사용합니다. Jira 컨벤션 도입 전 브랜치는 기존 이름을 유지하고 해당 작업 이슈와 커밋·MR로 연결합니다.
 
 하나의 브랜치에는 하나의 목적만 담습니다. 서로 독립적인 변경은 별도 브랜치로 분리합니다.
 
@@ -84,6 +87,8 @@ Merge Request 설정은 다음 기준을 따릅니다.
 | Target branch | `dev` |
 | 제목 | 변경 목적을 한 문장으로 작성 |
 | 설명 | 변경 내용, 검증 방법, 영향 범위 작성 |
+
+Jira에 연결된 작업은 커밋과 MR 제목에 실제 이슈 키를 포함하고 MR 본문에 주 작업 이슈 링크를 남깁니다. 예: `[S15P31B107-123] End 누락 실행의 페어링 상태 판정`. 참고용으로 연결한 다른 이슈는 주 작업 이슈와 구분합니다.
 
 Merge Request를 올리기 전에 확인합니다.
 

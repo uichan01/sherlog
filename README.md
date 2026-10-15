@@ -124,8 +124,11 @@ SHERLOG을 만드는 **Homes**입니다.
 
 - [프로젝트 상세 명세](docs/PROJECT_SPEC.md)
 - [브랜치 관리 전략](docs/BRANCH_STRATEGY.md)
-- [1차 멘토링 일지](docs/MENTORING_01_20261007.md)
-- [2차 멘토링 일지](docs/MENTORING_02_20261014.md)
+- [Jira 컨벤션](docs/JIRA_CONVENTION.md)
+- [Jira 자동화 적용 기록](docs/JIRA_AUTOMATION.md)
+- [Jira 이슈 설명 템플릿](docs/templates/JIRA_ISSUE_DESCRIPTION.md)
+- [1차 멘토링 일지](docs/mentoring/MENTORING_01_20261007.md)
+- [2차 멘토링 일지](docs/mentoring/MENTORING_02_20261014.md)
 - [Codex 개발 지침](AGENTS.md)
 
 ---
