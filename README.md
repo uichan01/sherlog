@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/brand/sherlog-official-lockup.png" alt="Sherlog logo" width="220" />
+<img src="assets/brand/sherlog-logo.png" alt="Sherlog logo" width="520" />
 
 # Sherlog
 
@@ -64,22 +64,50 @@ LLM 기반 핵심 오류·특이사항 선별
 
 > 현재는 프로젝트 명세와 더미 로그를 기반으로 핵심 데이터 계약과 파싱·분석 엔진을 설계하는 단계입니다.
 
-## 🕵️ Team Sherlog
+## 🕵️ Team Homes
 
 <div align="center">
 
-<img src="assets/team/sherlog-team-preview.jpg" alt="Sherlog 팀원 단체 사진" width="900" />
+Sherlog을 만드는 **Homes**입니다.
 
 </div>
 
-| 이름 | 역할 | 담당 영역 |
-| :---: | :---: | --- |
-| **하수연** | FE 1 | Electron 앱 셸, 로그 입력, 분석 요청·진행률, 프로파일 검토 |
-| **박규연** | FE 2 | 핵심 오류 목록, 타임라인, 정상 비교, 근거·원문 로그 뷰어 |
-| **이어진** | BE 1 | FastAPI, 작업 상태, SQLite, 모듈 오케스트레이션, Windows 패키징 |
-| **강현지** | BE 2 | Run–End 페어링, 실행 흐름 복원, 정상 비교, 오류 후보 분석 |
-| **정의찬** | AI | LLM 핵심 오류 선별, 파싱 규칙 후보, 근거 기반 설명·검증 |
-| **금준영** | DATA | 로그 파싱·정규화, 데이터 품질 검사, 파싱 프로파일 관리 |
+<table align="center">
+  <tr>
+    <td align="center" width="33%">
+      <img src="assets/team/ha-suyeon-sherlock.png" alt="하수연" width="220" /><br />
+      <strong>하수연</strong><br />
+      <sub>FE</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/team/park-gyuyeon-sherlock.png" alt="박규연" width="220" /><br />
+      <strong>박규연</strong><br />
+      <sub>FE</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/team/geum-junyeong-sherlock.png" alt="금준영" width="220" /><br />
+      <strong>금준영</strong><br />
+      <sub>DATA</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="assets/team/lee-eojin-sherlock.png" alt="이어진" width="220" /><br />
+      <strong>이어진</strong><br />
+      <sub>팀장 · BE</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/team/kang-hyeonji-sherlock.png" alt="강현지" width="220" /><br />
+      <strong>강현지</strong><br />
+      <sub>BE · Infra</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/team/jeong-uichan-sherlock.png" alt="정의찬" width="220" /><br />
+      <strong>정의찬</strong><br />
+      <sub>AI</sub>
+    </td>
+  </tr>
+</table>
 
 ## 🗺 개발 로드맵
 
