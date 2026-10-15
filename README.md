@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/brand/sherlog-logo.png" alt="Sherlog logo" width="520" />
+<img src="assets/brand/sherlog-logo.png" alt="SHERLOG logo" width="520" />
 
-# Sherlog
+# SHERLOG
 
 ### SEMES Hidden Error Resolver + Log
 
@@ -14,13 +14,13 @@ Windows 기반 반도체 설비 사후 로그 분석 프로그램
 
 ---
 
-## 🔍 Sherlog는 무엇인가요?
+## 🔍 SHERLOG는 무엇인가요?
 
 설비 장애가 발생하면 엔지니어는 Module·Submodule·시간별로 흩어진 로그를 직접 찾아 연결하고, 수많은 알람 중 실제 분석이 필요한 오류를 가려내야 합니다.
 
-Sherlog는 여러 로그를 하나의 실행 흐름으로 복원한 뒤 정상 패턴과 비교하여 **핵심 오류, 특이사항, 예상 원인 지점과 근거 로그**를 제공합니다. 로그에 기록되지 않은 하드웨어 원인은 확정하지 않으며, 엔지니어가 확인해야 할 시간과 범위를 좁히는 데 집중합니다.
+SHERLOG는 여러 로그를 하나의 실행 흐름으로 복원한 뒤 정상 패턴과 비교하여 **핵심 오류, 특이사항, 예상 원인 지점과 근거 로그**를 제공합니다. 로그에 기록되지 않은 하드웨어 원인은 확정하지 않으며, 엔지니어가 확인해야 할 시간과 범위를 좁히는 데 집중합니다.
 
-| Pain Point | Sherlog의 해결 방식 |
+| Pain Point | SHERLOG의 해결 방식 |
 | --- | --- |
 | 필요한 로그가 여러 파일에 흩어져 있음 | Sequence·Submodule 로그를 공통 이벤트로 변환하고 연결 |
 | 알람이 많아 중요한 오류를 찾기 어려움 | 정상 패턴과 비교해 핵심 오류와 특이사항을 선별 |
@@ -68,7 +68,7 @@ LLM 기반 핵심 오류·특이사항 선별
 
 <div align="center">
 
-Sherlog을 만드는 **Homes**입니다.
+SHERLOG을 만드는 **Homes**입니다.
 
 </div>
 
@@ -132,6 +132,6 @@ Sherlog을 만드는 **Homes**입니다.
 
 <div align="center">
 
-**Sherlog — 모으고, 발견하고, 추적합니다.**
+**SHERLOG — 모으고, 발견하고, 추적합니다.**
 
 </div>
