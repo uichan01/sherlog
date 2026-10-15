@@ -1,4 +1,4 @@
-# GitLab–Jira Webhook 검증 기록
+# GitLab–Jira Webhook 생명주기 검증 기록
 
 - 검증일: 2026-10-15
 - 범위: S15P31B107 프로젝트의 J-05·J-06·J-07
