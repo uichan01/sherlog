@@ -129,6 +129,7 @@ SHERLOG을 만드는 **Holmes**입니다.
 - [Jira 이슈 설명 템플릿](docs/templates/JIRA_ISSUE_DESCRIPTION.md)
 - [1차 멘토링 일지](docs/mentoring/MENTORING_01_20261007.md)
 - [2차 멘토링 일지](docs/mentoring/MENTORING_02_20261014.md)
+- [디자인 시스템](docs/design/README.md)
 - [Codex 개발 지침](AGENTS.md)
 
 ---

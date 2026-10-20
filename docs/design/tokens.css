@@ -1,0 +1,46 @@
+/* SHERLOG 디자인 토큰 — tokens.json과 같은 값을 유지한다 */
+@font-face { font-family: "Pretendard Variable"; src: url("fonts/PretendardVariable.woff2") format("woff2"); font-weight: 45 920; font-style: normal; font-display: swap; }
+:root, [data-theme="light"] {
+  --canvas: #F2F3F5; --surface: #FFFFFF; --surface-subtle: #FAFAFA; --fill-weak: #EEF0F2; --fill-hover: #E6E8EB;
+  --line: #E2E4E8; --line-strong: #C5CAD0; --line-control: #8B919A;
+  --fg: #17191C; --fg-secondary: #474C54; --fg-tertiary: #646A73; --fg-disabled: #A8AEB6;
+  --accent: #0381FE; --accent-strong: #0072DE; --accent-ink: #0066CC; --accent-weak: #E7F1FE; --on-accent: #FFFFFF; --control-on: #3E91FF;
+  --danger: #C9302C; --danger-weak: #FDEDEC; --warning: #9A5B00; --warning-weak: #FFF4E0; --success: #157A45; --success-weak: #E8F5EE;
+  --infer: #6A44C9; --infer-weak: #F1ECFC; --highlight: #FFDD78; --chart-base: #C9CED5;
+  --scrim: rgba(0, 0, 0, 0.40); --overlay-hover: rgba(0, 0, 0, 0.04); --overlay-press: rgba(0, 0, 0, 0.10);
+  --shadow-pop: 0 4px 12px rgba(23, 25, 28, 0.08), 0 1px 2px rgba(23, 25, 28, 0.06);
+  --shadow-toast: 0 8px 24px rgba(23, 25, 28, 0.16);
+}
+[data-theme="dark"] {
+  --canvas: #080808; --surface: #141518; --surface-subtle: #1B1C20; --fill-weak: #232429; --fill-hover: #2B2D33;
+  --line: #2A2C31; --line-strong: #3A3D44; --line-control: #6E747D;
+  --fg: #FAFAFA; --fg-secondary: #C2C6CC; --fg-tertiary: #8F949C; --fg-disabled: #5A5E66;
+  --accent: #0381FE; --accent-strong: #3E91FF; --accent-ink: #3E91FF; --accent-weak: #0E2340; --on-accent: #08080A; --control-on: #3E91FF;
+  --danger: #FF6B66; --danger-weak: #3B1716; --warning: #F5B248; --warning-weak: #362711; --success: #4CC38A; --success-weak: #10301F;
+  --infer: #A88BFA; --infer-weak: #251C40; --highlight: #6B5512; --chart-base: #3F434B;
+  --scrim: rgba(0, 0, 0, 0.60); --overlay-hover: rgba(255, 255, 255, 0.06); --overlay-press: rgba(255, 255, 255, 0.12);
+  --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-toast: 0 8px 24px rgba(0, 0, 0, 0.60);
+}
+:root {
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-12: 48px;
+  --radius-xs: 4px; --radius-s: 6px; --radius-m: 8px; --radius-l: 12px; --radius-xl: 16px; --radius-full: 999px;
+  --control-l: 40px; --control-m: 32px; --control-s: 28px; --row-log: 22px; --row-table: 36px; --appbar: 48px; --rail: 72px; --window-min: 1280px;
+  --opacity-disabled: 0.3;
+  --font-sans: "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", D2Coding, Consolas, ui-monospace, monospace;
+}
+.title-1 { font-family: var(--font-sans); font-size: 22px; line-height: 30px; font-weight: 700; letter-spacing: -0.015em; }
+.title-2 { font-family: var(--font-sans); font-size: 18px; line-height: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.title-3 { font-family: var(--font-sans); font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.005em; }
+.body-1 { font-family: var(--font-sans); font-size: 15px; line-height: 24px; font-weight: 400; }
+.body-2 { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; }
+.body-3 { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 400; }
+.label-1 { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 600; }
+.label-2 { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 600; }
+.caption { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 500; }
+.caption-s { font-family: var(--font-sans); font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: 0.02em; }
+.num-l { font-family: var(--font-sans); font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
+.num-m { font-family: var(--font-sans); font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: -0.01em; }
+.mono-1 { font-family: var(--font-mono); font-size: 13px; line-height: 22px; font-weight: 400; }
+.mono-2 { font-family: var(--font-mono); font-size: 12px; line-height: 18px; font-weight: 400; }
