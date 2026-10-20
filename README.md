@@ -64,11 +64,11 @@ LLM 기반 핵심 오류·특이사항 선별
 
 > 현재는 프로젝트 명세와 더미 로그를 기반으로 핵심 데이터 계약과 파싱·분석 엔진을 설계하는 단계입니다.
 
-## 🕵️ Team Homes
+## 🕵️ Team Holmes
 
 <div align="center">
 
-SHERLOG을 만드는 **Homes**입니다.
+SHERLOG을 만드는 **Holmes**입니다.
 
 </div>
 
