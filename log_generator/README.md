@@ -1,0 +1,44 @@
+# SEMES 합성 로그 데이터셋 생성기
+
+현재 구현 범위는 **S0~S5, RS0~RS2**입니다. SEMES 측 보안 사유로 실제 설비 로그를 제공받지 못했으므로, 제공된 더미 로그를 기반으로 LLM 평가용 시나리오 로그를 생성합니다. 함께 복사한 `log_gen.py`의 레시피별 Step/Function 목록, 메시지 형식, 시간별 sequence·서브모듈 파일 구성을 재사용합니다. 입력 자료에는 ZIP 원본 대신 압축 해제된 `dummy_logs_success`, `dummy_logs_error` 디렉터리가 있습니다.
+
+## 기존 생성기 분석
+
+- `build_recipe_steps()`가 레시피명 해시로 8~12개 Step과 Step당 1~4개 병렬 Submodule/Function을 고정합니다. 각 Function 내부에 1~4개의 무작위 Subfunction을 생성합니다.
+- 정상 Process는 모든 Step을 완료하고 SUCCESS, 오류 Process는 무작위 Step의 마지막 호출을 ABORTED로 만든 뒤 Process ERROR → End ABORTED → Run ABORTED를 출력합니다.
+- 원본에서는 호출 계획의 Function 이름과 실제 `generate_function_session()`의 Function 이름이 **독립 추첨**됩니다. Process ERROR는 계획 이름을 쓸 수 있어 실제 실패 Function과 어긋날 수 있습니다.
+- 정상 Subfunction 시간은 번호별 기본값 ±3ms입니다. ERROR/Timeout에서는 별도 지연을 뽑습니다. `Runtime is ...`는 실제 경과 시간과 무관한 난수입니다. 수치 파라미터는 조건과 무관한 균등 난수이고 ERROR 발생 여부도 별도 추첨입니다.
+- 모든 원본 이벤트는 해당 Submodule 파일에 기록됩니다. Process 전체 이벤트와 일반 Function의 Run/End만 sequence 파일에 중복 기록됩니다. 파일은 날짜·시간별로 나뉩니다.
+
+## 생성 규칙과 범위
+
+| 시나리오 | 주입 규칙 | 결과 |
+| --- | --- | --- |
+| S0 | 첫 Step의 Function에서 복구 가능한 Timeout ERROR와 재시도 성공 | Process SUCCESS, 핵심 오류 없음 |
+| S1 | 첫 Step에는 무관한 복구 ERROR, 두 번째 Step 마지막 Function에 직접 Sensor Read ERROR | Function ABORTED와 Process 중단 전파 |
+| S2 | 첫 Step에는 무관한 복구 ERROR, 두 번째 Step 마지막 Function에 지연 WARNING 후 WaitSeconds ERROR | 첫 징후와 직접 ERROR를 분리, Process 중단 |
+| S3 | 두 번째 Step 마지막 Function을 한 번 더 실행하거나 Subfunction End 하나를 누락 | Process SUCCESS, ERROR 없는 구조 이상. 누락형은 End 대응 검사에서 명시적 예외 |
+| S4 | 두 번째 Step 마지막 Function의 `submodule2 temp` 세 측정값에 이동·점진 변화·변동성 증가 중 하나를 주입 | Process SUCCESS, ERROR 없는 수치 이상 |
+| S5 | 두 번째 Step 마지막 Function에 직접 ERROR, 이후 두 Submodule 파일에 중단 알람, 별도 Function 두 개에 복구 가능한 ERROR | 직접 오류·전파·무관 오류의 우선순위 구분 |
+| RS0 | Etch Step에서 `AGN_GSP.setflow`가 `PHY_GAS01.setflow`를 호출. 밸브 Open 명령 뒤 낮은 유량과 직접 ERROR를 PHY 파일에 기록 | PHY → AGN → FNC_PROC 순서로 ABORTED. Sequence에는 호출·종료 전파가 보임 |
+| RS1 | Etch Step 중 `VALUE_INTERLOCK` 알람 하나만 기록. 원래 호출된 Function과 FNC_PROC는 ABORTED | 센서의 ATM 오인식은 가설로만 보관. 직접 원인 ERROR/센서값 로그 없음 |
+| RS2 | 두 번째 Step의 Function과 Subfunction을 시작한 직후 로그 종료 | 종료·ABORTED 로그 없음. Recipe Step 일부만 진행하고 Run/End 짝이 열려 있음 |
+
+지연과 Timeout의 관계, 온도·시간 분포는 **평가용 합성 가정**이며 검증된 HW 인과관계가 아닙니다. 정상 수치는 레시피·Subfunction별 기준에 작은 변동을 더합니다. Function `Runtime`은 생성된 실행 경과 시간으로 계산합니다. 병렬 Function은 호출 계획에 있는 이름으로 기록하고, Step은 모든 병렬 호출의 종료 후 진행합니다.
+
+각 Run은 `datasets/synthetic/<시나리오>_NNN/` 아래에 `logs/`, `ground_truth.json`, `event_mapping.json`, `metadata.json`을 갖습니다. **LLM 입력에는 `logs/`만 전달**하세요. 이벤트 ID는 로그 메시지에 들어가지 않으며, `event_mapping.json`은 동일 이벤트의 서브모듈·sequence 위치를 모두 담습니다. Ground Truth는 합성 시나리오에서 주입한 사건만 정답으로 표시하며 `target_process_start_event_id`로 배경 Process와 평가 대상을 구분합니다.
+
+한 Run은 대상 Process 외에 하루에 분산된 독립 Function 300회와 정상 배경 Process 최소 10회를 포함합니다. 레시피마다 로그 길이가 달라 총 6,500행에 도달할 때까지 배경 Process를 보충합니다. 원본 더미 로그의 파일 수·행 수에 가까운 평가 입력을 만들기 위한 구성입니다. 배경 Process는 대상 Run의 이상 주입과 별개로 SUCCESS로 완료됩니다. S0~S2·S5에서 배경 Function의 복구 가능한 Timeout은 두 건으로 제한하고, S3·S4에서는 ERROR 없이 생성합니다. 실제 배경 실행 횟수는 Run별 `metadata.json`에 기록됩니다.
+
+## 사용
+
+```bash
+python log_generator/generate_dataset.py --all --seed 42
+python log_generator/generate_dataset.py --scenario S2 --count 5 --seed 42
+python log_generator/generate_dataset.py --scenario RS0 --count 5 --seed 42
+python log_generator/generate_dataset.py --scenario S0 --count 3 --seed 7 --normal-variation 0.2 --noise-ratio 0.1
+python log_generator/validate_dataset.py --dataset datasets/synthetic
+python log_generator/test_dataset.py -v
+```
+
+`--all`의 기본 규모는 S0 10개, S1~S5와 RS0~RS2 각 5개로 총 50 Run입니다. 같은 시드·옵션·시나리오·순번이면 바이트 단위로 동일하게 재생성됩니다. 검증기는 형식, Timestamp, Run/End, 레시피 구조, 상태·주입 조건, 중복 이벤트 일치, 모든 매핑 위치와 Ground Truth 참조를 검사합니다. 테스트는 재현성과 매핑 훼손 감지도 확인합니다.

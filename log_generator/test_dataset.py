@@ -1,0 +1,67 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from generate_dataset import generate
+from validate_dataset import validate_run
+
+
+class DatasetTests(unittest.TestCase):
+    def test_scenarios_and_reproducibility(self):
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            for scenario in ("S0", "S1", "S2", "S3", "S4", "S5"):
+                a = generate(scenario, 2, 42, Path(first), 0.15, 0.05)
+                b = generate(scenario, 2, 42, Path(second), 0.15, 0.05)
+                for left, right in zip(a, b):
+                    self.assertEqual([], validate_run(left))
+                    log_files = list((left / "logs").rglob("*.log"))
+                    log_lines = sum(len(path.read_text(encoding="utf-8").splitlines()) for path in log_files)
+                    self.assertGreaterEqual(len(log_files), 140)
+                    self.assertGreaterEqual(log_lines, 6500)
+                    left_files = sorted(p.relative_to(left) for p in left.rglob("*") if p.is_file())
+                    right_files = sorted(p.relative_to(right) for p in right.rglob("*") if p.is_file())
+                    self.assertEqual(left_files, right_files)
+                    for rel in left_files:
+                        self.assertEqual((left / rel).read_bytes(), (right / rel).read_bytes())
+
+    def test_mapping_tamper_is_detected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = generate("S2", 1, 7, Path(temp), 0.15, 0.05)[0]
+            mapping_path = run / "event_mapping.json"
+            mapping = json.loads(mapping_path.read_text(encoding="utf-8"))
+            mapping["EVT-0001"][0]["line"] = 99999
+            mapping_path.write_text(json.dumps(mapping), encoding="utf-8")
+            self.assertTrue(any("missing source location" in error for error in validate_run(run)))
+
+    def test_realistic_abort_and_interruption_scenarios(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for scenario in ("RS0", "RS1", "RS2"):
+                with self.subTest(scenario=scenario):
+                    run = generate(scenario, 1, 42, Path(temp), 0.15, 0.05)[0]
+                    self.assertEqual([], validate_run(run))
+                    truth = json.loads((run / "ground_truth.json").read_text(encoding="utf-8"))
+                    mapping = json.loads((run / "event_mapping.json").read_text(encoding="utf-8"))
+
+                    def event_line(event_id):
+                        pos = next(p for p in mapping[event_id] if "sequence_" not in p["file"])
+                        return (run / "logs" / pos["file"]).read_text(encoding="utf-8").splitlines()[pos["line"] - 1]
+
+                    if scenario == "RS0":
+                        self.assertIn("Gas flow below setpoint", event_line(truth["core_error_ids"][0]))
+                        self.assertEqual(5, len(truth["propagation_event_ids"]))
+                        self.assertTrue(all("ABORTED" in event_line(eid) for eid in truth["propagation_event_ids"][0:2]))
+                    elif scenario == "RS1":
+                        self.assertFalse(truth["core_error_ids"])
+                        self.assertIn("ALARM OCCURRED", event_line(truth["related_alarm_event_ids"][0]))
+                        self.assertEqual("ABORTED", truth["expected_process_status"])
+                    else:
+                        self.assertEqual("INTERRUPTED", truth["expected_process_status"])
+                        self.assertFalse(truth["propagation_event_ids"])
+                        self.assertIn("Start.", event_line(truth["anomaly_details"]["open_subfunction_start_event_id"]))
+                        sequence = "\n".join(p.read_text(encoding="utf-8") for p in (run / "logs").rglob("sequence_*.log"))
+                        self.assertNotIn("Run ABORTED.", sequence)
+
+
+if __name__ == "__main__":
+    unittest.main()

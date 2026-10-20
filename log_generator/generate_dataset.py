@@ -1,0 +1,452 @@
+"""SEMES synthetic dataset generator (S0-S5, RS0-RS2).
+
+Uses the supplied generator's recipe topology, names and line formatting. All
+timing and parameter distributions below are synthetic evaluation assumptions.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import random
+import shutil
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SOURCE = Path(__file__).resolve().parent / "log_gen.py"
+spec = importlib.util.spec_from_file_location("semes_supplied_log_gen", SOURCE)
+legacy = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(legacy)
+
+SCENARIOS = {
+    "S0": ("normal_recovered", False),
+    "S1": ("direct_error_abort", True),
+    "S2": ("execution_delay", True),
+    "S3": ("execution_structure_change", False),
+    "S4": ("parameter_change", False),
+    "S5": ("complex_error", True),
+    "RS0": ("gas_flow_abort_chain", True),
+    "RS1": ("vacuum_interlock_alarm_only", True),
+    "RS2": ("pc_shutdown_incomplete_log", False),
+}
+DEFAULT_COUNTS = {"S0": 10, **{f"S{i}": 5 for i in range(1, 6)},
+                  "RS0": 5, "RS1": 5, "RS2": 5}
+BASE_TIME = datetime(2026, 10, 6, 8, 0, 0)
+BACKGROUND_FUNCTIONS = 300
+MIN_BACKGROUND_PROCESSES = 10
+MIN_LOG_LINES = 6500
+
+
+def dump(path: Path, data: object) -> None:
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+@dataclass
+class Event:
+    id: str
+    dt: datetime
+    submodule: str
+    loc: str
+    message: str
+
+
+class RunBuilder:
+    def __init__(self, scenario: str, ordinal: int, seed: int, variation: float, noise: float):
+        self.scenario = scenario
+        self.ordinal = ordinal
+        self.seed = seed
+        self.rng = random.Random(seed)
+        self.variation = variation
+        self.noise = noise
+        self.events: list[Event] = []
+        self.recipe = "TEST_RCP_03" if scenario in ("RS0", "RS1") else self.rng.choice(legacy.RECIPE_NAMES)
+        self.steps = legacy.RECIPE_STEPS[self.recipe]
+        self.start = BASE_TIME + timedelta(hours=13, minutes=ordinal * 2, milliseconds=self.rng.randrange(1000)) if scenario == "RS2" else BASE_TIME + timedelta(minutes=ordinal * 17, milliseconds=self.rng.randrange(1000))
+        self.core_error_ids: list[str] = []
+        self.propagation_ids: list[str] = []
+        self.recovered_error_ids: list[str] = []
+        self.first_anomaly_event_id: str | None = None
+        self.evidence_ids: list[str] = []
+        self.target: dict | None = None
+        self.status = "SUCCESS"
+        self.background_process_count = 0
+        self.target_process_start_event_id: str | None = None
+        self.anomaly_details: dict | None = None
+        self.related_alarm_ids: list[str] = []
+        self.omission_anchor_id: str | None = None
+        self.parameter_readings: list[dict] = []
+
+    def add(self, dt: datetime, sub: str, message: str, source_file: str | None = None) -> str:
+        eid = f"EVT-{len(self.events) + 1:04d}"
+        loc = legacy.fmt_loc(self.rng.randint(100, 899), source_file or legacy.PROC_FILE_NAME)
+        self.events.append(Event(eid, dt, sub, loc, message))
+        return eid
+
+    def process(self, dt: datetime, message: str) -> str:
+        return self.add(dt, legacy.PROC_SUBMODULE, message)
+
+    def function(self, start: datetime, sub: str, func: str, args: list[str], mode: str):
+        """Return (end, status); mode selects one controlled execution path."""
+        dt = start
+        suffix = " " + " ".join(args) if args else ""
+        self.add(dt, sub, f"[{sub}] ===> Run {func}{suffix} mode.")
+        dt += timedelta(milliseconds=self.rng.randint(2, 12))
+        count = 3 if mode == "parameter" else self.rng.randint(1, 3)
+        for j in range(count):
+            number = 2 if mode == "parameter" else self.rng.randint(1, 5)
+            name = f"subfunction{number}"
+            sub_start_id = self.add(dt, sub, f"{name} Start.")
+            base = legacy.SUBFUNC_BASE_MS[number]
+            duration = max(2, round(base * (1 + self.rng.uniform(-self.variation, self.variation))))
+            if mode == "delay" and j == count - 1:
+                # Observable warning precedes the direct timeout; relation is a
+                # generator rule, not a verified physical root cause.
+                dt += timedelta(milliseconds=3000)
+                anomaly = self.add(dt, sub, f"WARNING : {name} running longer than expected")
+                self.first_anomaly_event_id = anomaly
+                self.evidence_ids.append(anomaly)
+                dt += timedelta(milliseconds=2000)
+                err = self.add(dt, sub, "ERROR : WaitSeconds Error")
+                self.core_error_ids.append(err)
+                self.evidence_ids.append(err)
+                dt += timedelta(milliseconds=self.rng.randint(1, 10))
+                end = self.add(dt, sub, f"[{sub}] ===> End {func} mode [ABORTED]")
+                self.propagation_ids.append(end)
+                return dt, "ABORTED"
+            dt += timedelta(milliseconds=duration)
+            # Parameter baseline is conditional on recipe and subfunction.
+            baseline = 25 + 3 * legacy.RECIPE_NAMES.index(self.recipe) + number
+            value = baseline + self.rng.gauss(0, max(0.01, self.variation * 2))
+            if mode == "parameter":
+                pattern = ("shift", "gradual", "volatility")[(self.ordinal - 1) % 3]
+                offset = {"shift": [5, 5, 5], "gradual": [2, 4, 6],
+                          "volatility": [5, -5, 6]}[pattern][j]
+                value += offset
+            parameter_id = self.add(dt, sub, f"submodule{number} temp : {value:.1f}")
+            if mode == "parameter":
+                self.parameter_readings.append({"event_id": parameter_id, "value": round(value, 1)})
+                self.evidence_ids.append(parameter_id)
+                if j == 0:
+                    self.first_anomaly_event_id = parameter_id
+            dt += timedelta(milliseconds=self.rng.randint(1, 3))
+            if mode == "omit_end" and j == count - 1:
+                self.omission_anchor_id = sub_start_id
+                self.evidence_ids.append(sub_start_id)
+            else:
+                self.add(dt, sub, f"{name} End.")
+            dt += timedelta(milliseconds=self.rng.randint(1, 4))
+
+        if mode == "recover":
+            dt += timedelta(milliseconds=3000)
+            err = self.add(dt, sub, "ERROR : Timeout Error")
+            self.recovered_error_ids.append(err)
+            dt += timedelta(milliseconds=self.rng.randint(10, 40))
+            self.add(dt, sub, "WARNING : retry after Timeout Error")
+            dt += timedelta(milliseconds=self.rng.randint(15, 40))
+            self.add(dt, sub, "Retry SUCCESS.")
+        elif mode == "abort":
+            err = self.add(dt, sub, "ERROR : Sensor Read Error")
+            self.core_error_ids.append(err)
+            self.first_anomaly_event_id = err
+            self.evidence_ids.append(err)
+            dt += timedelta(milliseconds=self.rng.randint(1, 10))
+            end = self.add(dt, sub, f"[{sub}] ===> End {func} mode [ABORTED]")
+            self.propagation_ids.append(end)
+            return dt, "ABORTED"
+        elif self.rng.random() < self.noise:
+            self.add(dt, sub, "WARNING : transient wait, recovered")
+
+        runtime = (dt - start).total_seconds()
+        self.add(dt, sub, f"Runtime is {runtime:.3f}(sec)")
+        dt += timedelta(milliseconds=self.rng.randint(1, 10))
+        end_id = self.add(dt, sub, f"[{sub}] ===> End {func} mode [SUCCESS]")
+        if mode == "omit_end":
+            self.first_anomaly_event_id = end_id
+            self.evidence_ids.append(end_id)
+        return dt, "SUCCESS"
+
+    def gas_failure(self, start: datetime):
+        """Nested call chain; only the physical gas module writes the direct error."""
+        self.add(start, "AGN_GSP", "[AGN_GSP] ===> Run setflow mode.")
+        dt = start + timedelta(milliseconds=8)
+        self.add(dt, "PHY_GAS01", "[PHY_GAS01] ===> Run setflow mode.")
+        dt += timedelta(milliseconds=5)
+        command = self.add(dt, "PHY_GAS01", "Gas valve Open set signal sent to HW.")
+        dt += timedelta(milliseconds=120)
+        flow = self.add(dt, "PHY_GAS01", "Gas flow : 0.2 slm (setpoint : 10.0 slm)")
+        dt += timedelta(milliseconds=2)
+        error = self.add(dt, "PHY_GAS01", "ERROR : Gas flow below setpoint after valve Open command")
+        self.core_error_ids.append(error)
+        self.first_anomaly_event_id = flow
+        self.evidence_ids.extend([command, flow, error])
+        dt += timedelta(milliseconds=5)
+        self.propagation_ids.append(self.add(dt, "PHY_GAS01", "[PHY_GAS01] ===> End setflow mode [ABORTED]"))
+        dt += timedelta(milliseconds=5)
+        self.propagation_ids.append(self.add(dt, "AGN_GSP", "[AGN_GSP] ===> End setflow mode [ABORTED]"))
+        self.target = {"step_number": 4, "submodule": "PHY_GAS01", "function": "setflow"}
+        self.anomaly_details = {"type": "gas_flow_abort_chain", "caller": "AGN_GSP", "command_event_id": command, "flow_event_id": flow}
+        return dt, "ABORTED"
+
+    def interlock_failure(self, start: datetime, sub: str, func: str, args: list[str]):
+        suffix = " " + " ".join(args) if args else ""
+        self.add(start, sub, f"[{sub}] ===> Run {func}{suffix} mode.")
+        dt = start + timedelta(milliseconds=100)
+        alarm = self.add(dt, "VALUE_INTERLOCK", "ALARM OCCURRED : [5201] Value Interlock")
+        self.related_alarm_ids.append(alarm)
+        self.first_anomaly_event_id = alarm
+        self.evidence_ids.append(alarm)
+        dt += timedelta(milliseconds=5)
+        self.propagation_ids.append(self.add(dt, sub, f"[{sub}] ===> End {func} mode [ABORTED]"))
+        self.target = {"step_number": 4, "submodule": "VALUE_INTERLOCK", "function": "monitor"}
+        self.anomaly_details = {"type": "alarm_only_interlock", "observed_step": "Etch", "sensor_fault_is_hypothesis": True}
+        return dt, "ABORTED"
+
+    def interrupted_function(self, start: datetime, sub: str, func: str, args: list[str]):
+        suffix = " " + " ".join(args) if args else ""
+        run = self.add(start, sub, f"[{sub}] ===> Run {func}{suffix} mode.")
+        dt = start + timedelta(milliseconds=10)
+        sub_run = self.add(dt, sub, "subfunction1 Start.")
+        self.first_anomaly_event_id = sub_run
+        self.evidence_ids.extend([run, sub_run])
+        self.target = {"step_number": 2, "submodule": sub, "function": func}
+        self.anomaly_details = {"type": "abrupt_log_cutoff", "open_function_run_event_id": run,
+                                "open_subfunction_start_event_id": sub_run, "cause_is_hypothesis": True}
+        return dt, "INTERRUPTED"
+
+    def build_process(self, start: datetime, primary: bool):
+        dt = start
+        lot = self.rng.choice(legacy.DUMMY_LOT_IDS)
+        path = f"[(@RMS@)]{lot}_PJ1@{dt:%y%m%d%H%M%S}/Module1/RUN/Process/Module1/Process/TEST/{self.recipe}.rcp {lot}.A01 {lot} 0"
+        process_start_id = self.process(dt, f"[FUNC_FNC_PROC] ===> Run PROCESS  {path} mode.")
+        if primary:
+            self.target_process_start_event_id = process_start_id
+        dt += timedelta(milliseconds=self.rng.randint(100, 500))
+        self.process(dt, "[FUNC_FNC_PROC] TempChk => Disabled!")
+        dt += timedelta(milliseconds=5)
+        self.process(dt, "===> [FUNC_FNC_PROC] WaitEndALC is MODE_SUCCESS..")
+        dt += timedelta(seconds=1)
+        self.process(dt, "===> [FUNC_FNC_PROC] Run Prepare Process.")
+        dt += timedelta(seconds=1)
+
+        target_step = (4 if self.scenario in ("RS0", "RS1") else 2) if primary and self.scenario != "S0" else None
+        # A recovered error in S0 and in the failing scenarios supplies bounded
+        # unrelated noise, without changing the final process status.
+        recovery_step = 1 if primary and self.scenario in ("S0", "S1", "S2") else None
+        process_status = "SUCCESS"
+        for step_no, (step_name, calls) in enumerate(self.steps, 1):
+            self.process(dt, f"===> [FUNC_FNC_PROC] Run {step_no} Step [{step_name}] Process.")
+            step_start = dt + timedelta(milliseconds=30)
+            results = []
+            for i, (sub, func, args) in enumerate(calls):
+                if primary and step_no == target_step and i == len(calls) - 1 and self.scenario in ("RS0", "RS1", "RS2"):
+                    fstart = step_start + timedelta(milliseconds=i * 25)
+                    if self.scenario == "RS2" and results:
+                        fstart = max(x[0] for x in results) + timedelta(milliseconds=25)
+                    if self.scenario == "RS0":
+                        result = self.gas_failure(fstart)
+                        results.append((*result, "AGN_GSP", "setflow"))
+                    elif self.scenario == "RS1":
+                        result = self.interlock_failure(fstart, sub, func, args)
+                        results.append((*result, sub, func))
+                    else:
+                        result = self.interrupted_function(fstart, sub, func, args)
+                        results.append((*result, sub, func))
+                    continue
+                mode = "normal"
+                if step_no == recovery_step and i == 0:
+                    mode = "recover"
+                if step_no == target_step and i == len(calls) - 1:
+                    mode = {
+                        "S1": "abort", "S2": "delay", "S3": "omit_end" if self.ordinal % 2 == 0 else "normal",
+                        "S4": "parameter", "S5": "abort",
+                    }[self.scenario]
+                    self.target = {"step_number": step_no, "submodule": sub, "function": func}
+                fstart = step_start + timedelta(milliseconds=i * 25)
+                first_run_id = f"EVT-{len(self.events) + 1:04d}"
+                results.append((*self.function(fstart, sub, func, args, mode), sub, func))
+                if primary and step_no == target_step and i == len(calls) - 1:
+                    if self.scenario == "S3" and self.ordinal % 2:
+                        repeat_start = results[-1][0] + timedelta(milliseconds=20)
+                        repeat_id = f"EVT-{len(self.events) + 1:04d}"
+                        results.append((*self.function(repeat_start, sub, func, args, "normal"), sub, func))
+                        self.first_anomaly_event_id = repeat_id
+                        self.evidence_ids.extend([first_run_id, repeat_id])
+                        self.anomaly_details = {"type": "function_repeat", "first_run_event_id": first_run_id,
+                                                "repeat_run_event_id": repeat_id}
+                    elif self.scenario == "S3":
+                        self.anomaly_details = {"type": "missing_subfunction_end",
+                                                "omission_anchor_event_id": self.omission_anchor_id}
+                    elif self.scenario == "S4":
+                        pattern = ("shift", "gradual", "volatility")[(self.ordinal - 1) % 3]
+                        self.anomaly_details = {"type": "parameter_change", "parameter": "submodule2 temp",
+                                                "pattern": pattern, "readings": self.parameter_readings,
+                                                "baseline": 27 + 3 * legacy.RECIPE_NAMES.index(self.recipe)}
+                    elif self.scenario == "S5":
+                        self.anomaly_details = {"type": "direct_error_with_propagation",
+                                                "affected_scope": "target_process",
+                                                "unrelated_recovery_scope": "standalone_functions"}
+            dt = max(x[0] for x in results) + timedelta(milliseconds=30)
+            if primary and self.scenario == "RS2" and step_no == target_step:
+                self.status = "INTERRUPTED"
+                break
+            failures = [x for x in results if x[1] == "ABORTED"]
+            if failures:
+                _, _, sub, func = failures[0]
+                if primary and self.scenario == "S5":
+                    other_sub = "Submodule1" if sub != "Submodule1" else "Submodule2"
+                    for alarm_no, alarm_sub in ((4101, sub), (4102, other_sub)):
+                        alarm_id = self.add(dt, alarm_sub, f"ALARM OCCURRED : [{alarm_no}] Function abort reported",
+                                            source_file="I-Alarm_code.cpp")
+                        self.related_alarm_ids.append(alarm_id)
+                        self.propagation_ids.append(alarm_id)
+                        dt += timedelta(milliseconds=10)
+                prop = self.process(dt, f"[FUNC_FNC_PROC] ERROR : Function aborted (Step {step_no} [{step_name}], {sub} {func})")
+                self.propagation_ids.append(prop)
+                dt += timedelta(milliseconds=10)
+                self.propagation_ids.append(self.process(dt, "[FUNC_FNC_PROC] ===> End  mode [ABORTED]"))
+                dt += timedelta(seconds=1)
+                self.propagation_ids.append(self.process(dt, "===> [FUNC_FNC_PROC] Run ABORTED."))
+                process_status = "ABORTED"
+                if primary:
+                    self.status = "ABORTED"
+                break
+        if process_status == "SUCCESS":
+            if primary and self.scenario == "RS2":
+                return dt
+            self.process(dt, "===> [FUNC_FNC_PROC] Run Post Process")
+            dt += timedelta(milliseconds=250)
+            self.process(dt, "[FUNC_FNC_PROC] ===> End  mode [SUCCESS]")
+            dt += timedelta(seconds=1)
+            self.process(dt, "===> [FUNC_FNC_PROC] Run SUCCESS.")
+        return dt
+
+    def build(self):
+        self.build_process(self.start, primary=True)
+        # Match the source generator's day-wide file spread and process/function
+        # mixture. Background runs are normal context, not scenario injections.
+        for i in range(BACKGROUND_FUNCTIONS):
+            sub = self.rng.choice(legacy.SUBMODULES[legacy.PROC_MODULE])
+            func, args = self.rng.choice(legacy.FUNCTIONS[legacy.PROC_MODULE][sub])
+            start = BASE_TIME + timedelta(hours=self.rng.randint(0, 11),
+                                          minutes=self.rng.randint(0, 59),
+                                          seconds=self.rng.randint(0, 59),
+                                          milliseconds=self.rng.randint(0, 999))
+            if i < 2 and self.scenario in ("S0", "S1", "S2", "S5"):
+                mode = "recover"
+                if self.scenario == "S5" and self.target and sub == self.target["submodule"]:
+                    sub = next(s for s in legacy.SUBMODULES[legacy.PROC_MODULE] if s != sub)
+                    func, args = self.rng.choice(legacy.FUNCTIONS[legacy.PROC_MODULE][sub])
+            else:
+                mode = "normal"
+            self.function(start, sub, func, args, mode)
+        while self.background_process_count < MIN_BACKGROUND_PROCESSES or self.estimated_log_lines() < MIN_LOG_LINES:
+            i = self.background_process_count
+            start = BASE_TIME + timedelta(hours=i % 12, minutes=self.rng.randint(0, 20),
+                                          milliseconds=self.rng.randint(0, 999))
+            self.build_process(start, primary=False)
+            self.background_process_count += 1
+        return self
+
+    def estimated_log_lines(self):
+        return sum(1 + (e.submodule == legacy.PROC_SUBMODULE or "===> Run " in e.message or "===> End " in e.message)
+                   for e in self.events)
+
+    def write(self, root: Path):
+        run_id = f"{self.scenario}_{self.ordinal:03d}"
+        run_dir = root / run_id
+        logs = run_dir / "logs"
+        if logs.exists():
+            if not logs.resolve().is_relative_to(root.resolve()) or logs.is_symlink():
+                raise ValueError("Unsafe logs path")
+            shutil.rmtree(logs)
+        logs.mkdir(parents=True, exist_ok=True)
+        mapping = {e.id: [] for e in self.events}
+        buckets: dict[str, list[tuple[str, str]]] = {}
+        for e in sorted(self.events, key=lambda item: item.dt):
+            hour = f"{e.dt:%Y%m%d}"
+            suffix = f"{e.dt:%H}"
+            own = f"{hour}/{e.submodule}_{suffix}.log"
+            line = f"{legacy.fmt_ts(e.dt)}[Module1] {e.loc} {e.message}"
+            buckets.setdefault(own, []).append((e.id, line))
+            if e.submodule == legacy.PROC_SUBMODULE or "===> Run " in e.message or "===> End " in e.message:
+                sequence = f"{hour}/sequence_{suffix}.log"
+                seq_line = f"{legacy.fmt_ts(e.dt)}[Module1] {e.message}"
+                buckets.setdefault(sequence, []).append((e.id, seq_line))
+        for filename, lines in sorted(buckets.items()):
+            dest = logs / filename
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text("\n".join(line for _, line in lines) + "\n", encoding="utf-8")
+            for lineno, (eid, _) in enumerate(lines, 1):
+                mapping[eid].append({"file": filename, "line": lineno})
+        truth = {
+            "scenario_id": run_id,
+            "scenario_type": SCENARIOS[self.scenario][0],
+            "target_process_start_event_id": self.target_process_start_event_id,
+            "has_core_error": bool(self.core_error_ids),
+            "core_error_ids": self.core_error_ids,
+            "first_anomaly_event_id": self.first_anomaly_event_id,
+            "investigation_targets": [self.target] if self.target else [],
+            "evidence_event_ids": self.evidence_ids,
+            "propagation_event_ids": self.propagation_ids,
+            "recovered_error_ids": self.recovered_error_ids,
+            "related_alarm_event_ids": self.related_alarm_ids,
+            "anomaly_details": self.anomaly_details,
+            "expected_process_status": self.status,
+            "ground_truth_scope": "synthetic_scenario",
+            "hardware_root_cause_verified": False,
+            "synthetic_assumption": True,
+        }
+        metadata = {
+            "scenario_id": run_id,
+            "scenario": self.scenario,
+            "seed": self.seed,
+            "recipe": self.recipe,
+            "normal_variation": self.variation,
+            "noise_ratio": self.noise,
+            "background_function_sessions": BACKGROUND_FUNCTIONS,
+            "background_process_runs": self.background_process_count,
+            "minimum_log_lines": MIN_LOG_LINES,
+            "assumptions": "Synthetic conditional temperature and function timing distributions; no verified equipment behavior.",
+            "source_generator": str(SOURCE.relative_to(PROJECT_ROOT)).replace("\\", "/"),
+        }
+        dump(run_dir / "ground_truth.json", truth)
+        dump(run_dir / "event_mapping.json", mapping)
+        dump(run_dir / "metadata.json", metadata)
+        return run_dir
+
+
+def generate(scenario: str, count: int, seed: int, output: Path, variation: float, noise: float):
+    if scenario not in SCENARIOS or count < 1 or not 0 <= variation <= 1 or not 0 <= noise <= 1:
+        raise ValueError("Invalid scenario, count, variation, or noise")
+    output.mkdir(parents=True, exist_ok=True)
+    result = []
+    for ordinal in range(1, count + 1):
+        material = f"{seed}:{scenario}:{ordinal}".encode()
+        run_seed = int.from_bytes(hashlib.sha256(material).digest()[:8], "big")
+        result.append(RunBuilder(scenario, ordinal, run_seed, variation, noise).build().write(output))
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--scenario", choices=SCENARIOS)
+    group.add_argument("--all", action="store_true")
+    parser.add_argument("--count", type=int)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--normal-variation", type=float, default=0.15)
+    parser.add_argument("--noise-ratio", type=float, default=0.05)
+    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "datasets" / "synthetic")
+    args = parser.parse_args()
+    selected = DEFAULT_COUNTS if args.all else {args.scenario: DEFAULT_COUNTS[args.scenario]}
+    for scenario, default_count in selected.items():
+        runs = generate(scenario, args.count or default_count, args.seed, args.output, args.normal_variation, args.noise_ratio)
+        print(f"{scenario}: {len(runs)} runs -> {args.output}")
+
+
+if __name__ == "__main__":
+    main()
