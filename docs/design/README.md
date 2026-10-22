@@ -12,6 +12,7 @@
 | `tokens.css` | `tokens.json`을 CSS 변수와 글자 스타일 클래스(`.title-1`, `.mono-1` 등)로 옮긴 것. 감싸는 요소에 `data-theme="dark"`를 주면 다크 테마 |
 | `components.css` | 컴포넌트 클래스(`sl-btn`, `sl-badge`, `sl-log-row` 등). `tokens.css` 다음에 불러온다 |
 | `components/*.md` | 컴포넌트 16개의 사용 규칙 |
+| `SHERLOG_WIREFRAME.html` | 화면 10개 와이어프레임 초안(S15P31B107-30). 폰트를 내장한 단일 파일이라 브라우저로 바로 열린다 |
 
 - 값을 바꿀 때는 `tokens.json`과 `tokens.css`를 같이 고친다. 컴포넌트 CSS에는 색·크기 값을 직접 쓰지 않고 토큰 변수만 쓴다.
 - 컴포넌트: [Button](components/Button.md) · [TextField](components/TextField.md) · [Chip](components/Chip.md) · [SegmentedControl](components/SegmentedControl.md) · [Checkbox](components/Checkbox.md) · [Tabs](components/Tabs.md) · [Badge](components/Badge.md) · [ProgressBar](components/ProgressBar.md) · [Toast](components/Toast.md) · [Dialog](components/Dialog.md) · [LogViewer](components/LogViewer.md) · [DataTable](components/DataTable.md) · [Histogram](components/Histogram.md) · [EventCard](components/EventCard.md) · [AiSummary](components/AiSummary.md) · [AppShell](components/AppShell.md)
