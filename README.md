@@ -123,6 +123,7 @@ SHERLOG을 만드는 **Holmes**입니다.
 ## 📚 문서
 
 - [프로젝트 상세 명세](docs/PROJECT_SPEC.md)
+- [요구사항 명세서 (기능 · 화면)](docs/requirements/REQUIREMENTS_SPEC.md) · [Word](docs/requirements/REQUIREMENTS_SPEC.docx)
 - [브랜치 관리 전략](docs/BRANCH_STRATEGY.md)
 - [Jira 컨벤션](docs/JIRA_CONVENTION.md)
 - [Jira 자동화 적용 기록](docs/JIRA_AUTOMATION.md)
