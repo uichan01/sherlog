@@ -12,6 +12,8 @@ LINE = re.compile(r"^\[(\d{4}/\d\d/\d\d \d\d:\d\d:\d\d\.\d{3})\]\[Module1\] (?:\
 RUN = re.compile(r"\[([^]]+)\] ===> Run (FUNCTION\d+|setflow)\b")
 END = re.compile(r"\[([^]]+)\] ===> End (FUNCTION\d+|setflow) mode \[(SUCCESS|ABORTED)\]")
 STEP = re.compile(r"Run (\d+) Step \[([^]]+)\] Process")
+PROCESS_END = re.compile(r"\[FUNC_FNC_(PROC|POST)\] ===> End  mode \[(SUCCESS|ABORTED)\]")
+PROCESS_FINAL = re.compile(r"===> \[FUNC_FNC_(PROC|POST)\] Run (SUCCESS|ABORTED)\.")
 
 
 def validate_run(run_dir: Path) -> list[str]:
@@ -94,7 +96,10 @@ def validate_run(run_dir: Path) -> list[str]:
         if "===> Run PROCESS " in line:
             active_calls = None
             current_process = {"id": eid, "steps": [], "calls": [], "status": None,
-                               "ended": False, "final_status": None}
+                               "ended": False, "final_status": None,
+                               "kind": "POST" if "[FUNC_FNC_POST]" in line else "PROC",
+                               "recipe": re.search(r"/([^/\s]+)\.rcp ", line).group(1),
+                               "start": line[1:24], "end": None}
             processes.append(current_process)
         match = RUN.search(line)
         if match:
@@ -118,20 +123,23 @@ def validate_run(run_dir: Path) -> list[str]:
             current_process["steps"].append((int(match.group(1)), match.group(2)))
             active_calls = []
             current_process["calls"].append(active_calls)
-        if "[FUNC_FNC_PROC] ===> End  mode" in line:
+        match = PROCESS_END.search(line)
+        if match:
             if current_process is None:
                 errors.append("process End without Run")
             else:
                 current_process["ended"] = True
-                current_process["status"] = "ABORTED" if "[ABORTED]" in line else "SUCCESS"
+                current_process["status"] = match.group(2)
                 pending_process = current_process
                 current_process = None
                 active_calls = None
-        if "===> [FUNC_FNC_PROC] Run SUCCESS." in line or "===> [FUNC_FNC_PROC] Run ABORTED." in line:
+        match = PROCESS_FINAL.search(line)
+        if match:
             if pending_process is None:
                 errors.append("process final Run without End")
             else:
-                pending_process["final_status"] = "ABORTED" if "ABORTED" in line else "SUCCESS"
+                pending_process["final_status"] = match.group(2)
+                pending_process["end"] = line[1:24]
                 pending_process = None
         if metadata["scenario"] == "RS2" and eid == details.get("open_subfunction_start_event_id"):
             active_calls = None
@@ -146,7 +154,7 @@ def validate_run(run_dir: Path) -> list[str]:
         metadata["scenario"] == "S3" and (truth.get("anomaly_details") or {}).get("type") == "missing_subfunction_end") else 0
     if sum(sub_starts.values()) - sum(sub_ends.values()) != expected_missing_sub_ends:
         errors.append("subfunction Start/End mismatch")
-    expected_process_count = 1 + metadata.get("background_process_runs", 0)
+    expected_process_count = 1 + metadata.get("background_process_runs", 0) + metadata.get("post_process_runs", 0)
     if len(processes) != expected_process_count or any(
         (not p["ended"] and not (scenario == "RS2" and i == 0)) or
         (p["ended"] and p["status"] != p["final_status"])
@@ -154,14 +162,24 @@ def validate_run(run_dir: Path) -> list[str]:
         errors.append("process Run/End mismatch")
     if processes and processes[0]["id"] != truth["target_process_start_event_id"]:
         errors.append("target process ID mismatch")
-    from generate_dataset import legacy
-    expected_steps = legacy.RECIPE_STEPS[metadata["recipe"]]
+    # One PM runs one process at a time. An interrupted run has no end and is checked by its start only.
+    spans = sorted((p["start"], p["end"] or p["start"]) for p in processes)
+    if any(later[0] <= earlier[1] for earlier, later in zip(spans, spans[1:])):
+        errors.append("processes overlap in time")
+    from generate_dataset import RECIPE_STEPS
+    expected_steps = RECIPE_STEPS[metadata["recipe"]]
+    # PROC and POST run as a set: a POST follows every PROC that ends SUCCESS, and nothing else does.
+    for previous, process in zip([None] + processes, processes + [None]):
+        after_success = previous is not None and previous["kind"] == "PROC" and previous["final_status"] == "SUCCESS"
+        if after_success != (process is not None and process["kind"] == "POST"):
+            errors.append("PROC/POST set mismatch")
     for process_index, process in enumerate(processes):
         steps = process["steps"]
-        if steps != [(i, name) for i, (name, _) in enumerate(expected_steps[:len(steps)], 1)]:
+        recipe_steps = RECIPE_STEPS[process["recipe"]]
+        if steps != [(i, name) for i, (name, _) in enumerate(recipe_steps[:len(steps)], 1)]:
             errors.append(f"process {process_index + 1} recipe step order mismatch")
         for index, calls in enumerate(process["calls"]):
-            expected = [(sub, func) for sub, func, _ in expected_steps[index][1]]
+            expected = [(sub, func) for sub, func, _ in recipe_steps[index][1]]
             if process_index == 0 and scenario == "RS0" and index == 3:
                 expected[-1:] = [("AGN_GSP", "setflow"), ("PHY_GAS01", "setflow")]
             if (process_index == 0 and metadata["scenario"] == "S3" and index == 1
@@ -169,7 +187,7 @@ def validate_run(run_dir: Path) -> list[str]:
                 expected.append(expected[-1])
             if calls != expected:
                 errors.append(f"process {process_index + 1} step {index + 1} function structure mismatch")
-        if process_index > 0 and (len(steps) != len(expected_steps) or process["status"] != "SUCCESS"):
+        if process_index > 0 and (len(steps) != len(recipe_steps) or process["status"] != "SUCCESS"):
             errors.append(f"background process {process_index} incomplete")
     target_steps = processes[0]["steps"] if processes else []
     if metadata["scenario"] in ("S0", "S3", "S4") and len(target_steps) != len(expected_steps):

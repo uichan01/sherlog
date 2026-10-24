@@ -34,6 +34,25 @@ class DatasetTests(unittest.TestCase):
             mapping_path.write_text(json.dumps(mapping), encoding="utf-8")
             self.assertTrue(any("missing source location" in error for error in validate_run(run)))
 
+    def test_post_runs_after_every_successful_proc(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for scenario, target_post in (("S0", 1), ("S1", 0)):  # S1의 대상 PROC는 중단되어 POST가 없다
+                with self.subTest(scenario=scenario):
+                    run = generate(scenario, 1, 42, Path(temp), 0.15, 0.05)[0]
+                    metadata = json.loads((run / "metadata.json").read_text(encoding="utf-8"))
+                    self.assertEqual(metadata["background_process_runs"] + target_post, metadata["post_process_runs"])
+                    self.assertTrue(list((run / "logs").rglob("FUNC_FNC_POST_*.log")))
+                    sequence = "\n".join(p.read_text(encoding="utf-8") for p in (run / "logs").rglob("sequence_*.log"))
+                    self.assertEqual(metadata["post_process_runs"], sequence.count("[FUNC_FNC_POST] ===> Run PROCESS"))
+
+    def test_missing_post_is_detected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = generate("S0", 1, 42, Path(temp), 0.15, 0.05)[0]
+            for path in (run / "logs").rglob("*.log"):  # POST 실행을 모두 PROC로 바꾼다(두 파일의 같은 줄을 함께)
+                text = path.read_text(encoding="utf-8")
+                path.write_text(text.replace("[FUNC_FNC_POST] ===> Run PROCESS", "[FUNC_FNC_PROC] ===> Run PROCESS"), encoding="utf-8")
+            self.assertIn("PROC/POST set mismatch", validate_run(run))
+
     def test_realistic_abort_and_interruption_scenarios(self):
         with tempfile.TemporaryDirectory() as temp:
             for scenario in ("RS0", "RS1", "RS2"):
