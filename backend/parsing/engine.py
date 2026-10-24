@@ -154,7 +154,7 @@ class _LineParser:
 
     def _parse_line(self, raw, line_no, offset, events, extra) -> Optional[ParsedEvent]:
         log_profile, pm = self.log_profile, self.pm
-        text, decoded = _decode(raw.rstrip(b"\r"), log_profile.encodings)
+        text, decoded = decode_line(raw.rstrip(b"\r"), log_profile.encodings)
         if line_no == 1:
             text = text.lstrip("﻿")  # UTF-8 BOM
         head = self.header_re.match(text)
@@ -254,7 +254,8 @@ class _LineParser:
         )
 
 
-def _decode(raw: bytes, encodings: List[str]) -> Tuple[str, bool]:
+def decode_line(raw: bytes, encodings: List[str]) -> Tuple[str, bool]:
+    """앞의 인코딩부터 시도한다. 모두 안 되면 첫 인코딩으로 깨진 글자를 바꿔 넣고 False를 돌려준다."""
     for encoding in encodings:
         try:
             return raw.decode(encoding), True
