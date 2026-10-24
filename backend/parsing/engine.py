@@ -111,7 +111,7 @@ def parse_file(
                     submodule=groups.get("submodule"),
                     message=message,
                     parse_status=ParseStatus.UNPARSED,
-                    unparsed_reason="no_rule_matched",
+                    unparsed_reason=",".join(reasons + ["no_rule_matched"]),
                 )
             )
             continue
