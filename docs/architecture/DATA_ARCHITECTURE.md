@@ -168,7 +168,10 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 **[결정] 고정하는 것과 LLM이 정하는 것**
 - **고정:** 규칙을 적는 틀(키 이름)과 출력 어휘(6장)만 고정한다. 엔진이 프로파일을 읽어 실행하고, 검증기가 규칙별 수치를 내고, BE·AI가 출력만 보고 동작하려면 이 둘이 고정되어야 한다.
 - **LLM이 정함:** 줄 머리·메시지를 나누는 법, 필드와 그 이름, 규칙 수, 정규식, 템플릿, 각 규칙의 이벤트 유형은 LLM이 로그를 보고 정한다.
-- **필드 이름 처리:** 예약된 그룹 이름(`ts`, `module`, `submodule`, `function`, `args`, `status`, `level`)으로 잡은 값은 출력 필드로 간다. 새 이름은 `attrs`에 그대로 넣는다.
+- **필드 이름 처리:**
+  - 예약된 그룹 이름(`ts`, `module`, `submodule`, `function`, `args`, `status`, `level`)으로 잡은 값은 출력 필드로 간다.
+  - `param_name`·`param_value`·`param_unit` 그룹은 `params`의 한 항목이 된다.
+  - 새 이름은 `attrs`에 그대로 넣는다.
 
 **형식 [결정]**
 - 파싱 프로파일은 JSON 파일이다(프로젝트 상세 명세의 "파싱 프로파일 JSON 후보").
@@ -182,20 +185,36 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 - 더미 형식의 승인된 프로파일 하나를 기본으로 둔다. 손으로 쓰든 LLM 후보를 고쳐 승인하든 상관없다.
 - 채점용 수동 프로파일은 따로 두지 않는다. 그것으로는 더미와 같은 형식만 채점할 수 있기 때문이다. LLM 프로파일의 정확도는 10장의 정답 데이터로 잰다.
 
-**[제안] 로그 종류 하나의 프로파일 구조**
+**프로파일 구조**
+
+모델은 [`backend/parsing/profile.py`](../../backend/parsing/profile.py), LLM 출력 검사에 쓰는 JSON Schema는 [`backend/parsing/schemas/parsing_profile.schema.json`](../../backend/parsing/schemas/parsing_profile.schema.json)이다.
+
+프로파일 전체:
+
+| 항목 | 내용 |
+|---|---|
+| `name`, `version` | 이름과 1부터 올라가는 버전. 출력의 `profile_version`은 `이름-v버전`이다(예: `dummy-etch-v1`) |
+| `status` | `draft` / `validated` / `approved` |
+| `source` | `manual` / `llm`(LLM 후보를 사람이 고친 것 포함) |
+| `log_types` | 로그 종류별 규칙 세트 목록. 종류 이름은 겹칠 수 없다 |
+
+로그 종류 하나:
 
 | 항목 | 내용 | 더미 예 |
 |---|---|---|
-| `file_pattern` | 파일 이름 규칙 | `Submodule{n}_{HH}.log`, `FUNC_FNC_PROC_{HH}.log`, 알람 `{YYYYMMDD}.log` |
-| `encoding` | 기본 인코딩 | UTF-8, 실패하면 CP949 |
-| `header` | 줄 머리 정규식 하나와 시각 형식 | `[YYYY/MM/DD HH:mm:ss.SSS][Module1] (소스 위치) ` |
-| `rules` | 메시지 규칙 목록. 위에서부터 처음 맞는 규칙 하나를 쓴다 | 규칙마다 ID, 정규식, 템플릿 문자열(변수 자리는 `<*>`), `event_type`, `level`, 필드 매핑, `attrs`의 자리 |
-| `level_field` | 로그에 레벨 글자가 있으면 그 위치 | 더미에는 없음. 소스 위치 칸의 글자가 모두 `I`다 |
+| `file_patterns` | 파일 이름 정규식 목록. `hour`·`date` 그룹으로 시각·날짜를 뽑는다 | `^Submodule\d+_(?P<hour>\d{2})\.log$` |
+| `process_file_patterns` | 공정 줄이 있는 파일. ② 실행 색인은 이 파일만 읽는다 | `^FUNC_FNC_(?:PROC\|POST)_(?P<hour>\d{2})\.log$` |
+| `encodings` | 앞에서부터 시도할 인코딩 | `["utf-8", "cp949"]`(기본값) |
+| `header` | 줄 머리 정규식 하나(`regex`)와 시각 형식(`ts_format`, `strptime` 형식). `ts` 그룹이 있으면 시각 형식이 꼭 있어야 한다 | `[YYYY/MM/DD HH:mm:ss.SSS][Module1] (소스 위치) ` |
+| `rules` | 메시지 규칙 목록. 위에서부터 처음 맞는 규칙 하나를 쓴다. 규칙마다 `id`(겹칠 수 없음), `regex`, `template`(변수 자리는 `<*>`), `event_type`, `level`(없으면 `level_default`), `param_name`(그룹이 없을 때 쓰는 파라미터 이름) | `Runtime is <*>(<*>)` |
+| `level_group`, `level_map` | 로그에 레벨 글자가 있으면 그 글자를 잡는 그룹 이름과, 글자 → 레벨 표 | 더미에는 없음. 소스 위치 칸의 글자가 모두 `I`다 |
 | `level_default` | 규칙에 레벨이 정해져 있지 않을 때 쓰는 값 | `INFO` |
-| `continuation` | 줄 머리 없이 이어지는 줄을 앞 기록에 붙일지 여부. 붙이면 `event_id`와 `line_no`는 첫 줄 기준이고 줄 수를 따로 기록한다 | 더미는 한 줄에 기록 하나라 끔. 끄면 줄 머리 없는 줄은 `unparsed` |
-| `process_type_map` | 줄의 공정 표기를 PROC/POST로 옮기는 표. 공정 줄의 `submodule`에는 이 표기가 그대로 들어간다 | `FUNC_FNC_PROC → PROC` |
+| `continuation` | 줄 머리 없이 이어지는 줄을 앞 기록에 붙일지 여부. 붙이면 `event_id`와 `line_no`는 첫 줄 기준이다 | 더미는 한 줄에 기록 하나라 끔. 끄면 줄 머리 없는 줄은 `unparsed` |
+| `process_type_map` | 줄의 공정 표기(`submodule` 그룹 값)를 PROC/POST로 옮기는 표 | `FUNC_FNC_PROC → PROC` |
 
-예를 들어 LLM이 더미 Submodule 로그를 보고 채운 프로파일의 한 조각은 이런 모양이다. 키 이름과 `event_type`·`level`의 값 목록은 고정이고, 정규식·템플릿·필드 이름(`src`, `runtime`)은 LLM이 정한 것이다.
+모르는 키는 거부한다. 그래서 프로파일에 코드를 넣을 자리가 없다. 정규식은 저장할 때 컴파일해 보고, 안 되면 거부한다.
+
+예를 들어 LLM이 더미 Submodule 로그를 보고 채운 프로파일의 한 조각은 이런 모양이다. 키 이름과 `event_type`·`level`의 값 목록은 고정이고, 정규식·템플릿·새 필드 이름(`src`)은 LLM이 정한 것이다.
 
 ```json
 {
@@ -207,16 +226,17 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
   "rules": [
     {
       "id": "R05",
-      "regex": "^Runtime is (?P<runtime>[\\d.]+)\\(sec\\)",
-      "template": "Runtime is <*>(sec)",
+      "regex": "^Runtime is (?P<param_value>[\\d.]+)\\((?P<param_unit>\\w+)\\)$",
+      "template": "Runtime is <*>(<*>)",
       "event_type": "runtime",
-      "level": "DEBUG"
+      "level": "DEBUG",
+      "param_name": "runtime"
     }
   ]
 }
 ```
 
-- **[제안] 검사:** pydantic 모델로 정의한다. 같은 모델에서 JSON Schema를 뽑아 LLM 출력 검사에 그대로 쓴다.
+- **검사:** pydantic 모델로 정의했다. 같은 모델에서 JSON Schema를 뽑아 LLM 출력 검사에 그대로 쓴다. 모델을 고치면 `backend`에서 `python -m parsing.profile`로 Schema 파일을 다시 만든다(테스트가 둘이 다르면 실패한다).
 - **[결정] 공개 로그도 같은 형식으로 담는다** (10장의 공개 데이터 검증 때문):
   - 로그 종류는 Sequence·Submodule·Alarm 외에 이름을 붙인 범용 종류를 허용한다.
   - 줄 머리의 이름 있는 그룹 중 출력 필드에 대응하는 것(시각, 레벨, 컴포넌트)은 그 필드로 옮긴다. 나머지는 `attrs`에 넣는다.
