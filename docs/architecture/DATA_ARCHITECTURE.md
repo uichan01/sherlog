@@ -264,7 +264,7 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 | `message` | 줄 머리를 뺀 원문 | |
 | `params` | `[{name, value, unit, kind: "unknown"}]`. 설정값인지 측정값인지는 판단하지 않는다 (NFR-05) | `[{"name": "temp", "value": 64.98}]` |
 | `attrs` | 유형별 추가 값. 공정은 레시피·LOT·PJ·웨이퍼·슬롯·job 시각, 알람은 ID·Severity·RCV 응답 | |
-| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유 | |
+| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`, `level_unmapped`, `process_type_unknown` | `pm_mismatch` |
 | `profile_version` | 이 줄을 해석한 프로파일 버전 | |
 
 **[제안] 줄마다 독립적으로 파싱한다.** 다른 줄이나 다른 파일을 봐야 정해지는 값은 DATA가 채우지 않는다. 그래야 9장의 파일 단위 병렬 처리와 4.1의 파일 단위 캐시가 그대로 성립한다. 프로젝트 상세 명세의 BE(강현지) 산출물에 이미 들어 있는 두 가지가 여기에 해당한다.
@@ -309,7 +309,7 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 
 ### 6.4 그 밖의 출력과 주고받는 방식
 
-- **코드와 예시:** 모델은 [`backend/parsing/models.py`](../../backend/parsing/models.py), 더미 줄 25개로 만든 예시는 [`backend/parsing/examples/parsed_events.sample.jsonl`](../../backend/parsing/examples/parsed_events.sample.jsonl)이다. 예시의 파일·행·바이트 위치는 테스트가 더미 원문과 대조한다.
+- **코드와 예시:** 파일 하나를 프로파일로 읽는 엔진은 [`backend/parsing/engine.py`](../../backend/parsing/engine.py)의 `parse_file`, 모델은 [`backend/parsing/models.py`](../../backend/parsing/models.py), 더미 줄 25개로 만든 예시는 [`backend/parsing/examples/parsed_events.sample.jsonl`](../../backend/parsing/examples/parsed_events.sample.jsonl)이다. 예시의 파일·행·바이트 위치는 테스트가 더미 원문과 대조한다.
 - **`FileState`:** 로그 루트(`source_root`)와 상대 경로(`source_file`), PM, 로그 종류, 날짜, 시각, 크기, 수정 시각, 읽은 위치, 줄 수, 인코딩, 프로파일 버전
 - **`ParseStats`(파일 하나):** `ok`·`partial`·`unparsed` 수(합계가 전체 줄 수), 미파싱 사유별 수, 규칙별 걸린 줄 수, 처리 시간, 파일 단위 실패 사유(`error`, 시간 제한 초과 등)
 - **경계:** DATA는 짝을 맞추지 않고, 짝을 찾는 키 필드만 채운다.

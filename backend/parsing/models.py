@@ -99,7 +99,9 @@ class ParsedEvent(BaseModel):
     params: List[Param] = []
     attrs: Dict[str, Any] = {}
     parse_status: ParseStatus
-    unparsed_reason: Optional[str] = None  # header_mismatch, no_rule_matched, decode_error, pm_mismatch 등
+    # 쉼표로 여러 개: header_mismatch, no_rule_matched(unparsed) / decode_error, pm_mismatch,
+    # ts_format_mismatch, level_unmapped, process_type_unknown(partial, decode_error는 unparsed에도)
+    unparsed_reason: Optional[str] = None
     profile_version: str
 
     @model_validator(mode="after")
@@ -117,8 +119,11 @@ class ParsedEvent(BaseModel):
             raise ValueError("ok·partial 줄에는 event_type이 있어야 한다")
         if (self.parse_status is ParseStatus.OK) == (self.unparsed_reason is not None):
             raise ValueError("unparsed_reason은 partial·unparsed 줄에만, 반드시 있어야 한다")
-        if (self.event_type in PROCESS_EVENTS) != (self.process_type is not None):
-            raise ValueError("process_type은 공정 이벤트에만, 반드시 붙는다")
+        if self.process_type is not None and self.event_type not in PROCESS_EVENTS:
+            raise ValueError("process_type은 공정 이벤트에만 붙는다")
+        # 공정 표기를 process_type_map에서 못 찾은 줄은 partial로 남는다
+        if self.event_type in PROCESS_EVENTS and self.process_type is None and self.parse_status is not ParseStatus.PARTIAL:
+            raise ValueError("공정 이벤트에는 process_type이 있어야 한다")
         return self
 
 

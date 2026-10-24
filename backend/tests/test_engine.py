@@ -1,0 +1,217 @@
+import copy
+from pathlib import Path
+
+import pytest
+
+from parsing.engine import match_file, parse_file
+from parsing.models import Level, LevelSource, ParseStatus, ProcessType
+from parsing.profile import LogTypeProfile
+
+REPO = Path(__file__).resolve().parents[2]
+
+SUBMODULE = {
+    "log_type": "submodule",
+    "file_patterns": [
+        r"^(?P<submodule>Submodule\d+)_(?P<hour>\d{2})\.log$",
+        r"^(?P<submodule>FUNC_FNC_(?:PROC|POST))_(?P<hour>\d{2})\.log$",
+    ],
+    "header": {
+        "regex": r"^\[(?P<ts>[^\]]+)\]\[(?P<module>[^\]]+)\]\s+\(\s*(?P<src>[^)]+?)\s*\)\s+",
+        "ts_format": "%Y/%m/%d %H:%M:%S.%f",
+    },
+    "rules": [
+        {
+            "id": "function_run",
+            "regex": r"^\[(?P<submodule>\w+)\] ===> Run (?P<function>\w+)(?: (?P<args>.+?))? mode\.$",
+            "template": "[<*>] ===> Run <*> <*> mode.",
+            "event_type": "function_run",
+        },
+        {
+            "id": "function_end",
+            "regex": r"^\[(?P<submodule>\w+)\] ===> End (?P<function>\w+) mode \[(?P<status>\w+)\]$",
+            "template": "[<*>] ===> End <*> mode [<*>]",
+            "event_type": "function_end",
+        },
+        {
+            "id": "process_end",
+            "regex": r"^\[(?P<submodule>FUNC_FNC_\w+)\] ===> End  mode \[(?P<status>\w+)\]$",
+            "template": "[<*>] ===> End  mode [<*>]",
+            "event_type": "process_end",
+        },
+        {
+            "id": "subfunction_start",
+            "regex": r"^(?P<subfunction>subfunction\d+) Start\.$",
+            "template": "<*> Start.",
+            "event_type": "subfunction_start",
+            "level": "DEBUG",
+        },
+        {
+            "id": "runtime",
+            "regex": r"^Runtime is (?P<param_value>[\d.]+)\((?P<param_unit>\w+)\)$",
+            "template": "Runtime is <*>(<*>)",
+            "event_type": "runtime",
+            "level": "DEBUG",
+            "param_name": "runtime",
+        },
+        {"id": "error", "regex": r"^ERROR : (?P<error>.+)$", "template": "ERROR : <*>", "event_type": "error", "level": "ERROR"},
+    ],
+    "process_type_map": {"FUNC_FNC_PROC": "PROC", "FUNC_FNC_POST": "POST"},
+}
+
+HEAD = "[2026/10/06 18:03:58.821][Module1] (  408-I-Func_code.cpp      ) "
+
+
+def profile(**changes):
+    data = copy.deepcopy(SUBMODULE)
+    data.update(changes)
+    return LogTypeProfile.model_validate(data)
+
+
+def write(tmp_path, name, lines, prefix=b""):
+    path = tmp_path / name
+    path.write_bytes(prefix + b"\r\n".join(lines) + b"\r\n")
+    return path
+
+
+def parse(path, log_profile, **kwargs):
+    return parse_file(
+        path,
+        source_root="Module1",
+        source_file=f"20261006/{path.name}",
+        log_profile=log_profile,
+        profile_version="test-v1",
+        pm=kwargs.pop("pm", "Module1"),
+        **kwargs,
+    )
+
+
+def assert_positions(path, events):
+    """event의 줄 번호·바이트 위치로 원문을 다시 읽으면 그 줄이 나와야 한다."""
+    data = path.read_bytes()
+    for event in events:
+        end = data.find(b"\n", event.byte_offset)
+        line = data[event.byte_offset : end if end != -1 else None].rstrip(b"\r")
+        assert data[: event.byte_offset].count(b"\n") == event.line_no - 1, event.event_id
+        assert line.decode("utf-8", errors="replace").endswith(event.message.split("\n")[0]), event.event_id
+
+
+def test_each_kind_of_line(tmp_path):
+    path = write(
+        tmp_path,
+        "Submodule13_18.log",
+        [
+            (HEAD + "[Submodule13] ===> Run FUNCTION138 arg1 mode.").encode(),
+            (HEAD + "subfunction1 Start.").encode(),
+            (HEAD + "Runtime is 20.89(sec)").encode(),
+            b"garbage without header",
+            (HEAD + "something nobody knows").encode(),
+            HEAD.replace("Module1", "Module2").encode() + b"ERROR : WaitSeconds Error",
+            HEAD.encode() + b"ERROR : \xff\xfe",
+        ],
+    )
+    events, stats = parse(path, profile())
+    run, sub, runtime, no_header, no_rule, other_pm, broken = events
+
+    assert (run.event_type, run.function, run.args, run.submodule) == ("function_run", "FUNCTION138", ["arg1"], "Submodule13")
+    assert run.ts == "2026-10-06T18:03:58.821" and run.level is Level.INFO and run.level_source is LevelSource.RULE
+    assert run.attrs == {"src": "408-I-Func_code.cpp"}  # 예약 이름이 아닌 그룹은 attrs로
+
+    assert sub.submodule == "Submodule13"  # 줄에 없으면 파일 이름에서
+    assert sub.level is Level.DEBUG and sub.attrs["subfunction"] == "subfunction1"
+
+    assert [(p.name, p.value, p.unit) for p in runtime.params] == [("runtime", 20.89, "sec")]
+
+    assert (no_header.parse_status, no_header.unparsed_reason) == (ParseStatus.UNPARSED, "header_mismatch")
+    assert no_header.message == "garbage without header" and no_header.ts is None
+
+    assert (no_rule.parse_status, no_rule.unparsed_reason) == (ParseStatus.UNPARSED, "no_rule_matched")
+    assert no_rule.ts == "2026-10-06T18:03:58.821" and no_rule.event_type is None
+
+    assert (other_pm.parse_status, other_pm.unparsed_reason, other_pm.pm) == (ParseStatus.PARTIAL, "pm_mismatch", "Module1")
+    assert (broken.parse_status, broken.unparsed_reason) == (ParseStatus.PARTIAL, "decode_error")
+
+    assert (stats.ok, stats.partial, stats.unparsed, stats.total) == (3, 2, 2, 7)
+    assert stats.unparsed_reasons == {"header_mismatch": 1, "no_rule_matched": 1, "pm_mismatch": 1, "decode_error": 1}
+    assert stats.rule_hits == {"function_run": 1, "subfunction_start": 1, "runtime": 1, "error": 2}
+    assert_positions(path, events)
+
+
+def test_process_lines_get_process_type_from_the_map(tmp_path):
+    path = write(
+        tmp_path,
+        "FUNC_FNC_PROC_18.log",
+        [(HEAD + "[FUNC_FNC_PROC] ===> End  mode [ABORTED]").encode(), (HEAD + "[FUNC_FNC_XYZ] ===> End  mode [SUCCESS]").encode()],
+    )
+    (known, unknown), _ = parse(path, profile())
+    assert (known.event_type, known.process_type, known.status) == ("process_end", ProcessType.PROC, "ABORTED")
+    assert (unknown.parse_status, unknown.unparsed_reason, unknown.process_type) == (ParseStatus.PARTIAL, "process_type_unknown", None)
+
+
+def test_alarm_style_file_takes_pm_from_each_line_through_aliases(tmp_path):
+    alarm = LogTypeProfile.model_validate(
+        {
+            "log_type": "alarm",
+            "file_patterns": [r"^(?P<date>\d{8})\.log$"],
+            "header": {"regex": r"^\[(?P<ts>[^\]]+)\]\[(?P<system>\w+)\] ", "ts_format": "%Y/%m/%d %H:%M:%S.%f"},
+            "rules": [
+                {
+                    "id": "act",
+                    "regex": r"^\[ACT\]\[(?P<alarm_id>\d+)\]\[(?P<module>\w+)\]\[(?P<alarm_message>[^\]]*)\]\[Severity:(?P<severity>\d+)\]$",
+                    "template": "[ACT][<*>][<*>][<*>][Severity:<*>]",
+                    "event_type": "alarm_act",
+                    "level": "WARN",
+                }
+            ],
+        }
+    )
+    path = write(tmp_path, "20261009.log", [b"[2026/10/09 09:25:59.313][SCAMS] [ACT][0160722][PM6][submodule1 WARNING][Severity:1]"])
+    (event,), _ = parse_file(
+        path, source_root="alarm", source_file=path.name, log_profile=alarm, profile_version="test-v1", pm_aliases={"PM6": "Module1"}
+    )
+    assert event.pm == "Module1" and event.event_id == "alarm/20261009.log:1"
+    assert event.attrs == {"system": "SCAMS", "alarm_id": "0160722", "alarm_message": "submodule1 WARNING", "severity": "1"}
+
+
+def test_continuation_joins_lines_without_header(tmp_path):
+    path = write(tmp_path, "Submodule1_10.log", [(HEAD + "ERROR : Traceback").encode(), b"  at line 3", b"  at line 9"])
+    events, stats = parse(path, profile(continuation=True))
+    assert len(events) == 1 and events[0].message == "ERROR : Traceback\n  at line 3\n  at line 9"
+    assert stats.total == 1
+
+
+def test_level_letter_from_the_log_wins_over_the_rule(tmp_path):
+    log_profile = profile(
+        header={
+            "regex": r"^\[(?P<ts>[^\]]+)\]\[(?P<module>[^\]]+)\]\s+\(\s*(?P<src>\d+-(?P<lvl>[A-Z])-[^)]+?)\s*\)\s+",
+            "ts_format": "%Y/%m/%d %H:%M:%S.%f",
+        },
+        level_group="lvl",
+        level_map={"E": "ERROR", "I": "INFO"},
+    )
+    path = write(
+        tmp_path,
+        "Submodule1_10.log",
+        [(HEAD.replace("-I-", "-E-") + "Runtime is 1.0(sec)").encode(), (HEAD.replace("-I-", "-W-") + "Runtime is 2.0(sec)").encode()],
+    )
+    (from_log, unmapped), _ = parse(path, log_profile)
+    assert (from_log.level, from_log.level_source) == (Level.ERROR, LevelSource.LOG)
+    assert (unmapped.level, unmapped.level_source, unmapped.unparsed_reason) == (Level.DEBUG, LevelSource.RULE, "level_unmapped")
+
+
+def test_utf8_bom_does_not_break_the_first_line(tmp_path):
+    path = write(tmp_path, "Submodule1_10.log", [(HEAD + "Runtime is 1.0(sec)").encode()], prefix=b"\xef\xbb\xbf")
+    (event,), _ = parse(path, profile())
+    assert event.parse_status is ParseStatus.OK and event.byte_offset == 0
+
+
+def test_file_name_groups():
+    assert match_file(profile(), "Submodule13_18.log") == {"submodule": "Submodule13", "hour": "18"}
+    assert match_file(profile(), "sequence_18.log") is None
+
+
+@pytest.mark.parametrize("name", ["Submodule13_18.log", "FUNC_FNC_PROC_18.log"])
+def test_real_dummy_file_keeps_every_line_and_its_position(name):
+    path = REPO / "dummy log" / "dummy_logs_error" / "20261006" / name
+    events, stats = parse(path, profile())
+    assert stats.total == len(events) == path.read_bytes().count(b"\n")
+    assert_positions(path, events)
