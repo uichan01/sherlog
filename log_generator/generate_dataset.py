@@ -59,6 +59,14 @@ def build_post_steps(recipe: str):
 
 RECIPE_STEPS = {**legacy.RECIPE_STEPS, **{recipe: build_post_steps(recipe) for recipe in POST_RECIPES}}
 
+# Per-line answer labels (labels.jsonl) use the parser's output field names
+# (docs/architecture/DATA_ARCHITECTURE.md 6). Each call site states what it
+# writes; level follows the design doc's level rules (6.3) unless given.
+PROCESS_EVENTS = {"process_run", "process_end", "process_result", "process_note", "step_run"}
+LEVELS = {"error": "ERROR", "alarm_act": "WARN", "subfunction_start": "DEBUG", "subfunction_end": "DEBUG",
+          "runtime": "DEBUG", "param": "DEBUG"}
+SCAMS_EVENTS = {"ACT": "alarm_act", "CLR": "alarm_clr", "RCV": "alarm_rcv"}
+
 # Daily SCAMS alarm file (dummy log/Alarm log format.txt). Scenario alarms come
 # from the module log's ALARM OCCURRED lines; background alarms imitate the
 # format sample. The first background CLR line leaves out Severity on purpose.
@@ -81,6 +89,7 @@ class Event:
     submodule: str
     loc: str
     message: str
+    label: dict
 
 
 class RunBuilder:
@@ -110,41 +119,42 @@ class RunBuilder:
         self.omission_anchor_id: str | None = None
         self.parameter_readings: list[dict] = []
 
-    def add(self, dt: datetime, sub: str, message: str, source_file: str | None = None) -> str:
+    def add(self, dt: datetime, sub: str, message: str, source_file: str | None = None, **label) -> str:
+        """label: event_type and, where the line has them, function, args, status, params [(name, value, unit)], level."""
         eid = f"EVT-{len(self.events) + 1:04d}"
         loc = legacy.fmt_loc(self.rng.randint(100, 899), source_file or legacy.PROC_FILE_NAME)
-        self.events.append(Event(eid, dt, sub, loc, message))
+        self.events.append(Event(eid, dt, sub, loc, message, label))
         return eid
 
-    def process(self, dt: datetime, message: str, name: str = legacy.PROC_SUBMODULE) -> str:
-        return self.add(dt, name, message)
+    def process(self, dt: datetime, message: str, name: str = legacy.PROC_SUBMODULE, **label) -> str:
+        return self.add(dt, name, message, **label)
 
     def function(self, start: datetime, sub: str, func: str, args: list[str], mode: str):
         """Return (end, status); mode selects one controlled execution path."""
         dt = start
         suffix = " " + " ".join(args) if args else ""
-        self.add(dt, sub, f"[{sub}] ===> Run {func}{suffix} mode.")
+        self.add(dt, sub, f"[{sub}] ===> Run {func}{suffix} mode.", event_type="function_run", function=func, args=args)
         dt += timedelta(milliseconds=self.rng.randint(2, 12))
         count = 3 if mode == "parameter" else self.rng.randint(1, 3)
         for j in range(count):
             number = 2 if mode == "parameter" else self.rng.randint(1, 5)
             name = f"subfunction{number}"
-            sub_start_id = self.add(dt, sub, f"{name} Start.")
+            sub_start_id = self.add(dt, sub, f"{name} Start.", event_type="subfunction_start")
             base = legacy.SUBFUNC_BASE_MS[number]
             duration = max(2, round(base * (1 + self.rng.uniform(-self.variation, self.variation))))
             if mode == "delay" and j == count - 1:
                 # Observable warning precedes the direct timeout; relation is a
                 # generator rule, not a verified physical root cause.
                 dt += timedelta(milliseconds=3000)
-                anomaly = self.add(dt, sub, f"WARNING : {name} running longer than expected")
+                anomaly = self.add(dt, sub, f"WARNING : {name} running longer than expected", event_type="info", level="WARN")
                 self.first_anomaly_event_id = anomaly
                 self.evidence_ids.append(anomaly)
                 dt += timedelta(milliseconds=2000)
-                err = self.add(dt, sub, "ERROR : WaitSeconds Error")
+                err = self.add(dt, sub, "ERROR : WaitSeconds Error", event_type="error")
                 self.core_error_ids.append(err)
                 self.evidence_ids.append(err)
                 dt += timedelta(milliseconds=self.rng.randint(1, 10))
-                end = self.add(dt, sub, f"[{sub}] ===> End {func} mode [ABORTED]")
+                end = self.add(dt, sub, f"[{sub}] ===> End {func} mode [ABORTED]", event_type="function_end", function=func, status="ABORTED")
                 self.propagation_ids.append(end)
                 return dt, "ABORTED"
             dt += timedelta(milliseconds=duration)
@@ -156,7 +166,8 @@ class RunBuilder:
                 offset = {"shift": [5, 5, 5], "gradual": [2, 4, 6],
                           "volatility": [5, -5, 6]}[pattern][j]
                 value += offset
-            parameter_id = self.add(dt, sub, f"submodule{number} temp : {value:.1f}")
+            parameter_id = self.add(dt, sub, f"submodule{number} temp : {value:.1f}",
+                                    event_type="param", params=[("temp", float(f"{value:.1f}"), None)])
             if mode == "parameter":
                 self.parameter_readings.append({"event_id": parameter_id, "value": round(value, 1)})
                 self.evidence_ids.append(parameter_id)
@@ -167,33 +178,34 @@ class RunBuilder:
                 self.omission_anchor_id = sub_start_id
                 self.evidence_ids.append(sub_start_id)
             else:
-                self.add(dt, sub, f"{name} End.")
+                self.add(dt, sub, f"{name} End.", event_type="subfunction_end")
             dt += timedelta(milliseconds=self.rng.randint(1, 4))
 
         if mode == "recover":
             dt += timedelta(milliseconds=3000)
-            err = self.add(dt, sub, "ERROR : Timeout Error")
+            err = self.add(dt, sub, "ERROR : Timeout Error", event_type="error")
             self.recovered_error_ids.append(err)
             dt += timedelta(milliseconds=self.rng.randint(10, 40))
-            self.add(dt, sub, "WARNING : retry after Timeout Error")
+            self.add(dt, sub, "WARNING : retry after Timeout Error", event_type="info", level="WARN")
             dt += timedelta(milliseconds=self.rng.randint(15, 40))
-            self.add(dt, sub, "Retry SUCCESS.")
+            self.add(dt, sub, "Retry SUCCESS.", event_type="info")
         elif mode == "abort":
-            err = self.add(dt, sub, "ERROR : Sensor Read Error")
+            err = self.add(dt, sub, "ERROR : Sensor Read Error", event_type="error")
             self.core_error_ids.append(err)
             self.first_anomaly_event_id = err
             self.evidence_ids.append(err)
             dt += timedelta(milliseconds=self.rng.randint(1, 10))
-            end = self.add(dt, sub, f"[{sub}] ===> End {func} mode [ABORTED]")
+            end = self.add(dt, sub, f"[{sub}] ===> End {func} mode [ABORTED]", event_type="function_end", function=func, status="ABORTED")
             self.propagation_ids.append(end)
             return dt, "ABORTED"
         elif self.rng.random() < self.noise:
-            self.add(dt, sub, "WARNING : transient wait, recovered")
+            self.add(dt, sub, "WARNING : transient wait, recovered", event_type="info", level="WARN")
 
         runtime = (dt - start).total_seconds()
-        self.add(dt, sub, f"Runtime is {runtime:.3f}(sec)")
+        self.add(dt, sub, f"Runtime is {runtime:.3f}(sec)", event_type="runtime",
+                 params=[("runtime", float(f"{runtime:.3f}"), "sec")])
         dt += timedelta(milliseconds=self.rng.randint(1, 10))
-        end_id = self.add(dt, sub, f"[{sub}] ===> End {func} mode [SUCCESS]")
+        end_id = self.add(dt, sub, f"[{sub}] ===> End {func} mode [SUCCESS]", event_type="function_end", function=func, status="SUCCESS")
         if mode == "omit_end":
             self.first_anomaly_event_id = end_id
             self.evidence_ids.append(end_id)
@@ -201,45 +213,48 @@ class RunBuilder:
 
     def gas_failure(self, start: datetime):
         """Nested call chain; only the physical gas module writes the direct error."""
-        self.add(start, "AGN_GSP", "[AGN_GSP] ===> Run setflow mode.")
+        self.add(start, "AGN_GSP", "[AGN_GSP] ===> Run setflow mode.", event_type="function_run", function="setflow")
         dt = start + timedelta(milliseconds=8)
-        self.add(dt, "PHY_GAS01", "[PHY_GAS01] ===> Run setflow mode.")
+        self.add(dt, "PHY_GAS01", "[PHY_GAS01] ===> Run setflow mode.", event_type="function_run", function="setflow")
         dt += timedelta(milliseconds=5)
-        command = self.add(dt, "PHY_GAS01", "Gas valve Open set signal sent to HW.")
+        command = self.add(dt, "PHY_GAS01", "Gas valve Open set signal sent to HW.", event_type="info")
         dt += timedelta(milliseconds=120)
-        flow = self.add(dt, "PHY_GAS01", "Gas flow : 0.2 slm (setpoint : 10.0 slm)")
+        flow = self.add(dt, "PHY_GAS01", "Gas flow : 0.2 slm (setpoint : 10.0 slm)",
+                        event_type="param", params=[("Gas flow", 0.2, "slm")])
         dt += timedelta(milliseconds=2)
-        error = self.add(dt, "PHY_GAS01", "ERROR : Gas flow below setpoint after valve Open command")
+        error = self.add(dt, "PHY_GAS01", "ERROR : Gas flow below setpoint after valve Open command", event_type="error")
         self.core_error_ids.append(error)
         self.first_anomaly_event_id = flow
         self.evidence_ids.extend([command, flow, error])
         dt += timedelta(milliseconds=5)
-        self.propagation_ids.append(self.add(dt, "PHY_GAS01", "[PHY_GAS01] ===> End setflow mode [ABORTED]"))
+        self.propagation_ids.append(self.add(dt, "PHY_GAS01", "[PHY_GAS01] ===> End setflow mode [ABORTED]",
+                                              event_type="function_end", function="setflow", status="ABORTED"))
         dt += timedelta(milliseconds=5)
-        self.propagation_ids.append(self.add(dt, "AGN_GSP", "[AGN_GSP] ===> End setflow mode [ABORTED]"))
+        self.propagation_ids.append(self.add(dt, "AGN_GSP", "[AGN_GSP] ===> End setflow mode [ABORTED]",
+                                              event_type="function_end", function="setflow", status="ABORTED"))
         self.target = {"step_number": 4, "submodule": "PHY_GAS01", "function": "setflow"}
         self.anomaly_details = {"type": "gas_flow_abort_chain", "caller": "AGN_GSP", "command_event_id": command, "flow_event_id": flow}
         return dt, "ABORTED"
 
     def interlock_failure(self, start: datetime, sub: str, func: str, args: list[str]):
         suffix = " " + " ".join(args) if args else ""
-        self.add(start, sub, f"[{sub}] ===> Run {func}{suffix} mode.")
+        self.add(start, sub, f"[{sub}] ===> Run {func}{suffix} mode.", event_type="function_run", function=func, args=args)
         dt = start + timedelta(milliseconds=100)
-        alarm = self.add(dt, "VALUE_INTERLOCK", "ALARM OCCURRED : [5201] Value Interlock")
+        alarm = self.add(dt, "VALUE_INTERLOCK", "ALARM OCCURRED : [5201] Value Interlock", event_type="alarm_act")
         self.related_alarm_ids.append(alarm)
         self.first_anomaly_event_id = alarm
         self.evidence_ids.append(alarm)
         dt += timedelta(milliseconds=5)
-        self.propagation_ids.append(self.add(dt, sub, f"[{sub}] ===> End {func} mode [ABORTED]"))
+        self.propagation_ids.append(self.add(dt, sub, f"[{sub}] ===> End {func} mode [ABORTED]", event_type="function_end", function=func, status="ABORTED"))
         self.target = {"step_number": 4, "submodule": "VALUE_INTERLOCK", "function": "monitor"}
         self.anomaly_details = {"type": "alarm_only_interlock", "observed_step": "Etch", "sensor_fault_is_hypothesis": True}
         return dt, "ABORTED"
 
     def interrupted_function(self, start: datetime, sub: str, func: str, args: list[str]):
         suffix = " " + " ".join(args) if args else ""
-        run = self.add(start, sub, f"[{sub}] ===> Run {func}{suffix} mode.")
+        run = self.add(start, sub, f"[{sub}] ===> Run {func}{suffix} mode.", event_type="function_run", function=func, args=args)
         dt = start + timedelta(milliseconds=10)
-        sub_run = self.add(dt, sub, "subfunction1 Start.")
+        sub_run = self.add(dt, sub, "subfunction1 Start.", event_type="subfunction_start")
         self.first_anomaly_event_id = sub_run
         self.evidence_ids.extend([run, sub_run])
         self.target = {"step_number": 2, "submodule": sub, "function": func}
@@ -256,15 +271,15 @@ class RunBuilder:
         else:
             recipe, steps = self.post_recipe, RECIPE_STEPS[self.post_recipe]
         path = f"[(@RMS@)]{lot}_PJ1@{dt:%y%m%d%H%M%S}/Module1/RUN/Process/Module1/Process/TEST/{recipe}.rcp {lot}.A01 {lot} 0"
-        process_start_id = self.process(dt, f"[{name}] ===> Run PROCESS  {path} mode.", name)
+        process_start_id = self.process(dt, f"[{name}] ===> Run PROCESS  {path} mode.", name, event_type="process_run")
         if primary:
             self.target_process_start_event_id = process_start_id
         dt += timedelta(milliseconds=self.rng.randint(100, 500))
-        self.process(dt, f"[{name}] TempChk => Disabled!", name)
+        self.process(dt, f"[{name}] TempChk => Disabled!", name, event_type="process_note")
         dt += timedelta(milliseconds=5)
-        self.process(dt, f"===> [{name}] WaitEndALC is MODE_SUCCESS..", name)
+        self.process(dt, f"===> [{name}] WaitEndALC is MODE_SUCCESS..", name, event_type="process_note")
         dt += timedelta(seconds=1)
-        self.process(dt, f"===> [{name}] Run Prepare Process.", name)
+        self.process(dt, f"===> [{name}] Run Prepare Process.", name, event_type="process_note")
         dt += timedelta(seconds=1)
 
         target_step = (4 if self.scenario in ("RS0", "RS1") else 2) if primary and self.scenario != "S0" else None
@@ -273,7 +288,7 @@ class RunBuilder:
         recovery_step = 1 if primary and self.scenario in ("S0", "S1", "S2") else None
         process_status = "SUCCESS"
         for step_no, (step_name, calls) in enumerate(steps, 1):
-            self.process(dt, f"===> [{name}] Run {step_no} Step [{step_name}] Process.", name)
+            self.process(dt, f"===> [{name}] Run {step_no} Step [{step_name}] Process.", name, event_type="step_run")
             step_start = dt + timedelta(milliseconds=30)
             results = []
             for i, (sub, func, args) in enumerate(calls):
@@ -335,16 +350,19 @@ class RunBuilder:
                     other_sub = "Submodule1" if sub != "Submodule1" else "Submodule2"
                     for alarm_no, alarm_sub in ((4101, sub), (4102, other_sub)):
                         alarm_id = self.add(dt, alarm_sub, f"ALARM OCCURRED : [{alarm_no}] Function abort reported",
-                                            source_file="I-Alarm_code.cpp")
+                                            source_file="I-Alarm_code.cpp", event_type="alarm_act")
                         self.related_alarm_ids.append(alarm_id)
                         self.propagation_ids.append(alarm_id)
                         dt += timedelta(milliseconds=10)
-                prop = self.process(dt, f"[{name}] ERROR : Function aborted (Step {step_no} [{step_name}], {sub} {func})", name)
+                prop = self.process(dt, f"[{name}] ERROR : Function aborted (Step {step_no} [{step_name}], {sub} {func})", name,
+                                    event_type="error")
                 self.propagation_ids.append(prop)
                 dt += timedelta(milliseconds=10)
-                self.propagation_ids.append(self.process(dt, f"[{name}] ===> End  mode [ABORTED]", name))
+                self.propagation_ids.append(self.process(dt, f"[{name}] ===> End  mode [ABORTED]", name,
+                                                              event_type="process_end", status="ABORTED"))
                 dt += timedelta(seconds=1)
-                self.propagation_ids.append(self.process(dt, f"===> [{name}] Run ABORTED.", name))
+                self.propagation_ids.append(self.process(dt, f"===> [{name}] Run ABORTED.", name,
+                                                              event_type="process_result", status="ABORTED"))
                 process_status = "ABORTED"
                 if primary:
                     self.status = "ABORTED"
@@ -352,11 +370,11 @@ class RunBuilder:
         if process_status == "SUCCESS":
             if primary and self.scenario == "RS2":
                 return dt
-            self.process(dt, f"===> [{name}] Run Post Process", name)
+            self.process(dt, f"===> [{name}] Run Post Process", name, event_type="process_note")
             dt += timedelta(milliseconds=250)
-            self.process(dt, f"[{name}] ===> End  mode [SUCCESS]", name)
+            self.process(dt, f"[{name}] ===> End  mode [SUCCESS]", name, event_type="process_end", status="SUCCESS")
             dt += timedelta(seconds=1)
-            self.process(dt, f"===> [{name}] Run SUCCESS.", name)
+            self.process(dt, f"===> [{name}] Run SUCCESS.", name, event_type="process_result", status="SUCCESS")
             if name == legacy.PROC_SUBMODULE:
                 dt = self.build_process(dt + timedelta(seconds=2), primary=False, name=POST_SUBMODULE, lot=lot)
         return dt
@@ -442,6 +460,20 @@ class RunBuilder:
                              f"[RCV][{alarm_id}][Module1]{level}[By:, RID:0002->Clear]", None, alarm_id))
         return sorted(rows, key=lambda row: row[0])
 
+    def label(self, e: Event, source_file: str, line_no: int, log_type: str) -> dict:
+        """Answer record for one line in logs/, written by what the generator put there."""
+        label = e.label
+        event_type, status = label["event_type"], label.get("status")
+        return {
+            "source_root": "Module1", "source_file": source_file, "line_no": line_no, "generator_event_id": e.id,
+            "log_type": log_type, "ts": e.dt.isoformat(timespec="milliseconds"), "pm": "Module1",
+            "event_type": event_type,
+            "level": label.get("level") or ("ERROR" if status == "ABORTED" else LEVELS.get(event_type, "INFO")),
+            "process_type": ("PROC" if e.submodule == legacy.PROC_SUBMODULE else "POST") if event_type in PROCESS_EVENTS else None,
+            "submodule": e.submodule, "function": label.get("function"), "args": label.get("args", []), "status": status,
+            "params": [{"name": n, "value": v, "unit": u} for n, v, u in label.get("params", [])],
+        }
+
     def write(self, root: Path):
         run_id = f"{self.scenario}_{self.ordinal:03d}"
         run_dir = root / run_id
@@ -466,12 +498,16 @@ class RunBuilder:
                 sequence = f"{hour}/sequence_{suffix}.log"
                 seq_line = f"{legacy.fmt_ts(e.dt)}[Module1] {e.message}"
                 buckets.setdefault(sequence, []).append((e.id, seq_line))
+        by_id = {e.id: e for e in self.events}
+        labels = []
         for filename, lines in sorted(buckets.items()):
             dest = logs / filename
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text("\n".join(line for _, line in lines) + "\n", encoding="utf-8")
+            log_type = "sequence" if "/sequence_" in filename else "submodule"
             for lineno, (eid, _) in enumerate(lines, 1):
                 mapping[eid].append({"file": filename, "line": lineno})
+                labels.append(self.label(by_id[eid], filename, lineno, log_type))
         scams: dict[str, list[str]] = {}
         scams_alarm_lines, missing_severity = [], []
         for dt, body, eid, alarm_id in self.scams_alarms():
@@ -482,6 +518,13 @@ class RunBuilder:
                 scams_alarm_lines.append({"event_id": eid, "alarm_id": alarm_id, **position})
             if "[Severity:" not in body:
                 missing_severity.append(position)
+            kind = SCAMS_EVENTS[body[1:4]]
+            labels.append({
+                "source_root": "alarm", "source_file": name, "line_no": position["line"], "generator_event_id": eid,
+                "log_type": "alarm", "ts": dt.isoformat(timespec="milliseconds"), "pm": "Module1", "event_type": kind,
+                "level": LEVELS.get(kind, "INFO"), "process_type": None, "submodule": None, "function": None, "args": [],
+                "status": None, "params": [],
+            })
         for name, lines in scams.items():
             (alarm / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
         truth = {
@@ -521,6 +564,8 @@ class RunBuilder:
         }
         dump(run_dir / "ground_truth.json", truth)
         dump(run_dir / "event_mapping.json", mapping)
+        (run_dir / "labels.jsonl").write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in labels),
+                                              encoding="utf-8")
         dump(run_dir / "metadata.json", metadata)
         return run_dir
 

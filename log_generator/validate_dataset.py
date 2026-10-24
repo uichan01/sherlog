@@ -103,6 +103,24 @@ def validate_run(run_dir: Path) -> list[str]:
             errors.append("SCAMS alarm does not match scenario alarm")
     if sorted(item["event_id"] for item in linked) != sorted(truth.get("related_alarm_event_ids", [])):
         errors.append("scenario alarm missing from SCAMS file")
+    # labels.jsonl: one answer per line of logs/ and alarm/, at that line's time, linked to event_mapping.
+    labels = [json.loads(line) for line in (run_dir / "labels.jsonl").read_text(encoding="utf-8").splitlines()]
+    files = {**{("Module1", name): lines for name, lines in content.items()},
+             **{("alarm", name): lines for name, lines in scams.items()}}
+    keys = Counter((label["source_root"], label["source_file"], label["line_no"]) for label in labels)
+    if keys != Counter((root, name, i) for (root, name), lines in files.items() for i in range(1, len(lines) + 1)):
+        errors.append("labels do not cover every line once")
+    for label in labels:
+        lines = files.get((label["source_root"], label["source_file"]), [])
+        if not 1 <= label["line_no"] <= len(lines):
+            continue
+        eid = label["generator_event_id"]
+        if lines[label["line_no"] - 1][1:24] != label["ts"].replace("-", "/").replace("T", " "):
+            errors.append("label time differs from its line")
+            break
+        if label["source_root"] == "Module1" and {"file": label["source_file"], "line": label["line_no"]} not in mapping.get(eid, []):
+            errors.append("label event ID does not match event_mapping")
+            break
 
     own_lines = [(eid, line_for(eid)) for eid in mapping]
     starts, ends = Counter(), Counter()
