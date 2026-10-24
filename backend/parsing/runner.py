@@ -1,34 +1,38 @@
 """여러 파일을 작업자 프로세스로 나눠 파싱한다(docs/architecture/DATA_ARCHITECTURE.md 9장).
 
 결과는 파일이 끝나는 순서대로 하나씩 내보낸다. 하루치(약 200만~250만 줄, 추정)가 메모리에 쌓이지 않도록
-작업자에게는 작업자 수의 두 배까지만 미리 맡기고, 호출하는 쪽이 결과를 받아 가야 다음 파일을 맡긴다.
+작업자마다 한 파일씩만 맡기고, 호출하는 쪽이 결과를 받아 가야 다음 파일을 맡긴다.
 호출하는 쪽은 받은 결과를 바로 저장하고 버린다.
 
-파이썬 re는 실행 중에 멈출 수 없다. 그래서 정규식이 폭주하면 작업자 프로세스를 끝내는 수밖에 없다.
-- 시간 제한 동안 어떤 파일도 끝나지 않으면 그때 돌던 파일을 의심으로 보고 작업자를 모두 끝낸다.
-  나머지 파일은 새 작업자로 이어서 처리한다.
-- 의심 파일은 하나씩 따로 다시 돌려, 거기서도 시간을 넘기면 그 파일만 timeout으로 실패 처리한다.
-  대기열에 있다가 함께 끝내진 파일이 억울하게 실패하지 않게 하기 위해서다.
+파이썬 re는 실행 중에 멈출 수 없다. 그래서 파일 하나가 시간 제한을 넘기면 그 작업자를 끝내고
+그 파일만 timeout으로 실패 처리한 뒤 새 작업자로 이어서 처리한다.
+작업자마다 파이프를 따로 둔다. concurrent.futures처럼 공유 큐를 읽는 배경 스레드가 없어서,
+작업자를 중간에 끝내도 프로그램 종료가 멈추지 않는다.
 
 Windows에서는 작업자가 진입점 모듈을 다시 불러오므로 진입점은 if __name__ == "__main__": 아래에서 실행한다.
 PyInstaller로 묶으면 그 첫 줄에서 multiprocessing.freeze_support()를 불러야 한다.
 """
 
+import multiprocessing
 import os
+import time
 from collections import deque
-from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from multiprocessing.connection import wait
 from pathlib import Path
-from typing import Dict, Generator, Iterable, List, NamedTuple, Optional, Tuple
+from typing import Any, Callable, Dict, Generator, Iterable, List, NamedTuple, Optional, Tuple
 
 from parsing.engine import IncrementalRead, read_incremental
 from parsing.models import FileState, LogFile
 from parsing.profile import ParsingProfile
+
+MAX_WORKERS = 61  # Windows에서 한 번에 기다릴 수 있는 핸들 수(64)보다 작게
 
 
 class FileJob(NamedTuple):
     path: Path
     log_file: LogFile
     state: Optional[FileState] = None  # 지난번 상태. 없으면 처음부터 읽는다
+    pm: Optional[str] = None  # 경로로 정한 PM. 알람처럼 줄마다 PM이 적힌 파일은 None
 
 
 class FileResult(NamedTuple):
@@ -37,14 +41,13 @@ class FileResult(NamedTuple):
     error: Optional[str] = None  # "timeout" 또는 예외 내용
 
 
-Item = Tuple[FileJob, dict]  # job과 read_incremental에 넘길 인자
+Item = Tuple[FileJob, dict]  # job과 작업 함수에 넘길 인자
 
 
 def parse_files(
     jobs: Iterable[FileJob],
     profile: ParsingProfile,
     *,
-    pm: Optional[str] = None,
     pm_aliases: Optional[Dict[str, str]] = None,
     workers: Optional[int] = None,
     timeout_s: float = 30.0,
@@ -57,50 +60,78 @@ def parse_files(
     # 프로파일에 없는 log_type이 있으면 작업자를 띄우기 전에 KeyError로 멈춘다
     items = [
         (job, dict(path=job.path, log_file=job.log_file, log_profile=by_type[job.log_file.log_type],
-                   profile_version=profile.version_id, state=job.state, pm=pm, pm_aliases=pm_aliases))
+                   profile_version=profile.version_id, state=job.state, pm=job.pm, pm_aliases=pm_aliases))
         for job in jobs
     ]
-    suspects = yield from _run_pool(items, workers, timeout_s)
-    for item in suspects:
-        for job, _ in (yield from _run_pool([item], 1, timeout_s)):
-            yield FileResult(job, None, "timeout")
+    for result in run_jobs(items, read_incremental, workers=workers, timeout_s=timeout_s):
+        yield FileResult(*result)
 
 
-def _run_pool(items: List[Item], workers: Optional[int], timeout_s: float) -> Generator[FileResult, None, List[Item]]:
-    """items를 돌려 끝나는 대로 내보내고, 시간 안에 끝나지 않아 폭주가 의심되는 item을 돌려준다."""
-    suspects: List[Item] = []
+def run_jobs(
+    items: List[Item], fn: Callable[..., Any], *, workers: Optional[int] = None, timeout_s: float = 30.0
+) -> Generator[Tuple[FileJob, Any, Optional[str]], None, None]:
+    """item마다 fn(**인자)를 작업자에서 돌려 (job, 결과, 실패 사유)를 끝나는 순서대로 내보낸다. 검증기도 쓴다."""
     queue = deque(items)
-    ahead = 2 * (workers or os.cpu_count() or 1)
-    while queue:
-        pool = ProcessPoolExecutor(max_workers=workers)
+    pool = [_Worker() for _ in range(min(workers or os.cpu_count() or 1, MAX_WORKERS, len(queue)))]
+    try:
+        while True:
+            for worker in pool:
+                if worker.job is None and queue:
+                    worker.start(fn, *queue.popleft(), timeout_s)
+            busy = [w for w in pool if w.job is not None]
+            if not busy:
+                return
+            ready = wait([w.conn for w in busy], timeout=max(0.0, min(w.deadline for w in busy) - time.monotonic()))
+            now, done = time.monotonic(), []
+            for i, worker in enumerate(pool):
+                if worker.conn in ready:
+                    try:
+                        value, error = worker.conn.recv()
+                    except (EOFError, OSError):
+                        value, error = None, "작업자가 비정상 종료했다"
+                        worker.stop()
+                        pool[i] = _Worker()
+                    done.append((worker.job, value, error))
+                    worker.job = None
+                elif worker.job is not None and now >= worker.deadline:
+                    done.append((worker.job, None, "timeout"))
+                    worker.stop()  # 폭주한 정규식은 멈출 수 없어 작업자를 끝낸다
+                    pool[i] = _Worker()
+            yield from done  # 다 모은 뒤 내보낸다. 호출하는 쪽이 오래 붙잡아도 위 판단이 낡지 않는다
+    finally:
+        for worker in pool:
+            worker.stop()
+
+
+class _Worker:
+    """작업자 프로세스 하나와 그 파이프. 한 번에 한 job만 맡는다."""
+
+    def __init__(self) -> None:
+        self.conn, child = multiprocessing.Pipe()
+        self.process = multiprocessing.Process(target=_serve, args=(child,), daemon=True)
+        self.process.start()
+        child.close()  # 작업자가 죽으면 부모 쪽 recv가 막히지 않고 EOFError가 나도록 부모의 사본을 닫는다
+        self.job: Optional[FileJob] = None
+        self.deadline = 0.0
+
+    def start(self, fn, job: FileJob, kwargs: dict, timeout_s: float) -> None:
+        self.conn.send((fn, kwargs))
+        self.job, self.deadline = job, time.monotonic() + timeout_s
+
+    def stop(self) -> None:
+        self.process.terminate()
+        self.process.join(timeout=5)
+        self.conn.close()
+
+
+def _serve(conn) -> None:
+    """작업자 프로세스의 본체. 받은 작업을 하나씩 돌려 (결과, 실패 사유)를 돌려보낸다."""
+    while True:
         try:
-            futures = {}
-            while queue or futures:
-                while queue and len(futures) < ahead:
-                    item = queue.popleft()
-                    # shortcut: 작업자 프로세스가 죽으면(BrokenProcessPool) 남은 파일은 결과 없이 예외로 끝난다. 실제로 겪으면 새 작업자로 이어 돌린다.
-                    futures[pool.submit(read_incremental, **item[1])] = item
-                finished, _ = wait(futures, timeout=timeout_s, return_when=FIRST_COMPLETED)
-                if not finished:
-                    break
-                for future in finished:
-                    job = futures.pop(future)[0]  # 내보낸 결과를 여기서 붙잡고 있지 않는다
-                    error = future.exception()
-                    yield FileResult(job, None, f"{type(error).__name__}: {error}") if error else FileResult(job, future.result())
-            if not futures:
-                pool.shutdown()
-                return suspects
-            # 작업자에게 넘어간 것만 의심한다. 그런 것이 안 보이면 남은 것을 모두 의심한다(무한 반복 방지)
-            stuck = [f for f in futures if f.running()] or list(futures)
-            suspects += [futures[f] for f in stuck]
-            queue.extend(futures[f] for f in futures if f not in stuck)
-        finally:
-            _kill(pool)  # 정상 종료 뒤에는 아무 일도 하지 않는다. 중간에 멈추거나 그만두면 작업자를 끝낸다
-    return suspects
-
-
-def _kill(pool: ProcessPoolExecutor) -> None:
-    # shortcut: 3.12에는 작업자를 끝내는 공개 API가 없어 내부 _processes를 쓴다. 3.14의 terminate_workers()로 바꾼다.
-    for process in list((getattr(pool, "_processes", None) or {}).values()):
-        process.terminate()
-    pool.shutdown(wait=False, cancel_futures=True)
+            fn, kwargs = conn.recv()
+        except EOFError:  # 부모가 끝났다
+            return
+        try:
+            conn.send((fn(**kwargs), None))
+        except Exception as e:
+            conn.send((None, f"{type(e).__name__}: {e}"))
