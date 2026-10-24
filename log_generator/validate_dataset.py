@@ -13,6 +13,8 @@ RUN = re.compile(r"\[([^]]+)\] ===> Run (FUNCTION\d+|setflow)\b")
 END = re.compile(r"\[([^]]+)\] ===> End (FUNCTION\d+|setflow) mode \[(SUCCESS|ABORTED)\]")
 STEP = re.compile(r"Run (\d+) Step \[([^]]+)\] Process")
 PROCESS_END = re.compile(r"\[FUNC_FNC_(PROC|POST)\] ===> End  mode \[(SUCCESS|ABORTED)\]")
+SCAMS = re.compile(r"^\[(\d{4})/(\d\d)/(\d\d) \d\d:\d\d:\d\d\.\d{3}\]\[SCAMS\] \[(ACT|CLR|RCV)\]\[\d{7}\]\[Module1\]"
+                   r"(?:\[[^\]]*\])?(?:\[Severity:\d\])?(?:\[By:[^\]]*\])?$")
 PROCESS_FINAL = re.compile(r"===> \[FUNC_FNC_(PROC|POST)\] Run (SUCCESS|ABORTED)\.")
 
 
@@ -84,6 +86,23 @@ def validate_run(run_dir: Path) -> list[str]:
         errors.append("recovered error has no ERROR line")
     if "===> Run PROCESS " not in line_for(truth["target_process_start_event_id"]):
         errors.append("target process event is not a Process Run")
+    # Daily SCAMS alarm files: format, file date, and one ACT line at the same time for every scenario alarm.
+    scams = {f.name: f.read_text(encoding="utf-8").splitlines() for f in (run_dir / "alarm").glob("*.log")}
+    for name, lines in scams.items():
+        for i, line in enumerate(lines, 1):
+            match = SCAMS.fullmatch(line)
+            if not match or "".join(match.groups()[:3]) + ".log" != name:
+                errors.append(f"alarm/{name}:{i}: invalid SCAMS line")
+    linked = truth.get("scams_alarm_lines", [])
+    for item in linked:
+        lines = scams.get(item["file"], [])
+        line = lines[item["line"] - 1] if 1 <= item["line"] <= len(lines) else ""
+        log_line = line_for(item["event_id"])
+        if (f"[ACT][{item['alarm_id']}]" not in line or line[:25] != log_line[:25]
+                or f"[{int(item['alarm_id'])}]" not in log_line):
+            errors.append("SCAMS alarm does not match scenario alarm")
+    if sorted(item["event_id"] for item in linked) != sorted(truth.get("related_alarm_event_ids", [])):
+        errors.append("scenario alarm missing from SCAMS file")
 
     own_lines = [(eid, line_for(eid)) for eid in mapping]
     starts, ends = Counter(), Counter()
@@ -287,7 +306,7 @@ def validate_run(run_dir: Path) -> list[str]:
         cutoff = line_for(details["open_subfunction_start_event_id"])[:25]
         if (status != "INTERRUPTED" or truth["core_error_ids"] or truth["propagation_event_ids"]
                 or details.get("type") != "abrupt_log_cutoff" or not expected_open_calls
-                or any(line[:25] > cutoff for lines in content.values() for line in lines)
+                or any(line[:25] > cutoff for lines in [*content.values(), *scams.values()] for line in lines)
                 or any("ABORTED" in line for _, line in own_lines if _ in truth["evidence_event_ids"])):
             errors.append("RS2 interrupted execution mismatch")
     return errors

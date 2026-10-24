@@ -53,6 +53,29 @@ class DatasetTests(unittest.TestCase):
                 path.write_text(text.replace("[FUNC_FNC_POST] ===> Run PROCESS", "[FUNC_FNC_PROC] ===> Run PROCESS"), encoding="utf-8")
             self.assertIn("PROC/POST set mismatch", validate_run(run))
 
+    def test_daily_scams_alarm_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for scenario, scenario_alarms in (("S0", 0), ("S5", 2), ("RS1", 1)):
+                with self.subTest(scenario=scenario):
+                    run = generate(scenario, 1, 42, Path(temp), 0.15, 0.05)[0]
+                    truth = json.loads((run / "ground_truth.json").read_text(encoding="utf-8"))
+                    metadata = json.loads((run / "metadata.json").read_text(encoding="utf-8"))
+                    self.assertEqual(["20261006.log"], [f.name for f in (run / "alarm").glob("*.log")])
+                    self.assertEqual(scenario_alarms, len(truth["scams_alarm_lines"]))
+                    self.assertEqual(1, len(metadata["scams_missing_severity_lines"]))  # 일부러 넣은 형식 편차
+                    self.assertEqual([], validate_run(run))
+
+    def test_scams_time_mismatch_is_detected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = generate("RS1", 1, 42, Path(temp), 0.15, 0.05)[0]
+            item = json.loads((run / "ground_truth.json").read_text(encoding="utf-8"))["scams_alarm_lines"][0]
+            path = run / "alarm" / item["file"]
+            lines = path.read_text(encoding="utf-8").splitlines()
+            line = lines[item["line"] - 1]
+            lines[item["line"] - 1] = f"{line[:21]}{(int(line[21:24]) + 1) % 1000:03d}{line[24:]}"  # 1ms 어긋나게
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            self.assertIn("SCAMS alarm does not match scenario alarm", validate_run(run))
+
     def test_realistic_abort_and_interruption_scenarios(self):
         with tempfile.TemporaryDirectory() as temp:
             for scenario in ("RS0", "RS1", "RS2"):

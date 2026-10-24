@@ -10,6 +10,7 @@ import hashlib
 import importlib.util
 import json
 import random
+import re
 import shutil
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -57,6 +58,16 @@ def build_post_steps(recipe: str):
 
 
 RECIPE_STEPS = {**legacy.RECIPE_STEPS, **{recipe: build_post_steps(recipe) for recipe in POST_RECIPES}}
+
+# Daily SCAMS alarm file (dummy log/Alarm log format.txt). Scenario alarms come
+# from the module log's ALARM OCCURRED lines; background alarms imitate the
+# format sample. The first background CLR line leaves out Severity on purpose.
+SCENARIO_ALARM = re.compile(r"ALARM OCCURRED : \[(\d+)\] (.+)$")
+SCAMS_BACKGROUND = [
+    ("0160722", "submodule1 WARNING alarm occurred!", 1),
+    ("0164034", "submodule2 Warning! Leak rate is over than warning limitation.", 1),
+    ("0160697", "V_ITK Hardware Interlock with RF Generator", 2),
+]
 
 
 def dump(path: Path, data: object) -> None:
@@ -402,15 +413,47 @@ class RunBuilder:
         return sum(1 + (e.submodule in PROCESS_SUBMODULES or "===> Run " in e.message or "===> End " in e.message)
                    for e in self.events)
 
+    def scams_alarms(self):
+        """SCAMS alarm rows (time, body, scenario event ID or None, alarm ID), sorted by time.
+
+        Drawn from a separate random stream so the module logs stay as they were.
+        """
+        rng = random.Random(f"{self.seed}:scams")
+        rows = []
+        for e in self.events:
+            match = SCENARIO_ALARM.search(e.message)
+            if match:
+                alarm_id = f"{int(match.group(1)):07d}"
+                response = e.dt + timedelta(seconds=rng.randint(2, 30), milliseconds=rng.randint(0, 999))
+                rows += [
+                    (e.dt, f"[ACT][{alarm_id}][Module1][{match.group(2)}][Severity:2]", e.id, alarm_id),
+                    (response, f"[RCV][{alarm_id}][Module1][Severity:2][By:admin, RID:{rng.randint(1, 99):04d}->Clear]", None, alarm_id),
+                    (response + timedelta(milliseconds=30), f"[CLR][{alarm_id}][Module1][Severity:2]", None, alarm_id),
+                ]
+        for i in range(rng.randint(4, 6)):
+            alarm_id, message, severity = rng.choice(SCAMS_BACKGROUND)
+            dt = BASE_TIME + timedelta(hours=rng.randint(0, 11), minutes=rng.randint(0, 59),
+                                       seconds=rng.randint(0, 59), milliseconds=rng.randint(0, 999))
+            level = f"[Severity:{severity}]"
+            rows += [(dt, f"[ACT][{alarm_id}][Module1][{message}]{level}", None, alarm_id),
+                     (dt + timedelta(milliseconds=1), f"[CLR][{alarm_id}][Module1]{'' if i == 0 else level}", None, alarm_id)]
+            if rng.random() < 0.5:
+                rows.append((dt + timedelta(milliseconds=rng.randint(300, 500)),
+                             f"[RCV][{alarm_id}][Module1]{level}[By:, RID:0002->Clear]", None, alarm_id))
+        return sorted(rows, key=lambda row: row[0])
+
     def write(self, root: Path):
         run_id = f"{self.scenario}_{self.ordinal:03d}"
         run_dir = root / run_id
         logs = run_dir / "logs"
-        if logs.exists():
-            if not logs.resolve().is_relative_to(root.resolve()) or logs.is_symlink():
-                raise ValueError("Unsafe logs path")
-            shutil.rmtree(logs)
+        alarm = run_dir / "alarm"
+        for folder in (logs, alarm):
+            if folder.exists():
+                if not folder.resolve().is_relative_to(root.resolve()) or folder.is_symlink():
+                    raise ValueError("Unsafe output path")
+                shutil.rmtree(folder)
         logs.mkdir(parents=True, exist_ok=True)
+        alarm.mkdir()
         mapping = {e.id: [] for e in self.events}
         buckets: dict[str, list[tuple[str, str]]] = {}
         for e in sorted(self.events, key=lambda item: item.dt):
@@ -429,6 +472,18 @@ class RunBuilder:
             dest.write_text("\n".join(line for _, line in lines) + "\n", encoding="utf-8")
             for lineno, (eid, _) in enumerate(lines, 1):
                 mapping[eid].append({"file": filename, "line": lineno})
+        scams: dict[str, list[str]] = {}
+        scams_alarm_lines, missing_severity = [], []
+        for dt, body, eid, alarm_id in self.scams_alarms():
+            name = f"{dt:%Y%m%d}.log"
+            scams.setdefault(name, []).append(f"{legacy.fmt_ts(dt)}[SCAMS] {body}")
+            position = {"file": name, "line": len(scams[name])}
+            if eid:
+                scams_alarm_lines.append({"event_id": eid, "alarm_id": alarm_id, **position})
+            if "[Severity:" not in body:
+                missing_severity.append(position)
+        for name, lines in scams.items():
+            (alarm / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
         truth = {
             "scenario_id": run_id,
             "scenario_type": SCENARIOS[self.scenario][0],
@@ -441,6 +496,7 @@ class RunBuilder:
             "propagation_event_ids": self.propagation_ids,
             "recovered_error_ids": self.recovered_error_ids,
             "related_alarm_event_ids": self.related_alarm_ids,
+            "scams_alarm_lines": scams_alarm_lines,
             "anomaly_details": self.anomaly_details,
             "expected_process_status": self.status,
             "ground_truth_scope": "synthetic_scenario",
@@ -458,6 +514,7 @@ class RunBuilder:
             "background_process_runs": self.background_process_count,
             "post_recipe": self.post_recipe,
             "post_process_runs": self.post_process_count,
+            "scams_missing_severity_lines": missing_severity,
             "minimum_log_lines": MIN_LOG_LINES,
             "assumptions": "Synthetic conditional temperature and function timing distributions; POST runs after every SUCCESS PROC with the PROC line structure; no verified equipment behavior.",
             "source_generator": str(SOURCE.relative_to(PROJECT_ROOT)).replace("\\", "/"),
