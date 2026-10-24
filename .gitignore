@@ -1,0 +1,7 @@
+# 생성기 출력(log_generator/generate_dataset.py, generate_day.py). 다시 만들 수 있고 하루치는 176MB다
+/datasets/
+
+# Python
+__pycache__/
+.pytest_cache/
+.venv/

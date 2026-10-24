@@ -122,3 +122,21 @@ def exit_if(code=None, value=None):
 def test_worker_crash_fails_only_its_job():
     results = {job: (value, error) for job, value, error in runner.run_jobs([("crash", {"code": 3}), ("after", {"value": 1})], exit_if, workers=1)}
     assert results == {"crash": (None, "작업자가 비정상 종료했다"), "after": (1, None)}  # 다음 job은 새 작업자가 받는다
+
+
+def test_slow_consumer_gets_every_result_one_at_a_time(monkeypatch):
+    received = []
+    original = multiprocessing.connection._ConnectionBase.recv
+
+    def counting(self):
+        received.append(original(self))
+        return received[-1]
+
+    monkeypatch.setattr(multiprocessing.connection._ConnectionBase, "recv", counting)  # 부모 쪽만 바뀐다
+    results = runner.run_jobs([(i, {"value": i}) for i in range(6)], exit_if, workers=3, timeout_s=1)
+    got = [next(results)]
+    time.sleep(2)  # 시간 제한보다 오래 붙잡는다. 그사이 다른 작업자의 결과는 파이프에 와 있다
+    for result in results:
+        assert len(received) == len(got) + 1  # 내보낼 것만 받는다
+        got.append(result)
+    assert sorted(got) == [(i, i, None) for i in range(6)]  # 와 있던 결과를 timeout으로 버리지 않았다

@@ -47,4 +47,12 @@ python log_generator/validate_dataset.py --dataset datasets/synthetic
 python log_generator/test_dataset.py -v
 ```
 
+속도 측정용 하루 규모 데이터는 `generate_day.py`로 만듭니다. 공급 생성기의 함수·PROC 세션으로 PM 1대 하루치(기본 176MB, Submodule 90개 × 24시간, 약 2,200개 파일)를 시간 단위로 만들어 바로 씁니다. 정답 라벨과 시나리오 주입은 없습니다. 측정은 backend의 `python -m parsing.bench`로 합니다(설계 문서 9장).
+
+```bash
+python log_generator/generate_day.py --output datasets/day --size-mb 176
+```
+
+생성 결과(`datasets/`)는 다시 만들 수 있으므로 Git에 넣지 않습니다(`.gitignore`).
+
 `--all`의 기본 규모는 S0 10개, S1~S5와 RS0~RS2 각 5개로 총 50 Run입니다. 같은 시드·옵션·시나리오·순번이면 바이트 단위로 동일하게 재생성됩니다. 검증기는 형식, Timestamp, Run/End, 레시피 구조, PROC·POST 세트, 공정 시간 겹침, SCAMS 알람 형식과 시나리오 알람의 시각, 줄별 정답이 모든 줄에 하나씩 있는지, 상태·주입 조건, 중복 이벤트 일치, 모든 매핑 위치와 Ground Truth 참조를 검사합니다. 테스트는 재현성과 매핑 훼손 감지도 확인합니다.
