@@ -1,0 +1,308 @@
+{
+  "name": "dummy-etch",
+  "version": 1,
+  "status": "approved",
+  "source": "manual",
+  "description": "멘토 더미 로그(dummy log/)와 SCAMS 알람 형식(Alarm log format.txt) 기본 프로파일",
+  "log_types": [
+    {
+      "log_type": "sequence",
+      "file_patterns": [
+        "^sequence_(?P<hour>\\d{2})\\.log$"
+      ],
+      "header": {
+        "regex": "^\\[(?P<ts>[^\\]]+)\\]\\[(?P<module>[^\\]]+)\\]\\s+",
+        "ts_format": "%Y/%m/%d %H:%M:%S.%f"
+      },
+      "rules": [
+        {
+          "id": "process_run",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] ===> Run PROCESS\\s+\\[\\(@RMS@\\)\\](?P<lot>\\S+?)_(?P<pj>PJ\\d+)@(?P<job_time>\\d{12})/\\S*?(?P<recipe>[^/\\s]+)\\.rcp\\s+(?P<wafer>\\S+)\\s+\\S+\\s+(?P<slot>\\d+)\\s+mode\\.$",
+          "template": "[<*>] ===> Run PROCESS  [(@RMS@)]<*>_<*>@<*>/<*>.rcp <*> <*> <*> mode.",
+          "event_type": "process_run"
+        },
+        {
+          "id": "process_note_tempchk",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] TempChk => .+$",
+          "template": "[<*>] TempChk => <*>",
+          "event_type": "process_note"
+        },
+        {
+          "id": "process_note_waitendalc",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] WaitEndALC is \\S+$",
+          "template": "===> [<*>] WaitEndALC is <*>",
+          "event_type": "process_note"
+        },
+        {
+          "id": "process_note_phase",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run (?:Prepare|Post) Process\\.?$",
+          "template": "===> [<*>] Run <*> Process",
+          "event_type": "process_note"
+        },
+        {
+          "id": "step_run",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run (?P<step_no>\\d+) Step \\[(?P<step_name>[^\\]]+)\\] Process\\.$",
+          "template": "===> [<*>] Run <*> Step [<*>] Process.",
+          "event_type": "step_run"
+        },
+        {
+          "id": "process_end_aborted",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] ===> End\\s+mode \\[(?P<status>ABORTED)\\]$",
+          "template": "[<*>] ===> End  mode [<*>]",
+          "event_type": "process_end",
+          "level": "ERROR"
+        },
+        {
+          "id": "process_end",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] ===> End\\s+mode \\[(?P<status>\\w+)\\]$",
+          "template": "[<*>] ===> End  mode [<*>]",
+          "event_type": "process_end"
+        },
+        {
+          "id": "process_result_aborted",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run (?P<status>ABORTED)\\.$",
+          "template": "===> [<*>] Run <*>.",
+          "event_type": "process_result",
+          "level": "ERROR"
+        },
+        {
+          "id": "process_result",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run (?P<status>SUCCESS)\\.$",
+          "template": "===> [<*>] Run <*>.",
+          "event_type": "process_result"
+        },
+        {
+          "id": "process_error",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] ERROR : (?P<error>.+?) \\(Step (?P<step_no>\\d+) \\[(?P<step_name>[^\\]]+)\\], (?P<target_submodule>\\S+) (?P<target_function>\\S+)\\)$",
+          "template": "[<*>] ERROR : <*> (Step <*> [<*>], <*> <*>)",
+          "event_type": "error",
+          "level": "ERROR"
+        },
+        {
+          "id": "function_run",
+          "regex": "^\\[(?P<submodule>\\w+)\\] ===> Run (?P<function>\\w+)(?: (?P<args>.+?))? mode\\.$",
+          "template": "[<*>] ===> Run <*> <*> mode.",
+          "event_type": "function_run"
+        },
+        {
+          "id": "function_end_aborted",
+          "regex": "^\\[(?P<submodule>\\w+)\\] ===> End (?P<function>\\w+) mode \\[(?P<status>ABORTED)\\]$",
+          "template": "[<*>] ===> End <*> mode [<*>]",
+          "event_type": "function_end",
+          "level": "ERROR"
+        },
+        {
+          "id": "function_end",
+          "regex": "^\\[(?P<submodule>\\w+)\\] ===> End (?P<function>\\w+) mode \\[(?P<status>\\w+)\\]$",
+          "template": "[<*>] ===> End <*> mode [<*>]",
+          "event_type": "function_end"
+        }
+      ],
+      "process_type_map": {
+        "FUNC_FNC_PROC": "PROC",
+        "FUNC_FNC_POST": "POST"
+      }
+    },
+    {
+      "log_type": "submodule",
+      "file_patterns": [
+        "^(?P<submodule>Submodule\\d+)_(?P<hour>\\d{2})\\.log$",
+        "^(?P<submodule>FUNC_FNC_(?:PROC|POST))_(?P<hour>\\d{2})\\.log$"
+      ],
+      "process_file_patterns": [
+        "^(?P<submodule>FUNC_FNC_(?:PROC|POST))_(?P<hour>\\d{2})\\.log$"
+      ],
+      "header": {
+        "regex": "^\\[(?P<ts>[^\\]]+)\\]\\[(?P<module>[^\\]]+)\\]\\s+\\(\\s*(?P<src>[^)]+?)\\s*\\)\\s+",
+        "ts_format": "%Y/%m/%d %H:%M:%S.%f"
+      },
+      "rules": [
+        {
+          "id": "process_run",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] ===> Run PROCESS\\s+\\[\\(@RMS@\\)\\](?P<lot>\\S+?)_(?P<pj>PJ\\d+)@(?P<job_time>\\d{12})/\\S*?(?P<recipe>[^/\\s]+)\\.rcp\\s+(?P<wafer>\\S+)\\s+\\S+\\s+(?P<slot>\\d+)\\s+mode\\.$",
+          "template": "[<*>] ===> Run PROCESS  [(@RMS@)]<*>_<*>@<*>/<*>.rcp <*> <*> <*> mode.",
+          "event_type": "process_run"
+        },
+        {
+          "id": "process_note_tempchk",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] TempChk => .+$",
+          "template": "[<*>] TempChk => <*>",
+          "event_type": "process_note"
+        },
+        {
+          "id": "process_note_waitendalc",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] WaitEndALC is \\S+$",
+          "template": "===> [<*>] WaitEndALC is <*>",
+          "event_type": "process_note"
+        },
+        {
+          "id": "process_note_phase",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run (?:Prepare|Post) Process\\.?$",
+          "template": "===> [<*>] Run <*> Process",
+          "event_type": "process_note"
+        },
+        {
+          "id": "step_run",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run (?P<step_no>\\d+) Step \\[(?P<step_name>[^\\]]+)\\] Process\\.$",
+          "template": "===> [<*>] Run <*> Step [<*>] Process.",
+          "event_type": "step_run"
+        },
+        {
+          "id": "process_end_aborted",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] ===> End\\s+mode \\[(?P<status>ABORTED)\\]$",
+          "template": "[<*>] ===> End  mode [<*>]",
+          "event_type": "process_end",
+          "level": "ERROR"
+        },
+        {
+          "id": "process_end",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] ===> End\\s+mode \\[(?P<status>\\w+)\\]$",
+          "template": "[<*>] ===> End  mode [<*>]",
+          "event_type": "process_end"
+        },
+        {
+          "id": "process_result_aborted",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run (?P<status>ABORTED)\\.$",
+          "template": "===> [<*>] Run <*>.",
+          "event_type": "process_result",
+          "level": "ERROR"
+        },
+        {
+          "id": "process_result",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run (?P<status>SUCCESS)\\.$",
+          "template": "===> [<*>] Run <*>.",
+          "event_type": "process_result"
+        },
+        {
+          "id": "process_error",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] ERROR : (?P<error>.+?) \\(Step (?P<step_no>\\d+) \\[(?P<step_name>[^\\]]+)\\], (?P<target_submodule>\\S+) (?P<target_function>\\S+)\\)$",
+          "template": "[<*>] ERROR : <*> (Step <*> [<*>], <*> <*>)",
+          "event_type": "error",
+          "level": "ERROR"
+        },
+        {
+          "id": "function_run",
+          "regex": "^\\[(?P<submodule>\\w+)\\] ===> Run (?P<function>\\w+)(?: (?P<args>.+?))? mode\\.$",
+          "template": "[<*>] ===> Run <*> <*> mode.",
+          "event_type": "function_run"
+        },
+        {
+          "id": "function_end_aborted",
+          "regex": "^\\[(?P<submodule>\\w+)\\] ===> End (?P<function>\\w+) mode \\[(?P<status>ABORTED)\\]$",
+          "template": "[<*>] ===> End <*> mode [<*>]",
+          "event_type": "function_end",
+          "level": "ERROR"
+        },
+        {
+          "id": "function_end",
+          "regex": "^\\[(?P<submodule>\\w+)\\] ===> End (?P<function>\\w+) mode \\[(?P<status>\\w+)\\]$",
+          "template": "[<*>] ===> End <*> mode [<*>]",
+          "event_type": "function_end"
+        },
+        {
+          "id": "subfunction_start",
+          "regex": "^(?P<subfunction>subfunction\\d+) Start\\.$",
+          "template": "<*> Start.",
+          "event_type": "subfunction_start",
+          "level": "DEBUG"
+        },
+        {
+          "id": "subfunction_end",
+          "regex": "^(?P<subfunction>subfunction\\d+) End\\.$",
+          "template": "<*> End.",
+          "event_type": "subfunction_end",
+          "level": "DEBUG"
+        },
+        {
+          "id": "runtime",
+          "regex": "^Runtime is (?P<param_value>[\\d.]+)\\((?P<param_unit>\\w+)\\)$",
+          "template": "Runtime is <*>(<*>)",
+          "event_type": "runtime",
+          "level": "DEBUG",
+          "param_name": "runtime"
+        },
+        {
+          "id": "param",
+          "regex": "^(?P<owner>submodule\\d+) (?P<param_name>\\w+) : (?P<param_value>-?[\\d.]+)(?: (?P<param_unit>\\S+))?$",
+          "template": "<*> <*> : <*> <*>",
+          "event_type": "param",
+          "level": "DEBUG"
+        },
+        {
+          "id": "recipe",
+          "regex": "^recipe : (?P<recipe>\\S+)$",
+          "template": "recipe : <*>",
+          "event_type": "info"
+        },
+        {
+          "id": "wafer_id",
+          "regex": "^wafer id : (?P<wafer_id>\\S+)$",
+          "template": "wafer id : <*>",
+          "event_type": "info"
+        },
+        {
+          "id": "ellipsis",
+          "regex": "^\\.\\.\\.$",
+          "template": "...",
+          "event_type": "info",
+          "level": "DEBUG"
+        },
+        {
+          "id": "error",
+          "regex": "^ERROR : (?P<error>.+)$",
+          "template": "ERROR : <*>",
+          "event_type": "error",
+          "level": "ERROR"
+        },
+        {
+          "id": "alarm_occurred",
+          "regex": "^ALARM OCCURRED : \\[(?P<alarm_id>\\d+)\\] (?P<alarm_message>.+)$",
+          "template": "ALARM OCCURRED : [<*>] <*>",
+          "event_type": "alarm_act",
+          "level": "WARN"
+        },
+        {
+          "id": "alarm_cleared",
+          "regex": "^ALARM CLEARED : \\[(?P<alarm_id>\\d+)\\] (?P<alarm_message>.+)$",
+          "template": "ALARM CLEARED : [<*>] <*>",
+          "event_type": "alarm_clr"
+        }
+      ],
+      "process_type_map": {
+        "FUNC_FNC_PROC": "PROC",
+        "FUNC_FNC_POST": "POST"
+      }
+    },
+    {
+      "log_type": "alarm",
+      "file_patterns": [
+        "^(?P<date>\\d{8})\\.log$"
+      ],
+      "header": {
+        "regex": "^\\[(?P<ts>\\d{4}/\\d{2}/\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d+)\\]\\[(?P<system>\\w+)\\] ",
+        "ts_format": "%Y/%m/%d %H:%M:%S.%f"
+      },
+      "rules": [
+        {
+          "id": "act",
+          "regex": "^\\[ACT\\]\\[(?P<alarm_id>\\d+)\\]\\[(?P<module>\\w+)\\]\\[(?P<alarm_message>[^\\]]*)\\]\\[Severity:(?P<severity>\\d+)\\]$",
+          "template": "[ACT][<*>][<*>][<*>][Severity:<*>]",
+          "event_type": "alarm_act",
+          "level": "WARN"
+        },
+        {
+          "id": "clr",
+          "regex": "^\\[CLR\\]\\[(?P<alarm_id>\\d+)\\]\\[(?P<module>\\w+)\\]\\[Severity:(?P<severity>\\d+)\\]$",
+          "template": "[CLR][<*>][<*>][Severity:<*>]",
+          "event_type": "alarm_clr"
+        },
+        {
+          "id": "rcv",
+          "regex": "^\\[RCV\\]\\[(?P<alarm_id>\\d+)\\]\\[(?P<module>\\w+)\\]\\[Severity:(?P<severity>\\d+)\\]\\[By:(?P<rcv_by>[^,]*), RID:(?P<rid>\\d+)->(?P<response>[^\\]]+)\\]$",
+          "template": "[RCV][<*>][<*>][Severity:<*>][By:<*>, RID:<*>-><*>]",
+          "event_type": "alarm_rcv"
+        }
+      ]
+    }
+  ]
+}

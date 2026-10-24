@@ -136,6 +136,12 @@ def test_each_kind_of_line(tmp_path):
     assert_positions(path, events)
 
 
+def test_unparsed_line_keeps_every_reason(tmp_path):
+    path = write(tmp_path, "Submodule1_10.log", [HEAD.encode() + b"\xff\xfe nothing matches"])
+    (event,), _ = parse(path, profile())
+    assert (event.parse_status, event.unparsed_reason) == (ParseStatus.UNPARSED, "decode_error,no_rule_matched")
+
+
 def test_process_lines_get_process_type_from_the_map(tmp_path):
     path = write(
         tmp_path,

@@ -1,0 +1,82 @@
+from pathlib import Path
+
+import pytest
+
+from parsing.engine import match_file, parse_file
+from parsing.models import ParsedEvent, ParseStatus
+from parsing.profile import ParsingProfile
+
+REPO = Path(__file__).resolve().parents[2]
+DUMMY = REPO / "dummy log"
+PROFILE = ParsingProfile.model_validate_json(
+    (REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json").read_text(encoding="utf-8")
+)
+EXAMPLES = REPO / "backend" / "parsing" / "examples" / "parsed_events.sample.jsonl"
+ALARM_FORMAT = DUMMY / "Alarm log format.txt"
+
+
+def log_type_of(file_name):
+    return next(t for t in PROFILE.log_types if match_file(t, file_name) is not None)
+
+
+def alarm_type():
+    return next(t for t in PROFILE.log_types if t.log_type == "alarm")
+
+
+def parse_module_file(path, dataset):
+    return parse_file(
+        path,
+        source_root="Module1",
+        source_file=path.relative_to(DUMMY / dataset).as_posix(),
+        log_profile=log_type_of(path.name),
+        profile_version=PROFILE.version_id,
+        pm="Module1",
+    )
+
+
+def test_profile_is_the_approved_first_version():
+    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v1", "approved")
+    assert [t.log_type for t in PROFILE.log_types] == ["sequence", "submodule", "alarm"]
+
+
+@pytest.mark.parametrize("dataset", ["dummy_logs_success", "dummy_logs_error"])
+def test_every_dummy_line_is_read(dataset):
+    files = sorted((DUMMY / dataset).glob("*/*.log"))
+    assert files
+    for path in files:
+        events, stats = parse_module_file(path, dataset)
+        assert (stats.partial, stats.unparsed) == (0, 0), (path.name, stats.unparsed_reasons)
+        assert stats.ok == path.read_bytes().count(b"\n"), path.name
+
+
+def test_alarm_format_examples_are_read_and_the_rest_is_kept_as_unparsed():
+    events, _ = parse_file(
+        ALARM_FORMAT,
+        source_root="alarm",
+        source_file=ALARM_FORMAT.name,
+        log_profile=alarm_type(),
+        profile_version=PROFILE.version_id,
+    )
+    raw_lines = ALARM_FORMAT.read_text(encoding="utf-8").splitlines()
+    assert len(events) == len(raw_lines)
+    for event, raw in zip(events, raw_lines):
+        if raw.startswith("[20"):  # 실제 알람 예시 줄
+            assert event.parse_status is ParseStatus.OK and event.pm == "PM6", event.event_id
+        else:  # 형식 설명 문장과 빈 줄은 버리지 않고 남는다
+            assert event.parse_status is ParseStatus.UNPARSED, event.event_id
+
+
+def test_output_matches_the_published_examples():
+    examples = [ParsedEvent.model_validate_json(line) for line in EXAMPLES.read_text(encoding="utf-8").splitlines()]
+    parsed = {}
+    for example in {(e.source_root, e.source_file) for e in examples}:
+        root, source_file = example
+        if root == "alarm":
+            events, _ = parse_file(
+                ALARM_FORMAT, source_root="alarm", source_file=source_file, log_profile=alarm_type(), profile_version=PROFILE.version_id
+            )
+        else:
+            events, _ = parse_module_file(DUMMY / "dummy_logs_error" / source_file, "dummy_logs_error")
+        parsed.update({e.event_id: e for e in events})
+    for example in examples:
+        assert parsed[example.event_id] == example, example.event_id
