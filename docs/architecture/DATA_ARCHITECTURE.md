@@ -173,7 +173,7 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 - `process_type`은 프로파일이 정한다. 더미에서는 줄의 공정 표기 `[FUNC_FNC_PROC]`를 `PROC`로, `[FUNC_FNC_POST]`를 `POST`로 옮긴다.
 - POST는 웨이퍼 없이 도는 공정이라 LOT·웨이퍼 속성이 비어 있어도 정상이다.
 - 더미 PROC 파일 안의 `Run Post Process` 줄은 POST 공정이 아니다. PROC 안의 단계 표시이므로 `process_note`로 분류한다.
-- 더미와 생성기 모두 POST 파일이 아직 없다. 생성기에 추가한다(S15P31B107-45).
+- 더미에는 POST 파일이 없다. 생성기는 SUCCESS로 끝난 PROC마다 2초 뒤 POST 실행(`FUNC_FNC_POST_{HH}.log`, ISD 레시피 `TEST_ISD_01`·`TEST_ISD_02`, 3~5 Step)을 만들고 sequence에도 함께 적는다. 중단되거나 끊긴 PROC 뒤에는 POST가 없다. 실제 POST 줄 형식은 멘토 확인 전이라 PROC 줄과 같은 구조(같은 LOT)로 가정했다(S15P31B107-45).
 
 ## 5. 파싱 프로파일
 
@@ -432,9 +432,10 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 ## 10. 생성기와 평가 데이터
 
 **기존 생성기:** `log_generator/`에 시나리오 S0~S5와 RS0~RS2가 있다. 실행마다 `ground_truth.json`과 `event_mapping.json`이 나온다. `event_mapping.json`은 sequence와 Submodule에 중복으로 찍힌 같은 이벤트의 위치를 담고 있어서 BE의 중복 연결 검증에 쓸 수 있다.
+- 한 PM에서는 한 번에 한 공정만 돈다. 예전 생성기는 배경 공정의 시작 시각을 무작위로 뽑아 대상 공정과 겹칠 수 있었다(기본 50 Run 중 1 Run). 이제 겹치면 다시 뽑고, 검증기가 겹침을 검사한다(S15P31B107-45).
 
 **추가할 것 [결정]** (에픽 S15P31B107-33)
-1. POST 로그(`FUNC_FNC_POST`) — S15P31B107-45
+1. POST 로그(`FUNC_FNC_POST`) — S15P31B107-45, 추가함(4.4)
 2. SCAMS 형식의 날짜별 알람 파일 — S15P31B107-46
 3. 줄별 필드 정답. LLM 프로파일의 정확도를 잴 때 쓴다 — S15P31B107-47
 4. 하루 규모 데이터. 속도를 잴 때 쓴다 — S15P31B107-48

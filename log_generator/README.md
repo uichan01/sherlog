@@ -28,7 +28,9 @@
 
 각 Run은 `datasets/synthetic/<시나리오>_NNN/` 아래에 `logs/`, `ground_truth.json`, `event_mapping.json`, `metadata.json`을 갖습니다. **LLM 입력에는 `logs/`만 전달**하세요. 이벤트 ID는 로그 메시지에 들어가지 않으며, `event_mapping.json`은 동일 이벤트의 서브모듈·sequence 위치를 모두 담습니다. Ground Truth는 합성 시나리오에서 주입한 사건만 정답으로 표시하며 `target_process_start_event_id`로 배경 Process와 평가 대상을 구분합니다.
 
-한 Run은 대상 Process 외에 하루에 분산된 독립 Function 300회와 정상 배경 Process 최소 10회를 포함합니다. 레시피마다 로그 길이가 달라 총 6,500행에 도달할 때까지 배경 Process를 보충합니다. 원본 더미 로그의 파일 수·행 수에 가까운 평가 입력을 만들기 위한 구성입니다. 배경 Process는 대상 Run의 이상 주입과 별개로 SUCCESS로 완료됩니다. S0~S2·S5에서 배경 Function의 복구 가능한 Timeout은 두 건으로 제한하고, S3·S4에서는 ERROR 없이 생성합니다. 실제 배경 실행 횟수는 Run별 `metadata.json`에 기록됩니다.
+한 Run은 대상 Process 외에 하루에 분산된 독립 Function 300회와 정상 배경 Process 최소 10회를 포함합니다. 레시피마다 로그 길이가 달라 총 6,500행에 도달할 때까지 배경 Process를 보충합니다. 원본 더미 로그의 파일 수·행 수에 가까운 평가 입력을 만들기 위한 구성입니다. 배경 Process는 대상 Run의 이상 주입과 별개로 SUCCESS로 완료됩니다. 한 PM에서는 한 번에 한 공정만 돌므로, 배경 Process(뒤따르는 POST 포함)가 다른 공정과 시간이 겹치면 버리고 시작 시각을 다시 뽑습니다. S0~S2·S5에서 배경 Function의 복구 가능한 Timeout은 두 건으로 제한하고, S3·S4에서는 ERROR 없이 생성합니다. 실제 배경 실행 횟수는 Run별 `metadata.json`에 기록됩니다.
+
+SUCCESS로 끝난 PROC(대상·배경 모두) 뒤에는 2초 뒤 같은 LOT로 POST 실행이 이어집니다. POST는 웨이퍼 없이 도는 ISD 공정이라는 멘토 설명을 따라 별개 레시피(`TEST_ISD_01`·`TEST_ISD_02`, 레시피 이름으로 정한 3~5 Step)를 쓰고, `FUNC_FNC_POST_HH.log`와 sequence에 기록됩니다. 중단되거나 끊긴 PROC 뒤에는 POST가 없습니다. POST의 줄 형식은 실제 로그로 확인하지 못해 **PROC 줄과 같은 구조로 가정**했습니다. POST 실행 수와 레시피는 `metadata.json`의 `post_process_runs`·`post_recipe`에 기록되고, 검증기는 PROC·POST가 한 세트로 나오는지 확인합니다.
 
 ## 사용
 
@@ -41,4 +43,4 @@ python log_generator/validate_dataset.py --dataset datasets/synthetic
 python log_generator/test_dataset.py -v
 ```
 
-`--all`의 기본 규모는 S0 10개, S1~S5와 RS0~RS2 각 5개로 총 50 Run입니다. 같은 시드·옵션·시나리오·순번이면 바이트 단위로 동일하게 재생성됩니다. 검증기는 형식, Timestamp, Run/End, 레시피 구조, 상태·주입 조건, 중복 이벤트 일치, 모든 매핑 위치와 Ground Truth 참조를 검사합니다. 테스트는 재현성과 매핑 훼손 감지도 확인합니다.
+`--all`의 기본 규모는 S0 10개, S1~S5와 RS0~RS2 각 5개로 총 50 Run입니다. 같은 시드·옵션·시나리오·순번이면 바이트 단위로 동일하게 재생성됩니다. 검증기는 형식, Timestamp, Run/End, 레시피 구조, PROC·POST 세트, 공정 시간 겹침, 상태·주입 조건, 중복 이벤트 일치, 모든 매핑 위치와 Ground Truth 참조를 검사합니다. 테스트는 재현성과 매핑 훼손 감지도 확인합니다.

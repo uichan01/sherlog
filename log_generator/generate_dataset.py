@@ -39,6 +39,24 @@ BASE_TIME = datetime(2026, 10, 6, 8, 0, 0)
 BACKGROUND_FUNCTIONS = 300
 MIN_BACKGROUND_PROCESSES = 10
 MIN_LOG_LINES = 6500
+# Synthetic assumption: FUNC_FNC_POST (ISD, no wafer) runs its own recipe after
+# every PROC that ends SUCCESS, with the same line structure. Not confirmed
+# against real POST logs yet.
+POST_SUBMODULE = "FUNC_FNC_POST"
+PROCESS_SUBMODULES = (legacy.PROC_SUBMODULE, POST_SUBMODULE)
+POST_RECIPES = ["TEST_ISD_01", "TEST_ISD_02"]
+
+
+def build_post_steps(recipe: str):
+    """Steps of a POST recipe, fixed by its name like the PROC recipes; 3-5 steps."""
+    rng = random.Random(legacy._recipe_seed(recipe))
+    subs = legacy.SUBMODULES[legacy.PROC_MODULE]
+    return [(rng.choice(legacy.PROCESS_STEPS),
+             [(sub, *rng.choice(legacy.FUNCTIONS[legacy.PROC_MODULE][sub])) for sub in rng.sample(subs, rng.randint(1, 3))])
+            for _ in range(rng.randint(3, 5))]
+
+
+RECIPE_STEPS = {**legacy.RECIPE_STEPS, **{recipe: build_post_steps(recipe) for recipe in POST_RECIPES}}
 
 
 def dump(path: Path, data: object) -> None:
@@ -65,6 +83,7 @@ class RunBuilder:
         self.events: list[Event] = []
         self.recipe = "TEST_RCP_03" if scenario in ("RS0", "RS1") else self.rng.choice(legacy.RECIPE_NAMES)
         self.steps = legacy.RECIPE_STEPS[self.recipe]
+        self.post_recipe = POST_RECIPES[legacy.RECIPE_NAMES.index(self.recipe) % len(POST_RECIPES)]
         self.start = BASE_TIME + timedelta(hours=13, minutes=ordinal * 2, milliseconds=self.rng.randrange(1000)) if scenario == "RS2" else BASE_TIME + timedelta(minutes=ordinal * 17, milliseconds=self.rng.randrange(1000))
         self.core_error_ids: list[str] = []
         self.propagation_ids: list[str] = []
@@ -86,8 +105,8 @@ class RunBuilder:
         self.events.append(Event(eid, dt, sub, loc, message))
         return eid
 
-    def process(self, dt: datetime, message: str) -> str:
-        return self.add(dt, legacy.PROC_SUBMODULE, message)
+    def process(self, dt: datetime, message: str, name: str = legacy.PROC_SUBMODULE) -> str:
+        return self.add(dt, name, message)
 
     def function(self, start: datetime, sub: str, func: str, args: list[str], mode: str):
         """Return (end, status); mode selects one controlled execution path."""
@@ -217,19 +236,24 @@ class RunBuilder:
                                 "open_subfunction_start_event_id": sub_run, "cause_is_hypothesis": True}
         return dt, "INTERRUPTED"
 
-    def build_process(self, start: datetime, primary: bool):
+    def build_process(self, start: datetime, primary: bool, name: str = legacy.PROC_SUBMODULE, lot: str | None = None):
+        """One PROC run, followed by a POST run when it ends SUCCESS. POST runs are never primary."""
         dt = start
-        lot = self.rng.choice(legacy.DUMMY_LOT_IDS)
-        path = f"[(@RMS@)]{lot}_PJ1@{dt:%y%m%d%H%M%S}/Module1/RUN/Process/Module1/Process/TEST/{self.recipe}.rcp {lot}.A01 {lot} 0"
-        process_start_id = self.process(dt, f"[FUNC_FNC_PROC] ===> Run PROCESS  {path} mode.")
+        lot = lot or self.rng.choice(legacy.DUMMY_LOT_IDS)
+        if name == legacy.PROC_SUBMODULE:
+            recipe, steps = self.recipe, self.steps
+        else:
+            recipe, steps = self.post_recipe, RECIPE_STEPS[self.post_recipe]
+        path = f"[(@RMS@)]{lot}_PJ1@{dt:%y%m%d%H%M%S}/Module1/RUN/Process/Module1/Process/TEST/{recipe}.rcp {lot}.A01 {lot} 0"
+        process_start_id = self.process(dt, f"[{name}] ===> Run PROCESS  {path} mode.", name)
         if primary:
             self.target_process_start_event_id = process_start_id
         dt += timedelta(milliseconds=self.rng.randint(100, 500))
-        self.process(dt, "[FUNC_FNC_PROC] TempChk => Disabled!")
+        self.process(dt, f"[{name}] TempChk => Disabled!", name)
         dt += timedelta(milliseconds=5)
-        self.process(dt, "===> [FUNC_FNC_PROC] WaitEndALC is MODE_SUCCESS..")
+        self.process(dt, f"===> [{name}] WaitEndALC is MODE_SUCCESS..", name)
         dt += timedelta(seconds=1)
-        self.process(dt, "===> [FUNC_FNC_PROC] Run Prepare Process.")
+        self.process(dt, f"===> [{name}] Run Prepare Process.", name)
         dt += timedelta(seconds=1)
 
         target_step = (4 if self.scenario in ("RS0", "RS1") else 2) if primary and self.scenario != "S0" else None
@@ -237,8 +261,8 @@ class RunBuilder:
         # unrelated noise, without changing the final process status.
         recovery_step = 1 if primary and self.scenario in ("S0", "S1", "S2") else None
         process_status = "SUCCESS"
-        for step_no, (step_name, calls) in enumerate(self.steps, 1):
-            self.process(dt, f"===> [FUNC_FNC_PROC] Run {step_no} Step [{step_name}] Process.")
+        for step_no, (step_name, calls) in enumerate(steps, 1):
+            self.process(dt, f"===> [{name}] Run {step_no} Step [{step_name}] Process.", name)
             step_start = dt + timedelta(milliseconds=30)
             results = []
             for i, (sub, func, args) in enumerate(calls):
@@ -304,12 +328,12 @@ class RunBuilder:
                         self.related_alarm_ids.append(alarm_id)
                         self.propagation_ids.append(alarm_id)
                         dt += timedelta(milliseconds=10)
-                prop = self.process(dt, f"[FUNC_FNC_PROC] ERROR : Function aborted (Step {step_no} [{step_name}], {sub} {func})")
+                prop = self.process(dt, f"[{name}] ERROR : Function aborted (Step {step_no} [{step_name}], {sub} {func})", name)
                 self.propagation_ids.append(prop)
                 dt += timedelta(milliseconds=10)
-                self.propagation_ids.append(self.process(dt, "[FUNC_FNC_PROC] ===> End  mode [ABORTED]"))
+                self.propagation_ids.append(self.process(dt, f"[{name}] ===> End  mode [ABORTED]", name))
                 dt += timedelta(seconds=1)
-                self.propagation_ids.append(self.process(dt, "===> [FUNC_FNC_PROC] Run ABORTED."))
+                self.propagation_ids.append(self.process(dt, f"===> [{name}] Run ABORTED.", name))
                 process_status = "ABORTED"
                 if primary:
                     self.status = "ABORTED"
@@ -317,15 +341,18 @@ class RunBuilder:
         if process_status == "SUCCESS":
             if primary and self.scenario == "RS2":
                 return dt
-            self.process(dt, "===> [FUNC_FNC_PROC] Run Post Process")
+            self.process(dt, f"===> [{name}] Run Post Process", name)
             dt += timedelta(milliseconds=250)
-            self.process(dt, "[FUNC_FNC_PROC] ===> End  mode [SUCCESS]")
+            self.process(dt, f"[{name}] ===> End  mode [SUCCESS]", name)
             dt += timedelta(seconds=1)
-            self.process(dt, "===> [FUNC_FNC_PROC] Run SUCCESS.")
+            self.process(dt, f"===> [{name}] Run SUCCESS.", name)
+            if name == legacy.PROC_SUBMODULE:
+                dt = self.build_process(dt + timedelta(seconds=2), primary=False, name=POST_SUBMODULE, lot=lot)
         return dt
 
     def build(self):
         self.build_process(self.start, primary=True)
+        spans = [self.process_span(0)]
         # Match the source generator's day-wide file spread and process/function
         # mixture. Background runs are normal context, not scenario injections.
         for i in range(BACKGROUND_FUNCTIONS):
@@ -343,16 +370,36 @@ class RunBuilder:
             else:
                 mode = "normal"
             self.function(start, sub, func, args, mode)
+        attempts = 0
         while self.background_process_count < MIN_BACKGROUND_PROCESSES or self.estimated_log_lines() < MIN_LOG_LINES:
             i = self.background_process_count
             start = BASE_TIME + timedelta(hours=i % 12, minutes=self.rng.randint(0, 20),
                                           milliseconds=self.rng.randint(0, 999))
+            mark = len(self.events)
             self.build_process(start, primary=False)
+            span = self.process_span(mark)
+            # One PM runs one process at a time; drop a run (PROC+POST) that overlaps another and draw again.
+            if any(span[0] <= end and begin <= span[1] for begin, end in spans):
+                del self.events[mark:]
+                attempts += 1
+                if attempts > 1000:
+                    raise RuntimeError("no room for background processes")
+                continue
+            spans.append(span)
             self.background_process_count += 1
         return self
 
+    def process_span(self, mark: int):
+        """First and last process line time of the run(s) built from events[mark:]."""
+        times = [e.dt for e in self.events[mark:] if e.submodule in PROCESS_SUBMODULES]
+        return min(times), max(times)
+
+    @property
+    def post_process_count(self):
+        return sum(e.submodule == POST_SUBMODULE and "===> Run PROCESS " in e.message for e in self.events)
+
     def estimated_log_lines(self):
-        return sum(1 + (e.submodule == legacy.PROC_SUBMODULE or "===> Run " in e.message or "===> End " in e.message)
+        return sum(1 + (e.submodule in PROCESS_SUBMODULES or "===> Run " in e.message or "===> End " in e.message)
                    for e in self.events)
 
     def write(self, root: Path):
@@ -372,7 +419,7 @@ class RunBuilder:
             own = f"{hour}/{e.submodule}_{suffix}.log"
             line = f"{legacy.fmt_ts(e.dt)}[Module1] {e.loc} {e.message}"
             buckets.setdefault(own, []).append((e.id, line))
-            if e.submodule == legacy.PROC_SUBMODULE or "===> Run " in e.message or "===> End " in e.message:
+            if e.submodule in PROCESS_SUBMODULES or "===> Run " in e.message or "===> End " in e.message:
                 sequence = f"{hour}/sequence_{suffix}.log"
                 seq_line = f"{legacy.fmt_ts(e.dt)}[Module1] {e.message}"
                 buckets.setdefault(sequence, []).append((e.id, seq_line))
@@ -409,8 +456,10 @@ class RunBuilder:
             "noise_ratio": self.noise,
             "background_function_sessions": BACKGROUND_FUNCTIONS,
             "background_process_runs": self.background_process_count,
+            "post_recipe": self.post_recipe,
+            "post_process_runs": self.post_process_count,
             "minimum_log_lines": MIN_LOG_LINES,
-            "assumptions": "Synthetic conditional temperature and function timing distributions; no verified equipment behavior.",
+            "assumptions": "Synthetic conditional temperature and function timing distributions; POST runs after every SUCCESS PROC with the PROC line structure; no verified equipment behavior.",
             "source_generator": str(SOURCE.relative_to(PROJECT_ROOT)).replace("\\", "/"),
         }
         dump(run_dir / "ground_truth.json", truth)
