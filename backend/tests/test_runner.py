@@ -1,6 +1,7 @@
 import gc
 import json
 import multiprocessing
+import os
 import shutil
 import time
 import weakref
@@ -22,12 +23,12 @@ HEAD = b"[2026/10/06 18:03:58.821][Module1] (  408-I-Func_code.cpp      ) "
 
 
 def dummy_jobs():
-    return [FileJob(root_dir(TEMPLATE) / f.source_file, f) for f in list_files(TEMPLATE, "20261006", PROFILE, "Module1")]
+    return [FileJob(root_dir(TEMPLATE) / f.source_file, f, pm="Module1") for f in list_files(TEMPLATE, "20261006", PROFILE, "Module1")]
 
 
 def job(path):
     log_file = LogFile(source_root="Module1", source_file=f"20261006/{path.name}", date="20261006", hour=10, log_type="submodule", size=0, mtime=0)
-    return FileJob(path, log_file)
+    return FileJob(path, log_file, pm="Module1")
 
 
 def copied(tmp_path, name):
@@ -52,7 +53,7 @@ def by_path(results):
 
 def test_parallel_results_match_sequential_reads():
     jobs = dummy_jobs()
-    results = by_path(parse_files(jobs, PROFILE, pm="Module1", workers=2))
+    results = by_path(parse_files(jobs, PROFILE, workers=2))
     by_type = {t.log_type: t for t in PROFILE.log_types}
     assert len(results) == len(jobs)  # 파일마다 정확히 한 번
     for job in jobs:
@@ -68,7 +69,7 @@ def test_runaway_regex_fails_only_its_file(tmp_path):
     profile, bad = runaway(tmp_path)
     jobs = [bad, copied(tmp_path, "Submodule13_18.log"), copied(tmp_path, "Submodule10_16.log")]
     started = time.monotonic()
-    results = by_path(parse_files(jobs, profile, pm="Module1", workers=2, timeout_s=3))
+    results = by_path(parse_files(jobs, profile, workers=2, timeout_s=3))
     assert time.monotonic() - started < 60
     assert results[bad.path].error == "timeout"
     assert all(results[j.path].error is None and results[j.path].read.events for j in jobs[1:])
@@ -77,23 +78,23 @@ def test_runaway_regex_fails_only_its_file(tmp_path):
 def test_unreadable_file_is_reported_and_others_continue(tmp_path):
     good = copied(tmp_path, "Submodule13_18.log")
     missing = job(tmp_path / "Submodule1_99.log")
-    results = by_path(parse_files([missing, good], PROFILE, pm="Module1"))
+    results = by_path(parse_files([missing, good], PROFILE))
     assert results[missing.path].read is None and results[missing.path].error.startswith("FileNotFoundError")
     assert results[good.path].error is None and results[good.path].read.events
 
 
 def test_slow_consumer_does_not_pile_up_results(monkeypatch):
-    submitted = []
+    started = []
+    original = runner._Worker.start
 
-    class Counting(runner.ProcessPoolExecutor):
-        def submit(self, fn, **kwargs):
-            submitted.append(kwargs["path"])
-            return super().submit(fn, **kwargs)
+    def recording(self, fn, job, kwargs, timeout_s):
+        started.append(job)
+        original(self, fn, job, kwargs, timeout_s)
 
-    monkeypatch.setattr(runner, "ProcessPoolExecutor", Counting)
-    results = parse_files(dummy_jobs(), PROFILE, pm="Module1", workers=1)
+    monkeypatch.setattr(runner._Worker, "start", recording)
+    results = parse_files(dummy_jobs(), PROFILE, workers=2)
     first = weakref.ref(next(results).read.events[0])
-    assert len(submitted) == 2  # 작업자 수의 두 배까지만 미리 맡긴다
+    assert len(started) == 2  # 작업자마다 한 파일씩만 맡긴다
     for _ in range(3):
         next(results)
     gc.collect()
@@ -104,9 +105,20 @@ def test_slow_consumer_does_not_pile_up_results(monkeypatch):
 def test_closing_early_stops_busy_workers(tmp_path):
     profile, bad = runaway(tmp_path)
     good = copied(tmp_path, "Submodule13_18.log")
-    results = parse_files([bad, good], profile, pm="Module1", workers=2, timeout_s=60)
+    results = parse_files([bad, good], profile, workers=2, timeout_s=60)
     assert next(results).job == good  # bad는 아직 돌고 있다
     results.close()  # 호출하는 쪽이 중간에 그만둔다
     for child in multiprocessing.active_children():
         child.join(timeout=10)
     assert not multiprocessing.active_children()
+
+
+def exit_if(code=None, value=None):
+    if code is not None:
+        os._exit(code)  # 작업자 프로세스를 그 자리에서 끝낸다
+    return value
+
+
+def test_worker_crash_fails_only_its_job():
+    results = {job: (value, error) for job, value, error in runner.run_jobs([("crash", {"code": 3}), ("after", {"value": 1})], exit_if, workers=1)}
+    assert results == {"crash": (None, "작업자가 비정상 종료했다"), "after": (1, None)}  # 다음 job은 새 작업자가 받는다
