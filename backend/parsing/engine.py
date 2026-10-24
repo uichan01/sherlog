@@ -8,6 +8,7 @@ import re
 import time
 from collections import Counter
 from datetime import datetime
+from itertools import islice
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Tuple
 
@@ -54,15 +55,18 @@ def parse_file(
     profile_version: str,
     pm: Optional[str] = None,
     pm_aliases: Optional[Dict[str, str]] = None,
+    max_lines: Optional[int] = None,
 ) -> Tuple[List[ParsedEvent], ParseStats]:
-    """파일 전체를 읽는다. 줄바꿈 없이 끝난 마지막 줄도 온전한 줄로 본다.
+    """파일 전체(max_lines를 주면 앞에서부터 그만큼)를 읽는다. 줄바꿈 없이 끝난 마지막 줄도 온전한 줄로 본다.
 
     pm: 모듈 로그는 경로로 정한 PM을 넘긴다. 알람 로그처럼 줄마다 PM이 적힌 파일은 None으로 두면
         줄의 module 그룹 값(pm_aliases로 대표 이름으로 바꾼 값)이 pm이 된다.
     """
     started = time.perf_counter()
     parser = _LineParser(path.name, source_root, source_file, log_profile, profile_version, pm, pm_aliases)
-    events = parser.parse_chunk(path.read_bytes(), offset=0, line_no=1, mark_incomplete_tail=False)
+    with path.open("rb") as f:
+        data = f.read() if max_lines is None else b"".join(islice(f, max_lines))
+    events = parser.parse_chunk(data, offset=0, line_no=1, mark_incomplete_tail=False)
     return events, parser.stats(events, started)
 
 

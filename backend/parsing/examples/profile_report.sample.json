@@ -1,0 +1,620 @@
+{
+  "profile_version": "dummy-etch-v2",
+  "max_lines": 200,
+  "can_proceed": true,
+  "log_types": [
+    {
+      "log_type": "sequence",
+      "files": 1,
+      "failed_files": {},
+      "total": 40,
+      "passed": 40,
+      "info": 0,
+      "rate": 1.0,
+      "verdict": "all",
+      "unmatched": {},
+      "unmatched_examples": {},
+      "event_counts": {
+        "function_run": 20,
+        "function_end": 20
+      },
+      "alarm_unpaired": {},
+      "rules": [
+        {
+          "rule_id": "process_run",
+          "event_type": "process_run",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_note_tempchk",
+          "event_type": "process_note",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_note_waitendalc",
+          "event_type": "process_note",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_note_prepare",
+          "event_type": "process_note",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_note_post",
+          "event_type": "process_note",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "step_run",
+          "event_type": "step_run",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_end_aborted",
+          "event_type": "process_end",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_end",
+          "event_type": "process_end",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_result_aborted",
+          "event_type": "process_result",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_result",
+          "event_type": "process_result",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_error",
+          "event_type": "error",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "function_run",
+          "event_type": "function_run",
+          "hits": 9,
+          "passed": 9,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "function_run_noargs",
+          "event_type": "function_run",
+          "hits": 11,
+          "passed": 11,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "function_end_aborted",
+          "event_type": "function_end",
+          "hits": 6,
+          "passed": 6,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "function_end",
+          "event_type": "function_end",
+          "hits": 14,
+          "passed": 14,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        }
+      ]
+    },
+    {
+      "log_type": "submodule",
+      "files": 1,
+      "failed_files": {},
+      "total": 56,
+      "passed": 56,
+      "info": 0,
+      "rate": 1.0,
+      "verdict": "all",
+      "unmatched": {},
+      "unmatched_examples": {},
+      "event_counts": {
+        "process_run": 4,
+        "process_note": 15,
+        "step_run": 28,
+        "process_end": 4,
+        "process_result": 4,
+        "error": 1
+      },
+      "alarm_unpaired": {},
+      "rules": [
+        {
+          "rule_id": "process_run",
+          "event_type": "process_run",
+          "hits": 4,
+          "passed": 4,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_note_tempchk",
+          "event_type": "process_note",
+          "hits": 4,
+          "passed": 4,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_note_waitendalc",
+          "event_type": "process_note",
+          "hits": 4,
+          "passed": 4,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_note_prepare",
+          "event_type": "process_note",
+          "hits": 4,
+          "passed": 4,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_note_post",
+          "event_type": "process_note",
+          "hits": 3,
+          "passed": 3,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "step_run",
+          "event_type": "step_run",
+          "hits": 28,
+          "passed": 28,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_end_aborted",
+          "event_type": "process_end",
+          "hits": 1,
+          "passed": 1,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_end",
+          "event_type": "process_end",
+          "hits": 3,
+          "passed": 3,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_result_aborted",
+          "event_type": "process_result",
+          "hits": 1,
+          "passed": 1,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_result",
+          "event_type": "process_result",
+          "hits": 3,
+          "passed": 3,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_error",
+          "event_type": "error",
+          "hits": 1,
+          "passed": 1,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "function_run",
+          "event_type": "function_run",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "function_run_noargs",
+          "event_type": "function_run",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "function_end_aborted",
+          "event_type": "function_end",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "function_end",
+          "event_type": "function_end",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "subfunction_start",
+          "event_type": "subfunction_start",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "subfunction_end",
+          "event_type": "subfunction_end",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "runtime",
+          "event_type": "runtime",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "param",
+          "event_type": "param",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "param_nounit",
+          "event_type": "param",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "recipe",
+          "event_type": "info",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "wafer_id",
+          "event_type": "info",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "ellipsis",
+          "event_type": "info",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "error",
+          "event_type": "error",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "alarm_occurred",
+          "event_type": "alarm_act",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "alarm_cleared",
+          "event_type": "alarm_clr",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        }
+      ]
+    },
+    {
+      "log_type": "alarm",
+      "files": 1,
+      "failed_files": {},
+      "total": 26,
+      "passed": 17,
+      "info": 0,
+      "rate": 0.6538,
+      "verdict": "partial",
+      "unmatched": {
+        "header_mismatch": 9
+      },
+      "unmatched_examples": {
+        "header_mismatch": [
+          {
+            "source_file": "Alarm log format.txt",
+            "line_no": 1,
+            "message": "{ALARM_BASE_PATH}\\YYYYMMDD.log"
+          },
+          {
+            "source_file": "Alarm log format.txt",
+            "line_no": 2,
+            "message": ""
+          },
+          {
+            "source_file": "Alarm log format.txt",
+            "line_no": 3,
+            "message": "[YYYY/MM/DD HH:mm:ss.SSS][SCAMS] [{ACT/CLR/RCV}][{ALARM_ID}][Module]Message"
+          }
+        ]
+      },
+      "event_counts": {
+        "alarm_act": 6,
+        "alarm_clr": 7,
+        "alarm_rcv": 4
+      },
+      "alarm_unpaired": {
+        "act_without_clr": 0,
+        "clr_without_act": 1
+      },
+      "rules": [
+        {
+          "rule_id": "act",
+          "event_type": "alarm_act",
+          "hits": 6,
+          "passed": 6,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "clr",
+          "event_type": "alarm_clr",
+          "hits": 7,
+          "passed": 7,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "rcv",
+          "event_type": "alarm_rcv",
+          "hits": 4,
+          "passed": 4,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+import json
+import os
+import re
+import shutil
+from pathlib import Path
+
+import pytest
+
+from parsing.catalog import list_files, root_dir
+from parsing.models import LogFile
+from parsing.profile import ParsingProfile
+from parsing.runner import FileJob
+from parsing.validator import check_profile
+
+REPO = Path(__file__).resolve().parents[2]
+PROFILE_PATH = REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json"
+PROFILE = ParsingProfile.model_validate_json(PROFILE_PATH.read_text(encoding="utf-8"))
+TEMPLATE = str(REPO / "dummy log" / "dummy_logs_error" / "{날짜}")
+DAY = root_dir(TEMPLATE) / "20261006"
+ALARM = REPO / "dummy log" / "Alarm log format.txt"
+SAMPLE = REPO / "backend" / "parsing" / "examples" / "profile_report.sample.json"
+HEAD = b"[2026/10/06 18:03:58.821][Module1] (  408-I-Func_code.cpp      ) "
+
+
+def day_jobs():
+    return [FileJob(root_dir(TEMPLATE) / f.source_file, f, pm="Module1") for f in list_files(TEMPLATE, "20261006", PROFILE, "Module1")]
+
+
+def alarm_job():
+    log_file = LogFile(source_root="alarm", source_file=ALARM.name, date="20261009", log_type="alarm", size=0, mtime=0)
+    return FileJob(ALARM, log_file)
+
+
+def quick_jobs():
+    """빠른 확인처럼 종류마다 첫 파일 하나."""
+    first = {}
+    for job in day_jobs() + [alarm_job()]:
+        first.setdefault(job.log_file.log_type, job)
+    return list(first.values())
+
+
+def submodule_job(path):
+    log_file = LogFile(source_root="Module1", source_file=f"20261006/{path.name}", date="20261006", hour=18, log_type="submodule", size=0, mtime=0)
+    return FileJob(path, log_file, pm="Module1")
+
+
+def edited(change):
+    data = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+    change({t["log_type"]: t for t in data["log_types"]})
+    return ParsingProfile.model_validate(data)
+
+
+def report_of(jobs, profile=PROFILE, **kwargs):
+    report = check_profile(jobs, profile, **kwargs)
+    return report, {t.log_type: t for t in report.log_types}
+
+
+def rules_of(type_report):
+    return {r.rule_id: r for r in type_report.rules}
+
+
+def test_default_profile_passes_every_dummy_line():
+    _, types = report_of(day_jobs() + [alarm_job()])
+    for name in ["sequence", "submodule"]:
+        t = types[name]
+        assert (t.verdict, t.rate, t.passed) == ("all", 1.0, t.total) and t.total > 0
+        assert not any(r.review for r in t.rules)
+        assert t.event_counts["function_run"] == t.event_counts["function_end"]
+        assert t.event_counts["process_run"] == t.event_counts["process_end"]
+    assert types["submodule"].info > 0  # recipe·wafer id·... 줄은 info로 따로 센다
+
+    # 알람 형식 파일: 설명 줄은 줄 머리에 안 맞고, 로그 줄은 모두 통과한다. ACT·CLR 짝은 원문에서 센 것과 같다
+    lines = ALARM.read_text(encoding="utf-8").splitlines()
+    log = [line for line in lines if re.match(r"\[\d{4}/", line)]
+    alarm = types["alarm"]
+    assert (alarm.verdict, alarm.passed, alarm.unmatched) == ("partial", len(log), {"header_mismatch": len(lines) - len(log)})
+    act = [re.search(r"\[ACT\]\[(\d+)\]", line).group(1) for line in log if "[ACT]" in line]
+    clr = [re.search(r"\[CLR\]\[(\d+)\]", line).group(1) for line in log if "[CLR]" in line]
+    unpaired = {i: act.count(i) - clr.count(i) for i in set(act + clr)}
+    assert alarm.alarm_unpaired == {
+        "act_without_clr": sum(n for n in unpaired.values() if n > 0),
+        "clr_without_act": sum(-n for n in unpaired.values() if n < 0),
+    }
+
+
+@pytest.mark.parametrize(
+    "broken, can_proceed",
+    [(None, True), ("sequence", False), ("alarm", True)],  # Alarm만 못 읽으면 경고 후 진행한다(FR-04)
+)
+def test_quick_check_reads_first_lines_and_gates(broken, can_proceed):
+    def change(types):
+        if broken:
+            types[broken]["header"] = {"regex": r"^NEVER "}
+
+    report, types = report_of(quick_jobs(), edited(change), max_lines=200)
+    assert report.can_proceed is can_proceed
+    assert all(t.total <= 200 and t.files == 1 for t in types.values())
+    if broken:
+        assert types[broken].verdict == "none"
+    assert types["submodule"].verdict == "all"
+
+
+@pytest.mark.parametrize("position", [0, None])
+@pytest.mark.parametrize("template", ["<*>", "line <*>"])
+def test_catch_all_rule_does_not_inflate_rate(position, template):
+    job = submodule_job(DAY / "Submodule13_18.log")
+
+    def without_subfunction(types):
+        types["submodule"]["rules"] = [r for r in types["submodule"]["rules"] if r["id"] != "subfunction_start"]
+
+    def with_catch_all(types):
+        without_subfunction(types)
+        rules = types["submodule"]["rules"]
+        rules.insert(len(rules) if position is None else position, {"id": "any", "regex": ".*", "template": template, "event_type": "info"})
+
+    _, base = report_of([job], edited(without_subfunction))
+    _, caught = report_of([job], edited(with_catch_all))
+    assert 0 < base["submodule"].rate < 1
+    assert caught["submodule"].rate <= base["submodule"].rate
+    any_rule = rules_of(caught["submodule"])["any"]
+    assert any_rule.hits > 0 and any_rule.passed == 0
+    assert any_rule.review == ["generic_template" if template == "<*>" else "template_mismatch"]
+
+
+def _drop_function_group(types):
+    for t in types.values():
+        for r in t["rules"]:
+            if r["id"] in ("function_run", "function_run_noargs"):
+                r["regex"] = r["regex"].replace("?P<function>", "?P<fn>")
+
+
+def _narrow_subfunction(types):
+    rule = next(r for r in types["submodule"]["rules"] if r["id"] == "subfunction_start")
+    rule["regex"] = r"^(?P<subfunction>subfunction[1-3]) Start\.$"
+
+
+def _swap_day_and_month(types):
+    types["submodule"]["header"]["ts_format"] = "%Y/%d/%m %H:%M:%S.%f"
+
+
+@pytest.mark.parametrize(
+    "change, rule_id, review, verdict",
+    [
+        (_drop_function_group, "function_run", ["missing:function"], "partial"),
+        (_narrow_subfunction, "subfunction_start", ["near_miss"], "partial"),
+        (_swap_day_and_month, "subfunction_end", ["bad_format:ts"], "none"),  # 2026/10/06이 모든 줄에서 6월 10일로 읽힌다
+    ],
+)
+def test_broken_rules_are_flagged(change, rule_id, review, verdict):
+    path = DAY / "Submodule13_18.log"
+    _, types = report_of([submodule_job(path)], edited(change))
+    rule = rules_of(types["submodule"])[rule_id]
+    assert rule.review == review and rule.examples
+    if rule_id == "subfunction_start":  # 걸렀어야 할 줄 수는 원문에서 센 것과 같다
+        raw = path.read_text(encoding="utf-8").splitlines()
+        assert rule.near_miss == sum(1 for line in raw if re.search(r"subfunction([4-9]|\d{2,}) Start\.$", line))
+    else:
+        assert rule.passed == 0 < rule.hits
+    assert types["submodule"].verdict == verdict
+
+
+def test_slow_rule_is_flagged_and_runaway_file_fails_alone(tmp_path):
+    def slow_first(types):
+        # (a+)+$는 a가 이어지다 b로 끝나는 줄에서 a 수에 따라 지수 시간이 걸린다(22개는 약 0.1초, 40개는 끝나지 않음)
+        types["submodule"]["rules"].insert(0, {"id": "slow", "regex": "^(a+)+$", "template": "<*>", "event_type": "info"})
+
+    slow, stuck = tmp_path / "Submodule98_18.log", tmp_path / "Submodule99_18.log"
+    slow.write_bytes(HEAD + b"a" * 22 + b"b\r\n")
+    stuck.write_bytes(HEAD + b"a" * 40 + b"b\r\n")
+    good = tmp_path / "Submodule13_18.log"
+    shutil.copy(DAY / good.name, good)
+    _, types = report_of([submodule_job(p) for p in (slow, stuck, good)], edited(slow_first), timeout_s=5)
+    t = types["submodule"]
+    assert t.failed_files == {f"20261006/{stuck.name}": "timeout"} and t.files == 3
+    assert "slow" in rules_of(t)["slow"].review
+    assert t.verdict == "partial"
+
+
+def test_report_sample_is_current():
+    # FE와 맞춰 보는 예시. 실행 시간은 PC마다 달라 0으로 둔다. 다시 만들려면 WRITE_SAMPLES=1로 pytest를 돌린다
+    report, _ = report_of(quick_jobs(), max_lines=200)
+    for t in report.log_types:
+        for r in t.rules:
+            r.total_ms = r.slowest_ms = 0.0
+    text = report.model_dump_json(indent=2) + "\n"
+    if os.environ.get("WRITE_SAMPLES"):
+        SAMPLE.write_text(text, encoding="utf-8")
+    assert SAMPLE.read_text(encoding="utf-8") == text

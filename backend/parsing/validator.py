@@ -1,0 +1,302 @@
+"""프로파일 검증기. 읽는 방법 화면의 빠른 확인(FR-04)과 프로파일 검토 화면(FR-05)의 수치를 정답 없이 낸다
+(docs/architecture/DATA_ARCHITECTURE.md 7장).
+
+줄마다 엔진으로 읽은 뒤 다음을 본다.
+- 어느 규칙이 걸었는지와 규칙별 실행 시간. 엔진과 같은 순서로 규칙을 다시 맞춰 본다
+- 유형별 필수 값, 뽑은 값의 형식, 원문이 그 규칙의 템플릿 모양인지
+- 어느 규칙에도 안 걸린 줄 중 어떤 규칙의 템플릿 모양인 줄(그 규칙이 걸렀어야 할 수 있는 줄)
+하나라도 어긋난 줄은 통과로 치지 않는다. 그래서 아무 줄에나 걸리는 규칙을 넣어도 성공률이 부풀지 않는다.
+정규식은 작업자 프로세스에서만 돈다. 폭주하면 9장의 파일당 시간 제한으로 그 파일만 실패한다.
+"""
+
+import re
+import time
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Dict, Iterable, List, Literal, NamedTuple, Optional, Tuple
+
+from pydantic import BaseModel, ConfigDict
+
+from parsing.engine import parse_file
+from parsing.models import EventType, LogFile, ParsedEvent, ParseStatus
+from parsing.profile import LogTypeProfile, MessageRule, ParsingProfile
+from parsing.runner import FileJob, run_jobs
+
+# 유형마다 꼭 뽑아야 하는 값. 모든 유형에 ts가 더해진다. alarm_id는 attrs에서 찾는다.
+REQUIRED: Dict[EventType, Tuple[str, ...]] = {
+    EventType.PROCESS_RUN: ("submodule",),
+    EventType.PROCESS_END: ("submodule", "status"),
+    EventType.PROCESS_RESULT: ("submodule", "status"),
+    EventType.PROCESS_NOTE: ("submodule",),
+    EventType.STEP_RUN: ("submodule",),
+    EventType.FUNCTION_RUN: ("submodule", "function"),
+    EventType.FUNCTION_END: ("submodule", "function", "status"),
+    EventType.RUNTIME: ("params",),
+    EventType.PARAM: ("params",),
+    EventType.ALARM_ACT: ("alarm_id",),
+    EventType.ALARM_CLR: ("alarm_id",),
+    EventType.ALARM_RCV: ("alarm_id",),
+}
+ALARM_ID = re.compile(r"[\w.-]+")  # 한 토큰이면 된다. 자릿수는 로그마다 다르다(형식 예시 7자리, 더미 4자리)
+SLOW_MS = 10.0  # 한 줄을 맞춰 보는 데 이보다 오래 걸린 규칙은 검토가 필요하다
+EXAMPLES = 3  # 사유마다 남기는 원문 예시 수
+
+
+class LineExample(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_file: str
+    line_no: int
+    message: str
+
+
+class RuleReport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rule_id: str
+    event_type: EventType
+    hits: int  # 이 규칙에 걸린 줄
+    passed: int  # 그중 필수 값·형식·템플릿까지 맞은 줄
+    problems: Dict[str, int] = {}  # 통과 못 한 사유 → 줄 수
+    near_miss: int = 0  # 어느 규칙에도 안 걸렸지만 이 규칙의 템플릿 모양인 줄
+    total_ms: float
+    slowest_ms: float  # 가장 오래 걸린 한 줄
+    review: List[str] = []  # 검토가 필요한 사유: problems의 사유, near_miss, slow
+    examples: List[LineExample] = []  # 통과 못 한 줄과 near_miss 줄의 예시
+
+
+class LogTypeReport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    log_type: str
+    files: int
+    failed_files: Dict[str, str] = {}  # source_file → 실패 사유(timeout 등). 그 파일의 줄은 세지 않는다
+    total: int
+    passed: int
+    info: int  # passed 중 info 유형. 성공률과 따로 보여 준다
+    rate: float  # passed / total
+    verdict: Literal["all", "partial", "none"]  # 모두 읽음 / 일부 / 맞지 않음
+    unmatched: Dict[str, int] = {}  # 어느 규칙에도 안 걸린 줄의 사유별 수
+    unmatched_examples: Dict[str, List[LineExample]] = {}
+    event_counts: Dict[str, int] = {}  # 통과한 줄의 유형별 수. Run·End 수를 맞춰 볼 때 쓴다
+    alarm_unpaired: Dict[str, int] = {}  # act_without_clr, clr_without_act. (PM, 알람 ID)마다 센다
+    rules: List[RuleReport]
+
+
+class ProfileReport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    profile_version: str
+    max_lines: Optional[int] = None  # 빠른 확인이면 200
+    can_proceed: bool  # alarm이 아닌 종류가 하나라도 '맞지 않음'이면 다음 단계로 못 간다(FR-04)
+    log_types: List[LogTypeReport]
+
+
+def check_profile(
+    jobs: Iterable[FileJob],
+    profile: ParsingProfile,
+    *,
+    pm_aliases: Optional[Dict[str, str]] = None,
+    max_lines: Optional[int] = None,
+    workers: Optional[int] = None,
+    timeout_s: float = 30.0,
+) -> ProfileReport:
+    """프로파일을 파일들에 돌려 검토 수치를 낸다. 빠른 확인은 종류마다 첫 파일 하나와 max_lines=200을 넘긴다.
+
+    max_lines는 파일마다 적용한다. 파일을 하나도 넘기지 않은 종류도 '맞지 않음'으로 보고에 들어간다.
+    """
+    by_type = {t.log_type: t for t in profile.log_types}
+    items = [
+        (job, dict(path=job.path, log_file=job.log_file, log_profile=by_type[job.log_file.log_type],
+                   profile_version=profile.version_id, pm=job.pm, pm_aliases=pm_aliases, max_lines=max_lines))
+        for job in jobs
+    ]
+    results = defaultdict(list)
+    for job, value, error in run_jobs(items, check_file, workers=workers, timeout_s=timeout_s):
+        results[job.log_file.log_type].append((job.log_file.source_file, value, error))
+    reports = [_summarize(t, results[t.log_type]) for t in profile.log_types]
+    return ProfileReport(
+        profile_version=profile.version_id,
+        max_lines=max_lines,
+        can_proceed=all(r.verdict != "none" for r in reports if r.log_type != "alarm"),
+        log_types=reports,
+    )
+
+
+class _Line(NamedTuple):
+    """줄 하나의 판정. 작업자가 만들어 부모로 보낸다."""
+
+    source_file: str
+    line_no: int
+    message: str  # 예시로 쓸 줄만 채운다
+    event_type: Optional[EventType]
+    rule_id: Optional[str]  # 건 규칙. 안 걸렸으면 None
+    problems: Tuple[str, ...]  # 비어 있고 rule_id가 있으면 통과
+    near_miss: Optional[str] = None  # 안 걸린 줄인데 템플릿 모양이 맞는 규칙
+    alarm: Optional[Tuple[str, Optional[str], str]] = None  # 통과한 ACT·CLR 줄의 (유형, PM, 알람 ID)
+
+
+def check_file(
+    path: Path,
+    log_file: LogFile,
+    *,
+    log_profile: LogTypeProfile,
+    profile_version: str,
+    pm: Optional[str] = None,
+    pm_aliases: Optional[Dict[str, str]] = None,
+    max_lines: Optional[int] = None,
+) -> Tuple[List[_Line], Dict[str, List[float]]]:
+    """파일 하나를 줄마다 판정한다. 작업자에서 돈다. (판정 목록, 규칙별 [합계 ms, 가장 느린 한 줄 ms])를 돌려준다."""
+    events, _ = parse_file(
+        path, source_root=log_file.source_root, source_file=log_file.source_file, log_profile=log_profile,
+        profile_version=profile_version, pm=pm, pm_aliases=pm_aliases, max_lines=max_lines,
+    )
+    rules = [(rule, re.compile(rule.regex), _parts(rule.template)) for rule in log_profile.rules]
+    timing = {rule.id: [0.0, 0.0] for rule in log_profile.rules}
+    return [_judge(event, rules, timing, log_file.date) for event in events], timing
+
+
+def _judge(event: ParsedEvent, rules, timing, file_date: str) -> _Line:
+    reasons = tuple(event.unparsed_reason.split(",")) if event.unparsed_reason else ()
+    if event.parse_status is ParseStatus.UNPARSED and "no_rule_matched" not in reasons:  # 줄 머리부터 안 맞았다
+        return _Line(event.source_file, event.line_no, event.message, None, None, reasons)
+    message = event.message.split("\n", 1)[0]  # continuation으로 붙은 줄을 뺀, 규칙을 맞춰 본 부분
+    for rule, rx, parts in rules:
+        started = time.perf_counter()
+        found = rx.match(message)
+        ms = (time.perf_counter() - started) * 1000
+        if ms > SLOW_MS:  # 다른 프로그램에 CPU를 뺏겼을 수 있어 한 번 더 재서 짧은 쪽을 쓴다
+            started = time.perf_counter()
+            rx.match(message)
+            ms = min(ms, (time.perf_counter() - started) * 1000)
+        spent = timing[rule.id]
+        spent[0], spent[1] = spent[0] + ms, max(spent[1], ms)
+        if found:
+            break
+    else:
+        near = next((r.id for r, _, p in rules if not _generic(p) and _fits(p, message)), None)
+        return _Line(event.source_file, event.line_no, message, None, None, reasons, near_miss=near)
+
+    problems = reasons + tuple(_problems(event, rule, parts, message, file_date))
+    alarm = None
+    if not problems and rule.event_type in (EventType.ALARM_ACT, EventType.ALARM_CLR):
+        alarm = (rule.event_type.value, event.pm, event.attrs["alarm_id"])
+    return _Line(event.source_file, event.line_no, message if problems else "", rule.event_type, rule.id, problems, alarm=alarm)
+
+
+def _problems(event: ParsedEvent, rule: MessageRule, parts: List[str], message: str, file_date: str) -> List[str]:
+    found = []
+    if _generic(parts):
+        found.append("generic_template")
+    elif not _fits(parts, message):
+        found.append("template_mismatch")
+    for name in ("ts",) + REQUIRED.get(rule.event_type, ()):
+        if not (event.attrs.get(name) if name == "alarm_id" else getattr(event, name)):
+            found.append(f"missing:{name}")
+    if event.ts and event.ts[:10].replace("-", "") != file_date:
+        found.append("bad_format:ts")  # 날짜로는 읽혔지만 파일의 날짜와 다르다(월·일이 뒤바뀐 형식 등)
+    alarm_id = event.attrs.get("alarm_id")
+    if alarm_id and not ALARM_ID.fullmatch(alarm_id):
+        found.append("bad_format:alarm_id")
+    return found
+
+
+def _parts(template: str) -> List[str]:
+    """템플릿을 <*> 자리로 나눈 고정 글자 조각. 연속 공백은 하나로 본다."""
+    return " ".join(template.split()).split("<*>")
+
+
+def _generic(parts: List[str]) -> bool:
+    """<*> 말고는 공백뿐인 템플릿. 아무 줄에나 맞는다."""
+    return len(parts) > 1 and not "".join(parts).strip()
+
+
+def _fits(parts: List[str], message: str) -> bool:
+    """메시지가 템플릿 모양인지 본다. <*>는 빈칸을 포함한 아무 글자다(RCV 줄의 빈 By: 값 등).
+
+    정규식으로 바꾸면 <*>가 많을 때 되짚기가 폭주할 수 있어, 앞에서부터 조각을 차례로 찾는다.
+    """
+    text = " ".join(message.split())
+    if len(parts) == 1:
+        return text == parts[0]
+    head, *middle, tail = parts
+    if not text.startswith(head):
+        return False
+    pos = len(head)
+    for part in middle:
+        pos = text.find(part, pos)
+        if pos < 0:
+            return False
+        pos += len(part)
+    return len(text) - len(tail) >= pos and text.endswith(tail)
+
+
+def _summarize(log_profile: LogTypeProfile, results) -> LogTypeReport:
+    lines: List[_Line] = []
+    timing = {rule.id: [0.0, 0.0] for rule in log_profile.rules}
+    failed = {}
+    for source_file, value, error in results:
+        if error:
+            failed[source_file] = error
+            continue
+        file_lines, file_timing = value
+        lines += file_lines
+        for rule_id, (total_ms, slowest_ms) in file_timing.items():
+            timing[rule_id] = [timing[rule_id][0] + total_ms, max(timing[rule_id][1], slowest_ms)]
+
+    hits, near = defaultdict(list), defaultdict(list)
+    unmatched, unmatched_examples = Counter(), defaultdict(list)
+    for line in lines:
+        if line.rule_id is not None:
+            hits[line.rule_id].append(line)
+            continue
+        if line.near_miss:
+            near[line.near_miss].append(line)
+        for reason in line.problems:
+            unmatched[reason] += 1
+            if len(unmatched_examples[reason]) < EXAMPLES:
+                unmatched_examples[reason].append(_example(line))
+
+    passed = [line for line in lines if line.rule_id is not None and not line.problems]
+    alarms = Counter(line.alarm for line in passed if line.alarm)
+    acts = Counter({(pm, i): n for (kind, pm, i), n in alarms.items() if kind == EventType.ALARM_ACT.value})
+    clrs = Counter({(pm, i): n for (kind, pm, i), n in alarms.items() if kind == EventType.ALARM_CLR.value})
+    total = len(lines)
+    return LogTypeReport(
+        log_type=log_profile.log_type,
+        files=len(results),
+        failed_files=failed,
+        total=total,
+        passed=len(passed),
+        info=sum(1 for line in passed if line.event_type is EventType.INFO),
+        rate=round(len(passed) / total, 4) if total else 0.0,
+        verdict="all" if total and len(passed) == total and not failed else "partial" if passed else "none",
+        unmatched=dict(unmatched),
+        unmatched_examples=dict(unmatched_examples),
+        event_counts=dict(Counter(line.event_type.value for line in passed)),
+        alarm_unpaired={"act_without_clr": sum((acts - clrs).values()), "clr_without_act": sum((clrs - acts).values())}
+        if alarms else {},
+        rules=[_rule_report(rule, hits[rule.id], near[rule.id], timing[rule.id]) for rule in log_profile.rules],
+    )
+
+
+def _rule_report(rule: MessageRule, hits: List[_Line], near: List[_Line], timing: List[float]) -> RuleReport:
+    problems = Counter(p for line in hits for p in line.problems)
+    examples = [_example(line) for line in hits if line.problems][:EXAMPLES] + [_example(line) for line in near[:EXAMPLES]]
+    review = sorted(problems) + (["near_miss"] if near else []) + (["slow"] if timing[1] > SLOW_MS else [])
+    return RuleReport(
+        rule_id=rule.id,
+        event_type=rule.event_type,
+        hits=len(hits),
+        passed=sum(1 for line in hits if not line.problems),
+        problems=dict(problems),
+        near_miss=len(near),
+        total_ms=round(timing[0], 3),
+        slowest_ms=round(timing[1], 3),
+        review=review,
+        examples=examples,
+    )
+
+
+def _example(line: _Line) -> LineExample:
+    return LineExample(source_file=line.source_file, line_no=line.line_no, message=line.message)
