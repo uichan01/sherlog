@@ -1,7 +1,7 @@
 """여러 파일을 작업자 프로세스로 나눠 파싱한다(docs/architecture/DATA_ARCHITECTURE.md 9장).
 
 결과는 파일이 끝나는 순서대로 하나씩 내보낸다. 하루치(약 200만~250만 줄, 추정)가 메모리에 쌓이지 않도록
-작업자마다 한 파일씩만 맡기고, 호출하는 쪽이 결과를 받아 가야 다음 파일을 맡긴다.
+작업자마다 한 파일씩만 맡기고, 결과도 한 번에 하나만 받는다. 받지 않은 결과는 작업자 쪽 파이프에 남아 있다.
 호출하는 쪽은 받은 결과를 바로 저장하고 버린다.
 
 파이썬 re는 실행 중에 멈출 수 없다. 그래서 파일 하나가 시간 제한을 넘기면 그 작업자를 끝내고
@@ -26,6 +26,8 @@ from parsing.models import FileState, LogFile
 from parsing.profile import ParsingProfile
 
 MAX_WORKERS = 61  # Windows에서 한 번에 기다릴 수 있는 핸들 수(64)보다 작게
+# 하루 규모 측정(9장)에서 작업자 8개를 넘으면 부모가 결과를 받는 속도에 막혀 빨라지지 않고 메모리만 늘었다
+DEFAULT_WORKERS = min(os.cpu_count() or 1, 4)
 
 
 class FileJob(NamedTuple):
@@ -72,7 +74,7 @@ def run_jobs(
 ) -> Generator[Tuple[FileJob, Any, Optional[str]], None, None]:
     """item마다 fn(**인자)를 작업자에서 돌려 (job, 결과, 실패 사유)를 끝나는 순서대로 내보낸다. 검증기도 쓴다."""
     queue = deque(items)
-    pool = [_Worker() for _ in range(min(workers or os.cpu_count() or 1, MAX_WORKERS, len(queue)))]
+    pool = [_Worker() for _ in range(min(workers or DEFAULT_WORKERS, MAX_WORKERS, len(queue)))]
     try:
         while True:
             for worker in pool:
@@ -82,22 +84,25 @@ def run_jobs(
             if not busy:
                 return
             ready = wait([w.conn for w in busy], timeout=max(0.0, min(w.deadline for w in busy) - time.monotonic()))
-            now, done = time.monotonic(), []
+            now, timed_out = time.monotonic(), []
+            for i, worker in enumerate(pool):  # 판정을 먼저 다 하고 내보낸다. 호출하는 쪽이 오래 붙잡아도 판정이 낡지 않는다
+                if worker.job is not None and worker.conn not in ready and now >= worker.deadline:
+                    timed_out.append(worker.job)
+                    worker.stop()  # 폭주한 정규식은 멈출 수 없어 작업자를 끝낸다
+                    pool[i] = _Worker()
+            for job in timed_out:
+                yield job, None, "timeout"
             for i, worker in enumerate(pool):
-                if worker.conn in ready:
+                if worker.job is not None and worker.conn in ready:
                     try:
                         value, error = worker.conn.recv()
                     except (EOFError, OSError):
                         value, error = None, "작업자가 비정상 종료했다"
                         worker.stop()
                         pool[i] = _Worker()
-                    done.append((worker.job, value, error))
-                    worker.job = None
-                elif worker.job is not None and now >= worker.deadline:
-                    done.append((worker.job, None, "timeout"))
-                    worker.stop()  # 폭주한 정규식은 멈출 수 없어 작업자를 끝낸다
-                    pool[i] = _Worker()
-            yield from done  # 다 모은 뒤 내보낸다. 호출하는 쪽이 오래 붙잡아도 위 판단이 낡지 않는다
+                    job, worker.job = worker.job, None
+                    yield job, value, error
+                    break  # 한 번에 하나만 받는다. 나머지는 작업자 쪽 파이프에 둔 채 다음 차례에 받는다
     finally:
         for worker in pool:
             worker.stop()
