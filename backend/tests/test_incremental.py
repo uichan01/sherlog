@@ -110,5 +110,6 @@ def test_new_profile_version_reads_everything_again(log):
     path, log_file = log
     path.write_bytes(b"".join(LINES))
     state = read(path, log_file).state
-    again = read(path, log_file, state, version="dummy-etch-v2")
-    assert again.reset and len(again.events) == 4 and all(e.profile_version == "dummy-etch-v2" for e in again.events)
+    newer = f"{PROFILE.name}-v{PROFILE.version + 1}"
+    again = read(path, log_file, state, version=newer)
+    assert again.reset and len(again.events) == 4 and all(e.profile_version == newer for e in again.events)

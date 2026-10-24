@@ -67,13 +67,13 @@ def test_date_slot_inside_a_folder_name(tmp_path):
 def test_index_reads_only_process_files(monkeypatch):
     files = list_files(TEMPLATE, "20261006", PROFILE, "Module1")
     read = []
-    original = Path.read_bytes
+    original = Path.open
 
-    def recording(self):
+    def recording(self, *args, **kwargs):
         read.append(self.name)
-        return original(self)
+        return original(self, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "read_bytes", recording)
+    monkeypatch.setattr(Path, "open", recording)
     events = index_processes(TEMPLATE, files, PROFILE, pm="Module1")
     assert read and all(name.startswith("FUNC_FNC_") for name in read)
     assert events and all(e.event_type in PROCESS_EVENTS for e in events)

@@ -1,6 +1,6 @@
 {
   "name": "dummy-etch",
-  "version": 1,
+  "version": 2,
   "status": "approved",
   "source": "manual",
   "description": "멘토 더미 로그(dummy log/)와 SCAMS 알람 형식(Alarm log format.txt) 기본 프로파일",
@@ -34,9 +34,15 @@
           "event_type": "process_note"
         },
         {
-          "id": "process_note_phase",
-          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run (?:Prepare|Post) Process\\.?$",
-          "template": "===> [<*>] Run <*> Process",
+          "id": "process_note_prepare",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run Prepare Process\\.$",
+          "template": "===> [<*>] Run Prepare Process.",
+          "event_type": "process_note"
+        },
+        {
+          "id": "process_note_post",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run Post Process$",
+          "template": "===> [<*>] Run Post Process",
           "event_type": "process_note"
         },
         {
@@ -80,8 +86,14 @@
         },
         {
           "id": "function_run",
-          "regex": "^\\[(?P<submodule>\\w+)\\] ===> Run (?P<function>\\w+)(?: (?P<args>.+?))? mode\\.$",
+          "regex": "^\\[(?P<submodule>\\w+)\\] ===> Run (?P<function>\\w+) (?P<args>.+?) mode\\.$",
           "template": "[<*>] ===> Run <*> <*> mode.",
+          "event_type": "function_run"
+        },
+        {
+          "id": "function_run_noargs",
+          "regex": "^\\[(?P<submodule>\\w+)\\] ===> Run (?P<function>\\w+) mode\\.$",
+          "template": "[<*>] ===> Run <*> mode.",
           "event_type": "function_run"
         },
         {
@@ -136,9 +148,15 @@
           "event_type": "process_note"
         },
         {
-          "id": "process_note_phase",
-          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run (?:Prepare|Post) Process\\.?$",
-          "template": "===> [<*>] Run <*> Process",
+          "id": "process_note_prepare",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run Prepare Process\\.$",
+          "template": "===> [<*>] Run Prepare Process.",
+          "event_type": "process_note"
+        },
+        {
+          "id": "process_note_post",
+          "regex": "^===> \\[(?P<submodule>FUNC_FNC_\\w+)\\] Run Post Process$",
+          "template": "===> [<*>] Run Post Process",
           "event_type": "process_note"
         },
         {
@@ -182,8 +200,14 @@
         },
         {
           "id": "function_run",
-          "regex": "^\\[(?P<submodule>\\w+)\\] ===> Run (?P<function>\\w+)(?: (?P<args>.+?))? mode\\.$",
+          "regex": "^\\[(?P<submodule>\\w+)\\] ===> Run (?P<function>\\w+) (?P<args>.+?) mode\\.$",
           "template": "[<*>] ===> Run <*> <*> mode.",
+          "event_type": "function_run"
+        },
+        {
+          "id": "function_run_noargs",
+          "regex": "^\\[(?P<submodule>\\w+)\\] ===> Run (?P<function>\\w+) mode\\.$",
+          "template": "[<*>] ===> Run <*> mode.",
           "event_type": "function_run"
         },
         {
@@ -223,8 +247,15 @@
         },
         {
           "id": "param",
-          "regex": "^(?P<owner>submodule\\d+) (?P<param_name>\\w+) : (?P<param_value>-?[\\d.]+)(?: (?P<param_unit>\\S+))?$",
+          "regex": "^(?P<owner>submodule\\d+) (?P<param_name>\\w+) : (?P<param_value>-?[\\d.]+) (?P<param_unit>\\S+)$",
           "template": "<*> <*> : <*> <*>",
+          "event_type": "param",
+          "level": "DEBUG"
+        },
+        {
+          "id": "param_nounit",
+          "regex": "^(?P<owner>submodule\\d+) (?P<param_name>\\w+) : (?P<param_value>-?[\\d.]+)$",
+          "template": "<*> <*> : <*>",
           "event_type": "param",
           "level": "DEBUG"
         },
