@@ -96,7 +96,13 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 | ② 실행 색인 | 최근 N일은 백그라운드에서 최신 날짜부터. 그 전 날짜는 사용자가 열 때 | PROC·POST 파일의 공정 줄만(`process_run`·`process_end`·`process_result`·`step_run`) | 실행 목록을 만들 공정 이벤트 |
 | ③ 전체 파싱 | 사용자가 실행이나 날짜를 고를 때 | 그 실행의 시간 범위에 걸친 sequence·Submodule·PROC·POST 파일과 그날 알람 파일 | `ParsedEvent` 전체 |
 
-- **최근 일자 위주 [결정]:** 이 프로그램은 주로 최근 일자에 쓰인다. 몇 개월·몇 년 전 로그는 필요할 때 꺼내 쓴다.
+- **코드:** ①·②는 [`backend/parsing/catalog.py`](../../backend/parsing/catalog.py)다.
+  - `list_dates(경로 틀)`: 로그가 있는 날짜. 폴더·파일 이름만 본다.
+  - `list_files(경로 틀, 날짜, 프로파일, 루트)`: 그날 파일의 이름·크기·수정 시각과 로그 종류(`LogFile`). 내용은 읽지 않는다.
+  - `index_processes(...)`: 공정 파일만 읽어 공정 이벤트를 시각 순으로 낸다.
+  - `summarize_day(...)`: 날짜 선택 화면의 파일 수·기간·레시피(`DaySummary`, FR-02).
+  - 경로 틀은 모듈 로그(`D:\EQLog\{날짜}\PM1`처럼 폴더)와 알람 로그(`D:\SCAMS\Alarm\{날짜}.log`처럼 파일)를 모두 받는다. `source_file`은 `{날짜}` 앞부분이 가리키는 폴더 기준 상대 경로다.
+- **최근 일자 위주 [결정]:** 이 프로그램은 주로 최근 일자에 쓰인다. 몇 개월·몇 년 전 로그는 필요할 때 꺼내 쓴다. 어느 날짜까지 미리 ①·②를 돌릴지는 호출하는 쪽(BE의 백그라운드 작업)이 정하고, DATA는 날짜 목록과 날짜별 파일 목록을 따로 준다.
   - [제안] N은 7일로 하고 설정으로 바꿀 수 있게 한다.
   - 그보다 오래된 날짜는 ①에서 날짜 폴더 이름만 읽는다.
 - **PM 이름을 아는 방법 [제안]:**
@@ -311,6 +317,8 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 ### 6.4 그 밖의 출력과 주고받는 방식
 
 - **코드와 예시:** 파일 하나를 프로파일로 읽는 엔진은 [`backend/parsing/engine.py`](../../backend/parsing/engine.py)의 `parse_file`, 모델은 [`backend/parsing/models.py`](../../backend/parsing/models.py), 더미 줄 25개로 만든 예시는 [`backend/parsing/examples/parsed_events.sample.jsonl`](../../backend/parsing/examples/parsed_events.sample.jsonl)이다. 예시의 파일·행·바이트 위치는 테스트가 더미 원문과 대조한다.
+- **`LogFile`(① 목록의 한 항목):** 로그 루트, 상대 경로, 날짜, 시각, 로그 종류(어느 규칙에도 안 맞으면 비어 있음), 공정 파일 여부, 크기, 수정 시각
+- **`DaySummary`:** 날짜, 파일 수, 공정 기록의 첫·마지막 시각, 레시피 목록
 - **`FileState`:** 로그 루트(`source_root`)와 상대 경로(`source_file`), PM, 로그 종류, 날짜, 시각, 크기, 수정 시각, 읽은 위치, 줄 수, 인코딩, 프로파일 버전
 - **`ParseStats`(파일 하나):** `ok`·`partial`·`unparsed` 수(합계가 전체 줄 수), 미파싱 사유별 수, 규칙별 걸린 줄 수, 처리 시간, 파일 단위 실패 사유(`error`, 시간 제한 초과 등)
 - **경계:** DATA는 짝을 맞추지 않고, 짝을 찾는 키 필드만 채운다.

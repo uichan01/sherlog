@@ -127,6 +127,33 @@ class ParsedEvent(BaseModel):
         return self
 
 
+class LogFile(BaseModel):
+    """① 목록의 한 항목. 파일 내용은 읽지 않고 이름·크기·수정 시각만 본다(4장)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_root: str
+    source_file: str  # 경로 틀에서 {날짜} 앞부분 폴더 기준 상대 경로, 구분자는 "/"
+    date: str = Field(pattern=r"^\d{8}$")
+    hour: Optional[int] = Field(default=None, ge=0, le=23)
+    log_type: Optional[str] = None  # 프로파일의 어느 파일 이름 규칙에도 안 맞으면 비어 있다
+    is_process_file: bool = False  # ② 실행 색인이 읽는 파일
+    size: int = Field(ge=0)
+    mtime: float
+
+
+class DaySummary(BaseModel):
+    """날짜 선택 화면의 "찾은 로그"(FR-02). 공정 시각과 레시피는 ② 실행 색인에서 나온다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    date: str = Field(pattern=r"^\d{8}$")
+    file_count: int = Field(ge=0)
+    first_ts: Optional[str] = None
+    last_ts: Optional[str] = None
+    recipes: List[str] = []
+
+
 class FileState(BaseModel):
     """파일 단위 캐시 상태. BE가 저장해 두고 다음 호출 때 DATA에 넘겨준다(4.1장)."""
 
