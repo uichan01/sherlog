@@ -192,7 +192,6 @@ class ParseStats(BaseModel):
     unparsed_reasons: Dict[str, int] = {}
     rule_hits: Dict[str, int] = {}
     elapsed_ms: float = Field(ge=0)
-    error: Optional[str] = None  # 시간 제한 초과 등 파일 단위 실패 사유
 
     @property
     def total(self) -> int:

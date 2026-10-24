@@ -1,0 +1,112 @@
+import gc
+import json
+import multiprocessing
+import shutil
+import time
+import weakref
+from pathlib import Path
+
+from parsing import runner
+from parsing.catalog import list_files, root_dir
+from parsing.engine import read_incremental
+from parsing.models import LogFile
+from parsing.profile import ParsingProfile
+from parsing.runner import FileJob, parse_files
+
+REPO = Path(__file__).resolve().parents[2]
+PROFILE_PATH = REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json"
+PROFILE = ParsingProfile.model_validate_json(PROFILE_PATH.read_text(encoding="utf-8"))
+DAY = REPO / "dummy log" / "dummy_logs_error" / "20261006"
+TEMPLATE = str(REPO / "dummy log" / "dummy_logs_error" / "{날짜}")
+HEAD = b"[2026/10/06 18:03:58.821][Module1] (  408-I-Func_code.cpp      ) "
+
+
+def dummy_jobs():
+    return [FileJob(root_dir(TEMPLATE) / f.source_file, f) for f in list_files(TEMPLATE, "20261006", PROFILE, "Module1")]
+
+
+def job(path):
+    log_file = LogFile(source_root="Module1", source_file=f"20261006/{path.name}", date="20261006", hour=10, log_type="submodule", size=0, mtime=0)
+    return FileJob(path, log_file)
+
+
+def copied(tmp_path, name):
+    shutil.copy(DAY / name, tmp_path / name)
+    return job(tmp_path / name)
+
+
+def runaway(tmp_path):
+    """맨 앞에 폭주 규칙을 넣은 프로파일과, 그 규칙이 끝나지 않는 파일."""
+    data = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+    submodule = next(t for t in data["log_types"] if t["log_type"] == "submodule")
+    # (a+)+$는 a가 길게 이어지다 b로 끝나는 줄에서 지수 시간이 걸린다
+    submodule["rules"].insert(0, {"id": "slow", "regex": "^(a+)+$", "template": "<*>", "event_type": "info"})
+    bad = tmp_path / "Submodule99_10.log"
+    bad.write_bytes(HEAD + b"a" * 40 + b"b\r\n")
+    return ParsingProfile.model_validate(data), job(bad)
+
+
+def by_path(results):
+    return {r.job.path: r for r in results}
+
+
+def test_parallel_results_match_sequential_reads():
+    jobs = dummy_jobs()
+    results = by_path(parse_files(jobs, PROFILE, pm="Module1", workers=2))
+    by_type = {t.log_type: t for t in PROFILE.log_types}
+    assert len(results) == len(jobs)  # 파일마다 정확히 한 번
+    for job in jobs:
+        result = results[job.path]
+        assert result.error is None
+        sequential = read_incremental(
+            job.path, job.log_file, log_profile=by_type[job.log_file.log_type], profile_version=PROFILE.version_id, pm="Module1"
+        )
+        assert result.read.events == sequential.events and result.read.state == sequential.state
+
+
+def test_runaway_regex_fails_only_its_file(tmp_path):
+    profile, bad = runaway(tmp_path)
+    jobs = [bad, copied(tmp_path, "Submodule13_18.log"), copied(tmp_path, "Submodule10_16.log")]
+    started = time.monotonic()
+    results = by_path(parse_files(jobs, profile, pm="Module1", workers=2, timeout_s=3))
+    assert time.monotonic() - started < 60
+    assert results[bad.path].error == "timeout"
+    assert all(results[j.path].error is None and results[j.path].read.events for j in jobs[1:])
+
+
+def test_unreadable_file_is_reported_and_others_continue(tmp_path):
+    good = copied(tmp_path, "Submodule13_18.log")
+    missing = job(tmp_path / "Submodule1_99.log")
+    results = by_path(parse_files([missing, good], PROFILE, pm="Module1"))
+    assert results[missing.path].read is None and results[missing.path].error.startswith("FileNotFoundError")
+    assert results[good.path].error is None and results[good.path].read.events
+
+
+def test_slow_consumer_does_not_pile_up_results(monkeypatch):
+    submitted = []
+
+    class Counting(runner.ProcessPoolExecutor):
+        def submit(self, fn, **kwargs):
+            submitted.append(kwargs["path"])
+            return super().submit(fn, **kwargs)
+
+    monkeypatch.setattr(runner, "ProcessPoolExecutor", Counting)
+    results = parse_files(dummy_jobs(), PROFILE, pm="Module1", workers=1)
+    first = weakref.ref(next(results).read.events[0])
+    assert len(submitted) == 2  # 작업자 수의 두 배까지만 미리 맡긴다
+    for _ in range(3):
+        next(results)
+    gc.collect()
+    assert first() is None  # 내보낸 결과를 runner가 붙잡고 있지 않다
+    results.close()
+
+
+def test_closing_early_stops_busy_workers(tmp_path):
+    profile, bad = runaway(tmp_path)
+    good = copied(tmp_path, "Submodule13_18.log")
+    results = parse_files([bad, good], profile, pm="Module1", workers=2, timeout_s=60)
+    assert next(results).job == good  # bad는 아직 돌고 있다
+    results.close()  # 호출하는 쪽이 중간에 그만둔다
+    for child in multiprocessing.active_children():
+        child.join(timeout=10)
+    assert not multiprocessing.active_children()
