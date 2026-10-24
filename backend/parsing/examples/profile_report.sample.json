@@ -1,5 +1,5 @@
 {
-  "profile_version": "dummy-etch-v2",
+  "profile_version": "dummy-etch-v3",
   "max_lines": 200,
   "can_proceed": true,
   "log_types": [
@@ -464,6 +464,18 @@
           "examples": []
         },
         {
+          "rule_id": "param_setpoint",
+          "event_type": "param",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
           "rule_id": "recipe",
           "event_type": "info",
           "hits": 0,
@@ -477,6 +489,30 @@
         },
         {
           "rule_id": "wafer_id",
+          "event_type": "info",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "retry_success",
+          "event_type": "info",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "gas_valve",
           "event_type": "info",
           "hits": 0,
           "passed": 0,
@@ -502,6 +538,18 @@
         {
           "rule_id": "error",
           "event_type": "error",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "warning",
+          "event_type": "info",
           "hits": 0,
           "passed": 0,
           "problems": {},
@@ -595,6 +643,18 @@
           "event_type": "alarm_clr",
           "hits": 7,
           "passed": 7,
+          "problems": {},
+          "near_miss": 0,
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "clr_no_severity",
+          "event_type": "alarm_clr",
+          "hits": 0,
+          "passed": 0,
           "problems": {},
           "near_miss": 0,
           "total_ms": 0.0,

@@ -194,7 +194,7 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 
 **버전과 기본 프로파일 [결정]**
 - 버전, 상태(초안 / 검증됨 / 승인됨), 만든 방식(수동 / LLM 후보를 고침)을 기록한다. 승인된 버전은 고치지 않고, 바꿀 때는 새 버전을 만든다.
-- 더미 형식의 승인된 프로파일 하나를 기본으로 둔다. 손으로 쓰든 LLM 후보를 고쳐 승인하든 상관없다. 지금 기본 프로파일은 [`backend/parsing/profiles/dummy_etch.json`](../../backend/parsing/profiles/dummy_etch.json)(`dummy-etch-v2`, 수동 작성)이다. v2에서 정규식의 선택 부분으로 두 모양을 함께 받던 규칙(인자 없는 Run, 단위 없는 값, Prepare·Post 줄)을 모양마다 나눴다. 템플릿 하나가 줄 모양 하나를 나타내야 검증기(7장)의 템플릿 검사와 공개 로그 채점이 맞는다. 더미 success·error 세트의 모든 줄과 알람 형식 예시 줄을 읽고, 출력은 6장의 예시와 같다(테스트로 확인).
+- 더미 형식의 승인된 프로파일 하나를 기본으로 둔다. 손으로 쓰든 LLM 후보를 고쳐 승인하든 상관없다. 지금 기본 프로파일은 [`backend/parsing/profiles/dummy_etch.json`](../../backend/parsing/profiles/dummy_etch.json)(`dummy-etch-v3`, 수동 작성)이다. v3에서 생성기(10장)의 줄도 읽도록 Submodule 파일 이름 규칙을 대문자로 시작하는 이름 전체(`PHY_GAS01`, `AGN_GSP` 등)로 넓히고 `WARNING`·`Retry SUCCESS.`·`Gas valve`·`Gas flow … (setpoint …)`·Severity 없는 CLR 규칙을 더했다. 생성기 9개 시나리오의 모든 줄을 읽고 줄별 정답과 같다(테스트로 확인). v2에서 정규식의 선택 부분으로 두 모양을 함께 받던 규칙(인자 없는 Run, 단위 없는 값, Prepare·Post 줄)을 모양마다 나눴다. 템플릿 하나가 줄 모양 하나를 나타내야 검증기(7장)의 템플릿 검사와 공개 로그 채점이 맞는다. 더미 success·error 세트의 모든 줄과 알람 형식 예시 줄을 읽고, 출력은 6장의 예시와 같다(테스트로 확인).
   - 같은 End 줄이라도 상태에 따라 레벨이 다르다(SUCCESS는 INFO, ABORTED는 ERROR). 그래서 ABORTED 규칙을 먼저 두고 일반 규칙을 뒤에 둔다.
 - 채점용 수동 프로파일은 따로 두지 않는다. 그것으로는 더미와 같은 형식만 채점할 수 있기 때문이다. LLM 프로파일의 정확도는 10장의 정답 데이터로 잰다.
 
@@ -299,10 +299,10 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 | `function_run` / `function_end` | `[SubmoduleN] ===> Run FUNCTIONn …` / `End FUNCTIONn mode [상태]` |
 | `subfunction_start` / `subfunction_end` | `subfunctionN Start.` / `End.` |
 | `runtime` | `Runtime is N(sec)` |
-| `param` | `submoduleN temp : N`, `pressure : N Torr`, `volt : N` |
+| `param` | `submoduleN temp : N`, `pressure : N Torr`, `volt : N`. 생성기의 `Gas flow : N slm (setpoint : N slm)`(setpoint는 `attrs`) |
 | `error` | `ERROR : …`, `[FUNC_FNC_PROC] ERROR : … (Step N …)` |
 | `alarm_act` / `alarm_clr` / `alarm_rcv` | 알람 로그의 ACT/CLR/RCV. Submodule 파일 안의 `ALARM OCCURRED` / `ALARM CLEARED`도 여기에 넣는다 |
-| `info` | `recipe : …`, `wafer id : …`, `...`, 그 밖에 뜻을 따로 정하지 않은 줄 |
+| `info` | `recipe : …`, `wafer id : …`, `...`, 그 밖에 뜻을 따로 정하지 않은 줄. 생성기의 `WARNING : …`, `Retry SUCCESS.`, `Gas valve … sent to HW.` |
 
 어느 규칙에도 걸리지 않은 줄은 유형과 레벨을 붙이지 않고 `parse_status: unparsed`로 남긴다. 화면에는 "미분류"로 보인다.
 
@@ -313,7 +313,7 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 | 레벨 | 기준 | 더미의 줄 |
 |---|---|---|
 | ERROR | 오류·중단 기록 | `ERROR : …`, `End … [ABORTED]`, `Run ABORTED.` |
-| WARN | 알람 발생 | `ALARM OCCURRED`, 알람 로그의 ACT |
+| WARN | 알람 발생, 경고 메시지 | `ALARM OCCURRED`, 알람 로그의 ACT, 생성기의 `WARNING : …` |
 | INFO | 실행 흐름의 시작·끝·결과 | Run·End SUCCESS, Step, `ALARM CLEARED`, `recipe :`, `TempChk`, 알람 CLR·RCV |
 | DEBUG | 함수 안쪽의 세부 기록 | subfunction Start·End, `Runtime is`, 값 줄, `...` |
 
@@ -437,7 +437,7 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 **추가할 것 [결정]** (에픽 S15P31B107-33)
 1. POST 로그(`FUNC_FNC_POST`) — S15P31B107-45, 추가함(4.4)
 2. SCAMS 형식의 날짜별 알람 파일 — S15P31B107-46, 추가함. Run마다 `alarm/YYYYMMDD.log`가 생긴다. 시나리오 알람은 모듈 로그의 `ALARM OCCURRED` 줄과 같은 시각·ID(7자리)로 ACT가 찍히고, 배경 알람과 Severity가 빠진 CLR 한 줄(형식 편차)이 섞인다. 기본 프로파일은 이 한 줄만 못 읽는다.
-3. 줄별 필드 정답. LLM 프로파일의 정확도를 잴 때 쓴다 — S15P31B107-47
+3. 줄별 필드 정답. LLM 프로파일의 정확도를 잴 때 쓴다 — S15P31B107-47, 추가함. Run마다 `labels.jsonl`(LLM 입력인 `logs/`·`alarm/` 밖)에 `logs/`·`alarm/`의 모든 줄마다 정답 한 줄이 있다. 필드 이름은 6.1과 같다(`source_root`, `source_file`, `line_no`, `log_type`, `ts`, `pm`, `event_type`, `level`, `process_type`, `submodule`, `function`, `args`, `status`, `params`). `generator_event_id`로 `event_mapping.json`과 이어진다. 정답은 생성기가 줄을 만드는 자리에서 그 줄에 쓴 값으로 붙이고, 레벨만 6.3의 규칙으로 정한다. `attrs`는 이름을 프로파일이 정하므로 정답에 넣지 않는다.
 4. 하루 규모 데이터. 속도를 잴 때 쓴다 — S15P31B107-48
 
 **채점 [결정]**
@@ -522,6 +522,8 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다.
 | 10-24 | 템플릿 하나는 줄 모양 하나다. 검증기는 원문이 걸린 규칙의 템플릿 모양인지 보고, 고정 글자가 없는 템플릿은 통과로 치지 않는다(7장) | 아무 줄에나 걸리는 규칙으로 성공률이 부풀지 않고, 걸렀어야 할 줄(near_miss)도 찾을 수 있다 |
 | 10-24 | 유형별 필수 값은 BE의 짝 맞추기와 공정 구분에 꼭 필요한 값만 둔다(7장) | 로그마다 없는 값까지 요구하면 맞게 읽은 규칙도 떨어진다 |
 | 10-24 | LLM 샘플의 모양은 줄 머리를 떼고 경로·숫자·LOT·웨이퍼 값을 가려 묶고, LOT·웨이퍼 값은 글자 모양을 유지한 가명으로 바꾼다(8장) | 프로파일이 없을 때도 모든 줄 모양을 빠짐없이 보내고, 가명으로 바꾼 줄도 같은 규칙에 걸려야 LLM이 맞는 정규식을 만든다 |
+| 10-24 | 생성기 줄별 정답은 줄을 만드는 자리에서 그 줄에 쓴 값으로 붙이고, 메시지를 다시 파싱해 만들지 않는다(10장) | 정답에 파서의 판단이 섞이지 않아야 프로파일 정확도를 잴 수 있다 |
+| 10-24 | 더미에 없던 생성기 줄은 `WARNING : …`를 `info`·WARN, `Retry SUCCESS.`와 `Gas valve …`를 `info`, `Gas flow … (setpoint …)`를 `param`(setpoint는 `attrs`)으로 둔다(6.2, 6.3) | 이벤트 유형을 늘리지 않고 경고는 레벨로 구분한다 |
 
 ## 15. 작업 계획
 

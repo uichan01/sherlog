@@ -1,9 +1,9 @@
 {
   "name": "dummy-etch",
-  "version": 2,
+  "version": 3,
   "status": "approved",
   "source": "manual",
-  "description": "멘토 더미 로그(dummy log/)와 SCAMS 알람 형식(Alarm log format.txt) 기본 프로파일",
+  "description": "멘토 더미 로그(dummy log/), SCAMS 알람 형식(Alarm log format.txt), 생성기(log_generator/) 기본 프로파일",
   "log_types": [
     {
       "log_type": "sequence",
@@ -118,8 +118,7 @@
     {
       "log_type": "submodule",
       "file_patterns": [
-        "^(?P<submodule>Submodule\\d+)_(?P<hour>\\d{2})\\.log$",
-        "^(?P<submodule>FUNC_FNC_(?:PROC|POST))_(?P<hour>\\d{2})\\.log$"
+        "^(?P<submodule>[A-Z]\\w*?)_(?P<hour>\\d{2})\\.log$"
       ],
       "process_file_patterns": [
         "^(?P<submodule>FUNC_FNC_(?:PROC|POST))_(?P<hour>\\d{2})\\.log$"
@@ -260,6 +259,13 @@
           "level": "DEBUG"
         },
         {
+          "id": "param_setpoint",
+          "regex": "^(?P<param_name>[A-Za-z][\\w ]*?) : (?P<param_value>-?[\\d.]+) (?P<param_unit>\\S+) \\(setpoint : (?P<setpoint>-?[\\d.]+) (?P<setpoint_unit>\\S+)\\)$",
+          "template": "<*> : <*> <*> (setpoint : <*> <*>)",
+          "event_type": "param",
+          "level": "DEBUG"
+        },
+        {
           "id": "recipe",
           "regex": "^recipe : (?P<recipe>\\S+)$",
           "template": "recipe : <*>",
@@ -269,6 +275,18 @@
           "id": "wafer_id",
           "regex": "^wafer id : (?P<wafer_id>\\S+)$",
           "template": "wafer id : <*>",
+          "event_type": "info"
+        },
+        {
+          "id": "retry_success",
+          "regex": "^Retry SUCCESS\\.$",
+          "template": "Retry SUCCESS.",
+          "event_type": "info"
+        },
+        {
+          "id": "gas_valve",
+          "regex": "^Gas valve (?P<valve_state>\\w+) set signal sent to HW\\.$",
+          "template": "Gas valve <*> set signal sent to HW.",
           "event_type": "info"
         },
         {
@@ -284,6 +302,13 @@
           "template": "ERROR : <*>",
           "event_type": "error",
           "level": "ERROR"
+        },
+        {
+          "id": "warning",
+          "regex": "^WARNING : (?P<warning>.+)$",
+          "template": "WARNING : <*>",
+          "event_type": "info",
+          "level": "WARN"
         },
         {
           "id": "alarm_occurred",
@@ -325,6 +350,12 @@
           "id": "clr",
           "regex": "^\\[CLR\\]\\[(?P<alarm_id>\\d+)\\]\\[(?P<module>\\w+)\\]\\[Severity:(?P<severity>\\d+)\\]$",
           "template": "[CLR][<*>][<*>][Severity:<*>]",
+          "event_type": "alarm_clr"
+        },
+        {
+          "id": "clr_no_severity",
+          "regex": "^\\[CLR\\]\\[(?P<alarm_id>\\d+)\\]\\[(?P<module>\\w+)\\]$",
+          "template": "[CLR][<*>][<*>]",
           "event_type": "alarm_clr"
         },
         {

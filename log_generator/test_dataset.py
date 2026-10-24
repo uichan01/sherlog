@@ -76,6 +76,18 @@ class DatasetTests(unittest.TestCase):
             path.write_text("\n".join(lines) + "\n", encoding="utf-8")
             self.assertIn("SCAMS alarm does not match scenario alarm", validate_run(run))
 
+    def test_labels_cover_every_line_outside_llm_input(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = generate("RS0", 1, 42, Path(temp), 0.15, 0.05)[0]
+            inputs = [*(run / "logs").rglob("*"), *(run / "alarm").rglob("*")]
+            self.assertFalse([p for p in inputs if "label" in p.name])  # LLM 입력 폴더에는 정답이 없다
+            lines = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in inputs if p.suffix == ".log")
+            labels = (run / "labels.jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(lines, len(labels))
+            self.assertEqual([], validate_run(run))
+            (run / "labels.jsonl").write_text("".join(line + "\n" for line in labels[1:]), encoding="utf-8")
+            self.assertIn("labels do not cover every line once", validate_run(run))
+
     def test_realistic_abort_and_interruption_scenarios(self):
         with tempfile.TemporaryDirectory() as temp:
             for scenario in ("RS0", "RS1", "RS2"):
