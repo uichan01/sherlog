@@ -100,7 +100,8 @@ class ParsedEvent(BaseModel):
     attrs: Dict[str, Any] = {}
     parse_status: ParseStatus
     # 쉼표로 여러 개: header_mismatch, no_rule_matched(unparsed) / decode_error, pm_mismatch,
-    # ts_format_mismatch, level_unmapped, process_type_unknown(partial, decode_error는 unparsed에도)
+    # ts_format_mismatch, level_unmapped, process_type_unknown(partial, decode_error는 unparsed에도),
+    # line_incomplete(증분 읽기에서 줄바꿈 없는 마지막 줄, 어느 쪽에나)
     unparsed_reason: Optional[str] = None
     profile_version: str
 
@@ -168,8 +169,7 @@ class FileState(BaseModel):
     size: int = Field(ge=0)
     mtime: float  # os.stat의 st_mtime
     read_offset: int = Field(ge=0)  # 줄바꿈으로 끝난 마지막 줄 다음 위치
-    line_count: int = Field(ge=0)
-    encoding: str
+    line_count: int = Field(ge=0)  # 줄바꿈으로 끝난 줄 수
     profile_version: str
 
     @model_validator(mode="after")

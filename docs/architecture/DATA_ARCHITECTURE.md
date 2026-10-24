@@ -128,7 +128,13 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 - **파일이 바뀐 경우:**
   - 파일이 커졌으면 늘어난 부분만 읽는다.
   - 파일이 작아졌거나, 크기는 같은데 수정 시각이 바뀌었으면 그 파일을 처음부터 다시 읽는다. 그 파일에서 나왔던 기존 이벤트는 무효로 표시한다.
-- **기록 중인 파일:** 마지막 줄이 덜 써졌을 수 있다. 줄바꿈으로 끝난 줄까지만 읽고, 읽은 위치를 거기에 둔다.
+- **기록 중인 파일:** 마지막 줄이 덜 써졌을 수 있다.
+  - 줄바꿈으로 끝나지 않은 마지막 줄도 버리지 않고 `line_incomplete` 사유를 붙여 내보낸다. 읽은 위치는 그 줄 앞에 둔다.
+  - 다음 호출에서 그 줄이 같은 `event_id`로 다시 나온다. 그래서 저장하는 쪽은 `event_id`로 덮어쓰면 된다.
+  - 줄바꿈 없이 끝난 채 닫힌 파일도 마지막 줄을 잃지 않는다.
+- **크기를 잰 뒤에 줄이 더 붙는 경우:** 실제로 읽은 데까지를 크기로 남긴다. 다음 호출이 이어진 부분을 놓치지 않는다.
+- **알아채지 못하는 경우:** 파일이 커지면서 앞부분도 바뀌면 모른다. 로그는 뒤에 덧붙기만 한다고 본다.
+- **코드:** [`backend/parsing/engine.py`](../../backend/parsing/engine.py)의 `read_incremental(경로, LogFile, 프로파일, 지난 FileState)`다. 이벤트, 통계, 새 `FileState`, 그리고 처음부터 다시 읽었는지(`reset`)를 돌려준다. `reset`이면 그 파일에서 전에 낸 이벤트를 모두 버리고 새로 받은 것으로 바꾼다.
 - **프로파일 버전이 바뀌면** 그 버전으로 만든 이벤트는 모두 무효다.
 - **이벤트 ID:** (로그 루트, 파일, 행)으로 만든다(6.1). 뒤에 덧붙여 읽어도 기존 ID가 그대로라서, 이미 받은 AI 결과와 사용자 피드백이 유지된다.
 
@@ -271,7 +277,7 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 | `message` | 줄 머리를 뺀 원문 | |
 | `params` | `[{name, value, unit, kind: "unknown"}]`. 설정값인지 측정값인지는 판단하지 않는다 (NFR-05) | `[{"name": "temp", "value": 64.98}]` |
 | `attrs` | 유형별 추가 값. 공정은 레시피·LOT·PJ·웨이퍼·슬롯·job 시각, 알람은 ID·Severity·RCV 응답 | |
-| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`, `level_unmapped`, `process_type_unknown` | `pm_mismatch` |
+| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`, `level_unmapped`, `process_type_unknown`. 어느 쪽에나 붙는 것: `line_incomplete`(증분 읽기에서 줄바꿈으로 끝나지 않은 마지막 줄, 4.1) | `pm_mismatch` |
 | `profile_version` | 이 줄을 해석한 프로파일 버전 | |
 
 **[제안] 줄마다 독립적으로 파싱한다.** 다른 줄이나 다른 파일을 봐야 정해지는 값은 DATA가 채우지 않는다. 그래야 9장의 파일 단위 병렬 처리와 4.1의 파일 단위 캐시가 그대로 성립한다. 프로젝트 상세 명세의 BE(강현지) 산출물에 이미 들어 있는 두 가지가 여기에 해당한다.
@@ -319,7 +325,7 @@ LLM을 활용한 프로파일 제작과 공개 로그 데이터셋 검증은 DAT
 - **코드와 예시:** 파일 하나를 프로파일로 읽는 엔진은 [`backend/parsing/engine.py`](../../backend/parsing/engine.py)의 `parse_file`, 모델은 [`backend/parsing/models.py`](../../backend/parsing/models.py), 더미 줄 25개로 만든 예시는 [`backend/parsing/examples/parsed_events.sample.jsonl`](../../backend/parsing/examples/parsed_events.sample.jsonl)이다. 예시의 파일·행·바이트 위치는 테스트가 더미 원문과 대조한다.
 - **`LogFile`(① 목록의 한 항목):** 로그 루트, 상대 경로, 날짜, 시각, 로그 종류(어느 규칙에도 안 맞으면 비어 있음), 공정 파일 여부, 크기, 수정 시각
 - **`DaySummary`:** 날짜, 파일 수, 공정 기록의 첫·마지막 시각, 레시피 목록
-- **`FileState`:** 로그 루트(`source_root`)와 상대 경로(`source_file`), PM, 로그 종류, 날짜, 시각, 크기, 수정 시각, 읽은 위치, 줄 수, 인코딩, 프로파일 버전
+- **`FileState`:** 로그 루트(`source_root`)와 상대 경로(`source_file`), PM, 로그 종류, 날짜, 시각, 크기, 수정 시각, 읽은 위치, 줄바꿈으로 끝난 줄 수, 프로파일 버전. 인코딩은 줄마다 프로파일의 순서대로 시도하므로 파일 상태에 두지 않는다
 - **`ParseStats`(파일 하나):** `ok`·`partial`·`unparsed` 수(합계가 전체 줄 수), 미파싱 사유별 수, 규칙별 걸린 줄 수, 처리 시간, 파일 단위 실패 사유(`error`, 시간 제한 초과 등)
 - **경계:** DATA는 짝을 맞추지 않고, 짝을 찾는 키 필드만 채운다.
 - **주고받는 형식:**

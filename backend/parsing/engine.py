@@ -9,11 +9,13 @@ import time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, NamedTuple, Optional, Tuple
 
 from parsing.models import (
     PROCESS_EVENTS,
+    FileState,
     LevelSource,
+    LogFile,
     Param,
     ParsedEvent,
     ParseStats,
@@ -36,6 +38,13 @@ def match_file(log_profile: LogTypeProfile, file_name: str) -> Optional[Dict[str
     return None
 
 
+class IncrementalRead(NamedTuple):
+    events: List[ParsedEvent]
+    stats: ParseStats
+    state: FileState
+    reset: bool  # True면 이 파일에서 전에 낸 이벤트를 모두 버리고 events로 바꾼다
+
+
 def parse_file(
     path: Path,
     *,
@@ -46,82 +55,150 @@ def parse_file(
     pm: Optional[str] = None,
     pm_aliases: Optional[Dict[str, str]] = None,
 ) -> Tuple[List[ParsedEvent], ParseStats]:
-    """파일 전체를 읽는다.
+    """파일 전체를 읽는다. 줄바꿈 없이 끝난 마지막 줄도 온전한 줄로 본다.
 
     pm: 모듈 로그는 경로로 정한 PM을 넘긴다. 알람 로그처럼 줄마다 PM이 적힌 파일은 None으로 두면
         줄의 module 그룹 값(pm_aliases로 대표 이름으로 바꾼 값)이 pm이 된다.
     """
     started = time.perf_counter()
-    file_groups = match_file(log_profile, path.name) or {}
-    defaults = {k: v for k, v in file_groups.items() if k not in FILE_ONLY_GROUPS}
-    header_re = re.compile(log_profile.header.regex)
-    rules = [(rule, re.compile(rule.regex)) for rule in log_profile.rules]
-    aliases = pm_aliases or {}
+    parser = _LineParser(path.name, source_root, source_file, log_profile, profile_version, pm, pm_aliases)
+    events = parser.parse_chunk(path.read_bytes(), offset=0, line_no=1, mark_incomplete_tail=False)
+    return events, parser.stats(events, started)
 
-    events: List[ParsedEvent] = []
-    rule_hits: Counter = Counter()
-    lines = path.read_bytes().split(b"\n")
-    if lines and lines[-1] == b"":  # 마지막 줄바꿈 뒤의 빈 조각
-        lines.pop()
 
-    offset = 0
-    for line_no, raw in enumerate(lines, 1):
-        line_offset, offset = offset, offset + len(raw) + 1
+def read_incremental(
+    path: Path,
+    log_file: LogFile,
+    *,
+    log_profile: LogTypeProfile,
+    profile_version: str,
+    state: Optional[FileState] = None,
+    pm: Optional[str] = None,
+    pm_aliases: Optional[Dict[str, str]] = None,
+) -> IncrementalRead:
+    """지난번 상태(state) 이후에 늘어난 부분만 읽는다(4.1장).
+
+    - 처음 읽거나, 프로파일 버전이 바뀌었거나, 파일이 작아졌거나, 크기는 같은데 수정 시각이 바뀌었으면
+      처음부터 다시 읽고 reset=True를 돌려준다.
+    - 줄바꿈으로 끝나지 않은 마지막 줄(기록 중일 수 있음)은 partial(line_incomplete)로 내보내고,
+      읽은 위치는 그 줄 앞에 둔다. 다음 호출에서 같은 event_id로 다시 나오므로 event_id로 덮어쓰면 된다.
+    """
+    # shortcut: 파일이 커지면서 앞부분도 바뀐 경우는 알아채지 못한다. 로그는 뒤에 덧붙기만 한다고 본다.
+    started = time.perf_counter()
+    stat = path.stat()
+    reset = (
+        state is None
+        or state.profile_version != profile_version
+        or stat.st_size < state.size
+        or (stat.st_size == state.size and stat.st_mtime != state.mtime)
+    )
+    parser = _LineParser(path.name, log_file.source_root, log_file.source_file, log_profile, profile_version, pm, pm_aliases)
+    if not reset and stat.st_size == state.size:  # 그대로다
+        return IncrementalRead([], parser.stats([], started), state, False)
+
+    offset, line_no = (0, 1) if reset else (state.read_offset, state.line_count + 1)
+    with path.open("rb") as f:
+        f.seek(offset)
+        data = f.read()
+    events = parser.parse_chunk(data, offset=offset, line_no=line_no, mark_incomplete_tail=True)
+    complete = data.rfind(b"\n") + 1  # 마지막 줄바꿈까지의 길이
+    # 크기를 잰 뒤에 줄이 더 붙었을 수 있다. 실제로 읽은 데까지를 크기로 남겨 다음 호출이 놓치지 않게 한다.
+    seen_size = max(stat.st_size, offset + len(data))
+    new_state = FileState(
+        source_root=log_file.source_root,
+        source_file=log_file.source_file,
+        pm=pm,
+        log_type=log_profile.log_type,
+        date=log_file.date,
+        hour=log_file.hour,
+        size=seen_size,
+        mtime=stat.st_mtime,
+        read_offset=offset + complete,
+        line_count=line_no - 1 + data.count(b"\n", 0, complete),
+        profile_version=profile_version,
+    )
+    return IncrementalRead(events, parser.stats(events, started), new_state, reset)
+
+
+class _LineParser:
+    """프로파일 하나로 한 파일의 줄을 읽는다. 정규식은 한 번만 컴파일한다."""
+
+    def __init__(self, file_name, source_root, source_file, log_profile, profile_version, pm, pm_aliases):
+        file_groups = match_file(log_profile, file_name) or {}
+        self.defaults = {k: v for k, v in file_groups.items() if k not in FILE_ONLY_GROUPS}
+        self.header_re = re.compile(log_profile.header.regex)
+        self.rules = [(rule, re.compile(rule.regex)) for rule in log_profile.rules]
+        self.aliases = pm_aliases or {}
+        self.source_root, self.source_file = source_root, source_file
+        self.log_profile, self.profile_version, self.pm = log_profile, profile_version, pm
+        self.rule_hits: Counter = Counter()
+
+    def parse_chunk(self, data: bytes, *, offset: int, line_no: int, mark_incomplete_tail: bool) -> List[ParsedEvent]:
+        lines = data.split(b"\n")
+        incomplete_tail = lines[-1] != b""
+        if not incomplete_tail:  # 마지막 줄바꿈 뒤의 빈 조각
+            lines.pop()
+        events: List[ParsedEvent] = []
+        for i, raw in enumerate(lines):
+            extra = ["line_incomplete"] if mark_incomplete_tail and incomplete_tail and i == len(lines) - 1 else []
+            # shortcut: continuation은 이번에 읽은 범위 안에서만 앞 줄에 붙는다. 증분 읽기 경계를 넘지 못한다.
+            event = self._parse_line(raw, line_no + i, offset, events, extra)
+            if event is not None:
+                events.append(event)
+            offset += len(raw) + 1
+        return events
+
+    def _parse_line(self, raw, line_no, offset, events, extra) -> Optional[ParsedEvent]:
+        log_profile, pm = self.log_profile, self.pm
         text, decoded = _decode(raw.rstrip(b"\r"), log_profile.encodings)
         if line_no == 1:
             text = text.lstrip("﻿")  # UTF-8 BOM
-        head = header_re.match(text)
+        head = self.header_re.match(text)
         if head is None and log_profile.continuation and events:
             events[-1].message += "\n" + text
-            continue
+            return None
 
         base = {
-            "event_id": make_event_id(source_root, source_file, line_no),
-            "source_root": source_root,
-            "source_file": source_file,
+            "event_id": make_event_id(self.source_root, self.source_file, line_no),
+            "source_root": self.source_root,
+            "source_file": self.source_file,
             "line_no": line_no,
-            "byte_offset": line_offset,
+            "byte_offset": offset,
             "log_type": log_profile.log_type,
-            "profile_version": profile_version,
+            "profile_version": self.profile_version,
         }
         if head is None:
-            events.append(
-                ParsedEvent(
-                    **base,
-                    pm=pm,
-                    message=text,
-                    parse_status=ParseStatus.UNPARSED,
-                    unparsed_reason="header_mismatch" if decoded else "decode_error",
-                )
+            return ParsedEvent(
+                **base,
+                pm=pm,
+                message=text,
+                parse_status=ParseStatus.UNPARSED,
+                unparsed_reason=",".join(["header_mismatch" if decoded else "decode_error"] + extra),
             )
-            continue
 
         message = text[head.end() :]
-        groups = {**defaults, **_named(head)}
+        groups = {**self.defaults, **_named(head)}
         reasons = [] if decoded else ["decode_error"]
         ts = _parse_ts(groups.get("ts"), log_profile.header.ts_format, reasons)
 
-        matched = _first_match(rules, message)
+        matched = _first_match(self.rules, message)
         if matched is None:
-            events.append(
-                ParsedEvent(
-                    **base,
-                    pm=pm,
-                    ts=ts,
-                    submodule=groups.get("submodule"),
-                    message=message,
-                    parse_status=ParseStatus.UNPARSED,
-                    unparsed_reason=",".join(reasons + ["no_rule_matched"]),
-                )
+            return ParsedEvent(
+                **base,
+                pm=pm,
+                ts=ts,
+                submodule=groups.get("submodule"),
+                message=message,
+                parse_status=ParseStatus.UNPARSED,
+                unparsed_reason=",".join(reasons + ["no_rule_matched"] + extra),
             )
-            continue
 
         rule, found = matched
-        rule_hits[rule.id] += 1
+        self.rule_hits[rule.id] += 1
         groups.update(_named(found))
 
         line_pm = groups.get("module")
-        line_pm = aliases.get(line_pm, line_pm) if line_pm is not None else None
+        line_pm = self.aliases.get(line_pm, line_pm) if line_pm is not None else None
         if pm is not None and line_pm is not None and line_pm != pm:
             reasons.append("pm_mismatch")
 
@@ -139,39 +216,38 @@ def parse_file(
             if process_type is None:
                 reasons.append("process_type_unknown")
 
-        events.append(
-            ParsedEvent(
-                **base,
-                pm=pm if pm is not None else line_pm,
-                ts=ts,
-                submodule=groups.get("submodule"),
-                function=groups.get("function"),
-                args=groups["args"].split() if groups.get("args") else [],
-                status=groups.get("status"),
-                event_type=rule.event_type,
-                process_type=process_type,
-                level=level,
-                level_source=level_source,
-                message=message,
-                params=_params(groups, rule.param_name),
-                attrs={k: v for k, v in groups.items() if k not in NOT_ATTRS},
-                parse_status=ParseStatus.PARTIAL if reasons else ParseStatus.OK,
-                unparsed_reason=",".join(reasons) or None,
-            )
+        reasons += extra
+        return ParsedEvent(
+            **base,
+            pm=pm if pm is not None else line_pm,
+            ts=ts,
+            submodule=groups.get("submodule"),
+            function=groups.get("function"),
+            args=groups["args"].split() if groups.get("args") else [],
+            status=groups.get("status"),
+            event_type=rule.event_type,
+            process_type=process_type,
+            level=level,
+            level_source=level_source,
+            message=message,
+            params=_params(groups, rule.param_name),
+            attrs={k: v for k, v in groups.items() if k not in NOT_ATTRS},
+            parse_status=ParseStatus.PARTIAL if reasons else ParseStatus.OK,
+            unparsed_reason=",".join(reasons) or None,
         )
 
-    counts = Counter(e.parse_status for e in events)
-    stats = ParseStats(
-        source_root=source_root,
-        source_file=source_file,
-        ok=counts[ParseStatus.OK],
-        partial=counts[ParseStatus.PARTIAL],
-        unparsed=counts[ParseStatus.UNPARSED],
-        unparsed_reasons=dict(Counter(r for e in events if e.unparsed_reason for r in e.unparsed_reason.split(","))),
-        rule_hits=dict(rule_hits),
-        elapsed_ms=(time.perf_counter() - started) * 1000,
-    )
-    return events, stats
+    def stats(self, events: List[ParsedEvent], started: float) -> ParseStats:
+        counts = Counter(e.parse_status for e in events)
+        return ParseStats(
+            source_root=self.source_root,
+            source_file=self.source_file,
+            ok=counts[ParseStatus.OK],
+            partial=counts[ParseStatus.PARTIAL],
+            unparsed=counts[ParseStatus.UNPARSED],
+            unparsed_reasons=dict(Counter(r for e in events if e.unparsed_reason for r in e.unparsed_reason.split(","))),
+            rule_hits=dict(self.rule_hits),
+            elapsed_ms=(time.perf_counter() - started) * 1000,
+        )
 
 
 def _decode(raw: bytes, encodings: List[str]) -> Tuple[str, bool]:

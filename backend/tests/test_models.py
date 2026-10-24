@@ -119,7 +119,6 @@ def test_file_state_rejects_offset_past_size():
         "mtime": 1.0,
         "read_offset": 100,
         "line_count": 3,
-        "encoding": "utf-8",
         "profile_version": "dummy-etch-v1",
     }
     FileState.model_validate(state)
