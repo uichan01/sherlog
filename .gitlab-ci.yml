@@ -12,6 +12,7 @@ smoke:                                  # 코드 뼈대 전 임시 잡 — 러�
   image: alpine:3.20
   script:
     - cat /etc/os-release
+    - exit 1
 
 preview-deploy:
   stage: deploy
