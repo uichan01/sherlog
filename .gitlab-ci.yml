@@ -1,0 +1,40 @@
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+stages: [test, deploy]
+
+smoke:                                  # 코드 뼈대 전 임시 잡 — 러너가 도는지만 확인
+  stage: test
+  image: alpine:3.20
+  script:
+    - cat /etc/os-release
+
+preview-deploy:
+  stage: deploy
+  tags: [ec2-deploy]
+  resource_group: preview
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
+  script:
+    - docker compose -f deploy/preview/compose.yml up -d --build --remove-orphans
+  environment:
+    name: preview
+    url: https://k15b107.p.ssafy.io
+
+.notify:
+  stage: .post
+  image: { name: curlimages/curl, entrypoint: [""] }
+  script:
+    - >
+      curl -sf -X POST -H "Content-Type: application/json"
+      -d "{\"text\":\"$MSG\"}" "$MM_WEBHOOK_URL"
+
+notify-failure:
+  extends: .notify
+  when: on_failure
+  variables:
+    MSG: "❌ 파이프라인 실패 @$GITLAB_USER_LOGIN · $CI_COMMIT_REF_NAME · $CI_PIPELINE_URL"
