@@ -807,6 +807,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `alarm_unpaired` | object | 아니오 |  기본값: {} |
 | `continued` | integer | 아니오 |  기본값: 0 |
 | `continued_examples` | LineExample[] | 아니오 |  기본값: [] |
+| `ts_examples` | string[] | 아니오 |  기본값: [] |
 | `rules` | RuleReport[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `RuleReport`

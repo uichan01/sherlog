@@ -142,6 +142,19 @@ def test_unparsed_line_keeps_every_reason(tmp_path):
     assert (event.parse_status, event.unparsed_reason) == (ParseStatus.UNPARSED, "decode_error,no_rule_matched")
 
 
+def test_ts_that_does_not_fit_the_format_is_kept_raw(tmp_path):
+    # 사유만으로는 어떤 값이 형식과 안 맞았는지 모른다. 검증기 보고서와 보완 피드백이 그 값을 보여 준다
+    wrong = profile(header={**SUBMODULE["header"], "ts_format": "%Y-%m-%d %H:%M:%S.%f"})
+    path = write(tmp_path, "Submodule13_18.log", [(HEAD + "subfunction1 Start.").encode(), (HEAD + "something nobody knows").encode()])
+    (matched, unmatched), _ = parse(path, wrong)
+    assert (matched.ts, matched.unparsed_reason) == (None, "ts_format_mismatch")
+    assert matched.attrs["ts_raw"] == "2026/10/06 18:03:58.821"
+    assert (unmatched.unparsed_reason, unmatched.attrs) == ("ts_format_mismatch,no_rule_matched", {"ts_raw": "2026/10/06 18:03:58.821"})
+
+    (ok,), _ = parse(write(tmp_path, "Submodule1_10.log", [(HEAD + "subfunction1 Start.").encode()]), profile())
+    assert "ts_raw" not in ok.attrs  # 읽힌 시각은 ts에만 둔다
+
+
 def test_process_lines_get_process_type_from_the_map(tmp_path):
     path = write(
         tmp_path,

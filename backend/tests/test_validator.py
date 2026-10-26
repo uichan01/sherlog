@@ -171,6 +171,22 @@ def test_timestamps_without_a_year_skip_the_file_date_check(tmp_path):
     assert types["submodule"].verdict == "all" and not any(r.review for r in types["submodule"].rules)
 
 
+def test_timestamps_that_do_not_fit_the_format_are_shown(tmp_path):
+    # 사유(ts_format_mismatch)와 메시지 예시만으로는 형식을 어떻게 고칠지 모른다. 안 맞은 시각 값을 서로 다른 것만 보여 준다
+    def dashed(types):
+        types["submodule"]["header"]["ts_format"] = "%Y-%m-%d %H:%M:%S.%f"
+
+    path = tmp_path / "Submodule98_18.log"
+    path.write_bytes(HEAD + b"subfunction1 Start.\r\n" + HEAD + b"subfunction1 End.\r\n"
+                     + HEAD.replace(b"58.821", b"59.002") + b"something nobody knows\r\n")
+    _, types = report_of([submodule_job(path)], edited(dashed))
+    t = types["submodule"]
+    assert t.verdict == "none" and t.unmatched == {"ts_format_mismatch": 1, "no_rule_matched": 1}
+    assert t.ts_examples == ["2026/10/06 18:03:58.821", "2026/10/06 18:03:59.002"]
+    _, fine = report_of([submodule_job(path)])
+    assert fine["submodule"].ts_examples == []
+
+
 def test_date_check_can_be_turned_off_for_files_that_are_not_daily():
     # 공개 로그는 한 파일이 여러 날에 걸쳐(Windows 2016-09-28~29) 파일 날짜와 비교할 수 없다
     job = submodule_job(DAY / "Submodule13_18.log")
