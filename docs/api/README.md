@@ -1,0 +1,55 @@
+# SHERLOG API 개발 참고
+
+> 2026-10-26 · 계약 v0.1.0 · [Jira S15P31B107-54](https://ssafy.atlassian.net/browse/S15P31B107-54) · 팀 검토용 설계안
+
+ERD와 SQLite 초기 DDL은 dev에 반영됐다. **HTTP API·Repository·작업 실행기는 아직 구현되지 않았다.** 아래 파일은 앞으로 구현할 계약이며 실행 중인 서버의 Swagger를 추출한 결과가 아니다.
+
+## 읽는 순서와 기준
+
+1. [API_SPEC.md](API_SPEC.md): 화면 호출 순서, 상태·실패·보존 규칙, 저장 매핑과 검토 항목.
+2. [ENDPOINTS.md](ENDPOINTS.md): API별 목적·담당·입력·성공/오류 응답과 DTO 필드표.
+3. [API_CONTRACT.json](API_CONTRACT.json): OpenAPI 3.1.0 형식의 전체 요청·응답 타입. 필수/선택·null·enum·수치 범위의 기준.
+4. [EXAMPLES.json](EXAMPLES.json): 가상 ID와 더미 경로로 만든 요청·응답 예시, 거부되어야 할 입력 예시.
+
+저장 구조는 [TABLE_DEFINITIONS.md](../architecture/TABLE_DEFINITIONS.md), 원문/시각/참조 규칙은 [QUERY_RULES.md](../architecture/QUERY_RULES.md)가 기준이다. API에서 조인·계산해 반환하는 필드를 DB 컬럼으로 추가하지 않는다. DATA 타입은 현재 `backend/parsing`의 모델이 기준이다. 차이가 나면 해당 기준과 API 문서를 함께 확인해 수정한다.
+
+## 범위
+
+39개 동작 중 P0는 로그 선택부터 프로파일·작업·실행·근거·요청형 AI·정상 기준까지의 기본 흐름이다. P1은 사용자 판단, 히트맵, 모듈 비교다. 모두 `x-implementation: planned`이며 P0도 구현 완료라는 뜻이 아니다. 계정·권한 관리 테이블, 이벤트·관계 직접 수정 API, 실시간 감시, 패치 전후 비교 API는 만들지 않는다.
+
+폴더 선택은 이미 있는 `window.sherlog.selectFolder()` IPC를 사용한다. 현재 renderer에는 HTTP 연동용 bridge가 없다. Python DATA 함수를 React에서 직접 부르지 말고 후속 BE 1의 로컬 API 및 Electron 연동 작업을 통해 연결한다. 그 전에는 FE 어댑터에 mock임을 명시한다.
+
+## 화면별 호출 입구
+
+아래 경로 앞에는 `/api/v1`이 붙는다. 자세한 매개변수는 상세 목록을 따른다.
+
+| 화면 | 호출 흐름 |
+| --- | --- |
+| SC-00 홈 | `GET /jobs` → `GET /jobs/{job_id}` |
+| SC-01 로그 선택 | `GET /settings` → 폴더 IPC → `POST /modules/path-template` → `PUT /settings` → `POST /modules/check` → `GET /modules/dates` → `GET /modules/files`; 첫 사용은 시각/레시피 미확인으로 다음 단계 진행. 승인 프로파일 선택 후 `process_index` 작업으로 보완 |
+| SC-02 읽는 방법 | `GET /profiles` → `POST /profiles/validate`; 공정 색인에 쓸 프로파일도 approved 필요 |
+| SC-02a 후보 검토 | `POST /profiles/proposals` 또는 `POST /profiles` → `GET /profiles/detail` → `PUT /profiles/draft` → 검증 → `POST /profiles/approve` |
+| SC-03/03a 정상 기준 | 호환 `GET /normal-baselines` → 완료 공정 목록 → `POST /normal-baselines/preview` → `POST /normal-baselines` |
+| SC-03b/04 시작·진행 | `POST /jobs` (`full`) → Location 폴링 → 필요 시 `POST /jobs/{job_id}/cancel` → 파일별 오류 조회 |
+| SC-05 웨이퍼 실행 | 작업 요약 → `GET /jobs/{job_id}/executions`; 확인된 wafer_run_id로만 PROC/POST 묶기 |
+| SC-06 타임라인 | 실행 상세 → `GET /jobs/{job_id}/timeline` + `/timeline/overview` → `/event` → `/source`; CSV는 timeline의 Accept 변경 |
+| SC-07/08 사건·AI | `GET /jobs/{job_id}/incidents` → 사건 상세 → 사용자 요청 시 사건의 `/analyses` POST → AI 요청 조회 |
+| SC-09 히트맵 (P1) | 기준 상세 → `POST /normal-baselines/{baseline_id}/compare` |
+| SC-10 모듈 비교 (P1) | 필요한 PM을 `process_index` 작업으로 읽음 → `POST /comparisons/modules` |
+| SC-11 관리 | `GET /settings` → `PUT /settings`; 프로파일·정상 기준은 각 버전 API 사용 |
+
+## 검증과 수정
+
+```powershell
+# 저장소 루트. 문서 검증 전용이며 backend 배포 의존성이 아니다.
+python -m pip install -r backend/requirements.txt
+python -m pip install --target .codex-build/api-docs-deps openapi-spec-validator==0.7.2
+python scripts/check_api_contract.py
+
+# API_CONTRACT.json을 고쳤다면 상세 목록을 다시 생성하고 검증한다.
+python scripts/check_api_contract.py --render
+```
+
+OpenAPI 문서 구조, 내부 참조, 요청·응답 예시, DATA 스키마의 일치 여부를 확인한다. 실행 중 API에 대한 통합 테스트나 성능 검증으로 해석하지 않는다. 검토할 때는 [API_SPEC.md의 미결정 항목](API_SPEC.md#10-검토와-후속-구현)을 함께 확인한다.
+
+근거 형식: [OpenAPI 3.1.0 공식 명세](https://spec.openapis.org/oas/v3.1.0.html). 외부 사이트에 실제 설비 로그나 설정을 업로드하지 말고 로컬 도구로 열어 본다.

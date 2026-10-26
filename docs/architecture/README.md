@@ -9,6 +9,7 @@
 3. [QUERY_RULES.md](QUERY_RULES.md): 시각 비교·실행 속성 복원·파일 실패/0건 구분·JSON 저장·트랜잭션 규칙.
 4. [SQLITE_SCHEMA.md](SQLITE_SCHEMA.md): 실제 프로그램 DB의 [초기 생성 SQL](../../backend/storage/schema.sql), 제약 범위와 적용 예시.
 5. [ERD_CLOUD_IMPORT.md](ERD_CLOUD_IMPORT.md): ERDCloud에 넣을 [MySQL 시각화 SQL](ERD_CLOUD.sql). 운영 SQLite에 실행하지 않음.
+6. [API 개발 참고](../api/README.md): 같은 저장 구조로 제공할 요청·응답·상태·원문 API 계약. HTTP 서비스 구현 완료를 뜻하지 않음.
 
 충돌 시 테이블 정의서를 기준으로 SQL·그림을 함께 고친다. 변경 이유는 [검토 보고서](ERD_REVIEW.md)와 [34개 컬럼 정리 내역](SCHEMA_REDUCTION.md), FK와 도구 표시 차이는 [관계 대조표](ERD_RELATION_MAP.md)·[SQL 대조 결과](ERD_CLOUD_AUDIT.md)를 참고한다.
 
