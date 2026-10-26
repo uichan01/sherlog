@@ -702,7 +702,7 @@
       "get": {
         "operationId": "listCatalogFiles",
         "summary": "날짜별 파일 메타데이터 조회",
-        "description": "파일 내용 없이 메타데이터만 조회. 프로파일이 있으면 DATA list_files로 종류를 분류한다. 없으면 같은 날짜 경로의 파일을 메타데이터로 열거하고 log_type=null, is_process_file=false로 반환한다. 첫 사용에서 파일 수만으로 SC-02로 진행할 수 있다. 프로파일을 준 경우 draft/validated도 허용하되 작업에는 approved만 허용.",
+        "description": "파일 내용 없이 메타데이터만 조회. 프로파일이 있으면 DATA list_files로 종류를 분류한다. 없으면 같은 날짜 경로의 파일을 메타데이터로 열거하고 log_type=null, is_process_file=false로 반환한다. 첫 사용에서 파일 수만으로 SC-02로 진행할 수 있다. 프로파일을 준 경우 draft/validated도 허용하되 작업에는 approved만 허용. total_files는 같은 열거 결과의 전체 건수이며 이후 페이지를 전부 전송하지 않아도 첫 화면 파일 수를 제공한다.",
         "tags": [
           "modules"
         ],
@@ -925,7 +925,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileRecordPage"
+                  "$ref": "#/components/schemas/ProfileSummaryPage"
                 }
               }
             }
@@ -1908,7 +1908,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobPage"
+                  "$ref": "#/components/schemas/JobListPage"
                 }
               }
             }
@@ -1998,7 +1998,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Job"
+                  "$ref": "#/components/schemas/JobProgress"
                 }
               }
             },
@@ -2109,8 +2109,8 @@
     "/jobs/{job_id}": {
       "get": {
         "operationId": "getJob",
-        "summary": "진행과 분석 요약",
-        "description": "queued/parsing/analyzing은 1초 이상 간격으로 폴링. terminal에서는 멈춤. 요약은 현재 저장 결과로 계산하며 처리 중이면 잠정 결과임을 표시. process_index는 오류/AI/정상 비교 결과 아님.",
+        "summary": "작업 진행 상태 (가벼운 폴링)",
+        "description": "analysis_job와 log_file 메타데이터만 조회. parsed_event 집계·파일 재읽기·AI 호출 없음. 최소 1초 간격, terminal에서 폴링 종료. 무거운 결과는 /summary를 화면 진입 때 조회.",
         "tags": [
           "jobs"
         ],
@@ -2133,7 +2133,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobSummary"
+                  "$ref": "#/components/schemas/JobProgress"
                 }
               }
             }
@@ -2331,7 +2331,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Job"
+                  "$ref": "#/components/schemas/JobProgress"
                 }
               }
             },
@@ -2400,7 +2400,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Job"
+                  "$ref": "#/components/schemas/JobProgress"
                 }
               }
             }
@@ -3117,6 +3117,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "조회 예산 초과 또는 실행기 혼잡. 범위를 줄이거나 다시 시도",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
@@ -3304,6 +3314,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "조회 예산 초과 또는 실행기 혼잡. 범위를 줄이거나 다시 시도",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
@@ -3428,7 +3448,7 @@
       "get": {
         "operationId": "getSource",
         "summary": "근거 원문 앞뒤 조회",
-        "description": "등록한 루트+저장 상대 경로+byte_offset로만 연다. before/after 최대 15. 저장 시점 size_bytes 밖은 읽지 않아 미완성 줄을 나중 내용으로 바꾸지 않는다. 파일 없음 410, 감소/동일 크기 mtime 변경 409, 권한 없음 403.",
+        "description": "등록한 루트+저장 상대 경로+byte_offset로만 연다. before/after 최대 15. 저장 시점 size_bytes 밖은 읽지 않아 미완성 줄을 나중 내용으로 바꾸지 않는다. 파일 없음 410, 감소/동일 크기 mtime 변경 409, 권한 없음 403. 앞뒤 문맥은 최대 1MiB 안의 완전한 행만 반환하고 생략 방향을 알린다. 대상 행이 64KiB를 초과하면 413. 파일 앞부분 전체를 읽어 앞 15행을 찾지 않는다.",
         "tags": [
           "jobs"
         ],
@@ -3562,6 +3582,16 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "원문 대상 행 크기 한도 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
@@ -3671,7 +3701,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IncidentPage"
+                  "$ref": "#/components/schemas/IncidentSummaryPage"
                 }
               }
             }
@@ -4062,7 +4092,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnalysisPage"
+                  "$ref": "#/components/schemas/AnalysisSummaryPage"
                 }
               }
             }
@@ -4618,7 +4648,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BaselinePage"
+                  "$ref": "#/components/schemas/BaselineSummaryPage"
                 }
               }
             }
@@ -5189,6 +5219,128 @@
             }
           }
         }
+      }
+    },
+    "/jobs/{job_id}/summary": {
+      "get": {
+        "operationId": "getJobSummary",
+        "summary": "완료/실패/취소 결과 요약",
+        "description": "terminal 작업의 파일 품질·레시피·실행/사건 수·1분 알람 집계. 진행 중이면 409. 화면 진입 때 조회하고 1초 폴링에 사용하지 않는다. 동결된 코드 결과 집계는 작업별 제한된 메모리 캐시로 재사용 가능. AI/피드백 후속 기록과 분리한다.",
+        "tags": [
+          "jobs"
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+              "minLength": 1
+            },
+            "description": "서버 발급 ID 또는 등록한 PM. URL 인코딩."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "조회/동작 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "아직 terminal이 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "조회 예산 초과 또는 실행기 혼잡. 범위를 줄이거나 다시 시도",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-phase": "P0",
+        "x-implementation": "planned",
+        "x-owner": "BE 1",
+        "x-screens": [
+          "SC-00",
+          "SC-01",
+          "SC-04",
+          "SC-05",
+          "SC-08"
+        ],
+        "x-requirements": [
+          "FR-02",
+          "FR-10",
+          "FR-11",
+          "FR-19",
+          "FR-20"
+        ]
       }
     }
   },
@@ -7041,14 +7193,28 @@
             "$ref": "#/components/schemas/Policy"
           },
           "observation_start": {
-            "type": "string",
-            "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "observation_end": {
-            "type": "string",
-            "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "allow_alarm_unavailable": {
             "type": "boolean",
@@ -8032,6 +8198,14 @@
             "description": "",
             "minItems": 1,
             "maxItems": 31
+          },
+          "truncated_before": {
+            "type": "boolean",
+            "description": "요청한 앞쪽 문맥이 바이트 한도로 줄었는지."
+          },
+          "truncated_after": {
+            "type": "boolean",
+            "description": "요청한 뒤쪽 문맥이 바이트 한도로 줄었는지."
           }
         },
         "required": [
@@ -8040,7 +8214,9 @@
           "source_root",
           "source_file",
           "state",
-          "lines"
+          "lines",
+          "truncated_before",
+          "truncated_after"
         ]
       },
       "Evidence": {
@@ -8524,18 +8700,16 @@
           "observed_facts": {
             "type": "array",
             "items": {
-              "type": "string",
-              "description": ""
+              "$ref": "#/components/schemas/CitedText"
             },
-            "description": ""
+            "maxItems": 50
           },
           "suspected_points": {
             "type": "array",
             "items": {
-              "type": "string",
-              "description": "예상 확인 지점. HW 원인 확정 금지."
+              "$ref": "#/components/schemas/CitedText"
             },
-            "description": ""
+            "maxItems": 50
           },
           "evidence": {
             "type": "array",
@@ -8594,6 +8768,13 @@
               "input_tokens",
               "output_tokens"
             ]
+          },
+          "selection_evidence_refs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "maxItems": 20
           }
         },
         "required": [
@@ -8604,7 +8785,8 @@
           "evidence",
           "limitations",
           "next_checks",
-          "usage"
+          "usage",
+          "selection_evidence_refs"
         ]
       },
       "Analysis": {
@@ -8747,6 +8929,21 @@
                   "description": "앱 기록 시각. UTC ISO 8601 Z.",
                   "format": "date-time",
                   "pattern": "Z$"
+                },
+                "validation": {
+                  "type": "object",
+                  "required": [
+                    "schema",
+                    "citations"
+                  ],
+                  "properties": {
+                    "schema": {
+                      "const": "passed"
+                    },
+                    "citations": {
+                      "const": "passed"
+                    }
+                  }
                 }
               }
             },
@@ -8832,6 +9029,9 @@
                       "type": "string",
                       "description": "",
                       "minLength": 1
+                    },
+                    "selection_evidence_refs": {
+                      "minItems": 1
                     }
                   }
                 }
@@ -9716,51 +9916,17 @@
           },
           "page": {
             "$ref": "#/components/schemas/PageInfo"
-          }
-        },
-        "required": [
-          "items",
-          "page"
-        ]
-      },
-      "ProfileRecordPage": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProfileRecord"
-            },
-            "description": ""
           },
-          "page": {
-            "$ref": "#/components/schemas/PageInfo"
+          "total_files": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "같은 열거 스냅샷의 전체 파일 수. 첫 화면에서 모든 페이지를 받지 않아도 됨."
           }
         },
         "required": [
           "items",
-          "page"
-        ]
-      },
-      "JobPage": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Job"
-            },
-            "description": ""
-          },
-          "page": {
-            "$ref": "#/components/schemas/PageInfo"
-          }
-        },
-        "required": [
-          "items",
-          "page"
+          "page",
+          "total_files"
         ]
       },
       "JobFilePage": {
@@ -9791,66 +9957,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Execution"
-            },
-            "description": ""
-          },
-          "page": {
-            "$ref": "#/components/schemas/PageInfo"
-          }
-        },
-        "required": [
-          "items",
-          "page"
-        ]
-      },
-      "IncidentPage": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Incident"
-            },
-            "description": ""
-          },
-          "page": {
-            "$ref": "#/components/schemas/PageInfo"
-          }
-        },
-        "required": [
-          "items",
-          "page"
-        ]
-      },
-      "AnalysisPage": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Analysis"
-            },
-            "description": ""
-          },
-          "page": {
-            "$ref": "#/components/schemas/PageInfo"
-          }
-        },
-        "required": [
-          "items",
-          "page"
-        ]
-      },
-      "BaselinePage": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Baseline"
             },
             "description": ""
           },
@@ -9975,6 +10081,848 @@
           "bins",
           "untimed_count"
         ]
+      },
+      "JobListItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "profile_version": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "pm": {
+            "type": "string",
+            "description": ""
+          },
+          "target_date": {
+            "type": "string",
+            "description": "공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사.",
+            "pattern": "^\\d{8}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "parsing",
+              "analyzing",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "description": ""
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "catalog/read/pairing/detection/baseline 등. BE 제안 어휘."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "type": "number",
+            "description": "",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "created_at": {
+            "type": "string",
+            "description": "앱 기록 시각. UTC ISO 8601 Z.",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "앱 기록 시각. UTC ISO 8601 Z.",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "앱 기록 시각. UTC ISO 8601 Z.",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "process_index",
+              "full"
+            ],
+            "description": ""
+          }
+        },
+        "required": [
+          "job_id",
+          "profile_version",
+          "pm",
+          "target_date",
+          "status",
+          "stage",
+          "progress",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "mode"
+        ],
+        "description": "이력 목록. 루트 설정·이벤트·히스토그램 없음."
+      },
+      "JobProgress": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "profile_version": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "pm": {
+            "type": "string",
+            "description": ""
+          },
+          "target_date": {
+            "type": "string",
+            "description": "공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사.",
+            "pattern": "^\\d{8}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "parsing",
+              "analyzing",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "description": ""
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "catalog/read/pairing/detection/baseline 등. BE 제안 어휘."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "type": "number",
+            "description": "",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "created_at": {
+            "type": "string",
+            "description": "앱 기록 시각. UTC ISO 8601 Z.",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "앱 기록 시각. UTC ISO 8601 Z.",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "앱 기록 시각. UTC ISO 8601 Z.",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "process_index",
+              "full"
+            ],
+            "description": ""
+          },
+          "files_done": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "description": "확정된 파일 수. 미관측이면 null."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files_total": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "description": "대상 파일 열거 확정 전에는 null."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines_read": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "description": "파일 상태의 관측 line_count 합. 저장 이벤트 수와 다름."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_issues": {
+            "type": "boolean",
+            "description": "루트/단계/파일 경고 존재. 상세는 summary/files 조회."
+          }
+        },
+        "required": [
+          "job_id",
+          "profile_version",
+          "pm",
+          "target_date",
+          "status",
+          "stage",
+          "progress",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "mode",
+          "files_done",
+          "files_total",
+          "lines_read",
+          "has_issues"
+        ],
+        "description": "폴링 전용. analysis_job와 log_file 메타데이터만 읽음.",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "queued"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "started_at": {
+                  "type": "null"
+                },
+                "finished_at": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "parsing",
+                    "analyzing"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "started_at": {
+                  "type": "string",
+                  "description": "앱 기록 시각. UTC ISO 8601 Z.",
+                  "format": "date-time",
+                  "pattern": "Z$"
+                },
+                "finished_at": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "completed",
+                    "failed",
+                    "cancelled"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "finished_at": {
+                  "type": "string",
+                  "description": "앱 기록 시각. UTC ISO 8601 Z.",
+                  "format": "date-time",
+                  "pattern": "Z$"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "completed"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "started_at": {
+                  "type": "string",
+                  "description": "앱 기록 시각. UTC ISO 8601 Z.",
+                  "format": "date-time",
+                  "pattern": "Z$"
+                },
+                "progress": {
+                  "const": 100
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ProfileSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "validated",
+              "approved"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "llm"
+            ]
+          },
+          "log_types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": ""
+            }
+          },
+          "can_proceed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "profile_version",
+          "name",
+          "version",
+          "status",
+          "source",
+          "log_types",
+          "can_proceed"
+        ],
+        "description": "프로파일 목록. 규칙 JSON·샘플 원문·생성 응답은 상세에서만 조회."
+      },
+      "BaselineSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "baseline_id": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": ""
+          },
+          "profile_version": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "pm": {
+            "type": "string",
+            "description": ""
+          },
+          "recipe": {
+            "type": "string",
+            "description": ""
+          },
+          "process_type": {
+            "type": "string",
+            "enum": [
+              "PROC",
+              "POST"
+            ],
+            "description": ""
+          },
+          "item_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": ""
+          },
+          "included_samples": {
+            "type": "integer",
+            "minimum": 0,
+            "description": ""
+          }
+        },
+        "required": [
+          "baseline_id",
+          "version",
+          "profile_version",
+          "pm",
+          "recipe",
+          "process_type",
+          "item_count",
+          "included_samples"
+        ],
+        "description": "기준 목록. 항목 통계/학습 원문 참조는 상세 조회."
+      },
+      "IncidentSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "incident_id": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "execution_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidate_type": {
+            "type": "string",
+            "enum": [
+              "alarm",
+              "error",
+              "structure",
+              "duration",
+              "parameter"
+            ],
+            "description": ""
+          },
+          "title": {
+            "type": "string",
+            "description": "후보 유형과 trigger의 message에서 파생."
+          },
+          "start_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "end_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "core_error",
+                  "anomaly",
+                  "related_alarm",
+                  "reference_alarm"
+                ],
+                "description": "API 제안 코드: 핵심 오류 / 특이사항 / 관련 알람 / 참고 알람. AI와 BE 합의 대상."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "classification_analysis_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "job_id",
+          "incident_id",
+          "execution_id",
+          "candidate_type",
+          "title",
+          "start_ts",
+          "end_ts",
+          "classification",
+          "classification_analysis_id"
+        ],
+        "description": "후보 목록. 상세 코드 근거와 피드백 이력은 선택한 후보에서만 조회."
+      },
+      "AnalysisSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "analysis_id": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "incident_id": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "selection",
+              "explanation",
+              "selection_and_explanation"
+            ],
+            "description": ""
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "description": ""
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": ""
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requested_at": {
+            "type": "string",
+            "description": "앱 기록 시각. UTC ISO 8601 Z.",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "앱 기록 시각. UTC ISO 8601 Z.",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usage": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "input_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": ""
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "output_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": ""
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "input_tokens",
+              "output_tokens"
+            ]
+          }
+        },
+        "required": [
+          "job_id",
+          "analysis_id",
+          "incident_id",
+          "purpose",
+          "status",
+          "error_message",
+          "requested_at",
+          "finished_at",
+          "usage"
+        ],
+        "description": "AI 요청 목록. response/입력 스냅샷/검증 JSON 제외."
+      },
+      "JobListPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobListItem"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "items",
+          "page"
+        ],
+        "description": ""
+      },
+      "ProfileSummaryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileSummary"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "items",
+          "page"
+        ],
+        "description": ""
+      },
+      "BaselineSummaryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BaselineSummary"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "items",
+          "page"
+        ],
+        "description": ""
+      },
+      "IncidentSummaryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncidentSummary"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "items",
+          "page"
+        ],
+        "description": ""
+      },
+      "AnalysisSummaryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalysisSummary"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "items",
+          "page"
+        ],
+        "description": ""
+      },
+      "EvidenceRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          }
+        },
+        "required": [
+          "job_id",
+          "event_id"
+        ],
+        "description": "response.evidence의 실제 인용을 가리키는 키."
+      },
+      "CitedText": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "text",
+          "evidence_refs"
+        ],
+        "description": "문장별 근거. 인용이 존재한다고 문장 의미까지 입증된 것은 아니다."
       }
     },
     "securitySchemes": {

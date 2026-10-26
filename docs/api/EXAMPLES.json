@@ -147,43 +147,20 @@
         "status": "queued",
         "stage": null,
         "progress": 0,
-        "config": {
-          "mode": "full",
-          "roots": {
-            "Module1": {
-              "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
-              "source_type": "MENTOR_DUMMY",
-              "masking_scope": "dummy"
-            },
-            "alarm": {
-              "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
-              "source_type": "MENTOR_DUMMY",
-              "masking_scope": "dummy"
-            }
-          },
-          "pm_aliases": {},
-          "baselines": [],
-          "policy": {
-            "missing_end_minutes": 10,
-            "deviation_percent": 5,
-            "ai_enabled": true,
-            "max_evidence_lines": 100,
-            "rules_version": "rules-demo-v1"
-          },
-          "observation_start": "2026-10-06T00:00:00",
-          "observation_end": "2026-10-07T23:59:59.999999",
-          "allow_alarm_unavailable": true
-        },
-        "issues": [],
         "created_at": "2026-10-26T07:00:00Z",
         "started_at": null,
-        "finished_at": null
+        "finished_at": null,
+        "mode": "full",
+        "files_done": null,
+        "files_total": null,
+        "lines_read": null,
+        "has_issues": false
       },
       "status": "202"
     },
     {
       "name": "완료+알람 관측 불가: 알람 0건이 아님",
-      "operation_id": "getJob",
+      "operation_id": "getJobSummary",
       "part": "response",
       "body": {
         "job": {
@@ -423,7 +400,9 @@
             "text": "[2026-10-06 18:22:41.159][Module1] [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ3@261006182241/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B01 DUMMYLOT002 5 mode.",
             "is_target": true
           }
-        ]
+        ],
+        "truncated_before": false,
+        "truncated_after": false
       },
       "status": "200"
     },
@@ -615,10 +594,26 @@
           "classification": "anomaly",
           "selection_reason": "관측 끝으로 종료 확인이 불가능한 범위입니다.",
           "observed_facts": [
-            "공정 시작은 관측됐지만 실제 End 근거가 없습니다."
+            {
+              "text": "공정 시작은 관측됐지만 실제 End 근거가 없습니다.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
           ],
           "suspected_points": [
-            "관측 범위 이후의 공정 로그를 확인하세요."
+            {
+              "text": "관측 범위 이후의 공정 로그를 확인하세요.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
           ],
           "evidence": [
             {
@@ -639,7 +634,13 @@
           "usage": {
             "input_tokens": null,
             "output_tokens": null
-          }
+          },
+          "selection_evidence_refs": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+            }
+          ]
         },
         "validation": {
           "schema": "passed",
@@ -1753,6 +1754,44 @@
         }
       },
       "status": "422"
+    },
+    {
+      "name": "완료 후에도 폴링 응답은 가벼움",
+      "operation_id": "getJob",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "job_id": "job-demo-1",
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "target_date": "20261006",
+        "status": "completed",
+        "stage": null,
+        "progress": 100,
+        "created_at": "2026-10-26T07:00:00Z",
+        "started_at": "2026-10-26T07:00:01Z",
+        "finished_at": "2026-10-26T07:00:10Z",
+        "mode": "full",
+        "files_done": 1,
+        "files_total": 1,
+        "lines_read": 2,
+        "has_issues": true
+      }
+    },
+    {
+      "name": "메타데이터 첫 페이지에 전체 파일 수",
+      "operation_id": "listCatalogFiles",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "items": [],
+        "total_files": 0,
+        "page": {
+          "next_cursor": null,
+          "previous_cursor": null,
+          "provisional": false
+        }
+      }
     }
   ],
   "invalid": [
@@ -1996,10 +2035,26 @@
           "classification": "anomaly",
           "selection_reason": "관측 끝으로 종료 확인이 불가능한 범위입니다.",
           "observed_facts": [
-            "공정 시작은 관측됐지만 실제 End 근거가 없습니다."
+            {
+              "text": "공정 시작은 관측됐지만 실제 End 근거가 없습니다.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
           ],
           "suspected_points": [
-            "관측 범위 이후의 공정 로그를 확인하세요."
+            {
+              "text": "관측 범위 이후의 공정 로그를 확인하세요.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
           ],
           "evidence": [
             {
@@ -2020,7 +2075,13 @@
           "usage": {
             "input_tokens": null,
             "output_tokens": null
-          }
+          },
+          "selection_evidence_refs": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+            }
+          ]
         },
         "validation": {
           "citations": "failed"
@@ -2046,10 +2107,26 @@
           "classification": null,
           "selection_reason": "관측 끝으로 종료 확인이 불가능한 범위입니다.",
           "observed_facts": [
-            "공정 시작은 관측됐지만 실제 End 근거가 없습니다."
+            {
+              "text": "공정 시작은 관측됐지만 실제 End 근거가 없습니다.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
           ],
           "suspected_points": [
-            "관측 범위 이후의 공정 로그를 확인하세요."
+            {
+              "text": "관측 범위 이후의 공정 로그를 확인하세요.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
           ],
           "evidence": [
             {
@@ -2070,7 +2147,13 @@
           "usage": {
             "input_tokens": null,
             "output_tokens": null
-          }
+          },
+          "selection_evidence_refs": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+            }
+          ]
         },
         "validation": {
           "schema": "passed",
@@ -2187,6 +2270,314 @@
         },
         "parse_status": "ok",
         "profile_version": "dummy-etch-v4"
+      }
+    },
+    {
+      "name": "완료 AI의 검증 근거 누락",
+      "schema": "Analysis",
+      "kind": "schema",
+      "body": {
+        "job_id": "job-demo-1",
+        "analysis_id": "analysis-demo-1",
+        "incident_id": "incident-demo-1",
+        "purpose": "selection_and_explanation",
+        "status": "completed",
+        "model": "internal-model-demo",
+        "prompt_version": "selection-demo-v1",
+        "response": {
+          "classification": "anomaly",
+          "selection_reason": "관측 끝으로 종료 확인이 불가능한 범위입니다.",
+          "observed_facts": [
+            {
+              "text": "공정 시작은 관측됐지만 실제 End 근거가 없습니다.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
+          ],
+          "suspected_points": [
+            {
+              "text": "관측 범위 이후의 공정 로그를 확인하세요.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
+          ],
+          "evidence": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+              "source_root": "Module1",
+              "source_file": "20261006/FUNC_FNC_PROC_18.log",
+              "line_no": 1,
+              "ts": "2026-10-06T18:22:41.159"
+            }
+          ],
+          "limitations": [
+            "이 근거만으로 공정 중단이나 HW 고장을 확정할 수 없습니다."
+          ],
+          "next_checks": [
+            "새 작업에서 이후 파일을 다시 분석하세요."
+          ],
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null
+          },
+          "selection_evidence_refs": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+            }
+          ]
+        },
+        "validation": {},
+        "error_message": null,
+        "requested_at": "2026-10-26T07:01:00Z",
+        "finished_at": "2026-10-26T07:01:10Z"
+      }
+    },
+    {
+      "name": "존재하지 않는 문장 인용",
+      "schema": "Analysis",
+      "kind": "semantic",
+      "body": {
+        "job_id": "job-demo-1",
+        "analysis_id": "analysis-demo-1",
+        "incident_id": "incident-demo-1",
+        "purpose": "selection_and_explanation",
+        "status": "completed",
+        "model": "internal-model-demo",
+        "prompt_version": "selection-demo-v1",
+        "response": {
+          "classification": "anomaly",
+          "selection_reason": "관측 끝으로 종료 확인이 불가능한 범위입니다.",
+          "observed_facts": [
+            {
+              "text": "공정 시작은 관측됐지만 실제 End 근거가 없습니다.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "not-in-evidence:999"
+                }
+              ]
+            }
+          ],
+          "suspected_points": [
+            {
+              "text": "관측 범위 이후의 공정 로그를 확인하세요.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "not-in-evidence:999"
+                }
+              ]
+            }
+          ],
+          "evidence": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+              "source_root": "Module1",
+              "source_file": "20261006/FUNC_FNC_PROC_18.log",
+              "line_no": 1,
+              "ts": "2026-10-06T18:22:41.159"
+            }
+          ],
+          "limitations": [
+            "이 근거만으로 공정 중단이나 HW 고장을 확정할 수 없습니다."
+          ],
+          "next_checks": [
+            "새 작업에서 이후 파일을 다시 분석하세요."
+          ],
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null
+          },
+          "selection_evidence_refs": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "not-in-evidence:999"
+            }
+          ]
+        },
+        "validation": {
+          "schema": "passed",
+          "citations": "passed"
+        },
+        "error_message": null,
+        "requested_at": "2026-10-26T07:01:00Z",
+        "finished_at": "2026-10-26T07:01:10Z"
+      }
+    },
+    {
+      "name": "직접 범위의 상하한 역전",
+      "schema": "RangePolicy",
+      "kind": "semantic",
+      "body": {
+        "mode": "manual",
+        "lower": 2,
+        "upper": 1
+      }
+    },
+    {
+      "name": "포함한 학습 표본 없음",
+      "schema": "BaselineCreate",
+      "kind": "semantic",
+      "body": {
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "recipe": "TEST_RCP_03",
+        "process_type": "PROC",
+        "samples": [
+          {
+            "job_id": "job-training-1",
+            "execution_id": "process-training-1",
+            "included": false,
+            "reason": null
+          }
+        ],
+        "items": [
+          {
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "kind": "duration",
+            "unit": "ms",
+            "range": {
+              "mode": "percent",
+              "percent": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "같은 학습 실행 중복",
+      "schema": "BaselineCreate",
+      "kind": "semantic",
+      "body": {
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "recipe": "TEST_RCP_03",
+        "process_type": "PROC",
+        "samples": [
+          {
+            "job_id": "job-training-1",
+            "execution_id": "process-training-1",
+            "included": true,
+            "reason": null
+          },
+          {
+            "job_id": "job-training-1",
+            "execution_id": "process-training-1",
+            "included": true,
+            "reason": null
+          }
+        ],
+        "items": [
+          {
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "kind": "duration",
+            "unit": "ms",
+            "range": {
+              "mode": "percent",
+              "percent": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "같은 정상 기준 항목 중복",
+      "schema": "BaselineCreate",
+      "kind": "semantic",
+      "body": {
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "recipe": "TEST_RCP_03",
+        "process_type": "PROC",
+        "samples": [
+          {
+            "job_id": "job-training-1",
+            "execution_id": "process-training-1",
+            "included": true,
+            "reason": null
+          }
+        ],
+        "items": [
+          {
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "kind": "duration",
+            "unit": "ms",
+            "range": {
+              "mode": "percent",
+              "percent": 5
+            }
+          },
+          {
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "kind": "duration",
+            "unit": "ms",
+            "range": {
+              "mode": "percent",
+              "percent": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "설정 PM 중복",
+      "schema": "Settings",
+      "kind": "semantic",
+      "body": {
+        "modules": [
+          {
+            "pm": "Module1",
+            "root": {
+              "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "dummy"
+            },
+            "default_profile_version": "dummy-etch-v4",
+            "default_baselines": []
+          },
+          {
+            "pm": "Module1",
+            "root": {
+              "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "different root metadata, same PM"
+            },
+            "default_profile_version": "dummy-etch-v4",
+            "default_baselines": []
+          }
+        ],
+        "alarm_root": {
+          "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+          "source_type": "MENTOR_DUMMY",
+          "masking_scope": "dummy"
+        },
+        "pm_aliases": {},
+        "default_pm": "Module1",
+        "defaults": {
+          "missing_end_minutes": 10,
+          "deviation_percent": 5,
+          "ai_enabled": true,
+          "max_evidence_lines": 100,
+          "rules_version": "rules-demo-v1"
+        },
+        "result_directory": "D:\\SHERLOG_DEMO\\Results",
+        "retention_count": 20,
+        "remember_last_selection": true
       }
     }
   ]

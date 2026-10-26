@@ -90,6 +90,41 @@ def check_sql_enums(doc):
         assert match
         assert set(schemas[name]['properties'][field]['enum']) == extract(match.group(1))
 
+def validate_semantics(value):
+    """Cross-field fixture checks; does not replace service/Repository validation."""
+    if isinstance(value,list):
+        for child in value:
+            validate_semantics(child)
+        return
+    if not isinstance(value,dict):
+        return
+    if value.get('mode')=='manual' and {'lower','upper'}<=value.keys():
+        assert value['lower']<value['upper'], 'manual lower must be less than upper'
+    if {'profile_version','pm','recipe','process_type','samples','items'}<=value.keys():
+        identities=[(row['job_id'],row['execution_id']) for row in value['samples']]
+        assert len(identities)==len(set(identities)), 'duplicate training process'
+        assert any(row['included'] for row in value['samples']), 'at least one included sample required'
+        keys=[(row['key'],row['occurrence']) for row in value['items']]
+        assert len(keys)==len(set(keys)), 'duplicate baseline item'
+    if {'analysis_id','purpose','status','response'}<=value.keys() and value.get('response'):
+        response=value['response']
+        allowed={(row['job_id'],row['event_id']) for row in response['evidence']}
+        assert len(allowed)==len(response['evidence']), 'duplicate citation key'
+        groups=[row['evidence_refs'] for field in ('observed_facts','suspected_points') for row in response[field]]
+        groups.append(response['selection_evidence_refs'])
+        for group in groups:
+            assert all((row['job_id'],row['event_id']) in allowed for row in group), 'claim cites missing evidence'
+    if {'modules','pm_aliases','default_pm'}<=value.keys():
+        pms=[row['pm'] for row in value['modules']]
+        assert len(pms)==len(set(pms)), 'duplicate module PM'
+        assert value['default_pm'] is None or value['default_pm'] in pms, 'unknown default PM'
+        assert all(target in pms for target in value['pm_aliases'].values()), 'unknown alias target'
+    if 'target_date' in value:
+        from datetime import datetime
+        datetime.strptime(value['target_date'],'%Y%m%d')
+    for child in value.values():
+        validate_semantics(child)
+
 def check_examples(doc, operations):
     samples = load(TARGET / 'EXAMPLES.json')
     for case in samples['valid']:
@@ -100,6 +135,7 @@ def check_examples(doc, operations):
             media = operation['responses'][case['status']]['content']['application/json']
         validator(media['schema'], doc).validate(case['body'])
         validate_data_nested(case['body'])
+        validate_semantics(case['body'])
     for case in samples['invalid']:
         if case['kind'] == 'data_model':
             assert case['schema'] == 'ParsedEvent'
@@ -109,6 +145,14 @@ def check_examples(doc, operations):
                 pass
             else:
                 raise AssertionError('Invalid DATA example accepted: '+case['name'])
+        elif case['kind']=='semantic':
+            validator({'$ref':'#/components/schemas/'+case['schema']},doc).validate(case['body'])
+            try:
+                validate_semantics(case['body'])
+            except (AssertionError, ValueError):
+                pass
+            else:
+                raise AssertionError('Invalid semantic example accepted: '+case['name'])
         else:
             errors = list(validator({'$ref':'#/components/schemas/'+case['schema']},doc).iter_errors(case['body']))
             assert errors, 'Invalid schema example accepted: '+case['name']
@@ -120,6 +164,7 @@ def check_examples(doc, operations):
             if 'example' in media:
                 validator(media['schema'],doc).validate(media['example'])
                 validate_data_nested(media['example'])
+                validate_semantics(media['example'])
                 count += 1
     return len(samples['valid']), len(samples['invalid']), count
 

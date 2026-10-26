@@ -129,4 +129,6 @@ FK는 존재와 같은 작업 참조를 보장하지만 부모 순환·같은 �
 
 `python scripts/review_erd.py --benchmark-events 2000000`은 별도 임시 DB에 합성 이벤트를 저장하고 제한된 타임라인 조회를 측정한다. 장비 로그를 읽거나 사용자 DB를 변경하지 않는다. 성능 결과와 조건은 [설계 검토](ERD_REVIEW.md)에 기록한다.
 
+위 실험은 검토용 DDL·1초 후보 조회다. 실제 배포 DDL의 200만 이벤트·공정 전체 정렬/첫·깊은 페이지 비교는 [개발 준비·성능 검토](../api/DEVELOPMENT_REVIEW.md)를 따른다. [제한 조회 참고 코드](../../scripts/api_query_reference.py)는 동일 시각 표현·자정·빈 기간을 포함한 정방향 키셋 조회를 재현한다. 전체 필터/미니맵/HTTP 성능까지 검증한 구현은 아니다.
+
 실제 배포할 SQLite 생성 SQL 자체의 검증은 [backend/tests/test_sqlite_schema.py](../../backend/tests/test_sqlite_schema.py)가 수행한다. 위 설계 검토용 생성기와 구분하며 실행 명령과 결과는 [SQLite 안내](SQLITE_SCHEMA.md)를 따른다.

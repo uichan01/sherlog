@@ -42,7 +42,7 @@ FE가 분석할 로그를 고르고, BE가 DATA·실행 복원·정상 비교·A
 
 기준 날짜에 시작한 공정이 대상이며 자정 뒤 End를 포함한다. DATA index_day/files_in_range와 BE 2 경계 판정으로 다음 날까지 조사한다. 관측 끝·찾을 수 없는 다음 파일은 range_cut/관측 불가로 남기고 가짜 End나 SUCCESS를 만들지 않는다. observation_start/end는 서버가 실제 조사 대상으로 확정한 로그 현지 시각이며 무한히 현재 시각을 따라 움직이지 않는다. 단계 종료 때 확인한 범위를 최종 config_json에 확정하고 terminal 후 동결한다. PM별 마지막 PROC/POST의 자정 세트 규칙은 10장 검토 대상이다.
 
-JobSummary.day는 DATA DaySummary와 같은 필드명이다. file_count는 **해당 작업에 기록한 대상 파일 집합**의 수다(process_index는 공정 파일). 카탈로그 전체 파일 수는 `/modules/files`의 목록으로 별도 표시한다. 두 수를 혼용하지 않는다. first_ts/last_ts/recipes는 관측한 공정 이벤트로 계산하며 미관측은 null/빈 배열이다. `recipe`를 얻기 위해 파일 내용 전체를 단순 GET 날짜 호출에서 읽지 않는다.
+JobSummary.day는 DATA DaySummary와 같은 필드명이다. file_count는 **해당 작업에 기록한 대상 파일 집합**의 수다(process_index는 공정 파일). 카탈로그 전체 파일 수는 `/modules/files`의 total_files로 별도 표시한다. 첫 페이지에서 수를 얻으며 개수를 세려고 나머지 페이지까지 받지 않는다. 두 수를 혼용하지 않는다. first_ts/last_ts/recipes는 관측한 공정 이벤트로 계산하며 미관측은 null/빈 배열이다. `recipe`를 얻기 위해 파일 내용 전체를 단순 GET 날짜 호출에서 읽지 않는다. 접수 시 아직 조사 범위를 확정하지 못했다면 observation_start/end는 null이다. 조사 뒤 실제 범위를 채우며 terminal 이후 바꾸지 않는다.
 
 최신 dev의 `frontend/src/renderer/src/log-selection/types.ts`와 mockAdapter.ts는 실제 로그 선택 화면에 쓰이지만 아직 HTTP 계약은 아니다. 다음 매핑을 후속 FE 어댑터에 적용한다. 기존 화면·타입을 이번 문서 작업에서 변경하지 않았다.
 
@@ -53,7 +53,7 @@ JobSummary.day는 DATA DaySummary와 같은 필드명이다. file_count는 **해
 | date=`20261014` | `target_date`로 전달. 데이터 날짜 값은 바꾸지 않음 |
 | resolvedPath, pathSource | 표시/폴더 선택 출처. 실제 분석은 등록된 PM을 보내고 서버가 경로를 다시 해석·검증 |
 | CalendarDay.hasLogs | 날짜 API에 반환된 날만 true, 나머지 달력 날짜는 false. analyzed는 별도 값 |
-| getSummary(moduleId,date) | 파일 목록 전체 페이지의 개수와 별도 공정 색인 작업의 시각/레시피를 합쳐 화면 요약. 첫 사용은 first_ts/last_ts=null, recipes=[]로 파일 수만 표시하고 다음으로 진행. 단일 metadata GET으로 공정 시각이 생긴다고 가정하지 않음 |
+| getSummary(moduleId,date) | 파일 목록 첫 응답의 total_files와 별도 공정 색인 작업의 시각/레시피를 합쳐 화면 요약. 첫 사용은 first_ts/last_ts=null, recipes=[]로 파일 수만 표시하고 다음으로 진행. 단일 metadata GET으로 공정 시각이 생긴다고 가정하지 않음 |
 | mock의 공백 구분 시각 | 현재 fixture 표현이다. 실제 API는 DATA의 `T` 구분 ts를 그대로 반환. 표시 포맷만 UI가 정하고 UTC 변환하지 않음 |
 | source/dataSource=`mock` 리터럴 | 실제 API 어댑터를 붙일 때 FE가 명시적으로 확장할 부분. Electron 폴더 선택만으로 api로 바꾸지 않음 |
 
@@ -69,6 +69,8 @@ terminal은 completed/failed/cancelled이다. stage는 catalog/read/pairing/dete
 취소 API는 안전한 배치 경계에서 종료시키는 요청이다. 이미 terminal이면 현 상태를 200으로 반환한다. 실행 중이면 202로 접수하고 FE는 terminal까지 폴링한다. 취소 요청과 완료가 경합해 완료가 먼저 확정됐다면 completed를 유지한다. AI 취소도 같은 원칙이며 코드 분석 상태를 바꾸지 않는다.
 
 한 번에 PM 하나를 분석하며 같은 PM의 queued/parsing/analyzing 작업은 중복 접수하지 않는다. 다른 PM의 동시 처리 수는 BE 1 실행기의 제한을 따르고 초과하면 503 BUSY로 재시도를 안내한다. 1초 이상 간격으로 상태를 조회하고 terminal에서 자동 폴링을 멈춘다. 화면을 홈으로 옮겨도 작업은 앱이 실행되는 동안 계속된다.
+
+`POST /jobs`·취소·`GET /jobs/{job_id}`는 가벼운 JobProgress를 반환한다. analysis_job·log_file의 상태/통계만 읽고 parsed_event를 집계하지 않는다. lines_read는 관측 line_count의 합이며 저장 이벤트 수가 아니다. 대상 열거 전 files_total 등은 null이다. terminal을 확인한 후 `GET /jobs/{job_id}/summary`로 설정·관측 품질·공정/사건 수·알람 집계를 한 번 조회한다. summary를 1초 폴링에 쓰지 않는다. 목록도 각각 Summary DTO를 사용하며 프로파일 규칙·AI 전체 응답·사건 metrics는 상세에서만 가져온다.
 
 completed는 처리가 끝났다는 뜻이다. 일부 알람 루트·파일 실패 경고가 남을 수 있다. 필수 공정 로그를 읽지 못해 실행 복원을 시작할 수 없으면 failed다. 파일/루트 실패를 모두 확인한 후에만 최종 상태를 확정한다. 사용 가능한 부분 결과는 results_available로 표시하며 failed/cancelled라도 보존된 근거를 볼 수 있다.
 
@@ -96,7 +98,11 @@ start_ts/end_ts/end_status/name/attributes/duration은 이벤트 조인과 BE �
 
 미니맵은 같은 필터·같은 공정에서 최대 120개 등폭 시각 구간의 이벤트/오류/알람 수를 반환한다. 시각 미상은 untimed_count로 분리한다. 목록 스크롤만으로 집계를 다시 계산할 필요는 없고 공정/필터 변경 때 갱신한다. CSV는 같은 타임라인 경로에 `Accept: text/csv`, JSON은 `Accept: application/json`이다. CSV는 cursor/anchor 없이 선택 공정·필터 전체를 최대 100000행까지 스트림하며 초과 시 413이다. 컬럼 순서는 job_id,event_id,source_root,source_file,line_no,ts,event_type,level,message다. 텍스트 셀을 CSV 규칙으로 인용하며 수식으로 실행될 수 있는 값은 export에서만 이스케이프한다. 저장 이벤트는 바꾸지 않는다.
 
+CSV는 terminal 작업에서만 제공하며 진행 중이면 409다. 응답 헤더를 보내기 **전에** 같은 필터로 최대 100001개 키만 검사해 초과면 413으로 끝낸다. 본문을 보낸 뒤 413으로 바꿀 수는 없다. 삭제와 경합하지 않도록 내보내는 동안 해당 작업의 삭제를 막고, 짧은 읽기 트랜잭션과 키셋 배치로 전송한다. 전체 공정 정렬·깊은 OFFSET·행마다 별도 조인을 피한다. 비교 키를 이용한 제한 조회 참고 구현과 실측 한계는 [개발 검토](DEVELOPMENT_REVIEW.md), 연결/트랜잭션 규칙은 [실행 계약](RUNTIME_CONTRACT.md)을 따른다. 대화형 타임라인의 조회 예산 초과는 503 QUERY_BUDGET_EXCEEDED로 알린다.
+
 원문은 arbitrary path를 받지 않고 `job_id + event_id`로만 연다. path_template의 DATA root_dir + source_file을 조합한 후 등록 루트 안인지 실제 경로로 확인한다. 사건/파일/실행을 다른 작업 ID와 섞으면 404다. 파일 없음은 410 SOURCE_MISSING, 저장 크기보다 작거나 같은 크기에 mtime만 바뀌면 409 SOURCE_CHANGED다. 커진 파일은 appended로 표시하고 저장한 size_bytes 안에서만 읽어 마지막 미완성 줄의 당시 원형을 유지한다. 해시는 만들지 않으며 크기 증가와 앞부분 수정이 동시에 생긴 경우까지 탐지하지 않는다. 원문이 없어도 저장된 event.message와 파싱/AI 결과는 조회할 수 있다.
+
+앞뒤 기본 15행은 byte_offset에서 역방향/정방향 블록을 읽어 찾으며 파일 처음부터 훑지 않는다. 문맥 원본 바이트는 최대 1MiB, 대상 행은 최대 64KiB다. 대상 행만으로 한도를 넘으면 413 SOURCE_LINE_TOO_LARGE다. 문맥은 완전한 행만 반환하고 줄어든 방향을 truncated_before/after로 알린다. 파일 시작/끝이라 원래 행이 없는 것은 생략이 아니다. DATA와 같은 인코딩·개행 처리를 적용하며 저장된 파일 크기 밖으로 읽지 않는다.
 
 ## 6. AI와 사용자 판단
 
@@ -105,6 +111,8 @@ start_ts/end_ts/end_status/name/attributes/duration은 이벤트 조인과 BE �
 사용자가 요청한 사건만 AI 큐에 넣는다. 작업은 terminal full이고 사건 근거가 있어야 한다. 입력은 같은 작업의 사건 근거 또는 그 실행에 적용된 기준의 실제 포함 학습 표본으로 제한한다. 다른 작업의 임의 이벤트 인용은 거부한다. 입력+예약 출력 합계는 30000토큰 이하다. 모델 토크나이저가 없는 임시 어림값을 실제 usage로 저장하지 않는다. API 응답 사용량은 실제 제공값만 기록하고 미제공은 null이다.
 
 요청 전은 행이 없는 상태다. queued/running/completed/failed/cancelled는 작업 상태와 독립적이다. 응답의 스키마·파일·행·시각·수치 검증을 통과해야 completed다. failed 응답은 DB 진단용으로 남겨도 API response=null로 가린다. 재요약은 새 analysis_id다. 최신 요청이 실패해도 같은 purpose의 과거 검증 성공 응답을 지우지 않는다. 요청 목록으로 사용자가 성공·실패 이력을 구분할 수 있다.
+
+observed_facts/suspected_points의 각 항목은 text와 evidence_refs를 갖는다. 분류 목적 응답은 selection_evidence_refs도 최소 1개다. 모든 참조는 response.evidence의 실제 인용으로 해소되어야 하고, 인용은 허용된 사건/기준 표본과 원문 위치·시각·수치가 맞아야 한다. completed의 validation에는 schema/citations=passed가 필요하다. 이 두 표시만으로 문장의 의미가 참이라고 인정하지 않는다. 제공 모델·프롬프트·허위 인용/과도한 원인 확정 사례의 평가는 AI 구현에서 별도로 통과해야 한다.
 
 분류 선택은 requested_at,analysis_id 내림차순의 검증 성공 selection 목적 응답을 기준으로 한다. 사용자 분류 수정은 별도 feedback이며 AI 원본 classification을 바꾸지 않는다. feedback append는 서버 시각·대상 analysis_id·수정 전후를 남긴다. note는 빈 메모를, classification_override는 유효한 완료 AI 참조 없는 변경을 거부한다.
 
@@ -145,10 +153,10 @@ P1 모듈 비교는 2~6개의 `(job_id,recipe,process_type)` 공정군이다. �
 | 409 | SOURCE_CHANGED, RESULT_DIRECTORY_CHANGE_REQUIRES_MIGRATION | 원문 변경 또는 결과 저장 위치 변경에 별도 절차 필요 |
 | 410 | SOURCE_MISSING | 원문 유실. 저장된 파싱 결과는 계속 표시 |
 | 412 / 428 | EDIT_CONFLICT / IF_MATCH_REQUIRED | 최신 리소스를 읽고 편집 충돌 해결 |
-| 413 | EVIDENCE_TOO_LARGE, EXPORT_TOO_LARGE | 토큰/CSV 범위 한도 초과. 범위 축소 |
+| 413 | EVIDENCE_TOO_LARGE, EXPORT_TOO_LARGE, SOURCE_LINE_TOO_LARGE | 토큰/CSV/대상 원문 행 한도 초과. 범위 축소 또는 저장된 메시지 확인 |
 | 422 | VALIDATION_ERROR, UNSUPPORTED_PROFILE | 필수·형식·의미 오류. details의 필드 경로 표시 |
 | 500 | INTERNAL_ERROR | request_id로 진단. 스택·키·원문 전체를 사용자 응답에 넣지 않음 |
-| 503 / 504 | BUSY, AI_UNAVAILABLE / AI_TIMEOUT | 일시 장애. 서버가 retryable로 재시도 가능 여부 표시 |
+| 503 / 504 | BUSY, QUERY_BUDGET_EXCEEDED, AI_UNAVAILABLE / AI_TIMEOUT | 일시 장애/조회 예산 초과. 범위 축소 또는 서버가 retryable로 재시도 가능 여부 표시 |
 
 ErrorResponse는 오류 종류마다 다른 형태를 만들지 않는다. details는 `{field,reason}` 배열이다. 기존 리소스 안내는 field=`job_id` 또는 `analysis_id`, reason에 ID를 넣는다. 실패 응답 예시는 [EXAMPLES.json](EXAMPLES.json)을 따른다. 404/403/409는 선택 프로파일/기준 등 중첩 참조를 확인하는 API에도 적용된다.
 
@@ -185,11 +193,13 @@ result_directory의 초기 지정은 허용하지만 기존 결과가 있는 상
 | BE·AI 어휘 | stage, classification, 항목 키·반복 회차·경계 계산 버전은 API 제안. SQLite에 고정된 작업/AI/pairing enum은 유지하고 확장 시 SQL·정의서·API를 함께 수정한다. |
 | 승인일 | 현재 parsing_profile에는 승인 시각 컬럼이 없다. 검증 checked_at을 승인일로 바꾸어 표시하지 않는다. SC-11 승인일을 꼭 보여야 한다면 독립 승인 기록의 필요성을 먼저 협의한다. |
 | 프로파일 제안 시간 | 제한된 동기 제안을 먼저 정의했다. 실제 사내 LLM 지연이 길면 별도 비동기 요청 모델을 검토한다. 분석 작업 테이블에 끼워 넣지 않는다. |
-| IPC·CORS·프로세스 | main의 Python 기동·종료·세션 전달과 operationId별 preload bridge는 미구현이다. 로컬 API를 네트워크 서비스로 확대하지 않는다. |
+| IPC·CORS·프로세스 | [실행 계약](RUNTIME_CONTRACT.md)에 기동·종료·세션 전달·SQLite 쓰기 규칙을 보완했다. 구현·Windows 패키지 통합 검증은 남아 있다. |
+| 대용량 파일 | 현재 DATA는 파일 전체 바이트와 해당 파일 이벤트 목록을 메모리에 만든다. 파일별 배치 저장만으로 최대 메모리가 일정해지지 않는다. worker 수·최대 단일 파일·RSS 실측 후 스트림 전달 여부를 결정한다. |
+| 결과 화면 집계 | 5개 요약 타일·웨이퍼 상태 우선순위·확인함/관련 없음 feedback의 표시 어휘는 FE 2·BE 2 합의가 필요하다. pairing_status나 AI 4분류를 화면 상태로 그대로 쓰지 않는다. |
 | 현재 실제 코드 | parsing/catalog/validator/sampling 및 SQLite DDL, 폴더 선택 IPC와 mock 기반 로그 선택 화면이 존재한다. FastAPI 앱·작업 실행기·Repository·정상 기준/AI 응답 어댑터는 후속 구현이다. |
 
 구현 순서는 로컬 서버·Settings/카탈로그 → 프로파일 검증·작업 저장 → 실행 복원·타임라인/원문 → 사건/AI → 정상 기준 → P1 화면 순으로 제안한다. 각 파트는 [ENDPOINTS.md](ENDPOINTS.md)의 담당과 실제 저장 제약을 기준으로 구현 이슈를 나눈다. 이 문서만으로 운영 성능·사내 LLM 인용 정확도·Windows 패키지 통합이 검증됐다고 간주하지 않는다.
 
 ## 11. 문서 검증 결과
 
-2026-10-26 `python scripts/check_api_contract.py`로 OpenAPI 3.1 구조·39개 operationId·전체 내부 참조, DATA 모델 7개와 중첩 스키마, SQLite 작업/AI/pairing/purpose enum을 대조했다. 성공 예시 33개·거부 예시 17개·본문 예시 2개와 중첩 DATA 모델 검증, 생성된 상세 목록·로컬 문서 링크를 확인했다. 날짜 실재성·권한·기준/작업 참조·파일 변경·AI 인용 등 서비스의 의미 검사는 후속 구현과 통합 테스트가 필요하다. 실제 HTTP 서버·사용자 DB·설비 로그를 사용하지 않았다.
+2026-10-26 `python scripts/check_api_contract.py`로 OpenAPI 3.1 구조·40개 operationId·전체 내부 참조, DATA 모델 7개와 중첩 스키마, SQLite 작업/AI/pairing/purpose enum을 대조했다. 성공 예시 35개·거부 예시 24개·본문 예시 2개와 중첩 DATA 모델 검증, 생성된 상세 목록·로컬 문서 링크를 확인했다. 예시의 날짜·직접 범위·중복 PM/학습 실행/항목·문장 인용 해소도 검사한다. 실제 권한·DB 참조·파일 변경·AI 내용의 의미 검사는 후속 서비스와 통합 테스트가 필요하다. [개발 검토](DEVELOPMENT_REVIEW.md)에 실제 DDL을 이용한 합성 DB 실험과 남은 출시 조건을 기록했다. 사용자 DB·설비 로그·실제 HTTP 서버를 사용하지 않았다.
