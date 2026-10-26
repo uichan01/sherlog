@@ -271,6 +271,31 @@ def test_rule_shadowed_by_an_earlier_general_rule_is_flagged(tmp_path):
     assert not any(r.review for r in types["submodule"].rules)
 
 
+@pytest.mark.parametrize("regex, flagged", [
+    (r"^ERROR : .+$", True),
+    (r"^ERROR : (?P<error>.+)$", False),  # 이름 있는 그룹은 일부러 둔 필드다(기본 프로파일의 process_error)
+])
+def test_rule_that_lumps_different_sentences_is_flagged(tmp_path, regex, flagged):
+    # 모든 줄이 통과해 "모두 읽음"인데 오류 종류를 가를 수 없다. LLM 실험에서 Proxifier 오류 5종을 `<*> error : <*>` 하나로 묶었다
+    def lumped(types):
+        types["submodule"]["rules"] = [
+            {"id": "error", "regex": regex, "template": "ERROR : <*>", "event_type": "error", "level": "ERROR"},
+            {"id": "mode", "regex": r"^valve mode \w+$", "template": "valve mode <*>", "event_type": "info"},
+        ]
+
+    path = tmp_path / "Submodule98_18.log"
+    lines = [b"ERROR : Sensor Read Error on chamber", b"ERROR : WaitSeconds timed out after 30 sec",
+             b"ERROR : Sensor Read Error on chamber", b"valve mode ON", b"valve mode OFF"]  # 한 단어 값의 열거는 일부러 둔 변수일 수 있다
+    path.write_bytes(b"".join(HEAD + line + b"\r\n" for line in lines))
+    _, types = report_of([submodule_job(path)], edited(lumped))
+    t = types["submodule"]
+    assert t.verdict == "all"  # 판정은 바꾸지 않는다
+    error, mode = rules_of(t)["error"], rules_of(t)["mode"]
+    assert error.review == (["broad_slot"] if flagged else [])
+    assert [e.line_no for e in error.examples] == ([1, 2] if flagged else [])  # 문장 모양마다 한 줄
+    assert mode.review == []
+
+
 def test_slow_rule_is_flagged_and_runaway_file_fails_alone(tmp_path):
     def slow_first(types):
         # (a+)+$는 a가 이어지다 b로 끝나는 줄에서 a 수에 따라 지수 시간이 걸린다(22개는 약 0.1초, 40개는 끝나지 않음)
