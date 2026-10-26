@@ -107,7 +107,8 @@ def payload():
         {"short": True, "title": "브랜치", "value": branch},
         {"short": True, "title": "소요 시간", "value": duration()},
         {"short": True, "title": "작업자",
-         "value": ", ".join(dict.fromkeys([f"{E('GITLAB_USER_NAME')} ({login})", *authors]))},
+         "value": ", ".join(dict.fromkeys([f"{E('GITLAB_USER_NAME')} ({login})",
+                                           *(a for a in authors if a != E("GITLAB_USER_NAME"))]))},
     ]
     if files:
         diff_url = f"{mr_url}/diffs" if mr_no else f"{project}/-/compare/{base}...{sha}"
