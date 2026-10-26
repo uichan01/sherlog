@@ -32,16 +32,20 @@ preview-deploy:
     name: preview
     url: https://k15b107.p.ssafy.io
 
-.notify:
+.notify:                                # Mattermost 카드 알림 — 형식은 .gitlab/ci_notify.py
   stage: .post
-  image: { name: curlimages/curl, entrypoint: [""] }
+  image: python:3.12-slim
   script:
-    - >
-      curl -sf -X POST -H "Content-Type: application/json"
-      -d "{\"text\":\"$MSG\"}" "$MM_WEBHOOK_URL"
+    - python .gitlab/ci_notify.py
 
-notify-failure:
+notify-success:                         # 성공은 dev만 (feat · MR 성공은 조용히)
+  extends: .notify
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
+      when: on_success
+  variables: { STATUS: success, PREVIEW_URL: "https://k15b107.p.ssafy.io" }
+
+notify-failure:                         # 실패는 어디서든 + 실행한 사람 멘션
   extends: .notify
   when: on_failure
-  variables:
-    MSG: "❌ 파이프라인 실패 @$GITLAB_USER_LOGIN · $CI_COMMIT_REF_NAME · $CI_PIPELINE_URL"
+  variables: { STATUS: failed }
