@@ -1,0 +1,1622 @@
+# SHERLOG API 상세 목록
+
+> API_CONTRACT.json에서 생성한 조회용 문서. 현재 모든 경로는 미구현 설계안이다.
+
+범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.
+
+## `getHealth` — 백엔드 준비 확인
+
+`GET /api/health`
+
+단계: P0 · 담당: BE 1 · 화면: 공통 · 요구사항: 실행 기반
+
+로컬 세션 핸드셰이크 후 호출. 아직 DB 초기화가 안 됐으면 503.
+
+성공: `200` Health. 오류: `401`, `403`, `422`, `500`, `503`.
+
+## `getSettings` — 설정 읽기
+
+`GET /api/settings`
+
+단계: P0 · 담당: BE 1 · 화면: SC-11 · 요구사항: FR-01, FR-03, FR-21
+
+설정 파일을 조회한다. 새로운 DB 테이블은 만들지 않는다.
+
+성공: `200` Settings. 오류: `401`, `403`, `422`, `500`.
+
+## `replaceSettings` — 설정 저장
+
+`PUT /api/settings`
+
+단계: P0 · 담당: BE 1 · 화면: SC-11 · 요구사항: FR-01, FR-03, FR-21
+
+전체 설정을 원자적으로 교체. 실행 중 작업의 스냅샷은 바꾸지 않는다. 마지막 PM 삭제·참조 불일치 409. result_directory 이동은 기존 데이터가 있으면 409로 중단.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| header | `If-Match` | string | 예 | GET 응답 ETag. 누락 428, 변경되었으면 412. DB 컬럼을 추가하지 않고 계산. |
+
+요청 JSON: `Settings` (아래 DTO 필드표 참조).
+
+성공: `200` Settings. 오류: `401`, `403`, `422`, `500`, `409`, `412`, `428`.
+
+## `checkModule` — 모듈 경로 접근 확인
+
+`POST /api/modules/check`
+
+단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
+
+현재 OS 권한으로 검사. 설정을 변경하지 않는다. 원격 자격증명을 API로 받지 않는다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `pm` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+
+성공: `200` AccessCheck. 오류: `401`, `403`, `422`, `500`, `503`, `404`.
+
+## `inferPathTemplate` — 선택 경로의 날짜 자리 확인
+
+`POST /api/modules/path-template`
+
+단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
+
+최초 pm은 미등록 이름도 허용. 선택 경로에서 target_date 후보를 찾는다. ambiguous이면 자동 저장하지 않고 선택을 요구한다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `pm` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+
+요청 JSON: `PathTemplateRequest` (아래 DTO 필드표 참조).
+
+성공: `200` PathTemplateResult. 오류: `401`, `403`, `422`, `500`, `409`, `404`.
+
+## `listLogDates` — 로그가 있는 날짜 조회
+
+`GET /api/modules/dates`
+
+단계: P0 · 담당: BE 1 · 화면: SC-01 · 요구사항: FR-02
+
+DATA list_dates. 디렉터리/이름만 조회. 월 범위 밖 날짜 제외. 분석 이력 표시만 DB 조인. 실패는 빈 배열로 숨기지 않는다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `pm` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+| query | `month` | string | 예 | YYYYMM. 실제 월도 검사. |
+| query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
+| query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+
+성공: `200` DateItemPage. 오류: `401`, `403`, `422`, `500`, `503`, `400`, `409`, `404`.
+
+## `listCatalogFiles` — 날짜별 파일 메타데이터 조회
+
+`GET /api/modules/files`
+
+단계: P0 · 담당: BE 1 · 화면: SC-01, SC-02 · 요구사항: FR-02, FR-04
+
+파일 내용 없이 메타데이터만 조회. 프로파일이 있으면 DATA list_files로 종류를 분류한다. 없으면 같은 날짜 경로의 파일을 메타데이터로 열거하고 log_type=null, is_process_file=false로 반환한다. 첫 사용에서 파일 수만으로 SC-02로 진행할 수 있다. 프로파일을 준 경우 draft/validated도 허용하되 작업에는 approved만 허용. total_files는 같은 열거 결과의 전체 건수이며 이후 페이지를 전부 전송하지 않아도 첫 화면 파일 수를 제공한다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `pm` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+| query | `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+| query | `profile_version` | string | 아니오 | 선택. 없으면 파일 종류 미분류 메타데이터 목록만 반환. |
+| query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
+| query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+
+성공: `200` LogFilePage. 오류: `401`, `403`, `422`, `500`, `503`, `400`, `409`, `404`.
+
+## `listProfiles` — 프로파일 목록
+
+`GET /api/profiles`
+
+단계: P0 · 담당: BE 1 · 화면: SC-02, SC-11 · 요구사항: FR-04
+
+승인 필터는 JSON status로 읽는다. 저장된 name/version 컬럼을 새로 만들지 않는다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `status` | string | 아니오 |  |
+| query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
+| query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+
+성공: `200` ProfileSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`.
+
+## `createProfile` — 수동 프로파일 초안 등록
+
+`POST /api/profiles`
+
+단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+
+profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인된 버전을 덮어쓰지 않는다.
+
+요청 JSON: `ProfileCreate` (아래 DTO 필드표 참조).
+
+성공: `201` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`.
+
+## `proposeProfile` — AI 프로파일 후보 생성
+
+`POST /api/profiles/proposals`
+
+단계: P0 · 담당: BE 1 + DATA + AI · 화면: SC-02a · 요구사항: FR-05
+
+사용자 명시 요청. Sequence/Submodule/Alarm 샘플 각각 1개 이상 검사. DATA sampling→사내 AI→DATA 검증 후 draft 새 버전 저장. 제한된 동기 호출, 120초 타임아웃이면 504. 실패한 후보를 승인으로 저장하지 않는다. 재제안도 새 version.
+
+요청 JSON: `ProfileProposalRequest` (아래 DTO 필드표 참조).
+
+성공: `201` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `503`, `504`.
+
+## `getProfile` — 프로파일 상세
+
+`GET /api/profiles/detail`
+
+단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+
+원본 ParsingProfile와 검증·생성 근거 조회. 키·원문 전체 제외.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `profile_version` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+
+성공: `200` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `404`.
+
+## `replaceProfileDraft` — 프로파일 초안 수정
+
+`PUT /api/profiles/draft`
+
+단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+
+approved이면 409. name/version/source 불변, 규칙 변경 시 상태 draft와 기존 validation 무효화를 함께 저장. 클라이언트가 validated/approved로 바꿀 수 없다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `profile_version` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+| header | `If-Match` | string | 예 | GET 응답 ETag. 누락 428, 변경되었으면 412. DB 컬럼을 추가하지 않고 계산. |
+
+요청 JSON: `ProfileDraftWrite` (아래 DTO 필드표 참조).
+
+성공: `200` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `412`, `428`, `404`.
+
+## `validateProfile` — 종류별 샘플 검증
+
+`POST /api/profiles/validate`
+
+단계: P0 · 담당: BE 1 + DATA · 화면: SC-02, SC-02a · 요구사항: FR-04, FR-05
+
+DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. approved는 검증 리포트를 반환만 하고 저장값은 동결. draft/validated는 해당 규칙 버전의 최신 리포트 기록. can_proceed만으로 사용자 승인을 대신하지 않음.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `profile_version` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+| header | `If-Match` | string | 예 | GET 응답 ETag. 누락 428, 변경되었으면 412. DB 컬럼을 추가하지 않고 계산. |
+
+요청 JSON: `ProfileValidationRequest` (아래 DTO 필드표 참조).
+
+성공: `200` ProfileValidation. 오류: `401`, `403`, `422`, `500`, `409`, `412`, `428`, `503`, `404`.
+
+## `approveProfile` — 검증한 프로파일 승인
+
+`POST /api/profiles/approve`
+
+단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+
+현재 draft 규칙과 일치하는 최신 검증이 can_proceed=true여야 한다. 경고 수락 포함 확인, validated→approved. 이미 approved인 동일 버전은 200으로 반환. 이후 수정은 새 버전.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `profile_version` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+| header | `If-Match` | string | 예 | GET 응답 ETag. 누락 428, 변경되었으면 412. DB 컬럼을 추가하지 않고 계산. |
+
+성공: `200` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `412`, `428`, `404`.
+
+## `listJobs` — 이 PC의 분석 이력
+
+`GET /api/jobs`
+
+단계: P0 · 담당: BE 1 · 화면: SC-00 · 요구사항: FR-20
+
+기본 mode=full. process_index는 mode를 지정해야 표시. created_at,job_id 내림차순. 기간은 target_date 기준.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `pm` | string | 아니오 |  |
+| query | `date_from` | string | 아니오 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+| query | `date_to` | string | 아니오 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+| query | `status` | string | 아니오 |  |
+| query | `mode` | string | 아니오 |  기본값: full |
+| query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
+| query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+
+성공: `200` JobListPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`.
+
+## `createJob` — 새 분석/공정 색인 작업 접수
+
+`POST /api/jobs`
+
+단계: P0 · 담당: BE 1 + DATA + BE 2 · 화면: SC-01, SC-03b, SC-04 · 요구사항: FR-02, FR-06, FR-19
+
+approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id 생성. mode별 독립 작업. 이전 실행 복사·동일 작업 재읽기·AI 자동 호출 없음. 정상 기준이 불일치하면 조용히 생략하지 않고 409.
+
+요청 JSON: `JobCreate` (아래 DTO 필드표 참조).
+
+성공: `202` JobProgress. 오류: `401`, `403`, `422`, `500`, `409`, `503`.
+
+요청 예시:
+
+```json
+{
+  "pm": "Module1",
+  "target_date": "20261014",
+  "profile_version": "dummy-etch-v4",
+  "mode": "full",
+  "baselines": [],
+  "allow_alarm_unavailable": true
+}
+```
+
+## `getJob` — 작업 진행 상태 (가벼운 폴링)
+
+`GET /api/jobs/{job_id}`
+
+단계: P0 · 담당: BE 1 · 화면: SC-00, SC-01, SC-04, SC-05, SC-08 · 요구사항: FR-02, FR-10, FR-11, FR-19, FR-20
+
+analysis_job와 log_file 메타데이터만 조회. parsed_event 집계·파일 재읽기·AI 호출 없음. 최소 1초 간격, terminal에서 폴링 종료. 무거운 결과는 /summary를 화면 진입 때 조회.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+
+성공: `200` JobProgress. 오류: `401`, `403`, `422`, `500`, `404`.
+
+## `deleteJob` — 분석 이력 삭제
+
+`DELETE /api/jobs/{job_id}`
+
+단계: P0 · 담당: BE 1 · 화면: SC-00, SC-11 · 요구사항: FR-20
+
+terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409. FK·JSON 참조 확인 후 전체 트랜잭션 삭제. 원본 파일은 삭제하지 않는다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+
+성공: `204` 본문 없음. 오류: `401`, `403`, `422`, `500`, `409`, `404`.
+
+## `cancelJob` — 분석 취소 요청
+
+`POST /api/jobs/{job_id}/cancel`
+
+단계: P0 · 담당: BE 1 · 화면: SC-04 · 요구사항: FR-19
+
+안전한 배치 경계에서 종료 후 cancelled·finished_at 저장. 응답 status가 아직 실행 중이면 1초 폴링. terminal이면 200으로 현 상태 반환. 취소 요청으로 완료 결과를 되돌리지 않음.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+
+성공: `202` JobProgress, `200` JobProgress. 오류: `401`, `403`, `422`, `500`, `404`.
+
+## `listJobFiles` — 파일 처리 상태·통계
+
+`GET /api/jobs/{job_id}/files`
+
+단계: P0 · 담당: BE 1 · 화면: SC-04 · 요구사항: FR-06, FR-19
+
+DATA stats 이름 유지. read_offset/line_count는 보존값이고 재개 커서가 아님. 루트 열거 실패는 Job.issues도 확인.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
+| query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+
+성공: `200` JobFilePage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`.
+
+## `listExecutions` — 공정·웨이퍼 실행 목록
+
+`GET /api/jobs/{job_id}/executions`
+
+단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a, SC-05 · 요구사항: FR-09, FR-10, FR-14
+
+wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 추정 생성하지 않음. 자식은 parent_execution_id 필터. 기본 process만 반환.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| query | `execution_type` | string | 아니오 |  기본값: process |
+| query | `parent_execution_id` | string | 아니오 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| query | `wafer_run_id` | string | 아니오 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| query | `recipe` | string | 아니오 |  |
+| query | `process_type` | string | 아니오 |  |
+| query | `pairing_status` | string | 아니오 |  |
+| query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
+| query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+
+성공: `200` ExecutionPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`.
+
+## `getExecution` — 실행 상세
+
+`GET /api/jobs/{job_id}/executions/{execution_id}`
+
+단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07 · 요구사항: FR-09, FR-10
+
+원문 속성과 시간은 조인/계산. children 전체를 무제한 중첩하지 않고 목록 API에서 조회. 원문 누락과 충돌은 attributes.state로 구분.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `execution_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+
+성공: `200` Execution. 오류: `401`, `403`, `422`, `500`, `404`.
+
+## `getTimeline` — 공정 하나의 통합 타임라인
+
+`GET /api/jobs/{job_id}/timeline`
+
+단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-07, FR-08
+
+비교 전용 시각 키,file_id,byte_offset,event_id 순서. ts 미상은 별도 구간. 동일 시각 표현을 같은 시각으로 비교. CSV는 JSON 커서를 사용하지 않고 해당 공정·필터의 전체를 최대 100000행까지 스트림; 초과 413.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| query | `execution_id` | string | 예 | process 실행 하나. 해당 공정의 자손·BE 확인 공유 근거 포함. |
+| query | `log_type` | string | 아니오 |  |
+| query | `submodule` | string | 아니오 |  |
+| query | `level` | Level | 아니오 |  |
+| query | `event_type` | EventType | 아니오 |  |
+| query | `start` | string | 아니오 | 포함 경계 |
+| query | `end` | string | 아니오 | 미포함 경계 |
+| query | `near_errors` | boolean | 아니오 | 통합 순서에서 오류/알람 앞뒤 15개 이벤트 합집합. 기본값: False |
+| query | `anchor_event_id` | string | 아니오 | 커서와 함께 사용 불가. 해당 이벤트를 포함한 페이지로 이동. |
+| query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
+| query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+
+성공: `200` Timeline. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `413`, `404`, `503`.
+
+## `getTimelineOverview` — 미니맵 데이터
+
+`GET /api/jobs/{job_id}/timeline/overview`
+
+단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-08
+
+같은 타임라인 필터에서 최대 120개 등폭 구간으로 집계. 필터 변경 때 갱신. 빈 구간도 반환. 알람·오류를 색과 수치로 구분.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| query | `execution_id` | string | 예 | process 실행 하나. 해당 공정의 자손·BE 확인 공유 근거 포함. |
+| query | `log_type` | string | 아니오 |  |
+| query | `submodule` | string | 아니오 |  |
+| query | `level` | Level | 아니오 |  |
+| query | `event_type` | EventType | 아니오 |  |
+| query | `start` | string | 아니오 | 포함 경계 |
+| query | `end` | string | 아니오 | 미포함 경계 |
+| query | `near_errors` | boolean | 아니오 | 통합 순서에서 오류/알람 앞뒤 15개 이벤트 합집합. 기본값: False |
+
+성공: `200` TimelineOverview. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
+
+## `getEvent` — 이벤트와 연결 관계
+
+`GET /api/jobs/{job_id}/event`
+
+단계: P0 · 담당: BE 1 · 화면: SC-06, SC-07 · 요구사항: FR-07, FR-08
+
+event_id에 /와 :가 있어 경로 조각 대신 URL 인코딩 쿼리로 받는다. DATA DTO에 BE 필드를 넣지 않고 record.event에 원형 재구성.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| query | `event_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+
+성공: `200` EventDetail. 오류: `401`, `403`, `422`, `500`, `404`.
+
+## `getSource` — 근거 원문 앞뒤 조회
+
+`GET /api/jobs/{job_id}/source`
+
+단계: P0 · 담당: BE 1 · 화면: SC-06, SC-07 · 요구사항: FR-08
+
+등록한 루트+저장 상대 경로+byte_offset로만 연다. before/after 최대 15. 저장 시점 size_bytes 밖은 읽지 않아 미완성 줄을 나중 내용으로 바꾸지 않는다. 파일 없음 410, 감소/동일 크기 mtime 변경 409, 권한 없음 403. 앞뒤 문맥은 최대 1MiB 안의 완전한 행만 반환하고 생략 방향을 알린다. 대상 행이 64KiB를 초과하면 413. 파일 앞부분 전체를 읽어 앞 15행을 찾지 않는다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| query | `event_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| query | `before` | integer | 아니오 |  기본값: 15 |
+| query | `after` | integer | 아니오 |  기본값: 15 |
+
+성공: `200` SourceExcerpt. 오류: `401`, `403`, `422`, `500`, `409`, `410`, `404`, `413`.
+
+## `listIncidents` — 탐지 후보 목록
+
+`GET /api/jobs/{job_id}/incidents`
+
+단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07, SC-08 · 요구사항: FR-11
+
+AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최종 분류를 정상으로 해석하지 않음. latest completed 검증 성공 selection 응답만 최종 분류에 사용.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| query | `execution_id` | string | 아니오 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| query | `candidate_type` | string | 아니오 |  |
+| query | `classification` | string | 아니오 | API 제안 코드: 핵심 오류 / 특이사항 / 관련 알람 / 참고 알람. AI와 BE 합의 대상. |
+| query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
+| query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+
+성공: `200` IncidentSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`.
+
+## `getIncident` — 후보와 근거 상세
+
+`GET /api/jobs/{job_id}/incidents/{incident_id}`
+
+단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07, SC-08 · 요구사항: FR-11, FR-12
+
+같은 작업의 실제 근거 최소 1개. 정상 비교의 다른 작업 인용은 baseline→포함 표본 경로로 별도 검증.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `incident_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+
+성공: `200` IncidentDetail. 오류: `401`, `403`, `422`, `500`, `404`.
+
+## `appendFeedback` — 사용자 판단 추가
+
+`POST /api/jobs/{job_id}/incidents/{incident_id}/feedback`
+
+단계: P1 · 담당: BE 1 · 화면: SC-07 · 요구사항: FR-13
+
+feedback_json에 서버 작성시각과 함께 append. note는 내용 필수. classification_override는 검증 완료 analysis_id와 classification 필수. AI 원본과 후보·과거 이력은 수정하지 않음.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `incident_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+
+요청 JSON: `FeedbackRequest` (아래 DTO 필드표 참조).
+
+성공: `201` Feedback. 오류: `401`, `403`, `422`, `500`, `409`, `404`.
+
+## `listAnalyses` — AI 요청 이력
+
+`GET /api/jobs/{job_id}/incidents/{incident_id}/analyses`
+
+단계: P0 · 담당: BE 1 · 화면: SC-07, SC-08 · 요구사항: FR-12
+
+requested_at,analysis_id 내림차순. 요청 전은 빈 배열. 최신 실패로 과거 검증 성공을 지우지 않음.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `incident_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
+| query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+
+성공: `200` AnalysisSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`.
+
+## `createAnalysis` — 사용자 요청형 AI 해석 접수
+
+`POST /api/jobs/{job_id}/incidents/{incident_id}/analyses`
+
+단계: P0 · 담당: BE 1 + AI · 화면: SC-07, SC-08 · 요구사항: FR-12
+
+terminal full 결과와 실제 사건 근거가 필요. AI 비활성 409. 같은 사건·purpose 실행 중 요청은 새 행을 만들지 않고 409+기존 analysis_id. 재요약은 새 ID. 입력+예약 출력 <=30000 토큰 검사. 모델·프롬프트는 서버 설정, 키는 API에 노출하지 않음.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `incident_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+
+요청 JSON: `AnalysisCreate` (아래 DTO 필드표 참조).
+
+성공: `202` Analysis. 오류: `401`, `403`, `422`, `500`, `409`, `413`, `503`, `404`.
+
+## `getAnalysis` — AI 요청 상태·검증된 응답
+
+`GET /api/jobs/{job_id}/analyses/{analysis_id}`
+
+단계: P0 · 담당: BE 1 · 화면: SC-07, SC-08 · 요구사항: FR-12
+
+running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API response=null. completed라도 purpose=explanation이면 분류 완료를 뜻하지 않음.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `analysis_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+
+성공: `200` Analysis. 오류: `401`, `403`, `422`, `500`, `404`.
+
+## `cancelAnalysis` — AI 요청 취소
+
+`POST /api/jobs/{job_id}/analyses/{analysis_id}/cancel`
+
+단계: P0 · 담당: BE 1 · 화면: SC-07 · 요구사항: FR-12
+
+협조 취소. terminal은 현 상태 200. queued/running이면 접수 202, 종료 때 cancelled. 완료 작업의 코드 결과는 바꾸지 않음.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `analysis_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+
+성공: `202` Analysis, `200` Analysis. 오류: `401`, `403`, `422`, `500`, `404`.
+
+## `listBaselines` — 호환 정상 기준 목록
+
+`GET /api/normal-baselines`
+
+단계: P0 · 담당: BE 1 · 화면: SC-03, SC-09, SC-11 · 요구사항: FR-14, FR-15
+
+같은 PM·recipe·process_type·profile_version으로 조회. 다른 버전 프로파일 기준 자동 적용 금지.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `pm` | string | 아니오 |  |
+| query | `recipe` | string | 아니오 |  |
+| query | `process_type` | string | 아니오 |  |
+| query | `profile_version` | string | 아니오 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
+| query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+
+성공: `200` BaselineSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`.
+
+## `createBaseline` — 정상 기준 새 버전 저장
+
+`POST /api/normal-baselines`
+
+단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
+
+표본·범위 다시 검증 후 통계와 baseline_execution 원자 저장. 클라이언트 계산 통계는 받지 않음. version은 PM·recipe·process_type 범위에서 서버가 배정. 기존 버전 수정 API 없음.
+
+요청 JSON: `BaselineCreate` (아래 DTO 필드표 참조).
+
+성공: `201` Baseline. 오류: `401`, `403`, `422`, `500`, `409`.
+
+## `previewBaseline` — 정상 범위 미리 계산
+
+`POST /api/normal-baselines/preview`
+
+단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
+
+completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목별 유효값 검사. 단위 충돌·범위 오류는 422, 범위 불일치는 409. 저장하지 않음.
+
+요청 JSON: `BaselineCreate` (아래 DTO 필드표 참조).
+
+성공: `200` BaselinePreview. 오류: `401`, `403`, `422`, `500`, `409`.
+
+## `getBaseline` — 정상 기준과 표본 조회
+
+`GET /api/normal-baselines/{baseline_id}`
+
+단계: P0 · 담당: BE 1 · 화면: SC-03a, SC-09 · 요구사항: FR-14, FR-15
+
+불변 기준·포함/제외 이유·항목별 실제 sample_refs 조회.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `baseline_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+
+성공: `200` Baseline. 오류: `401`, `403`, `422`, `500`, `404`.
+
+## `compareBaseline` — 정상 기준 대비 히트맵
+
+`POST /api/normal-baselines/{baseline_id}/compare`
+
+단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-09 · 요구사항: FR-16
+
+최대 200개 완료 process 참조. 호환성 일괄 검증. σ=0·미대응·단위 불일치는 null+reason. 나누기 0을 0%로 만들지 않음.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `baseline_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+
+요청 JSON: `BaselineCompareRequest` (아래 DTO 필드표 참조).
+
+성공: `200` BaselineComparison. 오류: `401`, `403`, `422`, `500`, `409`, `404`.
+
+## `compareModules` — 같은 레시피의 공정군 비교
+
+`POST /api/comparisons/modules`
+
+단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-10 · 요구사항: FR-17
+
+2~6개의 job+recipe+process_type 그룹. 날짜는 작업을 찾는 입구이며 비교는 완료 process별 Step 수행 시간의 평균. 웨이퍼 1:1 매칭·파라미터·패치 비교 아님. 표준편차·기준 0과 결측 처리 API_SPEC 참조.
+
+요청 JSON: `ModuleComparisonRequest` (아래 DTO 필드표 참조).
+
+성공: `200` ModuleComparison. 오류: `401`, `403`, `422`, `500`, `409`.
+
+## `getJobSummary` — 완료/실패/취소 결과 요약
+
+`GET /api/jobs/{job_id}/summary`
+
+단계: P0 · 담당: BE 1 · 화면: SC-00, SC-01, SC-04, SC-05, SC-08 · 요구사항: FR-02, FR-10, FR-11, FR-19, FR-20
+
+terminal 작업의 파일 품질·레시피·실행/사건 수·1분 알람 집계. 진행 중이면 409. 화면 진입 때 조회하고 1초 폴링에 사용하지 않는다. 동결된 코드 결과 집계는 작업별 제한된 메모리 캐시로 재사용 가능. AI/피드백 후속 기록과 분리한다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+
+성공: `200` JobSummary. 오류: `401`, `403`, `422`, `500`, `404`, `409`, `503`.
+
+## DTO 필드
+
+JSON 객체의 미지정 키는 기본적으로 거부한다. `additionalProperties`를 허용한 metrics/검증/생성 정보만 확장된다.
+DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마가 표현하지 못하는 모델 검증·참조 제약은 API_SPEC.md와 DATA 코드를 함께 따른다.
+
+### `Param`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `name` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `value` | number / string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unit` | string / null | 아니오 |  기본값: null |
+| `kind` | string | 아니오 |  기본값: "unknown" |
+
+### `ParsedEvent`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `byte_offset` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `pm` | string / null | 아니오 |  기본값: null |
+| `log_type` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `ts` | string / null | 아니오 |  기본값: null |
+| `submodule` | string / null | 아니오 |  기본값: null |
+| `function` | string / null | 아니오 |  기본값: null |
+| `args` | string[] | 아니오 |  기본값: [] |
+| `status` | string / null | 아니오 |  기본값: null |
+| `event_type` | EventType / null | 아니오 |  기본값: null |
+| `process_type` | ProcessType / null | 아니오 |  기본값: null |
+| `level` | Level / null | 아니오 |  기본값: null |
+| `level_source` | LevelSource / null | 아니오 |  기본값: null |
+| `message` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `params` | Param[] | 아니오 |  기본값: [] |
+| `attrs` | object | 아니오 |  기본값: {} |
+| `parse_status` | ParseStatus | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unparsed_reason` | string / null | 아니오 |  기본값: null |
+| `profile_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `LogFile`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `date` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `hour` | integer / null | 아니오 |  기본값: null |
+| `log_type` | string / null | 아니오 |  기본값: null |
+| `is_process_file` | boolean | 아니오 |  기본값: false |
+| `size` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `mtime` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `DaySummary`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `date` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `file_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `first_ts` | string / null | 아니오 |  기본값: null |
+| `last_ts` | string / null | 아니오 |  기본값: null |
+| `recipes` | string[] | 아니오 |  기본값: [] |
+
+### `FileState`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `pm` | string / null | 아니오 |  기본값: null |
+| `log_type` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `date` | string / null | 아니오 |  기본값: null |
+| `hour` | integer / null | 아니오 |  기본값: null |
+| `size` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `mtime` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `read_offset` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `line_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `profile_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ParseStats`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `ok` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `partial` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unparsed` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unparsed_reasons` | object | 아니오 |  기본값: {} |
+| `rule_hits` | object | 아니오 |  기본값: {} |
+| `elapsed_ms` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `HeaderRule`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `regex` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `ts_format` | string / null | 아니오 |  기본값: null |
+
+### `LogTypeProfile`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `log_type` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `file_patterns` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_file_patterns` | string[] | 아니오 |  기본값: [] |
+| `encodings` | string[] | 아니오 |  기본값: ["utf-8", "cp949"] |
+| `header` | HeaderRule | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `rules` | MessageRule[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `level_group` | string / null | 아니오 |  기본값: null |
+| `level_map` | object | 아니오 |  기본값: {} |
+| `level_default` | Level | 아니오 |  기본값: "INFO" |
+| `continuation` | boolean | 아니오 |  기본값: false |
+| `process_type_map` | object | 아니오 |  기본값: {} |
+
+### `MessageRule`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `regex` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `template` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_type` | EventType | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `level` | Level / null | 아니오 |  기본값: null |
+| `param_name` | string / null | 아니오 |  기본값: null |
+
+### `ParsingProfile`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `name` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `status` | string | 예 |  값: draft, validated, approved |
+| `source` | string | 예 |  값: manual, llm |
+| `description` | string / null | 아니오 |  기본값: null |
+| `log_types` | LogTypeProfile[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `LineExample`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `message` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `LogTypeReport`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `log_type` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `files` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `failed_files` | object | 아니오 |  기본값: {} |
+| `total` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `passed` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `info` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `rate` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `verdict` | string | 예 |  값: all, partial, none |
+| `unmatched` | object | 아니오 |  기본값: {} |
+| `unmatched_examples` | object | 아니오 |  기본값: {} |
+| `event_counts` | object | 아니오 |  기본값: {} |
+| `alarm_unpaired` | object | 아니오 |  기본값: {} |
+| `rules` | RuleReport[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `RuleReport`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `rule_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_type` | EventType | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `hits` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `passed` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `problems` | object | 아니오 |  기본값: {} |
+| `near_miss` | integer | 아니오 |  기본값: 0 |
+| `shadowed_by` | object | 아니오 |  기본값: {} |
+| `total_ms` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `slowest_ms` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `review` | string[] | 아니오 |  기본값: [] |
+| `examples` | LineExample[] | 아니오 |  기본값: [] |
+
+### `ProfileReport`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `profile_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `max_lines` | integer / null | 아니오 |  기본값: null |
+| `can_proceed` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `log_types` | LogTypeReport[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ErrorResponse`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `error` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `Health`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `status` | string | 예 |  값: ok |
+
+### `RootConfig`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `path_template` | string | 예 | 날짜 자리 {날짜} 한 개를 포함한 절대 로컬/UNC 경로. 암호·계정 포함 금지. |
+| `source_type` | string | 예 | 루트 출처. API 제안 어휘. 값: REAL_MASKED, MENTOR_DUMMY, SYNTHETIC |
+| `masking_scope` | string | 예 | 가명 처리 범위. 알 수 없으면 unknown. 빈 문자열 금지. |
+
+### `ModuleConfig`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `pm` | string | 예 | DATA 대표 PM 이름. 별칭은 pm_aliases. |
+| `root` | RootConfig | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `default_profile_version` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `default_baselines` | string[] | 예 | 기본 정상 기준 ID. 서버가 PM·프로파일 범위를 검사. |
+
+### `Policy`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `missing_end_minutes` | number | 예 | End 누락 판단 문턱. 관측 범위 끝은 range_cut과 구분. |
+| `deviation_percent` | number | 예 | 시간 편차 표시 문턱. |
+| `ai_enabled` | boolean | 예 | 사용자 요청형 AI 허용 여부. |
+| `max_evidence_lines` | integer | 예 | AI에 넣을 최대 근거 줄 수. 토큰 한도도 별도로 검사. |
+| `rules_version` | string | 예 | BE가 지원하는 탐지 규칙 버전. |
+
+### `Settings`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `modules` | ModuleConfig[] | 예 | 첫 설치는 빈 배열 허용. 등록 후 마지막 PM 삭제 불가. |
+| `alarm_root` | RootConfig / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `pm_aliases` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `default_pm` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `defaults` | Policy | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `result_directory` | string | 예 | SQLite와 설정을 관리하는 로컬 결과 위치. 변경·데이터 이동은 API_SPEC 정책 참조. |
+| `retention_count` | integer | 예 | 자동 보관 목표 건수. 학습/설정 참조 작업은 삭제하지 않음. |
+| `remember_last_selection` | boolean | 예 | 성공적으로 생성한 full 작업의 선택을 기본 설정에 반영할지. |
+
+### `AccessCheck`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `state` | string | 예 |  값: available, denied, missing, error |
+| `checked_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
+| `message` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `PathTemplateRequest`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `selected_path` | string | 예 | Electron의 실제 선택 결과. 브라우저 MOCK 경로 거부. |
+| `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+
+### `PathTemplateResult`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `state` | string | 예 |  값: matched, ambiguous, not_found |
+| `candidates` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `DateItem`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+| `analyzed` | boolean | 예 | 이 PC의 완료 full 작업 존재 여부. 로그 유무와 다름. |
+
+### `Selection`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `pm` | string | 예 | settings에 등록한 대표 PM. |
+| `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+
+### `SampleSelection`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+| `files` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ProfileCreate`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `profile` | ParsingProfile & object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ProfileDraftWrite`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `profile` | ParsingProfile & object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ProfileProposalRequest`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `name` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `samples` | SampleSelection | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `instructions` | string | 아니오 | 재제안 보완 요청. 원문 전체나 키를 받지 않음. |
+
+### `ProfileRecord`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `profile` | ParsingProfile | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `validation` | ProfileValidation / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `generation` | object | 예 | generation_json의 모델·샘플 참조·제안 이유. 비밀 제외. |
+
+### `ProfileValidationRequest`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `selection` | Selection | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `allow_alarm_unavailable` | boolean | 예 | 알람만 읽을 수 없을 때 명시적 경고를 수락. 기본값: false |
+
+### `ProfileValidation`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `report` | ProfileReport | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `selection` | Selection | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `checked_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
+| `warnings` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `roots` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `files` | LogFile[] | 예 | 샘플 범위의 파일 크기·mtime. 승인 직전 변경 시 재검증. |
+| `allow_alarm_unavailable` | boolean | 예 | 검증 때 수락한 알람 미관측 경고. |
+
+### `BaselineChoice`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_type` | string | 예 |  값: PROC, POST |
+| `baseline_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `JobCreate`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `pm` | string | 예 | 대표 PM. settings 기준으로 권한 재확인. |
+| `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `mode` | string | 예 |  값: process_index, full |
+| `baselines` | BaselineChoice[] | 아니오 | 없는 항목 또는 null은 비교 안 함. process_index는 빈 배열. 기본값: [] |
+| `allow_alarm_unavailable` | boolean | 아니오 | full에서 알람 미관측 경고를 수락. 기본값: false |
+
+### `Issue`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `stage` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_root` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `code` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `message` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `JobConfig`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `mode` | string | 예 |  값: process_index, full |
+| `roots` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `pm_aliases` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `baselines` | BaselineChoice[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `policy` | Policy | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `observation_start` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `observation_end` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `allow_alarm_unavailable` | boolean | 예 | 요청 시 명시적으로 선택한 값. |
+
+### `ParseTotals`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `ok` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `partial` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unparsed` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `Coverage`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `state` | string | 예 |  값: observed, partial, no_files, unavailable, out_of_scope |
+| `stats` | ParseTotals / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `issues` | Issue[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `Job`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+| `status` | string | 예 |  값: queued, parsing, analyzing, completed, failed, cancelled |
+| `stage` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `progress` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `config` | JobConfig | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `issues` | Issue[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `created_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
+| `started_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `finished_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `AlarmBin`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `start` | string | 예 | 로그 현지 시각 원형. 시간대·Z를 붙이지 않음. |
+| `end` | string | 예 | 로그 현지 시각 원형. 시간대·Z를 붙이지 않음. |
+| `count` | integer | 예 | 실제 alarm_act 이벤트 수. 사건 수 아님. |
+
+### `JobSummary`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job` | Job | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `day` | DaySummary | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `coverage` | Coverage[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `execution_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `incident_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `alarm_histogram` | AlarmBin[] | 예 | 1분 구간. 미관측은 빈 값과 coverage로 구별. |
+| `results_available` | boolean | 예 | 완료 full 결과 또는 일부 실패 후 저장 결과가 있는지. |
+
+### `JobFile`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `file_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `log_type` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `size_bytes` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `mtime` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `read_offset` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `line_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `state` | string | 예 |  값: pending, parsed, failed, cancelled |
+| `stats` | ParseStats / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `error` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `AttributeValue`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `state` | string | 예 |  값: confirmed, missing, conflict |
+| `value` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `candidates` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `Duration`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `value_ms` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `method` | string | 예 |  값: run_end, boundary_only, unavailable |
+| `reason` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `Execution`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `execution_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `parent_execution_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `execution_type` | string | 예 |  값: process, step, function, subfunction |
+| `ordinal` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `step_no` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `wafer_run_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `start_event_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `end_event_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `pairing_status` | string | 예 |  값: paired, missing_end, orphan_end, duplicate_run, range_cut, boundary_only |
+| `baseline_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `name` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_type` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `start_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `end_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `end_status` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `attributes` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `duration` | Duration | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `metrics` | object | 예 | metrics_json 판단·경계·metadata_refs. 파생 원문 속성 저장 금지. |
+
+### `EventRecord`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `execution_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `file_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `event` | ParsedEvent | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `EventLink`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `from_event_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `to_event_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `link_type` | string | 예 |  값: duplicate, call, alarm_lifecycle, context |
+| `certainty` | string | 예 |  값: confirmed, inferred |
+| `reason` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `EventDetail`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `record` | EventRecord | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `links` | EventLink[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `SourceLine`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `text` | string | 예 | 저장 크기 안의 원문. 미완성 줄을 이후 기록으로 연장하지 않음. |
+| `is_target` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `SourceExcerpt`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `event_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `state` | string | 예 |  값: unchanged, appended |
+| `lines` | SourceLine[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `truncated_before` | boolean | 예 | 요청한 앞쪽 문맥이 바이트 한도로 줄었는지. |
+| `truncated_after` | boolean | 예 | 요청한 뒤쪽 문맥이 바이트 한도로 줄었는지. |
+
+### `Evidence`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `role` | string | 예 |  값: trigger, related, preceding, boundary, comparison |
+| `record` | EventRecord | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `FeedbackRequest`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `action` | string | 예 |  값: confirmed, irrelevant, note, classification_override |
+| `note` | string | 아니오 | note이면 필수·비어 있으면 거부. |
+| `analysis_id` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `classification` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `Feedback`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `action` | string | 예 |  값: confirmed, irrelevant, note, classification_override |
+| `note` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `analysis_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `created_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
+
+### `Incident`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `incident_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `execution_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `candidate_type` | string | 예 |  값: alarm, error, structure, duration, parameter |
+| `title` | string | 예 | 후보 유형과 trigger의 message에서 파생. |
+| `start_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `end_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `metrics` | object | 예 | 코드 탐지 근거. 코드의 4분류를 새로 생성·저장하지 않음. |
+| `classification` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `classification_analysis_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `feedback` | Feedback[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `IncidentDetail`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `incident` | Incident | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `evidence` | Evidence[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `latest_analysis_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `AnalysisCreate`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `purpose` | string | 예 |  값: selection, explanation, selection_and_explanation |
+
+### `Citation`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `event_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `AnalysisResponse`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `classification` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `selection_reason` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `observed_facts` | CitedText[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `suspected_points` | CitedText[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `evidence` | Citation[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `limitations` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `next_checks` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `usage` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `selection_evidence_refs` | EvidenceRef[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `Analysis`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `analysis_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `incident_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `purpose` | string | 예 |  값: selection, explanation, selection_and_explanation |
+| `status` | string | 예 |  값: queued, running, completed, failed, cancelled |
+| `model` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `prompt_version` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `response` | AnalysisResponse / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `validation` | object | 예 | validation_json 스키마·인용·수치 검증 결과. 내부 프롬프트·키 제외. |
+| `error_message` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `requested_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
+| `finished_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ExecutionRef`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `execution_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+
+### `TrainingSample`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `execution_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `included` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `reason` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `RangePolicy`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `mode` | string | 예 |  값: min_max, mean_3sigma, percent, manual |
+| `percent` | number | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `lower` | number | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `upper` | number | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselineItemRequest`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `key` | string | 예 | 예: step:2:etch. 원문 Step 번호·이름. |
+| `occurrence` | integer | 예 | 동일 항목의 반복 회차. ordinal과 구분. |
+| `kind` | string | 예 |  값: duration, parameter |
+| `unit` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `range` | RangePolicy | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselineCreate`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_type` | string | 예 |  값: PROC, POST |
+| `samples` | TrainingSample[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `items` | BaselineItemRequest[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselineItem`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `key` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `occurrence` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `kind` | string | 예 |  값: duration, parameter |
+| `unit` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `sample_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `mean` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `stddev` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `min` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `max` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `lower` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `upper` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `sample_refs` | Citation[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `range` | RangePolicy | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselinePreview`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_type` | string | 예 |  값: PROC, POST |
+| `items` | BaselineItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `samples` | TrainingSample[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `warnings` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `Baseline`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `baseline_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_type` | string | 예 |  값: PROC, POST |
+| `items` | BaselineItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `samples` | TrainingSample[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `rules_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselineCompareRequest`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `executions` | ExecutionRef[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselineCell`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `execution` | ExecutionRef | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `key` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `occurrence` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `value` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `sigma` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `reason` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselineComparison`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `baseline_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `cells` | BaselineCell[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `warnings` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ModuleComparisonRequest`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `groups` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `reference` | string | 예 |  값: median, first |
+
+### `ModuleCell`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `group_index` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `key` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `occurrence` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `sample_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `mean_ms` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `reference_ms` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `delta_ms` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `delta_percent` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `band` | string | 예 |  값: none, orange, red, unavailable |
+| `reason` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ModuleComparison`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `groups` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `reference` | string | 예 |  값: median, first |
+| `cells` | ModuleCell[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `top_items` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `PageInfo`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `next_cursor` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `previous_cursor` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `provisional` | boolean | 예 | 진행 중 결과의 첫 페이지 한정 잠정값인지. |
+
+### `DateItemPage`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `items` | DateItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `LogFilePage`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `items` | LogFile[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `total_files` | integer | 예 | 같은 열거 스냅샷의 전체 파일 수. 첫 화면에서 모든 페이지를 받지 않아도 됨. |
+
+### `JobFilePage`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `items` | JobFile[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ExecutionPage`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `items` | Execution[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TimelineBin`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `start` | string | 예 | 로그 현지 시각 원형. 시간대·Z를 붙이지 않음. |
+| `end` | string | 예 | 로그 현지 시각 원형. 시간대·Z를 붙이지 않음. |
+| `events` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `errors` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `alarms` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `Timeline`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `items` | EventRecord[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `untimed_count` | integer | 예 | 시각 미상 이벤트는 말미에 별도 구분 표시. |
+| `previous_error_event_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `next_error_event_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TimelineOverview`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `bins` | TimelineBin[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `untimed_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `JobListItem`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+| `status` | string | 예 |  값: queued, parsing, analyzing, completed, failed, cancelled |
+| `stage` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `progress` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `created_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
+| `started_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `finished_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `mode` | string | 예 |  값: process_index, full |
+
+### `JobProgress`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+| `status` | string | 예 |  값: queued, parsing, analyzing, completed, failed, cancelled |
+| `stage` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `progress` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `created_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
+| `started_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `finished_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `mode` | string | 예 |  값: process_index, full |
+| `files_done` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `files_total` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `lines_read` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `has_issues` | boolean | 예 | 루트/단계/파일 경고 존재. 상세는 summary/files 조회. |
+
+### `ProfileSummary`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `profile_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `name` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `status` | string | 예 |  값: draft, validated, approved |
+| `source` | string | 예 |  값: manual, llm |
+| `log_types` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `can_proceed` | boolean / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselineSummary`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `baseline_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_type` | string | 예 |  값: PROC, POST |
+| `item_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `included_samples` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `IncidentSummary`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `incident_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `execution_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `candidate_type` | string | 예 |  값: alarm, error, structure, duration, parameter |
+| `title` | string | 예 | 후보 유형과 trigger의 message에서 파생. |
+| `start_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `end_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `classification` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `classification_analysis_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `AnalysisSummary`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `analysis_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `incident_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `purpose` | string | 예 |  값: selection, explanation, selection_and_explanation |
+| `status` | string | 예 |  값: queued, running, completed, failed, cancelled |
+| `error_message` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `requested_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
+| `finished_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `usage` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `JobListPage`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `items` | JobListItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ProfileSummaryPage`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `items` | ProfileSummary[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselineSummaryPage`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `items` | BaselineSummary[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `IncidentSummaryPage`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `items` | IncidentSummary[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `AnalysisSummaryPage`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `items` | AnalysisSummary[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `EvidenceRef`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `CitedText`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `text` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `evidence_refs` | EvidenceRef[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |

@@ -32,6 +32,8 @@
 
 backend의 `catalog.list_dates/list_files/index_day/summarize_day`와 `DaySummary`를 확인했지만 화면에서 호출할 FastAPI route는 없다. HTTP endpoint를 임의 정의하거나 Python 함수를 직접 호출하지 않았다. 날짜 선택은 그날 시작한 공정 기준이며, 자정을 넘는 종료를 포함한다. 해당 경계 계산은 실제 연동 시 DATA/BE가 처리해야 한다. UI는 요약의 현지 시각을 UTC로 변환하거나 날짜에서 잘라내지 않는다.
 
+2026-10-26에 [API 명세](api/README.md)를 작성했다. 실제 전송은 새 명세의 `pm`, `target_date`, `/modules/dates`, `/modules/files`, `process_index` 작업 계약을 따른다. FE 내부 moduleId/resolvedPath를 분석 요청에 그대로 보내지 않는다. 명세도 구현 예정 상태이며 현재 사용 가능한 HTTP 경로를 뜻하지 않는다. 기존 어댑터와의 필드·월·시각 매핑은 [API 설계](api/API_SPEC.md)의 로그 선택 절을 참고한다.
+
 ## 구조와 FE 내부 전달 계약 v1
 
 ```text

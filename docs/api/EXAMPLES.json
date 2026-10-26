@@ -1,0 +1,2584 @@
+{
+  "description": "실제 HTTP 실행 결과가 아닌 계약 검증용 예시. 경로·ID·모델은 데모이며 학습 작업은 완료된 별도 작업이라고 가정한다.",
+  "valid": [
+    {
+      "name": "설정 조회",
+      "operation_id": "getSettings",
+      "part": "response",
+      "body": {
+        "modules": [
+          {
+            "pm": "Module1",
+            "root": {
+              "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "dummy"
+            },
+            "default_profile_version": "dummy-etch-v4",
+            "default_baselines": []
+          }
+        ],
+        "alarm_root": {
+          "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+          "source_type": "MENTOR_DUMMY",
+          "masking_scope": "dummy"
+        },
+        "pm_aliases": {},
+        "default_pm": "Module1",
+        "defaults": {
+          "missing_end_minutes": 10,
+          "deviation_percent": 5,
+          "ai_enabled": true,
+          "max_evidence_lines": 100,
+          "rules_version": "rules-demo-v1"
+        },
+        "result_directory": "D:\\SHERLOG_DEMO\\Results",
+        "retention_count": 20,
+        "remember_last_selection": true
+      },
+      "status": "200"
+    },
+    {
+      "name": "설정 전체 저장: If-Match 필요",
+      "operation_id": "replaceSettings",
+      "part": "request",
+      "body": {
+        "modules": [
+          {
+            "pm": "Module1",
+            "root": {
+              "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "dummy"
+            },
+            "default_profile_version": "dummy-etch-v4",
+            "default_baselines": []
+          }
+        ],
+        "alarm_root": {
+          "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+          "source_type": "MENTOR_DUMMY",
+          "masking_scope": "dummy"
+        },
+        "pm_aliases": {},
+        "default_pm": "Module1",
+        "defaults": {
+          "missing_end_minutes": 10,
+          "deviation_percent": 5,
+          "ai_enabled": true,
+          "max_evidence_lines": 100,
+          "rules_version": "rules-demo-v1"
+        },
+        "result_directory": "D:\\SHERLOG_DEMO\\Results",
+        "retention_count": 20,
+        "remember_last_selection": true
+      }
+    },
+    {
+      "name": "접근 거부도 구체적인 상태로 반환",
+      "operation_id": "checkModule",
+      "part": "response",
+      "body": {
+        "pm": "Module1",
+        "state": "denied",
+        "checked_at": "2026-10-26T07:00:00Z",
+        "message": "이 경로를 읽을 권한이 없습니다."
+      },
+      "status": "200"
+    },
+    {
+      "name": "날짜 경로 등록 후보",
+      "operation_id": "inferPathTemplate",
+      "part": "request",
+      "body": {
+        "selected_path": "D:\\SHERLOG_DEMO\\EQLog\\20261006\\Module1",
+        "target_date": "20261006"
+      }
+    },
+    {
+      "name": "실제 로그 없는 월: 성공한 빈 목록",
+      "operation_id": "listLogDates",
+      "part": "response",
+      "body": {
+        "items": [],
+        "page": {
+          "next_cursor": null,
+          "previous_cursor": null,
+          "provisional": false
+        }
+      },
+      "status": "200"
+    },
+    {
+      "name": "정상 기준 없이 새 full 분석",
+      "operation_id": "createJob",
+      "part": "request",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "dummy-etch-v4",
+        "mode": "full",
+        "baselines": [],
+        "allow_alarm_unavailable": true
+      }
+    },
+    {
+      "name": "독립 공정 색인 작업",
+      "operation_id": "createJob",
+      "part": "request",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "dummy-etch-v4",
+        "mode": "process_index",
+        "baselines": [],
+        "allow_alarm_unavailable": false
+      }
+    },
+    {
+      "name": "202는 접수일 뿐 완료 아님",
+      "operation_id": "createJob",
+      "part": "response",
+      "body": {
+        "job_id": "job-demo-1",
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "target_date": "20261006",
+        "status": "queued",
+        "stage": null,
+        "progress": 0,
+        "created_at": "2026-10-26T07:00:00Z",
+        "started_at": null,
+        "finished_at": null,
+        "mode": "full",
+        "files_done": null,
+        "files_total": null,
+        "lines_read": null,
+        "has_issues": false
+      },
+      "status": "202"
+    },
+    {
+      "name": "완료+알람 관측 불가: 알람 0건이 아님",
+      "operation_id": "getJobSummary",
+      "part": "response",
+      "body": {
+        "job": {
+          "job_id": "job-demo-1",
+          "profile_version": "dummy-etch-v4",
+          "pm": "Module1",
+          "target_date": "20261006",
+          "status": "completed",
+          "stage": null,
+          "progress": 100,
+          "config": {
+            "mode": "full",
+            "roots": {
+              "Module1": {
+                "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
+                "source_type": "MENTOR_DUMMY",
+                "masking_scope": "dummy"
+              },
+              "alarm": {
+                "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+                "source_type": "MENTOR_DUMMY",
+                "masking_scope": "dummy"
+              }
+            },
+            "pm_aliases": {},
+            "baselines": [],
+            "policy": {
+              "missing_end_minutes": 10,
+              "deviation_percent": 5,
+              "ai_enabled": true,
+              "max_evidence_lines": 100,
+              "rules_version": "rules-demo-v1"
+            },
+            "observation_start": "2026-10-06T00:00:00",
+            "observation_end": "2026-10-07T23:59:59.999999",
+            "allow_alarm_unavailable": true
+          },
+          "issues": [
+            {
+              "stage": "catalog",
+              "source_root": "alarm",
+              "code": "permission_denied",
+              "message": "알람 루트에 접근하지 못했습니다."
+            }
+          ],
+          "created_at": "2026-10-26T07:00:00Z",
+          "started_at": "2026-10-26T07:00:01Z",
+          "finished_at": "2026-10-26T07:00:10Z"
+        },
+        "day": {
+          "date": "20261006",
+          "file_count": 1,
+          "first_ts": "2026-10-06T18:22:41.159",
+          "last_ts": "2026-10-06T18:22:41.527",
+          "recipes": [
+            "TEST_RCP_03"
+          ]
+        },
+        "coverage": [
+          {
+            "source_root": "Module1",
+            "state": "observed",
+            "stats": {
+              "ok": 2,
+              "partial": 0,
+              "unparsed": 0
+            },
+            "issues": []
+          },
+          {
+            "source_root": "alarm",
+            "state": "unavailable",
+            "stats": null,
+            "issues": [
+              {
+                "stage": "catalog",
+                "source_root": "alarm",
+                "code": "permission_denied",
+                "message": "알람 루트에 접근하지 못했습니다."
+              }
+            ]
+          }
+        ],
+        "execution_count": 1,
+        "incident_count": 1,
+        "alarm_histogram": [],
+        "results_available": true
+      },
+      "status": "200"
+    },
+    {
+      "name": "DATA 원형과 BE 귀속의 분리",
+      "operation_id": "getEvent",
+      "part": "response",
+      "body": {
+        "record": {
+          "job_id": "job-demo-1",
+          "execution_id": "exec-demo-1",
+          "file_id": "file-demo-1",
+          "event": {
+            "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+            "source_root": "Module1",
+            "source_file": "20261006/FUNC_FNC_PROC_18.log",
+            "line_no": 1,
+            "byte_offset": 0,
+            "pm": "Module1",
+            "log_type": "submodule",
+            "ts": "2026-10-06T18:22:41.159",
+            "submodule": "FUNC_FNC_PROC",
+            "event_type": "process_run",
+            "process_type": "PROC",
+            "level": "INFO",
+            "level_source": "rule",
+            "message": "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ3@261006182241/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B01 DUMMYLOT002 5 mode.",
+            "attrs": {
+              "src": "991-I-Func_code.cpp",
+              "recipe": "TEST_RCP_03",
+              "lot": "DUMMYLOT002",
+              "pj": "PJ3",
+              "wafer": "DUMMYLOT002.B01",
+              "slot": "5",
+              "job_time": "261006182241"
+            },
+            "parse_status": "ok",
+            "profile_version": "dummy-etch-v4"
+          }
+        },
+        "links": []
+      },
+      "status": "200"
+    },
+    {
+      "name": "미완성 줄과 소수 초 문자열 원형",
+      "operation_id": "getEvent",
+      "part": "response",
+      "body": {
+        "record": {
+          "job_id": "job-demo-1",
+          "execution_id": "exec-demo-1",
+          "file_id": "file-demo-1",
+          "event": {
+            "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+            "source_root": "Module1",
+            "source_file": "20261006/FUNC_FNC_PROC_18.log",
+            "line_no": 1,
+            "byte_offset": 0,
+            "pm": "Module1",
+            "log_type": "submodule",
+            "ts": "2026-10-06T18:22:41.5",
+            "submodule": "FUNC_FNC_PROC",
+            "event_type": "process_run",
+            "process_type": "PROC",
+            "level": "INFO",
+            "level_source": "rule",
+            "message": "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ3@261006182241/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B01 DUMMYLOT002 5 mode.",
+            "attrs": {
+              "src": "991-I-Func_code.cpp",
+              "recipe": "TEST_RCP_03",
+              "lot": "DUMMYLOT002",
+              "pj": "PJ3",
+              "wafer": "DUMMYLOT002.B01",
+              "slot": "5",
+              "job_time": "261006182241"
+            },
+            "parse_status": "partial",
+            "profile_version": "dummy-etch-v4",
+            "unparsed_reason": "line_incomplete"
+          }
+        },
+        "links": []
+      },
+      "status": "200"
+    },
+    {
+      "name": "타임라인 첫 페이지",
+      "operation_id": "getTimeline",
+      "part": "response",
+      "body": {
+        "items": [
+          {
+            "job_id": "job-demo-1",
+            "execution_id": "exec-demo-1",
+            "file_id": "file-demo-1",
+            "event": {
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+              "source_root": "Module1",
+              "source_file": "20261006/FUNC_FNC_PROC_18.log",
+              "line_no": 1,
+              "byte_offset": 0,
+              "pm": "Module1",
+              "log_type": "submodule",
+              "ts": "2026-10-06T18:22:41.159",
+              "submodule": "FUNC_FNC_PROC",
+              "event_type": "process_run",
+              "process_type": "PROC",
+              "level": "INFO",
+              "level_source": "rule",
+              "message": "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ3@261006182241/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B01 DUMMYLOT002 5 mode.",
+              "attrs": {
+                "src": "991-I-Func_code.cpp",
+                "recipe": "TEST_RCP_03",
+                "lot": "DUMMYLOT002",
+                "pj": "PJ3",
+                "wafer": "DUMMYLOT002.B01",
+                "slot": "5",
+                "job_time": "261006182241"
+              },
+              "parse_status": "ok",
+              "profile_version": "dummy-etch-v4"
+            }
+          }
+        ],
+        "page": {
+          "next_cursor": null,
+          "previous_cursor": null,
+          "provisional": false
+        },
+        "untimed_count": 0,
+        "previous_error_event_id": null,
+        "next_error_event_id": null
+      },
+      "status": "200"
+    },
+    {
+      "name": "append 후에도 저장 크기 내 원문",
+      "operation_id": "getSource",
+      "part": "response",
+      "body": {
+        "job_id": "job-demo-1",
+        "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+        "source_root": "Module1",
+        "source_file": "20261006/FUNC_FNC_PROC_18.log",
+        "state": "appended",
+        "lines": [
+          {
+            "line_no": 1,
+            "text": "[2026-10-06 18:22:41.159][Module1] [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ3@261006182241/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B01 DUMMYLOT002 5 mode.",
+            "is_target": true
+          }
+        ],
+        "truncated_before": false,
+        "truncated_after": false
+      },
+      "status": "200"
+    },
+    {
+      "name": "End 없는 공정을 SUCCESS로 만들지 않음",
+      "operation_id": "getExecution",
+      "part": "response",
+      "body": {
+        "job_id": "job-demo-1",
+        "execution_id": "exec-demo-1",
+        "parent_execution_id": null,
+        "execution_type": "process",
+        "ordinal": 1,
+        "step_no": null,
+        "wafer_run_id": null,
+        "start_event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+        "end_event_id": null,
+        "pairing_status": "range_cut",
+        "baseline_id": null,
+        "name": "PROC",
+        "process_type": "PROC",
+        "start_ts": "2026-10-06T18:22:41.159",
+        "end_ts": null,
+        "end_status": null,
+        "attributes": {
+          "recipe": {
+            "state": "confirmed",
+            "value": "TEST_RCP_03",
+            "candidates": [
+              {
+                "value": "TEST_RCP_03",
+                "event_ids": [
+                  "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                ]
+              }
+            ]
+          },
+          "lot": {
+            "state": "confirmed",
+            "value": "DUMMYLOT002",
+            "candidates": [
+              {
+                "value": "DUMMYLOT002",
+                "event_ids": [
+                  "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                ]
+              }
+            ]
+          },
+          "wafer": {
+            "state": "confirmed",
+            "value": "DUMMYLOT002.B01",
+            "candidates": [
+              {
+                "value": "DUMMYLOT002.B01",
+                "event_ids": [
+                  "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                ]
+              }
+            ]
+          },
+          "slot": {
+            "state": "confirmed",
+            "value": "5",
+            "candidates": [
+              {
+                "value": "5",
+                "event_ids": [
+                  "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                ]
+              }
+            ]
+          }
+        },
+        "duration": {
+          "value_ms": null,
+          "method": "unavailable",
+          "reason": "관측 끝에서 종료가 확인되지 않았습니다."
+        },
+        "metrics": {
+          "rules_version": "rules-demo-v1"
+        }
+      },
+      "status": "200"
+    },
+    {
+      "name": "AI 전: 미분류 후보와 실제 근거",
+      "operation_id": "getIncident",
+      "part": "response",
+      "body": {
+        "incident": {
+          "job_id": "job-demo-1",
+          "incident_id": "incident-demo-1",
+          "execution_id": "exec-demo-1",
+          "candidate_type": "structure",
+          "title": "공정 종료 미확인",
+          "start_ts": "2026-10-06T18:22:41.159",
+          "end_ts": null,
+          "metrics": {
+            "rule_id": "range_cut",
+            "rules_version": "rules-demo-v1"
+          },
+          "classification": null,
+          "classification_analysis_id": null,
+          "feedback": []
+        },
+        "evidence": [
+          {
+            "role": "boundary",
+            "record": {
+              "job_id": "job-demo-1",
+              "execution_id": "exec-demo-1",
+              "file_id": "file-demo-1",
+              "event": {
+                "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+                "source_root": "Module1",
+                "source_file": "20261006/FUNC_FNC_PROC_18.log",
+                "line_no": 1,
+                "byte_offset": 0,
+                "pm": "Module1",
+                "log_type": "submodule",
+                "ts": "2026-10-06T18:22:41.159",
+                "submodule": "FUNC_FNC_PROC",
+                "event_type": "process_run",
+                "process_type": "PROC",
+                "level": "INFO",
+                "level_source": "rule",
+                "message": "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ3@261006182241/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B01 DUMMYLOT002 5 mode.",
+                "attrs": {
+                  "src": "991-I-Func_code.cpp",
+                  "recipe": "TEST_RCP_03",
+                  "lot": "DUMMYLOT002",
+                  "pj": "PJ3",
+                  "wafer": "DUMMYLOT002.B01",
+                  "slot": "5",
+                  "job_time": "261006182241"
+                },
+                "parse_status": "ok",
+                "profile_version": "dummy-etch-v4"
+              }
+            }
+          }
+        ],
+        "latest_analysis_id": null
+      },
+      "status": "200"
+    },
+    {
+      "name": "사용자 요청으로만 AI 실행",
+      "operation_id": "createAnalysis",
+      "part": "request",
+      "body": {
+        "purpose": "selection_and_explanation"
+      }
+    },
+    {
+      "name": "AI 큐 접수",
+      "operation_id": "createAnalysis",
+      "part": "response",
+      "body": {
+        "job_id": "job-demo-1",
+        "analysis_id": "analysis-demo-1",
+        "incident_id": "incident-demo-1",
+        "purpose": "selection_and_explanation",
+        "status": "queued",
+        "model": null,
+        "prompt_version": null,
+        "response": null,
+        "validation": {},
+        "error_message": null,
+        "requested_at": "2026-10-26T07:01:00Z",
+        "finished_at": null
+      },
+      "status": "202"
+    },
+    {
+      "name": "검증 완료 AI: 미제공 usage는 null",
+      "operation_id": "getAnalysis",
+      "part": "response",
+      "body": {
+        "job_id": "job-demo-1",
+        "analysis_id": "analysis-demo-1",
+        "incident_id": "incident-demo-1",
+        "purpose": "selection_and_explanation",
+        "status": "completed",
+        "model": "internal-model-demo",
+        "prompt_version": "selection-demo-v1",
+        "response": {
+          "classification": "anomaly",
+          "selection_reason": "관측 끝으로 종료 확인이 불가능한 범위입니다.",
+          "observed_facts": [
+            {
+              "text": "공정 시작은 관측됐지만 실제 End 근거가 없습니다.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
+          ],
+          "suspected_points": [
+            {
+              "text": "관측 범위 이후의 공정 로그를 확인하세요.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
+          ],
+          "evidence": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+              "source_root": "Module1",
+              "source_file": "20261006/FUNC_FNC_PROC_18.log",
+              "line_no": 1,
+              "ts": "2026-10-06T18:22:41.159"
+            }
+          ],
+          "limitations": [
+            "이 근거만으로 공정 중단이나 HW 고장을 확정할 수 없습니다."
+          ],
+          "next_checks": [
+            "새 작업에서 이후 파일을 다시 분석하세요."
+          ],
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null
+          },
+          "selection_evidence_refs": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+            }
+          ]
+        },
+        "validation": {
+          "schema": "passed",
+          "citations": "passed"
+        },
+        "error_message": null,
+        "requested_at": "2026-10-26T07:01:00Z",
+        "finished_at": "2026-10-26T07:01:10Z"
+      },
+      "status": "200"
+    },
+    {
+      "name": "인용 실패는 response를 숨김",
+      "operation_id": "getAnalysis",
+      "part": "response",
+      "body": {
+        "job_id": "job-demo-1",
+        "analysis_id": "analysis-demo-1",
+        "incident_id": "incident-demo-1",
+        "purpose": "selection_and_explanation",
+        "status": "failed",
+        "model": null,
+        "prompt_version": null,
+        "response": null,
+        "validation": {
+          "citations": "failed"
+        },
+        "error_message": "인용한 행이 근거에 없습니다.",
+        "requested_at": "2026-10-26T07:01:00Z",
+        "finished_at": "2026-10-26T07:01:10Z"
+      },
+      "status": "200"
+    },
+    {
+      "name": "사용자 메모 append",
+      "operation_id": "appendFeedback",
+      "part": "request",
+      "body": {
+        "action": "note",
+        "note": "다음 날 원문 확인 필요"
+      }
+    },
+    {
+      "name": "샘플 검증 요청",
+      "operation_id": "validateProfile",
+      "part": "request",
+      "body": {
+        "selection": {
+          "pm": "Module1",
+          "target_date": "20261006"
+        },
+        "allow_alarm_unavailable": true
+      }
+    },
+    {
+      "name": "DATA 검증 리포트 필드 유지",
+      "operation_id": "validateProfile",
+      "part": "response",
+      "body": {
+        "report": {
+          "profile_version": "dummy-etch-v4",
+          "max_lines": 200,
+          "can_proceed": true,
+          "log_types": [
+            {
+              "log_type": "sequence",
+              "files": 1,
+              "failed_files": {},
+              "total": 40,
+              "passed": 40,
+              "info": 0,
+              "rate": 1.0,
+              "verdict": "all",
+              "unmatched": {},
+              "unmatched_examples": {},
+              "event_counts": {
+                "function_run": 20,
+                "function_end": 20
+              },
+              "alarm_unpaired": {},
+              "rules": [
+                {
+                  "rule_id": "process_run",
+                  "event_type": "process_run",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_note_tempchk",
+                  "event_type": "process_note",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_note_waitendalc",
+                  "event_type": "process_note",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_note_prepare",
+                  "event_type": "process_note",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_note_post",
+                  "event_type": "process_note",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "step_run",
+                  "event_type": "step_run",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_end_aborted",
+                  "event_type": "process_end",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_end",
+                  "event_type": "process_end",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_result_aborted",
+                  "event_type": "process_result",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_result",
+                  "event_type": "process_result",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_error",
+                  "event_type": "error",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "function_run",
+                  "event_type": "function_run",
+                  "hits": 9,
+                  "passed": 9,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "function_run_noargs",
+                  "event_type": "function_run",
+                  "hits": 11,
+                  "passed": 11,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "function_end_aborted",
+                  "event_type": "function_end",
+                  "hits": 6,
+                  "passed": 6,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "function_end",
+                  "event_type": "function_end",
+                  "hits": 14,
+                  "passed": 14,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                }
+              ]
+            },
+            {
+              "log_type": "submodule",
+              "files": 1,
+              "failed_files": {},
+              "total": 56,
+              "passed": 56,
+              "info": 0,
+              "rate": 1.0,
+              "verdict": "all",
+              "unmatched": {},
+              "unmatched_examples": {},
+              "event_counts": {
+                "process_run": 4,
+                "process_note": 15,
+                "step_run": 28,
+                "process_end": 4,
+                "process_result": 4,
+                "error": 1
+              },
+              "alarm_unpaired": {},
+              "rules": [
+                {
+                  "rule_id": "process_run",
+                  "event_type": "process_run",
+                  "hits": 4,
+                  "passed": 4,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_note_tempchk",
+                  "event_type": "process_note",
+                  "hits": 4,
+                  "passed": 4,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_note_waitendalc",
+                  "event_type": "process_note",
+                  "hits": 4,
+                  "passed": 4,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_note_prepare",
+                  "event_type": "process_note",
+                  "hits": 4,
+                  "passed": 4,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_note_post",
+                  "event_type": "process_note",
+                  "hits": 3,
+                  "passed": 3,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "step_run",
+                  "event_type": "step_run",
+                  "hits": 28,
+                  "passed": 28,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_end_aborted",
+                  "event_type": "process_end",
+                  "hits": 1,
+                  "passed": 1,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_end",
+                  "event_type": "process_end",
+                  "hits": 3,
+                  "passed": 3,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_result_aborted",
+                  "event_type": "process_result",
+                  "hits": 1,
+                  "passed": 1,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_result",
+                  "event_type": "process_result",
+                  "hits": 3,
+                  "passed": 3,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "process_error",
+                  "event_type": "error",
+                  "hits": 1,
+                  "passed": 1,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "function_run",
+                  "event_type": "function_run",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "function_run_noargs",
+                  "event_type": "function_run",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "function_end_aborted",
+                  "event_type": "function_end",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "function_end",
+                  "event_type": "function_end",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "subfunction_start",
+                  "event_type": "subfunction_start",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "subfunction_end",
+                  "event_type": "subfunction_end",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "runtime",
+                  "event_type": "runtime",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "param",
+                  "event_type": "param",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "param_nounit",
+                  "event_type": "param",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "param_setpoint",
+                  "event_type": "param",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "recipe",
+                  "event_type": "info",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "wafer_id",
+                  "event_type": "info",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "retry_success",
+                  "event_type": "info",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "gas_valve",
+                  "event_type": "info",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "ellipsis",
+                  "event_type": "info",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "error",
+                  "event_type": "error",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "warning",
+                  "event_type": "info",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "alarm_occurred",
+                  "event_type": "alarm_act",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "alarm_cleared",
+                  "event_type": "alarm_clr",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                }
+              ]
+            },
+            {
+              "log_type": "alarm",
+              "files": 1,
+              "failed_files": {},
+              "total": 26,
+              "passed": 17,
+              "info": 0,
+              "rate": 0.6538,
+              "verdict": "partial",
+              "unmatched": {
+                "header_mismatch": 9
+              },
+              "unmatched_examples": {
+                "header_mismatch": [
+                  {
+                    "source_file": "Alarm log format.txt",
+                    "line_no": 1,
+                    "message": "{ALARM_BASE_PATH}\\YYYYMMDD.log"
+                  },
+                  {
+                    "source_file": "Alarm log format.txt",
+                    "line_no": 2,
+                    "message": ""
+                  },
+                  {
+                    "source_file": "Alarm log format.txt",
+                    "line_no": 3,
+                    "message": "[YYYY/MM/DD HH:mm:ss.SSS][SCAMS] [{ACT/CLR/RCV}][{ALARM_ID}][Module]Message"
+                  }
+                ]
+              },
+              "event_counts": {
+                "alarm_act": 6,
+                "alarm_clr": 7,
+                "alarm_rcv": 4
+              },
+              "alarm_unpaired": {
+                "act_without_clr": 0,
+                "clr_without_act": 1
+              },
+              "rules": [
+                {
+                  "rule_id": "act",
+                  "event_type": "alarm_act",
+                  "hits": 6,
+                  "passed": 6,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "clr",
+                  "event_type": "alarm_clr",
+                  "hits": 7,
+                  "passed": 7,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "clr_no_severity",
+                  "event_type": "alarm_clr",
+                  "hits": 0,
+                  "passed": 0,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                },
+                {
+                  "rule_id": "rcv",
+                  "event_type": "alarm_rcv",
+                  "hits": 4,
+                  "passed": 4,
+                  "problems": {},
+                  "near_miss": 0,
+                  "shadowed_by": {},
+                  "total_ms": 0.0,
+                  "slowest_ms": 0.0,
+                  "review": [],
+                  "examples": []
+                }
+              ]
+            }
+          ]
+        },
+        "selection": {
+          "pm": "Module1",
+          "target_date": "20261006"
+        },
+        "checked_at": "2026-10-26T07:00:00Z",
+        "roots": {
+          "Module1": {
+            "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
+            "source_type": "MENTOR_DUMMY",
+            "masking_scope": "dummy"
+          },
+          "alarm": {
+            "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+            "source_type": "MENTOR_DUMMY",
+            "masking_scope": "dummy"
+          }
+        },
+        "files": [
+          {
+            "source_root": "Module1",
+            "source_file": "20261006/FUNC_FNC_PROC_18.log",
+            "date": "20261006",
+            "hour": 18,
+            "log_type": "submodule",
+            "is_process_file": true,
+            "size": 1000,
+            "mtime": 1790000000.0
+          }
+        ],
+        "allow_alarm_unavailable": true,
+        "warnings": []
+      },
+      "status": "200"
+    },
+    {
+      "name": "완료 학습 표본으로 기준 생성",
+      "operation_id": "createBaseline",
+      "part": "request",
+      "body": {
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "recipe": "TEST_RCP_03",
+        "process_type": "PROC",
+        "samples": [
+          {
+            "job_id": "job-training-1",
+            "execution_id": "process-training-1",
+            "included": true,
+            "reason": null
+          }
+        ],
+        "items": [
+          {
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "kind": "duration",
+            "unit": "ms",
+            "range": {
+              "mode": "percent",
+              "percent": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "통계 미리보기는 저장 안 함",
+      "operation_id": "previewBaseline",
+      "part": "request",
+      "body": {
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "recipe": "TEST_RCP_03",
+        "process_type": "PROC",
+        "samples": [
+          {
+            "job_id": "job-training-1",
+            "execution_id": "process-training-1",
+            "included": true,
+            "reason": null
+          }
+        ],
+        "items": [
+          {
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "kind": "duration",
+            "unit": "ms",
+            "range": {
+              "mode": "percent",
+              "percent": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "정상 기준 버전과 항목별 표본",
+      "operation_id": "getBaseline",
+      "part": "response",
+      "body": {
+        "baseline_id": "baseline-demo-1",
+        "version": 1,
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "recipe": "TEST_RCP_03",
+        "process_type": "PROC",
+        "items": [
+          {
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "kind": "duration",
+            "unit": "ms",
+            "sample_count": 1,
+            "mean": 2000,
+            "stddev": 0,
+            "min": 2000,
+            "max": 2000,
+            "lower": 1900,
+            "upper": 2100,
+            "sample_refs": [
+              {
+                "job_id": "job-training-1",
+                "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+                "source_root": "Module1",
+                "source_file": "20261006/FUNC_FNC_PROC_18.log",
+                "line_no": 1,
+                "ts": "2026-10-06T18:22:41.159"
+              }
+            ],
+            "range": {
+              "mode": "percent",
+              "percent": 5
+            }
+          }
+        ],
+        "samples": [
+          {
+            "job_id": "job-training-1",
+            "execution_id": "process-training-1",
+            "included": true,
+            "reason": null
+          }
+        ],
+        "rules_version": "rules-demo-v1"
+      },
+      "status": "200"
+    },
+    {
+      "name": "표본 1개의 기준 미리보기",
+      "operation_id": "previewBaseline",
+      "part": "response",
+      "body": {
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "recipe": "TEST_RCP_03",
+        "process_type": "PROC",
+        "items": [
+          {
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "kind": "duration",
+            "unit": "ms",
+            "sample_count": 1,
+            "mean": 2000,
+            "stddev": 0,
+            "min": 2000,
+            "max": 2000,
+            "lower": 1900,
+            "upper": 2100,
+            "sample_refs": [
+              {
+                "job_id": "job-training-1",
+                "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+                "source_root": "Module1",
+                "source_file": "20261006/FUNC_FNC_PROC_18.log",
+                "line_no": 1,
+                "ts": "2026-10-06T18:22:41.159"
+              }
+            ],
+            "range": {
+              "mode": "percent",
+              "percent": 5
+            }
+          }
+        ],
+        "samples": [
+          {
+            "job_id": "job-training-1",
+            "execution_id": "process-training-1",
+            "included": true,
+            "reason": null
+          }
+        ],
+        "warnings": [
+          "표본 1개: σ 편차를 계산할 수 없습니다."
+        ]
+      },
+      "status": "200"
+    },
+    {
+      "name": "모듈 비교는 공정군 2~6개",
+      "operation_id": "compareModules",
+      "part": "request",
+      "body": {
+        "groups": [
+          {
+            "job_id": "job-demo-1",
+            "recipe": "TEST_RCP_03",
+            "process_type": "PROC"
+          },
+          {
+            "job_id": "job-other-pm-1",
+            "recipe": "TEST_RCP_03",
+            "process_type": "PROC"
+          }
+        ],
+        "reference": "median"
+      }
+    },
+    {
+      "name": "정상 기준 히트맵의 실행 참조",
+      "operation_id": "compareBaseline",
+      "part": "request",
+      "body": {
+        "executions": [
+          {
+            "job_id": "job-demo-1",
+            "execution_id": "exec-demo-1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "표준편차 0은 0σ로 표시하지 않음",
+      "operation_id": "compareBaseline",
+      "part": "response",
+      "body": {
+        "baseline_id": "baseline-demo-1",
+        "cells": [
+          {
+            "execution": {
+              "job_id": "job-demo-1",
+              "execution_id": "exec-demo-1"
+            },
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "value": 2000,
+            "sigma": null,
+            "reason": "zero_stddev"
+          }
+        ],
+        "warnings": []
+      },
+      "status": "200"
+    },
+    {
+      "name": "프로파일 승인 누락",
+      "operation_id": "createJob",
+      "part": "response",
+      "body": {
+        "error": {
+          "code": "PROFILE_NOT_APPROVED",
+          "message": "승인된 프로파일이 필요합니다.",
+          "request_id": "request-demo-1",
+          "details": [
+            {
+              "field": "profile_version",
+              "reason": "dummy-etch-v4"
+            }
+          ],
+          "retryable": false
+        }
+      },
+      "status": "409"
+    },
+    {
+      "name": "원문 삭제: 저장 결과는 남음",
+      "operation_id": "getSource",
+      "part": "response",
+      "body": {
+        "error": {
+          "code": "SOURCE_MISSING",
+          "message": "원본 파일을 찾을 수 없습니다.",
+          "request_id": "request-demo-1",
+          "details": [],
+          "retryable": false
+        }
+      },
+      "status": "410"
+    },
+    {
+      "name": "원문 크기 감소/같은 크기 수정",
+      "operation_id": "getSource",
+      "part": "response",
+      "body": {
+        "error": {
+          "code": "SOURCE_CHANGED",
+          "message": "분석 이후 원문이 변경됐습니다.",
+          "request_id": "request-demo-1",
+          "details": [],
+          "retryable": false
+        }
+      },
+      "status": "409"
+    },
+    {
+      "name": "검증 실패 필드 경로",
+      "operation_id": "createJob",
+      "part": "response",
+      "body": {
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "유효한 날짜가 아닙니다.",
+          "request_id": "request-demo-1",
+          "details": [
+            {
+              "field": "target_date",
+              "reason": "YYYYMMDD의 실제 날짜를 입력하세요."
+            }
+          ],
+          "retryable": false
+        }
+      },
+      "status": "422"
+    },
+    {
+      "name": "완료 후에도 폴링 응답은 가벼움",
+      "operation_id": "getJob",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "job_id": "job-demo-1",
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "target_date": "20261006",
+        "status": "completed",
+        "stage": null,
+        "progress": 100,
+        "created_at": "2026-10-26T07:00:00Z",
+        "started_at": "2026-10-26T07:00:01Z",
+        "finished_at": "2026-10-26T07:00:10Z",
+        "mode": "full",
+        "files_done": 1,
+        "files_total": 1,
+        "lines_read": 2,
+        "has_issues": true
+      }
+    },
+    {
+      "name": "메타데이터 첫 페이지에 전체 파일 수",
+      "operation_id": "listCatalogFiles",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "items": [],
+        "total_files": 0,
+        "page": {
+          "next_cursor": null,
+          "previous_cursor": null,
+          "provisional": false
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "작업 상태에 AI running 사용 금지",
+      "schema": "Job",
+      "kind": "schema",
+      "body": {
+        "job_id": "job-demo-1",
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "target_date": "20261006",
+        "status": "running",
+        "stage": null,
+        "progress": 0,
+        "config": {
+          "mode": "full",
+          "roots": {
+            "Module1": {
+              "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "dummy"
+            },
+            "alarm": {
+              "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "dummy"
+            }
+          },
+          "pm_aliases": {},
+          "baselines": [],
+          "policy": {
+            "missing_end_minutes": 10,
+            "deviation_percent": 5,
+            "ai_enabled": true,
+            "max_evidence_lines": 100,
+            "rules_version": "rules-demo-v1"
+          },
+          "observation_start": "2026-10-06T00:00:00",
+          "observation_end": "2026-10-07T23:59:59.999999",
+          "allow_alarm_unavailable": true
+        },
+        "issues": [],
+        "created_at": "2026-10-26T07:00:00Z",
+        "started_at": null,
+        "finished_at": null
+      }
+    },
+    {
+      "name": "완료 작업의 finished_at 누락 금지",
+      "schema": "Job",
+      "kind": "schema",
+      "body": {
+        "job_id": "job-demo-1",
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "target_date": "20261006",
+        "status": "completed",
+        "stage": null,
+        "progress": 100,
+        "config": {
+          "mode": "full",
+          "roots": {
+            "Module1": {
+              "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "dummy"
+            },
+            "alarm": {
+              "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "dummy"
+            }
+          },
+          "pm_aliases": {},
+          "baselines": [],
+          "policy": {
+            "missing_end_minutes": 10,
+            "deviation_percent": 5,
+            "ai_enabled": true,
+            "max_evidence_lines": 100,
+            "rules_version": "rules-demo-v1"
+          },
+          "observation_start": "2026-10-06T00:00:00",
+          "observation_end": "2026-10-07T23:59:59.999999",
+          "allow_alarm_unavailable": true
+        },
+        "issues": [
+          {
+            "stage": "catalog",
+            "source_root": "alarm",
+            "code": "permission_denied",
+            "message": "알람 루트에 접근하지 못했습니다."
+          }
+        ],
+        "created_at": "2026-10-26T07:00:00Z",
+        "started_at": "2026-10-26T07:00:01Z",
+        "finished_at": null
+      }
+    },
+    {
+      "name": "범위 넘는 progress 금지",
+      "schema": "Job",
+      "kind": "schema",
+      "body": {
+        "job_id": "job-demo-1",
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "target_date": "20261006",
+        "status": "queued",
+        "stage": null,
+        "progress": 101,
+        "config": {
+          "mode": "full",
+          "roots": {
+            "Module1": {
+              "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "dummy"
+            },
+            "alarm": {
+              "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "dummy"
+            }
+          },
+          "pm_aliases": {},
+          "baselines": [],
+          "policy": {
+            "missing_end_minutes": 10,
+            "deviation_percent": 5,
+            "ai_enabled": true,
+            "max_evidence_lines": 100,
+            "rules_version": "rules-demo-v1"
+          },
+          "observation_start": "2026-10-06T00:00:00",
+          "observation_end": "2026-10-07T23:59:59.999999",
+          "allow_alarm_unavailable": true
+        },
+        "issues": [],
+        "created_at": "2026-10-26T07:00:00Z",
+        "started_at": null,
+        "finished_at": null
+      }
+    },
+    {
+      "name": "근거 없는 CSV 필드처럼 임의 입력 금지",
+      "schema": "JobCreate",
+      "kind": "schema",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "dummy-etch-v4",
+        "mode": "full",
+        "baselines": [],
+        "allow_alarm_unavailable": true,
+        "content_sha256": "not-a-field"
+      }
+    },
+    {
+      "name": "토큰 키는 작업 요청에 넣지 않음",
+      "schema": "JobCreate",
+      "kind": "schema",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "dummy-etch-v4",
+        "mode": "full",
+        "baselines": [],
+        "allow_alarm_unavailable": true,
+        "api_key": "DEMO_NOT_A_SECRET"
+      }
+    },
+    {
+      "name": "P0 작업 타입으로 AI 작업 만들지 않음",
+      "schema": "JobCreate",
+      "kind": "schema",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "dummy-etch-v4",
+        "mode": "ai",
+        "baselines": [],
+        "allow_alarm_unavailable": true
+      }
+    },
+    {
+      "name": "공정 색인에 정상 기준 적용 금지",
+      "schema": "JobCreate",
+      "kind": "schema",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "dummy-etch-v4",
+        "mode": "process_index",
+        "baselines": [
+          {
+            "recipe": "TEST_RCP_03",
+            "process_type": "PROC",
+            "baseline_id": "baseline-demo-1"
+          }
+        ],
+        "allow_alarm_unavailable": false
+      }
+    },
+    {
+      "name": "완료 AI의 response=null 금지",
+      "schema": "Analysis",
+      "kind": "schema",
+      "body": {
+        "job_id": "job-demo-1",
+        "analysis_id": "analysis-demo-1",
+        "incident_id": "incident-demo-1",
+        "purpose": "selection_and_explanation",
+        "status": "completed",
+        "model": "internal-model-demo",
+        "prompt_version": "selection-demo-v1",
+        "response": null,
+        "validation": {
+          "schema": "passed",
+          "citations": "passed"
+        },
+        "error_message": null,
+        "requested_at": "2026-10-26T07:01:00Z",
+        "finished_at": "2026-10-26T07:01:10Z"
+      }
+    },
+    {
+      "name": "실패 AI의 진단용 응답 노출 금지",
+      "schema": "Analysis",
+      "kind": "schema",
+      "body": {
+        "job_id": "job-demo-1",
+        "analysis_id": "analysis-demo-1",
+        "incident_id": "incident-demo-1",
+        "purpose": "selection_and_explanation",
+        "status": "failed",
+        "model": null,
+        "prompt_version": null,
+        "response": {
+          "classification": "anomaly",
+          "selection_reason": "관측 끝으로 종료 확인이 불가능한 범위입니다.",
+          "observed_facts": [
+            {
+              "text": "공정 시작은 관측됐지만 실제 End 근거가 없습니다.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
+          ],
+          "suspected_points": [
+            {
+              "text": "관측 범위 이후의 공정 로그를 확인하세요.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
+          ],
+          "evidence": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+              "source_root": "Module1",
+              "source_file": "20261006/FUNC_FNC_PROC_18.log",
+              "line_no": 1,
+              "ts": "2026-10-06T18:22:41.159"
+            }
+          ],
+          "limitations": [
+            "이 근거만으로 공정 중단이나 HW 고장을 확정할 수 없습니다."
+          ],
+          "next_checks": [
+            "새 작업에서 이후 파일을 다시 분석하세요."
+          ],
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null
+          },
+          "selection_evidence_refs": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+            }
+          ]
+        },
+        "validation": {
+          "citations": "failed"
+        },
+        "error_message": "인용한 행이 근거에 없습니다.",
+        "requested_at": "2026-10-26T07:01:00Z",
+        "finished_at": "2026-10-26T07:01:10Z"
+      }
+    },
+    {
+      "name": "선별 완료에 분류 없음 금지",
+      "schema": "Analysis",
+      "kind": "schema",
+      "body": {
+        "job_id": "job-demo-1",
+        "analysis_id": "analysis-demo-1",
+        "incident_id": "incident-demo-1",
+        "purpose": "selection_and_explanation",
+        "status": "completed",
+        "model": "internal-model-demo",
+        "prompt_version": "selection-demo-v1",
+        "response": {
+          "classification": null,
+          "selection_reason": "관측 끝으로 종료 확인이 불가능한 범위입니다.",
+          "observed_facts": [
+            {
+              "text": "공정 시작은 관측됐지만 실제 End 근거가 없습니다.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
+          ],
+          "suspected_points": [
+            {
+              "text": "관측 범위 이후의 공정 로그를 확인하세요.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
+          ],
+          "evidence": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+              "source_root": "Module1",
+              "source_file": "20261006/FUNC_FNC_PROC_18.log",
+              "line_no": 1,
+              "ts": "2026-10-06T18:22:41.159"
+            }
+          ],
+          "limitations": [
+            "이 근거만으로 공정 중단이나 HW 고장을 확정할 수 없습니다."
+          ],
+          "next_checks": [
+            "새 작업에서 이후 파일을 다시 분석하세요."
+          ],
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null
+          },
+          "selection_evidence_refs": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+            }
+          ]
+        },
+        "validation": {
+          "schema": "passed",
+          "citations": "passed"
+        },
+        "error_message": null,
+        "requested_at": "2026-10-26T07:01:00Z",
+        "finished_at": "2026-10-26T07:01:10Z"
+      }
+    },
+    {
+      "name": "메모 내용 없이 append 금지",
+      "schema": "FeedbackRequest",
+      "kind": "schema",
+      "body": {
+        "action": "note"
+      }
+    },
+    {
+      "name": "분류 수정에 AI 참조 없음 금지",
+      "schema": "FeedbackRequest",
+      "kind": "schema",
+      "body": {
+        "action": "classification_override",
+        "classification": "anomaly"
+      }
+    },
+    {
+      "name": "퍼센트 0 금지",
+      "schema": "RangePolicy",
+      "kind": "schema",
+      "body": {
+        "mode": "percent",
+        "percent": 0
+      }
+    },
+    {
+      "name": "퍼센트 상한 50 초과 금지",
+      "schema": "RangePolicy",
+      "kind": "schema",
+      "body": {
+        "mode": "percent",
+        "percent": 51
+      }
+    },
+    {
+      "name": "직접 범위의 상한 누락 금지",
+      "schema": "RangePolicy",
+      "kind": "schema",
+      "body": {
+        "mode": "manual",
+        "lower": 1
+      }
+    },
+    {
+      "name": "소수 초 원형에 Z 추가 금지",
+      "schema": "ParsedEvent",
+      "kind": "schema",
+      "body": {
+        "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+        "source_root": "Module1",
+        "source_file": "20261006/FUNC_FNC_PROC_18.log",
+        "line_no": 1,
+        "byte_offset": 0,
+        "pm": "Module1",
+        "log_type": "submodule",
+        "ts": "2026-10-06T18:22:41.159Z",
+        "submodule": "FUNC_FNC_PROC",
+        "event_type": "process_run",
+        "process_type": "PROC",
+        "level": "INFO",
+        "level_source": "rule",
+        "message": "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ3@261006182241/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B01 DUMMYLOT002 5 mode.",
+        "attrs": {
+          "src": "991-I-Func_code.cpp",
+          "recipe": "TEST_RCP_03",
+          "lot": "DUMMYLOT002",
+          "pj": "PJ3",
+          "wafer": "DUMMYLOT002.B01",
+          "slot": "5",
+          "job_time": "261006182241"
+        },
+        "parse_status": "ok",
+        "profile_version": "dummy-etch-v4"
+      }
+    },
+    {
+      "name": "다른 행 번호로 event_id 위조 금지",
+      "schema": "ParsedEvent",
+      "kind": "data_model",
+      "body": {
+        "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+        "source_root": "Module1",
+        "source_file": "20261006/FUNC_FNC_PROC_18.log",
+        "line_no": 2,
+        "byte_offset": 0,
+        "pm": "Module1",
+        "log_type": "submodule",
+        "ts": "2026-10-06T18:22:41.159",
+        "submodule": "FUNC_FNC_PROC",
+        "event_type": "process_run",
+        "process_type": "PROC",
+        "level": "INFO",
+        "level_source": "rule",
+        "message": "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ3@261006182241/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B01 DUMMYLOT002 5 mode.",
+        "attrs": {
+          "src": "991-I-Func_code.cpp",
+          "recipe": "TEST_RCP_03",
+          "lot": "DUMMYLOT002",
+          "pj": "PJ3",
+          "wafer": "DUMMYLOT002.B01",
+          "slot": "5",
+          "job_time": "261006182241"
+        },
+        "parse_status": "ok",
+        "profile_version": "dummy-etch-v4"
+      }
+    },
+    {
+      "name": "완료 AI의 검증 근거 누락",
+      "schema": "Analysis",
+      "kind": "schema",
+      "body": {
+        "job_id": "job-demo-1",
+        "analysis_id": "analysis-demo-1",
+        "incident_id": "incident-demo-1",
+        "purpose": "selection_and_explanation",
+        "status": "completed",
+        "model": "internal-model-demo",
+        "prompt_version": "selection-demo-v1",
+        "response": {
+          "classification": "anomaly",
+          "selection_reason": "관측 끝으로 종료 확인이 불가능한 범위입니다.",
+          "observed_facts": [
+            {
+              "text": "공정 시작은 관측됐지만 실제 End 근거가 없습니다.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
+          ],
+          "suspected_points": [
+            {
+              "text": "관측 범위 이후의 공정 로그를 확인하세요.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                }
+              ]
+            }
+          ],
+          "evidence": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+              "source_root": "Module1",
+              "source_file": "20261006/FUNC_FNC_PROC_18.log",
+              "line_no": 1,
+              "ts": "2026-10-06T18:22:41.159"
+            }
+          ],
+          "limitations": [
+            "이 근거만으로 공정 중단이나 HW 고장을 확정할 수 없습니다."
+          ],
+          "next_checks": [
+            "새 작업에서 이후 파일을 다시 분석하세요."
+          ],
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null
+          },
+          "selection_evidence_refs": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+            }
+          ]
+        },
+        "validation": {},
+        "error_message": null,
+        "requested_at": "2026-10-26T07:01:00Z",
+        "finished_at": "2026-10-26T07:01:10Z"
+      }
+    },
+    {
+      "name": "존재하지 않는 문장 인용",
+      "schema": "Analysis",
+      "kind": "semantic",
+      "body": {
+        "job_id": "job-demo-1",
+        "analysis_id": "analysis-demo-1",
+        "incident_id": "incident-demo-1",
+        "purpose": "selection_and_explanation",
+        "status": "completed",
+        "model": "internal-model-demo",
+        "prompt_version": "selection-demo-v1",
+        "response": {
+          "classification": "anomaly",
+          "selection_reason": "관측 끝으로 종료 확인이 불가능한 범위입니다.",
+          "observed_facts": [
+            {
+              "text": "공정 시작은 관측됐지만 실제 End 근거가 없습니다.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "not-in-evidence:999"
+                }
+              ]
+            }
+          ],
+          "suspected_points": [
+            {
+              "text": "관측 범위 이후의 공정 로그를 확인하세요.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "not-in-evidence:999"
+                }
+              ]
+            }
+          ],
+          "evidence": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:1",
+              "source_root": "Module1",
+              "source_file": "20261006/FUNC_FNC_PROC_18.log",
+              "line_no": 1,
+              "ts": "2026-10-06T18:22:41.159"
+            }
+          ],
+          "limitations": [
+            "이 근거만으로 공정 중단이나 HW 고장을 확정할 수 없습니다."
+          ],
+          "next_checks": [
+            "새 작업에서 이후 파일을 다시 분석하세요."
+          ],
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null
+          },
+          "selection_evidence_refs": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "not-in-evidence:999"
+            }
+          ]
+        },
+        "validation": {
+          "schema": "passed",
+          "citations": "passed"
+        },
+        "error_message": null,
+        "requested_at": "2026-10-26T07:01:00Z",
+        "finished_at": "2026-10-26T07:01:10Z"
+      }
+    },
+    {
+      "name": "직접 범위의 상하한 역전",
+      "schema": "RangePolicy",
+      "kind": "semantic",
+      "body": {
+        "mode": "manual",
+        "lower": 2,
+        "upper": 1
+      }
+    },
+    {
+      "name": "포함한 학습 표본 없음",
+      "schema": "BaselineCreate",
+      "kind": "semantic",
+      "body": {
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "recipe": "TEST_RCP_03",
+        "process_type": "PROC",
+        "samples": [
+          {
+            "job_id": "job-training-1",
+            "execution_id": "process-training-1",
+            "included": false,
+            "reason": null
+          }
+        ],
+        "items": [
+          {
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "kind": "duration",
+            "unit": "ms",
+            "range": {
+              "mode": "percent",
+              "percent": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "같은 학습 실행 중복",
+      "schema": "BaselineCreate",
+      "kind": "semantic",
+      "body": {
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "recipe": "TEST_RCP_03",
+        "process_type": "PROC",
+        "samples": [
+          {
+            "job_id": "job-training-1",
+            "execution_id": "process-training-1",
+            "included": true,
+            "reason": null
+          },
+          {
+            "job_id": "job-training-1",
+            "execution_id": "process-training-1",
+            "included": true,
+            "reason": null
+          }
+        ],
+        "items": [
+          {
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "kind": "duration",
+            "unit": "ms",
+            "range": {
+              "mode": "percent",
+              "percent": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "같은 정상 기준 항목 중복",
+      "schema": "BaselineCreate",
+      "kind": "semantic",
+      "body": {
+        "profile_version": "dummy-etch-v4",
+        "pm": "Module1",
+        "recipe": "TEST_RCP_03",
+        "process_type": "PROC",
+        "samples": [
+          {
+            "job_id": "job-training-1",
+            "execution_id": "process-training-1",
+            "included": true,
+            "reason": null
+          }
+        ],
+        "items": [
+          {
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "kind": "duration",
+            "unit": "ms",
+            "range": {
+              "mode": "percent",
+              "percent": 5
+            }
+          },
+          {
+            "key": "step:2:etch",
+            "occurrence": 1,
+            "kind": "duration",
+            "unit": "ms",
+            "range": {
+              "mode": "percent",
+              "percent": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "설정 PM 중복",
+      "schema": "Settings",
+      "kind": "semantic",
+      "body": {
+        "modules": [
+          {
+            "pm": "Module1",
+            "root": {
+              "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "dummy"
+            },
+            "default_profile_version": "dummy-etch-v4",
+            "default_baselines": []
+          },
+          {
+            "pm": "Module1",
+            "root": {
+              "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "different root metadata, same PM"
+            },
+            "default_profile_version": "dummy-etch-v4",
+            "default_baselines": []
+          }
+        ],
+        "alarm_root": {
+          "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+          "source_type": "MENTOR_DUMMY",
+          "masking_scope": "dummy"
+        },
+        "pm_aliases": {},
+        "default_pm": "Module1",
+        "defaults": {
+          "missing_end_minutes": 10,
+          "deviation_percent": 5,
+          "ai_enabled": true,
+          "max_evidence_lines": 100,
+          "rules_version": "rules-demo-v1"
+        },
+        "result_directory": "D:\\SHERLOG_DEMO\\Results",
+        "retention_count": 20,
+        "remember_last_selection": true
+      }
+    }
+  ]
+}

@@ -128,6 +128,7 @@ SHERLOG을 만드는 **Holmes**입니다.
 - [요구사항 명세서 (기능 · 화면)](docs/requirements/REQUIREMENTS_SPEC.md) · [Word](docs/requirements/REQUIREMENTS_SPEC.docx)
 - [DATA 파트 설계](docs/architecture/DATA_ARCHITECTURE.md)
 - [ERD·DB 개발 참고 순서](docs/architecture/README.md)
+- [API 개발 참고 순서](docs/api/README.md) · [API 설계](docs/api/API_SPEC.md) · [상세 목록·DTO](docs/api/ENDPOINTS.md) · [OpenAPI 계약](docs/api/API_CONTRACT.json) — 구현 예정 계약
 - [최소 ERD](docs/architecture/ERD.md) · [테이블별 설명](docs/architecture/TABLE_DEFINITIONS.md) · [ERDCloud SQL](docs/architecture/ERD_CLOUD.sql)
 - [ERD 적합성 검토](docs/architecture/ERD_REVIEW.md) · [저장·조회 규칙](docs/architecture/QUERY_RULES.md)
 - [SQLite 테이블 생성 SQL](backend/storage/schema.sql) · [적용 방법과 제약조건](docs/architecture/SQLITE_SCHEMA.md)
