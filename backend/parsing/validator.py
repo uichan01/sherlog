@@ -35,10 +35,12 @@ REQUIRED: Dict[EventType, Tuple[str, ...]] = {
     EventType.SUBFUNCTION_END: ("subfunction",),
     EventType.RUNTIME: ("params",),
     EventType.PARAM: ("params",),
-    EventType.ALARM_ACT: ("alarm_id",),
-    EventType.ALARM_CLR: ("alarm_id",),
-    EventType.ALARM_RCV: ("alarm_id",),
+    EventType.ALARM_ACT: ("pm", "alarm_id"),  # 알람은 한 파일에 여러 PM이 섞여 PM을 줄에서 읽는다
+    EventType.ALARM_CLR: ("pm", "alarm_id"),
+    EventType.ALARM_RCV: ("pm", "alarm_id"),
 }
+# SEMES 공정 줄은 "Run PROCESS …"·"End PROCESS mode […]"꼴로도 찍힌다. 함수 규칙이 이 줄을 받으면 공정이 ②에서 통째로 빠진다
+PROCESS_WORD = "PROCESS"
 ALARM_ID = re.compile(r"[\w.-]+")  # 한 토큰이면 된다. 자릿수는 로그마다 다르다(형식 예시 7자리, 더미 4자리)
 SLOW_MS = 10.0  # 한 줄을 맞춰 보는 데 이보다 오래 걸린 규칙은 검토가 필요하다
 EXAMPLES = 3  # 사유마다 남기는 원문 예시 수
@@ -207,6 +209,8 @@ def _problems(event: ParsedEvent, rule: MessageRule, parts: List[str], message: 
     alarm_id = event.attrs.get("alarm_id")
     if alarm_id and not ALARM_ID.fullmatch(alarm_id):
         found.append("bad_format:alarm_id")
+    if rule.event_type in (EventType.FUNCTION_RUN, EventType.FUNCTION_END) and event.function == PROCESS_WORD:
+        found.append("process_as_function")  # 공정 규칙이 놓친 공정 줄을 일반 함수 규칙이 받았다
     return found
 
 

@@ -376,6 +376,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
 - `attrs.`이 붙은 값은 6.1의 고정 이름이다. 규칙은 이 이름으로 그룹을 잡아야 한다. 다른 이름(`rcp`, `step` 등)으로 잡으면 값이 있어도 `missing:이름`이 된다(테스트로 확인).
 - 레시피는 정상 기준과 모듈 비교가 공정을 묶는 키이고, Step 번호는 Step 통계의 항목 키다. 그래서 둘을 요구한다.
 - `lot`·`wafer`·`slot`은 POST 줄에 없을 수 있어 요구하지 않는다.
+- 알람은 한 파일에 여러 PM이 섞여 있어, BE가 PM별 알람을 찾으려면 줄마다 `pm`이 있어야 한다. 엔진은 `module` 그룹만 `pm`으로 옮기므로, 규칙이 다른 이름(`pm` 등)으로 잡으면 `missing:pm`이 된다(10-26, -60, 테스트로 확인).
 
 | 유형 | 필수 값 |
 |---|---|
@@ -387,7 +388,11 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
 | `function_run` | `submodule`, `function` |
 | `function_end` | `submodule`, `function`, `status` |
 | `runtime`, `param` | `params` |
-| `alarm_act`, `alarm_clr`, `alarm_rcv` | `attrs.alarm_id` |
+| `alarm_act`, `alarm_clr`, `alarm_rcv` | `pm`, `attrs.alarm_id` |
+
+**함수로 읽힌 공정 줄 [결정] (10-26, -60):** 일반 함수 규칙(`Run <함수> … mode.`, `End <함수> mode [<상태>]`)은 `Run PROCESS …`, `End PROCESS mode […]`도 읽는다. 공정 규칙이 드문 변형(인자가 하나 더 붙은 줄, LOT가 없는 POST 줄, `End PROCESS mode`)을 놓치면 그 줄은 `function=PROCESS`인 함수 줄로 통과한다. ② 실행 색인에서는 그 공정이 통째로 빠진다(더미 PROC 파일에서 Run 줄 하나를 바꾸면 공정 9개가 8개). 그래도 성공률은 1.0이다.
+- 함수 줄의 `function`이 `PROCESS`이면 검토 사유 `process_as_function`을 붙이고 통과로 치지 않는다. SEMES 공정 줄의 표기에 맞춘 검사지만, 어느 프로파일이든 세 변형을 모두 잡는다(테스트로 확인).
+- 기본 프로파일의 함수 규칙은 고치지 않았다. 고치면 프로파일 버전이 바뀌고, 검증기가 이미 잡는다.
 
 **가려진 규칙 찾기 [결정] (10-26):** 엔진은 규칙을 목록 순서대로 맞춰 처음 맞은 규칙 하나만 쓴다. 그래서 일반 규칙이 구체 규칙보다 앞에 오면 뒤 규칙은 한 줄도 못 받는다. 이때 성공률은 그대로라 아무 경고가 없다. 예: `process_end`(아무 상태, INFO)가 `process_end_aborted`(ABORTED, ERROR)보다 앞이면 ABORTED 줄이 INFO로 찍힌다.
 - 검증기는 처음 맞은 규칙 뒤의 규칙도 그 줄에 끝까지 맞춰 본다.
@@ -403,7 +408,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
 **코드와 출력 [결정]:** [`backend/parsing/validator.py`](../../backend/parsing/validator.py)의 `check_profile(FileJob 목록, 프로파일, max_lines)`가 `ProfileReport`를 돌려준다. 빠른 확인은 종류마다 첫 파일 하나와 `max_lines=200`을 넘긴다. 예시는 [`backend/parsing/examples/profile_report.sample.json`](../../backend/parsing/examples/profile_report.sample.json)이다(더미 빠른 확인 결과, 테스트가 최신인지 확인). FE(하수연)와 형식을 맞춰 보는 중이다.
 - **종류별(`LogTypeReport`):** 파일 수와 실패한 파일, 전체·통과 줄 수, `info` 줄 수(따로 보여 준다), 성공률(통과 ÷ 전체), 판정(`all` 모두 읽음 / `partial` 일부 / `none` 맞지 않음), 규칙에 안 걸린 줄의 사유별 수와 예시, 통과한 줄의 유형별 수(Run·End 수 비교), (PM, 알람 ID)마다 센 ACT·CLR 짝 없는 수
 - **규칙별(`RuleReport`):** 걸린 줄, 통과한 줄, 통과 못 한 사유별 수, `near_miss`(어느 규칙에도 안 걸렸지만 이 규칙의 템플릿 모양인 줄, 즉 걸렀어야 할 수 있는 줄), `shadowed_by`(앞 규칙에 가려져 못 받은 줄), 실행 시간, 검토 사유, 원문 예시
-- **통과 못 한 사유:** 엔진의 `partial` 사유(6.1), `missing:필드`, `bad_format:ts`, `bad_format:alarm_id`, `template_mismatch`, `generic_template`
+- **통과 못 한 사유:** 엔진의 `partial` 사유(6.1), `missing:필드`, `bad_format:ts`, `bad_format:alarm_id`, `template_mismatch`, `generic_template`, `process_as_function`
 - **다음 단계 가능 여부(`can_proceed`):** alarm이 아닌 종류가 하나라도 `none`이면 거짓이다. 파일을 넘기지 않은 종류도 `none`이다.
 
 **검증 범위**
@@ -606,6 +611,7 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다.
 | 10-26 | LLM 샘플의 크기는 줄 수가 아니라 토큰 예산(30,000 = 출력 8,000 + 프롬프트 4,000 + 샘플 18,000)으로 정하고, 그 안에서 모든 모양을 먼저 넣는다. 못 들어간 모양은 다음 호출로 나눈다(8장) | 줄 길이가 로그마다 달라 200줄 고정은 한도를 넘거나 남긴다. 원본을 대표하는 데는 줄 수보다 모양이 빠짐없이 들어가는 것이 중요하다(금준영) |
 | 10-26 | LLM 프로파일 제작은 샘플을 만드는 데까지 DATA, 그 뒤(프롬프트·호출·보완)는 AI가 맡는다(1장, 8장) | 금준영 결정 |
 | 10-26 | 검증기는 앞 규칙에 가려져 한 줄도 못 받은 규칙을 `shadowed`로 표시한다. 앞 규칙이 뒤 규칙이 못 읽는 줄까지 가져갔을 때만 가려진 것으로 본다(7장, -59에서 템플릿 기준을 바꿈) | 가려진 규칙은 성공률을 바꾸지 않아 경고 없이 틀린다(예: ABORTED가 INFO). silent fail은 항상 드러내야 한다(금준영). 템플릿이 같은 두 규칙은 템플릿으로 가를 수 없다 |
+| 10-26 | 함수 줄의 `function`이 `PROCESS`이면 `process_as_function`, 알람 줄은 `pm`도 필수로 본다(7장, -60) | silent fail 점검에서 재현: 공정 줄이 함수로 읽혀 ②에서 공정이 빠지거나, 알람 PM이 비어 BE가 PM별 알람을 못 찾는데 성공률은 1.0이었다 |
 
 ## 15. 작업 계획
 
@@ -638,3 +644,4 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다.
 | [S15P31B107-56](https://ssafy.atlassian.net/browse/S15P31B107-56) | LLM 샘플을 토큰 예산 안에서 고르기(10-26) | 2 | -41 |
 | [S15P31B107-58](https://ssafy.atlassian.net/browse/S15P31B107-58) | 검증기: 앞 규칙에 가려진 규칙 표시(10-26) | 2 | -40 |
 | [S15P31B107-59](https://ssafy.atlassian.net/browse/S15P31B107-59) | 가려진 규칙 검사의 오탐 수정(ABORTED만 있는 샘플, 10-26) | 1 | -58 |
+| [S15P31B107-60](https://ssafy.atlassian.net/browse/S15P31B107-60) | 검증기: 함수로 읽힌 공정 줄과 빈 알람 PM 표시(10-26) | 2 | -40 |
