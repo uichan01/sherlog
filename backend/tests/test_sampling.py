@@ -7,7 +7,7 @@ import pytest
 from parsing.catalog import list_files, root_dir
 from parsing.engine import parse_file
 from parsing.profile import ParsingProfile
-from parsing.sampling import select_sample
+from parsing.sampling import SAMPLE_TOKENS, estimate_tokens, select_sample
 
 REPO = Path(__file__).resolve().parents[2]
 PROFILE = ParsingProfile.model_validate_json((REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json").read_text(encoding="utf-8"))
@@ -35,7 +35,8 @@ def test_sample_covers_every_shape_and_rule(log_type, tmp_path):
     files = files_of(log_type)
     sample = select_sample(files, log_type)
     picked = sample.block + sample.lines
-    assert len(picked) <= 200 and len({(l.source_file, l.line_no) for l in picked}) == len(picked)
+    assert len({(l.source_file, l.line_no) for l in picked}) == len(picked)
+    assert sample.used_tokens == sum(estimate_tokens(l.text) for l in picked) <= sample.max_tokens == SAMPLE_TOKENS
     assert all(s.sampled >= min(2, s.count) for s in sample.shapes)  # 모든 모양이 1~2줄씩 들어간다
     assert sum(s.count for s in sample.shapes) == sample.total_lines
 
@@ -53,6 +54,30 @@ def test_block_is_one_run_of_lines():
     assert [l.line_no for l in block] == list(range(block[0].line_no, block[0].line_no + 25))
 
 
+def test_size_is_a_token_budget_not_a_line_count():
+    files = files_of("submodule")
+    assert len(select_sample(files, "submodule").lines) > 200  # 짧은 줄이 많으면 예전 200줄보다 많이 들어간다
+    small = select_sample(files, "submodule", max_tokens=3_000)
+    assert small.used_tokens <= 3_000 and all(s.sampled for s in small.shapes)  # 빠듯해도 모양부터 넣는다
+    one_each = select_sample(files, "submodule", max_tokens=50, count_tokens=lambda text: 1)  # LLM 토크나이저로 바꿔 셀 수 있다
+    assert len(one_each.block + one_each.lines) == 50
+
+
+def test_shapes_left_out_by_the_budget_can_be_sampled_next():
+    files = files_of("submodule")
+    first = select_sample(files, "submodule", max_tokens=600)
+    missing = {s.shape for s in first.shapes if not s.sampled}
+    assert missing
+    covered = {s.shape for s in first.shapes if s.sampled}
+    while missing:  # 남은 모양만으로 다음 호출의 샘플을 만든다
+        nxt = select_sample(files, "submodule", max_tokens=600, only_shapes=missing)
+        got = {s.shape for s in nxt.shapes if s.sampled}
+        assert got and not nxt.block and nxt.used_tokens <= 600 and {s.shape for s in nxt.shapes} == missing
+        covered |= got
+        missing -= got
+    assert covered == {s.shape for s in first.shapes}
+
+
 def test_same_input_and_seed_give_same_sample():
     files = files_of("submodule")
     assert select_sample(files, "submodule") == select_sample(list(reversed(files)), "submodule")
@@ -64,7 +89,7 @@ def test_lot_and_wafer_values_do_not_leave():
     raw = "\n".join(p.read_text(encoding="utf-8") for _, p in files)
     originals = set(re.findall(r"\]([^\s\[\]_]+)_PJ\d+@", raw)) | set(re.findall(r"wafer id : (\S+)", raw))
     assert originals
-    sample = select_sample(files, "submodule", max_lines=10_000)  # 모든 줄을 넣어도 남지 않는다
+    sample = select_sample(files, "submodule", max_tokens=10**9)  # 모든 줄을 넣어도 남지 않는다
     text = "\n".join(l.text + l.shape for l in sample.block + sample.lines) + "\n".join(s.shape for s in sample.shapes)
     assert not [v for v in originals if v in text]
     fake_lots = set(re.findall(r"\]([^\s\[\]_]+)_PJ\d+@", text))
