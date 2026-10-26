@@ -159,6 +159,18 @@ def test_broken_rules_are_flagged(change, rule_id, review, verdict):
     assert types["submodule"].verdict == verdict
 
 
+def test_timestamps_without_a_year_skip_the_file_date_check(tmp_path):
+    # 공개 로그(Proxifier 등)는 시각에 연도가 없어 1900년으로 읽힌다. 파일 날짜와 비교하면 모든 줄이 떨어진다.
+    # 연도가 있는 형식의 월·일 뒤바뀜은 위 test_broken_rules_are_flagged가 그대로 잡는다
+    def no_year(types):
+        types["submodule"]["header"]["ts_format"] = "%m/%d %H:%M:%S.%f"
+
+    path = tmp_path / "Submodule98_18.log"
+    path.write_bytes(b"[10/06 18:03:58.821][Module1] (  408-I-Func_code.cpp      ) subfunction1 Start.\r\n")
+    _, types = report_of([submodule_job(path)], edited(no_year))
+    assert types["submodule"].verdict == "all" and not any(r.review for r in types["submodule"].rules)
+
+
 @pytest.mark.parametrize("rule_id, group, other", [("process_run", "recipe", "rcp"), ("step_run", "step_no", "step")])
 def test_values_under_other_names_are_flagged(rule_id, group, other):
     # BE 2는 고정 이름으로 attrs를 찾는다(6.1장). 다른 이름으로 뽑으면 값이 있어도 빠진 것으로 본다
