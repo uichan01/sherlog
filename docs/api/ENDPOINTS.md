@@ -704,6 +704,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `first_ts` | string / null | 아니오 |  기본값: null |
 | `last_ts` | string / null | 아니오 |  기본값: null |
 | `recipes` | string[] | 아니오 |  기본값: [] |
+| `unknown_files` | string[] | 아니오 |  기본값: [] |
 
 ### `FileState`
 
@@ -730,6 +731,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `ok` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `partial` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `unparsed` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `continued` | integer | 아니오 |  기본값: 0 |
 | `unparsed_reasons` | object | 아니오 |  기본값: {} |
 | `rule_hits` | object | 아니오 |  기본값: {} |
 | `elapsed_ms` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -803,6 +805,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `unmatched_examples` | object | 아니오 |  기본값: {} |
 | `event_counts` | object | 아니오 |  기본값: {} |
 | `alarm_unpaired` | object | 아니오 |  기본값: {} |
+| `continued` | integer | 아니오 |  기본값: 0 |
+| `continued_examples` | LineExample[] | 아니오 |  기본값: [] |
 | `rules` | RuleReport[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `RuleReport`
@@ -829,6 +833,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `max_lines` | integer / null | 아니오 |  기본값: null |
 | `can_proceed` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `log_types` | LogTypeReport[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unknown_files` | string[] | 아니오 |  기본값: [] |
 
 ### `ErrorResponse`
 
