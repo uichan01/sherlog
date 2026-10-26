@@ -20,6 +20,17 @@ backend:
     when: always                        # 실패해도 Tests 탭에 어느 테스트가 깨졌는지 남김
     reports: { junit: backend/junit.xml }
 
+frontend:
+  stage: test
+  image: node:24-slim                   # package.json engines >=22.12
+  variables: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }   # 웹 검사에는 Electron 실행 파일이 필요 없다
+  cache: { key: { files: [frontend/package-lock.json] }, paths: [frontend/.npm] }
+  script:
+    - cd frontend
+    - npm ci --cache .npm --no-audit --no-fund
+    - npm run test:model
+    - npm run build:web                 # typecheck 포함
+
 preview-deploy:
   stage: deploy
   tags: [ec2-deploy]
@@ -27,7 +38,10 @@ preview-deploy:
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
   script:
-    - docker compose -f deploy/preview/compose.yml up -d --build --remove-orphans
+    - docker compose -f deploy/preview/compose.yml up -d --build --remove-orphans --wait
+  after_script:                         # 실패했을 때만 컨테이너 상태 · 로그를 잡 로그에 (팀원은 서버에 못 들어가니까)
+    - '[ "$CI_JOB_STATUS" = success ] || docker compose -f deploy/preview/compose.yml ps -a'
+    - '[ "$CI_JOB_STATUS" = success ] || docker compose -f deploy/preview/compose.yml logs --tail=80'
   environment:
     name: preview
     url: https://k15b107.p.ssafy.io
