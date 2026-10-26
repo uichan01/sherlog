@@ -65,7 +65,32 @@ LLM이 처음 보는 로그 형식에서도 파싱 프로파일을 잘 만드는
 6. **평가 코드.** loghub-2.0 LICENSE는 데이터만 다루고, 평가 코드의 라이선스는 없다. GA·PA·FGA·FTA는 직접 구현한다(수십 줄).
 7. **이용 조건.** 이 프로젝트가 "research or academic work"에 해당하는지는 나중에 따로 확인한다(금준영). 확인 전까지 데이터는 Git에 넣지 않고 로컬에서만 쓴다.
 
-## 6. 확인하지 못한 것
+**채점기에서 정한 것 (10-26, [S15P31B107-91](https://ssafy.atlassian.net/browse/S15P31B107-91)):** 1번은 템플릿 문자열 기준으로 정했다. 6번은 직접 구현했다. 2·5번은 아직 남았다(아래 6장).
+
+## 6. 채점하는 법
+
+```bash
+python scripts/fetch_loghub_2k.py Proxifier          # datasets/public/loghub_2k_corrected/d9d4180/Proxifier/ 에 받는다(Git에 안 들어감)
+cd backend
+python -m parsing.scoring ../datasets/public/loghub_2k_corrected/d9d4180/Proxifier/Proxifier_2k.log \
+    ../datasets/public/loghub_2k_corrected/d9d4180/Proxifier/Proxifier_2k.log_structured_corrected.csv \
+    proxifier_profile.json proxifier
+```
+
+- **받는 스크립트**([`scripts/fetch_loghub_2k.py`](../../scripts/fetch_loghub_2k.py)): logparser 커밋 `d9d4180`(전체 해시 고정)의 `<시스템>_2k.log`, `_structured_corrected.csv`, `_templates_corrected.csv`를 받는다. 기본은 Windows·Android·HealthApp·Proxifier다. 이미 받은 파일은 건너뛴다.
+- **채점기**([`backend/parsing/scoring.py`](../../backend/parsing/scoring.py)): 프로파일로 파일을 읽어, 줄마다 걸린 규칙의 `template`을 정답 CSV의 `EventTemplate`과 `LineId`로 맞춰 비교한다. 결과(`Score`)는 줄 수, 규칙에 걸린 줄 수, 정답·예측 템플릿 수, GA·PGA·RGA·FGA, PA, PTA·RTA·FTA다.
+  - 정의는 3장의 공식 코드와 같다. 그 코드에는 라이선스가 없어 옮기지 않고 정의만 따라 다시 썼다.
+  - GA·FGA는 예측 템플릿 문자열로 묶는다. 그래서 템플릿이 같은 두 규칙(ABORTED용과 일반)은 한 묶음이 된다.
+  - 규칙에 안 걸린 줄은 줄마다 따로인 예측으로 본다. 어느 지표에서도 맞은 것으로 치지 않는다(정답이 한 줄짜리 묶음이어도 우연히 맞지 않는다). 정답이 빈 줄은 공식 코드처럼 뺀다.
+  - FTA는 공식 코드처럼, 예측 묶음의 정답이 모두 그 템플릿 문자열과 같으면 맞은 것으로 본다. 그 정답 템플릿의 줄이 다 모였는지는 보지 않는다.
+  - PA는 문자열이 똑같아야 맞다. 공백이나 `<*>` 정규화는 하지 않는다.
+  - 검증기의 줄 판정을 작업자 하나에서 돌린다. LLM이 만든 정규식이 폭주해도 30초 제한으로 멈추고 오류를 낸다.
+- **아직 재지 않는 것**
+  - 줄 머리 열(시각·레벨·컴포넌트)의 비교. 시스템별 열 대응표가 먼저 필요하다(5장 5번).
+  - 연도 없는 시각은 1900년으로 읽혀, 검증기에서는 `bad_format:ts`로 표시된다(5장 2번). 채점은 걸린 규칙만 보므로 점수에는 영향이 없다.
+  - Loghub-2.0 전체 채점.
+
+## 7. 확인하지 못한 것
 
 - Khan et al. 논문 본문(접속 실패). 수정 규칙은 파일과 코드로만 확인했다.
 - 수정판 A와 B 중 어느 쪽이 원 저자 판본인지, 왜 다른지.
@@ -76,7 +101,7 @@ LLM이 처음 보는 로그 형식에서도 파싱 프로파일을 잘 만드는
 - 토큰 수는 바이트로 어림했고, 사내 vLLM 토크나이저로 재지 않았다.
 - `sampling.py`의 줄 머리 감지(SEMES 모양 기준)가 공개 로그에서도 쓸 만한지(실행해 보지 않음).
 
-## 7. 출처
+## 8. 출처
 
 - loghub: https://github.com/logpai/loghub , LICENSE https://raw.githubusercontent.com/logpai/loghub/master/LICENSE
 - Windows 2k: https://raw.githubusercontent.com/logpai/loghub/master/Windows/Windows_2k.log_structured.csv , https://raw.githubusercontent.com/logpai/loghub/master/Windows/README.md
