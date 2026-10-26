@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import './shadcn.css'
 import '../../../../docs/design/tokens.css'
 import '../../../../docs/design/components.css'
 import './style.css'

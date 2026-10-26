@@ -7,9 +7,10 @@
     "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "config", "*.config.ts"]
+  "include": ["src", "config", "*.config.ts", "tests/harness.tsx"]
 }

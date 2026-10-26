@@ -1,0 +1,49 @@
+/* shadcn utilities only: 기존 전역 CSS를 초기화하는 Preflight는 가져오지 않는다. */
+@layer theme, shadcn-reset, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* 전역 Preflight 대신 shadcn 컨트롤에만 브라우저 기본 버튼 모양을 제거한다. */
+@layer shadcn-reset {
+  .sh-button, [data-slot='radio-group-item'] {
+    appearance: none;
+    margin: 0;
+    padding: 0;
+    border: 0 solid transparent;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+  [data-slot='alert'] { border-color: var(--line); }
+}
+
+/* 기존 토큰의 별칭이며 docs/design/tokens.css의 원본 값은 변경하지 않는다. */
+@theme inline {
+  --color-background: var(--surface);
+  --color-foreground: var(--fg);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--fg);
+  --color-primary: var(--accent-strong);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--fill-weak);
+  --color-secondary-foreground: var(--fg);
+  --color-muted: var(--surface-subtle);
+  --color-muted-foreground: var(--fg-secondary);
+  --color-accent: var(--fill-hover);
+  --color-accent-foreground: var(--fg);
+  --color-destructive: var(--danger);
+  --color-border: var(--line);
+  --color-input: var(--line-control);
+  --color-ring: var(--accent);
+  --radius-md: var(--radius-m);
+  --radius-lg: var(--radius-l);
+}
+
+/* 저장소 규칙: 그림자 없이 경계선과 포커스 링으로 구분한다. */
+.sh-button { cursor: pointer; font-family: var(--font-sans); }
+.sh-button:disabled { cursor: default; }
+[data-slot='radio-group-item'] { cursor: pointer; background: var(--surface); }
+[data-slot='radio-group-item']:disabled { cursor: not-allowed; }
+[data-slot='tooltip-content'] { font-family: var(--font-sans); }

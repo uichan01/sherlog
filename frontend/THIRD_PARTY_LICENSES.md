@@ -44,6 +44,10 @@
 | @electron/universal/node_modules/minimatch | 9.0.9 | ISC | LICENSE |
 | @electron/windows-sign | 1.2.2 | BSD-2-Clause | LICENSE |
 | @electron/windows-sign/node_modules/fs-extra | 11.4.1 | MIT | LICENSE |
+| @floating-ui/core | 1.8.0 | MIT | LICENSE |
+| @floating-ui/dom | 1.8.0 | MIT | LICENSE |
+| @floating-ui/react-dom | 2.1.9 | MIT | LICENSE |
+| @floating-ui/utils | 0.2.12 | MIT | LICENSE |
 | @isaacs/fs-minipass | 4.0.1 | ISC | LICENSE |
 | @jridgewell/gen-mapping | 0.3.13 | MIT | LICENSE |
 | @jridgewell/remapping | 2.3.5 | MIT | LICENSE |
@@ -60,6 +64,66 @@
 | @peculiar/utils | 2.0.3 | MIT | LICENSE |
 | @peculiar/webcrypto | 1.7.1 | MIT | LICENSE.md |
 | @playwright/test | 1.64.1 | Apache-2.0 | LICENSE, NOTICE |
+| @radix-ui/number | 1.1.3 | MIT | LICENSE |
+| @radix-ui/primitive | 1.2.0 | MIT | LICENSE |
+| @radix-ui/react-accessible-icon | 1.2.0 | MIT | LICENSE |
+| @radix-ui/react-accordion | 1.3.1 | MIT | LICENSE |
+| @radix-ui/react-alert-dialog | 1.2.1 | MIT | LICENSE |
+| @radix-ui/react-arrow | 1.1.17 | MIT | LICENSE |
+| @radix-ui/react-aspect-ratio | 1.2.0 | MIT | LICENSE |
+| @radix-ui/react-avatar | 1.3.1 | MIT | LICENSE |
+| @radix-ui/react-checkbox | 1.4.1 | MIT | LICENSE |
+| @radix-ui/react-collapsible | 1.2.1 | MIT | LICENSE |
+| @radix-ui/react-collection | 1.2.0 | MIT | LICENSE |
+| @radix-ui/react-compose-refs | 1.1.5 | MIT | LICENSE |
+| @radix-ui/react-context | 1.3.0 | MIT | LICENSE |
+| @radix-ui/react-context-menu | 2.4.1 | MIT | LICENSE |
+| @radix-ui/react-dialog | 1.3.1 | MIT | LICENSE |
+| @radix-ui/react-direction | 1.2.0 | MIT | LICENSE |
+| @radix-ui/react-dismissable-layer | 1.2.1 | MIT | LICENSE |
+| @radix-ui/react-dropdown-menu | 2.2.1 | MIT | LICENSE |
+| @radix-ui/react-focus-guards | 1.2.0 | MIT | LICENSE |
+| @radix-ui/react-focus-scope | 1.3.1 | MIT | LICENSE |
+| @radix-ui/react-form | 0.3.0 | MIT | LICENSE |
+| @radix-ui/react-hover-card | 1.2.1 | MIT | LICENSE |
+| @radix-ui/react-id | 1.1.4 | MIT | LICENSE |
+| @radix-ui/react-label | 2.1.17 | MIT | LICENSE |
+| @radix-ui/react-menu | 2.2.1 | MIT | LICENSE |
+| @radix-ui/react-menubar | 1.2.1 | MIT | LICENSE |
+| @radix-ui/react-navigation-menu | 1.4.1 | MIT | LICENSE |
+| @radix-ui/react-one-time-password-field | 0.2.1 | MIT | LICENSE |
+| @radix-ui/react-password-toggle-field | 0.2.1 | MIT | LICENSE |
+| @radix-ui/react-popover | 1.3.1 | MIT | LICENSE |
+| @radix-ui/react-popper | 1.4.0 | MIT | LICENSE |
+| @radix-ui/react-portal | 1.2.0 | MIT | LICENSE |
+| @radix-ui/react-presence | 1.1.11 | MIT | LICENSE |
+| @radix-ui/react-primitive | 2.2.0 | MIT | LICENSE |
+| @radix-ui/react-progress | 1.2.1 | MIT | LICENSE |
+| @radix-ui/react-radio-group | 1.5.1 | MIT | LICENSE |
+| @radix-ui/react-roving-focus | 1.2.1 | MIT | LICENSE |
+| @radix-ui/react-scroll-area | 1.4.0 | MIT | LICENSE |
+| @radix-ui/react-select | 2.4.1 | MIT | LICENSE |
+| @radix-ui/react-separator | 1.2.0 | MIT | LICENSE |
+| @radix-ui/react-slider | 1.6.1 | MIT | LICENSE |
+| @radix-ui/react-slot | 1.5.0 | MIT | LICENSE |
+| @radix-ui/react-switch | 1.4.1 | MIT | LICENSE |
+| @radix-ui/react-tabs | 1.2.1 | MIT | LICENSE |
+| @radix-ui/react-toast | 1.3.1 | MIT | LICENSE |
+| @radix-ui/react-toggle | 1.2.1 | MIT | LICENSE |
+| @radix-ui/react-toggle-group | 1.2.1 | MIT | LICENSE |
+| @radix-ui/react-toolbar | 1.2.1 | MIT | LICENSE |
+| @radix-ui/react-tooltip | 1.4.1 | MIT | LICENSE |
+| @radix-ui/react-use-callback-ref | 1.1.5 | MIT | LICENSE |
+| @radix-ui/react-use-controllable-state | 1.3.0 | MIT | LICENSE |
+| @radix-ui/react-use-effect-event | 0.0.5 | MIT | LICENSE |
+| @radix-ui/react-use-escape-keydown | 1.1.6 | MIT | LICENSE |
+| @radix-ui/react-use-is-hydrated | 0.1.3 | MIT | LICENSE |
+| @radix-ui/react-use-layout-effect | 1.1.4 | MIT | LICENSE |
+| @radix-ui/react-use-previous | 1.1.4 | MIT | LICENSE |
+| @radix-ui/react-use-rect | 1.1.4 | MIT | LICENSE |
+| @radix-ui/react-use-size | 1.1.5 | MIT | LICENSE |
+| @radix-ui/react-visually-hidden | 1.2.13 | MIT | LICENSE |
+| @radix-ui/rect | 1.1.3 | MIT | LICENSE |
 | @rolldown/binding-android-arm-eabi | 1.2.15 | MIT | optional / 설치되지 않음 |
 | @rolldown/binding-android-arm64 | 1.2.15 | MIT | optional / 설치되지 않음 |
 | @rolldown/binding-darwin-arm64 | 1.2.15 | MIT | optional / 설치되지 않음 |
@@ -78,6 +142,34 @@
 | @rolldown/pluginutils | 1.0.1 | MIT | LICENSE |
 | @sindresorhus/is | 4.6.0 | MIT | license |
 | @szmarczak/http-timer | 4.0.6 | MIT | LICENSE |
+| @tailwindcss/node | 4.3.3 | MIT | LICENSE |
+| @tailwindcss/node/node_modules/lightningcss | 1.32.0 | MPL-2.0 | LICENSE |
+| @tailwindcss/node/node_modules/lightningcss-android-arm64 | 1.32.0 | MPL-2.0 | optional / 설치되지 않음 |
+| @tailwindcss/node/node_modules/lightningcss-darwin-arm64 | 1.32.0 | MPL-2.0 | optional / 설치되지 않음 |
+| @tailwindcss/node/node_modules/lightningcss-darwin-x64 | 1.32.0 | MPL-2.0 | optional / 설치되지 않음 |
+| @tailwindcss/node/node_modules/lightningcss-freebsd-x64 | 1.32.0 | MPL-2.0 | optional / 설치되지 않음 |
+| @tailwindcss/node/node_modules/lightningcss-linux-arm-gnueabihf | 1.32.0 | MPL-2.0 | optional / 설치되지 않음 |
+| @tailwindcss/node/node_modules/lightningcss-linux-arm64-gnu | 1.32.0 | MPL-2.0 | optional / 설치되지 않음 |
+| @tailwindcss/node/node_modules/lightningcss-linux-arm64-musl | 1.32.0 | MPL-2.0 | optional / 설치되지 않음 |
+| @tailwindcss/node/node_modules/lightningcss-linux-x64-gnu | 1.32.0 | MPL-2.0 | optional / 설치되지 않음 |
+| @tailwindcss/node/node_modules/lightningcss-linux-x64-musl | 1.32.0 | MPL-2.0 | optional / 설치되지 않음 |
+| @tailwindcss/node/node_modules/lightningcss-win32-arm64-msvc | 1.32.0 | MPL-2.0 | optional / 설치되지 않음 |
+| @tailwindcss/node/node_modules/lightningcss-win32-x64-msvc | 1.32.0 | MPL-2.0 | LICENSE |
+| @tailwindcss/node/node_modules/magic-string | 0.30.21 | MIT | LICENSE |
+| @tailwindcss/oxide | 4.3.3 | MIT | LICENSE |
+| @tailwindcss/oxide-android-arm64 | 4.3.3 | MIT | optional / 설치되지 않음 |
+| @tailwindcss/oxide-darwin-arm64 | 4.3.3 | MIT | optional / 설치되지 않음 |
+| @tailwindcss/oxide-darwin-x64 | 4.3.3 | MIT | optional / 설치되지 않음 |
+| @tailwindcss/oxide-freebsd-x64 | 4.3.3 | MIT | optional / 설치되지 않음 |
+| @tailwindcss/oxide-linux-arm-gnueabihf | 4.3.3 | MIT | optional / 설치되지 않음 |
+| @tailwindcss/oxide-linux-arm64-gnu | 4.3.3 | MIT | optional / 설치되지 않음 |
+| @tailwindcss/oxide-linux-arm64-musl | 4.3.3 | MIT | optional / 설치되지 않음 |
+| @tailwindcss/oxide-linux-x64-gnu | 4.3.3 | MIT | optional / 설치되지 않음 |
+| @tailwindcss/oxide-linux-x64-musl | 4.3.3 | MIT | optional / 설치되지 않음 |
+| @tailwindcss/oxide-wasm32-wasi | 4.3.3 | MIT | optional / 설치되지 않음 |
+| @tailwindcss/oxide-win32-arm64-msvc | 4.3.3 | MIT | optional / 설치되지 않음 |
+| @tailwindcss/oxide-win32-x64-msvc | 4.3.3 | MIT | LICENSE |
+| @tailwindcss/vite | 4.3.3 | MIT | LICENSE |
 | @types/cacheable-request | 6.0.3 | MIT | LICENSE |
 | @types/debug | 4.1.13 | MIT | LICENSE |
 | @types/fs-extra | 9.0.13 | MIT | LICENSE |
@@ -125,6 +217,7 @@
 | app-builder-lib/node_modules/semver | 7.7.4 | ISC | LICENSE |
 | app-builder-lib/node_modules/universalify | 0.1.2 | MIT | LICENSE |
 | argparse | 2.0.1 | Python-2.0 | LICENSE |
+| aria-hidden | 1.2.6 | MIT | LICENSE |
 | asn1js | 3.1.0 | BSD-3-Clause | LICENSE |
 | async | 3.2.6 | MIT | LICENSE |
 | async-exit-hook | 2.0.1 | MIT | license |
@@ -151,8 +244,10 @@
 | chownr | 3.0.0 | BlueOak-1.0.0 | LICENSE.md |
 | chromium-pickle-js | 0.2.0 | MIT | 패키지 원문 확인 필요 |
 | ci-info | 4.4.0 | MIT | LICENSE |
+| class-variance-authority | 0.7.1 | Apache-2.0 | LICENSE |
 | cliui | 8.0.1 | ISC | LICENSE.txt |
 | clone-response | 1.0.3 | MIT | LICENSE |
+| clsx | 2.1.1 | MIT | license |
 | color-convert | 2.0.1 | MIT | LICENSE |
 | color-name | 1.1.4 | MIT | LICENSE |
 | combined-stream | 1.0.8 | MIT | License |
@@ -175,6 +270,7 @@
 | delayed-stream | 1.0.0 | MIT | License |
 | detect-libc | 2.1.2 | Apache-2.0 | LICENSE |
 | detect-node | 2.1.0 | MIT | LICENSE |
+| detect-node-es | 1.1.0 | MIT | LICENSE |
 | dir-compare | 4.2.0 | MIT | LICENSE |
 | dir-compare/node_modules/balanced-match | 1.0.2 | MIT | LICENSE.md |
 | dir-compare/node_modules/brace-expansion | 1.1.21 | MIT | LICENSE |
@@ -199,6 +295,7 @@
 | electron/node_modules/undici-types | 7.24.6 | MIT | LICENSE |
 | emoji-regex | 8.0.0 | MIT | LICENSE-MIT.txt |
 | end-of-stream | 1.4.5 | MIT | LICENSE |
+| enhanced-resolve | 5.26.0 | MIT | LICENSE |
 | env-paths | 3.0.0 | MIT | license |
 | err-code | 2.0.3 | MIT | 패키지 원문 확인 필요 |
 | es-define-property | 1.0.1 | MIT | LICENSE |
@@ -224,6 +321,7 @@
 | gensync | 1.0.0-beta.2 | MIT | LICENSE |
 | get-caller-file | 2.0.5 | ISC | LICENSE.md |
 | get-intrinsic | 1.3.0 | MIT | LICENSE |
+| get-nonce | 1.0.1 | MIT | LICENSE |
 | get-proto | 1.0.1 | MIT | LICENSE |
 | get-stream | 5.2.0 | MIT | license |
 | glob | 7.2.3 | ISC | LICENSE |
@@ -280,6 +378,7 @@
 | lodash | 4.18.1 | MIT | LICENSE |
 | lowercase-keys | 2.0.0 | MIT | license |
 | lru-cache | 5.1.1 | ISC | LICENSE |
+| lucide-react | 1.61.0 | ISC | LICENSE |
 | magic-string | 1.4.4 | MIT | LICENSE |
 | matcher | 3.0.0 | MIT | license |
 | math-intrinsics | 1.1.0 | MIT | LICENSE |
@@ -330,8 +429,12 @@
 | pvtsutils | 1.3.6 | MIT | LICENSE |
 | pvutils | 1.2.0 | MIT | LICENSE |
 | quick-lru | 5.1.1 | MIT | license |
+| radix-ui | 1.8.1 | MIT | LICENSE |
 | react | 19.3.1 | MIT | LICENSE |
 | react-dom | 19.3.1 | MIT | LICENSE |
+| react-remove-scroll | 2.7.2 | MIT | LICENSE |
+| react-remove-scroll-bar | 2.3.8 | MIT | 패키지 원문 확인 필요 |
+| react-style-singleton | 2.2.3 | MIT | LICENSE |
 | read-binary-file-arch | 1.0.6 | MIT | 패키지 원문 확인 필요 |
 | readable-stream | 2.3.8 | MIT | LICENSE |
 | require-directory | 2.1.1 | MIT | LICENSE |
@@ -364,6 +467,9 @@
 | strip-ansi | 6.0.1 | MIT | license |
 | sumchecker | 3.0.1 | Apache-2.0 | LICENSE |
 | supports-color | 7.2.0 | MIT | license |
+| tailwind-merge | 3.7.0 | MIT | LICENSE.md |
+| tailwindcss | 4.3.3 | MIT | LICENSE |
+| tapable | 2.3.3 | MIT | LICENSE |
 | tar | 7.5.22 | BlueOak-1.0.0 | LICENSE.md |
 | tar/node_modules/yallist | 5.0.0 | BlueOak-1.0.0 | LICENSE.md |
 | temp | 0.9.4 | MIT | LICENSE |
@@ -383,6 +489,8 @@
 | unzipper | 0.12.5 | MIT | LICENSE |
 | unzipper/node_modules/fs-extra | 11.3.1 | MIT | LICENSE |
 | update-browserslist-db | 1.3.4 | MIT | LICENSE |
+| use-callback-ref | 1.3.3 | MIT | LICENSE |
+| use-sidecar | 1.1.3 | MIT | LICENSE |
 | utf8-byte-length | 1.0.5 | (WTFPL OR MIT) | LICENSE.MIT.txt, LICENSE.WTFPL.txt |
 | util-deprecate | 1.0.2 | MIT | LICENSE |
 | vite | 8.3.5 | MIT | LICENSE.md |
@@ -396,3 +504,7 @@
 | yargs | 17.7.3 | MIT | LICENSE |
 | yargs-parser | 21.1.1 | ISC | LICENSE.txt |
 | yocto-queue | 0.1.0 | MIT | license |
+
+## Vendored shadcn/ui source
+
+Button, Card, Badge, Alert, Radio Group, Tooltip are adapted from the official new-york-v4 registry at https://ui.shadcn.com/r/styles/new-york-v4/. Copyright and MIT license: [SHADCN_UI_LICENSE.md](licenses/SHADCN_UI_LICENSE.md). Local changes map styles to SHERLOG tokens, remove component shadows and set the default button type.
