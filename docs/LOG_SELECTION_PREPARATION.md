@@ -132,3 +132,7 @@ TooltipTrigger의 asChild 합성으로 버튼 data-slot이 tooltip-trigger로 �
 로컬 변경은 이 대화에서 구현한 로그 선택 화면·shadcn 적용·테마 버튼 수정과 관련 문서/검증만 포함한다. 다른 작업자의 미커밋 변경은 식별되지 않았다. 실행 파일, node_modules, test-results(스크린샷·실행 기록·진단 파일)는 Git에서 제외한다. 원격 dev에 추가된 ERD·SQLite 스키마·샘플링·Jira 자동화 변경은 별도 원격 커밋으로 보존해 기능 브랜치에 통합한다.
 
 제출 결과: 기능 커밋 0d90264, 최신 dev d8acb02 통합 커밋 0ee7993을 푸시하고 [dev 대상 MR !41](https://lab.ssafy.com/s15-final/S15P31B107/-/merge_requests/41)을 생성했다. 병합은 진행하지 않았다.
+
+## 후속 ② 연결
+
+MR !41은 5495792로 dev에 병합됐다. 이후 feat/parsing-profile-screen 작업에서 ① 다음 버튼을 ②에 연결하고 공통 단계 표시를 추출했다. 이 문서의 최소 전달 확인만 표시한다는 설명은 ① 제출 당시의 범위이며, 현재 앱은 ②로 이동하고 동일 선택으로 복귀할 때 상태를 유지한다. 최신 연결·목업·검증은 [읽는 방법 화면](PARSING_PROFILE_SCREEN.md)을 참고한다.

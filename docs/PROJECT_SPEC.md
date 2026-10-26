@@ -371,7 +371,7 @@ DATA `attrs`의 고정 이름은 `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_n
 
 ## 6. 프론트 / 모바일 프레임워크
 
-프론트엔드 실행 기반은 `frontend/`에 있으며, Electron main·preload와 React renderer를 분리합니다. 폴더 선택 IPC와 테마 기반 위에 새 분석 ① 로그 선택 화면(달력·모듈·요약·선택 전달)을 구현했습니다. 공통 UI는 shadcn/ui 컴포넌트를 기존 SHERLOG 토큰에 맞춰 사용합니다. Electron 폴더 선택만 실제이며 날짜·접근 상태·파일 수·Recipe는 목업입니다. 실행·검증은 [프론트엔드 실행 환경](FRONTEND_SETUP.md), 동작·전달 계약·후속 API는 [로그 선택 화면](LOG_SELECTION_PREPARATION.md)을 참고합니다. Python 실행·실제 파싱·나머지 분석 화면은 후속 범위입니다.
+프론트엔드 실행 기반은 `frontend/`에 있으며, Electron main·preload와 React renderer를 분리합니다. 폴더 선택 IPC와 테마 기반 위에 새 분석 ① 로그 선택(달력·모듈·요약)과 ② 읽는 방법(프로파일 선택·종류별 미리보기·알람 설정)을 구현하고 이전 선택을 유지하며 연결했습니다. 공통 UI는 shadcn/ui 컴포넌트를 기존 SHERLOG 토큰에 맞춰 사용합니다. Electron 폴더 선택만 실제이며 날짜·접근 상태·파일 수·Recipe는 목업입니다. 실행·검증은 [프론트엔드 실행 환경](FRONTEND_SETUP.md), 동작·전달 계약·후속 API는 [로그 선택 화면](LOG_SELECTION_PREPARATION.md)을 참고합니다. ②의 동작과 FE 전달 계약은 [읽는 방법 화면](PARSING_PROFILE_SCREEN.md)을 참고합니다. Python 실행·실제 파싱·프로파일 AI 생성/검토·나머지 분석 화면은 후속 범위입니다.
 
 - **프론트엔드:** React + TypeScript
 - **Windows 데스크톱 앱:** Electron

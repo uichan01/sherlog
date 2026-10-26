@@ -255,15 +255,11 @@ def _summarize(log_profile: LogTypeProfile, results) -> LogTypeReport:
 
     hits, near, could = defaultdict(list), defaultdict(list), defaultdict(list)
     unmatched, unmatched_examples = Counter(), defaultdict(list)
-    # 템플릿의 고정 글자 수. 뒤 규칙이 앞 규칙보다 적으면 더 일반적인 규칙이 뒤에 온 의도한 순서다
-    # (process_run 뒤의 function_run). 같거나 많으면 앞의 일반 규칙이 구체 규칙을 가린 것이다
-    fixed = {rule.id: len("".join(_parts(rule.template))) for rule in log_profile.rules}
     for line in lines:
         if line.rule_id is not None:
             hits[line.rule_id].append(line)
             for rule_id in line.also:  # 앞 규칙(line.rule_id)이 가져갔지만 이 규칙도 읽을 수 있었던 줄
-                if fixed[rule_id] >= fixed[line.rule_id]:
-                    could[rule_id].append(line)
+                could[rule_id].append(line)
             continue
         if line.near_miss:
             near[line.near_miss].append(line)
@@ -292,14 +288,26 @@ def _summarize(log_profile: LogTypeProfile, results) -> LogTypeReport:
         alarm_unpaired={"act_without_clr": sum((acts - clrs).values()), "clr_without_act": sum((clrs - acts).values())}
         if alarms else {},
         rules=[
-            _rule_report(rule, hits[rule.id], near[rule.id], [] if hits[rule.id] else could[rule.id], timing[rule.id])
+            _rule_report(rule, hits[rule.id], near[rule.id], [] if hits[rule.id] else _shadowed(could[rule.id], hits), timing[rule.id])
             for rule in log_profile.rules
         ],
     )
 
 
+def _shadowed(could: List[_Line], hits: Dict[str, List[_Line]]) -> List[_Line]:
+    """걸린 줄이 0인 규칙을 앞 규칙이 가렸는지 본다. could는 앞 규칙들이 가져갔지만 이 규칙도 읽을 수 있었던 줄이다.
+
+    앞 규칙이 이 규칙이 못 읽는 줄도 가져갔으면 앞 규칙이 더 일반적이라 이 규칙을 가린 것이다(process_end 뒤의
+    process_end_aborted). 앞 규칙의 줄을 이 규칙이 모두 읽을 수 있으면 앞 규칙이 더 구체적인 의도한 순서다
+    (process_run 뒤의 function_run, ABORTED만 있는 샘플에서 process_end_aborted 뒤의 process_end).
+    shortcut: 샘플에 두 규칙을 가를 줄이 없으면(ABORTED만 있는데 process_end가 앞) 잘못된 순서도 찾지 못한다. 전체 검증에서 섞인 줄이 나오면 찾는다.
+    """
+    readable = Counter(line.rule_id for line in could)
+    return [line for line in could if readable[line.rule_id] < len(hits[line.rule_id])]
+
+
 def _rule_report(rule: MessageRule, hits: List[_Line], near: List[_Line], shadowed: List[_Line], timing: List[float]) -> RuleReport:
-    """shadowed: 걸린 줄이 0인 규칙에서, 앞 규칙이 가져갔지만 이 규칙도 읽을 수 있었던 줄. 둘 다 줄을 받는 겹침은 의도한 것으로 본다."""
+    """shadowed: 앞 규칙에 가려져 걸린 줄이 0인 규칙에서, 앞 규칙이 가져갔지만 이 규칙도 읽을 수 있었던 줄(_shadowed)."""
     problems = Counter(p for line in hits for p in line.problems)
     examples = ([_example(line) for line in hits if line.problems][:EXAMPLES] + [_example(line) for line in near[:EXAMPLES]]
                 + [_example(line) for line in shadowed[:EXAMPLES]])
