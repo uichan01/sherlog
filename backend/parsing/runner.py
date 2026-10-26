@@ -59,12 +59,17 @@ def parse_files(
     다 받기 전에 그만두려면 close()를 부른다. 돌던 작업자도 함께 끝난다.
     """
     by_type = {t.log_type: t for t in profile.log_types}
+    jobs = list(jobs)
     # 프로파일에 없는 log_type이 있으면 작업자를 띄우기 전에 KeyError로 멈춘다
     items = [
         (job, dict(path=job.path, log_file=job.log_file, log_profile=by_type[job.log_file.log_type],
                    profile_version=profile.version_id, state=job.state, pm=job.pm, pm_aliases=pm_aliases))
         for job in jobs
+        if job.log_file.log_type is not None
     ]
+    for job in jobs:
+        if job.log_file.log_type is None:  # 이름 규칙에 안 맞는 파일은 읽을 규칙이 없다. 읽지 않고 실패로 알린다
+            yield FileResult(job, None, "unknown_log_type")
     for result in run_jobs(items, read_incremental, workers=workers, timeout_s=timeout_s):
         yield FileResult(*result)
 

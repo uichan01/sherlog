@@ -30,13 +30,19 @@ def root_dir(template: str) -> Path:
     return Path(prefix + "x").parent
 
 
+def _reachable_root(template: str) -> Path:
+    """기준 폴더가 없으면(없는 드라이브, 끊긴 공유 폴더) 오류를 낸다. 빈 목록으로 두면 "로그 없음"과 구분되지 않는다."""
+    base = root_dir(template)
+    if not base.is_dir():
+        raise FileNotFoundError(f"로그 기준 폴더에 접근할 수 없다: {base}")
+    return base
+
+
 def list_dates(template: str) -> List[str]:
     """로그가 있는 날짜(YYYYMMDD)를 오름차순으로. 폴더·파일 이름만 본다."""
     prefix, suffix = _split(template)
-    base = root_dir(template)
+    base = _reachable_root(template)
     head = Path(prefix + "x").name[:-1]  # `{날짜}` 바로 앞, 같은 이름 안의 글자(예: "log_")
-    if not base.is_dir():
-        return []
     dates = set()
     for child in base.iterdir():
         date = child.name[len(head) : len(head) + 8]
@@ -46,16 +52,17 @@ def list_dates(template: str) -> List[str]:
 
 
 def list_files(template: str, date: str, profile: ParsingProfile, source_root: str) -> List[LogFile]:
-    """그날의 로그 파일 목록. 파일 내용은 읽지 않는다."""
+    """그날의 로그 파일 목록. 파일 내용은 읽지 않는다. 그날 폴더가 없으면 빈 목록, 기준 폴더가 없으면 오류다."""
     prefix, suffix = _split(template)
+    base = _reachable_root(template)
     day = Path(prefix + date + suffix)
     if day.is_file():  # 알람처럼 날짜마다 파일 하나
         paths = [day]
     elif day.is_dir():
-        paths = sorted(p for p in day.iterdir() if p.is_file())
+        # 이름 문자열로 정렬한다. Path 비교는 Windows에서만 대소문자를 무시해 순서가 OS마다 달라진다
+        paths = sorted((p for p in day.iterdir() if p.is_file()), key=lambda p: p.name)
     else:
         paths = []
-    base = root_dir(template)
     files = []
     for path in paths:
         stat = path.stat()
@@ -143,7 +150,8 @@ def files_in_range(template: str, start: str, end: str, profile: ParsingProfile,
 
     start·end는 ParsedEvent.ts 형식의 현지 시각이다. End가 없는 실행은 다음 공정 직전이나 지금 시각을 end로 준다.
     시간 파일은 그 한 시간이 범위와 겹치면, 날짜별 파일(알람처럼 시간이 없는 파일)은 그 날짜가 범위에 들면 넣는다.
-    종류를 모르는 파일(log_type 없음)은 ③에서 읽을 수 없으므로 뺀다.
+    종류를 모르는 파일(log_type 없음)도 시간을 모르므로 날짜로 넣는다. ③은 그 파일을 읽지 않고 unknown_log_type
+    실패로 돌려주고, BE는 log_file에 log_type 없이 남긴다. 빼 버리면 근거 파일이 빠진 것을 아무도 모른다.
     """
     first, last = datetime.fromisoformat(start), datetime.fromisoformat(end)
     if last < first:
@@ -153,7 +161,7 @@ def files_in_range(template: str, start: str, end: str, profile: ParsingProfile,
     while day <= last.date():
         for f in list_files(template, day.strftime("%Y%m%d"), profile, source_root):
             slot = None if f.hour is None else datetime(day.year, day.month, day.day, f.hour)
-            if f.log_type and (slot is None or (slot <= last and first < slot + timedelta(hours=1))):
+            if slot is None or (slot <= last and first < slot + timedelta(hours=1)):
                 files.append(f)
         day += timedelta(days=1)
     return files
@@ -168,6 +176,7 @@ def summarize_day(date: str, files: List[LogFile], process_events: List[ParsedEv
         first_ts=min(times, default=None),
         last_ts=max(times, default=None),
         recipes=sorted(recipes),
+        unknown_files=sorted(f.source_file for f in files if f.log_type is None),
     )
 
 
