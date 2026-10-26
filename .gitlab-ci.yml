@@ -37,6 +37,7 @@ api-contract:
   script:
     - pip install -r backend/requirements.txt openapi-spec-validator==0.7.2
     - python scripts/check_api_contract.py
+    - python -m unittest discover -s scripts -p test_api_contract.py
     - python scripts/api_query_reference.py
 
 preview-deploy:
