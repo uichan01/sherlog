@@ -170,10 +170,12 @@ def check_file(
     )
     rules = [(rule, re.compile(rule.regex), _parts(rule.template)) for rule in log_profile.rules]
     timing = {rule.id: [0.0, 0.0] for rule in log_profile.rules}
-    return [_judge(event, rules, timing, log_file.date) for event in events], timing
+    # 연도 없는 시각(공개 로그의 "10.30 16:49:06")은 1900년으로 읽혀 파일 날짜와 비교할 수 없다
+    file_date = log_file.date if re.search(r"%[Yy]", log_profile.header.ts_format or "") else None
+    return [_judge(event, rules, timing, file_date) for event in events], timing
 
 
-def _judge(event: ParsedEvent, rules, timing, file_date: str) -> _Line:
+def _judge(event: ParsedEvent, rules, timing, file_date: Optional[str]) -> _Line:
     reasons = tuple(event.unparsed_reason.split(",")) if event.unparsed_reason else ()
     message, *rest = event.message.split("\n")  # 규칙은 첫 줄에만 맞춘다. 나머지는 continuation으로 붙은 줄이다
     glued = dict(continued=len(rest), glued=rest[0] if rest else "")
@@ -206,7 +208,7 @@ def _judge(event: ParsedEvent, rules, timing, file_date: str) -> _Line:
     return _Line(event.source_file, event.line_no, keep, rule.event_type, rule.id, problems, alarm=alarm, also=also, **glued)
 
 
-def _problems(event: ParsedEvent, rule: MessageRule, parts: List[str], message: str, file_date: str) -> List[str]:
+def _problems(event: ParsedEvent, rule: MessageRule, parts: List[str], message: str, file_date: Optional[str]) -> List[str]:
     found = []
     if _generic(parts):
         found.append("generic_template")
@@ -215,7 +217,7 @@ def _problems(event: ParsedEvent, rule: MessageRule, parts: List[str], message: 
     for name in ("ts",) + REQUIRED.get(rule.event_type, ()):
         if not (getattr(event, name) if name in ParsedEvent.model_fields else event.attrs.get(name)):
             found.append(f"missing:{name}")
-    if event.ts and event.ts[:10].replace("-", "") != file_date:
+    if file_date and event.ts and event.ts[:10].replace("-", "") != file_date:
         found.append("bad_format:ts")  # 날짜로는 읽혔지만 파일의 날짜와 다르다(월·일이 뒤바뀐 형식 등)
     alarm_id = event.attrs.get("alarm_id")
     if alarm_id and not ALARM_ID.fullmatch(alarm_id):
