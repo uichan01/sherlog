@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from parsing.catalog import index_processes, list_dates, list_files, root_dir, summarize_day
+from parsing.catalog import files_in_range, index_day, index_processes, list_dates, list_files, root_dir, summarize_day
 from parsing.models import PROCESS_EVENTS, EventType
 from parsing.profile import ParsingProfile
 
@@ -98,3 +98,54 @@ def test_day_summary_has_file_count_period_and_recipes():
     assert summary.file_count == len(files)
     assert summary.recipes == sorted({e.attrs["recipe"] for e in runs}) and summary.recipes
     assert (summary.first_ts, summary.last_ts) == (min(e.ts for e in events), max(e.ts for e in events))
+
+
+RUN = ("[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ3@261006234000/Module1/RUN/Process/Module1/Process/"
+       "TEST/{}.rcp DUMMYLOT002.B01 DUMMYLOT002 5 mode.")
+STEP = "===> [FUNC_FNC_PROC] Run 1 Step [Etch] Process."
+END = "[FUNC_FNC_PROC] ===> End  mode [SUCCESS]"
+
+
+@pytest.fixture
+def midnight(tmp_path):
+    """23:40에 시작해 다음 날 00:20에 끝나는 공정과, 다음 날 00:30에 시작한 공정. 경로 틀을 돌려준다."""
+    lines = {
+        "20261006/FUNC_FNC_PROC_23.log": [("2026/10/06 23:40:00.000", RUN.format("NIGHT_RCP")), ("2026/10/06 23:41:00.000", STEP)],
+        "20261007/FUNC_FNC_PROC_00.log": [("2026/10/07 00:20:00.000", END), ("2026/10/07 00:30:00.000", RUN.format("NEXT_RCP")),
+                                          ("2026/10/07 00:35:00.000", END)],
+        "20261006/Submodule1_22.log": [], "20261006/Submodule1_23.log": [],
+        "20261007/Submodule1_00.log": [], "20261007/Submodule1_01.log": [], "20261007/notes.txt": [],
+        "Alarm/20261006.log": [], "Alarm/20261007.log": [], "Alarm/20261008.log": [],
+    }
+    for name, rows in lines.items():
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("".join(f"[{ts}][Module1] (  991-I-Func_code.cpp      ) {msg}\r\n" for ts, msg in rows), encoding="utf-8")
+    return str(tmp_path / "{날짜}")
+
+
+def test_day_index_keeps_only_processes_that_start_that_day(midnight):
+    reads = index_day(midnight, "20261006", PROFILE, "Module1", pm="Module1")
+    events = [(e.ts, e.event_type) for r in reads for e in r.events]
+    # 자정을 넘긴 공정의 End는 다음 날 파일에서 가져오고, 다음 날 시작한 공정은 넣지 않는다
+    assert events == [("2026-10-06T23:40:00.000", EventType.PROCESS_RUN), ("2026-10-06T23:41:00.000", EventType.STEP_RUN),
+                      ("2026-10-07T00:20:00.000", EventType.PROCESS_END)]
+    assert [r.state.source_file for r in reads] == ["20261006/FUNC_FNC_PROC_23.log", "20261007/FUNC_FNC_PROC_00.log"]
+    summary = summarize_day("20261006", [], [e for r in reads for e in r.events])
+    assert (summary.recipes, summary.last_ts) == (["NIGHT_RCP"], "2026-10-07T00:20:00.000")
+    # 다음 날 색인에서는 앞 공정의 End가 빠진다
+    assert [e.ts for r in index_day(midnight, "20261007", PROFILE, "Module1", pm="Module1") for e in r.events] == [
+        "2026-10-07T00:30:00.000", "2026-10-07T00:35:00.000"]
+
+
+def test_range_files_cross_midnight_and_include_each_days_alarm(midnight):
+    names = lambda files: [f.source_file for f in files]
+    start, end = "2026-10-06T23:40:00.000", "2026-10-07T00:20:00.000"
+    assert names(files_in_range(midnight, start, end, PROFILE, "Module1")) == [
+        "20261006/FUNC_FNC_PROC_23.log", "20261006/Submodule1_23.log", "20261007/FUNC_FNC_PROC_00.log", "20261007/Submodule1_00.log"]
+    alarm = midnight.replace("{날짜}", "Alarm/{날짜}.log")
+    assert names(files_in_range(alarm, start, end, PROFILE, "alarm")) == ["20261006.log", "20261007.log"]
+    # 끝이 정시에 걸리면 그 시간 파일도 넣는다
+    assert "20261007/Submodule1_00.log" in names(files_in_range(midnight, start, "2026-10-07T00:00:00.000", PROFILE, "Module1"))
+    with pytest.raises(ValueError):
+        files_in_range(midnight, end, start, PROFILE, "Module1")

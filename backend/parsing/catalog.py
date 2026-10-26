@@ -1,4 +1,4 @@
-"""① 로그 목록과 ② 실행 색인(docs/architecture/DATA_ARCHITECTURE.md 4장).
+"""① 로그 목록, ② 실행 색인, ③에서 읽을 파일 고르기(docs/architecture/DATA_ARCHITECTURE.md 4장).
 
 경로 틀은 분석 설정의 모듈별 로그 경로(FR-01)나 알람 로그 경로(FR-03)다. `{날짜}` 자리에 YYYYMMDD가 들어간다.
 예: `D:\\EQLog\\{날짜}\\PM1`(폴더), `D:\\SCAMS\\Alarm\\{날짜}.log`(파일).
@@ -6,6 +6,7 @@ source_file은 `{날짜}` 앞부분이 가리키는 폴더 기준 상대 경로�
 """
 
 import re
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -102,6 +103,60 @@ def index_processes(
         )
         reads.append(read._replace(events=[e for e in read.events if e.event_type in PROCESS_EVENTS]))
     return reads
+
+
+def index_day(
+    template: str,
+    date: str,
+    profile: ParsingProfile,
+    source_root: str,
+    pm: Optional[str] = None,
+    pm_aliases: Optional[Dict[str, str]] = None,
+) -> List[IncrementalRead]:
+    """② 날짜 하나의 실행 색인. 그날 시작한 공정의 공정 줄만 낸다(FR-02).
+
+    공정 줄은 그날 첫 process_run부터 다음 날 첫 process_run 앞까지다. PM은 웨이퍼를 한 장씩 처리하므로(4.1장)
+    그날 첫 Run 앞의 줄은 전날 공정의 끝이고, 다음 날 첫 Run 앞의 줄은 자정을 넘긴 그날 공정의 끝이다.
+    그래서 다음 날 공정 파일도 읽는다. 그날 파일은 모두 돌려주고, 다음 날 파일은 그날 공정의 줄이 있을 때만 넣는다.
+    시각이 없는 공정 줄은 어느 공정 것인지 몰라 뺀다.
+    """
+    # shortcut: 자정에 PROC가 끝나고 바로 POST가 시작하면 POST는 다음 날 목록에 들어간다. 세트 묶기를 BE와 정하면 다시 본다.
+    today = index_processes(template, list_files(template, date, profile, source_root), profile, pm, pm_aliases)
+    next_date = (datetime.strptime(date, "%Y%m%d") + timedelta(days=1)).strftime("%Y%m%d")
+    tomorrow = index_processes(template, list_files(template, next_date, profile, source_root), profile, pm, pm_aliases)
+    start, stop = _first_run(today), _first_run(tomorrow)
+
+    def mine(e: ParsedEvent) -> bool:
+        return start is not None and e.ts is not None and start <= e.ts and (stop is None or e.ts < stop)
+
+    today = [r._replace(events=[e for e in r.events if mine(e)]) for r in today]
+    tail = [r._replace(events=[e for e in r.events if mine(e)]) for r in tomorrow]
+    return today + [r for r in tail if r.events]
+
+
+def _first_run(reads: List[IncrementalRead]) -> Optional[str]:
+    return min((e.ts for r in reads for e in r.events if e.event_type is EventType.PROCESS_RUN and e.ts), default=None)
+
+
+def files_in_range(template: str, start: str, end: str, profile: ParsingProfile, source_root: str) -> List[LogFile]:
+    """③에서 읽을 파일: 공정의 시간 범위 [start, end]에 걸친 파일을 날짜를 넘어 고른다(4장 파일 경계).
+
+    start·end는 ParsedEvent.ts 형식의 현지 시각이다. End가 없는 실행은 다음 공정 직전이나 지금 시각을 end로 준다.
+    시간 파일은 그 한 시간이 범위와 겹치면, 날짜별 파일(알람처럼 시간이 없는 파일)은 그 날짜가 범위에 들면 넣는다.
+    종류를 모르는 파일(log_type 없음)은 ③에서 읽을 수 없으므로 뺀다.
+    """
+    first, last = datetime.fromisoformat(start), datetime.fromisoformat(end)
+    if last < first:
+        raise ValueError(f"끝이 시작보다 이르다: {start} > {end}")
+    files: List[LogFile] = []
+    day = first.date()
+    while day <= last.date():
+        for f in list_files(template, day.strftime("%Y%m%d"), profile, source_root):
+            slot = None if f.hour is None else datetime(day.year, day.month, day.day, f.hour)
+            if f.log_type and (slot is None or (slot <= last and first < slot + timedelta(hours=1))):
+                files.append(f)
+        day += timedelta(days=1)
+    return files
 
 
 def summarize_day(date: str, files: List[LogFile], process_events: List[ParsedEvent]) -> DaySummary:
