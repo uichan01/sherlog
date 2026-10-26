@@ -96,6 +96,7 @@ class ProfileReport(BaseModel):
     max_lines: Optional[int] = None  # 빠른 확인이면 200
     can_proceed: bool  # alarm이 아닌 종류가 하나라도 '맞지 않음'이면 다음 단계로 못 간다(FR-04)
     log_types: List[LogTypeReport]
+    unknown_files: List[str] = []  # 어느 파일 이름 규칙에도 안 맞아 읽지 않은 파일(source_file). 이름 규칙이 좁을 수 있다
 
 
 def check_profile(
@@ -110,12 +111,15 @@ def check_profile(
     """프로파일을 파일들에 돌려 검토 수치를 낸다. 빠른 확인은 종류마다 첫 파일 하나와 max_lines=200을 넘긴다.
 
     max_lines는 파일마다 적용한다. 파일을 하나도 넘기지 않은 종류도 '맞지 않음'으로 보고에 들어간다.
+    종류를 모르는 파일(log_type 없음)은 읽지 않고 이름만 unknown_files에 남긴다. 빠른 확인에도 모두 넘긴다.
     """
     by_type = {t.log_type: t for t in profile.log_types}
+    jobs = list(jobs)
     items = [
         (job, dict(path=job.path, log_file=job.log_file, log_profile=by_type[job.log_file.log_type],
                    profile_version=profile.version_id, pm=job.pm, pm_aliases=pm_aliases, max_lines=max_lines))
         for job in jobs
+        if job.log_file.log_type is not None
     ]
     results = defaultdict(list)
     for job, value, error in run_jobs(items, check_file, workers=workers, timeout_s=timeout_s):
@@ -126,6 +130,7 @@ def check_profile(
         max_lines=max_lines,
         can_proceed=all(r.verdict != "none" for r in reports if r.log_type != "alarm"),
         log_types=reports,
+        unknown_files=sorted(job.log_file.source_file for job in jobs if job.log_file.log_type is None),
     )
 
 

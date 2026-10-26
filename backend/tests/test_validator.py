@@ -250,6 +250,16 @@ def test_slow_rule_is_flagged_and_runaway_file_fails_alone(tmp_path):
     assert t.verdict == "partial"
 
 
+def test_files_of_unknown_type_are_listed_not_read(tmp_path):
+    # 이름 규칙이 좁으면 근거 파일이 통째로 빠진다. 검토 화면에서 보이도록 이름을 남긴다
+    stray = tmp_path / "Submodule13_18_1.log"
+    shutil.copy(DAY / "Submodule13_18.log", stray)
+    unknown = submodule_job(stray)._replace(log_file=submodule_job(stray).log_file.model_copy(update={"log_type": None}))
+    report, types = report_of([unknown, submodule_job(DAY / "Submodule13_18.log")])
+    assert report.unknown_files == ["20261006/Submodule13_18_1.log"]
+    assert types["submodule"].files == 1 and types["submodule"].verdict == "all"
+
+
 def test_report_sample_is_current():
     # FE와 맞춰 보는 예시. 실행 시간은 PC마다 달라 0으로 둔다. 다시 만들려면 WRITE_SAMPLES=1로 pytest를 돌린다
     report, _ = report_of(quick_jobs(), max_lines=200)

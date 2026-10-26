@@ -153,6 +153,7 @@ class DaySummary(BaseModel):
     first_ts: Optional[str] = None
     last_ts: Optional[str] = None
     recipes: List[str] = []
+    unknown_files: List[str] = []  # 프로파일의 어느 파일 이름 규칙에도 안 맞아 읽지 못하는 파일(source_file)
 
 
 class FileState(BaseModel):

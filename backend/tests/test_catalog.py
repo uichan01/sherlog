@@ -56,6 +56,17 @@ def test_alarm_template_points_at_one_file_per_day(tmp_path):
     assert (f.source_file, f.log_type, f.hour, f.is_process_file) == ("20261009.log", "alarm", None, False)
 
 
+def test_unreachable_root_is_an_error_not_an_empty_day(tmp_path):
+    # 없는 드라이브·끊긴 공유 폴더를 "로그 없음"으로 보이면 안 된다. 그날 폴더만 없는 것은 로그가 없는 날이다
+    (tmp_path / "20261006").mkdir()
+    assert list_files(str(tmp_path / "{날짜}"), "20261007", PROFILE, "Module1") == []
+    missing = str(tmp_path / "gone" / "{날짜}")
+    with pytest.raises(FileNotFoundError):
+        list_dates(missing)
+    with pytest.raises(FileNotFoundError):
+        list_files(missing, "20261006", PROFILE, "Module1")
+
+
 def test_date_slot_inside_a_folder_name(tmp_path):
     for name in ["log_20261006", "log_20261007", "log_x", "other_20261008"]:
         (tmp_path / name / "PM1").mkdir(parents=True)
@@ -95,7 +106,7 @@ def test_day_summary_has_file_count_period_and_recipes():
     events = [e for r in index_processes(TEMPLATE, files, PROFILE, pm="Module1") for e in r.events]
     summary = summarize_day("20261006", files, events)
     runs = [e for e in events if e.event_type is EventType.PROCESS_RUN]
-    assert summary.file_count == len(files)
+    assert summary.file_count == len(files) and summary.unknown_files == []
     assert summary.recipes == sorted({e.attrs["recipe"] for e in runs}) and summary.recipes
     assert (summary.first_ts, summary.last_ts) == (min(e.ts for e in events), max(e.ts for e in events))
 
@@ -141,8 +152,11 @@ def test_day_index_keeps_only_processes_that_start_that_day(midnight):
 def test_range_files_cross_midnight_and_include_each_days_alarm(midnight):
     names = lambda files: [f.source_file for f in files]
     start, end = "2026-10-06T23:40:00.000", "2026-10-07T00:20:00.000"
+    # 종류를 모르는 파일(notes.txt)은 시간을 모르므로 날짜로 넣는다. ③은 읽지 않고 실패로 알린다
     assert names(files_in_range(midnight, start, end, PROFILE, "Module1")) == [
-        "20261006/FUNC_FNC_PROC_23.log", "20261006/Submodule1_23.log", "20261007/FUNC_FNC_PROC_00.log", "20261007/Submodule1_00.log"]
+        "20261006/FUNC_FNC_PROC_23.log", "20261006/Submodule1_23.log", "20261007/FUNC_FNC_PROC_00.log", "20261007/Submodule1_00.log",
+        "20261007/notes.txt"]
+    assert summarize_day("20261007", list_files(midnight, "20261007", PROFILE, "Module1"), []).unknown_files == ["20261007/notes.txt"]
     alarm = midnight.replace("{날짜}", "Alarm/{날짜}.log")
     assert names(files_in_range(alarm, start, end, PROFILE, "alarm")) == ["20261006.log", "20261007.log"]
     # 끝이 정시에 걸리면 그 시간 파일도 넣는다

@@ -83,6 +83,15 @@ def test_unreadable_file_is_reported_and_others_continue(tmp_path):
     assert results[good.path].error is None and results[good.path].read.events
 
 
+def test_file_of_unknown_type_is_reported_without_reading(tmp_path):
+    # 이름 규칙에 안 맞는 파일은 읽을 규칙이 없다. 빼지 않고 실패로 알려야 BE가 "못 읽은 파일"로 남긴다
+    good = copied(tmp_path, "Submodule13_18.log")
+    stray = job(tmp_path / "Submodule13_18_1.log")._replace(log_file=good.log_file.model_copy(update={"log_type": None}))
+    results = by_path(parse_files([stray, good], PROFILE))
+    assert (results[stray.path].read, results[stray.path].error) == (None, "unknown_log_type")
+    assert results[good.path].error is None and results[good.path].read.events
+
+
 def test_slow_consumer_does_not_pile_up_results(monkeypatch):
     started = []
     original = runner._Worker.start
