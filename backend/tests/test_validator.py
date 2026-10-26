@@ -172,6 +172,27 @@ def test_values_under_other_names_are_flagged(rule_id, group, other):
     assert types["submodule"].verdict == "partial"
 
 
+def test_rule_shadowed_by_an_earlier_general_rule_is_flagged():
+    # 일반 규칙이 앞에 오면 ABORTED 줄이 INFO로 읽히는데 성공률은 그대로다(silent fail). 가려진 규칙을 검토 사유로 드러낸다
+    def general_first(types):
+        rules = types["submodule"]["rules"]
+        i = next(k for k, r in enumerate(rules) if r["id"] == "process_end_aborted")
+        rules.insert(i + 1, rules.pop(i))  # 바로 뒤의 process_end보다 뒤로 보낸다
+
+    path = DAY / "FUNC_FNC_PROC_18.log"
+    aborted = len(re.findall(r"End\s+mode \[ABORTED\]", path.read_text(encoding="utf-8")))
+    _, base = report_of([submodule_job(path)])
+    _, types = report_of([submodule_job(path)], edited(general_first))
+    rule = rules_of(types["submodule"])["process_end_aborted"]
+    assert aborted and rule.hits == 0 and rule.shadowed_by == {"process_end": aborted}
+    assert rule.review == ["shadowed"] and rule.examples and all("ABORTED" in e.message for e in rule.examples)
+    assert types["submodule"].rate == base["submodule"].rate  # 성공률만 봐서는 알 수 없다
+    # 기본 순서(구체 규칙이 앞)에서는 두 규칙이 겹쳐도 둘 다 줄을 받으므로 표시하지 않는다
+    assert not rules_of(base["submodule"])["process_end_aborted"].review and not rules_of(base["submodule"])["process_end"].shadowed_by
+    # 이 파일에는 함수 줄이 없어 function_run이 0줄이지만, 앞의 process_run이 더 구체적이라 의도한 순서로 본다
+    assert rules_of(base["submodule"])["function_run"].hits == 0 and not rules_of(base["submodule"])["function_run"].review
+
+
 def test_slow_rule_is_flagged_and_runaway_file_fails_alone(tmp_path):
     def slow_first(types):
         # (a+)+$는 a가 이어지다 b로 끝나는 줄에서 a 수에 따라 지수 시간이 걸린다(22개는 약 0.1초, 40개는 끝나지 않음)
