@@ -260,7 +260,7 @@ RAG는 핵심 기능이 안정된 뒤 추가합니다. 추가할 경우 AI가 �
 
 #### DATA 세부 산출물
 
-세부 설계와 결정 기록은 [DATA 파트 설계](architecture/DATA_ARCHITECTURE.md)에 있습니다.
+세부 설계와 결정 기록은 [DATA 파트 설계](architecture/DATA_ARCHITECTURE.md)에 있습니다. DATA 출력을 쓰는 담당별 사용법(호출 순서, DB에 넣는 곳, 프롬프트 규칙, 검토 사유 목록)은 [DATA 연동 안내](architecture/DATA_HANDOFF.md)에 있습니다.
 
 #### 1차 핵심 업무
 
