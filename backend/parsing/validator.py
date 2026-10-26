@@ -110,17 +110,20 @@ def check_profile(
     max_lines: Optional[int] = None,
     workers: Optional[int] = None,
     timeout_s: float = 30.0,
+    check_dates: bool = True,
 ) -> ProfileReport:
     """프로파일을 파일들에 돌려 검토 수치를 낸다. 빠른 확인은 종류마다 첫 파일 하나와 max_lines=200을 넘긴다.
 
     max_lines는 파일마다 적용한다. 파일을 하나도 넘기지 않은 종류도 '맞지 않음'으로 보고에 들어간다.
     종류를 모르는 파일(log_type 없음)은 읽지 않고 이름만 unknown_files에 남긴다. 빠른 확인에도 모두 넘긴다.
+    check_dates=False는 시각의 날짜를 파일 날짜와 비교하지 않는다. 날짜별 파일이 아닌 공개 로그(여러 날에 걸친 한 파일)에 쓴다.
     """
     by_type = {t.log_type: t for t in profile.log_types}
     jobs = list(jobs)
     items = [
         (job, dict(path=job.path, log_file=job.log_file, log_profile=by_type[job.log_file.log_type],
-                   profile_version=profile.version_id, pm=job.pm, pm_aliases=pm_aliases, max_lines=max_lines))
+                   profile_version=profile.version_id, pm=job.pm, pm_aliases=pm_aliases, max_lines=max_lines,
+                   check_dates=check_dates))
         for job in jobs
         if job.log_file.log_type is not None
     ]
@@ -162,6 +165,7 @@ def check_file(
     pm: Optional[str] = None,
     pm_aliases: Optional[Dict[str, str]] = None,
     max_lines: Optional[int] = None,
+    check_dates: bool = True,
 ) -> Tuple[List[_Line], Dict[str, List[float]]]:
     """파일 하나를 줄마다 판정한다. 작업자에서 돈다. (판정 목록, 규칙별 [합계 ms, 가장 느린 한 줄 ms])를 돌려준다."""
     events, _ = parse_file(
@@ -171,7 +175,7 @@ def check_file(
     rules = [(rule, re.compile(rule.regex), _parts(rule.template)) for rule in log_profile.rules]
     timing = {rule.id: [0.0, 0.0] for rule in log_profile.rules}
     # 연도 없는 시각(공개 로그의 "10.30 16:49:06")은 1900년으로 읽혀 파일 날짜와 비교할 수 없다
-    file_date = log_file.date if re.search(r"%[Yy]", log_profile.header.ts_format or "") else None
+    file_date = log_file.date if check_dates and re.search(r"%[Yy]", log_profile.header.ts_format or "") else None
     return [_judge(event, rules, timing, file_date) for event in events], timing
 
 

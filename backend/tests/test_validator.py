@@ -171,6 +171,16 @@ def test_timestamps_without_a_year_skip_the_file_date_check(tmp_path):
     assert types["submodule"].verdict == "all" and not any(r.review for r in types["submodule"].rules)
 
 
+def test_date_check_can_be_turned_off_for_files_that_are_not_daily():
+    # 공개 로그는 한 파일이 여러 날에 걸쳐(Windows 2016-09-28~29) 파일 날짜와 비교할 수 없다
+    job = submodule_job(DAY / "Submodule13_18.log")
+    next_day = job._replace(log_file=job.log_file.model_copy(update={"date": "20261007"}))
+    _, checked = report_of([next_day])
+    _, unchecked = report_of([next_day], check_dates=False)
+    assert checked["submodule"].verdict == "none" and "bad_format:ts" in rules_of(checked["submodule"])["subfunction_start"].review
+    assert unchecked["submodule"].verdict == "all"
+
+
 @pytest.mark.parametrize("rule_id, group, other", [("process_run", "recipe", "rcp"), ("step_run", "step_no", "step")])
 def test_values_under_other_names_are_flagged(rule_id, group, other):
     # BE 2는 고정 이름으로 attrs를 찾는다(6.1장). 다른 이름으로 뽑으면 값이 있어도 빠진 것으로 본다
