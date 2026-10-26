@@ -1,0 +1,118 @@
+import { moveMonth } from './calendar.ts'
+import type { CalendarDay, DaySummary, LogSelection, LogSelectionAdapter, ModuleInfo, PathSource } from './types.ts'
+
+export interface SelectionState {
+  modules: ModuleInfo[]; moduleId: string; month: string; date: string
+  days: CalendarDay[]; summary: DaySummary | null
+  selectedPath: string; pathSource: PathSource
+  registering: boolean; calendarLoading: boolean; summaryLoading: boolean
+  registrationError: string; calendarError: string; summaryError: string
+}
+export class SelectionModel {
+  private state: SelectionState = {
+    modules: [], moduleId: '', month: '2026-10', date: '', days: [], summary: null,
+    selectedPath: '', pathSource: 'browser-mock', registering: false, calendarLoading: false,
+    summaryLoading: false, registrationError: '', calendarError: '', summaryError: ''
+  }
+  private listeners = new Set<() => void>()
+  private calendarRequest = 0
+  private summaryRequest = 0
+  private registerRequest = 0
+  private calendarAbort?: AbortController
+  private summaryAbort?: AbortController
+  private registerAbort?: AbortController
+  private adapter: LogSelectionAdapter
+  constructor(adapter: LogSelectionAdapter) { this.adapter = adapter }
+  snapshot = (): SelectionState => this.state
+  subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
+  private patch(change: Partial<SelectionState>) { this.state = { ...this.state, ...change }; this.listeners.forEach(listener => listener()) }
+  private clearSummary() {
+    this.summaryRequest++
+    this.summaryAbort?.abort()
+    this.patch({ summary: null, summaryError: '', summaryLoading: false })
+  }
+  async registerPath(path: string, pathSource: PathSource) {
+    const request = ++this.registerRequest
+    this.registerAbort?.abort()
+    const abort = this.registerAbort = new AbortController()
+    this.patch({ selectedPath: path, pathSource, registering: true, registrationError: '' })
+    try {
+      const registration = await this.adapter.registerPath(path, abort.signal)
+      if (request !== this.registerRequest) return
+      this.clearSummary()
+      this.patch({ modules: registration.modules, moduleId: registration.modules.find(m => m.access === 'available')?.id || '', month: registration.initialMonth, date: '', registering: false })
+      await this.loadMonth()
+    } catch (error) {
+      if (request !== this.registerRequest) return
+      this.patch({ registering: false, registrationError: error instanceof Error ? error.message : '경로를 등록하지 못했어요.' })
+    }
+  }
+  async loadMonth() {
+    const request = ++this.calendarRequest
+    this.calendarAbort?.abort()
+    const abort = this.calendarAbort = new AbortController()
+    this.patch({ days: [], calendarError: '', calendarLoading: true })
+    try {
+      const days = await this.adapter.getMonth(this.state.moduleId, this.state.month, abort.signal)
+      if (request === this.calendarRequest) this.patch({ days, calendarLoading: false })
+    } catch {
+      if (request === this.calendarRequest) this.patch({ calendarError: '날짜 목록을 불러오지 못했어요.', calendarLoading: false })
+    }
+  }
+  async changeMonth(delta: number) {
+    this.clearSummary()
+    this.patch({ month: moveMonth(this.state.month, delta), date: '' })
+    if (this.state.modules.length) await this.loadMonth()
+  }
+  async chooseModule(moduleId: string) {
+    const module = this.state.modules.find(m => m.id === moduleId)
+    if (!module || module.access !== 'available' || module.id === this.state.moduleId) return
+    this.clearSummary()
+    this.patch({ moduleId, date: '' })
+    await this.loadMonth()
+  }
+  async chooseDate(date: string) {
+    if (!this.state.days.some(day => day.date === date && day.hasLogs) || this.state.calendarLoading) return
+    this.clearSummary()
+    this.patch({ date })
+    await this.loadSummary()
+  }
+  async loadSummary() {
+    const { date, moduleId } = this.state
+    if (!date || !moduleId) return
+    this.clearSummary()
+    const request = ++this.summaryRequest
+    const abort = this.summaryAbort = new AbortController()
+    this.patch({ summaryLoading: true })
+    try {
+      const summary = await this.adapter.getSummary(moduleId, date, abort.signal)
+      if (request !== this.summaryRequest) return
+      if (summary.date !== date) throw new Error('Mismatched summary')
+      this.patch({ summary, summaryLoading: false })
+    } catch {
+      if (request === this.summaryRequest) this.patch({ summaryError: '로그 요약을 불러오지 못했어요. 다시 조회해 주세요.', summaryLoading: false })
+    }
+  }
+  blockedReason(): string {
+    const state = this.state
+    if (!state.modules.length) return '먼저 로그 폴더를 등록해 주세요.'
+    if (state.calendarLoading) return '로그가 있는 날짜를 조회하고 있어요.'
+    if (state.calendarError) return '날짜 목록을 다시 조회해 주세요.'
+    if (!state.date) return '로그가 있는 날짜를 선택해 주세요.'
+    if (!state.modules.some(m => m.id === state.moduleId && m.access === 'available')) return '접근 가능한 모듈을 선택해 주세요.'
+    if (state.summaryLoading) return '선택한 로그의 요약을 조회하고 있어요.'
+    if (state.summaryError) return '로그 요약을 다시 조회해 주세요.'
+    if (!state.summary?.file_count) return '분석할 로그 파일이 없어요.'
+    return ''
+  }
+  selection(): LogSelection | null {
+    if (this.blockedReason()) return null
+    const { date, moduleId, pathSource, summary, modules } = this.state
+    const module = modules.find(m => m.id === moduleId)!
+    return { version: 1, date, moduleId, resolvedPath: module.pathTemplate.replaceAll('{날짜}', date), pathSource: moduleId === 'module1' ? pathSource : 'fixture', dataSource: 'mock', selectionRule: 'process-start-date', summary: { ...summary!, recipes: [...summary!.recipes] } }
+  }
+  dispose = () => {
+    this.calendarRequest++; this.summaryRequest++; this.registerRequest++
+    this.calendarAbort?.abort(); this.summaryAbort?.abort(); this.registerAbort?.abort()
+  }
+}

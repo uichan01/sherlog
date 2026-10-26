@@ -2,7 +2,7 @@
 
 ## 범위
 
-Electron + React + TypeScript 기본 앱과 폴더 선택만 구현한다. 홈, 분석 마법사, Python 프로세스, 파싱, API, AI 호출은 포함하지 않는다. 연결된 Jira 이슈가 이번 요청에서 확인되지 않아 `feat/electron-react-setup`을 사용한다.
+Electron + React + TypeScript 실행 기반 위에 새 분석 ① 로그 선택 화면을 구현했다. 달력·모듈 선택·목업 요약·다음 단계 전달까지이며 전체 홈, 나머지 마법사, Python 프로세스, 실제 파싱·API·AI 호출은 포함하지 않는다. 기반 작업은 MR !35로 dev에 병합됐고 후속 화면은 `feat/log-selection-screen`의 별도 작업 단위다. 동작·Figma 차이·실제/목업 구분·최신 검증은 [로그 선택 화면](LOG_SELECTION_PREPARATION.md)을 참고한다.
 
 ## 실행
 
@@ -24,6 +24,7 @@ npm run dev
 | `npm run build:web` | 브라우저용 정적 파일을 out/web에 생성 |
 | `npm run package:win` | Windows 실행 폴더 release/win-unpacked 생성 |
 | `npm run test:smoke` | 별도 프로필의 Chrome + 빌드된 Electron 통합 테스트. 먼저 build 실행 |
+| `npm run test:model` | 날짜 계산·선택 차단·실패 재시도·늦은 응답 처리의 모의 어댑터 테스트 |
 | `npm run test:packaged` | 패키지 EXE 통합 테스트. 먼저 package:win 실행 |
 | `npm run licenses:report` | lockfile과 설치본 고지 파일 목록으로 라이선스 보고서 갱신 |
 
@@ -43,6 +44,7 @@ frontend/
   src/preload/index.ts       window.sherlog.selectFolder만 노출
   src/shared/desktop.ts      IPC 채널과 결과 타입
   src/renderer/src/          React 화면과 브라우저 어댑터
+  src/renderer/src/log-selection/ 화면·선택 모델·타입·목업 어댑터/fixture
   config/renderer.ts         공유 CSS 폰트 처리, 개발용 React Refresh CSP
   electron.vite.config.ts    Electron 개발·빌드
   vite.web.config.ts         브라우저 개발·빌드
@@ -58,15 +60,19 @@ React → preload → main → Windows 폴더 선택창 → 결과 반환 순서
 
 브라우저에서는 Electron API가 없어도 동작한다. 고정 `MOCK:/SHERLOG/20261014/Module1` 경로를 반환하고 화면 안내·버튼·필드에 목업임을 표시한다. 실제 로컬 파일 시스템을 읽거나 파일을 업로드하지 않는다. 데스크톱 경로는 메모리에만 유지하며 앱 종료 시 초기화한다. 테마만 localStorage에 저장하고 접근이 막혀 있어도 동작한다.
 
+현재 화면에서는 최초 등록 후 로그가 있는 날짜를 골라 모듈별 예시 요약을 확인한다. Electron에서도 날짜·접근 권한·파일 수·Recipe는 목업이다. 유효한 YYYYMMDD 폴더 이름이 하나 포함된 경로를 고르면 목업 경로 틀을 제안한다. 실제 파일 확인과 경로 저장은 미연동이다. 다음 버튼은 선택 확인만 표시하며 ② 화면을 열지 않는다.
+
 ## 디자인과 의존성
 
-`docs/design/tokens.css`와 `components.css`를 직접 재사용한다. 원본 토큰 파일을 복제하지 않는다. 아직 번들하지 않은 Pretendard 선언은 빌드 플러그인에서 제거하고 맑은 고딕·Consolas·시스템 글꼴을 쓴다. 별도 폰트/아이콘 파일과 CDN은 사용하지 않는다. 추후 폰트 번들 시 OFL 원문을 포함한다.
+`docs/design/tokens.css`와 `components.css`를 직접 재사용한다. 원본 토큰 파일을 복제하지 않는다. 아직 번들하지 않은 Pretendard 선언은 빌드 플러그인에서 제거하고 맑은 고딕·Consolas·시스템 글꼴을 쓴다. 폰트 CDN은 사용하지 않는다. Figma SVG는 로컬 번들 자산이며, 후속 요청으로 도입한 Lucide 아이콘도 React 코드로 번들한다. 추후 폰트 번들 시 OFL 원문을 포함한다.
 
 개발용 React Refresh에는 inline script가 필요해 serve 모드에서만 CSP를 완화한다. 배포 HTML의 script-src는 self를 유지한다. 패키지 앱은 ELECTRON_RENDERER_URL을 무시하고 로컬 빌드만 연다. 개발 URL은 http://127.0.0.1만 허용한다. Vite가 CommonJS 설정의 향후 native loader 전환 경고를 표시할 수 있으며 현재 실행/빌드에는 영향이 없다.
 
 의존성 버전은 frontend/package-lock.json으로 고정한다. 직접 의존성의 라이선스는 React/React DOM, electron, electron-vite, Vite, React 플러그인, TypeScript 및 타입 패키지, electron-builder 설치본의 LICENSE를 확인한다. React·Vite·Electron·electron-vite·electron-builder는 MIT, TypeScript는 Apache-2.0이며 배포 시 Electron/Chromium의 LICENSE·LICENSES.chromium.html을 포함한 생성 폴더를 유지한다. 세부 목록은 frontend/THIRD_PARTY_LICENSES.md에 기록한다.
 
 ## 이번 재검증 기록 (2026-10-26)
+
+이 절과 아래 최신 dev 반영 절은 **기반 버전의 검증 이력**이다. 후속 화면의 현재 결과는 [로그 선택 화면 검증](LOG_SELECTION_PREPARATION.md)에 기록한다. 현재는 모델 9개, smoke 8개 그룹, packaged 5개 그룹이 통과했다. 아래의 기반 smoke 7개/packaged 6개와 검증 단위·화면이 달라 숫자를 직접 비교하지 않는다.
 
 이전 대화의 통과 여부를 사용하지 않고 현재 파일로 재실행했다. Playwright는 저장소의 앱을 검증하는 개발 의존성이고, 시스템 Chrome을 별도 테스트 프로필로 실행한다. 실제 사용자 Chrome 프로필은 사용하지 않는다. Chrome이 없으면 브라우저 검증에는 Chrome 설치 또는 테스트 런처 변경이 필요하다.
 
@@ -106,7 +112,7 @@ npm run licenses:report
 
 기존 기반 소스와 보완·테스트·문서를 1차 단위로 검토했다. README/PROJECT_SPEC 수정, FRONTEND_SETUP과 frontend 파일은 최초 확인 상태를 보존했고 기존 작업을 초기화·stash하지 않았다. 별도 작업자의 변경으로 식별된 파일은 없지만 미추적 파일의 작성자는 Git만으로 확정하지 않는다. 테스트 출력·패키지·node_modules는 제외한다. 소스 변경이 없어 이미 통과한 테스트는 반복하지 않았다.
 
-기반 작업은 `bc94a0a`로 커밋·푸시하고 dev 대상 MR !35를 생성했다. 이후 사용자 요청으로 MR을 닫았으며 dev에 병합하지 않았다. GitLab API는 기존 Git 자격증명으로 401을 반환하지만, 사용자가 project.ssafy.com 접근을 승인한 후 브라우저의 하수연 계정으로 MR 조회·닫기에 성공했다. API 오류를 계정의 저장소 접근 권한 부족으로 해석하지 않는다. MR 재개·병합은 이번 dev 반영·검증 작업에 포함하지 않는다. [로그 선택 화면 준비](LOG_SELECTION_PREPARATION.md)는 준비 자료이며, 기반 MR의 dev 병합을 확인하기 전에는 2차 화면 코드를 추가하지 않는다.
+기반 작업은 `bc94a0a`로 커밋·푸시하고 dev 대상 MR !35를 생성했다. 이후 닫기·재개 요청을 거쳐 `f36355b`로 dev에 병합된 것을 확인했다. 원격 기반 브랜치는 삭제돼 있었고 로컬도 -d로 정리했다. 최신 dev에서 후속 브랜치를 생성해 ① 화면을 별도 작업으로 구현했다. GitLab API는 기존 Git 자격증명으로 401을 반환했지만 사용자가 project.ssafy.com 접근을 승인한 후 브라우저 조회·관리는 가능해졌다. API 오류를 저장소 접근 권한 부족으로 해석하지 않는다.
 
 ## 최신 dev 반영 후 확인 (2026-10-26)
 
@@ -124,3 +130,9 @@ npm run licenses:report
 - 이번 기능은 폴더 선택 IPC 기반이며 FR-01 전체 경로 관리나 날짜 자동 인식의 완료를 의미하지 않는다. Python 실행 연동도 BE 1과 별도 협의한다.
 
 참고: [electron-vite](https://electron-vite.org/guide/), [Electron 보안](https://www.electronjs.org/docs/latest/tutorial/security).
+
+## shadcn/ui 컴포넌트
+
+사용자 요청으로 Button·Card·Badge·Alert·Radio Group·Tooltip을 공식 레지스트리에서 수동 도입했다. 소스는 frontend/src/renderer/src/components/ui, 역할 토큰 연결은 shadcn.css다. Tailwind Vite 플러그인은 빌드 도구로만 사용하고 전역 Preflight는 적용하지 않는다. 기존 docs/design 토큰과 비동기 선택 모델은 유지한다. 자세한 적용 위치·변경점은 [로그 선택 화면](LOG_SELECTION_PREPARATION.md)의 shadcn/ui 절을 참고한다.
+
+의존성 설치 후 npm run licenses:report로 고지를 갱신할 수 있다. 복사한 shadcn 소스의 MIT 원문은 frontend/licenses/SHADCN_UI_LICENSE.md이며 배포 패키지에 함께 포함된다. Radix/Lucide/Tailwind 등 패키지별 고지는 THIRD_PARTY_LICENSES.md와 배포 node_modules의 원문을 유지한다.
