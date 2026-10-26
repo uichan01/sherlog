@@ -61,10 +61,12 @@ class RuleReport(BaseModel):
     passed: int  # 그중 필수 값·형식·템플릿까지 맞은 줄
     problems: Dict[str, int] = {}  # 통과 못 한 사유 → 줄 수
     near_miss: int = 0  # 어느 규칙에도 안 걸렸지만 이 규칙의 템플릿 모양인 줄
+    # 걸린 줄이 0인데, 앞 규칙이 먼저 가져간 줄 중 이 규칙도 읽을 수 있었던 줄 수(앞 규칙 → 줄 수). 순서를 바꿔야 한다
+    shadowed_by: Dict[str, int] = {}
     total_ms: float
     slowest_ms: float  # 가장 오래 걸린 한 줄
-    review: List[str] = []  # 검토가 필요한 사유: problems의 사유, near_miss, slow
-    examples: List[LineExample] = []  # 통과 못 한 줄과 near_miss 줄의 예시
+    review: List[str] = []  # 검토가 필요한 사유: problems의 사유, near_miss, shadowed, slow
+    examples: List[LineExample] = []  # 통과 못 한 줄, near_miss 줄, 가려진 줄의 예시
 
 
 class LogTypeReport(BaseModel):
@@ -136,6 +138,7 @@ class _Line(NamedTuple):
     problems: Tuple[str, ...]  # 비어 있고 rule_id가 있으면 통과
     near_miss: Optional[str] = None  # 안 걸린 줄인데 템플릿 모양이 맞는 규칙
     alarm: Optional[Tuple[str, Optional[str], str]] = None  # 통과한 ACT·CLR 줄의 (유형, PM, 알람 ID)
+    also: Tuple[str, ...] = ()  # rule_id 뒤에서 이 줄에 함께 맞은 규칙. 엔진은 쓰지 않는다
 
 
 def check_file(
@@ -163,6 +166,8 @@ def _judge(event: ParsedEvent, rules, timing, file_date: str) -> _Line:
     if event.parse_status is ParseStatus.UNPARSED and "no_rule_matched" not in reasons:  # 줄 머리부터 안 맞았다
         return _Line(event.source_file, event.line_no, event.message, None, None, reasons)
     message = event.message.split("\n", 1)[0]  # continuation으로 붙은 줄을 뺀, 규칙을 맞춰 본 부분
+    # 엔진은 맨 앞에 맞은 규칙만 쓴다. 뒤 규칙도 끝까지 맞춰 봐야 앞 규칙에 가려진 규칙을 찾는다
+    matched = []
     for rule, rx, parts in rules:
         started = time.perf_counter()
         found = rx.match(message)
@@ -174,16 +179,18 @@ def _judge(event: ParsedEvent, rules, timing, file_date: str) -> _Line:
         spent = timing[rule.id]
         spent[0], spent[1] = spent[0] + ms, max(spent[1], ms)
         if found:
-            break
-    else:
+            matched.append((rule, parts))
+    if not matched:
         near = next((r.id for r, _, p in rules if not _generic(p) and _fits(p, message)), None)
         return _Line(event.source_file, event.line_no, message, None, None, reasons, near_miss=near)
 
+    (rule, parts), also = matched[0], tuple(r.id for r, _ in matched[1:])
     problems = reasons + tuple(_problems(event, rule, parts, message, file_date))
     alarm = None
     if not problems and rule.event_type in (EventType.ALARM_ACT, EventType.ALARM_CLR):
         alarm = (rule.event_type.value, event.pm, event.attrs["alarm_id"])
-    return _Line(event.source_file, event.line_no, message if problems else "", rule.event_type, rule.id, problems, alarm=alarm)
+    keep = message if problems or also else ""  # 가려진 규칙의 예시가 될 수 있는 줄도 남긴다
+    return _Line(event.source_file, event.line_no, keep, rule.event_type, rule.id, problems, alarm=alarm, also=also)
 
 
 def _problems(event: ParsedEvent, rule: MessageRule, parts: List[str], message: str, file_date: str) -> List[str]:
@@ -246,11 +253,17 @@ def _summarize(log_profile: LogTypeProfile, results) -> LogTypeReport:
         for rule_id, (total_ms, slowest_ms) in file_timing.items():
             timing[rule_id] = [timing[rule_id][0] + total_ms, max(timing[rule_id][1], slowest_ms)]
 
-    hits, near = defaultdict(list), defaultdict(list)
+    hits, near, could = defaultdict(list), defaultdict(list), defaultdict(list)
     unmatched, unmatched_examples = Counter(), defaultdict(list)
+    # 템플릿의 고정 글자 수. 뒤 규칙이 앞 규칙보다 적으면 더 일반적인 규칙이 뒤에 온 의도한 순서다
+    # (process_run 뒤의 function_run). 같거나 많으면 앞의 일반 규칙이 구체 규칙을 가린 것이다
+    fixed = {rule.id: len("".join(_parts(rule.template))) for rule in log_profile.rules}
     for line in lines:
         if line.rule_id is not None:
             hits[line.rule_id].append(line)
+            for rule_id in line.also:  # 앞 규칙(line.rule_id)이 가져갔지만 이 규칙도 읽을 수 있었던 줄
+                if fixed[rule_id] >= fixed[line.rule_id]:
+                    could[rule_id].append(line)
             continue
         if line.near_miss:
             near[line.near_miss].append(line)
@@ -278,14 +291,20 @@ def _summarize(log_profile: LogTypeProfile, results) -> LogTypeReport:
         event_counts=dict(Counter(line.event_type.value for line in passed)),
         alarm_unpaired={"act_without_clr": sum((acts - clrs).values()), "clr_without_act": sum((clrs - acts).values())}
         if alarms else {},
-        rules=[_rule_report(rule, hits[rule.id], near[rule.id], timing[rule.id]) for rule in log_profile.rules],
+        rules=[
+            _rule_report(rule, hits[rule.id], near[rule.id], [] if hits[rule.id] else could[rule.id], timing[rule.id])
+            for rule in log_profile.rules
+        ],
     )
 
 
-def _rule_report(rule: MessageRule, hits: List[_Line], near: List[_Line], timing: List[float]) -> RuleReport:
+def _rule_report(rule: MessageRule, hits: List[_Line], near: List[_Line], shadowed: List[_Line], timing: List[float]) -> RuleReport:
+    """shadowed: 걸린 줄이 0인 규칙에서, 앞 규칙이 가져갔지만 이 규칙도 읽을 수 있었던 줄. 둘 다 줄을 받는 겹침은 의도한 것으로 본다."""
     problems = Counter(p for line in hits for p in line.problems)
-    examples = [_example(line) for line in hits if line.problems][:EXAMPLES] + [_example(line) for line in near[:EXAMPLES]]
-    review = sorted(problems) + (["near_miss"] if near else []) + (["slow"] if timing[1] > SLOW_MS else [])
+    examples = ([_example(line) for line in hits if line.problems][:EXAMPLES] + [_example(line) for line in near[:EXAMPLES]]
+                + [_example(line) for line in shadowed[:EXAMPLES]])
+    review = (sorted(problems) + (["near_miss"] if near else []) + (["shadowed"] if shadowed else [])
+              + (["slow"] if timing[1] > SLOW_MS else []))
     return RuleReport(
         rule_id=rule.id,
         event_type=rule.event_type,
@@ -293,6 +312,7 @@ def _rule_report(rule: MessageRule, hits: List[_Line], near: List[_Line], timing
         passed=sum(1 for line in hits if not line.problems),
         problems=dict(problems),
         near_miss=len(near),
+        shadowed_by=dict(Counter(line.rule_id for line in shadowed)),
         total_ms=round(timing[0], 3),
         slowest_ms=round(timing[1], 3),
         review=review,
