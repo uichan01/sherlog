@@ -1,0 +1,90 @@
+# 공개 로그 데이터셋 조사
+
+> 작성일: 2026-10-26 · 작성: 금준영(DATA) · 관련 이슈: [S15P31B107-49](https://ssafy.atlassian.net/browse/S15P31B107-49) · 쓰는 곳: [DATA 파트 설계](DATA_ARCHITECTURE.md) 10장 "채점"
+
+LLM이 처음 보는 로그 형식에서도 파싱 프로파일을 잘 만드는지 잰다. 우리 엔진이 그 프로파일로 읽은 결과를 공개 데이터셋의 줄별 정답과 비교한다. SEMES 형식의 뜻 옮기기(Run·End 등)는 공개 데이터로 잴 수 없어서 생성기 정답으로 잰다. 여기서 재는 것은 필드 추출과 템플릿뿐이다.
+
+웹 문서와 작은 원문 파일로 조사했다. 결론을 좌우하는 사실은 원문과 우리 코드로 다시 확인했다(4장). "(추론)"은 확인하지 않은 판단이다. 데이터 자체는 Git에 넣지 않는다. 받는 스크립트와 인용만 둔다.
+
+## 1. 추천
+
+| 용도 | 데이터셋 | 이유 |
+|---|---|---|
+| LLM 프로파일 빠른 시험 | Loghub-2k 수정판 A (logpai/logparser `data/loghub_2k_corrected`, 커밋 `d9d4180`, 2025-06-10) | 16개 시스템 × 2,000줄이다. 줄마다 정답 템플릿과 줄 머리 열(날짜·시각·레벨·컴포넌트)이 있다. Windows가 라벨과 함께 들어 있는 유일한 판본이다 |
+| 최종 채점 | Loghub-2.0 (Zenodo 10.5281/zenodo.8275861 v1) | 주석이 가장 엄격하고(5명 주석, 일치도 0.926) 규모가 크다. Windows·Android가 없고 줄 머리 열이 빠져 있어, Windows 점수는 2k 수정판 A 값을 쓴다 |
+| 대체안 | Loghub-2k 수정판 B (loghub-2.0 저장소 `2k_dataset`) | Loghub-2.0이 크기·이용 조건으로 막히면 쓴다. 14개 시스템이고 Windows는 없다 |
+
+- **처음 시작할 시스템**
+  - Windows: 줄 머리가 `날짜 시각, 레벨 컴포넌트`이다
+  - Android: 레벨이 한 글자(I/D/V/W/E)이고 템플릿이 158개다
+  - HealthApp: `|`로 구분하고, 시각이 `20171223-22:15:29:606` 꼴이다
+  - Proxifier: 연도 없는 대괄호 줄 머리이고, 템플릿이 8개라 점검용으로 쓴다
+  - 여유가 있으면 Mac(템플릿 341개, 줄 머리에 선택 부분이 있음)
+- **LLM 입력:** 2k 파일 하나가 170~593KB다(약 4만~15만 토큰, 추론). 사내 vLLM 문맥 30,000에 다 들어가지 않는다. LLM에는 `select_sample`이 토큰 예산(18,000, 설계 8장) 안에서 고른 줄을 준다. 엔진은 2,000줄 전체를 읽어 채점한다.
+- **판본 잇기:** HealthApp·Proxifier·Mac은 Loghub-2.0에도 있어 2k 점수와 전체 점수를 이어서 볼 수 있다.
+- **판본 표기:** "수정판"이 두 가지이고 서로 다르다. 결과에는 판본(저장소·커밋·파일 이름)을 함께 적는다.
+
+## 2. 비교표
+
+| 데이터셋 | 줄별 정답(템플릿·헤더) | 규모 | Windows | 라이선스 | 알려진 문제·수정판 | 적합성 |
+|---|---|---|---|---|---|---|
+| Loghub-2k 원본 (Zhu et al. ICSE'19) | 있음. `LineId` + 헤더 열 + `Content`, `EventId`, `EventTemplate`(`<*>`) | 16개 × 2,000줄, 템플릿 Apache 6 ~ Mac 341(평균 81.9) | 있음, 라벨 있음. 템플릿 50개, 레벨은 모두 `Info`, 컴포넌트 CBS 1,973 / CSI 27 | 저장소 LICENSE: research or academic work, 저장소 표기·논문 인용·고지문 포함 | 주석 과정이 엄격하지 않아 오류·불일치 지적 | 쓸 수 있지만 수정판이 낫다 |
+| Loghub-2k 수정판 A (Khan et al. ICSE'22, logparser) | 원본 형식 + `*_structured_corrected.csv`, `*_templates_corrected.csv`. 헤더 열 유지 | 16개 × 2,000줄. 바뀐 템플릿: Windows 50개 중 11개, Android 166→158, Linux 118→116, Mac 341개 중 123개, Proxifier 8개 모두, HealthApp 75개 중 13개 | 있음, Windows도 수정됨(시각 `<*>.<*>`→`<*>` 등) | 데이터 라이선스 따로 없음. loghub 조건을 따른다고 봄(추론) | Content 열에 공백이 더 들어간 오류 보고 | 빠른 시험용 1순위 |
+| Loghub-2k 수정판 B (loghub-2.0 `2k_dataset`) | 같은 형식, 헤더 열 유지 | 14개 시스템 | 없음 | `2k_dataset/LICENSE.txt` = loghub 조건 | 수정판 A와 다름: 다른 줄 Linux 8, Proxifier 16, Mac 6, HealthApp 2 | 대체안 |
+| Loghub-2.0 / LogPub (Jiang et al. ISSTA'24) | 템플릿 있음. 헤더 열은 빠짐(메인테이너: 정규식으로 다시 뽑으라고 답함) | 14개, 평균 약 360만 줄, 템플릿 평균 249.1. 압축 합계 965.6MB | 없음 | 저장소 LICENSE는 research or academic work, Zenodo는 CC BY 4.0(출처끼리 다름) | HPC 템플릿 오류 신고(#7, 수정 커밋 없음), Hadoop 템플릿 하나 `<` 미닫힘 | 최종 채점용(Windows 제외) |
+| LogPM (Zenodo 7827589) | 템플릿 문자열 없음(메시지, 파라미터 마스크, 정규식 번호) | 10개 시스템, 2.1GB | 없음 | CC BY 2.0 | 손으로 쓴 정규식으로 만든 라벨 | 부적합: PA를 계산할 수 없다 |
+| LogBase (ISSTA'25) | 템플릿 85,300개, 로그는 LLM이 만듦 | 130개 프로젝트 | 확인 못함 | 확인 못함 | 실제 로그가 아님 | 부적합 |
+| Loghub 원본 전체(Windows 26GiB, HDFS, BGL 등) | 줄별 템플릿 없음. "Labeled"는 이상 탐지 라벨로 보임(추론) | — | 템플릿 라벨 없음 | Zenodo 8196385 CC BY 4.0, 저장소는 연구·학술 조건 | Hadoop 라벨 오류 신고 #56 | 불가 |
+
+## 3. 지표 (Loghub-2.0 평가 코드 기준)
+
+- **GA:** 정답 묶음과 정확히 같은 묶음에 들어간 줄의 비율이다. 공식 코드는 결과의 `EventTemplate` 문자열로 묶는다(규칙 ID가 아니다).
+- **PA:** `EventTemplate` 문자열이 정확히 같은 줄의 비율이다. 공백 정리 같은 정규화는 없다.
+- **FGA, FTA:** 템플릿 단위 F1이다. GA·PA와 입력이 같아 함께 계산할 수 있다.
+- **규칙에 안 걸린 줄:** 공식 코드는 빈 템플릿 `""`로 채워 한 묶음으로 본다. 우연히 점수를 얻지 않게, 줄마다 고유한 값을 주는 편이 낫다(추론).
+- **PA 정규화:** 수정판 정답은 Khan 규칙(Loghub-2.0 `common.py`의 `correct_single_template`)으로 정리된 꼴이다. 원문 그대로의 PA와, 같은 정규화를 적용한 PA를 함께 낸다(추론).
+
+## 4. 원문과 코드로 직접 확인한 것
+
+- loghub·loghub-2.0 저장소 LICENSE 원문: "freely available for research or academic work"와 저장소 표기·논문 인용 조건.
+- Zenodo 8275861 메타데이터: `cc-by-4.0`, 2023-08-23.
+- loghub-2.0 README에 Windows·Android가 없다.
+- logparser `data/loghub_2k_corrected/Windows/Windows_2k.log_templates_corrected.csv`가 있다.
+- **우리 코드:**
+  - 기본 프로파일에는 템플릿이 같은 규칙 쌍이 세 개 있다: `process_end`·`process_end_aborted`, `process_result`·`process_result_aborted`, `function_end`·`function_end_aborted`
+  - 검증기의 줄 판정(`validator._Line`)은 줄마다 `rule_id`를 가진다
+  - `datetime.strptime("10.30 16:49:06", "%m.%d %H:%M:%S")`는 `1900-10-30 16:49:06`이다
+
+## 5. 채점기를 만들 때 정할 것
+
+1. **GA 묶음 기준.** 설계 10장은 "같은 규칙에 걸린 줄을 한 묶음"으로 정의했다. 그런데 공식 지표는 템플릿 문자열로 묶는다. 우리 기본 프로파일처럼 템플릿은 같고 레벨만 다른 규칙 쌍이 있으면, 규칙 기준 GA는 깎인다. 템플릿 문자열 기준을 권한다.
+2. **연도 없는 시각.** Proxifier·Android·Linux 등은 1900년으로 읽혀 검증기의 "시각 날짜 = 파일 날짜" 검사에 모두 걸린다. 공개 로그용 처리가 필요하다.
+3. **컴포넌트.** 따로 둔 컴포넌트 필드는 없다. 공개 로그의 컴포넌트는 `submodule` 이름으로 잡는다(설계 5장, 10-26에 문서를 고침).
+4. **줄별 규칙 ID.** 채점을 막지 않는다. 검증기의 `_Line.rule_id`로 프로파일의 `template`을 찾으면 된다. 엔진 출력에 넣으려면 `ParsedEvent.rule_id`를 더해야 한다. 그 경우 DATA가 정하고 API 계약도 같이 고친다([DATA 연동 안내](DATA_HANDOFF.md) 7장).
+5. **줄 머리 비교.** 시스템마다 정답 열의 뜻이 다르다. 예를 들어 Linux의 `Level` 열은 모두 호스트 이름 `combo`이고, PID는 `19939.0`처럼 실수다. 시스템별 열 대응표가 필요하다.
+6. **평가 코드.** loghub-2.0 LICENSE는 데이터만 다루고, 평가 코드의 라이선스는 없다. GA·PA·FGA·FTA는 직접 구현한다(수십 줄).
+7. **이용 조건.** 이 프로젝트가 "research or academic work"에 해당하는지는 나중에 따로 확인한다(금준영). 확인 전까지 데이터는 Git에 넣지 않고 로컬에서만 쓴다.
+
+## 6. 확인하지 못한 것
+
+- Khan et al. 논문 본문(접속 실패). 수정 규칙은 파일과 코드로만 확인했다.
+- 수정판 A와 B 중 어느 쪽이 원 저자 판본인지, 왜 다른지.
+- Loghub-2.0 전체 CSV의 열 구성(BGL만 메인테이너 답변으로 확인).
+- Zenodo 판에 HPC 오류 수정이 반영됐는지(기록은 2024-03 이후 변경 없음, 신고는 2024-06).
+- Windows·Android가 Loghub-2.0에서 빠진 이유.
+- LogPM 줄 수와 줄 머리 포함 여부, LogBase 입수처·라이선스.
+- 토큰 수는 바이트로 어림했고, 사내 vLLM 토크나이저로 재지 않았다.
+- `sampling.py`의 줄 머리 감지(SEMES 모양 기준)가 공개 로그에서도 쓸 만한지(실행해 보지 않음).
+
+## 7. 출처
+
+- loghub: https://github.com/logpai/loghub , LICENSE https://raw.githubusercontent.com/logpai/loghub/master/LICENSE
+- Windows 2k: https://raw.githubusercontent.com/logpai/loghub/master/Windows/Windows_2k.log_structured.csv , https://raw.githubusercontent.com/logpai/loghub/master/Windows/README.md
+- loghub-2.0: https://github.com/logpai/loghub-2.0 , LICENSE https://raw.githubusercontent.com/logpai/loghub-2.0/main/LICENSE , issues #3 #4 #7
+- 2k_dataset: https://github.com/logpai/loghub-2.0/tree/main/2k_dataset , https://raw.githubusercontent.com/logpai/loghub-2.0/main/2k_dataset/LICENSE.txt
+- Zenodo Loghub-2.0: https://zenodo.org/record/8275861 , Loghub: https://zenodo.org/records/8196385
+- logparser 데이터: https://github.com/logpai/logparser/tree/main/data , https://github.com/logpai/logparser/tree/main/data/loghub_2k_corrected , LICENSE https://raw.githubusercontent.com/logpai/logparser/main/LICENSE.md
+- 논문: Loghub https://arxiv.org/abs/1811.03509 , Loghub-2.0 https://arxiv.org/abs/2308.10828 , https://arxiv.org/html/2504.04877v2 , https://arxiv.org/html/2412.05254 , https://arxiv.org/abs/2512.21811
+- LogPM: https://zenodo.org/records/7827589 , LogBase: https://conf.researchr.org/details/issta-2025/issta-2025-papers/91/LogBase-A-Large-Scale-Benchmark-for-Semantic-Log-Parsing
+- loghub 이슈 #56: https://github.com/logpai/loghub/issues/56
+- 평가 코드: https://raw.githubusercontent.com/logpai/loghub-2.0/main/benchmark/logparser/utils/evaluator.py , https://raw.githubusercontent.com/logpai/loghub-2.0/main/benchmark/evaluation/utils/PA_calculator.py , https://raw.githubusercontent.com/logpai/loghub-2.0/main/benchmark/evaluation/utils/common.py
