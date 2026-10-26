@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:{port}/api/v1",
+      "url": "http://127.0.0.1:{port}/api",
       "variables": {
         "port": {
           "default": "8765",
@@ -40,8 +40,7 @@
                   "$ref": "#/components/schemas/Health"
                 },
                 "example": {
-                  "status": "ok",
-                  "api_version": "v1"
+                  "status": "ok"
                 }
               }
             }
@@ -6155,6 +6154,14 @@
             "title": "Near Miss",
             "type": "integer"
           },
+          "shadowed_by": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Shadowed By",
+            "type": "object"
+          },
           "total_ms": {
             "title": "Total Ms",
             "type": "number"
@@ -6308,18 +6315,10 @@
               "ok"
             ],
             "description": ""
-          },
-          "api_version": {
-            "type": "string",
-            "enum": [
-              "v1"
-            ],
-            "description": ""
           }
         },
         "required": [
-          "status",
-          "api_version"
+          "status"
         ]
       },
       "RootConfig": {

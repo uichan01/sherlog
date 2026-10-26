@@ -6,7 +6,7 @@
 
 ## `getHealth` — 백엔드 준비 확인
 
-`GET /api/v1/health`
+`GET /api/health`
 
 단계: P0 · 담당: BE 1 · 화면: 공통 · 요구사항: 실행 기반
 
@@ -16,7 +16,7 @@
 
 ## `getSettings` — 설정 읽기
 
-`GET /api/v1/settings`
+`GET /api/settings`
 
 단계: P0 · 담당: BE 1 · 화면: SC-11 · 요구사항: FR-01, FR-03, FR-21
 
@@ -26,7 +26,7 @@
 
 ## `replaceSettings` — 설정 저장
 
-`PUT /api/v1/settings`
+`PUT /api/settings`
 
 단계: P0 · 담당: BE 1 · 화면: SC-11 · 요구사항: FR-01, FR-03, FR-21
 
@@ -42,7 +42,7 @@
 
 ## `checkModule` — 모듈 경로 접근 확인
 
-`POST /api/v1/modules/check`
+`POST /api/modules/check`
 
 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
 
@@ -56,7 +56,7 @@
 
 ## `inferPathTemplate` — 선택 경로의 날짜 자리 확인
 
-`POST /api/v1/modules/path-template`
+`POST /api/modules/path-template`
 
 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
 
@@ -72,7 +72,7 @@
 
 ## `listLogDates` — 로그가 있는 날짜 조회
 
-`GET /api/v1/modules/dates`
+`GET /api/modules/dates`
 
 단계: P0 · 담당: BE 1 · 화면: SC-01 · 요구사항: FR-02
 
@@ -89,7 +89,7 @@ DATA list_dates. 디렉터리/이름만 조회. 월 범위 밖 날짜 제외. �
 
 ## `listCatalogFiles` — 날짜별 파일 메타데이터 조회
 
-`GET /api/v1/modules/files`
+`GET /api/modules/files`
 
 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-02 · 요구사항: FR-02, FR-04
 
@@ -107,7 +107,7 @@ DATA list_dates. 디렉터리/이름만 조회. 월 범위 밖 날짜 제외. �
 
 ## `listProfiles` — 프로파일 목록
 
-`GET /api/v1/profiles`
+`GET /api/profiles`
 
 단계: P0 · 담당: BE 1 · 화면: SC-02, SC-11 · 요구사항: FR-04
 
@@ -123,7 +123,7 @@ DATA list_dates. 디렉터리/이름만 조회. 월 범위 밖 날짜 제외. �
 
 ## `createProfile` — 수동 프로파일 초안 등록
 
-`POST /api/v1/profiles`
+`POST /api/profiles`
 
 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
 
@@ -135,7 +135,7 @@ profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인�
 
 ## `proposeProfile` — AI 프로파일 후보 생성
 
-`POST /api/v1/profiles/proposals`
+`POST /api/profiles/proposals`
 
 단계: P0 · 담당: BE 1 + DATA + AI · 화면: SC-02a · 요구사항: FR-05
 
@@ -147,7 +147,7 @@ profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인�
 
 ## `getProfile` — 프로파일 상세
 
-`GET /api/v1/profiles/detail`
+`GET /api/profiles/detail`
 
 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
 
@@ -161,7 +161,7 @@ profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인�
 
 ## `replaceProfileDraft` — 프로파일 초안 수정
 
-`PUT /api/v1/profiles/draft`
+`PUT /api/profiles/draft`
 
 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
 
@@ -178,7 +178,7 @@ approved이면 409. name/version/source 불변, 규칙 변경 시 상태 draft�
 
 ## `validateProfile` — 종류별 샘플 검증
 
-`POST /api/v1/profiles/validate`
+`POST /api/profiles/validate`
 
 단계: P0 · 담당: BE 1 + DATA · 화면: SC-02, SC-02a · 요구사항: FR-04, FR-05
 
@@ -195,7 +195,7 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 
 ## `approveProfile` — 검증한 프로파일 승인
 
-`POST /api/v1/profiles/approve`
+`POST /api/profiles/approve`
 
 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
 
@@ -210,7 +210,7 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 
 ## `listJobs` — 이 PC의 분석 이력
 
-`GET /api/v1/jobs`
+`GET /api/jobs`
 
 단계: P0 · 담당: BE 1 · 화면: SC-00 · 요구사항: FR-20
 
@@ -230,7 +230,7 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 
 ## `createJob` — 새 분석/공정 색인 작업 접수
 
-`POST /api/v1/jobs`
+`POST /api/jobs`
 
 단계: P0 · 담당: BE 1 + DATA + BE 2 · 화면: SC-01, SC-03b, SC-04 · 요구사항: FR-02, FR-06, FR-19
 
@@ -255,7 +255,7 @@ approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id �
 
 ## `getJob` — 진행과 분석 요약
 
-`GET /api/v1/jobs/{job_id}`
+`GET /api/jobs/{job_id}`
 
 단계: P0 · 담당: BE 1 · 화면: SC-00, SC-01, SC-04, SC-05, SC-08 · 요구사항: FR-02, FR-10, FR-11, FR-19, FR-20
 
@@ -269,7 +269,7 @@ queued/parsing/analyzing은 1초 이상 간격으로 폴링. terminal에서는 �
 
 ## `deleteJob` — 분석 이력 삭제
 
-`DELETE /api/v1/jobs/{job_id}`
+`DELETE /api/jobs/{job_id}`
 
 단계: P0 · 담당: BE 1 · 화면: SC-00, SC-11 · 요구사항: FR-20
 
@@ -283,7 +283,7 @@ terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409
 
 ## `cancelJob` — 분석 취소 요청
 
-`POST /api/v1/jobs/{job_id}/cancel`
+`POST /api/jobs/{job_id}/cancel`
 
 단계: P0 · 담당: BE 1 · 화면: SC-04 · 요구사항: FR-19
 
@@ -297,7 +297,7 @@ terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409
 
 ## `listJobFiles` — 파일 처리 상태·통계
 
-`GET /api/v1/jobs/{job_id}/files`
+`GET /api/jobs/{job_id}/files`
 
 단계: P0 · 담당: BE 1 · 화면: SC-04 · 요구사항: FR-06, FR-19
 
@@ -313,7 +313,7 @@ DATA stats 이름 유지. read_offset/line_count는 보존값이고 재개 커�
 
 ## `listExecutions` — 공정·웨이퍼 실행 목록
 
-`GET /api/v1/jobs/{job_id}/executions`
+`GET /api/jobs/{job_id}/executions`
 
 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a, SC-05 · 요구사항: FR-09, FR-10, FR-14
 
@@ -335,7 +335,7 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 
 ## `getExecution` — 실행 상세
 
-`GET /api/v1/jobs/{job_id}/executions/{execution_id}`
+`GET /api/jobs/{job_id}/executions/{execution_id}`
 
 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07 · 요구사항: FR-09, FR-10
 
@@ -350,7 +350,7 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 
 ## `getTimeline` — 공정 하나의 통합 타임라인
 
-`GET /api/v1/jobs/{job_id}/timeline`
+`GET /api/jobs/{job_id}/timeline`
 
 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-07, FR-08
 
@@ -375,7 +375,7 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 
 ## `getTimelineOverview` — 미니맵 데이터
 
-`GET /api/v1/jobs/{job_id}/timeline/overview`
+`GET /api/jobs/{job_id}/timeline/overview`
 
 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-08
 
@@ -397,7 +397,7 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 
 ## `getEvent` — 이벤트와 연결 관계
 
-`GET /api/v1/jobs/{job_id}/event`
+`GET /api/jobs/{job_id}/event`
 
 단계: P0 · 담당: BE 1 · 화면: SC-06, SC-07 · 요구사항: FR-07, FR-08
 
@@ -412,7 +412,7 @@ event_id에 /와 :가 있어 경로 조각 대신 URL 인코딩 쿼리로 받는
 
 ## `getSource` — 근거 원문 앞뒤 조회
 
-`GET /api/v1/jobs/{job_id}/source`
+`GET /api/jobs/{job_id}/source`
 
 단계: P0 · 담당: BE 1 · 화면: SC-06, SC-07 · 요구사항: FR-08
 
@@ -429,7 +429,7 @@ event_id에 /와 :가 있어 경로 조각 대신 URL 인코딩 쿼리로 받는
 
 ## `listIncidents` — 탐지 후보 목록
 
-`GET /api/v1/jobs/{job_id}/incidents`
+`GET /api/jobs/{job_id}/incidents`
 
 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07, SC-08 · 요구사항: FR-11
 
@@ -448,7 +448,7 @@ AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최
 
 ## `getIncident` — 후보와 근거 상세
 
-`GET /api/v1/jobs/{job_id}/incidents/{incident_id}`
+`GET /api/jobs/{job_id}/incidents/{incident_id}`
 
 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07, SC-08 · 요구사항: FR-11, FR-12
 
@@ -463,7 +463,7 @@ AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최
 
 ## `appendFeedback` — 사용자 판단 추가
 
-`POST /api/v1/jobs/{job_id}/incidents/{incident_id}/feedback`
+`POST /api/jobs/{job_id}/incidents/{incident_id}/feedback`
 
 단계: P1 · 담당: BE 1 · 화면: SC-07 · 요구사항: FR-13
 
@@ -480,7 +480,7 @@ feedback_json에 서버 작성시각과 함께 append. note는 내용 필수. cl
 
 ## `listAnalyses` — AI 요청 이력
 
-`GET /api/v1/jobs/{job_id}/incidents/{incident_id}/analyses`
+`GET /api/jobs/{job_id}/incidents/{incident_id}/analyses`
 
 단계: P0 · 담당: BE 1 · 화면: SC-07, SC-08 · 요구사항: FR-12
 
@@ -497,7 +497,7 @@ requested_at,analysis_id 내림차순. 요청 전은 빈 배열. 최신 실패�
 
 ## `createAnalysis` — 사용자 요청형 AI 해석 접수
 
-`POST /api/v1/jobs/{job_id}/incidents/{incident_id}/analyses`
+`POST /api/jobs/{job_id}/incidents/{incident_id}/analyses`
 
 단계: P0 · 담당: BE 1 + AI · 화면: SC-07, SC-08 · 요구사항: FR-12
 
@@ -514,7 +514,7 @@ terminal full 결과와 실제 사건 근거가 필요. AI 비활성 409. 같은
 
 ## `getAnalysis` — AI 요청 상태·검증된 응답
 
-`GET /api/v1/jobs/{job_id}/analyses/{analysis_id}`
+`GET /api/jobs/{job_id}/analyses/{analysis_id}`
 
 단계: P0 · 담당: BE 1 · 화면: SC-07, SC-08 · 요구사항: FR-12
 
@@ -529,7 +529,7 @@ running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API 
 
 ## `cancelAnalysis` — AI 요청 취소
 
-`POST /api/v1/jobs/{job_id}/analyses/{analysis_id}/cancel`
+`POST /api/jobs/{job_id}/analyses/{analysis_id}/cancel`
 
 단계: P0 · 담당: BE 1 · 화면: SC-07 · 요구사항: FR-12
 
@@ -544,7 +544,7 @@ running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API 
 
 ## `listBaselines` — 호환 정상 기준 목록
 
-`GET /api/v1/normal-baselines`
+`GET /api/normal-baselines`
 
 단계: P0 · 담당: BE 1 · 화면: SC-03, SC-09, SC-11 · 요구사항: FR-14, FR-15
 
@@ -563,7 +563,7 @@ running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API 
 
 ## `createBaseline` — 정상 기준 새 버전 저장
 
-`POST /api/v1/normal-baselines`
+`POST /api/normal-baselines`
 
 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
 
@@ -575,7 +575,7 @@ running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API 
 
 ## `previewBaseline` — 정상 범위 미리 계산
 
-`POST /api/v1/normal-baselines/preview`
+`POST /api/normal-baselines/preview`
 
 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
 
@@ -587,7 +587,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 ## `getBaseline` — 정상 기준과 표본 조회
 
-`GET /api/v1/normal-baselines/{baseline_id}`
+`GET /api/normal-baselines/{baseline_id}`
 
 단계: P0 · 담당: BE 1 · 화면: SC-03a, SC-09 · 요구사항: FR-14, FR-15
 
@@ -601,7 +601,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 ## `compareBaseline` — 정상 기준 대비 히트맵
 
-`POST /api/v1/normal-baselines/{baseline_id}/compare`
+`POST /api/normal-baselines/{baseline_id}/compare`
 
 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-09 · 요구사항: FR-16
 
@@ -617,7 +617,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 ## `compareModules` — 같은 레시피의 공정군 비교
 
-`POST /api/v1/comparisons/modules`
+`POST /api/comparisons/modules`
 
 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-10 · 요구사항: FR-17
 
@@ -801,6 +801,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `passed` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `problems` | object | 아니오 |  기본값: {} |
 | `near_miss` | integer | 아니오 |  기본값: 0 |
+| `shadowed_by` | object | 아니오 |  기본값: {} |
 | `total_ms` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `slowest_ms` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `review` | string[] | 아니오 |  기본값: [] |
@@ -826,7 +827,6 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
 | `status` | string | 예 |  값: ok |
-| `api_version` | string | 예 |  값: v1 |
 
 ### `RootConfig`
 

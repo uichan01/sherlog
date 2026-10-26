@@ -8,6 +8,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / '.codex-build/api-docs-deps'))
@@ -132,6 +133,7 @@ def check_links():
 
 def render(doc):
     paths = doc['paths']
+    base_path = urlsplit(doc['servers'][0]['url']).path.rstrip('/')
     def shape(schema):
         if '$ref' in schema:
             return schema['$ref'].split('/')[-1]
@@ -146,7 +148,7 @@ def render(doc):
            '', '범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.', '']
     for path, methods in paths.items():
         for method, operation in methods.items():
-            lines += [f'## `{operation["operationId"]}` — {operation["summary"]}', '', f'`{method.upper()} /api/v1{path}`', '',
+            lines += [f'## `{operation["operationId"]}` — {operation["summary"]}', '', f'`{method.upper()} {base_path}{path}`', '',
                       f'단계: {operation["x-phase"]} · 담당: {operation["x-owner"]} · 화면: {", ".join(operation["x-screens"]) or "공통"} · 요구사항: {", ".join(operation["x-requirements"]) or "실행 기반"}', '', operation['description'], '']
             if operation['parameters']:
                 lines += ['| 위치 | 필드 | 타입 | 필수 | 설명 |','| --- | --- | --- | --- | --- |']
