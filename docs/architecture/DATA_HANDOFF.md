@@ -93,6 +93,8 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 
 **보완 루프:** 받은 프로파일을 `check_profile`에 돌린 `ProfileReport`의 검토 사유(6장 표)를 다음 프롬프트에 넣어 고치게 한다.
 
+**처음 보는 형식에서 잘 만드는지 재기:** 공개 로그(Loghub-2k 수정판)를 `scripts/fetch_loghub_2k.py`로 받는다. 그 샘플로 LLM이 만든 프로파일을 `python -m parsing.scoring <로그> <정답 CSV> <프로파일> <로그 종류>`로 채점한다(GA·PA·FTA). 순서와 지표의 뜻은 [공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 1·3·6장에 있다.
+
 **프롬프트에 넣을 규칙** (모두 검증기가 확인한다)
 1. 구체적인 규칙을 먼저 쓴다(예: ABORTED용 End 규칙을 일반 End 규칙보다 앞에). 엔진은 처음 맞은 규칙 하나만 쓴다. 순서가 반대면 ABORTED가 INFO로 읽히는데 성공률은 그대로다(`shadowed`).
 2. `attrs`는 3장의 고정 이름으로 잡는다. 다른 이름이면 값이 있어도 빠진 것으로 본다(`missing:이름`).
