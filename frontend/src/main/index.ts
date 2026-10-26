@@ -1,0 +1,62 @@
+import { app, BrowserWindow, dialog, ipcMain, session } from 'electron'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { SELECT_FOLDER_CHANNEL, type FolderSelection } from '../shared/desktop'
+
+let mainWindow: BrowserWindow | null = null
+
+function createWindow(): void {
+  const rendererFile = join(__dirname, '../renderer/index.html')
+  // 패키지 앱은 개발 서버 환경변수가 남아 있어도 로컬 빌드만 연다.
+  const developmentUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined
+  if (developmentUrl) {
+    const url = new URL(developmentUrl)
+    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') {
+      throw new Error('개발 화면은 로컬 개발 서버에서만 열 수 있어요.')
+    }
+  }
+  const rendererUrl = developmentUrl || pathToFileURL(rendererFile).href
+  const win = new BrowserWindow({
+    title: 'SHERLOG', width: 1360, height: 860, minWidth: 1280, minHeight: 600,
+    show: false, autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true, nodeIntegration: false, sandbox: true
+    }
+  })
+  mainWindow = win
+  win.once('ready-to-show', () => win.show())
+  win.on('closed', () => { mainWindow = null })
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url !== rendererUrl) event.preventDefault()
+  })
+  void win.loadURL(rendererUrl)
+}
+
+app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
+  session.defaultSession.setPermissionCheckHandler(() => false)
+  let selecting = false
+  ipcMain.handle(SELECT_FOLDER_CHANNEL, async (event): Promise<FolderSelection> => {
+    const win = mainWindow
+    if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) {
+      throw new Error('허용되지 않은 요청이에요.')
+    }
+    if (selecting) return { status: 'cancelled' }
+    selecting = true
+    try {
+      const result = await dialog.showOpenDialog(win, {
+        title: '로그 폴더 선택', buttonLabel: '폴더 선택', properties: ['openDirectory']
+      })
+      if (result.canceled || !result.filePaths[0]) return { status: 'cancelled' }
+      return { status: 'selected', path: result.filePaths[0] }
+    } catch {
+      return { status: 'error', message: '폴더 선택창을 열지 못했어요. 잠시 후 다시 선택해 주세요.' }
+    } finally { selecting = false }
+  })
+  createWindow()
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
+})
+
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })

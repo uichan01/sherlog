@@ -1,0 +1,15 @@
+/* 아직 폰트를 번들하지 않는다. 누락된 @font-face URL 요청 없이 Windows 기본 글꼴 사용. */
+:root { --font-sans: "Malgun Gothic", system-ui, sans-serif; --font-mono: Consolas, ui-monospace, monospace; }
+* { box-sizing: border-box; }
+.setup-appbar { height: var(--appbar); display: flex; justify-content: space-between; align-items: center; padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--line); }
+.setup-main { max-width: 960px; margin: var(--space-12) auto; padding: 0 var(--space-6); }
+.setup-main h1 { margin: 0 0 var(--space-2); }
+.setup-description { color: var(--fg-secondary); margin-bottom: var(--space-6); }
+.setup-panel { padding: var(--space-6); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); }
+.setup-panel h2 { margin: 0 0 var(--space-6); }
+.setup-folder-row { display: flex; align-items: flex-end; gap: var(--space-3); }
+.setup-path { flex: 1; }
+.setup-preview { background: var(--accent-weak); color: var(--accent-ink); padding: var(--space-4); border-radius: var(--radius-m); }
+.setup-notice { min-height: var(--space-4); color: var(--fg-secondary); margin-bottom: 0; }
+.setup-error { color: var(--danger); }
+@media (max-width: 640px) { .setup-folder-row { align-items: stretch; flex-direction: column; } }
