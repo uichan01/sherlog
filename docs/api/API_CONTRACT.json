@@ -5754,6 +5754,14 @@
             },
             "title": "Recipes",
             "type": "array"
+          },
+          "unknown_files": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown Files",
+            "type": "array"
           }
         },
         "required": [
@@ -5880,6 +5888,12 @@
           "unparsed": {
             "minimum": 0,
             "title": "Unparsed",
+            "type": "integer"
+          },
+          "continued": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Continued",
             "type": "integer"
           },
           "unparsed_reasons": {
@@ -6254,6 +6268,19 @@
             "title": "Alarm Unpaired",
             "type": "object"
           },
+          "continued": {
+            "default": 0,
+            "title": "Continued",
+            "type": "integer"
+          },
+          "continued_examples": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LineExample"
+            },
+            "title": "Continued Examples",
+            "type": "array"
+          },
           "rules": {
             "items": {
               "$ref": "#/components/schemas/RuleReport"
@@ -6378,6 +6405,14 @@
               "$ref": "#/components/schemas/LogTypeReport"
             },
             "title": "Log Types",
+            "type": "array"
+          },
+          "unknown_files": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown Files",
             "type": "array"
           }
         },

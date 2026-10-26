@@ -44,6 +44,10 @@ FE가 분석할 로그를 고르고, BE가 DATA·실행 복원·정상 비교·A
 
 JobSummary.day는 DATA DaySummary와 같은 필드명이다. file_count는 **해당 작업에 기록한 대상 파일 집합**의 수다(process_index는 공정 파일). 카탈로그 전체 파일 수는 `/modules/files`의 total_files로 별도 표시한다. 첫 페이지에서 수를 얻으며 개수를 세려고 나머지 페이지까지 받지 않는다. 두 수를 혼용하지 않는다. first_ts/last_ts/recipes는 관측한 공정 이벤트로 계산하며 미관측은 null/빈 배열이다. `recipe`를 얻기 위해 파일 내용 전체를 단순 GET 날짜 호출에서 읽지 않는다. 접수 시 아직 조사 범위를 확정하지 못했다면 observation_start/end는 null이다. 조사 뒤 실제 범위를 채우며 terminal 이후 바꾸지 않는다.
 
+DaySummary와 ProfileReport의 `unknown_files`는 파일 이름 규칙에 맞지 않아 읽지 않은 파일의 `source_file` 목록이며 기본값은 빈 배열이다. BE 1은 DATA가 반환한 목록을 API 응답에 보존하고, FE 1은 로그 선택·프로파일 검증 화면에서 미확인 파일을 확인할 수 있게 표시한다. 빈 목록을 파싱 오류 0건의 증거로 사용하지 않으며, ProfileReport.can_proceed만으로 이 목록을 숨기지 않는다.
+
+ParseStats의 `continued`는 앞 기록에 이어 붙인 물리 행 수이며 전체 행 수를 계산할 때 `ok + partial + unparsed`에 더한다. LogTypeReport의 `continued`·`continued_examples`는 이어 붙인 행 수와 원문 예시다. 검증 리포트의 `total`은 이 행들을 제외한 기록 수이므로 성공률의 분모에 `continued`를 다시 더하지 않는다. BE 1은 이 값을 보존하고 FE 1은 파싱 통계와 검증 리포트의 집계 기준을 구분한다.
+
 최신 dev의 `frontend/src/renderer/src/log-selection/types.ts`와 mockAdapter.ts는 실제 로그 선택 화면에 쓰이지만 아직 HTTP 계약은 아니다. 다음 매핑을 후속 FE 어댑터에 적용한다. 기존 화면·타입을 이번 문서 작업에서 변경하지 않았다.
 
 | 현재 FE 내부 값 | 예정 API 연결 |
