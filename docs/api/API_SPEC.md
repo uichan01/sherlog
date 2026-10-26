@@ -57,6 +57,23 @@ JobSummary.day는 DATA DaySummary와 같은 필드명이다. file_count는 **해
 | mock의 공백 구분 시각 | 현재 fixture 표현이다. 실제 API는 DATA의 `T` 구분 ts를 그대로 반환. 표시 포맷만 UI가 정하고 UTC 변환하지 않음 |
 | source/dataSource=`mock` 리터럴 | 실제 API 어댑터를 붙일 때 FE가 명시적으로 확장할 부분. Electron 폴더 선택만으로 api로 바꾸지 않음 |
 
+최신 dev에는 [② 읽는 방법 화면](../PARSING_PROFILE_SCREEN.md)도 연결됐다. 현재 ProfileAdapter/ReadingSelection은 **FE 목업 계약**이므로 아래 변환이 필요하다. 화면 구현을 이번 API 작업이 수정하지는 않는다.
+
+| ②의 현재 필드/판정 | 실제 연결 시 기준 |
+| --- | --- |
+| ProfileOption.id/name/version | ProfileSummary.profile_version/name/version. 표시 이름으로 ID를 다시 조합하지 않음 |
+| recommended/description | recommended는 Settings의 해당 PM 기본 프로파일과 승인 상태에서 표시용으로 결정. description은 현재 fixture 문구이며 실제 서버 필드라고 가정하지 않음 |
+| sampleReadCounts | 목록에서 모든 프로파일을 파일에 실행하지 않음. 현재 선택 프로파일에만 validate를 요청하고 반환 리포트에서 계산. 목록의 can_proceed는 과거 검증 요약이며 현재 선택의 유효성 증명이 아님 |
+| PreviewRow.kind/fileName | DATA log_type의 sequence/submodule/alarm을 표시명으로만 변환. 여러 샘플 파일이면 실제 파일 목록을 보여 주며 가상의 단일 파일명을 만들지 않음 |
+| totalLines/sample/읽은 수 | 앞 200줄 검증으로 파일 전체 행 수는 알 수 없음. totalLines는 nullable로 확장하고 미관측 표시. sampledLines는 실제 검사 줄 수, 성공/실패 집계는 DATA 리포트의 통과 기준을 사용 |
+| moduleAliases/alarmFolder | Settings.pm_aliases/alarm_root가 원본. 프로파일 내부에 복제하지 않음. 경로 변경은 설정 저장·재검증 후 반영 |
+| Alarm 제외 동의·alarm.include=false | full의 allow_alarm_unavailable=true로 명시적 동의를 전달. 이 값은 관측 불가 허용이며 정상적으로 읽을 수 있는 알람을 강제 제외하는 명령은 아님. 서버 재확인 결과와 최종 coverage를 표시 |
+| readLines > 0이면 다음 허용 | 실제 API에서는 ProfileReport.can_proceed·필수 종류·실패 파일·검토 경고를 함께 검사. UI의 단순 0줄 목업 판정을 최종 검증으로 쓰지 않음 |
+| 새 프로파일의 File 이름 목록 | 파일명만으로 서버의 파일을 식별할 수 없음. 등록 루트의 카탈로그 참조(source_root/source_file)와 지정 log_type으로 샘플을 선택. 브라우저 File을 업로드하거나 임의 로컬 경로를 그대로 실행하지 않음 |
+| preview.source/dataSource=`mock`, version=1 | 실제 어댑터에서 명시적으로 타입/유효성 검사를 확장. FE 내부 버전이며 HTTP URL 버전과 무관. ReadingSelection 전체를 JobCreate로 보내지 않음 |
+
+날짜/PM/프로파일/알람 루트가 바뀌면 미리보기를 무효화한다. 최신 응답만 반영하는 기존 FE의 요청 번호·AbortController 원칙은 실제 어댑터에서도 유지한다. 표본 검증의 과거 결과를 현재 날짜의 전체 파일 검사 완료로 표시하지 않는다.
+
 ## 4. 작업 상태·취소·부분 실패
 
 ```text
@@ -196,7 +213,7 @@ result_directory의 초기 지정은 허용하지만 기존 결과가 있는 상
 | IPC·CORS·프로세스 | [실행 계약](RUNTIME_CONTRACT.md)에 기동·종료·세션 전달·SQLite 쓰기 규칙을 보완했다. 구현·Windows 패키지 통합 검증은 남아 있다. |
 | 대용량 파일 | 현재 DATA는 파일 전체 바이트와 해당 파일 이벤트 목록을 메모리에 만든다. 파일별 배치 저장만으로 최대 메모리가 일정해지지 않는다. worker 수·최대 단일 파일·RSS 실측 후 스트림 전달 여부를 결정한다. |
 | 결과 화면 집계 | 5개 요약 타일·웨이퍼 상태 우선순위·확인함/관련 없음 feedback의 표시 어휘는 FE 2·BE 2 합의가 필요하다. pairing_status나 AI 4분류를 화면 상태로 그대로 쓰지 않는다. |
-| 현재 실제 코드 | parsing/catalog/validator/sampling 및 SQLite DDL, 폴더 선택 IPC와 mock 기반 로그 선택 화면이 존재한다. FastAPI 앱·작업 실행기·Repository·정상 기준/AI 응답 어댑터는 후속 구현이다. |
+| 현재 실제 코드 | parsing/catalog/validator/sampling 및 SQLite DDL, 폴더 선택 IPC와 mock 기반 로그 선택·읽는 방법 화면이 존재한다. FastAPI 앱·작업 실행기·Repository·정상 기준/AI 응답 어댑터는 후속 구현이다. |
 
 구현 순서는 로컬 서버·Settings/카탈로그 → 프로파일 검증·작업 저장 → 실행 복원·타임라인/원문 → 사건/AI → 정상 기준 → P1 화면 순으로 제안한다. 각 파트는 [ENDPOINTS.md](ENDPOINTS.md)의 담당과 실제 저장 제약을 기준으로 구현 이슈를 나눈다. 이 문서만으로 운영 성능·사내 LLM 인용 정확도·Windows 패키지 통합이 검증됐다고 간주하지 않는다.
 
