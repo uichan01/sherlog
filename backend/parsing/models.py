@@ -157,7 +157,7 @@ class DaySummary(BaseModel):
 
 
 class FileState(BaseModel):
-    """파일 단위 캐시 상태. BE가 저장해 두고 다음 호출 때 DATA에 넘겨준다(4.1장)."""
+    """파일 하나를 어디까지 읽었는지. BE가 log_file에 저장한다. 지금은 작업마다 처음부터 읽어 다음 호출에 넘기지 않는다(4.1장, 작업 사이 캐시용)."""
 
     model_config = ConfigDict(extra="forbid")
 

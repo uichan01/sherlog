@@ -1,0 +1,137 @@
+# DATA 연동 안내 — 담당별로 쓰는 법
+
+> 작성일: 2026-10-26 · 작성: 금준영(DATA) · 관련 이슈: [S15P31B107-16](https://ssafy.atlassian.net/browse/S15P31B107-16), [S15P31B107-40](https://ssafy.atlassian.net/browse/S15P31B107-40), [S15P31B107-42](https://ssafy.atlassian.net/browse/S15P31B107-42)
+> 자세한 이유와 결정 날짜: [DATA 파트 설계](DATA_ARCHITECTURE.md) · 저장 구조: [테이블 정의서](TABLE_DEFINITIONS.md) · API 계약: [API 개발 참고](../api/README.md)
+
+DATA 출력을 쓰는 BE 1·BE 2·AI·FE가 처음 읽는 문서다. 무엇을 어떤 순서로 부르고, 무엇을 받고, 왜 그렇게 정했는지를 담당별로 모았다. 자세한 근거는 각 항목에 적은 설계 문서의 장을 본다.
+
+## 0. 이 계약의 상태
+
+- **형식은 코드가 기준이다.** 출력 모델은 [`backend/parsing/models.py`](../../backend/parsing/models.py)(`ParsedEvent`, `LogFile`, `DaySummary`, `FileState`, `ParseStats`), [`profile.py`](../../backend/parsing/profile.py)(`ParsingProfile`), [`validator.py`](../../backend/parsing/validator.py)(`ProfileReport`)다. 예시는 [`parsed_events.sample.jsonl`](../../backend/parsing/examples/parsed_events.sample.jsonl), [`profile_report.sample.json`](../../backend/parsing/examples/profile_report.sample.json)이다. 테스트가 예시와 더미 원문을 대조해, 예시는 항상 코드와 같다.
+- **팀원 확인 없이 닫았다.** 출력 형식(-16), 검증 보고서 형식(-40), DB 조건 전달(-42)은 2026-10-26에 확인 절차 없이 닫았다(금준영 결정). 각 담당은 이 문서와 설계 문서를 보고 그대로 쓴다. 바꾸고 싶으면 DATA에 Jira 이슈나 MR을 올린다.
+- **API 계약과 함께 움직인다.** 이 모델들의 JSON Schema는 [`docs/api/API_CONTRACT.json`](../api/API_CONTRACT.json)에 복사돼 있다. CI의 `api-contract` 작업이 둘이 다르면 실패한다. DATA 모델을 바꾸는 MR은 계약도 같이 고친다(7장).
+
+## 1. 호출 순서 한눈에 보기
+
+몇 년 치 로그를 매번 다 읽지 않으려고 세 단계로 나눴다(설계 4장). ①은 이름만 보고, ②는 공정 파일만 읽고, ③은 사용자가 고른 공정의 시간 범위 파일만 읽는다. 아래 예시는 더미 로그에서 실제로 돌려 확인했다.
+
+```python
+from parsing.catalog import files_in_range, index_day, list_dates, list_files, root_dir, summarize_day
+from parsing.profile import ParsingProfile
+from parsing.runner import FileJob, parse_files
+
+profile = ParsingProfile.model_validate_json(profile_text)   # 승인된 프로파일 한 버전
+template = r"D:\EQLog\{날짜}\PM1"                            # 모듈별 로그 경로(FR-01)
+
+dates = list_dates(template)                                 # ① 로그가 있는 날짜. 기준 폴더에 못 닿으면 FileNotFoundError
+files = list_files(template, date, profile, "PM1")           # ① 그날 파일 목록(LogFile). 내용은 읽지 않는다
+reads = index_day(template, date, profile, "PM1", pm="PM1")  # ② 그날 시작한 공정의 공정 줄(자정 넘긴 End 포함)
+events = [e for r in reads for e in r.events]
+summary = summarize_day(date, files, events)                 # 날짜 선택 화면(DaySummary)
+
+targets = files_in_range(template, start_ts, end_ts, profile, "PM1")   # ③ 고른 공정의 시간 범위 파일(날짜를 넘어서도)
+jobs = [FileJob(root_dir(template) / f.source_file, f, pm="PM1") for f in targets]
+for result in parse_files(jobs, profile):                    # 파일이 끝나는 순서대로 하나씩
+    if result.error:                                         # 그 파일만 실패. 나머지는 계속된다
+        ...                                                  # "timeout", "unknown_log_type", "작업자가 비정상 종료했다", "예외이름: 내용"
+    else:
+        result.read.events, result.read.stats, result.read.state   # ParsedEvent 목록, ParseStats, FileState
+```
+
+- **알람 로그:** 경로 틀이 파일이다(`D:\SCAMS\Alarm\{날짜}.log`). `source_root`는 `"alarm"`이고 `FileJob`의 `pm`은 넘기지 않는다. 알람은 한 파일에 여러 PM이 섞여 있어 PM을 줄에서 읽는다(설계 4.3).
+- **다른 PM:** 경로 틀과 `source_root`·`pm`만 바꿔 같은 함수를 부른다(설계 4.2).
+- **`start_ts`·`end_ts`:** ②의 공정 줄로 BE가 정한 실행 범위다. End가 없으면 같은 PM의 다음 공정 직전, 그것도 없으면 지금 시각을 준다(설계 4장 "파일 경계").
+
+## 2. BE 1(이어진) — 저장과 API
+
+**DB에 넣는 곳** (테이블 정의서 14장. 2026-10-26 수정 ERD로 DATA 출력 5만여 행을 `schema.sql` DB에 넣어 제약 위반 0건을 확인했다)
+
+| DATA가 내는 것 | 표 | 주의 |
+|---|---|---|
+| `ParsedEvent` | `parsed_event` | 필드 이름 그대로. `ts`는 받은 문자열 그대로 둔다(소수 초 자릿수도). `line_no`는 `event_id`(`루트/상대경로:행`)의 마지막 콜론 뒤 숫자로 복원한다 |
+| `FileState` + `ParseStats` | `log_file` | `size_bytes`는 **`read.state.size`(읽은 뒤의 크기)**를 쓴다. ①의 `LogFile.size`는 읽는 동안 커진 파일에서 `read_offset`보다 작아 DB 제약(`read_offset ≤ size_bytes`)에 걸린다. `parse_stats_json`의 `total`은 전체 줄 수다(`continued` 포함) |
+| `unknown_log_type` 실패 | `log_file` | 이름 규칙에 안 맞는 파일도 한 행으로 남긴다. `log_type`은 NULL, `parse_stats_json`에 실패 사유. 빼면 근거 파일이 빠진 것을 아무도 모른다(설계 4장) |
+| ② `index_day` 결과 | `process_index` 작업의 `log_file`·`parsed_event` | 이벤트는 공정 줄만이지만 `stats`·`state`는 파일 전체 줄 기준이다. ③과 똑같이 저장한다 |
+| 프로파일 JSON | `parsing_profile.profile_json` | `profile_version`은 `ParsingProfile.version_id`(`이름-v버전`) |
+| `ProfileReport` | `parsing_profile.validation_json` | 검사한 범위(`max_lines`)도 같이 남아 샘플 성공률을 전체 품질로 오해하지 않는다 |
+
+**지킬 것**
+- **작업마다 처음부터 한 번 읽는다.** 끝난 작업의 결과는 바꾸지 않는다. 다시 분석하면 새 작업이다(설계 4.1). 해시는 만들지 않고 크기·수정 시각으로 원문 변경을 알린다.
+- **작업 설정에 분석 범위를 남긴다.** 분석은 공정 단위다(설계 4장 "범위는 공정 단위"). `analysis_job.config_json`에 고른 공정(② 공정 시작 줄의 `event_id`), `files_in_range`에 준 `start_ts`·`end_ts`, 참고한 `process_index` 작업 ID를 남겨야 같은 분석을 다시 할 수 있다.
+- **경로 오류와 로그 없음을 구분한다.** 기준 폴더가 없으면 `FileNotFoundError`다. 화면에는 "경로에 접근할 수 없음"으로 보인다. 그날 폴더만 없으면 빈 목록이고, 이것이 "로그 없음"이다.
+- **정상 기준은 프로파일 버전마다 따로다.** 기준을 고를 때 작업의 `profile_version`과 같은지 확인한다. 추출 형식이 바뀌면 같은 항목 이름이라도 값을 비교할 수 없다(설계 5장).
+- **진입점:** 작업자 프로세스를 쓰므로 Windows에서는 진입점을 `if __name__ == "__main__":` 아래에서 실행한다. PyInstaller로 묶으면 그 첫 줄에서 `multiprocessing.freeze_support()`를 부른다(설계 9장).
+- **결과는 받는 대로 저장한다.** `parse_files`는 한 번에 하나씩만 넘기므로, 받은 결과를 바로 저장하고 버리면 하루치 이벤트가 메모리에 쌓이지 않는다. 중간에 그만두려면 `close()`를 부른다. 작업자는 기본 `min(CPU 수, 4)`개, 파일당 30초 제한이다.
+- **빠른 확인(FR-04):** `check_profile(jobs, profile, max_lines=200)`에 종류마다 첫 파일 하나와, 종류를 모르는 파일을 모두 넘긴다(종류를 모르는 파일은 읽지 않고 이름만 남는다). `can_proceed`가 거짓이면 다음 단계로 못 간다.
+
+## 3. BE 2(강현지) — 실행 복원
+
+**DATA가 하는 일과 안 하는 일:** DATA는 원문 한 줄을 이벤트 하나로 바꾸고, 짝을 찾는 키 필드만 채운다. Run–End 짝, 실행 계층, Sequence·Submodule 중복 연결, PROC·POST 세트는 BE 2가 한다(설계 6.4).
+
+**쓰는 필드** (설계 6.1·6.2)
+- `event_type` 16종: `process_run`·`process_end`·`process_result`·`process_note`·`step_run`(공정), `function_run`·`function_end`, `subfunction_start`·`subfunction_end`, `runtime`·`param`, `error`, `alarm_act`·`alarm_clr`·`alarm_rcv`, `info`
+- 짝 키: `submodule`, `function`, `status`, `process_type`(`PROC`·`POST`, 공정 줄에만), `pm`
+- 순서: `ts` 다음 파일과 `byte_offset`. 같은 시각의 줄은 파일 안 위치로 가른다(ERD 인덱스 `job_id, ts, file_id, byte_offset`)
+- `attrs` 고정 이름: `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_no`, `step_name`, `subfunction`, `alarm_id`. 프로파일이 바뀌어도 이 이름은 그대로다. 검증기가 공정 시작 줄의 `recipe`, Step 줄의 `step_no`, Subfunction 줄의 `subfunction`, 알람 줄의 `pm`·`alarm_id`를 요구한다(설계 7장). 값은 문자열이다. `alarm_id`는 앞자리 0을 보존한다
+
+**알아 둘 것**
+- **자정을 넘긴 공정:** `index_day`는 그날 시작한 공정만 내고, 그 공정의 End가 다음 날 파일에 있으면 가져온다. 자정에 PROC가 끝나고 POST가 바로 시작하면 POST는 다음 날 목록에 들어간다. PROC·POST를 묶는 방법은 BE 2가 정한다(설계 4.4, 12장).
+- **품질을 확인하고 쓴다:** `parse_status`가 `partial`이면 `unparsed_reason`에 빠진 이유가 있다(예: `process_type_unknown`, `pm_mismatch`, `line_incomplete`). `unparsed` 줄은 `event_type`이 없다. 원문에 없는 값을 추정해 채우지 않는다.
+- **마지막 줄:** 쓰는 중이던 마지막 줄은 `line_incomplete` 사유로 남는다. 다음 분석이 처음부터 읽으므로 버려지지 않는다(설계 4.1).
+
+## 4. AI(정의찬) — LLM 프로파일
+
+**역할:** LLM에 넘길 샘플을 만들고 가명으로 바꾸는 데까지가 DATA다. 그 뒤의 프롬프트·호출·보완 루프는 AI가 맡는다(설계 1장, 8장).
+
+**입력 — 샘플** (`parsing.sampling.select_sample(files, log_type)` → `LogSample`)
+- 로그 종류 하나에 한 번 부른다. `files`는 `(source_file, 경로)` 목록이다.
+- 토큰 한도: 사내 vLLM 30,000 = 출력 8,000 + 프롬프트 4,000 + 샘플 18,000(`SAMPLE_TOKENS`). 프롬프트를 정하면 출력·프롬프트 몫을 다시 맞춘다. 토크나이저가 있으면 `count_tokens`로 바꿔 넘긴다.
+- `block`은 이어진 구간(Run → Start → End 같은 앞뒤 관계)이고, `lines`는 그 밖에 고른 줄이며, `shapes`는 줄 모양별 빈도다. `shapes`에서 `sampled`가 0인 모양은 예산에 못 들어간 것이다. 그 모양만 `only_shapes`로 넘겨 다음 호출의 샘플을 만든다.
+- LOT·웨이퍼 값은 글자 모양을 유지한 가명이다. 같은 값은 같은 가명이 된다.
+
+**출력 — 프로파일 JSON:** [`backend/parsing/schemas/parsing_profile.schema.json`](../../backend/parsing/schemas/parsing_profile.schema.json)이 LLM 출력 형식이다. `ParsingProfile` 모델에서 뽑은 것이라 모델을 고친 뒤 `backend`에서 `python -m parsing.profile`로 다시 만든다(설계 5장). 예시는 [`dummy_etch.json`](../../backend/parsing/profiles/dummy_etch.json)이다.
+
+**보완 루프:** 받은 프로파일을 `check_profile`에 돌린 `ProfileReport`의 검토 사유(6장 표)를 다음 프롬프트에 넣어 고치게 한다.
+
+**프롬프트에 넣을 규칙** (모두 검증기가 확인한다)
+1. 구체적인 규칙을 먼저 쓴다(예: ABORTED용 End 규칙을 일반 End 규칙보다 앞에). 엔진은 처음 맞은 규칙 하나만 쓴다. 순서가 반대면 ABORTED가 INFO로 읽히는데 성공률은 그대로다(`shadowed`).
+2. `attrs`는 3장의 고정 이름으로 잡는다. 다른 이름이면 값이 있어도 빠진 것으로 본다(`missing:이름`).
+3. 알람 줄의 PM은 `module` 그룹으로 잡는다. 엔진은 `module`만 `pm`으로 옮긴다(`missing:pm`).
+4. 공정 줄(`Run PROCESS …`, `End … mode […]`)은 변형까지 모두 공정 규칙이 받게 한다. 일반 함수 규칙이 받으면 그 공정이 실행 색인에서 통째로 빠진다(`process_as_function`).
+5. 템플릿은 원문 모양 그대로 쓰고 바뀌는 자리만 `<*>`로 둔다. 고정 글자가 없는 템플릿(`<*>`)은 통과로 치지 않는다(`generic_template`).
+6. 줄 머리 없이 이어지는 여러 줄 기록이 정말 있을 때만 `continuation`을 켠다. 켜면 줄 머리가 조금 다른 줄도 앞 기록에 붙는다(`continued`로 보인다).
+
+## 5. FE(하수연) — 화면에 보여 줄 값
+
+- **날짜 선택(FR-02):** `DaySummary` = `date`, `file_count`, `first_ts`, `last_ts`, `recipes`, `unknown_files`(이름 규칙에 안 맞아 읽지 못하는 파일). `unknown_files`가 비어 있지 않으면 "읽지 못하는 파일 N개"를 보여 준다.
+- **읽는 방법·검토 화면(FR-04·05):** `ProfileReport` = `can_proceed`, `max_lines`, `log_types`(종류별 `LogTypeReport`), `unknown_files`.
+  - `LogTypeReport`: `verdict`(`all` 모두 읽음 / `partial` 일부 / `none` 맞지 않음), `rate`(통과 ÷ 전체 기록), `info`(통과 중 info 줄, 따로 보여 준다), `unmatched`·`unmatched_examples`(어느 규칙에도 안 걸린 줄), `failed_files`(파일 단위 실패), `event_counts`(Run·End 수 비교), `alarm_unpaired`, `continued`·`continued_examples`(앞 기록에 붙은 줄), `rules`
+  - `RuleReport`: `hits`, `passed`, `problems`, `near_miss`, `shadowed_by`(어느 규칙에 가려졌는지), `review`(검토 사유 목록), `examples`(원문 예시: 파일·행·메시지), 실행 시간
+- **0과 정상을 구분한다.** 읽지 못한 파일·붙은 줄·실패한 파일이 있는데 "모두 읽음"만 보이면 경고 없이 틀린다. 검토 사유가 있는 규칙은 성공률과 관계없이 눈에 띄게 둔다.
+
+## 6. 검토 사유와 실패 사유 목록
+
+| 사유 | 어디에 | 뜻 | 고칠 곳 |
+|---|---|---|---|
+| `missing:이름` | 규칙 | 그 유형에 꼭 필요한 값(예: `recipe`, `pm`)을 못 뽑았다 | 정규식 그룹 이름(3장 고정 이름) |
+| `bad_format:ts` | 규칙 | 시각은 읽혔지만 파일 날짜와 다르다(월·일이 뒤바뀐 형식 등) | 줄 머리 `ts_format` |
+| `bad_format:alarm_id` | 규칙 | 알람 ID가 한 토큰이 아니다 | 알람 규칙 |
+| `template_mismatch` | 규칙 | 원문이 템플릿 모양과 다르다 | 템플릿 |
+| `generic_template` | 규칙 | 템플릿에 고정 글자가 없다. 아무 줄에나 맞는다 | 템플릿 |
+| `process_as_function` | 규칙 | 공정 줄을 일반 함수 규칙이 받았다 | 공정 규칙을 넓힌다 |
+| `near_miss` | 규칙 | 어느 규칙에도 안 걸렸지만 이 규칙의 템플릿 모양인 줄이 있다 | 정규식이 너무 좁다 |
+| `shadowed` | 규칙 | 앞의 더 넓은 규칙에 가려 한 줄도 못 받았다(`shadowed_by`) | 규칙 순서 |
+| `slow` | 규칙 | 한 줄에 10ms를 넘겼다(정규식 되짚기) | 정규식 |
+| `header_mismatch` | 안 걸린 줄 | 줄 머리가 안 맞는다 | 줄 머리 규칙 |
+| `decode_error` | 안 걸린 줄, 엔진 `partial` | 프로파일의 어느 인코딩으로도 글자를 못 읽었다 | `encodings` |
+| `no_rule_matched` | 안 걸린 줄 | 줄 머리는 맞는데 맞는 메시지 규칙이 없다 | 규칙 추가 |
+| `pm_mismatch`, `ts_format_mismatch`, `level_unmapped`, `process_type_unknown`, `line_incomplete` | 엔진 `partial` | 줄의 PM이 경로와 다름 / 시각 형식 불일치 / 레벨 대응 없음 / 공정 표기 대응 없음 / 쓰는 중이던 마지막 줄 | 설계 6.1 |
+| `timeout`, `unknown_log_type`, `작업자가 비정상 종료했다`, `예외이름: 내용` | 파일(`FileResult.error`, `failed_files`) | 30초 초과 / 이름 규칙에 안 맞음 / 작업자 종료 / 읽기 오류 | 파일 하나만 실패. 나머지는 계속 |
+
+## 7. DATA 형식을 바꿀 때
+
+1. 모델(`models.py`, `profile.py`, `validator.py`)을 고친다. 필드를 지우거나 이름을 바꾸기보다 기본값이 있는 필드를 더한다.
+2. 예시를 다시 만든다: `backend`에서 `WRITE_SAMPLES=1 python -m pytest`(PowerShell은 `$env:WRITE_SAMPLES=1; python -m pytest`).
+3. 프로파일 모델을 고쳤으면 `python -m parsing.profile`로 Schema를 다시 만든다.
+4. `docs/api/API_CONTRACT.json`의 같은 이름 스키마를 고치고 `python scripts/check_api_contract.py --render`로 `ENDPOINTS.md`를 다시 만든다. MR 파이프라인은 자기 브랜치만 돌므로, 머지한 뒤 dev 파이프라인도 확인한다.
+5. 이 문서와 설계 문서의 해당 장을 고친다.
