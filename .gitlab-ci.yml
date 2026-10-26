@@ -7,11 +7,18 @@ workflow:
 
 stages: [test, deploy]
 
-smoke:                                  # 코드 뼈대 전 임시 잡 — 러너가 도는지만 확인
+backend:
   stage: test
-  image: alpine:3.20
+  image: python:3.12-slim               # 팀 측정 환경 3.12와 맞춤
+  variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip" }
+  cache: { key: pip, paths: [.pip] }
   script:
-    - cat /etc/os-release
+    - cd backend
+    - pip install -r requirements-dev.txt
+    - pytest --junitxml=junit.xml
+  artifacts:
+    when: always                        # 실패해도 Tests 탭에 어느 테스트가 깨졌는지 남김
+    reports: { junit: backend/junit.xml }
 
 preview-deploy:
   stage: deploy
