@@ -5,6 +5,7 @@
 - 어느 규칙이 걸었는지와 규칙별 실행 시간. 엔진과 같은 순서로 규칙을 다시 맞춰 본다
 - 유형별 필수 값, 뽑은 값의 형식, 원문이 그 규칙의 템플릿 모양인지
 - 어느 규칙에도 안 걸린 줄 중 어떤 규칙의 템플릿 모양인 줄(그 규칙이 걸렀어야 할 수 있는 줄)
+- 템플릿의 한 <*> 자리에 서로 다른 문장 몇 종을 묶은 규칙(줄은 모두 통과해도 이벤트 종류를 가를 수 없다)
 하나라도 어긋난 줄은 통과로 치지 않는다. 그래서 아무 줄에나 걸리는 규칙을 넣어도 성공률이 부풀지 않는다.
 정규식은 작업자 프로세스에서만 돈다. 폭주하면 9장의 파일당 시간 제한으로 그 파일만 실패한다.
 """
@@ -44,6 +45,12 @@ PROCESS_WORD = "PROCESS"
 ALARM_ID = re.compile(r"[\w.-]+")  # 한 토큰이면 된다. 자릿수는 로그마다 다르다(형식 예시 7자리, 더미 4자리)
 SLOW_MS = 10.0  # 한 줄을 맞춰 보는 데 이보다 오래 걸린 규칙은 검토가 필요하다
 EXAMPLES = 3  # 사유마다 남기는 원문 예시 수
+# 이름 없는 <*> 자리에 세 단어 이상의 문장이 2~8모양뿐이면 서로 다른 문장을 한 규칙에 묶은 것이다(broad_slot).
+# 더 많으면 자유 글로 본다. 한 단어 값(HTTPS/SOCKS5)은 일부러 둔 변수일 수 있어 보지 않는다
+SENTENCE_WORDS = 3
+BROAD_SHAPES = 8
+WORD = re.compile(r"[A-Za-z]+")
+PUNCT = ".,:;!?()[]'\""
 
 
 class LineExample(BaseModel):
@@ -67,8 +74,8 @@ class RuleReport(BaseModel):
     shadowed_by: Dict[str, int] = {}
     total_ms: float
     slowest_ms: float  # 가장 오래 걸린 한 줄
-    review: List[str] = []  # 검토가 필요한 사유: problems의 사유, near_miss, shadowed, slow
-    examples: List[LineExample] = []  # 통과 못 한 줄, near_miss 줄, 가려진 줄의 예시
+    review: List[str] = []  # 검토가 필요한 사유: problems의 사유, near_miss, shadowed, broad_slot, slow
+    examples: List[LineExample] = []  # 통과 못 한 줄, near_miss 줄, 가려진 줄, 한 자리에 묶인 문장 모양마다 한 줄의 예시
 
 
 class LogTypeReport(BaseModel):
@@ -157,6 +164,7 @@ class _Line(NamedTuple):
     continued: int = 0  # continuation으로 이 기록에 붙은 줄 수
     glued: str = ""  # 붙은 첫 줄. 예시로 쓴다
     ts_raw: str = ""  # 형식에 안 맞은 시각 값(엔진의 attrs.ts_raw)
+    slots: Tuple[Tuple[int, str], ...] = ()  # 이름 없는 <*> 자리에 든 문장의 (자리 번호, 단어 모양)
 
 
 def check_file(
@@ -201,25 +209,30 @@ def _judge(event: ParsedEvent, rules, timing, file_date: Optional[str]) -> _Line
         spent = timing[rule.id]
         spent[0], spent[1] = spent[0] + ms, max(spent[1], ms)
         if found:
-            matched.append((rule, parts))
+            matched.append((rule, parts, found))
     if not matched:
         near = next((r.id for r, _, p in rules if not _generic(p) and _fits(p, message)), None)
         return _Line(event.source_file, event.line_no, message, None, None, reasons, near_miss=near, **carry)
 
-    (rule, parts), also = matched[0], tuple(r.id for r, _ in matched[1:])
-    problems = reasons + tuple(_problems(event, rule, parts, message, file_date))
+    (rule, parts, found), also = matched[0], tuple(r.id for r, _, _ in matched[1:])
+    values = _slots(parts, message)
+    problems = reasons + tuple(_problems(event, rule, parts, values, file_date))
+    slots = () if values is None or _generic(parts) else _sentences(values, found)
     alarm = None
     if not problems and rule.event_type in (EventType.ALARM_ACT, EventType.ALARM_CLR):
         alarm = (rule.event_type.value, event.pm, event.attrs["alarm_id"])
-    keep = message if problems or also else ""  # 가려진 규칙의 예시가 될 수 있는 줄도 남긴다
-    return _Line(event.source_file, event.line_no, keep, rule.event_type, rule.id, problems, alarm=alarm, also=also, **carry)
+    keep = message if problems or also or slots else ""  # 가려진 규칙·묶인 문장의 예시가 될 수 있는 줄도 남긴다
+    return _Line(event.source_file, event.line_no, keep, rule.event_type, rule.id, problems, alarm=alarm, also=also,
+                 slots=slots, **carry)
 
 
-def _problems(event: ParsedEvent, rule: MessageRule, parts: List[str], message: str, file_date: Optional[str]) -> List[str]:
+def _problems(event: ParsedEvent, rule: MessageRule, parts: List[str], values: Optional[List[str]],
+              file_date: Optional[str]) -> List[str]:
+    """values: 템플릿 <*> 자리의 값(_slots). 템플릿 모양이 아니면 None이다."""
     found = []
     if _generic(parts):
         found.append("generic_template")
-    elif not _fits(parts, message):
+    elif values is None:
         found.append("template_mismatch")
     for name in ("ts",) + REQUIRED.get(rule.event_type, ()):
         if not (getattr(event, name) if name in ParsedEvent.model_fields else event.attrs.get(name)):
@@ -245,23 +258,48 @@ def _generic(parts: List[str]) -> bool:
 
 
 def _fits(parts: List[str], message: str) -> bool:
-    """메시지가 템플릿 모양인지 본다. <*>는 빈칸을 포함한 아무 글자다(RCV 줄의 빈 By: 값 등).
+    return _slots(parts, message) is not None
+
+
+def _slots(parts: List[str], message: str) -> Optional[List[str]]:
+    """메시지가 템플릿 모양이면 <*> 자리마다 든 값을, 아니면 None을 돌려준다. <*>는 빈칸을 포함한 아무 글자다(RCV 줄의 빈 By: 값 등).
 
     정규식으로 바꾸면 <*>가 많을 때 되짚기가 폭주할 수 있어, 앞에서부터 조각을 차례로 찾는다.
     """
     text = " ".join(message.split())
     if len(parts) == 1:
-        return text == parts[0]
+        return [] if text == parts[0] else None
     head, *middle, tail = parts
     if not text.startswith(head):
-        return False
-    pos = len(head)
+        return None
+    pos, values = len(head), []
     for part in middle:
-        pos = text.find(part, pos)
-        if pos < 0:
-            return False
-        pos += len(part)
-    return len(text) - len(tail) >= pos and text.endswith(tail)
+        found = text.find(part, pos)
+        if found < 0:
+            return None
+        values.append(text[pos:found])
+        pos = found + len(part)
+    end = len(text) - len(tail)
+    return values + [text[pos:end]] if end >= pos and text.endswith(tail) else None
+
+
+def _sentences(values: List[str], found: "re.Match[str]") -> Tuple[Tuple[int, str], ...]:
+    """이름 없는 <*> 자리에 든 문장의 (자리 번호, 단어 모양). 모양은 글자로만 된 단어를 이은 것이라 숫자·주소가 달라도 같다.
+
+    이름 있는 그룹이 잡은 값과 같은 자리는 일부러 둔 필드라 뺀다(기본 프로파일의 ERROR : (?P<error>.+?) …).
+    shortcut: 글자로만 된 값(대문자 이름 SOFTWARE·SYSTEM)이 바뀌면 한 문장도 여러 모양이 된다. 잘못 표시가 실데이터에서 나오면 모두 대문자인 단어를 뺀다.
+    """
+    named = {_bare(v) for v in found.groupdict().values() if v}
+    shapes = []
+    for i, value in enumerate(values):
+        words = [w for w in (t.strip(PUNCT) for t in value.split()) if WORD.fullmatch(w)]
+        if len(words) >= SENTENCE_WORDS and _bare(value) not in named:
+            shapes.append((i, " ".join(words)))
+    return tuple(shapes)
+
+
+def _bare(value: str) -> str:
+    return " ".join(value.split()).strip(PUNCT)
 
 
 def _summarize(log_profile: LogTypeProfile, results) -> LogTypeReport:
@@ -337,10 +375,11 @@ def _shadowed(could: List[_Line], hits: Dict[str, List[_Line]]) -> List[_Line]:
 def _rule_report(rule: MessageRule, hits: List[_Line], near: List[_Line], shadowed: List[_Line], timing: List[float]) -> RuleReport:
     """shadowed: 앞 규칙에 가려져 걸린 줄이 0인 규칙에서, 앞 규칙이 가져갔지만 이 규칙도 읽을 수 있었던 줄(_shadowed)."""
     problems = Counter(p for line in hits for p in line.problems)
+    lumped = _lumped(hits)
     examples = ([_example(line) for line in hits if line.problems][:EXAMPLES] + [_example(line) for line in near[:EXAMPLES]]
-                + [_example(line) for line in shadowed[:EXAMPLES]])
+                + [_example(line) for line in shadowed[:EXAMPLES]] + [_example(line) for line in lumped])
     review = (sorted(problems) + (["near_miss"] if near else []) + (["shadowed"] if shadowed else [])
-              + (["slow"] if timing[1] > SLOW_MS else []))
+              + (["broad_slot"] if lumped else []) + (["slow"] if timing[1] > SLOW_MS else []))
     return RuleReport(
         rule_id=rule.id,
         event_type=rule.event_type,
@@ -354,6 +393,18 @@ def _rule_report(rule: MessageRule, hits: List[_Line], near: List[_Line], shadow
         review=review,
         examples=examples,
     )
+
+
+def _lumped(hits: List[_Line]) -> List[_Line]:
+    """한 <*> 자리에 문장 모양이 2~BROAD_SHAPES종뿐이면 모양마다 첫 줄을 돌려준다. 그런 자리가 없으면 빈 목록이다.
+
+    판정은 바꾸지 않는다. 줄은 맞게 읽혔지만 서로 다른 이벤트(오류 종류)를 가를 수 없다는 검토 신호다.
+    """
+    first = defaultdict(dict)  # 자리 번호 → 단어 모양 → 그 모양의 첫 줄
+    for line in hits:
+        for slot, shape in line.slots:
+            first[slot].setdefault(shape, line)
+    return list(dict.fromkeys(line for shapes in first.values() if 2 <= len(shapes) <= BROAD_SHAPES for line in shapes.values()))
 
 
 def _example(line: _Line) -> LineExample:
