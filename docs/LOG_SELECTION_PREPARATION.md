@@ -128,3 +128,5 @@ TooltipTrigger의 asChild 합성으로 버튼 data-slot이 tooltip-trigger로 �
 ## 제출 전 검토
 
 로컬 변경은 이 대화에서 구현한 로그 선택 화면·shadcn 적용·테마 버튼 수정과 관련 문서/검증만 포함한다. 다른 작업자의 미커밋 변경은 식별되지 않았다. 실행 파일, node_modules, test-results(스크린샷·실행 기록·진단 파일)는 Git에서 제외한다. 원격 dev에 추가된 ERD·SQLite 스키마·샘플링·Jira 자동화 변경은 별도 원격 커밋으로 보존해 기능 브랜치에 통합한다.
+
+제출 결과: 기능 커밋 0d90264, 최신 dev d8acb02 통합 커밋 0ee7993을 푸시하고 [dev 대상 MR !41](https://lab.ssafy.com/s15-final/S15P31B107/-/merge_requests/41)을 생성했다. 병합은 진행하지 않았다.
