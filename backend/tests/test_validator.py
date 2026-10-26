@@ -172,6 +172,40 @@ def test_values_under_other_names_are_flagged(rule_id, group, other):
     assert types["submodule"].verdict == "partial"
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT003_PJ2@261006182241/Module1/RUN/Process/Module1/Process"
+        "/TEST/TEST_RCP_03.rcp DUMMYLOT003.A03 DUMMYLOT003 15 1 mode.",  # 인자가 하나 더 붙음
+        "[FUNC_FNC_POST] ===> Run PROCESS  [(@RMS@)]_PJ2@261006182241/Module1/RUN/Process/Module1/Process"
+        "/TEST/TEST_ISD_01.rcp mode.",  # LOT·웨이퍼가 없는 POST
+        "[FUNC_FNC_PROC] ===> End PROCESS mode [SUCCESS]",
+    ],
+)
+def test_process_line_read_as_function_is_flagged(tmp_path, line):
+    # 공정 규칙이 놓친 공정 줄을 일반 함수 규칙이 받으면 ②에서 공정이 통째로 빠지는데 성공률은 그대로다(silent fail)
+    path = tmp_path / "FUNC_FNC_PROC_18.log"
+    path.write_bytes((DAY / path.name).read_bytes() + HEAD + line.encode() + b"\r\n")
+    _, types = report_of([submodule_job(path)])
+    t = types["submodule"]
+    flagged = [r for r in t.rules if r.review]
+    assert len(flagged) == 1 and flagged[0].rule_id in ("function_run", "function_end")
+    assert flagged[0].review == ["process_as_function"] and flagged[0].examples[0].message == line
+    assert t.verdict == "partial" and t.passed == t.total - 1
+
+
+def test_alarm_pm_under_another_name_is_flagged():
+    # 엔진은 module 그룹만 pm으로 옮긴다. 다른 이름으로 잡으면 모든 알람의 pm이 비어 BE가 PM별 알람을 못 찾는다
+    def rename(types):
+        for rule in types["alarm"]["rules"]:
+            rule["regex"] = rule["regex"].replace("?P<module>", "?P<pm>")
+
+    _, types = report_of([alarm_job()], edited(rename))
+    alarm = types["alarm"]
+    assert alarm.passed == 0 and alarm.verdict == "none"
+    assert [r.review for r in alarm.rules if r.hits] and all(r.review == ["missing:pm"] for r in alarm.rules if r.hits)
+
+
 def test_rule_shadowed_by_an_earlier_general_rule_is_flagged(tmp_path):
     # 일반 규칙이 앞에 오면 ABORTED 줄이 INFO로 읽히는데 성공률은 그대로다(silent fail). 가려진 규칙을 검토 사유로 드러낸다
     def general_first(types):
