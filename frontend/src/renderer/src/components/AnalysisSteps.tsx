@@ -1,0 +1,11 @@
+const steps = [['로그 선택', '날짜 · 모듈'], ['읽는 방법', '파싱 프로파일'], ['비교 기준', '선택 · 레시피별 정상 기준'], ['확인 · 분석 시작', '설정 요약']]
+export function AnalysisSteps({ current, logLabel, profileLabel, onLogs }: { current: 1 | 2; logLabel?: string; profileLabel?: string; onLogs?: () => void }) {
+  return <ol className="selection-steps" aria-label="새 분석 진행 단계">
+    {steps.map(([title, description], index) => <li key={title} aria-current={index + 1 === current ? 'step' : undefined} className={index + 1 < current ? 'is-complete' : undefined}>
+      <span className="design-step" aria-hidden="true">{index + 1 < current ? '✓' : index + 1}</span>
+      <span>{index === 0 && onLogs ? <button className="analysis-step-link label-2" onClick={onLogs}>로그 선택으로 돌아가기</button> : <strong className="label-2">{title}</strong>}
+        <span className="caption">{index === 0 ? logLabel || description : index === 1 ? profileLabel || description : description}</span>
+      </span>
+    </li>)}
+  </ol>
+}

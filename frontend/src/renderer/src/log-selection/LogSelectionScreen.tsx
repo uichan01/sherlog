@@ -1,3 +1,4 @@
+import { AnalysisSteps } from '../components/AnalysisSteps'
 import { InfoIcon } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -10,7 +11,6 @@ import { formatDate, monthCells } from './calendar.ts'
 import { SelectionModel } from './model.ts'
 import type { LogSelection, LogSelectionAdapter } from './types.ts'
 
-const steps = [['로그 선택', '날짜 · 모듈'], ['읽는 방법', '파싱 프로파일'], ['비교 기준', '선택 · 레시피별 정상 기준'], ['확인 · 분석 시작', '설정 요약']]
 export function LogSelectionScreen({ adapter, onNext }: { adapter: LogSelectionAdapter; onNext?: (value: LogSelection) => void }) {
   const [model] = useState(() => new SelectionModel(adapter))
   const state = useSyncExternalStore(model.subscribe, model.snapshot)
@@ -40,13 +40,8 @@ export function LogSelectionScreen({ adapter, onNext }: { adapter: LogSelectionA
     if (selected) { setHandoff(selected); onNext?.(selected) }
   }
   return <main className="selection-main">
-    <h1 className="title-1">새 분석</h1>
-    <ol className="selection-steps" aria-label="새 분석 진행 단계">
-      {steps.map(([title, description], index) => <li key={title} aria-current={index === 0 ? 'step' : undefined}>
-        <span className="design-step" aria-hidden="true">{index + 1}</span>
-        <span><strong className="label-2">{title}</strong><span className="caption">{index === 0 && state.date ? `${formatDate(state.date)} · ${module?.name}` : description}</span></span>
-      </li>)}
-    </ol>
+    <h1 className="title-1" tabIndex={-1}>새 분석</h1>
+    <AnalysisSteps current={1} logLabel={state.date ? `${formatDate(state.date)} · ${module?.name}` : undefined} />
     <Alert className="selection-preview" role="note">
       <InfoIcon aria-hidden="true" />
       <AlertTitle>로그 조회 데이터는 목업이에요</AlertTitle>
@@ -112,7 +107,7 @@ export function LogSelectionScreen({ adapter, onNext }: { adapter: LogSelectionA
       </dl> : <p className="caption">날짜와 모듈을 선택하면 파일 수·기간·Recipe를 표시해요.</p>}
     </Card>
     <footer className="selection-footer"><p id="next-reason" className="caption" role="status">{blocked || '목업 선택 상태를 다음 단계 전달값으로 구성할 수 있어요.'}</p><Button size="lg" disabled={Boolean(blocked)} aria-describedby="next-reason" onClick={next}>다음 · 읽는 방법</Button></footer>
-    {handoff && <Card role="region" className="selection-panel selection-handoff" aria-label="다음 단계 전달값"><p role="status"><strong>다음 단계로 보낼 선택을 준비했어요 · 목업</strong></p><p className="caption">② 화면은 아직 연결되지 않았어요. 이 화면의 선택 상태는 유지돼요.</p>
+    {!onNext && handoff && <Card role="region" className="selection-panel selection-handoff" aria-label="다음 단계 전달값"><p role="status"><strong>다음 단계로 보낼 선택을 준비했어요 · 목업</strong></p><p className="caption">② 화면은 아직 연결되지 않았어요. 이 화면의 선택 상태는 유지돼요.</p>
       <p>{formatDate(handoff.date)} · {module?.name} · 로그 파일 {handoff.summary.file_count}개</p><p className="mono-2">{handoff.resolvedPath}</p><Button variant="secondary" size="sm" onClick={() => setHandoff(null)}>선택 계속하기</Button>
     </Card>}
   </main>
