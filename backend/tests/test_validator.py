@@ -172,7 +172,7 @@ def test_values_under_other_names_are_flagged(rule_id, group, other):
     assert types["submodule"].verdict == "partial"
 
 
-def test_rule_shadowed_by_an_earlier_general_rule_is_flagged():
+def test_rule_shadowed_by_an_earlier_general_rule_is_flagged(tmp_path):
     # 일반 규칙이 앞에 오면 ABORTED 줄이 INFO로 읽히는데 성공률은 그대로다(silent fail). 가려진 규칙을 검토 사유로 드러낸다
     def general_first(types):
         rules = types["submodule"]["rules"]
@@ -191,6 +191,12 @@ def test_rule_shadowed_by_an_earlier_general_rule_is_flagged():
     assert not rules_of(base["submodule"])["process_end_aborted"].review and not rules_of(base["submodule"])["process_end"].shadowed_by
     # 이 파일에는 함수 줄이 없어 function_run이 0줄이지만, 앞의 process_run이 더 구체적이라 의도한 순서로 본다
     assert rules_of(base["submodule"])["function_run"].hits == 0 and not rules_of(base["submodule"])["function_run"].review
+    # End 줄이 모두 ABORTED면 뒤의 일반 규칙 process_end가 0줄이지만, 앞 규칙이 가져간 줄을 모두 읽을 수 있어 의도한 순서로 본다
+    only = tmp_path / path.name
+    only.write_bytes(b"".join(line for line in path.read_bytes().splitlines(keepends=True) if b"End  mode [SUCCESS]" not in line))
+    _, types = report_of([submodule_job(only)])
+    assert rules_of(types["submodule"])["process_end"].hits == 0 and rules_of(types["submodule"])["process_end_aborted"].hits == aborted
+    assert not any(r.review for r in types["submodule"].rules)
 
 
 def test_slow_rule_is_flagged_and_runaway_file_fails_alone(tmp_path):
