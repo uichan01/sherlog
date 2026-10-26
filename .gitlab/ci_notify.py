@@ -78,7 +78,7 @@ def payload():
     mr_iid = E("CI_MERGE_REQUEST_IID")
     where = f"MR !{mr_iid}" if mr_iid else E("CI_COMMIT_REF_NAME")
     kind = "배포" if E("CI_COMMIT_BRANCH") == "dev" else "파이프라인"
-    title = f"{where} {kind} {'성공' if ok else '실패'} · #{E('CI_PIPELINE_IID')}"
+    title = f"{'🟢' if ok else '🔴'} {where} {kind} {'성공' if ok else '실패'} · #{E('CI_PIPELINE_IID')}"
     work_title, work_url = work()
     authors, files = changes()
     login = E("GITLAB_USER_LOGIN")
@@ -99,10 +99,13 @@ def payload():
         fields.append({"short": False, "title": "미리보기", "value": E("PREVIEW_URL")})
 
     commit_url = f"{E('CI_PROJECT_URL')}/-/commit/{E('CI_COMMIT_SHA')}"
+    branch = (f"{E('CI_MERGE_REQUEST_SOURCE_BRANCH_NAME')} → {E('CI_MERGE_REQUEST_TARGET_BRANCH_NAME')}"
+              if mr_iid else E("CI_COMMIT_REF_NAME"))
     fields += [
         {"short": True, "title": "커밋", "value": f"[{E('CI_COMMIT_SHORT_SHA')}]({commit_url})"},
+        {"short": True, "title": "브랜치", "value": branch},
         {"short": True, "title": "소요 시간", "value": duration()},
-        {"short": False, "title": "작업자",
+        {"short": True, "title": "작업자",
          "value": ", ".join(dict.fromkeys([f"{E('GITLAB_USER_NAME')} ({login})", *authors]))},
     ]
     if files:
