@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from parsing.engine import match_file, parse_file
-from parsing.models import ParsedEvent, ParseStatus
+from parsing.models import EventType, ParsedEvent, ParseStatus
 from parsing.profile import ParsingProfile
 
 REPO = Path(__file__).resolve().parents[2]
@@ -35,8 +35,20 @@ def parse_module_file(path, dataset):
 
 
 def test_profile_is_the_approved_first_version():
-    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v3", "approved")
+    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v4", "approved")
     assert [t.log_type for t in PROFILE.log_types] == ["sequence", "submodule", "alarm"]
+
+
+def test_attrs_use_the_fixed_names():
+    # BE 2가 실행 열을 이 이름으로 꺼낸다(6.1장). 같은 값을 줄마다 다른 이름으로 뽑으면 못 찾는다
+    keys = {}
+    for path in sorted((DUMMY / "dummy_logs_success").glob("*/*.log")):
+        for event in parse_module_file(path, "dummy_logs_success")[0]:
+            keys.setdefault(event.event_type, set()).update(event.attrs)
+    assert {"lot", "pj", "recipe", "wafer", "slot"} <= keys[EventType.PROCESS_RUN]
+    assert {"step_no", "step_name"} <= keys[EventType.STEP_RUN]
+    assert "subfunction" in keys[EventType.SUBFUNCTION_START]
+    assert {"recipe", "wafer"} <= keys[EventType.INFO] and "wafer_id" not in keys[EventType.INFO]
 
 
 @pytest.mark.parametrize("dataset", ["dummy_logs_success", "dummy_logs_error"])

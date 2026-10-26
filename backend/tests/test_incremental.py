@@ -61,16 +61,17 @@ def test_lines_written_between_stat_and_read_are_not_lost(log, monkeypatch):
     path, log_file = log
     path.write_bytes(b"".join(LINES))
     real = os.stat(path)
-    early_size = len(LINES[0])  # 크기를 쟀을 때는 첫 줄뿐이었다고 가정한다
+    early_size = len(LINES[0])  # 크기를 쟀을 때는 첫 줄뿐이었고, 수정 시각도 그때 값이었다고 가정한다
 
     class EarlyStat:
-        st_size, st_mtime = early_size, real.st_mtime
+        st_size, st_mtime = early_size, real.st_mtime - 10
 
     monkeypatch.setattr(Path, "stat", lambda self, **kw: EarlyStat)
     first = read(path, log_file)
     monkeypatch.undo()
-    assert len(first.events) == 4 and first.state.size == len(b"".join(LINES))
-    assert read(path, log_file, first.state).events == []  # 이미 다 읽었다
+    assert len(first.events) == 4 and (first.state.size, first.state.mtime) == (len(b"".join(LINES)), real.st_mtime)
+    again = read(path, log_file, first.state)  # 그 뒤로 멈춘 파일은 바뀐 것으로 보지 않는다
+    assert (again.events, again.reset) == ([], False)
 
 
 def test_unchanged_file_is_not_opened(log, monkeypatch):

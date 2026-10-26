@@ -74,17 +74,27 @@ def test_index_reads_only_process_files(monkeypatch):
         return original(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, "open", recording)
-    events = index_processes(TEMPLATE, files, PROFILE, pm="Module1")
+    events = [e for r in index_processes(TEMPLATE, files, PROFILE, pm="Module1") for e in r.events]
     assert read and all(name.startswith("FUNC_FNC_") for name in read)
     assert events and all(e.event_type in PROCESS_EVENTS for e in events)
-    assert [e.ts for e in events] == sorted(e.ts for e in events)
+
+
+def test_index_keeps_state_and_stats_of_the_whole_file():
+    # process_index 작업도 log_file을 ③과 똑같이 채운다(ERD 테이블 정의서 4장)
+    files = [f for f in list_files(TEMPLATE, "20261006", PROFILE, "Module1") if f.is_process_file]
+    reads = index_processes(TEMPLATE, files, PROFILE, pm="Module1")
+    assert [r.state.source_file for r in reads] == [f.source_file for f in files] and reads
+    for r, f in zip(reads, files):
+        lines = (root_dir(TEMPLATE) / f.source_file).read_bytes().count(b"\n")
+        assert r.stats.total == r.state.line_count == lines > len(r.events)
+        assert (r.state.size, r.state.read_offset, r.state.pm) == (f.size, f.size, "Module1")
 
 
 def test_day_summary_has_file_count_period_and_recipes():
     files = list_files(TEMPLATE, "20261006", PROFILE, "Module1")
-    events = index_processes(TEMPLATE, files, PROFILE, pm="Module1")
+    events = [e for r in index_processes(TEMPLATE, files, PROFILE, pm="Module1") for e in r.events]
     summary = summarize_day("20261006", files, events)
     runs = [e for e in events if e.event_type is EventType.PROCESS_RUN]
     assert summary.file_count == len(files)
     assert summary.recipes == sorted({e.attrs["recipe"] for e in runs}) and summary.recipes
-    assert summary.first_ts == events[0].ts and summary.last_ts == events[-1].ts
+    assert (summary.first_ts, summary.last_ts) == (min(e.ts for e in events), max(e.ts for e in events))
