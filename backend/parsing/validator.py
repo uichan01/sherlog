@@ -22,15 +22,17 @@ from parsing.models import EventType, LogFile, ParsedEvent, ParseStatus
 from parsing.profile import LogTypeProfile, MessageRule, ParsingProfile
 from parsing.runner import FileJob, run_jobs
 
-# 유형마다 꼭 뽑아야 하는 값. 모든 유형에 ts가 더해진다. alarm_id는 attrs에서 찾는다.
+# 유형마다 꼭 뽑아야 하는 값. 모든 유형에 ts가 더해진다. ParsedEvent 필드가 아닌 이름은 attrs의 고정 이름이다(6.1장).
 REQUIRED: Dict[EventType, Tuple[str, ...]] = {
-    EventType.PROCESS_RUN: ("submodule",),
+    EventType.PROCESS_RUN: ("submodule", "recipe"),
     EventType.PROCESS_END: ("submodule", "status"),
     EventType.PROCESS_RESULT: ("submodule", "status"),
     EventType.PROCESS_NOTE: ("submodule",),
-    EventType.STEP_RUN: ("submodule",),
+    EventType.STEP_RUN: ("submodule", "step_no"),
     EventType.FUNCTION_RUN: ("submodule", "function"),
     EventType.FUNCTION_END: ("submodule", "function", "status"),
+    EventType.SUBFUNCTION_START: ("subfunction",),
+    EventType.SUBFUNCTION_END: ("subfunction",),
     EventType.RUNTIME: ("params",),
     EventType.PARAM: ("params",),
     EventType.ALARM_ACT: ("alarm_id",),
@@ -191,7 +193,7 @@ def _problems(event: ParsedEvent, rule: MessageRule, parts: List[str], message: 
     elif not _fits(parts, message):
         found.append("template_mismatch")
     for name in ("ts",) + REQUIRED.get(rule.event_type, ()):
-        if not (event.attrs.get(name) if name == "alarm_id" else getattr(event, name)):
+        if not (getattr(event, name) if name in ParsedEvent.model_fields else event.attrs.get(name)):
             found.append(f"missing:{name}")
     if event.ts and event.ts[:10].replace("-", "") != file_date:
         found.append("bad_format:ts")  # 날짜로는 읽혔지만 파일의 날짜와 다르다(월·일이 뒤바뀐 형식 등)

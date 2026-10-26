@@ -183,7 +183,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 - **필드 이름 처리:**
   - 예약된 그룹 이름(`ts`, `module`, `submodule`, `function`, `args`, `status`, `level`)으로 잡은 값은 출력 필드로 간다.
   - `param_name`·`param_value`·`param_unit` 그룹은 `params`의 한 항목이 된다.
-  - 새 이름은 `attrs`에 그대로 넣는다.
+  - 새 이름은 `attrs`에 그대로 넣는다. 다만 BE가 이름으로 꺼내 쓰는 값은 6.1의 고정 이름으로 잡아야 한다. LLM에 후보를 요청할 때 이 목록을 함께 준다.
 
 **형식 [결정]**
 - 파싱 프로파일은 JSON 파일이다(프로젝트 상세 명세의 "파싱 프로파일 JSON 후보").
@@ -276,9 +276,22 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 | `level`, `level_source` | 레벨과 그 출처. 출처는 `rule`(규칙으로 붙임) 또는 `log`(로그에 찍혀 있음) | `INFO`, `rule` |
 | `message` | 줄 머리를 뺀 원문 | |
 | `params` | `[{name, value, unit, kind: "unknown"}]`. 설정값인지 측정값인지는 판단하지 않는다 (NFR-05) | `[{"name": "temp", "value": 64.98}]` |
-| `attrs` | 유형별 추가 값. 공정은 레시피·LOT·PJ·웨이퍼·슬롯·job 시각, 알람은 ID·Severity·RCV 응답 | |
+| `attrs` | 유형별 추가 값. 아래 고정 이름과 그 밖의 값(job 시각, Severity, RCV 응답 등). 값은 원문 문자열 그대로다 | `{"recipe": "TEST_RCP_03"}` |
 | `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`, `level_unmapped`, `process_type_unknown`. 어느 쪽에나 붙는 것: `line_incomplete`(증분 읽기에서 줄바꿈으로 끝나지 않은 마지막 줄, 4.1) | `pm_mismatch` |
 | `profile_version` | 이 줄을 해석한 프로파일 버전 | |
+
+**`attrs` 고정 이름 [결정]:** BE 2는 실행 열(LOT·웨이퍼·슬롯·레시피·Step 번호와 이름)을 이 이름으로 꺼내 채운다(ERD 테이블 정의서 5.1). 그래서 프로파일은 같은 값을 줄마다 다른 이름으로 뽑지 않는다. 7장 검증기가 필수인 이름을 확인한다.
+
+| 이름 | 값 | 나오는 줄(기본 프로파일) |
+|---|---|---|
+| `lot`, `pj` | LOT ID, PJ ID | 공정 시작 |
+| `recipe` | 레시피 이름 | 공정 시작, `recipe :` |
+| `wafer`, `slot` | 웨이퍼 ID, 슬롯 번호 | 공정 시작(`wafer`는 `wafer id :`에도) |
+| `step_no`, `step_name` | 로그에 찍힌 Step 번호와 이름 | Step 시작, 공정 오류 |
+| `subfunction` | Subfunction 이름 | Subfunction 시작·끝 |
+| `alarm_id` | 알람 ID. 앞자리 0을 지키도록 문자열로 둔다 | 알람 |
+
+BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer id :`는 `info` 줄이라 그 이벤트에만 남는다.
 
 **[제안] 줄마다 독립적으로 파싱한다.** 다른 줄이나 다른 파일을 봐야 정해지는 값은 DATA가 채우지 않는다. 그래야 9장의 파일 단위 병렬 처리와 4.1의 파일 단위 캐시가 그대로 성립한다. 프로젝트 상세 명세의 BE(강현지) 산출물에 이미 들어 있는 두 가지가 여기에 해당한다.
 - **sequence와 원본 기록의 중복 연결(`EventLink`):**
@@ -351,11 +364,17 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 - 뽑은 값이 형식에 맞는지 검사한다. 시각은 실제 날짜로 읽히고 파일의 날짜와 같아야 한다(월·일이 뒤바뀐 형식을 잡는다). 알람 ID는 한 토큰이어야 한다. 자릿수는 로그마다 달라(형식 예시 7자리, 더미 4자리) 고정하지 않는다.
 - 원문이 규칙의 템플릿 모양이어야 한다. `<*>` 말고 고정 글자가 없는 템플릿(`<*>`, `<*> <*>`)은 아무 줄에나 맞으므로 통과로 치지 않는다. 그래서 `.*` 규칙을 넣어도 성공률이 오르지 않는다(테스트로 확인).
 
-**유형별 필수 값 [결정]:** 모든 유형에 `ts`가 있어야 한다. 그 밖에는 BE가 짝을 맞추고 공정을 나누는 데 꼭 필요한 값만 요구한다. `alarm_id`는 `attrs`에서 찾으므로 알람 규칙은 이 이름으로 그룹을 잡아야 한다.
+**유형별 필수 값 [결정]:** 모든 유형에 `ts`가 있어야 한다. 그 밖에는 BE가 짝을 맞추고 공정을 나누는 데 꼭 필요한 값만 요구한다.
+- `attrs.`이 붙은 값은 6.1의 고정 이름이다. 규칙은 이 이름으로 그룹을 잡아야 한다. 다른 이름(`rcp`, `step` 등)으로 잡으면 값이 있어도 `missing:이름`이 된다(테스트로 확인).
+- 레시피는 정상 기준과 모듈 비교가 공정을 묶는 키이고, Step 번호는 Step 통계의 항목 키다. 그래서 둘을 요구한다.
+- `lot`·`wafer`·`slot`은 POST 줄에 없을 수 있어 요구하지 않는다.
 
 | 유형 | 필수 값 |
 |---|---|
-| `process_run`, `process_note`, `step_run` | `submodule` |
+| `process_run` | `submodule`, `attrs.recipe` |
+| `process_note` | `submodule` |
+| `step_run` | `submodule`, `attrs.step_no` |
+| `subfunction_start`, `subfunction_end` | `attrs.subfunction` |
 | `process_end`, `process_result` | `submodule`, `status` |
 | `function_run` | `submodule`, `function` |
 | `function_end` | `submodule`, `function`, `status` |

@@ -159,6 +159,19 @@ def test_broken_rules_are_flagged(change, rule_id, review, verdict):
     assert types["submodule"].verdict == verdict
 
 
+@pytest.mark.parametrize("rule_id, group, other", [("process_run", "recipe", "rcp"), ("step_run", "step_no", "step")])
+def test_values_under_other_names_are_flagged(rule_id, group, other):
+    # BE 2는 고정 이름으로 attrs를 찾는다(6.1장). 다른 이름으로 뽑으면 값이 있어도 빠진 것으로 본다
+    def rename(types):
+        rule = next(r for r in types["submodule"]["rules"] if r["id"] == rule_id)
+        rule["regex"] = rule["regex"].replace(f"?P<{group}>", f"?P<{other}>")
+
+    _, types = report_of([submodule_job(DAY / "FUNC_FNC_PROC_18.log")], edited(rename))
+    rule = rules_of(types["submodule"])[rule_id]
+    assert rule.review == [f"missing:{group}"] and rule.passed == 0 < rule.hits
+    assert types["submodule"].verdict == "partial"
+
+
 def test_slow_rule_is_flagged_and_runaway_file_fails_alone(tmp_path):
     def slow_first(types):
         # (a+)+$는 a가 이어지다 b로 끝나는 줄에서 a 수에 따라 지수 시간이 걸린다(22개는 약 0.1초, 40개는 끝나지 않음)
