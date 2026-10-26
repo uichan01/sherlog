@@ -1,0 +1,16 @@
+name: sherlog-preview
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["0.0.0.0:80:80", "0.0.0.0:443:443"]
+    volumes:
+      - /srv/sherlog-preview/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+  app:
+    image: traefik/whoami     # 임시 앱. 코드 뼈대가 생기면 build: 로 FastAPI 교체
+    restart: unless-stopped   # ports 없음 = 밖으로 안 열림
+volumes:
+  caddy_data:
+  caddy_config:
