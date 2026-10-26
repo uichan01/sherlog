@@ -86,6 +86,9 @@ class LogTypeReport(BaseModel):
     unmatched_examples: Dict[str, List[LineExample]] = {}
     event_counts: Dict[str, int] = {}  # 통과한 줄의 유형별 수. Run·End 수를 맞춰 볼 때 쓴다
     alarm_unpaired: Dict[str, int] = {}  # act_without_clr, clr_without_act. (PM, 알람 ID)마다 센다
+    # continuation으로 앞 기록에 붙은 줄. total에는 들지 않는다. 줄 머리가 조금 다른 줄도 여기에 숨을 수 있어 예시를 남긴다
+    continued: int = 0
+    continued_examples: List[LineExample] = []
     rules: List[RuleReport]
 
 
@@ -146,6 +149,8 @@ class _Line(NamedTuple):
     near_miss: Optional[str] = None  # 안 걸린 줄인데 템플릿 모양이 맞는 규칙
     alarm: Optional[Tuple[str, Optional[str], str]] = None  # 통과한 ACT·CLR 줄의 (유형, PM, 알람 ID)
     also: Tuple[str, ...] = ()  # rule_id 뒤에서 이 줄에 함께 맞은 규칙. 엔진은 쓰지 않는다
+    continued: int = 0  # continuation으로 이 기록에 붙은 줄 수
+    glued: str = ""  # 붙은 첫 줄. 예시로 쓴다
 
 
 def check_file(
@@ -170,9 +175,10 @@ def check_file(
 
 def _judge(event: ParsedEvent, rules, timing, file_date: str) -> _Line:
     reasons = tuple(event.unparsed_reason.split(",")) if event.unparsed_reason else ()
+    message, *rest = event.message.split("\n")  # 규칙은 첫 줄에만 맞춘다. 나머지는 continuation으로 붙은 줄이다
+    glued = dict(continued=len(rest), glued=rest[0] if rest else "")
     if event.parse_status is ParseStatus.UNPARSED and "no_rule_matched" not in reasons:  # 줄 머리부터 안 맞았다
-        return _Line(event.source_file, event.line_no, event.message, None, None, reasons)
-    message = event.message.split("\n", 1)[0]  # continuation으로 붙은 줄을 뺀, 규칙을 맞춰 본 부분
+        return _Line(event.source_file, event.line_no, message, None, None, reasons, **glued)
     # 엔진은 맨 앞에 맞은 규칙만 쓴다. 뒤 규칙도 끝까지 맞춰 봐야 앞 규칙에 가려진 규칙을 찾는다
     matched = []
     for rule, rx, parts in rules:
@@ -189,7 +195,7 @@ def _judge(event: ParsedEvent, rules, timing, file_date: str) -> _Line:
             matched.append((rule, parts))
     if not matched:
         near = next((r.id for r, _, p in rules if not _generic(p) and _fits(p, message)), None)
-        return _Line(event.source_file, event.line_no, message, None, None, reasons, near_miss=near)
+        return _Line(event.source_file, event.line_no, message, None, None, reasons, near_miss=near, **glued)
 
     (rule, parts), also = matched[0], tuple(r.id for r, _ in matched[1:])
     problems = reasons + tuple(_problems(event, rule, parts, message, file_date))
@@ -197,7 +203,7 @@ def _judge(event: ParsedEvent, rules, timing, file_date: str) -> _Line:
     if not problems and rule.event_type in (EventType.ALARM_ACT, EventType.ALARM_CLR):
         alarm = (rule.event_type.value, event.pm, event.attrs["alarm_id"])
     keep = message if problems or also else ""  # 가려진 규칙의 예시가 될 수 있는 줄도 남긴다
-    return _Line(event.source_file, event.line_no, keep, rule.event_type, rule.id, problems, alarm=alarm, also=also)
+    return _Line(event.source_file, event.line_no, keep, rule.event_type, rule.id, problems, alarm=alarm, also=also, **glued)
 
 
 def _problems(event: ParsedEvent, rule: MessageRule, parts: List[str], message: str, file_date: str) -> List[str]:
@@ -296,6 +302,9 @@ def _summarize(log_profile: LogTypeProfile, results) -> LogTypeReport:
         event_counts=dict(Counter(line.event_type.value for line in passed)),
         alarm_unpaired={"act_without_clr": sum((acts - clrs).values()), "clr_without_act": sum((clrs - acts).values())}
         if alarms else {},
+        continued=sum(line.continued for line in lines),
+        continued_examples=[LineExample(source_file=line.source_file, line_no=line.line_no + 1, message=line.glued)
+                            for line in lines if line.continued][:EXAMPLES],
         rules=[
             _rule_report(rule, hits[rule.id], near[rule.id], [] if hits[rule.id] else _shadowed(could[rule.id], hits), timing[rule.id])
             for rule in log_profile.rules

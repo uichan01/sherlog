@@ -250,6 +250,20 @@ def test_slow_rule_is_flagged_and_runaway_file_fails_alone(tmp_path):
     assert t.verdict == "partial"
 
 
+def test_lines_glued_by_continuation_are_counted_and_shown(tmp_path):
+    # continuation은 줄 머리가 안 맞는 줄을 앞 기록에 붙인다. ( 파일.cpp )만 빠진 에러 줄도 붙어 성공률로는 안 보인다
+    def glue(types):
+        types["submodule"]["continuation"] = True
+
+    hidden = "[2026/10/06 18:03:58.900][Module1] ERROR : Sensor Read Error"
+    path = tmp_path / "Submodule98_18.log"
+    path.write_bytes(HEAD + b"subfunction1 Start.\r\n" + hidden.encode() + b"\r\n" + HEAD + b"subfunction1 End.\r\n")
+    _, types = report_of([submodule_job(path)], edited(glue))
+    t = types["submodule"]
+    assert (t.total, t.verdict, t.continued) == (2, "all", 1)
+    assert [(e.line_no, e.message) for e in t.continued_examples] == [(2, hidden)]
+
+
 def test_files_of_unknown_type_are_listed_not_read(tmp_path):
     # 이름 규칙이 좁으면 근거 파일이 통째로 빠진다. 검토 화면에서 보이도록 이름을 남긴다
     stray = tmp_path / "Submodule13_18_1.log"

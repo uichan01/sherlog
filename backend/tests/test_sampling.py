@@ -87,10 +87,23 @@ def test_same_input_and_seed_give_same_sample():
 def test_lot_and_wafer_values_do_not_leave():
     files = files_of("submodule")
     raw = "\n".join(p.read_text(encoding="utf-8") for _, p in files)
-    originals = set(re.findall(r"\]([^\s\[\]_]+)_PJ\d+@", raw)) | set(re.findall(r"wafer id : (\S+)", raw))
+    originals = set(re.findall(r"\]([^\s\[\]]+?)_PJ\d+@", raw)) | set(re.findall(r"wafer id : (\S+)", raw))
     assert originals
     sample = select_sample(files, "submodule", max_tokens=10**9)  # 모든 줄을 넣어도 남지 않는다
     text = "\n".join(l.text + l.shape for l in sample.block + sample.lines) + "\n".join(s.shape for s in sample.shapes)
     assert not [v for v in originals if v in text]
     fake_lots = set(re.findall(r"\]([^\s\[\]_]+)_PJ\d+@", text))
     assert len(fake_lots) == len(set(re.findall(r"\]([^\s\[\]_]+)_PJ\d+@", raw)))  # 같은 값은 같은 가명, 다른 값은 다른 가명
+
+
+def test_lot_with_underscore_does_not_leave(tmp_path):
+    # 엔진은 LOT 안의 _까지 lot으로 읽는다. 가명 처리도 같은 값을 찾아야 실제 LOT가 샘플에 남지 않는다
+    run = ("[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]AB_12345_PJ2@261006182241/Module1/RUN/Process/Module1/Process"
+           "/TEST/TEST_RCP_03.rcp AB_12345.A03 AB_12345 15 mode.")
+    path = tmp_path / "FUNC_FNC_PROC_18.log"
+    path.write_text(f"[2026/10/06 18:22:41.159][Module1] (  763-I-Func_code.cpp      ) {run}\r\n", encoding="utf-8")
+    log_profile = next(t for t in PROFILE.log_types if t.log_type == "submodule")
+    assert parse_file(path, source_root="x", source_file=path.name, log_profile=log_profile, profile_version="v")[0][0].attrs["lot"] == "AB_12345"
+    sample = select_sample([(path.name, path)], "submodule", max_tokens=10**9)
+    text = "\n".join(l.text + l.shape for l in sample.block + sample.lines) + "\n".join(s.shape for s in sample.shapes)
+    assert "AB_12345" not in text and "_PJ2@" in text

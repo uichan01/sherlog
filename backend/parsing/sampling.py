@@ -26,7 +26,7 @@ NUMBER = re.compile(r"\d+")
 # LOT·웨이퍼 값이 찍히는 자리. 여기서 찾은 값은 어느 줄에 나오든(LOT.슬롯 같은 토큰 안도) 가린다.
 # shortcut: LOT는 Run PROCESS 줄에서만 찾는다. 실제 로그에서 다른 자리에만 찍히는 값이 보이면 자리를 더한다.
 PRIVATE = (
-    re.compile(r"\](?P<value>[^\s\[\]_]+)_PJ\d+@"),  # Run PROCESS [(@RMS@)]LOT_PJn@...
+    re.compile(r"\](?P<value>[^\s\[\]]+?)_PJ\d+@"),  # Run PROCESS [(@RMS@)]LOT_PJn@... LOT 안의 _도 허용한다(엔진의 lot과 같은 값)
     re.compile(r"wafer id : (?P<value>\S+)", re.IGNORECASE),
 )
 
