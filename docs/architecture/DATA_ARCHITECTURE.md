@@ -469,6 +469,8 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
 
 10-26 ERD(SQLite, 11개 테이블)는 이 조건대로 작업마다 이벤트·실행을 따로 저장한다. DATA 쪽 약속은 세 가지다. 출력 필드 이름은 바꾸지 않는다. `ts`는 받은 문자열 그대로 저장한다. 원문이 바뀌었는지는 4.1의 append-only 기준으로 본다.
 
+저장 구조의 기준은 [테이블 정의서](TABLE_DEFINITIONS.md)이며 전체 그림·SQL·검증·파트별 구현 순서는 [ERD·DB 개발 참고](README.md)를 따른다. 실행의 원문 속성은 경계·직접 귀속 메타데이터·검증한 참조에서 복원하고 충돌을 구분한다. DATA ts는 원형을 저장하되 동일 시각의 다른 소수 초 표기를 정확히 비교하는 방법은 [조회 규칙](QUERY_RULES.md)을 따른다. 알람 루트 열거 실패는 작업 error_json에 남겨 실제 알람 0건과 구분한다.
+
 참고로 서버형 DB(PostgreSQL, MongoDB)는 설비 PC에 별도 프로그램을 설치·상주시켜야 한다. Redis는 메모리 캐시라 껐다 켜도 남아야 하는 데이터에 맞지 않고 공식 Windows 버전이 없다. 그래서 내장형(SQLite: 행형, DuckDB: 컬럼형)이 후보로 보인다. 정상 기준·비교에 묶는 범위는 보통 최근 며칠, 실행 수십 개 이내라서 행형으로도 충분할 것으로 본다.
 
 ## 10. 생성기와 평가 데이터
@@ -479,7 +481,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
 **추가할 것 [결정]** (에픽 S15P31B107-33)
 1. POST 로그(`FUNC_FNC_POST`) — S15P31B107-45, 추가함(4.4)
 2. SCAMS 형식의 날짜별 알람 파일 — S15P31B107-46, 추가함. Run마다 `alarm/YYYYMMDD.log`가 생긴다. 시나리오 알람은 모듈 로그의 `ALARM OCCURRED` 줄과 같은 시각·ID(7자리)로 ACT가 찍히고, 배경 알람과 Severity가 빠진 CLR 한 줄(형식 편차)이 섞인다. 기본 프로파일은 이 한 줄만 못 읽는다.
-3. 줄별 필드 정답. LLM 프로파일의 정확도를 잴 때 쓴다 — S15P31B107-47, 추가함. Run마다 `labels.jsonl`(LLM 입력인 `logs/`·`alarm/` 밖)에 `logs/`·`alarm/`의 모든 줄마다 정답 한 줄이 있다. 필드 이름은 6.1과 같다(`source_root`, `source_file`, `line_no`, `log_type`, `ts`, `pm`, `event_type`, `level`, `process_type`, `submodule`, `function`, `args`, `status`, `params`). `generator_event_id`로 `event_mapping.json`과 이어진다. 정답은 생성기가 줄을 만드는 자리에서 그 줄에 쓴 값으로 붙이고, 레벨만 6.3의 규칙으로 정한다. `attrs`는 이름을 프로파일이 정하므로 정답에 넣지 않는다.
+3. 줄별 필드 정답. LLM 프로파일의 정확도를 잴 때 쓴다 — S15P31B107-47, 추가함. Run마다 `labels.jsonl`(LLM 입력인 `logs/`·`alarm/` 밖)에 `logs/`·`alarm/`의 모든 줄마다 정답 한 줄이 있다. 필드 이름은 6.1과 같다(`source_root`, `source_file`, `line_no`, `log_type`, `ts`, `pm`, `event_type`, `level`, `process_type`, `submodule`, `function`, `args`, `status`, `params`). `generator_event_id`로 `event_mapping.json`과 이어진다. 정답은 생성기가 줄을 만드는 자리에서 그 줄에 쓴 값으로 붙이고, 레벨만 6.3의 규칙으로 정한다. `attrs`는 현재 평가 라벨에 넣지 않는다. BE가 읽는 고정 키는 6.1을 따르고 추가 속성은 프로파일이 정한다.
 4. 하루 규모 데이터. 속도를 잴 때 쓴다 — S15P31B107-48, 추가함. `log_generator/generate_day.py`가 공급 생성기의 세션으로 하루치를 시간 단위로 만들어 바로 쓴다(정답 라벨·시나리오 주입 없음). 결과는 9장의 측정 결과에 있다.
 
 **채점 [결정]**
