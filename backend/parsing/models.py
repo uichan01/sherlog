@@ -190,10 +190,12 @@ class ParseStats(BaseModel):
     ok: int = Field(ge=0)
     partial: int = Field(ge=0)
     unparsed: int = Field(ge=0)
+    continued: int = Field(default=0, ge=0)  # continuation으로 앞 기록에 붙인 줄. 줄 머리가 조금 다른 줄도 여기에 숨을 수 있다
     unparsed_reasons: Dict[str, int] = {}
     rule_hits: Dict[str, int] = {}
     elapsed_ms: float = Field(ge=0)
 
     @property
     def total(self) -> int:
-        return self.ok + self.partial + self.unparsed
+        """전체 줄 수. 앞 기록에 붙인 줄도 센다."""
+        return self.ok + self.partial + self.unparsed + self.continued

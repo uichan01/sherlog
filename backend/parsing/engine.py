@@ -251,6 +251,7 @@ class _LineParser:
             ok=counts[ParseStatus.OK],
             partial=counts[ParseStatus.PARTIAL],
             unparsed=counts[ParseStatus.UNPARSED],
+            continued=sum(e.message.count("\n") for e in events),  # 원문 줄에는 줄바꿈이 없어 붙인 줄만 센다
             unparsed_reasons=dict(Counter(r for e in events if e.unparsed_reason for r in e.unparsed_reason.split(","))),
             rule_hits=dict(self.rule_hits),
             elapsed_ms=(time.perf_counter() - started) * 1000,

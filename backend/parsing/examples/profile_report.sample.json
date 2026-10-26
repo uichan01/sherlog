@@ -19,6 +19,8 @@
         "function_end": 20
       },
       "alarm_unpaired": {},
+      "continued": 0,
+      "continued_examples": [],
       "rules": [
         {
           "rule_id": "process_run",
@@ -237,6 +239,8 @@
         "error": 1
       },
       "alarm_unpaired": {},
+      "continued": 0,
+      "continued_examples": [],
       "rules": [
         {
           "rule_id": "process_run",
@@ -670,6 +674,8 @@
         "act_without_clr": 0,
         "clr_without_act": 1
       },
+      "continued": 0,
+      "continued_examples": [],
       "rules": [
         {
           "rule_id": "act",

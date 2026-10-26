@@ -182,7 +182,7 @@ def test_continuation_joins_lines_without_header(tmp_path):
     path = write(tmp_path, "Submodule1_10.log", [(HEAD + "ERROR : Traceback").encode(), b"  at line 3", b"  at line 9"])
     events, stats = parse(path, profile(continuation=True))
     assert len(events) == 1 and events[0].message == "ERROR : Traceback\n  at line 3\n  at line 9"
-    assert stats.total == 1
+    assert (stats.ok + stats.partial + stats.unparsed, stats.continued, stats.total) == (1, 2, 3)  # total은 전체 줄 수다
 
 
 def test_level_letter_from_the_log_wins_over_the_rule(tmp_path):
