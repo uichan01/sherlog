@@ -13,6 +13,7 @@ backend:
   variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip" }
   cache: { key: pip, paths: [.pip] }
   script:
+    - exit 1
     - cd backend
     - pip install -r requirements-dev.txt
     - pytest --junitxml=junit.xml
