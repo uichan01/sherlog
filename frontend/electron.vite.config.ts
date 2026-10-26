@@ -8,6 +8,7 @@ export default defineConfig({
   main: {},
   preload: {},
   renderer: {
+    cacheDir: resolve(__dirname, 'node_modules/.vite-electron'),
     plugins: [tailwindcss(), react(), ...rendererSupport()],
     server: { host: '127.0.0.1', fs: { allow: [resolve(__dirname, '..')] } }
   }

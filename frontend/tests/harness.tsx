@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import App from '../src/renderer/src/App'
 import '../src/renderer/src/shadcn.css'
 import { createMockAdapter } from '../src/renderer/src/log-selection/mockAdapter.ts'
+import { createMockProfileAdapter } from '../src/renderer/src/parsing-profile/mockAdapter.ts'
 import '../../docs/design/tokens.css'
 import '../../docs/design/components.css'
 import '../src/renderer/src/style.css'
@@ -14,4 +15,10 @@ if (scenario === 'summary-failure' || scenario === 'calendar-failure') {
   if (scenario === 'summary-failure') adapter.getSummary = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return originalSummary(...args) }
   else adapter.getMonth = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return originalMonth(...args) }
 }
-createRoot(document.getElementById('root')!).render(<App adapter={adapter} />)
+const profileAdapter = createMockProfileAdapter()
+const listProfiles = profileAdapter.listProfiles
+const previewProfile = profileAdapter.preview
+if (scenario === 'profile-list-failure') profileAdapter.listProfiles = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return listProfiles(...args) }
+if (scenario === 'profile-preview-failure') profileAdapter.preview = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return previewProfile(...args) }
+if (scenario === 'profiles-empty') profileAdapter.listProfiles = async () => ({ profiles: [], alarmFolder: '' })
+createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} />)

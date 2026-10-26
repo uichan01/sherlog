@@ -507,4 +507,4 @@
 
 ## Vendored shadcn/ui source
 
-Button, Card, Badge, Alert, Radio Group, Tooltip are adapted from the official new-york-v4 registry at https://ui.shadcn.com/r/styles/new-york-v4/. Copyright and MIT license: [SHADCN_UI_LICENSE.md](licenses/SHADCN_UI_LICENSE.md). Local changes map styles to SHERLOG tokens, remove component shadows and set the default button type.
+Button, Card, Badge, Alert, Radio Group, Tooltip and Dialog are adapted from the official new-york-v4 registry at https://ui.shadcn.com/r/styles/new-york-v4/. Copyright and MIT license: [SHADCN_UI_LICENSE.md](licenses/SHADCN_UI_LICENSE.md). Local changes map styles to SHERLOG tokens, remove component shadows and set the default button type.
