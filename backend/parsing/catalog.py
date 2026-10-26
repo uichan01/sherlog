@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from parsing.engine import match_file, parse_file
+from parsing.engine import IncrementalRead, match_file, read_incremental
 from parsing.models import PROCESS_EVENTS, DaySummary, EventType, LogFile, ParsedEvent
 from parsing.profile import LogTypeProfile, ParsingProfile
 
@@ -80,25 +80,28 @@ def index_processes(
     profile: ParsingProfile,
     pm: Optional[str] = None,
     pm_aliases: Optional[Dict[str, str]] = None,
-) -> List[ParsedEvent]:
-    """② 공정 파일만 읽어 공정 이벤트를 시각 순으로 돌려준다. 다른 PM 경로에도 이 파일만 읽는다."""
+) -> List[IncrementalRead]:
+    """② 공정 파일만 ③과 같은 방법으로 처음부터 읽는다. 다른 PM 경로에도 이 파일만 읽는다.
+
+    공정 파일마다 하나씩 돌려준다. events에는 공정 이벤트만 남기고, stats·state는 파일 전체 줄의 값이다
+    (BE가 log_file에 ③과 똑같이 저장한다). 시각 순 정렬은 BE가 한다.
+    """
     by_type = {t.log_type: t for t in profile.log_types}
     base = root_dir(template)
-    events: List[ParsedEvent] = []
+    reads: List[IncrementalRead] = []
     for f in files:
         if not f.is_process_file:
             continue
-        parsed, _ = parse_file(
+        read = read_incremental(
             base / f.source_file,
-            source_root=f.source_root,
-            source_file=f.source_file,
+            f,
             log_profile=by_type[f.log_type],
             profile_version=profile.version_id,
             pm=pm,
             pm_aliases=pm_aliases,
         )
-        events.extend(e for e in parsed if e.event_type in PROCESS_EVENTS)
-    return sorted(events, key=lambda e: (e.ts or "", e.source_file, e.line_no))
+        reads.append(read._replace(events=[e for e in read.events if e.event_type in PROCESS_EVENTS]))
+    return reads
 
 
 def summarize_day(date: str, files: List[LogFile], process_events: List[ParsedEvent]) -> DaySummary:

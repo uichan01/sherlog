@@ -34,7 +34,7 @@ def bench(template: str, date: str, profile: ParsingProfile, *, pm: Optional[str
     catalog_s = time.perf_counter() - started
 
     started = time.perf_counter()
-    process_events = index_processes(template, files, profile, pm=pm)
+    index = index_processes(template, files, profile, pm=pm)
     index_s = time.perf_counter() - started
 
     jobs = [FileJob(root_dir(template) / f.source_file, f, pm=pm) for f in files]
@@ -69,7 +69,7 @@ def bench(template: str, date: str, profile: ParsingProfile, *, pm: Optional[str
         "size_mb": round(sum(f.size for f in files) / mb, 1),
         "catalog_s": round(catalog_s, 2),
         "index_s": round(index_s, 2),
-        "process_events": len(process_events),
+        "process_events": sum(len(read.events) for read in index),
         "full_parse": full,
         "parent_peak_mb": round(parent_peak / mb, 1),
         "biggest_file": {"name": biggest.source_file, "lines": len(events), "size_mb": round(biggest.size / mb, 2),

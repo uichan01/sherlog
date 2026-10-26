@@ -4,6 +4,7 @@
 sequence 중복 연결)은 채우지 않는다(docs/architecture/DATA_ARCHITECTURE.md 6.1장).
 """
 
+import os
 import re
 import time
 from collections import Counter
@@ -84,8 +85,8 @@ def read_incremental(
 
     - 처음 읽거나, 프로파일 버전이 바뀌었거나, 파일이 작아졌거나, 크기는 같은데 수정 시각이 바뀌었으면
       처음부터 다시 읽고 reset=True를 돌려준다.
-    - 줄바꿈으로 끝나지 않은 마지막 줄(기록 중일 수 있음)은 partial(line_incomplete)로 내보내고,
-      읽은 위치는 그 줄 앞에 둔다. 다음 호출에서 같은 event_id로 다시 나오므로 event_id로 덮어쓰면 된다.
+    - 줄바꿈으로 끝나지 않은 마지막 줄(기록 중일 수 있음)은 line_incomplete 사유를 붙여 partial이나
+      unparsed로 내보내고, 읽은 위치는 그 줄 앞에 둔다. 다음 호출에서 같은 event_id로 다시 나온다.
     """
     # shortcut: 파일이 커지면서 앞부분도 바뀐 경우는 알아채지 못한다. 로그는 뒤에 덧붙기만 한다고 본다.
     started = time.perf_counter()
@@ -104,9 +105,11 @@ def read_incremental(
     with path.open("rb") as f:
         f.seek(offset)
         data = f.read()
+        after = os.fstat(f.fileno())
     events = parser.parse_chunk(data, offset=offset, line_no=line_no, mark_incomplete_tail=True)
     complete = data.rfind(b"\n") + 1  # 마지막 줄바꿈까지의 길이
     # 크기를 잰 뒤에 줄이 더 붙었을 수 있다. 실제로 읽은 데까지를 크기로 남겨 다음 호출이 놓치지 않게 한다.
+    # 수정 시각도 읽은 뒤의 값을 남긴다. 읽기 전 값이면 읽는 동안 커졌다가 멈춘 파일이 바뀐 것으로 보인다.
     seen_size = max(stat.st_size, offset + len(data))
     new_state = FileState(
         source_root=log_file.source_root,
@@ -116,7 +119,7 @@ def read_incremental(
         date=log_file.date,
         hour=log_file.hour,
         size=seen_size,
-        mtime=stat.st_mtime,
+        mtime=after.st_mtime,
         read_offset=offset + complete,
         line_count=line_no - 1 + data.count(b"\n", 0, complete),
         profile_version=profile_version,
