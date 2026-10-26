@@ -106,7 +106,16 @@ npm run licenses:report
 
 기존 기반 소스와 보완·테스트·문서를 1차 단위로 검토했다. README/PROJECT_SPEC 수정, FRONTEND_SETUP과 frontend 파일은 최초 확인 상태를 보존했고 기존 작업을 초기화·stash하지 않았다. 별도 작업자의 변경으로 식별된 파일은 없지만 미추적 파일의 작성자는 Git만으로 확정하지 않는다. 테스트 출력·패키지·node_modules는 제외한다. 소스 변경이 없어 이미 통과한 테스트는 반복하지 않았다.
 
-2026-10-26 후속 요청으로 기반 작업 커밋·푸시·dev 대상 MR 생성 및 필수 CI·리뷰·정책 충족 시 병합이 승인됐다. Git 인증은 동작하지만 동일 자격증명의 GitLab API 조회는 401로 거절됐다. 웹은 GitLab에서 project.ssafy.com으로 연결되는 과정에서 자동 승인 검토가 접근을 차단했다. 정책 확인 없이 병합하지 않는다. [로그 선택 화면 준비](LOG_SELECTION_PREPARATION.md)는 준비 자료이며, 기반 MR의 dev 병합을 확인하기 전에는 2차 화면 코드를 추가하지 않는다.
+기반 작업은 `bc94a0a`로 커밋·푸시하고 dev 대상 MR !35를 생성했다. 이후 사용자 요청으로 MR을 닫았으며 dev에 병합하지 않았다. GitLab API는 기존 Git 자격증명으로 401을 반환하지만, 사용자가 project.ssafy.com 접근을 승인한 후 브라우저의 하수연 계정으로 MR 조회·닫기에 성공했다. API 오류를 계정의 저장소 접근 권한 부족으로 해석하지 않는다. MR 재개·병합은 이번 dev 반영·검증 작업에 포함하지 않는다. [로그 선택 화면 준비](LOG_SELECTION_PREPARATION.md)는 준비 자료이며, 기반 MR의 dev 병합을 확인하기 전에는 2차 화면 코드를 추가하지 않는다.
+
+## 최신 dev 반영 후 확인 (2026-10-26)
+
+- 시작 시 작업 트리는 깨끗했고 별도 작업자의 미커밋 변경은 없었다. `origin/dev`의 `e537c4a`를 기능 브랜치에 병합해 `6fa76af`를 생성했다. 충돌 없이 CI 설정, DATA 파일 경계 처리, 관련 테스트·문서를 보존했다. dev와 main 자체에는 쓰지 않았다.
+- 반영 후 `npm run build`, `npm run build:web`, `npm run test:smoke`를 다시 실행해 타입 검사·두 빌드·7개 통합 확인 그룹이 통과했다. Vite의 향후 native config loader 전환 경고는 남아 있지만 현재 빌드는 성공했다.
+- Windows 패키지의 main/preload/renderer 파일 5개가 이번 빌드와 바이트 단위로 같음을 확인하고 `npm run test:packaged`의 6개 그룹도 다시 통과했다. 이 테스트의 선택·취소·오류 응답은 여전히 모의 응답이다.
+- 이전 MR 검토에서 `npm audit --json`의 알려진 취약점은 0건, 설치 의존성 목록은 정상임을 확인했다. 패키지 app.asar에 React·React DOM·Scheduler의 LICENSE가 포함돼 있었다.
+- 실제 Windows 대화상자 열림을 다시 확인했다. 기본 대화상자 입력란의 접근성 정보는 settable이지만 도구의 `set_value`는 `Cannot set a value for an element that is not settable`을 반환해 추가 입력을 중단했다. 이후 사용자가 같은 패키지 앱에서 직접 폴더 선택 → 경로 표시 → 재선택 후 취소 → 기존 경로 유지를 수행하고 모두 정상이라고 확인했다. 이는 사용자 수동 확인 결과이며 에이전트가 OS 입력을 자동 검증한 결과와 구분한다. 위 최초 검증 표의 미확인 기록은 당시 상태다.
+- 최신 CI는 backend pytest만 실행하고 프론트엔드 빌드 작업은 없다. MR !35의 파이프라인 실행 기록은 검토 시 0건이었다. 로컬 통과 기록을 원격 CI 통과로 표시하지 않는다. 프론트엔드 CI 추가는 별도 보완 항목이다.
 
 ## 문서 간 차이와 미결정 항목
 
