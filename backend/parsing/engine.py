@@ -187,6 +187,7 @@ class _LineParser:
         groups = {**self.defaults, **_named(head)}
         reasons = [] if decoded else ["decode_error"]
         ts = _parse_ts(groups.get("ts"), log_profile.header.ts_format, reasons)
+        ts_raw = {"ts_raw": groups["ts"]} if "ts_format_mismatch" in reasons else {}  # 어떤 값이 형식과 안 맞았는지 남긴다
 
         matched = _first_match(self.rules, message)
         if matched is None:
@@ -196,6 +197,7 @@ class _LineParser:
                 ts=ts,
                 submodule=groups.get("submodule"),
                 message=message,
+                attrs=ts_raw,
                 parse_status=ParseStatus.UNPARSED,
                 unparsed_reason=",".join(reasons + ["no_rule_matched"] + extra),
             )
@@ -238,7 +240,7 @@ class _LineParser:
             level_source=level_source,
             message=message,
             params=_params(groups, rule.param_name),
-            attrs={k: v for k, v in groups.items() if k not in NOT_ATTRS},
+            attrs={**{k: v for k, v in groups.items() if k not in NOT_ATTRS}, **ts_raw},
             parse_status=ParseStatus.PARTIAL if reasons else ParseStatus.OK,
             unparsed_reason=",".join(reasons) or None,
         )

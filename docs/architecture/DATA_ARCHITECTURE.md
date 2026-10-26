@@ -287,7 +287,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 | `message` | 줄 머리를 뺀 원문 | |
 | `params` | `[{name, value, unit, kind: "unknown"}]`. 설정값인지 측정값인지는 판단하지 않는다 (NFR-05) | `[{"name": "temp", "value": 64.98}]` |
 | `attrs` | 유형별 추가 값. 아래 고정 이름과 그 밖의 값(job 시각, Severity, RCV 응답 등). 값은 원문 문자열 그대로다 | `{"recipe": "TEST_RCP_03"}` |
-| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`, `level_unmapped`, `process_type_unknown`. 어느 쪽에나 붙는 것: `line_incomplete`(줄바꿈으로 끝나지 않은 마지막 줄. 쓰는 중이었을 수 있다, 4.1) | `pm_mismatch` |
+| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`(시각이 `ts_format`에 안 맞음. 줄 머리의 원래 값은 `attrs.ts_raw`에 남긴다, -94), `level_unmapped`, `process_type_unknown`. 어느 쪽에나 붙는 것: `line_incomplete`(줄바꿈으로 끝나지 않은 마지막 줄. 쓰는 중이었을 수 있다, 4.1) | `pm_mismatch` |
 | `profile_version` | 이 줄을 해석한 프로파일 버전 | |
 
 **`attrs` 고정 이름 [결정]:** BE 2는 실행 열(LOT·웨이퍼·슬롯·레시피·Step 번호와 이름)을 이 이름으로 꺼내 채운다(ERD 테이블 정의서 5.1). 그래서 프로파일은 같은 값을 줄마다 다른 이름으로 뽑지 않는다. 7장 검증기가 필수인 이름을 확인한다.
@@ -413,6 +413,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
 - **통과 못 한 사유:** 엔진의 `partial` 사유(6.1), `missing:필드`, `bad_format:ts`, `bad_format:alarm_id`, `template_mismatch`, `generic_template`, `process_as_function`
 - **다음 단계 가능 여부(`can_proceed`):** alarm이 아닌 종류가 하나라도 `none`이면 거짓이다. 파일을 넘기지 않은 종류도 `none`이다.
 - **앞 기록에 붙은 줄(`continued`, `continued_examples`, 10-26, -62):** continuation을 켠 종류에서 앞 기록에 붙은 줄 수와 붙은 첫 줄의 예시(파일·행)다. 보고서의 `total`은 기록 수라 이 줄은 들지 않는다. 여러 줄 메시지는 정상이므로 판정은 바꾸지 않고, 줄 머리 변형이 숨었는지는 사람이 예시로 본다.
+- **형식에 안 맞은 시각 값(`ts_examples`, 10-27, -94):** `ts_format_mismatch` 줄의 원래 시각 값 중 서로 다른 것을 3개까지 보인다. 사유와 메시지 예시만으로는 어떤 값이 형식과 안 맞았는지 알 수 없다. LLM 보완 피드백에 `ts_format`과 함께 넣는다.
 - **종류를 모르는 파일(`unknown_files`, 10-26, -61):** 어느 파일 이름 규칙에도 안 맞아 읽지 않은 파일 이름이다. 이름 규칙이 좁을 수 있다는 신호라 검토 화면에 보여 준다. 읽지 않으므로 빠른 확인에도 모두 넘긴다. 진행 가능 여부는 바꾸지 않는다(로그가 아닌 파일이 섞여 있을 수 있다).
 
 **검증 범위**
@@ -625,6 +626,7 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다.
 | 10-26 | 공개 로그 채점기는 공식 평가 코드와 같은 정의로 직접 구현하고, GA는 템플릿 문자열로 묶는다. 규칙에 안 걸린 줄은 맞은 것으로 치지 않는다(10장, -91) | 공식 코드와 점수를 견줄 수 있어야 한다. 평가 코드에는 라이선스가 없어 옮길 수 없다. 안 걸린 줄을 한 묶음으로 두면 우연히 점수를 얻는다 |
 | 10-26 | 시각 형식에 연도가 없으면 검증기의 "시각 날짜 = 파일 날짜" 비교를 건너뛴다(7장, -92) | Proxifier 실데이터에서 모든 줄이 `bad_format:ts`로 떨어져 판정이 `none`이었다. 그러면 공개 로그로 보완 루프를 돌릴 때 LLM이 맞는 시각 형식을 고치려 든다 |
 | 10-27 | 공개 로그 형식은 줄 머리만 손으로 쓰고 규칙은 정답 템플릿으로 만든 기준 프로파일로 엔진의 상한을 잰다. 날짜별 파일이 아닌 로그는 검증기의 날짜 비교를 끈다(`check_dates=False`)(7장, -93) | Windows·HealthApp·Proxifier 1.0, Android 0.999로 엔진이 네 형식의 줄 머리를 모두 담는다. 이틀에 걸친 파일에서 둘째 날 줄이 `bad_format:ts`로 떨어졌다 |
+| 10-27 | 시각이 `ts_format`에 안 맞으면 엔진이 원래 값을 `attrs.ts_raw`에 남기고, 검증 보고서가 서로 다른 값을 `ts_examples`로 보인다(6.1, 7장, -94) | LLM 실험에서 gpt-4.1-mini가 `ts_format_mismatch`를 받고도 시각 형식을 못 고쳤다. 예시가 줄 머리를 뺀 메시지라 어떤 값이 안 맞았는지 보이지 않았다 |
 
 ## 15. 작업 계획
 
@@ -663,3 +665,4 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다.
 | [S15P31B107-91](https://ssafy.atlassian.net/browse/S15P31B107-91) | 공개 로그 채점기(GA·PA·FTA)와 Loghub-2k 받는 스크립트(10-26) | 3 | -49 |
 | [S15P31B107-92](https://ssafy.atlassian.net/browse/S15P31B107-92) | 연도 없는 시각의 날짜 비교 건너뛰기와 공개 로그 실데이터 확인 기록(10-26) | 1 | -91 |
 | [S15P31B107-93](https://ssafy.atlassian.net/browse/S15P31B107-93) | Windows·Android·HealthApp 공개 로그 형식 확인(10-27) | 2 | -92 |
+| [S15P31B107-94](https://ssafy.atlassian.net/browse/S15P31B107-94) | 형식에 안 맞은 시각 값을 이벤트와 검증 보고서에 남기기(10-27) | 1 | -40 |

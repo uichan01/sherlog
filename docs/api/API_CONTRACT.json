@@ -6281,6 +6281,14 @@
             "title": "Continued Examples",
             "type": "array"
           },
+          "ts_examples": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Ts Examples",
+            "type": "array"
+          },
           "rules": {
             "items": {
               "$ref": "#/components/schemas/RuleReport"

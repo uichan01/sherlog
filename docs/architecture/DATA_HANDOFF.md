@@ -91,7 +91,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 
 **출력 — 프로파일 JSON:** [`backend/parsing/schemas/parsing_profile.schema.json`](../../backend/parsing/schemas/parsing_profile.schema.json)이 LLM 출력 형식이다. `ParsingProfile` 모델에서 뽑은 것이라 모델을 고친 뒤 `backend`에서 `python -m parsing.profile`로 다시 만든다(설계 5장). 예시는 [`dummy_etch.json`](../../backend/parsing/profiles/dummy_etch.json)이다.
 
-**보완 루프:** 받은 프로파일을 `check_profile`에 돌린 `ProfileReport`의 검토 사유(6장 표)를 다음 프롬프트에 넣어 고치게 한다.
+**보완 루프:** 받은 프로파일을 `check_profile`에 돌린 `ProfileReport`의 검토 사유(6장 표)를 다음 프롬프트에 넣어 고치게 한다. `ts_format_mismatch`가 있으면 `LogTypeReport.ts_examples`(안 맞은 시각 값)를 `ts_format`과 함께 보여 준다. "`16:49:06`이 `%m.%d %H:%M:%S`에 안 맞는다"처럼 값이 보여야 LLM이 고친다. 사유만 받은 gpt-4.1-mini는 시각 그룹을 고치지 못했다.
 
 **처음 보는 형식에서 잘 만드는지 재기:** 공개 로그(Loghub-2k 수정판)를 `scripts/fetch_loghub_2k.py`로 받는다. 그 샘플로 LLM이 만든 프로파일을 `python -m parsing.scoring <로그> <정답 CSV> <프로파일> <로그 종류>`로 채점한다(GA·PA·FTA). 공개 로그를 검증기에 돌릴 때는 `check_profile(..., check_dates=False)`를 쓴다. 한 파일이 여러 날에 걸쳐 파일 날짜와 비교할 수 없다. 참고로 정답 템플릿으로 만든 기준 프로파일의 점수(엔진이 낼 수 있는 상한)는 Windows·HealthApp·Proxifier 1.0, Android 0.999다. 순서와 지표의 뜻은 [공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 1·3·6장에 있다.
 
@@ -113,7 +113,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 
 - **날짜 선택(FR-02):** `DaySummary` = `date`, `file_count`, `first_ts`, `last_ts`, `recipes`, `unknown_files`(이름 규칙에 안 맞아 읽지 못하는 파일). `unknown_files`가 비어 있지 않으면 "읽지 못하는 파일 N개"를 보여 준다.
 - **읽는 방법·검토 화면(FR-04·05):** `ProfileReport` = `can_proceed`, `max_lines`, `log_types`(종류별 `LogTypeReport`), `unknown_files`.
-  - `LogTypeReport`: `verdict`(`all` 모두 읽음 / `partial` 일부 / `none` 맞지 않음), `rate`(통과 ÷ 전체 기록), `info`(통과 중 info 줄, 따로 보여 준다), `unmatched`·`unmatched_examples`(어느 규칙에도 안 걸린 줄), `failed_files`(파일 단위 실패), `event_counts`(Run·End 수 비교), `alarm_unpaired`, `continued`·`continued_examples`(앞 기록에 붙은 줄), `rules`
+  - `LogTypeReport`: `verdict`(`all` 모두 읽음 / `partial` 일부 / `none` 맞지 않음), `rate`(통과 ÷ 전체 기록), `info`(통과 중 info 줄, 따로 보여 준다), `unmatched`·`unmatched_examples`(어느 규칙에도 안 걸린 줄), `failed_files`(파일 단위 실패), `event_counts`(Run·End 수 비교), `alarm_unpaired`, `continued`·`continued_examples`(앞 기록에 붙은 줄), `ts_examples`(형식에 안 맞은 시각 값), `rules`
   - `RuleReport`: `hits`, `passed`, `problems`, `near_miss`, `shadowed_by`(어느 규칙에 가려졌는지), `review`(검토 사유 목록), `examples`(원문 예시: 파일·행·메시지), 실행 시간
 - **0과 정상을 구분한다.** 읽지 못한 파일·붙은 줄·실패한 파일이 있는데 "모두 읽음"만 보이면 경고 없이 틀린다. 검토 사유가 있는 규칙은 성공률과 관계없이 눈에 띄게 둔다.
 
@@ -133,7 +133,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 | `header_mismatch` | 안 걸린 줄 | 줄 머리가 안 맞는다 | 줄 머리 규칙 |
 | `decode_error` | 안 걸린 줄, 엔진 `partial` | 프로파일의 어느 인코딩으로도 글자를 못 읽었다 | `encodings` |
 | `no_rule_matched` | 안 걸린 줄 | 줄 머리는 맞는데 맞는 메시지 규칙이 없다 | 규칙 추가 |
-| `pm_mismatch`, `ts_format_mismatch`, `level_unmapped`, `process_type_unknown`, `line_incomplete` | 엔진 `partial` | 줄의 PM이 경로와 다름 / 시각 형식 불일치 / 레벨 대응 없음 / 공정 표기 대응 없음 / 쓰는 중이던 마지막 줄 | 설계 6.1 |
+| `pm_mismatch`, `ts_format_mismatch`, `level_unmapped`, `process_type_unknown`, `line_incomplete` | 엔진 `partial` | 줄의 PM이 경로와 다름 / 시각 형식 불일치(원래 값은 이벤트의 `attrs.ts_raw`, 보고서의 `ts_examples`) / 레벨 대응 없음 / 공정 표기 대응 없음 / 쓰는 중이던 마지막 줄 | 설계 6.1 |
 | `timeout`, `unknown_log_type`, `작업자가 비정상 종료했다`, `예외이름: 내용` | 파일(`FileResult.error`, `failed_files`) | 30초 초과 / 이름 규칙에 안 맞음 / 작업자 종료 / 읽기 오류 | 파일 하나만 실패. 나머지는 계속 |
 
 ## 7. DATA 형식을 바꿀 때
