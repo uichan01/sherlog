@@ -1,0 +1,141 @@
+%%{init: {"theme": "neutral", "er": {"layoutDirection": "LR"}}}%%
+erDiagram
+    parsing_profile ||--o{ analysis_job : parses_with
+    parsing_profile ||--o{ normal_baseline : trained_with
+    analysis_job ||--o{ log_file : scans
+    analysis_job ||--o{ execution : reconstructs
+    log_file ||--o{ parsed_event : contains
+    execution o|--o{ parsed_event : owns
+    execution o|--o{ execution : parent_of
+    parsed_event o|--o{ execution : starts
+    parsed_event o|--o{ execution : ends
+    parsed_event ||--o{ event_link : source_event
+    parsed_event ||--o{ event_link : target_event
+    normal_baseline o|--o{ execution : compares_with
+    normal_baseline ||--o{ baseline_execution : learns_from
+    execution ||--o{ baseline_execution : training_sample
+    analysis_job ||--o{ incident : detects
+    execution o|--o{ incident : primary_scope
+    incident ||--|{ incident_evidence : supported_by
+    parsed_event ||--o{ incident_evidence : cited_as
+    incident ||--o{ ai_analysis : interprets
+
+    parsing_profile {
+        TEXT profile_version PK
+        TEXT(JSON) profile_json
+        TEXT(JSON) validation_json
+        TEXT(JSON) generation_json
+    }
+    analysis_job {
+        TEXT job_id PK
+        TEXT profile_version FK
+        TEXT pm
+        TEXT target_date
+        TEXT status
+        TEXT stage
+        REAL progress
+        TEXT(JSON) config_json
+        TEXT(JSON) error_json
+        TEXT created_at
+        TEXT started_at
+        TEXT finished_at
+    }
+    log_file {
+        TEXT job_id PK,FK
+        TEXT file_id PK
+        TEXT source_root
+        TEXT source_file
+        TEXT log_type
+        INTEGER size_bytes
+        REAL mtime
+        INTEGER read_offset
+        INTEGER line_count
+        TEXT(JSON) parse_stats_json
+    }
+    parsed_event {
+        TEXT job_id PK,FK
+        TEXT event_id PK
+        TEXT file_id FK
+        TEXT execution_id FK
+        INTEGER byte_offset
+        TEXT pm
+        TEXT ts
+        TEXT submodule
+        TEXT function
+        TEXT(JSON) args_json
+        TEXT status
+        TEXT event_type
+        TEXT process_type
+        TEXT level
+        TEXT level_source
+        TEXT message
+        TEXT(JSON) params_json
+        TEXT(JSON) attrs_json
+        TEXT parse_status
+        TEXT unparsed_reason
+    }
+    execution {
+        TEXT job_id PK,FK
+        TEXT execution_id PK
+        TEXT parent_execution_id FK
+        TEXT execution_type
+        INTEGER ordinal
+        INTEGER step_no
+        TEXT wafer_run_id
+        TEXT start_event_id FK
+        TEXT end_event_id FK
+        TEXT pairing_status
+        TEXT baseline_id FK
+        TEXT(JSON) metrics_json
+    }
+    event_link {
+        TEXT job_id PK,FK
+        TEXT from_event_id PK,FK
+        TEXT to_event_id PK,FK
+        TEXT link_type PK
+        TEXT certainty
+        TEXT reason
+    }
+    normal_baseline {
+        TEXT baseline_id PK
+        TEXT profile_version FK
+        TEXT pm
+        TEXT recipe
+        TEXT process_type
+        INTEGER version
+        TEXT(JSON) metrics_json
+    }
+    baseline_execution {
+        TEXT baseline_id PK,FK
+        TEXT job_id PK,FK
+        TEXT execution_id PK,FK
+        INTEGER included
+        TEXT reason
+    }
+    incident {
+        TEXT job_id PK,FK
+        TEXT incident_id PK
+        TEXT execution_id FK
+        TEXT candidate_type
+        TEXT(JSON) metrics_json
+        TEXT(JSON) feedback_json
+    }
+    incident_evidence {
+        TEXT job_id PK,FK
+        TEXT incident_id PK,FK
+        TEXT event_id PK,FK
+        TEXT role PK
+    }
+    ai_analysis {
+        TEXT job_id PK,FK
+        TEXT analysis_id PK
+        TEXT incident_id FK
+        TEXT purpose
+        TEXT status
+        TEXT(JSON) input_json
+        TEXT(JSON) response_json
+        TEXT(JSON) validation_json
+        TEXT error_message
+        TEXT requested_at
+        TEXT finished_at
+    }

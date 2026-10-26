@@ -1,6 +1,6 @@
 # SEMES 로그 분석 프로젝트 정보
 
-> 수정일: 2026.10.15  
+> 수정일: 2026.10.26
 > 현재 정리된 프로젝트 방향과 Pain Point–Solution 정의를 반영했습니다. 기술 스택과 사용할 LLM 모델은 검토안이며, 담당자는 현재 팀 배정을 반영했습니다. 기능과 AI 기술은 구현 계획을 기준으로 작성했습니다.
 
 ## 프로젝트 핵심 정의
@@ -355,10 +355,15 @@ AI가 원본 로그 전체를 무작정 입력받지 않습니다. DATA가 만�
    - `queued`, `parsing`, `analyzing`, `completed`, `failed`, `cancelled`
 6. 데이터 출처와 파싱 품질
    - `source_type`, `masking_scope`, `profile_version`, `parse_status`, `unparsed_reason`
+   - 출처·마스킹 범위는 작업 `config_json.roots[source_root]`의 경로 옆에 보존하며 DATA 출력 이름은 바꾸지 않습니다.
 7. 후속 합성 데이터 정답 라벨
    - `is_synthetic`, `scenario_id`, `expected_core_error`, `expected_time`, `ground_truth`
 
 이 계약이 정해져야 프론트엔드가 목업 데이터로 먼저 개발하고, BE·AI·DATA가 같은 이벤트와 정답 형식을 기준으로 병렬 작업할 수 있습니다.
+
+**2026-10-26 DATA·저장 연동 합의:** 작업은 대상 파일을 처음부터 한 번 읽고 완료된 분석 결과는 동결합니다. 재분석은 새 작업이 원문부터 다시 읽으며, 미완성 마지막 줄은 `line_incomplete` 사유로 보존합니다. 작업 내 재읽기와 이전 작업 결과·실행 복사는 현재 적용하지 않습니다. `FileState.read_offset`·`line_count`는 이름과 값을 유지해 저장하고, 캐시 재사용은 성능 문제가 생기면 검토합니다. 로그는 뒤에 덧붙기만 한다는 가정으로 파일 유실·크기 감소·같은 크기에서의 수정 시각 변경을 알리며 해시를 만들지 않습니다. DATA의 `ts` 문자열은 소수 초 자릿수를 바꾸지 않고 저장합니다. ② 공정 색인은 공정 파일을 끝까지 읽어 공정 이벤트만 남기고, 파일별 상태·통계는 ③ 전체 파싱과 같은 형식으로 반환합니다(S15P31B107-51).
+
+DATA `attrs`의 고정 이름은 `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_no`, `step_name`, `subfunction`, `alarm_id`입니다. BE 2는 원문 속성을 실행 조회값으로 제공하며 Step 번호는 `execution.step_no`, 관측 순서는 `ordinal`로 구분합니다. 정상 기준은 기존처럼 파싱 프로파일 버전에 묶습니다. 상세 저장 위치와 매핑은 [테이블 정의서](architecture/TABLE_DEFINITIONS.md)를 따릅니다. 중복 정리 후 실행의 LOT·웨이퍼·레시피·이름·시각은 원문 이벤트에서 조회하고, 별도 복사 컬럼을 두지 않습니다.
 
 ---
 
@@ -389,6 +394,10 @@ AI가 원본 로그 전체를 무작정 입력받지 않습니다. DATA가 만�
 
 - **SQLite**
 - 별도 DB 서버 설치 없이 설비 PC에서 실행하는 Windows 프로그램에 적합한 구성을 우선 검토합니다.
+- **최소 저장 설계안:** [ERD](architecture/ERD.md)와 [테이블 정의서](architecture/TABLE_DEFINITIONS.md)는 최신 요구사항 v0.2와 DATA 파서 형식을 기준으로 11개 테이블을 제안합니다. 실제 DB 마이그레이션·API 적용 전 BE 1·BE 2·DATA·AI가 연동 형식을 검토합니다.
+- **스키마 구현 기준:** 테이블명·전체 97개 컬럼·SQLite 자료형·NULL·PK/FK·저장 규칙은 [테이블 정의서](architecture/TABLE_DEFINITIONS.md)를 기준으로 봅니다. ERD 이미지·Mermaid는 전체 컬럼을 같은 순서로 표시하고, ERDCloud용 SQL은 해당 구조를 MySQL 문법으로 변환한 산출물입니다.
+- **실행용 SQLite DDL:** [backend/storage/schema.sql](../backend/storage/schema.sql)은 11개 테이블·19개 FK·2개 UNIQUE·11개 인덱스와 STRICT·CHECK·트리거를 포함한 초기 생성 SQL입니다. [SQLite 적용 안내](architecture/SQLITE_SCHEMA.md)에 따라 새 DB에 적용하며 기존 DB 업그레이드용으로 실행하지 않습니다. 실제 사용자 DB 적용·Repository/API 연동은 후속 작업입니다.
+- **중복 제거 후 조회 계약:** [조회 규칙](architecture/QUERY_RULES.md)에 따라 실행 속성은 경계·직접 귀속 메타데이터·검증한 참조에서 복원하고 충돌을 구분합니다. DATA ts는 그대로 저장하되 비교 전용 키로 소수 초를 정확히 비교하며, 파일이 생성되지 않는 루트 접근 실패는 작업 error_json에 남겨 알람 0건과 구분합니다. [설계 검토](architecture/ERD_REVIEW.md)의 재현 검증은 참고 구현이며 실제 BE 저장·API 적용은 후속 작업입니다.
 
 ### 저장 대상
 
@@ -403,21 +412,20 @@ AI가 원본 로그 전체를 무작정 입력받지 않습니다. DATA가 만�
 - 선별된 핵심 오류별 예상 원인 지점, 확인 항목, 근거 로그와 LLM 분석 결과
 - 사용자가 확인·수정한 피드백
 
-### 핵심 데이터 관계
+### 핵심 데이터 관계 — 최소 ERD 설계안
 
 ```text
-LogFile
-  └─ ParsingProfile(version)
-       └─ ParsedEvent
-            └─ Execution
-                 ├─ NormalBaseline(version)
-                 ├─ CompareResult
-                 └─ AlarmGroup
-                      └─ ErrorCandidate
-                           └─ CoreErrorSelection
-                                └─ IncidentEvidence
-                                     └─ LLMAnalysis
+ParsingProfile(version) ← AnalysisJob → LogFile → ParsedEvent
+                               ├─ Execution ← NormalBaseline(version)
+                               │                  └─ BaselineExecution → 학습 Execution
+                               └─ Incident → IncidentEvidence → ParsedEvent
+                                      └─ AIAnalysis(최종 선별·설명)
+
+ParsedEvent ↔ EventLink ↔ ParsedEvent
+Execution(parent) → Execution(child)
 ```
+
+알람 묶음과 오류 후보는 `Incident`에 통합하고 AI 최종 선별·설명은 요청별 `AIAnalysis`에 보존합니다. 비교 화면은 실행·이벤트·정상 기준으로 계산하며 별도 `CompareResult` 테이블을 두지 않습니다. 원문 한 줄마다 DATA의 이벤트 ID를 유지하고 중복 출처는 `EventLink`로 연결합니다. 세부 계약과 FK는 테이블 정의서를 따릅니다.
 
 ---
 
