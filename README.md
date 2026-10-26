@@ -122,6 +122,8 @@ SHERLOG을 만드는 **Holmes**입니다.
 
 ## 📚 문서
 
+- [프론트엔드 실행 환경](docs/FRONTEND_SETUP.md) — Electron·React 실행, 브라우저 미리보기, 빌드
+
 - [프로젝트 상세 명세](docs/PROJECT_SPEC.md)
 - [요구사항 명세서 (기능 · 화면)](docs/requirements/REQUIREMENTS_SPEC.md) · [Word](docs/requirements/REQUIREMENTS_SPEC.docx)
 - [DATA 파트 설계](docs/architecture/DATA_ARCHITECTURE.md)

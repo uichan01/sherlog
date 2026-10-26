@@ -364,6 +364,8 @@ AI가 원본 로그 전체를 무작정 입력받지 않습니다. DATA가 만�
 
 ## 6. 프론트 / 모바일 프레임워크
 
+프론트엔드 실행 기반은 `frontend/`에 있으며, Electron main·preload와 React renderer를 분리합니다. 현재 최소 구현은 폴더 선택 IPC, 브라우저 목업 미리보기, 테마 전환까지입니다. 실행 방법과 검증 범위는 [프론트엔드 실행 환경](FRONTEND_SETUP.md)을 참고합니다. Python 실행 연동과 분석 화면은 후속 구현 범위입니다.
+
 - **프론트엔드:** React + TypeScript
 - **Windows 데스크톱 앱:** Electron
 - **주요 메뉴:** 정상 로그 학습, 특정 시점·기간 로그 분석, 두 로그 비교
