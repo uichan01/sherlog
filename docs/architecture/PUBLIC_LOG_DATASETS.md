@@ -98,6 +98,45 @@ python -m parsing.scoring ../datasets/public/loghub_2k_corrected/d9d4180/Proxifi
 - 같은 처음 프로파일을 검증기에 돌리면 놓친 241줄이 규칙별 `near_miss`(210·30·1)로 나왔다. 보완 루프가 고칠 곳을 찾을 수 있다. -92 전에는 연도 없는 시각 때문에 모든 줄이 `bad_format:ts`로 떨어졌다.
 - 이 함정 두 가지(줄 끝 공백, 값 안의 공백)를 AI 프롬프트 규칙에 넣었다([DATA 연동 안내](DATA_HANDOFF.md) 4장 7번).
 
+**실데이터 확인 (10-27, Windows·Android·HealthApp, [S15P31B107-93](https://ssafy.atlassian.net/browse/S15P31B107-93))**
+
+목적: 엔진이 줄 머리를 담을 수 없는 형식이 있으면 LLM도 그 형식의 좋은 프로파일을 만들 수 없다. 그래서 형식마다 엔진이 담을 수 있는 상한을 쟀다.
+
+방법:
+- 줄 머리 정규식만 손으로 쓰고, 메시지 규칙은 정답 템플릿에서 기계적으로 만들었다(`<*>` → `.*?`, 공백 → `\s+`, 고정 글자가 많은 규칙부터).
+- 이렇게 만든 "기준 프로파일"의 점수는 템플릿이 완벽할 때 엔진이 낼 수 있는 상한이다. LLM의 실력을 뜻하지 않는다.
+- 데이터 약 1.9MB와 프로파일은 `datasets/`에만 두고 커밋하지 않았다.
+
+| 시스템 | 규칙 | GA | PA | FTA | 남은 차이 |
+|---|---|---|---|---|---|
+| Windows | 50 | 1.0 | 1.0 | 1.0 | 없음 |
+| Android | 158 | 0.999 | 0.9995 | 0.9905 | 1줄. 정답 템플릿 두 개가 공백 하나만 다르다(`on:<*>`·`on: <*>`). 앞 규칙이 받는다 |
+| HealthApp | 75 | 1.0 | 1.0 | 1.0 | 없음 |
+| Proxifier | 8 | 1.0 | 1.0 | 1.0 | 없음(손으로 쓴 규칙) |
+
+줄 머리 정규식(`ts_format`과 레벨 대응은 괄호 안):
+
+```text
+Windows    ^(?P<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}), (?P<lvl>\w+)\s+(?P<submodule>\S+)\s+      (%Y-%m-%d %H:%M:%S, Info·Warning·Error)
+Android    ^(?P<ts>\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})\s+(?P<pid>\d+)\s+(?P<tid>\d+) (?P<lvl>[VDIWEF]) (?P<submodule>[^:]*?):    (%m-%d %H:%M:%S.%f, V·D·I·W·E·F)
+HealthApp  ^(?P<ts>\d{8}-\d{1,2}:\d{1,2}:\d{1,2}:\d+)\|(?P<submodule>[^|]*)\|(?P<pid>\d+)\|      (%Y%m%d-%H:%M:%S:%f, 레벨 없음)
+Proxifier  ^\[(?P<ts>\d{2}\.\d{2} \d{2}:\d{2}:\d{2})\] (?P<submodule>.+?) -     (%m.%d %H:%M:%S, 레벨 없음)
+```
+
+- **엔진은 네 형식의 줄 머리를 모두 담았다.**
+  - 2,000줄이 모두 `ok`였다.
+  - 레벨은 `level_group`·`level_map`으로 옮겨졌다. Android는 V·D → DEBUG, I → INFO, W → WARN, E·F → ERROR다.
+  - 시각은 밀리초 ISO 문자열로 나왔다. 연도 없는 Android는 1900년이다.
+  - PID·TID처럼 대응하는 필드가 없는 줄 머리 값은 `attrs`로 갔다.
+- **찾은 함정 (AI 프롬프트 규칙에 넣었다, [DATA 연동 안내](DATA_HANDOFF.md) 4장 7·8번)**
+  - 시각 자릿수가 고정되지 않았다(HealthApp `22:16:0:119`). 처음 정규식은 `\d{2}`로 써서 582줄을 놓쳤다.
+  - 메시지 앞에 공백이 붙은 줄이 있다(HealthApp `| getTodayTotalDetailSteps`). 줄 끝 공백(Proxifier)과 같은 함정이다.
+- **검증기 (10-27):** Windows(2016-09-28~29)와 HealthApp(2017-12-23~24)은 한 파일이 이틀에 걸친다. 그래서 "시각 날짜 = 파일 날짜" 검사에 둘째 날 줄이 떨어졌다. 날짜별 파일이 아닌 로그에는 `check_profile(..., check_dates=False)`를 쓴다. 그러면 Windows는 `all`, Android·HealthApp은 아래 정답 쪽 문제 한 줄씩만 남는다.
+- **정답 쪽 문제**
+  - HealthApp 템플릿 하나(`totalSteps=<*> Calories:<*> …`)에 원문에 없는 공백이 들어 있다. 원문은 `7163Calories:`다.
+  - 검증기는 이 줄을 `template_mismatch`로 바르게 표시한다. 그런데 원문대로 템플릿을 쓴 LLM은 이 줄의 PA를 잃는다.
+  - 공식 PA는 문자열이 똑같아야 맞으므로 이런 줄은 상한을 깎는다.
+
 ## 7. 확인하지 못한 것
 
 - Khan et al. 논문 본문(접속 실패). 수정 규칙은 파일과 코드로만 확인했다.

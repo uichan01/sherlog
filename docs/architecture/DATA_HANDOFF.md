@@ -93,7 +93,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 
 **보완 루프:** 받은 프로파일을 `check_profile`에 돌린 `ProfileReport`의 검토 사유(6장 표)를 다음 프롬프트에 넣어 고치게 한다.
 
-**처음 보는 형식에서 잘 만드는지 재기:** 공개 로그(Loghub-2k 수정판)를 `scripts/fetch_loghub_2k.py`로 받는다. 그 샘플로 LLM이 만든 프로파일을 `python -m parsing.scoring <로그> <정답 CSV> <프로파일> <로그 종류>`로 채점한다(GA·PA·FTA). 순서와 지표의 뜻은 [공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 1·3·6장에 있다.
+**처음 보는 형식에서 잘 만드는지 재기:** 공개 로그(Loghub-2k 수정판)를 `scripts/fetch_loghub_2k.py`로 받는다. 그 샘플로 LLM이 만든 프로파일을 `python -m parsing.scoring <로그> <정답 CSV> <프로파일> <로그 종류>`로 채점한다(GA·PA·FTA). 공개 로그를 검증기에 돌릴 때는 `check_profile(..., check_dates=False)`를 쓴다. 한 파일이 여러 날에 걸쳐 파일 날짜와 비교할 수 없다. 참고로 정답 템플릿으로 만든 기준 프로파일의 점수(엔진이 낼 수 있는 상한)는 Windows·HealthApp·Proxifier 1.0, Android 0.999다. 순서와 지표의 뜻은 [공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 1·3·6장에 있다.
 
 **프롬프트에 넣을 규칙** (모두 검증기가 확인한다)
 1. 구체적인 규칙을 먼저 쓴다(예: ABORTED용 End 규칙을 일반 End 규칙보다 앞에). 엔진은 처음 맞은 규칙 하나만 쓴다. 순서가 반대면 ABORTED가 INFO로 읽히는데 성공률은 그대로다(`shadowed`).
@@ -102,7 +102,12 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 4. 공정 줄(`Run PROCESS …`, `End … mode […]`)은 변형까지 모두 공정 규칙이 받게 한다. 일반 함수 규칙이 받으면 그 공정이 실행 색인에서 통째로 빠진다(`process_as_function`).
 5. 템플릿은 원문 모양 그대로 쓰고 바뀌는 자리만 `<*>`로 둔다. 고정 글자가 없는 템플릿(`<*>`)은 통과로 치지 않는다(`generic_template`).
 6. 줄 머리 없이 이어지는 여러 줄 기록이 정말 있을 때만 `continuation`을 켠다. 켜면 줄 머리가 조금 다른 줄도 앞 기록에 붙는다(`continued`로 보인다).
-7. 줄 끝 공백과 값 안의 공백을 허용한다. 엔진은 원문을 그대로 맞춰 보므로, 줄 끝에 공백이 붙은 줄은 `\.$`에 안 걸리고(`\.\s*$`로 쓴다), `lifetime <1 sec`처럼 공백이 든 값은 `\S+`에 안 걸린다. Proxifier 실데이터에서 2,000줄 중 241줄을 이렇게 놓쳤다. 검증기는 이런 줄을 `near_miss`로 보여 준다(설계 10장, [공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 6장).
+7. 메시지 앞뒤 공백과 값 안의 공백을 허용한다. 엔진은 원문을 그대로 맞춰 본다.
+   - 줄 끝에 공백이 붙은 줄은 `\.$`에 안 걸린다. `\.\s*$`로 쓴다.
+   - 메시지 앞에 공백이 붙은 줄도 있다. `^\s*`로 시작한다.
+   - `lifetime <1 sec`처럼 공백이 든 값은 `\S+`에 안 걸린다.
+   - Proxifier 실데이터에서 2,000줄 중 241줄을 이렇게 놓쳤다. 검증기는 이런 줄을 `near_miss`로 보여 준다([공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 6장).
+8. 숫자 자릿수를 고정하지 않는다. HealthApp 시각은 `22:16:0:119`처럼 초가 한 자리일 때가 있어, `\d{2}`로 쓴 줄 머리가 582줄을 놓쳤다. `\d{1,2}`나 `\d+`로 쓴다. 줄 머리가 안 맞은 줄은 `header_mismatch`로 보인다.
 
 ## 5. FE(하수연) — 화면에 보여 줄 값
 
