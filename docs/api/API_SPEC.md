@@ -44,7 +44,7 @@ FE가 분석할 로그를 고르고, BE가 DATA·실행 복원·정상 비교·A
 
 JobSummary.day는 DATA DaySummary와 같은 필드명이다. file_count는 **해당 작업에 기록한 대상 파일 집합**의 수다(process_index는 공정 파일). 카탈로그 전체 파일 수는 `/modules/files`의 total_files로 별도 표시한다. 첫 페이지에서 수를 얻으며 개수를 세려고 나머지 페이지까지 받지 않는다. 두 수를 혼용하지 않는다. first_ts/last_ts/recipes는 관측한 공정 이벤트로 계산하며 미관측은 null/빈 배열이다. `recipe`를 얻기 위해 파일 내용 전체를 단순 GET 날짜 호출에서 읽지 않는다. 접수 시 아직 조사 범위를 확정하지 못했다면 observation_start/end는 null이다. 조사 뒤 실제 범위를 채우며 terminal 이후 바꾸지 않는다.
 
-DaySummary와 ProfileReport의 `unknown_files`는 파일 이름 규칙에 맞지 않아 읽지 않은 파일의 `source_file` 목록이며 기본값은 빈 배열이다. BE 1은 DATA가 반환한 목록을 API 응답에 보존하고, FE 1은 로그 선택·프로파일 검증 화면에서 미확인 파일을 확인할 수 있게 표시한다. 빈 목록을 파싱 오류 0건의 증거로 사용하지 않으며, ProfileReport.can_proceed만으로 이 목록을 숨기지 않는다.
+DaySummary와 ProfileReport의 `unknown_files`는 파일 이름 규칙에 맞지 않아 읽지 않은 파일의 `source_file` 목록이며 기본값은 빈 배열이다. BE 1은 DATA가 반환한 목록을 API 응답에 보존하고, FE 1은 로그 선택·프로파일 검증 화면에서 미확인 파일을 확인할 수 있게 표시한다. 빈 목록을 파싱 오류 0건의 증거로 사용하지 않으며, ProfileReport.can_proceed만으로 이 목록을 숨기지 않는다. `file_count`·카탈로그의 `total_files`와 이 목록의 길이는 별도 값이다. 루트 접근 실패는 `403 ROOT_ACCESS_DENIED` 또는 경로 확인의 실패 상태·작업의 unavailable 근거로 제공하며, 성공한 빈 `unknown_files`로 대체하지 않는다.
 
 ParseStats의 `continued`는 앞 기록에 이어 붙인 물리 행 수이며 전체 행 수를 계산할 때 `ok + partial + unparsed`에 더한다. LogTypeReport의 `continued`·`continued_examples`는 이어 붙인 행 수와 원문 예시다. 검증 리포트의 `total`은 이 행들을 제외한 기록 수이므로 성공률의 분모에 `continued`를 다시 더하지 않는다. BE 1은 이 값을 보존하고 FE 1은 파싱 통계와 검증 리포트의 집계 기준을 구분한다.
 
@@ -223,4 +223,4 @@ result_directory의 초기 지정은 허용하지만 기존 결과가 있는 상
 
 ## 11. 문서 검증 결과
 
-2026-10-26 `python scripts/check_api_contract.py`로 OpenAPI 3.1 구조·40개 operationId·전체 내부 참조, DATA 모델 7개와 중첩 스키마, SQLite 작업/AI/pairing/purpose enum을 대조했다. 성공 예시 35개·거부 예시 24개·본문 예시 2개와 중첩 DATA 모델 검증, 생성된 상세 목록·로컬 문서 링크를 확인했다. 예시의 날짜·직접 범위·중복 PM/학습 실행/항목·문장 인용 해소도 검사한다. 실제 권한·DB 참조·파일 변경·AI 내용의 의미 검사는 후속 서비스와 통합 테스트가 필요하다. [개발 검토](DEVELOPMENT_REVIEW.md)에 실제 DDL을 이용한 합성 DB 실험과 남은 출시 조건을 기록했다. 사용자 DB·설비 로그·실제 HTTP 서버를 사용하지 않았다.
+2026-10-26 S15P31B107-65에서 최신 DATA의 unknown_files와 continued 관련 필드를 동기화했다. `python scripts/check_api_contract.py`로 OpenAPI 3.1 구조·40개 operationId·전체 내부 참조, DATA 모델 7개와 중첩 스키마, SQLite 작업/AI/pairing/purpose enum을 대조했다. 성공·DATA DTO 예시 38개·거부 예시 29개·본문 예시 2개와 중첩 DATA 모델 검증, 생성된 상세 목록·로컬 문서 링크를 확인했다. 예시의 날짜·직접 범위·중복 PM/학습 실행/항목·문장 인용 해소도 검사한다. `scripts/test_api_contract.py`의 회귀 테스트 6개는 스키마 변경 탐지, unknown_files의 보존·기본값·잘못된 타입, 접근 거부 응답을 검증하며 api-contract CI에도 실행한다. 실제 권한·DB 참조·파일 변경·AI 내용의 의미 검사는 후속 서비스와 통합 테스트가 필요하다. [개발 검토](DEVELOPMENT_REVIEW.md)에 실제 DDL을 이용한 합성 DB 실험과 남은 출시 조건을 기록했다. 사용자 DB·설비 로그·실제 HTTP 서버를 사용하지 않았다.

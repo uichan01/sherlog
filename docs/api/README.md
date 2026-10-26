@@ -47,12 +47,13 @@ ERD와 SQLite 초기 DDL은 dev에 반영됐다. **HTTP API·Repository·작업 
 python -m pip install -r backend/requirements.txt
 python -m pip install --target .codex-build/api-docs-deps openapi-spec-validator==0.7.2
 python scripts/check_api_contract.py
+python -m unittest discover -s scripts -p test_api_contract.py
 
 # API_CONTRACT.json을 고쳤다면 상세 목록을 다시 생성하고 검증한다.
 python scripts/check_api_contract.py --render
 ```
 
-OpenAPI 문서 구조, 내부 참조, 요청·응답 예시, DATA 스키마의 일치 여부를 확인한다. 실행 중 API에 대한 통합 테스트나 성능 검증으로 해석하지 않는다. 검토할 때는 [API_SPEC.md의 미결정 항목](API_SPEC.md#10-검토와-후속-구현)을 함께 확인한다.
+OpenAPI 문서 구조, 내부 참조, 요청·응답 예시, DATA 스키마의 일치 여부를 확인한다. EXAMPLES.json의 `part: data_model` 예시는 HTTP 전체 응답을 반복하지 않고 DATA DTO를 스키마와 실제 모델 양쪽에 검증한다. S15P31B107-65의 회귀 테스트는 미분류 파일 목록·빈 목록·기본값·잘못된 타입과 접근 거부를 구분하고, 7개 DATA 모델 및 중첩 스키마에 차이가 생기면 검사가 실패하는지 확인한다. 실행 중 API에 대한 통합 테스트나 성능 검증으로 해석하지 않는다. 검토할 때는 [API_SPEC.md의 미결정 항목](API_SPEC.md#10-검토와-후속-구현)을 함께 확인한다.
 
 MR CI의 api-contract job은 위 문서 검사와 `scripts/api_query_reference.py`의 경계 사례 검사를 실행한다. 대용량 합성 실험은 [개발 검토](DEVELOPMENT_REVIEW.md)의 명령으로 별도 재현한다.
 

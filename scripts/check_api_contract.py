@@ -62,6 +62,12 @@ def validate_data_nested(value):
             assert restored.ts == value.get('ts'), 'Raw timestamp was changed'
         if {'name','version','status','source','log_types'} <= value.keys():
             ParsingProfile.model_validate(value)
+        if {'date','file_count'} <= value.keys():
+            DaySummary.model_validate(value)
+        if {'profile_version','can_proceed','log_types'} <= value.keys():
+            ProfileReport.model_validate(value)
+        if {'source_root','source_file','ok','partial','unparsed','elapsed_ms'} <= value.keys():
+            ParseStats.model_validate(value)
         for child in value.values():
             validate_data_nested(child)
     elif isinstance(value, list):
@@ -128,6 +134,11 @@ def validate_semantics(value):
 def check_examples(doc, operations):
     samples = load(TARGET / 'EXAMPLES.json')
     for case in samples['valid']:
+        if case['part'] == 'data_model':
+            model = next(model for model in DATA_MODELS if model.__name__ == case['schema'])
+            validator({'$ref': '#/components/schemas/' + case['schema']}, doc).validate(case['body'])
+            model.model_validate(case['body'])
+            continue
         operation = operations[case['operation_id']]
         if case['part'] == 'request':
             media = operation['requestBody']['content']['application/json']
