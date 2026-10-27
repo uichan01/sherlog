@@ -44,7 +44,8 @@ def test_health_and_runtime_schema_match_implemented_contract(config):
         assert response.status_code == 200 and response.json() == {'status': 'ok'}
         Draft202012Validator({'$ref': '#/components/schemas/Health', 'components': CONTRACT['components']}).validate(response.json())
         schema = client.get('/api/openapi.json').json()
-        assert set(schema['paths']) == {'/api/health', '/api/settings'}
+        assert set(schema['paths']) == {'/api/health', '/api/settings', '/api/modules/check',
+                                       '/api/modules/path-template', '/api/modules/dates', '/api/modules/files'}
         assert schema['paths']['/api/health']['get']['operationId'] == 'getHealth'
         assert schema['paths']['/api/health']['get']['security'] == [{'LocalSession': []}]
         assert schema['components']['securitySchemes']['LocalSession']['name'] == 'X-Sherlog-Session'

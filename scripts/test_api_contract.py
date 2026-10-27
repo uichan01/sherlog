@@ -100,6 +100,14 @@ class DataApiContractTests(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, 'Runtime settings schema drift: ' + name):
                     check_runtime_routes(changed)
 
+    def test_runtime_catalog_constraints_must_match_published_dtos(self):
+        for name in ('AccessCheck','PathTemplateRequest','PathTemplateResult','PageInfo','DateItem','DateItemPage','LogFilePage'):
+            with self.subTest(schema=name):
+                changed = copy.deepcopy(self.doc)
+                changed['components']['schemas'][name]['additionalProperties'] = True
+                with self.assertRaisesRegex(AssertionError, 'Runtime catalog schema drift: ' + name):
+                    check_runtime_routes(changed)
+
 
 if __name__ == '__main__':
     unittest.main()

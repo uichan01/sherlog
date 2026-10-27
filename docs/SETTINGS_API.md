@@ -38,7 +38,7 @@ If-Match 누락은 **428 IF_MATCH_REQUIRED**, 이전 값·weak·wildcard·여러
 
 별칭 값은 등록된 대표 PM을 직접 가리켜야 한다. 별칭 체인과 다른 대표 PM 이름을 덮어쓰는 별칭을 허용하지 않는다. 마지막 PM 삭제는 **409 RESOURCE_IN_USE**다. 첫 설치에서 계속 빈 설정을 저장하는 것은 허용한다. 승인되지 않은/없는 기본 프로파일은 **409 PROFILE_NOT_APPROVED**, 없거나 PM·프로파일이 다른 기준은 **409 BASELINE_SCOPE_MISMATCH**다. 기준의 레시피·공정 유형과 실제 분석 대상의 일치는 작업 접수 때 추가 검사한다.
 
-RootConfig는 `{날짜}` 한 개가 있는 절대 Windows 로컬/UNC 경로와 source_type, 비어 있지 않은 masking_scope를 받는다. 장치 경로·URI·계정/암호를 넣은 UNC·상위 이동·다른 자리표시자는 거부한다. Linux 개발/CI의 절대 로컬 경로도 지원한다. **설정 저장 시 로그 폴더를 열거나 접근 성공을 판정하지 않는다.** 경로가 바뀌어도 과거 available/checked_at을 재사용할 수 없으며, 해당 키 자체가 Settings에 없다. -68 카탈로그는 현재 설정으로 접근을 새로 확인해야 한다. 원문 UNC 허용과 결과 DB의 로컬 고정 디스크 제한을 구분한다.
+RootConfig는 `{날짜}` 한 개가 있는 절대 Windows 로컬/UNC 경로와 source_type, 비어 있지 않은 masking_scope를 받는다. 장치 경로·URI·계정/암호를 넣은 UNC·상위 이동·다른 자리표시자는 거부한다. Linux 개발/CI의 절대 로컬 경로도 지원한다. **설정 저장 시 로그 폴더를 열거나 접근 성공을 판정하지 않는다.** 경로가 바뀌어도 과거 available/checked_at을 재사용할 수 없으며, 해당 키 자체가 Settings에 없다. [카탈로그 API(-68)](CATALOG_API.md)는 현재 설정으로 접근을 새로 확인한다. 원문 UNC 허용과 결과 DB의 로컬 고정 디스크 제한을 구분한다.
 
 ## 결과 위치와 원자적 파일 저장
 

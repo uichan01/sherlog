@@ -49,6 +49,17 @@ def test_real_process_binds_loopback_authenticates_and_reports_one_ready_frame(t
                                headers={'X-Sherlog-Session': token, 'If-Match': settings.headers['etag']})
             assert saved.status_code == 200 and saved.json()['retention_count'] == 21
             assert saved.headers['etag'] != settings.headers['etag']
+            logs = tmp_path / 'synthetic-logs'
+            (logs / '20261006').mkdir(parents=True)
+            (logs / '20261006' / 'unknown.txt').write_bytes(b'synthetic content')
+            body['modules'] = [{'pm':'Module1','root':{'path_template':str(logs / '{날짜}'),
+                'source_type':'SYNTHETIC','masking_scope':'synthetic'},'default_profile_version':None,'default_baselines':[]}]
+            body['default_pm'] = 'Module1'
+            configured = client.put('/api/settings',json=body,headers={'X-Sherlog-Session':token,'If-Match':saved.headers['etag']})
+            assert configured.status_code == 200
+            listed = client.get('/api/modules/files',params={'pm':'Module1','target_date':'20261006'},headers={'X-Sherlog-Session':token})
+            assert listed.status_code == 200 and listed.json()['total_files'] == 1
+            assert listed.json()['items'][0]['log_type'] is None
         assert lines.empty()
     finally:
         process.terminate()
