@@ -81,6 +81,26 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 - **품질을 확인하고 쓴다:** `parse_status`가 `partial`이면 `unparsed_reason`에 빠진 이유가 있다(예: `process_type_unknown`, `pm_mismatch`, `line_incomplete`). `unparsed` 줄은 `event_type`이 없다. 원문에 없는 값을 추정해 채우지 않는다.
 - **마지막 줄:** 쓰는 중이던 마지막 줄은 `line_incomplete` 사유로 남는다. 다음 분석이 처음부터 읽으므로 버려지지 않는다(설계 4.1).
 
+**회의 결정 D01~D06과 DATA 출력 (10-27, -104)**
+
+[D01~D06 결정](../requirements/DOMAIN_DECISIONS.md)은 DATA 검토 없이 정해졌다. 아래는 DATA 출력과 더미 로그로 확인한 사실과 DATA 입장이다. 멘토 확인이 필요한 것은 -43으로 묻는 중이다.
+
+- **파일을 넘는 연결(D01):** 한 로그 흐름은 같은 PM(`source_root`)·`log_type`이고, `parsing.engine.match_file(log_profile, 파일 이름)`이 주는 이름 그룹 중 `date`·`hour`를 뺀 값(예: `submodule`)이 같은 파일들이다. 흐름 안의 순서는 (`date`, `hour`)다. 이 그룹은 승인 프로파일의 파일 이름 규칙이 정하므로 "승인 프로파일이 정한 연속성"으로 쓸 수 있다.
+  - 시간 파일이 하나 빠졌을 때, 그 시간에 기록이 없었는지 파일을 잃었는지는 로그로 알 수 없다(멘토 답 10-14: 로그 누락은 흔하고, 로그가 없다고 실행되지 않은 것은 아니다). DATA는 빠진 시간을 "공백인지 알 수 없음"으로 둔다.
+- **Run–End 짝 키(D02):** (`pm`, `submodule`, `function`)이다. 층마다 같은 함수 이름을 쓰므로 `submodule`이 꼭 들어간다(멘토 답 10-21). 실행 ID·스레드 ID는 보통 없다(멘토 답 10-14).
+- **같은 함수가 겹친 실행(D02):** 더미 `dummy log/dummy_logs_success/20261006/Submodule10_23.log`(error 세트도 같다)의 1·3행이 FUNCTION28 Run, 6·8행이 End [ABORTED]다.
+  - 각 Run 뒤에 서로 다른 subfunction이 시작되고(2행 subfunction4, 4행 subfunction1), 7행 타임아웃 오류가 subfunction4를 가리킨다. 그래서 8행 End가 첫 Run의 것이다. Run 2번 + End 2번은 겹친 두 실행이고, **나중 Run과 먼저 온 End가 짝**이다.
+  - D02의 "최근 Run에 End를 연결하고 앞 Run은 `duplicate_run`"을 그대로 쓰면, 앞 Run이 중복이 되고 8행 End가 `orphan_end`로 남는다. 실제 ABORTED 실행 하나가 사라진다. `duplicate_run`은 Run이 다시 나왔는데 End가 모자랄 때만 쓴다.
+  - 더미 전체에서 함수 겹침은 이 1건이고, 공정 단위의 중복·누락은 0건이다(success 596쌍, error 585쌍이 모두 짝이 맞음).
+- **공정 Run이 End 전에 다시 찍힐 때(D02, 잠정):** PM은 웨이퍼를 한 장씩 처리한다고 본다(설계 4.1). 그래서 `attrs`의 `lot`·`pj`·`recipe`·`wafer`·`slot`이 모두 같으면 같은 공정이 한 번 더 찍힌 것(중복 신호)으로, 하나라도 다르면 다음 웨이퍼가 시작됐고 앞 공정은 End가 기록되지 않은 것으로 본다. 멘토 확인 중이다.
+  - `attrs.job_time`(`LOT_PJ@` 뒤의 시각)은 더미 생성기에서 그 줄을 쓴 시각(초 단위)이다(`dummy log/log_gen.py` 334행). 같은 실행이 1초 뒤에 다시 찍히면 값이 달라지므로 고유 ID로 쓰지 않는다. `LOT_PJ` 부분은 실행마다 겹친다(`DUMMYLOT001_PJ2` 8번).
+- **10분 기준(D02):** 멘토 답(10-21)은 "Run이 10분 이상 열려 있으면 End 누락 후보로 본다. 열린 Run의 마지막 기록(Run·Step 시작·subfunction 줄) 뒤로 비어 있는 시간으로 재고, 공정 Run 전체 길이에는 쓰지 않는다"였다. D02는 경과시간을 "관측 끝 − Run"으로 정했다. 이대로면 End 없이 Step을 계속 기록하고 있어 마지막 기록이 방금 전인 공정도, Run부터 10분이 지나면 후보가 된다. 어느 쪽으로 할지 BE 2가 정해야 한다.
+- **웨이퍼 값(D03):** 웨이퍼를 가리키는 값이 세 가지다. 공정 Run 줄의 `DUMMYLOT002.A01`(LOT+접미사, `attrs.wafer`)과 그 뒤 숫자(0~24, `attrs.slot`), Submodule 로그의 `wafer id : Wafer20`(`attrs.wafer`)이다.
+  - 더미 생성기(`dummy log/log_gen.py` 223행, 331~341행)는 셋을 서로 무관한 난수로 만든다. `wafer id`는 한 공정 안에서도 1초 사이에 여러 번 바뀐다.
+  - 기본 프로파일은 두 값을 모두 `attrs.wafer`로 뽑는다(-50). [조회 규칙](QUERY_RULES.md) 4번은 같은 키의 값이 다르면 `conflict`다. 그래서 Submodule의 `wafer id` 줄까지 공정 근거로 쓰면 D03에서 웨이퍼가 미연결이 된다. **멘토 답을 받기 전까지 공정의 웨이퍼 근거는 공정 Run 줄의 `lot`·`wafer`·`slot`만 쓴다.**
+  - POST 줄에 LOT·웨이퍼가 남는지도 확인 중이다. 생성기는 PROC와 같은 LOT·웨이퍼로 가정했다(-45).
+- **`source_module`(D05, P2):** P2 설계 참고본의 `source_module`은 DATA의 `submodule`(+`pm`)이다. 새 필드는 없다. Run·End 줄은 줄의 `[Submodule10]`에서, 모듈 이름이 없는 줄(`subfunction1 Start.`, `ERROR : …`)은 승인 프로파일의 파일 이름 규칙(`Submodule10_23.log`)에서 채운다. 둘 다 DATA 원형이다. [P2 연동 결정](../requirements/P2_INTEGRATION_DECISIONS.md) 4장의 "파일 이름으로 확정하지 않는다"는 LLM이 낸 모듈 문자열과 실험용 파일 이름 규칙에 대한 말이다.
+
 ## 4. AI(정의찬) — LLM 프로파일
 
 **역할:** LLM에 넘길 샘플을 만들고 가명으로 바꾸는 데까지가 DATA다. 그 뒤의 프롬프트·호출·보완 루프는 AI가 맡는다(설계 1장, 8장).
