@@ -118,9 +118,17 @@ def check_runtime_routes(doc):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime settings schema drift: ' + name
     for name in ('AccessCheck', 'PathTemplateRequest', 'PathTemplateResult', 'PageInfo', 'DateItem', 'DateItemPage', 'LogFilePage'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime catalog schema drift: ' + name
-    for name in ('Selection','ProfileSummary','ProfileSummaryPage','ProfileRecord','ProfileValidation','ProfileValidationRequest','ProfileDraftWrite','ProfileCreate'):
+    for name in ('Selection','ProfileSummary','ProfileSummaryPage','ProfileRecord','ProfileValidation','ProfileValidationRequest','ProfileDraftWrite','ProfileCreate','SampleFile','SampleSelection','ProfileProposalRequest'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime profile schema drift: ' + name
-    for path, method, code in (('/profiles','post','201'),('/profiles/detail','get','200'),('/profiles/draft','put','200'),('/profiles/validate','post','200'),('/profiles/approve','post','200')):
+    for name in ('BaselineChoice','JobCreate','JobProgress','JobFile','JobFilePage'):
+        assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime job schema drift: ' + name
+    for path,method,code in (('/jobs','post','202'),('/jobs/{job_id}','get','200'),('/jobs/{job_id}/cancel','post','202'),('/jobs/{job_id}/files','get','200')):
+        actual=runtime['paths']['/api'+path][method]['responses'][code]
+        expected=doc['paths'][path][method]['responses'][code]
+        assert actual['content']['application/json']['schema']==expected['content']['application/json']['schema'], 'Runtime job response drift'
+        if code=='202' and path=='/jobs':
+            assert actual['headers']==expected['headers'], 'Runtime job Location drift'
+    for path, method, code in (('/profiles','post','201'),('/profiles/detail','get','200'),('/profiles/draft','put','200'),('/profiles/validate','post','200'),('/profiles/approve','post','200'),('/profiles/proposals','post','201')):
         actual = runtime['paths']['/api'+path][method]
         expected = doc['paths'][path][method]
         assert actual['responses'][code]['headers'] == expected['responses'][code]['headers'], 'Runtime profile response headers drift: '+path
@@ -151,6 +159,9 @@ def validate_semantics(value):
         return
     if not isinstance(value,dict):
         return
+    if {'name','version','samples'} <= value.keys() and isinstance(value['samples'],dict) and 'files' in value['samples']:
+        from api.proposal_models import ProfileProposalRequest
+        ProfileProposalRequest.model_validate(value)
     if value.get('mode')=='manual' and {'lower','upper'}<=value.keys():
         assert value['lower']<value['upper'], 'manual lower must be less than upper'
     if {'profile_version','pm','recipe','process_type','samples','items'}<=value.keys():

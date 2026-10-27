@@ -85,6 +85,8 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 
 **역할:** LLM에 넘길 샘플을 만들고 가명으로 바꾸는 데까지가 DATA다. 그 뒤의 프롬프트·호출·보완 루프는 AI가 맡는다(설계 1장, 8장).
 
+**BE 제안 연결(-70):** [제안 API와 제공자 주입 계약](../PROFILE_PROPOSALS_API.md)을 추가했다. 등록 루트/날짜의 사용자 지정 세 종류를 DATA select_sample로 고르고, 종류별 가명 처리 샘플→제공자→DATA 후보/200행 검증→새 draft 저장으로 연결한다. 실제 AI 생성기는 아직 없으며 기본 runtime은 503이다. 테스트용 제공자의 계약 검사는 실제 AI 호출·품질 검증과 구분한다. DATA 추정 토큰은 표본 선택에만 사용하고 전체 프롬프트의 정확한 계산은 AI 제공자의 토크나이저를 요구한다.
+
 **입력 — 샘플** (`parsing.sampling.select_sample(files, log_type)` → `LogSample`)
 - 로그 종류 하나에 한 번 부른다. `files`는 `(source_file, 경로)` 목록이다.
 - 토큰 한도: 사내 vLLM 30,000 = 출력 8,000 + 프롬프트 4,000 + 샘플 18,000(`SAMPLE_TOKENS`). 프롬프트를 정하면 출력·프롬프트 몫을 다시 맞춘다. 토크나이저가 있으면 `count_tokens`로 바꿔 넘긴다.

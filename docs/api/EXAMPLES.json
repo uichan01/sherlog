@@ -2193,6 +2193,137 @@
           "details": []
         }
       }
+    },
+    {
+      "name": "proposal-user-labeled-three-kinds",
+      "operation_id": "proposeProfile",
+      "part": "request",
+      "body": {
+        "name": "synthetic-ai-proposal",
+        "version": 1,
+        "samples": {
+          "pm": "Module1",
+          "target_date": "20261006",
+          "files": [
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/sequence.log",
+              "log_type": "sequence"
+            },
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/submodule.log",
+              "log_type": "submodule"
+            },
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/alarm.log",
+              "log_type": "alarm"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "proposal-ai_unavailable",
+      "operation_id": "proposeProfile",
+      "part": "response",
+      "status": "503",
+      "body": {
+        "error": {
+          "code": "AI_UNAVAILABLE",
+          "message": "프로파일 제안 조건을 확인하세요.",
+          "request_id": "synthetic-proposal-request",
+          "retryable": false,
+          "details": []
+        }
+      }
+    },
+    {
+      "name": "proposal-ai_timeout",
+      "operation_id": "proposeProfile",
+      "part": "response",
+      "status": "504",
+      "body": {
+        "error": {
+          "code": "AI_TIMEOUT",
+          "message": "프로파일 제안 조건을 확인하세요.",
+          "request_id": "synthetic-proposal-request",
+          "retryable": true,
+          "details": []
+        }
+      }
+    },
+    {
+      "name": "proposal-token_budget_exceeded",
+      "operation_id": "proposeProfile",
+      "part": "response",
+      "status": "422",
+      "body": {
+        "error": {
+          "code": "TOKEN_BUDGET_EXCEEDED",
+          "message": "프로파일 제안 조건을 확인하세요.",
+          "request_id": "synthetic-proposal-request",
+          "retryable": false,
+          "details": []
+        }
+      }
+    },
+    {
+      "name": "proposal-source_changed",
+      "operation_id": "proposeProfile",
+      "part": "response",
+      "status": "409",
+      "body": {
+        "error": {
+          "code": "SOURCE_CHANGED",
+          "message": "프로파일 제안 조건을 확인하세요.",
+          "request_id": "synthetic-proposal-request",
+          "retryable": false,
+          "details": []
+        }
+      }
+    },
+    {
+      "name": "job-admission-job_in_progress",
+      "operation_id": "createJob",
+      "part": "response",
+      "status": "409",
+      "body": {
+        "error": {
+          "code": "JOB_IN_PROGRESS",
+          "message": "활성 작업을 확인하세요.",
+          "request_id": "synthetic-job-request",
+          "retryable": false,
+          "details": []
+        }
+      }
+    },
+    {
+      "name": "job-admission-busy",
+      "operation_id": "createJob",
+      "part": "response",
+      "status": "503",
+      "body": {
+        "error": {
+          "code": "BUSY",
+          "message": "활성 작업을 확인하세요.",
+          "request_id": "synthetic-job-request",
+          "retryable": true,
+          "details": []
+        }
+      }
+    },
+    {
+      "name": "index-job-no-comparison",
+      "operation_id": "createJob",
+      "part": "request",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "synthetic-v1",
+        "mode": "process_index"
+      }
     }
   ],
   "invalid": [
@@ -3478,6 +3609,199 @@
         },
         "allow_alarm_unavailable": false,
         "max_lines": 0
+      }
+    },
+    {
+      "name": "proposal-string-version",
+      "kind": "schema",
+      "schema": "ProfileProposalRequest",
+      "body": {
+        "name": "synthetic-ai-proposal",
+        "version": "1",
+        "samples": {
+          "pm": "Module1",
+          "target_date": "20261006",
+          "files": [
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/sequence.log",
+              "log_type": "sequence"
+            },
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/submodule.log",
+              "log_type": "submodule"
+            },
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/alarm.log",
+              "log_type": "alarm"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "proposal-extra-key",
+      "kind": "schema",
+      "schema": "ProfileProposalRequest",
+      "body": {
+        "name": "synthetic-ai-proposal",
+        "version": 1,
+        "samples": {
+          "pm": "Module1",
+          "target_date": "20261006",
+          "files": [
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/sequence.log",
+              "log_type": "sequence"
+            },
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/submodule.log",
+              "log_type": "submodule"
+            },
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/alarm.log",
+              "log_type": "alarm"
+            }
+          ]
+        },
+        "api_key": "synthetic-not-a-key"
+      }
+    },
+    {
+      "name": "proposal-oversize-instructions",
+      "kind": "schema",
+      "schema": "ProfileProposalRequest",
+      "body": {
+        "name": "synthetic-ai-proposal",
+        "version": 1,
+        "samples": {
+          "pm": "Module1",
+          "target_date": "20261006",
+          "files": [
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/sequence.log",
+              "log_type": "sequence"
+            },
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/submodule.log",
+              "log_type": "submodule"
+            },
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/alarm.log",
+              "log_type": "alarm"
+            }
+          ]
+        },
+        "instructions": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    {
+      "name": "proposal-missing-kind",
+      "kind": "semantic",
+      "schema": "ProfileProposalRequest",
+      "body": {
+        "name": "synthetic-ai-proposal",
+        "version": 1,
+        "samples": {
+          "pm": "Module1",
+          "target_date": "20261006",
+          "files": [
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/sequence.log",
+              "log_type": "sequence"
+            },
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/submodule.log",
+              "log_type": "submodule"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "proposal-duplicate-file",
+      "kind": "semantic",
+      "schema": "ProfileProposalRequest",
+      "body": {
+        "name": "synthetic-ai-proposal",
+        "version": 1,
+        "samples": {
+          "pm": "Module1",
+          "target_date": "20261006",
+          "files": [
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/sequence.log",
+              "log_type": "sequence"
+            },
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/submodule.log",
+              "log_type": "submodule"
+            },
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/alarm.log",
+              "log_type": "alarm"
+            },
+            {
+              "source_root": "Module1",
+              "source_file": "20261006/sequence.log",
+              "log_type": "sequence"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "job-index-alarm",
+      "kind": "schema",
+      "schema": "JobCreate",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "synthetic-v1",
+        "mode": "process_index",
+        "allow_alarm_unavailable": true
+      }
+    },
+    {
+      "name": "job-index-baseline",
+      "kind": "schema",
+      "schema": "JobCreate",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "synthetic-v1",
+        "mode": "process_index",
+        "baselines": [
+          {
+            "recipe": "R",
+            "process_type": "PROC",
+            "baseline_id": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "job-bad-mode",
+      "kind": "schema",
+      "schema": "JobCreate",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "synthetic-v1",
+        "mode": "streaming"
       }
     }
   ]

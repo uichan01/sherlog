@@ -15,15 +15,20 @@ from storage import StorageError
 from api.settings_routes import router as settings_router
 from api.catalog_routes import router as catalog_router
 from api.profile_routes import router as profile_router
+from api.proposal_provider import ProposalProvider
+from api.job_routes import router as job_router
 
 SESSION_HEADER = APIKeyHeader(name='X-Sherlog-Session', scheme_name='LocalSession', auto_error=False)
 
 
-def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory | None = None) -> FastAPI:
+def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory | None = None,
+               proposal_provider: ProposalProvider | None = None, job_executor=None) -> FastAPI:
+    if runtime_factory is not None and (proposal_provider is not None or job_executor is not None):
+        raise ValueError('Configure the provider in the custom runtime factory.')
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         try:
-            factory = runtime_factory or (lambda: open_runtime(config))
+            factory = runtime_factory or (lambda: open_runtime(config,proposal_provider=proposal_provider,job_executor=job_executor))
             async with factory() as runtime:
                 app.state.runtime = runtime
                 yield
@@ -63,4 +68,5 @@ def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory | None = 
     app.include_router(settings_router)
     app.include_router(catalog_router)
     app.include_router(profile_router)
+    app.include_router(job_router)
     return app

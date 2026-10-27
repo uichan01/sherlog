@@ -1,0 +1,331 @@
+"""BE contract tests only: StubProvider is not a production AI implementation."""
+import asyncio
+import copy
+import json
+from pathlib import Path
+import secrets
+import threading
+
+from fastapi.testclient import TestClient
+import pytest
+
+from api import create_app,LocalConfig
+from api.catalog_routes import connected
+from api.errors import ApiError
+from api.proposal_models import ProfileProposalRequest
+from api.proposal_provider import ProposalOutput,ProviderUsage
+from api.settings_models import Settings
+from parsing.profile import ParsingProfile
+from test_profiles_api import running,profile,error
+
+
+class StubProvider:
+    def __init__(self):
+        self.requests=[]
+        self.count=1000
+        self.failure=None
+        self.mutate=None
+        self.usage=ProviderUsage(input_tokens=1000,output_tokens=120)
+
+    async def count_input_tokens(self,request):
+        return self.count
+
+    async def generate(self,request,*,max_output_tokens):
+        assert max_output_tokens==8000
+        self.requests.append(request)
+        if self.failure is not None:raise self.failure
+        value=profile(request.name,request.version)
+        value['source']='llm'
+        value['log_types']=[kind for kind in value['log_types'] if kind['log_type']==request.sample.log_type]
+        if self.mutate:self.mutate(value)
+        return ProposalOutput(profile_json=json.dumps(value),model='stub-for-tests',prompt_version='test-only-v1',
+                              reasons=['Synthetic contract response'],usage=self.usage)
+
+
+@pytest.fixture
+def prepared(running):
+    client,runtime,day=running
+    settings,tag=runtime.settings.get();settings.defaults.ai_enabled=True;runtime.settings.replace(settings,tag)
+    provider=StubProvider();runtime.proposals.provider=provider
+    return client,runtime,day,provider
+
+
+def body(name='candidate',version=1):
+    return {'name':name,'version':version,'samples':{'pm':'PM6','target_date':'20261006',
+        'files':[{'source_root':'Module1','source_file':'20261006/'+kind+'.log','log_type':kind}
+                 for kind in ('sequence','submodule','alarm')]}}
+
+
+def post(client,value=None):
+    return client.post('/api/profiles/proposals',json=body() if value is None else value)
+
+
+def count(runtime):
+    with runtime.database.reader() as reader:
+        assert reader.scalar('SELECT count(*) FROM analysis_job')==0
+        return reader.scalar('SELECT count(*) FROM parsing_profile')
+
+
+def test_selected_samples_generate_one_new_unapproved_draft_with_real_usage_metadata(prepared):
+    client,runtime,day,provider=prepared
+    result=post(client)
+    assert result.status_code==201,result.text
+    record=result.json();assert record['profile_version']=='candidate-v1'
+    assert record['profile']['status']=='draft' and record['profile']['source']=='llm'
+    assert record['validation'] is None and count(runtime)==1
+    assert client.get(result.headers['location']).headers['etag']==result.headers['etag']
+    assert result.headers['cache-control']=='no-store'
+    assert [r.sample.log_type for r in provider.requests]==['sequence','submodule','alarm']
+    generation=record['generation'];assert generation['usage']['sequence']=={'input_tokens':1000,'output_tokens':120}
+    assert generation['policy']['context_tokens']==30000 and generation['policy']['validation_max_lines']==200
+    assert generation['sample_refs'][0]['source_root']=='Module1'
+    assert all(ref['line_no']==1 for ref in generation['sample_refs'])
+    assert generation['samples']['sequence']['validation']['total']==1
+    assert 'OK V1' not in json.dumps(generation)
+    assert str(day) not in json.dumps([r.model_dump(mode='json') for r in provider.requests])
+    assert json.loads(runtime.profiles.repository.get('candidate-v1')['validation_json'])=={}
+
+
+def test_default_runtime_does_not_generate_fake_candidates_and_honors_ai_setting(prepared):
+    client,runtime,_,provider=prepared;runtime.proposals.provider=None
+    error(post(client),503,'AI_UNAVAILABLE');assert count(runtime)==0
+    runtime.proposals.provider=provider
+    settings,tag=runtime.settings.get();settings.defaults.ai_enabled=False;runtime.settings.replace(settings,tag)
+    error(post(client),503,'AI_DISABLED');assert not provider.requests and count(runtime)==0
+
+
+def test_provider_is_injected_at_app_construction(tmp_path):
+    config=LocalConfig(session_token=secrets.token_urlsafe(32),result_directory=tmp_path)
+    provider=StubProvider()
+    with TestClient(create_app(config,proposal_provider=provider)) as client:
+        assert client.app.state.runtime.proposals.provider is provider
+
+
+@pytest.mark.parametrize('change',['missing-kind','duplicate','other-root','absolute','parent','backslash','other-date',
+    'date','unknown','version-string','version-bool','extra','too-many','instructions'])
+def test_invalid_or_foreign_selections_never_reach_provider(prepared,change):
+    client,runtime,_,provider=prepared;value=body()
+    files=value['samples']['files']
+    if change=='missing-kind':files.pop()
+    elif change=='duplicate':files.append(copy.deepcopy(files[0]))
+    elif change=='other-root':files[0]['source_root']='OTHER_PM'
+    elif change=='absolute':files[0]['source_file']='C:/PRIVATE_MARKER/secret.log'
+    elif change=='parent':files[0]['source_file']='20261006/../PRIVATE_MARKER'
+    elif change=='backslash':files[0]['source_file']='20261006\\PRIVATE_MARKER'
+    elif change=='other-date':files[0]['source_file']='20261007/sequence.log'
+    elif change=='date':value['samples']['target_date']='20260229'
+    elif change=='unknown':value['samples']['pm']='missing'
+    elif change=='version-string':value['version']='1'
+    elif change=='version-bool':value['version']=True
+    elif change=='extra':value['api_key']='PRIVATE_MARKER'
+    elif change=='too-many':files.extend([copy.deepcopy(files[0])]*20)
+    elif change=='instructions':value['instructions']='x'*2001
+    response=post(client,value)
+    assert response.status_code==(404 if change in ('other-date','unknown') else 422),response.text
+    assert 'PRIVATE_MARKER' not in response.text and count(runtime)==0 and not provider.requests
+
+
+@pytest.mark.parametrize('failure',[RuntimeError('PRIVATE_MARKER'),ApiError(503,'PRIVATE_MARKER','PRIVATE_MARKER'),TimeoutError('PRIVATE_MARKER')])
+def test_provider_failure_is_safe_and_creates_no_job_or_profile(prepared,failure):
+    client,runtime,_,provider=prepared;provider.failure=failure
+    error(post(client),504 if isinstance(failure,TimeoutError) else 503,'AI_TIMEOUT' if isinstance(failure,TimeoutError) else 'AI_UNAVAILABLE')
+    assert count(runtime)==0
+
+
+@pytest.mark.parametrize('counted',[22001,None,True,-1])
+def test_exact_complete_input_plus_reserved_output_is_enforced(prepared,counted):
+    client,runtime,_,provider=prepared;provider.count=counted
+    error(post(client),422 if counted==22001 else 503,'TOKEN_BUDGET_EXCEEDED' if counted==22001 else 'AI_UNAVAILABLE')
+    assert not provider.requests and count(runtime)==0
+
+
+@pytest.mark.parametrize('change',['status','source','name','version','kind','regex','filename','parse','extra','json','usage'])
+def test_bad_candidate_is_not_stored(prepared,change,monkeypatch):
+    client,runtime,_,provider=prepared
+    def mutate(value):
+        if change=='status':value['status']='approved'
+        elif change=='source':value['source']='manual'
+        elif change=='name':value['name']='other'
+        elif change=='version':value['version']=2
+        elif change=='kind':value['log_types'][0]['log_type']='other'
+        elif change=='regex':value['log_types'][0]['rules'][0]['regex']='('
+        elif change=='filename':value['log_types'][0]['file_patterns']=['^never-match$']
+        elif change=='parse':value['log_types'][0]['rules'][0]['regex']='^never-match$'
+        elif change=='extra':value['raw_prompt']='PRIVATE_MARKER'
+    provider.mutate=mutate
+    if change=='json':
+        async def invalid(*_,**__):return {'profile_json':'PRIVATE_MARKER','model':'stub','prompt_version':'v1','reasons':[]}
+        monkeypatch.setattr(provider,'generate',invalid)
+    if change=='usage':provider.usage=ProviderUsage(input_tokens=22000,output_tokens=8001)
+    error(post(client),422,'UNSUPPORTED_PROFILE');assert count(runtime)==0
+
+
+def test_missing_usage_is_null_and_not_replaced_with_sample_estimates(prepared):
+    client,runtime,_,provider=prepared;provider.usage=None
+    result=post(client);assert result.status_code==201,result.text
+    assert result.json()['generation']['usage']==dict.fromkeys(('sequence','submodule','alarm'))
+
+
+def test_existing_version_is_not_overwritten_or_sent_to_provider(prepared):
+    client,runtime,_,provider=prepared
+    client.post('/api/profiles',json={'profile':profile('candidate')})
+    before=runtime.profiles.repository.get('candidate-v1')
+    error(post(client),409,'RESOURCE_IN_USE')
+    assert runtime.profiles.repository.get('candidate-v1')==before and not provider.requests
+
+
+@pytest.mark.parametrize('change',['append','settings','competing-create'])
+def test_inputs_changed_during_generation_cannot_publish_stale_or_overwrite_a_winner(prepared,monkeypatch,change):
+    client,runtime,day,provider=prepared;original=provider.generate
+    async def race(request,**kwargs):
+        result=await original(request,**kwargs)
+        if len(provider.requests)==1:
+            if change=='append':
+                with (day/'sequence.log').open('a',encoding='utf-8') as stream:stream.write('changed\n')
+            elif change=='settings':
+                settings,tag=runtime.settings.get();settings.retention_count+=1;runtime.settings.replace(settings,tag)
+            else:await runtime.profiles.repository.create(ParsingProfile.model_validate(profile('candidate')))
+        return result
+    monkeypatch.setattr(provider,'generate',race)
+    error(post(client),409,'RESOURCE_IN_USE' if change=='competing-create' else 'SOURCE_CHANGED')
+    assert count(runtime)==(1 if change=='competing-create' else 0)
+    if change=='competing-create':assert runtime.profiles.repository.get('candidate-v1')['generation_json']=='{}'
+
+
+def test_sampler_masks_known_lot_and_wafer_values_before_provider(prepared):
+    client,_,day,provider=prepared
+    private='LOT_PRIVATE_123';wafer='WAFER_SECRET_456'
+    (day/'sequence.log').write_text(f'[2026-10-06 18:00:00] Run PROCESS [(@RMS@)]{private}_PJ7@PROC\n[2026-10-06 18:00:01] wafer id : {wafer}\n',encoding='utf-8')
+    # The stub cannot parse this SEMES-shaped sample: the request must fail, but
+    # its already sampled provider inputs still demonstrate the DATA boundary.
+    assert post(client).status_code==422
+    serialized=json.dumps([r.model_dump(mode='json') for r in provider.requests])
+    assert private not in serialized and wafer not in serialized
+    assert provider.requests[0].sample.block or provider.requests[0].sample.lines
+
+
+@pytest.mark.parametrize('size',['file','line'])
+def test_sampling_budget_rejects_oversize_files_and_lines_without_provider(prepared,size):
+    client,runtime,day,provider=prepared
+    (day/'sequence.log').write_bytes(b'x'*(4*1024*1024+1 if size=='file' else 128*1024+1))
+    error(post(client),503,'QUERY_BUDGET_EXCEEDED');assert not provider.requests and count(runtime)==0
+
+
+def test_query_body_and_session_boundaries(prepared):
+    client,runtime,_,provider=prepared
+    error(client.post('/api/profiles/proposals?profile_version=PRIVATE_MARKER',json=body()),422,'VALIDATION_ERROR')
+    error(client.post('/api/profiles/proposals',json=body(),headers={'X-Sherlog-Session':'bad'}),401,'SESSION_REQUIRED')
+    assert not provider.requests and count(runtime)==0
+
+
+def test_dedicated_alarm_root_is_used_and_original_profile_id_is_kept(prepared):
+    client,runtime,day,_=prepared
+    alarm=day.parent.parent/'alarm'/'20261006';alarm.mkdir(parents=True)
+    (alarm/'alarm.log').write_bytes((day/'alarm.log').read_bytes())
+    settings,tag=runtime.settings.get()
+    settings.alarm_root=settings.modules[0].root.model_copy(update={'path_template':str(alarm.parent/'{날짜}')})
+    runtime.settings.replace(settings,tag)
+    value=body('한글/AI:후보',3);value['samples']['files'][-1]['source_root']='alarm'
+    result=post(client,value)
+    assert result.status_code==201,result.text
+    assert result.json()['profile_version']=='한글/AI:후보-v3'
+    assert client.get(result.headers['location']).status_code==200
+    assert any(ref['source_root']=='alarm' for ref in result.json()['generation']['sample_refs'])
+
+
+def test_empty_required_sample_never_reaches_provider(prepared):
+    client,runtime,day,provider=prepared;(day/'submodule.log').write_bytes(b'')
+    error(post(client),422,'UNSUPPORTED_PROFILE');assert count(runtime)==0 and not provider.requests
+
+
+def test_changed_file_between_selection_and_sampling_is_discarded(prepared,monkeypatch):
+    client,runtime,day,provider=prepared;original=runtime.proposals.sampler.run
+    async def change(payload,**kwargs):
+        with (day/'sequence.log').open('a',encoding='utf-8') as stream:stream.write('changed\n')
+        return await original(payload,**kwargs)
+    monkeypatch.setattr(runtime.proposals.sampler,'run',change)
+    error(post(client),409,'SOURCE_CHANGED');assert count(runtime)==0 and not provider.requests
+
+
+def test_sampling_timeout_reaps_process_and_keeps_database_unchanged(prepared):
+    client,runtime,_,provider=prepared;runtime.proposals.sampler.timeout=.001
+    error(post(client),503,'QUERY_BUDGET_EXCEEDED')
+    assert not runtime.proposals.sampler.children and not provider.requests and count(runtime)==0
+
+
+def test_cancelled_provider_task_is_a_safe_upstream_failure(prepared,monkeypatch):
+    client,runtime,_,provider=prepared
+    async def cancel(*_,**__):raise asyncio.CancelledError()
+    monkeypatch.setattr(provider,'generate',cancel)
+    error(post(client),503,'AI_UNAVAILABLE');assert count(runtime)==0
+
+
+def test_failure_after_insert_rolls_back_profile_and_generation_together(prepared,monkeypatch):
+    client,runtime,_,_=prepared;original=runtime.profiles.repository.insert
+    def fail(*args):
+        original(*args)
+        raise ApiError(503,'BUSY','저장 실패 주입')
+    monkeypatch.setattr(runtime.profiles.repository,'insert',fail)
+    error(post(client),503,'BUSY');assert count(runtime)==0
+
+
+def test_timeout_fences_a_provider_which_returns_late_and_keeps_slot_busy_until_cleanup(prepared,monkeypatch):
+    _,runtime,_,provider=prepared
+    async def scenario():
+        entered=asyncio.Event();release=asyncio.Event();original=provider.generate
+        async def late(request,**kwargs):
+            entered.set()
+            try:await asyncio.Event().wait()
+            except asyncio.CancelledError:await release.wait()
+            return await original(request,**kwargs)
+        monkeypatch.setattr(provider,'generate',late)
+        runtime.proposals.timeout_s=3
+        operation=asyncio.create_task(runtime.proposals.propose(ProfileProposalRequest.model_validate(body())))
+        await asyncio.wait_for(entered.wait(),10)
+        with pytest.raises(ApiError) as failed:await operation
+        assert failed.value.code=='AI_TIMEOUT' and count(runtime)==0
+        with pytest.raises(ApiError) as busy:await runtime.proposals.propose(ProfileProposalRequest.model_validate(body('new')))
+        assert busy.value.code=='BUSY'
+        pending=tuple(runtime.proposals.provider_tasks);release.set();await asyncio.gather(*pending)
+        await asyncio.sleep(0)
+        assert count(runtime)==0 and not runtime.proposals.provider_tasks
+    asyncio.run(scenario())
+
+
+def test_disconnect_and_shutdown_cancel_proposal_without_creating_rows(prepared,monkeypatch):
+    _,runtime,_,provider=prepared
+    async def scenario():
+        entered=asyncio.Event();stopped=asyncio.Event()
+        async def pending(*_,**__):
+            entered.set()
+            try:await asyncio.Event().wait()
+            finally:stopped.set()
+        monkeypatch.setattr(provider,'generate',pending)
+        class Disconnected:
+            async def is_disconnected(self):return entered.is_set()
+        with pytest.raises(ApiError) as failed:
+            await connected(Disconnected(),runtime.proposals.propose(ProfileProposalRequest.model_validate(body())))
+        assert failed.value.code=='REQUEST_CANCELLED'
+        await asyncio.wait_for(stopped.wait(),2)
+        await runtime.proposals.close()
+        assert not runtime.proposals.provider_tasks and not runtime.proposals.sampler.children and count(runtime)==0
+    asyncio.run(scenario())
+
+
+def test_shutdown_waits_for_async_provider_cleanup_without_double_cancellation(prepared,monkeypatch):
+    _,runtime,_,provider=prepared
+    async def scenario():
+        entered=asyncio.Event();stopped=asyncio.Event()
+        async def pending(*_,**__):
+            entered.set()
+            try:await asyncio.Event().wait()
+            finally:
+                await asyncio.sleep(.02)
+                stopped.set()
+        monkeypatch.setattr(provider,'generate',pending)
+        task=asyncio.create_task(runtime.proposals.propose(ProfileProposalRequest.model_validate(body())))
+        await asyncio.wait_for(entered.wait(),10)
+        await runtime.proposals.close()
+        assert task.cancelled() and stopped.is_set() and count(runtime)==0
+        assert not runtime.proposals.provider_tasks and not runtime.proposals.sampler.children
+    asyncio.run(scenario())

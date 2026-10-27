@@ -137,13 +137,13 @@ profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인�
 
 `POST /api/profiles/proposals`
 
-구현: planned · 단계: P0 · 담당: BE 1 + DATA + AI · 화면: SC-02a · 요구사항: FR-05
+구현: implemented · 단계: P0 · 담당: BE 1 + DATA + AI · 화면: SC-02a · 요구사항: FR-05
 
-사용자 명시 요청. Sequence/Submodule/Alarm 샘플 각각 1개 이상 검사. DATA sampling→사내 AI→DATA 검증 후 draft 새 버전 저장. 제한된 동기 호출, 120초 타임아웃이면 504. 실패한 후보를 승인으로 저장하지 않는다. 재제안도 새 version.
+사용자 명시 요청. 등록 루트·날짜의 Sequence/Submodule/Alarm 참조 각각 1개 이상 검사. 제한된 DATA sampling→주입형 AI adapter→파일 분류/200행 표본 검증 후 새 draft만 저장. 전체 준비 예산 120초, 초과 504. AI 생성기는 아직 미제공이며 기본 runtime은 503 AI_UNAVAILABLE. 테스트용 provider를 실제 생성 완료 근거로 사용하지 않는다. 재제안은 새 version.
 
 요청 JSON: `ProfileProposalRequest` (아래 DTO 필드표 참조).
 
-성공: `201` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `503`, `504`.
+성공: `201` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `503`, `504`, `404`.
 
 ## `getProfile` — 프로파일 상세
 
@@ -232,13 +232,13 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 
 `POST /api/jobs`
 
-구현: planned · 단계: P0 · 담당: BE 1 + DATA + BE 2 · 화면: SC-01, SC-03b, SC-04 · 요구사항: FR-02, FR-06, FR-19
+구현: implemented · 단계: P0 · 담당: BE 1 + DATA + BE 2 · 화면: SC-01, SC-03b, SC-04 · 요구사항: FR-02, FR-06, FR-19
 
-approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id 생성. mode별 독립 작업. 이전 실행 복사·동일 작업 재읽기·AI 자동 호출 없음. 정상 기준이 불일치하면 조용히 생략하지 않고 409.
+approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id 생성. mode별 독립 작업. 이전 실행 복사·동일 작업 재읽기·AI 자동 호출 없음. 정상 기준이 불일치하면 조용히 생략하지 않고 409. -71은 생명주기 기반이며 실제 실행기(-84) 미연결 시 queued/awaiting_executor로 대기하고 자동 완료하지 않는다.
 
 요청 JSON: `JobCreate` (아래 DTO 필드표 참조).
 
-성공: `202` JobProgress. 오류: `401`, `403`, `422`, `500`, `409`, `503`.
+성공: `202` JobProgress. 오류: `401`, `403`, `422`, `500`, `409`, `503`, `404`.
 
 요청 예시:
 
@@ -257,7 +257,7 @@ approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id �
 
 `GET /api/jobs/{job_id}`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-00, SC-01, SC-04, SC-05, SC-08 · 요구사항: FR-02, FR-10, FR-11, FR-19, FR-20
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-00, SC-01, SC-04, SC-05, SC-08 · 요구사항: FR-02, FR-10, FR-11, FR-19, FR-20
 
 analysis_job와 log_file 메타데이터만 조회. parsed_event 집계·파일 재읽기·AI 호출 없음. 최소 1초 간격, terminal에서 폴링 종료. 무거운 결과는 /summary를 화면 진입 때 조회.
 
@@ -265,7 +265,7 @@ analysis_job와 log_file 메타데이터만 조회. parsed_event 집계·파일 
 | --- | --- | --- | --- | --- |
 | path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
 
-성공: `200` JobProgress. 오류: `401`, `403`, `422`, `500`, `404`.
+성공: `200` JobProgress. 오류: `401`, `403`, `422`, `500`, `404`, `409`, `503`.
 
 ## `deleteJob` — 분석 이력 삭제
 
@@ -285,7 +285,7 @@ terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409
 
 `POST /api/jobs/{job_id}/cancel`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-04 · 요구사항: FR-19
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-04 · 요구사항: FR-19
 
 안전한 배치 경계에서 종료 후 cancelled·finished_at 저장. 응답 status가 아직 실행 중이면 1초 폴링. terminal이면 200으로 현 상태 반환. 취소 요청으로 완료 결과를 되돌리지 않음.
 
@@ -293,13 +293,13 @@ terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409
 | --- | --- | --- | --- | --- |
 | path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
 
-성공: `202` JobProgress, `200` JobProgress. 오류: `401`, `403`, `422`, `500`, `404`.
+성공: `202` JobProgress, `200` JobProgress. 오류: `401`, `403`, `422`, `500`, `404`, `409`, `503`.
 
 ## `listJobFiles` — 파일 처리 상태·통계
 
 `GET /api/jobs/{job_id}/files`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-04 · 요구사항: FR-06, FR-19
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-04 · 요구사항: FR-06, FR-19
 
 DATA stats 이름 유지. read_offset/line_count는 보존값이고 재개 커서가 아님. 루트 열거 실패는 Job.issues도 확인.
 
@@ -309,7 +309,7 @@ DATA stats 이름 유지. read_offset/line_count는 보존값이고 재개 커�
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
 | query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
 
-성공: `200` JobFilePage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`.
+성공: `200` JobFilePage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`, `503`.
 
 ## `listExecutions` — 공정·웨이퍼 실행 목록
 
@@ -931,7 +931,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
-| `files` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `files` | SampleFile[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `ProfileCreate`
 
@@ -952,7 +952,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `name` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `samples` | SampleSelection | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `instructions` | string | 아니오 | 재제안 보완 요청. 원문 전체나 키를 받지 않음. |
+| `instructions` | string | 아니오 | 재제안 보완 요청. 원문 전체나 키를 받지 않음. 기본값: "" |
 
 ### `ProfileRecord`
 
@@ -1626,3 +1626,11 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `text` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `evidence_refs` | EvidenceRef[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `SampleFile`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `log_type` | string | 예 |  값: sequence, submodule, alarm |

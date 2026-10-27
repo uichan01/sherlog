@@ -9,7 +9,7 @@ from api.profile_models import ProfileRecord, ProfileValidation
 from parsing.profile import ParsingProfile
 from storage import encode_json
 
-PUBLIC_GENERATION = {'model', 'prompt_version', 'sample_refs', 'samples', 'reasons', 'usage', 'requested_at', 'generated_at'}
+PUBLIC_GENERATION = {'model', 'prompt_version', 'sample_refs', 'samples', 'reasons', 'usage', 'policy', 'requested_at', 'generated_at'}
 PRIVATE_KEYS = {'key', 'api_key', 'access_token', 'token', 'authorization', 'password', 'secret',
                 'prompt', 'raw_prompt', 'request', 'response', 'raw_response'}
 
@@ -72,13 +72,14 @@ class ProfileRepository:
             return row_for(reader, version)
 
     async def create(self, profile):
-        def save(unit):
-            if unit.scalar('SELECT count(*) FROM parsing_profile WHERE profile_version=?', (profile.version_id,)):
-                raise ApiError(409, 'RESOURCE_IN_USE', '같은 프로파일 버전이 이미 등록되어 있습니다.')
-            unit.execute('INSERT INTO parsing_profile(profile_version,profile_json) VALUES (?,?)',
-                         (profile.version_id, encode_json(profile.model_dump(mode='json'))))
-            return row_for(unit, profile.version_id)
-        return await self.database.awrite(save)
+        return await self.database.awrite(lambda unit: self.insert(unit, profile))
+
+    def insert(self, unit, profile, generation=None):
+        if unit.scalar('SELECT count(*) FROM parsing_profile WHERE profile_version=?', (profile.version_id,)):
+            raise ApiError(409, 'RESOURCE_IN_USE', '같은 프로파일 버전이 이미 등록되어 있습니다.')
+        unit.execute('INSERT INTO parsing_profile(profile_version,profile_json,generation_json) VALUES (?,?,?)',
+                     (profile.version_id, encode_json(profile.model_dump(mode='json')), encode_json(generation or {})))
+        return row_for(unit, profile.version_id)
 
     async def replace(self, version, profile, expected):
         def save(unit):
