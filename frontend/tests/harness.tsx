@@ -5,6 +5,7 @@ import { createMockAdapter } from '../src/renderer/src/log-selection/mockAdapter
 import { createMockProfileAdapter } from '../src/renderer/src/parsing-profile/mockAdapter.ts'
 import { createMockBaselineAdapter } from '../src/renderer/src/baseline-selection/mockAdapter.ts'
 import { createMockReviewAdapter } from '../src/renderer/src/profile-review/mockAdapter.ts'
+import { createMockCreationAdapter } from '../src/renderer/src/baseline-create/mockAdapter.ts'
 import '../../docs/design/tokens.css'
 import '../../docs/design/components.css'
 import '../src/renderer/src/style.css'
@@ -35,4 +36,7 @@ for (const method of ['propose', 'validate', 'approve'] as const) {
     if (method === 'approve') { const original = reviewAdapter.approve; reviewAdapter.approve = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return original(...args) } }
   }
 }
-createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} baselineAdapter={baselineAdapter} reviewAdapter={reviewAdapter} />)
+const creationAdapter = createMockCreationAdapter()
+if (scenario === 'creation-load-failure') { const original = creationAdapter.load; creationAdapter.load = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return original(...args) } }
+if (scenario === 'creation-save-failure') { const original = creationAdapter.save; creationAdapter.save = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return original(...args) } }
+createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} baselineAdapter={baselineAdapter} reviewAdapter={reviewAdapter} creationAdapter={creationAdapter} />)
