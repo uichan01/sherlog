@@ -11,6 +11,8 @@ import { isDesktop, selectFolder } from '../platform'
 import { ProfilePicker } from './ProfilePicker'
 import { ProfileModel } from './model.ts'
 import type { ProfileAdapter, PreviewRow, ReadingSelection } from './types.ts'
+import type { SampleSetup } from '../profile-review/types.ts'
+import type { ProfileOption } from './types.ts'
 import './style.css'
 
 function resultLabel(row: PreviewRow): string {
@@ -18,7 +20,7 @@ function resultLabel(row: PreviewRow): string {
   const rate = (row.readLines / row.sampledLines * 100).toFixed(1).replace(/\.0$/, '')
   return row.failedLines ? `일부 읽음 · ${rate}%` : '모두 읽음 · 100%'
 }
-export function ParsingProfileScreen({ logs, adapter, onBack, onNext }: { logs: LogSelection; adapter: ProfileAdapter; onBack: () => void; onNext?: (value: ReadingSelection) => void }) {
+export function ParsingProfileScreen({ logs, adapter, onBack, onNext, onReview, onResumeReview, reviewedProfile }: { logs: LogSelection; adapter: ProfileAdapter; onBack: () => void; onNext?: (value: ReadingSelection) => void; onReview?: (setup: SampleSetup) => void; onResumeReview?: () => void; reviewedProfile?: ProfileOption }) {
   const [model] = useState(() => new ProfileModel(adapter, logs))
   const state = useSyncExternalStore(model.subscribe, model.snapshot)
   const [picking, setPicking] = useState(false)
@@ -27,6 +29,7 @@ export function ParsingProfileScreen({ logs, adapter, onBack, onNext }: { logs: 
   const [handoff, setHandoff] = useState<ReadingSelection | null>(null)
   useEffect(() => { void model.load(); return model.dispose }, [model])
   useEffect(() => { setHandoff(null) }, [state.preview, state.skipAlarmConfirmed])
+  useEffect(() => { if (reviewedProfile) { void model.useReviewedProfile(reviewedProfile); setNotice('검토한 목업 프로파일을 선택했어요. 앱 세션만 보관하며 실제 DB에는 저장하지 않았어요.') } }, [model, reviewedProfile])
   const profile = state.profiles.find(item => item.id === state.profileId)
   const moduleName = logs.moduleId.replace(/^module/, 'Module')
   const blocked = picking ? '폴더 선택이 끝날 때까지 기다려 주세요.' : model.blockedReason()
@@ -49,10 +52,11 @@ export function ParsingProfileScreen({ logs, adapter, onBack, onNext }: { logs: 
     <h1 className="title-1" tabIndex={-1}>새 분석 · 읽는 방법</h1>
     <AnalysisSteps current={2} logLabel={`${formatDate(logs.date)} · ${moduleName}`} profileLabel={profile ? `${profile.name} v${profile.version}` : undefined} onLogs={onBack} />
     <Alert role="note" className="selection-preview"><InfoIcon aria-hidden="true" /><AlertTitle>읽기 결과는 목업이에요</AlertTitle><AlertDescription>프로파일·줄 수·성공률·모듈 대응표는 예시예요. 실제 파일을 읽거나 파싱·권한 확인·AI 호출을 하지 않아요.</AlertDescription></Alert>
+    {onResumeReview && <Button variant="secondary" className="profile-resume" onClick={onResumeReview}>검토 중 후보 계속 보기</Button>}
     <Card role="region" className="selection-panel profile-panel" aria-labelledby="profile-title">
       <h2 className="title-3" id="profile-title">파싱 프로파일</h2><p className="mono-2 profile-path">{logs.resolvedPath} · 로그 파일 {logs.summary.file_count}개 · 목업</p>
       <p className="caption">로그 줄을 시간·출처·함수·값으로 나누는 규칙이에요. 종류별 앞 200줄의 예시 결과를 확인해요.</p>
-      <div className="profile-selection-row"><span className="caption">파싱 프로파일</span><strong>{profile ? `${profile.name} v${profile.version}` : '선택 전'}</strong><span className="caption">Sequence · Submodule · Alarm 한 세트</span><Badge variant="outline">{summary}</Badge><ProfilePicker profiles={state.profiles} selectedId={state.profileId} disabled={state.listing || Boolean(state.listError) || picking} onApply={id => void model.chooseProfile(id)} /></div>
+      <div className="profile-selection-row"><span className="caption">파싱 프로파일</span><strong>{profile ? `${profile.name} v${profile.version}` : '선택 전'}</strong><span className="caption">Sequence · Submodule · Alarm 한 세트</span><Badge variant="outline">{summary}</Badge><ProfilePicker profiles={state.profiles} selectedId={state.profileId} disabled={state.listing || Boolean(state.listError) || picking} onApply={id => void model.chooseProfile(id)} onReview={onReview} /></div>
       {state.listing && <p role="status">프로파일 목록을 불러오고 있어요…</p>}
       {state.listError && <Alert variant="destructive"><AlertTitle>목록 조회 실패</AlertTitle><AlertDescription>{state.listError}<Button variant="secondary" onClick={() => void model.load()}>프로파일 다시 조회</Button></AlertDescription></Alert>}
       {!state.listing && !state.listError && !state.profiles.some(item => item.status === 'approved') && <p role="status">선택할 수 있는 승인된 프로파일이 없어요.</p>}

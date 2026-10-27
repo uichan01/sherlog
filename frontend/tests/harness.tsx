@@ -4,6 +4,7 @@ import '../src/renderer/src/shadcn.css'
 import { createMockAdapter } from '../src/renderer/src/log-selection/mockAdapter.ts'
 import { createMockProfileAdapter } from '../src/renderer/src/parsing-profile/mockAdapter.ts'
 import { createMockBaselineAdapter } from '../src/renderer/src/baseline-selection/mockAdapter.ts'
+import { createMockReviewAdapter } from '../src/renderer/src/profile-review/mockAdapter.ts'
 import '../../docs/design/tokens.css'
 import '../../docs/design/components.css'
 import '../src/renderer/src/style.css'
@@ -26,4 +27,12 @@ const baselineAdapter = createMockBaselineAdapter()
 const loadBaselines = baselineAdapter.load
 if (scenario === 'baseline-failure') baselineAdapter.load = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return loadBaselines(...args) }
 if (scenario === 'baselines-empty') baselineAdapter.load = async (...args) => ({ ...await loadBaselines(...args), recipes: [], baselines: [] })
-createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} baselineAdapter={baselineAdapter} />)
+const reviewAdapter = createMockReviewAdapter()
+for (const method of ['propose', 'validate', 'approve'] as const) {
+  if (scenario === `review-${method}-failure`) {
+    if (method === 'propose') { const original = reviewAdapter.propose; reviewAdapter.propose = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return original(...args) } }
+    if (method === 'validate') { const original = reviewAdapter.validate; reviewAdapter.validate = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return original(...args) } }
+    if (method === 'approve') { const original = reviewAdapter.approve; reviewAdapter.approve = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return original(...args) } }
+  }
+}
+createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} baselineAdapter={baselineAdapter} reviewAdapter={reviewAdapter} />)
