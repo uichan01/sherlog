@@ -398,6 +398,7 @@ DATA `attrs`의 고정 이름은 `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_n
 
 - **SQLite**
 - 별도 DB 서버 설치 없이 설비 PC에서 실행하는 Windows 프로그램에 적합한 구성을 우선 검토합니다.
+- **요구사항 기준 정합화(-22):** [요구사항 v0.3](requirements/REQUIREMENTS_SPEC.md)와 Word를 기존 코드 후보·수치 → 요청형 AI 최종 4분류 책임에 맞췄습니다. [FR 대응·업무 결정 검토표](requirements/DOMAIN_DECISIONS.md)의 D01~D06과 합성 예제는 팀 확인 전이며 실제 BE 2 엔진·표시 규칙의 구현 완료가 아닙니다. 검토자 확인 전에는 관련 선행 차단을 유지합니다.
 - **최소 저장 설계안:** [ERD](architecture/ERD.md)와 [테이블 정의서](architecture/TABLE_DEFINITIONS.md)는 최신 요구사항 v0.2와 DATA 파서 형식을 기준으로 11개 테이블을 제안합니다. 실제 DB 마이그레이션·API 적용 전 BE 1·BE 2·DATA·AI가 연동 형식을 검토합니다.
 - **스키마 구현 기준:** 테이블명·전체 97개 컬럼·SQLite 자료형·NULL·PK/FK·저장 규칙은 [테이블 정의서](architecture/TABLE_DEFINITIONS.md)를 기준으로 봅니다. ERD 이미지·Mermaid는 전체 컬럼을 같은 순서로 표시하고, ERDCloud용 SQL은 해당 구조를 MySQL 문법으로 변환한 산출물입니다.
 - **실행용 SQLite DDL:** [backend/storage/schema.sql](../backend/storage/schema.sql)은 11개 테이블·19개 FK·2개 UNIQUE·11개 인덱스와 STRICT·CHECK·트리거를 포함한 초기 생성 SQL입니다. [SQLite 적용 안내](architecture/SQLITE_SCHEMA.md)와 [공통 저장 계층](architecture/SQLITE_RUNTIME.md)에 따라 새 파일에만 적용하고 user_version=1을 같은 트랜잭션으로 설정합니다. 기존 DB는 호환성을 검사하며 자동 업그레이드·재초기화하지 않습니다. 기능별 Repository/API 연동은 후속 작업입니다.

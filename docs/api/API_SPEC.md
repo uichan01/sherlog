@@ -119,6 +119,8 @@ start_ts/end_ts/end_status/name/attributes/duration은 이벤트 조인과 BE �
 
 실제 End가 없으면 end_ts/end_status는 null이다. boundary_only 수행 시간은 value_ms와 method=boundary_only로 제공하지만 실제 End라고 표시하지 않는다. 범위 잘림·고아 End·음수 간격·유효 경계 없음은 duration=null과 이유로 반환한다. log Runtime 값과 run_end 계산값은 구분한다. 최종 세부 판정은 BE 2 규칙 버전으로 고정한다.
 
+Jira -22의 [업무 기준 검토표](../requirements/DOMAIN_DECISIONS.md)와 [합성 예제](../requirements/DOMAIN_REVIEW_CASES.json)는 기존 계약과 신규 검토안을 구분한다. 중복 Run·10분 적용·웨이퍼 표시 우선순위·metrics 키 등 review_required 항목은 제품 enum/DTO에 추가하거나 팀 승인으로 간주하지 않는다. 검토용 미판정 null은 NOT NULL인 execution.pairing_status의 새 저장값이 아니다.
+
 타임라인은 process 실행 하나와 그 자손, BE가 확인한 공유 근거만 포함한다. 필터는 단일 log_type/submodule/level/event_type과 `[start,end)`다. near_errors는 **현재 공정의 통합 이벤트 순서**에서 오류/알람 앞뒤 15개를 합친 범위로 정의하며 나머지 필터와 교집합을 취한다. 원문 API의 앞뒤 15행과 구분한다. anchor_event_id는 해당 이벤트를 포함한 페이지의 시작점을 찾는 값이며 cursor와 동시 사용 불가다. anchor가 필터 밖이면 422다. 이전/다음 ERROR는 같은 조건에서 page 경계 밖의 ERROR 이벤트를 가리킨다.
 
 미니맵은 같은 필터·같은 공정에서 최대 120개 등폭 시각 구간의 이벤트/오류/알람 수를 반환한다. 시각 미상은 untimed_count로 분리한다. 목록 스크롤만으로 집계를 다시 계산할 필요는 없고 공정/필터 변경 때 갱신한다. CSV는 같은 타임라인 경로에 `Accept: text/csv`, JSON은 `Accept: application/json`이다. CSV는 cursor/anchor 없이 선택 공정·필터 전체를 최대 100000행까지 스트림하며 초과 시 413이다. 컬럼 순서는 job_id,event_id,source_root,source_file,line_no,ts,event_type,level,message다. 텍스트 셀을 CSV 규칙으로 인용하며 수식으로 실행될 수 있는 값은 export에서만 이스케이프한다. 저장 이벤트는 바꾸지 않는다.
