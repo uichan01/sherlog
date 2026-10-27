@@ -1,7 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, session, type OpenDialogOptions } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { SELECT_FOLDER_CHANNEL, type FolderSelection } from '../shared/desktop'
+import { SELECT_FOLDER_CHANNEL, SELECT_ALARM_FILE_CHANNEL, type FolderSelection } from '../shared/desktop'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -38,7 +38,8 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
   let selecting = false
-  ipcMain.handle(SELECT_FOLDER_CHANNEL, async (event): Promise<FolderSelection> => {
+  function registerPicker(channel: string, options: OpenDialogOptions, errorMessage: string) {
+  ipcMain.handle(channel, async (event): Promise<FolderSelection> => {
     const win = mainWindow
     if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) {
       throw new Error('허용되지 않은 요청이에요.')
@@ -46,15 +47,16 @@ app.whenReady().then(() => {
     if (selecting) return { status: 'cancelled' }
     selecting = true
     try {
-      const result = await dialog.showOpenDialog(win, {
-        title: '로그 폴더 선택', buttonLabel: '폴더 선택', properties: ['openDirectory']
-      })
+      const result = await dialog.showOpenDialog(win, options)
       if (result.canceled || !result.filePaths[0]) return { status: 'cancelled' }
       return { status: 'selected', path: result.filePaths[0] }
     } catch {
-      return { status: 'error', message: '폴더 선택창을 열지 못했어요. 잠시 후 다시 선택해 주세요.' }
+      return { status: 'error', message: errorMessage }
     } finally { selecting = false }
   })
+  }
+  registerPicker(SELECT_FOLDER_CHANNEL, { title:'로그 폴더 선택', buttonLabel:'폴더 선택', properties:['openDirectory'] }, '폴더 선택창을 열지 못했어요. 잠시 후 다시 선택해 주세요.')
+  registerPicker(SELECT_ALARM_FILE_CHANNEL, { title:'알람 로그 파일 선택', buttonLabel:'파일 선택', properties:['openFile'], filters:[{name:'로그 파일',extensions:['log','txt']}] }, '알람 파일 선택창을 열지 못했어요. 잠시 후 다시 선택해 주세요.')
   createWindow()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 })
