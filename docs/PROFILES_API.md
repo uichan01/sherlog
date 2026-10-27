@@ -1,0 +1,60 @@
+# 프로파일 등록·검증·승인 API
+
+> 2026-10-27 · S15P31B107-69 · Python 3.12 · BE 1 이어진
+
+수동 프로파일을 등록하고 합성 또는 사용자가 등록한 로그 표본으로 검증한 뒤 승인한다. [설정 API](SETTINGS_API.md)의 대표 PM·별칭·루트와 [카탈로그 API](CATALOG_API.md)의 파일 참조를 사용한다. HTTP는 기존 로컬 세션·Host·Origin 정책을 따른다. AI 후보 생성(-70)과 Electron의 실제 HTTP 연결은 후속 작업이다.
+
+## 호출 순서
+
+| 동작 | HTTP | 결과 |
+| --- | --- | --- |
+| listProfiles | GET /api/profiles?status=draft&limit=100 | 규칙 없는 요약 목록·snapshot 커서 |
+| createProfile | POST /api/profiles | 수동 draft 등록, 201·Location·ETag |
+| getProfile | GET /api/profiles/detail?profile_version=… | ProfileRecord·ETag |
+| replaceProfileDraft | PUT /api/profiles/draft?profile_version=… | 전체 규칙 교체·기존 검증 무효화 |
+| validateProfile | POST /api/profiles/validate?profile_version=… | ProfileValidation·새 ETag |
+| approveProfile | POST /api/profiles/approve?profile_version=… | 승인한 ProfileRecord·새 ETag |
+
+등록·수정 본문은 `{"profile": ParsingProfile}`이다. 등록은 source=manual, status=draft만 허용한다. 수정은 draft 본문으로 보내며 name/version/source를 바꾸지 않는다. version_id를 재발급하거나 URL 경로 조각으로 분해하지 않는다. 상세·수정·검증·승인은 profile_version 쿼리를 사용하고 한글·슬래시·콜론도 URL 인코딩한다.
+
+수정·검증·승인에는 직전 응답의 strong ETag를 If-Match로 보낸다. 누락은 428 IF_MATCH_REQUIRED, 불일치·약한 태그·와일드카드는 412 EDIT_CONFLICT다. 승인 POST에는 본문이 없다. 조회에는 본문을 받지 않으며 중복·미정의 쿼리를 거부한다. 모든 성공 응답은 Cache-Control: no-store다.
+
+검증 본문 예시:
+
+```json
+{"selection":{"pm":"Module1","target_date":"20261006"},"allow_alarm_unavailable":false}
+```
+
+allow_alarm_unavailable은 명시적으로 보내야 한다. 스키마의 false 기본 표시는 UI 초기값이며 서버가 사용자 수락을 추정하지 않는다. 날짜는 실제 달력 날짜여야 한다. 별칭은 대표 PM으로 정규화해 근거에 남긴다.
+
+## 표본과 원본 DATA 리포트
+
+DATA 이름 규칙으로 분류한 종류마다 정렬된 첫 파일 하나를 선택하고, 종류를 모르는 파일은 모두 전달한다. 미분류 파일은 내용을 읽지 않고 unknown_files에 남긴다. 전용 alarm_root가 있으면 Alarm은 그 루트만 사용한다. PM 루트의 Sequence/Submodule을 전용 Alarm 루트의 파일로 대체하지 않는다.
+
+`check_profile(..., max_lines=200, workers=2)`를 호출한다. 파일마다 처음 200개 물리 행까지만 읽는다. ProfileReport의 unknown_files·failed_files·review·shadowed_by·미매칭/시각 예시 등 DATA 필드를 삭제하거나 새 이름으로 바꾸지 않는다. 리포트의 total은 표본에서 DATA가 계산한 수치다. 전체 파일 행 수나 전체 파싱 성공률로 표시하지 않는다. files의 size/mtime도 전체 행 수를 뜻하지 않는다.
+
+DATA can_proceed가 참이어도 Sequence/Submodule 종류가 없거나 verdict=none이면 승인할 수 없다. Alarm만 미관측·읽기 실패한 경우는 allow_alarm_unavailable=true로 검증한 사용자 수락이 필요하다. DATA의 원래 can_proceed는 그대로 반환하며 별도의 warnings와 저장 상태로 이 조건을 구분한다. 검증 실패도 리포트를 저장하고 draft를 유지하므로 검토 후 수정할 수 있다.
+
+전용 Alarm 루트 장애는 ALARM_ROOT_UNAVAILABLE, Alarm 미관측은 ALARM_UNAVAILABLE_NOT_ACCEPTED 또는 ALARM_UNAVAILABLE_ACCEPTED로 표시한다. Sequence/Submodule 루트 장애는 오류 응답이다. 0개 파일이나 성공률 100%로 바꾸지 않는다.
+
+## 승인과 불변 저장
+
+검증 전후에 규칙·설정 ETag·열거 범위·표본 식별 정보를 대조한다. 승인은 저장된 검증 범위를 다시 열거하고 선택 표본을 실제로 열어 읽기 권한을 확인한다. 확인 과정에서 본문은 읽지 않는다. size/mtime_ns·장치/파일 ID·mode/ctime_ns·경로 경계가 달라지면 409 REVALIDATION_REQUIRED로 다시 검증하도록 한다. 콘텐츠 해시나 전체 파일 재파싱은 하지 않으며 검사 직후 외부 프로그램이 파일을 바꾸는 것까지 잠금으로 차단하지 않는다.
+
+정상 검증은 validated, 승인 API만 approved로 바꾼다. approved 규칙은 수정할 수 없고 새 version으로 등록해야 한다. 승인된 프로파일을 다시 검증하면 새 리포트만 반환한다. 과거 profile_json·validation_json·generation_json과 ETag를 유지해 승인 근거를 보존한다. 현재 ETag로 이미 승인된 프로파일을 다시 승인하면 저장값을 그대로 반환하며 새 파일 검증이 수행된 것으로 해석하지 않는다.
+
+parsing_profile의 기존 4개 컬럼만 사용한다. name/version/status/source는 profile_json의 DATA 값 한 번만 저장하고, profile_version은 DATA version_id다. validation_json에는 공개 ProfileValidation과 내부 `_approval` 검증 증명(format·규칙/설정/파일 서명·max_lines)을 저장한다. 내부 증명은 응답에 노출하지 않는다. 편집 시 validation_json을 비우고 draft로 돌아간다. generation_json은 보존하며 공개 generation에는 모델·프롬프트 버전·표본 참조·선정 이유·usage·생성 시각만 허용하고 키·토큰·원시 프롬프트/응답 필드는 제거한다.
+
+검증·승인은 파일 I/O를 끝낸 후 settings.guard→DB writer 순서로 설정/ETag를 재확인하고 짧은 트랜잭션으로 저장한다. 경합한 편집은 412로 중단한다. 접수된 원자적 커밋은 연결 취소가 와도 끝날 때까지 기다려 DB 종료와 겹치지 않게 한다.
+
+## 시간 제한·목록·종료
+
+내용 검증은 전역 1개, DATA 자식 작업자는 최대 2개다. 파일당 30초 실패는 DATA failed_files에 남고 전체 내용 검증 60초 초과는 503 QUERY_BUDGET_EXCEEDED다. 메타데이터/권한 조회는 기존 카탈로그의 5초·2개 제한을 공유한다. 중복 내용 검증은 503 BUSY다.
+
+DATA check_profile/run_jobs에 선택적 cancel_event를 추가했다. 취소 시 최대 50ms 간격으로 확인하고 기존 finally에서 자식 프로세스를 종료·join한다. HTTP 연결 취소·lifespan 종료는 검증 스레드와 소유한 프로세스 정리를 기다린 뒤 DB를 닫는다. frozen Windows 패키지(-88)와 실제 SMB/배포 PC 성능(-89)은 별도 검증한다.
+
+목록은 name/version/version_id 순으로 정렬하고 limit=1..500(기본 100), status 필터, 양방향 커서를 지원한다. 카탈로그와 같은 세션 범위 서명·TTL 120초·16개/16MiB snapshot 한도를 쓴다. 필터·limit가 다른 커서는 400, 요약 내용 변경·만료·퇴출은 409 CURSOR_STALE이다. 목록 can_proceed는 저장된 검증 리포트 값이며 현재 파일로 재검증한 표시가 아니다.
+
+## 검증
+
+`backend/tests/test_profiles_api.py`는 합성 임시 파일·HTTP·실제 SQLite·DATA 자식 프로세스로 등록→검증→승인, ETag 경합, 승인 불변성, 200행 상한, 필수 종류/Alarm 수락, 파일 교체·추가·권한/설정 변경, 검증 중 변경, timeout 리포트, 취소와 자식 정리, generation 필터, 페이지·입력 오류를 검증한다. 실제 설비 로그·API 키·사용자 DB를 사용하지 않는다. 전체 계약·회귀 명령은 [API 참고](api/README.md)를 따른다.

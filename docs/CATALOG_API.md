@@ -67,7 +67,7 @@ HTTP 연결이 끊기면 진행 중 작업을 취소하고 자식을 종료·회
 
 부분 열거 실패·OS 오류·프로파일 검증의 원시 메시지/경로/로그 본문은 ErrorResponse에 넣지 않는다. 등록 설정과 DB는 조회만 하며 테이블·컬럼을 추가하지 않는다.
 
-DATA list_files는 같은 인자 순서에서 profile=None을 추가 지원한다. list_dates는 실제 달력 날짜만 반환하고, 두 함수는 stat/열거의 권한·부분 실패를 전파한다. [DATA 연동 안내](architecture/DATA_HANDOFF.md)도 갱신했다. FE는 요청 번호/AbortController로 이전 날짜/PM의 응답을 적용하지 않아야 한다. 다음 -69는 이 카탈로그의 파일 참조를 프로파일 등록·편집·검증·승인에 연결한다.
+DATA list_files는 같은 인자 순서에서 profile=None을 추가 지원한다. list_dates는 실제 달력 날짜만 반환하고, 두 함수는 stat/열거의 권한·부분 실패를 전파한다. [DATA 연동 안내](architecture/DATA_HANDOFF.md)도 갱신했다. FE는 요청 번호/AbortController로 이전 날짜/PM의 응답을 적용하지 않아야 한다. -69의 [프로파일 API](PROFILES_API.md)는 이 카탈로그의 파일 참조를 등록·편집·검증·승인에 연결한다. 내용 읽기는 명시적 프로파일 표본 검증에서만 수행하며 카탈로그 조회는 계속 메타데이터만 읽는다.
 
 ## 검증
 

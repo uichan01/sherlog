@@ -108,6 +108,20 @@ class DataApiContractTests(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, 'Runtime catalog schema drift: ' + name):
                     check_runtime_routes(changed)
 
+    def test_runtime_profile_constraints_must_match_published_dtos(self):
+        for name in ('Selection','ProfileSummary','ProfileSummaryPage','ProfileRecord','ProfileValidation','ProfileValidationRequest','ProfileDraftWrite','ProfileCreate'):
+            with self.subTest(schema=name):
+                changed=copy.deepcopy(self.doc)
+                changed['components']['schemas'][name]['additionalProperties']=True
+                with self.assertRaisesRegex(AssertionError,'Runtime profile schema drift: '+name):
+                    check_runtime_routes(changed)
+
+    def test_profile_edit_responses_keep_etag_headers(self):
+        changed=copy.deepcopy(self.doc)
+        del changed['paths']['/profiles/validate']['post']['responses']['200']['headers']['ETag']
+        with self.assertRaisesRegex(AssertionError,'Runtime profile response headers drift'):
+            check_runtime_routes(changed)
+
 
 if __name__ == '__main__':
     unittest.main()

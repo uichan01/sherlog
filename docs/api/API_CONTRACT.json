@@ -1029,10 +1029,30 @@
                 }
               }
             }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-02",
@@ -1063,17 +1083,13 @@
             "headers": {
               "ETag": {
                 "schema": {
-                  "type": "string",
-                  "description": ""
-                },
-                "description": "다음 편집/승인의 If-Match 값."
+                  "type": "string"
+                }
               },
               "Location": {
                 "schema": {
-                  "type": "string",
-                  "description": ""
-                },
-                "description": "생성한 리소스 조회 경로."
+                  "type": "string"
+                }
               }
             }
           },
@@ -1126,10 +1142,30 @@
                 }
               }
             }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-02a"
@@ -1311,10 +1347,8 @@
             "headers": {
               "ETag": {
                 "schema": {
-                  "type": "string",
-                  "description": ""
-                },
-                "description": "다음 편집/승인의 If-Match 값."
+                  "type": "string"
+                }
               }
             }
           },
@@ -1367,10 +1401,30 @@
                 }
               }
             }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-02a"
@@ -1425,10 +1479,8 @@
             "headers": {
               "ETag": {
                 "schema": {
-                  "type": "string",
-                  "description": ""
-                },
-                "description": "다음 편집/승인의 If-Match 값."
+                  "type": "string"
+                }
               }
             }
           },
@@ -1511,10 +1563,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-02a"
@@ -1579,10 +1641,8 @@
             "headers": {
               "ETag": {
                 "schema": {
-                  "type": "string",
-                  "description": ""
-                },
-                "description": "다음 편집/승인의 If-Match 값."
+                  "type": "string"
+                }
               }
             }
           },
@@ -1678,7 +1738,7 @@
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + DATA",
         "x-screens": [
           "SC-02",
@@ -1745,10 +1805,8 @@
             "headers": {
               "ETag": {
                 "schema": {
-                  "type": "string",
-                  "description": ""
-                },
-                "description": "다음 편집/승인의 If-Match 값."
+                  "type": "string"
+                }
               }
             }
           },
@@ -1831,10 +1889,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-02a"

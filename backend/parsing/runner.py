@@ -75,20 +75,26 @@ def parse_files(
 
 
 def run_jobs(
-    items: List[Item], fn: Callable[..., Any], *, workers: Optional[int] = None, timeout_s: float = 30.0
+    items: List[Item], fn: Callable[..., Any], *, workers: Optional[int] = None, timeout_s: float = 30.0,
+    cancel_event=None,
 ) -> Generator[Tuple[FileJob, Any, Optional[str]], None, None]:
     """item마다 fn(**인자)를 작업자에서 돌려 (job, 결과, 실패 사유)를 끝나는 순서대로 내보낸다. 검증기도 쓴다."""
     queue = deque(items)
     pool = [_Worker() for _ in range(min(workers or DEFAULT_WORKERS, MAX_WORKERS, len(queue)))]
     try:
         while True:
+            if cancel_event is not None and cancel_event.is_set():
+                raise InterruptedError('File work cancelled.')
             for worker in pool:
                 if worker.job is None and queue:
                     worker.start(fn, *queue.popleft(), timeout_s)
             busy = [w for w in pool if w.job is not None]
             if not busy:
                 return
-            ready = wait([w.conn for w in busy], timeout=max(0.0, min(w.deadline for w in busy) - time.monotonic()))
+            delay = max(0.0, min(w.deadline for w in busy) - time.monotonic())
+            ready = wait([w.conn for w in busy], timeout=min(delay, .05) if cancel_event is not None else delay)
+            if cancel_event is not None and cancel_event.is_set():
+                raise InterruptedError('File work cancelled.')
             now, timed_out = time.monotonic(), []
             for i, worker in enumerate(pool):  # 판정을 먼저 다 하고 내보낸다. 호출하는 쪽이 오래 붙잡아도 판정이 낡지 않는다
                 if worker.job is not None and worker.conn not in ready and now >= worker.deadline:

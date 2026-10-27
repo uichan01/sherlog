@@ -1,0 +1,356 @@
+"""Profile HTTP/SQLite/DATA sample validation using synthetic local files."""
+import asyncio
+import copy
+import json
+import os
+from pathlib import Path
+import secrets
+from concurrent.futures import ThreadPoolExecutor
+import threading
+import time
+
+from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
+import pytest
+
+from api import LocalConfig, create_app
+from api.errors import ApiError
+from api.profile_models import ProfileValidationRequest
+from api.profile_repository import record_tag
+from api.settings_models import Settings
+from parsing.profile import ParsingProfile
+from parsing.validator import ProfileReport
+
+ROOT=Path(__file__).resolve().parents[2]
+CONTRACT=json.loads((ROOT/'docs/api/API_CONTRACT.json').read_text(encoding='utf-8'))
+
+
+def profile(name='synthetic',version=1):
+    return {'name':name,'version':version,'status':'draft','source':'manual','log_types':[
+        {'log_type':kind,'file_patterns':['^'+kind+r'\.log$'],
+         'header':{'regex':r'^\[(?P<ts>[^\]]+)\]\s*','ts_format':'%Y-%m-%d %H:%M:%S'},
+         'rules':[{'id':'ok','regex':r'^OK (?P<value>\w+)$','template':'OK <*>','event_type':'info'}]}
+        for kind in ('sequence','submodule','alarm')]}
+
+
+@pytest.fixture
+def running(tmp_path):
+    logs=tmp_path/'logs';day=logs/'20261006';day.mkdir(parents=True)
+    for kind in ('sequence','submodule','alarm'):
+        (day/(kind+'.log')).write_text('[2026-10-06 18:00:00] OK V1\n',encoding='utf-8')
+    (day/'notes.txt').write_text('must not parse unknown files',encoding='utf-8')
+    config=LocalConfig(session_token=secrets.token_urlsafe(32),result_directory=tmp_path/'results')
+    app=create_app(config)
+    with TestClient(app,base_url='http://127.0.0.1',headers={'X-Sherlog-Session':config.session_token}) as client:
+        runtime=app.state.runtime
+        settings,tag=runtime.settings.get();data=settings.model_dump(mode='json')
+        data.update(modules=[{'pm':'Module1','root':{'path_template':str(logs/'{날짜}'),'source_type':'SYNTHETIC','masking_scope':'synthetic'},
+            'default_profile_version':None,'default_baselines':[]}],default_pm='Module1',pm_aliases={'PM6':'Module1'})
+        runtime.settings.replace(Settings.model_validate(data),tag)
+        yield client,runtime,day
+
+
+def create(client,value=None):
+    return client.post('/api/profiles',json={'profile':value or profile()})
+
+
+def get(client,version='synthetic-v1'):
+    return client.get('/api/profiles/detail',params={'profile_version':version})
+
+
+def validate(client,tag,*,version='synthetic-v1',allow=False,pm='Module1',date='20261006'):
+    return client.post('/api/profiles/validate',params={'profile_version':version},headers={'If-Match':tag},
+                       json={'selection':{'pm':pm,'target_date':date},'allow_alarm_unavailable':allow})
+
+
+def approve(client,tag,version='synthetic-v1'):
+    return client.post('/api/profiles/approve',params={'profile_version':version},headers={'If-Match':tag})
+
+
+def error(response,status,code):
+    assert response.status_code==status,response.text
+    Draft202012Validator({'$ref':'#/components/schemas/ErrorResponse','components':CONTRACT['components']}).validate(response.json())
+    assert response.json()['error']['code']==code
+    assert response.json()['error']['request_id']==response.headers['x-request-id']
+    assert 'PRIVATE_MARKER' not in response.text
+
+
+def test_create_detail_summary_and_data_version_id_are_not_reissued(running):
+    client,runtime,_=running
+    value=profile('한글/실험:수동',4);version='한글/실험:수동-v4'
+    result=create(client,value)
+    assert result.status_code==201 and result.json()['profile_version']==version
+    assert result.json()['validation'] is None and result.json()['generation']=={}
+    assert result.headers['location'].startswith('/api/profiles/detail?profile_version=')
+    fetched=client.get(result.headers['location'])
+    assert fetched.status_code==200 and fetched.headers['etag']==result.headers['etag']
+    assert fetched.json()['profile']==ParsingProfile.model_validate(value).model_dump(mode='json')
+    listing=client.get('/api/profiles').json()['items']
+    assert listing[0]['name']==value['name'] and listing[0]['can_proceed'] is None
+    assert set(listing[0])=={'profile_version','name','version','status','source','log_types','can_proceed'}
+    with runtime.database.reader() as reader:
+        assert {row['name'] for row in reader.fetchall('PRAGMA table_info(parsing_profile)')}=={'profile_version','profile_json','validation_json','generation_json'}
+    error(create(client,value),409,'RESOURCE_IN_USE')
+
+
+@pytest.mark.parametrize('change', ['approved','validated','llm','extra','version_string','version_bool','bad_regex','nested_extra'])
+def test_create_rejects_invalid_or_forged_data_profile(running,change):
+    client,_,_=running;value=profile()
+    if change in ('approved','validated'):value['status']=change
+    elif change=='llm':value['source']='llm'
+    elif change=='extra':value['api_key']='PRIVATE_MARKER'
+    elif change=='version_string':value['version']='1'
+    elif change=='version_bool':value['version']=True
+    elif change=='bad_regex':value['log_types'][0]['rules'][0]['regex']='PRIVATE_MARKER['
+    elif change=='nested_extra':value['log_types'][0]['header']['api_key']='PRIVATE_MARKER'
+    error(create(client,value),422,'VALIDATION_ERROR')
+    assert client.get('/api/profiles').json()['items']==[]
+
+
+def test_real_draft_validate_approve_freezes_rules_and_keeps_unknown_files(running):
+    client,runtime,_=running
+    created=create(client);checked=validate(client,created.headers['etag'],pm='PM6')
+    assert checked.status_code==200,checked.text
+    validation=checked.json()
+    assert validation['report']['max_lines']==200 and validation['report']['can_proceed']
+    assert validation['report']['unknown_files']==['20261006/notes.txt']
+    assert validation['selection']=={'pm':'Module1','target_date':'20261006'}
+    assert validation['roots']['Module1']['source_type']=='SYNTHETIC'
+    assert all('line_count' not in file for file in validation['files'])
+    assert get(client).json()['profile']['status']=='validated'
+    accepted=approve(client,checked.headers['etag'])
+    assert accepted.status_code==200 and accepted.json()['profile']['status']=='approved'
+    assert accepted.json()['validation']==validation and '_approval' not in accepted.text
+    assert approve(client,accepted.headers['etag']).json()==accepted.json()
+    error(client.put('/api/profiles/draft',params={'profile_version':'synthetic-v1'},headers={'If-Match':accepted.headers['etag']},json={'profile':profile()}),409,'RESOURCE_IN_USE')
+    with runtime.database.reader() as reader:
+        assert reader.fetchall('PRAGMA foreign_key_check')==[]
+
+
+def test_approved_revalidation_returns_new_report_without_changing_any_saved_evidence(running):
+    client,runtime,day=running
+    created=create(client);checked=validate(client,created.headers['etag']);accepted=approve(client,checked.headers['etag'])
+    before=runtime.profiles.repository.get('synthetic-v1')
+    (day/'sequence.log').write_text('broken new synthetic sample\n',encoding='utf-8')
+    rerun=validate(client,accepted.headers['etag'])
+    assert rerun.status_code==200 and not rerun.json()['report']['can_proceed']
+    assert rerun.headers['etag']==accepted.headers['etag']
+    assert runtime.profiles.repository.get('synthetic-v1')==before
+    assert get(client).json()['validation']==accepted.json()['validation']
+
+
+def test_only_first_200_physical_lines_are_reported_not_invented_as_full_line_count(running):
+    client,_,day=running
+    good='[2026-10-06 18:00:00] OK V1\n'
+    (day/'sequence.log').write_text(good*200+'INVALID_AFTER_SAMPLE\n'*25,encoding='utf-8')
+    checked=validate(client,create(client).headers['etag'])
+    assert checked.status_code==200
+    sequence=next(item for item in checked.json()['report']['log_types'] if item['log_type']=='sequence')
+    assert sequence['total']==sequence['passed']==200
+    assert checked.json()['report']['max_lines']==200
+    assert all('total_lines' not in file for file in checked.json()['files'])
+
+
+@pytest.mark.parametrize('kind',['sequence','submodule'])
+def test_required_kind_with_zero_or_failed_lines_cannot_be_approved(running,kind):
+    client,_,day=running;(day/(kind+'.log')).write_text('does not match header\n',encoding='utf-8')
+    checked=validate(client,create(client).headers['etag'],allow=True)
+    assert checked.status_code==200 and not checked.json()['report']['can_proceed']
+    assert get(client).json()['profile']['status']=='draft'
+    error(approve(client,checked.headers['etag']),409,'REVALIDATION_REQUIRED')
+
+
+def test_missing_required_profile_kind_is_not_approved_by_vacuous_data_can_proceed(running):
+    client,_,_=running;value=profile();value['log_types']=[value['log_types'][-1]]
+    checked=validate(client,create(client,value).headers['etag'],allow=True)
+    assert checked.status_code==200 and checked.json()['report']['can_proceed']
+    assert 'REQUIRED_LOG_TYPE_MISSING' in checked.json()['warnings']
+    error(approve(client,checked.headers['etag']),409,'REVALIDATION_REQUIRED')
+
+
+def test_alarm_only_unavailable_requires_explicit_acceptance_before_approval(running):
+    client,_,day=running;(day/'alarm.log').unlink()
+    first=validate(client,create(client).headers['etag'])
+    assert first.status_code==200 and first.json()['report']['can_proceed']
+    assert 'ALARM_UNAVAILABLE_NOT_ACCEPTED' in first.json()['warnings']
+    error(approve(client,first.headers['etag']),409,'REVALIDATION_REQUIRED')
+    accepted=validate(client,first.headers['etag'],allow=True)
+    assert accepted.status_code==200 and 'ALARM_UNAVAILABLE_ACCEPTED' in accepted.json()['warnings']
+    assert approve(client,accepted.headers['etag']).status_code==200
+
+
+@pytest.mark.parametrize('change',['append','replace','permission','settings','new_first_sample','remove'])
+def test_approval_rechecks_sample_identity_permissions_settings_and_sample_range(running,change):
+    client,runtime,day=running;checked=validate(client,create(client).headers['etag'])
+    assert checked.status_code==200
+    before=runtime.profiles.repository.get('synthetic-v1');path=day/'sequence.log';mode=path.stat().st_mode
+    try:
+        if change=='append':
+            with path.open('ab') as stream:stream.write(b'new line\n')
+        elif change=='replace':path.unlink();path.write_text('replaced sample\n',encoding='utf-8')
+        elif change=='permission':path.chmod(0o444)
+        elif change=='settings':
+            settings,tag=runtime.settings.get();settings.retention_count+=1;runtime.settings.replace(settings,tag)
+        elif change=='new_first_sample':(day/'unclassified-new.txt').write_text('new range member',encoding='utf-8')
+        elif change=='remove':path.unlink()
+        error(approve(client,checked.headers['etag']),409,'REVALIDATION_REQUIRED')
+        assert runtime.profiles.repository.get('synthetic-v1')==before
+    finally:
+        if path.exists():path.chmod(mode)
+
+
+def test_edit_clears_validation_and_name_version_source_are_immutable(running):
+    client,_,_=running;checked=validate(client,create(client).headers['etag'])
+    changed=profile();changed['description']='edited'
+    edited=client.put('/api/profiles/draft',params={'profile_version':'synthetic-v1'},headers={'If-Match':checked.headers['etag']},json={'profile':changed})
+    assert edited.status_code==200 and edited.json()['validation'] is None
+    assert edited.json()['profile']['status']=='draft' and edited.headers['etag']!=checked.headers['etag']
+    error(approve(client,edited.headers['etag']),409,'REVALIDATION_REQUIRED')
+    changed['name']='different'
+    error(client.put('/api/profiles/draft',params={'profile_version':'synthetic-v1'},headers={'If-Match':edited.headers['etag']},json={'profile':changed}),409,'RESOURCE_IN_USE')
+
+
+@pytest.mark.parametrize('action',['draft','validate','approve'])
+@pytest.mark.parametrize('token',[None,'old-tag','*','W/"weak"'])
+def test_edit_preconditions_are_strong_and_preserve_saved_row(running,action,token):
+    client,runtime,_=running;create(client);before=runtime.profiles.repository.get('synthetic-v1')
+    body={'profile':profile()} if action=='draft' else {'selection':{'pm':'Module1','target_date':'20261006'},'allow_alarm_unavailable':False} if action=='validate' else None
+    response=client.request('PUT' if action=='draft' else 'POST','/api/profiles/'+action,params={'profile_version':'synthetic-v1'},
+        headers={} if token is None else {'If-Match':token},**({'json':body} if body is not None else {}))
+    error(response,428 if token is None else 412,'IF_MATCH_REQUIRED' if token is None else 'EDIT_CONFLICT')
+    assert runtime.profiles.repository.get('synthetic-v1')==before
+
+
+def test_concurrent_editors_and_duplicate_creates_do_not_overwrite(running):
+    client,_,_=running;created=create(client);tag=created.headers['etag'];barrier=threading.Barrier(2)
+    def edit(number):
+        value=profile();value['description']=str(number);barrier.wait(timeout=5)
+        return client.put('/api/profiles/draft',params={'profile_version':'synthetic-v1'},headers={'If-Match':tag},json={'profile':value})
+    with ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(edit,(1,2)))
+    assert sorted(item.status_code for item in results)==[200,412]
+    winner=next(item for item in results if item.status_code==200)
+    assert get(client).json()==winner.json()
+
+
+def test_summary_pages_are_thin_filtered_bound_and_invalidated(running):
+    client,_,_=running
+    for number in range(3):assert create(client,profile('synthetic',number+1)).status_code==201
+    first=client.get('/api/profiles',params={'limit':1,'status':'draft'}).json()
+    token=first['page']['next_cursor']
+    second=client.get('/api/profiles',params={'limit':1,'status':'draft','cursor':token}).json()
+    assert second['items'][0]['version']==2 and 'profile' not in first['items'][0]
+    error(client.get('/api/profiles',params={'limit':2,'status':'draft','cursor':token}),400,'INVALID_CURSOR')
+    assert create(client,profile('new-profile')).status_code==201
+    error(client.get('/api/profiles',params={'limit':1,'status':'draft','cursor':token}),409,'CURSOR_STALE')
+
+
+def test_original_data_report_fields_are_returned_without_dropping_nested_details(running,monkeypatch):
+    client,runtime,_=running
+    value=json.loads((ROOT/'backend/parsing/examples/profile_report.sample.json').read_text(encoding='utf-8'))
+    value['profile_version']='synthetic-v1';report=ProfileReport.model_validate(value)
+    async def check(*_):return report
+    monkeypatch.setattr(runtime.profiles.runner,'run',check)
+    checked=validate(client,create(client).headers['etag'],allow=True)
+    assert checked.status_code==200 and checked.json()['report']==report.model_dump(mode='json')
+    assert get(client).json()['validation']['report']==checked.json()['report']
+
+
+def test_generation_metadata_is_preserved_in_db_but_private_fields_are_not_returned(running):
+    client,runtime,_=running;create(client)
+    generation={'model':'synthetic-model','api_key':'PRIVATE_MARKER','raw_prompt':'PRIVATE_MARKER',
+        'usage':{'input_tokens':10,'token':'PRIVATE_MARKER'},'reasons':['synthetic reason']}
+    runtime.database.write(lambda unit:unit.execute('UPDATE parsing_profile SET generation_json=? WHERE profile_version=?',(json.dumps(generation),'synthetic-v1')))
+    response=get(client)
+    assert response.status_code==200 and 'PRIVATE_MARKER' not in response.text
+    assert response.json()['generation']=={'model':'synthetic-model','usage':{'input_tokens':10},'reasons':['synthetic reason']}
+    assert json.loads(runtime.profiles.repository.get('synthetic-v1')['generation_json'])==generation
+
+
+def test_request_boundaries_invalid_selection_and_unknown_resource(running):
+    client,_,_=running;created=create(client);tag=created.headers['etag']
+    error(get(client,'missing'),404,'RESOURCE_NOT_FOUND')
+    error(validate(client,tag,date='20260229'),422,'VALIDATION_ERROR')
+    error(validate(client,tag,pm='missing'),404,'RESOURCE_NOT_FOUND')
+    error(client.post('/api/profiles/validate',params={'profile_version':'synthetic-v1'},headers={'If-Match':tag},json={'selection':{'pm':'Module1','target_date':'20261006'}}),422,'VALIDATION_ERROR')
+    error(client.post('/api/profiles/approve',params={'profile_version':'synthetic-v1'},headers={'If-Match':tag},json={}),422,'VALIDATION_ERROR')
+    error(client.get('/api/profiles',params={'limit':501}),422,'VALIDATION_ERROR')
+    error(client.get('/api/profiles',params={'unexpected':'PRIVATE_MARKER'}),422,'VALIDATION_ERROR')
+    error(client.get('/api/profiles',headers={'X-Sherlog-Session':'wrong'}),401,'SESSION_REQUIRED')
+
+
+def test_data_file_timeouts_remain_in_report_and_prevent_approval(running):
+    client,runtime,_=running
+    runtime.profiles.runner.timeout_s=.001
+    checked=validate(client,create(client).headers['etag'])
+    assert checked.status_code==200 and not checked.json()['report']['can_proceed']
+    assert all(item['failed_files'] for item in checked.json()['report']['log_types'])
+    assert 'timeout' in json.dumps(checked.json()['report'])
+    error(approve(client,checked.headers['etag']),409,'REVALIDATION_REQUIRED')
+
+
+@pytest.mark.parametrize('change',['profile','settings','sample'])
+def test_validation_discards_a_report_when_its_inputs_change(running,monkeypatch,change):
+    client,runtime,day=running;created=create(client);original=runtime.profiles.runner.run
+    async def race(*args):
+        report=await original(*args)
+        if change=='profile':
+            changed=ParsingProfile.model_validate(profile()).model_copy(update={'description':'concurrent editor'})
+            await runtime.profiles.repository.replace('synthetic-v1',changed,created.headers['etag'])
+        elif change=='settings':
+            settings,tag=runtime.settings.get();settings.retention_count+=1;runtime.settings.replace(settings,tag)
+        else:
+            with (day/'sequence.log').open('a',encoding='utf-8') as stream:stream.write('changed\n')
+        return report
+    monkeypatch.setattr(runtime.profiles.runner,'run',race)
+    error(validate(client,created.headers['etag']),412 if change=='profile' else 409,
+          'EDIT_CONFLICT' if change=='profile' else 'REVALIDATION_REQUIRED')
+    assert get(client).json()['validation'] is None
+    assert get(client).json()['profile']['status']=='draft'
+
+
+def test_unavailable_dedicated_alarm_root_is_explicit_and_can_be_accepted(running):
+    client,runtime,day=running
+    settings,tag=runtime.settings.get()
+    settings.alarm_root=settings.modules[0].root.model_copy(update={'path_template':str(day.parent/'missing'/'{날짜}')})
+    runtime.settings.replace(settings,tag)
+    checked=validate(client,create(client).headers['etag'],allow=True)
+    assert checked.status_code==200 and 'ALARM_ROOT_UNAVAILABLE' in checked.json()['warnings']
+    assert 'ALARM_UNAVAILABLE_ACCEPTED' in checked.json()['warnings']
+    assert approve(client,checked.headers['etag']).status_code==200
+
+
+def _slow_file(**_):
+    time.sleep(30)
+
+
+def test_cancelling_data_coordination_reaps_its_actual_child_processes(tmp_path):
+    import multiprocessing
+    from parsing.models import LogFile
+    from parsing.runner import FileJob,run_jobs
+    baseline={child.pid for child in multiprocessing.active_children()}
+    event=threading.Event()
+    file=LogFile(source_root='Module1',source_file='20261006/sequence.log',log_type='sequence',date='20261006',size=0,mtime=0)
+    job=FileJob(tmp_path/'sequence.log',file)
+    def coordinate():return list(run_jobs([(job,{})],_slow_file,workers=1,timeout_s=30,cancel_event=event))
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future=pool.submit(coordinate)
+        deadline=time.monotonic()+5
+        while not ({child.pid for child in multiprocessing.active_children()}-baseline):
+            assert time.monotonic()<deadline
+            time.sleep(.02)
+        event.set()
+        with pytest.raises(InterruptedError):future.result(timeout=7)
+    assert not ({child.pid for child in multiprocessing.active_children()}-baseline)
+
+
+def test_profile_runner_timeout_waits_for_cooperative_cleanup(monkeypatch):
+    from api import profile_runner
+    stopped=threading.Event()
+    def pending(*_,cancel_event,**__):
+        assert cancel_event.wait(2)
+        stopped.set()
+        raise InterruptedError('cancelled')
+    monkeypatch.setattr(profile_runner,'check_profile',pending)
+    runner=profile_runner.ProfileRunner(total_timeout=.03)
+    with pytest.raises(ApiError) as failure:asyncio.run(runner.run([],ParsingProfile.model_validate(profile()),{}))
+    assert failure.value.code=='QUERY_BUDGET_EXCEEDED' and stopped.is_set() and not runner.active

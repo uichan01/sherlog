@@ -1,0 +1,105 @@
+import re
+from typing import Annotated, Literal
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, Query, Request, Response
+
+from api.catalog_routes import connected
+from api.errors import ApiError
+from api.models import ErrorResponse
+from api.profile_models import ProfileCreate, ProfileDraftWrite, ProfileRecord, ProfileSummaryPage, ProfileValidation, ProfileValidationRequest
+from api.profile_repository import public_record, record_tag
+from api.profile_service import ProfileService
+from api.runtime import get_runtime
+from api.settings_service import invalid
+
+router = APIRouter(prefix='/api/profiles')
+ERRORS = {status:{'model':ErrorResponse} for status in (401,403,404,409,422,500,503)}
+EDIT_ERRORS = {**ERRORS, **{status:{'model':ErrorResponse} for status in (412,428)}}
+ETAG = {200:{'headers':{'ETag':{'schema':{'type':'string'}}}}}
+MATCH = {'parameters':[{'name':'If-Match','in':'header','required':True,'schema':{'type':'string','minLength':1}}]}
+Version = Annotated[str,Query(min_length=1)]
+
+
+async def profile_input(request: Request):
+    path = request.url.path
+    if path == '/api/profiles':
+        allowed = {'status','limit','cursor'} if request.method == 'GET' else set()
+    else:
+        allowed = {'profile_version'}
+    for name in request.query_params:
+        if name not in allowed or len(request.query_params.getlist(name)) != 1:
+            invalid('query')
+    if 'limit' in request.query_params and re.fullmatch(r'[0-9]+',request.query_params['limit']) is None:
+        invalid('limit')
+    if request.method == 'GET' or path.endswith('/approve'):
+        async for chunk in request.stream():
+            if chunk:
+                invalid('body')
+
+
+def get_profiles(request: Request) -> ProfileService:
+    service = getattr(get_runtime(request),'profiles',None)
+    if service is None:
+        raise ApiError(503,'NOT_READY','프로파일 서비스가 준비되지 않았습니다.',retryable=True)
+    return service
+
+
+Service = Annotated[ProfileService,Depends(get_profiles)]
+
+
+def edit_tag(request):
+    values = request.headers.getlist('if-match')
+    return None if not values else values[0] if len(values) == 1 else ''
+
+
+@router.get('',operation_id='listProfiles',response_model=ProfileSummaryPage,
+            dependencies=[Depends(profile_input)],responses={**ERRORS,400:{'model':ErrorResponse}})
+def list_profiles(response: Response,service: Service,
+                  status: Annotated[Literal['draft','validated','approved'] | None,Query()] = None,
+                  limit: Annotated[int,Query(ge=1,le=500)] = 100,
+                  cursor: Annotated[str | None,Query(min_length=1)] = None):
+    response.headers['Cache-Control'] = 'no-store'
+    return service.listing(status,limit,cursor)
+
+
+@router.post('',operation_id='createProfile',status_code=201,response_model=ProfileRecord,
+             dependencies=[Depends(profile_input)],responses={**ERRORS,201:{'headers':{'ETag':{'schema':{'type':'string'}},'Location':{'schema':{'type':'string'}}}}})
+async def create_profile(body: ProfileCreate,response: Response,service: Service):
+    row = await service.repository.create(body.profile)
+    response.headers['ETag'] = record_tag(row)
+    response.headers['Location'] = '/api/profiles/detail?' + urlencode({'profile_version':body.profile.version_id})
+    response.headers['Cache-Control'] = 'no-store'
+    return public_record(row)
+
+
+@router.get('/detail',operation_id='getProfile',response_model=ProfileRecord,
+            dependencies=[Depends(profile_input)],responses={**ERRORS,**ETAG})
+def get_profile(profile_version: Version,response: Response,service: Service):
+    value,tag=service.get(profile_version)
+    response.headers['ETag']=tag;response.headers['Cache-Control']='no-store'
+    return value
+
+
+@router.put('/draft',operation_id='replaceProfileDraft',response_model=ProfileRecord,
+            dependencies=[Depends(profile_input)],responses={**EDIT_ERRORS,**ETAG},openapi_extra=MATCH)
+async def replace_draft(profile_version: Version,body: ProfileDraftWrite,request: Request,response: Response,service: Service):
+    row=await service.repository.replace(profile_version,body.profile,edit_tag(request))
+    response.headers['ETag']=record_tag(row);response.headers['Cache-Control']='no-store'
+    return public_record(row)
+
+
+@router.post('/validate',operation_id='validateProfile',response_model=ProfileValidation,
+             dependencies=[Depends(profile_input)],responses={**EDIT_ERRORS,**ETAG},openapi_extra=MATCH)
+async def validate_profile(profile_version: Version,body: ProfileValidationRequest,request: Request,response: Response,service: Service):
+    value,tag=await connected(request,service.validate(profile_version,body,edit_tag(request)))
+    response.headers['ETag']=tag;response.headers['Cache-Control']='no-store'
+    return value
+
+
+@router.post('/approve',operation_id='approveProfile',response_model=ProfileRecord,
+             dependencies=[Depends(profile_input)],responses={**EDIT_ERRORS,**ETAG},openapi_extra=MATCH)
+async def approve_profile(profile_version: Version,request: Request,response: Response,service: Service):
+    value,tag=await connected(request,service.approve(profile_version,edit_tag(request)))
+    response.headers['ETag']=tag;response.headers['Cache-Control']='no-store'
+    return value
