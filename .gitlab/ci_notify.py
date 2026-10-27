@@ -1,7 +1,8 @@
 """파이프라인 결과를 Mattermost에 카드로 보낸다. .gitlab-ci.yml의 notify-* 잡이 실행한다.
 
-표준 라이브러리만 쓴다. GITLAB_API_TOKEN(read_api)이 없으면 실패 잡 · 로그 · 변경 파일 없이 보낸다.
-카드 순서: (실패 잡 · 빌드 로그 | 미리보기) → MR · 파이프라인 → 커밋 · 브랜치 → 소요 시간 · 작업자 → 변경 파일 → 로그 끝
+표준 라이브러리만 쓴다. GITLAB_API_TOKEN(read_api)이 없으면 실패 잡 · 변경 파일 없이 보낸다.
+카드 순서: (실패 잡 · 빌드 로그 | 미리보기) → MR · 파이프라인 → 커밋 · 브랜치 → 소요 시간 · 작업자 → 변경 파일
+로그 끝 몇 줄은 넣지 않는다 — 대개 "Job failed: exit code 1" 같은 마무리 줄이라 원인이 안 보인다. 빌드 로그 링크 · MR Tests 탭을 본다.
 로컬 확인: MM_WEBHOOK_URL 없이 실행하면 보낼 JSON을 출력만 한다.
 """
 import json
@@ -12,13 +13,12 @@ import urllib.request
 from datetime import datetime, timezone
 
 E = os.environ.get
-LOG_LINES = 5    # 실패 잡 로그는 끝에서 이만큼 (전체는 빌드 로그 링크)
 
 
-def api(path, raw=False):
+def api(path):
     token = E("GITLAB_API_TOKEN")
     if not token:
-        print("GITLAB_API_TOKEN 없음 — 실패 잡 · 로그 · 변경 파일 생략", file=sys.stderr)
+        print("GITLAB_API_TOKEN 없음 — 실패 잡 · 변경 파일 생략", file=sys.stderr)
         return None
     req = urllib.request.Request(
         f"{E('CI_API_V4_URL')}/projects/{E('CI_PROJECT_ID')}/{path}",
@@ -30,7 +30,7 @@ def api(path, raw=False):
     except OSError as e:  # 정보가 덜 가도 알림 자체는 보낸다
         print(f"API 실패 {path}: {e}", file=sys.stderr)
         return None
-    return body if raw else json.loads(body)
+    return json.loads(body)
 
 
 def changes():
@@ -61,13 +61,6 @@ def merge_request():
     return None, E("CI_COMMIT_TITLE")
 
 
-def log_tail(job_id):
-    trace = api(f"jobs/{job_id}/trace", raw=True) or ""
-    trace = re.sub(r"\x1b\[[0-9;]*[A-Za-z]|section_(start|end):\d+:\S+", "", trace)
-    lines = [l.split("\r")[-1].rstrip() for l in trace.splitlines()]
-    return "\n".join([l for l in lines if l][-LOG_LINES:])
-
-
 def duration():
     start = datetime.fromisoformat(E("CI_PIPELINE_CREATED_AT").replace("Z", "+00:00"))
     s = int((datetime.now(timezone.utc) - start).total_seconds())
@@ -84,14 +77,13 @@ def payload():
     mr_url = f"{project}/-/merge_requests/{mr_no}"
     authors, files, base = changes()
 
-    fields, log = [], ""
+    fields = []
     if not ok:
         failed = api(f"pipelines/{E('CI_PIPELINE_ID')}/jobs?scope%5B%5D=failed") or []
         if failed:
             fields.append({"short": True, "title": "실패 잡",
                            "value": "\n".join(f"[{j['name']}]({j['web_url']}) · {j['stage']}" for j in failed)})
             fields.append({"short": True, "title": "빌드 로그", "value": f"[전체 로그 보기]({failed[0]['web_url']})"})
-            log = log_tail(failed[0]["id"])
         else:
             fields.append({"short": False, "title": "실패 잡", "value": f"[확인 링크]({E('CI_PIPELINE_URL')})"})
     elif E("PREVIEW_URL"):
@@ -113,8 +105,6 @@ def payload():
     if files:
         diff_url = f"{mr_url}/diffs" if mr_no else f"{project}/-/compare/{base}...{sha}"
         fields.append({"short": False, "title": "변경 파일", "value": f"[{len(files)}개 보기]({diff_url})"})
-    if log:  # 맨 밑에 짧게. 전체는 위의 빌드 로그 링크
-        fields.append({"short": False, "title": f"로그 끝 {LOG_LINES}줄", "value": f"```\n{log}\n```"})
 
     return {
         # 멘션은 첨부(attachments) 안에서는 알림이 안 가서 본문에 둔다. 성공은 멘션 없음
