@@ -1,0 +1,35 @@
+{
+  "name": "dummy-errors",
+  "version": 1,
+  "status": "draft",
+  "categories": {
+    "timeout": "대기·시간 초과를 알리는 문장",
+    "interlock": "인터락이 걸렸다는 문장",
+    "sensor": "센서 값을 읽지 못했다는 문장",
+    "motion": "구동·위치 오류 문장",
+    "vacuum": "진공 오류 문장",
+    "temperature": "온도가 범위를 벗어났다는 문장",
+    "wafer": "웨이퍼 감지 오류 문장",
+    "safety": "도어 열림·비상 정지 문장",
+    "warning": "경고 알람",
+    "operator_prompt": "작업자에게 확인을 묻는 알람"
+  },
+  "patterns": [
+    {"id": "wait_seconds_error", "category": "timeout", "kind": "error", "template": "WaitSeconds Error"},
+    {"id": "timeout_error", "category": "timeout", "kind": "error", "template": "Timeout Error"},
+    {"id": "timeout_occurred", "category": "timeout", "kind": "error", "template": "Timeout occurred (<*>ms) - <*>"},
+    {"id": "interlock_error", "category": "interlock", "kind": "error", "template": "Interlock Error"},
+    {"id": "sensor_read_error", "category": "sensor", "kind": "error", "template": "Sensor Read Error"},
+    {"id": "motion_error", "category": "motion", "kind": "error", "template": "Motion Error"},
+    {"id": "robot_position_error", "category": "motion", "kind": "error", "template": "Robot Position Error"},
+    {"id": "vacuum_error", "category": "vacuum", "kind": "error", "template": "Vacuum Error"},
+    {"id": "temperature_out_of_range", "category": "temperature", "kind": "error", "template": "Temperature Out of Range"},
+    {"id": "wafer_not_detected", "category": "wafer", "kind": "error", "template": "Wafer Not Detected"},
+    {"id": "door_open", "category": "safety", "kind": "error", "template": "Alarm <*> : Door Open"},
+    {"id": "emo_pressed", "category": "safety", "kind": "error", "template": "Alarm <*> : EMO Pressed"},
+    {"id": "submodule_warning", "category": "warning", "kind": "alarm", "alarm_id": "0160722"},
+    {"id": "leak_rate_warning", "category": "warning", "kind": "alarm", "alarm_id": "0164034"},
+    {"id": "rf_hardware_interlock", "category": "interlock", "kind": "alarm", "alarm_id": "0160697"},
+    {"id": "dechuck_confirm", "category": "operator_prompt", "kind": "alarm", "alarm_id": "0161113"}
+  ]
+}
