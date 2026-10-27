@@ -2,9 +2,17 @@
 
 > 2026-10-27 KST · Jira 조회 + dev 8714486 + -71 MR 준비 변경 기준
 
+## 이 작업표의 사용·갱신 규칙
+
+- 모든 BE 코드·테스트·설정·API·저장 구조·관련 문서 작업 전에 이 문서를 먼저 읽는다. 담당 범위·선행 조건·우선순위를 확인한 뒤 착수할 Jira와 최신 dev의 구현을 대조한다.
+- 구현 범위·완료/대기 상태·의존성·다음 작업 순서가 바뀌면 같은 커밋 또는 MR에서 기준일과 관련 표·집계를 갱신한다.
+- MR 검토 대기·dev 병합 완료·실제 AI 등 외부 연동/검증 대기를 구분한다. 다른 담당자의 확인되지 않은 진행 상태를 임의로 완료 처리하지 않는다.
+
+이 규칙은 저장소 [AGENTS.md](../AGENTS.md)의 필수 개발 지침이며, [백엔드 실행 안내](BACKEND_SETUP.md)에서도 이 문서로 연결한다.
+
 ## 집계 기준
 
-프로젝트 S15P31B107의 BE Task/Bug 37개를 조회했다. 설계·인프라·자동화는 기능 구현과 구분하고, labels=be-implementation인 **구현 계획 30개**를 기능 진행률의 분모로 사용한다. 담당은 이어진 23개, 강현지 7개다. [구현 계획 Jira 조회](https://ssafy.atlassian.net/issues/?jql=project%20%3D%20S15P31B107%20AND%20labels%20%3D%20be-implementation%20ORDER%20BY%20key)는 시간에 따라 바뀔 수 있으며 아래는 이 날짜의 snapshot이다. 이슈 개수 비율은 코드량·제품 완성도·성능 비율이 아니다.
+프로젝트 S15P31B107의 BE Task/Bug 37개를 조회했다. 설계·인프라·자동화는 기능 구현과 구분하고, labels=be-implementation인 **구현 계획 30개**를 기능 진행률의 분모로 사용한다. 담당은 이어진 23개, 강현지 7개다. [구현 계획 Jira 조회](https://ssafy.atlassian.net/issues/?jql=project%20%3D%20S15P31B107%20AND%20labels%20%3D%20be-implementation%20AND%20issuetype%20in%20%28Task%2C%20Bug%29%20ORDER%20BY%20key)는 시간에 따라 바뀔 수 있으며 아래는 이 날짜의 snapshot이다. 이슈 개수 비율은 코드량·제품 완성도·성능 비율이 아니다.
 
 ## 어느 정도 구현했는가
 
