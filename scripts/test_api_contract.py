@@ -92,6 +92,14 @@ class DataApiContractTests(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, 'Runtime routes'):
                     check_runtime_routes(changed)
 
+    def test_runtime_settings_constraints_must_match_published_dtos(self):
+        for name in ('Settings', 'ModuleConfig', 'RootConfig', 'Policy'):
+            with self.subTest(schema=name):
+                changed = copy.deepcopy(self.doc)
+                changed['components']['schemas'][name]['additionalProperties'] = True
+                with self.assertRaisesRegex(AssertionError, 'Runtime settings schema drift: ' + name):
+                    check_runtime_routes(changed)
+
 
 if __name__ == '__main__':
     unittest.main()

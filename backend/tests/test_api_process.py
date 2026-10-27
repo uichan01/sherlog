@@ -41,6 +41,14 @@ def test_real_process_binds_loopback_authenticates_and_reports_one_ready_frame(t
             assert client.get('/api/health').status_code == 401
             response = client.get('/api/health', headers={'X-Sherlog-Session': token})
             assert response.status_code == 200 and response.json() == {'status': 'ok'}
+            settings = client.get('/api/settings', headers={'X-Sherlog-Session': token})
+            assert settings.status_code == 200 and settings.json()['modules'] == []
+            body = settings.json()
+            body['retention_count'] = 21
+            saved = client.put('/api/settings', json=body,
+                               headers={'X-Sherlog-Session': token, 'If-Match': settings.headers['etag']})
+            assert saved.status_code == 200 and saved.json()['retention_count'] == 21
+            assert saved.headers['etag'] != settings.headers['etag']
         assert lines.empty()
     finally:
         process.terminate()
@@ -90,3 +98,19 @@ def test_incompatible_db_never_announces_ready_and_preserves_existing_file(tmp_p
     finally:
         if process.poll() is None:
             process.kill(); process.wait(timeout=5)
+
+
+def test_corrupt_settings_never_announces_ready_or_overwrites_file(tmp_path):
+    target = tmp_path / 'sherlog-settings.json'
+    target.write_bytes(b'{PRIVATE_BROKEN_SETTINGS_KEY')
+    token = secrets.token_urlsafe(32)
+    process = start_process()
+    try:
+        stdout, stderr = process.communicate(json.dumps({'session': token, 'result_directory': str(tmp_path)}) + '\n', timeout=15)
+        assert process.returncode != 0 and stdout == ''
+        assert token not in stderr and 'PRIVATE_BROKEN_SETTINGS_KEY' not in stderr
+        assert target.read_bytes() == b'{PRIVATE_BROKEN_SETTINGS_KEY'
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=5)

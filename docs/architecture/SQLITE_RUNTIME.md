@@ -91,4 +91,4 @@ StorageError는 SQL·바인딩 값·원문·키·경로를 공개 메시지로 �
 
 `backend/tests/test_storage_runtime.py`는 합성 임시 DB로 최초 생성·재기동·스키마 대조·순환 FK·중간 rollback·16개 동시 갱신·실제 busy timeout·읽기 snapshot·종료 대기·동일/다른 프로세스 소유·강제 종료 뒤 커밋 WAL 복구·미지원 버전 보존·네트워크 경로·읽기 전용·JSON을 검사한다. 디스크 부족/IO 오류는 엔진 오류 주입으로 검증하며 실제 디스크를 채우지 않는다. Windows Python 3.12.14 / SQLite 3.53.1에서 검증했다. API 테스트는 DB 준비 뒤 health 및 호환 불가 DB에서 ready 미출력을 확인한다. Linux에서도 같은 테스트를 CI로 실행한다.
 
-설정 파일·ETag(-67), 기능별 Repository/API(-69/-71/-81 등), job/AI 중단 상태 복구(-71), Electron 종료 제어(-87), DB 마이그레이션은 후속 범위다.
+[설정 파일·ETag(-67)](../SETTINGS_API.md)는 구현했다. 기능별 Repository/API(-69/-71/-81 등), job/AI 중단 상태 복구(-71), Electron 종료 제어(-87), DB 마이그레이션은 후속 범위다.
