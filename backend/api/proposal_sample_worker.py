@@ -1,0 +1,91 @@
+"""Bounded DATA sampling in a disposable process; no network, DB or logging."""
+import json
+from pathlib import Path
+import stat
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from catalog_worker import contained, identity
+from parsing.sampling import select_sample
+
+FILE_BYTES = 4 * 1024 * 1024
+TOTAL_BYTES = 16 * 1024 * 1024
+LINE_BYTES = 128 * 1024
+MAX_LINES = 100_000
+WIRE_BYTES = 8 * 1024 * 1024
+
+
+class BudgetExceeded(Exception):
+    pass
+
+
+class SourceChanged(Exception):
+    pass
+
+
+class BoundedFile:
+    def __init__(self, file, budget):
+        self.file = file
+        self.budget = budget
+
+    def read_bytes(self):
+        file = self.file
+        path, base = Path(file['path']), Path(file['base'])
+        contained(path, base)
+        before = path.stat()
+        proof = identity(path) + [before.st_mode, before.st_ctime_ns]
+        if proof != file['identity'] or not stat.S_ISREG(before.st_mode):
+            raise SourceChanged()
+        if before.st_size > min(FILE_BYTES, self.budget[0]):
+            raise BudgetExceeded()
+        with path.open('rb') as stream:
+            import os
+            opened = os.fstat(stream.fileno())
+            if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns):
+                raise SourceChanged()
+            raw = stream.read(min(FILE_BYTES, self.budget[0]) + 1)
+        if len(raw) > min(FILE_BYTES, self.budget[0]):
+            raise BudgetExceeded()
+        self.budget[0] -= len(raw)
+        lines = raw.split(b'\n')
+        if len(lines) > MAX_LINES or any(len(line) > LINE_BYTES for line in lines):
+            raise BudgetExceeded()
+        contained(path, base)
+        after = path.stat()
+        if identity(path) + [after.st_mode, after.st_ctime_ns] != proof:
+            raise SourceChanged()
+        return raw
+
+
+def sample(data):
+    budget = [TOTAL_BYTES]
+    output = []
+    for kind in ('sequence', 'submodule', 'alarm'):
+        files = [(file['source_file'], BoundedFile(file, budget)) for file in data['files'] if file['log_type'] == kind]
+        chosen = select_sample(files, kind, seed=0)
+        if not chosen.block and not chosen.lines:
+            return {'error': 'invalid'}
+        output.append(chosen.model_dump(mode='json'))
+    return {'data': {'samples': output}}
+
+
+def main():
+    try:
+        raw = sys.stdin.buffer.read(WIRE_BYTES + 1)
+        result = sample(json.loads(raw)) if len(raw) <= WIRE_BYTES else {'error':'budget'}
+    except BudgetExceeded:
+        result = {'error':'budget'}
+    except SourceChanged:
+        result = {'data':{'changed':True}}
+    except PermissionError:
+        result = {'error':'denied'}
+    except (FileNotFoundError, NotADirectoryError):
+        result = {'error':'missing'}
+    except Exception:
+        result = {'error':'invalid'}
+    wire = json.dumps(result, ensure_ascii=True, allow_nan=False).encode('ascii')
+    sys.stdout.buffer.write(wire if len(wire) <= WIRE_BYTES else b'{"error":"budget"}')
+
+
+if __name__ == '__main__':
+    main()

@@ -137,13 +137,13 @@ profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인�
 
 `POST /api/profiles/proposals`
 
-구현: planned · 단계: P0 · 담당: BE 1 + DATA + AI · 화면: SC-02a · 요구사항: FR-05
+구현: implemented · 단계: P0 · 담당: BE 1 + DATA + AI · 화면: SC-02a · 요구사항: FR-05
 
-사용자 명시 요청. Sequence/Submodule/Alarm 샘플 각각 1개 이상 검사. DATA sampling→사내 AI→DATA 검증 후 draft 새 버전 저장. 제한된 동기 호출, 120초 타임아웃이면 504. 실패한 후보를 승인으로 저장하지 않는다. 재제안도 새 version.
+사용자 명시 요청. 등록 루트·날짜의 Sequence/Submodule/Alarm 참조 각각 1개 이상 검사. 제한된 DATA sampling→주입형 AI adapter→파일 분류/200행 표본 검증 후 새 draft만 저장. 전체 준비 예산 120초, 초과 504. AI 생성기는 아직 미제공이며 기본 runtime은 503 AI_UNAVAILABLE. 테스트용 provider를 실제 생성 완료 근거로 사용하지 않는다. 재제안은 새 version.
 
 요청 JSON: `ProfileProposalRequest` (아래 DTO 필드표 참조).
 
-성공: `201` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `503`, `504`.
+성공: `201` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `503`, `504`, `404`.
 
 ## `getProfile` — 프로파일 상세
 
@@ -931,7 +931,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
-| `files` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `files` | SampleFile[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `ProfileCreate`
 
@@ -952,7 +952,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `name` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `samples` | SampleSelection | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `instructions` | string | 아니오 | 재제안 보완 요청. 원문 전체나 키를 받지 않음. |
+| `instructions` | string | 아니오 | 재제안 보완 요청. 원문 전체나 키를 받지 않음. 기본값: "" |
 
 ### `ProfileRecord`
 
@@ -1626,3 +1626,11 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `text` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `evidence_refs` | EvidenceRef[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `SampleFile`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `log_type` | string | 예 |  값: sequence, submodule, alarm |
