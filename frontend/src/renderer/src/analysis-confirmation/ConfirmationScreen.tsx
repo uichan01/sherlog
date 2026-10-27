@@ -9,10 +9,11 @@ import { formatDate } from '../log-selection/calendar.ts'
 import type { ComparisonSelection } from '../baseline-selection/types.ts'
 import { scopeKey } from '../baseline-selection/types.ts'
 import type { AnalysisPreviewReceipt, ConfirmationAdapter } from './types.ts'
+import type { SettingsSnapshot } from '../analysis-settings/types.ts'
 import { ConfirmationModel, selectionProblem } from './model.ts'
 import './style.css'
 
-export function ConfirmationScreen({ selection, adapter, onEdit, onStart }: { selection: ComparisonSelection; adapter: ConfirmationAdapter; onEdit: (step: 1 | 2 | 3) => void; onStart?: (receipt: AnalysisPreviewReceipt) => void }) {
+export function ConfirmationScreen({ selection, adapter, onEdit, onStart, settingsSnapshot }: { selection: ComparisonSelection; adapter: ConfirmationAdapter; onEdit: (step: 1 | 2 | 3) => void; onStart?: (receipt: AnalysisPreviewReceipt) => void; settingsSnapshot?: SettingsSnapshot }) {
   const [model] = useState(() => new ConfirmationModel(adapter, selection))
   const state = useSyncExternalStore(model.subscribe, model.snapshot)
   useEffect(() => model.dispose, [model])
@@ -31,6 +32,7 @@ export function ConfirmationScreen({ selection, adapter, onEdit, onStart }: { se
     <h1 className="title-1" tabIndex={-1}>새 분석 · 확인 · 분석 시작</h1>
     <AnalysisSteps current={4} logLabel={`${formatDate(logs.date)} · ${moduleName}`} profileLabel={`${profile.name} v${profile.version}`} comparisonLabel={selection.explicitErrorsOnly ? '비교 안 함 · 명시적 오류만' : `${compared}/${choices.length}개 범위 비교`} onLogs={state.submitting ? undefined : () => edit(1)} onProfile={state.submitting ? undefined : () => edit(2)} onComparison={state.submitting ? undefined : () => edit(3)} />
     <section className="confirmation-intro"><h2 className="title-2">4. 확인 · 분석 시작</h2><p className="caption">고른 설정을 확인해요. 바꿀 곳이 있으면 해당 단계로 돌아갈 수 있어요.</p></section>
+    {settingsSnapshot && <Card role="region" aria-label="분석 설정 스냅샷" className="confirmation-panel"><h2 className="title-3">목업 설정 · 세션 버전 {settingsSnapshot.revision}</h2><p className="caption">End 누락 {settingsSnapshot.data.missingEndMinutes}분 · 기준 초과 {settingsSnapshot.data.deviationPercent}% · 요청 옵션이며 실제 탐지는 수행하지 않아요. 새 분석을 시작할 때의 저장값을 유지해요.</p></Card>}
     <Alert role="note" className="selection-preview"><InfoIcon aria-hidden="true" /><AlertTitle>지금은 목업 분석 요청만 확인해요</AlertTitle><AlertDescription>실제 API·파일 읽기·파싱·AI·작업 생성은 호출하지 않아요. 분석 시작 버튼은 요청 예시를 확인한 뒤 목업 진행 화면으로 이동해요. 표시되는 진행률은 실제 분석이 아니에요.</AlertDescription></Alert>
     <div className="confirmation-cards">
       <Card role="region" aria-labelledby="confirmation-logs-title" className="confirmation-panel"><div className="confirmation-panel-heading"><h2 id="confirmation-logs-title" className="title-3">1 로그 선택</h2><Button variant="outline" size="sm" disabled={state.submitting} onClick={() => edit(1)} aria-label="로그 선택 바꾸기"><PencilIcon aria-hidden="true" />바꾸기</Button></div><dl><dt>날짜 · 모듈</dt><dd>{formatDate(logs.date)} · {moduleName}</dd><dt>경로</dt><dd className="mono-2">{logs.resolvedPath}</dd><dt>파일 수</dt><dd>{logs.summary.file_count}개 · 목업</dd></dl><p className="caption">{logs.pathSource === 'electron' ? '폴더 경로만 실제 선택 · 파일/권한 미확인' : '경로·접근 상태는 목업'} · 선택 날짜에 시작한 공정 기준</p></Card>

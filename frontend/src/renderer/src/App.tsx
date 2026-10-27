@@ -6,6 +6,11 @@ import { createMockProgressAdapter } from './analysis-progress/mockAdapter.ts'
 import type { ProgressAdapter } from './analysis-progress/types.ts'
 import type { AnalysisPreviewReceipt } from './analysis-confirmation/types.ts'
 import { HomeScreen } from './home/HomeScreen'
+import { SettingsScreen } from './analysis-settings/SettingsScreen'
+import { SettingsModel } from './analysis-settings/model.ts'
+import { createMockSettingsAdapter, initialSettings } from './analysis-settings/mockAdapter.ts'
+import type { SettingsAdapter, SettingsSnapshot } from './analysis-settings/types.ts'
+import { requestKey } from './analysis-confirmation/types.ts'
 import { activeEntry, addHistory, updateHistory, type HistoryEntry, type ProgressUpdate } from './home/model.ts'
 import type { ProgressSnapshot } from './analysis-progress/types.ts'
 import { createMockConfirmationAdapter } from './analysis-confirmation/mockAdapter.ts'
@@ -27,7 +32,7 @@ import { createMockProfileAdapter } from './parsing-profile/mockAdapter.ts'
 import { logKey, type ProfileAdapter, type ProfileOption } from './parsing-profile/types.ts'
 import { Button } from './components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { LogSelectionScreen } from './log-selection/LogSelectionScreen'
 import { createMockAdapter } from './log-selection/mockAdapter.ts'
 import type { LogSelection, LogSelectionAdapter } from './log-selection/types.ts'
@@ -35,7 +40,10 @@ function initialTheme(): 'light' | 'dark' {
   try { const saved = localStorage.getItem('sherlog.theme'); if (saved === 'light' || saved === 'dark') return saved } catch { /* 시스템 테마로 대체 */ }
   return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
-export default function App({ adapter, profileAdapter, baselineAdapter, reviewAdapter, creationAdapter, confirmationAdapter, progressAdapter }: { adapter?: LogSelectionAdapter; profileAdapter?: ProfileAdapter; baselineAdapter?: BaselineAdapter; reviewAdapter?: ReviewAdapter; creationAdapter?: CreationAdapter; confirmationAdapter?: ConfirmationAdapter; progressAdapter?: ProgressAdapter }) {
+export default function App({ adapter, profileAdapter, baselineAdapter, reviewAdapter, creationAdapter, confirmationAdapter, progressAdapter, settingsAdapter }: { adapter?: LogSelectionAdapter; profileAdapter?: ProfileAdapter; baselineAdapter?: BaselineAdapter; reviewAdapter?: ReviewAdapter; creationAdapter?: CreationAdapter; confirmationAdapter?: ConfirmationAdapter; progressAdapter?: ProgressAdapter; settingsAdapter?: SettingsAdapter }) {
+  const [settingsModel] = useState(() => new SettingsModel(settingsAdapter || createMockSettingsAdapter(), initialSettings()))
+  useSyncExternalStore(settingsModel.subscribe, settingsModel.snapshot)
+  const [draftSettings, setDraftSettings] = useState<SettingsSnapshot | undefined>(undefined)
   const [source] = useState(() => adapter || createMockAdapter())
   const [profileStore] = useState(() => createSessionProfileStore(profileAdapter || createMockProfileAdapter()))
   const profileSource = profileStore.adapter
@@ -54,7 +62,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const [progress, setProgress] = useState<{ key: string; receipt: AnalysisPreviewReceipt; initialSnapshot?: ProgressSnapshot } | null>(null)
   const [entries, setEntries] = useState<HistoryEntry[]>([])
   const [draft, setDraft] = useState(0)
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 'review' | 'baseline-create' | 'progress' | 'home'>('home')
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 'review' | 'baseline-create' | 'progress' | 'home' | 'settings'>('home')
   const [reading, setReading] = useState<ReadingSelection | null>(null)
   const [logs, setLogs] = useState<LogSelection | null>(null)
   const [theme, setTheme] = useState(initialTheme)
@@ -63,18 +71,21 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   }, [progress])
   function beginProgress(receipt: AnalysisPreviewReceipt) {
     if (entries.some(activeEntry)) return
+    if (draftSettings) { const request = structuredClone({ ...receipt.request, settingsSnapshot: draftSettings }); receipt = { ...receipt, request, requestKey: requestKey(request) } }
     const key = crypto.randomUUID()
     setEntries(rows => addHistory(rows, { id: key, startedAt: Date.now(), receipt, update: { snapshot: null, starting: true, cancelling: false, error: '' } }))
     setProgress({ key, receipt: structuredClone(receipt) }); setStep('progress')
   }
   function newAnalysis() {
     if (entries.some(activeEntry)) return
+    setDraftSettings(settingsModel.snapshot().saved.revision ? settingsModel.capture() : undefined)
     setDraft(value => value + 1); setLogs(null); setReading(null); setComparison(null); setReview(null); setCreation(null); setProgress(null); setCreatedBaseline(null); setStep(1)
   }
   function openHistory(entry: HistoryEntry) {
     const active = entries.find(activeEntry)
     if (active && active.id !== entry.id) return
     const selection = structuredClone(entry.receipt.request.selection)
+    setDraftSettings(structuredClone(entry.receipt.request.settingsSnapshot))
     setLogs(selection.reading.logs); setReading(selection.reading); setComparison(selection)
     if (entry.update.snapshot?.status === 'failed' || (!entry.update.snapshot && entry.update.error)) { setDraft(value => value + 1); setProgress(null); setStep(2); return }
     if (progress?.key !== entry.id) setProgress({ key: entry.id, receipt: structuredClone(entry.receipt), initialSnapshot: entry.update.snapshot || undefined })
@@ -93,6 +104,8 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     if (!creation || !reading || result.scopeKey !== creationKey(creation) || readingKey(reading) !== readingKey(creation.reading)) return
     baselineStore.add(result); setCreatedBaseline({ readingKey: readingKey(reading), item: result.baseline }); setCreation(null); setStep(3)
   }
+  function goHome() { if (step !== 'settings' || settingsModel.requestLeave()) setStep('home') }
+  useEffect(() => settingsModel.dispose, [settingsModel])
   useEffect(() => { document.querySelector<HTMLElement>(`[data-analysis-page="${step}"] h1`)?.focus() }, [step])
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -101,7 +114,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   }, [theme])
   return <TooltipProvider delayDuration={300}>
     <header className={`selection-appbar${step !== 1 ? ' is-profile' : ''}${step === 3 ? ' is-baseline' : ''}${step === 4 ? ' is-confirmation' : step === 'progress' ? ' is-progress' : ''}${step === 'review' ? ' is-review' : ''}${step === 'baseline-create' ? ' is-creation' : ''}`}>
-      <span className="sl-logo">SHERLOG</span><span className="selection-breadcrumb"><button type="button" className="home-link" onClick={() => setStep('home')}>홈</button>{step === 'home' ? '' : ' › 새 분석'}{step === 2 ? ' › 읽는 방법' : step === 3 ? ' › 비교 기준' : step === 4 ? ' › 확인 · 분석 시작' : step === 'progress' ? ' › 분석 진행' : step === 'review' ? ' › 읽는 방법 › 프로파일 검토' : step === 'baseline-create' ? ' › 비교 기준 › 정상 기준 만들기' : ''}</span>
+      <span className="sl-logo">SHERLOG</span><span className="selection-breadcrumb"><button type="button" className="home-link" onClick={goHome}>홈</button>{step === 'home' ? '' : step === 'settings' ? ' › 분석 설정' : ' › 새 분석'}{step === 2 ? ' › 읽는 방법' : step === 3 ? ' › 비교 기준' : step === 4 ? ' › 확인 · 분석 시작' : step === 'progress' ? ' › 분석 진행' : step === 'review' ? ' › 읽는 방법 › 프로파일 검토' : step === 'baseline-create' ? ' › 비교 기준 › 정상 기준 만들기' : ''}</span>
       <span className="selection-search caption" aria-disabled="true">전체 검색 · 준비 중</span>
       <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="selection-theme" aria-label={theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
         <span className="design-theme" aria-hidden="true" /><span className="selection-sun" aria-hidden="true">☼</span>
@@ -112,8 +125,9 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     {reading && <div data-analysis-page="3" hidden={step !== 3}><BaselineSelectionScreen key={readingKey(reading)} reading={reading} adapter={baselineSource} onBack={() => setStep(2)} onLogs={() => setStep(1)} onCreate={startCreation} createdBaseline={createdBaseline?.readingKey === readingKey(reading) ? createdBaseline.item : undefined} onNext={selection => { setComparison(selection); setStep(4) }} /></div>}
     {review && <div data-analysis-page="review" hidden={step !== 'review'}><ProfileReviewScreen key={review.id} launch={review} adapter={reviewSource} onBack={() => setStep(2)} onApproved={approveReview} /></div>}
     {creation && <div data-analysis-page="baseline-create" hidden={step !== 'baseline-create'}><BaselineCreateScreen key={creation.id} scope={creation} adapter={creationSource} onCancel={() => { setCreation(null); setStep(3) }} onSaved={savedCreation} /></div>}
-    {comparison && <div data-analysis-page="4" hidden={step !== 4}><ConfirmationScreen key={confirmationKey(comparison)} selection={comparison} adapter={confirmationSource} onEdit={setStep} onStart={beginProgress} /></div>}
+    {comparison && <div data-analysis-page="4" hidden={step !== 4}><ConfirmationScreen key={confirmationKey(comparison)} selection={comparison} adapter={confirmationSource} onEdit={setStep} onStart={beginProgress} settingsSnapshot={draftSettings} /></div>}
     {progress && <div data-analysis-page="progress" hidden={step !== 'progress'}><ProgressScreen key={progress.key} receipt={progress.receipt} adapter={progressSource} initialSnapshot={progress.initialSnapshot} onUpdate={updateProgress} onHome={() => setStep('home')} onBack={() => setStep(4)} onProfile={() => setStep(2)} /></div>}
-    <div data-analysis-page="home" hidden={step !== 'home'}><HomeScreen entries={entries} onNew={newAnalysis} onOpen={openHistory} currentId={progress?.key} /></div>
+    <div data-analysis-page="home" hidden={step !== 'home'}><HomeScreen entries={entries} onNew={newAnalysis} onOpen={openHistory} onSettings={() => setStep('settings')} currentId={progress?.key} /></div>
+    <div data-analysis-page="settings" hidden={step !== 'settings'}><SettingsScreen model={settingsModel} onHome={() => setStep('home')} onNew={newAnalysis} canStart={!entries.some(activeEntry)} /></div>
   </TooltipProvider>
 }
