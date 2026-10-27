@@ -383,7 +383,7 @@ DATA `attrs`의 고정 이름은 `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_n
 
 ## 7. 백엔드 프레임워크
 
-**구현 현황 (S15P31B107-25 / -66):** backend/api에 app factory·/api/health·공통 오류·요청 ID·세션/Host/Origin 검사·lifespan 주입과 Python 로컬 진입점을 구현했습니다. backend/storage는 새 DB 생성/기존 버전·스키마 확인·FK/WAL·단일 writer·짧은 reader·원자적 트랜잭션을 제공합니다. health는 이제 DB 준비 완료를 포함합니다. 기본 내구성은 FULL이며 NORMAL은 명시적으로 선택합니다. 기존 user_version=0/미지원 DB는 수정하지 않고 거부합니다. 기능별 Repository·업무 API·작업 상태 복구와 Electron 통합은 후속 작업입니다. [백엔드 실행 안내](BACKEND_SETUP.md)와 [SQLite 실행 기반](architecture/SQLITE_RUNTIME.md)을 따릅니다.
+**구현 현황 (S15P31B107-25 / -66 / -67):** backend/api에 app factory·/api/health·공통 오류·요청 ID·세션/Host/Origin 검사·lifespan 주입과 Python 로컬 진입점을 구현했습니다. backend/storage는 새 DB 생성/기존 버전·스키마 확인·FK/WAL·단일 writer·짧은 reader·원자적 트랜잭션을 제공합니다. health는 이제 DB 준비 완료를 포함합니다. 기본 내구성은 FULL이며 NORMAL은 명시적으로 선택합니다. 기존 user_version=0/미지원 DB는 수정하지 않고 거부합니다. -67은 설정 GET/PUT·ETag·원자적 파일 교체·PM/별칭/기본 참조 검증과 새 작업용 설정 복사를 제공합니다. 설정 변경은 활성/과거 작업 snapshot을 바꾸지 않습니다. 결과 위치는 기동 전에 정하고 실행 중 DB 이동은 거부합니다. 분석 Repository·나머지 업무 API·작업 상태 복구와 Electron 통합은 후속 작업입니다. [설정 API](SETTINGS_API.md)를 따릅니다. [백엔드 실행 안내](BACKEND_SETUP.md)와 [SQLite 실행 기반](architecture/SQLITE_RUNTIME.md)을 따릅니다.
 
 - **애플리케이션 백엔드:** Python + FastAPI 기반 API, 작업 상태 관리, 모듈 오케스트레이션
 - **데이터 처리 모듈:** DATA 담당이 개발하는 Python 기반 로그 파싱·정규화·품질 검사

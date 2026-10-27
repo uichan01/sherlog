@@ -1,6 +1,6 @@
 # SHERLOG 로컬 백엔드 실행
 
-> 2026-10-27 · S15P31B107-25 / S15P31B107-66 · Python 3.12
+> 2026-10-27 · S15P31B107-25 / -66 / -67 · Python 3.12
 
 ## 설치와 검증
 
@@ -51,20 +51,21 @@ finally:
 '@ | .venv\Scripts\python.exe -
 ```
 
-서버는 127.0.0.1:0으로 한 번 바인딩한 소켓을 그대로 Uvicorn에 넘긴다. DB 생성/버전·스키마·FK·WAL 검증을 포함한 lifespan 시작과 실제 소켓 준비 후 stdout에 `{"type":"ready","port":배정된포트}` 한 줄만 보낸다. 진단은 stderr로 보낸다. 잘못된 부트스트랩은 입력을 되풀이하지 않고 종료 코드 2로 거부한다. 개발 중 콘솔에서 직접 실행한 서버는 Ctrl+C로 종료할 수 있다. Electron의 자동 기동·전용 종료 제어 채널·강제 종료 기한은 S15P31B107-87의 범위다.
+서버는 127.0.0.1:0으로 한 번 바인딩한 소켓을 그대로 Uvicorn에 넘긴다. DB 생성/버전·스키마·FK·WAL 및 설정 파일 검증을 포함한 lifespan 시작과 실제 소켓 준비 후 stdout에 `{"type":"ready","port":배정된포트}` 한 줄만 보낸다. 진단은 stderr로 보낸다. 잘못된 부트스트랩은 입력을 되풀이하지 않고 종료 코드 2로 거부한다. 개발 중 콘솔에서 직접 실행한 서버는 Ctrl+C로 종료할 수 있다. Electron의 자동 기동·전용 종료 제어 채널·강제 종료 기한은 S15P31B107-87의 범위다.
 
 ## 구현된 HTTP와 오류
 
-- GET /api/health: lifespan에 주입된 runtime이 준비되면 `{"status":"ok"}`. **기본 runtime은 결과 DB 생성/버전·스키마·FK·WAL 준비를 확인한다.** 호환 불가 DB는 서버 시작을 중단한다. 분석 엔진 준비와 중단 작업의 상태 복구(-71)는 후속 범위다. 미시작·미준비는 503 NOT_READY다.
-- GET /api/openapi.json: 실제 구현 경로만 보여 주며 현재는 getHealth 하나다. 세션이 필요하다. 설계 계약의 나머지 39개 operationId는 planned이며 실제 라우터로 등록하지 않았다. /api/jobs 등 미구현 경로는 공통 404다.
+- GET /api/health: lifespan에 주입된 runtime이 준비되면 `{"status":"ok"}`. **기본 runtime은 결과 DB 생성/버전·스키마·FK·WAL과 설정 파일 준비를 확인한다.** 호환 불가 DB는 서버 시작을 중단한다. 분석 엔진 준비와 중단 작업의 상태 복구(-71)는 후속 범위다. 미시작·미준비는 503 NOT_READY다.
+- GET/PUT /api/settings: 설정 조회·전체 교체와 ETag를 제공한다. PUT의 If-Match 누락은 428, 편집 충돌은 412다. [설정 API](SETTINGS_API.md)의 기본 참조·경로·snapshot 규칙을 따른다.
+- GET /api/openapi.json: 실제 구현 경로만 보여 주며 getHealth/getSettings/replaceSettings 세 동작이다. 세션이 필요하다. 설계 계약의 나머지 37개 operationId는 planned이며 실제 라우터로 등록하지 않았다. /api/jobs 등 미구현 경로는 공통 404다.
 - 모든 HTTP 요청은 X-Sherlog-Session을 검사한다. 중복·누락·잘못된 세션은 401 SESSION_REQUIRED. Host는 127.0.0.1과 유효한 선택 포트만 허용한다. Origin 헤더가 있는 브라우저 직접 요청은 403으로 거부하며 CORS를 열지 않는다.
 - health에 정의되지 않은 쿼리·본문, DTO의 추가 키·잘못된 타입은 422다. ApiModel은 extra=forbid와 strict=True를 사용한다. FastAPI 입력 오류의 input/msg/ctx는 노출하지 않고 details에는 body/query/path/header/cookie 구간만 안내한다.
-- 저장소의 409·422·503과 404·405·예상 밖 500은 [공통 ErrorResponse](api/API_CONTRACT.json)를 따른다. 서버가 새로 만든 요청 ID는 오류의 request_id, 모든 응답의 X-Request-ID와 진단 로그에서 일치한다. 클라이언트가 보낸 요청 ID는 신뢰하지 않는다. URL·쿼리·본문·헤더·예외 메시지·스택은 요청 진단에 기록하지 않는다.
+- 저장소·설정의 409·412·422·428·503과 404·405·예상 밖 500은 [공통 ErrorResponse](api/API_CONTRACT.json)를 따른다. 서버가 새로 만든 요청 ID는 오류의 request_id, 모든 응답의 X-Request-ID와 진단 로그에서 일치한다. 클라이언트가 보낸 요청 ID는 신뢰하지 않는다. URL·쿼리·본문·헤더·예외 메시지·스택은 요청 진단에 기록하지 않는다.
 
 ## 후속 모듈 주입
 
-`api.app.create_app(LocalConfig(...), runtime_factory=...)`의 runtime_factory는 비동기 context manager다. 자원을 열고 is_ready()를 제공하는 runtime을 yield한 뒤 finally에서 닫는다. api.runtime.get_runtime은 요청별 의존성 진입점이며 테스트에서 dependency_overrides로 바꿀 수 있다. 종료 후 app.state.runtime은 None이 된다. 앱 import나 factory 호출만으로 DB·파서·작업자를 만들지 않는다. 기본 runtime은 LocalConfig의 result_directory가 필요하며, 열린 database를 Repository에 전달한다. writer/reader·내구성·user_version=0 거부·순환 FK 저장 순서는 [SQLite 실행 기반](architecture/SQLITE_RUNTIME.md)을 따른다.
+`api.app.create_app(LocalConfig(...), runtime_factory=...)`의 runtime_factory는 비동기 context manager다. 자원을 열고 is_ready()를 제공하는 runtime을 yield한 뒤 finally에서 닫는다. api.runtime.get_runtime은 요청별 의존성 진입점이며 테스트에서 dependency_overrides로 바꿀 수 있다. 종료 후 app.state.runtime은 None이 된다. 앱 import나 factory 호출만으로 DB·파서·작업자를 만들지 않는다. 기본 runtime은 LocalConfig의 result_directory가 필요하며, 열린 database와 settings 서비스를 전달한다. 최초 결과 폴더의 sherlog-settings.json이 없을 때만 PM 미등록 기본 설정을 만든다. 실행 중 결과 위치 변경은 빈 DB도 409이며 기동 전에 위치를 선택한다. 깨진 설정은 초기화하지 않고 기동을 중단한다. writer/reader·내구성·user_version=0 거부·순환 FK 저장 순서는 [SQLite 실행 기반](architecture/SQLITE_RUNTIME.md)을 따른다.
 
-tests/test_api.py는 응답 계약·입력·인증·오류·반복 lifespan을, tests/test_api_process.py는 실제 자식 Python 프로세스·loopback HTTP·ready 프레임을 검증한다. 기존 DATA·SQLite 테스트도 그대로 실행한다. Windows에서 실행 환경의 네트워크 격리가 asyncio의 socketpair까지 차단하면 정상적인 로컬 소켓을 허용하는 테스트 환경에서 실행한다.
+tests/test_api.py는 응답 계약·입력·인증·오류·반복 lifespan을, tests/test_settings.py는 실제 파일·참조·동시 편집·저장 실패와 snapshot 보존을, tests/test_api_process.py는 실제 자식 Python 프로세스·loopback HTTP·설정 저장·ready/기동 실패를 검증한다. 기존 DATA·SQLite 테스트도 그대로 실행한다. Windows에서 실행 환경의 네트워크 격리가 asyncio의 socketpair까지 차단하면 정상적인 로컬 소켓을 허용하는 테스트 환경에서 실행한다.
 
 기준 구현 패턴: [FastAPI lifespan](https://fastapi.tiangolo.com/advanced/events/), [공통 예외 처리](https://fastapi.tiangolo.com/tutorial/handling-errors/). 전체 연동 규칙은 [로컬 실행 계약](api/RUNTIME_CONTRACT.md)을 따른다.
