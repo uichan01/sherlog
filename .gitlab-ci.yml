@@ -39,6 +39,8 @@ api-contract:
     - python scripts/check_api_contract.py
     - python -m unittest discover -s scripts -p test_api_contract.py
     - python scripts/api_query_reference.py
+    - python scripts/domain_review_reference.py
+    - python -m unittest discover -s scripts -p test_domain_review.py
 
 preview-deploy:
   stage: deploy
