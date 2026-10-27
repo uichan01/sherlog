@@ -1,6 +1,10 @@
 # SHERLOG 로컬 백엔드 실행
 
-> 2026-10-27 · S15P31B107-25 / -66 / -67 / -68 / -69 / -70 · Python 3.12
+> 2026-10-27 · S15P31B107-25 / -66 / -67 / -68 / -69 / -70 / -71 · Python 3.12
+
+## 작업 전 필수 확인
+
+백엔드 작업을 시작하기 전에 [BE 전체 작업표](BE_IMPLEMENTATION_STATUS.md)를 먼저 읽고 담당 범위·선행 작업·우선순위를 확인한다. 착수할 Jira와 최신 dev의 구현을 대조하고, 작업 결과가 상태·의존성·다음 순서에 영향을 주면 같은 MR에서 작업표를 갱신한다. 저장소의 [개발 지침](../AGENTS.md)을 함께 따른다.
 
 ## 설치와 검증
 
@@ -55,12 +59,13 @@ finally:
 
 ## 구현된 HTTP와 오류
 
-- GET /api/health: lifespan에 주입된 runtime이 준비되면 `{"status":"ok"}`. **기본 runtime은 결과 DB 생성/버전·스키마·FK·WAL과 설정 파일 준비를 확인한다.** 호환 불가 DB는 서버 시작을 중단한다. 분석 엔진 준비와 중단 작업의 상태 복구(-71)는 후속 범위다. 미시작·미준비는 503 NOT_READY다.
+- GET /api/health: lifespan에 주입된 runtime이 준비되면 `{"status":"ok"}`. **기본 runtime은 결과 DB 생성/버전·스키마·FK·WAL과 설정 파일 준비를 확인한다.** 호환 불가 DB는 서버 시작을 중단한다. -71은 이전 미완료 작업/AI의 중단 복구도 준비 전에 수행한다. 분석 엔진(-84) 준비는 후속 범위다. 미시작·미준비는 503 NOT_READY다.
 - GET/PUT /api/settings: 설정 조회·전체 교체와 ETag를 제공한다. PUT의 If-Match 누락은 428, 편집 충돌은 412다. [설정 API](SETTINGS_API.md)의 기본 참조·경로·snapshot 규칙을 따른다.
 - POST /api/modules/check, /api/modules/path-template 및 GET /api/modules/dates, /api/modules/files: [카탈로그 API](CATALOG_API.md)의 메타데이터 조회·양방향 커서·분리 작업자·시간 제한을 제공한다. 로그 내용·시각·recipe는 읽지 않는다.
 - 프로파일 목록·등록·상세·초안 교체·200행 표본 검증·승인 6개 API: [프로파일 API](PROFILES_API.md)의 ETag·승인 전 재확인·승인 불변 저장을 제공한다.
 - POST /api/profiles/proposals: [AI 프로파일 제안 BE 연동](PROFILE_PROPOSALS_API.md)의 선택·DATA 샘플링·주입 제공자·후보 검증·새 draft 저장을 제공한다. 실제 AI 생성기는 미제공이며 기본 runtime은 503 AI_UNAVAILABLE이다. 테스트용 제공자는 실제 AI 생성 완료 근거가 아니다.
-- GET /api/openapi.json: health·설정·카탈로그·프로파일의 실제 구현 14개 동작만 보여 준다. 세션이 필요하다. 나머지 26개 operationId는 planned이며 /api/jobs 등 미구현 경로는 공통 404다.
+- POST /api/jobs, GET /api/jobs/{job_id}, POST /api/jobs/{job_id}/cancel, GET /api/jobs/{job_id}/files: [작업 생명주기 API](JOBS_API.md)를 제공한다. 기본 실행기 미연결 시 queued/awaiting_executor로 대기하며 실제 분석은 -84에서 연결한다.
+- GET /api/openapi.json: health·설정·카탈로그·프로파일의 실제 구현 18개 동작만 보여 준다. 세션이 필요하다. 나머지 22개 operationId는 planned이며 /api/normal-baselines 등 미구현 경로는 공통 404다. GET /api/jobs 이력 목록은 후속 -86이며 현재 405다.
 - 모든 HTTP 요청은 X-Sherlog-Session을 검사한다. 중복·누락·잘못된 세션은 401 SESSION_REQUIRED. Host는 127.0.0.1과 유효한 선택 포트만 허용한다. Origin 헤더가 있는 브라우저 직접 요청은 403으로 거부하며 CORS를 열지 않는다.
 - health에 정의되지 않은 쿼리·본문, DTO의 추가 키·잘못된 타입은 422다. ApiModel은 extra=forbid와 strict=True를 사용한다. FastAPI 입력 오류의 input/msg/ctx는 노출하지 않고 details에는 body/query/path/header/cookie 구간만 안내한다.
 - 저장소·설정의 409·412·422·428·503과 404·405·예상 밖 500은 [공통 ErrorResponse](api/API_CONTRACT.json)를 따른다. 서버가 새로 만든 요청 ID는 오류의 request_id, 모든 응답의 X-Request-ID와 진단 로그에서 일치한다. 클라이언트가 보낸 요청 ID는 신뢰하지 않는다. URL·쿼리·본문·헤더·예외 메시지·스택은 요청 진단에 기록하지 않는다.

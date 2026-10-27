@@ -2283,6 +2283,47 @@
           "details": []
         }
       }
+    },
+    {
+      "name": "job-admission-job_in_progress",
+      "operation_id": "createJob",
+      "part": "response",
+      "status": "409",
+      "body": {
+        "error": {
+          "code": "JOB_IN_PROGRESS",
+          "message": "활성 작업을 확인하세요.",
+          "request_id": "synthetic-job-request",
+          "retryable": false,
+          "details": []
+        }
+      }
+    },
+    {
+      "name": "job-admission-busy",
+      "operation_id": "createJob",
+      "part": "response",
+      "status": "503",
+      "body": {
+        "error": {
+          "code": "BUSY",
+          "message": "활성 작업을 확인하세요.",
+          "request_id": "synthetic-job-request",
+          "retryable": true,
+          "details": []
+        }
+      }
+    },
+    {
+      "name": "index-job-no-comparison",
+      "operation_id": "createJob",
+      "part": "request",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "synthetic-v1",
+        "mode": "process_index"
+      }
     }
   ],
   "invalid": [
@@ -3720,6 +3761,47 @@
             }
           ]
         }
+      }
+    },
+    {
+      "name": "job-index-alarm",
+      "kind": "schema",
+      "schema": "JobCreate",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "synthetic-v1",
+        "mode": "process_index",
+        "allow_alarm_unavailable": true
+      }
+    },
+    {
+      "name": "job-index-baseline",
+      "kind": "schema",
+      "schema": "JobCreate",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "synthetic-v1",
+        "mode": "process_index",
+        "baselines": [
+          {
+            "recipe": "R",
+            "process_type": "PROC",
+            "baseline_id": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "job-bad-mode",
+      "kind": "schema",
+      "schema": "JobCreate",
+      "body": {
+        "pm": "Module1",
+        "target_date": "20261006",
+        "profile_version": "synthetic-v1",
+        "mode": "streaming"
       }
     }
   ]

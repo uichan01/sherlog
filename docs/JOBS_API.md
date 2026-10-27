@@ -1,0 +1,72 @@
+# 분석 작업 생명주기 API
+
+> 2026-10-27 · S15P31B107-71 · BE 1 이어진
+
+## 구현 범위와 호출
+
+작업 접수·가벼운 진행률·취소·파일 상태와 비정상 종료 복구를 기존 analysis_job/log_file/ai_analysis에 연결했다. 실제 DATA→BE 분석 실행기는 -84의 후속 범위다. **기본 runtime에는 실행기가 없으므로 접수한 작업은 queued/awaiting_executor로 대기한다.** 실제 파싱·완료·100%를 만들어 내지 않는다. 이 상태는 취소할 수 있고 재기동하면 중단 사유와 함께 failed가 된다.
+
+| API | 동작 |
+| --- | --- |
+| POST /api/jobs | JobCreate 검사 후 202 JobProgress·Location |
+| GET /api/jobs/{job_id} | 현재 JobProgress, 1초 이상 간격으로 조회하고 terminal에서 종료 |
+| POST /api/jobs/{job_id}/cancel | 활성 요청은 202, 이미 terminal이면 200·현재 상태 유지 |
+| GET /api/jobs/{job_id}/files | 파일 상태·DATA 통계, limit 1..500·snapshot 커서 |
+
+세션·Host·Origin·공통 ErrorResponse와 Cache-Control: no-store를 사용한다. 미정의/중복 쿼리, 조회·취소 본문을 거부한다. GET /api/jobs 이력 목록은 -86이며 현재 등록된 POST 경로의 허용하지 않는 메서드이므로 405다. 실행 상세·집계·분석 결과는 후속 -73/-84 범위다.
+
+```json
+{"pm":"Module1","target_date":"20261006","profile_version":"dummy-etch-v4","mode":"full","baselines":[],"allow_alarm_unavailable":false}
+```
+
+## 접수와 고정된 설정
+
+실제 달력 날짜·대표 PM/별칭·등록 루트 접근·approved 프로파일을 확인한다. 선택한 정상 기준은 PM·프로파일·recipe·process_type이 모두 맞아야 한다. baseline_id=null은 명시적 비교 생략이다. 중복 recipe/process_type은 거부한다. process_index에서는 기준 비교와 Alarm 미관측 수락을 받지 않는다.
+
+설정·루트 확인은 파일 본문을 읽지 않는다. 설정 ETag를 다시 확인한 뒤 settings.guard→단일 writer 순서로 접수한다. 동일 PM의 queued/parsing/analyzing은 409 JOB_IN_PROGRESS와 기존 job_id, 다른 PM의 활성 작업이 있으면 503 BUSY다. 두 검사는 INSERT와 같은 트랜잭션에서 반복해 동시 요청이 모두 접수되지 않게 한다. 초기 전역 제한은 full/process_index 합쳐 1개다.
+
+결과는 항상 새 job_id다. 당시 roots·pm_aliases·policy·baselines·mode·Alarm 수락과 observation_start/end를 config_json에 고정한다. 작업 컬럼의 PM·날짜·프로파일·상태·진행률은 JSON에 중복 저장하지 않는다. 최초 관측 범위와 파일 수·읽은 줄 수는 미확정 null이다. 설정을 바꿔도 과거 snapshot은 바뀌지 않는다.
+
+전용 Alarm 루트 접근 실패는 full의 allow_alarm_unavailable=true에서만 명시적 ALARM_UNAVAILABLE issue로 남기고 접수한다. process_index는 Alarm 접근을 수행하지 않는다. 필수 PM 루트 실패는 빈 성공으로 대체하지 않는다. 날짜별 실제 파일 선택·다음 날 관측·필수 공정 파일 판단은 실행기(-84)가 수행한다.
+
+## 상태와 실행기 포트
+
+create_app(config, job_executor=executor) 또는 open_runtime(config, job_executor=executor)로 신뢰할 async 실행기를 주입한다. 커스텀 runtime_factory는 자체 구성에서 주입한다. HTTP 요청으로 실행 코드를 받지 않는다. 기본 None은 테스트용 성공 실행기를 설치하지 않는다.
+
+실행기가 실제 시작할 때 queued→parsing과 started_at을 저장한다. executor는 JobContext를 받는다.
+
+| 포트 | 책임 |
+| --- | --- |
+| advance(status, stage, progress) | parsing→analyzing, 단계/진행률 보고. 역전·범위 밖 진행률 거부 |
+| put_file(JobFile) | 파일 상태·원래 DATA read_offset/line_count/ParseStats 보고. 확정 파일의 재작성/카운터 역전 거부 |
+| catalog_complete(start, end) | 파일 열거 확정, 실제 관측한 로그 현지 시각 또는 null. 이후 새 파일 추가 거부 |
+| write_batch(callback) | 단일 writer 안에서 취소·terminal 확인 후 callback(unit, job_id) 실행. 오류는 배치 전체 롤백 |
+| checkpoint() / cancellation | 취소를 DB의 안전한 배치 경계에서 확정. event는 대기 중 I/O 취소를 알리는 신호 |
+| issue(code, message, source_root) | 검토된 코드/메시지로 부분 실패 진단 추가. 원시 예외·키·로그를 넣지 않음 |
+| complete(required_ok=True) | 실행기가 필수 결과 검증을 마친 뒤 명시적으로 완료 요청 |
+
+완료에는 analyzing 상태·열거 확정·pending 파일 없음·파싱된 필수 로그 파일·실행기의 required_ok=True가 필요하다. **progress=100이나 실행 함수 반환만으로 completed가 되지 않는다.** 종료 판정 없이 반환하면 EXECUTOR_INCOMPLETE로 failed다. 실제 엔진의 필수 공정·페어링·관측 품질 검사는 -84/BE 2의 책임이며 이 포트가 대신 만들어 주지 않는다.
+
+JobContext와 writer callback은 신뢰할 BE 코드용이다. callback은 해당 job_id에만 쓰며 파일 I/O·AI·네트워크를 트랜잭션에서 기다리지 않는다. 상태/파일/배치 공개 메서드로 terminal 코드를 다시 쓰거나 재개할 수 없다. 재분석은 새 작업을 만든다.
+
+## 취소·종료·중단 복구
+
+queued 취소는 실행 전 경계이므로 즉시 cancelled로 확정하되 접수 당시 활성 요청에 대한 응답은 202다. parsing/analyzing 취소는 error_json.cancel_requested에 요청을 보존하고 event를 알린다. 다음 checkpoint/파일 보고/배치/완료 전 writer 확인에서 cancelled·finished_at을 저장한다. 커밋된 배치는 유지하고 다음 배치 callback은 실행하지 않는다.
+
+취소와 완료 중 writer에서 먼저 확정된 terminal을 보존한다. 이미 완료된 결과에 취소를 보내도 completed를 되돌리지 않는다. 미처리 파일만 cancelled/failed로 바꾸고 이미 관측한 offset·행·통계·이벤트·실행·사건을 지우지 않는다. 예외가 발생한 실행기는 공개 원시 메시지를 남기지 않고 EXECUTOR_FAILED로 기록한다.
+
+정상 종료는 새 접수 차단→접수 중 작업/소유 실행기 취소·정리→writer 배치 정리→활성 작업/AI를 APP_SHUTDOWN 사유로 cancelled 처리한 뒤 DB를 닫는다. 기동 시에는 health 준비 전에 이전 queued/parsing/analyzing 및 queued/running AI만 PROCESS_INTERRUPTED 사유로 failed 처리한다. terminal 작업·성공한 AI 응답·커밋된 부분 근거는 바꾸지 않는다. 진행 중 AI의 중단 이유는 기존 error_message에 남기며 response/validation JSON을 덮어쓰지 않는다.
+
+짧은 접수 커밋이 시작된 뒤 HTTP 연결이 끊기면 원자적 커밋 완료를 기다릴 수 있다. 실행기가 있으면 접수된 작업을 실행하고, 종료 중이면 중단 정책으로 확정한다. 응답을 받지 못한 재요청은 기존 작업의 중복 검사를 적용한다. 실행기는 취소를 준수하고 자신이 소유한 worker/I/O를 정리해야 한다. 실제 Electron 종료 기한·frozen 패키지·목표 PC 검증은 -87/-88/-89다.
+
+## 가벼운 조회와 저장 형식
+
+진행 조회는 analysis_job 한 행과 log_file 메타데이터 집계만 읽는다. parsed_event/execution/incident/AI 테이블·원문 파일·AI 호출을 사용하지 않는다. lines_read는 관측 line_count 합이며 이벤트 수와 다르다. 파일 목록이 관측되기 전에는 null을 유지한다. config_json._lifecycle.catalog_complete는 내부 열거 확정 표시이며 파일 수 합계를 복사하지 않는다. 후속 JobConfig 공개 응답은 이 내부 키를 제외해야 한다.
+
+parse_stats_json에는 state·stats·error를 저장한다. DATA stats의 source_root/source_file은 기존 파일 컬럼에서 복원한다. error_json의 issues는 기존 진단에 추가하며 취소 요청 플래그와 파일 실패로 인한 상태를 구분한다. 새 테이블·컬럼·인덱스를 만들지 않는다.
+
+파일 목록은 출처·상대 파일명·file_id 순이며 세션의 서명된 커서를 사용한다. TTL 120초·16개/16MiB cache 제한을 따른다. 다른 작업/limit의 커서는 400, 파일 메타데이터 변경·만료·퇴출은 409 CURSOR_STALE다. 일시적인 큰 목록은 카탈로그와 같은 예산을 적용한다.
+
+## 검증
+
+test_jobs_api.py는 실제 HTTP·SQLite와 합성 파일·명시적 테스트 실행기를 사용한다. 동시 접수, snapshot/기준 호환, null 관측, 명시적 완료, terminal 불변성, 배치 롤백, 취소·완료 경합, 파일 커서, 실패·정상 종료 보존을 검증한다. SQLite authorizer로 결과 테이블 읽기를 차단하고도 진행 조회가 성공하는지 확인한다. 실제 자식 프로세스의 os._exit로 커밋 전 변경을 남긴 뒤 재기동해 WAL 롤백·미완료 작업/AI failed·기존 근거 보존을 확인한다. 테스트 실행기의 성공을 실제 분석 엔진 구현 완료로 해석하지 않는다.

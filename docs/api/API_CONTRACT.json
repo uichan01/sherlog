@@ -2101,7 +2101,7 @@
       "post": {
         "operationId": "createJob",
         "summary": "새 분석/공정 색인 작업 접수",
-        "description": "approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id 생성. mode별 독립 작업. 이전 실행 복사·동일 작업 재읽기·AI 자동 호출 없음. 정상 기준이 불일치하면 조용히 생략하지 않고 409.",
+        "description": "approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id 생성. mode별 독립 작업. 이전 실행 복사·동일 작업 재읽기·AI 자동 호출 없음. 정상 기준이 불일치하면 조용히 생략하지 않고 409. -71은 생명주기 기반이며 실제 실행기(-84) 미연결 시 queued/awaiting_executor로 대기하고 자동 완료하지 않는다.",
         "tags": [
           "jobs"
         ],
@@ -2119,10 +2119,8 @@
             "headers": {
               "Location": {
                 "schema": {
-                  "type": "string",
-                  "description": ""
-                },
-                "description": "생성한 리소스 조회 경로."
+                  "type": "string"
+                }
               }
             }
           },
@@ -2185,10 +2183,20 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + DATA + BE 2",
         "x-screens": [
           "SC-01",
@@ -2301,10 +2309,30 @@
                 }
               }
             }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-00",
@@ -2518,10 +2546,30 @@
                 }
               }
             }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-04"
@@ -2656,10 +2704,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-04"
@@ -7156,13 +7214,11 @@
         ]
       },
       "BaselineChoice": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "recipe": {
             "type": "string",
-            "description": "",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Recipe"
           },
           "process_type": {
             "type": "string",
@@ -7170,73 +7226,31 @@
               "PROC",
               "POST"
             ],
-            "description": ""
+            "title": "Process Type"
           },
           "baseline_id": {
             "anyOf": [
               {
                 "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
                 "minLength": 1
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Baseline Id"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "recipe",
           "process_type",
           "baseline_id"
-        ]
+        ],
+        "title": "BaselineChoice"
       },
       "JobCreate": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "pm": {
-            "type": "string",
-            "description": "대표 PM. settings 기준으로 권한 재확인."
-          },
-          "target_date": {
-            "type": "string",
-            "description": "공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사.",
-            "pattern": "^\\d{8}$"
-          },
-          "profile_version": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "process_index",
-              "full"
-            ],
-            "description": ""
-          },
-          "baselines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BaselineChoice"
-            },
-            "description": "없는 항목 또는 null은 비교 안 함. process_index는 빈 배열.",
-            "default": []
-          },
-          "allow_alarm_unavailable": {
-            "type": "boolean",
-            "description": "full에서 알람 미관측 경고를 수락.",
-            "default": false
-          }
-        },
-        "required": [
-          "pm",
-          "target_date",
-          "profile_version",
-          "mode"
-        ],
         "allOf": [
           {
             "if": {
@@ -7257,7 +7271,58 @@
               }
             }
           }
-        ]
+        ],
+        "properties": {
+          "pm": {
+            "type": "string",
+            "title": "Pm",
+            "description": "대표 PM. settings 기준으로 권한 재확인."
+          },
+          "target_date": {
+            "type": "string",
+            "pattern": "^\\d{8}$",
+            "title": "Target Date",
+            "description": "공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사."
+          },
+          "profile_version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Profile Version",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "process_index",
+              "full"
+            ],
+            "title": "Mode"
+          },
+          "baselines": {
+            "items": {
+              "$ref": "#/components/schemas/BaselineChoice"
+            },
+            "type": "array",
+            "title": "Baselines",
+            "default": [],
+            "description": "없는 항목 또는 null은 비교 안 함. process_index는 빈 배열."
+          },
+          "allow_alarm_unavailable": {
+            "type": "boolean",
+            "title": "Allow Alarm Unavailable",
+            "default": false,
+            "description": "full에서 알람 미관측 경고를 수락."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pm",
+          "target_date",
+          "profile_version",
+          "mode"
+        ],
+        "title": "JobCreate"
       },
       "Issue": {
         "type": "object",
@@ -7716,51 +7781,50 @@
         ]
       },
       "JobFile": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "file_id": {
             "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "File Id",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분."
           },
           "source_root": {
             "type": "string",
-            "description": ""
+            "title": "Source Root"
           },
           "source_file": {
             "type": "string",
-            "description": ""
+            "title": "Source File"
           },
           "log_type": {
             "anyOf": [
               {
-                "type": "string",
-                "description": ""
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Log Type"
           },
           "size_bytes": {
             "type": "integer",
-            "minimum": 0,
-            "description": ""
+            "minimum": 0.0,
+            "title": "Size Bytes"
           },
           "mtime": {
             "type": "number",
-            "description": ""
+            "title": "Mtime"
           },
           "read_offset": {
             "type": "integer",
-            "minimum": 0,
-            "description": ""
+            "minimum": 0.0,
+            "title": "Read Offset"
           },
           "line_count": {
             "type": "integer",
-            "minimum": 0,
-            "description": ""
+            "minimum": 0.0,
+            "title": "Line Count"
           },
           "state": {
             "type": "string",
@@ -7770,7 +7834,7 @@
               "failed",
               "cancelled"
             ],
-            "description": ""
+            "title": "State"
           },
           "stats": {
             "anyOf": [
@@ -7785,15 +7849,17 @@
           "error": {
             "anyOf": [
               {
-                "type": "string",
-                "description": ""
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Error"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "file_id",
           "source_root",
@@ -7806,7 +7872,8 @@
           "state",
           "stats",
           "error"
-        ]
+        ],
+        "title": "JobFile"
       },
       "AttributeValue": {
         "type": "object",
@@ -10067,24 +10134,25 @@
         ]
       },
       "JobFilePage": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "items": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/JobFile"
             },
-            "description": ""
+            "type": "array",
+            "title": "Items"
           },
           "page": {
             "$ref": "#/components/schemas/PageInfo"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "items",
           "page"
-        ]
+        ],
+        "title": "JobFilePage"
       },
       "ExecutionPage": {
         "type": "object",
@@ -10328,156 +10396,6 @@
         "description": "이력 목록. 루트 설정·이벤트·히스토그램 없음."
       },
       "JobProgress": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "job_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
-          },
-          "profile_version": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
-          },
-          "pm": {
-            "type": "string",
-            "description": ""
-          },
-          "target_date": {
-            "type": "string",
-            "description": "공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사.",
-            "pattern": "^\\d{8}$"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "queued",
-              "parsing",
-              "analyzing",
-              "completed",
-              "failed",
-              "cancelled"
-            ],
-            "description": ""
-          },
-          "stage": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": "catalog/read/pairing/detection/baseline 등. BE 제안 어휘."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "progress": {
-            "type": "number",
-            "description": "",
-            "minimum": 0,
-            "maximum": 100
-          },
-          "created_at": {
-            "type": "string",
-            "description": "앱 기록 시각. UTC ISO 8601 Z.",
-            "format": "date-time",
-            "pattern": "Z$"
-          },
-          "started_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": "앱 기록 시각. UTC ISO 8601 Z.",
-                "format": "date-time",
-                "pattern": "Z$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "finished_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": "앱 기록 시각. UTC ISO 8601 Z.",
-                "format": "date-time",
-                "pattern": "Z$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "process_index",
-              "full"
-            ],
-            "description": ""
-          },
-          "files_done": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "description": "확정된 파일 수. 미관측이면 null."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "files_total": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "description": "대상 파일 열거 확정 전에는 null."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "lines_read": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "description": "파일 상태의 관측 line_count 합. 저장 이벤트 수와 다름."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "has_issues": {
-            "type": "boolean",
-            "description": "루트/단계/파일 경고 존재. 상세는 summary/files 조회."
-          }
-        },
-        "required": [
-          "job_id",
-          "profile_version",
-          "pm",
-          "target_date",
-          "status",
-          "stage",
-          "progress",
-          "created_at",
-          "started_at",
-          "finished_at",
-          "mode",
-          "files_done",
-          "files_total",
-          "lines_read",
-          "has_issues"
-        ],
-        "description": "폴링 전용. analysis_job와 log_file 메타데이터만 읽음.",
         "allOf": [
           {
             "if": {
@@ -10513,9 +10431,8 @@
               "properties": {
                 "started_at": {
                   "type": "string",
-                  "description": "앱 기록 시각. UTC ISO 8601 Z.",
-                  "format": "date-time",
-                  "pattern": "Z$"
+                  "pattern": "Z$",
+                  "format": "date-time"
                 },
                 "finished_at": {
                   "type": "null"
@@ -10539,9 +10456,8 @@
               "properties": {
                 "finished_at": {
                   "type": "string",
-                  "description": "앱 기록 시각. UTC ISO 8601 Z.",
-                  "format": "date-time",
-                  "pattern": "Z$"
+                  "pattern": "Z$",
+                  "format": "date-time"
                 }
               }
             }
@@ -10558,9 +10474,8 @@
               "properties": {
                 "started_at": {
                   "type": "string",
-                  "description": "앱 기록 시각. UTC ISO 8601 Z.",
-                  "format": "date-time",
-                  "pattern": "Z$"
+                  "pattern": "Z$",
+                  "format": "date-time"
                 },
                 "progress": {
                   "const": 100
@@ -10568,7 +10483,162 @@
               }
             }
           }
-        ]
+        ],
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Job Id",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분."
+          },
+          "profile_version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Profile Version",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분."
+          },
+          "pm": {
+            "type": "string",
+            "title": "Pm"
+          },
+          "target_date": {
+            "type": "string",
+            "pattern": "^\\d{8}$",
+            "title": "Target Date",
+            "description": "공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "parsing",
+              "analyzing",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "progress": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress"
+          },
+          "created_at": {
+            "type": "string",
+            "pattern": "Z$",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "앱 기록 시각. UTC ISO 8601 Z."
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "Z$",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "Z$",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "process_index",
+              "full"
+            ],
+            "title": "Mode"
+          },
+          "files_done": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files Done"
+          },
+          "files_total": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files Total"
+          },
+          "lines_read": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lines Read"
+          },
+          "has_issues": {
+            "type": "boolean",
+            "title": "Has Issues",
+            "description": "루트/단계/파일 경고 존재. 상세는 summary/files 조회."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "job_id",
+          "profile_version",
+          "pm",
+          "target_date",
+          "status",
+          "stage",
+          "progress",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "mode",
+          "files_done",
+          "files_total",
+          "lines_read",
+          "has_issues"
+        ],
+        "title": "JobProgress"
       },
       "ProfileSummary": {
         "type": "object",

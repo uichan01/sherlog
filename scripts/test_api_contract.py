@@ -85,7 +85,7 @@ class DataApiContractTests(unittest.TestCase):
 
     def test_implementation_markers_must_match_real_routes(self):
         check_runtime_routes(self.doc)
-        for path, method, state in (('/health', 'get', 'planned'), ('/jobs', 'post', 'implemented')):
+        for path, method, state in (('/health', 'get', 'planned'), ('/normal-baselines', 'post', 'implemented')):
             with self.subTest(path=path, state=state):
                 changed = copy.deepcopy(self.doc)
                 changed['paths'][path][method]['x-implementation'] = state
@@ -126,6 +126,17 @@ class DataApiContractTests(unittest.TestCase):
         changed=copy.deepcopy(self.doc)
         del changed['paths']['/profiles/proposals']['post']['responses']['201']['headers']['Location']
         with self.assertRaisesRegex(AssertionError,'Runtime profile response headers drift'):
+            check_runtime_routes(changed)
+
+    def test_job_dtos_and_admission_location_cannot_drift(self):
+        for name in ('BaselineChoice','JobCreate','JobProgress','JobFile','JobFilePage'):
+            changed=copy.deepcopy(self.doc)
+            changed['components']['schemas'][name]['additionalProperties']=True
+            with self.assertRaisesRegex(AssertionError,'Runtime job schema drift: '+name):
+                check_runtime_routes(changed)
+        changed=copy.deepcopy(self.doc)
+        del changed['paths']['/jobs']['post']['responses']['202']['headers']['Location']
+        with self.assertRaisesRegex(AssertionError,'Runtime job Location drift'):
             check_runtime_routes(changed)
 
 
