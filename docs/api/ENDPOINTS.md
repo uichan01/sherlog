@@ -10,7 +10,7 @@
 
 구현: implemented · 단계: P0 · 담당: BE 1 · 화면: 공통 · 요구사항: 실행 기반
 
-로컬 세션 확인 후 lifespan에 주입된 runtime의 준비 상태를 조회한다. 현재 기본 runtime은 HTTP 기반의 준비만 확인하며 DB·분석 준비를 뜻하지 않는다. SQLite 연결·복구 준비 검사는 S15P31B107-66에서 주입한다. lifespan 미시작 또는 runtime 미준비는 503 NOT_READY.
+로컬 세션 확인 후 lifespan에 주입된 runtime의 준비 상태를 조회한다. 기본 runtime은 결과 DB 최초 생성/기존 버전·스키마·FK·WAL 준비 완료를 포함한다(S15P31B107-66). 호환 불가 DB는 서버 시작을 중단한다. 분석 엔진 준비와 중단 job/AI 상태 복구는 후속 범위다. lifespan 미시작 또는 runtime 미준비는 503 NOT_READY.
 
 성공: `200` Health. 오류: `401`, `403`, `422`, `500`, `503`.
 

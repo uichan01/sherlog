@@ -383,7 +383,7 @@ DATA `attrs`의 고정 이름은 `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_n
 
 ## 7. 백엔드 프레임워크
 
-**구현 현황 (S15P31B107-25):** backend/api에 app factory·/api/health·공통 오류·요청 ID·세션/Host/Origin 검사·lifespan 주입과 Python 로컬 진입점을 구현했습니다. 현재 health는 HTTP 기반의 준비만 확인하며 DB·분석 준비를 보장하지 않습니다. SQLite Repository·준비 검사는 S15P31B107-66, 업무 API·작업 실행기와 Electron 통합은 후속 작업입니다. [백엔드 실행 안내](BACKEND_SETUP.md)의 고정 의존성·실행·HTTP 검증 절차를 따릅니다.
+**구현 현황 (S15P31B107-25 / -66):** backend/api에 app factory·/api/health·공통 오류·요청 ID·세션/Host/Origin 검사·lifespan 주입과 Python 로컬 진입점을 구현했습니다. backend/storage는 새 DB 생성/기존 버전·스키마 확인·FK/WAL·단일 writer·짧은 reader·원자적 트랜잭션을 제공합니다. health는 이제 DB 준비 완료를 포함합니다. 기본 내구성은 FULL이며 NORMAL은 명시적으로 선택합니다. 기존 user_version=0/미지원 DB는 수정하지 않고 거부합니다. 기능별 Repository·업무 API·작업 상태 복구와 Electron 통합은 후속 작업입니다. [백엔드 실행 안내](BACKEND_SETUP.md)와 [SQLite 실행 기반](architecture/SQLITE_RUNTIME.md)을 따릅니다.
 
 - **애플리케이션 백엔드:** Python + FastAPI 기반 API, 작업 상태 관리, 모듈 오케스트레이션
 - **데이터 처리 모듈:** DATA 담당이 개발하는 Python 기반 로그 파싱·정규화·품질 검사
@@ -400,7 +400,7 @@ DATA `attrs`의 고정 이름은 `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_n
 - 별도 DB 서버 설치 없이 설비 PC에서 실행하는 Windows 프로그램에 적합한 구성을 우선 검토합니다.
 - **최소 저장 설계안:** [ERD](architecture/ERD.md)와 [테이블 정의서](architecture/TABLE_DEFINITIONS.md)는 최신 요구사항 v0.2와 DATA 파서 형식을 기준으로 11개 테이블을 제안합니다. 실제 DB 마이그레이션·API 적용 전 BE 1·BE 2·DATA·AI가 연동 형식을 검토합니다.
 - **스키마 구현 기준:** 테이블명·전체 97개 컬럼·SQLite 자료형·NULL·PK/FK·저장 규칙은 [테이블 정의서](architecture/TABLE_DEFINITIONS.md)를 기준으로 봅니다. ERD 이미지·Mermaid는 전체 컬럼을 같은 순서로 표시하고, ERDCloud용 SQL은 해당 구조를 MySQL 문법으로 변환한 산출물입니다.
-- **실행용 SQLite DDL:** [backend/storage/schema.sql](../backend/storage/schema.sql)은 11개 테이블·19개 FK·2개 UNIQUE·11개 인덱스와 STRICT·CHECK·트리거를 포함한 초기 생성 SQL입니다. [SQLite 적용 안내](architecture/SQLITE_SCHEMA.md)에 따라 새 DB에 적용하며 기존 DB 업그레이드용으로 실행하지 않습니다. 실제 사용자 DB 적용·Repository/API 연동은 후속 작업입니다.
+- **실행용 SQLite DDL:** [backend/storage/schema.sql](../backend/storage/schema.sql)은 11개 테이블·19개 FK·2개 UNIQUE·11개 인덱스와 STRICT·CHECK·트리거를 포함한 초기 생성 SQL입니다. [SQLite 적용 안내](architecture/SQLITE_SCHEMA.md)와 [공통 저장 계층](architecture/SQLITE_RUNTIME.md)에 따라 새 파일에만 적용하고 user_version=1을 같은 트랜잭션으로 설정합니다. 기존 DB는 호환성을 검사하며 자동 업그레이드·재초기화하지 않습니다. 기능별 Repository/API 연동은 후속 작업입니다.
 - **중복 제거 후 조회 계약:** [조회 규칙](architecture/QUERY_RULES.md)에 따라 실행 속성은 경계·직접 귀속 메타데이터·검증한 참조에서 복원하고 충돌을 구분합니다. DATA ts는 그대로 저장하되 비교 전용 키로 소수 초를 정확히 비교하며, 파일이 생성되지 않는 루트 접근 실패는 작업 error_json에 남겨 알람 0건과 구분합니다. [설계 검토](architecture/ERD_REVIEW.md)의 재현 검증은 참고 구현이며 실제 BE 저장·API 적용은 후속 작업입니다.
 
 ### 저장 대상

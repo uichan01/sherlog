@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 import secrets
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 import pytest
@@ -14,13 +14,14 @@ from api import LocalConfig, create_app
 from api.errors import ApiError
 from api.models import ApiModel, Health
 from api.runtime import PlatformRuntime, get_runtime
+from storage import StorageError
 
 CONTRACT = json.loads((Path(__file__).resolve().parents[2] / 'docs/api/API_CONTRACT.json').read_text(encoding='utf-8'))
 
 
 @pytest.fixture
-def config():
-    return LocalConfig(session_token=secrets.token_urlsafe(32))
+def config(tmp_path):
+    return LocalConfig(session_token=secrets.token_urlsafe(32), result_directory=tmp_path)
 
 
 def client_for(app, config, **kwargs):
@@ -231,3 +232,33 @@ def test_failed_startup_cleans_partial_runtime_and_resets_state(config):
         with client_for(app, config):
             pass
     assert cleaned == [True] and app.state.runtime is None
+
+
+def test_health_requires_initialized_db_and_shutdown_closes_it(config):
+    app = create_app(config)
+    with client_for(app, config) as client:
+        database = app.state.runtime.database
+        assert database.path == config.result_directory / 'sherlog.db'
+        assert client.get('/api/health').status_code == 200
+        assert database.write(lambda unit: unit.scalar('PRAGMA user_version')) == 1
+    assert not database.is_ready()
+    with pytest.raises(StorageError) as error:
+        database.write(lambda unit: unit.scalar('SELECT 1'))
+    assert error.value.code == 'DB_NOT_READY'
+
+
+def test_async_repository_error_uses_common_http_envelope_without_sql_or_values(config):
+    app = create_app(config)
+    marker = 'PRIVATE_SQL_LOG_OR_KEY'
+
+    @app.post('/api/test-storage-error')
+    async def bad_write(request: Request):
+        await request.app.state.runtime.database.awrite(lambda unit: unit.execute(
+            'INSERT INTO log_file(job_id,file_id,source_root,source_file,size_bytes,mtime) VALUES (?,?,?,?,?,?)',
+            (marker, 'f1', 'Module1', 'test.log', 1, 0)))
+
+    with client_for(app, config) as client:
+        response = client.post('/api/test-storage-error')
+        assert_error(response, 409, 'DB_CONSTRAINT')
+        assert marker not in response.text and 'INSERT' not in response.text
+        assert client.get('/api/health').status_code == 200

@@ -6,7 +6,7 @@
 
 FE가 분석할 로그를 고르고, BE가 DATA·실행 복원·정상 비교·AI를 호출하며, 결과에서 원문까지 추적하기 위한 계약이다. 전체 경로·필드 정의는 [상세 목록](ENDPOINTS.md)과 [OpenAPI JSON](API_CONTRACT.json)에 있다. 사용자의 실제 로그나 운영 DB에 적용한 API가 아니다.
 
-S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. 현재 health=ok는 HTTP runtime의 준비이며 DB·분석 준비를 보장하지 않는다. DB 준비 검사는 S15P31B107-66의 주입 대상이다. 나머지 39개 operationId는 planned이고 실제로 등록하지 않아 공통 404를 반환한다. 실행·인증·오류 검증은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다. 실행 OpenAPI는 세션으로 보호된 /api/openapi.json이며 전체 설계 계약과 구분한다.
+S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66에서 기본 runtime의 DB 생성/버전·스키마·FK·WAL 준비를 health=ok에 연결했다. 분석 엔진 준비나 중단 job/AI 상태 복구를 보장하지 않는다. 나머지 39개 operationId는 planned이고 실제로 등록하지 않아 공통 404를 반환한다. 실행·인증·오류 검증은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다. 실행 OpenAPI는 세션으로 보호된 /api/openapi.json이며 전체 설계 계약과 구분한다.
 
 기능은 [요구사항 v0.2](../requirements/REQUIREMENTS_SPEC.md), 역할은 [프로젝트 명세](../PROJECT_SPEC.md), 데이터는 [테이블 정의서](../architecture/TABLE_DEFINITIONS.md)와 [조회 규칙](../architecture/QUERY_RULES.md)을 참조했다. 새로운 기능이나 테이블을 추가하는 문서가 아니다. API에 반환할 파생값과 저장할 값을 구분한다.
 
@@ -222,12 +222,14 @@ result_directory의 초기 지정은 허용하지만 기존 결과가 있는 상
 | IPC·CORS·프로세스 | [실행 계약](RUNTIME_CONTRACT.md)에 기동·종료·세션 전달·SQLite 쓰기 규칙을 보완했다. 구현·Windows 패키지 통합 검증은 남아 있다. |
 | 대용량 파일 | 현재 DATA는 파일 전체 바이트와 해당 파일 이벤트 목록을 메모리에 만든다. 파일별 배치 저장만으로 최대 메모리가 일정해지지 않는다. worker 수·최대 단일 파일·RSS 실측 후 스트림 전달 여부를 결정한다. |
 | 결과 화면 집계 | 5개 요약 타일·웨이퍼 상태 우선순위·확인함/관련 없음 feedback의 표시 어휘는 FE 2·BE 2 합의가 필요하다. pairing_status나 AI 4분류를 화면 상태로 그대로 쓰지 않는다. |
-| 현재 실제 코드 | parsing/catalog/validator/sampling 및 SQLite DDL, 폴더 선택 IPC와 mock 기반 로그 선택·읽는 방법 화면이 존재한다. FastAPI 앱·작업 실행기·Repository·정상 기준/AI 응답 어댑터는 후속 구현이다. |
+| 현재 실제 코드 | parsing/catalog/validator/sampling 및 SQLite DDL, 폴더 선택 IPC와 mock 기반 로그 선택·읽는 방법 화면이 존재한다. FastAPI 앱·health·DB 공통 연결/트랜잭션은 구현했다. 작업 실행기·기능별 Repository·정상 기준/AI 응답 어댑터는 후속 구현이다. |
 
 구현 순서는 로컬 서버·Settings/카탈로그 → 프로파일 검증·작업 저장 → 실행 복원·타임라인/원문 → 사건/AI → 정상 기준 → P1 화면 순으로 제안한다. 각 파트는 [ENDPOINTS.md](ENDPOINTS.md)의 담당과 실제 저장 제약을 기준으로 구현 이슈를 나눈다. 이 문서만으로 운영 성능·사내 LLM 인용 정확도·Windows 패키지 통합이 검증됐다고 간주하지 않는다.
 
 ## 11. 문서 검증 결과
 
-2026-10-27 S15P31B107-25에서 health·공통 오류·세션 기반과 실제 자식 프로세스의 loopback HTTP를 검증했다. 전체 backend 테스트 260개(HTTP·프로세스 29개 포함), 계약 회귀 7개, 41개 성공/DTO·29개 거부·2개 본문 예시와 조회 경계 검사를 통과했다. getHealth의 implemented 표시를 실제 라우트와 대조하고 나머지는 planned로 유지한다. DB·작업 실행·Electron 통합의 검증 완료를 뜻하지 않는다.
+2026-10-27 S15P31B107-66에서 DB 수명주기·FK/WAL·단일 writer·원자적 갱신·소유 잠금·강제 종료 후 커밋 WAL 복구와 health의 DB 준비를 검증했다. Windows Python 3.12.14 / SQLite 3.53.1에서 전체 backend 307개(저장소 44개, HTTP·프로세스 32개 포함), 계약 회귀 7개, 41개 성공/DTO·29개 거부·2개 본문 예시와 조회 경계 검사를 통과했다. 디스크 부족/IO는 엔진 오류 주입이며 실제 디스크를 채우지 않았다. 기존 Starlette httpx TestClient deprecation warning 1건은 남아 있다. 테스트 실패는 없다. 기능별 Repository·중단 job/AI 상태 복구·Electron 통합은 후속 범위다.
+
+2026-10-27 S15P31B107-25에서 health·공통 오류·세션 기반과 실제 자식 프로세스의 loopback HTTP를 검증했다. 당시 전체 backend 260개(HTTP·프로세스 29개 포함), 계약 회귀 7개가 통과했다. getHealth의 implemented 표시를 실제 라우트와 대조하고 나머지는 planned로 유지한다.
 
 2026-10-26 S15P31B107-65에서 최신 DATA의 unknown_files와 continued 관련 필드를 동기화했다. `python scripts/check_api_contract.py`로 OpenAPI 3.1 구조·40개 operationId·전체 내부 참조, DATA 모델 7개와 중첩 스키마, SQLite 작업/AI/pairing/purpose enum을 대조했다. 성공·DATA DTO 예시 38개·거부 예시 29개·본문 예시 2개와 중첩 DATA 모델 검증, 생성된 상세 목록·로컬 문서 링크를 확인했다. 예시의 날짜·직접 범위·중복 PM/학습 실행/항목·문장 인용 해소도 검사한다. `scripts/test_api_contract.py`의 회귀 테스트 6개는 스키마 변경 탐지, unknown_files의 보존·기본값·잘못된 타입, 접근 거부 응답을 검증하며 api-contract CI에도 실행한다. 실제 권한·DB 참조·파일 변경·AI 내용의 의미 검사는 후속 서비스와 통합 테스트가 필요하다. [개발 검토](DEVELOPMENT_REVIEW.md)에 실제 DDL을 이용한 합성 DB 실험과 남은 출시 조건을 기록했다. 사용자 DB·설비 로그·실제 HTTP 서버를 사용하지 않았다.

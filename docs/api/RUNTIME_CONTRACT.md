@@ -2,13 +2,13 @@
 
 > 2026-10-26 · 구현 기준안 · BE 1 / FE 1 / DATA 협의 대상
 
-이 문서는 [API 설계](API_SPEC.md)를 실제 Windows 앱에 연결할 때의 기준이다. S15P31B107-25는 Python 진입점·stdin 세션·단일 loopback 소켓·ready 프레임·health·공통 오류·lifespan 주입을 구현했다. [실행 안내](../BACKEND_SETUP.md)를 따른다. 기본 runtime의 health는 현재 HTTP 기반만 확인한다. SQLite 준비·복구는 S15P31B107-66, Electron 기동·전용 종료 제어는 S15P31B107-87에서 연결하므로 아래 전체 흐름이 구현된 것은 아니다. 저장 구조는 [SQLite DDL](../../backend/storage/schema.sql)을 유지하며 새 테이블·컬럼을 요구하지 않는다.
+이 문서는 [API 설계](API_SPEC.md)를 실제 Windows 앱에 연결할 때의 기준이다. S15P31B107-25는 Python 진입점·stdin 세션·단일 loopback 소켓·ready 프레임·health·공통 오류·lifespan 주입을 구현했다. [실행 안내](../BACKEND_SETUP.md)를 따른다. S15P31B107-66은 DB 최초 생성·기존 버전/스키마 검사·소유 잠금·WAL/FK·단일 writer·읽기 snapshot과 health를 연결했다. [SQLite 실행 기반](../architecture/SQLITE_RUNTIME.md)에 사용 인터페이스와 오류를 기록했다. 중단 job/AI 상태 복구는 -71, Electron 기동·전용 종료 제어는 -87의 후속 범위다. 저장 구조는 [SQLite DDL](../../backend/storage/schema.sql)을 유지하며 새 테이블·컬럼을 요구하지 않는다.
 
 ## 1. 앱 기동과 연결
 
 1. Electron main이 설정 파일과 로컬 결과 폴더를 확인한다. 같은 결과 DB의 중복 소유를 막는 앱 단일 인스턴스 잠금을 잡는다. 결과 폴더의 기존 DB를 초기화 SQL로 덮어쓰지 않는다.
-2. main이 실행마다 충분한 난수로 만든 세션 비밀값을 자식 Python 프로세스의 전용 stdin/익명 파이프로 전달한다. 실행 인수·URL·표준 로그에 넣지 않는다. renderer에는 비밀값을 넘기지 않는다.
-3. Python은 `127.0.0.1:0`에 바인딩한다. OS가 배정한 포트를 같은 소켓으로 사용하며, 빈 포트를 미리 찾았다가 재개방하지 않는다. DB 호환성 확인과 재시작 복구가 끝난 뒤 stdout에 한 번만 `{"type":"ready","port":실제포트}` 한 줄을 보낸다. 진단 로그는 stderr로 보낸다.
+2. main이 실행마다 충분한 난수로 만든 세션 비밀값을 자식 Python 프로세스의 전용 stdin/익명 파이프로 전달한다. 현재 Python 진입점은 session과 절대 result_directory를 담은 UTF-8 JSON 한 줄을 받으며 sqlite_synchronous는 선택 필드다. 실행 인수·URL·표준 로그에 넣지 않는다. renderer에는 비밀값을 넘기지 않는다.
+3. Python은 `127.0.0.1:0`에 바인딩한다. OS가 배정한 포트를 같은 소켓으로 사용하며, 빈 포트를 미리 찾았다가 재개방하지 않는다. DB 호환성 확인과 SQLite WAL 복구가 끝난 뒤 stdout에 한 번만 `{"type":"ready","port":실제포트}` 한 줄을 보낸다. 진단 로그는 stderr로 보낸다.
 4. main은 자신이 기동한 자식의 ready만 수신하고 세션 헤더를 붙여 health를 확인한다. 20초 안에 준비되지 않으면 준비 실패를 표시하고 해당 자식만 정리한다. 임의의 기존 포트 서버에 연결하지 않는다. 이 시간은 초기 제안이며 배포 PC에서 조정한다.
 5. preload는 `operationId`별 타입이 고정된 메서드만 노출한다. main은 호출별 입력을 검사해 API로 전달한다. renderer에 임의 URL·HTTP 메서드·경로·헤더·파일 경로를 실행할 수 있는 범용 메서드를 제공하지 않는다. 기존 `selectFolder()`는 유지한다.
 6. Python은 세션을 모든 API에 확인하고 허용하지 않은 Origin/Host를 거부한다. main의 직접 HTTP 호출만 사용하므로 renderer용 광범위 CORS는 필요하지 않다. 브라우저 개발 모드는 계속 명시적 mock을 사용한다.
@@ -19,7 +19,7 @@
 
 앱 종료 시 main은 전용 제어 채널로 종료를 요청한다. 새 작업 접수를 중지하고, 진행 중 작업·AI를 안전한 배치 경계에서 취소하며, 파일 상태와 취소 사유를 저장한 뒤 DB 연결을 닫는다. 최대 10초 후 남아 있으면 main이 소유한 자식/worker만 종료한다. 동명의 Python 프로세스를 일괄 종료하지 않는다. 종료 기한도 실제 Windows 패키지에서 검증한다.
 
-비정상 종료 뒤 다음 기동에서는 남은 queued/parsing/analyzing 작업과 queued/running AI를 찾아 중단 사유와 함께 failed로 확정한다. 미커밋 배치는 SQLite가 롤백한다. 커밋된 부분 근거는 유지한다. 파일의 read_offset부터 자동 재개하거나 과거 실행을 새 작업으로 복사하지 않는다. terminal 작업을 다시 실행하는 행위는 새 job_id다.
+**다음 업무 복구는 -71 구현 대상이며 현재 DB 연결 계층이 수행하지 않는다.** 비정상 종료 뒤 다음 기동에서는 남은 queued/parsing/analyzing 작업과 queued/running AI를 찾아 중단 사유와 함께 failed로 확정한다. 미커밋 배치는 SQLite가 롤백한다. 커밋된 부분 근거는 유지한다. 파일의 read_offset부터 자동 재개하거나 과거 실행을 새 작업으로 복사하지 않는다. terminal 작업을 다시 실행하는 행위는 새 job_id다.
 
 ## 3. SQLite 연결과 동시성
 
@@ -28,13 +28,13 @@
 | DB 위치 | 결과 DB는 로컬 고정 디스크에 둔다. UNC·매핑 네트워크 드라이브를 결과 폴더로 허용하지 않는다. 원문 루트는 네트워크 경로일 수 있다. | WAL은 같은 호스트의 공유 메모리/잠금에 의존한다. 원문 위치와 DB 위치는 다른 정책이다. |
 | 연결별 설정 | 매 연결에 foreign_keys=ON, busy_timeout=5000. DB 초기 준비 때 journal_mode=WAL을 확인한다. | FK 설정은 연결별이다. 잠금 경합을 즉시 오류로 처리하지 않는다. |
 | 쓰기 | 하나의 writer 실행기로 순서대로 처리하고 짧은 트랜잭션에 묶는다. 네트워크/AI/파일 읽기를 쓰기 트랜잭션 안에서 기다리지 않는다. | SQLite는 동시에 한 writer만 허용한다. worker별 동시 커밋으로 빨라지지 않는다. |
-| 동기화 | synchronous=NORMAL은 우선 성능 후보다. 정상 프로세스 오류 복구와 전원 손실의 내구성은 다르며 배포 시 NORMAL/FULL을 선택한다. | NORMAL WAL은 전원 손실에서 최근 커밋이 사라질 수 있다. 파싱 재현 가능성만으로 사용자 피드백 유실을 허용했다고 간주하지 않는다. |
+| 동기화 | 기본 synchronous=FULL. NORMAL은 기동 시 명시적으로 선택한다. 정상 프로세스 오류 복구와 전원 손실 내구성을 구분하고 배포 PC에서 성능을 확인한다. | NORMAL WAL은 전원 손실에서 최근 커밋이 사라질 수 있다. 파싱 재현 가능성만으로 사용자 피드백 유실을 허용했다고 간주하지 않는다. |
 | 읽기 | 요청별/소유 스레드별 연결과 짧은 읽기 트랜잭션. worker 간 하나의 연결을 무단 공유하지 않는다. | 긴 reader는 WAL checkpoint 진행을 막을 수 있다. |
 | checkpoint | 기본 자동 checkpoint를 출발점으로 삼고 WAL 크기를 측정한다. idle/정상 종료 때 checkpoint 시도. | CSV 스트림 동안 장시간 snapshot을 유지하면 WAL이 커질 수 있다. 매 행/배치 TRUNCATE나 매 작업 VACUUM은 하지 않는다. |
 | 부하 제한 | 초기 실행기는 full/process_index 분석을 전역 1개로 시작한다. 같은 PM 중복은 항상 409. 확장 전 목표 PC에서 CPU/RSS/디스크를 측정한다. | API가 다른 PM에 확장 가능해도 동시에 무제한 실행할 필요는 없다. 초과는 503 BUSY다. |
 | DB 버전 | 초기 생성과 기존 DB 업그레이드를 구분한다. user_version 등으로 실제 버전 확인 후 지원하지 않는 DB는 시작을 중단한다. | CREATE TABLE IF NOT EXISTS만으로 변경된 스키마가 적용되지는 않는다. 버전별 마이그레이션은 후속 구현이다. |
 
-근거: [SQLite WAL](https://www.sqlite.org/wal.html), [foreign_keys](https://www.sqlite.org/foreignkeys.html), [synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous). 실제 배포 Python/SQLite 버전에서 STRICT·JSON 함수·트리거 지원도 확인한다. 이 문서는 운영 PRAGMA 적용 완료 기록이 아니다.
+근거: [SQLite WAL](https://www.sqlite.org/wal.html), [foreign_keys](https://www.sqlite.org/foreignkeys.html), [synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous). 실제 배포 Python/SQLite 버전에서 STRICT·JSON 함수·트리거 지원도 확인한다. 위 연결·내구성 정책은 -66에서 구현했다. 분석 실행 부하 제한과 업무 상태 복구, 배포 PC 성능 검증은 후속 작업이다. 신규 DB는 DDL과 user_version=1을 같은 트랜잭션으로 생성하며 기존 버전 0/미지원 버전은 자동 수정하지 않고 거부한다.
 
 동일 PM 작업 중복 검사와 접수, 정상 기준 버전 배정, AI 중복 요청 검사는 writer의 같은 트랜잭션에서 처리한다. `MAX(version)+1`을 읽고 나중에 저장하면 경합할 수 있으므로 BEGIN IMMEDIATE 안에서 조회·삽입한다. feedback_json append도 읽기/변경/쓰기 전체를 원자적으로 처리한다. 존재/호환성 검증을 통과하기 전에 부분 관계를 커밋하지 않는다.
 

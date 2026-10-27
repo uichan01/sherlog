@@ -9,7 +9,8 @@
 3. [QUERY_RULES.md](QUERY_RULES.md): 시각 비교·실행 속성 복원·파일 실패/0건 구분·JSON 저장·트랜잭션 규칙.
 4. [SQLITE_SCHEMA.md](SQLITE_SCHEMA.md): 실제 프로그램 DB의 [초기 생성 SQL](../../backend/storage/schema.sql), 제약 범위와 적용 예시.
 5. [ERD_CLOUD_IMPORT.md](ERD_CLOUD_IMPORT.md): ERDCloud에 넣을 [MySQL 시각화 SQL](ERD_CLOUD.sql). 운영 SQLite에 실행하지 않음.
-6. [API 개발 참고](../api/README.md): 같은 저장 구조로 제공할 요청·응답·상태·원문 API 계약. HTTP 서비스 구현 완료를 뜻하지 않음.
+6. [SQLITE_RUNTIME.md](SQLITE_RUNTIME.md): 실제 앱의 DB 최초 생성·버전 거부·단일 writer·읽기 snapshot·직렬화와 Repository 사용법.
+7. [API 개발 참고](../api/README.md): 같은 저장 구조로 제공할 요청·응답·상태·원문 API 계약. HTTP 서비스 구현 완료를 뜻하지 않음.
 
 충돌 시 테이블 정의서를 기준으로 SQL·그림을 함께 고친다. 변경 이유는 [검토 보고서](ERD_REVIEW.md)와 [34개 컬럼 정리 내역](SCHEMA_REDUCTION.md), FK와 도구 표시 차이는 [관계 대조표](ERD_RELATION_MAP.md)·[SQL 대조 결과](ERD_CLOUD_AUDIT.md)를 참고한다.
 
@@ -37,4 +38,4 @@ python -m pytest tests/test_sqlite_schema.py tests/test_models.py tests/test_pro
 
 ## 제공 범위
 
-이번 산출물은 개발 계약·초기 DDL·시각 자료·검증 코드다. 실제 사용자 DB 생성, Repository/API 연동, 기존 DB 버전 업그레이드, 실시간 감시·공정 제어는 포함하지 않는다. 미병합 상태를 Jira 완료로 처리하지 않는다.
+이번 산출물은 개발 계약·초기 DDL·시각 자료·검증 코드다. S15P31B107-66은 앱 시작 시 신규 DB 생성과 공통 트랜잭션을 연결했다. 기능별 Repository/API, 기존 DB 버전 업그레이드, 실시간 감시·공정 제어는 포함하지 않는다. 미병합 상태를 Jira 완료로 처리하지 않는다.
