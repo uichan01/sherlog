@@ -137,7 +137,41 @@ Proxifier  ^\[(?P<ts>\d{2}\.\d{2} \d{2}:\d{2}:\d{2})\] (?P<submodule>.+?) -     
   - 검증기는 이 줄을 `template_mismatch`로 바르게 표시한다. 그런데 원문대로 템플릿을 쓴 LLM은 이 줄의 PA를 잃는다.
   - 공식 PA는 문자열이 똑같아야 맞으므로 이런 줄은 상한을 깎는다.
 
-## 7. 확인하지 못한 것
+## 7. 시험 데이터 장부 (10-27, -106)
+
+공개 로그를 보고 검증기·엔진의 규칙(사유, 숫자, 목록)을 고치면, 그 로그로는 그 규칙이 범용인지 다시 잴 수 없다. 이미 그 로그에 맞췄기 때문이다. 실제 SEMES 로그는 끝까지 못 보므로, 고친 것은 **고칠 때 안 본 로그**로만 정직하게 잰다. 그래서 어느 로그를 어느 규칙에 썼는지 여기에 적는다.
+
+**쓰는 순서**
+1. 로그 A에서 문제를 찾는다.
+2. 형식 이름 없이 규칙으로 고친다. 특정 형식의 모양이나 Loghub 채점 관례는 엔진·검증기에 넣지 않는다(형식 지식은 프로파일에 둔다).
+3. 기본 프로파일(SEMES 더미) 결과가 그대로인지 본다.
+4. 그 규칙에 아직 안 쓴 시스템으로 잰다. 잰 결과로 또 고치면, 그 시스템도 아래 표에서 "썼다"로 옮기고 다음 확인은 또 다른 시스템으로 한다.
+
+돌려 보기만 하고 아무것도 고치지 않은 것(측정)은 쓴 것으로 치지 않는다. 데이터는 모두 고정 커밋 `d9d4180`의 수정판 A이고, `python scripts/fetch_loghub_2k.py <시스템>`으로 받는다(`datasets/`, Git에 넣지 않음).
+
+| 시스템 | 정답 템플릿 | 시각의 소수 초 | 만드는 데 쓴 것 | 상태 |
+|---|---|---|---|---|
+| Proxifier | 8 | 없음 | 채점기 확인(-91), 연도 없는 시각(-92), 프롬프트 규칙 7, LLM 실험, `ts_examples`(-94), `broad_slot` 숫자(-95) | 썼다 |
+| HealthApp | 75 | `:606` | 기준 프로파일(-93), 프롬프트 규칙 8·10, LLM 실험, `broad_slot`(-95), `ts_truncated`(-105) | 썼다 |
+| Windows | 50 | 없음 | `check_dates`(-93), LLM 실험, `broad_slot`(-95) | 썼다 |
+| Android | 158 | `.811` | 기준 프로파일(-93)만. LLM 실험·-95·-105에는 쓰지 않았다 | 검사 규칙에는 안 씀 |
+| Apache | 6 | 없음 | 없음 | 안 씀 |
+| BGL | 120 | 줄 안의 필드에 마이크로초(`15.42.50.675872`) | 없음 | 안 씀 |
+| HDFS | 14 | 없음(`081109 203615`) | 없음 | 안 씀 |
+| HPC | 46 | 없음(유닉스 시각) | 없음 | 안 씀 |
+| Hadoop | 114 | `,978` | 없음 | 안 씀 |
+| Linux | 116 | 없음(연도 없는 syslog) | 없음 | 안 씀 |
+| Mac | 343 | 없음(연도 없는 syslog) | 없음 | 안 씀 |
+| OpenSSH | 26 | 없음(연도 없는 syslog) | 없음 | 안 씀 |
+| OpenStack | 43 | `.008` | 없음 | 안 씀 |
+| Spark | 36 | 없음(`17/06/09 20:10:40`) | 없음 | 안 씀 |
+| Thunderbird | 149 | 없음 | 없음 | 안 씀 |
+| Zookeeper | 50 | `,747` | 없음 | 안 씀 |
+
+- 모두 2,000줄이다(정답 CSV 기준). 12종은 10-27에 받았고 합쳐 약 8.3MB다(36개 파일).
+- 다음에 잴 것의 예: `ts_truncated`(-105)는 소수 초가 있는 Hadoop·Zookeeper·OpenStack에서, `broad_slot`(-95)은 자유 문장이 많은 Linux·OpenSSH·Mac에서 잘못 표시하는지 본다. LLM 프로파일로 재려면 LLM 실험과 같은 절차로 만든 프로파일이 필요하다.
+
+## 8. 확인하지 못한 것
 
 - Khan et al. 논문 본문(접속 실패). 수정 규칙은 파일과 코드로만 확인했다.
 - 수정판 A와 B 중 어느 쪽이 원 저자 판본인지, 왜 다른지.
@@ -148,7 +182,7 @@ Proxifier  ^\[(?P<ts>\d{2}\.\d{2} \d{2}:\d{2}:\d{2})\] (?P<submodule>.+?) -     
 - 토큰 수는 바이트로 어림했고, 사내 vLLM 토크나이저로 재지 않았다.
 - `sampling.py`의 줄 머리 감지(SEMES 모양 기준)가 공개 로그에서도 쓸 만한지(실행해 보지 않음).
 
-## 8. 출처
+## 9. 출처
 
 - loghub: https://github.com/logpai/loghub , LICENSE https://raw.githubusercontent.com/logpai/loghub/master/LICENSE
 - Windows 2k: https://raw.githubusercontent.com/logpai/loghub/master/Windows/Windows_2k.log_structured.csv , https://raw.githubusercontent.com/logpai/loghub/master/Windows/README.md

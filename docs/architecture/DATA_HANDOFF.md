@@ -117,7 +117,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 
 **보완 루프:** 받은 프로파일을 `check_profile`에 돌린 `ProfileReport`의 검토 사유(6장 표)를 다음 프롬프트에 넣어 고치게 한다. `ts_format_mismatch`가 있으면 `LogTypeReport.ts_examples`(안 맞은 시각 값)를 `ts_format`과 함께 보여 준다. "`16:49:06`이 `%m.%d %H:%M:%S`에 안 맞는다"처럼 값이 보여야 LLM이 고친다. 사유만 받은 gpt-4.1-mini는 시각 그룹을 고치지 못했다.
 
-**처음 보는 형식에서 잘 만드는지 재기:** 공개 로그(Loghub-2k 수정판)를 `scripts/fetch_loghub_2k.py`로 받는다. 그 샘플로 LLM이 만든 프로파일을 `python -m parsing.scoring <로그> <정답 CSV> <프로파일> <로그 종류>`로 채점한다(GA·PA·FTA). 공개 로그를 검증기에 돌릴 때는 `check_profile(..., check_dates=False)`를 쓴다. 한 파일이 여러 날에 걸쳐 파일 날짜와 비교할 수 없다. 참고로 정답 템플릿으로 만든 기준 프로파일의 점수(엔진이 낼 수 있는 상한)는 Windows·HealthApp·Proxifier 1.0, Android 0.999다. 순서와 지표의 뜻은 [공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 1·3·6장에 있다.
+**처음 보는 형식에서 잘 만드는지 재기:** 공개 로그(Loghub-2k 수정판)를 `scripts/fetch_loghub_2k.py`로 받는다. 어느 시스템을 이미 어떤 규칙에 썼는지는 [공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 7장 장부에 있다. 프롬프트·규칙을 고친 뒤 확인은 아직 안 쓴 시스템으로 한다. 그 샘플로 LLM이 만든 프로파일을 `python -m parsing.scoring <로그> <정답 CSV> <프로파일> <로그 종류>`로 채점한다(GA·PA·FTA). 공개 로그를 검증기에 돌릴 때는 `check_profile(..., check_dates=False)`를 쓴다. 한 파일이 여러 날에 걸쳐 파일 날짜와 비교할 수 없다. 참고로 정답 템플릿으로 만든 기준 프로파일의 점수(엔진이 낼 수 있는 상한)는 Windows·HealthApp·Proxifier 1.0, Android 0.999다. 순서와 지표의 뜻은 [공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 1·3·6장에 있다.
 
 **에러 분류 사전(-44):** `parsing.error_dictionary.classify(events, dictionary)` → `ErrorReport`다. `new`에 사전에 없는 패턴(에러 문장의 템플릿 후보 또는 알람 ID, 줄 수, 첫 문장, 근거 `event_id`)이 있다. 사용자가 요청할 때 이것을 LLM에 넘겨 기존 카테고리에 매핑하거나 새 카테고리를 제안받는다. 분석 중에는 부르지 않는다. 사전 형식은 `ErrorDictionary`, 시작 사전은 [`dummy_errors.json`](../../backend/parsing/dictionaries/dummy_errors.json)이다. BE·화면 연결은 아직 없다(설계 11장).
 
