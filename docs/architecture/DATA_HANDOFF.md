@@ -58,7 +58,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 **지킬 것**
 - **작업마다 처음부터 한 번 읽는다.** 끝난 작업의 결과는 바꾸지 않는다. 다시 분석하면 새 작업이다(설계 4.1). 해시는 만들지 않고 크기·수정 시각으로 원문 변경을 알린다.
 - **작업 설정에 분석 범위를 남긴다.** 분석은 공정 단위다(설계 4장 "범위는 공정 단위"). `analysis_job.config_json`에 고른 공정(② 공정 시작 줄의 `event_id`), `files_in_range`에 준 `start_ts`·`end_ts`, 참고한 `process_index` 작업 ID를 남겨야 같은 분석을 다시 할 수 있다.
-- **카탈로그 HTTP 연동(-68):** [카탈로그 API](../CATALOG_API.md)가 list_dates/list_files를 로그 본문 없이 호출한다. list_files의 기존 인자 순서에서 profile=None을 지원하며 종류·hour는 null, is_process_file은 false다. 프로파일을 주면 기존 DATA 이름 규칙으로 분류하고 미분류 파일도 남긴다. list_dates는 실제 달력 날짜만 반환하고 stat/부분 열거의 권한·OS 오류를 전파한다. DATA 출력 필드와 기존 파싱/색인 호출은 바꾸지 않았다.
+- **카탈로그 HTTP 연동(-68):** [카탈로그 API](../CATALOG_API.md)가 list_dates/list_files를 로그 본문 없이 호출한다. list_files의 기존 인자 순서에서 profile=None을 지원하며 종류·hour는 null, is_process_file은 false다. 프로파일을 주면 기존 DATA 이름 규칙으로 분류하고 미분류 파일도 남긴다. list_dates는 실제 달력 날짜만 반환하고 stat/부분 열거의 권한·OS 오류를 전파한다. DATA 출력 필드와 기존 파싱/색인 호출은 바꾸지 않았다. 단, 열거한 뒤 `stat` 전에 지워진 파일(로그 정리·이동, 끊긴 링크)은 list_files가 건너뛰고, 카탈로그 작업자는 다시 확인할 때 사라진 파일·날짜 폴더를 `changed`(다시 조회, 409)로 알린다(-103). 예전에는 파일 하나 때문에 그날 목록 전체가 404 ROOT_NOT_FOUND였다.
 - **경로 오류와 로그 없음을 구분한다.** 기준 폴더가 없으면 `FileNotFoundError`다. 화면에는 "경로에 접근할 수 없음"으로 보인다. 그날 폴더만 없으면 빈 목록이고, 이것이 "로그 없음"이다.
 - **정상 기준은 프로파일 버전마다 따로다.** 기준을 고를 때 작업의 `profile_version`과 같은지 확인한다. 추출 형식이 바뀌면 같은 항목 이름이라도 값을 비교할 수 없다(설계 5장).
 - **진입점:** 작업자 프로세스를 쓰므로 Windows에서는 진입점을 `if __name__ == "__main__":` 아래에서 실행한다. PyInstaller로 묶으면 그 첫 줄에서 `multiprocessing.freeze_support()`를 부른다(설계 9장).

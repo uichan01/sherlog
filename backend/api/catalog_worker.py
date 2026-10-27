@@ -53,7 +53,10 @@ def dispatch(data):
         for date in dates:
             path = Path(template.replace('{날짜}', date))
             contained(path, base)
-            identities.append(identity(path))
+            try:
+                identities.append(identity(path))
+            except FileNotFoundError:  # 목록을 만든 뒤 지워졌다. 기준 경로 없음이 아니라 다시 조회다
+                return {'changed': True}
         result = {'items': dates, 'identity': identities}
     elif operation == 'files':
         profile = None if data['profile'] is None else ParsingProfile.model_validate(data['profile'])
@@ -68,10 +71,13 @@ def dispatch(data):
         for file in files:
             path = base / file.source_file
             contained(path, base)
-            info = path.stat()
-            if info.st_size != file.size or info.st_mtime != file.mtime:
+            try:
+                info = path.stat()
+                if info.st_size != file.size or info.st_mtime != file.mtime:
+                    return {'changed': True}
+                identities.append(identity(path))
+            except FileNotFoundError:  # 목록을 만든 뒤 지워졌다. 기준 경로 없음이 아니라 다시 조회다
                 return {'changed': True}
-            identities.append(identity(path))
         try:
             day_after = identity(day)
         except FileNotFoundError:

@@ -68,19 +68,26 @@ def list_files(template: str, date: str, profile: Optional[ParsingProfile], sour
     base = _reachable_root(template)
     day = Path(prefix + date + suffix)
     try:
-        mode = day.stat().st_mode
+        day_info = day.stat()
     except FileNotFoundError:
         return []
-    if stat.S_ISREG(mode):  # 알람처럼 날짜마다 파일 하나
-        paths = [day]
-    elif stat.S_ISDIR(mode):
+    if stat.S_ISREG(day_info.st_mode):  # 알람처럼 날짜마다 파일 하나
+        found = [(day, day_info)]
+    elif stat.S_ISDIR(day_info.st_mode):
+        found = []
+        for path in day.iterdir():
+            try:
+                info = path.stat()
+            except FileNotFoundError:  # 열거한 뒤 지워졌거나 끊긴 링크다. 다른 오류는 부분 목록이 되지 않게 그대로 올린다
+                continue
+            if stat.S_ISREG(info.st_mode):
+                found.append((path, info))
         # 이름 문자열로 정렬한다. Path 비교는 Windows에서만 대소문자를 무시해 순서가 OS마다 달라진다
-        paths = sorted((p for p in day.iterdir() if stat.S_ISREG(p.stat().st_mode)), key=lambda p: p.name)
+        found.sort(key=lambda item: item[0].name)
     else:
         raise OSError('Unsupported log path kind.')
     files = []
-    for path in paths:
-        info = path.stat()
+    for path, info in found:
         log_type, groups, is_process = _classify(profile, path.name) if profile is not None else (None, {}, False)
         files.append(
             LogFile(

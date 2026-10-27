@@ -252,6 +252,25 @@ def test_worker_reads_only_metadata_even_with_profile_and_partial_failure_is_rai
     with pytest.raises(PermissionError): catalog_worker.dispatch(payload)
 
 
+@pytest.mark.parametrize('operation', ['files', 'dates'])
+def test_path_removed_after_listing_asks_to_look_again_not_root_missing(running, monkeypatch, operation):
+    # 로그 정리로 목록을 만든 직후 파일·날짜 폴더가 지워지면 기준 경로는 그대로다. 404 ROOT_NOT_FOUND가 아니라 다시 조회(changed)다
+    _, _, logs = running
+    payload = {'operation':operation, 'template':str(logs / '{날짜}'), 'target_date':'20261006', 'month':'202610',
+               'profile':PROFILE, 'pm':'Module1'}
+    name = 'list_files' if operation == 'files' else 'list_dates'
+    original = getattr(catalog, name)
+    def listed_then_removed(*args):
+        result = original(*args)
+        if operation == 'files':
+            (logs / '20261006' / 'notes.txt').unlink()
+        else:
+            (logs / '20261007').rmdir()
+        return result
+    monkeypatch.setattr(catalog, name, listed_then_removed)
+    assert catalog_worker.dispatch(payload) == {'changed': True}
+
+
 def test_slow_worker_timeout_busy_cancellation_and_shutdown_leave_no_children(tmp_path, monkeypatch):
     slow = tmp_path / 'slow.py'
     slow.write_text('import sys,time\nsys.stdin.buffer.read()\ntime.sleep(60)\n',encoding='utf-8')

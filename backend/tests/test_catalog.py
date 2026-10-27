@@ -67,6 +67,29 @@ def test_unreachable_root_is_an_error_not_an_empty_day(tmp_path):
         list_files(missing, "20261006", PROFILE, "Module1")
 
 
+@pytest.mark.parametrize("error, listed", [(FileNotFoundError, ["20261006/Submodule1_10.log"]), (PermissionError, None)])
+def test_file_that_vanishes_while_listing_is_skipped(tmp_path, monkeypatch, error, listed):
+    # 열거한 뒤 stat 전에 지워진 파일(로그 정리·이동, 끊긴 링크) 하나로 그날 목록 전체가 "경로 없음"이 되면 안 된다.
+    # 사라진 것이 아닌 오류는 그대로 올린다. 부분 목록을 성공처럼 보이면 근거 파일이 경고 없이 빠진다
+    day = tmp_path / "20261006"
+    day.mkdir()
+    for name in ("Submodule1_10.log", "Submodule2_10.log"):
+        (day / name).write_bytes(b"x\r\n")
+    real_stat = Path.stat
+
+    def stat(self, *args, **kwargs):
+        if self.name == "Submodule2_10.log":
+            raise error(self)
+        return real_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", stat)
+    if listed is None:
+        with pytest.raises(error):
+            list_files(str(tmp_path / "{날짜}"), "20261006", PROFILE, "Module1")
+    else:
+        assert [f.source_file for f in list_files(str(tmp_path / "{날짜}"), "20261006", PROFILE, "Module1")] == listed
+
+
 def test_date_slot_inside_a_folder_name(tmp_path):
     for name in ["log_20261006", "log_20261007", "log_x", "other_20261008"]:
         (tmp_path / name / "PM1").mkdir(parents=True)
