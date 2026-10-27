@@ -1,6 +1,6 @@
 # SHERLOG API 상세 목록
 
-> API_CONTRACT.json에서 생성한 조회용 문서. 현재 모든 경로는 미구현 설계안이다.
+> API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.
 
 범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.
 
@@ -8,9 +8,9 @@
 
 `GET /api/health`
 
-단계: P0 · 담당: BE 1 · 화면: 공통 · 요구사항: 실행 기반
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: 공통 · 요구사항: 실행 기반
 
-로컬 세션 핸드셰이크 후 호출. 아직 DB 초기화가 안 됐으면 503.
+로컬 세션 확인 후 lifespan에 주입된 runtime의 준비 상태를 조회한다. 현재 기본 runtime은 HTTP 기반의 준비만 확인하며 DB·분석 준비를 뜻하지 않는다. SQLite 연결·복구 준비 검사는 S15P31B107-66에서 주입한다. lifespan 미시작 또는 runtime 미준비는 503 NOT_READY.
 
 성공: `200` Health. 오류: `401`, `403`, `422`, `500`, `503`.
 
@@ -18,7 +18,7 @@
 
 `GET /api/settings`
 
-단계: P0 · 담당: BE 1 · 화면: SC-11 · 요구사항: FR-01, FR-03, FR-21
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-11 · 요구사항: FR-01, FR-03, FR-21
 
 설정 파일을 조회한다. 새로운 DB 테이블은 만들지 않는다.
 
@@ -28,7 +28,7 @@
 
 `PUT /api/settings`
 
-단계: P0 · 담당: BE 1 · 화면: SC-11 · 요구사항: FR-01, FR-03, FR-21
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-11 · 요구사항: FR-01, FR-03, FR-21
 
 전체 설정을 원자적으로 교체. 실행 중 작업의 스냅샷은 바꾸지 않는다. 마지막 PM 삭제·참조 불일치 409. result_directory 이동은 기존 데이터가 있으면 409로 중단.
 
@@ -44,7 +44,7 @@
 
 `POST /api/modules/check`
 
-단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
 
 현재 OS 권한으로 검사. 설정을 변경하지 않는다. 원격 자격증명을 API로 받지 않는다.
 
@@ -58,7 +58,7 @@
 
 `POST /api/modules/path-template`
 
-단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
 
 최초 pm은 미등록 이름도 허용. 선택 경로에서 target_date 후보를 찾는다. ambiguous이면 자동 저장하지 않고 선택을 요구한다.
 
@@ -74,7 +74,7 @@
 
 `GET /api/modules/dates`
 
-단계: P0 · 담당: BE 1 · 화면: SC-01 · 요구사항: FR-02
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-01 · 요구사항: FR-02
 
 DATA list_dates. 디렉터리/이름만 조회. 월 범위 밖 날짜 제외. 분석 이력 표시만 DB 조인. 실패는 빈 배열로 숨기지 않는다.
 
@@ -91,7 +91,7 @@ DATA list_dates. 디렉터리/이름만 조회. 월 범위 밖 날짜 제외. �
 
 `GET /api/modules/files`
 
-단계: P0 · 담당: BE 1 · 화면: SC-01, SC-02 · 요구사항: FR-02, FR-04
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-02 · 요구사항: FR-02, FR-04
 
 파일 내용 없이 메타데이터만 조회. 프로파일이 있으면 DATA list_files로 종류를 분류한다. 없으면 같은 날짜 경로의 파일을 메타데이터로 열거하고 log_type=null, is_process_file=false로 반환한다. 첫 사용에서 파일 수만으로 SC-02로 진행할 수 있다. 프로파일을 준 경우 draft/validated도 허용하되 작업에는 approved만 허용. total_files는 같은 열거 결과의 전체 건수이며 이후 페이지를 전부 전송하지 않아도 첫 화면 파일 수를 제공한다.
 
@@ -109,7 +109,7 @@ DATA list_dates. 디렉터리/이름만 조회. 월 범위 밖 날짜 제외. �
 
 `GET /api/profiles`
 
-단계: P0 · 담당: BE 1 · 화면: SC-02, SC-11 · 요구사항: FR-04
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-02, SC-11 · 요구사항: FR-04
 
 승인 필터는 JSON status로 읽는다. 저장된 name/version 컬럼을 새로 만들지 않는다.
 
@@ -125,7 +125,7 @@ DATA list_dates. 디렉터리/이름만 조회. 월 범위 밖 날짜 제외. �
 
 `POST /api/profiles`
 
-단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
 
 profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인된 버전을 덮어쓰지 않는다.
 
@@ -137,7 +137,7 @@ profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인�
 
 `POST /api/profiles/proposals`
 
-단계: P0 · 담당: BE 1 + DATA + AI · 화면: SC-02a · 요구사항: FR-05
+구현: planned · 단계: P0 · 담당: BE 1 + DATA + AI · 화면: SC-02a · 요구사항: FR-05
 
 사용자 명시 요청. Sequence/Submodule/Alarm 샘플 각각 1개 이상 검사. DATA sampling→사내 AI→DATA 검증 후 draft 새 버전 저장. 제한된 동기 호출, 120초 타임아웃이면 504. 실패한 후보를 승인으로 저장하지 않는다. 재제안도 새 version.
 
@@ -149,7 +149,7 @@ profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인�
 
 `GET /api/profiles/detail`
 
-단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
 
 원본 ParsingProfile와 검증·생성 근거 조회. 키·원문 전체 제외.
 
@@ -163,7 +163,7 @@ profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인�
 
 `PUT /api/profiles/draft`
 
-단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
 
 approved이면 409. name/version/source 불변, 규칙 변경 시 상태 draft와 기존 validation 무효화를 함께 저장. 클라이언트가 validated/approved로 바꿀 수 없다.
 
@@ -180,7 +180,7 @@ approved이면 409. name/version/source 불변, 규칙 변경 시 상태 draft�
 
 `POST /api/profiles/validate`
 
-단계: P0 · 담당: BE 1 + DATA · 화면: SC-02, SC-02a · 요구사항: FR-04, FR-05
+구현: planned · 단계: P0 · 담당: BE 1 + DATA · 화면: SC-02, SC-02a · 요구사항: FR-04, FR-05
 
 DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. approved는 검증 리포트를 반환만 하고 저장값은 동결. draft/validated는 해당 규칙 버전의 최신 리포트 기록. can_proceed만으로 사용자 승인을 대신하지 않음.
 
@@ -197,7 +197,7 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 
 `POST /api/profiles/approve`
 
-단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
 
 현재 draft 규칙과 일치하는 최신 검증이 can_proceed=true여야 한다. 경고 수락 포함 확인, validated→approved. 이미 approved인 동일 버전은 200으로 반환. 이후 수정은 새 버전.
 
@@ -212,7 +212,7 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 
 `GET /api/jobs`
 
-단계: P0 · 담당: BE 1 · 화면: SC-00 · 요구사항: FR-20
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-00 · 요구사항: FR-20
 
 기본 mode=full. process_index는 mode를 지정해야 표시. created_at,job_id 내림차순. 기간은 target_date 기준.
 
@@ -232,7 +232,7 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 
 `POST /api/jobs`
 
-단계: P0 · 담당: BE 1 + DATA + BE 2 · 화면: SC-01, SC-03b, SC-04 · 요구사항: FR-02, FR-06, FR-19
+구현: planned · 단계: P0 · 담당: BE 1 + DATA + BE 2 · 화면: SC-01, SC-03b, SC-04 · 요구사항: FR-02, FR-06, FR-19
 
 approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id 생성. mode별 독립 작업. 이전 실행 복사·동일 작업 재읽기·AI 자동 호출 없음. 정상 기준이 불일치하면 조용히 생략하지 않고 409.
 
@@ -257,7 +257,7 @@ approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id �
 
 `GET /api/jobs/{job_id}`
 
-단계: P0 · 담당: BE 1 · 화면: SC-00, SC-01, SC-04, SC-05, SC-08 · 요구사항: FR-02, FR-10, FR-11, FR-19, FR-20
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-00, SC-01, SC-04, SC-05, SC-08 · 요구사항: FR-02, FR-10, FR-11, FR-19, FR-20
 
 analysis_job와 log_file 메타데이터만 조회. parsed_event 집계·파일 재읽기·AI 호출 없음. 최소 1초 간격, terminal에서 폴링 종료. 무거운 결과는 /summary를 화면 진입 때 조회.
 
@@ -271,7 +271,7 @@ analysis_job와 log_file 메타데이터만 조회. parsed_event 집계·파일 
 
 `DELETE /api/jobs/{job_id}`
 
-단계: P0 · 담당: BE 1 · 화면: SC-00, SC-11 · 요구사항: FR-20
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-00, SC-11 · 요구사항: FR-20
 
 terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409. FK·JSON 참조 확인 후 전체 트랜잭션 삭제. 원본 파일은 삭제하지 않는다.
 
@@ -285,7 +285,7 @@ terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409
 
 `POST /api/jobs/{job_id}/cancel`
 
-단계: P0 · 담당: BE 1 · 화면: SC-04 · 요구사항: FR-19
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-04 · 요구사항: FR-19
 
 안전한 배치 경계에서 종료 후 cancelled·finished_at 저장. 응답 status가 아직 실행 중이면 1초 폴링. terminal이면 200으로 현 상태 반환. 취소 요청으로 완료 결과를 되돌리지 않음.
 
@@ -299,7 +299,7 @@ terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409
 
 `GET /api/jobs/{job_id}/files`
 
-단계: P0 · 담당: BE 1 · 화면: SC-04 · 요구사항: FR-06, FR-19
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-04 · 요구사항: FR-06, FR-19
 
 DATA stats 이름 유지. read_offset/line_count는 보존값이고 재개 커서가 아님. 루트 열거 실패는 Job.issues도 확인.
 
@@ -315,7 +315,7 @@ DATA stats 이름 유지. read_offset/line_count는 보존값이고 재개 커�
 
 `GET /api/jobs/{job_id}/executions`
 
-단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a, SC-05 · 요구사항: FR-09, FR-10, FR-14
+구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a, SC-05 · 요구사항: FR-09, FR-10, FR-14
 
 wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 추정 생성하지 않음. 자식은 parent_execution_id 필터. 기본 process만 반환.
 
@@ -337,7 +337,7 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 
 `GET /api/jobs/{job_id}/executions/{execution_id}`
 
-단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07 · 요구사항: FR-09, FR-10
+구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07 · 요구사항: FR-09, FR-10
 
 원문 속성과 시간은 조인/계산. children 전체를 무제한 중첩하지 않고 목록 API에서 조회. 원문 누락과 충돌은 attributes.state로 구분.
 
@@ -352,7 +352,7 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 
 `GET /api/jobs/{job_id}/timeline`
 
-단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-07, FR-08
+구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-07, FR-08
 
 비교 전용 시각 키,file_id,byte_offset,event_id 순서. ts 미상은 별도 구간. 동일 시각 표현을 같은 시각으로 비교. CSV는 JSON 커서를 사용하지 않고 해당 공정·필터의 전체를 최대 100000행까지 스트림; 초과 413.
 
@@ -377,7 +377,7 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 
 `GET /api/jobs/{job_id}/timeline/overview`
 
-단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-08
+구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-08
 
 같은 타임라인 필터에서 최대 120개 등폭 구간으로 집계. 필터 변경 때 갱신. 빈 구간도 반환. 알람·오류를 색과 수치로 구분.
 
@@ -399,7 +399,7 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 
 `GET /api/jobs/{job_id}/event`
 
-단계: P0 · 담당: BE 1 · 화면: SC-06, SC-07 · 요구사항: FR-07, FR-08
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-06, SC-07 · 요구사항: FR-07, FR-08
 
 event_id에 /와 :가 있어 경로 조각 대신 URL 인코딩 쿼리로 받는다. DATA DTO에 BE 필드를 넣지 않고 record.event에 원형 재구성.
 
@@ -414,7 +414,7 @@ event_id에 /와 :가 있어 경로 조각 대신 URL 인코딩 쿼리로 받는
 
 `GET /api/jobs/{job_id}/source`
 
-단계: P0 · 담당: BE 1 · 화면: SC-06, SC-07 · 요구사항: FR-08
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-06, SC-07 · 요구사항: FR-08
 
 등록한 루트+저장 상대 경로+byte_offset로만 연다. before/after 최대 15. 저장 시점 size_bytes 밖은 읽지 않아 미완성 줄을 나중 내용으로 바꾸지 않는다. 파일 없음 410, 감소/동일 크기 mtime 변경 409, 권한 없음 403. 앞뒤 문맥은 최대 1MiB 안의 완전한 행만 반환하고 생략 방향을 알린다. 대상 행이 64KiB를 초과하면 413. 파일 앞부분 전체를 읽어 앞 15행을 찾지 않는다.
 
@@ -431,7 +431,7 @@ event_id에 /와 :가 있어 경로 조각 대신 URL 인코딩 쿼리로 받는
 
 `GET /api/jobs/{job_id}/incidents`
 
-단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07, SC-08 · 요구사항: FR-11
+구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07, SC-08 · 요구사항: FR-11
 
 AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최종 분류를 정상으로 해석하지 않음. latest completed 검증 성공 selection 응답만 최종 분류에 사용.
 
@@ -450,7 +450,7 @@ AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최
 
 `GET /api/jobs/{job_id}/incidents/{incident_id}`
 
-단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07, SC-08 · 요구사항: FR-11, FR-12
+구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07, SC-08 · 요구사항: FR-11, FR-12
 
 같은 작업의 실제 근거 최소 1개. 정상 비교의 다른 작업 인용은 baseline→포함 표본 경로로 별도 검증.
 
@@ -465,7 +465,7 @@ AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최
 
 `POST /api/jobs/{job_id}/incidents/{incident_id}/feedback`
 
-단계: P1 · 담당: BE 1 · 화면: SC-07 · 요구사항: FR-13
+구현: planned · 단계: P1 · 담당: BE 1 · 화면: SC-07 · 요구사항: FR-13
 
 feedback_json에 서버 작성시각과 함께 append. note는 내용 필수. classification_override는 검증 완료 analysis_id와 classification 필수. AI 원본과 후보·과거 이력은 수정하지 않음.
 
@@ -482,7 +482,7 @@ feedback_json에 서버 작성시각과 함께 append. note는 내용 필수. cl
 
 `GET /api/jobs/{job_id}/incidents/{incident_id}/analyses`
 
-단계: P0 · 담당: BE 1 · 화면: SC-07, SC-08 · 요구사항: FR-12
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-07, SC-08 · 요구사항: FR-12
 
 requested_at,analysis_id 내림차순. 요청 전은 빈 배열. 최신 실패로 과거 검증 성공을 지우지 않음.
 
@@ -499,7 +499,7 @@ requested_at,analysis_id 내림차순. 요청 전은 빈 배열. 최신 실패�
 
 `POST /api/jobs/{job_id}/incidents/{incident_id}/analyses`
 
-단계: P0 · 담당: BE 1 + AI · 화면: SC-07, SC-08 · 요구사항: FR-12
+구현: planned · 단계: P0 · 담당: BE 1 + AI · 화면: SC-07, SC-08 · 요구사항: FR-12
 
 terminal full 결과와 실제 사건 근거가 필요. AI 비활성 409. 같은 사건·purpose 실행 중 요청은 새 행을 만들지 않고 409+기존 analysis_id. 재요약은 새 ID. 입력+예약 출력 <=30000 토큰 검사. 모델·프롬프트는 서버 설정, 키는 API에 노출하지 않음.
 
@@ -516,7 +516,7 @@ terminal full 결과와 실제 사건 근거가 필요. AI 비활성 409. 같은
 
 `GET /api/jobs/{job_id}/analyses/{analysis_id}`
 
-단계: P0 · 담당: BE 1 · 화면: SC-07, SC-08 · 요구사항: FR-12
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-07, SC-08 · 요구사항: FR-12
 
 running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API response=null. completed라도 purpose=explanation이면 분류 완료를 뜻하지 않음.
 
@@ -531,7 +531,7 @@ running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API 
 
 `POST /api/jobs/{job_id}/analyses/{analysis_id}/cancel`
 
-단계: P0 · 담당: BE 1 · 화면: SC-07 · 요구사항: FR-12
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-07 · 요구사항: FR-12
 
 협조 취소. terminal은 현 상태 200. queued/running이면 접수 202, 종료 때 cancelled. 완료 작업의 코드 결과는 바꾸지 않음.
 
@@ -546,7 +546,7 @@ running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API 
 
 `GET /api/normal-baselines`
 
-단계: P0 · 담당: BE 1 · 화면: SC-03, SC-09, SC-11 · 요구사항: FR-14, FR-15
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-03, SC-09, SC-11 · 요구사항: FR-14, FR-15
 
 같은 PM·recipe·process_type·profile_version으로 조회. 다른 버전 프로파일 기준 자동 적용 금지.
 
@@ -565,7 +565,7 @@ running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API 
 
 `POST /api/normal-baselines`
 
-단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
+구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
 
 표본·범위 다시 검증 후 통계와 baseline_execution 원자 저장. 클라이언트 계산 통계는 받지 않음. version은 PM·recipe·process_type 범위에서 서버가 배정. 기존 버전 수정 API 없음.
 
@@ -577,7 +577,7 @@ running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API 
 
 `POST /api/normal-baselines/preview`
 
-단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
+구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
 
 completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목별 유효값 검사. 단위 충돌·범위 오류는 422, 범위 불일치는 409. 저장하지 않음.
 
@@ -589,7 +589,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 `GET /api/normal-baselines/{baseline_id}`
 
-단계: P0 · 담당: BE 1 · 화면: SC-03a, SC-09 · 요구사항: FR-14, FR-15
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-03a, SC-09 · 요구사항: FR-14, FR-15
 
 불변 기준·포함/제외 이유·항목별 실제 sample_refs 조회.
 
@@ -603,7 +603,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 `POST /api/normal-baselines/{baseline_id}/compare`
 
-단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-09 · 요구사항: FR-16
+구현: planned · 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-09 · 요구사항: FR-16
 
 최대 200개 완료 process 참조. 호환성 일괄 검증. σ=0·미대응·단위 불일치는 null+reason. 나누기 0을 0%로 만들지 않음.
 
@@ -619,7 +619,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 `POST /api/comparisons/modules`
 
-단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-10 · 요구사항: FR-17
+구현: planned · 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-10 · 요구사항: FR-17
 
 2~6개의 job+recipe+process_type 그룹. 날짜는 작업을 찾는 입구이며 비교는 완료 process별 Step 수행 시간의 평균. 웨이퍼 1:1 매칭·파라미터·패치 비교 아님. 표준편차·기준 0과 결측 처리 API_SPEC 참조.
 
@@ -631,7 +631,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 `GET /api/jobs/{job_id}/summary`
 
-단계: P0 · 담당: BE 1 · 화면: SC-00, SC-01, SC-04, SC-05, SC-08 · 요구사항: FR-02, FR-10, FR-11, FR-19, FR-20
+구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-00, SC-01, SC-04, SC-05, SC-08 · 요구사항: FR-02, FR-10, FR-11, FR-19, FR-20
 
 terminal 작업의 파일 품질·레시피·실행/사건 수·1분 알람 집계. 진행 중이면 409. 화면 진입 때 조회하고 1초 폴링에 사용하지 않는다. 동결된 코드 결과 집계는 작업별 제한된 메모리 캐시로 재사용 가능. AI/피드백 후속 기록과 분리한다.
 

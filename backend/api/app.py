@@ -1,0 +1,55 @@
+from contextlib import asynccontextmanager
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, FastAPI, Request, Security
+from fastapi.exceptions import RequestValidationError
+from fastapi.security import APIKeyHeader
+from starlette.exceptions import HTTPException
+
+from api.boundary import LocalBoundary
+from api.config import LocalConfig
+from api.errors import ApiError, handle_api_error, handle_http_error, handle_validation_error
+from api.models import ErrorDetail, ErrorResponse, Health
+from api.runtime import Runtime, RuntimeFactory, get_runtime, open_runtime
+
+SESSION_HEADER = APIKeyHeader(name='X-Sherlog-Session', scheme_name='LocalSession', auto_error=False)
+
+
+def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory = open_runtime) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        try:
+            async with runtime_factory() as runtime:
+                app.state.runtime = runtime
+                yield
+        finally:
+            app.state.runtime = None
+
+    app = FastAPI(
+        title='SHERLOG Local API', version='0.1.0', debug=False,
+        lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url='/api/openapi.json',
+        dependencies=[Security(SESSION_HEADER)],
+    )
+    app.state.runtime = None
+    app.add_middleware(LocalBoundary, config=config)
+    app.add_exception_handler(ApiError, handle_api_error)
+    app.add_exception_handler(RequestValidationError, handle_validation_error)
+    app.add_exception_handler(HTTPException, handle_http_error)
+    router = APIRouter(prefix='/api')
+
+    @router.get('/health', operation_id='getHealth', response_model=Health,
+                responses={status: {'model': ErrorResponse} for status in (401, 403, 422, 500, 503)})
+    async def health(request: Request, runtime: Annotated[Runtime, Depends(get_runtime)]):
+        if request.query_params:
+            raise ApiError(422, 'VALIDATION_ERROR', 'health 요청은 쿼리와 본문을 받지 않습니다.',
+                           details=[ErrorDetail(field=None, reason='쿼리와 본문을 제거하세요.')])
+        async for chunk in request.stream():
+            if chunk:
+                raise ApiError(422, 'VALIDATION_ERROR', 'health 요청은 쿼리와 본문을 받지 않습니다.',
+                               details=[ErrorDetail(field=None, reason='쿼리와 본문을 제거하세요.')])
+        if not runtime.is_ready():
+            raise ApiError(503, 'NOT_READY', '백엔드가 준비되지 않았습니다.', retryable=True)
+        return Health(status='ok')
+
+    app.include_router(router)
+    return app

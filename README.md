@@ -64,6 +64,8 @@ LLM 기반 핵심 오류·특이사항 선별
 
 > 현재는 프로젝트 명세와 더미 로그를 기반으로 핵심 데이터 계약과 파싱·분석 엔진을 설계하는 단계입니다.
 
+로컬 백엔드의 health·세션 확인·공통 오류 기반을 구현했습니다. 설치·실행·검증은 [백엔드 실행 안내](docs/BACKEND_SETUP.md)를 따릅니다. 분석 업무 API와 SQLite Repository·Electron 연동은 후속 작업입니다.
+
 ## 🕵️ Team Holmes
 
 <div align="center">

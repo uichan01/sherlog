@@ -1,6 +1,6 @@
 # SEMES 로그 분석 프로젝트 정보
 
-> 수정일: 2026.10.26
+> 수정일: 2026.10.27
 > 현재 정리된 프로젝트 방향과 Pain Point–Solution 정의를 반영했습니다. 기술 스택과 사용할 LLM 모델은 검토안이며, 담당자는 현재 팀 배정을 반영했습니다. 기능과 AI 기술은 구현 계획을 기준으로 작성했습니다.
 
 ## 프로젝트 핵심 정의
@@ -382,6 +382,8 @@ DATA `attrs`의 고정 이름은 `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_n
 ---
 
 ## 7. 백엔드 프레임워크
+
+**구현 현황 (S15P31B107-25):** backend/api에 app factory·/api/health·공통 오류·요청 ID·세션/Host/Origin 검사·lifespan 주입과 Python 로컬 진입점을 구현했습니다. 현재 health는 HTTP 기반의 준비만 확인하며 DB·분석 준비를 보장하지 않습니다. SQLite Repository·준비 검사는 S15P31B107-66, 업무 API·작업 실행기와 Electron 통합은 후속 작업입니다. [백엔드 실행 안내](BACKEND_SETUP.md)의 고정 의존성·실행·HTTP 검증 절차를 따릅니다.
 
 - **애플리케이션 백엔드:** Python + FastAPI 기반 API, 작업 상태 관리, 모듈 오케스트레이션
 - **데이터 처리 모듈:** DATA 담당이 개발하는 Python 기반 로그 파싱·정규화·품질 검사
