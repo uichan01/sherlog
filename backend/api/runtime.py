@@ -8,6 +8,7 @@ from fastapi import Request
 from api.errors import ApiError
 from api.config import LocalConfig
 from storage import Database, DatabaseSettings, StorageError
+from api.settings_service import SettingsService
 
 
 class Runtime(Protocol):
@@ -27,12 +28,15 @@ async def open_runtime(config: LocalConfig):
     if config.result_directory is None:
         raise StorageError('DB_PATH_NOT_LOCAL')
     with Database(DatabaseSettings(config.result_directory, config.sqlite_synchronous)) as database:
-        yield DatabaseRuntime(database)
+        settings = SettingsService(database)
+        settings.initialize()
+        yield DatabaseRuntime(database, settings)
 
 
 @dataclass
 class DatabaseRuntime:
     database: Database
+    settings: SettingsService
 
     def is_ready(self) -> bool:
         return self.database.is_ready()

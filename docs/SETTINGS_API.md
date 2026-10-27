@@ -1,0 +1,71 @@
+# SHERLOG 설정 API
+
+> S15P31B107-67 · 2026-10-27 · BE 1 / FE 1 연동 기준
+
+PM·로그 루트·별칭·기본 프로파일/정상 기준·탐지/AI/보관 정책을 저장한다. [Settings 계약](api/API_CONTRACT.json), [실행 안내](BACKEND_SETUP.md), [SQLite 수명주기](architecture/SQLITE_RUNTIME.md)를 함께 따른다. 설정을 바꿔도 기존 작업의 config_json은 수정하지 않는다.
+
+## 호출 순서
+
+1. 부모 프로세스가 최초 결과 위치를 선택해 기동 JSON의 절대 `result_directory`로 전달한다. 로컬 고정 디스크에 DB를 연 뒤 같은 폴더의 `sherlog-settings.json`을 준비한다. 파일이 없을 때만 최초 설정을 저장한다.
+2. 세션 헤더를 붙여 `GET /api/settings`를 호출한다. 응답은 Settings 본문과 따옴표를 포함한 strong `ETag`다. GET은 쿼리·본문을 받지 않는다.
+3. 전체 Settings를 `PUT /api/settings`에 보내고 GET의 ETag를 `If-Match`에 그대로 넣는다. 성공하면 저장한 Settings와 새 ETag를 반환한다. 부분 patch는 제공하지 않는다.
+4. 412이면 최신 설정을 읽고 사용자 변경을 다시 반영한다. 오래된 값을 강제로 덮어쓰지 않는다. 동일한 값을 다시 저장하면 ETag도 같다.
+
+```python
+# 실행 중인 자신 소유의 로컬 서버와 세션을 사용한다.
+response = client.get('/api/settings')
+response.raise_for_status()
+settings = response.json()
+settings['retention_count'] = 30
+saved = client.put('/api/settings', json=settings, headers={'If-Match': response.headers['ETag']})
+saved.raise_for_status()
+```
+
+If-Match 누락은 **428 IF_MATCH_REQUIRED**, 이전 값·weak·wildcard·여러 값/중복 헤더는 **412 EDIT_CONFLICT**다. 이 API는 GET이 반환한 단일 strong ETag만 편집 토큰으로 받는다. 세션·Host·Origin·request_id는 기존 로컬 API와 같은 규칙이다. 실제 Electron bridge와 화면 어댑터 연결은 후속 작업이다.
+
+## 최초 설정과 검증
+
+| 항목 | 최초 값 / 규칙 |
+| --- | --- |
+| modules / alarm_root / pm_aliases / default_pm | `[]` / `null` / `{}` / `null`. 가상의 PM·경로·접근 성공을 만들지 않음 |
+| missing_end_minutes / deviation_percent | 10분 / 5%. 유한 숫자이며 각각 >0 / 0~100 |
+| ai_enabled / max_evidence_lines | false / 100. 근거 줄 수는 정수 1~1000 |
+| rules_version | `rules-demo-v1`. 현재 계약 예시의 식별자만 지원. 실제 탐지 엔진이나 미결정 업무 규칙(-22)의 구현 완료를 뜻하지 않음 |
+| retention_count / remember_last_selection | 20 / true. 보존 건수는 양의 정수. 실제 보관 정리(-86), 성공한 full 작업 선택 반영(-71/-84)은 해당 실행기에서 연결 |
+| 기본 선택 | default_pm은 등록 PM 또는 null. 프로파일은 null 또는 DB에 등록된 approved 버전. 기준은 같은 PM·기본 프로파일에 속한 ID만 허용 |
+
+모든 키는 계약대로 필수이며 null 가능 여부를 구분한다. 추가 키·문자열 숫자·boolean 대신 정수·범위 밖 값·NaN/Infinity를 거부한다. PM 이름은 대소문자를 보존하며 중복·공백뿐인 이름·앞뒤 공백을 거부한다. `alarm`은 작업 roots의 공통 알람 키이므로 PM 이름으로 사용하지 않는다.
+
+별칭 값은 등록된 대표 PM을 직접 가리켜야 한다. 별칭 체인과 다른 대표 PM 이름을 덮어쓰는 별칭을 허용하지 않는다. 마지막 PM 삭제는 **409 RESOURCE_IN_USE**다. 첫 설치에서 계속 빈 설정을 저장하는 것은 허용한다. 승인되지 않은/없는 기본 프로파일은 **409 PROFILE_NOT_APPROVED**, 없거나 PM·프로파일이 다른 기준은 **409 BASELINE_SCOPE_MISMATCH**다. 기준의 레시피·공정 유형과 실제 분석 대상의 일치는 작업 접수 때 추가 검사한다.
+
+RootConfig는 `{날짜}` 한 개가 있는 절대 Windows 로컬/UNC 경로와 source_type, 비어 있지 않은 masking_scope를 받는다. 장치 경로·URI·계정/암호를 넣은 UNC·상위 이동·다른 자리표시자는 거부한다. Linux 개발/CI의 절대 로컬 경로도 지원한다. **설정 저장 시 로그 폴더를 열거나 접근 성공을 판정하지 않는다.** 경로가 바뀌어도 과거 available/checked_at을 재사용할 수 없으며, 해당 키 자체가 Settings에 없다. -68 카탈로그는 현재 설정으로 접근을 새로 확인해야 한다. 원문 UNC 허용과 결과 DB의 로컬 고정 디스크 제한을 구분한다.
+
+## 결과 위치와 원자적 파일 저장
+
+결과 위치는 DB를 열기 전 기동 인자로 처음 지정한다. PUT은 현재 소유한 결과 디렉터리와 같은 위치만 받는다. **실행 중 다른 폴더로 변경하면 빈 DB에서도 409 RESULT_DIRECTORY_CHANGE_REQUIRES_MIGRATION**이다. API가 DB를 이동하거나 실행 중 연결을 갈아 끼우지 않는다. 이력 없는 다른 최초 위치를 쓰려면 앱을 종료하고 그 위치로 기동한다. 기존 DB·설정 이전은 별도 마이그레이션 작업이다.
+
+앱 수명주기의 설정 서비스 하나가 잠금 안에서 최신 파일 읽기 → ETag 대조 → 형식/참조 검사 → 임시 파일 쓰기·flush·fsync → 같은 폴더에서 os.replace를 수행한다. ETag는 저장 DTO의 정렬된 JSON 값에서 SHA-256으로 계산하며 DB 컬럼을 추가하지 않는다. 동시 편집은 한 요청만 성공하고 다른 요청은 412다. SQLite 소유 잠금은 다른 SHERLOG 프로세스가 같은 DB/설정 폴더를 동시에 소유하는 것도 차단한다.
+
+교체 전 쓰기·동기화·권한·공간 오류는 **500 SETTINGS_WRITE_FAILED**이며 이전 파일과 ETag를 유지한다. 교체가 공개 시점이고 그 뒤 디렉터리 fsync는 지원 플랫폼에서 최선 노력으로 수행한다. 전원 손실의 모든 파일시스템 동작을 보장한 것은 아니다. 종료 도중 남은 `.sherlog-settings-*.tmp`는 설정으로 읽지 않는다. 앱 실행 중 외부 도구로 설정 파일을 편집하는 것은 서비스 잠금의 적용 대상이 아니다.
+
+깨진 JSON·중복 JSON 키·잘못된 저장 DTO/참조는 **SETTINGS_INVALID**, 파일 유실·읽기 실패는 **SETTINGS_UNAVAILABLE**로 알린다. 기존 파일을 기본값으로 덮어쓰지 않는다. 기동 때 발견하면 ready를 출력하지 않고 시작을 중단하며, HTTP 요청 때 발견하면 공통 ErrorResponse로 반환한다. SQL·원문·키·입력 경로는 공개 오류에 포함하지 않는다. 파일의 심볼릭/하드 링크도 거부한다.
+
+## 후속 모듈에서 사용하는 방법
+
+`app.state.runtime.settings`가 앱의 SettingsService다. `get()`은 새 DTO와 ETag를 반환한다. `capture(pm)`은 **새 작업에 쓸** roots·pm_aliases·policy 조각을 독립 dict로 복사한다.
+
+```python
+fragment = runtime.settings.capture('Module1')
+# fragment['roots']['Module1']에는 path_template/source_type/masking_scope가 있다.
+# 공통 알람이 설정되면 roots['alarm']도 포함한다.
+# -71/-84의 작업 생성자가 mode/baselines/관측 범위/동의 등을 더하고
+# 실제 요청의 프로파일·권한을 재검증한 뒤 writer에 config_json으로 저장한다.
+```
+
+설정 경로·메타데이터는 새 작업 roots에 들어가며 log_file 컬럼을 추가하지 않는다. capture 이후 Settings를 바꾸거나 반환 dict를 수정해도 기존 복사본·이미 저장된 활성/과거 작업은 바뀌지 않는다. 이 API는 분석 작업이나 AI를 접수하지 않는다.
+
+기본 참조를 지울 수 있는 후속 Repository는 **같은 서비스의 `guard` 안에서 설정 참조를 확인하고 DB 삭제를 수행**해야 한다. 잠금 순서는 settings guard → DB reader/writer다. 현재 서비스는 짧은 읽기 snapshot으로 기본 참조를 확인하고, 설정 파일 I/O를 SQLite writer 트랜잭션 안에 넣지 않는다. 앱 소유권이나 이 잠금을 우회하는 외부 DB 도구와의 원자적 참조 갱신까지 보장하지 않는다.
+
+## 검증
+
+`backend/tests/test_settings.py`는 실제 임시 파일·SQLite와 HTTP 요청으로 최초/재기동·ETag·동시 편집·중첩 DTO·PM/별칭/기본 선택·루트 규칙·저장 오류 후 이전 값 보존·활성 작업 snapshot 보존을 검증한다. fsync의 ENOSPC와 replace의 EACCES를 주입하며 실제 디스크를 채우지 않는다. 실제 자식 프로세스 테스트는 설정 GET/PUT과 깨진 설정의 ready 미출력을 확인한다. 계약 검사는 실제 라우트, Settings/ModuleConfig/RootConfig/Policy의 전체 타입·필수·null·범위, If-Match·ETag를 대조한다.

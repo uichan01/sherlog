@@ -108,6 +108,20 @@ def check_runtime_routes(doc):
     actual = {operation['operationId']: (path, method)
               for path, methods in runtime['paths'].items() for method, operation in methods.items()}
     assert actual == declared, 'Runtime routes and implementation markers differ'
+    def constraints(value):
+        if isinstance(value, dict):
+            return {key: constraints(child) for key, child in value.items() if key not in {'title', 'description'}}
+        if isinstance(value, list):
+            return [constraints(child) for child in value]
+        return value
+    for name in ('Settings', 'ModuleConfig', 'RootConfig', 'Policy'):
+        assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime settings schema drift: ' + name
+    for method in ('get', 'put'):
+        response = runtime['paths']['/api/settings'][method]['responses']['200']
+        assert response['content']['application/json']['schema']['$ref'] == '#/components/schemas/Settings'
+        assert response['headers']['ETag']['schema']['type'] == 'string'
+    header = next(p for p in runtime['paths']['/api/settings']['put']['parameters'] if p['name'] == 'If-Match')
+    assert header['in'] == 'header' and header['required'], 'Runtime settings If-Match contract drift'
 
 def validate_semantics(value):
     """Cross-field fixture checks; does not replace service/Repository validation."""

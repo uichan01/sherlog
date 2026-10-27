@@ -3,7 +3,7 @@
   "info": {
     "title": "SHERLOG 로컬 API 설계안",
     "version": "0.1.0",
-    "description": "Jira S15P31B107-54 설계 계약. getHealth는 구현, 나머지 경로는 planned. 저장 구조는 TABLE_DEFINITIONS.md 기준."
+    "description": "Jira S15P31B107-54 설계 계약. getHealth/getSettings/replaceSettings는 구현, 나머지 경로는 planned. 저장 구조는 TABLE_DEFINITIONS.md 기준."
   },
   "servers": [
     {
@@ -107,7 +107,7 @@
       "get": {
         "operationId": "getSettings",
         "summary": "설정 읽기",
-        "description": "설정 파일을 조회한다. 새로운 DB 테이블은 만들지 않는다.",
+        "description": "결과 폴더의 UTF-8 설정 파일을 조회하고 저장값의 strong ETag를 반환한다. 최초 기동은 PM 미등록 기본 설정을 만든다. 깨진/유실 설정은 자동 초기화하지 않고 오류로 알린다. 새로운 DB 테이블은 만들지 않는다.",
         "tags": [
           "settings"
         ],
@@ -171,10 +171,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-11"
@@ -188,7 +198,7 @@
       "put": {
         "operationId": "replaceSettings",
         "summary": "설정 저장",
-        "description": "전체 설정을 원자적으로 교체. 실행 중 작업의 스냅샷은 바꾸지 않는다. 마지막 PM 삭제·참조 불일치 409. result_directory 이동은 기존 데이터가 있으면 409로 중단.",
+        "description": "GET의 단일 strong ETag를 If-Match로 받아 전체 설정을 원자적으로 교체한다. 누락 428, 불일치/weak/wildcard/다중 값 412. 마지막 PM 삭제·승인 프로파일/정상 기준 범위 불일치 409. 결과 위치는 기동 시 처음 지정하며 실행 중 경로 변경은 빈 DB도 409로 거부한다. 활성/과거 작업 snapshot은 바꾸지 않는다. 루트 접근 성공 여부는 저장하지 않고 카탈로그에서 다시 확인한다.",
         "tags": [
           "settings"
         ],
@@ -294,10 +304,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-11"
