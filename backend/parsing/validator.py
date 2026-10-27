@@ -45,9 +45,9 @@ PROCESS_WORD = "PROCESS"
 ALARM_ID = re.compile(r"[\w.-]+")  # 한 토큰이면 된다. 자릿수는 로그마다 다르다(형식 예시 7자리, 더미 4자리)
 SLOW_MS = 10.0  # 한 줄을 맞춰 보는 데 이보다 오래 걸린 규칙은 검토가 필요하다
 EXAMPLES = 3  # 사유마다 남기는 원문 예시 수
-# 이름 없는 <*> 자리에 세 단어 이상의 문장이 2~8모양뿐이면 서로 다른 문장을 한 규칙에 묶은 것이다(broad_slot).
-# 더 많으면 자유 글로 본다. 한 단어 값(HTTPS/SOCKS5)은 일부러 둔 변수일 수 있어 보지 않는다
-SENTENCE_WORDS = 3
+# 이름 없는 <*> 자리의 값을 형태로 묶어(_forms) 2~8형태이고 그중 문장 형태가 있으면 서로 다른 문장을 한 규칙에
+# 묶은 것이다(broad_slot). 더 많으면 자유 글로 본다. 한 단어 값(HTTPS/SOCKS5)만 다른 것은 한 형태라 걸지 않는다
+SENTENCE_WORDS = 3  # 문장 형태: 세 단어 이상이고 고정 단어가 둘 이상
 BROAD_SHAPES = 8
 WORD = re.compile(r"[A-Za-z]+")
 PUNCT = ".,:;!?()[]'\""
@@ -167,7 +167,7 @@ class _Line(NamedTuple):
     continued: int = 0  # continuation으로 이 기록에 붙은 줄 수
     glued: str = ""  # 붙은 첫 줄. 예시로 쓴다
     ts_raw: str = ""  # 형식에 안 맞은 시각 값(엔진의 attrs.ts_raw)
-    slots: Tuple[Tuple[int, str], ...] = ()  # 이름 없는 <*> 자리에 든 문장의 (자리 번호, 단어 모양)
+    slots: Tuple[Tuple[int, Tuple[str, ...]], ...] = ()  # 이름 없는 <*> 자리마다 (자리 번호, 글자로만 된 단어들)
 
 
 def check_file(
@@ -190,7 +190,15 @@ def check_file(
     timing = {rule.id: [0.0, 0.0] for rule in log_profile.rules}
     # 연도 없는 시각(공개 로그의 "10.30 16:49:06")은 1900년으로 읽혀 파일 날짜와 비교할 수 없다
     file_date = log_file.date if check_dates and re.search(r"%[Yy]", log_profile.header.ts_format or "") else None
-    return [_judge(event, rules, timing, file_date) for event in events], timing
+    lines = [_judge(event, rules, timing, file_date) for event in events]
+    seen = set()
+    for i, line in enumerate(lines):  # 형태 예시는 값마다 처음 나온 줄이면 된다. 부모로 보내는 글을 줄인다
+        if line.slots and not (line.problems or line.also):
+            key = (line.rule_id, line.slots)
+            if key in seen:
+                lines[i] = line._replace(message="")
+            seen.add(key)
+    return lines, timing
 
 
 def _judge(event: ParsedEvent, rules, timing, file_date: Optional[str]) -> _Line:
@@ -220,7 +228,7 @@ def _judge(event: ParsedEvent, rules, timing, file_date: Optional[str]) -> _Line
     (rule, parts, found), also = matched[0], tuple(r.id for r, _, _ in matched[1:])
     values = _slots(parts, message)
     problems = reasons + tuple(_problems(event, rule, parts, values, file_date))
-    slots = () if values is None or _generic(parts) else _sentences(values, found)
+    slots = () if values is None or _generic(parts) else _slot_words(values, found)
     alarm = None
     if not problems and rule.event_type in (EventType.ALARM_ACT, EventType.ALARM_CLR):
         alarm = (rule.event_type.value, event.pm, event.attrs["alarm_id"])
@@ -286,19 +294,18 @@ def _slots(parts: List[str], message: str) -> Optional[List[str]]:
     return values + [text[pos:end]] if end >= pos and text.endswith(tail) else None
 
 
-def _sentences(values: List[str], found: "re.Match[str]") -> Tuple[Tuple[int, str], ...]:
-    """이름 없는 <*> 자리에 든 문장의 (자리 번호, 단어 모양). 모양은 글자로만 된 단어를 이은 것이라 숫자·주소가 달라도 같다.
+def _slot_words(values: List[str], found: "re.Match[str]") -> Tuple[Tuple[int, Tuple[str, ...]], ...]:
+    """이름 없는 <*> 자리마다 (자리 번호, 글자로만 된 단어들). 숫자·주소는 빠진다. 글자 단어가 없는 값은 남기지 않는다.
 
     이름 있는 그룹이 잡은 값과 같은 자리는 일부러 둔 필드라 뺀다(기본 프로파일의 ERROR : (?P<error>.+?) …).
-    shortcut: 글자로만 된 값(대문자 이름 SOFTWARE·SYSTEM)이 바뀌면 한 문장도 여러 모양이 된다. 잘못 표시가 실데이터에서 나오면 모두 대문자인 단어를 뺀다.
     """
     named = {_bare(v) for v in found.groupdict().values() if v}
-    shapes = []
+    slots = []
     for i, value in enumerate(values):
-        words = [w for w in (t.strip(PUNCT) for t in value.split()) if WORD.fullmatch(w)]
-        if len(words) >= SENTENCE_WORDS and _bare(value) not in named:
-            shapes.append((i, " ".join(words)))
-    return tuple(shapes)
+        words = tuple(w for w in (t.strip(PUNCT) for t in value.split()) if WORD.fullmatch(w))
+        if words and _bare(value) not in named:
+            slots.append((i, words))
+    return tuple(slots)
 
 
 def _bare(value: str) -> str:
@@ -399,15 +406,58 @@ def _rule_report(rule: MessageRule, hits: List[_Line], near: List[_Line], shadow
 
 
 def _lumped(hits: List[_Line]) -> List[_Line]:
-    """한 <*> 자리에 문장 모양이 2~BROAD_SHAPES종뿐이면 모양마다 첫 줄을 돌려준다. 그런 자리가 없으면 빈 목록이다.
+    """한 <*> 자리의 형태(_forms)가 2~BROAD_SHAPES종이고 그중 문장 형태가 있으면 형태마다 첫 줄을 돌려준다. 그런 자리가 없으면 빈 목록이다.
 
     판정은 바꾸지 않는다. 줄은 맞게 읽혔지만 서로 다른 이벤트(오류 종류)를 가를 수 없다는 검토 신호다.
     """
-    first = defaultdict(dict)  # 자리 번호 → 단어 모양 → 그 모양의 첫 줄
+    by_slot = defaultdict(list)  # 자리 번호 → [(단어들, 줄)]
     for line in hits:
-        for slot, shape in line.slots:
-            first[slot].setdefault(shape, line)
-    return list(dict.fromkeys(line for shapes in first.values() if 2 <= len(shapes) <= BROAD_SHAPES for line in shapes.values()))
+        for slot, words in line.slots:
+            by_slot[slot].append((words, line))
+    lumped = []
+    for pairs in by_slot.values():
+        forms = _forms({words for words, _ in pairs})
+        first = {}  # 형태 → 그 형태의 첫 줄
+        for words, line in pairs:
+            first.setdefault(forms[words], line)
+        if 2 <= len(first) <= BROAD_SHAPES and any(_is_sentence(form) for form in first):
+            lumped += first.values()
+    return list(dict.fromkeys(lumped))
+
+
+def _forms(values) -> Dict[Tuple[str, ...], Tuple[str, ...]]:
+    """값(단어들)마다 형태를 돌려준다. 길이가 같고 한 자리만 다른 값은 같은 형태이고, 다른 자리는 <*>가 된다.
+
+    사용자 이름·대문자 이름처럼 글자로만 된 값이 몇 종이든 한 형태로 모인다(invalid user admin / invalid user oracle).
+    한 단어만 다른 문장(Connection opened / closed)도 한 형태가 된다. 그런 값은 일부러 둔 변수일 수 있어서다.
+    """
+    parent = {v: v for v in values}
+
+    def find(v):
+        while parent[v] != v:
+            parent[v] = parent[parent[v]]
+            v = parent[v]
+        return v
+
+    buckets = defaultdict(list)  # (길이, 가린 자리, 나머지 단어) → 그 자리만 다른 값들
+    for v in values:
+        for i in range(len(v)):
+            buckets[(len(v), i, v[:i] + v[i + 1 :])].append(v)
+    for group in buckets.values():
+        for other in group[1:]:
+            parent[find(other)] = find(group[0])
+    members = defaultdict(list)
+    for v in values:
+        members[find(v)].append(v)
+    forms = {}
+    for group in members.values():
+        form = tuple(w if all(m[i] == w for m in group) else "<*>" for i, w in enumerate(group[0]))
+        forms.update((v, form) for v in group)
+    return forms
+
+
+def _is_sentence(form: Tuple[str, ...]) -> bool:
+    return len(form) >= SENTENCE_WORDS and sum(w != "<*>" for w in form) >= 2
 
 
 def _example(line: _Line) -> LineExample:
