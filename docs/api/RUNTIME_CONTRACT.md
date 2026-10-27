@@ -2,7 +2,7 @@
 
 > 2026-10-26 · 구현 기준안 · BE 1 / FE 1 / DATA 협의 대상
 
-이 문서는 [API 설계](API_SPEC.md)를 실제 Windows 앱에 연결할 때의 기준이다. S15P31B107-25는 Python 진입점·stdin 세션·단일 loopback 소켓·ready 프레임·health·공통 오류·lifespan 주입을 구현했다. [실행 안내](../BACKEND_SETUP.md)를 따른다. S15P31B107-66은 DB 최초 생성·기존 버전/스키마 검사·소유 잠금·WAL/FK·단일 writer·읽기 snapshot과 health를 연결했다. [SQLite 실행 기반](../architecture/SQLITE_RUNTIME.md)에 사용 인터페이스와 오류를 기록했다. S15P31B107-67은 같은 수명주기에 설정 파일 준비와 GET/PUT·ETag를 연결했다. [설정 API](../SETTINGS_API.md)의 파일·기본 참조·snapshot 규칙을 따른다. -68은 [카탈로그 API](../CATALOG_API.md)의 metadata worker·취소·snapshot 커서를 연결했다. 로그 경로 작업은 최대 2개의 자식 프로세스/5초 실행으로 분리하며 앱 종료 시 생성 중인 자식까지 정리한다. 실제 Windows 패키지의 worker 진입점은 -88에서 연결한다. 중단 job/AI 상태 복구는 -71, Electron 기동·전용 종료 제어는 -87의 후속 범위다. 저장 구조는 [SQLite DDL](../../backend/storage/schema.sql)을 유지하며 새 테이블·컬럼을 요구하지 않는다.
+이 문서는 [API 설계](API_SPEC.md)를 실제 Windows 앱에 연결할 때의 기준이다. S15P31B107-25는 Python 진입점·stdin 세션·단일 loopback 소켓·ready 프레임·health·공통 오류·lifespan 주입을 구현했다. [실행 안내](../BACKEND_SETUP.md)를 따른다. S15P31B107-66은 DB 최초 생성·기존 버전/스키마 검사·소유 잠금·WAL/FK·단일 writer·읽기 snapshot과 health를 연결했다. [SQLite 실행 기반](../architecture/SQLITE_RUNTIME.md)에 사용 인터페이스와 오류를 기록했다. S15P31B107-67은 같은 수명주기에 설정 파일 준비와 GET/PUT·ETag를 연결했다. [설정 API](../SETTINGS_API.md)의 파일·기본 참조·snapshot 규칙을 따른다. -68은 [카탈로그 API](../CATALOG_API.md)의 metadata worker·취소·snapshot 커서를 연결했다. 로그 경로 작업은 최대 2개의 자식 프로세스/5초 실행으로 분리하며 앱 종료 시 생성 중인 자식까지 정리한다. 실제 Windows 패키지의 worker 진입점은 -88에서 연결한다. -71은 [작업 API](../JOBS_API.md)의 중단 job/AI 상태 복구를 준비 전에 수행한다. Electron 기동·전용 종료 제어는 -87의 후속 범위다. 저장 구조는 [SQLite DDL](../../backend/storage/schema.sql)을 유지하며 새 테이블·컬럼을 요구하지 않는다.
 
 ## 1. 앱 기동과 연결
 
@@ -19,7 +19,7 @@
 
 앱 종료 시 main은 전용 제어 채널로 종료를 요청한다. 새 작업 접수를 중지하고, 진행 중 작업·AI를 안전한 배치 경계에서 취소하며, 파일 상태와 취소 사유를 저장한 뒤 DB 연결을 닫는다. 최대 10초 후 남아 있으면 main이 소유한 자식/worker만 종료한다. 동명의 Python 프로세스를 일괄 종료하지 않는다. 종료 기한도 실제 Windows 패키지에서 검증한다.
 
-**다음 업무 복구는 -71 구현 대상이며 현재 DB 연결 계층이 수행하지 않는다.** 비정상 종료 뒤 다음 기동에서는 남은 queued/parsing/analyzing 작업과 queued/running AI를 찾아 중단 사유와 함께 failed로 확정한다. 미커밋 배치는 SQLite가 롤백한다. 커밋된 부분 근거는 유지한다. 파일의 read_offset부터 자동 재개하거나 과거 실행을 새 작업으로 복사하지 않는다. terminal 작업을 다시 실행하는 행위는 새 job_id다.
+**업무 복구는 -71의 JobService가 DB·설정 준비 뒤, HTTP 준비 전에 수행한다.** 비정상 종료 뒤 다음 기동에서는 남은 queued/parsing/analyzing 작업과 queued/running AI를 찾아 중단 사유와 함께 failed로 확정한다. 미커밋 배치는 SQLite가 롤백한다. 커밋된 부분 근거는 유지한다. 파일의 read_offset부터 자동 재개하거나 과거 실행을 새 작업으로 복사하지 않는다. terminal 작업을 다시 실행하는 행위는 새 job_id다.
 
 ## 3. SQLite 연결과 동시성
 
@@ -67,4 +67,4 @@ BE 1은 HTTP/세션/취소/중단 복구/원자적 저장·삭제를, BE 2는 �
 
 [프로파일 API](../PROFILES_API.md)는 수동 등록·초안 편집·표본 검증·승인을 기존 parsing_profile 4개 컬럼에 연결한다. check_profile(max_lines=200, workers=2)의 DATA 리포트를 그대로 반환하고, Sequence/Submodule 필수와 Alarm 미관측 명시 수락을 승인 조건에 추가한다. 승인 전 규칙·설정·파일 범위·표본 식별/읽기 권한을 확인한다. 승인된 규칙의 재검증은 새 리포트만 반환하고 저장된 승인 근거를 바꾸지 않는다.
 
-검증은 1개만 접수하고 파일당 30초, 전체 내용 검증 60초로 제한한다. 코디네이터 스레드의 cancel_event는 DATA 작업자의 finally 정리를 유도하며 lifespan은 스레드/자식 종료를 기다린다. 파일 I/O는 writer 트랜잭션 밖에서 처리하고 최종 저장은 settings.guard→writer 순서다. HTTP 연결 취소 전에 접수된 원자적 커밋은 완료를 기다린다. 분석 job 실행·중단 복구(-71), 실제 AI 제공자 연결, 패키지/목표 PC 검증은 후속 범위다. -70은 [제안 BE 파이프라인](../PROFILE_PROPOSALS_API.md)을 구현했다. provider=None이 기본이며 503 AI_UNAVAILABLE이다. 주입 제공자는 종류별 DATA LogSample을 받고 정확한 전체 입력 토큰 수와 후보·실제 usage를 돌려준다. 전체 준비 예산 120초·한 요청 제한을 적용하고 늦은 제공자 결과는 버리며 소유 task가 정리될 때까지 재접수를 막는다. AI 모델·프롬프트·토크나이저의 실연동 검증은 남아 있다.
+검증은 1개만 접수하고 파일당 30초, 전체 내용 검증 60초로 제한한다. 코디네이터 스레드의 cancel_event는 DATA 작업자의 finally 정리를 유도하며 lifespan은 스레드/자식 종료를 기다린다. 파일 I/O는 writer 트랜잭션 밖에서 처리하고 최종 저장은 settings.guard→writer 순서다. HTTP 연결 취소 전에 접수된 원자적 커밋은 완료를 기다린다. 작업 생명주기·중단 복구는 -71에서 구현했으며, 실제 분석 실행기(-84)·AI 제공자 연결, 패키지/목표 PC 검증은 후속 범위다. -70은 [제안 BE 파이프라인](../PROFILE_PROPOSALS_API.md)을 구현했다. provider=None이 기본이며 503 AI_UNAVAILABLE이다. 주입 제공자는 종류별 DATA LogSample을 받고 정확한 전체 입력 토큰 수와 후보·실제 usage를 돌려준다. 전체 준비 예산 120초·한 요청 제한을 적용하고 늦은 제공자 결과는 버리며 소유 task가 정리될 때까지 재접수를 막는다. AI 모델·프롬프트·토크나이저의 실연동 검증은 남아 있다.

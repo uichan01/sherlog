@@ -12,6 +12,7 @@ from api.settings_service import SettingsService
 from api.catalog_service import CatalogService
 from api.profile_service import ProfileService
 from api.proposal_service import ProposalService
+from api.job_service import JobService
 
 
 class Runtime(Protocol):
@@ -27,7 +28,7 @@ class PlatformRuntime:
 
 
 @asynccontextmanager
-async def open_runtime(config: LocalConfig, *, proposal_provider=None):
+async def open_runtime(config: LocalConfig, *, proposal_provider=None, job_executor=None):
     if config.result_directory is None:
         raise StorageError('DB_PATH_NOT_LOCAL')
     with Database(DatabaseSettings(config.result_directory, config.sqlite_synchronous)) as database:
@@ -36,9 +37,12 @@ async def open_runtime(config: LocalConfig, *, proposal_provider=None):
         catalog = CatalogService(settings, database)
         profiles = ProfileService(database,settings,catalog)
         proposals = ProposalService(profiles,proposal_provider)
+        jobs = JobService(database,settings,catalog,job_executor)
+        jobs.initialize()
         try:
-            yield DatabaseRuntime(database, settings, catalog, profiles, proposals)
+            yield DatabaseRuntime(database, settings, catalog, profiles, proposals, jobs)
         finally:
+            await jobs.close()
             await proposals.close()
             await profiles.close()
             await catalog.close()
@@ -51,6 +55,7 @@ class DatabaseRuntime:
     catalog: CatalogService
     profiles: ProfileService
     proposals: ProposalService
+    jobs: JobService
 
     def is_ready(self) -> bool:
         return self.database.is_ready()
