@@ -78,3 +78,8 @@ finally:
 tests/test_api.py는 응답 계약·입력·인증·오류·반복 lifespan을, tests/test_settings.py는 실제 파일·참조·동시 편집·저장 실패와 snapshot 보존을, tests/test_catalog_api.py는 실제 분리 작업자·파일 목록·권한/부분 실패·커서 변경/만료·취소를, tests/test_api_process.py는 실제 자식 Python 프로세스·loopback HTTP·설정 저장·ready/기동 실패를 검증한다. 기존 DATA·SQLite 테스트도 그대로 실행한다. Windows에서 실행 환경의 네트워크 격리가 asyncio의 socketpair까지 차단하면 정상적인 로컬 소켓을 허용하는 테스트 환경에서 실행한다.
 
 기준 구현 패턴: [FastAPI lifespan](https://fastapi.tiangolo.com/advanced/events/), [공통 예외 처리](https://fastapi.tiangolo.com/tutorial/handling-errors/). 전체 연동 규칙은 [로컬 실행 계약](api/RUNTIME_CONTRACT.md)을 따른다.
+
+
+## Electron 연결 (-87)
+
+[Electron–Python bridge](ELECTRON_BACKEND_BRIDGE.md)는 실행별 비공개 세션·실제 ready/health와 타입 고정 호출을 연결한다. stdin bootstrap 뒤 같은 전용 파이프의 `{"type":"shutdown"}` 또는 EOF로 정상 종료하며 HTTP 종료 경로는 추가하지 않는다. Windows는 비블로킹 제어 읽기로 DATA spawn을 막지 않고 kill-on-close job으로 소유 worker를 정리한다. 기동 20초·종료 10초 기한과 실패/재시도 표시, 개발 Python 선택과 실제 연결 검증은 해당 문서를 따른다. frozen 패키지·실행 중 전체 분석 검증은 -88/-84/-89 후속 범위다.

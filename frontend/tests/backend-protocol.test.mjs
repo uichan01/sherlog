@@ -1,0 +1,57 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { prepareOperation, validate } from '../src/main/backend-protocol.ts'
+import { registerBackendIpc, trustedFrame } from '../src/main/backend-ipc.ts'
+import { operationIds } from '../src/shared/api-types.ts'
+import { operationChannel } from '../src/shared/backend.ts'
+
+test('only implemented operations and declared input fields can reach HTTP', () => {
+  assert.equal(validate({not:{type:'null'}},null),false)
+  assert.equal(validate({type:'array',uniqueItems:true},[{a:1,b:2},{b:2,a:1}]),false)
+  assert.equal(operationIds.length,20)
+  for (const [operation, input] of [
+    ['getHealth',{url:'http://outside'}],['getHealth',{headers:{'X-Sherlog-Session':'forged'}}],
+    ['getSource',{path:{job_id:'j1'},query:{event_id:'e',before:16}}],
+    ['getEvent',{path:{job_id:'j1'},query:{event_id:'e',path:'C:/private'}}],
+    ['getSource',{path:{job_id:'j1'},query:{event_id:'e',before:1.2}}],
+    ['getEvent',{path:{job_id:'j1'},query:{event_id:'e'},body:{}}],
+    ['replaceSettings',{body:{},if_match:'"tag"\r\nOrigin: evil'}], ['getJobSummary',{}], ['toString',{}]
+  ]) assert.throws(()=>prepareOperation(operation,input))
+  const source=prepareOperation('getSource',{path:{job_id:'job ?/'},query:{event_id:'Module1/dir:name/log:9',before:0,after:15}})
+  assert.equal(source.path,'/api/jobs/job%20%3F%2F/source?event_id=Module1%2Fdir%3Aname%2Flog%3A9&before=0&after=15')
+  assert.equal(source.method,'GET')
+})
+
+test('shared contract request examples survive bridge validation, without changing DATA fields', () => {
+  const contract=JSON.parse(readFileSync(new URL('../../docs/api/API_CONTRACT.json',import.meta.url),'utf8'))
+  const examples=JSON.parse(readFileSync(new URL('../../docs/api/EXAMPLES.json',import.meta.url),'utf8'))
+  const definitions=Object.values(contract.paths).flatMap(Object.values)
+  for (const example of examples.valid.filter(item=>item.part==='request' && operationIds.includes(item.operation_id))) {
+    const definition=definitions.find(op=>op.operationId===example.operation_id)
+    const input={body:example.body}
+    for (const parameter of definition.parameters || []) {
+      if (parameter.in==='header') input.if_match='"synthetic"'
+      else if(parameter.required) (input[parameter.in] ||= {})[parameter.name]=parameter.name==='job_id'?'j1':'synthetic-v1'
+    }
+    assert.doesNotThrow(()=>prepareOperation(example.operation_id,input),example.name)
+  }
+})
+
+test('IPC exposes fixed operation handlers and rejects foreign windows/subframes/extra arguments', async () => {
+  const handlers=new Map();const calls=[]
+  registerBackendIpc({handle:(name,fn)=>handlers.set(name,fn)},
+    {getStatus:()=>({state:'ready',code:null}),restart:async()=>({state:'ready',code:null}),invoke:(...args)=>{calls.push(args);return {ok:true}}}, event=>event.allowed)
+  assert.equal(handlers.size,operationIds.length+2)
+  assert.equal(handlers.has('sherlog:backend:fetch'),false)
+  const handler=handlers.get(operationChannel('getHealth'))
+  assert.equal(handler({allowed:false},{}).error.code,'CALLER_NOT_ALLOWED')
+  assert.equal(handler({allowed:true},{},'extra').error.code,'VALIDATION_ERROR')
+  await handler({allowed:true},{})
+  assert.deepEqual(calls,[['getHealth',{}]])
+  const frame={url:'file:///synthetic/index.html'}, contents={mainFrame:frame}
+  const win={isDestroyed:()=>false,webContents:contents}
+  assert.equal(trustedFrame({sender:contents,senderFrame:frame},win,frame.url),true)
+  assert.equal(trustedFrame({sender:contents,senderFrame:{...frame}},win,frame.url),false)
+  assert.equal(trustedFrame({sender:contents,senderFrame:frame},win,'http://127.0.0.1:1'),false)
+})

@@ -29,6 +29,7 @@ frontend:
     - cd frontend
     - npm ci --cache .npm --no-audit --no-fund
     - npm run test:model
+    - npm run test:bridge:unit
     - npm run build:web                 # typecheck 포함
 
 api-contract:
