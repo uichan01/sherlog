@@ -1,0 +1,71 @@
+"""Real loopback HTTP/bootstrap smoke test, in addition to ASGI client tests."""
+import json
+import os
+from pathlib import Path
+import queue
+import secrets
+import subprocess
+import sys
+import threading
+
+import httpx
+
+BACKEND = Path(__file__).resolve().parents[1]
+
+
+def start_process():
+    return subprocess.Popen(
+        [sys.executable, '-m', 'api'], cwd=BACKEND,
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, encoding='utf-8',
+        creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0,
+    )
+
+
+def test_real_process_binds_loopback_authenticates_and_reports_one_ready_frame():
+    token = secrets.token_urlsafe(32)
+    process = start_process()
+    lines = queue.Queue()
+    reader = threading.Thread(target=lambda: [lines.put(line) for line in process.stdout], daemon=True)
+    reader.start()
+    try:
+        process.stdin.write(json.dumps({'session': token}) + '\n')
+        process.stdin.flush()
+        ready = json.loads(lines.get(timeout=15))
+        assert set(ready) == {'type', 'port'} and ready['type'] == 'ready'
+        assert 1 <= ready['port'] <= 65535
+        with httpx.Client(base_url=f'http://127.0.0.1:{ready["port"]}', trust_env=False, timeout=5) as client:
+            assert client.get('/api/health').status_code == 401
+            response = client.get('/api/health', headers={'X-Sherlog-Session': token})
+            assert response.status_code == 200 and response.json() == {'status': 'ok'}
+        assert lines.empty()
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+        reader.join(timeout=5)
+        stdout_tail = ''.join(list(lines.queue))
+        stderr = process.stderr.read()
+        process.stdin.close()
+        process.stdout.close()
+        process.stderr.close()
+    assert stdout_tail == ''
+    assert token not in stderr
+    assert 'request_id=' in stderr and 'status=401' in stderr and 'status=200' in stderr
+
+
+def test_malformed_bootstrap_exits_without_echoing_input_or_announcing_ready():
+    marker = 'PRIVATE_BOOTSTRAP_LOG_OR_KEY'
+    process = start_process()
+    try:
+        stdout, stderr = process.communicate(json.dumps({'session': marker, 'extra': marker}) + '\n', timeout=15)
+        assert process.returncode == 2
+        assert stdout == '' and marker not in stderr
+        assert stderr.strip() == 'SHERLOG bootstrap rejected.'
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=5)

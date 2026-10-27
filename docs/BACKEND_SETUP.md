@@ -1,0 +1,69 @@
+# SHERLOG 로컬 백엔드 실행
+
+> 2026-10-27 · S15P31B107-25 · Python 3.12
+
+## 설치와 검증
+
+저장소 루트에서 실행한다. 기존 DATA·더미 로그·SQLite DDL의 위치는 유지한다.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.lock
+cd backend
+..\.venv\Scripts\python.exe -m pytest
+cd ..
+.venv\Scripts\python.exe scripts/check_api_contract.py
+.venv\Scripts\python.exe -m unittest discover -s scripts -p test_api_contract.py
+.venv\Scripts\python.exe scripts/api_query_reference.py
+```
+
+런타임만 설치할 때는 backend/requirements.lock을 사용한다. 직접 의존성은 requirements.txt/requirements-dev.txt, 전이 의존성까지 고정한 설치 기준은 대응하는 .lock 파일이다. 의존성을 변경하면 저장소 루트에서 `uv pip compile backend/requirements.txt -o backend/requirements.lock`, `uv pip compile backend/requirements-dev.txt -o backend/requirements-dev.lock`으로 다시 만들고 회귀 검증한다.
+
+## 실제 프로세스 실행
+
+진입점은 backend 폴더의 `python -m api`다. 부모 프로세스가 stdin 파이프로 UTF-8 JSON 한 줄 `{"session":"실행마다 생성한 난수"}`을 보낸다. session은 32~512자의 공백 없는 출력 가능한 ASCII이며, 실제 부모는 secrets.token_urlsafe(32)와 동등한 난수를 사용한다. 세션을 실행 인수·URL·로그·Git에 넣지 않는다.
+
+다음 예시는 저장소 루트에서 실행하며 실제 포트의 health 확인 후 자신이 만든 프로세스만 종료한다. 세션 값은 출력하지 않는다.
+
+```powershell
+@'
+import json, os, secrets, subprocess, sys
+import httpx
+
+session = secrets.token_urlsafe(32)
+process = subprocess.Popen(
+    [sys.executable, '-m', 'api'], cwd='backend',
+    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0,
+)
+try:
+    process.stdin.write(json.dumps({'session': session}) + '\n')
+    process.stdin.flush()
+    ready = json.loads(process.stdout.readline())
+    url = f'http://127.0.0.1:{ready["port"]}/api/health'
+    response = httpx.get(url, headers={'X-Sherlog-Session': session}, trust_env=False, timeout=5)
+    response.raise_for_status()
+    print(response.json())
+finally:
+    process.terminate()
+    process.wait(timeout=5)
+'@ | .venv\Scripts\python.exe -
+```
+
+서버는 127.0.0.1:0으로 한 번 바인딩한 소켓을 그대로 Uvicorn에 넘긴다. lifespan 시작과 실제 소켓 준비 후 stdout에 `{"type":"ready","port":배정된포트}` 한 줄만 보낸다. 진단은 stderr로 보낸다. 잘못된 부트스트랩은 입력을 되풀이하지 않고 종료 코드 2로 거부한다. 개발 중 콘솔에서 직접 실행한 서버는 Ctrl+C로 종료할 수 있다. Electron의 자동 기동·전용 종료 제어 채널·강제 종료 기한은 S15P31B107-87의 범위다.
+
+## 구현된 HTTP와 오류
+
+- GET /api/health: lifespan에 주입된 runtime이 준비되면 `{"status":"ok"}`. **현재 기본 runtime은 HTTP 기반만 확인한다. SQLite 연결·버전·복구나 분석 엔진의 준비를 보장하지 않는다.** S15P31B107-66은 같은 runtime 수명주기에 DB 자원을 연결하고 준비 검사를 제공한다. 미시작·미준비는 503 NOT_READY다.
+- GET /api/openapi.json: 실제 구현 경로만 보여 주며 현재는 getHealth 하나다. 세션이 필요하다. 설계 계약의 나머지 39개 operationId는 planned이며 실제 라우터로 등록하지 않았다. /api/jobs 등 미구현 경로는 공통 404다.
+- 모든 HTTP 요청은 X-Sherlog-Session을 검사한다. 중복·누락·잘못된 세션은 401 SESSION_REQUIRED. Host는 127.0.0.1과 유효한 선택 포트만 허용한다. Origin 헤더가 있는 브라우저 직접 요청은 403으로 거부하며 CORS를 열지 않는다.
+- health에 정의되지 않은 쿼리·본문, DTO의 추가 키·잘못된 타입은 422다. ApiModel은 extra=forbid와 strict=True를 사용한다. FastAPI 입력 오류의 input/msg/ctx는 노출하지 않고 details에는 body/query/path/header/cookie 구간만 안내한다.
+- 404·405·422·503·예상 밖 500은 [공통 ErrorResponse](api/API_CONTRACT.json)를 따른다. 서버가 새로 만든 요청 ID는 오류의 request_id, 모든 응답의 X-Request-ID와 진단 로그에서 일치한다. 클라이언트가 보낸 요청 ID는 신뢰하지 않는다. URL·쿼리·본문·헤더·예외 메시지·스택은 요청 진단에 기록하지 않는다.
+
+## 후속 모듈 주입
+
+`api.app.create_app(LocalConfig(...), runtime_factory=...)`의 runtime_factory는 비동기 context manager다. 자원을 열고 is_ready()를 제공하는 runtime을 yield한 뒤 finally에서 닫는다. api.runtime.get_runtime은 요청별 의존성 진입점이며 테스트에서 dependency_overrides로 바꿀 수 있다. 종료 후 app.state.runtime은 None이 된다. 앱 import나 factory 호출만으로 DB·파서·작업자를 만들지 않는다.
+
+tests/test_api.py는 응답 계약·입력·인증·오류·반복 lifespan을, tests/test_api_process.py는 실제 자식 Python 프로세스·loopback HTTP·ready 프레임을 검증한다. 기존 DATA·SQLite 테스트도 그대로 실행한다. Windows에서 실행 환경의 네트워크 격리가 asyncio의 socketpair까지 차단하면 정상적인 로컬 소켓을 허용하는 테스트 환경에서 실행한다.
+
+기준 구현 패턴: [FastAPI lifespan](https://fastapi.tiangolo.com/advanced/events/), [공통 예외 처리](https://fastapi.tiangolo.com/tutorial/handling-errors/). 전체 연동 규칙은 [로컬 실행 계약](api/RUNTIME_CONTRACT.md)을 따른다.

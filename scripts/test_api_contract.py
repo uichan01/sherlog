@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from check_api_contract import (
     DATA_MODELS, TARGET, DaySummary, ProfileReport, check_data_schemas,
-    check_examples, load, validate_data_nested, validator,
+    check_examples, check_runtime_routes, load, validate_data_nested, validator,
 )
 
 
@@ -82,6 +82,15 @@ class DataApiContractTests(unittest.TestCase):
         operations = {operation['operationId']: operation
                       for methods in self.doc['paths'].values() for operation in methods.values()}
         check_examples(self.doc, operations)
+
+    def test_implementation_markers_must_match_real_routes(self):
+        check_runtime_routes(self.doc)
+        for path, method, state in (('/health', 'get', 'planned'), ('/jobs', 'post', 'implemented')):
+            with self.subTest(path=path, state=state):
+                changed = copy.deepcopy(self.doc)
+                changed['paths'][path][method]['x-implementation'] = state
+                with self.assertRaisesRegex(AssertionError, 'Runtime routes'):
+                    check_runtime_routes(changed)
 
 
 if __name__ == '__main__':
