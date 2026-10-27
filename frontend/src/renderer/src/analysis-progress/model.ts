@@ -27,7 +27,10 @@ export class ProgressModel {
   private receipt: AnalysisPreviewReceipt
   private adapter: ProgressAdapter
   private pollMs: number
-  constructor(adapter: ProgressAdapter, receipt: AnalysisPreviewReceipt, pollMs = 500) { this.adapter = adapter; this.pollMs = pollMs; this.receipt = structuredClone(receipt) }
+  constructor(adapter: ProgressAdapter, receipt: AnalysisPreviewReceipt, pollMs = 500, initial?: ProgressSnapshot) {
+    this.adapter = adapter; this.pollMs = pollMs; this.receipt = structuredClone(receipt)
+    if (initial && initial.status !== 'running' && validSnapshot(initial, receipt.requestKey, null)) this.state = { ...this.state, snapshot: structuredClone(initial) }
+  }
   snapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   private patch(change: Partial<State>) { this.state = { ...this.state, ...change }; this.listeners.forEach(listener => listener()) }
