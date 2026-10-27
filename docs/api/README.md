@@ -2,7 +2,7 @@
 
 > 2026-10-26 · 계약 v0.1.0 · [Jira S15P31B107-54](https://ssafy.atlassian.net/browse/S15P31B107-54) · 팀 검토용 설계안
 
-ERD와 SQLite 초기 DDL은 dev에 반영됐다. **S15P31B107-25에서 로컬 HTTP·health·공통 오류·세션 확인을, -66에서 DB 연결·버전·공통 트랜잭션을 구현했다. -67에서 설정 GET/PUT·ETag·원자적 파일 교체를 구현했다. -68에서 경로/날짜/파일 카탈로그 4개 API와 메타데이터 snapshot·취소 가능한 분리 작업자를 구현했다. -69에서 수동 프로파일 등록·편집·200행 표본 검증·승인 6개 API와 승인 불변 저장을 구현했다. [프로파일 API](../PROFILES_API.md)를 따른다. -70에서 [AI 프로파일 제안 BE 연동](../PROFILE_PROPOSALS_API.md)을 구현했다. 실제 AI 생성기는 아직 없어 기본 runtime은 503이며, 주입형 계약·DATA 샘플링·후보 검사·draft 저장까지 검증했다. -71은 [작업 생명주기 API](../JOBS_API.md)의 접수·진행률·취소·파일 상태·중단 복구를 구현했다. 실제 AI 제공자와 DATA/BE 통합 실행기(-84)는 후속 범위다.** 아래 파일은 전체 설계 계약이며 실행 서버의 Swagger 추출본이 아니다. 실제 구현 경로만 있는 /api/openapi.json 및 [백엔드 실행 안내](../BACKEND_SETUP.md)와 구분한다.
+ERD와 SQLite 초기 DDL은 dev에 반영됐다. **S15P31B107-25에서 로컬 HTTP·health·공통 오류·세션 확인을, -66에서 DB 연결·버전·공통 트랜잭션을 구현했다. -67에서 설정 GET/PUT·ETag·원자적 파일 교체를 구현했다. -68에서 경로/날짜/파일 카탈로그 4개 API와 메타데이터 snapshot·취소 가능한 분리 작업자를 구현했다. -69에서 수동 프로파일 등록·편집·200행 표본 검증·승인 6개 API와 승인 불변 저장을 구현했다. [프로파일 API](../PROFILES_API.md)를 따른다. -70에서 [AI 프로파일 제안 BE 연동](../PROFILE_PROPOSALS_API.md)을 구현했다. 실제 AI 생성기는 아직 없어 기본 runtime은 503이며, 주입형 계약·DATA 샘플링·후보 검사·draft 저장까지 검증했다. -71은 [작업 생명주기 API](../JOBS_API.md)의 접수·진행률·취소·파일 상태·중단 복구를 구현했다. -76은 [원문 API](../SOURCE_API.md)의 이벤트 상세·관계와 저장 크기 내 원문을 구현했다. 실제 AI 제공자와 DATA/BE 통합 실행기(-84)는 후속 범위다.** 아래 파일은 전체 설계 계약이며 실행 서버의 Swagger 추출본이 아니다. 실제 구현 경로만 있는 /api/openapi.json 및 [백엔드 실행 안내](../BACKEND_SETUP.md)와 구분한다.
 
 ## 읽는 순서와 기준
 
@@ -17,7 +17,7 @@ ERD와 SQLite 초기 DDL은 dev에 반영됐다. **S15P31B107-25에서 로컬 HT
 
 ## 범위
 
-40개 동작 중 P0는 로그 선택부터 프로파일·작업·실행·근거·요청형 AI·정상 기준까지의 기본 흐름이다. P1은 사용자 판단, 히트맵, 모듈 비교다. health·설정·카탈로그·프로파일/제안·작업 18개 동작이 `x-implementation: implemented`, 나머지 22개는 planned이며 P0라는 이유로 구현 완료가 되지 않는다. 현재 health는 DB 생성/호환성·FK·WAL과 설정 파일 준비를 포함한다. 설정 동작·기본값·재기동/오류는 [설정 API](../SETTINGS_API.md)를 따른다. 중단 job/AI 상태 복구는 -71에서 제공하고 실제 분석 엔진은 후속 범위다. 계정·권한 관리 테이블, 이벤트·관계 직접 수정 API, 실시간 감시, 패치 전후 비교 API는 만들지 않는다.
+40개 동작 중 P0는 로그 선택부터 프로파일·작업·실행·근거·요청형 AI·정상 기준까지의 기본 흐름이다. P1은 사용자 판단, 히트맵, 모듈 비교다. health·설정·카탈로그·프로파일/제안·작업·원문 20개 동작이 `x-implementation: implemented`, 나머지 20개는 planned이며 P0라는 이유로 구현 완료가 되지 않는다. 현재 health는 DB 생성/호환성·FK·WAL과 설정 파일 준비를 포함한다. 설정 동작·기본값·재기동/오류는 [설정 API](../SETTINGS_API.md)를 따른다. 중단 job/AI 상태 복구는 -71에서 제공하고 실제 분석 엔진은 후속 범위다. 계정·권한 관리 테이블, 이벤트·관계 직접 수정 API, 실시간 감시, 패치 전후 비교 API는 만들지 않는다.
 
 폴더 선택은 이미 있는 `window.sherlog.selectFolder()` IPC를 사용한다. 현재 renderer에는 HTTP 연동용 bridge가 없다. Python DATA 함수를 React에서 직접 부르지 말고 후속 BE 1의 로컬 API 및 Electron 연동 작업을 통해 연결한다. 그 전에는 FE 어댑터에 mock임을 명시한다.
 

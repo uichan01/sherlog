@@ -2324,6 +2324,28 @@
         "profile_version": "synthetic-v1",
         "mode": "process_index"
       }
+    },
+    {
+      "name": "1MiB 문맥 생략은 실제 파일 시작과 구분",
+      "operation_id": "getSource",
+      "part": "response",
+      "body": {
+        "job_id": "job-demo-1",
+        "event_id": "Module1/20261006/FUNC_FNC_PROC_18.log:20",
+        "source_root": "Module1",
+        "source_file": "20261006/FUNC_FNC_PROC_18.log",
+        "state": "unchanged",
+        "lines": [
+          {
+            "line_no": 20,
+            "text": "synthetic target",
+            "is_target": true
+          }
+        ],
+        "truncated_before": true,
+        "truncated_after": true
+      },
+      "status": "200"
     }
   ],
   "invalid": [

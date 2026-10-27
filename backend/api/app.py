@@ -17,6 +17,7 @@ from api.catalog_routes import router as catalog_router
 from api.profile_routes import router as profile_router
 from api.proposal_provider import ProposalProvider
 from api.job_routes import router as job_router
+from api.event_routes import router as event_router
 
 SESSION_HEADER = APIKeyHeader(name='X-Sherlog-Session', scheme_name='LocalSession', auto_error=False)
 
@@ -69,4 +70,5 @@ def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory | None = 
     app.include_router(catalog_router)
     app.include_router(profile_router)
     app.include_router(job_router)
+    app.include_router(event_router)
     return app

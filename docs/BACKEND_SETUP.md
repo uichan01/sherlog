@@ -65,7 +65,8 @@ finally:
 - 프로파일 목록·등록·상세·초안 교체·200행 표본 검증·승인 6개 API: [프로파일 API](PROFILES_API.md)의 ETag·승인 전 재확인·승인 불변 저장을 제공한다.
 - POST /api/profiles/proposals: [AI 프로파일 제안 BE 연동](PROFILE_PROPOSALS_API.md)의 선택·DATA 샘플링·주입 제공자·후보 검증·새 draft 저장을 제공한다. 실제 AI 생성기는 미제공이며 기본 runtime은 503 AI_UNAVAILABLE이다. 테스트용 제공자는 실제 AI 생성 완료 근거가 아니다.
 - POST /api/jobs, GET /api/jobs/{job_id}, POST /api/jobs/{job_id}/cancel, GET /api/jobs/{job_id}/files: [작업 생명주기 API](JOBS_API.md)를 제공한다. 기본 실행기 미연결 시 queued/awaiting_executor로 대기하며 실제 분석은 -84에서 연결한다.
-- GET /api/openapi.json: health·설정·카탈로그·프로파일의 실제 구현 18개 동작만 보여 준다. 세션이 필요하다. 나머지 22개 operationId는 planned이며 /api/normal-baselines 등 미구현 경로는 공통 404다. GET /api/jobs 이력 목록은 후속 -86이며 현재 405다.
+- GET /api/jobs/{job_id}/event, /api/jobs/{job_id}/source: [원문 API](SOURCE_API.md)의 DATA 이벤트 원형·양방향 관계와 저장 크기 내 원문을 조회한다. 다른 작업은 404, 유실 410·변경 409·권한 403·대상 행 초과 413을 구분한다.
+- GET /api/openapi.json: health·설정·카탈로그·프로파일·작업·원문의 실제 구현 20개 동작만 보여 준다. 세션이 필요하다. 나머지 20개 operationId는 planned이며 /api/normal-baselines 등 미구현 경로는 공통 404다. GET /api/jobs 이력 목록은 후속 -86이며 현재 405다.
 - 모든 HTTP 요청은 X-Sherlog-Session을 검사한다. 중복·누락·잘못된 세션은 401 SESSION_REQUIRED. Host는 127.0.0.1과 유효한 선택 포트만 허용한다. Origin 헤더가 있는 브라우저 직접 요청은 403으로 거부하며 CORS를 열지 않는다.
 - health에 정의되지 않은 쿼리·본문, DTO의 추가 키·잘못된 타입은 422다. ApiModel은 extra=forbid와 strict=True를 사용한다. FastAPI 입력 오류의 input/msg/ctx는 노출하지 않고 details에는 body/query/path/header/cookie 구간만 안내한다.
 - 저장소·설정의 409·412·422·428·503과 404·405·예상 밖 500은 [공통 ErrorResponse](api/API_CONTRACT.json)를 따른다. 서버가 새로 만든 요청 ID는 오류의 request_id, 모든 응답의 X-Request-ID와 진단 로그에서 일치한다. 클라이언트가 보낸 요청 ID는 신뢰하지 않는다. URL·쿼리·본문·헤더·예외 메시지·스택은 요청 진단에 기록하지 않는다.

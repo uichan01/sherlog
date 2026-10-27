@@ -1,12 +1,12 @@
 # SHERLOG API 설계
 
-> 2026-10-27 · v0.1.0 · health·설정·카탈로그·프로파일 API 구현, 나머지는 설계 계약 · 작업: S15P31B107-54 / -25 / -66 / -67 / -68 / -69 / -70 / -71
+> 2026-10-27 · v0.1.0 · health·설정·카탈로그·프로파일 API 구현, 나머지는 설계 계약 · 작업: S15P31B107-54 / -25 / -66 / -67 / -68 / -69 / -70 / -71 / -76
 
 ## 1. 목적과 적용 범위
 
 FE가 분석할 로그를 고르고, BE가 DATA·실행 복원·정상 비교·AI를 호출하며, 결과에서 원문까지 추적하기 위한 계약이다. 전체 경로·필드 정의는 [상세 목록](ENDPOINTS.md)과 [OpenAPI JSON](API_CONTRACT.json)에 있다. 사용자의 실제 로그나 운영 DB에 적용한 API가 아니다.
 
-S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66에서 기본 runtime의 DB 생성/버전·스키마·FK·WAL 준비를 health=ok에 연결했다. 당시 DB 연결 기반은 분석 엔진 준비나 중단 job/AI 업무 복구를 제공하지 않았다. 중단 복구는 -71에서 연결했다. S15P31B107-67은 getSettings/replaceSettings와 strong ETag·원자적 설정 파일 교체·기본 참조 검증을 구현했다. [설정 API](../SETTINGS_API.md)에 최초 기본값·거부 조건·작업 snapshot 사용법을 기록했다. -68은 경로 확인·날짜 자리 추론·날짜/파일 메타데이터 조회와 snapshot 커서·취소 가능한 분리 작업자를 구현했다. [카탈로그 API](../CATALOG_API.md)에 접근 오류·시간/캐시 한도·미분류·실행/FE 전달 규칙을 기록했다. -69는 수동 프로파일 목록·등록·상세·초안 교체·검증·승인 6개 API를 구현했다. [프로파일 API](../PROFILES_API.md)에 200행 표본·Alarm 수락·승인 전 파일/설정 확인·승인 불변 저장을 기록했다. -70은 [AI 프로파일 제안 BE 연동](../PROFILE_PROPOSALS_API.md)의 주입 계약·DATA 샘플링·검사·새 draft 저장을 구현했다. 실제 생성기는 미제공이며 기본 runtime은 503 AI_UNAVAILABLE이다. 실제 AI 호출/품질 검증은 남아 있다. -71은 [작업 생명주기](../JOBS_API.md)의 접수·진행률·취소·파일 상태·중단 복구를 구현했다. 기본 실행기가 없으면 queued/awaiting_executor로 대기한다. 나머지 22개 operationId는 planned이고 실제로 등록하지 않아 공통 404를 반환한다. 실행·인증·오류 검증은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다. 실행 OpenAPI는 세션으로 보호된 /api/openapi.json이며 전체 설계 계약과 구분한다.
+S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66에서 기본 runtime의 DB 생성/버전·스키마·FK·WAL 준비를 health=ok에 연결했다. 당시 DB 연결 기반은 분석 엔진 준비나 중단 job/AI 업무 복구를 제공하지 않았다. 중단 복구는 -71에서 연결했다. S15P31B107-67은 getSettings/replaceSettings와 strong ETag·원자적 설정 파일 교체·기본 참조 검증을 구현했다. [설정 API](../SETTINGS_API.md)에 최초 기본값·거부 조건·작업 snapshot 사용법을 기록했다. -68은 경로 확인·날짜 자리 추론·날짜/파일 메타데이터 조회와 snapshot 커서·취소 가능한 분리 작업자를 구현했다. [카탈로그 API](../CATALOG_API.md)에 접근 오류·시간/캐시 한도·미분류·실행/FE 전달 규칙을 기록했다. -69는 수동 프로파일 목록·등록·상세·초안 교체·검증·승인 6개 API를 구현했다. [프로파일 API](../PROFILES_API.md)에 200행 표본·Alarm 수락·승인 전 파일/설정 확인·승인 불변 저장을 기록했다. -70은 [AI 프로파일 제안 BE 연동](../PROFILE_PROPOSALS_API.md)의 주입 계약·DATA 샘플링·검사·새 draft 저장을 구현했다. 실제 생성기는 미제공이며 기본 runtime은 503 AI_UNAVAILABLE이다. 실제 AI 호출/품질 검증은 남아 있다. -71은 [작업 생명주기](../JOBS_API.md)의 접수·진행률·취소·파일 상태·중단 복구를 구현했다. 기본 실행기가 없으면 queued/awaiting_executor로 대기한다. -76은 [원문 API](../SOURCE_API.md)의 getEvent/getSource를 구현했다. 나머지 20개 operationId는 planned이고 실제로 등록하지 않아 공통 404를 반환한다. 실행·인증·오류 검증은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다. 실행 OpenAPI는 세션으로 보호된 /api/openapi.json이며 전체 설계 계약과 구분한다.
 
 기능은 [요구사항 v0.2](../requirements/REQUIREMENTS_SPEC.md), 역할은 [프로젝트 명세](../PROJECT_SPEC.md), 데이터는 [테이블 정의서](../architecture/TABLE_DEFINITIONS.md)와 [조회 규칙](../architecture/QUERY_RULES.md)을 참조했다. 새로운 기능이나 테이블을 추가하는 문서가 아니다. API에 반환할 파생값과 저장할 값을 구분한다.
 
@@ -129,7 +129,7 @@ CSV는 terminal 작업에서만 제공하며 진행 중이면 409다. 응답 헤
 
 원문은 arbitrary path를 받지 않고 `job_id + event_id`로만 연다. path_template의 DATA root_dir + source_file을 조합한 후 등록 루트 안인지 실제 경로로 확인한다. 사건/파일/실행을 다른 작업 ID와 섞으면 404다. 파일 없음은 410 SOURCE_MISSING, 저장 크기보다 작거나 같은 크기에 mtime만 바뀌면 409 SOURCE_CHANGED다. 커진 파일은 appended로 표시하고 저장한 size_bytes 안에서만 읽어 마지막 미완성 줄의 당시 원형을 유지한다. 해시는 만들지 않으며 크기 증가와 앞부분 수정이 동시에 생긴 경우까지 탐지하지 않는다. 원문이 없어도 저장된 event.message와 파싱/AI 결과는 조회할 수 있다.
 
-앞뒤 기본 15행은 byte_offset에서 역방향/정방향 블록을 읽어 찾으며 파일 처음부터 훑지 않는다. 문맥 원본 바이트는 최대 1MiB, 대상 행은 최대 64KiB다. 대상 행만으로 한도를 넘으면 413 SOURCE_LINE_TOO_LARGE다. 문맥은 완전한 행만 반환하고 줄어든 방향을 truncated_before/after로 알린다. 파일 시작/끝이라 원래 행이 없는 것은 생략이 아니다. DATA와 같은 인코딩·개행 처리를 적용하며 저장된 파일 크기 밖으로 읽지 않는다.
+앞뒤 기본 15행은 byte_offset에서 역방향/정방향 블록을 읽어 찾으며 파일 처음부터 훑지 않는다. 문맥 원본 바이트는 최대 1MiB, 대상 행은 개행 포함 최대 64KiB다. 대상 행만으로 한도를 넘으면 413 SOURCE_LINE_TOO_LARGE다. 문맥은 완전한 행만 반환하고 줄어든 방향을 truncated_before/after로 알린다. 파일 시작/끝이라 원래 행이 없는 것은 생략이 아니다. DATA와 같은 인코딩·개행 처리를 적용하며 저장된 파일 크기 밖으로 읽지 않는다.
 
 ## 6. AI와 사용자 판단
 
