@@ -1,0 +1,28 @@
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ApiModel(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+
+
+class Health(ApiModel):
+    status: Literal['ok']
+
+
+class ErrorDetail(ApiModel):
+    field: str | None
+    reason: str
+
+
+class ErrorBody(ApiModel):
+    code: str
+    message: str
+    request_id: str = Field(min_length=1)
+    details: list[ErrorDetail]
+    retryable: bool
+
+
+class ErrorResponse(ApiModel):
+    error: ErrorBody

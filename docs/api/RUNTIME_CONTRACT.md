@@ -2,7 +2,7 @@
 
 > 2026-10-26 · 구현 기준안 · BE 1 / FE 1 / DATA 협의 대상
 
-이 문서는 [API 설계](API_SPEC.md)를 실제 Windows 앱에 연결할 때의 기준이다. 아래 프로세스·Repository는 아직 구현되지 않았다. 저장 구조는 [SQLite DDL](../../backend/storage/schema.sql)을 유지하며 새 테이블·컬럼을 요구하지 않는다.
+이 문서는 [API 설계](API_SPEC.md)를 실제 Windows 앱에 연결할 때의 기준이다. S15P31B107-25는 Python 진입점·stdin 세션·단일 loopback 소켓·ready 프레임·health·공통 오류·lifespan 주입을 구현했다. [실행 안내](../BACKEND_SETUP.md)를 따른다. 기본 runtime의 health는 현재 HTTP 기반만 확인한다. SQLite 준비·복구는 S15P31B107-66, Electron 기동·전용 종료 제어는 S15P31B107-87에서 연결하므로 아래 전체 흐름이 구현된 것은 아니다. 저장 구조는 [SQLite DDL](../../backend/storage/schema.sql)을 유지하며 새 테이블·컬럼을 요구하지 않는다.
 
 ## 1. 앱 기동과 연결
 

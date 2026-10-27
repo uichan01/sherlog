@@ -1853,6 +1853,51 @@
           "retryable": false
         }
       }
+    },
+    {
+      "name": "health-session_required",
+      "operation_id": "getHealth",
+      "part": "response",
+      "status": "401",
+      "body": {
+        "error": {
+          "code": "SESSION_REQUIRED",
+          "message": "유효한 로컬 세션이 필요합니다.",
+          "request_id": "request-demo-health-401",
+          "details": [],
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "health-validation_error",
+      "operation_id": "getHealth",
+      "part": "response",
+      "status": "422",
+      "body": {
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "요청 입력이 올바르지 않습니다.",
+          "request_id": "request-demo-health-422",
+          "details": [],
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "health-not_ready",
+      "operation_id": "getHealth",
+      "part": "response",
+      "status": "503",
+      "body": {
+        "error": {
+          "code": "NOT_READY",
+          "message": "백엔드가 준비되지 않았습니다.",
+          "request_id": "request-demo-health-503",
+          "details": [],
+          "retryable": true
+        }
+      }
     }
   ],
   "invalid": [

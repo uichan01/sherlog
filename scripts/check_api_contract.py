@@ -96,6 +96,19 @@ def check_sql_enums(doc):
         assert match
         assert set(schemas[name]['properties'][field]['enum']) == extract(match.group(1))
 
+
+def check_runtime_routes(doc):
+    """Inspect route metadata without starting lifespan, HTTP or a database."""
+    import secrets
+    from api import LocalConfig, create_app
+    runtime = create_app(LocalConfig(session_token=secrets.token_urlsafe(32))).openapi()
+    declared = {operation['operationId']: ('/api' + path, method)
+                for path, methods in doc['paths'].items() for method, operation in methods.items()
+                if operation['x-implementation'] == 'implemented'}
+    actual = {operation['operationId']: (path, method)
+              for path, methods in runtime['paths'].items() for method, operation in methods.items()}
+    assert actual == declared, 'Runtime routes and implementation markers differ'
+
 def validate_semantics(value):
     """Cross-field fixture checks; does not replace service/Repository validation."""
     if isinstance(value,list):
@@ -200,12 +213,12 @@ def render(doc):
         if schema.get('type') == 'array':
             return shape(schema['items'])+'[]'
         return str(schema.get('type','object'))
-    lines=['# SHERLOG API 상세 목록', '', '> API_CONTRACT.json에서 생성한 조회용 문서. 현재 모든 경로는 미구현 설계안이다.',
+    lines=['# SHERLOG API 상세 목록', '', '> API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.',
            '', '범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.', '']
     for path, methods in paths.items():
         for method, operation in methods.items():
             lines += [f'## `{operation["operationId"]}` — {operation["summary"]}', '', f'`{method.upper()} {base_path}{path}`', '',
-                      f'단계: {operation["x-phase"]} · 담당: {operation["x-owner"]} · 화면: {", ".join(operation["x-screens"]) or "공통"} · 요구사항: {", ".join(operation["x-requirements"]) or "실행 기반"}', '', operation['description'], '']
+                      f'구현: {operation["x-implementation"]} · 단계: {operation["x-phase"]} · 담당: {operation["x-owner"]} · 화면: {", ".join(operation["x-screens"]) or "공통"} · 요구사항: {", ".join(operation["x-requirements"]) or "실행 기반"}', '', operation['description'], '']
             if operation['parameters']:
                 lines += ['| 위치 | 필드 | 타입 | 필수 | 설명 |','| --- | --- | --- | --- | --- |']
                 for p in operation['parameters']:
@@ -258,12 +271,13 @@ def main():
             oid=operation['operationId']
             assert oid not in operations, 'Duplicate operationId: '+oid
             operations[oid]=operation
-            assert operation['x-implementation'] == 'planned'
+            assert operation['x-implementation'] in ('planned', 'implemented')
             assert operation['x-owner'] and operation['x-phase'] in ('P0','P1')
             assert set(operation['x-requirements']) <= {'FR-'+str(n).zfill(2) for n in range(1,23)}
             assert operation['responses']
     assert doc['security'] == [{'LocalSession':[]}]
     check_data_schemas(doc)
+    check_runtime_routes(doc)
     check_sql_enums(doc)
     positives, negatives, inline=check_examples(doc,operations)
     rendered=render(doc)

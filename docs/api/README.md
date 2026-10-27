@@ -2,7 +2,7 @@
 
 > 2026-10-26 · 계약 v0.1.0 · [Jira S15P31B107-54](https://ssafy.atlassian.net/browse/S15P31B107-54) · 팀 검토용 설계안
 
-ERD와 SQLite 초기 DDL은 dev에 반영됐다. **HTTP API·Repository·작업 실행기는 아직 구현되지 않았다.** 아래 파일은 앞으로 구현할 계약이며 실행 중인 서버의 Swagger를 추출한 결과가 아니다.
+ERD와 SQLite 초기 DDL은 dev에 반영됐다. **S15P31B107-25에서 로컬 HTTP·health·공통 오류·세션 확인을 구현했다. Repository·작업 실행기와 업무 API는 후속 범위다.** 아래 파일은 전체 설계 계약이며 실행 서버의 Swagger 추출본이 아니다. 실제 구현 경로만 있는 /api/openapi.json 및 [백엔드 실행 안내](../BACKEND_SETUP.md)와 구분한다.
 
 ## 읽는 순서와 기준
 
@@ -17,7 +17,7 @@ ERD와 SQLite 초기 DDL은 dev에 반영됐다. **HTTP API·Repository·작업 
 
 ## 범위
 
-40개 동작 중 P0는 로그 선택부터 프로파일·작업·실행·근거·요청형 AI·정상 기준까지의 기본 흐름이다. P1은 사용자 판단, 히트맵, 모듈 비교다. 모두 `x-implementation: planned`이며 P0도 구현 완료라는 뜻이 아니다. 계정·권한 관리 테이블, 이벤트·관계 직접 수정 API, 실시간 감시, 패치 전후 비교 API는 만들지 않는다.
+40개 동작 중 P0는 로그 선택부터 프로파일·작업·실행·근거·요청형 AI·정상 기준까지의 기본 흐름이다. P1은 사용자 판단, 히트맵, 모듈 비교다. getHealth만 `x-implementation: implemented`, 나머지 39개는 planned이며 P0라는 이유로 구현 완료가 되지 않는다. 현재 health는 HTTP 기반의 준비만 확인하고 DB 준비 검사는 S15P31B107-66에서 연결한다. 계정·권한 관리 테이블, 이벤트·관계 직접 수정 API, 실시간 감시, 패치 전후 비교 API는 만들지 않는다.
 
 폴더 선택은 이미 있는 `window.sherlog.selectFolder()` IPC를 사용한다. 현재 renderer에는 HTTP 연동용 bridge가 없다. Python DATA 함수를 React에서 직접 부르지 말고 후속 BE 1의 로컬 API 및 Electron 연동 작업을 통해 연결한다. 그 전에는 FE 어댑터에 mock임을 명시한다.
 
@@ -44,8 +44,7 @@ ERD와 SQLite 초기 DDL은 dev에 반영됐다. **HTTP API·Repository·작업 
 
 ```powershell
 # 저장소 루트. 문서 검증 전용이며 backend 배포 의존성이 아니다.
-python -m pip install -r backend/requirements.txt
-python -m pip install --target .codex-build/api-docs-deps openapi-spec-validator==0.7.2
+python -m pip install -r backend/requirements-dev.lock
 python scripts/check_api_contract.py
 python -m unittest discover -s scripts -p test_api_contract.py
 
@@ -55,6 +54,6 @@ python scripts/check_api_contract.py --render
 
 OpenAPI 문서 구조, 내부 참조, 요청·응답 예시, DATA 스키마의 일치 여부를 확인한다. EXAMPLES.json의 `part: data_model` 예시는 HTTP 전체 응답을 반복하지 않고 DATA DTO를 스키마와 실제 모델 양쪽에 검증한다. S15P31B107-65의 회귀 테스트는 미분류 파일 목록·빈 목록·기본값·잘못된 타입과 접근 거부를 구분하고, 7개 DATA 모델 및 중첩 스키마에 차이가 생기면 검사가 실패하는지 확인한다. 실행 중 API에 대한 통합 테스트나 성능 검증으로 해석하지 않는다. 검토할 때는 [API_SPEC.md의 미결정 항목](API_SPEC.md#10-검토와-후속-구현)을 함께 확인한다.
 
-MR CI의 api-contract job은 위 문서 검사와 `scripts/api_query_reference.py`의 경계 사례 검사를 실행한다. 대용량 합성 실험은 [개발 검토](DEVELOPMENT_REVIEW.md)의 명령으로 별도 재현한다.
+MR CI의 api-contract job은 위 문서 검사·회귀 테스트 7개와 `scripts/api_query_reference.py`의 경계 사례 검사를 실행한다. 구현 표시는 실제 app factory의 라우트 메타데이터와 대조하며 이 검사에서는 lifespan·HTTP·DB를 시작하지 않는다. 실제 HTTP·자식 프로세스 검증은 backend job의 전체 pytest에서 실행한다. 대용량 합성 실험은 [개발 검토](DEVELOPMENT_REVIEW.md)의 명령으로 별도 재현한다.
 
 근거 형식: [OpenAPI 3.1.0 공식 명세](https://spec.openapis.org/oas/v3.1.0.html). 외부 사이트에 실제 설비 로그나 설정을 업로드하지 말고 로컬 도구로 열어 본다.
