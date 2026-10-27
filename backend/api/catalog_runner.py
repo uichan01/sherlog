@@ -21,7 +21,7 @@ class CatalogRunner:
         self.tasks = set()
         self.closed = False
 
-    async def run(self, payload):
+    async def run(self, payload, *, worker=None):
         if self.closed or self.active >= self.max_workers:
             raise ApiError(503, 'BUSY', '경로 조회가 혼잡합니다. 잠시 후 다시 시도하세요.', retryable=True)
         wire = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode('ascii')
@@ -34,7 +34,7 @@ class CatalogRunner:
         creation = None
         try:
             creation = asyncio.create_task(asyncio.create_subprocess_exec(
-                sys.executable, str(WORKER), cwd=WORKER.parent.parent,
+                sys.executable, str(worker or WORKER), cwd=(worker or WORKER).parent.parent,
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0,
             ))

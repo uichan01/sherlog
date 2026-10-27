@@ -1,0 +1,236 @@
+import asyncio
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import threading
+
+from api.catalog_paging import CatalogPaging, digest, stale
+from api.catalog_service import date_value
+from api.errors import ApiError
+from api.profile_models import ProfileValidation, ProfileSummaryPage, Selection
+from api.profile_repository import ProfileRepository, load_profile, precondition, public_record, record_tag, row_for, rules_digest
+from api.profile_runner import ProfileRunner
+from parsing.catalog import root_dir
+from parsing.models import LogFile
+from parsing.runner import FileJob
+from storage import encode_json
+
+PROBE = Path(__file__).with_name('profile_probe_worker.py')
+
+
+def revalidation():
+    raise ApiError(409, 'REVALIDATION_REQUIRED', '규칙·설정·표본 또는 검증 범위가 변경되었습니다. 다시 검증하세요.')
+
+
+def eligible(report, allow_alarm):
+    kinds = {item.log_type:item for item in report.log_types}
+    required = all(name in kinds and kinds[name].verdict != 'none' for name in ('sequence','submodule'))
+    alarm = kinds.get('alarm')
+    unavailable = alarm is None or alarm.verdict == 'none' or bool(alarm.failed_files)
+    return report.can_proceed and required and (not unavailable or allow_alarm)
+
+
+class ProfileService:
+    def __init__(self, database, settings, catalog):
+        self.database = database
+        self.settings = settings
+        self.catalog = catalog
+        self.repository = ProfileRepository(database)
+        self.runner = ProfileRunner()
+        self.paging = CatalogPaging()
+        self.tasks = set()
+        self.closed = False
+        self.validating = False
+        self.list_guard = threading.RLock()
+
+    def get(self, version):
+        row = self.repository.get(version)
+        return public_record(row), record_tag(row)
+
+    def listing(self, status, limit, cursor):
+        with self.list_guard:
+            return self._listing(status,limit,cursor)
+
+    def _listing(self, status, limit, cursor):
+        binding = digest({'endpoint':'profiles','status':status,'limit':limit})
+        snapshot = None
+        offset = 0
+        if cursor is not None:
+            sid, offset, snapshot = self.paging.resolve(cursor,binding,limit)
+        items = self.repository.summaries(status)
+        signature = digest(items)
+        if snapshot is not None:
+            if snapshot.signature != signature:
+                stale()
+        else:
+            sid = self.paging.create(binding,'profiles',signature,items)
+        values, page = self.paging.page(sid,offset,limit)
+        return ProfileSummaryPage(items=values,page=page)
+
+    @asynccontextmanager
+    async def operation(self):
+        if self.closed:
+            raise ApiError(503,'NOT_READY','프로파일 서비스가 종료 중입니다.',retryable=True)
+        task = asyncio.current_task();self.tasks.add(task)
+        try:
+            yield
+        finally:
+            self.tasks.discard(task)
+
+    def _selection(self, selection):
+        date_value(selection.target_date)
+        settings, tag = self.settings.get()
+        pm = settings.pm_aliases.get(selection.pm,selection.pm)
+        module = next((m for m in settings.modules if m.pm == pm),None)
+        if module is None:
+            raise ApiError(404,'RESOURCE_NOT_FOUND','등록된 PM을 찾을 수 없습니다.')
+        roots = {pm:module.root.model_dump(mode='json')}
+        if settings.alarm_root is not None:
+            roots['alarm'] = settings.alarm_root.model_dump(mode='json')
+        return Selection(pm=pm,target_date=selection.target_date), settings, tag, roots
+
+    async def _scan(self, profile, selection):
+        selection, settings, tag, roots = self._selection(selection)
+        catalogs = {}
+        available = []
+        warnings = []
+        for key, root in roots.items():
+            try:
+                result = await self.catalog.runner.run({'operation':'files','template':root['path_template'],
+                    'pm':key,'target_date':selection.target_date,'profile':profile.model_dump(mode='json')})
+                if key == 'alarm' and result.get('error'):
+                    catalogs[key] = {'error':result['error']};warnings.append('ALARM_ROOT_UNAVAILABLE');continue
+                try:
+                    data = self.catalog._result(result)
+                except ApiError as error:
+                    if error.code == 'CURSOR_STALE':
+                        revalidation()
+                    raise
+            except ApiError as error:
+                if key != 'alarm' or error.code not in {'ROOT_UNAVAILABLE','QUERY_BUDGET_EXCEEDED'}:
+                    raise
+                catalogs[key] = {'error':error.code};warnings.append('ALARM_ROOT_UNAVAILABLE');continue
+            catalogs[key] = data
+            for item in data['items']:
+                file = LogFile.model_validate(item)
+                if key == 'alarm' and file.log_type not in (None,'alarm'):
+                    warnings.append('ALARM_ROOT_OTHER_TYPES');continue
+                if key != 'alarm' and 'alarm' in roots and file.log_type == 'alarm':
+                    continue
+                available.append(file)
+        chosen = []
+        seen = set()
+        for file in available:
+            if file.log_type is None or file.log_type not in seen:
+                chosen.append(file)
+                if file.log_type is not None:
+                    seen.add(file.log_type)
+        jobs = [FileJob(root_dir(roots[file.source_root]['path_template']) / file.source_file,file,
+                        pm=None if file.log_type == 'alarm' else selection.pm) for file in chosen]
+        probe_files = [{'path':str(job.path),'base':str(root_dir(roots[job.log_file.source_root]['path_template']))}
+                       for job in jobs if job.log_file.log_type is not None]
+        try:
+            proof = self.catalog._result(await self.catalog.runner.run({'files':probe_files},worker=PROBE))
+        except ApiError as error:
+            if error.code == 'CURSOR_STALE':
+                revalidation()
+            raise
+        signature = digest({'catalogs':catalogs,'access':proof})
+        return {'selection':selection,'settings':settings,'tag':tag,'roots':roots,'jobs':jobs,
+                'files':chosen,'signature':signature,'warnings':warnings}
+
+    async def _finish(self, callback):
+        work = asyncio.create_task(asyncio.to_thread(callback))
+        try:
+            return await asyncio.shield(work)
+        except asyncio.CancelledError:
+            # Accepted atomic commits must finish before lifespan releases the DB.
+            await asyncio.gather(work,return_exceptions=True)
+            raise
+
+    async def validate(self, version, body, expected):
+        async with self.operation():
+            if self.validating:
+                raise ApiError(503,'BUSY','프로파일 검증이 진행 중입니다.',retryable=True)
+            self.validating = True
+            try:
+                row = self.repository.get(version);precondition(row,expected);profile = load_profile(row)
+                before = await self._scan(profile,body.selection)
+                report = await self.runner.run(before['jobs'],profile,before['settings'].pm_aliases)
+                after = await self._scan(profile,body.selection)
+                if (before['tag'],before['signature']) != (after['tag'],after['signature']):
+                    revalidation()
+                warnings = list(before['warnings'])
+                kinds = {item.log_type:item for item in report.log_types}
+                if any(name not in kinds for name in ('sequence','submodule')):
+                    warnings.append('REQUIRED_LOG_TYPE_MISSING')
+                if report.unknown_files:
+                    warnings.append('UNKNOWN_FILES')
+                if 'alarm' not in kinds or kinds['alarm'].verdict == 'none' or kinds['alarm'].failed_files:
+                    warnings.append('ALARM_UNAVAILABLE_ACCEPTED' if body.allow_alarm_unavailable else 'ALARM_UNAVAILABLE_NOT_ACCEPTED')
+                validation = ProfileValidation(report=report,selection=before['selection'],
+                    checked_at=datetime.now(timezone.utc).isoformat().replace('+00:00','Z'),warnings=sorted(set(warnings)),
+                    roots=before['roots'],files=before['files'],allow_alarm_unavailable=body.allow_alarm_unavailable)
+                saved = validation.model_dump(mode='json')
+                saved['_approval'] = {'format':1,'rules':rules_digest(profile),'settings':before['tag'],
+                                      'signature':before['signature'],'max_lines':200}
+                def commit():
+                    with self.settings.guard:
+                        if self.settings.get()[1] != before['tag']:
+                            revalidation()
+                        def save(unit):
+                            current = row_for(unit,version);precondition(current,expected)
+                            if load_profile(current).status != 'approved':
+                                changed = profile.model_copy(update={'status':'validated' if eligible(report,body.allow_alarm_unavailable) else 'draft'})
+                                unit.execute('UPDATE parsing_profile SET profile_json=?,validation_json=? WHERE profile_version=?',
+                                    (encode_json(changed.model_dump(mode='json')),encode_json(saved),version))
+                            return record_tag(row_for(unit,version))
+                        return self.database.write(save)
+                tag = await self._finish(commit)
+                return validation, tag
+            finally:
+                self.validating = False
+
+    async def approve(self, version, expected):
+        async with self.operation():
+            row = self.repository.get(version);precondition(row,expected);profile = load_profile(row)
+            if profile.status == 'approved':
+                return public_record(row),record_tag(row)
+            validation = public_record(row).validation
+            saved = json.loads(row['validation_json']);stamp = saved.get('_approval',{})
+            if (profile.status != 'validated' or validation is None or stamp.get('format') != 1
+                    or stamp.get('max_lines') != 200 or stamp.get('rules') != rules_digest(profile)
+                    or not eligible(validation.report,validation.allow_alarm_unavailable)):
+                revalidation()
+            try:
+                scan = await self._scan(profile,validation.selection)
+            except ApiError as error:
+                if error.code == 'BUSY':
+                    raise
+                revalidation()
+            if scan['tag'] != stamp.get('settings') or scan['signature'] != stamp.get('signature'):
+                revalidation()
+            def commit():
+                with self.settings.guard:
+                    if self.settings.get()[1] != stamp['settings']:
+                        revalidation()
+                    def save(unit):
+                        current = row_for(unit,version);precondition(current,expected)
+                        changed = load_profile(current).model_copy(update={'status':'approved'})
+                        unit.execute('UPDATE parsing_profile SET profile_json=? WHERE profile_version=?',
+                                     (encode_json(changed.model_dump(mode='json')),version))
+                        return row_for(unit,version)
+                    return self.database.write(save)
+            approved = await self._finish(commit)
+            return public_record(approved),record_tag(approved)
+
+    async def close(self):
+        self.closed = True;self.runner.closed = True
+        tasks = tuple(task for task in self.tasks if task is not asyncio.current_task())
+        for task in tasks:
+            if not task.cancelling():
+                task.cancel()
+        await asyncio.gather(*tasks,return_exceptions=True)
+        with self.list_guard:
+            self.paging.close()

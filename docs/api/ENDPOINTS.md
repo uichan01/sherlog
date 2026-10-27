@@ -109,7 +109,7 @@ DATA list_dates로 이름만 조회하고 실제 달력 날짜·월을 검사한
 
 `GET /api/profiles`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-02, SC-11 · 요구사항: FR-04
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-02, SC-11 · 요구사항: FR-04
 
 승인 필터는 JSON status로 읽는다. 저장된 name/version 컬럼을 새로 만들지 않는다.
 
@@ -119,19 +119,19 @@ DATA list_dates로 이름만 조회하고 실제 달력 날짜·월을 검사한
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
 | query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
 
-성공: `200` ProfileSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`.
+성공: `200` ProfileSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`, `503`.
 
 ## `createProfile` — 수동 프로파일 초안 등록
 
 `POST /api/profiles`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
 
 profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인된 버전을 덮어쓰지 않는다.
 
 요청 JSON: `ProfileCreate` (아래 DTO 필드표 참조).
 
-성공: `201` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`.
+성공: `201` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
 
 ## `proposeProfile` — AI 프로파일 후보 생성
 
@@ -149,7 +149,7 @@ profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인�
 
 `GET /api/profiles/detail`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
 
 원본 ParsingProfile와 검증·생성 근거 조회. 키·원문 전체 제외.
 
@@ -157,13 +157,13 @@ profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인�
 | --- | --- | --- | --- | --- |
 | query | `profile_version` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
 
-성공: `200` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `404`.
+성공: `200` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `404`, `409`, `503`.
 
 ## `replaceProfileDraft` — 프로파일 초안 수정
 
 `PUT /api/profiles/draft`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
 
 approved이면 409. name/version/source 불변, 규칙 변경 시 상태 draft와 기존 validation 무효화를 함께 저장. 클라이언트가 validated/approved로 바꿀 수 없다.
 
@@ -174,13 +174,13 @@ approved이면 409. name/version/source 불변, 규칙 변경 시 상태 draft�
 
 요청 JSON: `ProfileDraftWrite` (아래 DTO 필드표 참조).
 
-성공: `200` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `412`, `428`, `404`.
+성공: `200` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `412`, `428`, `404`, `503`.
 
 ## `validateProfile` — 종류별 샘플 검증
 
 `POST /api/profiles/validate`
 
-구현: planned · 단계: P0 · 담당: BE 1 + DATA · 화면: SC-02, SC-02a · 요구사항: FR-04, FR-05
+구현: implemented · 단계: P0 · 담당: BE 1 + DATA · 화면: SC-02, SC-02a · 요구사항: FR-04, FR-05
 
 DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. approved는 검증 리포트를 반환만 하고 저장값은 동결. draft/validated는 해당 규칙 버전의 최신 리포트 기록. can_proceed만으로 사용자 승인을 대신하지 않음.
 
@@ -197,7 +197,7 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 
 `POST /api/profiles/approve`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
 
 현재 draft 규칙과 일치하는 최신 검증이 can_proceed=true여야 한다. 경고 수락 포함 확인, validated→approved. 이미 approved인 동일 버전은 200으로 반환. 이후 수정은 새 버전.
 
@@ -206,7 +206,7 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 | query | `profile_version` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
 | header | `If-Match` | string | 예 | GET 응답 ETag. 누락 428, 변경되었으면 412. DB 컬럼을 추가하지 않고 계산. |
 
-성공: `200` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `412`, `428`, `404`.
+성공: `200` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `412`, `428`, `404`, `503`.
 
 ## `listJobs` — 이 PC의 분석 이력
 

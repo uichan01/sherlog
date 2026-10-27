@@ -10,6 +10,7 @@ from api.config import LocalConfig
 from storage import Database, DatabaseSettings, StorageError
 from api.settings_service import SettingsService
 from api.catalog_service import CatalogService
+from api.profile_service import ProfileService
 
 
 class Runtime(Protocol):
@@ -32,9 +33,11 @@ async def open_runtime(config: LocalConfig):
         settings = SettingsService(database)
         settings.initialize()
         catalog = CatalogService(settings, database)
+        profiles = ProfileService(database,settings,catalog)
         try:
-            yield DatabaseRuntime(database, settings, catalog)
+            yield DatabaseRuntime(database, settings, catalog, profiles)
         finally:
+            await profiles.close()
             await catalog.close()
 
 
@@ -43,6 +46,7 @@ class DatabaseRuntime:
     database: Database
     settings: SettingsService
     catalog: CatalogService
+    profiles: ProfileService
 
     def is_ready(self) -> bool:
         return self.database.is_ready()

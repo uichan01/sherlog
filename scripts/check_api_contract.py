@@ -118,6 +118,16 @@ def check_runtime_routes(doc):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime settings schema drift: ' + name
     for name in ('AccessCheck', 'PathTemplateRequest', 'PathTemplateResult', 'PageInfo', 'DateItem', 'DateItemPage', 'LogFilePage'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime catalog schema drift: ' + name
+    for name in ('Selection','ProfileSummary','ProfileSummaryPage','ProfileRecord','ProfileValidation','ProfileValidationRequest','ProfileDraftWrite','ProfileCreate'):
+        assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime profile schema drift: ' + name
+    for path, method, code in (('/profiles','post','201'),('/profiles/detail','get','200'),('/profiles/draft','put','200'),('/profiles/validate','post','200'),('/profiles/approve','post','200')):
+        actual = runtime['paths']['/api'+path][method]
+        expected = doc['paths'][path][method]
+        assert actual['responses'][code]['headers'] == expected['responses'][code]['headers'], 'Runtime profile response headers drift: '+path
+        assert actual['responses'][code]['content']['application/json']['schema'] == expected['responses'][code]['content']['application/json']['schema']
+        if path in ('/profiles/draft','/profiles/validate','/profiles/approve'):
+            header = next(p for p in actual['parameters'] if p['name']=='If-Match')
+            assert header['in']=='header' and header['required'], 'Runtime profile If-Match contract drift'
     for path, method in (('/modules/check','post'), ('/modules/path-template','post'), ('/modules/dates','get'), ('/modules/files','get')):
         expected = doc['paths'][path][method]
         actual = runtime['paths']['/api'+path][method]
