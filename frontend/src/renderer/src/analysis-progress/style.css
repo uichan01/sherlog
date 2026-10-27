@@ -1,0 +1,40 @@
+/* Figma 08: existing shared assets are exact matches to the four supplied SVGs. */
+.selection-main.progress-main { gap: var(--space-4); }
+.selection-main.progress-main > h1, .selection-main.progress-main > .selection-steps, .selection-main.progress-main > .selection-preview { margin-bottom: 0; }
+.progress-main .design-step::before, .progress-stage-icon::before { mask-image: url('../assets/analysis-confirmation/12ea9.svg'); }
+.progress-main .is-complete .design-step::before, .is-completed > .progress-stage-icon::before, .is-skipped > .progress-stage-icon::before { mask-image: url('../assets/analysis-confirmation/ce211.svg'); }
+.selection-appbar.is-progress .design-theme { mask-image: url('../assets/analysis-confirmation/784fc.svg'); }
+.selection-appbar.is-progress .design-header-line { mask-image: url('../assets/analysis-confirmation/5b44a.svg'); }
+.progress-panel, .progress-demo { padding: var(--space-4); border: 1px solid var(--line); background: var(--surface); box-shadow: none; gap: var(--space-4); }
+.progress-panel-heading { display: flex; align-items: start; justify-content: space-between; gap: var(--space-4); }
+.progress-main h2, .progress-main h3, .progress-main p { margin: 0; }
+.progress-panel-heading p { margin-top: var(--space-2); }
+.progress-main .caption { color: var(--fg-secondary); line-height: 20px; }
+.progress-total { display: flex; gap: var(--space-3); align-items: baseline; flex-wrap: wrap; }
+.progress-main .sl-progress { height: 8px; }
+.progress-stages { list-style: none; padding: 0; margin: 0; }
+.progress-stage { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: var(--space-4); padding: var(--space-4) 0; align-items: start; border-bottom: 1px solid var(--line); }
+.progress-stage:last-child { border-bottom: none; }
+.progress-stage.is-running { background: var(--accent-weak); margin-inline: calc(-1 * var(--space-4)); padding-inline: var(--space-4); }
+.progress-stage h3 { font-size: 14px; line-height: 22px; }
+.progress-stage p { margin-top: var(--space-2); overflow-wrap: anywhere; }
+.progress-stage-icon { width: 26px; height: 26px; border: 1px solid var(--line-control); border-radius: 50%; position: relative; display: grid; place-items: center; font-size: 12px; isolation: isolate; }
+.progress-stage-icon::before { content: ''; position: absolute; inset: -1px; width: 26px; height: 26px; background: var(--fill-weak); mask-size: 26px 26px; mask-repeat: no-repeat; z-index: -1; }
+.is-completed > .progress-stage-icon, .is-skipped > .progress-stage-icon { border-color: var(--success); color: var(--on-accent); }
+.is-completed > .progress-stage-icon::before, .is-skipped > .progress-stage-icon::before { background: var(--success); }
+.progress-stage.is-failed .progress-stage-icon { color: var(--danger); border-color: var(--danger); }
+.progress-stage-meta { display: flex; flex-direction: column; gap: var(--space-2); align-items: end; min-width: 90px; }
+.progress-status { font-size: 11px; }
+.progress-status.is-completed, .progress-status.is-skipped { color: var(--success); background: var(--success-weak); }
+.progress-status.is-running { color: var(--accent-ink); background: var(--accent-weak); }
+.progress-status.is-failed { color: var(--danger); background: var(--danger-weak); }
+.progress-status.is-partial { color: var(--warning); background: var(--warning-weak); }
+.progress-demo { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.progress-demo p, .progress-demo .caption { flex-basis: 100%; }
+.progress-demo select { max-width: 100%; }
+.progress-file { overflow-wrap: anywhere; }
+.progress-footer { flex-wrap: wrap; margin-top: auto; padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.progress-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); flex: 1; }
+.progress-footer > p { flex-basis: 100%; }
+.progress-cancel-dialog { box-shadow: none; }
+@media (max-width: 600px) { .progress-stage { grid-template-columns: 26px minmax(0, 1fr); }.progress-stage-meta { grid-column: 2; align-items: start; } }

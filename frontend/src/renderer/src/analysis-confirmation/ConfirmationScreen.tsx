@@ -8,11 +8,11 @@ import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert'
 import { formatDate } from '../log-selection/calendar.ts'
 import type { ComparisonSelection } from '../baseline-selection/types.ts'
 import { scopeKey } from '../baseline-selection/types.ts'
-import type { ConfirmationAdapter } from './types.ts'
+import type { AnalysisPreviewReceipt, ConfirmationAdapter } from './types.ts'
 import { ConfirmationModel, selectionProblem } from './model.ts'
 import './style.css'
 
-export function ConfirmationScreen({ selection, adapter, onEdit }: { selection: ComparisonSelection; adapter: ConfirmationAdapter; onEdit: (step: 1 | 2 | 3) => void }) {
+export function ConfirmationScreen({ selection, adapter, onEdit, onStart }: { selection: ComparisonSelection; adapter: ConfirmationAdapter; onEdit: (step: 1 | 2 | 3) => void; onStart?: (receipt: AnalysisPreviewReceipt) => void }) {
   const [model] = useState(() => new ConfirmationModel(adapter, selection))
   const state = useSyncExternalStore(model.subscribe, model.snapshot)
   useEffect(() => model.dispose, [model])
@@ -26,11 +26,12 @@ export function ConfirmationScreen({ selection, adapter, onEdit }: { selection: 
   const invalid = selectionProblem(selection)
   const blocked = model.blockedReason()
   function edit(step: 1 | 2 | 3) { if (!state.submitting) onEdit(step) }
+  async function start() { await model.start(); const receipt = model.snapshot().receipt; if (receipt && onStart) { onStart(structuredClone(receipt)); model.resetReceipt() } }
   return <main className="selection-main profile-main confirmation-main">
     <h1 className="title-1" tabIndex={-1}>새 분석 · 확인 · 분석 시작</h1>
     <AnalysisSteps current={4} logLabel={`${formatDate(logs.date)} · ${moduleName}`} profileLabel={`${profile.name} v${profile.version}`} comparisonLabel={selection.explicitErrorsOnly ? '비교 안 함 · 명시적 오류만' : `${compared}/${choices.length}개 범위 비교`} onLogs={state.submitting ? undefined : () => edit(1)} onProfile={state.submitting ? undefined : () => edit(2)} onComparison={state.submitting ? undefined : () => edit(3)} />
     <section className="confirmation-intro"><h2 className="title-2">4. 확인 · 분석 시작</h2><p className="caption">고른 설정을 확인해요. 바꿀 곳이 있으면 해당 단계로 돌아갈 수 있어요.</p></section>
-    <Alert role="note" className="selection-preview"><InfoIcon aria-hidden="true" /><AlertTitle>지금은 목업 분석 요청만 확인해요</AlertTitle><AlertDescription>실제 API·파일 읽기·파싱·AI·작업 생성은 호출하지 않아요. 분석 시작 버튼은 다음 화면에 보낼 요청 예시만 준비하며 분석이 실행되거나 진행률이 생기지 않아요.</AlertDescription></Alert>
+    <Alert role="note" className="selection-preview"><InfoIcon aria-hidden="true" /><AlertTitle>지금은 목업 분석 요청만 확인해요</AlertTitle><AlertDescription>실제 API·파일 읽기·파싱·AI·작업 생성은 호출하지 않아요. 분석 시작 버튼은 요청 예시를 확인한 뒤 목업 진행 화면으로 이동해요. 표시되는 진행률은 실제 분석이 아니에요.</AlertDescription></Alert>
     <div className="confirmation-cards">
       <Card role="region" aria-labelledby="confirmation-logs-title" className="confirmation-panel"><div className="confirmation-panel-heading"><h2 id="confirmation-logs-title" className="title-3">1 로그 선택</h2><Button variant="outline" size="sm" disabled={state.submitting} onClick={() => edit(1)} aria-label="로그 선택 바꾸기"><PencilIcon aria-hidden="true" />바꾸기</Button></div><dl><dt>날짜 · 모듈</dt><dd>{formatDate(logs.date)} · {moduleName}</dd><dt>경로</dt><dd className="mono-2">{logs.resolvedPath}</dd><dt>파일 수</dt><dd>{logs.summary.file_count}개 · 목업</dd></dl><p className="caption">{logs.pathSource === 'electron' ? '폴더 경로만 실제 선택 · 파일/권한 미확인' : '경로·접근 상태는 목업'} · 선택 날짜에 시작한 공정 기준</p></Card>
       <Card role="region" aria-labelledby="confirmation-profile-title" className="confirmation-panel"><div className="confirmation-panel-heading"><h2 id="confirmation-profile-title" className="title-3">2 읽는 방법</h2><Button variant="outline" size="sm" disabled={state.submitting} onClick={() => edit(2)} aria-label="읽는 방법 바꾸기"><PencilIcon aria-hidden="true" />바꾸기</Button></div><strong>{profile.name} v{profile.version}</strong><ul className="confirmation-read-rates">{preview.rows.map(row => <li key={row.kind}><span>{row.kind}</span><span>{row.sampledLines ? `${(row.readLines / row.sampledLines * 100).toFixed(1).replace(/\.0$/, '')}%` : '미검사'} · {row.readLines}/{row.sampledLines}</span></li>)}</ul><p className="caption">앞 200줄 목업 검사 · {alarm.include ? 'Alarm 포함' : 'Alarm 제외'}</p><p className="caption confirmation-path">알람 경로: {alarm.folder || '없음'}</p></Card>
@@ -45,8 +46,8 @@ export function ConfirmationScreen({ selection, adapter, onEdit }: { selection: 
     </ul></Card>
     <div className="confirmation-remember"><label className="sl-check"><input type="checkbox" checked={state.remember} disabled={state.submitting} onChange={event => model.setRemember(event.target.checked)} />이 설정을 {moduleName} 기본으로 기억하기 · 목업 옵션</label><p className="caption">옵션을 요청 예시에 포함해요. 실제 설정 저장·다음 분석 자동 복원은 수행하지 않아요.</p></div>
     {invalid && <Alert variant="destructive"><AlertTitle>설정 확인 필요</AlertTitle><AlertDescription>{invalid}</AlertDescription></Alert>}
-    {state.error && <Alert variant="destructive"><AlertTitle>목업 요청 준비 실패</AlertTitle><AlertDescription>{state.error}<Button variant="secondary" onClick={() => void model.start()}>목업 요청 다시 확인</Button></AlertDescription></Alert>}
+    {state.error && <Alert variant="destructive"><AlertTitle>목업 요청 준비 실패</AlertTitle><AlertDescription>{state.error}<Button variant="secondary" onClick={() => void start()}>목업 요청 다시 확인</Button></AlertDescription></Alert>}
     {state.receipt && <Card role="region" aria-label="목업 분석 요청 확인" className="confirmation-panel confirmation-receipt"><h2 className="title-3">목업 요청 예시를 준비했어요</h2><p>{formatDate(state.receipt.request.selection.reading.logs.date)} · {moduleName} · {state.receipt.request.selection.reading.profile.name} v{state.receipt.request.selection.reading.profile.version}</p><p>{state.receipt.request.selection.explicitErrorsOnly ? '모든 범위 비교 안 함' : `${compared}개 범위 정상 기준 비교`} · {state.receipt.request.rememberDefaults ? '기본 기억 옵션 포함' : '기본 기억 옵션 미포함'} · AI 요청 안 함</p><p className="caption">실제 분석 작업은 만들지 않았어요. 8번 진행 화면·진행률·취소는 다음 작업에서 연결해요.</p><Button variant="outline" onClick={() => model.resetReceipt()}>요청 예시 다시 준비하기</Button></Card>}
-    <footer className="selection-footer profile-footer confirmation-footer"><span className="confirmation-footer-rule" aria-hidden="true" /><Button variant="secondary" size="lg" disabled={state.submitting} onClick={() => edit(3)}>이전 · 비교 기준</Button><p id="confirmation-start-reason" className="caption" role="status">{blocked || '실제 분석 실행 없이 목업 요청 예시만 확인할 수 있어요.'}</p><Button size="lg" disabled={Boolean(blocked)} aria-describedby="confirmation-start-reason" onClick={() => void model.start()}>{state.submitting ? '목업 요청 준비 중…' : '분석 시작 · 목업'}</Button></footer>
+    <footer className="selection-footer profile-footer confirmation-footer"><span className="confirmation-footer-rule" aria-hidden="true" /><Button variant="secondary" size="lg" disabled={state.submitting} onClick={() => edit(3)}>이전 · 비교 기준</Button><p id="confirmation-start-reason" className="caption" role="status">{blocked || '실제 분석 실행 없이 목업 진행 화면을 열어요.'}</p><Button size="lg" disabled={Boolean(blocked)} aria-describedby="confirmation-start-reason" onClick={() => void start()}>{state.submitting ? '목업 요청 준비 중…' : '분석 시작 · 목업'}</Button></footer>
   </main>
 }
