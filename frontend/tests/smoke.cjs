@@ -312,15 +312,57 @@ async function confirmationFlow(page, label) {
   await page.getByRole('button', { name: '라이트 테마로 전환', exact: true }).click()
   await start.click(); await expect(start).toBeDisabled()
   await expect(page.getByRole('button', { name: '로그 선택 바꾸기', exact: true })).toBeDisabled()
-  const receipt = page.getByRole('region', { name: '목업 분석 요청 확인', exact: true })
-  await expect(receipt).toContainText('기본 기억 옵션 포함'); await expect(receipt).toContainText('실제 분석 작업은 만들지 않았어요.')
-  await expect(start).toBeDisabled(); await page.getByRole('button', { name: '요청 예시 다시 준비하기', exact: true }).click(); await expect(start).toBeEnabled()
+  await progressFlow(page, label)
   await page.getByRole('button', { name: '로그 선택 바꾸기', exact: true }).click()
   await page.getByRole('button', { name: '2026/10/15 로그 있음', exact: true }).click()
   await next(page).click(); await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click(); await page.getByRole('button', { name: '다음 · 확인', exact: true }).click()
-  await expect(page.getByRole('region', { name: '1 로그 선택', exact: true })).toContainText('2026/10/15'); await expect(remember).not.toBeChecked(); await expect(receipt).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '1 로그 선택', exact: true })).toContainText('2026/10/15'); await expect(remember).not.toBeChecked(); await expect(page.locator('.progress-main')).toHaveCount(0)
   await page.getByRole('button', { name: '로그 선택 바꾸기', exact: true }).click()
   ok(`${label}: confirmation edit links, updated summaries and resets, unknown metrics, remember option, duplicate prevention, mock receipt, keyboard and themes`)
+}
+async function progressFlow(page, label) {
+  const main = page.locator('.progress-main')
+  const result = page.getByRole('button', { name: '결과 연결 확인 · 목업', exact: true })
+  await expect(page.getByRole('heading', { name: '새 분석 · 분석 진행', exact: true })).toBeFocused()
+  await expect(main.getByRole('note')).toContainText('파일을 읽거나 분석하지 않아요')
+  await expect(result).toBeDisabled()
+  await expect(main.locator('.selection-steps .is-complete')).toHaveCount(4)
+  await expect(main.getByRole('button', { name: '설정 확인으로 돌아가기', exact: true })).toBeDisabled()
+  await page.evaluate(() => scrollTo(0, 0))
+  const geometry = await main.evaluate(node => ({ width: node.getBoundingClientRect().width, steps: node.querySelector('.selection-steps').getBoundingClientRect().width, overflow: document.documentElement.scrollWidth > innerWidth }))
+  expect(geometry).toEqual({ width: 1108, steps: 1060, overflow: false })
+  const assets = await page.evaluate(() => ['.design-header-line', '.design-theme', '.progress-main .design-step', '.progress-stage-icon'].map(selector => { const el = document.querySelector(selector); const style = getComputedStyle(el, selector.includes('step') || selector.includes('icon') ? '::before' : null); const rect = el.getBoundingClientRect(); return { width: rect.width, height: rect.height, mask: style.maskImage, size: style.maskSize } }))
+  expect(assets.map(a => [a.width, a.height])).toEqual([[1440, 1], [36, 36], [26, 26], [26, 26]])
+  expect(assets.every(a => a.mask.startsWith('url('))).toBe(true)
+  await expect(page.locator('.progress-panel')).toHaveCSS('box-shadow', 'none')
+  await page.screenshot({ path: resolve(output, `${label}-progress.png`), fullPage: true })
+  await page.getByRole('button', { name: '다크 테마로 전환', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.screenshot({ path: resolve(output, `${label}-progress-dark.png`), fullPage: true })
+  await page.getByRole('button', { name: '라이트 테마로 전환', exact: true }).click()
+  const cancel = page.getByRole('button', { name: '분석 취소', exact: true })
+  await cancel.click()
+  let dialog = page.getByRole('dialog', { name: '목업 분석 진행 취소', exact: true })
+  await expect(dialog).toHaveCSS('box-shadow', 'none'); await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); await expect(cancel).toBeFocused()
+  await cancel.click(); await page.getByRole('button', { name: '취소 확인', exact: true }).click()
+  await expect(main).toContainText('목업 진행을 취소했어요'); await expect(result).toBeDisabled()
+  const scenario = page.getByLabel('다음 실행 시나리오 · 화면 테스트 전용', { exact: true })
+  await scenario.selectOption('success'); await page.getByRole('button', { name: '목업 다시 실행', exact: true }).click()
+  await expect(result).toBeEnabled({ timeout: 15000 }); await result.click()
+  await expect(page.getByRole('region', { name: '결과 화면 전달값', exact: true })).toContainText('결과 본문은 후속 화면')
+  await expect(main.locator('.progress-stage').last()).toContainText('건너뜀')
+  await scenario.selectOption('partial'); await page.getByRole('button', { name: '목업 다시 실행', exact: true }).click()
+  await expect(page.getByRole('region', { name: '결과 화면 전달값', exact: true })).toHaveCount(0)
+  const partial = page.getByRole('button', { name: '이대로 결과 연결 확인 · 목업', exact: true })
+  await expect(partial).toBeEnabled({ timeout: 10000 }); await partial.click()
+  await expect(main.getByRole('alert')).toContainText('예시 파일:')
+  await expect(page.getByRole('region', { name: '결과 화면 전달값', exact: true })).toContainText('일부 실패')
+  await scenario.selectOption('failure'); await page.getByRole('button', { name: '목업 다시 실행', exact: true }).click()
+  await expect(main.getByRole('alert')).toContainText('분석 실패 · 목업', { timeout: 10000 }); await expect(result).toBeDisabled()
+  await page.getByRole('button', { name: '② 읽는 방법으로', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '새 분석 · 읽는 방법', exact: true })).toBeFocused()
+  await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click(); await page.getByRole('button', { name: '다음 · 확인', exact: true }).click()
+  ok(`${label}: progress navigation/geometry/assets, cancellation confirmation/keyboard, success/skip, partial/failure, result handoff and settings return`)
 }
 async function desktop(executablePath) {
   const profile = mkdtempSync(join(tmpdir(), 'sherlog-smoke-'))
@@ -491,8 +533,21 @@ async function browser() {
       await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click(); await page.getByRole('button', { name: '다음 · 확인', exact: true }).click()
       await page.getByRole('button', { name: '분석 시작 · 목업', exact: true }).click()
       await expect(page.getByRole('alert')).toContainText('목업 요청 준비 실패'); await expect(page.getByRole('region', { name: '목업 분석 요청 확인' })).toHaveCount(0)
-      if (scenario === 'confirmation-failure') { await page.getByRole('button', { name: '목업 요청 다시 확인', exact: true }).click(); await expect(page.getByRole('region', { name: '목업 분석 요청 확인' })).toBeVisible() }
+      if (scenario === 'confirmation-failure') { await page.getByRole('button', { name: '목업 요청 다시 확인', exact: true }).click(); await expect(page.locator('.progress-main')).toBeVisible() }
       ok(`browser: injected ${scenario} and validated receipt handling`)
+    }
+    for (const scenario of ['progress-start-failure', 'progress-read-failure', 'progress-cancel-failure', 'progress-mismatch']) {
+      await page.goto(`http://127.0.0.1:5199/harness.html?scenario=${scenario}`)
+      await page.getByRole('button', { name: '목업 폴더 등록', exact: true }).click(); await chooseDate(page); await next(page).click()
+      await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click(); await page.getByRole('button', { name: '다음 · 확인', exact: true }).click()
+      await page.getByRole('button', { name: '분석 시작 · 목업', exact: true }).click()
+      if (scenario === 'progress-cancel-failure') { await page.getByRole('button', { name: '분석 취소', exact: true }).click(); await page.getByRole('button', { name: '취소 확인', exact: true }).click() }
+      const main = page.locator('.progress-main'); await expect(main.getByRole('alert')).toContainText('목업 요청 확인 필요')
+      if (scenario === 'progress-start-failure') { await page.getByRole('button', { name: '목업 시작 재시도', exact: true }).click(); await expect(main.getByRole('button', { name: '분석 취소', exact: true })).toBeEnabled() }
+      else if (scenario === 'progress-read-failure') { await page.getByRole('button', { name: '상태 다시 확인', exact: true }).click(); await expect(main.getByRole('alert')).toHaveCount(0) }
+      else if (scenario === 'progress-cancel-failure') { await page.getByRole('button', { name: '분석 취소', exact: true }).click(); await page.getByRole('button', { name: '취소 확인', exact: true }).click(); await expect(main).toContainText('목업 진행을 취소했어요') }
+      else { await expect(main.getByRole('button', { name: '결과 연결 확인 · 목업', exact: true })).toBeDisabled(); await expect(main.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0') }
+      ok(`browser: injected ${scenario}, preserved state and recovery/result gating`)
     }
     expect(errors).toEqual([])
   } finally { await browser?.close(); web.kill(); harness?.kill() }

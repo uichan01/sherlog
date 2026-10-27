@@ -7,6 +7,7 @@ import { createMockBaselineAdapter } from '../src/renderer/src/baseline-selectio
 import { createMockReviewAdapter } from '../src/renderer/src/profile-review/mockAdapter.ts'
 import { createMockCreationAdapter } from '../src/renderer/src/baseline-create/mockAdapter.ts'
 import { createMockConfirmationAdapter } from '../src/renderer/src/analysis-confirmation/mockAdapter.ts'
+import { createMockProgressAdapter } from '../src/renderer/src/analysis-progress/mockAdapter.ts'
 import '../../docs/design/tokens.css'
 import '../../docs/design/components.css'
 import '../src/renderer/src/style.css'
@@ -43,4 +44,12 @@ if (scenario === 'creation-save-failure') { const original = creationAdapter.sav
 const confirmationAdapter = createMockConfirmationAdapter()
 if (scenario === 'confirmation-failure') { const original = confirmationAdapter.previewStart; confirmationAdapter.previewStart = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return original(...args) } }
 if (scenario === 'confirmation-mismatch') { const original = confirmationAdapter.previewStart; confirmationAdapter.previewStart = async (...args) => ({ ...await original(...args), requestKey: 'mismatched-test-only' }) }
-createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} baselineAdapter={baselineAdapter} reviewAdapter={reviewAdapter} creationAdapter={creationAdapter} confirmationAdapter={confirmationAdapter} />)
+const progressAdapter = createMockProgressAdapter({ stageMs: 1000 })
+for (const method of ['start', 'read', 'cancel'] as const) {
+  if (scenario === `progress-${method}-failure`) {
+    if (method === 'start') { const original = progressAdapter.start; progressAdapter.start = async (...args) => { if (!failed) { failed = true; throw Error('test-only') }; return original(...args) } }
+    else { const original = progressAdapter[method]; progressAdapter[method] = async (...args) => { if (!failed) { failed = true; throw Error('test-only') }; return original(...args) } }
+  }
+}
+if (scenario === 'progress-mismatch') { const original = progressAdapter.read; progressAdapter.read = async (...args) => ({ ...await original(...args), runId: 'mock-wrong' }) }
+createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} baselineAdapter={baselineAdapter} reviewAdapter={reviewAdapter} creationAdapter={creationAdapter} confirmationAdapter={confirmationAdapter} progressAdapter={progressAdapter} />)
