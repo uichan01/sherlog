@@ -1,4 +1,4 @@
-"""A lifespan-owned injection seam for the later Repository/worker runtime."""
+"""Own the result DB for the app lifespan; Repository work uses its writer."""
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import AsyncContextManager, Callable, Protocol
@@ -6,6 +6,8 @@ from typing import AsyncContextManager, Callable, Protocol
 from fastapi import Request
 
 from api.errors import ApiError
+from api.config import LocalConfig
+from storage import Database, DatabaseSettings, StorageError
 
 
 class Runtime(Protocol):
@@ -21,13 +23,19 @@ class PlatformRuntime:
 
 
 @asynccontextmanager
-async def open_runtime():
-    # No DB, parser or worker is opened by the HTTP foundation itself.
-    runtime = PlatformRuntime(ready=True)
-    try:
-        yield runtime
-    finally:
-        runtime.ready = False
+async def open_runtime(config: LocalConfig):
+    if config.result_directory is None:
+        raise StorageError('DB_PATH_NOT_LOCAL')
+    with Database(DatabaseSettings(config.result_directory, config.sqlite_synchronous)) as database:
+        yield DatabaseRuntime(database)
+
+
+@dataclass
+class DatabaseRuntime:
+    database: Database
+
+    def is_ready(self) -> bool:
+        return self.database.is_ready()
 
 
 RuntimeFactory = Callable[[], AsyncContextManager[Runtime]]

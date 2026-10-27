@@ -11,15 +11,17 @@ from api.config import LocalConfig
 from api.errors import ApiError, handle_api_error, handle_http_error, handle_validation_error
 from api.models import ErrorDetail, ErrorResponse, Health
 from api.runtime import Runtime, RuntimeFactory, get_runtime, open_runtime
+from storage import StorageError
 
 SESSION_HEADER = APIKeyHeader(name='X-Sherlog-Session', scheme_name='LocalSession', auto_error=False)
 
 
-def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory = open_runtime) -> FastAPI:
+def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         try:
-            async with runtime_factory() as runtime:
+            factory = runtime_factory or (lambda: open_runtime(config))
+            async with factory() as runtime:
                 app.state.runtime = runtime
                 yield
         finally:
@@ -35,6 +37,9 @@ def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory = open_ru
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(HTTPException, handle_http_error)
+    async def handle_storage_error(request: Request, error: StorageError):
+        return await handle_api_error(request, ApiError(error.status_code, error.code, error.message, retryable=error.retryable))
+    app.add_exception_handler(StorageError, handle_storage_error)
     router = APIRouter(prefix='/api')
 
     @router.get('/health', operation_id='getHealth', response_model=Health,

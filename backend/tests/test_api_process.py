@@ -7,6 +7,8 @@ import secrets
 import subprocess
 import sys
 import threading
+import sqlite3
+from contextlib import closing
 
 import httpx
 
@@ -22,17 +24,18 @@ def start_process():
     )
 
 
-def test_real_process_binds_loopback_authenticates_and_reports_one_ready_frame():
+def test_real_process_binds_loopback_authenticates_and_reports_one_ready_frame(tmp_path):
     token = secrets.token_urlsafe(32)
     process = start_process()
     lines = queue.Queue()
     reader = threading.Thread(target=lambda: [lines.put(line) for line in process.stdout], daemon=True)
     reader.start()
     try:
-        process.stdin.write(json.dumps({'session': token}) + '\n')
+        process.stdin.write(json.dumps({'session': token, 'result_directory': str(tmp_path)}) + '\n')
         process.stdin.flush()
         ready = json.loads(lines.get(timeout=15))
         assert set(ready) == {'type', 'port'} and ready['type'] == 'ready'
+        assert (tmp_path / 'sherlog.db').exists()
         assert 1 <= ready['port'] <= 65535
         with httpx.Client(base_url=f'http://127.0.0.1:{ready["port"]}', trust_env=False, timeout=5) as client:
             assert client.get('/api/health').status_code == 401
@@ -69,3 +72,21 @@ def test_malformed_bootstrap_exits_without_echoing_input_or_announcing_ready():
         if process.poll() is None:
             process.kill()
             process.wait(timeout=5)
+
+
+def test_incompatible_db_never_announces_ready_and_preserves_existing_file(tmp_path):
+    target = tmp_path / 'sherlog.db'
+    with closing(sqlite3.connect(target)) as connection:
+        connection.execute('CREATE TABLE synthetic_data(value TEXT)')
+        connection.execute('PRAGMA user_version=99')
+        connection.commit()
+    before = target.read_bytes()
+    token = secrets.token_urlsafe(32)
+    process = start_process()
+    try:
+        stdout, stderr = process.communicate(json.dumps({'session': token, 'result_directory': str(tmp_path)}) + '\n', timeout=15)
+        assert process.returncode != 0 and stdout == '' and token not in stderr
+        assert target.read_bytes() == before
+    finally:
+        if process.poll() is None:
+            process.kill(); process.wait(timeout=5)

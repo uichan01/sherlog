@@ -5,3 +5,9 @@
 __pycache__/
 .pytest_cache/
 .venv/
+
+# Local result database and SQLite/ownership sidecars
+sherlog.db
+sherlog.db-wal
+sherlog.db-shm
+sherlog.db.lock
