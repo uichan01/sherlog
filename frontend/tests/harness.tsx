@@ -3,6 +3,7 @@ import App from '../src/renderer/src/App'
 import '../src/renderer/src/shadcn.css'
 import { createMockAdapter } from '../src/renderer/src/log-selection/mockAdapter.ts'
 import { createMockProfileAdapter } from '../src/renderer/src/parsing-profile/mockAdapter.ts'
+import { createMockBaselineAdapter } from '../src/renderer/src/baseline-selection/mockAdapter.ts'
 import '../../docs/design/tokens.css'
 import '../../docs/design/components.css'
 import '../src/renderer/src/style.css'
@@ -21,4 +22,8 @@ const previewProfile = profileAdapter.preview
 if (scenario === 'profile-list-failure') profileAdapter.listProfiles = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return listProfiles(...args) }
 if (scenario === 'profile-preview-failure') profileAdapter.preview = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return previewProfile(...args) }
 if (scenario === 'profiles-empty') profileAdapter.listProfiles = async () => ({ profiles: [], alarmFolder: '' })
-createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} />)
+const baselineAdapter = createMockBaselineAdapter()
+const loadBaselines = baselineAdapter.load
+if (scenario === 'baseline-failure') baselineAdapter.load = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return loadBaselines(...args) }
+if (scenario === 'baselines-empty') baselineAdapter.load = async (...args) => ({ ...await loadBaselines(...args), recipes: [], baselines: [] })
+createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} baselineAdapter={baselineAdapter} />)

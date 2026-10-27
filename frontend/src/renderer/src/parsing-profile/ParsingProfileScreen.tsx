@@ -68,6 +68,6 @@ export function ParsingProfileScreen({ logs, adapter, onBack, onNext }: { logs: 
       {notice && <p role="status" className="caption">{notice}</p>}{pickerError && <p role="alert">{pickerError}</p>}
     </Card>
     <footer className="selection-footer profile-footer"><span className="profile-footer-rule" aria-hidden="true"><span /></span><Button variant="secondary" size="lg" onClick={onBack}>이전 · 로그 선택</Button><p id="profile-next-reason" className="caption" role="status">{blocked || `${moduleName} · ${profile?.name} v${profile?.version} 목업 읽기 확인을 마쳤어요.`}</p><Button size="lg" disabled={Boolean(blocked)} aria-describedby="profile-next-reason" onClick={next}>다음 · 비교 기준</Button></footer>
-    {handoff && <Card role="region" className="selection-panel" aria-label="비교 기준 전달 확인"><p role="status">③으로 보낼 선택을 준비했어요 · 목업</p><p>{formatDate(handoff.logs.date)} · {moduleName} · {handoff.profile.name} v{handoff.profile.version} · {handoff.alarm.include ? 'Alarm 포함' : 'Alarm 제외'}</p><p className="caption">③ 비교 기준 화면은 아직 연결되지 않았어요.</p><Button variant="secondary" onClick={() => setHandoff(null)}>읽는 방법 계속 확인</Button></Card>}
+    {!onNext && handoff && <Card role="region" className="selection-panel" aria-label="비교 기준 전달 확인"><p role="status">③으로 보낼 선택을 준비했어요 · 목업</p><p>{formatDate(handoff.logs.date)} · {moduleName} · {handoff.profile.name} v{handoff.profile.version} · {handoff.alarm.include ? 'Alarm 포함' : 'Alarm 제외'}</p><p className="caption">③ 비교 기준 전달값이에요.</p><Button variant="secondary" onClick={() => setHandoff(null)}>읽는 방법 계속 확인</Button></Card>}
   </main>
 }
