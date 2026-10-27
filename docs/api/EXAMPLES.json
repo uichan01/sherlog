@@ -1965,6 +1965,120 @@
           "retryable": false
         }
       }
+    },
+    {
+      "name": "카탈로그 최초 사용은 프로파일 없이 모든 파일 보존",
+      "operation_id": "listCatalogFiles",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "items": [
+          {
+            "source_root": "Module1",
+            "source_file": "20261006/notes.txt",
+            "date": "20261006",
+            "hour": null,
+            "log_type": null,
+            "is_process_file": false,
+            "size": 12,
+            "mtime": 1700000000.0
+          }
+        ],
+        "total_files": 1,
+        "page": {
+          "next_cursor": null,
+          "previous_cursor": null,
+          "provisional": false
+        }
+      }
+    },
+    {
+      "name": "여러 날짜 자리는 자동 확정하지 않음",
+      "operation_id": "inferPathTemplate",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "state": "ambiguous",
+        "candidates": [
+          "D:\\SHERLOG_DEMO\\{날짜}\\EQLog\\20261006\\PM1",
+          "D:\\SHERLOG_DEMO\\20261006\\EQLog\\{날짜}\\PM1"
+        ]
+      }
+    },
+    {
+      "name": "카탈로그 오류 INVALID_CURSOR",
+      "operation_id": "listCatalogFiles",
+      "part": "response",
+      "status": "400",
+      "body": {
+        "error": {
+          "code": "INVALID_CURSOR",
+          "message": "조회 조건 또는 연결 상태를 확인하세요.",
+          "request_id": "synthetic-catalog-request",
+          "details": [],
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "카탈로그 오류 CURSOR_STALE",
+      "operation_id": "listCatalogFiles",
+      "part": "response",
+      "status": "409",
+      "body": {
+        "error": {
+          "code": "CURSOR_STALE",
+          "message": "조회 조건 또는 연결 상태를 확인하세요.",
+          "request_id": "synthetic-catalog-request",
+          "details": [],
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "카탈로그 오류 ROOT_NOT_FOUND",
+      "operation_id": "listCatalogFiles",
+      "part": "response",
+      "status": "404",
+      "body": {
+        "error": {
+          "code": "ROOT_NOT_FOUND",
+          "message": "조회 조건 또는 연결 상태를 확인하세요.",
+          "request_id": "synthetic-catalog-request",
+          "details": [],
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "카탈로그 오류 QUERY_BUDGET_EXCEEDED",
+      "operation_id": "listCatalogFiles",
+      "part": "response",
+      "status": "503",
+      "body": {
+        "error": {
+          "code": "QUERY_BUDGET_EXCEEDED",
+          "message": "조회 조건 또는 연결 상태를 확인하세요.",
+          "request_id": "synthetic-catalog-request",
+          "details": [],
+          "retryable": true
+        }
+      }
+    },
+    {
+      "name": "카탈로그 오류 REQUEST_CANCELLED",
+      "operation_id": "listCatalogFiles",
+      "part": "response",
+      "status": "503",
+      "body": {
+        "error": {
+          "code": "REQUEST_CANCELLED",
+          "message": "조회 조건 또는 연결 상태를 확인하세요.",
+          "request_id": "synthetic-catalog-request",
+          "details": [],
+          "retryable": false
+        }
+      }
     }
   ],
   "invalid": [
@@ -2958,6 +3072,67 @@
         "result_directory": "D:\\SHERLOG_DEMO\\Results",
         "retention_count": 20,
         "remember_last_selection": true
+      }
+    },
+    {
+      "name": "카탈로그 접근 상태는 캐시 상태를 만들지 않음",
+      "schema": "AccessCheck",
+      "kind": "schema",
+      "body": {
+        "pm": "Module1",
+        "state": "cached",
+        "checked_at": "2026-10-27T00:00:00Z",
+        "message": null
+      }
+    },
+    {
+      "name": "날짜 자리 후보는 최대 20개",
+      "schema": "PathTemplateResult",
+      "kind": "schema",
+      "body": {
+        "state": "ambiguous",
+        "candidates": [
+          "D:/SHERLOG_DEMO/{날짜}/0",
+          "D:/SHERLOG_DEMO/{날짜}/1",
+          "D:/SHERLOG_DEMO/{날짜}/2",
+          "D:/SHERLOG_DEMO/{날짜}/3",
+          "D:/SHERLOG_DEMO/{날짜}/4",
+          "D:/SHERLOG_DEMO/{날짜}/5",
+          "D:/SHERLOG_DEMO/{날짜}/6",
+          "D:/SHERLOG_DEMO/{날짜}/7",
+          "D:/SHERLOG_DEMO/{날짜}/8",
+          "D:/SHERLOG_DEMO/{날짜}/9",
+          "D:/SHERLOG_DEMO/{날짜}/10",
+          "D:/SHERLOG_DEMO/{날짜}/11",
+          "D:/SHERLOG_DEMO/{날짜}/12",
+          "D:/SHERLOG_DEMO/{날짜}/13",
+          "D:/SHERLOG_DEMO/{날짜}/14",
+          "D:/SHERLOG_DEMO/{날짜}/15",
+          "D:/SHERLOG_DEMO/{날짜}/16",
+          "D:/SHERLOG_DEMO/{날짜}/17",
+          "D:/SHERLOG_DEMO/{날짜}/18",
+          "D:/SHERLOG_DEMO/{날짜}/19",
+          "D:/SHERLOG_DEMO/{날짜}/20"
+        ]
+      }
+    },
+    {
+      "name": "페이지 잠정 여부는 boolean",
+      "schema": "PageInfo",
+      "kind": "schema",
+      "body": {
+        "next_cursor": null,
+        "previous_cursor": null,
+        "provisional": "false"
+      }
+    },
+    {
+      "name": "경로 추론도 실제 달력 날짜 검사",
+      "schema": "PathTemplateRequest",
+      "kind": "semantic",
+      "body": {
+        "selected_path": "D:\\SHERLOG_DEMO\\20260229",
+        "target_date": "20260229"
       }
     }
   ]

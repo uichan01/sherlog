@@ -1,12 +1,12 @@
 # SHERLOG API 설계
 
-> 2026-10-27 · v0.1.0 · health·설정 API 구현, 나머지는 설계 계약 · 작업: S15P31B107-54 / -25 / -66 / -67
+> 2026-10-27 · v0.1.0 · health·설정·카탈로그 API 구현, 나머지는 설계 계약 · 작업: S15P31B107-54 / -25 / -66 / -67 / -68
 
 ## 1. 목적과 적용 범위
 
 FE가 분석할 로그를 고르고, BE가 DATA·실행 복원·정상 비교·AI를 호출하며, 결과에서 원문까지 추적하기 위한 계약이다. 전체 경로·필드 정의는 [상세 목록](ENDPOINTS.md)과 [OpenAPI JSON](API_CONTRACT.json)에 있다. 사용자의 실제 로그나 운영 DB에 적용한 API가 아니다.
 
-S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66에서 기본 runtime의 DB 생성/버전·스키마·FK·WAL 준비를 health=ok에 연결했다. 분석 엔진 준비나 중단 job/AI 상태 복구를 보장하지 않는다. S15P31B107-67은 getSettings/replaceSettings와 strong ETag·원자적 설정 파일 교체·기본 참조 검증을 구현했다. [설정 API](../SETTINGS_API.md)에 최초 기본값·거부 조건·작업 snapshot 사용법을 기록했다. 나머지 37개 operationId는 planned이고 실제로 등록하지 않아 공통 404를 반환한다. 실행·인증·오류 검증은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다. 실행 OpenAPI는 세션으로 보호된 /api/openapi.json이며 전체 설계 계약과 구분한다.
+S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66에서 기본 runtime의 DB 생성/버전·스키마·FK·WAL 준비를 health=ok에 연결했다. 분석 엔진 준비나 중단 job/AI 상태 복구를 보장하지 않는다. S15P31B107-67은 getSettings/replaceSettings와 strong ETag·원자적 설정 파일 교체·기본 참조 검증을 구현했다. [설정 API](../SETTINGS_API.md)에 최초 기본값·거부 조건·작업 snapshot 사용법을 기록했다. -68은 경로 확인·날짜 자리 추론·날짜/파일 메타데이터 조회와 snapshot 커서·취소 가능한 분리 작업자를 구현했다. [카탈로그 API](../CATALOG_API.md)에 접근 오류·시간/캐시 한도·미분류·실행/FE 전달 규칙을 기록했다. 나머지 33개 operationId는 planned이고 실제로 등록하지 않아 공통 404를 반환한다. 실행·인증·오류 검증은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다. 실행 OpenAPI는 세션으로 보호된 /api/openapi.json이며 전체 설계 계약과 구분한다.
 
 기능은 [요구사항 v0.2](../requirements/REQUIREMENTS_SPEC.md), 역할은 [프로젝트 명세](../PROJECT_SPEC.md), 데이터는 [테이블 정의서](../architecture/TABLE_DEFINITIONS.md)와 [조회 규칙](../architecture/QUERY_RULES.md)을 참조했다. 새로운 기능이나 테이블을 추가하는 문서가 아니다. API에 반환할 파생값과 저장할 값을 구분한다.
 
@@ -184,6 +184,7 @@ P1 모듈 비교는 2~6개의 `(job_id,recipe,process_type)` 공정군이다. �
 | 500 | SETTINGS_INVALID, SETTINGS_UNAVAILABLE, SETTINGS_WRITE_FAILED | 깨진 설정/읽기/저장 실패. 자동 초기화하지 않고 교체 전 실패는 이전 파일·ETag 보존 |
 | 503 / 504 | BUSY, QUERY_BUDGET_EXCEEDED, AI_UNAVAILABLE / AI_TIMEOUT | 일시 장애/조회 예산 초과. 범위 축소 또는 서버가 retryable로 재시도 가능 여부 표시 |
 | 503 | NOT_READY | lifespan 미시작 또는 주입한 runtime이 준비되지 않음 |
+| 404 / 503 | ROOT_NOT_FOUND / ROOT_UNAVAILABLE, REQUEST_CANCELLED | 카탈로그 기준 폴더 없음 / 경로 조회 실패 또는 연결 취소. 빈 성공 목록으로 대체하지 않음 |
 
 ErrorResponse는 오류 종류마다 다른 형태를 만들지 않는다. details는 `{field,reason}` 배열이다. 기존 리소스 안내는 field=`job_id` 또는 `analysis_id`, reason에 ID를 넣는다. 실패 응답 예시는 [EXAMPLES.json](EXAMPLES.json)을 따른다. 404/403/409는 선택 프로파일/기준 등 중첩 참조를 확인하는 API에도 적용된다.
 
@@ -229,7 +230,9 @@ result_directory는 DB를 열기 전 기동 JSON에서 처음 지정한다. PUT 
 
 ## 11. 문서 검증 결과
 
-2026-10-27 S15P31B107-67에서 설정 GET/PUT·strong ETag·원자적 파일 교체·중첩 DTO·기본 참조·동시 편집·저장 오류의 이전 값 보존·활성 작업 snapshot 보존을 검증했다. Windows Python 3.12.14 / SQLite 3.53.1에서 전체 backend **373개**(설정 65개·기존 HTTP/실제 프로세스 33개 포함), 계약 회귀 **8개**, 성공/DTO **45개**·거부 **33개**·본문 **2개** 예시와 조회 경계 검사를 통과했다. 설정 저장의 디스크 부족/권한 오류는 fsync/replace 오류 주입이다. 기존 Starlette httpx TestClient deprecation warning 1건이 있으며 테스트 실패는 없다. 실제 화면 bridge·분석 접수·보관 정리는 후속 범위다.
+2026-10-27 S15P31B107-68에서 경로 확인·추론·날짜/파일 조회·프로파일 미지정/초안 분류·양방향 커서·metadata snapshot 변경/만료/퇴출·동시 설정 변경·취소/작업자 정리를 검증했다. Windows Python 3.12.14 / SQLite 3.53.1에서 전체 backend **421개**(카탈로그 API/수명 48개 포함), 계약 회귀 **9개**, 성공/DTO **52개**·거부 **37개**·본문 **2개** 예시와 조회 경계 검사를 통과했다. 실제 loopback 설정→파일 조회도 포함한다. 권한/부분 열거 오류는 주입하고 느린 공유 경로는 대기하는 실제 자식으로 모사했다. 실제 SMB 장애·배포 PC 성능 검증은 남아 있다. 기존 Starlette httpx TestClient deprecation warning 1건이 있으며 테스트 실패는 없다.
+
+2026-10-27 S15P31B107-67에서 설정 GET/PUT·strong ETag·원자적 파일 교체·중첩 DTO·기본 참조·동시 편집·저장 오류의 이전 값 보존·활성 작업 snapshot 보존을 검증했다. 당시 전체 backend 373개(설정 65개·기존 HTTP/프로세스 33개 포함), 계약 회귀 8개가 통과했다. 실제 화면 bridge·분석 접수·보관 정리는 후속 범위다.
 
 2026-10-27 S15P31B107-66에서 DB 수명주기·FK/WAL·단일 writer·원자적 갱신·소유 잠금·강제 종료 후 커밋 WAL 복구와 health의 DB 준비를 검증했다. 당시 전체 backend 307개(저장소 44개·HTTP/프로세스 32개 포함), 계약 회귀 7개가 통과했다. 기능별 Repository·중단 job/AI 상태 복구·Electron 통합은 후속 범위다.
 

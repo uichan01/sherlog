@@ -44,23 +44,23 @@ GET의 단일 strong ETag를 If-Match로 받아 전체 설정을 원자적으로
 
 `POST /api/modules/check`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
 
-현재 OS 권한으로 검사. 설정을 변경하지 않는다. 원격 자격증명을 API로 받지 않는다.
+현재 등록 PM/별칭의 날짜 자리 앞 기준 폴더를 OS 권한으로 매번 검사한다. available/denied/missing/error를 반환하며 설정을 변경하거나 다른 날짜/파일의 접근 성공을 보장하지 않는다. 제한 시간 초과는 503, 조회 중 설정 변경은 409. 원격 자격증명을 API로 받지 않는다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
 | query | `pm` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
 
-성공: `200` AccessCheck. 오류: `401`, `403`, `422`, `500`, `503`, `404`.
+성공: `200` AccessCheck. 오류: `401`, `403`, `422`, `500`, `503`, `404`, `409`.
 
 ## `inferPathTemplate` — 선택 경로의 날짜 자리 확인
 
 `POST /api/modules/path-template`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
 
-최초 pm은 미등록 이름도 허용. 선택 경로에서 target_date 후보를 찾는다. ambiguous이면 자동 저장하지 않고 선택을 요구한다.
+최초 pm은 미등록 이름도 허용. 실제 선택 경로의 target_date 위치마다 {날짜} 후보를 만든다. matched/ambiguous/not_found이며 자동 저장하지 않는다. 모호하면 사용자가 선택한다. 목업/상대/잘못된 달력 날짜·20개 초과 후보를 거부하고 경로가 없거나 접근 불가하면 오류로 알린다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -68,15 +68,15 @@ GET의 단일 strong ETag를 If-Match로 받아 전체 설정을 원자적으로
 
 요청 JSON: `PathTemplateRequest` (아래 DTO 필드표 참조).
 
-성공: `200` PathTemplateResult. 오류: `401`, `403`, `422`, `500`, `409`, `404`.
+성공: `200` PathTemplateResult. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
 
 ## `listLogDates` — 로그가 있는 날짜 조회
 
 `GET /api/modules/dates`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-01 · 요구사항: FR-02
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-01 · 요구사항: FR-02
 
-DATA list_dates. 디렉터리/이름만 조회. 월 범위 밖 날짜 제외. 분석 이력 표시만 DB 조인. 실패는 빈 배열로 숨기지 않는다.
+DATA list_dates로 이름만 조회하고 실제 달력 날짜·월을 검사한다. 완료 full 작업 존재 여부만 DB에서 합친다. 실패는 빈 배열로 숨기지 않는다. 세션·경로·PM·월·limit에 묶인 양방향 커서이며 설정/열거 결과 변경·120초 만료/캐시 퇴출은 409 CURSOR_STALE. 잘못된/변조/다른 필터 커서는 400.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -91,9 +91,9 @@ DATA list_dates. 디렉터리/이름만 조회. 월 범위 밖 날짜 제외. �
 
 `GET /api/modules/files`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-02 · 요구사항: FR-02, FR-04
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-02 · 요구사항: FR-02, FR-04
 
-파일 내용 없이 메타데이터만 조회. 프로파일이 있으면 DATA list_files로 종류를 분류한다. 없으면 같은 날짜 경로의 파일을 메타데이터로 열거하고 log_type=null, is_process_file=false로 반환한다. 첫 사용에서 파일 수만으로 SC-02로 진행할 수 있다. 프로파일을 준 경우 draft/validated도 허용하되 작업에는 approved만 허용. total_files는 같은 열거 결과의 전체 건수이며 이후 페이지를 전부 전송하지 않아도 첫 화면 파일 수를 제공한다.
+파일 내용 없이 메타데이터만 조회. 프로파일이 있으면 DATA list_files로 종류를 분류한다. 없으면 같은 날짜 경로의 파일을 메타데이터로 열거하고 log_type=null, is_process_file=false로 반환한다. 첫 사용에서 파일 수만으로 SC-02로 진행할 수 있다. 프로파일을 준 경우 draft/validated도 허용하되 작업에는 approved만 허용. total_files는 같은 열거 결과의 전체 건수이며 이후 페이지를 전부 전송하지 않아도 첫 화면 파일 수를 제공한다. DATA list_files는 profile=None도 지원하며 알 수 없는 파일을 보존한다. 같은 세션·경로·PM·날짜·profile_version·limit의 커서만 허용한다. 다음 페이지마다 메타데이터와 프로파일·설정을 재확인하고 변경·만료/캐시 퇴출은 409 CURSOR_STALE. 기본 100/최대 500, 전체 건수는 같은 열거 snapshot에서 계산한다. 분리 작업자는 최대 2개·실행 5초이며 초과/취소는 오류 처리하고 늦은 결과를 캐시에 넣지 않는다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |

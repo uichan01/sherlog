@@ -1,0 +1,110 @@
+"""Isolated, metadata-only filesystem work. Never opens log content or a DB."""
+import json
+from pathlib import Path
+import re
+import stat
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from parsing import catalog
+from parsing.profile import ParsingProfile
+
+MAX_BYTES = 8 * 1024 * 1024
+
+
+def identity(path):
+    value = path.stat()
+    return [str(path.resolve()), value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns]
+
+
+def contained(path, base):
+    if not path.resolve().is_relative_to(base.resolve()):
+        raise PermissionError('Path escapes registered root.')
+
+
+def dispatch(data):
+    operation = data['operation']
+    if operation == 'infer':
+        selected = data['selected_path']
+        path = Path(selected)
+        if not (stat.S_ISDIR(path.stat().st_mode) or stat.S_ISREG(path.stat().st_mode)):
+            raise ValueError('Unsupported selected path.')
+        candidates = [selected[:m.start()] + '{날짜}' + selected[m.end():]
+                      for m in re.finditer(re.escape(data['target_date']), selected)]
+        if len(candidates) > 20:
+            raise ValueError('Too many candidates.')
+        return {'state': 'not_found' if not candidates else 'matched' if len(candidates) == 1 else 'ambiguous', 'candidates': candidates}
+    template = data['template']
+    base = catalog.root_dir(template)
+    if not stat.S_ISDIR(base.stat().st_mode):
+        raise FileNotFoundError('Missing root.')
+    before = identity(base)
+    if operation == 'check':
+        # Consume the iterator so even a partial enumeration failure is visible.
+        for _ in base.iterdir():
+            pass
+        if before != identity(base):
+            return {'changed': True}
+        return {}
+    if operation == 'dates':
+        dates = catalog.list_dates(template)
+        dates = [date for date in dates if date.startswith(data['month'])]
+        identities = []
+        for date in dates:
+            path = Path(template.replace('{날짜}', date))
+            contained(path, base)
+            identities.append(identity(path))
+        result = {'items': dates, 'identity': identities}
+    elif operation == 'files':
+        profile = None if data['profile'] is None else ParsingProfile.model_validate(data['profile'])
+        day = Path(template.replace('{날짜}', data['target_date']))
+        try:
+            contained(day, base)
+            day_before = identity(day)
+        except FileNotFoundError:
+            day_before = None
+        files = catalog.list_files(template, data['target_date'], profile, data['pm'])
+        identities = []
+        for file in files:
+            path = base / file.source_file
+            contained(path, base)
+            info = path.stat()
+            if info.st_size != file.size or info.st_mtime != file.mtime:
+                return {'changed': True}
+            identities.append(identity(path))
+        try:
+            day_after = identity(day)
+        except FileNotFoundError:
+            day_after = None
+        if day_before != day_after:
+            return {'changed': True}
+        result = {'items': [file.model_dump(mode='json') for file in files], 'identity': identities}
+    else:
+        raise ValueError('Unknown operation.')
+    if before != identity(base):
+        return {'changed': True}
+    return result
+
+
+def main():
+    try:
+        data = json.loads(sys.stdin.buffer.read(MAX_BYTES + 1))
+        result = {'data': dispatch(data)}
+        output = json.dumps(result, ensure_ascii=True, allow_nan=False).encode('ascii')
+        if len(output) > MAX_BYTES:
+            output = b'{"error":"budget"}'
+    except PermissionError:
+        output = b'{"error":"denied"}'
+    except (FileNotFoundError, NotADirectoryError):
+        output = b'{"error":"missing"}'
+    except (ValueError, TypeError, KeyError):
+        output = b'{"error":"invalid"}'
+    except OSError:
+        output = b'{"error":"unavailable"}'
+    except Exception:
+        output = b'{"error":"internal"}'
+    sys.stdout.buffer.write(output)
+
+
+if __name__ == '__main__':
+    main()
