@@ -139,6 +139,18 @@ class DataApiContractTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError,'Runtime job Location drift'):
             check_runtime_routes(changed)
 
+    def test_evidence_dtos_and_context_limits_cannot_drift(self):
+        for name in ('EventRecord','EventLink','EventDetail','SourceLine','SourceExcerpt'):
+            changed=copy.deepcopy(self.doc)
+            changed['components']['schemas'][name]['additionalProperties']=True
+            with self.assertRaisesRegex(AssertionError,'Runtime evidence schema drift: '+name):
+                check_runtime_routes(changed)
+        changed=copy.deepcopy(self.doc)
+        query=next(p for p in changed['paths']['/jobs/{job_id}/source']['get']['parameters'] if p['name']=='before')
+        query['schema']['maximum']=16
+        with self.assertRaisesRegex(AssertionError,'Runtime evidence context drift'):
+            check_runtime_routes(changed)
+
 
 if __name__ == '__main__':
     unittest.main()

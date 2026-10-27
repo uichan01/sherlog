@@ -48,7 +48,8 @@ def test_health_and_runtime_schema_match_implemented_contract(config):
                                        '/api/modules/path-template', '/api/modules/dates', '/api/modules/files',
                                        '/api/profiles','/api/profiles/detail','/api/profiles/draft',
                                        '/api/profiles/validate','/api/profiles/approve','/api/profiles/proposals',
-                                       '/api/jobs','/api/jobs/{job_id}','/api/jobs/{job_id}/cancel','/api/jobs/{job_id}/files'}
+                                       '/api/jobs','/api/jobs/{job_id}','/api/jobs/{job_id}/cancel','/api/jobs/{job_id}/files',
+                                       '/api/jobs/{job_id}/event','/api/jobs/{job_id}/source'}
         assert schema['paths']['/api/health']['get']['operationId'] == 'getHealth'
         assert schema['paths']['/api/health']['get']['security'] == [{'LocalSession': []}]
         assert schema['components']['securitySchemes']['LocalSession']['name'] == 'X-Sherlog-Session'

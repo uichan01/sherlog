@@ -13,6 +13,7 @@ from api.catalog_service import CatalogService
 from api.profile_service import ProfileService
 from api.proposal_service import ProposalService
 from api.job_service import JobService
+from api.event_service import EventService
 
 
 class Runtime(Protocol):
@@ -39,9 +40,11 @@ async def open_runtime(config: LocalConfig, *, proposal_provider=None, job_execu
         proposals = ProposalService(profiles,proposal_provider)
         jobs = JobService(database,settings,catalog,job_executor)
         jobs.initialize()
+        events = EventService(database)
         try:
-            yield DatabaseRuntime(database, settings, catalog, profiles, proposals, jobs)
+            yield DatabaseRuntime(database, settings, catalog, profiles, proposals, jobs, events)
         finally:
+            await events.close()
             await jobs.close()
             await proposals.close()
             await profiles.close()
@@ -56,6 +59,7 @@ class DatabaseRuntime:
     profiles: ProfileService
     proposals: ProposalService
     jobs: JobService
+    events: EventService
 
     def is_ready(self) -> bool:
         return self.database.is_ready()

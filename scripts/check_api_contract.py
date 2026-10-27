@@ -122,6 +122,18 @@ def check_runtime_routes(doc):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime profile schema drift: ' + name
     for name in ('BaselineChoice','JobCreate','JobProgress','JobFile','JobFilePage'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime job schema drift: ' + name
+    for name in ('EventRecord','EventLink','EventDetail','SourceLine','SourceExcerpt'):
+        assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime evidence schema drift: ' + name
+    for path in ('/jobs/{job_id}/event', '/jobs/{job_id}/source'):
+        actual = runtime['paths']['/api'+path]['get']
+        expected = doc['paths'][path]['get']
+        assert actual['responses']['200']['content']['application/json']['schema'] == expected['responses']['200']['content']['application/json']['schema'], 'Runtime evidence response drift'
+        assert {p['name'] for p in actual['parameters']} == {p['name'] for p in expected['parameters']}, 'Runtime evidence query drift'
+        for name in ('before','after'):
+            if path.endswith('/source'):
+                query = next(p for p in actual['parameters'] if p['name']==name)['schema']
+                declared_query = next(p for p in expected['parameters'] if p['name']==name)['schema']
+                assert constraints(query)==constraints(declared_query), 'Runtime evidence context drift'
     for path,method,code in (('/jobs','post','202'),('/jobs/{job_id}','get','200'),('/jobs/{job_id}/cancel','post','202'),('/jobs/{job_id}/files','get','200')):
         actual=runtime['paths']['/api'+path][method]['responses'][code]
         expected=doc['paths'][path][method]['responses'][code]
