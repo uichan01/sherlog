@@ -2,7 +2,7 @@
 
 ## 범위
 
-Electron + React + TypeScript 실행 기반 위에 새 분석 ① 로그 선택, ② 읽는 방법, ③ 비교 기준 화면을 연결했다. 달력·모듈 선택·목업 요약과 프로파일 선택·200줄 목업 읽기 검사·알람 설정까지이며 전체 홈, 나머지 마법사, Python 프로세스, 실제 파싱·API·AI 호출은 포함하지 않는다. 기반 작업은 MR !35로 dev에 병합됐고 ① 화면은 MR !41로 dev에 병합됐고 ②는 3026400으로 dev에 병합됐고 ③은 acbd616으로 dev에 병합됐고 Figma 4번 프로파일 검토는 `feat/profile-review-screen`에서 커밋·푸시하는 별도 작업이다. [검토 화면·목업 세션 승인·실제 API 연결](PROFILE_REVIEW_SCREEN.md)을 참고한다. [③ 선택·API 연결 준비·검증](BASELINE_SELECTION_SCREEN.md)을 참고한다. [② 실행·설계·검증](PARSING_PROFILE_SCREEN.md)을 참고한다. 동작·Figma 차이·실제/목업 구분·최신 검증은 [로그 선택 화면](LOG_SELECTION_PREPARATION.md)을 참고한다.
+Electron + React + TypeScript 실행 기반 위에 새 분석 ① 로그 선택, ② 읽는 방법, ③ 비교 기준 화면을 연결했다. 달력·모듈 선택·목업 요약과 프로파일 선택·200줄 목업 읽기 검사·알람 설정까지이며 전체 홈, 나머지 마법사, Python 프로세스, 실제 파싱·API·AI 호출은 포함하지 않는다. 기반 작업은 MR !35로 dev에 병합됐고 ① 화면은 MR !41로 dev에 병합됐고 ②는 3026400으로 dev에 병합됐고 ③은 acbd616으로 dev에 병합됐고 Figma 4번 프로파일 검토는 2aaf7a0으로 dev에 병합됐고 Figma 6번 정상 기준 만들기는 `feat/baseline-create-screen`에서 커밋·푸시하는 별도 작업이다. [정상 기준 만들기·세션 저장·API 준비](BASELINE_CREATE_SCREEN.md)를 참고한다. [검토 화면·목업 세션 승인·실제 API 연결](PROFILE_REVIEW_SCREEN.md)을 참고한다. [③ 선택·API 연결 준비·검증](BASELINE_SELECTION_SCREEN.md)을 참고한다. [② 실행·설계·검증](PARSING_PROFILE_SCREEN.md)을 참고한다. 동작·Figma 차이·실제/목업 구분·최신 검증은 [로그 선택 화면](LOG_SELECTION_PREPARATION.md)을 참고한다.
 
 ## 실행
 

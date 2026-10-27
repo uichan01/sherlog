@@ -65,3 +65,7 @@ BaselineAdapter.load는 ReadingSelection과 AbortSignal을 받아 해당 선택 
 - 실제 백엔드·기준 생성·학습·정상 범위 계산·실제 로그·④ 작업 실행은 검증하지 않는다. 이번 화면은 새 IPC를 추가하지 않아 OS 폴더 대화상자 수동 검증을 반복하지 않았다. Windows 패키지는 이번 변경으로 새로 생성·검증하지 않았다.
 
 실행 명령은 frontend에서 `npm run dev`(Electron), `npm run dev:web`(브라우저)다. 검증은 `npm run test:model`, `npm run build`, `npm run build:web`, `npm run test:smoke`다. 테스트 로그·스크린샷은 Git에서 제외한 test-results에 저장한다.
+
+## 정상 기준 만들기 연결 갱신 (2026-10-27)
+
+Figma 6번 생성 화면을 레시피별 버튼에서 연결했다. 합성 실행·항목·범위를 고르고 세션에 저장하면 해당 기준을 ③에 추가·선택한다. 취소는 기존 선택을 유지한다. 실제 API·학습·DB 저장은 미연결이며 상세는 [정상 기준 만들기](BASELINE_CREATE_SCREEN.md)를 따른다. 앞 절의 생성 비활성화는 ③ 단독 구현 당시 기록이다.

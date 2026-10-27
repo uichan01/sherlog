@@ -239,6 +239,51 @@ async function reviewFlow(page, label) {
   await page.getByRole('button', { name: '로그 선택으로 돌아가기', exact: true }).click()
   ok(`${label}: review navigation/source filter/rule edits, validation invalidation, resume/regeneration, session approval, baseline compatibility and themes`)
 }
+async function creationFlow(page, label) {
+  await next(page).click(); await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click()
+  const choice = page.getByRole('combobox', { name: 'TEST_RCP_03 PROC 정상 기준', exact: true })
+  const before = await choice.inputValue()
+  const create = page.getByRole('button', { name: 'TEST_RCP_03 PROC 정상 기준 만들기', exact: true })
+  await create.click(); await expect(page.getByRole('heading', { name: '정상 기준 만들기', exact: true })).toBeFocused()
+  await page.getByRole('button', { name: '취소 · 비교 기준', exact: true }).click(); await expect(choice).toHaveValue(before)
+  await create.click()
+  const save = page.getByRole('button', { name: '정상 기준 세션 저장', exact: true })
+  await expect(save).toBeEnabled()
+  await expect(page.getByRole('checkbox', { name: 'SYNTHETIC-RUN-3 학습에 포함', exact: true })).toBeDisabled()
+  await page.getByRole('checkbox', { name: 'SYNTHETIC-RUN-1 학습에 포함', exact: true }).uncheck()
+  await expect(page.getByText(/8회 중 5회 선택/)).toBeVisible()
+  await page.getByRole('button', { name: '자동 선택으로 되돌리기', exact: true }).click()
+  await expect(page.getByText(/8회 중 6회 선택/)).toBeVisible()
+  await page.getByLabel('기준 이름', { exact: true }).fill('SYNTHETIC BASELINE')
+  await page.getByRole('checkbox', { name: /RetryCount/ }).check()
+  await page.getByLabel('모든 항목 ±%', { exact: true }).fill('0'); await page.getByRole('button', { name: '모두 적용', exact: true }).click()
+  await expect(save).toBeDisabled(); await expect(page.getByRole('alert')).toContainText('0 초과 50 이하')
+  await page.getByLabel('모든 항목 ±%', { exact: true }).fill('5'); await page.getByRole('button', { name: '모두 적용', exact: true }).click()
+  await expect(page.getByText(/평균이 0이면 ±%/)).toBeVisible(); await expect(save).toBeDisabled()
+  await page.getByRole('button', { name: '모두 자동으로', exact: true }).click(); await expect(save).toBeEnabled()
+  await page.getByLabel('PROC 2 수행 시간 범위 방식', { exact: true }).selectOption('manual')
+  await page.getByLabel('PROC 2 수행 시간 하한', { exact: true }).fill('15'); await page.getByLabel('PROC 2 수행 시간 상한', { exact: true }).fill('10')
+  await expect(save).toBeDisabled(); await expect(page.getByText(/유한한 하한 < 상한/)).toBeVisible()
+  await page.getByLabel('PROC 2 수행 시간 하한', { exact: true }).fill('10'); await page.getByLabel('PROC 2 수행 시간 상한', { exact: true }).fill('15')
+  await expect(save).toBeEnabled(); await expect(page.getByRole('table', { name: '합성 정상 범위 미리보기' })).toContainText('10–15 s')
+  await page.getByLabel('Sensor Volt 자동 계산', { exact: true }).selectOption('sigma')
+  await page.getByRole('button', { name: '＋ 폴더 경로 선택', exact: true }).click()
+  await expect(page.getByText(/경로만 선택했어요/)).toBeVisible(); await expect(page.getByText(/8회 중 6회 선택/)).toBeVisible()
+  if (await page.locator('html').getAttribute('data-theme') === 'dark') await page.getByRole('button', { name: '라이트 테마로 전환', exact: true }).click()
+  await assertTheme(page, 'light', save)
+  const geometry = await page.locator('.creation-main').evaluate(e => ({ width: e.getBoundingClientRect().width, x: e.getBoundingClientRect().x }))
+  const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth)
+  expect(geometry).toEqual({ width: Math.min(viewportWidth, 1108), x: Math.max(0, (viewportWidth - 1108) / 2) })
+  await page.screenshot({ path: resolve(output, `${label}-creation.png`), fullPage: true })
+  await page.getByRole('button', { name: '다크 테마로 전환', exact: true }).click(); await assertTheme(page, 'dark', save)
+  await page.screenshot({ path: resolve(output, `${label}-creation-dark.png`), fullPage: true })
+  await page.getByRole('button', { name: '라이트 테마로 전환', exact: true }).click()
+  await save.click(); await expect(page.getByRole('heading', { name: '새 분석 · 비교 기준', exact: true })).toBeFocused()
+  await expect(choice).not.toHaveValue(before); await expect(choice.locator('option:checked')).toContainText('SYNTHETIC BASELINE v1')
+  await page.getByRole('button', { name: '다음 · 확인', exact: true }).click(); await expect(page.getByRole('region', { name: '확인 단계 전달값' })).toContainText('SYNTHETIC BASELINE v1')
+  await page.getByRole('button', { name: '로그 선택으로 돌아가기', exact: true }).click()
+  ok(`${label}: baseline creation/cancel, eligible runs/items, invalid ranges/zero mean, computed preview, session save, folders and common layout/themes`)
+}
 async function desktop(executablePath) {
   const profile = mkdtempSync(join(tmpdir(), 'sherlog-smoke-'))
   const label = executablePath ? 'packaged' : 'built'
@@ -268,6 +313,7 @@ async function desktop(executablePath) {
     await profileFlow(page, label)
     await baselineFlow(page, label)
     await reviewFlow(page, label)
+    await creationFlow(page, label)
     await app.evaluate(() => { globalThis.dialogCalls = 0 })
     expect(await page.evaluate(async () => (await Promise.all([window.sherlog.selectFolder(), window.sherlog.selectFolder()])).map(r => r.status).sort())).toEqual(['cancelled', 'selected'])
     expect(await app.evaluate(() => globalThis.dialogCalls)).toBe(1)
@@ -325,6 +371,7 @@ async function browser() {
     await profileFlow(page, 'browser', true)
     await baselineFlow(page, 'browser')
     await reviewFlow(page, 'browser')
+    await creationFlow(page, 'browser')
     for (const scenario of ['summary-failure', 'calendar-failure', 'profile-list-failure', 'profile-preview-failure', 'profiles-empty']) {
       await page.goto(`http://127.0.0.1:5199/harness.html?scenario=${scenario}`)
       await page.getByRole('button', { name: '목업 폴더 등록', exact: true }).click()
@@ -385,6 +432,18 @@ async function browser() {
       if (operation === 'approve') { await expect(page.getByRole('alert')).toContainText('검토 요청 실패'); await retry.click(); await approve.click() }
       await expect(page.locator('.profile-selection-row:visible')).toContainText('SYNTHETIC RETRY')
       ok(`browser: injected review ${operation} failure and retry`)
+    }
+    for (const operation of ['load', 'save']) {
+      await page.goto(`http://127.0.0.1:5199/harness.html?scenario=creation-${operation}-failure`)
+      await page.getByRole('button', { name: '목업 폴더 등록', exact: true }).click(); await chooseDate(page); await next(page).click()
+      await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click()
+      await page.getByRole('button', { name: 'TEST_RCP_03 PROC 정상 기준 만들기', exact: true }).click()
+      const save = page.getByRole('button', { name: '정상 기준 세션 저장', exact: true })
+      if (operation === 'load') { await expect(page.getByRole('alert')).toContainText('정상 기준 요청 실패'); await expect(save).toBeDisabled(); await page.getByRole('button', { name: '학습 실행 다시 조회', exact: true }).click() }
+      await expect(save).toBeEnabled(); await page.getByLabel('기준 이름', { exact: true }).fill('SYNTHETIC RETRY BASELINE'); await save.click()
+      if (operation === 'save') { await expect(page.getByRole('alert')).toContainText('정상 기준 요청 실패'); await expect(page.getByLabel('기준 이름', { exact: true })).toHaveValue('SYNTHETIC RETRY BASELINE'); await page.getByRole('button', { name: '저장 다시 확인', exact: true }).click(); await save.click() }
+      await expect(page.getByRole('combobox', { name: 'TEST_RCP_03 PROC 정상 기준', exact: true }).locator('option:checked')).toContainText('SYNTHETIC RETRY BASELINE')
+      ok(`browser: injected baseline creation ${operation} failure and retry`)
     }
     expect(errors).toEqual([])
   } finally { await browser?.close(); web.kill(); harness?.kill() }

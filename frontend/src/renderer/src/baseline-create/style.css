@@ -1,0 +1,46 @@
+/* 기존 페이지와 같은 1060px 본문·24px 바깥 패딩·16px 구획 간격. */
+.selection-main.creation-main { gap: var(--space-4); }
+.selection-main.creation-main > h1, .selection-main.creation-main > .selection-steps, .selection-main.creation-main > .selection-preview { margin-bottom: 0; }
+.creation-main .design-step::before { mask-image: url('../assets/baseline-create/12ea9.svg'); }
+.creation-main .is-complete .design-step::before { mask-image: url('../assets/baseline-create/ce211.svg'); }
+.selection-appbar.is-creation .design-theme { mask-image: url('../assets/baseline-create/784fc.svg'); }
+.selection-appbar.is-creation .design-header-line { mask-image: url('../assets/baseline-create/5b44a.svg'); }
+.creation-panel { padding: var(--space-4); border: 1px solid var(--line); background: var(--surface); gap: var(--space-4); box-shadow: none; }
+.creation-panel h2, .creation-panel p { margin: 0; }
+.creation-panel .caption { color: var(--fg-secondary); font-size: 11px; line-height: 18px; }
+.creation-overview { display: grid; grid-template-columns: 1fr 1fr 1.5fr; align-items: start; }
+.creation-overview > div { min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.creation-overview .sl-input { flex-direction: row; }
+.creation-overview strong { font-size: 12px; overflow-wrap: anywhere; }
+.creation-path { overflow-wrap: anywhere; font-size: 11px; }
+.creation-folder { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.creation-selection { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: var(--space-4); align-items: stretch; }
+.creation-panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); flex-wrap: wrap; }
+.creation-panel-heading p { margin-top: var(--space-2); }
+.creation-items { justify-content: flex-start; }
+.creation-items .sl-check { font-size: 12px; align-items: center; }
+.creation-table-scroll { overflow-x: auto; }
+.creation-run-table { min-width: 560px; }
+.creation-range-table { min-width: 980px; }
+.creation-panel table { font-size: 12px; line-height: 20px; }
+.creation-panel table th { text-align: left; }
+.creation-panel table td, .creation-panel table tbody th { vertical-align: top; padding: var(--space-3) var(--space-2); white-space: normal; }
+.creation-panel table tbody th { background: transparent; color: var(--fg); font-weight: 500; }
+.creation-panel table td .caption, .creation-panel table th .caption { display: block; margin-top: var(--space-1); }
+.creation-run-table th:nth-child(2) { min-width: 145px; }
+.creation-run-table td:last-child { min-width: 120px; }
+.creation-range-table tbody tr { position: relative; }
+.creation-range-table tbody tr::after { content: ''; position: absolute; bottom: 0; left: 0; width: 100%; height: 1px; background: var(--line); mask: url('../assets/baseline-create/8f2f8.svg') 0 0 / 1222px 1px no-repeat; pointer-events: none; }
+.creation-range-table td, .creation-range-table tbody th { border-bottom: 0; }
+.creation-range-table th:first-child { min-width: 170px; }
+.creation-range-table td:nth-child(3), .creation-range-table td:nth-child(4) { min-width: 170px; }
+.creation-range-table td:last-child { min-width: 230px; }
+.creation-panel select, .creation-number { display: block; width: 100%; box-sizing: border-box; margin-top: var(--space-2); min-height: var(--control-m); border: 1px solid var(--line-control); border-radius: var(--radius-m); padding: var(--space-2); background: var(--fill-weak); color: var(--fg); font: 12px/18px var(--font-sans); }
+.creation-panel select:focus-visible, .creation-number:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.creation-bulk { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; font-size: 12px; }
+.creation-bulk .creation-number { width: 80px; margin: 0; }
+.creation-range-error { color: var(--danger); font-size: 11px; line-height: 18px; margin-top: var(--space-2) !important; }
+.creation-manual { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.creation-main .creation-footer { margin-top: auto; flex-wrap: wrap; }
+.creation-main .creation-footer p { flex: 1; min-width: 140px; margin: 0; }
+@media (max-width: 1100px) { .creation-selection, .creation-overview { grid-template-columns: minmax(0, 1fr); } }

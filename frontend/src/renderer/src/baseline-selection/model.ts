@@ -42,6 +42,13 @@ export class BaselineModel {
     if (!row || (id !== null && !this.options(row).some(item => item.id === id))) return
     this.patch({ selected: { ...this.state.selected, [key]: id } })
   }
+  useCreatedBaseline(item: BaselineOption) {
+    const catalog = this.state.catalog
+    if (!catalog || this.blockedReason() || !item.id.startsWith('MOCK-BASELINE-') || item.moduleId !== this.reading.logs.moduleId || item.profileId !== this.reading.profile.id) return
+    const row = catalog.recipes.find(row => row.recipe === item.recipe && row.processType === item.processType)
+    if (!row) return
+    this.patch({ catalog: { ...catalog, baselines: [...catalog.baselines.filter(base => base.id !== item.id), structuredClone(item)] }, selected: { ...this.state.selected, [scopeKey(row)]: item.id } })
+  }
   blockedReason(): string {
     if (this.state.loading) return '레시피와 정상 기준을 조회하고 있어요.'
     if (this.state.error) return '목록을 다시 조회해 주세요. 조회 실패를 기준 없음으로 처리하지 않아요.'
