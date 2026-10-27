@@ -4,8 +4,9 @@ import { Badge } from '../components/ui/badge'
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger, DialogFooter } from '../components/ui/dialog'
 import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group'
 import { LOG_TYPES, type LogType, type ProfileOption } from './types.ts'
+import type { SampleSetup } from '../profile-review/types.ts'
 
-export function ProfilePicker({ profiles, selectedId, disabled, onApply }: { profiles: ProfileOption[]; selectedId: string; disabled: boolean; onApply: (id: string) => void }) {
+export function ProfilePicker({ profiles, selectedId, disabled, onApply, onReview }: { profiles: ProfileOption[]; selectedId: string; disabled: boolean; onApply: (id: string) => void; onReview?: (setup: SampleSetup) => void }) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<'select' | 'new'>('select')
   const [draftId, setDraftId] = useState(selectedId)
@@ -39,8 +40,8 @@ export function ProfilePicker({ profiles, selectedId, disabled, onApply }: { pro
         <div className="profile-samples">{LOG_TYPES.map(kind => <div className="sl-field" key={kind}><label htmlFor={`sample-${kind}`}>{kind} 샘플 · 1개 이상</label><input id={`sample-${kind}`} type="file" multiple accept=".log,.txt" onChange={event => { setSamples(previous => ({ ...previous, [kind]: Array.from(event.target.files || [], file => file.name) })); setNotice('') }} /><span className="caption">{samples[kind].join(' · ') || '선택한 파일 없음'}</span></div>)}</div>
         <p className="caption" id="sample-reason">{ready ? '세 종류의 샘플 구성을 확인할 수 있어요.' : '이름과 Sequence·Submodule·Alarm 샘플을 각각 1개 이상 선택해 주세요.'}</p>
         {notice && <p role="status">{notice}</p>}
-        <p className="caption">AI 후보 생성·승인·저장과 프로파일 검토 화면은 아직 연결되지 않았어요.</p>
-        <DialogFooter><Button variant="secondary" onClick={() => setMode('select')}>프로파일 목록으로</Button><Button disabled={!ready} aria-describedby="sample-reason" onClick={() => setNotice('세 종류의 샘플 구성을 확인했어요. AI 후보를 생성하거나 프로파일을 저장하지는 않았어요.')}>샘플 구성 확인</Button></DialogFooter>
+        <p className="caption">합성 원문으로 검토 화면을 미리 봐요. 선택 파일 내용과 AI는 사용하지 않고, 승인해도 앱 세션에만 보관해요.</p>
+        <DialogFooter><Button variant="secondary" onClick={() => setMode('select')}>프로파일 목록으로</Button><Button disabled={!ready} aria-describedby="sample-reason" onClick={() => { if (onReview) { setOpen(false); onReview({ name: name.trim(), samples: structuredClone(samples) }) } else setNotice('세 종류의 샘플 구성을 확인했어요. 검토 화면 연결 전이에요.') }}>샘플 구성 확인</Button></DialogFooter>
       </>}
     </DialogContent>
   </Dialog>

@@ -40,6 +40,12 @@ export class ProfileModel {
     if (!this.state.profiles.some(p => p.id === id && p.status === 'approved')) return
     this.clearPreview(); this.patch({ profileId: id }); await this.check()
   }
+  async useReviewedProfile(profile: ProfileOption) {
+    if (profile.status !== 'approved' || !profile.id.startsWith('MOCK-APPROVED-')) return
+    this.listAbort?.abort(); this.listRequest++; this.clearPreview()
+    this.patch({ profiles: [...this.state.profiles.filter(item => item.id !== profile.id), structuredClone(profile)], profileId: profile.id, listing: false, listError: '' })
+    await this.check()
+  }
   async setAlarmFolder(folder: string, source: PathSource) {
     this.clearPreview(); this.patch({ alarmFolder: folder, alarmPathSource: source }); await this.check()
   }
