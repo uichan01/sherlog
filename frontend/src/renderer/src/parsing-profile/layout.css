@@ -1,0 +1,20 @@
+/* Attached reading-method design; keep other wizard pages unchanged. */
+.reading-main .profile-panel { padding: 0; gap: 0; overflow: hidden; }
+.reading-panel-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--line); }
+.reading-panel-heading .profile-path { font-size: 11px; max-width: 70%; }
+.reading-panel-body { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); }
+.reading-panel-body > p { margin: 0; }
+.reading-main .profile-selection-row { gap: var(--space-3); border: 1px solid var(--line); background: var(--surface-subtle); }
+.reading-main .profile-selection-row strong { font: 600 12px/20px var(--font-mono); }
+.reading-main .profile-selection-row > [data-slot='badge'] { color: var(--success); background: var(--success-weak); }
+.reading-main .profile-table-scroll { border: 1px solid var(--line); border-radius: var(--radius-m); }
+.reading-main .profile-results { min-width: 660px; width: 100%; }
+.reading-main .profile-results th { font-size: 11px; }
+.reading-main .profile-results td { font-size: 12px; }
+.reading-main .profile-results td:nth-child(2) { max-width: 320px; white-space: normal; }
+.reading-main .profile-results td:nth-child(3), .reading-main .profile-results thead th:nth-child(3) { text-align: right; white-space: nowrap; }
+.reading-sample-result { display: block; margin-top: var(--space-1); font-size: 10px; white-space: normal; }
+.reading-main .profile-folder-row { max-width: 640px; }
+.reading-main .profile-alarm-field { gap: var(--space-2); }
+.reading-main .profile-footer { margin-top: var(--space-4); }
+@media (max-width: 800px) { .reading-panel-heading .profile-path { max-width: 100%; }.reading-main .profile-folder-row { max-width: none; } }
