@@ -40,7 +40,7 @@
 - **로그 폴더 선택:** 엔지니어가 분석할 로그 폴더와 기간을 지정합니다.
 - **로그 형식 프로파일:** 로그 종류별 Timestamp, Module, Submodule, Function, Status, 파라미터 위치와 파싱 규칙을 저장합니다.
 - **공통 형식 변환:** Sequence Log와 Submodule Log를 동일한 이벤트 구조로 변환합니다.
-- **실행 흐름 복원:** Process–Step–Function 단위로 기록을 묶고 Timestamp 순서로 정렬합니다.
+- **실행 흐름 복원:** Process–Step–Function 단위의 관계는 원문 순서와 확인된 경계로 복원하고, 통합 조회는 Timestamp 비교 키로 정렬합니다. 시각 역전은 근거와 계산 불가 이유를 남깁니다(D01).
 - **원문 위치 보존:** 분석 결과에서 실제 파일과 로그 줄로 이동할 수 있도록 원문 위치를 함께 저장합니다.
 
 ### 1-2. LLM 기반 파싱 규칙 제안
@@ -398,7 +398,7 @@ DATA `attrs`의 고정 이름은 `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_n
 
 - **SQLite**
 - 별도 DB 서버 설치 없이 설비 PC에서 실행하는 Windows 프로그램에 적합한 구성을 우선 검토합니다.
-- **요구사항 기준 정합화(-22):** [요구사항 v0.3](requirements/REQUIREMENTS_SPEC.md)와 Word를 기존 코드 후보·수치 → 요청형 AI 최종 4분류 책임에 맞췄습니다. [FR 대응·업무 결정 검토표](requirements/DOMAIN_DECISIONS.md)의 D01~D06과 합성 예제는 팀 확인 전이며 실제 BE 2 엔진·표시 규칙의 구현 완료가 아닙니다. 검토자 확인 전에는 관련 선행 차단을 유지합니다.
+- **업무 기준 결정(-22):** 사용자 D01 수락·D02~D06 판단 위임을 반영해 [요구사항 v0.4](requirements/REQUIREMENTS_SPEC.md)와 Word, [D01~D06 결정표·정답 예제](requirements/DOMAIN_DECISIONS.md)를 갱신했습니다. 원문순 구조 복원·End 미기록/관측 잘림·확인된 PROC/POST·웨이퍼 배타 집계·정상 학습 기준을 결정했습니다. [사용자 제공 P2의 연동 기준](requirements/P2_INTEGRATION_DECISIONS.md)은 선택된 사건 하나의 실제 입력 원문 인용과 관측 출처/영향/물리 원인 미확정을 구분합니다. 개별 담당자의 승인·실제 BE 2/AI 엔진 완료를 뜻하지 않으며 이 MR의 dev 병합 뒤 후속 이슈에서 구현합니다.
 - **최소 저장 설계안:** [ERD](architecture/ERD.md)와 [테이블 정의서](architecture/TABLE_DEFINITIONS.md)는 최신 요구사항 v0.2와 DATA 파서 형식을 기준으로 11개 테이블을 제안합니다. 실제 DB 마이그레이션·API 적용 전 BE 1·BE 2·DATA·AI가 연동 형식을 검토합니다.
 - **스키마 구현 기준:** 테이블명·전체 97개 컬럼·SQLite 자료형·NULL·PK/FK·저장 규칙은 [테이블 정의서](architecture/TABLE_DEFINITIONS.md)를 기준으로 봅니다. ERD 이미지·Mermaid는 전체 컬럼을 같은 순서로 표시하고, ERDCloud용 SQL은 해당 구조를 MySQL 문법으로 변환한 산출물입니다.
 - **실행용 SQLite DDL:** [backend/storage/schema.sql](../backend/storage/schema.sql)은 11개 테이블·19개 FK·2개 UNIQUE·11개 인덱스와 STRICT·CHECK·트리거를 포함한 초기 생성 SQL입니다. [SQLite 적용 안내](architecture/SQLITE_SCHEMA.md)와 [공통 저장 계층](architecture/SQLITE_RUNTIME.md)에 따라 새 파일에만 적용하고 user_version=1을 같은 트랜잭션으로 설정합니다. 기존 DB는 호환성을 검사하며 자동 업그레이드·재초기화하지 않습니다. 기능별 Repository/API 연동은 후속 작업입니다.

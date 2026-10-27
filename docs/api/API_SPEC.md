@@ -119,7 +119,7 @@ start_ts/end_ts/end_status/name/attributes/duration은 이벤트 조인과 BE �
 
 실제 End가 없으면 end_ts/end_status는 null이다. boundary_only 수행 시간은 value_ms와 method=boundary_only로 제공하지만 실제 End라고 표시하지 않는다. 범위 잘림·고아 End·음수 간격·유효 경계 없음은 duration=null과 이유로 반환한다. log Runtime 값과 run_end 계산값은 구분한다. 최종 세부 판정은 BE 2 규칙 버전으로 고정한다.
 
-Jira -22의 [업무 기준 검토표](../requirements/DOMAIN_DECISIONS.md)와 [합성 예제](../requirements/DOMAIN_REVIEW_CASES.json)는 기존 계약과 신규 검토안을 구분한다. 중복 Run·10분 적용·웨이퍼 표시 우선순위·metrics 키 등 review_required 항목은 제품 enum/DTO에 추가하거나 팀 승인으로 간주하지 않는다. 검토용 미판정 null은 NOT NULL인 execution.pairing_status의 새 저장값이 아니다.
+Jira -22의 [업무 기준 결정표](../requirements/DOMAIN_DECISIONS.md)와 [합성 예제](../requirements/DOMAIN_REVIEW_CASES.json)는 사용자 D01 수락·D02~D06 위임을 반영했다. 최신 dev 202aef3 기준으로 원문순 구조 복원·End 미기록과 관측 잘림·PROC/POST 유일 관계·웨이퍼 배타 집계·학습 정책을 고정했다. 제품 enum/DTO의 추가나 실제 BE 2 엔진 완료는 아니다. terminal에는 근거에 맞는 기존 pairing 상태를 저장하며 미판정 null을 새 저장값으로 사용하지 않는다.
 
 타임라인은 process 실행 하나와 그 자손, BE가 확인한 공유 근거만 포함한다. 필터는 단일 log_type/submodule/level/event_type과 `[start,end)`다. near_errors는 **현재 공정의 통합 이벤트 순서**에서 오류/알람 앞뒤 15개를 합친 범위로 정의하며 나머지 필터와 교집합을 취한다. 원문 API의 앞뒤 15행과 구분한다. anchor_event_id는 해당 이벤트를 포함한 페이지의 시작점을 찾는 값이며 cursor와 동시 사용 불가다. anchor가 필터 밖이면 422다. 이전/다음 ERROR는 같은 조건에서 page 경계 밖의 ERROR 이벤트를 가리킨다.
 
@@ -143,6 +143,8 @@ observed_facts/suspected_points의 각 항목은 text와 evidence_refs를 갖는
 
 분류 선택은 requested_at,analysis_id 내림차순의 검증 성공 selection 목적 응답을 기준으로 한다. 사용자 분류 수정은 별도 feedback이며 AI 원본 classification을 바꾸지 않는다. feedback append는 서버 시각·대상 analysis_id·수정 전후를 남긴다. note는 빈 메모를, classification_override는 유효한 완료 AI 참조 없는 변경을 거부한다.
 
+사용자 제공 P2 설계는 [P2 연동 결정](../requirements/P2_INTEGRATION_DECISIONS.md)을 적용한다. 검색된 ID나 summary-only ID는 실제 입력 원문 인용이 아니다. visible_event_ids는 included_raw와 일치해야 하고 필수 근거를 예산에 넣지 못하면 실패한다. 관측 출처 모듈은 유효한 인용 ID의 서버 원문에서 확인하며 영향을 받은 실행·미확정 물리 원인과 구분한다. 새 제안 /api/v1 경로·baseline_id/reanalyze 입력·first_observed_source 등 공개 필드를 현재 계약에 조용히 추가하지 않는다. 필요한 확장은 -79/-85에서 DTO·예시·검증과 함께 반영한다. End 미기록만으로 LOG_CUTOFF나 HW 원인을 확정하지 않는다.
+
 ## 7. 프로파일·정상 기준·비교
 
 -69에서 아래 수동 프로파일 흐름을 구현했다. 호출·표본·동시성·오류의 실제 동작은 [프로파일 API](../PROFILES_API.md)를 따른다. 프로파일의 name/version/status/source는 DATA ParsingProfile에 한 번만 저장한다. profile_version은 DATA version_id다. 초안의 규칙을 수정하면 검증 상태를 무효화하고 draft로 되돌린다. 검증 성공 시 validated로 바꾸고, 승인 API만 approved로 바꿀 수 있다. 승인 직전에 규칙 ETag·샘플 루트 설정·파일 size/mtime와 검증 범위가 같고 can_proceed가 true인지 확인한다. 변경됐으면 409 REVALIDATION_REQUIRED이다. 승인 규칙은 덮어쓰지 않고 새 버전으로 등록한다. 승인된 규칙의 재검증은 새 리포트를 반환만 하며 과거 승인 근거를 덮어쓰지 않는다.
@@ -152,6 +154,8 @@ observed_facts/suspected_points의 각 항목은 text와 evidence_refs를 갖는
 정상 기준은 완료된 process 표본과 포함/제외 사유, 항목별 범위 정책만 입력받는다. 클라이언트의 평균·표준편차·임의 baseline_id/version은 받지 않는다. 서버가 통계를 계산하고 version과 baseline_id를 배정한다. PM·recipe·process_type·profile_version이 맞아야 하며 포함 표본이 최소 1개여야 한다. 정상으로 확인한 표본 선택은 사용자의 판단이고 API가 로그에 없는 정상 원인을 확정하지 않는다.
 
 항목 키는 step:2:etch 등 원문 Step 번호·이름으로 정하고 occurrence로 반복 회차를 구분한다. Parameter 키·단위와 경계 산출법은 BE 2 metrics 규칙으로 정의한다. 결측·단위 불일치는 해당 항목의 표본에서 제외하고 실제 사용 sample_refs를 남긴다. 항목마다 최소 1개의 유효 표본이 필요하다. 제외 표본 관계도 baseline_execution에 보존한다.
+
+D06에서 최소 유효 표본 1개를 유지하고 5개 미만은 low_sample_count 경고로 정했다. 완전 관측·paired SUCCESS를 기본 학습 대상으로 하며 불완전/ABORTED·항목 충돌은 제외한다. 복구된 후보가 있는 표본은 기본 제외하되 사용자가 근거·이유를 확인해 명시 포함할 수 있다. 자동 이상치 제거는 하지 않으며 같은 항목의 occurrence를 당겨 맞추지 않는다. 실제 엔진/Repository 적용은 -80/-81에서 수행한다.
 
 | 범위 모드 | 계산/검사 |
 | --- | --- |
@@ -219,15 +223,15 @@ result_directory는 DB를 열기 전 기동 JSON에서 처음 지정한다. PUT 
 
 | 항목 | 이번 계약의 기준 / 남은 확인 |
 | --- | --- |
-| 최종 4분류 | 요구사항 v0.2의 '코드 선별'과 최신 ERD의 'AI 최종 4분류'가 다르다. 이번에는 ERD/프로젝트 명세를 따라 AI 전 candidate_type, AI 후 classification으로 구분했다. 요구사항 MD/Word 수정은 담당자 합의 후 별도 수행한다. |
+| 최종 4분류 | 요구사항 v0.4 MD/Word를 코드 후보·수치→요청형 AI 최종 4분류에 맞췄다. 사용자 수락·위임 근거와 제품 엔진 구현 상태를 구분한다. |
 | 날짜·분석 기간 | 이전 프로젝트 명세의 기간 선택보다 최신 요구사항의 단일 시작일·PM을 적용한다. 기간 필터는 이력 조회용이며 작업은 날짜 하나다. |
-| 자정의 PROC/POST | DATA 설계의 다음 날 첫 Run 경계와 wafer_run_id 구성은 BE 2 확인 필요. 추정 세트·가짜 End를 만들지 않는 조건은 고정한다. |
+| 자정의 PROC/POST | D03에서 날짜를 넘겨도 확인된 유일 관계를 유지하고 명시적 관계 또는 검증된 식별/순서로 묶도록 결정했다. 슬롯·이름·인접 시각만으로 추정 세트를 만들지 않는다. 실제 -72 구현이 남는다. |
 | BE·AI 어휘 | stage, classification, 항목 키·반복 회차·경계 계산 버전은 API 제안. SQLite에 고정된 작업/AI/pairing enum은 유지하고 확장 시 SQL·정의서·API를 함께 수정한다. |
 | 승인일 | 현재 parsing_profile에는 승인 시각 컬럼이 없다. 검증 checked_at을 승인일로 바꾸어 표시하지 않는다. SC-11 승인일을 꼭 보여야 한다면 독립 승인 기록의 필요성을 먼저 협의한다. |
 | 프로파일 제안 시간 | 제한된 동기 제안을 먼저 정의했다. 실제 사내 LLM 지연이 길면 별도 비동기 요청 모델을 검토한다. 분석 작업 테이블에 끼워 넣지 않는다. |
 | IPC·CORS·프로세스 | [실행 계약](RUNTIME_CONTRACT.md)에 기동·종료·세션 전달·SQLite 쓰기 규칙을 보완했다. 구현·Windows 패키지 통합 검증은 남아 있다. |
 | 대용량 파일 | 현재 DATA는 파일 전체 바이트와 해당 파일 이벤트 목록을 메모리에 만든다. 파일별 배치 저장만으로 최대 메모리가 일정해지지 않는다. worker 수·최대 단일 파일·RSS 실측 후 스트림 전달 여부를 결정한다. |
-| 결과 화면 집계 | 5개 요약 타일·웨이퍼 상태 우선순위·확인함/관련 없음 feedback의 표시 어휘는 FE 2·BE 2 합의가 필요하다. pairing_status나 AI 4분류를 화면 상태로 그대로 쓰지 않는다. |
+| 결과 화면 집계 | D04에서 확인된 wafer_run_id 배타 집계와 중단→판단 불가→주의→특이사항 없음 선택 순서를 결정했다. 목록 정렬과 별개이며 실제 API/화면은 후속 구현이다. feedback은 별도 append다. |
 | 현재 실제 코드 | parsing/catalog/validator/sampling 및 SQLite DDL, 폴더 선택 IPC와 mock 기반 로그 선택·읽는 방법 화면이 존재한다. FastAPI 앱·health·DB 공통 연결/트랜잭션은 구현했다. 작업 실행기·기능별 Repository·정상 기준/AI 응답 어댑터는 후속 구현이다. |
 
 구현 순서는 로컬 서버·Settings/카탈로그 → 프로파일 검증·작업 저장 → 실행 복원·타임라인/원문 → 사건/AI → 정상 기준 → P1 화면 순으로 제안한다. 각 파트는 [ENDPOINTS.md](ENDPOINTS.md)의 담당과 실제 저장 제약을 기준으로 구현 이슈를 나눈다. 이 문서만으로 운영 성능·사내 LLM 인용 정확도·Windows 패키지 통합이 검증됐다고 간주하지 않는다.

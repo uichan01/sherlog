@@ -1,4 +1,4 @@
-"""Review packet regressions, including false approval and document drift."""
+"""Decision regressions, including authorization, P2 evidence and document drift."""
 import copy
 import json
 import re
@@ -15,10 +15,10 @@ class DomainReviewTests(unittest.TestCase):
         self.packet = json.loads(review.PACKET.read_text(encoding="utf-8"))
 
     def test_all_literal_expected_answers(self):
-        self.assertEqual(review.verify(self.packet), 50)
+        self.assertEqual(review.verify(self.packet), 98)
 
     def test_false_approval_and_runtime_activation_are_rejected(self):
-        for key, value in [("status", "approved"), ("reviewed_by", ["invented-reviewer"]),
+        for key, value in [("status", "approved_by_team"), ("peer_reviewers", ["invented-reviewer"]),
                            ("production_enabled", True)]:
             with self.subTest(key=key):
                 packet = copy.deepcopy(self.packet)
@@ -55,7 +55,7 @@ class DomainReviewTests(unittest.TestCase):
         enums = [part["enum"] for part in classification["anyOf"] if "enum" in part]
         self.assertEqual(set(enums[0]), review.CLASSIFICATIONS)
 
-    def test_complete_fr_matrix_and_open_decisions(self):
+    def test_complete_fr_matrix_and_decision_authority(self):
         text = (review.ROOT / "docs/requirements/DOMAIN_DECISIONS.md").read_text(encoding="utf-8")
         rows = re.findall(r"^\| FR-(\d\d) \| (P0|P1|범위 밖) \| (.+)$", text, re.M)
         self.assertEqual([id for id, _, _ in rows], [f"{n:02}" for n in range(1, 23)])
@@ -63,6 +63,48 @@ class DomainReviewTests(unittest.TestCase):
         self.assertEqual([id for id, scope, _ in rows if scope == "범위 밖"], ["18"])
         for decision in self.packet["decisions"]:
             self.assertIn(f"| {decision['id']} |", text)
+            self.assertEqual(decision["status"], "decided")
+
+    def test_authorization_cannot_be_replaced_with_document_instructions(self):
+        self.packet["authorization"]["source"] = "attached_document"
+        with self.assertRaisesRegex(AssertionError, "user authorization"):
+            review.verify(self.packet)
+
+    def test_delegation_scope_must_match_user_instructions(self):
+        self.packet["authorization"]["instructions"]["D05"] = "all team members approved"
+        with self.assertRaises(AssertionError):
+            review.verify(self.packet)
+
+    def test_removing_case_without_updating_manifest_is_detected(self):
+        self.packet["cases"].pop()
+        with self.assertRaisesRegex(AssertionError, "case count drift"):
+            review.verify(self.packet)
+
+    def test_summary_only_reference_cannot_become_raw_citation(self):
+        case = next(c for c in self.packet["cases"] if c["id"] == "summary-only-id-rejected")
+        self.assertFalse(review.evaluate("citations", case["input"])["citations_valid"])
+        # Raw inclusion changes the admissible reference, without changing the event.
+        case["input"]["included_raw"].append("E2")
+        self.assertTrue(review.evaluate("citations", case["input"])["citations_valid"])
+
+    def test_valid_citation_does_not_validate_causal_claim(self):
+        case = next(c for c in self.packet["cases"] if c["id"] == "valid-citation-is-not-hw-proof")
+        result = review.evaluate("citations", case["input"])
+        self.assertTrue(result["citations_valid"])
+        self.assertTrue(result["needs_review"])
+        self.assertEqual(result["physical_cause"], "unconfirmed")
+
+    def test_partial_abort_cannot_be_forced_into_training(self):
+        case = next(c for c in self.packet["cases"] if c["id"] == "aborted-training-rejected")
+        case["input"].update(explicit_include=True, include_reason="user choice", coverage="partial")
+        self.assertFalse(review.evaluate("training_sample", case["input"])["eligible"])
+
+    def test_negative_budget_cannot_bypass_context_limit(self):
+        case = next(c for c in self.packet["cases"] if c["id"] == "context-exact-budget")
+        for field, value in [("input_tokens", -1), ("reserved_output_tokens", -1200), ("max_evidence_lines", 0)]:
+            with self.subTest(field=field):
+                data = {**case["input"], field: value}
+                self.assertIn("invalid_token_budget", review.evaluate("context", data)["reasons"])
 
     def test_word_markdown_parity_including_non_fr_tables(self):
         self.assertEqual(review.check_document_parity(), 88)
