@@ -1,0 +1,76 @@
+# CI 파이프라인과 미리보기
+
+> 기준: 2026-10-27 · `.gitlab-ci.yml` · 담당 BE 강현지 (S15P31B107-98)
+
+MR과 `dev` 병합마다 GitLab이 테스트·빌드를 돌리고, `dev`에 병합되면 웹 미리보기를 다시 띄운 뒤 Mattermost에 결과 카드를 보냅니다. 설정 파일은 [`.gitlab-ci.yml`](../.gitlab-ci.yml), 알림은 [`.gitlab/ci_notify.py`](../.gitlab/ci_notify.py), 미리보기는 [`deploy/preview/`](../deploy/preview/)입니다.
+
+```text
+MR 생성·push ─▶ backend · frontend · api-contract ─▶ 실패 시 MM 카드(@실행자)
+dev 병합      ─▶ backend · frontend · api-contract ─▶ preview-deploy ─▶ MM 카드(성공·실패)
+```
+
+## 1. 언제 도는가
+
+| 계기 | 파이프라인 | 비고 |
+| --- | --- | --- |
+| MR 생성·MR 브랜치에 push | 테스트 잡 | MR 화면에 결과 표시. 실패하면 병합 버튼이 막힘 |
+| `dev`에 병합(push) | 테스트 잡 + 미리보기 배포 | 성공·실패 모두 MM 카드 |
+| `vX.Y.Z` 태그 | 테스트 잡 | 설치파일 게시 잡은 아직 없음 (-15 Epic) |
+| Build → Pipelines → Run pipeline | 테스트 잡 | 수동 재확인용 |
+
+- **기능 브랜치에 push만 해서는 파이프라인이 생기지 않습니다.** MR을 열어야 돕니다. 미리 확인하고 싶으면 Draft MR을 엽니다.
+- `dev`·`main`은 보호 브랜치입니다. 직접 push는 막혀 있고(Allowed to push: No one) Developer 이상이 MR로 병합합니다. MR은 **파이프라인이 성공해야 병합**됩니다 (Pipelines must succeed).
+
+## 2. 잡 구성
+
+| 잡 | 단계 | 하는 일 | 로컬에서 똑같이 확인 |
+| --- | --- | --- | --- |
+| `backend` | test | `requirements-dev.lock` 설치 → `pytest` | `cd backend` → `pip install -r requirements-dev.lock` → `pytest` |
+| `frontend` | test | `npm ci` → `test:model` → `build:web`(타입 검사 포함) | `cd frontend` → `npm ci` → `npm run test:model` → `npm run build:web` |
+| `api-contract` | test | API 계약·참고 조회 검사 | `python scripts/check_api_contract.py` 외 `.gitlab-ci.yml`의 명령 |
+| `preview-deploy` | deploy | `dev`에서만. EC2에서 미리보기 이미지를 다시 빌드·기동 | 해당 없음 (서버 작업) |
+| `notify-success` | .post | `dev` 성공 시 MM 카드 | `MM_WEBHOOK_URL` 없이 `python .gitlab/ci_notify.py` → 보낼 JSON 출력 |
+| `notify-failure` | .post | 어디서든 실패 시 MM 카드 + 실행자 멘션 | 위와 같음 |
+
+- 테스트 잡 3개는 동시에 돕니다. Python 3.12 · Node 24 이미지를 사용합니다.
+- 미리보기 배포는 `resource_group: preview`라서 동시에 병합되어도 하나씩 순서대로 진행됩니다.
+
+## 3. 실패했을 때 보는 곳
+
+| 증상 | 확인할 곳 |
+| --- | --- |
+| `backend` 실패 | MR의 **Tests** 탭 — 깨진 테스트 이름과 메시지 (`junit.xml`) |
+| `frontend`·`api-contract` 실패 | 잡 로그 (MM 카드의 "빌드 로그" 링크) |
+| `preview-deploy` 실패 | 잡 로그 끝의 `docker compose ps -a` · `logs --tail=80` 출력. 서버에 들어가지 않아도 됩니다 |
+| 카드가 안 옴 | `notify-*` 잡이 빨간지 확인 — 웹훅 전송 실패는 잡 실패로 드러납니다 |
+| 내 코드와 무관하게 실패 | `dev`에서도 같은 잡이 실패하는지 확인 후 담당자에게 공유 |
+
+MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 있습니다. 로그 끝 몇 줄은 넣지 않습니다. 대개 `Job failed: exit code 1` 같은 마무리 줄이라 원인을 알 수 없기 때문입니다.
+
+## 4. 러너와 변수
+
+| 항목 | 값 | 용도 |
+| --- | --- | --- |
+| 러너 `sherlog-ci` | docker 실행기, 태그 없음 | 테스트·알림 잡 |
+| 러너 `sherlog-deploy` | shell 실행기, 태그 `ec2-deploy`, Protected (보호 브랜치 잡만 받음) | `preview-deploy`. 서버 docker를 다루므로 feat 브랜치에서는 돌지 않음 |
+| 변수 `MM_WEBHOOK_URL` | Settings → CI/CD → Variables · Masked ✅ · Protected ❌ | MM 카드 전송. Protected를 켜면 MR 파이프라인에서 값이 비어 실패 알림이 안 감 |
+| 변수 `GITLAB_API_TOKEN` | 프로젝트 토큰 `ci-notify` (Reporter, `read_api`) | 카드의 실패 잡·변경 파일 조회. 없으면 이 정보만 빠지고 카드는 감 |
+
+- 변수 값은 리포·Jira·MM에 적지 않습니다. GitLab이 잡 실행 시 넣어 줍니다.
+- `ci-notify` 토큰은 만료일이 있습니다 (Settings → Access tokens에서 확인). 만료 전 **Rotate** 후 `GITLAB_API_TOKEN` 값을 교체합니다.
+
+## 5. 미리보기
+
+- 주소: <https://k15b107.p.ssafy.io> — 로그인 없이 열립니다. 링크는 팀 안에서만 공유합니다.
+- 내용: `dev`의 React 웹 빌드(`build:web`). 지금은 화면만 있고 `/api`는 없습니다. API가 생기면 FastAPI가 화면과 `/api`를 함께 제공하도록 바꿀 예정입니다.
+- 올라간 버전 확인: <https://k15b107.p.ssafy.io/version.txt> → 커밋 짧은 해시
+- **실제 설비 로그는 미리보기에 올리지 않습니다.** 공유 가능한 더미 데이터만 사용합니다.
+
+## 6. 되돌리기
+
+미리보기가 깨졌을 때는 GitLab **Operate → Environments → preview**에서 이전 배포의 **Rollback**을 누릅니다. 이전 커밋으로 배포 잡을 다시 실행합니다. 원인 수정은 평소처럼 MR로 `dev`에 병합하면 자동으로 다시 배포됩니다.
+
+## 7. 바꿀 때
+
+- 잡·조건·변수를 바꾸면 이 문서도 같은 MR에서 고칩니다.
+- 새 잡은 로컬에서 같은 명령이 통과하는지 먼저 확인하고, Draft MR의 파이프라인으로 검증합니다.
