@@ -17,6 +17,15 @@
 .confirmation-panel dl { margin: 0; font-size: 12px; line-height: 20px; }
 .confirmation-panel dt { color: var(--fg-secondary); margin-top: var(--space-2); }
 .confirmation-panel dd { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
+.confirmation-cards .confirmation-panel { gap: var(--space-2); padding: var(--space-3); }
+.confirmation-cards .confirmation-panel-heading { flex-wrap: nowrap; }
+.confirmation-cards .confirmation-panel-heading h2 { display: flex; align-items: center; gap: var(--space-2); font-size: 12px; }
+.confirmation-complete { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: var(--radius-full); background: var(--success); color: var(--on-accent); font-size: 12px; }
+.confirmation-cards .confirmation-panel-heading button { padding-inline: var(--space-2); font-size: 11px; }
+.confirmation-cards .confirmation-panel dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-3); align-items: baseline; }
+.confirmation-cards .confirmation-panel dt, .confirmation-cards .confirmation-panel dd { margin: 0; }
+.confirmation-cards .caption, .confirmation-cards .confirmation-read-rates { font-size: 11px; line-height: 18px; }
+.confirmation-cards .confirmation-choices { gap: var(--space-2); }
 .confirmation-panel strong { font-size: 12px; line-height: 20px; }
 .confirmation-read-rates { list-style: none; margin: 0; padding: 0; font-size: 12px; }
 .confirmation-read-rates li { display: flex; justify-content: space-between; gap: var(--space-2); padding-block: var(--space-1); }
@@ -25,10 +34,15 @@
 .confirmation-choices li, .confirmation-choices span { display: block; overflow-wrap: anywhere; }
 .confirmation-targets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 .confirmation-targets > div { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); background: var(--fill-weak); border-radius: var(--radius-m); overflow-wrap: anywhere; }
-.confirmation-warnings { list-style: none; display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; font-size: 12px; line-height: 20px; }
-.confirmation-warnings li { display: grid; grid-template-columns: 90px 1fr; align-items: start; gap: var(--space-3); }
+.confirmation-main > .confirmation-panel:has(> .confirmation-targets), .confirmation-main > .confirmation-panel:has(> .confirmation-warnings) { padding: 0; gap: 0; overflow: hidden; }
+.confirmation-main > .confirmation-panel:has(> .confirmation-targets) > h2, .confirmation-main > .confirmation-panel:has(> .confirmation-warnings) > h2 { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); font-size: 13px; }
+.confirmation-main .confirmation-targets { padding: var(--space-3) var(--space-4); gap: var(--space-2); }
+.confirmation-targets > div { border: 1px solid var(--line); background: var(--surface-subtle); }
+.confirmation-warnings { list-style: none; display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; font-size: 12px; line-height: 20px; }
+.confirmation-warnings li { display: grid; grid-template-columns: 90px 1fr; align-items: start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
+.confirmation-warnings li:last-child { border-bottom: 0; }
 .confirmation-remember p { margin: var(--space-2) 0 0; }
-.confirmation-main .confirmation-footer { position: relative; margin-top: auto; padding-top: var(--space-6); flex-wrap: wrap; }
+.confirmation-main .confirmation-footer { position: relative; margin-top: var(--space-2); padding-top: var(--space-6); flex-wrap: wrap; }
 .confirmation-footer-rule { position: absolute; top: 0; left: 0; width: 100%; height: 1px; background: var(--line); mask: url('../assets/analysis-confirmation/b1105.svg') 0 0 / 1050px 1px no-repeat; pointer-events: none; }
 .confirmation-footer > p { flex: 1; }
 @media (max-width: 1000px) { .confirmation-cards { grid-template-columns: 1fr; } .confirmation-targets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
