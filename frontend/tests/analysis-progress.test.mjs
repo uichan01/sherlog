@@ -44,3 +44,6 @@ test('mock adapter cancellation, skip, terminal stability and failure scenarios 
   for(const scenario of ['partial','failure']){first=await a.start(r.request,scenario,signal);await new Promise(resolve=>setTimeout(resolve,4));done=await a.read(first.runId,signal);assert.equal(done.status,scenario==='partial'?'partial':'failed');assert.equal(done.failure.file,'Sequence.log')}
   const b=createMockProgressAdapter({delay:0,stageMs:10000});first=await b.start(r.request,'success',signal);assert.equal((await b.cancel(first.runId,signal)).status,'cancelled')
 })
+test('saved terminal summary restores without starting a new run and preserves handoff',()=>{
+ const saved=snapshot('completed',3);const m=new ProgressModel(adapter({start:async()=>{throw Error('must not run')}}),receipt(),60000,saved);saved.percent=0;assert.equal(m.snapshot().snapshot.percent,100);m.showResult();assert.equal(m.snapshot().handoff.snapshot.status,'completed');m.dispose()
+})

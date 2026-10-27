@@ -13,6 +13,9 @@ const ok = message => { passed.push(message); console.log('PASS', message) }
 const next = page => page.getByRole('button', { name: '다음 · 읽는 방법', exact: true })
 const date14 = page => page.getByRole('button', { name: '2026/10/14 로그 있음', exact: true })
 async function ready(page) {
+  await page.locator('h1:visible').waitFor()
+  const home = page.getByRole('button', { name: '새 분석 시작', exact: true })
+  if (await home.isVisible()) await home.click()
   await expect(page.getByRole('heading', { name: '새 분석', exact: true })).toBeVisible()
   await expect(next(page)).toBeDisabled()
   const themeButton = page.getByRole('button', { name: /테마로 전환/ })
@@ -25,6 +28,7 @@ async function chooseDate(page) {
   await expect(page.getByText('로그 파일 15개', { exact: true })).toBeVisible()
   await expect(next(page)).toBeEnabled()
 }
+async function visit(page, url) { await page.goto(url); await page.getByRole('button', { name: '새 분석 시작', exact: true }).click() }
 async function assertTheme(page, theme, action = next(page)) {
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
   await expect(page.locator('.selection-panel').first()).toHaveCSS('background-color', theme === 'dark' ? 'rgb(20, 21, 24)' : 'rgb(255, 255, 255)')
@@ -316,7 +320,7 @@ async function confirmationFlow(page, label) {
   await page.getByRole('button', { name: '로그 선택 바꾸기', exact: true }).click()
   await page.getByRole('button', { name: '2026/10/15 로그 있음', exact: true }).click()
   await next(page).click(); await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click(); await page.getByRole('button', { name: '다음 · 확인', exact: true }).click()
-  await expect(page.getByRole('region', { name: '1 로그 선택', exact: true })).toContainText('2026/10/15'); await expect(remember).not.toBeChecked(); await expect(page.locator('.progress-main')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '1 로그 선택', exact: true })).toContainText('2026/10/15'); await expect(remember).not.toBeChecked(); await expect(page.locator('.progress-main:visible')).toHaveCount(0)
   await page.getByRole('button', { name: '로그 선택 바꾸기', exact: true }).click()
   ok(`${label}: confirmation edit links, updated summaries and resets, unknown metrics, remember option, duplicate prevention, mock receipt, keyboard and themes`)
 }
@@ -427,7 +431,7 @@ async function browser() {
     harness = await server(5199, 'vite.test.config.ts')
     browser = await chromium.launch({ channel: 'chrome', headless: true })
     const page = await browser.newPage({ viewport: { width: 1440, height: 1024 } }); page.setDefaultTimeout(10000); const errors = []; page.on('pageerror', e => errors.push(e.message))
-    await page.goto('http://127.0.0.1:5198'); await ready(page)
+    await visit(page, 'http://127.0.0.1:5198'); await ready(page)
     await expect(page.getByRole('note')).toContainText('브라우저 미리보기')
     await page.getByRole('button', { name: /테마로 전환/ }).focus()
     await expect(page.getByRole('tooltip')).toContainText('테마로 전환')
@@ -455,7 +459,7 @@ async function browser() {
     await creationFlow(page, 'browser')
     await confirmationFlow(page, 'browser')
     for (const scenario of ['summary-failure', 'calendar-failure', 'profile-list-failure', 'profile-preview-failure', 'profiles-empty']) {
-      await page.goto(`http://127.0.0.1:5199/harness.html?scenario=${scenario}`)
+      await visit(page, `http://127.0.0.1:5199/harness.html?scenario=${scenario}`)
       await page.getByRole('button', { name: '목업 폴더 등록', exact: true }).click()
       if (scenario === 'profiles-empty') {
         await chooseDate(page); await next(page).click()
@@ -484,7 +488,7 @@ async function browser() {
       ok(`browser: injected ${scenario} UI and retry`)
     }
     for (const scenario of ['baseline-failure', 'baselines-empty']) {
-      await page.goto(`http://127.0.0.1:5199/harness.html?scenario=${scenario}`)
+      await visit(page, `http://127.0.0.1:5199/harness.html?scenario=${scenario}`)
       await page.getByRole('button', { name: '목업 폴더 등록', exact: true }).click(); await chooseDate(page); await next(page).click()
       await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click()
       const action = page.getByRole('button', { name: '다음 · 확인', exact: true })
@@ -500,7 +504,7 @@ async function browser() {
       ok(`browser: injected ${scenario} recovery/empty state`)
     }
     for (const operation of ['propose', 'validate', 'approve']) {
-      await page.goto(`http://127.0.0.1:5199/harness.html?scenario=review-${operation}-failure`)
+      await visit(page, `http://127.0.0.1:5199/harness.html?scenario=review-${operation}-failure`)
       await page.getByRole('button', { name: '목업 폴더 등록', exact: true }).click(); await chooseDate(page); await next(page).click()
       await prepareReview(page, 'SYNTHETIC RETRY')
       const validate = page.getByRole('button', { name: '현재 규칙 목업 검증', exact: true })
@@ -516,7 +520,7 @@ async function browser() {
       ok(`browser: injected review ${operation} failure and retry`)
     }
     for (const operation of ['load', 'save']) {
-      await page.goto(`http://127.0.0.1:5199/harness.html?scenario=creation-${operation}-failure`)
+      await visit(page, `http://127.0.0.1:5199/harness.html?scenario=creation-${operation}-failure`)
       await page.getByRole('button', { name: '목업 폴더 등록', exact: true }).click(); await chooseDate(page); await next(page).click()
       await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click()
       await page.getByRole('button', { name: 'TEST_RCP_03 PROC 정상 기준 만들기', exact: true }).click()
@@ -528,7 +532,7 @@ async function browser() {
       ok(`browser: injected baseline creation ${operation} failure and retry`)
     }
     for (const scenario of ['confirmation-failure', 'confirmation-mismatch']) {
-      await page.goto(`http://127.0.0.1:5199/harness.html?scenario=${scenario}`)
+      await visit(page, `http://127.0.0.1:5199/harness.html?scenario=${scenario}`)
       await page.getByRole('button', { name: '목업 폴더 등록', exact: true }).click(); await chooseDate(page); await next(page).click()
       await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click(); await page.getByRole('button', { name: '다음 · 확인', exact: true }).click()
       await page.getByRole('button', { name: '분석 시작 · 목업', exact: true }).click()
@@ -537,7 +541,7 @@ async function browser() {
       ok(`browser: injected ${scenario} and validated receipt handling`)
     }
     for (const scenario of ['progress-start-failure', 'progress-read-failure', 'progress-cancel-failure', 'progress-mismatch']) {
-      await page.goto(`http://127.0.0.1:5199/harness.html?scenario=${scenario}`)
+      await visit(page, `http://127.0.0.1:5199/harness.html?scenario=${scenario}`)
       await page.getByRole('button', { name: '목업 폴더 등록', exact: true }).click(); await chooseDate(page); await next(page).click()
       await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click(); await page.getByRole('button', { name: '다음 · 확인', exact: true }).click()
       await page.getByRole('button', { name: '분석 시작 · 목업', exact: true }).click()

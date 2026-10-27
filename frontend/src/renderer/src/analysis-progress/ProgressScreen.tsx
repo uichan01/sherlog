@@ -10,18 +10,21 @@ import { formatDate } from '../log-selection/calendar.ts'
 import type { AnalysisPreviewReceipt } from '../analysis-confirmation/types.ts'
 import { ProgressModel } from './model.ts'
 import { STAGE_NAMES, type ProgressAdapter, type Scenario } from './types.ts'
+import type { ProgressSnapshot } from './types.ts'
+import type { ProgressUpdate } from '../home/model.ts'
 import './style.css'
 
 const statusText = { running: '진행 중 · 목업', completed: '완료 · 목업', partial: '일부 실패 · 목업', failed: '실패 · 목업', cancelled: '취소됨 · 목업' }
 const stageText = { pending: '대기', running: '진행 중', completed: '완료', skipped: '건너뜀', failed: '실패' }
 const duration = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
-export function ProgressScreen({ receipt, adapter, onBack, onProfile }: { receipt: AnalysisPreviewReceipt; adapter: ProgressAdapter; onBack: () => void; onProfile: () => void }) {
-  const [model] = useState(() => new ProgressModel(adapter, receipt))
+export function ProgressScreen({ receipt, adapter, onBack, onProfile, onHome, onUpdate, initialSnapshot }: { receipt: AnalysisPreviewReceipt; adapter: ProgressAdapter; onBack: () => void; onProfile: () => void; onHome?: () => void; onUpdate?: (update: ProgressUpdate) => void; initialSnapshot?: ProgressSnapshot }) {
+  const [model] = useState(() => new ProgressModel(adapter, receipt, 500, initialSnapshot))
   const state = useSyncExternalStore(model.subscribe, model.snapshot)
   const [cancelOpen, setCancelOpen] = useState(false)
   const cancelButton = useRef<HTMLButtonElement>(null)
   const backButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => { void model.start(); return model.dispose }, [model])
+  useEffect(() => { if (!initialSnapshot) void model.start(); return model.dispose }, [model, initialSnapshot])
+  useEffect(() => { onUpdate?.(structuredClone({ snapshot: state.snapshot, starting: state.starting, cancelling: state.cancelling, error: state.error })) }, [state.snapshot, state.starting, state.cancelling, state.error, onUpdate])
   const snapshot = state.snapshot, active = model.active()
   const { reading, choices, explicitErrorsOnly } = receipt.request.selection
   const { logs, profile } = reading
@@ -50,7 +53,7 @@ export function ProgressScreen({ receipt, adapter, onBack, onProfile }: { receip
     {snapshot?.status === 'cancelled' && <Alert role="status"><AlertTitle>목업 진행을 취소했어요</AlertTitle><AlertDescription>결과 전달은 막았어요. 설정은 유지되며 실제 로그·분석 작업은 변경하지 않았어요.</AlertDescription></Alert>}
     <Card className="progress-demo" role="region" aria-label="목업 테스트 옵션"><label className="label-2" htmlFor="progress-scenario">다음 실행 시나리오 · 화면 테스트 전용</label><select id="progress-scenario" disabled={Boolean(active)} value={state.scenario} onChange={event => model.setScenario(event.target.value as Scenario)}><option value="success">정상 완료</option><option value="partial">일부 실패 · 결과 있음</option><option value="failure">실패 · 결과 없음</option></select><span className="caption">실행 중 변경할 수 없어요. 종료 후 시나리오를 골라 다시 실행할 수 있어요. 앱 종료 시 모의 진행은 사라져요.</span>{!active && snapshot && <Button variant="outline" onClick={() => void model.start()}>목업 다시 실행</Button>}</Card>
     {state.handoff && <Card className="progress-demo" role="region" aria-label="결과 화면 전달값"><h2 className="title-3">결과 화면 연결 준비</h2><p>{formatDate(state.handoff.request.selection.reading.logs.date)} · {state.handoff.request.selection.reading.profile.name} v{state.handoff.request.selection.reading.profile.version} · {state.handoff.snapshot.status === 'partial' ? '일부 실패' : '완료'} · 목업</p><p className="caption">선택 스냅샷과 목업 실행 상태를 전달값으로 준비했어요. 실제 웨이퍼 결과·근거 로그와 결과 본문은 후속 화면에서 연결해요.</p></Card>}
-    <footer className="selection-footer progress-footer"><div className="progress-actions"><Button ref={backButton} variant="outline" disabled={Boolean(active)} onClick={onBack}>설정 확인으로 돌아가기</Button>{snapshot?.failure && <Button variant="outline" onClick={onProfile}>② 읽는 방법으로</Button>}<Button ref={cancelButton} variant="outline" disabled={state.starting || state.cancelling || snapshot?.status !== 'running'} onClick={() => setCancelOpen(true)}>분석 취소</Button></div><Button disabled={!snapshot?.resultAvailable || state.cancelling} onClick={() => model.showResult()}>{snapshot?.status === 'partial' ? '이대로 결과 연결 확인 · 목업' : '결과 연결 확인 · 목업'}</Button><p className="caption">홈에서 기다리기 · 준비 중. 홈·결과 본문과 실제 작업 API는 아직 연결하지 않았어요.</p></footer>
+    <footer className="selection-footer progress-footer"><div className="progress-actions">{onHome && <Button variant="outline" onClick={onHome}>홈에서 기다리기</Button>}<Button ref={backButton} variant="outline" disabled={Boolean(active)} onClick={onBack}>설정 확인으로 돌아가기</Button>{snapshot?.failure && <Button variant="outline" onClick={onProfile}>② 읽는 방법으로</Button>}<Button ref={cancelButton} variant="outline" disabled={state.starting || state.cancelling || snapshot?.status !== 'running'} onClick={() => setCancelOpen(true)}>분석 취소</Button></div><Button disabled={!snapshot?.resultAvailable || state.cancelling} onClick={() => model.showResult()}>{snapshot?.status === 'partial' ? '이대로 결과 연결 확인 · 목업' : '결과 연결 확인 · 목업'}</Button><p className="caption">홈에서 기다려도 목업 진행은 계속돼요. 앱 종료 시 이력은 사라지며 실제 결과 본문·작업 API는 미연결이에요.</p></footer>
     <Dialog open={cancelOpen} onOpenChange={open => { if (!state.cancelling) setCancelOpen(open) }}><DialogContent className="progress-cancel-dialog" showCloseButton={!state.cancelling} onCloseAutoFocus={event => { event.preventDefault(); (cancelButton.current && !cancelButton.current.disabled ? cancelButton.current : backButton.current)?.focus() }}><DialogHeader><DialogTitle>목업 분석 진행 취소</DialogTitle><DialogDescription>모의 진행을 멈추고 설정은 유지해요. 요청 중 완료되면 완료 상태를 보여주며 취소됐다고 표시하지 않아요.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" disabled={state.cancelling} onClick={() => setCancelOpen(false)}>계속 진행</Button><Button variant="destructive" disabled={state.cancelling || snapshot?.status !== 'running'} onClick={async () => { await model.cancel(); setCancelOpen(false) }}>{state.cancelling ? '취소 요청 중…' : '취소 확인'}</Button></DialogFooter></DialogContent></Dialog>
   </main>
 }
