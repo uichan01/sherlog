@@ -296,6 +296,30 @@ def test_rule_that_lumps_different_sentences_is_flagged(tmp_path, regex, flagged
     assert mode.review == []
 
 
+@pytest.mark.parametrize("values, examples", [
+    # 사용자 이름처럼 글자로만 된 값이 바뀌어도 한 형태다. 이름이 9종을 넘어도(OpenSSH invalid user) 놓치지 않는다
+    ([f"invalid user {name}" for name in "admin oracle test guest ubnt pi support ftpuser nagios git".split()]
+     + ["root", "git", "root"], [1, 11]),
+    # 대문자 이름(SOFTWARE·SYSTEM)만 다른 한 문장은 한 형태라 걸지 않는다
+    ([f"{hive} into registry key from path" for hive in "SOFTWARE SYSTEM SECURITY SAM COMPONENTS DEFAULT".split()], []),
+    # 자리마다 단어가 다 다른 자유 글은 형태가 9종 이상이라 걸지 않는다
+    ([f"{a} {b} {c}" for a, b, c in zip("one two three four five six seven eight nine".split(),
+                                        "red blue green gold pink gray cyan lime teal".split(),
+                                        "cat dog fox owl bee ant elk yak emu".split())], []),
+])
+def test_values_that_differ_in_one_place_are_one_form(tmp_path, values, examples):
+    def lumped(types):
+        types["submodule"]["rules"] = [{"id": "failed", "regex": r"^Failed password for .+ from \S+$",
+                                        "template": "Failed password for <*> from <*>", "event_type": "info"}]
+
+    path = tmp_path / "Submodule98_18.log"
+    path.write_bytes(b"".join(HEAD + f"Failed password for {v} from 10.0.0.{i}".encode() + b"\r\n" for i, v in enumerate(values)))
+    _, types = report_of([submodule_job(path)], edited(lumped))
+    failed = rules_of(types["submodule"])["failed"]
+    assert failed.review == (["broad_slot"] if examples else [])
+    assert [e.line_no for e in failed.examples] == examples  # 형태마다 첫 줄
+
+
 def test_slow_rule_is_flagged_and_runaway_file_fails_alone(tmp_path):
     def slow_first(types):
         # (a+)+$는 a가 이어지다 b로 끝나는 줄에서 a 수에 따라 지수 시간이 걸린다(22개는 약 0.1초, 40개는 끝나지 않음)
