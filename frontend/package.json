@@ -17,7 +17,7 @@
     "start": "electron-vite preview",
     "package:win": "npm run build && electron-builder --win --dir",
     "test:smoke": "node tests/smoke.cjs",
-    "test:model": "node --experimental-strip-types --test tests/log-selection.test.mjs tests/parsing-profile.test.mjs tests/baseline-selection.test.mjs tests/profile-review.test.mjs tests/baseline-create.test.mjs",
+    "test:model": "node --experimental-strip-types --test tests/log-selection.test.mjs tests/parsing-profile.test.mjs tests/baseline-selection.test.mjs tests/profile-review.test.mjs tests/baseline-create.test.mjs tests/analysis-confirmation.test.mjs",
     "test:packaged": "node tests/smoke.cjs --packaged",
     "licenses:report": "node scripts/licenses.cjs"
   },

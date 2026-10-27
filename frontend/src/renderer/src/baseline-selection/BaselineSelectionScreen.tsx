@@ -12,7 +12,7 @@ import { BaselineModel } from './model.ts'
 import { scopeKey, type BaselineAdapter, type ComparisonSelection, type RecipeScope, type BaselineOption } from './types.ts'
 import './style.css'
 
-export function BaselineSelectionScreen({ reading, adapter, onBack, onLogs, onCreate, createdBaseline }: { reading: ReadingSelection; adapter: BaselineAdapter; onBack: () => void; onLogs: () => void; onCreate?: (row: RecipeScope) => void; createdBaseline?: BaselineOption }) {
+export function BaselineSelectionScreen({ reading, adapter, onBack, onLogs, onCreate, createdBaseline, onNext }: { reading: ReadingSelection; adapter: BaselineAdapter; onBack: () => void; onLogs: () => void; onCreate?: (row: RecipeScope) => void; createdBaseline?: BaselineOption; onNext?: (selection: ComparisonSelection) => void }) {
   const [model] = useState(() => new BaselineModel(adapter, reading))
   const state = useSyncExternalStore(model.subscribe, model.snapshot)
   const [handoff, setHandoff] = useState<ComparisonSelection | null>(null)
@@ -22,7 +22,7 @@ export function BaselineSelectionScreen({ reading, adapter, onBack, onLogs, onCr
   const blocked = model.blockedReason()
   const moduleName = reading.logs.moduleId.replace(/^module/, 'Module')
   const selectedCount = Object.values(state.selected).filter(Boolean).length
-  function next(skip = false) { const selection = model.selection(skip); if (selection) setHandoff(selection) }
+  function next(skip = false) { const selection = model.selection(skip); if (selection) { setHandoff(selection); onNext?.(selection) } }
   return <main className="selection-main profile-main baseline-main">
     <h1 className="title-1" tabIndex={-1}>새 분석 · 비교 기준</h1>
     <AnalysisSteps current={3} logLabel={`${formatDate(reading.logs.date)} · ${moduleName}`} profileLabel={`${reading.profile.name} v${reading.profile.version}`} onLogs={onLogs} onProfile={onBack} />
@@ -52,6 +52,6 @@ export function BaselineSelectionScreen({ reading, adapter, onBack, onLogs, onCr
     </Card>
     {state.catalog && <Card role="region" className="selection-panel baseline-choice-summary" aria-label="이번 비교 선택"><h2 className="label-1">이번 분석 요약 · 목업</h2><p>{formatDate(reading.logs.date)} · {moduleName} · {reading.profile.name} v{reading.profile.version} · {reading.alarm.include ? 'Alarm 포함' : 'Alarm 제외'}</p><ul>{state.catalog.recipes.map(row => <li key={scopeKey(row)}>{row.recipe} · {row.processType} → {model.options(row).find(item => item.id === state.selected[scopeKey(row)])?.name || '비교 안 함'}</li>)}</ul></Card>}
     <footer className="selection-footer profile-footer baseline-footer"><span className="profile-footer-rule" aria-hidden="true"><span /></span><Button variant="secondary" size="lg" onClick={onBack}>이전 · 읽는 방법</Button><p id="baseline-next-reason" className="caption" role="status">{blocked || '정상 기준이 없는 범위는 명시적인 오류만 찾아요.'}</p><Button variant="outline" className="baseline-skip-button" size="lg" disabled={Boolean(blocked)} aria-describedby="baseline-next-reason" onClick={() => next(true)}>정상 기준 없이 진행</Button><Button size="lg" disabled={Boolean(blocked)} aria-describedby="baseline-next-reason" onClick={() => next()}>다음 · 확인</Button></footer>
-    {handoff && <Card className="selection-panel" role="region" aria-label="확인 단계 전달값"><h2 className="title-3">④로 보낼 선택을 준비했어요 · 목업</h2><p>{handoff.explicitErrorsOnly ? '모든 범위 비교 안 함' : `${handoff.choices.filter(item => item.baseline).length}개 범위 정상 기준 비교`} · {handoff.reading.alarm.include ? 'Alarm 포함' : 'Alarm 제외'}</p><ul>{handoff.choices.map(item => <li key={scopeKey(item)}>{item.recipe} · {item.processType} → {item.baseline ? `${item.baseline.name} v${item.baseline.version}` : '비교 안 함'}</li>)}</ul><p className="caption">④ 확인 화면과 분석 실행은 아직 연결하지 않았어요. 이 전달값은 FE 내부 목업이며 실제 작업 요청이 아니에요.</p><Button variant="secondary" onClick={() => setHandoff(null)}>비교 기준 계속 확인</Button></Card>}
+    {!onNext && handoff && <Card className="selection-panel" role="region" aria-label="확인 단계 전달값"><h2 className="title-3">④로 보낼 선택을 준비했어요 · 목업</h2><p>{handoff.explicitErrorsOnly ? '모든 범위 비교 안 함' : `${handoff.choices.filter(item => item.baseline).length}개 범위 정상 기준 비교`} · {handoff.reading.alarm.include ? 'Alarm 포함' : 'Alarm 제외'}</p><ul>{handoff.choices.map(item => <li key={scopeKey(item)}>{item.recipe} · {item.processType} → {item.baseline ? `${item.baseline.name} v${item.baseline.version}` : '비교 안 함'}</li>)}</ul><p className="caption">④ 확인 화면과 분석 실행은 아직 연결하지 않았어요. 이 전달값은 FE 내부 목업이며 실제 작업 요청이 아니에요.</p><Button variant="secondary" onClick={() => setHandoff(null)}>비교 기준 계속 확인</Button></Card>}
   </main>
 }

@@ -138,3 +138,7 @@ npm run licenses:report
 의존성 설치 후 npm run licenses:report로 고지를 갱신할 수 있다. 복사한 shadcn 소스의 MIT 원문은 frontend/licenses/SHADCN_UI_LICENSE.md이며 배포 패키지에 함께 포함된다. Radix/Lucide/Tailwind 등 패키지별 고지는 THIRD_PARTY_LICENSES.md와 배포 node_modules의 원문을 유지한다.
 
 현재 ② 추가 후 모델 테스트는 총 17개, smoke는 13개 그룹, Windows 패키지는 6개 그룹으로 확대됐다. 아래 기반/① 기록은 당시 이력이며 최신 범위와 한계는 [읽는 방법 화면](PARSING_PROFILE_SCREEN.md)을 기준으로 확인한다.
+
+## 확인·분석 시작 화면 추가 (2026-10-27)
+
+최신 origin/dev db36f64에서 feat/analysis-confirmation-screen을 만들고 Figma 7번 ④를 연결했다. ③의 다음 버튼으로 진입하며 요약 수정·기억 옵션·목업 요청 확인까지 제공한다. 실제 API·작업 생성·8번 진행 화면·설정 저장은 후속 범위다. 모델 55개, 브라우저/빌드 Electron 통합 30개 그룹, 타입 검사와 Electron/웹 빌드가 통과했다. 이번 변경으로 패키지 EXE와 실제 OS 폴더 대화상자를 새로 검증하지 않았다. 자세한 적용 차이·전달 형식·한계는 [확인·분석 시작 화면](ANALYSIS_CONFIRMATION_SCREEN.md)을 따른다. 기존 절의 테스트 수와 미확인 항목은 당시 이력이다.

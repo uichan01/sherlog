@@ -6,6 +6,7 @@ import { createMockProfileAdapter } from '../src/renderer/src/parsing-profile/mo
 import { createMockBaselineAdapter } from '../src/renderer/src/baseline-selection/mockAdapter.ts'
 import { createMockReviewAdapter } from '../src/renderer/src/profile-review/mockAdapter.ts'
 import { createMockCreationAdapter } from '../src/renderer/src/baseline-create/mockAdapter.ts'
+import { createMockConfirmationAdapter } from '../src/renderer/src/analysis-confirmation/mockAdapter.ts'
 import '../../docs/design/tokens.css'
 import '../../docs/design/components.css'
 import '../src/renderer/src/style.css'
@@ -39,4 +40,7 @@ for (const method of ['propose', 'validate', 'approve'] as const) {
 const creationAdapter = createMockCreationAdapter()
 if (scenario === 'creation-load-failure') { const original = creationAdapter.load; creationAdapter.load = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return original(...args) } }
 if (scenario === 'creation-save-failure') { const original = creationAdapter.save; creationAdapter.save = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return original(...args) } }
-createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} baselineAdapter={baselineAdapter} reviewAdapter={reviewAdapter} creationAdapter={creationAdapter} />)
+const confirmationAdapter = createMockConfirmationAdapter()
+if (scenario === 'confirmation-failure') { const original = confirmationAdapter.previewStart; confirmationAdapter.previewStart = async (...args) => { if (!failed) { failed = true; throw new Error('test-only') }; return original(...args) } }
+if (scenario === 'confirmation-mismatch') { const original = confirmationAdapter.previewStart; confirmationAdapter.previewStart = async (...args) => ({ ...await original(...args), requestKey: 'mismatched-test-only' }) }
+createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} baselineAdapter={baselineAdapter} reviewAdapter={reviewAdapter} creationAdapter={creationAdapter} confirmationAdapter={confirmationAdapter} />)
