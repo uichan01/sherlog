@@ -1,12 +1,12 @@
 # SHERLOG API 설계
 
-> 2026-10-27 · v0.1.0 · health·설정·카탈로그·프로파일 API 구현, 나머지는 설계 계약 · 작업: S15P31B107-54 / -25 / -66 / -67 / -68 / -69
+> 2026-10-27 · v0.1.0 · health·설정·카탈로그·프로파일 API 구현, 나머지는 설계 계약 · 작업: S15P31B107-54 / -25 / -66 / -67 / -68 / -69 / -70
 
 ## 1. 목적과 적용 범위
 
 FE가 분석할 로그를 고르고, BE가 DATA·실행 복원·정상 비교·AI를 호출하며, 결과에서 원문까지 추적하기 위한 계약이다. 전체 경로·필드 정의는 [상세 목록](ENDPOINTS.md)과 [OpenAPI JSON](API_CONTRACT.json)에 있다. 사용자의 실제 로그나 운영 DB에 적용한 API가 아니다.
 
-S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66에서 기본 runtime의 DB 생성/버전·스키마·FK·WAL 준비를 health=ok에 연결했다. 분석 엔진 준비나 중단 job/AI 상태 복구를 보장하지 않는다. S15P31B107-67은 getSettings/replaceSettings와 strong ETag·원자적 설정 파일 교체·기본 참조 검증을 구현했다. [설정 API](../SETTINGS_API.md)에 최초 기본값·거부 조건·작업 snapshot 사용법을 기록했다. -68은 경로 확인·날짜 자리 추론·날짜/파일 메타데이터 조회와 snapshot 커서·취소 가능한 분리 작업자를 구현했다. [카탈로그 API](../CATALOG_API.md)에 접근 오류·시간/캐시 한도·미분류·실행/FE 전달 규칙을 기록했다. -69는 수동 프로파일 목록·등록·상세·초안 교체·검증·승인 6개 API를 구현했다. [프로파일 API](../PROFILES_API.md)에 200행 표본·Alarm 수락·승인 전 파일/설정 확인·승인 불변 저장을 기록했다. 나머지 27개 operationId는 planned이고 실제로 등록하지 않아 공통 404를 반환한다. 실행·인증·오류 검증은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다. 실행 OpenAPI는 세션으로 보호된 /api/openapi.json이며 전체 설계 계약과 구분한다.
+S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66에서 기본 runtime의 DB 생성/버전·스키마·FK·WAL 준비를 health=ok에 연결했다. 분석 엔진 준비나 중단 job/AI 상태 복구를 보장하지 않는다. S15P31B107-67은 getSettings/replaceSettings와 strong ETag·원자적 설정 파일 교체·기본 참조 검증을 구현했다. [설정 API](../SETTINGS_API.md)에 최초 기본값·거부 조건·작업 snapshot 사용법을 기록했다. -68은 경로 확인·날짜 자리 추론·날짜/파일 메타데이터 조회와 snapshot 커서·취소 가능한 분리 작업자를 구현했다. [카탈로그 API](../CATALOG_API.md)에 접근 오류·시간/캐시 한도·미분류·실행/FE 전달 규칙을 기록했다. -69는 수동 프로파일 목록·등록·상세·초안 교체·검증·승인 6개 API를 구현했다. [프로파일 API](../PROFILES_API.md)에 200행 표본·Alarm 수락·승인 전 파일/설정 확인·승인 불변 저장을 기록했다. -70은 [AI 프로파일 제안 BE 연동](../PROFILE_PROPOSALS_API.md)의 주입 계약·DATA 샘플링·검사·새 draft 저장을 구현했다. 실제 생성기는 미제공이며 기본 runtime은 503 AI_UNAVAILABLE이다. 실제 AI 호출/품질 검증은 남아 있다. 나머지 26개 operationId는 planned이고 실제로 등록하지 않아 공통 404를 반환한다. 실행·인증·오류 검증은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다. 실행 OpenAPI는 세션으로 보호된 /api/openapi.json이며 전체 설계 계약과 구분한다.
 
 기능은 [요구사항 v0.2](../requirements/REQUIREMENTS_SPEC.md), 역할은 [프로젝트 명세](../PROJECT_SPEC.md), 데이터는 [테이블 정의서](../architecture/TABLE_DEFINITIONS.md)와 [조회 규칙](../architecture/QUERY_RULES.md)을 참조했다. 새로운 기능이나 테이블을 추가하는 문서가 아니다. API에 반환할 파생값과 저장할 값을 구분한다.
 
@@ -143,7 +143,7 @@ observed_facts/suspected_points의 각 항목은 text와 evidence_refs를 갖는
 
 -69에서 아래 수동 프로파일 흐름을 구현했다. 호출·표본·동시성·오류의 실제 동작은 [프로파일 API](../PROFILES_API.md)를 따른다. 프로파일의 name/version/status/source는 DATA ParsingProfile에 한 번만 저장한다. profile_version은 DATA version_id다. 초안의 규칙을 수정하면 검증 상태를 무효화하고 draft로 되돌린다. 검증 성공 시 validated로 바꾸고, 승인 API만 approved로 바꿀 수 있다. 승인 직전에 규칙 ETag·샘플 루트 설정·파일 size/mtime와 검증 범위가 같고 can_proceed가 true인지 확인한다. 변경됐으면 409 REVALIDATION_REQUIRED이다. 승인 규칙은 덮어쓰지 않고 새 버전으로 등록한다. 승인된 규칙의 재검증은 새 리포트를 반환만 하며 과거 승인 근거를 덮어쓰지 않는다.
 
-AI 프로파일 제안은 작업 큐 테이블을 새로 만들지 않고 최대 120초의 제한된 동기 호출로 제안한다. 프로파일이 없는 새 형식에서는 사용자가 각 샘플 파일의 log_type(sequence/submodule/alarm)을 지정하고 종류마다 최소 1개를 선택한다. 파일명을 보고 확정 분류한 것으로 취급하지 않는다. UI는 HTTP 대기 상태를 표시한다. 성공한 새 draft만 저장하고 생성 근거를 generation_json에 남긴다. 실패는 503/504 또는 검증 422다. 프로파일을 다시 제안하면 새 name/version 조합을 요청한다. 생성 실패를 진행 중 analysis_job으로 위장하지 않는다. 작업형 비동기 생성이 꼭 필요해지면 별도 설계한다.
+-70에서 AI 프로파일 제안의 BE 파이프라인과 주입 계약을 구현했다. 실제 AI 제공자는 아직 없으며 기본 runtime은 503이다. 아래 동작의 BE 계약 테스트는 테스트용 제공자로 실행했고 실제 AI 호출 성공을 뜻하지 않는다. [제안 API](../PROFILE_PROPOSALS_API.md)를 따른다. AI 프로파일 제안은 작업 큐 테이블을 새로 만들지 않고 최대 120초의 제한된 동기 호출로 제안한다. 프로파일이 없는 새 형식에서는 사용자가 각 샘플 파일의 log_type(sequence/submodule/alarm)을 지정하고 종류마다 최소 1개를 선택한다. 파일명을 보고 확정 분류한 것으로 취급하지 않는다. UI는 HTTP 대기 상태를 표시한다. 성공한 새 draft만 저장하고 생성 근거를 generation_json에 남긴다. 실패는 503/504 또는 검증 422다. 프로파일을 다시 제안하면 새 name/version 조합을 요청한다. 생성 실패를 진행 중 analysis_job으로 위장하지 않는다. 작업형 비동기 생성이 꼭 필요해지면 별도 설계한다.
 
 정상 기준은 완료된 process 표본과 포함/제외 사유, 항목별 범위 정책만 입력받는다. 클라이언트의 평균·표준편차·임의 baseline_id/version은 받지 않는다. 서버가 통계를 계산하고 version과 baseline_id를 배정한다. PM·recipe·process_type·profile_version이 맞아야 하며 포함 표본이 최소 1개여야 한다. 정상으로 확인한 표본 선택은 사용자의 판단이고 API가 로그에 없는 정상 원인을 확정하지 않는다.
 

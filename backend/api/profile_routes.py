@@ -10,6 +10,7 @@ from api.models import ErrorResponse
 from api.profile_models import ProfileCreate, ProfileDraftWrite, ProfileRecord, ProfileSummaryPage, ProfileValidation, ProfileValidationRequest
 from api.profile_repository import public_record, record_tag
 from api.profile_service import ProfileService
+from api.proposal_models import ProfileProposalRequest
 from api.runtime import get_runtime
 from api.settings_service import invalid
 
@@ -23,7 +24,7 @@ Version = Annotated[str,Query(min_length=1)]
 
 async def profile_input(request: Request):
     path = request.url.path
-    if path == '/api/profiles':
+    if path in ('/api/profiles','/api/profiles/proposals'):
         allowed = {'status','limit','cursor'} if request.method == 'GET' else set()
     else:
         allowed = {'profile_version'}
@@ -71,6 +72,20 @@ async def create_profile(body: ProfileCreate,response: Response,service: Service
     response.headers['Location'] = '/api/profiles/detail?' + urlencode({'profile_version':body.profile.version_id})
     response.headers['Cache-Control'] = 'no-store'
     return public_record(row)
+
+
+@router.post('/proposals',operation_id='proposeProfile',status_code=201,response_model=ProfileRecord,
+             dependencies=[Depends(profile_input)],responses={**ERRORS,504:{'model':ErrorResponse},201:{'headers':{
+                 'ETag':{'schema':{'type':'string'}},'Location':{'schema':{'type':'string'}}}}})
+async def propose_profile(body: ProfileProposalRequest,request: Request,response: Response):
+    service = getattr(get_runtime(request),'proposals',None)
+    if service is None:
+        raise ApiError(503,'NOT_READY','프로파일 제안 서비스가 준비되지 않았습니다.',retryable=True)
+    value,tag = await connected(request,service.propose(body))
+    response.headers['ETag']=tag
+    response.headers['Location']='/api/profiles/detail?' + urlencode({'profile_version':value.profile_version})
+    response.headers['Cache-Control']='no-store'
+    return value
 
 
 @router.get('/detail',operation_id='getProfile',response_model=ProfileRecord,

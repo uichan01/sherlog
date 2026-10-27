@@ -2,7 +2,7 @@
 
 > 2026-10-27 · S15P31B107-69 · Python 3.12 · BE 1 이어진
 
-수동 프로파일을 등록하고 합성 또는 사용자가 등록한 로그 표본으로 검증한 뒤 승인한다. [설정 API](SETTINGS_API.md)의 대표 PM·별칭·루트와 [카탈로그 API](CATALOG_API.md)의 파일 참조를 사용한다. HTTP는 기존 로컬 세션·Host·Origin 정책을 따른다. AI 후보 생성(-70)과 Electron의 실제 HTTP 연결은 후속 작업이다.
+수동 프로파일을 등록하고 합성 또는 사용자가 등록한 로그 표본으로 검증한 뒤 승인한다. [설정 API](SETTINGS_API.md)의 대표 PM·별칭·루트와 [카탈로그 API](CATALOG_API.md)의 파일 참조를 사용한다. HTTP는 기존 로컬 세션·Host·Origin 정책을 따른다. -70은 [AI 후보 제안 BE 연동](PROFILE_PROPOSALS_API.md)을 제공한다. 실제 AI 제공자는 아직 없으며 기본 호출은 503이다. 실제 후보 생성 검증과 Electron HTTP 연결은 후속 작업이다.
 
 ## 호출 순서
 

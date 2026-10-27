@@ -1,0 +1,82 @@
+# AI 프로파일 제안 BE 연동
+
+> 2026-10-27 · S15P31B107-70 · BE 1 이어진 / AI 정의찬 / DATA 금준영
+
+## 현재 구현 범위
+
+POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링→주입형 AI 제공자→후보 검사→새 draft 저장을 연결했다. **실제 AI 생성기·프롬프트·토크나이저는 아직 없다**(사용자 확인). 기본 runtime은 503 AI_UNAVAILABLE을 반환하고 후보나 analysis_job 행을 만들지 않는다. 테스트용 StubProvider는 BE 계약 검증에만 사용하며 AI 품질·실제 호출 성공의 근거가 아니다.
+
+실제 AI 제공자의 입출력·오류·가명 처리 검토와 실호출 검증은 남아 있다. 아래는 AI 담당자가 구현할 **BE 주입 계약**이며 이미 제공된 AI 구현을 설명하는 문서가 아니다. 승인 흐름은 [프로파일 API](PROFILES_API.md), 표본의 원래 의미는 [DATA 연동 안내](architecture/DATA_HANDOFF.md)를 따른다.
+
+## HTTP 요청과 응답
+
+```json
+{
+  "name":"new-equipment",
+  "version":1,
+  "samples":{
+    "pm":"Module1",
+    "target_date":"20261006",
+    "files":[
+      {"source_root":"Module1","source_file":"20261006/sequence.log","log_type":"sequence"},
+      {"source_root":"Module1","source_file":"20261006/submodule.log","log_type":"submodule"},
+      {"source_root":"Module1","source_file":"20261006/alarm.log","log_type":"alarm"}
+    ]
+  },
+  "instructions":"이전 후보에서 누락한 End 변형도 구분해 주세요."
+}
+```
+
+instructions는 선택이며 기본 빈 문자열, 최대 2000자다. 원문 전체·키를 넣는 용도가 아니며 generation에 저장하지 않는다. API가 사용자 문장의 모든 비밀을 자동 식별하는 기능은 제공하지 않는다. 세션·Host·Origin과 공통 ErrorResponse를 사용하고 쿼리·추가 필드·중복 파일 참조를 거부한다.
+
+Sequence/Submodule/Alarm은 각각 최소 1개, 전체 최대 20개다. log_type은 사용자가 지정한 제안용 표본 종류이며 파일명으로 확정한 종류가 아니다. PM 별칭은 대표 PM으로 해소한다. Sequence/Submodule은 선택 PM 루트만, Alarm은 설정에 전용 alarm_root가 있으면 그 루트(source_root=alarm)만 사용한다. 전용 루트가 없으면 선택 PM 루트의 Alarm 파일을 사용한다.
+
+source_file은 등록 root_dir 기준 상대 경로이며 카탈로그에서 선택 날짜의 실제 파일과 일치해야 한다. 절대 경로·부모 이동·역슬래시·다른 PM/날짜 참조를 거부한다. 실제 경계 밖 링크도 거부한다. 설정·파일의 크기/수정 시각/식별 정보/읽기 권한을 표본 선택과 저장 전에 대조한다.
+
+성공은 201 ProfileRecord·ETag·URL 인코딩한 상세 Location·Cache-Control: no-store다. name/version으로 DATA version_id를 사용한다. 승인·validated 상태로 승격하지 않고 **새 draft/llm**만 저장한다. validation_json은 빈 객체다. AI 제안을 사용하려면 별도로 validateProfile→approveProfile을 거친다. 중복 버전은 기존 값을 덮어쓰지 않고 409 RESOURCE_IN_USE다.
+
+## DATA 샘플링과 검증
+
+내용을 읽는 샘플러는 별도 자식 프로세스로 실행한다. DATA select_sample을 종류마다 한 번 호출하고 seed=0, 샘플 예산 18000토큰 추정치, 이어진 구간·모양별 대표 선택을 그대로 사용한다. 한 파일 4MiB, 전체 16MiB, 물리 행 128KiB, 파일당 100000행, 입출력 8MiB 한도로 메모리 사용을 제한한다. 초과는 일부 파일만 성공으로 저장하지 않고 503 QUERY_BUDGET_EXCEEDED다. 빈 필수 표본도 거부한다.
+
+DATA는 알려진 SEMES LOT/wafer 자리에서 발견한 값을 같은 모양의 가명으로 바꾼다. **전체 비밀·임의 장비 식별자에 대한 익명화가 아니다.** 상대 파일명과 원래 행 번호는 유지되고, 원문에 있는 경로·기타 식별자를 모두 지우지 않는다. 절대 등록 루트·자격증명은 provider 입력에 보내지 않는다. 새로운 형식/외부 전송 정책에서 추가 마스킹이 필요하면 DATA·AI와 먼저 형식을 정한다. 파일명의 날짜·시각과 원문 시각을 임의로 바꾸지 않는다.
+
+제공자가 돌려준 후보는 ParsingProfile의 strict JSON 검사·정규식/규칙 의미 검사를 통과해야 한다. 요청한 name/version·draft/llm·해당 로그 종류 하나가 일치해야 하며 승인 상태·다른 이름·다른 종류를 받아 보정해 저장하지 않는다. 세 후보를 합친 뒤 DATA 파일 분류가 사용자의 지정 종류와 일치하는지 확인한다. 원본 파일의 앞 200행에 check_profile을 실행해 can_proceed와 각 종류의 관측/파일 성공을 확인한다. 이 검증의 원문 예시는 provider에 보내거나 generation에 저장하지 않는다.
+
+## AI 제공자 주입 계약
+
+기준 코드: [proposal_provider.py](../backend/api/proposal_provider.py). 앱 구성 시 create_app(config, proposal_provider=provider), 또는 사용자 runtime_factory에서 open_runtime(config, proposal_provider=provider)로 주입한다. 커스텀 runtime_factory와 create_app의 provider 인자를 동시에 지정하면 구성 오류다. HTTP 요청으로 모듈 경로·키·모델을 주입하지 않는다. 제공자가 사용하는 HTTP client와 키 수명은 해당 구성자가 관리한다.
+
+| 호출/타입 | BE가 요구하는 계약 |
+| --- | --- |
+| ProposalInput | name, version, DATA LogSample 하나, instructions. 파일 경로는 상대 source_file이며 LogSample text는 DATA 가명 처리 결과 |
+| count_input_tokens(request) → int | **실제 사용할 모델의 토크나이저**로 전체 지시문·스키마·입력 직렬화까지 센 정확한 입력 토큰 수. bool/음수/None/추정치 불가 |
+| generate(request, max_output_tokens=8000) | 동일 입력으로 한 종류의 ParsingProfile JSON을 생성. 취소를 준수하고 모델·프롬프트 선택/보완은 AI가 담당 |
+| ProposalOutput | profile_json(최대 1MiB), model, prompt_version, reasons, usage |
+| ProviderUsage 또는 null | 실제 제공된 input_tokens/output_tokens만 기록. 일부/전체 미제공은 null. 추정 샘플 토큰으로 채우지 않음 |
+
+세 종류를 sequence→submodule→alarm 순으로 요청하며 **각 호출마다** 전체 입력+예약 출력 8000≤30000을 검사한다. DATA UTF-8 바이트/3 추정치는 표본 선택에만 쓴다. 이 추정치를 모델 usage로 저장하거나 정확한 토큰 계산을 대신하지 않는다. 토큰 초과는 422 TOKEN_BUDGET_EXCEEDED이며 provider 생성 호출을 하지 않는다. 실제 제공 usage도 한도를 검사한다. 생성·토큰 계산에서 발생한 원시 예외 메시지는 공개하지 않는다.
+
+**AI 제공 후 남은 확인:** 실제 모듈·모델/프롬프트 버전, 직렬화/토크나이저 일치, 사내 호출 인증·오류·usage 계약, 샘플 마스킹 검토, 합성 로그의 실호출 후보 품질과 취소를 확인해야 한다. 현재 이 항목은 검증되지 않았다.
+
+## 저장·시간 제한·늦은 결과
+
+generation_json에는 종류별 모델·프롬프트 버전·이유·실제 usage, 선택한 파일/행 참조, DATA의 실제 읽은 입력 행 수와 선택 행 수, 추정 표본 토큰, 200행 검증의 수치, 토큰 정책·시각을 보관한다. 원시 프롬프트·응답·샘플 text·키는 저장하지 않는다. generation 공개 허용 필드에 policy를 추가했다. 기존 parsing_profile 4개 컬럼과 DATA DTO를 유지한다.
+
+제안은 전역 1개, 전체 준비 예산 최대 120초다. 메타데이터는 카탈로그의 5초·2개 제한, 샘플러는 30초·1개, 내용 검증은 기존 ProfileRunner의 2개 작업자·파일당 30초 제한을 공유한다. 전체 준비 시간 초과는 504 AI_TIMEOUT이며 자식 정리를 기다린다. 따라서 취소 정리 시간은 응답까지 추가될 수 있다.
+
+취소/timeout된 provider 호출은 늦게 반환해도 결과를 버린다. 남은 provider task가 정리되기 전에는 재요청을 503 BUSY로 막아 작업이 무제한 쌓이지 않게 한다. provider는 취소를 준수해야 하며 runtime 종료는 소유한 요청·provider·샘플러 task와 프로세스 정리를 기다린다. Python에서 취소를 무시하는 임의 외부 구현을 강제로 안전 종료할 수 있다고 보장하지 않는다.
+
+파일 I/O와 제공자 호출은 DB 트랜잭션 밖에서 한다. 마지막 저장은 settings.guard→단일 writer 안에서 설정·기한·중복 버전을 재확인하고 profile/generation을 함께 INSERT한다. 오류는 롤백한다. 최종 짧은 커밋이 접수된 뒤 HTTP 연결이 끊기면 기존 원자적 저장 정책대로 커밋 완료를 기다릴 수 있다. provider 자체의 늦은 반환이 DB를 쓰는 callback은 없다.
+
+| 오류 | 의미 |
+| --- | --- |
+| 403 / 404 | 루트/파일 접근 거부 또는 선택 날짜 리소스 없음 |
+| 409 SOURCE_CHANGED / RESOURCE_IN_USE | 선택·생성 중 표본/설정 변경 또는 중복 버전 |
+| 422 VALIDATION_ERROR / UNSUPPORTED_PROFILE / TOKEN_BUDGET_EXCEEDED | 잘못된 선택, 후보 구조/종류/표본 파싱 실패, 토큰 초과 |
+| 503 AI_UNAVAILABLE / AI_DISABLED / BUSY / QUERY_BUDGET_EXCEEDED | 제공자 미연결·호출/토크나이저 실패, AI 비활성, 동시 처리 제한, 샘플/조회 한도 |
+| 504 AI_TIMEOUT | 전체 준비 기한 또는 제공자 timeout |
+
+## 검증 근거
+
+test_profile_proposals.py는 합성 임시 파일·실제 SQLite·DATA 자식 프로세스와 **테스트용** StubProvider로 BE 계약을 검증한다. 등록 루트/날짜·세 종류·가명 처리·정확한 입력 예산·usage null·비정상 JSON/규칙/분류/파싱·중복 버전·원자적 롤백·생성 중 변경·샘플러 timeout·늦은 결과 격리·연결 취소/종료를 포함한다. 실제 AI 생성이나 실제 SMB·배포 패키지 성능은 검증 범위가 아니다. 전체 검사 명령은 [API 개발 참고](api/README.md)를 따른다.
