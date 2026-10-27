@@ -288,7 +288,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 | `message` | 줄 머리를 뺀 원문 | |
 | `params` | `[{name, value, unit, kind: "unknown"}]`. 설정값인지 측정값인지는 판단하지 않는다 (NFR-05) | `[{"name": "temp", "value": 64.98}]` |
 | `attrs` | 유형별 추가 값. 아래 고정 이름과 그 밖의 값(job 시각, Severity, RCV 응답 등). 값은 원문 문자열 그대로다 | `{"recipe": "TEST_RCP_03"}` |
-| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`(시각이 `ts_format`에 안 맞음. 줄 머리의 원래 값은 `attrs.ts_raw`에 남긴다, -94), `level_unmapped`, `process_type_unknown`. 어느 쪽에나 붙는 것: `line_incomplete`(줄바꿈으로 끝나지 않은 마지막 줄. 쓰는 중이었을 수 있다, 4.1) | `pm_mismatch` |
+| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`(시각이 `ts_format`에 안 맞음. 줄 머리의 원래 값은 `attrs.ts_raw`에 남긴다, -94), `ts_truncated`(시각은 읽혔지만 `ts` 바로 뒤에 소수 초·초가 남았는데 `ts_format`에 `%f`가 없다. 밀리초를 다른 그룹에 뺐거나 초를 버린 것이다, -105), `level_unmapped`, `process_type_unknown`. 어느 쪽에나 붙는 것: `line_incomplete`(줄바꿈으로 끝나지 않은 마지막 줄. 쓰는 중이었을 수 있다, 4.1) | `pm_mismatch` |
 | `profile_version` | 이 줄을 해석한 프로파일 버전 | |
 
 **`attrs` 고정 이름 [결정]:** BE 2는 실행 열(LOT·웨이퍼·슬롯·레시피·Step 번호와 이름)을 이 이름으로 꺼내 채운다(ERD 테이블 정의서 5.1). 그래서 프로파일은 같은 값을 줄마다 다른 이름으로 뽑지 않는다. 7장 검증기가 필수인 이름을 확인한다.
@@ -640,6 +640,7 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다.
 | 10-27 | 검증기는 이름 없는 `<*>` 자리에 문장 2~8종을 묶은 규칙을 `broad_slot`으로 표시한다. 판정은 바꾸지 않는다(7장, -95) | LLM 프로파일이 서로 다른 오류 문장을 한 규칙에 묶어도 "모두 읽음"이었다. 정답 없이 잴 수 있는 신호가 필요하다. 공개 로그 프로파일 22건이 모두 실제로 템플릿을 묶은 규칙이었다 |
 | 10-27 | 목록을 읽는 사이 사라진 파일은 건너뛰고, 카탈로그는 다시 조회(409)로 알린다. 열거 실패·권한 거부는 그대로 오류다(4장, -103) | -68 뒤로 파일 하나가 열거와 `stat` 사이에 지워지면 그날 목록 전체가 404 "로그 기준 경로를 찾을 수 없습니다"가 됐다. 원본 문제라 고칠 수 없으니 나머지 파일을 막지 않는다. Windows의 `os.stat`은 접근 거부·공유 위반이면 디렉터리 정보로 대신 읽어, 열거된 일반 파일에서 다른 오류는 사실상 나지 않는다 |
 | 10-27 | 회의 결정 D01~D06(-22)에 대한 DATA 입장과 더미 실측을 DATA 연동 안내 3장에 남긴다(12장, -104) | DATA 검토 없이 정해졌다. 그대로 구현하면 겹친 함수 실행 하나가 사라지고(D02), 뜻이 다른 두 `wafer` 값이 충돌해 웨이퍼가 미연결이 될 수 있다(D03) |
+| 10-27 | 시각은 읽혔지만 `ts` 바로 뒤에 소수 초·초가 남았는데 `ts_format`에 `%f`가 없으면 엔진이 `ts_truncated`(`partial`)를 붙인다(6.1, -105) | 공개 HealthApp에서 LLM 프로파일이 밀리초를 다른 그룹에 빼 2,000줄의 밀리초가 모두 사라졌는데 통과율 1.0·GA 1.0이었다. D01의 같은 초 안 순서와 1초 미만 수행 시간이 경고 없이 틀린다. 기준 프로파일 4개·OpenAI 프로파일 35개에는 0건이다 |
 
 ## 15. 작업 계획
 
@@ -682,3 +683,4 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다.
 | [S15P31B107-95](https://ssafy.atlassian.net/browse/S15P31B107-95) | 검증기: 서로 다른 문장을 한 자리에 묶은 규칙 표시(10-27) | 2 | -40 |
 | [S15P31B107-103](https://ssafy.atlassian.net/browse/S15P31B107-103) | 목록을 읽는 사이 사라진 파일이 그날 목록 전체를 막지 않게 하기(10-27) | 1 | -68 |
 | [S15P31B107-104](https://ssafy.atlassian.net/browse/S15P31B107-104) | 회의 결정(D01~D06)에 대한 DATA 입장 기록(10-27) | 1 | -22 |
+| [S15P31B107-105](https://ssafy.atlassian.net/browse/S15P31B107-105) | 시각 뒤의 소수 초·초를 버린 프로파일 표시(10-27) | 1 | -94 |

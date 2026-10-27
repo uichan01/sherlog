@@ -155,6 +155,20 @@ def test_ts_that_does_not_fit_the_format_is_kept_raw(tmp_path):
     assert "ts_raw" not in ok.attrs  # 읽힌 시각은 ts에만 둔다
 
 
+@pytest.mark.parametrize("ts_group, ts_format, truncated", [
+    (r"(?P<ts>[^\].]+)\.(?P<ms>\d+)", "%Y/%m/%d %H:%M:%S", True),  # 밀리초를 다른 그룹에 뺐다(공개 HealthApp에서 LLM이 한 실수)
+    (r"(?P<ts>\d{4}/\d{2}/\d{2} \d{2}:\d{2}):[^\]]+", "%Y/%m/%d %H:%M", True),  # 초까지 버렸다
+    (r"(?P<ts>[^\]]+)", "%Y/%m/%d %H:%M:%S.%f", False),  # 기본 프로파일
+])
+def test_digits_left_right_after_the_ts_are_flagged(tmp_path, ts_group, ts_format, truncated):
+    # 시각은 읽혔지만 원문의 밀리초·초가 버려졌다. 검증기 통과율과 채점이 모두 멀쩡해 보여 경고 없이 같은 초 안의 순서가 사라진다
+    header = SUBMODULE["header"]["regex"].replace(r"(?P<ts>[^\]]+)", ts_group)
+    path = write(tmp_path, "Submodule1_10.log", [(HEAD + "subfunction1 Start.").encode()])
+    (event,), _ = parse(path, profile(header={"regex": header, "ts_format": ts_format}))
+    assert event.unparsed_reason == ("ts_truncated" if truncated else None)
+    assert event.ts.startswith("2026-10-06T18:03")
+
+
 def test_process_lines_get_process_type_from_the_map(tmp_path):
     path = write(
         tmp_path,
