@@ -1,0 +1,56 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { SettingsModel, settingsProblems, pathProblem, inferTemplate, inferAlarmTemplate, alarmFileProblem, checkPeriod } from '../src/renderer/src/analysis-settings/model.ts'
+import { initialSettings } from '../src/renderer/src/analysis-settings/mockAdapter.ts'
+const adapter=()=>({source:'mock',save:async(data,revision)=>({version:1,source:'mock',revision:revision+1,data:structuredClone(data)}),check:async row=>({source:'mock',moduleId:row.id,pathTemplate:row.pathTemplate,status:'available',days:['20261014']})})
+function deferred(){let resolve;const promise=new Promise(r=>resolve=r);return {resolve,promise}}
+test('fixture settings valid and Windows/UNC date template inference preserves actual selection boundary',()=>{
+ assert.deepEqual(settingsProblems(initialSettings()),[]);assert.equal(inferTemplate('C:\\EQ\\20261014\\PM1'),'C:\\EQ\\{날짜}\\PM1');assert.equal(inferTemplate('\\\\host\\share\\20261014\\PM1'),'\\\\host\\share\\{날짜}\\PM1')
+ for(const path of ['C:\\no-date','C:\\20260230\\PM1','C:\\20261014\\20261015'])assert.throws(()=>inferTemplate(path))
+ for(const path of ['relative\\{날짜}','http://host/{날짜}','C:\\x\\..\\{날짜}','\\\\?\\C:\\{날짜}','C:\\x\\{date}','C:\\{날짜}\\{날짜}','\\\\user@host\\share\\{날짜}'])assert.ok(pathProblem(path))
+})
+test('names/default references and numeric ranges block invalid draft',()=>{
+ for(const edit of [v=>v.modules[0].name='alarm',v=>v.modules[0].name=' Module1',v=>v.modules[1].name='module1',v=>v.defaultModule='missing',v=>v.missingEndMinutes=0,v=>v.deviationPercent=101,v=>v.maxEvidenceLines=1.5,v=>v.retentionCount=0,v=>v.missingEndMinutes=NaN]){const value=initialSettings();edit(value);assert.ok(settingsProblems(value).length)}
+})
+test('dirty/discard and leave confirmation preserve last saved state',()=>{
+ const m=new SettingsModel(adapter(),initialSettings());assert.equal(m.dirty(),false);m.edit('deviationPercent',8);assert.equal(m.requestLeave(),false);assert.equal(m.snapshot().leaveRequested,true);m.cancelLeave();assert.equal(m.dirty(),true);m.discard();assert.equal(m.snapshot().draft.deviationPercent,5);assert.equal(m.requestLeave(),true);m.dispose()
+})
+test('save is immutable, duplicate start blocked and future capture cannot alter old snapshot',async()=>{
+ const task=deferred();let calls=0;const a=adapter();a.save=async(data,revision)=>{calls++;await task.promise;return {version:1,source:'mock',revision:revision+1,data}};const m=new SettingsModel(a,initialSettings());m.edit('deviationPercent',8);const save=m.save();await m.save();m.edit('deviationPercent',20);assert.equal(calls,1);task.resolve();await save;assert.equal(m.snapshot().saved.data.deviationPercent,8);const old=m.capture();m.edit('deviationPercent',9);await m.save();assert.equal(old.data.deviationPercent,8);const copy=m.capture();copy.data.modules[0].name='changed';assert.equal(m.capture().data.modules[0].name,'Module1');m.dispose()
+})
+test('save failure and malformed echo preserve draft and original save for retry',async()=>{
+ let fail=true;const a=adapter();const original=a.save;a.save=async(...args)=>{if(fail)throw Error();return original(...args)};const m=new SettingsModel(a,initialSettings());m.edit('retentionCount',30);await m.save();assert.equal(m.capture().revision,0);assert.equal(m.snapshot().draft.retentionCount,30);assert.ok(m.snapshot().error);fail=false;await m.save();assert.equal(m.capture().revision,1);m.dispose()
+ const b=adapter();b.save=async(data,revision)=>({version:1,source:'mock',revision:revision+1,data:{...data,retentionCount:999}});const n=new SettingsModel(b,initialSettings());n.edit('retentionCount',30);await n.save();assert.equal(n.capture().revision,0);assert.ok(n.snapshot().error);n.dispose()
+})
+test('changed or deleted path ignores late checks even when adapter ignores AbortSignal',async()=>{
+ const task=deferred();let row;const a=adapter();a.check=async value=>{row=value;return task.promise};const m=new SettingsModel(a,initialSettings());const pending=m.check('module1');m.editModule('module1',{pathTemplate:'C:\\NEW\\{날짜}'});task.resolve({source:'mock',moduleId:row.id,pathTemplate:row.pathTemplate,status:'available',days:['20261014']});await pending;assert.equal(m.snapshot().checks.module1,undefined);assert.equal(m.snapshot().checking.module1,false);m.dispose()
+})
+test('check failure retries and response must match module/path/source',async()=>{
+ let fail=true;const a=adapter();const original=a.check;a.check=async(...args)=>{if(fail)throw Error();return original(...args)};const m=new SettingsModel(a,initialSettings());await m.check('module1');assert.ok(m.snapshot().checkErrors.module1);fail=false;await m.check('module1');assert.equal(m.snapshot().checks.module1.source,'mock');m.editModule('module1',{name:'ModuleOne'});assert.equal(m.snapshot().checks.module1,undefined);a.check=async row=>({...await original(row),moduleId:'other'});await m.check('module1');assert.equal(m.snapshot().checks.module1,undefined);m.dispose()
+})
+test('folder cancellation/error preserve path, browser mock disclosure, dispose ignores late pick',async()=>{
+ const m=new SettingsModel(adapter(),initialSettings());const path=m.snapshot().draft.modules[0].pathTemplate;await m.pick('module1',async()=>({status:'cancelled'}));assert.equal(m.snapshot().draft.modules[0].pathTemplate,path);await m.pick('module1',async()=>({status:'error',message:'test'}));assert.ok(m.snapshot().error);await m.pick('module1',async()=>({status:'selected',path:'MOCK:/fake'}),true);assert.equal(m.snapshot().draft.modules[0].pathTemplate,'C:\\SHERLOG_DEMO\\{날짜}\\Module1');assert.match(m.snapshot().notice,/목업/);const task=deferred();const p=m.pick('module1',async()=>task.promise);m.dispose();task.resolve({status:'selected',path:'C:\\NEW\\20261014'});await p;assert.notEqual(m.snapshot().draft.modules[0].pathTemplate,'C:\\NEW\\{날짜}')
+})
+test('delete default clears preference, last module remains and draft never deletes actual data',()=>{
+ const m=new SettingsModel(adapter(),initialSettings());m.removeModule('module1');assert.equal(m.snapshot().draft.defaultModule,'');m.removeModule('module2');m.removeModule('module3');assert.equal(m.snapshot().draft.modules.length,1);m.discard();assert.equal(m.snapshot().draft.modules.length,3);m.addModule();assert.equal(m.snapshot().draft.modules.length,4);assert.ok(settingsProblems(m.snapshot().draft).length);m.dispose()
+})
+test('alarm file template is distinct from directory root and requires valid date and log extension',()=>{
+ assert.equal(inferAlarmTemplate('D:\\SCAMS\\Alarm\\20261014.log'),'D:\\SCAMS\\Alarm\\{날짜}.log')
+ assert.equal(inferAlarmTemplate('D:\\20261014\\Alarm.txt'),'D:\\{날짜}\\Alarm.txt')
+ for(const file of ['D:\\Alarm.log','D:\\20260230.log','D:\\20261014.exe','D:\\20261014\\20261014.log'])assert.throws(()=>inferAlarmTemplate(file))
+ assert.ok(alarmFileProblem('D:\\Alarm\\{날짜}'));assert.equal(alarmFileProblem(''), '')
+ assert.equal(checkPeriod(['20261021','20261014','20261021']),'10/14–10/21');assert.equal(checkPeriod([]),'—')
+})
+test('alarm picker retains path on cancel/error and suppresses late disposed replies',async()=>{
+ const m=new SettingsModel(adapter(),initialSettings()),old=m.snapshot().draft.alarmFileTemplate
+ await m.pickAlarm(async()=>({status:'cancelled'}));assert.equal(m.snapshot().draft.alarmFileTemplate,old)
+ await m.pickAlarm(async()=>({status:'error',message:'test'}));assert.equal(m.snapshot().draft.alarmFileTemplate,old)
+ await m.pickAlarm(async()=>({status:'selected',path:'C:\\20261015.txt'}));assert.equal(m.snapshot().draft.alarmFileTemplate,'C:\\{날짜}.txt')
+ const task=deferred(),p=m.pickAlarm(async()=>task.promise);m.dispose();task.resolve({status:'selected',path:'D:\\20261014.log'});await p;assert.equal(m.snapshot().draft.alarmFileTemplate,'C:\\{날짜}.txt')
+})
+test('dialog path selection can be staged locally without changing saved list until apply',async()=>{
+ const m=new SettingsModel(adapter(),initialSettings()),old=m.snapshot().draft.modules[0].pathTemplate;let local=''
+ await m.pick('module1',async()=>({status:'selected',path:'C:\\20261014\\New'}),false,value=>local=value)
+ assert.equal(local,'C:\\{날짜}\\New');assert.equal(m.snapshot().draft.modules[0].pathTemplate,old);assert.equal(m.dirty(),false)
+ m.editModule('module1',{pathTemplate:local});assert.equal(m.dirty(),true);assert.equal(m.requestLeave('analysis'),false);assert.equal(m.snapshot().leaveTarget,'analysis');m.cancelLeave();assert.equal(m.requestLeave('home'),false);assert.equal(m.snapshot().leaveTarget,'home');m.dispose()
+})

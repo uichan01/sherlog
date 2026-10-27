@@ -1,5 +1,15 @@
 # FRONTEND 실행 환경
 
+홈과 분석 설정은 같은 SideNavigation을 사용하며 홈 상단의 중복 분석 설정 버튼은 제거했다. 메뉴에서 홈↔설정을 이동하고 현재 화면을 강조한다. 메뉴가 있는 화면은 메뉴를 제외한 영역, 메뉴가 없는 분석 화면은 전체 본문 영역을 기준으로 가운데 정렬한다. 숨겨진 메뉴 공간은 예약하지 않는다. 모든 화면의 본문 최대 1108px·안쪽 여백 24px과 고정 스크롤바 공간은 유지한다.
+
+2026-10-27 최초 정렬 변경 후 타입 검사·Electron 빌드·웹 빌드와 회귀 36개·홈 3개·설정 5개 검증 그룹이 통과했다. 이후 메뉴가 없는 화면의 우측 치우침 피드백에 따라 메뉴 예약 공간을 제거했다. 정렬 검사는 홈↔설정의 같은 좌표, 분석 화면의 전체 영역 중앙 배치와 화면 간 같은 너비를 기준으로 갱신했다. OS 선택창 응답은 테스트에서 대체하며 실제 수동 폴더 선택을 새로 확인한 결과는 아니다.
+
+메뉴 예약 공간 제거 후 타입 검사·Electron/웹 빌드와 회귀 36개·홈 3개 그룹을 다시 통과했다. 브라우저와 빌드 Electron에서 분석 각 화면의 좌우 여백 차이가 1px 미만임을 확인했다. 설정 내부 변경은 없어 설정 전용 5개 그룹은 다시 실행하지 않았다.
+
+홈의 분석 설정에서 [모듈·경로/분석 기본값 목업 편집](ANALYSIS_SETTINGS_SCREEN.md)을 제공한다. 세션 저장·되돌리기·이탈 확인과 새 분석 요청 스냅샷까지 연결하며 실제 API·정책 적용·① 경로 목록 변경은 후속 범위다. 프로파일·정상 기준 관리 탭은 준비 중이다. 설정 검증은 `npm run test:settings`다.
+
+설정 1차 및 첨부 15번 반영 후 모델 83개, 기존 통합 36개·홈 3개·설정 5개 확인 그룹이 통과했고 타입 검사와 Electron/웹 빌드가 성공했다. 사용자가 제공한 15번 스크린샷으로 설정 레이아웃을 대조했으며 원본 노드·자산 수치는 호출 한도로 미확인이다. 웹 청크 크기 권고 경고 등 한계는 설정 문서를 따른다.
+
 최신 첫 화면은 [홈·분석 이력](HOME_ANALYSIS_HISTORY.md)이다. 새 분석 시작 → ①~④ → 진행으로 연결하며, 홈에서 기다리는 동안 목업 진행이 계속된다. 이번 세션의 이력만 보유하고 실제 작업/이력 API·영구 저장·결과 본문은 연결하지 않는다. 홈 전용 확인은 `npm run test:home`으로 실행한다.
 
 최신 화면 범위는 ①~④, 프로파일 검토·정상 기준 만들기, [Figma 8번 목업 분석 진행](ANALYSIS_PROGRESS_SCREEN.md)이다. ④의 분석 시작으로 모의 진행·취소·실패/재조회·결과 전달 상태를 확인한다. 실제 작업 API·홈 이력·결과 본문은 후속 범위이며 아래 초기 범위·검증 기록은 당시 이력이다.
@@ -46,8 +56,8 @@ node node_modules/electron/install.js
 
 ```text
 frontend/
-  src/main/index.ts          창, 앱 종료, 폴더 선택 dialog와 IPC 검증
-  src/preload/index.ts       window.sherlog.selectFolder만 노출
+  src/main/index.ts          창, 앱 종료, 폴더/알람 파일 선택 dialog와 IPC 검증
+  src/preload/index.ts       selectFolder/selectAlarmFile만 노출
   src/shared/desktop.ts      IPC 채널과 결과 타입
   src/renderer/src/          React 화면과 브라우저 어댑터
   src/renderer/src/log-selection/ 화면·선택 모델·타입·목업 어댑터/fixture
@@ -61,6 +71,8 @@ frontend/
 - `{ status: 'selected', path: string }`: main에서 받은 실제 폴더 경로
 - `{ status: 'cancelled' }`: 기존 선택을 유지
 - `{ status: 'error', message: string }`: 사용자용 오류 표시
+
+첨부 15번 설정 화면 반영 후 `window.sherlog.selectAlarmFile()`도 같은 결과 union을 반환한다. main에서 openFile·log/txt 필터를 사용하며 폴더 선택과 호출자 검사·중복 방지 잠금을 공유한다. 파일 경로만 반환하고 내용은 읽지 않는다. 브라우저는 고정 목업 알람 경로를 사용한다. 새 preload API 확인에는 Electron 재실행이 필요하다.
 
 React → preload → main → Windows 폴더 선택창 → 결과 반환 순서다. `contextIsolation`과 sandbox를 켜고 Node integration은 끈다. IPC는 해당 창의 main frame만 허용하고, 추가 창과 다른 URL로의 이동은 차단한다. 범용 ipcRenderer, 파일 읽기, 쉘 실행은 renderer에 노출하지 않는다.
 

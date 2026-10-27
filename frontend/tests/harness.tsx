@@ -8,6 +8,7 @@ import { createMockReviewAdapter } from '../src/renderer/src/profile-review/mock
 import { createMockCreationAdapter } from '../src/renderer/src/baseline-create/mockAdapter.ts'
 import { createMockConfirmationAdapter } from '../src/renderer/src/analysis-confirmation/mockAdapter.ts'
 import { createMockProgressAdapter } from '../src/renderer/src/analysis-progress/mockAdapter.ts'
+import { createMockSettingsAdapter } from '../src/renderer/src/analysis-settings/mockAdapter.ts'
 import '../../docs/design/tokens.css'
 import '../../docs/design/components.css'
 import '../src/renderer/src/style.css'
@@ -52,4 +53,7 @@ for (const method of ['start', 'read', 'cancel'] as const) {
   }
 }
 if (scenario === 'progress-mismatch') { const original = progressAdapter.read; progressAdapter.read = async (...args) => ({ ...await original(...args), runId: 'mock-wrong' }) }
-createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} baselineAdapter={baselineAdapter} reviewAdapter={reviewAdapter} creationAdapter={creationAdapter} confirmationAdapter={confirmationAdapter} progressAdapter={progressAdapter} />)
+const settingsAdapter = createMockSettingsAdapter()
+if (scenario === 'settings-save-failure') { const original = settingsAdapter.save; settingsAdapter.save = async (...args) => { if(!failed){failed=true;throw Error('test-only')};return original(...args) } }
+if (scenario === 'settings-check-failure') { const original = settingsAdapter.check; settingsAdapter.check = async (...args) => { if(!failed){failed=true;throw Error('test-only')};return original(...args) } }
+createRoot(document.getElementById('root')!).render(<App adapter={adapter} profileAdapter={profileAdapter} baselineAdapter={baselineAdapter} reviewAdapter={reviewAdapter} creationAdapter={creationAdapter} confirmationAdapter={confirmationAdapter} progressAdapter={progressAdapter} settingsAdapter={settingsAdapter} />)

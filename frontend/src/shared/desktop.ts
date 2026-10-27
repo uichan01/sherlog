@@ -1,4 +1,5 @@
 export const SELECT_FOLDER_CHANNEL = 'sherlog:select-folder'
+export const SELECT_ALARM_FILE_CHANNEL = 'sherlog:select-alarm-file'
 
 export type FolderSelection =
   | { status: 'selected'; path: string }
@@ -7,4 +8,5 @@ export type FolderSelection =
 
 export interface DesktopApi {
   selectFolder: () => Promise<FolderSelection>
+  selectAlarmFile: () => Promise<FolderSelection>
 }

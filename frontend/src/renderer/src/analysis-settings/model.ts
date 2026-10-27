@@ -1,0 +1,150 @@
+import type { FolderSelection } from '../../../shared/desktop.ts'
+import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, SettingsSnapshot } from './types.ts'
+
+export function pathProblem(path: string, optional = false): string {
+  if (!path && optional) return ''
+  if (!path.trim() || path.trim() !== path) return '앞뒤 공백 없는 절대 경로를 입력해 주세요.'
+  const value = path.replaceAll('/', '\\')
+  if (value.startsWith('\\\\?\\') || value.startsWith('\\\\.\\') || (!/^[a-z]:\\/i.test(value) && !/^\\\\[^\\@:\s]+\\[^\\:\s]+/.test(value))) return 'Windows 로컬 또는 UNC 절대 경로가 필요해요.'
+  if (value.split('\\').some(part => part === '..' || part === '.') || /[<>"|?*\x00-\x1f]/.test(value) || value.slice(2).includes(':')) return '상위 이동·장치 경로·사용할 수 없는 문자는 넣을 수 없어요.'
+  if ((value.match(/\{날짜\}/g) || []).length !== 1 || /[{}]/.test(value.replace('{날짜}', ''))) return '{날짜} 자리를 정확히 하나 넣어 주세요.'
+  return ''
+}
+export function inferTemplate(path: string): string {
+  const value = path.replaceAll('/', '\\'), pieces = value.split('\\')
+  const dates = pieces.filter(part => /^\d{8}$/.test(part) && new Date(Date.UTC(Number(part.slice(0,4)), Number(part.slice(4,6))-1, Number(part.slice(6)))).toISOString().slice(0,10).replaceAll('-','') === part)
+  if (dates.length !== 1) throw Error('YYYYMMDD 날짜 폴더가 정확히 하나 있는 폴더를 골라 주세요.')
+  const template = pieces.map(part => part === dates[0] ? '{날짜}' : part).join('\\')
+  if (pathProblem(template)) throw Error(pathProblem(template))
+  return template
+}
+export function alarmFileProblem(path: string): string {
+  const problem = pathProblem(path, true)
+  if (problem || !path) return problem
+  return /\.(log|txt)$/i.test(path) ? '' : '알람 로그 파일은 .log 또는 .txt 경로로 지정해 주세요.'
+}
+export function inferAlarmTemplate(path: string): string {
+  const normalized=path.replaceAll('/','\\'), parts=normalized.split('\\')
+  const candidates=parts.map((part,index)=>({index,match:part.match(/^(\d{8})(\.(?:log|txt))?$/i)})).filter(row=>row.match)
+  if(candidates.length!==1)throw Error('날짜(YYYYMMDD)가 한 번 포함된 알람 로그 파일을 골라 주세요.')
+  const candidate=candidates[0],date=candidate.match![1]
+  if(new Date(Date.UTC(Number(date.slice(0,4)),Number(date.slice(4,6))-1,Number(date.slice(6)))).toISOString().slice(0,10).replaceAll('-','')!==date)throw Error('알람 파일의 날짜를 확인해 주세요.')
+  parts[candidate.index]=`{날짜}${candidate.match![2]||''}`
+  const value=parts.join('\\'),problem=alarmFileProblem(value)
+  if(problem)throw Error(problem)
+  return value
+}
+export function checkPeriod(days: string[]): string {
+  const sorted=[...new Set(days)].sort()
+  if(!sorted.length)return '—'
+  const display=(day:string)=>`${day.slice(4,6)}/${day.slice(6)}`
+  return sorted.length===1?display(sorted[0]):`${display(sorted[0])}–${display(sorted[sorted.length-1])}`
+}
+export function settingsProblems(data: SettingsData): string[] {
+  const issues: string[] = []
+  if (!data.modules.length || data.modules.length > 50) issues.push('모듈은 1~50개로 유지해 주세요.')
+  const names = data.modules.map(row => row.name.toLowerCase())
+  if (new Set(data.modules.map(row => row.id)).size !== data.modules.length || new Set(names).size !== names.length || data.modules.some(row => !row.id.trim() || !row.name.trim() || row.name.trim() !== row.name || row.name.toLowerCase() === 'alarm')) issues.push('모듈 이름은 공백·중복·예약어 alarm 없이 입력해 주세요.')
+  for (const row of data.modules) { const issue = pathProblem(row.pathTemplate); if (issue) issues.push(`${row.name || '새 모듈'}: ${issue}`) }
+  const alarm = alarmFileProblem(data.alarmFileTemplate); if (alarm) issues.push(`알람 파일: ${alarm}`)
+  if (data.defaultModule && !data.modules.some(row => row.id === data.defaultModule)) issues.push('처음 고를 모듈을 다시 선택해 주세요.')
+  if (!Number.isFinite(data.missingEndMinutes) || data.missingEndMinutes <= 0) issues.push('End 누락 기준은 0보다 큰 분 단위 숫자예요.')
+  if (!Number.isFinite(data.deviationPercent) || data.deviationPercent < 0 || data.deviationPercent > 100) issues.push('기준 초과 비율은 0~100%예요.')
+  if (!Number.isSafeInteger(data.maxEvidenceLines) || data.maxEvidenceLines < 1 || data.maxEvidenceLines > 1000) issues.push('최대 근거 줄 수는 1~1000 정수예요.')
+  if (!Number.isSafeInteger(data.retentionCount) || data.retentionCount < 1) issues.push('보관 건수는 1 이상의 정수예요.')
+  if (typeof data.aiEnabled !== 'boolean' || typeof data.rememberLast !== 'boolean') issues.push('사용 여부를 확인해 주세요.')
+  return issues
+}
+interface State {
+  saved: SettingsSnapshot; draft: SettingsData; saving: boolean; picking: string; notice: string; error: string
+  checks: Record<string, PathCheck | undefined>; checking: Record<string, boolean>; checkErrors: Record<string,string>; leaveRequested: boolean; leaveTarget: 'home' | 'analysis'
+}
+export class SettingsModel {
+  private state: State
+  private listeners = new Set<() => void>()
+  private adapter: SettingsAdapter
+  private generation = 0
+  private saveAbort?: AbortController
+  private checkAbort = new Map<string,AbortController>()
+  private checkSerial = new Map<string,number>()
+  constructor(adapter: SettingsAdapter, initial: SettingsData) { this.adapter = adapter; this.state = { saved: { version:1, source:'mock', revision:0, data:structuredClone(initial) }, draft:structuredClone(initial), saving:false, picking:'', notice:'', error:'', checks:{}, checking:{}, checkErrors:{}, leaveRequested:false,leaveTarget:'home' } }
+  snapshot = () => this.state
+  subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
+  private patch(change: Partial<State>) { this.state = { ...this.state, ...change }; this.listeners.forEach(listener => listener()) }
+  dirty() { return JSON.stringify(this.state.draft) !== JSON.stringify(this.state.saved.data) }
+  busy() { return this.state.saving || Boolean(this.state.picking) }
+  capture(): SettingsSnapshot { return structuredClone(this.state.saved) }
+  private invalidate(id: string) { this.checkSerial.set(id, (this.checkSerial.get(id)||0)+1); this.checkAbort.get(id)?.abort(); this.patch({ checks:{...this.state.checks,[id]:undefined}, checking:{...this.state.checking,[id]:false}, checkErrors:{...this.state.checkErrors,[id]:''} }) }
+  editModule(id: string, values: Partial<Pick<SettingsModule,'name'|'pathTemplate'>>) {
+    if (this.busy()) return
+    this.invalidate(id)
+    this.patch({ draft:{...this.state.draft,modules:this.state.draft.modules.map(row => row.id === id ? {...row,...values} : row)}, notice:'', error:'' })
+  }
+  edit<K extends Exclude<keyof SettingsData,'modules'>>(key: K, value: SettingsData[K]) { if (!this.busy()) this.patch({ draft:{...this.state.draft,[key]:value}, notice:'',error:'' }) }
+  addModule(values: Pick<SettingsModule,'name'|'pathTemplate'> = {name:'',pathTemplate:''}) { if (!this.busy() && this.state.draft.modules.length < 50) this.patch({draft:{...this.state.draft,modules:[...this.state.draft.modules,{id:`custom-${crypto.randomUUID()}`,...values}]},notice:''}) }
+  removeModule(id: string) {
+    if (this.busy() || this.state.draft.modules.length <= 1) return
+    this.invalidate(id)
+    this.patch({draft:{...this.state.draft,modules:this.state.draft.modules.filter(row=>row.id!==id),defaultModule:this.state.draft.defaultModule===id?'':this.state.draft.defaultModule},notice:''})
+  }
+  async pick(id: string, choose: () => Promise<FolderSelection>, browserMock = false, onTemplate?: (value: string) => void) {
+    if (this.busy() || (!onTemplate && !this.state.draft.modules.some(row=>row.id===id))) return
+    const generation=this.generation;this.patch({picking:id,error:'',notice:''})
+    try {
+      const selected=await choose()
+      if(generation!==this.generation)return
+      if(selected.status==='cancelled'){this.patch({notice:'폴더 선택을 취소했어요. 기존 경로는 유지돼요.'});return}
+      if(selected.status==='error')throw Error(selected.message)
+      const path=browserMock?'C:\\SHERLOG_DEMO\\20261014\\Module1':selected.path
+      const template=inferTemplate(path)
+      this.patch({picking:''});if(onTemplate)onTemplate(template);else this.editModule(id,{pathTemplate:template})
+      this.patch({notice:browserMock?'브라우저 목업 경로를 넣었어요. 실제 폴더가 아니에요.':'선택 경로의 날짜 자리만 바꿨어요. 실제 접근 권한·파일 존재는 확인하지 않았어요.'})
+    } catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'폴더를 선택하지 못했어요.'})}
+    finally{if(generation===this.generation)this.patch({picking:''})}
+  }
+  async pickAlarm(choose: () => Promise<FolderSelection>, browserMock = false) {
+    if(this.busy())return
+    const generation=this.generation;this.patch({picking:'alarm-file',notice:'',error:''})
+    try{
+      const selected=await choose()
+      if(generation!==this.generation)return
+      if(selected.status==='cancelled'){this.patch({notice:'알람 파일 선택을 취소했어요. 기존 파일 경로는 유지돼요.'});return}
+      if(selected.status==='error')throw Error(selected.message)
+      const value=inferAlarmTemplate(browserMock?'D:\\SCAMS\\Alarm\\20261014.log':selected.path)
+      this.patch({picking:''});this.edit('alarmFileTemplate',value)
+      this.patch({notice:browserMock?'브라우저 목업 알람 파일 경로예요. 실제 파일을 선택하지 않았어요.':'알람 파일 경로만 선택했어요. 파일 내용·접근 권한은 확인하지 않았어요.'})
+    }catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'알람 파일을 선택하지 못했어요.'})}
+    finally{if(generation===this.generation)this.patch({picking:''})}
+  }
+  async check(id: string) {
+    const module=this.state.draft.modules.find(row=>row.id===id)
+    if(!module||this.busy()||this.state.checking[id]||pathProblem(module.pathTemplate))return
+    const serial=(this.checkSerial.get(id)||0)+1;this.checkSerial.set(id,serial)
+    this.checkAbort.get(id)?.abort();const signal=new AbortController();this.checkAbort.set(id,signal)
+    const generation=this.generation;this.patch({checking:{...this.state.checking,[id]:true},checkErrors:{...this.state.checkErrors,[id]:''}})
+    try {
+      const result=await this.adapter.check(structuredClone(module),signal.signal)
+      if(generation!==this.generation||serial!==this.checkSerial.get(id))return
+      if(result.source!=='mock'||result.moduleId!==id||result.pathTemplate!==module.pathTemplate||!['available','denied','unknown'].includes(result.status)||!Array.isArray(result.days)||result.days.some(day=>!/^\d{8}$/.test(day)))throw Error('Mismatched check')
+      this.patch({checks:{...this.state.checks,[id]:structuredClone(result)},checking:{...this.state.checking,[id]:false}})
+    }catch{if(generation===this.generation&&serial===this.checkSerial.get(id))this.patch({checking:{...this.state.checking,[id]:false},checkErrors:{...this.state.checkErrors,[id]:'목업 연결 확인에 실패했어요. 다시 확인해 주세요.'}})}
+  }
+  async save() {
+    if(this.busy()||!this.dirty()||settingsProblems(this.state.draft).length)return
+    const data=structuredClone(this.state.draft),revision=this.state.saved.revision,generation=this.generation
+    const signal=(this.saveAbort=new AbortController()).signal;this.patch({saving:true,error:'',notice:''})
+    try {
+      const result=await this.adapter.save(structuredClone(data),revision,signal)
+      if(generation!==this.generation)return
+      if(result.source!=='mock'||result.version!==1||result.revision!==revision+1||JSON.stringify(result.data)!==JSON.stringify(data)||settingsProblems(result.data).length)throw Error('Mismatched save')
+      this.patch({saved:structuredClone(result),draft:structuredClone(result.data),saving:false,notice:'이번 세션에 목업 설정을 저장했어요. 새 분석부터 요청 스냅샷에 포함하며 실제 API·디스크에는 저장하지 않아요.'})
+    }catch{if(generation===this.generation)this.patch({saving:false,error:'목업 설정을 저장하지 못했어요. 편집 내용과 이전 저장값을 유지했으니 다시 저장해 주세요.'})}
+  }
+  discard() {
+    if(this.busy())return
+    this.generation++;this.checkAbort.forEach(abort=>abort.abort());this.patch({draft:structuredClone(this.state.saved.data),checks:{},checking:{},checkErrors:{},notice:'마지막 세션 저장값으로 되돌렸어요.',error:'',leaveRequested:false})
+  }
+  requestLeave(target: 'home' | 'analysis' = 'home') { if(this.busy())return false;if(this.dirty()){this.patch({leaveRequested:true,leaveTarget:target});return false}return true }
+  cancelLeave() { this.patch({leaveRequested:false}) }
+  dispose = () => {this.generation++;this.saveAbort?.abort();this.checkAbort.forEach(abort=>abort.abort())}
+}
