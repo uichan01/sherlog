@@ -133,6 +133,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
    - Proxifier 실데이터에서 2,000줄 중 241줄을 이렇게 놓쳤다. 검증기는 이런 줄을 `near_miss`로 보여 준다([공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 6장).
 8. 숫자 자릿수를 고정하지 않는다. HealthApp 시각은 `22:16:0:119`처럼 초가 한 자리일 때가 있어, `\d{2}`로 쓴 줄 머리가 582줄을 놓쳤다. `\d{1,2}`나 `\d+`로 쓴다. 줄 머리가 안 맞은 줄은 `header_mismatch`로 보인다.
 9. 서로 다른 문장을 `<*>` 하나로 묶지 않는다. 오류 문장 5종을 `<*> error : <*>` 하나로 쓰면 모든 줄이 통과하지만 오류 종류를 가를 수 없다. 문장마다 규칙을 나누고, 일부러 한 필드로 둘 때는 이름 있는 그룹(`(?P<error>.+)`)으로 잡는다(`broad_slot`).
+10. 시각은 소수 초까지 `ts` 그룹 하나에 담고, `ts_format`에 `%f`를 쓴다. 공개 HealthApp의 `22:15:29:606`에서 `606`을 다른 그룹에 빼고 `%f`를 안 쓴 프로파일은 통과율 1.0이었지만 밀리초가 모두 사라졌다. 같은 초 안의 순서와 1초 미만 수행 시간이 틀린다(`ts_truncated`).
 
 ## 5. FE(하수연) — 화면에 보여 줄 값
 
@@ -159,7 +160,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 | `header_mismatch` | 안 걸린 줄 | 줄 머리가 안 맞는다 | 줄 머리 규칙 |
 | `decode_error` | 안 걸린 줄, 엔진 `partial` | 프로파일의 어느 인코딩으로도 글자를 못 읽었다 | `encodings` |
 | `no_rule_matched` | 안 걸린 줄 | 줄 머리는 맞는데 맞는 메시지 규칙이 없다 | 규칙 추가 |
-| `pm_mismatch`, `ts_format_mismatch`, `level_unmapped`, `process_type_unknown`, `line_incomplete` | 엔진 `partial` | 줄의 PM이 경로와 다름 / 시각 형식 불일치(원래 값은 이벤트의 `attrs.ts_raw`, 보고서의 `ts_examples`) / 레벨 대응 없음 / 공정 표기 대응 없음 / 쓰는 중이던 마지막 줄 | 설계 6.1 |
+| `pm_mismatch`, `ts_format_mismatch`, `ts_truncated`, `level_unmapped`, `process_type_unknown`, `line_incomplete` | 엔진 `partial` | 줄의 PM이 경로와 다름 / 시각 형식 불일치(원래 값은 이벤트의 `attrs.ts_raw`, 보고서의 `ts_examples`) / 시각 뒤의 소수 초·초를 버림 / 레벨 대응 없음 / 공정 표기 대응 없음 / 쓰는 중이던 마지막 줄 | 설계 6.1 |
 | `timeout`, `unknown_log_type`, `작업자가 비정상 종료했다`, `예외이름: 내용` | 파일(`FileResult.error`, `failed_files`) | 30초 초과 / 이름 규칙에 안 맞음 / 작업자 종료 / 읽기 오류 | 파일 하나만 실패. 나머지는 계속 |
 
 ## 7. DATA 형식을 바꿀 때

@@ -29,6 +29,8 @@ from parsing.profile import PARAM_GROUPS, RESERVED_GROUPS, LogTypeProfile
 # 파일 이름에서만 뽑아 FileState에 쓰는 그룹. 이벤트의 attrs에는 넣지 않는다.
 FILE_ONLY_GROUPS = frozenset({"hour", "date"})
 NOT_ATTRS = RESERVED_GROUPS | PARAM_GROUPS | FILE_ONLY_GROUPS
+# ts 그룹 바로 뒤에 남은 소수 초·초. ts_format에 %f가 없는데 이게 있으면 원문의 시각 일부를 버린 것이다
+TS_TAIL = re.compile(r"[.:,]\d")
 
 
 def match_file(log_profile: LogTypeProfile, file_name: str) -> Optional[Dict[str, str]]:
@@ -134,6 +136,8 @@ class _LineParser:
         file_groups = match_file(log_profile, file_name) or {}
         self.defaults = {k: v for k, v in file_groups.items() if k not in FILE_ONLY_GROUPS}
         self.header_re = re.compile(log_profile.header.regex)
+        ts_format = log_profile.header.ts_format
+        self.check_ts_tail = bool(ts_format) and "%f" not in ts_format and "ts" in self.header_re.groupindex
         self.rules = [(rule, re.compile(rule.regex)) for rule in log_profile.rules]
         self.aliases = pm_aliases or {}
         self.source_root, self.source_file = source_root, source_file
@@ -187,6 +191,8 @@ class _LineParser:
         groups = {**self.defaults, **_named(head)}
         reasons = [] if decoded else ["decode_error"]
         ts = _parse_ts(groups.get("ts"), log_profile.header.ts_format, reasons)
+        if ts and self.check_ts_tail and head.start("ts") >= 0 and TS_TAIL.match(text, head.end("ts")):
+            reasons.append("ts_truncated")  # 밀리초를 다른 그룹에 뺐거나 초를 버렸다. 같은 초 안의 순서가 경고 없이 사라진다
         ts_raw = {"ts_raw": groups["ts"]} if "ts_format_mismatch" in reasons else {}  # 어떤 값이 형식과 안 맞았는지 남긴다
 
         matched = _first_match(self.rules, message)
