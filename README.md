@@ -135,6 +135,7 @@ SHERLOG을 만드는 **Holmes**입니다.
 - [ERD 적합성 검토](docs/architecture/ERD_REVIEW.md) · [저장·조회 규칙](docs/architecture/QUERY_RULES.md)
 - [SQLite 테이블 생성 SQL](backend/storage/schema.sql) · [적용 방법과 제약조건](docs/architecture/SQLITE_SCHEMA.md)
 - [브랜치 관리 전략](docs/BRANCH_STRATEGY.md)
+- [CI 파이프라인과 미리보기](docs/CI_PIPELINE.md) — 잡 구성, 실패 시 확인할 곳, 미리보기·되돌리기
 - [Jira 컨벤션](docs/JIRA_CONVENTION.md)
 - [Jira 자동화 적용 기록](docs/JIRA_AUTOMATION.md)
 - [Jira 이슈 설명 템플릿](docs/templates/JIRA_ISSUE_DESCRIPTION.md)
