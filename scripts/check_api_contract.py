@@ -116,6 +116,16 @@ def check_runtime_routes(doc):
         return value
     for name in ('Settings', 'ModuleConfig', 'RootConfig', 'Policy'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime settings schema drift: ' + name
+    for name in ('AccessCheck', 'PathTemplateRequest', 'PathTemplateResult', 'PageInfo', 'DateItem', 'DateItemPage', 'LogFilePage'):
+        assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime catalog schema drift: ' + name
+    for path, method in (('/modules/check','post'), ('/modules/path-template','post'), ('/modules/dates','get'), ('/modules/files','get')):
+        expected = doc['paths'][path][method]
+        actual = runtime['paths']['/api'+path][method]
+        assert {p['name'] for p in actual.get('parameters',[])} == {p['name'] for p in expected['parameters']}, 'Runtime catalog query drift: '+path
+        for p in actual.get('parameters',[]):
+            if p['name'] == 'limit':
+                assert p['schema']['default'] == 100 and p['schema']['minimum'] == 1 and p['schema']['maximum'] == 500
+        assert actual['responses']['200']['content']['application/json']['schema'] == expected['responses']['200']['content']['application/json']['schema']
     for method in ('get', 'put'):
         response = runtime['paths']['/api/settings'][method]['responses']['200']
         assert response['content']['application/json']['schema']['$ref'] == '#/components/schemas/Settings'

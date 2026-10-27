@@ -6,6 +6,7 @@ source_file은 `{날짜}` 앞부분이 가리키는 폴더 기준 상대 경로�
 """
 
 import re
+import stat
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -33,7 +34,7 @@ def root_dir(template: str) -> Path:
 def _reachable_root(template: str) -> Path:
     """기준 폴더가 없으면(없는 드라이브, 끊긴 공유 폴더) 오류를 낸다. 빈 목록으로 두면 "로그 없음"과 구분되지 않는다."""
     base = root_dir(template)
-    if not base.is_dir():
+    if not stat.S_ISDIR(base.stat().st_mode):
         raise FileNotFoundError(f"로그 기준 폴더에 접근할 수 없다: {base}")
     return base
 
@@ -46,27 +47,41 @@ def list_dates(template: str) -> List[str]:
     dates = set()
     for child in base.iterdir():
         date = child.name[len(head) : len(head) + 8]
-        if child.name.startswith(head) and re.fullmatch(r"\d{8}", date) and Path(prefix + date + suffix).exists():
+        if child.name.startswith(head) and re.fullmatch(r"\d{8}", date):
+            try:
+                datetime.strptime(date, '%Y%m%d')
+            except ValueError:
+                continue
+            try:
+                mode = Path(prefix + date + suffix).stat().st_mode
+            except FileNotFoundError:
+                continue
+            if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+                raise OSError('Unsupported log path kind.')
             dates.add(date)
     return sorted(dates)
 
 
-def list_files(template: str, date: str, profile: ParsingProfile, source_root: str) -> List[LogFile]:
+def list_files(template: str, date: str, profile: Optional[ParsingProfile], source_root: str) -> List[LogFile]:
     """그날의 로그 파일 목록. 파일 내용은 읽지 않는다. 그날 폴더가 없으면 빈 목록, 기준 폴더가 없으면 오류다."""
     prefix, suffix = _split(template)
     base = _reachable_root(template)
     day = Path(prefix + date + suffix)
-    if day.is_file():  # 알람처럼 날짜마다 파일 하나
+    try:
+        mode = day.stat().st_mode
+    except FileNotFoundError:
+        return []
+    if stat.S_ISREG(mode):  # 알람처럼 날짜마다 파일 하나
         paths = [day]
-    elif day.is_dir():
+    elif stat.S_ISDIR(mode):
         # 이름 문자열로 정렬한다. Path 비교는 Windows에서만 대소문자를 무시해 순서가 OS마다 달라진다
-        paths = sorted((p for p in day.iterdir() if p.is_file()), key=lambda p: p.name)
+        paths = sorted((p for p in day.iterdir() if stat.S_ISREG(p.stat().st_mode)), key=lambda p: p.name)
     else:
-        paths = []
+        raise OSError('Unsupported log path kind.')
     files = []
     for path in paths:
-        stat = path.stat()
-        log_type, groups, is_process = _classify(profile, path.name)
+        info = path.stat()
+        log_type, groups, is_process = _classify(profile, path.name) if profile is not None else (None, {}, False)
         files.append(
             LogFile(
                 source_root=source_root,
@@ -75,8 +90,8 @@ def list_files(template: str, date: str, profile: ParsingProfile, source_root: s
                 hour=int(groups["hour"]) if "hour" in groups else None,
                 log_type=log_type,
                 is_process_file=is_process,
-                size=stat.st_size,
-                mtime=stat.st_mtime,
+                size=info.st_size,
+                mtime=info.st_mtime,
             )
         )
     return files

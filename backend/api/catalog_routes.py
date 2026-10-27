@@ -1,0 +1,92 @@
+import asyncio
+import re
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Request, Response
+
+from api.catalog_models import AccessCheck, DateItemPage, LogFilePage, PathTemplateRequest, PathTemplateResult
+from api.catalog_service import CatalogService
+from api.errors import ApiError
+from api.models import ErrorResponse
+from api.runtime import get_runtime
+from api.settings_service import invalid
+
+router = APIRouter(prefix='/api/modules')
+ERRORS = {status: {'model': ErrorResponse} for status in (401, 403, 404, 422, 500, 503)}
+PAGED_ERRORS = {**ERRORS, **{status: {'model': ErrorResponse} for status in (400, 409)}}
+PM = Annotated[str, Query(min_length=1)]
+Limit = Annotated[int, Query(ge=1, le=500)]
+Cursor = Annotated[str | None, Query(min_length=1)]
+
+
+async def catalog_input(request: Request):
+    allowed = {'pm'}
+    if request.url.path.endswith('/dates'):
+        allowed |= {'month', 'limit', 'cursor'}
+    if request.url.path.endswith('/files'):
+        allowed |= {'target_date', 'profile_version', 'limit', 'cursor'}
+    for name in request.query_params:
+        if name not in allowed or len(request.query_params.getlist(name)) != 1:
+            invalid('query')
+    if 'limit' in request.query_params and re.fullmatch(r'[0-9]+', request.query_params['limit']) is None:
+        invalid('limit')
+    if not request.url.path.endswith('/path-template'):
+        async for chunk in request.stream():
+            if chunk:
+                invalid('body')
+
+
+def get_catalog(request: Request) -> CatalogService:
+    service = getattr(get_runtime(request), 'catalog', None)
+    if service is None:
+        raise ApiError(503, 'NOT_READY', '카탈로그가 준비되지 않았습니다.', retryable=True)
+    return service
+
+
+Service = Annotated[CatalogService, Depends(get_catalog)]
+
+
+async def connected(request, operation):
+    task = asyncio.create_task(operation)
+    try:
+        while not task.done():
+            if await request.is_disconnected():
+                raise ApiError(503, 'REQUEST_CANCELLED', '경로 조회 요청이 취소되었습니다.')
+            await asyncio.wait({task}, timeout=0.05)
+        return await task
+    finally:
+        if not task.done():
+            task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+@router.post('/check', operation_id='checkModule', response_model=AccessCheck,
+             dependencies=[Depends(catalog_input)], responses={**ERRORS, 409: {'model': ErrorResponse}})
+async def check_module(pm: PM, request: Request, response: Response, service: Service):
+    response.headers['Cache-Control'] = 'no-store'
+    return await connected(request, service.check(pm))
+
+
+@router.post('/path-template', operation_id='inferPathTemplate', response_model=PathTemplateResult,
+             dependencies=[Depends(catalog_input)], responses={**ERRORS, 409: {'model': ErrorResponse}})
+async def infer_path_template(pm: PM, body: PathTemplateRequest, request: Request, response: Response, service: Service):
+    response.headers['Cache-Control'] = 'no-store'
+    return await connected(request, service.infer(pm, body))
+
+
+@router.get('/dates', operation_id='listLogDates', response_model=DateItemPage,
+            dependencies=[Depends(catalog_input)], responses=PAGED_ERRORS)
+async def list_log_dates(pm: PM, month: Annotated[str, Query(pattern=r'^\d{6}$')],
+                         request: Request, response: Response, service: Service, limit: Limit = 100, cursor: Cursor = None):
+    response.headers['Cache-Control'] = 'no-store'
+    return await connected(request, service.listing(operation='dates', pm=pm, month=month, limit=limit, cursor=cursor))
+
+
+@router.get('/files', operation_id='listCatalogFiles', response_model=LogFilePage,
+            dependencies=[Depends(catalog_input)], responses=PAGED_ERRORS)
+async def list_catalog_files(pm: PM, target_date: Annotated[str, Query(pattern=r'^\d{8}$')],
+                             request: Request, response: Response, service: Service, limit: Limit = 100,
+                             cursor: Cursor = None, profile_version: Annotated[str | None, Query(min_length=1)] = None):
+    response.headers['Cache-Control'] = 'no-store'
+    return await connected(request, service.listing(operation='files', pm=pm, target_date=target_date, profile_version=profile_version,
+                                                    limit=limit, cursor=cursor))

@@ -13,6 +13,7 @@ from api.models import ErrorDetail, ErrorResponse, Health
 from api.runtime import Runtime, RuntimeFactory, get_runtime, open_runtime
 from storage import StorageError
 from api.settings_routes import router as settings_router
+from api.catalog_routes import router as catalog_router
 
 SESSION_HEADER = APIKeyHeader(name='X-Sherlog-Session', scheme_name='LocalSession', auto_error=False)
 
@@ -59,4 +60,5 @@ def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory | None = 
 
     app.include_router(router)
     app.include_router(settings_router)
+    app.include_router(catalog_router)
     return app
