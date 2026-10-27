@@ -64,7 +64,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 - **진입점:** 작업자 프로세스를 쓰므로 Windows에서는 진입점을 `if __name__ == "__main__":` 아래에서 실행한다. PyInstaller로 묶으면 그 첫 줄에서 `multiprocessing.freeze_support()`를 부른다(설계 9장).
 - **결과는 받는 대로 저장한다.** `parse_files`는 한 번에 하나씩만 넘기므로, 받은 결과를 바로 저장하고 버리면 하루치 이벤트가 메모리에 쌓이지 않는다. 중간에 그만두려면 `close()`를 부른다. 작업자는 기본 `min(CPU 수, 4)`개, 파일당 30초 제한이다.
 - **빠른 확인(FR-04):** `check_profile(jobs, profile, max_lines=200)`에 종류마다 첫 파일 하나와, 종류를 모르는 파일을 모두 넘긴다(종류를 모르는 파일은 읽지 않고 이름만 남는다). `can_proceed`가 거짓이면 다음 단계로 못 간다.
-- **프로파일 HTTP 연결(-69):** [프로파일 API](../PROFILES_API.md)는 위 호출과 ProfileReport 원형을 사용한다. 200은 파일별 물리 행 상한이며 표본 수치를 전체 파일 행 수로 표시하지 않는다. Sequence/Submodule 누락·불일치를 차단하고 Alarm만 미관측이면 명시적 수락을 요구한다. 전용 alarm_root가 있으면 Alarm은 그 루트에서만 고른다. check_profile/run_jobs의 선택적 cancel_event는 is_set() 프로토콜을 사용한다. 지정 시 최대 50ms 간격으로 취소를 확인하고 InterruptedError와 기존 finally로 자식 프로세스를 정리한다. 미지정 호출의 기본 동작·DATA DTO·파싱/색인 인터페이스는 유지한다.
+- **프로파일 HTTP 연결(-69):** [프로파일 API](../PROFILES_API.md)는 위 호출과 ProfileReport 원형을 사용한다. 200은 파일별 물리 행 상한이며 표본 수치를 전체 파일 행 수로 표시하지 않는다. Sequence/Submodule 누락·불일치를 차단하고 Alarm만 미관측이면 명시적 수락을 요구한다. 전용 alarm_root가 있으면 Alarm은 그 루트에서만 고른다. check_profile/run_jobs의 선택적 cancel_event는 is_set() 프로토콜을 사용한다. 지정 시 최대 50ms 간격으로 취소를 확인하고 InterruptedError와 기존 finally로 자식 프로세스를 정리한다. 선택적 mp_context로 프로세스 컨텍스트를 주입할 수 있으며 HTTP 검증은 spawn을 명시해 스레드에서 fork하지 않는다. 두 인자 미지정 호출의 기본 동작·DATA DTO·파싱/색인 인터페이스는 유지한다.
 
 ## 3. BE 2(강현지) — 실행 복원
 

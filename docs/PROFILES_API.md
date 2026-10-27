@@ -51,7 +51,7 @@ parsing_profile의 기존 4개 컬럼만 사용한다. name/version/status/sourc
 
 내용 검증은 전역 1개, DATA 자식 작업자는 최대 2개다. 파일당 30초 실패는 DATA failed_files에 남고 전체 내용 검증 60초 초과는 503 QUERY_BUDGET_EXCEEDED다. 메타데이터/권한 조회는 기존 카탈로그의 5초·2개 제한을 공유한다. 중복 내용 검증은 503 BUSY다.
 
-DATA check_profile/run_jobs에 선택적 cancel_event를 추가했다. 취소 시 최대 50ms 간격으로 확인하고 기존 finally에서 자식 프로세스를 종료·join한다. HTTP 연결 취소·lifespan 종료는 검증 스레드와 소유한 프로세스 정리를 기다린 뒤 DB를 닫는다. frozen Windows 패키지(-88)와 실제 SMB/배포 PC 성능(-89)은 별도 검증한다.
+DATA check_profile/run_jobs에 선택적 cancel_event와 mp_context를 추가했다. HTTP 검증은 spawn 컨텍스트를 명시해 스레드에서 fork하지 않는다. 취소 시 최대 50ms 간격으로 확인하고 기존 finally에서 자식 프로세스를 종료·join한다. HTTP 연결 취소·lifespan 종료는 검증 스레드와 소유한 프로세스 정리를 기다린 뒤 DB를 닫는다. frozen Windows 패키지(-88)와 실제 SMB/배포 PC 성능(-89)은 별도 검증한다.
 
 목록은 name/version/version_id 순으로 정렬하고 limit=1..500(기본 100), status 필터, 양방향 커서를 지원한다. 카탈로그와 같은 세션 범위 서명·TTL 120초·16개/16MiB snapshot 한도를 쓴다. 필터·limit가 다른 커서는 400, 요약 내용 변경·만료·퇴출은 409 CURSOR_STALE이다. 목록 can_proceed는 저장된 검증 리포트 값이며 현재 파일로 재검증한 표시가 아니다.
 

@@ -76,11 +76,11 @@ def parse_files(
 
 def run_jobs(
     items: List[Item], fn: Callable[..., Any], *, workers: Optional[int] = None, timeout_s: float = 30.0,
-    cancel_event=None,
+    cancel_event=None, mp_context=None,
 ) -> Generator[Tuple[FileJob, Any, Optional[str]], None, None]:
     """item마다 fn(**인자)를 작업자에서 돌려 (job, 결과, 실패 사유)를 끝나는 순서대로 내보낸다. 검증기도 쓴다."""
     queue = deque(items)
-    pool = [_Worker() for _ in range(min(workers or DEFAULT_WORKERS, MAX_WORKERS, len(queue)))]
+    pool = [_Worker(mp_context) for _ in range(min(workers or DEFAULT_WORKERS, MAX_WORKERS, len(queue)))]
     try:
         while True:
             if cancel_event is not None and cancel_event.is_set():
@@ -100,7 +100,7 @@ def run_jobs(
                 if worker.job is not None and worker.conn not in ready and now >= worker.deadline:
                     timed_out.append(worker.job)
                     worker.stop()  # 폭주한 정규식은 멈출 수 없어 작업자를 끝낸다
-                    pool[i] = _Worker()
+                    pool[i] = _Worker(mp_context)
             for job in timed_out:
                 yield job, None, "timeout"
             for i, worker in enumerate(pool):
@@ -110,7 +110,7 @@ def run_jobs(
                     except (EOFError, OSError):
                         value, error = None, "작업자가 비정상 종료했다"
                         worker.stop()
-                        pool[i] = _Worker()
+                        pool[i] = _Worker(mp_context)
                     job, worker.job = worker.job, None
                     yield job, value, error
                     break  # 한 번에 하나만 받는다. 나머지는 작업자 쪽 파이프에 둔 채 다음 차례에 받는다
@@ -122,9 +122,10 @@ def run_jobs(
 class _Worker:
     """작업자 프로세스 하나와 그 파이프. 한 번에 한 job만 맡는다."""
 
-    def __init__(self) -> None:
-        self.conn, child = multiprocessing.Pipe()
-        self.process = multiprocessing.Process(target=_serve, args=(child,), daemon=True)
+    def __init__(self, context=None) -> None:
+        context = context or multiprocessing
+        self.conn, child = context.Pipe()
+        self.process = context.Process(target=_serve, args=(child,), daemon=True)
         self.process.start()
         child.close()  # 작업자가 죽으면 부모 쪽 recv가 막히지 않고 EOFError가 나도록 부모의 사본을 닫는다
         self.job: Optional[FileJob] = None

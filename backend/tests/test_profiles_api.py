@@ -331,7 +331,8 @@ def test_cancelling_data_coordination_reaps_its_actual_child_processes(tmp_path)
     event=threading.Event()
     file=LogFile(source_root='Module1',source_file='20261006/sequence.log',log_type='sequence',date='20261006',size=0,mtime=0)
     job=FileJob(tmp_path/'sequence.log',file)
-    def coordinate():return list(run_jobs([(job,{})],_slow_file,workers=1,timeout_s=30,cancel_event=event))
+    def coordinate():return list(run_jobs([(job,{})],_slow_file,workers=1,timeout_s=30,cancel_event=event,
+                                        mp_context=multiprocessing.get_context('spawn')))
     with ThreadPoolExecutor(max_workers=1) as pool:
         future=pool.submit(coordinate)
         deadline=time.monotonic()+5
@@ -347,6 +348,7 @@ def test_profile_runner_timeout_waits_for_cooperative_cleanup(monkeypatch):
     from api import profile_runner
     stopped=threading.Event()
     def pending(*_,cancel_event,**__):
+        assert __['mp_context'].get_start_method()=='spawn'
         assert cancel_event.wait(2)
         stopped.set()
         raise InterruptedError('cancelled')

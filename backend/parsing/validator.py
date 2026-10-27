@@ -121,6 +121,7 @@ def check_profile(
     timeout_s: float = 30.0,
     check_dates: bool = True,
     cancel_event=None,
+    mp_context=None,
 ) -> ProfileReport:
     """프로파일을 파일들에 돌려 검토 수치를 낸다. 빠른 확인은 종류마다 첫 파일 하나와 max_lines=200을 넘긴다.
 
@@ -138,7 +139,8 @@ def check_profile(
         if job.log_file.log_type is not None
     ]
     results = defaultdict(list)
-    for job, value, error in run_jobs(items, check_file, workers=workers, timeout_s=timeout_s, cancel_event=cancel_event):
+    for job, value, error in run_jobs(items, check_file, workers=workers, timeout_s=timeout_s,
+                                     cancel_event=cancel_event, mp_context=mp_context):
         results[job.log_file.log_type].append((job.log_file.source_file, value, error))
     reports = [_summarize(t, results[t.log_type]) for t in profile.log_types]
     return ProfileReport(

@@ -1,5 +1,6 @@
 """Run DATA validation in a coordinating thread; cancellation reaps its children."""
 import asyncio
+import multiprocessing
 import threading
 
 from api.errors import ApiError
@@ -19,7 +20,8 @@ class ProfileRunner:
         self.active = True
         cancel = threading.Event()
         work = asyncio.create_task(asyncio.to_thread(check_profile, jobs, profile, pm_aliases=aliases,
-                                   max_lines=200, workers=2, timeout_s=self.timeout_s, cancel_event=cancel))
+                                   max_lines=200, workers=2, timeout_s=self.timeout_s, cancel_event=cancel,
+                                   mp_context=multiprocessing.get_context('spawn')))
         try:
             return await asyncio.wait_for(asyncio.shield(work), self.total_timeout)
         except TimeoutError:
