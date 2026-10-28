@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-10-28 KST · dev 04a8435 / -18·-87 병합 확인 / MR !90 Python 3.14.10 운영 기준 갱신 · -88 B방식 구현·검증, 통합 분석/목표 PC 대기
+> 2026-10-28 KST · dev c4018e0 / -18·-87 병합 확인 / MR !90 Python 3.14.10·기본 userData/SQLite FULL 검증 · -88 dev 검토, 통합 분석/목표 PC 대기
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -50,7 +50,7 @@ HTTP 계약은 **20/40개**다. -87은 기존 20개 구현 API의 타입 고정 
 | 묶음 | Jira | 남은 결과와 선행 조건 |
 | --- | --- | --- |
 | 실행/타임라인 | -73 / -74 / -75 | 실행 목록·상세·terminal 요약, 타임라인 필터·양방향 키셋·anchor/ERROR 이동, 미니맵·CSV. BE 2 -72/-18 등이 선행 |
-| 앱 패키징 | -88 | [embeddable Python B방식](WINDOWS_PACKAGING.md) Python 3.14.10 운영 기준·cp314 번들(analysis 포함)·Windows lock/해시·Electron 경로·NSIS·실제 읽기 전용 ACL/재설치·DB 오류 경계 검증, Linux 조립 CI 추가. MR 검토/병합, -84 실제 분석·새 Windows/목표 PC 최종 검증 대기. EC2 PoC는 강현지 -99와 분담 |
+| 앱 패키징 | -88 | [embeddable Python B방식](WINDOWS_PACKAGING.md) Python 3.14.10·cp314 번들·NSIS·ACL/재설치·DB 오류·Linux 조립 검증. 현재 비관리자 계정의 기본 userData 설치/보존 및 실제 SQLite FULL 롤백/복구 추가 검증. MR 검토/병합, -84 실제 분석·새 Windows/목표 PC·OS 공간 소진 등 최종 검증 대기. EC2 PoC는 강현지 -99와 분담 |
 | 사건·요청형 AI | -78 / -79 / -85 | 사건 조회, AI 요청 접수·상태·취소·provider, 근거/토큰·문장별 인용 검증. BE 2 -77/-80 및 실제 AI 연결 필요 |
 | 정상 기준 API | -81 | 정상 기준 미리보기·불변 버전 저장·조회. 계산 엔진 -80 선행 |
 | 통합 실행 | -84 | DATA 파일을 한 번 읽고 BE 분석 단계로 연결해 배치 저장. -71 및 BE 2 -72/-77/-80 선행 |

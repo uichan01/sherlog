@@ -122,6 +122,8 @@ $env:SHERLOG_TEST_COPY_PACKAGE = '1'
 npm run test:packaged:backend
 # Windows 실제 ACL·NSIS 재설치/제거·DB 오류 경계 (기존 SHERLOG 설치가 있으면 거부)
 npm run test:packaged:storage
+# 현재 비관리자 계정의 실제 기본 userData 검사 (기존 앱 데이터/설치가 있으면 거부)
+node tests/packaged-default-data.cjs
 # 이전 Python 3.12 설치파일에서 새 런타임으로 교체하는 경우
 $env:SHERLOG_PREVIOUS_INSTALLER = 'C:\your-cache\SHERLOG-python312-setup.exe'
 npm run test:packaged:storage
@@ -185,3 +187,13 @@ Windows 개발 PC에서 공식 embeddable Python 3.12.10·SQLite 3.49.1·Electro
 - 설치파일은 `SHERLOG-0.1.0-win-x64-setup.exe`, **137,576,331 bytes**, SHA256 `2ec6ad33c6981e945ba5e8181999aabc43376eb760ca59ba2b22538ccfc73f4f`. 앱 버전은 0.1.0이며 이번 검증은 Python/SQLite 런타임 교체다.
 
 이 결과는 Windows 개발 PC의 검사다. Python/Node 미설치 새 Windows/표준 사용자·실제 EC2 NSIS 생성(-99)·디스크 부족·별도 DB 스키마 마이그레이션·실제 통합 분석(-84)/목표 PC 검증은 남는다. 운영 Python 버전 갱신은 완료 조건에서 분리해 기록하며 공개 배포·코드 서명·태그는 수행하지 않는다.
+
+## dev 병합 전 추가 검증 (2026-10-28)
+
+최신 dev `c4018e0`의 모듈 비교 화면을 반영하고 모델 96개·타입 검사·Electron/NSIS 빌드를 통과했다. 저장/설정 회귀 110개도 공식 Python 3.14.10에서 통과했다.
+
+- `test_real_sqlite_full_preserves_committed_data_and_writer_recovers`는 실제 writer 연결의 SQLite `max_page_count`를 현재 페이지 수로 제한하고 1MiB 합성 값을 저장한다. 예외를 주입하지 않고 실제 `SQLITE_FULL` → `DB_DISK_FULL`(503) 변환, 앞선 변경의 롤백·기존 데이터 보존·한도 해제 후 재저장·DB 재기동·무결성을 검사한다. 동봉 Python/SQLite/storage에서도 같은 검사를 통과했다. OS 볼륨·WAL·설정 파일의 실제 공간 소진과 사용자 안내까지 검증한 것은 아니다.
+- `packaged-default-data.cjs`는 현재 Windows 계정의 비관리자 토큰을 확인하고 NSIS 설치본을 `--user-data-dir` 없이 실행한다. `userData = appData/app.getName()`과 실제 results DB 생성, 설정값 43 저장·backend 재시작·앱 재실행·정상 종료 후 DB 잠금 해제·제거 후 DB/설정 바이트 보존을 통과했다. 기존 기본 앱 데이터나 SHERLOG 설치가 있으면 거부하고 테스트가 만든 경로만 정리한다. 새 계정/새 Windows 검증과 구분한다.
+- 최신 설치파일: `SHERLOG-0.1.0-win-x64-setup.exe`, **137,584,634 bytes**, SHA256 `8a996766a57dd5aa0663e992485b720a7f14e67f1c01a61ed887197d2d9100d0`.
+
+이 MR의 dev 병합 기준은 고정 입력/번들 검사, 기존 API/worker 회귀, 실제 Windows 설치·실행과 데이터 보존, 최신 CI 성공 및 충돌/미해결 리뷰 유무다. 새 Windows·목표 PC, -99 EC2 산출물, -84 통합 분석, OS 공간 소진 및 다른 DB 스키마 마이그레이션은 제품 통합/배포 전에 검증한다. dev 병합이 -88 전체 완료나 공개 배포 승인을 뜻하지 않으며 Jira는 남은 완료 조건과 함께 진행 중으로 유지한다. 실제 최신 CI와 MR 검토 상태는 MR/Jira 기록을 따른다.

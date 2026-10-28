@@ -214,6 +214,52 @@ def test_injected_engine_failure_rolls_back_whole_unit_and_redacts_values(databa
         assert reader.scalar('SELECT count(*) FROM parsing_profile') == 0
 
 
+def test_real_sqlite_full_preserves_committed_data_and_writer_recovers(tmp_path):
+    settings = DatabaseSettings(tmp_path)
+    with Database(settings) as database:
+        database.write(insert_profile)
+        with database.reader() as reader:
+            original = reader.fetchone('SELECT * FROM parsing_profile')
+
+        # Configure the real SQLite writer on its owner thread, outside the
+        # repository transaction. No disk is filled and no exception is mocked.
+        def limit_growth():
+            connection = database._connection
+            pages = connection.execute('PRAGMA page_count').fetchone()[0]
+            original_limit = connection.execute('PRAGMA max_page_count').fetchone()[0]
+            assert connection.execute(f'PRAGMA max_page_count={pages}').fetchone()[0] == pages
+            return original_limit
+
+        original_limit = database._submit(limit_growth).result()
+
+        def oversized_transaction(unit):
+            unit.execute('UPDATE parsing_profile SET validation_json=?', ('{"temporary":true}',))
+            candidate = {**PROFILE, 'name': 'full-synthetic', 'padding': 'x' * (1024 * 1024)}
+            insert_profile(unit, version='full-synthetic-v1', profile=candidate)
+
+        with pytest.raises(StorageError) as error:
+            database.write(oversized_transaction)
+        assert error.value.code == 'DB_DISK_FULL'
+        assert error.value.status_code == 503 and not error.value.retryable
+        assert 'full-synthetic' not in str(error.value)
+        assert database.is_ready()
+        with database.reader() as reader:
+            assert reader.fetchall('SELECT * FROM parsing_profile') == [original]
+
+        database._submit(lambda: database._connection.execute(
+            f'PRAGMA max_page_count={original_limit}').fetchone()).result()
+        database.write(lambda unit: unit.execute(
+            'UPDATE parsing_profile SET validation_json=?', ('{"recovered":true}',)))
+
+    with Database(settings) as reopened:
+        with reopened.reader() as reader:
+            assert reader.scalar('SELECT count(*) FROM parsing_profile') == 1
+            assert reader.scalar('SELECT validation_json FROM parsing_profile') == '{"recovered":true}'
+            assert reader.fetchall('PRAGMA foreign_key_check') == []
+    with closing(sqlite3.connect(tmp_path / 'sherlog.db')) as check:
+        assert check.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+
+
 @pytest.mark.parametrize('version', [0, 2, 999])
 def test_existing_unsupported_version_is_not_overwritten(tmp_path, version):
     path = tmp_path / 'sherlog.db'
