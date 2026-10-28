@@ -10,7 +10,7 @@ import { activeEntry, emptyFilter, entryStatus, filteredHistory, pageHistory, st
 import { SideNavigation } from '../components/SideNavigation'
 import './style.css'
 
-export function HomeScreen({ entries, onNew, onOpen, onSettings, currentId }: { entries: HistoryEntry[]; onNew: () => void; onOpen: (entry: HistoryEntry) => void; onSettings?: () => void; currentId?: string }) {
+export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, currentId }: { entries: HistoryEntry[]; onNew: () => void; onOpen: (entry: HistoryEntry) => void; onSettings?: () => void; onResults?: () => void; currentId?: string }) {
   const [filter, setFilter] = useState(emptyFilter)
   const [month, setMonth] = useState('2026-10')
   const [page, setPage] = useState(1)
@@ -20,7 +20,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, currentId }: { 
   const modules = [...new Set(entries.map(row => row.receipt.request.selection.reading.logs.moduleId))]
   const moduleName = (id: string) => id.replace(/^module/, 'Module')
   const phase = active?.update.snapshot?.stages.findIndex(row => row.status === 'running') ?? -1
-  return <div className="app-with-navigation"><SideNavigation current="home" onSettings={onSettings} /><main className="selection-main profile-main home-main">
+  return <div className="app-with-navigation"><SideNavigation current="home" onSettings={onSettings} onResults={onResults} /><main className="selection-main profile-main home-main">
     <div className="home-heading"><div><h1 className="title-1" tabIndex={-1}>분석</h1><p className="caption">로그를 고르고 기준을 정해 분석을 준비해요.</p></div><div className="home-actions"><Button disabled={Boolean(active)} onClick={onNew}><PlusIcon aria-hidden="true" />새 분석 시작</Button></div></div>
     <Alert role="note"><InfoIcon aria-hidden="true" /><AlertTitle>현재 세션의 목업 이력이에요</AlertTitle><AlertDescription>실제 분석·이력 API는 연결하지 않았어요. 이 PC의 저장된 분석 이력이 아니며 앱을 닫거나 새로고침하면 사라져요. 최근 50개 실행 설정을 세션에서만 보관해요.</AlertDescription></Alert>
     {active && <Card role="region" aria-label="진행 중인 목업 분석" className="home-active"><div><h2 className="title-3">{formatDate(active.receipt.request.selection.reading.logs.date)} · {moduleName(active.receipt.request.selection.reading.logs.moduleId)} · {active.update.cancelling ? '취소 요청 중' : active.update.starting ? '준비 중' : '진행 중'} {active.update.snapshot?.percent ?? 0}% · 목업</h2><p className="caption">{phase >= 0 ? STAGE_NAMES[phase] : '상태 확인 중'} · {active.receipt.request.selection.reading.profile.name} v{active.receipt.request.selection.reading.profile.version}</p><div className="sl-progress" role="progressbar" aria-label="홈 목업 진행률" aria-valuemin={0} aria-valuemax={100} aria-valuenow={active.update.snapshot?.percent ?? 0}><i style={{ width: `${active.update.snapshot?.percent ?? 0}%` }} /></div>{active.update.error && <p role="status">{active.update.error}</p>}</div><Button variant="outline" onClick={() => onOpen(active)}>진행 상태 보기</Button></Card>}

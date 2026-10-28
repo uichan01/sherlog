@@ -1,5 +1,7 @@
 # FRONTEND 실행 환경
 
+2026-10-28 [웨이퍼 실행·상세·타임라인](WAFER_RESULT_SCREENS.md) 합성 결과 화면을 연결했다. 목업 진행 완료 → 결과 연결 확인 → 웨이퍼 결과 보기로 진입한다. 결과 전용 검증은 `npm run test:results`, 모델 검증은 `npm run test:model`이다. 실제 실행/타임라인 API와 AI는 미연결이다. 결과 전용 검증과 추가 전체 회귀 중단 항목은 링크 문서에서 구분한다.
+
 2026-10-28 -87에서 [Electron–Python 실행·타입 고정 API bridge](ELECTRON_BACKEND_BRIDGE.md)를 추가했다. 개발 실행 전에 backend 의존성과 Python 실행 경로를 준비한다. 기존 화면 어댑터는 목업으로 유지하며 브라우저는 Python을 실행하지 않는다. 아래 초기 범위 설명과 구분한다. `npm run api:generate/api:check`, `test:bridge:unit`, `test:bridge`, `test:bridge:electron`과 새 연결/종료 계약은 해당 문서를 따른다.
 
 홈과 분석 설정은 같은 SideNavigation을 사용하며 홈 상단의 중복 분석 설정 버튼은 제거했다. 메뉴에서 홈↔설정을 이동하고 현재 화면을 강조한다. 메뉴가 있는 화면은 메뉴를 제외한 영역, 메뉴가 없는 분석 화면은 전체 본문 영역을 기준으로 가운데 정렬한다. 숨겨진 메뉴 공간은 예약하지 않는다. 모든 화면의 본문 최대 1108px·안쪽 여백 24px과 고정 스크롤바 공간은 유지한다.
