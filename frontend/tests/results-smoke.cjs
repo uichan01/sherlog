@@ -1,3 +1,4 @@
+const {startMockRenderer}=require('./mock-desktop.cjs')
 const {chromium,_electron:electron,expect}=require('@playwright/test')
 const {spawn}=require('node:child_process')
 const {resolve,join}=require('node:path')
@@ -229,14 +230,15 @@ async function flow(page,label,register){
 }
 ;(async()=>{
  const server=spawn(process.execPath,[resolve(root,'node_modules/vite/bin/vite.js'),'--config','vite.web.config.ts','--port','5193','--strictPort'],{cwd:root,env,stdio:'pipe'})
- let browser,app
+ let browser,app,mockRenderer
  try{
   for(let i=0;i<60;i++){try{if((await fetch('http://127.0.0.1:5193/')).ok)break}catch{}await new Promise(r=>setTimeout(r,100))}
   browser=await chromium.launch({channel:'chrome',headless:true});let page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true});await page.goto('http://127.0.0.1:5193/')
   await flow(page,'browser',async()=>page.getByRole('button',{name:'목업 폴더 등록',exact:true}).click())
-  app=await electron.launch({args:[root,`--user-data-dir=${mkdtempSync(join(tmpdir(),'sherlog-results-'))}`],env:{...env,SHERLOG_PYTHON_EXECUTABLE:resolve(output,'missing-python.exe')}});page=await app.firstWindow();await page.setViewportSize({width:1440,height:1000})
+  mockRenderer=await startMockRenderer(root,env)
+  app=await electron.launch({args:[root,`--user-data-dir=${mkdtempSync(join(tmpdir(),'sherlog-results-'))}`],env:{...env,ELECTRON_RENDERER_URL:mockRenderer.url,SHERLOG_PYTHON_EXECUTABLE:resolve(output,'missing-python.exe')}});page=await app.firstWindow();await page.setViewportSize({width:1440,height:1000})
   await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:['C:\\SHERLOG synthetic\\20261014\\mock-only']})})
-  await flow(page,'built',async()=>page.getByRole('button',{name:'로그 폴더 등록',exact:true}).click())
+  await flow(page,'electron-mock-harness',async()=>page.getByRole('button',{name:'로그 폴더 등록',exact:true}).click())
   writeFileSync(resolve(output,'results-smoke.json'),JSON.stringify({timestamp:new Date().toISOString(),passed},null,2));console.log(passed.map(s=>'PASS '+s).join('\n'))
- }finally{await browser?.close();await app?.close();server.kill()}
+ }finally{await browser?.close();await app?.close();mockRenderer?.close();server.kill()}
 })().catch(error=>{console.error(error);process.exitCode=1})

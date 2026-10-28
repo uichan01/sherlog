@@ -1,3 +1,4 @@
+const {startMockRenderer}=require('./mock-desktop.cjs')
 const { chromium, _electron: electron, expect } = require('@playwright/test')
 const { mkdtempSync, mkdirSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
@@ -423,7 +424,8 @@ async function progressFlow(page, label) {
 async function desktop(executablePath) {
   const profile = mkdtempSync(join(tmpdir(), 'sherlog-smoke-'))
   const label = executablePath ? 'packaged' : 'built'
-  const launch = () => electron.launch({ ...(executablePath ? { executablePath } : {}), args: [...(executablePath ? [] : [root]), `--user-data-dir=${profile}`], env: executablePath ? { ...env, ELECTRON_RENDERER_URL: 'https://invalid.example' } : env })
+  const mockRenderer = executablePath ? null : await startMockRenderer(root,env)
+  const launch = () => electron.launch({ ...(executablePath ? { executablePath } : {}), args: [...(executablePath ? [] : [root]), `--user-data-dir=${profile}`], env: executablePath ? { ...env, ELECTRON_RENDERER_URL: 'https://invalid.example' } : {...env,ELECTRON_RENDERER_URL:mockRenderer.url} })
   let app = await launch(); let page = await app.firstWindow()
   page.setDefaultTimeout(10000)
   const errors = []; page.on('pageerror', error => errors.push(error.message))
@@ -466,7 +468,7 @@ async function desktop(executablePath) {
     expect(process.exitCode).toBe(0)
     app = await launch(); page = await app.firstWindow(); await ready(page); await assertTheme(page, 'light'); await expect(button()).toBeVisible()
     ok(`${label}: theme persistence, root process exit and registration reset on restart`)
-  } finally { await app.close().catch(() => {}) }
+  } finally { await app.close().catch(() => {});mockRenderer?.close() }
 }
 async function server(port, config) {
   const process = spawn(globalThis.process.execPath, [resolve(root, 'node_modules/vite/bin/vite.js'), '--config', config, '--port', String(port)], { cwd: root, env, stdio: 'pipe' })

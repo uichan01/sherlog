@@ -1,0 +1,47 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { BackendJobModel } from '../src/renderer/src/analysis-progress/backend/model.ts'
+
+const ok=data=>({ok:true,status:200,etag:null,data})
+const fail=(status,code,details=[])=>({ok:false,status,error:{code,message:code,details}})
+const root={path_template:'C:\\synthetic\\{날짜}',source_type:'SYNTHETIC',masking_scope:'test only'}
+const choice={source:'backend',logs:{dataSource:'backend',moduleId:'Module1',date:'20261015',resolvedPath:'C:\\synthetic\\20261015'},profile_version:'opaque/profile:1',allow_alarm_unavailable:true,validation:{roots:{Module1:root}}}
+const job=(change={})=>({job_id:'job-1',pm:'Module1',target_date:'20261015',profile_version:choice.profile_version,mode:'full',status:'queued',stage:'awaiting_executor',progress:0,created_at:'2026-10-28T00:00:00Z',started_at:null,finished_at:null,files_done:null,files_total:null,lines_read:null,has_issues:false,...change})
+const page={items:[],page:{next_cursor:null,previous_cursor:null,provisional:true}}
+const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}}
+const tick=()=>new Promise(r=>setTimeout(r,0))
+function fixture(initialId='',auto=false){const calls=[];const api={getSettings:async()=>ok({modules:[{pm:'Module1',root}]}),getConnectionStatus:async()=>({state:'ready',code:null}),createJob:async input=>{calls.push(['create',input]);return ok(job())},getJob:async input=>{calls.push(['get',input]);return ok(job())},cancelJob:async input=>{calls.push(['cancel',input]);return ok(job({status:'cancelled',stage:'cancelled',finished_at:'2026-10-28T00:01:00Z'}))},listJobFiles:async input=>{calls.push(['files',input]);return ok(page)}};return {calls,api,model:new BackendJobModel(api,choice,initialId,auto)}}
+
+test('actual admission requires consent, exact validated scope and sends no baselines or invented counts',async()=>{
+ const f=fixture(),m=f.model;await m.submit(false);assert.equal(f.calls.length,0);await m.submit(true);assert.deepEqual(f.calls[0],['create',{body:{pm:'Module1',target_date:'20261015',profile_version:choice.profile_version,mode:'full',baselines:[],allow_alarm_unavailable:true}}]);assert.equal(m.snapshot().job.progress,0);assert.equal(m.snapshot().job.files_total,null);assert.equal(m.snapshot().job.lines_read,null);assert.equal(m.blocksNew(),true);await m.submit(true);assert.equal(f.calls.length,1);m.dispose()
+ const g=fixture();g.api.getSettings=async()=>ok({modules:[{pm:'Module1',root:{...root,masking_scope:'changed'}}]});await g.model.submit(true);assert.equal(g.calls.length,0);assert.match(g.model.snapshot().error,/変|바뀌/);g.model.dispose()
+})
+test('duplicate click and late disposed admission do not issue duplicate POST or update disposed state',async()=>{
+ const f=fixture(),pending=defer();let calls=0;f.api.createJob=async()=>{calls++;return pending.promise};const first=f.model.submit(true);await tick();await f.model.submit(true);assert.equal(calls,1);f.model.dispose();pending.resolve(ok(job()));await first;assert.equal(f.model.snapshot().job,null)
+})
+test('unknown admission outcome blocks retries, known duplicate offers lookup without another POST; BUSY can retry',async()=>{
+ for(const [status,code] of [[0,'CONNECTION_LOST'],[500,'INTERNAL_ERROR']]){const f=fixture();let posts=0;f.api.createJob=async()=>{posts++;return fail(status,code)};await f.model.submit(true);assert.equal(f.model.snapshot().uncertain,true);assert.equal(f.model.blocksNew(),true);await f.model.submit(true);assert.equal(posts,1);assert.equal(f.model.snapshot().job,null);f.model.dispose()}
+ const f=fixture();let posts=0;f.api.createJob=async()=>{posts++;return fail(409,'JOB_IN_PROGRESS',[{field:'job_id',reason:'job-1'}])};await f.model.submit(true);assert.equal(f.model.snapshot().suggestedId,'job-1');assert.equal(f.model.blocksNew(),true);await f.model.submit(true);assert.equal(posts,1);await f.model.resume('job-1');assert.equal(f.model.snapshot().job.job_id,'job-1');assert.equal(posts,1);f.model.dispose()
+ const g=fixture();g.api.createJob=async()=>fail(503,'BUSY');await g.model.submit(true);assert.equal(g.model.snapshot().uncertain,false);assert.equal(g.model.blocksNew(),false);g.model.dispose()
+})
+test('restore only GETs an existing job; 404 is explicit and never creates a replacement',async()=>{
+ const f=fixture('job-1');assert.equal(f.model.blocksNew(),true);await f.model.initialize();assert.deepEqual(f.calls,[['get',{path:{job_id:'job-1'}}]]);assert.equal(f.model.snapshot().job.status,'queued');f.model.dispose()
+ const g=fixture('missing');g.api.getJob=async()=>fail(404,'RESOURCE_NOT_FOUND');await g.model.initialize();assert.equal(g.model.snapshot().notFound,true);assert.equal(g.model.blocksNew(),false);assert.equal(g.model.snapshot().job,null);assert.equal(g.calls.length,0);g.model.dispose()
+})
+test('polls are spaced by at least one second and a pending status cannot overwrite cancellation',async()=>{
+ const f=fixture();await f.model.submit(true);await f.model.refresh();assert.equal(f.calls.some(([op])=>op==='get'),false);await new Promise(r=>setTimeout(r,1010));const pending=defer();let reads=0;f.api.getJob=async()=>{reads++;return pending.promise};const polling=f.model.refresh();await f.model.refresh();assert.equal(reads,1);await f.model.cancel();assert.equal(f.model.snapshot().job.status,'cancelled');pending.resolve(ok(job({status:'parsing',stage:'parsing',progress:20})));await polling;assert.equal(f.model.snapshot().job.status,'cancelled');assert.equal(f.model.blocksNew(),false);f.model.dispose()
+})
+test('running cancellation waits for server terminal state and completed race stays completed',async()=>{
+ const f=fixture();await f.model.submit(true);let cancels=0;f.api.cancelJob=async()=>{cancels++;return ok(job({status:'parsing',stage:'cancel_requested',progress:12}))};await f.model.cancel();assert.equal(f.model.snapshot().cancelRequested,true);assert.equal(f.model.blocksNew(),true);await f.model.cancel();assert.equal(cancels,1);f.model.dispose()
+ const g=fixture();await g.model.submit(true);g.api.cancelJob=async()=>ok(job({status:'completed',progress:100,finished_at:'done'}));await g.model.cancel();assert.equal(g.model.snapshot().job.status,'completed');assert.equal(g.model.snapshot().job.progress,100);assert.equal(g.model.blocksNew(),false);g.model.dispose()
+})
+test('file pages forward exact job/cursor and stale/late responses are not converted to empty success',async()=>{
+ const f=fixture();await f.model.submit(true);await f.model.loadFiles('signed-cursor');assert.deepEqual(f.calls.at(-1),['files',{path:{job_id:'job-1'},query:{limit:100,cursor:'signed-cursor'}}]);assert.equal(f.model.snapshot().files.page.provisional,true);f.api.listJobFiles=async()=>fail(409,'CURSOR_STALE');await f.model.loadFiles();assert.equal(f.model.snapshot().files,null);assert.match(f.model.snapshot().filesError,/첫 페이지/);const pending=defer();f.api.listJobFiles=async()=>pending.promise;const loading=f.model.loadFiles();await f.model.cancel();pending.resolve(ok(page));await loading;assert.equal(f.model.snapshot().files,null);f.model.dispose()
+})
+test('wrong admission scope is uncertain and wrong job ID is never displayed as current job',async()=>{
+ const f=fixture();f.api.createJob=async()=>ok(job({pm:'Module2'}));await f.model.submit(true);assert.equal(f.model.snapshot().uncertain,true);assert.equal(f.model.snapshot().job,null);assert.equal(f.model.snapshot().suggestedId,'job-1');f.model.dispose()
+ const g=fixture('job-1');g.api.getJob=async()=>ok(job({job_id:'wrong'}));await g.model.initialize();assert.equal(g.model.snapshot().job,null);assert.match(g.model.snapshot().error,/ID/);g.model.dispose()
+})
+test('automatic polling stops on server terminal state and on read failure',async()=>{
+ for(const response of [ok(job({status:'failed',finished_at:'done'})),fail(503,'BACKEND_NOT_READY')]){const f=fixture('',true);let reads=0;f.api.getJob=async()=>{reads++;return response};await f.model.submit(true);await new Promise(r=>setTimeout(r,1650));assert.equal(reads,1);await new Promise(r=>setTimeout(r,1600));assert.equal(reads,1);if(response.ok)assert.equal(f.model.snapshot().job.status,'failed');else{assert.equal(f.model.snapshot().job.status,'queued');assert.ok(f.model.snapshot().error)}f.model.dispose()}
+})

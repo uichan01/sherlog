@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import App from '../src/renderer/src/App'
-import '../src/renderer/src/shadcn.css'
+import './harness.css'
 import { createMockAdapter } from '../src/renderer/src/log-selection/mockAdapter.ts'
 import { createMockProfileAdapter } from '../src/renderer/src/parsing-profile/mockAdapter.ts'
 import { createMockBaselineAdapter } from '../src/renderer/src/baseline-selection/mockAdapter.ts'

@@ -1,0 +1,16 @@
+.backend-profile-main { display:flex;flex-direction:column;gap:var(--space-4);min-width:0; }
+.backend-profile-main h1,.backend-profile-main h2,.backend-profile-main h3,.backend-profile-main p { margin:0; }
+.backend-profile-main .selection-steps { margin:0; }
+.backend-profile-main .selection-panel { margin:0; }
+.backend-profile-panel { display:grid;gap:var(--space-4); }
+.backend-profile-toolbar { display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap; }
+.backend-profile-scroll { max-height:360px;overflow:auto; }
+.backend-profile-scroll table { width:100%;min-width:660px; }
+.backend-profile-scroll thead th { position:sticky;top:0;background:var(--surface-subtle); }
+.backend-profile-main pre { white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;padding:var(--space-3);background:var(--surface-subtle);font:12px/1.6 var(--font-mono); }
+.backend-profile-report { display:grid;gap:var(--space-3); }
+.backend-profile-main select,.backend-profile-dialog input,.backend-profile-dialog textarea { background:var(--fill-weak);color:var(--fg);border:1px solid var(--line-control);border-radius:var(--radius-s);padding:var(--space-2); }
+.backend-profile-dialog { width: min(840px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow:auto;box-shadow:none; }
+.backend-profile-dialog label { display:grid;gap:var(--space-2); }
+.backend-profile-dialog textarea { min-height:230px;resize:vertical;font:12px/1.6 var(--font-mono); }
+.backend-profile-dialog .caption { color:var(--fg-secondary);font-size:12px; }

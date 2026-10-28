@@ -38,3 +38,11 @@
   .log-selection-main .selection-calendar-legend { gap: var(--space-3); }
   .log-selection-main .selection-day { height: 48px; }
 }
+
+.catalog-toolbar,.catalog-page-actions { display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap; }
+.catalog-files { display:grid;gap:var(--space-3);padding:var(--space-4);min-width:0; }
+.catalog-files-scroll { overflow:auto;max-width:100%;max-height:420px; }
+.catalog-files .sl-table { min-width:700px;width:100%; }
+.catalog-files td { overflow-wrap:anywhere; }
+
+.catalog-files-scroll thead th { position:sticky;top:0;z-index:1;background:var(--surface-subtle); }

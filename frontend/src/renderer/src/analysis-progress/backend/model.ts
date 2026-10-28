@@ -1,0 +1,80 @@
+import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
+import type { ApiJobCreate, ApiJobFilePage, ApiJobProgress } from '../../../../shared/api-types.ts'
+import type { BackendReadingSelection } from '../../parsing-profile/backend/model.ts'
+
+export type JobApi=Pick<BackendApi,'createJob'|'getJob'|'cancelJob'|'listJobFiles'|'getSettings'|'getConnectionStatus'>
+export const isActive=(job:ApiJobProgress|null)=>Boolean(job&&['queued','parsing','analyzing'].includes(job.status))
+export const jobStatus:Record<ApiJobProgress['status'],string>={queued:'접수·대기',parsing:'파싱 중',analyzing:'분석 중',completed:'서버 작업 완료',failed:'실패',cancelled:'취소됨'}
+const messages:Record<string,string>={JOB_IN_PROGRESS:'같은 모듈의 기존 작업이 있어요. 새 작업을 만들지 않고 기존 작업을 확인해 주세요.',BUSY:'다른 작업이 진행 중이에요. 현재 작업이 끝난 뒤 접수해 주세요.',BACKEND_NOT_READY:'백엔드가 준비되지 않았어요. 연결 상태를 확인해 주세요.',RESOURCE_NOT_FOUND:'작업 또는 필요한 설정을 찾지 못했어요.',CURSOR_STALE:'파일 처리 목록이 바뀌었어요. 첫 페이지부터 다시 조회해 주세요.'}
+function unwrap<T>(value:BackendResult<T>):T{if(value.ok)return value.data;throw Error(messages[value.error.code]||`작업 요청에 실패했어요 (${value.error.code}).`)}
+export interface BackendJobState { id:string; job:ApiJobProgress|null; submitting:boolean; reading:boolean; cancelling:boolean; cancelRequested:boolean; uncertain:boolean; notFound:boolean; error:string; notice:string; files:ApiJobFilePage|null; filesLoading:boolean; filesError:string; suggestedId:string }
+export class BackendJobModel {
+  readonly viewKey=crypto.randomUUID()
+  readonly choice:BackendReadingSelection|null
+  readonly initialId:string
+  private api:JobApi;private auto:boolean;private timer:ReturnType<typeof setTimeout>|undefined;private lastRead=0;private epoch=0;private fileSerial=0;private submitSerial=0
+  private listeners=new Set<()=>void>()
+  private state:BackendJobState={id:'',job:null,submitting:false,reading:false,cancelling:false,cancelRequested:false,uncertain:false,notFound:false,error:'',notice:'',files:null,filesLoading:false,filesError:'',suggestedId:''}
+  constructor(api:JobApi,choice:BackendReadingSelection|null,initialId='',autoPoll=true){this.api=api;this.choice=choice?structuredClone(choice):null;this.initialId=initialId;this.auto=autoPoll;this.state={...this.state,id:initialId}}
+  snapshot=()=>this.state
+  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
+  private patch(change:Partial<BackendJobState>){this.state={...this.state,...change};this.listeners.forEach(fn=>fn())}
+  private stop(){if(this.timer)clearTimeout(this.timer);this.timer=undefined}
+  private schedule(){this.stop();if(this.auto&&isActive(this.state.job)&&!this.state.error&&!this.state.cancelling)this.timer=setTimeout(()=>void this.refresh(),1500)}
+  blocksNew(){const s=this.state;return s.submitting||s.cancelling||s.uncertain||isActive(s.job)||Boolean(s.id&&!s.job&&!s.notFound)||Boolean(s.suggestedId&&!s.job)}
+  initialize(){if(this.initialId)return this.resume(this.initialId)}
+  private check(job:ApiJobProgress,id:string,admission=false){
+    if(!job.job_id||job.job_id!==id||!Number.isFinite(job.progress)||job.progress<0||job.progress>100||![job.files_done,job.files_total,job.lines_read].every(value=>value===null||Number.isSafeInteger(value)&&value>=0))throw Error('작업 ID나 진행 상태 응답이 올바르지 않아요.')
+    if(admission&&this.choice&&(job.pm!==this.choice.logs.moduleId||job.target_date!==this.choice.logs.date||job.profile_version!==this.choice.profile_version||job.mode!=='full'))throw Error('접수된 작업과 선택한 모듈·날짜·프로파일이 달라요.')
+    const old=this.state.job
+    if(old&&old.job_id===id&&(old.pm!==job.pm||old.target_date!==job.target_date||old.profile_version!==job.profile_version||old.mode!==job.mode||(!isActive(old)&&old.status!==job.status)))throw Error('이미 확인한 작업 정보나 종료 상태가 달라졌어요.')
+  }
+  private apply(job:ApiJobProgress){this.patch({id:job.job_id,job:structuredClone(job),reading:false,submitting:false,cancelling:false,uncertain:false,notFound:false,error:''});this.schedule()}
+  async submit(acknowledged:boolean){
+    if(!this.choice||!acknowledged||this.state.id||this.state.submitting||this.state.uncertain||this.state.suggestedId)return
+    const serial=++this.submitSerial;let sent=false;this.patch({submitting:true,error:'',notice:'',suggestedId:''})
+    try {const settings=unwrap(await this.api.getSettings({}));if(serial!==this.submitSerial)return
+      const module=settings.modules.find(row=>row.pm===this.choice!.logs.moduleId),expected=this.choice.validation.roots[this.choice.logs.moduleId]
+      if(!module||module.root.path_template.replaceAll('{날짜}',this.choice.logs.date)!==this.choice.logs.resolvedPath||!expected||module.root.source_type!==expected.source_type||module.root.masking_scope!==expected.masking_scope)throw Error('검증 이후 모듈 경로/출처가 바뀌었어요. 로그 선택과 프로파일을 다시 확인해 주세요.')
+      const body:ApiJobCreate={pm:this.choice.logs.moduleId,target_date:this.choice.logs.date,profile_version:this.choice.profile_version,mode:'full',baselines:[],allow_alarm_unavailable:this.choice.allow_alarm_unavailable}
+      sent=true;const response=await this.api.createJob({body});if(serial!==this.submitSerial)return
+      if(!response.ok){const code=response.error.code,existing=response.error.details?.find(item=>item.field==='job_id')?.reason||'';this.patch({submitting:false,error:messages[code]||`작업 접수에 실패했어요 (${code}).`,suggestedId:code==='JOB_IN_PROGRESS'?existing:'',uncertain:(response.status===0&&code!=='BACKEND_NOT_READY')||response.status>=500&&!['BUSY','BACKEND_NOT_READY','ROOT_UNAVAILABLE','QUERY_BUDGET_EXCEEDED'].includes(code)});return}
+      const job=response.data;this.patch({suggestedId:job.job_id});this.check(job,job.job_id,true);this.epoch++;this.lastRead=Date.now();this.apply(job);this.patch({notice:'서버에 실제 작업을 접수했어요. 표시되는 상태는 서버 응답이며 완료를 만들어 내지 않아요.'})
+    }catch(error){if(serial===this.submitSerial)this.patch({submitting:false,uncertain:sent,error:error instanceof Error?error.message:'접수 응답을 확인하지 못했어요.'})}
+  }
+  async resume(id:string){
+    if(this.state.submitting||this.state.cancelling||(isActive(this.state.job)&&id!==this.state.id))return
+    if(!id.trim()||id.trim()!==id||id.length>200){this.patch({error:'공백 없는 작업 ID를 입력해 주세요.'});return}
+    this.stop();const epoch=++this.epoch;this.fileSerial++;this.patch({id,job:null,reading:true,files:null,filesLoading:false,filesError:'',error:'',notice:'',notFound:false,cancelRequested:false})
+    try {const deadline=Date.now()+21000
+      while(true){const status=await this.api.getConnectionStatus();if(epoch!==this.epoch)return;if(status.state==='ready')break;if(['failed','stopped'].includes(status.state)||Date.now()>deadline)throw Error('백엔드 연결을 확인한 뒤 작업 상태를 다시 조회해 주세요.');await new Promise<void>(resolve=>setTimeout(resolve,200))}
+      this.lastRead=Date.now();const response=await this.api.getJob({path:{job_id:id}});if(epoch!==this.epoch)return
+      if(!response.ok){this.patch({reading:false,notFound:response.status===404,error:messages[response.error.code]||`작업 조회 실패 (${response.error.code})`});return}
+      this.check(response.data,id);this.apply(response.data);this.patch({notice:'기존 작업을 조회했어요. 새 작업을 만들거나 재개한 것이 아니에요.'})
+    }catch(error){if(epoch===this.epoch)this.patch({reading:false,error:error instanceof Error?error.message:'작업 조회 실패'})}
+  }
+  async refresh(){
+    const s=this.state;if(!s.id||s.reading||s.submitting||s.cancelling)return
+    if(Date.now()-this.lastRead<1000){if(!this.timer)this.schedule();return}
+    this.stop();const epoch=this.epoch,id=s.id;this.lastRead=Date.now();this.patch({reading:true,error:''})
+    try {const response=await this.api.getJob({path:{job_id:id}});if(epoch!==this.epoch)return
+      if(!response.ok){this.patch({reading:false,notFound:response.status===404,error:messages[response.error.code]||`작업 조회 실패 (${response.error.code})`});return}
+      this.check(response.data,id);this.apply(response.data)
+    }catch(error){if(epoch===this.epoch)this.patch({reading:false,error:error instanceof Error?error.message:'작업 상태 조회 실패'})}
+  }
+  async cancel(){
+    if(!this.state.id||!isActive(this.state.job)||this.state.cancelling||this.state.cancelRequested)return
+    this.stop();const epoch=++this.epoch,id=this.state.id;this.fileSerial++;this.patch({cancelling:true,reading:false,error:'',notice:'',files:null,filesLoading:false})
+    try {const job=unwrap(await this.api.cancelJob({path:{job_id:id}}));if(epoch!==this.epoch)return;this.check(job,id);this.apply(job);this.patch({cancelRequested:isActive(job),notice:isActive(job)?'취소 요청을 보냈어요. 서버가 종료 상태를 확정할 때까지 확인해요.':'서버가 확정한 종료 상태를 확인했어요.'})}
+    catch(error){if(epoch===this.epoch){this.patch({cancelling:false,error:error instanceof Error?error.message:'취소 요청 실패'});}}
+  }
+  async loadFiles(cursor?:string){
+    if(!this.state.id||!this.state.job||this.state.cancelling)return
+    const serial=++this.fileSerial,id=this.state.id;this.patch({filesLoading:true,filesError:'',files:null})
+    try {const value=unwrap(await this.api.listJobFiles({path:{job_id:id},query:{limit:100,...(cursor?{cursor}:{})}}));if(serial!==this.fileSerial||id!==this.state.id)return
+      if(new Set(value.items.map(row=>row.file_id)).size!==value.items.length)throw Error('파일 ID가 중복된 처리 목록이에요.')
+      this.patch({files:structuredClone(value),filesLoading:false})
+    }catch(error){if(serial===this.fileSerial&&id===this.state.id)this.patch({filesLoading:false,filesError:error instanceof Error?error.message:'파일 상태 조회 실패'})}
+  }
+  dispose=()=>{this.stop();this.epoch++;this.submitSerial++;this.fileSerial++}
+}

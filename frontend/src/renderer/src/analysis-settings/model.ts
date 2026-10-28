@@ -40,13 +40,13 @@ export function checkPeriod(days: string[]): string {
   const display=(day:string)=>`${day.slice(4,6)}/${day.slice(6)}`
   return sorted.length===1?display(sorted[0]):`${display(sorted[0])}–${display(sorted[sorted.length-1])}`
 }
-export function settingsProblems(data: SettingsData): string[] {
+export function settingsProblems(data: SettingsData, allowEmpty = false): string[] {
   const issues: string[] = []
-  if (!data.modules.length || data.modules.length > 50) issues.push('모듈은 1~50개로 유지해 주세요.')
+  if ((!allowEmpty && !data.modules.length) || data.modules.length > 50) issues.push('모듈은 1~50개로 유지해 주세요.')
   const names = data.modules.map(row => row.name.toLowerCase())
   if (new Set(data.modules.map(row => row.id)).size !== data.modules.length || new Set(names).size !== names.length || data.modules.some(row => !row.id.trim() || !row.name.trim() || row.name.trim() !== row.name || row.name.toLowerCase() === 'alarm')) issues.push('모듈 이름은 공백·중복·예약어 alarm 없이 입력해 주세요.')
   for (const row of data.modules) { const issue = pathProblem(row.pathTemplate); if (issue) issues.push(`${row.name || '새 모듈'}: ${issue}`) }
-  const alarm = alarmFileProblem(data.alarmFileTemplate); if (alarm) issues.push(`알람 파일: ${alarm}`)
+  const alarm = allowEmpty ? pathProblem(data.alarmFileTemplate,true) : alarmFileProblem(data.alarmFileTemplate); if (alarm) issues.push(`알람 파일: ${alarm}`)
   if (data.defaultModule && !data.modules.some(row => row.id === data.defaultModule)) issues.push('처음 고를 모듈을 다시 선택해 주세요.')
   if (!Number.isFinite(data.missingEndMinutes) || data.missingEndMinutes <= 0) issues.push('End 누락 기준은 0보다 큰 분 단위 숫자예요.')
   if (!Number.isFinite(data.deviationPercent) || data.deviationPercent < 0 || data.deviationPercent > 100) issues.push('기준 초과 비율은 0~100%예요.')
@@ -56,7 +56,7 @@ export function settingsProblems(data: SettingsData): string[] {
   return issues
 }
 interface State {
-  saved: SettingsSnapshot; draft: SettingsData; saving: boolean; picking: string; notice: string; error: string
+  loaded: boolean; loading: boolean; conflict: boolean; saved: SettingsSnapshot; draft: SettingsData; saving: boolean; picking: string; notice: string; error: string
   checks: Record<string, PathCheck | undefined>; checking: Record<string, boolean>; checkErrors: Record<string,string>; leaveRequested: boolean; leaveTarget: 'home' | 'analysis'
 }
 export class SettingsModel {
@@ -64,24 +64,43 @@ export class SettingsModel {
   private listeners = new Set<() => void>()
   private adapter: SettingsAdapter
   private generation = 0
+  private loadAbort?: AbortController
   private saveAbort?: AbortController
   private checkAbort = new Map<string,AbortController>()
   private checkSerial = new Map<string,number>()
-  constructor(adapter: SettingsAdapter, initial: SettingsData) { this.adapter = adapter; this.state = { saved: { version:1, source:'mock', revision:0, data:structuredClone(initial) }, draft:structuredClone(initial), saving:false, picking:'', notice:'', error:'', checks:{}, checking:{}, checkErrors:{}, leaveRequested:false,leaveTarget:'home' } }
+  constructor(adapter: SettingsAdapter, initial: SettingsData) { this.adapter = adapter; this.state = { loaded:!adapter.load,loading:false,conflict:false,saved: { version:1, source:adapter.source, revision:0, data:structuredClone(initial) }, draft:structuredClone(initial), saving:false, picking:'', notice:'', error:'', checks:{}, checking:{}, checkErrors:{}, leaveRequested:false,leaveTarget:'home' } }
+  get source() { return this.adapter.source }
+  inferPathTemplate = async (pm: string, path: string, date: string, signal: AbortSignal) => {
+    if(this.source!=='backend'||!this.adapter.inferPathTemplate)throw Error('실제 날짜 경로 추론 API가 연결되지 않았어요.')
+    return this.adapter.inferPathTemplate(pm,path,date,signal)
+  }
+  problems(data = this.state.draft) { return settingsProblems(data,this.source==='backend').concat(this.source==='backend' ? [
+    ...data.modules.filter(row=>!row.sourceType||!row.maskingScope?.trim()).map(row=>row.name+': 데이터 출처와 마스킹 범위가 필요해요.'),
+    ...(data.alarmFileTemplate&&(!data.alarmSourceType||!data.alarmMaskingScope?.trim())?['알람 경로의 데이터 출처와 마스킹 범위가 필요해요.']:[]),
+  ] : []) }
+  async load() {
+    if(!this.adapter.load||this.state.saving||this.state.picking)return
+    this.loadAbort?.abort();this.checkAbort.forEach(value=>value.abort());const generation=++this.generation,signal=(this.loadAbort=new AbortController()).signal
+    this.patch({loading:true,error:'',notice:'',checks:{},checking:{},checkErrors:{}})
+    try { const result=await this.adapter.load(signal);if(generation!==this.generation)return
+      if(result.source!==this.source||result.version!==1||!Number.isSafeInteger(result.revision)||result.revision<1||this.problems(result.data).length)throw Error('설정 응답 형식을 확인해 주세요.')
+      this.patch({saved:structuredClone(result),draft:structuredClone(result.data),loaded:true,loading:false,conflict:false,notice:'서버에서 저장된 설정을 불러왔어요.'})
+    }catch(error){if(generation===this.generation)this.patch({loading:false,error:error instanceof Error?error.message:'설정을 불러오지 못했어요.'})}
+  }
   snapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   private patch(change: Partial<State>) { this.state = { ...this.state, ...change }; this.listeners.forEach(listener => listener()) }
   dirty() { return JSON.stringify(this.state.draft) !== JSON.stringify(this.state.saved.data) }
-  busy() { return this.state.saving || Boolean(this.state.picking) }
+  busy() { return this.state.loading || !this.state.loaded || this.state.saving || Boolean(this.state.picking) }
   capture(): SettingsSnapshot { return structuredClone(this.state.saved) }
   private invalidate(id: string) { this.checkSerial.set(id, (this.checkSerial.get(id)||0)+1); this.checkAbort.get(id)?.abort(); this.patch({ checks:{...this.state.checks,[id]:undefined}, checking:{...this.state.checking,[id]:false}, checkErrors:{...this.state.checkErrors,[id]:''} }) }
-  editModule(id: string, values: Partial<Pick<SettingsModule,'name'|'pathTemplate'>>) {
+  editModule(id: string, values: Partial<Omit<SettingsModule,'id'>>) {
     if (this.busy()) return
     this.invalidate(id)
     this.patch({ draft:{...this.state.draft,modules:this.state.draft.modules.map(row => row.id === id ? {...row,...values} : row)}, notice:'', error:'' })
   }
   edit<K extends Exclude<keyof SettingsData,'modules'>>(key: K, value: SettingsData[K]) { if (!this.busy()) this.patch({ draft:{...this.state.draft,[key]:value}, notice:'',error:'' }) }
-  addModule(values: Pick<SettingsModule,'name'|'pathTemplate'> = {name:'',pathTemplate:''}) { if (!this.busy() && this.state.draft.modules.length < 50) this.patch({draft:{...this.state.draft,modules:[...this.state.draft.modules,{id:`custom-${crypto.randomUUID()}`,...values}]},notice:''}) }
+  addModule(values: Omit<SettingsModule,'id'> = {name:'',pathTemplate:''}) { if (!this.busy() && this.state.draft.modules.length < 50) this.patch({draft:{...this.state.draft,modules:[...this.state.draft.modules,{id:`custom-${crypto.randomUUID()}`,...values}]},notice:''}) }
   removeModule(id: string) {
     if (this.busy() || this.state.draft.modules.length <= 1) return
     this.invalidate(id)
@@ -125,26 +144,26 @@ export class SettingsModel {
     try {
       const result=await this.adapter.check(structuredClone(module),signal.signal)
       if(generation!==this.generation||serial!==this.checkSerial.get(id))return
-      if(result.source!=='mock'||result.moduleId!==id||result.pathTemplate!==module.pathTemplate||!['available','denied','unknown'].includes(result.status)||!Array.isArray(result.days)||result.days.some(day=>!/^\d{8}$/.test(day)))throw Error('Mismatched check')
+      if(result.source!==this.source||result.moduleId!==id||result.pathTemplate!==module.pathTemplate||!['available','denied','unknown','missing','error'].includes(result.status)||!Array.isArray(result.days)||result.days.some(day=>!/^\d{8}$/.test(day)))throw Error('Mismatched check')
       this.patch({checks:{...this.state.checks,[id]:structuredClone(result)},checking:{...this.state.checking,[id]:false}})
-    }catch{if(generation===this.generation&&serial===this.checkSerial.get(id))this.patch({checking:{...this.state.checking,[id]:false},checkErrors:{...this.state.checkErrors,[id]:'목업 연결 확인에 실패했어요. 다시 확인해 주세요.'}})}
+    }catch(error){if(generation===this.generation&&serial===this.checkSerial.get(id))this.patch({checking:{...this.state.checking,[id]:false},checkErrors:{...this.state.checkErrors,[id]:this.source==='backend'&&error instanceof Error?error.message:'목업 연결 확인에 실패했어요. 다시 확인해 주세요.'}})}
   }
   async save() {
-    if(this.busy()||!this.dirty()||settingsProblems(this.state.draft).length)return
+    if(this.busy()||this.state.conflict||!this.dirty()||this.problems().length)return
     const data=structuredClone(this.state.draft),revision=this.state.saved.revision,generation=this.generation
     const signal=(this.saveAbort=new AbortController()).signal;this.patch({saving:true,error:'',notice:''})
     try {
       const result=await this.adapter.save(structuredClone(data),revision,signal)
       if(generation!==this.generation)return
-      if(result.source!=='mock'||result.version!==1||result.revision!==revision+1||JSON.stringify(result.data)!==JSON.stringify(data)||settingsProblems(result.data).length)throw Error('Mismatched save')
-      this.patch({saved:structuredClone(result),draft:structuredClone(result.data),saving:false,notice:'이번 세션에 목업 설정을 저장했어요. 새 분석부터 요청 스냅샷에 포함하며 실제 API·디스크에는 저장하지 않아요.'})
-    }catch{if(generation===this.generation)this.patch({saving:false,error:'목업 설정을 저장하지 못했어요. 편집 내용과 이전 저장값을 유지했으니 다시 저장해 주세요.'})}
+      if(result.source!==this.source||result.version!==1||result.revision!==revision+1||(this.source==='mock'&&JSON.stringify(result.data)!==JSON.stringify(data))||this.problems(result.data).length)throw Error('Mismatched save')
+      this.patch({saved:structuredClone(result),draft:structuredClone(result.data),saving:false,notice:this.source==='backend'?'서버에 설정을 저장했어요. 앱 재실행 후 다시 불러와요. 실제 분석 화면 연결은 후속 작업이에요.':'이번 세션에 목업 설정을 저장했어요. 새 분석부터 요청 스냅샷에 포함하며 실제 API·디스크에는 저장하지 않아요.'})
+    }catch(error){if(generation===this.generation)this.patch({saving:false,conflict:Boolean(error && typeof error==='object' && 'conflict' in error && error.conflict),error:this.source==='backend'&&error instanceof Error?error.message:'목업 설정을 저장하지 못했어요. 편집 내용과 이전 저장값을 유지했으니 다시 저장해 주세요.'})}
   }
   discard() {
     if(this.busy())return
-    this.generation++;this.checkAbort.forEach(abort=>abort.abort());this.patch({draft:structuredClone(this.state.saved.data),checks:{},checking:{},checkErrors:{},notice:'마지막 세션 저장값으로 되돌렸어요.',error:'',leaveRequested:false})
+    this.generation++;this.checkAbort.forEach(abort=>abort.abort());this.patch({draft:structuredClone(this.state.saved.data),checks:{},checking:{},checkErrors:{},notice:this.source==='backend'?'마지막 서버 조회/저장값으로 되돌렸어요.':'마지막 세션 저장값으로 되돌렸어요.',error:'',leaveRequested:false})
   }
-  requestLeave(target: 'home' | 'analysis' = 'home') { if(this.busy())return false;if(this.dirty()){this.patch({leaveRequested:true,leaveTarget:target});return false}return true }
+  requestLeave(target: 'home' | 'analysis' = 'home') { if(!this.state.loaded&&!this.state.loading)return true;if(this.busy())return false;if(this.dirty()){this.patch({leaveRequested:true,leaveTarget:target});return false}return true }
   cancelLeave() { this.patch({leaveRequested:false}) }
-  dispose = () => {this.generation++;this.saveAbort?.abort();this.checkAbort.forEach(abort=>abort.abort())}
+  dispose = () => {this.generation++;this.loadAbort?.abort();this.saveAbort?.abort();this.checkAbort.forEach(abort=>abort.abort())}
 }
