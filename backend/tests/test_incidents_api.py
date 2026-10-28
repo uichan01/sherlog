@@ -246,3 +246,22 @@ def test_invalid_feedback_is_a_safe_error_and_list_does_not_load_it(prepared):
     runtime.database.write(lambda u: u.execute("UPDATE incident SET feedback_json='[{\"unexpected\":true}]' WHERE job_id='j1'"))
     assert client.get(BASE).status_code == 200
     error(client.get(BASE + '/i1'), 500, 'INCIDENT_EVIDENCE_INVALID')
+
+
+def test_ai_write_during_read_keeps_one_snapshot_then_invalidates_cursor(prepared, monkeypatch):
+    client, runtime, _ = prepared
+    runtime.database.write(lambda u: candidate(u, 'i2'))
+    original = runtime.incidents._summaries
+    changed = False
+    def concurrent(unit, job_id, incident_id=None):
+        nonlocal changed
+        result = original(unit, job_id, incident_id)
+        if not changed:
+            changed = True
+            runtime.database.write(lambda u: analysis(u, 'new', classification='anomaly'))
+        return result
+    monkeypatch.setattr(runtime.incidents, '_summaries', concurrent)
+    first = valid(client.get(BASE, params={'limit': 1}), 'IncidentSummaryPage')
+    assert first['items'][0]['classification'] is None
+    error(client.get(BASE, params={'limit': 1, 'cursor': first['page']['next_cursor']}), 409, 'CURSOR_STALE')
+    assert client.get(BASE).json()['items'][0]['classification'] == 'anomaly'
