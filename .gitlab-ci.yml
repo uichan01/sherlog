@@ -9,7 +9,7 @@ stages: [test, deploy]
 
 backend:
   stage: test
-  image: python:3.12-slim               # 팀 측정 환경 3.12와 맞춤
+  image: python:3.14.10-slim               # 운영/개발 기준 Python 3.14.10과 맞춤
   variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip" }
   cache: { key: pip, paths: [.pip] }
   script:
@@ -34,7 +34,7 @@ frontend:
 
 api-contract:
   stage: test
-  image: python:3.12-slim
+  image: python:3.14.10-slim
   script:
     - pip install -r backend/requirements-dev.lock
     - python scripts/check_api_contract.py
@@ -46,9 +46,10 @@ api-contract:
 
 windows-backend-bundle:
   stage: test
-  image: python:3.12-slim
+  image: python:3.14.10-slim
   rules:
     - changes:
+        - .python-version
         - .gitlab-ci.yml
         - backend/**/*
         - deploy/windows/**/*
@@ -77,7 +78,7 @@ preview-deploy:
 
 .notify:                                # Mattermost 카드 알림 — 형식은 .gitlab/ci_notify.py
   stage: .post
-  image: python:3.12-slim
+  image: python:3.14.10-slim
   script:
     - python .gitlab/ci_notify.py
 

@@ -33,7 +33,7 @@ dev 병합      ─▶ backend · frontend · api-contract ─▶ preview-deploy
 | `notify-success` | .post | `dev` 성공 시 MM 카드 | `MM_WEBHOOK_URL` 없이 `python .gitlab/ci_notify.py` → 보낼 JSON 출력 |
 | `notify-failure` | .post | 어디서든 실패 시 MM 카드 + 실행자 멘션 | 위와 같음 |
 
-- 기본 테스트 잡 3개와 변경 경로에 해당하는 `windows-backend-bundle`은 병렬 실행할 수 있습니다. Python 3.12 · Node 24 이미지를 사용합니다. 번들 검사는 backend·Windows 설정·builder·CI 파일이 바뀌면 실행하며, Windows 실행파일을 Linux에서 실행하거나 설치파일/Release/바이너리 artifact를 게시하지 않습니다. -99의 EC2 NSIS 설치파일 PoC와 별도입니다.
+- 기본 테스트 잡 3개와 변경 경로에 해당하는 `windows-backend-bundle`은 병렬 실행할 수 있습니다. Python 3.14.10 · Node 24 이미지를 사용합니다. 번들 검사는 backend·Windows 설정·builder·CI 파일이 바뀌면 실행하며, Windows 실행파일을 Linux에서 실행하거나 설치파일/Release/바이너리 artifact를 게시하지 않습니다. -99의 EC2 NSIS 설치파일 PoC와 별도입니다.
 - 미리보기 배포는 `resource_group: preview`라서 동시에 병합되어도 하나씩 순서대로 진행됩니다.
 
 ## 3. 실패했을 때 보는 곳

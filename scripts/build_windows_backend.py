@@ -30,7 +30,7 @@ def digest(path):
 
 
 def inputs():
-    paths = [CONFIG, LOCK, ROOT / 'backend/requirements.txt', ROOT / 'backend/requirements.lock', Path(__file__)]
+    paths = [CONFIG, LOCK, ROOT / '.python-version', ROOT / 'backend/requirements.txt', ROOT / 'backend/requirements.lock', Path(__file__)]
     for package in PACKAGES:
         paths.extend(path for path in (ROOT / 'backend' / package).rglob('*')
                      if path.is_file() and path.suffix in ('.py', '.json', '.sql')
@@ -66,6 +66,16 @@ def check_locks():
         # Windows-only resolution must have evaluated markers on the target, not host.
         if line and not line.startswith(('#', ' ')) and (';' in line or not re.match(r'^[\w.-]+==', line)):
             raise ValueError('Windows lock must contain only exact, target-resolved requirements.')
+
+
+def validate_runtime(config):
+    if not re.fullmatch(r'3\.[0-9]+\.[0-9]+', config['version']):
+        raise ValueError('Pin an exact stable CPython version.')
+    abi = 'cp' + ''.join(config['version'].split('.')[:2])
+    if config['abi'] != abi or config['implementation'] != 'cp' or config['platform'] != 'win_amd64':
+        raise ValueError('Runtime version/ABI must describe standard-GIL CPython Windows x64.')
+    if (ROOT / '.python-version').read_text(encoding='utf-8').strip() != config['version']:
+        raise ValueError('Development/runtime Python version pins differ.')
 
 
 def extract(archive, directory):
@@ -147,6 +157,7 @@ def build(output, offline=False):
     output = confined(output)
     check_locks()
     config = json.loads(CONFIG.read_text(encoding='utf-8'))
+    validate_runtime(config)
     output.parent.mkdir(parents=True, exist_ok=True)
     cache = BUILD / 'download-cache'
     cache.mkdir(parents=True, exist_ok=True)

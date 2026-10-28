@@ -12,7 +12,7 @@ main은 실행마다 32바이트 난수로 새 세션을 만들고, 자식 stdin
 
 ## 개발 환경
 
-Python 3.12와 [백엔드 의존성](../backend/requirements-dev.lock)을 먼저 설치한다. 개발 main은 `SHERLOG_PYTHON_EXECUTABLE`, `backend/.venv`의 Python, PATH의 `python` 순서로 선택한다. 환경변수는 Electron main의 개발 설정이며 renderer에서 바꿀 수 없다.
+Python 3.14.10과 [백엔드 의존성](../backend/requirements-dev.lock)을 먼저 설치한다. 개발 main은 `SHERLOG_PYTHON_EXECUTABLE`, `backend/.venv`의 Python, PATH의 `python` 순서로 선택한다. 환경변수는 Electron main의 개발 설정이며 renderer에서 바꿀 수 없다.
 
 ```powershell
 cd frontend

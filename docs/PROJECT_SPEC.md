@@ -398,7 +398,7 @@ DATA `attrs`의 고정 이름은 `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_n
 - **프로파일 실행:** 승인된 규칙만 운영 분석에 사용하고 실행 시간과 오류를 제한하는 별도 검증 단계 구성
 - **원문 조회 구현(-76):** [원문 API](SOURCE_API.md)는 작업/이벤트 ID로 DATA 이벤트와 양방향 관계를 조회하고, 등록 루트 안의 저장 byte_offset 주변 원문을 제한해 읽습니다. 파일 유실·수정·추가 상태를 구분하며 저장 크기 밖의 바이트로 과거 미완성 줄을 바꾸지 않습니다. 통합 분석 실행기(-84)와 FE 연결은 후속 범위입니다.
 - **Electron–Python 연결(-87):** [실행 bridge](ELECTRON_BACKEND_BRIDGE.md)는 앱 소유 백엔드의 비공개 세션·실제 포트/health·종료/작업자 정리를 연결하고 기존 구현 API 20개의 타입 고정 preload 호출을 제공합니다. 연결 실패·재시도를 표시하며 기존 화면의 목업 어댑터와 구분합니다. 화면별 실제 API 전환과 Python 포함 패키지는 후속 범위입니다.
-- **Windows 패키징(-88):** 사용자 결정(2026-10-28)에 따라 공식 Windows embeddable Python과 고정 Windows wheel을 Electron 설치파일에 동봉하는 B방식으로 진행합니다. Electron은 동봉 `python.exe -m api`를 실행하고 설치 경로와 사용자 결과/설정 경로를 분리합니다. [패키징 안내](WINDOWS_PACKAGING.md)의 빌드·의존성/해시·라이선스·검증 기준을 따릅니다. 현재 3.12.10은 PoC용이며 실제 배포 전 보안 업데이트가 제공되는 바이너리 버전으로 갱신·회귀 검증합니다. EC2 설치파일 생성 PoC(-99)는 강현지, 백엔드 번들과 Windows 검증(-88)은 이어진 담당입니다. 추가 검증으로 analysis 모듈 포함·Windows ACL/재설치·DB 오류 경계와 Linux 백엔드 조립 CI를 다룹니다. 실제 분석 실행(-84)·새 Windows/목표 PC 검증·공개 배포 완료와 구분합니다.
+- **Windows 패키징(-88):** 사용자 결정(2026-10-28)에 따라 공식 Windows embeddable Python과 고정 Windows wheel을 Electron 설치파일에 동봉하는 B방식으로 진행합니다. Electron은 동봉 `python.exe -m api`를 실행하고 설치 경로와 사용자 결과/설정 경로를 분리합니다. [패키징 안내](WINDOWS_PACKAGING.md)의 빌드·의존성/해시·라이선스·검증 기준을 따릅니다. 운영 런타임·개발/CI 기준을 공식 CPython 3.14.10 표준 GIL·Windows x64로 고정하고, 공개 SHA256과 cp314 wheel을 사용해 패키징·회귀·실행/기존 결과 보존을 검증합니다. EC2 설치파일 생성 PoC(-99)는 강현지, 백엔드 번들과 Windows 검증(-88)은 이어진 담당입니다. 추가 검증으로 analysis 모듈 포함·Windows ACL/재설치·DB 오류 경계와 Linux 백엔드 조립 CI를 다룹니다. 실제 분석 실행(-84)·새 Windows/목표 PC 검증·공개 배포 완료와 구분합니다.
 
 ---
 

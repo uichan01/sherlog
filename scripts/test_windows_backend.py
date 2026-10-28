@@ -51,6 +51,19 @@ class WindowsBackendTests(unittest.TestCase):
         self.assertIn('backend/analysis/ordering.py', sources)
         self.assertIn('backend/analysis/__init__.py', sources)
 
+    def test_runtime_rejects_a_wheel_abi_for_another_python_version(self):
+        config = json.loads(builder.CONFIG.read_text(encoding='utf-8'))
+        builder.validate_runtime(config)
+        config['abi'] = 'cp312'
+        with self.assertRaisesRegex(ValueError, 'ABI'):
+            builder.validate_runtime(config)
+
+    def test_runtime_rejects_a_different_development_version_pin(self):
+        config = json.loads(builder.CONFIG.read_text(encoding='utf-8'))
+        config['version'] = '3.14.9'
+        with self.assertRaisesRegex(ValueError, 'version pins'):
+            builder.validate_runtime(config)
+
     def test_cached_runtime_hash_is_checked_even_offline(self):
         archive = self.root / 'python.zip'
         archive.write_bytes(b'corrupt')

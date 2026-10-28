@@ -23,13 +23,15 @@
 | Electron/Node 라이브러리 | [package-lock.json](../frontend/package-lock.json), `npm ci` |
 | 실행 데이터 | `backend/storage/schema.sql`, `parsing/profiles/`, `parsing/schemas/`, `parsing/dictionaries/` |
 
-PoC는 기존 Python 3.12 기준과 맞추기 위해 **3.12.10**을 사용한다. 이는 마지막 공식 3.12 Windows 바이너리이며 이후 3.12 보안 릴리스는 소스만 제공된다. 최신 보안 수정이 포함된 3.12 바이너리라는 뜻이 아니다. **운영 배포 전에는 공식 바이너리의 보안 업데이트를 받을 수 있는 Python 버전을 선택하고 Windows lock·CI/개발 기준·전체 회귀를 함께 갱신해야 한다.** 버전은 자동으로 최신화하지 않는다. [Python 3.12.10 릴리스](https://www.python.org/downloads/release/python-31210/) · [3.12 릴리스 일정](https://peps.python.org/pep-0693/).
+운영 런타임과 개발/CI 기준은 **Python 3.14.10 표준 GIL·Windows x64**로 고정한다. 루트 `.python-version`, runtime JSON의 버전/ABI(`cp314`), Windows lock, CI의 `python:3.14.10-slim`을 함께 갱신한다. 3.14는 버그·보안 수정과 공식 바이너리가 제공되는 계열이며, 현재 선택한 패치의 공개 SHA256을 사용한다. [3.14.10 공식 릴리스](https://www.python.org/downloads/release/python-31410/) · [지원 상태](https://devguide.python.org/versions/) · [3.14 일정](https://peps.python.org/pep-0745/).
+
+이전 3.12.10은 초기 PoC 기록이다. 운영 기준에서는 더 이상 사용하지 않는다. 새 보안/버그 수정 릴리스를 적용할 때 공식 ZIP/SHA256·버전·ABI/Windows lock·개발/CI pin을 함께 리뷰하고 아래 실행/업데이트 검증을 반복한다. 버전을 자동으로 최신화하지 않는다.
 
 현재 Windows lock은 14개 런타임 패키지다. numpy는 현재 runtime requirements에 없으므로 추가하지 않는다. 새 패키지나 Python ABI/아키텍처가 추가되면 전체 Windows 의존성을 다시 해석하고 wheel/DLL 및 라이선스를 검증한다.
 
 ## 백엔드 번들 생성
 
-호스트에 Python 3.12 이상과 pip가 필요하다. 이는 **빌드 도구**이며 배포본에는 pip나 개발 venv를 넣지 않는다. 아래 명령은 저장소 루트에서 실행한다.
+조립 스크립트의 최소 호스트는 Python 3.12와 pip이며, 프로젝트 개발/검증과 CI는 Python 3.14.10을 사용한다. 이는 **빌드 도구**이며 배포본에는 pip나 개발 venv를 넣지 않는다. 아래 명령은 저장소 루트에서 실행한다.
 
 ```powershell
 python -m venv .build/build-venv
@@ -57,7 +59,7 @@ Windows lock 갱신은 의존성을 변경할 때만 수행하고 결과를 리�
 
 ```bash
 uv pip compile backend/requirements.txt --constraint backend/requirements.lock \
-  --python-platform x86_64-pc-windows-msvc --python-version 3.12.10 \
+  --python-platform x86_64-pc-windows-msvc --python-version 3.14.10 \
   --only-binary :all: --generate-hashes --output-file deploy/windows/requirements.lock
 ```
 
@@ -66,7 +68,7 @@ uv pip compile backend/requirements.txt --constraint backend/requirements.lock \
 ```text
 resources/backend/
   python/                     # python.exe, DLL, 표준 라이브러리 ZIP, LICENSE.txt
-    python312._pth            # python312.zip / . / Lib/site-packages / ../app
+    python314._pth            # python314.zip / . / Lib/site-packages / ../app
     Lib/site-packages/        # Windows wheel·dist-info·원문 라이선스
   app/api/                    # API·진입점·subprocess workers
   app/parsing/                # DATA 모듈·프로파일·스키마·사전
@@ -78,7 +80,7 @@ resources/backend/
   THIRD_PARTY_LICENSES.md
 ```
 
-`python312._pth`에 등록한 경로만 사용하고 `import site`를 활성화하지 않는다. 사용자 Python·레지스트리·PYTHONHOME/PYTHONPATH·사용자 site-packages를 가져오지 않는다. 설치본은 개발용 `SHERLOG_PYTHON_EXECUTABLE`도 무시한다. 상대 경로는 실행 작업 폴더가 아니라 동봉 인터프리터 위치를 기준으로 정한다. 직접 실행되는 worker의 import는 `api.*`로 명시한다.
+`python314._pth`에 등록한 경로만 사용하고 `import site`를 활성화하지 않는다. 사용자 Python·레지스트리·PYTHONHOME/PYTHONPATH·사용자 site-packages를 가져오지 않는다. 설치본은 개발용 `SHERLOG_PYTHON_EXECUTABLE`도 무시한다. 상대 경로는 실행 작업 폴더가 아니라 동봉 인터프리터 위치를 기준으로 정한다. 직접 실행되는 worker의 import는 `api.*`로 명시한다.
 
 부모와 subprocess worker는 `-B`로 설치 폴더에 pyc를 생성하지 않으며 UTF-8 모드를 명시한다. multiprocessing spawn은 부모 플래그와 동봉 `sys.executable`을 사용한다. PyInstaller frozen worker 분기는 추가하지 않는다. -87의 private stdin/ready/health·Windows Job Object·중단 복구를 유지한다.
 
@@ -120,6 +122,9 @@ $env:SHERLOG_TEST_COPY_PACKAGE = '1'
 npm run test:packaged:backend
 # Windows 실제 ACL·NSIS 재설치/제거·DB 오류 경계 (기존 SHERLOG 설치가 있으면 거부)
 npm run test:packaged:storage
+# 이전 Python 3.12 설치파일에서 새 런타임으로 교체하는 경우
+$env:SHERLOG_PREVIOUS_INSTALLER = 'C:\your-cache\SHERLOG-python312-setup.exe'
+npm run test:packaged:storage
 ```
 
 원문 조회용 저장 이벤트는 테스트가 DATA 파서로 만든 합성 이벤트를 종료된 테스트 DB에 심은 fixture다. -84 통합 실행기를 구현하거나 실제 분석 성공을 입증한 테스트가 아니다. `test:packaged:backend`는 앱 자식의 PATH에서 Python/Node를 제거하고 가짜 PYTHONHOME/PYTHONPATH와 개발 Python override를 넣어 격리를 검사한다. Python이 설치된 개발 PC에서 수행한 검사이므로 **Python/Node 미설치 새 Windows VM 검증과 동일하지 않다.**
@@ -159,3 +164,24 @@ Windows 개발 PC에서 공식 embeddable Python 3.12.10·SQLite 3.49.1·Electro
 테스트용 ACL·설치·DB/설정은 저장소 `.build/tests` 아래 생성한다. 기존 SHERLOG 설치가 다른 경로에 있으면 설치/재설치를 거부하며, 제품 코드에 테스트 전용 IPC·환경변수 분기를 추가하지 않는다. 추가 검증의 최종 성공/실패·CI·설치파일 해시는 MR/Jira 기록을 따른다.
 
 추가 CI 246437은 Linux 조립·계약·프론트 검사를 통과했으나 backend 회귀 636개 중 1개가 실패했다(634 성공·1 건너뜀). 실패는 기존 late-provider fence 테스트가 파일 준비까지 포함한 3초 제한을 사용해 AI 호출에 도달하지 못한 경우다. 준비 단계를 3.2초 지연해 기존 실패를 재현하고, 테스트에서 AI 호출 경계에 짧은 제한을 주도록 보완한 뒤 같은 지연에서 통과했다. `AI_TIMEOUT`·지연 응답 차단·정리 전 `BUSY`·DB 미변경·실패 시 정리는 유지하며 제품의 120초 제한은 바꾸지 않았다. 관련 timeout/cancel/shutdown 검사 5개도 통과했다. 최종 전체 CI 결과는 MR/Jira 기록을 따른다.
+
+
+## 운영 Python 갱신 (2026-10-28)
+
+사용자 요청으로 기존 MR !90에서 운영 런타임을 3.12.10에서 **3.14.10**으로 갱신했다. 공식 ZIP SHA256은 `90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159`이며 CPython `cp314` Windows wheel을 사용한다. runtime 14개·개발 39개 패키지의 버전은 바꾸지 않고 3.14 대상으로 호환성을 다시 해석했다.
+
+`.python-version`을 번들 입력에 포함하고 runtime pin 또는 ABI와 다른 조합은 조립 전에 거부한다. 표준 GIL 실행과 SQLite 3.50.4를 실제 동봉 인터프리터에서 확인했다. 개발/CI 기준도 3.14.10으로 올리며, Windows 전체 회귀는 테스트 전용으로 복사한 공식 embeddable Python에 개발 의존성을 설치해 실행한다. 테스트 도구는 배포 번들에 포함하지 않는다.
+
+`test:packaged:storage`는 `SHERLOG_PREVIOUS_INSTALLER`로 이전 설치파일을 지정할 수 있다. 이전 런타임에서 설정과 합성 draft 프로파일을 저장하고 새 설치파일로 교체한 뒤 실제 Python 버전·health·설정값·프로파일 전체 내용·DB/설정 보존을 확인한다. 이 검증은 Python/SQLite 런타임 교체와 기존 schema=1 DB 호환성을 다루며, 별도 앱 버전이나 DB 스키마 마이그레이션은 남는다. 최종 실행/CI 수치와 설치파일 해시는 MR/Jira 기록을 따른다.
+
+
+이번 갱신의 Windows 실측:
+
+- 공식 Python 3.14.10에서 backend 전체 **636개 통과**, API 계약 회귀 14개·도메인 회귀 16개·패키징 경계 8개 통과. 패키지/개발 의존성 버전 변경 없음.
+- 동봉 Python 3.14.10·SQLite 3.50.4·GIL enabled 확인. wheel 14개·파일 591개의 입력/해시 검증과 실제 API→DATA spawn/프로파일 승인·원문 worker·취소·중단 복구 통과.
+- 최신 dev 04a8435의 화면 모델 90개, bridge 단위 14개, 타입 검사·Electron/NSIS 빌드 통과.
+- 실제 NTFS 설치/결과 경로 쓰기 거부 ACL, 미지원/손상 DB의 기동 거부와 원본 보존, 동봉 Python 강제 종료 시 자식 정리·무관한 Python 유지 통과.
+- 보관한 3.12.10 설치파일로 설치→설정값 37·합성 draft 프로파일 저장→3.14.10 설치파일로 교체→버전/health·설정·프로파일 전체 내용 확인→제거 후 DB/설정 보존 통과.
+- 설치파일은 `SHERLOG-0.1.0-win-x64-setup.exe`, **137,576,331 bytes**, SHA256 `2ec6ad33c6981e945ba5e8181999aabc43376eb760ca59ba2b22538ccfc73f4f`. 앱 버전은 0.1.0이며 이번 검증은 Python/SQLite 런타임 교체다.
+
+이 결과는 Windows 개발 PC의 검사다. Python/Node 미설치 새 Windows/표준 사용자·실제 EC2 NSIS 생성(-99)·디스크 부족·별도 DB 스키마 마이그레이션·실제 통합 분석(-84)/목표 PC 검증은 남는다. 운영 Python 버전 갱신은 완료 조건에서 분리해 기록하며 공개 배포·코드 서명·태그는 수행하지 않는다.

@@ -14,7 +14,7 @@ function files(directory, base = directory) {
 function verify() {
   const manifest = JSON.parse(readFileSync(join(bundle, 'manifest.json'), 'utf8'))
   if (manifest.format !== 1 || manifest.target !== 'win32-x64') throw new Error('Expected Windows x64 backend bundle.')
-  const sourcePaths = ['deploy/windows/python-runtime.json', 'deploy/windows/requirements.lock',
+  const sourcePaths = ['deploy/windows/python-runtime.json', 'deploy/windows/requirements.lock', '.python-version',
     'backend/requirements.txt', 'backend/requirements.lock', 'scripts/build_windows_backend.py']
   for (const name of ['api', 'parsing', 'storage', 'analysis']) {
     for (const path of files(join(root, 'backend', name))) {
