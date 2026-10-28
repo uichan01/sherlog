@@ -33,6 +33,25 @@ backend:
     when: always                        # 실패해도 Tests 탭에 어느 테스트가 깨졌는지 남김
     reports: { junit: backend/junit.xml }
 
+# 오래 걸리는 테스트(pytest -m slow, CSV 10만 행 내보내기)는 내보내기 · DB · 의존성이 바뀔 때만 (-116). 태그 · Run pipeline은 항상
+backend-slow:
+  extends: backend
+  rules:
+    - changes:
+        - .python-version
+        - .gitlab-ci.yml
+        - backend/pytest.ini
+        - backend/requirements*.lock
+        - backend/api/timeline_*.py
+        - backend/api/execution_*.py
+        - backend/api/job_repository.py
+        - backend/storage/**/*
+        - backend/tests/test_timeline_exports_api.py
+  script:
+    - cd backend
+    - pip install -r requirements-dev.lock
+    - pytest -m slow --junitxml=junit.xml
+
 frontend:
   stage: test
   image: node:24-slim                   # package.json engines >=22.12
