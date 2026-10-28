@@ -1,0 +1,17 @@
+.actual-result-content { padding:var(--space-4);display:grid;gap:var(--space-3);min-width:0; }
+.actual-result-main .result-toolbar h1 { margin-right:auto; }
+.actual-result-main .result-metrics>div { display:grid; }
+.actual-result-main .sh-button[data-variant='outline'] { border:1px solid var(--line-control); }
+.actual-result-main .sh-button[data-variant='link'] { color:var(--accent);white-space:normal;text-align:left;height:auto; }
+.actual-result-main pre { overflow:auto;max-height:300px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--font-mono); }
+.actual-result-main .result-table-scroll { max-height:500px;overflow:auto; }
+.actual-result-main table { width:100%; }.actual-result-main table th { position:sticky;top:0;background:var(--surface-subtle); }
+.actual-executions { min-width:1080px; }.actual-timeline { min-width:1100px; }
+.actual-result-main td { max-width:350px;overflow-wrap:anywhere; }.actual-message { white-space:pre-wrap;overflow-wrap:anywhere; }
+.actual-timeline tr.is-error { background:var(--danger-weak); }.actual-timeline tr.is-warn { background:var(--warning-weak); }
+.actual-timeline tr[aria-selected='true'] { outline:1px solid var(--accent);outline-offset:-1px;background:var(--accent-weak); }
+.actual-wafer-tiles { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-2); }.actual-wafer-tiles>div { border:1px solid var(--line);border-radius:var(--radius-m);padding:var(--space-3);display:grid;gap:var(--space-2);font-size:12px; }.actual-wafer-tiles strong { font-size:20px; }
+.actual-result-facts { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3);margin:0; }.actual-result-facts dt { color:var(--fg-secondary); }.actual-result-facts dd { margin:var(--space-2) 0;overflow-wrap:anywhere; }
+.actual-source { max-height:350px;overflow:auto;font:12px/1.7 var(--font-mono); }.actual-source>div { display:flex;gap:var(--space-3);min-width:max-content; }.actual-source span { min-width:5ch;color:var(--fg-secondary); }.actual-source code { white-space:pre; }.actual-source .is-target { background:var(--accent-weak);outline:1px solid var(--accent);outline-offset:-1px; }
+.actual-result-main .result-filter-row input[type=number] { width:70px; }.actual-timeline-filters input { max-width:210px; }
+@media(max-width:1000px){.actual-wafer-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.actual-result-facts{grid-template-columns:1fr}}

@@ -1,3 +1,4 @@
+import type { ApiJobProgress } from '../../../../shared/api-types.ts'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
@@ -6,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { isActive, jobStatus, type BackendJobModel } from './model.ts'
 import './style.css'
 const number=(value:number|null)=>value===null?'미확정':value.toLocaleString('ko-KR')
-export function BackendJobScreen({model,onHome,onBack}:{model:BackendJobModel;onHome:()=>void;onBack:()=>void}) {
+export function BackendJobScreen({model,onHome,onBack,onResults}:{model:BackendJobModel;onResults?:(job:ApiJobProgress)=>void;onHome:()=>void;onBack:()=>void}) {
   const state=useSyncExternalStore(model.subscribe,model.snapshot),[accepted,setAccepted]=useState(false),[cancelOpen,setCancelOpen]=useState(false),[id,setId]=useState('')
   const cancelButton=useRef<HTMLButtonElement>(null),heading=useRef<HTMLHeadingElement>(null),busy=state.submitting||state.cancelling,job=state.job,choice=model.choice
   return <main className="selection-main backend-job-main"><h1 ref={heading} className="title-1" tabIndex={-1}>실제 작업 접수·상태</h1>
@@ -22,7 +23,8 @@ export function BackendJobScreen({model,onHome,onBack}:{model:BackendJobModel;on
       <p className="caption">상태는 1.5초 간격으로 중복 없이 조회하며 종료 상태에서는 자동 조회를 멈춰요. 연결 오류 때는 마지막 확인값을 유지하고 다시 조회할 수 있어요.</p>
       {state.cancelRequested&&isActive(job)&&<p role="status">취소 요청됨 · 서버 확정 대기</p>}
       <Button ref={cancelButton} variant="outline" disabled={!isActive(job)||busy||state.cancelRequested} onClick={()=>setCancelOpen(true)}>실제 작업 취소</Button>
-      {!isActive(job)&&<p role="status">서버 종료 상태: {job.status}. 결과 요약·웨이퍼·이상 분석 API가 연결되기 전에는 결과 화면을 열지 않아요.</p>}
+      {!isActive(job)&&onResults&&<Button variant="outline" onClick={()=>onResults(structuredClone(job))}>실제 저장 결과 보기</Button>}
+      {!isActive(job)&&<p role="status">서버 종료 상태: {job.status}. 저장된 결과만 조회하며 없는 데이터는 빈 상태로 안내해요.</p>}
       </>}
     </Card>}
     {job&&<Card className="selection-panel backend-job-panel" role="region" aria-label="실제 파일 처리 상태"><div className="backend-job-toolbar"><h2 className="title-3">파일 처리 상태</h2><Button variant="outline" disabled={state.filesLoading||state.cancelling} onClick={()=>void model.loadFiles()}>파일 처리 상태 조회</Button></div><p className="caption">상태 폴링과 분리한 조회예요. 표에는 현재 페이지 항목만 표시하며 전체 파일 수는 서버 작업 집계를 사용해요.</p>

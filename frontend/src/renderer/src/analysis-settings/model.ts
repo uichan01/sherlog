@@ -1,5 +1,5 @@
 import type { FolderSelection } from '../../../shared/desktop.ts'
-import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, SettingsSnapshot } from './types.ts'
+import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, SettingsSnapshot, SettingsDates } from './types.ts'
 
 export function pathProblem(path: string, optional = false): string {
   if (!path && optional) return ''
@@ -56,6 +56,7 @@ export function settingsProblems(data: SettingsData, allowEmpty = false): string
   return issues
 }
 interface State {
+  datesMonth:string;dates:Record<string,SettingsDates|undefined>
   loaded: boolean; loading: boolean; conflict: boolean; saved: SettingsSnapshot; draft: SettingsData; saving: boolean; picking: string; notice: string; error: string
   checks: Record<string, PathCheck | undefined>; checking: Record<string, boolean>; checkErrors: Record<string,string>; leaveRequested: boolean; leaveTarget: 'home' | 'analysis'
 }
@@ -68,7 +69,9 @@ export class SettingsModel {
   private saveAbort?: AbortController
   private checkAbort = new Map<string,AbortController>()
   private checkSerial = new Map<string,number>()
-  constructor(adapter: SettingsAdapter, initial: SettingsData) { this.adapter = adapter; this.state = { loaded:!adapter.load,loading:false,conflict:false,saved: { version:1, source:adapter.source, revision:0, data:structuredClone(initial) }, draft:structuredClone(initial), saving:false, picking:'', notice:'', error:'', checks:{}, checking:{}, checkErrors:{}, leaveRequested:false,leaveTarget:'home' } }
+  private dateAbort=new Map<string,AbortController>()
+  private dateSerial=new Map<string,number>()
+  constructor(adapter: SettingsAdapter, initial: SettingsData) { this.adapter = adapter; const now=new Date();this.state = {datesMonth:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`,dates:{}, loaded:!adapter.load,loading:false,conflict:false,saved: { version:1, source:adapter.source, revision:0, data:structuredClone(initial) }, draft:structuredClone(initial), saving:false, picking:'', notice:'', error:'', checks:{}, checking:{}, checkErrors:{}, leaveRequested:false,leaveTarget:'home' } }
   get source() { return this.adapter.source }
   inferPathTemplate = async (pm: string, path: string, date: string, signal: AbortSignal) => {
     if(this.source!=='backend'||!this.adapter.inferPathTemplate)throw Error('실제 날짜 경로 추론 API가 연결되지 않았어요.')
@@ -80,7 +83,7 @@ export class SettingsModel {
   ] : []) }
   async load() {
     if(!this.adapter.load||this.state.saving||this.state.picking)return
-    this.loadAbort?.abort();this.checkAbort.forEach(value=>value.abort());const generation=++this.generation,signal=(this.loadAbort=new AbortController()).signal
+    this.clearDates();this.loadAbort?.abort();this.checkAbort.forEach(value=>value.abort());const generation=++this.generation,signal=(this.loadAbort=new AbortController()).signal
     this.patch({loading:true,error:'',notice:'',checks:{},checking:{},checkErrors:{}})
     try { const result=await this.adapter.load(signal);if(generation!==this.generation)return
       if(result.source!==this.source||result.version!==1||!Number.isSafeInteger(result.revision)||result.revision<1||this.problems(result.data).length)throw Error('설정 응답 형식을 확인해 주세요.')
@@ -93,7 +96,20 @@ export class SettingsModel {
   dirty() { return JSON.stringify(this.state.draft) !== JSON.stringify(this.state.saved.data) }
   busy() { return this.state.loading || !this.state.loaded || this.state.saving || Boolean(this.state.picking) }
   capture(): SettingsSnapshot { return structuredClone(this.state.saved) }
-  private invalidate(id: string) { this.checkSerial.set(id, (this.checkSerial.get(id)||0)+1); this.checkAbort.get(id)?.abort(); this.patch({ checks:{...this.state.checks,[id]:undefined}, checking:{...this.state.checking,[id]:false}, checkErrors:{...this.state.checkErrors,[id]:''} }) }
+  private invalidate(id: string) { this.dateSerial.set(id,(this.dateSerial.get(id)||0)+1);this.dateAbort.get(id)?.abort();this.patch({dates:{...this.state.dates,[id]:undefined}});this.checkSerial.set(id, (this.checkSerial.get(id)||0)+1); this.checkAbort.get(id)?.abort(); this.patch({ checks:{...this.state.checks,[id]:undefined}, checking:{...this.state.checking,[id]:false}, checkErrors:{...this.state.checkErrors,[id]:''} }) }
+  private clearDates(){this.dateAbort.forEach(controller=>controller.abort());this.dateSerial.forEach((serial,id)=>this.dateSerial.set(id,serial+1));this.patch({dates:{}})}
+  setDatesMonth(month:string){if(this.busy()||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month.startsWith('0000'))return;this.clearDates();this.patch({datesMonth:month})}
+  async dates(id:string,cursor?:string){
+    const module=this.state.draft.modules.find(row=>row.id===id);if(!module||this.busy()||!this.adapter.dates||this.state.dates[id]?.loading)return
+    const month=this.state.datesMonth,serial=(this.dateSerial.get(id)||0)+1,generation=this.generation
+    this.dateSerial.set(id,serial);this.dateAbort.get(id)?.abort();const signal=(new AbortController());this.dateAbort.set(id,signal)
+    const update=(read:SettingsDates)=>this.patch({dates:{...this.state.dates,[id]:read}})
+    update({month,page:null,loading:true,error:''})
+    try{const page=await this.adapter.dates(structuredClone(module),month,cursor,signal.signal);if(generation!==this.generation||serial!==this.dateSerial.get(id))return
+      if(new Set(page.items.map(row=>row.date)).size!==page.items.length||page.items.some(row=>!/^\d{8}$/.test(row.date)||!row.date.startsWith(month.replace('-',''))||new Date(`${row.date.slice(0,4)}-${row.date.slice(4,6)}-${row.date.slice(6)}T00:00:00Z`).toISOString().slice(0,10).replaceAll('-','')!==row.date))throw Error('다른 월이거나 올바르지 않은 날짜 응답이에요.')
+      update({month,page:structuredClone(page),loading:false,error:''})
+    }catch(error){if(generation===this.generation&&serial===this.dateSerial.get(id))update({month,page:null,loading:false,error:error instanceof Error?error.message:'날짜를 조회하지 못했어요.'})}
+  }
   editModule(id: string, values: Partial<Omit<SettingsModule,'id'>>) {
     if (this.busy()) return
     this.invalidate(id)
@@ -150,20 +166,20 @@ export class SettingsModel {
   }
   async save() {
     if(this.busy()||this.state.conflict||!this.dirty()||this.problems().length)return
-    const data=structuredClone(this.state.draft),revision=this.state.saved.revision,generation=this.generation
+    this.clearDates();const data=structuredClone(this.state.draft),revision=this.state.saved.revision,generation=this.generation
     const signal=(this.saveAbort=new AbortController()).signal;this.patch({saving:true,error:'',notice:''})
     try {
       const result=await this.adapter.save(structuredClone(data),revision,signal)
       if(generation!==this.generation)return
       if(result.source!==this.source||result.version!==1||result.revision!==revision+1||(this.source==='mock'&&JSON.stringify(result.data)!==JSON.stringify(data))||this.problems(result.data).length)throw Error('Mismatched save')
-      this.patch({saved:structuredClone(result),draft:structuredClone(result.data),saving:false,notice:this.source==='backend'?'서버에 설정을 저장했어요. 앱 재실행 후 다시 불러와요. 실제 분석 화면 연결은 후속 작업이에요.':'이번 세션에 목업 설정을 저장했어요. 새 분석부터 요청 스냅샷에 포함하며 실제 API·디스크에는 저장하지 않아요.'})
+      this.patch({saved:structuredClone(result),draft:structuredClone(result.data),saving:false,notice:this.source==='backend'?'서버에 설정을 저장했어요. 앱 재실행 후 다시 불러와요. 새 분석은 저장된 설정을 사용해요.':'이번 세션에 목업 설정을 저장했어요. 새 분석부터 요청 스냅샷에 포함하며 실제 API·디스크에는 저장하지 않아요.'})
     }catch(error){if(generation===this.generation)this.patch({saving:false,conflict:Boolean(error && typeof error==='object' && 'conflict' in error && error.conflict),error:this.source==='backend'&&error instanceof Error?error.message:'목업 설정을 저장하지 못했어요. 편집 내용과 이전 저장값을 유지했으니 다시 저장해 주세요.'})}
   }
   discard() {
     if(this.busy())return
-    this.generation++;this.checkAbort.forEach(abort=>abort.abort());this.patch({draft:structuredClone(this.state.saved.data),checks:{},checking:{},checkErrors:{},notice:this.source==='backend'?'마지막 서버 조회/저장값으로 되돌렸어요.':'마지막 세션 저장값으로 되돌렸어요.',error:'',leaveRequested:false})
+    this.clearDates();this.generation++;this.checkAbort.forEach(abort=>abort.abort());this.patch({draft:structuredClone(this.state.saved.data),checks:{},checking:{},checkErrors:{},notice:this.source==='backend'?'마지막 서버 조회/저장값으로 되돌렸어요.':'마지막 세션 저장값으로 되돌렸어요.',error:'',leaveRequested:false})
   }
   requestLeave(target: 'home' | 'analysis' = 'home') { if(!this.state.loaded&&!this.state.loading)return true;if(this.busy())return false;if(this.dirty()){this.patch({leaveRequested:true,leaveTarget:target});return false}return true }
   cancelLeave() { this.patch({leaveRequested:false}) }
-  dispose = () => {this.generation++;this.loadAbort?.abort();this.saveAbort?.abort();this.checkAbort.forEach(abort=>abort.abort())}
+  dispose = () => {this.generation++;this.dateAbort.forEach(abort=>abort.abort());this.loadAbort?.abort();this.saveAbort?.abort();this.checkAbort.forEach(abort=>abort.abort())}
 }

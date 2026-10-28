@@ -1,0 +1,47 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { BackendResultModel,attribute,duration } from '../src/renderer/src/results/backend/model.ts'
+const ok=data=>({ok:true,status:200,data,etag:null}),fail=(code,status=409)=>({ok:false,status,error:{code}})
+const page={next_cursor:null,previous_cursor:null,provisional:false}
+const job={job_id:'j1',pm:'Module1',target_date:'20261006',profile_version:'v1',mode:'full',status:'cancelled'}
+const attr={state:'missing',value:null,candidates:[]},row=(id='p1',extra={})=>({job_id:'j1',execution_id:id,execution_type:'process',parent_execution_id:null,attributes:{recipe:attr,lot:attr,wafer:attr,slot:attr},duration:{value_ms:null,method:'unavailable',reason:'missing_end'},...extra})
+const event=id=>({job_id:'j1',file_id:'f1',execution_id:'p1',event:{event_id:id,source_root:'Module1',source_file:'20261006/s.log',ts:null,message:'literal <script> & spaces',line_no:1}})
+const summary=()=>({job:{...job,config:{mode:'full'}},results_available:false,execution_count:0,coverage:[]})
+const defer=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolve:r=>resolve(r)}}
+function fixture(){const calls=[];let sourceError=false;const api={getJobSummary:async input=>{calls.push(['summary',input]);return ok(summary())},listExecutions:async input=>{calls.push(['list',input]);return ok({items:[],page})},getExecution:async input=>{calls.push(['detail',input]);return ok(row(input.path.execution_id))},getTimeline:async input=>{calls.push(['timeline',input]);return ok({items:[event('e1')],page,untimed_count:1,previous_error_event_id:'earlier',next_error_event_id:'later'})},getEvent:async input=>{calls.push(['event',input]);return ok({record:event(input.query.event_id),links:[]})},getSource:async input=>{calls.push(['source',input]);return sourceError?fail('SOURCE_MISSING',410):ok({job_id:'j1',event_id:input.query.event_id,source_root:'Module1',source_file:'20261006/s.log',state:'appended',lines:[{line_no:1,text:'raw',is_target:true}],truncated_before:false,truncated_after:false})}};return {api,calls,model:new BackendResultModel(api,job),sourceError:()=>sourceError=true}}
+test('read-only initialization preserves server empty result and distinguishes nonterminal summary error',async()=>{
+ const f=fixture();await f.model.initialize();assert.equal(f.model.snapshot().summary.data.results_available,false);assert.deepEqual(f.model.snapshot().executions.data.items,[]);assert.deepEqual(f.calls.map(c=>c[0]),['summary','list']);f.api.getJobSummary=async()=>fail('JOB_NOT_TERMINAL');await f.model.summary();assert.equal(f.model.snapshot().summary.data,null);assert.match(f.model.snapshot().summary.error,/종료되지/);f.model.dispose()
+})
+test('summary wrong job/profile is rejected rather than mixing datasets',async()=>{for(const change of [{job_id:'other'},{profile_version:'v2'},{pm:'Module2'}]){const f=fixture();f.api.getJobSummary=async()=>ok({...summary(),job:{...summary().job,...change}});await f.model.summary();assert.equal(f.model.snapshot().summary.data,null);assert.ok(f.model.snapshot().summary.error);f.model.dispose()}})
+test('list uses server filters and exact cursor, fixes process scope and clears stale selection',async()=>{
+ const f=fixture();await f.model.selectExecution('p1');await f.model.list({recipe:'A/B',process_type:'POST',pairing_status:'range_cut',execution_type:'function',limit:500,cursor:'old'},'signed');assert.deepEqual(f.calls.at(-1),['list',{path:{job_id:'j1'},query:{recipe:'A/B',process_type:'POST',pairing_status:'range_cut',execution_type:'process',limit:100,cursor:'signed'}}]);assert.equal(f.model.snapshot().detail.data,null);assert.equal(f.model.snapshot().eventId,'');f.model.dispose()
+})
+test('list rejects duplicate IDs, foreign jobs and incorrect child parents/types',async()=>{
+ for(const items of [[row(),row()],[row('p1',{job_id:'j2'})],[row('p1',{execution_type:'step'})]]){const f=fixture();f.api.listExecutions=async()=>ok({items,page});await f.model.list();assert.equal(f.model.snapshot().executions.data,null);assert.ok(f.model.snapshot().executions.error);f.model.dispose()}
+ const f=fixture();await f.model.selectExecution('p1');f.api.listExecutions=async()=>ok({items:[row('child',{execution_type:'step',parent_execution_id:'other'})],page});await f.model.children();assert.ok(f.model.snapshot().children.error);f.model.dispose()
+})
+test('children are bounded direct requests and timeline only opens for process',async()=>{
+ const f=fixture();await f.model.selectExecution('p1');assert.deepEqual(f.calls.at(-1),['list',{path:{job_id:'j1'},query:{execution_type:'step',parent_execution_id:'p1',limit:100}}]);await f.model.children('function','signed-child');assert.equal(f.calls.at(-1)[1].query.cursor,'signed-child');f.api.getExecution=async()=>ok(row('s1',{execution_type:'step',parent_execution_id:'p1'}));await f.model.selectExecution('s1');await f.model.openTimeline();assert.equal(f.calls.some(([name])=>name==='timeline'),false);f.model.dispose()
+})
+test('timeline forwards exact filters/cursors and ERROR anchors without cursor; unknown times are retained',async()=>{
+ const f=fixture();await f.model.selectExecution('p1');await f.model.openTimeline();const filters={log_type:'sequence',level:'ERROR',start:'2026-10-06T00:00:00',near_errors:true};await f.model.timeline(filters,'signed-time');assert.deepEqual(f.calls.at(-1)[1],{path:{job_id:'j1'},query:{...filters,execution_id:'p1',limit:100,cursor:'signed-time'}});assert.equal(f.model.snapshot().timeline.data.untimed_count,1);assert.equal(f.model.snapshot().timeline.data.items[0].event.ts,null);await f.model.jumpError('next');const input=f.calls.at(-1)[1];assert.equal(input.query.anchor_event_id,'later');assert.equal('cursor' in input.query,false);assert.equal(input.query.near_errors,true);f.model.dispose()
+})
+test('event/source are separate reads; missing raw file never replaces stored event with mock content',async()=>{
+ const f=fixture();f.sourceError();await f.model.selectEvent('Module1/x:1');assert.equal(f.model.snapshot().event.data.record.event.event_id,'Module1/x:1');assert.equal(f.model.snapshot().source.data,null);assert.match(f.model.snapshot().source.error,/원문 파일/);assert.deepEqual(f.calls.at(-1)[1].query,{event_id:'Module1/x:1',before:15,after:15});f.model.dispose()
+})
+test('late event/source/detail requests cannot overwrite current selection or disposed model',async()=>{
+ const f=fixture(),pending=defer();f.api.getEvent=()=>pending.promise;const old=f.model.selectEvent('old');f.model.backToList();pending.resolve(ok({record:event('old'),links:[]}));await old;assert.equal(f.model.snapshot().event.data,null);assert.equal(f.calls.some(([name])=>name==='source'),false);
+ const p=defer();f.api.getExecution=()=>p.promise;const detail=f.model.selectExecution('p1');f.model.dispose();p.resolve(ok(row()));await detail;assert.equal(f.model.snapshot().detail.data,null)
+})
+test('filter change rejects late timeline; stale cursor error is not a successful empty page',async()=>{
+ const f=fixture();await f.model.selectExecution('p1');const p=defer();f.api.getTimeline=()=>p.promise;const old=f.model.openTimeline();f.api.getTimeline=async()=>fail('CURSOR_STALE');await f.model.timeline({level:'WARN'});p.resolve(ok({items:[event('old')],page,untimed_count:0}));await old;assert.equal(f.model.snapshot().timeline.data,null);assert.match(f.model.snapshot().timeline.error,/첫 페이지/);f.model.dispose()
+})
+test('late raw excerpt cannot replace a newly selected event source',async()=>{
+ const f=fixture(),pending=defer();f.api.getSource=async input=>input.query.event_id==='old'?pending.promise:ok({job_id:'j1',event_id:'new',source_root:'Module1',source_file:'20261006/s.log',state:'unchanged',lines:[]});const work=f.model.selectEvent('old');await new Promise(resolve=>setTimeout(resolve,0));await f.model.selectEvent('new');pending.resolve(ok({job_id:'j1',event_id:'old',source_root:'Module1',source_file:'20261006/s.log',state:'unchanged',lines:[]}));await work;assert.equal(f.model.snapshot().source.data.event_id,'new');assert.equal(f.model.snapshot().eventId,'new');f.model.dispose()
+})
+test('wrong source location is rejected and invalid context limits do not send HTTP',async()=>{
+ const f=fixture();await f.model.selectEvent('e1');assert.equal(f.model.snapshot().source.data.state,'appended');const n=f.calls.length;await f.model.source(16,0);await f.model.source(-1,15);assert.equal(f.calls.length,n);f.api.getSource=async()=>ok({job_id:'j1',event_id:'e1',source_root:'Other',source_file:'x',state:'unchanged'});await f.model.source(0,0);assert.equal(f.model.snapshot().source.data,null);assert.match(f.model.snapshot().source.error,/원문 위치/);f.model.dispose()
+})
+test('missing/conflicting attributes and unavailable/zero microsecond durations are not converted to normal values',()=>{
+ assert.equal(attribute(attr),'미기록');assert.match(attribute({state:'conflict',value:null,candidates:[{value:'R1'},{value:'R2'}]}),/충돌: R1 \/ R2/);assert.equal(duration({value_ms:0,method:'run_end',reason:null}),'0 ms · run_end');assert.match(duration({value_ms:0.001,method:'run_end',reason:null}),/0.001/);assert.match(duration({value_ms:null,method:'unavailable',reason:'timestamp_reverse'}),/timestamp_reverse/)
+})

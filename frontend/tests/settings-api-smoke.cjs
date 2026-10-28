@@ -26,7 +26,7 @@ const settings=async page=>{await page.getByRole('navigation',{name:'분석 메�
  await expect(main).toContainText('서버에 설정을 저장했어요.')
  await main.getByRole('button',{name:'모듈 1 연결 확인',exact:true}).click()
  await expect(main.locator('tbody tr')).toContainText('이 PC')
- await expect(main.locator('tbody tr')).toContainText('날짜 조회 미연결')
+ await main.getByLabel('로그 날짜 조회 월',{exact:true}).fill('2026-10');await main.getByRole('button',{name:'Module1 2026-10 날짜 조회',exact:true}).click();await expect(main.locator('tbody tr')).toContainText('10/28')
  await main.getByRole('tab',{name:'분석 기본값',exact:true}).click()
  const deviation=main.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true})
  await deviation.fill('9');await main.getByRole('button',{name:'설정 저장',exact:true}).click();await expect(main).toContainText('서버에 설정을 저장했어요.')
