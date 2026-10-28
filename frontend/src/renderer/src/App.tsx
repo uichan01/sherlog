@@ -63,6 +63,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const [progressSource] = useState(() => progressAdapter || createMockProgressAdapter())
   const [progress, setProgress] = useState<{ key: string; receipt: AnalysisPreviewReceipt; initialSnapshot?: ProgressSnapshot } | null>(null)
   const [entries, setEntries] = useState<HistoryEntry[]>([])
+  const [resultSection, setResultSection] = useState('웨이퍼 결과')
   const [result, setResult] = useState<ResultHandoff | null>(null)
   const [draft, setDraft] = useState(0)
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 'review' | 'baseline-create' | 'progress' | 'home' | 'settings' | 'results'>('home')
@@ -118,7 +119,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   }, [theme])
   return <TooltipProvider delayDuration={300}>
     <header className={`selection-appbar${step !== 1 ? ' is-profile' : ''}${step === 3 ? ' is-baseline' : ''}${step === 4 ? ' is-confirmation' : step === 'progress' ? ' is-progress' : ''}${step === 'review' ? ' is-review' : ''}${step === 'baseline-create' ? ' is-creation' : ''}`}>
-      <span className="sl-logo">SHERLOG</span><span className="selection-breadcrumb"><button type="button" className="home-link" onClick={goHome}>홈</button>{step === 'home' ? '' : step === 'settings' ? ' › 분석 설정' : step === 'results' ? ' › 웨이퍼 결과' : ' › 새 분석'}{step === 2 ? ' › 읽는 방법' : step === 3 ? ' › 비교 기준' : step === 4 ? ' › 확인 · 분석 시작' : step === 'progress' ? ' › 분석 진행' : step === 'review' ? ' › 읽는 방법 › 프로파일 검토' : step === 'baseline-create' ? ' › 비교 기준 › 정상 기준 만들기' : ''}</span>
+      <span className="sl-logo">SHERLOG</span><span className="selection-breadcrumb"><button type="button" className="home-link" onClick={goHome}>홈</button>{step === 'home' ? '' : step === 'settings' ? ' › 분석 설정' : step === 'results' ? ` › ${resultSection}` : ' › 새 분석'}{step === 2 ? ' › 읽는 방법' : step === 3 ? ' › 비교 기준' : step === 4 ? ' › 확인 · 분석 시작' : step === 'progress' ? ' › 분석 진행' : step === 'review' ? ' › 읽는 방법 › 프로파일 검토' : step === 'baseline-create' ? ' › 비교 기준 › 정상 기준 만들기' : ''}</span>
       <span className="selection-search caption" aria-disabled="true">전체 검색 · 준비 중</span>
       <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="selection-theme" aria-label={theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
         <span className="design-theme" aria-hidden="true" /><span className="selection-sun" aria-hidden="true">☼</span>
@@ -131,7 +132,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     {creation && <div data-analysis-page="baseline-create" hidden={step !== 'baseline-create'}><BaselineCreateScreen key={creation.id} scope={creation} adapter={creationSource} onCancel={() => { setCreation(null); setStep(3) }} onSaved={savedCreation} /></div>}
     {comparison && <div data-analysis-page="4" hidden={step !== 4}><ConfirmationScreen key={confirmationKey(comparison)} selection={comparison} adapter={confirmationSource} onEdit={setStep} onStart={beginProgress} settingsSnapshot={draftSettings} /></div>}
     {progress && <div data-analysis-page="progress" hidden={step !== 'progress'}><ProgressScreen key={progress.key} receipt={progress.receipt} adapter={progressSource} initialSnapshot={progress.initialSnapshot} onResult={value => { setResult(value); setStep('results') }} onUpdate={updateProgress} onHome={() => setStep('home')} onBack={() => setStep(4)} onProfile={() => setStep(2)} /></div>}
-    {result && <div data-analysis-page="results" hidden={step !== 'results'}><ResultWorkspace key={result.runId} handoff={result} onHome={goHome} onSettings={() => setStep('settings')} onEdit={() => { setComparison(result.request.selection); setStep(4) }} /></div>}
+    {result && <div data-analysis-page="results" hidden={step !== 'results'}><ResultWorkspace onSectionChange={setResultSection} key={result.runId} handoff={result} onHome={goHome} onSettings={() => setStep('settings')} onEdit={() => { setComparison(result.request.selection); setStep(4) }} /></div>}
     <div data-analysis-page="home" hidden={step !== 'home'}><HomeScreen entries={entries} onNew={newAnalysis} onOpen={openHistory} onSettings={() => setStep('settings')} onResults={result ? () => setStep('results') : undefined} currentId={progress?.key} /></div>
     <div data-analysis-page="settings" hidden={step !== 'settings'}><SettingsScreen model={settingsModel} onHome={() => setStep('home')} onNew={newAnalysis} canStart={!entries.some(activeEntry)} /></div>
   </TooltipProvider>

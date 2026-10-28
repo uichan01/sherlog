@@ -22,7 +22,7 @@
     "test:results": "node tests/results-smoke.cjs",
     "test:home": "node tests/home-smoke.cjs",
     "test:settings": "node tests/settings-smoke.cjs",
-    "test:model": "node --experimental-strip-types --test tests/log-selection.test.mjs tests/parsing-profile.test.mjs tests/baseline-selection.test.mjs tests/profile-review.test.mjs tests/baseline-create.test.mjs tests/analysis-confirmation.test.mjs tests/analysis-progress.test.mjs tests/home.test.mjs tests/analysis-settings.test.mjs tests/results.test.mjs",
+    "test:model": "node --experimental-strip-types --test tests/log-selection.test.mjs tests/parsing-profile.test.mjs tests/baseline-selection.test.mjs tests/profile-review.test.mjs tests/baseline-create.test.mjs tests/analysis-confirmation.test.mjs tests/analysis-progress.test.mjs tests/home.test.mjs tests/analysis-settings.test.mjs tests/results.test.mjs tests/anomaly.test.mjs",
     "test:packaged": "node tests/smoke.cjs --packaged",
     "test:packaged:backend": "node tests/packaged-backend.cjs",
     "test:packaged:storage": "node tests/packaged-storage.cjs",
