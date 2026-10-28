@@ -47,13 +47,13 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   if (!primary) return
-  const backendDirectory = join(app.getAppPath(), '..', 'backend')
+  // 설치본: resources/python(embeddable Python) + resources/backend (scripts/stage_embed_python.py)
+  const backendDirectory = app.isPackaged ? join(process.resourcesPath, 'backend') : join(app.getAppPath(), '..', 'backend')
   const virtualPython = join(backendDirectory, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
   const configuredPython = process.env.SHERLOG_PYTHON_EXECUTABLE
-  const command = app.isPackaged ? join(process.resourcesPath, 'backend', 'sherlog-backend.exe') :
+  const command = app.isPackaged ? join(process.resourcesPath, 'python', 'python.exe') :
     configuredPython || (existsSync(virtualPython) ? virtualPython : 'python')
-  backend = new BackendController({ command, args: app.isPackaged ? [] : ['-m', 'api'],
-    cwd: app.isPackaged ? process.resourcesPath : backendDirectory,
+  backend = new BackendController({ command, args: ['-m', 'api'], cwd: backendDirectory,
     resultDirectory: join(app.getPath('userData'), 'results') })
   registerBackendIpc(ipcMain, backend, event => trustedFrame(event, mainWindow, rendererAddress))
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))

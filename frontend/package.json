@@ -16,6 +16,7 @@
     "build:web": "npm run typecheck && vite build --config vite.web.config.ts",
     "start": "electron-vite preview",
     "package:win": "npm run build && electron-builder --win --dir",
+    "package:win:installer": "npm run build && electron-builder --win nsis",
     "test:smoke": "node tests/smoke.cjs",
     "test:results": "node tests/results-smoke.cjs",
     "test:home": "node tests/home-smoke.cjs",
@@ -43,8 +44,17 @@
       "THIRD_PARTY_LICENSES.md",
       "package.json"
     ],
+    "extraResources": [
+      { "from": "embed/python", "to": "python" },
+      { "from": "embed/backend", "to": "backend" }
+    ],
     "win": {
       "target": "dir"
+    },
+    "nsis": {
+      "artifactName": "SHERLOG-Setup-${version}.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
     }
   },
   "dependencies": {
