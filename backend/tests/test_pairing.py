@@ -134,7 +134,7 @@ def test_source_order_pairs_even_when_time_goes_back_or_is_unknown():
 
 
 def dummy_events(kind):
-    template = str(REPO / "dummy log" / f"dummy_logs_{kind}" / "{날짜}")
+    template = str(REPO / "dummy_logs" / f"dummy_logs_{kind}" / "{날짜}")
     types = {t.log_type: t for t in PROFILE.log_types}
     files, events = [], {}
     for date in ("20261006", "20261007"):

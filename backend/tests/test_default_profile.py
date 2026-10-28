@@ -7,7 +7,7 @@ from parsing.models import EventType, ParsedEvent, ParseStatus
 from parsing.profile import ParsingProfile
 
 REPO = Path(__file__).resolve().parents[2]
-DUMMY = REPO / "dummy log"
+DUMMY = REPO / "dummy_logs"
 PROFILE = ParsingProfile.model_validate_json(
     (REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json").read_text(encoding="utf-8")
 )

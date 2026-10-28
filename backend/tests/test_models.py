@@ -10,8 +10,8 @@ REPO = Path(__file__).resolve().parents[2]
 EXAMPLES = REPO / "backend" / "parsing" / "examples" / "parsed_events.sample.jsonl"
 # 예시의 source_root가 가리키는 더미 로그 위치(실제 프로그램에서는 분석 설정의 경로)
 ROOTS = {
-    "Module1": REPO / "dummy log" / "dummy_logs_error",
-    "alarm": REPO / "dummy log",
+    "Module1": REPO / "dummy_logs" / "dummy_logs_error",
+    "alarm": REPO / "dummy_logs",
 }
 
 

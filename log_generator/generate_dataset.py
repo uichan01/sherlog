@@ -67,7 +67,7 @@ LEVELS = {"error": "ERROR", "alarm_act": "WARN", "subfunction_start": "DEBUG", "
           "runtime": "DEBUG", "param": "DEBUG"}
 SCAMS_EVENTS = {"ACT": "alarm_act", "CLR": "alarm_clr", "RCV": "alarm_rcv"}
 
-# Daily SCAMS alarm file (dummy log/Alarm log format.txt). Scenario alarms come
+# Daily SCAMS alarm file (dummy_logs/Alarm log format.txt). Scenario alarms come
 # from the module log's ALARM OCCURRED lines; background alarms imitate the
 # format sample. The first background CLR line leaves out Severity on purpose.
 SCENARIO_ALARM = re.compile(r"ALARM OCCURRED : \[(\d+)\] (.+)$")

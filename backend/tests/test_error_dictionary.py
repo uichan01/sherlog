@@ -13,7 +13,7 @@ REPO = Path(__file__).resolve().parents[2]
 PROFILE = ParsingProfile.model_validate_json((REPO / "backend/parsing/profiles/dummy_etch.json").read_text(encoding="utf-8"))
 DICTIONARY_PATH = REPO / "backend/parsing/dictionaries/dummy_errors.json"
 DICTIONARY = ErrorDictionary.model_validate_json(DICTIONARY_PATH.read_text(encoding="utf-8"))
-ALARM = REPO / "dummy log" / "Alarm log format.txt"
+ALARM = REPO / "dummy_logs" / "Alarm log format.txt"
 HEAD = b"[2026/10/06 18:03:58.821][Module1] (  408-I-Func_code.cpp      ) "
 
 
@@ -28,7 +28,7 @@ def events_of(jobs):
 def dummy_jobs():
     jobs = []
     for folder in ("dummy_logs_success", "dummy_logs_error"):
-        template = str(REPO / "dummy log" / folder / "{날짜}")
+        template = str(REPO / "dummy_logs" / folder / "{날짜}")
         for date in list_dates(template):
             jobs += [FileJob(root_dir(template) / f.source_file, f, pm="Module1")
                      for f in list_files(template, date, PROFILE, "Module1") if f.log_type]
