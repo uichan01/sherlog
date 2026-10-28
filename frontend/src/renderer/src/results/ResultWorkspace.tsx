@@ -1,3 +1,5 @@
+import { AnomalyScreen } from './AnomalyScreen'
+import { Evidence } from './EvidenceTable'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -11,14 +13,11 @@ import './style.css'
 
 const clock = (time: string) => time.split(' ').at(-1) || time
 function Status({ row }: { row: ExecutionResult }) { return <Badge variant="outline" className={`result-status is-${row.pairing === 'not_run' ? 'unknown' : row.status}`}>{row.pairing === 'not_run' ? '실행 안 됨' : `${statusLabels[row.status]} · ${row.endStatus === 'aborted' ? 'ABORTED' : row.pairing === 'range_cut' ? '범위 잘림' : row.status === 'normal' ? '목업' : '후보'}`}</Badge> }
-function Evidence({ events, onEvent }: { events: ResultEvent[]; onEvent?: (id: string) => void }) {
-  return <div className="result-table-scroll"><table className="sl-table result-evidence"><thead><tr><th>파일:행</th><th>시각</th><th>출처</th><th>레벨</th><th>메시지</th></tr></thead><tbody>{events.map(event => <tr key={event.id} className={`is-${event.level.toLowerCase()}`}><td>{onEvent ? <button className="result-link" onClick={() => onEvent(event.id)}>{event.file}:{event.line}</button> : `${event.file}:${event.line}`}</td><td>{clock(event.time)}</td><td>{event.kind}</td><td>{event.level}</td><td>{event.message}</td></tr>)}</tbody></table>{!events.length && <p className="caption">표시할 합성 근거가 없어요.</p>}</div>
-}
-
-export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit }: { handoff: ResultHandoff; adapter?: ResultAdapter; onHome: () => void; onSettings: () => void; onEdit: () => void }) {
+export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit, onSectionChange }: { onSectionChange?: (section: string) => void; handoff: ResultHandoff; adapter?: ResultAdapter; onHome: () => void; onSettings: () => void; onEdit: () => void }) {
   const [source] = useState(() => adapter || createMockResultAdapter())
   const [data, setData] = useState<ResultDataset | null>(null), [error, setError] = useState(''), [retry, setRetry] = useState(0)
-  const [view, setView] = useState<'list' | 'detail' | 'timeline'>('list'), [executionId, setExecutionId] = useState(''), [eventId, setEventId] = useState('')
+  const [view, setView] = useState<'list' | 'detail' | 'timeline' | 'anomaly'>('list'), [executionId, setExecutionId] = useState(''), [eventId, setEventId] = useState('')
+  const [detailCandidate, setDetailCandidate] = useState('')
   const [judgments, setJudgments] = useState<Record<string, Judgment[]>>({})
   useEffect(() => {
     const controller = new AbortController(); let current = true
@@ -31,16 +30,18 @@ export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit }
     return () => { current = false; controller.abort() }
   }, [source, handoff, retry])
   useEffect(() => { document.querySelector<HTMLElement>('.result-main h1')?.focus() }, [view, executionId, data])
+  useEffect(() => { onSectionChange?.(view === 'anomaly' ? '이상 분석' : '웨이퍼 결과') }, [view, onSectionChange])
   const execution = data?.executions.find(row => row.id === executionId)
-  const open = (id: string, target: 'detail' | 'timeline', event = '') => { setExecutionId(id); setEventId(event); setView(target) }
+  const open = (id: string, target: 'detail' | 'timeline', event = '', candidate = '') => { setDetailCandidate(candidate); setExecutionId(id); setEventId(event); setView(target) }
   const reading = handoff.request.selection.reading
-  return <div className="app-with-navigation"><SideNavigation current="results" onHome={onHome} onSettings={onSettings} onResults={() => setView('list')} /><main className="selection-main result-main">
-    <h1 className="title-1" tabIndex={-1}>{view === 'list' || !execution ? '웨이퍼별 실행' : `Wafer #${String(execution.slot).padStart(2, '0')}${view === 'timeline' ? ' 타임라인' : ' 실행 상세'}`}</h1>
+  return <div className="app-with-navigation"><SideNavigation current={view === 'anomaly' ? 'anomaly' : 'results'} onAnomaly={() => setView('anomaly')} onHome={onHome} onSettings={onSettings} onResults={() => setView('list')} /><main className="selection-main result-main">
+    <h1 className="title-1" tabIndex={-1}>{view === 'anomaly' ? '이상 분석' : view === 'list' || !execution ? '웨이퍼별 실행' : `Wafer #${String(execution.slot).padStart(2, '0')}${view === 'timeline' ? ' 타임라인' : ' 실행 상세'}`}</h1>
     <p className="result-disclosure" role="note">합성 결과 미리보기 · 실제 분석 결과가 아니에요. 파일·행·시각도 합성 근거예요. 실제 API·AI·DB 저장은 연결하지 않았어요.{handoff.snapshot.status === 'partial' && ' 목업 분석의 일부 실패 상태에서 열었어요.'}</p>
     <Card className="result-context"><span>{reading.logs.date} · {reading.logs.moduleId} · {reading.profile.name} v{reading.profile.version} · 요청의 선택 조건</span><Button variant="outline" size="sm" onClick={onEdit}>설정 바꾸기</Button></Card>
     {!data && !error && <p role="status">합성 결과를 불러오고 있어요…</p>}
     {error && <Card className="result-panel" role="alert"><p>{error}</p><Button variant="outline" onClick={() => setRetry(value => value + 1)}>결과 다시 조회</Button></Card>}
-    {data && (view === 'list' || !execution ? <ExecutionList data={data} onOpen={open} /> : view === 'detail' ? <ExecutionDetail key={execution.id} row={execution} onList={() => setView('list')} onTimeline={id => open(execution.id, 'timeline', id)} judgments={judgments} onJudgment={(id, judgment) => setJudgments(rows => ({ ...rows, [id]: [...(rows[id] || []), judgment] }))} /> : <Timeline key={execution.id} row={execution} initialEvent={eventId} onList={() => setView('list')} onDetail={() => open(execution.id, 'detail')} onAdjacent={direction => {
+    {data && <div hidden={view !== 'anomaly'}><AnomalyScreen key={data.runId} data={data} selection={handoff.request.selection} onOpen={open} /></div>}
+    {data && view !== 'anomaly' && (view === 'list' || !execution ? <ExecutionList data={data} onOpen={open} /> : view === 'detail' ? <ExecutionDetail key={`${execution.id}:${detailCandidate}`} initialCandidate={detailCandidate} row={execution} onList={() => setView('list')} onTimeline={id => open(execution.id, 'timeline', id)} judgments={judgments} onJudgment={(id, judgment) => setJudgments(rows => ({ ...rows, [id]: [...(rows[id] || []), judgment] }))} /> : <Timeline key={execution.id} row={execution} initialEvent={eventId} onList={() => setView('list')} onDetail={() => open(execution.id, 'detail')} onAdjacent={direction => {
       const rows = data.executions.filter(row => row.process === execution.process && row.pairing !== 'not_run')
       const index = rows.findIndex(row => row.id === execution.id) + direction
       if (rows[index]) open(rows[index].id, 'timeline')
@@ -65,8 +66,8 @@ function ExecutionList({ data, onOpen }: { data: ResultDataset; onOpen: (id: str
   </>
 }
 
-function ExecutionDetail({ row, onList, onTimeline, judgments, onJudgment }: { row: ExecutionResult; onList: () => void; onTimeline: (event?: string) => void; judgments: Record<string, Judgment[]>; onJudgment: (id: string, judgment: Judgment) => void }) {
-  const [candidateId, setCandidateId] = useState(row.candidates[0]?.id || ''), [memo, setMemo] = useState('')
+function ExecutionDetail({ row, initialCandidate, onList, onTimeline, judgments, onJudgment }: { row: ExecutionResult; initialCandidate?: string; onList: () => void; onTimeline: (event?: string) => void; judgments: Record<string, Judgment[]>; onJudgment: (id: string, judgment: Judgment) => void }) {
+  const [candidateId, setCandidateId] = useState(row.candidates.find(candidate => candidate.id === initialCandidate)?.id || row.candidates[0]?.id || ''), [memo, setMemo] = useState('')
   const candidate = row.candidates.find(item => item.id === candidateId)
   const evidence = row.events.filter(event => candidate?.evidence.includes(event.id))
   const judge = (value: Judgment['value']) => { if (candidate) { onJudgment(candidate.id, { value, memo: memo.trim(), at: new Date().toISOString() }); setMemo('') } }

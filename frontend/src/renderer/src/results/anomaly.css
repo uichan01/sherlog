@@ -1,0 +1,28 @@
+.anomaly-screen { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.anomaly-histogram { display: flex; align-items: flex-end; gap: var(--space-2); height: 130px; padding: var(--space-5) var(--space-4) var(--space-2); overflow-x: auto; }
+.anomaly-histogram > button { position: relative; display: flex; justify-content: center; align-items: flex-end; flex: 1; min-width: 24px; height: 100%; border: 0; background: transparent; padding: 0; cursor: pointer; }
+.anomaly-bar { display: block; width: 100%; border-radius: var(--radius-xs) var(--radius-xs) 0 0; background: var(--line-control); }
+.anomaly-bar.is-selected { background: var(--accent); }
+.anomaly-bin-count { position: absolute; top: -18px; font-size: 10px; color: var(--fg-secondary); }
+.anomaly-chart-labels { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-2) var(--space-4) var(--space-3); font-size: 10px; color: var(--fg-secondary); }
+.anomaly-classification, .anomaly-filters { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: 12px; }
+.anomaly-classification > strong { margin-right: var(--space-2); }
+.result-main .anomaly-filters { padding: var(--space-3); gap: var(--space-3); }
+.anomaly-filters > label { display: inline-flex; align-items: center; gap: var(--space-2); }
+.anomaly-filters > input { flex: 1; min-width: 150px !important; }
+.anomaly-workspace { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.95fr); align-items: start; gap: var(--space-4); }
+.anomaly-candidate-list { max-height: 640px; overflow-y: auto; padding: var(--space-2); display: flex; flex-direction: column; gap: var(--space-2); }
+.anomaly-candidate { display: flex; flex-direction: column; gap: var(--space-4); min-height: 126px; width: 100%; padding: var(--space-3); border: 1px solid transparent; border-radius: var(--radius-m); text-align: left; color: var(--fg); background: var(--surface); cursor: pointer; }
+.anomaly-candidate[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-weak); }
+.anomaly-candidate > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.anomaly-candidate time { font: 10px/18px var(--font-mono); color: var(--fg-secondary); }
+.anomaly-candidate > strong { font-size: 12px; line-height: 20px; overflow-wrap: anywhere; }
+.anomaly-candidate.is-interruption [data-slot='badge'] { color: var(--danger); background: var(--danger-weak); }
+.anomaly-candidate.is-parameter [data-slot='badge'], .anomaly-candidate.is-alarm [data-slot='badge'] { color: var(--warning); background: var(--warning-weak); }
+.result-main .anomaly-detail { padding: var(--space-4); gap: var(--space-4); font-size: 12px; line-height: 20px; }
+.anomaly-detail-heading { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.anomaly-facts { display: grid; grid-template-columns: 80px minmax(0,1fr); gap: var(--space-3); margin: 0; }
+.anomaly-facts dt { color: var(--fg-secondary); font-size: 11px; }.anomaly-facts dd { margin: 0; overflow-wrap: anywhere; }
+.anomaly-evidence-heading { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; align-items: center; }
+.anomaly-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+@media(max-width:1100px) { .anomaly-workspace { grid-template-columns: minmax(0,1fr); }.anomaly-candidate-list { max-height: 300px; }.anomaly-candidate { min-height: 100px; gap: var(--space-2); } }
