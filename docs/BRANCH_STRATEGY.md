@@ -90,6 +90,8 @@ Merge Request 설정은 다음 기준을 따릅니다.
 
 Jira에 연결된 작업은 커밋과 MR 제목에 실제 이슈 키를 포함하고 MR 본문에 주 작업 이슈 링크를 남깁니다. 예: `[S15P31B107-123] End 누락 실행의 페어링 상태 판정`. 참고용으로 연결한 다른 이슈는 주 작업 이슈와 구분합니다.
 
+웹에서 Merge Request를 만들면 본문에 [기본 템플릿](../.gitlab/merge_request_templates/Default.md)(주 작업 이슈·변경 내용·검증 방법·영향 범위·아래 체크리스트)이 채워집니다. 체크리스트를 바꿀 때는 템플릿도 함께 고칩니다.
+
 Merge Request를 올리기 전에 확인합니다.
 
 - [ ] 최신 `dev` 변경을 반영했는가
@@ -98,6 +100,7 @@ Merge Request를 올리기 전에 확인합니다.
 - [ ] 관련 문서와 데이터 계약을 갱신했는가
 - [ ] Source가 `feat/*`, Target이 `dev`인가
 - [ ] `Delete source branch` 옵션을 활성화했는가
+- [ ] 리뷰 준비가 끝났으면 Draft를 해제했는가
 
 리뷰 반영 후 Merge Request로 `dev`에 병합합니다. **Draft MR은 병합할 수 없습니다.** 리뷰 준비가 끝나면 MR 화면의 Mark as ready로 Draft를 해제한 뒤 병합합니다.
 

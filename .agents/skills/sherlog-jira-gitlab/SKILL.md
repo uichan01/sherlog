@@ -97,7 +97,7 @@ git switch -c feat/<ISSUE-KEY>-<topic> origin/dev
 | --- | --- |
 | Source → Target | `feat/<ISSUE-KEY>-<topic>` → `dev` |
 | 제목 | `[S15P31B107-<번호>] <한글 작업 결과>` |
-| 본문 | Jira 이슈 링크, 변경 내용, 검증 결과, 영향 범위, `BRANCH_STRATEGY.md`의 MR 체크리스트 |
+| 본문 | `.gitlab/merge_request_templates/Default.md`의 틀을 채운다 (주 작업 이슈 링크·변경 내용·검증 방법·영향 범위·체크리스트) |
 | 옵션 | `Delete source branch` 켜기 |
 
 - **주 작업 이슈는 제목에 하나만.** J-05~J-07이 제목의 첫 대괄호에서 키를 읽는다. 참고·차단 해제 이슈는 본문에 "참고"로 구분한다.
