@@ -23,6 +23,18 @@ export class SelectionModel {
   private registerAbort?: AbortController
   private adapter: LogSelectionAdapter
   constructor(adapter: LogSelectionAdapter) { this.adapter = adapter }
+  get source() { return this.adapter.source }
+  async loadRegistered() {
+    if(!this.adapter.loadRegistered)return
+    const request=++this.registerRequest;this.registerAbort?.abort();this.calendarAbort?.abort();this.calendarRequest++;this.clearSummary()
+    const abort=this.registerAbort=new AbortController()
+    this.patch({modules:[],moduleId:'',date:'',days:[],selectedPath:'',pathSource:'settings-api',registering:true,registrationError:'',calendarError:'',calendarLoading:false})
+    try { const registration=await this.adapter.loadRegistered(abort.signal);if(request!==this.registerRequest)return
+      const selected=registration.modules.find(row=>row.id===registration.defaultModuleId&&row.access==='available')||registration.modules.find(row=>row.access==='available')
+      this.patch({modules:registration.modules,moduleId:selected?.id||'',month:registration.initialMonth,registering:false})
+      if(selected)await this.loadMonth()
+    }catch(error){if(request===this.registerRequest)this.patch({registering:false,registrationError:error instanceof Error?error.message:'등록된 설정을 불러오지 못했어요.'})}
+  }
   snapshot = (): SelectionState => this.state
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   private patch(change: Partial<SelectionState>) { this.state = { ...this.state, ...change }; this.listeners.forEach(listener => listener()) }
@@ -55,8 +67,8 @@ export class SelectionModel {
     try {
       const days = await this.adapter.getMonth(this.state.moduleId, this.state.month, abort.signal)
       if (request === this.calendarRequest) this.patch({ days, calendarLoading: false })
-    } catch {
-      if (request === this.calendarRequest) this.patch({ calendarError: '날짜 목록을 불러오지 못했어요.', calendarLoading: false })
+    } catch (error) {
+      if (request === this.calendarRequest) this.patch({ calendarError: this.source==='backend'&&error instanceof Error?error.message:'날짜 목록을 불러오지 못했어요.', calendarLoading: false })
     }
   }
   async changeMonth(delta: number) {
@@ -77,7 +89,7 @@ export class SelectionModel {
     this.patch({ date })
     await this.loadSummary()
   }
-  async loadSummary() {
+  async loadSummary(cursor?: string) {
     const { date, moduleId } = this.state
     if (!date || !moduleId) return
     this.clearSummary()
@@ -85,17 +97,20 @@ export class SelectionModel {
     const abort = this.summaryAbort = new AbortController()
     this.patch({ summaryLoading: true })
     try {
-      const summary = await this.adapter.getSummary(moduleId, date, abort.signal)
+      const summary = await this.adapter.getSummary(moduleId, date, abort.signal, cursor)
       if (request !== this.summaryRequest) return
-      if (summary.date !== date) throw new Error('Mismatched summary')
+      if (summary.date !== date || !Number.isSafeInteger(summary.file_count) || summary.file_count < 0) throw new Error('Mismatched summary')
       this.patch({ summary, summaryLoading: false })
-    } catch {
-      if (request === this.summaryRequest) this.patch({ summaryError: '로그 요약을 불러오지 못했어요. 다시 조회해 주세요.', summaryLoading: false })
+    } catch (error) {
+      if (request === this.summaryRequest) this.patch({ summaryError: this.source==='backend'&&error instanceof Error?error.message:'로그 요약을 불러오지 못했어요. 다시 조회해 주세요.', summaryLoading: false })
     }
   }
   blockedReason(): string {
     const state = this.state
-    if (!state.modules.length) return '먼저 로그 폴더를 등록해 주세요.'
+    if (state.registering) return '저장된 모듈과 접근 상태를 확인하고 있어요.'
+    if (state.registrationError) return '설정·접근 상태를 다시 조회해 주세요.'
+    if (!state.modules.length) return this.source==='backend'?'분석 설정에서 모듈과 로그 경로를 등록해 주세요.':'먼저 로그 폴더를 등록해 주세요.'
+    if (!state.moduleId) return '접근 가능한 모듈이 없어요. 경로와 권한을 확인해 주세요.'
     if (state.calendarLoading) return '로그가 있는 날짜를 조회하고 있어요.'
     if (state.calendarError) return '날짜 목록을 다시 조회해 주세요.'
     if (!state.date) return '로그가 있는 날짜를 선택해 주세요.'
@@ -109,7 +124,7 @@ export class SelectionModel {
     if (this.blockedReason()) return null
     const { date, moduleId, pathSource, summary, modules } = this.state
     const module = modules.find(m => m.id === moduleId)!
-    return { version: 1, date, moduleId, resolvedPath: module.pathTemplate.replaceAll('{날짜}', date), pathSource: moduleId === 'module1' ? pathSource : 'fixture', dataSource: 'mock', selectionRule: 'process-start-date', summary: { ...summary!, recipes: [...summary!.recipes] } }
+    return { version: 1, date, moduleId, resolvedPath: module.pathTemplate.replaceAll('{날짜}', date), pathSource: this.source==='backend'?'settings-api':moduleId === 'module1' ? pathSource : 'fixture', dataSource: this.source, selectionRule: 'process-start-date', summary: structuredClone(summary!) }
   }
   dispose = () => {
     this.calendarRequest++; this.summaryRequest++; this.registerRequest++

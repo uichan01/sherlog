@@ -1,0 +1,3 @@
+@import '../src/renderer/src/shadcn.css';
+/* The harness root is tests/, so explicitly include production component utility classes. */
+@source '../src/renderer/src';

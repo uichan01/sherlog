@@ -1,5 +1,15 @@
 # FRONTEND 실행 환경
 
+2026-10-28: [분석 설정의 날짜 경로 후보](SETTINGS_FRONTEND_INTEGRATION.md)를 실제 inferPathTemplate API에 연결했다. 로그 날짜와 선택 폴더로 단일/복수 후보를 받고 사용자가 명시적으로 적용한다. 후보 적용·목록 적용·ETag 서버 저장을 구분하며 브라우저는 기존 목업이다. 검증 명령은 `npm run test:paths:api`다.
+
+2026-10-28 [실제 작업 접수·상태 연결](JOB_FRONTEND_INTEGRATION.md): 승인 프로파일의 현재 표본 검증 후 명시적 동의로 실제 작업을 접수하고 서버 상태·취소·파일 처리 목록을 조회한다. 기본 실행기는 없어 queued/awaiting_executor로 대기하며 실제 결과나 목업 진행률로 전환하지 않는다. 홈 바로가기·마지막 작업 ID 재조회와 실제 통합 검증 `npm run test:jobs:api`를 추가했다. 아래 단계별 기록의 미연결 설명은 당시 범위이며 현재 경계는 이 문서를 우선한다.
+
+2026-10-28 [실제 프로파일 연결](PROFILE_FRONTEND_INTEGRATION.md): Electron의 로그 선택 → 읽는 방법에서 서버 프로파일 조회·수동 초안 등록/편집·200행 표본 검증·승인을 제공한다. 실제 정상 기준/전체 분석은 미연결이며 선택 확인 후 실제 접수 준비로 이동할 수 있다. 실제 통합 검증은 `npm run test:profiles:api`다.
+
+2026-10-28 [로그 선택 실제 API 연동](LOG_SELECTION_API_INTEGRATION.md): Electron은 저장된 모듈·실제 날짜·파일 메타데이터를 사용한다. 실제 ② 연결은 아래 프로파일 작업에서 추가했다. 브라우저는 기존 목업 마법사이며, Electron 목업 UI 회귀는 테스트 전용 하네스를 명시적으로 사용한다. 실제 빌드 renderer 카탈로그 검증은 `npm run test:catalog:api`다.
+
+2026-10-28 [분석 설정 API 연동](SETTINGS_FRONTEND_INTEGRATION.md): Electron 설정은 서버 조회·파일 저장·재실행 복원을 사용하고 브라우저는 목업을 유지한다. 로그 선택 등 다른 업무 화면의 실제 어댑터 전환은 후속 작업이다. 설정 검증은 `npm run test:settings`, 실제 연동만은 `npm run test:settings:api`로 실행한다.
+
 2026-10-28 [웨이퍼 실행·상세·타임라인](WAFER_RESULT_SCREENS.md) 합성 결과 화면을 연결했다. 목업 진행 완료 → 결과 연결 확인 → 웨이퍼 결과 보기로 진입한다. 결과 전용 검증은 `npm run test:results`, 모델 검증은 `npm run test:model`이다. 실제 실행/타임라인 API와 AI는 미연결이다. 결과 전용 검증과 추가 전체 회귀 중단 항목은 링크 문서에서 구분한다.
 
 2026-10-28 -88에서 [embeddable Python B방식 Windows 패키징](WINDOWS_PACKAGING.md)을 추가했다. 패키징 전에 저장소 루트의 `scripts/build_windows_backend.py`로 동봉 런타임을 생성한다. `package:win:dir`는 실행 폴더, `package:win`은 NSIS 설치파일을 생성한다. `test:packaged:backend`는 실제 패키지와 동봉 Python/worker를 검증한다. 아래의 과거 프론트 전용 패키지 검증 기록과 구분한다.
