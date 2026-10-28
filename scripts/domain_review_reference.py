@@ -67,19 +67,22 @@ def evaluate(kind, data):
         return {"pairing_status": "missing_end", "candidate": expired}
     if kind == "duplicate":
         # Scope includes verified parent/stream/call identity, never name alone.
-        pending = {}
+        # An End closes the latest open Run (stack), so overlapping runs both pair; a Run left
+        # open after a later Run of the same key is a duplicate.
+        pending, last = {}, {}
         result = []
         for event in data["events"]:
             key = tuple(event[k] for k in ("job_id", "source_stream", "parent_execution_id", "module", "level", "name"))
             key += (event.get("call_id"),)
             if event["type"] == "run":
-                if key in pending:
-                    result.append({"run": pending.pop(key), "end": None, "status": "duplicate_run"})
-                pending[key] = event["id"]
+                pending.setdefault(key, []).append(event["id"])
+                last[key] = event["id"]
             else:
-                run = pending.pop(key, None)
+                stack = pending.get(key)
+                run = stack.pop() if stack else None
                 result.append({"run": run, "end": event["id"], "status": "paired" if run else "orphan_end"})
-        result.extend({"run": run, "end": None, "status": "missing_end"} for run in pending.values())
+        result.extend({"run": run, "end": None, "status": "missing_end" if run == last[key] else "duplicate_run"}
+                      for key, stack in pending.items() for run in stack)
         return result
     if kind == "metadata":
         values = sorted(set(data["values"]))

@@ -67,7 +67,7 @@ process→step→function→subfunction은 실제 부모/경계 근거로 구성
 | 조건 | 최종 기준 |
 | --- | --- |
 | 실제 대응 End 있음 | paired. SUCCESS/ABORTED 등 실제 상태 보존. 14분 걸려도 End가 있으면 10분 누락 후보 아님 |
-| 같은 job/논리 흐름/부모/계층/대상의 Run이 다시 나옴 | 명시적 호출 근거가 없고 단일 순차 호출인 경우 최근 Run에 End 연결. 앞 Run은 duplicate_run과 근거 보존. 명시적 병렬 호출은 호출 키로 분리 |
+| 같은 job/논리 흐름/부모/계층/대상의 Run이 다시 나옴 | 명시적 호출 근거가 없으면 End를 아직 열린 같은 대상 Run 중 가장 최근 Run에 연결(스택). 겹친 실행은 각각 paired이고, End가 모자라 더 늦은 Run이 있는데도 열린 채 남은 앞 Run만 duplicate_run과 근거 보존. 공정은 겹치지 않으므로 다음 공정 Run이 앞 공정을 닫음(lot·pj·recipe·wafer·slot이 모두 같으면 duplicate_run, 다르면 End 미기록. -43 확인 전 잠정). 명시적 병렬 호출은 호출 키로 분리 |
 | End만 있음 | orphan_end, 가상 Run·시작·수행 시간 생성 금지 |
 | 실제 End 없고 확인된 상위 종료 경계 있음 | boundary_only. 가장 가까운 실제 상위 종료가 해당 자식이 열려 있는 범위를 닫는다고 확인된 경우만 사용. 실제 end_event/end_status는 null, method=boundary_only로 파생 시간 표시 |
 | 필수 실행 로그 수집 중/선택 범위 잘림/파일 유실·실패 | terminal 저장 시 range_cut. 수집 중에는 잠정 END_NOT_RECORDED+INGESTION_INCOMPLETE이며 최종 누락 확정 금지 |
@@ -78,6 +78,8 @@ missing_end_minutes의 기존 기본 10분을 모든 계층에 동일하게 적�
 ‘완전 관측’은 필수 논리 흐름의 대상 파일 열거·파싱 완료와 선택/연속 구간의 공백 없음이 확인된 경우다. Alarm만 선택 안 했다는 이유로 실행 경계 관측을 불완전으로 만들지는 않는다. 경과시간은 같은 논리 흐름의 확인된 관측 끝−Run이며, 다른 모듈의 마지막 시각으로 늘리지 않는다. 역전/미상 시각이면 시간 문턱 결과는 null+이유다.
 
 미판정 null을 NOT NULL인 execution.pairing_status에 저장하지 않는다. terminal에는 위 기존 enum 중 근거에 맞는 값을 사용한다. ‘missing_end’는 수집된 범위에 대응 End가 없다는 의미이지 HW 고장/프로그램 강제 종료의 확정이 아니다. LOG_CUTOFF_SUSPECTED는 별도의 실제 단서가 있을 때만 해석 후보로 남긴다. boundary_only·음수 시간·미관측을 SUCCESS나 0초로 보정하지 않는다.
+
+2026-10-28 -19 구체화: DATA가 더미 `Submodule10_23.log`에서 같은 함수가 겹친 실행(Run, Run, End, End)을 확인했다([DATA_HANDOFF](../architecture/DATA_HANDOFF.md) 3장). 기존 문구대로면 실제 ABORTED 실행 하나가 duplicate_run·orphan_end로 사라지므로 위 스택 규칙으로 바꿨다. 기존 정답은 결과가 같고(목록 순서만 변경) `overlapping-same-function` 예제를 추가했다. Subfunction의 부모는 같은 흐름에서 그때 열려 있던 가장 최근 Function이고, 부모의 실제 End가 열린 자식을 닫으면 boundary_only다. 흐름을 넘는 부모(공정↔Function)는 -72에서 정한다. 10분 경과시간의 기점(관측 끝−Run, 또는 열린 Run의 마지막 기록 뒤 공백)은 -72 귀속 뒤 다시 확인한다.
 
 ## 5. D03 PROC와 POST의 웨이퍼 실행 묶음
 

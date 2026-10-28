@@ -454,13 +454,78 @@
       },
       "expected": [
         {
+          "run": 2,
+          "end": 3,
+          "status": "paired"
+        },
+        {
           "run": 1,
           "end": null,
           "status": "duplicate_run"
-        },
+        }
+      ]
+    },
+    {
+      "id": "overlapping-same-function",
+      "kind": "duplicate",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §4, DATA_HANDOFF.md §3",
+      "input": {
+        "events": [
+          {
+            "id": 1,
+            "type": "run",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          },
+          {
+            "id": 2,
+            "type": "run",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          },
+          {
+            "id": 3,
+            "type": "end",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          },
+          {
+            "id": 4,
+            "type": "end",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          }
+        ]
+      },
+      "expected": [
         {
           "run": 2,
           "end": 3,
+          "status": "paired"
+        },
+        {
+          "run": 1,
+          "end": 4,
           "status": "paired"
         }
       ]
@@ -3078,5 +3143,5 @@
     }
   },
   "p2_source_sha256": "ca5dfda764d9c77d54dafbfbad919510dadba9c9874826c54142ec72b38d5973",
-  "case_count": 98
+  "case_count": 99
 }
