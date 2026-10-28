@@ -52,11 +52,18 @@
       { "from": "../.build/windows/backend", "to": "backend", "filter": ["**/*"] }
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [ { "target": "nsis", "arch": ["x64"] } ],
       "signExecutable": false,
       "artifactName": "SHERLOG-${version}-win-x64-setup.${ext}"
     },
     "nsis": {
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeader": "build/installer-header.bmp",
+      "installerSidebar": "build/installer-sidebar.bmp",
+      "uninstallerSidebar": "build/installer-sidebar.bmp",
+      "include": "build/installer.nsh",
       "oneClick": false,
       "perMachine": false,
       "allowElevation": false,
