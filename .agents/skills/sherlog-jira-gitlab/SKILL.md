@@ -34,7 +34,7 @@ description: SHERLOG(Jira 프로젝트 S15P31B107) 저장소에서 Jira 이슈�
 | GitLab | `glab auth status --hostname lab.ssafy.com` | git push 옵션으로 MR 생성(6절), 병합 여부는 사용자에게 확인 |
 | git | `git remote -v`에 lab.ssafy.com이 있는지 | 저장소 밖이면 멈추고 알림 |
 
-Jira 수정이 오류로 실패하면 같은 요청을 반복하지 말고, 오류 코드에 맞춰 `docs/AGENT_SKILL_GUIDE.md` 7절대로 안내한다. 화면에서 바꿔야 하면 **바꿀 필드와 값을 표로 정리해** 사용자에게 준다. 토큰 값을 대화에 붙여 달라고 하지 않는다.
+Jira 수정이 오류로 실패하면 같은 요청을 여러 번 반복하지 말고(한 번만 재시도), 오류 코드에 맞춰 `docs/AGENT_SKILL_GUIDE.md` 7절대로 안내한다. 화면에서 바꿔야 하면 **바꿀 필드와 값을 표로 정리해** 사용자에게 준다. 토큰 값을 대화에 붙여 달라고 하지 않는다.
 
 ## 1. 요청 → 시작 단계
 

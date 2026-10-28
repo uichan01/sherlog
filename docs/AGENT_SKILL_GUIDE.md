@@ -87,7 +87,7 @@ claude mcp add --transport http atlassian https://mcp.atlassian.com/v1/mcp/authv
 | 증상 · 오류 | 뜻 | 할 일 |
 | --- | --- | --- |
 | 로그인 창이 다시 뜸 · `401` | 로그인 만료 | Claude Code `/mcp`, Codex 재시작 후 다시 로그인 |
-| `403 The app is not installed on this instance` | 연결 도구가 이 작업(주로 **필드 수정**)을 못 함. 내 권한 문제 아님. 생성·조회·상태 전환은 됨 | **Jira 화면에서 직접 수정.** 에이전트가 정리해 준 필드·값을 그대로 입력 |
+| `403 The app is not installed on this instance` | 연결 도구 쪽 문제(주로 **필드 수정**, 될 때도 있음). 내 권한 문제 아님. 생성·조회·상태 전환은 대개 됨 | 한 번만 다시 시도. 같으면 **Jira 화면에서 직접 수정** — 에이전트가 정리해 준 필드·값을 그대로 입력 |
 | 그 밖의 `403` | 내 Jira 권한 부족 | 웹에서 직접 수정되는지 확인 → 안 되면 팀장에게 |
 | `404` | 이슈 키 오타 또는 볼 권한 없음 | 키 확인 |
 | `400` (필드 오류) | 필드 ID·값 형식이 틀림 | 에이전트에게 `JIRA_AUTOMATION.md`의 필드 ID로 다시 조회해 시도하게 함 |

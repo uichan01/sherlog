@@ -9,4 +9,4 @@ description: SHERLOG(Jira 프로젝트 S15P31B107) 저장소에서 Jira 이슈�
 
 Claude Code 메모:
 - Jira는 Atlassian MCP 도구로 다룬다. Cloud ID는 `docs/JIRA_AUTOMATION.md`에 있다.
-- claude.ai 커넥터에서는 이슈 생성·조회·상태 전환은 되지만 필드 수정(`editJiraIssue`)이 `403 The app is not installed on this instance`로 실패할 수 있다. 다시 시도하지 말고 바꿀 필드와 값을 정리해 사용자에게 Jira 화면 수정을 안내한다(`docs/AGENT_SKILL_GUIDE.md` 7절).
+- claude.ai 커넥터에서는 이슈 생성·조회·상태 전환은 되지만 필드 수정(`editJiraIssue`)이 `403 The app is not installed on this instance`로 실패할 때가 있다(되는 때도 있음). 한 번만 다시 시도하고, 같으면 바꿀 필드와 값을 정리해 사용자에게 Jira 화면 수정을 안내한다(`docs/AGENT_SKILL_GUIDE.md` 7절).
