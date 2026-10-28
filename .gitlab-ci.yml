@@ -22,7 +22,7 @@ backend:
         - docs/api/**/*                 # 계약 검사 테스트
         - docs/architecture/**/*        # test_sqlite_schema가 테이블 정의 문서와 대조
         - log_generator/**/*
-        - dummy log/**/*
+        - dummy_logs/**/*
   variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip" }
   cache: { key: pip, paths: [.pip] }
   script:

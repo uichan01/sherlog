@@ -3,7 +3,7 @@
   "version": 4,
   "status": "approved",
   "source": "manual",
-  "description": "멘토 더미 로그(dummy log/), SCAMS 알람 형식(Alarm log format.txt), 생성기(log_generator/) 기본 프로파일",
+  "description": "멘토 더미 로그(dummy_logs/), SCAMS 알람 형식(Alarm log format.txt), 생성기(log_generator/) 기본 프로파일",
   "log_types": [
     {
       "log_type": "sequence",

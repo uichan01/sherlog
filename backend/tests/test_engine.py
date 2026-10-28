@@ -244,7 +244,7 @@ def test_file_name_groups():
 
 @pytest.mark.parametrize("name", ["Submodule13_18.log", "FUNC_FNC_PROC_18.log"])
 def test_real_dummy_file_keeps_every_line_and_its_position(name):
-    path = REPO / "dummy log" / "dummy_logs_error" / "20261006" / name
+    path = REPO / "dummy_logs" / "dummy_logs_error" / "20261006" / name
     events, stats = parse(path, profile())
     assert stats.total == len(events) == path.read_bytes().count(b"\n")
     assert_positions(path, events)

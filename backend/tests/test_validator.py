@@ -15,9 +15,9 @@ from parsing.validator import check_profile
 REPO = Path(__file__).resolve().parents[2]
 PROFILE_PATH = REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json"
 PROFILE = ParsingProfile.model_validate_json(PROFILE_PATH.read_text(encoding="utf-8"))
-TEMPLATE = str(REPO / "dummy log" / "dummy_logs_error" / "{날짜}")
+TEMPLATE = str(REPO / "dummy_logs" / "dummy_logs_error" / "{날짜}")
 DAY = root_dir(TEMPLATE) / "20261006"
-ALARM = REPO / "dummy log" / "Alarm log format.txt"
+ALARM = REPO / "dummy_logs" / "Alarm log format.txt"
 SAMPLE = REPO / "backend" / "parsing" / "examples" / "profile_report.sample.json"
 HEAD = b"[2026/10/06 18:03:58.821][Module1] (  408-I-Func_code.cpp      ) "
 

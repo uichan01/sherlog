@@ -39,7 +39,7 @@ dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · fronte
 
   | 잡 | 이 경로가 바뀌면 |
   | --- | --- |
-  | `backend` | `backend/` · `docs/api/` · `docs/architecture/`(스키마 테스트가 테이블 정의와 대조) · `log_generator/` · `dummy log/` · `.python-version` · `.gitlab-ci.yml` |
+  | `backend` | `backend/` · `docs/api/` · `docs/architecture/`(스키마 테스트가 테이블 정의와 대조) · `log_generator/` · `dummy_logs/` · `.python-version` · `.gitlab-ci.yml` |
   | `frontend` | `frontend/` · `docs/api/` · `docs/design/`(CSS import) · `.gitlab-ci.yml` |
   | `windows-backend-bundle` | 아래 문단 |
   | `api-contract` | 항상. 잡이 하나도 없으면 파이프라인이 생기지 않아 병합이 막히므로 조건을 걸지 않습니다 |

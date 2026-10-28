@@ -17,8 +17,8 @@ from parsing.runner import FileJob, parse_files
 REPO = Path(__file__).resolve().parents[2]
 PROFILE_PATH = REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json"
 PROFILE = ParsingProfile.model_validate_json(PROFILE_PATH.read_text(encoding="utf-8"))
-DAY = REPO / "dummy log" / "dummy_logs_error" / "20261006"
-TEMPLATE = str(REPO / "dummy log" / "dummy_logs_error" / "{날짜}")
+DAY = REPO / "dummy_logs" / "dummy_logs_error" / "20261006"
+TEMPLATE = str(REPO / "dummy_logs" / "dummy_logs_error" / "{날짜}")
 HEAD = b"[2026/10/06 18:03:58.821][Module1] (  408-I-Func_code.cpp      ) "
 
 

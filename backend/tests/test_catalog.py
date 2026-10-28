@@ -10,7 +10,7 @@ REPO = Path(__file__).resolve().parents[2]
 PROFILE = ParsingProfile.model_validate_json(
     (REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json").read_text(encoding="utf-8")
 )
-TEMPLATE = str(REPO / "dummy log" / "dummy_logs_error" / "{날짜}")
+TEMPLATE = str(REPO / "dummy_logs" / "dummy_logs_error" / "{날짜}")
 
 
 @pytest.fixture
@@ -31,13 +31,13 @@ def test_dates_come_from_folder_names():
 
 def test_template_needs_the_date_slot():
     with pytest.raises(ValueError):
-        list_dates(str(REPO / "dummy log"))
+        list_dates(str(REPO / "dummy_logs"))
 
 
 def test_listing_reads_names_only(no_content_reads):
     files = list_files(TEMPLATE, "20261006", PROFILE, "Module1")
     by_name = {Path(f.source_file).name: f for f in files}
-    assert len(files) == len(list((REPO / "dummy log" / "dummy_logs_error" / "20261006").iterdir()))
+    assert len(files) == len(list((REPO / "dummy_logs" / "dummy_logs_error" / "20261006").iterdir()))
     proc = by_name["FUNC_FNC_PROC_18.log"]
     assert (proc.source_file, proc.log_type, proc.is_process_file, proc.hour) == ("20261006/FUNC_FNC_PROC_18.log", "submodule", True, 18)
     sub = by_name["Submodule13_18.log"]

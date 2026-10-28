@@ -11,8 +11,8 @@ from parsing.sampling import SAMPLE_TOKENS, estimate_tokens, select_sample
 
 REPO = Path(__file__).resolve().parents[2]
 PROFILE = ParsingProfile.model_validate_json((REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json").read_text(encoding="utf-8"))
-TEMPLATE = str(REPO / "dummy log" / "dummy_logs_error" / "{날짜}")
-ALARM = REPO / "dummy log" / "Alarm log format.txt"
+TEMPLATE = str(REPO / "dummy_logs" / "dummy_logs_error" / "{날짜}")
+ALARM = REPO / "dummy_logs" / "Alarm log format.txt"
 
 
 def files_of(log_type):
