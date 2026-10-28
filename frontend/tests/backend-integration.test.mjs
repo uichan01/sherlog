@@ -1,0 +1,50 @@
+// Real Python/FastAPI/SQLite integration. No analysis engine or AI is simulated.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { BackendController } from '../src/main/backend-controller.ts'
+
+test('real Python: settings/ETag, catalog, approved profile, job cancellation and interrupted recovery', {timeout:60000}, async()=>{
+  const directory=mkdtempSync(join(process.env.SHERLOG_TEST_TMP || tmpdir(),'sherlog-real-'))
+  const day=join(directory,'logs','20261006');mkdirSync(day,{recursive:true})
+  for(const kind of ['sequence','submodule']) writeFileSync(join(day,kind+'.log'),'ts=2026-10-06 18:00:00|OK A\n')
+  const controller=new BackendController({command:process.env.SHERLOG_PYTHON_EXECUTABLE || 'python',args:['-m','api'],cwd:resolve('../backend'),resultDirectory:join(directory,'results')})
+  const invoke=async(op,input={})=>{const result=await controller.invoke(op,input);assert.equal(result.ok,true,JSON.stringify(result));return result}
+  try {
+    assert.equal((await controller.start()).state,'ready')
+    assert.deepEqual((await invoke('getHealth')).data,{status:'ok'})
+    const initial=await invoke('getSettings')
+    assert.ok(initial.etag)
+    const settings={...initial.data,modules:[{pm:'Module1',root:{path_template:join(directory,'logs','{날짜}'),source_type:'SYNTHETIC',masking_scope:'synthetic'},default_profile_version:null,default_baselines:[]}],default_pm:'Module1'}
+    const saved=await invoke('replaceSettings',{body:settings,if_match:initial.etag})
+    assert.notEqual(saved.etag,initial.etag)
+    assert.equal((await controller.invoke('replaceSettings',{body:settings,if_match:initial.etag})).status,412)
+    const files=await invoke('listCatalogFiles',{query:{pm:'Module1',target_date:'20261006'}})
+    assert.equal(files.data.total_files,2)
+    const profile={name:'bridge-synthetic',version:1,status:'draft',source:'manual',log_types:['sequence','submodule','alarm'].map(log_type=>({log_type,file_patterns:['^'+log_type+'[.]log$'],header:{regex:'^ts=(?P<ts>[^|]+)[|]',ts_format:'%Y-%m-%d %H:%M:%S'},rules:[{id:'ok',regex:'^OK (?P<value>[A-Za-z0-9]+)$',template:'OK <*>',event_type:'info'}]}))}
+    const created=await invoke('createProfile',{body:{profile}})
+    const version=created.data.profile_version
+    const validation=await invoke('validateProfile',{query:{profile_version:version},if_match:created.etag,body:{selection:{pm:'Module1',target_date:'20261006'},allow_alarm_unavailable:true}})
+    assert.equal(validation.data.report.can_proceed,true,JSON.stringify(validation.data.report))
+    const approved=await invoke('approveProfile',{query:{profile_version:version},if_match:validation.etag})
+    assert.equal(approved.data.profile.status,'approved')
+    const body={pm:'Module1',target_date:'20261006',profile_version:version,mode:'full',baselines:[],allow_alarm_unavailable:false}
+    const first=(await invoke('createJob',{body})).data
+    assert.equal(first.stage,'awaiting_executor')
+    assert.equal((await invoke('cancelJob',{path:{job_id:first.job_id}})).data.status,'cancelled')
+    const interrupted=(await invoke('createJob',{body})).data
+    const owned=controller.run.child
+    owned.kill('SIGKILL')
+    for(let i=0;i<100 && controller.getStatus().state==='ready';i++) await new Promise(resolve=>setTimeout(resolve,10))
+    assert.equal(controller.getStatus().state,'failed')
+    assert.equal((await controller.restart()).state,'ready')
+    assert.equal((await invoke('getJob',{path:{job_id:interrupted.job_id}})).data.status,'failed')
+    const quitting=(await invoke('createJob',{body})).data
+    assert.equal((await controller.stop()).state,'stopped')
+    assert.equal((await controller.start()).state,'ready')
+    assert.equal((await invoke('getJob',{path:{job_id:quitting.job_id}})).data.status,'cancelled')
+    assert.equal((await invoke('getSettings')).data.modules[0].root.path_template,settings.modules[0].root.path_template)
+  } finally {await controller.stop();rmSync(directory,{recursive:true,force:true})}
+})

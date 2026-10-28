@@ -2,20 +2,80 @@
 import asyncio
 import json
 import logging
+import os
 import socket
 import sys
+import threading
+import time
 
 import uvicorn
 
 from api.app import create_app
 from api.config import LocalConfig
+from api.process_ownership import own_worker_tree
 
 
 class LocalServer(uvicorn.Server):
     async def startup(self, sockets=None):
         await super().startup(sockets=sockets)
-        if self.started:
+        if self.started and not self.should_exit:
             print(json.dumps({'type': 'ready', 'port': sockets[0].getsockname()[1]}), flush=True)
+
+
+def control_frame():
+    """Do not hold a blocking CRT stdin read while Windows spawn inherits stdio."""
+    descriptor = sys.stdin.fileno()
+    if os.name == 'nt':
+        import ctypes
+        from ctypes import wintypes
+        import msvcrt
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.PeekNamedPipe.argtypes = (wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
+                                        ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p)
+        kernel.PeekNamedPipe.restype = wintypes.BOOL
+        handle = msvcrt.get_osfhandle(descriptor)
+        def available():
+            count = wintypes.DWORD()
+            if not kernel.PeekNamedPipe(handle, None, 0, None, ctypes.byref(count), None):
+                if ctypes.get_last_error() in (109, 232):  # Broken/disconnected parent pipe.
+                    return -1
+                raise OSError('Parent pipe unavailable.')
+            return count.value
+    else:
+        import select
+        def available():
+            return 1 if select.select([descriptor], [], [], .05)[0] else 0
+    result = b''
+    while len(result) <= 1024:
+        count = available()
+        if count < 0:
+            return result
+        if not count:
+            time.sleep(.05)
+            continue
+        chunk = os.read(descriptor, min(count, 1025 - len(result)))
+        if not chunk:
+            return result
+        result += chunk
+        if b'\n' in result:
+            return result
+    return result
+
+
+def watch_parent(server, loop):
+    """Only the parent's private stdin pipe controls shutdown; never an HTTP route."""
+    try:
+        frame = control_frame()
+        if frame and (len(frame) > 1024 or not frame.endswith(b'\n') or
+                      json.loads(frame) != {'type': 'shutdown'}):
+            print('SHERLOG control rejected.', file=sys.stderr)
+    except (ValueError, OSError):
+        print('SHERLOG control rejected.', file=sys.stderr)
+    finally:
+        try:
+            loop.call_soon_threadsafe(setattr, server, 'should_exit', True)
+        except RuntimeError:
+            pass  # The owned server already finished.
 
 
 async def serve(config: LocalConfig):
@@ -23,7 +83,9 @@ async def serve(config: LocalConfig):
         listener.bind(('127.0.0.1', 0))
         listener.listen(128)
         server = LocalServer(uvicorn.Config(create_app(config), host='127.0.0.1', port=0,
-                                           access_log=False, proxy_headers=False, log_level='warning'))
+                                           access_log=False, proxy_headers=False, log_level='warning',
+                                           timeout_graceful_shutdown=8))
+        threading.Thread(target=watch_parent, args=(server, asyncio.get_running_loop()), daemon=True).start()
         await server.serve(sockets=[listener])
 
 
@@ -34,7 +96,8 @@ def main():
     sys.stderr.reconfigure(encoding='utf-8')
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(name)s %(message)s', stream=sys.stderr)
     try:
-        bootstrap = sys.stdin.buffer.readline(4097)
+        # Raw readline avoids prefetching a shutdown command that follows bootstrap.
+        bootstrap = sys.stdin.buffer.raw.readline(4097)
         if len(bootstrap) > 4096 or not bootstrap.endswith(b'\n'):
             raise ValueError('Invalid bootstrap frame.')
         data = json.loads(bootstrap)
@@ -48,6 +111,7 @@ def main():
         print('SHERLOG bootstrap rejected.', file=sys.stderr)
         return 2
     try:
+        worker_job = own_worker_tree()
         asyncio.run(serve(config))
     except Exception:
         print('SHERLOG startup failed.', file=sys.stderr)

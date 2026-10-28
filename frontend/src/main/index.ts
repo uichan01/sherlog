@@ -1,9 +1,19 @@
 import { app, BrowserWindow, dialog, ipcMain, session, type OpenDialogOptions } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { existsSync } from 'node:fs'
 import { SELECT_FOLDER_CHANNEL, SELECT_ALARM_FILE_CHANNEL, type FolderSelection } from '../shared/desktop'
+import { BackendController } from './backend-controller'
+import { registerBackendIpc, trustedFrame } from './backend-ipc'
 
 let mainWindow: BrowserWindow | null = null
+let rendererAddress = ''
+let backend: BackendController | null = null
+let quitReady = false
+let quitting = false
+const primary = app.requestSingleInstanceLock()
+if (!primary) app.quit()
+else app.on('second-instance', () => { if (mainWindow?.isMinimized()) mainWindow.restore(); mainWindow?.show(); mainWindow?.focus() })
 
 function createWindow(): void {
   const rendererFile = join(__dirname, '../renderer/index.html')
@@ -16,6 +26,7 @@ function createWindow(): void {
     }
   }
   const rendererUrl = developmentUrl || pathToFileURL(rendererFile).href
+  rendererAddress = new URL(rendererUrl).href
   const win = new BrowserWindow({
     title: 'SHERLOG', width: 1360, height: 860, minWidth: 1280, minHeight: 600,
     show: false, autoHideMenuBar: true,
@@ -35,6 +46,16 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  if (!primary) return
+  const backendDirectory = join(app.getAppPath(), '..', 'backend')
+  const virtualPython = join(backendDirectory, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
+  const configuredPython = process.env.SHERLOG_PYTHON_EXECUTABLE
+  const command = app.isPackaged ? join(process.resourcesPath, 'backend', 'sherlog-backend.exe') :
+    configuredPython || (existsSync(virtualPython) ? virtualPython : 'python')
+  backend = new BackendController({ command, args: app.isPackaged ? [] : ['-m', 'api'],
+    cwd: app.isPackaged ? process.resourcesPath : backendDirectory,
+    resultDirectory: join(app.getPath('userData'), 'results') })
+  registerBackendIpc(ipcMain, backend, event => trustedFrame(event, mainWindow, rendererAddress))
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
   let selecting = false
@@ -58,7 +79,15 @@ app.whenReady().then(() => {
   registerPicker(SELECT_FOLDER_CHANNEL, { title:'로그 폴더 선택', buttonLabel:'폴더 선택', properties:['openDirectory'] }, '폴더 선택창을 열지 못했어요. 잠시 후 다시 선택해 주세요.')
   registerPicker(SELECT_ALARM_FILE_CHANNEL, { title:'알람 로그 파일 선택', buttonLabel:'파일 선택', properties:['openFile'], filters:[{name:'로그 파일',extensions:['log','txt']}] }, '알람 파일 선택창을 열지 못했어요. 잠시 후 다시 선택해 주세요.')
   createWindow()
+  void backend.start()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 })
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+app.on('before-quit', event => {
+  if (quitReady || !backend) return
+  event.preventDefault()
+  if (quitting) return
+  quitting = true
+  void backend.stop().finally(() => { quitReady = true; app.quit() })
+})

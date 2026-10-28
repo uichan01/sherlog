@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "dev:web": "vite --config vite.web.config.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "npm run api:check && tsc --noEmit",
     "build": "npm run typecheck && electron-vite build",
     "build:web": "npm run typecheck && vite build --config vite.web.config.ts",
     "start": "electron-vite preview",
@@ -21,7 +21,12 @@
     "test:settings": "node tests/settings-smoke.cjs",
     "test:model": "node --experimental-strip-types --test tests/log-selection.test.mjs tests/parsing-profile.test.mjs tests/baseline-selection.test.mjs tests/profile-review.test.mjs tests/baseline-create.test.mjs tests/analysis-confirmation.test.mjs tests/analysis-progress.test.mjs tests/home.test.mjs tests/analysis-settings.test.mjs",
     "test:packaged": "node tests/smoke.cjs --packaged",
-    "licenses:report": "node scripts/licenses.cjs"
+    "licenses:report": "node scripts/licenses.cjs",
+    "api:generate": "node scripts/generate-api.cjs",
+    "api:check": "node scripts/generate-api.cjs --check",
+    "test:bridge:unit": "node --experimental-strip-types --test tests/backend-protocol.test.mjs tests/backend-controller.test.mjs",
+    "test:bridge": "node --experimental-strip-types --test tests/backend-integration.test.mjs",
+    "test:bridge:electron": "node tests/backend-electron.cjs"
   },
   "build": {
     "appId": "com.sherlog.desktop",

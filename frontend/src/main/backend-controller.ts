@@ -1,0 +1,188 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { request, type ClientRequest } from 'node:http'
+import type { BackendResult, ConnectionStatus } from '../shared/backend.ts'
+import { prepareOperation, validResponse } from './backend-protocol.ts'
+
+type Options = { command: string; args: string[]; cwd: string; resultDirectory: string; startupMs?: number; shutdownMs?: number }
+type Run = { child: ChildProcessWithoutNullStreams; token: string; port: number | null; stopping: boolean;
+  closed: boolean; exit: Promise<void>; requests: Set<ClientRequest>; abortStartup: () => void }
+
+export function localError(code: string, status = 0): BackendResult<never> {
+  return { ok: false, status, error: { code, message: '백엔드 연결 상태와 요청을 확인해 주세요.',
+    retryable: true, request_id: randomUUID(), details: [] } }
+}
+
+async function within(exit: Promise<void>, milliseconds: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try { return await Promise.race([exit.then(() => true), new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), milliseconds) })]) }
+  finally { clearTimeout(timer) }
+}
+
+export class BackendController {
+  private options: Options
+  private run: Run | null = null
+  private status: ConnectionStatus = { state: 'stopped', code: null }
+  private starting: Promise<ConnectionStatus> | null = null
+  private stopping: Promise<ConnectionStatus> | null = null
+
+  constructor(options: Options) { this.options = options }
+  getStatus(): ConnectionStatus { return { ...this.status } }
+
+  start(): Promise<ConnectionStatus> {
+    if (this.starting) return this.starting
+    if (this.run || this.stopping) return Promise.resolve(this.getStatus())
+    this.status = { state: 'starting', code: null }
+    const token = randomBytes(32).toString('base64url')
+    const child = spawn(this.options.command, this.options.args, { cwd: this.options.cwd,
+      stdio: ['pipe', 'pipe', 'pipe'], shell: false, windowsHide: true, detached: process.platform !== 'win32' })
+    let exited!: () => void
+    const run: Run = { child, token, port: null, stopping: false, closed: false,
+      exit: new Promise(resolve => { exited = resolve }), requests: new Set(), abortStartup: () => {} }
+    this.run = run
+    child.stderr.on('data', () => {}) // Drain diagnostics; never copy raw child output to renderer/logs.
+    child.stdin.on('error', () => {})
+    child.once('close', () => {
+      run.closed = true
+      exited()
+      run.abortStartup()
+      for (const pending of run.requests) pending.destroy()
+      this.killGroup(run)
+      if (this.run === run) {
+        this.run = null
+        if (run.stopping) this.status = { state: 'stopped', code: null }
+        else if (this.status.state !== 'failed') this.status = { state: 'failed', code: 'BACKEND_EXITED' }
+      }
+    })
+    const started = new Promise<ConnectionStatus>(resolve => {
+      let settled = false
+      let readySeen = false
+      let buffer = ''
+      let timer: ReturnType<typeof setTimeout>
+      const finish = (code: string | null) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        if (code && !run.stopping && this.run === run) {
+          this.status = { state: 'failed', code }
+          this.force(run)
+        }
+        resolve(this.getStatus())
+      }
+      run.abortStartup = () => finish(run.stopping ? null : 'BACKEND_EXITED')
+      child.once('error', () => finish('BACKEND_START_FAILED'))
+      timer = setTimeout(() => finish('BACKEND_START_TIMEOUT'), this.options.startupMs ?? 20_000)
+      child.stdout.setEncoding('utf8')
+      child.stdout.on('data', (chunk: string) => {
+        buffer += chunk
+        if (Buffer.byteLength(buffer) > 4096) { finish('BACKEND_PROTOCOL_ERROR'); this.force(run); return }
+        const newline = buffer.indexOf('\n')
+        if (newline < 0) return
+        const line = buffer.slice(0, newline)
+        buffer = buffer.slice(newline + 1)
+        try {
+          const frame = JSON.parse(line)
+          if (readySeen || buffer.length || Object.keys(frame).sort().join(',') !== 'port,type' ||
+              frame.type !== 'ready' || !Number.isInteger(frame.port) || frame.port < 1 || frame.port > 65535) throw new Error()
+          readySeen = true
+          run.port = frame.port
+          void this.transport(run, 'getHealth', {}).then(result => {
+            if (!settled && !run.stopping && this.run === run && result.ok && result.status === 200) {
+              this.status = { state: 'ready', code: null }
+              finish(null)
+            } else if (!settled) finish('BACKEND_HEALTH_FAILED')
+          })
+        } catch { finish('BACKEND_PROTOCOL_ERROR'); this.force(run) }
+      })
+      const bootstrap = JSON.stringify({ session: token, result_directory: this.options.resultDirectory }) + '\n'
+      if (Buffer.byteLength(bootstrap) > 4096) finish('BACKEND_START_FAILED')
+      else child.stdin.write(bootstrap)
+    })
+    this.starting = started.finally(() => { this.starting = null })
+    return this.starting
+  }
+
+  private killGroup(run: Run): void {
+    // A Windows backend owns a KILL_ON_JOB_CLOSE job; POSIX owns a detached group.
+    if (process.platform !== 'win32' && run.child.pid) {
+      try { process.kill(-run.child.pid, 'SIGKILL') } catch { /* Already gone. */ }
+    }
+  }
+  private force(run: Run): void {
+    this.killGroup(run)
+    if (!run.closed) run.child.kill('SIGKILL')
+  }
+
+  stop(): Promise<ConnectionStatus> {
+    if (this.stopping) return this.stopping
+    const run = this.run
+    if (!run) { this.status = { state: 'stopped', code: null }; return Promise.resolve(this.getStatus()) }
+    run.stopping = true
+    this.status = { state: 'stopping', code: null }
+    run.abortStartup()
+    for (const pending of run.requests) pending.destroy()
+    run.child.stdin.end(JSON.stringify({ type: 'shutdown' }) + '\n')
+    this.stopping = (async () => {
+      if (!await within(run.exit, this.options.shutdownMs ?? 10_000)) {
+        this.force(run)
+        if (!await within(run.exit, 500)) this.status = { state: 'failed', code: 'BACKEND_STOP_FAILED' }
+      }
+      return this.getStatus()
+    })().finally(() => { this.stopping = null })
+    return this.stopping
+  }
+
+  async restart(): Promise<ConnectionStatus> {
+    await this.stop()
+    return this.start()
+  }
+
+  async invoke(operationId: string, input: unknown): Promise<BackendResult<unknown>> {
+    if (this.status.state !== 'ready' || !this.run) return localError('BACKEND_NOT_READY')
+    return this.transport(this.run, operationId, input)
+  }
+
+  private transport(run: Run, operationId: string, input: unknown): Promise<BackendResult<unknown>> {
+    let prepared: ReturnType<typeof prepareOperation>
+    try { prepared = prepareOperation(operationId, input) } catch { return Promise.resolve(localError('VALIDATION_ERROR', 422)) }
+    if (!run.port || run.stopping || run.closed) return Promise.resolve(localError('BACKEND_NOT_READY'))
+    return new Promise(resolve => {
+      let done = false
+      let timer: ReturnType<typeof setTimeout>
+      const finish = (result: BackendResult<unknown>) => {
+        if (done) return
+        done = true
+        clearTimeout(timer)
+        run.requests.delete(req)
+        resolve(result)
+      }
+      const req = request({ hostname: '127.0.0.1', port: run.port, path: prepared.path, method: prepared.method,
+        agent: false, headers: { 'X-Sherlog-Session': run.token, ...(prepared.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          ...(prepared.ifMatch === undefined ? {} : { 'If-Match': prepared.ifMatch }) } }, response => {
+        const chunks: Buffer[] = []
+        let size = 0
+        response.on('data', (chunk: Buffer) => {
+          size += chunk.length
+          if (size > 8 * 1024 * 1024) { req.destroy(); finish(localError('BACKEND_RESPONSE_TOO_LARGE')); return }
+          chunks.push(chunk)
+        })
+        response.on('error', () => finish(localError('BACKEND_REQUEST_FAILED')))
+        response.on('end', () => {
+          const status = response.statusCode || 0
+          try {
+            const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+            const schema = prepared.responses[String(status)]?.content?.['application/json']?.schema
+            if (!schema || !validResponse(schema, body)) throw new Error()
+            if (status >= 200 && status < 300) finish({ ok: true, status, data: body, etag: response.headers.etag || null })
+            else finish({ ok: false, status, error: body.error })
+          } catch { finish(localError('BACKEND_PROTOCOL_ERROR')) }
+        })
+      })
+      run.requests.add(req)
+      req.on('error', () => finish(localError('BACKEND_REQUEST_FAILED')))
+      timer = setTimeout(() => { req.destroy(); finish(localError('BACKEND_REQUEST_TIMEOUT')) },
+        operationId === 'proposeProfile' ? 130_000 : operationId === 'validateProfile' ? 70_000 : 10_000)
+      req.end(prepared.body)
+    })
+  }
+}

@@ -432,7 +432,7 @@ async function desktop(executablePath) {
     await ready(page)
     expect(page.url().startsWith('file:///')).toBe(true)
     expect(await app.evaluate(({ BrowserWindow }) => { const p = BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences(); return [p.sandbox, p.contextIsolation, p.nodeIntegration] })).toEqual([true, true, false])
-    expect(await page.evaluate(() => [Object.keys(window.sherlog).sort().join(','), typeof window.require])).toEqual(['selectAlarmFile,selectFolder', 'undefined'])
+    expect(await page.evaluate(() => [Object.keys(window.sherlog).sort().join(','), typeof window.require])).toEqual(['backend,selectAlarmFile,selectFolder', 'undefined'])
     ok(`${label}: renderer, isolated preload and local production URL`)
     await app.evaluate(({ dialog }) => { dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] }) })
     await button().click(); await expect(page.getByText('폴더 선택을 취소했어요. 기존 선택은 유지돼요.', { exact: true })).toBeVisible()
@@ -610,6 +610,7 @@ async function browser() {
 }
 ;(async () => {
   if (process.argv.includes('--packaged')) await desktop(resolve(root, 'release/win-unpacked/SHERLOG.exe'))
+  else if (process.argv.includes('--desktop-only')) await desktop()
   else { await browser(); await desktop() }
   writeFileSync(resolve(output, process.argv.includes('--packaged') ? 'packaged.json' : 'smoke.json'), JSON.stringify({ timestamp: new Date().toISOString(), passed }, null, 2))
 })().catch(error => { console.error(error); process.exitCode = 1 })

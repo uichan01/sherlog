@@ -1,0 +1,87 @@
+# Electron–Python 실행과 API 연결
+
+> 2026-10-28 · S15P31B107-87 · BE 1 · 기능 브랜치 구현·검증, dev 병합 전
+
+## 동작 범위
+
+Electron main이 자신이 실행한 Python 백엔드에만 연결한다. 기존 폴더·알람 파일 선택과 contextIsolation/sandbox/Node integration 차단을 유지하며 앱 단일 인스턴스를 보장한다. 브라우저는 Python을 실행하지 않는다. 기존 분석 화면의 mockAdapter는 그대로 유지하고, 실제 API 연결 통로와 연결 실패·재시도 표시를 추가했다. 화면별 실제 API 전환은 FE 후속 작업이다.
+
+main은 실행마다 32바이트 난수로 새 세션을 만들고, 자식 stdin에 `session`과 절대 `result_directory`를 담은 UTF-8 JSON 한 줄을 보낸다. Python은 `127.0.0.1:0`으로 한 번 바인딩하고 DB/설정/중단 복구 후 `{"type":"ready","port":…}`를 한 번 출력한다. main은 ready 형식과 포트 범위를 검사하고 세션을 붙인 health가 성공해야 `ready`로 표시한다. 기동 기한은 20초다.
+
+세션은 argv·URL·일반 로그·renderer 응답에 넣지 않는다. main은 자식 stderr를 비우되 원시 내용을 renderer나 앱 로그로 복사하지 않는다. 잘못된 ready·health 실패·기동 시간 초과·자식 종료를 명시적인 실패 상태로 반환한다. 화면은 연결 실패와 `연결 다시 시도` 버튼을 표시한다. 재시작은 이전 자식 정리 후 새 세션과 포트로 실행한다.
+
+## 개발 환경
+
+Python 3.12와 [백엔드 의존성](../backend/requirements-dev.lock)을 먼저 설치한다. 개발 main은 `SHERLOG_PYTHON_EXECUTABLE`, `backend/.venv`의 Python, PATH의 `python` 순서로 선택한다. 환경변수는 Electron main의 개발 설정이며 renderer에서 바꿀 수 없다.
+
+```powershell
+cd frontend
+$env:SHERLOG_PYTHON_EXECUTABLE = 'C:\your-project\backend\.venv\Scripts\python.exe'
+npm ci
+npm run dev
+```
+
+결과는 앱 `userData/results`의 기존 SQLite·설정 저장 계층에 보존한다. 같은 결과 폴더는 기존 DB 소유 잠금으로 중복 사용을 거부한다. 앱을 다시 실행해도 결과를 초기화하지 않는다. 패키지 모드는 `resources/backend/sherlog-backend.exe`를 사용하도록 경로만 고정했으며 실행 파일 생성·리소스 배치·frozen worker 지원과 패키지 검증은 -88 후속 범위다. 현재 프론트 패키지만 만들어 Python 포함 배포가 완료됐다고 표시하지 않는다.
+
+## 타입과 FE 호출 계약
+
+`npm run api:generate`는 [공유 API 계약](api/API_CONTRACT.json)에서 DTO와 구현된 20개 operationId의 입력·출력 타입을 `frontend/src/shared/api-types.ts`로 생성한다. `npm run api:check`와 typecheck/build는 생성물의 드리프트를 검사한다. 아직 planned인 API는 preload에 노출하지 않는다.
+
+```typescript
+const api = window.sherlog?.backend
+if (api) {
+  const settings = await api.getSettings({})
+  if (settings.ok) {
+    const saved = await api.replaceSettings({
+      if_match: settings.etag!,
+      body: { ...settings.data, retention_count: 23 }
+    })
+    // saved.ok=false이면 saved.error의 공통 오류를 화면에 표시한다.
+  }
+  const event = await api.getEvent({
+    path: { job_id: 'job-id' }, query: { event_id: 'Module1/20261006/sequence.log:12' }
+  })
+}
+```
+
+각 메서드는 `{path?, query?, if_match?, body?}` 중 해당 operationId에 선언된 필드만 받는다. main은 같은 계약으로 입력을 확인하고 경로·쿼리를 URL 인코딩한다. If-Match만 고정 헤더로 전달하며 renderer가 임의 URL·메서드·세션/Origin/Host 등 헤더를 지정할 수 없다. 본문/입력은 4MiB, 응답은 8MiB로 제한한다. 응답도 계약 형식을 검사하며 오류에 원시 HTTP 내용이나 예외를 넣지 않는다. 이 검사는 도메인 의미·프로파일 정규식 검증을 대신하지 않으며 실제 FastAPI/DATA 검증을 통과해야 한다.
+
+성공은 `{ok:true,status,data,etag}`, 실패는 `{ok:false,status,error}`다. `error`는 공통 ErrorResponse의 error 객체이며, 로컬 연결 오류의 status는 0이다. `getConnectionStatus()`와 `restart()`는 `{state,code}`만 반환한다. 세션·포트·PID·범용 fetch/invoke는 공개하지 않는다. IPC는 현재 창의 정확한 renderer URL과 main frame에서만 허용하고, 다른 창·iframe·추가 인수는 거부한다.
+
+FE는 화면별 mockAdapter와 실제 bridge를 명시적으로 선택하고, 기존 화면 DTO가 API DTO와 다른 지점에서 변환해야 한다. 예를 들어 실제 `createJob`은 JobProgress와 job_id를 반환하고 화면 목업의 AnalysisPreviewReceipt와 같지 않다. 기존 목업 영수증으로 실제 분석 완료를 표시하거나 bridge 호출 실패 시 mock 성공으로 바꾸지 않는다. 실제 분석 실행기는 -84, 실제 AI 제공자는 별도 후속 작업이다.
+
+## 종료·작업자 소유권
+
+앱 종료는 새 bridge 호출을 막고 진행 중 HTTP를 정리한 뒤 같은 비공개 stdin에 `{"type":"shutdown"}`을 보낸다. 부모 파이프 EOF도 종료 요청으로 처리한다. Python은 Uvicorn 종료와 lifespan의 작업/AI 중단·writer/worker 정리·DB 닫기를 수행한다. 10초가 지나면 main은 자신이 소유한 자식을 강제 종료하고 최대 0.5초 동안 확인한다. 동명 Python 프로세스를 검색해 종료하지 않는다.
+
+Windows는 백엔드를 KILL_ON_JOB_CLOSE job에 넣어 backend 강제 종료 시 그 자식 작업자도 종료한다. POSIX 개발 환경은 main이 만든 별도 프로세스 그룹을 정리한다. Windows에서 stdin을 계속 blocking read하면 spawn 작업자가 시작하지 못하는 문제가 있어, bootstrap은 raw 읽기, 종료 대기는 PeekNamedPipe 후 사용 가능한 바이트만 읽는다. 이 경로는 실제 DATA 프로파일 검증 회귀에 포함했다.
+
+정상 앱 종료의 활성 작업은 기존 -71 정책에 따라 cancelled, 강제 종료 후 다음 실행의 미완료 작업은 failed로 확정한다. 이미 저장된 이벤트·근거와 terminal 결과를 다시 쓰지 않는다. 현재 실제 통합 실행기가 없어 queued/awaiting_executor 작업의 취소·복구를 연결 검증했으며, 실행 중 분석은 기존 JobContext 테스트와 이후 -84/-89 통합 검증을 함께 따른다.
+
+## 검증 결과
+
+2026-10-28 Windows·Python 3.12.14·Node 24.18.0·Electron 45.0.0에서 기준 dev 89bf040에서 backend 전체 595개, 화면 모델 83개, bridge 단위 12개, 실제 Node→Python 통합과 빌드 Electron→preload→main→Python 통합을 통과했다. Python 실행/종료·DATA spawn/소유 작업자 회귀는 9개다. 타입 검사·Electron/웹 빌드, OpenAPI/예시·계약 회귀 14개와 98개 도메인 참고 검사도 통과했다.
+
+최신 dev efef441의 DATA 변경을 반영한 뒤 실제 Python 통합(프로파일 승인·취소·복구)과 OpenAPI/DTO 드리프트 검사를 다시 통과했다.
+
+기존 Electron 스모크도 `--desktop-only`로 분리해 공개 preload 키·폴더/알람 선택·화면 흐름·재실행·정상 종료를 통과했다. 전체 `test:smoke` 최초 실행은 브라우저의 새 프로파일 버튼이 viewport 밖이라는 오류로 중단됐다. 변경 전 dev 대조에서는 해당 시나리오를 통과했으나 브라우저 종료 대기가 이어져 중단했다. 전체 브라우저 스모크의 안정적인 완주는 이번 검증에서 확인하지 못했으며 기능별 통합 결과와 구분한다.
+
+## 검증 명령
+
+```powershell
+cd backend
+python -m pytest
+cd ../frontend
+npm run test:model
+npm run test:bridge:unit
+npm run build
+npm run build:web
+$env:SHERLOG_PYTHON_EXECUTABLE = 'C:\your-project\backend\.venv\Scripts\python.exe'
+npm run test:bridge
+npm run test:bridge:electron
+npm run test:smoke
+# 기존 Electron 회귀만 실행
+node tests/smoke.cjs --desktop-only
+```
+
+Node 단위 검사는 합성 자식의 잘못된 ready·시간 초과·health 실패·강제 종료·늦은 ready·동시 재시작과 IPC 위조를 검사한다. 실제 Python 검사는 설정/ETag·카탈로그·프로파일 검증/승인·작업 취소·중단 복구를, 실제 Electron 검사는 sandbox preload→main→API, 설정 보존·중복 앱·연결 실패/재시도를 확인한다. backend 회귀에는 부모 제어/EOF·DATA spawn·Windows 소유 작업자와 무관한 Python 생존 검사가 있다. 실제 설비 로그·키·사용자 DB는 사용하지 않는다.

@@ -2,7 +2,7 @@
 
 > 2026-10-26 · 구현 기준안 · BE 1 / FE 1 / DATA 협의 대상
 
-이 문서는 [API 설계](API_SPEC.md)를 실제 Windows 앱에 연결할 때의 기준이다. S15P31B107-25는 Python 진입점·stdin 세션·단일 loopback 소켓·ready 프레임·health·공통 오류·lifespan 주입을 구현했다. [실행 안내](../BACKEND_SETUP.md)를 따른다. S15P31B107-66은 DB 최초 생성·기존 버전/스키마 검사·소유 잠금·WAL/FK·단일 writer·읽기 snapshot과 health를 연결했다. [SQLite 실행 기반](../architecture/SQLITE_RUNTIME.md)에 사용 인터페이스와 오류를 기록했다. S15P31B107-67은 같은 수명주기에 설정 파일 준비와 GET/PUT·ETag를 연결했다. [설정 API](../SETTINGS_API.md)의 파일·기본 참조·snapshot 규칙을 따른다. -68은 [카탈로그 API](../CATALOG_API.md)의 metadata worker·취소·snapshot 커서를 연결했다. 로그 경로 작업은 최대 2개의 자식 프로세스/5초 실행으로 분리하며 앱 종료 시 생성 중인 자식까지 정리한다. 실제 Windows 패키지의 worker 진입점은 -88에서 연결한다. -71은 [작업 API](../JOBS_API.md)의 중단 job/AI 상태 복구를 준비 전에 수행한다. Electron 기동·전용 종료 제어는 -87의 후속 범위다. 저장 구조는 [SQLite DDL](../../backend/storage/schema.sql)을 유지하며 새 테이블·컬럼을 요구하지 않는다.
+이 문서는 [API 설계](API_SPEC.md)를 실제 Windows 앱에 연결할 때의 기준이다. S15P31B107-25는 Python 진입점·stdin 세션·단일 loopback 소켓·ready 프레임·health·공통 오류·lifespan 주입을 구현했다. [실행 안내](../BACKEND_SETUP.md)를 따른다. S15P31B107-66은 DB 최초 생성·기존 버전/스키마 검사·소유 잠금·WAL/FK·단일 writer·읽기 snapshot과 health를 연결했다. [SQLite 실행 기반](../architecture/SQLITE_RUNTIME.md)에 사용 인터페이스와 오류를 기록했다. S15P31B107-67은 같은 수명주기에 설정 파일 준비와 GET/PUT·ETag를 연결했다. [설정 API](../SETTINGS_API.md)의 파일·기본 참조·snapshot 규칙을 따른다. -68은 [카탈로그 API](../CATALOG_API.md)의 metadata worker·취소·snapshot 커서를 연결했다. 로그 경로 작업은 최대 2개의 자식 프로세스/5초 실행으로 분리하며 앱 종료 시 생성 중인 자식까지 정리한다. 실제 Windows 패키지의 worker 진입점은 -88에서 연결한다. -71은 [작업 API](../JOBS_API.md)의 중단 job/AI 상태 복구를 준비 전에 수행한다. Electron 기동·전용 종료 제어는 [실행 bridge(-87)](../ELECTRON_BACKEND_BRIDGE.md)에서 구현했다. 저장 구조는 [SQLite DDL](../../backend/storage/schema.sql)을 유지하며 새 테이블·컬럼을 요구하지 않는다.
 
 ## 1. 앱 기동과 연결
 
@@ -13,7 +13,7 @@
 5. preload는 `operationId`별 타입이 고정된 메서드만 노출한다. main은 호출별 입력을 검사해 API로 전달한다. renderer에 임의 URL·HTTP 메서드·경로·헤더·파일 경로를 실행할 수 있는 범용 메서드를 제공하지 않는다. 기존 `selectFolder()`는 유지한다.
 6. Python은 세션을 모든 API에 확인하고 허용하지 않은 Origin/Host를 거부한다. main의 직접 HTTP 호출만 사용하므로 renderer용 광범위 CORS는 필요하지 않다. 브라우저 개발 모드는 계속 명시적 mock을 사용한다.
 
-연결 실패를 빈 목록·성공으로 숨기지 않는다. 서버 기동 실패/종료는 main이 연결 상태로 알려 FE가 분석 시작을 막는다. 실제 bridge의 TypeScript 타입은 OpenAPI DTO와 변환 지점을 대조해 구현한다. 자동 타입 생성기를 이번 설계가 제공하는 것은 아니다.
+연결 실패를 빈 목록·성공으로 숨기지 않는다. 서버 기동 실패/종료는 main이 연결 상태로 알려 FE가 분석 시작을 막는다. 실제 bridge의 TypeScript 타입은 OpenAPI DTO와 변환 지점을 대조해 구현한다. -87은 공유 계약 기반 자동 타입 생성·드리프트 검사와 구현된 20개 operationId의 고정 메서드를 제공한다. 화면 어댑터 전환은 FE 후속 범위다.
 
 ## 2. 종료와 중단 복구
 
@@ -73,3 +73,8 @@ BE 1은 HTTP/세션/취소/중단 복구/원자적 저장·삭제를, BE 2는 �
 ## 8. 이벤트·원문 연결 (-76)
 
 [원문 API](../SOURCE_API.md)는 DB snapshot의 이벤트/연결과 별도 원문 I/O를 분리한다. source 작업자는 기존 CatalogRunner의 별도 인스턴스(최대 2개/5초)로 소유하며 HTTP 취소·종료에서 정리한다. 작업에 고정된 루트/프로파일·저장 크기를 사용하고 Windows 파일 핸들 경로도 검증한다. 기존 테이블/컬럼·DATA 계약은 바꾸지 않는다. 실제 통합 실행기와 frozen 작업자 진입점은 -84/-88 후속 범위다.
+
+
+## 9. 실제 Electron 연결 (-87)
+
+[실행 bridge](../ELECTRON_BACKEND_BRIDGE.md)는 private stdin 세션·ready+health·단일 인스턴스·20개 operationId별 입력/응답 검사를 연결한다. renderer에 세션·포트·범용 URL/헤더 호출을 공개하지 않는다. 종료는 같은 stdin의 shutdown/EOF와 기존 lifespan을 사용하며 Windows에서 PeekNamedPipe 후 제어 바이트를 읽어 DATA spawn을 막지 않는다. Windows job과 POSIX 소유 그룹은 강제 종료 시 해당 자식만 정리한다. 기존 목업 어댑터는 유지하며 실제 화면 전환과 frozen Python 패키지는 후속 작업이다.
