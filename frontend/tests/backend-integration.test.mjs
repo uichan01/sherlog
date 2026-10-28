@@ -4,13 +4,16 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { BackendController } from '../src/main/backend-controller.ts'
 
 test('real Python: settings/ETag, catalog, approved profile, job cancellation and interrupted recovery', {timeout:60000}, async()=>{
   const directory=mkdtempSync(join(process.env.SHERLOG_TEST_TMP || tmpdir(),'sherlog-real-'))
   const day=join(directory,'logs','20261006');mkdirSync(day,{recursive:true})
   for(const kind of ['sequence','submodule']) writeFileSync(join(day,kind+'.log'),'ts=2026-10-06 18:00:00|OK A\n')
-  const controller=new BackendController({command:process.env.SHERLOG_PYTHON_EXECUTABLE || 'python',args:['-m','api'],cwd:resolve('../backend'),resultDirectory:join(directory,'results')})
+  const bundle=process.env.SHERLOG_BACKEND_BUNDLE
+  const controller=new BackendController({command:bundle ? join(bundle,'python','python.exe') : process.env.SHERLOG_PYTHON_EXECUTABLE || 'python',
+    args:['-B','-X','utf8','-m','api'],cwd:bundle ? join(bundle,'app') : resolve('../backend'),resultDirectory:join(directory,'results')})
   const invoke=async(op,input={})=>{const result=await controller.invoke(op,input);assert.equal(result.ok,true,JSON.stringify(result));return result}
   try {
     assert.equal((await controller.start()).state,'ready')
@@ -34,6 +37,19 @@ test('real Python: settings/ETag, catalog, approved profile, job cancellation an
     const first=(await invoke('createJob',{body})).data
     assert.equal(first.stage,'awaiting_executor')
     assert.equal((await invoke('cancelJob',{path:{job_id:first.job_id}})).data.status,'cancelled')
+    if (bundle) {
+      await controller.stop()
+      const seeded=spawnSync(join(bundle,'python','python.exe'),['-B','-X','utf8',resolve('tests/seed-packaged-source.py')],{
+        input:JSON.stringify({file:join(day,'sequence.log'),profile:approved.data.profile,job:first.job_id,results:join(directory,'results')}),encoding:'utf8',windowsHide:true})
+      assert.equal(seeded.status,0,seeded.stderr)
+      const event=JSON.parse(seeded.stdout)
+      assert.equal((await controller.start()).state,'ready')
+      const input={path:{job_id:first.job_id},query:event}
+      assert.equal((await invoke('getEvent',input)).data.record.event.event_id,event.event_id)
+      const source=(await invoke('getSource',input)).data
+      assert.equal(source.state,'unchanged')
+      assert.equal(source.lines[0].text,'ts=2026-10-06 18:00:00|OK A')
+    }
     const interrupted=(await invoke('createJob',{body})).data
     const owned=controller.run.child
     owned.kill('SIGKILL')

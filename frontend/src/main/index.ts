@@ -1,10 +1,10 @@
 import { app, BrowserWindow, dialog, ipcMain, session, type OpenDialogOptions } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { existsSync } from 'node:fs'
 import { SELECT_FOLDER_CHANNEL, SELECT_ALARM_FILE_CHANNEL, type FolderSelection } from '../shared/desktop'
 import { BackendController } from './backend-controller'
 import { registerBackendIpc, trustedFrame } from './backend-ipc'
+import { backendLaunch } from './backend-launch'
 
 let mainWindow: BrowserWindow | null = null
 let rendererAddress = ''
@@ -47,13 +47,9 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   if (!primary) return
-  // 설치본: resources/python(embeddable Python) + resources/backend (scripts/stage_embed_python.py)
-  const backendDirectory = app.isPackaged ? join(process.resourcesPath, 'backend') : join(app.getAppPath(), '..', 'backend')
-  const virtualPython = join(backendDirectory, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
-  const configuredPython = process.env.SHERLOG_PYTHON_EXECUTABLE
-  const command = app.isPackaged ? join(process.resourcesPath, 'python', 'python.exe') :
-    configuredPython || (existsSync(virtualPython) ? virtualPython : 'python')
-  backend = new BackendController({ command, args: ['-m', 'api'], cwd: backendDirectory,
+  backend = new BackendController({ ...backendLaunch({ isPackaged: app.isPackaged,
+    resourcesPath: process.resourcesPath, appPath: app.getAppPath(), platform: process.platform,
+    pythonExecutable: process.env.SHERLOG_PYTHON_EXECUTABLE }),
     resultDirectory: join(app.getPath('userData'), 'results') })
   registerBackendIpc(ipcMain, backend, event => trustedFrame(event, mainWindow, rendererAddress))
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))

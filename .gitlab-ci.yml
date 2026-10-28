@@ -9,7 +9,7 @@ stages: [test, deploy, package]
 
 backend:
   stage: test
-  image: python:3.12-slim               # 팀 측정 환경 3.12와 맞춤
+  image: python:3.14.10-slim               # 운영/개발 기준 Python 3.14.10과 맞춤
   variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip" }
   cache: { key: pip, paths: [.pip] }
   script:
@@ -34,7 +34,7 @@ frontend:
 
 api-contract:
   stage: test
-  image: python:3.12-slim
+  image: python:3.14.10-slim
   script:
     - pip install -r backend/requirements-dev.lock
     - python scripts/check_api_contract.py
@@ -42,6 +42,24 @@ api-contract:
     - python scripts/api_query_reference.py
     - python scripts/domain_review_reference.py
     - python -m unittest discover -s scripts -p test_domain_review.py
+    - python -m unittest discover -s scripts -p test_windows_backend.py
+
+windows-backend-bundle:
+  stage: test
+  image: python:3.14.10-slim
+  rules:
+    - changes:
+        - .python-version
+        - .gitlab-ci.yml
+        - backend/**/*
+        - deploy/windows/**/*
+        - scripts/build_windows_backend.py
+        - frontend/scripts/check-backend-bundle.cjs
+  script:
+    - python scripts/build_windows_backend.py
+    - python scripts/build_windows_backend.py --verify
+    - python scripts/build_windows_backend.py --offline --output .build/windows/offline-backend
+  # Verify Linux assembly only; no installer, release or binary artifact upload.
 
 preview-deploy:
   stage: deploy
@@ -58,24 +76,25 @@ preview-deploy:
     name: preview
     url: https://k15b107.p.ssafy.io
 
-# Windows 설치파일 (S15P31B107-99 B안 PoC): Windows PC 없이 EC2에서 만든다.
-# MR · Run pipeline에서는 package-python 버튼을 누를 때만, 릴리스 태그에서는 자동.
-package-python:                         # Windows용 embeddable Python + wheel + 백엔드 소스 (어느 OS에서든 가능)
+# Windows 설치파일 (S15P31B107-99): Windows PC 없이 EC2에서 만든다. 번들 구성은 docs/WINDOWS_PACKAGING.md (-88)
+# MR · Run pipeline에서는 package-backend 버튼을 누를 때만, 릴리스 태그에서는 자동.
+package-backend:                        # Windows용 embeddable Python + wheel + 백엔드 (Windows 런타임을 실행하지 않고 조립만)
   stage: package
-  image: python:3.12-slim
+  image: python:3.14.10-slim
   needs: []
   rules:
     - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "web"
       when: manual
   script:
-    - python scripts/stage_embed_python.py
-  artifacts: { paths: [frontend/embed/], expire_in: 1 day }
+    - python scripts/build_windows_backend.py
+    - python scripts/build_windows_backend.py --verify
+  artifacts: { paths: [.build/windows/backend/], expire_in: 1 day }
 
 package-windows:                        # electron-builder가 Wine으로 NSIS 설치파일 생성 (Python은 Wine에서 안 돌림)
   stage: package
   image: electronuserland/builder:wine
-  needs: [package-python]
+  needs: [package-backend]
   rules:
     - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "web"
@@ -84,19 +103,19 @@ package-windows:                        # electron-builder가 Wine으로 NSIS �
     - node --version
     - cd frontend
     - npm ci --no-audit --no-fund
-    - npm run package:win:installer
-    - ls -la release/*.exe
+    - npm run package:win               # beforePack이 번들과 현재 backend 소스 일치를 검사
+    - ls -la release/*.exe && sha256sum release/*.exe
     # 설치파일은 100MB를 넘을 수 있어 artifact 대신 Package Registry에 올린다 (CI-CD 검토 8-2)
     - VERSION="$(node -p "require('./package.json').version")-pipeline.$CI_PIPELINE_IID"
     - FILE=$(ls release/*.exe | head -1)
     - >-
       curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file "$FILE"
-      "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/sherlog-windows/$VERSION/SHERLOG-Setup.exe"
+      "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/sherlog-windows/$VERSION/${FILE##*/}"
     - echo "다운로드 → $CI_PROJECT_URL/-/packages (sherlog-windows $VERSION)"
 
 .notify:                                # Mattermost 카드 알림 — 형식은 .gitlab/ci_notify.py
   stage: .post
-  image: python:3.12-slim
+  image: python:3.14.10-slim
   script:
     - python .gitlab/ci_notify.py
 

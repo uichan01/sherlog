@@ -279,16 +279,29 @@ def test_timeout_fences_a_provider_which_returns_late_and_keeps_slot_busy_until_
             except asyncio.CancelledError:await release.wait()
             return await original(request,**kwargs)
         monkeypatch.setattr(provider,'generate',late)
-        runtime.proposals.timeout_s=3
+        original_invoke=runtime.proposals._invoke
+        async def provider_deadline(operation,deadline):
+            # Exercise the late-provider fence without timing catalog/subprocess
+            # preparation against an arbitrary three-second CI startup budget.
+            if getattr(operation,'cr_code',None) is late.__code__:
+                deadline=asyncio.get_running_loop().time()+.1
+            return await original_invoke(operation,deadline)
+        monkeypatch.setattr(runtime.proposals,'_invoke',provider_deadline)
         operation=asyncio.create_task(runtime.proposals.propose(ProfileProposalRequest.model_validate(body())))
-        await asyncio.wait_for(entered.wait(),10)
-        with pytest.raises(ApiError) as failed:await operation
-        assert failed.value.code=='AI_TIMEOUT' and count(runtime)==0
-        with pytest.raises(ApiError) as busy:await runtime.proposals.propose(ProfileProposalRequest.model_validate(body('new')))
-        assert busy.value.code=='BUSY'
-        pending=tuple(runtime.proposals.provider_tasks);release.set();await asyncio.gather(*pending)
-        await asyncio.sleep(0)
-        assert count(runtime)==0 and not runtime.proposals.provider_tasks
+        try:
+            await asyncio.wait_for(entered.wait(),30)
+            with pytest.raises(ApiError) as failed:await asyncio.wait_for(operation,5)
+            assert failed.value.code=='AI_TIMEOUT' and count(runtime)==0
+            with pytest.raises(ApiError) as busy:await runtime.proposals.propose(ProfileProposalRequest.model_validate(body('new')))
+            assert busy.value.code=='BUSY'
+            pending=tuple(runtime.proposals.provider_tasks);release.set()
+            await asyncio.wait_for(asyncio.gather(*pending),5)
+            await asyncio.sleep(0)
+            assert count(runtime)==0 and not runtime.proposals.provider_tasks
+        finally:
+            release.set()
+            if not operation.done():operation.cancel()
+            await asyncio.wait_for(asyncio.gather(operation,*tuple(runtime.proposals.provider_tasks),return_exceptions=True),5)
     asyncio.run(scenario())
 
 

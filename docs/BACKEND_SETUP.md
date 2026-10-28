@@ -1,6 +1,6 @@
 # SHERLOG 로컬 백엔드 실행
 
-> 2026-10-27 · S15P31B107-25 / -66 / -67 / -68 / -69 / -70 / -71 · Python 3.12
+> 2026-10-28 · S15P31B107-88 운영 런타임 갱신 · Python 3.14.10
 
 ## 작업 전 필수 확인
 
@@ -8,10 +8,11 @@
 
 ## 설치와 검증
 
-저장소 루트에서 실행한다. 기존 DATA·더미 로그·SQLite DDL의 위치는 유지한다.
+공식 Python 3.14.10 표준 GIL 버전으로 저장소 루트에서 실행한다. `.python-version`과 CI/배포 런타임도 같은 버전이다. 기존 DATA·더미 로그·SQLite DDL의 위치는 유지한다.
 
 ```powershell
-python -m venv .venv
+py -3.14 -m venv .venv
+.venv\Scripts\python.exe --version  # Python 3.14.10 확인
 .venv\Scripts\python.exe -m pip install -r backend/requirements-dev.lock
 cd backend
 ..\.venv\Scripts\python.exe -m pytest
@@ -82,4 +83,4 @@ tests/test_api.py는 응답 계약·입력·인증·오류·반복 lifespan을, 
 
 ## Electron 연결 (-87)
 
-[Electron–Python bridge](ELECTRON_BACKEND_BRIDGE.md)는 실행별 비공개 세션·실제 ready/health와 타입 고정 호출을 연결한다. stdin bootstrap 뒤 같은 전용 파이프의 `{"type":"shutdown"}` 또는 EOF로 정상 종료하며 HTTP 종료 경로는 추가하지 않는다. Windows는 비블로킹 제어 읽기로 DATA spawn을 막지 않고 kill-on-close job으로 소유 worker를 정리한다. 기동 20초·종료 10초 기한과 실패/재시도 표시, 개발 Python 선택과 실제 연결 검증은 해당 문서를 따른다. frozen 패키지·실행 중 전체 분석 검증은 -88/-84/-89 후속 범위다.
+[Electron–Python bridge](ELECTRON_BACKEND_BRIDGE.md)는 실행별 비공개 세션·실제 ready/health와 타입 고정 호출을 연결한다. stdin bootstrap 뒤 같은 전용 파이프의 `{"type":"shutdown"}` 또는 EOF로 정상 종료하며 HTTP 종료 경로는 추가하지 않는다. Windows는 비블로킹 제어 읽기로 DATA spawn을 막지 않고 kill-on-close job으로 소유 worker를 정리한다. 기동 20초·종료 10초 기한과 실패/재시도 표시, 개발 Python 선택과 실제 연결 검증은 해당 문서를 따른다. [Windows 패키징](WINDOWS_PACKAGING.md)은 공식 embeddable Python 3.14.10을 동봉한다. 실제 전체 분석·새 Windows/목표 PC 검증은 -84/-89 및 남은 -88 조건이다.
