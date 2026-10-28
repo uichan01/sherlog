@@ -352,9 +352,9 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 
 `GET /api/jobs/{job_id}/timeline`
 
-구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-07, FR-08
+구현: implemented · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-07, FR-08
 
-비교 전용 시각 키,file_id,byte_offset,event_id 순서. ts 미상은 별도 구간. 동일 시각 표현을 같은 시각으로 비교. CSV는 JSON 커서를 사용하지 않고 해당 공정·필터의 전체를 최대 100000행까지 스트림; 초과 413.
+JSON 구현(-74). 비교 시각 키,file_id,byte_offset,event_id 순이며 시각 미상은 별도 말미 구간. 필터·양방향 키셋·anchor·ERROR 이동·near_errors를 지원한다. CSV/overview는 -75 후속이며 CSV Accept는 현재 406.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -371,7 +371,7 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
 | query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
 
-성공: `200` Timeline. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `413`, `404`, `503`.
+성공: `200` Timeline. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `413`, `404`, `503`, `406`.
 
 ## `getTimelineOverview` — 미니맵 데이터
 
@@ -1480,7 +1480,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `items` | EventRecord[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `untimed_count` | integer | 예 | 시각 미상 이벤트는 말미에 별도 구분 표시. |
+| `untimed_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `previous_error_event_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `next_error_event_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 

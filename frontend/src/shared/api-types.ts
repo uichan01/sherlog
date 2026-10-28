@@ -125,9 +125,10 @@ export interface BackendOperations {
   listJobFiles: { input: { path: { "job_id": string }; query?: { "limit"?: number; "cursor"?: string } }; output: ApiJobFilePage }
   listExecutions: { input: { path: { "job_id": string }; query?: { "execution_type"?: "process" | "step" | "function" | "subfunction"; "parent_execution_id"?: string; "wafer_run_id"?: string; "recipe"?: string; "process_type"?: "PROC" | "POST"; "pairing_status"?: "paired" | "missing_end" | "orphan_end" | "duplicate_run" | "range_cut" | "boundary_only"; "limit"?: number; "cursor"?: string } }; output: ApiExecutionPage }
   getExecution: { input: { path: { "execution_id": string; "job_id": string } }; output: ApiExecution }
+  getTimeline: { input: { path: { "job_id": string }; query: { "execution_id": string; "log_type"?: string; "submodule"?: string; "level"?: ApiLevel; "event_type"?: ApiEventType; "start"?: string; "end"?: string; "near_errors"?: boolean; "anchor_event_id"?: string; "limit"?: number; "cursor"?: string } }; output: ApiTimeline }
   getEvent: { input: { path: { "job_id": string }; query: { "event_id": string } }; output: ApiEventDetail }
   getSource: { input: { path: { "job_id": string }; query: { "event_id": string; "before"?: number; "after"?: number } }; output: ApiSourceExcerpt }
   getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","createJob","getJob","cancelJob","listJobFiles","listExecutions","getExecution","getEvent","getSource","getJobSummary"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","createJob","getJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getEvent","getSource","getJobSummary"] as const

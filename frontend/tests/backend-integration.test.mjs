@@ -41,6 +41,7 @@ test('real Python: settings/ETag, catalog, approved profile, job cancellation an
     assert.deepEqual(provisional.items,[])
     assert.equal((await controller.invoke('getJobSummary',{path:{job_id:first.job_id}})).status,409)
     assert.equal((await controller.invoke('getExecution',{path:{job_id:first.job_id,execution_id:'missing'}})).status,404)
+    assert.equal((await controller.invoke('getTimeline',{path:{job_id:first.job_id},query:{execution_id:'missing'}})).status,404)
     assert.equal((await invoke('cancelJob',{path:{job_id:first.job_id}})).data.status,'cancelled')
     const summary=(await invoke('getJobSummary',{path:{job_id:first.job_id}})).data
     assert.equal(summary.results_available,false)
@@ -55,6 +56,10 @@ test('real Python: settings/ETag, catalog, approved profile, job cancellation an
       assert.equal((await controller.start()).state,'ready')
       const input={path:{job_id:first.job_id},query:event}
       assert.equal((await invoke('getEvent',input)).data.record.event.event_id,event.event_id)
+      const timeline=(await invoke('getTimeline',{path:{job_id:first.job_id},query:{execution_id:'synthetic-process',limit:1}})).data
+      assert.equal(timeline.items[0].event.event_id,event.event_id)
+      assert.equal(timeline.page.provisional,false)
+      assert.equal(timeline.untimed_count,0)
       const source=(await invoke('getSource',input)).data
       assert.equal(source.state,'unchanged')
       assert.equal(source.lines[0].text,'ts=2026-10-06 18:00:00|OK A')
