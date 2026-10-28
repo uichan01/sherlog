@@ -157,3 +157,5 @@ Windows 개발 PC에서 공식 embeddable Python 3.12.10·SQLite 3.49.1·Electro
 - 로컬 Docker 엔진이 응답하지 않아 Linux 검증은 MR의 `windows-backend-bundle` 잡으로 수행한다. Windows 런타임을 실행하지 않고 고정 ZIP/wheel 조립·manifest 검증·캐시만 사용하는 재조립을 검사하며 설치파일/Release/바이너리 artifact를 올리지 않는다. -99의 실제 EC2 NSIS 빌드와 Windows 실기기 설치 확인은 별도다.
 
 테스트용 ACL·설치·DB/설정은 저장소 `.build/tests` 아래 생성한다. 기존 SHERLOG 설치가 다른 경로에 있으면 설치/재설치를 거부하며, 제품 코드에 테스트 전용 IPC·환경변수 분기를 추가하지 않는다. 추가 검증의 최종 성공/실패·CI·설치파일 해시는 MR/Jira 기록을 따른다.
+
+추가 CI 246437은 Linux 조립·계약·프론트 검사를 통과했으나 backend 회귀 636개 중 1개가 실패했다(634 성공·1 건너뜀). 실패는 기존 late-provider fence 테스트가 파일 준비까지 포함한 3초 제한을 사용해 AI 호출에 도달하지 못한 경우다. 준비 단계를 3.2초 지연해 기존 실패를 재현하고, 테스트에서 AI 호출 경계에 짧은 제한을 주도록 보완한 뒤 같은 지연에서 통과했다. `AI_TIMEOUT`·지연 응답 차단·정리 전 `BUSY`·DB 미변경·실패 시 정리는 유지하며 제품의 120초 제한은 바꾸지 않았다. 관련 timeout/cancel/shutdown 검사 5개도 통과했다. 최종 전체 CI 결과는 MR/Jira 기록을 따른다.
