@@ -9,7 +9,7 @@ import { alarmHistogram, anomalyGroups, visibleGroups } from './anomalyModel.ts'
 import './anomaly.css'
 
 const kindLabels = { interruption: '중단 관련 후보', parameter: '값 이상 후보', alarm: '알람 관련 후보', other: '기타 후보' }
-export function AnomalyScreen({ data, selection, onOpen }: { data: ResultDataset; selection: ComparisonSelection; onOpen: (id: string, view: 'detail' | 'timeline', event?: string, candidate?: string) => void }) {
+export function AnomalyScreen({ data, selection, onOpen, onHeatmap }: { onHeatmap?: (recipe: string, process: 'PROC' | 'POST') => void; data: ResultDataset; selection: ComparisonSelection; onOpen: (id: string, view: 'detail' | 'timeline', event?: string, candidate?: string) => void }) {
   const groups = useMemo(() => anomalyGroups(data), [data])
   const distribution = useMemo(() => {
     try { return { bins: alarmHistogram(data.executions.flatMap(row => row.events)), error: '' } }
@@ -36,7 +36,7 @@ export function AnomalyScreen({ data, selection, onOpen }: { data: ResultDataset
         <dl className="anomaly-facts"><dt>실행 영향</dt><dd>{selected.execution.waferId} · {selected.execution.process} {selected.execution.completedSteps}/{selected.execution.totalSteps} · {selected.execution.reason}</dd><dt>관측 범위</dt><dd>{selected.evidence[0].time} ~ {selected.evidence.at(-1)!.time}</dd><dt>묶음 근거</dt><dd>동일한 합성 실행 · {selected.evidence.length}개 근거 · {selected.candidates.length}개 후보</dd><dt>정상 기준</dt><dd>{selectedBaseline ? `${selectedBaseline.name} v${selectedBaseline.version} 선택 · 실제 비교값 미연결` : '이 범위는 정상 기준 비교 안 함'} </dd><dt>연결 범위</dt><dd>{[...new Set(selected.evidence.map(event => event.submodule === '—' ? event.kind : event.submodule))].join(' · ')}</dd></dl>
         <section className="result-ai"><h3>AI 해석 · 미요청</h3><p>현재는 관측된 합성 근거만 표시해요. AI 최종 분류·예상 원인 설명은 연결하지 않았어요. 시간 순서만으로 인과관계를 확정하거나 로그에 없는 HW 상태를 추정하지 않아요.</p><Button variant="outline" disabled>AI 해석 요청 · 준비 중</Button></section>
         <div className="anomaly-evidence-heading"><h3>묶인 기록 {selected.evidence.length}건</h3><span className="caption">파일·행·시각은 합성 예시 · 인과관계 미확정</span></div><Evidence events={selected.evidence} onEvent={event => onOpen(selected.execution.id, 'timeline', event)} />
-        <div className="anomaly-actions"><Button onClick={() => onOpen(selected.execution.id, 'detail', '', selected.candidates[0].id)}>확인 지점 보기</Button><Button variant="outline" onClick={() => onOpen(selected.execution.id, 'timeline', selected.representative.id)}>타임라인에서 보기</Button><Button variant="outline" disabled>정상 기준과 비교 · 준비 중</Button></div><p className="caption">실행 상세에서 관측 사실과 세션 판단을 확인할 수 있어요. 실제 정상 기준 수치 비교와 AI 호출은 후속 연동이에요.</p>
+        <div className="anomaly-actions"><Button onClick={() => onOpen(selected.execution.id, 'detail', '', selected.candidates[0].id)}>확인 지점 보기</Button><Button variant="outline" onClick={() => onOpen(selected.execution.id, 'timeline', selected.representative.id)}>타임라인에서 보기</Button><Button variant="outline" disabled={!onHeatmap} onClick={() => onHeatmap?.(selected.execution.recipe, selected.execution.process)}>정상 기준 히트맵 · 합성</Button></div><p className="caption">실행 상세에서 관측 사실과 세션 판단을 확인할 수 있어요. 실제 정상 기준 수치 비교와 AI 호출은 후속 연동이에요.</p>
       </> : <p className="result-empty">표시할 후보가 없어요. 이전 후보의 상세를 그대로 표시하지 않아요.</p>}</Card>
     </div>
   </section>
