@@ -154,22 +154,26 @@ def test_csv_quoting_and_formula_escape_do_not_modify_stored_values(timeline):
         assert [u.scalar('SELECT message FROM parsed_event WHERE job_id=? AND event_id=?',('j1',row['event_id'])) for row in targets]==texts
 
 
-@pytest.mark.parametrize('count',[100000,100001])
-def test_actual_csv_row_limit_is_checked_before_headers(running,count,monkeypatch):
+@pytest.mark.parametrize('over',[False,True])
+def test_actual_csv_row_limit_is_checked_before_headers(running,over,monkeypatch):
     client,runtime,day=running;seed(runtime,day)
+    assert runtime.timeline.exports.max_rows==100000
+    # Same boundary on a smaller limit: inserting and streaming 100000 rows took about a minute in CI.
+    runtime.timeline.exports.max_rows=50;runtime.timeline.exports.batch_size=16
+    count=50+over
     def save(u):
         run(u,start=None,end=None,pairing='range_cut')
         u.executemany('''INSERT INTO parsed_event(job_id,event_id,file_id,execution_id,byte_offset,ts,event_type,parse_status,message)
             VALUES ('j1',?,'f','p1',?,'2026-10-06T18:00:00.5','info','ok','synthetic')''',
             ((f'Module1/20261006/sequence.log:{i+1}',i*10) for i in range(count)))
     runtime.database.write(save)
-    if count==100001:
+    if over:
         monkeypatch.setattr(TimelineRepository,'hydrate',lambda *_:pytest.fail('Rejected export must not hydrate any event message'))
         result=exported(client);error(result,413,'EXPORT_TOO_LARGE')
         assert 'content-disposition' not in result.headers
     else:
         rows=read_csv(exported(client))
-        assert len(rows)==100000 and rows[0]['line_no']=='1' and rows[-1]['line_no']=='100000'
+        assert len(rows)==50 and rows[0]['line_no']=='1' and rows[-1]['line_no']=='50'
     assert not runtime.database._job_leases and not runtime.timeline.exports.plans
 
 
