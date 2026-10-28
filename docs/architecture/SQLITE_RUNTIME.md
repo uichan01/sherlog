@@ -92,3 +92,10 @@ StorageError는 SQL·바인딩 값·원문·키·경로를 공개 메시지로 �
 `backend/tests/test_storage_runtime.py`는 합성 임시 DB로 최초 생성·재기동·스키마 대조·순환 FK·중간 rollback·16개 동시 갱신·실제 busy timeout·읽기 snapshot·종료 대기·동일/다른 프로세스 소유·강제 종료 뒤 커밋 WAL 복구·미지원 버전 보존·네트워크 경로·읽기 전용·JSON을 검사한다. 디스크 부족/IO 오류는 엔진 오류 주입으로 검증하며 실제 디스크를 채우지 않는다. Windows Python 3.12.14 / SQLite 3.53.1에서 검증했다. API 테스트는 DB 준비 뒤 health 및 호환 불가 DB에서 ready 미출력을 확인한다. Linux에서도 같은 테스트를 CI로 실행한다.
 
 [설정 파일·ETag(-67)](../SETTINGS_API.md)는 구현했다. 기능별 Repository/API(-69/-71/-81 등), job/AI 중단 상태 복구(-71), Electron 종료 제어(-87), DB 마이그레이션은 후속 범위다.
+
+
+## CSV 동결 작업 lease (-75)
+
+`Database.job_lease(job_id)`는 공통 writer 큐에서 획득을 직렬화하고 연결/쓰기 트랜잭션을 붙잡지 않는다. writer 연결의 TEMP 트리거는 lease가 있는 작업의 analysis_job/log_file/parsed_event/execution 추가·변경·삭제를 `DB_JOB_IN_USE`(409)로 거부한다. 다른 작업과 AI/feedback은 영향을 받지 않는다. main schema.sql·user_version·11개 테이블/97컬럼·인덱스는 유지하며 임시 트리거는 연결 종료 시 사라진다. 후속 -86 purge도 공통 writer를 사용한다.
+
+[미니맵·CSV API](../TIMELINE_EXPORT_API.md)는 lease 안에서 전송 전 행 한도를 검사하고 배치별 read snapshot을 닫은 뒤 네트워크로 보낸다. 중단·실패·종료·120초 만료 시 lease를 해제하며, CSV를 읽지 않는 수신자도 소유 타이머로 정리한다. 스트림 중 배치 사이 writer 커밋·checkpoint와 실제 삭제 거부/해제를 검증한다.

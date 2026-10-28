@@ -12,9 +12,11 @@ from api.event_models import EventRecord
 from api.event_repository import restore_event
 from api.execution_service import ExecutionService
 from api.job_repository import ACTIVE, job_row
-from api.settings_service import invalid
 from api.timeline_models import Timeline
 from api.timeline_repository import TimelineRepository, key, normalized
+from api.timeline_repository import normalize_filters
+from api.timeline_overview import TimelineOverviewService
+from api.timeline_export import TimelineExportService
 
 
 class TimelineService:
@@ -24,6 +26,8 @@ class TimelineService:
         self.budget = ExecutionService(database)
         self.key = secrets.token_bytes(32)
         self.ttl = 120
+        self.overviews = TimelineOverviewService(database)
+        self.exports = TimelineExportService(database)
 
     def cursor(self, binding, signature, position, direction):
         body = urlsafe_b64encode(json.dumps(dict(b=binding, s=signature, k=position, d=direction,
@@ -58,14 +62,7 @@ class TimelineService:
         if cursor and anchor:
             from api.errors import ApiError
             raise ApiError(400, 'INVALID_CURSOR', 'cursor와 anchor를 동시에 사용할 수 없습니다.')
-        filters = dict(filters)
-        for name in ('start', 'end'):
-            if filters[name] is not None:
-                if ts_micros(filters[name]) is None:
-                    invalid(name)
-                filters[name] = normalized(filters[name])
-        if filters['start'] and filters['end'] and filters['start'] >= filters['end']:
-            invalid('end')
+        filters = normalize_filters(filters)
         with self.budget.snapshot() as unit:
             job = job_row(unit, job_id)
             repository = TimelineRepository(unit, job_id, process_id, filters)
@@ -106,5 +103,7 @@ class TimelineService:
             return result
 
     def close(self):
+        self.exports.close()
+        self.overviews.close()
         self.key = secrets.token_bytes(32)
         self.budget.close()

@@ -1,8 +1,8 @@
 # 공정 타임라인 API
 
-> S15P31B107-74 · Python 3.14.10 · JSON 조회 구현. 미니맵·CSV는 -75 후속이다.
+> S15P31B107-74/-75 · Python 3.14.10 · JSON 및 [미니맵·CSV](TIMELINE_EXPORT_API.md) 구현.
 
-`GET /api/jobs/{job_id}/timeline?execution_id={process_id}`는 기존 세션·Host/Origin 검사와 Electron의 고정 `getTimeline` bridge를 사용한다. 화면 목업을 실제 API로 전환하거나 -72 복원 엔진/-84 통합 실행기를 구현한 것은 아니다.
+`GET /api/jobs/{job_id}/timeline?execution_id={process_id}`는 기존 세션·Host/Origin 검사와 Electron의 고정 `getTimeline` bridge를 사용한다. 결과/타임라인 화면 목업을 실제 API로 전환하거나 -72 복원 엔진/-84 통합 실행기를 구현한 것은 아니다.
 
 ## 범위와 근거
 
@@ -33,7 +33,7 @@
 
 HMAC 커서는 timed/untimed 구간과 정확한 위치, 경로/필터 binding, 동결 작업·공정 서명에 묶이며 120초간 유효하다. 변조·다른 조건/세션은 400 `INVALID_CURSOR`, 만료·대상 변경은 409 `CURSOR_STALE`이다. terminal 결과 동결은 기존 저장 계약을 따른다. 진행 중 첫 페이지는 `page.provisional=true`이고 양쪽 cursor를 주지 않는다. anchor도 현재 snapshot의 잠정 결과다.
 
-미선언·중복 쿼리, GET 본문은 422다. 현재 JSON만 구현됐으므로 CSV 등 지원하지 않는 Accept는 406 `NOT_ACCEPTABLE`이다. 계약의 CSV 응답은 `x-csv-implementation=planned`이며 -75에서 제공한다.
+미선언·중복 쿼리, GET 본문은 422다. 지원하지 않는 Accept는 406 `NOT_ACCEPTABLE`이다. -75에서 [미니맵·CSV](TIMELINE_EXPORT_API.md)를 구현했다. CSV는 terminal만 허용하고 cursor/anchor/limit 없이 같은 필터의 전체를 제한 스트림한다. 이 문서의 페이지/1MiB 규칙은 JSON 조회 기준이며 CSV 수명·행 한도는 -75 문서를 따른다.
 
 ## 부하 제한과 검증
 

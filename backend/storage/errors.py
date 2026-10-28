@@ -20,6 +20,7 @@ ERRORS = {
     'DB_INVALID_JSON': (422, '저장된 JSON 또는 저장할 JSON 형식이 올바르지 않습니다.', False),
     'DB_QUERY_ERROR': (500, '결과 DB 작업을 처리할 수 없습니다.', False),
     'DB_QUERY_TIMEOUT': (503, '결과 조회 제한 시간을 초과했습니다.', True),
+    'DB_JOB_IN_USE': (409, 'CSV 내보내기 중인 작업의 근거는 변경하거나 삭제할 수 없습니다.', True),
 }
 
 
@@ -39,6 +40,8 @@ def translate_error(error: Exception) -> StorageError:
             return StorageError('DB_ACCESS_DENIED')
         return StorageError('DB_IO_ERROR')
     primary = getattr(error, 'sqlite_errorcode', 0) & 0xff
+    if primary == sqlite3.SQLITE_CONSTRAINT and str(error) == 'sherlog_export_in_use':
+        return StorageError('DB_JOB_IN_USE')
     code = {
         sqlite3.SQLITE_BUSY: 'DB_BUSY', sqlite3.SQLITE_LOCKED: 'DB_BUSY',
         sqlite3.SQLITE_READONLY: 'DB_READ_ONLY', sqlite3.SQLITE_FULL: 'DB_DISK_FULL',

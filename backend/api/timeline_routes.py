@@ -9,7 +9,8 @@ from api.execution_models import LocalTime
 from api.models import ErrorResponse
 from api.runtime import get_runtime
 from api.settings_service import invalid
-from api.timeline_models import Timeline
+from api.timeline_models import Timeline, TimelineOverview
+from api.timeline_export import CsvResponse
 from api.timeline_service import TimelineService
 from parsing.models import EventType, Level
 
@@ -19,8 +20,10 @@ FIELDS = {'execution_id', 'log_type', 'submodule', 'level', 'event_type', 'start
 
 
 async def timeline_input(request: Request):
+    overview = request.scope['route'].operation_id == 'getTimelineOverview'
+    allowed = FIELDS - {'limit','cursor','anchor_event_id'} if overview else FIELDS
     for name in request.query_params:
-        if name not in FIELDS or len(request.query_params.getlist(name)) != 1:
+        if name not in allowed or len(request.query_params.getlist(name)) != 1:
             invalid('query')
         if name == 'limit' and re.fullmatch('[0-9]+', request.query_params[name]) is None:
             invalid(name)
@@ -29,8 +32,9 @@ async def timeline_input(request: Request):
     async for chunk in request.stream():
         if chunk:
             invalid('body')
-    # CSV is -75. Never return JSON disguised as a successful CSV export.
-    accepted = False
+    choices = {'application/json':(-1,-1.0)}
+    if not overview:
+        choices['text/csv'] = (-1,-1.0)
     for item in request.headers.get('accept', '*/*').lower().split(','):
         media, *options = item.strip().split(';')
         quality = 1.0
@@ -40,9 +44,18 @@ async def timeline_input(request: Request):
                     quality = float(option.strip()[2:])
         except ValueError:
             quality = 0
-        accepted |= media.strip() in ('application/json', 'application/*', '*/*') and 0 < quality <= 1
-    if not accepted:
-        raise ApiError(406, 'NOT_ACCEPTABLE', '현재 타임라인은 application/json을 지원합니다. CSV는 후속 작업입니다.')
+        if not 0<=quality<=1:
+            quality = 0
+        for candidate in choices:
+            specificity = 2 if media.strip()==candidate else 1 if media.strip()==candidate.split('/')[0]+'/*' else 0 if media.strip()=='*/*' else -1
+            if specificity>=0 and (specificity,quality)>choices[candidate]:
+                choices[candidate] = (specificity,quality)
+    media = max(choices,key=lambda candidate:choices[candidate][1])
+    if choices[media][1]<=0:
+        raise ApiError(406, 'NOT_ACCEPTABLE', '요청한 응답 형식을 지원하지 않습니다.')
+    request.state.timeline_format = media
+    if media=='text/csv' and any(name in request.query_params for name in ('limit','cursor','anchor_event_id')):
+        invalid('query')
 
 
 def service(request: Request) -> TimelineService:
@@ -56,8 +69,9 @@ OptionalId = Annotated[str | None, Query(min_length=1)]
 
 
 @router.get('/{job_id}/timeline', operation_id='getTimeline', response_model=Timeline,
-    dependencies=[Depends(timeline_input)], responses={code: {'model': ErrorResponse} for code in (400, 401, 403, 404, 406, 409, 422, 500, 503)})
-def get_timeline(job_id: Annotated[str, Path(min_length=1)], response: Response,
+    dependencies=[Depends(timeline_input)], responses={**{code: {'model': ErrorResponse} for code in (400, 401, 403, 404, 406, 409, 413, 422, 500, 503)},
+        200:{'content':{'text/csv':{'schema':{'type':'string'}}}}})
+def get_timeline(job_id: Annotated[str, Path(min_length=1)], response: Response, request: Request,
     timeline: Annotated[TimelineService, Depends(service)], execution_id: Annotated[NonEmpty, Query()],
     log_type: str | None = None, submodule: str | None = None, level: Level | None = None,
     event_type: EventType | None = None, start: Annotated[LocalTime | None, Query()] = None,
@@ -67,4 +81,18 @@ def get_timeline(job_id: Annotated[str, Path(min_length=1)], response: Response,
     response.headers['Cache-Control'] = 'no-store'
     filters = dict(log_type=log_type, submodule=submodule, level=level.value if level else None,
         event_type=event_type.value if event_type else None, start=start, end=end, near_errors=near_errors)
+    if request.state.timeline_format=='text/csv':
+        return CsvResponse(timeline.exports.prepare(job_id,execution_id,filters))
     return timeline.page(job_id, execution_id, filters, limit, cursor, anchor_event_id)
+
+
+@router.get('/{job_id}/timeline/overview',operation_id='getTimelineOverview',response_model=TimelineOverview,
+    dependencies=[Depends(timeline_input)],responses={code:{'model':ErrorResponse} for code in (401,403,404,406,422,500,503)})
+def get_timeline_overview(job_id:Annotated[str,Path(min_length=1)],response:Response,
+    timeline:Annotated[TimelineService,Depends(service)],execution_id:Annotated[NonEmpty,Query()],
+    log_type:str|None=None,submodule:str|None=None,level:Level|None=None,event_type:EventType|None=None,
+    start:Annotated[LocalTime|None,Query()]=None,end:Annotated[LocalTime|None,Query()]=None,near_errors:bool=False):
+    response.headers['Cache-Control']='no-store'
+    filters=dict(log_type=log_type,submodule=submodule,level=level.value if level else None,
+        event_type=event_type.value if event_type else None,start=start,end=end,near_errors=near_errors)
+    return timeline.overviews.overview(job_id,execution_id,filters)

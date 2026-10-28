@@ -7,6 +7,7 @@ import json
 from analysis.ordering import ts_micros
 from api.errors import ApiError
 from api.execution_repository import invalid_evidence
+from api.settings_service import invalid
 
 TIME_KEY = "substr(e.ts,1,19)||'.'||substr(substr(e.ts,21)||'000000',1,6)"
 ERROR = "(e.level='ERROR' OR e.event_type='error')"
@@ -15,6 +16,18 @@ LIGHT = 'e.event_id,e.ts,e.file_id,e.byte_offset,e.level,e.event_type,e.submodul
 
 def normalized(value):
     return datetime.fromisoformat(value).isoformat(timespec='microseconds')
+
+
+def normalize_filters(filters):
+    result = dict(filters)
+    for name in ('start', 'end'):
+        if result[name] is not None:
+            if ts_micros(result[name]) is None:
+                invalid(name)
+            result[name] = normalized(result[name])
+    if result['start'] and result['end'] and result['start'] >= result['end']:
+        invalid('end')
+    return result
 
 
 def key(row):
@@ -38,6 +51,7 @@ def near_seed(row):
 
 
 class TimelineRepository:
+    batch_size = 128
     def __init__(self, unit, job_id, process_id, filters):
         self.unit, self.filters = unit, filters
         process = unit.fetchone('SELECT * FROM execution WHERE job_id=? AND execution_id=?', (job_id, process_id))
@@ -50,6 +64,8 @@ class TimelineRepository:
         if not isinstance(refs, list) or any(not isinstance(ref, str) or not ref for ref in refs):
             invalid_evidence()
         self.params = dict(job=job_id, process=process_id, shared=json.dumps(refs), **filters)
+        self.params.update(coarse_start=filters['start'][:19] if filters['start'] else None,
+                           coarse_end=second_after(filters['end']) if filters['end'] else None)
         self.cte = '''WITH RECURSIVE scope(execution_id,start_event_id,end_event_id) AS (
             SELECT execution_id,start_event_id,end_event_id FROM execution WHERE job_id=:job AND execution_id=:process
             UNION ALL
@@ -81,8 +97,10 @@ class TimelineRepository:
                     terms.append(column + '=:' + name)
             if self.filters['start'] is not None:
                 terms.append(f'({TIME_KEY})>=:start')
+                terms.append('e.ts>=:coarse_start')
             if self.filters['end'] is not None:
                 terms.append(f'({TIME_KEY})<:end')
+                terms.append('e.ts<:coarse_end')
         if error_only:
             terms.append(ERROR)
         return ' AND '.join(terms)
@@ -122,9 +140,9 @@ class TimelineRepository:
                     tail = '' if position is None else f' AND (e.file_id,e.byte_offset,e.event_id){op if first else compare}(:file,:offset,:event)'
                     values = dict(zip(('file', 'offset', 'event'), position or ('', 0, '')))
                     rows = self.query('SELECT ' + LIGHT + self.source + ' WHERE ' + where
-                        + ' AND e.ts IS NULL' + tail + f' ORDER BY e.file_id {order},e.byte_offset {order},e.event_id {order} LIMIT 128', **values)
+                        + ' AND e.ts IS NULL' + tail + f' ORDER BY e.file_id {order},e.byte_offset {order},e.event_id {order} LIMIT {self.batch_size}', **values)
                     yield from rows
-                    if len(rows) < 128:
+                    if len(rows) < self.batch_size:
                         break
                     position, first = key(rows[-1])[2:], False
                 continue
@@ -148,10 +166,10 @@ class TimelineRepository:
                 values = dict(zip(('time', 'file', 'offset', 'event'), position or ('', '', 0, '')))
                 rows = self.query('SELECT ' + LIGHT + self.source + ' WHERE ' + where
                     + ' AND e.ts>=:bucket AND e.ts<:bucket_end' + tail
-                    + f' ORDER BY ({TIME_KEY}) {order},e.file_id {order},e.byte_offset {order},e.event_id {order} LIMIT 128',
+                    + f' ORDER BY ({TIME_KEY}) {order},e.file_id {order},e.byte_offset {order},e.event_id {order} LIMIT {self.batch_size}',
                     bucket=bucket, bucket_end=end, **values)
                 yield from rows
-                if len(rows) == 128:
+                if len(rows) == self.batch_size:
                     position, first = key(rows[-1])[1:], False
                     coarse = bucket if forward else end
                 else:
