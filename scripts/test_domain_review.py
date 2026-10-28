@@ -15,7 +15,7 @@ class DomainReviewTests(unittest.TestCase):
         self.packet = json.loads(review.PACKET.read_text(encoding="utf-8"))
 
     def test_all_literal_expected_answers(self):
-        self.assertEqual(review.verify(self.packet), 98)
+        self.assertEqual(review.verify(self.packet), 99)
 
     def test_false_approval_and_runtime_activation_are_rejected(self):
         for key, value in [("status", "approved_by_team"), ("peer_reviewers", ["invented-reviewer"]),
