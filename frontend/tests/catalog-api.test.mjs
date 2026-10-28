@@ -1,0 +1,48 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createBackendCatalogAdapter } from '../src/renderer/src/log-selection/backendAdapter.ts'
+import { SelectionModel } from '../src/renderer/src/log-selection/model.ts'
+const ok=(data,etag=null)=>({ok:true,status:200,data,etag})
+const setting=()=>({modules:[{pm:'PM1',root:{path_template:'C:\\logs\\{날짜}'}},{pm:'PM2',root:{path_template:'D:\\missing\\{날짜}'}}],default_pm:'PM1'})
+const page=(items,next=null,previous=null)=>({items,page:{next_cursor:next,previous_cursor:previous,provisional:false}})
+const file=(name='a.log')=>({source_root:'PM1',source_file:name,date:'20261015',size:12,mtime:100,log_type:null,is_process_file:false})
+function fixture(){let tag='"1"';const calls=[];const api={getConnectionStatus:async()=>({state:'ready'}),getSettings:async()=>ok(setting(),tag),checkModule:async({query})=>ok({pm:query.pm,state:query.pm==='PM1'?'available':'missing'}),listLogDates:async input=>{calls.push(input);return ok(page([{date:'20261015',analyzed:true}]))},listCatalogFiles:async input=>{calls.push(input);return ok({...page([file()],'next'),total_files:101})}};return {api,calls,change(){tag='"2"'},adapter(){return createBackendCatalogAdapter(api,()=>new Date(2026,9,28))}}}
+test('registration loads canonical saved PMs/access/default and uses current month without fake paths',async()=>{
+ const f=fixture(),a=f.adapter(),result=await a.loadRegistered(new AbortController().signal)
+ assert.equal(result.initialMonth,'2026-10');assert.equal(result.defaultModuleId,'PM1');assert.equal(result.modules[0].pathTemplate,'C:\\logs\\{날짜}');assert.equal(result.modules[1].access,'missing');assert.equal(a.source,'backend')
+ await assert.rejects(a.registerPath('C:\\new',new AbortController().signal),/분석 설정/)
+})
+test('calendar follows all snapshot pages and validates real month, duplicates and cursor cycles',async()=>{
+ const f=fixture();f.api.listLogDates=async({query})=>ok(query.cursor?page([{date:'20261016',analyzed:false}]):page([{date:'20261015',analyzed:true}],'second'))
+ const a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal);assert.deepEqual((await a.getMonth('PM1','2026-10',signal)).map(day=>day.date),['20261015','20261016'])
+ f.api.listLogDates=async()=>ok(page([{date:'20261115',analyzed:false}]))
+ await assert.rejects(a.getMonth('PM1','2026-10',signal),/다른 날짜/)
+ f.api.listLogDates=async()=>ok(page([],'repeat'));await assert.rejects(a.getMonth('PM1','2026-10',signal),/반복/)
+})
+test('file metadata preserves total/page distinction, does not request profile or fabricate timestamps/recipes',async()=>{
+ const f=fixture(),a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal);const result=await a.getSummary('PM1','20261015',signal)
+ assert.equal(result.file_count,101);assert.equal(result.files.length,1);assert.equal(result.nextCursor,'next');assert.equal(result.first_ts,null);assert.equal(result.last_ts,null);assert.deepEqual(result.recipes,[]);assert.equal(f.calls[0].query.profile_version,undefined)
+ await a.getSummary('PM1','20261015',signal,'next');assert.equal(f.calls[1].query.cursor,'next');assert.equal(f.calls[1].query.limit,100)
+})
+test('stale cursors and permissions are errors, never zero-file successes; explicit first page retry recovers',async()=>{
+ const f=fixture(),a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal)
+ const good=f.api.listCatalogFiles;f.api.listCatalogFiles=async()=>({ok:false,status:409,error:{code:'CURSOR_STALE'}})
+ await assert.rejects(a.getSummary('PM1','20261015',signal,'old'),/처음부터/)
+ f.api.listCatalogFiles=good;assert.equal((await a.getSummary('PM1','20261015',signal)).file_count,101)
+ f.api.listLogDates=async()=>({ok:false,status:403,error:{code:'ROOT_ACCESS_DENIED'}});await assert.rejects(a.getMonth('PM1','2026-10',signal),/권한/)
+})
+test('changed settings reject list queries until a fresh registration; failed/aborted startup never falls back',async()=>{
+ const f=fixture(),a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal);f.change();await assert.rejects(a.getSummary('PM1','20261015',signal),/설정이 변경/);await a.loadRegistered(signal);assert.equal((await a.getSummary('PM1','20261015',signal)).file_count,101)
+ f.api.getConnectionStatus=async()=>({state:'failed'});await assert.rejects(a.loadRegistered(signal),/백엔드/)
+ const abort=new AbortController();abort.abort();await assert.rejects(a.loadRegistered(abort.signal),{name:'AbortError'})
+})
+test('real selection model returns backend-only metadata and clears stale page replies on module/date changes',async()=>{
+ const f=fixture(),a=f.adapter(),model=new SelectionModel(a);await model.loadRegistered();await model.chooseDate('20261015');const selection=model.selection()
+ assert.equal(selection.dataSource,'backend');assert.equal(selection.pathSource,'settings-api');assert.equal(selection.resolvedPath,'C:\\logs\\20261015');selection.summary.files[0].source_file='mutated';assert.equal(model.selection().summary.files[0].source_file,'a.log')
+ let finish;f.api.listCatalogFiles=()=>new Promise(resolve=>finish=resolve);const pending=model.loadSummary('next');await new Promise(resolve=>setTimeout(resolve,0));await model.changeMonth(1);finish(ok({...page([file()]),total_files:1}));await pending
+ assert.equal(model.snapshot().summary,null);assert.equal(model.snapshot().date,'');assert.equal(model.selection(),null);model.dispose()
+})
+test('wrong dates, duplicate file refs and invalid sizes fail validation',async()=>{
+ const f=fixture(),a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal)
+ for(const files of [[{...file(),date:'20261016'}],[file(),file()],[{...file(),size:-1}]]){f.api.listCatalogFiles=async()=>ok({...page(files),total_files:files.length});await assert.rejects(a.getSummary('PM1','20261015',signal),/응답/)}
+})

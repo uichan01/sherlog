@@ -81,7 +81,7 @@ async function flow(page,label,app){
    else{const row=page.locator('.settings-main tbody tr').first();await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await expect(row.getByRole('alert')).toContainText('실패');await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await expect(row).toContainText('이 PC')}
    passed.push(`browser: injected ${scenario} and retry`)
   }
-  app=await electron.launch({args:[root,`--user-data-dir=${mkdtempSync(join(tmpdir(),'sherlog-settings-'))}`],env});page=await app.firstWindow();await page.setViewportSize({width:1440,height:1000});await flow(page,'built',app)
+  // Desktop now uses the real backend; it is covered by settings-api-smoke.cjs.
   writeFileSync(resolve(output,'settings-smoke.json'),JSON.stringify({timestamp:new Date().toISOString(),passed},null,2));console.log(passed.map(s=>'PASS '+s).join('\n'))
  }finally{await browser?.close();await app?.close();web.kill();harness.kill()}
 })().catch(error=>{console.error(error);process.exitCode=1})
