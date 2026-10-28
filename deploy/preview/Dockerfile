@@ -6,6 +6,7 @@ WORKDIR /repo/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY docs/design/ /repo/docs/design/
+COPY docs/api/ /repo/docs/api/
 COPY frontend/ ./
 RUN npm run build:web
 # 미리보기에 올라간 버전 확인용: https://<미리보기>/version.txt
