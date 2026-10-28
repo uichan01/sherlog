@@ -509,9 +509,9 @@
           "incident_id": "incident-demo-1",
           "execution_id": "exec-demo-1",
           "candidate_type": "structure",
-          "title": "공정 종료 미확인",
+          "title": "structure: [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ3@261006182241/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B01 DUMMYLOT002 5 mode.",
           "start_ts": "2026-10-06T18:22:41.159",
-          "end_ts": null,
+          "end_ts": "2026-10-06T18:22:41.159",
           "metrics": {
             "rule_id": "range_cut",
             "rules_version": "rules-demo-v1"
@@ -2413,6 +2413,44 @@
         ],
         "provisional": true
       }
+    },
+    {
+      "name": "사건 목록: 미분류 후보와 부분 관측",
+      "operation_id": "listIncidents",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "items": [
+          {
+            "job_id": "job-demo-1",
+            "incident_id": "incident-demo-1",
+            "execution_id": "exec-demo-1",
+            "candidate_type": "structure",
+            "title": "structure: [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ3@261006182241/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B01 DUMMYLOT002 5 mode.",
+            "start_ts": "2026-10-06T18:22:41.159",
+            "end_ts": "2026-10-06T18:22:41.159",
+            "classification": null,
+            "classification_analysis_id": null
+          }
+        ],
+        "page": {
+          "next_cursor": null,
+          "previous_cursor": null,
+          "provisional": false
+        },
+        "coverage": [
+          {
+            "source_root": "Module1",
+            "state": "partial",
+            "stats": {
+              "ok": 1,
+              "partial": 1,
+              "unparsed": 0
+            },
+            "issues": []
+          }
+        ]
+      }
     }
   ],
   "invalid": [
@@ -3902,6 +3940,34 @@
         "untimed_count": 0,
         "provisional": false
       }
+    },
+    {
+      "name": "사건 목록: 관측 품질 누락 거부",
+      "operation_id": "listIncidents",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "items": [
+          {
+            "job_id": "job-demo-1",
+            "incident_id": "incident-demo-1",
+            "execution_id": "exec-demo-1",
+            "candidate_type": "structure",
+            "title": "structure: [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ3@261006182241/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B01 DUMMYLOT002 5 mode.",
+            "start_ts": "2026-10-06T18:22:41.159",
+            "end_ts": "2026-10-06T18:22:41.159",
+            "classification": null,
+            "classification_analysis_id": null
+          }
+        ],
+        "page": {
+          "next_cursor": null,
+          "previous_cursor": null,
+          "provisional": false
+        }
+      },
+      "kind": "schema",
+      "schema": "IncidentSummaryPage"
     }
   ]
 }

@@ -3843,7 +3843,7 @@
       "get": {
         "operationId": "listIncidents",
         "summary": "탐지 후보 목록",
-        "description": "AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최종 분류를 정상으로 해석하지 않음. latest completed 검증 성공 selection 응답만 최종 분류에 사용.",
+        "description": "AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최종 분류를 정상으로 해석하지 않음. latest completed 검증 성공 selection 응답만 최종 분류에 사용. 관측 품질 coverage를 함께 반환한다. 근거 최초 시각·incident_id 순서, 시각 없는 후보는 마지막. 분류/후보 변경 시 cursor는 409로 만료한다.",
         "tags": [
           "jobs"
         ],
@@ -4008,10 +4008,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "조회 시간·건수·크기 예산 초과 또는 준비 중",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + BE 2",
         "x-screens": [
           "SC-07",
@@ -4114,10 +4124,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "조회 시간·건수·크기 예산 초과 또는 준비 중",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + BE 2",
         "x-screens": [
           "SC-07",
@@ -8462,11 +8482,9 @@
         ]
       },
       "Evidence": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "role": {
-            "type": "string",
             "enum": [
               "trigger",
               "related",
@@ -8474,7 +8492,8 @@
               "boundary",
               "comparison"
             ],
-            "description": ""
+            "title": "Role",
+            "type": "string"
           },
           "record": {
             "$ref": "#/components/schemas/EventRecord"
@@ -8483,7 +8502,9 @@
         "required": [
           "role",
           "record"
-        ]
+        ],
+        "title": "Evidence",
+        "type": "object"
       },
       "FeedbackRequest": {
         "type": "object",
@@ -8599,81 +8620,80 @@
         ]
       },
       "Feedback": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "action": {
-            "type": "string",
             "enum": [
               "confirmed",
               "irrelevant",
               "note",
               "classification_override"
             ],
-            "description": ""
+            "title": "Action",
+            "type": "string"
           },
           "note": {
             "anyOf": [
               {
-                "type": "string",
-                "description": ""
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Note"
           },
           "analysis_id": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-                "minLength": 1
+                "minLength": 1,
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Analysis Id"
           },
           "before": {
             "anyOf": [
               {
-                "type": "string",
                 "enum": [
                   "core_error",
                   "anomaly",
                   "related_alarm",
                   "reference_alarm"
                 ],
-                "description": "API 제안 코드: 핵심 오류 / 특이사항 / 관련 알람 / 참고 알람. AI와 BE 합의 대상."
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Before"
           },
           "after": {
             "anyOf": [
               {
-                "type": "string",
                 "enum": [
                   "core_error",
                   "anomaly",
                   "related_alarm",
                   "reference_alarm"
                 ],
-                "description": "API 제안 코드: 핵심 오류 / 특이사항 / 관련 알람 / 참고 알람. AI와 BE 합의 대상."
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "After"
           },
           "created_at": {
-            "type": "string",
-            "description": "앱 기록 시각. UTC ISO 8601 Z.",
             "format": "date-time",
-            "pattern": "Z$"
+            "pattern": "Z$",
+            "title": "Created At",
+            "type": "string"
           }
         },
         "required": [
@@ -8683,36 +8703,36 @@
           "before",
           "after",
           "created_at"
-        ]
+        ],
+        "title": "Feedback",
+        "type": "object"
       },
       "Incident": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "job_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Job Id",
+            "type": "string"
           },
           "incident_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Incident Id",
+            "type": "string"
           },
           "execution_id": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-                "minLength": 1
+                "minLength": 1,
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Execution Id"
           },
           "candidate_type": {
-            "type": "string",
             "enum": [
               "alarm",
               "error",
@@ -8720,76 +8740,77 @@
               "duration",
               "parameter"
             ],
-            "description": ""
+            "title": "Candidate Type",
+            "type": "string"
           },
           "title": {
-            "type": "string",
-            "description": "후보 유형과 trigger의 message에서 파생."
+            "title": "Title",
+            "type": "string"
           },
           "start_ts": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
-                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Start Ts"
           },
           "end_ts": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
-                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
-          },
-          "metrics": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "코드 탐지 근거. 코드의 4분류를 새로 생성·저장하지 않음."
+            ],
+            "title": "End Ts"
           },
           "classification": {
             "anyOf": [
               {
-                "type": "string",
                 "enum": [
                   "core_error",
                   "anomaly",
                   "related_alarm",
                   "reference_alarm"
                 ],
-                "description": "API 제안 코드: 핵심 오류 / 특이사항 / 관련 알람 / 참고 알람. AI와 BE 합의 대상."
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Classification"
           },
           "classification_analysis_id": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-                "minLength": 1
+                "minLength": 1,
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Classification Analysis Id"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "title": "Metrics",
+            "type": "object"
           },
           "feedback": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/Feedback"
             },
-            "description": ""
+            "title": "Feedback",
+            "type": "array"
           }
         },
         "required": [
@@ -8800,45 +8821,48 @@
           "title",
           "start_ts",
           "end_ts",
-          "metrics",
           "classification",
           "classification_analysis_id",
+          "metrics",
           "feedback"
-        ]
+        ],
+        "title": "Incident",
+        "type": "object"
       },
       "IncidentDetail": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "incident": {
             "$ref": "#/components/schemas/Incident"
           },
           "evidence": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/Evidence"
             },
-            "description": "",
-            "minItems": 1
+            "minItems": 1,
+            "title": "Evidence",
+            "type": "array"
           },
           "latest_analysis_id": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-                "minLength": 1
+                "minLength": 1,
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Latest Analysis Id"
           }
         },
         "required": [
           "incident",
           "evidence",
           "latest_analysis_id"
-        ]
+        ],
+        "title": "IncidentDetail",
+        "type": "object"
       },
       "AnalysisCreate": {
         "type": "object",
@@ -10816,33 +10840,31 @@
         "description": "기준 목록. 항목 통계/학습 원문 참조는 상세 조회."
       },
       "IncidentSummary": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "job_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Job Id",
+            "type": "string"
           },
           "incident_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Incident Id",
+            "type": "string"
           },
           "execution_id": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-                "minLength": 1
+                "minLength": 1,
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Execution Id"
           },
           "candidate_type": {
-            "type": "string",
             "enum": [
               "alarm",
               "error",
@@ -10850,64 +10872,65 @@
               "duration",
               "parameter"
             ],
-            "description": ""
+            "title": "Candidate Type",
+            "type": "string"
           },
           "title": {
-            "type": "string",
-            "description": "후보 유형과 trigger의 message에서 파생."
+            "title": "Title",
+            "type": "string"
           },
           "start_ts": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
-                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Start Ts"
           },
           "end_ts": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
-                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "End Ts"
           },
           "classification": {
             "anyOf": [
               {
-                "type": "string",
                 "enum": [
                   "core_error",
                   "anomaly",
                   "related_alarm",
                   "reference_alarm"
                 ],
-                "description": "API 제안 코드: 핵심 오류 / 특이사항 / 관련 알람 / 참고 알람. AI와 BE 합의 대상."
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Classification"
           },
           "classification_analysis_id": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-                "minLength": 1
+                "minLength": 1,
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Classification Analysis Id"
           }
         },
         "required": [
@@ -10921,7 +10944,8 @@
           "classification",
           "classification_analysis_id"
         ],
-        "description": "후보 목록. 상세 코드 근거와 피드백 이력은 선택한 후보에서만 조회."
+        "title": "IncidentSummary",
+        "type": "object"
       },
       "AnalysisSummary": {
         "type": "object",
@@ -11101,24 +11125,33 @@
         "description": ""
       },
       "IncidentSummaryPage": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "items": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/IncidentSummary"
-            }
+            },
+            "title": "Items",
+            "type": "array"
           },
           "page": {
             "$ref": "#/components/schemas/PageInfo"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/Coverage"
+            },
+            "title": "Coverage",
+            "type": "array"
           }
         },
         "required": [
           "items",
-          "page"
+          "page",
+          "coverage"
         ],
-        "description": ""
+        "title": "IncidentSummaryPage",
+        "type": "object"
       },
       "AnalysisSummaryPage": {
         "type": "object",

@@ -9,7 +9,7 @@ import { operationChannel } from '../src/shared/backend.ts'
 test('only implemented operations and declared input fields can reach HTTP', () => {
   assert.equal(validate({not:{type:'null'}},null),false)
   assert.equal(validate({type:'array',uniqueItems:true},[{a:1,b:2},{b:2,a:1}]),false)
-  assert.equal(operationIds.length,25)
+  assert.equal(operationIds.length,27)
   for (const [operation, input] of [
     ['getHealth',{url:'http://outside'}],['getHealth',{headers:{'X-Sherlog-Session':'forged'}}],
     ['getSource',{path:{job_id:'j1'},query:{event_id:'e',before:16}}],
@@ -21,6 +21,11 @@ test('only implemented operations and declared input fields can reach HTTP', () 
   const source=prepareOperation('getSource',{path:{job_id:'job ?/'},query:{event_id:'Module1/dir:name/log:9',before:0,after:15}})
   assert.equal(source.path,'/api/jobs/job%20%3F%2F/source?event_id=Module1%2Fdir%3Aname%2Flog%3A9&before=0&after=15')
   assert.equal(source.method,'GET')
+  const incidents=prepareOperation('listIncidents',{path:{job_id:'j1'},query:{candidate_type:'error',classification:'anomaly',limit:2}})
+  assert.equal(incidents.path,'/api/jobs/j1/incidents?candidate_type=error&classification=anomaly&limit=2')
+  assert.throws(()=>prepareOperation('listIncidents',{path:{job_id:'j1'},query:{classification:'normal'}}))
+  const incident=prepareOperation('getIncident',{path:{job_id:'j1',incident_id:'incident ?/'}})
+  assert.equal(incident.path,'/api/jobs/j1/incidents/incident%20%3F%2F')
 })
 
 test('shared contract request examples survive bridge validation, without changing DATA fields', () => {

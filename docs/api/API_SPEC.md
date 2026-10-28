@@ -261,3 +261,7 @@ result_directory는 DB를 열기 전 기동 JSON에서 처음 지정한다. PUT 
 ## 미니맵·CSV 구현 (-75)
 
 2026-10-28 getTimelineOverview와 getTimeline의 text/csv 응답을 구현했다. [미니맵·CSV API](../TIMELINE_EXPORT_API.md)의 동일 집합·bin/coverage/provisional·캐시 및 terminal·전송 전 100001키 검사·작업 lease·짧은 배치/중단 규칙을 따른다. -74 기록의 CSV 406은 당시 상태이며 현재는 CSV cursor/anchor/limit 입력 422, 진행 중 409, 10만 행 초과 413이다. FE 파일 저장 IPC와 실제 -72/-84 연동은 후속이다.
+
+## 사건 조회 구현 (-78)
+
+2026-10-28 listIncidents/getIncident를 구현하고 고정 Electron bridge를 27개 연산으로 확장했다. [사건 조회 API](../INCIDENTS_API.md)의 분류 출처·기존 feedback·동일 작업 근거·coverage·변경 감지 커서와 조회 예산을 따른다. 검증 성공 여부는 저장된 schema/citations=passed를 읽으며, 실제 AI 호출·응답 검증(-79/-85), 후보 생성(-77)과 통합 실행(-84)은 별도다.

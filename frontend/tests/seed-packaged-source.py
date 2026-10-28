@@ -33,6 +33,10 @@ def seed(unit):
                     VALUES (?,'synthetic-process','process',1,'range_cut')''', (data['job'],))
     unit.execute("UPDATE parsed_event SET execution_id='synthetic-process' WHERE job_id=? AND event_id=?",
                  (data['job'], events[0].event_id))
+    unit.execute('''INSERT INTO incident(job_id,incident_id,execution_id,candidate_type,metrics_json)
+                    VALUES (?,'synthetic-incident','synthetic-process','structure','{"fixture":true}')''', (data['job'],))
+    unit.execute('INSERT INTO incident_evidence VALUES (?,?,?,?)',
+                 (data['job'], 'synthetic-incident', events[0].event_id, 'boundary'))
 
 
 with Database(DatabaseSettings(Path(data['results']))) as database:

@@ -66,6 +66,14 @@ test('real Python: settings/ETag, catalog, approved profile, job cancellation an
       assert.equal(overview.bins.reduce((sum,bin)=>sum+bin.events,0),1)
       assert.equal(overview.provisional,false)
       assert.equal(overview.coverage.find(item=>item.source_root==='Module1').state,'unavailable')
+      const incidents=(await invoke('listIncidents',{path:{job_id:first.job_id},query:{execution_id:'synthetic-process'}})).data
+      assert.equal(incidents.items[0].incident_id,'synthetic-incident')
+      assert.equal(incidents.items[0].classification,null)
+      assert.equal(incidents.coverage.find(item=>item.source_root==='Module1').state,'unavailable')
+      const incident=(await invoke('getIncident',{path:{job_id:first.job_id,incident_id:'synthetic-incident'}})).data
+      assert.equal(incident.incident.metrics.fixture,true)
+      assert.equal(incident.evidence[0].record.event.event_id,event.event_id)
+      assert.equal(incident.latest_analysis_id,null)
       // CSV stays a native streaming HTTP API; never expose a generic URL/header
       // method or materialize a CSV in the renderer's JSON-only bridge.
       const csv=await new Promise((resolve,reject)=>{
