@@ -10,14 +10,17 @@ BE 작업으로 구현 범위·완료/대기 상태·의존성·다음 작업 �
 
 코드나 문서를 변경하기 전에는 `docs/BRANCH_STRATEGY.md`도 읽고 브랜치 역할과 Merge Request 흐름을 확인한다.
 
-Jira 이슈 생성·수정이나 Jira 연동 작업을 할 때는 `docs/JIRA_CONVENTION.md`를 읽고 프로젝트·담당 파트·완료 조건을 확인한다. 문서에 적힌 자동화 계획을 실제 적용된 설정으로 간주하지 않으며, 요청 범위와 실제 Jira 설정을 확인한 뒤 작업한다.
+Jira 이슈 생성·수정이나 Jira 연동 작업을 할 때는 `docs/JIRA_CONVENTION.md`를 읽고 프로젝트·담당 파트·완료 조건을 확인한다. 자동화의 실제 등록·검증 상태는 `docs/JIRA_AUTOMATION.md`로 확인하고, 자동화 결과는 Jira를 다시 조회해 검증한다.
+
+Jira 이슈·브랜치·커밋·MR 작업은 `sherlog-jira-gitlab` 스킬(`.agents/skills/`, Claude Code는 `.claude/skills/`)의 절차를 따른다. 연결 방법과 오류 안내는 [에이전트 스킬 사용 가이드](docs/AGENT_SKILL_GUIDE.md)에 있다.
 
 ## 브랜치 작업 원칙
 
 - `main`은 배포 브랜치, `dev`는 통합 개발 브랜치로 사용한다.
-- 일반 작업은 최신 `origin/dev`에서 `feat/<topic>` 브랜치를 생성해 진행한다.
+- 일반 작업은 Jira Task·Bug를 확보한 뒤 최신 `origin/dev`에서 `feat/<ISSUE-KEY>-<topic>` 브랜치를 생성해 진행한다. 이전에 만든 브랜치·커밋 이름은 고치지 않는다.
 - `main`과 `dev`에는 직접 기능을 구현하거나 커밋하지 않는다.
 - `feat/*` Merge Request의 Target은 항상 `dev`로 설정한다.
+- Draft MR은 병합할 수 없다. 리뷰 준비가 끝나면 Draft를 해제한다.
 - `feat/*` 브랜치는 `dev` 병합 완료를 확인한 직후 원격과 로컬에서 모두 삭제한다.
 - `dev`에서 `main`으로의 병합은 사용자가 배포를 명시적으로 요청한 경우에만 진행한다.
 - 상세 명령과 예외 절차는 `docs/BRANCH_STRATEGY.md`를 따른다.
