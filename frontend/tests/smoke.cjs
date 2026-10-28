@@ -405,7 +405,7 @@ async function progressFlow(page, label) {
   const scenario = page.getByLabel('다음 실행 시나리오 · 화면 테스트 전용', { exact: true })
   await scenario.selectOption('success'); await page.getByRole('button', { name: '목업 다시 실행', exact: true }).click()
   await expect(result).toBeEnabled({ timeout: 15000 }); await result.click()
-  await expect(page.getByRole('region', { name: '결과 화면 전달값', exact: true })).toContainText('결과 본문은 후속 화면')
+  await expect(page.getByRole('region', { name: '결과 화면 전달값', exact: true })).toContainText('합성 웨이퍼 결과')
   await expect(main.locator('.progress-stage').last()).toContainText('건너뜀')
   await scenario.selectOption('partial'); await page.getByRole('button', { name: '목업 다시 실행', exact: true }).click()
   await expect(page.getByRole('region', { name: '결과 화면 전달값', exact: true })).toHaveCount(0)
