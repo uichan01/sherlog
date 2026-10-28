@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from catalog_worker import contained, identity
+from api.catalog_worker import contained, identity
 
 
 def probe(files):

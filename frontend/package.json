@@ -15,23 +15,27 @@
     "build": "npm run typecheck && electron-vite build",
     "build:web": "npm run typecheck && vite build --config vite.web.config.ts",
     "start": "electron-vite preview",
-    "package:win": "npm run build && electron-builder --win --dir",
+    "package:win": "npm run build && electron-builder --win nsis --x64 --publish never",
+    "package:win:dir": "npm run build && electron-builder --win --dir --x64 --publish never",
+    "backend:check": "node scripts/check-backend-bundle.cjs",
     "test:smoke": "node tests/smoke.cjs",
     "test:results": "node tests/results-smoke.cjs",
     "test:home": "node tests/home-smoke.cjs",
     "test:settings": "node tests/settings-smoke.cjs",
     "test:model": "node --experimental-strip-types --test tests/log-selection.test.mjs tests/parsing-profile.test.mjs tests/baseline-selection.test.mjs tests/profile-review.test.mjs tests/baseline-create.test.mjs tests/analysis-confirmation.test.mjs tests/analysis-progress.test.mjs tests/home.test.mjs tests/analysis-settings.test.mjs tests/results.test.mjs",
     "test:packaged": "node tests/smoke.cjs --packaged",
+    "test:packaged:backend": "node tests/packaged-backend.cjs",
     "licenses:report": "node scripts/licenses.cjs",
     "api:generate": "node scripts/generate-api.cjs",
     "api:check": "node scripts/generate-api.cjs --check",
-    "test:bridge:unit": "node --experimental-strip-types --test tests/backend-protocol.test.mjs tests/backend-controller.test.mjs",
+    "test:bridge:unit": "node --experimental-strip-types --test tests/backend-protocol.test.mjs tests/backend-controller.test.mjs tests/backend-launch.test.mjs",
     "test:bridge": "node --experimental-strip-types --test tests/backend-integration.test.mjs",
     "test:bridge:electron": "node tests/backend-electron.cjs"
   },
   "build": {
     "appId": "com.sherlog.desktop",
     "productName": "SHERLOG",
+    "beforePack": "./scripts/check-backend-bundle.cjs",
     "directories": {
       "output": "release"
     },
@@ -43,8 +47,21 @@
       "THIRD_PARTY_LICENSES.md",
       "package.json"
     ],
+    "extraResources": [
+      { "from": "../.build/windows/backend", "to": "backend", "filter": ["**/*"] }
+    ],
     "win": {
-      "target": "dir"
+      "target": [ { "target": "nsis", "arch": ["x64"] } ],
+      "signExecutable": false,
+      "artifactName": "SHERLOG-${version}-win-x64-setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "runAfterFinish": false,
+      "deleteAppDataOnUninstall": false
     }
   },
   "dependencies": {

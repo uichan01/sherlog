@@ -1,0 +1,145 @@
+# Windows 패키징 — embeddable Python
+
+> 2026-10-28 · S15P31B107-88 · BE 1 이어진 · B방식 구현, 통합 분석·목표 PC 검증 별도
+
+## 결정과 담당 범위
+
+2026-10-28 사용자 결정으로 PyInstaller 검토안 대신 공식 Windows embeddable Python과 Windows wheel을 앱에 동봉한다. 최종 사용자는 Python·Node·pip를 설치하지 않는다. 설치 후 의존성을 다운로드하지 않는다. Electron main은 `resources/backend/python/python.exe -B -X utf8 -m api`를 실행한다.
+
+- **-88 / 이어진:** Python·의존성·백엔드 코드·데이터 파일 번들, Electron 실행 경로, 공통 패키징 명령과 Windows 동작 검증.
+- **-99 / 강현지:** EC2에서 Electron Windows 설치파일을 생성하는 PoC, CI 러너·파이프라인 연결과 본인 Windows 설치 확인. 이 변경은 해당 CI 작업을 새로 등록하거나 실행하지 않는다.
+- **-84:** 실제 DATA→BE 통합 분석 실행기. 현재 작업은 `queued/awaiting_executor`이며 패키지에서도 실제 분석 성공으로 표시하지 않는다.
+- **-89:** 실제 목표 설비 PC의 권한·공유 로그·대용량 분석/메모리/응답 검증.
+
+배포본 작성·검증과 공개 배포를 구분한다. `dev → main`, 태그 생성, Release 게시, 코드 서명은 별도 요청 후 진행한다. 로컬 설치파일은 서명되지 않은 PoC이며 `--publish never`로 게시를 차단한다.
+
+## 고정 입력과 버전 정책
+
+| 입력 | 기준 |
+| --- | --- |
+| Python | [python-runtime.json](../deploy/windows/python-runtime.json)의 Windows x64 ZIP·버전·SHA256 |
+| Python 의존성 | [Windows lock](../deploy/windows/requirements.lock): Windows 대상으로 해석한 전체 의존성·정확한 버전·허용 SHA256 |
+| 버전 제약 | [backend runtime lock](../backend/requirements.lock)의 모든 고정 버전과 일치해야 빌드 가능 |
+| Electron/Node 라이브러리 | [package-lock.json](../frontend/package-lock.json), `npm ci` |
+| 실행 데이터 | `backend/storage/schema.sql`, `parsing/profiles/`, `parsing/schemas/`, `parsing/dictionaries/` |
+
+PoC는 기존 Python 3.12 기준과 맞추기 위해 **3.12.10**을 사용한다. 이는 마지막 공식 3.12 Windows 바이너리이며 이후 3.12 보안 릴리스는 소스만 제공된다. 최신 보안 수정이 포함된 3.12 바이너리라는 뜻이 아니다. **운영 배포 전에는 공식 바이너리의 보안 업데이트를 받을 수 있는 Python 버전을 선택하고 Windows lock·CI/개발 기준·전체 회귀를 함께 갱신해야 한다.** 버전은 자동으로 최신화하지 않는다. [Python 3.12.10 릴리스](https://www.python.org/downloads/release/python-31210/) · [3.12 릴리스 일정](https://peps.python.org/pep-0693/).
+
+현재 Windows lock은 14개 런타임 패키지다. numpy는 현재 runtime requirements에 없으므로 추가하지 않는다. 새 패키지나 Python ABI/아키텍처가 추가되면 전체 Windows 의존성을 다시 해석하고 wheel/DLL 및 라이선스를 검증한다.
+
+## 백엔드 번들 생성
+
+호스트에 Python 3.12 이상과 pip가 필요하다. 이는 **빌드 도구**이며 배포본에는 pip나 개발 venv를 넣지 않는다. 아래 명령은 저장소 루트에서 실행한다.
+
+```powershell
+python -m venv .build/build-venv
+.build/build-venv/Scripts/python.exe scripts/build_windows_backend.py
+.build/build-venv/Scripts/python.exe scripts/build_windows_backend.py --verify
+```
+
+Linux 호스트에서는 동일한 Python 스크립트를 실행한다. Windows Python을 호스트에서 실행하거나 소스를 크로스 컴파일하지 않고, 이미 만들어진 ZIP과 wheel을 조립한다.
+
+```bash
+python3 -m venv .build/build-venv
+.build/build-venv/bin/python scripts/build_windows_backend.py
+.build/build-venv/bin/python scripts/build_windows_backend.py --verify
+```
+
+첫 생성은 공식 python.org ZIP과 PyPI wheel을 다운로드한다. ZIP SHA256 및 `pip --require-hashes --only-binary=:all:`을 검사하고, 플랫폼·Python 버전·구현·ABI를 명시한다. `--no-deps`는 의존성을 생략한다는 뜻이 아니라 **이미 Windows 대상으로 해석해 고정한 전체 lock만 설치**하기 위한 옵션이다. 의존성 버전을 빌드 시 새로 해석하지 않는다.
+
+`--offline`은 `.build/download-cache`의 ZIP/wheel만 사용한다. 캐시 누락·해시 불일치·backend lock과의 버전 차이는 실패다. 출력은 `.build` 아래 생성 전용 폴더로 제한하며, 기존 manifest가 없는 디렉터리는 덮어쓰지 않는다.
+
+```powershell
+.build/build-venv/Scripts/python.exe scripts/build_windows_backend.py --offline
+```
+
+Windows lock 갱신은 의존성을 변경할 때만 수행하고 결과를 리뷰한다. `uv`는 lock 갱신용 도구이며 일반 패키징 실행에는 필요 없다.
+
+```bash
+uv pip compile backend/requirements.txt --constraint backend/requirements.lock \
+  --python-platform x86_64-pc-windows-msvc --python-version 3.12.10 \
+  --only-binary :all: --generate-hashes --output-file deploy/windows/requirements.lock
+```
+
+## 배치 구조와 경로 격리
+
+```text
+resources/backend/
+  python/                     # python.exe, DLL, 표준 라이브러리 ZIP, LICENSE.txt
+    python312._pth            # python312.zip / . / Lib/site-packages / ../app
+    Lib/site-packages/        # Windows wheel·dist-info·원문 라이선스
+  app/api/                    # API·진입점·subprocess workers
+  app/parsing/                # DATA 모듈·프로파일·스키마·사전
+  app/storage/                # 저장 계층·schema.sql
+  manifest.json               # 입력·번들 파일·wheel의 SHA256과 버전
+  requirements.lock
+  python-runtime.json
+  THIRD_PARTY_LICENSES.md
+```
+
+`python312._pth`에 등록한 경로만 사용하고 `import site`를 활성화하지 않는다. 사용자 Python·레지스트리·PYTHONHOME/PYTHONPATH·사용자 site-packages를 가져오지 않는다. 설치본은 개발용 `SHERLOG_PYTHON_EXECUTABLE`도 무시한다. 상대 경로는 실행 작업 폴더가 아니라 동봉 인터프리터 위치를 기준으로 정한다. 직접 실행되는 worker의 import는 `api.*`로 명시한다.
+
+부모와 subprocess worker는 `-B`로 설치 폴더에 pyc를 생성하지 않으며 UTF-8 모드를 명시한다. multiprocessing spawn은 부모 플래그와 동봉 `sys.executable`을 사용한다. PyInstaller frozen worker 분기는 추가하지 않는다. -87의 private stdin/ready/health·Windows Job Object·중단 복구를 유지한다.
+
+쓰기 위치는 `app.getPath('userData')/results`다. 결과 DB·설정·소유 잠금·WAL/SHM은 설치 폴더와 분리한다. 제거 시 userData를 삭제하지 않는 NSIS 설정이며, 재설치 후 기존 DB가 미지원 버전이면 초기화하지 않고 거부한다. 백엔드 소스·프로파일과 설정에 API 키를 넣지 않는다.
+
+## Electron 실행 폴더와 설치파일
+
+먼저 백엔드 번들을 만든 뒤 frontend에서 실행한다. `beforePack`은 번들 누락·파일 추가/변조·현재 backend 소스/lock과의 차이를 검사한다. 새 Python 파일도 입력 목록을 비교해 재생성을 요구한다. backend는 app.asar 바깥 `extraResources`로 복사한다.
+
+```powershell
+cd frontend
+npm ci
+npm run backend:check
+npm run package:win:dir
+npm run package:win
+```
+
+- 실행 폴더: `frontend/release/win-unpacked/SHERLOG.exe`
+- 설치파일: `frontend/release/SHERLOG-0.1.0-win-x64-setup.exe` (버전은 package.json 기준)
+- 설치 방식: NSIS, 현재 사용자, 설치 경로 선택, 관리자 권한 상승 없음, 설치 후 자동 실행 없음, 제거 후 사용자 결과 유지.
+- Windows x64만 구성했다. ARM64/32비트는 다른 Python ZIP·wheel/앱 타깃과 별도 검증이 필요하다.
+- Electron/Chromium 라이선스와 frontend 고지를 유지하고 Python 원문 라이선스·각 dist-info 라이선스를 함께 배포한다. 생성한 고지 목록은 법적 검토를 대신하지 않는다.
+
+Linux에서 NSIS를 생성할 때는 Wine 등이 포함된 electron-builder 환경이 필요하다. Windows prebuilt가 없는 native Node 의존성을 추가하면 Linux 빌드가 막힐 수 있다. -99에서 실제 러너·컨테이너 버전/다이제스트와 검증 결과를 기록한다. [electron-builder 다중 플랫폼 빌드](https://www.electron.build/v26/docs/features/multi-platform-build/).
+
+## 검증과 완료 판단
+
+```powershell
+# 저장소 루트: 빌드 경계 검사 (다운로드/Windows 실행 없음, Linux CI에도 포함)
+python -m unittest discover -s scripts -p test_windows_backend.py
+cd frontend
+npm run test:bridge:unit
+# 동봉 Python → 실제 API, DATA spawn·승인, fixture 원문 조회·취소·복구
+$env:SHERLOG_BACKEND_BUNDLE = (Resolve-Path ../.build/windows/backend).Path
+$env:SHERLOG_TEST_TMP = (New-Item -ItemType Directory -Force ../.build/tests).FullName
+npm run test:bridge
+# 실제 Windows 패키지 → sandbox preload → main → 동봉 Python
+$env:SHERLOG_TEST_COPY_PACKAGE = '1'
+npm run test:packaged:backend
+```
+
+원문 조회용 저장 이벤트는 테스트가 DATA 파서로 만든 합성 이벤트를 종료된 테스트 DB에 심은 fixture다. -84 통합 실행기를 구현하거나 실제 분석 성공을 입증한 테스트가 아니다. `test:packaged:backend`는 앱 자식의 PATH에서 Python/Node를 제거하고 가짜 PYTHONHOME/PYTHONPATH와 개발 Python override를 넣어 격리를 검사한다. Python이 설치된 개발 PC에서 수행한 검사이므로 **Python/Node 미설치 새 Windows VM 검증과 동일하지 않다.**
+
+다음 항목은 실제 결과를 기록한 뒤에만 완료한다.
+
+- 새 Windows 10/11 사용자/VM에서 Python·Node 없이 네트워크를 끊고 설치→기동→종료.
+- 읽기 전용 설치 폴더·표준 사용자에서 DB/설정 쓰기 위치 확인.
+- 설치/업데이트/제거 후 결과 보존과 미지원 DB·권한·디스크 부족 안내.
+- -99의 실제 EC2 생성 설치파일을 Windows에서 실행.
+- -84 이후 핵심 더미 분석→원문 조회, -89 실제 목표 PC/공유 경로 검증.
+
+연결 실패 시 설치 폴더에 쓰기 권한을 추가하거나 시스템 Python을 설치하는 방식으로 우회하지 않는다. 우선 backend 리소스·manifest·런타임 DLL·사용자 결과 경로·백신 격리 기록을 확인한다. 손상된 앱 리소스는 검증된 설치본으로 교체하고 사용자 DB는 보존한다. DB 버전/구조 오류는 지원 버전·마이그레이션 절차를 확인하며 DB를 삭제해 숨기지 않는다. 민감한 원문·세션·키가 담긴 진단을 외부에 올리지 않는다.
+
+## 이번 구현의 실측
+
+Windows 개발 PC에서 공식 embeddable Python 3.12.10·SQLite 3.49.1·Electron 45.0.0으로 검증했다.
+
+- Python wheel 14개, backend 번들 587개 파일의 SHA256/소스 일치 검사와 오프라인 캐시 재조립 성공.
+- backend 전체 회귀 611개, bridge 단위/경로 14개, 빌드 경계 5개, API 계약 회귀 14개 통과. 기준 dev 0406bc3에서 화면 모델 83개·타입 검사·Electron 빌드 통과.
+- 동봉 Python 실제 API: 설정/ETag·카탈로그·DATA multiprocessing 검증/승인·합성 저장 이벤트의 원문 worker·작업 취소·강제 종료 복구·정상 종료 후 설정 보존 통과.
+- 실제 패키지: PATH/PYTHONHOME/PYTHONPATH 격리·한글/공백 설치 및 데이터 경로·카탈로그·DATA spawn·재시작·종료 후 DB 잠금 해제·재실행 후 설정 보존 통과.
+- NSIS 설치파일 생성(약 136MB) 및 기존 SHERLOG 설치가 없는 개발 PC의 workspace 전용 한글 경로에 실제 설치→위 패키지 검사→공식 uninstaller 제거 성공. 사용자 일반 설치·결과는 건드리지 않았다.
+- 작업 중 추가된 dev 2c7aea9의 웨이퍼 결과 화면을 반영한 뒤 모델 87개·타입 검사·Electron 빌드를 재검증했다. backend 코드가 바뀌지 않은 FE 변경이며 backend 전체 611개는 앞선 기준의 결과다.
+
+611개 backend 회귀의 환경은 기존 개발 Python 3.12.14이며, 동봉 3.12.10은 위 실제 API/worker/패키지 검사로 별도 검증했다. 새 Windows/EC2/읽기 전용 ACL/업데이트 후 결과 보존/실제 분석 실행은 위 후속 조건과 구분한다. 설치파일은 Git에 커밋하거나 외부에 게시하지 않는다. 최신 dev 반영 후 결과와 산출물 해시는 MR 검증 기록을 따른다.

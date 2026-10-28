@@ -21,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-결과는 앱 `userData/results`의 기존 SQLite·설정 저장 계층에 보존한다. 같은 결과 폴더는 기존 DB 소유 잠금으로 중복 사용을 거부한다. 앱을 다시 실행해도 결과를 초기화하지 않는다. 패키지 모드는 `resources/backend/sherlog-backend.exe`를 사용하도록 경로만 고정했으며 실행 파일 생성·리소스 배치·frozen worker 지원과 패키지 검증은 -88 후속 범위다. 현재 프론트 패키지만 만들어 Python 포함 배포가 완료됐다고 표시하지 않는다.
+결과는 앱 `userData/results`의 기존 SQLite·설정 저장 계층에 보존한다. 같은 결과 폴더는 기존 DB 소유 잠금으로 중복 사용을 거부한다. 앱을 다시 실행해도 결과를 초기화하지 않는다. -88에서 사용자 결정에 따라 패키지 모드를 `resources/backend/python/python.exe -B -X utf8 -m api`로 변경했다. 공식 embeddable Python·Windows wheel·백엔드 코드/필수 데이터를 app.asar 바깥에 동봉한다. 경로·빌드·검증·후속 조건은 [Windows 패키징](WINDOWS_PACKAGING.md)을 따른다. 실제 통합 분석(-84)과 새 Windows/목표 PC 검증 완료를 뜻하지 않는다.
 
 ## 타입과 FE 호출 계약
 
