@@ -247,3 +247,7 @@ result_directory는 DB를 열기 전 기동 JSON에서 처음 지정한다. PUT 
 2026-10-27 S15P31B107-25에서 health·공통 오류·세션 기반과 실제 자식 프로세스의 loopback HTTP를 검증했다. 당시 전체 backend 260개(HTTP·프로세스 29개 포함), 계약 회귀 7개가 통과했다. getHealth의 implemented 표시를 실제 라우트와 대조하고 나머지는 planned로 유지한다.
 
 2026-10-26 S15P31B107-65에서 최신 DATA의 unknown_files와 continued 관련 필드를 동기화했다. `python scripts/check_api_contract.py`로 OpenAPI 3.1 구조·40개 operationId·전체 내부 참조, DATA 모델 7개와 중첩 스키마, SQLite 작업/AI/pairing/purpose enum을 대조했다. 성공·DATA DTO 예시 38개·거부 예시 29개·본문 예시 2개와 중첩 DATA 모델 검증, 생성된 상세 목록·로컬 문서 링크를 확인했다. 예시의 날짜·직접 범위·중복 PM/학습 실행/항목·문장 인용 해소도 검사한다. `scripts/test_api_contract.py`의 회귀 테스트 6개는 스키마 변경 탐지, unknown_files의 보존·기본값·잘못된 타입, 접근 거부 응답을 검증하며 api-contract CI에도 실행한다. 실제 권한·DB 참조·파일 변경·AI 내용의 의미 검사는 후속 서비스와 통합 테스트가 필요하다. [개발 검토](DEVELOPMENT_REVIEW.md)에 실제 DDL을 이용한 합성 DB 실험과 남은 출시 조건을 기록했다. 사용자 DB·설비 로그·실제 HTTP 서버를 사용하지 않았다.
+
+## 실행 조회 구현(-73)
+
+[실행 조회·terminal 요약](../EXECUTIONS_API.md)은 listExecutions/getExecution/getJobSummary를 구현한다. JobSummary에 D04 wafer_tiles와 unlinked_execution_count를 추가했다. 코드 후보 수와 AI 최종 분류를 구분하며 실복원/분석(-72/-84) 및 화면 전환 완료를 뜻하지 않는다. 세부 JSON 참조·완전성·조회 예산·캐시 규칙은 연결 문서를 따른다.

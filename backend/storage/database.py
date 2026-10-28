@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 import stat
 import threading
+import time
 from typing import Callable, Literal, TypeVar
 
 from storage.codec import row_to_dict
@@ -48,12 +49,30 @@ class UnitOfWork:
         self._thread = threading.get_ident()
         self._active = True
         self._error = None
+        self._deadline = None
+
+    @contextmanager
+    def query_budget(self, seconds):
+        """A read snapshot can bound SQLite VM work and Python hydration together."""
+        self._check()
+        if self._deadline is not None:
+            raise StorageError('DB_OPERATION_NOT_ALLOWED')
+        self._deadline = time.monotonic() + seconds
+        self._connection.set_progress_handler(lambda: int(time.monotonic() >= self._deadline), 1000)
+        try:
+            yield
+            self._check()
+        finally:
+            self._connection.set_progress_handler(None, 0)
+            self._deadline = None
 
     def _check(self):
         if not self._active or threading.get_ident() != self._thread:
             raise StorageError('DB_OPERATION_NOT_ALLOWED')
         if self._error is not None:
             raise self._error
+        if self._deadline is not None and time.monotonic() >= self._deadline:
+            raise StorageError('DB_QUERY_TIMEOUT')
 
     def _run(self, sql, parameters, fetch=None, many=False, json_columns=None):
         self._check()
@@ -69,7 +88,9 @@ class UnitOfWork:
                 return None if row is None else row[0]
             return cursor.rowcount
         except sqlite3.Error as error:
-            self._error = translate_error(error)
+            self._error = (StorageError('DB_QUERY_TIMEOUT')
+                           if (getattr(error, 'sqlite_errorcode', 0) & 0xff) == sqlite3.SQLITE_INTERRUPT
+                           and self._deadline is not None else translate_error(error))
             raise self._error from None
         except StorageError as error:
             self._error = error

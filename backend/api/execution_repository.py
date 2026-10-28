@@ -1,0 +1,179 @@
+"""Bounded joins of stored evidence; never parse files or perform BE 2 pairing."""
+import json
+
+from analysis.ordering import elapsed_us
+from api.errors import ApiError
+from api.execution_models import Execution
+
+MAX_EVIDENCE = 10000
+MAX_DEPTH = 128
+
+
+def budget_exceeded():
+    raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '조회 범위가 한도를 초과했습니다. 필터를 좁혀 다시 조회하세요.', retryable=True)
+
+
+def invalid_evidence():
+    raise ApiError(500, 'EXECUTION_METADATA_INVALID', '저장된 실행 근거의 연결을 확인하세요.')
+
+
+def array(values):
+    return json.dumps(list(values), ensure_ascii=True)
+
+
+def ancestors(unit, job_id, ids):
+    ids = set(ids)
+    if not ids:
+        return {}
+    if len(ids) > MAX_EVIDENCE:
+        budget_exceeded()
+    rows = unit.fetchall('''WITH RECURSIVE lineage AS (
+        SELECT x.*, x.execution_id AS requested, 0 AS depth FROM execution x
+        WHERE job_id=? AND execution_id IN (SELECT value FROM json_each(?))
+        UNION ALL
+        SELECT p.*, c.requested, c.depth+1 FROM execution p JOIN lineage c
+        ON p.job_id=c.job_id AND p.execution_id=c.parent_execution_id WHERE c.depth < ?)
+        SELECT * FROM lineage ORDER BY depth LIMIT ?''', (job_id, array(ids), MAX_DEPTH, MAX_EVIDENCE * 2 + 1))
+    if len(rows) > MAX_EVIDENCE * 2:
+        budget_exceeded()
+    result = {}
+    for row in rows:
+        chain = result.setdefault(row['requested'], [])
+        if any(parent['execution_id'] == row['execution_id'] for parent in chain):
+            invalid_evidence()
+        chain.append(row)
+    for key, chain in result.items():
+        if chain[-1]['parent_execution_id'] is not None:
+            if chain[-1]['depth'] == MAX_DEPTH:
+                budget_exceeded()
+            invalid_evidence()
+    return result
+
+
+def nearest_process(chain):
+    return next((row for row in chain if row['execution_type'] == 'process'), None)
+
+
+class ExecutionResolver:
+    """Hydrate one bounded page in bulk, including nearest process metadata."""
+    def __init__(self, unit, job_id, rows):
+        self.unit, self.job_id = unit, job_id
+        self.chains = ancestors(unit, job_id, [row['execution_id'] for row in rows])
+        self.processes = {}
+        for chain in self.chains.values():
+            process = nearest_process(chain)
+            if process:
+                self.processes[process['execution_id']] = process
+        self.metrics = {row['execution_id']: json.loads(row['metrics_json']) for row in rows}
+        process_metrics = {key: json.loads(row['metrics_json']) for key, row in self.processes.items()}
+        self.refs = {}
+        event_ids = set()
+        for chain in self.chains.values():
+            for row in chain:
+                event_ids.update(value for value in (row['start_event_id'], row['end_event_id']) if value)
+        for key, metrics in process_metrics.items():
+            refs = metrics.get('metadata_refs', [])
+            if not isinstance(refs, list) or any(not isinstance(value, str) or not value for value in refs):
+                invalid_evidence()
+            self.refs[key] = set(refs)
+            event_ids.update(refs)
+        for metrics in self.metrics.values():
+            boundary = metrics.get('boundary_end_event_id')
+            if boundary is not None:
+                if not isinstance(boundary, str):
+                    invalid_evidence()
+                event_ids.add(boundary)
+        if len(event_ids) > MAX_EVIDENCE:
+            budget_exceeded()
+        self.events = {row['event_id']: row for row in unit.fetchall(
+            '''SELECT event_id,execution_id,ts,function,status,process_type,attrs_json
+               FROM parsed_event WHERE job_id=? AND event_id IN (SELECT value FROM json_each(?))''',
+            (job_id, array(event_ids)))}
+        if set(self.events) != event_ids:
+            invalid_evidence()
+        # Use the existing (job, execution, ts) index; no per-execution queries.
+        direct = unit.fetchall('''SELECT event_id,execution_id,ts,function,status,process_type,attrs_json
+            FROM parsed_event WHERE job_id=? AND execution_id IN (SELECT value FROM json_each(?))
+            AND (json_extract(attrs_json,'$.recipe') IS NOT NULL OR json_extract(attrs_json,'$.lot') IS NOT NULL
+                 OR json_extract(attrs_json,'$.wafer') IS NOT NULL OR json_extract(attrs_json,'$.slot') IS NOT NULL)
+            LIMIT ?''', (job_id, array(self.processes), MAX_EVIDENCE + 1))
+        if len(direct) > MAX_EVIDENCE:
+            budget_exceeded()
+        self.direct = {key: {} for key in self.processes}
+        for row in direct:
+            self.direct[row['execution_id']][row['event_id']] = row
+        foreign_owners = {self.events[ref]['execution_id'] for refs in self.refs.values() for ref in refs
+                          if self.events[ref]['execution_id'] is not None}
+        owners = ancestors(unit, job_id, foreign_owners)
+        for key, process in self.processes.items():
+            for ref in self.refs[key]:
+                owner = self.events[ref]['execution_id']
+                nearest = nearest_process(owners.get(owner, [])) if owner else None
+                if owner is not None and (nearest is None or nearest['execution_id'] != key):
+                    invalid_evidence()
+            for ref in [process['start_event_id'], process['end_event_id'], *self.refs[key]]:
+                if ref:
+                    self.direct[key][ref] = self.events[ref]
+        self.attributes = {key: self._attributes(values.values()) for key, values in self.direct.items()}
+
+    @staticmethod
+    def _attributes(events):
+        values = {key: {} for key in ('recipe', 'lot', 'wafer', 'slot')}
+        for event in events:
+            attrs = json.loads(event['attrs_json'])
+            for key, mapping in values.items():
+                value = attrs.get(key)
+                if value is None or value == '':
+                    continue
+                if not isinstance(value, str):
+                    invalid_evidence()
+                mapping.setdefault(value, set()).add(event['event_id'])
+        return {key: {'state': 'missing' if not mapping else 'confirmed' if len(mapping) == 1 else 'conflict',
+                      'value': next(iter(mapping)) if len(mapping) == 1 else None,
+                      'candidates': [{'value': value, 'event_ids': sorted(refs)} for value, refs in sorted(mapping.items())]}
+                for key, mapping in values.items()}
+
+    def restore(self, row):
+        chain = self.chains.get(row['execution_id'])
+        if not chain:
+            invalid_evidence()
+        start = self.events.get(row['start_event_id'])
+        end = self.events.get(row['end_event_id'])
+        boundaries = [event for event in (start, end) if event]
+        process = nearest_process(chain)
+        process_boundaries = ([self.events.get(process['start_event_id']), self.events.get(process['end_event_id'])]
+                              if process else boundaries)
+        types = {event['process_type'] for event in process_boundaries if event and event['process_type']}
+        process_type = next(iter(types)) if len(types) == 1 else None
+        kind = row['execution_type']
+        if kind == 'process':
+            name = process_type
+        else:
+            key = {'step': 'step_name', 'subfunction': 'subfunction'}.get(kind)
+            names = {json.loads(event['attrs_json']).get(key) if key else event['function'] for event in boundaries}
+            names.discard(None); names.discard('')
+            name = next(iter(names)) if len(names) == 1 else None
+        method, reason, value = 'unavailable', row['pairing_status'], None
+        if row['pairing_status'] == 'paired' and start and end:
+            micros, reason = elapsed_us(start['ts'], end['ts'])
+            if micros is not None:
+                value, method = micros / 1000, 'run_end'
+        elif row['pairing_status'] == 'boundary_only' and start and end is None:
+            ref = self.metrics[row['execution_id']].get('boundary_end_event_id')
+            # A recovery boundary must be the actual end of an ancestor.
+            if ref and any(parent['end_event_id'] == ref for parent in chain[1:]):
+                micros, reason = elapsed_us(start['ts'], self.events[ref]['ts'])
+                if micros is not None:
+                    value, method, reason = micros / 1000, 'boundary_only', 'ancestor_end_boundary'
+            else:
+                reason = 'unverified_boundary'
+        attrs = self.attributes[process['execution_id']] if process else self._attributes([])
+        fields = {key: row[key] for key in (
+            'job_id', 'execution_id', 'parent_execution_id', 'execution_type', 'ordinal', 'step_no',
+            'wafer_run_id', 'start_event_id', 'end_event_id', 'pairing_status', 'baseline_id')}
+        fields['wafer_run_id'] = process['wafer_run_id'] if process else None
+        return Execution(**fields,
+            name=name, process_type=process_type, start_ts=start['ts'] if start else None,
+            end_ts=end['ts'] if end else None, end_status=end['status'] if end else None,
+            attributes=attrs, duration={'value_ms': value, 'method': method, 'reason': reason},
+            metrics=self.metrics[row['execution_id']])

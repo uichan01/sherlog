@@ -124,6 +124,14 @@ def check_runtime_routes(doc):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime job schema drift: ' + name
     for name in ('EventRecord','EventLink','EventDetail','SourceLine','SourceExcerpt'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime evidence schema drift: ' + name
+    for name in ('AttributeCandidate','AttributeValue','ExecutionAttributes','Duration','Execution','ExecutionPage',
+                 'Issue','JobConfig','Job','ParseTotals','Coverage','AlarmBin','WaferTiles','JobSummary'):
+        assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime execution schema drift: ' + name
+    for path in ('/jobs/{job_id}/executions', '/jobs/{job_id}/executions/{execution_id}', '/jobs/{job_id}/summary'):
+        actual = runtime['paths']['/api'+path]['get']
+        expected = doc['paths'][path]['get']
+        assert actual['responses']['200']['content']['application/json']['schema'] == expected['responses']['200']['content']['application/json']['schema']
+        assert {p['name'] for p in actual['parameters']} == {p['name'] for p in expected['parameters']}
     for path in ('/jobs/{job_id}/event', '/jobs/{job_id}/source'):
         actual = runtime['paths']['/api'+path]['get']
         expected = doc['paths'][path]['get']

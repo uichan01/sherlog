@@ -24,8 +24,8 @@ class JobContext:
     async def put_file(self, file):
         await self.service.repository.put_file(self.job_id,JobFile.model_validate(file))
 
-    async def catalog_complete(self, *, start=None, end=None):
-        await self.service.repository.catalog_complete(self.job_id,start,end)
+    async def catalog_complete(self, *, start=None, end=None, unknown_files=()):
+        await self.service.repository.catalog_complete(self.job_id,start,end,unknown_files=unknown_files)
 
     async def write_batch(self, callback):
         return await self.service.repository.batch(self.job_id,lambda unit,row:callback(unit,self.job_id))

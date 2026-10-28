@@ -1,0 +1,56 @@
+# 실행 조회와 작업 요약 API
+
+> S15P31B107-73 · Python 3.14.10 · 저장 결과 조회부. 실제 BE 2 복원(-72)/통합 실행(-84)과 구분한다.
+
+## 경로
+
+| operationId | 경로 | 반환 |
+| --- | --- | --- |
+| listExecutions | GET /api/jobs/{job_id}/executions | ExecutionPage |
+| getExecution | GET /api/jobs/{job_id}/executions/{execution_id} | Execution |
+| getJobSummary | GET /api/jobs/{job_id}/summary | JobSummary |
+
+기존 세션·Host/Origin·공통 오류 검사를 적용한다. GET 본문·중복/미선언 쿼리는 422, 다른 작업/없는 실행은 404다. 세 API를 기존 타입 고정 Electron bridge에도 노출한다. 화면 목업의 실제 API 전환은 포함하지 않는다.
+
+## 실행 목록·상세
+
+목록은 기본 process, limit=100(1~500), `(ordinal, execution_id)` 순이다. parent_execution_id·wafer_run_id·recipe·process_type·pairing_status로 필터링한다. 부모 필터로 자식을 조회하고 무제한 children JSON을 반환하지 않는다. recipe는 confirmed 값만 필터에 사용하므로 conflict의 후보 중 하나를 임의로 선택하지 않는다.
+
+진행 중에는 첫 페이지의 PageInfo.provisional=true와 커서 없는 결과만 제공한다. terminal 페이지는 세션 HMAC으로 서명한 양방향 키셋 커서다. 커서는 경로·job·필터·limit·동결 작업 서명에 묶이며 120초간 유효하다. 변조/다른 조건은 400 INVALID_CURSOR, 만료/작업 변경은 409 CURSOR_STALE이다. 상세의 잠정성은 해당 작업의 JobProgress 상태와 함께 판단한다.
+
+실행의 start/end/name/속성은 저장 이벤트에서 읽는다. 소수 초 원형을 보존하고 -18의 정수 마이크로초 차이를 ms로 반환한다. 누락·관측 잘림·역전은 null과 이유이며, boundary_only도 실제 end_event_id/end_ts/end_status를 만들지 않는다. 자식의 속성·process_type·wafer_run_id는 같은 작업의 가장 가까운 process 근거에서 조회한다. 원문 속성이나 wafer 값을 다른 PROC/POST에서 복사하지 않는다.
+
+공정의 경계와 직접 귀속된 메타데이터를 묶고, 서로 다른 값은 conflict로 반환한다. Step/Function/Subfunction의 이름은 그 실행의 실제 경계에서 읽는다. 모든 자손의 속성을 무조건 합치지 않는다.
+
+## BE 2 저장 연동 기준
+
+기존 DDL 11개 테이블·97개 컬럼은 유지한다. 다음 JSON 키는 조회부의 기대 형식이며, 아직 미구현인 -72/-84의 실제 연동 완료나 담당자 승인으로 간주하지 않는다.
+
+| execution.metrics_json 키 | 조회 규칙 |
+| --- | --- |
+| metadata_refs | 같은 job의 event_id 문자열 배열. 공정 밖 공유 줄 또는 실제 자손에 귀속된 근거만 허용한다. 다른 공정/없는 근거는 500 EXECUTION_METADATA_INVALID. 원문 값은 복사하지 않는다. |
+| boundary_end_event_id | boundary_only일 때 실제 조상의 end_event_id와 같아야 시간 계산에 사용한다. 없거나 검증할 수 없으면 unavailable/unverified_boundary다. |
+| expected_process_types | BE 2가 프로파일로 확인한 해당 wafer 묶음의 필수 공정 구성. PROC는 정확히 하나이며 POST가 여러 개 필요하면 배열에 그 횟수만큼 기록한다. 묶음 구성원 간 결정이 같고 실제 구성과 일치해야 한다. 파싱 map의 가능한 타입만 보고 필수 구성을 추정하지 않는다. |
+
+## terminal 요약과 D04 타일
+
+queued/parsing/analyzing 요약은 집계 전에 409 JOB_NOT_TERMINAL이다. 완료·실패·취소 작업은 실제 저장된 부분 결과도 조회할 수 있다.
+
+- Job.config는 당시 공개 설정 snapshot이다. 내부 _lifecycle 값은 공개 config로 내보내지 않는다.
+- DaySummary.file_count는 그 작업의 log_file 수이며 카탈로그 전체 수와 다르다. first_ts/last_ts는 실제 process_run/process_end의 원래 시각, recipes는 검증된 공정 문맥에서 관측한 후보 값이다. 충돌 레시피를 자동 기준으로 적용하지 않는다.
+- 미분류 파일은 실행기의 `JobContext.catalog_complete(unknown_files=[상대 source_file, ...])`로 확정한 목록을 보존한다. 파일/이벤트를 재파싱하지 않는다.
+- Coverage는 selected root별 observed/partial/no_files/unavailable/out_of_scope를 구분한다. 통계가 없으면 null, 실제 측정 0은 0이다. 파일 처리 미완료는 별도 경고를 남긴다.
+- alarm_histogram은 실제 관측한 alarm_act의 1분 반열린 구간이다. 자정을 날짜 연산으로 처리하며 시각 미상 이벤트나 미관측 구간을 임의의 분/0건으로 채우지 않는다.
+- execution_count는 전체 실행 행 수(계층 포함), incident_count는 코드 후보 수다. AI 핵심 오류 수로 대체하지 않는다.
+- wafer_tiles는 확인된 wafer_run_id를 배타적으로 센 total/interrupted/attention/clear/unknown이다. 우선순위는 실제 Process End ABORTED → 판단 불가 → 후보 주의 → 특이사항 없음이다. Function만 ABORTED인 것을 웨이퍼 중단으로 바꾸지 않는다. 미연결 process는 unlinked_execution_count로 분리한다.
+- 식별 충돌, 누락 공정, 불완전 관측/파싱, 미확인 필수 구성, process_index 또는 미완료 분석이면 clear를 확정하지 않는다. 실제 중단 근거는 이런 공백과 함께 보존한다.
+
+코드 요약은 terminal 이후 동결된다. AI 응답·feedback은 코드 개수·타일을 변경하지 않으며 이 DTO에 AI 최신 분류를 섞어 캐시하지 않는다. 후속 AI/사용자 판단은 해당 상세 API에서 별도로 조회한다. summary를 1초 폴링에 사용하지 않는다.
+
+## 조회 예산과 검증
+
+SQL VM과 Python 복원에 요청당 2초, 응답당 1MiB, 목록 후보 스캔 5,000개, 메타데이터/공정 집계 10,000개, 부모 깊이 128을 상한으로 둔다. 초과 시 일부 합계를 완전한 결과로 반환하지 않고 503 QUERY_BUDGET_EXCEEDED다. 파일 본문은 읽지 않으며 페이지를 bulk join해 N+1을 피한다.
+
+캐시는 작업당 응답 한도 이내, 전체 8MiB·16작업 LRU다. 캐시 hit도 작업 존재/상태를 확인하므로 삭제된 작업을 반환하지 않는다. 원문·실행 전체를 지속 캐시하지 않는다. API 수명 종료 시 캐시와 커서 키를 정리한다.
+
+`backend/tests/test_executions_api.py`는 실제 HTTP/SQLite에 합성 근거를 저장해 시간 정밀도·누락/충돌·부모/공유 근거·양방향 커서·작업 격리·D04·관측 품질·캐시·실제 SQLite 쿼리 중단/복구를 검증한다. 이 fixture는 -72의 복원 엔진이나 -84의 실제 분석 성공을 대신하지 않는다.

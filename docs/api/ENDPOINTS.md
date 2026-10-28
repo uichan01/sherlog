@@ -315,7 +315,7 @@ DATA stats 이름 유지. read_offset/line_count는 보존값이고 재개 커�
 
 `GET /api/jobs/{job_id}/executions`
 
-구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a, SC-05 · 요구사항: FR-09, FR-10, FR-14
+구현: implemented · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a, SC-05 · 요구사항: FR-09, FR-10, FR-14
 
 wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 추정 생성하지 않음. 자식은 parent_execution_id 필터. 기본 process만 반환.
 
@@ -331,13 +331,13 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
 | query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
 
-성공: `200` ExecutionPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`.
+성공: `200` ExecutionPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`, `503`.
 
 ## `getExecution` — 실행 상세
 
 `GET /api/jobs/{job_id}/executions/{execution_id}`
 
-구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07 · 요구사항: FR-09, FR-10
+구현: implemented · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07 · 요구사항: FR-09, FR-10
 
 원문 속성과 시간은 조인/계산. children 전체를 무제한 중첩하지 않고 목록 API에서 조회. 원문 누락과 충돌은 attributes.state로 구분.
 
@@ -346,7 +346,7 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 | path | `execution_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
 | path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
 
-성공: `200` Execution. 오류: `401`, `403`, `422`, `500`, `404`.
+성공: `200` Execution. 오류: `401`, `403`, `422`, `500`, `404`, `503`.
 
 ## `getTimeline` — 공정 하나의 통합 타임라인
 
@@ -631,7 +631,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 `GET /api/jobs/{job_id}/summary`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-00, SC-01, SC-04, SC-05, SC-08 · 요구사항: FR-02, FR-10, FR-11, FR-19, FR-20
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-00, SC-01, SC-04, SC-05, SC-08 · 요구사항: FR-02, FR-10, FR-11, FR-19, FR-20
 
 terminal 작업의 파일 품질·레시피·실행/사건 수·1분 알람 집계. 진행 중이면 409. 화면 진입 때 조회하고 1초 폴링에 사용하지 않는다. 동결된 코드 결과 집계는 작업별 제한된 메모리 캐시로 재사용 가능. AI/피드백 후속 기록과 분리한다.
 
@@ -1021,7 +1021,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `policy` | Policy | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `observation_start` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `observation_end` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `allow_alarm_unavailable` | boolean | 예 | 요청 시 명시적으로 선택한 값. |
+| `allow_alarm_unavailable` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `ParseTotals`
 
@@ -1044,16 +1044,16 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `profile_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+| `target_date` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `status` | string | 예 |  값: queued, parsing, analyzing, completed, failed, cancelled |
 | `stage` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `progress` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `config` | JobConfig | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `issues` | Issue[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `created_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
+| `created_at` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `started_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `finished_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
@@ -1061,9 +1061,9 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `start` | string | 예 | 로그 현지 시각 원형. 시간대·Z를 붙이지 않음. |
-| `end` | string | 예 | 로그 현지 시각 원형. 시간대·Z를 붙이지 않음. |
-| `count` | integer | 예 | 실제 alarm_act 이벤트 수. 사건 수 아님. |
+| `start` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `end` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `JobSummary`
 
@@ -1072,10 +1072,12 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `job` | Job | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `day` | DaySummary | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `coverage` | Coverage[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `execution_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `incident_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `alarm_histogram` | AlarmBin[] | 예 | 1분 구간. 미관측은 빈 값과 coverage로 구별. |
-| `results_available` | boolean | 예 | 완료 full 결과 또는 일부 실패 후 저장 결과가 있는지. |
+| `execution_count` | integer | 예 | 전체 execution 행 수(계층 포함). 처리 웨이퍼 수는 wafer_tiles.total. |
+| `incident_count` | integer | 예 | 저장된 코드 사건 후보 수. AI 핵심 오류 수가 아니며 후속 AI/feedback은 코드 요약을 바꾸지 않는다. |
+| `alarm_histogram` | AlarmBin[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `results_available` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `wafer_tiles` | WaferTiles | 예 | 확인된 wafer_run_id의 D04 배타 집계. 필요한 공정 구성/완전 관측/식별 증거가 없으면 unknown. |
+| `unlinked_execution_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `JobFile`
 
@@ -1099,7 +1101,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `state` | string | 예 |  값: confirmed, missing, conflict |
 | `value` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `candidates` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `candidates` | AttributeCandidate[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `Duration`
 
@@ -1113,8 +1115,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `execution_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `execution_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `parent_execution_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `execution_type` | string | 예 |  값: process, step, function, subfunction |
 | `ordinal` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1129,9 +1131,9 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `start_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `end_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `end_status` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `attributes` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `attributes` | ExecutionAttributes | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `duration` | Duration | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `metrics` | object | 예 | metrics_json 판단·경계·metadata_refs. 파생 원문 속성 저장 금지. |
+| `metrics` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `EventRecord`
 
@@ -1634,3 +1636,29 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `log_type` | string | 예 |  값: sequence, submodule, alarm |
+
+### `AttributeCandidate`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `value` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ExecutionAttributes`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `recipe` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `lot` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `wafer` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `slot` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `WaferTiles`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `total` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `interrupted` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `attention` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `clear` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unknown` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |

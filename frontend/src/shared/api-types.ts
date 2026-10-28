@@ -45,11 +45,11 @@ export type ApiParseTotals = { "ok": number; "partial": number; "unparsed": numb
 export type ApiCoverage = { "source_root": string; "state": "observed" | "partial" | "no_files" | "unavailable" | "out_of_scope"; "stats": ApiParseTotals | null; "issues": Array<ApiIssue> }
 export type ApiJob = { "job_id": string; "profile_version": string; "pm": string; "target_date": string; "status": "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "stage": string | null; "progress": number; "config": ApiJobConfig; "issues": Array<ApiIssue>; "created_at": string; "started_at": string | null; "finished_at": string | null }
 export type ApiAlarmBin = { "start": string; "end": string; "count": number }
-export type ApiJobSummary = { "job": ApiJob; "day": ApiDaySummary; "coverage": Array<ApiCoverage>; "execution_count": number; "incident_count": number; "alarm_histogram": Array<ApiAlarmBin>; "results_available": boolean }
+export type ApiJobSummary = { "job": ApiJob; "day": ApiDaySummary; "coverage": Array<ApiCoverage>; "execution_count": number; "incident_count": number; "alarm_histogram": Array<ApiAlarmBin>; "results_available": boolean; "wafer_tiles": ApiWaferTiles; "unlinked_execution_count": number }
 export type ApiJobFile = { "file_id": string; "source_root": string; "source_file": string; "log_type": string | null; "size_bytes": number; "mtime": number; "read_offset": number; "line_count": number; "state": "pending" | "parsed" | "failed" | "cancelled"; "stats": ApiParseStats | null; "error": string | null }
-export type ApiAttributeValue = { "state": "confirmed" | "missing" | "conflict"; "value": string | null; "candidates": Array<{ "value": string; "event_ids": Array<string> }> }
+export type ApiAttributeValue = { "state": "confirmed" | "missing" | "conflict"; "value": string | null; "candidates": Array<ApiAttributeCandidate> }
 export type ApiDuration = { "value_ms": number | null; "method": "run_end" | "boundary_only" | "unavailable"; "reason": string | null }
-export type ApiExecution = { "job_id": string; "execution_id": string; "parent_execution_id": string | null; "execution_type": "process" | "step" | "function" | "subfunction"; "ordinal": number; "step_no": number | null; "wafer_run_id": string | null; "start_event_id": string | null; "end_event_id": string | null; "pairing_status": "paired" | "missing_end" | "orphan_end" | "duplicate_run" | "range_cut" | "boundary_only"; "baseline_id": string | null; "name": string | null; "process_type": "PROC" | "POST" | null; "start_ts": string | null; "end_ts": string | null; "end_status": string | null; "attributes": { "recipe": ApiAttributeValue; "lot": ApiAttributeValue; "wafer": ApiAttributeValue; "slot": ApiAttributeValue }; "duration": ApiDuration; "metrics": Record<string, unknown> }
+export type ApiExecution = { "job_id": string; "execution_id": string; "parent_execution_id": string | null; "execution_type": "process" | "step" | "function" | "subfunction"; "ordinal": number; "step_no": number | null; "wafer_run_id": string | null; "start_event_id": string | null; "end_event_id": string | null; "pairing_status": "paired" | "missing_end" | "orphan_end" | "duplicate_run" | "range_cut" | "boundary_only"; "baseline_id": string | null; "name": string | null; "process_type": "PROC" | "POST" | null; "start_ts": string | null; "end_ts": string | null; "end_status": string | null; "attributes": ApiExecutionAttributes; "duration": ApiDuration; "metrics": Record<string, unknown> }
 export type ApiEventRecord = { "job_id": string; "execution_id": string | null; "file_id": string; "event": ApiParsedEvent }
 export type ApiEventLink = { "from_event_id": string; "to_event_id": string; "link_type": "duplicate" | "call" | "alarm_lifecycle" | "context"; "certainty": "confirmed" | "inferred"; "reason": string }
 export type ApiEventDetail = { "record": ApiEventRecord; "links": Array<ApiEventLink> }
@@ -100,6 +100,9 @@ export type ApiAnalysisSummaryPage = { "items": Array<ApiAnalysisSummary>; "page
 export type ApiEvidenceRef = { "job_id": string; "event_id": string }
 export type ApiCitedText = { "text": string; "evidence_refs": Array<ApiEvidenceRef> }
 export type ApiSampleFile = { "source_root": string; "source_file": string; "log_type": "sequence" | "submodule" | "alarm" }
+export type ApiAttributeCandidate = { "value": string; "event_ids": Array<string> }
+export type ApiExecutionAttributes = { "recipe": ApiAttributeValue; "lot": ApiAttributeValue; "wafer": ApiAttributeValue; "slot": ApiAttributeValue }
+export type ApiWaferTiles = { "total": number; "interrupted": number; "attention": number; "clear": number; "unknown": number }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }
@@ -120,8 +123,11 @@ export interface BackendOperations {
   getJob: { input: { path: { "job_id": string } }; output: ApiJobProgress }
   cancelJob: { input: { path: { "job_id": string } }; output: ApiJobProgress }
   listJobFiles: { input: { path: { "job_id": string }; query?: { "limit"?: number; "cursor"?: string } }; output: ApiJobFilePage }
+  listExecutions: { input: { path: { "job_id": string }; query?: { "execution_type"?: "process" | "step" | "function" | "subfunction"; "parent_execution_id"?: string; "wafer_run_id"?: string; "recipe"?: string; "process_type"?: "PROC" | "POST"; "pairing_status"?: "paired" | "missing_end" | "orphan_end" | "duplicate_run" | "range_cut" | "boundary_only"; "limit"?: number; "cursor"?: string } }; output: ApiExecutionPage }
+  getExecution: { input: { path: { "execution_id": string; "job_id": string } }; output: ApiExecution }
   getEvent: { input: { path: { "job_id": string }; query: { "event_id": string } }; output: ApiEventDetail }
   getSource: { input: { path: { "job_id": string }; query: { "event_id": string; "before"?: number; "after"?: number } }; output: ApiSourceExcerpt }
+  getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","createJob","getJob","cancelJob","listJobFiles","getEvent","getSource"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","createJob","getJob","cancelJob","listJobFiles","listExecutions","getExecution","getEvent","getSource","getJobSummary"] as const

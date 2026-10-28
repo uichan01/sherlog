@@ -1,0 +1,158 @@
+"""Read-only execution and terminal summary transport contracts."""
+from typing import Annotated, Literal
+
+from pydantic import Field, model_validator
+
+from api.catalog_models import PageInfo
+from api.job_models import BaselineChoice, Mode, NonEmpty, Status, Utc, STATE_RULES
+from api.models import ApiModel
+from api.settings_models import Policy, RootConfig
+from parsing.models import DaySummary
+
+ExecutionType = Literal['process', 'step', 'function', 'subfunction']
+PairingStatus = Literal['paired', 'missing_end', 'orphan_end', 'duplicate_run', 'range_cut', 'boundary_only']
+LocalTime = Annotated[str, Field(pattern=r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?$')]
+
+
+class AttributeCandidate(ApiModel):
+    value: str
+    event_ids: list[NonEmpty] = Field(min_length=1)
+
+
+class AttributeValue(ApiModel):
+    state: Literal['confirmed', 'missing', 'conflict']
+    value: str | None
+    candidates: list[AttributeCandidate]
+
+
+class ExecutionAttributes(ApiModel):
+    recipe: AttributeValue
+    lot: AttributeValue
+    wafer: AttributeValue
+    slot: AttributeValue
+
+
+DURATION_RULES = [{'if': {'properties': {'method': {'const': 'unavailable'}}},
+                   'then': {'properties': {'value_ms': {'type': 'null'}, 'reason': {'type': 'string', 'minLength': 1}}},
+                   'else': {'properties': {'value_ms': {'type': 'number', 'minimum': 0}}}}]
+
+
+class Duration(ApiModel):
+    model_config = {**ApiModel.model_config, 'json_schema_extra': {'allOf': DURATION_RULES}}
+    value_ms: float | None = Field(ge=0, allow_inf_nan=False)
+    method: Literal['run_end', 'boundary_only', 'unavailable']
+    reason: str | None
+
+    @model_validator(mode='after')
+    def coherent(self):
+        if self.method == 'unavailable' and (self.value_ms is not None or not self.reason):
+            raise ValueError('Unavailable duration requires a reason and null value.')
+        if self.method != 'unavailable' and self.value_ms is None:
+            raise ValueError('Measured duration requires a value.')
+        return self
+
+
+class Execution(ApiModel):
+    job_id: NonEmpty
+    execution_id: NonEmpty
+    parent_execution_id: NonEmpty | None
+    execution_type: ExecutionType
+    ordinal: int = Field(ge=1)
+    step_no: int | None = Field(ge=0)
+    wafer_run_id: NonEmpty | None
+    start_event_id: NonEmpty | None
+    end_event_id: NonEmpty | None
+    pairing_status: PairingStatus
+    baseline_id: NonEmpty | None
+    name: str | None
+    process_type: Literal['PROC', 'POST'] | None
+    start_ts: LocalTime | None
+    end_ts: LocalTime | None
+    end_status: str | None
+    attributes: ExecutionAttributes
+    duration: Duration
+    metrics: dict
+
+
+class ExecutionPage(ApiModel):
+    items: list[Execution]
+    page: PageInfo
+
+
+class Issue(ApiModel):
+    stage: str
+    source_root: str | None
+    code: str
+    message: str
+
+
+class JobConfig(ApiModel):
+    mode: Mode
+    roots: dict[str, RootConfig]
+    pm_aliases: dict[str, str]
+    baselines: list[BaselineChoice]
+    policy: Policy
+    observation_start: LocalTime | None
+    observation_end: LocalTime | None
+    allow_alarm_unavailable: bool
+
+
+class Job(ApiModel):
+    model_config = {**ApiModel.model_config, 'json_schema_extra': {'allOf': STATE_RULES}}
+    job_id: NonEmpty
+    profile_version: NonEmpty
+    pm: str
+    target_date: str = Field(pattern=r'^\d{8}$')
+    status: Status
+    stage: str | None
+    progress: float = Field(ge=0, le=100, allow_inf_nan=False)
+    config: JobConfig
+    issues: list[Issue]
+    created_at: Utc
+    started_at: Utc | None
+    finished_at: Utc | None
+
+
+class ParseTotals(ApiModel):
+    ok: int = Field(ge=0)
+    partial: int = Field(ge=0)
+    unparsed: int = Field(ge=0)
+
+
+class Coverage(ApiModel):
+    source_root: str
+    state: Literal['observed', 'partial', 'no_files', 'unavailable', 'out_of_scope']
+    stats: ParseTotals | None
+    issues: list[Issue]
+
+
+class AlarmBin(ApiModel):
+    start: LocalTime
+    end: LocalTime
+    count: int = Field(ge=0)
+
+
+class WaferTiles(ApiModel):
+    total: int = Field(ge=0)
+    interrupted: int = Field(ge=0)
+    attention: int = Field(ge=0)
+    clear: int = Field(ge=0)
+    unknown: int = Field(ge=0)
+
+    @model_validator(mode='after')
+    def exclusive(self):
+        if self.total != self.interrupted + self.attention + self.clear + self.unknown:
+            raise ValueError('Wafer status counts must be exclusive.')
+        return self
+
+
+class JobSummary(ApiModel):
+    job: Job
+    day: DaySummary
+    coverage: list[Coverage]
+    execution_count: int = Field(ge=0)
+    incident_count: int = Field(ge=0)
+    alarm_histogram: list[AlarmBin]
+    results_available: bool
+    wafer_tiles: WaferTiles
+    unlinked_execution_count: int = Field(ge=0)

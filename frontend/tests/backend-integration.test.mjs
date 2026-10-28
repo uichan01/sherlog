@@ -36,7 +36,16 @@ test('real Python: settings/ETag, catalog, approved profile, job cancellation an
     const body={pm:'Module1',target_date:'20261006',profile_version:version,mode:'full',baselines:[],allow_alarm_unavailable:false}
     const first=(await invoke('createJob',{body})).data
     assert.equal(first.stage,'awaiting_executor')
+    const provisional=(await invoke('listExecutions',{path:{job_id:first.job_id},query:{limit:2}})).data
+    assert.equal(provisional.page.provisional,true)
+    assert.deepEqual(provisional.items,[])
+    assert.equal((await controller.invoke('getJobSummary',{path:{job_id:first.job_id}})).status,409)
+    assert.equal((await controller.invoke('getExecution',{path:{job_id:first.job_id,execution_id:'missing'}})).status,404)
     assert.equal((await invoke('cancelJob',{path:{job_id:first.job_id}})).data.status,'cancelled')
+    const summary=(await invoke('getJobSummary',{path:{job_id:first.job_id}})).data
+    assert.equal(summary.results_available,false)
+    assert.deepEqual(summary.wafer_tiles,{total:0,interrupted:0,attention:0,clear:0,unknown:0})
+    assert.equal(summary.coverage.find(item=>item.source_root==='Module1').state,'unavailable')
     if (bundle) {
       await controller.stop()
       const seeded=spawnSync(join(bundle,'python','python.exe'),['-B','-X','utf8',resolve('tests/seed-packaged-source.py')],{
