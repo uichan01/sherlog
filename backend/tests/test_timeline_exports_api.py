@@ -154,13 +154,15 @@ def test_csv_quoting_and_formula_escape_do_not_modify_stored_values(timeline):
         assert [u.scalar('SELECT message FROM parsed_event WHERE job_id=? AND event_id=?',('j1',row['event_id'])) for row in targets]==texts
 
 
-@pytest.mark.parametrize('over',[False,True])
-def test_actual_csv_row_limit_is_checked_before_headers(running,over,monkeypatch):
+@pytest.mark.parametrize('limit,over',[(50,False),(50,True),pytest.param(100000,False,marks=pytest.mark.slow)])
+def test_actual_csv_row_limit_is_checked_before_headers(running,limit,over,monkeypatch):
     client,runtime,day=running;seed(runtime,day)
     assert runtime.timeline.exports.max_rows==100000
-    # Same boundary on a smaller limit: inserting and streaming 100000 rows took about a minute in CI.
-    runtime.timeline.exports.max_rows=50;runtime.timeline.exports.batch_size=16
-    count=50+over
+    # Same boundary on a smaller limit. The real limit takes about a minute in CI, so it only runs
+    # as a slow test that every row still streams within max_seconds.
+    if limit<100000:
+        runtime.timeline.exports.max_rows=limit;runtime.timeline.exports.batch_size=16
+    count=limit+over
     def save(u):
         run(u,start=None,end=None,pairing='range_cut')
         u.executemany('''INSERT INTO parsed_event(job_id,event_id,file_id,execution_id,byte_offset,ts,event_type,parse_status,message)
@@ -173,7 +175,7 @@ def test_actual_csv_row_limit_is_checked_before_headers(running,over,monkeypatch
         assert 'content-disposition' not in result.headers
     else:
         rows=read_csv(exported(client))
-        assert len(rows)==50 and rows[0]['line_no']=='1' and rows[-1]['line_no']=='50'
+        assert len(rows)==limit and rows[0]['line_no']=='1' and rows[-1]['line_no']==str(limit)
     assert not runtime.database._job_leases and not runtime.timeline.exports.plans
 
 
