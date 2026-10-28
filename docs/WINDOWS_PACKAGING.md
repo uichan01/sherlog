@@ -203,7 +203,7 @@ Windows 개발 PC에서 공식 embeddable Python 3.12.10·SQLite 3.49.1·Electro
 
 ## -99 EC2 설치파일 빌드 (2026-10-28 · 강현지)
 
-`.gitlab-ci.yml`의 `package-backend` → `package-windows`가 Windows PC 없이 EC2 러너에서 위 번들과 NSIS 설치파일을 만든다. MR·Run pipeline에서는 `package-backend`를 눌러야 돌고, `vX.Y.Z` 태그에서는 자동이다. 설치파일은 잡 artifact 한도(100MB)를 넘어서 Generic Package Registry `sherlog-windows/<package.json 버전>-pipeline.<번호>`에 올린다. Release 게시·서명·태그는 하지 않는다. 잡 구성은 [CI_PIPELINE](CI_PIPELINE.md) 2장.
+`.gitlab-ci.yml`의 `package-backend` → `package-windows`가 Windows PC 없이 EC2 러너에서 위 번들과 NSIS 설치파일을 만든다. MR·Run pipeline에서는 `package-backend`를 눌러야 돌고(선택 버튼이라 안 눌러도 파이프라인은 통과), `vX.Y.Z` 태그에서는 자동이다. 설치파일은 잡 artifact 한도(100MB)를 넘어서 Generic Package Registry `sherlog-windows/<package.json 버전>-pipeline.<번호>`에 올린다. Release 게시·서명·태그는 하지 않는다. 잡 구성은 [CI_PIPELINE](CI_PIPELINE.md) 2장.
 
 | 항목 | 값 |
 | --- | --- |
