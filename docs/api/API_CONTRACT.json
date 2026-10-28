@@ -3079,7 +3079,7 @@
       "get": {
         "operationId": "getTimeline",
         "summary": "공정 하나의 통합 타임라인",
-        "description": "비교 전용 시각 키,file_id,byte_offset,event_id 순서. ts 미상은 별도 구간. 동일 시각 표현을 같은 시각으로 비교. CSV는 JSON 커서를 사용하지 않고 해당 공정·필터의 전체를 최대 100000행까지 스트림; 초과 413.",
+        "description": "JSON 구현(-74). 비교 시각 키,file_id,byte_offset,event_id 순이며 시각 미상은 별도 말미 구간. 필터·양방향 키셋·anchor·ERROR 이동·near_errors를 지원한다. CSV/overview는 -75 후속이며 CSV Accept는 현재 406.",
         "tags": [
           "jobs"
         ],
@@ -3319,10 +3319,20 @@
                 }
               }
             }
+          },
+          "406": {
+            "description": "현재 JSON만 지원. CSV는 -75 후속.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + BE 2",
         "x-screens": [
           "SC-06"
@@ -3330,7 +3340,8 @@
         "x-requirements": [
           "FR-07",
           "FR-08"
-        ]
+        ],
+        "x-csv-implementation": "planned"
       }
     },
     "/jobs/{job_id}/timeline/overview": {
@@ -10231,49 +10242,49 @@
         ]
       },
       "Timeline": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "items": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/EventRecord"
             },
-            "description": ""
+            "type": "array",
+            "title": "Items"
           },
           "page": {
             "$ref": "#/components/schemas/PageInfo"
           },
           "untimed_count": {
             "type": "integer",
-            "minimum": 0,
-            "description": "시각 미상 이벤트는 말미에 별도 구분 표시."
+            "minimum": 0.0,
+            "title": "Untimed Count"
           },
           "previous_error_event_id": {
             "anyOf": [
               {
                 "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
                 "minLength": 1
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Previous Error Event Id"
           },
           "next_error_event_id": {
             "anyOf": [
               {
                 "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
                 "minLength": 1
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Next Error Event Id"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "items",
           "page",

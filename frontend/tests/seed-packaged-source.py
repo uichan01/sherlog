@@ -29,6 +29,10 @@ def seed(unit):
     for key in ('args', 'params', 'attrs'):
         columns.append(key + '_json'); values.append(encode_json(fields[key]))
     unit.execute('INSERT INTO parsed_event (' + ','.join(columns) + ') VALUES (' + ','.join('?' for _ in values) + ')', values)
+    unit.execute('''INSERT INTO execution(job_id,execution_id,execution_type,ordinal,pairing_status)
+                    VALUES (?,'synthetic-process','process',1,'range_cut')''', (data['job'],))
+    unit.execute("UPDATE parsed_event SET execution_id='synthetic-process' WHERE job_id=? AND event_id=?",
+                 (data['job'], events[0].event_id))
 
 
 with Database(DatabaseSettings(Path(data['results']))) as database:

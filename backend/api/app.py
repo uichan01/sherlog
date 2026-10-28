@@ -17,6 +17,7 @@ from api.catalog_routes import router as catalog_router
 from api.profile_routes import router as profile_router
 from api.proposal_provider import ProposalProvider
 from api.execution_routes import router as execution_router
+from api.timeline_routes import router as timeline_router
 from api.job_routes import router as job_router
 from api.event_routes import router as event_router
 
@@ -73,4 +74,5 @@ def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory | None = 
     app.include_router(job_router)
     app.include_router(event_router)
     app.include_router(execution_router)
+    app.include_router(timeline_router)
     return app

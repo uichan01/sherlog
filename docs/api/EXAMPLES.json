@@ -2354,6 +2354,23 @@
         "truncated_after": true
       },
       "status": "200"
+    },
+    {
+      "name": "empty terminal timeline JSON",
+      "operation_id": "getTimeline",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "items": [],
+        "page": {
+          "next_cursor": null,
+          "previous_cursor": null,
+          "provisional": false
+        },
+        "untimed_count": 0,
+        "previous_error_event_id": null,
+        "next_error_event_id": null
+      }
     }
   ],
   "invalid": [

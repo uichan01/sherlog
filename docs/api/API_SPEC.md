@@ -251,3 +251,8 @@ result_directory는 DB를 열기 전 기동 JSON에서 처음 지정한다. PUT 
 ## 실행 조회 구현(-73)
 
 [실행 조회·terminal 요약](../EXECUTIONS_API.md)은 listExecutions/getExecution/getJobSummary를 구현한다. JobSummary에 D04 wafer_tiles와 unlinked_execution_count를 추가했다. 코드 후보 수와 AI 최종 분류를 구분하며 실복원/분석(-72/-84) 및 화면 전환 완료를 뜻하지 않는다. 세부 JSON 참조·완전성·조회 예산·캐시 규칙은 연결 문서를 따른다.
+
+
+## 타임라인 JSON 구현 (-74)
+
+2026-10-28 `getTimeline` JSON을 구현하고 고정 Electron bridge에 추가했다. [타임라인 API](../TIMELINE_API.md)의 범위·오류/알람 이웃·양방향 키셋·시각 미상·anchor·ERROR 이동·예산 규칙을 따른다. CSV Accept는 현재 406이며 CSV/미니맵은 -75 후속이다. 기존 CSV 설계는 구현 완료를 뜻하지 않는다. 실제 복원/분석(-72/-84)과 화면 API 전환은 별도다.
