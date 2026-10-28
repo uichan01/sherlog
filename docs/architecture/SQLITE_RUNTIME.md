@@ -96,6 +96,6 @@ StorageError는 SQL·바인딩 값·원문·키·경로를 공개 메시지로 �
 
 ## CSV 동결 작업 lease (-75)
 
-`Database.job_lease(job_id)`는 공통 writer 큐에서 획득을 직렬화하고 연결/쓰기 트랜잭션을 붙잡지 않는다. writer 연결의 TEMP 트리거는 lease가 있는 작업의 analysis_job/log_file/parsed_event/execution 추가·변경·삭제를 `DB_JOB_IN_USE`(409)로 거부한다. 다른 작업과 AI/feedback은 영향을 받지 않는다. main schema.sql·user_version·11개 테이블/97컬럼·인덱스는 유지하며 임시 트리거는 연결 종료 시 사라진다. 후속 -86 purge도 공통 writer를 사용한다.
+`Database.job_lease(job_id, timeout=5)`는 공통 writer 큐에서 획득을 직렬화하고 연결/쓰기 트랜잭션을 붙잡지 않는다. 대기 초과는 DB_BUSY(503)이며 취소된 큐 항목이 늦은 lease를 생성하지 않도록 정리한다. writer 연결의 TEMP 트리거는 lease가 있는 작업의 analysis_job/log_file/parsed_event/execution 추가·변경·삭제를 `DB_JOB_IN_USE`(409)로 거부한다. 다른 작업과 AI/feedback은 영향을 받지 않는다. main schema.sql·user_version·11개 테이블/97컬럼·인덱스는 유지하며 임시 트리거는 연결 종료 시 사라진다. 후속 -86 purge도 공통 writer를 사용한다.
 
 [미니맵·CSV API](../TIMELINE_EXPORT_API.md)는 lease 안에서 전송 전 행 한도를 검사하고 배치별 read snapshot을 닫은 뒤 네트워크로 보낸다. 중단·실패·종료·120초 만료 시 lease를 해제하며, CSV를 읽지 않는 수신자도 소유 타이머로 정리한다. 스트림 중 배치 사이 writer 커밋·checkpoint와 실제 삭제 거부/해제를 검증한다.

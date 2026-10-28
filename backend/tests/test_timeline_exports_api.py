@@ -6,6 +6,7 @@ from io import StringIO
 import json
 import os
 import time
+import threading
 
 import pytest
 from starlette.requests import ClientDisconnect
@@ -308,3 +309,23 @@ def test_overview_large_aggregate_and_cached_repeat(running):
     started=time.perf_counter();second=valid(overview(client),'TimelineOverview');cached=time.perf_counter()-started
     assert first==second
     print(json.dumps({'events':count,'overview_seconds':elapsed,'cached_seconds':cached}))
+
+
+def test_writer_queue_timeout_cannot_leave_a_late_lease(timeline):
+    _,runtime,_,_=timeline
+    started=threading.Event();release=threading.Event()
+    def occupied():
+        started.set()
+        release.wait(3)
+    busy=runtime.database._submit(occupied)
+    assert started.wait(1)
+    try:
+        with pytest.raises(StorageError) as raised:
+            with runtime.database.job_lease('j1',timeout=.02):
+                pytest.fail('A queued lease must not enter after its timeout')
+        assert raised.value.code=='DB_BUSY'
+    finally:
+        release.set()
+        busy.result(timeout=2)
+    runtime.database.write(lambda u:None)
+    assert not runtime.database._job_leases

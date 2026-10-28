@@ -41,7 +41,7 @@ job_id,event_id,source_root,source_file,line_no,ts,event_type,level,message
 
 쉼표·따옴표·개행은 CSV 인용 규칙으로 처리한다. =,+,-,@로 시작하거나 공백 뒤 그런 문자가 오는 텍스트·탭/개행으로 시작하는 텍스트는 export에서만 작은따옴표를 앞에 붙인다. 저장 메시지·속성·원문은 수정하지 않는다. NULL은 빈 셀, line_no는 원래 정수다. 응답은 text/csv; charset=utf-8 및 attachment; filename="sherlog-timeline.csv"다.
 
-준비 전에 공통 Database writer에서 작업별 lease를 획득한다. writer 연결의 임시 트리거가 같은 작업의 analysis_job/log_file/parsed_event/execution 추가·변경·삭제를 DB_JOB_IN_USE(409)로 막아 스트림의 동결 근거를 보호한다. 다른 작업, 후속 AI/feedback 쓰기는 계속 가능하다. 임시 트리거는 연결 종료 시 사라지고 배포 schema.sql·11테이블/97컬럼·인덱스·user_version은 유지한다. 후속 -86 삭제도 공통 writer를 사용한다.
+준비 전에 공통 Database writer에서 작업별 lease를 획득한다. writer 대기는 최대 5초이며 초과하면 503 DB_BUSY이고, 취소된 획득이 나중에 lease를 남기지 않는다. writer 연결의 임시 트리거가 같은 작업의 analysis_job/log_file/parsed_event/execution 추가·변경·삭제를 DB_JOB_IN_USE(409)로 막아 스트림의 동결 근거를 보호한다. 다른 작업, 후속 AI/feedback 쓰기는 계속 가능하다. 임시 트리거는 연결 종료 시 사라지고 배포 schema.sql·11테이블/97컬럼·인덱스·user_version은 유지한다. 후속 -86 삭제도 공통 writer를 사용한다.
 
 최대 1024개 키/근거의 배치마다 read snapshot·cursor를 닫고 그 뒤에 네트워크로 보낸다. 전송을 기다리는 동안 DB read/쓰기 트랜잭션을 유지하지 않으므로 긴 WAL read를 만들지 않는다. 전체 CSV·원문을 캐시하지 않는다. 동시에 2개, 준비/전송을 포함해 120초까지 허용한다. 느린 수신자·중단·배치 실패·종료·응답이 소비되지 않은 경우도 lease·배치·타이머를 정리한다.
 

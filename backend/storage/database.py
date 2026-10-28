@@ -1,6 +1,6 @@
 """One writer thread, thread-owned read snapshots and unchanged shipped DDL."""
 import asyncio
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -241,17 +241,27 @@ class Database:
                     BEGIN SELECT RAISE(ABORT,'sherlog_export_in_use'); END''')
 
     @contextmanager
-    def job_lease(self, job_id):
+    def job_lease(self, job_id, *, timeout=5):
         """Serialize acquisition with deletes; hold no read connection or writer."""
         token = object()
+        cancelled = False
+        future = None
         def acquire(unit):
             with self._condition:
-                self._job_leases.setdefault(job_id, set()).add(token)
+                if not cancelled:
+                    self._job_leases.setdefault(job_id, set()).add(token)
         try:
-            self.write(acquire)
+            future = self._submit(lambda: self._transaction(acquire))
+            try:
+                future.result(timeout=timeout)
+            except FutureTimeout:
+                raise StorageError('DB_BUSY') from None
             yield
         finally:
+            if future is not None:
+                future.cancel()
             with self._condition:
+                cancelled = True
                 tokens = self._job_leases.get(job_id)
                 if tokens is not None:
                     tokens.discard(token)
