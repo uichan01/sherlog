@@ -13,7 +13,8 @@ const step = message => console.log('PASS:', message)
 
 // 설치 폴더의 python.exe로 뜬 프로세스만 (다른 Python은 무시)
 function owned() {
-  const script = "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Select-Object ProcessId,ExecutablePath | ConvertTo-Json -Compress"
+  // PowerShell 5는 콘솔 코드페이지(CP949)로 출력해 한글 경로가 깨진다 → UTF-8로 고정
+  const script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Select-Object ProcessId,ExecutablePath | ConvertTo-Json -Compress"
   const out = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim()
   return (out ? [].concat(JSON.parse(out)) : []).filter(p => (p.ExecutablePath || '').toLowerCase().startsWith(installDir.toLowerCase()))
 }
