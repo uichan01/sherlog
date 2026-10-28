@@ -2,6 +2,8 @@
 
 2026-10-28 [웨이퍼 실행·상세·타임라인](WAFER_RESULT_SCREENS.md) 합성 결과 화면을 연결했다. 목업 진행 완료 → 결과 연결 확인 → 웨이퍼 결과 보기로 진입한다. 결과 전용 검증은 `npm run test:results`, 모델 검증은 `npm run test:model`이다. 실제 실행/타임라인 API와 AI는 미연결이다. 결과 전용 검증과 추가 전체 회귀 중단 항목은 링크 문서에서 구분한다.
 
+2026-10-28 -88에서 [embeddable Python B방식 Windows 패키징](WINDOWS_PACKAGING.md)을 추가했다. 패키징 전에 저장소 루트의 `scripts/build_windows_backend.py`로 동봉 런타임을 생성한다. `package:win:dir`는 실행 폴더, `package:win`은 NSIS 설치파일을 생성한다. `test:packaged:backend`는 실제 패키지와 동봉 Python/worker를 검증한다. 아래의 과거 프론트 전용 패키지 검증 기록과 구분한다.
+
 2026-10-28 -87에서 [Electron–Python 실행·타입 고정 API bridge](ELECTRON_BACKEND_BRIDGE.md)를 추가했다. 개발 실행 전에 backend 의존성과 Python 실행 경로를 준비한다. 기존 화면 어댑터는 목업으로 유지하며 브라우저는 Python을 실행하지 않는다. 아래 초기 범위 설명과 구분한다. `npm run api:generate/api:check`, `test:bridge:unit`, `test:bridge`, `test:bridge:electron`과 새 연결/종료 계약은 해당 문서를 따른다.
 
 홈과 분석 설정은 같은 SideNavigation을 사용하며 홈 상단의 중복 분석 설정 버튼은 제거했다. 메뉴에서 홈↔설정을 이동하고 현재 화면을 강조한다. 메뉴가 있는 화면은 메뉴를 제외한 영역, 메뉴가 없는 분석 화면은 전체 본문 영역을 기준으로 가운데 정렬한다. 숨겨진 메뉴 공간은 예약하지 않는다. 모든 화면의 본문 최대 1108px·안쪽 여백 24px과 고정 스크롤바 공간은 유지한다.
@@ -42,10 +44,12 @@ npm run dev
 | `npm run build` | 타입 검사 후 Electron main/preload/renderer 빌드 |
 | `npm start` | 빌드된 Electron 앱 확인. 먼저 build 실행 |
 | `npm run build:web` | 브라우저용 정적 파일을 out/web에 생성 |
-| `npm run package:win` | Windows 실행 폴더 release/win-unpacked 생성 |
+| `npm run package:win:dir` | 동봉 Python 포함 Windows 실행 폴더 release/win-unpacked 생성 |
+| `npm run package:win` | 동봉 Python 포함 Windows NSIS 설치파일 생성, 게시 안 함 |
 | `npm run test:smoke` | 별도 프로필의 Chrome + 빌드된 Electron 통합 테스트. 먼저 build 실행 |
 | `npm run test:model` | 날짜 계산·선택 차단·실패 재시도·늦은 응답 처리의 모의 어댑터 테스트 |
-| `npm run test:packaged` | 패키지 EXE 통합 테스트. 먼저 package:win 실행 |
+| `npm run test:packaged` | 기존 화면 패키지 EXE 통합 테스트. 먼저 package:win:dir 실행 |
+| `npm run test:packaged:backend` | 실제 패키지→동봉 Python·카탈로그·DATA spawn·재시작·설정 보존 검사 |
 | `npm run licenses:report` | lockfile과 설치본 고지 파일 목록으로 라이선스 보고서 갱신 |
 
 패키지는 설치 프로그램이 아닌 서명 없는 실행 폴더다. `SHERLOG.exe`만 복사하지 말고 폴더 전체를 배포한다. 정식 아이콘·서명·설치 프로그램은 후속 작업이다. 개발 의존성 설치/최초 패키징에는 인터넷이 필요하며, 완성된 앱의 폴더 선택과 테마 전환에는 외부 연결이 없다.

@@ -5,7 +5,7 @@ import stat
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from catalog_worker import contained, identity
+from api.catalog_worker import contained, identity
 from parsing.sampling import select_sample
 
 FILE_BYTES = 4 * 1024 * 1024
