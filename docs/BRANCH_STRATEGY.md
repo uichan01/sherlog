@@ -35,10 +35,10 @@ main
 git fetch origin
 git switch dev
 git pull --ff-only origin dev
-git switch -c feat/<topic>
+git switch -c feat/<ISSUE-KEY>-<topic>
 ```
 
-브랜치 설명부는 영문 소문자와 하이픈을 사용합니다. Jira 이슈와 연결하는 작업은 `feat/<ISSUE-KEY>-<topic>` 형식을 사용하고, 이슈 키는 Jira의 대문자 원형을 보존합니다. 세부 기준은 [Jira 컨벤션](JIRA_CONVENTION.md)을 따릅니다.
+브랜치 설명부는 영문 소문자와 하이픈을 사용합니다. 새 작업은 Jira Task·Bug를 먼저 확보하고 `feat/<ISSUE-KEY>-<topic>` 형식을 사용하며, 이슈 키는 Jira의 대문자 원형을 보존합니다. 세부 기준은 [Jira 컨벤션](JIRA_CONVENTION.md)을 따르고, 에이전트에게 맡길 때는 [에이전트 스킬 사용 가이드](AGENT_SKILL_GUIDE.md)를 봅니다. 키가 없는 아래 예시처럼 이미 만든 브랜치·커밋 이름은 고치지 않습니다.
 
 ```text
 feat/log-parser
@@ -99,7 +99,7 @@ Merge Request를 올리기 전에 확인합니다.
 - [ ] Source가 `feat/*`, Target이 `dev`인가
 - [ ] `Delete source branch` 옵션을 활성화했는가
 
-리뷰 반영 후 Merge Request로 `dev`에 병합합니다.
+리뷰 반영 후 Merge Request로 `dev`에 병합합니다. **Draft MR은 병합할 수 없습니다.** 리뷰 준비가 끝나면 MR 화면의 Mark as ready로 Draft를 해제한 뒤 병합합니다.
 
 ## 병합 후 기능 브랜치 삭제
 
