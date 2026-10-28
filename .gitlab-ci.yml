@@ -7,9 +7,22 @@ workflow:
 
 stages: [test, deploy, package]
 
+default:
+  interruptible: true                   # 같은 MR · dev에 새 커밋이 오면 옛 파이프라인 잡은 취소해도 된다 (배포만 예외)
+
+# backend · frontend는 테스트가 읽는 경로가 바뀔 때만 (문서만 바뀐 MR은 api-contract만 돈다). 태그 · Run pipeline은 항상
 backend:
   stage: test
   image: python:3.14.10-slim               # 운영/개발 기준 Python 3.14.10과 맞춤
+  rules:
+    - changes:
+        - .python-version
+        - .gitlab-ci.yml
+        - backend/**/*
+        - docs/api/**/*                 # 계약 검사 테스트
+        - docs/architecture/**/*        # test_sqlite_schema가 테이블 정의 문서와 대조
+        - log_generator/**/*
+        - dummy log/**/*
   variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip" }
   cache: { key: pip, paths: [.pip] }
   script:
@@ -23,6 +36,12 @@ backend:
 frontend:
   stage: test
   image: node:24-slim                   # package.json engines >=22.12
+  rules:
+    - changes:
+        - .gitlab-ci.yml
+        - frontend/**/*
+        - docs/api/**/*                 # API 타입 생성 · 프로토콜 테스트
+        - docs/design/**/*              # tokens.css · components.css import
   variables: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }   # 웹 검사에는 Electron 실행 파일이 필요 없다
   cache: { key: { files: [frontend/package-lock.json] }, paths: [frontend/.npm] }
   script:
@@ -32,9 +51,11 @@ frontend:
     - npm run test:bridge:unit
     - npm run build:web                 # typecheck 포함
 
-api-contract:
+api-contract:                           # 조건 없이 항상 — 파이프라인에 잡이 하나는 있어야 Pipelines must succeed로 병합된다
   stage: test
   image: python:3.14.10-slim
+  variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip" }
+  cache: { key: pip, paths: [.pip] }    # backend와 같은 lock이라 캐시를 같이 쓴다
   script:
     - pip install -r backend/requirements-dev.lock
     - python scripts/check_api_contract.py
@@ -65,6 +86,7 @@ preview-deploy:
   stage: deploy
   tags: [ec2-deploy]
   resource_group: preview
+  interruptible: false                  # 배포 도중에 끊기면 미리보기가 반쯤 바뀐 채로 남는다
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
   script:

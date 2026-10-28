@@ -1,12 +1,12 @@
 # CI 파이프라인과 미리보기
 
-> 기준: 2026-10-28 · `.gitlab-ci.yml` · 기본 CI 담당 BE 강현지 (-98), Windows backend 번들 검사 BE 이어진 (-88)
+> 기준: 2026-10-28 · `.gitlab-ci.yml` · 기본 CI 담당 BE 강현지 (-98), Windows backend 번들 검사 BE 이어진 (-88), 대기 시간 줄이기 INFRA 강현지 (-113)
 
 MR과 `dev` 병합마다 GitLab이 테스트·빌드를 돌리고, `dev`에 병합되면 웹 미리보기를 다시 띄운 뒤 Mattermost에 결과 카드를 보냅니다. 설정 파일은 [`.gitlab-ci.yml`](../.gitlab-ci.yml), 알림은 [`.gitlab/ci_notify.py`](../.gitlab/ci_notify.py), 미리보기는 [`deploy/preview/`](../deploy/preview/)입니다.
 
 ```text
-MR 생성·push ─▶ backend · frontend · api-contract ─▶ 실패 시 MM 카드(@실행자)
-dev 병합      ─▶ backend · frontend · api-contract ─▶ preview-deploy ─▶ MM 카드(성공·실패)
+MR 생성·push ─▶ api-contract (+ 바뀐 경로에 따라 backend · frontend) ─▶ 실패 시 MM 카드(@실행자)
+dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · frontend) ─▶ preview-deploy ─▶ MM 카드(성공·실패)
 ```
 
 ## 1. 언제 도는가
@@ -35,7 +35,19 @@ dev 병합      ─▶ backend · frontend · api-contract ─▶ preview-deploy
 | `notify-success` | .post | `dev` 성공 시 MM 카드 | `MM_WEBHOOK_URL` 없이 `python .gitlab/ci_notify.py` → 보낼 JSON 출력 |
 | `notify-failure` | .post | 어디서든 실패 시 MM 카드 + 실행자 멘션 | 위와 같음 |
 
-- 기본 테스트 잡 3개와 변경 경로에 해당하는 `windows-backend-bundle`은 병렬 실행할 수 있습니다. Python 3.14.10 · Node 24 이미지를 사용합니다. 번들 검사는 backend·Windows 설정·builder·CI 파일이 바뀌면 실행하며, Windows 실행파일을 Linux에서 실행하거나 설치파일/Release/바이너리 artifact를 게시하지 않습니다. -99의 EC2 NSIS 설치파일 PoC와 별도입니다.
+- **바뀐 경로에 해당하는 테스트 잡만 생깁니다** (-113). 문서만 바꾼 MR은 `api-contract`만 돕니다. 태그 · Run pipeline에서는 모두 돕니다.
+
+  | 잡 | 이 경로가 바뀌면 |
+  | --- | --- |
+  | `backend` | `backend/` · `docs/api/` · `docs/architecture/`(스키마 테스트가 테이블 정의와 대조) · `log_generator/` · `dummy log/` · `.python-version` · `.gitlab-ci.yml` |
+  | `frontend` | `frontend/` · `docs/api/` · `docs/design/`(CSS import) · `.gitlab-ci.yml` |
+  | `windows-backend-bundle` | 아래 문단 |
+  | `api-contract` | 항상. 잡이 하나도 없으면 파이프라인이 생기지 않아 병합이 막히므로 조건을 걸지 않습니다 |
+
+  테스트가 새로 이 목록 밖의 파일을 읽게 되면 해당 잡의 `rules: changes`에 경로를 추가합니다.
+- **같은 MR(또는 `dev`)에 새 커밋이 오면 옛 파이프라인은 자동 취소됩니다** (`interruptible: true`). `preview-deploy`는 배포 도중에 끊기지 않도록 예외이며, 이미 배포가 시작된 파이프라인은 끝까지 돕니다.
+- `backend` · `api-contract`는 pip 캐시(`key: pip`)를, `frontend`는 `package-lock.json`별 npm 캐시를 러너에 남겨 다음 잡에서 재사용합니다. 정리는 4절.
+- 테스트 잡과 변경 경로에 해당하는 `windows-backend-bundle`은 병렬 실행할 수 있습니다. Python 3.14.10 · Node 24 이미지를 사용합니다. 번들 검사는 backend·Windows 설정·builder·CI 파일이 바뀌면 실행하며, Windows 실행파일을 Linux에서 실행하거나 설치파일/Release/바이너리 artifact를 게시하지 않습니다. -99의 EC2 NSIS 설치파일 PoC와 별도입니다.
 - 미리보기 배포는 `resource_group: preview`라서 동시에 병합되어도 하나씩 순서대로 진행됩니다.
 
 ## 3. 실패했을 때 보는 곳
@@ -54,8 +66,10 @@ MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 �
 
 | 항목 | 값 | 용도 |
 | --- | --- | --- |
-| 러너 `sherlog-ci` | docker 실행기, 태그 없음 | 테스트·알림 잡 |
-| 러너 `sherlog-deploy` | shell 실행기, 태그 `ec2-deploy`, Protected (보호 브랜치 잡만 받음) | `preview-deploy`. 서버 docker를 다루므로 feat 브랜치에서는 돌지 않음 |
+| 러너 `sherlog-ci` | docker 실행기, 태그 없음, 동시 3 (`limit = 3`) | 테스트·알림 잡 |
+| 러너 `sherlog-deploy` | shell 실행기, 태그 `ec2-deploy`, Protected (보호 브랜치 잡만 받음), 동시 1 (`limit = 1`) | `preview-deploy`. 서버 docker를 다루므로 feat 브랜치에서는 돌지 않음. 자리를 따로 둬서 테스트 잡 뒤에 줄 서지 않음 |
+| 전체 동시 실행 | `concurrent = 4` (`/etc/gitlab-runner/config.toml`, EC2 4코어 · 15GB) | 2일 때 파이프라인 안 잡끼리도 자리를 기다렸음 (-113 측정) |
+| 러너 캐시 | docker 볼륨에 저장, **만료 없음**. 매주 일요일 04:30 root cron `clear-docker-cache`로 러너 볼륨 정리 | 정리 직후 첫 잡은 패키지를 새로 받아 조금 느림 |
 | 변수 `MM_WEBHOOK_URL` | Settings → CI/CD → Variables · Masked ✅ · Protected ❌ | MM 카드 전송. Protected를 켜면 MR 파이프라인에서 값이 비어 실패 알림이 안 감 |
 | 변수 `GITLAB_API_TOKEN` | 프로젝트 토큰 `ci-notify` (Reporter, `read_api`) | 카드의 실패 잡·변경 파일 조회. 없으면 이 정보만 빠지고 카드는 감 |
 
