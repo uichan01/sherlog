@@ -102,6 +102,9 @@ npm run package:win
 - 설치파일: `frontend/release/SHERLOG-0.1.0-win-x64-setup.exe` (버전은 package.json 기준)
 - 설치 방식: NSIS, 현재 사용자, 설치 경로 선택, 관리자 권한 상승 없음, 설치 후 자동 실행 없음, 제거 후 사용자 결과 유지.
 - Windows x64만 구성했다. ARM64/32비트는 다른 Python ZIP·wheel/앱 타깃과 별도 검증이 필요하다.
+- 앱·설치파일·제거 프로그램은 `frontend/build/icon.ico`를 사용한다. 기존 `assets/brand/favicon.ico`의 원본 프레임을 보존하고 Windows 패키징용 큰 프레임을 추가한다.
+- 설치 시작/완료의 사이드바와 설치 과정 상단 배너는 `assets/brand/sherlog-logo.png` 워드마크만 사용한다. `frontend/build/installer.nsh`가 시작 페이지를 추가하며, 원본 이미지와 사용자 데이터를 바꾸지 않는다.
+- 브랜드 리소스를 갱신할 때 Windows에서 `frontend/scripts/build-windows-branding.ps1`을 실행하고 생성한 ICO/BMP도 함께 커밋한다. EC2 빌드는 커밋된 리소스를 사용하므로 PowerShell 이미지 생성기를 실행할 필요가 없다.
 - Electron/Chromium 라이선스와 frontend 고지를 유지하고 Python 원문 라이선스·각 dist-info 라이선스를 함께 배포한다. 생성한 고지 목록은 법적 검토를 대신하지 않는다.
 
 Linux에서 NSIS를 생성할 때는 Wine 등이 포함된 electron-builder 환경이 필요하다. Windows prebuilt가 없는 native Node 의존성을 추가하면 Linux 빌드가 막힐 수 있다. -99에서 실제 러너·컨테이너 버전/다이제스트와 검증 결과를 기록한다. [electron-builder 다중 플랫폼 빌드](https://www.electron.build/v26/docs/features/multi-platform-build/).
