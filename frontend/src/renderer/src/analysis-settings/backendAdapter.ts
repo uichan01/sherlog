@@ -16,17 +16,17 @@ function metadata(source: SourceType | undefined, scope: string | undefined, pat
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key,item[key]])) : item)
 export const emptyBackendSettings = (): SettingsData => ({modules:[],alarmFileTemplate:'',defaultModule:'',rememberLast:true,missingEndMinutes:10,deviationPercent:5,aiEnabled:false,maxEvidenceLines:100,retentionCount:20})
 export function settingsView(value: ApiSettings): SettingsData {
-  return { modules:value.modules.map(row=>({id:row.pm,name:row.pm,pathTemplate:row.root.path_template,sourceType:row.root.source_type,maskingScope:row.root.masking_scope})), alarmFileTemplate:value.alarm_root?.path_template || '', alarmSourceType:value.alarm_root?.source_type,alarmMaskingScope:value.alarm_root?.masking_scope,
+  return { modules:value.modules.map(row=>({id:row.pm,name:row.pm,pathTemplate:row.root.path_template,sourceType:row.root.source_type,maskingScope:row.root.masking_scope,defaultProfileVersion:row.default_profile_version,defaultBaselineCount:row.default_baselines.length})), alarmFileTemplate:value.alarm_root?.path_template || '', alarmSourceType:value.alarm_root?.source_type,alarmMaskingScope:value.alarm_root?.masking_scope,
     resultDirectory:value.result_directory,defaultModule:value.default_pm || '',rememberLast:value.remember_last_selection,missingEndMinutes:value.defaults.missing_end_minutes,deviationPercent:value.defaults.deviation_percent,aiEnabled:value.defaults.ai_enabled,maxEvidenceLines:value.defaults.max_evidence_lines,retentionCount:value.retention_count }
 }
 export function settingsWrite(data: SettingsData, previous: ApiSettings): ApiSettings {
-  const modules=data.modules.map(row=>{const old=previous.modules.find(item=>item.pm===row.id);if(old && old.pm!==row.name)throw Error('등록된 PM 이름은 식별자라 이 화면에서 바꿀 수 없어요.');return {...(old || {default_profile_version:null,default_baselines:[]}),pm:row.name,root:metadata(row.sourceType,row.maskingScope,row.pathTemplate)}})
+  const modules=data.modules.map(row=>{const old=previous.modules.find(item=>item.pm===row.id);if(old && old.pm!==row.name)throw Error('등록된 PM 이름은 식별자라 이 화면에서 바꿀 수 없어요.');const profile=row.defaultProfileVersion===undefined?old?.default_profile_version??null:row.defaultProfileVersion;if(old?.default_baselines.length&&profile!==old.default_profile_version)throw Error('기본 정상 기준 참조가 있는 모듈의 프로파일은 이 화면에서 바꿀 수 없어요. 기존 참조를 보존했어요.');return {...(old || {default_profile_version:null,default_baselines:[]}),default_profile_version:profile,pm:row.name,root:metadata(row.sourceType,row.maskingScope,row.pathTemplate)}})
   const defaultPm=data.defaultModule?data.modules.find(row=>row.id===data.defaultModule)?.name:null
   if(data.defaultModule&&!defaultPm)throw Error('처음 고를 모듈을 확인해 주세요.')
   return {...structuredClone(previous),modules,alarm_root:data.alarmFileTemplate?metadata(data.alarmSourceType,data.alarmMaskingScope,data.alarmFileTemplate):null,default_pm:defaultPm || null,remember_last_selection:data.rememberLast,retention_count:data.retentionCount,
     defaults:{...previous.defaults,missing_end_minutes:data.missingEndMinutes,deviation_percent:data.deviationPercent,ai_enabled:data.aiEnabled,max_evidence_lines:data.maxEvidenceLines} }
 }
-export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|'replaceSettings'|'checkModule'|'getConnectionStatus'|'inferPathTemplate'>): SettingsAdapter {
+export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|'replaceSettings'|'checkModule'|'getConnectionStatus'|'inferPathTemplate'|'listLogDates'>): SettingsAdapter {
   let stored: ApiSettings | null=null,etag='',revision=0,conflicted=false
   function snapshot(value: ApiSettings): SettingsSnapshot { return {version:1,source:'backend',revision:++revision,data:settingsView(value)} }
   return { source:'backend',async load(signal) {
@@ -46,6 +46,13 @@ export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|
     const response=await api.inferPathTemplate({query:{pm},body:{selected_path:selectedPath,target_date:targetDate}})
     active(signal);if(!response.ok)failed(response)
     return structuredClone(response.data)
+  },async dates(module,month,cursor,signal) {
+    active(signal);const saved=stored?.modules.find(row=>row.pm===module.id),expected=etag
+    if(!saved||saved.pm!==module.name||saved.root.path_template!==module.pathTemplate)throw Error('서버에 저장한 모듈 경로만 날짜를 조회할 수 있어요. 먼저 설정을 저장해 주세요.')
+    const before=await api.getSettings({});active(signal);if(!before.ok)failed(before);if(before.etag!==expected)throw Error('조회 이후 서버 설정이 바뀌었어요. 최신 설정을 다시 불러와 주세요.')
+    const result=await api.listLogDates({query:{pm:saved.pm,month:month.replace('-',''),limit:100,...(cursor?{cursor}:{})}});active(signal);if(!result.ok)failed(result)
+    const after=await api.getSettings({});active(signal);if(!after.ok)failed(after);if(after.etag!==expected)throw Error('날짜 조회 중 서버 설정이 바뀌었어요. 최신 설정을 다시 불러와 주세요.')
+    return structuredClone(result.data)
   },async check(module,signal) {
     active(signal);const old=stored?.modules.find(row=>row.pm===module.id)
     if(!old||old.pm!==module.name||old.root.path_template!==module.pathTemplate)throw Error('서버에 저장한 경로만 확인할 수 있어요. 변경 내용을 먼저 저장해 주세요.')
