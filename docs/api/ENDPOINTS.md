@@ -431,9 +431,9 @@ event_id에 /와 :가 있어 경로 조각 대신 URL 인코딩 쿼리로 받는
 
 `GET /api/jobs/{job_id}/incidents`
 
-구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07, SC-08 · 요구사항: FR-11
+구현: implemented · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07, SC-08 · 요구사항: FR-11
 
-AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최종 분류를 정상으로 해석하지 않음. latest completed 검증 성공 selection 응답만 최종 분류에 사용.
+AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최종 분류를 정상으로 해석하지 않음. latest completed 검증 성공 selection 응답만 최종 분류에 사용. 관측 품질 coverage를 함께 반환한다. 근거 최초 시각·incident_id 순서, 시각 없는 후보는 마지막. 분류/후보 변경 시 cursor는 409로 만료한다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -444,13 +444,13 @@ AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
 | query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
 
-성공: `200` IncidentSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`.
+성공: `200` IncidentSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`, `503`.
 
 ## `getIncident` — 후보와 근거 상세
 
 `GET /api/jobs/{job_id}/incidents/{incident_id}`
 
-구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07, SC-08 · 요구사항: FR-11, FR-12
+구현: implemented · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-07, SC-08 · 요구사항: FR-11, FR-12
 
 같은 작업의 실제 근거 최소 1개. 정상 비교의 다른 작업 인용은 baseline→포함 표본 경로로 별도 검증.
 
@@ -459,7 +459,7 @@ AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최
 | path | `incident_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
 | path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
 
-성공: `200` IncidentDetail. 오류: `401`, `403`, `422`, `500`, `404`.
+성공: `200` IncidentDetail. 오류: `401`, `403`, `422`, `500`, `404`, `503`.
 
 ## `appendFeedback` — 사용자 판단 추가
 
@@ -1207,22 +1207,22 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `analysis_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `after` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `created_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
+| `created_at` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `Incident`
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `incident_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `incident_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `execution_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `candidate_type` | string | 예 |  값: alarm, error, structure, duration, parameter |
-| `title` | string | 예 | 후보 유형과 trigger의 message에서 파생. |
+| `title` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `start_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `end_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `metrics` | object | 예 | 코드 탐지 근거. 코드의 4분류를 새로 생성·저장하지 않음. |
 | `classification` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `classification_analysis_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `metrics` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `feedback` | Feedback[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `IncidentDetail`
@@ -1558,11 +1558,11 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `incident_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `incident_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `execution_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `candidate_type` | string | 예 |  값: alarm, error, structure, duration, parameter |
-| `title` | string | 예 | 후보 유형과 trigger의 message에서 파생. |
+| `title` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `start_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `end_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `classification` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1609,6 +1609,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `items` | IncidentSummary[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `coverage` | Coverage[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `AnalysisSummaryPage`
 

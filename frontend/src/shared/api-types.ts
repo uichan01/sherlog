@@ -58,7 +58,7 @@ export type ApiSourceExcerpt = { "job_id": string; "event_id": string; "source_r
 export type ApiEvidence = { "role": "trigger" | "related" | "preceding" | "boundary" | "comparison"; "record": ApiEventRecord }
 export type ApiFeedbackRequest = { "action": "confirmed" | "irrelevant" | "note" | "classification_override"; "note"?: string; "analysis_id"?: string | null; "classification"?: "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null }
 export type ApiFeedback = { "action": "confirmed" | "irrelevant" | "note" | "classification_override"; "note": string | null; "analysis_id": string | null; "before": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "after": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "created_at": string }
-export type ApiIncident = { "job_id": string; "incident_id": string; "execution_id": string | null; "candidate_type": "alarm" | "error" | "structure" | "duration" | "parameter"; "title": string; "start_ts": string | null; "end_ts": string | null; "metrics": Record<string, unknown>; "classification": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "classification_analysis_id": string | null; "feedback": Array<ApiFeedback> }
+export type ApiIncident = { "job_id": string; "incident_id": string; "execution_id": string | null; "candidate_type": "alarm" | "error" | "structure" | "duration" | "parameter"; "title": string; "start_ts": string | null; "end_ts": string | null; "classification": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "classification_analysis_id": string | null; "metrics": Record<string, unknown>; "feedback": Array<ApiFeedback> }
 export type ApiIncidentDetail = { "incident": ApiIncident; "evidence": Array<ApiEvidence>; "latest_analysis_id": string | null }
 export type ApiAnalysisCreate = { "purpose": "selection" | "explanation" | "selection_and_explanation" }
 export type ApiCitation = { "job_id": string; "event_id": string; "source_root": string; "source_file": string; "line_no": number; "ts": string | null }
@@ -95,7 +95,7 @@ export type ApiAnalysisSummary = { "job_id": string; "analysis_id": string; "inc
 export type ApiJobListPage = { "items": Array<ApiJobListItem>; "page": ApiPageInfo }
 export type ApiProfileSummaryPage = { "items": Array<ApiProfileSummary>; "page": ApiPageInfo }
 export type ApiBaselineSummaryPage = { "items": Array<ApiBaselineSummary>; "page": ApiPageInfo }
-export type ApiIncidentSummaryPage = { "items": Array<ApiIncidentSummary>; "page": ApiPageInfo }
+export type ApiIncidentSummaryPage = { "items": Array<ApiIncidentSummary>; "page": ApiPageInfo; "coverage": Array<ApiCoverage> }
 export type ApiAnalysisSummaryPage = { "items": Array<ApiAnalysisSummary>; "page": ApiPageInfo }
 export type ApiEvidenceRef = { "job_id": string; "event_id": string }
 export type ApiCitedText = { "text": string; "evidence_refs": Array<ApiEvidenceRef> }
@@ -129,7 +129,9 @@ export interface BackendOperations {
   getTimelineOverview: { input: { path: { "job_id": string }; query: { "execution_id": string; "log_type"?: string; "submodule"?: string; "level"?: ApiLevel; "event_type"?: ApiEventType; "start"?: string; "end"?: string; "near_errors"?: boolean } }; output: ApiTimelineOverview }
   getEvent: { input: { path: { "job_id": string }; query: { "event_id": string } }; output: ApiEventDetail }
   getSource: { input: { path: { "job_id": string }; query: { "event_id": string; "before"?: number; "after"?: number } }; output: ApiSourceExcerpt }
+  listIncidents: { input: { path: { "job_id": string }; query?: { "execution_id"?: string; "candidate_type"?: "alarm" | "error" | "structure" | "duration" | "parameter"; "classification"?: "core_error" | "anomaly" | "related_alarm" | "reference_alarm"; "limit"?: number; "cursor"?: string } }; output: ApiIncidentSummaryPage }
+  getIncident: { input: { path: { "incident_id": string; "job_id": string } }; output: ApiIncidentDetail }
   getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","createJob","getJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","getJobSummary"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","createJob","getJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","getJobSummary"] as const

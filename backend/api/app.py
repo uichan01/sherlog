@@ -20,6 +20,7 @@ from api.execution_routes import router as execution_router
 from api.timeline_routes import router as timeline_router
 from api.job_routes import router as job_router
 from api.event_routes import router as event_router
+from api.incident_routes import router as incident_router
 
 SESSION_HEADER = APIKeyHeader(name='X-Sherlog-Session', scheme_name='LocalSession', auto_error=False)
 
@@ -75,4 +76,5 @@ def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory | None = 
     app.include_router(event_router)
     app.include_router(execution_router)
     app.include_router(timeline_router)
+    app.include_router(incident_router)
     return app
