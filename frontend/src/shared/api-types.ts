@@ -85,7 +85,7 @@ export type ApiJobFilePage = { "items": Array<ApiJobFile>; "page": ApiPageInfo }
 export type ApiExecutionPage = { "items": Array<ApiExecution>; "page": ApiPageInfo }
 export type ApiTimelineBin = { "start": string; "end": string; "events": number; "errors": number; "alarms": number }
 export type ApiTimeline = { "items": Array<ApiEventRecord>; "page": ApiPageInfo; "untimed_count": number; "previous_error_event_id": string | null; "next_error_event_id": string | null }
-export type ApiTimelineOverview = { "bins": Array<ApiTimelineBin>; "untimed_count": number }
+export type ApiTimelineOverview = { "bins": Array<ApiTimelineBin>; "untimed_count": number; "coverage": Array<ApiCoverage>; "provisional": boolean }
 export type ApiJobListItem = { "job_id": string; "profile_version": string; "pm": string; "target_date": string; "status": "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "stage": string | null; "progress": number; "created_at": string; "started_at": string | null; "finished_at": string | null; "mode": "process_index" | "full" }
 export type ApiJobProgress = { "job_id": string; "profile_version": string; "pm": string; "target_date": string; "status": "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "stage": string | null; "progress": number; "created_at": string; "started_at": string | null; "finished_at": string | null; "mode": "process_index" | "full"; "files_done": number | null; "files_total": number | null; "lines_read": number | null; "has_issues": boolean }
 export type ApiProfileSummary = { "profile_version": string; "name": string; "version": number; "status": "draft" | "validated" | "approved"; "source": "manual" | "llm"; "log_types": Array<string>; "can_proceed": boolean | null }
@@ -126,9 +126,10 @@ export interface BackendOperations {
   listExecutions: { input: { path: { "job_id": string }; query?: { "execution_type"?: "process" | "step" | "function" | "subfunction"; "parent_execution_id"?: string; "wafer_run_id"?: string; "recipe"?: string; "process_type"?: "PROC" | "POST"; "pairing_status"?: "paired" | "missing_end" | "orphan_end" | "duplicate_run" | "range_cut" | "boundary_only"; "limit"?: number; "cursor"?: string } }; output: ApiExecutionPage }
   getExecution: { input: { path: { "execution_id": string; "job_id": string } }; output: ApiExecution }
   getTimeline: { input: { path: { "job_id": string }; query: { "execution_id": string; "log_type"?: string; "submodule"?: string; "level"?: ApiLevel; "event_type"?: ApiEventType; "start"?: string; "end"?: string; "near_errors"?: boolean; "anchor_event_id"?: string; "limit"?: number; "cursor"?: string } }; output: ApiTimeline }
+  getTimelineOverview: { input: { path: { "job_id": string }; query: { "execution_id": string; "log_type"?: string; "submodule"?: string; "level"?: ApiLevel; "event_type"?: ApiEventType; "start"?: string; "end"?: string; "near_errors"?: boolean } }; output: ApiTimelineOverview }
   getEvent: { input: { path: { "job_id": string }; query: { "event_id": string } }; output: ApiEventDetail }
   getSource: { input: { path: { "job_id": string }; query: { "event_id": string; "before"?: number; "after"?: number } }; output: ApiSourceExcerpt }
   getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","createJob","getJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getEvent","getSource","getJobSummary"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","createJob","getJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","getJobSummary"] as const

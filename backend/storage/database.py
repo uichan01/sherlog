@@ -1,6 +1,6 @@
 """One writer thread, thread-owned read snapshots and unchanged shipped DDL."""
 import asyncio
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -125,6 +125,7 @@ class Database:
         self._writer_thread = None
         self._condition = threading.Condition()
         self._readers: dict[int, int] = {}
+        self._job_leases: dict[str, set] = {}
         self._state = 'new'
 
     def is_ready(self) -> bool:
@@ -224,6 +225,48 @@ class Database:
         self._verify(connection, sql)
         if connection.execute('PRAGMA journal_mode=WAL').fetchone()[0] != 'wal':
             raise StorageError('DB_NOT_READY')
+        # Connection-local guards disappear at close; shipped main DDL/version
+        # stay unchanged. Even a future purge using generic SQL honors leases.
+        def leased(job_id):
+            with self._condition:
+                return int(bool(self._job_leases.get(job_id)))
+        connection.create_function('sherlog_job_leased', 1, leased)
+        for table in ('analysis_job', 'log_file', 'parsed_event', 'execution'):
+            for action in ('INSERT','UPDATE','DELETE'):
+                condition = ("sherlog_job_leased(NEW.job_id)" if action=='INSERT' else
+                    "sherlog_job_leased(OLD.job_id) OR sherlog_job_leased(NEW.job_id)" if action=='UPDATE' else
+                    "sherlog_job_leased(OLD.job_id)")
+                connection.execute(f'''CREATE TEMP TRIGGER sherlog_export_{table}_{action}
+                    BEFORE {action} ON main.{table} WHEN {condition}
+                    BEGIN SELECT RAISE(ABORT,'sherlog_export_in_use'); END''')
+
+    @contextmanager
+    def job_lease(self, job_id, *, timeout=5):
+        """Serialize acquisition with deletes; hold no read connection or writer."""
+        token = object()
+        cancelled = False
+        future = None
+        def acquire(unit):
+            with self._condition:
+                if not cancelled:
+                    self._job_leases.setdefault(job_id, set()).add(token)
+        try:
+            future = self._submit(lambda: self._transaction(acquire))
+            try:
+                future.result(timeout=timeout)
+            except FutureTimeout:
+                raise StorageError('DB_BUSY') from None
+            yield
+        finally:
+            if future is not None:
+                future.cancel()
+            with self._condition:
+                cancelled = True
+                tokens = self._job_leases.get(job_id)
+                if tokens is not None:
+                    tokens.discard(token)
+                    if not tokens:
+                        del self._job_leases[job_id]
 
     def _verify(self, connection, sql):
         with closing(sqlite3.connect(':memory:', isolation_level=None)) as expected:

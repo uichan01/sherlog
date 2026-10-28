@@ -2371,6 +2371,48 @@
         "previous_error_event_id": null,
         "next_error_event_id": null
       }
+    },
+    {
+      "name": "empty minimap observed",
+      "operation_id": "getTimelineOverview",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "bins": [],
+        "untimed_count": 0,
+        "coverage": [
+          {
+            "source_root": "Module1",
+            "state": "observed",
+            "stats": {
+              "ok": 0,
+              "partial": 0,
+              "unparsed": 0
+            },
+            "issues": []
+          }
+        ],
+        "provisional": false
+      }
+    },
+    {
+      "name": "empty minimap unavailable",
+      "operation_id": "getTimelineOverview",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "bins": [],
+        "untimed_count": 0,
+        "coverage": [
+          {
+            "source_root": "Module1",
+            "state": "unavailable",
+            "stats": null,
+            "issues": []
+          }
+        ],
+        "provisional": true
+      }
     }
   ],
   "invalid": [
@@ -3849,6 +3891,16 @@
         "target_date": "20261006",
         "profile_version": "synthetic-v1",
         "mode": "streaming"
+      }
+    },
+    {
+      "name": "minimap must state observation context",
+      "kind": "schema",
+      "schema": "TimelineOverview",
+      "body": {
+        "bins": [],
+        "untimed_count": 0,
+        "provisional": false
       }
     }
   ]

@@ -127,8 +127,9 @@ def check_runtime_routes(doc):
     for name in ('AttributeCandidate','AttributeValue','ExecutionAttributes','Duration','Execution','ExecutionPage',
                  'Issue','JobConfig','Job','ParseTotals','Coverage','AlarmBin','WaferTiles','JobSummary'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime execution schema drift: ' + name
-    assert constraints(runtime['components']['schemas']['Timeline']) == constraints(doc['components']['schemas']['Timeline']), 'Runtime timeline schema drift'
-    for path in ('/jobs/{job_id}/executions', '/jobs/{job_id}/executions/{execution_id}', '/jobs/{job_id}/summary', '/jobs/{job_id}/timeline'):
+    for name in ('Timeline','TimelineBin','TimelineOverview'):
+        assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime timeline schema drift: '+name
+    for path in ('/jobs/{job_id}/executions', '/jobs/{job_id}/executions/{execution_id}', '/jobs/{job_id}/summary', '/jobs/{job_id}/timeline', '/jobs/{job_id}/timeline/overview'):
         actual = runtime['paths']['/api'+path]['get']
         expected = doc['paths'][path]['get']
         assert actual['responses']['200']['content']['application/json']['schema'] == expected['responses']['200']['content']['application/json']['schema']

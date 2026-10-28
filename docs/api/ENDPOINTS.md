@@ -354,7 +354,7 @@ wafer_run_id로 확인된 PROC/POST만 묶음. 미확인 웨이퍼와 부모를 
 
 구현: implemented · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-07, FR-08
 
-JSON 구현(-74). 비교 시각 키,file_id,byte_offset,event_id 순이며 시각 미상은 별도 말미 구간. 필터·양방향 키셋·anchor·ERROR 이동·near_errors를 지원한다. CSV/overview는 -75 후속이며 CSV Accept는 현재 406.
+JSON 또는 Accept:text/csv. 같은 공정/필터/정확한 키 정렬을 사용한다. CSV는 terminal만, cursor/anchor/limit 없이 최대 100000행. 전송 전 키 검사로 초과 413이며 삭제 lease·짧은 read 배치로 스트림한다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -377,9 +377,9 @@ JSON 구현(-74). 비교 시각 키,file_id,byte_offset,event_id 순이며 시�
 
 `GET /api/jobs/{job_id}/timeline/overview`
 
-구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-08
+구현: implemented · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-06 · 요구사항: FR-08
 
-같은 타임라인 필터에서 최대 120개 등폭 구간으로 집계. 필터 변경 때 갱신. 빈 구간도 반환. 알람·오류를 색과 수치로 구분.
+같은 타임라인 필터의 최대 120개 등폭 반열린 구간. 시각 미상 수·관측 품질·잠정 여부를 분리한다. terminal 결과만 제한 LRU에 캐시한다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -393,7 +393,7 @@ JSON 구현(-74). 비교 시각 키,file_id,byte_offset,event_id 순이며 시�
 | query | `end` | string | 아니오 | 미포함 경계 |
 | query | `near_errors` | boolean | 아니오 | 통합 순서에서 오류/알람 앞뒤 15개 이벤트 합집합. 기본값: False |
 
-성공: `200` TimelineOverview. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
+성공: `200` TimelineOverview. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`, `406`.
 
 ## `getEvent` — 이벤트와 연결 관계
 
@@ -1468,8 +1468,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `start` | string | 예 | 로그 현지 시각 원형. 시간대·Z를 붙이지 않음. |
-| `end` | string | 예 | 로그 현지 시각 원형. 시간대·Z를 붙이지 않음. |
+| `start` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `end` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `events` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `errors` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `alarms` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1490,6 +1490,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `bins` | TimelineBin[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `untimed_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `coverage` | Coverage[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `provisional` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `JobListItem`
 

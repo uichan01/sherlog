@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { request as httpRequest } from 'node:http'
 import { BackendController } from '../src/main/backend-controller.ts'
 
 test('real Python: settings/ETag, catalog, approved profile, job cancellation and interrupted recovery', {timeout:60000}, async()=>{
@@ -42,6 +43,7 @@ test('real Python: settings/ETag, catalog, approved profile, job cancellation an
     assert.equal((await controller.invoke('getJobSummary',{path:{job_id:first.job_id}})).status,409)
     assert.equal((await controller.invoke('getExecution',{path:{job_id:first.job_id,execution_id:'missing'}})).status,404)
     assert.equal((await controller.invoke('getTimeline',{path:{job_id:first.job_id},query:{execution_id:'missing'}})).status,404)
+    assert.equal((await controller.invoke('getTimelineOverview',{path:{job_id:first.job_id},query:{execution_id:'missing'}})).status,404)
     assert.equal((await invoke('cancelJob',{path:{job_id:first.job_id}})).data.status,'cancelled')
     const summary=(await invoke('getJobSummary',{path:{job_id:first.job_id}})).data
     assert.equal(summary.results_available,false)
@@ -60,6 +62,29 @@ test('real Python: settings/ETag, catalog, approved profile, job cancellation an
       assert.equal(timeline.items[0].event.event_id,event.event_id)
       assert.equal(timeline.page.provisional,false)
       assert.equal(timeline.untimed_count,0)
+      const overview=(await invoke('getTimelineOverview',{path:{job_id:first.job_id},query:{execution_id:'synthetic-process'}})).data
+      assert.equal(overview.bins.reduce((sum,bin)=>sum+bin.events,0),1)
+      assert.equal(overview.provisional,false)
+      assert.equal(overview.coverage.find(item=>item.source_root==='Module1').state,'unavailable')
+      // CSV stays a native streaming HTTP API; never expose a generic URL/header
+      // method or materialize a CSV in the renderer's JSON-only bridge.
+      const csv=await new Promise((resolve,reject)=>{
+        const owned=controller.run
+        const req=httpRequest({hostname:'127.0.0.1',port:owned.port,
+          path:'/api/jobs/'+encodeURIComponent(first.job_id)+'/timeline?execution_id=synthetic-process',
+          headers:{'X-Sherlog-Session':owned.token,Accept:'text/csv'}},response=>{
+            const chunks=[]
+            response.on('data',chunk=>chunks.push(chunk))
+            response.on('error',reject)
+            response.on('end',()=>resolve({status:response.statusCode,type:response.headers['content-type'],body:Buffer.concat(chunks).toString('utf8')}))
+          })
+        req.on('error',reject);req.end()
+      })
+      assert.equal(csv.status,200)
+      assert.equal(csv.type,'text/csv; charset=utf-8')
+      assert.equal(csv.body.charCodeAt(0),0xfeff)
+      assert.equal(csv.body.includes(event.event_id),true)
+      assert.equal(csv.body.endsWith(',OK A\r\n'),true)
       const source=(await invoke('getSource',input)).data
       assert.equal(source.state,'unchanged')
       assert.equal(source.lines[0].text,'ts=2026-10-06 18:00:00|OK A')

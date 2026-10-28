@@ -172,11 +172,12 @@ def test_strict_inputs(timeline, query):
     error(get(timeline[0], **query), 422, 'VALIDATION_ERROR')
 
 
-def test_body_duplicate_queries_and_csv_not_yet_implemented(timeline):
+def test_body_duplicate_queries_and_csv_content_negotiation(timeline):
     client = timeline[0]
     error(client.get(URL, params=[('execution_id', 'p1'), ('level', 'INFO'), ('level', 'ERROR')]), 422, 'VALIDATION_ERROR')
     error(client.request('GET', URL, params={'execution_id': 'p1'}, content=b'{}'), 422, 'VALIDATION_ERROR')
-    error(client.get(URL, params={'execution_id': 'p1'}, headers={'accept': 'text/csv'}), 406, 'NOT_ACCEPTABLE')
+    assert client.get(URL, params={'execution_id':'p1'}, headers={'accept':'text/csv'}).content.startswith(b'\xef\xbb\xbfjob_id,')
+    error(client.get(URL, params={'execution_id':'p1'}, headers={'accept':'text/html'}),406,'NOT_ACCEPTABLE')
     valid(client.get(URL, params={'execution_id': 'p1'}, headers={'accept': 'application/json'}), 'Timeline')
 
 

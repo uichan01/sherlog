@@ -256,3 +256,8 @@ result_directory는 DB를 열기 전 기동 JSON에서 처음 지정한다. PUT 
 ## 타임라인 JSON 구현 (-74)
 
 2026-10-28 `getTimeline` JSON을 구현하고 고정 Electron bridge에 추가했다. [타임라인 API](../TIMELINE_API.md)의 범위·오류/알람 이웃·양방향 키셋·시각 미상·anchor·ERROR 이동·예산 규칙을 따른다. CSV Accept는 현재 406이며 CSV/미니맵은 -75 후속이다. 기존 CSV 설계는 구현 완료를 뜻하지 않는다. 실제 복원/분석(-72/-84)과 화면 API 전환은 별도다.
+
+
+## 미니맵·CSV 구현 (-75)
+
+2026-10-28 getTimelineOverview와 getTimeline의 text/csv 응답을 구현했다. [미니맵·CSV API](../TIMELINE_EXPORT_API.md)의 동일 집합·bin/coverage/provisional·캐시 및 terminal·전송 전 100001키 검사·작업 lease·짧은 배치/중단 규칙을 따른다. -74 기록의 CSV 406은 당시 상태이며 현재는 CSV cursor/anchor/limit 입력 422, 진행 중 409, 10만 행 초과 413이다. FE 파일 저장 IPC와 실제 -72/-84 연동은 후속이다.
