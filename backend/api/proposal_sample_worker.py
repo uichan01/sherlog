@@ -5,6 +5,7 @@ import stat
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(1, str(Path(__file__).resolve().parent))  # embeddable Python(._pth)은 스크립트 폴더를 자동으로 넣지 않는다
 from catalog_worker import contained, identity
 from parsing.sampling import select_sample
 
