@@ -139,7 +139,7 @@ npm run test:packaged:storage
 - 새 Windows 10/11 사용자/VM에서 Python·Node 없이 네트워크를 끊고 설치→기동→종료.
 - 새 표준 사용자에서 DB/설정 쓰기 위치 확인. 현재 사용자에서 실제 deny-write 설치 ACL은 별도 통과했다.
 - 서로 다른 앱/DB 버전 간 업데이트·마이그레이션과 디스크 부족 안내. 같은 버전 NSIS 재설치/제거 시 선택한 user-data 보존은 별도 검증한다.
-- -99의 실제 EC2 생성 설치파일을 Windows에서 실행.
+- -99의 실제 EC2 생성 설치파일을 Windows에서 실행. → 아래 "-99 EC2 설치파일 빌드"에 기록 (Python 미설치 · Node 설치 PC)
 - -84 이후 핵심 더미 분석→원문 조회, -89 실제 목표 PC/공유 경로 검증.
 
 연결 실패 시 설치 폴더에 쓰기 권한을 추가하거나 시스템 Python을 설치하는 방식으로 우회하지 않는다. 우선 backend 리소스·manifest·런타임 DLL·사용자 결과 경로·백신 격리 기록을 확인한다. 손상된 앱 리소스는 검증된 설치본으로 교체하고 사용자 DB는 보존한다. DB 버전/구조 오류는 지원 버전·마이그레이션 절차를 확인하며 DB를 삭제해 숨기지 않는다. 민감한 원문·세션·키가 담긴 진단을 외부에 올리지 않는다.
@@ -200,3 +200,23 @@ Windows 개발 PC에서 공식 embeddable Python 3.12.10·SQLite 3.49.1·Electro
 - 최신 설치파일: `SHERLOG-0.1.0-win-x64-setup.exe`, **137,584,634 bytes**, SHA256 `8a996766a57dd5aa0663e992485b720a7f14e67f1c01a61ed887197d2d9100d0`.
 
 이 MR의 dev 병합 기준은 고정 입력/번들 검사, 기존 API/worker 회귀, 실제 Windows 설치·실행과 데이터 보존, 최신 CI 성공 및 충돌/미해결 리뷰 유무다. 새 Windows·목표 PC, -99 EC2 산출물, -84 통합 분석, OS 공간 소진 및 다른 DB 스키마 마이그레이션은 제품 통합/배포 전에 검증한다. dev 병합이 -88 전체 완료나 공개 배포 승인을 뜻하지 않으며 Jira는 남은 완료 조건과 함께 진행 중으로 유지한다. 실제 최신 CI와 MR 검토 상태는 MR/Jira 기록을 따른다.
+
+## -99 EC2 설치파일 빌드 (2026-10-28 · 강현지)
+
+`.gitlab-ci.yml`의 `package-backend` → `package-windows`가 Windows PC 없이 EC2 러너에서 위 번들과 NSIS 설치파일을 만든다. MR·Run pipeline에서는 `package-backend`를 눌러야 돌고, `vX.Y.Z` 태그에서는 자동이다. 설치파일은 잡 artifact 한도(100MB)를 넘어서 Generic Package Registry `sherlog-windows/<package.json 버전>-pipeline.<번호>`에 올린다. Release 게시·서명·태그는 하지 않는다. 잡 구성은 [CI_PIPELINE](CI_PIPELINE.md) 2장.
+
+| 항목 | 값 |
+| --- | --- |
+| 러너 | `sherlog-ci` (EC2 Ubuntu, docker 실행기, gitlab-runner 18.11.4) |
+| 번들 | `python:3.14.10-slim`에서 `build_windows_backend.py` → `--verify` |
+| 설치파일 | `electronuserland/builder:wine` = `sha256:f3a8d451994c881d0972e7b1846ee4d4fdc15eb41fc6b1f350b38cbf99ca90fe`, Node v24.22.1, electron-builder 26.18.0, Electron 45.0.0, NSIS 3.0.4.1. Wine은 NSIS·실행파일 리소스 편집에만 쓰고 Python은 실행하지 않는다 |
+| 확인한 산출물 | 커밋 `de18821`(-110 브랜딩 이전), pipeline 145, `SHERLOG-0.1.0-win-x64-setup.exe` 137,588,100 bytes, SHA256 `29eb02ee1b4f59203d07f3cc8516faaaec792b0affa019025bd7007ba0473541` |
+
+Windows 확인 (강현지 PC: Python 미설치, Node 설치됨 — 위 "새 Windows/VM" 항목을 대신하지 않는다):
+
+- Package Registry에서 받은 파일의 SHA256이 CI 출력과 같다.
+- 네트워크를 끊고 한글·공백 경로에 설치 → 실행 시 백엔드가 설치본 `resources\backend\python\python.exe`로 뜨고, 창을 닫으면 python.exe가 남지 않는다.
+- `SHERLOG_PACKAGED_EXECUTABLE`에 설치본을 지정한 `test:packaged:backend` 통과. 첫 1회는 프로파일 검증 중 창이 닫혀(`Target page ... closed`) 실패했고 이후 반복 실행은 통과했다. 원인은 확인하지 못했다.
+- 설치 폴더의 uninstaller로 제거.
+
+초기 PoC(자체 3.12.10 번들)에서 worker 3개가 같은 폴더 모듈을 이름만으로 import해 설치본에서 `ROOT_UNAVAILABLE`로 실패하는 문제를 찾았다. `._pth`가 스크립트 폴더를 `sys.path`에 넣지 않기 때문이며, -88의 `api.*` import로 해결됐다.
