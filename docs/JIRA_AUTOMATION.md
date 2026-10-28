@@ -112,7 +112,7 @@ HTTP 200과 감사 로그 상위 성공만으로 판단하지 않고 조건 값�
 
 ## 운영 범위
 
-- 파트는 FE·BE·AI·DATA입니다. `needs-fix`는 제목 수정 시 자동 제거하고 `needs-planning`은 준비 조건 보완 후 담당자가 제거합니다.
+- 파트는 FE·BE·AI·DATA·INFRA입니다([컨벤션 §3](JIRA_CONVENTION.md#3-파트와-담당자)). `INFRA`는 2026-10-28 컨벤션에 추가했고(S15P31B107-111), 같은 날 J-01 규칙의 허용 파트에 Jira 화면에서 추가했습니다(강현지). 테스트 이슈 S15P31B107-112 `[INFRA] …` 생성 시 `INFRA` 레이블 자동 부여, `needs-fix`·안내 댓글 없음을 확인했습니다. J-01 파트 목록을 바꿀 때는 컨벤션 §3 표와 이 줄을 함께 갱신합니다. `needs-fix`는 제목 수정 시 자동 제거하고 `needs-planning`은 준비 조건 보완 후 담당자가 제거합니다.
 - MR 댓글은 Jira의 이슈당 한 번 옵션입니다. MR별·이벤트 ID별 중복 저장은 미구현이며 후속 MR 실행 근거는 GitLab·Jira 감사 로그에서 확인합니다.
 - 기존 설명·명시한 기한은 보존합니다. Epic·Story 완료, 담당자 재배정, 스프린트 생성·이월과 `dev → main` 배포는 수행하지 않습니다.
 - 문서 작업은 `feat/jira-convention`의 [MR !4](https://lab.ssafy.com/s15-final/S15P31B107/-/merge_requests/4)로 검토합니다. Task `S15P31B107-8`은 MR 검토가 남아 진행 중을 유지합니다.
