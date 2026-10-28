@@ -15,8 +15,8 @@ dev 병합      ─▶ backend · frontend · api-contract ─▶ preview-deploy
 | --- | --- | --- |
 | MR 생성·MR 브랜치에 push | 테스트 잡 | MR 화면에 결과 표시. 실패하면 병합 버튼이 막힘 |
 | `dev`에 병합(push) | 테스트 잡 + 미리보기 배포 | 성공·실패 모두 MM 카드 |
-| `vX.Y.Z` 태그 | 테스트 잡 | 설치파일 게시 잡은 아직 없음 (-15 Epic) |
-| Build → Pipelines → Run pipeline | 테스트 잡 | 수동 재확인용 |
+| `vX.Y.Z` 태그 | 테스트 잡 + Windows 설치파일 | 설치파일을 Package Registry `sherlog-windows`에 올림. Release 게시는 아직 없음 |
+| Build → Pipelines → Run pipeline | 테스트 잡 | 수동 재확인용. MR · Run pipeline에서는 `package-backend` ▶를 누르면 설치파일까지 |
 
 - **기능 브랜치에 push만 해서는 파이프라인이 생기지 않습니다.** MR을 열어야 돕니다. 미리 확인하고 싶으면 Draft MR을 엽니다.
 - `dev`·`main`은 보호 브랜치입니다. 직접 push는 막혀 있고(Allowed to push: No one) Developer 이상이 MR로 병합합니다. MR은 **파이프라인이 성공해야 병합**됩니다 (Pipelines must succeed).
@@ -29,6 +29,8 @@ dev 병합      ─▶ backend · frontend · api-contract ─▶ preview-deploy
 | `frontend` | test | `npm ci` → `test:model` → `build:web`(타입 검사 포함) | `cd frontend` → `npm ci` → `npm run test:model` → `npm run build:web` |
 | `api-contract` | test | API 계약·참고 조회 검사 | `python scripts/check_api_contract.py` 외 `.gitlab-ci.yml`의 명령 |
 | `windows-backend-bundle` | test | Linux Python에서 Windows ZIP/wheel 조립·해시/입력 검사·오프라인 재조립 | `python scripts/build_windows_backend.py` → `--verify` → `--offline --output .build/windows/offline-backend` |
+| `package-backend` | package | 수동(태그는 자동). Windows용 Python · wheel · 백엔드 번들 조립 (-88 빌더) | `python scripts/build_windows_backend.py` → `--verify` |
+| `package-windows` | package | `package-backend` 다음. `electronuserland/builder:wine`에서 NSIS 설치파일 → Package Registry `sherlog-windows/<버전>-pipeline.<번호>` | Windows에서 `cd frontend` → `npm run package:win` ([WINDOWS_PACKAGING](WINDOWS_PACKAGING.md)) |
 | `preview-deploy` | deploy | `dev`에서만. EC2에서 미리보기 이미지를 다시 빌드·기동 | 해당 없음 (서버 작업) |
 | `notify-success` | .post | `dev` 성공 시 MM 카드 | `MM_WEBHOOK_URL` 없이 `python .gitlab/ci_notify.py` → 보낼 JSON 출력 |
 | `notify-failure` | .post | 어디서든 실패 시 MM 카드 + 실행자 멘션 | 위와 같음 |
