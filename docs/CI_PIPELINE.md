@@ -1,6 +1,6 @@
 # CI 파이프라인과 미리보기
 
-> 기준: 2026-10-27 · `.gitlab-ci.yml` · 담당 BE 강현지 (S15P31B107-98)
+> 기준: 2026-10-28 · `.gitlab-ci.yml` · 기본 CI 담당 BE 강현지 (-98), Windows backend 번들 검사 BE 이어진 (-88)
 
 MR과 `dev` 병합마다 GitLab이 테스트·빌드를 돌리고, `dev`에 병합되면 웹 미리보기를 다시 띄운 뒤 Mattermost에 결과 카드를 보냅니다. 설정 파일은 [`.gitlab-ci.yml`](../.gitlab-ci.yml), 알림은 [`.gitlab/ci_notify.py`](../.gitlab/ci_notify.py), 미리보기는 [`deploy/preview/`](../deploy/preview/)입니다.
 
@@ -28,11 +28,12 @@ dev 병합      ─▶ backend · frontend · api-contract ─▶ preview-deploy
 | `backend` | test | `requirements-dev.lock` 설치 → `pytest` | `cd backend` → `pip install -r requirements-dev.lock` → `pytest` |
 | `frontend` | test | `npm ci` → `test:model` → `build:web`(타입 검사 포함) | `cd frontend` → `npm ci` → `npm run test:model` → `npm run build:web` |
 | `api-contract` | test | API 계약·참고 조회 검사 | `python scripts/check_api_contract.py` 외 `.gitlab-ci.yml`의 명령 |
+| `windows-backend-bundle` | test | Linux Python에서 Windows ZIP/wheel 조립·해시/입력 검사·오프라인 재조립 | `python scripts/build_windows_backend.py` → `--verify` → `--offline --output .build/windows/offline-backend` |
 | `preview-deploy` | deploy | `dev`에서만. EC2에서 미리보기 이미지를 다시 빌드·기동 | 해당 없음 (서버 작업) |
 | `notify-success` | .post | `dev` 성공 시 MM 카드 | `MM_WEBHOOK_URL` 없이 `python .gitlab/ci_notify.py` → 보낼 JSON 출력 |
 | `notify-failure` | .post | 어디서든 실패 시 MM 카드 + 실행자 멘션 | 위와 같음 |
 
-- 테스트 잡 3개는 동시에 돕니다. Python 3.12 · Node 24 이미지를 사용합니다.
+- 기본 테스트 잡 3개와 변경 경로에 해당하는 `windows-backend-bundle`은 병렬 실행할 수 있습니다. Python 3.12 · Node 24 이미지를 사용합니다. 번들 검사는 backend·Windows 설정·builder·CI 파일이 바뀌면 실행하며, Windows 실행파일을 Linux에서 실행하거나 설치파일/Release/바이너리 artifact를 게시하지 않습니다. -99의 EC2 NSIS 설치파일 PoC와 별도입니다.
 - 미리보기 배포는 `resource_group: preview`라서 동시에 병합되어도 하나씩 순서대로 진행됩니다.
 
 ## 3. 실패했을 때 보는 곳

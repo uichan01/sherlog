@@ -16,7 +16,7 @@ function verify() {
   if (manifest.format !== 1 || manifest.target !== 'win32-x64') throw new Error('Expected Windows x64 backend bundle.')
   const sourcePaths = ['deploy/windows/python-runtime.json', 'deploy/windows/requirements.lock',
     'backend/requirements.txt', 'backend/requirements.lock', 'scripts/build_windows_backend.py']
-  for (const name of ['api', 'parsing', 'storage']) {
+  for (const name of ['api', 'parsing', 'storage', 'analysis']) {
     for (const path of files(join(root, 'backend', name))) {
       if (/\.(py|json|sql)$/.test(path) && !path.split('/').some(part => ['__pycache__', 'examples'].includes(part)) && !path.endsWith('bench.py')) {
         sourcePaths.push(`backend/${name}/${path}`)

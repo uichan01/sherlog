@@ -50,7 +50,7 @@ HTTP 계약은 **20/40개**다. -87은 기존 20개 구현 API의 타입 고정 
 | 묶음 | Jira | 남은 결과와 선행 조건 |
 | --- | --- | --- |
 | 실행/타임라인 | -73 / -74 / -75 | 실행 목록·상세·terminal 요약, 타임라인 필터·양방향 키셋·anchor/ERROR 이동, 미니맵·CSV. BE 2 -72/-18 등이 선행 |
-| 앱 패키징 | -88 | [embeddable Python B방식](WINDOWS_PACKAGING.md) 번들·Windows lock/해시·Electron 경로·NSIS 설정·실행 검증. MR 검토/병합, -84 실제 분석·새 Windows/목표 PC 최종 검증 대기. EC2 PoC는 강현지 -99와 분담 |
+| 앱 패키징 | -88 | [embeddable Python B방식](WINDOWS_PACKAGING.md) 번들(analysis 포함)·Windows lock/해시·Electron 경로·NSIS·실제 읽기 전용 ACL/재설치·DB 오류 경계 검증, Linux 조립 CI 추가. MR 검토/병합, -84 실제 분석·새 Windows/목표 PC 최종 검증 대기. EC2 PoC는 강현지 -99와 분담 |
 | 사건·요청형 AI | -78 / -79 / -85 | 사건 조회, AI 요청 접수·상태·취소·provider, 근거/토큰·문장별 인용 검증. BE 2 -77/-80 및 실제 AI 연결 필요 |
 | 정상 기준 API | -81 | 정상 기준 미리보기·불변 버전 저장·조회. 계산 엔진 -80 선행 |
 | 통합 실행 | -84 | DATA 파일을 한 번 읽고 BE 분석 단계로 연결해 배치 저장. -71 및 BE 2 -72/-77/-80 선행 |

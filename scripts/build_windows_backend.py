@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / '.build'
 CONFIG = ROOT / 'deploy/windows/python-runtime.json'
 LOCK = ROOT / 'deploy/windows/requirements.lock'
-PACKAGES = ('api', 'parsing', 'storage')
+PACKAGES = ('api', 'parsing', 'storage', 'analysis')
 
 
 def digest(path):

@@ -44,6 +44,22 @@ api-contract:
     - python -m unittest discover -s scripts -p test_domain_review.py
     - python -m unittest discover -s scripts -p test_windows_backend.py
 
+windows-backend-bundle:
+  stage: test
+  image: python:3.12-slim
+  rules:
+    - changes:
+        - .gitlab-ci.yml
+        - backend/**/*
+        - deploy/windows/**/*
+        - scripts/build_windows_backend.py
+        - frontend/scripts/check-backend-bundle.cjs
+  script:
+    - python scripts/build_windows_backend.py
+    - python scripts/build_windows_backend.py --verify
+    - python scripts/build_windows_backend.py --offline --output .build/windows/offline-backend
+  # Verify Linux assembly only; no installer, release or binary artifact upload.
+
 preview-deploy:
   stage: deploy
   tags: [ec2-deploy]

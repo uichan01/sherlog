@@ -46,6 +46,11 @@ class WindowsBackendTests(unittest.TestCase):
         with patch.object(builder, 'LOCK', lock), self.assertRaises(ValueError):
             builder.check_locks()
 
+    def test_analysis_module_is_an_input_to_packaging_and_stale_checks(self):
+        sources = builder.inputs()
+        self.assertIn('backend/analysis/ordering.py', sources)
+        self.assertIn('backend/analysis/__init__.py', sources)
+
     def test_cached_runtime_hash_is_checked_even_offline(self):
         archive = self.root / 'python.zip'
         archive.write_bytes(b'corrupt')

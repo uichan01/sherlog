@@ -71,6 +71,7 @@ resources/backend/
   app/api/                    # API·진입점·subprocess workers
   app/parsing/                # DATA 모듈·프로파일·스키마·사전
   app/storage/                # 저장 계층·schema.sql
+  app/analysis/               # BE 2 분석 모듈(-18 ordering 포함)
   manifest.json               # 입력·번들 파일·wheel의 SHA256과 버전
   requirements.lock
   python-runtime.json
@@ -117,6 +118,8 @@ npm run test:bridge
 # 실제 Windows 패키지 → sandbox preload → main → 동봉 Python
 $env:SHERLOG_TEST_COPY_PACKAGE = '1'
 npm run test:packaged:backend
+# Windows 실제 ACL·NSIS 재설치/제거·DB 오류 경계 (기존 SHERLOG 설치가 있으면 거부)
+npm run test:packaged:storage
 ```
 
 원문 조회용 저장 이벤트는 테스트가 DATA 파서로 만든 합성 이벤트를 종료된 테스트 DB에 심은 fixture다. -84 통합 실행기를 구현하거나 실제 분석 성공을 입증한 테스트가 아니다. `test:packaged:backend`는 앱 자식의 PATH에서 Python/Node를 제거하고 가짜 PYTHONHOME/PYTHONPATH와 개발 Python override를 넣어 격리를 검사한다. Python이 설치된 개발 PC에서 수행한 검사이므로 **Python/Node 미설치 새 Windows VM 검증과 동일하지 않다.**
@@ -124,8 +127,8 @@ npm run test:packaged:backend
 다음 항목은 실제 결과를 기록한 뒤에만 완료한다.
 
 - 새 Windows 10/11 사용자/VM에서 Python·Node 없이 네트워크를 끊고 설치→기동→종료.
-- 읽기 전용 설치 폴더·표준 사용자에서 DB/설정 쓰기 위치 확인.
-- 설치/업데이트/제거 후 결과 보존과 미지원 DB·권한·디스크 부족 안내.
+- 새 표준 사용자에서 DB/설정 쓰기 위치 확인. 현재 사용자에서 실제 deny-write 설치 ACL은 별도 통과했다.
+- 서로 다른 앱/DB 버전 간 업데이트·마이그레이션과 디스크 부족 안내. 같은 버전 NSIS 재설치/제거 시 선택한 user-data 보존은 별도 검증한다.
 - -99의 실제 EC2 생성 설치파일을 Windows에서 실행.
 - -84 이후 핵심 더미 분석→원문 조회, -89 실제 목표 PC/공유 경로 검증.
 
@@ -142,4 +145,15 @@ Windows 개발 PC에서 공식 embeddable Python 3.12.10·SQLite 3.49.1·Electro
 - NSIS 설치파일 생성(약 136MB) 및 기존 SHERLOG 설치가 없는 개발 PC의 workspace 전용 한글 경로에 실제 설치→위 패키지 검사→공식 uninstaller 제거 성공. 사용자 일반 설치·결과는 건드리지 않았다.
 - 작업 중 추가된 dev 2c7aea9의 웨이퍼 결과 화면을 반영한 뒤 모델 87개·타입 검사·Electron 빌드를 재검증했다. backend 코드가 바뀌지 않은 FE 변경이며 backend 전체 611개는 앞선 기준의 결과다.
 
-611개 backend 회귀의 환경은 기존 개발 Python 3.12.14이며, 동봉 3.12.10은 위 실제 API/worker/패키지 검사로 별도 검증했다. 새 Windows/EC2/읽기 전용 ACL/업데이트 후 결과 보존/실제 분석 실행은 위 후속 조건과 구분한다. 설치파일은 Git에 커밋하거나 외부에 게시하지 않는다. 최신 dev 반영 후 결과와 산출물 해시는 MR 검증 기록을 따른다.
+611개 backend 회귀의 환경은 기존 개발 Python 3.12.14이며, 동봉 3.12.10은 위 실제 API/worker/패키지 검사로 별도 검증했다. 최초 검증에서 남았던 ACL·재설치 보존 항목은 아래 추가 검증으로 보완한다. 새 Windows/EC2/실제 분석 실행은 별도 조건이다. 설치파일은 Git에 커밋하거나 외부에 게시하지 않는다. 최신 dev 반영 후 결과와 산출물 해시는 MR 검증 기록을 따른다.
+
+## MR !90 추가 검증 (2026-10-28)
+
+- 기존 커밋 bfa4537의 [CI 246353](https://lab.ssafy.com/s15-final/S15P31B107/-/pipelines/246353)는 성공했다. 이후 dev 1e9fe1a의 -18 병합을 반영하고 BE 작업표 충돌을 해결했다. -18은 Jira 완료·dev 병합 근거만 갱신했으며 다른 담당자의 미확인 작업을 완료 처리하지 않았다.
+- 새 `analysis` 패키지를 builder와 stale 검사 양쪽에 포함했다. 배포본에서 `analysis.ordering` import/정수 마이크로초 계산, 해당 모듈 회귀 25개, 빌드 경계 6개를 검증했다. 이때 번들은 14개 wheel·589개 파일이다.
+- `test:packaged:storage`는 복사한 설치 폴더에 현재 사용자의 실제 NTFS 쓰기/추가/삭제 거부 ACL을 적용한다. 새 파일 생성과 기존 manifest의 쓰기 열기가 권한 오류로 실패함을 먼저 확인한 뒤 실제 패키지의 설정·카탈로그·DATA worker·재시작을 검사한다. 테스트 종료 시 ACL을 복구한다. 파일 속성의 읽기 전용 비트 검사와 구분한다.
+- NSIS로 한글 테스트 경로에 설치하고 선택한 user-data의 설정값 37과 DB를 보존한 채 동일 버전 설치파일을 다시 실행한다. 재설치 직후 DB/설정 SHA256 일치와 재실행 후 설정값·health를 확인하고, 공식 제거 후에도 DB/설정 SHA256이 같은지 검사한다. 이는 **동일 버전 재설치 및 선택한 user-data 경로**의 결과이며 다른 버전 마이그레이션·새 사용자 기본 경로 검증은 남는다.
+- user_version=999인 합성 DB와 손상된 합성 DB에서 실제 앱의 연결 실패 표시·API 사용 거부·DB 바이트 보존을 통과했다. 기존 정상 DB가 있는 결과 폴더에 실제 deny-write ACL을 설정한 경우도 연결 실패 표시와 기존 DB SHA256 보존을 통과했다. 현재 화면은 공통 연결 실패 안내이며 DB 원인 코드별 상세 UI를 제공한다고 주장하지 않는다.
+- 로컬 Docker 엔진이 응답하지 않아 Linux 검증은 MR의 `windows-backend-bundle` 잡으로 수행한다. Windows 런타임을 실행하지 않고 고정 ZIP/wheel 조립·manifest 검증·캐시만 사용하는 재조립을 검사하며 설치파일/Release/바이너리 artifact를 올리지 않는다. -99의 실제 EC2 NSIS 빌드와 Windows 실기기 설치 확인은 별도다.
+
+테스트용 ACL·설치·DB/설정은 저장소 `.build/tests` 아래 생성한다. 기존 SHERLOG 설치가 다른 경로에 있으면 설치/재설치를 거부하며, 제품 코드에 테스트 전용 IPC·환경변수 분기를 추가하지 않는다. 추가 검증의 최종 성공/실패·CI·설치파일 해시는 MR/Jira 기록을 따른다.
