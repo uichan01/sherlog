@@ -250,7 +250,15 @@
         "execution_count": 1,
         "incident_count": 1,
         "alarm_histogram": [],
-        "results_available": true
+        "results_available": true,
+        "wafer_tiles": {
+          "total": 0,
+          "interrupted": 0,
+          "attention": 0,
+          "clear": 0,
+          "unknown": 0
+        },
+        "unlinked_execution_count": 1
       },
       "status": "200"
     },

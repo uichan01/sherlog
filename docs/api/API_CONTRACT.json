@@ -2933,10 +2933,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "조회 시간/행/응답 크기 예산 초과 또는 DB 일시 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + BE 2",
         "x-screens": [
           "SC-03a",
@@ -3041,10 +3051,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "조회 시간/행/응답 크기 예산 초과 또는 DB 일시 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + BE 2",
         "x-screens": [
           "SC-07"
@@ -5506,7 +5526,7 @@
             }
           },
           "503": {
-            "description": "조회 예산 초과 또는 실행기 혼잡. 범위를 줄이거나 다시 시도",
+            "description": "조회 시간/행/응답 크기 예산 초과 또는 DB 일시 오류",
             "content": {
               "application/json": {
                 "schema": {
@@ -5517,7 +5537,7 @@
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-00",
@@ -7345,43 +7365,42 @@
         "title": "JobCreate"
       },
       "Issue": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "stage": {
             "type": "string",
-            "description": ""
+            "title": "Stage"
           },
           "source_root": {
             "anyOf": [
               {
-                "type": "string",
-                "description": ""
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Source Root"
           },
           "code": {
             "type": "string",
-            "description": ""
+            "title": "Code"
           },
           "message": {
             "type": "string",
-            "description": ""
+            "title": "Message"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "stage",
           "source_root",
           "code",
           "message"
-        ]
+        ],
+        "title": "Issue"
       },
       "JobConfig": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "mode": {
             "type": "string",
@@ -7389,27 +7408,28 @@
               "process_index",
               "full"
             ],
-            "description": ""
+            "title": "Mode"
           },
           "roots": {
-            "type": "object",
             "additionalProperties": {
               "$ref": "#/components/schemas/RootConfig"
-            }
+            },
+            "type": "object",
+            "title": "Roots"
           },
           "pm_aliases": {
-            "type": "object",
             "additionalProperties": {
-              "type": "string",
-              "description": ""
-            }
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Pm Aliases"
           },
           "baselines": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/BaselineChoice"
             },
-            "description": ""
+            "type": "array",
+            "title": "Baselines"
           },
           "policy": {
             "$ref": "#/components/schemas/Policy"
@@ -7418,31 +7438,33 @@
             "anyOf": [
               {
                 "type": "string",
-                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Observation Start"
           },
           "observation_end": {
             "anyOf": [
               {
                 "type": "string",
-                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Observation End"
           },
           "allow_alarm_unavailable": {
             "type": "boolean",
-            "description": "요청 시 명시적으로 선택한 값."
+            "title": "Allow Alarm Unavailable"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "mode",
           "roots",
@@ -7452,41 +7474,41 @@
           "observation_start",
           "observation_end",
           "allow_alarm_unavailable"
-        ]
+        ],
+        "title": "JobConfig"
       },
       "ParseTotals": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "ok": {
             "type": "integer",
-            "minimum": 0,
-            "description": ""
+            "minimum": 0.0,
+            "title": "Ok"
           },
           "partial": {
             "type": "integer",
-            "minimum": 0,
-            "description": ""
+            "minimum": 0.0,
+            "title": "Partial"
           },
           "unparsed": {
             "type": "integer",
-            "minimum": 0,
-            "description": ""
+            "minimum": 0.0,
+            "title": "Unparsed"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "ok",
           "partial",
           "unparsed"
-        ]
+        ],
+        "title": "ParseTotals"
       },
       "Coverage": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "source_root": {
             "type": "string",
-            "description": ""
+            "title": "Source Root"
           },
           "state": {
             "type": "string",
@@ -7497,7 +7519,7 @@
               "unavailable",
               "out_of_scope"
             ],
-            "description": ""
+            "title": "State"
           },
           "stats": {
             "anyOf": [
@@ -7510,129 +7532,24 @@
             ]
           },
           "issues": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/Issue"
             },
-            "description": ""
+            "type": "array",
+            "title": "Issues"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "source_root",
           "state",
           "stats",
           "issues"
-        ]
+        ],
+        "title": "Coverage"
       },
       "Job": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "job_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
-          },
-          "profile_version": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
-          },
-          "pm": {
-            "type": "string",
-            "description": ""
-          },
-          "target_date": {
-            "type": "string",
-            "description": "공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사.",
-            "pattern": "^\\d{8}$"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "queued",
-              "parsing",
-              "analyzing",
-              "completed",
-              "failed",
-              "cancelled"
-            ],
-            "description": ""
-          },
-          "stage": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": "catalog/read/pairing/detection/baseline 등. BE 제안 어휘."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "progress": {
-            "type": "number",
-            "description": "",
-            "minimum": 0,
-            "maximum": 100
-          },
-          "config": {
-            "$ref": "#/components/schemas/JobConfig"
-          },
-          "issues": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Issue"
-            },
-            "description": ""
-          },
-          "created_at": {
-            "type": "string",
-            "description": "앱 기록 시각. UTC ISO 8601 Z.",
-            "format": "date-time",
-            "pattern": "Z$"
-          },
-          "started_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": "앱 기록 시각. UTC ISO 8601 Z.",
-                "format": "date-time",
-                "pattern": "Z$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "finished_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": "앱 기록 시각. UTC ISO 8601 Z.",
-                "format": "date-time",
-                "pattern": "Z$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "job_id",
-          "profile_version",
-          "pm",
-          "target_date",
-          "status",
-          "stage",
-          "progress",
-          "config",
-          "issues",
-          "created_at",
-          "started_at",
-          "finished_at"
-        ],
         "allOf": [
           {
             "if": {
@@ -7668,9 +7585,8 @@
               "properties": {
                 "started_at": {
                   "type": "string",
-                  "description": "앱 기록 시각. UTC ISO 8601 Z.",
-                  "format": "date-time",
-                  "pattern": "Z$"
+                  "pattern": "Z$",
+                  "format": "date-time"
                 },
                 "finished_at": {
                   "type": "null"
@@ -7694,9 +7610,8 @@
               "properties": {
                 "finished_at": {
                   "type": "string",
-                  "description": "앱 기록 시각. UTC ISO 8601 Z.",
-                  "format": "date-time",
-                  "pattern": "Z$"
+                  "pattern": "Z$",
+                  "format": "date-time"
                 }
               }
             }
@@ -7713,9 +7628,8 @@
               "properties": {
                 "started_at": {
                   "type": "string",
-                  "description": "앱 기록 시각. UTC ISO 8601 Z.",
-                  "format": "date-time",
-                  "pattern": "Z$"
+                  "pattern": "Z$",
+                  "format": "date-time"
                 },
                 "progress": {
                   "const": 100
@@ -7723,37 +7637,145 @@
               }
             }
           }
-        ]
+        ],
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Job Id"
+          },
+          "profile_version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Profile Version"
+          },
+          "pm": {
+            "type": "string",
+            "title": "Pm"
+          },
+          "target_date": {
+            "type": "string",
+            "pattern": "^\\d{8}$",
+            "title": "Target Date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "parsing",
+              "analyzing",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "progress": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress"
+          },
+          "config": {
+            "$ref": "#/components/schemas/JobConfig"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "created_at": {
+            "type": "string",
+            "pattern": "Z$",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "Z$",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "Z$",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "job_id",
+          "profile_version",
+          "pm",
+          "target_date",
+          "status",
+          "stage",
+          "progress",
+          "config",
+          "issues",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "Job"
       },
       "AlarmBin": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "start": {
             "type": "string",
-            "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$",
+            "title": "Start"
           },
           "end": {
             "type": "string",
-            "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$",
+            "title": "End"
           },
           "count": {
             "type": "integer",
-            "minimum": 0,
-            "description": "실제 alarm_act 이벤트 수. 사건 수 아님."
+            "minimum": 0.0,
+            "title": "Count"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "start",
           "end",
           "count"
-        ]
+        ],
+        "title": "AlarmBin"
       },
       "JobSummary": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "job": {
             "$ref": "#/components/schemas/Job"
@@ -7762,34 +7784,47 @@
             "$ref": "#/components/schemas/DaySummary"
           },
           "coverage": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/Coverage"
             },
-            "description": ""
+            "type": "array",
+            "title": "Coverage"
           },
           "execution_count": {
             "type": "integer",
-            "minimum": 0,
-            "description": ""
+            "minimum": 0.0,
+            "title": "Execution Count",
+            "description": "전체 execution 행 수(계층 포함). 처리 웨이퍼 수는 wafer_tiles.total."
           },
           "incident_count": {
             "type": "integer",
-            "minimum": 0,
-            "description": ""
+            "minimum": 0.0,
+            "title": "Incident Count",
+            "description": "저장된 코드 사건 후보 수. AI 핵심 오류 수가 아니며 후속 AI/feedback은 코드 요약을 바꾸지 않는다."
           },
           "alarm_histogram": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/AlarmBin"
             },
-            "description": "1분 구간. 미관측은 빈 값과 coverage로 구별."
+            "type": "array",
+            "title": "Alarm Histogram"
           },
           "results_available": {
             "type": "boolean",
-            "description": "완료 full 결과 또는 일부 실패 후 저장 결과가 있는지."
+            "title": "Results Available"
+          },
+          "wafer_tiles": {
+            "$ref": "#/components/schemas/WaferTiles",
+            "description": "확인된 wafer_run_id의 D04 배타 집계. 필요한 공정 구성/완전 관측/식별 증거가 없으면 unknown."
+          },
+          "unlinked_execution_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Unlinked Execution Count"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "job",
           "day",
@@ -7797,8 +7832,11 @@
           "execution_count",
           "incident_count",
           "alarm_histogram",
-          "results_available"
-        ]
+          "results_available",
+          "wafer_tiles",
+          "unlinked_execution_count"
+        ],
+        "title": "JobSummary"
       },
       "JobFile": {
         "properties": {
@@ -7896,8 +7934,6 @@
         "title": "JobFile"
       },
       "AttributeValue": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "state": {
             "type": "string",
@@ -7906,96 +7942,37 @@
               "missing",
               "conflict"
             ],
-            "description": ""
+            "title": "State"
           },
           "value": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "conflict/missing이면 null. slot도 원문 문자열 유지."
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Value"
           },
           "candidates": {
-            "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "value": {
-                  "type": "string",
-                  "description": ""
-                },
-                "event_ids": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-                    "minLength": 1
-                  },
-                  "description": "",
-                  "minItems": 1
-                }
-              },
-              "required": [
-                "value",
-                "event_ids"
-              ]
+              "$ref": "#/components/schemas/AttributeCandidate"
             },
-            "description": ""
+            "type": "array",
+            "title": "Candidates"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "state",
           "value",
           "candidates"
-        ]
+        ],
+        "title": "AttributeValue"
       },
       "Duration": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "value_ms": {
-            "anyOf": [
-              {
-                "type": "number",
-                "description": "",
-                "minimum": 0
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "run_end",
-              "boundary_only",
-              "unavailable"
-            ],
-            "description": ""
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": "duration 산출 불가/관측 경계의 설명."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "value_ms",
-          "method",
-          "reason"
-        ],
         "allOf": [
           {
             "if": {
@@ -8012,7 +7989,6 @@
                 },
                 "reason": {
                   "type": "string",
-                  "description": "",
                   "minLength": 1
                 }
               }
@@ -8021,39 +7997,78 @@
               "properties": {
                 "value_ms": {
                   "type": "number",
-                  "description": "",
-                  "minimum": 0
+                  "minimum": 0.0
                 }
               }
             }
           }
-        ]
+        ],
+        "properties": {
+          "value_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Ms"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "run_end",
+              "boundary_only",
+              "unavailable"
+            ],
+            "title": "Method"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value_ms",
+          "method",
+          "reason"
+        ],
+        "title": "Duration"
       },
       "Execution": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "job_id": {
             "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Job Id"
           },
           "execution_id": {
             "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Execution Id"
           },
           "parent_execution_id": {
             "anyOf": [
               {
                 "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
                 "minLength": 1
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Parent Execution Id"
           },
           "execution_type": {
             "type": "string",
@@ -8063,60 +8078,60 @@
               "function",
               "subfunction"
             ],
-            "description": ""
+            "title": "Execution Type"
           },
           "ordinal": {
             "type": "integer",
-            "minimum": 1,
-            "description": ""
+            "minimum": 1.0,
+            "title": "Ordinal"
           },
           "step_no": {
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
-                "description": ""
+                "minimum": 0.0
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Step No"
           },
           "wafer_run_id": {
             "anyOf": [
               {
                 "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
                 "minLength": 1
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Wafer Run Id"
           },
           "start_event_id": {
             "anyOf": [
               {
                 "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
                 "minLength": 1
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Start Event Id"
           },
           "end_event_id": {
             "anyOf": [
               {
                 "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
                 "minLength": 1
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "End Event Id"
           },
           "pairing_status": {
             "type": "string",
@@ -8128,30 +8143,30 @@
               "range_cut",
               "boundary_only"
             ],
-            "description": ""
+            "title": "Pairing Status"
           },
           "baseline_id": {
             "anyOf": [
               {
                 "type": "string",
-                "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
                 "minLength": 1
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Baseline Id"
           },
           "name": {
             "anyOf": [
               {
-                "type": "string",
-                "description": ""
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Name"
           },
           "process_type": {
             "anyOf": [
@@ -8160,82 +8175,63 @@
                 "enum": [
                   "PROC",
                   "POST"
-                ],
-                "description": ""
+                ]
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Process Type"
           },
           "start_ts": {
             "anyOf": [
               {
                 "type": "string",
-                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Start Ts"
           },
           "end_ts": {
             "anyOf": [
               {
                 "type": "string",
-                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "End Ts"
           },
           "end_status": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "원문 상태. SUCCESS 등을 가공하지 않음."
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "End Status"
           },
           "attributes": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "recipe": {
-                "$ref": "#/components/schemas/AttributeValue"
-              },
-              "lot": {
-                "$ref": "#/components/schemas/AttributeValue"
-              },
-              "wafer": {
-                "$ref": "#/components/schemas/AttributeValue"
-              },
-              "slot": {
-                "$ref": "#/components/schemas/AttributeValue"
-              }
-            },
-            "required": [
-              "recipe",
-              "lot",
-              "wafer",
-              "slot"
-            ]
+            "$ref": "#/components/schemas/ExecutionAttributes"
           },
           "duration": {
             "$ref": "#/components/schemas/Duration"
           },
           "metrics": {
-            "type": "object",
             "additionalProperties": true,
-            "description": "metrics_json 판단·경계·metadata_refs. 파생 원문 속성 저장 금지."
+            "type": "object",
+            "title": "Metrics"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "job_id",
           "execution_id",
@@ -8256,7 +8252,8 @@
           "attributes",
           "duration",
           "metrics"
-        ]
+        ],
+        "title": "Execution"
       },
       "EventRecord": {
         "type": "object",
@@ -10175,24 +10172,25 @@
         "title": "JobFilePage"
       },
       "ExecutionPage": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "items": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/Execution"
             },
-            "description": ""
+            "type": "array",
+            "title": "Items"
           },
           "page": {
             "$ref": "#/components/schemas/PageInfo"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "items",
           "page"
-        ]
+        ],
+        "title": "ExecutionPage"
       },
       "TimelineBin": {
         "type": "object",
@@ -11179,6 +11177,94 @@
           "log_type"
         ],
         "title": "SampleFile"
+      },
+      "AttributeCandidate": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Event Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "event_ids"
+        ],
+        "title": "AttributeCandidate"
+      },
+      "ExecutionAttributes": {
+        "properties": {
+          "recipe": {
+            "$ref": "#/components/schemas/AttributeValue"
+          },
+          "lot": {
+            "$ref": "#/components/schemas/AttributeValue"
+          },
+          "wafer": {
+            "$ref": "#/components/schemas/AttributeValue"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/AttributeValue"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "recipe",
+          "lot",
+          "wafer",
+          "slot"
+        ],
+        "title": "ExecutionAttributes"
+      },
+      "WaferTiles": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "interrupted": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Interrupted"
+          },
+          "attention": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Attention"
+          },
+          "clear": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Clear"
+          },
+          "unknown": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Unknown"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total",
+          "interrupted",
+          "attention",
+          "clear",
+          "unknown"
+        ],
+        "title": "WaferTiles"
       }
     },
     "securitySchemes": {

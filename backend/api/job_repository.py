@@ -170,8 +170,13 @@ class JobRepository:
                 unit.execute('UPDATE log_file SET source_root=?,source_file=?,log_type=?,size_bytes=?,mtime=?,read_offset=?,line_count=?,parse_stats_json=? WHERE job_id=? AND file_id=?',values)
         await self.batch(job_id,save)
 
-    async def catalog_complete(self, job_id, start=None, end=None):
+    async def catalog_complete(self, job_id, start=None, end=None, *, unknown_files=()):
         import re
+        if (not isinstance(unknown_files, (list, tuple)) or len(unknown_files) > 10000
+                or any(not isinstance(value, str) or not value or '\\' in value or ':' in value
+                       or PurePosixPath(value).is_absolute() or any(part in ('', '.', '..') for part in value.split('/'))
+                       for value in unknown_files)):
+            raise ApiError(422,'VALIDATION_ERROR','미분류 파일의 상대 경로를 확인하세요.')
         for value in (start,end):
             if value is not None:
                 if not isinstance(value,str) or re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?',value) is None:
@@ -185,6 +190,7 @@ class JobRepository:
                 raise ApiError(409,'INVALID_JOB_STATE','파일 열거 단계가 아닙니다.')
             config = json.loads(row['config_json'])
             config.setdefault('_lifecycle',{})['catalog_complete']=True
+            config['_lifecycle']['unknown_files']=sorted(set(unknown_files))
             config.update(observation_start=start,observation_end=end)
             unit.execute('UPDATE analysis_job SET config_json=? WHERE job_id=?',(encode_json(config),job_id))
         await self.batch(job_id,save)

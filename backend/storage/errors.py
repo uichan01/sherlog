@@ -19,6 +19,7 @@ ERRORS = {
     'DB_OPERATION_NOT_ALLOWED': (500, '허용하지 않는 DB 작업입니다.', False),
     'DB_INVALID_JSON': (422, '저장된 JSON 또는 저장할 JSON 형식이 올바르지 않습니다.', False),
     'DB_QUERY_ERROR': (500, '결과 DB 작업을 처리할 수 없습니다.', False),
+    'DB_QUERY_TIMEOUT': (503, '결과 조회 제한 시간을 초과했습니다.', True),
 }
 
 
