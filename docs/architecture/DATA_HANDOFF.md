@@ -98,7 +98,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 - **웨이퍼 값(D03):** 웨이퍼를 가리키는 값이 세 가지다. 공정 Run 줄의 `DUMMYLOT002.A01`(LOT+접미사, `attrs.wafer`)과 그 뒤 숫자(0~24, `attrs.slot`), Submodule 로그의 `wafer id : Wafer20`(`attrs.wafer`)이다.
   - 더미 생성기(`dummy_logs/log_gen.py` 223행, 331~341행)는 셋을 서로 무관한 난수로 만든다. `wafer id`는 한 공정 안에서도 1초 사이에 여러 번 바뀐다.
   - 기본 프로파일은 두 값을 모두 `attrs.wafer`로 뽑는다(-50). [조회 규칙](QUERY_RULES.md) 4번은 같은 키의 값이 다르면 `conflict`다. 그래서 Submodule의 `wafer id` 줄까지 공정 근거로 쓰면 D03에서 웨이퍼가 미연결이 된다. **멘토 답을 받기 전까지 공정의 웨이퍼 근거는 공정 Run 줄의 `lot`·`wafer`·`slot`만 쓴다.**
-  - POST 줄에 LOT·웨이퍼가 남는지도 확인 중이다. 생성기는 PROC와 같은 LOT·웨이퍼로 가정했다(-45).
+  - POST 줄에는 LOT·웨이퍼가 없다(10-29 멘토). 생성기도 뺐다(-142). 그래서 PROC·POST는 같은 PM 안의 순서로만 묶을 수 있다. D03 ②의 LOT+웨이퍼 일치 조건을 빼고 "중간에 새 PROC 없음, 후보 PROC 하나"라는 순서 조건만 남기자는 것이 DATA 입장이다(설계 4.4).
 - **`source_module`(D05, P2):** P2 설계 참고본의 `source_module`은 DATA의 `submodule`(+`pm`)이다. 새 필드는 없다. Run·End 줄은 줄의 `[Submodule10]`에서, 모듈 이름이 없는 줄(`subfunction1 Start.`, `ERROR : …`)은 승인 프로파일의 파일 이름 규칙(`Submodule10_23.log`)에서 채운다. 둘 다 DATA 원형이다. [P2 연동 결정](../requirements/P2_INTEGRATION_DECISIONS.md) 4장의 "파일 이름으로 확정하지 않는다"는 LLM이 낸 모듈 문자열과 실험용 파일 이름 규칙에 대한 말이다.
 
 ## 4. AI(정의찬) — LLM 프로파일

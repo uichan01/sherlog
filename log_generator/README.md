@@ -30,7 +30,7 @@
 
 한 Run은 대상 Process 외에 하루에 분산된 독립 Function 300회와 정상 배경 Process 최소 10회를 포함합니다. 레시피마다 로그 길이가 달라 총 6,500행에 도달할 때까지 배경 Process를 보충합니다. 원본 더미 로그의 파일 수·행 수에 가까운 평가 입력을 만들기 위한 구성입니다. 배경 Process는 대상 Run의 이상 주입과 별개로 SUCCESS로 완료됩니다. 한 PM에서는 한 번에 한 공정만 돌므로, 배경 Process(뒤따르는 POST 포함)가 다른 공정과 시간이 겹치면 버리고 시작 시각을 다시 뽑습니다. S0~S2·S5에서 배경 Function의 복구 가능한 Timeout은 두 건으로 제한하고, S3·S4에서는 ERROR 없이 생성합니다. 실제 배경 실행 횟수는 Run별 `metadata.json`에 기록됩니다.
 
-SUCCESS로 끝난 PROC(대상·배경 모두) 뒤에는 2초 뒤 같은 LOT로 POST 실행이 이어집니다. POST는 웨이퍼 없이 도는 ISD 공정이라는 멘토 설명을 따라 별개 레시피(`TEST_ISD_01`·`TEST_ISD_02`, 레시피 이름으로 정한 3~5 Step)를 쓰고, `FUNC_FNC_POST_HH.log`와 sequence에 기록됩니다. 중단되거나 끊긴 PROC 뒤에는 POST가 없습니다. POST의 줄 형식은 실제 로그로 확인하지 못해 **PROC 줄과 같은 구조로 가정**했습니다. POST 실행 수와 레시피는 `metadata.json`의 `post_process_runs`·`post_recipe`에 기록되고, 검증기는 PROC·POST가 한 세트로 나오는지 확인합니다.
+SUCCESS로 끝난 PROC(대상·배경 모두) 뒤에는 2초 뒤 POST 실행이 이어집니다. POST는 웨이퍼 없이 도는 ISD 공정이라는 멘토 설명을 따라 별개 레시피(`TEST_ISD_01`·`TEST_ISD_02`, 레시피 이름으로 정한 3~5 Step)를 쓰고, `FUNC_FNC_POST_HH.log`와 sequence에 기록됩니다. 중단되거나 끊긴 PROC 뒤에는 POST가 없습니다. 4차 멘토링(10-29) 답에 따라 POST 시작 줄에는 LOT·웨이퍼·슬롯을 넣지 않습니다. 나머지 모양(Job 번호 `PJ1@시각`, 레시피 경로)은 **PROC 줄과 같다고 가정**했습니다. POST 실행 수와 레시피는 `metadata.json`의 `post_process_runs`·`post_recipe`에 기록되고, 검증기는 PROC·POST가 한 세트로 나오는지 확인합니다.
 
 `alarm/YYYYMMDD.log`는 멘토가 준 SCAMS 알람 형식(`dummy_logs/Alarm log format.txt`)의 날짜별 파일입니다. 모듈 로그의 `ALARM OCCURRED : [N]` 줄마다 같은 시각에 ACT 줄(ID는 7자리로 채움)이 있고, 수십 초 뒤 작업자의 RCV(`By:admin, RID:...->Clear`)와 CLR이 이어집니다. 이 연결은 `ground_truth.json`의 `scams_alarm_lines`에 있습니다. 그 밖에 형식 예시를 본뜬 배경 알람 4~6건이 들어가고, 그중 CLR 한 줄은 일부러 `[Severity:N]`을 뺐습니다(`metadata.json`의 `scams_missing_severity_lines`). PM 이름은 모듈 로그와 같은 `Module1`입니다. 알람은 별도 난수로 뽑으므로 `logs/`의 내용은 알람 파일이 없던 때와 같습니다.
 

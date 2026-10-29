@@ -216,7 +216,9 @@ def test_values_under_other_names_are_flagged(rule_id, group, other):
         "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT003_PJ2@261006182241/Module1/RUN/Process/Module1/Process"
         "/TEST/TEST_RCP_03.rcp DUMMYLOT003.A03 DUMMYLOT003 15 1 mode.",  # 인자가 하나 더 붙음
         "[FUNC_FNC_POST] ===> Run PROCESS  [(@RMS@)]_PJ2@261006182241/Module1/RUN/Process/Module1/Process"
-        "/TEST/TEST_ISD_01.rcp mode.",  # LOT·웨이퍼가 없는 POST
+        "/TEST/TEST_ISD_01.rcp mode.",  # Job 번호 모양이 다른 POST(LOT 자리에 `_`만 남음)
+        "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]PJ2@261006182241/Module1/RUN/Process/Module1/Process"
+        "/TEST/TEST_RCP_03.rcp mode.",  # LOT·웨이퍼가 빠진 PROC. 웨이퍼 없는 규칙은 POST에만 쓴다
         "[FUNC_FNC_PROC] ===> End PROCESS mode [SUCCESS]",
     ],
 )
