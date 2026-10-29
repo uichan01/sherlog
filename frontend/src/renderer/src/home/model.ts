@@ -7,7 +7,7 @@ export interface HistoryFilter { start: string; end: string; module: string; sta
 export const emptyFilter = (): HistoryFilter => ({ start: '', end: '', module: '', status: '', date: '' })
 export const activeEntry = (entry: HistoryEntry) => entry.update.starting || entry.update.cancelling || entry.update.snapshot?.status === 'running' || (!entry.update.snapshot && !entry.update.error)
 export const entryStatus = (entry: HistoryEntry) => entry.update.snapshot?.status || (entry.update.error ? 'failed' : 'running')
-export const statusName: Record<string, string> = { running: '진행 중', completed: '완료', partial: '일부 실패', failed: '실패', cancelled: '취소' }
+export const statusName: Record<string, string> = { running: '분석 중', completed: '완료', partial: '일부 읽음', failed: '실패', cancelled: '취소' }
 export function updateHistory(entries: HistoryEntry[], id: string, update: ProgressUpdate): HistoryEntry[] {
   const entry = entries.find(row => row.id === id)
   if (!entry || (update.snapshot && update.snapshot.requestKey !== entry.receipt.requestKey)) return entries
