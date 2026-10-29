@@ -3,6 +3,8 @@
 - 입력: MR 제목·본문 + diff + 바뀐 파일 전체(체크아웃에서, 줄 번호 포함) + AGENTS.md + REVIEW.md.
   MR 데이터는 <mr> 안에 '신뢰하지 않는 데이터'로 넣고, 모델에 도구는 주지 않는다.
 - 검증 호출이 찾기 결과를 하나씩 확인해 근거가 없는 것은 버린다 (Anthropic 코드리뷰 글의 verifier 단계를 1번으로 줄인 것).
+- Claude 호출은 Claude Code 비대화 모드(`claude -p`) + 구독 토큰 CLAUDE_CODE_OAUTH_TOKEN (API 크레딧을 받을 수 없어서).
+  빈 임시 폴더에서 도구 없이 실행한다 — MR이 .claude/settings.json hook · .mcp.json을 넣어도 리뷰 잡에서 돌지 않게.
 - MR당 AI_REVIEW_MAX_ROUNDS(기본 3)번까지. 이미 리뷰한 커밋은 다시 보지 않는다.
 - 실패하면 잡만 실패한다(allow_failure) — MR은 막지 않는다. 로그에는 오류 종류만 찍는다 (diff · 키가 로그에 남지 않게).
 로컬 확인: AI_REVIEW_DRY_RUN=1 이면 댓글을 쓰지 않고 출력만 한다.
@@ -11,19 +13,19 @@ import fnmatch
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 E = os.environ.get
 MODEL = E("AI_REVIEW_MODEL") or "claude-opus-5-5"
-EFFORT = E("AI_REVIEW_EFFORT") or "high"
 MAX_ROUNDS = int(E("AI_REVIEW_MAX_ROUNDS") or 3)
 MAX_CHARS = int(E("AI_REVIEW_MAX_CHARS") or 300_000)  # 모델에 넣는 MR 데이터 상한 (대략 10만 토큰)
 MAX_NITS = 3
 SKIP = ["*.lock", "*package-lock.json", "dummy_logs/*", "*.png", "*.jpg", "*.ico", "*.exe", "*.zip"]
-FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-sonnet-5-5"}  # 서버 쪽 fallback을 받는 모델
 MARKER = re.compile(r"<!-- ai-review round=(\d+) sha=(\w+) -->")
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -169,49 +171,36 @@ def build_context(mr, diffs, root=ROOT, max_chars=MAX_CHARS):
 
 # ---------- Claude ----------
 
-def final_text(content):
-    """마지막 fallback 블록 뒤의 text만 — 앞 모델이 쓰다 거절된 부분은 버린다."""
-    text = []
-    for b in content:
-        if b.type == "fallback":
-            text = []
-        elif b.type == "text":
-            text.append(b.text)
-    return "".join(text)
-
-
-def ask(client, system, context, task, schema, usage):
-    extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"} if MODEL in FALLBACK_MODELS else {}
-    with client.beta.messages.stream(
-        model=MODEL,
-        max_tokens=32000,
-        output_config={"effort": EFFORT, "format": {"type": "json_schema", "schema": schema}},
-        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-        messages=[{"role": "user", "content": [
-            {"type": "text", "text": context, "cache_control": {"type": "ephemeral"}},  # 찾기 · 검증이 같은 앞부분을 캐시로 나눠 씀
-            {"type": "text", "text": task},
-        ]}],
-        **extra,
-    ) as stream:
-        msg = stream.get_final_message()
+def ask(system, context, task, schema, usage):
+    """claude -p 한 번. MR 데이터는 표준 입력으로, 지시는 인자로. 결과는 --json-schema로 검증된 structured_output."""
+    with tempfile.TemporaryDirectory() as tmp:  # 빈 폴더 = 체크아웃의 설정 · hook · MCP를 읽지 않음
+        prompt = Path(tmp, "system.md")
+        prompt.write_text(system, encoding="utf-8")
+        p = subprocess.run(
+            ["claude", "-p", task, "--output-format", "json", "--json-schema", json.dumps(schema),
+             "--tools", "", "--disallowedTools", "mcp__*", "--model", MODEL, "--max-turns", "3",
+             "--system-prompt-file", str(prompt)],
+            input=context, capture_output=True, text=True, encoding="utf-8", cwd=tmp, timeout=900,
+        )
+    try:
+        out = json.loads(p.stdout)
+    except json.JSONDecodeError:
+        raise Stopped(f"exit={p.returncode} (JSON 출력 아님)") from None
     for k in usage:
-        usage[k] += getattr(msg.usage, k, 0) or 0
-    if msg.stop_reason != "end_turn":
-        raise Stopped(f"stop_reason={msg.stop_reason}")
-    return json.loads(final_text(msg.content))
+        usage[k] += (out.get("usage") or {}).get(k) or 0
+    if p.returncode or out.get("is_error") or "structured_output" not in out:  # 인증 실패도 exit 0 + 결과 문장으로 올 수 있음
+        raise Stopped(f"exit={p.returncode} subtype={out.get('subtype')} api_error={out.get('api_error_status')}")
+    return out["structured_output"]
 
 
 def review(context, agents, rules, usage):
-    import anthropic  # 테스트(api-contract 잡)는 SDK 없이 돈다
-
-    client = anthropic.Anthropic()
     system = SYSTEM.format(agents=agents, review=rules)
-    found = ask(client, system, context, FIND_TASK, FIND_SCHEMA, usage)
+    found = ask(system, context, FIND_TASK, FIND_SCHEMA, usage)
     cands = found["findings"]
     if not cands:
         return found["intent"], [], 0
     listing = json.dumps([{"index": i, **f} for i, f in enumerate(cands)], ensure_ascii=False, indent=1)
-    verdicts = ask(client, system, context, VERIFY_TASK.format(candidates=listing), VERIFY_SCHEMA, usage)["verdicts"]
+    verdicts = ask(system, context, VERIFY_TASK.format(candidates=listing), VERIFY_SCHEMA, usage)["verdicts"]
     return found["intent"], *keep_verified(cands, verdicts)
 
 
@@ -223,7 +212,7 @@ def keep_verified(cands, verdicts):
 
 
 class Stopped(Exception):
-    """모델이 정상 종료하지 않음 (max_tokens · refusal 등). 메시지에 stop_reason만 담는다."""
+    """claude -p가 결과를 못 냄 (인증 · 한도 · 형식 등). 메시지에 종료 코드 · 종류만 담는다."""
 
 
 # ---------- 댓글 ----------
@@ -270,7 +259,7 @@ def render(*, intent, findings, dropped, round_no, sha, project_url, skip=(), di
     tok = (f" · 토큰 입력 {usage['input_tokens'] + usage['cache_read_input_tokens'] + usage['cache_creation_input_tokens']:,}"
            f"(캐시 {usage['cache_read_input_tokens']:,}) 출력 {usage['output_tokens']:,}") if usage else ""
     out += ["", "---",
-            f"<sub>커밋 {sha} · {MODEL} ({EFFORT}) · 검증에서 뺀 후보 {dropped}개{tok} · "
+            f"<sub>커밋 {sha} · {MODEL} · 검증에서 뺀 후보 {dropped}개{tok} · "
             "승인은 사람이 해요. 틀린 지적은 이 댓글에 답글로 이유를 남겨 주세요 · 끄기: CI 변수 `AI_REVIEW_ENABLED`</sub>"]
     return "\n".join(out)
 

@@ -72,8 +72,9 @@ MR 데이터(제목·본문·diff·바뀐 파일 전체) + AGENTS.md + REVIEW.md
 - **읽는 법:** 🔴 Important는 머지 전에 고치거나, 틀렸으면 댓글에 답글로 이유를 남깁니다. ⚪ 기존 문제는 이 MR이 만든 것이 아닙니다. **승인은 사람이** 합니다. 사람 리뷰도 MR 댓글로 남깁니다.
 - **막지 않음:** 실패하면 잡이 주황(경고)으로 끝나고 병합은 됩니다. 실패 카드도 가지 않습니다. 잡 로그에는 오류 종류만 찍습니다(diff·응답 원문은 안 찍음).
 - **끄기:** Settings → CI/CD → Variables → `AI_REVIEW_ENABLED`를 `true` 말고 다른 값으로. MR 없이 다음 파이프라인부터 꺼집니다.
-- **조정 (선택 변수):** `AI_REVIEW_MODEL`(기본 `claude-opus-5-5`, 비용을 줄이려면 `claude-sonnet-5-5`) · `AI_REVIEW_EFFORT`(기본 `high`) · `AI_REVIEW_MAX_ROUNDS`(기본 3).
-- 비용은 Claude Console의 리뷰 전용 workspace(`sherlog-review`) Cost 화면에서 봅니다. 댓글 맨 아래에도 그 리뷰의 토큰 수가 있습니다.
+- **조정 (선택 변수):** `AI_REVIEW_MODEL`(기본 `claude-opus-5-5`, 사용량을 아끼려면 `claude-sonnet-5-5`) · `AI_REVIEW_MAX_ROUNDS`(기본 3).
+- **Claude 인증:** API 크레딧을 받을 수 없어 INFRA 담당자(강현지)의 Team 좌석으로 만든 Claude Code 장기 토큰을 씁니다. 리뷰는 그 좌석의 사용량(5시간·주간 한도)을 나눠 쓰고, 좌석이 회수되는 **11월 말까지만** 동작합니다. 댓글 맨 아래에 그 리뷰의 토큰 수가 있습니다.
+- **실행 방식:** Claude Code 비대화 모드(`claude -p`)를 **빈 임시 폴더에서 도구 없이** 실행하고, MR 데이터는 표준 입력으로만 넘깁니다. MR이 `.claude/settings.json` hook이나 `.mcp.json`을 넣어도 리뷰 잡에서 실행되지 않습니다.
 
 ## 3. 실패했을 때 보는 곳
 
@@ -84,7 +85,7 @@ MR 데이터(제목·본문·diff·바뀐 파일 전체) + AGENTS.md + REVIEW.md
 | `preview-deploy` 실패 | 잡 로그 끝의 `docker compose ps -a` · `logs --tail=80` 출력. 서버에 들어가지 않아도 됩니다 |
 | 카드가 안 옴 | `notify-*` 잡이 빨간지 확인 — 웹훅 전송 실패는 잡 실패로 드러납니다 |
 | 내 코드와 무관하게 실패 | `dev`에서도 같은 잡이 실패하는지 확인 후 담당자에게 공유 |
-| `ai-review` 주황 · 댓글이 안 달림 | 잡 로그 마지막 줄 `ai-review 실패: <종류>` — `AuthenticationError`는 키, `HTTPError 401/403`은 GitLab 토큰, `stop_reason=max_tokens`는 MR이 너무 큼. 병합은 막히지 않습니다 |
+| `ai-review` 주황 · 댓글이 안 달림 | 잡 로그 마지막 줄 `ai-review 실패: <종류>` — `Stopped … api_error=401`은 Claude 토큰 만료·회수, `api_error=429`는 좌석 사용량 한도, `HTTPError 401/403`은 GitLab 토큰. 병합은 막히지 않습니다 |
 
 MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 있습니다. 로그 끝 몇 줄은 넣지 않습니다. 대개 `Job failed: exit code 1` 같은 마무리 줄이라 원인을 알 수 없기 때문입니다.
 
@@ -99,12 +100,12 @@ MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 �
 | 변수 `MM_WEBHOOK_URL` | Settings → CI/CD → Variables · Masked ✅ · Protected ❌ | MM 카드 전송. Protected를 켜면 MR 파이프라인에서 값이 비어 실패 알림이 안 감 |
 | 변수 `GITLAB_API_TOKEN` | 프로젝트 토큰 `ci-notify` (Reporter, `read_api`) | 카드의 실패 잡·변경 파일 조회. 없으면 이 정보만 빠지고 카드는 감 |
 | 변수 `AI_REVIEW_ENABLED` | Visible · Protected ❌ · Environment scope **All** | `true`일 때만 `ai-review` 잡이 생김. 잡을 만들지 정하는 `rules`에서 읽어서 범위를 묶으면 안 보임 |
-| 변수 `ANTHROPIC_API_KEY` | Masked and hidden · Protected ❌ · Environment scope **`ai-review`** | Claude Console workspace `sherlog-review`의 키 (spend limit 걸어 둠) |
+| 변수 `CLAUDE_CODE_OAUTH_TOKEN` | Masked and hidden · Protected ❌ · Environment scope **`ai-review`** | 담당자 PC에서 `claude setup-token`으로 만든 Claude Code 장기 토큰. 구독에 묶여 좌석 회수(11월 말)와 함께 끝남 |
 | 변수 `AI_REVIEW_GITLAB_TOKEN` | 프로젝트 토큰 `ai-review` (Reporter, `api`) · Masked and hidden · Protected ❌ · Environment scope **`ai-review`** | MR diff 읽기 · 리뷰 댓글 쓰기. 댓글 작성자로 `ai-review` 봇이 보임 |
 
 - 변수 값은 리포·Jira·MM에 적지 않습니다. GitLab이 잡 실행 시 넣어 줍니다.
 - `ci-notify` 토큰은 만료일이 있습니다 (Settings → Access tokens에서 확인). 만료 전 **Rotate** 후 `GITLAB_API_TOKEN` 값을 교체합니다. `ai-review` 토큰도 같습니다.
-- AI 리뷰 키 2개는 MR 파이프라인(feat 브랜치)에서 써야 해서 Protected를 켤 수 없습니다. 대신 **Environment scope `ai-review`** 로 `ai-review` 잡에만 넣습니다. push 권한이 있는 사람은 자기 브랜치의 CI 설정을 고쳐 값을 꺼낼 수 있으므로, 피해를 spend limit · 최소 권한 토큰으로 묶어 둡니다. 새었다고 의심되면 Console에서 키를 지우고 GitLab 토큰은 Rotate합니다.
+- AI 리뷰 키 2개는 MR 파이프라인(feat 브랜치)에서 써야 해서 Protected를 켤 수 없습니다. 대신 **Environment scope `ai-review`** 로 `ai-review` 잡에만 넣습니다. push 권한이 있는 사람은 자기 브랜치의 CI 설정을 고쳐 값을 꺼낼 수 있습니다. Claude 토큰은 폐기 방법이 문서에 없어(CI 변수를 지워도 토큰은 유효) 좌석 회수 때까지 유효하다고 보고, 팀 프로젝트 MR 리뷰에만 씁니다. GitLab 토큰은 최소 권한(Reporter)이며 새었다고 의심되면 Rotate합니다.
 
 ## 5. 미리보기
 

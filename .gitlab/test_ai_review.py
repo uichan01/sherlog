@@ -55,9 +55,35 @@ class Verify(unittest.TestCase):
         self.assertEqual([(f["title"], f["severity"]) for f in kept], [("a", "pre_existing")])
         self.assertEqual(dropped, 2)                                                      # c는 판단 없음 → 뺌
 
-    def test_text_after_fallback(self):
-        content = [NS(type="text", text='{"half'), NS(type="fallback"), NS(type="thinking"), NS(type="text", text='{"ok": 1}')]
-        self.assertEqual(ar.final_text(content), '{"ok": 1}')
+
+class Ask(unittest.TestCase):
+    def call(self, returncode, stdout):
+        usage = dict.fromkeys(["input_tokens", "output_tokens"], 0)
+        with mock.patch.object(ar.subprocess, "run", return_value=NS(returncode=returncode, stdout=stdout)) as run:
+            try:
+                return ar.ask("sys", "<mr>data</mr>", "task", {"type": "object"}, usage), run.call_args, usage
+            except ar.Stopped as e:
+                return e, run.call_args, usage
+
+    def test_runs_without_tools_outside_checkout(self):
+        out, call, usage = self.call(0, '{"is_error": false, "structured_output": {"ok": 1}, "usage": {"input_tokens": 5}}')
+        self.assertEqual(out, {"ok": 1})
+        args, kw = call
+        cmd = args[0]
+        self.assertEqual(cmd[cmd.index("--tools") + 1], "")                # 도구 없음
+        self.assertEqual(cmd[cmd.index("--disallowedTools") + 1], "mcp__*")
+        self.assertNotEqual(Path(kw["cwd"]).resolve(), ar.ROOT)            # 체크아웃 밖(빈 폴더)에서 실행
+        self.assertEqual(kw["input"], "<mr>data</mr>")                     # MR 데이터는 표준 입력으로
+        self.assertNotIn("<mr>data</mr>", cmd)
+        self.assertEqual(usage["input_tokens"], 5)
+
+    def test_failures_raise_without_content(self):
+        for code, stdout in [(1, '{"is_error": true, "subtype": "error"}'),
+                             (0, '{"is_error": false, "result": "Invalid API key"}'),   # structured_output 없음
+                             (1, "not json")]:
+            out, _, _ = self.call(code, stdout)
+            self.assertIsInstance(out, ar.Stopped)
+            self.assertNotIn("Invalid", str(out))
 
 
 class Render(unittest.TestCase):
