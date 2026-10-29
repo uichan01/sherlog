@@ -655,7 +655,10 @@
         },
         "validation": {
           "schema": "passed",
-          "citations": "passed"
+          "citations": "passed",
+          "numbers": "passed",
+          "claims": "passed",
+          "evidence_version": "evidence-v1"
         },
         "error_message": null,
         "requested_at": "2026-10-26T07:01:00Z",
@@ -2480,6 +2483,121 @@
           "provisional": false
         }
       }
+    },
+    {
+      "name": "수치 원문: pressure 12.5 Torr",
+      "part": "data_model",
+      "schema": "ParsedEvent",
+      "body": {
+        "event_id": "Module1/20261006/evidence-demo.log:1",
+        "source_root": "Module1",
+        "source_file": "20261006/evidence-demo.log",
+        "line_no": 1,
+        "byte_offset": 0,
+        "pm": "Module1",
+        "log_type": "submodule",
+        "ts": "2026-10-06T18:22:41.5",
+        "submodule": null,
+        "function": null,
+        "args": [],
+        "status": null,
+        "event_type": "param",
+        "process_type": null,
+        "level": null,
+        "level_source": null,
+        "message": "pressure=12.5 Torr",
+        "params": [
+          {
+            "name": "pressure",
+            "value": 12.5,
+            "unit": "Torr",
+            "kind": "unknown"
+          }
+        ],
+        "attrs": {},
+        "parse_status": "ok",
+        "unparsed_reason": null,
+        "profile_version": "dummy-etch-v4"
+      }
+    },
+    {
+      "name": "AI 수치 근거: 파라미터 값과 단위 선언",
+      "operation_id": "getAnalysis",
+      "part": "response",
+      "body": {
+        "job_id": "job-demo-1",
+        "analysis_id": "analysis-demo-1",
+        "incident_id": "incident-demo-1",
+        "purpose": "selection_and_explanation",
+        "status": "completed",
+        "model": "internal-model-demo",
+        "prompt_version": "selection-demo-v1",
+        "response": {
+          "classification": "anomaly",
+          "selection_reason": "기록된 파라미터를 확인할 근거입니다.",
+          "observed_facts": [
+            {
+              "text": "압력12.5Torr가 기록되어 있습니다.",
+              "evidence_refs": [
+                {
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/evidence-demo.log:1"
+                }
+              ],
+              "measurements": [
+                {
+                  "kind": "event_parameter",
+                  "job_id": "job-demo-1",
+                  "event_id": "Module1/20261006/evidence-demo.log:1",
+                  "parameter_index": 0,
+                  "value": 12.5,
+                  "unit": "Torr"
+                }
+              ],
+              "statistic_refs": [],
+              "states": []
+            }
+          ],
+          "suspected_points": [],
+          "evidence": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/evidence-demo.log:1",
+              "source_root": "Module1",
+              "source_file": "20261006/evidence-demo.log",
+              "line_no": 1,
+              "ts": "2026-10-06T18:22:41.5"
+            }
+          ],
+          "limitations": [
+            "이 근거만으로 공정 중단이나 HW 고장을 확정할 수 없습니다."
+          ],
+          "next_checks": [
+            "새 작업에서 이후 파일을 다시 분석하세요."
+          ],
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null
+          },
+          "selection_evidence_refs": [
+            {
+              "job_id": "job-demo-1",
+              "event_id": "Module1/20261006/evidence-demo.log:1"
+            }
+          ]
+        },
+        "validation": {
+          "schema": "passed",
+          "citations": "passed",
+          "numbers": "passed",
+          "claims": "passed",
+          "evidence_version": "evidence-v1"
+        },
+        "error_message": null,
+        "requested_at": "2026-10-26T07:01:00Z",
+        "finished_at": "2026-10-26T07:01:10Z"
+      },
+      "status": "200"
     }
   ],
   "invalid": [
@@ -2700,7 +2818,10 @@
         "response": null,
         "validation": {
           "schema": "passed",
-          "citations": "passed"
+          "citations": "passed",
+          "numbers": "passed",
+          "claims": "passed",
+          "evidence_version": "evidence-v1"
         },
         "error_message": null,
         "requested_at": "2026-10-26T07:01:00Z",
@@ -2845,7 +2966,10 @@
         },
         "validation": {
           "schema": "passed",
-          "citations": "passed"
+          "citations": "passed",
+          "numbers": "passed",
+          "claims": "passed",
+          "evidence_version": "evidence-v1"
         },
         "error_message": null,
         "requested_at": "2026-10-26T07:01:00Z",
@@ -3024,7 +3148,11 @@
             }
           ]
         },
-        "validation": {},
+        "validation": {
+          "numbers": "passed",
+          "claims": "passed",
+          "evidence_version": "evidence-v1"
+        },
         "error_message": null,
         "requested_at": "2026-10-26T07:01:00Z",
         "finished_at": "2026-10-26T07:01:10Z"
@@ -3096,7 +3224,10 @@
         },
         "validation": {
           "schema": "passed",
-          "citations": "passed"
+          "citations": "passed",
+          "numbers": "passed",
+          "claims": "passed",
+          "evidence_version": "evidence-v1"
         },
         "error_message": null,
         "requested_at": "2026-10-26T07:01:00Z",
@@ -4018,6 +4149,42 @@
         "input_json": {
           "private": "not-public"
         }
+      }
+    },
+    {
+      "name": "수치 측정값 bool 거부",
+      "kind": "schema",
+      "schema": "CitedText",
+      "body": {
+        "text": "압력12.5Torr가 기록되어 있습니다.",
+        "evidence_refs": [
+          {
+            "job_id": "job-demo-1",
+            "event_id": "Module1/20261006/evidence-demo.log:1"
+          }
+        ],
+        "measurements": [
+          {
+            "kind": "event_parameter",
+            "job_id": "job-demo-1",
+            "event_id": "Module1/20261006/evidence-demo.log:1",
+            "parameter_index": 0,
+            "value": true,
+            "unit": "Torr"
+          }
+        ],
+        "statistic_refs": [],
+        "states": []
+      }
+    },
+    {
+      "name": "문장에 원문/통계 참조 모두 없음",
+      "kind": "schema",
+      "schema": "CitedText",
+      "body": {
+        "text": "근거 없는 주장",
+        "evidence_refs": [],
+        "statistic_refs": []
       }
     }
   ]

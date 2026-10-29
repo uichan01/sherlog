@@ -8945,7 +8945,7 @@
             "type": "string"
           },
           "line_no": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Line No",
             "type": "integer"
           },
@@ -9026,21 +9026,24 @@
             },
             "minItems": 1,
             "title": "Evidence",
-            "type": "array"
+            "type": "array",
+            "maxItems": 1000
           },
           "limitations": {
             "items": {
               "type": "string"
             },
             "title": "Limitations",
-            "type": "array"
+            "type": "array",
+            "maxItems": 50
           },
           "next_checks": {
             "items": {
               "type": "string"
             },
             "title": "Next Checks",
-            "type": "array"
+            "type": "array",
+            "maxItems": 50
           },
           "usage": {
             "$ref": "#/components/schemas/AnalysisUsage"
@@ -9103,11 +9106,23 @@
                     },
                     "citations": {
                       "const": "passed"
+                    },
+                    "numbers": {
+                      "const": "passed"
+                    },
+                    "claims": {
+                      "const": "passed"
+                    },
+                    "evidence_version": {
+                      "const": "evidence-v1"
                     }
                   },
                   "required": [
                     "schema",
-                    "citations"
+                    "citations",
+                    "numbers",
+                    "claims",
+                    "evidence_version"
                   ],
                   "type": "object"
                 }
@@ -11189,9 +11204,45 @@
               "$ref": "#/components/schemas/EvidenceRef"
             },
             "maxItems": 20,
-            "minItems": 1,
             "title": "Evidence Refs",
             "type": "array"
+          },
+          "statistic_refs": {
+            "items": {
+              "$ref": "#/components/schemas/StatisticRef"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Statistic Refs"
+          },
+          "measurements": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/EventNumber"
+                },
+                {
+                  "$ref": "#/components/schemas/IncidentNumber"
+                },
+                {
+                  "$ref": "#/components/schemas/ExecutionNumber"
+                },
+                {
+                  "$ref": "#/components/schemas/BaselineNumber"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Measurements"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/ExecutionState"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "States"
           }
         },
         "required": [
@@ -11199,7 +11250,28 @@
           "evidence_refs"
         ],
         "title": "CitedText",
-        "type": "object"
+        "type": "object",
+        "anyOf": [
+          {
+            "properties": {
+              "evidence_refs": {
+                "type": "array",
+                "minItems": 1
+              }
+            }
+          },
+          {
+            "properties": {
+              "statistic_refs": {
+                "type": "array",
+                "minItems": 1
+              }
+            },
+            "required": [
+              "statistic_refs"
+            ]
+          }
+        ]
       },
       "SampleFile": {
         "properties": {
@@ -11324,7 +11396,7 @@
           "input_tokens": {
             "anyOf": [
               {
-                "minimum": 0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -11336,7 +11408,7 @@
           "output_tokens": {
             "anyOf": [
               {
-                "minimum": 0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -11352,6 +11424,288 @@
         ],
         "title": "AnalysisUsage",
         "type": "object"
+      },
+      "BaselineNumber": {
+        "properties": {
+          "baseline_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Baseline Id"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Key"
+          },
+          "occurrence": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Occurrence"
+          },
+          "kind": {
+            "type": "string",
+            "const": "baseline_statistic",
+            "title": "Kind"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "sample_count",
+              "mean",
+              "stddev",
+              "min",
+              "max",
+              "lower",
+              "upper"
+            ],
+            "title": "Field"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "baseline_id",
+          "key",
+          "occurrence",
+          "kind",
+          "field",
+          "value",
+          "unit"
+        ],
+        "title": "BaselineNumber"
+      },
+      "EventNumber": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "event_parameter",
+            "title": "Kind"
+          },
+          "job_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Job Id"
+          },
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Event Id"
+          },
+          "parameter_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Parameter Index"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "job_id",
+          "event_id",
+          "parameter_index",
+          "value",
+          "unit"
+        ],
+        "title": "EventNumber"
+      },
+      "ExecutionNumber": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "execution_metric",
+            "title": "Kind"
+          },
+          "execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Execution Id"
+          },
+          "path": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Path"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "execution_id",
+          "path",
+          "value",
+          "unit"
+        ],
+        "title": "ExecutionNumber"
+      },
+      "IncidentNumber": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "incident_metric",
+            "title": "Kind"
+          },
+          "path": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Path"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "path",
+          "value",
+          "unit"
+        ],
+        "title": "IncidentNumber"
+      },
+      "StatisticRef": {
+        "properties": {
+          "baseline_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Baseline Id"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Key"
+          },
+          "occurrence": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Occurrence"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "baseline_id",
+          "key",
+          "occurrence"
+        ],
+        "title": "StatisticRef"
+      },
+      "ExecutionState": {
+        "properties": {
+          "execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Execution Id"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "pairing_status",
+              "end_status",
+              "duration_method"
+            ],
+            "title": "Field"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "execution_id",
+          "field",
+          "value"
+        ],
+        "title": "ExecutionState"
       }
     },
     "securitySchemes": {

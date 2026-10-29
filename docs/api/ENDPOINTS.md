@@ -1631,6 +1631,9 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `text` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `evidence_refs` | EvidenceRef[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `statistic_refs` | StatisticRef[] | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `measurements` | EventNumber / IncidentNumber / ExecutionNumber / BaselineNumber[] | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `states` | ExecutionState[] | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `SampleFile`
 
@@ -1672,3 +1675,61 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `input_tokens` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `output_tokens` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselineNumber`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `baseline_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `key` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `occurrence` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `kind` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `field` | string | 예 |  값: sample_count, mean, stddev, min, max, lower, upper |
+| `value` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unit` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `EventNumber`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `kind` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `parameter_index` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `value` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unit` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ExecutionNumber`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `kind` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `execution_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `path` | string / integer[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `value` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unit` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `IncidentNumber`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `kind` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `path` | string / integer[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `value` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unit` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `StatisticRef`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `baseline_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `key` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `occurrence` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ExecutionState`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `execution_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `field` | string | 예 |  값: pairing_status, end_status, duration_method |
+| `value` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |

@@ -11,6 +11,8 @@ from api.analysis_repository import AnalysisRepository, MESSAGES, duplicate
 from api.catalog_paging import digest, invalid_cursor
 from api.errors import ApiError
 from api.execution_service import ExecutionService
+from api.evidence_packet import verify_plan
+from api.evidence_validation import EvidenceInvalid, verify_response, verify_reviews
 
 
 class RequestCancelled(Exception):
@@ -25,6 +27,7 @@ def parsed(model, value):
 class Work:
     key: tuple
     deadline: float
+    provider: object | None = None
     analysis_id: str | None = None
     signal: asyncio.Event = field(default_factory=asyncio.Event)
     children: set = field(default_factory=set)
@@ -33,11 +36,14 @@ class Work:
 
 
 class AnalysisService:
-    def __init__(self, database, settings, provider=None, *, timeout_s=120):
+    def __init__(self, database, settings, provider=None, *, timeout_s=120, output_tokens=None):
         self.database, self.settings, self.provider = database, settings, provider
         self.repository = AnalysisRepository(database)
         self.budget = ExecutionService(database)
         self.timeout_s = min(timeout_s, 120)
+        self.output_tokens = getattr(provider, 'output_tokens', OUTPUT_TOKENS) if output_tokens is None else output_tokens
+        if type(self.output_tokens) is not int or not 1 <= self.output_tokens <= 30000:
+            raise ValueError('Invalid reserved output budget.')
         self.max_active = 8
         self.max_history = 5000
         self.closed = False
@@ -105,19 +111,24 @@ class AnalysisService:
                 raise ApiError(503, 'BUSY', '같은 목적의 AI 요청을 준비 중입니다.', retryable=True)
             if len(self.owned) >= self.max_active:
                 raise ApiError(503, 'BUSY', 'AI 요청 한도를 초과했습니다. 잠시 후 다시 요청하세요.', retryable=True)
-            work = Work(key, time.monotonic() + self.timeout_s)
+            work = Work(key, time.monotonic() + self.timeout_s, provider=self.provider)
             self.owned[key] = work
             context, settings, tag = await asyncio.to_thread(self._context, job_id, incident_id, body.purpose)
-            if self.provider is None:
+            if work.provider is None:
                 raise ApiError(503, 'AI_UNAVAILABLE', MESSAGES['AI_UNAVAILABLE'], retryable=True)
             try:
-                raw = await self._invoke(work, self.provider.prepare(context.model_copy(deep=True), max_output_tokens=OUTPUT_TOKENS))
+                raw = await self._invoke(work, work.provider.prepare(context.model_copy(deep=True), max_output_tokens=self.output_tokens))
                 plan = parsed(AnalysisPlan, raw)
+                verify_plan(context, plan, self.output_tokens)
             except (TimeoutError, RequestCancelled):
                 raise ApiError(504, 'AI_TIMEOUT', MESSAGES['AI_TIMEOUT'], retryable=True) from None
+            except ApiError as error:
+                if error.status_code == 413 and error.code in ('EVIDENCE_BUDGET_EXCEEDED', 'TOKEN_BUDGET_EXCEEDED'):
+                    raise
+                raise ApiError(503, 'AI_UNAVAILABLE', MESSAGES['AI_UNAVAILABLE'], retryable=True) from None
             except Exception:
                 raise ApiError(503, 'AI_UNAVAILABLE', MESSAGES['AI_UNAVAILABLE'], retryable=True) from None
-            if plan.input_tokens + OUTPUT_TOKENS > CONTEXT_TOKENS:
+            if plan.input_tokens + plan.output_tokens > CONTEXT_TOKENS:
                 raise ApiError(413, 'TOKEN_BUDGET_EXCEEDED', '전체 프롬프트와 예약 출력이 30000토큰을 초과합니다.')
             def commit():
                 with self.settings.guard:
@@ -170,51 +181,30 @@ class AnalysisService:
             self._release(work)
         task.add_done_callback(done)
 
-    @staticmethod
-    def check_response(context, response):
-        allowed = {}
-        for item in context.evidence:
-            event = item.record.event
-            allowed[(item.record.job_id, event.event_id)] = dict(source_root=event.source_root,
-                source_file=event.source_file, line_no=event.line_no, ts=event.ts)
-        citations = set()
-        for citation in response.evidence:
-            key = (citation.job_id, citation.event_id)
-            if key in citations or key not in allowed or any(getattr(citation, k) != v for k, v in allowed[key].items()):
-                raise ValueError('Invalid citation.')
-            citations.add(key)
-        groups = [v.evidence_refs for v in response.observed_facts + response.suspected_points] + [response.selection_evidence_refs]
-        if any((ref.job_id, ref.event_id) not in citations for group in groups for ref in group):
-            raise ValueError('Claim references missing evidence.')
-        if context.purpose != 'explanation' and (response.classification is None or not (response.selection_reason or '').strip() or not response.selection_evidence_refs):
-            raise ValueError('Selection requires cited classification.')
-        if context.purpose == 'explanation' and response.classification is not None:
-            raise ValueError('Use a selection purpose to classify.')
-        if ((response.usage.input_tokens is not None and response.usage.input_tokens + OUTPUT_TOKENS > CONTEXT_TOKENS)
-                or (response.usage.output_tokens is not None and response.usage.output_tokens > OUTPUT_TOKENS)):
-            raise ValueError('Provider exceeded declared token budget.')
-
     async def _run(self, work, context, plan):
         response = None
-        validation = {'schema': 'not_checked', 'citations': 'not_checked'}
+        validation = {k: 'not_checked' for k in ('schema', 'citations', 'numbers', 'claims')}
         try:
             if work.signal.is_set() or not await self.repository.start(context.job_id, work.analysis_id):
                 raise RequestCancelled()
-            raw = await self._invoke(work, self.provider.generate(context.model_copy(deep=True), plan.model_copy(deep=True), max_output_tokens=OUTPUT_TOKENS))
+            raw = await self._invoke(work, work.provider.generate(context.model_copy(deep=True), plan.model_copy(deep=True), max_output_tokens=plan.output_tokens))
             validation['schema'] = 'failed'
             candidate = parsed(AnalysisResponse, raw)
             validation['schema'] = 'passed'
             if len(candidate.model_dump_json().encode('utf-8')) > self.repository.max_bytes:
                 raise ValueError('Response too large.')
             response = candidate
-            validation['citations'] = 'failed'
-            self.check_response(context, response)
-            validation['citations'] = 'not_checked'
-            raw_report = await self._invoke(work, self.provider.validate(context.model_copy(deep=True), plan.model_copy(deep=True), response.model_copy(deep=True)))
+            conflicts = verify_response(context, plan, response)
+            validation.update(citations='passed', numbers='passed')
+            validation.update(source_conflicts=conflicts, conflict_count=len(conflicts))
+            raw_report = await self._invoke(work, work.provider.validate(context.model_copy(deep=True), plan.model_copy(deep=True), response.model_copy(deep=True)))
             provider_report = parsed(AnalysisValidation, raw_report)
-            validation = provider_report.model_dump(by_alias=True)
-            if provider_report.schema_result != 'passed' or provider_report.citations != 'passed':
+            validation.update(provider_report.model_dump(by_alias=True))
+            if provider_report.review_version != plan.review_version:
+                raise EvidenceInvalid('claims')
+            if any(validation.get(k) != 'passed' for k in ('schema', 'citations', 'numbers', 'claims')):
                 raise ValueError('Validation failed.')
+            verify_reviews(response, provider_report.reviews)
             await self.repository.finish(context, work.analysis_id, 'completed', response=response, validation=validation)
         except RequestCancelled:
             await self.repository.finish(context, work.analysis_id, 'cancelled', code=work.cancel_code, response=response, validation=validation)
@@ -223,6 +213,9 @@ class AnalysisService:
             raise
         except TimeoutError:
             await self.repository.finish(context, work.analysis_id, 'failed', code='AI_TIMEOUT', response=response, validation=validation)
+        except EvidenceInvalid as error:
+            validation[error.stage] = 'failed'
+            await self.repository.finish(context, work.analysis_id, 'failed', code='AI_RESPONSE_INVALID', response=response, validation=validation)
         except (ValidationError, ValueError, TypeError, KeyError):
             await self.repository.finish(context, work.analysis_id, 'failed', code='AI_RESPONSE_INVALID', response=response, validation=validation)
         except ApiError:

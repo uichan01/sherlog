@@ -47,7 +47,7 @@ def seed(unit):
     unit.execute('''INSERT INTO ai_analysis(job_id,analysis_id,incident_id,purpose,status,input_json,response_json,validation_json,requested_at,finished_at)
                     VALUES (?,'synthetic-analysis','synthetic-incident','explanation','completed',?,?,?,'2026-10-29T00:00:00Z','2026-10-29T00:00:01Z')''',
                  (data['job'], encode_json({'model': 'synthetic-read-fixture', 'prompt_version': 'fixture-only'}),
-                  encode_json(response), encode_json({'schema': 'passed', 'citations': 'passed'})))
+                  encode_json(response), encode_json({'schema': 'passed', 'citations': 'passed', 'numbers': 'passed', 'claims': 'passed', 'evidence_version': 'evidence-v1'})))
 
 
 with Database(DatabaseSettings(Path(data['results']))) as database:
