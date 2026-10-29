@@ -102,7 +102,7 @@ git switch -c feat/<ISSUE-KEY>-<topic> origin/dev
 
 - **주 작업 이슈는 제목에 하나만.** J-05~J-07이 제목의 첫 대괄호에서 키를 읽는다. 참고·차단 해제 이슈는 본문에 "참고"로 구분한다.
 - 같은 이슈에 열린 MR이 이미 있는지 먼저 확인한다. 열린 관련 MR이 있으면 병합돼도 J-06이 완료하지 않는다.
-- 리뷰 준비가 덜 됐으면 Draft MR로 연다. **Draft MR은 병합할 수 없다.** 리뷰 준비가 끝나면 Draft를 해제(Mark as ready)하라고 사용자에게 알린다.
+- **MR은 리뷰 받을 준비가 끝났을 때 연다. Draft MR은 쓰지 않는다.** 작업 중 CI는 `feat/*` 브랜치에 push만 해도 돈다(`docs/CI_PIPELINE.md`). 리뷰 준비가 덜 됐으면 push만 하고 MR은 열지 않는다.
 - 분석 기능이면 검증에 더미 로그 결과와 파일명·Timestamp·행 번호 근거 연결을 적는다. 인터페이스를 바꿨으면 입출력 예시와 연동 파트 문서 갱신 여부를 적는다.
 - BE 범위·상태가 바뀌었으면 같은 MR에서 `BE_IMPLEMENTATION_STATUS.md`를 갱신했는지 확인한다.
 - J-05가 Jira에 리뷰 안내 댓글을 단다. 손으로 같은 댓글을 달지 않는다.
@@ -112,11 +112,11 @@ git switch -c feat/<ISSUE-KEY>-<topic> origin/dev
 ```bash
 # glab이 있으면 (본문 여러 줄 가능)
 glab mr create --source-branch feat/<KEY>-<topic> --target-branch dev --remove-source-branch \
-  --title "[<KEY>] <작업 결과>" --description "<본문>" [--draft]
+  --title "[<KEY>] <작업 결과>" --description "<본문>"
 
 # glab이 없으면: push 옵션. description은 줄바꿈이 안 되므로 본문은 사용자가 MR 화면에 붙여 넣는다
 git push -u origin feat/<KEY>-<topic> -o merge_request.create -o merge_request.target=dev \
-  -o merge_request.remove_source_branch -o "merge_request.title=[<KEY>] <작업 결과>" [-o merge_request.draft]
+  -o merge_request.remove_source_branch -o "merge_request.title=[<KEY>] <작업 결과>"
 ```
 
 ## 7. 병합 확인과 정리
