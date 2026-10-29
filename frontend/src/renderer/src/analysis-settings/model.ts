@@ -1,3 +1,4 @@
+import type { SettingsDestination } from '../components/navigation.ts'
 import type { FolderSelection } from '../../../shared/desktop.ts'
 import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, SettingsSnapshot, SettingsDates } from './types.ts'
 
@@ -58,7 +59,7 @@ export function settingsProblems(data: SettingsData, allowEmpty = false): string
 interface State {
   datesMonth:string;dates:Record<string,SettingsDates|undefined>
   loaded: boolean; loading: boolean; conflict: boolean; saved: SettingsSnapshot; draft: SettingsData; saving: boolean; picking: string; notice: string; error: string
-  checks: Record<string, PathCheck | undefined>; checking: Record<string, boolean>; checkErrors: Record<string,string>; leaveRequested: boolean; leaveTarget: 'home' | 'analysis'
+  checks: Record<string, PathCheck | undefined>; checking: Record<string, boolean>; checkErrors: Record<string,string>; leaveRequested: boolean; leaveTarget: SettingsDestination
 }
 export class SettingsModel {
   private state: State
@@ -179,7 +180,7 @@ export class SettingsModel {
     if(this.busy())return
     this.clearDates();this.generation++;this.checkAbort.forEach(abort=>abort.abort());this.patch({draft:structuredClone(this.state.saved.data),checks:{},checking:{},checkErrors:{},notice:this.source==='backend'?'마지막 서버 조회/저장값으로 되돌렸어요.':'마지막 세션 저장값으로 되돌렸어요.',error:'',leaveRequested:false})
   }
-  requestLeave(target: 'home' | 'analysis' = 'home') { if(!this.state.loaded&&!this.state.loading)return true;if(this.busy())return false;if(this.dirty()){this.patch({leaveRequested:true,leaveTarget:target});return false}return true }
+  requestLeave(target: SettingsDestination = 'home') { if(!this.state.loaded&&!this.state.loading)return true;if(this.busy())return false;if(this.dirty()){this.patch({leaveRequested:true,leaveTarget:target});return false}return true }
   cancelLeave() { this.patch({leaveRequested:false}) }
   dispose = () => {this.generation++;this.dateAbort.forEach(abort=>abort.abort());this.loadAbort?.abort();this.saveAbort?.abort();this.checkAbort.forEach(abort=>abort.abort())}
 }

@@ -7,9 +7,10 @@ import { monthCells, moveMonth, formatDate } from '../log-selection/calendar.ts'
 import { STAGE_NAMES } from '../analysis-progress/types.ts'
 import { activeEntry, emptyFilter, entryStatus, filteredHistory, pageHistory, statusName, type HistoryEntry, type HistoryFilter } from './model.ts'
 import { SideNavigation } from '../components/SideNavigation'
+import type { ResultLinks } from '../components/navigation'
 import './style.css'
 
-interface HomeScreenProps {
+interface HomeScreenProps extends ResultLinks {
   entries: HistoryEntry[]
   onNew: () => void
   onOpen: (entry: HistoryEntry) => void
@@ -21,7 +22,7 @@ interface HomeScreenProps {
   realJobPanel?: ReactNode
 }
 
-export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, currentId, canStart = true, realJobPanel }: HomeScreenProps) {
+export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAnomaly, onComparison, onHeatmap, actual, currentId, canStart = true, realJobPanel }: HomeScreenProps) {
   const [filter, setFilter] = useState(emptyFilter)
   const [month, setMonth] = useState('2026-10')
   const [page, setPage] = useState(1)
@@ -59,7 +60,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, curr
   }
 
   return <div className="app-with-navigation home-shell">
-    <SideNavigation current="home" onSettings={onSettings} onResults={onResults} />
+    <SideNavigation current="home" onSettings={onSettings} onResults={onResults} onAnomaly={onAnomaly} onComparison={onComparison} onHeatmap={onHeatmap} actual={actual} />
     <main className="selection-main profile-main home-main">
       <div className="home-heading">
         <div>

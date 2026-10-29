@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
+import type { ResultNavigationRequest } from '../components/navigation'
 import { SideNavigation } from '../components/SideNavigation'
 import type { ResultHandoff } from '../analysis-progress/types.ts'
 import { createMockResultAdapter } from './mockAdapter.ts'
@@ -18,7 +19,7 @@ import './style.css'
 
 const clock = (time: string) => time.split(' ').at(-1) || time
 function Status({ row }: { row: ExecutionResult }) { return <Badge variant="outline" className={`result-status is-${row.pairing === 'not_run' ? 'unknown' : row.status}`}>{row.pairing === 'not_run' ? '실행 안 됨' : `${statusLabels[row.status]} · ${row.endStatus === 'aborted' ? 'ABORTED' : row.pairing === 'range_cut' ? '범위 잘림' : row.status === 'normal' ? '목업' : '후보'}`}</Badge> }
-export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit, onSectionChange }: { onSectionChange?: (section: string) => void; handoff: ResultHandoff; adapter?: ResultAdapter; onHome: () => void; onSettings: () => void; onEdit: () => void }) {
+export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit, onSectionChange, navigation }: { navigation?:ResultNavigationRequest; onSectionChange?: (section: string) => void; handoff: ResultHandoff; adapter?: ResultAdapter; onHome: () => void; onSettings: () => void; onEdit: () => void }) {
   const [source] = useState(() => adapter || createMockResultAdapter())
   const [data, setData] = useState<ResultDataset | null>(null), [error, setError] = useState(''), [retry, setRetry] = useState(0)
   const [view, setView] = useState<'list' | 'detail' | 'timeline' | 'anomaly' | 'comparison' | 'heatmap'>('list'), [executionId, setExecutionId] = useState(''), [eventId, setEventId] = useState('')
@@ -58,6 +59,9 @@ export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit, 
     const context = JSON.stringify([data.runId, reading.logs.moduleId, reading.profile.id, reading.profile.version, row.recipe, row.process])
     setHeatmap(current => current?.context === context ? current : { context, adapter: createMockHeatmapAdapter(data, row.recipe, row.process) }); setView('heatmap')
   }
+  useEffect(()=>{if(!navigation||!data)return;if(navigation.section==='results')setView('list');else if(navigation.section==='anomaly')setView('anomaly');else if(navigation.section==='comparison')openComparison();else openHeatmap()
+    // Apply each external navigation once, including a repeat click on the same section.
+  },[navigation,data])
   return <div className="app-with-navigation"><SideNavigation onHeatmap={data ? () => openHeatmap() : undefined} current={view === 'heatmap' ? 'heatmap' : view === 'anomaly' ? 'anomaly' : view === 'comparison' ? 'comparison' : 'results'} onComparison={data?.executions.length ? openComparison : undefined} onAnomaly={() => setView('anomaly')} onHome={onHome} onSettings={onSettings} onResults={() => setView('list')} /><main className="selection-main result-main">
     <h1 className="title-1" tabIndex={-1}>{view === 'heatmap' ? '정상 기준' : view === 'comparison' ? '모듈 비교' : view === 'anomaly' ? '이상 분석' : view === 'list' || !execution ? '웨이퍼별 실행' : `Wafer #${String(execution.slot).padStart(2, '0')}${view === 'timeline' ? ' 타임라인' : ' 실행 상세'}`}</h1>
     <p className="result-disclosure" role="note">합성 결과 미리보기 · 실제 분석 결과가 아니에요. 파일·행·시각도 합성 근거예요. 실제 API·AI·DB 저장은 연결하지 않았어요.{handoff.snapshot.status === 'partial' && ' 목업 분석의 일부 실패 상태에서 열었어요.'}</p>

@@ -1,4 +1,5 @@
 const {startMockRenderer}=require('./mock-desktop.cjs')
+const {navigationFlow}=require('./navigation-flow.cjs')
 const {chromium,_electron:electron,expect}=require('@playwright/test')
 const {spawn}=require('node:child_process')
 const {resolve,join}=require('node:path')
@@ -7,6 +8,7 @@ const {tmpdir}=require('node:os')
 const root=resolve(__dirname,'..'),output=resolve(root,'test-results'),passed=[]
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
 async function flow(page,label,register){
+ for(const name of ['웨이퍼','이상 분석','모듈 비교','정상 기준']){const b=page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name,exact:true});await expect(b).toBeDisabled();await expect(b).toHaveAttribute('title',/결과를 먼저/)}
  await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await register()
  await page.getByRole('button',{name:'2026/10/14 로그 있음',exact:true}).click()
  for(const name of ['다음 · 읽는 방법','다음 · 비교 기준','다음 · 확인','분석 시작 · 목업']){const button=page.getByRole('button',{name,exact:true});await expect(button).toBeEnabled();await button.press('Enter')}
@@ -226,6 +228,7 @@ async function flow(page,label,register){
  for(const width of [1440,1280,1000]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false)}
  await expect(heatmap.locator('.heatmap-panel').first()).toHaveCSS('box-shadow','none')
  passed.push(label+': baseline heatmap matrix/details/keyboard, training cancel/empty/one sample/zero sigma, new session version, retention, themes/layout')
+ await navigationFlow(page);passed.push(label+': home/settings result sections; unsaved cancel/focus/discard/destination and retained settings')
  passed.push(`${label}: progress handoff, 12 unique wafers, filters/empty, PROC/POST, detail/evidence/judgment, timeline/search/context/error/keyboard/source, CSV boundary, themes/layout, anomaly histogram/filters/group detail/links/retention/empty/keyboard, module comparison groups/limits/eligibility/cancel/reference/deltas/table/bars/source links/PROC-POST`)
 }
 ;(async()=>{
