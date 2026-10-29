@@ -21,18 +21,19 @@ from api.timeline_routes import router as timeline_router
 from api.job_routes import router as job_router
 from api.event_routes import router as event_router
 from api.incident_routes import router as incident_router
+from api.analysis_routes import router as analysis_router
 
 SESSION_HEADER = APIKeyHeader(name='X-Sherlog-Session', scheme_name='LocalSession', auto_error=False)
 
 
 def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory | None = None,
-               proposal_provider: ProposalProvider | None = None, job_executor=None) -> FastAPI:
-    if runtime_factory is not None and (proposal_provider is not None or job_executor is not None):
+               proposal_provider: ProposalProvider | None = None, job_executor=None, analysis_provider=None) -> FastAPI:
+    if runtime_factory is not None and (proposal_provider is not None or job_executor is not None or analysis_provider is not None):
         raise ValueError('Configure the provider in the custom runtime factory.')
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         try:
-            factory = runtime_factory or (lambda: open_runtime(config,proposal_provider=proposal_provider,job_executor=job_executor))
+            factory = runtime_factory or (lambda: open_runtime(config,proposal_provider=proposal_provider,job_executor=job_executor,analysis_provider=analysis_provider))
             async with factory() as runtime:
                 app.state.runtime = runtime
                 yield
@@ -77,4 +78,5 @@ def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory | None = 
     app.include_router(execution_router)
     app.include_router(timeline_router)
     app.include_router(incident_router)
+    app.include_router(analysis_router)
     return app

@@ -62,7 +62,7 @@ export type ApiIncident = { "job_id": string; "incident_id": string; "execution_
 export type ApiIncidentDetail = { "incident": ApiIncident; "evidence": Array<ApiEvidence>; "latest_analysis_id": string | null }
 export type ApiAnalysisCreate = { "purpose": "selection" | "explanation" | "selection_and_explanation" }
 export type ApiCitation = { "job_id": string; "event_id": string; "source_root": string; "source_file": string; "line_no": number; "ts": string | null }
-export type ApiAnalysisResponse = { "classification": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "selection_reason": string | null; "observed_facts": Array<ApiCitedText>; "suspected_points": Array<ApiCitedText>; "evidence": Array<ApiCitation>; "limitations": Array<string>; "next_checks": Array<string>; "usage": { "input_tokens": number | null; "output_tokens": number | null }; "selection_evidence_refs": Array<ApiEvidenceRef> }
+export type ApiAnalysisResponse = { "classification": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "selection_reason": string | null; "observed_facts": Array<ApiCitedText>; "suspected_points": Array<ApiCitedText>; "evidence": Array<ApiCitation>; "limitations": Array<string>; "next_checks": Array<string>; "usage": ApiAnalysisUsage; "selection_evidence_refs": Array<ApiEvidenceRef> }
 export type ApiAnalysis = { "job_id": string; "analysis_id": string; "incident_id": string; "purpose": "selection" | "explanation" | "selection_and_explanation"; "status": "queued" | "running" | "completed" | "failed" | "cancelled"; "model": string | null; "prompt_version": string | null; "response": ApiAnalysisResponse | null; "validation": Record<string, unknown>; "error_message": string | null; "requested_at": string; "finished_at": string | null }
 export type ApiExecutionRef = { "job_id": string; "execution_id": string }
 export type ApiTrainingSample = { "job_id": string; "execution_id": string; "included": boolean; "reason": string | null }
@@ -91,7 +91,7 @@ export type ApiJobProgress = { "job_id": string; "profile_version": string; "pm"
 export type ApiProfileSummary = { "profile_version": string; "name": string; "version": number; "status": "draft" | "validated" | "approved"; "source": "manual" | "llm"; "log_types": Array<string>; "can_proceed": boolean | null }
 export type ApiBaselineSummary = { "baseline_id": string; "version": number; "profile_version": string; "pm": string; "recipe": string; "process_type": "PROC" | "POST"; "item_count": number; "included_samples": number }
 export type ApiIncidentSummary = { "job_id": string; "incident_id": string; "execution_id": string | null; "candidate_type": "alarm" | "error" | "structure" | "duration" | "parameter"; "title": string; "start_ts": string | null; "end_ts": string | null; "classification": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "classification_analysis_id": string | null }
-export type ApiAnalysisSummary = { "job_id": string; "analysis_id": string; "incident_id": string; "purpose": "selection" | "explanation" | "selection_and_explanation"; "status": "queued" | "running" | "completed" | "failed" | "cancelled"; "error_message": string | null; "requested_at": string; "finished_at": string | null; "usage": { "input_tokens": number | null; "output_tokens": number | null } }
+export type ApiAnalysisSummary = { "job_id": string; "analysis_id": string; "incident_id": string; "purpose": "selection" | "explanation" | "selection_and_explanation"; "status": "queued" | "running" | "completed" | "failed" | "cancelled"; "error_message": string | null; "requested_at": string; "finished_at": string | null; "usage": ApiAnalysisUsage }
 export type ApiJobListPage = { "items": Array<ApiJobListItem>; "page": ApiPageInfo }
 export type ApiProfileSummaryPage = { "items": Array<ApiProfileSummary>; "page": ApiPageInfo }
 export type ApiBaselineSummaryPage = { "items": Array<ApiBaselineSummary>; "page": ApiPageInfo }
@@ -103,6 +103,7 @@ export type ApiSampleFile = { "source_root": string; "source_file": string; "log
 export type ApiAttributeCandidate = { "value": string; "event_ids": Array<string> }
 export type ApiExecutionAttributes = { "recipe": ApiAttributeValue; "lot": ApiAttributeValue; "wafer": ApiAttributeValue; "slot": ApiAttributeValue }
 export type ApiWaferTiles = { "total": number; "interrupted": number; "attention": number; "clear": number; "unknown": number }
+export type ApiAnalysisUsage = { "input_tokens": number | null; "output_tokens": number | null }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }
@@ -131,7 +132,11 @@ export interface BackendOperations {
   getSource: { input: { path: { "job_id": string }; query: { "event_id": string; "before"?: number; "after"?: number } }; output: ApiSourceExcerpt }
   listIncidents: { input: { path: { "job_id": string }; query?: { "execution_id"?: string; "candidate_type"?: "alarm" | "error" | "structure" | "duration" | "parameter"; "classification"?: "core_error" | "anomaly" | "related_alarm" | "reference_alarm"; "limit"?: number; "cursor"?: string } }; output: ApiIncidentSummaryPage }
   getIncident: { input: { path: { "incident_id": string; "job_id": string } }; output: ApiIncidentDetail }
+  listAnalyses: { input: { path: { "incident_id": string; "job_id": string }; query?: { "limit"?: number; "cursor"?: string } }; output: ApiAnalysisSummaryPage }
+  createAnalysis: { input: { path: { "incident_id": string; "job_id": string }; body: ApiAnalysisCreate }; output: ApiAnalysis }
+  getAnalysis: { input: { path: { "analysis_id": string; "job_id": string } }; output: ApiAnalysis }
+  cancelAnalysis: { input: { path: { "analysis_id": string; "job_id": string } }; output: ApiAnalysis }
   getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","createJob","getJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","getJobSummary"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","createJob","getJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","getJobSummary"] as const

@@ -4287,7 +4287,7 @@
       "get": {
         "operationId": "listAnalyses",
         "summary": "AI 요청 이력",
-        "description": "requested_at,analysis_id 내림차순. 요청 전은 빈 배열. 최신 실패로 과거 검증 성공을 지우지 않음.",
+        "description": "requested_at,analysis_id 내림차순. 요청 전은 빈 배열. 최신 실패로 과거 검증 성공을 지우지 않음. 상태·새 요청 변경 시 cursor는 409로 만료한다. 최대 5000개 이력을 2초/1MiB 예산에서 조회한다.",
         "tags": [
           "jobs"
         ],
@@ -4419,10 +4419,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "AI 제공자 준비·조회 한도 또는 시간 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-07",
@@ -4435,7 +4445,7 @@
       "post": {
         "operationId": "createAnalysis",
         "summary": "사용자 요청형 AI 해석 접수",
-        "description": "terminal full 결과와 실제 사건 근거가 필요. AI 비활성 409. 같은 사건·purpose 실행 중 요청은 새 행을 만들지 않고 409+기존 analysis_id. 재요약은 새 ID. 입력+예약 출력 <=30000 토큰 검사. 모델·프롬프트는 서버 설정, 키는 API에 노출하지 않음.",
+        "description": "terminal full 결과와 실제 사건 근거가 필요. AI 비활성 409. 같은 사건·purpose 실행 중 요청은 새 행을 만들지 않고 409+기존 analysis_id. 재요약은 새 ID. 입력+예약 출력 <=30000 토큰 검사. 모델·프롬프트는 서버 설정, 키는 API에 노출하지 않음. 기본 provider는 없으므로 503이며 자동 AI 호출은 없다. 접수 전 prepare 장애는 503/504, 202 이후 실패는 요청 상태 failed로 조회한다. 토큰/근거 한도는 413이다.",
         "tags": [
           "jobs"
         ],
@@ -4544,7 +4554,7 @@
             }
           },
           "503": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "description": "AI 제공자 준비·조회 한도 또는 시간 초과",
             "content": {
               "application/json": {
                 "schema": {
@@ -4562,10 +4572,20 @@
                 }
               }
             }
+          },
+          "504": {
+            "description": "AI 제공자 준비·조회 한도 또는 시간 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + AI",
         "x-screens": [
           "SC-07",
@@ -4678,10 +4698,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "AI 제공자 준비·조회 한도 또는 시간 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-07",
@@ -4803,10 +4833,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "AI 제공자 준비·조회 한도 또는 시간 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-07"
@@ -8865,61 +8905,61 @@
         "type": "object"
       },
       "AnalysisCreate": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "purpose": {
-            "type": "string",
             "enum": [
               "selection",
               "explanation",
               "selection_and_explanation"
             ],
-            "description": ""
+            "title": "Purpose",
+            "type": "string"
           }
         },
         "required": [
           "purpose"
-        ]
+        ],
+        "title": "AnalysisCreate",
+        "type": "object"
       },
       "Citation": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "job_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Job Id",
+            "type": "string"
           },
           "event_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Event Id",
+            "type": "string"
           },
           "source_root": {
-            "type": "string",
-            "description": ""
+            "title": "Source Root",
+            "type": "string"
           },
           "source_file": {
-            "type": "string",
-            "description": ""
+            "title": "Source File",
+            "type": "string"
           },
           "line_no": {
-            "type": "integer",
             "minimum": 1,
-            "description": ""
+            "title": "Line No",
+            "type": "integer"
           },
           "ts": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "로그 현지 시각 원형. 시간대·Z를 붙이지 않음.",
-                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Ts"
           }
         },
         "required": [
@@ -8929,118 +8969,89 @@
           "source_file",
           "line_no",
           "ts"
-        ]
+        ],
+        "title": "Citation",
+        "type": "object"
       },
       "AnalysisResponse": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "classification": {
             "anyOf": [
               {
-                "type": "string",
                 "enum": [
                   "core_error",
                   "anomaly",
                   "related_alarm",
                   "reference_alarm"
                 ],
-                "description": "API 제안 코드: 핵심 오류 / 특이사항 / 관련 알람 / 참고 알람. AI와 BE 합의 대상."
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Classification"
           },
           "selection_reason": {
             "anyOf": [
               {
-                "type": "string",
-                "description": ""
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Selection Reason"
           },
           "observed_facts": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/CitedText"
             },
-            "maxItems": 50
+            "maxItems": 50,
+            "title": "Observed Facts",
+            "type": "array"
           },
           "suspected_points": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/CitedText"
             },
-            "maxItems": 50
+            "maxItems": 50,
+            "title": "Suspected Points",
+            "type": "array"
           },
           "evidence": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/Citation"
             },
-            "description": "",
-            "minItems": 1
+            "minItems": 1,
+            "title": "Evidence",
+            "type": "array"
           },
           "limitations": {
-            "type": "array",
             "items": {
-              "type": "string",
-              "description": ""
+              "type": "string"
             },
-            "description": ""
+            "title": "Limitations",
+            "type": "array"
           },
           "next_checks": {
-            "type": "array",
             "items": {
-              "type": "string",
-              "description": ""
+              "type": "string"
             },
-            "description": ""
+            "title": "Next Checks",
+            "type": "array"
           },
           "usage": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "input_tokens": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": ""
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "output_tokens": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": ""
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "input_tokens",
-              "output_tokens"
-            ]
+            "$ref": "#/components/schemas/AnalysisUsage"
           },
           "selection_evidence_refs": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/EvidenceRef"
             },
-            "maxItems": 20
+            "maxItems": 20,
+            "title": "Selection Evidence Refs",
+            "type": "array"
           }
         },
         "required": [
@@ -9053,131 +9064,21 @@
           "next_checks",
           "usage",
           "selection_evidence_refs"
-        ]
+        ],
+        "title": "AnalysisResponse",
+        "type": "object"
       },
       "Analysis": {
-        "type": "object",
         "additionalProperties": false,
-        "properties": {
-          "job_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
-          },
-          "analysis_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
-          },
-          "incident_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
-          },
-          "purpose": {
-            "type": "string",
-            "enum": [
-              "selection",
-              "explanation",
-              "selection_and_explanation"
-            ],
-            "description": ""
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "queued",
-              "running",
-              "completed",
-              "failed",
-              "cancelled"
-            ],
-            "description": ""
-          },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": ""
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "prompt_version": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": ""
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "response": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AnalysisResponse"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "validation": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "validation_json 스키마·인용·수치 검증 결과. 내부 프롬프트·키 제외."
-          },
-          "error_message": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": ""
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "requested_at": {
-            "type": "string",
-            "description": "앱 기록 시각. UTC ISO 8601 Z.",
-            "format": "date-time",
-            "pattern": "Z$"
-          },
-          "finished_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": "앱 기록 시각. UTC ISO 8601 Z.",
-                "format": "date-time",
-                "pattern": "Z$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "job_id",
-          "analysis_id",
-          "incident_id",
-          "purpose",
-          "status",
-          "model",
-          "prompt_version",
-          "response",
-          "validation",
-          "error_message",
-          "requested_at",
-          "finished_at"
-        ],
         "allOf": [
           {
+            "else": {
+              "properties": {
+                "response": {
+                  "type": "null"
+                }
+              }
+            },
             "if": {
               "properties": {
                 "status": {
@@ -9191,17 +9092,11 @@
                   "$ref": "#/components/schemas/AnalysisResponse"
                 },
                 "finished_at": {
-                  "type": "string",
-                  "description": "앱 기록 시각. UTC ISO 8601 Z.",
                   "format": "date-time",
-                  "pattern": "Z$"
+                  "pattern": "Z$",
+                  "type": "string"
                 },
                 "validation": {
-                  "type": "object",
-                  "required": [
-                    "schema",
-                    "citations"
-                  ],
                   "properties": {
                     "schema": {
                       "const": "passed"
@@ -9209,14 +9104,12 @@
                     "citations": {
                       "const": "passed"
                     }
-                  }
-                }
-              }
-            },
-            "else": {
-              "properties": {
-                "response": {
-                  "type": "null"
+                  },
+                  "required": [
+                    "schema",
+                    "citations"
+                  ],
+                  "type": "object"
                 }
               }
             }
@@ -9254,10 +9147,9 @@
             "then": {
               "properties": {
                 "finished_at": {
-                  "type": "string",
-                  "description": "앱 기록 시각. UTC ISO 8601 Z.",
                   "format": "date-time",
-                  "pattern": "Z$"
+                  "pattern": "Z$",
+                  "type": "string"
                 }
               }
             }
@@ -9279,32 +9171,150 @@
             "then": {
               "properties": {
                 "response": {
-                  "type": "object",
                   "properties": {
                     "classification": {
-                      "type": "string",
                       "enum": [
                         "core_error",
                         "anomaly",
                         "related_alarm",
                         "reference_alarm"
                       ],
-                      "description": "API 제안 코드: 핵심 오류 / 특이사항 / 관련 알람 / 참고 알람. AI와 BE 합의 대상."
+                      "type": "string"
                     },
                     "selection_reason": {
-                      "type": "string",
-                      "description": "",
-                      "minLength": 1
+                      "minLength": 1,
+                      "type": "string"
                     },
                     "selection_evidence_refs": {
                       "minItems": 1
                     }
-                  }
+                  },
+                  "type": "object"
                 }
               }
             }
           }
-        ]
+        ],
+        "properties": {
+          "job_id": {
+            "minLength": 1,
+            "title": "Job Id",
+            "type": "string"
+          },
+          "analysis_id": {
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "incident_id": {
+            "minLength": 1,
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "selection",
+              "explanation",
+              "selection_and_explanation"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "validation": {
+            "additionalProperties": true,
+            "title": "Validation",
+            "type": "object"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "pattern": "Z$",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "Z$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "required": [
+          "job_id",
+          "analysis_id",
+          "incident_id",
+          "purpose",
+          "status",
+          "model",
+          "prompt_version",
+          "response",
+          "validation",
+          "error_message",
+          "requested_at",
+          "finished_at"
+        ],
+        "title": "Analysis",
+        "type": "object"
       },
       "ExecutionRef": {
         "type": "object",
@@ -10113,41 +10123,42 @@
         ]
       },
       "PageInfo": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "next_cursor": {
             "anyOf": [
               {
-                "type": "string",
-                "description": ""
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Next Cursor"
           },
           "previous_cursor": {
             "anyOf": [
               {
-                "type": "string",
-                "description": ""
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Previous Cursor"
           },
           "provisional": {
-            "type": "boolean",
-            "description": "진행 중 결과의 첫 페이지 한정 잠정값인지."
+            "title": "Provisional",
+            "type": "boolean"
           }
         },
         "required": [
           "next_cursor",
           "previous_cursor",
           "provisional"
-        ]
+        ],
+        "title": "PageInfo",
+        "type": "object"
       },
       "DateItemPage": {
         "type": "object",
@@ -10948,35 +10959,33 @@
         "type": "object"
       },
       "AnalysisSummary": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "job_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Job Id",
+            "type": "string"
           },
           "analysis_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
           },
           "incident_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Incident Id",
+            "type": "string"
           },
           "purpose": {
-            "type": "string",
             "enum": [
               "selection",
               "explanation",
               "selection_and_explanation"
             ],
-            "description": ""
+            "title": "Purpose",
+            "type": "string"
           },
           "status": {
-            "type": "string",
             "enum": [
               "queued",
               "running",
@@ -10984,71 +10993,41 @@
               "failed",
               "cancelled"
             ],
-            "description": ""
+            "title": "Status",
+            "type": "string"
           },
           "error_message": {
             "anyOf": [
               {
-                "type": "string",
-                "description": ""
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Error Message"
           },
           "requested_at": {
-            "type": "string",
-            "description": "앱 기록 시각. UTC ISO 8601 Z.",
             "format": "date-time",
-            "pattern": "Z$"
+            "pattern": "Z$",
+            "title": "Requested At",
+            "type": "string"
           },
           "finished_at": {
             "anyOf": [
               {
-                "type": "string",
-                "description": "앱 기록 시각. UTC ISO 8601 Z.",
                 "format": "date-time",
-                "pattern": "Z$"
+                "pattern": "Z$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Finished At"
           },
           "usage": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "input_tokens": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": ""
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "output_tokens": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": ""
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "input_tokens",
-              "output_tokens"
-            ]
+            "$ref": "#/components/schemas/AnalysisUsage"
           }
         },
         "required": [
@@ -11062,7 +11041,8 @@
           "finished_at",
           "usage"
         ],
-        "description": "AI 요청 목록. response/입력 스냅샷/검증 JSON 제외."
+        "title": "AnalysisSummary",
+        "type": "object"
       },
       "JobListPage": {
         "type": "object",
@@ -11154,14 +11134,14 @@
         "type": "object"
       },
       "AnalysisSummaryPage": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "items": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/AnalysisSummary"
-            }
+            },
+            "title": "Items",
+            "type": "array"
           },
           "page": {
             "$ref": "#/components/schemas/PageInfo"
@@ -11171,52 +11151,55 @@
           "items",
           "page"
         ],
-        "description": ""
+        "title": "AnalysisSummaryPage",
+        "type": "object"
       },
       "EvidenceRef": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "job_id": {
-            "type": "string",
             "minLength": 1,
-            "description": ""
+            "title": "Job Id",
+            "type": "string"
           },
           "event_id": {
-            "type": "string",
             "minLength": 1,
-            "description": ""
+            "title": "Event Id",
+            "type": "string"
           }
         },
         "required": [
           "job_id",
           "event_id"
         ],
-        "description": "response.evidence의 실제 인용을 가리키는 키."
+        "title": "EvidenceRef",
+        "type": "object"
       },
       "CitedText": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "text": {
-            "type": "string",
+            "maxLength": 4000,
             "minLength": 1,
-            "maxLength": 4000
+            "title": "Text",
+            "type": "string"
           },
           "evidence_refs": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/EvidenceRef"
             },
+            "maxItems": 20,
             "minItems": 1,
-            "maxItems": 20
+            "title": "Evidence Refs",
+            "type": "array"
           }
         },
         "required": [
           "text",
           "evidence_refs"
         ],
-        "description": "문장별 근거. 인용이 존재한다고 문장 의미까지 입증된 것은 아니다."
+        "title": "CitedText",
+        "type": "object"
       },
       "SampleFile": {
         "properties": {
@@ -11334,6 +11317,41 @@
           "unknown"
         ],
         "title": "WaferTiles"
+      },
+      "AnalysisUsage": {
+        "additionalProperties": false,
+        "properties": {
+          "input_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          }
+        },
+        "required": [
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "AnalysisUsage",
+        "type": "object"
       }
     },
     "securitySchemes": {

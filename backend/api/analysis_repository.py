@@ -1,0 +1,198 @@
+"""Writer-serialized admission, cancellation and terminal publication."""
+import json
+import secrets
+
+from pydantic import ValidationError
+
+from api.analysis_models import Analysis, AnalysisSummary, AnalysisUsage
+from api.analysis_provider import AnalysisContext
+from api.catalog_paging import digest
+from api.errors import ApiError
+from api.event_models import EventRecord
+from api.event_repository import restore_event
+from api.execution_repository import budget_exceeded
+from api.incident_repository import REQUEST_ORDER
+from api.job_repository import TERMINAL, job_row, now
+from api.models import ErrorDetail
+from storage import encode_json
+
+ACTIVE = ('queued', 'running')
+MESSAGES = {
+    'AI_UNAVAILABLE': 'AI 제공자를 사용할 수 없습니다. 다시 요청하세요.',
+    'AI_TIMEOUT': 'AI 분석 시간이 초과되었습니다. 다시 요청하세요.',
+    'AI_RESPONSE_INVALID': 'AI 응답이 구조·근거 검증을 통과하지 못했습니다.',
+    'SOURCE_CHANGED': '분석 근거가 변경되었습니다. 사건을 다시 조회하세요.',
+    'PROCESS_INTERRUPTED': '앱 중단으로 AI 분석을 완료하지 못했습니다.',
+    'APP_SHUTDOWN': '앱 종료로 AI 분석을 취소했습니다.',
+    'USER_CANCELLED': '사용자 요청으로 취소했습니다.',
+}
+
+
+def missing():
+    raise ApiError(404, 'RESOURCE_NOT_FOUND', 'AI 요청 또는 사건을 찾을 수 없습니다.')
+
+
+def duplicate(analysis_id):
+    raise ApiError(409, 'ANALYSIS_IN_PROGRESS', '같은 목적의 AI 요청이 실행 중이거나 정리 중입니다.',
+                   details=[ErrorDetail(field='analysis_id', reason=analysis_id)])
+
+
+def public_error(value):
+    if value is None:
+        return None
+    return value + ': ' + MESSAGES[value] if value in MESSAGES else 'AI 요청을 완료하지 못했습니다.'
+
+
+def metadata_invalid():
+    raise ApiError(500, 'ANALYSIS_METADATA_INVALID', '저장된 AI 요청 형식을 확인하세요.')
+
+
+class AnalysisRepository:
+    def __init__(self, database):
+        self.database = database
+        self.max_bytes = 1024 * 1024
+
+    @staticmethod
+    def incident(unit, job_id, incident_id):
+        job_row(unit, job_id)
+        row = unit.fetchone('SELECT execution_id,candidate_type,length(metrics_json) AS size FROM incident WHERE job_id=? AND incident_id=?', (job_id, incident_id))
+        if row is None:
+            missing()
+        return row
+
+    def context(self, unit, job_id, incident_id, purpose, maximum):
+        job = job_row(unit, job_id)
+        row = self.incident(unit, job_id, incident_id)
+        if job['status'] not in TERMINAL or json.loads(job['config_json']).get('mode') != 'full':
+            raise ApiError(409, 'JOB_NOT_READY', '종료된 full 분석 작업의 사건만 AI에 요청할 수 있습니다.')
+        if row['size'] > self.max_bytes:
+            self.too_large()
+        size = unit.fetchone('''SELECT count(*) AS count,count(DISTINCT e.event_id) AS lines,
+            coalesce(sum(length(e.message)+length(e.args_json)+length(e.params_json)+length(e.attrs_json)),0) AS size
+            FROM incident_evidence v JOIN parsed_event e ON e.job_id=v.job_id AND e.event_id=v.event_id
+            WHERE v.job_id=? AND v.incident_id=?''', (job_id, incident_id))
+        if not size['count']:
+            raise ApiError(409, 'INCIDENT_EVIDENCE_REQUIRED', '실제 사건 근거가 있는 후보만 AI에 요청할 수 있습니다.')
+        if size['count'] > 1000 or size['lines'] > maximum or size['size'] > self.max_bytes:
+            self.too_large()
+        rows = unit.fetchall('''SELECT e.*,f.source_root,f.source_file,f.log_type,j.profile_version,v.role
+            FROM incident_evidence v JOIN parsed_event e ON e.job_id=v.job_id AND e.event_id=v.event_id
+            JOIN log_file f ON f.job_id=e.job_id AND f.file_id=e.file_id JOIN analysis_job j ON j.job_id=e.job_id
+            WHERE v.job_id=? AND v.incident_id=? ORDER BY e.event_id,v.role''', (job_id, incident_id))
+        metrics = unit.scalar('SELECT metrics_json FROM incident WHERE job_id=? AND incident_id=?', (job_id, incident_id))
+        try:
+            context = AnalysisContext(job_id=job_id, incident_id=incident_id, execution_id=row['execution_id'],
+                purpose=purpose, candidate_type=row['candidate_type'], metrics=json.loads(metrics),
+                evidence=[dict(role=r['role'], record=EventRecord(job_id=job_id, file_id=r['file_id'],
+                    execution_id=r['execution_id'], event=restore_event(r))) for r in rows])
+        except (ValueError, TypeError, KeyError):
+            metadata_invalid()
+        if len(context.model_dump_json().encode('utf-8')) > self.max_bytes:
+            self.too_large()
+        return context
+
+    @staticmethod
+    def too_large():
+        raise ApiError(413, 'EVIDENCE_TOO_LARGE', '사건 근거가 요청 한도를 초과했습니다. 근거 범위를 확인하세요.')
+
+    @staticmethod
+    def available(unit, job_id, incident_id, purpose):
+        value = unit.scalar("SELECT analysis_id FROM ai_analysis WHERE job_id=? AND incident_id=? AND purpose=? AND status IN ('queued','running') LIMIT 1", (job_id, incident_id, purpose))
+        if value is not None:
+            duplicate(value)
+
+    def insert(self, unit, context, plan, maximum):
+        current = self.context(unit, context.job_id, context.incident_id, context.purpose, maximum)
+        if digest(current.model_dump()) != digest(context.model_dump()):
+            raise ApiError(409, 'SOURCE_CHANGED', MESSAGES['SOURCE_CHANGED'])
+        self.available(unit, context.job_id, context.incident_id, context.purpose)
+        analysis_id = secrets.token_hex(16)
+        saved = dict(context=context.model_dump(mode='json'), **plan.model_dump(), max_output_tokens=8000,
+                     context_signature=digest(context.model_dump()), _lifecycle={'cancel_requested': False})
+        unit.execute("INSERT INTO ai_analysis(job_id,analysis_id,incident_id,purpose,status,input_json,requested_at) VALUES (?,?,?,?,'queued',?,?)",
+            (context.job_id, analysis_id, context.incident_id, context.purpose, encode_json(saved), now()))
+        return self.get_unit(unit, context.job_id, analysis_id)
+
+    def get_unit(self, unit, job_id, analysis_id):
+        # Never materialize the private input or a failed diagnostic response.
+        row = unit.fetchone('''SELECT job_id,analysis_id,incident_id,purpose,status,error_message,requested_at,finished_at,
+            json_extract(input_json,'$.model') AS model,json_extract(input_json,'$.prompt_version') AS prompt_version,
+            CASE WHEN status='completed' THEN length(response_json) ELSE 0 END AS size,
+            json_extract(validation_json,'$.schema') AS schema_result,json_extract(validation_json,'$.citations') AS citations,
+            json_extract(validation_json,'$.checked_at') AS checked_at
+            FROM ai_analysis WHERE job_id=? AND analysis_id=?''', (job_id, analysis_id))
+        if row is None:
+            missing()
+        if (row.pop('size') or 0) > self.max_bytes:
+            budget_exceeded()
+        response = None
+        validation = {k: row.pop(field) for k, field in (('schema', 'schema_result'), ('citations', 'citations'), ('checked_at', 'checked_at'))}
+        validation = {k: v for k, v in validation.items() if v is not None}
+        if row['status'] == 'completed':
+            response = json.loads(unit.scalar('SELECT response_json FROM ai_analysis WHERE job_id=? AND analysis_id=?', (job_id, analysis_id)))
+        row['error_message'] = public_error(row['error_message'])
+        try:
+            return Analysis(**row, response=response, validation=validation)
+        except ValidationError:
+            metadata_invalid()
+
+    def history(self, unit, job_id, incident_id, maximum):
+        self.incident(unit, job_id, incident_id)
+        rows = unit.fetchall(f'''SELECT a.job_id,a.analysis_id,a.incident_id,a.purpose,a.status,a.error_message,a.requested_at,a.finished_at,
+            json_extract(a.response_json,'$.usage.input_tokens') AS input_tokens,
+            json_extract(a.response_json,'$.usage.output_tokens') AS output_tokens
+            FROM ai_analysis a WHERE a.job_id=? AND a.incident_id=? ORDER BY {REQUEST_ORDER} LIMIT ?''',
+            (job_id, incident_id, maximum + 1))
+        if len(rows) > maximum:
+            budget_exceeded()
+        result = []
+        for row in rows:
+            row['error_message'] = public_error(row['error_message'])
+            try:
+                usage = AnalysisUsage(input_tokens=row.pop('input_tokens'), output_tokens=row.pop('output_tokens'))
+                result.append(AnalysisSummary(**row, usage=usage))
+            except ValidationError:
+                metadata_invalid()
+        return result
+
+    async def start(self, job_id, analysis_id):
+        def save(unit):
+            row = unit.fetchone('SELECT status,input_json FROM ai_analysis WHERE job_id=? AND analysis_id=?', (job_id, analysis_id))
+            if row['status'] not in ACTIVE or json.loads(row['input_json']).get('_lifecycle', {}).get('cancel_requested'):
+                return False
+            unit.execute("UPDATE ai_analysis SET status='running' WHERE job_id=? AND analysis_id=?", (job_id, analysis_id))
+            return True
+        return await self.database.awrite(save)
+
+    async def cancel(self, job_id, analysis_id):
+        def save(unit):
+            value = self.get_unit(unit, job_id, analysis_id)
+            if value.status not in ACTIVE:
+                return value, 200
+            saved = json.loads(unit.scalar('SELECT input_json FROM ai_analysis WHERE job_id=? AND analysis_id=?', (job_id, analysis_id)))
+            saved.setdefault('_lifecycle', {})['cancel_requested'] = True
+            unit.execute('UPDATE ai_analysis SET input_json=? WHERE job_id=? AND analysis_id=?', (encode_json(saved), job_id, analysis_id))
+            return value, 202
+        return await self.database.awrite(save)
+
+    async def finish(self, context, analysis_id, status, *, code=None, response=None, validation=None):
+        def save(unit):
+            row = unit.fetchone('SELECT status,input_json FROM ai_analysis WHERE job_id=? AND analysis_id=?', (context.job_id, analysis_id))
+            if row['status'] not in ACTIVE:
+                return
+            selected, error = status, code
+            saved = json.loads(row['input_json'])
+            if saved.get('_lifecycle', {}).get('cancel_requested'):
+                selected, error = 'cancelled', 'USER_CANCELLED'
+            elif status == 'completed':
+                current = self.context(unit, context.job_id, context.incident_id, context.purpose, 1000)
+                if digest(current.model_dump()) != saved['context_signature']:
+                    selected, error = 'failed', 'SOURCE_CHANGED'
+            report = dict(validation or {'schema': 'not_checked', 'citations': 'not_checked'})
+            if error == 'SOURCE_CHANGED':
+                report['citations'] = 'failed'
+            report['checked_at'] = now()
+            unit.execute('UPDATE ai_analysis SET status=?,response_json=?,validation_json=?,error_message=?,finished_at=? WHERE job_id=? AND analysis_id=?',
+                (selected, encode_json(response.model_dump(mode='json')) if response is not None else None,
+                 encode_json(report), error, now(), context.job_id, analysis_id))
+        await self.database.awrite(save)

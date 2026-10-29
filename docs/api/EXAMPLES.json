@@ -2451,6 +2451,35 @@
           }
         ]
       }
+    },
+    {
+      "name": "AI 요청 목록: 입력과 전체 응답을 생략한 사용량",
+      "operation_id": "listAnalyses",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "items": [
+          {
+            "job_id": "job-demo-1",
+            "analysis_id": "analysis-demo-1",
+            "incident_id": "incident-demo-1",
+            "purpose": "selection_and_explanation",
+            "status": "completed",
+            "error_message": null,
+            "requested_at": "2026-10-26T07:01:00Z",
+            "finished_at": "2026-10-26T07:01:10Z",
+            "usage": {
+              "input_tokens": null,
+              "output_tokens": null
+            }
+          }
+        ],
+        "page": {
+          "next_cursor": null,
+          "previous_cursor": null,
+          "provisional": false
+        }
+      }
     }
   ],
   "invalid": [
@@ -3968,6 +3997,28 @@
       },
       "kind": "schema",
       "schema": "IncidentSummaryPage"
+    },
+    {
+      "name": "AI 요청 목록: 입력 스냅샷 노출 거부",
+      "kind": "schema",
+      "schema": "AnalysisSummary",
+      "body": {
+        "job_id": "job-demo-1",
+        "analysis_id": "analysis-demo-1",
+        "incident_id": "incident-demo-1",
+        "purpose": "selection_and_explanation",
+        "status": "completed",
+        "error_message": null,
+        "requested_at": "2026-10-26T07:01:00Z",
+        "finished_at": "2026-10-26T07:01:10Z",
+        "usage": {
+          "input_tokens": null,
+          "output_tokens": null
+        },
+        "input_json": {
+          "private": "not-public"
+        }
+      }
     }
   ]
 }
