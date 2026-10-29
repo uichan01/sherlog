@@ -1,12 +1,15 @@
 {
   "name": "dummy-etch",
-  "version": 5,
+  "version": 6,
   "status": "approved",
   "source": "manual",
   "description": "멘토 더미 로그(dummy_logs/), SCAMS 알람 형식(Alarm log format.txt), 생성기(log_generator/) 기본 프로파일",
   "log_types": [
     {
       "log_type": "sequence",
+      "encodings": [
+        "utf-8"
+      ],
       "file_patterns": [
         "^sequence_(?P<hour>\\d{2})\\.log$"
       ],
@@ -123,6 +126,9 @@
     },
     {
       "log_type": "submodule",
+      "encodings": [
+        "utf-8"
+      ],
       "file_patterns": [
         "^(?P<submodule>[A-Z]\\w*?)_(?P<hour>\\d{2})\\.log$"
       ],
@@ -285,7 +291,7 @@
         },
         {
           "id": "wafer_id",
-          "regex": "^wafer id : (?P<wafer>\\S+)$",
+          "regex": "^wafer id : (?P<wafer_id>\\S+)$",
           "template": "wafer id : <*>",
           "event_type": "info"
         },

@@ -35,7 +35,7 @@ def parse_module_file(path, dataset):
 
 
 def test_profile_is_the_approved_first_version():
-    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v5", "approved")
+    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v6", "approved")
     assert [t.log_type for t in PROFILE.log_types] == ["sequence", "submodule", "alarm"]
 
 
@@ -48,7 +48,17 @@ def test_attrs_use_the_fixed_names():
     assert {"lot", "pj", "recipe", "wafer", "slot"} <= keys[EventType.PROCESS_RUN]
     assert {"step_no", "step_name"} <= keys[EventType.STEP_RUN]
     assert "subfunction" in keys[EventType.SUBFUNCTION_START]
-    assert {"recipe", "wafer"} <= keys[EventType.INFO] and "wafer_id" not in keys[EventType.INFO]
+    # 공정의 웨이퍼는 Run 줄 값 하나다(10-29 멘토). Submodule의 `wafer id`를 같은 이름에 넣으면 BE가 conflict로 본다
+    assert {"recipe", "wafer_id"} <= keys[EventType.INFO] and "wafer" not in keys[EventType.INFO]
+
+
+def test_non_utf8_line_is_reported_not_read_as_cp949(tmp_path):
+    # 실제 로그는 UTF-8이다(10-29). CP949로 다시 읽으면 깨진 줄이 경고 없이 통과한다
+    path = tmp_path / "Submodule1_18.log"
+    path.write_bytes(b"[2026/10/06 18:03:58.821][Module1] (  408-I-Func_code.cpp      ) " + "가".encode("cp949") + b"\r\n")
+    events, _ = parse_file(path, source_root="Module1", source_file=path.name, log_profile=log_type_of(path.name),
+                           profile_version=PROFILE.version_id, pm="Module1")
+    assert "decode_error" in events[0].unparsed_reason.split(",")
 
 
 @pytest.mark.parametrize("dataset", ["dummy_logs_success", "dummy_logs_error"])
