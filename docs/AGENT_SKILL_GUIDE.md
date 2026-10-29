@@ -101,7 +101,7 @@ claude mcp add --transport http atlassian https://mcp.atlassian.com/v1/mcp/authv
 | 증상 | 할 일 |
 | --- | --- |
 | `glab` `401 Unauthorized` | 토큰 만료·범위 부족 → 새로 발급 후 6절 3번 |
-| MR에 **병합 버튼이 없음** | **Draft MR은 병합할 수 없습니다.** MR 화면에서 **Mark as ready**로 Draft를 해제한 뒤 병합 |
+| MR에 **병합 버튼이 없음** | Draft MR입니다(병합 불가). 이제 Draft는 쓰지 않으니 MR 화면에서 **Mark as ready**로 해제 |
 | 병합 버튼이 막힘 | 파이프라인 실패(Pipelines must succeed) → 잡 로그 확인 ([CI 파이프라인](CI_PIPELINE.md)) |
 | `dev`에 push가 거부됨 | 정상. `dev`·`main`은 MR로만 병합 |
 | 에이전트가 명령 전에 승인을 물음 | 정상. 네트워크·쓰기 명령은 내용을 보고 승인 |
@@ -127,7 +127,7 @@ claude mcp add --transport http atlassian https://mcp.atlassian.com/v1/mcp/authv
 
 ## 9. 꼭 알아 둘 규칙
 
-- **Draft MR은 병합되지 않습니다.** 리뷰 준비가 끝나면 Draft를 해제합니다.
+- **MR은 리뷰 받을 준비가 끝났을 때 엽니다.** 작업 중 CI는 `feat/*` 브랜치에 push만 해도 돕니다. Draft MR은 쓰지 않습니다.
 - **브랜치는 MR이 `Merged`가 된 뒤에 지웁니다.** MR을 만들 때 `Delete source branch`를 켜 두면 원격은 자동으로 지워지고, 로컬은 `dev`를 받은 뒤 `git branch -d`로 지웁니다.
 - 한 클론에서 작업을 하나씩 하면 됩니다. 두 작업을 동시에 해야 할 때만 에이전트가 `git worktree`를 제안합니다(몰라도 됩니다).
 

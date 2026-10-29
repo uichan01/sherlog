@@ -1,10 +1,11 @@
 # CI 파이프라인과 미리보기
 
-> 기준: 2026-10-28 · `.gitlab-ci.yml` · 기본 CI 담당 BE 강현지 (-98), Windows backend 번들 검사 BE 이어진 (-88), 대기 시간 줄이기 INFRA 강현지 (-113), slow 테스트 분리 INFRA 강현지 (-116)
+> 기준: 2026-10-29 · `.gitlab-ci.yml` · 기본 CI 담당 BE 강현지 (-98), Windows backend 번들 검사 BE 이어진 (-88), 대기 시간 줄이기 INFRA 강현지 (-113), slow 테스트 분리 INFRA 강현지 (-116), 기능 브랜치 파이프라인 INFRA 강현지 (-117)
 
-MR과 `dev` 병합마다 GitLab이 테스트·빌드를 돌리고, `dev`에 병합되면 웹 미리보기를 다시 띄운 뒤 Mattermost에 결과 카드를 보냅니다. 설정 파일은 [`.gitlab-ci.yml`](../.gitlab-ci.yml), 알림은 [`.gitlab/ci_notify.py`](../.gitlab/ci_notify.py), 미리보기는 [`deploy/preview/`](../deploy/preview/)입니다.
+기능 브랜치 push · MR · `dev` 병합마다 GitLab이 테스트·빌드를 돌리고, `dev`에 병합되면 웹 미리보기를 다시 띄운 뒤 Mattermost에 결과 카드를 보냅니다. 설정 파일은 [`.gitlab-ci.yml`](../.gitlab-ci.yml), 알림은 [`.gitlab/ci_notify.py`](../.gitlab/ci_notify.py), 미리보기는 [`deploy/preview/`](../deploy/preview/)입니다.
 
 ```text
+feat/* push  ─▶ api-contract (+ 바뀐 경로에 따라 backend · backend-slow · frontend) ─▶ 실패 시 MM 카드(@실행자)
 MR 생성·push ─▶ api-contract (+ 바뀐 경로에 따라 backend · backend-slow · frontend) ─▶ 실패 시 MM 카드(@실행자)
 dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · backend-slow · frontend) ─▶ preview-deploy ─▶ MM 카드(성공·실패)
 ```
@@ -13,12 +14,14 @@ dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · backen
 
 | 계기 | 파이프라인 | 비고 |
 | --- | --- | --- |
+| MR이 없는 `feat/*` 브랜치에 push | 테스트 잡 | 작업 중 확인용. 결과는 Build → Pipelines, 커밋 화면 |
 | MR 생성·MR 브랜치에 push | 테스트 잡 | MR 화면에 결과 표시. 실패하면 병합 버튼이 막힘 |
 | `dev`에 병합(push) | 테스트 잡 + 미리보기 배포 | 성공·실패 모두 MM 카드 |
 | `vX.Y.Z` 태그 | 테스트 잡 + Windows 설치파일 | 설치파일을 Package Registry `sherlog-windows`에 올림. Release 게시는 아직 없음 |
 | Build → Pipelines → Run pipeline | 테스트 잡 | 수동 재확인용. MR · Run pipeline에서는 `package-backend` ▶를 누르면 설치파일까지 |
 
-- **기능 브랜치에 push만 해서는 파이프라인이 생기지 않습니다.** MR을 열어야 돕니다. 미리 확인하고 싶으면 Draft MR을 엽니다.
+- **기능 브랜치에 push하면 파이프라인이 돕니다** (-117). 작업 중 CI는 이걸로 확인하고, **MR은 리뷰 받을 준비가 끝났을 때** 엽니다. Draft MR은 쓰지 않습니다 — MR 파이프라인마다 AI 리뷰를 돌릴 예정이라(-101) 열린 MR은 곧 리뷰 요청입니다.
+- MR이 열린 브랜치에 push하면 MR 파이프라인만 생깁니다 (같은 커밋에 두 번 돌지 않게).
 - `dev`·`main`은 보호 브랜치입니다. 직접 push는 막혀 있고(Allowed to push: No one) Developer 이상이 MR로 병합합니다. MR은 **파이프라인이 성공해야 병합**됩니다 (Pipelines must succeed).
 
 ## 2. 잡 구성
@@ -47,7 +50,9 @@ dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · backen
   | `api-contract` | 항상. 잡이 하나도 없으면 파이프라인이 생기지 않아 병합이 막히므로 조건을 걸지 않습니다 |
 
   테스트가 새로 이 목록 밖의 파일을 읽게 되면 해당 잡의 `rules: changes`에 경로를 추가합니다.
-- **같은 MR(또는 `dev`)에 새 커밋이 오면 옛 파이프라인은 자동 취소됩니다** (`interruptible: true`). `preview-deploy`는 배포 도중에 끊기지 않도록 예외이며, 이미 배포가 시작된 파이프라인은 끝까지 돕니다.
+
+  기능 브랜치 파이프라인은 `dev`가 아니라 **직전 push**와 비교합니다. 새 브랜치의 첫 push는 전부 바뀐 것으로 봐서 테스트 잡이 모두 돕니다.
+- **같은 브랜치·MR(또는 `dev`)에 새 커밋이 오면 옛 파이프라인은 자동 취소됩니다** (`interruptible: true`). `preview-deploy`는 배포 도중에 끊기지 않도록 예외이며, 이미 배포가 시작된 파이프라인은 끝까지 돕니다.
 - `backend` · `backend-slow` · `api-contract`는 pip 캐시(`key: pip`)를, `frontend`는 `package-lock.json`별 npm 캐시를 러너에 남겨 다음 잡에서 재사용합니다. 정리는 4절.
 - 테스트 잡과 변경 경로에 해당하는 `windows-backend-bundle`은 병렬 실행할 수 있습니다. Python 3.14.10 · Node 24 이미지를 사용합니다. 번들 검사는 backend·Windows 설정·builder·CI 파일이 바뀌면 실행하며, Windows 실행파일을 Linux에서 실행하거나 설치파일/Release/바이너리 artifact를 게시하지 않습니다. -99의 EC2 NSIS 설치파일 PoC와 별도입니다.
 - 미리보기 배포는 `resource_group: preview`라서 동시에 병합되어도 하나씩 순서대로 진행됩니다.
@@ -92,4 +97,4 @@ MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 �
 ## 7. 바꿀 때
 
 - 잡·조건·변수를 바꾸면 이 문서도 같은 MR에서 고칩니다.
-- 새 잡은 로컬에서 같은 명령이 통과하는지 먼저 확인하고, Draft MR의 파이프라인으로 검증합니다.
+- 새 잡은 로컬에서 같은 명령이 통과하는지 먼저 확인하고, 기능 브랜치에 push해 그 파이프라인으로 검증합니다. MR · 태그에서만 도는 잡은 MR을 연 뒤 또는 Run pipeline으로 확인합니다.
