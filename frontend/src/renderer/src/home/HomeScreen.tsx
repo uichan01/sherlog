@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { PlusIcon, InfoIcon } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert'
+import { PlusIcon } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
@@ -10,30 +9,156 @@ import { activeEntry, emptyFilter, entryStatus, filteredHistory, pageHistory, st
 import { SideNavigation } from '../components/SideNavigation'
 import './style.css'
 
-export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, currentId, canStart = true, realMode = false, realJobPanel }: { entries: HistoryEntry[]; onNew: () => void; onOpen: (entry: HistoryEntry) => void; onSettings?: () => void; onResults?: () => void; currentId?: string; canStart?: boolean; realMode?: boolean; realJobPanel?: ReactNode }) {
+interface HomeScreenProps {
+  entries: HistoryEntry[]
+  onNew: () => void
+  onOpen: (entry: HistoryEntry) => void
+  onSettings?: () => void
+  onResults?: () => void
+  currentId?: string
+  canStart?: boolean
+  realMode?: boolean
+  realJobPanel?: ReactNode
+}
+
+export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, currentId, canStart = true, realJobPanel }: HomeScreenProps) {
   const [filter, setFilter] = useState(emptyFilter)
   const [month, setMonth] = useState('2026-10')
   const [page, setPage] = useState(1)
-  const active = entries.find(activeEntry), rows = filteredHistory(entries, filter), pagination = pageHistory(rows, page)
-  function change(change: Partial<HistoryFilter>) { setFilter(value => ({ ...value, ...change })); setPage(1) }
+  const active = entries.find(activeEntry)
+  const rows = filteredHistory(entries, filter)
+  const pagination = pageHistory(rows, page)
   const dates = new Set(entries.map(row => row.receipt.request.selection.reading.logs.date))
   const modules = [...new Set(entries.map(row => row.receipt.request.selection.reading.logs.moduleId))]
+  const selectedDateRange = filter.date
+    ? `${filter.date.slice(4, 6)}/${filter.date.slice(6, 8)}`
+    : filter.start && filter.end
+      ? `${filter.start.slice(5).replace('-', '/')}–${filter.end.slice(5).replace('-', '/')}`
+      : filter.start
+        ? `${filter.start.slice(5).replace('-', '/')}부터`
+        : filter.end
+          ? `${filter.end.slice(5).replace('-', '/')}까지`
+          : ''
   const moduleName = (id: string) => id.replace(/^module/, 'Module')
   const phase = active?.update.snapshot?.stages.findIndex(row => row.status === 'running') ?? -1
-  return <div className="app-with-navigation"><SideNavigation current="home" onSettings={onSettings} onResults={onResults} /><main className="selection-main profile-main home-main">
-    <div className="home-heading"><div><h1 className="title-1" tabIndex={-1}>분석</h1><p className="caption">로그를 고르고 기준을 정해 분석을 준비해요.</p></div><div className="home-actions"><Button disabled={Boolean(active)||!canStart} onClick={onNew}><PlusIcon aria-hidden="true" />새 분석 시작</Button></div></div>
-    {realJobPanel}
-    <Alert role="note"><InfoIcon aria-hidden="true" /><AlertTitle>현재 세션의 목업 이력이에요</AlertTitle><AlertDescription>{realMode?'아래 표는 목업 이력이에요. 실제 작업 상태는 별도 상단 바로가기로 열며 전체 작업 이력 API는 아직 없어요. 실제 분석 실행기도 연결 전이에요.':'실제 분석·이력 API는 연결하지 않았어요. 이 PC의 저장된 분석 이력이 아니며 앱을 닫거나 새로고침하면 사라져요. 최근 50개 실행 설정을 세션에서만 보관해요.'}</AlertDescription></Alert>
-    {active && <Card role="region" aria-label="진행 중인 목업 분석" className="home-active"><div><h2 className="title-3">{formatDate(active.receipt.request.selection.reading.logs.date)} · {moduleName(active.receipt.request.selection.reading.logs.moduleId)} · {active.update.cancelling ? '취소 요청 중' : active.update.starting ? '준비 중' : '진행 중'} {active.update.snapshot?.percent ?? 0}% · 목업</h2><p className="caption">{phase >= 0 ? STAGE_NAMES[phase] : '상태 확인 중'} · {active.receipt.request.selection.reading.profile.name} v{active.receipt.request.selection.reading.profile.version}</p><div className="sl-progress" role="progressbar" aria-label="홈 목업 진행률" aria-valuemin={0} aria-valuemax={100} aria-valuenow={active.update.snapshot?.percent ?? 0}><i style={{ width: `${active.update.snapshot?.percent ?? 0}%` }} /></div>{active.update.error && <p role="status">{active.update.error}</p>}</div><Button variant="outline" onClick={() => onOpen(active)}>진행 상태 보기</Button></Card>}
-    {!entries.length && <Card className="home-onboarding" role="region" aria-label="처음 사용 안내"><h2 className="title-2">4단계로 분석을 준비해요</h2><ol>{(realMode?['로그 선택','읽는 방법 검증','실제 작업 접수','서버 상태 확인']:['로그 선택', '읽는 방법', '비교 기준', '확인 · 분석 시작']).map((name, index) => <li key={name}><strong>{index + 1}. {name}</strong><p className="caption">{(realMode?['실제 날짜와 모듈을 골라요','승인 규칙으로 현재 표본을 검증해요','정상 기준 비교 없이 접수하는 것에 동의해요','실행기 대기·서버 상태와 취소를 확인해요']:['날짜와 모듈을 골라요', '프로파일과 읽기 상태를 확인해요', '정상 기준을 고르거나 비교를 생략해요', '설정을 확인하고 목업 진행을 시작해요'])[index]}</p></li>)}</ol></Card>}
-    <div className="home-columns">
-      <Card className="home-calendar" role="region" aria-label="분석 이력 달력"><div className="home-calendar-heading"><h2 className="title-3">{month.replace('-', '년 ')}월</h2><Button variant="ghost" size="icon" aria-label="이력 달력 이전 달" onClick={() => setMonth(moveMonth(month, -1))}>‹</Button><Button variant="ghost" size="icon" aria-label="이력 달력 다음 달" onClick={() => setMonth(moveMonth(month, 1))}>›</Button></div><div className="home-calendar-grid">{['일','월','화','수','목','금','토'].map(day => <span className="caption" key={day}>{day}</span>)}{monthCells(month).map((date, index) => date ? <button key={date} className="home-day" aria-label={`${formatDate(date)}${dates.has(date) ? ' 목업 이력 있음' : ' 이력 없음'}`} aria-pressed={filter.date === date} onClick={() => change({ date: filter.date === date ? '' : date })}>{Number(date.slice(6))}{dates.has(date) && <span className="home-history-dot" aria-hidden="true" />}</button> : <span key={`empty-${index}`} />)}</div><p className="caption"><span className="home-history-dot" aria-hidden="true" /> 목업 실행 이력 · 파일 존재 표시 아님</p><p className="caption">날짜를 누르면 로그 날짜로 좁혀져요. 다시 누르면 풀려요.</p>{filter.date && <p className="caption">선택: {formatDate(filter.date)}</p>}</Card>
-      <Card className="home-history" role="region" aria-label="최근 분석 이력"><div className="home-history-heading"><h2 className="title-3">최근 분석 이력</h2><span className="caption">{rows.length}건 · 로그 날짜 기준 · 목업</span><span className="home-retention caption" aria-disabled="true">보관 설정 · 준비 중</span></div><div className="home-filters"><label>시작<span className="home-date-field"><input type="date" aria-label="이력 시작 날짜" value={filter.start} onChange={e => change({ start: e.target.value })} /><span className="home-filter-calendar" aria-hidden="true" /></span></label><label>끝<span className="home-date-field"><input type="date" aria-label="이력 끝 날짜" value={filter.end} onChange={e => change({ end: e.target.value })} /><span className="home-filter-calendar" aria-hidden="true" /></span></label><label>모듈<span className="home-select-field"><select aria-label="이력 모듈" value={filter.module} onChange={e => change({ module: e.target.value })}><option value="">전체 모듈</option>{modules.map(id => <option key={id} value={id}>{moduleName(id)}</option>)}</select><span className="home-filter-chevron" aria-hidden="true" /></span></label><label>상태<select aria-label="이력 상태" value={filter.status} onChange={e => change({ status: e.target.value })}><option value="">전체 상태</option>{Object.entries(statusName).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><Button variant="ghost" size="sm" onClick={() => { setFilter(emptyFilter()); setPage(1) }}>조건 초기화</Button></div>
-      {filter.start && filter.end && filter.start > filter.end && <p role="alert" className="home-filter-error">시작 날짜가 끝 날짜보다 늦어요.</p>}
-      <div className="home-table-wrap"><table className="sl-table"><thead><tr>{['분석 일시','로그 날짜','모듈','레시피','프로파일','정상 기준','상태','열기'].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead><tbody>{pagination.items.map(row => { const { logs, profile } = row.receipt.request.selection.reading; const status = entryStatus(row), choices = row.receipt.request.selection.choices; const label = status === 'running' ? '진행 보기' : status === 'failed' ? '다시 설정' : '상태 열기'; return <tr key={row.id} className={activeEntry(row) ? 'home-row-active' : undefined}><td className="mono-2" title={new Date(row.startedAt).toLocaleString('ko-KR')}>{new Date(row.startedAt).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}</td><td className="mono-2">{formatDate(logs.date)}</td><td>{moduleName(logs.moduleId)}</td><td>{logs.summary.recipes.join(' · ') || '미확인'}</td><td>{profile.name} v{profile.version}</td><td>{choices.filter(c => c.baseline).map(c => `${c.recipe} ${c.processType} · ${c.baseline!.name} v${c.baseline!.version}`).join(' / ') || '비교 안 함'}</td><td><Badge variant="outline" className={`home-status is-${status}`}>{statusName[status]}{activeEntry(row) ? ` ${row.update.snapshot?.percent ?? 0}%` : ''} · 목업</Badge><span className="caption">중단·주의 수 미확인</span></td><td><Button variant="outline" size="sm" aria-label={`${formatDate(logs.date)} ${moduleName(logs.moduleId)} ${label}`} disabled={Boolean(active && currentId !== row.id)} onClick={() => onOpen(row)}>{label}</Button></td></tr> })}</tbody></table>{!rows.length && <p className="home-empty" role="status">{entries.length ? '조건에 맞는 목업 이력이 없어요.' : '아직 목업 분석 이력이 없어요. 새 분석 시작으로 준비해 주세요.'}</p>}</div>
-      <nav aria-label="이력 페이지" className="home-pagination"><Button variant="ghost" disabled={pagination.page === 1} onClick={() => setPage(pagination.page - 1)}><span className="home-prev-icon" aria-hidden="true" />이전</Button><span aria-current="page">{pagination.page} / {pagination.count}</span>{pagination.count > 2 && <span className="home-dots" aria-hidden="true" />}<Button variant="ghost" disabled={pagination.page === pagination.count} onClick={() => setPage(pagination.page + 1)}>다음<span className="home-next-icon" aria-hidden="true" /></Button></nav></Card>
-    </div>
-    {active && <p className="caption" role="status">현재 목업이 끝나기 전에는 새 분석이나 다른 이력을 열 수 없어요. 진행 상태에서 취소할 수 있어요.</p>}
-    <p className="caption">완료·일부 실패의 열기는 진행 요약과 결과 전달값 확인으로 연결돼요. 실제 결과 본문은 후속 작업이에요.</p>
-  </main></div>
+  const shortLogDate = (date: string) => `${date.slice(4, 6)}/${date.slice(6, 8)}`
+  const shortStartedAt = (value: number) => {
+    const date = new Date(value)
+    const pad = (part: number) => String(part).padStart(2, '0')
+    return `${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+  }
+
+  function change(change: Partial<HistoryFilter>) {
+    setFilter(value => ({ ...value, ...change }))
+    setPage(1)
+  }
+
+  function resetFilters() {
+    setFilter(emptyFilter())
+    setPage(1)
+  }
+
+  return <div className="app-with-navigation home-shell">
+    <SideNavigation current="home" onSettings={onSettings} onResults={onResults} />
+    <main className="selection-main profile-main home-main">
+      <div className="home-heading">
+        <div>
+          <h1 className="title-1" tabIndex={-1}>분석</h1>
+          <p className="caption">로그를 고르고 기준을 정해 분석을 시작하세요.</p>
+        </div>
+        <Button className="home-primary-action" disabled={Boolean(active) || !canStart} onClick={onNew}><PlusIcon aria-hidden="true" />새 분석 시작</Button>
+      </div>
+
+      {realJobPanel}
+
+      {active && <Card role="region" aria-label="진행 중인 분석" className="home-active">
+        <div>
+          <h2 className="title-3">
+            {formatDate(active.receipt.request.selection.reading.logs.date)} · {moduleName(active.receipt.request.selection.reading.logs.moduleId)} 분석 {active.update.cancelling ? '취소 요청 중' : active.update.starting ? '준비 중' : '진행 중'} {active.update.snapshot?.percent ?? 0}%
+          </h2>
+          <p className="caption">{phase >= 0 ? STAGE_NAMES[phase] : '상태 확인 중'} · {active.receipt.request.selection.reading.profile.name} v{active.receipt.request.selection.reading.profile.version}</p>
+          <div className="sl-progress" role="progressbar" aria-label="홈 분석 진행률" aria-valuemin={0} aria-valuemax={100} aria-valuenow={active.update.snapshot?.percent ?? 0}>
+            <i style={{ width: `${active.update.snapshot?.percent ?? 0}%` }} />
+          </div>
+          {active.update.error && <p role="status">{active.update.error}</p>}
+        </div>
+        <Button variant="outline" onClick={() => onOpen(active)}>진행 상태 보기</Button>
+      </Card>}
+
+      <div className="home-columns">
+        <Card className="home-calendar" role="region" aria-label="분석 이력 달력">
+          <div className="home-calendar-heading">
+            <h2 className="title-3">{month.replace('-', '년 ')}월</h2>
+            <Button variant="ghost" size="icon" aria-label="이력 달력 이전 달" onClick={() => setMonth(moveMonth(month, -1))}>‹</Button>
+            <Button variant="ghost" size="icon" aria-label="이력 달력 다음 달" onClick={() => setMonth(moveMonth(month, 1))}>›</Button>
+          </div>
+          <div className="home-calendar-grid">
+            {['일', '월', '화', '수', '목', '금', '토'].map(day => <span className="caption" key={day}>{day}</span>)}
+            {monthCells(month).map((date, index) => date
+              ? <button key={date} className="home-day" aria-label={`${formatDate(date)}${dates.has(date) ? ' 로그 있음 · 분석함' : ' 로그 없음'}`} aria-pressed={filter.date === date} onClick={() => change({ date: filter.date === date ? '' : date })}>
+                {Number(date.slice(6))}{dates.has(date) && <span className="home-history-dot" aria-hidden="true" />}
+              </button>
+              : <span key={`empty-${index}`} />)}
+          </div>
+          <div className="home-calendar-legends caption" aria-label="달력 표시 안내">
+            <span><i className="home-calendar-key is-log" aria-hidden="true" />로그 있음</span>
+            <span><i className="home-calendar-key is-analyzed" aria-hidden="true" />분석함</span>
+          </div>
+          <p className="caption">날짜를 누르면 그날 로그의 분석만 보여요.</p>
+          {filter.date && <p className="caption">{formatDate(filter.date)} 이력만 표시 중</p>}
+        </Card>
+
+        <Card className="home-history" role="region" aria-label="최근 분석 이력">
+          <div className="home-history-heading">
+            <div className="home-history-title">
+              <h2 className="title-3">최근 분석 이력</h2>
+              <span className="caption" aria-live="polite">{rows.length}건 · 로그 날짜{selectedDateRange && ` ${selectedDateRange}`}</span>
+            </div>
+            <div className="home-history-retention caption">
+              <span>이 PC에서 한 분석 · 최근 50건까지 보관</span>
+              <Button variant="link" size="sm" disabled={!onSettings} onClick={onSettings}>보관 설정</Button>
+            </div>
+          </div>
+          <div className="home-filters">
+            <label>시작<span className="home-date-field"><input type="date" aria-label="이력 시작 날짜" value={filter.start} onChange={event => change({ start: event.target.value })} /><span className="home-filter-calendar" aria-hidden="true" /></span></label>
+            <label>끝<span className="home-date-field"><input type="date" aria-label="이력 끝 날짜" value={filter.end} onChange={event => change({ end: event.target.value })} /><span className="home-filter-calendar" aria-hidden="true" /></span></label>
+            <label>모듈<span className="home-select-field"><select aria-label="이력 모듈" value={filter.module} onChange={event => change({ module: event.target.value })}><option value="">전체 모듈</option>{modules.map(id => <option key={id} value={id}>{moduleName(id)}</option>)}</select><span className="home-filter-chevron" aria-hidden="true" /></span></label>
+            <div className="home-status-filters" role="group" aria-label="이력 상태">
+              {[['', '전체'], ['completed', '완료'], ['running', '분석중'], ['failed', '실패']].map(([value, label]) => <button key={label} type="button" aria-pressed={filter.status === value} onClick={() => change({ status: value })}>{label}</button>)}
+            </div>
+            <Button variant="ghost" size="sm" onClick={resetFilters}>조건 초기화</Button>
+          </div>
+          {filter.start && filter.end && filter.start > filter.end && <p role="alert" className="home-filter-error">시작 날짜가 끝 날짜보다 늦어요.</p>}
+          <div className="home-table-wrap">
+            <table className="sl-table">
+              <thead><tr>{['분석 일시', '로그 날짜', '모듈', '레시피', '프로파일', '정상 기준', '상태', '열기'].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
+              <tbody>{pagination.items.map(row => {
+                const { logs, profile } = row.receipt.request.selection.reading
+                const status = entryStatus(row)
+                const choices = row.receipt.request.selection.choices
+                const label = status === 'running' ? '진행 보기' : status === 'failed' ? '다시 설정' : '열기'
+                return <tr key={row.id} className={activeEntry(row) ? 'home-row-active' : undefined}>
+                  <td className="mono-2" title={new Date(row.startedAt).toLocaleString('ko-KR')}>{shortStartedAt(row.startedAt)}</td>
+                  <td className="mono-2">{shortLogDate(logs.date)}</td>
+                  <td>{moduleName(logs.moduleId)}</td>
+                  <td>{logs.summary.recipes.join(' · ') || '미확인'}</td>
+                  <td>{profile.name} v{profile.version}</td>
+                  <td>{choices.filter(choice => choice.baseline).map(choice => `${choice.recipe} ${choice.processType} · ${choice.baseline!.name} v${choice.baseline!.version}`).join(' / ') || '비교 안 함'}</td>
+                  <td><Badge variant="outline" className={`home-status is-${status}`}>{statusName[status]}{activeEntry(row) ? ` ${row.update.snapshot?.percent ?? 0}%` : ''}</Badge></td>
+                  <td><Button variant="outline" size="sm" className={`home-row-action is-${status}`} aria-label={`${formatDate(logs.date)} ${moduleName(logs.moduleId)} ${label}`} disabled={Boolean(active && currentId !== row.id)} onClick={() => onOpen(row)}>{label}</Button></td>
+                </tr>
+              })}</tbody>
+            </table>
+            {!rows.length && <p className="home-empty" role="status">{entries.length ? '조건에 맞는 분석 이력이 없습니다.' : '아직 분석 이력이 없습니다.'}</p>}
+          </div>
+          <nav aria-label="이력 페이지" className="home-pagination">
+            <Button variant="ghost" disabled={pagination.page === 1} onClick={() => setPage(pagination.page - 1)}><span className="home-prev-icon" aria-hidden="true" />Previous</Button>
+            <span aria-current="page">{pagination.page} / {pagination.count}</span>
+            {pagination.count > 2 && <span className="home-dots" aria-hidden="true" />}
+            <Button variant="ghost" disabled={pagination.page === pagination.count} onClick={() => setPage(pagination.page + 1)}>Next<span className="home-next-icon" aria-hidden="true" /></Button>
+          </nav>
+        </Card>
+      </div>
+    </main>
+  </div>
 }

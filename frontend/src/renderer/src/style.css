@@ -1,13 +1,13 @@
-/* 공유 토큰을 유지하고 아직 번들하지 않은 서체만 시스템 글꼴로 대체한다. */
-:root { --font-sans: "Malgun Gothic", system-ui, sans-serif; --font-mono: Consolas, ui-monospace, monospace; }
+/* UI 글꼴은 앱에 번들하고 원문 로그·수치 정렬 영역은 고정폭 글꼴을 유지한다. */
+:root { --font-sans: "Pretendard Variable", Pretendard, "Malgun Gothic", system-ui, sans-serif; --font-mono: Consolas, ui-monospace, monospace; }
 * { box-sizing: border-box; }
-.selection-appbar { height: var(--appbar); display: flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--line); position: relative; overflow: hidden; }
+.selection-appbar { width: 100%; height: var(--appbar); display: flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--line); position: relative; overflow: hidden; }
 .selection-breadcrumb { color: var(--fg-secondary); font-size: 12px; }
 .selection-search { margin-left: auto; color: var(--fg-tertiary); padding: var(--space-2) var(--space-4); background: var(--fill-weak); border-radius: var(--radius-m); }
 .selection-theme { position: relative; width: 36px; height: 36px; padding: 0; border-radius: var(--radius-full); background: transparent; }
 .design-theme { width: 36px; height: 36px; background: var(--fill-weak); mask: url('./assets/log-selection/784fc.svg') center / 36px 36px no-repeat; }
 .selection-sun { position: absolute; font-size: 20px; }
-.design-header-line { position: absolute; bottom: 0; left: 0; width: 1440px; height: 1px; background: var(--line); mask: url('./assets/log-selection/5b44a.svg') 0 0 / 1440px 1px no-repeat; }
+.design-header-line { position: absolute; bottom: 0; left: 0; right: 0; height: 1px; background: var(--line); mask: url('./assets/log-selection/5b44a.svg') 0 0 / 1440px 1px repeat-x; }
 .selection-main { max-width: 1108px; padding: var(--space-6); margin: 0 auto; }
 .selection-main h1 { margin: 0 0 var(--space-4); }
 .selection-steps { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
