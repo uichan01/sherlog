@@ -37,6 +37,17 @@ def seed(unit):
                     VALUES (?,'synthetic-incident','synthetic-process','structure','{"fixture":true}')''', (data['job'],))
     unit.execute('INSERT INTO incident_evidence VALUES (?,?,?,?)',
                  (data['job'], 'synthetic-incident', events[0].event_id, 'boundary'))
+    event = events[0]
+    reference = dict(job_id=data['job'], event_id=event.event_id)
+    # Stored response fixture for read/cancel bridge checks, never a model call.
+    response = dict(classification=None, selection_reason=None, selection_evidence_refs=[],
+        observed_facts=[dict(text='synthetic stored observation', evidence_refs=[reference])], suspected_points=[],
+        evidence=[dict(**reference, source_root=event.source_root, source_file=event.source_file, line_no=event.line_no, ts=event.ts)],
+        limitations=['Fixture only; no AI provider execution.'], next_checks=[], usage=dict(input_tokens=None, output_tokens=None))
+    unit.execute('''INSERT INTO ai_analysis(job_id,analysis_id,incident_id,purpose,status,input_json,response_json,validation_json,requested_at,finished_at)
+                    VALUES (?,'synthetic-analysis','synthetic-incident','explanation','completed',?,?,?,'2026-10-29T00:00:00Z','2026-10-29T00:00:01Z')''',
+                 (data['job'], encode_json({'model': 'synthetic-read-fixture', 'prompt_version': 'fixture-only'}),
+                  encode_json(response), encode_json({'schema': 'passed', 'citations': 'passed'})))
 
 
 with Database(DatabaseSettings(Path(data['results']))) as database:

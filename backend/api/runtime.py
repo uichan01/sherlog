@@ -17,6 +17,7 @@ from api.event_service import EventService
 from api.execution_service import ExecutionService
 from api.timeline_service import TimelineService
 from api.incident_service import IncidentService
+from api.analysis_service import AnalysisService
 
 
 class Runtime(Protocol):
@@ -32,7 +33,7 @@ class PlatformRuntime:
 
 
 @asynccontextmanager
-async def open_runtime(config: LocalConfig, *, proposal_provider=None, job_executor=None):
+async def open_runtime(config: LocalConfig, *, proposal_provider=None, job_executor=None, analysis_provider=None):
     if config.result_directory is None:
         raise StorageError('DB_PATH_NOT_LOCAL')
     with Database(DatabaseSettings(config.result_directory, config.sqlite_synchronous)) as database:
@@ -47,9 +48,11 @@ async def open_runtime(config: LocalConfig, *, proposal_provider=None, job_execu
         executions = ExecutionService(database)
         timeline = TimelineService(database)
         incidents = IncidentService(database)
+        analyses = AnalysisService(database, settings, analysis_provider)
         try:
-            yield DatabaseRuntime(database, settings, catalog, profiles, proposals, jobs, events, executions, timeline, incidents)
+            yield DatabaseRuntime(database, settings, catalog, profiles, proposals, jobs, events, executions, timeline, incidents, analyses)
         finally:
+            await analyses.close()
             incidents.close()
             timeline.close()
             executions.close()
@@ -72,6 +75,7 @@ class DatabaseRuntime:
     executions: ExecutionService
     timeline: TimelineService
     incidents: IncidentService
+    analyses: AnalysisService
 
     def is_ready(self) -> bool:
         return self.database.is_ready()

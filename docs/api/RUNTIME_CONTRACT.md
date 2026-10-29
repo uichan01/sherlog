@@ -78,3 +78,7 @@ BE 1은 HTTP/세션/취소/중단 복구/원자적 저장·삭제를, BE 2는 �
 ## 9. 실제 Electron 연결 (-87)
 
 [실행 bridge](../ELECTRON_BACKEND_BRIDGE.md)는 private stdin 세션·ready+health·단일 인스턴스·20개 operationId별 입력/응답 검사를 연결한다. renderer에 세션·포트·범용 URL/헤더 호출을 공개하지 않는다. 종료는 같은 stdin의 shutdown/EOF와 기존 lifespan을 사용하며 Windows에서 PeekNamedPipe 후 제어 바이트를 읽어 DATA spawn을 막지 않는다. Windows job과 POSIX 소유 그룹은 강제 종료 시 해당 자식만 정리한다. 기존 목업 어댑터는 유지하며 실제 화면 전환과 frozen Python 패키지는 후속 작업이다.
+
+## 요청형 AI 수명주기 (-79)
+
+[요청형 AI API](../ANALYSES_API.md)는 같은 lifespan에 AnalysisService를 추가한다. 기본 provider는 없으며 분석 작업 완료 때 자동 호출하지 않는다. HTTP 접수와 서버 소유 commit/dispatch·실행 태스크를 분리하고 종료 시 접수→수락된 publication→실행/제공자 자식을 정리한 뒤 공통 작업·DB를 닫는다. 기존 JobRepository.interrupt가 기동 시 고아 AI를 failed/PROCESS_INTERRUPTED로, 종료 시 남은 active AI를 cancelled/APP_SHUTDOWN으로 확정한다. 과거 completed는 보존한다. 원본 프롬프트·입력 JSON·키는 일반 조회로 내보내지 않는다. 동일 사건·purpose 중복을 writer와 실제 태스크 소유권으로 막으며 외부 I/O 중 DB 트랜잭션을 유지하지 않는다. 실제 provider와 -85 근거/토큰/인용·의미 검증은 주입 계약을 통해 연결한다.

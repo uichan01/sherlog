@@ -127,6 +127,8 @@ def check_runtime_routes(doc):
     for name in ('AttributeCandidate','AttributeValue','ExecutionAttributes','Duration','Execution','ExecutionPage',
                  'Issue','JobConfig','Job','ParseTotals','Coverage','AlarmBin','WaferTiles','JobSummary'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime execution schema drift: ' + name
+    for name in ('AnalysisCreate','Analysis','AnalysisSummary','AnalysisSummaryPage','AnalysisResponse','AnalysisUsage','Citation','EvidenceRef','CitedText'):
+        assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime analysis schema drift: '+name
     for name in ('IncidentSummary','Incident','IncidentSummaryPage','IncidentDetail','Evidence','Feedback'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime incident schema drift: '+name
     for name in ('Timeline','TimelineBin','TimelineOverview'):
@@ -136,6 +138,14 @@ def check_runtime_routes(doc):
         expected = doc['paths'][path]['get']
         assert actual['responses']['200']['content']['application/json']['schema'] == expected['responses']['200']['content']['application/json']['schema']
         assert {p['name'] for p in actual['parameters']} == {p['name'] for p in expected['parameters']}
+    for path,method in (('/jobs/{job_id}/incidents/{incident_id}/analyses','get'),('/jobs/{job_id}/incidents/{incident_id}/analyses','post'),('/jobs/{job_id}/analyses/{analysis_id}','get'),('/jobs/{job_id}/analyses/{analysis_id}/cancel','post')):
+        actual=runtime['paths']['/api'+path][method];expected=doc['paths'][path][method]
+        assert set(actual['responses'])==set(expected['responses']), 'Runtime analysis status drift: '+path
+        assert {p['name'] for p in actual['parameters']}=={p['name'] for p in expected['parameters']}
+        for code in ('200','202'):
+            if code in actual['responses']:
+                assert actual['responses'][code]['content']['application/json']['schema']==expected['responses'][code]['content']['application/json']['schema']
+                if code=='202': assert constraints(actual['responses'][code]['headers'])==constraints(expected['responses'][code]['headers'])
     for path in ('/jobs/{job_id}/event', '/jobs/{job_id}/source'):
         actual = runtime['paths']['/api'+path]['get']
         expected = doc['paths'][path]['get']

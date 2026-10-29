@@ -265,3 +265,7 @@ result_directory는 DB를 열기 전 기동 JSON에서 처음 지정한다. PUT 
 ## 사건 조회 구현 (-78)
 
 2026-10-28 listIncidents/getIncident를 구현하고 고정 Electron bridge를 27개 연산으로 확장했다. [사건 조회 API](../INCIDENTS_API.md)의 분류 출처·기존 feedback·동일 작업 근거·coverage·변경 감지 커서와 조회 예산을 따른다. 검증 성공 여부는 저장된 schema/citations=passed를 읽으며, 실제 AI 호출·응답 검증(-79/-85), 후보 생성(-77)과 통합 실행(-84)은 별도다.
+
+## 요청형 AI 관리 구현 (-79)
+
+2026-10-29 listAnalyses/createAnalysis/getAnalysis/cancelAnalysis를 구현하고 고정 Electron bridge를 31개 연산으로 확장했다. [요청형 AI API](../ANALYSES_API.md)의 terminal full·근거·설정 허용, 정확한 prepare 토큰 예산·writer 재확인·요청 독립 상태·취소/완료 경합·서버 소유 publication·재기동 복구·경량 이력 규칙을 따른다. 기본 provider=None은 503이며 실제 모델 호출 완료를 뜻하지 않는다. -85의 전체 근거 패키징/실제 tokenizer·수치·의미 검증 및 실제 AI 어댑터 연결은 후속이다.

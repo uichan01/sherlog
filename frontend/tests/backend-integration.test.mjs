@@ -73,7 +73,22 @@ test('real Python: settings/ETag, catalog, approved profile, job cancellation an
       const incident=(await invoke('getIncident',{path:{job_id:first.job_id,incident_id:'synthetic-incident'}})).data
       assert.equal(incident.incident.metrics.fixture,true)
       assert.equal(incident.evidence[0].record.event.event_id,event.event_id)
-      assert.equal(incident.latest_analysis_id,null)
+      assert.equal(incident.latest_analysis_id,'synthetic-analysis')
+      const analyses=(await invoke('listAnalyses',{path:{job_id:first.job_id,incident_id:'synthetic-incident'}})).data
+      assert.equal(analyses.items[0].analysis_id,'synthetic-analysis')
+      assert.equal(analyses.items[0].usage.input_tokens,null)
+      const analysisPath={job_id:first.job_id,analysis_id:'synthetic-analysis'}
+      const analysis=(await invoke('getAnalysis',{path:analysisPath})).data
+      assert.equal(analysis.status,'completed')
+      assert.equal(analysis.response.evidence[0].event_id,event.event_id)
+      assert.equal((await invoke('cancelAnalysis',{path:analysisPath})).data.status,'completed')
+      const analysisInput={path:{job_id:first.job_id,incident_id:'synthetic-incident'},body:{purpose:'selection'}}
+      assert.equal((await controller.invoke('createAnalysis',analysisInput)).status,409)
+      const current=await invoke('getSettings')
+      await invoke('replaceSettings',{if_match:current.etag,body:{...current.data,defaults:{...current.data.defaults,ai_enabled:true}}})
+      const unavailable=await controller.invoke('createAnalysis',analysisInput)
+      assert.equal(unavailable.status,503)
+      assert.equal(unavailable.error.code,'AI_UNAVAILABLE')
       // CSV stays a native streaming HTTP API; never expose a generic URL/header
       // method or materialize a CSV in the renderer's JSON-only bridge.
       const csv=await new Promise((resolve,reject)=>{

@@ -482,9 +482,9 @@ feedback_json에 서버 작성시각과 함께 append. note는 내용 필수. cl
 
 `GET /api/jobs/{job_id}/incidents/{incident_id}/analyses`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-07, SC-08 · 요구사항: FR-12
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-07, SC-08 · 요구사항: FR-12
 
-requested_at,analysis_id 내림차순. 요청 전은 빈 배열. 최신 실패로 과거 검증 성공을 지우지 않음.
+requested_at,analysis_id 내림차순. 요청 전은 빈 배열. 최신 실패로 과거 검증 성공을 지우지 않음. 상태·새 요청 변경 시 cursor는 409로 만료한다. 최대 5000개 이력을 2초/1MiB 예산에서 조회한다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -493,15 +493,15 @@ requested_at,analysis_id 내림차순. 요청 전은 빈 배열. 최신 실패�
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
 | query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
 
-성공: `200` AnalysisSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`.
+성공: `200` AnalysisSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`, `503`.
 
 ## `createAnalysis` — 사용자 요청형 AI 해석 접수
 
 `POST /api/jobs/{job_id}/incidents/{incident_id}/analyses`
 
-구현: planned · 단계: P0 · 담당: BE 1 + AI · 화면: SC-07, SC-08 · 요구사항: FR-12
+구현: implemented · 단계: P0 · 담당: BE 1 + AI · 화면: SC-07, SC-08 · 요구사항: FR-12
 
-terminal full 결과와 실제 사건 근거가 필요. AI 비활성 409. 같은 사건·purpose 실행 중 요청은 새 행을 만들지 않고 409+기존 analysis_id. 재요약은 새 ID. 입력+예약 출력 <=30000 토큰 검사. 모델·프롬프트는 서버 설정, 키는 API에 노출하지 않음.
+terminal full 결과와 실제 사건 근거가 필요. AI 비활성 409. 같은 사건·purpose 실행 중 요청은 새 행을 만들지 않고 409+기존 analysis_id. 재요약은 새 ID. 입력+예약 출력 <=30000 토큰 검사. 모델·프롬프트는 서버 설정, 키는 API에 노출하지 않음. 기본 provider는 없으므로 503이며 자동 AI 호출은 없다. 접수 전 prepare 장애는 503/504, 202 이후 실패는 요청 상태 failed로 조회한다. 토큰/근거 한도는 413이다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -510,13 +510,13 @@ terminal full 결과와 실제 사건 근거가 필요. AI 비활성 409. 같은
 
 요청 JSON: `AnalysisCreate` (아래 DTO 필드표 참조).
 
-성공: `202` Analysis. 오류: `401`, `403`, `422`, `500`, `409`, `413`, `503`, `404`.
+성공: `202` Analysis. 오류: `401`, `403`, `422`, `500`, `409`, `413`, `503`, `404`, `504`.
 
 ## `getAnalysis` — AI 요청 상태·검증된 응답
 
 `GET /api/jobs/{job_id}/analyses/{analysis_id}`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-07, SC-08 · 요구사항: FR-12
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-07, SC-08 · 요구사항: FR-12
 
 running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API response=null. completed라도 purpose=explanation이면 분류 완료를 뜻하지 않음.
 
@@ -525,13 +525,13 @@ running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API 
 | path | `analysis_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
 | path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
 
-성공: `200` Analysis. 오류: `401`, `403`, `422`, `500`, `404`.
+성공: `200` Analysis. 오류: `401`, `403`, `422`, `500`, `404`, `503`.
 
 ## `cancelAnalysis` — AI 요청 취소
 
 `POST /api/jobs/{job_id}/analyses/{analysis_id}/cancel`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-07 · 요구사항: FR-12
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-07 · 요구사항: FR-12
 
 협조 취소. terminal은 현 상태 200. queued/running이면 접수 202, 종료 때 cancelled. 완료 작업의 코드 결과는 바꾸지 않음.
 
@@ -540,7 +540,7 @@ running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API 
 | path | `analysis_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
 | path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
 
-성공: `202` Analysis, `200` Analysis. 오류: `401`, `403`, `422`, `500`, `404`.
+성공: `202` Analysis, `200` Analysis. 오류: `401`, `403`, `422`, `500`, `404`, `503`.
 
 ## `listBaselines` — 호환 정상 기준 목록
 
@@ -1243,8 +1243,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `event_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1261,24 +1261,24 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `evidence` | Citation[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `limitations` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `next_checks` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `usage` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `usage` | AnalysisUsage | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `selection_evidence_refs` | EvidenceRef[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `Analysis`
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `analysis_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `incident_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `analysis_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `incident_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `purpose` | string | 예 |  값: selection, explanation, selection_and_explanation |
 | `status` | string | 예 |  값: queued, running, completed, failed, cancelled |
 | `model` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `prompt_version` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `response` | AnalysisResponse / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `validation` | object | 예 | validation_json 스키마·인용·수치 검증 결과. 내부 프롬프트·키 제외. |
+| `validation` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `error_message` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `requested_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
+| `requested_at` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `finished_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `ExecutionRef`
@@ -1433,7 +1433,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `next_cursor` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `previous_cursor` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `provisional` | boolean | 예 | 진행 중 결과의 첫 페이지 한정 잠정값인지. |
+| `provisional` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `DateItemPage`
 
@@ -1572,15 +1572,15 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `analysis_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `incident_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `analysis_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `incident_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `purpose` | string | 예 |  값: selection, explanation, selection_and_explanation |
 | `status` | string | 예 |  값: queued, running, completed, failed, cancelled |
 | `error_message` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `requested_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
+| `requested_at` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `finished_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `usage` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `usage` | AnalysisUsage | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `JobListPage`
 
@@ -1665,3 +1665,10 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `attention` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `clear` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `unknown` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `AnalysisUsage`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `input_tokens` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `output_tokens` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
