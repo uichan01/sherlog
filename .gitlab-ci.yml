@@ -129,7 +129,8 @@ secrets:
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - RANGE="$CI_MERGE_REQUEST_DIFF_BASE_SHA..$CI_COMMIT_SHA"
     - gitleaks git --no-banner --redact --log-opts="$RANGE" .   # --redact: 찾은 값은 로그에 가려서 찍음
-    - LOGS=$(git diff --no-renames --name-only --diff-filter=A "$RANGE" | grep -E '\.log$' | grep -v '^dummy_logs/' || true)
+    # 커밋마다 본다(중간에 넣었다 뺀 로그도) · quotePath=false: 한글 경로가 "\355..."로 감싸여 .log$를 빠져나가지 않게
+    - LOGS=$(git -c core.quotePath=false log --no-renames --diff-filter=A --name-only --format= "$RANGE" | grep -E '\.log$' | grep -v '^dummy_logs/' | sort -u || true)
     - '[ -z "$LOGS" ] || { echo "dummy_logs/ 밖에 로그 파일이 추가됨 (실제 설비 로그는 커밋 금지):"; echo "$LOGS"; exit 1; }'
 
 windows-backend-bundle:

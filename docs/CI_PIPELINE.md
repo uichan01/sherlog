@@ -33,7 +33,7 @@ dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · backen
 | `frontend` | test | `npm ci` → `test:model` → `build:web`(타입 검사 포함) | `cd frontend` → `npm ci` → `npm run test:model` → `npm run build:web` |
 | `api-contract` | test | API 계약·참고 조회 검사, CI 스크립트 테스트(`test_ai_review.py`) | `python scripts/check_api_contract.py` 외 `.gitlab-ci.yml`의 명령 |
 | `ai-review` | test | MR에서만, 코드가 바뀌었을 때. Claude가 리뷰해 MR 댓글 하나를 고쳐 씀. 실패해도 병합을 막지 않음 (2-1) | `python -m unittest discover -s .gitlab -p test_ai_review.py` (API 호출 없이) |
-| `secrets` | test | MR에서만, 항상. MR의 커밋들을 gitleaks로 검사(키 · 토큰 모양 문자열) + `dummy_logs/` 밖에 `*.log`가 추가되면 실패. **병합을 막음** (S15P31B107-141) | gitleaks 설치 후 `gitleaks git --redact --log-opts="origin/dev..HEAD" .` |
+| `secrets` | test | MR에서만, 항상. MR의 커밋들을 gitleaks로 검사(키 · 토큰 모양 문자열) + `dummy_logs/` 밖에 `*.log`가 추가되면 실패(커밋마다, 한글 경로 포함). **병합을 막음** (S15P31B107-141) | gitleaks 설치 후 `gitleaks git --redact --log-opts="origin/dev..HEAD" .` |
 | `windows-backend-bundle` | test | Linux Python에서 Windows ZIP/wheel 조립·해시/입력 검사·오프라인 재조립 | `python scripts/build_windows_backend.py` → `--verify` → `--offline --output .build/windows/offline-backend` |
 | `package-backend` | package | 수동 선택(안 눌러도 MR 통과 · 태그는 자동). Windows용 Python · wheel · 백엔드 번들 조립 (-88 빌더) | `python scripts/build_windows_backend.py` → `--verify` |
 | `package-windows` | package | `package-backend` 다음. `electronuserland/builder:wine`에서 NSIS 설치파일 → Package Registry `sherlog-windows/<버전>-pipeline.<번호>` | Windows에서 `cd frontend` → `npm run package:win` ([WINDOWS_PACKAGING](WINDOWS_PACKAGING.md)) |
