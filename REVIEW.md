@@ -1,7 +1,8 @@
 # SHERLOG 리뷰 기준
 
 > MR AI 리뷰(`.gitlab/ai_review.py`, S15P31B107-101)가 매번 읽는 기준입니다. 사람 리뷰어도 같은 기준을 씁니다.
-> 고치면 다음 MR 리뷰부터 반영됩니다. 프로젝트 원칙은 [AGENTS.md](AGENTS.md)에 있고, 여기는 "무엇을 문제로 볼지"만 적습니다.
+> AI 리뷰는 MR 브랜치가 아니라 **target 브랜치(`dev`)의 이 파일**을 읽습니다. 고친 내용은 `dev`에 머지된 뒤 리뷰부터 반영되고, 이 파일을 고치는 MR 자신의 리뷰에는 적용되지 않습니다.
+> 프로젝트 원칙은 [AGENTS.md](AGENTS.md)에 있고, 여기는 "무엇을 문제로 볼지"만 적습니다.
 
 ## 이 리포에서 "실패"란
 
@@ -13,13 +14,22 @@
 | 화면 (`frontend/`) | API 계약과 다른 모양을 가정한다. 오류·빈 상태에서 멈추거나 잘못된 값을 보여 준다 |
 | CI·배포 (`.gitlab-ci.yml`, `.gitlab/`, `deploy/`) | 잡이 돌아야 할 때 안 돌거나 엉뚱한 때 돈다. 비밀 값이 로그·아티팩트·다른 잡에 새어 나간다 |
 | 문서 | 코드와 다른 말을 한다 |
-| 공통 | 실제 설비 로그·API 키가 커밋된다. 테스트가 못 잡는 회귀가 생긴다 |
+| 공통 | 실제 설비 로그·API 키가 커밋된다 |
+
+## 항상 확인할 것
+
+diff에 어떤 파일이 있고 없는지만으로 판단할 수 있는 것들입니다.
+
+- `backend/api/`에서 경로·요청/응답 필드·상태 코드가 바뀌었는데, 사람이 읽는 API 문서(`docs/*_API.md`, `docs/api/ENDPOINTS.md`·`API_SPEC.md`) 변경이 diff에 없으면 **Important**.
+- `backend/analysis/`의 판정 로직(페어링·시각 순서 등)이 바뀌었는데, `backend/tests/` 변경이 diff에 없으면 **Important**.
+
+코드와 `docs/api/API_CONTRACT.json`·`docs/architecture/TABLE_DEFINITIONS.md`의 대조는 테스트(`test_api.py` 등·`test_sqlite_schema.py`)가 하므로 쓰지 않습니다.
 
 ## 등급
 
 - **Important**: 위 실패에 해당하거나, 버그·데이터 손실·보안 문제. 고치지 않고 머지하면 안 되는 것.
 - **Nit**: 고치면 좋지만 머지를 막을 정도는 아닌 것. **최대 3개.**
-- **Pre-existing**: 이번 MR이 만들지 않은, 원래 있던 문제. 작성자 탓이 아님을 분명히 하려고 따로 둡니다.
+- **Pre-existing**: 이번 MR이 만들지 않은, 원래 있던 문제. 작성자 탓이 아님을 분명히 하려고 따로 둡니다. **이번 MR이 바꾼 줄 근처(같은 함수)에 있고 Important급인 것만, 최대 2개.**
 
 ## 쓰지 않는 것
 
