@@ -5,6 +5,7 @@ import { SELECT_FOLDER_CHANNEL, SELECT_ALARM_FILE_CHANNEL, type FolderSelection 
 import { BackendController } from './backend-controller'
 import { registerBackendIpc, trustedFrame } from './backend-ipc'
 import { backendLaunch } from './backend-launch'
+import { registerTimelineExportIpc } from './timeline-export-ipc'
 
 let mainWindow: BrowserWindow | null = null
 let rendererAddress = ''
@@ -52,6 +53,11 @@ app.whenReady().then(() => {
     pythonExecutable: process.env.SHERLOG_PYTHON_EXECUTABLE }),
     resultDirectory: join(app.getPath('userData'), 'results') })
   registerBackendIpc(ipcMain, backend, event => trustedFrame(event, mainWindow, rendererAddress))
+  const cancelExport=registerTimelineExportIpc(ipcMain,backend,event=>trustedFrame(event,mainWindow,rendererAddress),async()=>{
+    const result=await dialog.showSaveDialog(mainWindow!,{title:'현재 타임라인 CSV 저장',defaultPath:'sherlog-timeline.csv',filters:[{name:'CSV',extensions:['csv']}]})
+    return result.canceled?null:result.filePath||null
+  })
+  app.on('before-quit',cancelExport)
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
   let selecting = false

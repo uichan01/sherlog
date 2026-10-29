@@ -15,3 +15,20 @@
 .actual-source { max-height:350px;overflow:auto;font:12px/1.7 var(--font-mono); }.actual-source>div { display:flex;gap:var(--space-3);min-width:max-content; }.actual-source span { min-width:5ch;color:var(--fg-secondary); }.actual-source code { white-space:pre; }.actual-source .is-target { background:var(--accent-weak);outline:1px solid var(--accent);outline-offset:-1px; }
 .actual-result-main .result-filter-row input[type=number] { width:70px; }.actual-timeline-filters input { max-width:210px; }
 @media(max-width:1000px){.actual-wafer-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.actual-result-facts{grid-template-columns:1fr}}
+.actual-followup { display: grid; gap: var(--space-4); }
+.actual-incident-grid { display: grid; grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); gap: var(--space-4); }
+.actual-incident-list, .actual-incident-detail { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.actual-incident-list > button { height: auto; min-height: var(--control-l); white-space: normal; text-align: left; align-items: stretch; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); overflow-wrap: anywhere; }
+.actual-incident-list > button[aria-pressed="true"] { background: var(--accent-weak); border-color: var(--accent); }
+.actual-evidence { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.actual-incident-detail pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; }
+.actual-ai-response { border: 1px dashed var(--infer); background: var(--infer-weak); border-radius: var(--radius-m); padding: var(--space-4); }
+.actual-minimap { display: flex; gap: 2px; height: 100px; align-items: end; margin-block: var(--space-4); }
+.actual-minimap button { flex: 1; min-width: 0; padding: 0; border: 0; background: var(--chart-base); cursor: pointer; }
+.actual-minimap button.is-error { background: var(--danger); }
+.actual-minimap button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.actual-csv { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
+@media(max-width: 1100px) { .actual-incident-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.actual-incident-list { max-height: 650px; overflow: auto; align-self: start; padding: var(--space-1); }
+.actual-incident-list > button { flex-shrink: 0; }

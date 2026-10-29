@@ -7,7 +7,7 @@ export type TimelineFilters=Omit<BackendOperations['getTimeline']['input']['quer
 interface Reads {summary:ApiJobSummary;executions:ApiExecutionPage;detail:ApiExecution;children:ApiExecutionPage;timeline:ApiTimeline;event:ApiEventDetail;source:ApiSourceExcerpt}
 interface Load<T>{data:T|null;loading:boolean;error:string}
 type Slots={[K in keyof Reads]:Load<Reads[K]>}
-interface Context {view:'list'|'detail'|'timeline';executionId:string;processId:string;eventId:string;executionQuery:ExecutionQuery;childType:ApiExecution['execution_type'];timelineFilters:TimelineFilters}
+interface Context {view:'list'|'detail'|'timeline'|'incidents';executionId:string;processId:string;eventId:string;executionQuery:ExecutionQuery;childType:ApiExecution['execution_type'];timelineFilters:TimelineFilters}
 type State=Slots&Context
 const empty=<T>():Load<T>=>({data:null,loading:false,error:''})
 const messages:Record<string,string>={JOB_NOT_TERMINAL:'아직 종료되지 않은 작업이에요. 실제 작업 상태에서 종료 여부를 확인해 주세요.',CURSOR_STALE:'목록이 바뀌거나 커서가 만료됐어요. 첫 페이지부터 다시 조회해 주세요.',RESOURCE_NOT_FOUND:'작업·실행·이벤트를 찾지 못했어요.',SOURCE_CHANGED:'원문 파일이 저장 당시와 달라요. 저장된 이벤트는 유지하지만 현재 원문을 과거 근거로 보여 줄 수 없어요.',SOURCE_MISSING:'원문 파일을 찾지 못했어요. 저장된 이벤트 상세는 계속 볼 수 있어요.',SOURCE_ACCESS_DENIED:'원문 파일 접근 권한이 없어요. 저장된 이벤트 상세는 유지해요.',SOURCE_UNAVAILABLE:'원문 연결을 확인한 뒤 다시 조회해 주세요.',QUERY_BUDGET_EXCEEDED:'조회 한도를 초과했어요. 필터 범위를 좁혀 다시 조회해 주세요.',BACKEND_NOT_READY:'백엔드 연결을 확인한 뒤 다시 조회해 주세요.'}
@@ -48,9 +48,12 @@ export class BackendResultModel {
     this.patch({childType:type})
     return this.read('children',()=>this.api.listExecutions({path:{job_id:this.job.job_id},query:{execution_type:type,parent_execution_id:id,limit:100,...(cursor?{cursor}:{})}}),page=>this.page(page,type,id))
   }
+  clearEvidence(){this.clear('event','source');this.patch({eventId:''})}
+  showIncidents(){this.clear('detail','children','timeline','event','source');this.patch({view:'incidents',executionId:'',processId:'',eventId:''})}
   backToList(){this.clear('detail','children','timeline','event','source');this.patch({view:'list',executionId:'',processId:'',eventId:''})}
   openTimeline(){const row=this.state.detail.data;if(row?.execution_type!=='process')return;this.patch({view:'timeline',processId:row.execution_id,timelineFilters:{}});return this.timeline({})}
   timeline(filters:TimelineFilters=this.state.timelineFilters,cursor?:string,anchor?:string){
+    filters=Object.fromEntries(Object.entries(filters).filter(([,value])=>value!==undefined)) as TimelineFilters
     const process=this.state.processId;if(!process||cursor&&anchor)return
     this.clear('event','source');this.patch({timelineFilters:structuredClone(filters),eventId:''})
     return this.read('timeline',()=>this.api.getTimeline({path:{job_id:this.job.job_id},query:{...filters,execution_id:process,limit:100,...(cursor?{cursor}:{}),...(anchor?{anchor_event_id:anchor}:{})}}),page=>{if(new Set(page.items.map(x=>x.event.event_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.job.job_id))throw Error('타임라인과 현재 작업이 달라요.')})

@@ -85,3 +85,8 @@ node tests/smoke.cjs --desktop-only
 ```
 
 Node 단위 검사는 합성 자식의 잘못된 ready·시간 초과·health 실패·강제 종료·늦은 ready·동시 재시작과 IPC 위조를 검사한다. 실제 Python 검사는 설정/ETag·카탈로그·프로파일 검증/승인·작업 취소·중단 복구를, 실제 Electron 검사는 sandbox preload→main→API, 설정 보존·중복 앱·연결 실패/재시도를 확인한다. backend 회귀에는 부모 제어/EOF·DATA spawn·Windows 소유 작업자와 무관한 Python 생존 검사가 있다. 실제 설비 로그·키·사용자 DB는 사용하지 않는다.
+
+
+## FE -118의 네이티브 CSV 저장 확장 (2026-10-29)
+
+[실제 결과 후속 FE 연결](RESULT_FOLLOWUP_INTEGRATION.md)은 JSON 연산 31개와 별개로 `exportTimeline`/`cancelTimelineExport`를 preload에 추가한다. 입력은 기존 overview path/query 타입이며 URL·세션·헤더·저장 경로를 받지 않는다. main의 trustedFrame 검사·네이티브 저장창·고정 loopback CSV 스트림·임시 파일 후 rename·동시 한 개·취소/종료 정리·10만 행/256MiB/125초 제한을 적용한다. AI 접수의 main HTTP 기한은 provider 준비 예산에 맞춰 130초다. 위 과거 구현 기록의 20개 연산 수는 당시 기준이며 실제 목록은 생성된 operationIds를 따른다. BE API·계산 완료 판정은 변경하지 않는다.
