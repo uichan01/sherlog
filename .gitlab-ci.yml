@@ -117,6 +117,21 @@ ai-review:
     - export PATH="$HOME/.local/bin:$PATH"
     - python .gitlab/ai_review.py
 
+# 키 · 실제 설비 로그 커밋 막기 (S15P31B107-141): MR의 커밋들을 gitleaks로 검사 + dummy_logs/ 밖에 *.log가 추가되면 실패.
+# 막는 잡이다(allow_failure 없음). dev는 MR로만 들어오므로 MR에서만 돈다. 오탐이면 docs/CI_PIPELINE.md 3장
+secrets:
+  stage: test
+  image: { name: zricethezav/gitleaks:v8.30.1, entrypoint: [""] }
+  variables: { GIT_DEPTH: "0" }         # MR 시작 커밋까지 있어야 범위를 잡는다 (리포 25MB라 전체 clone도 몇 초)
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - RANGE="$CI_MERGE_REQUEST_DIFF_BASE_SHA..$CI_COMMIT_SHA"
+    - gitleaks git --no-banner --redact --log-opts="$RANGE" .   # --redact: 찾은 값은 로그에 가려서 찍음
+    - LOGS=$(git diff --no-renames --name-only --diff-filter=A "$RANGE" | grep -E '\.log$' | grep -v '^dummy_logs/' || true)
+    - '[ -z "$LOGS" ] || { echo "dummy_logs/ 밖에 로그 파일이 추가됨 (실제 설비 로그는 커밋 금지):"; echo "$LOGS"; exit 1; }'
+
 windows-backend-bundle:
   stage: test
   image: python:3.14.10-slim

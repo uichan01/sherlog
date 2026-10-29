@@ -6,7 +6,7 @@
 
 ```text
 feat/* push  ─▶ api-contract (+ 바뀐 경로에 따라 backend · backend-slow · frontend) ─▶ 실패 시 MM 카드(@실행자)
-MR 생성·push ─▶ api-contract (+ 바뀐 경로에 따라 backend · backend-slow · frontend · ai-review) ─▶ 실패 시 MM 카드(@실행자)
+MR 생성·push ─▶ api-contract · secrets(MR만) (+ 바뀐 경로에 따라 backend · backend-slow · frontend · ai-review) ─▶ 실패 시 MM 카드(@실행자)
 dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · backend-slow · frontend) ─▶ preview-deploy ─▶ MM 카드(성공·실패)
 ```
 
@@ -33,6 +33,7 @@ dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · backen
 | `frontend` | test | `npm ci` → `test:model` → `build:web`(타입 검사 포함) | `cd frontend` → `npm ci` → `npm run test:model` → `npm run build:web` |
 | `api-contract` | test | API 계약·참고 조회 검사, CI 스크립트 테스트(`test_ai_review.py`) | `python scripts/check_api_contract.py` 외 `.gitlab-ci.yml`의 명령 |
 | `ai-review` | test | MR에서만, 코드가 바뀌었을 때. Claude가 리뷰해 MR 댓글 하나를 고쳐 씀. 실패해도 병합을 막지 않음 (2-1) | `python -m unittest discover -s .gitlab -p test_ai_review.py` (API 호출 없이) |
+| `secrets` | test | MR에서만, 항상. MR의 커밋들을 gitleaks로 검사(키 · 토큰 모양 문자열) + `dummy_logs/` 밖에 `*.log`가 추가되면 실패. **병합을 막음** (S15P31B107-141) | gitleaks 설치 후 `gitleaks git --redact --log-opts="origin/dev..HEAD" .` |
 | `windows-backend-bundle` | test | Linux Python에서 Windows ZIP/wheel 조립·해시/입력 검사·오프라인 재조립 | `python scripts/build_windows_backend.py` → `--verify` → `--offline --output .build/windows/offline-backend` |
 | `package-backend` | package | 수동 선택(안 눌러도 MR 통과 · 태그는 자동). Windows용 Python · wheel · 백엔드 번들 조립 (-88 빌더) | `python scripts/build_windows_backend.py` → `--verify` |
 | `package-windows` | package | `package-backend` 다음. `electronuserland/builder:wine`에서 NSIS 설치파일 → Package Registry `sherlog-windows/<버전>-pipeline.<번호>` | Windows에서 `cd frontend` → `npm run package:win` ([WINDOWS_PACKAGING](WINDOWS_PACKAGING.md)) |
@@ -86,6 +87,7 @@ MR 데이터(제목·본문·diff·바뀐 파일 전체) + AGENTS.md · REVIEW.m
 | `preview-deploy` 실패 | 잡 로그 끝의 `docker compose ps -a` · `logs --tail=80` 출력. 서버에 들어가지 않아도 됩니다 |
 | 카드가 안 옴 | `notify-*` 잡이 빨간지 확인 — 웹훅 전송 실패는 잡 실패로 드러납니다 |
 | 내 코드와 무관하게 실패 | `dev`에서도 같은 잡이 실패하는지 확인 후 담당자에게 공유 |
+| `secrets` 빨강 | 로그에 `leaks found`면 커밋에 키 모양 문자열이 있음(값은 가려서 찍힘). **진짜 키면 커밋을 고쳐도 이미 서버에 올라간 것** → 키부터 폐기 · 재발급하고, 브랜치 히스토리에서 빼서(rebase) 다시 push. 테스트용 가짜 값이면 그 줄 끝에 `# gitleaks:allow`. `dummy_logs/ 밖에 로그 파일` 이면 더미 로그는 `dummy_logs/`로 옮기고, 실제 설비 로그는 커밋에서 뺍니다 |
 | `ai-review` 주황 · 댓글이 안 달림 | 잡 로그 마지막 줄 `ai-review 실패: <종류>` — `Stopped … api_error=401`은 Claude 토큰 만료·회수, `api_error=429`는 좌석 사용량 한도, `HTTPError 401/403`은 GitLab 토큰. 병합은 막히지 않습니다 |
 
 MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 있습니다. 로그 끝 몇 줄은 넣지 않습니다. 대개 `Job failed: exit code 1` 같은 마무리 줄이라 원인을 알 수 없기 때문입니다.
