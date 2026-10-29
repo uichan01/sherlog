@@ -35,6 +35,9 @@ def summaries(unit, job_id, maximum, incident_id=None):
            AND a.purpose IN ('selection','selection_and_explanation')
            AND json_extract(a.validation_json,'$.schema')='passed'
            AND json_extract(a.validation_json,'$.citations')='passed'
+           AND json_extract(a.validation_json,'$.numbers')='passed'
+           AND json_extract(a.validation_json,'$.claims')='passed'
+           AND json_extract(a.validation_json,'$.evidence_version')='evidence-v1'
            AND json_extract(a.response_json,'$.classification') IN {CLASSIFICATIONS}
          ORDER BY {REQUEST_ORDER} LIMIT 1) AS classification_analysis_id
         FROM incident i WHERE i.job_id=?{scope} ORDER BY i.incident_id LIMIT ?)

@@ -313,3 +313,9 @@ PK·UNIQUE와 같은 인덱스는 중복 생성하지 않는다. JSON 추출·�
 | AI 최종 분류·모델·프롬프트·사용량 | response_json.classification, input_json.model·prompt_version, response_json.usage |
 
 출력 필드를 없애거나 이름을 바꾸는 작업이 아니다. 재구성한 ParsedEvent는 기존 DATA 모델 검증을 통과해야 한다. FileState를 받아 상태·통계를 저장하지만, 현재 작업은 과거 FileState를 입력으로 재개하지 않으므로 카탈로그 전체를 DB에 복제하지 않는다.
+
+## -85 근거·검증 JSON 매핑 (2026-10-29)
+
+DDL/컬럼 변경 없이 기존 JSON을 사용한다. ai_analysis.input_json은 model/prompt/tokenizer/reviewer/context 버전·전체 exact prompt·선별 packet·fingerprint·출력 예약과 검증용 context를 비공개 저장한다. validation_json은 schema/citations/numbers/claims, evidence_version=evidence-v1, evidence_fingerprint, 문장별 reviews·출처 conflicts를 저장한다. 공개 조회에는 단계/버전/충돌 개수/시각만 노출한다. 과거 검증만 있는 completed의 DB 상태는 보존하지만 API는 REVALIDATION_REQUIRED/failed·response=null이며 최신 분류에서도 제외한다.
+
+normal_baseline.metrics_json은 {rules_version,items:[BaselineItem]}를 사용한다. 각 item의 key/occurrence/kind/unit/sample_count/mean/stddev/min/max/lower/upper/range/sample_refs를 읽으며 계산은 -80 담당이다. baseline_execution.included=1인 실제 호환 완료 Process 표본만 원문 출처로 허용한다. source fingerprint는 불변 기준 원본·전체 포함/제외 관계·표본 실행을 함께 반영한다. 자세한 제한과 DTO는 [근거 검증](../EVIDENCE_PIPELINE.md)을 따른다.

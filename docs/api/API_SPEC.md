@@ -139,7 +139,7 @@ CSV는 terminal 작업에서만 제공하며 진행 중이면 409다. 응답 헤
 
 요청 전은 행이 없는 상태다. queued/running/completed/failed/cancelled는 작업 상태와 독립적이다. 응답의 스키마·파일·행·시각·수치 검증을 통과해야 completed다. failed 응답은 DB 진단용으로 남겨도 API response=null로 가린다. 재요약은 새 analysis_id다. 최신 요청이 실패해도 같은 purpose의 과거 검증 성공 응답을 지우지 않는다. 요청 목록으로 사용자가 성공·실패 이력을 구분할 수 있다.
 
-observed_facts/suspected_points의 각 항목은 text와 evidence_refs를 갖는다. 분류 목적 응답은 selection_evidence_refs도 최소 1개다. 모든 참조는 response.evidence의 실제 인용으로 해소되어야 하고, 인용은 허용된 사건/기준 표본과 원문 위치·시각·수치가 맞아야 한다. completed의 validation에는 schema/citations=passed가 필요하다. 이 두 표시만으로 문장의 의미가 참이라고 인정하지 않는다. 제공 모델·프롬프트·허위 인용/과도한 원인 확정 사례의 평가는 AI 구현에서 별도로 통과해야 한다.
+observed_facts/suspected_points의 각 항목은 text·evidence_refs와 선택적 statistic_refs·measurements·states를 갖는다. raw 또는 통계 참조 중 하나 이상이 필요하며 통계는 raw Citation으로 위장하지 않는다. 분류 목적 응답은 selection_evidence_refs도 최소 1개다. raw 참조는 response.evidence의 실제 인용으로, 통계 참조는 적용 기준 항목으로 해소되어야 하고, 인용은 허용된 사건/기준 표본과 원문 위치·시각·수치가 맞아야 한다. completed의 validation에는 schema/citations/numbers/claims=passed와 evidence_version=evidence-v1이 필요하다. 코드 출처 검사와 제공자 문장 의미 검토를 분리하며 검증 어댑터 연결만으로 실제 모델의 정확도가 입증되지는 않는다. 제공 모델·프롬프트·허위 인용/과도한 원인 확정 사례의 평가는 AI 구현에서 별도로 통과해야 한다.
 
 분류 선택은 requested_at,analysis_id 내림차순의 검증 성공 selection 목적 응답을 기준으로 한다. 사용자 분류 수정은 별도 feedback이며 AI 원본 classification을 바꾸지 않는다. feedback append는 서버 시각·대상 analysis_id·수정 전후를 남긴다. note는 빈 메모를, classification_override는 유효한 완료 AI 참조 없는 변경을 거부한다.
 
@@ -264,8 +264,8 @@ result_directory는 DB를 열기 전 기동 JSON에서 처음 지정한다. PUT 
 
 ## 사건 조회 구현 (-78)
 
-2026-10-28 listIncidents/getIncident를 구현하고 고정 Electron bridge를 27개 연산으로 확장했다. [사건 조회 API](../INCIDENTS_API.md)의 분류 출처·기존 feedback·동일 작업 근거·coverage·변경 감지 커서와 조회 예산을 따른다. 검증 성공 여부는 저장된 schema/citations=passed를 읽으며, 실제 AI 호출·응답 검증(-79/-85), 후보 생성(-77)과 통합 실행(-84)은 별도다.
+2026-10-28 listIncidents/getIncident를 구현하고 고정 Electron bridge를 27개 연산으로 확장했다. [사건 조회 API](../INCIDENTS_API.md)의 분류 출처·기존 feedback·동일 작업 근거·coverage·변경 감지 커서와 조회 예산을 따른다. 검증 성공 여부는 -85부터 저장된 4단계 passed와 evidence-v1을 읽으며 과거 검증만 있는 분류는 제외한다. 실제 AI 호출, 후보 생성(-77)과 통합 실행(-84)은 별도다.
 
 ## 요청형 AI 관리 구현 (-79)
 
-2026-10-29 listAnalyses/createAnalysis/getAnalysis/cancelAnalysis를 구현하고 고정 Electron bridge를 31개 연산으로 확장했다. [요청형 AI API](../ANALYSES_API.md)의 terminal full·근거·설정 허용, 정확한 prepare 토큰 예산·writer 재확인·요청 독립 상태·취소/완료 경합·서버 소유 publication·재기동 복구·경량 이력 규칙을 따른다. 기본 provider=None은 503이며 실제 모델 호출 완료를 뜻하지 않는다. -85의 전체 근거 패키징/실제 tokenizer·수치·의미 검증 및 실제 AI 어댑터 연결은 후속이다.
+2026-10-29 listAnalyses/createAnalysis/getAnalysis/cancelAnalysis를 구현하고 고정 Electron bridge를 31개 연산으로 확장했다. [요청형 AI API](../ANALYSES_API.md)의 terminal full·근거·설정 허용, 정확한 prepare 토큰 예산·writer 재확인·요청 독립 상태·취소/완료 경합·서버 소유 publication·재기동 복구·경량 이력 규칙을 따른다. 기본 provider=None은 503이며 실제 모델 호출 완료를 뜻하지 않는다. -85에서 [전체 근거 패키징과 검증](../EVIDENCE_PIPELINE.md)을 연결했다. 정확한 전체 prompt·선별 장부·허용 정상 표본·수치/상태·같은 버전의 의미 검토가 필요하다. 실제 AI 어댑터 연결·품질 평가는 후속이다.

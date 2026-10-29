@@ -27,7 +27,7 @@ incident→execution→parent를 따라 Process/Step/Function을 확인한다. �
 | 입력 기록 | 의미 | 원문 인용 허용 |
 | --- | --- | --- |
 | retrieved | 같은 사건 범위에서 조회한 이벤트 | 조회만 했다면 불가 |
-| included_raw | 실제 프롬프트에 원문을 넣은 이벤트 | 같은 job의 허용 근거이며 출처 일치 시 가능 |
+| included_raw | 실제 프롬프트에 원문을 넣은 이벤트 | 사건 또는 적용 기준의 포함 표본이며 출처 일치 시 가능 |
 | included_summary | 통계·계산 요약에만 사용한 이벤트 | ID가 요약에 적혀 있어도 원문 인용 불가 |
 | excluded | 예산/관련성에 따라 제외한 이벤트 | 불가, 제외 이유 기록 |
 
@@ -55,7 +55,7 @@ LLM이 반환한 첫 관측 출처의 event_id를 서버가 실제 입력·저�
 | 문자열 EVT/JOB 식별자·timestamp/line_number | 예제 별칭이다. DATA event_id는 문자열, 저장 job/실행/사건 PK는 기존 타입을 유지한다. ts/line_no와 서버 매핑을 사용하고 DATA 필드를 바꾸지 않는다. |
 | baseline_id/reanalyze 입력 | 현재 AnalysisCreate는 purpose만 받는다. 작업에 동결된 정상 기준 버전을 사용하고, 재요약은 기존 계약대로 새 analysis_id다. 새 요청 필드를 조용히 추가하지 않는다. |
 | first_observed_source/affected_executions/physical_cause | 의미와 내부 증거 구성을 채택한다. 현 AnalysisResponse에 없는 독립 출력 필드의 공개 DTO/예시 변경은 -79/-85에서 함께 구현·검증한다. 현재는 새로운 필드가 이미 제공된다고 표시하지 않는다. |
-| 정상 비교 통계의 출처 | baseline_id/version·항목 키·sample_refs를 구분한다. 요약에 사용한 표본 ID를 raw Citation으로 위장하지 않는다. 현재 문장별 Citation이 원문만 지원하므로 통계 참조 출력 확장은 -85에서 타입과 검증을 함께 정한다. |
+| 정상 비교 통계의 출처 | baseline_id/version·항목 키·sample_refs를 구분한다. 요약에 사용한 표본 ID를 raw Citation으로 위장하지 않는다. -85의 statistic_refs가 baseline_id/key/occurrence를 지정하며 measurements가 값/단위의 출처를 검증한다. states는 실제 실행 관측을 대조한다. [구현 범위](../EVIDENCE_PIPELINE.md). |
 | 재사용·중복 호출 | 입력 fingerprint로 호환성/동일 요청을 검사한다. 기존 진행 중 중복은 409+analysis_id 안내를 유지하고, POST가 완료 결과를 자동 재사용하는 동작은 추가하지 않는다. |
 
 fingerprint는 job/incident 스냅샷·purpose·파싱 프로파일·정상 기준 버전 또는 null·모델 설정·프롬프트/Context/규칙 버전·선별된 입력 및 토큰 예산으로 만든다. JSON 객체 키 순서 변화에는 안정적이되 이벤트 순서나 버전·기준이 달라지면 다른 값이어야 한다. 요청 시각 같은 비의미 값은 제외한다. 실패 결과를 완료 결과로 재사용하지 않는다.
@@ -65,8 +65,8 @@ fingerprint는 job/incident 스냅샷·purpose·파싱 프로파일·정상 기�
 ## 6. 후속 구현과 인수 조건
 
 - -77: 실행/발생 회차/복구 경계를 지키는 사건 묶음, 관측 경계·근거·metrics 계산.
-- -79: 사용자 요청형 큐·단일 사건 검색·provider·취소·버전/입력 fingerprint, 기존 HTTP 계약과 실제 결과 연결.
-- -85: 실제 입력 원문 기반 문장별 인용·출처/상태·토큰 검사와 허위 원인 단정 평가. 필요한 공개 DTO는 계약/예시/저장 매핑과 동시 변경.
+- -79: 사용자 요청형 큐·단일 사건 검색·provider·취소·버전/입력 fingerprint 기반은 MR !111로 병합. 실제 AI 제공자 연결은 후속.
+- -85: 실제 입력 원문 기반 문장별 인용·출처/수치/상태·토큰 검사와 의미 검토 게이트를 구현. 공개 DTO/예시/저장 매핑을 함께 변경. 실제 AI 제공자의 정확도·허위 원인 확정 평가는 후속.
 - -80/-81: 정상 기준 통계·표본/단위/occurrence 호환성 제공.
 
 동시 Process, 오류보다 2분 전 요청값, 트리 밖 알람, 동일 Function 반복, 복구 후 재발, 수집 중/완료 후 End 미기록, summary-only 인용, 다른 작업 ID, 출처 모듈 불일치, 필수 근거 예산 초과를 반례로 사용한다. 라벨이 있는 평가에서는 Evidence Recall@Budget과 최종 선택 ID 적중을 별도로 보고한다. 운영 로그에 정답 라벨이 없으면 이 값을 정확도로 표시하지 않는다. 이번 참고 계산의 통과는 실제 AI 제공자나 BE 2 엔진 인수 완료가 아니다.

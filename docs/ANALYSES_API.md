@@ -1,6 +1,6 @@
 # 요청형 AI 분석 API (-79)
 
-2026-10-29 · Python 3.14.10 · dev d1a3baf에서 구현. 저장된 사건에 대한 요청 관리와 AI 어댑터 주입 계약이다. 실제 모델·프롬프트·토크나이저 제공자는 없으며 기본 runtime은 AI를 호출하지 않는다. -77 후보 생성, -84 실행기, -85 전체 근거 패키징·토큰/인용 검증과 실제 AI 제공자 실연동은 후속이다.
+2026-10-29 · Python 3.14.10 · dev d1a3baf에서 구현. 저장된 사건에 대한 요청 관리와 AI 어댑터 주입 계약이다. 실제 모델·프롬프트·토크나이저 제공자는 없으며 기본 runtime은 AI를 호출하지 않는다. -85 근거 패키징·토큰/인용·수치/상태·의미 검토 게이트를 연결했다. -77 후보 생성, -84 실행기와 실제 AI 제공자 실연동은 후속이다. [근거 검증 상세](EVIDENCE_PIPELINE.md).
 
 ## 공개 경로
 
@@ -17,7 +17,7 @@
 
 같은 작업에 존재하는 사건, 종료된 full 작업(completed/failed/cancelled), 실제 사건 근거, 현재 설정의 ai_enabled=true가 필요하다. 진행 중/process_index는 409 JOB_NOT_READY, 근거 없음은 409 INCIDENT_EVIDENCE_REQUIRED, AI 꺼짐은 409 AI_DISABLED다. 다른 작업/없는 사건·AI 요청은 404다. 초기 설정은 AI 꺼짐이며 사용자가 명시적으로 허용해야 한다.
 
-준비한 사건 스냅샷을 provider.prepare에 넘겨 모델·프롬프트 버전과 정확한 전체 입력 토큰 수를 받는다. prepare는 템플릿·시스템 지시를 포함해 generate가 실제 사용할 입력 전체를 계산해야 한다. 추정값을 실제 usage로 저장하지 않는다. 입력+예약 출력(8,000)은 30,000토큰 이하여야 하며 초과는 413 TOKEN_BUDGET_EXCEEDED다. 사건 근거는 설정 max_evidence_lines와 최대 1,000개, 입력 문맥 1 MiB로 제한하고 조용히 잘라 보내지 않는다. 초과는 413 EVIDENCE_TOO_LARGE다.
+준비한 사건 스냅샷을 provider.prepare에 넘겨 모델·프롬프트 버전과 정확한 전체 입력 토큰 수를 받는다. prepare는 템플릿·시스템 지시를 포함해 generate가 실제 사용할 입력 전체를 계산해야 한다. 추정값을 실제 usage로 저장하지 않는다. 입력+예약 출력(기본 1,200)은 30,000토큰 이하여야 한다. -85가 실제 전송할 raw/summary/excluded를 구분하고 max_evidence_lines를 실제 raw에 적용한다. 필수 원문을 넣지 못하면 413 EVIDENCE_BUDGET_EXCEEDED다. 사건 조회는 최대 1,000개·문맥 1 MiB, 저장하는 전체 비공개 plan은 4 MiB로 제한한다. 입력/출력 구성 자체의 예산 초과도 거부한다.
 
 기본 provider=None은 503 AI_UNAVAILABLE이며 새 요청 행을 만들지 않는다. 준비 중 제공자 장애·유효하지 않은 plan은 503, 준비 시간 초과는 504 AI_TIMEOUT이다. 서버에서 provider를 주입해도 prepare 뒤 설정 ETag와 같은 사건 근거를 writer에서 다시 확인한다. 바뀌면 409 SOURCE_CHANGED이며 접수하지 않는다.
 
@@ -27,21 +27,21 @@
 
 ## 제공자·검증 계약
 
-`backend/api/analysis_provider.py`의 AnalysisProvider는 비동기 prepare → generate → validate를 제공한다. AnalysisContext에는 해당 사건의 코드 수치와 역할별 저장 EventRecord만 있으며 feedback·설정 루트·키·원본 프롬프트는 포함하지 않는다. 서비스는 각 호출에 깊은 복사본을 주고 외부 I/O 동안 DB 트랜잭션을 열어 두지 않는다. prepare와 실행·검증을 합한 요청 예산은 최대 120초다. 제공자는 취소와 자체 HTTP timeout을 지켜야 한다.
+`backend/api/analysis_provider.py`의 AnalysisProvider는 비동기 prepare → generate → validate를 제공한다. AnalysisContext에는 해당 사건의 코드 수치·실행 관측·역할별 저장 EventRecord와 적용 기준/포함 표본만 있으며 feedback·설정 루트·키는 포함하지 않는다. AnalysisPlan에는 실제 전송할 전체 프롬프트를 비공개로 보존한다. 서비스는 각 호출에 깊은 복사본을 주고 외부 I/O 동안 DB 트랜잭션을 열어 두지 않는다. prepare와 실행·검증을 합한 요청 예산은 최대 120초다. 제공자는 취소와 자체 HTTP timeout을 지켜야 한다.
 
-BE는 AnalysisResponse DTO, 응답 1 MiB, 실제 제공 usage 타입/상한, 선택 목적의 classification·비어 있지 않은 이유·선택 인용을 검사한다. explanation은 classification=null이다. 인용 ID가 입력 문맥에 실제 존재하는지, 출처·파일·행·원형 시각이 같은지, 중복 인용과 문장별 참조가 해소되는지도 검사한다. 그 뒤 provider.validate의 schema/citations=passed를 받아야 completed로 저장한다. 저장 직전 근거 서명과 취소 상태를 writer에서 재확인한다. 검증 실패나 근거 변경은 completed로 표시하지 않는다.
+BE는 AnalysisResponse DTO, 응답 1 MiB, 실제 제공 usage 타입/상한, 선택 목적의 classification·비어 있지 않은 이유·선택 인용을 검사한다. explanation은 classification=null이다. 인용 ID가 입력 문맥에 실제 존재하는지, 출처·파일·행·원형 시각이 같은지, 중복 인용과 문장별 참조가 해소되는지도 검사한다. 그 뒤 독립 수치/상태 검사와 provider.validate의 schema/citations/numbers/claims=passed 및 전체 문장의 같은 버전 의미 검토를 통과해야 completed로 저장한다. 저장 직전 근거 서명과 취소 상태를 writer에서 재확인한다. 검증 실패나 근거 변경은 completed로 표시하지 않는다.
 
-이 어댑터의 현재 허용 문맥은 **해당 사건에 저장된 같은 작업 근거**다. 임의 검색 이벤트나 다른 작업 정상 표본은 허용하지 않는다. 정상 기준 포함 표본 경로, 원문 포함 예산·전체 프롬프트의 실제 tokenizer 연동, 수치·문장 의미와 과도한 원인 확정 평가를 포함한 전체 검증은 -85/AI 구현에서 확장·실호출 검증해야 한다. 테스트 어댑터가 passed를 반환한 결과는 실제 AI 품질·HW 원인의 증명이 아니다.
+허용 문맥은 **해당 사건 근거와 적용 정상 기준의 실제 포함 학습 표본**이다. 임의 검색 이벤트·제외 표본은 허용하지 않는다. -85의 EvidenceAnalysisProvider가 전체 prompt의 exact tokenizer 호출, 선별 장부, 수치/상태 출처와 의미 검토 게이트를 제공한다. 실제 AI 어댑터의 tokenizer·의미 평가 품질은 별도 실호출 검증이 필요하다. 테스트 어댑터가 passed를 반환한 결과는 실제 AI 품질·HW 원인의 증명이 아니다.
 
 ## 실패·취소·복구
 
 202 이후의 제공자 오류·시간 초과는 GET의 200 Analysis 안에서 status=failed와 안전한 AI_UNAVAILABLE/AI_TIMEOUT 메시지로 조회한다. 새 HTTP 요청의 503/504와 구분한다. 스키마·인용·검증 실패는 AI_RESPONSE_INVALID, 실행 중 근거 변경은 SOURCE_CHANGED다. 외부 예외 문자열·키·진단 원문을 응답하거나 로그에 출력하지 않는다.
 
-실패·취소 응답의 response는 항상 null이다. 타입·크기 검사를 통과한 응답은 진단/실제 usage 보존을 위해 DB에 남길 수 있으나 조회 상세에서 가린다. usage가 미제공이면 null이며 prepare의 입력 계산값을 사용량으로 복사하지 않는다. validation은 schema/citations/서버 checked_at만 공개하고 나머지 내부 JSON은 가린다. 수행하지 않은 단계는 not_checked로 남기며 수행한 검증의 실제 passed/failed 결과를 보존한다.
+실패·취소 응답의 response는 항상 null이다. 타입·크기 검사를 통과한 응답은 진단/실제 usage 보존을 위해 DB에 남길 수 있으나 조회 상세에서 가린다. usage가 미제공이면 null이며 prepare의 입력 계산값을 사용량으로 복사하지 않는다. validation은 schema/citations/numbers/claims/evidence_version/conflict_count/서버 checked_at만 공개하고 나머지 내부 JSON은 가린다. 수행하지 않은 단계는 not_checked로 남기며 수행한 검증의 실제 passed/failed 결과를 보존한다.
 
 cancel은 writer에서 취소 요청을 저장하고 실행 태스크에 신호를 보낸다. 완료 게시보다 취소가 먼저 확정되면 cancelled이고, 완료가 먼저 확정됐으면 terminal 200을 그대로 돌려준다. 늦게 도착한 제공자 결과는 성공으로 덮어쓰지 않는다. 제공자가 취소를 늦게 처리하면 상태가 terminal이어도 해당 실제 태스크가 끝날 때까지 같은 목적 소유권/실행 한도를 유지한다.
 
-lifespan 종료는 접수 태스크·수락된 publication·실행·제공자 자식을 정리한 뒤 DB를 닫는다. 종료 사유는 APP_SHUTDOWN이다. 재기동은 기존 JobRepository.interrupt를 재사용해 고아 queued/running을 PROCESS_INTERRUPTED/failed로 확정하고 과거 completed는 보존한다. 정상 종료 시 기존 공통 복구는 남은 active AI를 cancelled로 확정한다.
+lifespan 종료는 접수 태스크·수락된 publication·실행·제공자 자식을 정리한 뒤 DB를 닫는다. 종료 사유는 APP_SHUTDOWN이다. 재기동은 기존 JobRepository.interrupt를 재사용해 고아 queued/running을 PROCESS_INTERRUPTED/failed로 확정하고 과거 completed DB 원본은 보존한다. 현재 4단계·evidence-v1 검증이 없는 결과는 조회에서 failed/REVALIDATION_REQUIRED·response=null이며 사건 분류에서도 제외한다. 정상 종료 시 기존 공통 복구는 남은 active AI를 cancelled로 확정한다.
 
 ## 조회와 검증
 

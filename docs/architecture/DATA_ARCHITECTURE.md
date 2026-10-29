@@ -57,7 +57,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 - **실행 환경:**
   - Windows 10 이상, 폐쇄망이다 (NFR-01).
   - Windows 7은 실제 회사 반입이 정해지면 다시 검토한다. Windows 7을 지원하려면 Python 3.8과 Electron 22에 묶여야 하는데, 둘 다 지원이 끝났다. DATA 코드는 표준 라이브러리 위주라 나중에 Python 3.8로 내려도 고칠 곳이 적다.
-  - PyInstaller로 하나로 묶는다.
+  - 설치본은 공식 embeddable Python 3.14.10과 의존성 wheel을 앱에 함께 넣는다. 사용자는 Python을 따로 설치하지 않는다(10-28 팀 결정, -88, [Windows 패키징](../WINDOWS_PACKAGING.md)).
   - 별도 DB 서버를 설치할 수 없다 (NFR-01, 프로젝트 상세 명세 8장).
   - 상주 프로그램이 아니다. 프로그램을 실행한 동안에만 처리하고, 끄면 아무것도 돌지 않는다. 실행 중의 백그라운드 작업은 괜찮다 (NFR-02).
 - **설치 위치:**
@@ -465,7 +465,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
 
 | DATA가 하는 일 | 고른 것 | 다른 후보 | 고른 이유 |
 |---|---|---|---|
-| 수백만 줄을 정규식으로 읽기 | Python `re`, 파일 단위 `multiprocessing` | Rust·Go로 파서 작성 | BE가 Python이라 실행 파일 하나로 묶인다. 하루치(176MB, 206만 줄)를 작업자 4개로 26초에 읽는다(아래 측정 결과) |
+| 수백만 줄을 정규식으로 읽기 | Python `re`, 파일 단위 `multiprocessing` | Rust·Go로 파서 작성 | BE가 Python이라 앱에 넣은 같은 Python으로 함께 돈다. 하루치(176MB, 206만 줄)를 작업자 4개로 26초에 읽는다(아래 측정 결과) |
 | LLM이 만든 정규식을 안전하게 실행 | 작업자 시간 제한, 검증기의 규칙별 시간 측정 | `google-re2`(BSD) | 의존성이 늘지 않는다. RE2는 역참조·전후방 탐색을 못 쓰지만 폭주가 원천적으로 없다. LLM 규칙이 자주 폭주하면 바꿀 후보다 |
 | 프로파일 틀 검사, LLM용 JSON Schema | pydantic v2(MIT) | `dataclasses` + `jsonschema` | 모델 하나로 검사와 Schema를 함께 처리한다. BE의 FastAPI와 같은 모델을 공유한다 |
 | 글자 인코딩 | 표준 디코딩, 실패하면 CP949 | charset-normalizer | 더미 로그는 ASCII뿐이라 충분하다 |
@@ -484,7 +484,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
   - 파일을 바이너리로 읽어 줄 단위로 나누고, 줄마다 바이트 위치를 기록한다.
   - UTF-8을 먼저 시도하고 안 되면 CP949로 한다. 그래도 안 되는 글자는 대체 문자로 바꾸고 표시를 남긴다.
 - **안 쓰는 것:** pandas·polars는 쓰지 않는다. 줄 파싱에는 필요 없고, 수치 집계는 BE 몫이다.
-- **진입점 주의(BE 이어진에게 전달):** Windows에서는 작업자가 진입점 모듈을 다시 불러온다. 진입점은 `if __name__ == "__main__":` 아래에서 실행하고, PyInstaller로 묶으면 그 첫 줄에서 `multiprocessing.freeze_support()`를 부른다.
+- **진입점 주의(BE 이어진에게 전달):** Windows에서는 작업자가 진입점 모듈을 다시 불러온다. 진입점은 `if __name__ == "__main__":` 아래에서 실행한다. 설치본은 묶은 실행 파일(frozen)이 아니고 앱에 넣은 Python(`sys.executable`)으로 작업자를 띄우므로 `freeze_support()`는 할 일이 없다. 동봉 Python에서 BE API가 DATA 작업자를 띄워 프로파일을 검증·승인하는 것은 -88이 확인했다([Windows 패키징](../WINDOWS_PACKAGING.md) 검증 결과). 동봉 Python의 `._pth`는 스크립트 폴더를 `sys.path`에 넣지 않으므로, DATA 모듈끼리는 지금처럼 `parsing.` 패키지 이름으로만 부른다(이름만 쓴 import는 설치본에서 깨진다. -99에서 BE 작업자 3개가 그랬다).
 
 **하루 규모 측정 결과 [결정]** (S15P31B107-48, 2026-10-24)
 - **데이터:** `python log_generator/generate_day.py --output datasets/day`로 만든 PM 1대 하루치. 176MB, 파일 2,208개(Submodule 90개 × 24시간, sequence, PROC), 206만 줄. 가장 큰 파일은 sequence 15,502줄(1.2MB)로, 실제 최대치(31,042줄)의 절반쯤이다.
@@ -577,7 +577,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
   - DB와 저장 구조(9장, S15P31B107-42): 팀 ERD(SQLite, 분석 작업 단위 저장·삭제)가 DATA 조건을 반영했다. DB에 넣는 곳과 주의할 점은 [DATA 연동 안내](DATA_HANDOFF.md) 2장
   - 파일 상태를 어디에 저장할지(4.1). 10-26 ERD에서 `log_file`로 정했다
   - 진행 수치를 어떻게 넘길지
-  - 패키징의 `freeze_support()`
+  - 패키징: 10-28 embeddable Python 동봉으로 정했다(-88). `freeze_support()`는 필요 없다(9장 진입점 주의)
 - **AI(정의찬):**
   - 프로파일 JSON Schema를 LLM 출력 형식으로 쓰는 것(5장)
   - 8장의 샘플 형식
@@ -657,6 +657,7 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다.
 | 10-27 | Loghub-2k 수정판 A 16종을 모두 받고, 어느 시스템을 어느 규칙에 썼는지 장부로 남긴다. 규칙을 고친 뒤 확인은 안 쓴 시스템으로 한다(공개 로그 조사 7장, -106) | 공개 로그를 보고 고친 규칙은 그 로그로 다시 재면 맞춘 만큼 좋게 나온다. 실제 SEMES 로그는 못 보니 안 쓴 로그로 잰 결과가 실제에 가깝다(금준영) |
 | 10-27 | 안 쓴 공개 로그 13종으로 `broad_slot`·`ts_truncated`·연도 없는 시각 검사를 쟀고, 규칙은 고치지 않았다(공개 로그 조사 7장, -107) | 잘못 걸린 것은 세 검사 모두 0이다. `broad_slot`은 글자로만 된 값이 바뀌는 문장(OpenSSH `invalid user`)과 9종 이상의 문장을 놓친다. 고칠지는 따로 정하고, 고치면 본 시스템은 장부에서 "썼다"로 옮긴다 |
 | 10-27 | `broad_slot`은 문장 모양 대신 형태를 비교한다. 길이가 같고 한 자리만 다른 값은 같은 형태다(7장, -108) | 시험 데이터 측정(-107)에서 OpenSSH `invalid user admin`이 사용자 이름 때문에 47모양이 돼 놓쳤다. 글자로만 된 값이 바뀌면 모양이 늘어나는 한계(-95 shortcut)를 같은 규칙으로 없앤다. 설계 데이터 28건·안 쓴 시스템 6건이 모두 실제로 템플릿을 묶은 규칙이다 |
+| 10-29 | 설치본의 Python은 팀 결정(embeddable Python 3.14.10 동봉, -88)을 따른다. DATA 문서의 PyInstaller·`freeze_support()` 안내를 지웠다(3장, 9장, 12장, -120) | 낡은 안내가 남으면 처음 읽는 사람이 필요 없는 단계를 구현한다 |
 
 ## 15. 작업 계획
 
@@ -703,3 +704,4 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다.
 | [S15P31B107-106](https://ssafy.atlassian.net/browse/S15P31B107-106) | Loghub-2k 나머지 12종 받기와 시험 데이터 장부(10-27) | 1 | -91, -93 |
 | [S15P31B107-107](https://ssafy.atlassian.net/browse/S15P31B107-107) | 안 쓴 공개 로그 13종으로 검사 측정(10-27) | 1 | -106 |
 | [S15P31B107-108](https://ssafy.atlassian.net/browse/S15P31B107-108) | `broad_slot`이 형태를 비교하게 바꾸기(10-27) | 2 | -95, -107 |
+| [S15P31B107-120](https://ssafy.atlassian.net/browse/S15P31B107-120) | 패키징 안내를 embeddable Python 결정에 맞추기(10-29) | 1 | -88 |
