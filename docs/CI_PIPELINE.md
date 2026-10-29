@@ -72,7 +72,7 @@ MR 데이터(제목·본문·diff·바뀐 파일 전체) + AGENTS.md + REVIEW.md
 - **읽는 법:** 🔴 Important는 머지 전에 고치거나, 틀렸으면 댓글에 답글로 이유를 남깁니다. ⚪ 기존 문제는 이 MR이 만든 것이 아닙니다. **승인은 사람이** 합니다. 사람 리뷰도 MR 댓글로 남깁니다.
 - **막지 않음:** 실패하면 잡이 주황(경고)으로 끝나고 병합은 됩니다. 실패 카드도 가지 않습니다. 잡 로그에는 오류 종류만 찍습니다(diff·응답 원문은 안 찍음).
 - **끄기:** Settings → CI/CD → Variables → `AI_REVIEW_ENABLED`를 `true` 말고 다른 값으로. MR 없이 다음 파이프라인부터 꺼집니다.
-- **조정 (선택 변수):** `AI_REVIEW_MODEL`(기본 `claude-opus-5-5`, 사용량을 아끼려면 `claude-sonnet-5-5`) · `AI_REVIEW_MAX_ROUNDS`(기본 3).
+- **조정 (선택 변수):** `AI_REVIEW_MODEL`(기본 `claude-sonnet-5-5`, 놓치는 게 많으면 `claude-opus-5-5`) · `AI_REVIEW_EFFORT`(기본 `medium`, `low`~`max`) · `AI_REVIEW_MAX_ROUNDS`(기본 3). 모두 scope All, Visible.
 - **Claude 인증:** API 크레딧을 받을 수 없어 INFRA 담당자(강현지)의 Team 좌석으로 만든 Claude Code 장기 토큰을 씁니다. 리뷰는 그 좌석의 사용량(5시간·주간 한도)을 나눠 쓰고, 좌석이 회수되는 **11월 말까지만** 동작합니다. 댓글 맨 아래에 그 리뷰의 토큰 수가 있습니다.
 - **실행 방식:** Claude Code 비대화 모드(`claude -p`)를 **빈 임시 폴더에서 도구 없이** 실행하고, MR 데이터는 표준 입력으로만 넘깁니다. MR이 `.claude/settings.json` hook이나 `.mcp.json`을 넣어도 리뷰 잡에서 실행되지 않습니다.
 

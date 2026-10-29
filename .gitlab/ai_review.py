@@ -21,7 +21,8 @@ import urllib.request
 from pathlib import Path
 
 E = os.environ.get
-MODEL = E("AI_REVIEW_MODEL") or "claude-opus-5-5"
+MODEL = E("AI_REVIEW_MODEL") or "claude-sonnet-5-5"
+EFFORT = E("AI_REVIEW_EFFORT") or "medium"     # low · medium · high · xhigh · max
 MAX_ROUNDS = int(E("AI_REVIEW_MAX_ROUNDS") or 3)
 MAX_CHARS = int(E("AI_REVIEW_MAX_CHARS") or 300_000)  # 모델에 넣는 MR 데이터 상한 (대략 10만 토큰)
 MAX_NITS = 3
@@ -178,7 +179,7 @@ def ask(system, context, task, schema, usage):
         prompt.write_text(system, encoding="utf-8")
         p = subprocess.run(
             ["claude", "-p", task, "--output-format", "json", "--json-schema", json.dumps(schema),
-             "--tools", "", "--disallowedTools", "mcp__*", "--model", MODEL, "--max-turns", "3",
+             "--tools", "", "--disallowedTools", "mcp__*", "--model", MODEL, "--effort", EFFORT, "--max-turns", "3",
              "--system-prompt-file", str(prompt)],
             input=context, capture_output=True, text=True, encoding="utf-8", cwd=tmp, timeout=900,
         )
@@ -259,7 +260,7 @@ def render(*, intent, findings, dropped, round_no, sha, project_url, skip=(), di
     tok = (f" · 토큰 입력 {usage['input_tokens'] + usage['cache_read_input_tokens'] + usage['cache_creation_input_tokens']:,}"
            f"(캐시 {usage['cache_read_input_tokens']:,}) 출력 {usage['output_tokens']:,}") if usage else ""
     out += ["", "---",
-            f"<sub>커밋 {sha} · {MODEL} · 검증에서 뺀 후보 {dropped}개{tok} · "
+            f"<sub>커밋 {sha} · {MODEL} ({EFFORT}) · 검증에서 뺀 후보 {dropped}개{tok} · "
             "승인은 사람이 해요. 틀린 지적은 이 댓글에 답글로 이유를 남겨 주세요 · 끄기: CI 변수 `AI_REVIEW_ENABLED`</sub>"]
     return "\n".join(out)
 

@@ -72,6 +72,7 @@ class Ask(unittest.TestCase):
         cmd = args[0]
         self.assertEqual(cmd[cmd.index("--tools") + 1], "")                # 도구 없음
         self.assertEqual(cmd[cmd.index("--disallowedTools") + 1], "mcp__*")
+        self.assertEqual(cmd[cmd.index("--effort") + 1], ar.EFFORT)
         self.assertNotEqual(Path(kw["cwd"]).resolve(), ar.ROOT)            # 체크아웃 밖(빈 폴더)에서 실행
         self.assertEqual(kw["input"], "<mr>data</mr>")                     # MR 데이터는 표준 입력으로
         self.assertNotIn("<mr>data</mr>", cmd)
