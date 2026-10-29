@@ -15,3 +15,12 @@ test('wrong AI scope, failed response bodies and unvalidated completed content a
 test('late AI response after disposal is ignored and reinitialize works for StrictMode',async()=>{const f=fixture(),d=defer();await f.model.select('i');f.api.createAnalysis=()=>d.promise;const wait=f.model.mutate('create');f.model.dispose();d.resolve(ok(analysis()));await wait;assert.equal(f.model.snapshot().analysis.data,null);await f.model.initialize();assert.equal(f.model.snapshot().working,false);assert.ok(f.model.snapshot().incidents.data)})
 
 test('cleared optional filters are omitted from typed IPC requests',async()=>{const f=fixture();await f.model.list({execution_id:undefined,candidate_type:undefined});assert.deepEqual(f.calls[0].query,{limit:100})})
+
+test('completed AI requires current provenance checks; legacy or failed validation stays hidden',async()=>{
+ const response={evidence:[{job_id:'j',event_id:'e'}],observed_facts:[{text:'stored observation',evidence_refs:[{job_id:'j',event_id:'e'}]}],suspected_points:[],selection_evidence_refs:[]}
+ const validation={schema:'passed',citations:'passed',numbers:'passed',claims:'passed',evidence_version:'evidence-v1'}
+ for(const patch of [{}, {numbers:'failed'}, {claims:'not_checked'}, {evidence_version:'legacy'}]){
+  const f=fixture();await f.model.select('i');f.api.getAnalysis=async()=>ok(analysis({status:'completed',response,validation:{...validation,...patch}}));await f.model.analysis('a')
+  assert.equal(!!f.model.snapshot().analysis.data,Object.keys(patch).length===0)
+ }
+})

@@ -25,7 +25,7 @@ def seed(unit):
         unit.execute('INSERT INTO incident_evidence VALUES (?,?,?,?)', ('synthetic-result-job', key, error, 'trigger'))
     unit.execute('INSERT INTO incident_evidence VALUES (?,?,?,?)', ('synthetic-result-job', 'i000', fixture['start'], 'preceding'))
     for key, status, purpose, requested, body, validation in [
-        ('stored-completed', 'completed', 'selection', '2026-10-28T00:00:03Z', response, {'schema': 'passed', 'citations': 'passed'}),
+        ('stored-completed', 'completed', 'selection', '2026-10-28T00:00:03Z', response, {'schema': 'passed', 'citations': 'passed', 'numbers': 'passed', 'claims': 'passed', 'evidence_version': 'evidence-v1'}),
         ('latest-failed', 'failed', 'explanation', '2026-10-28T00:00:05Z', None, {})]:
         unit.execute('''INSERT INTO ai_analysis(job_id,analysis_id,incident_id,purpose,status,input_json,response_json,validation_json,error_message,requested_at,finished_at)
             VALUES ('synthetic-result-job',?,'i000',?,?,?,?,?,?,?,'2026-10-28T00:00:06Z')''', (key,purpose,status,encode_json({'model':'synthetic-stored-only','prompt_version':'fixture-v1'}),encode_json(body) if body else None,encode_json(validation),'AI_UNAVAILABLE' if status == 'failed' else None,requested))

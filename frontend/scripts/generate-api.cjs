@@ -7,7 +7,9 @@ function type(schema) {
   if (schema.$ref) return ref(schema.$ref)
   if (schema.const !== undefined) return JSON.stringify(schema.const)
   if (schema.enum) return schema.enum.map(JSON.stringify).join(' | ')
-  if (schema.anyOf) return schema.anyOf.map(type).join(' | ')
+  // Object-level anyOf can add constraints to the properties below (CitedText).
+  // Keep those typed properties; the server/bridge enforce the extra constraints.
+  if (schema.anyOf && !schema.properties) return schema.anyOf.map(type).join(' | ')
   if (schema.type === 'array') return `Array<${type(schema.items || {})}>`
   if (schema.type === 'object' || schema.properties) {
     const fields = Object.entries(schema.properties || {}).map(([name, value]) => `${JSON.stringify(name)}${schema.required?.includes(name) ? '' : '?'}: ${type(value)}`)

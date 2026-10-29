@@ -55,3 +55,9 @@ npm run test:bridge:unit
 결과는 Git 제외 `frontend/test-results/result-followup-api-smoke.json`, `followup-incidents-light.png`, `followup-incidents-dark.png`, `followup-timeline.png`다. 합성 저장 AI는 실제 제공자 품질·HW 원인의 증명이 아니다. 실제 분석 실행·AI 실호출/진행 중 취소 UI·Windows 저장창 직접 조작·설치 EXE/목표 PC·SMB 장애는 미검증이다.
 
 기존 `test:results:api`의 실제 결과/원문 회귀와 `test:results`의 브라우저·명시적 Electron 목업 결과/비교/히트맵 회귀도 통과했다.
+
+## 업로드 전 최신 dev 반영
+
+2026-10-29 `origin/dev`의 `2e56e5b`를 기능 브랜치에 병합했다. 새 CitedText 스키마는 객체 속성과 anyOf 제약을 함께 사용하므로 타입 생성기가 속성을 누락하던 부분을 수정하고 타입을 재생성했다. AI 완료 응답은 schema·citations 외에 numbers·claims 통과와 evidence-v1도 요구하며 이전 검증 응답은 숨긴다. 합성 저장 응답 역시 새 검증 형식으로 갱신했고 실제 AI 제공자의 검증 결과로 표시하지 않는다.
+
+반영 후 타입/31개 API 계약·Electron/웹 빌드, CSV/IPC 8개, 브리지 15개, 후속 모델 10개와 실제 후속·기존 결과 API UI 검사를 통과했다. 기존 전체 모델 171개 통과 후 추가한 현재 근거 검증 회귀 1개도 통과했다. 제한된 환경의 CSV HTTP 연결 실패는 연결이 허용된 환경에서 재검증해 통과했으며 제품 오류와 구분한다. 앞 절의 미검증 항목은 유지한다.
