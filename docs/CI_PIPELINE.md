@@ -61,19 +61,20 @@ dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · backen
 ### 2-1. MR AI 리뷰 (`ai-review`)
 
 ```text
-MR 데이터(제목·본문·diff·바뀐 파일 전체) + AGENTS.md + REVIEW.md
+MR 데이터(제목·본문·diff·바뀐 파일 전체) + AGENTS.md · REVIEW.md (target 브랜치 dev에서)
   ─▶ ① 찾기: 문제 후보 (파일:줄 근거 필수, Important / Nit / 기존 문제)
   ─▶ ② 검증: 후보마다 코드에서 다시 확인, 근거가 없으면 버림
   ─▶ MR 댓글 하나 — 개수부터, 고칠 게 없으면 "고칠 것 없음". 다음 push에서는 같은 댓글을 고쳐 씀
 ```
 
-- **언제:** MR 파이프라인에서 코드 경로(`backend/` · `frontend/` · `scripts/` · `log_generator/` · `deploy/` · `.gitlab/` · `.gitlab-ci.yml`)가 바뀌었을 때. **MR당 3번까지**, 이미 리뷰한 커밋은 다시 보지 않습니다.
-- **기준:** [`REVIEW.md`](../REVIEW.md). 무엇을 문제로 볼지 바꾸고 싶으면 이 파일을 MR로 고칩니다.
+- **언제:** MR 파이프라인에서 코드 경로(`backend/` · `frontend/` · `scripts/` · `log_generator/` · `deploy/` · `.gitlab/` · `.gitlab-ci.yml`)가 바뀌었을 때. **MR당 3번까지**. 이미 리뷰한 커밋, Draft MR, 잡이 도는 사이 새 커밋이 올라온 경우는 건너뜁니다(다음 파이프라인이 최신 커밋을 리뷰).
+- **기준:** [`REVIEW.md`](../REVIEW.md). 무엇을 문제로 볼지 바꾸고 싶으면 이 파일을 MR로 고칩니다. 리뷰는 **`dev`의 REVIEW.md**를 읽으므로, 머지된 뒤부터 반영됩니다(그 MR 자신의 리뷰에는 적용되지 않음).
 - **읽는 법:** 🔴 Important는 머지 전에 고치거나, 틀렸으면 댓글에 답글로 이유를 남깁니다. ⚪ 기존 문제는 이 MR이 만든 것이 아닙니다. **승인은 사람이** 합니다. 사람 리뷰도 MR 댓글로 남깁니다.
 - **막지 않음:** 실패하면 잡이 주황(경고)으로 끝나고 병합은 됩니다. 실패 카드도 가지 않습니다. 잡 로그에는 오류 종류만 찍습니다(diff·응답 원문은 안 찍음).
 - **끄기:** Settings → CI/CD → Variables → `AI_REVIEW_ENABLED`를 `true` 말고 다른 값으로. MR 없이 다음 파이프라인부터 꺼집니다.
-- **조정 (선택 변수):** `AI_REVIEW_MODEL`(기본 `claude-sonnet-5-5`, 놓치는 게 많으면 `claude-opus-5-5`) · `AI_REVIEW_EFFORT`(기본 `medium`, `low`~`max`) · `AI_REVIEW_MAX_ROUNDS`(기본 3). 모두 scope All, Visible.
+- **조정 (선택 변수):** `AI_REVIEW_MODEL`(기본 `claude-sonnet-5-5`, 놓치는 게 많으면 `claude-opus-5-5`) · `AI_REVIEW_EFFORT`(찾기, 기본 `medium`, `low`~`max`) · `AI_REVIEW_VERIFY_EFFORT`(검증, 기본 `high`) · `AI_REVIEW_MAX_ROUNDS`(기본 3). 모두 scope All, Visible.
 - **Claude 인증:** API 크레딧을 받을 수 없어 INFRA 담당자(강현지)의 Team 좌석으로 만든 Claude Code 장기 토큰을 씁니다. 리뷰는 그 좌석의 사용량(5시간·주간 한도)을 나눠 쓰고, 좌석이 회수되는 **11월 말까지만** 동작합니다. 댓글 맨 아래에 그 리뷰의 토큰 수가 있습니다.
+- **기록 (S15P31B107-140):** 댓글 끝에 화면에 안 보이는 `<!-- ai-review-log {...} -->`가 있습니다. 라운드마다 커밋 · 찾은 후보 수 · 검증 통과 수 · 보여 준 지적(등급 · 파일 · 줄 · 제목) · 단계별(찾기 · 검증) 토큰 · effort · API 단가 환산 비용 · 시간을 쌓습니다. 반영률(지적한 줄이 머지 전까지 바뀌었나)과 비용을 나중에 API로 모아 계산하려는 용도입니다. 잡 로그에도 같은 숫자를 JSON 한 줄로 찍습니다(제목 · 코드는 안 찍음).
 - **실행 방식:** Claude Code 비대화 모드(`claude -p`)를 **빈 임시 폴더에서 도구 없이** 실행하고, MR 데이터는 표준 입력으로만 넘깁니다. MR이 `.claude/settings.json` hook이나 `.mcp.json`을 넣어도 리뷰 잡에서 실행되지 않습니다.
 
 ## 3. 실패했을 때 보는 곳
@@ -101,7 +102,7 @@ MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 �
 | 변수 `GITLAB_API_TOKEN` | 프로젝트 토큰 `ci-notify` (Reporter, `read_api`) | 카드의 실패 잡·변경 파일 조회. 없으면 이 정보만 빠지고 카드는 감 |
 | 변수 `AI_REVIEW_ENABLED` | Visible · Protected ❌ · Environment scope **All** | `true`일 때만 `ai-review` 잡이 생김. 잡을 만들지 정하는 `rules`에서 읽어서 범위를 묶으면 안 보임 |
 | 변수 `CLAUDE_CODE_OAUTH_TOKEN` | Masked and hidden · Protected ❌ · Environment scope **`ai-review`** | 담당자 PC에서 `claude setup-token`으로 만든 Claude Code 장기 토큰. 구독에 묶여 좌석 회수(11월 말)와 함께 끝남 |
-| 변수 `AI_REVIEW_GITLAB_TOKEN` | 프로젝트 토큰 `ai-review` (Reporter, `api`) · Masked and hidden · Protected ❌ · Environment scope **`ai-review`** | MR diff 읽기 · 리뷰 댓글 쓰기. 댓글 작성자로 `ai-review` 봇이 보임 |
+| 변수 `AI_REVIEW_GITLAB_TOKEN` | 프로젝트 토큰 `ai-review` (Reporter, `api`) · Masked and hidden · Protected ❌ · Environment scope **`ai-review`** | MR diff · `dev`의 리뷰 기준 파일 읽기 · 리뷰 댓글 쓰기. 댓글 작성자로 `ai-review` 봇이 보임 (이 봇이 쓴 댓글만 리뷰 댓글로 인정) |
 
 - 변수 값은 리포·Jira·MM에 적지 않습니다. GitLab이 잡 실행 시 넣어 줍니다.
 - `ci-notify` 토큰은 만료일이 있습니다 (Settings → Access tokens에서 확인). 만료 전 **Rotate** 후 `GITLAB_API_TOKEN` 값을 교체합니다. `ai-review` 토큰도 같습니다.
