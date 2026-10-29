@@ -98,12 +98,18 @@ export type ApiBaselineSummaryPage = { "items": Array<ApiBaselineSummary>; "page
 export type ApiIncidentSummaryPage = { "items": Array<ApiIncidentSummary>; "page": ApiPageInfo; "coverage": Array<ApiCoverage> }
 export type ApiAnalysisSummaryPage = { "items": Array<ApiAnalysisSummary>; "page": ApiPageInfo }
 export type ApiEvidenceRef = { "job_id": string; "event_id": string }
-export type ApiCitedText = { "text": string; "evidence_refs": Array<ApiEvidenceRef> }
+export type ApiCitedText = { "evidence_refs"?: Array<unknown> } | { "statistic_refs": Array<unknown> }
 export type ApiSampleFile = { "source_root": string; "source_file": string; "log_type": "sequence" | "submodule" | "alarm" }
 export type ApiAttributeCandidate = { "value": string; "event_ids": Array<string> }
 export type ApiExecutionAttributes = { "recipe": ApiAttributeValue; "lot": ApiAttributeValue; "wafer": ApiAttributeValue; "slot": ApiAttributeValue }
 export type ApiWaferTiles = { "total": number; "interrupted": number; "attention": number; "clear": number; "unknown": number }
 export type ApiAnalysisUsage = { "input_tokens": number | null; "output_tokens": number | null }
+export type ApiBaselineNumber = { "baseline_id": string; "key": string; "occurrence": number; "kind": "baseline_statistic"; "field": "sample_count" | "mean" | "stddev" | "min" | "max" | "lower" | "upper"; "value": number; "unit": string | null }
+export type ApiEventNumber = { "kind": "event_parameter"; "job_id": string; "event_id": string; "parameter_index": number; "value": number; "unit": string | null }
+export type ApiExecutionNumber = { "kind": "execution_metric"; "execution_id": string; "path": Array<string | number>; "value": number; "unit": string | null }
+export type ApiIncidentNumber = { "kind": "incident_metric"; "path": Array<string | number>; "value": number; "unit": string | null }
+export type ApiStatisticRef = { "baseline_id": string; "key": string; "occurrence": number }
+export type ApiExecutionState = { "execution_id": string; "field": "pairing_status" | "end_status" | "duration_method"; "value": string | null }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }

@@ -25,7 +25,7 @@ def analysis(unit, key, *, incident='i1', job='j1', purpose='selection', status=
              validation=None, requested='2026-10-28T00:00:00Z'):
     unit.execute('''INSERT INTO ai_analysis(job_id,analysis_id,incident_id,purpose,status,input_json,response_json,validation_json,requested_at,finished_at)
         VALUES (?,?,?,?,?,'{}',?,?,?,?)''', (job, key, incident, purpose, status,
-        encode_json({'classification': classification}), encode_json({'schema': 'passed', 'citations': 'passed'} if validation is None else validation),
+        encode_json({'classification': classification}), encode_json({'schema': 'passed', 'citations': 'passed', 'numbers': 'passed', 'claims': 'passed', 'evidence_version': 'evidence-v1'} if validation is None else validation),
         requested, None if status in ('queued', 'running') else '2026-10-28T00:01:00Z'))
 
 

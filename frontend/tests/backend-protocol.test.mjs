@@ -48,6 +48,28 @@ test('shared contract request examples survive bridge validation, without changi
   }
 })
 
+test('analysis transport accepts typed provenance and requires current completion validation', () => {
+  const examples=JSON.parse(readFileSync(new URL('../../docs/api/EXAMPLES.json',import.meta.url),'utf8'))
+  const sample=examples.valid.find(item=>item.name==='AI 수치 근거: 파라미터 값과 단위 선언').body
+  const schema={$ref:'#/components/schemas/Analysis'}
+  assert.equal(validate(schema,sample),true)
+  const legacy=structuredClone(sample);delete legacy.validation.numbers
+  assert.equal(validate(schema,legacy),false)
+  const forged=structuredClone(sample);forged.response.observed_facts[0].measurements[0].value=true
+  assert.equal(validate(schema,forged),false)
+  const claimSchema={$ref:'#/components/schemas/CitedText'}
+  const statistics={text:'정상 평균10 ms',evidence_refs:[],
+    statistic_refs:[{baseline_id:'baseline-demo-1',key:'process:duration',occurrence:1}],
+    measurements:[{kind:'baseline_statistic',baseline_id:'baseline-demo-1',key:'process:duration',occurrence:1,field:'mean',value:10,unit:'ms'}]}
+  assert.equal(validate(claimSchema,statistics),true)
+  assert.equal(validate(claimSchema,{...statistics,statistic_refs:[]}),false)
+  const state={execution_id:'execution-demo-1',field:'end_status',value:'ABORTED'}
+  const raw=structuredClone(sample.response.observed_facts[0]);raw.states=[state]
+  assert.equal(validate(claimSchema,raw),true)
+  raw.states[0].field='invented_status'
+  assert.equal(validate(claimSchema,raw),false)
+})
+
 test('IPC exposes fixed operation handlers and rejects foreign windows/subframes/extra arguments', async () => {
   const handlers=new Map();const calls=[]
   registerBackendIpc({handle:(name,fn)=>handlers.set(name,fn)},

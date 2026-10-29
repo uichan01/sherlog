@@ -1,48 +1,34 @@
-"""AI-owned async adapter port. No production model, tokenizer or fake default.
+"""AI-owned async adapter port; no default production model or tokenizer.
 
--85 supplies full evidence packaging, exact prompt counting and validation here.
-The current port accepts only this incident's stored raw events, without baseline
-or arbitrary cross-job retrieval. Adapters must honor cancellation and timeouts.
+Evidence providers select this incident and its applied baseline's included samples.
+Adapters must honor the exact prompt, semantic review, cancellation and timeouts.
 """
 from typing import Literal, Protocol
 
 from pydantic import Field
 
-from api.analysis_models import AnalysisResponse, Purpose
-from api.incident_models import CandidateType, Evidence
-from api.job_models import NonEmpty
+from api.analysis_models import AnalysisResponse
 from api.models import ApiModel
+from api.evidence_models import AnalysisContext, AnalysisPlan, ClaimAssessment
 
 CONTEXT_TOKENS = 30_000
-OUTPUT_TOKENS = 8_000
-
-
-class AnalysisContext(ApiModel):
-    job_id: NonEmpty
-    incident_id: NonEmpty
-    execution_id: NonEmpty | None
-    purpose: Purpose
-    candidate_type: CandidateType
-    metrics: dict = Field(repr=False)
-    evidence: list[Evidence] = Field(min_length=1, repr=False)
-
-
-class AnalysisPlan(ApiModel):
-    model: str = Field(min_length=1, max_length=200)
-    prompt_version: str = Field(min_length=1, max_length=200)
-    input_tokens: int = Field(ge=0)
+OUTPUT_TOKENS = 1_200
 
 
 class AnalysisValidation(ApiModel):
     schema_result: Literal['passed', 'failed'] = Field(alias='schema')
     citations: Literal['passed', 'failed']
+    numbers: Literal['passed', 'failed']
+    claims: Literal['passed', 'failed']
+    reviews: list[ClaimAssessment] = Field(max_length=201)
+    review_version: str = Field(min_length=1, max_length=200)
 
 
 class AnalysisProvider(Protocol):
     async def prepare(self, context: AnalysisContext, *, max_output_tokens: int) -> AnalysisPlan:
         """Count the exact complete prompt used by generate, including templates.
 
-        Do not return credentials or raw prompts. A guessed token count is invalid.
+        Return the private exact prompt plan, never credentials. Guessed counts are invalid.
         """
         ...
 

@@ -8,6 +8,8 @@ import time
 import pytest
 
 from api.analysis_models import AnalysisCreate
+from api.evidence_packet import prepare_evidence
+from api.evidence_validation import targets
 from storage import encode_json
 from test_profiles_api import running, error
 from test_executions_api import seed, run, valid
@@ -26,7 +28,7 @@ class Provider:
         self.preparing = threading.Event()
         self.failure = None
         self.change = None
-        self.report = dict(schema='passed', citations='passed')
+        self.report = dict(schema='passed', citations='passed', numbers='passed', claims='passed', review_version='synthetic-review-v1')
         self.ignore_cancel = False
 
     async def prepare(self, context, **kwargs):
@@ -36,7 +38,12 @@ class Provider:
             await self.prepare_gate.wait()
         if self.failure == 'prepare':
             raise RuntimeError('PRIVATE_KEY must never escape')
-        return dict(self.plan)
+        async def count_tokens(prompt):
+            return self.plan['input_tokens']  # Explicit test tokenizer, never real usage.
+        return await prepare_evidence(context, model=self.plan['model'], prompt_version=self.plan['prompt_version'],
+            tokenizer_version='synthetic-tokenizer', system_prompt='Synthetic test configuration.',
+            review_version='synthetic-review-v1',
+            max_output_tokens=kwargs['max_output_tokens'], count_tokens=count_tokens)
 
     async def generate(self, context, plan, **kwargs):
         self.calls.append(('generate', context, plan, kwargs))
@@ -68,7 +75,7 @@ class Provider:
         self.validating.set()
         if self.validate_gate is not None:
             await self.validate_gate.wait()
-        return dict(self.report)
+        return dict(self.report, reviews=[dict(section=v['section'], index=v['index'], verdict='supported', physical_cause_assertion=False) for v in targets(response)])
 
 
 @pytest.fixture
@@ -147,7 +154,7 @@ def test_accept_poll_cited_success_usage_and_immutable_code_results(prepared, pu
     assert not {'response', 'validation', 'model', 'input_json'} & history.keys()
     with runtime.database.reader() as u:
         saved = json.loads(u.scalar('SELECT input_json FROM ai_analysis'))
-        assert saved['input_tokens'] == 17 and saved['max_output_tokens'] == 8000
+        assert saved['input_tokens'] == 17 and saved['max_output_tokens'] == 1200
         assert saved['context']['evidence'][0]['record']['event']['source_file'] == '20261006/sequence.log'
         assert u.scalar("SELECT status FROM analysis_job WHERE job_id='j1'") == 'completed'
 
@@ -209,7 +216,7 @@ def test_prepare_and_execution_timeouts(prepared,prepare):
         assert 'AI_TIMEOUT' in value['error_message'] and value['response'] is None
 
 
-@pytest.mark.parametrize('tokens,expected', [(22000,202),(22001,413),(True,503),(-1,503)])
+@pytest.mark.parametrize('tokens,expected', [(28800,202),(28801,413),(True,503),(-1,503)])
 def test_exact_complete_prompt_budget_and_no_guessed_usage(prepared,tokens,expected):
     client,runtime,_=prepared;runtime.analyses.provider.plan['input_tokens']=tokens
     response=create(client)

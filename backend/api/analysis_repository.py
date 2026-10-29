@@ -14,6 +14,7 @@ from api.execution_repository import budget_exceeded
 from api.incident_repository import REQUEST_ORDER
 from api.job_repository import TERMINAL, job_row, now
 from api.models import ErrorDetail
+from api.evidence_repository import applied_baseline, execution_scope
 from storage import encode_json
 
 ACTIVE = ('queued', 'running')
@@ -25,6 +26,7 @@ MESSAGES = {
     'PROCESS_INTERRUPTED': '앱 중단으로 AI 분석을 완료하지 못했습니다.',
     'APP_SHUTDOWN': '앱 종료로 AI 분석을 취소했습니다.',
     'USER_CANCELLED': '사용자 요청으로 취소했습니다.',
+    'REVALIDATION_REQUIRED': '이전 검증 방식의 응답입니다. 새 AI 분석을 요청해 다시 검증하세요.',
 }
 
 
@@ -62,6 +64,7 @@ class AnalysisRepository:
 
     def context(self, unit, job_id, incident_id, purpose, maximum):
         job = job_row(unit, job_id)
+        config = json.loads(job['config_json'])
         row = self.incident(unit, job_id, incident_id)
         if job['status'] not in TERMINAL or json.loads(job['config_json']).get('mode') != 'full':
             raise ApiError(409, 'JOB_NOT_READY', '종료된 full 분석 작업의 사건만 AI에 요청할 수 있습니다.')
@@ -73,16 +76,20 @@ class AnalysisRepository:
             WHERE v.job_id=? AND v.incident_id=?''', (job_id, incident_id))
         if not size['count']:
             raise ApiError(409, 'INCIDENT_EVIDENCE_REQUIRED', '실제 사건 근거가 있는 후보만 AI에 요청할 수 있습니다.')
-        if size['count'] > 1000 or size['lines'] > maximum or size['size'] > self.max_bytes:
+        if size['count'] > 1000 or size['size'] > self.max_bytes:
             self.too_large()
         rows = unit.fetchall('''SELECT e.*,f.source_root,f.source_file,f.log_type,j.profile_version,v.role
             FROM incident_evidence v JOIN parsed_event e ON e.job_id=v.job_id AND e.event_id=v.event_id
             JOIN log_file f ON f.job_id=e.job_id AND f.file_id=e.file_id JOIN analysis_job j ON j.job_id=e.job_id
             WHERE v.job_id=? AND v.incident_id=? ORDER BY e.event_id,v.role''', (job_id, incident_id))
         metrics = unit.scalar('SELECT metrics_json FROM incident WHERE job_id=? AND incident_id=?', (job_id, incident_id))
+        execution, process = execution_scope(unit, job_id, row['execution_id'])
+        baseline = applied_baseline(unit, job, config, process)
         try:
             context = AnalysisContext(job_id=job_id, incident_id=incident_id, execution_id=row['execution_id'],
                 purpose=purpose, candidate_type=row['candidate_type'], metrics=json.loads(metrics),
+                profile_version=job['profile_version'], rules_version=config['policy']['rules_version'],
+                max_evidence_lines=maximum, execution=execution, process=process, baseline=baseline,
                 evidence=[dict(role=r['role'], record=EventRecord(job_id=job_id, file_id=r['file_id'],
                     execution_id=r['execution_id'], event=restore_event(r))) for r in rows])
         except (ValueError, TypeError, KeyError):
@@ -107,8 +114,10 @@ class AnalysisRepository:
             raise ApiError(409, 'SOURCE_CHANGED', MESSAGES['SOURCE_CHANGED'])
         self.available(unit, context.job_id, context.incident_id, context.purpose)
         analysis_id = secrets.token_hex(16)
-        saved = dict(context=context.model_dump(mode='json'), **plan.model_dump(), max_output_tokens=8000,
+        saved = dict(context=context.model_dump(mode='json'), **plan.model_dump(mode='json'), max_output_tokens=plan.output_tokens,
                      context_signature=digest(context.model_dump()), _lifecycle={'cancel_requested': False})
+        if len(encode_json(saved).encode('utf-8')) > 4*1024*1024:
+            self.too_large()
         unit.execute("INSERT INTO ai_analysis(job_id,analysis_id,incident_id,purpose,status,input_json,requested_at) VALUES (?,?,?,?,'queued',?,?)",
             (context.job_id, analysis_id, context.incident_id, context.purpose, encode_json(saved), now()))
         return self.get_unit(unit, context.job_id, analysis_id)
@@ -119,6 +128,8 @@ class AnalysisRepository:
             json_extract(input_json,'$.model') AS model,json_extract(input_json,'$.prompt_version') AS prompt_version,
             CASE WHEN status='completed' THEN length(response_json) ELSE 0 END AS size,
             json_extract(validation_json,'$.schema') AS schema_result,json_extract(validation_json,'$.citations') AS citations,
+            json_extract(validation_json,'$.numbers') AS numbers,json_extract(validation_json,'$.claims') AS claims,
+            json_extract(validation_json,'$.evidence_version') AS evidence_version,json_extract(validation_json,'$.conflict_count') AS conflict_count,
             json_extract(validation_json,'$.checked_at') AS checked_at
             FROM ai_analysis WHERE job_id=? AND analysis_id=?''', (job_id, analysis_id))
         if row is None:
@@ -126,8 +137,12 @@ class AnalysisRepository:
         if (row.pop('size') or 0) > self.max_bytes:
             budget_exceeded()
         response = None
-        validation = {k: row.pop(field) for k, field in (('schema', 'schema_result'), ('citations', 'citations'), ('checked_at', 'checked_at'))}
+        validation = {k: row.pop(field) for k, field in (('schema', 'schema_result'), ('citations', 'citations'), ('numbers', 'numbers'),
+            ('claims', 'claims'), ('evidence_version', 'evidence_version'), ('conflict_count', 'conflict_count'), ('checked_at', 'checked_at'))}
         validation = {k: v for k, v in validation.items() if v is not None}
+        if row['status'] == 'completed' and (any(validation.get(k) != 'passed' for k in ('schema', 'citations', 'numbers', 'claims'))
+                or validation.get('evidence_version') != 'evidence-v1'):
+            row.update(status='failed', error_message='REVALIDATION_REQUIRED')
         if row['status'] == 'completed':
             response = json.loads(unit.scalar('SELECT response_json FROM ai_analysis WHERE job_id=? AND analysis_id=?', (job_id, analysis_id)))
         row['error_message'] = public_error(row['error_message'])
@@ -139,6 +154,9 @@ class AnalysisRepository:
     def history(self, unit, job_id, incident_id, maximum):
         self.incident(unit, job_id, incident_id)
         rows = unit.fetchall(f'''SELECT a.job_id,a.analysis_id,a.incident_id,a.purpose,a.status,a.error_message,a.requested_at,a.finished_at,
+            json_extract(a.validation_json,'$.schema') AS schema_result,json_extract(a.validation_json,'$.citations') AS citations,
+            json_extract(a.validation_json,'$.numbers') AS numbers,json_extract(a.validation_json,'$.claims') AS claims,
+            json_extract(a.validation_json,'$.evidence_version') AS evidence_version,
             json_extract(a.response_json,'$.usage.input_tokens') AS input_tokens,
             json_extract(a.response_json,'$.usage.output_tokens') AS output_tokens
             FROM ai_analysis a WHERE a.job_id=? AND a.incident_id=? ORDER BY {REQUEST_ORDER} LIMIT ?''',
@@ -147,6 +165,10 @@ class AnalysisRepository:
             budget_exceeded()
         result = []
         for row in rows:
+            validation = [row.pop(k) for k in ('schema_result', 'citations', 'numbers', 'claims')]
+            version = row.pop('evidence_version')
+            if row['status'] == 'completed' and (validation != ['passed']*4 or version != 'evidence-v1'):
+                row.update(status='failed', error_message='REVALIDATION_REQUIRED')
             row['error_message'] = public_error(row['error_message'])
             try:
                 usage = AnalysisUsage(input_tokens=row.pop('input_tokens'), output_tokens=row.pop('output_tokens'))
@@ -185,13 +207,15 @@ class AnalysisRepository:
             if saved.get('_lifecycle', {}).get('cancel_requested'):
                 selected, error = 'cancelled', 'USER_CANCELLED'
             elif status == 'completed':
-                current = self.context(unit, context.job_id, context.incident_id, context.purpose, 1000)
+                current = self.context(unit, context.job_id, context.incident_id, context.purpose, context.max_evidence_lines)
                 if digest(current.model_dump()) != saved['context_signature']:
                     selected, error = 'failed', 'SOURCE_CHANGED'
             report = dict(validation or {'schema': 'not_checked', 'citations': 'not_checked'})
             if error == 'SOURCE_CHANGED':
                 report['citations'] = 'failed'
             report['checked_at'] = now()
+            report['evidence_version'] = 'evidence-v1'
+            report['evidence_fingerprint'] = saved.get('fingerprint')
             unit.execute('UPDATE ai_analysis SET status=?,response_json=?,validation_json=?,error_message=?,finished_at=? WHERE job_id=? AND analysis_id=?',
                 (selected, encode_json(response.model_dump(mode='json')) if response is not None else None,
                  encode_json(report), error, now(), context.job_id, analysis_id))
