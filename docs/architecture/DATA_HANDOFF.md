@@ -95,9 +95,9 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 - **공정 Run이 End 전에 다시 찍힐 때(D02, 잠정):** PM은 웨이퍼를 한 장씩 처리한다고 본다(설계 4.1). 그래서 `attrs`의 `lot`·`pj`·`recipe`·`wafer`·`slot`이 모두 같으면 같은 공정이 한 번 더 찍힌 것(중복 신호)으로, 하나라도 다르면 다음 웨이퍼가 시작됐고 앞 공정은 End가 기록되지 않은 것으로 본다. 멘토 확인 중이다.
   - `attrs.job_time`(`LOT_PJ@` 뒤의 시각)은 더미 생성기에서 그 줄을 쓴 시각(초 단위)이다(`dummy_logs/log_gen.py` 334행). 같은 실행이 1초 뒤에 다시 찍히면 값이 달라지므로 고유 ID로 쓰지 않는다. `LOT_PJ` 부분은 실행마다 겹친다(`DUMMYLOT001_PJ2` 8번).
 - **10분 기준(D02):** 멘토 답(10-21)은 "Run이 10분 이상 열려 있으면 End 누락 후보로 본다. 열린 Run의 마지막 기록(Run·Step 시작·subfunction 줄) 뒤로 비어 있는 시간으로 재고, 공정 Run 전체 길이에는 쓰지 않는다"였다. D02는 경과시간을 "관측 끝 − Run"으로 정했다. 이대로면 End 없이 Step을 계속 기록하고 있어 마지막 기록이 방금 전인 공정도, Run부터 10분이 지나면 후보가 된다. 어느 쪽으로 할지 BE 2가 정해야 한다.
-- **웨이퍼 값(D03):** 웨이퍼를 가리키는 값이 세 가지다. 공정 Run 줄의 `DUMMYLOT002.A01`(LOT+접미사, `attrs.wafer`)과 그 뒤 숫자(0~24, `attrs.slot`), Submodule 로그의 `wafer id : Wafer20`(`attrs.wafer`)이다.
+- **웨이퍼 값(D03):** 웨이퍼를 가리키는 값이 세 가지다. 공정 Run 줄의 `DUMMYLOT002.A01`(LOT+접미사, `attrs.wafer`)과 그 뒤 숫자(0~24, `attrs.slot`), Submodule 로그의 `wafer id : Wafer20`(`attrs.wafer_id`)이다.
   - 더미 생성기(`dummy_logs/log_gen.py` 223행, 331~341행)는 셋을 서로 무관한 난수로 만든다. `wafer id`는 한 공정 안에서도 1초 사이에 여러 번 바뀐다.
-  - 기본 프로파일은 두 값을 모두 `attrs.wafer`로 뽑는다(-50). [조회 규칙](QUERY_RULES.md) 4번은 같은 키의 값이 다르면 `conflict`다. 그래서 Submodule의 `wafer id` 줄까지 공정 근거로 쓰면 D03에서 웨이퍼가 미연결이 된다. **멘토 답을 받기 전까지 공정의 웨이퍼 근거는 공정 Run 줄의 `lot`·`wafer`·`slot`만 쓴다.**
+  - 10-29 멘토 답: `A01`의 A·B는 FOUP(로드 포트), 숫자는 웨이퍼이고, 한 공정 동안 웨이퍼 ID는 바뀌지 않는다. **공정의 웨이퍼 근거는 공정 Run 줄의 `lot`·`wafer`·`slot`만 쓴다.** 기본 프로파일 v6부터 Submodule의 `wafer id` 값은 `attrs.wafer_id`로 뽑아 `attrs.wafer`와 섞이지 않는다(-143. v4~v5는 둘 다 `attrs.wafer`여서 [조회 규칙](QUERY_RULES.md) 4번의 `conflict`가 날 수 있었다).
   - POST 줄에는 LOT·웨이퍼가 없다(10-29 멘토). 생성기도 뺐다(-142). 그래서 PROC·POST는 같은 PM 안의 순서로만 묶을 수 있다. D03 ②의 LOT+웨이퍼 일치 조건을 빼고 "중간에 새 PROC 없음, 후보 PROC 하나"라는 순서 조건만 남기자는 것이 DATA 입장이다(설계 4.4).
 - **`source_module`(D05, P2):** P2 설계 참고본의 `source_module`은 DATA의 `submodule`(+`pm`)이다. 새 필드는 없다. Run·End 줄은 줄의 `[Submodule10]`에서, 모듈 이름이 없는 줄(`subfunction1 Start.`, `ERROR : …`)은 승인 프로파일의 파일 이름 규칙(`Submodule10_23.log`)에서 채운다. 둘 다 DATA 원형이다. [P2 연동 결정](../requirements/P2_INTEGRATION_DECISIONS.md) 4장의 "파일 이름으로 확정하지 않는다"는 LLM이 낸 모듈 문자열과 실험용 파일 이름 규칙에 대한 말이다.
 

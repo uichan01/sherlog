@@ -206,7 +206,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 **버전과 기본 프로파일 [결정]**
 - 버전, 상태(초안 / 검증됨 / 승인됨), 만든 방식(수동 / LLM 후보를 고침)을 기록한다. 승인된 버전은 고치지 않고, 바꿀 때는 새 버전을 만든다.
 - 정상 기준은 프로파일 버전마다 따로 만든다(10-26). 버전이 바뀌면 원문에서 값을 뽑는 형식이 바뀌어 이전 기준과 정확히 비교할 수 없다. 그래서 버전을 올리면 그 PM의 정상 기준도 다시 만들어야 한다.
-- 더미 형식의 승인된 프로파일 하나를 기본으로 둔다. 손으로 쓰든 LLM 후보를 고쳐 승인하든 상관없다. 지금 기본 프로파일은 [`backend/parsing/profiles/dummy_etch.json`](../../backend/parsing/profiles/dummy_etch.json)(`dummy-etch-v5`, 수동 작성)이다. v5에서 LOT·웨이퍼 없는 POST 시작 줄 규칙(`process_run_post`)을 더했다(4.4). v4에서 `wafer id :` 줄의 값을 고정 이름 `wafer`로 읽게 했다(6.1). v3에서 생성기(10장)의 줄도 읽도록 Submodule 파일 이름 규칙을 대문자로 시작하는 이름 전체(`PHY_GAS01`, `AGN_GSP` 등)로 넓히고 `WARNING`·`Retry SUCCESS.`·`Gas valve`·`Gas flow … (setpoint …)`·Severity 없는 CLR 규칙을 더했다. 생성기 9개 시나리오의 모든 줄을 읽고 줄별 정답과 같다(테스트로 확인). v2에서 정규식의 선택 부분으로 두 모양을 함께 받던 규칙(인자 없는 Run, 단위 없는 값, Prepare·Post 줄)을 모양마다 나눴다. 템플릿 하나가 줄 모양 하나를 나타내야 검증기(7장)의 템플릿 검사와 공개 로그 채점이 맞는다. 더미 success·error 세트의 모든 줄과 알람 형식 예시 줄을 읽고, 출력은 6장의 예시와 같다(테스트로 확인).
+- 더미 형식의 승인된 프로파일 하나를 기본으로 둔다. 손으로 쓰든 LLM 후보를 고쳐 승인하든 상관없다. 지금 기본 프로파일은 [`backend/parsing/profiles/dummy_etch.json`](../../backend/parsing/profiles/dummy_etch.json)(`dummy-etch-v6`, 수동 작성)이다. v6에서 sequence·Submodule 종류를 UTF-8 하나로만 읽고(5장 `encodings`), `wafer id :` 줄의 값을 `wafer_id`로 떼어 냈다(6.1). v5에서 LOT·웨이퍼 없는 POST 시작 줄 규칙(`process_run_post`)을 더했다(4.4). v4에서 `wafer id :` 줄의 값을 고정 이름 `wafer`로 읽게 했다(6.1). v3에서 생성기(10장)의 줄도 읽도록 Submodule 파일 이름 규칙을 대문자로 시작하는 이름 전체(`PHY_GAS01`, `AGN_GSP` 등)로 넓히고 `WARNING`·`Retry SUCCESS.`·`Gas valve`·`Gas flow … (setpoint …)`·Severity 없는 CLR 규칙을 더했다. 생성기 9개 시나리오의 모든 줄을 읽고 줄별 정답과 같다(테스트로 확인). v2에서 정규식의 선택 부분으로 두 모양을 함께 받던 규칙(인자 없는 Run, 단위 없는 값, Prepare·Post 줄)을 모양마다 나눴다. 템플릿 하나가 줄 모양 하나를 나타내야 검증기(7장)의 템플릿 검사와 공개 로그 채점이 맞는다. 더미 success·error 세트의 모든 줄과 알람 형식 예시 줄을 읽고, 출력은 6장의 예시와 같다(테스트로 확인).
   - 같은 End 줄이라도 상태에 따라 레벨이 다르다(SUCCESS는 INFO, ABORTED는 ERROR). 그래서 ABORTED 규칙을 먼저 두고 일반 규칙을 뒤에 둔다.
 - 채점용 수동 프로파일은 따로 두지 않는다. 그것으로는 더미와 같은 형식만 채점할 수 있기 때문이다. LLM 프로파일의 정확도는 10장의 정답 데이터로 잰다.
 
@@ -229,7 +229,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 |---|---|---|
 | `file_patterns` | 파일 이름 정규식 목록. `hour`·`date` 그룹으로 시각·날짜를 뽑는다 | `^Submodule\d+_(?P<hour>\d{2})\.log$` |
 | `process_file_patterns` | 공정 줄이 있는 파일. ② 실행 색인은 이 파일만 읽는다 | `^FUNC_FNC_(?:PROC\|POST)_(?P<hour>\d{2})\.log$` |
-| `encodings` | 앞에서부터 시도할 인코딩 | `["utf-8", "cp949"]`(기본값) |
+| `encodings` | 앞에서부터 시도할 인코딩 | `["utf-8", "cp949"]`(기본값). 기본 프로파일의 sequence·Submodule은 `["utf-8"]`. 실제 로그가 UTF-8이고(10-29) CP949로 다시 읽으면 깨진 줄이 `decode_error` 없이 통과한다 |
 | `header` | 줄 머리 정규식 하나(`regex`)와 시각 형식(`ts_format`, `strptime` 형식). `ts` 그룹이 있으면 시각 형식이 꼭 있어야 한다 | `[YYYY/MM/DD HH:mm:ss.SSS][Module1] (소스 위치) ` |
 | `rules` | 메시지 규칙 목록. 위에서부터 처음 맞는 규칙 하나를 쓴다. 규칙마다 `id`(겹칠 수 없음), `regex`, `template`(변수 자리는 `<*>`), `event_type`, `level`(없으면 `level_default`), `param_name`(그룹이 없을 때 쓰는 파라미터 이름) | `Runtime is <*>(<*>)` |
 | `level_group`, `level_map` | 로그에 레벨 글자가 있으면 그 글자를 잡는 그룹 이름과, 글자 → 레벨 표 | 더미에는 없음. 소스 위치 칸의 글자가 모두 `I`다 |
@@ -298,12 +298,12 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 |---|---|---|
 | `lot`, `pj` | LOT ID, PJ ID | 공정 시작 |
 | `recipe` | 레시피 이름 | 공정 시작, `recipe :` |
-| `wafer`, `slot` | 웨이퍼 ID, 슬롯 번호 | 공정 시작(`wafer`는 `wafer id :`에도) |
+| `wafer`, `slot` | 웨이퍼 ID, 슬롯 번호 | 공정 시작 |
 | `step_no`, `step_name` | 로그에 찍힌 Step 번호와 이름 | Step 시작, 공정 오류 |
 | `subfunction` | Subfunction 이름 | Subfunction 시작·끝 |
 | `alarm_id` | 알람 ID. 앞자리 0을 지키도록 문자열로 둔다 | 알람 |
 
-BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer id :`는 `info` 줄이라 그 이벤트에만 남는다.
+BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer id :`는 `info` 줄이라 그 이벤트에만 남는다. 한 공정 동안 웨이퍼 ID는 바뀌지 않으므로(10-29 멘토) 공정의 웨이퍼는 공정 시작 줄의 `wafer` 하나로 특정한다. Submodule의 `wafer id :` 값은 뜻이 다를 수 있어 고정 이름이 아닌 `wafer_id`로 뽑는다(-143).
 
 **[제안] 줄마다 독립적으로 파싱한다.** 다른 줄이나 다른 파일을 봐야 정해지는 값은 DATA가 채우지 않는다. 그래야 9장의 파일 단위 병렬 처리와 4.1의 파일 단위 증분 읽기가 그대로 성립한다. 프로젝트 상세 명세의 BE(강현지) 산출물에 이미 들어 있는 두 가지가 여기에 해당한다.
 - **sequence와 원본 기록의 중복 연결(`EventLink`):**
@@ -469,7 +469,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
 | 수백만 줄을 정규식으로 읽기 | Python `re`, 파일 단위 `multiprocessing` | Rust·Go로 파서 작성 | BE가 Python이라 앱에 넣은 같은 Python으로 함께 돈다. 하루치(176MB, 206만 줄)를 작업자 4개로 26초에 읽는다(아래 측정 결과) |
 | LLM이 만든 정규식을 안전하게 실행 | 작업자 시간 제한, 검증기의 규칙별 시간 측정 | `google-re2`(BSD) | 의존성이 늘지 않는다. RE2는 역참조·전후방 탐색을 못 쓰지만 폭주가 원천적으로 없다. LLM 규칙이 자주 폭주하면 바꿀 후보다 |
 | 프로파일 틀 검사, LLM용 JSON Schema | pydantic v2(MIT) | `dataclasses` + `jsonschema` | 모델 하나로 검사와 Schema를 함께 처리한다. BE의 FastAPI와 같은 모델을 공유한다 |
-| 글자 인코딩 | 표준 디코딩, 실패하면 CP949 | charset-normalizer | 더미 로그는 ASCII뿐이라 충분하다 |
+| 글자 인코딩 | 표준 디코딩(프로파일의 `encodings` 순서) | charset-normalizer | 실제 로그는 UTF-8이고(10-29) 더미는 ASCII뿐이라 충분하다 |
 | 줄 모양 만들기(샘플 고르기, 에러 사전) | 숫자·ID 가리기(표준 라이브러리) | Drain3(MIT) | 더미는 가리기만으로 약 50개 모양으로 묶인다. 실제 로그가 지저분하면 Drain3가 후보다 |
 | 테스트 | pytest(MIT) | unittest | 사실상 표준 |
 
@@ -483,7 +483,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
   - 모든 파일에 대해 결과가 정확히 하나씩 나온다. 다 받기 전에 그만두려면 `close()`를 부르고, 그러면 돌던 작업자도 끝난다.
 - **읽기와 글자 변환:**
   - 파일을 바이너리로 읽어 줄 단위로 나누고, 줄마다 바이트 위치를 기록한다.
-  - UTF-8을 먼저 시도하고 안 되면 CP949로 한다. 그래도 안 되는 글자는 대체 문자로 바꾸고 표시를 남긴다.
+  - 프로파일의 `encodings`를 앞에서부터 시도한다(기본값은 UTF-8 다음 CP949, SEMES 기본 프로파일은 UTF-8만). 그래도 안 되는 글자는 대체 문자로 바꾸고 `decode_error`를 남긴다.
 - **안 쓰는 것:** pandas·polars는 쓰지 않는다. 줄 파싱에는 필요 없고, 수치 집계는 BE 몫이다.
 - **진입점 주의(BE 이어진에게 전달):** Windows에서는 작업자가 진입점 모듈을 다시 불러온다. 진입점은 `if __name__ == "__main__":` 아래에서 실행한다. 설치본은 묶은 실행 파일(frozen)이 아니고 앱에 넣은 Python(`sys.executable`)으로 작업자를 띄우므로 `freeze_support()`는 할 일이 없다. 동봉 Python에서 BE API가 DATA 작업자를 띄워 프로파일을 검증·승인하는 것은 -88이 확인했다([Windows 패키징](../WINDOWS_PACKAGING.md) 검증 결과). 동봉 Python의 `._pth`는 스크립트 폴더를 `sys.path`에 넣지 않으므로, DATA 모듈끼리는 지금처럼 `parsing.` 패키지 이름으로만 부른다(이름만 쓴 import는 설치본에서 깨진다. -99에서 BE 작업자 3개가 그랬다).
 
@@ -660,6 +660,7 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다.
 | 10-27 | `broad_slot`은 문장 모양 대신 형태를 비교한다. 길이가 같고 한 자리만 다른 값은 같은 형태다(7장, -108) | 시험 데이터 측정(-107)에서 OpenSSH `invalid user admin`이 사용자 이름 때문에 47모양이 돼 놓쳤다. 글자로만 된 값이 바뀌면 모양이 늘어나는 한계(-95 shortcut)를 같은 규칙으로 없앤다. 설계 데이터 28건·안 쓴 시스템 6건이 모두 실제로 템플릿을 묶은 규칙이다 |
 | 10-29 | 설치본의 Python은 팀 결정(embeddable Python 3.14.10 동봉, -88)을 따른다. DATA 문서의 PyInstaller·`freeze_support()` 안내를 지웠다(3장, 9장, 12장, -120) | 낡은 안내가 남으면 처음 읽는 사람이 필요 없는 단계를 구현한다 |
 | 10-29 | POST 시작 줄에는 LOT·웨이퍼가 없다. 생성기 POST 줄에서 LOT·웨이퍼·슬롯을 빼고, 기본 프로파일 v5에 LOT·웨이퍼 없는 공정 시작 규칙을 더했다. PROC·POST는 같은 PM 안의 순서로 묶자는 DATA 입장을 남겼다(4.4, -142) | 4차 멘토링 답. 그대로 두면 POST 줄이 일반 함수로 읽혀 공정이 빠지고, D03 ②로는 POST가 모두 미연결이 된다 |
+| 10-29 | 기본 프로파일 v6은 sequence·Submodule을 UTF-8 하나로만 읽고, `wafer id :` 값을 `wafer_id`로 떼어 낸다(5장, 6.1, -143) | 4차 멘토링 답: 실제 로그는 UTF-8이고 한 공정 동안 웨이퍼 ID는 바뀌지 않는다. CP949로 다시 읽으면 깨진 줄이 경고 없이 통과하고, 두 웨이퍼 값이 한 이름에 섞이면 BE가 conflict로 본다 |
 
 ## 15. 작업 계획
 
