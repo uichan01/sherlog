@@ -41,8 +41,8 @@ BACKGROUND_FUNCTIONS = 300
 MIN_BACKGROUND_PROCESSES = 10
 MIN_LOG_LINES = 6500
 # Synthetic assumption: FUNC_FNC_POST (ISD, no wafer) runs its own recipe after
-# every PROC that ends SUCCESS, with the same line structure. Not confirmed
-# against real POST logs yet.
+# every PROC that ends SUCCESS, with the same line structure minus LOT·wafer·slot
+# (mentor, 10-29). Not confirmed against real POST logs yet.
 POST_SUBMODULE = "FUNC_FNC_POST"
 PROCESS_SUBMODULES = (legacy.PROC_SUBMODULE, POST_SUBMODULE)
 POST_RECIPES = ["TEST_ISD_01", "TEST_ISD_02"]
@@ -262,15 +262,18 @@ class RunBuilder:
                                 "open_subfunction_start_event_id": sub_run, "cause_is_hypothesis": True}
         return dt, "INTERRUPTED"
 
-    def build_process(self, start: datetime, primary: bool, name: str = legacy.PROC_SUBMODULE, lot: str | None = None):
+    def build_process(self, start: datetime, primary: bool, name: str = legacy.PROC_SUBMODULE):
         """One PROC run, followed by a POST run when it ends SUCCESS. POST runs are never primary."""
         dt = start
-        lot = lot or self.rng.choice(legacy.DUMMY_LOT_IDS)
         if name == legacy.PROC_SUBMODULE:
             recipe, steps = self.recipe, self.steps
-        else:
+            lot = self.rng.choice(legacy.DUMMY_LOT_IDS)
+            tail = f" {lot}.A01 {lot} 0"
+            job = f"{lot}_PJ1"
+        else:  # POST has no wafer, so no LOT·wafer·slot (mentor, 10-29). Real job ID shape unknown.
             recipe, steps = self.post_recipe, RECIPE_STEPS[self.post_recipe]
-        path = f"[(@RMS@)]{lot}_PJ1@{dt:%y%m%d%H%M%S}/Module1/RUN/Process/Module1/Process/TEST/{recipe}.rcp {lot}.A01 {lot} 0"
+            tail, job = "", "PJ1"
+        path = f"[(@RMS@)]{job}@{dt:%y%m%d%H%M%S}/Module1/RUN/Process/Module1/Process/TEST/{recipe}.rcp{tail}"
         process_start_id = self.process(dt, f"[{name}] ===> Run PROCESS  {path} mode.", name, event_type="process_run")
         if primary:
             self.target_process_start_event_id = process_start_id
@@ -376,7 +379,7 @@ class RunBuilder:
             dt += timedelta(seconds=1)
             self.process(dt, f"===> [{name}] Run SUCCESS.", name, event_type="process_result", status="SUCCESS")
             if name == legacy.PROC_SUBMODULE:
-                dt = self.build_process(dt + timedelta(seconds=2), primary=False, name=POST_SUBMODULE, lot=lot)
+                dt = self.build_process(dt + timedelta(seconds=2), primary=False, name=POST_SUBMODULE)
         return dt
 
     def build(self):

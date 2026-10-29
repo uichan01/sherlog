@@ -1,5 +1,5 @@
 {
-  "profile_version": "dummy-etch-v4",
+  "profile_version": "dummy-etch-v5",
   "max_lines": 200,
   "can_proceed": true,
   "log_types": [
@@ -25,6 +25,19 @@
       "rules": [
         {
           "rule_id": "process_run",
+          "event_type": "process_run",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "shadowed_by": {},
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_run_post",
           "event_type": "process_run",
           "hits": 0,
           "passed": 0,
@@ -249,6 +262,19 @@
           "event_type": "process_run",
           "hits": 4,
           "passed": 4,
+          "problems": {},
+          "near_miss": 0,
+          "shadowed_by": {},
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_run_post",
+          "event_type": "process_run",
+          "hits": 0,
+          "passed": 0,
           "problems": {},
           "near_miss": 0,
           "shadowed_by": {},

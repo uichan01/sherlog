@@ -35,7 +35,7 @@ def parse_module_file(path, dataset):
 
 
 def test_profile_is_the_approved_first_version():
-    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v4", "approved")
+    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v5", "approved")
     assert [t.log_type for t in PROFILE.log_types] == ["sequence", "submodule", "alarm"]
 
 

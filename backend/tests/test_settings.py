@@ -58,7 +58,7 @@ def error(response, status, code):
 def seed_references(database):
     def save(unit):
         for name, status in [('approved', 'approved'), ('other', 'approved'), ('draft', 'draft')]:
-            profile = {**PROFILE, 'name': name, 'status': status}
+            profile = {**PROFILE, 'name': name, 'status': status, 'version': 4}  # 키의 -v4와 맞춘다
             unit.execute('INSERT INTO parsing_profile(profile_version,profile_json) VALUES (?,?)',
                          (name + '-v4', json.dumps(profile)))
         for key, profile, pm, version in [('b1', 'approved-v4', 'Module1', 1), ('b2', 'approved-v4', 'Module2', 1), ('b3', 'other-v4', 'Module1', 2)]:
