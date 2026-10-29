@@ -1,12 +1,12 @@
 # CI 파이프라인과 미리보기
 
-> 기준: 2026-10-29 · `.gitlab-ci.yml` · 기본 CI 담당 BE 강현지 (-98), Windows backend 번들 검사 BE 이어진 (-88), 대기 시간 줄이기 INFRA 강현지 (-113), slow 테스트 분리 INFRA 강현지 (-116), 기능 브랜치 파이프라인 INFRA 강현지 (-117)
+> 기준: 2026-10-29 · `.gitlab-ci.yml` · 기본 CI 담당 BE 강현지 (-98), Windows backend 번들 검사 BE 이어진 (-88), 대기 시간 줄이기 INFRA 강현지 (-113), slow 테스트 분리 INFRA 강현지 (-116), 기능 브랜치 파이프라인 INFRA 강현지 (-117), MR AI 리뷰 INFRA 강현지 (-101)
 
 기능 브랜치 push · MR · `dev` 병합마다 GitLab이 테스트·빌드를 돌리고, `dev`에 병합되면 웹 미리보기를 다시 띄운 뒤 Mattermost에 결과 카드를 보냅니다. 설정 파일은 [`.gitlab-ci.yml`](../.gitlab-ci.yml), 알림은 [`.gitlab/ci_notify.py`](../.gitlab/ci_notify.py), 미리보기는 [`deploy/preview/`](../deploy/preview/)입니다.
 
 ```text
 feat/* push  ─▶ api-contract (+ 바뀐 경로에 따라 backend · backend-slow · frontend) ─▶ 실패 시 MM 카드(@실행자)
-MR 생성·push ─▶ api-contract (+ 바뀐 경로에 따라 backend · backend-slow · frontend) ─▶ 실패 시 MM 카드(@실행자)
+MR 생성·push ─▶ api-contract (+ 바뀐 경로에 따라 backend · backend-slow · frontend · ai-review) ─▶ 실패 시 MM 카드(@실행자)
 dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · backend-slow · frontend) ─▶ preview-deploy ─▶ MM 카드(성공·실패)
 ```
 
@@ -20,7 +20,7 @@ dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · backen
 | `vX.Y.Z` 태그 | 테스트 잡 + Windows 설치파일 | 설치파일을 Package Registry `sherlog-windows`에 올림. Release 게시는 아직 없음 |
 | Build → Pipelines → Run pipeline | 테스트 잡 | 수동 재확인용. MR · Run pipeline에서는 `package-backend` ▶를 누르면 설치파일까지 |
 
-- **기능 브랜치에 push하면 파이프라인이 돕니다** (-117). 작업 중 CI는 이걸로 확인하고, **MR은 리뷰 받을 준비가 끝났을 때** 엽니다. Draft MR은 쓰지 않습니다 — MR 파이프라인마다 AI 리뷰를 돌릴 예정이라(-101) 열린 MR은 곧 리뷰 요청입니다.
+- **기능 브랜치에 push하면 파이프라인이 돕니다** (-117). 작업 중 CI는 이걸로 확인하고, **MR은 리뷰 받을 준비가 끝났을 때** 엽니다. Draft MR은 쓰지 않습니다 — MR 파이프라인마다 AI 리뷰가 돌아서(-101, 아래 2-1) 열린 MR은 곧 리뷰 요청입니다.
 - MR이 열린 브랜치에 push하면 MR 파이프라인만 생깁니다 (같은 커밋에 두 번 돌지 않게).
 - `dev`·`main`은 보호 브랜치입니다. 직접 push는 막혀 있고(Allowed to push: No one) Developer 이상이 MR로 병합합니다. MR은 **파이프라인이 성공해야 병합**됩니다 (Pipelines must succeed).
 
@@ -31,7 +31,8 @@ dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · backen
 | `backend` | test | `requirements-dev.lock` 설치 → `pytest` (`slow` 표시 테스트는 `pytest.ini`에서 제외) | `cd backend` → `pip install -r requirements-dev.lock` → `pytest` |
 | `backend-slow` | test | `backend`와 같은 설치 → `pytest -m slow` (CSV 10만 행 내보내기처럼 오래 걸리는 테스트, CI에서 약 1분) | `cd backend` → `pytest -m slow` |
 | `frontend` | test | `npm ci` → `test:model` → `build:web`(타입 검사 포함) | `cd frontend` → `npm ci` → `npm run test:model` → `npm run build:web` |
-| `api-contract` | test | API 계약·참고 조회 검사 | `python scripts/check_api_contract.py` 외 `.gitlab-ci.yml`의 명령 |
+| `api-contract` | test | API 계약·참고 조회 검사, CI 스크립트 테스트(`test_ai_review.py`) | `python scripts/check_api_contract.py` 외 `.gitlab-ci.yml`의 명령 |
+| `ai-review` | test | MR에서만, 코드가 바뀌었을 때. Claude가 리뷰해 MR 댓글 하나를 고쳐 씀. 실패해도 병합을 막지 않음 (2-1) | `python -m unittest discover -s .gitlab -p test_ai_review.py` (API 호출 없이) |
 | `windows-backend-bundle` | test | Linux Python에서 Windows ZIP/wheel 조립·해시/입력 검사·오프라인 재조립 | `python scripts/build_windows_backend.py` → `--verify` → `--offline --output .build/windows/offline-backend` |
 | `package-backend` | package | 수동 선택(안 눌러도 MR 통과 · 태그는 자동). Windows용 Python · wheel · 백엔드 번들 조립 (-88 빌더) | `python scripts/build_windows_backend.py` → `--verify` |
 | `package-windows` | package | `package-backend` 다음. `electronuserland/builder:wine`에서 NSIS 설치파일 → Package Registry `sherlog-windows/<버전>-pipeline.<번호>` | Windows에서 `cd frontend` → `npm run package:win` ([WINDOWS_PACKAGING](WINDOWS_PACKAGING.md)) |
@@ -57,6 +58,23 @@ dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · backen
 - 테스트 잡과 변경 경로에 해당하는 `windows-backend-bundle`은 병렬 실행할 수 있습니다. Python 3.14.10 · Node 24 이미지를 사용합니다. 번들 검사는 backend·Windows 설정·builder·CI 파일이 바뀌면 실행하며, Windows 실행파일을 Linux에서 실행하거나 설치파일/Release/바이너리 artifact를 게시하지 않습니다. -99의 EC2 NSIS 설치파일 PoC와 별도입니다.
 - 미리보기 배포는 `resource_group: preview`라서 동시에 병합되어도 하나씩 순서대로 진행됩니다.
 
+### 2-1. MR AI 리뷰 (`ai-review`)
+
+```text
+MR 데이터(제목·본문·diff·바뀐 파일 전체) + AGENTS.md + REVIEW.md
+  ─▶ ① 찾기: 문제 후보 (파일:줄 근거 필수, Important / Nit / 기존 문제)
+  ─▶ ② 검증: 후보마다 코드에서 다시 확인, 근거가 없으면 버림
+  ─▶ MR 댓글 하나 — 개수부터, 고칠 게 없으면 "고칠 것 없음". 다음 push에서는 같은 댓글을 고쳐 씀
+```
+
+- **언제:** MR 파이프라인에서 코드 경로(`backend/` · `frontend/` · `scripts/` · `log_generator/` · `deploy/` · `.gitlab/` · `.gitlab-ci.yml`)가 바뀌었을 때. **MR당 3번까지**, 이미 리뷰한 커밋은 다시 보지 않습니다.
+- **기준:** [`REVIEW.md`](../REVIEW.md). 무엇을 문제로 볼지 바꾸고 싶으면 이 파일을 MR로 고칩니다.
+- **읽는 법:** 🔴 Important는 머지 전에 고치거나, 틀렸으면 댓글에 답글로 이유를 남깁니다. ⚪ 기존 문제는 이 MR이 만든 것이 아닙니다. **승인은 사람이** 합니다. 사람 리뷰도 MR 댓글로 남깁니다.
+- **막지 않음:** 실패하면 잡이 주황(경고)으로 끝나고 병합은 됩니다. 실패 카드도 가지 않습니다. 잡 로그에는 오류 종류만 찍습니다(diff·응답 원문은 안 찍음).
+- **끄기:** Settings → CI/CD → Variables → `AI_REVIEW_ENABLED`를 `true` 말고 다른 값으로. MR 없이 다음 파이프라인부터 꺼집니다.
+- **조정 (선택 변수):** `AI_REVIEW_MODEL`(기본 `claude-opus-5-5`, 비용을 줄이려면 `claude-sonnet-5-5`) · `AI_REVIEW_EFFORT`(기본 `high`) · `AI_REVIEW_MAX_ROUNDS`(기본 3).
+- 비용은 Claude Console의 리뷰 전용 workspace(`sherlog-review`) Cost 화면에서 봅니다. 댓글 맨 아래에도 그 리뷰의 토큰 수가 있습니다.
+
 ## 3. 실패했을 때 보는 곳
 
 | 증상 | 확인할 곳 |
@@ -66,6 +84,7 @@ dev 병합      ─▶ api-contract (+ 바뀐 경로에 따라 backend · backen
 | `preview-deploy` 실패 | 잡 로그 끝의 `docker compose ps -a` · `logs --tail=80` 출력. 서버에 들어가지 않아도 됩니다 |
 | 카드가 안 옴 | `notify-*` 잡이 빨간지 확인 — 웹훅 전송 실패는 잡 실패로 드러납니다 |
 | 내 코드와 무관하게 실패 | `dev`에서도 같은 잡이 실패하는지 확인 후 담당자에게 공유 |
+| `ai-review` 주황 · 댓글이 안 달림 | 잡 로그 마지막 줄 `ai-review 실패: <종류>` — `AuthenticationError`는 키, `HTTPError 401/403`은 GitLab 토큰, `stop_reason=max_tokens`는 MR이 너무 큼. 병합은 막히지 않습니다 |
 
 MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 있습니다. 로그 끝 몇 줄은 넣지 않습니다. 대개 `Job failed: exit code 1` 같은 마무리 줄이라 원인을 알 수 없기 때문입니다.
 
@@ -79,9 +98,13 @@ MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 �
 | 러너 캐시 | docker 볼륨에 저장, **만료 없음**. 매주 일요일 04:30 root cron `clear-docker-cache`로 러너 볼륨 정리 | 정리 직후 첫 잡은 패키지를 새로 받아 조금 느림 |
 | 변수 `MM_WEBHOOK_URL` | Settings → CI/CD → Variables · Masked ✅ · Protected ❌ | MM 카드 전송. Protected를 켜면 MR 파이프라인에서 값이 비어 실패 알림이 안 감 |
 | 변수 `GITLAB_API_TOKEN` | 프로젝트 토큰 `ci-notify` (Reporter, `read_api`) | 카드의 실패 잡·변경 파일 조회. 없으면 이 정보만 빠지고 카드는 감 |
+| 변수 `AI_REVIEW_ENABLED` | Visible · Protected ❌ · Environment scope **All** | `true`일 때만 `ai-review` 잡이 생김. 잡을 만들지 정하는 `rules`에서 읽어서 범위를 묶으면 안 보임 |
+| 변수 `ANTHROPIC_API_KEY` | Masked and hidden · Protected ❌ · Environment scope **`ai-review`** | Claude Console workspace `sherlog-review`의 키 (spend limit 걸어 둠) |
+| 변수 `AI_REVIEW_GITLAB_TOKEN` | 프로젝트 토큰 `ai-review` (Reporter, `api`) · Masked and hidden · Protected ❌ · Environment scope **`ai-review`** | MR diff 읽기 · 리뷰 댓글 쓰기. 댓글 작성자로 `ai-review` 봇이 보임 |
 
 - 변수 값은 리포·Jira·MM에 적지 않습니다. GitLab이 잡 실행 시 넣어 줍니다.
-- `ci-notify` 토큰은 만료일이 있습니다 (Settings → Access tokens에서 확인). 만료 전 **Rotate** 후 `GITLAB_API_TOKEN` 값을 교체합니다.
+- `ci-notify` 토큰은 만료일이 있습니다 (Settings → Access tokens에서 확인). 만료 전 **Rotate** 후 `GITLAB_API_TOKEN` 값을 교체합니다. `ai-review` 토큰도 같습니다.
+- AI 리뷰 키 2개는 MR 파이프라인(feat 브랜치)에서 써야 해서 Protected를 켤 수 없습니다. 대신 **Environment scope `ai-review`** 로 `ai-review` 잡에만 넣습니다. push 권한이 있는 사람은 자기 브랜치의 CI 설정을 고쳐 값을 꺼낼 수 있으므로, 피해를 spend limit · 최소 권한 토큰으로 묶어 둡니다. 새었다고 의심되면 Console에서 키를 지우고 GitLab 토큰은 Rotate합니다.
 
 ## 5. 미리보기
 

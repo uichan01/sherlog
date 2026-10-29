@@ -87,6 +87,33 @@ api-contract:                           # 조건 없이 항상 — 파이프라�
     - python scripts/domain_review_reference.py
     - python -m unittest discover -s scripts -p test_domain_review.py
     - python -m unittest discover -s scripts -p test_windows_backend.py
+    - python -m unittest discover -s .gitlab -p test_ai_review.py
+
+# MR AI 리뷰 (S15P31B107-101): 찾기 1번 + 검증 1번 → MR 댓글 하나를 고쳐 씀. 형식 · 기준은 .gitlab/ai_review.py · REVIEW.md
+# 막지 않음(allow_failure). 끄기: CI 변수 AI_REVIEW_ENABLED를 true 말고 다른 값으로 — MR 없이 바로 꺼진다
+# 키 변수 2개는 Environment scope `ai-review` → 이 잡에만 들어간다 (다른 잡 · 의존성 설치 스크립트는 못 읽음)
+ai-review:
+  stage: test
+  image: python:3.14.10-slim
+  allow_failure: true
+  environment: { name: ai-review, action: prepare }   # 배포가 아니라 변수 범위용
+  rules:
+    - if: $AI_REVIEW_ENABLED != "true"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:                          # 문서만 바뀐 MR은 건너뜀
+        - .gitlab-ci.yml
+        - .gitlab/**/*
+        - backend/**/*
+        - frontend/**/*
+        - scripts/**/*
+        - log_generator/**/*
+        - deploy/**/*
+  variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip" }
+  cache: { key: pip, paths: [.pip] }
+  script:
+    - pip install anthropic==2.3.0
+    - python .gitlab/ai_review.py
 
 windows-backend-bundle:
   stage: test
