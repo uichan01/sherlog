@@ -3,6 +3,8 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { request, type ClientRequest } from 'node:http'
 import type { BackendResult, ConnectionStatus } from '../shared/backend.ts'
 import { prepareOperation, validResponse } from './backend-protocol.ts'
+import { saveTimelineCsv } from './timeline-export.ts'
+import type { TimelineExportResult } from '../shared/timeline-export.ts'
 
 type Options = { command: string; args: string[]; cwd: string; resultDirectory: string; startupMs?: number; shutdownMs?: number }
 type Run = { child: ChildProcessWithoutNullStreams; token: string; port: number | null; stopping: boolean;
@@ -142,6 +144,12 @@ export class BackendController {
     return this.transport(this.run, operationId, input)
   }
 
+  async exportTimeline(input:unknown,destination:string,signal:AbortSignal):Promise<TimelineExportResult>{
+    const run=this.run
+    if(this.status.state!=='ready'||!run?.port||run.stopping||run.closed)return {status:'error',code:'BACKEND_NOT_READY'}
+    return saveTimelineCsv({port:run.port,token:run.token,input,destination,signal,requests:run.requests})
+  }
+
   private transport(run: Run, operationId: string, input: unknown): Promise<BackendResult<unknown>> {
     let prepared: ReturnType<typeof prepareOperation>
     try { prepared = prepareOperation(operationId, input) } catch { return Promise.resolve(localError('VALIDATION_ERROR', 422)) }
@@ -181,7 +189,7 @@ export class BackendController {
       run.requests.add(req)
       req.on('error', () => finish(localError('BACKEND_REQUEST_FAILED')))
       timer = setTimeout(() => { req.destroy(); finish(localError('BACKEND_REQUEST_TIMEOUT')) },
-        operationId === 'proposeProfile' ? 130_000 : operationId === 'validateProfile' ? 70_000 : 10_000)
+        operationId === 'proposeProfile' || operationId === 'createAnalysis' ? 130_000 : operationId === 'validateProfile' ? 70_000 : 10_000)
       req.end(prepared.body)
     })
   }

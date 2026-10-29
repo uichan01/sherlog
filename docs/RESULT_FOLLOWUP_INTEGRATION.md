@@ -1,0 +1,63 @@
+# 실제 결과 후속 연결
+
+2026-10-29 · [S15P31B107-118](https://ssafy.atlassian.net/browse/S15P31B107-118) · `feat/S15P31B107-118-result-followup-integration` · dev `39f7721`에서 시작. BE 계산·DB 스키마·HTTP 계약·전역 토큰·담당 구분은 변경하지 않았다. 검증 결과와 미확인 항목을 구분해 dev 대상 MR로 검토한다.
+
+## Jira와 작업 경계
+
+사용자가 새 FE Task 생성을 승인했다. 중복 검색 후 생성 도구 오류로 웹에서 등록했다. 담당/보고자 하수연, Epic -63, FE, 활성 4주차, 5포인트(초안), 2026-11-02, 진행 중이다. 공통 설명 템플릿과 우선순위 Medium을 반영하고 선행 -75/-78/-79를 Blocks로 연결해 재조회했다. 선행 세 건은 완료다. 실제 -84 실행기와 AI 제공자의 부재를 FE 구현 완료와 구분한다. 자동화 전체 재검증이나 다른 담당자의 업무 변경은 하지 않았다.
+
+## 연결 동작
+
+홈 → 실제 작업 상태 열기 → 종료 작업의 실제 저장 결과 보기 → **실제 이상 분석 열기** 또는 좌측 **이상 분석**.
+
+1. `listIncidents/getIncident`: 실행 ID·코드 후보·검증된 AI 분류 필터, 100개 커서 페이지, coverage, 역할별 저장 근거·수치·읽기 전용 사용자 판단. 분류 출처와 최근 AI 요청을 구분하고 빈 결과를 정상으로 확정하지 않는다. 근거는 기존 이벤트/원문으로, 실행 ID는 상세로 연결한다.
+2. `getTimelineOverview`: 공정 타임라인과 같은 적용 필터, 서버 bin, 시각 미상·관측 품질·잠정 상태. 막대를 누르면 반열린 기간으로 좁히며 필터 초기화로 복원한다. 페이지 이동마다 다시 집계하지 않고 늦은 응답을 무시한다.
+3. `createAnalysis/listAnalyses/getAnalysis/cancelAnalysis`: 사건·목적별 명시적 동의, 접수/완료 구분, 수동 상태 조회·커서 이력·취소. 자동 호출/설정 변경 없음. AI_DISABLED/AI_UNAVAILABLE/중복/예산/실패 안내. 완료·검증 응답만 AI 추정으로 표시하고 문장·선별 근거·인용을 이벤트/원문으로 연결한다. 최근 실패로 기존 분류를 지우지 않는다. 취소/완료 경합은 서버 최종 상태를 따른다.
+4. 기존 타임라인 `Accept: text/csv`: 같은 적용 필터 전체를 저장한다. cursor/limit/anchor를 보내지 않는다. Windows 저장창으로 main에서만 목적지를 정하며 브라우저 목업을 실제 저장으로 표시하지 않는다.
+
+사건 목록은 영역 내 스크롤, 상세는 옆에 놓고 좁은 화면에서 세로 배치한다. 공통 셸·컴포넌트·토큰·라이트/다크를 재사용한다. 새 Figma 재설계나 패널 그림자 추가는 없다.
+
+## CSV IPC와 파일 처리
+
+`window.sherlog.exportTimeline(input)`과 `cancelTimelineExport()`를 추가했다. main은 `trustedFrame`으로 같은 창의 main frame·정확한 renderer URL을 확인하며 기존 `getTimelineOverview` 입력 계약으로 검증한다.
+
+```typescript
+const result = await window.sherlog.exportTimeline({
+  path: { job_id: 'stored-job' },
+  query: { execution_id: 'process-id', level: 'ERROR' }
+})
+// {status:'saved', path:<선택한 경로>, bytes:<실제 바이트>}
+// 또는 {status:'cancelled'} / {status:'error', code:<안전한 코드>}
+```
+
+renderer에 URL·세션·헤더·파일 목적지를 받지 않는다. main 소유 loopback 포트/세션·고정 타임라인 경로만 사용한다. 동시 한 개이며 선택창 취소는 HTTP·파일 쓰기를 시작하지 않는다. 전송 취소·화면 이탈·앱 종료는 소유 요청만 중단한다. 필터 변경 후에도 시작 시 복사한 조건으로 저장한다.
+
+CSV content type·UTF-8 BOM·고정 헤더를 확인하고 전체를 메모리에 모으지 않는다. 목적지 옆 무작위 `wx` 임시 파일에 쓰고 정상 전송 후 rename한다. 실패/중단은 임시 파일을 정리하고 성공 전에는 기존 목적지를 덮어쓰지 않는다. 서버 10만 행 제한과 별도로 데스크톱 256MiB·125초 제한을 안내한다. 수식 방지는 기존 BE 계약을 재사용한다. renderer Node 차단·sandbox·contextIsolation은 유지한다. AI 생성은 제공자 준비 예산에 맞춰 main HTTP 제한을 130초로 조정했다.
+
+## 검증
+
+```powershell
+cd frontend
+npm run build
+npm run build:web
+npm run test:model
+npm run test:export
+npm run test:results:followup
+npm run test:results:api
+npm run test:results
+npm run test:bridge:unit
+```
+
+타입/31개 API 계약·Electron/웹 빌드, 모델 170개와 선택 필터 해제 추가 회귀 1개, CSV·IPC 8개, 브리지 14개가 통과했다. 기존 Vite 설정 전환·청크 크기 경고는 남는다. CSV 검사는 실제 HTTP·파일로 정상 전송, JSON 오류, 단절, 잘못된 헤더/종류, 바이트 제한, 취소, 기존 파일 보존·임시 파일 정리, 호출자·추가 인자·중복을 검증한다. AI 진행 중 취소와 늦은 응답은 합성 모델 응답으로 검사했다.
+
+`test:results:followup`은 격리 Python·userData·SQLite에 합성 사건 102개와 과거 완료/최근 실패 AI를 저장한 뒤 실제 renderer→preload→main→현재 backend로 검사했다. 사건 100/2 페이지·필터, 분류 출처/최근 실패 구분, 근거·인용→이벤트/원문, 실제 AI_DISABLED/AI_UNAVAILABLE, 미니맵의 ERROR/기간/초기화 조건, CSV 취소·실제 파일 전송을 통과했다. 네이티브 저장창의 **응답은 모의**이고 HTTP/파일 저장은 실제다. 라이트/다크와 1440/1280/1000px 가로 넘침도 확인했다.
+
+결과는 Git 제외 `frontend/test-results/result-followup-api-smoke.json`, `followup-incidents-light.png`, `followup-incidents-dark.png`, `followup-timeline.png`다. 합성 저장 AI는 실제 제공자 품질·HW 원인의 증명이 아니다. 실제 분석 실행·AI 실호출/진행 중 취소 UI·Windows 저장창 직접 조작·설치 EXE/목표 PC·SMB 장애는 미검증이다.
+
+기존 `test:results:api`의 실제 결과/원문 회귀와 `test:results`의 브라우저·명시적 Electron 목업 결과/비교/히트맵 회귀도 통과했다.
+
+## 업로드 전 최신 dev 반영
+
+2026-10-29 `origin/dev`의 `2e56e5b`를 기능 브랜치에 병합했다. 새 CitedText 스키마는 객체 속성과 anyOf 제약을 함께 사용하므로 타입 생성기가 속성을 누락하던 부분을 수정하고 타입을 재생성했다. AI 완료 응답은 schema·citations 외에 numbers·claims 통과와 evidence-v1도 요구하며 이전 검증 응답은 숨긴다. 합성 저장 응답 역시 새 검증 형식으로 갱신했고 실제 AI 제공자의 검증 결과로 표시하지 않는다.
+
+반영 후 타입/31개 API 계약·Electron/웹 빌드, CSV/IPC 8개, 브리지 15개, 후속 모델 10개와 실제 후속·기존 결과 API UI 검사를 통과했다. 기존 전체 모델 171개 통과 후 추가한 현재 근거 검증 회귀 1개도 통과했다. 제한된 환경의 CSV HTTP 연결 실패는 연결이 허용된 환경에서 재검증해 통과했으며 제품 오류와 구분한다. 앞 절의 미검증 항목은 유지한다.

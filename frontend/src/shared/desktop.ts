@@ -1,4 +1,5 @@
 import type { BackendApi } from './backend'
+import type { TimelineExportInput, TimelineExportResult } from './timeline-export.ts'
 
 export const SELECT_FOLDER_CHANNEL = 'sherlog:select-folder'
 export const SELECT_ALARM_FILE_CHANNEL = 'sherlog:select-alarm-file'
@@ -12,4 +13,6 @@ export interface DesktopApi {
   backend: BackendApi
   selectFolder: () => Promise<FolderSelection>
   selectAlarmFile: () => Promise<FolderSelection>
+  exportTimeline: (input:TimelineExportInput) => Promise<TimelineExportResult>
+  cancelTimelineExport: () => Promise<void>
 }
