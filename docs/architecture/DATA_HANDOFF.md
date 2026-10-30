@@ -172,3 +172,18 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 3. 프로파일 모델을 고쳤으면 `python -m parsing.profile`로 Schema를 다시 만든다.
 4. `docs/api/API_CONTRACT.json`의 같은 이름 스키마를 고치고 `python scripts/check_api_contract.py --render`로 `ENDPOINTS.md`를 다시 만든다. MR 파이프라인은 자기 브랜치만 돌므로, 머지한 뒤 dev 파이프라인도 확인한다.
 5. 이 문서와 설계 문서의 해당 장을 고친다.
+
+## 8. 합성 사이트로 시험하기 (FE·BE)
+
+모듈 → 날짜 → 하루 전체 분석 흐름은 합성 사이트로 시험한다. 실제 설비 로그 없이 PM 여러 대·여러 날짜를 만든다(S15P31B107-170).
+
+```bash
+python log_generator/generate_site.py --output datasets/site-small   # PM 3대 × 2일(2026-10-06~07), 로그 약 6MB
+```
+
+- **모듈 설정:** PM마다 모듈 하나. `pm`은 `Module1`~`Module3`, 경로 틀은 `<output>/Module1/{날짜}`처럼 PM 폴더 아래 날짜 폴더다.
+- **알람:** PM마다 알람 루트가 따로 있다(`<output>/Module1_alarm/{날짜}.log`). 알람 줄의 PM 이름은 `PM1`~`PM3`이라 `pm_aliases`에 `{"PM1": "Module1", "PM2": "Module2", "PM3": "Module3"}`를 넣어야 이어진다(`truth/metadata.json`의 `pm_aliases`).
+  - 지금 설정의 `alarm_root`는 하나다. 한 PM의 알람 루트만 가리킬 수 있어 나머지 PM의 알람은 읽히지 않는다. PM별 알람 루트가 확정되면(설계 4.3) 설정을 PM마다 받도록 바꿔야 한다.
+- **들어 있는 것:** 지금은 정상 공정만 있다. PM마다 하루 약 22장(PROC 뒤 POST), Step은 1~5분, 자정을 넘는 공정이 자연스럽게 생긴다. 웨이퍼 배정(-171), 사건 시나리오(-172), 노이즈(-173)는 뒤 작업에서 더한다.
+- **정답:** `truth/labels.jsonl`은 모든 줄의 필드 정답이다(2장 형식, `source_root`는 `Module1`·`Module1_alarm`처럼 루트 폴더 이름). 같은 시드면 바이트 단위로 같다.
+- 생성 결과(`datasets/`)는 Git에 넣지 않는다.
