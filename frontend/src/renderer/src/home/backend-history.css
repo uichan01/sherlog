@@ -1,0 +1,27 @@
+.home-main .backend-home-history { padding:0; display:block; min-width:0; box-shadow:none; }
+.backend-home-history .home-history-heading { min-height:64px; }
+.backend-home-history .home-history-title { flex-wrap:wrap; }
+.backend-home-history .home-filters { gap:var(--space-2); }
+.backend-home-history .home-filters input,.backend-home-history .home-filters select { min-width:96px; }
+.home-main .backend-home-history .home-table-wrap { overflow-x:auto; }
+.home-main .backend-home-history table { min-width:580px; }
+.home-main .backend-home-history th:nth-child(1) { width:18%; }
+.home-main .backend-home-history th:nth-child(2) { width:11%; }
+.home-main .backend-home-history th:nth-child(3) { width:12%; }
+.home-main .backend-home-history th:nth-child(4) { width:21%; }
+.home-main .backend-home-history th:nth-child(5) { width:23%; }
+.home-main .backend-home-history th:nth-child(6) { width:15%; }
+.home-main .backend-home-history td { white-space:normal; padding:var(--space-3) var(--space-2); }
+.backend-history-id { display:block; margin-top:var(--space-1); color:var(--fg-secondary); }
+.backend-home-history .home-status.is-queued { color:var(--warning); background:var(--warning-weak); }
+.backend-home-history .home-status.is-parsing,.backend-home-history .home-status.is-analyzing { color:var(--accent-ink); background:var(--accent-weak); }
+.backend-home-history .home-status.is-cancelled { color:var(--fg-secondary); background:var(--fill-weak); }
+.backend-history-note { padding:var(--space-3) var(--space-5); border-top:1px solid var(--line); display:flex; gap:var(--space-3); flex-wrap:wrap; justify-content:space-between; color:var(--fg-secondary); font-size:11px; }
+.backend-history-note details { max-width:360px; }
+.backend-history-note summary { cursor:pointer; }
+.home-main .backend-job-shortcut { padding:var(--space-4) var(--space-5); gap:var(--space-2); }
+.home-main .backend-job-shortcut > strong { font-size:14px; }
+.home-main .backend-job-shortcut > span { color:var(--fg-secondary); font-size:12px; }
+.home-main .backend-job-shortcut > .sh-button { margin-left:auto; }
+.home-main .backend-home-history .sh-button[data-variant='outline'] { background:var(--surface); color:var(--fg); border-color:var(--line-control); }
+.home-main .backend-home-history .sh-button:disabled { opacity:.45; }

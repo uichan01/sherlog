@@ -1,0 +1,22 @@
+.backend-comparison-main { display:flex; flex-direction:column; gap:var(--space-4); min-width:0; font-family:var(--font-sans); }
+.backend-comparison-main h1,.backend-comparison-main h2,.backend-comparison-main h3,.backend-comparison-main p { margin:0; }
+.backend-comparison-intro { color:var(--fg-secondary); }
+.backend-comparison-main .backend-comparison-card { padding:0; gap:0; border-color:var(--line); background:var(--surface); color:var(--fg); box-shadow:none; overflow:hidden; }
+.backend-comparison-heading { display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); flex-wrap:wrap; padding:var(--space-4); border-bottom:1px solid var(--line); }
+.comparison-profile-confirmed { color:var(--success); background:var(--success-weak); border:0; }
+.comparison-optional { color:var(--fg-secondary); background:var(--fill-weak); border:0; }
+.backend-comparison-context { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr); gap:var(--space-4); padding:var(--space-4); margin:0; }
+.backend-comparison-context > div { min-width:0; display:grid; gap:var(--space-2); align-content:start; }
+.backend-comparison-context dt { color:var(--fg-secondary); font-size:12px; line-height:18px; }
+.backend-comparison-context dd { margin:0; color:var(--fg); overflow-wrap:anywhere; font-size:14px; line-height:20px; font-weight:500; }
+.backend-comparison-unavailable { display:grid; justify-items:center; gap:var(--space-3); text-align:center; padding:var(--space-8) var(--space-5); }
+.comparison-empty-icon { width:44px; height:44px; display:grid; place-items:center; border-radius:var(--radius-full); background:var(--fill-weak); color:var(--fg-secondary); }
+.comparison-empty-icon svg { width:22px; height:22px; stroke-width:1.5; }
+.backend-comparison-unavailable p { color:var(--fg-secondary); font-size:13px; line-height:20px; }
+.backend-comparison-unavailable .caption { color:var(--fg-tertiary); max-width:100%; }
+.backend-comparison-choice { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3) var(--space-4); border-top:1px solid var(--line); background:var(--surface-subtle); }
+.backend-comparison-choice > svg { flex-shrink:0; width:18px; height:18px; color:var(--fg-secondary); }
+.backend-comparison-choice > div { display:grid; gap:var(--space-1); }
+.backend-comparison-choice strong { font-size:13px; line-height:20px; font-weight:500; }
+.backend-comparison-choice p { color:var(--fg-secondary); }
+@media(max-width:700px) { .backend-comparison-context { grid-template-columns:1fr 1fr; }.backend-comparison-context > div:last-child { grid-column:1 / -1; } }

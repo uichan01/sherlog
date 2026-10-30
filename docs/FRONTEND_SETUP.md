@@ -177,6 +177,8 @@ npm run licenses:report
 
 ## shadcn/ui 컴포넌트
 
+2026-10-30 현재 새 분석 입력은 앱 내 큰 모달로 제공한다. 실행 중 보관·복귀, 고정 하단, 실제/목업 경계와 최신 검증은 [새 분석 모달](ANALYSIS_WIZARD_MODAL.md)을 따른다. 기존 화면별 설명과 아래 테스트 수는 당시 이력이다. `npm run test:wizard`로 브라우저·Electron 모달 흐름을 격리 검증한다.
+
 사용자 요청으로 Button·Card·Badge·Alert·Radio Group·Tooltip을 공식 레지스트리에서 수동 도입했다. 소스는 frontend/src/renderer/src/components/ui, 역할 토큰 연결은 shadcn.css다. Tailwind Vite 플러그인은 빌드 도구로만 사용하고 전역 Preflight는 적용하지 않는다. 기존 docs/design 토큰과 비동기 선택 모델은 유지한다. 자세한 적용 위치·변경점은 [로그 선택 화면](LOG_SELECTION_PREPARATION.md)의 shadcn/ui 절을 참고한다.
 
 의존성 설치 후 npm run licenses:report로 고지를 갱신할 수 있다. 복사한 shadcn 소스의 MIT 원문은 frontend/licenses/SHADCN_UI_LICENSE.md이며 배포 패키지에 함께 포함된다. Radix/Lucide/Tailwind 등 패키지별 고지는 THIRD_PARTY_LICENSES.md와 배포 node_modules의 원문을 유지한다.
@@ -186,3 +188,15 @@ npm run licenses:report
 ## 확인·분석 시작 화면 추가 (2026-10-27)
 
 최신 origin/dev db36f64에서 feat/analysis-confirmation-screen을 만들고 Figma 7번 ④를 연결했다. ③의 다음 버튼으로 진입하며 요약 수정·기억 옵션·목업 요청 확인까지 제공한다. 실제 API·작업 생성·8번 진행 화면·설정 저장은 후속 범위다. 모델 55개, 브라우저/빌드 Electron 통합 30개 그룹, 타입 검사와 Electron/웹 빌드가 통과했다. 이번 변경으로 패키지 EXE와 실제 OS 폴더 대화상자를 새로 검증하지 않았다. 자세한 적용 차이·전달 형식·한계는 [확인·분석 시작 화면](ANALYSIS_CONFIRMATION_SCREEN.md)을 따른다. 기존 절의 테스트 수와 미확인 항목은 당시 이력이다.
+
+### 2026-10-30 최신 dev 통합
+
+`feat/S15P31B107-144-analysis-wizard-modal`에서 origin/dev `ebb77d9` → `43899fd`를 fast-forward했다. 미커밋·미추적 파일을 `.build/update-backup-20261030-144837`에 원본 바이트와 해시로 보관한 뒤 PROJECT_SPEC·package.json·App·홈 smoke를 3-way 통합했다. 커밋·stash·브랜치 변경은 하지 않았다. 기존 분석 모달/프로파일/홈 상태 추적과 최신 전역 검색·빈 결과 메뉴·브라우저 이동/개발 미리보기를 함께 유지한다. 타입 검사·34개 API 계약·Electron/웹 빌드와 모델 199개를 통과했다. 서버 이력 API 추가는 수신했지만 실제 홈의 서버 전체 목록 전환은 이번 동기화 범위가 아니다.
+
+통합 후 `test:home`의 브라우저·Electron 목업, 개발 미리보기 재실행/브라우저 뒤로 이동과 `test:wizard`의 네 단계·중첩 Escape·세션 이어쓰기·상위 선택 변경 무효화가 통과했다. 실제 API 연동 smoke·설치 패키지는 이번 pull 후 다시 실행하지 않았다.
+
+### 2026-10-30 MR 검증
+
+최신 origin/dev `9097a1b`의 결과·설정 가독성과 CI 변경을 추가 반영했다. React StrictMode의 effect 재실행 후 홈 이력 조회가 중단되던 문제를 수정하고 재초기화·늦은 응답 폐기 모델 검증을 추가했다. 타입 검사·34개 API 계약 검사·Electron/웹 빌드, 모델 테스트, `test:home`, `test:wizard`, `test:jobs:api`, `test:profiles:proposal`이 통과했다. 실제 API smoke에는 격리된 합성 로그와 저장소를 사용한다.
+
+작업 접수·취소·재실행 복원 및 프로파일 편집·표본 검증·승인은 실제 로컬 API로 검증했다. AI 생성 성공 응답만 모의 IPC이며 실제 AI 비활성/제공자 부재 오류와 실패 시 미생성도 확인했다. 실제 LLM 호출·품질, 정상 기준 API, executor의 전체 파싱 완료, 설치 패키지·대상 PC 및 실제 OS 폴더 선택 대화상자는 이번 MR에서 재검증하지 않았다. 모달·단계별 적용과 한계는 관련 설계 문서를 따른다.

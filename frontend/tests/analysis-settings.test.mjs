@@ -2,8 +2,37 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { SettingsModel, settingsProblems, pathProblem, inferTemplate, inferAlarmTemplate, alarmFileProblem, checkPeriod } from '../src/renderer/src/analysis-settings/model.ts'
 import { initialSettings } from '../src/renderer/src/analysis-settings/mockAdapter.ts'
+import { folderSuggestions } from '../src/renderer/src/analysis-settings/moduleSuggestions.ts'
 const adapter=()=>({source:'mock',save:async(data,revision)=>({version:1,source:'mock',revision:revision+1,data:structuredClone(data)}),check:async row=>({source:'mock',moduleId:row.id,pathTemplate:row.pathTemplate,status:'available',days:['20261014']})})
 function deferred(){let resolve;const promise=new Promise(r=>resolve=r);return {resolve,promise}}
+
+test('folder suggestions only use explicit module names and a unique valid date', () => {
+ assert.deepEqual(folderSuggestions('D:\\EQLog\\20261014\\PM1'), {name:'PM1',date:'2026-10-14'})
+ assert.deepEqual(folderSuggestions('\\\\server\\share\\Module2\\20261014'), {name:'Module2',date:'2026-10-14'})
+ assert.deepEqual(folderSuggestions('D:\\logs\\unknown\\20260230'), {name:'',date:''})
+ assert.deepEqual(folderSuggestions('D:\\PM1\\Module2\\20261014\\20261015'), {name:'',date:''})
+})
+
+test('register saves once, publishes only after success, and does not save other pending edits', async () => {
+ const a=adapter(),pending=deferred();let calls=0
+ a.save=async(data,revision)=>{calls++;await pending.promise;return {version:1,source:'mock',revision:revision+1,data}}
+ const m=new SettingsModel(a,initialSettings()),value={name:'NewModule',pathTemplate:'D:\\EQ\\{날짜}'}
+ const first=m.registerModule(value);assert.equal(await m.registerModule(value),false)
+ assert.equal(m.snapshot().draft.modules.length,3);assert.equal(m.snapshot().saving,true)
+ pending.resolve();assert.equal(await first,true);assert.equal(calls,1);assert.equal(m.capture().data.modules.length,4);assert.equal(m.dirty(),false)
+ assert.equal(await m.registerModule(value),false);assert.equal(calls,1)
+ m.edit('deviationPercent',12);assert.equal(await m.registerModule({...value,name:'Another'}),false);assert.equal(calls,1);assert.equal(m.capture().data.deviationPercent,5)
+})
+
+test('register failure, conflict and disposed responses preserve saved modules without phantom additions', async () => {
+ const a=adapter(),pending=deferred(),m=new SettingsModel(a,initialSettings()),value={name:'NewModule',pathTemplate:'D:\\EQ\\{날짜}'}
+ const save=a.save;a.save=async()=>{throw Object.assign(Error('conflict'),{conflict:true})}
+ assert.equal(await m.registerModule(value),false);assert.equal(m.snapshot().conflict,true);assert.equal(m.capture().data.modules.length,3);assert.equal(m.dirty(),false)
+ const n=new SettingsModel({...adapter(),save:async()=>pending.promise},initialSettings()),task=n.registerModule(value)
+ n.dispose();pending.resolve({version:1,source:'mock',revision:1,data:initialSettings()});assert.equal(await task,false);assert.equal(n.capture().data.modules.length,3)
+ let fail=true;const retry=new SettingsModel({...adapter(),save:async(...args)=>{if(fail)throw Error('offline');return save(...args)}},initialSettings())
+ assert.equal(await retry.registerModule(value),false);assert.equal(retry.snapshot().draft.modules.length,3);fail=false;assert.equal(await retry.registerModule(value),true);assert.equal(retry.capture().data.modules.length,4)
+})
 test('fixture settings valid and Windows/UNC date template inference preserves actual selection boundary',()=>{
  assert.deepEqual(settingsProblems(initialSettings()),[]);assert.equal(inferTemplate('C:\\EQ\\20261014\\PM1'),'C:\\EQ\\{날짜}\\PM1');assert.equal(inferTemplate('\\\\host\\share\\20261014\\PM1'),'\\\\host\\share\\{날짜}\\PM1')
  for(const path of ['C:\\no-date','C:\\20260230\\PM1','C:\\20261014\\20261015'])assert.throws(()=>inferTemplate(path))

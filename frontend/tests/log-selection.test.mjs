@@ -47,9 +47,8 @@ test('handoff preserves cross-midnight timestamps, source and immutable snapshot
   selected.summary.recipes.push('changed')
   assert.deepEqual(model.selection().summary.recipes, ['TEST'])
   await model.chooseModule('module2')
-  assert.equal(model.snapshot().summary, null)
-  assert.equal(model.snapshot().date, '')
-  await model.chooseDate('20261014')
+  assert.equal(model.snapshot().summary.date, '20261014')
+  assert.equal(model.snapshot().date, '20261014')
   assert.equal(model.selection().pathSource, 'fixture')
 })
 test('late date response cannot overwrite current date, even if adapter ignores abort', async () => {
@@ -64,13 +63,51 @@ test('late date response cannot overwrite current date, even if adapter ignores 
 })
 test('late summary failure after module change cannot overwrite new module state', async () => {
   const old = deferred()
-  const model = await registered({ getSummary: () => old.promise })
+  const model = await registered({ getSummary: (module, date) => module === 'module1' ? old.promise : Promise.resolve(summary(date)) })
   const first = model.chooseDate('20261014')
   await model.chooseModule('module2')
   old.reject(new Error('late failure')); await first
   assert.equal(model.snapshot().summaryError, '')
+  assert.equal(model.snapshot().summary.date, '20261014')
+  assert.equal(model.selection().moduleId, 'module2')
+})
+test('module change retains available date, clears old files and fetches the new summary before advancing', async () => {
+  const pending = deferred()
+  const model = await registered({ getSummary: (module, date) => module === 'module2' ? pending.promise : Promise.resolve(summary(date)) })
+  await model.chooseDate('20261014')
+  const change = model.chooseModule('module2')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(model.snapshot().date, '20261014')
   assert.equal(model.snapshot().summary, null)
   assert.equal(model.selection(), null)
+  pending.resolve({ ...summary('20261014'), file_count: 7 })
+  await change
+  assert.equal(model.selection().summary.file_count, 7)
+  assert.equal(model.selection().moduleId, 'module2')
+})
+test('module without selected date clears selection and explains why', async () => {
+  const model = await registered({ getMonth: async module => module === 'module2' ? [day('20261015')] : [day('20261014')] })
+  await model.chooseDate('20261014')
+  await model.chooseModule('module2')
+  assert.equal(model.snapshot().date, '')
+  assert.equal(model.snapshot().summary, null)
+  assert.match(model.snapshot().dateNotice, /로그 폴더가 없어요/)
+  assert.equal(model.selection(), null)
+  await model.chooseDate('20261015')
+  assert.equal(model.snapshot().dateNotice, '')
+  assert.equal(model.selection().date, '20261015')
+})
+test('late module calendar cannot clear the date or fetch files for an obsolete module', async () => {
+  const stale = deferred(), calls = []
+  const model = await registered({ getMonth: async module => module === 'module2' ? stale.promise : [day('20261014')], getSummary: async (module, date) => { calls.push(module); return summary(date) } })
+  await model.chooseDate('20261014')
+  const previous = model.chooseModule('module2')
+  await model.chooseModule('module1')
+  stale.resolve([]); await previous
+  assert.equal(model.selection().moduleId, 'module1')
+  assert.equal(model.selection().date, '20261014')
+  assert.equal(model.snapshot().dateNotice, '')
+  assert.deepEqual(calls, ['module1', 'module1'])
 })
 test('late calendar and empty month leave only newest month selectable', async () => {
   const old = deferred(); let calls = 0

@@ -1,0 +1,21 @@
+.module-registration { max-width:640px; gap:var(--space-4); }
+.module-registration p { margin:0; }
+.module-registration-folder { display:grid; gap:var(--space-2); padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface-subtle); }
+.module-registration-folder > button { width:fit-content; border-color:var(--accent); color:var(--accent-ink); }
+.module-registration-folder > span { overflow-wrap:anywhere; color:var(--fg-secondary); }
+.module-registration-sources { border:0; padding:0; margin:0; display:flex; gap:var(--space-2); flex-wrap:wrap; }
+.module-registration-sources legend { margin-bottom:var(--space-2); font-weight:600; }
+.module-registration-sources label { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-3); border:1px solid var(--line-control); border-radius:var(--radius-m); cursor:pointer; }
+.module-registration-sources .is-selected { border-color:var(--accent); background:var(--accent-weak); }
+.module-registration-sources input { accent-color:var(--accent); }
+.module-registration-details { border-top:1px solid var(--line); padding-top:var(--space-3); }
+.module-registration-details summary { cursor:pointer; color:var(--fg-secondary); }
+.module-registration-details[open] > label { margin-top:var(--space-3); }
+.module-registration-candidate { align-items:flex-start; overflow-wrap:anywhere; }
+.module-registration input[aria-invalid='true'] { border-color:var(--danger); outline-color:var(--danger); }
+.module-name-duplicate { display:grid; gap:var(--space-2); padding:var(--space-3); border:1px solid var(--danger); border-radius:var(--radius-m); background:var(--danger-weak); color:var(--danger); font-size:12px; line-height:20px; overflow-wrap:anywhere; }
+.module-name-evidence { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2) var(--space-4); padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface-subtle); }
+.module-name-evidence > div { display:grid; gap:var(--space-1); overflow-wrap:anywhere; }
+.module-name-evidence > p { grid-column:1 / -1; color:var(--fg-secondary); }
+.module-name-evidence .module-name-match { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-2); color:var(--accent-ink); }
+.module-name-evidence .is-different { color:var(--warning); }

@@ -1,3 +1,4 @@
+import { AnalysisFooter } from '../components/AnalysisWizard'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { InfoIcon } from 'lucide-react'
 import { AnalysisSteps } from '../components/AnalysisSteps'
@@ -65,6 +66,6 @@ export function ProfileReviewScreen({ launch, adapter, onBack, onApproved }: { l
     </div>
     <Card className="review-feedback"><label htmlFor="review-feedback" className="label-1">다시 제안받을 때 알려줄 내용</label><textarea id="review-feedback" className="review-textarea" maxLength={1000} value={state.feedback} disabled={busy} onChange={event => model.setFeedback(event.target.value)} placeholder="예: 응답 뒤 괄호 설명이 없는 행도 확인해 주세요" /><Button variant="secondary" disabled={busy} onClick={() => void model.propose()}>다시 제안받기 · 목업</Button><p className="caption">목업 재제안은 고정 규칙으로 새 버전을 만들어요. 입력 내용을 AI에 전송하거나 규칙에 반영하지 않아요.</p></Card>
     {state.report && <Card className="review-warning-card" role="region" aria-label="검증 경고 확인"><h2 className="title-3">승인 전 확인</h2><ul>{state.report.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>{!state.report.canProceed && <p role="alert">필수 규칙을 읽을 수 없어 승인할 수 없어요. 추출 모드와 패턴을 확인한 뒤 다시 검증해 주세요.</p>}<label className="sl-check"><input type="checkbox" checked={state.accepted} disabled={busy} onChange={event => model.acceptWarnings(event.target.checked)} />경고를 검토했고 실제 저장이 아닌 세션 목업 승인임을 확인했어요</label></Card>}
-    <footer className="selection-footer review-footer"><p id="review-approve-reason" className="caption" role="status">{blocked || '현재 검증한 목업 후보를 세션에 보관할 수 있어요.'}</p><Button variant="ghost" disabled={saving} onClick={back}>나중에</Button><Button disabled={Boolean(blocked)} aria-describedby="review-approve-reason" onClick={() => void approve()}>목업 승인·세션에 저장</Button></footer>
+    <AnalysisFooter className="selection-footer review-footer"><p id="review-approve-reason" className="caption" role="status">{blocked || '현재 검증한 목업 후보를 세션에 보관할 수 있어요.'}</p><Button variant="ghost" disabled={saving} onClick={back}>나중에</Button><Button disabled={Boolean(blocked)} aria-describedby="review-approve-reason" onClick={() => void approve()}>목업 승인·세션에 저장</Button></AnalysisFooter>
   </main>
 }
