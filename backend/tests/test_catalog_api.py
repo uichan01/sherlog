@@ -225,6 +225,44 @@ def test_path_template_inference_preserves_candidates_without_saving(running):
     assert runtime.settings.get()[1] == before
 
 
+def test_pm_candidates_cite_file_and_line_and_never_register(running, monkeypatch):
+    client, runtime, logs = running
+    before = runtime.settings.get()[1]
+    root = logs.parent / 'new-equipment'
+    day = root / '20261006'; day.mkdir(parents=True)
+    run = '[2026/10/06 18:00:00.000][PM2] [Submodule4] ===> Run FUNCTION3 mode.\n'
+    (day / 'sequence_18.log').write_text('not a header\n' + run * 2, encoding='utf-8')
+    (day / 'Submodule10_18.log').write_text('[2026/10/06 18:00:00.000][PM2] (  622-I-Func_code.cpp ) [Submodule10] ===> Run FUNCTION28 mode.\n', encoding='utf-8')
+    (day / 'notes.txt').write_text('no header here\n', encoding='utf-8')
+    def find(**extra):
+        return client.post('/api/modules/pm-candidates', json={'path_template':str(root / '{날짜}'), 'target_date':'20261006', **extra})
+    single = find()
+    assert single.status_code == 200, single.text
+    Draft202012Validator({'$ref':'#/components/schemas/PmCandidateResult', 'components':CONTRACT['components']}).validate(single.json())
+    assert single.json() == {'state':'single', 'sampled_files':3, 'sampled_lines':5, 'candidates':[{'pm':'PM2', 'line_count':3, 'evidence':[
+        {'source_file':'20261006/Submodule10_18.log', 'line_no':1}, {'source_file':'20261006/sequence_18.log', 'line_no':2},
+        {'source_file':'20261006/sequence_18.log', 'line_no':3}]}]}
+    assert find(profile_version=PROFILE_ID).json() == single.json()
+    (day / 'sequence_19.log').write_text(run.replace('[PM2]', '[PM2 ]'), encoding='utf-8')
+    multiple = find().json()
+    # Exact text, not a normalized guess: 'PM2 ' would not match logs written as 'PM2'.
+    assert multiple['state'] == 'multiple' and [c['pm'] for c in multiple['candidates']] == ['PM2', 'PM2 ']
+    (root / '20261007').mkdir(); (root / '20261007' / 'notes.txt').write_text('no header\n', encoding='utf-8')
+    assert find(target_date='20261007').json() == {'state':'none', 'candidates':[], 'sampled_files':1, 'sampled_lines':1}
+    assert find(target_date='20261008').json() == {'state':'none', 'candidates':[], 'sampled_files':0, 'sampled_lines':0}
+    error(client.post('/api/modules/pm-candidates', json={'path_template':str(logs.parent / 'missing' / '{날짜}'), 'target_date':'20261006'}),
+          404, 'ROOT_NOT_FOUND')
+    error(find(target_date='20260229'), 422, 'VALIDATION_ERROR')
+    error(find(path_template=str(day)), 422, 'VALIDATION_ERROR')
+    error(find(profile_version='missing'), 404, 'RESOURCE_NOT_FOUND')
+    error(client.post('/api/modules/pm-candidates', params={'module_id':MODULE}, json={'path_template':str(root / '{날짜}'), 'target_date':'20261006'}),
+          422, 'VALIDATION_ERROR')
+    async def denied(*_, **__): return {'error':'denied'}
+    monkeypatch.setattr(runtime.catalog.runner, 'run', denied)
+    error(find(), 403, 'ROOT_ACCESS_DENIED')
+    assert runtime.settings.get()[1] == before
+
+
 @pytest.mark.parametrize('kind,status,code,state', [('denied',403,'ROOT_ACCESS_DENIED','denied'),
     ('missing',404,'ROOT_NOT_FOUND','missing'),('unavailable',503,'ROOT_UNAVAILABLE','error')])
 def test_filesystem_errors_are_not_empty_success_or_cached_access(running, monkeypatch, kind, status, code, state):

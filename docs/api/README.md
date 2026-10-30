@@ -28,7 +28,7 @@ ERD와 SQLite 초기 DDL은 dev에 반영됐다. **S15P31B107-25에서 로컬 HT
 | 화면 | 호출 흐름 |
 | --- | --- |
 | SC-00 홈 | 가벼운 `GET /jobs` → 진행 중이면 `GET /jobs/{job_id}` 폴링. terminal 결과 열기에서 `/summary` 조회 |
-| SC-01 로그 선택 | `GET /settings` → 폴더 IPC → `POST /modules/path-template` → `PUT /settings` → `POST /modules/check` → `GET /modules/dates` → `GET /modules/files`; 첫 사용은 시각/레시피 미확인으로 다음 단계 진행. 승인 프로파일 선택 후 `process_index` 작업으로 보완 |
+| SC-01 로그 선택 | `GET /settings` → 폴더 IPC → `POST /modules/path-template` → `POST /modules/pm-candidates`(PM 이름 확인) → `PUT /settings`(설비 식별번호·PM 이름, 응답의 module_id 보관) → `POST /modules/check` → `GET /modules/dates` → `GET /modules/files`; 첫 사용은 시각/레시피 미확인으로 다음 단계 진행. 승인 프로파일 선택 후 `process_index` 작업으로 보완 |
 | SC-02 읽는 방법 | `GET /profiles` → `POST /profiles/validate`; 공정 색인에 쓸 프로파일도 approved 필요 |
 | SC-02a 후보 검토 | `POST /profiles/proposals` 또는 `POST /profiles` → `GET /profiles/detail` → `PUT /profiles/draft` → 검증 → `POST /profiles/approve` |
 | SC-03/03a 정상 기준 | 호환 `GET /normal-baselines` → 완료 공정 목록 → `POST /normal-baselines/preview` → `POST /normal-baselines` |

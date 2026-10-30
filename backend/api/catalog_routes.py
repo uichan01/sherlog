@@ -4,7 +4,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from api.catalog_models import AccessCheck, DateItemPage, LogFilePage, PathTemplateRequest, PathTemplateResult
+from api.catalog_models import (AccessCheck, DateItemPage, LogFilePage, PathTemplateRequest, PathTemplateResult,
+                                PmCandidateRequest, PmCandidateResult)
 from api.catalog_service import CatalogService
 from api.errors import ApiError
 from api.models import ErrorResponse
@@ -20,7 +21,9 @@ Cursor = Annotated[str | None, Query(min_length=1)]
 
 
 async def catalog_input(request: Request):
-    allowed = set() if request.url.path.endswith('/path-template') else {'module_id'}
+    # Pre-registration calls have no module yet and take a JSON body instead.
+    unregistered = request.url.path.endswith(('/path-template', '/pm-candidates'))
+    allowed = set() if unregistered else {'module_id'}
     if request.url.path.endswith('/dates'):
         allowed |= {'month', 'limit', 'cursor'}
     if request.url.path.endswith('/files'):
@@ -30,7 +33,7 @@ async def catalog_input(request: Request):
             invalid('query')
     if 'limit' in request.query_params and re.fullmatch(r'[0-9]+', request.query_params['limit']) is None:
         invalid('limit')
-    if not request.url.path.endswith('/path-template'):
+    if not unregistered:
         async for chunk in request.stream():
             if chunk:
                 invalid('body')
@@ -72,6 +75,13 @@ async def check_module(module_id: ModuleId, request: Request, response: Response
 async def infer_path_template(body: PathTemplateRequest, request: Request, response: Response, service: Service):
     response.headers['Cache-Control'] = 'no-store'
     return await connected(request, service.infer(body))
+
+
+@router.post('/pm-candidates', operation_id='findPmCandidates', response_model=PmCandidateResult,
+             dependencies=[Depends(catalog_input)], responses={**ERRORS, 409: {'model': ErrorResponse}})
+async def find_pm_candidates(body: PmCandidateRequest, request: Request, response: Response, service: Service):
+    response.headers['Cache-Control'] = 'no-store'
+    return await connected(request, service.pm_candidates(body))
 
 
 @router.get('/dates', operation_id='listLogDates', response_model=DateItemPage,

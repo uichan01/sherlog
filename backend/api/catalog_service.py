@@ -1,12 +1,17 @@
 from datetime import datetime, timezone
+import json
+from pathlib import Path
 import re
 
-from api.catalog_models import AccessCheck, DateItemPage, LogFilePage, PathTemplateResult
+from api.catalog_models import AccessCheck, DateItemPage, LogFilePage, PathTemplateResult, PmCandidateResult
 from api.catalog_paging import CatalogPaging, digest, stale
 from api.catalog_runner import CatalogRunner
 from api.errors import ApiError
 from api.settings_models import RootConfig
 from api.settings_service import find_module, invalid, validate_root
+
+CANDIDATE_WORKER = Path(__file__).with_name('pm_candidate_worker.py')
+DEFAULT_PROFILE = Path(__file__).parents[1] / 'parsing/profiles/dummy_etch.json'
 
 
 def date_value(value, month=False):
@@ -23,17 +28,18 @@ class CatalogService:
         self.runner = CatalogRunner()
         self.paging = CatalogPaging()
 
+    def _profile(self, profile_version):
+        with self.database.reader() as reader:
+            row = reader.fetchone('SELECT profile_json FROM parsing_profile WHERE profile_version=?', (profile_version,),
+                                   json_columns={'profile_json': dict})
+        if row is None:
+            raise ApiError(404, 'RESOURCE_NOT_FOUND', '등록된 프로파일을 찾을 수 없습니다.')
+        return row['profile_json']
+
     def _input(self, module_id, profile_version=None):
         settings, tag = self.settings.get()
         module = find_module(settings, module_id)
-        profile = None
-        if profile_version is not None:
-            with self.database.reader() as reader:
-                row = reader.fetchone('SELECT profile_json FROM parsing_profile WHERE profile_version=?', (profile_version,),
-                                       json_columns={'profile_json': dict})
-            if row is None:
-                raise ApiError(404, 'RESOURCE_NOT_FOUND', '등록된 프로파일을 찾을 수 없습니다.')
-            profile = row['profile_json']
+        profile = None if profile_version is None else self._profile(profile_version)
         context = digest({'settings': tag, 'module_id': module_id, 'root': module.root.model_dump(mode='json'), 'profile': profile})
         return module.pm, module.root.path_template, profile, context
 
@@ -79,6 +85,17 @@ class CatalogService:
         if result.get('error') == 'invalid':
             invalid('selected_path')
         return PathTemplateResult(**self._result(result))
+
+    async def pm_candidates(self, request):
+        """Names a module's lines carry, from a bounded head sample. Only a hint: the user confirms before PUT."""
+        date_value(request.target_date)
+        validate_root(RootConfig(path_template=request.path_template, source_type='SYNTHETIC', masking_scope='unknown'), 'path_template')
+        # Before any profile is approved for a new module, the shipped profile's `[time][module]` header applies.
+        profile = (json.loads(DEFAULT_PROFILE.read_text(encoding='utf-8')) if request.profile_version is None
+                   else self._profile(request.profile_version))
+        result = await self.runner.run({'template': request.path_template, 'target_date': request.target_date,
+                                        'profile': profile}, worker=CANDIDATE_WORKER)
+        return PmCandidateResult(**self._result(result))
 
     async def listing(self, *, operation, module_id, limit, cursor=None, month=None, target_date=None, profile_version=None):
         date_value(month if operation == 'dates' else target_date, month=operation == 'dates')

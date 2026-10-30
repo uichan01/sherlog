@@ -60,11 +60,23 @@ GET의 단일 strong ETag를 If-Match로 받아 전체 설정을 원자적으로
 
 구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
 
-최초 pm은 미등록 이름도 허용. 실제 선택 경로의 target_date 위치마다 {날짜} 후보를 만든다. matched/ambiguous/not_found이며 자동 저장하지 않는다. 모호하면 사용자가 선택한다. 목업/상대/잘못된 달력 날짜·20개 초과 후보를 거부하고 경로가 없거나 접근 불가하면 오류로 알린다.
+모듈 등록 전에 쓰므로 모듈 쿼리를 받지 않는다. 실제 선택 경로의 target_date 위치마다 {날짜} 후보를 만든다. matched/ambiguous/not_found이며 자동 저장하지 않는다. 모호하면 사용자가 선택한다. 목업/상대/잘못된 달력 날짜·20개 초과 후보를 거부하고 경로가 없거나 접근 불가하면 오류로 알린다.
 
 요청 JSON: `PathTemplateRequest` (아래 DTO 필드표 참조).
 
 성공: `200` PathTemplateResult. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
+
+## `findPmCandidates` — 등록 전 로그 표본의 PM 이름 후보
+
+`POST /api/modules/pm-candidates`
+
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
+
+inferPathTemplate으로 고른 경로 틀과 날짜의 파일을 이름순 최대 20개, 파일마다 앞 200줄까지 읽어 줄 머리의 module 값을 센다. 후보마다 파일명·행 번호 근거를 최대 3개 준다. single/multiple/none을 구분하고 경로 없음·권한 없음·조회 실패는 404/403/503 오류다. 값은 로그 원문 그대로이며 자동 등록하지 않는다. 사용자가 확정한 이름을 설비 식별번호와 함께 PUT /settings로 저장한다. profile_version이 없으면 앱에 포함된 기본 프로파일(명세서의 [시각][모듈] 머리)을 쓴다.
+
+요청 JSON: `PmCandidateRequest` (아래 DTO 필드표 참조).
+
+성공: `200` PmCandidateResult. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
 
 ## `listLogDates` — 로그가 있는 날짜 조회
 
@@ -1737,3 +1749,35 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `execution_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `field` | string | 예 |  값: pairing_status, end_status, duration_method |
 | `value` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `PmCandidateRequest`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `path_template` | string | 예 | inferPathTemplate에서 고른 `{날짜}` 한 개가 있는 절대 경로 틀. |
+| `target_date` | string | 예 | 표본을 읽을 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+| `profile_version` | string / null | 아니오 | 등록된 프로파일의 줄 머리로 읽는다. 생략하면 앱 기본 프로파일. |
+
+### `LineRef`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `source_file` | string | 예 | 경로 틀의 기준 폴더 상대 경로(구분자 /). |
+| `line_no` | integer | 예 | 1부터 세는 물리 행 번호. |
+
+### `PmCandidate`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `pm` | string | 예 | 줄 머리 module 값 그대로. 공백·대소문자를 바꾸지 않는다. |
+| `line_count` | integer | 예 | 표본에서 이 이름이 나온 줄 수. |
+| `evidence` | LineRef[] | 예 | 처음 나온 줄부터 최대 3개. |
+
+### `PmCandidateResult`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `state` | string | 예 | single=후보 1개, multiple=2개 이상(사용자가 선택), none=표본에 이름 없음(파일 없음은 sampled_files=0). 값: single, multiple, none |
+| `candidates` | PmCandidate[] | 예 | 줄 수 내림차순, 같으면 이름순. |
+| `sampled_files` | integer | 예 | 읽은 파일 수(최대 20). |
+| `sampled_lines` | integer | 예 | 읽은 줄 수(파일마다 최대 200). |

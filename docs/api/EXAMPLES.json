@@ -2611,6 +2611,52 @@
         "finished_at": "2026-10-26T07:01:10Z"
       },
       "status": "200"
+    },
+    {
+      "name": "PM 이름 후보 1개와 행 근거",
+      "operation_id": "findPmCandidates",
+      "part": "request",
+      "body": {
+        "path_template": "D:\\SHERLOG_DEMO\\EQ02\\{날짜}",
+        "target_date": "20261006"
+      }
+    },
+    {
+      "name": "PM 이름 후보가 둘이면 사용자가 고른다",
+      "operation_id": "findPmCandidates",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "state": "multiple",
+        "sampled_files": 3,
+        "sampled_lines": 412,
+        "candidates": [
+          {
+            "pm": "Module1",
+            "line_count": 398,
+            "evidence": [
+              {
+                "source_file": "20261006/sequence_16.log",
+                "line_no": 1
+              },
+              {
+                "source_file": "20261006/sequence_16.log",
+                "line_no": 2
+              }
+            ]
+          },
+          {
+            "pm": "Module2",
+            "line_count": 2,
+            "evidence": [
+              {
+                "source_file": "20261006/Submodule10_16.log",
+                "line_no": 7
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "invalid": [
@@ -4240,6 +4286,23 @@
         "text": "근거 없는 주장",
         "evidence_refs": [],
         "statistic_refs": []
+      }
+    },
+    {
+      "name": "PM 이름 후보는 근거 없이 반환하지 않음",
+      "kind": "schema",
+      "schema": "PmCandidateResult",
+      "body": {
+        "state": "single",
+        "sampled_files": 1,
+        "sampled_lines": 1,
+        "candidates": [
+          {
+            "pm": "Module1",
+            "line_count": 1,
+            "evidence": []
+          }
+        ]
       }
     }
   ]

@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | checkModule · POST /api/modules/check | module_id 쿼리, 본문 없음 | 현재 경로의 available/denied/missing/error, UTC checked_at |
 | inferPathTemplate · POST /api/modules/path-template | 쿼리 없음, selected_path/target_date JSON | 날짜 자리 후보와 matched/ambiguous/not_found |
+| findPmCandidates · POST /api/modules/pm-candidates | 쿼리 없음, path_template/target_date/선택 profile_version JSON | 등록 전 로그 표본의 PM 이름 후보와 파일명·행 번호 근거, single/multiple/none |
 | listLogDates · GET /api/modules/dates | module_id, month=YYYYMM, limit/cursor | 실제 월의 날짜와 완료 full 분석 존재 여부 |
 | listCatalogFiles · GET /api/modules/files | module_id, target_date=YYYYMMDD, 선택 profile_version, limit/cursor | DATA LogFile 목록, 같은 snapshot의 total_files |
 
@@ -24,6 +25,32 @@ checkModule은 DATA root_dir, 즉 **날짜 자리 앞의 기준 폴더**를 현�
 최초 inferPathTemplate은 모듈 등록 전에 쓰므로 모듈을 받지 않는다. Electron이 선택한 실제 절대 경로를 받고, 유효한 target_date 문자열이 나타나는 위치마다 하나씩 {날짜}로 바꾼 후보를 만든다. 날짜 자리가 둘 이상이면 ambiguous이며 자동 선택·설정 저장을 하지 않는다. 위치를 찾지 못하면 not_found다. 후보는 최대 20개이고 초과는 422다. 상대/장치/URI/계정 포함 경로·MOCK 표시 경로·이미 자리표시자가 있는 입력은 거부한다. 실제 경로의 존재/접근도 확인한다.
 
 예: `D:\EQLog\20261006\PM1` → `D:\EQLog\{날짜}\PM1`. 같은 날짜가 상위·하위 이름에 모두 있으면 두 후보 중 사용자가 선택해 Settings PUT으로 저장한다. 등록된 원문 UNC는 허용하며 자격증명을 요청 본문으로 받지 않는다. Linux 개발/CI의 절대 로컬 경로도 지원한다.
+
+### PM 이름 후보 (등록 전)
+
+PM 이름은 로그에 적힌 그대로여야 로그를 찾을 수 있다. 사용자가 이름을 타이핑하지 않도록 `findPmCandidates · POST /api/modules/pm-candidates`가 경로 틀의 실제 파일에서 이름을 읽어 후보로 준다. 쿼리는 없고 본문만 받는다.
+
+```json
+// 요청: inferPathTemplate에서 고른 경로 틀 + 날짜 (profile_version은 선택)
+{"path_template": "D:\\EQ02\\{날짜}", "target_date": "20261006"}
+// 응답 200
+{"state": "single", "sampled_files": 3, "sampled_lines": 412,
+ "candidates": [{"pm": "Module1", "line_count": 412,
+   "evidence": [{"source_file": "20261006/sequence_16.log", "line_no": 1}]}]}
+```
+
+| 결과 | 의미 |
+| --- | --- |
+| 200 `single` | 후보 1개. 그래도 자동 등록하지 않는다. 사용자가 확인한 뒤 설비 식별번호와 함께 Settings PUT |
+| 200 `multiple` | 후보 2개 이상(한 폴더에 여러 모듈 로그 등). 줄 수 내림차순으로 주며 사용자가 고른다 |
+| 200 `none` | 읽은 줄에 이름이 없다. `sampled_files=0`이면 그 날짜에 파일이 없다는 뜻이다 |
+| 403 ROOT_ACCESS_DENIED / 404 ROOT_NOT_FOUND / 503 ROOT_UNAVAILABLE | 접근 실패. 카탈로그 목록 API와 같은 오류다. 빈 성공으로 바꾸지 않는다 |
+| 404 RESOURCE_NOT_FOUND / 422 | 모르는 profile_version / 잘못된 경로 틀·날짜·쿼리 |
+
+- **표본 한도:** 파일 이름순 최대 20개, 파일마다 앞 256KiB 안의 앞 200줄. 파일 본문은 이 API에서만, 분리 작업자 안에서 읽는다. 결과는 저장하지 않는다.
+- **이름 읽기:** 프로파일의 줄 머리 정규식 `module` 그룹 값이다. 이름 규칙에 맞는 파일은 그 종류의 머리만, 분류되지 않는 파일은 모든 머리를 시도한다. `profile_version`이 없으면 새 모듈에 승인 프로파일이 아직 없을 수 있으므로 앱에 포함된 기본 프로파일(`parsing/profiles/dummy_etch.json`, 명세서의 `[시각][모듈]` 머리)을 쓴다.
+- **값은 원문 그대로:** 공백·대소문자를 바꾸지 않는다. `PM2`와 끝에 공백이 붙은 이름은 다른 후보다. 근거 행 번호는 파싱 엔진과 같은 물리 행 번호(`\n` 기준)다.
+- **중복 판정은 저장 때:** 같은 설비에 이미 있는 이름인지는 Settings PUT이 검사한다(422).
 
 ## 파일·날짜의 의미
 

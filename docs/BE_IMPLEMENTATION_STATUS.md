@@ -85,7 +85,9 @@ HTTP 계약은 dev에서 **33/40개**, 이 브랜치의 -90 appendFeedback을 �
 - 설정: `modules[].module_id·equipment_id·pm·aliases`, `alarm_roots{설비}`, `default_module_id`. 같은 설비 안 PM·별칭 중복 422, 다른 설비 동명 PM 허용, module_id 서버 발급·불변·설비 변경 거부([설정 API](SETTINGS_API.md#모듈-식별))
 - DB: `analysis_job`·`normal_baseline`의 `pm` → `module_id`, SCHEMA_VERSION 2. 출시 전 로컬 더미 데이터뿐이라 팀 결정으로 v1 DB·설정은 이전하지 않음
 - API: 카탈로그·작업·이력·프로파일 선택·제안은 module_id만 받음. 작업 config_json·응답에 접수 시점 equipment_id·pm 사본. 파싱에는 같은 설비 별칭·알람 루트만 전달
-- 후속: 등록 전 로그 표본에서 PM 이름 후보와 파일명·행 번호 근거를 주는 API(별도 작업). -84는 `config.pm`·`config.pm_aliases`를 DATA에 그대로 넘긴다
+- PM 이름 후보: `POST /api/modules/pm-candidates`가 등록 전 로그 표본(파일 20개×200줄)에서 이름 후보와 파일명·행 번호 근거를 single/multiple/none으로 준다. 접근 실패는 403/404/503. 자동 등록하지 않음([카탈로그 API](CATALOG_API.md#pm-이름-후보-등록-전)). HTTP 계약 35/41개 구현
+- FE: 생성 타입(`frontend/src/shared/api-types.ts`) 재생성. 설정·로그 선택·작업·프로파일 어댑터는 FE 반영 필요
+- 후속: -84는 `config.pm`·`config.pm_aliases`를 DATA에 그대로 넘긴다
 
 ## 다음 진행 순서
 

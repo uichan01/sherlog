@@ -116,7 +116,7 @@ def check_runtime_routes(doc):
         return value
     for name in ('Settings', 'ModuleConfig', 'RootConfig', 'Policy'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime settings schema drift: ' + name
-    for name in ('AccessCheck', 'PathTemplateRequest', 'PathTemplateResult', 'PageInfo', 'DateItem', 'DateItemPage', 'LogFilePage'):
+    for name in ('AccessCheck', 'PathTemplateRequest', 'PathTemplateResult', 'PmCandidateRequest', 'LineRef', 'PmCandidate', 'PmCandidateResult', 'PageInfo', 'DateItem', 'DateItemPage', 'LogFilePage'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime catalog schema drift: ' + name
     for name in ('Selection','ProfileSummary','ProfileSummaryPage','ProfileRecord','ProfileValidation','ProfileValidationRequest','ProfileDraftWrite','ProfileCreate','SampleFile','SampleSelection','ProfileProposalRequest'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime profile schema drift: ' + name
@@ -185,7 +185,7 @@ def check_runtime_routes(doc):
         if path in ('/profiles/draft','/profiles/validate','/profiles/approve'):
             header = next(p for p in actual['parameters'] if p['name']=='If-Match')
             assert header['in']=='header' and header['required'], 'Runtime profile If-Match contract drift'
-    for path, method in (('/modules/check','post'), ('/modules/path-template','post'), ('/modules/dates','get'), ('/modules/files','get')):
+    for path, method in (('/modules/check','post'), ('/modules/path-template','post'), ('/modules/pm-candidates','post'), ('/modules/dates','get'), ('/modules/files','get')):
         expected = doc['paths'][path][method]
         actual = runtime['paths']['/api'+path][method]
         assert {p['name'] for p in actual.get('parameters',[])} == {p['name'] for p in expected['parameters']}, 'Runtime catalog query drift: '+path

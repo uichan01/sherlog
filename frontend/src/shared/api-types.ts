@@ -22,15 +22,15 @@ export type ApiProfileReport = { "profile_version": string; "max_lines"?: number
 export type ApiErrorResponse = { "error": { "code": string; "message": string; "request_id": string; "details": Array<{ "field": string | null; "reason": string }>; "retryable": boolean } }
 export type ApiHealth = { "status": "ok" }
 export type ApiRootConfig = { "path_template": string; "source_type": "REAL_MASKED" | "MENTOR_DUMMY" | "SYNTHETIC"; "masking_scope": string }
-export type ApiModuleConfig = { "pm": string; "root": ApiRootConfig; "default_profile_version": string | null; "default_baselines": Array<string> }
+export type ApiModuleConfig = { "module_id": string | null; "equipment_id": string; "pm": string; "aliases": Array<string>; "root": ApiRootConfig; "default_profile_version": string | null; "default_baselines": Array<string> }
 export type ApiPolicy = { "missing_end_minutes": number; "deviation_percent": number; "ai_enabled": boolean; "max_evidence_lines": number; "rules_version": string }
-export type ApiSettings = { "modules": Array<ApiModuleConfig>; "alarm_root": ApiRootConfig | null; "pm_aliases": { [key: string]: string }; "default_pm": string | null; "defaults": ApiPolicy; "result_directory": string; "retention_count": number; "remember_last_selection": boolean }
-export type ApiAccessCheck = { "pm": string; "state": "available" | "denied" | "missing" | "error"; "checked_at": string; "message": string | null }
+export type ApiSettings = { "modules": Array<ApiModuleConfig>; "alarm_roots": { [key: string]: ApiRootConfig }; "default_module_id": string | null; "defaults": ApiPolicy; "result_directory": string; "retention_count": number; "remember_last_selection": boolean }
+export type ApiAccessCheck = { "module_id": string; "state": "available" | "denied" | "missing" | "error"; "checked_at": string; "message": string | null }
 export type ApiPathTemplateRequest = { "selected_path": string; "target_date": string }
 export type ApiPathTemplateResult = { "state": "matched" | "ambiguous" | "not_found"; "candidates": Array<string> }
 export type ApiDateItem = { "date": string; "analyzed": boolean }
-export type ApiSelection = { "pm": string; "target_date": string }
-export type ApiSampleSelection = { "pm": string; "target_date": string; "files": Array<ApiSampleFile> }
+export type ApiSelection = { "module_id": string; "target_date": string }
+export type ApiSampleSelection = { "module_id": string; "target_date": string; "files": Array<ApiSampleFile> }
 export type ApiProfileCreate = { "profile": unknown }
 export type ApiProfileDraftWrite = { "profile": unknown }
 export type ApiProfileProposalRequest = { "name": string; "version": number; "samples": ApiSampleSelection; "instructions"?: string }
@@ -38,12 +38,12 @@ export type ApiProfileRecord = { "profile_version": string; "profile": ApiParsin
 export type ApiProfileValidationRequest = { "selection": ApiSelection; "allow_alarm_unavailable": boolean }
 export type ApiProfileValidation = { "report": ApiProfileReport; "selection": ApiSelection; "checked_at": string; "warnings": Array<string>; "roots": { [key: string]: ApiRootConfig }; "files": Array<ApiLogFile>; "allow_alarm_unavailable": boolean }
 export type ApiBaselineChoice = { "recipe": string; "process_type": "PROC" | "POST"; "baseline_id": string | null }
-export type ApiJobCreate = { "pm": string; "target_date": string; "profile_version": string; "mode": "process_index" | "full"; "baselines"?: Array<ApiBaselineChoice>; "allow_alarm_unavailable"?: boolean }
+export type ApiJobCreate = { "module_id": string; "target_date": string; "profile_version": string; "mode": "process_index" | "full"; "baselines"?: Array<ApiBaselineChoice>; "allow_alarm_unavailable"?: boolean }
 export type ApiIssue = { "stage": string; "source_root": string | null; "code": string; "message": string }
-export type ApiJobConfig = { "mode": "process_index" | "full"; "roots": { [key: string]: ApiRootConfig }; "pm_aliases": { [key: string]: string }; "baselines": Array<ApiBaselineChoice>; "policy": ApiPolicy; "observation_start": string | null; "observation_end": string | null; "allow_alarm_unavailable": boolean }
+export type ApiJobConfig = { "mode": "process_index" | "full"; "equipment_id": string; "pm": string; "roots": { [key: string]: ApiRootConfig }; "pm_aliases": { [key: string]: string }; "baselines": Array<ApiBaselineChoice>; "policy": ApiPolicy; "observation_start": string | null; "observation_end": string | null; "allow_alarm_unavailable": boolean }
 export type ApiParseTotals = { "ok": number; "partial": number; "unparsed": number }
 export type ApiCoverage = { "source_root": string; "state": "observed" | "partial" | "no_files" | "unavailable" | "out_of_scope"; "stats": ApiParseTotals | null; "issues": Array<ApiIssue> }
-export type ApiJob = { "job_id": string; "profile_version": string; "pm": string; "target_date": string; "status": "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "stage": string | null; "progress": number; "config": ApiJobConfig; "issues": Array<ApiIssue>; "created_at": string; "started_at": string | null; "finished_at": string | null }
+export type ApiJob = { "job_id": string; "profile_version": string; "module_id": string; "target_date": string; "status": "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "stage": string | null; "progress": number; "config": ApiJobConfig; "issues": Array<ApiIssue>; "created_at": string; "started_at": string | null; "finished_at": string | null }
 export type ApiAlarmBin = { "start": string; "end": string; "count": number }
 export type ApiJobSummary = { "job": ApiJob; "day": ApiDaySummary; "coverage": Array<ApiCoverage>; "execution_count": number; "incident_count": number; "alarm_histogram": Array<ApiAlarmBin>; "results_available": boolean; "wafer_tiles": ApiWaferTiles; "unlinked_execution_count": number }
 export type ApiJobFile = { "file_id": string; "source_root": string; "source_file": string; "log_type": string | null; "size_bytes": number; "mtime": number; "read_offset": number; "line_count": number; "state": "pending" | "parsed" | "failed" | "cancelled"; "stats": ApiParseStats | null; "error": string | null }
@@ -68,10 +68,10 @@ export type ApiExecutionRef = { "job_id": string; "execution_id": string }
 export type ApiTrainingSample = { "job_id": string; "execution_id": string; "included": boolean; "reason": string | null }
 export type ApiRangePolicy = { "mode": "min_max" | "mean_3sigma" | "percent" | "manual"; "percent"?: number; "lower"?: number; "upper"?: number }
 export type ApiBaselineItemRequest = { "key": string; "occurrence": number; "kind": "duration" | "parameter"; "unit": string; "range": ApiRangePolicy }
-export type ApiBaselineCreate = { "profile_version": string; "pm": string; "recipe": string; "process_type": "PROC" | "POST"; "samples": Array<ApiTrainingSample>; "items": Array<ApiBaselineItemRequest> }
+export type ApiBaselineCreate = { "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "samples": Array<ApiTrainingSample>; "items": Array<ApiBaselineItemRequest> }
 export type ApiBaselineItem = { "key": string; "occurrence": number; "kind": "duration" | "parameter"; "unit": string; "sample_count": number; "mean": number; "stddev": number; "min": number; "max": number; "lower": number; "upper": number; "sample_refs": Array<ApiCitation>; "range": ApiRangePolicy }
-export type ApiBaselinePreview = { "profile_version": string; "pm": string; "recipe": string; "process_type": "PROC" | "POST"; "items": Array<ApiBaselineItem>; "samples": Array<ApiTrainingSample>; "warnings": Array<string> }
-export type ApiBaseline = { "baseline_id": string; "version": number; "profile_version": string; "pm": string; "recipe": string; "process_type": "PROC" | "POST"; "items": Array<ApiBaselineItem>; "samples": Array<ApiTrainingSample>; "rules_version": string }
+export type ApiBaselinePreview = { "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "items": Array<ApiBaselineItem>; "samples": Array<ApiTrainingSample>; "warnings": Array<string> }
+export type ApiBaseline = { "baseline_id": string; "version": number; "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "items": Array<ApiBaselineItem>; "samples": Array<ApiTrainingSample>; "rules_version": string }
 export type ApiBaselineCompareRequest = { "executions": Array<ApiExecutionRef> }
 export type ApiBaselineCell = { "execution": ApiExecutionRef; "key": string; "occurrence": number; "value": number | null; "sigma": number | null; "reason": string | null }
 export type ApiBaselineComparison = { "baseline_id": string; "cells": Array<ApiBaselineCell>; "warnings": Array<string> }
@@ -86,10 +86,10 @@ export type ApiExecutionPage = { "items": Array<ApiExecution>; "page": ApiPageIn
 export type ApiTimelineBin = { "start": string; "end": string; "events": number; "errors": number; "alarms": number }
 export type ApiTimeline = { "items": Array<ApiEventRecord>; "page": ApiPageInfo; "untimed_count": number; "previous_error_event_id": string | null; "next_error_event_id": string | null }
 export type ApiTimelineOverview = { "bins": Array<ApiTimelineBin>; "untimed_count": number; "coverage": Array<ApiCoverage>; "provisional": boolean }
-export type ApiJobListItem = { "job_id": string; "profile_version": string; "pm": string; "target_date": string; "status": "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "stage": string | null; "progress": number; "created_at": string; "started_at": string | null; "finished_at": string | null; "mode": "process_index" | "full" }
-export type ApiJobProgress = { "job_id": string; "profile_version": string; "pm": string; "target_date": string; "status": "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "stage": string | null; "progress": number; "created_at": string; "started_at": string | null; "finished_at": string | null; "mode": "process_index" | "full"; "files_done": number | null; "files_total": number | null; "lines_read": number | null; "has_issues": boolean }
+export type ApiJobListItem = { "job_id": string; "profile_version": string; "module_id": string; "equipment_id": string; "pm": string; "target_date": string; "status": "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "stage": string | null; "progress": number; "created_at": string; "started_at": string | null; "finished_at": string | null; "mode": "process_index" | "full" }
+export type ApiJobProgress = { "job_id": string; "profile_version": string; "module_id": string; "equipment_id": string; "pm": string; "target_date": string; "status": "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "stage": string | null; "progress": number; "created_at": string; "started_at": string | null; "finished_at": string | null; "mode": "process_index" | "full"; "files_done": number | null; "files_total": number | null; "lines_read": number | null; "has_issues": boolean }
 export type ApiProfileSummary = { "profile_version": string; "name": string; "version": number; "status": "draft" | "validated" | "approved"; "source": "manual" | "llm"; "log_types": Array<string>; "can_proceed": boolean | null }
-export type ApiBaselineSummary = { "baseline_id": string; "version": number; "profile_version": string; "pm": string; "recipe": string; "process_type": "PROC" | "POST"; "item_count": number; "included_samples": number }
+export type ApiBaselineSummary = { "baseline_id": string; "version": number; "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "item_count": number; "included_samples": number }
 export type ApiIncidentSummary = { "job_id": string; "incident_id": string; "execution_id": string | null; "candidate_type": "alarm" | "error" | "structure" | "duration" | "parameter"; "title": string; "start_ts": string | null; "end_ts": string | null; "classification": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "classification_analysis_id": string | null }
 export type ApiAnalysisSummary = { "job_id": string; "analysis_id": string; "incident_id": string; "purpose": "selection" | "explanation" | "selection_and_explanation"; "status": "queued" | "running" | "completed" | "failed" | "cancelled"; "error_message": string | null; "requested_at": string; "finished_at": string | null; "usage": ApiAnalysisUsage }
 export type ApiJobListPage = { "items": Array<ApiJobListItem>; "page": ApiPageInfo }
@@ -110,15 +110,20 @@ export type ApiExecutionNumber = { "kind": "execution_metric"; "execution_id": s
 export type ApiIncidentNumber = { "kind": "incident_metric"; "path": Array<string | number>; "value": number; "unit": string | null }
 export type ApiStatisticRef = { "baseline_id": string; "key": string; "occurrence": number }
 export type ApiExecutionState = { "execution_id": string; "field": "pairing_status" | "end_status" | "duration_method"; "value": string | null }
+export type ApiPmCandidateRequest = { "path_template": string; "target_date": string; "profile_version"?: string | null }
+export type ApiLineRef = { "source_file": string; "line_no": number }
+export type ApiPmCandidate = { "pm": string; "line_count": number; "evidence": Array<ApiLineRef> }
+export type ApiPmCandidateResult = { "state": "single" | "multiple" | "none"; "candidates": Array<ApiPmCandidate>; "sampled_files": number; "sampled_lines": number }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }
   getSettings: { input: Record<string, never>; output: ApiSettings }
   replaceSettings: { input: { if_match: string; body: ApiSettings }; output: ApiSettings }
-  checkModule: { input: { query: { "pm": string } }; output: ApiAccessCheck }
-  inferPathTemplate: { input: { query: { "pm": string }; body: ApiPathTemplateRequest }; output: ApiPathTemplateResult }
-  listLogDates: { input: { query: { "pm": string; "month": string; "limit"?: number; "cursor"?: string } }; output: ApiDateItemPage }
-  listCatalogFiles: { input: { query: { "pm": string; "target_date": string; "profile_version"?: string; "limit"?: number; "cursor"?: string } }; output: ApiLogFilePage }
+  checkModule: { input: { query: { "module_id": string } }; output: ApiAccessCheck }
+  inferPathTemplate: { input: { body: ApiPathTemplateRequest }; output: ApiPathTemplateResult }
+  findPmCandidates: { input: { body: ApiPmCandidateRequest }; output: ApiPmCandidateResult }
+  listLogDates: { input: { query: { "module_id": string; "month": string; "limit"?: number; "cursor"?: string } }; output: ApiDateItemPage }
+  listCatalogFiles: { input: { query: { "module_id": string; "target_date": string; "profile_version"?: string; "limit"?: number; "cursor"?: string } }; output: ApiLogFilePage }
   listProfiles: { input: { query?: { "status"?: "draft" | "validated" | "approved"; "limit"?: number; "cursor"?: string } }; output: ApiProfileSummaryPage }
   createProfile: { input: { body: ApiProfileCreate }; output: ApiProfileRecord }
   proposeProfile: { input: { body: ApiProfileProposalRequest }; output: ApiProfileRecord }
@@ -126,7 +131,7 @@ export interface BackendOperations {
   replaceProfileDraft: { input: { query: { "profile_version": string }; if_match: string; body: ApiProfileDraftWrite }; output: ApiProfileRecord }
   validateProfile: { input: { query: { "profile_version": string }; if_match: string; body: ApiProfileValidationRequest }; output: ApiProfileValidation }
   approveProfile: { input: { query: { "profile_version": string }; if_match: string }; output: ApiProfileRecord }
-  listJobs: { input: { query?: { "pm"?: string; "date_from"?: string; "date_to"?: string; "status"?: "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "mode"?: "full" | "process_index"; "limit"?: number; "cursor"?: string } }; output: ApiJobListPage }
+  listJobs: { input: { query?: { "module_id"?: string; "date_from"?: string; "date_to"?: string; "status"?: "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "mode"?: "full" | "process_index"; "limit"?: number; "cursor"?: string } }; output: ApiJobListPage }
   createJob: { input: { body: ApiJobCreate }; output: ApiJobProgress }
   getJob: { input: { path: { "job_id": string } }; output: ApiJobProgress }
   deleteJob: { input: { path: { "job_id": string } }; output: null }
@@ -148,4 +153,4 @@ export interface BackendOperations {
   getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","getJobSummary"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","getJobSummary"] as const
