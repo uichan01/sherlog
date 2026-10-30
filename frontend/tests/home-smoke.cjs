@@ -29,6 +29,7 @@ async function flow(page,label,register){
  await navigation.getByRole('button',{name:'웨이퍼',exact:true}).click()
  if(label==='browser'){
   await expect(page.getByRole('heading',{name:'웨이퍼별 실행',exact:true})).toBeFocused()
+  await expect(page.getByRole('heading',{name:'웨이퍼별 실행',exact:true})).toHaveCSS('outline-style','none')
   await expect(page.getByRole('note')).toContainText('합성 결과 미리보기')
   await expect(page.getByRole('region',{name:'웨이퍼 분석 요약',exact:true}).getByRole('button')).toHaveCount(4)
   await expect(page.getByRole('region',{name:'웨이퍼 분석 요약',exact:true})).not.toContainText('판단 불가')
