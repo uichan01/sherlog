@@ -75,17 +75,19 @@ process→step→function→subfunction은 실제 부모/경계 근거로 구성
 
 missing_end_minutes의 기존 기본 10분을 모든 계층에 동일하게 적용한다. 정확히 10분을 포함하는 **경과시간≥문턱**이며 작업 설정 스냅샷으로 동결한다. 아직 지원하지 않는 함수별 자동 문턱/새 설정 필드는 추가하지 않는다. 이는 End가 끝까지 없는 실행의 후보 우선순위이며, 정상적인 긴 수행 시간의 오류 판정이 아니다. 실제 End/유효 상위 경계가 시간 문턱보다 우선한다.
 
-‘완전 관측’은 필수 논리 흐름의 대상 파일 열거·파싱 완료와 선택/연속 구간의 공백 없음이 확인된 경우다. Alarm만 선택 안 했다는 이유로 실행 경계 관측을 불완전으로 만들지는 않는다. 경과시간은 같은 논리 흐름의 확인된 관측 끝−Run이며, 다른 모듈의 마지막 시각으로 늘리지 않는다. 역전/미상 시각이면 시간 문턱 결과는 null+이유다.
+‘완전 관측’은 필수 논리 흐름의 대상 파일 열거·파싱 완료와 선택/연속 구간의 공백 없음이 확인된 경우다. Alarm만 선택 안 했다는 이유로 실행 경계 관측을 불완전으로 만들지는 않는다. 경과시간은 같은 논리 흐름의 확인된 관측 끝−**그 실행(과 자손)에 귀속된 마지막 기록**이며, 다른 모듈의 마지막 시각으로 늘리지 않는다(2026-10-30 -72, 멘토 10-21 "열린 Run의 마지막 기록 뒤 공백"). Run 뒤로 그 실행의 기록이 없으면 Run 기점과 같다. 역전/미상 시각이면 시간 문턱 결과는 null+이유다.
 
 미판정 null을 NOT NULL인 execution.pairing_status에 저장하지 않는다. terminal에는 위 기존 enum 중 근거에 맞는 값을 사용한다. ‘missing_end’는 수집된 범위에 대응 End가 없다는 의미이지 HW 고장/프로그램 강제 종료의 확정이 아니다. LOG_CUTOFF_SUSPECTED는 별도의 실제 단서가 있을 때만 해석 후보로 남긴다. boundary_only·음수 시간·미관측을 SUCCESS나 0초로 보정하지 않는다.
 
 2026-10-28 -19 구체화: DATA가 더미 `Submodule10_23.log`에서 같은 함수가 겹친 실행(Run, Run, End, End)을 확인했다([DATA_HANDOFF](../architecture/DATA_HANDOFF.md) 3장). 기존 문구대로면 실제 ABORTED 실행 하나가 duplicate_run·orphan_end로 사라지므로 위 스택 규칙으로 바꿨다. 기존 정답은 결과가 같고(목록 순서만 변경) `overlapping-same-function` 예제를 추가했다. Subfunction의 부모는 같은 흐름에서 그때 열려 있던 가장 최근 Function이고, 부모의 실제 End가 열린 자식을 닫으면 boundary_only다. 흐름을 넘는 부모(공정↔Function)는 -72에서 정한다. 10분 경과시간의 기점(관측 끝−Run, 또는 열린 Run의 마지막 기록 뒤 공백)은 -72 귀속 뒤 다시 확인한다.
 
+2026-10-30 -72 구체화: 공정과 Function 사이에는 호출 ID가 없고 같은 PM·시각뿐이므로 **Function은 공정·Step의 자식으로 잇지 않는다**(시간 근접만으로 연결 금지). 트리는 process→step, function→subfunction 두 갈래다. 공정 오류 줄이 함수를 이름으로 적고(`attrs.target_submodule`·`target_function`) 그 Step 구간에 같은 PM의 그 Run이 하나뿐이면 event_link `call`(confirmed)만 남긴다. Step에는 End가 없어 다음 Step·Step 뒤 공정 노트·공정 End가 경계(boundary_only)이고, 공정 End가 없으면 마지막 Step도 공정과 같이 missing_end/range_cut이다. 10분 경과시간은 위처럼 마지막 귀속 기록부터 잰다. 웨이퍼가 없는 공정(POST)은 Run이 다시 나와도 같은 공정인지 가릴 값이 없으므로 duplicate_run이 아니라 missing_end다.
+
 ## 5. D03 PROC와 POST의 웨이퍼 실행 묶음
 
 선택 날짜에 시작한 PROC는 다음 날 종료·연결 POST가 있어도 같은 실행 관계를 유지한다. wafer_run_id는 원문 wafer 번호 자체가 아니라 **PROC 실행 회차**에 부여하므로 같은 wafer/slot 재사용은 새 묶음이다.
 
-연결은 같은 job/PM/프로파일에서 ① 실제 프로파일/이벤트 관계가 POST의 PROC 소속을 명시하거나 ② LOT+wafer(또는 LOT+slot과 확인된 wafer 관계)가 일치하고, 검증된 같은 로그 흐름의 후속 POST이며 중간에 새 PROC가 없고 후보 PROC가 하나일 때 허용한다. 단순 slot만 일치·시간 인접·같은 레시피만으로 연결하지 않는다. PROC와 POST의 레시피는 다를 수 있으므로 같은 recipe를 묶음 필수 조건으로 강제하지 않는다.
+연결은 같은 job/PM/프로파일에서 ① 실제 프로파일/이벤트 관계가 POST의 PROC 소속을 명시하거나 ② 같은 PM에서 PROC 뒤, 다음 PROC 전에 시작한 POST가 **하나뿐**일 때 허용한다(시작 시각 순서, 둘 중 하나라도 range_cut이거나 그 PM에 시각 미상 공정이 있으면 묶지 않음). 2026-10-30 -72: 4차 멘토링(10-29)에서 POST 줄에는 LOT·웨이퍼가 없다고 확인돼 기존 ②의 LOT+wafer 일치 조건으로는 POST가 모두 미연결이 되므로 DATA 요청(DATA_ARCHITECTURE 4.4)대로 순서 조건만 남겼다. 근거는 metrics_json `wafer_run_basis: "process_order"`. 단순 slot만 일치·시간 인접·같은 레시피만으로 연결하지 않는다. PROC와 POST의 레시피는 다를 수 있으므로 같은 recipe를 묶음 필수 조건으로 강제하지 않는다.
 
 POST의 wafer가 없어도 ①의 명시적 관계 증거가 있으면 묶을 수 있지만 원문 wafer 속성은 missing으로 남긴다. 원문 속성을 복사하지 않는다. 속성 conflict·후보 여러 개·미확인 연결이면 별도 미연결 실행으로 표시하고 처리한 웨이퍼 수에 임의 가산하지 않는다. 기본은 PROC 하나와 POST 하나이며 추가 POST는 승인 프로파일이 복수 관계를 명시한 경우만 허용한다. 메타데이터는 confirmed/missing/conflict와 근거 ID로 제공한다.
 

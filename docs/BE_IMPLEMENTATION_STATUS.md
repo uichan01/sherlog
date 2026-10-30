@@ -19,8 +19,8 @@
 | 담당 | 계획 | 구현·병합 완료 | BE 기반 병합 / 외부 연결 대기 | 구현·검토/병합 대기 | 미착수 |
 | --- | --- | --- | --- | --- | --- |
 | 이어진 | 23 | 14 | 3 (-70/-79/-88) | 1 (-85) | 5 |
-| 강현지 | 7 | 2 (-18/-19) | 0 | 0 | 5 |
-| BE 합계 | 30 | 16 | 3 | 1 | 10 |
+| 강현지 | 7 | 2 (-18/-19) | 0 | 1 (-72) | 4 |
+| BE 합계 | 30 | 16 | 3 | 2 | 9 |
 
 실제 구현·병합 완료는 이어진 **14/23≈61%**, BE 전체 **16/30≈53%**다. -70은 BE 기반 병합 후 실제 AI 제공자 검증 대기다. -87은 dev 6786ef8에 병합된 코드를 확인했다. -88은 MR !90이 dev ec4ccad에 병합됐고 병합 후 CI 246788도 성공했다. Jira는 완료로 전환됐으나 최종 통합 분석·새 Windows/목표 PC 등 제품 검증은 남아 기반 병합/외부 연결 대기로 구분한다. 2026-10-28 사용자 요청으로 MR !76/!86의 실제 dev 병합과 CI 성공을 대조해 Jira -76/-87의 오래된 해야 할 일 표시를 완료로 정리했다. -73은 MR !97의 dev 0a3d62d 병합·CI 247664 성공과 Jira 자동 완료를 확인했다. -74는 MR !98 dev cc8cfbc 병합·CI 247809 성공·Jira 자동 완료를 확인했다. -75는 MR !102 dev 436b20d 병합·CI 248062 성공·Jira 자동 완료를 확인했다. -78은 MR !106 dev b269cf2 병합·CI 248345 성공·Jira 자동 완료를 확인했다. -79는 MR !111 dev 39f7721 병합·CI 249003 성공·Jira 자동 완료를 확인했다. 요청 관리 기반은 병합됐고 실제 AI 연결은 대기다. -85는 담당자·Epic·3포인트를 유지해 활성 4주차 진행 중(기한 2026-11-02)이며 근거/검증 구현을 검토한다. -99는 MR !92 dev 병합·CI 성공 근거를 기록했고, 실제 분석 worker 등 남은 검증을 구분해 담당자·완료 판정은 유지했다.
 
@@ -74,7 +74,7 @@ HTTP 계약은 **31/40개 구현**이며 -79 AI 요청 관리 4개는 dev 병합
 | --- | --- | --- |
 | [-18](https://ssafy.atlassian.net/browse/S15P31B107-18) | 여러 파일 Timestamp 비교·정렬·시간 역전 | dev 1e9fe1a 병합·Jira 완료. `analysis/ordering.py`: 비교 키·타임라인 키·로그 흐름 구간·역전 진단·음수 시간 null. 역전 진단 저장/표시는 -84/-74 후속 |
 | [-19](https://ssafy.atlassian.net/browse/S15P31B107-19) | Run–End 페어링, 누락·중복·고아 End·경계 상태 | MR !96 dev 24f0f68 병합·Jira 완료. `analysis/pairing.py`: 구간 단위 스택 짝 맞춤(겹친 실행 각각 paired)·Subfunction 부모 범위와 부모 End의 boundary_only·공정 재등장 잠정(-43)·range_cut/missing_end·10분 후보·duration. D02 문구·`overlapping-same-function` 예제(99개) 갱신. 흐름을 넘는 부모(공정↔Function)와 boundary_only 승격은 -72, 저장은 -84 |
-| [-72](https://ssafy.atlassian.net/browse/S15P31B107-72) | Process–Step–Function 계층·이벤트 귀속·PROC–POST·메타데이터 복원 | -22/-18/-19 선행. 실행 조회·통합 실행의 핵심 입력 |
+| [-72](https://ssafy.atlassian.net/browse/S15P31B107-72) | Process–Step–Function 계층·이벤트 귀속·PROC–POST·메타데이터 복원 | dev 병합 전(MR 검토). `analysis/hierarchy.py` `build_hierarchy(segments)`: execution 행(process→step, function→subfunction, ordinal·step_no·boundary_only Step)·이벤트 귀속·event_link(sequence duplicate 1:1, 공정 오류 줄의 call)·공정 메타데이터 confirmed/missing/conflict·PROC–POST 순서 묶음(wafer_run_id)·10분 후보(마지막 귀속 기록 기점). D02·D03 문구 갱신. Function은 공정 자식으로 잇지 않음. 저장은 -84 |
 | [-77](https://ssafy.atlassian.net/browse/S15P31B107-77) | 중단·오류·알람을 사건 후보로 묶고 수치 근거 계산 | -22/-19/-72 선행. AI가 최종 선별할 입력 |
 | [-80](https://ssafy.atlassian.net/browse/S15P31B107-80) | 정상 기준 항목 대응·통계·수행 편차 후보 계산 | -22/-72 선행. -81/-84/-85 입력 |
 | [-82](https://ssafy.atlassian.net/browse/S15P31B107-82) | 정상 기준 편차·σ 히트맵 비교 API | P1. -81 선행 |

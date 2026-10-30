@@ -9,7 +9,8 @@
   부모의 실제 End가 오면 아직 열린 자식은 boundary_only로 닫는다(실제 End가 아니므로 end는 비운다).
 - 공정은 PM이 한 장씩 처리하므로 겹치지 않는다. 공정 Run이 End 전에 다시 나오면 앞 공정을 닫는다.
   lot·pj·recipe·wafer·slot이 모두 같으면 duplicate_run, 다르면 End 미기록(missing_end). DATA 잠정안(-43 확인 전).
-- 공정 ↔ Function처럼 흐름을 넘는 부모는 계층 복원(-72)이 key로 범위를 좁히거나 상태를 올려 정한다.
+  웨이퍼가 없는 공정(POST, 4차 멘토링)은 같은 공정인지 가릴 값이 없으므로 missing_end다.
+- 공정 ↔ Function처럼 흐름을 넘는 부모는 계층 복원(-72)이 정한다(analysis/hierarchy.py).
 가상 Run·End·시작 시각·수행 시간을 만들지 않고, 음수·미상 시간을 0초로 보정하지 않는다.
 """
 
@@ -32,6 +33,7 @@ class Pair(NamedTuple):
     # 10분 누락 후보. missing_end만 True가 될 수 있고, 관측 시각이 역전·미상이면 None(invalid_observation_time)
     candidate: Optional[bool] = False
     boundary: Optional[ParsedEvent] = None  # boundary_only를 닫은 부모의 실제 End
+    parent: Optional[ParsedEvent] = None  # Subfunction만. 그것을 연 Function의 Run
 
 
 def pair_key(e: ParsedEvent) -> Tuple:
@@ -58,6 +60,7 @@ def pair_runs(
     functions = defaultdict(list)  # (pm, submodule) → 열린 Function. Subfunction의 부모 후보
     children = defaultdict(list)  # Function event_id → 그 안에서 연 Subfunction 짝 범위
     pairs = []
+    parent_of = {}  # Subfunction 이벤트 → 부모 Function Run
     observed_end = None  # 다른 흐름의 시각으로 늘리지 않는다
 
     def close(k, boundary=None):
@@ -83,11 +86,13 @@ def pair_runs(
             else:  # 겹친 Function이면 이 Subfunction을 열어 둔 쪽을 찾는다
                 parent = next((f for f in reversed(parents) if open_runs.get((k, f.event_id))), None)
             k = (k, parent and parent.event_id)
+            parent_of[e.event_id] = parent
         if e.event_type in _RUN:
             stack = open_runs[k]
             if level == "process" and stack:
                 prev = stack.pop()
-                same = all(prev.attrs.get(a) == e.attrs.get(a) for a in _IDENTITY)
+                same = prev.attrs.get("wafer") is not None and all(
+                    prev.attrs.get(a) == e.attrs.get(a) for a in _IDENTITY)
                 pairs.append(Pair(prev, None, "duplicate_run" if same else "missing_end"))
             stack.append(e)
             last_run[k] = e
@@ -110,6 +115,7 @@ def pair_runs(
     for k in list(open_runs):
         close(k)
     threshold = Decimal(str(missing_end_minutes)) * 60_000_000
+    pairs = [p._replace(parent=parent_of.get((p.run or p.end).event_id)) for p in pairs]
     return [p._replace(candidate=_candidate(p.run.ts, observed_end, threshold)) if p.status == "missing_end" else p
             for p in pairs]
 
