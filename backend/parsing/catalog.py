@@ -149,7 +149,7 @@ def index_day(
     그래서 다음 날 공정 파일도 읽는다. 그날 파일은 모두 돌려주고, 다음 날 파일은 그날 공정의 줄이 있을 때만 넣는다.
     시각이 없는 공정 줄은 어느 공정 것인지 몰라 뺀다.
     """
-    # shortcut: 자정에 PROC가 끝나고 바로 POST가 시작하면 POST는 다음 날 목록에 들어간다. 세트 묶기를 BE와 정하면 다시 본다.
+    # 자정 뒤 시작한 POST는 다음 날 목록에 들어간다. PROC·POST는 별개 공정이라 날짜를 각자 따른다(설계 4.4).
     today = index_processes(template, list_files(template, date, profile, source_root), profile, pm, pm_aliases)
     next_date = (datetime.strptime(date, "%Y%m%d") + timedelta(days=1)).strftime("%Y%m%d")
     tomorrow = index_processes(template, list_files(template, next_date, profile, source_root), profile, pm, pm_aliases)

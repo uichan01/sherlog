@@ -77,16 +77,16 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 - `attrs` 고정 이름: `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_no`, `step_name`, `subfunction`, `alarm_id`. 프로파일이 바뀌어도 이 이름은 그대로다. 검증기가 공정 시작 줄의 `recipe`, Step 줄의 `step_no`, Subfunction 줄의 `subfunction`, 알람 줄의 `pm`·`alarm_id`를 요구한다(설계 7장). 값은 문자열이다. `alarm_id`는 앞자리 0을 보존한다
 
 **알아 둘 것**
-- **자정을 넘긴 공정:** `index_day`는 그날 시작한 공정만 내고, 그 공정의 End가 다음 날 파일에 있으면 가져온다. 자정에 PROC가 끝나고 POST가 바로 시작하면 POST는 다음 날 목록에 들어간다. PROC·POST를 묶는 방법은 BE 2가 정한다(설계 4.4, 12장).
+- **자정을 넘긴 공정:** `index_day`는 그날 시작한 공정만 내고, 그 공정의 End가 다음 날 파일에 있으면 가져온다. 자정 뒤 시작한 POST는 다음 날 목록에 들어간다. PROC·POST는 별개 공정이라 그대로가 맞다(설계 4.4, 10-30).
 - **품질을 확인하고 쓴다:** `parse_status`가 `partial`이면 `unparsed_reason`에 빠진 이유가 있다(예: `process_type_unknown`, `pm_mismatch`, `line_incomplete`). `unparsed` 줄은 `event_type`이 없다. 원문에 없는 값을 추정해 채우지 않는다.
 - **마지막 줄:** 쓰는 중이던 마지막 줄은 `line_incomplete` 사유로 남는다. 다음 분석이 처음부터 읽으므로 버려지지 않는다(설계 4.1).
 
 **회의 결정 D01~D06과 DATA 출력 (10-27, -104)**
 
-[D01~D06 결정](../requirements/DOMAIN_DECISIONS.md)은 DATA 검토 없이 정해졌다. 아래는 DATA 출력과 더미 로그로 확인한 사실과 DATA 입장이다. 멘토 확인이 필요한 것은 -43으로 묻는 중이다.
+[D01~D06 결정](../requirements/DOMAIN_DECISIONS.md)은 DATA 검토 없이 정해졌다. 아래는 DATA 출력과 더미 로그로 확인한 사실과 DATA 입장이다. 멘토 확인이 필요했던 것은 4차 멘토링(10-29)에서 답을 받았다.
 
 - **파일을 넘는 연결(D01):** 한 로그 흐름은 같은 PM(`source_root`)·`log_type`이고, `parsing.engine.match_file(log_profile, 파일 이름)`이 주는 이름 그룹 중 `date`·`hour`를 뺀 값(예: `submodule`)이 같은 파일들이다. 흐름 안의 순서는 (`date`, `hour`)다. 이 그룹은 승인 프로파일의 파일 이름 규칙이 정하므로 "승인 프로파일이 정한 연속성"으로 쓸 수 있다.
-  - 시간 파일이 하나 빠졌을 때, 그 시간에 기록이 없었는지 파일을 잃었는지는 로그로 알 수 없다(멘토 답 10-14: 로그 누락은 흔하고, 로그가 없다고 실행되지 않은 것은 아니다). DATA는 빠진 시간을 "공백인지 알 수 없음"으로 둔다.
+  - 시간 파일이 빠지면 그 흐름에 그 시간 기록이 없었던 것이다. 파일 유실은 없고 줄 단위 누락만 있을 수 있다(10-29 멘토). 그래도 앞뒤의 Run·End가 같은 실행인지 확정할 수 없으므로 흐름을 그 자리에서 끊는다. -18 `ordering.segments`가 이미 그렇게 한다(설계 4장, 10-30).
 - **Run–End 짝 키(D02):** (`pm`, `submodule`, `function`)이다. 층마다 같은 함수 이름을 쓰므로 `submodule`이 꼭 들어간다(멘토 답 10-21). 실행 ID·스레드 ID는 보통 없다(멘토 답 10-14).
 - **같은 함수가 겹친 실행(D02):** 더미 `dummy_logs/dummy_logs_success/20261006/Submodule10_23.log`(error 세트도 같다)의 1·3행이 FUNCTION28 Run, 6·8행이 End [ABORTED]다.
   - 각 Run 뒤에 서로 다른 subfunction이 시작되고(2행 subfunction4, 4행 subfunction1), 7행 타임아웃 오류가 subfunction4를 가리킨다. 그래서 8행 End가 첫 Run의 것이다. Run 2번 + End 2번은 겹친 두 실행이고, **나중 Run과 먼저 온 End가 짝**이다.
@@ -98,7 +98,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 - **웨이퍼 값(D03):** 웨이퍼를 가리키는 값이 세 가지다. 공정 Run 줄의 `DUMMYLOT002.A01`(LOT+접미사, `attrs.wafer`)과 그 뒤 숫자(0~24, `attrs.slot`), Submodule 로그의 `wafer id : Wafer20`(`attrs.wafer_id`)이다.
   - 더미 생성기(`dummy_logs/log_gen.py` 223행, 331~341행)는 셋을 서로 무관한 난수로 만든다. `wafer id`는 한 공정 안에서도 1초 사이에 여러 번 바뀐다.
   - 10-29 멘토 답: `A01`의 A·B는 FOUP(로드 포트), 숫자는 웨이퍼이고, 한 공정 동안 웨이퍼 ID는 바뀌지 않는다. **공정의 웨이퍼 근거는 공정 Run 줄의 `lot`·`wafer`·`slot`만 쓴다.** 기본 프로파일 v6부터 Submodule의 `wafer id` 값은 `attrs.wafer_id`로 뽑아 `attrs.wafer`와 섞이지 않는다(-143. v4~v5는 둘 다 `attrs.wafer`여서 [조회 규칙](QUERY_RULES.md) 4번의 `conflict`가 날 수 있었다).
-  - POST 줄에는 LOT·웨이퍼가 없다(10-29 멘토). 생성기도 뺐다(-142). 그래서 PROC·POST는 같은 PM 안의 순서로만 묶을 수 있다. D03 ②의 LOT+웨이퍼 일치 조건을 빼고 "중간에 새 PROC 없음, 후보 PROC 하나"라는 순서 조건만 남기자는 것이 DATA 입장이다(설계 4.4).
+  - POST 줄에는 LOT·웨이퍼가 없다(10-29 멘토). 생성기도 뺐다(-142). 그래서 PROC·POST를 웨이퍼 세트로 묶지 않는다(10-30 DATA 결정). POST는 모듈마다 도는 별개 공정이고, 같은 PM의 시작 시각순으로 PROC 뒤에 놓인다. D03은 "묶지 않는다"로, D04는 POST를 미연결 경고로 세지 않게 바꾸자는 것이 DATA 입장이다(설계 4.4).
 - **`source_module`(D05, P2):** P2 설계 참고본의 `source_module`은 DATA의 `submodule`(+`pm`)이다. 새 필드는 없다. Run·End 줄은 줄의 `[Submodule10]`에서, 모듈 이름이 없는 줄(`subfunction1 Start.`, `ERROR : …`)은 승인 프로파일의 파일 이름 규칙(`Submodule10_23.log`)에서 채운다. 둘 다 DATA 원형이다. [P2 연동 결정](../requirements/P2_INTEGRATION_DECISIONS.md) 4장의 "파일 이름으로 확정하지 않는다"는 LLM이 낸 모듈 문자열과 실험용 파일 이름 규칙에 대한 말이다.
 
 ## 4. AI(정의찬) — LLM 프로파일
