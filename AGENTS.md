@@ -20,7 +20,7 @@ Jira 이슈·브랜치·커밋·MR 작업은 `sherlog-jira-gitlab` 스킬(`.agen
 - 일반 작업은 Jira Task·Bug를 확보한 뒤 최신 `origin/dev`에서 `feat/<ISSUE-KEY>-<topic>` 브랜치를 생성해 진행한다. 이전에 만든 브랜치·커밋 이름은 고치지 않는다.
 - `main`과 `dev`에는 직접 기능을 구현하거나 커밋하지 않는다.
 - `feat/*` Merge Request의 Target은 항상 `dev`로 설정한다.
-- MR은 리뷰 준비가 끝났을 때 연다. Draft MR은 쓰지 않는다 — 작업 중 CI는 `feat/*` 브랜치에 push만 해도 돈다.
+- MR은 리뷰 준비가 끝났을 때 연다. Draft MR은 쓰지 않는다. CI는 MR을 열어야 돈다 — `feat/*` push만으로는 돌지 않으니 MR 전에는 로컬에서 테스트한다.
 - `feat/*` 브랜치는 `dev` 병합 완료를 확인한 직후 원격과 로컬에서 모두 삭제한다.
 - `dev`에서 `main`으로의 병합은 사용자가 배포를 명시적으로 요청한 경우에만 진행한다.
 - 상세 명령과 예외 절차는 `docs/BRANCH_STRATEGY.md`를 따른다.

@@ -2,10 +2,8 @@ workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
-    # feat/* push도 CI를 돌린다 (-117, Draft MR 대신). MR이 열린 브랜치는 MR 파이프라인만 — 같은 커밋에 두 번 돌지 않게
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^feat\// && $CI_OPEN_MERGE_REQUESTS
-      when: never
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^feat\//
+    # feat/* push는 돌리지 않는다 (-117에서 넣었다가 뺌). 대부분 push 직후 MR이 열려 같은 커밋을 두 번 돌렸고,
+    # MR · dev 잡이 기다리는 동안 러너 자리의 36%를 차지했다 (10/29 ~ 10/30 측정). 병합 관문은 MR 파이프라인
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
     - if: $CI_PIPELINE_SOURCE == "web"
 
@@ -13,18 +11,6 @@ stages: [test, deploy, package]
 
 default:
   interruptible: true                   # 같은 브랜치 · MR · dev에 새 커밋이 오면 옛 파이프라인 잡은 취소해도 된다 (배포만 예외)
-
-# push 직후 MR을 열면 같은 커밋에 push · MR 파이프라인이 둘 다 생긴다 → MR 쪽에서 push 쪽을 취소 (-160, .gitlab/cancel_branch_pipeline.py)
-# 토큰은 Environment scope `cancel-branch-pipeline` → 이 잡에만. 토큰이 없거나 실패해도 MR은 안 막음. 테스트 잡보다 먼저 줄 서도록 맨 앞에 둔다
-cancel-branch-pipeline:
-  stage: test
-  image: python:3.14.10-slim
-  allow_failure: true
-  environment: { name: cancel-branch-pipeline, action: prepare }   # 배포가 아니라 변수 범위용
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-  script:
-    - python .gitlab/cancel_branch_pipeline.py
 
 # dev 머지 결과가 MR 브랜치(두 번째 부모)와 파일까지 같으면 그 내용은 MR 파이프라인에서 이미 통과했다 (Pipelines must succeed)
 # → 테스트 잡은 바로 성공, 배포 · 알림은 그대로 (-160). 다르면(그사이 dev가 앞서 나감) 평소대로 테스트. 10/25 ~ 10/30 머지 104번 중 71번이 같음
@@ -254,7 +240,7 @@ package-windows:                        # electron-builder가 Wine으로 NSIS �
   script:
     - python .gitlab/ci_notify.py
 
-notify-success:                         # 성공은 dev만 (feat · MR 성공은 조용히)
+notify-success:                         # 성공은 dev만 (MR 성공은 조용히)
   extends: .notify
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
