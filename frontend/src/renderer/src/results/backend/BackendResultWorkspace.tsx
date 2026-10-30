@@ -28,7 +28,7 @@ export function BackendResultWorkspace({api,job,onHome,onSettings,onStatus,navig
   const summary=state.summary.data,detail=state.detail.data,event=state.event.data,source=state.source.data
   return <div className="app-with-navigation"><SideNavigation actual current={state.view==='incidents'?'anomaly':'results'} onAnomaly={()=>model.showIncidents()} onHome={onHome} onSettings={onSettings} onResults={()=>model.backToList()}/><main className="selection-main result-main actual-result-main">
     <div className="result-toolbar"><h1 className="title-1" tabIndex={-1}>{state.view==='list'?'실제 결과 · 실행 목록':state.view==='detail'?'실제 실행 상세':state.view==='incidents'?'실제 이상 분석':'실제 공정 타임라인'}</h1><Button variant="outline" onClick={onStatus}>실제 작업 상태로</Button><Button variant="outline" onClick={()=>model.showIncidents()}>실제 이상 분석 열기</Button>{state.view!=='list'&&<Button variant="outline" onClick={()=>model.backToList()}>실행 목록으로</Button>}</div>
-    <p className="caption">{job.pm} · {job.target_date} · {job.profile_version} · 작업 {job.job_id}</p>
+    <p className="caption">{job.equipment_id} · {job.pm} · {job.target_date} · {job.profile_version} · 작업 {job.job_id}</p>
     <Alert role="note"><AlertTitle>저장된 서버 결과를 조회해요</AlertTitle><AlertDescription>현재 통합 실행기는 미연결이에요. 이 화면은 저장된 실행·이벤트만 표시하며 자동 AI 호출·정상 비교를 수행하지 않아요. 사건별 AI 요청은 명시적으로 선택해요. 실패·취소 작업은 저장된 부분 결과와 관측 공백을 함께 확인해 주세요.</AlertDescription></Alert>
     {state.view==='list'&&<>
       <Panel title="실제 작업 요약" actions={<Button variant="outline" disabled={state.summary.loading} onClick={()=>void model.summary()}>요약 다시 조회</Button>}><ReadState value={state.summary} retry={()=>void model.summary()}/>{summary&&<>

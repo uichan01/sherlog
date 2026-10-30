@@ -75,14 +75,14 @@ class HistoryService:
             if cursor:
                 sid, offset, snapshot = self.paging.resolve(cursor, binding, limit)
             clauses, args = ["json_extract(config_json,'$.mode')=?"], [filters['mode']]
-            for name, column, operator in (('pm', 'pm', '='), ('status', 'status', '='),
+            for name, column, operator in (('module_id', 'module_id', '='), ('status', 'status', '='),
                                             ('date_from', 'target_date', '>='), ('date_to', 'target_date', '<=')):
                 if filters[name] is not None:
                     clauses.append(column + operator + '?')
                     args.append(filters[name])
             try:
                 with self.database.reader() as unit, unit.query_budget(self.query_seconds):
-                    rows = unit.fetchall("SELECT job_id,profile_version,pm,target_date,status,stage,progress,created_at,started_at,finished_at,"
+                    rows = unit.fetchall("SELECT job_id,profile_version,module_id,json_extract(config_json,'$.equipment_id') AS equipment_id,json_extract(config_json,'$.pm') AS pm,target_date,status,stage,progress,created_at,started_at,finished_at,"
                         "json_extract(config_json,'$.mode') AS mode FROM analysis_job WHERE " + ' AND '.join(clauses) +
                         f' ORDER BY {CREATED_KEY} DESC,job_id DESC LIMIT ?', (*args, self.max_scan + 1))
                     if len(rows) > self.max_scan:

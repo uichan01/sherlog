@@ -51,3 +51,6 @@
 .settings-profiles select { padding:var(--space-2);border:1px solid var(--line-control);border-radius:var(--radius-m);color:var(--fg);background:var(--fill-weak);max-width:100%; }
 .settings-profiles table { width:100%;font-size:13px; }.settings-profiles th,.settings-profiles td { padding:var(--space-3);overflow-wrap:anywhere; }.settings-profiles tr[aria-selected='true'] { background:var(--accent-weak); }
 .settings-profile-scroll { max-height:350px;overflow:auto; }.settings-profile-scroll th { position:sticky;top:0;background:var(--surface-subtle); }.settings-profiles pre { white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;font:13px/1.6 var(--font-mono); }
+
+.settings-alarm-panel > fieldset { min-width:0; border:1px solid var(--line); border-radius:var(--radius-m); padding:var(--space-4); margin-top:var(--space-3); }
+.settings-alarm-panel > fieldset > legend { padding:0 var(--space-2); font-weight:600; }

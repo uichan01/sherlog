@@ -8,6 +8,7 @@ from api.errors import ApiError
 from api.job_models import JobFile,JobFilePage
 from api.job_repository import ACTIVE,JobCancelled,JobRepository
 from api.profile_repository import load_profile,row_for
+from api.settings_service import find_module,module_scope
 
 
 class JobContext:
@@ -61,15 +62,12 @@ class JobService:
         try:
             date_value(body.target_date)
             settings,tag=self.settings.get()
-            pm=settings.pm_aliases.get(body.pm,body.pm)
-            module=next((m for m in settings.modules if m.pm==pm),None)
-            if module is None:raise ApiError(404,'RESOURCE_NOT_FOUND','등록된 PM을 찾을 수 없습니다.')
+            module=find_module(settings,body.module_id)
             with self.database.reader() as unit:
-                self.repository.capacity(unit,pm)
+                self.repository.capacity(unit,module.module_id)
                 profile=load_profile(row_for(unit,body.profile_version))
                 if profile.status!='approved':raise ApiError(409,'PROFILE_NOT_APPROVED','승인된 프로파일을 선택하세요.')
-            roots={pm:module.root.model_dump(mode='json')}
-            if settings.alarm_root is not None:roots['alarm']=settings.alarm_root.model_dump(mode='json')
+            roots,aliases=module_scope(settings,module)
             issues=[]
             for source,root in roots.items():
                 if source=='alarm' and body.mode=='process_index':continue
@@ -78,7 +76,8 @@ class JobService:
                 except ApiError:
                     if source!='alarm' or not body.allow_alarm_unavailable:raise
                     issues.append({'stage':'catalog','source_root':'alarm','code':'ALARM_UNAVAILABLE','message':'알람 루트에 접근할 수 없어 미관측 경고를 수락했습니다.'})
-            config={'mode':body.mode,'roots':roots,'pm_aliases':dict(settings.pm_aliases),
+            # Snapshot the names: history keeps showing them after a rename or module deletion.
+            config={'mode':body.mode,'equipment_id':module.equipment_id,'pm':module.pm,'roots':roots,'pm_aliases':aliases,
                     'baselines':[b.model_dump(mode='json') for b in body.baselines],
                     'policy':settings.defaults.model_dump(mode='json'),'observation_start':None,'observation_end':None,
                     'allow_alarm_unavailable':body.allow_alarm_unavailable,'_lifecycle':{'catalog_complete':False}}
@@ -86,7 +85,7 @@ class JobService:
                 with self.settings.guard:
                     if self.closed:raise ApiError(503,'NOT_READY','작업 접수가 종료되었습니다.')
                     if self.settings.get()[1]!=tag:raise ApiError(409,'SOURCE_CHANGED','설정이 변경되었습니다. 다시 요청하세요.')
-                    return self.database.write(lambda unit:self.repository.insert(unit,body,pm,config,issues))
+                    return self.database.write(lambda unit:self.repository.insert(unit,body,module.module_id,config,issues))
             # A short accepted commit completes even if HTTP disconnects. Shutdown
             # waits for admissions before touching active rows or closing the DB.
             work=asyncio.create_task(asyncio.to_thread(commit))

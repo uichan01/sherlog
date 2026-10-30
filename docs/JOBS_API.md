@@ -16,18 +16,18 @@
 세션·Host·Origin·공통 ErrorResponse와 Cache-Control: no-store를 사용한다. 미정의/중복 쿼리, 조회·취소 본문을 거부한다. GET /api/jobs 이력 목록은 -86이며 현재 등록된 POST 경로의 허용하지 않는 메서드이므로 405다. 실행 상세·집계·분석 결과는 후속 -73/-84 범위다.
 
 ```json
-{"pm":"Module1","target_date":"20261006","profile_version":"dummy-etch-v4","mode":"full","baselines":[],"allow_alarm_unavailable":false}
+{"module_id":"<설정 PUT 응답의 module_id>","target_date":"20261006","profile_version":"dummy-etch-v4","mode":"full","baselines":[],"allow_alarm_unavailable":false}
 ```
 
 ## 접수와 고정된 설정
 
-실제 달력 날짜·대표 PM/별칭·등록 루트 접근·approved 프로파일을 확인한다. 선택한 정상 기준은 PM·프로파일·recipe·process_type이 모두 맞아야 한다. baseline_id=null은 명시적 비교 생략이다. 중복 recipe/process_type은 거부한다. process_index에서는 기준 비교와 Alarm 미관측 수락을 받지 않는다.
+실제 달력 날짜·등록된 module_id(이름·별칭은 받지 않음)·등록 루트 접근·approved 프로파일을 확인한다. 선택한 정상 기준은 module_id·프로파일·recipe·process_type이 모두 맞아야 한다. baseline_id=null은 명시적 비교 생략이다. 중복 recipe/process_type은 거부한다. process_index에서는 기준 비교와 Alarm 미관측 수락을 받지 않는다.
 
-설정·루트 확인은 파일 본문을 읽지 않는다. 설정 ETag를 다시 확인한 뒤 settings.guard→단일 writer 순서로 접수한다. 동일 PM의 queued/parsing/analyzing은 409 JOB_IN_PROGRESS와 기존 job_id, 다른 PM의 활성 작업이 있으면 503 BUSY다. 두 검사는 INSERT와 같은 트랜잭션에서 반복해 동시 요청이 모두 접수되지 않게 한다. 초기 전역 제한은 full/process_index 합쳐 1개다.
+설정·루트 확인은 파일 본문을 읽지 않는다. 설정 ETag를 다시 확인한 뒤 settings.guard→단일 writer 순서로 접수한다. 같은 모듈(module_id)의 queued/parsing/analyzing은 409 JOB_IN_PROGRESS와 기존 job_id, 다른 모듈의 활성 작업이 있으면 503 BUSY다. 두 검사는 INSERT와 같은 트랜잭션에서 반복해 동시 요청이 모두 접수되지 않게 한다. 초기 전역 제한은 full/process_index 합쳐 1개다.
 
-결과는 항상 새 job_id다. 당시 roots·pm_aliases·policy·baselines·mode·Alarm 수락과 observation_start/end를 config_json에 고정한다. 작업 컬럼의 PM·날짜·프로파일·상태·진행률은 JSON에 중복 저장하지 않는다. 최초 관측 범위와 파일 수·읽은 줄 수는 미확정 null이다. 설정을 바꿔도 과거 snapshot은 바뀌지 않는다.
+결과는 항상 새 job_id다. 당시 equipment_id·pm(로그 이름)·roots(그 설비의 알람 루트 포함)·같은 설비의 pm_aliases·policy·baselines·mode·Alarm 수락과 observation_start/end를 config_json에 고정한다. 작업 컬럼의 module_id·날짜·프로파일·상태·진행률은 JSON에 중복 저장하지 않는다. 응답(JobProgress·목록)은 module_id와 함께 접수 시점의 equipment_id·pm 사본을 표시용으로 준다. 모듈 이름·경로를 바꾸거나 모듈을 지워도 과거 작업은 당시 이름으로 보이고 같은 module_id로 이어진다. 최초 관측 범위와 파일 수·읽은 줄 수는 미확정 null이다. 설정을 바꿔도 과거 snapshot은 바뀌지 않는다.
 
-전용 Alarm 루트 접근 실패는 full의 allow_alarm_unavailable=true에서만 명시적 ALARM_UNAVAILABLE issue로 남기고 접수한다. process_index는 Alarm 접근을 수행하지 않는다. 필수 PM 루트 실패는 빈 성공으로 대체하지 않는다. 날짜별 실제 파일 선택·다음 날 관측·필수 공정 파일 판단은 실행기(-84)가 수행한다.
+전용 Alarm 루트 접근 실패는 full의 allow_alarm_unavailable=true에서만 명시적 ALARM_UNAVAILABLE issue로 남기고 접수한다. process_index는 Alarm 접근을 수행하지 않는다. 필수 모듈 루트 실패는 빈 성공으로 대체하지 않는다. 날짜별 실제 파일 선택·다음 날 관측·필수 공정 파일 판단은 실행기(-84)가 수행한다.
 
 ## 상태와 실행기 포트
 

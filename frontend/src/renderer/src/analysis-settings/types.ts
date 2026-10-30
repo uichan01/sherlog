@@ -1,9 +1,9 @@
-import type { ApiPathTemplateResult, ApiDateItemPage } from '../../../shared/api-types.ts'
+import type { ApiPathTemplateResult, ApiDateItemPage, ApiRootConfig, ApiPmCandidateResult } from '../../../shared/api-types.ts'
 export type SourceType = 'REAL_MASKED' | 'MENTOR_DUMMY' | 'SYNTHETIC'
-export interface SettingsModule { id: string; name: string; pathTemplate: string; sourceType?: SourceType; maskingScope?: string; defaultProfileVersion?:string|null; defaultBaselineCount?:number }
+export interface SettingsModule { id: string; equipmentId?: string; aliases?: string[]; name: string; pathTemplate: string; sourceType?: SourceType; maskingScope?: string; defaultProfileVersion?:string|null; defaultBaselineCount?:number }
 export interface SettingsDates {month:string;page:ApiDateItemPage|null;loading:boolean;error:string}
 export interface SettingsData {
-  modules: SettingsModule[]; alarmFileTemplate: string; defaultModule: string
+  modules: SettingsModule[]; alarmRoots?: Record<string, ApiRootConfig>; alarmFileTemplate: string; defaultModule: string
   rememberLast: boolean; missingEndMinutes: number; deviationPercent: number
   aiEnabled: boolean; maxEvidenceLines: number; retentionCount: number
   alarmSourceType?: SourceType; alarmMaskingScope?: string; resultDirectory?: string
@@ -19,5 +19,6 @@ export interface SettingsAdapter {
   save(data: SettingsData, revision: number, signal: AbortSignal): Promise<SettingsSnapshot>
   check(module: SettingsModule, signal: AbortSignal): Promise<PathCheck>
   inferPathTemplate?(pm: string, selectedPath: string, targetDate: string, signal: AbortSignal): Promise<ApiPathTemplateResult>
+  pmCandidates?(path: string, date: string, signal: AbortSignal): Promise<ApiPmCandidateResult>
   dates?(module:SettingsModule,month:string,cursor:string|undefined,signal:AbortSignal):Promise<ApiDateItemPage>
 }

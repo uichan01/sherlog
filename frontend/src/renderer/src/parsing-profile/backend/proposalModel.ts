@@ -45,7 +45,7 @@ export class ProposalModel {
     if(this.state.working||this.state.loading||this.disposed)return
     const serial=++this.serial;this.patch({loading:true,error:'',...(!cursor?{selected:[]}:{}),page:null})
     try{
-      const page=unwrap(await this.api.listCatalogFiles({query:{pm:this.logs.moduleId,target_date:this.logs.date,limit:100,...(cursor?{cursor}:{})}}))
+      const page=unwrap(await this.api.listCatalogFiles({query:{module_id:this.logs.moduleId,target_date:this.logs.date,limit:100,...(cursor?{cursor}:{})}}))
       if(serial!==this.serial||this.disposed)return
       if(page.page.provisional||new Set(page.items.map(sampleKey)).size!==page.items.length)throw Error('파일 목록을 확정하지 못했어요. 다시 조회해 주세요.')
       this.patch({page:structuredClone(page),loading:false})
@@ -65,10 +65,10 @@ export class ProposalModel {
     const serial=++this.serial,s=structuredClone(this.state);this.patch({working:true,error:''})
     try{
       const settings=unwrap(await this.api.getSettings({}));if(serial!==this.serial||this.disposed)return null
-      const module=settings.modules.find(row=>row.pm===this.logs.moduleId)
+      const module=settings.modules.find(row=>row.module_id===this.logs.moduleId)
       if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error(messages.SOURCE_CHANGED)
       if(!settings.defaults.ai_enabled)throw Error(messages.AI_DISABLED)
-      const response=await this.api.proposeProfile({body:{name:s.name.trim(),version:s.version,samples:{pm:this.logs.moduleId,target_date:this.logs.date,files:s.selected},instructions:s.instructions.trim()}})
+      const response=await this.api.proposeProfile({body:{name:s.name.trim(),version:s.version,samples:{module_id:this.logs.moduleId,target_date:this.logs.date,files:s.selected},instructions:s.instructions.trim()}})
       if(serial!==this.serial||this.disposed)return null
       const record=unwrap(response)
       if(!response.ok||!response.etag||!record.profile_version||record.profile.name!==s.name.trim()||record.profile.version!==s.version||record.profile.source!=='llm'||record.profile.status!=='draft'||record.validation!==null)throw Error('후보 응답을 확인하지 못했어요. 목록에서 저장 여부를 확인해 주세요.')

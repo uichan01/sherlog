@@ -34,7 +34,7 @@
 | 부하 제한 | 초기 실행기는 full/process_index 분석을 전역 1개로 시작한다. 같은 PM 중복은 항상 409. 확장 전 목표 PC에서 CPU/RSS/디스크를 측정한다. | API가 다른 PM에 확장 가능해도 동시에 무제한 실행할 필요는 없다. 초과는 503 BUSY다. |
 | DB 버전 | 초기 생성과 기존 DB 업그레이드를 구분한다. user_version 등으로 실제 버전 확인 후 지원하지 않는 DB는 시작을 중단한다. | CREATE TABLE IF NOT EXISTS만으로 변경된 스키마가 적용되지는 않는다. 버전별 마이그레이션은 후속 구현이다. |
 
-근거: [SQLite WAL](https://www.sqlite.org/wal.html), [foreign_keys](https://www.sqlite.org/foreignkeys.html), [synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous). 실제 배포 Python/SQLite 버전에서 STRICT·JSON 함수·트리거 지원도 확인한다. 위 연결·내구성 정책은 -66에서 구현했다. 분석 실행 부하 제한과 업무 상태 복구, 배포 PC 성능 검증은 후속 작업이다. 신규 DB는 DDL과 user_version=1을 같은 트랜잭션으로 생성하며 기존 버전 0/미지원 버전은 자동 수정하지 않고 거부한다.
+근거: [SQLite WAL](https://www.sqlite.org/wal.html), [foreign_keys](https://www.sqlite.org/foreignkeys.html), [synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous). 실제 배포 Python/SQLite 버전에서 STRICT·JSON 함수·트리거 지원도 확인한다. 위 연결·내구성 정책은 -66에서 구현했다. 분석 실행 부하 제한과 업무 상태 복구, 배포 PC 성능 검증은 후속 작업이다. 신규 DB는 DDL과 user_version(현재 2)을 같은 트랜잭션으로 생성하며 기존 버전 0/미지원 버전은 자동 수정하지 않고 거부한다.
 
 동일 PM 작업 중복 검사와 접수, 정상 기준 버전 배정, AI 중복 요청 검사는 writer의 같은 트랜잭션에서 처리한다. `MAX(version)+1`을 읽고 나중에 저장하면 경합할 수 있으므로 BEGIN IMMEDIATE 안에서 조회·삽입한다. feedback_json append도 읽기/변경/쓰기 전체를 원자적으로 처리한다. 존재/호환성 검증을 통과하기 전에 부분 관계를 커밋하지 않는다.
 

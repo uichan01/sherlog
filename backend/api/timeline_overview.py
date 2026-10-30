@@ -118,7 +118,7 @@ class TimelineOverviewService:
                     for values in grouped:
                         bins[values['bin']].update({name: values[name] for name in ('events','errors','alarms')})
             config = json.loads(row['config_json'])
-            job = Job(**{name: row[name] for name in ('job_id','profile_version','pm','target_date','status','stage','progress','created_at','started_at','finished_at')},
+            job = Job(**{name: row[name] for name in ('job_id','profile_version','module_id','target_date','status','stage','progress','created_at','started_at','finished_at')},
                 config=JobConfig(**{name: config[name] for name in JobConfig.model_fields}), issues=diagnostics(row).get('issues',[]))
             coverage, _ = ExecutionService._coverage(unit,job,config)
             result = TimelineOverview(bins=bins,untimed_count=untimed,coverage=coverage,provisional=provisional)

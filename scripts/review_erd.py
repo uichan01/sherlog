@@ -87,7 +87,7 @@ def fixture(db):
         insert(db, "parsing_profile", profile_version=profile,
                profile_json=json.dumps({"name": "demo", "version": int(profile[-1]), "status": "approved"}))
     for job, profile in (("j1", "demo-v1"), ("j2", "demo-v2")):
-        insert(db, "analysis_job", job_id=job, profile_version=profile, pm="PM1", target_date="20261006", status="completed",
+        insert(db, "analysis_job", job_id=job, profile_version=profile, module_id="mod-1", target_date="20261006", status="completed",
                progress=100, created_at="2026-10-26T00:00:00Z", started_at="2026-10-26T00:00:01Z", finished_at="2026-10-26T00:00:02Z")
         insert(db, "log_file", job_id=job, file_id="f", source_root="PM1", source_file="20261006/proc.log")
     for event, attrs, kind, ts in (
@@ -100,7 +100,7 @@ def fixture(db):
     insert(db, "execution", job_id="j1", execution_id="p", execution_type="process", start_event_id="run",
            end_event_id="end", pairing_status="paired")
     db.execute("UPDATE parsed_event SET execution_id='p' WHERE job_id='j1'")
-    insert(db, "normal_baseline", baseline_id="b", profile_version="demo-v1", pm="PM1", recipe="R1",
+    insert(db, "normal_baseline", baseline_id="b", profile_version="demo-v1", module_id="mod-1", recipe="R1",
            process_type="PROC", version=1)
 
 
@@ -126,16 +126,16 @@ def metadata(db, job, process):
 
 
 def validate_cohort(db, baseline, job, execution):
-    row = db.execute("""SELECT b.pm bpm,b.profile_version bp,b.recipe,b.process_type,
-        j.pm,j.profile_version,j.status,x.execution_type,s.process_type observed_type
+    row = db.execute("""SELECT b.module_id bmodule,b.profile_version bp,b.recipe,b.process_type,
+        j.module_id,j.profile_version,j.status,x.execution_type,s.process_type observed_type
         FROM normal_baseline b JOIN analysis_job j JOIN execution x ON x.job_id=j.job_id
         LEFT JOIN parsed_event s ON s.job_id=x.job_id AND s.event_id=x.start_event_id
         WHERE b.baseline_id=? AND j.job_id=? AND x.execution_id=?""", (baseline, job, execution)).fetchone()
     if not row or row["status"] != "completed" or row["execution_type"] != "process":
         raise ValueError("not a completed process")
     recipe = metadata(db, job, execution)["recipe"]
-    if (row["bpm"], row["bp"], row["recipe"], row["process_type"]) != (
-        row["pm"], row["profile_version"], recipe["value"], row["observed_type"]
+    if (row["bmodule"], row["bp"], row["recipe"], row["process_type"]) != (
+        row["module_id"], row["profile_version"], recipe["value"], row["observed_type"]
     ) or recipe["state"] != "known":
         raise ValueError("incompatible baseline cohort")
 
@@ -237,8 +237,8 @@ class ReviewTests(unittest.TestCase):
         self.db.execute("UPDATE parsed_event SET attrs_json=? WHERE event_id='meta'", ('{"recipe":"R1","wafer_id":"W1"}',))
         self.assertEqual(metadata(self.db, "j1", "p")["wafer"]["state"], "missing")
 
-    def test_baseline_profile_pm_type_rejected(self):
-        for column, value in (("profile_version", "demo-v2"), ("pm", "PM2"), ("process_type", "POST")):
+    def test_baseline_profile_module_type_rejected(self):
+        for column, value in (("profile_version", "demo-v2"), ("module_id", "mod-2"), ("process_type", "POST")):
             with self.subTest(column=column):
                 previous = self.db.execute("SELECT " + column + " FROM normal_baseline WHERE baseline_id='b'").fetchone()[0]
                 self.db.execute("UPDATE normal_baseline SET " + column + "=? WHERE baseline_id='b'", (value,))

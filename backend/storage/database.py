@@ -15,7 +15,7 @@ from storage.errors import StorageError, translate_error
 from storage.ownership import OwnerLock, ensure_single_file, local_directory
 
 SCHEMA = Path(__file__).with_name('schema.sql')
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 T = TypeVar('T')
 
 

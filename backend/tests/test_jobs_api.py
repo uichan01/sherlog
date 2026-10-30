@@ -17,7 +17,7 @@ from api.errors import ApiError
 from api.job_repository import JobCancelled
 from api.job_service import JobContext
 from parsing.profile import ParsingProfile
-from test_profiles_api import running,profile,error
+from test_profiles_api import running,profile,error,MODULE
 
 
 @pytest.fixture
@@ -29,7 +29,7 @@ def prepared(running):
 
 
 def body(**values):
-    return {'pm':'PM6','target_date':'20261006','profile_version':'synthetic-v1','mode':'full',**values}
+    return {'module_id':MODULE,'target_date':'20261006','profile_version':'synthetic-v1','mode':'full',**values}
 
 
 def create(client,**values):return client.post('/api/jobs',json=body(**values))
@@ -58,8 +58,9 @@ def test_default_admission_has_unknown_observation_and_waits_for_actual_executor
     assert client.get(r.headers['location']).json()==value and r.headers['cache-control']=='no-store'
     config=json.loads(rows(runtime)[0]['config_json'])
     assert config['observation_start'] is None and config['observation_end'] is None
-    assert config['pm_aliases']['PM6']=='Module1' and value['pm']=='Module1'
-    assert not {'pm','target_date','profile_version','status','progress'} & config.keys()
+    assert config['pm_aliases']=={'PM6':'Module1'} and (value['module_id'],value['equipment_id'],value['pm'])==(MODULE,'EQ1','Module1')
+    assert config['equipment_id']=='EQ1' and config['pm']=='Module1' and set(config['roots'])=={'Module1'}
+    assert not {'module_id','target_date','profile_version','status','progress'} & config.keys()
     assert not rows(runtime,'parsed_event') and not runtime.jobs.tasks
     stopped=cancel(client,key);assert stopped.status_code==202 and stopped.json()['status']=='cancelled'
     assert cancel(client,key).status_code==200
@@ -74,11 +75,12 @@ def test_atomic_same_pm_and_global_capacity(prepared):
     winner=next(r for r in results if r.status_code==202).json()['job_id']
     loser=next(r for r in results if r.status_code==409)
     assert loser.json()['error']['code']=='JOB_IN_PROGRESS' and loser.json()['error']['details'][0]['reason']==winner
-    settings,tag=runtime.settings.get();settings.modules.append(settings.modules[0].model_copy(update={'pm':'Module2'}));runtime.settings.replace(settings,tag)
-    error(create(client,pm='Module2'),503,'BUSY');assert len(rows(runtime))==1
+    settings,tag=runtime.settings.get();settings.modules.append(settings.modules[0].model_copy(update={'module_id':None,'pm':'Module2','aliases':[]}))
+    saved,_=runtime.settings.replace(settings,tag)
+    error(create(client,module_id=saved.modules[1].module_id),503,'BUSY');assert len(rows(runtime))==1
 
 
-@pytest.mark.parametrize('change',['date','mode','index-baseline','index-alarm','duplicate-baseline','unknown-pm','unknown-profile','draft','baseline','extra'])
+@pytest.mark.parametrize('change',['date','mode','index-baseline','index-alarm','duplicate-baseline','unknown-module','unknown-profile','draft','baseline','extra'])
 def test_bad_or_incompatible_admission_never_creates_a_job(prepared,change):
     client,runtime,_=prepared;value=body()
     choice={'recipe':'R','process_type':'PROC','baseline_id':'missing'}
@@ -87,7 +89,7 @@ def test_bad_or_incompatible_admission_never_creates_a_job(prepared,change):
     elif change=='index-baseline':value.update(mode='process_index',baselines=[choice])
     elif change=='index-alarm':value.update(mode='process_index',allow_alarm_unavailable=True)
     elif change=='duplicate-baseline':value['baselines']=[choice,choice]
-    elif change=='unknown-pm':value['pm']='missing'
+    elif change=='unknown-module':value['module_id']='missing'
     elif change=='unknown-profile':value['profile_version']='missing'
     elif change=='draft':
         client.post('/api/profiles',json={'profile':profile('draft')});value['profile_version']='draft-v1'
@@ -109,8 +111,8 @@ def test_settings_snapshot_is_frozen_and_access_failure_is_not_a_zero_file_succe
 
 def test_baseline_scope_and_explicit_none_are_checked_in_admission_transaction(prepared):
     client,runtime,_=prepared
-    runtime.database.write(lambda unit:unit.execute('INSERT INTO normal_baseline(baseline_id,profile_version,pm,recipe,process_type,version,metrics_json) VALUES (?,?,?,?,?,?,?)',
-        ('b1','synthetic-v1','Module1','R','PROC',1,'{}')))
+    runtime.database.write(lambda unit:unit.execute('INSERT INTO normal_baseline(baseline_id,profile_version,module_id,recipe,process_type,version,metrics_json) VALUES (?,?,?,?,?,?,?)',
+        ('b1','synthetic-v1',MODULE,'R','PROC',1,'{}')))
     choice={'recipe':'R','process_type':'POST','baseline_id':'b1'}
     error(create(client,baselines=[choice]),409,'BASELINE_SCOPE_MISMATCH')
     choice['process_type']='PROC';r=create(client,baselines=[choice]);assert r.status_code==202
@@ -244,7 +246,7 @@ from pathlib import Path
 with Database(DatabaseSettings(Path(sys.argv[1]))) as db:
  db.write(seed)
  def prepare(unit):
-  unit.execute("UPDATE analysis_job SET status='parsing',started_at=?,config_json=? WHERE job_id='j1'",(NOW,encode_json({'mode':'full','roots':{},'_lifecycle':{'catalog_complete':False}})))
+  unit.execute("UPDATE analysis_job SET status='parsing',started_at=?,config_json=? WHERE job_id='j1'",(NOW,encode_json({'mode':'full','equipment_id':'EQ1','pm':'Module1','roots':{},'_lifecycle':{'catalog_complete':False}})))
   unit.execute("UPDATE log_file SET line_count=2,read_offset=100,parse_stats_json=? WHERE job_id='j1'",(encode_json({'state':'parsed','stats':None,'error':None}),))
   unit.execute("INSERT INTO log_file(job_id,file_id,source_root,source_file,size_bytes,mtime) VALUES ('j1','pending','Module1','pending.log',100,0)")
   unit.execute("INSERT INTO ai_analysis(job_id,analysis_id,incident_id,purpose,status,input_json,requested_at) VALUES ('j1','a1','i1','selection','running','{}',?)",(NOW,))

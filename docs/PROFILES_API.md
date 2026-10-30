@@ -2,7 +2,7 @@
 
 > 2026-10-27 · S15P31B107-69 · Python 3.12 · BE 1 이어진
 
-수동 프로파일을 등록하고 합성 또는 사용자가 등록한 로그 표본으로 검증한 뒤 승인한다. [설정 API](SETTINGS_API.md)의 대표 PM·별칭·루트와 [카탈로그 API](CATALOG_API.md)의 파일 참조를 사용한다. HTTP는 기존 로컬 세션·Host·Origin 정책을 따른다. -70은 [AI 후보 제안 BE 연동](PROFILE_PROPOSALS_API.md)을 제공한다. 실제 AI 제공자는 아직 없으며 기본 호출은 503이다. 실제 후보 생성 검증과 Electron HTTP 연결은 후속 작업이다.
+수동 프로파일을 등록하고 합성 또는 사용자가 등록한 로그 표본으로 검증한 뒤 승인한다. [설정 API](SETTINGS_API.md)의 모듈(module_id)·설비별 루트와 [카탈로그 API](CATALOG_API.md)의 파일 참조를 사용한다. HTTP는 기존 로컬 세션·Host·Origin 정책을 따른다. -70은 [AI 후보 제안 BE 연동](PROFILE_PROPOSALS_API.md)을 제공한다. 실제 AI 제공자는 아직 없으며 기본 호출은 503이다. 실제 후보 생성 검증과 Electron HTTP 연결은 후속 작업이다.
 
 ## 호출 순서
 
@@ -22,10 +22,10 @@
 검증 본문 예시:
 
 ```json
-{"selection":{"pm":"Module1","target_date":"20261006"},"allow_alarm_unavailable":false}
+{"selection":{"module_id":"<module_id>","target_date":"20261006"},"allow_alarm_unavailable":false}
 ```
 
-allow_alarm_unavailable은 명시적으로 보내야 한다. 스키마의 false 기본 표시는 UI 초기값이며 서버가 사용자 수락을 추정하지 않는다. 날짜는 실제 달력 날짜여야 한다. 별칭은 대표 PM으로 정규화해 근거에 남긴다.
+allow_alarm_unavailable은 명시적으로 보내야 한다. 스키마의 false 기본 표시는 UI 초기값이며 서버가 사용자 수락을 추정하지 않는다. 날짜는 실제 달력 날짜여야 한다. selection은 module_id로 받고 근거에도 module_id를 남긴다. 같은 설비의 별칭만 파싱 때 줄 이름을 PM 이름으로 맞추는 데 쓴다.
 
 ## 표본과 원본 DATA 리포트
 

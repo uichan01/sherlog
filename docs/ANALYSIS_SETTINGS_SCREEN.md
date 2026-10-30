@@ -40,10 +40,10 @@ preload에는 기존 selectFolder와 새 selectAlarmFile만 노출한다. 새 �
 
 | FE 내부 | 실제 연결 시 처리 |
 | --- | --- |
-| 모듈 id/name | id는 FE 식별자다. name을 대소문자 보존 대표 PM으로 매핑하고 서버 별칭/참조 검사를 따른다 |
+| 모듈 id/name | id는 서버 module_id(새 모듈은 null로 PUT → 응답의 값)로 맞춘다. 모듈은 설비 식별번호(equipment_id)와 로그에 적힌 PM 이름(pm, 대소문자 보존)으로 구분한다. 같은 설비 안 중복은 서버가 거부한다 ([설정 API](SETTINGS_API.md#모듈-식별)) |
 | pathTemplate | 모듈 RootConfig의 path_template/source_type/masking_scope를 갖춘다. 현재 UI는 source_type/masking_scope/별칭 전체를 편집하지 않는다 |
-| alarmFileTemplate | 시안은 날짜별 파일 경로다. 서버 alarm_root의 루트/파일 취급과 실제 Alarm 검색 계약을 확인해야 하며 그대로 PUT하거나 임의로 dirname만 추출하지 않는다 |
-| defaultModule | 실제 대표 PM/default_pm으로 매핑하고 프로파일·기준 DB 참조를 재검증한다 |
+| alarmFileTemplate | 시안은 날짜별 파일 경로다. 서버 alarm_roots[설비 식별번호]의 루트/파일 취급과 실제 Alarm 검색 계약을 확인해야 하며 그대로 PUT하거나 임의로 dirname만 추출하지 않는다 |
+| defaultModule | 서버 default_module_id로 매핑하고 프로파일·기준 DB 참조를 재검증한다 |
 | camelCase 기본값 | 서버 Settings의 snake_case 필드로 변환한다. 전체 필수 키/null·rules_version·프로파일/기준 매핑은 추가 합의가 필요하다 |
 | revision | FE 세션 번호다. 실제 GET의 strong ETag와 If-Match로 대체하고 412 충돌 시 최신값과 사용자 편집을 비교한다 |
 | 목업 check | 실제 카탈로그 접근 조회/취소/페이지 계약을 사용하고 이전 접근 상태를 저장값에 재사용하지 않는다 |

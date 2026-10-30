@@ -9,7 +9,7 @@ import pytest
 from api.errors import ApiError
 from storage import StorageError, encode_json
 from test_executions_api import seed, run, event, valid
-from test_profiles_api import running, error
+from test_profiles_api import running, error, MODULE
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def graph(runtime, job='j1', *, ai_status='completed'):
 def baseline(runtime, job='j1', *, included=1, json_only=False):
     def save(u):
         metrics = encode_json({'items': [{'sample_refs': [{'job_id': job, 'event_id': 'synthetic:1'}]}]}) if json_only else '{}'
-        u.execute("INSERT INTO normal_baseline VALUES ('b','synthetic-v1','Module1','R1','PROC',1,?)", (metrics,))
+        u.execute("INSERT INTO normal_baseline VALUES ('b','synthetic-v1','mod-1','R1','PROC',1,?)", (metrics,))
         if not json_only:
             u.execute("INSERT INTO baseline_execution VALUES ('b',?,'p1',?,'synthetic')", (job, included))
     runtime.database.write(save)
@@ -54,15 +54,15 @@ def test_metadata_filters_modes_order_and_bidirectional_cursor(stored):
     seed(runtime, day, job='index', mode='process_index')
     assert ids(client.get('/api/jobs')) == ['j3', 'j2', 'j1']
     assert ids(client.get('/api/jobs', params={'mode': 'process_index'})) == ['index']
-    assert ids(client.get('/api/jobs', params={'status': 'failed', 'pm': 'Module1', 'date_from': '20261006', 'date_to': '20261006'})) == ['j2']
-    assert ids(client.get('/api/jobs', params={'pm': 'absent'})) == []
+    assert ids(client.get('/api/jobs', params={'status': 'failed', 'module_id': MODULE, 'date_from': '20261006', 'date_to': '20261006'})) == ['j2']
+    assert ids(client.get('/api/jobs', params={'module_id': 'absent'})) == []
     assert ids(client.get('/api/jobs', params={'date_from': '20261007'})) == []
     first = client.get('/api/jobs', params={'limit': 1}).json()
     second = client.get('/api/jobs', params={'limit': 1, 'cursor': first['page']['next_cursor']})
     assert ids(second) == ['j2']
     previous = second.json()['page']['previous_cursor']
     assert ids(client.get('/api/jobs', params={'limit': 1, 'cursor': previous})) == ['j3']
-    assert set(first['items'][0]) == {'job_id','profile_version','pm','target_date','status','stage','progress','created_at','started_at','finished_at','mode'}
+    assert set(first['items'][0]) == {'job_id','profile_version','module_id','equipment_id','pm','target_date','status','stage','progress','created_at','started_at','finished_at','mode'}
     # No source reads or heavy-table queries are needed to reopen failed results.
     (day / 'sequence.log').unlink()
     assert ids(client.get('/api/jobs', params={'status': 'failed'})) == ['j2']
@@ -71,7 +71,7 @@ def test_metadata_filters_modes_order_and_bidirectional_cursor(stored):
 @pytest.mark.parametrize('query', [
     'date_from=20260229', 'date_to=20261301', 'date_from=20261102&date_to=20261030',
     'status=invalid', 'mode=invalid', 'limit=0', 'limit=501', 'limit=1.0',
-    'limit=1&limit=2', 'pm=a&pm=b', 'other=1', 'cursor=',
+    'limit=1&limit=2', 'module_id=a&module_id=b', 'other=1', 'cursor=',
 ])
 def test_invalid_history_queries(stored, query):
     client, _, _ = stored
@@ -250,7 +250,7 @@ def test_reference_creation_and_deletion_share_writer_transaction(stored):
     client, runtime, _ = stored
     entered, proceed = threading.Event(), threading.Event()
     def refer(u):
-        u.execute("INSERT INTO normal_baseline VALUES ('b','synthetic-v1','Module1','R1','PROC',1,'{}')")
+        u.execute("INSERT INTO normal_baseline VALUES ('b','synthetic-v1','mod-1','R1','PROC',1,'{}')")
         u.execute("INSERT INTO baseline_execution VALUES ('b','j1','p1',1,NULL)")
         entered.set()
         assert proceed.wait(5)

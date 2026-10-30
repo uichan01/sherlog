@@ -54,8 +54,8 @@ CREATE TABLE analysis_job (
     job_id TEXT NOT NULL,
     -- 파싱 프로파일 버전 ID
     profile_version TEXT NOT NULL,
-    -- 대표 PM 이름
-    pm TEXT NOT NULL,
+    -- 분석 대상 모듈 내부 ID. 이름·경로를 바꿔도 이력이 이어진다
+    module_id TEXT NOT NULL,
     -- 공정 시작일 `YYYYMMDD`
     target_date TEXT NOT NULL,
     -- queued·parsing·analyzing·completed·failed·cancelled를 저장한다
@@ -99,8 +99,8 @@ CREATE TABLE analysis_job (
     CONSTRAINT ck_analysis_job_job_id_nonempty CHECK (
         length(trim(job_id)) > 0
     ),
-    CONSTRAINT ck_analysis_job_pm_nonempty CHECK (
-        length(trim(pm)) > 0
+    CONSTRAINT ck_analysis_job_module_id_nonempty CHECK (
+        length(trim(module_id)) > 0
     ),
     CONSTRAINT ck_analysis_job_config_json CHECK (
         CASE WHEN json_valid(config_json) THEN json_type(config_json) = 'object' ELSE 0 END
@@ -425,18 +425,18 @@ CREATE TABLE normal_baseline (
     baseline_id TEXT NOT NULL,
     -- 파싱 프로파일 버전 ID
     profile_version TEXT NOT NULL,
-    -- 기준 대상 모듈
-    pm TEXT NOT NULL,
+    -- 기준 대상 모듈 내부 ID
+    module_id TEXT NOT NULL,
     -- 기준 레시피
     recipe TEXT NOT NULL,
     -- `PROC`, `POST`
     process_type TEXT NOT NULL,
-    -- 같은 PM·레시피·공정 유형에서 기준을 수정한 순서다
+    -- 같은 모듈·레시피·공정 유형에서 기준을 수정한 순서다
     version INTEGER NOT NULL,
     -- 항목별 정상 통계·허용 범위·단위·계산 규칙 버전
     metrics_json TEXT NOT NULL,
     CONSTRAINT pk_normal_baseline PRIMARY KEY (baseline_id),
-    CONSTRAINT uq_normal_baseline_scope_version UNIQUE (pm, recipe, process_type, version),
+    CONSTRAINT uq_normal_baseline_scope_version UNIQUE (module_id, recipe, process_type, version),
     CONSTRAINT fk_normal_baseline_2 FOREIGN KEY (profile_version)
         REFERENCES parsing_profile (profile_version)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
@@ -449,8 +449,8 @@ CREATE TABLE normal_baseline (
     CONSTRAINT ck_normal_baseline_baseline_id_nonempty CHECK (
         length(trim(baseline_id)) > 0
     ),
-    CONSTRAINT ck_normal_baseline_pm_nonempty CHECK (
-        length(trim(pm)) > 0
+    CONSTRAINT ck_normal_baseline_module_id_nonempty CHECK (
+        length(trim(module_id)) > 0
     ),
     CONSTRAINT ck_normal_baseline_recipe_nonempty CHECK (
         length(trim(recipe)) > 0
@@ -635,7 +635,7 @@ CREATE TABLE ai_analysis (
 ) STRICT;
 
 -- PK・UNIQUE의 자동 인덱스와 중복 생성하지 않는 권장 인덱스 11개.
-CREATE INDEX ix_analysis_job_1 ON analysis_job (pm, target_date, created_at);
+CREATE INDEX ix_analysis_job_1 ON analysis_job (module_id, target_date, created_at);
 CREATE INDEX ix_parsed_event_2 ON parsed_event (job_id, ts, file_id, byte_offset);
 CREATE INDEX ix_parsed_event_3 ON parsed_event (job_id, execution_id, ts);
 CREATE INDEX ix_execution_4 ON execution (job_id, parent_execution_id, ordinal);
@@ -721,7 +721,7 @@ FOR EACH ROW
 WHEN EXISTS (
     SELECT 1 FROM normal_baseline
     WHERE baseline_id = NEW.baseline_id
-       OR (pm = NEW.pm AND recipe = NEW.recipe
+       OR (module_id = NEW.module_id AND recipe = NEW.recipe
            AND process_type = NEW.process_type AND version = NEW.version)
 )
 BEGIN

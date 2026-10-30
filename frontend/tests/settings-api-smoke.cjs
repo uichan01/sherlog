@@ -4,10 +4,11 @@ const { resolve, join } = require('node:path')
 const { mkdtempSync, mkdirSync, writeFileSync } = require('node:fs')
 const root=resolve(__dirname,'..'),output=resolve(root,'test-results');mkdirSync(output,{recursive:true})
 const directory=mkdtempSync(join(output,'settings-api-')),logs=join(directory,'logs'),python=process.env.SHERLOG_PYTHON_EXECUTABLE||resolve(root,'../.build/windows/backend/python/python.exe')
-mkdirSync(join(logs,'20261028'),{recursive:true});writeFileSync(join(logs,'20261028','synthetic.log'),'synthetic settings access fixture only\n')
+mkdirSync(join(logs,'20261028'),{recursive:true});writeFileSync(join(logs,'20261028','synthetic.log'),'[2026/10/28 18:00:00.000][Module1] [Submodule4] ===> Run FUNCTION3 mode.\n')
+writeFileSync(join(logs,'20261028','other.log'),'[2026/10/28 18:00:01.000][Module2] [Submodule4] ===> Run FUNCTION3 mode.\n')
 const env={...process.env,SHERLOG_PYTHON_EXECUTABLE:python};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
-let app
-const launch=async(extra={})=>{app=await electron.launch({args:[root,`--user-data-dir=${join(directory,'userData')}`],env:{...env,...extra}});const page=await app.firstWindow();await page.setViewportSize({width:1440,height:1000});return page}
+let app, debugPage
+const launch=async(extra={})=>{app=await electron.launch({args:[root,`--user-data-dir=${join(directory,'userData')}`],env:{...env,...extra}});const page=await app.firstWindow();await page.setViewportSize({width:1440,height:1000});debugPage=page;return page}
 const settings=async page=>{await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();return page.locator('.settings-main')}
 ;(async()=>{
  let page=await launch();let main=await settings(page)
@@ -16,13 +17,37 @@ const settings=async page=>{await page.getByRole('navigation',{name:'분석 메�
  await expect(main.locator('tbody tr')).toHaveCount(0)
  await main.getByRole('button',{name:'모듈 추가',exact:true}).click()
  const dialog=page.getByRole('dialog',{name:'모듈 추가',exact:true})
- await dialog.getByRole('textbox',{name:'모듈 이름',exact:true}).fill('Module1')
+ await dialog.getByRole('textbox',{name:'설비 식별번호',exact:true}).fill('EQ-01');await dialog.getByRole('textbox',{name:'모듈 이름',exact:true}).fill('Module1')
  await dialog.getByText('상세 설정 · 경로 직접 입력',{exact:true}).click();await dialog.getByRole('textbox',{name:'로그 경로 틀',exact:true}).fill(join(logs,'{날짜}'))
+ await dialog.getByLabel('폴더에 들어 있는 로그 날짜',{exact:true}).fill('2026-10-28')
+ await dialog.getByRole('button',{name:'PM 이름 후보 조회',exact:true}).click()
+ await expect(dialog.getByRole('button',{name:'Module1 사용',exact:true})).toBeVisible()
+ await expect(dialog).toContainText('synthetic.log');await expect(dialog).toContainText('1행')
+ await expect(dialog.getByRole('button',{name:'Module2 사용',exact:true})).toBeVisible()
+ await dialog.getByLabel('폴더에 들어 있는 로그 날짜',{exact:true}).fill('2026-10-29')
+ await expect(dialog.getByRole('button',{name:'Module1 사용',exact:true})).not.toBeVisible()
+ await dialog.getByRole('button',{name:'PM 이름 후보 조회',exact:true}).click();await expect(dialog).toContainText('표본에서 PM 이름을 찾지 못했어요.')
+ await dialog.getByRole('textbox',{name:'로그 경로 틀',exact:true}).fill(join(directory,'missing','{날짜}'));await dialog.getByRole('button',{name:'PM 이름 후보 조회',exact:true}).click();await expect(dialog.getByRole('alert')).toContainText('ROOT_NOT_FOUND')
+ await dialog.getByLabel('폴더에 들어 있는 로그 날짜',{exact:true}).fill('2026-10-28');await dialog.getByRole('textbox',{name:'로그 경로 틀',exact:true}).fill(join(logs,'{날짜}'));await dialog.getByRole('button',{name:'PM 이름 후보 조회',exact:true}).click()
+ await dialog.getByRole('button',{name:'Module1 사용',exact:true}).click()
  await expect(dialog.getByRole('button',{name:'등록',exact:true})).toBeDisabled()
  await dialog.getByRole('radio',{name:'합성 로그',exact:true}).check();await dialog.getByRole('button',{name:'등록',exact:true}).click();await expect(dialog).not.toBeVisible();await expect(main).toContainText('모듈을 등록했어요.')
  await main.getByRole('button',{name:'모듈 1 연결 확인',exact:true}).click()
  await expect(main.locator('tbody tr')).toContainText('이 PC')
  await main.getByLabel('로그 날짜 조회 월',{exact:true}).fill('2026-10');await main.getByRole('button',{name:'Module1 2026-10 날짜 조회',exact:true}).click();await expect(main.locator('tbody tr')).toContainText('10/28')
+ // A duplicate in this equipment is blocked; the same PM on another equipment is allowed.
+ await main.getByRole('button',{name:'모듈 추가',exact:true}).click()
+ await dialog.getByRole('textbox',{name:'설비 식별번호',exact:true}).fill('EQ-01');await dialog.getByRole('textbox',{name:'모듈 이름',exact:true}).fill('Module1')
+ await expect(dialog.getByRole('alert')).toContainText('같은 PM 이름')
+ await expect(dialog.getByRole('button',{name:'등록',exact:true})).toBeDisabled()
+ await dialog.getByRole('textbox',{name:'설비 식별번호',exact:true}).fill('EQ-02')
+ await dialog.getByText('상세 설정 · 경로 직접 입력',{exact:true}).click();await dialog.getByRole('textbox',{name:'로그 경로 틀',exact:true}).fill(join(logs,'{날짜}'))
+ await dialog.getByRole('radio',{name:'합성 로그',exact:true}).check();await dialog.getByRole('button',{name:'등록',exact:true}).click();await expect(dialog).not.toBeVisible()
+ await expect(main.locator('tbody tr')).toHaveCount(2)
+ // Keep equipment-specific alarm paths and default identity across a normal settings save.
+ for(const id of ['EQ-01','EQ-02']){await main.getByLabel(`${id} 알람 경로`,{exact:true}).fill(join(directory,id,'{날짜}.log'));const field=main.getByRole('group',{name:id,exact:true});await field.getByRole('combobox',{name:'데이터 출처',exact:true}).selectOption('SYNTHETIC');await field.getByRole('textbox',{name:'마스킹 범위',exact:true}).fill('synthetic only')}
+ await main.getByRole('button',{name:'설정 저장',exact:true}).click();await expect(main).toContainText('서버에 설정을 저장했어요.')
+ const registered=await page.evaluate(()=>window.sherlog.backend.getSettings({}));expect(registered.ok).toBe(true);expect(new Set(registered.data.modules.map(row=>row.module_id)).size).toBe(2);expect(Object.keys(registered.data.alarm_roots)).toEqual(['EQ-01','EQ-02'])
  await main.getByRole('tab',{name:'분석 기본값',exact:true}).click()
  const deviation=main.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true})
  await deviation.fill('9');await main.getByRole('button',{name:'설정 저장',exact:true}).click();await expect(main).toContainText('서버에 설정을 저장했어요.')
@@ -37,9 +62,9 @@ const settings=async page=>{await page.getByRole('navigation',{name:'분석 메�
  await expect(deviation).toHaveValue('9');await expect(main.getByRole('spinbutton',{name:'결과 보관 건수 · 요청 옵션',exact:true})).toHaveValue('60')
  await page.screenshot({path:join(output,'settings-api-light.png'),fullPage:true});await page.getByRole('button',{name:'다크 테마로 전환',exact:true}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await page.screenshot({path:join(output,'settings-api-dark.png'),fullPage:true})
  await app.close();app=null
- page=await launch();main=await settings(page);await expect(main).toContainText('서버에서 저장된 설정을 불러왔어요.',{timeout:25000});await expect(main.locator('tbody tr')).toHaveCount(1)
+ page=await launch();main=await settings(page);await expect(main).toContainText('서버에서 저장된 설정을 불러왔어요.',{timeout:25000});await expect(main.locator('tbody tr')).toHaveCount(2)
  await main.getByRole('tab',{name:'분석 기본값',exact:true}).click();await expect(main.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true})).toHaveValue('9');await expect(main.getByRole('spinbutton',{name:'결과 보관 건수 · 요청 옵션',exact:true})).toHaveValue('60')
  await app.close();app=null
  page=await launch({SHERLOG_PYTHON_EXECUTABLE:join(directory,'missing.exe')});main=await settings(page);await expect(main.getByRole('alert')).toContainText('설정 요청 실패',{timeout:25000});await expect(main.getByRole('button',{name:'모듈 추가',exact:true})).toBeDisabled();await expect(main.locator('tbody tr')).toHaveCount(0)
- writeFileSync(join(output,'settings-api-smoke.json'),JSON.stringify({timestamp:new Date().toISOString(),passed:['real Python initial empty settings, module metadata, file save, actual access check','ETag conflict keeps draft, cancel reload, explicit latest settings','light/dark screen, app close and relaunch persistence','missing Python locks editor without mock fallback'],directory},null,2));console.log('PASS: real settings UI, metadata, persistence/relaunch, actual access, ETag conflict and startup failure')
-})().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await app?.close()})
+ writeFileSync(join(output,'settings-api-smoke.json'),JSON.stringify({timestamp:new Date().toISOString(),passed:['real Python empty settings, PM evidence lookup, server ID allocation, equipment-scoped duplicate guard, actual access check','actual PM multiple/none/missing-root responses, stale candidates reset after date/path edits','equipment alarm roots and same PM on two equipment saved and restored','ETag conflict keeps draft, cancel reload, explicit latest settings','light/dark screen, app close and relaunch persistence','missing Python locks editor without mock fallback'],directory},null,2));console.log('PASS: real settings UI, metadata, persistence/relaunch, actual access, ETag conflict and startup failure')
+})().catch(async error=>{console.error(error);if(debugPage){writeFileSync(join(output,'settings-identity-failure.txt'),await debugPage.locator('.settings-alarm-panel').ariaSnapshot().catch(()=>''));await debugPage.screenshot({path:join(output,'settings-identity-failure.png')}).catch(()=>{})}process.exitCode=1}).finally(async()=>{await app?.close()})

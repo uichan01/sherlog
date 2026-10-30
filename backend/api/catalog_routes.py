@@ -4,7 +4,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from api.catalog_models import AccessCheck, DateItemPage, LogFilePage, PathTemplateRequest, PathTemplateResult
+from api.catalog_models import (AccessCheck, DateItemPage, LogFilePage, PathTemplateRequest, PathTemplateResult,
+                                PmCandidateRequest, PmCandidateResult)
 from api.catalog_service import CatalogService
 from api.errors import ApiError
 from api.models import ErrorResponse
@@ -14,13 +15,15 @@ from api.settings_service import invalid
 router = APIRouter(prefix='/api/modules')
 ERRORS = {status: {'model': ErrorResponse} for status in (401, 403, 404, 422, 500, 503)}
 PAGED_ERRORS = {**ERRORS, **{status: {'model': ErrorResponse} for status in (400, 409)}}
-PM = Annotated[str, Query(min_length=1)]
+ModuleId = Annotated[str, Query(min_length=1)]
 Limit = Annotated[int, Query(ge=1, le=500)]
 Cursor = Annotated[str | None, Query(min_length=1)]
 
 
 async def catalog_input(request: Request):
-    allowed = {'pm'}
+    # Pre-registration calls have no module yet and take a JSON body instead.
+    unregistered = request.url.path.endswith(('/path-template', '/pm-candidates'))
+    allowed = set() if unregistered else {'module_id'}
     if request.url.path.endswith('/dates'):
         allowed |= {'month', 'limit', 'cursor'}
     if request.url.path.endswith('/files'):
@@ -30,7 +33,7 @@ async def catalog_input(request: Request):
             invalid('query')
     if 'limit' in request.query_params and re.fullmatch(r'[0-9]+', request.query_params['limit']) is None:
         invalid('limit')
-    if not request.url.path.endswith('/path-template'):
+    if not unregistered:
         async for chunk in request.stream():
             if chunk:
                 invalid('body')
@@ -62,31 +65,38 @@ async def connected(request, operation):
 
 @router.post('/check', operation_id='checkModule', response_model=AccessCheck,
              dependencies=[Depends(catalog_input)], responses={**ERRORS, 409: {'model': ErrorResponse}})
-async def check_module(pm: PM, request: Request, response: Response, service: Service):
+async def check_module(module_id: ModuleId, request: Request, response: Response, service: Service):
     response.headers['Cache-Control'] = 'no-store'
-    return await connected(request, service.check(pm))
+    return await connected(request, service.check(module_id))
 
 
 @router.post('/path-template', operation_id='inferPathTemplate', response_model=PathTemplateResult,
              dependencies=[Depends(catalog_input)], responses={**ERRORS, 409: {'model': ErrorResponse}})
-async def infer_path_template(pm: PM, body: PathTemplateRequest, request: Request, response: Response, service: Service):
+async def infer_path_template(body: PathTemplateRequest, request: Request, response: Response, service: Service):
     response.headers['Cache-Control'] = 'no-store'
-    return await connected(request, service.infer(pm, body))
+    return await connected(request, service.infer(body))
+
+
+@router.post('/pm-candidates', operation_id='findPmCandidates', response_model=PmCandidateResult,
+             dependencies=[Depends(catalog_input)], responses={**ERRORS, 409: {'model': ErrorResponse}})
+async def find_pm_candidates(body: PmCandidateRequest, request: Request, response: Response, service: Service):
+    response.headers['Cache-Control'] = 'no-store'
+    return await connected(request, service.pm_candidates(body))
 
 
 @router.get('/dates', operation_id='listLogDates', response_model=DateItemPage,
             dependencies=[Depends(catalog_input)], responses=PAGED_ERRORS)
-async def list_log_dates(pm: PM, month: Annotated[str, Query(pattern=r'^\d{6}$')],
+async def list_log_dates(module_id: ModuleId, month: Annotated[str, Query(pattern=r'^\d{6}$')],
                          request: Request, response: Response, service: Service, limit: Limit = 100, cursor: Cursor = None):
     response.headers['Cache-Control'] = 'no-store'
-    return await connected(request, service.listing(operation='dates', pm=pm, month=month, limit=limit, cursor=cursor))
+    return await connected(request, service.listing(operation='dates', module_id=module_id, month=month, limit=limit, cursor=cursor))
 
 
 @router.get('/files', operation_id='listCatalogFiles', response_model=LogFilePage,
             dependencies=[Depends(catalog_input)], responses=PAGED_ERRORS)
-async def list_catalog_files(pm: PM, target_date: Annotated[str, Query(pattern=r'^\d{8}$')],
+async def list_catalog_files(module_id: ModuleId, target_date: Annotated[str, Query(pattern=r'^\d{8}$')],
                              request: Request, response: Response, service: Service, limit: Limit = 100,
                              cursor: Cursor = None, profile_version: Annotated[str | None, Query(min_length=1)] = None):
     response.headers['Cache-Control'] = 'no-store'
-    return await connected(request, service.listing(operation='files', pm=pm, target_date=target_date, profile_version=profile_version,
+    return await connected(request, service.listing(operation='files', module_id=module_id, target_date=target_date, profile_version=profile_version,
                                                     limit=limit, cursor=cursor))

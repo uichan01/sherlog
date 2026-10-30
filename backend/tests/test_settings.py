@@ -36,16 +36,28 @@ def read(client):
     return result.json(), result.headers['etag']
 
 
+def module(pm='Module1', equipment='EQ1', module_id=None, aliases=()):
+    return {'module_id': module_id, 'equipment_id': equipment, 'pm': pm, 'aliases': list(aliases),
+            'root': {'path_template': r'D:\SYNTHETIC\{날짜}' + '\\' + pm, 'source_type': 'SYNTHETIC', 'masking_scope': 'synthetic'},
+            'default_profile_version': None, 'default_baselines': []}
+
+
 def configured(client):
     body, tag = read(client)
-    body['modules'] = [{'pm': 'Module1', 'root': {'path_template': r'D:\SYNTHETIC\{날짜}\Module1',
-        'source_type': 'SYNTHETIC', 'masking_scope': 'synthetic'}, 'default_profile_version': None, 'default_baselines': []}]
-    body['default_pm'] = 'Module1'
+    body['modules'] = [module()]
     return body, tag
 
 
 def put(client, body, tag):
     return client.put('/api/settings', json=body, headers={'If-Match': tag})
+
+
+def registered(client):
+    """Save one module and return the server's copy, which carries the issued module_id."""
+    body, tag = configured(client)
+    saved = put(client, body, tag)
+    assert saved.status_code == 200, saved.text
+    return saved.json(), saved.headers['etag']
 
 
 def error(response, status, code):
@@ -55,22 +67,23 @@ def error(response, status, code):
     assert response.json()['error']['request_id'] == response.headers['x-request-id']
 
 
-def seed_references(database):
+def seed_references(database, module_id):
     def save(unit):
         for name, status in [('approved', 'approved'), ('other', 'approved'), ('draft', 'draft')]:
             profile = {**PROFILE, 'name': name, 'status': status, 'version': 4}  # 키의 -v4와 맞춘다
             unit.execute('INSERT INTO parsing_profile(profile_version,profile_json) VALUES (?,?)',
                          (name + '-v4', json.dumps(profile)))
-        for key, profile, pm, version in [('b1', 'approved-v4', 'Module1', 1), ('b2', 'approved-v4', 'Module2', 1), ('b3', 'other-v4', 'Module1', 2)]:
-            unit.execute('INSERT INTO normal_baseline(baseline_id,profile_version,pm,recipe,process_type,version,metrics_json) VALUES (?,?,?,?,?,?,?)',
-                         (key, profile, pm, 'synthetic', 'PROC', version, '{}'))
+        # b2 belongs to another module (e.g. the same PM name in another equipment).
+        for key, profile, owner, version in [('b1', 'approved-v4', module_id, 1), ('b2', 'approved-v4', 'other-module', 1), ('b3', 'other-v4', module_id, 2)]:
+            unit.execute('INSERT INTO normal_baseline(baseline_id,profile_version,module_id,recipe,process_type,version,metrics_json) VALUES (?,?,?,?,?,?,?)',
+                         (key, profile, owner, 'synthetic', 'PROC', version, '{}'))
     database.write(save)
 
 
 def test_first_install_empty_settings_are_real_contract_and_have_strong_etag(running):
     client, runtime, config = running
     body, tag = read(client)
-    assert body['modules'] == [] and body['default_pm'] is None and body['alarm_root'] is None
+    assert body['modules'] == [] and body['default_module_id'] is None and body['alarm_roots'] == {}
     assert body['result_directory'] == str(config.result_directory)
     assert body['defaults']['ai_enabled'] is False
     assert re.fullmatch(r'"[0-9a-f]{64}"', tag)
@@ -86,8 +99,9 @@ def test_roundtrip_survives_restart_and_unicode_is_not_renamed(tmp_path):
         body, tag = configured(client)
         body['modules'][0]['root']['masking_scope'] = '한글 합성 로그'
         saved = put(client, body, tag)
-        assert saved.status_code == 200 and saved.json() == body
-        assert saved.headers['etag'] != tag
+        assert saved.status_code == 200 and saved.headers['etag'] != tag
+        body['modules'][0]['module_id'] = saved.json()['modules'][0]['module_id']
+        assert saved.json() == body
         assert put(client, body, saved.headers['etag']).headers['etag'] == saved.headers['etag']
         assert app.state.runtime.settings.store.load().model_dump(mode='json') == body
     with TestClient(create_app(config), base_url='http://127.0.0.1', headers={'X-Sherlog-Session': config.session_token}) as restarted:
@@ -129,8 +143,9 @@ def test_duplicate_if_match_is_rejected_and_stale_editor_cannot_overwrite(runnin
     ('remember_last_selection', 1), ('defaults.max_evidence_lines', 1001),
     ('defaults.max_evidence_lines', False), ('defaults.missing_end_minutes', 0),
     ('defaults.deviation_percent', 101), ('defaults.ai_enabled', 'true'),
-    ('modules', None), ('result_directory', ''), ('alarm_root', {}),
+    ('modules', None), ('result_directory', ''), ('alarm_roots', None), ('alarm_roots', {'EQ1': {}}),
     ('modules.0.default_profile_version', ''), ('modules.0.default_baselines', ['']),
+    ('modules.0.module_id', ''), ('modules.0.equipment_id', ''), ('modules.0.aliases', ['']),
     ('modules.0.root.source_type', 'UNKNOWN'),
 ])
 def test_strict_nested_types_and_bounds(running, field, value):
@@ -146,27 +161,56 @@ def test_strict_nested_types_and_bounds(running, field, value):
     assert runtime.settings.store.path.read_bytes() == before
 
 
-@pytest.mark.parametrize('change', ['duplicate_pm', 'default_pm', 'alias_target', 'alias_chain', 'alias_overrides_pm',
-                                  'blank_alias', 'reserved_pm', 'blank_masking', 'unsupported_rules', 'duplicate_baselines'])
+@pytest.mark.parametrize('change', ['duplicate_pm', 'default_module', 'alias_overrides_pm', 'duplicate_alias', 'alias_is_own_pm',
+                                  'blank_alias', 'blank_equipment', 'forged_module_id', 'alarm_unknown_equipment',
+                                  'reserved_pm', 'blank_masking', 'unsupported_rules', 'duplicate_baselines'])
 def test_cross_field_validation_does_not_publish_partial_settings(running, change):
     client, _, _ = running
     body, tag = configured(client)
     if change == 'duplicate_pm':
         other = copy.deepcopy(body['modules'][0]); other['root']['masking_scope'] = 'different'
         body['modules'].append(other)
-    elif change == 'default_pm': body['default_pm'] = 'missing'
-    elif change == 'alias_target': body['pm_aliases'] = {'PM6': 'missing'}
-    elif change == 'alias_chain': body['pm_aliases'] = {'PM6': 'PM7', 'PM7': 'Module1'}
+    elif change == 'default_module': body['default_module_id'] = 'missing'
     elif change == 'alias_overrides_pm':
-        other = copy.deepcopy(body['modules'][0]); other['pm'] = 'Module2'; body['modules'].append(other)
-        body['pm_aliases'] = {'Module1': 'Module2'}
-    elif change == 'blank_alias': body['pm_aliases'] = {' ': 'Module1'}
+        body['modules'].append(module('Module2')); body['modules'][0]['aliases'] = ['Module2']
+    elif change == 'duplicate_alias':
+        body['modules'].append(module('Module2', aliases=['PM6'])); body['modules'][0]['aliases'] = ['PM6']
+    elif change == 'alias_is_own_pm': body['modules'][0]['aliases'] = ['Module1']
+    elif change == 'blank_alias': body['modules'][0]['aliases'] = [' ']
+    elif change == 'blank_equipment': body['modules'][0]['equipment_id'] = ' '
+    elif change == 'forged_module_id': body['modules'][0]['module_id'] = 'client-made'
+    elif change == 'alarm_unknown_equipment': body['alarm_roots'] = {'EQ9': body['modules'][0]['root']}
     elif change == 'reserved_pm': body['modules'][0]['pm'] = 'alarm'
     elif change == 'blank_masking': body['modules'][0]['root']['masking_scope'] = ' '
     elif change == 'unsupported_rules': body['defaults']['rules_version'] = 'future-rules'
     elif change == 'duplicate_baselines': body['modules'][0]['default_baselines'] = ['b1', 'b1']
     error(put(client, body, tag), 422, 'VALIDATION_ERROR')
     assert read(client)[1] == tag
+
+
+def test_same_pm_in_other_equipment_gets_its_own_stable_id_and_scope(running):
+    client, runtime, _ = running
+    body, tag = read(client)
+    body['modules'] = [module('Module1', 'EQ1', aliases=['PM6']), module('Module1', 'EQ2', aliases=['PM6'])]
+    body['alarm_roots'] = {'EQ2': {'path_template': r'D:\SYNTHETIC\ALARM2\{날짜}', 'source_type': 'SYNTHETIC', 'masking_scope': 'synthetic'}}
+    saved = put(client, body, tag)
+    assert saved.status_code == 200, saved.text
+    first, second = saved.json()['modules']
+    assert first['module_id'] and second['module_id'] and first['module_id'] != second['module_id']
+    # Alarm root and aliases never leak across equipment.
+    assert 'alarm' not in runtime.settings.capture(first['module_id'])['roots']
+    other = runtime.settings.capture(second['module_id'])
+    assert other['roots']['alarm']['path_template'].endswith(r'ALARM2\{날짜}') and other['pm_aliases'] == {'PM6': 'Module1'}
+    # Rename + path change keep the ID; the ID is what history links to.
+    body = saved.json()
+    body['modules'][0].update(pm='Module1A', root={**body['modules'][0]['root'], 'path_template': r'D:\MOVED\{날짜}'})
+    renamed = put(client, body, saved.headers['etag'])
+    assert renamed.status_code == 200 and renamed.json()['modules'][0]['module_id'] == first['module_id']
+    # Moving a module to another equipment would re-attribute its alarm lines: register anew instead.
+    body = renamed.json()
+    body['modules'][0]['equipment_id'] = 'EQ2'
+    error(put(client, body, renamed.headers['etag']), 422, 'VALIDATION_ERROR')
+    error(client.get('/api/modules/files', params={'module_id': 'Module1', 'target_date': '20261006'}), 404, 'RESOURCE_NOT_FOUND')
 
 
 @pytest.mark.parametrize('path', [r'D:\logs\Module1', r'D:\{날짜}\{날짜}', r'relative\{날짜}',
@@ -184,7 +228,7 @@ def test_network_log_root_is_allowed_but_access_status_cannot_be_forged(running)
     client, _, _ = running
     body, tag = configured(client)
     body['modules'][0]['root']['path_template'] = r'\\synthetic-server\logs\{날짜}\PM1'
-    body['pm_aliases'] = {'PM6': 'Module1'}
+    body['modules'][0]['aliases'] = ['PM6']
     response = put(client, body, tag)
     assert response.status_code == 200
     tag = response.headers['etag']
@@ -199,8 +243,8 @@ def test_network_log_root_is_allowed_but_access_status_cannot_be_forged(running)
     (None, ['b1'], 'BASELINE_SCOPE_MISMATCH')])
 def test_default_references_require_approved_profile_and_matching_baseline_scope(running, profile, baselines, code):
     client, runtime, _ = running
-    seed_references(runtime.database)
-    body, tag = configured(client)
+    body, tag = registered(client)
+    seed_references(runtime.database, body['modules'][0]['module_id'])
     body['modules'][0].update(default_profile_version=profile, default_baselines=baselines)
     error(put(client, body, tag), 409, code)
     assert read(client)[1] == tag
@@ -208,32 +252,33 @@ def test_default_references_require_approved_profile_and_matching_baseline_scope
 
 def test_valid_defaults_and_last_pm_deletion(running):
     client, runtime, _ = running
-    seed_references(runtime.database)
-    body, tag = configured(client)
+    body, tag = registered(client)
+    seed_references(runtime.database, body['modules'][0]['module_id'])
     body['modules'][0].update(default_profile_version='approved-v4', default_baselines=['b1'])
+    body['default_module_id'] = body['modules'][0]['module_id']
     response = put(client, body, tag)
     assert response.status_code == 200
-    body.update(modules=[], default_pm=None)
+    body.update(modules=[], default_module_id=None)
     error(put(client, body, response.headers['etag']), 409, 'RESOURCE_IN_USE')
     assert read(client)[0]['modules'][0]['default_baselines'] == ['b1']
 
 
 def test_edits_apply_to_future_snapshots_and_never_mutate_active_job(running):
     client, runtime, _ = running
-    seed_references(runtime.database)
-    body, tag = configured(client)
-    response = put(client, body, tag)
-    captured = runtime.settings.capture('Module1')
+    body, tag = registered(client)
+    module_id = body['modules'][0]['module_id']
+    seed_references(runtime.database, module_id)
+    captured = runtime.settings.capture(module_id)
     original = copy.deepcopy(captured)
     runtime.database.write(lambda unit: unit.execute(
-        'INSERT INTO analysis_job(job_id,profile_version,pm,target_date,status,config_json,created_at) VALUES (?,?,?,?,?,?,?)',
-        ('active', 'approved-v4', 'Module1', '20261027', 'queued', json.dumps(captured), '2026-10-27T00:00:00Z')))
+        'INSERT INTO analysis_job(job_id,profile_version,module_id,target_date,status,config_json,created_at) VALUES (?,?,?,?,?,?,?)',
+        ('active', 'approved-v4', module_id, '20261027', 'queued', json.dumps(captured), '2026-10-27T00:00:00Z')))
     body['modules'][0]['root'].update(path_template=r'D:\NEW_SYNTHETIC\{날짜}', source_type='REAL_MASKED', masking_scope='unknown')
-    body['pm_aliases'] = {'PM6': 'Module1'}
+    body['modules'][0]['aliases'] = ['PM6']
     body['defaults']['deviation_percent'] = 15
-    updated = put(client, body, response.headers['etag'])
+    updated = put(client, body, tag)
     assert updated.status_code == 200
-    next_snapshot = runtime.settings.capture('Module1')
+    next_snapshot = runtime.settings.capture(module_id)
     assert next_snapshot['roots']['Module1']['path_template'] != original['roots']['Module1']['path_template']
     assert next_snapshot['roots']['Module1']['source_type'] == 'REAL_MASKED'
     assert next_snapshot['pm_aliases'] == {'PM6': 'Module1'} and captured == original
