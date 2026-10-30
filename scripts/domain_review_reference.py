@@ -89,8 +89,12 @@ def evaluate(kind, data):
         return {"state": "missing" if not values else "confirmed" if len(values) == 1 else "conflict",
                 "value": values[0] if len(values) == 1 else None, "evidence_refs": data["evidence_refs"]}
     if kind == "group":
-        # D03 2026-10-30 (-149): POST is a separate per-module process without LOT or wafer, never grouped with PROC.
-        return {"grouped": False, "wafer_run_id": None}
+        proof = data["relation_kind"] == "explicit" or (
+            data["relation_kind"] == "identity_and_sequence" and data["identity_state"] == "confirmed"
+            and data.get("same_stream", False) and not data.get("intervening_proc", True))
+        confirmed = (data["same_job_pm"] and data.get("same_profile", True) and data["relation_evidence"]
+                     and not data["metadata_conflict"] and data["confirmed_candidates"] == 1 and proof)
+        return {"grouped": bool(confirmed), "wafer_run_id": data["wafer_run_id"] if confirmed else None}
     if kind == "tiles":
         # Groups must already be proved. Never infer wafer identity from adjacency.
         states = {}
