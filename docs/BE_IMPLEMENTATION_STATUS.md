@@ -86,7 +86,7 @@ HTTP 계약은 dev에서 **33/40개**, 이 브랜치의 -90 appendFeedback을 �
 - DB: `analysis_job`·`normal_baseline`의 `pm` → `module_id`, SCHEMA_VERSION 2. 출시 전 로컬 더미 데이터뿐이라 팀 결정으로 v1 DB·설정은 이전하지 않음
 - API: 카탈로그·작업·이력·프로파일 선택·제안은 module_id만 받음. 작업 config_json·응답에 접수 시점 equipment_id·pm 사본. 파싱에는 같은 설비 별칭·알람 루트만 전달
 - PM 이름 후보: `POST /api/modules/pm-candidates`가 등록 전 로그 표본(파일 20개×200줄)에서 이름 후보와 파일명·행 번호 근거를 single/multiple/none으로 준다. 접근 실패는 403/404/503. 자동 등록하지 않음([카탈로그 API](CATALOG_API.md#pm-이름-후보-등록-전)). HTTP 계약 35/41개 구현
-- FE: 생성 타입 재생성, 로그 선택·프로파일 검증·작업 접수·결과·설정 화면의 카탈로그 호출을 module_id로 변경(FE 모듈 `id` = 서버 `module_id`). **남은 FE(하수연, 같은 브랜치):** 설정 어댑터 `settingsView`·`settingsWrite`(설비 식별번호 입력·module_id 왕복·설비별 알람 루트, tsc 5개)와 그 테스트 2개
+- FE: 생성 타입 재생성, 로그 선택·프로파일 검증·작업 접수·결과·설정 화면의 카탈로그 호출을 module_id로 변경(FE 모듈 `id` = 서버 `module_id`). **FE 후속(하수연, 같은 브랜치) 반영:** 설정 어댑터 `settingsView`·`settingsWrite`의 module_id 왕복·서버 발급 응답 비교, 설비 입력·별칭 중복·설비별 알람 루트, PM 후보 근거 선택 및 기존 테스트 수정. 타입 검사 오류 해소·모델/실제 Electron 검증은 [FE 기록](MODULE_IDENTITY_FRONTEND.md) 참조. 전체 작업은 dev 미병합이며 기존 BE 집계·담당자 판정은 유지
 - 후속: -84는 `config.pm`·`config.pm_aliases`를 DATA에 그대로 넘긴다
 
 ## 다음 진행 순서
