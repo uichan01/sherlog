@@ -1,9 +1,27 @@
 /* UI 글꼴은 앱에 번들하고 원문 로그·수치 정렬 영역은 고정폭 글꼴을 유지한다. */
 :root { --font-sans: "Pretendard Variable", Pretendard, "Malgun Gothic", system-ui, sans-serif; --font-mono: Consolas, ui-monospace, monospace; }
 * { box-sizing: border-box; }
-.selection-appbar { width: 100%; height: var(--appbar); display: flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--line); position: relative; overflow: hidden; }
+.selection-appbar { position: sticky; top: 0; width: 100%; height: var(--appbar); display: flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--line); z-index: 20; }
 .selection-breadcrumb { color: var(--fg-secondary); font-size: 12px; }
-.selection-search { margin-left: auto; color: var(--fg-tertiary); padding: var(--space-2) var(--space-4); background: var(--fill-weak); border-radius: var(--radius-m); }
+.global-search { position: relative; display: flex; align-items: center; width: min(320px,32vw); margin-left: auto; color: var(--fg-tertiary); }
+.global-search > svg { position: absolute; left: 12px; width: 17px; height: 17px; pointer-events: none; }
+.global-search input { width: 100%; height: 36px; padding: 0 34px 0 38px; border: 1px solid var(--line-control); border-radius: var(--radius-m); background: var(--fill-weak); color: var(--fg); font: 600 13px/18px var(--font-sans); outline: 0; }
+.global-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent); background: var(--surface); }
+.global-search input::placeholder { color: var(--fg-tertiary); }
+.global-search-results { position: absolute; top: calc(100% + 8px); left: 0; right: 0; padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / .16); }
+.global-search-results button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border: 0; border-radius: var(--radius-m); background: transparent; color: var(--fg); text-align: left; cursor: pointer; }
+.global-search-results button[aria-selected='true'] { background: var(--accent-weak); color: var(--accent-ink); }
+.global-search-results button:disabled { color: var(--fg-tertiary); cursor: default; }
+.global-search-results button span { display: grid; gap: 2px; min-width: 0; }
+.global-search-results strong { font-size: 13px; }
+.global-search-results small { overflow: hidden; color: var(--fg-secondary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.global-search-results em { flex: none; color: var(--fg-tertiary); font-size: 10px; font-style: normal; }
+.global-search-results p { margin: 0; padding: var(--space-4); color: var(--fg-secondary); font-size: 12px; text-align: center; }
+.result-empty-main { width: 100%; }
+.result-empty-card { display: grid; justify-items: center; max-width: 560px; margin: 80px auto 0; padding: 56px 40px; text-align: center; }
+.result-empty-card > svg { width: 48px; height: 48px; margin-bottom: var(--space-4); color: var(--fg-tertiary); stroke-width: 1.5; }
+.result-empty-card h2 { margin: 0 0 var(--space-2); font-size: 20px; }
+.result-empty-card p { margin: 0 0 var(--space-6); color: var(--fg-secondary); }
 .selection-theme { position: relative; width: 36px; height: 36px; padding: 0; border-radius: var(--radius-full); background: transparent; }
 .design-theme { width: 36px; height: 36px; background: var(--fill-weak); mask: url('./assets/log-selection/784fc.svg') center / 36px 36px no-repeat; }
 .selection-sun { position: absolute; font-size: 20px; }
@@ -73,6 +91,6 @@
   .selection-module { grid-template-columns: 14px 1fr; }
   .selection-module-path, .selection-module [data-slot='badge'] { grid-column: 2; }
   .selection-registration, .selection-panel-heading, .selection-footer { flex-wrap: wrap; }
-  .selection-search { display: none; }
+  .global-search { display: none; }
   .selection-theme { margin-left: auto; }
 }
