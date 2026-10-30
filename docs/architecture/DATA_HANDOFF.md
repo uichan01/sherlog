@@ -92,13 +92,13 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
   - 각 Run 뒤에 서로 다른 subfunction이 시작되고(2행 subfunction4, 4행 subfunction1), 7행 타임아웃 오류가 subfunction4를 가리킨다. 그래서 8행 End가 첫 Run의 것이다. Run 2번 + End 2번은 겹친 두 실행이고, **나중 Run과 먼저 온 End가 짝**이다.
   - D02의 "최근 Run에 End를 연결하고 앞 Run은 `duplicate_run`"을 그대로 쓰면, 앞 Run이 중복이 되고 8행 End가 `orphan_end`로 남는다. 실제 ABORTED 실행 하나가 사라진다. `duplicate_run`은 Run이 다시 나왔는데 End가 모자랄 때만 쓴다.
   - 더미 전체에서 함수 겹침은 이 1건이고, 공정 단위의 중복·누락은 0건이다(success 596쌍, error 585쌍이 모두 짝이 맞음).
-- **공정 Run이 End 전에 다시 찍힐 때(D02, 잠정):** PM은 웨이퍼를 한 장씩 처리한다고 본다(설계 4.1). 그래서 `attrs`의 `lot`·`pj`·`recipe`·`wafer`·`slot`이 모두 같으면 같은 공정이 한 번 더 찍힌 것(중복 신호)으로, 하나라도 다르면 다음 웨이퍼가 시작됐고 앞 공정은 End가 기록되지 않은 것으로 본다. 멘토 확인 중이다.
+- **공정 Run이 End 전에 다시 찍힐 때(D02):** PM은 웨이퍼를 한 장씩 처리한다고 본다(설계 4.1). 그래서 `attrs`의 `lot`·`pj`·`recipe`·`wafer`·`slot`이 모두 같으면 같은 공정이 한 번 더 찍힌 것(중복 신호)으로, 하나라도 다르면 다음 웨이퍼가 시작됐고 앞 공정은 End가 기록되지 않은 것으로 본다. 4차 멘토링(10-29)에서 가정 표로 확인받았고 -19가 구현했다.
   - `attrs.job_time`(`LOT_PJ@` 뒤의 시각)은 더미 생성기에서 그 줄을 쓴 시각(초 단위)이다(`dummy_logs/log_gen.py` 334행). 같은 실행이 1초 뒤에 다시 찍히면 값이 달라지므로 고유 ID로 쓰지 않는다. `LOT_PJ` 부분은 실행마다 겹친다(`DUMMYLOT001_PJ2` 8번).
-- **10분 기준(D02):** 멘토 답(10-21)은 "Run이 10분 이상 열려 있으면 End 누락 후보로 본다. 열린 Run의 마지막 기록(Run·Step 시작·subfunction 줄) 뒤로 비어 있는 시간으로 재고, 공정 Run 전체 길이에는 쓰지 않는다"였다. D02는 경과시간을 "관측 끝 − Run"으로 정했다. 이대로면 End 없이 Step을 계속 기록하고 있어 마지막 기록이 방금 전인 공정도, Run부터 10분이 지나면 후보가 된다. 어느 쪽으로 할지 BE 2가 정해야 한다.
+- **10분 기준(D02):** 멘토 답(10-21)은 "Run이 10분 이상 열려 있으면 End 누락 후보로 본다. 열린 Run의 마지막 기록(Run·Step 시작·subfunction 줄) 뒤로 비어 있는 시간으로 재고, 공정 Run 전체 길이에는 쓰지 않는다"였다. D02는 경과시간을 "관측 끝 − Run"으로 정했다. 이대로면 End 없이 Step을 계속 기록하고 있어 마지막 기록이 방금 전인 공정도, Run부터 10분이 지나면 후보가 됐다. -72가 멘토 방식(열린 실행과 자손의 마지막 기록 뒤 공백)으로 구현했다(10-30). 멘토도 10분 기준은 괜찮다고 했다(10-29).
 - **웨이퍼 값(D03):** 웨이퍼를 가리키는 값이 세 가지다. 공정 Run 줄의 `DUMMYLOT002.A01`(LOT.로드 포트+챔버 번호, `attrs.wafer`)과 그 뒤 숫자(0~24, `attrs.slot`), Submodule 로그의 `wafer id : Wafer20`(`attrs.wafer_id`, 부가 정보)이다.
   - 더미 생성기(`dummy_logs/log_gen.py` 223행, 331~341행)는 셋을 서로 무관한 난수로 만든다. `wafer id`는 한 공정 안에서도 1초 사이에 여러 번 바뀐다.
   - 10-29 멘토 답(10-30 다시 확인, -150): `A01`의 A·B는 FOUP이 올라가는 로드 포트, 숫자는 그 로드 포트 안의 챔버 번호다. 웨이퍼는 챔버마다 한 장씩 돌아가며 들어가므로 같은 PM에서 `LOT.A01`이 여러 웨이퍼에 반복될 수 있다. **공정은 공정 Run 줄의 `LOT.A01`(`attrs.wafer`)을 기준값으로, `lot`·`slot`과 함께 쓴다. `wafer id`는 부가 정보다.** 기본 프로파일 v6부터 Submodule의 `wafer id` 값은 `attrs.wafer_id`로 뽑아 `attrs.wafer`와 섞이지 않는다(-143. v4~v5는 둘 다 `attrs.wafer`여서 [조회 규칙](QUERY_RULES.md) 4번의 `conflict`가 날 수 있었다).
-  - POST 줄에는 LOT·웨이퍼가 없다(10-29 멘토). 생성기도 뺐다(-142). 그래서 LOT·웨이퍼로는 묶을 수 없다. POST는 모듈마다 도는 별개 공정이고, -72의 D03 ②대로 같은 PM에서 PROC 뒤 하나뿐인 POST만 시작 시각 순서로 그 PROC에 붙는다. 자정 뒤 시작한 POST처럼 앞 PROC가 없는 POST는 미연결 경고보다 별개 공정으로 보이게 하자는 것이 DATA 입장이다(설계 4.4, -156).
+  - POST 줄에는 LOT·웨이퍼가 없다(10-29 멘토). 생성기도 뺐다(-142). PROC·POST는 웨이퍼 세트로 묶지 않는다(D03, -149). POST는 모듈마다 도는 별개 공정이고, 같은 PM의 시작 시각순으로 PROC 뒤에 놓이며, 웨이퍼 실행에 들지 않고 미연결로도 세지 않는다(설계 4.4).
 - **`source_module`(D05, P2):** P2 설계 참고본의 `source_module`은 DATA의 `submodule`(+`pm`)이다. 새 필드는 없다. Run·End 줄은 줄의 `[Submodule10]`에서, 모듈 이름이 없는 줄(`subfunction1 Start.`, `ERROR : …`)은 승인 프로파일의 파일 이름 규칙(`Submodule10_23.log`)에서 채운다. 둘 다 DATA 원형이다. [P2 연동 결정](../requirements/P2_INTEGRATION_DECISIONS.md) 4장의 "파일 이름으로 확정하지 않는다"는 LLM이 낸 모듈 문자열과 실험용 파일 이름 규칙에 대한 말이다.
 
 ## 4. AI(정의찬) — LLM 프로파일
