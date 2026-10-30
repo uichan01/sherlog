@@ -745,8 +745,8 @@
         "identity_state": "missing"
       },
       "expected": {
-        "grouped": true,
-        "wafer_run_id": 7
+        "grouped": false,
+        "wafer_run_id": null
       }
     },
     {
@@ -1842,8 +1842,8 @@
         "identity_state": "missing"
       },
       "expected": {
-        "grouped": true,
-        "wafer_run_id": 7
+        "grouped": false,
+        "wafer_run_id": null
       }
     },
     {
@@ -1924,8 +1924,8 @@
         "intervening_proc": false
       },
       "expected": {
-        "grouped": true,
-        "wafer_run_id": 7
+        "grouped": false,
+        "wafer_run_id": null
       }
     },
     {
