@@ -69,8 +69,8 @@ def test_default_profile_passes_every_dummy_line():
         assert t.event_counts["process_run"] == t.event_counts["process_end"]
     assert types["submodule"].info > 0  # recipe·wafer id·... 줄은 info로 따로 센다
 
-    # 알람 형식 파일: 설명 줄은 줄 머리에 안 맞고, 로그 줄은 모두 통과한다. ACT·CLR 짝은 원문에서 센 것과 같다
-    lines = ALARM.read_text(encoding="utf-8").splitlines()
+    # 알람 형식 파일: 설명 줄은 줄 머리에 안 맞고(빈 줄은 건너뜀), 로그 줄은 모두 통과한다. ACT·CLR 짝은 원문에서 센 것과 같다
+    lines = [line for line in ALARM.read_text(encoding="utf-8").splitlines() if line.strip()]
     log = [line for line in lines if re.match(r"\[\d{4}/", line)]
     alarm = types["alarm"]
     assert (alarm.verdict, alarm.passed, alarm.unmatched) == ("partial", len(log), {"header_mismatch": len(lines) - len(log)})

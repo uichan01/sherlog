@@ -666,13 +666,13 @@
       "log_type": "alarm",
       "files": 1,
       "failed_files": {},
-      "total": 26,
+      "total": 23,
       "passed": 17,
       "info": 0,
-      "rate": 0.6538,
+      "rate": 0.7391,
       "verdict": "partial",
       "unmatched": {
-        "header_mismatch": 9
+        "header_mismatch": 6
       },
       "unmatched_examples": {
         "header_mismatch": [
@@ -683,13 +683,13 @@
           },
           {
             "source_file": "Alarm log format.txt",
-            "line_no": 2,
-            "message": ""
+            "line_no": 3,
+            "message": "[YYYY/MM/DD HH:mm:ss.SSS][SCAMS] [{ACT/CLR/RCV}][{ALARM_ID}][Module]Message"
           },
           {
             "source_file": "Alarm log format.txt",
-            "line_no": 3,
-            "message": "[YYYY/MM/DD HH:mm:ss.SSS][SCAMS] [{ACT/CLR/RCV}][{ALARM_ID}][Module]Message"
+            "line_no": 5,
+            "message": "ACT : 알람 발생 (실질적으로 중요한 정보)"
           }
         ]
       },
