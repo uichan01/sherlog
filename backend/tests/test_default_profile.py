@@ -79,12 +79,12 @@ def test_alarm_format_examples_are_read_and_the_rest_is_kept_as_unparsed():
         log_profile=alarm_type(),
         profile_version=PROFILE.version_id,
     )
-    raw_lines = ALARM_FORMAT.read_text(encoding="utf-8").splitlines()
-    assert len(events) == len(raw_lines)
-    for event, raw in zip(events, raw_lines):
+    raw_lines = [(n, line) for n, line in enumerate(ALARM_FORMAT.read_text(encoding="utf-8").splitlines(), 1) if line.strip()]
+    assert [e.line_no for e in events] == [n for n, _ in raw_lines]  # 빈 줄만 건너뛴다
+    for event, (_, raw) in zip(events, raw_lines):
         if raw.startswith("[20"):  # 실제 알람 예시 줄
             assert event.parse_status is ParseStatus.OK and event.pm == "PM6", event.event_id
-        else:  # 형식 설명 문장과 빈 줄은 버리지 않고 남는다
+        else:  # 형식 설명 문장은 버리지 않고 남는다
             assert event.parse_status is ParseStatus.UNPARSED, event.event_id
 
 

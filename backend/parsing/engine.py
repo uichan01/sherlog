@@ -164,6 +164,8 @@ class _LineParser:
         text, decoded = decode_line(raw.rstrip(b"\r"), log_profile.encodings)
         if line_no == 1:
             text = text.lstrip("﻿")  # UTF-8 BOM
+        if not text.strip():  # 문자열 속 줄바꿈이 남긴 빈 줄(10-29 멘토). 정보가 없어 건너뛰고 행 번호는 그대로 센다
+            return None
         head = self.header_re.match(text)
         if head is None and log_profile.continuation and events:
             events[-1].message += "\n" + text

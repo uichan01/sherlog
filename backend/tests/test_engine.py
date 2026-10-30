@@ -212,6 +212,21 @@ def test_continuation_joins_lines_without_header(tmp_path):
     assert (stats.ok + stats.partial + stats.unparsed, stats.continued, stats.total) == (1, 2, 3)  # total은 전체 줄 수다
 
 
+@pytest.mark.parametrize("continuation", [False, True])
+def test_blank_lines_are_skipped_but_keep_line_numbers(tmp_path, continuation):
+    # CRLF 빈 줄과 공백뿐인 줄은 이벤트·통계에 넣지 않는다. 글자가 있는 줄 머리 없는 줄은 그대로 드러난다
+    lines = [(HEAD + "Runtime is 1.0(sec)").encode(), b"", b" \t", (HEAD + "Runtime is 2.0(sec)").encode(), b"stray text"]
+    path = write(tmp_path, "Submodule1_10.log", lines)
+    events, stats = parse(path, profile(continuation=continuation))
+    raw = path.read_bytes()
+    assert events[0].message == "Runtime is 1.0(sec)"  # continuation이 켜져도 빈 줄을 붙이지 않는다
+    assert events[1].line_no == 4 and raw[events[1].byte_offset:].startswith(lines[3])
+    if continuation:
+        assert (len(events), events[1].message, stats.continued, stats.total) == (2, "Runtime is 2.0(sec)\nstray text", 1, 3)
+    else:
+        assert (len(events), events[2].line_no, events[2].parse_status, stats.total) == (3, 5, ParseStatus.UNPARSED, 3)
+
+
 def test_level_letter_from_the_log_wins_over_the_rule(tmp_path):
     log_profile = profile(
         header={
