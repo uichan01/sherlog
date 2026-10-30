@@ -243,7 +243,8 @@ class ExecutionService:
         unlinked = 0
         for execution in executions:
             if execution.wafer_run_id is None:
-                unlinked += 1
+                # POST is a separate per-module process, never part of a wafer run (D03, DATA 4.4).
+                unlinked += execution.process_type != 'POST'
             else:
                 groups.setdefault(execution.wafer_run_id, []).append(execution)
                 process_to_group[execution.execution_id] = execution.wafer_run_id

@@ -216,12 +216,13 @@ def test_d04_tiles_are_exclusive_child_abort_does_not_interrupt_wafer(prepared):
         run(unit, 'child', job='tiles', group='w2', parent='proc2', execution_type='function', end_status='ABORTED')
         for key, owner in [('i1', 'proc1'), ('i2', 'child'), ('i3', 'post2')]:
             unit.execute("INSERT INTO incident(job_id,incident_id,execution_id,candidate_type,metrics_json) VALUES ('tiles',?,?,'structure','{}')", (key, owner))
-        run(unit, 'unlinked', job='tiles', group=None, process_type='POST')
+        run(unit, 'unlinked', job='tiles', group=None)
+        run(unit, 'post-alone', job='tiles', group=None, process_type='POST')  # POST alone is not a warning (D03)
     runtime.database.write(save)
     result = valid(client.get('/api/jobs/tiles/summary'), 'JobSummary')
     assert result['wafer_tiles'] == {'total': 4, 'interrupted': 1, 'attention': 1, 'clear': 1, 'unknown': 1}
     assert result['unlinked_execution_count'] == 1 and result['incident_count'] == 3
-    assert result['execution_count'] == 10
+    assert result['execution_count'] == 11
 
 
 @pytest.mark.parametrize('state,stats,offset,expected', [
