@@ -22,6 +22,7 @@ from parsing.profile import ParsingProfile
 from parsing.validator import ProfileReport
 
 ROOT=Path(__file__).resolve().parents[2]
+MODULE='mod-1'
 CONTRACT=json.loads((ROOT/'docs/api/API_CONTRACT.json').read_text(encoding='utf-8'))
 
 
@@ -44,9 +45,11 @@ def running(tmp_path):
     with TestClient(app,base_url='http://127.0.0.1',headers={'X-Sherlog-Session':config.session_token}) as client:
         runtime=app.state.runtime
         settings,tag=runtime.settings.get();data=settings.model_dump(mode='json')
-        data.update(modules=[{'pm':'Module1','root':{'path_template':str(logs/'{날짜}'),'source_type':'SYNTHETIC','masking_scope':'synthetic'},
-            'default_profile_version':None,'default_baselines':[]}],default_pm='Module1',pm_aliases={'PM6':'Module1'})
-        runtime.settings.replace(Settings.model_validate(data),tag)
+        data.update(modules=[{'module_id':MODULE,'equipment_id':'EQ1','pm':'Module1','aliases':['PM6'],
+            'root':{'path_template':str(logs/'{날짜}'),'source_type':'SYNTHETIC','masking_scope':'synthetic'},
+            'default_profile_version':None,'default_baselines':[]}],default_module_id=MODULE)
+        # Seed a known module_id; PUT itself issues random IDs (covered in test_settings).
+        runtime.settings.store.save(Settings.model_validate(data))
         yield client,runtime,day
 
 
@@ -58,9 +61,9 @@ def get(client,version='synthetic-v1'):
     return client.get('/api/profiles/detail',params={'profile_version':version})
 
 
-def validate(client,tag,*,version='synthetic-v1',allow=False,pm='Module1',date='20261006'):
+def validate(client,tag,*,version='synthetic-v1',allow=False,module_id=MODULE,date='20261006'):
     return client.post('/api/profiles/validate',params={'profile_version':version},headers={'If-Match':tag},
-                       json={'selection':{'pm':pm,'target_date':date},'allow_alarm_unavailable':allow})
+                       json={'selection':{'module_id':module_id,'target_date':date},'allow_alarm_unavailable':allow})
 
 
 def approve(client,tag,version='synthetic-v1'):
@@ -109,12 +112,12 @@ def test_create_rejects_invalid_or_forged_data_profile(running,change):
 
 def test_real_draft_validate_approve_freezes_rules_and_keeps_unknown_files(running):
     client,runtime,_=running
-    created=create(client);checked=validate(client,created.headers['etag'],pm='PM6')
+    created=create(client);checked=validate(client,created.headers['etag'])
     assert checked.status_code==200,checked.text
     validation=checked.json()
     assert validation['report']['max_lines']==200 and validation['report']['can_proceed']
     assert validation['report']['unknown_files']==['20261006/notes.txt']
-    assert validation['selection']=={'pm':'Module1','target_date':'20261006'}
+    assert validation['selection']=={'module_id':MODULE,'target_date':'20261006'}
     assert validation['roots']['Module1']['source_type']=='SYNTHETIC'
     assert all('line_count' not in file for file in validation['files'])
     assert get(client).json()['profile']['status']=='validated'
@@ -214,7 +217,7 @@ def test_edit_clears_validation_and_name_version_source_are_immutable(running):
 @pytest.mark.parametrize('token',[None,'old-tag','*','W/"weak"'])
 def test_edit_preconditions_are_strong_and_preserve_saved_row(running,action,token):
     client,runtime,_=running;create(client);before=runtime.profiles.repository.get('synthetic-v1')
-    body={'profile':profile()} if action=='draft' else {'selection':{'pm':'Module1','target_date':'20261006'},'allow_alarm_unavailable':False} if action=='validate' else None
+    body={'profile':profile()} if action=='draft' else {'selection':{'module_id':MODULE,'target_date':'20261006'},'allow_alarm_unavailable':False} if action=='validate' else None
     response=client.request('PUT' if action=='draft' else 'POST','/api/profiles/'+action,params={'profile_version':'synthetic-v1'},
         headers={} if token is None else {'If-Match':token},**({'json':body} if body is not None else {}))
     error(response,428 if token is None else 412,'IF_MATCH_REQUIRED' if token is None else 'EDIT_CONFLICT')
@@ -270,8 +273,8 @@ def test_request_boundaries_invalid_selection_and_unknown_resource(running):
     client,_,_=running;created=create(client);tag=created.headers['etag']
     error(get(client,'missing'),404,'RESOURCE_NOT_FOUND')
     error(validate(client,tag,date='20260229'),422,'VALIDATION_ERROR')
-    error(validate(client,tag,pm='missing'),404,'RESOURCE_NOT_FOUND')
-    error(client.post('/api/profiles/validate',params={'profile_version':'synthetic-v1'},headers={'If-Match':tag},json={'selection':{'pm':'Module1','target_date':'20261006'}}),422,'VALIDATION_ERROR')
+    error(validate(client,tag,module_id='missing'),404,'RESOURCE_NOT_FOUND')
+    error(client.post('/api/profiles/validate',params={'profile_version':'synthetic-v1'},headers={'If-Match':tag},json={'selection':{'module_id':MODULE,'target_date':'20261006'}}),422,'VALIDATION_ERROR')
     error(client.post('/api/profiles/approve',params={'profile_version':'synthetic-v1'},headers={'If-Match':tag},json={}),422,'VALIDATION_ERROR')
     error(client.get('/api/profiles',params={'limit':501}),422,'VALIDATION_ERROR')
     error(client.get('/api/profiles',params={'unexpected':'PRIVATE_MARKER'}),422,'VALIDATION_ERROR')
@@ -311,7 +314,7 @@ def test_validation_discards_a_report_when_its_inputs_change(running,monkeypatch
 def test_unavailable_dedicated_alarm_root_is_explicit_and_can_be_accepted(running):
     client,runtime,day=running
     settings,tag=runtime.settings.get()
-    settings.alarm_root=settings.modules[0].root.model_copy(update={'path_template':str(day.parent/'missing'/'{날짜}')})
+    settings.alarm_roots['EQ1']=settings.modules[0].root.model_copy(update={'path_template':str(day.parent/'missing'/'{날짜}')})
     runtime.settings.replace(settings,tag)
     checked=validate(client,create(client).headers['etag'],allow=True)
     assert checked.status_code==200 and 'ALARM_ROOT_UNAVAILABLE' in checked.json()['warnings']

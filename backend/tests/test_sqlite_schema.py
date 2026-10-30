@@ -31,7 +31,7 @@ def insert(db, table, values):
 
 
 def job(job_id="j1", **changes):
-    return dict(job_id=job_id, profile_version=PROFILE_ID, pm="Module1", target_date="20261006",
+    return dict(job_id=job_id, profile_version=PROFILE_ID, module_id="Module1", target_date="20261006",
                 status="queued", config_json="{}", created_at=NOW, **changes)
 
 
@@ -64,7 +64,7 @@ def db():
         insert(connection, "parsed_event", event("Module1/test.log:2", byte_offset=100))
         insert(connection, "execution", execution())
         insert(connection, "normal_baseline", dict(baseline_id="b1", profile_version=PROFILE_ID,
-            pm="Module1", recipe="R1", process_type="PROC", version=1, metrics_json="{}"))
+            module_id="Module1", recipe="R1", process_type="PROC", version=1, metrics_json="{}"))
         insert(connection, "incident", dict(job_id="j1", incident_id="i1", execution_id="x1",
             candidate_type="error", metrics_json="{}"))
         connection.commit()
@@ -208,7 +208,7 @@ def test_only_approved_profile_can_be_used(db, status, table):
     profile = dict(PROFILE, name="candidate", status=status)
     version = f"candidate-v{profile['version']}"
     insert(db, "parsing_profile", dict(profile_version=version, profile_json=json.dumps(profile)))
-    values = job("new") if table == "analysis_job" else dict(baseline_id="new", pm="Module1", recipe="R1",
+    values = job("new") if table == "analysis_job" else dict(baseline_id="new", module_id="Module1", recipe="R1",
         process_type="PROC", version=2, metrics_json="{}")
     values["profile_version"] = version
     with pytest.raises(sqlite3.IntegrityError, match="approved parsing_profile"):
@@ -256,7 +256,7 @@ def test_replace_cannot_overwrite_unused_approved_profile(db):
 def test_replace_cannot_overwrite_baseline_pk_or_scope_version(db, baseline_id):
     with pytest.raises(sqlite3.IntegrityError, match="immutable"):
         db.execute("""INSERT OR REPLACE INTO normal_baseline
-            (baseline_id,profile_version,pm,recipe,process_type,version,metrics_json)
+            (baseline_id,profile_version,module_id,recipe,process_type,version,metrics_json)
             VALUES(?,?,'Module1','R1','PROC',1,'{}')""", (baseline_id, PROFILE_ID))
     assert db.execute("SELECT baseline_id FROM normal_baseline").fetchone()[0] == "b1"
 
@@ -287,7 +287,7 @@ def test_pk_unique_constraints(db):
     with pytest.raises(sqlite3.IntegrityError):
         insert(db, "log_file", dict(job_id="j1", file_id="different", source_root="Module1", source_file="test.log", size_bytes=0, mtime=0))
     with pytest.raises(sqlite3.IntegrityError):
-        insert(db, "normal_baseline", dict(baseline_id="different", profile_version=PROFILE_ID, pm="Module1",
+        insert(db, "normal_baseline", dict(baseline_id="different", profile_version=PROFILE_ID, module_id="Module1",
             recipe="R1", process_type="PROC", version=1, metrics_json="{}"))
 
 
@@ -318,7 +318,7 @@ def test_baseline_included_is_boolean(db, change):
 
 @pytest.mark.parametrize("change", [dict(version=0), dict(process_type="UNKNOWN"), dict(metrics_json="[]")])
 def test_baseline_row_constraints(db, change):
-    values = dict(baseline_id="new", profile_version=PROFILE_ID, pm="Module1", recipe="R1",
+    values = dict(baseline_id="new", profile_version=PROFILE_ID, module_id="Module1", recipe="R1",
                   process_type="PROC", version=2, metrics_json="{}")
     values.update(change)
     with pytest.raises(sqlite3.IntegrityError):

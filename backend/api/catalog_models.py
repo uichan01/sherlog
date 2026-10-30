@@ -7,7 +7,7 @@ from parsing.models import LogFile
 
 
 class AccessCheck(ApiModel):
-    pm: str
+    module_id: str
     state: Literal['available', 'denied', 'missing', 'error']
     checked_at: str = Field(pattern='Z$', json_schema_extra={'format': 'date-time'})
     message: str | None

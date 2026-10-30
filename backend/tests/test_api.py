@@ -15,6 +15,7 @@ from api.errors import ApiError
 from api.models import ApiModel, Health
 from api.runtime import PlatformRuntime, get_runtime
 from storage import StorageError
+from storage.database import SCHEMA_VERSION
 
 CONTRACT = json.loads((Path(__file__).resolve().parents[2] / 'docs/api/API_CONTRACT.json').read_text(encoding='utf-8'))
 
@@ -252,7 +253,7 @@ def test_health_requires_initialized_db_and_shutdown_closes_it(config):
         database = app.state.runtime.database
         assert database.path == config.result_directory / 'sherlog.db'
         assert client.get('/api/health').status_code == 200
-        assert database.write(lambda unit: unit.scalar('PRAGMA user_version')) == 1
+        assert database.write(lambda unit: unit.scalar("PRAGMA user_version")) == SCHEMA_VERSION
     assert not database.is_ready()
     with pytest.raises(StorageError) as error:
         database.write(lambda unit: unit.scalar('SELECT 1'))

@@ -16,7 +16,7 @@ from api.proposal_models import ProfileProposalRequest
 from api.proposal_provider import ProposalOutput,ProviderUsage
 from api.settings_models import Settings
 from parsing.profile import ParsingProfile
-from test_profiles_api import running,profile,error
+from test_profiles_api import running,profile,error,MODULE
 
 
 class StubProvider:
@@ -51,7 +51,7 @@ def prepared(running):
 
 
 def body(name='candidate',version=1):
-    return {'name':name,'version':version,'samples':{'pm':'PM6','target_date':'20261006',
+    return {'name':name,'version':version,'samples':{'module_id':MODULE,'target_date':'20261006',
         'files':[{'source_root':'Module1','source_file':'20261006/'+kind+'.log','log_type':kind}
                  for kind in ('sequence','submodule','alarm')]}}
 
@@ -114,7 +114,7 @@ def test_invalid_or_foreign_selections_never_reach_provider(prepared,change):
     elif change=='backslash':files[0]['source_file']='20261006\\PRIVATE_MARKER'
     elif change=='other-date':files[0]['source_file']='20261007/sequence.log'
     elif change=='date':value['samples']['target_date']='20260229'
-    elif change=='unknown':value['samples']['pm']='missing'
+    elif change=='unknown':value['samples']['module_id']='missing'
     elif change=='version-string':value['version']='1'
     elif change=='version-bool':value['version']=True
     elif change=='extra':value['api_key']='PRIVATE_MARKER'
@@ -223,7 +223,7 @@ def test_dedicated_alarm_root_is_used_and_original_profile_id_is_kept(prepared):
     alarm=day.parent.parent/'alarm'/'20261006';alarm.mkdir(parents=True)
     (alarm/'alarm.log').write_bytes((day/'alarm.log').read_bytes())
     settings,tag=runtime.settings.get()
-    settings.alarm_root=settings.modules[0].root.model_copy(update={'path_template':str(alarm.parent/'{날짜}')})
+    settings.alarm_roots['EQ1']=settings.modules[0].root.model_copy(update={'path_template':str(alarm.parent/'{날짜}')})
     runtime.settings.replace(settings,tag)
     value=body('한글/AI:후보',3);value['samples']['files'][-1]['source_root']='alarm'
     result=post(client,value)

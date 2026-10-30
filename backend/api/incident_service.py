@@ -53,7 +53,7 @@ class IncidentService:
                 raise ApiError(404, 'RESOURCE_NOT_FOUND', '실행을 찾을 수 없습니다.')
             candidates = self._summaries(unit, job_id)
             config = json.loads(saved['config_json'])
-            job = Job(**{k: saved[k] for k in ('job_id', 'profile_version', 'pm', 'target_date', 'status', 'stage', 'progress', 'created_at', 'started_at', 'finished_at')},
+            job = Job(**{k: saved[k] for k in ('job_id', 'profile_version', 'module_id', 'target_date', 'status', 'stage', 'progress', 'created_at', 'started_at', 'finished_at')},
                       config=JobConfig(**{k: config[k] for k in JobConfig.model_fields}), issues=diagnostics(saved).get('issues', []))
             coverage, _ = self.budget._coverage(unit, job, config)
             binding = digest(dict(path='incidents', job=job_id, filters=filters, limit=limit))

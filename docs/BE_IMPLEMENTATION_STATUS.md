@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-10-30 KST · dev acabc5b 기준 · -86 MR !127 dev f1c5723 병합·CI/Jira 완료 확인 · -90 사용자 판단 로컬 구현/검증·dev 미병합 · 실제 분석/AI 연동 검증 대기
+> 2026-10-30 KST · dev acabc5b 기준 · -86 MR !127 dev f1c5723 병합·CI/Jira 완료 확인 · -90 사용자 판단 로컬 구현/검증·dev 미병합 · 모듈 식별(설비 식별번호·PM 이름·module_id) 로컬 구현/검증·dev 미병합 · 실제 분석/AI 연동 검증 대기
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -79,6 +79,13 @@ HTTP 계약은 dev에서 **33/40개**, 이 브랜치의 -90 appendFeedback을 �
 | [-80](https://ssafy.atlassian.net/browse/S15P31B107-80) | 정상 기준 항목 대응·통계·수행 편차 후보 계산 | -22/-72 선행. -81/-84/-85 입력 |
 | [-82](https://ssafy.atlassian.net/browse/S15P31B107-82) | 정상 기준 편차·σ 히트맵 비교 API | P1. -81 선행 |
 | [-83](https://ssafy.atlassian.net/browse/S15P31B107-83) | 같은 레시피 공정군 Step 평균 수행 시간 비교 API | P1. -80/-73 선행 |
+
+**이어진 부재로 대신 진행(2026-10-30, Jira 생성 대기):** FE 요청에 따라 모듈을 **설비 식별번호 + 로그에 적힌 PM 이름**으로 구분하고 서버 발급 `module_id`로 이력을 잇는다. -67/-68/-71/-86 영역이며 기존 30개 계획 분모에는 넣지 않는다. 로컬 구현·전체 백엔드 999개·계약 검사 통과, dev 미병합.
+
+- 설정: `modules[].module_id·equipment_id·pm·aliases`, `alarm_roots{설비}`, `default_module_id`. 같은 설비 안 PM·별칭 중복 422, 다른 설비 동명 PM 허용, module_id 서버 발급·불변·설비 변경 거부([설정 API](SETTINGS_API.md#모듈-식별))
+- DB: `analysis_job`·`normal_baseline`의 `pm` → `module_id`, SCHEMA_VERSION 2. 출시 전 로컬 더미 데이터뿐이라 팀 결정으로 v1 DB·설정은 이전하지 않음
+- API: 카탈로그·작업·이력·프로파일 선택·제안은 module_id만 받음. 작업 config_json·응답에 접수 시점 equipment_id·pm 사본. 파싱에는 같은 설비 별칭·알람 루트만 전달
+- 후속: 등록 전 로그 표본에서 PM 이름 후보와 파일명·행 번호 근거를 주는 API(별도 작업). -84는 `config.pm`·`config.pm_aliases`를 DATA에 그대로 넘긴다
 
 ## 다음 진행 순서
 

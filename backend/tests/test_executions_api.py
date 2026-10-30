@@ -9,7 +9,7 @@ from api.execution_models import WaferTiles
 from storage import encode_json
 from storage.database import UnitOfWork
 from storage import StorageError
-from test_profiles_api import running, profile, error, CONTRACT
+from test_profiles_api import running, profile, error, CONTRACT, MODULE
 
 JOB = '/api/jobs/j1'
 
@@ -17,16 +17,16 @@ JOB = '/api/jobs/j1'
 def seed(runtime, day, *, job='j1', status='completed', alarm=True, mode='full'):
     value = profile(); value['status'] = 'approved'
     root = {'path_template': str(day.parent / '{날짜}'), 'source_type': 'SYNTHETIC', 'masking_scope': 'synthetic'}
-    config = {'mode': mode, 'roots': {'Module1': root, **({'alarm': root} if alarm else {})},
+    config = {'mode': mode, 'equipment_id': 'EQ1', 'pm': 'Module1', 'roots': {'Module1': root, **({'alarm': root} if alarm else {})},
               'pm_aliases': {}, 'baselines': [], 'policy': runtime.settings.get()[0].defaults.model_dump(mode='json'),
               'observation_start': '2026-10-06T00:00:00', 'observation_end': '2026-10-07T00:00:00',
               'allow_alarm_unavailable': False, '_lifecycle': {'catalog_complete': True, 'unknown_files': ['20261006/notes.txt']}}
     def save(unit):
         if not unit.scalar('SELECT count(*) FROM parsing_profile'):
             unit.execute('INSERT INTO parsing_profile(profile_version,profile_json) VALUES (?,?)', ('synthetic-v1', encode_json(value)))
-        unit.execute('''INSERT INTO analysis_job(job_id,profile_version,pm,target_date,status,progress,config_json,created_at,started_at,finished_at)
-                        VALUES (?,'synthetic-v1','Module1','20261006',?,?,?,'2026-10-28T00:00:00Z',?,?)''',
-                     (job, status, 100 if status == 'completed' else 0, encode_json(config),
+        unit.execute('''INSERT INTO analysis_job(job_id,profile_version,module_id,target_date,status,progress,config_json,created_at,started_at,finished_at)
+                        VALUES (?,'synthetic-v1',?,'20261006',?,?,?,'2026-10-28T00:00:00Z',?,?)''',
+                     (job, MODULE, status, 100 if status == 'completed' else 0, encode_json(config),
                       None if status == 'queued' else '2026-10-28T00:00:01Z',
                       None if status in ('queued', 'parsing', 'analyzing') else '2026-10-28T00:00:02Z'))
         unit.execute('''INSERT INTO log_file(job_id,file_id,source_root,source_file,log_type,size_bytes,mtime,read_offset,line_count,parse_stats_json)

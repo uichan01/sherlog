@@ -15,7 +15,13 @@ class RootConfig(ApiModel):
 
 
 class ModuleConfig(ApiModel):
+    # Server-issued and immutable; send null for a new module. History links by this, never by name/path.
+    module_id: str | None = Field(min_length=1)
+    equipment_id: str = Field(min_length=1)
+    # The name exactly as written in the logs; unique only inside one equipment.
     pm: str = Field(min_length=1)
+    # Other spellings of this PM in the same equipment's logs (e.g. the alarm log).
+    aliases: list[NonEmpty]
     root: RootConfig
     default_profile_version: str | None = Field(min_length=1)
     default_baselines: list[NonEmpty]
@@ -31,9 +37,9 @@ class Policy(ApiModel):
 
 class Settings(ApiModel):
     modules: list[ModuleConfig] = Field(json_schema_extra={'uniqueItems': True})
-    alarm_root: RootConfig | None
-    pm_aliases: dict[str, str]
-    default_pm: str | None
+    # One alarm log per equipment: equipment_id -> root.
+    alarm_roots: dict[str, RootConfig]
+    default_module_id: str | None
     defaults: Policy
     result_directory: str = Field(min_length=1)
     retention_count: int = Field(ge=1)
@@ -42,7 +48,7 @@ class Settings(ApiModel):
 
 def initial_settings(result_directory: str) -> Settings:
     return Settings(
-        modules=[], alarm_root=None, pm_aliases={}, default_pm=None,
+        modules=[], alarm_roots={}, default_module_id=None,
         defaults=Policy(missing_end_minutes=10, deviation_percent=5, ai_enabled=False,
                         max_evidence_lines=100, rules_version='rules-demo-v1'),
         result_directory=result_directory, retention_count=20, remember_last_selection=True,

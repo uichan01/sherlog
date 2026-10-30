@@ -8,7 +8,10 @@
       "body": {
         "modules": [
           {
+            "module_id": "mod-demo-1",
+            "equipment_id": "EQ-01",
             "pm": "Module1",
+            "aliases": [],
             "root": {
               "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
               "source_type": "MENTOR_DUMMY",
@@ -18,13 +21,14 @@
             "default_baselines": []
           }
         ],
-        "alarm_root": {
-          "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
-          "source_type": "MENTOR_DUMMY",
-          "masking_scope": "dummy"
+        "alarm_roots": {
+          "EQ-01": {
+            "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+            "source_type": "MENTOR_DUMMY",
+            "masking_scope": "dummy"
+          }
         },
-        "pm_aliases": {},
-        "default_pm": "Module1",
+        "default_module_id": "mod-demo-1",
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
@@ -45,7 +49,10 @@
       "body": {
         "modules": [
           {
+            "module_id": "mod-demo-1",
+            "equipment_id": "EQ-01",
             "pm": "Module1",
+            "aliases": [],
             "root": {
               "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
               "source_type": "MENTOR_DUMMY",
@@ -55,13 +62,14 @@
             "default_baselines": []
           }
         ],
-        "alarm_root": {
-          "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
-          "source_type": "MENTOR_DUMMY",
-          "masking_scope": "dummy"
+        "alarm_roots": {
+          "EQ-01": {
+            "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+            "source_type": "MENTOR_DUMMY",
+            "masking_scope": "dummy"
+          }
         },
-        "pm_aliases": {},
-        "default_pm": "Module1",
+        "default_module_id": "mod-demo-1",
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
@@ -79,7 +87,7 @@
       "operation_id": "checkModule",
       "part": "response",
       "body": {
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "state": "denied",
         "checked_at": "2026-10-26T07:00:00Z",
         "message": "이 경로를 읽을 권한이 없습니다."
@@ -114,7 +122,7 @@
       "operation_id": "createJob",
       "part": "request",
       "body": {
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "profile_version": "dummy-etch-v4",
         "mode": "full",
@@ -127,7 +135,7 @@
       "operation_id": "createJob",
       "part": "request",
       "body": {
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "profile_version": "dummy-etch-v4",
         "mode": "process_index",
@@ -142,6 +150,8 @@
       "body": {
         "job_id": "job-demo-1",
         "profile_version": "dummy-etch-v4",
+        "module_id": "mod-demo-1",
+        "equipment_id": "EQ-01",
         "pm": "Module1",
         "target_date": "20261006",
         "status": "queued",
@@ -166,13 +176,15 @@
         "job": {
           "job_id": "job-demo-1",
           "profile_version": "dummy-etch-v4",
-          "pm": "Module1",
+          "module_id": "mod-demo-1",
           "target_date": "20261006",
           "status": "completed",
           "stage": null,
           "progress": 100,
           "config": {
             "mode": "full",
+            "equipment_id": "EQ-01",
+            "pm": "Module1",
             "roots": {
               "Module1": {
                 "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
@@ -703,7 +715,7 @@
       "part": "request",
       "body": {
         "selection": {
-          "pm": "Module1",
+          "module_id": "mod-demo-1",
           "target_date": "20261006"
         },
         "allow_alarm_unavailable": true
@@ -1455,7 +1467,7 @@
           ]
         },
         "selection": {
-          "pm": "Module1",
+          "module_id": "mod-demo-1",
           "target_date": "20261006"
         },
         "checked_at": "2026-10-26T07:00:00Z",
@@ -1494,7 +1506,7 @@
       "part": "request",
       "body": {
         "profile_version": "dummy-etch-v4",
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "recipe": "TEST_RCP_03",
         "process_type": "PROC",
         "samples": [
@@ -1525,7 +1537,7 @@
       "part": "request",
       "body": {
         "profile_version": "dummy-etch-v4",
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "recipe": "TEST_RCP_03",
         "process_type": "PROC",
         "samples": [
@@ -1558,7 +1570,7 @@
         "baseline_id": "baseline-demo-1",
         "version": 1,
         "profile_version": "dummy-etch-v4",
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "recipe": "TEST_RCP_03",
         "process_type": "PROC",
         "items": [
@@ -1608,7 +1620,7 @@
       "part": "response",
       "body": {
         "profile_version": "dummy-etch-v4",
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "recipe": "TEST_RCP_03",
         "process_type": "PROC",
         "items": [
@@ -1788,6 +1800,8 @@
       "body": {
         "job_id": "job-demo-1",
         "profile_version": "dummy-etch-v4",
+        "module_id": "mod-demo-1",
+        "equipment_id": "EQ-01",
         "pm": "Module1",
         "target_date": "20261006",
         "status": "completed",
@@ -1917,9 +1931,8 @@
       "status": "200",
       "body": {
         "modules": [],
-        "alarm_root": null,
-        "pm_aliases": {},
-        "default_pm": null,
+        "alarm_roots": {},
+        "default_module_id": null,
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
@@ -2213,7 +2226,7 @@
         "name": "synthetic-ai-proposal",
         "version": 1,
         "samples": {
-          "pm": "Module1",
+          "module_id": "mod-demo-1",
           "target_date": "20261006",
           "files": [
             {
@@ -2330,7 +2343,7 @@
       "operation_id": "createJob",
       "part": "request",
       "body": {
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "profile_version": "synthetic-v1",
         "mode": "process_index"
@@ -2608,13 +2621,15 @@
       "body": {
         "job_id": "job-demo-1",
         "profile_version": "dummy-etch-v4",
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "status": "running",
         "stage": null,
         "progress": 0,
         "config": {
           "mode": "full",
+          "equipment_id": "EQ-01",
+          "pm": "Module1",
           "roots": {
             "Module1": {
               "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
@@ -2653,13 +2668,15 @@
       "body": {
         "job_id": "job-demo-1",
         "profile_version": "dummy-etch-v4",
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "status": "completed",
         "stage": null,
         "progress": 100,
         "config": {
           "mode": "full",
+          "equipment_id": "EQ-01",
+          "pm": "Module1",
           "roots": {
             "Module1": {
               "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
@@ -2705,13 +2722,15 @@
       "body": {
         "job_id": "job-demo-1",
         "profile_version": "dummy-etch-v4",
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "status": "queued",
         "stage": null,
         "progress": 101,
         "config": {
           "mode": "full",
+          "equipment_id": "EQ-01",
+          "pm": "Module1",
           "roots": {
             "Module1": {
               "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
@@ -2748,7 +2767,7 @@
       "schema": "JobCreate",
       "kind": "schema",
       "body": {
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "profile_version": "dummy-etch-v4",
         "mode": "full",
@@ -2762,7 +2781,7 @@
       "schema": "JobCreate",
       "kind": "schema",
       "body": {
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "profile_version": "dummy-etch-v4",
         "mode": "full",
@@ -2776,7 +2795,7 @@
       "schema": "JobCreate",
       "kind": "schema",
       "body": {
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "profile_version": "dummy-etch-v4",
         "mode": "ai",
@@ -2789,7 +2808,7 @@
       "schema": "JobCreate",
       "kind": "schema",
       "body": {
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "profile_version": "dummy-etch-v4",
         "mode": "process_index",
@@ -3250,7 +3269,7 @@
       "kind": "semantic",
       "body": {
         "profile_version": "dummy-etch-v4",
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "recipe": "TEST_RCP_03",
         "process_type": "PROC",
         "samples": [
@@ -3281,7 +3300,7 @@
       "kind": "semantic",
       "body": {
         "profile_version": "dummy-etch-v4",
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "recipe": "TEST_RCP_03",
         "process_type": "PROC",
         "samples": [
@@ -3318,7 +3337,7 @@
       "kind": "semantic",
       "body": {
         "profile_version": "dummy-etch-v4",
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "recipe": "TEST_RCP_03",
         "process_type": "PROC",
         "samples": [
@@ -3360,7 +3379,10 @@
       "body": {
         "modules": [
           {
+            "module_id": "mod-demo-1",
+            "equipment_id": "EQ-01",
             "pm": "Module1",
+            "aliases": [],
             "root": {
               "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
               "source_type": "MENTOR_DUMMY",
@@ -3370,7 +3392,10 @@
             "default_baselines": []
           },
           {
+            "module_id": "mod-demo-2",
+            "equipment_id": "EQ-01",
             "pm": "Module1",
+            "aliases": [],
             "root": {
               "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
               "source_type": "MENTOR_DUMMY",
@@ -3380,13 +3405,14 @@
             "default_baselines": []
           }
         ],
-        "alarm_root": {
-          "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
-          "source_type": "MENTOR_DUMMY",
-          "masking_scope": "dummy"
+        "alarm_roots": {
+          "EQ-01": {
+            "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+            "source_type": "MENTOR_DUMMY",
+            "masking_scope": "dummy"
+          }
         },
-        "pm_aliases": {},
-        "default_pm": "Module1",
+        "default_module_id": "mod-demo-1",
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
@@ -3466,7 +3492,10 @@
       "body": {
         "modules": [
           {
+            "module_id": "mod-demo-1",
+            "equipment_id": "EQ-01",
             "pm": "Module1",
+            "aliases": [],
             "root": {
               "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
               "source_type": "MENTOR_DUMMY",
@@ -3477,13 +3506,14 @@
             "default_baselines": []
           }
         ],
-        "alarm_root": {
-          "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
-          "source_type": "MENTOR_DUMMY",
-          "masking_scope": "dummy"
+        "alarm_roots": {
+          "EQ-01": {
+            "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+            "source_type": "MENTOR_DUMMY",
+            "masking_scope": "dummy"
+          }
         },
-        "pm_aliases": {},
-        "default_pm": "Module1",
+        "default_module_id": "mod-demo-1",
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
@@ -3503,7 +3533,10 @@
       "body": {
         "modules": [
           {
+            "module_id": "mod-demo-1",
+            "equipment_id": "EQ-01",
             "pm": "Module1",
+            "aliases": [],
             "root": {
               "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
               "source_type": "UNKNOWN",
@@ -3513,13 +3546,14 @@
             "default_baselines": []
           }
         ],
-        "alarm_root": {
-          "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
-          "source_type": "MENTOR_DUMMY",
-          "masking_scope": "dummy"
+        "alarm_roots": {
+          "EQ-01": {
+            "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+            "source_type": "MENTOR_DUMMY",
+            "masking_scope": "dummy"
+          }
         },
-        "pm_aliases": {},
-        "default_pm": "Module1",
+        "default_module_id": "mod-demo-1",
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
@@ -3539,7 +3573,10 @@
       "body": {
         "modules": [
           {
+            "module_id": "mod-demo-1",
+            "equipment_id": "EQ-01",
             "pm": "Module1",
+            "aliases": [],
             "root": {
               "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
               "source_type": "MENTOR_DUMMY",
@@ -3549,13 +3586,14 @@
             "default_baselines": []
           }
         ],
-        "alarm_root": {
-          "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
-          "source_type": "MENTOR_DUMMY",
-          "masking_scope": "dummy"
+        "alarm_roots": {
+          "EQ-01": {
+            "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+            "source_type": "MENTOR_DUMMY",
+            "masking_scope": "dummy"
+          }
         },
-        "pm_aliases": {},
-        "default_pm": "Module1",
+        "default_module_id": "mod-demo-1",
         "defaults": {
           "missing_end_minutes": 0,
           "deviation_percent": 5,
@@ -3569,13 +3607,31 @@
       }
     },
     {
-      "name": "설정 별칭 대상 미등록",
+      "name": "설정 별칭이 같은 설비의 PM 이름과 겹침",
       "schema": "Settings",
       "kind": "semantic",
       "body": {
         "modules": [
           {
+            "module_id": "mod-demo-1",
+            "equipment_id": "EQ-01",
             "pm": "Module1",
+            "aliases": [
+              "Module2"
+            ],
+            "root": {
+              "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
+              "source_type": "MENTOR_DUMMY",
+              "masking_scope": "dummy"
+            },
+            "default_profile_version": "dummy-etch-v4",
+            "default_baselines": []
+          },
+          {
+            "module_id": "mod-demo-2",
+            "equipment_id": "EQ-01",
+            "pm": "Module2",
+            "aliases": [],
             "root": {
               "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\Module1",
               "source_type": "MENTOR_DUMMY",
@@ -3585,15 +3641,14 @@
             "default_baselines": []
           }
         ],
-        "alarm_root": {
-          "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
-          "source_type": "MENTOR_DUMMY",
-          "masking_scope": "dummy"
+        "alarm_roots": {
+          "EQ-01": {
+            "path_template": "D:\\SHERLOG_DEMO\\Alarm\\{날짜}.log",
+            "source_type": "MENTOR_DUMMY",
+            "masking_scope": "dummy"
+          }
         },
-        "pm_aliases": {
-          "PM6": "missing"
-        },
-        "default_pm": "Module1",
+        "default_module_id": "mod-demo-1",
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
@@ -3611,7 +3666,7 @@
       "schema": "AccessCheck",
       "kind": "schema",
       "body": {
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "state": "cached",
         "checked_at": "2026-10-27T00:00:00Z",
         "message": null
@@ -3880,7 +3935,7 @@
       "schema": "ProfileValidationRequest",
       "body": {
         "selection": {
-          "pm": "Module1",
+          "module_id": "mod-demo-1",
           "target_date": "20261006"
         }
       }
@@ -3891,7 +3946,7 @@
       "schema": "ProfileValidationRequest",
       "body": {
         "selection": {
-          "pm": "Module1",
+          "module_id": "mod-demo-1",
           "target_date": "20261006"
         },
         "allow_alarm_unavailable": false,
@@ -3906,7 +3961,7 @@
         "name": "synthetic-ai-proposal",
         "version": "1",
         "samples": {
-          "pm": "Module1",
+          "module_id": "mod-demo-1",
           "target_date": "20261006",
           "files": [
             {
@@ -3936,7 +3991,7 @@
         "name": "synthetic-ai-proposal",
         "version": 1,
         "samples": {
-          "pm": "Module1",
+          "module_id": "mod-demo-1",
           "target_date": "20261006",
           "files": [
             {
@@ -3967,7 +4022,7 @@
         "name": "synthetic-ai-proposal",
         "version": 1,
         "samples": {
-          "pm": "Module1",
+          "module_id": "mod-demo-1",
           "target_date": "20261006",
           "files": [
             {
@@ -3998,7 +4053,7 @@
         "name": "synthetic-ai-proposal",
         "version": 1,
         "samples": {
-          "pm": "Module1",
+          "module_id": "mod-demo-1",
           "target_date": "20261006",
           "files": [
             {
@@ -4023,7 +4078,7 @@
         "name": "synthetic-ai-proposal",
         "version": 1,
         "samples": {
-          "pm": "Module1",
+          "module_id": "mod-demo-1",
           "target_date": "20261006",
           "files": [
             {
@@ -4055,7 +4110,7 @@
       "kind": "schema",
       "schema": "JobCreate",
       "body": {
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "profile_version": "synthetic-v1",
         "mode": "process_index",
@@ -4067,7 +4122,7 @@
       "kind": "schema",
       "schema": "JobCreate",
       "body": {
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "profile_version": "synthetic-v1",
         "mode": "process_index",
@@ -4085,7 +4140,7 @@
       "kind": "schema",
       "schema": "JobCreate",
       "body": {
-        "pm": "Module1",
+        "module_id": "mod-demo-1",
         "target_date": "20261006",
         "profile_version": "synthetic-v1",
         "mode": "streaming"

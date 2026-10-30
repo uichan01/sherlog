@@ -35,7 +35,7 @@ class BaselineEvidence(ApiModel):
     baseline_id: NonEmpty
     version: int = Field(ge=1)
     profile_version: NonEmpty
-    pm: NonEmpty
+    module_id: NonEmpty
     recipe: NonEmpty
     process_type: Literal['PROC', 'POST']
     rules_version: NonEmpty

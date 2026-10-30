@@ -14,7 +14,7 @@ NonEmpty = Annotated[str, Field(min_length=1)]
 
 
 class Selection(ApiModel):
-    pm: str
+    module_id: str
     target_date: str = Field(pattern=r'^\d{8}$')
 
 

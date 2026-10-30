@@ -10,7 +10,7 @@ Electron에서 실제 로그 선택 → 읽는 방법 → 승인 프로파일의
 
 고정 preload API `createJob`, `getJob`, `cancelJob`, `listJobFiles`, 사전 설정 확인용 `getSettings/getConnectionStatus`를 재사용한다. renderer에 임의 HTTP·Node·파일시스템 권한을 추가하지 않았다. 계약은 [작업 API](JOBS_API.md)를 따른다.
 
-요청은 선택한 `pm`, `target_date`, 승인된 `profile_version`, `mode: full`, `baselines: []`, 표본 검증에서 명시적으로 고른 `allow_alarm_unavailable`을 전달한다. 정상 기준 목록/비교 API가 연결되지 않아 이번 경로는 **정상 기준 비교 없이 접수**하는 범위다. Recipe·공정 시작/종료·파일 분류를 표본 검증이나 카탈로그 메타데이터로 만들어 내지 않는다. 접수 전 모듈의 해석 경로·출처·마스킹 범위를 검증 당시 값과 대조한다. 이 사전 조회는 서버 접수와 하나의 원자적 트랜잭션이 아니며 최종 설정 고정과 접수 검사는 BE가 수행한다.
+요청은 선택한 모듈의 `module_id`, `target_date`, 승인된 `profile_version`, `mode: full`, `baselines: []`, 표본 검증에서 명시적으로 고른 `allow_alarm_unavailable`을 전달한다. 정상 기준 목록/비교 API가 연결되지 않아 이번 경로는 **정상 기준 비교 없이 접수**하는 범위다. Recipe·공정 시작/종료·파일 분류를 표본 검증이나 카탈로그 메타데이터로 만들어 내지 않는다. 접수 전 모듈의 해석 경로·출처·마스킹 범위를 검증 당시 값과 대조한다. 이 사전 조회는 서버 접수와 하나의 원자적 트랜잭션이 아니며 최종 설정 고정과 접수 검사는 BE가 수행한다.
 
 현재 기본 BE의 통합 실행기는 미연결이다. 실제 접수 결과는 `queued / awaiting_executor / 0%`이며, 기다리는 동안 실제 파싱·Run–End 복원·분석·AI를 실행한 것으로 표시하지 않는다. 통합 실행기(-84)가 연결되기 전의 정상적인 대기다. 기존 브라우저 목업 ③/④/진행/결과 화면과 실제 작업을 섞지 않는다. 이 연결로 Figma 전체 실제 분석 흐름이나 결과 화면 구현이 완료된 것은 아니다.
 

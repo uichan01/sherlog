@@ -91,7 +91,7 @@ LIMIT :page_size;
 | --- | --- | --- |
 | profile_json | 실행할 DATA ParsingProfile 원본 | 별도 name·version·status 열을 다시 만들지 않음 |
 | generation_json | 후보 생성 요청의 출처·모델·샘플 참조·제안 이유 | 현재 profile_json 전체의 반복 사본 |
-| config_json | 루트 경로·출처·선택 범위·탐지 정책 버전 | pm·target_date·profile_version·진행률 |
+| config_json | 접수 시점 설비 식별번호·PM 이름, 루트 경로·출처·선택 범위·탐지 정책 버전 | module_id·target_date·profile_version·진행률 |
 | parse_stats_json | 파일 처리 상태·실제 ParseStats·실패 | 같은 행의 경로·크기·오프셋·행 수, 작업 합계 |
 | execution.metrics_json | 경계 선택·계산 방법·규칙 버전·메타데이터 근거 ID | 원문 이름·recipe·LOT·wafer·시각·상태·단순 시간 차이 |
 | normal_baseline.metrics_json | 버전별 통계·사용자가 정한 범위·단위·항목별 sample_refs | 학습 실행 전체·원문 파라미터 값의 반복 배열 |

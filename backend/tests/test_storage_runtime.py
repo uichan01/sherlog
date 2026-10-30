@@ -29,7 +29,7 @@ def insert_profile(unit, *, version=PROFILE_ID, profile=None):
 
 def seed(unit):
     insert_profile(unit)
-    unit.execute('INSERT INTO analysis_job(job_id,profile_version,pm,target_date,status,config_json,created_at) VALUES (?,?,?,?,?,?,?)',
+    unit.execute('INSERT INTO analysis_job(job_id,profile_version,module_id,target_date,status,config_json,created_at) VALUES (?,?,?,?,?,?,?)',
                  ('j1', PROFILE_ID, 'Module1', '20261006', 'queued', '{}', NOW))
     unit.execute('INSERT INTO log_file(job_id,file_id,source_root,source_file,log_type,size_bytes,mtime) VALUES (?,?,?,?,?,?,?)',
                  ('j1', 'f1', 'Module1', 'test.log', 'submodule', 1000, 0))
@@ -58,7 +58,7 @@ def test_new_db_exact_structure_pragmas_and_reopen_preserve_values(tmp_path):
             assert getter('PRAGMA foreign_keys') == 1
             assert getter('PRAGMA busy_timeout') == 5000
             assert getter('PRAGMA synchronous') == 2
-            assert getter('PRAGMA user_version') == 1
+            assert getter('PRAGMA user_version') == database_module.SCHEMA_VERSION
             assert getter('PRAGMA journal_mode') == 'wal'
         with db.reader() as reader:
             tables = reader.fetchall("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'")
@@ -161,7 +161,7 @@ def test_concurrent_baseline_versions_and_feedback_have_no_lost_updates(database
             thread_ids.append(threading.get_ident())
             version = unit.scalar('SELECT coalesce(max(version),0)+1 FROM normal_baseline')
             key = f'b{number}'
-            unit.execute('INSERT INTO normal_baseline(baseline_id,profile_version,pm,recipe,process_type,version,metrics_json) VALUES (?,?,?,?,?,?,?)',
+            unit.execute('INSERT INTO normal_baseline(baseline_id,profile_version,module_id,recipe,process_type,version,metrics_json) VALUES (?,?,?,?,?,?,?)',
                          (key, PROFILE_ID, 'Module1', 'R1', 'PROC', version, '{}'))
             unit.execute('INSERT INTO baseline_execution(baseline_id,job_id,execution_id,included) VALUES (?,?,?,?)', (key, 'j1', 'x1', 1))
             values = unit.fetchone('SELECT feedback_json FROM incident', json_columns={'feedback_json': list})['feedback_json']
@@ -260,7 +260,7 @@ def test_real_sqlite_full_preserves_committed_data_and_writer_recovers(tmp_path)
         assert check.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
 
 
-@pytest.mark.parametrize('version', [0, 2, 999])
+@pytest.mark.parametrize('version', [0, 1, 999])  # 1 = pm-keyed schema before module_id
 def test_existing_unsupported_version_is_not_overwritten(tmp_path, version):
     path = tmp_path / 'sherlog.db'
     with closing(sqlite3.connect(path)) as connection:

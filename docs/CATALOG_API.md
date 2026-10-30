@@ -1,27 +1,27 @@
 # SHERLOG 경로·날짜·파일 카탈로그 API
 
-> S15P31B107-68 · 2026-10-27 · BE 1 / DATA / FE 1 연동
+> S15P31B107-68 · 2026-10-27 · BE 1 / DATA / FE 1 연동 · 2026-10-30 모듈 입력을 module_id로 변경
 
-등록된 PM의 실제 경로와 분석할 파일을 확인한다. **로그 본문·공정 시각·recipe는 읽거나 만들지 않는다.** [API 계약](api/API_CONTRACT.json)과 [설정 API](SETTINGS_API.md)를 따른다. Electron bridge와 실제 화면 어댑터는 후속 범위이며 기존 FE 목업 화면은 그대로다.
+등록된 모듈의 실제 경로와 분석할 파일을 확인한다. **로그 본문·공정 시각·recipe는 읽거나 만들지 않는다.** [API 계약](api/API_CONTRACT.json)과 [설정 API](SETTINGS_API.md)를 따른다. Electron bridge와 실제 화면 어댑터는 후속 범위이며 기존 FE 목업 화면은 그대로다.
 
 ## 제공하는 동작
 
 | operationId / 경로 | 입력 | 결과 |
 | --- | --- | --- |
-| checkModule · POST /api/modules/check | pm 쿼리, 본문 없음 | 현재 경로의 available/denied/missing/error, UTC checked_at |
-| inferPathTemplate · POST /api/modules/path-template | pm 쿼리 + selected_path/target_date JSON | 날짜 자리 후보와 matched/ambiguous/not_found |
-| listLogDates · GET /api/modules/dates | pm, month=YYYYMM, limit/cursor | 실제 월의 날짜와 완료 full 분석 존재 여부 |
-| listCatalogFiles · GET /api/modules/files | pm, target_date=YYYYMMDD, 선택 profile_version, limit/cursor | DATA LogFile 목록, 같은 snapshot의 total_files |
+| checkModule · POST /api/modules/check | module_id 쿼리, 본문 없음 | 현재 경로의 available/denied/missing/error, UTC checked_at |
+| inferPathTemplate · POST /api/modules/path-template | 쿼리 없음, selected_path/target_date JSON | 날짜 자리 후보와 matched/ambiguous/not_found |
+| listLogDates · GET /api/modules/dates | module_id, month=YYYYMM, limit/cursor | 실제 월의 날짜와 완료 full 분석 존재 여부 |
+| listCatalogFiles · GET /api/modules/files | module_id, target_date=YYYYMMDD, 선택 profile_version, limit/cursor | DATA LogFile 목록, 같은 snapshot의 total_files |
 
 세션/Host/Origin·오류/request_id는 기존 API와 같다. 알려지지 않은 쿼리·중복 쿼리·GET/접근 확인의 본문을 거부한다. limit는 기본 100, 정수 1~500이다. 날짜는 형식과 실제 달력을 확인하며 윤년·월말을 구분한다. 응답은 Cache-Control: no-store다.
 
 ## 경로 확인과 최초 등록
 
-날짜 조회·파일 조회·접근 확인은 등록된 PM 또는 등록된 별칭만 받는다. 별칭은 대표 PM으로 해석하며 LogFile.source_root와 AccessCheck.pm에는 대표 이름을 보존한다. 미등록 PM은 404다.
+날짜 조회·파일 조회·접근 확인은 [설정](SETTINGS_API.md#모듈-식별)의 **module_id**만 받는다. PM 이름·별칭은 다른 설비와 겹칠 수 있어 입력으로 받지 않으며, 모르는 값은 404다. AccessCheck.module_id는 요청 값을 그대로 돌려주고 LogFile.source_root는 로그에 적힌 PM 이름이다. 완료 분석 여부(analyzed)는 module_id로 찾으므로 경로·이름을 바꿔도 이어지고, 다른 설비의 동명 PM 작업은 섞이지 않는다.
 
 checkModule은 DATA root_dir, 즉 **날짜 자리 앞의 기준 폴더**를 현재 Windows 사용자 권한으로 다시 검사한다. 이 폴더를 읽을 수 있다는 결과가 모든 날짜·하위 파일의 접근 성공까지 보장하지는 않는다. 권한 거부와 루트 없음은 성공한 AccessCheck의 denied/missing 상태다. 목록 API에서 같은 오류가 나면 빈 items로 바꾸지 않고 HTTP 오류로 반환한다. 접근 결과는 Settings에 저장하지 않는다.
 
-최초 inferPathTemplate의 pm은 미등록 이름도 가능하다. Electron이 선택한 실제 절대 경로를 받고, 유효한 target_date 문자열이 나타나는 위치마다 하나씩 {날짜}로 바꾼 후보를 만든다. 날짜 자리가 둘 이상이면 ambiguous이며 자동 선택·설정 저장을 하지 않는다. 위치를 찾지 못하면 not_found다. 후보는 최대 20개이고 초과는 422다. 상대/장치/URI/계정 포함 경로·MOCK 표시 경로·이미 자리표시자가 있는 입력은 거부한다. 실제 경로의 존재/접근도 확인한다.
+최초 inferPathTemplate은 모듈 등록 전에 쓰므로 모듈을 받지 않는다. Electron이 선택한 실제 절대 경로를 받고, 유효한 target_date 문자열이 나타나는 위치마다 하나씩 {날짜}로 바꾼 후보를 만든다. 날짜 자리가 둘 이상이면 ambiguous이며 자동 선택·설정 저장을 하지 않는다. 위치를 찾지 못하면 not_found다. 후보는 최대 20개이고 초과는 422다. 상대/장치/URI/계정 포함 경로·MOCK 표시 경로·이미 자리표시자가 있는 입력은 거부한다. 실제 경로의 존재/접근도 확인한다.
 
 예: `D:\EQLog\20261006\PM1` → `D:\EQLog\{날짜}\PM1`. 같은 날짜가 상위·하위 이름에 모두 있으면 두 후보 중 사용자가 선택해 Settings PUT으로 저장한다. 등록된 원문 UNC는 허용하며 자격증명을 요청 본문으로 받지 않는다. Linux 개발/CI의 절대 로컬 경로도 지원한다.
 
@@ -33,13 +33,13 @@ checkModule은 DATA root_dir, 즉 **날짜 자리 앞의 기준 폴더**를 현�
 
 기준 폴더는 존재하지만 그날 폴더/파일이 없으면 정상적인 빈 목록·total_files=0이다. 기준 폴더 자체가 없거나 권한이 없거나 열거 중 오류가 나면 빈 성공으로 표시하지 않는다. 디렉터리 항목이나 경계가 조회 중 바뀐 경우도 성공한 부분 목록 대신 다시 조회하도록 알린다. 목록을 만든 직후 지워진 파일·날짜 폴더도 여기에 든다(404가 아니라 다시 조회, -103). 파일/날짜의 링크가 실제 기준 폴더 밖으로 나가면 접근 오류다.
 
-날짜 목록은 DATA list_dates의 유효한 달력 날짜 중 요청 월만 반환한다. analyzed는 **같은 대표 PM·날짜에 completed full 작업이 하나라도 존재**하는지 DB에서 확인한다. process_index·다른 PM·단순 파일 존재를 분석 완료로 표시하지 않는다.
+날짜 목록은 DATA list_dates의 유효한 달력 날짜 중 요청 월만 반환한다. analyzed는 **같은 module_id·날짜에 completed full 작업이 하나라도 존재**하는지 DB에서 확인한다. process_index·다른 PM·단순 파일 존재를 분석 완료로 표시하지 않는다.
 
 ## 커서와 snapshot
 
 첫 조회는 메타데이터만 완전히 열거하고 정렬한 뒤 snapshot을 만든다. total_files와 페이지는 이 목록에서 계산한다. 다음/이전 커서는 세션 수명 동안만 유효한 HMAC 서명 토큰이며 내부 ID/페이지 위치를 담는다. 경로·파일 내용·인증 비밀값을 담지 않는다.
 
-- 같은 endpoint·요청 PM·날짜/월·profile_version·limit에서만 사용한다. 변조·다른 필터/limit/세션은 400 INVALID_CURSOR다.
+- 같은 endpoint·module_id·날짜/월·profile_version·limit에서만 사용한다. 변조·다른 필터/limit/세션은 400 INVALID_CURSOR다.
 - 다음/이전 페이지 요청도 현재 설정·프로파일·파일 이름/크기/mtime/파일 식별 정보를 다시 확인한다. 목록/설정/분류 결과가 달라지거나 날짜의 analyzed 값이 바뀌면 409 CURSOR_STALE다.
 - 만료는 최초 snapshot 생성 후 120초다. 캐시는 최대 16개·16MiB이며 오래된 항목부터 퇴출한다. 만료/퇴출도 409다. 처음부터 다시 조회한다.
 - 느린 조회 중 설정이 바뀌거나 snapshot이 퇴출돼도 늦은 결과를 적용하지 않는다. 정상 페이지 사이의 파일 중복/누락 없이 같은 목록을 탐색한다.
@@ -60,7 +60,7 @@ HTTP 연결이 끊기면 진행 중 작업을 취소하고 자식을 종료·회
 | --- | --- |
 | 400 | INVALID_CURSOR: 변조·다른 세션/쿼리/limit의 커서 |
 | 403 | ROOT_ACCESS_DENIED: OS 권한 거부·루트 밖 링크 |
-| 404 | RESOURCE_NOT_FOUND: 미등록 PM/프로파일, ROOT_NOT_FOUND: 기준 경로 없음 |
+| 404 | RESOURCE_NOT_FOUND: 모르는 module_id/프로파일, ROOT_NOT_FOUND: 기준 경로 없음 |
 | 409 | CURSOR_STALE: 설정/프로파일/파일/페이지 snapshot 변경·만료 |
 | 422 | VALIDATION_ERROR: 입력·달력/경로 형식, UNSUPPORTED_PROFILE: 파일 분류 규칙/메타데이터 형식 확인 필요 |
 | 503 | BUSY·QUERY_BUDGET_EXCEEDED·ROOT_UNAVAILABLE·REQUEST_CANCELLED |

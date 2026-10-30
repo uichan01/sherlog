@@ -2,6 +2,7 @@
 import os
 from pathlib import Path, PureWindowsPath
 import threading
+import uuid
 
 from api.errors import ApiError
 from api.models import ErrorDetail
@@ -37,6 +38,22 @@ def validate_root(root: RootConfig, field: str):
         invalid(field)
 
 
+def find_module(settings: Settings, module_id: str):
+    module = next((m for m in settings.modules if m.module_id == module_id), None)
+    if module is None:
+        raise ApiError(404, 'RESOURCE_NOT_FOUND', '등록된 모듈을 찾을 수 없습니다.')
+    return module
+
+
+def module_scope(settings: Settings, module):
+    """Roots and alias map of one module. The alarm log and aliases belong to its equipment only."""
+    roots = {module.pm: module.root.model_dump(mode='json')}
+    if module.equipment_id in settings.alarm_roots:
+        roots['alarm'] = settings.alarm_roots[module.equipment_id].model_dump(mode='json')
+    aliases = {alias: m.pm for m in settings.modules if m.equipment_id == module.equipment_id for alias in m.aliases}
+    return roots, aliases
+
+
 class SettingsService:
     def __init__(self, database: Database):
         self.database = database
@@ -68,37 +85,45 @@ class SettingsService:
             previous, current = self.get()
             if expected != current:
                 raise ApiError(412, 'EDIT_CONFLICT', '설정이 변경되었습니다. 최신 설정을 다시 읽으세요.')
+            known = {module.module_id: module.equipment_id for module in previous.modules}
+            for module in settings.modules:
+                if module.module_id is None:
+                    module.module_id = uuid.uuid4().hex
+                # Never adopt a client-made ID. Moving a module to another equipment would
+                # silently re-attribute its alarm lines, so that is delete + register instead.
+                elif known.get(module.module_id) != module.equipment_id:
+                    invalid('modules')
             self._validate(settings, previous)
             self.store.save(settings)
             if settings.retention_count != previous.retention_count and self.on_retention_change is not None:
                 self.on_retention_change()
             return settings.model_copy(deep=True), etag(settings)
 
-    def capture(self, pm: str) -> dict:
-        """Copy the roots/policy fragment for a new JobConfig; never edit old jobs."""
+    def capture(self, module_id: str) -> dict:
+        """Copy the module/roots/policy fragment for a new JobConfig; never edit old jobs."""
         with self.guard:
             settings, _ = self.get()
-            module = next((m for m in settings.modules if m.pm == pm), None)
-            if module is None:
-                invalid('pm')
-            roots = {pm: module.root.model_dump(mode='json')}
-            if settings.alarm_root is not None:
-                roots['alarm'] = settings.alarm_root.model_dump(mode='json')
-            return {'roots': roots, 'pm_aliases': dict(settings.pm_aliases),
+            module = find_module(settings, module_id)
+            roots, aliases = module_scope(settings, module)
+            return {'equipment_id': module.equipment_id, 'pm': module.pm, 'roots': roots, 'pm_aliases': aliases,
                     'policy': settings.defaults.model_dump(mode='json')}
 
     def _validate(self, settings: Settings, previous: Settings | None = None):
         modules = settings.modules
-        names = [module.pm for module in modules]
-        if len(names) != len(set(names)) or any(not clean_name(n) or n == 'alarm' for n in names):
+        ids = [module.module_id for module in modules]
+        if None in ids or len(ids) != len(set(ids)) or any(module.pm == 'alarm' for module in modules):
             invalid('modules')
+        names = {}
+        for module in modules:
+            names.setdefault(module.equipment_id, []).extend([module.pm, *module.aliases])
+        for equipment, used in names.items():
+            # A PM or alias twice in one equipment is ambiguous; the same name in another equipment is not.
+            if not clean_name(equipment) or len(used) != len(set(used)) or not all(map(clean_name, used)):
+                invalid('modules')
         if previous is not None and previous.modules and not modules:
             raise ApiError(409, 'RESOURCE_IN_USE', '마지막 PM은 삭제할 수 없습니다.')
-        if settings.default_pm is not None and settings.default_pm not in names:
-            invalid('default_pm')
-        for alias, target in settings.pm_aliases.items():
-            if not clean_name(alias) or target not in names or (alias in names and alias != target):
-                invalid('pm_aliases')
+        if settings.default_module_id is not None and settings.default_module_id not in ids:
+            invalid('default_module_id')
         if settings.defaults.rules_version not in SUPPORTED_RULES:
             invalid('defaults.rules_version')
         # Initial location is selected in bootstrap, before the DB is opened.
@@ -111,8 +136,10 @@ class SettingsService:
         if not matches:
             raise ApiError(409, 'RESULT_DIRECTORY_CHANGE_REQUIRES_MIGRATION',
                            '실행 중에는 결과 폴더를 바꿀 수 없습니다. 결과 위치를 확인하세요.')
-        if settings.alarm_root is not None:
-            validate_root(settings.alarm_root, 'alarm_root')
+        for equipment, root in settings.alarm_roots.items():
+            if equipment not in names:
+                invalid('alarm_roots')
+            validate_root(root, f'alarm_roots.{equipment}')
         with self.database.reader() as reader:
             for index, module in enumerate(modules):
                 field = f'modules.{index}'
@@ -126,7 +153,7 @@ class SettingsService:
                         raise ApiError(409, 'PROFILE_NOT_APPROVED', '승인된 기본 프로파일을 선택하세요.',
                                        details=[ErrorDetail(field=field + '.default_profile_version', reason='등록된 승인 버전을 선택하세요.')])
                 for baseline in module.default_baselines:
-                    found = reader.fetchone('SELECT pm,profile_version FROM normal_baseline WHERE baseline_id=?', (baseline,))
-                    if found is None or found['pm'] != module.pm or found['profile_version'] != profile:
-                        raise ApiError(409, 'BASELINE_SCOPE_MISMATCH', '기본 정상 기준의 PM과 프로파일을 확인하세요.',
-                                       details=[ErrorDetail(field=field + '.default_baselines', reason='같은 PM·프로파일의 기준을 선택하세요.')])
+                    found = reader.fetchone('SELECT module_id,profile_version FROM normal_baseline WHERE baseline_id=?', (baseline,))
+                    if found is None or found['module_id'] != module.module_id or found['profile_version'] != profile:
+                        raise ApiError(409, 'BASELINE_SCOPE_MISMATCH', '기본 정상 기준의 모듈과 프로파일을 확인하세요.',
+                                       details=[ErrorDetail(field=field + '.default_baselines', reason='같은 모듈·프로파일의 기준을 선택하세요.')])

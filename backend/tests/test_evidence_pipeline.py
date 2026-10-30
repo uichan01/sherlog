@@ -52,8 +52,8 @@ def attach_baseline(runtime, day, *, excluded=False, variant=None):
         if variant=='excluded_event':
             extra,_=run(u,'excluded',job='normal')
             sample.update(event_id=extra,line_no=3,ts='2026-10-06T18:00:00.5')
-        u.execute('''INSERT INTO normal_baseline(baseline_id,profile_version,pm,recipe,process_type,version,metrics_json)
-            VALUES ('b1','synthetic-v1','Module1',?,'PROC',1,?)''',
+        u.execute('''INSERT INTO normal_baseline(baseline_id,profile_version,module_id,recipe,process_type,version,metrics_json)
+            VALUES ('b1','synthetic-v1','mod-1',?,'PROC',1,?)''',
             ('other-recipe' if variant=='recipe' else 'R1',encode_json(dict(items=[item], rules_version='changed' if variant=='rules' else 'rules-demo-v1'))))
         u.execute('INSERT INTO baseline_execution VALUES (?,?,?,?,?)', ('b1','normal','normal-process',0 if excluded else 1,None))
         if variant=='excluded_event':u.execute("INSERT INTO baseline_execution VALUES ('b1','normal','excluded',0,NULL)")
@@ -226,7 +226,7 @@ def test_baseline_statistic_is_not_a_summary_only_raw_citation(prepared):
     with pytest.raises(EvidenceInvalid):verify_response(ctx,plan,value)
 
 
-@pytest.mark.parametrize('change', ['profile','pm','recipe','rules','frozen_choice','excluded_event'])
+@pytest.mark.parametrize('change', ['profile','module','recipe','rules','frozen_choice','excluded_event'])
 def test_baseline_profile_recipe_rules_choice_and_sample_scope_are_enforced(prepared,change):
     _,runtime,day=prepared;attach_baseline(runtime,day,variant=change)
     def save(u):
@@ -234,8 +234,8 @@ def test_baseline_profile_recipe_rules_choice_and_sample_scope_are_enforced(prep
             other=profile(version=2);other['status']='approved'
             u.execute('INSERT INTO parsing_profile(profile_version,profile_json) VALUES (?,?)',('synthetic-v2',encode_json(other)))
             u.execute("UPDATE analysis_job SET profile_version='synthetic-v2' WHERE job_id='normal'")
-        elif change=='pm':
-            u.execute("UPDATE analysis_job SET pm='other-module' WHERE job_id='normal'")
+        elif change=='module':
+            u.execute("UPDATE analysis_job SET module_id='other-module' WHERE job_id='normal'")
         elif change=='frozen_choice':
             c=json.loads(u.scalar("SELECT config_json FROM analysis_job WHERE job_id='j1'"));c['baselines']=[]
             u.execute("UPDATE analysis_job SET config_json=? WHERE job_id='j1'",(encode_json(c),))
