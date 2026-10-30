@@ -29,6 +29,7 @@ async function flow(page,label,register){
  await navigation.getByRole('button',{name:'웨이퍼',exact:true}).click()
  if(label==='browser'){
   await expect(page.getByRole('heading',{name:'웨이퍼별 실행',exact:true})).toBeFocused()
+  await expect(page.getByRole('heading',{name:'웨이퍼별 실행',exact:true})).toHaveCSS('outline-style','none')
   await expect(page.getByRole('note')).toContainText('합성 결과 미리보기')
   await expect(page.getByRole('region',{name:'웨이퍼 분석 요약',exact:true}).getByRole('button')).toHaveCount(4)
   await expect(page.getByRole('region',{name:'웨이퍼 분석 요약',exact:true})).not.toContainText('판단 불가')
@@ -51,6 +52,11 @@ async function flow(page,label,register){
  await expect(page.getByRole('listbox',{name:'검색 결과',exact:true})).toHaveCount(0)
  const settingsLayout=await page.locator('.settings-main').boundingBox()
  expect(homeLayout.width).toBeGreaterThan(settingsLayout.width)
+ if(label==='browser'){
+  await expect(page.locator('.settings-tabs')).toHaveCSS('overflow-y','hidden')
+  await expect(page.locator('.settings-tabs')).toHaveCSS('scrollbar-width','none')
+  expect(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight)).toBe(true)
+ }
  await navigation.getByRole('button',{name:'홈',exact:true}).click()
  await expect(page.getByRole('heading',{name:'분석',exact:true})).toBeFocused()
  await expect(page.getByRole('region',{name:'진행 중인 분석',exact:true})).toHaveCount(0)
