@@ -30,7 +30,7 @@
 | --- | --- |
 | metadata_refs | 같은 job의 event_id 문자열 배열. 공정 밖 공유 줄 또는 실제 자손에 귀속된 근거만 허용한다. 다른 공정/없는 근거는 500 EXECUTION_METADATA_INVALID. 원문 값은 복사하지 않는다. |
 | boundary_end_event_id | boundary_only일 때 실제 조상의 end_event_id와 같아야 시간 계산에 사용한다. 없거나 검증할 수 없으면 unavailable/unverified_boundary다. |
-| expected_process_types | BE 2가 프로파일로 확인한 해당 wafer 묶음의 필수 공정 구성. PROC는 정확히 하나이며 POST가 여러 개 필요하면 배열에 그 횟수만큼 기록한다. 묶음 구성원 간 결정이 같고 실제 구성과 일치해야 한다. 파싱 map의 가능한 타입만 보고 필수 구성을 추정하지 않는다. |
+| expected_process_types | BE 2가 기록한 해당 wafer 실행의 필수 공정 구성. PROC는 정확히 하나다. 2026-10-30(D03, -149)부터 POST는 웨이퍼 실행에 들지 않아 BE 2는 항상 `["PROC"]`를 기록한다(조회는 POST가 든 이전 배열도 그대로 검사한다). 구성원 간 결정이 같고 실제 구성과 일치해야 한다. 파싱 map의 가능한 타입만 보고 필수 구성을 추정하지 않는다. |
 
 ## terminal 요약과 D04 타일
 
