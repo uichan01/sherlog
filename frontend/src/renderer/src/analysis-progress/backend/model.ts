@@ -25,18 +25,18 @@ export class BackendJobModel {
   initialize(){if(this.initialId)return this.resume(this.initialId)}
   private check(job:ApiJobProgress,id:string,admission=false){
     if(!job.job_id||job.job_id!==id||!Number.isFinite(job.progress)||job.progress<0||job.progress>100||![job.files_done,job.files_total,job.lines_read].every(value=>value===null||Number.isSafeInteger(value)&&value>=0))throw Error('작업 ID나 진행 상태 응답이 올바르지 않아요.')
-    if(admission&&this.choice&&(job.pm!==this.choice.logs.moduleId||job.target_date!==this.choice.logs.date||job.profile_version!==this.choice.profile_version||job.mode!=='full'))throw Error('접수된 작업과 선택한 모듈·날짜·프로파일이 달라요.')
+    if(admission&&this.choice&&(job.module_id!==this.choice.logs.moduleId||job.target_date!==this.choice.logs.date||job.profile_version!==this.choice.profile_version||job.mode!=='full'))throw Error('접수된 작업과 선택한 모듈·날짜·프로파일이 달라요.')
     const old=this.state.job
-    if(old&&old.job_id===id&&(old.pm!==job.pm||old.target_date!==job.target_date||old.profile_version!==job.profile_version||old.mode!==job.mode||(!isActive(old)&&old.status!==job.status)))throw Error('이미 확인한 작업 정보나 종료 상태가 달라졌어요.')
+    if(old&&old.job_id===id&&(old.module_id!==job.module_id||old.target_date!==job.target_date||old.profile_version!==job.profile_version||old.mode!==job.mode||(!isActive(old)&&old.status!==job.status)))throw Error('이미 확인한 작업 정보나 종료 상태가 달라졌어요.')
   }
   private apply(job:ApiJobProgress){this.patch({id:job.job_id,job:structuredClone(job),reading:false,submitting:false,cancelling:false,uncertain:false,notFound:false,error:''});this.schedule()}
   async submit(acknowledged:boolean){
     if(!this.choice||!acknowledged||this.state.id||this.state.submitting||this.state.uncertain||this.state.suggestedId)return
     const serial=++this.submitSerial;let sent=false;this.patch({submitting:true,error:'',notice:'',suggestedId:''})
     try {const settings=unwrap(await this.api.getSettings({}));if(serial!==this.submitSerial)return
-      const module=settings.modules.find(row=>row.pm===this.choice!.logs.moduleId),expected=this.choice.validation.roots[this.choice.logs.moduleId]
+      const module=settings.modules.find(row=>row.module_id===this.choice!.logs.moduleId),expected=module&&this.choice.validation.roots[module.pm]
       if(!module||module.root.path_template.replaceAll('{날짜}',this.choice.logs.date)!==this.choice.logs.resolvedPath||!expected||module.root.source_type!==expected.source_type||module.root.masking_scope!==expected.masking_scope)throw Error('검증 이후 모듈 경로/출처가 바뀌었어요. 로그 선택과 프로파일을 다시 확인해 주세요.')
-      const body:ApiJobCreate={pm:this.choice.logs.moduleId,target_date:this.choice.logs.date,profile_version:this.choice.profile_version,mode:'full',baselines:[],allow_alarm_unavailable:this.choice.allow_alarm_unavailable}
+      const body:ApiJobCreate={module_id:this.choice.logs.moduleId,target_date:this.choice.logs.date,profile_version:this.choice.profile_version,mode:'full',baselines:[],allow_alarm_unavailable:this.choice.allow_alarm_unavailable}
       sent=true;const response=await this.api.createJob({body});if(serial!==this.submitSerial)return
       if(!response.ok){const code=response.error.code,existing=response.error.details?.find(item=>item.field==='job_id')?.reason||'';this.patch({submitting:false,error:messages[code]||`작업 접수에 실패했어요 (${code}).`,suggestedId:code==='JOB_IN_PROGRESS'?existing:'',uncertain:(response.status===0&&code!=='BACKEND_NOT_READY')||response.status>=500&&!['BUSY','BACKEND_NOT_READY','ROOT_UNAVAILABLE','QUERY_BUDGET_EXCEEDED'].includes(code)});return}
       const job=response.data;this.patch({suggestedId:job.job_id});this.check(job,job.job_id,true);this.epoch++;this.lastRead=Date.now();this.apply(job);this.patch({notice:'서버에 실제 작업을 접수했어요. 표시되는 상태는 서버 응답이며 완료를 만들어 내지 않아요.'})

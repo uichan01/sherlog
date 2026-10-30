@@ -6,7 +6,7 @@ import {SettingsModel} from '../src/renderer/src/analysis-settings/model.ts'
 import {BackendProfileModel} from '../src/renderer/src/parsing-profile/backend/model.ts'
 const ok=(data,etag='"1"')=>({ok:true,status:200,data,etag}),fail=code=>({ok:false,status:409,error:{code}}),page={next_cursor:null,previous_cursor:null,provisional:false}
 const root={path_template:'C:\\logs\\{날짜}',source_type:'SYNTHETIC',masking_scope:'unit only'},logs={dataSource:'backend',moduleId:'Module1',date:'20261006',resolvedPath:'C:\\logs\\20261006'}
-const data=()=>({modules:[{pm:'Module1',root,default_profile_version:'old',default_baselines:[]}],alarm_root:null,default_pm:'Module1',pm_aliases:{PM1:'Module1'},defaults:{missing_end_minutes:10,deviation_percent:5,ai_enabled:false,max_evidence_lines:100,rules_version:'r1'},result_directory:'C:\\results',retention_count:20,remember_last_selection:true})
+const data=()=>({modules:[{module_id:'Module1',equipment_id:'EQ1',pm:'Module1',aliases:['PM1'],root,default_profile_version:'old',default_baselines:[]}],alarm_roots:{},default_module_id:'Module1',defaults:{missing_end_minutes:10,deviation_percent:5,ai_enabled:false,max_evidence_lines:100,rules_version:'r1'},result_directory:'C:\\results',retention_count:20,remember_last_selection:true})
 const profile=id=>({profile_version:id,profile:{name:id,version:1,status:'approved',source:'manual',log_types:[]},validation:null,generation:{}})
 const defer=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolve:value=>resolve(value)}}
 test('default profile round-trip changes only explicit preference and preserves hidden settings/legacy fields',()=>{

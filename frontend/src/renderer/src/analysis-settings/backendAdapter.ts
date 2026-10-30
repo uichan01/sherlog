@@ -43,21 +43,21 @@ export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|
     stored=structuredClone(result.data);etag=result.etag;return snapshot(stored)
   },async inferPathTemplate(pm,selectedPath,targetDate,signal) {
     active(signal)
-    const response=await api.inferPathTemplate({query:{pm},body:{selected_path:selectedPath,target_date:targetDate}})
+    const response=await api.inferPathTemplate({body:{selected_path:selectedPath,target_date:targetDate}})
     active(signal);if(!response.ok)failed(response)
     return structuredClone(response.data)
   },async dates(module,month,cursor,signal) {
-    active(signal);const saved=stored?.modules.find(row=>row.pm===module.id),expected=etag
+    active(signal);const saved=stored?.modules.find(row=>row.module_id===module.id),expected=etag
     if(!saved||saved.pm!==module.name||saved.root.path_template!==module.pathTemplate)throw Error('서버에 저장한 모듈 경로만 날짜를 조회할 수 있어요. 먼저 설정을 저장해 주세요.')
     const before=await api.getSettings({});active(signal);if(!before.ok)failed(before);if(before.etag!==expected)throw Error('조회 이후 서버 설정이 바뀌었어요. 최신 설정을 다시 불러와 주세요.')
-    const result=await api.listLogDates({query:{pm:saved.pm,month:month.replace('-',''),limit:100,...(cursor?{cursor}:{})}});active(signal);if(!result.ok)failed(result)
+    const result=await api.listLogDates({query:{module_id:saved.module_id!,month:month.replace('-',''),limit:100,...(cursor?{cursor}:{})}});active(signal);if(!result.ok)failed(result)
     const after=await api.getSettings({});active(signal);if(!after.ok)failed(after);if(after.etag!==expected)throw Error('날짜 조회 중 서버 설정이 바뀌었어요. 최신 설정을 다시 불러와 주세요.')
     return structuredClone(result.data)
   },async check(module,signal) {
-    active(signal);const old=stored?.modules.find(row=>row.pm===module.id)
+    active(signal);const old=stored?.modules.find(row=>row.module_id===module.id)
     if(!old||old.pm!==module.name||old.root.path_template!==module.pathTemplate)throw Error('서버에 저장한 경로만 확인할 수 있어요. 변경 내용을 먼저 저장해 주세요.')
-    const result=await api.checkModule({query:{pm:old.pm}});active(signal);if(!result.ok)failed(result)
-    if(result.data.pm!==old.pm)throw Error('다른 모듈의 접근 확인 응답이에요.')
+    const result=await api.checkModule({query:{module_id:old.module_id!}});active(signal);if(!result.ok)failed(result)
+    if(result.data.module_id!==old.module_id)throw Error('다른 모듈의 접근 확인 응답이에요.')
     return {source:'backend',moduleId:module.id,pathTemplate:module.pathTemplate,status:result.data.state,days:[]}
   } }
 }

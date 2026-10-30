@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { BackendResultModel,attribute,duration } from '../src/renderer/src/results/backend/model.ts'
 const ok=data=>({ok:true,status:200,data,etag:null}),fail=(code,status=409)=>({ok:false,status,error:{code}})
 const page={next_cursor:null,previous_cursor:null,provisional:false}
-const job={job_id:'j1',pm:'Module1',target_date:'20261006',profile_version:'v1',mode:'full',status:'cancelled'}
+const job={job_id:'j1',module_id:'Module1',equipment_id:'EQ1',pm:'Module1',target_date:'20261006',profile_version:'v1',mode:'full',status:'cancelled'}
 const attr={state:'missing',value:null,candidates:[]},row=(id='p1',extra={})=>({job_id:'j1',execution_id:id,execution_type:'process',parent_execution_id:null,attributes:{recipe:attr,lot:attr,wafer:attr,slot:attr},duration:{value_ms:null,method:'unavailable',reason:'missing_end'},...extra})
 const event=id=>({job_id:'j1',file_id:'f1',execution_id:'p1',event:{event_id:id,source_root:'Module1',source_file:'20261006/s.log',ts:null,message:'literal <script> & spaces',line_no:1}})
 const summary=()=>({job:{...job,config:{mode:'full'}},results_available:false,execution_count:0,coverage:[]})
@@ -12,7 +12,7 @@ function fixture(){const calls=[];let sourceError=false;const api={getJobSummary
 test('read-only initialization preserves server empty result and distinguishes nonterminal summary error',async()=>{
  const f=fixture();await f.model.initialize();assert.equal(f.model.snapshot().summary.data.results_available,false);assert.deepEqual(f.model.snapshot().executions.data.items,[]);assert.deepEqual(f.calls.map(c=>c[0]),['summary','list']);f.api.getJobSummary=async()=>fail('JOB_NOT_TERMINAL');await f.model.summary();assert.equal(f.model.snapshot().summary.data,null);assert.match(f.model.snapshot().summary.error,/종료되지/);f.model.dispose()
 })
-test('summary wrong job/profile is rejected rather than mixing datasets',async()=>{for(const change of [{job_id:'other'},{profile_version:'v2'},{pm:'Module2'}]){const f=fixture();f.api.getJobSummary=async()=>ok({...summary(),job:{...summary().job,...change}});await f.model.summary();assert.equal(f.model.snapshot().summary.data,null);assert.ok(f.model.snapshot().summary.error);f.model.dispose()}})
+test('summary wrong job/profile is rejected rather than mixing datasets',async()=>{for(const change of [{job_id:'other'},{profile_version:'v2'},{module_id:'Module2'}]){const f=fixture();f.api.getJobSummary=async()=>ok({...summary(),job:{...summary().job,...change}});await f.model.summary();assert.equal(f.model.snapshot().summary.data,null);assert.ok(f.model.snapshot().summary.error);f.model.dispose()}})
 test('list uses server filters and exact cursor, fixes process scope and clears stale selection',async()=>{
  const f=fixture();await f.model.selectExecution('p1');await f.model.list({recipe:'A/B',process_type:'POST',pairing_status:'range_cut',execution_type:'function',limit:500,cursor:'old'},'signed');assert.deepEqual(f.calls.at(-1),['list',{path:{job_id:'j1'},query:{recipe:'A/B',process_type:'POST',pairing_status:'range_cut',execution_type:'process',limit:100,cursor:'signed'}}]);assert.equal(f.model.snapshot().detail.data,null);assert.equal(f.model.snapshot().eventId,'');f.model.dispose()
 })
