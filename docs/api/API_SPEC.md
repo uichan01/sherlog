@@ -248,9 +248,13 @@ result_directory는 DB를 열기 전 기동 JSON에서 처음 지정한다. PUT 
 
 2026-10-26 S15P31B107-65에서 최신 DATA의 unknown_files와 continued 관련 필드를 동기화했다. `python scripts/check_api_contract.py`로 OpenAPI 3.1 구조·40개 operationId·전체 내부 참조, DATA 모델 7개와 중첩 스키마, SQLite 작업/AI/pairing/purpose enum을 대조했다. 성공·DATA DTO 예시 38개·거부 예시 29개·본문 예시 2개와 중첩 DATA 모델 검증, 생성된 상세 목록·로컬 문서 링크를 확인했다. 예시의 날짜·직접 범위·중복 PM/학습 실행/항목·문장 인용 해소도 검사한다. `scripts/test_api_contract.py`의 회귀 테스트 6개는 스키마 변경 탐지, unknown_files의 보존·기본값·잘못된 타입, 접근 거부 응답을 검증하며 api-contract CI에도 실행한다. 실제 권한·DB 참조·파일 변경·AI 내용의 의미 검사는 후속 서비스와 통합 테스트가 필요하다. [개발 검토](DEVELOPMENT_REVIEW.md)에 실제 DDL을 이용한 합성 DB 실험과 남은 출시 조건을 기록했다. 사용자 DB·설비 로그·실제 HTTP 서버를 사용하지 않았다.
 
+## 사용자 판단 저장 구현 (-90)
+
+2026-10-30 `appendFeedback`을 구현했다. [사용자 판단 API](../FEEDBACK_API.md)의 terminal 작업·같은 사건의 검증 완료 AI 참조·서버 작성 시각/수정 전후 값·원자적 append·연속 동일 요청 재사용·사건 상세 크기/시간 예산 검증을 따른다. 확인함/관련 없음/메모·사용자 분류 수정은 원본 코드/AI 결과와 별도다. 고정 bridge를 34개 연산으로 확장했으며 FE 입력 UI 전환과 실제 분석/모델 품질 검증은 후속이다.
+
 ## 분석 이력·보존 구현 (-86)
 
-2026-10-30 `listJobs`·`deleteJob`을 구현했다. [분석 이력·보존 API](../HISTORY_API.md)의 메타데이터 필터·양방향 세션 커서·조회 예산·학습/설정/AI/CSV 참조 보호·원자적 삭제·원문 보존·대상 캐시 무효화·보관 건수 정리를 따른다. Electron 고정 bridge에서 삭제 204는 data:null로 반환한다. HTTP 계약은 이 브랜치에서 33/40개 구현이며 dev 병합 전이다. 실제 -81/-84와 FE 홈 화면의 실제 이력 연결은 후속이다.
+2026-10-30 `listJobs`·`deleteJob`을 구현했고 MR !127 dev f1c5723 병합·CI 성공·Jira 완료를 확인했다. [분석 이력·보존 API](../HISTORY_API.md)의 메타데이터 필터·양방향 세션 커서·조회 예산·학습/설정/AI/CSV 참조 보호·원자적 삭제·원문 보존·대상 캐시 무효화·보관 건수 정리를 따른다. Electron 고정 bridge에서 삭제 204는 data:null로 반환한다. dev HTTP 계약은 33/40개이며 이번 -90 브랜치는 34/40개를 구현한다. 실제 -81/-84와 FE 홈 화면의 실제 이력 연결은 후속이다.
 
 ## 실행 조회 구현(-73)
 

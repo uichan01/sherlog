@@ -9,7 +9,7 @@ import { operationChannel } from '../src/shared/backend.ts'
 test('only implemented operations and declared input fields can reach HTTP', () => {
   assert.equal(validate({not:{type:'null'}},null),false)
   assert.equal(validate({type:'array',uniqueItems:true},[{a:1,b:2},{b:2,a:1}]),false)
-  assert.equal(operationIds.length,33)
+  assert.equal(operationIds.length,34)
   for (const [operation, input] of [
     ['getHealth',{url:'http://outside'}],['getHealth',{headers:{'X-Sherlog-Session':'forged'}}],
     ['getSource',{path:{job_id:'j1'},query:{event_id:'e',before:16}}],
@@ -37,6 +37,11 @@ test('only implemented operations and declared input fields can reach HTTP', () 
   assert.equal(deletion.path,'/api/jobs/job%20%3F%2F')
   assert.equal(deletion.method,'DELETE')
   assert.throws(()=>prepareOperation('deleteJob',{path:{job_id:'j1'},body:{}}))
+  const feedback=prepareOperation('appendFeedback',{path:{job_id:'j1',incident_id:'incident ?/'},body:{action:'note',note:'사용자 메모'}})
+  assert.equal(feedback.path,'/api/jobs/j1/incidents/incident%20%3F%2F/feedback')
+  assert.equal(feedback.method,'POST')
+  assert.throws(()=>prepareOperation('appendFeedback',{path:{job_id:'j1',incident_id:'i1'},body:{action:'classification_override',classification:'anomaly'}}))
+  assert.throws(()=>prepareOperation('appendFeedback',{path:{job_id:'j1',incident_id:'i1'},body:{action:'confirmed',created_at:'2026-10-30T00:00:00Z'}}))
 })
 
 test('shared contract request examples survive bridge validation, without changing DATA fields', () => {

@@ -56,7 +56,7 @@ export type ApiEventDetail = { "record": ApiEventRecord; "links": Array<ApiEvent
 export type ApiSourceLine = { "line_no": number; "text": string; "is_target": boolean }
 export type ApiSourceExcerpt = { "job_id": string; "event_id": string; "source_root": string; "source_file": string; "state": "unchanged" | "appended"; "lines": Array<ApiSourceLine>; "truncated_before": boolean; "truncated_after": boolean }
 export type ApiEvidence = { "role": "trigger" | "related" | "preceding" | "boundary" | "comparison"; "record": ApiEventRecord }
-export type ApiFeedbackRequest = { "action": "confirmed" | "irrelevant" | "note" | "classification_override"; "note"?: string; "analysis_id"?: string | null; "classification"?: "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null }
+export type ApiFeedbackRequest = { "action": "confirmed" | "irrelevant" | "note" | "classification_override"; "note"?: string | null; "analysis_id"?: string | null; "classification"?: "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null }
 export type ApiFeedback = { "action": "confirmed" | "irrelevant" | "note" | "classification_override"; "note": string | null; "analysis_id": string | null; "before": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "after": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "created_at": string }
 export type ApiIncident = { "job_id": string; "incident_id": string; "execution_id": string | null; "candidate_type": "alarm" | "error" | "structure" | "duration" | "parameter"; "title": string; "start_ts": string | null; "end_ts": string | null; "classification": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "classification_analysis_id": string | null; "metrics": Record<string, unknown>; "feedback": Array<ApiFeedback> }
 export type ApiIncidentDetail = { "incident": ApiIncident; "evidence": Array<ApiEvidence>; "latest_analysis_id": string | null }
@@ -140,6 +140,7 @@ export interface BackendOperations {
   getSource: { input: { path: { "job_id": string }; query: { "event_id": string; "before"?: number; "after"?: number } }; output: ApiSourceExcerpt }
   listIncidents: { input: { path: { "job_id": string }; query?: { "execution_id"?: string; "candidate_type"?: "alarm" | "error" | "structure" | "duration" | "parameter"; "classification"?: "core_error" | "anomaly" | "related_alarm" | "reference_alarm"; "limit"?: number; "cursor"?: string } }; output: ApiIncidentSummaryPage }
   getIncident: { input: { path: { "incident_id": string; "job_id": string } }; output: ApiIncidentDetail }
+  appendFeedback: { input: { path: { "incident_id": string; "job_id": string }; body: ApiFeedbackRequest }; output: ApiFeedback }
   listAnalyses: { input: { path: { "incident_id": string; "job_id": string }; query?: { "limit"?: number; "cursor"?: string } }; output: ApiAnalysisSummaryPage }
   createAnalysis: { input: { path: { "incident_id": string; "job_id": string }; body: ApiAnalysisCreate }; output: ApiAnalysis }
   getAnalysis: { input: { path: { "analysis_id": string; "job_id": string } }; output: ApiAnalysis }
@@ -147,4 +148,4 @@ export interface BackendOperations {
   getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","getJobSummary"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","getJobSummary"] as const

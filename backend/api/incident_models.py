@@ -1,7 +1,7 @@
 """Code candidates, validated AI classification and user feedback stay separate."""
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from api.catalog_models import PageInfo
 from api.event_models import EventRecord
@@ -11,10 +11,44 @@ from api.models import ApiModel
 
 CandidateType = Literal['alarm', 'error', 'structure', 'duration', 'parameter']
 Classification = Literal['core_error', 'anomaly', 'related_alarm', 'reference_alarm']
+FeedbackAction = Literal['confirmed', 'irrelevant', 'note', 'classification_override']
+
+FEEDBACK_RULES = [
+    {'if': {'properties': {'action': {'const': 'note'}}},
+     'then': {'required': ['note'], 'properties': {'note': {'type': 'string', 'minLength': 1}}}},
+    {'if': {'properties': {'action': {'const': 'classification_override'}}},
+     'then': {'required': ['analysis_id', 'classification'], 'properties': {
+         'analysis_id': {'type': 'string', 'minLength': 1},
+         'classification': {'type': 'string', 'enum': list(Classification.__args__)}}},
+     'else': {'properties': {'classification': {'type': 'null'}}}},
+]
+
+
+class FeedbackRequest(ApiModel):
+    model_config = {**ApiModel.model_config, 'json_schema_extra': {'allOf': FEEDBACK_RULES}}
+    action: FeedbackAction
+    note: str | None = Field(default=None, max_length=2000)
+    analysis_id: NonEmpty | None = None
+    classification: Classification | None = None
+
+    @model_validator(mode='after')
+    def validate_action(self):
+        if self.note is not None:
+            self.note = self.note.strip()
+            if not self.note:
+                raise ValueError('An explicit note must contain text.')
+        if self.action == 'note' and self.note is None:
+            raise ValueError('A note needs text.')
+        if self.action == 'classification_override':
+            if self.analysis_id is None or self.classification is None:
+                raise ValueError('An override needs a validated analysis and classification.')
+        elif self.classification is not None:
+            raise ValueError('Only an override can choose a classification.')
+        return self
 
 
 class Feedback(ApiModel):
-    action: Literal['confirmed', 'irrelevant', 'note', 'classification_override']
+    action: FeedbackAction
     note: str | None
     analysis_id: NonEmpty | None
     before: Classification | None

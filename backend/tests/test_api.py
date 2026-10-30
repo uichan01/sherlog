@@ -52,6 +52,7 @@ def test_health_and_runtime_schema_match_implemented_contract(config):
                                        '/api/jobs/{job_id}/event','/api/jobs/{job_id}/source',
                                        '/api/jobs/{job_id}/executions','/api/jobs/{job_id}/executions/{execution_id}',
                                        '/api/jobs/{job_id}/incidents','/api/jobs/{job_id}/incidents/{incident_id}',
+                                       '/api/jobs/{job_id}/incidents/{incident_id}/feedback',
                                        '/api/jobs/{job_id}/incidents/{incident_id}/analyses','/api/jobs/{job_id}/analyses/{analysis_id}',
                                        '/api/jobs/{job_id}/analyses/{analysis_id}/cancel',
                                        '/api/jobs/{job_id}/summary','/api/jobs/{job_id}/timeline','/api/jobs/{job_id}/timeline/overview'}
