@@ -18,6 +18,7 @@ from api.execution_service import ExecutionService
 from api.timeline_service import TimelineService
 from api.incident_service import IncidentService
 from api.analysis_service import AnalysisService
+from api.history_service import HistoryService
 
 
 class Runtime(Protocol):
@@ -49,9 +50,20 @@ async def open_runtime(config: LocalConfig, *, proposal_provider=None, job_execu
         timeline = TimelineService(database)
         incidents = IncidentService(database)
         analyses = AnalysisService(database, settings, analysis_provider)
+        def invalidate(job_id):
+            jobs.invalidate(job_id)
+            executions.invalidate(job_id)
+            timeline.overviews.invalidate(job_id)
+        history = HistoryService(database, settings, invalidate=invalidate,
+            ai_busy=lambda job_id: any(key[0] == job_id for key in analyses.owned.copy()),
+            job_busy=lambda job_id: job_id in jobs.tasks.copy())
+        settings.on_retention_change = history.notify
+        jobs.on_terminal = history.notify
+        history.start()
         try:
-            yield DatabaseRuntime(database, settings, catalog, profiles, proposals, jobs, events, executions, timeline, incidents, analyses)
+            yield DatabaseRuntime(database, settings, catalog, profiles, proposals, jobs, events, executions, timeline, incidents, analyses, history)
         finally:
+            await history.close()
             await analyses.close()
             incidents.close()
             timeline.close()
@@ -76,6 +88,7 @@ class DatabaseRuntime:
     timeline: TimelineService
     incidents: IncidentService
     analyses: AnalysisService
+    history: HistoryService
 
     def is_ready(self) -> bool:
         return self.database.is_ready()

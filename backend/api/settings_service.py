@@ -42,6 +42,7 @@ class SettingsService:
         self.database = database
         self.store = SettingsStore(database.path.parent)
         self.guard = threading.RLock()
+        self.on_retention_change = None
 
     def initialize(self):
         with self.guard:
@@ -69,6 +70,8 @@ class SettingsService:
                 raise ApiError(412, 'EDIT_CONFLICT', '설정이 변경되었습니다. 최신 설정을 다시 읽으세요.')
             self._validate(settings, previous)
             self.store.save(settings)
+            if settings.retention_count != previous.retention_count and self.on_retention_change is not None:
+                self.on_retention_change()
             return settings.model_copy(deep=True), etag(settings)
 
     def capture(self, pm: str) -> dict:

@@ -212,9 +212,9 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 
 `GET /api/jobs`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-00 · 요구사항: FR-20
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-00 · 요구사항: FR-20
 
-기본 mode=full. process_index는 mode를 지정해야 표시. created_at,job_id 내림차순. 기간은 target_date 기준.
+기본 mode=full. process_index는 mode를 지정해야 표시. created_at,job_id 내림차순. 기간은 target_date 기준. 5000건·2초 조회 예산과 120초 세션 커서. 목록 변경은 CURSOR_STALE이며 날짜·PM·상태 필터로 범위를 좁힌다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -226,7 +226,7 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
 | query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
 
-성공: `200` JobListPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`.
+성공: `200` JobListPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `503`.
 
 ## `createJob` — 새 분석/공정 색인 작업 접수
 
@@ -271,15 +271,15 @@ analysis_job와 log_file 메타데이터만 조회. parsed_event 집계·파일 
 
 `DELETE /api/jobs/{job_id}`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-00, SC-11 · 요구사항: FR-20
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-00, SC-11 · 요구사항: FR-20
 
-terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409. FK·JSON 참조 확인 후 전체 트랜잭션 삭제. 원본 파일은 삭제하지 않는다.
+terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409. FK·JSON 참조 확인 후 전체 트랜잭션 삭제. 원본 파일은 삭제하지 않는다. CSV 내보내기·실행기/AI 정리 중 요청·다른 결과의 JSON 인용도 RESOURCE_IN_USE로 보존한다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
 | path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
 
-성공: `204` 본문 없음. 오류: `401`, `403`, `422`, `500`, `409`, `404`.
+성공: `204` 본문 없음. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
 
 ## `cancelJob` — 분석 취소 요청
 

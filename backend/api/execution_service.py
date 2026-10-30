@@ -290,6 +290,10 @@ class ExecutionService:
             tiles[state] += 1
         return tiles, unlinked
 
+    def invalidate(self, job_id):
+        with self.guard:
+            self.cache.pop(job_id, None)
+
     def close(self):
         with self.guard:
             self.cache.clear()

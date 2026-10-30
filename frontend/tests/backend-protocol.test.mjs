@@ -9,7 +9,7 @@ import { operationChannel } from '../src/shared/backend.ts'
 test('only implemented operations and declared input fields can reach HTTP', () => {
   assert.equal(validate({not:{type:'null'}},null),false)
   assert.equal(validate({type:'array',uniqueItems:true},[{a:1,b:2},{b:2,a:1}]),false)
-  assert.equal(operationIds.length,31)
+  assert.equal(operationIds.length,33)
   for (const [operation, input] of [
     ['getHealth',{url:'http://outside'}],['getHealth',{headers:{'X-Sherlog-Session':'forged'}}],
     ['getSource',{path:{job_id:'j1'},query:{event_id:'e',before:16}}],
@@ -31,6 +31,12 @@ test('only implemented operations and declared input fields can reach HTTP', () 
   assert.equal(analysis.method,'POST')
   assert.throws(()=>prepareOperation('createAnalysis',{path:{job_id:'j1',incident_id:'i1'},body:{purpose:'selection',model:'forged'}}))
   assert.throws(()=>prepareOperation('cancelAnalysis',{path:{job_id:'j1',analysis_id:'a1'},body:{}}))
+  const history=prepareOperation('listJobs',{query:{status:'failed',date_from:'20261030',mode:'full',limit:2}})
+  assert.equal(history.path,'/api/jobs?status=failed&date_from=20261030&mode=full&limit=2')
+  const deletion=prepareOperation('deleteJob',{path:{job_id:'job ?/'}})
+  assert.equal(deletion.path,'/api/jobs/job%20%3F%2F')
+  assert.equal(deletion.method,'DELETE')
+  assert.throws(()=>prepareOperation('deleteJob',{path:{job_id:'j1'},body:{}}))
 })
 
 test('shared contract request examples survive bridge validation, without changing DATA fields', () => {

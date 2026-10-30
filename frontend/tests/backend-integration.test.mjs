@@ -124,5 +124,11 @@ test('real Python: settings/ETag, catalog, approved profile, job cancellation an
     assert.equal((await controller.start()).state,'ready')
     assert.equal((await invoke('getJob',{path:{job_id:quitting.job_id}})).data.status,'cancelled')
     assert.equal((await invoke('getSettings')).data.modules[0].root.path_template,settings.modules[0].root.path_template)
+    const history=(await invoke('listJobs',{query:{status:'cancelled'}})).data
+    assert.ok(history.items.some(item=>item.job_id===quitting.job_id))
+    const removed=await invoke('deleteJob',{path:{job_id:quitting.job_id}})
+    assert.equal(removed.status,204)
+    assert.equal(removed.data,null)
+    assert.equal((await controller.invoke('getJob',{path:{job_id:quitting.job_id}})).status,404)
   } finally {await controller.stop();rmSync(directory,{recursive:true,force:true})}
 })

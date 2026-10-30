@@ -30,6 +30,20 @@ test('real owned child: stdin session, actual ephemeral port, health, restart an
     assert.equal((await ctx.controller.invoke('getHealth',{})).error.code,'BACKEND_NOT_READY')
   } finally {await ctx.close()}
 })
+
+test('only declared empty 204 responses succeed and return typed null',async()=>{
+  const ctx=setup('unexpected-no-content')
+  try {
+    assert.equal((await ctx.controller.start()).state,'ready')
+    const deleted=await ctx.controller.invoke('deleteJob',{path:{job_id:'synthetic'}})
+    assert.equal(deleted.ok,true)
+    assert.equal(deleted.status,204)
+    assert.equal(deleted.data,null)
+    const invalid=await ctx.controller.invoke('getSettings',{})
+    assert.equal(invalid.ok,false)
+    assert.equal(invalid.error.code,'BACKEND_PROTOCOL_ERROR')
+  } finally {await ctx.close()}
+})
 for (const [mode,code] of [['malformed','BACKEND_PROTOCOL_ERROR'],['no-ready','BACKEND_START_TIMEOUT'],['health-failed','BACKEND_HEALTH_FAILED'],['exit','BACKEND_EXITED']]) {
   test('startup failure is explicit and sanitized: '+mode,async()=>{
     const ctx=setup(mode,{startupMs:mode==='no-ready'?300:5000})

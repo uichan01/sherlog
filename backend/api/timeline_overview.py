@@ -127,8 +127,13 @@ class TimelineOverviewService:
                 self.cache.pop(binding,None)
                 while self.cache and (len(self.cache)>=self.max_entries or sum(v[2] for v in self.cache.values())+size>self.max_bytes):
                     self.cache.popitem(last=False)
-                self.cache[binding] = (signature,result,size)
+                self.cache[binding] = (signature,result,size,job_id)
             return result.model_copy(deep=True)
+
+    def invalidate(self, job_id):
+        with self.guard:
+            for binding,value in tuple(self.cache.items()):
+                if value[3]==job_id:self.cache.pop(binding,None)
 
     def close(self):
         with self.guard:
