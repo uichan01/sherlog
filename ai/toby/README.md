@@ -1,0 +1,119 @@
+# Toby: 사건 하나의 로그 탐색과 확인 지점 안내
+
+Toby는 **규칙이 선택한 사건 하나**를 출발점으로 로그를 조회하고, LLM이 관측된 오류·선행 신호·중단 전파·확인 불가 사항을 구분하도록 하는 AI 모듈이다. 이 폴더에는 여러 파일 파싱·시계열 통합, 실행 복원, 선택적 정상 기준, 규칙 사건 탐지, 조회 도구, LLM 분석, 근거 검증까지 독립 실행 가능한 파이프라인을 담았다. 규칙에 걸리지 않은 새 사건을 하루 전체에서 자동 발견하는 기능은 이 모듈의 입력 범위가 아니다.
+
+## 실행 흐름
+
+```text
+분석 기간의 .log 파일들 ─┐
+                       ├─ 파싱·시각 정렬·실행 복원 ─ 규칙 사건 목록
+선택한 정상 .log 파일들 ─┘                  │
+                        사건 ID 선택 ──────┘
+                             │
+          사건 원문·Process/Step/Function 경계·관측 사실
+                             │
+                 LLM 탐색 요청 (최대 5라운드)
+                             │
+      SQLite 조회 도구 → 요약·정상 비교·선별 원문(20개/페이지)
+                             │
+               LLM 최종 판단 및 병렬 실행 검토
+                             │
+       인용 ID·출처·첫 신호 역할·응답 일관성 검증
+                             │
+         analysis.json + 파일명/시각/행 번호 링크
+```
+
+초기 입력은 **선택 사건의 원문**, 해당 Process의 실행 그래프(최대 200개), 경계 이벤트(최대 80개), 관측된 오류·수치 차이·열린 실행 끝·겹친 실행 개요를 포함한다. 특정 정답 Step이나 원인 위치는 제공하지 않는다. 정상 기준은 사용자가 별도로 선택한 성공 Process에서 만든다. 선택하지 않았거나 비교 가능한 표본이 없으면 기준 부재를 그대로 전달한다. 성공 상태만으로 엔지니어가 승인한 정상이라고 가정하지 않는다.
+
+LLM이 요청할 수 있는 도구는 아래와 같다. 도구의 반환은 **관측 사실**이며 원인 판정이 아니다.
+
+| 도구 | 입력 | 조회 범위·반환 |
+| --- | --- | --- |
+| `get_process_inventory` | `cursor?` | 선택 Process 전체의 모듈·이벤트 종류·계측 목록 요약과 선별 원문 |
+| `get_execution_context` | `execution_id`, `relation=self\|parents_children`, `cursor?` | 지정 실행과 확인된 부모·자식 경계 및 원문 |
+| `get_events_around` | 이미 보인 `event_id`, `before_seconds≤600`, `after_seconds≤120`, `cursor?` | 같은 PM의 시간 창. 다른 Process가 섞일 수 있음을 표시 |
+| `get_normal_comparison` | `execution_id`, `cursor?` | 같은 Recipe·Step·Module의 정상 표본 범위·템플릿 차이와 원문 |
+| `get_parameter_history` | `module`, `metric`, `cursor?` | 선택 Process의 해당 계측 이력 |
+| `open_events` | 이미 보인 `event_ids` 1~8개 | 요약에서 관심을 가진 원문 다시 열기 |
+
+도구는 한 번에 최대 20개 원문을 반환하고 다음 페이지는 반환된 `next_cursor`로만 요청한다. 일반적인 반복 값은 요약하고, 명시적 오류·중단·정상 범위 이탈·설정값과 측정값 차이 등은 선별 원문으로 보존한다. 숫자 차이와 시각상 선행만으로 인과관계를 확정하지 않는다. 병렬 실행은 공유 요청/채널 ID, 명시적 모듈 연결, 같은 실행의 복구 기록을 별도로 확인한다.
+
+## 독립 실행
+
+저장소 루트에서 실행한다. Python 표준 라이브러리만 사용한다.
+
+```powershell
+python -m ai.toby --target C:\logs\target --normal C:\logs\normal --output C:\analysis\run1 --dry-run
+$env:GMS_API_KEY = '<로컬 환경에서 설정>'
+python -m ai.toby --target C:\logs\target --normal C:\logs\normal --output C:\analysis\run2 --gms --model gpt-4o
+```
+
+`--normal`은 선택 사항이다. `--gms`를 쓰지 않으면 `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_API_KEY`를 환경 변수로 설정한다. 키와 실제 설비 로그는 Git에 넣지 않는다. `--dry-run`은 LLM을 호출하지 않고 파싱·탐지·초기 Context만 확인한다. 출력 폴더는 비어 있어야 한다. 다른 사건을 지정하려면 먼저 생성된 `incidents.json`의 ID를 확인하고 **새 출력 폴더**에서 `--incident I-000001`로 재실행한다. ID는 같은 입력 로그 집합에서만 재현된다.
+
+출력 파일:
+
+- `target.sqlite`: 파싱 이벤트, 계측값, Process/Step/Function 실행 관계와 원문 위치.
+- `incidents.json`: 규칙 사건 목록. `incident_id`는 이 실행에서 생성된 식별자다.
+- `normal_baseline.json`, `normal_baseline.normal.sqlite`: 정상 로그를 선택했을 때만 생성.
+- `analysis.json`: 검색 이력, LLM 입력/응답, 검증 결과, 출처. 운영 API에는 필요한 공개 필드만 골라 반환한다.
+
+## 백엔드 연결 계약
+
+현재 `analyze_incident_from_db(db, incident, normal_baseline, *, base_url, model, dry_run=False, rounds=5)`를 호출할 수 있다. `db`는 **Toby의 SQLite 스키마**를 가진 `sqlite3.Connection`이고 `row_factory=sqlite3.Row`가 필요하다. 백엔드의 기존 `parsed_event`/`execution` 스키마를 그대로 넣는 함수는 아니다. DATA/BE가 보유한 정규화 결과를 아래 필드로 변환하는 어댑터가 필요하다. 사건 ID와 출처 ID의 일관성을 유지해야 한다.
+
+| 필요한 값 | 의미 |
+| --- | --- |
+| `incident_id`, `kind`, `anchor_event_id` | 규칙이 선택한 사건의 ID, 종류, 기준 원문 이벤트 |
+| `process_id`, `execution_id` | 사건이 속한 Process와 실행. 모르면 `null`을 유지 |
+| `events.id`, `ts`, `pm`, `module`, `kind`, `message` | 통합 시계열 원문과 관측 위치 |
+| `events.process_id`, `step_id`, `execution_id`, `association` | 실행 귀속과 연결 확실성 (`time_only` 등) |
+| `events.source_file`, `source_line` | 원문 이동에 필요한 파일 상대 경로와 행 번호 |
+| `executions.id`, `parent_id`, `kind`, `status`, `start/end_event_id`, `start/end_ts`, `recipe` | 실행 계층·경계. End가 없으면 `null` |
+| `readings.event_id`, `metric`, `value`, `unit` | 원문에 실제 기록된 수치 |
+| `normal_baseline` | `normal_baseline.py` 형식의 선택 정상 통계, 없으면 `None` |
+
+권장 API 연결 형태는 다음과 같다. **경로는 연동 제안이며 이 커밋에서 FastAPI 엔드포인트를 구현하지 않는다.**
+
+```http
+POST /analysis-jobs/{job_id}/incidents/{incident_id}/explanation
+Content-Type: application/json
+
+{"reanalyze": false}
+```
+
+백엔드는 `job_id`와 `incident_id`의 소속을 확인하고, 해당 작업의 저장된 이벤트/실행/정상 기준을 Toby 스키마로 매핑한 뒤 호출한다. 결과 재사용 시에는 사건 ID뿐 아니라 모델·프롬프트·Context·정상 기준 버전도 비교해야 한다. LLM API 주소와 모델은 서버 설정에서 주입한다.
+
+실제 결과의 핵심 구조는 아래와 같다. 숫자 ID는 해당 작업 DB 안에서만 의미가 있다. `sources`로 원문 파일·시각·행을 연결한다.
+
+```json
+{
+  "status": "VALID_CITATIONS",
+  "incident": {"incident_id": "I-000003", "kind": "ABORTED_EXECUTION", "anchor_event_id": 28},
+  "answer": {
+    "primary_event_id": 193,
+    "roles": {
+      "first_observed_signal_id": 192,
+      "abort_observation_event_ids": [194, 28],
+      "last_observed_event_id": 28,
+      "parallel_context_event_ids": [],
+      "cause_status": "direct_log_evidence"
+    },
+    "findings": [{"event_id": 193, "evidence_event_ids": [192], "observation_status": "directly_observed", "incident_relation": "direct_log_link", "recovery_status": "not_observed", "description": "관측된 오류 설명"}],
+    "cause_candidates": [{"lead_event_id": 193, "supporting_event_ids": [192], "evidence_strength": "high", "physical_cause_status": "not_confirmed"}],
+    "parallel_assessments": [],
+    "physical_cause_confirmed": false,
+    "limitations": ["실제 하드웨어 원인은 로그만으로 확인되지 않음"]
+  },
+  "sources": [{"event_id": 192, "source_file": "gas.log", "source_line": 12, "source_module": "GAS_CTRL", "ts": "2026-10-30T10:00:01.000"}],
+  "invalid_citation_ids": [],
+  "attribution_validation": {"first_signal_link_supported": true, "first_signal_basis": "earlier_cited_same_execution_signal"}
+}
+```
+
+`first_observed_signal_id`는 사건 관련성이 확인된 가장 이른 이상 관측, `primary_event_id`는 엔지니어가 먼저 열 핵심 원문, `last_observed_event_id`는 관측된 마지막 지점이다. End가 없는 사건에서 첫 이상 원문이 없으면 `first_observed_signal_id=null`이 정상적인 표현일 수 있다. `cause_candidates`는 배열이며 근거 강도는 로그 **근거의 강도**이지 물리적 원인 확률이 아니다. `VALID_CITATIONS`는 원문 ID 검증을 통과했다는 뜻이지 원인 정답 인증이 아니다.
+
+## 검증 범위와 남은 연동
+
+2026-10-30 합성 로그 30건(`gpt-4o`, 온도 0, 최대 탐색 5라운드)의 실제 재호출에서 정답 근거 원문은 30/30건 입력에 있었고, 단절 9/9건은 마지막 관측 위치를 맞혔다. 나머지 21건의 첫 신호는 18/21건, 역할에 맞는 위치를 합친 수치는 **27/30건**이다. 이 패키지에 담긴 최종 결정적 검증 코드를 같은 실제 LLM 응답에 재적용한 결과는 19/21건, 합계 **28/30건**이었다(추가 LLM 호출 없음). 직접 오류가 있는 18건 모두 적어도 한 핵심 오류 후보를 제시했지만, 독립 오류 두 개를 모두 후보로 올리는 데는 2/2건 실패했다. 30건 모두 인용 ID는 유효했고, 복구된 경고를 핵심 후보로 올린 사례는 없었다. 새 호출 총 95회, 입력 705,770토큰, 출력 14,320토큰이었다. 이 집합은 이전 실패를 우선 뽑은 **동일 합성 생성기** 사례다. 실제 설비 성능으로 일반화할 수 없다.
+
+남은 연동은 기존 BE 스키마 어댑터, 사건/정상 기준 선택 API, 저장·취소·중복 요청 처리, 실제 설비에서의 파싱/검색 품질 검증이다. 현재 파서는 제공된 더미 형식의 `[Timestamp][PM]` `.log` 파일에 맞춰져 있으며, 전체 Process 조회가 메모리에 적재되는 구간이 있어 하루 176MB급 분석 전에는 BE의 저장·페이지 조회 계층과 연결해 부하를 확인해야 한다. 다른 시나리오의 첫 신호 3건과 복수 직접 오류 2건은 아직 판단 오류가 남는다.
