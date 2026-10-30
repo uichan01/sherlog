@@ -114,6 +114,8 @@ metrics 필수 키는 rules_version/evidence_refs/metric_key/occurrence/value/un
 
 BE 2는 후보·수치를, AI는 요청된 사건의 최종 4분류·설명을 제공한다. 입력+예약 출력≤30,000토큰이며 실제 usage 미제공은 null이다. summary-only ID는 원문 인용으로 허용하지 않는다. 파일명으로 출처 모듈을 추측하지 않으며 관측 출처·영향받은 실행·물리 원인 미확정을 구분한다. 세부 내부 구조와 새 공개 필드는 -77/-79/-85에서 실제 DTO·예시·검증과 함께 구현한다.
 
+2026-10-30 -77 구체화: 사건 경계는 P2 2장 그대로다. 공정/Function ABORTED End가 기준점이고, 공정 오류 줄의 `call` 링크로 확인된 Function만 공정 사건에 합친다(시각만 겹치는 Function 중단은 따로). ERROR에는 복구 표시 줄이 없어 **같은 실행+같은 문장 템플릿**을 한 미복구 구간으로 보고, 귀속 실행이 없는 ERROR는 줄마다 따로 둔다. 알람은 같은 PM·ID의 ACT~CLR이고 다른 실행에서 다시 ACT하면 새 구간이다. WARN 줄은 같은 실행 사건의 preceding 근거로만 쓰고 혼자서는 후보가 아니다. range_cut은 관측 한계라 후보가 아니고, missing_end는 10분 미만이어도 후보로 남기며 10분 여부는 확신도다. 부모 Function이 SUCCESS인데 End가 없는 Subfunction(boundary_only)과, POST가 관측되는 PM에서 SUCCESS PROC 뒤 다음 PROC 전까지 POST가 없는 경우(멘토 10-29 설비 알람)를 structure 후보로 둔다. candidate_type은 API enum(alarm·error·structure·duration·parameter)을 유지하고 세부 규칙은 metrics `rule_id`로 구분한다. 알람 로그를 관측하지 못한 작업의 알람 수는 null이다. 규칙표·metrics 키·예시는 [사건 API](../INCIDENTS_API.md#후보-생성-규칙과-metrics). (사용자 결정 2026-10-30)
+
 ## 8. D06 정상 기준과 비교 정책
 
 기존 계약을 유지해 항목별 최소 유효 표본은 **1개**다. 임의의 새 하드 최소값을 추가하지 않는다. 1개면 stddev=0 경고, 5개 미만은 low_sample_count 경고로 표본 부족을 드러낸다. 5개는 운영 정확도 보증이 아니라 초기 경고 정책이며 실제 로그 평가로 새 규칙 버전에서 조정한다. σ=0 또는 유효한 σ 계산 불가면 z-score=null이다.
