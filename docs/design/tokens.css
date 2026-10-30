@@ -1,7 +1,7 @@
 /* SHERLOG 디자인 토큰 — tokens.json과 같은 값을 유지한다 */
 @font-face { font-family: "Pretendard Variable"; src: url("fonts/PretendardVariable.woff2") format("woff2"); font-weight: 45 920; font-style: normal; font-display: swap; }
 :root, [data-theme="light"] {
-  --canvas: #F2F3F5; --surface: #FFFFFF; --surface-subtle: #FAFAFA; --fill-weak: #EEF0F2; --fill-hover: #E6E8EB;
+  --canvas: #F3F5F7; --surface: #FFFFFF; --surface-subtle: #FAFAFA; --fill-weak: #EEF0F2; --fill-hover: #E6E8EB;
   --line: #E2E4E8; --line-strong: #C5CAD0; --line-control: #8B919A;
   --fg: #17191C; --fg-secondary: #474C54; --fg-tertiary: #646A73; --fg-disabled: #A8AEB6;
   --accent: #0381FE; --accent-strong: #0072DE; --accent-ink: #0066CC; --accent-weak: #E7F1FE; --on-accent: #FFFFFF; --control-on: #3E91FF;
