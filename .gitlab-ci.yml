@@ -110,11 +110,18 @@ ai-review:
         - scripts/**/*
         - log_generator/**/*
         - deploy/**/*
-  variables: { DISABLE_AUTOUPDATER: "1" }
+  variables: { DISABLE_AUTOUPDATER: "1", CLAUDE_CODE_VERSION: "2.1.312" }
+  # Claude Code 실행 파일을 러너 캐시에 둔다 (-148): 설치(apt-get 10초 + 내려받기 23초)는 캐시가 없을 때만.
+  # 버전을 올리면 키가 바뀌어 새로 설치된다. 캐시 저장은 리뷰가 끝난 뒤라 댓글 시점을 늦추지 않음
+  cache: { key: "claude-code-$CLAUDE_CODE_VERSION", paths: [.claude-code/] }
   script:
-    - apt-get update -qq && apt-get install -y -qq curl > /dev/null   # Claude Code 설치 스크립트용
-    - curl -fsSL https://claude.ai/install.sh | bash -s 2.1.312      # ponytail: 매번 내려받음, 느리면 이미지로 굽기
-    - export PATH="$HOME/.local/bin:$PATH"
+    - |
+      if ! .claude-code/claude --version 2>/dev/null | grep -q "$CLAUDE_CODE_VERSION"; then   # 캐시가 없거나 깨졌으면 설치
+        apt-get update -qq && apt-get install -y -qq curl > /dev/null
+        curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_CODE_VERSION"
+        mkdir -p .claude-code && cp -L "$HOME/.local/bin/claude" .claude-code/claude
+      fi
+    - export PATH="$CI_PROJECT_DIR/.claude-code:$PATH"
     - python .gitlab/ai_review.py
 
 # 키 · 실제 설비 로그 커밋 막기 (S15P31B107-141): MR의 커밋들을 gitleaks로 검사 + dummy_logs/ 밖에 *.log가 추가되면 실패.

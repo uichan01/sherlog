@@ -119,6 +119,10 @@ def test_process_rerun_closes_the_previous_process():
     other = [ev(1, "process_run", 0, attrs=wafer), ev(2, "process_run", 1, attrs={**wafer, "slot": "2"}),
              ev(3, "process_end", 2)]
     assert outcome(pair_runs(other, complete=False)) == [("e1", None, "missing_end"), ("e2", "e3", "paired")]
+    # POST에는 LOT·웨이퍼가 없어(4차 멘토링) pj·recipe가 같아도 같은 공정인지 모른다
+    post = {"pj": "PJ1", "recipe": "ISD"}
+    rerun = [ev(1, "process_run", 0, attrs=post), ev(2, "process_run", 1, attrs=post), ev(3, "process_end", 2)]
+    assert outcome(pair_runs(rerun, complete=True)) == [("e1", None, "missing_end"), ("e2", "e3", "paired")]
 
 
 def test_source_order_pairs_even_when_time_goes_back_or_is_unknown():

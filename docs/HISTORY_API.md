@@ -61,7 +61,9 @@ GET /api/jobs?mode=process_index
 
 검증은 실제 사용자 DB·설비 로그 대신 합성 저장 결과로 수행한다. 필터·양방향/변조/만료/변경 커서·정확한 UTC 소수 초 순서·원문 보존·포함/제외 학습 참조·JSON 인용·AI/실행기/CSV 소유권·동시 삭제·참조 생성 경합·전체 롤백·대상 캐시 무효화·보관 정리와 종료를 [HTTP/SQLite 테스트](../backend/tests/test_history_api.py)에서 다룬다. 실제 Windows 목표 PC 성능과 -81/-84 통합 분석은 미검증이다.
 
-2026-10-30 Windows·Python 3.14.10에서 최신 dev a17ed4d를 반영한 전체 백엔드 **928개**, API 계약 회귀 **14개**, Node bridge 단위 **16개**, 실제 Node→Python→SQLite 통합 **1개**, TypeScript 타입 검사와 Electron main/preload/renderer 프로덕션 빌드를 통과했다. OpenAPI/72개 성공·55개 거부·2개 본문 예시도 검증했다. slow 표식의 규모 검사 1개는 이번 로컬 검증에 포함하지 않았다.
+2026-10-30 Windows·Python 3.14.10에서 초기 dev a17ed4d 기준 전체 백엔드 **928개**, API 계약 회귀 **14개**, Node bridge 단위 **16개**, 실제 Node→Python→SQLite 통합 **1개**, TypeScript 타입 검사와 Electron main/preload/renderer 프로덕션 빌드를 통과했다. OpenAPI/72개 성공·55개 거부·2개 본문 예시도 검증했다. slow 표식의 규모 검사 1개는 이번 로컬 검증에 포함하지 않았다.
+
+2026-10-30 후속 동기화: dev d3ad7a0의 7개 커밋을 병합한 상태에서 계층·페어링·이력/삭제·실행·타임라인·CSV·작업 회귀 210개와 계약 회귀 14개·API/생성 타입 검사를 통과했다. 충돌은 BE 작업표 1개였으며 양쪽 구현 기록을 통합했다.
 
 ```powershell
 cd backend

@@ -76,7 +76,7 @@ MR 데이터(제목·본문·diff·바뀐 파일 전체) + AGENTS.md · REVIEW.m
 - **조정 (선택 변수):** `AI_REVIEW_MODEL`(기본 `claude-sonnet-5-5`, 놓치는 게 많으면 `claude-opus-5-5`) · `AI_REVIEW_EFFORT`(찾기, 기본 `medium`, `low`~`max`) · `AI_REVIEW_VERIFY_EFFORT`(검증, 기본 `high`) · `AI_REVIEW_MAX_ROUNDS`(기본 3). 모두 scope All, Visible.
 - **Claude 인증:** API 크레딧을 받을 수 없어 INFRA 담당자(강현지)의 Team 좌석으로 만든 Claude Code 장기 토큰을 씁니다. 리뷰는 그 좌석의 사용량(5시간·주간 한도)을 나눠 쓰고, 좌석이 회수되는 **11월 말까지만** 동작합니다. 댓글 맨 아래에 그 리뷰의 토큰 수가 있습니다.
 - **기록 (S15P31B107-140):** 댓글 끝에 화면에 안 보이는 `<!-- ai-review-log {...} -->`가 있습니다. 라운드마다 커밋 · 찾은 후보 수 · 검증 통과 수 · 보여 준 지적(등급 · 파일 · 줄 · 제목) · 단계별(찾기 · 검증) 토큰 · effort · API 단가 환산 비용 · 시간을 쌓습니다. 반영률(지적한 줄이 머지 전까지 바뀌었나)과 비용을 나중에 API로 모아 계산하려는 용도입니다. 잡 로그에도 같은 숫자를 JSON 한 줄로 찍습니다(제목 · 코드는 안 찍음).
-- **실행 방식:** Claude Code 비대화 모드(`claude -p`)를 **빈 임시 폴더에서 도구 없이** 실행하고, MR 데이터는 표준 입력으로만 넘깁니다. MR이 `.claude/settings.json` hook이나 `.mcp.json`을 넣어도 리뷰 잡에서 실행되지 않습니다.
+- **실행 방식:** Claude Code 비대화 모드(`claude -p`)를 **빈 임시 폴더에서 도구 없이** 실행하고, MR 데이터는 표준 입력으로만 넘깁니다. MR이 `.claude/settings.json` hook이나 `.mcp.json`을 넣어도 리뷰 잡에서 실행되지 않습니다. Claude Code 실행 파일은 러너 캐시(키 `claude-code-<버전>`)에 두고, 캐시가 없을 때만 설치합니다 (S15P31B107-148). 버전은 잡 변수 `CLAUDE_CODE_VERSION`.
 
 ## 3. 실패했을 때 보는 곳
 
