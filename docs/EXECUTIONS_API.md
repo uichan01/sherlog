@@ -42,7 +42,7 @@ queued/parsing/analyzing 요약은 집계 전에 409 JOB_NOT_TERMINAL이다. 완
 - Coverage는 selected root별 observed/partial/no_files/unavailable/out_of_scope를 구분한다. 통계가 없으면 null, 실제 측정 0은 0이다. 파일 처리 미완료는 별도 경고를 남긴다.
 - alarm_histogram은 실제 관측한 alarm_act의 1분 반열린 구간이다. 자정을 날짜 연산으로 처리하며 시각 미상 이벤트나 미관측 구간을 임의의 분/0건으로 채우지 않는다.
 - execution_count는 전체 실행 행 수(계층 포함), incident_count는 코드 후보 수다. AI 핵심 오류 수로 대체하지 않는다.
-- wafer_tiles는 확인된 wafer_run_id를 배타적으로 센 total/interrupted/attention/clear/unknown이다. 우선순위는 실제 Process End ABORTED → 판단 불가 → 후보 주의 → 특이사항 없음이다. Function만 ABORTED인 것을 웨이퍼 중단으로 바꾸지 않는다. 미연결 process는 unlinked_execution_count로 분리한다.
+- wafer_tiles는 확인된 wafer_run_id를 배타적으로 센 total/interrupted/attention/clear/unknown이다. 우선순위는 실제 Process End ABORTED → 판단 불가 → 후보 주의 → 특이사항 없음이다. Function만 ABORTED인 것을 웨이퍼 중단으로 바꾸지 않는다. 미연결 process는 unlinked_execution_count로 분리한다. POST는 웨이퍼 실행에 들지 않으므로(D03, -149) 타일과 미연결 수 모두에서 빠진다.
 - 식별 충돌, 누락 공정, 불완전 관측/파싱, 미확인 필수 구성, process_index 또는 미완료 분석이면 clear를 확정하지 않는다. 실제 중단 근거는 이런 공백과 함께 보존한다.
 
 코드 요약은 terminal 이후 동결된다. AI 응답·feedback은 코드 개수·타일을 변경하지 않으며 이 DTO에 AI 최신 분류를 섞어 캐시하지 않는다. 후속 AI/사용자 판단은 해당 상세 API에서 별도로 조회한다. summary를 1초 폴링에 사용하지 않는다.
