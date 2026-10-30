@@ -1,7 +1,7 @@
 """파이프라인 결과를 Mattermost에 카드로 보낸다. .gitlab-ci.yml의 notify-* 잡이 실행한다.
 
 표준 라이브러리만 쓴다. GITLAB_API_TOKEN(read_api)이 없으면 실패 잡 · 변경 파일 없이 보낸다.
-카드 순서: (실패 잡 · 빌드 로그 | 미리보기) → MR · 파이프라인 → 커밋 · 브랜치 → 소요 시간 · 작업자 → 변경 파일
+카드 순서: (실패 잡 · 빌드 로그 | 미리보기 · 테스트) → MR · 파이프라인 → 커밋 · 브랜치 → 소요 시간 · 작업자 → 변경 파일
 로그 끝 몇 줄은 넣지 않는다 — 대개 "Job failed: exit code 1" 같은 마무리 줄이라 원인이 안 보인다. 빌드 로그 링크 · MR Tests 탭을 본다.
 로컬 확인: MM_WEBHOOK_URL 없이 실행하면 보낼 JSON을 출력만 한다.
 """
@@ -88,6 +88,10 @@ def payload():
             fields.append({"short": False, "title": "실패 잡", "value": f"[확인 링크]({E('CI_PIPELINE_URL')})"})
     elif E("PREVIEW_URL"):
         fields.append({"short": False, "title": "미리보기", "value": E("PREVIEW_URL")})
+        # TESTED_IN_MR은 tested-in-mr 잡의 dotenv. 28초 같은 짧은 소요 시간이 취소로 오해받지 않게
+        fields.append({"short": False, "title": "테스트",
+                       "value": "MR에서 통과 → 건너뜀" if E("TESTED_IN_MR") == "1"
+                       else "dev에서 다시 실행 (MR 뒤에 dev가 바뀜)"})
 
     branch = (f"{E('CI_MERGE_REQUEST_SOURCE_BRANCH_NAME')} → {E('CI_MERGE_REQUEST_TARGET_BRANCH_NAME')}"
               if mr_iid else E("CI_COMMIT_REF_NAME"))
