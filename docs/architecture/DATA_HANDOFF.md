@@ -98,7 +98,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 - **웨이퍼 값(D03):** 웨이퍼를 가리키는 값이 세 가지다. 공정 Run 줄의 `DUMMYLOT002.A01`(LOT.로드 포트+챔버 번호, `attrs.wafer`)과 그 뒤 숫자(0~24, `attrs.slot`), Submodule 로그의 `wafer id : Wafer20`(`attrs.wafer_id`, 부가 정보)이다.
   - 더미 생성기(`dummy_logs/log_gen.py` 223행, 331~341행)는 셋을 서로 무관한 난수로 만든다. `wafer id`는 한 공정 안에서도 1초 사이에 여러 번 바뀐다.
   - 10-29 멘토 답(10-30 다시 확인, -150): `A01`의 A·B는 FOUP이 올라가는 로드 포트, 숫자는 그 로드 포트 안의 챔버 번호다. 웨이퍼는 챔버마다 한 장씩 돌아가며 들어가므로 같은 PM에서 `LOT.A01`이 여러 웨이퍼에 반복될 수 있다. **공정은 공정 Run 줄의 `LOT.A01`(`attrs.wafer`)을 기준값으로, `lot`·`slot`과 함께 쓴다. `wafer id`는 부가 정보다.** 기본 프로파일 v6부터 Submodule의 `wafer id` 값은 `attrs.wafer_id`로 뽑아 `attrs.wafer`와 섞이지 않는다(-143. v4~v5는 둘 다 `attrs.wafer`여서 [조회 규칙](QUERY_RULES.md) 4번의 `conflict`가 날 수 있었다).
-  - POST 줄에는 LOT·웨이퍼가 없다(10-29 멘토). 생성기도 뺐다(-142). 그래서 PROC·POST를 웨이퍼 세트로 묶지 않는다(10-30 DATA 결정). POST는 모듈마다 도는 별개 공정이고, 같은 PM의 시작 시각순으로 PROC 뒤에 놓인다. D03은 "묶지 않는다"로, D04는 POST를 미연결 경고로 세지 않게 바꾸자는 것이 DATA 입장이다(설계 4.4).
+  - POST 줄에는 LOT·웨이퍼가 없다(10-29 멘토). 생성기도 뺐다(-142). 그래서 LOT·웨이퍼로는 묶을 수 없다. POST는 모듈마다 도는 별개 공정이고, -72의 D03 ②대로 같은 PM에서 PROC 뒤 하나뿐인 POST만 시작 시각 순서로 그 PROC에 붙는다. 자정 뒤 시작한 POST처럼 앞 PROC가 없는 POST는 미연결 경고보다 별개 공정으로 보이게 하자는 것이 DATA 입장이다(설계 4.4, -156).
 - **`source_module`(D05, P2):** P2 설계 참고본의 `source_module`은 DATA의 `submodule`(+`pm`)이다. 새 필드는 없다. Run·End 줄은 줄의 `[Submodule10]`에서, 모듈 이름이 없는 줄(`subfunction1 Start.`, `ERROR : …`)은 승인 프로파일의 파일 이름 규칙(`Submodule10_23.log`)에서 채운다. 둘 다 DATA 원형이다. [P2 연동 결정](../requirements/P2_INTEGRATION_DECISIONS.md) 4장의 "파일 이름으로 확정하지 않는다"는 LLM이 낸 모듈 문자열과 실험용 파일 이름 규칙에 대한 말이다.
 
 ## 4. AI(정의찬) — LLM 프로파일
