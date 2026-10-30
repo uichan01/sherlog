@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-10-30 KST · dev acabc5b 기준 · -86 MR !127 dev f1c5723 병합·CI/Jira 완료 확인 · -90 사용자 판단 로컬 구현/검증·dev 미병합 · 모듈 식별(설비 식별번호·PM 이름·module_id) 로컬 구현/검증·dev 미병합 · -77 사건 후보 로컬 구현/검증·dev 미병합 · 실제 분석/AI 연동 검증 대기
+> 2026-10-30 KST · dev acabc5b 기준 · -86 MR !127 dev f1c5723 병합·CI/Jira 완료 확인 · -90 사용자 판단 로컬 구현/검증·dev 미병합 · 모듈 식별(설비 식별번호·PM 이름·module_id) 로컬 구현/검증·dev 미병합 · -77 MR !145 dev c61f34b 병합 · -80 정상 기준 통계 로컬 구현/검증·dev 미병합 · 실제 분석/AI 연동 검증 대기
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -19,8 +19,8 @@
 | 담당 | 계획 | 구현·병합 완료 | BE 기반 병합 / 외부 연결 대기 | 구현·검토/병합 대기 | 미착수 |
 | --- | --- | --- | --- | --- | --- |
 | 이어진 | 23 | 15 | 4 (-70/-79/-85/-88) | 1 (-90) | 3 |
-| 강현지 | 7 | 3 (-18/-19/-72) | 0 | 1 (-77) | 3 |
-| BE 합계 | 30 | 18 | 4 | 2 | 6 |
+| 강현지 | 7 | 4 (-18/-19/-72/-77) | 0 | 1 (-80) | 2 |
+| BE 합계 | 30 | 19 | 4 | 2 | 5 |
 
 실제 구현·병합 완료는 이어진 **15/23≈65%**, 강현지 **3/7≈43%**, BE 전체 **18/30=60%**다. -70은 BE 기반 병합 후 실제 AI 제공자 검증 대기다. -87은 dev 6786ef8에 병합된 코드를 확인했다. -88은 MR !90이 dev ec4ccad에 병합됐고 병합 후 CI 246788도 성공했다. Jira는 완료로 전환됐으나 최종 통합 분석·새 Windows/목표 PC 등 제품 검증은 남아 기반 병합/외부 연결 대기로 구분한다. 2026-10-28 사용자 요청으로 MR !76/!86의 실제 dev 병합과 CI 성공을 대조해 Jira -76/-87의 오래된 해야 할 일 표시를 완료로 정리했다. -73은 MR !97의 dev 0a3d62d 병합·CI 247664 성공과 Jira 자동 완료를 확인했다. -74는 MR !98 dev cc8cfbc 병합·CI 247809 성공·Jira 자동 완료를 확인했다. -75는 MR !102 dev 436b20d 병합·CI 248062 성공·Jira 자동 완료를 확인했다. -78은 MR !106 dev b269cf2 병합·CI 248345 성공·Jira 자동 완료를 확인했다. -79는 MR !111 dev 39f7721 병합·CI 249003 성공·Jira 자동 완료를 확인했다. 요청 관리 기반은 병합됐고 실제 AI 연결은 대기다. -85는 MR !112 dev 8d34e23 병합과 Jira 완료를 확인했다. 실제 -77/-80/AI 제공자·tokenizer·reviewer 연결/품질 검증은 남아 기반 병합·외부 연결 대기로 구분한다. -86은 MR !127 dev f1c5723 병합·MR CI #252417 성공·Jira 완료를 확인했다. -90은 사용자 확인으로 기존 2포인트·담당자·Epic을 유지하고 활성 4주차·기한 2026-11-02로 진행 중이며, 사용자 판단 append·중복 재시도·검증/원본 보존을 이 브랜치에서 구현·검증한다. -72는 MR !126 dev d3ad7a0 병합과 Jira 완료를 확인했다. 실행 계층·이벤트 귀속 구현은 병합됐고 -84의 실제 저장/통합 실행 연결은 후속이다. -99는 MR !92 dev 병합·CI 성공 근거를 기록했고, 실제 분석 worker 등 남은 검증을 구분해 담당자·완료 판정은 유지했다.
 
@@ -75,8 +75,8 @@ HTTP 계약은 dev에서 **33/40개**, 이 브랜치의 -90 appendFeedback을 �
 | [-18](https://ssafy.atlassian.net/browse/S15P31B107-18) | 여러 파일 Timestamp 비교·정렬·시간 역전 | dev 1e9fe1a 병합·Jira 완료. `analysis/ordering.py`: 비교 키·타임라인 키·로그 흐름 구간·역전 진단·음수 시간 null. 역전 진단 저장/표시는 -84/-74 후속 |
 | [-19](https://ssafy.atlassian.net/browse/S15P31B107-19) | Run–End 페어링, 누락·중복·고아 End·경계 상태 | MR !96 dev 24f0f68 병합·Jira 완료. `analysis/pairing.py`: 구간 단위 스택 짝 맞춤(겹친 실행 각각 paired)·Subfunction 부모 범위와 부모 End의 boundary_only·공정 재등장 잠정(-43)·range_cut/missing_end·10분 후보·duration. D02 문구·`overlapping-same-function` 예제(99개) 갱신. 흐름을 넘는 부모(공정↔Function)와 boundary_only 승격은 -72, 저장은 -84 |
 | [-72](https://ssafy.atlassian.net/browse/S15P31B107-72) | Process–Step–Function 계층·이벤트 귀속·PROC–POST·메타데이터 복원 | MR !126 dev d3ad7a0 병합·Jira 완료 확인. 후속 -149(-159를 -168로 되돌려 DATA 최종 -43과 같음): PROC·POST를 묶지 않음(PROC마다 wafer_run_id, POST는 NULL·미연결 수 제외). `analysis/hierarchy.py` `build_hierarchy(segments)`: execution 행(process→step, function→subfunction, ordinal·step_no·boundary_only Step)·이벤트 귀속·event_link(sequence duplicate 1:1, 공정 오류 줄의 call)·공정 메타데이터 confirmed/missing/conflict·웨이퍼 실행(wafer_run_id)·10분 후보(마지막 귀속 기록 기점). D02·D03 문구 갱신. Function은 공정 자식으로 잇지 않음. 저장은 -84 |
-| [-77](https://ssafy.atlassian.net/browse/S15P31B107-77) | 중단·오류·알람을 사건 후보로 묶고 수치 근거 계산 | 로컬 구현·검증, dev 미병합. `analysis/incidents.py` `build_incidents(segments, hierarchy, rules_version, alarm_observed)`: 공정/Function 중단(call로 확인된 Function은 공정 사건에 합침)·같은 실행+같은 문장 ERROR·같은 PM/ID ACT~CLR 알람·End 미기록/orphan/duplicate/부모 SUCCESS 아래 Subfunction End 없음/PROC 뒤 POST 없음, 역할별 근거와 D05 metrics 항목. 규칙·예시는 [사건 API](INCIDENTS_API.md#후보-생성-규칙과-metrics). 저장은 -84, 정상 편차(duration·parameter)는 -80 |
-| [-80](https://ssafy.atlassian.net/browse/S15P31B107-80) | 정상 기준 항목 대응·통계·수행 편차 후보 계산 | -22/-72 선행. -81/-84/-85 입력 |
+| [-77](https://ssafy.atlassian.net/browse/S15P31B107-77) | 중단·오류·알람을 사건 후보로 묶고 수치 근거 계산 | MR !145 dev c61f34b 병합. `analysis/incidents.py` `build_incidents(segments, hierarchy, rules_version, alarm_observed)`: 공정/Function 중단(call로 확인된 Function은 공정 사건에 합침)·같은 실행+같은 문장 ERROR·같은 PM/ID ACT~CLR 알람·End 미기록/orphan/duplicate/부모 SUCCESS 아래 Subfunction End 없음/PROC 뒤 POST 없음, 역할별 근거와 D05 metrics 항목. 규칙·예시는 [사건 API](INCIDENTS_API.md#후보-생성-규칙과-metrics). 저장은 -84, 정상 편차(duration·parameter)는 -80 |
+| [-80](https://ssafy.atlassian.net/browse/S15P31B107-80) | 정상 기준 항목 대응·통계·수행 편차 후보 계산 | 로컬 구현·검증, dev 미병합. `analysis/baseline.py`: `observe`(공정·Step 수행 시간, 같은 Step 재등장 occurrence), `sample_reasons`/`scope_mismatch`(SUCCESS·PM/recipe confirmed/process_type/profile), `build_items`(Decimal 평균·모집단 σ·min_max/mean_3sigma/percent/manual, 항목별 표본 제외 이유·경고), `compare`(편차 %·σ·범위 이탈·후보). 파라미터 항목은 Step↔Function 관계 확인 뒤(D06 -80 구체화). -81 API·-82 히트맵·-84 후보 저장에서 연결 |
 | [-82](https://ssafy.atlassian.net/browse/S15P31B107-82) | 정상 기준 편차·σ 히트맵 비교 API | P1. -81 선행 |
 | [-83](https://ssafy.atlassian.net/browse/S15P31B107-83) | 같은 레시피 공정군 Step 평균 수행 시간 비교 API | P1. -80/-73 선행 |
 
@@ -92,7 +92,7 @@ HTTP 계약은 dev에서 **33/40개**, 이 브랜치의 -90 appendFeedback을 �
 ## 다음 진행 순서
 
 1. **-22의 dev 병합을 확인했으며 BE 2는 확정 기준으로 착수한다.** 개별 팀원 승인·제품 엔진 완료와 구분한다. J-06 자동화 설정은 변경하지 않는다.
-2. 강현지는 **-72 MR !126 dev 병합·Jira 완료**를 확인했고 **-77을 로컬 구현·검증**했다(dev 미병합). 다음은 **-80**이다. P1 -82/-83은 해당 P0 계산·API 뒤에 진행한다.
+2. 강현지는 **-72 MR !126 dev 병합·Jira 완료**를 확인했고 **-77 MR !145 dev 병합**, **-80을 로컬 구현·검증**했다(dev 미병합). P1 -82/-83은 해당 P0 계산·API 뒤에 진행한다.
 3. 이어진은 **-86 dev 병합·Jira 완료를 확인했고 -90 사용자 판단 API를 로컬 구현·검증**했다. -90은 아직 dev 미병합이며 FE 입력 UI 연결·실제 분석/AI 품질 검증은 후속이다. -81은 -80 출력, -84는 -77/-80을 기다린다. 준비되면 -81, -84, -89 통합/목표 PC 검증 순서로 진행한다. 실제 AI 모델/tokenizer/reviewer 연결·품질 평가는 계속 별도다.
 4. 양쪽 결과를 -84에 연결하고 이력/AI·Windows 통합/목표 PC 검증을 마친다. 실제 AI 제공자 제공 시 -70도 실호출 검증을 보완한다.
 
