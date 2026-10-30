@@ -100,9 +100,9 @@ Merge Request를 올리기 전에 확인합니다.
 - [ ] 관련 문서와 데이터 계약을 갱신했는가
 - [ ] Source가 `feat/*`, Target이 `dev`인가
 - [ ] `Delete source branch` 옵션을 활성화했는가
-- [ ] 리뷰 받을 준비가 끝났는가 (Draft MR은 쓰지 않음 — 작업 중 CI는 브랜치 push로 확인)
+- [ ] 리뷰 받을 준비가 끝났는가 (Draft MR은 쓰지 않음 — CI는 MR을 열면 돎)
 
-**Merge Request는 리뷰 받을 준비가 끝났을 때 엽니다.** 작업 중에는 `feat/*` 브랜치에 push만 해도 CI가 돌므로([CI 파이프라인](CI_PIPELINE.md)) Draft MR은 쓰지 않습니다. 리뷰 반영 후 Merge Request로 `dev`에 병합합니다.
+**Merge Request는 리뷰 받을 준비가 끝났을 때 엽니다.** CI는 MR을 열어야 돕니다. `feat/*` 브랜치에 push만 해서는 돌지 않으므로 MR 전에는 로컬에서 테스트합니다([CI 파이프라인](CI_PIPELINE.md)). Draft MR은 쓰지 않습니다. 리뷰 반영 후 Merge Request로 `dev`에 병합합니다.
 
 ## 병합 후 기능 브랜치 삭제
 

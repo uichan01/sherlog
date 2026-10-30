@@ -22,4 +22,4 @@
 - [ ] 관련 문서와 데이터 계약을 갱신했는가
 - [ ] Source가 `feat/*`, Target이 `dev`인가
 - [ ] `Delete source branch` 옵션을 활성화했는가
-- [ ] 리뷰 받을 준비가 끝났는가 (Draft MR은 쓰지 않음 — 작업 중 CI는 브랜치 push로 확인)
+- [ ] 리뷰 받을 준비가 끝났는가 (Draft MR은 쓰지 않음 — CI는 MR을 열면 돎)
