@@ -56,6 +56,8 @@ backend:
         - backend/**/*
         - docs/api/**/*                 # 계약 검사 테스트
         - docs/architecture/**/*        # test_sqlite_schema가 테이블 정의 문서와 대조
+        - docs/requirements/DOMAIN_REVIEW_CASES.json   # test_pairing · test_ordering 정답 예제
+        - scripts/domain_review_reference.py           # test_incidents metrics 검사
         - log_generator/**/*
         - dummy_logs/**/*
   variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip" }

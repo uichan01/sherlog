@@ -6,9 +6,8 @@
   공정 오류 줄이 함수를 이름으로 적고 그 Step 안에 그 Run이 하나뿐이면 call 링크만 남긴다.
 - Step은 End가 없다. 다음 Step·Step 뒤의 공정 노트(더미 `Run Post Process`)·공정 End가 경계(boundary_only)다.
 - sequence 줄은 원본 줄과 (pm, ts, message)가 1:1일 때 duplicate 링크로만 쓰고 실행을 따로 만들지 않는다.
-- 웨이퍼 실행(wafer_run_id)은 PROC 실행 회차마다 하나다. POST는 LOT·웨이퍼가 없어(4차 멘토링) 값으로는 못 묶고,
-  같은 PM에서 PROC 뒤·다음 PROC 전에 시작한 POST가 하나뿐일 때만 그 PROC에 붙인다(D03 ②, DATA 4.4 -156).
-  붙지 못한 POST는 비워 두며 별개 공정으로 보인다(미연결 경고 아님).
+- 웨이퍼 실행(wafer_run_id)은 PROC 실행 회차마다 하나다. POST는 LOT·웨이퍼가 없는 모듈별 별개 공정이라
+  PROC와 묶지 않고 비워 둔다(4차 멘토링, DATA 4.4 10-30 결정).
 - 10분 누락 후보는 열린 실행(과 자손)에 귀속된 마지막 기록 뒤로 관측 끝까지의 공백으로 잰다(멘토 10-21).
 원문 값은 실행 행에 복사하지 않고 근거 이벤트 ID만 남긴다.
 """
@@ -249,32 +248,10 @@ def _metadata(execs, attribution, events):
 
 
 def _wafer_runs(execs, events):
-    by_pm = defaultdict(list)
     for rec in execs.values():
-        if rec["type"] == "process" and rec["start"]:
-            e = events[rec["start"]]
-            by_pm[e.pm].append((ts_micros(e.ts), e.event_id, e.process_type, rec))
-    for runs in by_pm.values():
-        for _, _, kind, rec in runs:
-            if kind == "PROC":
-                rec["wafer_run"] = f"wafer_run:{rec['id']}"
-                rec["metrics"]["expected_process_types"] = ["PROC"]  # 웨이퍼 상태 타일이 확인하는 구성(-73)
-        if any(t is None for t, *_ in runs):  # 순서를 증명할 수 없는 공정이 있으면 그 PM의 POST는 붙이지 않는다
-            continue
-        runs.sort(key=lambda r: (r[0], r[1]))
-        for k, (_, _, kind, rec) in enumerate(runs):
-            if kind != "PROC":
-                continue
-            posts = []
-            for _, _, other, nxt in runs[k + 1:]:
-                if other == "PROC":
-                    break
-                posts.append(nxt)
-            if len(posts) == 1 and all(p["status"] != "range_cut" for p in (rec, posts[0])):
-                posts[0]["wafer_run"] = rec["wafer_run"]
-                for r in (rec, posts[0]):
-                    r["metrics"]["expected_process_types"] = ["PROC", "POST"]
-                    r["metrics"]["wafer_run_basis"] = "process_order"
+        if rec["type"] == "process" and rec["start"] and events[rec["start"]].process_type == "PROC":
+            rec["wafer_run"] = f"wafer_run:{rec['id']}"
+            rec["metrics"]["expected_process_types"] = ["PROC"]  # 웨이퍼 상태 타일이 확인하는 구성(-73)
 
 
 def _rows(execs, events):
