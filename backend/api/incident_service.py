@@ -85,36 +85,39 @@ class IncidentService:
 
     def detail(self, job_id, incident_id):
         with self.budget.snapshot() as unit:
-            job_row(unit, job_id)
-            row = unit.fetchone('SELECT execution_id,length(metrics_json)+length(feedback_json) AS size FROM incident WHERE job_id=? AND incident_id=?', (job_id, incident_id))
-            if row is None:
-                raise ApiError(404, 'RESOURCE_NOT_FOUND', '사건을 찾을 수 없습니다.')
-            if row['size'] > self.budget.max_response_bytes:
-                budget_exceeded()
-            # Same projection/selection rules as the list, scoped to this job.
-            summary = next((r for r in self._summaries(unit, job_id, incident_id) if r.incident_id == incident_id), None)
-            evidence_size = unit.scalar('''SELECT coalesce(sum(length(e.message)+length(e.args_json)+length(e.params_json)+length(e.attrs_json)),0)
-                FROM incident_evidence v JOIN parsed_event e ON e.job_id=v.job_id AND e.event_id=v.event_id
-                WHERE v.job_id=? AND v.incident_id=?''', (job_id, incident_id))
-            if evidence_size > self.budget.max_response_bytes:
-                budget_exceeded()
-            evidence = unit.fetchall('''SELECT e.*,f.source_root,f.source_file,f.log_type,j.profile_version,v.role
-                FROM incident_evidence v JOIN parsed_event e ON e.job_id=v.job_id AND e.event_id=v.event_id
-                JOIN log_file f ON f.job_id=e.job_id AND f.file_id=e.file_id
-                JOIN analysis_job j ON j.job_id=e.job_id
-                WHERE v.job_id=? AND v.incident_id=? ORDER BY e.event_id,v.role LIMIT ?''',
-                (job_id, incident_id, self.max_evidence + 1))
-            if len(evidence) > self.max_evidence:
-                budget_exceeded()
-            if not evidence or summary is None:
-                invalid_incident()
-            stored = unit.fetchone('SELECT metrics_json,feedback_json FROM incident WHERE job_id=? AND incident_id=?', (job_id, incident_id))
-            latest = unit.scalar('SELECT a.analysis_id FROM ai_analysis a WHERE a.job_id=? AND a.incident_id=? ORDER BY ' + REQUEST_ORDER + ' LIMIT 1', (job_id, incident_id))
-            try:
-                result = IncidentDetail(incident=Incident(**summary.model_dump(), metrics=json.loads(stored['metrics_json']), feedback=json.loads(stored['feedback_json'])),
-                    evidence=[dict(role=r['role'], record=EventRecord(job_id=job_id, file_id=r['file_id'], execution_id=r['execution_id'], event=restore_event(r))) for r in evidence],
-                    latest_analysis_id=latest)
-            except (ValidationError, ValueError, TypeError, KeyError):
-                invalid_incident()
-            self.budget.bounded(result)
-            return result
+            return self.detail_unit(unit, job_id, incident_id)
+
+    def detail_unit(self, unit, job_id, incident_id):
+        job_row(unit, job_id)
+        row = unit.fetchone('SELECT execution_id,length(metrics_json)+length(feedback_json) AS size FROM incident WHERE job_id=? AND incident_id=?', (job_id, incident_id))
+        if row is None:
+            raise ApiError(404, 'RESOURCE_NOT_FOUND', '사건을 찾을 수 없습니다.')
+        if row['size'] > self.budget.max_response_bytes:
+            budget_exceeded()
+        # Same projection/selection rules as the list, scoped to this job.
+        summary = next((r for r in self._summaries(unit, job_id, incident_id) if r.incident_id == incident_id), None)
+        evidence_size = unit.scalar('''SELECT coalesce(sum(length(e.message)+length(e.args_json)+length(e.params_json)+length(e.attrs_json)),0)
+            FROM incident_evidence v JOIN parsed_event e ON e.job_id=v.job_id AND e.event_id=v.event_id
+            WHERE v.job_id=? AND v.incident_id=?''', (job_id, incident_id))
+        if evidence_size > self.budget.max_response_bytes:
+            budget_exceeded()
+        evidence = unit.fetchall('''SELECT e.*,f.source_root,f.source_file,f.log_type,j.profile_version,v.role
+            FROM incident_evidence v JOIN parsed_event e ON e.job_id=v.job_id AND e.event_id=v.event_id
+            JOIN log_file f ON f.job_id=e.job_id AND f.file_id=e.file_id
+            JOIN analysis_job j ON j.job_id=e.job_id
+            WHERE v.job_id=? AND v.incident_id=? ORDER BY e.event_id,v.role LIMIT ?''',
+            (job_id, incident_id, self.max_evidence + 1))
+        if len(evidence) > self.max_evidence:
+            budget_exceeded()
+        if not evidence or summary is None:
+            invalid_incident()
+        stored = unit.fetchone('SELECT metrics_json,feedback_json FROM incident WHERE job_id=? AND incident_id=?', (job_id, incident_id))
+        latest = unit.scalar('SELECT a.analysis_id FROM ai_analysis a WHERE a.job_id=? AND a.incident_id=? ORDER BY ' + REQUEST_ORDER + ' LIMIT 1', (job_id, incident_id))
+        try:
+            result = IncidentDetail(incident=Incident(**summary.model_dump(), metrics=json.loads(stored['metrics_json']), feedback=json.loads(stored['feedback_json'])),
+                evidence=[dict(role=r['role'], record=EventRecord(job_id=job_id, file_id=r['file_id'], execution_id=r['execution_id'], event=restore_event(r))) for r in evidence],
+                latest_analysis_id=latest)
+        except (ValidationError, ValueError, TypeError, KeyError):
+            invalid_incident()
+        self.budget.bounded(result)
+        return result

@@ -465,9 +465,9 @@ AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최
 
 `POST /api/jobs/{job_id}/incidents/{incident_id}/feedback`
 
-구현: planned · 단계: P1 · 담당: BE 1 · 화면: SC-07 · 요구사항: FR-13
+구현: implemented · 단계: P1 · 담당: BE 1 · 화면: SC-07 · 요구사항: FR-13
 
-feedback_json에 서버 작성시각과 함께 append. note는 내용 필수. classification_override는 검증 완료 analysis_id와 classification 필수. AI 원본과 후보·과거 이력은 수정하지 않음.
+종료된 completed/failed/cancelled 작업의 feedback_json에 서버 UTC 시각으로 append. AI 원본·코드 근거는 보존. 연속 동일 정규화 요청은 기존 기록/Location 반환. 분류 수정은 같은 사건의 검증 완료 selection 계열 AI 참조가 필수이며 before/after는 서버가 계산한다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -476,7 +476,7 @@ feedback_json에 서버 작성시각과 함께 append. note는 내용 필수. cl
 
 요청 JSON: `FeedbackRequest` (아래 DTO 필드표 참조).
 
-성공: `201` Feedback. 오류: `401`, `403`, `422`, `500`, `409`, `404`.
+성공: `201` Feedback. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
 
 ## `listAnalyses` — AI 요청 이력
 
@@ -1194,7 +1194,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
 | `action` | string | 예 |  값: confirmed, irrelevant, note, classification_override |
-| `note` | string | 아니오 | note이면 필수·비어 있으면 거부. |
+| `note` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `analysis_id` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `classification` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 

@@ -25,6 +25,8 @@ npm run dev
 
 ## 타입과 FE 호출 계약
 
+2026-10-30 S15P31B107-90에서 `appendFeedback`을 추가해 고정 bridge를 **34개 연산**으로 확장했다. [사용자 판단 API](FEEDBACK_API.md)의 요청/응답·연속 동일 요청 정책을 따르며 201은 Feedback을 반환한다. 기존 사용자 판단 읽기 화면을 입력 UI로 전환하는 작업은 후속이다. 아래 33개·20개 수치는 각 구현 시점의 기록이다.
+
 2026-10-30 S15P31B107-86에서 `listJobs`·`deleteJob`을 포함해 고정 bridge를 **33개 연산**으로 확장했다. [이력·보존 API](HISTORY_API.md)의 필터·조회 예산·참조 보호를 따르며 삭제 성공 204는 빈 HTTP 본문을 `data:null`로 전달한다. 선언되지 않은 204와 잘못된 JSON 응답은 BACKEND_PROTOCOL_ERROR다. 아래 20개 수치는 최초 -87 구현 시점이며 현재 범위는 생성 타입의 operationIds를 따른다. 홈 화면의 실제 이력 전환은 후속이다.
 
 `npm run api:generate`는 [공유 API 계약](api/API_CONTRACT.json)에서 DTO와 구현된 20개 operationId의 입력·출력 타입을 `frontend/src/shared/api-types.ts`로 생성한다. `npm run api:check`와 typecheck/build는 생성물의 드리프트를 검사한다. 아직 planned인 API는 preload에 노출하지 않는다.

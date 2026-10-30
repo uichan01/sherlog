@@ -129,7 +129,7 @@ def check_runtime_routes(doc):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime execution schema drift: ' + name
     for name in ('AnalysisCreate','Analysis','AnalysisSummary','AnalysisSummaryPage','AnalysisResponse','AnalysisUsage','Citation','EvidenceRef','CitedText','StatisticRef','EventNumber','IncidentNumber','ExecutionNumber','BaselineNumber','ExecutionState'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime analysis schema drift: '+name
-    for name in ('IncidentSummary','Incident','IncidentSummaryPage','IncidentDetail','Evidence','Feedback'):
+    for name in ('IncidentSummary','Incident','IncidentSummaryPage','IncidentDetail','Evidence','Feedback','FeedbackRequest'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime incident schema drift: '+name
     for name in ('Timeline','TimelineBin','TimelineOverview'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime timeline schema drift: '+name
@@ -163,6 +163,14 @@ def check_runtime_routes(doc):
                 query = next(p for p in actual['parameters'] if p['name']==name)['schema']
                 declared_query = next(p for p in expected['parameters'] if p['name']==name)['schema']
                 assert constraints(query)==constraints(declared_query), 'Runtime evidence context drift'
+    path='/jobs/{job_id}/incidents/{incident_id}/feedback'
+    feedback_actual=runtime['paths']['/api'+path]['post']
+    feedback_expected=doc['paths'][path]['post']
+    assert set(feedback_actual['responses'])==set(feedback_expected['responses']), 'Runtime feedback status drift'
+    assert constraints(feedback_actual['responses']['201']['headers'])==constraints(feedback_expected['responses']['201']['headers'])
+    assert feedback_actual['responses']['201']['content']['application/json']['schema']==feedback_expected['responses']['201']['content']['application/json']['schema']
+    assert feedback_actual['requestBody']['content']['application/json']['schema']==feedback_expected['requestBody']['content']['application/json']['schema']
+    assert {p['name'] for p in feedback_actual['parameters']}=={p['name'] for p in feedback_expected['parameters']}
     for path,method,code in (('/jobs','post','202'),('/jobs/{job_id}','get','200'),('/jobs/{job_id}/cancel','post','202'),('/jobs/{job_id}/files','get','200')):
         actual=runtime['paths']['/api'+path][method]['responses'][code]
         expected=doc['paths'][path][method]['responses'][code]

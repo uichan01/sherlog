@@ -23,7 +23,7 @@
 
 요청 전·설명 전용 성공·실패·취소·진행 중·검증 누락/실패는 새 최종 분류가 아니다. 최신 실패가 과거 검증 성공을 가리지 않는다. 상세의 `latest_analysis_id`는 목적·상태와 관계없이 가장 최근 요청이므로 분류 출처와 다를 수 있다. 제공 모델의 응답 스키마·실제 인용·수치·의미 검증은 -79/-85가 저장 전에 수행할 책임이다. 이번 읽기 API는 저장된 검증 보고서를 조회하며 모델 호출이나 문장 의미 검증을 수행하지 않는다.
 
-feedback은 저장된 순서대로 읽기만 한다. 사용자 classification_override를 AI 원본 classification에 덮어쓰지 않는다. 새 판단 append와 유효한 대상 analysis_id·수정 전후 검증은 -90 범위다. 저장된 feedback이 DTO를 위반하면 상세는 500이고 목록은 그 이력을 읽지 않는다.
+조회 API는 feedback을 저장된 순서대로 읽으며 사용자 classification_override를 AI 원본 classification에 덮어쓰지 않는다. -90의 [사용자 판단 API](FEEDBACK_API.md)는 terminal 결과의 append·유효한 AI 참조·서버 시각/수정 전후 값·동시 요청·연속 동일 요청의 재시도를 처리한다. 저장된 feedback이 DTO를 위반하면 상세는 500이고 목록은 그 이력을 읽지 않는다. 상세는 매번 DB에서 현재 판단을 읽으며 feedback만 바뀌면 AI 요약 목록 cursor와 코드 캐시는 유지한다.
 
 ## 일관성·조회 예산
 

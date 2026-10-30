@@ -111,6 +111,15 @@ test('real Python: settings/ETag, catalog, approved profile, job cancellation an
       const source=(await invoke('getSource',input)).data
       assert.equal(source.state,'unchanged')
       assert.equal(source.lines[0].text,'ts=2026-10-06 18:00:00|OK A')
+      const judgment={path:{job_id:first.job_id,incident_id:'synthetic-incident'},body:{action:'note',note:'사용자 검토 완료'}}
+      const savedJudgment=await invoke('appendFeedback',judgment)
+      assert.equal(savedJudgment.status,201)
+      assert.equal(savedJudgment.data.note,'사용자 검토 완료')
+      assert.equal(savedJudgment.data.before,null)
+      assert.deepEqual((await invoke('appendFeedback',judgment)).data,savedJudgment.data)
+      const judgedIncident=(await invoke('getIncident',{path:judgment.path})).data.incident
+      assert.deepEqual(judgedIncident.feedback,[savedJudgment.data])
+      assert.equal(judgedIncident.classification,'core_error')
     }
     const interrupted=(await invoke('createJob',{body})).data
     const owned=controller.run.child
