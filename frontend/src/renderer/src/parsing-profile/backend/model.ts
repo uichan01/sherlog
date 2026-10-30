@@ -59,7 +59,7 @@ export class BackendProfileModel {
     try {const response=editing?await this.api.replaceProfileDraft({query:{profile_version:id},if_match:this.state.etag,body:{profile:structuredClone(profile)}}):await this.api.createProfile({body:{profile:structuredClone(profile)}})
       const saved=tagged(response);if(serial!==this.mutationSerial)return false
       if(saved.value.profile.status!=='draft'||saved.value.profile.name!==profile.name||saved.value.profile.version!==profile.version||saved.value.profile.source!==profile.source||saved.value.validation!==null||(editing&&saved.value.profile_version!==id))throw Error('저장 응답의 프로파일 ID가 달라요.')
-      this.detailSerial++;this.patch({record:structuredClone(saved.value),selectedId:saved.value.profile_version,etag:saved.etag,working:false,conflict:false,notice:'수동 초안을 실제 저장했어요. 변경한 규칙은 다시 검증해야 해요.'});await this.load();return true
+      this.detailSerial++;this.patch({record:structuredClone(saved.value),selectedId:saved.value.profile_version,etag:saved.etag,working:false,conflict:false,notice:profile.source==='llm'?'AI 후보 규칙을 실제 저장했어요. 변경한 규칙은 다시 검증해야 해요.':'수동 초안을 실제 저장했어요. 변경한 규칙은 다시 검증해야 해요.'});await this.load();return true
     }catch(error){if(serial===this.mutationSerial)this.fail(error);return false}
   }
   async validate(){

@@ -1,3 +1,4 @@
+import { AnalysisFooter } from '../components/AnalysisWizard'
 import { useState, useSyncExternalStore, useEffect } from 'react'
 import { InfoIcon, PencilIcon } from 'lucide-react'
 import { AnalysisSteps } from '../components/AnalysisSteps'
@@ -13,10 +14,11 @@ import type { SettingsSnapshot } from '../analysis-settings/types.ts'
 import { ConfirmationModel, selectionProblem } from './model.ts'
 import './style.css'
 
-export function ConfirmationScreen({ selection, adapter, onEdit, onStart, settingsSnapshot }: { selection: ComparisonSelection; adapter: ConfirmationAdapter; onEdit: (step: 1 | 2 | 3) => void; onStart?: (receipt: AnalysisPreviewReceipt) => void; settingsSnapshot?: SettingsSnapshot }) {
+export function ConfirmationScreen({ selection, adapter, onEdit, onStart, settingsSnapshot, onSubmitting }: { selection: ComparisonSelection; adapter: ConfirmationAdapter; onEdit: (step: 1 | 2 | 3) => void; onStart?: (receipt: AnalysisPreviewReceipt) => void; settingsSnapshot?: SettingsSnapshot; onSubmitting?: (busy: boolean) => void }) {
   const [model] = useState(() => new ConfirmationModel(adapter, selection))
   const state = useSyncExternalStore(model.subscribe, model.snapshot)
   useEffect(() => model.dispose, [model])
+  useEffect(() => { onSubmitting?.(state.submitting); return () => onSubmitting?.(false) }, [onSubmitting, state.submitting])
   const { reading, choices } = selection, { logs, profile, alarm, preview } = reading
   const moduleName = logs.moduleId.replace(/^module/, 'Module')
   const notCompared = choices.filter(choice => choice.baseline === null)
@@ -50,6 +52,6 @@ export function ConfirmationScreen({ selection, adapter, onEdit, onStart, settin
     {invalid && <Alert variant="destructive"><AlertTitle>설정 확인 필요</AlertTitle><AlertDescription>{invalid}</AlertDescription></Alert>}
     {state.error && <Alert variant="destructive"><AlertTitle>목업 요청 준비 실패</AlertTitle><AlertDescription>{state.error}<Button variant="secondary" onClick={() => void start()}>목업 요청 다시 확인</Button></AlertDescription></Alert>}
     {state.receipt && <Card role="region" aria-label="목업 분석 요청 확인" className="confirmation-panel confirmation-receipt"><h2 className="title-3">목업 요청 예시를 준비했어요</h2><p>{formatDate(state.receipt.request.selection.reading.logs.date)} · {moduleName} · {state.receipt.request.selection.reading.profile.name} v{state.receipt.request.selection.reading.profile.version}</p><p>{state.receipt.request.selection.explicitErrorsOnly ? '모든 범위 비교 안 함' : `${compared}개 범위 정상 기준 비교`} · {state.receipt.request.rememberDefaults ? '기본 기억 옵션 포함' : '기본 기억 옵션 미포함'} · AI 요청 안 함</p><p className="caption">실제 분석 작업은 만들지 않았어요. 8번 진행 화면·진행률·취소는 다음 작업에서 연결해요.</p><Button variant="outline" onClick={() => model.resetReceipt()}>요청 예시 다시 준비하기</Button></Card>}
-    <footer className="selection-footer profile-footer confirmation-footer"><span className="confirmation-footer-rule" aria-hidden="true" /><Button variant="secondary" size="lg" disabled={state.submitting} onClick={() => edit(3)}>이전 · 비교 기준</Button><p id="confirmation-start-reason" className="caption" role="status">{blocked || '실제 분석 실행 없이 목업 진행 화면을 열어요.'}</p><Button size="lg" disabled={Boolean(blocked)} aria-describedby="confirmation-start-reason" onClick={() => void start()}>{state.submitting ? '목업 요청 준비 중…' : '분석 시작 · 목업'}</Button></footer>
+    <AnalysisFooter className="selection-footer profile-footer confirmation-footer"><span className="confirmation-footer-rule" aria-hidden="true" /><Button variant="secondary" size="lg" disabled={state.submitting} onClick={() => edit(3)}>이전 · 비교 기준</Button><p id="confirmation-start-reason" className="caption" role="status">{blocked || '실제 분석 실행 없이 목업 진행 화면을 열어요.'}</p><Button size="lg" disabled={Boolean(blocked)} aria-describedby="confirmation-start-reason" onClick={() => void start()}>{state.submitting ? '목업 요청 준비 중…' : '분석 시작 · 목업'}</Button></AnalysisFooter>
   </main>
 }

@@ -118,6 +118,27 @@ export class SettingsModel {
   }
   edit<K extends Exclude<keyof SettingsData,'modules'>>(key: K, value: SettingsData[K]) { if (!this.busy()) this.patch({ draft:{...this.state.draft,[key]:value}, notice:'',error:'' }) }
   addModule(values: Omit<SettingsModule,'id'> = {name:'',pathTemplate:''}) { if (!this.busy() && this.state.draft.modules.length < 50) this.patch({draft:{...this.state.draft,modules:[...this.state.draft.modules,{id:`custom-${crypto.randomUUID()}`,...values}]},notice:''}) }
+  async registerModule(values: Omit<SettingsModule,'id'>): Promise<boolean> {
+    if (this.busy() || this.dirty() || this.state.conflict) return false
+    const data = structuredClone(this.state.saved.data)
+    data.modules.push({ id: `custom-${crypto.randomUUID()}`, ...values })
+    const issues = this.problems(data)
+    if (issues.length) { this.patch({ error: issues[0] }); return false }
+    const revision = this.state.saved.revision, generation = this.generation
+    const signal = (this.saveAbort = new AbortController()).signal
+    this.patch({ saving: true, error: '', notice: '' })
+    try {
+      const result = await this.adapter.save(data, revision, signal)
+      if (generation !== this.generation) return false
+      if (result.source !== this.source || result.version !== 1 || result.revision !== revision + 1 || this.problems(result.data).length || !result.data.modules.some(row => row.name === values.name && row.pathTemplate === values.pathTemplate && row.sourceType === values.sourceType && row.maskingScope === values.maskingScope)) throw Error('모듈 등록 응답을 확인하지 못했어요. 최신 목록을 다시 조회해 주세요.')
+      this.clearDates()
+      this.patch({ saved: structuredClone(result), draft: structuredClone(result.data), saving: false, notice: '모듈을 등록했어요.' })
+      return true
+    } catch (error) {
+      if (generation === this.generation) this.patch({ saving: false, conflict: Boolean(error && typeof error === 'object' && 'conflict' in error && error.conflict), error: error instanceof Error ? error.message : '모듈을 등록하지 못했어요. 입력을 확인하고 다시 시도해 주세요.' })
+      return false
+    }
+  }
   removeModule(id: string) {
     if (this.busy() || this.state.draft.modules.length <= 1) return
     this.invalidate(id)

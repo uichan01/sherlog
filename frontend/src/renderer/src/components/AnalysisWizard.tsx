@@ -1,0 +1,70 @@
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Button } from './ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
+import './analysis-wizard.css'
+
+const FooterTarget = createContext<HTMLElement | null>(null)
+const ActivePage = createContext(true)
+export function WizardPage({ active, children, page }: { active: boolean; children: ReactNode; page: string }) {
+  return <ActivePage.Provider value={active}><div data-analysis-page={page} hidden={!active}>{children}</div></ActivePage.Provider>
+}
+export function AnalysisFooter(props: ComponentProps<'footer'>) {
+  const target = useContext(FooterTarget), active = useContext(ActivePage)
+  if (!active) return null
+  return target ? createPortal(<footer {...props} />, target) : <footer {...props} />
+}
+const labels = ['로그 선택', '읽는 방법', '비교 기준', '확인 · 분석 시작']
+const focusable = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex="0"]'
+// Nested shadcn dialogs/popovers own their own focus scope and Escape handling.
+function nestedLayer() {
+  return [...document.querySelectorAll<HTMLElement>('[data-slot="dialog-content"], [role="listbox"], [data-radix-popper-content-wrapper]')].some(node => node.getClientRects().length > 0)
+}
+export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDiscard, blocked, children, theme, onTheme, closeRequest, pageKey }: {
+  open: boolean; current: number; canVisit: boolean[]; onVisit: (step: 1 | 2 | 3 | 4) => void
+  onStore: () => void; onDiscard: () => void; blocked: boolean; children: ReactNode
+  theme: 'light' | 'dark'; onTheme: () => void; closeRequest: number; pageKey: string
+}) {
+  const panel = useRef<HTMLElement>(null), title = useRef<HTMLHeadingElement>(null)
+  const wasOpen = useRef(false)
+  const [footer, setFooter] = useState<HTMLDivElement | null>(null), [closing, setClosing] = useState(false)
+  const close = useRef(() => {})
+  close.current = () => { if (!blocked) setClosing(true) }
+  useEffect(() => { if (closeRequest > 0 && open) close.current() }, [closeRequest])
+  useEffect(() => {
+    if (!open) return
+    const previous = document.activeElement as HTMLElement | null, overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    title.current?.focus()
+    function key(event: KeyboardEvent) {
+      if (event.defaultPrevented || nestedLayer()) return
+      if (event.key === 'Escape') { event.preventDefault(); close.current(); return }
+      if (event.key !== 'Tab') return
+      const items = [...(panel.current?.querySelectorAll<HTMLElement>(focusable) || [])].filter(node => node.getClientRects().length > 0)
+      const first = items[0], last = items.at(-1)
+      if (!items.includes(document.activeElement as HTMLElement) || (event.shiftKey && document.activeElement === first)) { event.preventDefault(); (event.shiftKey ? last : first)?.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
+    }
+    document.addEventListener('keydown', key)
+    return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', key); if (previous?.isConnected && !previous.closest('[inert]')) previous.focus() }
+  }, [open])
+  useEffect(() => {
+    if (open) {
+      panel.current?.querySelector('.wizard-body')?.scrollTo(0, 0)
+      const heading = wasOpen.current ? panel.current?.querySelector<HTMLElement>('.wizard-body [data-analysis-page]:not([hidden]) h1') : title.current
+      heading?.focus()
+    }
+    wasOpen.current = open
+  }, [open, pageKey])
+  return <FooterTarget.Provider value={footer}>
+    <div className="wizard-scrim" hidden={!open} onClick={event => { if (event.target === event.currentTarget) close.current() }}>
+      <section className="analysis-wizard" ref={panel} role="dialog" aria-modal="true" aria-labelledby="wizard-title" aria-describedby="wizard-description">
+        <header className="wizard-header"><div><h2 id="wizard-title" ref={title} tabIndex={-1}>새 분석</h2><p id="wizard-description" className="caption">선택을 유지하며 단계를 오갈 수 있어요. 닫아도 앱을 종료하기 전까지 이어서 작성할 수 있어요.</p></div><Button variant="ghost" onClick={onTheme} aria-label={theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'}>{theme === 'light' ? '다크 테마' : '라이트 테마'}</Button><Button variant="outline" disabled={blocked} onClick={() => close.current()}>분석 창 닫기</Button></header>
+        <nav className="wizard-steps" aria-label="새 분석 진행 단계">{labels.map((label, index) => <Button key={label} variant={current === index + 1 ? 'secondary' : 'ghost'} aria-current={current === index + 1 ? 'step' : undefined} disabled={blocked || !canVisit[index]} onClick={() => onVisit(index + 1 as 1 | 2 | 3 | 4)}><span>{index + 1}</span>{label}</Button>)}</nav>
+        {blocked && <p className="wizard-busy caption" role="status">요청 결과를 확인하는 동안 선택 변경과 닫기를 막아요. 응답을 확인하지 못했다면 반환된 작업 ID로 상태를 확인해 주세요.</p>}
+        <div className="wizard-body">{children}</div><div className="wizard-actions" ref={setFooter} />
+      </section>
+    </div>
+    <Dialog open={open && closing} onOpenChange={setClosing}><DialogContent><DialogHeader><DialogTitle>분석 작성을 잠시 멈출까요?</DialogTitle><DialogDescription>임시 보관은 현재 앱 실행 중에만 유지돼요. 이미 서버에 저장한 프로파일·설정은 작성 내용을 버려도 삭제되지 않아요.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => setClosing(false)}>계속 작성</Button><Button variant="outline" onClick={() => { setClosing(false); onDiscard() }}>작성 내용 버리기</Button><Button onClick={() => { setClosing(false); onStore() }}>임시 보관하고 닫기</Button></DialogFooter></DialogContent></Dialog>
+  </FooterTarget.Provider>
+}

@@ -7,12 +7,13 @@ export interface SelectionState {
   selectedPath: string; pathSource: PathSource
   registering: boolean; calendarLoading: boolean; summaryLoading: boolean
   registrationError: string; calendarError: string; summaryError: string
+  dateNotice: string
 }
 export class SelectionModel {
   private state: SelectionState = {
     modules: [], moduleId: '', month: '2026-10', date: '', days: [], summary: null,
     selectedPath: '', pathSource: 'browser-mock', registering: false, calendarLoading: false,
-    summaryLoading: false, registrationError: '', calendarError: '', summaryError: ''
+    summaryLoading: false, registrationError: '', calendarError: '', summaryError: '', dateNotice: ''
   }
   private listeners = new Set<() => void>()
   private calendarRequest = 0
@@ -63,30 +64,34 @@ export class SelectionModel {
     const request = ++this.calendarRequest
     this.calendarAbort?.abort()
     const abort = this.calendarAbort = new AbortController()
-    this.patch({ days: [], calendarError: '', calendarLoading: true })
+    this.patch({ days: [], calendarError: '', calendarLoading: true, dateNotice: '' })
     try {
       const days = await this.adapter.getMonth(this.state.moduleId, this.state.month, abort.signal)
-      if (request === this.calendarRequest) this.patch({ days, calendarLoading: false })
+      if (request !== this.calendarRequest) return
+      const date = this.state.date
+      const available = Boolean(date && days.some(day => day.date === date && day.hasLogs))
+      this.patch({ days, calendarLoading: false, date: available ? date : '', dateNotice: date && !available ? '선택한 모듈에는 해당 날짜의 로그 폴더가 없어요. 다른 날짜를 선택해 주세요.' : '' })
+      if (available) await this.loadSummary()
     } catch (error) {
       if (request === this.calendarRequest) this.patch({ calendarError: this.source==='backend'&&error instanceof Error?error.message:'날짜 목록을 불러오지 못했어요.', calendarLoading: false })
     }
   }
   async changeMonth(delta: number) {
     this.clearSummary()
-    this.patch({ month: moveMonth(this.state.month, delta), date: '' })
+    this.patch({ month: moveMonth(this.state.month, delta), date: '', dateNotice: '' })
     if (this.state.modules.length) await this.loadMonth()
   }
   async chooseModule(moduleId: string) {
     const module = this.state.modules.find(m => m.id === moduleId)
     if (!module || module.access !== 'available' || module.id === this.state.moduleId) return
     this.clearSummary()
-    this.patch({ moduleId, date: '' })
+    this.patch({ moduleId })
     await this.loadMonth()
   }
   async chooseDate(date: string) {
     if (!this.state.days.some(day => day.date === date && day.hasLogs) || this.state.calendarLoading) return
     this.clearSummary()
-    this.patch({ date })
+    this.patch({ date, dateNotice: '' })
     await this.loadSummary()
   }
   async loadSummary(cursor?: string) {

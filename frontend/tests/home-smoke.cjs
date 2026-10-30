@@ -71,7 +71,7 @@ async function flow(page,label,register){
  await page.screenshot({path:resolve(output,`${label}-home-empty.png`),fullPage:true})
  async function start(date,module='Module1'){
   await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await register()
-  const logLayout=await page.locator('[data-analysis-page="1"] main').boundingBox();expect(logLayout.width).toBeLessThanOrEqual(homeLayout.width);const contentWidth=await page.evaluate(()=>document.body.clientWidth);expect(Math.abs(logLayout.x-(contentWidth-logLayout.width)/2)).toBeLessThan(1)
+  const logLayout=await page.locator('[data-analysis-page="1"] main').boundingBox();expect(logLayout.width).toBeLessThanOrEqual(homeLayout.width);const contentWidth=await page.evaluate(()=>innerWidth);const modalLayout=await page.locator('.analysis-wizard').boundingBox();expect(Math.abs(modalLayout.x-(contentWidth-modalLayout.width)/2)).toBeLessThan(1)
   if(module!=='Module1')await page.getByRole('radio',{name:module,exact:true}).check()
   await page.getByRole('button',{name:`${date} 로그 있음`,exact:true}).click()
   for(const name of ['다음 · 읽는 방법','다음 · 비교 기준','다음 · 확인','분석 시작 · 목업'])await page.getByRole('button',{name,exact:true}).click()
@@ -121,8 +121,8 @@ async function flow(page,label,register){
   await expect(page.locator('.progress-main').getByRole('alert')).toContainText('분석 실패 · 목업',{timeout:10000})
  await page.getByRole('button',{name:'홈에서 기다리기',exact:true}).click()
   await page.getByRole('button',{name:'2026/10/14 Module1 다시 설정',exact:true}).click()
-  await expect(page.getByRole('heading',{name:'새 분석 · 읽는 방법',exact:true})).toBeFocused()
-  await page.getByRole('button',{name:'홈',exact:true}).click()
+  await expect(page.locator('#wizard-title')).toBeFocused()
+  await page.getByRole('button',{name:'분석 창 닫기',exact:true}).click();await page.getByRole('button',{name:'작성 내용 버리기',exact:true}).click()
  await page.evaluate(()=>scrollTo(0,0))
   await history.locator('.home-table-wrap').evaluate(node=>node.scrollLeft=0)
   const assets=await page.evaluate(()=>[

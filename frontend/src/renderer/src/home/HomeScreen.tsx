@@ -1,3 +1,6 @@
+import { BackendHistory } from './BackendHistoryPanel'
+import type { BackendHistoryModel } from './backendHistory.ts'
+import type { ApiJobProgress } from '../../../shared/api-types.ts'
 import { useState, type ReactNode } from 'react'
 import { PlusIcon } from 'lucide-react'
 import { Button } from '../components/ui/button'
@@ -19,10 +22,12 @@ interface HomeScreenProps extends ResultLinks {
   currentId?: string
   canStart?: boolean
   realMode?: boolean
+  realHistory?: BackendHistoryModel | null
+  onRealOpen?: (job: ApiJobProgress, result: boolean) => Promise<void>
   realJobPanel?: ReactNode
 }
 
-export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAnomaly, onComparison, onHeatmap, actual, currentId, canStart = true, realJobPanel }: HomeScreenProps) {
+export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAnomaly, onComparison, onHeatmap, actual, currentId, canStart = true, realJobPanel, realMode = false, realHistory, onRealOpen }: HomeScreenProps) {
   const [filter, setFilter] = useState(emptyFilter)
   const [month, setMonth] = useState('2026-10')
   const [page, setPage] = useState(1)
@@ -86,7 +91,8 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
         <Button variant="outline" onClick={() => onOpen(active)}>진행 상태 보기</Button>
       </Card>}
 
-      <div className="home-columns">
+      {realMode && realHistory && onRealOpen && <BackendHistory model={realHistory} onOpen={onRealOpen}/>}
+      {!realMode && <div className="home-columns">
         <Card className="home-calendar" role="region" aria-label="분석 이력 달력">
           <div className="home-calendar-heading">
             <h2 className="title-3">{month.replace('-', '년 ')}월</h2>
@@ -159,7 +165,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
             <Button variant="ghost" disabled={pagination.page === pagination.count} onClick={() => setPage(pagination.page + 1)}>Next<span className="home-next-icon" aria-hidden="true" /></Button>
           </nav>
         </Card>
-      </div>
+      </div>}
     </main>
   </div>
 }
