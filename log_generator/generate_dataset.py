@@ -93,8 +93,9 @@ class Event:
 
 
 class RunBuilder:
-    def __init__(self, scenario: str, ordinal: int, seed: int, variation: float, noise: float):
+    def __init__(self, scenario: str, ordinal: int, seed: int, variation: float, noise: float, pm: str = "Module1"):
         self.scenario = scenario
+        self.pm = pm
         self.ordinal = ordinal
         self.seed = seed
         self.rng = random.Random(seed)
@@ -273,7 +274,7 @@ class RunBuilder:
         else:  # POST has no wafer, so no LOT·wafer·slot (mentor, 10-29). Real job ID shape unknown.
             recipe, steps = self.post_recipe, RECIPE_STEPS[self.post_recipe]
             tail, job = "", "PJ1"
-        path = f"[(@RMS@)]{job}@{dt:%y%m%d%H%M%S}/Module1/RUN/Process/Module1/Process/TEST/{recipe}.rcp{tail}"
+        path = f"[(@RMS@)]{job}@{dt:%y%m%d%H%M%S}/{self.pm}/RUN/Process/{self.pm}/Process/TEST/{recipe}.rcp{tail}"
         process_start_id = self.process(dt, f"[{name}] ===> Run PROCESS  {path} mode.", name, event_type="process_run")
         if primary:
             self.target_process_start_event_id = process_start_id
@@ -370,6 +371,7 @@ class RunBuilder:
                 if primary:
                     self.status = "ABORTED"
                 break
+            dt = max(dt, step_start + self.step_hold(recipe, step_no))  # a failed or cut step ends at once
         if process_status == "SUCCESS":
             if primary and self.scenario == "RS2":
                 return dt
@@ -381,6 +383,10 @@ class RunBuilder:
             if name == legacy.PROC_SUBMODULE:
                 dt = self.build_process(dt + timedelta(seconds=2), primary=False, name=POST_SUBMODULE)
         return dt
+
+    def step_hold(self, recipe: str, step_no: int) -> timedelta:
+        """How long a step stays open after it starts. Scenario runs keep steps back to back."""
+        return timedelta(0)
 
     def build(self):
         self.build_process(self.start, primary=True)
@@ -463,13 +469,25 @@ class RunBuilder:
                              f"[RCV][{alarm_id}][Module1]{level}[By:, RID:0002->Clear]", None, alarm_id))
         return sorted(rows, key=lambda row: row[0])
 
+    def log_lines(self) -> dict[str, list[tuple[str, str]]]:
+        """Module log lines by file ("YYYYMMDD/<submodule|sequence>_HH.log"), as (event ID, line) in time order."""
+        buckets: dict[str, list[tuple[str, str]]] = {}
+        for e in sorted(self.events, key=lambda item: item.dt):
+            day, hour = f"{e.dt:%Y%m%d}", f"{e.dt:%H}"
+            buckets.setdefault(f"{day}/{e.submodule}_{hour}.log", []).append(
+                (e.id, f"{legacy.fmt_ts(e.dt)}[{self.pm}] {e.loc} {e.message}"))
+            if e.submodule in PROCESS_SUBMODULES or "===> Run " in e.message or "===> End " in e.message:
+                buckets.setdefault(f"{day}/sequence_{hour}.log", []).append(
+                    (e.id, f"{legacy.fmt_ts(e.dt)}[{self.pm}] {e.message}"))
+        return buckets
+
     def label(self, e: Event, source_file: str, line_no: int, log_type: str) -> dict:
         """Answer record for one line in logs/, written by what the generator put there."""
         label = e.label
         event_type, status = label["event_type"], label.get("status")
         return {
-            "source_root": "Module1", "source_file": source_file, "line_no": line_no, "generator_event_id": e.id,
-            "log_type": log_type, "ts": e.dt.isoformat(timespec="milliseconds"), "pm": "Module1",
+            "source_root": self.pm, "source_file": source_file, "line_no": line_no, "generator_event_id": e.id,
+            "log_type": log_type, "ts": e.dt.isoformat(timespec="milliseconds"), "pm": self.pm,
             "event_type": event_type,
             "level": label.get("level") or ("ERROR" if status == "ABORTED" else LEVELS.get(event_type, "INFO")),
             "process_type": ("PROC" if e.submodule == legacy.PROC_SUBMODULE else "POST") if event_type in PROCESS_EVENTS else None,
@@ -490,20 +508,9 @@ class RunBuilder:
         logs.mkdir(parents=True, exist_ok=True)
         alarm.mkdir()
         mapping = {e.id: [] for e in self.events}
-        buckets: dict[str, list[tuple[str, str]]] = {}
-        for e in sorted(self.events, key=lambda item: item.dt):
-            hour = f"{e.dt:%Y%m%d}"
-            suffix = f"{e.dt:%H}"
-            own = f"{hour}/{e.submodule}_{suffix}.log"
-            line = f"{legacy.fmt_ts(e.dt)}[Module1] {e.loc} {e.message}"
-            buckets.setdefault(own, []).append((e.id, line))
-            if e.submodule in PROCESS_SUBMODULES or "===> Run " in e.message or "===> End " in e.message:
-                sequence = f"{hour}/sequence_{suffix}.log"
-                seq_line = f"{legacy.fmt_ts(e.dt)}[Module1] {e.message}"
-                buckets.setdefault(sequence, []).append((e.id, seq_line))
         by_id = {e.id: e for e in self.events}
         labels = []
-        for filename, lines in sorted(buckets.items()):
+        for filename, lines in sorted(self.log_lines().items()):
             dest = logs / filename
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text("\n".join(line for _, line in lines) + "\n", encoding="utf-8")
