@@ -46,25 +46,37 @@ import { Button } from './components/ui/button'
 import { GlobalSearch } from './components/GlobalSearch'
 import type { GlobalSearchDestination } from './components/global-search'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { LogSelectionScreen } from './log-selection/LogSelectionScreen'
 import { createMockAdapter } from './log-selection/mockAdapter.ts'
 import type { LogSelection, LogSelectionAdapter } from './log-selection/types.ts'
+import { clearDesignPreview, createDesignPreview, restoreDesignPreview, saveDesignPreview, type DesignPreviewState } from './mock-preview.ts'
 function initialTheme(): 'light' | 'dark' {
   try { const saved = localStorage.getItem('sherlog.theme'); if (saved === 'light' || saved === 'dark') return saved } catch { /* 시스템 테마로 대체 */ }
   return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 const REAL_JOB_KEY = 'sherlog.last-real-job'
+type AppStep = 1 | 2 | 3 | 4 | 'review' | 'baseline-create' | 'progress' | 'home' | 'settings' | 'results' | 'empty-results' | 'backend-job' | 'backend-results'
+type SherlogHistoryState = { sherlog: true; index: number; step: AppStep; section: ResultSection }
+const resultNames:Record<ResultSection,string>={results:'웨이퍼',anomaly:'이상 분석',comparison:'모듈 비교',heatmap:'정상 기준'}
+const resultSections:Record<string,ResultSection>={'웨이퍼':'results','웨이퍼 결과':'results','이상 분석':'anomaly','모듈 비교':'comparison','정상 기준':'heatmap'}
 const noSubscription = () => () => {}
 const noJobSnapshot = () => null
 function restoreRealJob() { try { const id=localStorage.getItem(REAL_JOB_KEY);return window.sherlog?.backend&&id?new BackendJobModel(window.sherlog.backend,null,id):null } catch { return null } }
+function isAppStep(value:unknown):value is AppStep { return value===1||value===2||value===3||value===4||['review','baseline-create','progress','home','settings','results','empty-results','backend-job','backend-results'].includes(String(value)) }
+function historyState(value:unknown):SherlogHistoryState|null {
+  if(!value||typeof value!=='object')return null
+  const state=value as Partial<SherlogHistoryState>
+  return state.sherlog===true&&Number.isSafeInteger(state.index)&&isAppStep(state.step)&&(state.section==='results'||state.section==='anomaly'||state.section==='comparison'||state.section==='heatmap')?state as SherlogHistoryState:null
+}
 export default function App({ adapter, profileAdapter, baselineAdapter, reviewAdapter, creationAdapter, confirmationAdapter, progressAdapter, settingsAdapter }: { adapter?: LogSelectionAdapter; profileAdapter?: ProfileAdapter; baselineAdapter?: BaselineAdapter; reviewAdapter?: ReviewAdapter; creationAdapter?: CreationAdapter; confirmationAdapter?: ConfirmationAdapter; progressAdapter?: ProgressAdapter; settingsAdapter?: SettingsAdapter }) {
   const [settingsModel] = useState(() => new SettingsModel(settingsAdapter || (window.sherlog?.backend ? createBackendSettingsAdapter(window.sherlog.backend) : createMockSettingsAdapter()), window.sherlog?.backend && !settingsAdapter ? emptyBackendSettings() : initialSettings()))
   useSyncExternalStore(settingsModel.subscribe, settingsModel.snapshot)
+  const designPreviewEnabled = import.meta.env.DEV && !window.sherlog?.backend
+  const [designPreview] = useState<DesignPreviewState | null>(() => designPreviewEnabled ? restoreDesignPreview(localStorage) || createDesignPreview() : null)
   const [realJob,setRealJob]=useState(restoreRealJob)
   const [actualResult,setActualResult]=useState<ApiJobProgress|null>(null)
-  const [resultNavigation,setResultNavigation]=useState<ResultNavigationRequest>({section:'results',sequence:0})
-  const resultNames:Record<ResultSection,string>={results:'웨이퍼',anomaly:'이상 분석',comparison:'모듈 비교',heatmap:'정상 기준'}
+  const [resultNavigation,setResultNavigation]=useState<ResultNavigationRequest>({section:designPreview?.section || 'results',sequence:0})
   function openResultSection(section:ResultSection) {
     setResultNavigation(value=>({section,sequence:value.sequence+1}));setResultSection(resultNames[section])
     if(!actualResult&&!result||(actualResult&&(section==='comparison'||section==='heatmap'))){setStep('empty-results');return}
@@ -89,11 +101,14 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const [progressSource] = useState(() => progressAdapter || createMockProgressAdapter())
   const [progress, setProgress] = useState<{ key: string; receipt: AnalysisPreviewReceipt; initialSnapshot?: ProgressSnapshot } | null>(null)
   const [entries, setEntries] = useState<HistoryEntry[]>([])
-  const [resultSection, setResultSection] = useState('웨이퍼 결과')
-  const [result, setResult] = useState<ResultHandoff | null>(null)
+  const [resultSection, setResultSection] = useState(resultNames[designPreview?.section || 'results'])
+  const [result, setResult] = useState<ResultHandoff | null>(designPreview?.result || null)
   const resultLinks:ResultLinks={actual:Boolean(actualResult)||source.source==='backend',onResults:()=>openResultSection('results'),onAnomaly:()=>openResultSection('anomaly'),onComparison:()=>openResultSection('comparison'),onHeatmap:()=>openResultSection('heatmap')}
   const [draft, setDraft] = useState(0)
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 'review' | 'baseline-create' | 'progress' | 'home' | 'settings' | 'results' | 'empty-results' | 'backend-job' | 'backend-results'>('home')
+  const [step, setStep] = useState<AppStep>(designPreview?.screen || 'home')
+  const resultRef = useRef(result)
+  const historyIndex = useRef(1)
+  const historyReady = useRef(false)
   const [reading, setReading] = useState<ReadingSelection | null>(null)
   const [logs, setLogs] = useState<LogSelection | null>(null)
   const [theme, setTheme] = useState(initialTheme)
@@ -140,6 +155,39 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   function prepareActualJob(choice:BackendReadingSelection) { if(!window.sherlog?.backend)return;if(realJob?.blocksNew()){setStep('backend-job');return}setRealJob(new BackendJobModel(window.sherlog.backend,choice));setStep('backend-job') }
   useEffect(()=>{void realJob?.initialize();return()=>realJob?.dispose()},[realJob])
   useEffect(()=>{if(realState?.job){try{localStorage.setItem(REAL_JOB_KEY,realState.job.job_id)}catch{}}},[realState?.job?.job_id])
+  useEffect(()=>{resultRef.current=result},[result])
+  useEffect(() => {
+    if (window.sherlog?.backend) return
+    const initial:SherlogHistoryState={sherlog:true,index:0,step,section:resultNavigation.section}
+    history.replaceState(initial,'',location.href)
+    history.pushState({...initial,index:1},'',location.href)
+    historyIndex.current=1;historyReady.current=true
+    const restore=(event:PopStateEvent)=>{
+      const state=historyState(event.state)
+      if(!state){history.pushState({sherlog:true,index:historyIndex.current,step:'home',section:'results'} satisfies SherlogHistoryState,'',location.href);setResultSection(resultNames.results);setResultNavigation(value=>({section:'results',sequence:value.sequence+1}));setStep('home');return}
+      historyIndex.current=state.index
+      setResultSection(resultNames[state.section]);setResultNavigation(value=>({section:state.section,sequence:value.sequence+1}))
+      setStep(state.step==='results'&&!resultRef.current?'empty-results':state.step)
+      if(state.index===0){history.pushState({...state,index:1},'',location.href);historyIndex.current=1}
+    }
+    addEventListener('popstate',restore)
+    return()=>removeEventListener('popstate',restore)
+    // 브라우저 개발 화면의 첫 진입점에 보호 기록을 한 번만 만든다.
+  },[])
+  useEffect(()=>{
+    if(window.sherlog?.backend||!historyReady.current)return
+    const current=historyState(history.state)
+    if(current?.step===step&&current.section===resultNavigation.section)return
+    const next:SherlogHistoryState={sherlog:true,index:historyIndex.current+1,step,section:resultNavigation.section}
+    history.pushState(next,'',location.href);historyIndex.current=next.index
+  },[step,resultNavigation.section])
+  useEffect(() => {
+    if (!designPreviewEnabled) return
+    try {
+      if (!result) clearDesignPreview(localStorage)
+      else saveDesignPreview(localStorage, { version: 1, result, section: resultNavigation.section, screen: step === 'results' ? 'results' : 'home' })
+    } catch { /* 개발 목업 저장 실패는 화면 동작을 막지 않는다. */ }
+  }, [designPreviewEnabled, result, resultNavigation.section, step])
   function goHome() { if (step !== 'settings' || settingsModel.requestLeave()) setStep('home') }
   function navigateFromSearch(destination:GlobalSearchDestination) {
     if(step==='settings'&&destination!=='settings'&&!settingsModel.requestLeave(destination))return
@@ -147,6 +195,11 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     else if(destination==='analysis')newAnalysis()
     else if(destination==='settings')setStep('settings')
     else openResultSection(destination)
+  }
+  function updateResultSection(name:string) {
+    setResultSection(name)
+    const section=resultSections[name]
+    if(section)setResultNavigation(value=>value.section===section?value:{section,sequence:value.sequence})
   }
   useEffect(() => { void settingsModel.load(); return settingsModel.dispose }, [settingsModel])
   useEffect(() => { document.querySelector<HTMLElement>(`[data-analysis-page="${step}"] h1`)?.focus() }, [step])
@@ -170,7 +223,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     {creation && <div data-analysis-page="baseline-create" hidden={step !== 'baseline-create'}><BaselineCreateScreen key={creation.id} scope={creation} adapter={creationSource} onCancel={() => { setCreation(null); setStep(3) }} onSaved={savedCreation} /></div>}
     {comparison && <div data-analysis-page="4" hidden={step !== 4}><ConfirmationScreen key={confirmationKey(comparison)} selection={comparison} adapter={confirmationSource} onEdit={setStep} onStart={beginProgress} settingsSnapshot={draftSettings} /></div>}
     {progress && <div data-analysis-page="progress" hidden={step !== 'progress'}><ProgressScreen key={progress.key} receipt={progress.receipt} adapter={progressSource} initialSnapshot={progress.initialSnapshot} onResult={value => { setResult(value); setStep('results') }} onUpdate={updateProgress} onHome={() => setStep('home')} onBack={() => setStep(4)} onProfile={() => setStep(2)} /></div>}
-    {result && <div data-analysis-page="results" hidden={step !== 'results'}><ResultWorkspace navigation={resultNavigation} onSectionChange={setResultSection} key={result.runId} handoff={result} onHome={goHome} onSettings={() => setStep('settings')} onEdit={() => { setComparison(result.request.selection); setStep(4) }} /></div>}
+    {result && <div data-analysis-page="results" hidden={step !== 'results'}><ResultWorkspace navigation={resultNavigation} onSectionChange={updateResultSection} key={result.runId} handoff={result} onHome={goHome} onSettings={() => setStep('settings')} onEdit={() => { setComparison(result.request.selection); setStep(4) }} /></div>}
     <div data-analysis-page="empty-results" hidden={step!=='empty-results'}><ResultEmptyScreen section={resultNavigation.section} links={resultLinks} onHome={goHome} onSettings={()=>setStep('settings')} onNew={newAnalysis}/></div>
     {actualResult&&window.sherlog?.backend&&<div data-analysis-page="backend-results" hidden={step!=='backend-results'}><BackendResultWorkspace navigation={resultNavigation} key={actualResult.job_id} api={window.sherlog.backend} job={actualResult} onHome={goHome} onSettings={()=>setStep('settings')} onStatus={()=>setStep('backend-job')}/></div>}
     {realJob && <div data-analysis-page="backend-job" hidden={step!=='backend-job'}><BackendJobScreen key={realJob.viewKey} model={realJob} onResults={job=>{setActualResult(structuredClone(job));setStep('backend-results')}} onHome={goHome} onBack={newAnalysis}/></div>}

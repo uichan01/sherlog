@@ -27,6 +27,7 @@ export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit, 
   const [comparisonSeed, setComparisonSeed] = useState<ComparisonSeed | null>(null)
   const [detailCandidate, setDetailCandidate] = useState('')
   const [judgments, setJudgments] = useState<Record<string, Judgment[]>>({})
+  const externalSection = useRef<ResultNavigationRequest['section'] | null>(null)
   useEffect(() => {
     const controller = new AbortController(); let current = true
     setData(null); setError('')
@@ -38,7 +39,6 @@ export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit, 
     return () => { current = false; controller.abort() }
   }, [source, handoff, retry])
   useEffect(() => { document.querySelector<HTMLElement>('.result-main h1')?.focus() }, [view, executionId, data])
-  useEffect(() => { onSectionChange?.(view === 'heatmap' ? '정상 기준' : view === 'anomaly' ? '이상 분석' : view === 'comparison' ? '모듈 비교' : '웨이퍼 결과') }, [view, onSectionChange])
   const execution = data?.executions.find(row => row.id === executionId)
   const open = (id: string, target: 'detail' | 'timeline', event = '', candidate = '') => { setDetailCandidate(candidate); setExecutionId(id); setEventId(event); setView(target) }
   const reading = handoff.request.selection.reading
@@ -59,9 +59,16 @@ export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit, 
     const context = JSON.stringify([data.runId, reading.logs.moduleId, reading.profile.id, reading.profile.version, row.recipe, row.process])
     setHeatmap(current => current?.context === context ? current : { context, adapter: createMockHeatmapAdapter(data, row.recipe, row.process) }); setView('heatmap')
   }
-  useEffect(()=>{if(!navigation||!data)return;if(navigation.section==='results')setView('list');else if(navigation.section==='anomaly')setView('anomaly');else if(navigation.section==='comparison')openComparison();else openHeatmap()
+  useEffect(()=>{if(!navigation||!data)return;externalSection.current=navigation.section;if(navigation.section==='results')setView('list');else if(navigation.section==='anomaly')setView('anomaly');else if(navigation.section==='comparison')openComparison();else openHeatmap()
     // Apply each external navigation once, including a repeat click on the same section.
   },[navigation,data])
+  useEffect(() => {
+    if (!data) return
+    const section = view === 'heatmap' ? 'heatmap' : view === 'anomaly' ? 'anomaly' : view === 'comparison' ? 'comparison' : 'results'
+    if (externalSection.current && externalSection.current !== section) return
+    externalSection.current = null
+    onSectionChange?.(section === 'heatmap' ? '정상 기준' : section === 'anomaly' ? '이상 분석' : section === 'comparison' ? '모듈 비교' : '웨이퍼 결과')
+  }, [data, view, onSectionChange])
   return <div className="app-with-navigation"><SideNavigation onHeatmap={data ? () => openHeatmap() : undefined} current={view === 'heatmap' ? 'heatmap' : view === 'anomaly' ? 'anomaly' : view === 'comparison' ? 'comparison' : 'results'} onComparison={data?.executions.length ? openComparison : undefined} onAnomaly={() => setView('anomaly')} onHome={onHome} onSettings={onSettings} onResults={() => setView('list')} /><main className="selection-main result-main">
     <h1 className="title-1" tabIndex={-1}>{view === 'heatmap' ? '정상 기준' : view === 'comparison' ? '모듈 비교' : view === 'anomaly' ? '이상 분석' : view === 'list' || !execution ? '웨이퍼별 실행' : `Wafer #${String(execution.slot).padStart(2, '0')}${view === 'timeline' ? ' 타임라인' : ' 실행 상세'}`}</h1>
     <p className="result-disclosure" role="note">합성 결과 미리보기 · 실제 분석 결과가 아니에요. 파일·행·시각도 합성 근거예요. 실제 API·AI·DB 저장은 연결하지 않았어요.{handoff.snapshot.status === 'partial' && ' 목업 분석의 일부 실패 상태에서 열었어요.'}</p>
@@ -89,7 +96,7 @@ function ExecutionList({ data, onOpen, onCompare }: { onCompare: (row: Execution
   const rows = data.executions.filter(row => (!status || statuses.get(row.waferId) === status) && (process === 'all' || row.process === process) && row.recipe.toLowerCase().includes(recipe.toLowerCase())).sort((a, b) => (sort === 'priority' ? ranks[statuses.get(a.waferId)!] - ranks[statuses.get(b.waferId)!] : 0) || a.slot - b.slot || (a.process === 'PROC' ? -1 : 1))
   const alarms = data.executions.flatMap(row => row.events).filter(event => event.kind === 'Alarm').length
   return <>
-    <section className="result-counts" aria-label="웨이퍼 분석 요약"><button aria-pressed={!status} onClick={() => setStatus('')}><span>처리한 웨이퍼</span><strong>{counts.total}<small>장</small></strong></button>{(['stopped', 'warning', 'normal', 'unknown'] as const).map(value => <button key={value} className={`is-${value}`} aria-pressed={status === value} onClick={() => setStatus(status === value ? '' : value)}><span>{statusLabels[value]}</span><strong>{counts[value]}<small>장</small></strong></button>)}</section>
+    <section className="result-counts" aria-label="웨이퍼 분석 요약"><button aria-pressed={!status} onClick={() => setStatus('')}><span>처리한 웨이퍼</span><strong>{counts.total}<small>장</small></strong></button>{(['stopped', 'warning', 'normal'] as const).map(value => <button key={value} className={`is-${value}`} aria-pressed={status === value} onClick={() => setStatus(status === value ? '' : value)}><span>{statusLabels[value]}</span><strong>{counts[value]}<small>장</small></strong></button>)}</section>
     <div className="result-metrics"><Card><span>알람 관측 · 합성</span><strong>{alarms}줄</strong></Card><Card><span>표시한 합성 로그</span><strong>{data.executions.reduce((sum, row) => sum + row.events.length, 0)}줄</strong></Card><Card><span>AI 최종 분류</span><strong>미요청</strong></Card><Card><span>실제 파싱 성공률</span><strong>미확인</strong></Card></div>
     <Card className="result-priority"><strong>중단 관측 웨이퍼부터 확인해요</strong>{data.executions.filter(row => row.process === 'PROC' && row.endStatus === 'aborted').map(row => <Button key={row.id} variant="outline" size="sm" onClick={() => onOpen(row.id, 'detail')}>{row.waferId} · ABORTED</Button>)}</Card>
     <Card className="result-panel result-list-panel"><div className="result-panel-heading"><h2 className="title-3">공정 실행 목록</h2><span className="caption">확인된 합성 웨이퍼 {counts.total}회 · PROC/POST 구분</span><div className="result-controls"><label>정렬<select aria-label="실행 정렬" value={sort} onChange={event => setSort(event.target.value)}><option value="priority">확인 우선순</option><option value="time">시작 시각순</option></select></label><label>공정<select aria-label="공정 종류" value={process} onChange={event => setProcess(event.target.value)}><option value="all">PROC + POST</option><option>PROC</option><option>POST</option></select></label><input aria-label="레시피 필터" value={recipe} onChange={event => setRecipe(event.target.value)} placeholder="레시피 검색" /></div></div>

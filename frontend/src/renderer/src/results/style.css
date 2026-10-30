@@ -9,7 +9,7 @@
 .result-panel-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); font-size: 12px; }
 .result-panel-heading h2 { margin-right: auto; font-size: 14px; }
 .result-panel-foot { padding: var(--space-3); border-top: 1px solid var(--line); }
-.result-counts { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: var(--space-3); }
+.result-counts { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: var(--space-3); }
 .result-counts > button { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); color: var(--fg); text-align: left; cursor: pointer; }
 .result-counts > button[aria-pressed='true'] { outline: 1px solid var(--accent); }
 .result-counts span { color: var(--fg-secondary); font-size: 11px; }
