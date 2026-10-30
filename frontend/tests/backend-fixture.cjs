@@ -16,6 +16,10 @@ input.on('line', line => {
       response.setHeader('Content-Type', 'application/json')
       if (mode === 'health-failed') { response.statusCode = 503; return response.end('{}') }
       if (request.url === '/api/health') return response.end(JSON.stringify({ status: 'ok' }))
+      if ((request.url === '/api/jobs/synthetic' && request.method === 'DELETE') ||
+          (request.url === '/api/settings' && mode === 'unexpected-no-content')) {
+        response.statusCode = 204; return response.end()
+      }
       if (request.url === '/api/settings') return // Hold until cancellation/crash.
       response.statusCode = 404
       response.end(JSON.stringify({ error: { code: 'RESOURCE_NOT_FOUND', message: 'synthetic', request_id: 'synthetic', details: [], retryable: false } }))

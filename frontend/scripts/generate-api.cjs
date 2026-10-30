@@ -37,7 +37,7 @@ for (const methods of Object.values(contract.paths)) for (const op of Object.val
   }
   if (op.requestBody) fields.push(`body${op.requestBody.required ? '' : '?'}: ${type(op.requestBody.content['application/json'].schema)}`)
   const success = Object.entries(op.responses).find(([code]) => /^2\d\d$/.test(code))[1]
-  const output = type(success.content['application/json'].schema)
+  const output = success.content ? type(success.content['application/json'].schema) : 'null'
   lines.push(`  ${op.operationId}: { input: ${fields.length ? '{ ' + fields.join('; ') + ' }' : 'Record<string, never>'}; output: ${output} }`)
   operations.push(op.operationId)
 }

@@ -86,3 +86,22 @@ class JobFile(ApiModel):
 class JobFilePage(ApiModel):
     items: list[JobFile]
     page: PageInfo
+
+
+class JobListItem(ApiModel):
+    job_id: NonEmpty
+    profile_version: NonEmpty
+    pm: str
+    target_date: str = Field(pattern=r'^\d{8}$')
+    status: Status
+    stage: str | None
+    progress: float = Field(ge=0, le=100, allow_inf_nan=False)
+    created_at: Utc
+    started_at: Utc | None
+    finished_at: Utc | None
+    mode: Mode
+
+
+class JobListPage(ApiModel):
+    items: list[JobListItem]
+    page: PageInfo

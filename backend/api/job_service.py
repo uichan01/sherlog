@@ -49,6 +49,7 @@ class JobService:
         self.repository=JobRepository(database)
         self.tasks={};self.signals={};self.admissions=set();self.closed=False
         self.paging=CatalogPaging();self.guard=threading.RLock()
+        self.on_terminal=None
 
     def initialize(self):
         return self.repository.interrupt()
@@ -106,6 +107,7 @@ class JobService:
         def done(task):
             self.tasks.pop(job_id,None);self.signals.pop(job_id,None)
             if not task.cancelled():task.exception()
+            if self.on_terminal is not None:self.on_terminal()
         task.add_done_callback(done)
 
     async def _run(self, job_id, signal):
@@ -123,7 +125,14 @@ class JobService:
         accepted=await self.repository.cancel(job_id)
         signal=self.signals.get(job_id)
         if signal is not None:signal.set()
-        return self.repository.get(job_id),202 if accepted else 200
+        result=self.repository.get(job_id)
+        if result.status not in ACTIVE and self.on_terminal is not None:self.on_terminal()
+        return result,202 if accepted else 200
+
+    def invalidate(self, job_id):
+        with self.guard:
+            for sid,snapshot in tuple(self.paging.snapshots.items()):
+                if snapshot.context==job_id:self.paging.snapshots.pop(sid,None)
 
     def files(self, job_id, limit, cursor):
         with self.guard:

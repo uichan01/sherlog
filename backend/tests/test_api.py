@@ -92,7 +92,7 @@ def test_host_and_browser_origin_are_rejected(config, headers, code):
 def test_unimplemented_routes_and_methods_are_not_success_mocks(config):
     with client_for(create_app(config), config) as client:
         assert_error(client.get('/api/normal-baselines'), 404, 'RESOURCE_NOT_FOUND')
-        assert_error(client.get('/api/jobs'), 405, 'METHOD_NOT_ALLOWED')
+        assert_error(client.put('/api/jobs'), 405, 'METHOD_NOT_ALLOWED')
         method_error = client.post('/api/health')
         assert_error(method_error, 405, 'METHOD_NOT_ALLOWED')
         assert method_error.headers['allow'] == 'GET'

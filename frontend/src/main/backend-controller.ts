@@ -178,7 +178,12 @@ export class BackendController {
         response.on('end', () => {
           const status = response.statusCode || 0
           try {
-            const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+            const bytes = Buffer.concat(chunks)
+            if (status === 204 && prepared.responses['204'] && !prepared.responses['204'].content && bytes.length === 0) {
+              finish({ ok: true, status, data: null, etag: response.headers.etag || null })
+              return
+            }
+            const body = JSON.parse(bytes.toString('utf8'))
             const schema = prepared.responses[String(status)]?.content?.['application/json']?.schema
             if (!schema || !validResponse(schema, body)) throw new Error()
             if (status >= 200 && status < 300) finish({ ok: true, status, data: body, etag: response.headers.etag || null })

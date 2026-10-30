@@ -126,8 +126,10 @@ export interface BackendOperations {
   replaceProfileDraft: { input: { query: { "profile_version": string }; if_match: string; body: ApiProfileDraftWrite }; output: ApiProfileRecord }
   validateProfile: { input: { query: { "profile_version": string }; if_match: string; body: ApiProfileValidationRequest }; output: ApiProfileValidation }
   approveProfile: { input: { query: { "profile_version": string }; if_match: string }; output: ApiProfileRecord }
+  listJobs: { input: { query?: { "pm"?: string; "date_from"?: string; "date_to"?: string; "status"?: "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "mode"?: "full" | "process_index"; "limit"?: number; "cursor"?: string } }; output: ApiJobListPage }
   createJob: { input: { body: ApiJobCreate }; output: ApiJobProgress }
   getJob: { input: { path: { "job_id": string } }; output: ApiJobProgress }
+  deleteJob: { input: { path: { "job_id": string } }; output: null }
   cancelJob: { input: { path: { "job_id": string } }; output: ApiJobProgress }
   listJobFiles: { input: { path: { "job_id": string }; query?: { "limit"?: number; "cursor"?: string } }; output: ApiJobFilePage }
   listExecutions: { input: { path: { "job_id": string }; query?: { "execution_type"?: "process" | "step" | "function" | "subfunction"; "parent_execution_id"?: string; "wafer_run_id"?: string; "recipe"?: string; "process_type"?: "PROC" | "POST"; "pairing_status"?: "paired" | "missing_end" | "orphan_end" | "duplicate_run" | "range_cut" | "boundary_only"; "limit"?: number; "cursor"?: string } }; output: ApiExecutionPage }
@@ -145,4 +147,4 @@ export interface BackendOperations {
   getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","createJob","getJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","getJobSummary"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","getJobSummary"] as const

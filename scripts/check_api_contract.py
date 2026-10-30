@@ -120,7 +120,7 @@ def check_runtime_routes(doc):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime catalog schema drift: ' + name
     for name in ('Selection','ProfileSummary','ProfileSummaryPage','ProfileRecord','ProfileValidation','ProfileValidationRequest','ProfileDraftWrite','ProfileCreate','SampleFile','SampleSelection','ProfileProposalRequest'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime profile schema drift: ' + name
-    for name in ('BaselineChoice','JobCreate','JobProgress','JobFile','JobFilePage'):
+    for name in ('BaselineChoice','JobCreate','JobProgress','JobFile','JobFilePage','JobListItem','JobListPage'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime job schema drift: ' + name
     for name in ('EventRecord','EventLink','EventDetail','SourceLine','SourceExcerpt'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime evidence schema drift: ' + name
@@ -133,11 +133,18 @@ def check_runtime_routes(doc):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime incident schema drift: '+name
     for name in ('Timeline','TimelineBin','TimelineOverview'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime timeline schema drift: '+name
-    for path in ('/jobs/{job_id}/executions', '/jobs/{job_id}/executions/{execution_id}', '/jobs/{job_id}/summary', '/jobs/{job_id}/timeline', '/jobs/{job_id}/timeline/overview', '/jobs/{job_id}/incidents', '/jobs/{job_id}/incidents/{incident_id}'):
+    for path in ('/jobs', '/jobs/{job_id}/executions', '/jobs/{job_id}/executions/{execution_id}', '/jobs/{job_id}/summary', '/jobs/{job_id}/timeline', '/jobs/{job_id}/timeline/overview', '/jobs/{job_id}/incidents', '/jobs/{job_id}/incidents/{incident_id}'):
         actual = runtime['paths']['/api'+path]['get']
         expected = doc['paths'][path]['get']
         assert actual['responses']['200']['content']['application/json']['schema'] == expected['responses']['200']['content']['application/json']['schema']
         assert {p['name'] for p in actual['parameters']} == {p['name'] for p in expected['parameters']}
+    for path, method in (('/jobs','get'),('/jobs/{job_id}','delete')):
+        actual = runtime['paths']['/api'+path][method]
+        expected = doc['paths'][path][method]
+        assert set(actual['responses']) == set(expected['responses']), 'Runtime history status drift: ' + path
+        assert {p['name'] for p in actual['parameters']} == {p['name'] for p in expected['parameters']}
+        if method == 'delete':
+            assert 'content' not in actual['responses']['204'], 'Delete must have an empty response'
     for path,method in (('/jobs/{job_id}/incidents/{incident_id}/analyses','get'),('/jobs/{job_id}/incidents/{incident_id}/analyses','post'),('/jobs/{job_id}/analyses/{analysis_id}','get'),('/jobs/{job_id}/analyses/{analysis_id}/cancel','post')):
         actual=runtime['paths']['/api'+path][method];expected=doc['paths'][path][method]
         assert set(actual['responses'])==set(expected['responses']), 'Runtime analysis status drift: '+path

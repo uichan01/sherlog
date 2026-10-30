@@ -1922,7 +1922,7 @@
       "get": {
         "operationId": "listJobs",
         "summary": "이 PC의 분석 이력",
-        "description": "기본 mode=full. process_index는 mode를 지정해야 표시. created_at,job_id 내림차순. 기간은 target_date 기준.",
+        "description": "기본 mode=full. process_index는 mode를 지정해야 표시. created_at,job_id 내림차순. 기간은 target_date 기준. 5000건·2초 조회 예산과 120초 세션 커서. 목록 변경은 CURSOR_STALE이며 날짜·PM·상태 필터로 범위를 좁힌다.",
         "tags": [
           "jobs"
         ],
@@ -2086,10 +2086,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-00"
@@ -2352,7 +2362,7 @@
       "delete": {
         "operationId": "deleteJob",
         "summary": "분석 이력 삭제",
-        "description": "terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409. FK·JSON 참조 확인 후 전체 트랜잭션 삭제. 원본 파일은 삭제하지 않는다.",
+        "description": "terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409. FK·JSON 참조 확인 후 전체 트랜잭션 삭제. 원본 파일은 삭제하지 않는다. CSV 내보내기·실행기/AI 정리 중 요청·다른 결과의 JSON 인용도 RESOURCE_IN_USE로 보존한다.",
         "tags": [
           "jobs"
         ],
@@ -2432,10 +2442,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-00",
