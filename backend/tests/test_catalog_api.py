@@ -22,6 +22,7 @@ PROFILE = json.loads((ROOT / 'backend/parsing/profiles/dummy_etch.json').read_te
 PROFILE['status'] = 'draft'
 PROFILE_ID = PROFILE['name'] + '-v' + str(PROFILE['version'])
 CONTRACT = json.loads((ROOT / 'docs/api/API_CONTRACT.json').read_text(encoding='utf-8'))
+MODULE = 'mod-1'
 
 
 @pytest.fixture
@@ -37,18 +38,18 @@ def running(tmp_path):
         runtime = app.state.runtime
         settings, tag = runtime.settings.get()
         body = settings.model_dump(mode='json')
-        body.update(modules=[{'pm':'Module1', 'root':{'path_template':str(logs / '{날짜}'),
-            'source_type':'SYNTHETIC', 'masking_scope':'synthetic'}, 'default_profile_version':None, 'default_baselines':[]}],
-            default_pm='Module1', pm_aliases={'PM6':'Module1'})
+        body.update(modules=[{'module_id':MODULE, 'equipment_id':'EQ1', 'pm':'Module1', 'aliases':['PM6'],
+            'root':{'path_template':str(logs / '{날짜}'), 'source_type':'SYNTHETIC', 'masking_scope':'synthetic'},
+            'default_profile_version':None, 'default_baselines':[]}], default_module_id=MODULE)
         from api.settings_models import Settings
-        runtime.settings.replace(Settings.model_validate(body), tag)
+        runtime.settings.store.save(Settings.model_validate(body))  # known module_id; PUT issues random ones
         runtime.database.write(lambda unit: unit.execute('INSERT INTO parsing_profile(profile_version,profile_json) VALUES (?,?)',
                                (PROFILE_ID, json.dumps(PROFILE))))
         yield client, runtime, logs
 
 
 def files(client, **extra):
-    return client.get('/api/modules/files', params={'pm':'Module1', 'target_date':'20261006', **extra})
+    return client.get('/api/modules/files', params={'module_id':MODULE, 'target_date':'20261006', **extra})
 
 
 def error(response, status, code):
@@ -85,17 +86,20 @@ def test_draft_profile_uses_data_filename_rules_and_keeps_unknown_file(running):
     error(files(client, profile_version='missing'), 404, 'RESOURCE_NOT_FOUND')
 
 
-def test_alias_maps_to_canonical_pm_and_access_checks_are_not_cached(running):
+def test_module_id_selects_module_and_access_checks_are_not_cached(running):
     client, _, logs = running
-    response = client.post('/api/modules/check', params={'pm':'PM6'})
+    response = client.post('/api/modules/check', params={'module_id':MODULE})
     assert response.status_code == 200
-    assert response.json()['pm'] == 'Module1' and response.json()['state'] == 'available'
+    assert response.json()['module_id'] == MODULE and response.json()['state'] == 'available'
     assert response.json()['checked_at'].endswith('Z') and response.json()['message'] is None
-    assert files(client, pm='PM6').json()['items'][0]['source_root'] == 'Module1'
+    # source_root stays the name written in the logs.
+    assert files(client).json()['items'][0]['source_root'] == 'Module1'
     logs.rename(logs.with_name('moved-logs'))
-    assert client.post('/api/modules/check', params={'pm':'Module1'}).json()['state'] == 'missing'
+    assert client.post('/api/modules/check', params={'module_id':MODULE}).json()['state'] == 'missing'
     error(files(client), 404, 'ROOT_NOT_FOUND')
-    error(files(client, pm='missing'), 404, 'RESOURCE_NOT_FOUND')
+    # Names and aliases are not IDs.
+    for name in ('Module1', 'PM6', 'missing'):
+        error(files(client, module_id=name), 404, 'RESOURCE_NOT_FOUND')
 
 
 def test_dates_filter_real_calendar_days_and_completed_full_jobs_only(running):
@@ -104,16 +108,16 @@ def test_dates_filter_real_calendar_days_and_completed_full_jobs_only(running):
     runtime.database.write(lambda unit: unit.execute('UPDATE parsing_profile SET profile_json=? WHERE profile_version=?',
                            (json.dumps(approved), PROFILE_ID)))
     def jobs(unit):
-        for key, day, mode, pm in [('full','20261006','full','Module1'), ('index','20261007','process_index','Module1'),
-                                   ('foreign','20261007','full','Module2')]:
-            unit.execute('INSERT INTO analysis_job(job_id,profile_version,pm,target_date,status,config_json,created_at,started_at,finished_at) VALUES (?,?,?,?,?,?,?,?,?)',
-                (key, PROFILE_ID, pm, day, 'completed', json.dumps({'mode':mode}), *(['2026-10-27T00:00:00Z']*3)))
+        for key, day, mode, owner in [('full','20261006','full',MODULE), ('index','20261007','process_index',MODULE),
+                                   ('foreign','20261007','full','mod-2')]:  # same PM name, other equipment
+            unit.execute('INSERT INTO analysis_job(job_id,profile_version,module_id,target_date,status,config_json,created_at,started_at,finished_at) VALUES (?,?,?,?,?,?,?,?,?)',
+                (key, PROFILE_ID, owner, day, 'completed', json.dumps({'mode':mode}), *(['2026-10-27T00:00:00Z']*3)))
     runtime.database.write(jobs)
-    response = client.get('/api/modules/dates', params={'pm':'PM6','month':'202610'})
+    response = client.get('/api/modules/dates', params={'module_id':MODULE,'month':'202610'})
     assert response.status_code == 200
     assert response.json()['items'] == [{'date':'20261006','analyzed':True},{'date':'20261007','analyzed':False}]
-    assert client.get('/api/modules/dates', params={'pm':'Module1','month':'202402'}).json()['items'] == [{'date':'20240229','analyzed':False}]
-    assert client.get('/api/modules/dates', params={'pm':'Module1','month':'202602'}).json()['items'] == []
+    assert client.get('/api/modules/dates', params={'module_id':MODULE,'month':'202402'}).json()['items'] == [{'date':'20240229','analyzed':False}]
+    assert client.get('/api/modules/dates', params={'module_id':MODULE,'month':'202602'}).json()['items'] == []
 
 
 @pytest.mark.parametrize('field,value', [('target_date','20260229'),('target_date','20261301'),('target_date','20260001'),
@@ -125,7 +129,7 @@ def test_invalid_dates_limits_and_empty_cursor(running, field, value):
 
 @pytest.mark.parametrize('month', ['202600','202613','000010','20261'])
 def test_invalid_months(running, month):
-    error(running[0].get('/api/modules/dates', params={'pm':'Module1','month':month}), 422, 'VALIDATION_ERROR')
+    error(running[0].get('/api/modules/dates', params={'module_id':MODULE,'month':month}), 422, 'VALIDATION_ERROR')
 
 
 def test_no_files_is_success_and_default_limit_100_max_500(running):
@@ -151,17 +155,17 @@ def test_forward_backward_pages_have_no_duplicate_or_missing_files(running):
     assert files(client, limit=2, cursor=second['page']['previous_cursor']).json()['items'] == first['items']
 
 
-@pytest.mark.parametrize('change', ['limit','date','pm','profile','route','tamper'])
+@pytest.mark.parametrize('change', ['limit','date','module','profile','route','tamper'])
 def test_cursor_cannot_be_reused_with_other_filters_or_endpoint(running, change):
     client, _, _ = running
     token = files(client, limit=1).json()['page']['next_cursor']
     params = {'limit':1,'cursor':token}
     if change == 'limit': params['limit'] = 2
     if change == 'date': params['target_date'] = '20261007'
-    if change == 'pm': params['pm'] = 'PM6'
+    if change == 'module': params['module_id'] = 'mod-2'
     if change == 'profile': params['profile_version'] = PROFILE_ID
     if change == 'tamper': params['cursor'] = token[:-1] + ('A' if token[-1] != 'A' else 'B')
-    response = client.get('/api/modules/dates', params={'pm':'Module1','month':'202610',**params}) if change == 'route' else files(client, **params)
+    response = client.get('/api/modules/dates', params={'module_id':MODULE,'month':'202610',**params}) if change == 'route' else files(client, **params)
     error(response, 400, 'INVALID_CURSOR')
 
 
@@ -191,14 +195,14 @@ def test_snapshot_changes_make_cursor_stale(running, change):
 
 def test_dates_pages_and_new_completed_job_invalidate_snapshot(running):
     client, runtime, _ = running
-    params = {'pm':'Module1','month':'202610','limit':1}
+    params = {'module_id':MODULE,'month':'202610','limit':1}
     first = client.get('/api/modules/dates', params=params).json()
     second = client.get('/api/modules/dates', params={**params,'cursor':first['page']['next_cursor']}).json()
     assert second['items'][0]['date'] == '20261007' and second['page']['previous_cursor']
     def finish(unit):
         unit.execute('UPDATE parsing_profile SET profile_json=? WHERE profile_version=?', (json.dumps({**PROFILE,'status':'approved'}), PROFILE_ID))
-        unit.execute('INSERT INTO analysis_job(job_id,profile_version,pm,target_date,status,config_json,created_at,started_at,finished_at) VALUES (?,?,?,?,?,?,?,?,?)',
-            ('finished', PROFILE_ID,'Module1','20261006','completed','{"mode":"full"}', *(['2026-10-27T00:00:00Z']*3)))
+        unit.execute('INSERT INTO analysis_job(job_id,profile_version,module_id,target_date,status,config_json,created_at,started_at,finished_at) VALUES (?,?,?,?,?,?,?,?,?)',
+            ('finished', PROFILE_ID,MODULE,'20261006','completed','{"mode":"full"}', *(['2026-10-27T00:00:00Z']*3)))
     runtime.database.write(finish)
     error(client.get('/api/modules/dates', params={**params,'cursor':first['page']['next_cursor']}), 409, 'CURSOR_STALE')
 
@@ -208,7 +212,7 @@ def test_path_template_inference_preserves_candidates_without_saving(running):
     before = runtime.settings.get()[1]
     selected = logs / '20261006'
     def infer(path, day='20261006'):
-        return client.post('/api/modules/path-template', params={'pm':'NewPM'}, json={'selected_path':str(path),'target_date':day})
+        return client.post('/api/modules/path-template', json={'selected_path':str(path),'target_date':day})
     assert infer(selected).json() == {'state':'matched','candidates':[str(logs / '{날짜}')]}
     ambiguous = selected / 'copy_20261006'; ambiguous.mkdir()
     response = infer(ambiguous)
@@ -221,6 +225,44 @@ def test_path_template_inference_preserves_candidates_without_saving(running):
     assert runtime.settings.get()[1] == before
 
 
+def test_pm_candidates_cite_file_and_line_and_never_register(running, monkeypatch):
+    client, runtime, logs = running
+    before = runtime.settings.get()[1]
+    root = logs.parent / 'new-equipment'
+    day = root / '20261006'; day.mkdir(parents=True)
+    run = '[2026/10/06 18:00:00.000][PM2] [Submodule4] ===> Run FUNCTION3 mode.\n'
+    (day / 'sequence_18.log').write_text('not a header\n' + run * 2, encoding='utf-8')
+    (day / 'Submodule10_18.log').write_text('[2026/10/06 18:00:00.000][PM2] (  622-I-Func_code.cpp ) [Submodule10] ===> Run FUNCTION28 mode.\n', encoding='utf-8')
+    (day / 'notes.txt').write_text('no header here\n', encoding='utf-8')
+    def find(**extra):
+        return client.post('/api/modules/pm-candidates', json={'path_template':str(root / '{날짜}'), 'target_date':'20261006', **extra})
+    single = find()
+    assert single.status_code == 200, single.text
+    Draft202012Validator({'$ref':'#/components/schemas/PmCandidateResult', 'components':CONTRACT['components']}).validate(single.json())
+    assert single.json() == {'state':'single', 'sampled_files':3, 'sampled_lines':5, 'candidates':[{'pm':'PM2', 'line_count':3, 'evidence':[
+        {'source_file':'20261006/Submodule10_18.log', 'line_no':1}, {'source_file':'20261006/sequence_18.log', 'line_no':2},
+        {'source_file':'20261006/sequence_18.log', 'line_no':3}]}]}
+    assert find(profile_version=PROFILE_ID).json() == single.json()
+    (day / 'sequence_19.log').write_text(run.replace('[PM2]', '[PM2 ]'), encoding='utf-8')
+    multiple = find().json()
+    # Exact text, not a normalized guess: 'PM2 ' would not match logs written as 'PM2'.
+    assert multiple['state'] == 'multiple' and [c['pm'] for c in multiple['candidates']] == ['PM2', 'PM2 ']
+    (root / '20261007').mkdir(); (root / '20261007' / 'notes.txt').write_text('no header\n', encoding='utf-8')
+    assert find(target_date='20261007').json() == {'state':'none', 'candidates':[], 'sampled_files':1, 'sampled_lines':1}
+    assert find(target_date='20261008').json() == {'state':'none', 'candidates':[], 'sampled_files':0, 'sampled_lines':0}
+    error(client.post('/api/modules/pm-candidates', json={'path_template':str(logs.parent / 'missing' / '{날짜}'), 'target_date':'20261006'}),
+          404, 'ROOT_NOT_FOUND')
+    error(find(target_date='20260229'), 422, 'VALIDATION_ERROR')
+    error(find(path_template=str(day)), 422, 'VALIDATION_ERROR')
+    error(find(profile_version='missing'), 404, 'RESOURCE_NOT_FOUND')
+    error(client.post('/api/modules/pm-candidates', params={'module_id':MODULE}, json={'path_template':str(root / '{날짜}'), 'target_date':'20261006'}),
+          422, 'VALIDATION_ERROR')
+    async def denied(*_, **__): return {'error':'denied'}
+    monkeypatch.setattr(runtime.catalog.runner, 'run', denied)
+    error(find(), 403, 'ROOT_ACCESS_DENIED')
+    assert runtime.settings.get()[1] == before
+
+
 @pytest.mark.parametrize('kind,status,code,state', [('denied',403,'ROOT_ACCESS_DENIED','denied'),
     ('missing',404,'ROOT_NOT_FOUND','missing'),('unavailable',503,'ROOT_UNAVAILABLE','error')])
 def test_filesystem_errors_are_not_empty_success_or_cached_access(running, monkeypatch, kind, status, code, state):
@@ -228,8 +270,8 @@ def test_filesystem_errors_are_not_empty_success_or_cached_access(running, monke
     async def fail(_): return {'error':kind}
     monkeypatch.setattr(runtime.catalog.runner, 'run', fail)
     error(files(client), status, code)
-    error(client.get('/api/modules/dates', params={'pm':'Module1','month':'202610'}), status, code)
-    assert client.post('/api/modules/check', params={'pm':'Module1'}).json()['state'] == state
+    error(client.get('/api/modules/dates', params={'module_id':MODULE,'month':'202610'}), status, code)
+    assert client.post('/api/modules/check', params={'module_id':MODULE}).json()['state'] == state
 
 
 def test_worker_reads_only_metadata_even_with_profile_and_partial_failure_is_raised(running, monkeypatch):
@@ -306,7 +348,7 @@ def test_disconnect_cancels_actual_child_and_cannot_publish_a_late_snapshot(runn
         class Request:
             async def is_disconnected(self): return bool(runtime.catalog.runner.children)
         with pytest.raises(ApiError) as failure:
-            await connected(Request(),runtime.catalog.listing(operation='files',pm='Module1',target_date='20261006',limit=1))
+            await connected(Request(),runtime.catalog.listing(operation='files',module_id=MODULE,target_date='20261006',limit=1))
         assert failure.value.code == 'REQUEST_CANCELLED'
         assert not runtime.catalog.runner.children and not runtime.catalog.paging.snapshots
     asyncio.run(run())
@@ -320,7 +362,7 @@ def test_path_change_during_lookup_rejects_late_result_without_caching(running, 
             started.set(); await release.wait()
             return {'data':{'items':[], 'identity':[]}}
         monkeypatch.setattr(runtime.catalog.runner,'run',delayed)
-        task = asyncio.create_task(runtime.catalog.listing(operation='files',pm='Module1',target_date='20261006',limit=1))
+        task = asyncio.create_task(runtime.catalog.listing(operation='files',module_id=MODULE,target_date='20261006',limit=1))
         await started.wait()
         settings,tag=runtime.settings.get();settings.modules[0].root.path_template=str(logs / 'different' / '{날짜}')
         runtime.settings.replace(settings,tag)
@@ -333,9 +375,9 @@ def test_path_change_during_lookup_rejects_late_result_without_caching(running, 
 def test_request_boundaries_and_unknown_pm(running):
     client, _, _ = running
     error(files(client, unexpected='PRIVATE_SYNTHETIC'), 422, 'VALIDATION_ERROR')
-    error(client.get('/api/modules/files',params=[('pm','Module1'),('pm','Module1'),('target_date','20261006')]),422,'VALIDATION_ERROR')
-    error(client.request('GET','/api/modules/files',params={'pm':'Module1','target_date':'20261006'},content=b'{}'),422,'VALIDATION_ERROR')
-    error(client.post('/api/modules/check',params={'pm':'Module1'},json={}),422,'VALIDATION_ERROR')
+    error(client.get('/api/modules/files',params=[('module_id',MODULE),('module_id',MODULE),('target_date','20261006')]),422,'VALIDATION_ERROR')
+    error(client.request('GET','/api/modules/files',params={'module_id':MODULE,'target_date':'20261006'},content=b'{}'),422,'VALIDATION_ERROR')
+    error(client.post('/api/modules/check',params={'module_id':MODULE},json={}),422,'VALIDATION_ERROR')
     error(client.get('/api/modules/files',headers={'X-Sherlog-Session':'wrong'}),401,'SESSION_REQUIRED')
 
 
@@ -369,7 +411,7 @@ def test_snapshot_evicted_during_lookup_returns_stale_not_internal_error(running
         async def delayed(_):
             started.set(); await release.wait(); return {'data':data}
         monkeypatch.setattr(runtime.catalog.runner,'run',delayed)
-        task = asyncio.create_task(runtime.catalog.listing(operation='files',pm='Module1',target_date='20261006',limit=1,cursor=token))
+        task = asyncio.create_task(runtime.catalog.listing(operation='files',module_id=MODULE,target_date='20261006',limit=1,cursor=token))
         await started.wait();runtime.catalog.paging.snapshots.clear();release.set()
         with pytest.raises(ApiError) as failure: await task
         assert failure.value.code == 'CURSOR_STALE'

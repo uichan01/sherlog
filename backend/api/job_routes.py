@@ -15,7 +15,7 @@ ERRORS={code:{'model':ErrorResponse} for code in (401,403,404,409,422,500,503)}
 
 
 async def job_input(request:Request):
-    allowed=({'pm','date_from','date_to','status','mode','limit','cursor'} if request.url.path=='/api/jobs'
+    allowed=({'module_id','date_from','date_to','status','mode','limit','cursor'} if request.url.path=='/api/jobs'
              else {'limit','cursor'} if request.url.path.endswith('/files') else set()) if request.method=='GET' else set()
     for name in request.query_params:
         if name not in allowed or len(request.query_params.getlist(name))!=1:invalid('query')
@@ -46,11 +46,11 @@ History=Annotated[object,Depends(history)]
 
 @router.get('',operation_id='listJobs',response_model=JobListPage,
             dependencies=[Depends(job_input)],responses={**{k:v for k,v in ERRORS.items() if k!=404},400:{'model':ErrorResponse}})
-def list_jobs(response:Response,history:History,pm:str|None=None,date_from:str|None=None,date_to:str|None=None,
+def list_jobs(response:Response,history:History,module_id:str|None=None,date_from:str|None=None,date_to:str|None=None,
               status:Status|None=None,mode:Mode='full',limit:Annotated[int,Query(ge=1,le=500)]=100,
               cursor:Annotated[str|None,Query(min_length=1)]=None):
     response.headers['Cache-Control']='no-store'
-    return history.list(dict(pm=pm,date_from=date_from,date_to=date_to,status=status,mode=mode),limit,cursor)
+    return history.list(dict(module_id=module_id,date_from=date_from,date_to=date_to,status=status,mode=mode),limit,cursor)
 
 
 @router.delete('/{job_id}',operation_id='deleteJob',status_code=204,

@@ -53,29 +53,29 @@ class JobRepository:
     def __init__(self, database):
         self.database = database
 
-    def capacity(self, unit, pm):
-        rows = unit.fetchall("SELECT job_id,pm FROM analysis_job WHERE status IN ('queued','parsing','analyzing')")
-        same = next((row for row in rows if row['pm']==pm),None)
+    def capacity(self, unit, module_id):
+        rows = unit.fetchall("SELECT job_id,module_id FROM analysis_job WHERE status IN ('queued','parsing','analyzing')")
+        same = next((row for row in rows if row['module_id']==module_id),None)
         if same:
-            raise ApiError(409,'JOB_IN_PROGRESS','같은 PM의 작업이 진행 중입니다.',
+            raise ApiError(409,'JOB_IN_PROGRESS','같은 모듈의 작업이 진행 중입니다.',
                            details=[ErrorDetail(field='job_id',reason=same['job_id'])])
         if rows:
             raise ApiError(503,'BUSY','다른 분석 작업이 진행 중입니다.',retryable=True)
 
-    def insert(self, unit, body, pm, config, issues):
-        self.capacity(unit,pm)
+    def insert(self, unit, body, module_id, config, issues):
+        self.capacity(unit,module_id)
         profile = load_profile(row_for(unit,body.profile_version))
         if profile.status != 'approved':
             raise ApiError(409,'PROFILE_NOT_APPROVED','승인된 프로파일을 선택하세요.')
         for choice in body.baselines:
             if choice.baseline_id is None:
                 continue
-            baseline = unit.fetchone('SELECT pm,profile_version,recipe,process_type FROM normal_baseline WHERE baseline_id=?',(choice.baseline_id,))
-            if baseline is None or tuple(baseline[k] for k in ('pm','profile_version','recipe','process_type')) != (pm,body.profile_version,choice.recipe,choice.process_type):
-                raise ApiError(409,'BASELINE_SCOPE_MISMATCH','정상 기준의 PM·프로파일·레시피·공정 종류를 확인하세요.')
+            baseline = unit.fetchone('SELECT module_id,profile_version,recipe,process_type FROM normal_baseline WHERE baseline_id=?',(choice.baseline_id,))
+            if baseline is None or tuple(baseline[k] for k in ('module_id','profile_version','recipe','process_type')) != (module_id,body.profile_version,choice.recipe,choice.process_type):
+                raise ApiError(409,'BASELINE_SCOPE_MISMATCH','정상 기준의 모듈·프로파일·레시피·공정 종류를 확인하세요.')
         job_id = secrets.token_hex(16)
-        unit.execute('INSERT INTO analysis_job(job_id,profile_version,pm,target_date,status,stage,config_json,error_json,created_at) VALUES (?,?,?,?,?,?,?,?,?)',
-                     (job_id,body.profile_version,pm,body.target_date,'queued','awaiting_executor',encode_json(config),
+        unit.execute('INSERT INTO analysis_job(job_id,profile_version,module_id,target_date,status,stage,config_json,error_json,created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+                     (job_id,body.profile_version,module_id,body.target_date,'queued','awaiting_executor',encode_json(config),
                       encode_json({'issues':issues}) if issues else None,now()))
         return job_id
 
@@ -88,8 +88,8 @@ class JobRepository:
         config = json.loads(row['config_json'])
         known = bool(config.get('_lifecycle',{}).get('catalog_complete'))
         observed = known or counts['total']>0
-        return JobProgress(**{key:row[key] for key in ('job_id','profile_version','pm','target_date','status','stage','progress','created_at','started_at','finished_at')},
-            mode=config['mode'],files_total=counts['total'] if known else None,
+        return JobProgress(**{key:row[key] for key in ('job_id','profile_version','module_id','target_date','status','stage','progress','created_at','started_at','finished_at')},
+            equipment_id=config['equipment_id'],pm=config['pm'],mode=config['mode'],files_total=counts['total'] if known else None,
             files_done=counts['done'] if observed else None,lines_read=counts['lines'] if observed else None,
             has_issues=bool(diagnostics(row).get('issues') or counts['failed']))
 

@@ -33,7 +33,7 @@ def seed(runtime, day, raw, *, job='j1', name='sequence.log', events=None, encod
         if not unit.scalar('SELECT count(*) FROM parsing_profile'):
             runtime.profiles.repository.insert(unit, parsed_profile)
         config = {'roots': {'Module1': {'path_template': str(day.parent / '{날짜}')}}}
-        unit.execute('''INSERT INTO analysis_job(job_id,profile_version,pm,target_date,status,config_json,created_at,finished_at)
+        unit.execute('''INSERT INTO analysis_job(job_id,profile_version,module_id,target_date,status,config_json,created_at,finished_at)
                         VALUES (?,?,?,?,'failed',?,? ,?)''',
                      (job, parsed_profile.version_id, 'Module1', '20261006', encode_json(config),
                       '2026-10-27T00:00:00Z', '2026-10-27T00:01:00Z'))

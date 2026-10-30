@@ -27,7 +27,7 @@ S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66�
 | 접수 | 201은 새 리소스가 저장됨, 202는 비동기 작업 접수. Location으로 조회한다. 접수 응답을 완료로 표시하지 않는다. |
 | 재전송 | POST에 자동 네트워크 재시도를 붙이지 않는다. 응답 유실 시 작업/AI 목록에서 확인한 뒤 사용자가 새 분석을 요청한다. 같은 PM의 처리 중 분석은 409, 같은 사건·purpose의 처리 중 AI도 409로 기존 ID를 안내한다. |
 
-설정은 앱 결과 폴더의 원자적 교체 파일로 관리한다. 루트 출처는 REAL_MASKED / MENTOR_DUMMY / SYNTHETIC을 제안하며 masking_scope는 설명 문자열이다. 이 어휘는 DATA 이벤트 필드를 바꾸지 않는다. 루트별 경로와 별칭은 분석을 만들 때 config_json에 스냅샷으로 저장한다. 루트 템플릿은 `{날짜}` 한 개를 포함하며 실제 접근은 현재 Windows 사용자 권한으로 수행한다. 브라우저 목업 경로는 실제 분석 입력으로 받지 않는다.
+설정은 앱 결과 폴더의 원자적 교체 파일로 관리한다. 루트 출처는 REAL_MASKED / MENTOR_DUMMY / SYNTHETIC을 제안하며 masking_scope는 설명 문자열이다. 이 어휘는 DATA 이벤트 필드를 바꾸지 않는다. 모듈은 설비 식별번호·PM 이름으로 구분하고 서버가 발급한 module_id로 이력을 잇는다. 모듈의 설비 식별번호·PM 이름·루트별 경로(그 설비의 알람 루트 포함)·같은 설비의 별칭은 분석을 만들 때 config_json에 스냅샷으로 저장한다. 루트 템플릿은 `{날짜}` 한 개를 포함하며 실제 접근은 현재 Windows 사용자 권한으로 수행한다. 브라우저 목업 경로는 실제 분석 입력으로 받지 않는다.
 
 페이지 API는 limit 기본 100, 최대 500과 불투명 cursor를 쓴다. 커서는 같은 세션·경로·필터·정렬·limit에만 유효하다. 잘못된 커서/anchor 조합은 400, 조회 대상 변경은 409 CURSOR_STALE이다. 타임라인 정렬은 `(비교 시각 키, file_id, byte_offset, event_id)`이며 시각 미상은 알려진 시각 뒤의 별도 구간이다. 이전/다음 커서는 같은 정렬에서 페이지 경계를 이동하고, raw ts를 커서로 쓰지 않는다. 설정/파일 목록이 바뀌면 새 페이지를 처음부터 조회한다. 진행 중 결과는 첫 페이지의 잠정값만 반환하고 커서는 주지 않는다. PageInfo.provisional로 구분한다. 전체 건수·원문을 매번 함께 전송하지 않는다.
 
@@ -54,7 +54,7 @@ ParseStats의 `continued`는 앞 기록에 이어 붙인 물리 행 수이며 �
 
 | 현재 FE 내부 값 | 예정 API 연결 |
 | --- | --- |
-| moduleId=`module1`, ModuleInfo.name=`Module1` | 로컬 UI ID와 등록 대표 PM의 대응을 유지하고 서버에는 `pm=Module1` 전달. 대소문자를 임의 정규화하지 않음 |
+| moduleId=`module1`, ModuleInfo.name=`Module1` | 로컬 UI ID 대신 설정 PUT 응답의 서버 `module_id`를 저장해 전달. 표시는 equipment_id·pm(로그 이름 그대로, 대소문자 보존) |
 | month=`2026-10` | `/modules/dates`에는 `month=202610` |
 | date=`20261014` | `target_date`로 전달. 데이터 날짜 값은 바꾸지 않음 |
 | resolvedPath, pathSource | 표시/폴더 선택 출처. 실제 분석은 등록된 PM을 보내고 서버가 경로를 다시 해석·검증 |
@@ -72,7 +72,7 @@ ParseStats의 `continued`는 앞 기록에 이어 붙인 물리 행 수이며 �
 | sampleReadCounts | 목록에서 모든 프로파일을 파일에 실행하지 않음. 현재 선택 프로파일에만 validate를 요청하고 반환 리포트에서 계산. 목록의 can_proceed는 과거 검증 요약이며 현재 선택의 유효성 증명이 아님 |
 | PreviewRow.kind/fileName | DATA log_type의 sequence/submodule/alarm을 표시명으로만 변환. 여러 샘플 파일이면 실제 파일 목록을 보여 주며 가상의 단일 파일명을 만들지 않음 |
 | totalLines/sample/읽은 수 | 앞 200줄 검증으로 파일 전체 행 수는 알 수 없음. totalLines는 nullable로 확장하고 미관측 표시. sampledLines는 실제 검사 줄 수, 성공/실패 집계는 DATA 리포트의 통과 기준을 사용 |
-| moduleAliases/alarmFolder | Settings.pm_aliases/alarm_root가 원본. 프로파일 내부에 복제하지 않음. 경로 변경은 설정 저장·재검증 후 반영 |
+| moduleAliases/alarmFolder | Settings.modules[].aliases(설비 범위)/alarm_roots[설비 식별번호]가 원본. 프로파일 내부에 복제하지 않음. 경로 변경은 설정 저장·재검증 후 반영 |
 | Alarm 제외 동의·alarm.include=false | full의 allow_alarm_unavailable=true로 명시적 동의를 전달. 이 값은 관측 불가 허용이며 정상적으로 읽을 수 있는 알람을 강제 제외하는 명령은 아님. 서버 재확인 결과와 최종 coverage를 표시 |
 | readLines > 0이면 다음 허용 | 실제 API에서는 ProfileReport.can_proceed·필수 종류·실패 파일·검토 경고를 함께 검사. UI의 단순 0줄 목업 판정을 최종 검증으로 쓰지 않음 |
 | 새 프로파일의 File 이름 목록 | 파일명만으로 서버의 파일을 식별할 수 없음. 등록 루트의 카탈로그 참조(source_root/source_file)와 지정 log_type으로 샘플을 선택. 브라우저 File을 업로드하거나 임의 로컬 경로를 그대로 실행하지 않음 |
@@ -206,7 +206,7 @@ result_directory는 DB를 열기 전 기동 JSON에서 처음 지정한다. PUT 
 | --- | --- | --- |
 | parsing_profile.profile_json | ProfileRecord.profile | DATA 원형. 별도 name/version/status 컬럼 없음 |
 | validation_json / generation_json | validation / generation | 검증 범위·시각·리포트와 생성 근거. 키·전체 원문 제외 |
-| analysis_job.config_json / error_json | Job.config / issues | 선택·정책 스냅샷과 진단. pm/date/profile을 JSON에 재복사하지 않음 |
+| analysis_job.config_json / error_json | Job.config / issues | 선택·정책·모듈 이름(equipment_id·pm) 스냅샷과 진단. module_id/date/profile을 JSON에 재복사하지 않음 |
 | log_file + parse_stats_json | JobFile, ParseStats 재구성 | 경로·상태는 조인. 카탈로그 size와 저장 size_bytes 구분 |
 | parsed_event + 파일/작업 조인 | EventRecord.event: ParsedEvent | event_id 마지막 콜론에서 line_no 복원. args/params/attrs는 JSON decode. DATA 필드명 유지 |
 | execution + 경계/메타데이터 이벤트 | Execution의 속성·시각·수행 시간 | 파생 응답값을 새 컬럼이나 metrics 복사값으로 저장하지 않음 |

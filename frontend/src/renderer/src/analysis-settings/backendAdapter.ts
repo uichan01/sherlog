@@ -16,17 +16,37 @@ function metadata(source: SourceType | undefined, scope: string | undefined, pat
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key,item[key]])) : item)
 export const emptyBackendSettings = (): SettingsData => ({modules:[],alarmFileTemplate:'',defaultModule:'',rememberLast:true,missingEndMinutes:10,deviationPercent:5,aiEnabled:false,maxEvidenceLines:100,retentionCount:20})
 export function settingsView(value: ApiSettings): SettingsData {
-  return { modules:value.modules.map(row=>({id:row.pm,name:row.pm,pathTemplate:row.root.path_template,sourceType:row.root.source_type,maskingScope:row.root.masking_scope,defaultProfileVersion:row.default_profile_version,defaultBaselineCount:row.default_baselines.length})), alarmFileTemplate:value.alarm_root?.path_template || '', alarmSourceType:value.alarm_root?.source_type,alarmMaskingScope:value.alarm_root?.masking_scope,
-    resultDirectory:value.result_directory,defaultModule:value.default_pm || '',rememberLast:value.remember_last_selection,missingEndMinutes:value.defaults.missing_end_minutes,deviationPercent:value.defaults.deviation_percent,aiEnabled:value.defaults.ai_enabled,maxEvidenceLines:value.defaults.max_evidence_lines,retentionCount:value.retention_count }
+  return { modules:value.modules.map(row=>{if(!row.module_id)throw Error('서버 모듈 ID가 없어요. 최신 설정을 다시 불러와 주세요.');return {id:row.module_id,equipmentId:row.equipment_id,aliases:[...row.aliases],name:row.pm,pathTemplate:row.root.path_template,sourceType:row.root.source_type,maskingScope:row.root.masking_scope,defaultProfileVersion:row.default_profile_version,defaultBaselineCount:row.default_baselines.length}}), alarmRoots:structuredClone(value.alarm_roots), alarmFileTemplate:'',
+    resultDirectory:value.result_directory,defaultModule:value.default_module_id || '',rememberLast:value.remember_last_selection,missingEndMinutes:value.defaults.missing_end_minutes,deviationPercent:value.defaults.deviation_percent,aiEnabled:value.defaults.ai_enabled,maxEvidenceLines:value.defaults.max_evidence_lines,retentionCount:value.retention_count }
 }
 export function settingsWrite(data: SettingsData, previous: ApiSettings): ApiSettings {
-  const modules=data.modules.map(row=>{const old=previous.modules.find(item=>item.pm===row.id);if(old && old.pm!==row.name)throw Error('등록된 PM 이름은 식별자라 이 화면에서 바꿀 수 없어요.');const profile=row.defaultProfileVersion===undefined?old?.default_profile_version??null:row.defaultProfileVersion;if(old?.default_baselines.length&&profile!==old.default_profile_version)throw Error('기본 정상 기준 참조가 있는 모듈의 프로파일은 이 화면에서 바꿀 수 없어요. 기존 참조를 보존했어요.');return {...(old || {default_profile_version:null,default_baselines:[]}),default_profile_version:profile,pm:row.name,root:metadata(row.sourceType,row.maskingScope,row.pathTemplate)}})
-  const defaultPm=data.defaultModule?data.modules.find(row=>row.id===data.defaultModule)?.name:null
-  if(data.defaultModule&&!defaultPm)throw Error('처음 고를 모듈을 확인해 주세요.')
-  return {...structuredClone(previous),modules,alarm_root:data.alarmFileTemplate?metadata(data.alarmSourceType,data.alarmMaskingScope,data.alarmFileTemplate):null,default_pm:defaultPm || null,remember_last_selection:data.rememberLast,retention_count:data.retentionCount,
+  const modules=data.modules.map(row=>{
+    const old=previous.modules.find(item=>item.module_id===row.id)
+    if(!row.equipmentId?.trim()||row.equipmentId.trim()!==row.equipmentId)throw Error('설비 식별번호를 입력해 주세요.')
+    if(old&&old.equipment_id!==row.equipmentId)throw Error('등록된 모듈의 설비 식별번호는 변경할 수 없어요. 삭제 후 다시 등록해 주세요.')
+    const profile=row.defaultProfileVersion===undefined?old?.default_profile_version??null:row.defaultProfileVersion
+    if(old?.default_baselines.length&&profile!==old.default_profile_version)throw Error('기본 정상 기준 참조가 있는 모듈의 프로파일은 이 화면에서 바꿀 수 없어요. 기존 참조를 보존했어요.')
+    return {...(old || {default_profile_version:null,default_baselines:[]}),module_id:old?.module_id??null,equipment_id:row.equipmentId,aliases:[...(row.aliases??old?.aliases??[])],default_profile_version:profile,pm:row.name,root:metadata(row.sourceType,row.maskingScope,row.pathTemplate)}
+  })
+  if(data.defaultModule&&!modules.some(row=>row.module_id===data.defaultModule))throw Error('새 모듈은 먼저 등록한 뒤 기본 모듈로 선택해 주세요.')
+  const equipment=new Set(modules.map(row=>row.equipment_id)),alarm_roots:ApiSettings['alarm_roots']={}
+  for(const [id,root] of Object.entries(data.alarmRoots??previous.alarm_roots))if(equipment.has(id)&&root.path_template)alarm_roots[id]=metadata(root.source_type,root.masking_scope,root.path_template)
+  return {...structuredClone(previous),modules,alarm_roots,default_module_id:data.defaultModule||null,remember_last_selection:data.rememberLast,retention_count:data.retentionCount,
     defaults:{...previous.defaults,missing_end_minutes:data.missingEndMinutes,deviation_percent:data.deviationPercent,ai_enabled:data.aiEnabled,max_evidence_lines:data.maxEvidenceLines} }
 }
-export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|'replaceSettings'|'checkModule'|'getConnectionStatus'|'inferPathTemplate'|'listLogDates'>): SettingsAdapter {
+// New IDs are the only fields the server may add; every other saved value must match.
+export function savedSettingsMatch(body:ApiSettings,saved:ApiSettings,previous:ApiSettings):boolean {
+  if(saved.modules.length!==body.modules.length)return false
+  const ids=saved.modules.map(row=>row.module_id)
+  if(ids.some(id=>typeof id!=='string'||!id.trim())||new Set(ids).size!==ids.length)return false
+  const normalized=structuredClone(body)
+  for(let i=0;i<normalized.modules.length;i++){
+    const requested=normalized.modules[i],received=saved.modules[i]
+    if(requested.module_id===null){if(previous.modules.some(row=>row.module_id===received.module_id))return false;requested.module_id=received.module_id}
+  }
+  return canonical(normalized)===canonical(saved)
+}
+export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|'replaceSettings'|'checkModule'|'getConnectionStatus'|'inferPathTemplate'|'listLogDates'|'findPmCandidates'>): SettingsAdapter {
   let stored: ApiSettings | null=null,etag='',revision=0,conflicted=false
   function snapshot(value: ApiSettings): SettingsSnapshot { return {version:1,source:'backend',revision:++revision,data:settingsView(value)} }
   return { source:'backend',async load(signal) {
@@ -39,25 +59,27 @@ export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|
     active(signal);if(!stored||!etag||expected!==revision||conflicted)throw new SettingsApiError('최신 설정을 다시 불러온 뒤 저장해 주세요.',conflicted)
     const body=settingsWrite(data,stored),result=await api.replaceSettings({if_match:etag,body});active(signal)
     if(!result.ok){if(result.status===412)conflicted=true;failed(result)}
-    if(!result.etag || canonical(result.data)!==canonical(body))throw Error('설정 저장 응답을 확인하지 못했어요. 최신 설정을 다시 불러와 주세요.')
+    if(!result.etag || !savedSettingsMatch(body,result.data,stored))throw Error('설정 저장 응답을 확인하지 못했어요. 최신 설정을 다시 불러와 주세요.')
     stored=structuredClone(result.data);etag=result.etag;return snapshot(stored)
   },async inferPathTemplate(pm,selectedPath,targetDate,signal) {
     active(signal)
-    const response=await api.inferPathTemplate({query:{pm},body:{selected_path:selectedPath,target_date:targetDate}})
+    const response=await api.inferPathTemplate({body:{selected_path:selectedPath,target_date:targetDate}})
     active(signal);if(!response.ok)failed(response)
     return structuredClone(response.data)
+  },async pmCandidates(path,date,signal) {
+    active(signal);const result=await api.findPmCandidates({body:{path_template:path,target_date:date}});active(signal);if(!result.ok)failed(result);return structuredClone(result.data)
   },async dates(module,month,cursor,signal) {
-    active(signal);const saved=stored?.modules.find(row=>row.pm===module.id),expected=etag
-    if(!saved||saved.pm!==module.name||saved.root.path_template!==module.pathTemplate)throw Error('서버에 저장한 모듈 경로만 날짜를 조회할 수 있어요. 먼저 설정을 저장해 주세요.')
+    active(signal);const saved=stored?.modules.find(row=>row.module_id===module.id),expected=etag
+    if(!saved||saved.equipment_id!==module.equipmentId||saved.pm!==module.name||saved.root.path_template!==module.pathTemplate)throw Error('서버에 저장한 모듈 경로만 날짜를 조회할 수 있어요. 먼저 설정을 저장해 주세요.')
     const before=await api.getSettings({});active(signal);if(!before.ok)failed(before);if(before.etag!==expected)throw Error('조회 이후 서버 설정이 바뀌었어요. 최신 설정을 다시 불러와 주세요.')
-    const result=await api.listLogDates({query:{pm:saved.pm,month:month.replace('-',''),limit:100,...(cursor?{cursor}:{})}});active(signal);if(!result.ok)failed(result)
+    const result=await api.listLogDates({query:{module_id:saved.module_id!,month:month.replace('-',''),limit:100,...(cursor?{cursor}:{})}});active(signal);if(!result.ok)failed(result)
     const after=await api.getSettings({});active(signal);if(!after.ok)failed(after);if(after.etag!==expected)throw Error('날짜 조회 중 서버 설정이 바뀌었어요. 최신 설정을 다시 불러와 주세요.')
     return structuredClone(result.data)
   },async check(module,signal) {
-    active(signal);const old=stored?.modules.find(row=>row.pm===module.id)
-    if(!old||old.pm!==module.name||old.root.path_template!==module.pathTemplate)throw Error('서버에 저장한 경로만 확인할 수 있어요. 변경 내용을 먼저 저장해 주세요.')
-    const result=await api.checkModule({query:{pm:old.pm}});active(signal);if(!result.ok)failed(result)
-    if(result.data.pm!==old.pm)throw Error('다른 모듈의 접근 확인 응답이에요.')
+    active(signal);const old=stored?.modules.find(row=>row.module_id===module.id)
+    if(!old||old.equipment_id!==module.equipmentId||old.pm!==module.name||old.root.path_template!==module.pathTemplate)throw Error('서버에 저장한 경로만 확인할 수 있어요. 변경 내용을 먼저 저장해 주세요.')
+    const result=await api.checkModule({query:{module_id:old.module_id!}});active(signal);if(!result.ok)failed(result)
+    if(result.data.module_id!==old.module_id)throw Error('다른 모듈의 접근 확인 응답이에요.')
     return {source:'backend',moduleId:module.id,pathTemplate:module.pathTemplate,status:result.data.state,days:[]}
   } }
 }

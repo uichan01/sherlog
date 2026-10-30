@@ -1,8 +1,8 @@
 # SHERLOG 설정 API
 
-> S15P31B107-67 · 2026-10-27 · BE 1 / FE 1 연동 기준
+> S15P31B107-67 · 2026-10-27 · BE 1 / FE 1 연동 기준 · 2026-10-30 모듈 식별(설비 식별번호·PM 이름·module_id) 반영
 
-PM·로그 루트·별칭·기본 프로파일/정상 기준·탐지/AI/보관 정책을 저장한다. [Settings 계약](api/API_CONTRACT.json), [실행 안내](BACKEND_SETUP.md), [SQLite 수명주기](architecture/SQLITE_RUNTIME.md)를 함께 따른다. 설정을 바꿔도 기존 작업의 config_json은 수정하지 않는다.
+모듈(설비 식별번호·PM 이름·별칭·로그 루트)·설비별 알람 루트·기본 프로파일/정상 기준·탐지/AI/보관 정책을 저장한다. [Settings 계약](api/API_CONTRACT.json), [실행 안내](BACKEND_SETUP.md), [SQLite 수명주기](architecture/SQLITE_RUNTIME.md)를 함께 따른다. 설정을 바꿔도 기존 작업의 config_json은 수정하지 않는다.
 
 ## 호출 순서
 
@@ -27,16 +27,39 @@ If-Match 누락은 **428 IF_MATCH_REQUIRED**, 이전 값·weak·wildcard·여러
 
 | 항목 | 최초 값 / 규칙 |
 | --- | --- |
-| modules / alarm_root / pm_aliases / default_pm | `[]` / `null` / `{}` / `null`. 가상의 PM·경로·접근 성공을 만들지 않음 |
+| modules / alarm_roots / default_module_id | `[]` / `{}` / `null`. 가상의 PM·경로·접근 성공을 만들지 않음 |
 | missing_end_minutes / deviation_percent | 10분 / 5%. 유한 숫자이며 각각 >0 / 0~100 |
 | ai_enabled / max_evidence_lines | false / 100. 근거 줄 수는 정수 1~1000 |
 | rules_version | `rules-demo-v1`. 현재 계약 예시의 식별자만 지원. 실제 탐지 엔진이나 미결정 업무 규칙(-22)의 구현 완료를 뜻하지 않음 |
 | retention_count / remember_last_selection | 20 / true. 보존 건수는 양의 정수. 실제 보관 정리(-86), 성공한 full 작업 선택 반영(-71/-84)은 해당 실행기에서 연결 |
-| 기본 선택 | default_pm은 등록 PM 또는 null. 프로파일은 null 또는 DB에 등록된 approved 버전. 기준은 같은 PM·기본 프로파일에 속한 ID만 허용 |
+| 기본 선택 | default_module_id는 등록 모듈의 module_id 또는 null. 프로파일은 null 또는 DB에 등록된 approved 버전. 기준은 같은 모듈·기본 프로파일에 속한 ID만 허용 |
 
-모든 키는 계약대로 필수이며 null 가능 여부를 구분한다. 추가 키·문자열 숫자·boolean 대신 정수·범위 밖 값·NaN/Infinity를 거부한다. PM 이름은 대소문자를 보존하며 중복·공백뿐인 이름·앞뒤 공백을 거부한다. `alarm`은 작업 roots의 공통 알람 키이므로 PM 이름으로 사용하지 않는다.
+모든 키는 계약대로 필수이며 null 가능 여부를 구분한다. 추가 키·문자열 숫자·boolean 대신 정수·범위 밖 값·NaN/Infinity를 거부한다.
 
-별칭 값은 등록된 대표 PM을 직접 가리켜야 한다. 별칭 체인과 다른 대표 PM 이름을 덮어쓰는 별칭을 허용하지 않는다. 마지막 PM 삭제는 **409 RESOURCE_IN_USE**다. 첫 설치에서 계속 빈 설정을 저장하는 것은 허용한다. 승인되지 않은/없는 기본 프로파일은 **409 PROFILE_NOT_APPROVED**, 없거나 PM·프로파일이 다른 기준은 **409 BASELINE_SCOPE_MISMATCH**다. 기준의 레시피·공정 유형과 실제 분석 대상의 일치는 작업 접수 때 추가 검사한다.
+### 모듈 식별
+
+모듈은 **설비 식별번호(equipment_id) + PM 이름(pm)** 으로 구분하고, 이력은 이름·경로와 분리된 **module_id**로 잇는다.
+
+```json
+{"module_id": null, "equipment_id": "EQ-01", "pm": "Module1", "aliases": ["PM6"],
+ "root": {"path_template": "D:\\EQ01\\{날짜}\\Module1", "source_type": "MENTOR_DUMMY", "masking_scope": "dummy"},
+ "default_profile_version": null, "default_baselines": []}
+```
+
+| 규칙 | 동작 |
+| --- | --- |
+| module_id | 새 모듈은 `null`로 보내면 PUT 응답에 서버가 발급한 값이 온다. 이후 바뀌지 않는다. 이전 설정에 없던 값(클라이언트가 만든 값·삭제된 모듈의 값)은 **422** |
+| equipment_id 변경 | 등록된 module_id의 설비를 바꾸면 **422**. 설비가 바뀌면 알람 귀속도 바뀌므로 삭제 후 새로 등록한다 |
+| pm | 로그에 적힌 이름 그대로(대소문자 보존). **같은 설비 안의 중복은 422, 다른 설비의 동명 PM은 허용**. `alarm`은 작업 roots의 알람 키라 쓰지 않는다 |
+| aliases | 같은 설비 로그의 다른 표기(예: 알람 로그의 `PM6`). 같은 설비의 PM 이름·다른 별칭과 겹치면 422. 다른 설비에는 영향 없음 |
+| alarm_roots | `{설비 식별번호: RootConfig}`. 알람 로그는 설비마다 하나라서 모듈이 아니라 설비에 둔다. 등록된 설비가 아닌 키는 422 |
+| 이름·경로 변경 | module_id가 유지되므로 기존 작업·분석 날짜 표시·정상 기준이 그대로 이어진다. 과거 작업은 config_json의 당시 이름·경로로 표시한다 |
+
+이름·별칭·공백뿐인 값·앞뒤 공백은 거부한다. 다른 API(카탈로그·작업·이력·프로파일)는 모듈을 **module_id로만** 받는다. 이름이나 별칭을 module_id 자리에 넣으면 404다. 별칭은 API 입력 해석에 쓰지 않고 파싱 때 같은 설비 로그의 줄 이름을 PM 이름으로 맞추는 데만 쓴다.
+
+마지막 PM 삭제는 **409 RESOURCE_IN_USE**다. 첫 설치에서 계속 빈 설정을 저장하는 것은 허용한다. 승인되지 않은/없는 기본 프로파일은 **409 PROFILE_NOT_APPROVED**, 없거나 모듈·프로파일이 다른 기준은 **409 BASELINE_SCOPE_MISMATCH**다. 기준의 레시피·공정 유형과 실제 분석 대상의 일치는 작업 접수 때 추가 검사한다.
+
+이전 형식(`pm_aliases`·`alarm_root`·`default_pm`)의 설정 파일과 user_version 1 DB는 자동 이전하지 않는다. 출시 전 로컬 더미 데이터뿐이라 2026-10-30 팀 결정으로 버렸다. 기동 시 SETTINGS_INVALID 또는 DB_UNSUPPORTED_VERSION이면 새 결과 폴더로 시작한다.
 
 RootConfig는 `{날짜}` 한 개가 있는 절대 Windows 로컬/UNC 경로와 source_type, 비어 있지 않은 masking_scope를 받는다. 장치 경로·URI·계정/암호를 넣은 UNC·상위 이동·다른 자리표시자는 거부한다. Linux 개발/CI의 절대 로컬 경로도 지원한다. **설정 저장 시 로그 폴더를 열거나 접근 성공을 판정하지 않는다.** 경로가 바뀌어도 과거 available/checked_at을 재사용할 수 없으며, 해당 키 자체가 Settings에 없다. [카탈로그 API(-68)](CATALOG_API.md)는 현재 설정으로 접근을 새로 확인한다. 원문 UNC 허용과 결과 DB의 로컬 고정 디스크 제한을 구분한다.
 
@@ -52,12 +75,14 @@ RootConfig는 `{날짜}` 한 개가 있는 절대 Windows 로컬/UNC 경로와 s
 
 ## 후속 모듈에서 사용하는 방법
 
-`app.state.runtime.settings`가 앱의 SettingsService다. `get()`은 새 DTO와 ETag를 반환한다. `capture(pm)`은 **새 작업에 쓸** roots·pm_aliases·policy 조각을 독립 dict로 복사한다.
+`app.state.runtime.settings`가 앱의 SettingsService다. `get()`은 새 DTO와 ETag를 반환한다. `capture(module_id)`은 **새 작업에 쓸** equipment_id·pm·roots·pm_aliases·policy 조각을 독립 dict로 복사한다. 같은 조각을 만드는 함수는 `settings_service.find_module`·`module_scope`이며 작업·프로파일 서비스도 이것을 쓴다.
 
 ```python
-fragment = runtime.settings.capture('Module1')
-# fragment['roots']['Module1']에는 path_template/source_type/masking_scope가 있다.
-# 공통 알람이 설정되면 roots['alarm']도 포함한다.
+fragment = runtime.settings.capture(module_id)
+# fragment['equipment_id'], fragment['pm']: 접수 시점 이름(표시용 사본)
+# fragment['roots'][fragment['pm']]에는 path_template/source_type/masking_scope가 있다.
+# 그 설비의 알람 루트가 있으면 roots['alarm']도 포함한다.
+# fragment['pm_aliases']는 같은 설비 모듈의 {별칭: PM 이름}뿐이다. 파싱 엔진에 그대로 넘긴다.
 # -71/-84의 작업 생성자가 mode/baselines/관측 범위/동의 등을 더하고
 # 실제 요청의 프로파일·권한을 재검증한 뒤 writer에 config_json으로 저장한다.
 ```
@@ -68,4 +93,4 @@ fragment = runtime.settings.capture('Module1')
 
 ## 검증
 
-`backend/tests/test_settings.py`는 실제 임시 파일·SQLite와 HTTP 요청으로 최초/재기동·ETag·동시 편집·중첩 DTO·PM/별칭/기본 선택·루트 규칙·저장 오류 후 이전 값 보존·활성 작업 snapshot 보존을 검증한다. fsync의 ENOSPC와 replace의 EACCES를 주입하며 실제 디스크를 채우지 않는다. 실제 자식 프로세스 테스트는 설정 GET/PUT과 깨진 설정의 ready 미출력을 확인한다. 계약 검사는 실제 라우트, Settings/ModuleConfig/RootConfig/Policy의 전체 타입·필수·null·범위, If-Match·ETag를 대조한다.
+`backend/tests/test_settings.py`는 실제 임시 파일·SQLite와 HTTP 요청으로 최초/재기동·ETag·동시 편집·중첩 DTO·module_id 발급/불변·설비 범위 PM/별칭 중복·다른 설비 동명 PM·설비별 알람 루트·기본 선택·루트 규칙·저장 오류 후 이전 값 보존·활성 작업 snapshot 보존을 검증한다. fsync의 ENOSPC와 replace의 EACCES를 주입하며 실제 디스크를 채우지 않는다. 실제 자식 프로세스 테스트는 설정 GET/PUT과 깨진 설정의 ready 미출력을 확인한다. 계약 검사는 실제 라우트, Settings/ModuleConfig/RootConfig/Policy의 전체 타입·필수·null·범위, If-Match·ETag를 대조한다.

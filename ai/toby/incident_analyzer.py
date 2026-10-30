@@ -1,0 +1,276 @@
+"""Toby: investigate one rule-selected incident using database tools and an LLM."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+from .llm_tools import InvestigationTools
+
+GMS_ENDPOINT="https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions"
+CALL_USAGE=[]
+
+
+def _api_key(base_url: str) -> str:
+    if "gms.ssafy.io" in base_url:
+        value=os.environ.get("GMS_API_KEY")
+        if not value:
+            raise RuntimeError("GMS_API_KEY is required for GMS requests")
+        return value
+    return os.environ.get("OPENAI_API_KEY", "EMPTY")
+
+SEARCH = """Investigate the selected incident. Return a JSON object only.
+To search: {"phase":"search","requests":[{"tool":"get_process_inventory"}],"reason":"..."}
+To stop: {"phase":"finish","requests":[],"reason":"..."}
+Available tools: get_process_inventory(cursor), get_execution_context(execution_id,relation=self|parents_children,cursor), get_events_around(event_id,before_seconds,after_seconds,cursor), get_normal_comparison(execution_id,cursor), get_parameter_history(module,metric,cursor), open_events(event_ids).
+For the first page OMIT cursor. Use a positive cursor only when a tool returned that exact next_cursor for the same query. Cursor is a page number, not a search round or Step number. Always return one of the two phase schemas above; never copy the input JSON as your response.
+IDs must come from supplied data. At most two requests per round. Check the observed Process broadly when needed. Seek direct messages, prior same-module activity, parent/child execution and concurrent module evidence. A relationship inferred from time alone is uncertain. Summaries identify places to inspect; cite raw events for claims. If no cause is observed, say so. Do not assume the provided normal corpus was engineer approved."""
+
+FINAL = """Return a JSON object only with keys primary_event_id, findings, physical_cause_confirmed, limitations.
+findings is an array of objects with event_id, evidence_event_ids, observation_status, incident_relation, recovery_status, description.
+observation_status: directly_observed|inferred|unknown. incident_relation: direct_log_link|plausible|not_established|unrelated. recovery_status: recovered|not_observed|unknown.
+primary_event_id is the most useful raw event for an engineer to inspect, or null. For an ABORT/ALARM boundary, seek an earlier abnormal event. For a Run with no End in the supplied capture, consider the last observed unfinished child event after the Run. An open execution does not prove a log cutoff, PC shutdown, or hardware failure; the capture may be incomplete. A downstream ABORT, selected alarm, or Run/End boundary is not a proven source. Distinguish what the logs say from a physical hardware cause. Use only supplied raw event IDs. An event's module is the log source, not necessarily the failed hardware. If logs do not show a cause, use null and explain the limit."""
+FINAL += "\nphysical_cause_confirmed MUST be true or false, NEVER null; use false when uncertain. limitations MUST be an array. Write descriptions and limitations in Korean."
+
+
+def _json_response(base_url: str, model: str, system: str, user: str, max_tokens: int = 3000) -> dict:
+    url=base_url.rstrip("/")
+    if not url.endswith("/chat/completions"):
+        url += "/chat/completions"
+    payload={"model":model,"messages":[{"role":"system","content":system},
+        {"role":"user","content":user}],"max_tokens":max_tokens,"temperature":0,
+        "response_format":{"type":"json_object"}}
+    data=json.dumps(payload,ensure_ascii=False).encode("utf-8")
+    req=urllib.request.Request(url,data=data,headers={"Content-Type":"application/json",
+        "Authorization":"Bearer "+_api_key(base_url)})
+    began=time.perf_counter()
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req,timeout=180) as response:
+                body=json.load(response)
+            break
+        except urllib.error.HTTPError as error:
+            if error.code not in (429,500,502,503,504) or attempt==3:
+                raise
+            time.sleep(2**attempt)
+        except (urllib.error.URLError,TimeoutError):
+            if attempt==3:
+                raise
+            time.sleep(2**attempt)
+    CALL_USAGE.append({"usage":body.get("usage",{}),"elapsed_seconds":round(time.perf_counter()-began,3),
+                       "model":body.get("model",model)})
+    content=body["choices"][0]["message"]["content"].strip()
+    if content.startswith("```"):
+        content=content.split("\n",1)[-1].rsplit("```",1)[0].strip()
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError as exc:
+        if body["choices"][0].get("finish_reason")=="length" and max_tokens<6000:
+            return _json_response(base_url,model,system,user,max_tokens=6000)
+        raise ValueError(f"LLM returned invalid JSON (finish_reason={body['choices'][0].get('finish_reason')}, chars={len(content)})") from exc
+
+
+def _bounded(value: dict, max_chars: int) -> str:
+    """Remove trailing raw rows before serialization crosses a conservative limit."""
+    copy=json.loads(json.dumps(value,ensure_ascii=False,default=str))
+    while len(json.dumps(copy,ensure_ascii=False))>max_chars:
+        nested=[o.get("result",{}) for o in copy.get("tool_results",[])]
+        with_raw=[x for x in nested if x.get("raw_events")]
+        if with_raw:
+            max(with_raw,key=lambda x:len(x["raw_events"]))["raw_events"].pop()
+        elif copy.get("raw_events"):
+            copy["raw_events"].pop()
+        elif copy.get("boundary_events"):
+            copy["boundary_events"].pop()
+            copy["boundaries_truncated"]=True
+        elif copy.get("execution_graph"):
+            copy["execution_graph"].pop()
+            copy["graph_truncated"]=True
+        elif copy.get("deviations"):
+            copy["deviations"].pop()
+        elif copy.get("search_summaries"):
+            copy["search_summaries"].pop()
+        else:
+            raise ValueError("metadata alone exceeds request budget")
+    return json.dumps(copy,ensure_ascii=False,default=str)
+
+
+def _search_history_entry(number: int, decision: dict, outputs: list[dict]) -> dict:
+    """Keep the model's purpose separate from facts returned by search tools."""
+    entry = {"round": number, "llm_reason_unverified": str(decision.get("reason", ""))[:240],
+             "tool_observations": []}
+    for output in outputs:
+        request = output.get("request", {})
+        result = output.get("result", {})
+        summary = result.get("summary", {})
+        entry["tool_observations"].append({
+            "tool": request.get("tool"),
+            "scope": {k: v for k, v in request.items() if k != "tool"},
+            "llm_tool_reason_unverified": output.get("llm_tool_reason_unverified"),
+            "summary": {k: summary[k] for k in
+                        ("scope", "rows_scanned", "candidate_count", "raw_count",
+                         "next_cursor", "includes_other_processes") if k in summary},
+            "returned_raw_event_ids": [x["id"] for x in result.get("raw_events", [])[:20]],
+            "error": output.get("error"),
+        })
+    return entry
+
+
+def _schema_issues(answer: dict) -> list[str]:
+    issues=[]
+    if not isinstance(answer,dict):
+        return ["answer_not_object"]
+    if answer.get("primary_event_id") is not None and type(answer["primary_event_id"])!=int:
+        issues.append("primary_event_id_not_int_or_null")
+    if type(answer.get("physical_cause_confirmed")) is not bool:
+        issues.append("physical_cause_confirmed_not_boolean")
+    if not isinstance(answer.get("limitations"),list):
+        issues.append("limitations_not_array")
+    if not isinstance(answer.get("findings"),list):
+        issues.append("findings_not_array")
+    else:
+        for n, finding in enumerate(answer["findings"]):
+            if not isinstance(finding,dict) or type(finding.get("event_id"))!=int or not isinstance(finding.get("evidence_event_ids"),list):
+                issues.append(f"finding_{n}_invalid")
+    return issues
+
+
+def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | None,
+            rounds: int = 5, dry_run: bool = False, final_system: str | None = None,
+            search_system: str | None = None, search_ledger: bool = False) -> dict:
+    CALL_USAGE.clear()
+    initial=tools.initial()
+    final_system=final_system or FINAL
+    search_system=search_system or SEARCH
+    if search_ledger:
+        search_system += ("\nFor each search request, add a short reason stating what you expect to verify. "
+                          "Treat search reasons as hypotheses; separate them from observed tool results. "
+                          "Review SEARCH HISTORY before choosing another tool or finishing.")
+    # Character bound is intentionally below 30k tokens; the exact tokenizer
+    # remains deployment-specific and must be checked against server usage.
+    initial_text=_bounded(initial,26000)
+    trace=[]
+    history=[]
+    if dry_run:
+        probes={"process_inventory":tools.call("get_process_inventory"),
+                "time_window":tools.call("get_events_around",event_id=tools.anchor["id"],
+                                          before_seconds=60,after_seconds=10)}
+        if tools.incident.get("execution_id") is not None:
+            probes["execution_context"]=tools.call("get_execution_context",
+                execution_id=tools.incident["execution_id"],relation="parents_children")
+        step=next((x for x in initial["execution_graph"] if x["kind"]=="step"),None)
+        if step:
+            probes["normal_comparison"]=tools.call("get_normal_comparison",execution_id=step["id"])
+        return {"status":"DRY_RUN","initial_context":initial,"first_search_system":search_system,
+                "first_search_user":initial_text,"tool_probes":probes,"llm_called":False}
+    if not base_url or not model:
+        raise ValueError("LLM requires --base-url and --model")
+    latest=""
+    called=set()
+    for number in range(1,rounds+1):
+        history_text=("\n[SEARCH HISTORY: tool observations are facts; LLM reasons are unverified]\n"+
+                      json.dumps(history,ensure_ascii=False) if search_ledger and history else "")
+        prompt=initial_text+history_text+"\n[LAST TOOL RESULT]\n"+latest+f"\n[ROUND {number}/{rounds}]"
+        decision=_json_response(base_url,model,search_system,prompt)
+        if decision.get("phase") not in ("search","finish"):
+            decision=_json_response(base_url,model,search_system+"\nPrevious response omitted the required phase. Reply only with phase/search or phase/finish JSON.",prompt)
+        trace.append({"round":number,"decision":decision})
+        if decision.get("phase")=="finish":
+            break
+        if decision.get("phase")!="search" or not isinstance(decision.get("requests"),list):
+            latest=json.dumps({"error":"invalid phase or requests"}); continue
+        outputs=[]
+        for request in decision["requests"][:2]:
+            if not isinstance(request,dict):
+                outputs.append({"error":"invalid request"});continue
+            request_reason=str(request.get("reason", ""))[:180] if search_ledger else None
+            request={k:v for k,v in request.items() if k!="reason"}
+            if request.get("cursor") in (None,0,""):
+                request.pop("cursor",None)
+            signature=json.dumps(request,sort_keys=True,ensure_ascii=False)
+            if signature in called:
+                output={"error":"duplicate request","request":request}
+                if search_ledger:
+                    output["llm_tool_reason_unverified"]=request_reason
+                outputs.append(output);continue
+            called.add(signature)
+            try:
+                result=tools.call(**request)
+                output={"request":request,"result":result}
+            except (ValueError,TypeError) as exc:
+                output={"request":request,"error":str(exc)}
+            if search_ledger:
+                output["llm_tool_reason_unverified"]=request_reason
+            outputs.append(output)
+        latest=_bounded({"tool_results":outputs},16000)
+        trace[-1]["tool_results"]=outputs
+        if search_ledger:
+            history.append(_search_history_entry(number, decision, outputs))
+    # Preserve raw evidence from each tool round while bounding the final call.
+    evidence=[]
+    for item in trace:
+        for output in item.get("tool_results",[]):
+            evidence.extend(output.get("result",{}).get("raw_events",[]))
+    protected=initial.get("protected_raw_events",[])
+    unique={e["id"]:e for e in [*protected,*evidence]}
+    final_context={"incident":initial["incident"],"anchor":initial["anchor"],
+                   "execution_graph":initial["execution_graph"],
+                   "boundary_events":initial["boundary_events"],
+                   "raw_events":list(unique.values()),
+                   "search_summaries":[o.get("result",{}).get("summary",{}) for t in trace for o in t.get("tool_results",[])]}
+    if "observed_facts" in initial:
+        final_context["observed_facts"]=initial["observed_facts"]
+    if search_ledger:
+        final_context["search_history"]=history
+    final_text=_bounded(final_context,52000)
+    answer=_json_response(base_url,model,final_system,final_text,max_tokens=3000)
+    issues=_schema_issues(answer)
+    if issues:
+        answer=_json_response(base_url,model,final_system+"\nCorrect these schema errors: "+", ".join(issues),
+                              final_text+"\n[PREVIOUS ANSWER]\n"+json.dumps(answer,ensure_ascii=False),max_tokens=3000)
+        issues=_schema_issues(answer)
+    raw_schema_issues=issues.copy()
+    normalization_warnings=[]
+    if answer.get("physical_cause_confirmed") is None:
+        answer["physical_cause_confirmed"]=False
+        normalization_warnings.append("null_physical_cause_conservatively_set_false")
+    if isinstance(answer.get("limitations"),str):
+        answer["limitations"]=[answer["limitations"]]
+        normalization_warnings.append("string_limitations_wrapped_as_array")
+    issues=_schema_issues(answer)
+    provided=json.loads(final_text)
+    visible={provided["anchor"]["id"]}
+    visible.update(e["id"] for e in provided.get("boundary_events",[]))
+    visible.update(e["id"] for e in provided.get("raw_events",[]))
+    for finding in answer.get("findings",[]):
+        eid=finding.get("event_id")
+        if (type(eid)==int and eid in visible and finding.get("observation_status")=="inferred"):
+            observed=tools.db.execute("SELECT kind FROM events WHERE id=?",(eid,)).fetchone()
+            if observed and observed[0] in ("error","alarm","warning"):
+                finding["observation_status"]="directly_observed"
+                normalization_warnings.append(f"observed_log_event_{eid}_was_labeled_inferred")
+    cited=[]
+    for finding in answer.get("findings",[]):
+        cited.extend(finding.get("evidence_event_ids",[]))
+        if finding.get("event_id") is not None:
+            cited.append(finding["event_id"])
+    if answer.get("primary_event_id") is not None:
+        cited.append(answer["primary_event_id"])
+    invalid=[x for x in cited if type(x)!=int or x not in visible]
+    source=[]
+    for eid in sorted(set(x for x in cited if type(x)==int and x in visible)):
+        row=tools.db.execute("SELECT source_file,source_line,module,ts FROM events WHERE id=?",(eid,)).fetchone()
+        source.append({"event_id":eid,"source_file":row[0],"source_line":row[1],
+                       "source_module":row[2],"ts":row[3]})
+    status="INVALID_SCHEMA" if issues else ("VALID_CITATIONS" if not invalid else "INVALID_CITATIONS")
+    return {"status":status,"schema_issues":issues,"raw_schema_issues":raw_schema_issues,
+            "normalization_warnings":normalization_warnings,
+            "incident":tools.incident,"answer":answer,"invalid_citation_ids":invalid,
+            "sources":source,"trace":trace,"llm_called":True,
+            "search_history":history if search_ledger else None,
+            "final_input_raw_event_ids":[e["id"] for e in provided.get("raw_events",[])],
+            "initial_input_raw_event_ids":[e["id"] for e in json.loads(initial_text).get("protected_raw_events",[])],
+            "api_calls":CALL_USAGE.copy(),
+            "note":"Citation validity and source module do not prove causal correctness."}

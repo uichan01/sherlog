@@ -25,7 +25,7 @@ CREATE_RULES = [{'if':{'properties':{'mode':{'const':'process_index'}}},
 
 class JobCreate(ApiModel):
     model_config = {**ApiModel.model_config,'json_schema_extra':{'allOf':CREATE_RULES}}
-    pm: str
+    module_id: str
     target_date: str = Field(pattern=r'^\d{8}$')
     profile_version: NonEmpty
     mode: Mode
@@ -54,6 +54,8 @@ class JobProgress(ApiModel):
     model_config = {**ApiModel.model_config,'json_schema_extra':{'allOf':STATE_RULES}}
     job_id: NonEmpty
     profile_version: NonEmpty
+    module_id: str
+    equipment_id: str  # snapshot at admission, for display
     pm: str
     target_date: str = Field(pattern=r'^\d{8}$')
     status: Status
@@ -91,6 +93,8 @@ class JobFilePage(ApiModel):
 class JobListItem(ApiModel):
     job_id: NonEmpty
     profile_version: NonEmpty
+    module_id: str
+    equipment_id: str
     pm: str
     target_date: str = Field(pattern=r'^\d{8}$')
     status: Status

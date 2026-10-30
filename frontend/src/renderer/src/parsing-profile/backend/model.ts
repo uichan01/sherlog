@@ -30,7 +30,7 @@ export class BackendProfileModel {
       this.patch({page:structuredClone(page),listing:false})
       if(!this.state.selectedId){
         let preferred:string|null=null
-        if(!cursor&&!filter){const settings=result(await this.api.getSettings({}));if(serial!==this.listSerial)return;const module=settings.modules.find(row=>row.pm===this.logs.moduleId);if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('선택 후 모듈 경로가 바뀌었어요. 로그 선택에서 다시 확인해 주세요.');preferred=module.default_profile_version||null}
+        if(!cursor&&!filter){const settings=result(await this.api.getSettings({}));if(serial!==this.listSerial)return;const module=settings.modules.find(row=>row.module_id===this.logs.moduleId);if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('선택 후 모듈 경로가 바뀌었어요. 로그 선택에서 다시 확인해 주세요.');preferred=module.default_profile_version||null}
         if(serial!==this.listSerial||this.state.selectedId)return
         if(preferred){await this.select(preferred);if(serial===this.listSerial&&this.state.record?.profile_version===preferred)this.patch({notice:'모듈에 저장된 기본 프로파일을 우선 선택했어요. 현재 파일의 표본 검증은 새로 진행해 주세요.'})}
         else if(page.items.length)await this.select(page.items.find(row=>row.status==='approved')?.profile_version||page.items[0].profile_version)
@@ -49,7 +49,7 @@ export class BackendProfileModel {
   private fail(error:unknown){const code=error instanceof RequestError?error.code:'';this.patch({working:false,error:error instanceof Error?error.message:'프로파일 요청 실패',fresh:false,warningsAccepted:false,conflict:code==='EDIT_CONFLICT'})}
   private async scope(){
     if(this.logs.dataSource!=='backend')throw Error('실제 로그 선택이 필요해요.')
-    const settings=result(await this.api.getSettings({})),module=settings.modules.find(row=>row.pm===this.logs.moduleId)
+    const settings=result(await this.api.getSettings({})),module=settings.modules.find(row=>row.module_id===this.logs.moduleId)
     if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('선택 후 모듈 경로가 바뀌었어요. 로그 선택에서 다시 조회해 주세요.')
   }
   async save(profile:ApiParsingProfile,editing:boolean):Promise<boolean>{
@@ -67,9 +67,9 @@ export class BackendProfileModel {
     const serial=++this.mutationSerial,id=this.state.selectedId,allow=this.state.allowAlarm,etag=this.state.etag
     this.patch({working:true,error:'',notice:'',fresh:false,live:null,warningsAccepted:false})
     try {await this.scope();if(serial!==this.mutationSerial)return
-      const validation=tagged(await this.api.validateProfile({query:{profile_version:id},if_match:etag,body:{selection:{pm:this.logs.moduleId,target_date:this.logs.date},allow_alarm_unavailable:allow}}));if(serial!==this.mutationSerial)return
-      const live=validation.value,root=live.roots[this.logs.moduleId]
-      if(live.selection.pm!==this.logs.moduleId||live.selection.target_date!==this.logs.date||live.report.profile_version!==id||live.allow_alarm_unavailable!==allow||!root||root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('현재 모듈·날짜·경로와 검증 결과가 달라요.')
+      const validation=tagged(await this.api.validateProfile({query:{profile_version:id},if_match:etag,body:{selection:{module_id:this.logs.moduleId,target_date:this.logs.date},allow_alarm_unavailable:allow}}));if(serial!==this.mutationSerial)return
+      const live=validation.value,root=Object.entries(live.roots).find(([key])=>key!=='alarm')?.[1]
+      if(live.selection.module_id!==this.logs.moduleId||live.selection.target_date!==this.logs.date||live.report.profile_version!==id||live.allow_alarm_unavailable!==allow||!root||root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('현재 모듈·날짜·경로와 검증 결과가 달라요.')
       const detail=tagged(await this.api.getProfile({query:{profile_version:id}}));if(serial!==this.mutationSerial)return
       if(detail.etag!==validation.etag||detail.value.profile_version!==id)throw new RequestError('EDIT_CONFLICT',messages.EDIT_CONFLICT)
       this.patch({record:structuredClone(detail.value),etag:detail.etag,live:structuredClone(live),fresh:true,working:false,notice:'현재 파일의 종류별 앞 200행 표본 검증을 마쳤어요. 전체 파싱 결과는 아니에요.'})

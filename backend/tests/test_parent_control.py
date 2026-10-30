@@ -54,11 +54,13 @@ def test_waiting_for_parent_control_does_not_block_data_spawn(tmp_path):
         ready = json.loads(lines.get(timeout=15))
         with httpx.Client(base_url=f'http://127.0.0.1:{ready["port"]}', headers={'X-Sherlog-Session': token}, timeout=70, trust_env=False) as client:
             initial = client.get('/api/settings'); body = initial.json()
-            body.update(modules=[{'pm':'Module1','root':{'path_template':str(day.parent / '{날짜}'),'source_type':'SYNTHETIC','masking_scope':'synthetic'},'default_profile_version':None,'default_baselines':[]}], default_pm='Module1')
-            assert client.put('/api/settings', json=body, headers={'If-Match':initial.headers['etag']}).status_code == 200
+            body.update(modules=[{'module_id':None,'equipment_id':'EQ1','pm':'Module1','aliases':[],'root':{'path_template':str(day.parent / '{날짜}'),'source_type':'SYNTHETIC','masking_scope':'synthetic'},'default_profile_version':None,'default_baselines':[]}])
+            saved = client.put('/api/settings', json=body, headers={'If-Match':initial.headers['etag']})
+            assert saved.status_code == 200
+            module_id = saved.json()['modules'][0]['module_id']
             created = client.post('/api/profiles', json={'profile':profile()})
             checked = client.post('/api/profiles/validate', params={'profile_version':'synthetic-v1'}, headers={'If-Match':created.headers['etag']},
-                                  json={'selection':{'pm':'Module1','target_date':'20261006'},'allow_alarm_unavailable':True})
+                                  json={'selection':{'module_id':module_id,'target_date':'20261006'},'allow_alarm_unavailable':True})
             assert checked.status_code == 200, checked.text
             assert checked.json()['report']['can_proceed'], checked.text
         process.stdin.write('{"type":"shutdown"}\n'); process.stdin.flush()

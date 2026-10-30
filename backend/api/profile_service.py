@@ -8,9 +8,10 @@ import threading
 from api.catalog_paging import CatalogPaging, digest, stale
 from api.catalog_service import date_value
 from api.errors import ApiError
-from api.profile_models import ProfileValidation, ProfileSummaryPage, Selection
+from api.profile_models import ProfileValidation, ProfileSummaryPage
 from api.profile_repository import ProfileRepository, load_profile, precondition, public_record, record_tag, row_for, rules_digest
 from api.profile_runner import ProfileRunner
+from api.settings_service import find_module, module_scope
 from parsing.catalog import root_dir
 from parsing.models import LogFile
 from parsing.runner import FileJob
@@ -81,17 +82,12 @@ class ProfileService:
     def _selection(self, selection):
         date_value(selection.target_date)
         settings, tag = self.settings.get()
-        pm = settings.pm_aliases.get(selection.pm,selection.pm)
-        module = next((m for m in settings.modules if m.pm == pm),None)
-        if module is None:
-            raise ApiError(404,'RESOURCE_NOT_FOUND','등록된 PM을 찾을 수 없습니다.')
-        roots = {pm:module.root.model_dump(mode='json')}
-        if settings.alarm_root is not None:
-            roots['alarm'] = settings.alarm_root.model_dump(mode='json')
-        return Selection(pm=pm,target_date=selection.target_date), settings, tag, roots
+        module = find_module(settings,selection.module_id)
+        roots, aliases = module_scope(settings,module)
+        return selection, module, settings, tag, roots, aliases
 
     async def _scan(self, profile, selection):
-        selection, settings, tag, roots = self._selection(selection)
+        selection, module, settings, tag, roots, aliases = self._selection(selection)
         catalogs = {}
         available = []
         warnings = []
@@ -127,7 +123,7 @@ class ProfileService:
                 if file.log_type is not None:
                     seen.add(file.log_type)
         jobs = [FileJob(root_dir(roots[file.source_root]['path_template']) / file.source_file,file,
-                        pm=None if file.log_type == 'alarm' else selection.pm) for file in chosen]
+                        pm=None if file.log_type == 'alarm' else module.pm) for file in chosen]
         probe_files = [{'path':str(job.path),'base':str(root_dir(roots[job.log_file.source_root]['path_template']))}
                        for job in jobs if job.log_file.log_type is not None]
         try:
@@ -137,7 +133,7 @@ class ProfileService:
                 revalidation()
             raise
         signature = digest({'catalogs':catalogs,'access':proof})
-        return {'selection':selection,'settings':settings,'tag':tag,'roots':roots,'jobs':jobs,
+        return {'selection':selection,'settings':settings,'tag':tag,'roots':roots,'aliases':aliases,'jobs':jobs,
                 'files':chosen,'signature':signature,'warnings':warnings}
 
     async def _finish(self, callback):
@@ -157,7 +153,7 @@ class ProfileService:
             try:
                 row = self.repository.get(version);precondition(row,expected);profile = load_profile(row)
                 before = await self._scan(profile,body.selection)
-                report = await self.runner.run(before['jobs'],profile,before['settings'].pm_aliases)
+                report = await self.runner.run(before['jobs'],profile,before['aliases'])
                 after = await self._scan(profile,body.selection)
                 if (before['tag'],before['signature']) != (after['tag'],after['signature']):
                     revalidation()

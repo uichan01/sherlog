@@ -132,39 +132,17 @@ def test_metadata_is_confirmed_missing_or_conflict_with_its_evidence():
         "lot": "missing", "pj": "confirmed", "recipe": "confirmed", "wafer": "missing", "slot": "missing"}
 
 
-def runs(*segs):
-    x = build_hierarchy([Segment(s, True) for s in segs]).executions
-    return {e.execution_id: (e.wafer_run_id, e.metrics.get("expected_process_types"))
-            for e in x if e.execution_type == "process"}
-
-
-def post(n, ms, **kw):
-    return process(n, ms, kind="POST", attrs={"pj": "PJ1", "recipe": "ISD"}, sub="FUNC_FNC_POST", **kw)
-
-
-def test_each_proc_is_a_wafer_run_and_the_only_post_before_the_next_proc_joins_it():
-    procs = process(1, 0) + process(20, 10_000, end=False)  # End 없는 PROC도 웨이퍼 한 장이다
-    got = runs(procs, post(40, 5_000))
-    assert got == {"process:submodule:1": ("wafer_run:process:submodule:1", ["PROC", "POST"]),
-                   "process:submodule:40": ("wafer_run:process:submodule:1", ["PROC", "POST"]),
-                   "process:submodule:20": ("wafer_run:process:submodule:20", ["PROC"])}
-    x = build_hierarchy([Segment(procs, True), Segment(post(40, 5_000), True)]).executions
-    assert all(e.wafer_run_id is None for e in x if e.execution_type != "process")
-    # 붙지 못한 POST는 비워 둔다(별개 공정): 사이에 POST가 둘, 앞 PROC가 없음(자정 뒤 시작 등), 다른 PM, 시각 미상
-    two = runs(procs, post(40, 5_000) + post(60, 6_000))
-    assert (two["process:submodule:40"][0], two["process:submodule:60"][0]) == (None, None)
-    assert two["process:submodule:1"] == ("wafer_run:process:submodule:1", ["PROC"])
-    assert runs(post(40, -5_000), process(1, 0))["process:submodule:40"] == (None, None)
-    other = process(40, 5_000, kind="POST", attrs={}, pm="PM2", sub="FUNC_FNC_POST")
-    assert runs(procs, other)["process:submodule:40"] == (None, None)
-    untimed = [ev(40, "process_run", None, kind="POST", sub="FUNC_FNC_POST")]
-    assert runs(procs, untimed)["process:submodule:40"] == (None, None)
-
-
-def test_proc_post_across_midnight_files_still_join():
-    late = process(1, 2 * 3600_000 - 1_000)  # 같은 작업 안이면 다음 날짜 파일로 넘어가도 시각 순서로 본다
-    got = runs(late, post(40, 2 * 3600_000 + 2_000))
-    assert got["process:submodule:1"][0] == got["process:submodule:40"][0] == "wafer_run:process:submodule:1"
+def test_each_proc_is_its_own_wafer_run_and_post_is_never_paired_with_it():
+    procs = process(1, 0) + process(20, 10_000, end=False)
+    post = process(40, 5_000, kind="POST", attrs={"pj": "PJ1", "recipe": "ISD"}, sub="FUNC_FNC_POST")
+    x = by_id(build_hierarchy([Segment(procs, True), Segment(post, True)]))
+    # 바로 뒤에 POST 하나가 와도 묶지 않는다(DATA 4.4 10-30). End 없는 PROC도 웨이퍼 한 장이다
+    assert {k: (v.wafer_run_id, v.metrics.get("expected_process_types")) for k, v in x.items()
+            if v.execution_type == "process"} == {
+        "process:submodule:1": ("wafer_run:process:submodule:1", ["PROC"]),
+        "process:submodule:20": ("wafer_run:process:submodule:20", ["PROC"]),
+        "process:submodule:40": (None, None)}
+    assert all(v.wafer_run_id is None for v in x.values() if v.execution_type != "process")
 
 
 def test_ten_minutes_count_from_the_last_record_of_the_open_run():

@@ -29,7 +29,7 @@ erDiagram
     analysis_job {
         TEXT job_id PK
         TEXT profile_version FK
-        TEXT pm
+        TEXT module_id
         TEXT target_date
         TEXT status
         TEXT stage
@@ -99,7 +99,7 @@ erDiagram
     normal_baseline {
         TEXT baseline_id PK
         TEXT profile_version FK
-        TEXT pm
+        TEXT module_id
         TEXT recipe
         TEXT process_type
         INTEGER version

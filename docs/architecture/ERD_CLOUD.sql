@@ -21,7 +21,7 @@ CREATE TABLE `parsing_profile` (
 CREATE TABLE `analysis_job` (
   `job_id` CHAR(36) NOT NULL COMMENT '분석 작업 ID',
   `profile_version` VARCHAR(191) NOT NULL COMMENT '파싱 프로파일 버전 ID',
-  `pm` VARCHAR(64) NOT NULL COMMENT '대표 PM 이름',
+  `module_id` VARCHAR(64) NOT NULL COMMENT '분석 대상 모듈 내부 ID',
   `target_date` CHAR(8) NOT NULL COMMENT '분석 대상 공정 시작일(YYYYMMDD)',
   `status` VARCHAR(32) NOT NULL COMMENT '분석 작업 상태',
   `stage` VARCHAR(64) NULL COMMENT '현재 처리 단계',
@@ -32,7 +32,7 @@ CREATE TABLE `analysis_job` (
   `started_at` VARCHAR(32) NULL COMMENT '작업 시작 시각(UTC)',
   `finished_at` VARCHAR(32) NULL COMMENT '처리 종료 시각(UTC)',
   PRIMARY KEY (`job_id`),
-  KEY `ix_job_pm_date` (`pm`, `target_date`, `created_at`)
+  KEY `ix_job_module_date` (`module_id`, `target_date`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='분석 요청과 이력';
 
 CREATE TABLE `log_file` (
@@ -109,13 +109,13 @@ CREATE TABLE `event_link` (
 CREATE TABLE `normal_baseline` (
   `baseline_id` CHAR(36) NOT NULL COMMENT '정상 기준 버전 ID',
   `profile_version` VARCHAR(191) NOT NULL COMMENT '파싱 프로파일 버전 ID',
-  `pm` VARCHAR(64) NOT NULL COMMENT '대표 PM 이름',
+  `module_id` VARCHAR(64) NOT NULL COMMENT '기준 대상 모듈 내부 ID',
   `recipe` VARCHAR(255) NOT NULL COMMENT '원문 레시피 이름',
   `process_type` VARCHAR(8) NOT NULL COMMENT '공정 유형(PROC 또는 POST)',
   `version` INT UNSIGNED NOT NULL COMMENT '정상 기준 버전 번호',
   `metrics_json` LONGTEXT NOT NULL COMMENT '항목별 정상 통계와 범위 및 표본 참조(JSON)',
   PRIMARY KEY (`baseline_id`),
-  UNIQUE KEY `uq_baseline_scope_version` (`pm`, `recipe`, `process_type`, `version`)
+  UNIQUE KEY `uq_baseline_scope_version` (`module_id`, `recipe`, `process_type`, `version`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='정상 기준 버전';
 
 CREATE TABLE `baseline_execution` (

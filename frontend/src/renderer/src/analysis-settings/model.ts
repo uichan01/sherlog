@@ -1,6 +1,6 @@
 import type { SettingsDestination } from '../components/navigation.ts'
 import type { FolderSelection } from '../../../shared/desktop.ts'
-import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, SettingsSnapshot, SettingsDates } from './types.ts'
+import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, SettingsSnapshot, SettingsDates, SourceType } from './types.ts'
 
 export function pathProblem(path: string, optional = false): string {
   if (!path && optional) return ''
@@ -45,7 +45,22 @@ export function settingsProblems(data: SettingsData, allowEmpty = false): string
   const issues: string[] = []
   if ((!allowEmpty && !data.modules.length) || data.modules.length > 50) issues.push('모듈은 1~50개로 유지해 주세요.')
   const names = data.modules.map(row => row.name.toLowerCase())
-  if (new Set(data.modules.map(row => row.id)).size !== data.modules.length || new Set(names).size !== names.length || data.modules.some(row => !row.id.trim() || !row.name.trim() || row.name.trim() !== row.name || row.name.toLowerCase() === 'alarm')) issues.push('모듈 이름은 공백·중복·예약어 alarm 없이 입력해 주세요.')
+  if (new Set(data.modules.map(row => row.id)).size !== data.modules.length || (!allowEmpty && new Set(names).size !== names.length) || data.modules.some(row => !row.id.trim() || !row.name.trim() || row.name.trim() !== row.name || row.name.toLowerCase() === 'alarm')) issues.push('모듈 이름은 공백·중복·예약어 alarm 없이 입력해 주세요.')
+  if(allowEmpty){
+    const seen=new Set<string>()
+    for(const row of data.modules){
+      if(!row.equipmentId?.trim()||row.equipmentId.trim()!==row.equipmentId)issues.push('설비 식별번호를 앞뒤 공백 없이 입력해 주세요.')
+      for(const name of [row.name,...(row.aliases??[])]){
+        const key=JSON.stringify([row.equipmentId,name])
+        if(!name.trim()||name.trim()!==name||/[\x00-\x1f]/.test(name)||seen.has(key))issues.push('같은 설비 안에서 PM 이름·별칭이 중복되었거나 올바르지 않아요.')
+        seen.add(key)
+      }
+    }
+    for(const [equipment,root] of Object.entries(data.alarmRoots??{})){
+      if(!data.modules.some(row=>row.equipmentId===equipment))issues.push('알람 경로의 설비를 확인해 주세요.')
+      if(pathProblem(root.path_template)||!root.source_type||!root.masking_scope?.trim())issues.push(equipment+': 알람 경로·데이터 출처·마스킹 범위를 확인해 주세요.')
+    }
+  }
   for (const row of data.modules) { const issue = pathProblem(row.pathTemplate); if (issue) issues.push(`${row.name || '새 모듈'}: ${issue}`) }
   const alarm = allowEmpty ? pathProblem(data.alarmFileTemplate,true) : alarmFileProblem(data.alarmFileTemplate); if (alarm) issues.push(`알람 파일: ${alarm}`)
   if (data.defaultModule && !data.modules.some(row => row.id === data.defaultModule)) issues.push('처음 고를 모듈을 다시 선택해 주세요.')
@@ -77,6 +92,10 @@ export class SettingsModel {
   inferPathTemplate = async (pm: string, path: string, date: string, signal: AbortSignal) => {
     if(this.source!=='backend'||!this.adapter.inferPathTemplate)throw Error('실제 날짜 경로 추론 API가 연결되지 않았어요.')
     return this.adapter.inferPathTemplate(pm,path,date,signal)
+  }
+  pmCandidates = async (path:string,date:string,signal:AbortSignal) => {
+    if(!this.adapter.pmCandidates)throw Error('PM 이름 후보 API가 연결되지 않았어요.')
+    return this.adapter.pmCandidates(path,date,signal)
   }
   problems(data = this.state.draft) { return settingsProblems(data,this.source==='backend').concat(this.source==='backend' ? [
     ...data.modules.filter(row=>!row.sourceType||!row.maskingScope?.trim()).map(row=>row.name+': 데이터 출처와 마스킹 범위가 필요해요.'),
@@ -113,6 +132,8 @@ export class SettingsModel {
   }
   editModule(id: string, values: Partial<Omit<SettingsModule,'id'>>) {
     if (this.busy()) return
+    const old=this.state.saved.data.modules.find(row=>row.id===id)
+    if(this.source==='backend'&&old&&values.equipmentId!==undefined&&old.equipmentId!==values.equipmentId)return
     this.invalidate(id)
     this.patch({ draft:{...this.state.draft,modules:this.state.draft.modules.map(row => row.id === id ? {...row,...values} : row)}, notice:'', error:'' })
   }
@@ -130,7 +151,7 @@ export class SettingsModel {
     try {
       const result = await this.adapter.save(data, revision, signal)
       if (generation !== this.generation) return false
-      if (result.source !== this.source || result.version !== 1 || result.revision !== revision + 1 || this.problems(result.data).length || !result.data.modules.some(row => row.name === values.name && row.pathTemplate === values.pathTemplate && row.sourceType === values.sourceType && row.maskingScope === values.maskingScope)) throw Error('모듈 등록 응답을 확인하지 못했어요. 최신 목록을 다시 조회해 주세요.')
+      if (result.source !== this.source || result.version !== 1 || result.revision !== revision + 1 || this.problems(result.data).length || !result.data.modules.some(row => row.equipmentId === values.equipmentId && row.name === values.name && row.pathTemplate === values.pathTemplate && row.sourceType === values.sourceType && row.maskingScope === values.maskingScope)) throw Error('모듈 등록 응답을 확인하지 못했어요. 최신 목록을 다시 조회해 주세요.')
       this.clearDates()
       this.patch({ saved: structuredClone(result), draft: structuredClone(result.data), saving: false, notice: '모듈을 등록했어요.' })
       return true
@@ -142,7 +163,7 @@ export class SettingsModel {
   removeModule(id: string) {
     if (this.busy() || this.state.draft.modules.length <= 1) return
     this.invalidate(id)
-    this.patch({draft:{...this.state.draft,modules:this.state.draft.modules.filter(row=>row.id!==id),defaultModule:this.state.draft.defaultModule===id?'':this.state.draft.defaultModule},notice:''})
+    this.patch({draft:{...this.state.draft,modules:this.state.draft.modules.filter(row=>row.id!==id),alarmRoots:Object.fromEntries(Object.entries(this.state.draft.alarmRoots??{}).filter(([equipment])=>this.state.draft.modules.some(row=>row.id!==id&&row.equipmentId===equipment))),defaultModule:this.state.draft.defaultModule===id?'':this.state.draft.defaultModule},notice:''})
   }
   async pick(id: string, choose: () => Promise<FolderSelection>, browserMock = false, onTemplate?: (value: string) => void) {
     if (this.busy() || (!onTemplate && !this.state.draft.modules.some(row=>row.id===id))) return
@@ -159,8 +180,8 @@ export class SettingsModel {
     } catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'폴더를 선택하지 못했어요.'})}
     finally{if(generation===this.generation)this.patch({picking:''})}
   }
-  async pickAlarm(choose: () => Promise<FolderSelection>, browserMock = false) {
-    if(this.busy())return
+  async pickAlarm(choose: () => Promise<FolderSelection>, browserMock = false, equipmentId?: string) {
+    if(this.busy()||(equipmentId&&!this.state.draft.modules.some(row=>row.equipmentId===equipmentId)))return
     const generation=this.generation;this.patch({picking:'alarm-file',notice:'',error:''})
     try{
       const selected=await choose()
@@ -168,7 +189,7 @@ export class SettingsModel {
       if(selected.status==='cancelled'){this.patch({notice:'알람 파일 선택을 취소했어요. 기존 파일 경로는 유지돼요.'});return}
       if(selected.status==='error')throw Error(selected.message)
       const value=inferAlarmTemplate(browserMock?'D:\\SCAMS\\Alarm\\20261014.log':selected.path)
-      this.patch({picking:''});this.edit('alarmFileTemplate',value)
+      this.patch({picking:''});if(equipmentId){const old=this.state.draft.alarmRoots?.[equipmentId];this.edit('alarmRoots',{...this.state.draft.alarmRoots,[equipmentId]:{path_template:value,source_type:old?.source_type as SourceType,masking_scope:old?.masking_scope||''}})}else this.edit('alarmFileTemplate',value)
       this.patch({notice:browserMock?'브라우저 목업 알람 파일 경로예요. 실제 파일을 선택하지 않았어요.':'알람 파일 경로만 선택했어요. 파일 내용·접근 권한은 확인하지 않았어요.'})
     }catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'알람 파일을 선택하지 못했어요.'})}
     finally{if(generation===this.generation)this.patch({picking:''})}

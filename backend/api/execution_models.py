@@ -88,8 +88,10 @@ class Issue(ApiModel):
 
 class JobConfig(ApiModel):
     mode: Mode
+    equipment_id: str
+    pm: str  # name in the logs at admission; also the module's roots key
     roots: dict[str, RootConfig]
-    pm_aliases: dict[str, str]
+    pm_aliases: dict[str, str]  # this equipment's aliases only
     baselines: list[BaselineChoice]
     policy: Policy
     observation_start: LocalTime | None
@@ -101,7 +103,7 @@ class Job(ApiModel):
     model_config = {**ApiModel.model_config, 'json_schema_extra': {'allOf': STATE_RULES}}
     job_id: NonEmpty
     profile_version: NonEmpty
-    pm: str
+    module_id: str
     target_date: str = Field(pattern=r'^\d{8}$')
     status: Status
     stage: str | None

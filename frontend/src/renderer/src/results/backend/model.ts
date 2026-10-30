@@ -31,7 +31,7 @@ export class BackendResultModel {
     catch(error){if(serial===this.serial[key])this.patch({[key]:{data:null,loading:false,error:error instanceof Error?error.message:'실제 결과 조회 실패'}} as Partial<State>)}
   }
   initialize(){return Promise.all([this.summary(),this.list()])}
-  summary(){return this.read('summary',()=>this.api.getJobSummary({path:{job_id:this.job.job_id}}),s=>{const j=s.job;if(j.job_id!==this.job.job_id||j.pm!==this.job.pm||j.target_date!==this.job.target_date||j.profile_version!==this.job.profile_version||j.config.mode!==this.job.mode||['queued','parsing','analyzing'].includes(j.status))throw Error('요약과 현재 작업의 식별 정보·종료 상태가 달라요.')})}
+  summary(){return this.read('summary',()=>this.api.getJobSummary({path:{job_id:this.job.job_id}}),s=>{const j=s.job;if(j.job_id!==this.job.job_id||j.module_id!==this.job.module_id||j.target_date!==this.job.target_date||j.profile_version!==this.job.profile_version||j.config.mode!==this.job.mode||['queued','parsing','analyzing'].includes(j.status))throw Error('요약과 현재 작업의 식별 정보·종료 상태가 달라요.')})}
   private page(page:ApiExecutionPage,type:ApiExecution['execution_type'],parent?:string){if(new Set(page.items.map(x=>x.execution_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.job.job_id||x.execution_type!==type||(parent!==undefined&&x.parent_execution_id!==parent)))throw Error('실행 목록과 현재 작업·계층이 달라요.')}
   list(query:ExecutionQuery=this.state.executionQuery,cursor?:string){
     const {cursor:_cursor,limit:_limit,execution_type:_type,parent_execution_id:_parent,...filters}=query

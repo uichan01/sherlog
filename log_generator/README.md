@@ -53,6 +53,32 @@ python log_generator/test_dataset.py -v
 python log_generator/generate_day.py --output datasets/day --size-mb 176
 ```
 
+## 합성 사이트 (여러 PM·여러 날짜)
+
+모듈 → 날짜 → 하루 전체 분석 흐름을 시험하는 데이터는 `generate_site.py`로 만듭니다(S15P31B107-170). 기본은 PM 3대 × 2일(2026-10-06~07)이고 로그는 약 6MB입니다.
+
+```bash
+python log_generator/generate_site.py --output datasets/site-small
+python log_generator/generate_site.py --output datasets/site-small --pms 3 --days 2 --seed 42
+```
+
+```
+<output>/
+  Module1/20261006/sequence_00.log, Submodule1_00.log, FUNC_FNC_PROC_00.log, FUNC_FNC_POST_00.log, …   PM마다 모듈 로그 루트
+  Module1_alarm/20261006.log                                                                          PM마다 SCAMS 알람 루트
+  Module2/ …  Module2_alarm/ …  Module3/ …  Module3_alarm/ …
+  truth/labels.jsonl  metadata.json
+```
+
+- 줄 모양과 줄별 정답은 `generate_dataset.py`의 `RunBuilder`를 그대로 씁니다. PM n의 줄 머리와 레시피 경로는 `Module<n>`입니다.
+- PM마다 공정(PROC → 2초 뒤 POST)을 날짜를 넘어 이어서 돌립니다. 공정 사이 대기는 15~45분, PM마다 하루 약 22장입니다. Step 길이는 레시피·Step마다 고정(PROC 60~300초, POST 30~120초)이라 자정을 넘는 공정이 자연스럽게 생깁니다.
+- 공정과 무관한 Submodule 함수 실행을 PM마다 시간당 10회 넣습니다. 같은 Submodule의 같은 함수가 겹치면 다시 뽑습니다(겹침은 노이즈로 따로 넣을 예정).
+- 알람은 PM마다 날마다 공정과 무관한 4~6건입니다. 알람 줄의 PM 이름은 `PM<n>`이라 모듈 폴더 이름과 다릅니다. 분석 설정의 `pm_aliases`로 잇습니다(`metadata.json`의 `pm_aliases`).
+- 모든 파일은 CRLF·UTF-8이고, 기록이 없는 시간에는 시간 파일이 없습니다. 같은 시드면 바이트 단위로 같습니다.
+- 출력 폴더가 비어 있지 않으면, 이 생성기가 만든 폴더(`truth/metadata.json`의 `generator`)일 때만 지우고 다시 씁니다. 실제 로그 폴더를 잘못 가리켜도 지우지 않습니다.
+- `truth/labels.jsonl`은 모든 줄의 필드 정답입니다. `source_root`는 루트 폴더 이름(`Module1`, `Module1_alarm`)이고, 알람 줄의 `pm`은 별칭을 적용한 이름(`Module1`)입니다. backend의 `tests/test_site_generator.py`가 기본 프로파일로 읽은 결과와 비교합니다.
+- 지금은 정상 공정만 있습니다. 웨이퍼 배정(FOUP·로드 포트·PM 병렬, -171), 4차 멘토링 시나리오(-172), 노이즈(-173), 사이트 검증기(-174), 실제 규모 `site-day`(-175)는 뒤 작업입니다. 그전까지 PROC 줄의 웨이퍼 값은 `LOT.A01`·슬롯 0으로 고정입니다.
+
 생성 결과(`datasets/`)는 다시 만들 수 있으므로 Git에 넣지 않습니다(`.gitignore`).
 
 `--all`의 기본 규모는 S0 10개, S1~S5와 RS0~RS2 각 5개로 총 50 Run입니다. 같은 시드·옵션·시나리오·순번이면 바이트 단위로 동일하게 재생성됩니다. 검증기는 형식, Timestamp, Run/End, 레시피 구조, PROC·POST 세트, 공정 시간 겹침, SCAMS 알람 형식과 시나리오 알람의 시각, 줄별 정답이 모든 줄에 하나씩 있는지, 상태·주입 조건, 중복 이벤트 일치, 모든 매핑 위치와 Ground Truth 참조를 검사합니다. 테스트는 재현성과 매핑 훼손 감지도 확인합니다.

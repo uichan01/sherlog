@@ -41,7 +41,7 @@ def applied_baseline(unit, job, config, process):
         return None
     baseline = unit.fetchone('SELECT *,length(metrics_json) AS size FROM normal_baseline WHERE baseline_id=?', (process.baseline_id,))
     if (baseline is None or baseline['size'] > 1024*1024
-            or baseline['profile_version'] != job['profile_version'] or baseline['pm'] != job['pm']
+            or baseline['profile_version'] != job['profile_version'] or baseline['module_id'] != job['module_id']
             or not compatible(process, baseline)):
         invalid_baseline()
     if not any((c.get('baseline_id'), c.get('recipe'), c.get('process_type')) ==
@@ -64,10 +64,10 @@ def applied_baseline(unit, job, config, process):
         invalid_baseline()
     sample_rows = {}
     for sample_job, execution_id in sorted(included):
-        source = unit.fetchone('SELECT status,profile_version,pm,config_json FROM analysis_job WHERE job_id=?', (sample_job,))
+        source = unit.fetchone('SELECT status,profile_version,module_id,config_json FROM analysis_job WHERE job_id=?', (sample_job,))
         sample, _ = execution_scope(unit, sample_job, execution_id)
         if (source is None or source['status'] != 'completed' or source['profile_version'] != baseline['profile_version']
-                or source['pm'] != baseline['pm'] or json.loads(source['config_json']).get('mode') != 'full'
+                or source['module_id'] != baseline['module_id'] or json.loads(source['config_json']).get('mode') != 'full'
                 or not compatible(sample, baseline)):
             invalid_baseline()
         sample_rows[(sample_job, execution_id)] = sample
@@ -100,7 +100,7 @@ def applied_baseline(unit, job, config, process):
                 or (citation.ts is not None and (ts_micros(citation.ts) is None or ts_micros(citation.ts) != ts_micros(event.ts)))):
             invalid_baseline()
         evidence.append(dict(role='comparison', record=EventRecord(job_id=source_job, file_id=row['file_id'], execution_id=row['execution_id'], event=event)))
-    return BaselineEvidence(**{k: baseline[k] for k in ('baseline_id', 'version', 'profile_version', 'pm', 'recipe', 'process_type')},
+    return BaselineEvidence(**{k: baseline[k] for k in ('baseline_id', 'version', 'profile_version', 'module_id', 'recipe', 'process_type')},
         rules_version=metrics['rules_version'], items=items,
         included_samples=[dict(job_id=j, execution_id=e) for j, e in sorted(included)], evidence=evidence,
         source_fingerprint=digest([baseline, samples, [s.model_dump() for s in sample_rows.values()]]))

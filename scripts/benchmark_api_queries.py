@@ -47,7 +47,7 @@ def main():
             profile=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'))
             pid=f"{profile['name']}-v{profile['version']}"
             insert(db,'parsing_profile',dict(profile_version=pid,profile_json=json.dumps(profile)))
-            insert(db,'analysis_job',dict(job_id='bench',profile_version=pid,pm='Module1',target_date='20261006',
+            insert(db,'analysis_job',dict(job_id='bench',profile_version=pid,module_id='Module1',target_date='20261006',
                 status='analyzing',config_json='{}',created_at='2026-10-26T00:00:00Z',started_at='2026-10-26T00:00:01Z'))
             for f in range(100):
                 insert(db,'log_file',dict(job_id='bench',file_id=f'f{f:03}',source_root='Module1',source_file=f'file{f:03}.log',

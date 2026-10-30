@@ -50,7 +50,7 @@ GET의 단일 strong ETag를 If-Match로 받아 전체 설정을 원자적으로
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
-| query | `pm` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+| query | `module_id` | string | 예 | 등록된 모듈의 module_id. 이름·별칭은 받지 않음. |
 
 성공: `200` AccessCheck. 오류: `401`, `403`, `422`, `500`, `503`, `404`, `409`.
 
@@ -60,15 +60,23 @@ GET의 단일 strong ETag를 If-Match로 받아 전체 설정을 원자적으로
 
 구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
 
-최초 pm은 미등록 이름도 허용. 실제 선택 경로의 target_date 위치마다 {날짜} 후보를 만든다. matched/ambiguous/not_found이며 자동 저장하지 않는다. 모호하면 사용자가 선택한다. 목업/상대/잘못된 달력 날짜·20개 초과 후보를 거부하고 경로가 없거나 접근 불가하면 오류로 알린다.
-
-| 위치 | 필드 | 타입 | 필수 | 설명 |
-| --- | --- | --- | --- | --- |
-| query | `pm` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+모듈 등록 전에 쓰므로 모듈 쿼리를 받지 않는다. 실제 선택 경로의 target_date 위치마다 {날짜} 후보를 만든다. matched/ambiguous/not_found이며 자동 저장하지 않는다. 모호하면 사용자가 선택한다. 목업/상대/잘못된 달력 날짜·20개 초과 후보를 거부하고 경로가 없거나 접근 불가하면 오류로 알린다.
 
 요청 JSON: `PathTemplateRequest` (아래 DTO 필드표 참조).
 
 성공: `200` PathTemplateResult. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
+
+## `findPmCandidates` — 등록 전 로그 표본의 PM 이름 후보
+
+`POST /api/modules/pm-candidates`
+
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
+
+inferPathTemplate으로 고른 경로 틀과 날짜의 파일을 이름순 최대 20개, 파일마다 앞 200줄까지 읽어 줄 머리의 module 값을 센다. 후보마다 파일명·행 번호 근거를 최대 3개 준다. single/multiple/none을 구분하고 경로 없음·권한 없음·조회 실패는 404/403/503 오류다. 값은 로그 원문 그대로이며 자동 등록하지 않는다. 사용자가 확정한 이름을 설비 식별번호와 함께 PUT /settings로 저장한다. profile_version이 없으면 앱에 포함된 기본 프로파일(명세서의 [시각][모듈] 머리)을 쓴다.
+
+요청 JSON: `PmCandidateRequest` (아래 DTO 필드표 참조).
+
+성공: `200` PmCandidateResult. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
 
 ## `listLogDates` — 로그가 있는 날짜 조회
 
@@ -80,7 +88,7 @@ DATA list_dates로 이름만 조회하고 실제 달력 날짜·월을 검사한
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
-| query | `pm` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+| query | `module_id` | string | 예 | 등록된 모듈의 module_id. 이름·별칭은 받지 않음. |
 | query | `month` | string | 예 | YYYYMM. 실제 월도 검사. |
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
 | query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
@@ -97,7 +105,7 @@ DATA list_dates로 이름만 조회하고 실제 달력 날짜·월을 검사한
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
-| query | `pm` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+| query | `module_id` | string | 예 | 등록된 모듈의 module_id. 이름·별칭은 받지 않음. |
 | query | `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
 | query | `profile_version` | string | 아니오 | 선택. 없으면 파일 종류 미분류 메타데이터 목록만 반환. |
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
@@ -218,7 +226,7 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
-| query | `pm` | string | 아니오 |  |
+| query | `module_id` | string | 아니오 | 모듈 내부 ID로 거른다. |
 | query | `date_from` | string | 아니오 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
 | query | `date_to` | string | 아니오 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
 | query | `status` | string | 아니오 |  |
@@ -244,7 +252,7 @@ approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id �
 
 ```json
 {
-  "pm": "Module1",
+  "module_id": "mod-demo-1",
   "target_date": "20261014",
   "profile_version": "dummy-etch-v4",
   "mode": "full",
@@ -552,7 +560,7 @@ running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API 
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
-| query | `pm` | string | 아니오 |  |
+| query | `module_id` | string | 아니오 | 모듈 내부 ID로 거른다. |
 | query | `recipe` | string | 아니오 |  |
 | query | `process_type` | string | 아니오 |  |
 | query | `profile_version` | string | 아니오 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
@@ -860,10 +868,13 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `pm` | string | 예 | DATA 대표 PM 이름. 별칭은 pm_aliases. |
+| `module_id` | string / null | 예 | 서버 발급 내부 ID. 새 모듈은 null로 보내면 PUT 응답에 발급된 값이 온다. 이후 변경 불가, 모르는 값은 422. |
+| `equipment_id` | string | 예 | 설비 식별번호. 등록 후 바꿀 수 없음(삭제 후 재등록). 알람 루트·별칭의 범위. |
+| `pm` | string | 예 | 로그에 적힌 PM 이름 그대로. 같은 설비 안에서만 유일하며 다른 설비의 동명 PM은 허용. `alarm` 불가. |
+| `aliases` | string[] | 예 | 같은 설비 로그의 다른 표기(예: 알람 로그의 PM6). 같은 설비의 PM 이름·별칭과 겹치지 않음. |
 | `root` | RootConfig | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `default_profile_version` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `default_baselines` | string[] | 예 | 기본 정상 기준 ID. 서버가 PM·프로파일 범위를 검사. |
+| `default_baselines` | string[] | 예 | 기본 정상 기준 ID. 서버가 모듈·프로파일 범위를 검사. |
 
 ### `Policy`
 
@@ -880,9 +891,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
 | `modules` | ModuleConfig[] | 예 | 첫 설치는 빈 배열 허용. 등록 후 마지막 PM 삭제 불가. |
-| `alarm_root` | RootConfig / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `pm_aliases` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `default_pm` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `alarm_roots` | object | 예 | 설비 식별번호 → 알람 루트. 알람 로그는 설비마다 하나이며 등록된 설비만 키로 사용. |
+| `default_module_id` | string / null | 예 | 기본 선택 모듈의 module_id 또는 null. |
 | `defaults` | Policy | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `result_directory` | string | 예 | SQLite와 설정을 관리하는 로컬 결과 위치. 변경·데이터 이동은 API_SPEC 정책 참조. |
 | `retention_count` | integer | 예 | 자동 보관 목표 건수. 학습/설정 참조 작업은 삭제하지 않음. |
@@ -892,7 +902,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 서버가 발급한 모듈 내부 ID. 이름·경로와 분리되어 바뀌지 않으며 작업·정상 기준 이력을 잇는다. |
 | `state` | string | 예 |  값: available, denied, missing, error |
 | `checked_at` | string | 예 | 앱 기록 시각. UTC ISO 8601 Z. |
 | `message` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -922,14 +932,14 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `pm` | string | 예 | settings에 등록한 대표 PM. |
+| `module_id` | string | 예 | 등록된 모듈의 module_id. |
 | `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
 
 ### `SampleSelection`
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 등록된 모듈의 module_id. |
 | `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
 | `files` | SampleFile[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
@@ -994,7 +1004,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `pm` | string | 예 | 대표 PM. settings 기준으로 권한 재확인. |
+| `module_id` | string | 예 | 등록된 모듈의 module_id. 이름·별칭은 받지 않음. |
 | `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
 | `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
 | `mode` | string | 예 |  값: process_index, full |
@@ -1015,8 +1025,10 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
 | `mode` | string | 예 |  값: process_index, full |
+| `equipment_id` | string | 예 | 접수 시점 설비 식별번호 사본. |
+| `pm` | string | 예 | 접수 시점 로그 PM 이름 사본. roots의 모듈 키이며 LogFile.source_root와 같다. |
 | `roots` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `pm_aliases` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `pm_aliases` | object | 예 | 같은 설비 모듈의 별칭 → PM 이름. 다른 설비의 별칭은 포함하지 않음. |
 | `baselines` | BaselineChoice[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `policy` | Policy | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `observation_start` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1046,7 +1058,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `profile_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 서버가 발급한 모듈 내부 ID. 이름·경로와 분리되어 바뀌지 않으며 작업·정상 기준 이력을 잇는다. |
 | `target_date` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `status` | string | 예 |  값: queued, parsing, analyzing, completed, failed, cancelled |
 | `stage` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1321,7 +1333,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
 | `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 기준 대상 모듈의 module_id. 다른 설비의 동명 PM 기준을 섞지 않음. |
 | `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `process_type` | string | 예 |  값: PROC, POST |
 | `samples` | TrainingSample[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1350,7 +1362,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
 | `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 기준 대상 모듈의 module_id. 다른 설비의 동명 PM 기준을 섞지 않음. |
 | `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `process_type` | string | 예 |  값: PROC, POST |
 | `items` | BaselineItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1364,7 +1376,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `baseline_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
 | `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 기준 대상 모듈의 module_id. 다른 설비의 동명 PM 기준을 섞지 않음. |
 | `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `process_type` | string | 예 |  값: PROC, POST |
 | `items` | BaselineItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1499,7 +1511,9 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
 | `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 서버가 발급한 모듈 내부 ID. 이름·경로와 분리되어 바뀌지 않으며 작업·정상 기준 이력을 잇는다. |
+| `equipment_id` | string | 예 | 접수 시점 설비 식별번호 사본(표시용). |
+| `pm` | string | 예 | 접수 시점 로그 PM 이름 사본(표시용). |
 | `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
 | `status` | string | 예 |  값: queued, parsing, analyzing, completed, failed, cancelled |
 | `stage` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1515,7 +1529,9 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
 | `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 서버가 발급한 모듈 내부 ID. 이름·경로와 분리되어 바뀌지 않으며 작업·정상 기준 이력을 잇는다. |
+| `equipment_id` | string | 예 | 접수 시점 설비 식별번호 사본(표시용). |
+| `pm` | string | 예 | 접수 시점 로그 PM 이름 사본(표시용). |
 | `target_date` | string | 예 | 공정 시작 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
 | `status` | string | 예 |  값: queued, parsing, analyzing, completed, failed, cancelled |
 | `stage` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1548,7 +1564,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `baseline_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
 | `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `pm` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 기준 대상 모듈의 module_id. 다른 설비의 동명 PM 기준을 섞지 않음. |
 | `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `process_type` | string | 예 |  값: PROC, POST |
 | `item_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1733,3 +1749,35 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `execution_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `field` | string | 예 |  값: pairing_status, end_status, duration_method |
 | `value` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `PmCandidateRequest`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `path_template` | string | 예 | inferPathTemplate에서 고른 `{날짜}` 한 개가 있는 절대 경로 틀. |
+| `target_date` | string | 예 | 표본을 읽을 날짜 YYYYMMDD. 유효한 달력 날짜도 BE 검사. |
+| `profile_version` | string / null | 아니오 | 등록된 프로파일의 줄 머리로 읽는다. 생략하면 앱 기본 프로파일. |
+
+### `LineRef`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `source_file` | string | 예 | 경로 틀의 기준 폴더 상대 경로(구분자 /). |
+| `line_no` | integer | 예 | 1부터 세는 물리 행 번호. |
+
+### `PmCandidate`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `pm` | string | 예 | 줄 머리 module 값 그대로. 공백·대소문자를 바꾸지 않는다. |
+| `line_count` | integer | 예 | 표본에서 이 이름이 나온 줄 수. |
+| `evidence` | LineRef[] | 예 | 처음 나온 줄부터 최대 3개. |
+
+### `PmCandidateResult`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `state` | string | 예 | single=후보 1개, multiple=2개 이상(사용자가 선택), none=표본에 이름 없음(파일 없음은 sampled_files=0). 값: single, multiple, none |
+| `candidates` | PmCandidate[] | 예 | 줄 수 내림차순, 같으면 이름순. |
+| `sampled_files` | integer | 예 | 읽은 파일 수(최대 20). |
+| `sampled_lines` | integer | 예 | 읽은 줄 수(파일마다 최대 200). |

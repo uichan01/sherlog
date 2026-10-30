@@ -8,7 +8,7 @@
 
 | 입력 | 규칙 |
 | --- | --- |
-| `pm` | 저장된 대표 PM 정확 일치. 과거 설정에서 제거한 PM도 조회 가능 |
+| `module_id` | 저장된 module_id 정확 일치. 설정에서 지운 모듈·이름이나 경로를 바꾼 모듈의 과거 작업도 조회 가능. 다른 설비의 동명 PM은 섞이지 않음. 항목은 표시용 equipment_id·pm 사본을 함께 준다 |
 | `date_from`, `date_to` | `target_date` 기준 양끝 포함, YYYYMMDD 실제 달력 날짜. 시작이 끝보다 늦으면 422 |
 | `status` | queued, parsing, analyzing, completed, failed, cancelled |
 | `mode` | 기본 full. process_index 이력은 명시해서 조회 |
@@ -18,7 +18,7 @@
 `created_at`의 UTC 시각과 `job_id` 내림차순이다. 소수 초가 없거나 1~6자리인 시각을 정확히 비교하며 저장 원형은 응답에 유지한다. 세션 서명·필터가 잘못된 커서는 400 INVALID_CURSOR, 목록 추가·삭제·상태 변경과 만료는 409 CURSOR_STALE이다. 활성 작업이 있으면 `page.provisional=true`다. 필터에 맞는 최대 5000건·SQLite/Python 2초·16MiB snapshot 예산을 넘으면 503 QUERY_BUDGET_EXCEEDED이므로 날짜·PM·상태로 범위를 좁힌다. snapshot은 최대 16개다.
 
 ```text
-GET /api/jobs?pm=Module1&date_from=20261001&date_to=20261030&status=failed&limit=100
+GET /api/jobs?module_id=<module_id>&date_from=20261001&date_to=20261030&status=failed&limit=100
 GET /api/jobs?mode=process_index
 ```
 

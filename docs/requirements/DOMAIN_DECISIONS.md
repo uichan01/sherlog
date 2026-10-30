@@ -85,13 +85,13 @@ missing_end_minutes의 기존 기본 10분을 모든 계층에 동일하게 적�
 
 ## 5. D03 PROC와 POST의 웨이퍼 실행 묶음
 
-POST는 LOT·웨이퍼가 없는, 모듈마다 도는 별개 공정이다(4차 멘토링 10-29, DATA_ARCHITECTURE 4.4). LOT·웨이퍼로는 묶지 않는다. 연결은 같은 job/PM/프로파일에서 ① 실제 프로파일/이벤트 관계가 POST의 PROC 소속을 명시하거나 ② 같은 PM에서 PROC 뒤, 다음 PROC 전에 시작한 POST가 **하나뿐**일 때 허용한다(시작 시각 순서, 둘 중 하나라도 range_cut이거나 그 PM에 시각 미상 공정이 있으면 붙이지 않음). 근거는 metrics_json `wafer_run_basis: "process_order"`. 2026-10-30: -72에서 이 ②를 정했고, DATA -147의 "묶지 않음"(-149 반영)을 DATA -156이 다시 ②로 되돌려 -159에서 되살렸다.
+**PROC와 POST는 웨이퍼 세트로 묶지 않는다**(2026-10-30, -149). 4차 멘토링(10-29)에서 POST 줄에는 LOT·웨이퍼가 없다고 확인됐고, DATA 결정(DATA_ARCHITECTURE 4.4 10-30)대로 POST는 웨이퍼 없이 모듈마다 도는 별개 공정이다. 목록에서는 같은 PM의 시작 시각순으로 PROC 뒤에 놓일 뿐이며 날짜는 각자의 시작 시각을 따른다. (-72의 순서 묶음은 이 결정으로 대체했다.)
 
-wafer_run_id는 원문 wafer 번호 자체가 아니라 **PROC 실행 회차**마다 하나다. 같은 wafer/slot 재사용도 새 웨이퍼 실행이고, End가 없는 PROC도 한 장이다. 구성은 metrics_json `expected_process_types`에 실제로 붙은 대로(`["PROC"]` 또는 `["PROC", "POST"]`) 남긴다. ②로 붙지 못한 POST(앞 PROC가 없는 자정 뒤 POST, 후보가 둘 이상 등)는 wafer_run_id가 NULL인 **별개 공정으로 보이며 미연결 실행으로 세지 않는다**(DATA 요청, -156). POST의 lot·wafer·slot은 missing이며 PROC 값을 복사하지 않는다. 메타데이터는 confirmed/missing/conflict와 근거 ID로 제공한다. "PROC 뒤 POST가 없음"(멘토 10-29: 설비가 알람을 띄움)은 웨이퍼 묶음이 아니라 -77 사건 후보에서 다룬다.
+wafer_run_id는 원문 wafer 번호 자체가 아니라 **PROC 실행 회차**마다 하나다. 같은 wafer/slot 재사용도 새 웨이퍼 실행이고, End가 없는 PROC도 한 장이다. 구성은 metrics_json `expected_process_types: ["PROC"]`로 남긴다. POST의 wafer_run_id는 NULL이고 미연결 실행으로 세지 않는다. POST의 lot·wafer·slot은 missing이며 PROC 값을 복사하지 않는다. 메타데이터는 confirmed/missing/conflict와 근거 ID로 제공한다. "PROC 뒤 POST가 없음"(멘토 10-29: 설비가 알람을 띄움)은 웨이퍼 묶음이 아니라 -77 사건 후보에서 다룬다.
 
 ## 6. D04 상태 타일과 표시 우선순위
 
-타일은 **전체 처리 웨이퍼 / 중단 / 주의 / 특이사항 없음 / 판단 불가**다. 확인된 wafer_run_id를 한 번만 세며 뒤 네 타일의 합은 전체다. 사건 수·PROC/POST 수와 다르다. wafer_run_id가 없는 PROC 등은 별도 미연결 실행 수/경고로 보여 숨기지 않는다. 2026-10-30 -159: D03 ②로 PROC에 붙은 POST는 그 웨이퍼 실행의 상태에 함께 들어가고, 붙지 못한 POST는 별개 공정이라 미연결 실행 수에 넣지 않는다.
+타일은 **전체 처리 웨이퍼 / 중단 / 주의 / 특이사항 없음 / 판단 불가**다. 확인된 wafer_run_id를 한 번만 세며 뒤 네 타일의 합은 전체다. 사건 수·PROC/POST 수와 다르다. wafer_run_id가 없는 PROC 등은 별도 미연결 실행 수/경고로 보여 숨기지 않는다. 2026-10-30 -149: POST는 웨이퍼 실행에 들지 않으므로(D03) 타일 상태에도, 미연결 실행 수에도 넣지 않는다. 아래 표의 POST 열은 묶음을 전제했던 이전 예시이며 지금은 PROC 열만 상태를 정한다.
 
 상태 선택 우선순위는 **관측된 중단 → 판단 불가 → 주의 → 특이사항 없음**으로 확정한다. PROC/POST Process의 실제 End ABORTED가 있으면 중단이다. 하위 Function만 ABORTED이고 Process가 SUCCESS면 곧바로 웨이퍼 중단으로 바꾸지 않고 후보/복구 근거를 표시한다.
 
@@ -132,7 +132,7 @@ P1 모듈 비교 색은 별도 계약이다. |편차|<5% 무색, 5% 이상 10% �
 | --- | --- | --- | --- |
 | D01 | 사용자 ‘너가 추천한대로 진행해줘’ 수락 | BE 2·DATA, -18 | decided |
 | D02 | 사용자 판단 위임, 관측/해석 분리로 구체화 | BE 2, -19 | decided |
-| D03 | 사용자 판단 위임, LOT·웨이퍼가 아닌 순서로 PROC 뒤 하나뿐인 POST만 붙임·wafer_run = PROC 회차, 붙지 못한 POST는 별개 공정(DATA 4.4 -156) | BE 2·DATA, -72·-149·-159 | decided |
+| D03 | 사용자 판단 위임, 2026-10-30 DATA 결정(4.4)으로 PROC·POST를 묶지 않음·wafer_run = PROC 회차. DATA 최종 -43, 순서 묶음(-159)은 -168로 되돌림 | BE 2·DATA, -72·-149·-168 | decided |
 | D04 | 사용자 판단 위임, 배타 집계·보수적 상태 표시 | BE 2·FE 2, -73 및 화면 | decided |
 | D05 | 사용자 판단 위임과 P2 참고 지시 | BE 2·AI·BE 1·FE 2, -77/-79/-85 | decided |
 | D06 | 사용자 판단 위임, 기존 최소 표본/통계와 호환 | BE 2·BE 1, -80/-81 | decided |

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { createBackendCatalogAdapter } from '../src/renderer/src/log-selection/backendAdapter.ts'
 import { SelectionModel } from '../src/renderer/src/log-selection/model.ts'
 const ok=(data,etag=null)=>({ok:true,status:200,data,etag})
-const setting=()=>({modules:[{pm:'PM1',root:{path_template:'C:\\logs\\{날짜}'}},{pm:'PM2',root:{path_template:'D:\\missing\\{날짜}'}}],default_pm:'PM1'})
+const setting=()=>({modules:[{module_id:'PM1',equipment_id:'EQ1',pm:'PM1',root:{path_template:'C:\\logs\\{날짜}'}},{module_id:'PM2',equipment_id:'EQ1',pm:'PM2',root:{path_template:'D:\\missing\\{날짜}'}}],default_module_id:'PM1'})
 const page=(items,next=null,previous=null)=>({items,page:{next_cursor:next,previous_cursor:previous,provisional:false}})
 const file=(name='a.log')=>({source_root:'PM1',source_file:name,date:'20261015',size:12,mtime:100,log_type:null,is_process_file:false})
-function fixture(){let tag='"1"';const calls=[];const api={getConnectionStatus:async()=>({state:'ready'}),getSettings:async()=>ok(setting(),tag),checkModule:async({query})=>ok({pm:query.pm,state:query.pm==='PM1'?'available':'missing'}),listLogDates:async input=>{calls.push(input);return ok(page([{date:'20261015',analyzed:true}]))},listCatalogFiles:async input=>{calls.push(input);return ok({...page([file()],'next'),total_files:101})}};return {api,calls,change(){tag='"2"'},adapter(){return createBackendCatalogAdapter(api,()=>new Date(2026,9,28))}}}
+function fixture(){let tag='"1"';const calls=[];const api={getConnectionStatus:async()=>({state:'ready'}),getSettings:async()=>ok(setting(),tag),checkModule:async({query})=>ok({module_id:query.module_id,state:query.module_id==='PM1'?'available':'missing'}),listLogDates:async input=>{calls.push(input);return ok(page([{date:'20261015',analyzed:true}]))},listCatalogFiles:async input=>{calls.push(input);return ok({...page([file()],'next'),total_files:101})}};return {api,calls,change(){tag='"2"'},adapter(){return createBackendCatalogAdapter(api,()=>new Date(2026,9,28))}}}
 test('registration loads canonical saved PMs/access/default and uses current month without fake paths',async()=>{
  const f=fixture(),a=f.adapter(),result=await a.loadRegistered(new AbortController().signal)
  assert.equal(result.initialMonth,'2026-10');assert.equal(result.defaultModuleId,'PM1');assert.equal(result.modules[0].pathTemplate,'C:\\logs\\{날짜}');assert.equal(result.modules[1].access,'missing');assert.equal(a.source,'backend')

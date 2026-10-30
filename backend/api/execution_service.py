@@ -169,7 +169,7 @@ class ExecutionService:
     def _summary(self, unit, row):
         job_id = row['job_id']
         config = json.loads(row['config_json'])
-        job = Job(**{key: row[key] for key in ('job_id', 'profile_version', 'pm', 'target_date', 'status', 'stage',
+        job = Job(**{key: row[key] for key in ('job_id', 'profile_version', 'module_id', 'target_date', 'status', 'stage',
                                               'progress', 'created_at', 'started_at', 'finished_at')},
                   config=JobConfig(**{key: config[key] for key in JobConfig.model_fields}), issues=diagnostics(row).get('issues', []))
         coverage, file_count = self._coverage(unit, job, config)
@@ -214,10 +214,10 @@ class ExecutionService:
             FROM log_file WHERE job_id=? GROUP BY source_root''', (job.job_id,))
         indexed = {row['source_root']: row for row in rows}
         coverage = []
-        for root in sorted(set(job.config.roots) | {job.pm, 'alarm'} | set(indexed)):
+        for root in sorted(set(job.config.roots) | {job.config.pm, 'alarm'} | set(indexed)):
             source = indexed.get(root)
             issues = [i for i in job.issues if i.source_root == root]
-            scope = root in job.config.roots and (job.config.mode == 'full' or root == job.pm)
+            scope = root in job.config.roots and (job.config.mode == 'full' or root == job.config.pm)
             known = config.get('_lifecycle', {}).get('catalog_complete', False)
             measured = source is not None and source['measured'] > 0
             if not scope:
@@ -262,7 +262,7 @@ class ExecutionService:
                     and not any(issue.source_root is None for issue in job.issues)
                     and all(c['state'] in ('observed', 'no_files', 'out_of_scope') for c in coverage)
                     and all(c['stats'] is None or (c['stats']['partial'] == 0 and c['stats']['unparsed'] == 0) for c in coverage)
-                    and any(c['source_root'] == job.pm and c['state'] == 'observed' for c in coverage))
+                    and any(c['source_root'] == job.config.pm and c['state'] == 'observed' for c in coverage))
         tiles = dict(total=len(groups), interrupted=0, attention=0, clear=0, unknown=0)
         for key, runs in groups.items():
             # Possible types in a parsing map do not prove required parts. BE 2

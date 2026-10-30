@@ -50,7 +50,7 @@ class ProposalService:
             raise
 
     async def _snapshot(self, body, profile=None):
-        selection, settings, tag, roots = self.profiles._selection(Selection(pm=body.samples.pm, target_date=body.samples.target_date))
+        selection, module, settings, tag, roots, aliases = self.profiles._selection(Selection(module_id=body.samples.module_id, target_date=body.samples.target_date))
         if not settings.defaults.ai_enabled:
             raise ApiError(503, 'AI_DISABLED', '설정에서 AI 사용을 허용한 뒤 요청하세요.')
         selected = []
@@ -60,7 +60,7 @@ class ProposalService:
                     or PurePosixPath(source).is_absolute() or PureWindowsPath(source).is_absolute()
                     or any(part in ('', '.', '..') for part in source.split('/'))):
                 invalid('samples.files')
-            expected_root = 'alarm' if file.log_type == 'alarm' and 'alarm' in roots else selection.pm
+            expected_root = 'alarm' if file.log_type == 'alarm' and 'alarm' in roots else module.pm
             if file.source_root != expected_root:
                 invalid('samples.files.source_root')
         catalogs = {}
@@ -85,7 +85,7 @@ class ProposalService:
         for file, item in zip(selected, proof['samples'], strict=True):
             file['identity'] = item['identity']
         signature = digest({'settings':tag, 'files':[(f['source_root'],f['source_file'],f['log_type'],f['identity']) for f in selected]})
-        return {'selection':selection, 'settings':settings, 'tag':tag, 'files':selected, 'signature':signature}
+        return {'selection':selection, 'module':module, 'aliases':aliases, 'settings':settings, 'tag':tag, 'files':selected, 'signature':signature}
 
     def _done(self, task):
         self.provider_tasks.discard(task)
@@ -170,9 +170,9 @@ class ProposalService:
                 after = await self._snapshot(body,profile)
                 if after['signature'] != before['signature']:
                     changed()
-                jobs = [FileJob(Path(file['path']),file['metadata'],pm=None if file['log_type']=='alarm' else before['selection'].pm)
+                jobs = [FileJob(Path(file['path']),file['metadata'],pm=None if file['log_type']=='alarm' else before['module'].pm)
                         for file in before['files']]
-                report = await self.profiles.runner.run(jobs,profile,before['settings'].pm_aliases)
+                report = await self.profiles.runner.run(jobs,profile,before['aliases'])
                 if not report.can_proceed or any(item.verdict=='none' or item.failed_files for item in report.log_types):
                     raise ApiError(422, 'UNSUPPORTED_PROFILE', '후보 규칙의 200행 표본 검증을 통과하지 못했습니다.')
                 final = await self._snapshot(body,profile)

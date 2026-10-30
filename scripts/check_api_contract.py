@@ -116,7 +116,7 @@ def check_runtime_routes(doc):
         return value
     for name in ('Settings', 'ModuleConfig', 'RootConfig', 'Policy'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime settings schema drift: ' + name
-    for name in ('AccessCheck', 'PathTemplateRequest', 'PathTemplateResult', 'PageInfo', 'DateItem', 'DateItemPage', 'LogFilePage'):
+    for name in ('AccessCheck', 'PathTemplateRequest', 'PathTemplateResult', 'PmCandidateRequest', 'LineRef', 'PmCandidate', 'PmCandidateResult', 'PageInfo', 'DateItem', 'DateItemPage', 'LogFilePage'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime catalog schema drift: ' + name
     for name in ('Selection','ProfileSummary','ProfileSummaryPage','ProfileRecord','ProfileValidation','ProfileValidationRequest','ProfileDraftWrite','ProfileCreate','SampleFile','SampleSelection','ProfileProposalRequest'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime profile schema drift: ' + name
@@ -185,7 +185,7 @@ def check_runtime_routes(doc):
         if path in ('/profiles/draft','/profiles/validate','/profiles/approve'):
             header = next(p for p in actual['parameters'] if p['name']=='If-Match')
             assert header['in']=='header' and header['required'], 'Runtime profile If-Match contract drift'
-    for path, method in (('/modules/check','post'), ('/modules/path-template','post'), ('/modules/dates','get'), ('/modules/files','get')):
+    for path, method in (('/modules/check','post'), ('/modules/path-template','post'), ('/modules/pm-candidates','post'), ('/modules/dates','get'), ('/modules/files','get')):
         expected = doc['paths'][path][method]
         actual = runtime['paths']['/api'+path][method]
         assert {p['name'] for p in actual.get('parameters',[])} == {p['name'] for p in expected['parameters']}, 'Runtime catalog query drift: '+path
@@ -213,7 +213,7 @@ def validate_semantics(value):
         ProfileProposalRequest.model_validate(value)
     if value.get('mode')=='manual' and {'lower','upper'}<=value.keys():
         assert value['lower']<value['upper'], 'manual lower must be less than upper'
-    if {'profile_version','pm','recipe','process_type','samples','items'}<=value.keys():
+    if {'profile_version','module_id','recipe','process_type','samples','items'}<=value.keys():
         identities=[(row['job_id'],row['execution_id']) for row in value['samples']]
         assert len(identities)==len(set(identities)), 'duplicate training process'
         assert any(row['included'] for row in value['samples']), 'at least one included sample required'
@@ -227,11 +227,15 @@ def validate_semantics(value):
         groups.append(response['selection_evidence_refs'])
         for group in groups:
             assert all((row['job_id'],row['event_id']) in allowed for row in group), 'claim cites missing evidence'
-    if {'modules','pm_aliases','default_pm'}<=value.keys():
-        pms=[row['pm'] for row in value['modules']]
-        assert len(pms)==len(set(pms)), 'duplicate module PM'
-        assert value['default_pm'] is None or value['default_pm'] in pms, 'unknown default PM'
-        assert all(target in pms for target in value['pm_aliases'].values()), 'unknown alias target'
+    if {'modules','alarm_roots','default_module_id'}<=value.keys():
+        ids=[row['module_id'] for row in value['modules']]
+        assert len(ids)==len(set(ids)), 'duplicate module_id'
+        assert value['default_module_id'] is None or value['default_module_id'] in ids, 'unknown default module'
+        names={}
+        for row in value['modules']:
+            names.setdefault(row['equipment_id'],[]).extend([row['pm'],*row['aliases']])
+        assert all(len(used)==len(set(used)) for used in names.values()), 'duplicate PM or alias in one equipment'
+        assert set(value['alarm_roots'])<=set(names), 'alarm root for unknown equipment'
     if 'target_date' in value:
         from datetime import datetime
         datetime.strptime(value['target_date'],'%Y%m%d')
