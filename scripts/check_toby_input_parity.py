@@ -26,13 +26,15 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def compare(database, reference, job_id, incident_id, baseline_id):
+def compare(database, reference, job_id, incident_id, baseline_id, reference_incident=None):
     with database.reader() as unit:
         snapshot = build_snapshot(unit, job_id, incident_id, max_events=200000)
         try:
             normal = build_normal_reference(unit, baseline_id, max_events=200000)
             checks = {}
             counts = {}
+            expected_incident = reference_incident or snapshot.incident
+            checks['selected_incident'] = snapshot.incident == expected_incident
             for table, order in [('events', 'id'), ('executions', 'id'), ('readings', 'event_id,metric,unit')]:
                 actual = [dict(row) for row in snapshot.db.execute(f'SELECT * FROM {table} ORDER BY {order}')]
                 expected = [dict(row) for row in reference.execute(f'SELECT * FROM {table} ORDER BY {order}')]
@@ -57,11 +59,11 @@ def compare(database, reference, job_id, incident_id, baseline_id):
                 expected_normal = load(None)
             checks['normal_reference'] = normal == expected_normal
             actual = analyze_incident_from_db(snapshot.db, snapshot.incident, normal, dry_run=True)
-            expected = analyze_incident_from_db(reference, snapshot.incident, expected_normal, dry_run=True)
+            expected = analyze_incident_from_db(reference, expected_incident, expected_normal, dry_run=True)
             for name in ('initial_context', 'first_search_system', 'first_search_user', 'tool_probes'):
                 checks[name] = actual[name] == expected[name]
             left = InvestigationToolsV3(snapshot.db, snapshot.incident, normal)
-            right = InvestigationToolsV3(reference, snapshot.incident, expected_normal)
+            right = InvestigationToolsV3(reference, expected_incident, expected_normal)
             initial = left.initial()
             right.initial()
             requests = [('get_process_inventory', {})]
@@ -95,6 +97,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--result-directory', type=Path, required=True)
     parser.add_argument('--reference-db', type=Path, required=True)
+    parser.add_argument('--reference-analysis', type=Path,
+                        help='Also require the same selected incident as a saved standalone analysis')
     parser.add_argument('--job-id', required=True)
     parser.add_argument('--incident-id', required=True)
     parser.add_argument('--baseline-id')
@@ -105,7 +109,9 @@ def main():
     with Database(DatabaseSettings(args.result_directory.resolve())) as database:
         with closing(sqlite3.connect(args.reference_db.resolve().as_uri() + '?mode=ro', uri=True)) as reference:
             reference.row_factory = sqlite3.Row
-            report = compare(database, reference, args.job_id, args.incident_id, args.baseline_id)
+            incident = (json.loads(args.reference_analysis.read_text(encoding='utf-8'))['incident']
+                        if args.reference_analysis else None)
+            report = compare(database, reference, args.job_id, args.incident_id, args.baseline_id, incident)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(report, ensure_ascii=True))

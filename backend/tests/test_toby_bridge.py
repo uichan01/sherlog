@@ -47,6 +47,23 @@ def test_real_backend_snapshot_enters_toby(prepared):
     assert result["tool_probes"]["process_inventory"]
 
 
+def test_parity_diagnostic_rejects_different_selected_incident(prepared):
+    from ai.toby.native_bridge import build_snapshot
+    from scripts.check_toby_input_parity import compare
+    _, runtime, _ = prepared
+    with runtime.database.reader() as unit:
+        reference = build_snapshot(unit, 'j1', 'i1', max_events=100)
+    try:
+        good = compare(runtime.database, reference.db, 'j1', 'i1', None, reference.incident)
+        assert good['passed'], good
+        different = {**reference.incident, 'incident_id': 'another-selected-incident'}
+        bad = compare(runtime.database, reference.db, 'j1', 'i1', None, different)
+        assert not bad['passed']
+        assert not bad['checks']['selected_incident']
+    finally:
+        reference.close()
+
+
 def test_real_backend_applied_baseline_is_used(prepared):
     _, runtime, day = prepared
     attach_baseline(runtime, day)

@@ -10,6 +10,8 @@ Toby는 저장된 사건 하나를 탐색하는 `explanation`을 담당한다. �
 
 RB0_001에서 독립 실행 DB와 66,567 events·6,495 executions·11,388 readings의 모든 행이 일치했다. 같은 정상5표본의 통계·최초 프롬프트·13개 도구 요청 결과도 일치했다. 정상 기준 적용 실제 GMS gpt-4o API 재호출은48.842초에 completed였고 핵심4행/첫신호3행을 맞혔다. 이는 단일 합성 사례이며 기존30건28/30 성능 유지 검증이 아니다. 예전 입력 변환 경로의 호출 기록은 아래 이력에 보존한다.
 
+이후 RB1과 과거 평가와 같은 사건의 RB2도 입력 대조·실제 API 호출을 마쳤다. 세 사건의 역할별 위치가 모두 정답과 일치했으며 조건·다른 사건을 선택했던 테스트의 구분은 [입력 동등성 평가](TOBY_INPUT_PARITY_RESULTS.md)를 따른다.
+
 ## 응답 계약
 
 `Analysis.response.engine`이 `toby`이면 `response.toby`를 표시한다. 기존 `classification/selection_reason`은 null, `observed_facts/suspected_points/selection_evidence_refs/next_checks`는 빈 배열로 남겨 기존 클라이언트가 역직렬화할 수 있게 한다. 이 빈 배열은 이상이 없다는 판단이 아니다.

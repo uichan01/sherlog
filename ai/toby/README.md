@@ -87,10 +87,10 @@ result = TobyStorageAdapter(database).analyze(
 현재 native 입력은 원래 PM·message가 보존되고 밀리초 시각을 가진 로그를 전제로 한다. PM/시각 누락, 원문 경로 충돌, 사건/정상 실행 매핑 불가·중복, 전체 작업 또는 정상 corpus의 20만 이벤트 한도 초과는 조용히 생략하거나 이전 BE 트리 변환으로 돌아가지 않고 실패한다. DATA의 모든 프로파일 형식에 대한 동등성을 검증한 것은 아니다. 같은 파일 집합과 정상 표본의 동등성은 다음 도구로 점검한다.
 
 ```powershell
-python scripts/check_toby_input_parity.py --result-directory C:\SHERLOG\results --reference-db C:\analysis\standalone\target.sqlite --job-id JOB_ID --incident-id INCIDENT_ID --baseline-id BASELINE_ID --output C:\analysis\parity.json
+python scripts/check_toby_input_parity.py --result-directory C:\SHERLOG\results --reference-db C:\analysis\standalone\target.sqlite --reference-analysis C:\analysis\standalone\analysis.json --job-id JOB_ID --incident-id INCIDENT_ID --baseline-id BASELINE_ID --output C:\analysis\parity.json
 ```
 
-이 진단은 독립 실행 DB와 events/executions/readings, 같은 표본의 정상 통계, 최초 system/user 프롬프트, 도구 반환을 비교하며 LLM을 호출하지 않는다. 정상 기준을 쓰지 않으면 baseline-id를 생략한다. 진단의 단일 reference DB는 대상 로그와 정상 표본이 같은 corpus인 조건을 지원한다. 여러 정상 source job은 실행 경로에서 지원하지만 이 진단에서는 별도 reference DB 대조가 필요하다.
+이 진단은 독립 실행 DB와 events/executions/readings, 같은 표본의 정상 통계, 최초 system/user 프롬프트, 도구 반환을 비교하며 LLM을 호출하지 않는다. 선택 옵션 reference-analysis를 주면 기존 분석과 선택 사건도 같은지 검사한다. 정상 기준을 쓰지 않으면 baseline-id를 생략한다. 진단의 단일 reference DB는 대상 로그와 정상 표본이 같은 corpus인 조건을 지원한다. 여러 정상 source job은 실행 경로에서 지원하지만 이 진단에서는 별도 reference DB 대조가 필요하다.
 
 | 필요한 값 | 의미 |
 | --- | --- |

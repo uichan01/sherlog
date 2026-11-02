@@ -76,11 +76,10 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
     from .service import analyze_incident_from_db
     from .incident_analyzer import request_audit
 
-    from .native_bridge import build_snapshot as native_snapshot, build_normal_reference as native_normal
     with database.reader() as unit:
-        snapshot = native_snapshot(unit, job_id, incident_id, max_events=max_events)
+        snapshot = build_snapshot(unit, job_id, incident_id, max_events=max_events)
         try:
-            reference = native_normal(unit, baseline_id, max_events=max_events)
+            reference = build_normal_reference(unit, baseline_id, max_events=max_events)
         except BaseException:
             snapshot.close()
             raise
@@ -207,6 +206,16 @@ def _raw_ids_in_model_requests(audit: list[dict]) -> set[int]:
 
 
 def build_normal_reference(unit, baseline_id: str | None, *, max_events: int = MAX_SNAPSHOT_EVENTS) -> dict:
+    from .native_bridge import build_normal_reference as native_normal
+    return native_normal(unit, baseline_id, max_events=max_events)
+
+
+def build_snapshot(unit, job_id: str, incident_id: str, *, max_events: int = MAX_SNAPSHOT_EVENTS) -> TobySnapshot:
+    from .native_bridge import build_snapshot as native_snapshot
+    return native_snapshot(unit, job_id, incident_id, max_events=max_events)
+
+
+def _legacy_build_normal_reference(unit, baseline_id: str | None, *, max_events: int = MAX_SNAPSHOT_EVENTS) -> dict:
     """Recompute Toby metrics/templates from BE's explicitly included runs.
 
     BE's duration statistics have a different meaning. Only approved-inclusion
@@ -357,7 +366,7 @@ def _unique_interval(executions: dict[str, dict], kind: str, ts: str, pm: str,
     return matches[0] if len(matches) == 1 else None
 
 
-def build_snapshot(unit, job_id: str, incident_id: str, *, max_events: int = MAX_SNAPSHOT_EVENTS) -> TobySnapshot:
+def _legacy_build_snapshot(unit, job_id: str, incident_id: str, *, max_events: int = MAX_SNAPSHOT_EVENTS) -> TobySnapshot:
     """Build a bounded read-only search snapshot from one stored BE incident.
 
     BE's confirmed parent links remain intact. A unique time interval may

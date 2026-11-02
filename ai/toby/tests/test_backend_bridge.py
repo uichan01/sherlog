@@ -7,7 +7,8 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 from ai.toby.backend_bridge import (_raw_ids_in_model_requests, analyze_stored_incident,
-                                    build_normal_reference, build_snapshot)
+                                    _legacy_build_normal_reference as build_normal_reference,
+                                    _legacy_build_snapshot as build_snapshot)
 from ai.toby.parallel_evidence_tools import InvestigationToolsV3
 
 
