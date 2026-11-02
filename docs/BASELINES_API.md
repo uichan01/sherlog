@@ -1,6 +1,6 @@
 # 정상 기준 API
 
-> 2026-11-02 · S15P31B107-81 · 구현·검증 완료, 리뷰 준비·dev 미병합
+> 2026-11-02 · S15P31B107-81 · MR !153 dev 5e0a070 병합·CI/Jira 완료 · 저장 크기 후속 -248
 
 `GET /api/normal-baselines`, `POST /api/normal-baselines/preview`, `POST /api/normal-baselines`, `GET /api/normal-baselines/{baseline_id}`를 제공한다. 기존 계약 기반 생성기로 정상 기준 4개 operationId도 Electron의 고정 bridge에 연결했다(총 39개). 비교 API(-82/-83 및 후속 패치 비교)의 bridge 연결(-196), FE 화면 연결(-219), 실제 분석 실행기(-84)는 별도 작업이다. 요청/응답은 [OpenAPI](api/API_CONTRACT.json)와 [필드표](api/ENDPOINTS.md)를 따른다.
 
@@ -30,3 +30,9 @@
 `backend/tests/test_baselines_api.py`는 실제 HTTP·SQLite로 미리보기 후 변경/삭제 재검증, 범위·관측/품질 거부, Step 경계 원문, 항목 제외, 동시 버전 생성, 중간 SQL 실패 롤백, 설정/과거 참조 보존, 양방향 커서·변경 감지를 확인한다. 합성 저장 표본 검증과 -84 실제 분석·FE·AI 연동 검증은 구분한다.
 
 2026-11-02 검증 환경은 Windows의 Python 3.14.10·SQLite와 합성 저장 표본이다. 전체 백엔드 회귀 1,064개가 통과했고 slow 규모 검사 1개는 제외했다. 마지막 경계 조건 보완 후 정상 기준 전용 35개를 다시 통과했다. API 계약 검사·계약 회귀 14개, bridge 단위 16개, 실제 Node→Python→SQLite 통합 1개, TypeScript 검사와 Electron 빌드도 통과했다. 이후 AI 평가 데이터만 추가된 최신 dev 11a42d3를 반영했다. MR 리뷰 준비를 마쳤으며 병합은 사용자가 진행한다.
+
+## 저장 크기 후속(-248)
+
+2026-11-02: 수정 전 ASCII·한글 두 재현 테스트에서 잘못된 201 응답을 확인했다. 수정 후 정상 기준·이력·공통 API 103개와 API 계약 검사를 통과했다. 이 후속 수정은 dev 미병합이며 MR 리뷰 준비 상태다.
+
+응답 크기와 별도로 warnings·excluded_items를 포함한 metrics_json 전체를 UTF-8 바이트로 검사한다. 1MiB를 넘으면 삽입 전에 503 QUERY_BUDGET_EXCEEDED로 거부하여 기준과 표본 관계가 남지 않는다. 상세 조회의 저장 메트릭 크기도 같은 바이트 기준으로 검사한다. 항목별 제외 사유가 많은 합성 표본과 한글 Step 이름으로 초과 거부·기존 데이터 보존·정확한 허용 경계에서 생성 후 상세 조회를 검증한다. 기존 기준을 수정하거나 덮어쓰지 않는다.

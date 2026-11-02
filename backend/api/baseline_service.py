@@ -190,9 +190,12 @@ class BaselineService:
                     self.bounded(baseline)
                     metrics = dict(items=[v.model_dump(mode='json') for v in preview.items],
                         rules_version=baseline.rules_version, warnings=preview.warnings, excluded_items=exclusions)
+                    stored_metrics = encode_json(metrics)
+                    if len(stored_metrics.encode('utf-8')) > self.max_response_bytes:
+                        budget_exceeded()
                     unit.execute('''INSERT INTO normal_baseline(baseline_id,profile_version,module_id,recipe,process_type,version,metrics_json)
                         VALUES (?,?,?,?,?,?,?)''', (baseline.baseline_id, body.profile_version, body.module_id,
-                        body.recipe, body.process_type, version, encode_json(metrics)))
+                        body.recipe, body.process_type, version, stored_metrics))
                     unit.executemany('INSERT INTO baseline_execution(baseline_id,job_id,execution_id,included,reason) VALUES (?,?,?,?,?)',
                         [(baseline.baseline_id, s.job_id, s.execution_id, int(s.included), s.reason) for s in preview.samples])
                     return baseline
@@ -200,7 +203,7 @@ class BaselineService:
 
     def detail(self, baseline_id):
         with self.database.reader() as unit, self.budget(unit):
-            row = unit.fetchone('SELECT *,length(metrics_json) AS size FROM normal_baseline WHERE baseline_id=?', (baseline_id,))
+            row = unit.fetchone('SELECT *,length(CAST(metrics_json AS BLOB)) AS size FROM normal_baseline WHERE baseline_id=?', (baseline_id,))
             if row is None:
                 raise ApiError(404, 'RESOURCE_NOT_FOUND', '정상 기준을 찾을 수 없습니다.')
             if row['size'] > self.max_response_bytes:
