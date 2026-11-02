@@ -9,6 +9,7 @@ from analysis.pipeline import FIELDS, analyze, read_segments
 from parsing.engine import parse_file
 from storage import encode_json
 from test_generator_labels import PROFILE, generate, run_files
+from test_jobs_api import prepared, running  # noqa: F401  pytest fixture
 
 
 def _row(e):
@@ -34,6 +35,36 @@ def test_light_path_matches_parsed_events(tmp_path):
         pages = {k: [[_row(e) for e in v[i:i + 7]] for i in range(0, len(v), 7)] for k, v in parsed.items()}
         light = read_segments(files, lambda file_id: iter(pages[file_id]), complete=lambda group: True)
         assert tuple(analyze(light, rules_version="r", alarm_observed=True)) == expected, scenario
+
+
+def test_reads_rows_saved_by_event_ingest(prepared, tmp_path):
+    """-252 실제 저장(JobContext) → event_batches(FIELDS) → 경량 경로 = ParsedEvent 경로."""
+    from parsing.engine import read_incremental
+    from parsing.runner import FileJob, FileResult
+    from test_event_ingest import once, setup
+    from test_jobs_api import call, file
+
+    client, runtime, day, key, ctx = setup(prepared)
+    types = {t.log_type: t for t in PROFILE.log_types}
+    run = generate("S2", 1, 42, tmp_path, 0.15, 0.05)[0]
+    files, parsed, ids = [], {}, {}
+    module_logs = (x for x in run_files(run) if x[1].source_root == "Module1")  # 작업 설정 루트에 알람은 없다
+    for n, (path, log, pm) in enumerate(module_logs, 1):
+        read = read_incremental(path, log, log_profile=types[log.log_type], profile_version="synthetic-v1", pm=pm)
+        call(client, ctx.put_file, file(n, source_root=log.source_root, source_file=log.source_file,
+                                        log_type=log.log_type, size_bytes=log.size, mtime=log.mtime))
+        call(client, ctx.persist_files, once(FileResult(FileJob(path, log, pm=pm), read)))
+        file_id = f"{log.source_root}/{log.source_file}"
+        files.append(stream_file(file_id, log, PROFILE))
+        parsed[file_id], ids[file_id] = read.events, f"f{n}"
+    segs = [Segment(list(chain.from_iterable(parsed[f.file_id] for f in s)), True) for s in segments(files)]
+    hierarchy = build_hierarchy(segs)
+    expected = (hierarchy, build_incidents(segs, hierarchy, rules_version="r", alarm_observed=True))
+
+    light = read_segments(files, lambda file_id: ctx.event_batches(ids[file_id], fields=FIELDS),
+                          complete=lambda group: True)
+    got = analyze(light, rules_version="r", alarm_observed=True)
+    assert got.hierarchy.executions and tuple(got) == expected
 
 
 def test_complete_is_decided_per_segment(tmp_path):
