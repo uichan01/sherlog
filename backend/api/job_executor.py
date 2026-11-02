@@ -5,7 +5,8 @@
   process line (the next day's first Run onward) are not stored as executions/incidents.
 - complete(segment) is False where the selection range or a failed file cuts the stream (pairing:
   open runs become range_cut, not missing_end).
-- Baseline deviation candidates are -182; a job with selected baselines records BASELINE_NOT_COMPARED.
+- Baseline deviation candidates are -182; BASELINE_NOT_COMPARED describes that
+  pending BE comparison. Selected references are attached for on-demand Toby.
 - Stored execution/incident IDs escape '%' and '/' (path_id): BE 2 IDs embed DATA event IDs, and the
   detail/feedback/analysis routes take them as one path segment.
 """
@@ -16,6 +17,7 @@ import json
 from analysis.ordering import stream_file, ts_micros
 from analysis.pipeline import FIELDS, analyze, read_segments
 from api.event_ingest import BatchLimits
+from api.job_baselines import attach_selected_baselines
 from storage import encode_json
 
 PROCESS_EVENTS = {'process_run', 'process_end', 'process_result', 'process_note', 'step_run'}
@@ -38,7 +40,7 @@ async def run_job(ctx, *, limits=None):
     if start is None:
         await ctx.issue('NO_PROCESS_RUNS', '대상 날짜에 시각이 있는 공정 기록이 없습니다.')
     if any(choice.get('baseline_id') for choice in config['baselines']):
-        await ctx.issue('BASELINE_NOT_COMPARED', '정상 기준 비교는 아직 연결되지 않아 수행하지 않았습니다.')
+        await ctx.issue('BASELINE_NOT_COMPARED', '규칙 기반 정상 기준 편차 비교는 아직 연결되지 않아 수행하지 않았습니다.')
     await ctx.advance('analyzing', 'analysis', 50)
     process_bound = (next_day.strftime('%Y%m%d'), 23)
     window_bound = process_bound if end is None else (end[:10].replace('-', ''), int(end[11:13]))
@@ -46,6 +48,7 @@ async def run_job(ctx, *, limits=None):
                                      process_bound, window_bound, alarm_observed)
     await ctx.advance('analyzing', 'saving', 80)
     await save(ctx, *result, chunk=limits.max_rows)
+    await attach_selected_baselines(ctx)
     await ctx.complete(required_ok=True)
 
 

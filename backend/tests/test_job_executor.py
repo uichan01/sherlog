@@ -85,7 +85,8 @@ def test_target_day_processes_are_stored_and_the_job_completes(ready, mode):
         assert len(response.json()['items']) == (2 if path.endswith('executions') else 1)
 
 
-def test_selected_baselines_are_reported_as_not_compared(ready):
+def test_unknown_selected_baseline_is_not_silently_ignored(ready):
+    from api.errors import ApiError
     _, _, site, _ = ready
     day_inputs(site)
     client, runtime, _, key, ctx = started(ready, allow_alarm_unavailable=True)
@@ -93,10 +94,13 @@ def test_selected_baselines_are_reported_as_not_compared(ready):
     config['baselines'] = [{'recipe': 'R1', 'process_type': 'PROC', 'baseline_id': 'b1'}]
     runtime.database.write(lambda u: u.execute('UPDATE analysis_job SET config_json=? WHERE job_id=?',
                                                 (json.dumps(config), key)))
-    call(client, run_job, ctx)
+    with pytest.raises(ApiError) as raised:
+        call(client, run_job, ctx)
+    assert raised.value.code == 'BASELINE_SCOPE_MISMATCH'
     issues = json.loads(rows(runtime)[0]['error_json'])['issues']
     assert 'BASELINE_NOT_COMPARED' in {i['code'] for i in issues}
-    assert runtime.jobs.repository.get(key).status == 'completed'
+    assert 'BASELINE_ATTACHMENT_FAILED' in {i['code'] for i in issues}
+    assert runtime.jobs.repository.get(key).status != 'completed'
 
 
 @pytest.mark.parametrize('scenario', ['S1', 'S5', 'RS1'])

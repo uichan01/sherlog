@@ -23,7 +23,7 @@
 - **complete(구간)**: 선택 범위 끝에서 잘린 구간은 False다(공정 파일은 다음 날 23시, 나머지는 범위 끝 시각의 파일). 실패한 파일 바로 앞에서 끊긴 구간도 False다. 그런 구간에서 열린 Run은 missing_end가 아닌 range_cut이 된다.
 - **alarm_observed**: full에서 범위의 Alarm 날짜 파일을 확보하고, 저장된 Alarm 파일이 전부 alarm 종류·parsed 상태·read_offset=size_bytes·error 없음·partial/unparsed 0일 때만 True다(-192). 파일이 있어도 미완성 마지막 줄이나 해석 불가 줄이 있으면 False다. process_index와 Alarm 미관측 수락은 False이며, 이때 알람 수는 0이 아니라 null이다.
 - **대상 날짜 공정 없음**: 시각이 있는 공정 줄이 없으면 NO_PROCESS_RUNS를 진단에 남긴다. 범위 없이 확정하며 실행은 0개다.
-- **정상 기준**: 편차 사건 연결은 -182 범위다. 기준을 선택한 작업은 BASELINE_NOT_COMPARED를 진단에 남기고 비교 없이 완료한다. 비교 없는 결과를 정상으로 숨기지 않는다.
+- **정상 기준**: 편차 사건 연결은 -182 범위다. 기준을 선택한 작업은 BASELINE_NOT_COMPARED를 진단에 남긴다. -203 연결에서는 저장 후 `attach_selected_baselines`가 동일 module/profile/규칙 버전과 확정 Recipe·PROC/POST의 선택 기준을 Process의 `baseline_id`에 기록한다. AI API와 같은 `applied_baseline` 검증으로 포함 표본과 원문 출처를 확인하며, 잘못된 선택은 BASELINE_ATTACHMENT_FAILED로 실패한다. 이는 BE 편차 사건 계산을 수행했다는 뜻이 아니다. 사용자가 AI 버튼을 눌렀을 때 Toby는 해당 포함 표본으로 기존 정상 통계를 구성한다. 선택하지 않은 기준을 자동 선택하지 않는다.
 - AI는 자동 호출하지 않는다.
 
 ## 저장 형식 변환
@@ -47,7 +47,7 @@ ID 이스케이프 이유: DATA event_id에는 `/`가 들어 있다. uvicorn은 
 `backend/tests/test_job_executor.py`는 실제 카탈로그·DATA 자식 프로세스·SQLite·HTTP로 검증한다.
 
 - full/process_index: 자정을 넘는 공정, End 없는 공정(missing_end 사건), 다음 날 첫 Run 제외·귀속 NULL, 관측 범위, completed/100, 실행·사건 목록 API.
-- 정상 기준 선택 시 BASELINE_NOT_COMPARED.
+- 존재하지 않는 정상 기준 선택은 실패하며, BE 편차 계산 미수행 진단도 보존한다.
 - dummy_etch 프로파일과 생성기 하루치(S1 중단, S5 복합 오류, RS1 알람). 실제 접수 경로(JobService 디스패치)로 실행한 뒤 실행 목록·사건 목록·요약·타임라인 HTTP와 실행·사건 상세를 확인한다.
 
 Starlette TestClient는 경로를 두 번 디코딩한다. 그래서 상세 조회는 서비스로 확인하고, 실제 uvicorn에서는 이스케이프한 ID가 한 번 인코딩으로 200을 받는 것을 따로 확인했다. 결과 화면 전체 통합(-227)·사건/AI 근거(-192)·취소/복구 실제 분석(-195)·목표 PC(-89)는 후속이다.
