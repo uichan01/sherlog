@@ -123,7 +123,7 @@ def check_profile(
     cancel_event=None,
     mp_context=None,
 ) -> ProfileReport:
-    """프로파일을 파일들에 돌려 검토 수치를 낸다. 빠른 확인은 종류마다 첫 파일 하나와 max_lines=200을 넘긴다.
+    """프로파일을 파일들에 돌려 검토 수치를 낸다. 빠른 확인은 catalog.quick_check_files가 고른 파일(종류·이름 묶음마다 대표 하나)과 max_lines=200을 넘긴다.
 
     max_lines는 파일마다 적용한다. 파일을 하나도 넘기지 않은 종류도 '맞지 않음'으로 보고에 들어간다.
     종류를 모르는 파일(log_type 없음)은 읽지 않고 이름만 unknown_files에 남긴다. 빠른 확인에도 모두 넘긴다.
@@ -142,7 +142,8 @@ def check_profile(
     for job, value, error in run_jobs(items, check_file, workers=workers, timeout_s=timeout_s,
                                      cancel_event=cancel_event, mp_context=mp_context):
         results[job.log_file.log_type].append((job.log_file.source_file, value, error))
-    reports = [_summarize(t, results[t.log_type]) for t in profile.log_types]
+    # 작업자가 끝나는 순서는 실행마다 다르다. 파일 이름순으로 합쳐야 같은 입력이면 같은 보고서가 나온다(-257)
+    reports = [_summarize(t, sorted(results[t.log_type], key=lambda r: r[0])) for t in profile.log_types]
     return ProfileReport(
         profile_version=profile.version_id,
         max_lines=max_lines,
