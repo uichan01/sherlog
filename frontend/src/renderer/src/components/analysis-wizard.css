@@ -5,10 +5,13 @@
 .wizard-header h2 { font-size:20px; line-height:28px; margin:0 0 4px; outline:none; }
 .wizard-header p { margin:0; color:var(--fg-secondary); }
 .wizard-header > button { flex-shrink:0; }
+.wizard-close { width:40px; height:40px; padding:0; flex-shrink:0; border-color:var(--line-control); background:var(--fill-weak); }
+.wizard-close:hover:not(:disabled) { background:var(--fill-hover); }
+.wizard-close svg { width:20px; height:20px; }
 .wizard-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-2); padding:0 var(--space-6) var(--space-4); border-bottom:1px solid var(--line); }
-.wizard-steps button { height:auto; min-height:44px; justify-content:flex-start; gap:var(--space-2); white-space:normal; text-align:left; border:1px solid var(--line); }
+.wizard-steps button { height:56px; min-height:56px; justify-content:flex-start; gap:var(--space-2); white-space:normal; text-align:left; border:1px solid var(--line); font-size:15px; line-height:22px; }
 .wizard-steps [aria-current="step"] { border-color:var(--accent); background:var(--accent-weak); color:var(--accent); }
-.wizard-steps button > span { border:1px solid currentColor; border-radius:50%; width:22px; height:22px; flex-shrink:0; display:grid; place-items:center; }
+.wizard-steps button > span { border:1px solid currentColor; border-radius:50%; width:26px; height:26px; flex-shrink:0; display:grid; place-items:center; font-size:14px; }
 .wizard-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; background:var(--surface-subtle); }
 .wizard-body .selection-main { width:100%; max-width:none; padding:var(--space-5) var(--space-6); margin:0; min-width:0; }
 .wizard-body .selection-main > .selection-steps { display:none; }
@@ -20,7 +23,6 @@
 .wizard-actions .profile-footer-rule,.wizard-actions .confirmation-footer-rule { display:none; }
 .wizard-actions button { flex-shrink:0; }
 .wizard-busy { margin:0; padding:var(--space-2) var(--space-6); background:var(--warning-weak); }
-.wizard-resume { margin-left:auto; }
 @media(max-width:700px) { .wizard-scrim { padding:8px; }.wizard-header { padding:12px; }.wizard-steps { padding:0 12px 12px; grid-template-columns:repeat(2,minmax(0,1fr)); }.wizard-body .selection-main { padding:16px 12px; }.wizard-actions .selection-footer { padding:12px; }.wizard-header .caption { display:none; } }
 
 /* The modal already names the active step; avoid repeating the page title. */
@@ -28,3 +30,7 @@
 .wizard-header > div { flex:1; }
 
 .wizard-draft-notice { margin:var(--space-4) var(--space-6) 0; padding:var(--space-3); border-left:3px solid var(--accent); background:var(--accent-weak); }
+.wizard-close-confirmation [data-slot='dialog-title'],
+.wizard-close-confirmation [data-slot='dialog-description'] { word-break:keep-all; overflow-wrap:break-word; }
+.wizard-close-confirmation [data-slot='dialog-description'] { line-height:1.6; }
+.wizard-close-confirmation [data-slot='dialog-footer'] button { min-width:96px; white-space:nowrap; }

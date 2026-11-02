@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { SelectionModel } from '../src/renderer/src/log-selection/model.ts'
-import { monthCells, moveMonth } from '../src/renderer/src/log-selection/calendar.ts'
+import { calendarCoordinate, formatDateLong, monthCells, moveMonth } from '../src/renderer/src/log-selection/calendar.ts'
 import { createMockAdapter } from '../src/renderer/src/log-selection/mockAdapter.ts'
 import { MOCK_MODULES } from '../src/renderer/src/log-selection/fixtures.ts'
 
@@ -24,6 +24,8 @@ test('calendar: real weekday, month length, leap year and year rollover', () => 
   assert.equal(monthCells('2026-02').filter(Boolean).length, 28)
   assert.equal(moveMonth('2026-12', 1), '2027-01')
   assert.equal(moveMonth('2026-01', -1), '2025-12')
+  assert.equal(formatDateLong('20261021'), '2026년 10월 21일 수요일')
+  assert.equal(calendarCoordinate('20261021'), '4주차 · 수요일 열')
 })
 test('unregistered, no-log date and denied module cannot advance', async () => {
   const model = new SelectionModel(adapter())
