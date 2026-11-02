@@ -55,6 +55,7 @@ class FilePipeline:
         self.process_done = False
         self.failed = False
         self.unknown = set()
+        self.log_files = {}  # file_id -> LogFile. Metadata only; the executor builds BE 2 streams from it
         self.catalog_seconds = 0
 
     async def _wait(self, operation):
@@ -254,6 +255,7 @@ class FilePipeline:
             template = self.config['roots'][file.source_root]['path_template']
             jobs.append(FileJob(root_dir(template) / file.source_file, file,
                                 pm=None if file.source_root == 'alarm' else self.config['pm']))
+        self.log_files.update((ids[key], file) for key, file in unique.items())
         if seal:
             await self._seal()
         if jobs:

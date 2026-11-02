@@ -18,7 +18,7 @@ for batch in ctx.event_batches(file_id, fields=('event_id', 'line_no', 'ts', 'ev
     consume_bounded_projection(batch)
 ```
 
-카탈로그/범위 선택·중복 파싱 방지·DATA 실행·필수 파일 실패 판정은 [파일 실행 단계](FILE_PIPELINE.md)(-255)에서 연결한다. -180의 read_segments/analyze는 병합됐으며 실행기에서의 실제 호출·관계 저장·terminal 확정은 -84 후속이다. 기본 `JobService.executor=None`는 여전히 queued/awaiting_executor이며 이 포트 추가로 분석이 자동 완료되지는 않는다. 읽기 포트는 동기식이므로 실제 비동기 실행기는 DB 페이지 소비를 worker thread 등에서 수행해야 한다. 현재 -180은 경량 Event로 구간을 읽고 analyze에서 전체 segment 목록을 보관한다. ParsedEvent 재생성을 줄인 것과 입력 크기에 무관한 메모리 상한 보장을 구분하고 실제 규모는 별도 측정한다.
+카탈로그/범위 선택·중복 파싱 방지·DATA 실행·필수 파일 실패 판정은 [파일 실행 단계](FILE_PIPELINE.md)(-255)에서 연결한다. -180 read_segments/analyze 호출·관계 저장·terminal 확정은 -84 [기본 분석 실행기](JOB_EXECUTOR.md)가 한다. 실행기를 주입하지 않은 `JobService.executor=None`는 queued/awaiting_executor이며 이 포트만으로 분석이 자동 완료되지는 않는다. 읽기 포트는 동기식이므로 실제 비동기 실행기는 DB 페이지 소비를 worker thread 등에서 수행해야 한다. 현재 -180은 경량 Event로 구간을 읽고 analyze에서 전체 segment 목록을 보관한다. ParsedEvent 재생성을 줄인 것과 입력 크기에 무관한 메모리 상한 보장을 구분하고 실제 규모는 별도 측정한다.
 
 ## 저장과 실패 경계
 

@@ -32,6 +32,8 @@
 | boundary_end_event_id | boundary_only일 때 실제 조상의 end_event_id와 같아야 시간 계산에 사용한다. 없거나 검증할 수 없으면 unavailable/unverified_boundary다. |
 | expected_process_types | BE 2가 기록한 해당 wafer 실행의 필수 공정 구성. PROC는 정확히 하나다. 2026-10-30(D03, -149)부터 POST는 웨이퍼 실행에 들지 않아 BE 2는 항상 `["PROC"]`를 기록한다(조회는 POST가 든 이전 배열도 그대로 검사한다). 구성원 간 결정이 같고 실제 구성과 일치해야 한다. 파싱 map의 가능한 타입만 보고 필수 구성을 추정하지 않는다. |
 
+-84 [기본 분석 실행기](JOB_EXECUTOR.md#저장-형식-변환)가 BE 2 출력을 이 형식으로 바꿔 저장한다(metadata_refs 배열화, boundary_end_event_id). 실행·사건 ID는 경로 한 칸으로 쓰이므로 `%`·`/`를 이스케이프해 저장한다.
+
 ## terminal 요약과 D04 타일
 
 queued/parsing/analyzing 요약은 집계 전에 409 JOB_NOT_TERMINAL이다. 완료·실패·취소 작업은 실제 저장된 부분 결과도 조회할 수 있다.

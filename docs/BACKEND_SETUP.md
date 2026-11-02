@@ -69,7 +69,7 @@ finally:
 - POST /api/modules/check, /api/modules/path-template 및 GET /api/modules/dates, /api/modules/files: [카탈로그 API](CATALOG_API.md)의 메타데이터 조회·양방향 커서·분리 작업자·시간 제한을 제공한다. 로그 내용·시각·recipe는 읽지 않는다.
 - 프로파일 목록·등록·상세·초안 교체·200행 표본 검증·승인 6개 API: [프로파일 API](PROFILES_API.md)의 ETag·승인 전 재확인·승인 불변 저장을 제공한다.
 - POST /api/profiles/proposals: [AI 프로파일 제안 BE 연동](PROFILE_PROPOSALS_API.md)의 선택·DATA 샘플링·주입 제공자·후보 검증·새 draft 저장을 제공한다. 실제 AI 생성기는 미제공이며 기본 runtime은 503 AI_UNAVAILABLE이다. 테스트용 제공자는 실제 AI 생성 완료 근거가 아니다.
-- POST /api/jobs, GET /api/jobs/{job_id}, POST /api/jobs/{job_id}/cancel, GET /api/jobs/{job_id}/files: [작업 생명주기 API](JOBS_API.md)를 제공한다. 기본 실행기 미연결 시 queued/awaiting_executor로 대기하며 실제 분석은 -84에서 연결한다.
+- POST /api/jobs, GET /api/jobs/{job_id}, POST /api/jobs/{job_id}/cancel, GET /api/jobs/{job_id}/files: [작업 생명주기 API](JOBS_API.md)를 제공한다. 앱 진입점은 [기본 분석 실행기](JOB_EXECUTOR.md)(-84)를 주입해 접수한 작업을 파싱·분석·저장 후 완료한다. create_app 기본값(None)으로 띄우면 queued/awaiting_executor로 대기한다.
 - GET /api/jobs/{job_id}/event, /api/jobs/{job_id}/source: [원문 API](SOURCE_API.md)의 DATA 이벤트 원형·양방향 관계와 저장 크기 내 원문을 조회한다. 다른 작업은 404, 유실 410·변경 409·권한 403·대상 행 초과 413을 구분한다.
 - GET /api/openapi.json: 실제 구현 40개 동작을 보여 준다(메타데이터 경로 자체는 42개 계약 집계에서 제외). 세션이 필요하다. 전체 계약 42개 중 compareBaseline/compareModules 2개만 planned다. 정상 기준 4개 API(-81), GET /api/jobs 이력·삭제(-86), 실행/타임라인/사건/사용자 판단·요청형 AI는 구현됐다. 전체 목록은 [생성 ENDPOINTS](api/ENDPOINTS.md), 실제 분석/AI/목표 PC 대기는 [BE 작업표](BE_IMPLEMENTATION_STATUS.md)를 따른다.
 - 모든 HTTP 요청은 X-Sherlog-Session을 검사한다. 중복·누락·잘못된 세션은 401 SESSION_REQUIRED. Host는 127.0.0.1과 유효한 선택 포트만 허용한다. Origin 헤더가 있는 브라우저 직접 요청은 403으로 거부하며 CORS를 열지 않는다.
