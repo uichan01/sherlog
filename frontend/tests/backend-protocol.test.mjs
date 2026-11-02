@@ -9,18 +9,26 @@ import { operationChannel } from '../src/shared/backend.ts'
 test('only implemented operations and declared input fields can reach HTTP', () => {
   assert.equal(validate({not:{type:'null'}},null),false)
   assert.equal(validate({type:'array',uniqueItems:true},[{a:1,b:2},{b:2,a:1}]),false)
-  assert.equal(operationIds.length,39)
+  assert.equal(operationIds.length,40)
   for (const [operation, input] of [
     ['getHealth',{url:'http://outside'}],['getHealth',{headers:{'X-Sherlog-Session':'forged'}}],
     ['getSource',{path:{job_id:'j1'},query:{event_id:'e',before:16}}],
     ['getEvent',{path:{job_id:'j1'},query:{event_id:'e',path:'C:/private'}}],
     ['getSource',{path:{job_id:'j1'},query:{event_id:'e',before:1.2}}],
     ['getEvent',{path:{job_id:'j1'},query:{event_id:'e'},body:{}}],
+    ['discoverModules',{body:{selected_path:'D:/logs',recent:0}}],
+    ['discoverModules',{body:{selected_path:'D:/logs',recent:true}}],
+    ['discoverModules',{body:{selected_path:'D:/logs',profile_version:'extra'}}],
+    ['discoverModules',{body:{selected_path:'D:/logs'},query:{module_id:'extra'}}],
     ['replaceSettings',{body:{},if_match:'"tag"\r\nOrigin: evil'}], ['getJobSummary',{}], ['toString',{}]
   ]) assert.throws(()=>prepareOperation(operation,input))
   const source=prepareOperation('getSource',{path:{job_id:'job ?/'},query:{event_id:'Module1/dir:name/log:9',before:0,after:15}})
   assert.equal(source.path,'/api/jobs/job%20%3F%2F/source?event_id=Module1%2Fdir%3Aname%2Flog%3A9&before=0&after=15')
   assert.equal(source.method,'GET')
+  const discovery=prepareOperation('discoverModules',{body:{selected_path:'D:/logs',target_date:null,recent:30}})
+  assert.equal(discovery.path,'/api/modules/discover')
+  assert.equal(discovery.method,'POST')
+  assert.deepEqual(JSON.parse(discovery.body),{selected_path:'D:/logs',target_date:null,recent:30})
   const incidents=prepareOperation('listIncidents',{path:{job_id:'j1'},query:{candidate_type:'error',classification:'anomaly',limit:2}})
   assert.equal(incidents.path,'/api/jobs/j1/incidents?candidate_type=error&classification=anomaly&limit=2')
   assert.throws(()=>prepareOperation('listIncidents',{path:{job_id:'j1'},query:{classification:'normal'}}))

@@ -196,7 +196,7 @@ def check_runtime_routes(doc):
         if path in ('/profiles/draft','/profiles/validate','/profiles/approve'):
             header = next(p for p in actual['parameters'] if p['name']=='If-Match')
             assert header['in']=='header' and header['required'], 'Runtime profile If-Match contract drift'
-    for path, method in (('/modules/check','post'), ('/modules/path-template','post'), ('/modules/pm-candidates','post'), ('/modules/dates','get'), ('/modules/files','get')):
+    for path, method in (('/modules/check','post'), ('/modules/path-template','post'), ('/modules/pm-candidates','post'), ('/modules/discover','post'), ('/modules/dates','get'), ('/modules/files','get')):
         expected = doc['paths'][path][method]
         actual = runtime['paths']['/api'+path][method]
         assert {p['name'] for p in actual.get('parameters',[])} == {p['name'] for p in expected['parameters']}, 'Runtime catalog query drift: '+path
@@ -204,6 +204,12 @@ def check_runtime_routes(doc):
             if p['name'] == 'limit':
                 assert p['schema']['default'] == 100 and p['schema']['minimum'] == 1 and p['schema']['maximum'] == 500
         assert actual['responses']['200']['content']['application/json']['schema'] == expected['responses']['200']['content']['application/json']['schema']
+    discovery = runtime['paths']['/api/modules/discover']['post']
+    declared_discovery = doc['paths']['/modules/discover']['post']
+    assert discovery['requestBody']['content']['application/json']['schema'] == declared_discovery['requestBody']['content']['application/json']['schema']
+    assert set(discovery['responses']) == set(declared_discovery['responses']), 'Discovery status drift'
+    for name in ('ModuleDiscoveryRequest', 'ModuleDiscoveryResult', 'DiscoveredModule'):
+        assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Discovery schema drift: '+name
     for method in ('get', 'put'):
         response = runtime['paths']['/api/settings'][method]['responses']['200']
         assert response['content']['application/json']['schema']['$ref'] == '#/components/schemas/Settings'

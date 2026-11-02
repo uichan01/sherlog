@@ -82,3 +82,7 @@ BE 1은 HTTP/세션/취소/중단 복구/원자적 저장·삭제를, BE 2는 �
 ## 요청형 AI 수명주기 (-79)
 
 [요청형 AI API](../ANALYSES_API.md)는 같은 lifespan에 AnalysisService를 추가한다. 기본 provider는 없으며 분석 작업 완료 때 자동 호출하지 않는다. HTTP 접수와 서버 소유 commit/dispatch·실행 태스크를 분리하고 종료 시 접수→수락된 publication→실행/제공자 자식을 정리한 뒤 공통 작업·DB를 닫는다. 기존 JobRepository.interrupt가 기동 시 고아 AI를 failed/PROCESS_INTERRUPTED로, 종료 시 남은 active AI를 cancelled/APP_SHUTDOWN으로 확정한다. 과거 completed는 보존한다. 원본 프롬프트·입력 JSON·키는 일반 조회로 내보내지 않는다. 동일 사건·purpose 중복을 writer와 실제 태스크 소유권으로 막으며 외부 I/O 중 DB 트랜잭션을 유지하지 않는다. -85의 [근거/토큰/수치·상태/의미 검토](../EVIDENCE_PIPELINE.md)를 연결했다. 접수한 provider 인스턴스·review_version을 보존하고 정확한 prompt와 선별 장부를 비공개 저장한다. 실제 provider는 별도 제공해야 한다. 과거 검증만 있는 completed는 DB 보존 후 조회에서 REVALIDATION_REQUIRED로 가린다.
+
+## BE 1 이벤트 저장·입력 조회 기반 (-252)
+
+[이벤트 배치 저장·조회](../EVENT_INGEST.md)의 JobContext 포트는 DATA worker 기본 1개로 파일 결과를 하나씩 소비하고 writer 커밋 뒤 다음 결과를 받는다. 배치는 초기 5,000행/직렬화 payload 4MiB이며 취소·중간 실패의 이전 커밋과 실제 읽기 통계를 보존한다. 저장 완료 파일에서 필요한 DB 열을 숫자 행 구간으로 조회하고 snapshot을 yield 전에 닫는다. 공식 -180 DTO/segment 경계는 미확정이며 기본 executor 미설정 동작·공개 API·스키마 v2를 유지한다. 실제 -84 계산 연결/terminal 판정과 -89/-188 목표 PC 하루치 검증은 후속이다.

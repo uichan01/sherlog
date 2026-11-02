@@ -31,6 +31,18 @@ class JobContext:
     async def write_batch(self, callback):
         return await self.service.repository.batch(self.job_id,lambda unit,row:callback(unit,self.job_id))
 
+    async def persist_files(self, source, *, limits=None):
+        from api.event_ingest import EventIngest
+        return await EventIngest(self, limits).consume(source)
+
+    async def persist_parsed_files(self, jobs, profile, *, limits=None, **options):
+        from api.event_ingest import data_results
+        return await self.persist_files(data_results(jobs, profile, **options), limits=limits)
+
+    def event_batches(self, file_id, *, fields=None, limits=None):
+        from api.event_ingest import DEFAULT_FIELDS, iter_file_batches
+        return iter_file_batches(self, file_id, fields=DEFAULT_FIELDS if fields is None else fields, limits=limits)
+
     async def complete(self, *, required_ok):
         await self.service.repository.complete(self.job_id,required_ok=required_ok)
 

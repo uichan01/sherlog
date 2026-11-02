@@ -5848,6 +5848,145 @@
           "FR-20"
         ]
       }
+    },
+    "/modules/discover": {
+      "post": {
+        "operationId": "discoverModules",
+        "summary": "등록 전 로그 루트에서 모듈 후보 탐색",
+        "description": "selected_path 하나로 DATA discover_modules 결과를 필드·값 그대로 반환한다. target_date를 생략하면 최신 날짜 폴더 recent개(기본 30)를 훑는다. 날짜 폴더를 직접 고르면 그 날짜만 본다. 후보는 폴더 이름과 로그 속 PM 이름·파일/행 근거를 구분하며 자동 등록하지 않는다. 별도 프로세스·5초·8MiB 제한이며 경로 없음 404, 권한 없음 403, 그 밖 작업 실패 503이다. 후보 없음도 200과 no_dates/no_modules/date_missing state로 반환한다. 기존 inferPathTemplate/findPmCandidates는 FE 이전까지 유지한다.",
+        "tags": [
+          "modules"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "조회/동작 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleDiscoveryResult"
+                },
+                "example": {
+                  "state": "found",
+                  "root": "D:\\SHERLOG_DEMO\\EQLog",
+                  "date_count": 1,
+                  "oldest_date": "20261006",
+                  "newest_date": "20261006",
+                  "scanned_dates": [
+                    "20261006"
+                  ],
+                  "modules": [
+                    {
+                      "folder": "PM1",
+                      "path_template": "D:\\SHERLOG_DEMO\\EQLog\\{날짜}\\PM1",
+                      "first_date": "20261006",
+                      "last_date": "20261006",
+                      "date_count": 1,
+                      "log_names": [
+                        {
+                          "pm": "Module1",
+                          "line_count": 1,
+                          "evidence": [
+                            {
+                              "source_file": "20261006/PM1/Submodule1_10.log",
+                              "line_no": 1
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "sampled_files": 1,
+                  "sampled_lines": 1
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-phase": "P0",
+        "x-implementation": "implemented",
+        "x-owner": "BE 1",
+        "x-screens": [
+          "SC-01",
+          "SC-11"
+        ],
+        "x-requirements": [
+          "FR-01"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleDiscoveryRequest"
+              },
+              "example": {
+                "selected_path": "D:\\SHERLOG_DEMO\\EQLog"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12099,6 +12238,174 @@
           "sampled_files",
           "sampled_lines"
         ]
+      },
+      "ModuleDiscoveryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "selected_path": {
+            "minLength": 1,
+            "title": "Selected Path",
+            "type": "string"
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{8}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Date"
+          },
+          "recent": {
+            "default": 30,
+            "minimum": 1,
+            "title": "Recent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "selected_path"
+        ],
+        "title": "ModuleDiscoveryRequest",
+        "type": "object"
+      },
+      "DiscoveredModule": {
+        "additionalProperties": false,
+        "properties": {
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
+          "path_template": {
+            "title": "Path Template",
+            "type": "string"
+          },
+          "first_date": {
+            "pattern": "^\\d{8}$",
+            "title": "First Date",
+            "type": "string"
+          },
+          "last_date": {
+            "pattern": "^\\d{8}$",
+            "title": "Last Date",
+            "type": "string"
+          },
+          "date_count": {
+            "minimum": 1,
+            "title": "Date Count",
+            "type": "integer"
+          },
+          "log_names": {
+            "items": {
+              "$ref": "#/components/schemas/PmCandidate"
+            },
+            "title": "Log Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "folder",
+          "path_template",
+          "first_date",
+          "last_date",
+          "date_count",
+          "log_names"
+        ],
+        "title": "DiscoveredModule",
+        "type": "object"
+      },
+      "ModuleDiscoveryResult": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "found",
+              "no_modules",
+              "date_missing",
+              "no_dates"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "root": {
+            "title": "Root",
+            "type": "string"
+          },
+          "date_count": {
+            "minimum": 0,
+            "title": "Date Count",
+            "type": "integer"
+          },
+          "oldest_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Date"
+          },
+          "newest_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Date"
+          },
+          "scanned_dates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scanned Dates",
+            "type": "array"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/DiscoveredModule"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "sampled_files": {
+            "minimum": 0,
+            "title": "Sampled Files",
+            "type": "integer"
+          },
+          "sampled_lines": {
+            "minimum": 0,
+            "title": "Sampled Lines",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "root",
+          "date_count",
+          "oldest_date",
+          "newest_date",
+          "scanned_dates",
+          "modules",
+          "sampled_files",
+          "sampled_lines"
+        ],
+        "title": "ModuleDiscoveryResult",
+        "type": "object"
       }
     },
     "securitySchemes": {

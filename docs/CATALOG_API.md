@@ -1,8 +1,8 @@
 # SHERLOG 경로·날짜·파일 카탈로그 API
 
-> S15P31B107-68 · 2026-10-27 · BE 1 / DATA / FE 1 연동 · 2026-10-30 모듈 입력을 module_id로 변경
+> S15P31B107-68 · 2026-11-02 -252 등록 전 모듈 탐색 추가(MR !162 미병합) · BE 1 / DATA / FE 1 연동
 
-등록된 모듈의 실제 경로와 분석할 파일을 확인한다. **로그 본문·공정 시각·recipe는 읽거나 만들지 않는다.** [API 계약](api/API_CONTRACT.json)과 [설정 API](SETTINGS_API.md)를 따른다. Electron bridge와 실제 화면 어댑터는 후속 범위이며 기존 FE 목업 화면은 그대로다.
+등록된 모듈의 실제 경로·날짜·파일 목록은 메타데이터로 확인한다. 등록 전 후보 API는 제한된 로그 머리 표본에서 이름과 파일·행 근거를 읽는다. [API 계약](api/API_CONTRACT.json)과 [설정 API](SETTINGS_API.md)를 따른다. discoverModules의 생성 타입·고정 IPC는 반영했으며 새 탐색 흐름의 FE 화면 이전은 후속이다.
 
 ## 제공하는 동작
 
@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | checkModule · POST /api/modules/check | module_id 쿼리, 본문 없음 | 현재 경로의 available/denied/missing/error, UTC checked_at |
 | inferPathTemplate · POST /api/modules/path-template | 쿼리 없음, selected_path/target_date JSON | 날짜 자리 후보와 matched/ambiguous/not_found |
+| discoverModules · POST /api/modules/discover | 쿼리 없음, selected_path/선택 target_date/선택 recent JSON | DATA 모듈 후보·날짜·로그 속 PM 이름과 근거, found/no_modules/date_missing/no_dates |
 | findPmCandidates · POST /api/modules/pm-candidates | 쿼리 없음, path_template/target_date/선택 profile_version JSON | 등록 전 로그 표본의 PM 이름 후보와 파일명·행 번호 근거, single/multiple/none |
 | listLogDates · GET /api/modules/dates | module_id, month=YYYYMM, limit/cursor | 실제 월의 날짜와 완료 full 분석 존재 여부 |
 | listCatalogFiles · GET /api/modules/files | module_id, target_date=YYYYMMDD, 선택 profile_version, limit/cursor | DATA LogFile 목록, 같은 snapshot의 total_files |
@@ -25,6 +26,33 @@ checkModule은 DATA root_dir, 즉 **날짜 자리 앞의 기준 폴더**를 현�
 최초 inferPathTemplate은 모듈 등록 전에 쓰므로 모듈을 받지 않는다. Electron이 선택한 실제 절대 경로를 받고, 유효한 target_date 문자열이 나타나는 위치마다 하나씩 {날짜}로 바꾼 후보를 만든다. 날짜 자리가 둘 이상이면 ambiguous이며 자동 선택·설정 저장을 하지 않는다. 위치를 찾지 못하면 not_found다. 후보는 최대 20개이고 초과는 422다. 상대/장치/URI/계정 포함 경로·MOCK 표시 경로·이미 자리표시자가 있는 입력은 거부한다. 실제 경로의 존재/접근도 확인한다.
 
 예: `D:\EQLog\20261006\PM1` → `D:\EQLog\{날짜}\PM1`. 같은 날짜가 상위·하위 이름에 모두 있으면 두 후보 중 사용자가 선택해 Settings PUT으로 저장한다. 등록된 원문 UNC는 허용하며 자격증명을 요청 본문으로 받지 않는다. Linux 개발/CI의 절대 로컬 경로도 지원한다.
+
+### 로그 루트의 모듈 후보 (등록 전, -252)
+
+`discoverModules · POST /api/modules/discover`는 등록된 module_id나 승인 프로파일 없이 로그 루트에서 모듈 후보를 찾는다. 요청은 `selected_path`(실제 절대 경로), 선택 `target_date`(YYYYMMDD, null 허용), 선택 `recent`(양의 정수, 기본 30)다. `recent`는 달력상 30일이 아니라 최신 날짜 폴더 개수다. 날짜를 지정하면 그 날짜만, 날짜 폴더 자체를 고르면 DATA가 부모를 루트로 판단해 해당 날짜만 본다.
+
+```json
+{"selected_path":"D:\\EQLog","recent":30}
+```
+
+응답은 DATA `discover_modules`의 필드와 값을 그대로 준다. `state`, `root`, `date_count`, `oldest_date`, `newest_date`, `scanned_dates`, `modules`, `sampled_files`, `sampled_lines`를 포함한다. 각 modules 항목은 `folder`(날짜 바로 아래 로그면 null), `path_template`, `first_date`, `last_date`, `date_count`, `log_names`다. log_names는 원문 PM 이름·line_count·최대 3개 source_file/line_no 근거다. 폴더 PM1과 로그 속 Module1을 합치거나 이름을 바꾸지 않는다.
+
+| 결과 | 의미 |
+| --- | --- |
+| 200 found | 모듈 후보가 있음. 자동 등록하지 않고 사용자가 확인한 뒤 Settings PUT |
+| 200 no_dates | 루트에 유효한 날짜 폴더 없음 |
+| 200 no_modules | 날짜 폴더는 있지만 후보 없음 |
+| 200 date_missing | 요청 날짜의 폴더 없음 |
+| 404 ROOT_NOT_FOUND | 작업자의 FileNotFoundError. 루트 자체가 없으며 빈 성공으로 바꾸지 않음 |
+| 403 ROOT_ACCESS_DENIED | 작업자의 PermissionError |
+| 503 ROOT_UNAVAILABLE | 그 밖 작업 오류. 원시 예외·경로·본문은 오류 응답에 넣지 않음 |
+| 422 VALIDATION_ERROR | 상대/장치/URI/계정 포함·MOCK·자리표시자 경로, 잘못된 날짜/recent/추가 필드·쿼리 |
+
+앱에 포함된 기본 DATA 프로파일을 별도 `module_discovery_worker.py`에서 읽는다. DATA 표본 한도(모듈마다 최신 파일 5개, 파일당 앞 64KiB 안의 50줄)를 유지한다. 공통 CatalogRunner의 프로세스 2개/5초/8MiB와 취소·종료 정리를 재사용하며 초과는 503이다. 설정/DB에 후보를 저장하지 않고 응답은 no-store다. 명시한 입력의 조회 결과이며 실제 설비 PC/공유 경로 성능 검증과 구분한다.
+
+FE는 현재 `inferPathTemplate`·`findPmCandidates`를 호출 중이다. 새 API의 계약·생성 타입·고정 IPC는 이 MR에 반영하지만 FE 화면 이전은 후속이다. 기존 두 API는 FE가 이전한 뒤 정리한다.
+
+검증(2026-11-02): 최신 dev 4a39a66 반영 후 신규 탐색·기존 카탈로그·공통 API·생성기 벤치 111개 통과. 실제 자식 작업자 결과와 DATA 직접 호출의 필드/값을 대조했고, 빈 후보 3개 상태·최근 30개 기본값·오류 코드/원시 문자열 비노출·시간 초과 회수·미등록 설정 무변경을 확인했다. 계약 42개 operation(브랜치 구현 40개)·생성 타입 검사, FE 모델 208개·IPC 16개·실제 Node→Python→DATA 작업자 연동 1개·Electron 타입/빌드·Windows 번들 회귀 8개도 통과했다. FE 화면의 새 API 이전·실제 설비 PC 측정을 완료한 것으로 표시하지 않는다.
 
 ### PM 이름 후보 (등록 전)
 

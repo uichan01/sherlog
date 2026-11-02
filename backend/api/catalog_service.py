@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import re
 
-from api.catalog_models import AccessCheck, DateItemPage, LogFilePage, PathTemplateResult, PmCandidateResult
+from api.catalog_models import AccessCheck, DateItemPage, LogFilePage, PathTemplateResult, PmCandidateResult, ModuleDiscoveryResult
 from api.catalog_paging import CatalogPaging, digest, stale
 from api.catalog_runner import CatalogRunner
 from api.errors import ApiError
@@ -11,6 +11,7 @@ from api.settings_models import RootConfig
 from api.settings_service import find_module, invalid, validate_root
 
 CANDIDATE_WORKER = Path(__file__).with_name('pm_candidate_worker.py')
+DISCOVERY_WORKER = Path(__file__).with_name('module_discovery_worker.py')
 DEFAULT_PROFILE = Path(__file__).parents[1] / 'parsing/profiles/dummy_etch.json'
 
 
@@ -96,6 +97,16 @@ class CatalogService:
         result = await self.runner.run({'template': request.path_template, 'target_date': request.target_date,
                                         'profile': profile}, worker=CANDIDATE_WORKER)
         return PmCandidateResult(**self._result(result))
+
+    async def discover(self, request):
+        if request.target_date is not None:
+            date_value(request.target_date)
+        text = request.selected_path
+        if '{' in text or '}' in text or re.search(r'(^|[\\/])\(?MOCK\)?([\\/]|$)', text, re.I):
+            invalid('selected_path')
+        validate_root(RootConfig(path_template=text + '/{날짜}', source_type='SYNTHETIC', masking_scope='unknown'), 'selected_path')
+        result = await self.runner.run(request.model_dump(mode='json'), worker=DISCOVERY_WORKER)
+        return ModuleDiscoveryResult(**self._result(result))
 
     async def listing(self, *, operation, module_id, limit, cursor=None, month=None, target_date=None, profile_version=None):
         date_value(month if operation == 'dates' else target_date, month=operation == 'dates')
