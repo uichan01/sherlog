@@ -95,3 +95,5 @@ SQLite/Python 조회 기한 2초, 직렬화 응답 1 MiB, 상세 근거 최대 1
 ## 검증
 
 `backend/tests/test_incidents_api.py`는 합성 SQLite 사건으로 AI 전/후, 목적·검증·실패 fallback, 소수초 시각 동률, feedback 불변, 원문 이벤트 링크, 타 작업 404/FK, 관측 품질, 양방향 커서·변경/만료/재기동, 누락 근거·쿼리 수·크기/시간 한도·인증을 검증한다. `frontend/tests/seed-packaged-source.py`는 Windows 번들 bridge 테스트에 저장 후보 하나를 주입하며 실제 후보 생성 엔진을 대신하지 않는다. 최종 실행 수치와 CI 결과는 연결한 MR/Jira 기록에 남긴다.
+
+-192 [실제 사건·AI 근거 연동](INCIDENT_INTEGRATION.md)은 합성 로그를 실제 실행기로 분석해 후보/역할별 근거/metrics와 목록·상세·원문·요청형 AI 근거를 대조한다. 본 MR 검토 대기이며 실제 LLM 접속·판단 품질 검증은 별도다.

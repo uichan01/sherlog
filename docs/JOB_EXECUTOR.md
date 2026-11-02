@@ -21,7 +21,7 @@
 
 - **대상 범위 밖 제외**: 자정을 넘는 공정의 End와 다음 Run을 보려고 다음 날 공정 파일까지 읽는다. 다만 시작(없으면 끝) 근거가 대상 범위 끝보다 늦은 실행과 그 자손은 저장하지 않는다. 그런 실행에 귀속된 줄은 `execution_id=NULL`로 남는다. trigger가 범위 끝보다 늦은 사건도 저장하지 않는다.
 - **complete(구간)**: 선택 범위 끝에서 잘린 구간은 False다(공정 파일은 다음 날 23시, 나머지는 범위 끝 시각의 파일). 실패한 파일 바로 앞에서 끊긴 구간도 False다. 그런 구간에서 열린 Run은 missing_end가 아닌 range_cut이 된다.
-- **alarm_observed**: full에서 범위의 Alarm 날짜 파일이 모두 파싱됐을 때만 True다. process_index와 Alarm 미관측 수락은 False이며, 이때 알람 수는 0이 아니라 null이다.
+- **alarm_observed**: full에서 범위의 Alarm 날짜 파일을 확보하고, 저장된 Alarm 파일이 전부 alarm 종류·parsed 상태·read_offset=size_bytes·error 없음·partial/unparsed 0일 때만 True다(-192). 파일이 있어도 미완성 마지막 줄이나 해석 불가 줄이 있으면 False다. process_index와 Alarm 미관측 수락은 False이며, 이때 알람 수는 0이 아니라 null이다.
 - **대상 날짜 공정 없음**: 시각이 있는 공정 줄이 없으면 NO_PROCESS_RUNS를 진단에 남긴다. 범위 없이 확정하며 실행은 0개다.
 - **정상 기준**: 편차 사건 연결은 -182 범위다. 기준을 선택한 작업은 BASELINE_NOT_COMPARED를 진단에 남기고 비교 없이 완료한다. 비교 없는 결과를 정상으로 숨기지 않는다.
 - AI는 자동 호출하지 않는다.
@@ -51,3 +51,5 @@ ID 이스케이프 이유: DATA event_id에는 `/`가 들어 있다. uvicorn은 
 - dummy_etch 프로파일과 생성기 하루치(S1 중단, S5 복합 오류, RS1 알람). 실제 접수 경로(JobService 디스패치)로 실행한 뒤 실행 목록·사건 목록·요약·타임라인 HTTP와 실행·사건 상세를 확인한다.
 
 Starlette TestClient는 경로를 두 번 디코딩한다. 그래서 상세 조회는 서비스로 확인하고, 실제 uvicorn에서는 이스케이프한 ID가 한 번 인코딩으로 200을 받는 것을 따로 확인했다. 결과 화면 전체 통합(-227)·사건/AI 근거(-192)·취소/복구 실제 분석(-195)·목표 PC(-89)는 후속이다.
+
+-192의 [실제 사건·근거 통합 검사](INCIDENT_INTEGRATION.md)는 uvicorn loopback을 사용해 사건 상세·AI 요청의 ID를 한 번만 URL 인코딩하고 목록→상세→이벤트/원문→AI 근거 패키지까지 확인한다. TestClient 우회에 의존하지 않는다.
