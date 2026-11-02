@@ -4,12 +4,14 @@
                                                                                 폴더 이름은 PMN, 로그 줄 머리 이름은 ModuleN으로 일부러 다르다
 <output>/ModuleN_alarm/YYYYMMDD.log                                                SCAMS 알람(기본: PM마다, 줄의 PM 이름은 PMN)
 <output>/alarm/YYYYMMDD.log                                                        alarm_layout="equipment"면 설비 하나에 하나
-<output>/truth/labels.jsonl · metadata.json · incidents.json(시나리오를 넣었을 때)   줄별 정답·생성 조건·사건 정답
+<output>/truth/labels.jsonl · processes.jsonl · metadata.json · incidents.json(시나리오를 넣었을 때)
+                                                                                줄별 정답·공정 정답·생성 조건·사건 정답
 
 줄 모양과 줄별 정답은 generate_dataset.RunBuilder를 그대로 쓴다. 여기서는 PM마다 날짜를 이어 가는 시간축을 짜고,
 Step에 레시피별 길이(PROC 1~5분, POST 30초~2분)를 준다. 모든 파일은 CRLF·UTF-8이고, 기록이 없는 시간에는 파일이 없다.
-시나리오는 기존 S0~S5·RS0~RS2의 대상 공정을 PM 하나에 하나씩 넣는다(-207). 웨이퍼 배정(-171), 4차 멘토링 시나리오(-172),
-노이즈(-173)는 뒤 작업이다. --day는 실제 규모 하루(-175)로, 파싱 속도·저장 측정에 쓴다(정답은 truth/processes.jsonl 공정 단위만).
+웨이퍼는 4차 멘토링 규칙대로 FOUP·로드 포트·PM 병렬로 배정하고, PM1은 날이 바뀌기 전 PROC로 자정을 넘긴다(-171).
+시나리오는 기존 S0~S5·RS0~RS2의 대상 공정을 PM 하나에 하나씩 넣는다(-207). 4차 멘토링 시나리오(-172), 노이즈(-173)는
+뒤 작업이다. --day는 실제 규모 하루(-175)로, 파싱 속도·저장 측정에 쓴다(정답은 truth/processes.jsonl 공정 단위만).
 
 python log_generator/generate_site.py --output datasets/site-small
 python log_generator/generate_site.py --demo --output datasets/demo   # 멘토 시연용(-207): 설비 1 · PM 3 · 1일 · 오류 3건 + README
