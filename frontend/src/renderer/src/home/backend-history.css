@@ -27,3 +27,11 @@
 .home-main .backend-home-history .sh-button:disabled { opacity:.45; }
 .backend-history-notice { margin: var(--space-4) var(--space-5); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-left: 3px solid var(--danger); border-radius: var(--radius-m); background: var(--danger-weak); color: var(--fg); font-size: 13px; line-height: 20px; display: grid; gap: var(--space-2); }
 .backend-history-notice p { margin: 0; color: var(--fg-secondary); overflow-wrap: anywhere; }
+.backend-history-delete { margin:var(--space-4) var(--space-5); padding:var(--space-4); border:1px solid var(--danger); border-radius:var(--radius-m); background:var(--danger-weak); }
+.backend-history-delete p { margin:var(--space-2) 0 var(--space-3); color:var(--fg-secondary); font-size:13px; }
+.backend-history-delete .sh-button + .sh-button { margin-left:var(--space-2); }
+.backend-history-actions { display:flex; gap:var(--space-1); flex-wrap:nowrap; }
+.backend-home-history .home-filters { flex-wrap:wrap; }
+
+.backend-history-actions .backend-history-delete-icon { width:28px; height:28px; padding:4px; color:var(--fg-secondary); }
+.backend-history-actions .backend-history-delete-icon:hover { color:var(--danger); background:var(--danger-weak); }

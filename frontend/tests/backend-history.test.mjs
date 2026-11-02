@@ -1,42 +1,56 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {BackendHistoryModel,HISTORY_IDS_KEY} from '../src/renderer/src/home/backendHistory.ts'
-const job=(id,status='queued')=>({job_id:id,pm:'PM1',target_date:'20261014',profile_version:'rules-v1',status,stage:status==='queued'?'awaiting_executor':status,progress:status==='completed'?100:0,created_at:'2026-10-30T01:00:00Z',started_at:null,finished_at:null,mode:'full',files_done:null,files_total:null,lines_read:null,has_issues:false})
-function storage(initial={}){const values=new Map(Object.entries(initial));return {getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value)}}
-const api=(getJob=async({path})=>({ok:true,status:200,data:job(path.job_id)}))=>({getConnectionStatus:async()=>({state:'ready',code:null}),getJob})
+import {BackendHistoryModel} from '../src/renderer/src/home/backendHistory.ts'
+const job=(id,status='completed',module_id='m1')=>({job_id:id,module_id,equipment_id:module_id==='m1'?'EQ-A':'EQ-B',pm:'PM1',target_date:'20261014',profile_version:'rules-v1',status,stage:status,progress:status==='completed'?100:0,created_at:'2026-10-30T01:00:00Z',started_at:null,finished_at:null,mode:'full'})
+const ok=(items=[],page={})=>({ok:true,status:200,data:{items,page:{next_cursor:null,previous_cursor:null,provisional:false,...page}}})
+const failed=(code,status=409,details=[])=>({ok:false,status,error:{code,details}})
 const pending=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {resolve,promise}}
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
-test('actual admissions appear immediately and only IDs are persisted; reload fetches fresh server state',async()=>{
- const store=storage(),m=new BackendHistoryModel(api(),store);m.observe(job('first'));assert.equal(m.snapshot().rows[0].job.status,'queued');assert.equal(m.hasActive(),true)
- assert.deepEqual(JSON.parse(store.getItem(HISTORY_IDS_KEY)),['first']);m.dispose()
- const restored=new BackendHistoryModel(api(async()=>({ok:true,status:200,data:job('first','completed')})),store);assert.equal(restored.snapshot().rows[0].job,null);await restored.refresh();assert.equal(restored.snapshot().rows[0].job.status,'completed');assert.equal(restored.hasActive(),false);restored.dispose()
+const api=(listJobs=async({query})=>query.status?ok():ok([job('server-only')]),deleteJob=async()=>({ok:true,status:204,data:null}))=>({getConnectionStatus:async()=>({state:'ready'}),listJobs,deleteJob})
+
+test('loads server-only history without local IDs; explicit modes/filters reach the API',async()=>{
+ const calls=[],m=new BackendHistoryModel(api(async({query})=>{calls.push(query);return query.status?ok():ok([job('server-only')])}));await m.refresh();assert.equal(m.snapshot().rows[0].id,'server-only');assert.deepEqual(calls[0],{mode:'full',limit:10})
+ m.setFilter({start:'2026-10-01',end:'2026-10-31',module:'m2',mode:'process_index'});await tick();assert.deepEqual(calls[7],{mode:'process_index',limit:10,date_from:'20261001',date_to:'20261031',module_id:'m2'});m.dispose()
 })
-test('migrates the last job even if the index is corrupted; deduplicates and caps 50 tracked IDs',()=>{
- const m=new BackendHistoryModel(api(),storage({[HISTORY_IDS_KEY]:'{broken','sherlog.last-real-job':'last'}));assert.equal(m.snapshot().rows[0].id,'last')
- for(let n=0;n<55;n++)m.observe(job('job-'+n,'cancelled'));assert.equal(m.snapshot().rows.length,50);assert.equal(m.snapshot().rows[0].id,'job-54');m.dispose()
+test('uses server cursors in both directions, stale cursor returns first page with notice',async()=>{
+ const calls=[],m=new BackendHistoryModel(api(async({query})=>{if(query.status)return ok();calls.push(query.cursor);return query.cursor==='next'?failed('CURSOR_STALE'):ok([job('a')],{next_cursor:'next'})}));await m.refresh();await m.page('next');assert.deepEqual(calls,[undefined,'next',undefined]);assert.equal(m.snapshot().pageNumber,1);assert.match(m.snapshot().notice,/첫 페이지/);m.dispose()
+ const n=new BackendHistoryModel(api(async({query})=>query.status?ok():query.cursor==='next'?ok([job('b')],{previous_cursor:'prev'}):ok([job('a')],{next_cursor:'next'})));await n.refresh();await n.page('next');assert.equal(n.snapshot().pageNumber,2);assert.equal(n.snapshot().rows[0].id,'b');await n.page('previous');assert.equal(n.snapshot().pageNumber,1);n.dispose()
 })
-test('failed reads preserve last verified status; 404 and malformed replies never create success',async()=>{
- const store=storage({[HISTORY_IDS_KEY]:JSON.stringify(['known','missing','wrong'])})
- const m=new BackendHistoryModel(api(async({path})=>path.job_id==='wrong'?{ok:true,status:200,data:job('other')}:{ok:false,status:404,error:{code:'RESOURCE_NOT_FOUND'}}),store)
- m.observe(job('known'));await m.refresh();assert.equal(m.snapshot().rows.find(r=>r.id==='known').job.status,'queued');assert.ok(m.snapshot().rows.every(r=>r.error));assert.equal(m.hasActive(),false);assert.equal(m.snapshot().rows.find(r=>r.id==='missing').job,null);assert.equal(m.snapshot().rows.find(r=>r.id==='wrong').job,null);m.dispose()
+test('filter changes and disposal ignore late responses; invalid ranges do not query',async()=>{
+ const old=pending();let count=0;const m=new BackendHistoryModel(api(async({query})=>query.status?ok():++count===1?old.promise:ok([job('new')])));const reading=m.refresh();await tick();m.setFilter({module:'m1'});await tick();old.resolve(ok([job('old')]));await reading;assert.equal(m.snapshot().rows[0].id,'new');m.setFilter({start:'2026-11-01',end:'2026-10-01'});await tick();assert.match(m.snapshot().error,/끝 날짜/);assert.equal(count,2);m.dispose()
 })
-test('late refresh cannot overwrite a newer status observed from the active job',async()=>{
- const task=pending(),m=new BackendHistoryModel(api(()=>task.promise),storage());m.observe(job('first'))
- const reading=m.refresh();await tick();m.observe(job('first','completed'));task.resolve({ok:true,status:200,data:job('first')});await reading
- assert.equal(m.snapshot().rows[0].job.status,'completed');m.dispose()
+test('live terminal observation wins over an in-flight stale queued list',async()=>{
+ const old=pending(),m=new BackendHistoryModel(api(async({query})=>query.status?ok():old.promise));m.observe(job('a','queued'));const reading=m.refresh();await tick();m.observe(job('a'));old.resolve(ok([job('a','queued')]));await reading;assert.equal(m.snapshot().rows[0].job.status,'completed');assert.equal(m.hasActive(),false);m.dispose()
 })
-test('hiding and disposal suppress late responses and overlapping refreshes',async()=>{
- const task=pending();let calls=0;const m=new BackendHistoryModel(api(()=>{calls++;return task.promise}),storage({[HISTORY_IDS_KEY]:'["first"]'}))
- m.setVisible(true);await tick();await m.refresh();assert.equal(calls,1);m.setVisible(false);task.resolve({ok:true,status:200,data:job('first')});await tick();assert.equal(m.snapshot().rows[0].job,null);assert.equal(m.snapshot().loading,false);m.dispose();m.observe(job('late'));assert.equal(m.snapshot().rows.length,1)
+test('active server jobs outside the selected filter still block admission',async()=>{
+ const m=new BackendHistoryModel(api(async({query})=>query.status==='queued'?ok([job('hidden','queued','m2')]):ok()));m.setFilter({module:'m1'});await tick();assert.equal(m.snapshot().rows.length,0);assert.equal(m.hasActive(),true);m.dispose()
 })
-test('storage failure warns without preventing the live admission row',()=>{
- const m=new BackendHistoryModel(api(),{getItem:()=>null,setItem:()=>{throw Error('quota')}});m.observe(job('first'));assert.equal(m.snapshot().rows[0].job.job_id,'first');assert.match(m.snapshot().persistenceError,/보관하지 못/);m.dispose()
+test('failed and malformed reads preserve rows and never fabricate an empty success',async()=>{
+ let broken=false;const m=new BackendHistoryModel(api(async({query})=>query.status?ok():broken?ok([{...job('a'),progress:200}]):ok([job('a')])));await m.refresh();broken=true;await m.refresh();assert.equal(m.snapshot().rows[0].id,'a');assert.match(m.snapshot().error,/응답/);m.dispose()
+})
+test('delete is single-flight, waits for 204, then refreshes from server',async()=>{
+ const wait=pending();let deleted=false,writes=0;const m=new BackendHistoryModel(api(async({query})=>query.status?ok():ok(deleted?[]:[job('a')]),async()=>{writes++;await wait.promise;deleted=true;return {ok:true,status:204,data:null}}));await m.refresh();const removing=m.remove('a');assert.equal(m.snapshot().rows.length,1);assert.equal(await m.remove('a'),false);wait.resolve();assert.equal(await removing,true);assert.equal(writes,1);assert.equal(m.snapshot().rows.length,0);assert.match(m.snapshot().notice,/원본/);m.dispose()
+})
+test('reference protections, active jobs, missing jobs and uncertain failures retain rows',async()=>{
+ for(const response of [failed('RESOURCE_IN_USE',409,[{reason:'baseline_sample'}]),failed('JOB_ACTIVE'),failed('RESOURCE_NOT_FOUND',404),failed('NOT_READY',503)]){
+  const m=new BackendHistoryModel(api(undefined,async()=>response));await m.refresh();assert.equal(await m.remove('server-only'),false);assert.equal(m.snapshot().rows.length,1);assert.ok(m.snapshot().deleteError);m.dispose()
+ }
+ let writes=0;const m=new BackendHistoryModel(api(async()=>ok([job('a','queued')]),async()=>{writes++;return {ok:true,status:204,data:null}}));await m.refresh();assert.equal(await m.remove('a'),false);assert.equal(writes,0);m.dispose()
+})
+test('remount drops a pre-cleanup list response',async()=>{
+ const old=pending();let calls=0;const m=new BackendHistoryModel(api(async({query})=>query.status?ok():++calls===1?old.promise:ok([job('new')])));m.initialize();m.setVisible(true);await tick();m.dispose();m.initialize();m.setVisible(true);await tick();old.resolve(ok([job('old')]));await tick();assert.equal(m.snapshot().rows[0].id,'new');assert.equal(m.snapshot().loading,false);m.dispose()
+})
+test('same PM on different equipment remains two module choices',async()=>{
+ const m=new BackendHistoryModel(api(async({query})=>query.status?ok():ok([job('a'),job('b','completed','m2')])));await m.refresh();assert.deepEqual(m.snapshot().modules.map(x=>x.label),['EQ-A / PM1','EQ-B / PM1']);m.dispose()
 })
 
-test('transport errors keep the active admission gate until the server confirms a terminal state',async()=>{
- const m=new BackendHistoryModel(api(async()=>({ok:false,status:503,error:{code:'BUSY'}})),storage());m.observe(job('first'));await m.refresh();assert.equal(m.hasActive(),true);assert.ok(m.snapshot().rows[0].error);m.observe(job('first','cancelled'));assert.equal(m.hasActive(),false);m.dispose()
+test('active process-index jobs remain visible to admission checks with a full-mode history filter',async()=>{
+ const m=new BackendHistoryModel(api(async({query})=>query.mode==='process_index'&&query.status==='queued'?ok([{...job('index-active','queued'),mode:'process_index'}]):ok()));await m.refresh();assert.equal(m.snapshot().rows.length,0);assert.equal(m.hasActive(),true);m.dispose()
+})
+test('late delete response after disposal does not alter a remounted model',async()=>{
+ const waiting=pending();const m=new BackendHistoryModel(api(undefined,()=>waiting.promise));await m.refresh();const removing=m.remove('server-only');m.dispose();m.initialize();await m.refresh();waiting.resolve({ok:true,status:204,data:null});assert.equal(await removing,false);assert.equal(m.snapshot().rows.length,1);assert.equal(m.snapshot().deletedId,'');m.dispose()
 })
 
-test('effect remount resumes real history polling and discards the pre-cleanup response',async()=>{
- const old=pending();let calls=0;const m=new BackendHistoryModel(api(()=>++calls===1?old.promise:Promise.resolve({ok:true,status:200,data:job('first','completed')})),storage({[HISTORY_IDS_KEY]:'["first"]'}));m.initialize();m.setVisible(true);await tick();m.dispose();m.initialize();m.setVisible(true);await tick();old.resolve({ok:true,status:200,data:job('first')});await tick();assert.equal(m.snapshot().rows[0].job.status,'completed');assert.equal(m.snapshot().loading,false);m.dispose()
+test('live completion while active-status queries are pending is not overwritten by a stale list row',async()=>{
+ const waiting=pending();const m=new BackendHistoryModel(api(async({query})=>query.status==='queued'&&query.mode==='full'?waiting.promise:query.status?ok():ok([job('a','queued')])));m.observe(job('a','queued'));const reading=m.refresh();await tick();m.observe(job('a'));waiting.resolve(ok());await reading;assert.equal(m.snapshot().rows[0].job.status,'completed');m.dispose()
 })
