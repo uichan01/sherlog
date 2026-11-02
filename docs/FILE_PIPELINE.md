@@ -1,6 +1,6 @@
 # BE 1 파일 실행 단계 (-255)
 
-> 2026-11-02 · 기준 dev e8b230c · -252 병합 후 BE 1 실행 범위 구현·검토 준비. -84 전체 완료와 구분한다.
+> 2026-11-02 · -255 MR !168 dev 847fd93 병합·Jira 완료. -84 전체 완료와 구분한다.
 
 ## 주입 실행기에서 호출
 
@@ -16,7 +16,7 @@ async with ctx.file_pipeline(limits=BatchLimits(5000, 4 * 1024 * 1024)) as files
     await files.seal_catalog(start=observed_start, end=observed_end)
 ```
 
-이 예시는 BE 2 입출력 규약이나 완성된 기본 실행기가 아니다. `process_index`는 `process_files()`에서 파일 멤버십을 확정하므로 `read_window`·추가 seal을 호출하지 않는다. 이 단계는 parsing 상태를 유지한다. BE 2 계산·관계 저장·analyzing 전환·필수 결과 검증·명시적 complete는 후속 -180/-84다. 기본 `executor=None`는 queued/awaiting_executor로 대기한다. 파일 단계만 실행한 executor가 반환하면 기존 생명주기 규칙대로 EXECUTOR_INCOMPLETE이며 성공 처리하지 않는다.
+이 예시는 BE 2 입출력 규약이나 완성된 기본 실행기가 아니다. `process_index`는 `process_files()`에서 파일 멤버십을 확정하므로 `read_window`·추가 seal을 호출하지 않는다. 이 단계는 parsing 상태를 유지한다. -180의 FIELDS/read_segments/analyze 진입 함수는 dev d796c76에 병합됐다. 실제 BE 2 호출·관계 저장·analyzing 전환·필수 결과 검증·명시적 complete는 후속 -84다. 기본 `executor=None`는 queued/awaiting_executor로 대기한다. 파일 단계만 실행한 executor가 반환하면 기존 생명주기 규칙대로 EXECUTOR_INCOMPLETE이며 성공 처리하지 않는다.
 
 ## 선택·저장 규칙
 
@@ -44,4 +44,6 @@ Alarm 접근/파일 부족/파싱 실패는 접수한 `allow_alarm_unavailable`�
 
 `test_file_pipeline.py`는 실제 metadata/DATA 자식 프로세스·합성 로그·HTTP·SQLite로 다음을 검증한다: 소수 초/행/파일 근거, full 원문 필드, index 필터와 전체 통계, 범위 중복 방지, snapshot 유지, 미상 파일, Alarm 명시 수락과 다음 날 누락, 필수 실패의 부분 보존, 실제 파싱 중 취소·앱 종료·소유 자식 정리. 실행 복원·사건/정상 비교·BE 2 DTO/segment 연결과 실제 하루치 RSS·저장/완료 시간은 완료 범위에 넣지 않는다.
 
-전체 백엔드: 1,170개 통과·slow 1개 제외, 기존 실행 조회 1개가 테스트 설정 파일 준비(SETTINGS_WRITE_FAILED)에서 오류. 해당 실행 조회/설정/프로파일 156개와 최종 파일 실행/저장 45개를 별도로 재검증했다. API 계약 검사·Windows 번들 회귀 8개도 통과했다. 실제 설비 PC 하루치와 BE 2 계산 연결은 대기다.
+-255 당시 로컬 전체 백엔드: 1,170개 통과·slow 1개 제외, 기존 실행 조회 1개가 테스트 설정 파일 준비(SETTINGS_WRITE_FAILED)에서 오류. 해당 실행 조회/설정/프로파일 156개와 최종 파일 실행/저장 45개를 별도로 재검증했다. API 계약 검사·Windows 번들 회귀 8개도 통과했다. 실제 설비 PC 하루치와 BE 2 계산 연결은 대기다.
+
+-255 최종 MR CI #259288(커밋 57dcfc7c)은 backend 1,172개 통과·1개 OS 검사 건너뜀·실패/오류 0개 및 계약/FE/보안/Windows 번들 성공을 확인했다. 이 수치는 -199 문서 대조에서 새 전체 테스트를 실행한 결과가 아니다.

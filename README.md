@@ -60,11 +60,11 @@ LLM 기반 핵심 오류·특이사항 선별
 | Backend | Python, FastAPI |
 | Database | SQLite |
 | AI | LLM Structured Output, JSON Schema |
-| Packaging | PyInstaller |
+| Packaging | Electron Builder + Windows embeddable Python 3.14.10 |
 
-> 현재는 프로젝트 명세와 더미 로그를 기반으로 핵심 데이터 계약과 파싱·분석 엔진을 설계하는 단계입니다.
+> 2026-11-02 기준 DATA/BE 2 계산 모듈과 BE 1 저장·API 기반은 dev에 반영됐습니다. BE 2 진입 함수(-180)도 dev에 병합됐고 실제 전체 분석(-84), AI 실호출·목표 PC 검증을 이어가는 단계입니다.
 
-로컬 백엔드의 health·세션 확인·공통 오류 기반을 구현했습니다. 설치·실행·검증은 [백엔드 실행 안내](docs/BACKEND_SETUP.md)를 따릅니다. 분석 업무 API와 SQLite Repository·Electron 연동은 후속 작업입니다.
+로컬 백엔드의 40개 HTTP 동작·SQLite Repository와 고정 Electron bridge를 구현했습니다. 설치·실행·검증은 [백엔드 실행 안내](docs/BACKEND_SETUP.md), 실제 분석·AI·제품 검증의 남은 범위는 [BE 작업표](docs/BE_IMPLEMENTATION_STATUS.md)를 따릅니다.
 
 ## 🕵️ Team Holmes
 
@@ -113,24 +113,27 @@ SHERLOG을 만드는 **Holmes**입니다.
 
 ## 🗺 개발 로드맵
 
-- [ ] 공통 `ParsedEvent` 데이터 계약 확정
-- [ ] 더미 로그용 수동 파싱 프로파일 구현
-- [ ] Run–End 페어링과 실행 흐름 복원
-- [ ] 정상 기준 및 오류 후보·중요도 근거 생성
-- [ ] FastAPI·SQLite 분석 파이프라인 구축
-- [ ] React·Electron 분석 화면 구현
-- [ ] LLM 기반 파싱 규칙과 핵심 오류 선별 연동
-- [ ] 실제 샘플 확대 및 회귀 평가
+> 2026-11-02 · dev ff33fe1 대조. 상세 담당·병합·외부 검증은 [BE 작업표](docs/BE_IMPLEMENTATION_STATUS.md)를 따른다.
+
+- [x] 공통 `ParsedEvent` 계약·더미 로그용 수동 파싱 프로파일
+- [x] Run–End·계층·정상 기준·오류 후보 계산 모듈 (실제 통합 실행은 후속)
+- [x] FastAPI·SQLite 저장/조회 기반과 40개 HTTP 동작
+- [x] BE 1 파일 선택·중복 파싱 방지·DATA 순차 저장·취소 (-255 병합)
+- [ ] 병합된 BE 2 진입 함수(-180)를 실제 전체 분석·관계 저장·완료 판정(-84)에 연결
+- [ ] React·Electron 화면의 남은 실제 분석/비교 연결과 제품 검증
+- [ ] 실제 AI provider 연결·명시 요청 기반 실호출/품질 검증
+- [ ] 실제 샘플·목표 Windows PC의 전체 분석/메모리/조회/취소 검증
 
 ## 📚 문서
 
 - [프론트엔드 실행 환경](docs/FRONTEND_SETUP.md) — Electron·React 실행, 브라우저 미리보기, 빌드
 
 - [프로젝트 상세 명세](docs/PROJECT_SPEC.md)
+- [BE 구현 현황·남은 작업](docs/BE_IMPLEMENTATION_STATUS.md) · [백엔드 실행 안내](docs/BACKEND_SETUP.md)
 - [요구사항 명세서 (기능 · 화면)](docs/requirements/REQUIREMENTS_SPEC.md) · [Word](docs/requirements/REQUIREMENTS_SPEC.docx)
 - [DATA 파트 설계](docs/architecture/DATA_ARCHITECTURE.md)
 - [ERD·DB 개발 참고 순서](docs/architecture/README.md)
-- [API 개발 참고 순서](docs/api/README.md) · [API 설계](docs/api/API_SPEC.md) · [상세 목록·DTO](docs/api/ENDPOINTS.md) · [OpenAPI 계약](docs/api/API_CONTRACT.json) — 구현 예정 계약
+- [API 개발 참고 순서](docs/api/README.md) · [API 설계](docs/api/API_SPEC.md) · [상세 목록·DTO](docs/api/ENDPOINTS.md) · [OpenAPI 계약](docs/api/API_CONTRACT.json) — 42개 동작 중 구현 40개·계획 2개, 실제 분석/AI 연결 상태는 BE 작업표 참조
 - [최소 ERD](docs/architecture/ERD.md) · [테이블별 설명](docs/architecture/TABLE_DEFINITIONS.md) · [ERDCloud SQL](docs/architecture/ERD_CLOUD.sql)
 - [ERD 적합성 검토](docs/architecture/ERD_REVIEW.md) · [저장·조회 규칙](docs/architecture/QUERY_RULES.md)
 - [SQLite 테이블 생성 SQL](backend/storage/schema.sql) · [적용 방법과 제약조건](docs/architecture/SQLITE_SCHEMA.md)

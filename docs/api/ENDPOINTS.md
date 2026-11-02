@@ -2,6 +2,8 @@
 
 > API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.
 
+계약 42개 동작 중 구현 40개·계획 2개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
+
 범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.
 
 ## `getHealth` — 백엔드 준비 확인
@@ -10,7 +12,7 @@
 
 구현: implemented · 단계: P0 · 담당: BE 1 · 화면: 공통 · 요구사항: 실행 기반
 
-로컬 세션 확인 후 lifespan에 주입된 runtime의 준비 상태를 조회한다. 기본 runtime은 결과 DB 최초 생성/기존 버전·스키마·FK·WAL 준비 완료를 포함한다(S15P31B107-66). 호환 불가 DB는 서버 시작을 중단한다. 분석 엔진 준비와 중단 job/AI 상태 복구는 후속 범위다. lifespan 미시작 또는 runtime 미준비는 503 NOT_READY.
+로컬 세션 확인 후 lifespan runtime의 준비 상태를 조회한다. 기본 runtime은 결과 DB 생성/버전·스키마·FK·WAL, 설정 파일 준비와 이전 미완료 job/AI의 중단 복구를 포함한다(-66/-67/-71). 호환 불가 DB는 서버 시작을 중단한다. 실제 BE 2 분석 실행기(-84)와 AI provider 연결·검증은 후속이며 health 성공으로 보증하지 않는다. lifespan 미시작 또는 runtime 미준비는 503 NOT_READY.
 
 성공: `200` Health. 오류: `401`, `403`, `422`, `500`, `503`.
 
@@ -655,7 +657,7 @@ terminal 작업의 파일 품질·레시피·실행/사건 수·1분 알람 집�
 
 구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
 
-selected_path 하나로 DATA discover_modules 결과를 필드·값 그대로 반환한다. target_date를 생략하면 최신 날짜 폴더 recent개(기본 30)를 훑는다. 날짜 폴더를 직접 고르면 그 날짜만 본다. 후보는 폴더 이름과 로그 속 PM 이름·파일/행 근거를 구분하며 자동 등록하지 않는다. 별도 프로세스·5초·8MiB 제한이며 경로 없음 404, 권한 없음 403, 그 밖 작업 실패 503이다. 후보 없음도 200과 no_dates/no_modules/date_missing state로 반환한다. 기존 inferPathTemplate/findPmCandidates는 FE 이전까지 유지한다.
+selected_path 하나로 DATA discover_modules 결과를 필드·값 그대로 반환한다. target_date를 생략하면 최신 날짜 폴더 recent개(기본 30)를 훑는다. 날짜 폴더를 직접 고르면 그 날짜만 본다. 후보는 폴더 이름과 로그 속 PM 이름·파일/행 근거를 구분하며 자동 등록하지 않는다. 별도 프로세스·5초·8MiB 제한이며 경로 없음 404, 권한 없음 403, 그 밖 작업 실패 503이다. 후보 없음도 200과 no_dates/no_modules/date_missing state로 반환한다. -254 FE 탐색/다중 등록은 dev 병합됐으며 기존 inferPathTemplate/findPmCandidates는 호환·수동 입력 경로를 위해 유지한다. 삭제는 별도 호출자 점검 후 진행한다.
 
 요청 JSON: `ModuleDiscoveryRequest` (아래 DTO 필드표 참조).
 

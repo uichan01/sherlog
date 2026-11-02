@@ -1,6 +1,6 @@
 # BE 1 이벤트 배치 저장·조회 (-252)
 
-> 2026-11-02 · -252 MR !162 dev e8b230c 병합·Jira 완료. -255에서 파일 실행·취소 연결을 추가하며 -180 규약은 계속 미확정이다.
+> 2026-11-02 · -252 MR !162 dev e8b230c 병합·Jira 완료. -255 파일 실행·취소와 -180 경량 저장 행/segment 진입 함수는 dev 병합 완료이며 실제 -84 연결은 후속이다.
 
 ## 범위와 연결 지점
 
@@ -13,12 +13,12 @@ metrics = await ctx.persist_parsed_files(
     jobs, approved_profile, pm_aliases=config['pm_aliases'], workers=1,
     limits=BatchLimits(max_rows=5000, max_bytes=4 * 1024 * 1024),
 )
-# -180 adapter가 필요한 필드를 확정한 뒤 선택한다. 공식 BE 2 DTO가 아니다.
+# 제한 조회 예시. 실제 BE 2 입력 열은 analysis.pipeline.FIELDS를 따른다.
 for batch in ctx.event_batches(file_id, fields=('event_id', 'line_no', 'ts', 'event_type')):
     consume_bounded_projection(batch)
 ```
 
-카탈로그/범위 선택·중복 파싱 방지·DATA 실행·필수 파일 실패 판정은 [파일 실행 단계](FILE_PIPELINE.md)(-255)에서 연결한다. BE 2 계산·관계 저장·terminal 확정은 -180/-84 후속이다. 기본 `JobService.executor=None`는 여전히 queued/awaiting_executor이며 이 포트 추가로 분석이 자동 완료되지는 않는다. 읽기 포트는 동기식이므로 실제 비동기 실행기는 DB 페이지 소비를 worker thread 등에서 수행해야 한다. BE 2에서 이 페이지들을 다시 `list`로 모으면 메모리 문제는 재발한다.
+카탈로그/범위 선택·중복 파싱 방지·DATA 실행·필수 파일 실패 판정은 [파일 실행 단계](FILE_PIPELINE.md)(-255)에서 연결한다. -180의 read_segments/analyze는 병합됐으며 실행기에서의 실제 호출·관계 저장·terminal 확정은 -84 후속이다. 기본 `JobService.executor=None`는 여전히 queued/awaiting_executor이며 이 포트 추가로 분석이 자동 완료되지는 않는다. 읽기 포트는 동기식이므로 실제 비동기 실행기는 DB 페이지 소비를 worker thread 등에서 수행해야 한다. 현재 -180은 경량 Event로 구간을 읽고 analyze에서 전체 segment 목록을 보관한다. ParsedEvent 재생성을 줄인 것과 입력 크기에 무관한 메모리 상한 보장을 구분하고 실제 규모는 별도 측정한다.
 
 ## 저장과 실패 경계
 

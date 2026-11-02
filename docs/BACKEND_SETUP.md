@@ -29,7 +29,7 @@ cd ..
 
 스키마 v2 결과·설정의 재설치 보존 지원 범위와 앱 종료 후 명시적 백업/복구 명령은 [DB 버전과 재설치 보존](DB_PRESERVATION.md)을 참고한다(-197).
 
-진입점은 backend 폴더의 `python -m api`다. 부모 프로세스가 stdin 파이프로 UTF-8 JSON 한 줄 `{"session":"실행마다 생성한 난수","result_directory":"C:/SHERLOG/results"}`을 보낸다. result_directory는 로컬 고정 디스크의 절대 경로이며 필수다. 선택 필드 sqlite_synchronous는 FULL(기본)/NORMAL만 허용한다. 기존 DB 이동·설정 저장 API는 후속 작업이다. session은 32~512자의 공백 없는 출력 가능한 ASCII이며, 실제 부모는 secrets.token_urlsafe(32)와 동등한 난수를 사용한다. 세션을 실행 인수·URL·로그·Git에 넣지 않는다.
+진입점은 backend 폴더의 `python -m api`다. 부모 프로세스가 stdin 파이프로 UTF-8 JSON 한 줄 `{"session":"실행마다 생성한 난수","result_directory":"C:/SHERLOG/results"}`을 보낸다. result_directory는 로컬 고정 디스크의 절대 경로이며 필수다. 선택 필드 sqlite_synchronous는 FULL(기본)/NORMAL만 허용한다. 설정 GET/PUT은 구현됐으며 실행 중 DB 위치 이동은 거부한다. session은 32~512자의 공백 없는 출력 가능한 ASCII이며, 실제 부모는 secrets.token_urlsafe(32)와 동등한 난수를 사용한다. 세션을 실행 인수·URL·로그·Git에 넣지 않는다.
 
 다음 예시는 저장소 루트에서 실행하며 실제 포트의 health 확인 후 자신이 만든 프로세스만 종료한다. 세션 값은 출력하지 않는다.
 
@@ -65,13 +65,13 @@ finally:
 
 - GET /api/health: lifespan에 주입된 runtime이 준비되면 `{"status":"ok"}`. **기본 runtime은 결과 DB 생성/버전·스키마·FK·WAL과 설정 파일 준비를 확인한다.** 호환 불가 DB는 서버 시작을 중단한다. -71은 이전 미완료 작업/AI의 중단 복구도 준비 전에 수행한다. 분석 엔진(-84) 준비는 후속 범위다. 미시작·미준비는 503 NOT_READY다.
 - GET/PUT /api/settings: 설정 조회·전체 교체와 ETag를 제공한다. PUT의 If-Match 누락은 428, 편집 충돌은 412다. [설정 API](SETTINGS_API.md)의 기본 참조·경로·snapshot 규칙을 따른다.
-- POST /api/modules/discover: 등록 전 selected_path/선택 target_date/선택 recent(기본 30)로 DATA 모듈 후보와 로그 이름·파일/행 근거를 조회한다. 별도 작업자·후보 없음 200+state·404/403/503·no-store를 제공한다. 기존 path-template/pm-candidates는 FE 이전까지 유지한다(-252, MR !162 미병합).
+- POST /api/modules/discover: 등록 전 selected_path/선택 target_date/선택 recent(기본 30)로 DATA 모듈 후보와 로그 이름·파일/행 근거를 조회한다. 별도 작업자·후보 없음 200+state·404/403/503·no-store를 제공한다. -252 MR !162는 dev e8b230c 병합 완료이며 -254 FE 탐색/다중 등록도 병합됐다. 기존 path-template/pm-candidates는 호환·수동 입력 경로를 위해 유지한다.
 - POST /api/modules/check, /api/modules/path-template 및 GET /api/modules/dates, /api/modules/files: [카탈로그 API](CATALOG_API.md)의 메타데이터 조회·양방향 커서·분리 작업자·시간 제한을 제공한다. 로그 내용·시각·recipe는 읽지 않는다.
 - 프로파일 목록·등록·상세·초안 교체·200행 표본 검증·승인 6개 API: [프로파일 API](PROFILES_API.md)의 ETag·승인 전 재확인·승인 불변 저장을 제공한다.
 - POST /api/profiles/proposals: [AI 프로파일 제안 BE 연동](PROFILE_PROPOSALS_API.md)의 선택·DATA 샘플링·주입 제공자·후보 검증·새 draft 저장을 제공한다. 실제 AI 생성기는 미제공이며 기본 runtime은 503 AI_UNAVAILABLE이다. 테스트용 제공자는 실제 AI 생성 완료 근거가 아니다.
 - POST /api/jobs, GET /api/jobs/{job_id}, POST /api/jobs/{job_id}/cancel, GET /api/jobs/{job_id}/files: [작업 생명주기 API](JOBS_API.md)를 제공한다. 기본 실행기 미연결 시 queued/awaiting_executor로 대기하며 실제 분석은 -84에서 연결한다.
 - GET /api/jobs/{job_id}/event, /api/jobs/{job_id}/source: [원문 API](SOURCE_API.md)의 DATA 이벤트 원형·양방향 관계와 저장 크기 내 원문을 조회한다. 다른 작업은 404, 유실 410·변경 409·권한 403·대상 행 초과 413을 구분한다.
-- GET /api/openapi.json: health·설정·카탈로그·프로파일·작업·원문의 실제 구현 20개 동작만 보여 준다. 세션이 필요하다. 나머지 20개 operationId는 planned이며 /api/normal-baselines 등 미구현 경로는 공통 404다. GET /api/jobs 이력 목록은 후속 -86이며 현재 405다.
+- GET /api/openapi.json: 실제 구현 40개 동작을 보여 준다(메타데이터 경로 자체는 42개 계약 집계에서 제외). 세션이 필요하다. 전체 계약 42개 중 compareBaseline/compareModules 2개만 planned다. 정상 기준 4개 API(-81), GET /api/jobs 이력·삭제(-86), 실행/타임라인/사건/사용자 판단·요청형 AI는 구현됐다. 전체 목록은 [생성 ENDPOINTS](api/ENDPOINTS.md), 실제 분석/AI/목표 PC 대기는 [BE 작업표](BE_IMPLEMENTATION_STATUS.md)를 따른다.
 - 모든 HTTP 요청은 X-Sherlog-Session을 검사한다. 중복·누락·잘못된 세션은 401 SESSION_REQUIRED. Host는 127.0.0.1과 유효한 선택 포트만 허용한다. Origin 헤더가 있는 브라우저 직접 요청은 403으로 거부하며 CORS를 열지 않는다.
 - health에 정의되지 않은 쿼리·본문, DTO의 추가 키·잘못된 타입은 422다. ApiModel은 extra=forbid와 strict=True를 사용한다. FastAPI 입력 오류의 input/msg/ctx는 노출하지 않고 details에는 body/query/path/header/cookie 구간만 안내한다.
 - 저장소·설정의 409·412·422·428·503과 404·405·예상 밖 500은 [공통 ErrorResponse](api/API_CONTRACT.json)를 따른다. 서버가 새로 만든 요청 ID는 오류의 request_id, 모든 응답의 X-Request-ID와 진단 로그에서 일치한다. 클라이언트가 보낸 요청 ID는 신뢰하지 않는다. URL·쿼리·본문·헤더·예외 메시지·스택은 요청 진단에 기록하지 않는다.

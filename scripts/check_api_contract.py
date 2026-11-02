@@ -328,7 +328,10 @@ def render(doc):
         if schema.get('type') == 'array':
             return shape(schema['items'])+'[]'
         return str(schema.get('type','object'))
+    operations = [operation for methods in paths.values() for operation in methods.values()]
+    implemented = sum(operation['x-implementation'] == 'implemented' for operation in operations)
     lines=['# SHERLOG API 상세 목록', '', '> API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.',
+           '', f'계약 {len(operations)}개 동작 중 구현 {implemented}개·계획 {len(operations) - implemented}개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.',
            '', '범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.', '']
     for path, methods in paths.items():
         for method, operation in methods.items():
