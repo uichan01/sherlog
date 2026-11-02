@@ -3,11 +3,12 @@ import gc
 import asyncio
 import json
 import weakref
+import threading
 
 import pytest
 
 from api.errors import ApiError
-from api.event_ingest import BatchLimits, EventIngest
+from api.event_ingest import BatchLimits, EventIngest, data_results
 from api.event_repository import event_row, restore_event
 from api.job_repository import JobCancelled
 from parsing.engine import IncrementalRead, read_incremental
@@ -16,6 +17,47 @@ from parsing.profile import ParsingProfile
 from parsing.runner import FileJob, FileResult
 from test_jobs_api import prepared, running, create, call, context, file, rows
 from test_profiles_api import profile
+
+
+def test_data_bridge_does_not_set_borrowed_cancel_event_on_success(monkeypatch):
+    from parsing import runner
+    signal=threading.Event()
+    def source(*args,**kwargs):
+        assert kwargs['cancel_event'] is signal
+        yield 'synthetic transport item'
+    monkeypatch.setattr(runner,'parse_files',source)
+    async def consume():return [item async for item in data_results([],None,cancel_event=signal)]
+    assert asyncio.run(consume())==['synthetic transport item']
+    assert not signal.is_set()
+
+
+def test_repeated_cancel_drains_data_thread_before_closing_generator(monkeypatch):
+    from parsing import runner
+    entered=threading.Event();cancelling=threading.Event();release=threading.Event();closed=threading.Event()
+    def source(*args,**kwargs):
+        try:
+            entered.set()
+            assert kwargs['cancel_event'].wait(3)
+            cancelling.set()
+            assert release.wait(3)
+            return
+            yield
+        finally:closed.set()
+    monkeypatch.setattr(runner,'parse_files',source)
+    async def check():
+        stream=data_results([],None)
+        work=asyncio.create_task(anext(stream))
+        try:
+            while not entered.is_set():await asyncio.sleep(.01)
+            work.cancel()
+            while not cancelling.is_set():await asyncio.sleep(.01)
+            work.cancel()
+            release.set()
+            with pytest.raises(asyncio.CancelledError):await work
+            await stream.aclose()
+            assert closed.is_set()
+        finally:release.set()
+    asyncio.run(asyncio.wait_for(check(),5))
 
 
 def setup(prepared, *, mode='full'):

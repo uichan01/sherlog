@@ -86,3 +86,7 @@ BE 1은 HTTP/세션/취소/중단 복구/원자적 저장·삭제를, BE 2는 �
 ## BE 1 이벤트 저장·입력 조회 기반 (-252)
 
 [이벤트 배치 저장·조회](../EVENT_INGEST.md)의 JobContext 포트는 DATA worker 기본 1개로 파일 결과를 하나씩 소비하고 writer 커밋 뒤 다음 결과를 받는다. 배치는 초기 5,000행/직렬화 payload 4MiB이며 취소·중간 실패의 이전 커밋과 실제 읽기 통계를 보존한다. 저장 완료 파일에서 필요한 DB 열을 숫자 행 구간으로 조회하고 snapshot을 yield 전에 닫는다. 공식 -180 DTO/segment 경계는 미확정이며 기본 executor 미설정 동작·공개 API·스키마 v2를 유지한다. 실제 -84 계산 연결/terminal 판정과 -89/-188 목표 PC 하루치 검증은 후속이다.
+
+## BE 1 파일 실행 단계 (-255)
+
+[파일 실행 단계](../FILE_PIPELINE.md)는 parsing 상태에서 접수 시점 루트·PM/별칭·승인 프로파일로 대상/다음 날 공정 파일을 먼저 저장하고, full의 실행 범위별 추가 파일을 DATA files_in_range로 선택한다. 같은 job의 파일은 한 번만 파싱하며 DATA 결과는 파일별 커밋 뒤 해제한다. 메타데이터만 코디네이터에 남기고 실제 관측 시각은 선택 범위와 구분한다. Alarm 파일 준비 여부는 BE 2 alarm_observed나 0건 판정이 아니다. Metadata worker와 DATA 취소 신호를 소유 범위 안에서 정리하며 커밋된 근거는 유지한다. 이 포트는 BE 2 DTO/segment 경계·analyzing/terminal 판정을 대신하지 않으며 기본 실행기는 계속 미설정이다.

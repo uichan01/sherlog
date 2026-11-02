@@ -217,3 +217,9 @@ found = discover_modules(r"D:\EQLog", profile, target_date="20260901")  # 사용
   - 없는 경로·권한 없음은 `FileNotFoundError`·`PermissionError`로 올린다. "후보 없음"과 구분해야 한다.
 - **BE 1(이어진):** 등록 전 API 하나로 감싸면 된다. 지금의 `inferPathTemplate`(경로 문자열 안의 날짜만 찾음)과 `findPmCandidates`(날짜 필수)를 이 결과로 대신할 수 있다. 작업자 프로세스에서 돌리고, 계약(`docs/api/API_CONTRACT.json`)과 FE 생성 타입을 함께 고친다.
 - **FE(하수연):** 루트 선택 → 후보 목록(폴더 이름, 로그에 적힌 PM 이름과 근거, 있는 날) → 설비 식별번호 입력(사용자가 직접) → 등록. "다른 날짜에서 찾기"는 늘 둔다(최신 N개 밖의 날짜에만 있는 모듈). 등록값은 `pm`=고른 `log_names[].pm`, `root.path_template`=`path_template`, 화면 이름은 `folder`(없으면 `pm`). `log_names`가 둘 이상이면 사용자가 고르고, 비어 있으면 직접 입력한다. `state`가 `found`가 아니면 그때 날짜 선택을 띄운다.
+
+## BE 1 파일 실행 연결 (-255)
+
+[파일 실행 단계](../FILE_PIPELINE.md)는 list_files/files_in_range를 별도 metadata 프로세스에서 호출하고, process_index/full의 공정 파일을 먼저 처리한 뒤 full 범위 파일을 job별로 중복 제거한다. DATA FileResult는 모아서 보관하지 않고 EventIngest에 하나씩 저장하며 원래 파일/행/시각/통계를 보존한다. 대상/다음 날 파일을 읽되 실행 귀속·다음 날 Run 경계 해석은 BE 2의 후속 책임이다.
+
+parse_files에 선택적 cancel_event(is_set 프로토콜)를 추가해 기존 run_jobs로 전달한다. 취소 시 unknown 파일 처리와 자식 작업자 대기에서 InterruptedError를 전달하고 기존 finally로 정리한다. BE 1은 thread next()를 회수한 뒤 generator를 닫는다. 미지정 호출·DATA DTO/JSON 출력은 유지한다. 이 연결은 -180의 경량 DTO/segment 규약 확정을 의미하지 않는다.
