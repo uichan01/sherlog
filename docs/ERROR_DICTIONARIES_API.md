@@ -1,6 +1,6 @@
 # 에러 사전 저장·조회 API
 
-> 2026-11-02 · S15P31B107-198 · 구현 브랜치 검증 중, dev 병합 전
+> 2026-11-02 · S15P31B107-198 · [MR !181](https://lab.ssafy.com/s15-final/S15P31B107/-/merge_requests/181) 검토 대기, dev 병합 전
 
 DATA [형식 문서](architecture/ERROR_DICTIONARY.md)와 ErrorDictionary 모델을 그대로 사용한다. 별도 사전 원천 작성이나 AI 새 분류 제안(-204), 실제 분석 실행기의 분류 호출·결과 저장은 이 작업의 범위가 아니다.
 
