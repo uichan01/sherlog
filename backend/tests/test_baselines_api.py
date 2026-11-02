@@ -127,6 +127,49 @@ def test_candidate_requires_recorded_manual_inclusion_reason(prepared):
     valid(c.post(URL + '/preview', json=body), 'BaselinePreview')
 
 
+@pytest.mark.parametrize('step_name', ['Etch', '식각' * 60], ids=['ascii', 'utf8'])
+def test_storage_budget_includes_item_exclusions_and_utf8(prepared, step_name):
+    c, runtime, _ = prepared
+    def save(u):
+        first = event(u, kind='step_run', process_type='PROC',
+                      ts='2026-10-06T18:00:00.010', attrs={'step_name': step_name})
+        boundary = event(u, owner='p1', kind='info', ts='2026-10-06T18:00:00.060')
+        u.execute('''INSERT INTO execution(job_id,execution_id,parent_execution_id,execution_type,
+            ordinal,step_no,start_event_id,pairing_status,metrics_json)
+            VALUES ('j1','s1','p1','step',2,1,?,'boundary_only',?)''',
+            (first, encode_json({'boundary_event_id': boundary})))
+        u.execute("UPDATE parsed_event SET execution_id='s1' WHERE event_id=?", (first,))
+        for index in range(2, 21):
+            run(u, 'p' + str(index), ordinal=index + 1)
+        u.execute("UPDATE parsed_event SET pm='Module1'")
+    runtime.database.write(save)
+    body = request(samples=[dict(job_id='j1', execution_id='p' + str(i), included=True, reason=None)
+                            for i in range(1, 21)],
+        items=[dict(key='step:1:' + step_name, occurrence=1, kind='duration', unit='ms', range=dict(mode='min_max'))])
+    preview = c.post(URL + '/preview', json=body)
+    first = c.post(URL, json=body)
+    valid(first, 'Baseline', 201)
+    with runtime.database.reader() as u:
+        metrics = u.scalar('SELECT metrics_json FROM normal_baseline')
+    # A genuine exclusion-heavy result, without mocking the calculation engine.
+    response_size = max(len(preview.content), len(first.content))
+    lower = max(response_size, len(metrics)) if step_name != 'Etch' else response_size
+    runtime.baselines.max_response_bytes = (lower + len(metrics.encode('utf-8'))) // 2
+    assert response_size < runtime.baselines.max_response_bytes < len(metrics.encode('utf-8'))
+    if step_name != 'Etch':
+        assert len(metrics) < runtime.baselines.max_response_bytes  # characters fit; bytes do not
+    error(c.post(URL, json=body), 503, 'QUERY_BUDGET_EXCEEDED')
+    with runtime.database.reader() as u:
+        assert u.scalar('SELECT count(*) FROM normal_baseline') == 1
+        assert u.scalar('SELECT count(*) FROM baseline_execution') == 20
+    error(c.get(first.headers['location']), 503, 'QUERY_BUDGET_EXCEEDED')
+    # Exactly the full stored UTF-8 size is accepted, and is readable afterward.
+    runtime.baselines.max_response_bytes = len(metrics.encode('utf-8'))
+    second = c.post(URL, json=body)
+    assert valid(second, 'Baseline', 201)['version'] == 2
+    assert valid(c.get(second.headers['location']), 'Baseline') == second.json()
+
+
 def test_item_exclusions_and_real_step_boundary_citations(prepared):
     c, runtime, _ = prepared
     def save(u):
