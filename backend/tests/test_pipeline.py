@@ -1,0 +1,44 @@
+"""BE 2 진입 함수(-180): 저장 행 → 경량 이벤트 경로가 ParsedEvent 경로와 같은 결과를 낸다."""
+
+from itertools import chain
+
+from analysis.hierarchy import Segment, build_hierarchy
+from analysis.incidents import build_incidents
+from analysis.ordering import segments, stream_file
+from analysis.pipeline import FIELDS, analyze, read_segments
+from parsing.engine import parse_file
+from storage import encode_json
+from test_generator_labels import PROFILE, generate, run_files
+
+
+def _row(e):
+    """-252가 저장한 parsed_event 행을 FIELDS로 읽은 모양."""
+    d = e.model_dump(mode="json")
+    return {f: encode_json(d["attrs"]) if f == "attrs_json" else d[f] for f in FIELDS}
+
+
+def test_light_path_matches_parsed_events(tmp_path):
+    types = {t.log_type: t for t in PROFILE.log_types}
+    for scenario in ("S1", "S2", "S5", "RS1"):
+        run = generate(scenario, 1, 42, tmp_path / scenario, 0.15, 0.05)[0]
+        files, parsed = [], {}
+        for path, log_file, pm in run_files(run):
+            file_id = f"{log_file.source_root}/{log_file.source_file}"
+            files.append(stream_file(file_id, log_file, PROFILE))
+            parsed[file_id], _ = parse_file(path, source_root=log_file.source_root, source_file=log_file.source_file,
+                                            log_profile=types[log_file.log_type], profile_version="t", pm=pm)
+        segs = [Segment(list(chain.from_iterable(parsed[f.file_id] for f in s)), True) for s in segments(files)]
+        hierarchy = build_hierarchy(segs)
+        expected = (hierarchy, build_incidents(segs, hierarchy, rules_version="r", alarm_observed=True))
+
+        pages = {k: [[_row(e) for e in v[i:i + 7]] for i in range(0, len(v), 7)] for k, v in parsed.items()}
+        light = read_segments(files, lambda file_id: iter(pages[file_id]), complete=lambda group: True)
+        assert tuple(analyze(light, rules_version="r", alarm_observed=True)) == expected, scenario
+
+
+def test_complete_is_decided_per_segment(tmp_path):
+    run = generate("S1", 1, 42, tmp_path, 0.15, 0.05)[0]
+    files = [stream_file(f"{f.source_root}/{f.source_file}", f, PROFILE) for _, f, _ in run_files(run)]
+    last = max(files, key=lambda f: (f.date, f.hour or 0))
+    segs = read_segments(files, lambda file_id: [], complete=lambda group: last not in group)
+    assert [s.complete for s in segs] == [last not in g for g in segments(files)]
