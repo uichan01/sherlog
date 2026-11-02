@@ -2,16 +2,25 @@ import { BackendHistory } from './BackendHistoryPanel'
 import type { BackendHistoryModel } from './backendHistory.ts'
 import type { ApiJobProgress } from '../../../shared/api-types.ts'
 import { useState, type ReactNode } from 'react'
-import { PlusIcon } from 'lucide-react'
+import { ArchiveIcon, PlusIcon } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog'
 import { monthCells, moveMonth, formatDate } from '../log-selection/calendar.ts'
 import { STAGE_NAMES } from '../analysis-progress/types.ts'
 import { activeEntry, emptyFilter, entryStatus, filteredHistory, pageHistory, statusName, type HistoryEntry, type HistoryFilter } from './model.ts'
 import { SideNavigation } from '../components/SideNavigation'
 import type { ResultLinks } from '../components/navigation'
 import './style.css'
+
+export interface AnalysisDraftSummary {
+  id: string
+  savedAt: number
+  title: string
+  subtitle: string
+  stepLabel: string
+}
 
 interface HomeScreenProps extends ResultLinks {
   entries: HistoryEntry[]
@@ -25,12 +34,17 @@ interface HomeScreenProps extends ResultLinks {
   realHistory?: BackendHistoryModel | null
   onRealOpen?: (job: ApiJobProgress, result: boolean) => Promise<void>
   realJobPanel?: ReactNode
+  drafts?: AnalysisDraftSummary[]
+  onOpenDraft?: (id: string) => void
+  onDeleteDraft?: (id: string) => void
 }
 
-export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAnomaly, onComparison, onHeatmap, actual, currentId, canStart = true, realJobPanel, realMode = false, realHistory, onRealOpen }: HomeScreenProps) {
+export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAnomaly, onComparison, onHeatmap, actual, currentId, canStart = true, realJobPanel, realMode = false, realHistory, onRealOpen, drafts = [], onOpenDraft, onDeleteDraft }: HomeScreenProps) {
   const [filter, setFilter] = useState(emptyFilter)
   const [month, setMonth] = useState('2026-10')
   const [page, setPage] = useState(1)
+  const [draftsOpen, setDraftsOpen] = useState(false)
+  const [deletingDraft, setDeletingDraft] = useState('')
   const active = entries.find(activeEntry)
   const rows = filteredHistory(entries, filter)
   const pagination = pageHistory(rows, page)
@@ -53,6 +67,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
     const pad = (part: number) => String(part).padStart(2, '0')
     return `${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
   }
+  const savedAt = (value: number) => new Date(value).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
   function change(change: Partial<HistoryFilter>) {
     setFilter(value => ({ ...value, ...change }))
@@ -72,8 +87,39 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
           <h1 className="title-1" tabIndex={-1}>분석</h1>
           <p className="caption">로그를 고르고 기준을 정해 분석을 시작하세요.</p>
         </div>
-        <Button className="home-primary-action" disabled={Boolean(active) || !canStart} onClick={onNew}><PlusIcon aria-hidden="true" />새 분석 시작</Button>
+        <div className="home-heading-actions">
+          <Button variant="outline" className="home-drafts-action" disabled={Boolean(active) || !canStart} onClick={() => { setDeletingDraft(''); setDraftsOpen(true) }}><ArchiveIcon aria-hidden="true" />임시 보관함{drafts.length > 0 && <span className="home-drafts-count" aria-label={`${drafts.length}개`}>{drafts.length}</span>}</Button>
+          <Button className="home-primary-action" disabled={Boolean(active) || !canStart} onClick={onNew}><PlusIcon aria-hidden="true" />새 분석 시작</Button>
+        </div>
       </div>
+
+      <Dialog open={draftsOpen} onOpenChange={open => { setDraftsOpen(open); if (!open) setDeletingDraft('') }}>
+        <DialogContent className="home-drafts-dialog">
+          <DialogHeader>
+            <DialogTitle>임시 보관함</DialogTitle>
+            <DialogDescription>현재 앱을 실행하는 동안 보관한 분석이에요. 이어서 작성할 초안을 선택하세요.</DialogDescription>
+          </DialogHeader>
+          {drafts.length ? <ul className="home-drafts-list" aria-label="임시 보관한 분석">
+            {drafts.map(item => <li key={item.id}>
+              <div className="home-draft-copy">
+                <strong>{item.title}</strong>
+                <span>{item.subtitle}</span>
+                <span>{item.stepLabel} · {savedAt(item.savedAt)} 보관</span>
+              </div>
+              <div className="home-draft-actions">
+                {deletingDraft === item.id ? <>
+                  <span>삭제할까요?</span>
+                  <Button variant="ghost" size="sm" onClick={() => setDeletingDraft('')}>취소</Button>
+                  <Button variant="outline" size="sm" className="home-draft-delete-confirm" onClick={() => { onDeleteDraft?.(item.id); setDeletingDraft('') }}>삭제</Button>
+                </> : <>
+                  <Button variant="ghost" size="sm" onClick={() => setDeletingDraft(item.id)}>삭제</Button>
+                  <Button size="sm" onClick={() => { setDraftsOpen(false); onOpenDraft?.(item.id) }}>이어 작성</Button>
+                </>}
+              </div>
+            </li>)}
+          </ul> : <div className="home-drafts-empty" role="status"><ArchiveIcon aria-hidden="true" /><strong>임시 보관한 분석이 없어요.</strong><span>분석 창을 닫을 때 ‘임시 보관하고 닫기’를 선택하면 여기에 모여요.</span></div>}
+        </DialogContent>
+      </Dialog>
 
       {realJobPanel}
 

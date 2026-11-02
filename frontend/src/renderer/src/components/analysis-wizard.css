@@ -23,7 +23,6 @@
 .wizard-actions .profile-footer-rule,.wizard-actions .confirmation-footer-rule { display:none; }
 .wizard-actions button { flex-shrink:0; }
 .wizard-busy { margin:0; padding:var(--space-2) var(--space-6); background:var(--warning-weak); }
-.wizard-resume { margin-left:auto; }
 @media(max-width:700px) { .wizard-scrim { padding:8px; }.wizard-header { padding:12px; }.wizard-steps { padding:0 12px 12px; grid-template-columns:repeat(2,minmax(0,1fr)); }.wizard-body .selection-main { padding:16px 12px; }.wizard-actions .selection-footer { padding:12px; }.wizard-header .caption { display:none; } }
 
 /* The modal already names the active step; avoid repeating the page title. */
