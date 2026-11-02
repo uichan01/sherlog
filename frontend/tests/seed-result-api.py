@@ -16,7 +16,7 @@ profile = {'name': 'result-synthetic', 'version': 1, 'status': 'approved', 'sour
      'header': {'regex': '^ts=(?P<ts>[^|]+)[|]', 'ts_format': '%Y-%m-%d %H:%M:%S'},
      'rules': [{'id': 'ok', 'regex': '^(?P<value>.*)$', 'template': '<*>', 'event_type': 'info'}]}
     for kind in ['sequence', 'submodule', 'alarm']]}
-config = {'mode': 'full', 'roots': {'Module1': root}, 'pm_aliases': {}, 'baselines': [],
+config = {'mode': 'full', 'equipment_id': 'SYNTHETIC_EQ', 'pm': 'Module1', 'roots': {'Module1': root}, 'pm_aliases': {}, 'baselines': [],
           'policy': {'missing_end_minutes': 10, 'deviation_percent': 5, 'ai_enabled': False, 'max_evidence_lines': 100, 'rules_version': 'rules-demo-v1'},
           'observation_start': None, 'observation_end': None, 'allow_alarm_unavailable': True,
           '_lifecycle': {'catalog_complete': True, 'unknown_files': []}}
@@ -50,8 +50,8 @@ stat = source.stat()
 def seed(unit):
     unit.execute('INSERT INTO parsing_profile(profile_version,profile_json) VALUES (?,?)', ('result-synthetic-v1', encode_json(profile)))
     for key, status in [('synthetic-result-job', 'completed'), ('empty-result-job', 'cancelled')]:
-        unit.execute('''INSERT INTO analysis_job(job_id,profile_version,pm,target_date,status,progress,config_json,created_at,started_at,finished_at)
-            VALUES (?,'result-synthetic-v1','Module1','20261006',?,?,?,'2026-10-28T00:00:00Z','2026-10-28T00:00:01Z','2026-10-28T00:00:02Z')''',
+        unit.execute('''INSERT INTO analysis_job(job_id,profile_version,module_id,target_date,status,progress,config_json,created_at,started_at,finished_at)
+            VALUES (?,'result-synthetic-v1','synthetic-module','20261006',?,?,?,'2026-10-28T00:00:00Z','2026-10-28T00:00:01Z','2026-10-28T00:00:02Z')''',
             (key, status, 100 if status == 'completed' else 0, encode_json(config)))
     unit.execute('''INSERT INTO log_file(job_id,file_id,source_root,source_file,log_type,size_bytes,mtime,read_offset,line_count,parse_stats_json)
         VALUES ('synthetic-result-job','f1','Module1','20261006/sequence.log','sequence',?,?,?,?,?)''',
