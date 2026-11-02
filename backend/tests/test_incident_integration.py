@@ -98,6 +98,8 @@ def inputs(live, *, failed=False, alarm='observed', broken_module=False):
         (alarms / '20261006.log').write_bytes(b'\xff')  # Unfinished last line: read_offset < size.
     elif alarm == 'unparsed':
         (alarms / '20261006.log').write_bytes(b'\xff\n')  # Full read, no interpretable alarm record.
+    elif alarm == 'partial_parse':
+        (alarms / '20261006.log').write_text('[invalid-ts][PM6] ACT 0004101 warning\n', encoding='utf-8')
     settings = client.get('/api/settings')
     data = settings.json()
     data.update(modules=[dict(module_id=None, equipment_id='EQ1', pm='Module1', aliases=['PM6'],
@@ -172,7 +174,10 @@ def checked_candidates(live, job):
             base = root / ('alarms' if event['source_root'] == 'alarm' else 'site')
             original = (base / event['source_file']).read_text(encoding='utf-8').splitlines()[event['line_no'] - 1]
             assert line['text'] == original
-            assert event['ts'] in original.replace(' ', 'T', 1)
+            if event['ts'] is not None:
+                assert event['ts'] in original.replace(' ', 'T', 1)
+            else:
+                assert event['parse_status'] in ('partial', 'unparsed')
     return page
 
 
@@ -226,11 +231,12 @@ def test_zero_candidates_preserves_observation_and_partial_failure(live, alarm, 
 @pytest.mark.parametrize('alarm,value,reason', [('silent', 0, None), ('failed', None, 'alarm_not_observed'),
                                              ('missing', None, 'alarm_not_observed'),
                                              ('partial', None, 'alarm_not_observed'),
+                                             ('partial_parse', None, 'alarm_not_observed'),
                                              ('unparsed', None, 'alarm_not_observed')])
 def test_alarm_zero_and_unobserved_are_distinct_in_error_metrics(live, alarm, value, reason):
     job = analyze(live, inputs(live, failed=True, alarm=alarm))
     page = checked_candidates(live, job)
-    assert len(page['items']) == (2 if alarm == 'partial' else 1)
+    assert len(page['items']) == (2 if alarm in ('partial', 'partial_parse') else 1)
     key = quote(next(v['incident_id'] for v in page['items'] if v['candidate_type'] == 'error'), safe='')
     detail = live[0].get(f'/api/jobs/{job}/incidents/{key}').json()
     metric = next(v for v in detail['incident']['metrics']['items'] if v['metric_key'] == 'alarm.window_count')
