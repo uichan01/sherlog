@@ -1,4 +1,4 @@
-"""Read a BE job into Toby's investigation schema without reparsing source files.
+"""Run Toby's native input builder on stored BE messages and map output links.
 
 The numeric IDs in this private snapshot are transient. ``event_ids`` is the
 only route back to BE's stable (job_id, event_id) identity.
@@ -56,6 +56,7 @@ class TobySnapshot:
     event_ids: dict[int, str]
     execution_ids: dict[int, str]
     source_roots: dict[int, str]
+    source_timestamps: dict[int, str] | None = None
 
     def close(self) -> None:
         self.db.close()
@@ -66,7 +67,7 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                             model: str | None = None, dry_run: bool = False,
                             rounds: int = 5, max_events: int = MAX_SNAPSHOT_EVENTS,
                             count_tokens=None, run_analysis=None) -> dict:
-    """Run unchanged Toby investigation on a BE job and map citations back.
+    """Run native Toby reconstruction/statistics and map citations back.
 
     ``baseline_id`` must be the BE-validated applied baseline for this Process;
     None explicitly means no normal reference. This callable is the storage
@@ -75,10 +76,11 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
     from .service import analyze_incident_from_db
     from .incident_analyzer import request_audit
 
+    from .native_bridge import build_snapshot as native_snapshot, build_normal_reference as native_normal
     with database.reader() as unit:
-        snapshot = build_snapshot(unit, job_id, incident_id, max_events=max_events)
+        snapshot = native_snapshot(unit, job_id, incident_id, max_events=max_events)
         try:
-            reference = build_normal_reference(unit, baseline_id, max_events=max_events)
+            reference = native_normal(unit, baseline_id, max_events=max_events)
         except BaseException:
             snapshot.close()
             raise
@@ -89,12 +91,13 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                                   base_url=base_url, model=model, dry_run=dry_run, rounds=rounds)
             prompt_audit = result.pop('private_prompt_audit')
         else:
-          with _TOBY_CALL_LOCK:
-            with request_audit(prompt_audit, count_tokens=count_tokens):
-                result = analyze_incident_from_db(snapshot.db, snapshot.incident, reference,
-                                                  base_url=base_url, model=model,
-                                                  dry_run=dry_run, rounds=rounds)
+            with _TOBY_CALL_LOCK:
+                with request_audit(prompt_audit, count_tokens=count_tokens):
+                    result = analyze_incident_from_db(snapshot.db, snapshot.incident, reference,
+                                                      base_url=base_url, model=model,
+                                                      dry_run=dry_run, rounds=rounds)
         result["private_prompt_audit"] = prompt_audit
+        result['input_version'] = 'toby-native-input-v1'
         visible_raw_ids = _raw_ids_in_model_requests(prompt_audit)
         sources = []
         for source in result.get("sources", []):
@@ -110,8 +113,9 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                 raise ValueError("Toby cited an event absent from its search snapshot")
             sources.append({"job_id": job_id, "event_id": snapshot.event_ids[internal_id],
                             "source_root": snapshot.source_roots[internal_id],
-                            "source_file": stored["source_file"],
-                            "line_no": stored["source_line"], "ts": stored["ts"],
+                              "source_file": stored["source_file"].replace('\\', '/'),
+                              "line_no": stored["source_line"],
+                              "ts": (snapshot.source_timestamps or {}).get(internal_id, stored["ts"]),
                             "source_module": stored["module"]})
         cited = {row["event_id"] for row in result.get("sources", [])}
         mapping_issues = []

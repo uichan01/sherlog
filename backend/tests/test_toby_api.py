@@ -8,7 +8,8 @@ import time
 import pytest
 
 from api.toby_provider import TobyProvider
-from test_analyses_api import prepared, BASE, finish
+from test_analyses_api import BASE, finish
+from test_toby_bridge import prepared, base_prepared
 from test_profiles_api import running
 
 

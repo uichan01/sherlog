@@ -2,6 +2,14 @@
 
 Toby는 저장된 사건 하나를 탐색하는 `explanation`을 담당한다. 기존 `selection` 4분류는 별도 계약이다. 요청 경로는 `POST /api/jobs/{job_id}/incidents/{incident_id}/analyses`, 본문은 `{"purpose":"explanation"}`이다. 접수는 202이고 같은 분석 ID로 조회·취소한다. 사건 ID 안에 원문 경로의 `/`가 있어도 처리한다.
 
+## 입력 생성 변경: toby-native-input-v1
+
+2026-11-02 사용자 요청으로 BE 트리→Toby 변환을 기본 경로에서 제거했다. 기존 변환 구현은 당시 회귀 비교를 위한 helper로 남아 있으나 실행 어댑터는 `native_bridge`를 사용한다. 작업 전체의 저장된 message/PM/시각/원문 위치를 파일·행 순으로 읽고 독립 실행과 공통인 `insert_event→reconstruct→detect`를 호출한다. 검색/판정 프롬프트는 바꾸지 않는다. 실제 사건은 BE 지정 근거와 동일한 원문(또는 내용·시각·PM·모듈이 같은 중복 기록)의 native 규칙 사건에 유일하게 연결한다. BE와 Toby 실행의 차이를 시간만으로 메워서는 안 된다.
+
+정상 기준은 BE included 표본을 native Process에 매핑해 공통 `normal_baseline.from_databases`로 계산한다. 정상 표본 선택은 그대로 유지한다. 예전 평가의 정상96개와 현재 등록5개를 같은 입력이라고 주장하지 않는다. 저장 입력 계획·원장에 input_version을 남긴다. 원문 위치는 BE 경로/시각 문자열로 역변환한다. 원래 PM/message 보존·밀리초 시각이 전제이며 누락/충돌/매핑 불가/20만 이벤트 한도 초과는 실패한다. 운영 프로파일 전반의 동등성이나 정상 범위 정책의 동일성을 보장하지 않는다.
+
+RB0_001에서 독립 실행 DB와 66,567 events·6,495 executions·11,388 readings의 모든 행이 일치했다. 같은 정상5표본의 통계·최초 프롬프트·13개 도구 요청 결과도 일치했다. 정상 기준 적용 실제 GMS gpt-4o API 재호출은48.842초에 completed였고 핵심4행/첫신호3행을 맞혔다. 이는 단일 합성 사례이며 기존30건28/30 성능 유지 검증이 아니다. 예전 입력 변환 경로의 호출 기록은 아래 이력에 보존한다.
+
 ## 응답 계약
 
 `Analysis.response.engine`이 `toby`이면 `response.toby`를 표시한다. 기존 `classification/selection_reason`은 null, `observed_facts/suspected_points/selection_evidence_refs/next_checks`는 빈 배열로 남겨 기존 클라이언트가 역직렬화할 수 있게 한다. 이 빈 배열은 이상이 없다는 판단이 아니다.

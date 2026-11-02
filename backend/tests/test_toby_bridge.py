@@ -6,15 +6,36 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import sys
+import pytest
 from unittest.mock import patch
 
 from api.toby_adapter import TobyStorageAdapter
 from api.event_repository import event_row, restore_event
 from analysis.hierarchy import Segment, build_hierarchy
 from storage import encode_json
-from test_analyses_api import prepared
+from test_analyses_api import prepared as base_prepared
 from test_evidence_pipeline import attach_baseline
 from test_profiles_api import running
+
+
+def native_fixture_messages(runtime, job_id='j1'):
+    """This test uses readable native log messages, not the old 'synthetic' stub."""
+    def save(unit):
+        rows = unit.fetchall('SELECT event_id,event_type,status FROM parsed_event WHERE job_id=?', (job_id,))
+        for row in rows:
+            message = ('[FNC_PROC] ===> Run PROCESS mode R1.rcp.' if row['event_type'] == 'process_run' else
+                       '[FNC_PROC] ===> End mode [' + (row['status'] or 'SUCCESS') + ']' if row['event_type'] == 'process_end' else
+                       'ERROR : observed fixture failure' if row['event_type'] == 'error' else 'Fixture observation')
+            unit.execute("UPDATE parsed_event SET pm='Module1',message=? WHERE job_id=? AND event_id=?",
+                         (message, job_id, row['event_id']))
+        unit.execute("UPDATE parsed_event SET ts='2026-10-06T18:00:00.501' WHERE job_id=? AND ts='2026-10-06T18:00:00.500001'", (job_id,))
+    runtime.database.write(save)
+
+
+@pytest.fixture
+def prepared(base_prepared):
+    native_fixture_messages(base_prepared[1])
+    return base_prepared
 
 
 def test_real_backend_snapshot_enters_toby(prepared):
@@ -29,6 +50,7 @@ def test_real_backend_snapshot_enters_toby(prepared):
 def test_real_backend_applied_baseline_is_used(prepared):
     _, runtime, day = prepared
     attach_baseline(runtime, day)
+    native_fixture_messages(runtime, 'normal')
     result = TobyStorageAdapter(runtime.database).analyze("j1", "i1", dry_run=True)
     assert result["backend_refs"]["baseline_id"] == "b1"
     assert result["initial_context"]["normal_source"] == "b1"

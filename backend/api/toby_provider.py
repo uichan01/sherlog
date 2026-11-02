@@ -23,6 +23,7 @@ class TobyPlan(BaseModel):
     context_version: str
     tokenizer_version: str
     rounds: int
+    input_version: str = 'toby-native-input-v1'
     input_tokens: int = 0  # Each dynamic request is counted by the worker before transmission.
     output_tokens: int = 3000
 

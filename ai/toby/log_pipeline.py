@@ -78,6 +78,21 @@ def extract_readings(message: str):
         yield metric, float(match.group(2)), (match.group(3) or match.group(4) or "").strip()
 
 
+def insert_event(db, *, ts, pm, message, source_file, source_line):
+    """Shared event semantics for file ingestion and backend stored messages."""
+    message = SOURCE.sub("", message)
+    submodule = MODULE.search(message) or MODULE_AFTER_ARROW.search(message) or MODULE_PREFIX.search(message)
+    module = submodule.group(1) if submodule else re.sub(r"_\d+$", "", Path(source_file).stem)
+    cur = db.execute("""INSERT OR IGNORE INTO events
+        (ts,pm,module,message,template,kind,source_file,source_line) VALUES(?,?,?,?,?,?,?,?)""",
+        (ts, pm, module, message, NUMBER.sub("<NUM>", message), classify(message), source_file, source_line))
+    if not cur.rowcount:
+        return None
+    for metric, value, unit in extract_readings(message):
+        db.execute("INSERT OR IGNORE INTO readings VALUES(?,?,?,?)", (cur.lastrowid, metric, value, unit))
+    return cur.lastrowid
+
+
 def ingest(db: sqlite3.Connection, log_dir: Path) -> dict:
     if not log_dir.is_dir():
         raise FileNotFoundError(log_dir)
@@ -98,21 +113,9 @@ def ingest(db: sqlite3.Connection, log_dir: Path) -> dict:
                 except ValueError:
                     invalid += 1
                     continue
-                message = SOURCE.sub("", rest)
-                submodule = MODULE.search(message) or MODULE_AFTER_ARROW.search(message) or MODULE_PREFIX.search(message)
-                module = submodule.group(1) if submodule else re.sub(r"_\d+$", "", file.stem)
-                kind = classify(message)
-                cur = db.execute("""INSERT OR IGNORE INTO events
-                  (ts,pm,module,message,template,kind,source_file,source_line)
-                  VALUES(?,?,?,?,?,?,?,?)""",
-                  (time, pm, module, message, NUMBER.sub("<NUM>", message), kind,
-                   str(file.relative_to(log_dir)), line_no))
-                if not cur.rowcount:
-                    continue
-                inserted += 1
-                event_id = cur.lastrowid
-                for metric, value, unit in extract_readings(message):
-                    db.execute("INSERT OR IGNORE INTO readings VALUES(?,?,?,?)", (event_id, metric, value, unit))
+                if insert_event(db, ts=time, pm=pm, message=rest,
+                                source_file=str(file.relative_to(log_dir)), source_line=line_no) is not None:
+                    inserted += 1
     db.commit()
     reconstruct(db)
     return {"files": len(files), "events_inserted": inserted, "unparsed_lines": invalid,
@@ -245,11 +248,14 @@ def reconstruct(db: sqlite3.Connection) -> None:
                     db.execute("UPDATE events SET execution_id=?,association='direct_end' WHERE id=?",(eid,event["id"]))
             # An event belongs to the innermost same-module observed function only when unique.
             functions = db.execute("SELECT * FROM executions WHERE kind='function' AND parent_id IN (SELECT id FROM executions WHERE id=? OR parent_id=?)",(root_id,root_id)).fetchall()
+            functions_by_module = defaultdict(list)
+            for function in functions:
+                functions_by_module[function['module']].append(function)
             members=[db.execute("SELECT * FROM events WHERE id=?",(e["id"],)).fetchone() for e in members]
             for event in members:
                 if event["execution_id"] is not None or event["id"] == root["start_event_id"]:
                     continue
-                matches = [f for f in functions if f["module"] == event["module"] and f["start_ts"]<=event["ts"]
+                matches = [f for f in functions_by_module[event['module']] if f["start_ts"]<=event["ts"]
                            and (f["end_ts"] is None or event["ts"]<=f["end_ts"])]
                 if len(matches)==1:
                     db.execute("UPDATE events SET execution_id=?,association='time_within_function' WHERE id=?",
@@ -295,12 +301,15 @@ def reconstruct(db: sqlite3.Connection) -> None:
                     db.execute("UPDATE events SET execution_id=?,association='direct_end' WHERE id=?",(eid,event["id"]))
         outside_functions=db.execute("""SELECT * FROM executions WHERE kind='function' AND pm=?
             AND parent_id IS NULL AND end_ts IS NOT NULL""",(pm,)).fetchall()
+        outside_by_module = defaultdict(list)
+        for function in outside_functions:
+            outside_by_module[function['module']].append(function)
         for event in group:
             current=db.execute("SELECT process_id,execution_id FROM events WHERE id=?",(event["id"],)).fetchone()
             if current[0] is not None or current[1] is not None:
                 continue
-            matches=[f for f in outside_functions if f["module"]==event["module"]
-                     and f["start_ts"]<=event["ts"]<=f["end_ts"]]
+            matches=[f for f in outside_by_module[event['module']]
+                     if f["start_ts"]<=event["ts"]<=f["end_ts"]]
             if len(matches)==1:
                 db.execute("UPDATE events SET execution_id=?,association='time_within_function' WHERE id=?",
                            (matches[0]["id"],event["id"]))
