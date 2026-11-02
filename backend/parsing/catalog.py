@@ -202,6 +202,102 @@ def summarize_day(date: str, files: List[LogFile], process_events: List[ParsedEv
     )
 
 
+# 모듈 등록 전 로그 루트 탐색(-251). 11-02 금준영: 루트만 고르면 최신 기록을 알아서 훑어 후보를 보여 주고,
+# 다른 날짜는 사용자가 고른다(화면에 늘 "다른 날짜에서 찾기")
+DISCOVER_RECENT = 30      # 이름순으로 가장 최근 날짜 폴더 몇 개를 훑는지(기간이 아니라 개수)
+DISCOVER_FILES = 5        # 모듈마다 로그에 적힌 PM 이름을 확인할 파일 수
+DISCOVER_LINES = 50       # 파일마다 읽는 앞줄 수
+DISCOVER_BYTES = 64 * 1024
+
+
+def discover_modules(selected: str, profile: ParsingProfile, target_date: Optional[str] = None,
+                     recent: int = DISCOVER_RECENT) -> dict:
+    """로그 루트(Base Log Path) 하나에서 모듈 후보를 찾는다. 구조는 1차 멘토링 기록의 `Base\\YYYYMMDD\\<모듈 폴더>\\`다.
+
+    모듈은 폴더 이름으로 고른다(파일을 열지 않는다). 날짜를 주지 않으면 가장 최근 날짜 폴더 `recent`개를 훑는다.
+    모듈마다 가장 최근 날짜의 파일 앞부분에서 줄 머리의 module 값을 세어, 폴더 이름과 따로 로그에 적힌 PM 이름과
+    근거(파일·행)를 붙인다. 둘은 다를 수 있다(폴더 PM1, 로그 Module1). 날짜 폴더 바로 아래에 로그 파일이 있으면(멘토 더미)
+    폴더 없는 모듈 하나(`Base\\{날짜}`)로 본다. 날짜 폴더 자체를 고르면 그 부모를 루트로 보고 그 날짜만 본다.
+    결과는 후보다. 등록은 사용자가 확정한다.
+
+    state: found · no_modules(날짜 폴더는 있는데 모듈이 없음) · date_missing(준 날짜의 폴더가 없음) · no_dates(날짜 폴더가 없음)
+    """
+    base = Path(selected)
+    if target_date is None and _is_date(base.name):
+        base, target_date = base.parent, base.name
+    if not stat.S_ISDIR(base.stat().st_mode):
+        raise FileNotFoundError(f"로그 루트 폴더에 접근할 수 없다: {base}")
+    dates = sorted(child.name for child in base.iterdir() if _is_date(child.name) and child.is_dir())
+    result = {"root": str(base), "date_count": len(dates), "oldest_date": dates[0] if dates else None,
+              "newest_date": dates[-1] if dates else None, "scanned_dates": [], "modules": [],
+              "sampled_files": 0, "sampled_lines": 0}
+    if not dates:
+        return {"state": "no_dates", **result}
+    if target_date is not None:
+        scanned = [target_date] if target_date in dates else []
+    else:
+        scanned = dates[-recent:] if recent > 0 else []
+    result["scanned_dates"] = scanned
+    if not scanned:
+        return {"state": "date_missing", **result}
+    seen: Dict[str, List[str]] = {}  # 폴더 이름("": 날짜 폴더 바로 아래 파일) → 그 모듈이 있는 날짜
+    for date in scanned:
+        children = list((base / date).iterdir())
+        for child in children:
+            if child.is_dir():
+                seen.setdefault(child.name, []).append(date)
+        if any(child.is_file() for child in children):  # 모듈 폴더와 파일이 섞여 있어도 파일을 버리지 않는다
+            seen.setdefault("", []).append(date)
+    for folder in sorted(seen):
+        template = str(base / DATE_TOKEN / folder) if folder else str(base / DATE_TOKEN)
+        days = seen[folder]
+        names, files, lines = _sample_pm_names(template, days[-1], profile)
+        result["sampled_files"] += files
+        result["sampled_lines"] += lines
+        result["modules"].append({"folder": folder or None, "path_template": template, "first_date": days[0],
+                                  "last_date": days[-1], "date_count": len(days), "log_names": names})
+    return {"state": "found" if result["modules"] else "no_modules", **result}
+
+
+def _is_date(name: str) -> bool:
+    if not re.fullmatch(r"\d{8}", name):
+        return False
+    try:
+        datetime.strptime(name, "%Y%m%d")
+    except ValueError:
+        return False
+    return True
+
+
+def _sample_pm_names(template: str, date: str, profile: ParsingProfile) -> Tuple[List[dict], int, int]:
+    """그날 파일 앞부분의 줄 머리 module 값별 줄 수와 근거(최대 3개). (후보, 읽은 파일 수, 읽은 줄 수)."""
+    headers = [re.compile(t.header.regex) for t in profile.log_types]
+    headers = [regex for regex in headers if "module" in regex.groupindex]
+    if not headers:  # 줄 머리에 PM 이름이 없는 프로파일이면 폴더 이름만 후보다
+        return [], 0, 0
+    root = root_dir(template)
+    found: Dict[str, dict] = {}
+    files = [f for f in list_files(template, date, profile, "discover") if f.log_type][:DISCOVER_FILES]
+    lines = 0
+    for log_file in files:
+        with (root / log_file.source_file).open("rb") as stream:
+            head = stream.read(DISCOVER_BYTES)
+        rows = head.split(b"\n")
+        if len(head) == DISCOVER_BYTES or rows[-1] == b"":  # 줄바꿈 뒤 빈 꼬리, 크기 제한에 잘린 줄은 뺀다
+            rows = rows[:-1]
+        for line_no, raw in enumerate(rows[:DISCOVER_LINES], 1):
+            lines += 1
+            text = raw.rstrip(b"\r").decode("utf-8", "replace").lstrip("﻿")
+            match = next((m for m in (regex.match(text) for regex in headers) if m and m["module"]), None)
+            if match is None:
+                continue
+            entry = found.setdefault(match["module"], {"pm": match["module"], "line_count": 0, "evidence": []})
+            entry["line_count"] += 1
+            if len(entry["evidence"]) < 3:
+                entry["evidence"].append({"source_file": log_file.source_file, "line_no": line_no})
+    return sorted(found.values(), key=lambda item: (-item["line_count"], item["pm"])), len(files), lines
+
+
 def _classify(profile: ParsingProfile, file_name: str) -> Tuple[Optional[str], Dict[str, str], bool]:
     for log_type in profile.log_types:
         groups = match_file(log_type, file_name)
