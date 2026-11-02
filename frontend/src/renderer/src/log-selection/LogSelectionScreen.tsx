@@ -3,7 +3,7 @@ import type { SettingsSnapshot } from '../analysis-settings/types.ts'
 import { AnalysisFooter } from '../components/AnalysisWizard'
 import { CatalogFiles } from './CatalogFiles'
 import { AnalysisSteps } from '../components/AnalysisSteps'
-import { InfoIcon, RefreshCwIcon, FolderOpenIcon } from 'lucide-react'
+import { CalendarDaysIcon, InfoIcon, RefreshCwIcon, FolderOpenIcon } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
@@ -11,7 +11,7 @@ import { Alert, AlertTitle, AlertDescription } from '../components/ui/alert'
 import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { isDesktop, selectFolder } from '../platform'
-import { formatDate, monthCells } from './calendar.ts'
+import { calendarCoordinate, formatDate, formatDateLong, monthCells } from './calendar.ts'
 import { SelectionModel } from './model.ts'
 import type { LogSelection, LogSelectionAdapter } from './types.ts'
 import './layout.css'
@@ -30,6 +30,8 @@ export function LogSelectionScreen({ adapter, onNext, onCancel, onSettingsSaved 
   const blocked = picking ? '폴더 선택이 끝날 때까지 기다려 주세요.' : model.blockedReason()
   const [year, month] = state.month.split('-')
   const module = state.modules.find(item => item.id === state.moduleId)
+  const cells = monthCells(state.month)
+  const calendarCells = [...cells, ...Array(Math.max(0, 42 - cells.length)).fill(null)]
   async function register() {
     if (picking || state.registering) return
     setPicking(true); setPickerError(''); setNotice('')
@@ -82,8 +84,8 @@ export function LogSelectionScreen({ adapter, onNext, onCancel, onSettingsSaved 
       </RadioGroup>}
       </div><p className="log-module-help caption">모듈은 서로 다른 PC에 있을 수 있어요. 다른 PC 로그는 공유 경로로 지정해요.</p>
     </Card>
-    <Card role="region" className="selection-panel" aria-labelledby="date-title">
-      <div className="log-panel-heading"><h2 id="date-title" className="title-3">날짜</h2>{!real && <span className="caption">로그는 날짜 폴더로 저장돼요 · 목업</span>}</div>
+    <Card role="region" className="selection-panel selection-date-panel" aria-labelledby="date-title">
+      <div className="log-panel-heading"><div><h2 id="date-title" className="title-3">날짜</h2><span className="caption">왼쪽에서 날짜를 고르면 해당 날짜의 로그가 오른쪽에 표시돼요.</span></div>{!real && <Badge variant="outline">목업 데이터</Badge>}</div>
       <div className="selection-date-layout">
         <div className="selection-calendar" aria-busy={state.calendarLoading}>
           <div className="selection-calendar-heading"><div className="log-month-navigation">
@@ -92,36 +94,36 @@ export function LogSelectionScreen({ adapter, onNext, onCancel, onSettingsSaved 
             <Button variant="ghost" size="icon-sm" aria-label="다음 달" disabled={state.registering} onClick={() => void model.changeMonth(1)}>›</Button>
           </div><span className="caption">고른 날짜 <strong>{state.date ? formatDate(state.date) : '없음'}</strong></span></div>
           <div className="selection-calendar-grid" aria-label={`${year}년 ${Number(month)}월 날짜`}>
-            {['일', '월', '화', '수', '목', '금', '토'].map(day => <span className="caption selection-weekday" key={day}>{day}</span>)}
-            {monthCells(state.month).map((date, index) => {
-              if (!date) return <span key={`empty-${index}`} aria-hidden="true" />
+            {['일', '월', '화', '수', '목', '금', '토'].map((day, index) => <span className={`caption selection-weekday${index === 0 ? ' is-sunday' : index === 6 ? ' is-saturday' : ''}`} key={day}>{day}</span>)}
+            {calendarCells.map((date, index) => {
+              if (!date) return <span className="selection-day-placeholder" key={`empty-${index}`} aria-hidden="true" />
               const day = state.days.find(item => item.date === date)
               const hasLogs = Boolean(day?.hasLogs) && !state.calendarLoading
-              return <button key={date} className={`selection-day${hasLogs ? ' has-logs' : ''}`} disabled={!hasLogs} aria-label={`${formatDate(date)}${hasLogs ? (real?' 날짜 폴더 있음':' 로그 있음') : (real?' 날짜 폴더 없음':' 로그 없음')}${day?.analyzed ? ' · 분석한 날짜' : ''}`} aria-pressed={date === state.date} onClick={() => void model.chooseDate(date)}>
-                <span>{Number(date.slice(6))}</span>{day?.analyzed ? <span className="selection-analyzed-mark" aria-hidden="true">분석함</span> : <span className="design-log-dot" aria-hidden="true" hidden={!hasLogs} />}
+              const weekday = new Date(Number(date.slice(0, 4)), Number(date.slice(4, 6)) - 1, Number(date.slice(6))).getDay()
+              return <button key={date} className={`selection-day${hasLogs ? ' has-logs' : ''}${day?.analyzed ? ' is-analyzed' : ''}${weekday === 0 ? ' is-sunday' : weekday === 6 ? ' is-saturday' : ''}`} disabled={!hasLogs} aria-label={`${formatDate(date)}${hasLogs ? (real?' 날짜 폴더 있음':' 로그 있음') : (real?' 날짜 폴더 없음':' 로그 없음')}${day?.analyzed ? ' · 분석한 날짜' : ''}`} aria-pressed={date === state.date} onClick={() => void model.chooseDate(date)}>
+                <span className="selection-day-number">{Number(date.slice(6))}</span>{hasLogs && <span className="selection-day-status" aria-hidden="true">{day?.analyzed ? '분석함' : '로그'}</span>}
               </button>
             })}
           </div>
-          <div className="selection-calendar-legend caption"><span><span className="design-log-dot" aria-hidden="true" /> {real?'날짜 폴더 있음':'로그 있음'}</span><span><span className="log-analyzed-key">분석함</span> 이미 분석한 날</span><span>흐린 날짜 = 로그 폴더 없음</span></div>
+          <div className="selection-calendar-legend caption"><span><i className="calendar-legend-swatch is-log" aria-hidden="true" />{real?'날짜 폴더 있음':'로그 있음'}</span><span><i className="calendar-legend-swatch is-analyzed" aria-hidden="true" />분석함</span><span><i className="calendar-legend-swatch is-empty" aria-hidden="true" />로그 없음</span></div>
         </div>
-        <div className="selection-date-help">
-          {state.dateNotice && <p className="caption" role="status">{state.dateNotice}</p>}
-          <p className="caption">{real?'날짜 폴더의 존재를 조회한 결과예요. 공정 시작·종료 날짜 판정은 실제 본문 파싱과 분석 연결 후 확인해요.':<>날짜 폴더가 없는 날은 고를 수 없어요. 선택한 날짜에 <strong>시작한 공정</strong>을 분석하며 다음 날 종료된 공정도 포함해요.</>}</p>
-          {!state.modules.length && <p className="caption">{real?'저장된 모듈을 불러온 뒤 날짜를 조회해요.':'폴더를 등록하면 예시 날짜 목록이 나타나요.'}</p>}
-          {state.calendarLoading && <p role="status">날짜 목록을 조회하고 있어요…</p>}
-          {state.modules.length > 0 && !state.calendarLoading && !state.calendarError && !state.days.length && <p role="status">{real?'이 달에는 날짜 폴더가 없어요.':'이 달에는 목업 로그가 없어요.'}</p>}
-          {state.calendarError && <div role="alert"><p>{state.calendarError}</p><Button variant="secondary" size="sm" onClick={() => void model.loadMonth()}>날짜 다시 조회</Button></div>}
-        </div>
+        <section className="selection-log-preview" role="region" aria-labelledby="summary-title" aria-busy={state.summaryLoading}>
+          <div className="selection-log-preview-heading"><div><span className="caption">선택 날짜의 조회 결과</span><h3 id="summary-title" className="title-3">찾은 로그</h3></div>{module && <Badge variant="outline">{module.name}</Badge>}</div>
+          <div className="selection-log-preview-body">
+            {state.date ? <div className="selection-picked-date"><CalendarDaysIcon aria-hidden="true" /><div><strong>{formatDateLong(state.date)}</strong><span>달력 위치 {calendarCoordinate(state.date)}</span></div></div> : <div className="selection-log-empty"><CalendarDaysIcon aria-hidden="true" /><strong>로그가 있는 날짜를 선택해 주세요.</strong><span>선택한 날짜의 파일 수와 파일 목록이 여기에 표시돼요.</span></div>}
+            {state.summaryLoading ? <p role="status">로그 요약을 조회하고 있어요…</p> : state.summaryError ? <div role="alert"><p>{state.summaryError}</p><Button variant="secondary" size="sm" onClick={() => void model.loadSummary()}>요약 다시 조회</Button></div> : state.summary ? <><dl className="selection-summary selection-file-count"><div><dt className="caption">파일 수</dt><dd className="label-1">{real?'발견한 파일':'로그 파일'} {state.summary.file_count}개</dd></div></dl><p className="selection-log-path mono-2">{module?.pathTemplate.replaceAll('{날짜}', state.date)}</p></> : <p className="caption">{real?'날짜와 모듈을 선택하면 실제 파일 목록과 전체 개수를 조회해요.':'날짜와 모듈을 선택하면 예시 파일 수를 표시해요.'}</p>}
+            <div className="selection-date-help">
+              {state.dateNotice && <p className="caption" role="status">{state.dateNotice}</p>}
+              <p className="caption">{real?'날짜 폴더의 존재를 조회한 결과예요. 공정 시작·종료 날짜 판정은 실제 본문 파싱과 분석 연결 후 확인해요.':<>선택한 날짜에 <strong>시작한 공정</strong>을 분석하며 다음 날 종료된 공정도 포함해요.</>}</p>
+              {!state.modules.length && <p className="caption">{real?'저장된 모듈을 불러온 뒤 날짜를 조회해요.':'폴더를 등록하면 예시 날짜 목록이 나타나요.'}</p>}
+              {state.calendarLoading && <p role="status">날짜 목록을 조회하고 있어요…</p>}
+              {state.modules.length > 0 && !state.calendarLoading && !state.calendarError && !state.days.length && <p role="status">{real?'이 달에는 날짜 폴더가 없어요.':'이 달에는 목업 로그가 없어요.'}</p>}
+              {state.calendarError && <div role="alert"><p>{state.calendarError}</p><Button variant="secondary" size="sm" onClick={() => void model.loadMonth()}>날짜 다시 조회</Button></div>}
+            </div>
+          </div>
+          {real && state.summary && <CatalogFiles summary={state.summary} onPage={cursor=>void model.loadSummary(cursor)}/>}
+        </section>
       </div>
-    </Card>
-    <Card role="region" className="selection-panel" aria-labelledby="summary-title" aria-busy={state.summaryLoading}>
-      <div className="log-panel-heading"><h2 id="summary-title" className="title-3">찾은 로그</h2><span className="caption">{state.date ? `${formatDate(state.date)} · ${module?.name}` : ''}{!real && ' · 목업'}</span></div>
-      <div className="log-summary-body">
-      {state.summaryLoading ? <p role="status">로그 요약을 조회하고 있어요…</p> : state.summaryError ? <div role="alert"><p>{state.summaryError}</p><Button variant="secondary" size="sm" onClick={() => void model.loadSummary()}>요약 다시 조회</Button></div> : state.summary ? <dl className="selection-summary selection-file-count">
-        <div><dt className="caption">파일 수</dt><dd className="label-1">{real?'발견한 파일':'로그 파일'} {state.summary.file_count}개</dd></div>
-      </dl> : <p className="caption">{real?'날짜와 모듈을 선택하면 실제 파일 목록과 전체 개수를 조회해요.':'날짜와 모듈을 선택하면 예시 파일 수를 표시해요.'}</p>}
-      </div>
-      {real && state.summary && <CatalogFiles summary={state.summary} onPage={cursor=>void model.loadSummary(cursor)}/>}
     </Card>
     <AnalysisFooter className="selection-footer">{onCancel && <Button variant="ghost" onClick={onCancel}>취소</Button>}<p id="next-reason" className="caption" role="status">{blocked || (real?'실제 로그 선택을 확인할 수 있어요. 다음 단계에서 실제 프로파일을 조회·검증해요.':'다음 단계에서 이 로그를 읽는 방법(파싱 프로파일)을 확인해요.')}</p><Button size="lg" disabled={Boolean(blocked)} aria-describedby="next-reason" onClick={next}>{'다음 · 읽는 방법'}</Button></AnalysisFooter>
     {!onNext && handoff && <Card role="region" className="selection-panel selection-handoff" aria-label="다음 단계 전달값"><p role="status"><strong>{real?'실제 파일 메타데이터 선택을 준비했어요':'다음 단계로 보낼 선택을 준비했어요 · 목업'}</strong></p><p className="caption">{real?'② 프로파일 조회·검증은 실제 연동 전이에요. 실제 파일을 목업 파싱 성공으로 처리하지 않아요.':'② 화면은 아직 연결되지 않았어요. 이 화면의 선택 상태는 유지돼요.'}</p>
