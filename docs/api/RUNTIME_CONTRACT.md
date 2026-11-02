@@ -85,7 +85,7 @@ BE 1은 HTTP/세션/취소/중단 복구/원자적 저장·삭제를, BE 2는 �
 
 ## BE 1 이벤트 저장·입력 조회 기반 (-252)
 
-[이벤트 배치 저장·조회](../EVENT_INGEST.md)의 JobContext 포트는 DATA worker 기본 1개로 파일 결과를 하나씩 소비하고 writer 커밋 뒤 다음 결과를 받는다. 배치는 초기 5,000행/직렬화 payload 4MiB이며 취소·중간 실패의 이전 커밋과 실제 읽기 통계를 보존한다. 저장 완료 파일에서 필요한 DB 열을 숫자 행 구간으로 조회하고 snapshot을 yield 전에 닫는다. 공식 -180 DTO/segment 경계는 미확정이며 기본 executor 미설정 동작·공개 API·스키마 v2를 유지한다. 실제 -84 계산 연결/terminal 판정과 -89/-188 목표 PC 하루치 검증은 후속이다.
+[이벤트 배치 저장·조회](../EVENT_INGEST.md)의 JobContext 포트는 DATA worker 기본 1개로 파일 결과를 하나씩 소비하고 writer 커밋 뒤 다음 결과를 받는다. 배치는 초기 5,000행/직렬화 payload 4MiB이며 취소·중간 실패의 이전 커밋과 실제 읽기 통계를 보존한다. 저장 완료 파일에서 필요한 DB 열을 숫자 행 구간으로 조회하고 snapshot을 yield 전에 닫는다. -180의 경량 저장 행 FIELDS/read_segments/analyze는 dev d796c76에 병합됐고 -84 실제 호출/저장 연결은 후속이다. 기본 executor 미설정 동작·공개 API·스키마 v2를 유지한다. 실제 -84 계산 연결/terminal 판정과 -188 BE 2 규모 측정·-89 목표 PC 하루치 검증은 후속이다.
 
 ## BE 1 파일 실행 단계 (-255)
 

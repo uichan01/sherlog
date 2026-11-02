@@ -1,6 +1,6 @@
 # SHERLOG API 개발 참고
 
-> 2026-11-02 · 계약 v0.1.0 · dev 3de8eb1 대조 · 42개 동작 중 구현 40개·계획 2개
+> 2026-11-02 · 계약 v0.1.0 · dev d796c76 대조 · 42개 동작 중 구현 40개·계획 2개
 
 이 디렉터리는 전체 설계 계약과 구현 상태를 함께 관리한다. **실제 method/path/operationId는 app factory 라우트와 대조하며, 각 동작의 x-implementation을 기준으로 한다.** 실행 서버의 /api/openapi.json에는 실제 구현된 40개만 들어간다. 전체 계약은 Swagger 추출본이 아니며 미구현 비교 2개도 포함한다. 구현·MR·병합·외부 검증 상태는 [BE 작업표](../BE_IMPLEMENTATION_STATUS.md), 기동 명령은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다.
 
@@ -23,7 +23,7 @@
 
 고정 operationId Electron bridge와 생성 타입은 implemented 40개를 연결한다. 폴더 선택은 window.sherlog.selectFolder()를 사용하고 renderer에서 DATA 함수를 직접 호출하지 않는다. 실제 FE 화면별 연결/검증은 해당 FE 문서와 구분하며 목업 어댑터는 mock임을 표시한다.
 
-**API 구현은 실제 전체 분석이나 AI 호출 성공을 뜻하지 않는다.** 기본 JobService.executor=None이면 queued/awaiting_executor로 대기한다. -180(진행 중)의 경량 입력/배치 진입 함수와 -84 실제 계산·관계 저장·완료 판정은 후속이다. provider=None인 AI 요청은 기존 503이며 -193/-200 및 AI 구현/실호출 검증이 남는다. 정상 기준 선택 분석은 -182, 비교 bridge는 -196, 목표 PC 성능은 -89와 함께 확인한다.
+**API 구현은 실제 전체 분석이나 AI 호출 성공을 뜻하지 않는다.** 기본 JobService.executor=None이면 queued/awaiting_executor로 대기한다. -180 경량 저장 행/segment 진입 함수는 dev d796c76 병합·Jira 완료다. 현재 analyze는 모든 segment를 받은 뒤 계산하며, -84의 실제 호출·관계 저장·완료 판정은 후속이다. provider=None인 AI 요청은 기존 503이며 -193/-200 및 AI 구현/실호출 검증이 남는다. 정상 기준 선택 분석은 -182, 비교 bridge는 -196, 목표 PC 성능은 -89와 함께 확인한다.
 
 ## 화면별 호출 입구
 

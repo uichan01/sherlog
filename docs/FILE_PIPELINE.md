@@ -16,7 +16,7 @@ async with ctx.file_pipeline(limits=BatchLimits(5000, 4 * 1024 * 1024)) as files
     await files.seal_catalog(start=observed_start, end=observed_end)
 ```
 
-이 예시는 BE 2 입출력 규약이나 완성된 기본 실행기가 아니다. `process_index`는 `process_files()`에서 파일 멤버십을 확정하므로 `read_window`·추가 seal을 호출하지 않는다. 이 단계는 parsing 상태를 유지한다. BE 2 계산·관계 저장·analyzing 전환·필수 결과 검증·명시적 complete는 후속 -180/-84다. 기본 `executor=None`는 queued/awaiting_executor로 대기한다. 파일 단계만 실행한 executor가 반환하면 기존 생명주기 규칙대로 EXECUTOR_INCOMPLETE이며 성공 처리하지 않는다.
+이 예시는 BE 2 입출력 규약이나 완성된 기본 실행기가 아니다. `process_index`는 `process_files()`에서 파일 멤버십을 확정하므로 `read_window`·추가 seal을 호출하지 않는다. 이 단계는 parsing 상태를 유지한다. -180의 FIELDS/read_segments/analyze 진입 함수는 dev d796c76에 병합됐다. 실제 BE 2 호출·관계 저장·analyzing 전환·필수 결과 검증·명시적 complete는 후속 -84다. 기본 `executor=None`는 queued/awaiting_executor로 대기한다. 파일 단계만 실행한 executor가 반환하면 기존 생명주기 규칙대로 EXECUTOR_INCOMPLETE이며 성공 처리하지 않는다.
 
 ## 선택·저장 규칙
 

@@ -62,7 +62,7 @@ LLM 기반 핵심 오류·특이사항 선별
 | AI | LLM Structured Output, JSON Schema |
 | Packaging | Electron Builder + Windows embeddable Python 3.14.10 |
 
-> 2026-11-02 기준 DATA/BE 2 계산 모듈과 BE 1 저장·API 기반은 dev에 반영됐습니다. BE 2 진입 함수(-180)와 실제 전체 분석(-84), AI 실호출·목표 PC 검증을 이어가는 단계입니다.
+> 2026-11-02 기준 DATA/BE 2 계산 모듈과 BE 1 저장·API 기반은 dev에 반영됐습니다. BE 2 진입 함수(-180)도 dev에 병합됐고 실제 전체 분석(-84), AI 실호출·목표 PC 검증을 이어가는 단계입니다.
 
 로컬 백엔드의 40개 HTTP 동작·SQLite Repository와 고정 Electron bridge를 구현했습니다. 설치·실행·검증은 [백엔드 실행 안내](docs/BACKEND_SETUP.md), 실제 분석·AI·제품 검증의 남은 범위는 [BE 작업표](docs/BE_IMPLEMENTATION_STATUS.md)를 따릅니다.
 
@@ -113,13 +113,13 @@ SHERLOG을 만드는 **Holmes**입니다.
 
 ## 🗺 개발 로드맵
 
-> 2026-11-02 · dev 3de8eb1 대조. 상세 담당·병합·외부 검증은 [BE 작업표](docs/BE_IMPLEMENTATION_STATUS.md)를 따른다.
+> 2026-11-02 · dev d796c76 대조. 상세 담당·병합·외부 검증은 [BE 작업표](docs/BE_IMPLEMENTATION_STATUS.md)를 따른다.
 
 - [x] 공통 `ParsedEvent` 계약·더미 로그용 수동 파싱 프로파일
 - [x] Run–End·계층·정상 기준·오류 후보 계산 모듈 (실제 통합 실행은 후속)
 - [x] FastAPI·SQLite 저장/조회 기반과 40개 HTTP 동작
 - [x] BE 1 파일 선택·중복 파싱 방지·DATA 순차 저장·취소 (-255 병합)
-- [ ] BE 2 진입 함수(-180)와 실제 전체 분석·관계 저장·완료 판정(-84) 연결
+- [ ] 병합된 BE 2 진입 함수(-180)를 실제 전체 분석·관계 저장·완료 판정(-84)에 연결
 - [ ] React·Electron 화면의 남은 실제 분석/비교 연결과 제품 검증
 - [ ] 실제 AI provider 연결·명시 요청 기반 실호출/품질 검증
 - [ ] 실제 샘플·목표 Windows PC의 전체 분석/메모리/조회/취소 검증
