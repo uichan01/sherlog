@@ -117,7 +117,7 @@ Content-Type: application/json
     "roles": {
       "first_observed_signal_id": 192,
       "abort_observation_event_ids": [194, 28],
-      "last_observed_event_id": 28,
+      "last_observed_event_id": null,
       "parallel_context_event_ids": [],
       "cause_status": "direct_log_evidence"
     },
@@ -133,7 +133,7 @@ Content-Type: application/json
 }
 ```
 
-`first_observed_signal_id`는 사건 관련성이 확인된 가장 이른 이상 관측, `primary_event_id`는 엔지니어가 먼저 열 핵심 원문, `last_observed_event_id`는 관측된 마지막 지점이다. End가 없는 사건에서 첫 이상 원문이 없으면 `first_observed_signal_id=null`이 정상적인 표현일 수 있다. `cause_candidates`는 배열이며 근거 강도는 로그 **근거의 강도**이지 물리적 원인 확률이 아니다. `VALID_CITATIONS`는 원문 ID 검증을 통과했다는 뜻이지 원인 정답 인증이 아니다.
+`first_observed_signal_id`는 사건 관련성이 확인된 가장 이른 이상 관측, `primary_event_id`는 엔지니어가 먼저 열 핵심 원문이다. `last_observed_event_id`는 `OPEN_AT_CAPTURE_END` 또는 `END_NOT_RECORDED` 사건에서 미종료 실행·미종료 자식의 마지막 관측 원문만 가리킨다. ABORT End처럼 종료가 확인된 사건을 포함한 나머지 사건에서는 `null`이다. 실제 제공 원문에서 위치를 확인할 수 없으면 추정 ID를 채우지 않는다. 이를 어긴 응답은 자동으로 값을 지워 성공 처리하지 않고 `INVALID_ROLE_OUTPUT`으로 보존한다. End가 없는 사건에서 첫 이상 원문이 없으면 `first_observed_signal_id=null`이 정상적인 표현일 수 있다. `cause_candidates`는 배열이며 근거 강도는 로그 **근거의 강도**이지 물리적 원인 확률이 아니다. `VALID_CITATIONS`는 원문 ID 검증을 통과했다는 뜻이지 원인 정답 인증이 아니다.
 
 ## 검증 범위와 남은 연동
 

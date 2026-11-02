@@ -69,6 +69,16 @@ is not the first signal of this incident without an execution/request link,
 an explicit cross-module log link, or direct-error evidence citing that row.
 For an open execution with no abnormal event, keep first_observed_signal_id
 null and report the last observed unfinished child in last_observed_event_id.
+last_observed_event_id is applicable ONLY when incident.kind is
+OPEN_AT_CAPTURE_END or END_NOT_RECORDED. For every other incident kind,
+including an execution with a recorded ABORTED End, return
+last_observed_event_id: null. Do not use this field for the latest event in
+the Process, the source file, another execution, or the overall capture.
+For an applicable open incident, choose only a raw event actually supplied
+for that unfinished execution or its unfinished child. If that raw event
+has not been supplied, retrieve it or return null. An ID in an execution
+summary alone is not permission to cite the unseen event. Never extrapolate
+an event ID from a numeric sequence.
 """
 
 
@@ -118,6 +128,9 @@ def analyze_v2(tools: InvestigationToolsV2, *, base_url: str | None, model: str 
                 role_ids.extend(value)
         if roles.get("cause_status") not in ("direct_log_evidence", "plausible", "unknown"):
             issues.append("cause_status_invalid")
+        if (roles.get("last_observed_event_id") is not None
+                and tools.incident.get("kind") not in ("OPEN_AT_CAPTURE_END", "END_NOT_RECORDED")):
+            issues.append("last_observed_event_id_not_applicable_to_incident")
     invalid_role_ids = sorted({x for x in role_ids if x not in visible})
     if invalid_role_ids:
         issues.append("role_event_id_not_in_final_input")
