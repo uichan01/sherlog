@@ -18,7 +18,7 @@
 .profile-results th { text-align: left; }
 .profile-results td:nth-child(2) { overflow-wrap: anywhere; max-width: 340px; }
 .profile-results tbody tr { position: relative; }
-.profile-results tbody tr::after { content: ''; position: absolute; left: 0; bottom: 0; width: 1024px; height: 1px; background: var(--line); mask: url('../assets/parsing-profile/b9cc8.svg') 0 0 / 1024px 1px no-repeat; pointer-events: none; }
+.profile-results tbody tr::after { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 1px; background: var(--line); mask: url('../assets/parsing-profile/b9cc8.svg') 0 0 / 1024px 1px repeat-x; pointer-events: none; }
 .profile-folder-row { display: flex; gap: var(--space-3); }
 .profile-folder-row .sl-input { flex: 1; min-width: 0; }
 .profile-folder-row input { font-family: var(--font-mono); font-size: 12px; }

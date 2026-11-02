@@ -53,8 +53,10 @@ export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDi
   useEffect(() => {
     if (open) {
       panel.current?.querySelector('.wizard-body')?.scrollTo(0, 0)
-      const heading = wasOpen.current ? panel.current?.querySelector<HTMLElement>('.wizard-body [data-analysis-page]:not([hidden]) h1') : title.current
-      heading?.focus()
+      const focusTarget = wasOpen.current
+        ? panel.current?.querySelector<HTMLElement>('.wizard-steps [aria-current="step"]')
+        : title.current
+      focusTarget?.focus()
     }
     wasOpen.current = open
   }, [open, pageKey])

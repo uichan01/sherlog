@@ -27,7 +27,7 @@
 .creation-range-table th:nth-child(6) { width: 21%; }
 .creation-range-table td:nth-child(3), .creation-range-table td:nth-child(4), .creation-range-table td:last-child { min-width: 0; }
 .creation-panel .creation-range-table td, .creation-panel .creation-range-table tbody th { padding: var(--space-2); vertical-align: middle; }
-.creation-range-table select { font-size: 11px; min-height: 28px; margin-top: var(--space-1); padding: var(--space-1); }
+.creation-range-table [data-slot='select-trigger'] { font-size: 11px; min-height: 28px; margin-top: var(--space-1); padding: var(--space-1) 30px var(--space-1) var(--space-1); }
 .creation-range-table .creation-number { min-height: 28px; padding: var(--space-1); margin-top: 0; }
 .creation-range-table .creation-manual { gap: var(--space-1); }
 .creation-main .creation-footer { margin-top: var(--space-2); }

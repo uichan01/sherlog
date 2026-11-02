@@ -1,3 +1,4 @@
+const { selectOption } = require('./select-helper.cjs')
 const {startMockRenderer}=require('./mock-desktop.cjs')
 const { chromium, _electron: electron, expect } = require('@playwright/test')
 const { spawn } = require('node:child_process')
@@ -107,7 +108,7 @@ async function flow(page,label,register){
  const statusFilters=page.getByRole('group',{name:'이력 상태',exact:true})
  await statusFilters.getByRole('button',{name:'완료',exact:true}).click();await expect(history.locator('tbody tr')).toHaveCount(1)
  await statusFilters.getByRole('button',{name:'전체',exact:true}).click();await expect(history.locator('tbody tr')).toHaveCount(2)
- await page.getByLabel('이력 모듈',{exact:true}).selectOption('module2');await expect(history.locator('tbody tr')).toHaveCount(1)
+ await selectOption(page.getByLabel('이력 모듈',{exact:true}), 'module2');await expect(history.locator('tbody tr')).toHaveCount(1)
  await page.getByRole('button',{name:'조건 초기화',exact:true}).click()
  await page.getByRole('button',{name:'2026/10/14 로그 있음 · 분석함',exact:true}).click();await expect(history.locator('tbody tr')).toHaveCount(1)
  await expect(page.locator('.home-history-title .caption')).toHaveText('1건 · 로그 날짜 10/14')
@@ -120,7 +121,7 @@ async function flow(page,label,register){
  // Reopen an older terminal entry after replacing the live progress component.
  await page.getByRole('button',{name:'2026/10/14 Module1 열기',exact:true}).click()
  await expect(page.locator('.progress-main').getByRole('progressbar')).toHaveAttribute('aria-valuenow','100')
-  await page.getByLabel('다음 실행 시나리오 · 화면 테스트 전용',{exact:true}).selectOption('failure')
+  await selectOption(page.getByLabel('다음 실행 시나리오 · 화면 테스트 전용',{exact:true}), 'failure')
   await page.getByRole('button',{name:'목업 다시 실행',exact:true}).click()
   await expect(page.locator('.progress-main').getByRole('alert')).toContainText('분석 실패 · 목업',{timeout:10000})
  await page.getByRole('button',{name:'홈에서 기다리기',exact:true}).click()
@@ -130,7 +131,7 @@ async function flow(page,label,register){
  await page.evaluate(()=>scrollTo(0,0))
   await history.locator('.home-table-wrap').evaluate(node=>node.scrollLeft=0)
   const assets=await page.evaluate(()=>[
-   ['.design-theme',null,36,36],['.home-history-dot',null,4,4],['.home-filter-calendar',null,14,14],['.home-filter-chevron',null,12,10],['.home-prev-icon',null,16,16],['.home-next-icon',null,16,16]
+   ['.design-theme',null,36,36],['.home-history-dot',null,4,4],['.home-filter-calendar',null,14,14],['.home-prev-icon',null,16,16],['.home-next-icon',null,16,16]
   ].map(([selector,pseudo,width,height])=>{const el=document.querySelector(selector),css=getComputedStyle(el,pseudo);return {selector,width:parseFloat(css.width),height:parseFloat(css.height),expected:[width,height],mask:css.maskImage}}))
   for(const a of assets){expect([a.width,a.height]).toEqual(a.expected);expect(a.mask.startsWith('url(')).toBe(true)}
   const headerWidths=await page.evaluate(()=>({header:document.querySelector('.selection-appbar').getBoundingClientRect().width,line:document.querySelector('.design-header-line').getBoundingClientRect().width}))
