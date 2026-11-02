@@ -4,12 +4,14 @@
                                                                                 폴더 이름은 PMN, 로그 줄 머리 이름은 ModuleN으로 일부러 다르다
 <output>/ModuleN_alarm/YYYYMMDD.log                                                SCAMS 알람(기본: PM마다, 줄의 PM 이름은 PMN)
 <output>/alarm/YYYYMMDD.log                                                        alarm_layout="equipment"면 설비 하나에 하나
-<output>/truth/labels.jsonl · metadata.json · incidents.json(시나리오를 넣었을 때)   줄별 정답·생성 조건·사건 정답
+<output>/truth/labels.jsonl · processes.jsonl · metadata.json · incidents.json(시나리오를 넣었을 때)
+                                                                                줄별 정답·공정 정답·생성 조건·사건 정답
 
 줄 모양과 줄별 정답은 generate_dataset.RunBuilder를 그대로 쓴다. 여기서는 PM마다 날짜를 이어 가는 시간축을 짜고,
 Step에 레시피별 길이(PROC 1~5분, POST 30초~2분)를 준다. 모든 파일은 CRLF·UTF-8이고, 기록이 없는 시간에는 파일이 없다.
-시나리오는 기존 S0~S5·RS0~RS2의 대상 공정을 PM 하나에 하나씩 넣는다(-207). 웨이퍼 배정(-171), 4차 멘토링 시나리오(-172),
-노이즈(-173)는 뒤 작업이다. --day는 실제 규모 하루(-175)로, 파싱 속도·저장 측정에 쓴다(정답은 truth/processes.jsonl 공정 단위만).
+웨이퍼는 4차 멘토링 규칙대로 FOUP·로드 포트·PM 병렬로 배정하고, PM1은 날이 바뀌기 전 PROC로 자정을 넘긴다(-171).
+시나리오는 기존 S0~S5·RS0~RS2의 대상 공정을 PM 하나에 하나씩 넣는다(-207). 4차 멘토링 시나리오(-172), 노이즈(-173)는
+뒤 작업이다. --day는 실제 규모 하루(-175)로, 파싱 속도·저장 측정에 쓴다(정답은 truth/processes.jsonl 공정 단위만).
 
 python log_generator/generate_site.py --output datasets/site-small
 python log_generator/generate_site.py --demo --output datasets/demo   # 멘토 시연용(-207): 설비 1 · PM 3 · 1일 · 오류 3건 + README
@@ -18,6 +20,7 @@ python log_generator/generate_site.py --day --output datasets/site-day   # PM 3 
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import random
 import re
@@ -29,7 +32,7 @@ from generate_dataset import (LEVELS, POST_RECIPES, PROCESS_SUBMODULES, PROJECT_
                               SCAMS_EVENTS, SCENARIO_ALARM, SCENARIOS, RunBuilder, legacy)
 
 GENERATOR = "log_generator/generate_site.py"
-RULES_VERSION = 1
+RULES_VERSION = 2
 START = datetime(2026, 10, 6)
 SUBMODULES = legacy.SUBMODULES[legacy.PROC_MODULE]
 FUNCTIONS = legacy.FUNCTIONS[legacy.PROC_MODULE]
@@ -37,14 +40,18 @@ FUNCTIONS = legacy.FUNCTIONS[legacy.PROC_MODULE]
 GAP_MINUTES = (15, 45)        # 공정(PROC+POST) 사이 웨이퍼 교체·대기
 LAST_START = timedelta(hours=1, minutes=30)  # 사이트 끝 전 이만큼 남았을 때까지만 공정을 시작한다(가장 긴 공정 약 70분)
 BACKGROUND_PER_HOUR = 10      # 공정과 무관한 Submodule 함수 실행
-RECIPE_FILE = re.compile(r"/([^/]+)\.rcp")
+FOUP_SIZE, LOAD_PORTS = 25, "ABC"  # FOUP 하나에 웨이퍼 25장(슬롯 0~24), 로드 포트 A·B·C(4차 멘토링)
+PROCESS_RUN = re.compile(r"/([^/]+)\.rcp(?: (\S+) (\S+) (\d+))? mode\.$")  # 레시피, PROC만 웨이퍼·LOT·슬롯
 ASSUMPTIONS = [
     "알람 위치는 확정 전이다(5차 멘토링 질문). 기본은 PM마다 알람 루트, alarm_layout=\"equipment\"면 설비 하나에 알람 파일 하나다. "
-    "알람 줄의 PM 이름(PMN)은 모듈 폴더 이름(ModuleN)과 달라 별칭으로 잇는다",
+    "알람 줄의 PM 이름(PMN)은 로그 줄 머리 이름(ModuleN)과 달라 별칭으로 잇는다",
     "Step 길이는 레시피·Step마다 고정: PROC 60~300초, POST 30~120초(10-21 멘토: Step 5분 이하, 레시피 60분 이하)",
     f"공정 사이 대기 {GAP_MINUTES[0]}~{GAP_MINUTES[1]}분, 공정과 무관한 함수 실행 PM마다 시간당 {BACKGROUND_PER_HOUR}회",
     "같은 Submodule의 같은 함수는 겹쳐 돌지 않는다(겹침은 노이즈로 따로 넣는다, -173)",
-    "레시피는 공정마다 무작위, PROC 줄의 웨이퍼 값은 LOT.A01·슬롯 0 고정(웨이퍼 배정은 -171)",
+    "레시피는 공정마다 무작위다. FOUP(LOT)마다 웨이퍼 25장, 로드 포트는 A·B·C를 차례로 쓴다. 웨이퍼 k는 PM ((k-1) mod PM 수)+1이 "
+    "맡아 PM n 로그의 웨이퍼 값은 늘 LOT.Xnn(n)이고 슬롯은 k-1이다. PM마다 제 몫을 차례로 돌고 FOUP 경계에서 서로 기다리지 않는다",
+    "PROC 안의 함수 Run 뒤에 그 공정 동안 바뀌지 않는 `wafer id : Wafer<k>` 줄이 있다(멘토 더미는 줄마다 무작위)",
+    "PM1은 날이 바뀌기 전 마지막 PROC를 23시 50분대에 시작해 자정 뒤에 끝내고, POST는 다음 날 시작한다",
 ]
 # 멘토 시연(-207): PM마다 오류 시나리오 하나, 첫날 그 시각 이후 첫 공정에 넣는다
 DEMO_SCENARIOS = {1: ("S1", "10:00"), 2: ("RS0", "13:00"), 3: ("RS1", "15:00")}
@@ -67,15 +74,32 @@ def step_seconds(recipe: str, step_no: int) -> int:
 class PmBuilder(RunBuilder):
     """PM 한 대의 사이트 기간 전체. 정상 공정·공정 밖 함수와, 주면 시나리오 공정 하나."""
 
-    def __init__(self, pm: str, seed: int, variation: float, scenario: str | None = None):
+    def __init__(self, pm: str, seed: int, variation: float, scenario: str | None = None, chamber: int = 1, chambers: int = 1):
         super().__init__(scenario, 1, seed, variation, 0.0, pm=pm)
+        self.chamber = chamber
+        self.wafers = self.foup_wafers(chambers)
+
+    def foup_wafers(self, chambers: int):
+        """이 PM이 차례로 맡는 (LOT, 웨이퍼, 슬롯). 웨이퍼 k는 PM ((k-1) mod PM 수)+1로 가서 웨이퍼 값의 접미사는 늘 이 PM 번호다."""
+        for i in itertools.count():
+            lot = f"DUMMYLOT{i + 1:03d}"
+            for k in range(self.chamber, FOUP_SIZE + 1, chambers):
+                yield lot, f"{lot}.{LOAD_PORTS[i % len(LOAD_PORTS)]}{self.chamber:02d}", k - 1
 
     def step_hold(self, recipe: str, step_no: int) -> timedelta:
         return timedelta(seconds=step_seconds(recipe, step_no))
 
+    def next_wafer(self) -> tuple[str, str, int]:
+        lot, wafer, slot = next(self.wafers)
+        self.wafer_id = f"Wafer{slot + 1:02d}"
+        return lot, wafer, slot
+
     def build_site(self, days: int, inject_at: datetime | None = None, background_per_hour: int = BACKGROUND_PER_HOUR):
         end = START + timedelta(days=days)
         t = START + timedelta(minutes=self.rng.randint(0, 30), milliseconds=self.rng.randrange(1000))
+        # PM1은 날이 바뀌기 전 마지막 PROC를 23:50~23:59에 시작한다(자정 넘김). 그 전 공정이 끝나면 그때까지 쉰다
+        anchors = [START + timedelta(days=d, minutes=-10, seconds=self.rng.randrange(600))
+                   for d in range(1, days)] if self.chamber == 1 else []
         injected = self.scenario is None
         while t + LAST_START < end:
             primary = not injected and t >= inject_at
@@ -86,10 +110,12 @@ class PmBuilder(RunBuilder):
                 self.recipe = self.rng.choice(legacy.RECIPE_NAMES)
             self.steps = RECIPE_STEPS[self.recipe]
             self.post_recipe = POST_RECIPES[legacy.RECIPE_NAMES.index(self.recipe) % len(POST_RECIPES)]
-            t = self.build_process(t, primary=primary)
-            t += timedelta(minutes=self.rng.randint(*GAP_MINUTES), milliseconds=self.rng.randrange(1000))
+            done = self.build_process(t, primary=primary)
+            t = done + timedelta(minutes=self.rng.randint(*GAP_MINUTES), milliseconds=self.rng.randrange(1000))
+            t = next((a for a in anchors if done < a <= t + LAST_START), t)  # 다음 공정이 기준 시각을 넘을 수 있으면 기준 시각에 시작
         if not injected:
             raise ValueError(f"{self.pm}: {inject_at} 뒤에 시나리오 공정을 넣을 자리가 없다")
+        self.wafer_id = None  # 공정 밖 함수에는 wafer id 줄이 없다
         busy = self.function_spans()
         for hour in range(days * 24):
             placed = 0
@@ -167,6 +193,33 @@ class PmBuilder(RunBuilder):
         }
 
 
+def process_rows(builder: PmBuilder, folder: str, refs: dict[str, str]) -> list[dict]:
+    """공정 정답(truth/processes.jsonl) 한 줄씩. refs: 공정 시작 이벤트 ID → 공정 파일의 `상대경로:행`.
+    PROC·POST는 따로 한 줄이다(D03, 묶지 않음). End가 없는 공정(로그가 끊김)도 끝 시각·상태를 비워 남긴다."""
+    rows, open_runs = [], {}
+
+    def row(run, end=None):
+        recipe, wafer, lot, slot = PROCESS_RUN.search(run.message).groups()
+        return {"pm": builder.pm, "folder": folder,
+                "process_type": "PROC" if run.submodule == legacy.PROC_SUBMODULE else "POST", "recipe": recipe,
+                "lot": lot, "wafer": wafer, "slot": None if slot is None else int(slot), "date": f"{run.dt:%Y%m%d}",
+                "start_ts": run.dt.isoformat(timespec="milliseconds"),
+                "end_ts": end.dt.isoformat(timespec="milliseconds") if end else None,
+                "status": end.label["status"] if end else None,
+                "scenario": builder.scenario if run.id == builder.target_process_start_event_id else None,
+                "evidence": refs[run.id]}
+
+    for e in builder.events:  # 한 PM에서는 한 번에 한 공정만 돌아 Run 다음 End가 그 공정의 끝이다
+        if e.label["event_type"] == "process_run":
+            if e.submodule in open_runs:  # End 없이 다음 공정이 시작됐다(로그가 끊긴 공정)
+                rows.append(row(open_runs[e.submodule]))
+            open_runs[e.submodule] = e
+        elif e.label["event_type"] == "process_end":
+            rows.append(row(open_runs.pop(e.submodule), e))
+    rows += [row(run) for run in open_runs.values()]
+    return sorted(rows, key=lambda r: r["start_ts"])
+
+
 def write_lines(path: Path, lines: list[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\r\n")
@@ -199,16 +252,16 @@ def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, 
         pm, alarm_pm = f"Module{n}", f"PM{n}"
         scenario, at = scenarios.get(n, (None, None))
         inject_at = datetime.combine(START.date(), datetime.strptime(at, "%H:%M").time()) if at else None
-        builders.append((PmBuilder(pm, random.Random(f"{seed}:{pm}").getrandbits(64), variation, scenario)
+        builders.append((PmBuilder(pm, random.Random(f"{seed}:{pm}").getrandbits(64), variation, scenario, n, pms)
                          .build_site(days, inject_at), alarm_pm))
     prepare(output)
-    labels, summary, alarm_rows = [], [], []
+    labels, summary, alarm_rows, processes = [], [], [], []
     places: dict[str, dict[str, list[str]]] = {}
     for n, (builder, alarm_pm) in enumerate(builders, 1):
         pm, scenario = builder.pm, builder.scenario
         folder = alarm_pm  # 모듈 폴더 이름(PMn)은 로그 줄 머리 이름(Modulen)과 다를 수 있다고 보고 일부러 다르게 둔다
         by_id = {e.id: e for e in builder.events}
-        places[pm] = {}
+        places[pm], refs = {}, {}
         for name, lines in sorted(builder.log_lines().items()):
             day, file_name = name.split("/")
             rel = f"{day}/{folder}/{file_name}"  # Base\YYYYMMDD\모듈 폴더\ (1차 멘토링 기록의 구조). source_file은 Base 기준
@@ -217,6 +270,9 @@ def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, 
             labels += [builder.label(by_id[eid], rel, no, log_type) for no, (eid, _) in enumerate(lines, 1)]
             for no, (eid, _) in enumerate(lines, 1):
                 places[pm].setdefault(eid, []).append(f"{rel}:{no}")
+                if file_name.startswith(PROCESS_SUBMODULES):  # 공정 정답의 근거는 sequence가 아니라 공정 파일의 줄
+                    refs[eid] = f"{rel}:{no}"
+        processes += process_rows(builder, folder, refs)
         equipment, alarm_root = ("EQ1", "alarm") if alarm_layout == "equipment" else (f"EQ{n}", f"Module{n}_alarm")
         alarm_rows += [(alarm_root, dt, body, eid, pm) for dt, body, eid in builder.alarm_rows(days, alarm_pm)]
         runs = [e for e in builder.events if e.label["event_type"] == "process_run"]
@@ -251,6 +307,8 @@ def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, 
     (output / "truth").mkdir()
     (output / "truth" / "labels.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in labels),
                                                    encoding="utf-8")
+    (output / "truth" / "processes.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in processes),
+                                                      encoding="utf-8")
     if scenarios:
         write_json(output / "truth" / "incidents.json",
                    [b.incident(places[b.pm], alarm_places[b.pm], alarm_pm) for b, alarm_pm in builders if b.scenario])
@@ -273,7 +331,7 @@ def generate_site_day(output: Path, *, pms: int = 3, seed: int = 42, variation: 
     names = [f"Submodule{i}" for i in range(1, submodules + 1)]
     functions = {name: FUNCTIONS[SUBMODULES[i % len(SUBMODULES)]] for i, name in enumerate(names)}  # 15개 함수 목록을 돌려 쓴다
     day_end = START + timedelta(days=1)
-    builders = [PmBuilder(f"Module{n}", random.Random(f"{seed}:Module{n}").getrandbits(64), variation)
+    builders = [PmBuilder(f"Module{n}", random.Random(f"{seed}:Module{n}").getrandbits(64), variation, None, n, pms)
                 .build_site(1, background_per_hour=0) for n in range(1, pms + 1)]
     for builder in builders:  # 쓰기 전에 막는다: 자정을 넘긴 공정 줄은 쓸 시간 파일이 없고, 작은 size_mb는 채울 몫이 없다
         if builder.events[-1].dt >= day_end:
@@ -290,8 +348,7 @@ def generate_site_day(output: Path, *, pms: int = 3, seed: int = 42, variation: 
         for e in builder.events:
             by_hour.setdefault(e.dt.hour, []).append(e)
         target = (size_mb * 2**20 - text_bytes(builder, builder.events)) / 24 / submodules  # Submodule 하나·한 시간
-        starts = {e.id for e in builder.events if e.label["event_type"] == "process_run"}
-        evidence, totals = {}, {"files": 0, "lines": 0, "bytes": 0}
+        refs, totals = {}, {"files": 0, "lines": 0, "bytes": 0}
         pending, spans = [], {}
         for hour in range(24):
             h0 = START + timedelta(hours=hour)
@@ -321,22 +378,11 @@ def generate_site_day(output: Path, *, pms: int = 3, seed: int = 42, variation: 
                 rel = f"{day}/{folder}/{file_name}"
                 write_lines(output / rel, [line for _, line in lines])
                 if file_name.startswith(PROCESS_SUBMODULES):  # 공정 파일에는 공정 줄만 있어 채운 실행과 ID가 섞이지 않는다
-                    evidence.update({eid: f"{rel}:{no}" for no, (eid, _) in enumerate(lines, 1) if eid in starts})
+                    refs.update({eid: f"{rel}:{no}" for no, (eid, _) in enumerate(lines, 1)})
                 totals["files"] += 1
                 totals["lines"] += len(lines)
                 totals["bytes"] += (output / rel).stat().st_size
-        open_runs = {}
-        for e in builder.events:  # 한 PM에서는 한 번에 한 공정만 돌아 Run 다음 End가 그 공정의 끝이다
-            if e.label["event_type"] == "process_run":
-                open_runs[e.submodule] = e
-            elif e.label["event_type"] == "process_end":
-                run = open_runs.pop(e.submodule)
-                processes.append({"pm": pm, "folder": folder,
-                                  "process_type": "PROC" if run.submodule == legacy.PROC_SUBMODULE else "POST",
-                                  "recipe": RECIPE_FILE.search(run.message).group(1),
-                                  "start_ts": run.dt.isoformat(timespec="milliseconds"),
-                                  "end_ts": e.dt.isoformat(timespec="milliseconds"), "status": e.label["status"],
-                                  "evidence": evidence[run.id]})
+        processes += process_rows(builder, folder, refs)
         summary.append({"pm": pm, "folder": folder, "equipment_id": f"EQ{n}", "path_template": "{날짜}/" + folder,
                         "proc_runs": sum(p["process_type"] == "PROC" for p in processes if p["pm"] == pm),
                         "post_runs": sum(p["process_type"] == "POST" for p in processes if p["pm"] == pm), **totals})

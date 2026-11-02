@@ -184,8 +184,8 @@ python log_generator/generate_site.py --output datasets/site-small   # PM 3대 �
 
 - **모듈 설정:** PM마다 모듈 하나. 1차 멘토링 기록의 구조(`Base Log Path\YYYYMMDD\Module1\`)처럼 날짜 폴더 아래 모듈 폴더가 있다. **모듈 폴더 이름(`PM1`)과 로그 줄 머리의 PM 이름(`Module1`)은 일부러 다르게 만들었다.** 실제 설비도 다를 수 있다고 보고(11-02 금준영) 등록은 `pm`=`Module1`(로그에 적힌 그대로), 경로 틀 `<output>/{날짜}/PM1`, 화면에 보이는 이름은 폴더 이름 `PM1`이다. 모듈의 `aliases`에 알람 줄의 PM 이름(`PM1`~`PM3`)을 넣어야 알람이 그 모듈에 이어진다.
 - **알람:** 설정은 설비마다 알람 파일 하나다(`alarm_roots: {설비 ID: 경로}`, -163). 기본 사이트는 PM마다 알람 루트(`<output>/Module1_alarm/{날짜}.log`)를 두므로, PM마다 설비를 하나씩 등록한다(`EQ1`~`EQ3`). 설비 하나에 알람 파일 하나인 구성은 아래 시연 세트처럼 `alarm_layout="equipment"`로 만든다(`<output>/alarm/{날짜}.log`, 세 PM의 줄이 시각순으로 섞임). 실제가 어느 쪽인지는 5차 멘토링에서 확인한다(설계 4.3). 권장 설정값은 `truth/metadata.json`의 `pms[].equipment_id`·`alarm_roots`·`pm_aliases`에 있다.
-- **들어 있는 것:** 기본 사이트는 정상 공정만 있다. PM마다 하루 약 22장(PROC 뒤 POST), Step은 1~5분, 자정을 넘는 공정이 자연스럽게 생긴다. 웨이퍼 배정(-171), 4차 멘토링 시나리오(-172), 노이즈(-173)는 뒤 작업에서 더한다.
-- **정답:** `truth/labels.jsonl`은 모든 줄의 필드 정답이다(2장 형식). `source_root`는 모듈 로그면 로그에 적힌 PM 이름(`Module1`, 폴더 이름 `PM1`이 아님), 알람이면 알람 루트 폴더 이름(`Module1_alarm`·`alarm`)이고, `source_file`은 출력 폴더 기준 상대 경로(`20261006/PM1/sequence_10.log`)다. 시나리오를 넣으면 `truth/incidents.json`에 사건 정답(핵심 오류·전파·관련 알람·확인할 곳)이 생긴다. 근거는 출력 폴더 기준 `날짜/모듈 폴더/파일:행`(알람은 `alarm/날짜.log:행`)이다. 같은 시드면 바이트 단위로 같다.
+- **들어 있는 것:** 기본 사이트는 정상 공정만 있다. PM마다 하루 약 22장(PROC 뒤 POST), Step은 1~5분이다. 웨이퍼는 4차 멘토링 규칙대로 배정한다(-171): FOUP마다 25장, 로드 포트 A·B·C 차례, 웨이퍼 k(슬롯 k-1)는 PM ((k-1) mod PM 수)+1이 맡아 PM n의 PROC 줄 웨이퍼 값은 늘 `LOT.<포트>0n`이다. PROC 안 함수의 `wafer id :` 줄은 공정 동안 같은 값이다. PM1은 첫날 마지막 PROC를 23시 50분대에 시작해 자정 뒤에 끝내고, 그 POST는 다음 날 폴더에 있다(D03: 각자 시작 날짜의 공정). 4차 멘토링 시나리오(-172), 노이즈(-173)는 뒤 작업에서 더한다.
+- **정답:** `truth/labels.jsonl`은 모든 줄의 필드 정답이다(2장 형식). `source_root`는 모듈 로그면 로그에 적힌 PM 이름(`Module1`, 폴더 이름 `PM1`이 아님), 알람이면 알람 루트 폴더 이름(`Module1_alarm`·`alarm`)이고, `source_file`은 출력 폴더 기준 상대 경로(`20261006/PM1/sequence_10.log`)다. `truth/processes.jsonl`은 공정(PROC·POST 따로) 하나에 한 줄이다: PM·폴더·종류·레시피·LOT·웨이퍼·슬롯(POST는 비움)·시작 날짜·시작/끝 시각·상태·넣은 시나리오·시작 줄 위치(공정 파일). 그날 공정 목록과 Run–End 복원을 맞춰 볼 때 쓴다. 시나리오를 넣으면 `truth/incidents.json`에 사건 정답(핵심 오류·전파·관련 알람·확인할 곳)이 생긴다. 근거는 출력 폴더 기준 `날짜/모듈 폴더/파일:행`(알람은 `alarm/날짜.log:행`)이다. 같은 시드면 바이트 단위로 같다.
 - 생성 결과(`datasets/`)는 Git에 넣지 않는다.
 
 **멘토 시연 세트(-207):** 설치본과 함께 보내는 예시 로그다. 설비 하나(`EQ1`)에 PM 3대 × 1일(2026-10-06), 알람 파일 하나, PM마다 오류 공정 하나(PM1 S1 직접 오류 중단 · PM2 RS0 호출 연쇄 중단 · PM3 RS1 인터록 알람만)와 나머지 정상 공정이 있다. 폴더 안 `README.md`에 분석 설정값과 나와야 하는 사건(근거 파일·행)이 자동으로 적힌다.
@@ -194,7 +194,7 @@ python log_generator/generate_site.py --output datasets/site-small   # PM 3대 �
 python log_generator/generate_site.py --demo --output datasets/demo   # 로그 약 3MB
 ```
 
-**실제 규모 하루(-175):** 저장·조회 속도를 잴 때 쓴다(BE -84 등). PM 3대 × 1일, PM마다 약 176MB·205만 줄·파일 2,229개로 실제 환경 수치에 맞췄다. 모듈 설정은 위 사이트와 같고(`{날짜}/PM1`, `pm`=`Module1`) 알람 파일은 없다. 정답은 공정 단위(`truth/processes.jsonl`: PROC/POST·레시피·시작/끝 시각·상태·시작 줄 위치)뿐이다. DATA 측정값(파싱 작업자 4개 23초, 저장 줄당 594B·하루 약 1.1GB·73초)은 설계 9장에 있다.
+**실제 규모 하루(-175):** 저장·조회 속도를 잴 때 쓴다(BE -84 등). PM 3대 × 1일, PM마다 약 176MB·205만 줄·파일 2,229개로 실제 환경 수치에 맞췄다. 모듈 설정은 위 사이트와 같고(`{날짜}/PM1`, `pm`=`Module1`) 알람 파일은 없다. 정답은 공정 단위(`truth/processes.jsonl`, 위와 같은 형식)뿐이다. DATA 측정값(파싱 작업자 4개 23초, 저장 줄당 594B·하루 약 1.1GB·73초)은 설계 9장에 있다.
 
 ```bash
 python log_generator/generate_site.py --day --output datasets/site-day   # 3대 약 530MB, 2분쯤
