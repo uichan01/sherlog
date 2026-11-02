@@ -1,4 +1,4 @@
-"""Deployment schema v2: source-safe backups and complete result/API reopening."""
+"""Deployment schema v3: source-safe backups and complete result/API reopening."""
 from contextlib import closing, contextmanager
 import errno
 import json
@@ -35,7 +35,7 @@ def session(directory):
 def rows(runtime):
     with runtime.database.reader() as u:
         names = [r['name'] for r in u.fetchall("SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name")]
-        assert len(names) == 11
+        assert len(names) == 12
         return {name: u.fetchall('SELECT * FROM ' + name + ' ORDER BY 1,2') for name in names}
 
 
@@ -90,15 +90,18 @@ def test_reinstall_and_verified_restore_preserve_all_relations_and_api(tmp_path)
     (day / 'sequence.log').write_text('synthetic original source\n' * 3, encoding='utf-8')
     with session(source) as (client, runtime):
         baseline = populate(client, runtime, day)
+        from test_error_dictionaries_api import EXAMPLE
+        assert client.post('/api/error-dictionaries', json={'dictionary': EXAMPLE}).status_code == 201
         before, api_before = rows(runtime), public_results(client, baseline)
         settings_before = (source / 'sherlog-settings.json').read_bytes()
-        assert all(before.values())  # every one of the 11 tables has retained data
+        assert all(before.values())  # every one of the 12 tables has retained data
         with pytest.raises(StorageError) as error:
             snapshots.create_snapshot(source, tmp_path / 'while-running')
         assert error.value.code == 'DB_IN_USE'
         assert not (tmp_path / 'while-running').exists()
     # A new app/runtime over the same result directory models code replacement.
     with session(source) as (client, runtime):
+        assert client.get('/api/error-dictionaries/detail?dictionary_version=dummy-errors-v1').status_code == 200
         assert rows(runtime) == before
         assert public_results(client, baseline) == api_before
         assert (source / 'sherlog-settings.json').read_bytes() == settings_before
@@ -114,6 +117,7 @@ def test_reinstall_and_verified_restore_preserve_all_relations_and_api(tmp_path)
     for name in snapshots.FILES:
         shutil.copyfile(backup / name, source / name)
     with session(source) as (client, runtime):
+        assert client.get('/api/error-dictionaries/detail?dictionary_version=dummy-errors-v1').status_code == 200
         assert rows(runtime) == before
         assert public_results(client, baseline) == api_before
         with runtime.database.reader() as u:
@@ -170,7 +174,7 @@ def test_failed_backup_has_no_completion_manifest_and_source_is_recoverable(empt
     snapshots.create_snapshot(source, tmp_path / 'retry-new-directory')
 
 
-@pytest.mark.parametrize('version', [0, 1, 3, 999])
+@pytest.mark.parametrize('version', [0, 1, 4, 999])
 def test_unsupported_snapshot_preserves_original_and_does_not_stamp_version(empty_results, tmp_path, version):
     source = empty_results
     with closing(sqlite3.connect(source / 'sherlog.db')) as connection:
@@ -201,7 +205,7 @@ def test_cli_verifies_and_reports_only_safe_error_code(empty_results, tmp_path):
     command = [sys.executable, '-m', 'api.result_snapshot']
     created = subprocess.run([*command, 'create', str(empty_results), str(destination)], capture_output=True, text=True, timeout=20)
     assert created.returncode == 0, created.stderr
-    assert json.loads(created.stdout)['schema_version'] == 2
+    assert json.loads(created.stdout)['schema_version'] == 3
     verified = subprocess.run([*command, 'verify', str(destination)], capture_output=True, text=True, timeout=20)
     assert json.loads(verified.stdout)['ok'] is True and verified.returncode == 0
     rejected = subprocess.run([*command, 'create', str(empty_results), str(destination)], capture_output=True, text=True, timeout=20)

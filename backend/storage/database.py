@@ -1,4 +1,4 @@
-"""One writer thread, thread-owned read snapshots and unchanged shipped DDL."""
+"""One writer thread, thread-owned read snapshots and versioned shipped DDL."""
 import asyncio
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from contextlib import closing, contextmanager
@@ -15,7 +15,7 @@ from storage.errors import StorageError, translate_error
 from storage.ownership import OwnerLock, ensure_single_file, local_directory
 
 SCHEMA = Path(__file__).with_name('schema.sql')
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 T = TypeVar('T')
 
 

@@ -139,3 +139,8 @@ erDiagram
         TEXT requested_at
         TEXT finished_at
     }
+
+    error_dictionary {
+        TEXT dictionary_version PK
+        TEXT(JSON) dictionary_json
+    }

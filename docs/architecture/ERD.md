@@ -2,7 +2,7 @@
 
 > 작성일: 2026-10-26 · 기준: `origin/dev`의 `c892b49` · 상태: 구현을 위한 설계안
 
-Windows 로컬 SQLite에서 **로그 분석 한 번을 저장하고, 실행·특이사항을 조회하고, 정상 기준과 비교하고, 근거 원문까지 추적하는 데 필요한 11개 테이블**로 구성한다. 테이블별 전체 컬럼과 제약은 [테이블 정의서](TABLE_DEFINITIONS.md)를 따른다. DB 마이그레이션이나 API 변경을 적용한 문서는 아니다.
+Windows 로컬 SQLite에서 **로그 분석 한 번을 저장하고, 실행·특이사항을 조회하고, 정상 기준과 비교하고, 근거 원문까지 추적하는 데 필요한 12개 테이블**로 구성한다. 테이블별 전체 컬럼과 제약은 [테이블 정의서](TABLE_DEFINITIONS.md)를 따른다. v3는 -198 에러 사전 독립 테이블을 추가한다. 이전·API 범위는 [사전 API](../ERROR_DICTIONARIES_API.md)를 따른다.
 
 **구현 기준은 [TABLE_DEFINITIONS.md](TABLE_DEFINITIONS.md)다.** 이 문서의 이미지·Mermaid 원본은 정의서의 전체 컬럼을 표현한 그림이고, ERDCloud용 SQL은 같은 구조를 MySQL 문법으로 옮긴 파일이다.
 
@@ -22,13 +22,13 @@ Windows 로컬 SQLite에서 **로그 분석 한 번을 저장하고, 실행·특
 
 ## 2. 전체 ERD
 
-총 **11개 테이블 · 97개 전체 컬럼 · 19개 관계**를 아래 이미지로 표시한다. 확대·공유에는 [PNG 원본](images/SHERLOG_ERD.png) 또는 [SVG 원본](images/SHERLOG_ERD.svg)을 사용한다.
+총 **12개 테이블 · 99개 전체 컬럼 · 19개 관계**를 아래 이미지로 표시한다. 확대·공유에는 [PNG 원본](images/SHERLOG_ERD.png) 또는 [SVG 원본](images/SHERLOG_ERD.svg)을 사용한다.
 
 ERDCloud에서는 [한글 COMMENT가 포함된 SQL](ERD_CLOUD.sql)을 사용한다. MySQL 형식이며 [가져오기 안내](ERD_CLOUD_IMPORT.md)에 사용 방법과 SQLite 설계와의 표기 차이를 정리했다.
 
 이미지의 설명용 관계 라벨과 SQL의 실제 FK는 [관계 대조표](ERD_RELATION_MAP.md)에서 확인한다. ERDCloud는 공유 컬럼을 가진 복합 FK와 같은 테이블 사이 여러 관계를 다르게 표시할 수 있으므로, 화면의 선 수만으로 FK 누락을 판단하지 않는다.
 
-![SHERLOG 최소 ERD — 11개 테이블과 19개 관계](images/SHERLOG_ERD.png)
+![SHERLOG 최소 ERD — 12개 테이블과 19개 관계](images/SHERLOG_ERD.png)
 
 그림의 컬럼명·순서·SQLite 자료형·PK/FK 표시는 테이블 정의서의 전체 컬럼과 일치한다. `TEXT(JSON)`은 SQLite `TEXT`에 JSON을 저장한다는 표기다. NULL 허용·기본값·업무 검증 규칙은 테이블 정의서를 따른다. `job_id`가 포함된 FK는 반드시 **같은 작업 안의 대상**을 가리킨다.
 

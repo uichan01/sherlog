@@ -1,5 +1,5 @@
 -- SHERLOG ERDCloud 가져오기용 DDL / MySQL 8.x 문법
--- 11개 테이블, 97개 컬럼, 19개 FK. 테이블과 모든 컬럼에 한글 COMMENT 포함.
+-- 12개 테이블, 99개 컬럼, 19개 FK. 테이블과 모든 컬럼에 한글 COMMENT 포함.
 -- 프로그램의 운영 DB는 SQLite이며 이 파일은 SQLite 마이그레이션이 아니다.
 -- 작업마다 파일을 처음부터 한 번 읽고 완료 결과를 동결한다. 원문 확인은 append-only 가정이며 해시는 만들지 않는다.
 -- 출처 source_type과 masking_scope는 analysis_job.config_json.roots에 루트별 경로와 함께 저장한다.
@@ -260,3 +260,9 @@ ALTER TABLE `incident`
   ADD CONSTRAINT `fk_incident_job` FOREIGN KEY (`job_id`)
   REFERENCES `analysis_job` (`job_id`)
   ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+CREATE TABLE `error_dictionary` (
+  `dictionary_version` VARCHAR(191) NOT NULL COMMENT 'DATA 사전 버전 ID name-vN',
+  `dictionary_json` LONGTEXT NOT NULL COMMENT '순서와 필드를 유지한 DATA 사전 JSON',
+  PRIMARY KEY (`dictionary_version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='불변 에러 분류 사전 버전';
