@@ -81,7 +81,7 @@ async function uiFlow(page) {
   expect(layout.pathTop).toBeGreaterThanOrEqual(layout.nameBottom)
   expect(new Set(layout.summaryTops).size).toBe(1)
   await page.getByRole('button', { name: '취소', exact: true }).click()
-  await page.getByRole('button', { name: '작성 내용 버리기', exact: true }).click()
+  await page.getByRole('button', { name: '저장 안 함', exact: true }).click()
   await expect(page.getByRole('heading', { name: '분석', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '새 분석 시작', exact: true }).click()
   // 새 분석은 기존 초안을 초기화하므로 다시 등록한다.
@@ -510,9 +510,9 @@ async function browser() {
     await visit(page, 'http://127.0.0.1:5198'); await ready(page)
     await expect(page.getByRole('note')).toContainText('브라우저 미리보기')
     await page.getByRole('button', { name: '분석 창 닫기', exact: true }).click()
-    const pauseDialog = page.getByRole('dialog', { name: '분석 작성을 잠시 멈출까요?', exact: true })
+    const pauseDialog = page.getByRole('dialog', { name: '분석 작성을 닫을까요?', exact: true })
     if (await pauseDialog.isVisible()) {
-      await page.getByRole('button', { name: '임시 보관하고 닫기', exact: true }).click()
+      await page.getByRole('button', { name: '임시 저장', exact: true }).click()
     }
     await page.locator('.selection-theme').focus()
     await expect(page.getByRole('tooltip')).toContainText('테마로 전환')

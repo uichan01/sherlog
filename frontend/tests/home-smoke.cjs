@@ -126,7 +126,7 @@ async function flow(page,label,register){
  await page.getByRole('button',{name:'홈에서 기다리기',exact:true}).click()
   await page.getByRole('button',{name:'2026/10/14 Module1 다시 설정',exact:true}).click()
   await expect(page.locator('#wizard-title')).toBeFocused()
-  await page.getByRole('button',{name:'분석 창 닫기',exact:true}).click();await page.getByRole('button',{name:'작성 내용 버리기',exact:true}).click()
+  await page.getByRole('button',{name:'분석 창 닫기',exact:true}).click();await page.getByRole('button',{name:'저장 안 함',exact:true}).click()
  await page.evaluate(()=>scrollTo(0,0))
   await history.locator('.home-table-wrap').evaluate(node=>node.scrollLeft=0)
   const assets=await page.evaluate(()=>[

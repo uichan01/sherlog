@@ -30,3 +30,7 @@
 .wizard-header > div { flex:1; }
 
 .wizard-draft-notice { margin:var(--space-4) var(--space-6) 0; padding:var(--space-3); border-left:3px solid var(--accent); background:var(--accent-weak); }
+.wizard-close-confirmation [data-slot='dialog-title'],
+.wizard-close-confirmation [data-slot='dialog-description'] { word-break:keep-all; overflow-wrap:break-word; }
+.wizard-close-confirmation [data-slot='dialog-description'] { line-height:1.6; }
+.wizard-close-confirmation [data-slot='dialog-footer'] button { min-width:96px; white-space:nowrap; }

@@ -117,7 +117,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
                 </>}
               </div>
             </li>)}
-          </ul> : <div className="home-drafts-empty" role="status"><ArchiveIcon aria-hidden="true" /><strong>임시 보관한 분석이 없어요.</strong><span>분석 창을 닫을 때 ‘임시 보관하고 닫기’를 선택하면 여기에 모여요.</span></div>}
+          </ul> : <div className="home-drafts-empty" role="status"><ArchiveIcon aria-hidden="true" /><strong>임시 보관한 분석이 없어요.</strong><span>분석 창을 닫을 때 ‘임시 저장’을 선택하면 여기에 모여요.</span></div>}
         </DialogContent>
       </Dialog>
 

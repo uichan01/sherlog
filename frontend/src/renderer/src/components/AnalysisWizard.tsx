@@ -70,6 +70,6 @@ export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDi
         <div className="wizard-body">{children}</div><div className="wizard-actions" ref={setFooter} />
       </section>
     </div>
-    <Dialog open={open && closing} onOpenChange={setClosing}><DialogContent><DialogHeader><DialogTitle>분석 작성을 잠시 멈출까요?</DialogTitle><DialogDescription>임시 보관은 현재 앱 실행 중에만 유지돼요. 이미 서버에 저장한 프로파일·설정은 작성 내용을 버려도 삭제되지 않아요.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => setClosing(false)}>계속 작성</Button><Button variant="outline" onClick={() => { setClosing(false); onDiscard() }}>작성 내용 버리기</Button><Button onClick={() => { setClosing(false); onStore() }}>임시 보관하고 닫기</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={open && closing} onOpenChange={setClosing}><DialogContent className="wizard-close-confirmation"><DialogHeader><DialogTitle>분석 작성을 닫을까요?</DialogTitle><DialogDescription>임시 저장은 앱 종료 전까지만 유지돼요. 저장하지 않으면 작성 내용만 삭제되며, 서버의 프로파일·설정은 유지돼요.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => { setClosing(false); onDiscard() }}>저장 안 함</Button><Button onClick={() => { setClosing(false); onStore() }}>임시 저장</Button></DialogFooter></DialogContent></Dialog>
   </FooterTarget.Provider>
 }
