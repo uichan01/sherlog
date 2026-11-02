@@ -7,6 +7,8 @@ import time
 import weakref
 from pathlib import Path
 
+import pytest
+
 from parsing import runner
 from parsing.catalog import list_files, root_dir
 from parsing.engine import read_incremental
@@ -123,10 +125,10 @@ def test_previous_payload_is_released_before_next_pipe_decode(monkeypatch):
             def recv(self):
                 gc.collect()
                 assert all(ref() is None for ref in prior)
-                value, error = connection.recv()
+                value, error, transient = connection.recv()
                 if value is not None and value.events:
                     prior.append(weakref.ref(value.events[0]))
-                return value, error
+                return value, error, transient
         self.conn = CheckedPipe()
     monkeypatch.setattr(runner._Worker, '__init__', initialize)
     results = parse_files(dummy_jobs()[:3], PROFILE, workers=1)
@@ -151,6 +153,39 @@ def exit_if(code=None, value=None):
     if code is not None:
         os._exit(code)  # 작업자 프로세스를 그 자리에서 끝낸다
     return value
+
+
+def flaky(counter, fail_times, kind):
+    """부를 때마다 counter 파일에 한 줄 남기고, 처음 fail_times번은 kind대로 실패한다."""
+    with open(counter, "a", encoding="utf-8") as f:
+        f.write("call\n")
+    calls = len(Path(counter).read_text(encoding="utf-8").splitlines())
+    if calls <= fail_times:
+        if kind == "crash":
+            os._exit(3)
+        raise {"PermissionError": PermissionError, "FileNotFoundError": FileNotFoundError, "ValueError": ValueError}[kind](kind)
+    return calls
+
+
+@pytest.mark.parametrize("kind, fail_times, attempts, ok", [
+    ("PermissionError", 1, 2, True),     # 설비가 쓰는 중이라 잠깐 잠긴 파일: 한 번 더 읽어 성공
+    ("PermissionError", 9, 2, False),    # 계속 잠김: 두 번 해 보고 실패 하나
+    ("crash", 1, 2, True),               # 작업자 비정상 종료도 새 작업자로 한 번 더
+    ("FileNotFoundError", 9, 1, False),  # 없는 파일은 다시 해도 없다
+    ("ValueError", 9, 1, False),         # 규칙·코드 문제는 다시 해도 같다
+])
+def test_only_transient_failures_are_retried_once(tmp_path, monkeypatch, kind, fail_times, attempts, ok):
+    monkeypatch.setattr(runner, "RETRY_DELAY_S", 0)
+    counter = tmp_path / "calls"
+    items = [("flaky", {"counter": str(counter), "fail_times": fail_times, "kind": kind}), ("other", {"value": 7})]
+    results = {job: (value, error) for job, value, error in runner.run_jobs(items, flaky_or_value, workers=1)}
+    assert results["other"] == (7, None)  # 다른 파일은 그대로 한 번
+    assert len(results) == 2 and len(counter.read_text(encoding="utf-8").splitlines()) == attempts
+    assert (results["flaky"][1] is None) == ok, results["flaky"]
+
+
+def flaky_or_value(value=None, **kwargs):
+    return value if not kwargs else flaky(**kwargs)
 
 
 def test_worker_crash_fails_only_its_job():
