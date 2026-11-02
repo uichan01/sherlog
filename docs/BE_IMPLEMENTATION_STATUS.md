@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-02 KST · dev e8b230c 기준 · -197/-248/-252 병합·Jira 완료 · -255 BE 1 파일 실행 단계 구현·검토 준비/미병합 · -84/-180 실제 계산·FE 탐색 이전/목표 PC 검증 대기
+> 2026-11-02 KST · dev 3de8eb1 기준 · -197/-248/-252 병합·Jira 완료 · -255 BE 1 파일 실행 단계 dev 847fd93 병합 · -180 BE 2 진입 함수 MR 검토 대기 · -84 실제 계산 연결·FE 탐색 이전/목표 PC 검증 대기
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -60,7 +60,7 @@ HTTP 계약은 -252 MR !162의 등록 전 모듈 탐색 1개를 포함해 **40/4
 | 앱 패키징 | -88 | [embeddable Python B방식](WINDOWS_PACKAGING.md) Python 3.14.10·cp314 번들·NSIS·ACL/재설치·DB 오류·Linux 조립 검증. 현재 비관리자 계정의 기본 userData 설치/보존 및 실제 SQLite FULL 롤백/복구 추가 검증. MR !90 dev 병합·CI 성공. -84 실제 분석·새 Windows/목표 PC·OS 공간 소진 등 최종 검증 대기. EC2 PoC는 강현지 -99와 분담 |
 | AI 근거·검증 | -85 | [근거 패키징·검증](EVIDENCE_PIPELINE.md) MR !112 dev 8d34e23 병합·Jira 완료. exact prompt/tokenizer 포트·선별 장부·포함 정상 표본·수치/상태 출처·의미 검토 게이트. 합성 검증과 실제 -77/-80/AI 품질 검증을 구분 |
 | 정상 기준 API | -81 | [정상 기준 API](BASELINES_API.md) MR !153 dev 5e0a070 병합·CI/Jira 완료. -80 계산 재사용·표본 품질/범위·미리보기·원자적 버전/표본 관계·불변 상세·호환 목록/양방향 커서. 정상 기준 4개 bridge는 생성 계약으로 연결. -84 실제 분석·-196 비교 bridge/-219 FE 연결은 후속 |
-| 통합 실행 | -84 | 선행 -71/-72/-77/-80/-252 병합. -255 BE 1 파일 선택·중복 파싱 방지·DATA 실행/취소는 검토 준비·미병합. -180 경량 입력/segment 규약·계산 연결은 미확정/대기 |
+| 통합 실행 | -84 | 선행 -71/-72/-77/-80/-252 병합. -255 BE 1 파일 선택·중복 파싱 방지·DATA 실행/취소는 dev 847fd93 병합. -180 진입 함수(경량 입력·segment 읽기·계층→사건)는 MR 검토 대기. 구간 `complete` 판정·계산 결과 UPDATE/사건 저장 연결은 -84 |
 | 목표 PC 검증 | -89 | 목표 PC 실제 분석/메모리/조회/취소 검증. -88 번들·-84 통합 실행기 제공 후 진행 |
 | P1 사용자 판단 | -90 | [사용자 판단 API](FEEDBACK_API.md) dev 80d64b9 병합·Jira 완료. terminal 작업의 확인/관련 없음/메모·유효 AI 분류 수정·서버 시각/수정 전후·동시 append·연속 중복 재사용·원본 보존·34개 bridge |
 
@@ -111,6 +111,13 @@ HTTP 계약은 -252 MR !162의 등록 전 모듈 탐색 1개를 포함해 **40/4
 - PM 이름 후보: `POST /api/modules/pm-candidates`가 등록 전 로그 표본(파일 20개×200줄)에서 이름 후보와 파일명·행 번호 근거를 single/multiple/none으로 준다. 접근 실패는 403/404/503. 자동 등록하지 않음([카탈로그 API](CATALOG_API.md#pm-이름-후보-등록-전)). HTTP 계약 35/41개 구현
 - FE: 생성 타입 재생성, 로그 선택·프로파일 검증·작업 접수·결과·설정 화면의 카탈로그 호출을 module_id로 변경(FE 모듈 `id` = 서버 `module_id`). **FE 후속(하수연, 같은 브랜치) 반영:** 설정 어댑터 `settingsView`·`settingsWrite`의 module_id 왕복·서버 발급 응답 비교, 설비 입력·별칭 중복·설비별 알람 루트, PM 후보 근거 선택 및 기존 테스트 수정. 타입 검사 오류 해소·모델/실제 Electron 검증은 [FE 기록](MODULE_IDENTITY_FRONTEND.md) 참조. 전체 작업은 dev dbd8523 병합·Jira 완료이며 기존 30개 분모에는 넣지 않음
 - 후속: -84는 `config.pm`·`config.pm_aliases`를 DATA에 그대로 넘긴다
+
+**[-180](https://ssafy.atlassian.net/browse/S15P31B107-180) BE 2 진입 함수(5주차 추가 Task, 30개 분모 밖):** `analysis/pipeline.py`. MR 검토 대기이며 -84 실제 연결 전이다.
+
+- 입력: -252 `event_batches(file_id, fields=FIELDS)`가 주는 저장 행을 `read_segments(files, batches, complete=)`가 흐름 구간별 경량 `Event`로 바꾼다. BE 2가 읽는 필드 12개·attrs 키 12개만 두고 반복 문자열은 intern한다. log_type은 파일 흐름에서 채운다
+- 출력: `analyze()` → `Analysis(hierarchy, incidents)`. 실행 행·이벤트 귀속(execution_id UPDATE용)·event_link·사건 후보. 사건이 흐름을 넘는 근거(call·알람·sequence 중복)를 보므로 모든 구간을 받은 뒤 한 번 계산한다
+- 호출자(-84) 몫: 구간이 선택 범위 끝·실패 파일에서 잘렸는지(`complete`), 계산 결과 저장
+- 측정(PM 1대 site-day 177MB·205만 줄, Windows 작업자 4): ParsedEvent 그대로 113초·최대 RSS 9.0GB → 경량 57초·1.8GB, 실행·링크·사건 수 동일. 측정 스크립트·추가 절감은 -188
 
 ## 다음 진행 순서
 
