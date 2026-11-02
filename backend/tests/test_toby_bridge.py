@@ -1,10 +1,12 @@
 """Toby can search stored BE events without reparsing or losing source IDs."""
 
 import json
+import io
 from pathlib import Path
 import sqlite3
 import subprocess
 import sys
+from unittest.mock import patch
 
 from api.toby_adapter import TobyStorageAdapter
 from test_analyses_api import prepared
@@ -47,3 +49,52 @@ def test_backend_worker_database_can_be_analyzed_from_a_separate_process(prepare
     assert saved["status"] == "DRY_RUN"
     assert saved["backend_refs"]["anchor_event_id"]
     assert "private_prompt_audit" not in saved
+
+
+def test_real_backend_incident_completes_toby_search_with_mock_model(prepared):
+    _, runtime, _ = prepared
+    requests = []
+
+    class Response:
+        def __init__(self, content):
+            self.stream = io.BytesIO(json.dumps({
+                "model": "test-model", "usage": {"prompt_tokens": 10, "completion_tokens": 10},
+                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(content)}}],
+            }).encode("utf-8"))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            self.stream.close()
+
+        def read(self, size=-1):
+            return self.stream.read(size)
+
+    def respond(request, timeout):
+        payload = json.loads(request.data)
+        requests.append(payload)
+        if len(requests) == 1:
+            answer = {"phase": "search", "requests": [{"tool": "get_process_inventory"}],
+                      "reason": "Inspect process"}
+        else:
+            final = json.loads(payload["messages"][1]["content"])
+            event_id = final["anchor"]["id"]
+            answer = {"primary_event_id": event_id, "findings": [{
+                "event_id": event_id, "evidence_event_ids": [event_id],
+                "observation_status": "directly_observed", "incident_relation": "plausible",
+                "recovery_status": "unknown", "description": "Stored incident boundary"}],
+                "physical_cause_confirmed": False, "limitations": ["No physical cause"],
+                "roles": {"first_observed_signal_id": event_id,
+                          "abort_observation_event_ids": [], "last_observed_event_id": None,
+                          "parallel_context_event_ids": [], "cause_status": "unknown"}}
+        return Response(answer)
+
+    with patch("ai.toby.incident_analyzer.urllib.request.urlopen", side_effect=respond):
+        result = TobyStorageAdapter(runtime.database).analyze("j1", "i1", base_url="http://localhost/v1",
+                                                              model="test-model", rounds=1,
+                                                              count_tokens=lambda model, messages: 10)
+    assert result["status"] == "VALID_CITATIONS"
+    assert len(requests) == len(result["private_prompt_audit"]) == 2
+    assert result["backend_refs"]["valid_for_publication"] is True
+    assert result["backend_refs"]["sources"][0]["event_id"] == result["backend_refs"]["anchor_event_id"]
