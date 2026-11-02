@@ -1,3 +1,4 @@
+import { SherlogSelect } from '../../components/ui/select'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { BackendApi } from '../../../../shared/backend.ts'
 import type { ApiAnalysisCreate, ApiTimelineOverview, ApiCoverage } from '../../../../shared/api-types.ts'
@@ -18,8 +19,8 @@ export function Incidents({api,jobId,onEvidence,onClear,onExecution}:{api:Backen
   return <section aria-label="실제 이상 분석" className="actual-followup">
     <form className="result-filter-row" onSubmit={e=>{e.preventDefault();onClear();setConsent(false);void model.list(query)}}>
       <label>사건의 실행 ID<input value={query.execution_id||''} disabled={s.working} onChange={e=>setQuery({...query,execution_id:e.target.value||undefined})}/></label>
-      <label>코드 후보 종류<select disabled={s.working} value={query.candidate_type||''} onChange={e=>setQuery({...query,candidate_type:(e.target.value||undefined) as IncidentQuery['candidate_type']})}><option value="">전체</option>{['alarm','error','structure','duration','parameter'].map(x=><option key={x}>{x}</option>)}</select></label>
-      <label>검증된 AI 분류<select disabled={s.working} value={query.classification||''} onChange={e=>setQuery({...query,classification:(e.target.value||undefined) as IncidentQuery['classification']})}><option value="">전체 · 미분류 포함</option>{Object.entries(classifications).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      <label>코드 후보 종류<SherlogSelect disabled={s.working} value={query.candidate_type||''} onChange={e=>setQuery({...query,candidate_type:(e.target.value||undefined) as IncidentQuery['candidate_type']})}><option value="">전체</option>{['alarm','error','structure','duration','parameter'].map(x=><option key={x}>{x}</option>)}</SherlogSelect></label>
+      <label>검증된 AI 분류<SherlogSelect disabled={s.working} value={query.classification||''} onChange={e=>setQuery({...query,classification:(e.target.value||undefined) as IncidentQuery['classification']})}><option value="">전체 · 미분류 포함</option>{Object.entries(classifications).map(([k,v])=><option key={k} value={k}>{v}</option>)}</SherlogSelect></label>
       <Button type="submit" variant="outline" disabled={s.working||s.incidents.loading}>사건 필터 적용</Button><Button variant="outline" disabled={s.working} onClick={()=>{setQuery({});onClear();setConsent(false);void model.list({})}}>사건 필터 초기화</Button>
     </form>
     <Status load={s.incidents} retry={()=>void model.list()}/>
@@ -33,7 +34,7 @@ export function Incidents({api,jobId,onEvidence,onClear,onExecution}:{api:Backen
       <h3>역할별 저장 근거</h3>{incident.evidence.map((e,i)=><div className="actual-evidence" key={`${e.role}-${e.record.event.event_id}-${i}`}><strong>{e.role}</strong><p className="mono-2 actual-message">{e.record.event.message}</p><Button variant="link" onClick={()=>onEvidence(e.record.event.event_id)}>{e.record.event.source_file}:{e.record.event.line_no} · {shown(e.record.event.ts)}</Button></div>)}
       <IncidentFeedback key={incident.incident.incident_id} api={api} jobId={jobId} incidentId={incident.incident.incident_id}/>
       <h3>요청형 AI 분석</h3><p>기본 AI 제공자는 아직 없어요. 요청 실패를 성공으로 표시하지 않으며, 여기서 설정을 자동 변경하지 않아요.</p>
-      <label>AI 요청 목적<select disabled={s.working} value={purpose} onChange={e=>{setConsent(false);setPurpose(e.target.value as ApiAnalysisCreate['purpose'])}}>{Object.entries(purposes).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      <label>AI 요청 목적<SherlogSelect disabled={s.working} value={purpose} onChange={e=>{setConsent(false);setPurpose(e.target.value as ApiAnalysisCreate['purpose'])}}>{Object.entries(purposes).map(([k,v])=><option key={k} value={k}>{v}</option>)}</SherlogSelect></label>
       <label className="sl-check"><input type="checkbox" checked={consent} disabled={s.working} onChange={e=>setConsent(e.target.checked)}/>선택한 사건의 저장 근거를 AI 제공자에게 보내 분석을 요청하는 데 동의해요.</label>
       <Button variant="outline" disabled={!consent||s.working} onClick={()=>{setConsent(false);void model.mutate('create',purpose)}}>선택 사건 AI 분석 요청</Button>
       {s.actionError&&<p role="alert">{s.actionError}</p>}{s.notice&&<p role="status">{s.notice}</p>}{s.working&&<p role="status">요청 처리 중 · 화면을 떠나도 접수된 서버 작업은 계속될 수 있어요.</p>}

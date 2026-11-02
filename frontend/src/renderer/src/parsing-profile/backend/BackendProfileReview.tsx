@@ -1,3 +1,4 @@
+import { SherlogSelect } from '../../components/ui/select'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { BackendProfileModel } from './model.ts'
 import { reportAllows } from './model.ts'
@@ -33,7 +34,7 @@ export function BackendProfileReview({model,onBack,onRepropose}:{model:BackendPr
     <div className="backend-profile-toolbar"><h2 className="title-2">{profile.name} v{profile.version} · 프로파일 검토</h2><Badge variant="outline">{profile.source==='llm'?'AI 제안':'수동 규칙'} · {{draft:'검토 전',validated:'표본 검증됨',approved:'승인됨'}[profile.status]}</Badge><Button variant="ghost" disabled={locked} onClick={onBack}>읽는 방법으로</Button></div>
     <p className="caption">현재 선택의 표본을 검사하고 규칙과 근거를 확인해 주세요. 저장된 후보는 승인 전까지 분석에 사용하지 않아요.</p>
     <div className="proposal-summary">{[['표본 읽음',total?`${(passed/total*100).toFixed(1)}%`:'검증 전'],['읽지 못한 표본',total?`${total-passed}줄`:'—'],['검토 신호가 있는 규칙',report?`${problems}개`:'—'],['검증한 로그 종류',report?`${reports.length}종류`:'—']].map(([label,value])=><Card key={label}><span className="caption">{label}</span><strong>{value}</strong></Card>)}</div>
-    <div className="backend-profile-toolbar"><label>로그 종류<select aria-label="검토 로그 종류" value={group.log_type} disabled={locked} onChange={event=>{setKind(event.target.value);setRuleId('$header')}}>{profile.log_types.map(item=><option key={item.log_type} value={item.log_type}>{item.log_type}</option>)}</select></label><label className="sl-check"><input type="checkbox" disabled={busy} checked={state.allowAlarm} onChange={event=>model.allowAlarm(event.target.checked)}/>Alarm을 읽지 못한 경우 제외하고 검증하는 것에 동의해요</label><Button disabled={locked||state.conflict} onClick={()=>void model.validate()}>{state.working?'검증 중…':'현재 후보 표본 검증'}</Button></div>
+    <div className="backend-profile-toolbar"><label>로그 종류<SherlogSelect aria-label="검토 로그 종류" value={group.log_type} disabled={locked} onChange={event=>{setKind(event.target.value);setRuleId('$header')}}>{profile.log_types.map(item=><option key={item.log_type} value={item.log_type}>{item.log_type}</option>)}</SherlogSelect></label><label className="sl-check"><input type="checkbox" disabled={busy} checked={state.allowAlarm} onChange={event=>model.allowAlarm(event.target.checked)}/>Alarm을 읽지 못한 경우 제외하고 검증하는 것에 동의해요</label><Button disabled={locked||state.conflict} onClick={()=>void model.validate()}>{state.working?'검증 중…':'현재 후보 표본 검증'}</Button></div>
     {!state.fresh&&report&&<p role="status" className="caption">이전 검증 기록이에요. 변경한 규칙·현재 날짜로 다시 검증해 주세요.</p>}
     {state.error&&<p role="alert">{state.error}</p>}
     <div className="proposal-review-columns">

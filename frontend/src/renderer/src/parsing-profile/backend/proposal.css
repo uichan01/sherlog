@@ -2,7 +2,7 @@
 .proposal-dialog textarea { min-height:72px; }
 .proposal-dialog .backend-profile-scroll table { min-width:540px; }
 .proposal-dialog td { overflow-wrap:anywhere; }
-.proposal-dialog select { color:var(--fg); background:var(--surface); border:1px solid var(--line-control); border-radius:var(--radius-s); padding:var(--space-2); }
+.proposal-dialog [data-slot='select-trigger'] { color:var(--fg); background:var(--surface); border:1px solid var(--line-control); border-radius:var(--radius-s); padding:var(--space-2) 34px var(--space-2) var(--space-2); }
 .actual-profile-review { display:grid; gap:var(--space-4); min-width:0; }
 .actual-profile-review [data-slot='card'] { border-color:var(--line); background:var(--surface); color:var(--fg); }
 .proposal-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-3); }
