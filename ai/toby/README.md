@@ -59,7 +59,7 @@ python -m ai.toby --target C:\logs\target --normal C:\logs\normal --output C:\an
 
 ## 백엔드 연결 계약
 
-`analyze_incident_from_db(db, incident, normal_baseline, *, base_url, model, dry_run=False, rounds=5)`는 **Toby의 SQLite 스키마**를 받는다. 백엔드 저장소 연결에는 `backend/api/toby_adapter.py`의 `TobyStorageAdapter(database).analyze(job_id, incident_id, ...)`를 사용한다. 이 어댑터가 백엔드의 완료된 full 작업·사건·적용 정상 기준을 확인하고, `ai/toby/backend_bridge.py`가 해당 PM의 사건 구간을 Toby의 메모리 SQLite 스냅샷으로 변환한다. 원본 로그 파일을 다시 읽지 않으며 Toby의 탐색·프롬프트·판단 로직은 수정하지 않는다.
+`analyze_incident_from_db(db, incident, normal_baseline, *, base_url, model, dry_run=False, rounds=5)`는 **Toby의 SQLite 스키마**를 받는다. 백엔드 저장소 연결에는 `backend/api/toby_adapter.py`의 `TobyStorageAdapter(database).analyze(job_id, incident_id, ...)`를 사용한다. 이 어댑터가 백엔드의 완료된 full 작업·사건·적용 정상 기준을 확인하고, `ai/toby/backend_bridge.py`가 해당 PM의 사건 구간을 Toby의 메모리 SQLite 스냅샷으로 변환한다. 원본 로그 파일을 다시 읽지 않으며 Toby의 탐색·프롬프트·판단 로직은 수정하지 않는다. 실제 모델 요청마다 보낸 원문 ID를 기록하고 최종 인용 ID가 그 원문에 있었는지도 확인한다. 요약에 ID만 등장한 행은 원문 인용으로 인정하지 않는다.
 
 ```python
 from api.toby_adapter import TobyStorageAdapter
