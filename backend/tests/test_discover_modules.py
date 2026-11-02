@@ -1,10 +1,10 @@
-"""모듈 등록 전 로그 루트 탐색(S15P31B107-251): 루트만 고르면 최근 한 달 날짜 폴더에서 모듈 후보를 찾는다."""
+"""모듈 등록 전 로그 루트 탐색(S15P31B107-251): 루트만 고르면 가장 최근 날짜 폴더 N개에서 모듈 후보를 찾는다."""
 
 from pathlib import Path
 
 import pytest
 
-from parsing.catalog import DATE_TOKEN, DISCOVER_FILES, DISCOVER_LINES, discover_modules
+from parsing.catalog import DATE_TOKEN, DISCOVER_FILES, DISCOVER_LINES, DISCOVER_RECENT, discover_modules
 from parsing.profile import ParsingProfile
 
 REPO = Path(__file__).resolve().parents[2]
@@ -46,13 +46,16 @@ def test_mentor_dummy_with_files_right_under_the_date_folder_is_one_module_witho
     assert [name["pm"] for name in module["log_names"]] == ["Module1"]
 
 
-def test_only_the_last_31_days_unless_a_date_is_given(tmp_path):
-    base = make_site(tmp_path / "EQLog", {"20260901": {"PM9": "Module9"}, "20260905": {"PM8": "Module8"},
-                                          "20260906": {"PM1": "Module1"}, "20261006": {"PM1": "Module1"}})
-    recent = discover_modules(str(base), PROFILE)
-    assert recent["scanned_dates"] == ["20260906", "20261006"]  # 10-06부터 31일: 09-06까지(09-05는 밖)
+def test_only_the_newest_date_folders_unless_a_date_is_given(tmp_path):
+    # 기간이 아니라 개수다: 날짜 사이가 몇 달 떨어져 있어도 최신 N개면 훑는다
+    base = make_site(tmp_path / "EQLog", {"20250101": {"PM9": "Module9"}, "20260101": {"PM8": "Module8"},
+                                          "20260601": {"PM1": "Module1"}, "20261006": {"PM1": "Module1"}})
+    recent = discover_modules(str(base), PROFILE, recent=2)
+    assert recent["scanned_dates"] == ["20260601", "20261006"]
     assert [m["folder"] for m in recent["modules"]] == ["PM1"] and recent["date_count"] == 4
-    old = discover_modules(str(base), PROFILE, target_date="20260901")  # 없으면 사용자가 날짜를 고른다
+    assert discover_modules(str(base), PROFILE, recent=3)["scanned_dates"] == ["20260101", "20260601", "20261006"]
+    assert len(discover_modules(str(base), PROFILE)["scanned_dates"]) == min(4, DISCOVER_RECENT)
+    old = discover_modules(str(base), PROFILE, target_date="20250101")  # 다른 날짜는 사용자가 고른다
     assert [m["folder"] for m in old["modules"]] == ["PM9"]
 
 

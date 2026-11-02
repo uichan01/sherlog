@@ -202,17 +202,19 @@ def summarize_day(date: str, files: List[LogFile], process_events: List[ParsedEv
     )
 
 
-# 모듈 등록 전 로그 루트 탐색(-251). 11-02 금준영: 루트만 고르면 최근 한 달에서 후보를 찾고, 없을 때만 날짜를 고르게 한다
-DISCOVER_DAYS = 31        # 가장 최근 날짜 폴더부터 이만큼(그날 포함)만 훑는다
+# 모듈 등록 전 로그 루트 탐색(-251). 11-02 금준영: 루트만 고르면 최신 기록을 알아서 훑어 후보를 보여 주고,
+# 다른 날짜는 사용자가 고른다(화면에 늘 "다른 날짜에서 찾기")
+DISCOVER_RECENT = 30      # 이름순으로 가장 최근 날짜 폴더 몇 개를 훑는지(기간이 아니라 개수)
 DISCOVER_FILES = 5        # 모듈마다 로그에 적힌 PM 이름을 확인할 파일 수
 DISCOVER_LINES = 50       # 파일마다 읽는 앞줄 수
 DISCOVER_BYTES = 64 * 1024
 
 
-def discover_modules(selected: str, profile: ParsingProfile, target_date: Optional[str] = None) -> dict:
+def discover_modules(selected: str, profile: ParsingProfile, target_date: Optional[str] = None,
+                     recent: int = DISCOVER_RECENT) -> dict:
     """로그 루트(Base Log Path) 하나에서 모듈 후보를 찾는다. 구조는 1차 멘토링 기록의 `Base\\YYYYMMDD\\<모듈 폴더>\\`다.
 
-    모듈은 폴더 이름으로 고른다(파일을 열지 않는다). 날짜를 주지 않으면 가장 최근 날짜 폴더부터 31일 안의 날짜를 훑는다.
+    모듈은 폴더 이름으로 고른다(파일을 열지 않는다). 날짜를 주지 않으면 가장 최근 날짜 폴더 `recent`개를 훑는다.
     모듈마다 가장 최근 날짜의 파일 앞부분에서 줄 머리의 module 값을 세어, 폴더 이름과 따로 로그에 적힌 PM 이름과
     근거(파일·행)를 붙인다. 둘은 다를 수 있다(폴더 PM1, 로그 Module1). 날짜 폴더 바로 아래에 로그 파일이 있으면(멘토 더미)
     폴더 없는 모듈 하나(`Base\\{날짜}`)로 본다. 날짜 폴더 자체를 고르면 그 부모를 루트로 보고 그 날짜만 본다.
@@ -234,8 +236,7 @@ def discover_modules(selected: str, profile: ParsingProfile, target_date: Option
     if target_date is not None:
         scanned = [target_date] if target_date in dates else []
     else:
-        since = (datetime.strptime(dates[-1], "%Y%m%d") - timedelta(days=DISCOVER_DAYS - 1)).strftime("%Y%m%d")
-        scanned = [date for date in dates if date >= since]
+        scanned = dates[-recent:] if recent > 0 else []
     result["scanned_dates"] = scanned
     if not scanned:
         return {"state": "date_missing", **result}
