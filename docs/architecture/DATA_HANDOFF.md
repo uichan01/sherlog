@@ -38,6 +38,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
         result.read.events, result.read.stats, result.read.state   # ParsedEvent 목록, ParseStats, FileState
 ```
 
+- **이름 구분:** `parsing.runner`(`parse_files`·`run_jobs`, DATA 문서의 "runner")는 파일 여러 개를 작업자 프로세스로 나눠 엔진을 돌리는 DATA 부품이다. 시간 제한·일시 오류 재시도(-256)가 여기 있다. BE의 분석 **실행기**(executor, -84)는 분석 작업 하나를 목록 → 파싱 → 저장 → 실행 복원 → 사건까지 진행하며, 그 안에서 runner를 부른다. DATA 문서는 runner를 "실행기"라고 부르지 않는다.
 - **알람 로그:** 경로 틀이 파일이다(`D:\SCAMS\Alarm\{날짜}.log`). `source_root`는 `"alarm"`이고 `FileJob`의 `pm`은 넘기지 않는다. 알람은 한 파일에 여러 PM이 섞여 있어 PM을 줄에서 읽는다(설계 4.3).
 - **다른 PM:** 경로 틀과 `source_root`·`pm`만 바꿔 같은 함수를 부른다(설계 4.2).
 - **설비 범위(2026-10-30):** BE 설정은 모듈을 설비 식별번호 + PM 이름으로 구분하고 이력은 `module_id`로 잇는다. DATA에 넘기는 값은 그대로다. `pm`·`source_root`는 로그에 적힌 PM 이름이고, `pm_aliases`는 **같은 설비 모듈의 별칭만** 담은 `{별칭: PM 이름}`이며, 알람 경로도 그 설비의 것만 넘긴다. 다른 설비에 같은 이름의 PM이 있어도 한 작업은 한 설비만 읽으므로 엔진 동작은 바뀌지 않는다.
