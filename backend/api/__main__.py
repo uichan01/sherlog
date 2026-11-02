@@ -3,12 +3,20 @@ import asyncio
 import json
 import logging
 import os
+from pathlib import Path
 import socket
 import sys
 import threading
 import time
 
 import uvicorn
+
+# The source-tree worker starts with cwd=backend; its sibling ai package is at
+# the repository root. The packaged worker already has app/ai on its isolated
+# _pth and does not modify import paths here.
+_source_root = Path(__file__).resolve().parents[2]
+if (_source_root / 'ai' / 'toby' / '__init__.py').is_file():
+    sys.path.insert(0, str(_source_root))
 
 from api.app import create_app
 from api.config import LocalConfig

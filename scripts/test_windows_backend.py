@@ -51,6 +51,14 @@ class WindowsBackendTests(unittest.TestCase):
         self.assertIn('backend/analysis/ordering.py', sources)
         self.assertIn('backend/analysis/__init__.py', sources)
 
+    def test_toby_runtime_is_packaged_without_evaluation_logs(self):
+        sources = builder.inputs()
+        self.assertIn('ai/__init__.py', sources)
+        self.assertIn('ai/toby/backend_bridge.py', sources)
+        self.assertIn('ai/toby/incident_analyzer.py', sources)
+        self.assertFalse(any(path.startswith('ai/toby/evaluation/') or
+                             path.startswith('ai/toby/tests/') for path in sources))
+
     def test_runtime_rejects_a_wheel_abi_for_another_python_version(self):
         config = json.loads(builder.CONFIG.read_text(encoding='utf-8'))
         builder.validate_runtime(config)
