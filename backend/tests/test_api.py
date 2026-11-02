@@ -46,7 +46,7 @@ def test_health_and_runtime_schema_match_implemented_contract(config):
         Draft202012Validator({'$ref': '#/components/schemas/Health', 'components': CONTRACT['components']}).validate(response.json())
         schema = client.get('/api/openapi.json').json()
         assert set(schema['paths']) == {'/api/health', '/api/settings', '/api/modules/check',
-                                       '/api/modules/path-template', '/api/modules/pm-candidates', '/api/modules/dates', '/api/modules/files',
+                                       '/api/modules/path-template', '/api/modules/pm-candidates', '/api/modules/discover', '/api/modules/dates', '/api/modules/files',
                                        '/api/profiles','/api/profiles/detail','/api/profiles/draft',
                                        '/api/profiles/validate','/api/profiles/approve','/api/profiles/proposals',
                                        '/api/jobs','/api/jobs/{job_id}','/api/jobs/{job_id}/cancel','/api/jobs/{job_id}/files',

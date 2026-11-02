@@ -47,6 +47,33 @@ class PmCandidateResult(ApiModel):
     sampled_lines: int = Field(ge=0)
 
 
+class ModuleDiscoveryRequest(ApiModel):
+    selected_path: str = Field(min_length=1)
+    target_date: str | None = Field(default=None, pattern=r'^\d{8}$')
+    recent: int = Field(default=30, ge=1)
+
+
+class DiscoveredModule(ApiModel):
+    folder: str | None
+    path_template: str
+    first_date: str = Field(pattern=r'^\d{8}$')
+    last_date: str = Field(pattern=r'^\d{8}$')
+    date_count: int = Field(ge=1)
+    log_names: list[PmCandidate]
+
+
+class ModuleDiscoveryResult(ApiModel):
+    state: Literal['found', 'no_modules', 'date_missing', 'no_dates']
+    root: str
+    date_count: int = Field(ge=0)
+    oldest_date: str | None
+    newest_date: str | None
+    scanned_dates: list[str]
+    modules: list[DiscoveredModule]
+    sampled_files: int = Field(ge=0)
+    sampled_lines: int = Field(ge=0)
+
+
 class PageInfo(ApiModel):
     next_cursor: str | None
     previous_cursor: str | None

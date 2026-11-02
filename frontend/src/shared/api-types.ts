@@ -114,6 +114,9 @@ export type ApiPmCandidateRequest = { "path_template": string; "target_date": st
 export type ApiLineRef = { "source_file": string; "line_no": number }
 export type ApiPmCandidate = { "pm": string; "line_count": number; "evidence": Array<ApiLineRef> }
 export type ApiPmCandidateResult = { "state": "single" | "multiple" | "none"; "candidates": Array<ApiPmCandidate>; "sampled_files": number; "sampled_lines": number }
+export type ApiModuleDiscoveryRequest = { "selected_path": string; "target_date"?: string | null; "recent"?: number }
+export type ApiDiscoveredModule = { "folder": string | null; "path_template": string; "first_date": string; "last_date": string; "date_count": number; "log_names": Array<ApiPmCandidate> }
+export type ApiModuleDiscoveryResult = { "state": "found" | "no_modules" | "date_missing" | "no_dates"; "root": string; "date_count": number; "oldest_date": string | null; "newest_date": string | null; "scanned_dates": Array<string>; "modules": Array<ApiDiscoveredModule>; "sampled_files": number; "sampled_lines": number }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }
@@ -155,6 +158,7 @@ export interface BackendOperations {
   previewBaseline: { input: { body: ApiBaselineCreate }; output: ApiBaselinePreview }
   getBaseline: { input: { path: { "baseline_id": string } }; output: ApiBaseline }
   getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
+  discoverModules: { input: { body: ApiModuleDiscoveryRequest }; output: ApiModuleDiscoveryResult }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","getJobSummary"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","getJobSummary","discoverModules"] as const

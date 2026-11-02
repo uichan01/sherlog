@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from api.catalog_models import (AccessCheck, DateItemPage, LogFilePage, PathTemplateRequest, PathTemplateResult,
-                                PmCandidateRequest, PmCandidateResult)
+                                PmCandidateRequest, PmCandidateResult, ModuleDiscoveryRequest, ModuleDiscoveryResult)
 from api.catalog_service import CatalogService
 from api.errors import ApiError
 from api.models import ErrorResponse
@@ -22,7 +22,7 @@ Cursor = Annotated[str | None, Query(min_length=1)]
 
 async def catalog_input(request: Request):
     # Pre-registration calls have no module yet and take a JSON body instead.
-    unregistered = request.url.path.endswith(('/path-template', '/pm-candidates'))
+    unregistered = request.url.path.endswith(('/path-template', '/pm-candidates', '/discover'))
     allowed = set() if unregistered else {'module_id'}
     if request.url.path.endswith('/dates'):
         allowed |= {'month', 'limit', 'cursor'}
@@ -82,6 +82,13 @@ async def infer_path_template(body: PathTemplateRequest, request: Request, respo
 async def find_pm_candidates(body: PmCandidateRequest, request: Request, response: Response, service: Service):
     response.headers['Cache-Control'] = 'no-store'
     return await connected(request, service.pm_candidates(body))
+
+
+@router.post('/discover', operation_id='discoverModules', response_model=ModuleDiscoveryResult,
+             dependencies=[Depends(catalog_input)], responses=ERRORS)
+async def discover_modules(body: ModuleDiscoveryRequest, request: Request, response: Response, service: Service):
+    response.headers['Cache-Control'] = 'no-store'
+    return await connected(request, service.discover(body))
 
 
 @router.get('/dates', operation_id='listLogDates', response_model=DateItemPage,
