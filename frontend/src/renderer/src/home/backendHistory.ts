@@ -65,7 +65,6 @@ export class BackendHistoryModel {
       }
       const { items, page } = response.data
       if (!Array.isArray(items) || items.some(job => !valid(job)) || new Set(items.map(job => job.job_id)).size !== items.length || !page || typeof page.provisional !== 'boolean' || ![page.next_cursor, page.previous_cursor].every(value => value === null || typeof value === 'string')) throw Error('분석 이력 응답을 확인하지 못했어요.')
-      const rows = items.map(job => { const live = this.observed.get(job.job_id); return { id: job.job_id, job: live && live !== observed.get(job.job_id) ? live : job, error: '' } }).filter(row => matches(row.job, f))
       // Separate status queries keep an active job visible to admission checks even when the history filter hides it.
       const active: Awaited<ReturnType<Api['listJobs']>>[] = []
       for (const mode of ['full','process_index'] as const) {
@@ -76,6 +75,7 @@ export class BackendHistoryModel {
       const knownActive = active.some(result => result.ok && Array.isArray(result.data.items) && result.data.items.some(job => valid(job) && activeJob(job)))
       const activeKnown = active.every(result => result.ok && Array.isArray(result.data.items) && result.data.items.every(valid))
       if (activeKnown && !knownActive) for (const [id, job] of observed) if (activeJob(job) && this.observed.get(id) === job) this.observed.delete(id)
+      const rows = items.map(job => { const live = this.observed.get(job.job_id); return { id: job.job_id, job: live && live !== observed.get(job.job_id) ? live : job, error: '' } }).filter(row => matches(row.job, f))
       for (const job of items) if (this.observed.get(job.job_id) === observed.get(job.job_id)) this.observed.delete(job.job_id)
       this.cursor = cursor
       this.patch({ rows, page, pageNumber, modules: this.modules(items), active: activeKnown ? knownActive : this.state.active || knownActive })

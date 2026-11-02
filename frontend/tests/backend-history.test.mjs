@@ -50,3 +50,7 @@ test('active process-index jobs remain visible to admission checks with a full-m
 test('late delete response after disposal does not alter a remounted model',async()=>{
  const waiting=pending();const m=new BackendHistoryModel(api(undefined,()=>waiting.promise));await m.refresh();const removing=m.remove('server-only');m.dispose();m.initialize();await m.refresh();waiting.resolve({ok:true,status:204,data:null});assert.equal(await removing,false);assert.equal(m.snapshot().rows.length,1);assert.equal(m.snapshot().deletedId,'');m.dispose()
 })
+
+test('live completion while active-status queries are pending is not overwritten by a stale list row',async()=>{
+ const waiting=pending();const m=new BackendHistoryModel(api(async({query})=>query.status==='queued'&&query.mode==='full'?waiting.promise:query.status?ok():ok([job('a','queued')])));m.observe(job('a','queued'));const reading=m.refresh();await tick();m.observe(job('a'));waiting.resolve(ok());await reading;assert.equal(m.snapshot().rows[0].job.status,'completed');m.dispose()
+})
