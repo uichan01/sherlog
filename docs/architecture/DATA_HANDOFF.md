@@ -182,7 +182,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 python log_generator/generate_site.py --output datasets/site-small   # PM 3대 × 2일(2026-10-06~07), 로그 약 6MB
 ```
 
-- **모듈 설정:** PM마다 모듈 하나. `pm`은 `Module1`~`Module3`, 경로 틀은 `<output>/Module1/{날짜}`처럼 PM 폴더 아래 날짜 폴더다. 모듈의 `aliases`에 알람 줄의 PM 이름(`PM1`~`PM3`)을 넣어야 알람이 그 모듈에 이어진다.
+- **모듈 설정:** PM마다 모듈 하나. `pm`은 `Module1`~`Module3`, 경로 틀은 `<output>/{날짜}/Module1`이다. 1차 멘토링 기록의 구조(`Base Log Path\YYYYMMDD\Module1\`)처럼 날짜 폴더 아래 모듈 폴더가 있다. 모듈의 `aliases`에 알람 줄의 PM 이름(`PM1`~`PM3`)을 넣어야 알람이 그 모듈에 이어진다.
 - **알람:** 설정은 설비마다 알람 파일 하나다(`alarm_roots: {설비 ID: 경로}`, -163). 기본 사이트는 PM마다 알람 루트(`<output>/Module1_alarm/{날짜}.log`)를 두므로, PM마다 설비를 하나씩 등록한다(`EQ1`~`EQ3`). 설비 하나에 알람 파일 하나인 구성은 아래 시연 세트처럼 `alarm_layout="equipment"`로 만든다(`<output>/alarm/{날짜}.log`, 세 PM의 줄이 시각순으로 섞임). 실제가 어느 쪽인지는 5차 멘토링에서 확인한다(설계 4.3). 권장 설정값은 `truth/metadata.json`의 `pms[].equipment_id`·`alarm_roots`·`pm_aliases`에 있다.
 - **들어 있는 것:** 기본 사이트는 정상 공정만 있다. PM마다 하루 약 22장(PROC 뒤 POST), Step은 1~5분, 자정을 넘는 공정이 자연스럽게 생긴다. 웨이퍼 배정(-171), 4차 멘토링 시나리오(-172), 노이즈(-173)는 뒤 작업에서 더한다.
 - **정답:** `truth/labels.jsonl`은 모든 줄의 필드 정답이다(2장 형식, `source_root`는 `Module1`·`Module1_alarm`·`alarm`처럼 루트 폴더 이름). 시나리오를 넣으면 `truth/incidents.json`에 사건 정답(핵심 오류·전파·관련 알람·확인할 곳, 근거는 `루트/상대경로:행`)이 생긴다. 같은 시드면 바이트 단위로 같다.

@@ -64,9 +64,9 @@ python log_generator/generate_site.py --output datasets/site-small --pms 3 --day
 
 ```
 <output>/
-  Module1/20261006/sequence_00.log, Submodule1_00.log, FUNC_FNC_PROC_00.log, FUNC_FNC_POST_00.log, …   PM마다 모듈 로그 루트
-  Module1_alarm/20261006.log                                                                          PM마다 SCAMS 알람 루트
-  Module2/ …  Module2_alarm/ …  Module3/ …  Module3_alarm/ …
+  20261006/Module1/sequence_00.log, Submodule1_00.log, FUNC_FNC_PROC_00.log, FUNC_FNC_POST_00.log, …   Base\날짜\모듈(1차 멘토링 구조)
+  20261006/Module2/ …  20261006/Module3/ …  20261007/…
+  Module1_alarm/20261006.log  Module2_alarm/ …  Module3_alarm/ …                                      PM마다 SCAMS 알람 루트
   truth/labels.jsonl  metadata.json
 ```
 

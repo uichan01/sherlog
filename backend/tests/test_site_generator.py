@@ -48,13 +48,15 @@ def tree(root):
     return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob("*") if p.is_file()}
 
 
-def test_each_pm_has_its_own_log_and_alarm_root_for_every_day(site):
+def test_logs_follow_base_date_module_and_each_pm_has_an_alarm_root(site):
     out, meta = site
-    pms = [f"Module{n}" for n in (1, 2, 3)]
-    assert sorted(p.name for p in out.iterdir()) == sorted([*pms, *(f"{pm}_alarm" for pm in pms), "truth"])
+    pms = [f"Module{n}" for n in (1, 2, 3)]  # Base\YYYYMMDD\Module1\ (1차 멘토링 기록)
+    assert sorted(p.name for p in out.iterdir()) == ["20261006", "20261007", *(f"{pm}_alarm" for pm in pms), "truth"]
+    for day in ("20261006", "20261007"):
+        assert sorted(p.name for p in (out / day).iterdir()) == pms
     for pm in pms:
-        assert sorted(p.name for p in (out / pm).iterdir()) == ["20261006", "20261007"]
         assert sorted(p.name for p in (out / f"{pm}_alarm").iterdir()) == ["20261006.log", "20261007.log"]
+    assert [item["path_template"] for item in meta["pms"]] == [f"{{날짜}}/{pm}" for pm in pms]
     assert meta["pm_aliases"] == {"PM1": "Module1", "PM2": "Module2", "PM3": "Module3"}
     for item in meta["pms"]:  # 하루 약 20장(생성기 계획 3장), PROC가 SUCCESS면 POST가 따른다
         assert 30 <= item["proc_runs"] == item["post_runs"] <= 60, item
@@ -65,8 +67,8 @@ def test_files_are_crlf_and_an_hour_file_holds_only_its_hour(site):
     for path in out.rglob("*.log"):
         data = path.read_bytes()
         assert data.endswith(b"\r\n") and data.count(b"\n") == data.count(b"\r\n"), path
-    for path in out.glob("Module?/*/*.log"):  # 빈 시간 파일이 없고, 줄의 날짜·시는 파일 위치와 같다
-        day, hour = path.parent.name, path.stem.rsplit("_", 1)[1]
+    for path in out.glob("*/Module?/*.log"):  # 빈 시간 파일이 없고, 줄의 날짜·시는 파일 위치와 같다
+        day, hour = path.parent.parent.name, path.stem.rsplit("_", 1)[1]
         stamp = f"[{day[:4]}/{day[4:6]}/{day[6:]} {hour}:"
         lines = path.read_text(encoding="utf-8").splitlines()
         assert lines and all(line.startswith(stamp) for line in lines), path
@@ -76,7 +78,7 @@ def test_files_are_crlf_and_an_hour_file_holds_only_its_hour(site):
 def test_default_profile_reads_every_line_as_labelled(name, request):
     out, meta = request.getfixturevalue(name)
     by_type = {t.log_type: t for t in PROFILE.log_types}
-    roots = [(str(out / item["log_root"] / "{날짜}"), item["log_root"], item["pm"]) for item in meta["pms"]]
+    roots = [(str(out / item["path_template"]), item["pm"], item["pm"]) for item in meta["pms"]]
     roots += [(str(out / root / "{날짜}.log"), root, None) for root in meta["alarm_roots"].values()]  # 알람 줄은 줄의 PM 이름으로
     events = {}
     for template, source_root, pm in roots:
@@ -126,7 +128,8 @@ def test_same_seed_gives_same_bytes_and_overwrites_only_its_own_folder(tmp_path)
 
 def test_demo_has_one_equipment_alarm_file_and_one_incident_per_pm(demo):
     out, meta = demo
-    assert sorted(p.name for p in out.iterdir()) == ["Module1", "Module2", "Module3", "README.md", "alarm", "truth"]
+    assert sorted(p.name for p in out.iterdir()) == ["20261006", "README.md", "alarm", "truth"]
+    assert sorted(p.name for p in (out / "20261006").iterdir()) == ["Module1", "Module2", "Module3"]
     assert meta["alarm_roots"] == {"EQ1": "alarm"} and {item["equipment_id"] for item in meta["pms"]} == {"EQ1"}
     alarm = (out / "alarm" / "20261006.log").read_text(encoding="utf-8")
     assert all(f"[{pm}]" in alarm for pm in ("PM1", "PM2", "PM3"))  # 세 PM의 알람이 한 파일에 시각순으로
