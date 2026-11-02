@@ -32,7 +32,7 @@ summary = summarize_day(date, files, events)                 # 날짜 선택 화
 targets = files_in_range(template, start_ts, end_ts, profile, "PM1")   # ③ 고른 공정의 시간 범위 파일(날짜를 넘어서도)
 jobs = [FileJob(root_dir(template) / f.source_file, f, pm="PM1") for f in targets]
 for result in parse_files(jobs, profile):                    # 파일이 끝나는 순서대로 하나씩
-    if result.error:                                         # 그 파일만 실패. 나머지는 계속된다
+    if result.error:                                         # 그 파일만 실패(일시 오류는 이미 한 번 더 해 본 뒤). 나머지는 계속된다
         ...                                                  # "timeout", "unknown_log_type", "작업자가 비정상 종료했다", "예외이름: 내용"
     else:
         result.read.events, result.read.stats, result.read.state   # ParsedEvent 목록, ParseStats, FileState
@@ -164,7 +164,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 | `decode_error` | 안 걸린 줄, 엔진 `partial` | 프로파일의 어느 인코딩으로도 글자를 못 읽었다 | `encodings` |
 | `no_rule_matched` | 안 걸린 줄 | 줄 머리는 맞는데 맞는 메시지 규칙이 없다 | 규칙 추가 |
 | `pm_mismatch`, `ts_format_mismatch`, `ts_truncated`, `level_unmapped`, `process_type_unknown`, `line_incomplete` | 엔진 `partial` | 줄의 PM이 경로와 다름 / 시각 형식 불일치(원래 값은 이벤트의 `attrs.ts_raw`, 보고서의 `ts_examples`) / 시각 뒤의 소수 초·초를 버림 / 레벨 대응 없음 / 공정 표기 대응 없음 / 쓰는 중이던 마지막 줄 | 설계 6.1 |
-| `timeout`, `unknown_log_type`, `작업자가 비정상 종료했다`, `예외이름: 내용` | 파일(`FileResult.error`, `failed_files`) | 30초 초과 / 이름 규칙에 안 맞음 / 작업자 종료 / 읽기 오류 | 파일 하나만 실패. 나머지는 계속 |
+| `timeout`, `unknown_log_type`, `작업자가 비정상 종료했다`, `예외이름: 내용` | 파일(`FileResult.error`, `failed_files`) | 30초 초과 / 이름 규칙에 안 맞음 / 작업자 종료 / 읽기 오류 | 파일 하나만 실패. 나머지는 계속. 작업자 종료와 OS 오류(없는 파일 제외)는 2초 뒤 한 번 더 해 본 뒤의 결과다(-256). 그 파일만 다시 읽으려면 그 `FileJob`만 `parse_files`에 넘긴다 |
 
 ## 7. DATA 형식을 바꿀 때
 
