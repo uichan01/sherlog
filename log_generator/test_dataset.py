@@ -25,6 +25,23 @@ class DatasetTests(unittest.TestCase):
                     for rel in left_files:
                         self.assertEqual((left / rel).read_bytes(), (right / rel).read_bytes())
 
+    def test_rewrites_only_its_own_run_folders(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            real = root / "S1_001" / "logs" / "20261006"  # 실제 로그 폴더를 잘못 가리킨 경우
+            real.mkdir(parents=True)
+            (real / "sequence_10.log").write_text("real", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                generate("S1", 1, 42, root, 0.15, 0.05)
+            self.assertEqual((real / "sequence_10.log").read_text(encoding="utf-8"), "real")
+            self.assertFalse((root / "S1_001" / "metadata.json").exists())  # 아무것도 쓰지 않았다
+
+            own = root / "own"
+            first = generate("S2", 1, 42, own, 0.15, 0.05)[0]
+            before = {p.relative_to(first): p.read_bytes() for p in first.rglob("*") if p.is_file()}
+            generate("S2", 1, 42, own, 0.15, 0.05)  # 자기가 만든 폴더는 다시 쓴다
+            self.assertEqual(before, {p.relative_to(first): p.read_bytes() for p in first.rglob("*") if p.is_file()})
+
     def test_mapping_tamper_is_detected(self):
         with tempfile.TemporaryDirectory() as temp:
             run = generate("S2", 1, 7, Path(temp), 0.15, 0.05)[0]

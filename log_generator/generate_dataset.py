@@ -19,6 +19,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path(__file__).resolve().parent / "log_gen.py"
+SOURCE_NAME = str(SOURCE.relative_to(PROJECT_ROOT)).replace("\\", "/")  # metadata.json의 표시. 이 생성기가 만든 실행 폴더인지 본다
 spec = importlib.util.spec_from_file_location("semes_supplied_log_gen", SOURCE)
 legacy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(legacy)
@@ -80,6 +81,15 @@ SCAMS_BACKGROUND = [
 
 def dump(path: Path, data: object) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _ours(run_dir: Path) -> bool:
+    """이 생성기가 만든 실행 폴더인지. metadata.json에 생성기 표시가 있어야 한다."""
+    marker = run_dir / "metadata.json"
+    try:
+        return not run_dir.is_symlink() and json.loads(marker.read_text(encoding="utf-8")).get("source_generator") == SOURCE_NAME
+    except (OSError, ValueError, AttributeError):  # 없거나 깨졌거나 JSON 객체가 아니면 남의 폴더로 본다
+        return False
 
 
 @dataclass
@@ -509,6 +519,9 @@ class RunBuilder:
         run_dir = root / run_id
         logs = run_dir / "logs"
         alarm = run_dir / "alarm"
+        if run_dir.exists() and any(run_dir.iterdir()) and not _ours(run_dir):
+            # 실제 로그 폴더를 잘못 가리켜도 지우거나 덮어쓰지 않는다(-258)
+            raise ValueError(f"{run_dir}: 비어 있지 않고 이 생성기가 만든 실행 폴더도 아니어서 쓰지 않는다")
         for folder in (logs, alarm):
             if folder.exists():
                 if not folder.resolve().is_relative_to(root.resolve()) or folder.is_symlink():
@@ -579,7 +592,7 @@ class RunBuilder:
             "scams_missing_severity_lines": missing_severity,
             "minimum_log_lines": MIN_LOG_LINES,
             "assumptions": "Synthetic conditional temperature and function timing distributions; POST runs after every SUCCESS PROC with the PROC line structure; no verified equipment behavior.",
-            "source_generator": str(SOURCE.relative_to(PROJECT_ROOT)).replace("\\", "/"),
+            "source_generator": SOURCE_NAME,
         }
         dump(run_dir / "ground_truth.json", truth)
         dump(run_dir / "event_mapping.json", mapping)
