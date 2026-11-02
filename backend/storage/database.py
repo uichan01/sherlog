@@ -206,9 +206,7 @@ class Database:
         if not created:
             # Probe an existing DB read-only before opening any writable handle.
             with closing(self._connect(readonly=True, check_wal=False)) as probe:
-                if probe.execute('PRAGMA user_version').fetchone()[0] != SCHEMA_VERSION:
-                    raise StorageError('DB_UNSUPPORTED_VERSION')
-                self._verify(probe, sql)
+                self.verify_existing(probe, sql)
         connection = self._connection = self._connect()
         if connection.execute("SELECT json_valid('{}')").fetchone()[0] != 1:
             raise StorageError('DB_UNSUPPORTED_SQLITE')
@@ -268,10 +266,18 @@ class Database:
                     if not tokens:
                         del self._job_leases[job_id]
 
-    def _verify(self, connection, sql):
+    @classmethod
+    def verify_existing(cls, connection, sql=None):
+        """Read-only compatibility check shared by startup and offline snapshots."""
+        if connection.execute('PRAGMA user_version').fetchone()[0] != SCHEMA_VERSION:
+            raise StorageError('DB_UNSUPPORTED_VERSION')
+        cls._verify(connection, SCHEMA.read_text(encoding='utf-8') if sql is None else sql)
+
+    @classmethod
+    def _verify(cls, connection, sql):
         with closing(sqlite3.connect(':memory:', isolation_level=None)) as expected:
             expected.executescript(sql)
-            if self._signature(connection) != self._signature(expected):
+            if cls._signature(connection) != cls._signature(expected):
                 raise StorageError('DB_SCHEMA_MISMATCH')
         if connection.execute('PRAGMA foreign_key_check').fetchone() is not None:
             raise StorageError('DB_CORRUPT')
