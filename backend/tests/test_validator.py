@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from parsing.catalog import list_files, root_dir
+from parsing.catalog import list_files, quick_check_files, root_dir
 from parsing.models import LogFile
 from parsing.profile import ParsingProfile
 from parsing.runner import FileJob
@@ -32,11 +32,9 @@ def alarm_job():
 
 
 def quick_jobs():
-    """빠른 확인처럼 종류마다 첫 파일 하나."""
-    first = {}
-    for job in day_jobs() + [alarm_job()]:
-        first.setdefault(job.log_file.log_type, job)
-    return list(first.values())
+    """빠른 확인처럼 종류·파일 이름 묶음마다 대표 파일 하나(BE profile_service와 같은 고르기)."""
+    jobs = {job.log_file.source_file: job for job in day_jobs() + [alarm_job()]}
+    return [jobs[f.source_file] for f in quick_check_files([job.log_file for job in jobs.values()])]
 
 
 def submodule_job(path):
@@ -94,10 +92,26 @@ def test_quick_check_reads_first_lines_and_gates(broken, can_proceed):
 
     report, types = report_of(quick_jobs(), edited(change), max_lines=200)
     assert report.can_proceed is can_proceed
-    assert all(t.total <= 200 and t.files == 1 for t in types.values())
+    assert all(t.total <= 200 * t.files for t in types.values())
+    assert {name: t.files for name, t in types.items()} == {"sequence": 1, "submodule": 2, "alarm": 1}  # 공정 파일 + Submodule
     if broken:
         assert types[broken].verdict == "none"
     assert types["submodule"].verdict == "all"
+
+
+def test_quick_check_reads_submodule_function_lines():
+    # 함수 Run 규칙이 틀린 프로파일. 종류마다 첫 파일(공정 파일 FUNC_FNC_PROC_18)만 보던 때는 '모두 읽음'으로 통과했다(-257)
+    def change(types):
+        for rule in types["submodule"]["rules"]:
+            if rule["id"] in ("function_run", "function_run_noargs"):
+                rule["regex"] = r"^NEVER$"
+
+    first = {}
+    for job in day_jobs():
+        first.setdefault(job.log_file.log_type, job)
+    _, before = report_of(list(first.values()), edited(change), max_lines=200)
+    _, after = report_of(quick_jobs(), edited(change), max_lines=200)
+    assert before["submodule"].verdict == "all" and after["submodule"].verdict == "partial"
 
 
 @pytest.mark.parametrize("position", [0, None])

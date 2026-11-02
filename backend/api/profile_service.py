@@ -12,7 +12,7 @@ from api.profile_models import ProfileValidation, ProfileSummaryPage
 from api.profile_repository import ProfileRepository, load_profile, precondition, public_record, record_tag, row_for, rules_digest
 from api.profile_runner import ProfileRunner
 from api.settings_service import find_module, module_scope
-from parsing.catalog import root_dir
+from parsing.catalog import quick_check_files, root_dir
 from parsing.models import LogFile
 from parsing.runner import FileJob
 from storage import encode_json
@@ -115,13 +115,8 @@ class ProfileService:
                 if key != 'alarm' and 'alarm' in roots and file.log_type == 'alarm':
                     continue
                 available.append(file)
-        chosen = []
-        seen = set()
-        for file in available:
-            if file.log_type is None or file.log_type not in seen:
-                chosen.append(file)
-                if file.log_type is not None:
-                    seen.add(file.log_type)
+        # 종류·파일 이름 묶음마다 대표 파일 하나(DATA). 종류마다 첫 파일만 고르면 Submodule 함수 줄을 못 본다(-257)
+        chosen = quick_check_files(available)
         jobs = [FileJob(root_dir(roots[file.source_root]['path_template']) / file.source_file,file,
                         pm=None if file.log_type == 'alarm' else module.pm) for file in chosen]
         probe_files = [{'path':str(job.path),'base':str(root_dir(roots[job.log_file.source_root]['path_template']))}

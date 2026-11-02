@@ -123,7 +123,7 @@ def check_profile(
     cancel_event=None,
     mp_context=None,
 ) -> ProfileReport:
-    """프로파일을 파일들에 돌려 검토 수치를 낸다. 빠른 확인은 종류마다 첫 파일 하나와 max_lines=200을 넘긴다.
+    """프로파일을 파일들에 돌려 검토 수치를 낸다. 빠른 확인은 catalog.quick_check_files가 고른 파일(종류·이름 묶음마다 대표 하나)과 max_lines=200을 넘긴다.
 
     max_lines는 파일마다 적용한다. 파일을 하나도 넘기지 않은 종류도 '맞지 않음'으로 보고에 들어간다.
     종류를 모르는 파일(log_type 없음)은 읽지 않고 이름만 unknown_files에 남긴다. 빠른 확인에도 모두 넘긴다.

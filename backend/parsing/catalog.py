@@ -7,8 +7,9 @@ source_file은 `{날짜}` 앞부분이 가리키는 폴더 기준 상대 경로�
 
 import re
 import stat
+from collections import Counter
 from datetime import datetime, timedelta
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Dict, List, Optional, Tuple
 
 from parsing.engine import IncrementalRead, match_file, read_incremental
@@ -16,6 +17,7 @@ from parsing.models import PROCESS_EVENTS, DaySummary, EventType, LogFile, Parse
 from parsing.profile import LogTypeProfile, ParsingProfile
 
 DATE_TOKEN = "{날짜}"
+QUICK_MAX_FILES = 20  # 빠른 확인(FR-04)에서 종류마다 볼 파일 수 상한. 이름 묶음이 더 많으면 파일이 많은 묶음부터
 
 
 def _split(template: str) -> Tuple[str, str]:
@@ -102,6 +104,22 @@ def list_files(template: str, date: str, profile: Optional[ParsingProfile], sour
             )
         )
     return files
+
+
+def quick_check_files(files: List[LogFile]) -> List[LogFile]:
+    """빠른 확인(FR-04)에 넘길 파일. 종류마다 파일 이름 묶음(이름에서 숫자를 뗀 것: FUNC_FNC_PROC_, Submodule_, sequence_ …)별로
+    가장 큰 파일 하나를 고른다. 종류마다 첫 파일만 보면 이름순이라 submodule은 공정 파일만 골라 함수 줄을 한 줄도 못 본다(-257).
+    종류를 모르는 파일은 읽지 않고 이름만 보고하므로 모두 넘긴다. 순서는 받은 목록 그대로다."""
+    groups: Dict[Tuple[str, str], List[LogFile]] = {}
+    for f in files:
+        if f.log_type is not None:
+            groups.setdefault((f.log_type, re.sub(r"\d+", "", PurePosixPath(f.source_file).name)), []).append(f)
+    picked, taken = set(), Counter()
+    for (log_type, _), members in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        if taken[log_type] < QUICK_MAX_FILES:
+            taken[log_type] += 1
+            picked.add(id(max(members, key=lambda f: f.size)))  # 같은 크기면 목록에서 앞선 파일
+    return [f for f in files if f.log_type is None or id(f) in picked]
 
 
 def index_processes(
