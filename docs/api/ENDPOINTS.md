@@ -657,7 +657,7 @@ terminal 작업의 파일 품질·레시피·실행/사건 수·1분 알람 집�
 
 구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-11 · 요구사항: FR-01
 
-selected_path 하나로 DATA discover_modules 결과를 필드·값 그대로 반환한다. target_date를 생략하면 최신 날짜 폴더 recent개(기본 30)를 훑는다. 날짜 폴더를 직접 고르면 그 날짜만 본다. 후보는 폴더 이름과 로그 속 PM 이름·파일/행 근거를 구분하며 자동 등록하지 않는다. 별도 프로세스·5초·8MiB 제한이며 경로 없음 404, 권한 없음 403, 그 밖 작업 실패 503이다. 후보 없음도 200과 no_dates/no_modules/date_missing state로 반환한다. 기존 inferPathTemplate/findPmCandidates는 FE 이전까지 유지한다.
+selected_path 하나로 DATA discover_modules 결과를 필드·값 그대로 반환한다. target_date를 생략하면 최신 날짜 폴더 recent개(기본 30)를 훑는다. 날짜 폴더를 직접 고르면 그 날짜만 본다. 후보는 폴더 이름과 로그 속 PM 이름·파일/행 근거를 구분하며 자동 등록하지 않는다. 별도 프로세스·5초·8MiB 제한이며 경로 없음 404, 권한 없음 403, 그 밖 작업 실패 503이다. 후보 없음도 200과 no_dates/no_modules/date_missing state로 반환한다. -254 FE 탐색/다중 등록은 dev 병합됐으며 기존 inferPathTemplate/findPmCandidates는 호환·수동 입력 경로를 위해 유지한다. 삭제는 별도 호출자 점검 후 진행한다.
 
 요청 JSON: `ModuleDiscoveryRequest` (아래 DTO 필드표 참조).
 

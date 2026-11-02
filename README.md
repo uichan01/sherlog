@@ -60,11 +60,11 @@ LLM 기반 핵심 오류·특이사항 선별
 | Backend | Python, FastAPI |
 | Database | SQLite |
 | AI | LLM Structured Output, JSON Schema |
-| Packaging | PyInstaller |
+| Packaging | Electron Builder + Windows embeddable Python 3.14.10 |
 
-> 현재는 프로젝트 명세와 더미 로그를 기반으로 핵심 데이터 계약과 파싱·분석 엔진을 설계하는 단계입니다.
+> 2026-11-02 기준 DATA/BE 2 계산 모듈과 BE 1 저장·API 기반은 dev에 반영됐습니다. BE 2 진입 함수(-180)와 실제 전체 분석(-84), AI 실호출·목표 PC 검증을 이어가는 단계입니다.
 
-로컬 백엔드의 health·세션 확인·공통 오류 기반을 구현했습니다. 설치·실행·검증은 [백엔드 실행 안내](docs/BACKEND_SETUP.md)를 따릅니다. 분석 업무 API와 SQLite Repository·Electron 연동은 후속 작업입니다.
+로컬 백엔드의 40개 HTTP 동작·SQLite Repository와 고정 Electron bridge를 구현했습니다. 설치·실행·검증은 [백엔드 실행 안내](docs/BACKEND_SETUP.md), 실제 분석·AI·제품 검증의 남은 범위는 [BE 작업표](docs/BE_IMPLEMENTATION_STATUS.md)를 따릅니다.
 
 ## 🕵️ Team Holmes
 
