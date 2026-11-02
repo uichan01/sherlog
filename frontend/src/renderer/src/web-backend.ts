@@ -49,7 +49,7 @@ if (import.meta.env.VITE_SHERLOG_API === '1') {
       getConnectionStatus: connectionStatus,
       restart: connectionStatus
     }) as BackendApi,
-    selectFolder: () => askPath('서버의 로그 폴더 경로 (합성 로그: /data/logs/ModuleN/YYYYMMDD)', '/data/logs/Module1/20261006'),
+    selectFolder: () => askPath('서버의 로그 폴더 경로 (합성 로그: /data/logs/YYYYMMDD/PMn)', '/data/logs/20261006/PM1'),
     selectAlarmFile: () => askPath('서버의 알람 파일 경로', '/data/logs/Module1_alarm/20261006.log'),
     exportTimeline: async () => ({ status: 'error', code: 'DESKTOP_ONLY' }),
     cancelTimelineExport: async () => {}
