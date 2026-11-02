@@ -4,6 +4,7 @@ import type { ApiAnalysisCreate, ApiTimelineOverview, ApiCoverage } from '../../
 import { Button } from '../../components/ui/button'
 import { FollowupModel, classifications, purposes, activeAnalysis, type IncidentQuery } from './followupModel.ts'
 import type { TimelineFilters } from './model.ts'
+import { IncidentFeedback } from './IncidentFeedback'
 
 const shown=(x:unknown)=>x===null||x===undefined?'미기록':String(x)
 export function Coverage({rows}:{rows:ApiCoverage[]}){return <details><summary>관측 품질 {rows.length}개 · 빈 결과는 정상 판정이 아니에요</summary>{rows.map(row=><p key={row.source_root}>{row.source_root} · {row.state} · {row.stats?`파싱 성공 ${row.stats.ok}, 부분 ${row.stats.partial}, 실패 ${row.stats.unparsed}`:'통계 미제공'}{row.issues.map((x,i)=><span key={i}> · {x.code}: {x.message}</span>)}</p>)}</details>}
@@ -30,7 +31,7 @@ export function Incidents({api,jobId,onEvidence,onClear,onExecution}:{api:Backen
       {incident.incident.execution_id&&<Button variant="outline" disabled={s.working} onClick={()=>onExecution(incident.incident.execution_id!)}>관련 실행 상세</Button>}
       <details><summary>코드 수치 근거</summary><pre>{JSON.stringify(incident.incident.metrics,null,2)}</pre></details>
       <h3>역할별 저장 근거</h3>{incident.evidence.map((e,i)=><div className="actual-evidence" key={`${e.role}-${e.record.event.event_id}-${i}`}><strong>{e.role}</strong><p className="mono-2 actual-message">{e.record.event.message}</p><Button variant="link" onClick={()=>onEvidence(e.record.event.event_id)}>{e.record.event.source_file}:{e.record.event.line_no} · {shown(e.record.event.ts)}</Button></div>)}
-      <details><summary>저장된 사용자 판단 {incident.incident.feedback.length}개 · 읽기 전용</summary><pre>{JSON.stringify(incident.incident.feedback,null,2)}</pre></details>
+      <IncidentFeedback key={incident.incident.incident_id} api={api} jobId={jobId} incidentId={incident.incident.incident_id}/>
       <h3>요청형 AI 분석</h3><p>기본 AI 제공자는 아직 없어요. 요청 실패를 성공으로 표시하지 않으며, 여기서 설정을 자동 변경하지 않아요.</p>
       <label>AI 요청 목적<select disabled={s.working} value={purpose} onChange={e=>{setConsent(false);setPurpose(e.target.value as ApiAnalysisCreate['purpose'])}}>{Object.entries(purposes).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
       <label className="sl-check"><input type="checkbox" checked={consent} disabled={s.working} onChange={e=>setConsent(e.target.checked)}/>선택한 사건의 저장 근거를 AI 제공자에게 보내 분석을 요청하는 데 동의해요.</label>
