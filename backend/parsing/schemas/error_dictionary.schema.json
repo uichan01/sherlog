@@ -1,0 +1,151 @@
+{
+  "$defs": {
+    "ErrorCategory": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "ErrorCategory",
+      "type": "object"
+    },
+    "ErrorPattern": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "error",
+            "alarm"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Template"
+        },
+        "alarm_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alarm Id"
+        },
+        "source": {
+          "default": "manual",
+          "enum": [
+            "manual",
+            "llm"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "kind"
+      ],
+      "title": "ErrorPattern",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "승인·버전 흐름은 파싱 프로파일과 같다. 패턴은 위에서부터 처음 맞은 하나만 쓴다.",
+  "properties": {
+    "name": {
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "validated",
+        "approved"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "categories": {
+      "items": {
+        "$ref": "#/$defs/ErrorCategory"
+      },
+      "minItems": 1,
+      "title": "Categories",
+      "type": "array"
+    },
+    "patterns": {
+      "items": {
+        "$ref": "#/$defs/ErrorPattern"
+      },
+      "title": "Patterns",
+      "type": "array"
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "status",
+    "categories",
+    "patterns"
+  ],
+  "title": "ErrorDictionary",
+  "type": "object"
+}

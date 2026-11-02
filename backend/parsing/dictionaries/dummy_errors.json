@@ -2,18 +2,18 @@
   "name": "dummy-errors",
   "version": 1,
   "status": "draft",
-  "categories": {
-    "timeout": "대기·시간 초과를 알리는 문장",
-    "interlock": "인터락이 걸렸다는 문장",
-    "sensor": "센서 값을 읽지 못했다는 문장",
-    "motion": "구동·위치 오류 문장",
-    "vacuum": "진공 오류 문장",
-    "temperature": "온도가 범위를 벗어났다는 문장",
-    "wafer": "웨이퍼 감지 오류 문장",
-    "safety": "도어 열림·비상 정지 문장",
-    "warning": "경고 알람",
-    "operator_prompt": "작업자에게 확인을 묻는 알람"
-  },
+  "categories": [
+    {"id": "timeout", "name": "시간 초과", "description": "대기·시간 초과를 알리는 문장"},
+    {"id": "interlock", "name": "인터락", "description": "인터락이 걸렸다는 문장"},
+    {"id": "sensor", "name": "센서", "description": "센서 값을 읽지 못했다는 문장"},
+    {"id": "motion", "name": "구동·위치", "description": "구동·위치 오류 문장"},
+    {"id": "vacuum", "name": "진공", "description": "진공 오류 문장"},
+    {"id": "temperature", "name": "온도", "description": "온도가 범위를 벗어났다는 문장"},
+    {"id": "wafer", "name": "웨이퍼 감지", "description": "웨이퍼 감지 오류 문장"},
+    {"id": "safety", "name": "안전", "description": "도어 열림·비상 정지 문장"},
+    {"id": "warning", "name": "경고", "description": "경고 알람"},
+    {"id": "operator_prompt", "name": "작업자 확인", "description": "작업자에게 확인을 묻는 알람"}
+  ],
   "patterns": [
     {"id": "wait_seconds_error", "category": "timeout", "kind": "error", "template": "WaitSeconds Error"},
     {"id": "timeout_error", "category": "timeout", "kind": "error", "template": "Timeout Error"},

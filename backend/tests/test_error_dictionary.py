@@ -4,8 +4,8 @@ import pytest
 from pydantic import ValidationError
 
 from parsing.catalog import list_dates, list_files, root_dir
-from parsing.error_dictionary import ErrorDictionary, classify
-from parsing.models import LogFile
+from parsing.error_dictionary import SCHEMA_PATH, ErrorDictionary, classify, schema_json
+from parsing.models import EventType, Level, LevelSource, LogFile, ParsedEvent, ParseStatus
 from parsing.profile import ParsingProfile
 from parsing.runner import FileJob, parse_files
 
@@ -71,6 +71,8 @@ def test_unseen_error_and_alarm_become_new_patterns(tmp_path):
     lambda d: d["patterns"][0].update(category="nowhere"),
     lambda d: d["patterns"][0].update(template="<*>"),  # 아무 문장에나 맞는다
     lambda d: d["patterns"][-1].update(template="x"),  # 알람에 템플릿
+    lambda d: d["categories"].append(dict(d["categories"][0])),  # 같은 카테고리 id
+    lambda d: d["categories"][0].update(name=""),  # 화면에 보일 이름이 없다
 ])
 def test_inconsistent_dictionary_is_rejected(change):
     import json
@@ -78,3 +80,35 @@ def test_inconsistent_dictionary_is_rejected(change):
     change(data)
     with pytest.raises(ValidationError):
         ErrorDictionary.model_validate(data)
+
+
+def test_error_like_lines_the_profile_does_not_read_become_candidates(tmp_path):
+    # 규칙에 안 걸린 새 형태의 오류는 오류 이벤트가 아니어서 사전이 보지 못했다. 분류하지 않고 오류 후보로 드러낸다(-210)
+    path = tmp_path / "Submodule98_18.log"
+    lines = [b"ERROR : Sensor Read Error", b"FATAL : Chamber Door Open", b"FATAL : Chamber Door Open",
+             b"Exception occurred while reading flow 12", b"chamber idle for 30 s"]
+    path.write_bytes(b"".join(HEAD + line + b"\r\n" for line in lines))
+    job = FileJob(path, LogFile(source_root="Module1", source_file=f"20261006/{path.name}", date="20261006", hour=18,
+                                log_type="submodule", size=0, mtime=0), pm="Module1")
+    report = classify(events_of([job]), DICTIONARY)
+    assert report.total == 1 and [g.key for g in report.known] == ["sensor_read_error"] and report.new == []
+    assert [(g.key, g.reason, g.count) for g in report.candidates] == [
+        ("FATAL : Chamber Door Open", "unparsed", 2),
+        ("Exception occurred while reading flow <*>", "unparsed", 1),
+    ]  # 오류 낱말이 없는 못 읽은 줄(chamber idle …)은 후보가 아니다
+
+
+def test_info_line_logged_as_error_is_a_candidate():
+    # 레벨 글자가 있는 로그에서 ERROR로 찍혔는데 일반 규칙이 info로 읽은 줄
+    def event(level, source, line):
+        return ParsedEvent(event_id=f"app/a.log:{line}", source_root="app", source_file="a.log", line_no=line,
+                           byte_offset=0, log_type="app", event_type=EventType.INFO, level=level, level_source=source,
+                           message="disk quota exceeded 91", parse_status=ParseStatus.OK, profile_version="p-v1")
+    report = classify([event(Level.ERROR, LevelSource.LOG, 1), event(Level.ERROR, LevelSource.RULE, 2),
+                       event(Level.INFO, LevelSource.LOG, 3)], DICTIONARY)
+    assert [(g.key, g.reason, g.event_ids) for g in report.candidates] == [("disk quota exceeded <*>", "log_level", ["app/a.log:1"])]
+    assert report.total == 0
+
+
+def test_committed_schema_matches_model():
+    assert SCHEMA_PATH.read_text(encoding="utf-8") == schema_json()
