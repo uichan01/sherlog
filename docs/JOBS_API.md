@@ -4,7 +4,7 @@
 
 ## 구현 범위와 호출
 
-작업 접수·가벼운 진행률·취소·파일 상태와 비정상 종료 복구를 기존 analysis_job/log_file/ai_analysis에 연결했다. 실제 DATA→BE 분석 실행기는 -84의 후속 범위다. **기본 runtime에는 실행기가 없으므로 접수한 작업은 queued/awaiting_executor로 대기한다.** 실제 파싱·완료·100%를 만들어 내지 않는다. 이 상태는 취소할 수 있고 재기동하면 중단 사유와 함께 failed가 된다.
+작업 접수·가벼운 진행률·취소·파일 상태와 비정상 종료 복구를 기존 analysis_job/log_file/ai_analysis에 연결했다. 실제 DATA→BE 분석 실행기는 -84의 [기본 분석 실행기](JOB_EXECUTOR.md)이며 앱 진입점이 주입한다. **실행기를 주입하지 않은 runtime(create_app 기본값)에서는 접수한 작업이 queued/awaiting_executor로 대기한다.** 이 포트 자체는 실제 파싱·완료·100%를 만들어 내지 않는다. 이 상태는 취소할 수 있고 재기동하면 중단 사유와 함께 failed가 된다.
 
 | API | 동작 |
 | --- | --- |
