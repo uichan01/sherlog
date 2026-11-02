@@ -31,7 +31,8 @@ async def run_job(ctx, *, limits=None):
         if files.config['mode'] == 'full':
             if start is not None:
                 window = await files.read_window(start, end)
-                alarm_observed = window.alarm_files_ready is True
+                alarm_observed = (window.alarm_files_ready is True
+                                  and await asyncio.to_thread(alarm_records_observed, ctx))
             await files.seal_catalog(start=start, end=end)
         config, profile, log_files, next_day = files.config, files.profile, dict(files.log_files), files.next_day
     if start is None:
@@ -46,6 +47,26 @@ async def run_job(ctx, *, limits=None):
     await ctx.advance('analyzing', 'saving', 80)
     await save(ctx, *result, chunk=limits.max_rows)
     await ctx.complete(required_ok=True)
+
+
+def alarm_records_observed(ctx):
+    """File presence alone cannot establish an observed zero alarm count.
+
+    DATA can finish a read while leaving an incomplete final line unread, or
+    preserving partial/unparsed lines. Keep such alarm coverage unknown in BE 2.
+    Date/window availability is checked separately by FileStageResult.
+    """
+    with ctx.service.database.reader() as unit:
+        files = unit.fetchall('SELECT log_type,size_bytes,read_offset,parse_stats_json FROM log_file '
+                              'WHERE job_id=? AND source_root=?', (ctx.job_id, 'alarm'))
+    for file in files:
+        saved = json.loads(file['parse_stats_json'])
+        stats = saved.get('stats')
+        if (file['log_type'] != 'alarm' or saved.get('state') != 'parsed'
+                or file['read_offset'] != file['size_bytes'] or saved.get('error') is not None
+                or not isinstance(stats, dict) or stats.get('partial') != 0 or stats.get('unparsed') != 0):
+            return False
+    return bool(files)
 
 
 def process_window(ctx, file_ids, target_day):

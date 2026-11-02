@@ -57,3 +57,5 @@ completed는 schema/citations/numbers/claims 모두 passed이고 evidence_versio
 합성 HTTP/SQLite 테스트는 exact prompt 전달, 토큰·줄 경계, 제외 표본/summary-only 인용 거부, 시각 원형·출처 교정, 숫자·단위·실행 상태 변조, 의미 검토 누락/허위 원인 거부, 과거 결과 차단을 확인한다. OpenAPI·예시·생성 TypeScript 및 실제 Windows Python 번들의 bridge 저장 응답 조회도 함께 검증한다.
 
 실제 AI 모델/tokenizer/reviewer 정확도·비용·Evidence Recall, 실제 -77/-80/-84 출력과의 통합, 결과 화면 연결과 목표 PC 검증은 남는다. 제공자 주입 인터페이스와 실패 경계가 준비됐다는 의미이며 실제 설비 원인 분석 품질의 인수 완료는 아니다. [요청형 API](ANALYSES_API.md), [P2 결정](requirements/P2_INTEGRATION_DECISIONS.md), [BE 현황](BE_IMPLEMENTATION_STATUS.md)을 함께 본다.
+
+-192의 [실제 사건·AI 근거 연동](INCIDENT_INTEGRATION.md)은 실제 DATA/BE 2 결과로 만든 사건에 이 경로를 적용한다. 합성 vocabulary/tokenizer/응답 제공자로 전송 프롬프트·저장 metrics·파일/행/Timestamp와 작업 경계를 대조하며, 실제 AI 모델 품질을 검증한 결과는 아니다.
