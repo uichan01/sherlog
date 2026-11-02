@@ -62,10 +62,10 @@ def test_new_db_exact_structure_pragmas_and_reopen_preserve_values(tmp_path):
             assert getter('PRAGMA journal_mode') == 'wal'
         with db.reader() as reader:
             tables = reader.fetchall("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'")
-            assert len(tables) == 11
-            assert sum(len(reader.fetchall(f'PRAGMA table_info({row["name"]})')) for row in tables) == 97
+            assert len(tables) == 12
+            assert sum(len(reader.fetchall(f'PRAGMA table_info({row["name"]})')) for row in tables) == 99
             assert reader.scalar("SELECT count(*) FROM sqlite_schema WHERE type='index' AND sql IS NOT NULL") == 11
-            assert reader.scalar("SELECT count(*) FROM sqlite_schema WHERE type='trigger'") == 9
+            assert reader.scalar("SELECT count(*) FROM sqlite_schema WHERE type='trigger'") == 12
             assert sum(len({row['id'] for row in reader.fetchall(f'PRAGMA foreign_key_list({table["name"]})')}) for table in tables) == 19
             assert reader.fetchall('PRAGMA foreign_key_check') == []
     assert not db.is_ready()
