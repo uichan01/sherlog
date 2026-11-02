@@ -46,7 +46,7 @@ async function flow(page,label,app){
  const first=page.getByRole('tab',{name:'모듈 · 로그 경로',exact:true});await first.focus();await page.keyboard.press('End');await expect(page.getByRole('tab',{name:'분석 기본값',exact:true})).toBeFocused()
  await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('101');await expect(save).toBeDisabled();await expect(main.getByRole('alert')).toContainText('0~100%')
  await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('8');await page.getByRole('spinbutton',{name:'End 누락 기준 (분)',exact:true}).fill('12');await page.getByRole('spinbutton',{name:'최대 근거 줄 수',exact:true}).fill('200')
- await page.getByRole('checkbox',{name:'사내 LLM 사용 허용 · 목업 옵션',exact:true}).check()
+ await page.getByRole('checkbox',{name:'사내 LLM 사용 허용',exact:true}).check()
  await save.click();await expect(main).toContainText('이번 세션에 목업 설정을 저장했어요');await expect(main.locator('.settings-savebar')).toHaveCount(0)
  await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('20')
  await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await expect(page.getByRole('dialog',{name:'저장하지 않은 변경',exact:true})).toBeVisible();await page.getByRole('button',{name:'계속 편집',exact:true}).click()
