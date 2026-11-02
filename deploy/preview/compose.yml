@@ -4,6 +4,7 @@ services:
     image: caddy:2
     restart: unless-stopped
     ports: ["0.0.0.0:80:80", "0.0.0.0:443:443"]
+    env_file: /srv/sherlog-preview/live.env   # {$SHERLOG_SESSION} — Caddyfile이 /api 요청에 넣는다
     volumes:
       - /srv/sherlog-preview/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -14,6 +15,21 @@ services:
       dockerfile: deploy/preview/Dockerfile
       args: { COMMIT: "${CI_COMMIT_SHORT_SHA:-local}" }
     restart: unless-stopped   # ports 없음 = 밖으로 안 열림
+  api:                        # API 연결판의 BE (S15P31B107-189)
+    build:
+      context: ../..
+      dockerfile: deploy/preview/Dockerfile.api
+    env_file: /srv/sherlog-preview/live.env
+    restart: unless-stopped   # ports 없음 = 밖으로 안 열림, Caddy를 거쳐야 들어온다
+    cpus: "1.0"               # CI 러너와 같은 서버라 상한을 둔다
+    mem_limit: 2g
+    pids_limit: 256
+    healthcheck:              # --wait가 기다릴 기준
+      test: ["CMD", "python", "-c", "import os,urllib.request as u;u.urlopen(u.Request('http://127.0.0.1:8000/api/health',headers={'X-Sherlog-Session':os.environ['SHERLOG_SESSION']}),timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
 volumes:
   caddy_data:
   caddy_config:
