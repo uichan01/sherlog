@@ -113,24 +113,27 @@ SHERLOG을 만드는 **Holmes**입니다.
 
 ## 🗺 개발 로드맵
 
-- [ ] 공통 `ParsedEvent` 데이터 계약 확정
-- [ ] 더미 로그용 수동 파싱 프로파일 구현
-- [ ] Run–End 페어링과 실행 흐름 복원
-- [ ] 정상 기준 및 오류 후보·중요도 근거 생성
-- [ ] FastAPI·SQLite 분석 파이프라인 구축
-- [ ] React·Electron 분석 화면 구현
-- [ ] LLM 기반 파싱 규칙과 핵심 오류 선별 연동
-- [ ] 실제 샘플 확대 및 회귀 평가
+> 2026-11-02 · dev 3de8eb1 대조. 상세 담당·병합·외부 검증은 [BE 작업표](docs/BE_IMPLEMENTATION_STATUS.md)를 따른다.
+
+- [x] 공통 `ParsedEvent` 계약·더미 로그용 수동 파싱 프로파일
+- [x] Run–End·계층·정상 기준·오류 후보 계산 모듈 (실제 통합 실행은 후속)
+- [x] FastAPI·SQLite 저장/조회 기반과 40개 HTTP 동작
+- [x] BE 1 파일 선택·중복 파싱 방지·DATA 순차 저장·취소 (-255 병합)
+- [ ] BE 2 진입 함수(-180)와 실제 전체 분석·관계 저장·완료 판정(-84) 연결
+- [ ] React·Electron 화면의 남은 실제 분석/비교 연결과 제품 검증
+- [ ] 실제 AI provider 연결·명시 요청 기반 실호출/품질 검증
+- [ ] 실제 샘플·목표 Windows PC의 전체 분석/메모리/조회/취소 검증
 
 ## 📚 문서
 
 - [프론트엔드 실행 환경](docs/FRONTEND_SETUP.md) — Electron·React 실행, 브라우저 미리보기, 빌드
 
 - [프로젝트 상세 명세](docs/PROJECT_SPEC.md)
+- [BE 구현 현황·남은 작업](docs/BE_IMPLEMENTATION_STATUS.md) · [백엔드 실행 안내](docs/BACKEND_SETUP.md)
 - [요구사항 명세서 (기능 · 화면)](docs/requirements/REQUIREMENTS_SPEC.md) · [Word](docs/requirements/REQUIREMENTS_SPEC.docx)
 - [DATA 파트 설계](docs/architecture/DATA_ARCHITECTURE.md)
 - [ERD·DB 개발 참고 순서](docs/architecture/README.md)
-- [API 개발 참고 순서](docs/api/README.md) · [API 설계](docs/api/API_SPEC.md) · [상세 목록·DTO](docs/api/ENDPOINTS.md) · [OpenAPI 계약](docs/api/API_CONTRACT.json) — 구현 예정 계약
+- [API 개발 참고 순서](docs/api/README.md) · [API 설계](docs/api/API_SPEC.md) · [상세 목록·DTO](docs/api/ENDPOINTS.md) · [OpenAPI 계약](docs/api/API_CONTRACT.json) — 42개 동작 중 구현 40개·계획 2개, 실제 분석/AI 연결 상태는 BE 작업표 참조
 - [최소 ERD](docs/architecture/ERD.md) · [테이블별 설명](docs/architecture/TABLE_DEFINITIONS.md) · [ERDCloud SQL](docs/architecture/ERD_CLOUD.sql)
 - [ERD 적합성 검토](docs/architecture/ERD_REVIEW.md) · [저장·조회 규칙](docs/architecture/QUERY_RULES.md)
 - [SQLite 테이블 생성 SQL](backend/storage/schema.sql) · [적용 방법과 제약조건](docs/architecture/SQLITE_SCHEMA.md)

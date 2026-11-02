@@ -1,12 +1,12 @@
 # SHERLOG API 설계
 
-> 2026-10-27 · v0.1.0 · health·설정·카탈로그·프로파일 API 구현, 나머지는 설계 계약 · 작업: S15P31B107-54 / -25 / -66 / -67 / -68 / -69 / -70 / -71 / -76
+> 2026-11-02 · v0.1.0 · dev 3de8eb1 대조 · 42개 동작 중 구현 40개·계획 2개 · 실제 분석/AI 연결 상태는 BE 작업표 참조
 
 ## 1. 목적과 적용 범위
 
 FE가 분석할 로그를 고르고, BE가 DATA·실행 복원·정상 비교·AI를 호출하며, 결과에서 원문까지 추적하기 위한 계약이다. 전체 경로·필드 정의는 [상세 목록](ENDPOINTS.md)과 [OpenAPI JSON](API_CONTRACT.json)에 있다. 사용자의 실제 로그나 운영 DB에 적용한 API가 아니다.
 
-S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66에서 기본 runtime의 DB 생성/버전·스키마·FK·WAL 준비를 health=ok에 연결했다. 당시 DB 연결 기반은 분석 엔진 준비나 중단 job/AI 업무 복구를 제공하지 않았다. 중단 복구는 -71에서 연결했다. S15P31B107-67은 getSettings/replaceSettings와 strong ETag·원자적 설정 파일 교체·기본 참조 검증을 구현했다. [설정 API](../SETTINGS_API.md)에 최초 기본값·거부 조건·작업 snapshot 사용법을 기록했다. -68은 경로 확인·날짜 자리 추론·날짜/파일 메타데이터 조회와 snapshot 커서·취소 가능한 분리 작업자를 구현했다. [카탈로그 API](../CATALOG_API.md)에 접근 오류·시간/캐시 한도·미분류·실행/FE 전달 규칙을 기록했다. -69는 수동 프로파일 목록·등록·상세·초안 교체·검증·승인 6개 API를 구현했다. [프로파일 API](../PROFILES_API.md)에 200행 표본·Alarm 수락·승인 전 파일/설정 확인·승인 불변 저장을 기록했다. -70은 [AI 프로파일 제안 BE 연동](../PROFILE_PROPOSALS_API.md)의 주입 계약·DATA 샘플링·검사·새 draft 저장을 구현했다. 실제 생성기는 미제공이며 기본 runtime은 503 AI_UNAVAILABLE이다. 실제 AI 호출/품질 검증은 남아 있다. -71은 [작업 생명주기](../JOBS_API.md)의 접수·진행률·취소·파일 상태·중단 복구를 구현했다. 기본 실행기가 없으면 queued/awaiting_executor로 대기한다. -76은 [원문 API](../SOURCE_API.md)의 getEvent/getSource를 구현했다. 이 브랜치의 정상 기준 4개 API(-81)는 [정상 기준 API](../BASELINES_API.md)를 따르며 등록 전 모듈 탐색 discoverModules(-252, MR !162 미병합)를 포함해 전체 42개 중 40개를 등록한다. 히트맵·모듈 비교 2개 operationId는 planned다. 실행·인증·오류 검증은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다. 실행 OpenAPI는 세션으로 보호된 /api/openapi.json이며 전체 설계 계약과 구분한다.
+S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66에서 기본 runtime의 DB 생성/버전·스키마·FK·WAL 준비를 health=ok에 연결했다. 당시 DB 연결 기반은 분석 엔진 준비나 중단 job/AI 업무 복구를 제공하지 않았다. 중단 복구는 -71에서 연결했다. S15P31B107-67은 getSettings/replaceSettings와 strong ETag·원자적 설정 파일 교체·기본 참조 검증을 구현했다. [설정 API](../SETTINGS_API.md)에 최초 기본값·거부 조건·작업 snapshot 사용법을 기록했다. -68은 경로 확인·날짜 자리 추론·날짜/파일 메타데이터 조회와 snapshot 커서·취소 가능한 분리 작업자를 구현했다. [카탈로그 API](../CATALOG_API.md)에 접근 오류·시간/캐시 한도·미분류·실행/FE 전달 규칙을 기록했다. -69는 수동 프로파일 목록·등록·상세·초안 교체·검증·승인 6개 API를 구현했다. [프로파일 API](../PROFILES_API.md)에 200행 표본·Alarm 수락·승인 전 파일/설정 확인·승인 불변 저장을 기록했다. -70은 [AI 프로파일 제안 BE 연동](../PROFILE_PROPOSALS_API.md)의 주입 계약·DATA 샘플링·검사·새 draft 저장을 구현했다. 실제 생성기는 미제공이며 기본 runtime은 503 AI_UNAVAILABLE이다. 실제 AI 호출/품질 검증은 남아 있다. -71은 [작업 생명주기](../JOBS_API.md)의 접수·진행률·취소·파일 상태·중단 복구를 구현했다. 기본 실행기가 없으면 queued/awaiting_executor로 대기한다. -76은 [원문 API](../SOURCE_API.md)의 getEvent/getSource를 구현했다. dev 병합된 정상 기준 4개 API(-81)는 [정상 기준 API](../BASELINES_API.md)를 따르며 등록 전 모듈 탐색 discoverModules(-252, MR !162 dev e8b230c 병합)를 포함해 전체 42개 중 40개를 등록한다. 히트맵·모듈 비교 2개 operationId는 planned다. 실행·인증·오류 검증은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다. 실행 OpenAPI는 세션으로 보호된 /api/openapi.json이며 전체 설계 계약과 구분한다.
 
 기능은 [요구사항 v0.2](../requirements/REQUIREMENTS_SPEC.md), 역할은 [프로젝트 명세](../PROJECT_SPEC.md), 데이터는 [테이블 정의서](../architecture/TABLE_DEFINITIONS.md)와 [조회 규칙](../architecture/QUERY_RULES.md)을 참조했다. 새로운 기능이나 테이블을 추가하는 문서가 아니다. API에 반환할 파생값과 저장할 값을 구분한다.
 
@@ -225,18 +225,20 @@ result_directory는 DB를 열기 전 기동 JSON에서 처음 지정한다. PUT 
 | --- | --- |
 | 최종 4분류 | 요구사항 v0.4 MD/Word를 코드 후보·수치→요청형 AI 최종 4분류에 맞췄다. 사용자 수락·위임 근거와 제품 엔진 구현 상태를 구분한다. |
 | 날짜·분석 기간 | 이전 프로젝트 명세의 기간 선택보다 최신 요구사항의 단일 시작일·PM을 적용한다. 기간 필터는 이력 조회용이며 작업은 날짜 하나다. |
-| 자정의 PROC/POST | D03에서 날짜를 넘겨도 확인된 유일 관계를 유지하고 명시적 관계 또는 검증된 식별/순서로 묶도록 결정했다. 슬롯·이름·인접 시각만으로 추정 세트를 만들지 않는다. 실제 -72 구현이 남는다. |
+| 자정의 PROC/POST | -72 및 후속 확정 기준은 dev 반영 완료다. 현재 PROC마다 wafer_run_id를 발급하고 POST는 NULL·별도 공정으로 다루며 추정 세트를 만들지 않는다. 날짜/파일 경계의 실제 실행·저장 연결은 -180/-84에서 검증한다. |
 | BE·AI 어휘 | stage, classification, 항목 키·반복 회차·경계 계산 버전은 API 제안. SQLite에 고정된 작업/AI/pairing enum은 유지하고 확장 시 SQL·정의서·API를 함께 수정한다. |
 | 승인일 | 현재 parsing_profile에는 승인 시각 컬럼이 없다. 검증 checked_at을 승인일로 바꾸어 표시하지 않는다. SC-11 승인일을 꼭 보여야 한다면 독립 승인 기록의 필요성을 먼저 협의한다. |
 | 프로파일 제안 시간 | 제한된 동기 제안을 먼저 정의했다. 실제 사내 LLM 지연이 길면 별도 비동기 요청 모델을 검토한다. 분석 작업 테이블에 끼워 넣지 않는다. |
-| IPC·CORS·프로세스 | [실행 계약](RUNTIME_CONTRACT.md)에 기동·종료·세션 전달·SQLite 쓰기 규칙을 보완했다. 구현·Windows 패키지 통합 검증은 남아 있다. |
+| IPC·CORS·프로세스 | -87의 기동/종료·고정 bridge, -88의 동봉 Python 번들 기반은 dev 병합 완료다. [실행 계약](RUNTIME_CONTRACT.md)을 따르며 실제 전체 분석/선택 AI 모듈·목표 PC 검증은 -228/-89 후속이다. |
 | 대용량 파일 | 현재 DATA는 파일 전체 바이트와 해당 파일 이벤트 목록을 메모리에 만든다. 파일별 배치 저장만으로 최대 메모리가 일정해지지 않는다. worker 수·최대 단일 파일·RSS 실측 후 스트림 전달 여부를 결정한다. |
-| 결과 화면 집계 | D04에서 확인된 wafer_run_id 배타 집계와 중단→판단 불가→주의→특이사항 없음 선택 순서를 결정했다. 목록 정렬과 별개이며 실제 API/화면은 후속 구현이다. feedback은 별도 append다. |
-| 현재 실제 코드 | parsing/catalog/validator/sampling 및 SQLite DDL, 폴더 선택 IPC와 mock 기반 로그 선택·읽는 방법 화면이 존재한다. FastAPI 앱·health·DB 공통 연결/트랜잭션은 구현했다. 작업 실행기·기능별 Repository·정상 기준/AI 응답 어댑터는 후속 구현이다. |
+| 결과 화면 집계 | -73의 terminal 요약/wafer_tiles API와 -90의 별도 feedback append는 dev 병합 완료다. D04 집계·미관측/부분 실패 표시를 유지하고 실제 -84 결과와 API 연결은 -227에서 검증한다. FE 전체 연결 완료로 대신 표시하지 않는다. |
+| 현재 실제 코드 | 실제 HTTP 40개·기능별 Repository·정상 기준 API·AI 제공자 포트·BE 2 계산 모듈·BE 1 배치 저장/파일 실행 기반은 dev 반영됐다. -180 진행 중, -84 실제 분석·관계 저장·완료 판정과 AI 실호출은 미완료다. 상세 담당·병합/외부 검증은 [BE 작업표](../BE_IMPLEMENTATION_STATUS.md)를 따른다. |
 
-구현 순서는 로컬 서버·Settings/카탈로그 → 프로파일 검증·작업 저장 → 실행 복원·타임라인/원문 → 사건/AI → 정상 기준 → P1 화면 순으로 제안한다. 각 파트는 [ENDPOINTS.md](ENDPOINTS.md)의 담당과 실제 저장 제약을 기준으로 구현 이슈를 나눈다. 이 문서만으로 운영 성능·사내 LLM 인용 정확도·Windows 패키지 통합이 검증됐다고 간주하지 않는다.
+기반 API는 dev 반영됐으며 다음은 -180의 확정 진입 함수 → -84 실제 계산/저장/완료 → 실제 결과 조회·복구/번들·목표 PC 검증이다. 정상 기준 선택 분석에는 -182를 연결하고 AI 접속·provider는 해당 담당 이슈와 병행한다. 각 파트는 [ENDPOINTS.md](ENDPOINTS.md)의 담당과 실제 저장 제약을 기준으로 구현 이슈를 나눈다. 이 문서만으로 운영 성능·사내 LLM 인용 정확도·Windows 패키지 통합이 검증됐다고 간주하지 않는다.
 
 ## 11. 문서 검증 결과
+
+아래와 이후 기능별 기록의 테스트 수·bridge 개수·미구현/후속 표시는 각 작성 시점의 이력이다. 현재 집계는 상단의 40/42개와 [BE 작업표](../BE_IMPLEMENTATION_STATUS.md)를 따른다. 과거 수치를 새 전체 검증으로 합산하지 않는다.
 
 2026-10-27 S15P31B107-68에서 경로 확인·추론·날짜/파일 조회·프로파일 미지정/초안 분류·양방향 커서·metadata snapshot 변경/만료/퇴출·동시 설정 변경·취소/작업자 정리를 검증했다. Windows Python 3.12.14 / SQLite 3.53.1에서 전체 backend **421개**(카탈로그 API/수명 48개 포함), 계약 회귀 **9개**, 성공/DTO **52개**·거부 **37개**·본문 **2개** 예시와 조회 경계 검사를 통과했다. 실제 loopback 설정→파일 조회도 포함한다. 권한/부분 열거 오류는 주입하고 느린 공유 경로는 대기하는 실제 자식으로 모사했다. 실제 SMB 장애·배포 PC 성능 검증은 남아 있다. 기존 Starlette httpx TestClient deprecation warning 1건이 있으며 테스트 실패는 없다.
 

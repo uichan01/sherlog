@@ -1,8 +1,8 @@
 # SHERLOG 경로·날짜·파일 카탈로그 API
 
-> S15P31B107-68 · 2026-11-02 -252 등록 전 모듈 탐색 추가(MR !162 미병합) · BE 1 / DATA / FE 1 연동
+> S15P31B107-68 · 2026-11-02 -252 MR !162 dev e8b230c 병합·-254 FE dev 3de8eb1 병합 · BE 1 / DATA / FE 1 연동
 
-등록된 모듈의 실제 경로·날짜·파일 목록은 메타데이터로 확인한다. 등록 전 후보 API는 제한된 로그 머리 표본에서 이름과 파일·행 근거를 읽는다. [API 계약](api/API_CONTRACT.json)과 [설정 API](SETTINGS_API.md)를 따른다. discoverModules의 생성 타입·고정 IPC는 반영했으며 새 탐색 흐름의 FE 화면 이전은 후속이다.
+등록된 모듈의 실제 경로·날짜·파일 목록은 메타데이터로 확인한다. 등록 전 후보 API는 제한된 로그 머리 표본에서 이름과 파일·행 근거를 읽는다. [API 계약](api/API_CONTRACT.json)과 [설정 API](SETTINGS_API.md)를 따른다. discoverModules의 생성 타입·고정 IPC는 반영했으며 새 탐색 흐름의 FE 후보 확인·다중 등록은 -254에서 dev에 병합됐다([FE 검증 범위](MODULE_DISCOVERY_FRONTEND.md)).
 
 ## 제공하는 동작
 
@@ -50,9 +50,9 @@ checkModule은 DATA root_dir, 즉 **날짜 자리 앞의 기준 폴더**를 현�
 
 앱에 포함된 기본 DATA 프로파일을 별도 `module_discovery_worker.py`에서 읽는다. DATA 표본 한도(모듈마다 최신 파일 5개, 파일당 앞 64KiB 안의 50줄)를 유지한다. 공통 CatalogRunner의 프로세스 2개/5초/8MiB와 취소·종료 정리를 재사용하며 초과는 503이다. 설정/DB에 후보를 저장하지 않고 응답은 no-store다. 명시한 입력의 조회 결과이며 실제 설비 PC/공유 경로 성능 검증과 구분한다.
 
-FE는 현재 `inferPathTemplate`·`findPmCandidates`를 호출 중이다. 새 API의 계약·생성 타입·고정 IPC는 이 MR에 반영하지만 FE 화면 이전은 후속이다. 기존 두 API는 FE가 이전한 뒤 정리한다.
+-254에서 FE 주 탐색 흐름을 discoverModules로 연결했다. `inferPathTemplate`·`findPmCandidates`는 기존 어댑터·수동 입력/호환 경로에 남아 있으므로 유지하며, 삭제는 별도 호출자 점검 뒤 진행한다. 현재 API 40/42개와 생성 bridge 40개는 dev 반영 상태다.
 
-검증(2026-11-02): 최신 dev 4a39a66 반영 후 신규 탐색·기존 카탈로그·공통 API·생성기 벤치 111개 통과. 실제 자식 작업자 결과와 DATA 직접 호출의 필드/값을 대조했고, 빈 후보 3개 상태·최근 30개 기본값·오류 코드/원시 문자열 비노출·시간 초과 회수·미등록 설정 무변경을 확인했다. 계약 42개 operation(브랜치 구현 40개)·생성 타입 검사, FE 모델 208개·IPC 16개·실제 Node→Python→DATA 작업자 연동 1개·Electron 타입/빌드·Windows 번들 회귀 8개도 통과했다. FE 화면의 새 API 이전·실제 설비 PC 측정을 완료한 것으로 표시하지 않는다.
+-252 당시 검증(2026-11-02): 기준 dev 4a39a66 반영 후 신규 탐색·기존 카탈로그·공통 API·생성기 벤치 111개 통과. 실제 자식 작업자 결과와 DATA 직접 호출의 필드/값을 대조했고, 빈 후보 3개 상태·최근 30개 기본값·오류 코드/원시 문자열 비노출·시간 초과 회수·미등록 설정 무변경을 확인했다. 계약 42개 operation(당시 브랜치 구현 40개, 현재 dev 반영)·생성 타입 검사, FE 모델 208개·IPC 16개·실제 Node→Python→DATA 작업자 연동 1개·Electron 타입/빌드·Windows 번들 회귀 8개도 통과했다. 이 당시 BE 검증과 이후 -254의 FE 검증은 구분하며, 실제 설비 PC 측정은 여전히 후속이다.
 
 ### PM 이름 후보 (등록 전)
 
