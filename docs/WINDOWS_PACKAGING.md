@@ -15,6 +15,8 @@
 
 ## 고정 입력과 버전 정책
 
+DB 보존 지원은 앱/Python 표시 버전과 별도로 [DB 버전과 재설치 보존](DB_PRESERVATION.md)에 명시한다(-197). 현재 스키마 v2·같은 DDL을 사용하는 재설치에서 결과·설정·근거 참조를 보존한다. 업데이트 전 앱을 종료하고 `api.result_snapshot`의 명시적 백업·검증을 사용할 수 있다. 이 명령은 새 번들 생성 후 포함되며 기존 설치본에 있다고 가정하지 않는다. 실제 새 설치파일/목표 PC 검증은 -228/-89와 연결한다.
+
 | 입력 | 기준 |
 | --- | --- |
 | Python | [python-runtime.json](../deploy/windows/python-runtime.json)의 Windows x64 ZIP·버전·SHA256 |
