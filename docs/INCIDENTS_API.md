@@ -90,7 +90,7 @@ SQLite/Python 조회 기한 2초, 직렬화 응답 1 MiB, 상세 근거 최대 1
 
 근거(role): trigger 공정 End ABORTED · boundary 공정 Run, FUNCTION9 Run · related 공정 ERROR(`Function aborted (Step 2 …, Submodule5 FUNCTION9)`), `Run ABORTED.`, `ERROR : Sensor Read Error`, FUNCTION9 End ABORTED, 알람 4101/4102의 모듈 로그·SCAMS ACT, 그리고 각 줄의 sequence 중복. 알람 두 건은 Function End 뒤에 기록돼 실행 귀속이 아니라 time_only이며 원인으로 확정하지 않는다.
 
-규모: 하루 규모 합성 로그(`log_generator/generate_day.py` 176MB, PM 1대 206만 줄, 알람 로그 제외)에서 후보 43,140개, 계산 8.3초·추가 메모리 최대 217MiB였다(로컬 Python 3.14.0). 42,629개가 공정과 확인된 관계가 없는 Function 중단인데, 멘토 더미 생성기가 Function의 약 13%를 무작위로 ABORTED로 끝내기 때문이다(멘토 더미 성공 세트도 582회 중 77회). 실제 설비의 중단 비율을 모르므로 규칙은 바꾸지 않았다(사용자 결정 2026-10-30). 위 목록의 작업당 5,000개 한도를 넘을 수 있어 -84 저장·목록 예산 검토가 필요하다.
+규모: 하루 규모 합성 로그(`log_generator/generate_day.py` 176MB, PM 1대 206만 줄, 알람 로그 제외. 이 생성기는 -175에서 `generate_site.py --day`로 바뀌었다)에서 후보 43,140개, 계산 8.3초·추가 메모리 최대 217MiB였다(로컬 Python 3.14.0). 42,629개가 공정과 확인된 관계가 없는 Function 중단인데, 멘토 더미 생성기가 Function의 약 13%를 무작위로 ABORTED로 끝내기 때문이다(멘토 더미 성공 세트도 582회 중 77회). 실제 설비의 중단 비율을 모르므로 규칙은 바꾸지 않았다(사용자 결정 2026-10-30). 위 목록의 작업당 5,000개 한도를 넘을 수 있어 -84 저장·목록 예산 검토가 필요하다.
 
 ## 검증
 

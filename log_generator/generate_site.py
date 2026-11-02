@@ -9,22 +9,24 @@
 줄 모양과 줄별 정답은 generate_dataset.RunBuilder를 그대로 쓴다. 여기서는 PM마다 날짜를 이어 가는 시간축을 짜고,
 Step에 레시피별 길이(PROC 1~5분, POST 30초~2분)를 준다. 모든 파일은 CRLF·UTF-8이고, 기록이 없는 시간에는 파일이 없다.
 시나리오는 기존 S0~S5·RS0~RS2의 대상 공정을 PM 하나에 하나씩 넣는다(-207). 웨이퍼 배정(-171), 4차 멘토링 시나리오(-172),
-노이즈(-173)는 뒤 작업이다.
+노이즈(-173)는 뒤 작업이다. --day는 실제 규모 하루(-175)로, 파싱 속도·저장 측정에 쓴다(정답은 truth/processes.jsonl 공정 단위만).
 
 python log_generator/generate_site.py --output datasets/site-small
 python log_generator/generate_site.py --demo --output datasets/demo   # 멘토 시연용(-207): 설비 1 · PM 3 · 1일 · 오류 3건 + README
+python log_generator/generate_site.py --day --output datasets/site-day   # PM 3 · 1일 · PM마다 약 176MB·파일 2,200여 개
 """
 from __future__ import annotations
 
 import argparse
 import json
 import random
+import re
 import shutil
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from generate_dataset import (LEVELS, POST_RECIPES, PROJECT_ROOT, RECIPE_STEPS, SCAMS_BACKGROUND, SCAMS_EVENTS,
-                              SCENARIO_ALARM, SCENARIOS, RunBuilder, legacy)
+from generate_dataset import (LEVELS, POST_RECIPES, PROCESS_SUBMODULES, PROJECT_ROOT, RECIPE_STEPS, SCAMS_BACKGROUND,
+                              SCAMS_EVENTS, SCENARIO_ALARM, SCENARIOS, RunBuilder, legacy)
 
 GENERATOR = "log_generator/generate_site.py"
 RULES_VERSION = 1
@@ -35,6 +37,7 @@ FUNCTIONS = legacy.FUNCTIONS[legacy.PROC_MODULE]
 GAP_MINUTES = (15, 45)        # 공정(PROC+POST) 사이 웨이퍼 교체·대기
 LAST_START = timedelta(hours=1, minutes=30)  # 사이트 끝 전 이만큼 남았을 때까지만 공정을 시작한다(가장 긴 공정 약 70분)
 BACKGROUND_PER_HOUR = 10      # 공정과 무관한 Submodule 함수 실행
+RECIPE_FILE = re.compile(r"/([^/]+)\.rcp")
 ASSUMPTIONS = [
     "알람 위치는 확정 전이다(5차 멘토링 질문). 기본은 PM마다 알람 루트, alarm_layout=\"equipment\"면 설비 하나에 알람 파일 하나다. "
     "알람 줄의 PM 이름(PMN)은 모듈 폴더 이름(ModuleN)과 달라 별칭으로 잇는다",
@@ -70,7 +73,7 @@ class PmBuilder(RunBuilder):
     def step_hold(self, recipe: str, step_no: int) -> timedelta:
         return timedelta(seconds=step_seconds(recipe, step_no))
 
-    def build_site(self, days: int, inject_at: datetime | None = None):
+    def build_site(self, days: int, inject_at: datetime | None = None, background_per_hour: int = BACKGROUND_PER_HOUR):
         end = START + timedelta(days=days)
         t = START + timedelta(minutes=self.rng.randint(0, 30), milliseconds=self.rng.randrange(1000))
         injected = self.scenario is None
@@ -90,7 +93,7 @@ class PmBuilder(RunBuilder):
         busy = self.function_spans()
         for hour in range(days * 24):
             placed = 0
-            while placed < BACKGROUND_PER_HOUR:
+            while placed < background_per_hour:
                 sub = self.rng.choice(SUBMODULES)
                 func, args = self.rng.choice(FUNCTIONS[sub])
                 mark = len(self.events)
@@ -255,6 +258,106 @@ def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, 
     return metadata
 
 
+def text_bytes(builder: RunBuilder, events: list) -> int:
+    """events가 모듈 로그 파일에 차지할 바이트(sequence 사본 포함, 줄은 ASCII, CRLF)."""
+    return sum(len(line) + 2 for lines in builder.log_lines(events).values() for _, line in lines)
+
+
+def generate_site_day(output: Path, *, pms: int = 3, seed: int = 42, variation: float = 0.15, size_mb: float = 176,
+                      submodules: int = 90) -> dict:
+    """실제 규모 하루(-175). PM마다 약 size_mb, 파일 약 (submodules + 3) × 24개(기본값이면 실제 수치 176MB·2,231개 규모).
+    파싱 속도·저장 측정용이라 줄별 정답·시나리오·알람은 없고 공정 정답(truth/processes.jsonl)만 쓴다.
+    공정은 사이트와 같게 짜고, 남은 시간은 Submodule마다 시간당 같은 바이트가 되게 함수 실행으로 채워 한 시간씩 바로 쓴다."""
+    if pms < 1 or submodules < 1 or size_mb <= 0 or not 0 <= variation <= 1:
+        raise ValueError("pms·submodules는 1 이상, size_mb는 0보다 크고 variation은 0~1")
+    names = [f"Submodule{i}" for i in range(1, submodules + 1)]
+    functions = {name: FUNCTIONS[SUBMODULES[i % len(SUBMODULES)]] for i, name in enumerate(names)}  # 15개 함수 목록을 돌려 쓴다
+    day_end = START + timedelta(days=1)
+    builders = [PmBuilder(f"Module{n}", random.Random(f"{seed}:Module{n}").getrandbits(64), variation)
+                .build_site(1, background_per_hour=0) for n in range(1, pms + 1)]
+    for builder in builders:  # 쓰기 전에 막는다: 자정을 넘긴 공정 줄은 쓸 시간 파일이 없고, 작은 size_mb는 채울 몫이 없다
+        if builder.events[-1].dt >= day_end:
+            raise ValueError(f"{builder.pm}: 공정이 자정을 넘는다")
+        if text_bytes(builder, builder.events) >= size_mb * 2**20:
+            raise ValueError(f"size_mb가 {builder.pm}의 공정 줄보다 작다")
+    prepare(output)
+    summary, processes = [], []
+    for n, builder in enumerate(builders, 1):
+        pm, folder = builder.pm, f"PM{n}"
+        filler = RunBuilder(None, 1, random.Random(f"{seed}:{pm}:day").getrandbits(64), variation, 0.0, pm=pm)
+        taken = builder.function_spans()  # 공정 안 함수 실행. 채우는 실행이 같은 함수와 겹치지 않게 한다
+        by_hour: dict[int, list] = {}
+        for e in builder.events:
+            by_hour.setdefault(e.dt.hour, []).append(e)
+        target = (size_mb * 2**20 - text_bytes(builder, builder.events)) / 24 / submodules  # Submodule 하나·한 시간
+        starts = {e.id for e in builder.events if e.label["event_type"] == "process_run"}
+        evidence, totals = {}, {"files": 0, "lines": 0, "bytes": 0}
+        pending, spans = [], {}
+        for hour in range(24):
+            h0 = START + timedelta(hours=hour)
+            h1 = h0 + timedelta(hours=1)
+            spans = {key: [s for s in v if s[1] >= h0] for key, v in spans.items()}  # 앞 시간에서 넘어온 실행만 남긴다
+            filler.events = []
+            for sub in names:
+                written, misses = 0, 0
+                while written < target:
+                    func, args = filler.rng.choice(functions[sub])
+                    mark = len(filler.events)
+                    filler.function(h0 + timedelta(milliseconds=filler.rng.randrange(3_600_000)), sub, func, args, "normal")
+                    span = (filler.events[mark].dt, filler.events[-1].dt)
+                    near = spans.setdefault((sub, func), [])
+                    if span[1] >= day_end or any(span[0] <= e and s <= span[1] for s, e in near + taken.get((sub, func), [])):
+                        del filler.events[mark:]  # 날을 넘기거나 같은 함수와 겹치면 버리고 다시 뽑는다
+                        misses += 1
+                        if misses > 1000:
+                            raise ValueError(f"{sub}: 한 시간 {target:,.0f}바이트를 겹치지 않게 채울 수 없다(submodules를 늘린다)")
+                        continue
+                    near.append(span)
+                    written += text_bytes(filler, filler.events[mark:])
+            events = pending + by_hour.get(hour, []) + filler.events
+            pending = [e for e in events if e.dt >= h1]  # 시간을 넘긴 줄은 다음 시간 파일에 쓴다
+            for name, lines in builder.log_lines([e for e in events if e.dt < h1]).items():
+                day, file_name = name.split("/")
+                rel = f"{day}/{folder}/{file_name}"
+                write_lines(output / rel, [line for _, line in lines])
+                if file_name.startswith(PROCESS_SUBMODULES):  # 공정 파일에는 공정 줄만 있어 채운 실행과 ID가 섞이지 않는다
+                    evidence.update({eid: f"{rel}:{no}" for no, (eid, _) in enumerate(lines, 1) if eid in starts})
+                totals["files"] += 1
+                totals["lines"] += len(lines)
+                totals["bytes"] += (output / rel).stat().st_size
+        open_runs = {}
+        for e in builder.events:  # 한 PM에서는 한 번에 한 공정만 돌아 Run 다음 End가 그 공정의 끝이다
+            if e.label["event_type"] == "process_run":
+                open_runs[e.submodule] = e
+            elif e.label["event_type"] == "process_end":
+                run = open_runs.pop(e.submodule)
+                processes.append({"pm": pm, "folder": folder,
+                                  "process_type": "PROC" if run.submodule == legacy.PROC_SUBMODULE else "POST",
+                                  "recipe": RECIPE_FILE.search(run.message).group(1),
+                                  "start_ts": run.dt.isoformat(timespec="milliseconds"),
+                                  "end_ts": e.dt.isoformat(timespec="milliseconds"), "status": e.label["status"],
+                                  "evidence": evidence[run.id]})
+        summary.append({"pm": pm, "folder": folder, "equipment_id": f"EQ{n}", "path_template": "{날짜}/" + folder,
+                        "proc_runs": sum(p["process_type"] == "PROC" for p in processes if p["pm"] == pm),
+                        "post_runs": sum(p["process_type"] == "POST" for p in processes if p["pm"] == pm), **totals})
+    metadata = {
+        "generator": GENERATOR, "rules_version": RULES_VERSION, "mode": "day", "seed": seed, "normal_variation": variation,
+        "start_date": f"{START:%Y-%m-%d}", "days": 1, "size_mb": size_mb, "submodules": submodules, "pms": summary,
+        "assumptions": [
+            "파싱 속도·저장 측정용이다. 줄별 정답·시나리오·알람 파일은 없고 정답은 공정 단위(truth/processes.jsonl)뿐이다",
+            f"공정은 사이트와 같게 짠다(Step PROC 60~300초·POST 30~120초, 공정 사이 {GAP_MINUTES[0]}~{GAP_MINUTES[1]}분)",
+            f"남은 시간은 Submodule {submodules}개(공급 생성기 15개의 함수 목록을 돌려 씀)가 시간당 같은 바이트가 되게 "
+            "공정과 무관한 함수 실행으로 채운다. 같은 Submodule의 같은 함수는 겹치지 않는다",
+        ],
+        "synthetic_assumption": True, "hardware_root_cause_verified": False,
+    }
+    (output / "truth").mkdir()
+    (output / "truth" / "processes.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in processes),
+                                                      encoding="utf-8")
+    write_json(output / "truth" / "metadata.json", metadata)
+    return metadata
+
+
 def write_demo_readme(output: Path, meta: dict) -> None:
     """멘토 시연용 설정 안내와 정답 메모. 근거 위치는 incidents.json에서 그대로 옮긴다."""
     incidents = json.loads((output / "truth" / "incidents.json").read_text(encoding="utf-8"))
@@ -306,17 +409,27 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--normal-variation", type=float, default=0.15)
     parser.add_argument("--demo", action="store_true", help="멘토 시연용: 설비 1 · PM 3 · 1일 · PM마다 오류 시나리오 1건 + README")
+    parser.add_argument("--day", action="store_true", help="실제 규모 하루(-175): PM마다 약 --size-mb, 공정 정답만")
+    parser.add_argument("--size-mb", type=float, default=176)
+    parser.add_argument("--submodules", type=int, default=90)
     args = parser.parse_args()
     if args.demo:
         output = args.output or PROJECT_ROOT / "datasets" / "demo"
         meta = generate_site(output, pms=3, days=1, seed=args.seed, variation=args.normal_variation,
                              alarm_layout="equipment", scenarios=DEMO_SCENARIOS)
         write_demo_readme(output, meta)
+    elif args.day:
+        output = args.output or PROJECT_ROOT / "datasets" / "site-day"
+        meta = generate_site_day(output, pms=args.pms, seed=args.seed, variation=args.normal_variation,
+                                 size_mb=args.size_mb, submodules=args.submodules)
     else:
         output = args.output or PROJECT_ROOT / "datasets" / "site-small"
         meta = generate_site(output, pms=args.pms, days=args.days, seed=args.seed, variation=args.normal_variation)
     for item in meta["pms"]:
-        print(f"{item['pm']}: PROC {item['proc_runs']}, POST {item['post_runs']}" + (f", {item['scenario']}" if item["scenario"] else ""))
+        extra = f", {item['scenario']}" if item.get("scenario") else ""
+        if "files" in item:
+            extra += f", 파일 {item['files']:,}개 · {item['lines']:,}줄 · {item['bytes'] / 2**20:.1f}MB"
+        print(f"{item['pm']}: PROC {item['proc_runs']}, POST {item['post_runs']}{extra}")
     print(f"-> {output}")
 
 
