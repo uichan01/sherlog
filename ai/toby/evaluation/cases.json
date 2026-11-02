@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "kind": "fixed_synthetic_toby_evaluation",
+  "selection": "2026-10-30 failure-prioritized 30 cases",
+  "case_count": 30,
+  "cases": [
+    {
+      "dataset": "synthetic",
+      "case": "RS2_002",
+      "scenario_type": "pc_shutdown_incomplete_log",
+      "selection_reason": "prior_invalid_role",
+      "archive_sha256": "4974cbd54b591ef68444618642b06c359e156a5b5487243af6f63793d69052de",
+      "log_files": 193,
+      "log_bytes": 598370,
+      "mapping_sha256": "7259a1fa1de4e4426d12cc2730dc65bbb165c11b243cff6e1cf98babf49bfee5"
+    },
+    {
+      "dataset": "synthetic_rb_seed79",
+      "case": "RB2_002",
+      "scenario_type": "pc_shutdown_incomplete_log",
+      "selection_reason": "prior_invalid_role",
+      "archive_sha256": "5020061442cac72969b19ac2eb44d949529538a566cfb42168355a3d158c641b",
+      "log_files": 212,
+      "log_bytes": 6473531,
+      "mapping_sha256": "bfddd4a627c2010f58aab679bc002deec82d87d80904582dc628d536c4e6dd90"
+    },
+    {
+      "dataset": "synthetic_state_seed43",
+      "case": "RS2_001",
+      "scenario_type": "pc_shutdown_incomplete_log",
+      "selection_reason": "prior_invalid_role",
+      "archive_sha256": "a3405328365610ce466f319afb7363ac80b5269a9c874ea0cbf74489e7501c4b",
+      "log_files": 192,
+      "log_bytes": 607014,
+      "mapping_sha256": "f3bde89902712f5f34eaac0c826131f28840db18c19bd6a968d9a3df55176203"
+    },
+    {
+      "dataset": "synthetic_two_stage_seed77",
+      "case": "RS2_001",
+      "scenario_type": "pc_shutdown_incomplete_log",
+      "selection_reason": "prior_invalid_role",
+      "archive_sha256": "773aa0d61ef1f0fe53fe2883a0cfa28eea62bf1030c8c9fb8373fdb3661a7e81",
+      "log_files": 194,
+      "log_bytes": 608859,
+      "mapping_sha256": "e4f1d4311cc6df4a35ebe93fdd3d197e62ddc6b6d36d3f0ba215da63147ba371"
+    },
+    {
+      "dataset": "synthetic_two_stage_seed78",
+      "case": "RS2_001",
+      "scenario_type": "pc_shutdown_incomplete_log",
+      "selection_reason": "prior_invalid_role",
+      "archive_sha256": "0bb12f916772347408acd2898880b0dc8f25e9f47845d4f7176892d7098659c8",
+      "log_files": 191,
+      "log_bytes": 607807,
+      "mapping_sha256": "18b49d378c61d81201a23b579c3cca98e6be2c009fbccddc0c0530429ec2b787"
+    },
+    {
+      "dataset": "synthetic",
+      "case": "RS2_003",
+      "scenario_type": "pc_shutdown_incomplete_log",
+      "selection_reason": "prior_invalid_role",
+      "archive_sha256": "3253dc776f7d1bc3bb3a8273ff15313cdd4ffed8e1a57914dedd1b07fe6998ea",
+      "log_files": 198,
+      "log_bytes": 622712,
+      "mapping_sha256": "8a74e640f2009a82f8e3629b53f62a2e2ec089be9c89d873e2b5d33d5ae2032b"
+    },
+    {
+      "dataset": "synthetic_two_stage_seed77",
+      "case": "RS2_002",
+      "scenario_type": "pc_shutdown_incomplete_log",
+      "selection_reason": "prior_invalid_role",
+      "archive_sha256": "73059307ce3dc94257af6b76a64b2388f004a9765ab6db2e9a797c48de224671",
+      "log_files": 187,
+      "log_bytes": 600113,
+      "mapping_sha256": "8a0ae9b9760867177e98a0e87d39e4f04d7c41e4deb569f35ca1a4dbb34db0f0"
+    },
+    {
+      "dataset": "synthetic_two_stage_seed78",
+      "case": "RS2_002",
+      "scenario_type": "pc_shutdown_incomplete_log",
+      "selection_reason": "prior_invalid_role",
+      "archive_sha256": "a309a2de989deaf6ac662ac8d3293b5d5f15e83e3eddda5ae986c67fdece751a",
+      "log_files": 189,
+      "log_bytes": 606580,
+      "mapping_sha256": "edecdb05415729fa0af24fb8b10e4d9cde845d7f1a9a53ab9856c66ff58ef123"
+    },
+    {
+      "dataset": "synthetic",
+      "case": "RS2_004",
+      "scenario_type": "pc_shutdown_incomplete_log",
+      "selection_reason": "prior_invalid_role",
+      "archive_sha256": "ded804a324081ccf479ec559a00fd6b2bdf8b769e926c531ac45cd7f20e1d249",
+      "log_files": 199,
+      "log_bytes": 642959,
+      "mapping_sha256": "ed99a2653f8545bad24b5fbe799745f47e052dd31735a1ad12ceece54372ed92"
+    },
+    {
+      "dataset": "synthetic",
+      "case": "S1_001",
+      "scenario_type": "direct_error_abort",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "a8ea645d2214f5dcc69605477e599394884d030b7a28910157381b20c208583d",
+      "log_files": 198,
+      "log_bytes": 611427,
+      "mapping_sha256": "1b6f862e379e23394c129e76cba7800af9f46becbadccfdacb6773fe74976ce5"
+    },
+    {
+      "dataset": "synthetic_dual_goal_seed79",
+      "case": "S1_001",
+      "scenario_type": "direct_error_abort",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "b11cfb1f3264822eec021f06540c9a20ea771412a0a1d37599a5779065cf1083",
+      "log_files": 189,
+      "log_bytes": 610172,
+      "mapping_sha256": "29be8471f406a6239b47aaa5e55eb96c8762acbdceed5f39207a141bb1f8275a"
+    },
+    {
+      "dataset": "synthetic_state_seed43",
+      "case": "S1_001",
+      "scenario_type": "direct_error_abort",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "c7d6a5bdb5e8f223d0bc08f73832514a6cb89d5967739489c35f088349999be3",
+      "log_files": 197,
+      "log_bytes": 646141,
+      "mapping_sha256": "8097e9852c3f4e8b95c5b801d1004549d46d5f8d1525d8b407c2f447a88610a7"
+    },
+    {
+      "dataset": "synthetic_two_stage_seed77",
+      "case": "S1_001",
+      "scenario_type": "direct_error_abort",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "c9b1ebd6443181032be54d25a7926e1d7816f7d4b13e590c93265523899fe46f",
+      "log_files": 196,
+      "log_bytes": 617161,
+      "mapping_sha256": "31eb4f753e9ccd725618055916f9092a46e800e02645f1ff30824b3f2c8d5b10"
+    },
+    {
+      "dataset": "synthetic",
+      "case": "S2_001",
+      "scenario_type": "execution_delay",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "d64d326fc8fcf2fcd53f1bf9537d529a8633e60544127f99b80e33a789130a72",
+      "log_files": 192,
+      "log_bytes": 649792,
+      "mapping_sha256": "6fa6cf59fa79fe7da4c3045835f4a89b1e84e81464f57262f03aba7e04f7da52"
+    },
+    {
+      "dataset": "synthetic_dual_goal_seed79",
+      "case": "S2_001",
+      "scenario_type": "execution_delay",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "8f3f79440d3ee105031bcbd95e91b390541f5d4648dbedc3953b953fc13a0efc",
+      "log_files": 191,
+      "log_bytes": 654751,
+      "mapping_sha256": "58601bb878c188bfc437e3864d592b6aae51dbf57e4533caa9bca88505f182a3"
+    },
+    {
+      "dataset": "synthetic_state_seed43",
+      "case": "S2_001",
+      "scenario_type": "execution_delay",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "8a7071608800d55739f75a688f41b09a98d1ecd732762e374bb7867041b09fd7",
+      "log_files": 194,
+      "log_bytes": 619988,
+      "mapping_sha256": "b4d06ed5d54f64b0c985b0a5debd0e58a913d51a7769f7fc64f4ca0cede2cd13"
+    },
+    {
+      "dataset": "synthetic_two_stage_seed77",
+      "case": "S2_001",
+      "scenario_type": "execution_delay",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "c845276a62da95792e7142ab0e9f6a8b25ca1906ee31eb2cafec48bdc1cae813",
+      "log_files": 192,
+      "log_bytes": 651524,
+      "mapping_sha256": "0eb16d7812619d52ffd8c34b98c64ee62c47c131b5976245ee6ee11f936b16ad"
+    },
+    {
+      "dataset": "synthetic",
+      "case": "RS0_001",
+      "scenario_type": "gas_flow_abort_chain",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "33eccc0dd022aff057fc2f8f4b7ac194151db5806cd1dcfed8f94a47a55736b0",
+      "log_files": 188,
+      "log_bytes": 599783,
+      "mapping_sha256": "a39756c5421f19d589ba5e2259861da254d1938d095587f2a51b006a6bdc378a"
+    },
+    {
+      "dataset": "synthetic_dual_goal_seed79",
+      "case": "RS0_001",
+      "scenario_type": "gas_flow_abort_chain",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "c965cf8bebc3f4263e07d26deb8e121af2dd3a60999e3a300d252d5e49996df9",
+      "log_files": 193,
+      "log_bytes": 605615,
+      "mapping_sha256": "1eb78a264bc1368862e90095651ea6797728f4fed079d67cdd1841ac3269bf64"
+    },
+    {
+      "dataset": "synthetic_rb_seed79",
+      "case": "RB0_001",
+      "scenario_type": "gas_flow_abort_chain",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "f615f473ea3f15f2044b5dc1095b95d6d20fbf4f583efa5bc554075f758ce410",
+      "log_files": 206,
+      "log_bytes": 6081540,
+      "mapping_sha256": "9201749f8df645bc9ec86bca123a9c6a4a93a8c33460e8499a84c843dcc03392"
+    },
+    {
+      "dataset": "synthetic_state_seed43",
+      "case": "RS0_001",
+      "scenario_type": "gas_flow_abort_chain",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "3bb3dd0b223d11cb13f5fad96c431691fa812a5531862b71074e079fe6fd0995",
+      "log_files": 193,
+      "log_bytes": 598951,
+      "mapping_sha256": "dd7a7511945e36939483a18312628fe64d65ea86b037d49db19661fb9be49a72"
+    },
+    {
+      "dataset": "synthetic_p2_multi_error_seed79",
+      "case": "RM_001",
+      "scenario_type": "two_direct_errors_one_process",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "30e425dfaed0c1ef917bf99c0be9fbaf70cf44094b2622b58a675fa422d1f004",
+      "log_files": 207,
+      "log_bytes": 6062495,
+      "mapping_sha256": "9e83e6d23ac272946011e8f6ddee0856f52ae016182c54a8f58c160c2050f8ff"
+    },
+    {
+      "dataset": "synthetic_p2_multi_error_seed79",
+      "case": "RM_002",
+      "scenario_type": "two_direct_errors_one_process",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "9d1a6fca9681993950d3ddf52280788d04349cca34bd7e67177800e042d9cc65",
+      "log_files": 207,
+      "log_bytes": 6059198,
+      "mapping_sha256": "b1ff892c70f1bd6c8e6f820a8e363afe4188a8b04a797fd5015c9fa8e929dbf3"
+    },
+    {
+      "dataset": "synthetic_rb_seed79",
+      "case": "RB1_001",
+      "scenario_type": "vacuum_interlock_alarm_only",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "28bb859646ef0ee6b60e171ebebf2e0c532c7d8c14d876bafded518d21675b1f",
+      "log_files": 205,
+      "log_bytes": 6020520,
+      "mapping_sha256": "4a3f1063fb01c27da11e952cae1b3012c7f63776fe7f19dab73c310b5978e525"
+    },
+    {
+      "dataset": "synthetic_state_seed43",
+      "case": "RS1_001",
+      "scenario_type": "vacuum_interlock_alarm_only",
+      "selection_reason": "prior_first_signal_wrong",
+      "archive_sha256": "207411f9ad1dde30637a3530e761db4c55e478cfd249682164d3169ce8160768",
+      "log_files": 189,
+      "log_bytes": 604760,
+      "mapping_sha256": "48a653294214b738a71e44a024b27507feaa3aeeb9b62b57db7d2fedb6f21a29"
+    },
+    {
+      "dataset": "synthetic",
+      "case": "RS1_001",
+      "scenario_type": "vacuum_interlock_alarm_only",
+      "selection_reason": "regression_control",
+      "archive_sha256": "a750de41b80e51f1d8c1a9e41dbf9bf3b1170e1712769be457b93cc4b8fdab9e",
+      "log_files": 195,
+      "log_bytes": 599977,
+      "mapping_sha256": "6ea74ef7e2d773bb11146d22d1b56415e9570b571ee9b1cf941d162a86abb3c6"
+    },
+    {
+      "dataset": "synthetic",
+      "case": "S5_002",
+      "scenario_type": "complex_error",
+      "selection_reason": "regression_control",
+      "archive_sha256": "23ef9af6f9650d72c326b5857474a85f00cb9a1e2364200e09dcc1261d5863c7",
+      "log_files": 192,
+      "log_bytes": 643646,
+      "mapping_sha256": "960486d48cfd219d1d5788bb5f3b51bcef9c6ed3d29c2b926e14d64885038e58"
+    },
+    {
+      "dataset": "synthetic_dual_goal_seed79",
+      "case": "S5_001",
+      "scenario_type": "complex_error",
+      "selection_reason": "regression_control",
+      "archive_sha256": "4d7ed92a254314b97a75ab9a418c044da9114f68a09e7e21cc03cff6f7b847a8",
+      "log_files": 183,
+      "log_bytes": 613237,
+      "mapping_sha256": "07f1b75bd24fe8c2cea9bf645d8f55c12101aa81d128e2196686771448781527"
+    },
+    {
+      "dataset": "synthetic_two_stage_seed77",
+      "case": "S5_001",
+      "scenario_type": "complex_error",
+      "selection_reason": "regression_control",
+      "archive_sha256": "bf2c2b130717d02cbc48efc61cb939988b364c9531f256bc8362228d8ab7e49b",
+      "log_files": 195,
+      "log_bytes": 647284,
+      "mapping_sha256": "0c6663c2900ec0f90af52e08d8206c0200d8b4230ed5736f89727529b6966b91"
+    },
+    {
+      "dataset": "synthetic_two_stage_seed78",
+      "case": "S5_001",
+      "scenario_type": "complex_error",
+      "selection_reason": "regression_control",
+      "archive_sha256": "42bf67c006d60a69734917635bf7a6e81054f938b2a5a226e38830ec0aeea416",
+      "log_files": 195,
+      "log_bytes": 615492,
+      "mapping_sha256": "c4ec280b37759ccfce55a517670286576282e18f0c5135b738b8ab7af34098ec"
+    }
+  ]
+}

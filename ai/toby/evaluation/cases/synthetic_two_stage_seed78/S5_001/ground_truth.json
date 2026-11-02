@@ -1,0 +1,45 @@
+{
+  "scenario_id": "S5_001",
+  "scenario_type": "complex_error",
+  "target_process_start_event_id": "EVT-0001",
+  "has_core_error": true,
+  "core_error_ids": [
+    "EVT-0017"
+  ],
+  "first_anomaly_event_id": "EVT-0017",
+  "investigation_targets": [
+    {
+      "step_number": 2,
+      "submodule": "Submodule15",
+      "function": "FUNCTION145"
+    }
+  ],
+  "evidence_event_ids": [
+    "EVT-0017"
+  ],
+  "propagation_event_ids": [
+    "EVT-0018",
+    "EVT-0019",
+    "EVT-0020",
+    "EVT-0021",
+    "EVT-0022",
+    "EVT-0023"
+  ],
+  "recovered_error_ids": [
+    "EVT-0034",
+    "EVT-0049"
+  ],
+  "related_alarm_event_ids": [
+    "EVT-0019",
+    "EVT-0020"
+  ],
+  "anomaly_details": {
+    "type": "direct_error_with_propagation",
+    "affected_scope": "target_process",
+    "unrelated_recovery_scope": "standalone_functions"
+  },
+  "expected_process_status": "ABORTED",
+  "ground_truth_scope": "synthetic_scenario",
+  "hardware_root_cause_verified": false,
+  "synthetic_assumption": true
+}

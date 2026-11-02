@@ -1,0 +1,13 @@
+{
+  "scenario_id": "S2_001",
+  "scenario": "S2",
+  "seed": 5010797258320363313,
+  "recipe": "TEST_RCP_01",
+  "normal_variation": 0.15,
+  "noise_ratio": 0.05,
+  "background_function_sessions": 300,
+  "background_process_runs": 10,
+  "minimum_log_lines": 6500,
+  "assumptions": "Synthetic conditional temperature and function timing distributions; no verified equipment behavior.",
+  "source_generator": "제공받은파일/dummy log/log_gen.py"
+}

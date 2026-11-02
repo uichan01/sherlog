@@ -1,0 +1,23 @@
+{
+  "scenario_id": "RM_001",
+  "scenario": "RM",
+  "seed": 2687618432937358826,
+  "recipe": "TEST_RCP_03",
+  "normal_variation": 0.15,
+  "noise_ratio": 0.05,
+  "background_function_sessions": 3000,
+  "background_process_runs": 115,
+  "minimum_log_lines": 66300,
+  "assumptions": "Synthetic conditional temperature and function timing distributions; no verified equipment behavior.",
+  "source_generator": "log_generator/log_gen.py",
+  "base_scenario": "RS0",
+  "generated_log_lines": 66358,
+  "generated_log_bytes": 6062495,
+  "error_order": [
+    "cause1",
+    "error1",
+    "cause2",
+    "error2"
+  ],
+  "benchmark": "RB-sized synthetic day log"
+}
