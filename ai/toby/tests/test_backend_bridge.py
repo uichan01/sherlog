@@ -155,9 +155,9 @@ class BackendBridgeTest(unittest.TestCase):
         def fake_analysis(db, incident, normal, **kwargs):
             row = db.execute("SELECT * FROM events WHERE message LIKE 'Gas flow :%'").fetchone()
             return {"status": "VALID_CITATIONS", "answer": {"primary_event_id": row["id"]},
-                    "sources": [{"event_id": row["id"], "source_file": row["source_file"],
-                                 "source_line": row["source_line"], "source_module": row["module"],
-                                 "ts": row["ts"]}]}
+                    "sources": [{"event_id": row["id"], "source_file": "not-authoritative",
+                                 "source_line": 999, "source_module": "not-authoritative",
+                                 "ts": "1900-01-01T00:00:00"}]}
 
         with patch("ai.toby.service.analyze_incident_from_db", side_effect=fake_analysis):
             result = analyze_stored_incident(Database(), "job", "inc", base_url="local", model="model")
@@ -166,6 +166,7 @@ class BackendBridgeTest(unittest.TestCase):
             "source_root": "Module1", "source_file": "PHY_GAS01_10.log",
             "line_no": 4, "ts": "2026-11-02T10:00:03.000", "source_module": "PHY_GAS01"}])
         self.assertEqual(result["backend_refs"]["primary_event_id"], "Module1/PHY_GAS01_10.log:4")
+        self.assertTrue(result["backend_refs"]["valid_for_publication"])
 
 
 if __name__ == "__main__":

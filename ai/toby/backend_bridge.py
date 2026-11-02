@@ -63,11 +63,16 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
             internal_id = source["event_id"]
             if internal_id not in snapshot.event_ids:
                 raise ValueError("Toby cited an unknown source event")
+            stored = snapshot.db.execute(
+                "SELECT source_file,source_line,ts,module FROM events WHERE id=?",
+                (internal_id,)).fetchone()
+            if stored is None:
+                raise ValueError("Toby cited an event absent from its search snapshot")
             sources.append({"job_id": job_id, "event_id": snapshot.event_ids[internal_id],
                             "source_root": snapshot.source_roots[internal_id],
-                            "source_file": source["source_file"],
-                            "line_no": source["source_line"], "ts": source["ts"],
-                            "source_module": source["source_module"]})
+                            "source_file": stored["source_file"],
+                            "line_no": stored["source_line"], "ts": stored["ts"],
+                            "source_module": stored["module"]})
         cited = {row["event_id"] for row in result.get("sources", [])}
         def mapped(event_id):
             if event_id is None:
@@ -99,6 +104,7 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
             "first_observed_signal_id": mapped(roles.get("first_observed_signal_id")),
             "last_observed_event_id": mapped(roles.get("last_observed_event_id")),
             "cause_candidates": candidates,
+            "valid_for_publication": result.get("status") == "VALID_CITATIONS",
         }
         return result
     finally:

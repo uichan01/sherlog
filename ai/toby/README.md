@@ -70,7 +70,7 @@ result = TobyStorageAdapter(database).analyze(
 )
 ```
 
-`result["backend_refs"]`에는 백엔드의 문자열 `event_id`로 되돌린 `anchor_event_id`, `primary_event_id`, `first_observed_signal_id`, `last_observed_event_id`, 복수 `cause_candidates`, `sources`가 있다. 각 `sources` 항목은 `job_id`, `event_id`, `source_root`, `source_file`, `line_no`, `ts`, `source_module`을 포함한다. Toby 내부의 정수 ID와 전체 탐색 이력은 원래 `result`에 유지된다. 브리지는 백엔드에서 확정한 부모 관계만 실행 트리에 넣고, 별도 로그 스트림의 Function은 시각상 유일한 Process가 있을 때 `time_only`로 검색 범위를 연결한다. 겹치는 Process는 임의로 귀속하지 않는다.
+`result["backend_refs"]`에는 백엔드의 문자열 `event_id`로 되돌린 `anchor_event_id`, `primary_event_id`, `first_observed_signal_id`, `last_observed_event_id`, 복수 `cause_candidates`, `sources`가 있다. 각 `sources` 항목은 `job_id`, `event_id`, `source_root`, `source_file`, `line_no`, `ts`, `source_module`을 포함한다. 출처 위치는 Toby 응답의 복사본이 아니라 스냅샷의 원문 행에서 다시 읽는다. `valid_for_publication`은 Toby의 인용·출력 상태가 `VALID_CITATIONS`인지 나타내며 원인 추론의 정답 여부를 뜻하지 않는다. Toby 내부의 정수 ID와 전체 탐색 이력은 원래 `result`에 유지된다. 브리지는 백엔드에서 확정한 부모 관계만 실행 트리에 넣고, 별도 로그 스트림의 Function은 시각상 유일한 Process가 있을 때 `time_only`로 검색 범위를 연결한다. 겹치는 Process는 임의로 귀속하지 않는다.
 
 백엔드 프로파일이 한 줄의 첫 번째 수치만 구조화했더라도, 브리지는 백엔드에 보존된 **원문 message**에 Toby의 `extract_readings`와 숫자 템플릿 추출을 다시 적용한다. 적용된 정상 기준의 포함된 SUCCESS 실행 원문에도 같은 규칙을 적용한다. 따라서 Toby 입력의 수치 쌍·템플릿 의미를 유지한다. 이는 백엔드의 기존 `params_json`을 수정하거나 실제 설비에서의 파싱 정확도를 입증한 것은 아니다.
 
