@@ -557,7 +557,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
   - ERROR·알람 줄을 템플릿으로 묶고(알람은 알람 ID로), 사전에 없는 것을 새 패턴으로 표시한다.
   - 사용자가 요청하면 LLM이 기존 카테고리에 매핑하거나 새 카테고리를 제안한다. 분석 중에는 LLM을 부르지 않는다.
   - 제안·검증·승인·버전 흐름은 프로파일과 같이 쓴다.
-  - **코드 [결정]:** [`backend/parsing/error_dictionary.py`](../../backend/parsing/error_dictionary.py)의 `classify(이벤트, 사전)`가 `ErrorReport`를 돌려준다. 사전 형식은 `ErrorDictionary`다. 이름·버전·상태는 프로파일과 같고, 카테고리(ID → 설명)와 패턴 목록을 가진다. 패턴은 `error`(템플릿, `<*>`는 바뀌는 자리)와 `alarm`(알람 ID) 두 가지다. 위에서부터 처음 맞은 하나를 쓴다.
+  - **코드 [결정]:** [`backend/parsing/error_dictionary.py`](../../backend/parsing/error_dictionary.py)의 `classify(이벤트, 사전)`가 `ErrorReport`를 돌려준다. 사전 형식은 `ErrorDictionary`다. 이름·버전·상태는 프로파일과 같고, 카테고리(`id`·`name`·`description`)와 패턴 목록을 가진다. 패턴은 `error`(템플릿, `<*>`는 바뀌는 자리)와 `alarm`(알람 ID) 두 가지다. 위에서부터 처음 맞은 하나를 쓴다.
   - **대상:** `error` 줄은 `attrs.error`(기본 프로파일의 에러 규칙이 뽑는 이름, 없으면 메시지 전체)에 템플릿을 맞춘다. `alarm_act` 줄은 `attrs.alarm_id`로 맞춘다. 알람 처리·수신(CLR·RCV)은 새 에러가 아니라 뺀다.
   - **새 패턴:** 사전에 없는 에러 문장은 숫자·경로를 `<*>`로 바꾼 템플릿 후보로, 알람은 알람 ID로 묶는다. 묶음마다 줄 수, 첫 문장, 근거 `event_id` 3개를 보인다. 사용자가 요청하면 AI가 이것을 받아 카테고리를 제안한다.
   - **시작 사전:** [`backend/parsing/dictionaries/dummy_errors.json`](../../backend/parsing/dictionaries/dummy_errors.json). 멘토 더미의 에러 문장 12종, 알람 형식 예시의 알람 4종, 카테고리 10개다. 카테고리는 문장이 말하는 종류이고 원인이 아니다.
