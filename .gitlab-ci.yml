@@ -108,7 +108,7 @@ api-contract:                           # 조건 없이 항상 — 파이프라�
     - python scripts/domain_review_reference.py
     - python -m unittest discover -s scripts -p test_domain_review.py
     - python -m unittest discover -s scripts -p test_windows_backend.py
-    - python -m unittest discover -s .gitlab -p test_ai_review.py
+    - python -m unittest discover -s .gitlab -p "test_*.py"
 
 # MR AI 리뷰 (S15P31B107-101): 찾기 1번 + 검증 1번 → MR 댓글 하나를 고쳐 씀. 형식 · 기준은 .gitlab/ai_review.py · REVIEW.md
 # 막지 않음(allow_failure). 끄기: CI 변수 AI_REVIEW_ENABLED를 true 말고 다른 값으로 — MR 없이 바로 꺼진다

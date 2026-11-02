@@ -39,7 +39,7 @@ dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따�
 | `package-backend` | package | 수동 선택(안 눌러도 MR 통과 · 태그는 자동). Windows용 Python · wheel · 백엔드 번들 조립 (-88 빌더) | `python scripts/build_windows_backend.py` → `--verify` |
 | `package-windows` | package | `package-backend` 다음. `electronuserland/builder:wine`에서 NSIS 설치파일 → Package Registry `sherlog-windows/<버전>-pipeline.<번호>` (태그는 `<태그 버전>`, package.json과 다르면 실패) | Windows에서 `cd frontend` → `npm run package:win` ([WINDOWS_PACKAGING](WINDOWS_PACKAGING.md)) |
 | `preview-deploy` | deploy | `dev`에서만. EC2에서 미리보기 이미지를 다시 빌드·기동 | 해당 없음 (서버 작업) |
-| `notify-success` | .post | `dev` 성공 시 MM 카드 | `MM_WEBHOOK_URL` 없이 `python .gitlab/ci_notify.py` → 보낼 JSON 출력 |
+| `notify-success` | .post | `dev` 성공 시 MM 카드. 마지막 성공 이후 머지된 MR을 모두 싣는다 (앞 파이프라인이 `interruptible`로 취소돼도 빠지지 않게) | `MM_WEBHOOK_URL` 없이 `python .gitlab/ci_notify.py` → 보낼 JSON 출력 |
 | `notify-failure` | .post | 어디서든 실패 시 MM 카드 + 실행자 멘션 | 위와 같음 |
 
 - **바뀐 경로에 해당하는 테스트 잡만 생깁니다** (-113). 문서만 바꾼 MR은 `api-contract`만 돕니다. 태그 · Run pipeline에서는 모두 돕니다.

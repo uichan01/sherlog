@@ -13,6 +13,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 E = os.environ.get
+MAX_MRS = 10                            # dev 성공 카드에 싣는 MR 수. 넘치면 "외 N개"
 
 
 def api(path):
@@ -33,32 +34,50 @@ def api(path):
     return json.loads(body)
 
 
+def last_success_sha():
+    """dev 성공 카드의 비교 시작점 = 마지막으로 성공한 dev 파이프라인 커밋 (-249).
+    dev 잡은 interruptible이라 머지가 몰리면 옛 파이프라인이 취소되고 그 머지는 알림이 안 간다.
+    취소 · 실패한 머지도 이번 배포에 들어 있으니 이 카드에 같이 싣는다. 실패 카드는 지금처럼 직전 커밋부터."""
+    if E("STATUS") != "success" or E("CI_PIPELINE_SOURCE") != "push" or E("CI_COMMIT_BRANCH") != "dev":
+        return None
+    # 지금 파이프라인은 아직 running이라 목록에 없다. 같은 커밋 재실행만 거른다
+    return next((p["sha"] for p in api("pipelines?ref=dev&status=success&per_page=5") or []
+                 if p["sha"] != E("CI_COMMIT_SHA")), None)
+
+
 def changes():
-    """(작업자 이름들, 변경 파일들, 비교 시작 커밋). MR은 dev와 갈라진 곳부터, push는 직전 커밋부터."""
+    """(작업자 이름들, 변경 파일들, 비교 시작 커밋, 범위 안 커밋들). MR은 dev와 갈라진 곳부터, push는 직전 커밋부터."""
     sha = E("CI_COMMIT_SHA")
-    base = next((s for s in (E("CI_MERGE_REQUEST_DIFF_BASE_SHA"), E("CI_COMMIT_BEFORE_SHA"))
+    base = next((s for s in (E("CI_MERGE_REQUEST_DIFF_BASE_SHA"), last_success_sha(), E("CI_COMMIT_BEFORE_SHA"))
                  if s and set(s) != {"0"}), None)
     if not base:
         commit = api(f"repository/commits/{sha}") or {}
         base = (commit.get("parent_ids") or [None])[0]
     diff = api(f"repository/compare?from={base}&to={sha}") if base else None
     if not diff:
-        return [], [], base
+        return [], [], base, []
     authors = list(dict.fromkeys(c["author_name"] for c in diff["commits"]))
     files = [d["new_path"] for d in diff["diffs"]]
-    return authors, files, base
+    return authors, files, base, diff["commits"]
+
+
+def parse_merge(msg):
+    """dev 머지 커밋 메시지 → (MR 번호, MR 제목). 머지 커밋이 아니면 None."""
+    mr = re.search(r"See merge request \S*!(\d+)", msg)
+    lines = [l for l in msg.splitlines() if l.strip()]
+    return (mr.group(1), lines[1]) if mr and len(lines) > 1 else None
+
+
+def merged_mrs(commits):
+    """범위 안 머지 커밋들 → [(MR 번호, 제목, 머지한 사람)], 최근 것이 위."""
+    return [(*m, c["author_name"]) for c in reversed(commits) if (m := parse_merge(c.get("message", "")))]
 
 
 def merge_request():
     """(MR 번호, MR 제목). dev 머지 커밋이면 메시지에서 꺼낸다. MR이 없으면 (None, 커밋 제목)."""
     if E("CI_MERGE_REQUEST_IID"):
         return E("CI_MERGE_REQUEST_IID"), E("CI_MERGE_REQUEST_TITLE")
-    msg = E("CI_COMMIT_MESSAGE", "")
-    mr = re.search(r"See merge request \S*!(\d+)", msg)
-    lines = [l for l in msg.splitlines() if l.strip()]
-    if mr and len(lines) > 1:
-        return mr.group(1), lines[1]
-    return None, E("CI_COMMIT_TITLE")
+    return parse_merge(E("CI_COMMIT_MESSAGE", "")) or (None, E("CI_COMMIT_TITLE"))
 
 
 def duration():
@@ -75,7 +94,10 @@ def payload():
     title = f"{'🟢' if ok else '🔴'} {kind} {'성공' if ok else '실패'}"
     mr_no, mr_title = merge_request()
     mr_url = f"{project}/-/merge_requests/{mr_no}"
-    authors, files, base = changes()
+    authors, files, base, commits = changes()
+    mrs = [] if mr_iid else merged_mrs(commits)
+    if len(mrs) > 1:                    # 앞 파이프라인이 취소 · 실패해 이번 배포에 MR이 여러 개 실렸다
+        title += f" · MR {len(mrs)}개"
 
     fields = []
     if not ok:
@@ -95,9 +117,14 @@ def payload():
 
     branch = (f"{E('CI_MERGE_REQUEST_SOURCE_BRANCH_NAME')} → {E('CI_MERGE_REQUEST_TARGET_BRANCH_NAME')}"
               if mr_iid else E("CI_COMMIT_REF_NAME"))
+    if len(mrs) > 1:
+        fields.append({"short": False, "title": f"MR {len(mrs)}개", "value": "\n".join(
+            [f"[!{n} {t}]({project}/-/merge_requests/{n}) ({who})" for n, t, who in mrs[:MAX_MRS]]
+            + ([f"외 {len(mrs) - MAX_MRS}개"] if len(mrs) > MAX_MRS else []))})
+    else:
+        fields.append({"short": True, "title": "MR" if mr_no else "커밋 메시지",
+                       "value": f"[!{mr_no} {mr_title}]({mr_url})" if mr_no else mr_title})
     fields += [
-        {"short": True, "title": "MR" if mr_no else "커밋 메시지",
-         "value": f"[!{mr_no} {mr_title}]({mr_url})" if mr_no else mr_title},
         {"short": True, "title": "파이프라인", "value": f"[#{E('CI_PIPELINE_ID')}]({E('CI_PIPELINE_URL')})"},
         {"short": True, "title": "커밋", "value": f"[{E('CI_COMMIT_SHORT_SHA')}]({project}/-/commit/{sha})"},
         {"short": True, "title": "브랜치", "value": branch},
@@ -107,7 +134,7 @@ def payload():
                                            *(a for a in authors if a != E("GITLAB_USER_NAME"))]))},
     ]
     if files:
-        diff_url = f"{mr_url}/diffs" if mr_no else f"{project}/-/compare/{base}...{sha}"
+        diff_url = f"{mr_url}/diffs" if mr_no and len(mrs) < 2 else f"{project}/-/compare/{base}...{sha}"
         fields.append({"short": False, "title": "변경 파일", "value": f"[{len(files)}개 보기]({diff_url})"})
 
     return {
