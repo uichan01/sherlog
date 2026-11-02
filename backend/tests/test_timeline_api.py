@@ -56,6 +56,22 @@ def timeline(running):
     return client, runtime, day, expected
 
 
+def test_hierarchy_metadata_refs_preserve_same_timeline(timeline):
+    client, runtime, _, _ = timeline
+    before = get(client).json()
+    runtime.database.write(lambda unit: unit.execute(
+        "UPDATE execution SET metrics_json=? WHERE job_id='j1' AND execution_id='p1'",
+        (encode_json({'metadata_refs': {'recipe': {'status': 'confirmed',
+            'event_ids': ['Module1/20261006/sequence.log:9']},
+            'lot': {'status': 'missing', 'event_ids': []}}}),)))
+    response = get(client)
+    assert response.status_code == 200, response.text
+    after = response.json()
+    # Cursors contain an issuance time; compare returned evidence, not tokens.
+    assert after['items'] == before['items']
+    assert bool(after['page']['next_cursor']) == bool(before['page']['next_cursor'])
+
+
 def walk(client, query, limit):
     pages = []
     cursor = None

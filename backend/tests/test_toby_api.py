@@ -78,6 +78,16 @@ def test_toby_request_is_saved_and_read_without_private_prompts(prepared):
     assert len(stored['toby_private_result']['private_prompt_audit']) == 2
     history = client.get(BASE).json()
     assert history['items'][0]['status'] == 'completed'
+    feedback_url = '/api/jobs/j1/incidents/i1/feedback'
+    note = client.post(feedback_url, json=dict(action='note', analysis_id=value['analysis_id'], note='Reviewed Toby result'))
+    assert note.status_code == 201, note.text
+    override = client.post(feedback_url, json=dict(action='classification_override',
+        analysis_id=value['analysis_id'], classification='anomaly'))
+    assert override.status_code == 409
+    runtime.database.write(lambda unit: unit.execute("UPDATE ai_analysis SET validation_json=json_set(validation_json,'$.roles','failed') WHERE analysis_id=?",
+                                                     (value['analysis_id'],)))
+    invalid = client.post(feedback_url, json=dict(action='confirmed', analysis_id=value['analysis_id']))
+    assert invalid.status_code == 409
 
 
 def test_toby_cancel_terminates_model_worker(prepared):

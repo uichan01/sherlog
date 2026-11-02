@@ -75,6 +75,14 @@ def prepared(running):
     return client, runtime, day
 
 
+def test_detail_supports_source_derived_execution_ids(prepared):
+    client, runtime, _ = prepared
+    key = 'process:Module1/20261006/sequence.log:11'
+    runtime.database.write(lambda unit: run(unit, key, ordinal=2))
+    result = valid(client.get(JOB + '/executions/' + key), 'Execution')
+    assert result['execution_id'] == key
+
+
 def test_detail_exact_microseconds_raw_times_metadata_and_child_inheritance(prepared):
     client, runtime, day = prepared
     def save(unit):
