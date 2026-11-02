@@ -3,7 +3,7 @@
   "info": {
     "title": "SHERLOG 로컬 API 설계안",
     "version": "0.1.0",
-    "description": "Jira S15P31B107-54에서 시작한 전체 계약. 2026-11-02 dev d796c76 기준 42개 동작 중 implemented 40개, planned 2개(compareBaseline/compareModules). 실제 라우트와 대조하며 API 구현과 전체 분석·AI 실호출 검증은 구분한다. 저장 구조는 TABLE_DEFINITIONS.md 기준."
+    "description": "Jira S15P31B107-54에서 시작한 전체 계약. 2026-11-02 dev ff33fe1 기준 42개 동작 중 implemented 40개, planned 2개(compareBaseline/compareModules). 실제 라우트와 대조하며 API 구현과 전체 분석·AI 실호출 검증은 구분한다. 저장 구조는 TABLE_DEFINITIONS.md 기준."
   },
   "servers": [
     {

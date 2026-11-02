@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-02 KST · dev d796c76 기준 · Jira 재조회 및 dev 이력/실제 라우트 대조 · -255 MR !168 병합 완료 · -180 MR !171 병합 완료, -84 전체 분석 연결 대기
+> 2026-11-02 KST · dev ff33fe1 기준 · Jira 재조회 및 dev 이력/실제 라우트 대조 · -255 MR !168 병합 완료 · -180 MR !171 병합 완료, -84 전체 분석 연결 대기
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -42,7 +42,7 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 | -81 | 이어진 | [정상 기준 API](BASELINES_API.md), 미리보기·버전/표본 관계·불변 상세·호환 목록. MR !153, dev 5e0a070 |
 | -86 | 이어진 | [이력·보존](HISTORY_API.md), 참조 보호·원자적 삭제·terminal 보관. MR !127, dev f1c5723 |
 | -87 | 이어진 | [Electron bridge](ELECTRON_BACKEND_BRIDGE.md), 기동/종료·연결 상태·고정 operationId. 현재 생성 bridge는 40개 동작 |
-| -90 | 이어진 | [사용자 판단](FEEDBACK_API.md), 확인/메모/분류 수정의 append 이력. dev 80d64b9·Jira 완료 |
+| -90 | 이어진 | [사용자 판단](FEEDBACK_API.md), 확인/메모/분류 수정의 append 이력. dev 80d64b9·Jira 완료. FE 확인/관련 없음/메모는 -218 병합, 분류 수정 UI·실제 분석 검증은 후속 |
 | -18 | 강현지 | analysis/ordering.py, 시각 비교·로그 흐름 구간·역전 진단. dev 1e9fe1a |
 | -19 | 강현지 | analysis/pairing.py, Run–End·누락/중복/고아 End·경계·duration. MR !96, dev 24f0f68 |
 | -72 | 강현지 | analysis/hierarchy.py, 계층·이벤트 귀속·sequence duplicate/call·메타데이터. MR !126, dev d3ad7a0. 후속 확정 기준에 따라 PROC마다 wafer_run_id, POST는 NULL·별도 공정 |
@@ -79,6 +79,8 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 | -254 (FE) | MR !169, dev 3de8eb1·Jira 완료 | [모듈 탐색 FE](MODULE_DISCOVERY_FRONTEND.md), discoverModules 후보 확인·다중 등록. 기존 path-template/pm-candidates API는 호환/수동 입력 경로가 남아 유지하며 별도 호출자 점검 후 정리 |
 
 -110 브랜드 패키징은 MR !95/dev 58d6b2a, -99 EC2 설치파일 PoC는 MR !92/dev 34f2dd1의 별도 이력이다. INFRA 설치파일 빌드와 BE Python 번들 책임을 구분하며 실제 전체 분석/공개 배포 완료 근거로 대신하지 않는다.
+
+FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1 병합·Jira 완료다. 확인/관련 없음/메모와 서버 이력 재조회·재실행 복원을 연결했으며 분류 수정 UI·실제 분석/AI 품질 검증은 후속이다. 기존 BE 30개 분모에는 더하지 않는다.
 
 ## BE 2 진입 함수 -180 병합 완료
 

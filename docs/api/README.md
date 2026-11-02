@@ -1,6 +1,6 @@
 # SHERLOG API 개발 참고
 
-> 2026-11-02 · 계약 v0.1.0 · dev d796c76 대조 · 42개 동작 중 구현 40개·계획 2개
+> 2026-11-02 · 계약 v0.1.0 · dev ff33fe1 대조 · 42개 동작 중 구현 40개·계획 2개
 
 이 디렉터리는 전체 설계 계약과 구현 상태를 함께 관리한다. **실제 method/path/operationId는 app factory 라우트와 대조하며, 각 동작의 x-implementation을 기준으로 한다.** 실행 서버의 /api/openapi.json에는 실제 구현된 40개만 들어간다. 전체 계약은 Swagger 추출본이 아니며 미구현 비교 2개도 포함한다. 구현·MR·병합·외부 검증 상태는 [BE 작업표](../BE_IMPLEMENTATION_STATUS.md), 기동 명령은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다.
 

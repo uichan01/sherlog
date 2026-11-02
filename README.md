@@ -113,7 +113,7 @@ SHERLOG을 만드는 **Holmes**입니다.
 
 ## 🗺 개발 로드맵
 
-> 2026-11-02 · dev d796c76 대조. 상세 담당·병합·외부 검증은 [BE 작업표](docs/BE_IMPLEMENTATION_STATUS.md)를 따른다.
+> 2026-11-02 · dev ff33fe1 대조. 상세 담당·병합·외부 검증은 [BE 작업표](docs/BE_IMPLEMENTATION_STATUS.md)를 따른다.
 
 - [x] 공통 `ParsedEvent` 계약·더미 로그용 수동 파싱 프로파일
 - [x] Run–End·계층·정상 기준·오류 후보 계산 모듈 (실제 통합 실행은 후속)
