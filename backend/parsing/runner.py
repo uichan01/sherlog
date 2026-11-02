@@ -72,6 +72,7 @@ def parse_files(
             yield FileResult(job, None, "unknown_log_type")
     for result in run_jobs(items, read_incremental, workers=workers, timeout_s=timeout_s):
         yield FileResult(*result)
+        del result  # release the prior payload before requesting/unpickling another file
 
 
 def run_jobs(
@@ -113,6 +114,7 @@ def run_jobs(
                         pool[i] = _Worker(mp_context)
                     job, worker.job = worker.job, None
                     yield job, value, error
+                    del job, value, error
                     break  # 한 번에 하나만 받는다. 나머지는 작업자 쪽 파이프에 둔 채 다음 차례에 받는다
     finally:
         for worker in pool:

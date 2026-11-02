@@ -111,6 +111,31 @@ def test_slow_consumer_does_not_pile_up_results(monkeypatch):
     results.close()
 
 
+def test_previous_payload_is_released_before_next_pipe_decode(monkeypatch):
+    original = runner._Worker.__init__
+    prior = []
+    def initialize(self, *args, **kwargs):
+        original(self, *args, **kwargs)
+        connection = self.conn
+        class CheckedPipe:
+            def __getattr__(self, name):
+                return getattr(connection, name)
+            def recv(self):
+                gc.collect()
+                assert all(ref() is None for ref in prior)
+                value, error = connection.recv()
+                if value is not None and value.events:
+                    prior.append(weakref.ref(value.events[0]))
+                return value, error
+        self.conn = CheckedPipe()
+    monkeypatch.setattr(runner._Worker, '__init__', initialize)
+    results = parse_files(dummy_jobs()[:3], PROFILE, workers=1)
+    for _ in range(3):
+        result = next(results)
+        del result
+    results.close()
+
+
 def test_closing_early_stops_busy_workers(tmp_path):
     profile, bad = runaway(tmp_path)
     good = copied(tmp_path, "Submodule13_18.log")
