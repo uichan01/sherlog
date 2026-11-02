@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "config", "*.config.ts", "tests/harness.tsx"]
+  "include": ["src", "config", "*.config.ts", "tests/harness.tsx", "tests/result-state-harness.tsx"]
 }
