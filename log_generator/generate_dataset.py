@@ -119,6 +119,7 @@ class RunBuilder:
         self.related_alarm_ids: list[str] = []
         self.omission_anchor_id: str | None = None
         self.parameter_readings: list[dict] = []
+        self.wafer_id: str | None = None  # set by the site generator: a `wafer id :` line follows each Run in that PROC
 
     def add(self, dt: datetime, sub: str, message: str, source_file: str | None = None, **label) -> str:
         """label: event_type and, where the line has them, function, args, status, params [(name, value, unit)], level."""
@@ -135,6 +136,8 @@ class RunBuilder:
         dt = start
         suffix = " " + " ".join(args) if args else ""
         self.add(dt, sub, f"[{sub}] ===> Run {func}{suffix} mode.", event_type="function_run", function=func, args=args)
+        if self.wafer_id:  # fixed for the whole PROC (mentor, 10-29); the dummy drew a new one per line
+            self.add(dt, sub, f"wafer id : {self.wafer_id}", event_type="info")
         dt += timedelta(milliseconds=self.rng.randint(2, 12))
         count = 3 if mode == "parameter" else self.rng.randint(1, 3)
         for j in range(count):
@@ -268,12 +271,13 @@ class RunBuilder:
         dt = start
         if name == legacy.PROC_SUBMODULE:
             recipe, steps = self.recipe, self.steps
-            lot = self.rng.choice(legacy.DUMMY_LOT_IDS)
-            tail = f" {lot}.A01 {lot} 0"
+            lot, wafer, slot = self.next_wafer()
+            tail = f" {wafer} {lot} {slot}"
             job = f"{lot}_PJ1"
         else:  # POST has no wafer, so no LOT·wafer·slot (mentor, 10-29). Real job ID shape unknown.
             recipe, steps = self.post_recipe, RECIPE_STEPS[self.post_recipe]
             tail, job = "", "PJ1"
+            self.wafer_id = None
         path = f"[(@RMS@)]{job}@{dt:%y%m%d%H%M%S}/{self.pm}/RUN/Process/{self.pm}/Process/TEST/{recipe}.rcp{tail}"
         process_start_id = self.process(dt, f"[{name}] ===> Run PROCESS  {path} mode.", name, event_type="process_run")
         if primary:
@@ -387,6 +391,11 @@ class RunBuilder:
     def step_hold(self, recipe: str, step_no: int) -> timedelta:
         """How long a step stays open after it starts. Scenario runs keep steps back to back."""
         return timedelta(0)
+
+    def next_wafer(self) -> tuple[str, str, int]:
+        """(LOT, wafer, slot) of the next PROC. Scenario runs keep the dummy's single wafer."""
+        lot = self.rng.choice(legacy.DUMMY_LOT_IDS)
+        return lot, f"{lot}.A01", 0
 
     def build(self):
         self.build_process(self.start, primary=True)

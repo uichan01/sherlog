@@ -61,18 +61,22 @@ python log_generator/generate_site.py --output datasets/site-small --pms 3 --day
   20261006/PM1/sequence_00.log, Submodule1_00.log, FUNC_FNC_PROC_00.log, FUNC_FNC_POST_00.log, …   Base\날짜\모듈 폴더(1차 멘토링 구조)
   20261006/PM2/ …  20261006/PM3/ …  20261007/…                                                        폴더는 PMn, 로그 줄 머리는 [Modulen]
   Module1_alarm/20261006.log  Module2_alarm/ …  Module3_alarm/ …                                      PM마다 SCAMS 알람 루트
-  truth/labels.jsonl  metadata.json
+  truth/labels.jsonl  processes.jsonl  metadata.json
 ```
 
 - 줄 모양과 줄별 정답은 `generate_dataset.py`의 `RunBuilder`를 그대로 씁니다. PM n의 줄 머리와 레시피 경로는 `Module<n>`입니다.
-- PM마다 공정(PROC → 2초 뒤 POST)을 날짜를 넘어 이어서 돌립니다. 공정 사이 대기는 15~45분, PM마다 하루 약 22장입니다. Step 길이는 레시피·Step마다 고정(PROC 60~300초, POST 30~120초)이라 자정을 넘는 공정이 자연스럽게 생깁니다.
+- PM마다 공정(PROC → 2초 뒤 POST)을 날짜를 넘어 이어서 돌립니다. 공정 사이 대기는 15~45분, PM마다 하루 약 22장입니다. Step 길이는 레시피·Step마다 고정(PROC 60~300초, POST 30~120초)입니다.
+- 웨이퍼 배정(S15P31B107-171, 4차 멘토링): FOUP(LOT `DUMMYLOT001`, `DUMMYLOT002`, …)마다 웨이퍼 25장이고 로드 포트는 A·B·C를 차례로 씁니다. 웨이퍼 k(슬롯 k-1)는 PM ((k-1) mod PM 수)+1이 맡아, PM n 로그의 PROC 줄 웨이퍼 값은 늘 `LOT.<포트>0n`입니다(3대면 PM1이 슬롯 0·3·6…). PM마다 제 몫을 차례로 돌고 FOUP 경계에서 서로 기다리지 않습니다. POST 줄에는 LOT·웨이퍼가 없습니다.
+- PROC 안의 함수 Run 뒤에는 `wafer id : Wafer<k>` 줄이 있고, 한 공정 동안 값이 바뀌지 않습니다(멘토 더미는 줄마다 무작위).
+- 자정 넘김: PM1은 날이 바뀌기 전 마지막 PROC를 23시 50분대에 시작해 자정 뒤에 끝내고, POST는 다음 날 폴더에서 시작합니다(그 전 공정이 끝나면 그때까지 쉽니다).
 - 공정과 무관한 Submodule 함수 실행을 PM마다 시간당 10회 넣습니다. 같은 Submodule의 같은 함수가 겹치면 다시 뽑습니다(겹침은 노이즈로 따로 넣을 예정).
-- 알람은 PM마다 날마다 공정과 무관한 4~6건입니다. 알람 줄의 PM 이름은 `PM<n>`이라 모듈 폴더 이름과 다릅니다. 분석 설정에서 모듈의 별칭(`aliases`)으로 잇습니다(`metadata.json`의 `pm_aliases`). 설정은 설비마다 알람 파일 하나라, 기본(PM마다 알람 루트)은 PM마다 설비를 하나씩(`EQ1`~`EQ3`) 등록합니다. `generate_site(..., alarm_layout="equipment")`면 설비 하나에 `alarm/YYYYMMDD.log` 하나로 씁니다.
+- 알람은 PM마다 날마다 공정과 무관한 4~6건입니다. 알람 줄의 PM 이름은 `PM<n>`이라 로그 줄 머리 이름(`Module<n>`)과 다릅니다. 분석 설정에서 모듈의 별칭(`aliases`)으로 잇습니다(`metadata.json`의 `pm_aliases`). 설정은 설비마다 알람 파일 하나라, 기본(PM마다 알람 루트)은 PM마다 설비를 하나씩(`EQ1`~`EQ3`) 등록합니다. `generate_site(..., alarm_layout="equipment")`면 설비 하나에 `alarm/YYYYMMDD.log` 하나로 씁니다.
 - `generate_site(..., scenarios={PM 번호: (시나리오, "HH:MM")})`는 첫날 그 시각 뒤 첫 공정을 `generate_dataset.py`의 그 시나리오 대상 공정으로 만듭니다. 사건 정답은 `truth/incidents.json`(핵심 오류·전파·관련 알람·확인할 곳, 근거는 출력 폴더 기준 `날짜/모듈 폴더/파일:행`·알람은 `alarm/날짜.log:행`, 원인은 가설)입니다. 넣을 자리가 없거나 없는 PM·시나리오면 오류를 냅니다.
 - 모든 파일은 CRLF·UTF-8이고, 기록이 없는 시간에는 시간 파일이 없습니다. 같은 시드면 바이트 단위로 같습니다.
 - 출력 폴더가 비어 있지 않으면, 이 생성기가 만든 폴더(`truth/metadata.json`의 `generator`)일 때만 지우고 다시 씁니다. 실제 로그 폴더를 잘못 가리켜도 지우지 않습니다.
 - `truth/labels.jsonl`은 모든 줄의 필드 정답입니다. `source_root`는 모듈 로그면 로그에 적힌 PM 이름(`Module1`), 알람이면 알람 루트 폴더 이름(`Module1_alarm`·`alarm`)이고, `source_file`은 출력 폴더 기준 상대 경로(`20261006/PM1/…`)입니다. 알람 줄의 `pm`은 별칭을 적용한 이름(`Module1`)입니다. backend의 `tests/test_site_generator.py`가 기본 프로파일로 읽은 결과와 비교합니다.
-- 웨이퍼 배정(FOUP·로드 포트·PM 병렬, -171), 4차 멘토링 시나리오(-172), 노이즈(-173), 사이트 검증기(-174)는 뒤 작업입니다. 그전까지 PROC 줄의 웨이퍼 값은 `LOT.A01`·슬롯 0으로 고정입니다.
+- `truth/processes.jsonl`은 공정 하나(PROC·POST 따로, D03)에 한 줄입니다: `pm`·`folder`·`process_type`·`recipe`·`lot`·`wafer`·`slot`(POST는 비움)·`date`(시작 날짜)·`start_ts`·`end_ts`·`status`(End가 없으면 비움)·`scenario`(넣은 대상 공정만)·`evidence`(공정 파일의 시작 줄 `날짜/모듈 폴더/파일:행`). 테스트가 기본 프로파일로 읽은 공정 시작과 수·날짜·위치가 같은지 확인합니다.
+- 4차 멘토링 시나리오(-172), 노이즈(-173), 사이트 검증기(-174)는 뒤 작업입니다.
 
 ### 실제 규모 하루 (`--day`, S15P31B107-175)
 
@@ -85,7 +89,7 @@ python log_generator/generate_site.py --day --output datasets/site-day --pms 1 -
 
 - 공정은 사이트와 같게 짜고, 남은 시간은 Submodule마다 시간당 같은 바이트가 되게 공정과 무관한 함수 실행으로 채웁니다. Submodule 16 이상은 공급 생성기 15개의 함수 목록을 돌려 씁니다. 같은 Submodule의 같은 함수는 겹치지 않습니다.
 - 한 시간씩 만들어 바로 쓰므로 하루치를 메모리에 쌓지 않습니다. 시간을 넘긴 실행의 줄은 다음 시간 파일에 씁니다.
-- 줄별 정답·시나리오·알람 파일은 없습니다. 정답은 `truth/processes.jsonl`(공정마다 PROC/POST·레시피·시작/끝 시각·상태·시작 줄 위치)뿐입니다.
+- 줄별 정답·시나리오·알람 파일은 없습니다. 정답은 `truth/processes.jsonl`(위 사이트와 같은 형식)뿐입니다.
 - 측정: backend에서 `python -m parsing.bench "../datasets/site-day/{날짜}/PM1" 20261006 --workers 1 4 8`.
 
 ### 멘토 시연 세트 (`--demo`, S15P31B107-207)
