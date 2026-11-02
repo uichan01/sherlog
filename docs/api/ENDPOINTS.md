@@ -554,58 +554,58 @@ running을 완료로 표시하지 않음. failed 진단용 원본 응답은 API 
 
 `GET /api/normal-baselines`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-03, SC-09, SC-11 · 요구사항: FR-14, FR-15
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-03, SC-09, SC-11 · 요구사항: FR-14, FR-15
 
 같은 PM·recipe·process_type·profile_version으로 조회. 다른 버전 프로파일 기준 자동 적용 금지.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
-| query | `module_id` | string | 아니오 | 모듈 내부 ID로 거른다. |
-| query | `recipe` | string | 아니오 |  |
-| query | `process_type` | string | 아니오 |  |
-| query | `profile_version` | string | 아니오 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
-| query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+| query | `module_id` | string / null | 아니오 |  |
+| query | `recipe` | string / null | 아니오 |  |
+| query | `process_type` | string / null | 아니오 |  |
+| query | `profile_version` | string / null | 아니오 |  |
+| query | `limit` | integer | 아니오 |  기본값: 100 |
+| query | `cursor` | string / null | 아니오 |  |
 
-성공: `200` BaselineSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`.
+성공: `200` BaselineSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `503`.
 
 ## `createBaseline` — 정상 기준 새 버전 저장
 
 `POST /api/normal-baselines`
 
-구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
+구현: implemented · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
 
 표본·범위 다시 검증 후 통계와 baseline_execution 원자 저장. 클라이언트 계산 통계는 받지 않음. version은 PM·recipe·process_type 범위에서 서버가 배정. 기존 버전 수정 API 없음.
 
 요청 JSON: `BaselineCreate` (아래 DTO 필드표 참조).
 
-성공: `201` Baseline. 오류: `401`, `403`, `422`, `500`, `409`.
+성공: `201` Baseline. 오류: `401`, `403`, `422`, `500`, `404`, `409`, `503`.
 
 ## `previewBaseline` — 정상 범위 미리 계산
 
 `POST /api/normal-baselines/preview`
 
-구현: planned · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
+구현: implemented · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
 
 completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목별 유효값 검사. 단위 충돌·범위 오류는 422, 범위 불일치는 409. 저장하지 않음.
 
 요청 JSON: `BaselineCreate` (아래 DTO 필드표 참조).
 
-성공: `200` BaselinePreview. 오류: `401`, `403`, `422`, `500`, `409`.
+성공: `200` BaselinePreview. 오류: `401`, `403`, `422`, `500`, `404`, `409`, `503`.
 
 ## `getBaseline` — 정상 기준과 표본 조회
 
 `GET /api/normal-baselines/{baseline_id}`
 
-구현: planned · 단계: P0 · 담당: BE 1 · 화면: SC-03a, SC-09 · 요구사항: FR-14, FR-15
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-03a, SC-09 · 요구사항: FR-14, FR-15
 
 불변 기준·포함/제외 이유·항목별 실제 sample_refs 조회.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
-| path | `baseline_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| path | `baseline_id` | string | 예 |  |
 
-성공: `200` Baseline. 오류: `401`, `403`, `422`, `500`, `404`.
+성공: `200` Baseline. 오류: `401`, `403`, `422`, `500`, `404`, `503`.
 
 ## `compareBaseline` — 정상 기준 대비 히트맵
 
@@ -1304,8 +1304,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `execution_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `execution_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `included` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `reason` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
@@ -1322,8 +1322,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `key` | string | 예 | 예: step:2:etch. 원문 Step 번호·이름. |
-| `occurrence` | integer | 예 | 동일 항목의 반복 회차. ordinal과 구분. |
+| `key` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `occurrence` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `kind` | string | 예 |  값: duration, parameter |
 | `unit` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `range` | RangePolicy | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1332,8 +1332,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `module_id` | string | 예 | 기준 대상 모듈의 module_id. 다른 설비의 동명 PM 기준을 섞지 않음. |
+| `profile_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `process_type` | string | 예 |  값: PROC, POST |
 | `samples` | TrainingSample[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1347,6 +1347,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `occurrence` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `kind` | string | 예 |  값: duration, parameter |
 | `unit` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `range` | RangePolicy | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `sample_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `mean` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `stddev` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1355,14 +1356,13 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `lower` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `upper` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `sample_refs` | Citation[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `range` | RangePolicy | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `BaselinePreview`
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `module_id` | string | 예 | 기준 대상 모듈의 module_id. 다른 설비의 동명 PM 기준을 섞지 않음. |
+| `profile_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `process_type` | string | 예 |  값: PROC, POST |
 | `items` | BaselineItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1373,10 +1373,10 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `baseline_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `baseline_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `module_id` | string | 예 | 기준 대상 모듈의 module_id. 다른 설비의 동명 PM 기준을 섞지 않음. |
+| `profile_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `process_type` | string | 예 |  값: PROC, POST |
 | `items` | BaselineItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -1561,10 +1561,10 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `baseline_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `baseline_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `profile_version` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `module_id` | string | 예 | 기준 대상 모듈의 module_id. 다른 설비의 동명 PM 기준을 섞지 않음. |
+| `profile_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `process_type` | string | 예 |  값: PROC, POST |
 | `item_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |

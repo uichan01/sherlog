@@ -4998,45 +4998,68 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": ""
-            },
-            "description": "모듈 내부 ID로 거른다."
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Module Id"
+            }
           },
           {
             "name": "recipe",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": ""
-            },
-            "description": ""
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recipe"
+            }
           },
           {
             "name": "process_type",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "enum": [
-                "PROC",
-                "POST"
+              "anyOf": [
+                {
+                  "enum": [
+                    "PROC",
+                    "POST"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "description": ""
-            },
-            "description": ""
+              "title": "Process Type"
+            }
           },
           {
             "name": "profile_version",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-              "minLength": 1
-            },
-            "description": ""
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile Version"
+            }
           },
           {
             "name": "limit",
@@ -5044,28 +5067,33 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "description": "",
               "maximum": 500,
-              "default": 100
-            },
-            "description": "반환 건수 상한."
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
           },
           {
             "name": "cursor",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "",
-              "minLength": 1
-            },
-            "description": "같은 경로·필터·limit 전용 불투명 커서."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "조회/동작 성공",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
@@ -5075,68 +5103,78 @@
             }
           },
           "401": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unauthorized"
           },
           "403": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Forbidden"
           },
           "422": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Content"
           },
           "500": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Internal Server Error"
           },
           "400": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Bad Request"
           },
           "409": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-03",
@@ -5158,7 +5196,7 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": "새 리소스 생성",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
@@ -5169,66 +5207,84 @@
             "headers": {
               "Location": {
                 "schema": {
-                  "type": "string",
-                  "description": ""
-                },
-                "description": "생성한 리소스 조회 경로."
+                  "type": "string"
+                }
               }
             }
           },
           "401": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unauthorized"
           },
           "403": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Forbidden"
           },
           "422": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Content"
           },
           "500": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Internal Server Error"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "409": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + BE 2",
         "x-screens": [
           "SC-03a"
@@ -5259,7 +5315,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "조회/동작 성공",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
@@ -5269,7 +5325,7 @@
             }
           },
           "401": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "description": "Unauthorized",
             "content": {
               "application/json": {
                 "schema": {
@@ -5279,7 +5335,7 @@
             }
           },
           "403": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -5289,7 +5345,7 @@
             }
           },
           "422": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "description": "Unprocessable Content",
             "content": {
               "application/json": {
                 "schema": {
@@ -5299,7 +5355,17 @@
             }
           },
           "500": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -5309,7 +5375,17 @@
             }
           },
           "409": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -5320,7 +5396,7 @@
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + BE 2",
         "x-screens": [
           "SC-03a"
@@ -5329,14 +5405,14 @@
           "FR-14"
         ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BaselineCreate"
               }
             }
-          }
+          },
+          "required": true
         }
       }
     },
@@ -5355,15 +5431,14 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-              "minLength": 1
-            },
-            "description": "서버 발급 ID 또는 등록한 PM. URL 인코딩."
+              "minLength": 1,
+              "title": "Baseline Id"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "조회/동작 성공",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
@@ -5373,58 +5448,68 @@
             }
           },
           "401": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unauthorized"
           },
           "403": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Forbidden"
           },
           "422": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Content"
           },
           "500": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Internal Server Error"
           },
           "404": {
-            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P0",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1",
         "x-screens": [
           "SC-03a",
@@ -9514,74 +9599,44 @@
         ]
       },
       "TrainingSample": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "job_id": {
             "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Job Id"
           },
           "execution_id": {
             "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Execution Id"
           },
           "included": {
             "type": "boolean",
-            "description": ""
+            "title": "Included"
           },
           "reason": {
             "anyOf": [
               {
-                "type": "string",
-                "description": ""
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Reason"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "job_id",
           "execution_id",
           "included",
           "reason"
-        ]
+        ],
+        "title": "TrainingSample"
       },
       "RangePolicy": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "mode": {
-            "type": "string",
-            "enum": [
-              "min_max",
-              "mean_3sigma",
-              "percent",
-              "manual"
-            ],
-            "description": ""
-          },
-          "percent": {
-            "type": "number",
-            "description": "",
-            "exclusiveMinimum": 0,
-            "maximum": 50
-          },
-          "lower": {
-            "type": "number",
-            "description": ""
-          },
-          "upper": {
-            "type": "number",
-            "description": ""
-          }
-        },
-        "required": [
-          "mode"
-        ],
         "allOf": [
           {
             "if": {
@@ -9592,9 +9647,6 @@
               }
             },
             "then": {
-              "required": [
-                "percent"
-              ],
               "not": {
                 "anyOf": [
                   {
@@ -9608,7 +9660,10 @@
                     ]
                   }
                 ]
-              }
+              },
+              "required": [
+                "percent"
+              ]
             },
             "else": {
               "not": {
@@ -9649,20 +9704,50 @@
               }
             }
           }
-        ]
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "min_max",
+              "mean_3sigma",
+              "percent",
+              "manual"
+            ],
+            "title": "Mode"
+          },
+          "percent": {
+            "type": "number",
+            "maximum": 50.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Percent"
+          },
+          "lower": {
+            "type": "number",
+            "title": "Lower"
+          },
+          "upper": {
+            "type": "number",
+            "title": "Upper"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "title": "RangePolicy"
       },
       "BaselineItemRequest": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "key": {
             "type": "string",
-            "description": "예: step:2:etch. 원문 Step 번호·이름."
+            "title": "Key"
           },
           "occurrence": {
             "type": "integer",
-            "minimum": 1,
-            "description": "동일 항목의 반복 회차. ordinal과 구분."
+            "minimum": 1.0,
+            "title": "Occurrence"
           },
           "kind": {
             "type": "string",
@@ -9670,41 +9755,42 @@
               "duration",
               "parameter"
             ],
-            "description": ""
+            "title": "Kind"
           },
           "unit": {
             "type": "string",
-            "description": ""
+            "title": "Unit"
           },
           "range": {
             "$ref": "#/components/schemas/RangePolicy"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "key",
           "occurrence",
           "kind",
           "unit",
           "range"
-        ]
+        ],
+        "title": "BaselineItemRequest"
       },
       "BaselineCreate": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "profile_version": {
             "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Profile Version"
           },
           "module_id": {
             "type": "string",
-            "description": "기준 대상 모듈의 module_id. 다른 설비의 동명 PM 기준을 섞지 않음."
+            "title": "Module Id"
           },
           "recipe": {
             "type": "string",
-            "description": "",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Recipe"
           },
           "process_type": {
             "type": "string",
@@ -9712,27 +9798,29 @@
               "PROC",
               "POST"
             ],
-            "description": ""
+            "title": "Process Type"
           },
           "samples": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/TrainingSample"
             },
-            "description": "",
+            "type": "array",
+            "maxItems": 200,
             "minItems": 1,
-            "maxItems": 200
+            "title": "Samples"
           },
           "items": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/BaselineItemRequest"
             },
-            "description": "",
+            "type": "array",
+            "maxItems": 200,
             "minItems": 1,
-            "maxItems": 200
+            "title": "Items"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "profile_version",
           "module_id",
@@ -9740,20 +9828,19 @@
           "process_type",
           "samples",
           "items"
-        ]
+        ],
+        "title": "BaselineCreate"
       },
       "BaselineItem": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "key": {
             "type": "string",
-            "description": ""
+            "title": "Key"
           },
           "occurrence": {
             "type": "integer",
-            "minimum": 1,
-            "description": ""
+            "minimum": 1.0,
+            "title": "Occurrence"
           },
           "kind": {
             "type": "string",
@@ -9761,59 +9848,62 @@
               "duration",
               "parameter"
             ],
-            "description": ""
+            "title": "Kind"
           },
           "unit": {
             "type": "string",
-            "description": ""
-          },
-          "sample_count": {
-            "type": "integer",
-            "minimum": 1,
-            "description": ""
-          },
-          "mean": {
-            "type": "number",
-            "description": ""
-          },
-          "stddev": {
-            "type": "number",
-            "description": "",
-            "minimum": 0
-          },
-          "min": {
-            "type": "number",
-            "description": ""
-          },
-          "max": {
-            "type": "number",
-            "description": ""
-          },
-          "lower": {
-            "type": "number",
-            "description": ""
-          },
-          "upper": {
-            "type": "number",
-            "description": ""
-          },
-          "sample_refs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Citation"
-            },
-            "description": "",
-            "minItems": 1
+            "title": "Unit"
           },
           "range": {
             "$ref": "#/components/schemas/RangePolicy"
+          },
+          "sample_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Sample Count"
+          },
+          "mean": {
+            "type": "number",
+            "title": "Mean"
+          },
+          "stddev": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Stddev"
+          },
+          "min": {
+            "type": "number",
+            "title": "Min"
+          },
+          "max": {
+            "type": "number",
+            "title": "Max"
+          },
+          "lower": {
+            "type": "number",
+            "title": "Lower"
+          },
+          "upper": {
+            "type": "number",
+            "title": "Upper"
+          },
+          "sample_refs": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Sample Refs"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "key",
           "occurrence",
           "kind",
           "unit",
+          "range",
           "sample_count",
           "mean",
           "stddev",
@@ -9821,26 +9911,24 @@
           "max",
           "lower",
           "upper",
-          "sample_refs",
-          "range"
-        ]
+          "sample_refs"
+        ],
+        "title": "BaselineItem"
       },
       "BaselinePreview": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "profile_version": {
             "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Profile Version"
           },
           "module_id": {
             "type": "string",
-            "description": "기준 대상 모듈의 module_id. 다른 설비의 동명 PM 기준을 섞지 않음."
+            "title": "Module Id"
           },
           "recipe": {
             "type": "string",
-            "description": ""
+            "title": "Recipe"
           },
           "process_type": {
             "type": "string",
@@ -9848,31 +9936,32 @@
               "PROC",
               "POST"
             ],
-            "description": ""
+            "title": "Process Type"
           },
           "items": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/BaselineItem"
             },
-            "description": ""
+            "type": "array",
+            "title": "Items"
           },
           "samples": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/TrainingSample"
             },
-            "description": ""
+            "type": "array",
+            "title": "Samples"
           },
           "warnings": {
-            "type": "array",
             "items": {
-              "type": "string",
-              "description": ""
+              "type": "string"
             },
-            "description": ""
+            "type": "array",
+            "title": "Warnings"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "profile_version",
           "module_id",
@@ -9881,34 +9970,33 @@
           "items",
           "samples",
           "warnings"
-        ]
+        ],
+        "title": "BaselinePreview"
       },
       "Baseline": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "baseline_id": {
             "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Baseline Id"
           },
           "version": {
             "type": "integer",
-            "minimum": 1,
-            "description": ""
+            "minimum": 1.0,
+            "title": "Version"
           },
           "profile_version": {
             "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Profile Version"
           },
           "module_id": {
             "type": "string",
-            "description": "기준 대상 모듈의 module_id. 다른 설비의 동명 PM 기준을 섞지 않음."
+            "title": "Module Id"
           },
           "recipe": {
             "type": "string",
-            "description": ""
+            "title": "Recipe"
           },
           "process_type": {
             "type": "string",
@@ -9916,29 +10004,31 @@
               "PROC",
               "POST"
             ],
-            "description": ""
+            "title": "Process Type"
           },
           "items": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/BaselineItem"
             },
-            "description": "",
-            "minItems": 1
+            "type": "array",
+            "minItems": 1,
+            "title": "Items"
           },
           "samples": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/TrainingSample"
             },
-            "description": "",
-            "minItems": 1
+            "type": "array",
+            "minItems": 1,
+            "title": "Samples"
           },
           "rules_version": {
             "type": "string",
-            "description": ""
+            "title": "Rules Version"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "baseline_id",
           "version",
@@ -9949,7 +10039,8 @@
           "items",
           "samples",
           "rules_version"
-        ]
+        ],
+        "title": "Baseline"
       },
       "BaselineCompareRequest": {
         "type": "object",
@@ -10991,31 +11082,29 @@
         "description": "프로파일 목록. 규칙 JSON·샘플 원문·생성 응답은 상세에서만 조회."
       },
       "BaselineSummary": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "baseline_id": {
             "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Baseline Id"
           },
           "version": {
             "type": "integer",
-            "minimum": 1,
-            "description": ""
+            "minimum": 1.0,
+            "title": "Version"
           },
           "profile_version": {
             "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Profile Version"
           },
           "module_id": {
             "type": "string",
-            "description": "기준 대상 모듈의 module_id. 다른 설비의 동명 PM 기준을 섞지 않음."
+            "title": "Module Id"
           },
           "recipe": {
             "type": "string",
-            "description": ""
+            "title": "Recipe"
           },
           "process_type": {
             "type": "string",
@@ -11023,19 +11112,21 @@
               "PROC",
               "POST"
             ],
-            "description": ""
+            "title": "Process Type"
           },
           "item_count": {
             "type": "integer",
-            "minimum": 0,
-            "description": ""
+            "minimum": 0.0,
+            "title": "Item Count"
           },
           "included_samples": {
             "type": "integer",
-            "minimum": 0,
-            "description": ""
+            "minimum": 0.0,
+            "title": "Included Samples"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "baseline_id",
           "version",
@@ -11046,7 +11137,7 @@
           "item_count",
           "included_samples"
         ],
-        "description": "기준 목록. 항목 통계/학습 원문 참조는 상세 조회."
+        "title": "BaselineSummary"
       },
       "IncidentSummary": {
         "additionalProperties": false,
@@ -11283,24 +11374,25 @@
         "description": ""
       },
       "BaselineSummaryPage": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "items": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/BaselineSummary"
-            }
+            },
+            "type": "array",
+            "title": "Items"
           },
           "page": {
             "$ref": "#/components/schemas/PageInfo"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "items",
           "page"
         ],
-        "description": ""
+        "title": "BaselineSummaryPage"
       },
       "IncidentSummaryPage": {
         "additionalProperties": false,

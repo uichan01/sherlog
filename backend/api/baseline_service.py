@@ -1,0 +1,246 @@
+"""Bounded stored-sample calculation and writer-atomic immutable versions."""
+from contextlib import contextmanager
+import json
+import secrets
+import threading
+
+from analysis.baseline import ItemRequest, build_items, observe, sample_reasons, scope_mismatch
+from analysis.hierarchy import Execution, Hierarchy
+from analysis.ordering import ts_micros
+from api.baseline_models import Baseline, BaselinePreview, BaselineSummaryPage
+from api.catalog_paging import CatalogPaging, digest, stale
+from api.errors import ApiError
+from api.event_repository import restore_event
+from api.execution_repository import array, budget_exceeded
+from api.job_repository import job_row
+from api.models import ErrorDetail
+from api.profile_repository import load_profile, row_for
+from api.settings_service import find_module
+from storage import StorageError, encode_json
+
+SCOPE = ('profile_version', 'module_id', 'recipe', 'process_type')
+MAX_EVENTS = 10000
+
+
+def reject(code, field, reason, status=409):
+    raise ApiError(status, code, '정상 기준의 표본·범위·관측 상태를 확인하세요.',
+                   details=[ErrorDetail(field=field, reason=reason)])
+
+
+class BaselineService:
+    def __init__(self, database, settings):
+        self.database, self.settings = database, settings
+        self.paging = CatalogPaging()
+        self.guard = threading.RLock()
+        self.max_scan = 5000
+        self.query_seconds = 5.0
+        self.max_response_bytes = 1024 * 1024
+
+    @contextmanager
+    def budget(self, unit):
+        try:
+            with unit.query_budget(self.query_seconds):
+                yield
+        except StorageError as error:
+            if error.code == 'DB_QUERY_TIMEOUT':
+                budget_exceeded()
+            raise
+
+    def bounded(self, model):
+        if len(model.model_dump_json().encode('utf-8')) > self.max_response_bytes:
+            budget_exceeded()
+        return model
+
+    def _sample(self, unit, sample, body, pm, remaining):
+        job = job_row(unit, sample.job_id)
+        config = json.loads(job['config_json'])
+        if (job['module_id'], job['profile_version']) != (body.module_id, body.profile_version):
+            reject('BASELINE_SCOPE_MISMATCH', 'samples', 'module_id/profile_version')
+        if job['status'] != 'completed' or config.get('mode') != 'full':
+            reject('BASELINE_SAMPLE_INVALID', 'samples', 'completed_full_required')
+        rows = unit.fetchall('''SELECT * FROM execution WHERE job_id=? AND
+            (execution_id=? OR (parent_execution_id=? AND execution_type='step'))
+            ORDER BY ordinal,execution_id LIMIT 1001''', (sample.job_id, sample.execution_id, sample.execution_id))
+        process = next((r for r in rows if r['execution_id'] == sample.execution_id), None)
+        if process is None or process['execution_type'] != 'process':
+            reject('BASELINE_SAMPLE_INVALID', 'samples', 'process_required')
+        if len(rows) > 1000:
+            budget_exceeded()
+        ids = [r['execution_id'] for r in rows]
+        refs = set()
+        metrics = {}
+        for row in rows:
+            value = metrics[row['execution_id']] = json.loads(row['metrics_json'])
+            refs.update(x for x in (row['start_event_id'], row['end_event_id'],
+                                    value.get('boundary_event_id'), value.get('boundary_end_event_id')) if x)
+            metadata = value.get('metadata_refs', [])
+            if isinstance(metadata, dict):
+                metadata = [eid for v in metadata.values() for eid in v.get('event_ids', [])]
+            if not isinstance(metadata, list) or any(not isinstance(eid, str) for eid in metadata):
+                reject('BASELINE_SAMPLE_INVALID', 'samples', 'metadata_refs')
+            refs.update(metadata)
+        if len(refs) > remaining:
+            budget_exceeded()
+        events = unit.fetchall('''SELECT e.*,f.source_root,f.source_file,f.log_type,j.profile_version
+            FROM parsed_event e JOIN log_file f ON f.job_id=e.job_id AND f.file_id=e.file_id
+            JOIN analysis_job j ON j.job_id=e.job_id WHERE e.job_id=? AND
+            (e.execution_id IN (SELECT value FROM json_each(?)) OR e.event_id IN (SELECT value FROM json_each(?)))
+            ORDER BY e.event_id LIMIT ?''', (sample.job_id, array(ids), array(refs), remaining + 1))
+        if len(events) > remaining:
+            budget_exceeded()
+        by_id = {r['event_id']: restore_event(r) for r in events}
+        if not refs <= by_id.keys() or any(r['execution_id'] is not None and r['execution_id'] not in ids for r in events):
+            reject('BASELINE_SAMPLE_INVALID', 'samples', 'foreign_or_missing_evidence')
+        # Reconstruct only this process's confirmed metadata, using actual stored
+        # evidence. Support both -72's map and older API fixtures' list format.
+        recipe_ids = [e.event_id for e in by_id.values() if e.attrs.get('recipe') is not None]
+        if any(not isinstance(by_id[eid].attrs['recipe'], str) for eid in recipe_ids):
+            reject('BASELINE_SCOPE_MISMATCH', 'samples', 'invalid_recipe')
+        recipe_values = {by_id[eid].attrs['recipe'] for eid in recipe_ids}
+        metrics[process['execution_id']]['metadata_refs'] = {
+            'recipe': {'status': 'confirmed' if len(recipe_values) == 1 else 'missing' if not recipe_values else 'conflict',
+                       'event_ids': recipe_ids}}
+        executions = [Execution(**{k: r[k] for k in Execution._fields if k != 'metrics'},
+                                metrics=metrics[r['execution_id']]) for r in rows]
+        proc = next(x for x in executions if x.execution_id == sample.execution_id)
+        scope = dict(pm=config.get('pm', pm), recipe=body.recipe, process_type=body.process_type, profile_version=body.profile_version)
+        mismatches = [k for k in scope_mismatch(proc, by_id, scope) if k != 'recipe']
+        if recipe_values != {body.recipe}:
+            mismatches.append('recipe')
+        end = by_id.get(proc.end_event_id)
+        if end is not None and end.process_type != body.process_type:
+            mismatches.append('process_type')
+        if mismatches:
+            reject('BASELINE_SCOPE_MISMATCH', 'samples', ','.join(sorted(set(mismatches))))
+        if sample.included:
+            reasons = [r for r in sample_reasons(proc, by_id, scope) if r != 'recipe_mismatch']
+            start, end = by_id.get(proc.start_event_id), by_id.get(proc.end_event_id)
+            lo, hi = ts_micros(config.get('observation_start')), ts_micros(config.get('observation_end'))
+            if (not config.get('_lifecycle', {}).get('catalog_complete') or lo is None or hi is None
+                    or start is None or end is None or ts_micros(start.ts) is None or ts_micros(end.ts) is None
+                    or not lo <= ts_micros(start.ts) <= ts_micros(end.ts) <= hi):
+                reasons.append('incomplete_observation')
+            if any(r['parse_status'] != 'ok' for r in events):
+                reasons.append('partial_evidence')
+            if unit.scalar('''SELECT 1 FROM log_file WHERE job_id=? AND log_type IN ('sequence','submodule')
+                AND (coalesce(json_extract(parse_stats_json,'$.state'),'pending')!='parsed' OR read_offset<size_bytes) LIMIT 1''', (sample.job_id,)):
+                reasons.append('required_file_incomplete')
+            if reasons:
+                reject('BASELINE_SAMPLE_INVALID', 'samples', ','.join(sorted(set(reasons))))
+            has_candidate = unit.scalar('''SELECT 1 FROM incident WHERE job_id=? AND execution_id
+                IN (SELECT value FROM json_each(?)) LIMIT 1''', (sample.job_id, array(ids)))
+            if (has_candidate or any(r['level'] == 'ERROR' for r in events)) and not (sample.reason and sample.reason.strip()):
+                reject('BASELINE_SAMPLE_REVIEW_REQUIRED', 'samples.reason', '명시적 포함 사유가 필요합니다.', 422)
+        observations = observe(Hierarchy(executions, {}, []), by_id)[sample.execution_id]
+        return observations, events
+
+    def calculate(self, unit, body, settings):
+        module = find_module(settings, body.module_id)
+        profile = load_profile(row_for(unit, body.profile_version))
+        if profile.status != 'approved':
+            reject('PROFILE_NOT_APPROVED', 'profile_version', 'approved_required')
+        samples, raw, selected = [], {}, []
+        remaining = MAX_EVENTS
+        for sample in sorted(body.samples, key=lambda s: (s.job_id, s.execution_id)):
+            observations, events = self._sample(unit, sample, body, module.pm, remaining)
+            remaining -= len(events)
+            raw.update({(sample.job_id, r['event_id']): r for r in events})
+            if sample.included:
+                selected.append((sample.job_id, sample.execution_id, observations))
+            value = sample.model_dump()
+            if not value['included'] and not (value['reason'] and value['reason'].strip()):
+                value['reason'] = 'user_excluded'
+            samples.append(value)
+        requests = [ItemRequest(v.key, v.occurrence, v.kind, v.unit, v.range.model_dump()) for v in body.items]
+        result = build_items(selected, requests)
+        if result.errors:
+            reject('BASELINE_ITEMS_INVALID', 'items', encode_json(result.errors), 422)
+        items = []
+        for value in result.items:
+            refs = []
+            for job_id, event_id in dict.fromkeys(value['sample_refs']):
+                row = raw[(job_id, event_id)]
+                refs.append(dict(job_id=job_id, event_id=event_id, source_root=row['source_root'],
+                                 source_file=row['source_file'], line_no=int(event_id.rsplit(':', 1)[1]), ts=row['ts']))
+            items.append({**value, 'sample_refs': refs})
+        preview = BaselinePreview(**{k: getattr(body, k) for k in SCOPE}, items=items,
+                                  samples=samples, warnings=result.warnings)
+        self.bounded(preview)
+        return preview, result.excluded
+
+    def preview(self, body):
+        with self.settings.guard:
+            settings, _ = self.settings.get()
+            with self.database.reader() as unit, self.budget(unit):
+                result, _ = self.calculate(unit, body, settings)
+                return result
+
+    def create(self, body):
+        with self.settings.guard:
+            settings, _ = self.settings.get()
+            def save(unit):
+                with self.budget(unit):
+                    preview, exclusions = self.calculate(unit, body, settings)
+                    version = unit.scalar('''SELECT coalesce(max(version),0)+1 FROM normal_baseline
+                        WHERE module_id=? AND recipe=? AND process_type=?''',
+                        (body.module_id, body.recipe, body.process_type))
+                    baseline = Baseline(baseline_id=secrets.token_hex(16), version=version,
+                        **{k: getattr(body, k) for k in SCOPE}, items=preview.items, samples=preview.samples,
+                        rules_version=settings.defaults.rules_version)
+                    self.bounded(baseline)
+                    metrics = dict(items=[v.model_dump(mode='json') for v in preview.items],
+                        rules_version=baseline.rules_version, warnings=preview.warnings, excluded_items=exclusions)
+                    unit.execute('''INSERT INTO normal_baseline(baseline_id,profile_version,module_id,recipe,process_type,version,metrics_json)
+                        VALUES (?,?,?,?,?,?,?)''', (baseline.baseline_id, body.profile_version, body.module_id,
+                        body.recipe, body.process_type, version, encode_json(metrics)))
+                    unit.executemany('INSERT INTO baseline_execution(baseline_id,job_id,execution_id,included,reason) VALUES (?,?,?,?,?)',
+                        [(baseline.baseline_id, s.job_id, s.execution_id, int(s.included), s.reason) for s in preview.samples])
+                    return baseline
+            return self.database.write(save)
+
+    def detail(self, baseline_id):
+        with self.database.reader() as unit, self.budget(unit):
+            row = unit.fetchone('SELECT *,length(metrics_json) AS size FROM normal_baseline WHERE baseline_id=?', (baseline_id,))
+            if row is None:
+                raise ApiError(404, 'RESOURCE_NOT_FOUND', '정상 기준을 찾을 수 없습니다.')
+            if row['size'] > self.max_response_bytes:
+                budget_exceeded()
+            metrics = json.loads(row['metrics_json'])
+            samples = unit.fetchall('SELECT job_id,execution_id,included,reason FROM baseline_execution WHERE baseline_id=? ORDER BY job_id,execution_id LIMIT 201', (baseline_id,))
+            if len(samples) > 200:
+                budget_exceeded()
+            return self.bounded(Baseline(baseline_id=baseline_id, version=row['version'],
+                **{k: row[k] for k in SCOPE}, items=metrics['items'],
+                samples=[{**s, 'included': bool(s['included'])} for s in samples], rules_version=metrics['rules_version']))
+
+    def list(self, filters, limit, cursor):
+        with self.guard:
+            binding = digest(dict(path='baselines', filters=filters, limit=limit))
+            snapshot, offset = None, 0
+            if cursor:
+                sid, offset, snapshot = self.paging.resolve(cursor, binding, limit)
+            clauses, params = [], []
+            for key in SCOPE:
+                if filters[key] is not None:
+                    clauses.append('b.' + key + '=?'); params.append(filters[key])
+            where = ' WHERE ' + ' AND '.join(clauses) if clauses else ''
+            with self.database.reader() as unit, self.budget(unit):
+                rows = unit.fetchall('''SELECT b.baseline_id,b.version,b.profile_version,b.module_id,b.recipe,b.process_type,
+                    coalesce(json_array_length(b.metrics_json,'$.items'),0) AS item_count,
+                    (SELECT count(*) FROM baseline_execution s WHERE s.baseline_id=b.baseline_id AND s.included=1) AS included_samples
+                    FROM normal_baseline b''' + where + ' ORDER BY b.module_id,b.recipe,b.process_type,b.version DESC,b.baseline_id LIMIT ?',
+                    (*params, self.max_scan + 1))
+            if len(rows) > self.max_scan:
+                budget_exceeded()
+            signature = digest(rows)
+            if snapshot is not None and snapshot.signature != signature:
+                stale()
+            if not rows:
+                return BaselineSummaryPage(items=[], page=dict(next_cursor=None, previous_cursor=None, provisional=False))
+            if snapshot is None:
+                sid = self.paging.create(binding, '', signature, rows)
+            items, page = self.paging.page(sid, offset, limit)
+            return self.bounded(BaselineSummaryPage(items=items, page=page))
+
+    def close(self):
+        self.paging.close()

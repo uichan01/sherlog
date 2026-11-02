@@ -22,7 +22,8 @@ class BaselineStatistic(ApiModel):
     max: float = Field(allow_inf_nan=False)
     lower: float = Field(allow_inf_nan=False)
     upper: float = Field(allow_inf_nan=False)
-    sample_refs: list[Citation] = Field(min_length=1, max_length=200)
+    # A duration item has two real boundary citations for each of 200 samples.
+    sample_refs: list[Citation] = Field(min_length=1, max_length=400)
     range: dict
 
 

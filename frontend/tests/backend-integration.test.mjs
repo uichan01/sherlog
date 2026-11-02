@@ -21,20 +21,22 @@ test('real Python: settings/ETag, catalog, approved profile, job cancellation an
     assert.deepEqual((await invoke('getHealth')).data,{status:'ok'})
     const initial=await invoke('getSettings')
     assert.ok(initial.etag)
-    const settings={...initial.data,modules:[{pm:'Module1',root:{path_template:join(directory,'logs','{날짜}'),source_type:'SYNTHETIC',masking_scope:'synthetic'},default_profile_version:null,default_baselines:[]}],default_pm:'Module1'}
+    const settings={...initial.data,modules:[{module_id:null,equipment_id:'bridge-EQ',pm:'Module1',aliases:[],root:{path_template:join(directory,'logs','{날짜}'),source_type:'SYNTHETIC',masking_scope:'synthetic'},default_profile_version:null,default_baselines:[]}],default_module_id:null}
     const saved=await invoke('replaceSettings',{body:settings,if_match:initial.etag})
     assert.notEqual(saved.etag,initial.etag)
+    const module_id=saved.data.modules[0].module_id
+    settings.modules[0].module_id=module_id
     assert.equal((await controller.invoke('replaceSettings',{body:settings,if_match:initial.etag})).status,412)
-    const files=await invoke('listCatalogFiles',{query:{pm:'Module1',target_date:'20261006'}})
+    const files=await invoke('listCatalogFiles',{query:{module_id,target_date:'20261006'}})
     assert.equal(files.data.total_files,2)
     const profile={name:'bridge-synthetic',version:1,status:'draft',source:'manual',log_types:['sequence','submodule','alarm'].map(log_type=>({log_type,file_patterns:['^'+log_type+'[.]log$'],header:{regex:'^ts=(?P<ts>[^|]+)[|]',ts_format:'%Y-%m-%d %H:%M:%S'},rules:[{id:'ok',regex:'^OK (?P<value>[A-Za-z0-9]+)$',template:'OK <*>',event_type:'info'}]}))}
     const created=await invoke('createProfile',{body:{profile}})
     const version=created.data.profile_version
-    const validation=await invoke('validateProfile',{query:{profile_version:version},if_match:created.etag,body:{selection:{pm:'Module1',target_date:'20261006'},allow_alarm_unavailable:true}})
+    const validation=await invoke('validateProfile',{query:{profile_version:version},if_match:created.etag,body:{selection:{module_id,target_date:'20261006'},allow_alarm_unavailable:true}})
     assert.equal(validation.data.report.can_proceed,true,JSON.stringify(validation.data.report))
     const approved=await invoke('approveProfile',{query:{profile_version:version},if_match:validation.etag})
     assert.equal(approved.data.profile.status,'approved')
-    const body={pm:'Module1',target_date:'20261006',profile_version:version,mode:'full',baselines:[],allow_alarm_unavailable:false}
+    const body={module_id,target_date:'20261006',profile_version:version,mode:'full',baselines:[],allow_alarm_unavailable:false}
     const first=(await invoke('createJob',{body})).data
     assert.equal(first.stage,'awaiting_executor')
     const provisional=(await invoke('listExecutions',{path:{job_id:first.job_id},query:{limit:2}})).data
