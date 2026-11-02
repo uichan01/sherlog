@@ -469,10 +469,10 @@ class RunBuilder:
                              f"[RCV][{alarm_id}][Module1]{level}[By:, RID:0002->Clear]", None, alarm_id))
         return sorted(rows, key=lambda row: row[0])
 
-    def log_lines(self) -> dict[str, list[tuple[str, str]]]:
+    def log_lines(self, events: list[Event] | None = None) -> dict[str, list[tuple[str, str]]]:
         """Module log lines by file ("YYYYMMDD/<submodule|sequence>_HH.log"), as (event ID, line) in time order."""
         buckets: dict[str, list[tuple[str, str]]] = {}
-        for e in sorted(self.events, key=lambda item: item.dt):
+        for e in sorted(self.events if events is None else events, key=lambda item: item.dt):
             day, hour = f"{e.dt:%Y%m%d}", f"{e.dt:%H}"
             buckets.setdefault(f"{day}/{e.submodule}_{hour}.log", []).append(
                 (e.id, f"{legacy.fmt_ts(e.dt)}[{self.pm}] {e.loc} {e.message}"))

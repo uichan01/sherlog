@@ -194,6 +194,12 @@ python log_generator/generate_site.py --output datasets/site-small   # PM 3대 �
 python log_generator/generate_site.py --demo --output datasets/demo   # 로그 약 3MB
 ```
 
+**실제 규모 하루(-175):** 저장·조회 속도를 잴 때 쓴다(BE -84 등). PM 3대 × 1일, PM마다 약 176MB·205만 줄·파일 2,229개로 실제 환경 수치에 맞췄다. 모듈 설정은 위 사이트와 같고(`{날짜}/PM1`, `pm`=`Module1`) 알람 파일은 없다. 정답은 공정 단위(`truth/processes.jsonl`: PROC/POST·레시피·시작/끝 시각·상태·시작 줄 위치)뿐이다. DATA 측정값(파싱 작업자 4개 23초, 저장 줄당 594B·하루 약 1.1GB·73초)은 설계 9장에 있다.
+
+```bash
+python log_generator/generate_site.py --day --output datasets/site-day   # 3대 약 530MB, 2분쯤
+```
+
 ## 9. 모듈 등록 전 로그 루트 탐색 (BE 1·FE, S15P31B107-251)
 
 11-02 금준영 결정: 사용자는 **로그 루트(Base Log Path) 하나만** 고른다. 프로그램이 편의를 위해 최신 기록을 알아서 훑어 모듈 후보를 보여 준다. 훑는 범위는 기간이 아니라 **이름순으로 가장 최근인 날짜 폴더 N개**(기본 30, `recent`)다. 다른 날짜는 사용자가 고른다("다른 날짜에서 찾기"는 화면에 늘 있다). 모듈 폴더 이름과 로그에 적힌 PM 이름은 다를 수 있다고 본다(폴더 `PM1`, 줄 머리 `[Module1]`). 화면에 보이는 이름은 폴더 이름이다.
