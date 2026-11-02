@@ -37,7 +37,7 @@ frontend에서 npm run dev로 실행한다. npm run test:live-executor 또는 �
 - 모델 테스트 전체 236개 통과. 상태 모델과 단계 표시 11개에서 중복 접수/응답 불확실/늦은 응답/조회 간격/취소/파일 커서/알 수 없는 단계/실패·취소 표시를 확인했다.
 - 타입 검사와 Electron·웹 빌드 통과. 공통 실행기 진입점 python -m api를 Electron이 실제로 시작한다.
 - 실제 UI: 로그 선택 → 승인 프로파일의 현재 표본 검증 → 비교 없이 확인 → 동의·분석 시작 → getJob 상태 조회 → 완료 100 → 파일 목록 → 저장 결과를 확인했다.
-- 관측한 서버 응답은 parsing/catalog 0, parsing/parsing 0·30, analyzing/analysis 50, completed/saving 100이다. saving 80은 이 실행의 조회 간격에서 관측하지 못했다. 서버 값만 표시한다.
+- 관측한 서버 응답은 parsing/catalog 0, parsing/parsing 0·30, analyzing/analysis 50, completed/saving 100이다. 첫 실행에서는 saving 80을 놓쳤으며, 최신 dev 64dc15c 통합 후 재검증에서는 analyzing/saving 80도 실제 관측했다. 서버 값만 표시한다.
 - 이 실행의 생성기 S1 결과는 파일 175개·관측 행 6,823개, 실행 21개·사건 8개였다. 이는 해당 합성 입력의 결과이며 일반 설비 수치가 아니다.
 - 실제 결과의 실행 상세·타임라인·이벤트 원문·사건 선택을 읽기 전용으로 확인했다. 빈 날짜를 실제 실행기로 처리한 failed 작업에서도 진행 실패와 빈 결과가 표시되는 것을 확인했다.
 - 실제 S1 재분석 중 서버 취소→cancelled, 취소 버튼 비활성화, Escape 후 취소 버튼 포커스 복귀와 1440/1000px 가로 넘침 없음을 확인했다.
