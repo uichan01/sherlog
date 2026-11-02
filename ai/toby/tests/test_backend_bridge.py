@@ -93,6 +93,19 @@ class BackendBridgeTest(unittest.TestCase):
         finally:
             snapshot.close()
 
+    def test_incident_evidence_before_process_start_is_preserved(self):
+        self.be.execute("INSERT INTO parsed_event VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+            "job", "Module1/PHY_GAS01_10.log:8", "gas", None, 8, "Module1",
+            "2026-11-02T09:59:00.000", "PHY_GAS01", None, None, None,
+            "Controller warning before process", "{}"))
+        self.be.execute("INSERT INTO incident_evidence VALUES(?,?,?,?)", (
+            "job", "inc", "Module1/PHY_GAS01_10.log:8", "preceding"))
+        snapshot = build_snapshot(self.be, "job", "inc")
+        try:
+            self.assertIn("Module1/PHY_GAS01_10.log:8", snapshot.event_ids.values())
+        finally:
+            snapshot.close()
+
     def test_ambiguous_overlap_is_not_claimed_as_same_process(self):
         self.be.execute("""INSERT INTO execution(job_id,execution_id,parent_execution_id,execution_type,
             start_event_id,end_event_id,pairing_status,step_no) VALUES(?,?,?,?,?,?,?,?)""", (
@@ -133,6 +146,25 @@ class BackendBridgeTest(unittest.TestCase):
         self.assertEqual((flow["step"], flow["min"], flow["max"], flow["sample_count"]),
                          ("Gas", 10.0, 10.2, 2))
         self.assertEqual(reference["source_policy"], "be_applied_included_processes")
+        # A concurrent Process and its unassigned lines cannot contaminate an
+        # included normal sample merely because their timestamps overlap.
+        self.be.execute("""UPDATE parsed_event SET execution_id='ns' WHERE job_id='normal'
+            AND event_id IN ('Module1/normal.log:3','Module1/normal.log:4')""")
+        self.be.execute("""INSERT INTO execution(job_id,execution_id,parent_execution_id,execution_type,
+            start_event_id,end_event_id,pairing_status,step_no) VALUES(?,?,?,?,?,?,?,?)""",
+            ("normal", "other", None, "process", "Module1/normal.log:6", "Module1/normal.log:7", "paired", None))
+        for n, owner, clock, message, status in [
+            (6, "other", "10:00:01.500", "Run other process", None),
+            (7, "other", "10:00:03.500", "End other process [SUCCESS]", "SUCCESS"),
+            (8, "other", "10:00:02.500", "Gas flow : 999.0 slm", None),
+            (9, None, "10:00:02.600", "Gas flow : 888.0 slm", None),
+        ]:
+            self.be.execute("INSERT INTO parsed_event VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+                "normal", f"Module1/normal.log:{n}", "nf", owner, n, "Module1",
+                "2026-11-01T" + clock, "PHY_GAS01", None, status, None, message, "{}"))
+        reference = build_normal_reference(self.be, "base")
+        flow = next(item for item in reference["metrics"] if item["metric"] == "gas flow")
+        self.assertEqual((flow["min"], flow["max"], flow["sample_count"]), (10.0, 10.2, 2))
 
     def test_stored_incident_enters_toby_with_be_event_identity(self):
         class Database:

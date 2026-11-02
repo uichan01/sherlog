@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from collections import defaultdict
+from bisect import bisect_right
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
@@ -20,6 +21,32 @@ from .log_pipeline import MODULE, MODULE_AFTER_ARROW, MODULE_PREFIX, NUMBER, cla
 
 MAX_SNAPSHOT_EVENTS = 200_000
 _TOBY_CALL_LOCK = threading.Lock()  # The current Toby LLM client stores usage globally.
+
+
+class _IntervalIndex:
+    """Find a unique active execution without scanning every past execution."""
+
+    def __init__(self, windows):
+        ordered = sorted(windows, key=lambda row: row[0])
+        self.rows = ordered
+        self.starts = [row[0] for row in ordered]
+        self.max_end = []
+        maximum = ""
+        for _, end, _, _ in ordered:
+            maximum = max(maximum, end or "9999")
+            self.max_end.append(maximum)
+
+    def unique(self, ts: str, pm: str) -> str | None:
+        index = bisect_right(self.starts, ts) - 1
+        match = None
+        while index >= 0 and self.max_end[index] >= ts:
+            start, end, owner_pm, execution_id = self.rows[index]
+            if owner_pm == pm and (end is None or ts <= end):
+                if match is not None:
+                    return None
+                match = execution_id
+            index -= 1
+        return match
 
 
 @dataclass
@@ -148,6 +175,14 @@ def build_normal_reference(unit, baseline_id: str | None, *, max_events: int = M
             LEFT JOIN parsed_event t ON (t.job_id,t.event_id)=(x.job_id,x.end_event_id)
             WHERE x.job_id=? AND x.execution_type='step' AND x.parent_execution_id=?
             ORDER BY s.ts,x.ordinal""", (job_id, execution_id))
+        all_executions = {row["execution_id"]: row for row in _rows(unit,
+            "SELECT execution_id,parent_execution_id,execution_type FROM execution WHERE job_id=?", (job_id,))}
+        processes = _rows(unit, """SELECT x.execution_id,s.ts AS start_ts,t.ts AS end_ts,s.pm AS pm
+            FROM execution x JOIN parsed_event s ON (s.job_id,s.event_id)=(x.job_id,x.start_event_id)
+            LEFT JOIN parsed_event t ON (t.job_id,t.event_id)=(x.job_id,x.end_event_id)
+            WHERE x.job_id=? AND x.execution_type='process'""", (job_id,))
+        process_index = _IntervalIndex((p["start_ts"], p["end_ts"], p["pm"] or job_pm,
+                                        p["execution_id"]) for p in processes)
         for index, step in enumerate(steps):
             step["next_start_ts"] = steps[index + 1]["start_ts"] if index + 1 < len(steps) else None
         events = _rows(unit, """SELECT e.*,f.source_root,f.source_file FROM parsed_event e
@@ -161,6 +196,15 @@ def build_normal_reference(unit, baseline_id: str | None, *, max_events: int = M
             raise ValueError("Toby normal reference event budget exceeded")
         one_process_counts = defaultdict(int)
         for event in events:
+            chain = _ancestors(all_executions, event["execution_id"])
+            owning_process = next((eid for eid in chain
+                                   if all_executions[eid]["execution_type"] == "process"), None)
+            if owning_process is not None:
+                if owning_process != execution_id:
+                    continue
+            else:
+                if process_index.unique(event["ts"], event["pm"] or job_pm) != execution_id:
+                    continue
             # BE may know the exact Step. Otherwise use only an unambiguous
             # observed interval, the same rule used for the target snapshot.
             direct = next((s for s in steps if s["execution_id"] == event["execution_id"]), None)
@@ -273,6 +317,12 @@ def build_snapshot(unit, job_id: str, incident_id: str, *, max_events: int = MAX
     if anchor is None or anchor["ts"] is None or (anchor["pm"] or job_pm) is None:
         raise ValueError("incident anchor needs a timestamp and PM")
     anchor["pm"] = anchor["pm"] or job_pm
+    evidence_times = _rows(unit, """SELECT e.event_id,e.ts,coalesce(e.pm,?) AS pm FROM parsed_event e
+        JOIN incident_evidence v ON (v.job_id,v.event_id)=(e.job_id,e.event_id)
+        WHERE v.job_id=? AND v.incident_id=?""", (job_pm, job_id, incident_id))
+    if len({row["event_id"] for row in evidence_times}) != len(set(evidence_ids)) or any(
+            row["ts"] is None or row["pm"] != anchor["pm"] for row in evidence_times):
+        raise ValueError("incident evidence needs comparable timestamps in the selected PM")
     boundaries = {}
     for row in _rows(unit, """SELECT event_id,pm,ts,submodule,function,status,process_type,attrs_json
         FROM parsed_event WHERE job_id=? AND event_id IN (
@@ -289,7 +339,8 @@ def build_snapshot(unit, job_id: str, incident_id: str, *, max_events: int = MAX
         start = boundaries[executions[selected_process]["start_event_id"]]["ts"]
     else:
         start = (datetime.fromisoformat(anchor["ts"]) - timedelta(minutes=10)).isoformat(timespec="milliseconds")
-    end = anchor["ts"]
+    start = min(start, *(row["ts"] for row in evidence_times))
+    end = max(row["ts"] for row in evidence_times)
     if selected_process:
         process_end = boundaries.get(executions[selected_process]["end_event_id"])
         if process_end and process_end["ts"] > end:
@@ -313,6 +364,12 @@ def build_snapshot(unit, job_id: str, incident_id: str, *, max_events: int = MAX
     executions = {row["execution_id"]: row for row in executions_list}
     if selected_process and selected_process not in executions:
         raise ValueError("selected process start is outside the observed search interval")
+    process_index = _IntervalIndex(
+        (boundaries[row["start_event_id"]]["ts"],
+         boundaries.get(row["end_event_id"], {}).get("ts"),
+         boundaries[row["start_event_id"]]["pm"], row["execution_id"])
+        for row in executions_list if row["execution_type"] == "process"
+        and row["start_event_id"] in boundaries)
     # The stable sort makes numeric Toby IDs deterministic for this immutable job.
     event_to_int = {row["event_id"]: i for i, row in enumerate(events, 1)}
     execution_to_int = {row["execution_id"]: i for i, row in enumerate(executions_list, 1)}
@@ -359,7 +416,7 @@ def build_snapshot(unit, job_id: str, incident_id: str, *, max_events: int = MAX
             step = next((eid for eid in chain if executions[eid]["execution_type"] == "step"), None)
             association = "be_execution" if process else "unassigned"
             if process is None:
-                process = _unique_interval(executions, "process", row["ts"], row["pm"], boundaries)
+                process = process_index.unique(row["ts"], row["pm"])
                 if process:
                     association = "time_only"
             if step is None and process:
