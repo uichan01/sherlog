@@ -5,12 +5,28 @@ import json
 import os
 import re
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 import urllib.error
 import urllib.request
 from .llm_tools import InvestigationTools
 
 GMS_ENDPOINT="https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions"
 CALL_USAGE=[]
+_REQUEST_AUDIT: ContextVar[list | None] = ContextVar("toby_request_audit", default=None)
+_TOKEN_COUNTER: ContextVar[object | None] = ContextVar("toby_token_counter", default=None)
+
+
+@contextmanager
+def request_audit(records: list, *, count_tokens=None):
+    """Capture exact model inputs privately without changing Toby decisions."""
+    token = _REQUEST_AUDIT.set(records)
+    counter_token = _TOKEN_COUNTER.set(count_tokens)
+    try:
+        yield
+    finally:
+        _TOKEN_COUNTER.reset(counter_token)
+        _REQUEST_AUDIT.reset(token)
 
 
 def _api_key(base_url: str) -> str:
@@ -42,6 +58,14 @@ def _json_response(base_url: str, model: str, system: str, user: str, max_tokens
     payload={"model":model,"messages":[{"role":"system","content":system},
         {"role":"user","content":user}],"max_tokens":max_tokens,"temperature":0,
         "response_format":{"type":"json_object"}}
+    counter = _TOKEN_COUNTER.get()
+    input_tokens = None
+    if counter is not None:
+        input_tokens = counter(model, payload["messages"])
+        if type(input_tokens) is not int or input_tokens < 0:
+            raise ValueError("Toby requires an exact nonnegative model token count")
+        if input_tokens + max_tokens > 30_000:
+            raise ValueError("Toby model request exceeds the 30,000 token context limit")
     data=json.dumps(payload,ensure_ascii=False).encode("utf-8")
     req=urllib.request.Request(url,data=data,headers={"Content-Type":"application/json",
         "Authorization":"Bearer "+_api_key(base_url)})
@@ -62,6 +86,13 @@ def _json_response(base_url: str, model: str, system: str, user: str, max_tokens
     CALL_USAGE.append({"usage":body.get("usage",{}),"elapsed_seconds":round(time.perf_counter()-began,3),
                        "model":body.get("model",model)})
     content=body["choices"][0]["message"]["content"].strip()
+    audit = _REQUEST_AUDIT.get()
+    if audit is not None:
+        audit.append({"model": model, "system": system, "user": user,
+                      "input_tokens_preflight": input_tokens,
+                      "max_output_tokens": max_tokens, "usage": body.get("usage", {}),
+                      "finish_reason": body["choices"][0].get("finish_reason"),
+                      "response_content": content})
     if content.startswith("```"):
         content=content.split("\n",1)[-1].rsplit("```",1)[0].strip()
     try:

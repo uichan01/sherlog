@@ -64,7 +64,8 @@ class TobySnapshot:
 def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                             baseline_id: str | None = None, base_url: str | None = None,
                             model: str | None = None, dry_run: bool = False,
-                            rounds: int = 5, max_events: int = MAX_SNAPSHOT_EVENTS) -> dict:
+                            rounds: int = 5, max_events: int = MAX_SNAPSHOT_EVENTS,
+                            count_tokens=None) -> dict:
     """Run unchanged Toby investigation on a BE job and map citations back.
 
     ``baseline_id`` must be the BE-validated applied baseline for this Process;
@@ -72,6 +73,7 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
     bridge, not the public asynchronous analysis API or its evidence-v1 plan.
     """
     from .service import analyze_incident_from_db
+    from .incident_analyzer import request_audit
 
     with database.reader() as unit:
         snapshot = build_snapshot(unit, job_id, incident_id, max_events=max_events)
@@ -81,10 +83,13 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
             snapshot.close()
             raise
     try:
+        prompt_audit = []
         with _TOBY_CALL_LOCK:
-            result = analyze_incident_from_db(snapshot.db, snapshot.incident, reference,
-                                              base_url=base_url, model=model,
-                                              dry_run=dry_run, rounds=rounds)
+            with request_audit(prompt_audit, count_tokens=count_tokens):
+                result = analyze_incident_from_db(snapshot.db, snapshot.incident, reference,
+                                                  base_url=base_url, model=model,
+                                                  dry_run=dry_run, rounds=rounds)
+        result["private_prompt_audit"] = prompt_audit
         sources = []
         for source in result.get("sources", []):
             internal_id = source["event_id"]
