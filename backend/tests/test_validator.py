@@ -378,6 +378,20 @@ def test_files_of_unknown_type_are_listed_not_read(tmp_path):
     assert types["submodule"].files == 1 and types["submodule"].verdict == "all"
 
 
+def test_overlapping_and_open_file_patterns_are_reported():
+    # 넓고 끝이 열린 sequence 규칙. 공정·Submodule 파일 이름에도 맞고 sequence_10.log.1 같은 사본에도 맞는다(-259)
+    def change(types):
+        types["sequence"]["file_patterns"] = [r"^\w+_(?P<hour>\d{2})\.log"]
+
+    report, types = report_of(quick_jobs(), edited(change), max_lines=200)
+    assert types["sequence"].open_file_patterns == [r"^\w+_(?P<hour>\d{2})\.log"]
+    assert report.ambiguous_files and all(kinds == ["sequence", "submodule"] for kinds in report.ambiguous_files.values())
+    assert "20261006/FUNC_FNC_PROC_22.log" in report.ambiguous_files
+
+    default, _ = report_of(quick_jobs(), max_lines=200)  # 기본 프로파일은 겹치지 않고 끝이 모두 고정돼 있다
+    assert default.ambiguous_files == {} and all(t.open_file_patterns == [] for t in default.log_types)
+
+
 def test_report_does_not_depend_on_which_file_finishes_first(monkeypatch):
     # 작업자가 끝나는 순서는 OS·실행마다 다르다(리눅스 CI에서 Submodule 파일이 먼저 끝나 통계 순서가 바뀌었다, -257)
     def stable(report):

@@ -1043,6 +1043,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `continued_examples` | LineExample[] | 아니오 |  기본값: [] |
 | `ts_examples` | string[] | 아니오 |  기본값: [] |
 | `rules` | RuleReport[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `open_file_patterns` | string[] | 아니오 |  기본값: [] |
 
 ### `RuleReport`
 
@@ -1069,6 +1070,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `can_proceed` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `log_types` | LogTypeReport[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `unknown_files` | string[] | 아니오 |  기본값: [] |
+| `ambiguous_files` | object | 아니오 |  기본값: {} |
 
 ### `ErrorResponse`
 

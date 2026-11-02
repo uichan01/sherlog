@@ -236,7 +236,8 @@
           "review": [],
           "examples": []
         }
-      ]
+      ],
+      "open_file_patterns": []
     },
     {
       "log_type": "submodule",
@@ -672,7 +673,8 @@
           "review": [],
           "examples": []
         }
-      ]
+      ],
+      "open_file_patterns": []
     },
     {
       "log_type": "alarm",
@@ -770,8 +772,10 @@
           "review": [],
           "examples": []
         }
-      ]
+      ],
+      "open_file_patterns": []
     }
   ],
-  "unknown_files": []
+  "unknown_files": [],
+  "ambiguous_files": {}
 }
