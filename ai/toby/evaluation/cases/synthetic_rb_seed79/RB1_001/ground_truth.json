@@ -1,0 +1,37 @@
+{
+  "scenario_id": "RB1_001",
+  "scenario_type": "vacuum_interlock_alarm_only",
+  "target_process_start_event_id": "EVT-0001",
+  "has_core_error": false,
+  "core_error_ids": [],
+  "first_anomaly_event_id": "EVT-0064",
+  "investigation_targets": [
+    {
+      "step_number": 4,
+      "submodule": "VALUE_INTERLOCK",
+      "function": "monitor"
+    }
+  ],
+  "evidence_event_ids": [
+    "EVT-0064"
+  ],
+  "propagation_event_ids": [
+    "EVT-0065",
+    "EVT-0066",
+    "EVT-0067",
+    "EVT-0068"
+  ],
+  "recovered_error_ids": [],
+  "related_alarm_event_ids": [
+    "EVT-0064"
+  ],
+  "anomaly_details": {
+    "type": "alarm_only_interlock",
+    "observed_step": "Etch",
+    "sensor_fault_is_hypothesis": true
+  },
+  "expected_process_status": "ABORTED",
+  "ground_truth_scope": "synthetic_scenario",
+  "hardware_root_cause_verified": false,
+  "synthetic_assumption": true
+}

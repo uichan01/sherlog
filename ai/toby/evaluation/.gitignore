@@ -1,0 +1,6 @@
+# Local evaluator outputs and extracted log copies.
+results/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+__pycache__/

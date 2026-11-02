@@ -1,0 +1,41 @@
+{
+  "scenario_id": "RS0_001",
+  "scenario_type": "gas_flow_abort_chain",
+  "target_process_start_event_id": "EVT-0001",
+  "has_core_error": true,
+  "core_error_ids": [
+    "EVT-0058"
+  ],
+  "first_anomaly_event_id": "EVT-0057",
+  "investigation_targets": [
+    {
+      "step_number": 4,
+      "submodule": "PHY_GAS01",
+      "function": "setflow"
+    }
+  ],
+  "evidence_event_ids": [
+    "EVT-0056",
+    "EVT-0057",
+    "EVT-0058"
+  ],
+  "propagation_event_ids": [
+    "EVT-0059",
+    "EVT-0060",
+    "EVT-0061",
+    "EVT-0062",
+    "EVT-0063"
+  ],
+  "recovered_error_ids": [],
+  "related_alarm_event_ids": [],
+  "anomaly_details": {
+    "type": "gas_flow_abort_chain",
+    "caller": "AGN_GSP",
+    "command_event_id": "EVT-0056",
+    "flow_event_id": "EVT-0057"
+  },
+  "expected_process_status": "ABORTED",
+  "ground_truth_scope": "synthetic_scenario",
+  "hardware_root_cause_verified": false,
+  "synthetic_assumption": true
+}
