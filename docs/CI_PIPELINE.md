@@ -122,7 +122,7 @@ MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 �
 - 버전 확인: `/version.txt` (두 버전 모두 같은 커밋)
 - 구성: 서버 Caddy가 `/api/*`를 `api` 컨테이너로 넘기면서 세션 토큰을 넣고 Host를 `127.0.0.1`로 바꾸고 Origin을 지웁니다. 나머지는 `app` 컨테이너(정적 파일)입니다. BE 코드는 Electron과 같고 시작 파일만 [`deploy/preview/serve_live.py`](../deploy/preview/serve_live.py)입니다.
 - **폴더 선택:** 브라우저는 PC 경로를 줄 수 없어서 서버 경로를 직접 입력합니다. 합성 로그(PM 3대 × 2일)가 `/data/logs/20261006~07/PM1~3`(폴더는 `PMn`, 로그 줄 머리는 `Modulen`), 알람은 `/data/logs/Modulen_alarm/YYYYMMDD.log`(줄의 PM 이름은 `PMn`)에 있습니다. 팀원 안내: [미리보기 사용 안내](PREVIEW_GUIDE.md)
-- **데이터는 팀 공유:** 설정 · 모듈 · 분석 이력을 모두가 같이 씁니다. 결과 DB는 볼륨 없이 컨테이너 안에 있어, BE가 바뀌어 `api` 이미지가 다시 만들어지면 초기화됩니다.
+- **데이터는 팀 공유:** 설정 · 모듈 · 분석 이력을 모두가 같이 씁니다. 결과 DB는 볼륨 없이 컨테이너 안에 있어, BE가 바뀌어 `api` 이미지가 다시 만들어지면 초기화됩니다. 빈 DB로 뜨면 [`seed_live.py`](../deploy/preview/seed_live.py)가 합성 모듈 Module1~3 · 알람 · `합성 사이트` 프로파일(승인)을 다시 등록합니다(-253, 실패 이유는 `docker compose -p sherlog-preview logs api`).
 - **exe로만 확인:** 폴더 선택 창, CSV 저장, BE 자동 실행 · 재시작, Windows 경로 · 공유 폴더, 실제 규모 · 실제 로그.
 - **실제 설비 로그는 미리보기에 올리지 않습니다.** 공유 가능한 더미 데이터만 사용합니다.
 
