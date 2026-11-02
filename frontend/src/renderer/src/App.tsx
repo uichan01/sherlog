@@ -3,7 +3,7 @@ import { BackendHistoryModel, activeHistoryRow } from './home/backendHistory.ts'
 import { AnalysisWizard, WizardPage } from './components/AnalysisWizard'
 import type { ResultSection, ResultNavigationRequest, ResultLinks } from './components/navigation'
 import { BackendResultWorkspace } from './results/backend/BackendResultWorkspace'
-import type { ApiJobProgress } from '../../shared/api-types.ts'
+import type { ApiJobProgress, ApiJobListItem } from '../../shared/api-types.ts'
 import { BackendJobModel, jobStatus } from './analysis-progress/backend/model.ts'
 import { BackendJobScreen } from './analysis-progress/backend/BackendJobScreen'
 import type { BackendReadingSelection } from './parsing-profile/backend/model.ts'
@@ -110,9 +110,9 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const realState=useSyncExternalStore(realJob?.subscribe||noSubscription,realJob?.snapshot||noJobSnapshot)
   const [draftSettings, setDraftSettings] = useState<SettingsSnapshot | undefined>(undefined)
   const [source] = useState(() => adapter || (window.sherlog?.backend ? createBackendCatalogAdapter(window.sherlog.backend) : createMockAdapter()))
-  const [realHistory] = useState(() => source.source==='backend' && window.sherlog?.backend ? new BackendHistoryModel(window.sherlog.backend,{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)}) : null)
+  const [realHistory] = useState(() => source.source==='backend' && window.sherlog?.backend ? new BackendHistoryModel(window.sherlog.backend) : null)
   const realHistoryState=useSyncExternalStore(realHistory?.subscribe||noSubscription,realHistory?.snapshot||noJobSnapshot)
-  const trackedActive=Boolean(realHistoryState?.rows.some(activeHistoryRow))
+  const trackedActive=Boolean(realHistoryState && realHistory?.hasActive())
   const [profileStore] = useState(() => createSessionProfileStore(profileAdapter || createMockProfileAdapter()))
   const profileSource = profileStore.adapter
   const [reviewSource] = useState(() => reviewAdapter || createMockReviewAdapter())
@@ -244,19 +244,20 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     else if(viewedState?.id!==id)setViewedJob(new BackendJobModel(window.sherlog.backend,null,id))
     setStep('backend-job')
   }
-  async function openActualHistory(job:ApiJobProgress,wantResult:boolean) {
+  async function openActualHistory(job:ApiJobListItem,wantResult:boolean) {
     if(!window.sherlog?.backend)throw Error('백엔드 연결이 필요해요.')
     if(wantResult){
       const response=await window.sherlog.backend.getJob({path:{job_id:job.job_id}})
       if(!response.ok)throw Error(response.status===404?'서버에서 작업을 찾지 못했어요.':'작업 결과 상태를 확인하지 못했어요. 다시 조회해 주세요.')
       if(response.data.job_id!==job.job_id)throw Error('다른 작업의 응답이에요.')
       realHistory?.observe(response.data)
-      if(response.data.status==='completed'){setActualResult(structuredClone(response.data));setStep('backend-results');return}
+      if(['completed','failed','cancelled'].includes(response.data.status)){setActualResult(structuredClone(response.data));setStep('backend-results');return}
     }
     openActualStatus(job.job_id)
   }
   useEffect(()=>{void viewedJob?.initialize();return()=>viewedJob?.dispose()},[viewedJob])
   useEffect(()=>{realHistory?.initialize();return()=>realHistory?.dispose()},[realHistory])
+  useEffect(()=>{const id=realHistoryState?.deletedId;if(!id)return;if(realState?.id===id)setRealJob(null);if(viewedState?.id===id)setViewedJob(null);if(actualResult?.job_id===id)setActualResult(null);try{if(localStorage.getItem(REAL_JOB_KEY)===id)localStorage.removeItem(REAL_JOB_KEY)}catch{}},[realHistoryState?.deletedId])
   useEffect(()=>{if(realState?.job)realHistory?.observe(realState.job)},[realHistory,realState?.job])
   useEffect(()=>{if(viewedState?.job)realHistory?.observe(viewedState.job)},[realHistory,viewedState?.job])
   useEffect(()=>{realHistory?.setVisible(page==='home'&&!wizardOpen)},[realHistory,page,wizardOpen])
