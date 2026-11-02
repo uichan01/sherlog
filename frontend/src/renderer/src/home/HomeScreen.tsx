@@ -1,6 +1,6 @@
 import { BackendHistory } from './BackendHistoryPanel'
 import type { BackendHistoryModel } from './backendHistory.ts'
-import type { ApiJobProgress } from '../../../shared/api-types.ts'
+import type { ApiJobListItem } from '../../../shared/api-types.ts'
 import { useState, type ReactNode } from 'react'
 import { ArchiveIcon, PlusIcon } from 'lucide-react'
 import { Button } from '../components/ui/button'
@@ -32,7 +32,7 @@ interface HomeScreenProps extends ResultLinks {
   canStart?: boolean
   realMode?: boolean
   realHistory?: BackendHistoryModel | null
-  onRealOpen?: (job: ApiJobProgress, result: boolean) => Promise<void>
+  onRealOpen?: (job: ApiJobListItem, result: boolean) => Promise<void>
   realJobPanel?: ReactNode
   drafts?: AnalysisDraftSummary[]
   onOpenDraft?: (id: string) => void
