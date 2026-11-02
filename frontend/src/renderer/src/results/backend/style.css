@@ -32,3 +32,5 @@
 
 .actual-incident-list { max-height: 650px; overflow: auto; align-self: start; padding: var(--space-1); }
 .actual-incident-list > button { flex-shrink: 0; }
+
+.actual-incident-grid.is-empty { grid-template-columns: minmax(0, 1fr); }
