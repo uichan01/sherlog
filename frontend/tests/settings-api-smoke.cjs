@@ -1,3 +1,4 @@
+const { selectOption } = require('./select-helper.cjs')
 // Actual renderer -> preload -> main -> owned Python -> settings file. Isolated userData only.
 const { _electron: electron, expect } = require('@playwright/test')
 const { resolve, join } = require('node:path')
@@ -20,12 +21,12 @@ const settings=async page=>{await page.getByRole('navigation',{name:'분석 메�
   await main.getByRole('button',{name:'모듈 추가',exact:true}).click();const dialog=page.getByRole('dialog',{name:'모듈 추가',exact:true})
   await dialog.getByLabel('설비 식별번호',{exact:true}).fill(equipment);await dialog.getByText('경로 직접 입력',{exact:true}).click()
   await dialog.getByLabel('직접 등록 PM 이름',{exact:true}).fill('Module1');await dialog.getByLabel('직접 등록 로그 경로 틀',{exact:true}).fill(join(logs,'{날짜}'))
-  await dialog.getByText('고급 설정',{exact:true}).click();await dialog.getByLabel('데이터 종류',{exact:true}).selectOption('SYNTHETIC')
+  await dialog.getByText('고급 설정',{exact:true}).click();await selectOption(dialog.getByLabel('데이터 종류',{exact:true}), 'SYNTHETIC')
   await dialog.getByRole('button',{name:'선택한 모듈 등록',exact:true}).click();await expect(dialog).not.toBeVisible()
  }
  await expect(main.locator('tbody tr')).toHaveCount(2)
  // Keep equipment-specific alarm paths and default identity across a normal settings save.
- for(const id of ['EQ-01','EQ-02']){await main.getByLabel(`${id} 알람 경로`,{exact:true}).fill(join(directory,id,'{날짜}.log'));const field=main.getByRole('group',{name:id,exact:true});await field.getByRole('combobox',{name:'데이터 출처',exact:true}).selectOption('SYNTHETIC');await field.getByRole('textbox',{name:'마스킹 범위',exact:true}).fill('synthetic only')}
+ for(const id of ['EQ-01','EQ-02']){await main.getByLabel(`${id} 알람 경로`,{exact:true}).fill(join(directory,id,'{날짜}.log'));const field=main.getByRole('group',{name:id,exact:true});await selectOption(field.getByRole('combobox',{name:'데이터 출처',exact:true}), 'SYNTHETIC');await field.getByRole('textbox',{name:'마스킹 범위',exact:true}).fill('synthetic only')}
  await main.getByRole('button',{name:'설정 저장',exact:true}).click();await expect(main).toContainText('서버에 설정을 저장했어요.')
  const registered=await page.evaluate(()=>window.sherlog.backend.getSettings({}));expect(registered.ok).toBe(true);expect(new Set(registered.data.modules.map(row=>row.module_id)).size).toBe(2);expect(Object.keys(registered.data.alarm_roots)).toEqual(['EQ-01','EQ-02'])
  await main.getByRole('tab',{name:'분석 기본값',exact:true}).click()

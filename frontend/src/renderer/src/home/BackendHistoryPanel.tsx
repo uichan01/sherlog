@@ -1,3 +1,4 @@
+import { SherlogSelect } from '../components/ui/select'
 import { useState, useSyncExternalStore } from 'react'
 import { Trash2Icon } from 'lucide-react'
 import type { ApiJobListItem } from '../../../shared/api-types.ts'
@@ -42,9 +43,9 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
       <div className="home-filters">
         <label>시작<input type="date" aria-label="실제 이력 시작 날짜" disabled={Boolean(state.deleting)} value={filter.start} onChange={event => change({start:event.target.value})}/></label>
         <label>끝<input type="date" aria-label="실제 이력 끝 날짜" disabled={Boolean(state.deleting)} value={filter.end} onChange={event => change({end:event.target.value})}/></label>
-        <label>설비 / PM<select aria-label="실제 이력 모듈" disabled={Boolean(state.deleting)} value={filter.module} onChange={event => change({module:event.target.value})}><option value="">전체 모듈</option>{state.modules.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-        <label>상태<select aria-label="실제 이력 상태" disabled={Boolean(state.deleting)} value={filter.status} onChange={event => change({status:event.target.value as HistoryFilter['status']})}><option value="">전체 상태</option>{Object.entries(jobStatus).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label>분석 종류<select aria-label="실제 이력 분석 종류" disabled={Boolean(state.deleting)} value={filter.mode} onChange={event => change({mode:event.target.value as HistoryFilter['mode']})}><option value="full">전체 분석</option><option value="process_index">공정 색인</option></select></label>
+        <label>설비 / PM<SherlogSelect aria-label="실제 이력 모듈" disabled={Boolean(state.deleting)} value={filter.module} onChange={event => change({module:event.target.value})}><option value="">전체 모듈</option>{state.modules.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</SherlogSelect></label>
+        <label>상태<SherlogSelect aria-label="실제 이력 상태" disabled={Boolean(state.deleting)} value={filter.status} onChange={event => change({status:event.target.value as HistoryFilter['status']})}><option value="">전체 상태</option>{Object.entries(jobStatus).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</SherlogSelect></label>
+        <label>분석 종류<SherlogSelect aria-label="실제 이력 분석 종류" disabled={Boolean(state.deleting)} value={filter.mode} onChange={event => change({mode:event.target.value as HistoryFilter['mode']})}><option value="full">전체 분석</option><option value="process_index">공정 색인</option></SherlogSelect></label>
         <Button variant="ghost" disabled={Boolean(state.deleting)} onClick={() => change(emptyHistoryFilter())}>조건 초기화</Button>
       </div>
       {(state.error || error || state.deleteError) && <div className="backend-history-notice" role="alert"><p>{error || state.deleteError || state.error}</p></div>}
