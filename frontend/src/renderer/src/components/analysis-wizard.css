@@ -15,7 +15,7 @@
 .wizard-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; background:var(--surface-subtle); }
 .wizard-body .selection-main { width:100%; max-width:none; padding:var(--space-5) var(--space-6); margin:0; min-width:0; }
 .wizard-body .selection-main > .selection-steps { display:none; }
-.wizard-body .selection-main > h1 { font-size:18px; line-height:26px; margin-bottom:16px; }
+.wizard-body .selection-main > h1 { display:none; }
 .wizard-actions { flex-shrink:0; max-height:35%; overflow:auto; background:var(--surface); }
 .wizard-actions:has(> footer) { border-top:1px solid var(--line); }
 .wizard-actions .selection-footer { position:static; margin:0; padding:var(--space-3) var(--space-6); display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); border:0; background:var(--surface); }

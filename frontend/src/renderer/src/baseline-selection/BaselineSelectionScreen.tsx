@@ -27,7 +27,7 @@ export function BaselineSelectionScreen({ reading, adapter, onBack, onLogs, onCr
   return <main className="selection-main profile-main baseline-main">
     <h1 className="title-1" tabIndex={-1}>새 분석 · 비교 기준</h1>
     <AnalysisSteps current={3} logLabel={`${formatDate(reading.logs.date)} · ${moduleName}`} profileLabel={`${reading.profile.name} v${reading.profile.version}`} onLogs={onLogs} onProfile={onBack} />
-    <section aria-labelledby="baseline-heading"><div className="baseline-heading"><h2 id="baseline-heading" className="title-2">3. 비교 기준</h2><Badge variant="outline">선택 사항</Badge></div><p className="body-3">같은 모듈·레시피의 이전 실행과 비교해 수행 시간·파라미터의 작은 변화를 찾아요.</p></section>
+    <section className="baseline-intro" aria-label="비교 기준 안내"><Badge variant="outline">선택 사항</Badge><p className="body-3">같은 모듈·레시피의 이전 실행과 비교해 수행 시간·파라미터의 작은 변화를 찾아요.</p></section>
     <div className="baseline-explanations">
       <Card className="selection-panel"><h3 className="label-1">정상 기준과 비교하면</h3><p className="caption">명시적인 오류와 단계별 수행 시간·정상 범위 이탈을 함께 확인해요.</p></Card>
       <Card className="selection-panel"><h3 className="label-1">비교하지 않으면</h3><p className="caption">중단·ERROR{reading.alarm.include ? '·알람' : ''} 등 명시적인 오류만 찾아요.{!reading.alarm.include && ' ②에서 Alarm 제외를 선택했어요.'}</p></Card>
