@@ -74,6 +74,8 @@ class TobySource(Citation):
 class TobyFinding(ApiModel):
     event_id: NonEmpty
     evidence_event_ids: list[NonEmpty] = Field(max_length=100)
+    counter_event_ids: list[NonEmpty] = Field(default_factory=list, max_length=100)
+    relation_reason: str | None = Field(default=None, max_length=4000)
     observation_status: Literal['directly_observed', 'inferred', 'unknown']
     incident_relation: Literal['direct_log_link', 'plausible', 'not_established', 'unrelated']
     recovery_status: Literal['recovered', 'not_observed', 'unknown']
@@ -125,7 +127,7 @@ class TobyExplanation(ApiModel):
         ids = [self.primary_event_id, self.first_observed_signal_id, self.last_observed_event_id,
                *self.abort_observation_event_ids, *self.parallel_context_event_ids]
         for finding in self.findings:
-            ids.extend([finding.event_id, *finding.evidence_event_ids])
+            ids.extend([finding.event_id, *finding.evidence_event_ids, *finding.counter_event_ids])
         for candidate in self.cause_candidates:
             ids.extend([candidate.lead_event_id, *candidate.supporting_event_ids, *candidate.counter_event_ids])
         for assessment in self.parallel_assessments:

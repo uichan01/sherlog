@@ -12220,6 +12220,27 @@
             "maxItems": 100,
             "title": "Evidence Event Ids"
           },
+          "counter_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Counter Event Ids"
+          },
+          "relation_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation Reason"
+          },
           "observation_status": {
             "type": "string",
             "enum": [

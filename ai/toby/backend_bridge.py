@@ -153,7 +153,8 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
             "abort_observation_event_ids": [mapped(value) for value in roles.get("abort_observation_event_ids", [])],
             "parallel_context_event_ids": [mapped(value) for value in roles.get("parallel_context_event_ids", [])],
             "findings": [{**finding, "event_id": mapped(finding.get("event_id")),
-                          "evidence_event_ids": [mapped(value) for value in finding.get("evidence_event_ids", [])]}
+                          "evidence_event_ids": [mapped(value) for value in finding.get("evidence_event_ids", [])],
+                          "counter_event_ids": [mapped(value) for value in finding.get("counter_event_ids", [])]}
                          for finding in answer.get("findings", [])],
             "parallel_assessments": [{**item, 'execution_id': snapshot.execution_ids.get(item.get('execution_id')),
                 **{key: [mapped(value) for value in item.get(key, [])]

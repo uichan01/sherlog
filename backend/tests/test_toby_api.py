@@ -14,7 +14,7 @@ from test_profiles_api import running
 
 
 @contextmanager
-def model_server(*, gate=None):
+def model_server(*, gate=None, enriched_finding=False):
     calls = []
     entered = threading.Event()
     class Handler(BaseHTTPRequestHandler):
@@ -37,6 +37,12 @@ def model_server(*, gate=None):
                     description='Test observation')], physical_cause_confirmed=False, limitations=['Synthetic model'],
                     roles=dict(first_observed_signal_id=eid, last_observed_event_id=None,
                         abort_observation_event_ids=[], parallel_context_event_ids=[], cause_status='unknown'))
+                if enriched_finding:
+                    other = next(e['id'] for e in document['boundary_events'] if e['id'] != eid)
+                    answer['findings'][0].update(counter_event_ids=[other], relation_reason='Observed counter evidence')
+                    answer['findings'].append(dict(event_id=other, evidence_event_ids=[],
+                        observation_status='directly_observed', incident_relation='not_established',
+                        recovery_status='unknown', description='Separate observed activity'))
             body = json.dumps(dict(usage=dict(prompt_tokens=20, completion_tokens=10), model='test',
                 choices=[dict(finish_reason='stop', message=dict(content=json.dumps(answer)))])).encode()
             try:
@@ -89,6 +95,25 @@ def test_toby_request_is_saved_and_read_without_private_prompts(prepared):
                                                      (value['analysis_id'],)))
     invalid = client.post(feedback_url, json=dict(action='confirmed', analysis_id=value['analysis_id']))
     assert invalid.status_code == 409
+
+
+def test_toby_enriched_findings_preserve_reason_and_validate_counter_sources(prepared):
+    from api.analysis_models import TobyExplanation
+    from pydantic import ValidationError
+    client, runtime, _ = prepared
+    with model_server(enriched_finding=True) as (url, _, _):
+        configure(runtime, url)
+        accepted = client.post(BASE, json=dict(purpose='explanation'))
+        value = finish(client, accepted.headers['location'])
+    detail = value['response']['toby']
+    finding = detail['findings'][0]
+    assert finding['relation_reason'] == 'Observed counter evidence'
+    assert finding['counter_event_ids']
+    assert set(finding['counter_event_ids']) <= {item['event_id'] for item in detail['sources']}
+    assert client.get(accepted.headers['location']).json()['response']['toby'] == detail
+    detail['findings'][0]['counter_event_ids'] = ['unknown-counter-source']
+    with pytest.raises(ValidationError):
+        TobyExplanation.model_validate(detail)
 
 
 def test_toby_cancel_terminates_model_worker(prepared):

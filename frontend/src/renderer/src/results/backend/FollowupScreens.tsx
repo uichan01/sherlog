@@ -25,7 +25,7 @@ function TobyResult({response,onEvidence}:{response:ApiAnalysisResponse;onEviden
       {link(c.lead_event_id,'후보 원문')}{c.supporting_event_ids.map(id=><span key={id}>{link(id,'지지 근거')}</span>)}{c.counter_event_ids.map(id=><span key={id}>{link(id,'반증·복구 근거')}</span>)}
     </div>)}
     {!detail.cause_candidates.length&&<p>현재 근거로 제시할 원인 후보가 없어요.</p>}
-    <h4>관측 사실과 관련성</h4>{detail.findings.map((f,i)=><div key={`${f.event_id}-${i}`}><p>{f.description}</p><p>{relation[f.incident_relation]} · {recovery[f.recovery_status]}</p>{link(f.event_id,'관측 원문')}{f.evidence_event_ids.map(id=><span key={id}>{link(id,'근거')}</span>)}</div>)}
+    <h4>관측 사실과 관련성</h4>{detail.findings.map((f,i)=><div key={`${f.event_id}-${i}`}><p>{f.description}</p><p>{relation[f.incident_relation]} · {recovery[f.recovery_status]}</p>{f.relation_reason&&<p>{f.relation_reason}</p>}{link(f.event_id,'관측 원문')}{f.evidence_event_ids.map(id=><span key={id}>{link(id,'근거')}</span>)}{(f.counter_event_ids??[]).map(id=><span key={`counter-${id}`}>{link(id,'반증·복구 근거')}</span>)}</div>)}
     <h4>한계</h4>{response.limitations.map((text,i)=><p key={i}>{text}</p>)}
     <p>정상 기준: {detail.baseline_id??'미적용'} · 물리적 원인 확인: {detail.physical_cause_confirmed?'모델이 확인했다고 판단함 · 근거 검토 필요':'확인 불가'}</p>
     <p>입력 {shown(response.usage.input_tokens)} / 출력 {shown(response.usage.output_tokens)} 토큰</p>

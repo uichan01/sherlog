@@ -1802,6 +1802,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `evidence_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `counter_event_ids` | string[] | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `relation_reason` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `observation_status` | string | 예 |  값: directly_observed, inferred, unknown |
 | `incident_relation` | string | 예 |  값: direct_log_link, plausible, not_established, unrelated |
 | `recovery_status` | string | 예 |  값: recovered, not_observed, unknown |
