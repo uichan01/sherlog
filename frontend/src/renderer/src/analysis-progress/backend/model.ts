@@ -39,7 +39,7 @@ export class BackendJobModel {
       const body:ApiJobCreate={module_id:this.choice.logs.moduleId,target_date:this.choice.logs.date,profile_version:this.choice.profile_version,mode:'full',baselines:[],allow_alarm_unavailable:this.choice.allow_alarm_unavailable}
       sent=true;const response=await this.api.createJob({body});if(serial!==this.submitSerial)return
       if(!response.ok){const code=response.error.code,existing=response.error.details?.find(item=>item.field==='job_id')?.reason||'';this.patch({submitting:false,error:messages[code]||`작업 접수에 실패했어요 (${code}).`,suggestedId:code==='JOB_IN_PROGRESS'?existing:'',uncertain:(response.status===0&&code!=='BACKEND_NOT_READY')||response.status>=500&&!['BUSY','BACKEND_NOT_READY','ROOT_UNAVAILABLE','QUERY_BUDGET_EXCEEDED'].includes(code)});return}
-      const job=response.data;this.patch({suggestedId:job.job_id});this.check(job,job.job_id,true);this.epoch++;this.lastRead=Date.now();this.apply(job);this.patch({notice:'서버에 실제 작업을 접수했어요. 표시되는 상태는 서버 응답이며 완료를 만들어 내지 않아요.'})
+      const job=response.data;this.patch({suggestedId:job.job_id});this.check(job,job.job_id,true);this.epoch++;this.lastRead=Date.now();this.apply(job);this.patch({notice:'분석 작업을 접수했어요. 서버의 처리 상태를 확인하고 있어요.'})
     }catch(error){if(serial===this.submitSerial)this.patch({submitting:false,uncertain:sent,error:error instanceof Error?error.message:'접수 응답을 확인하지 못했어요.'})}
   }
   async resume(id:string){
