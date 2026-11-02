@@ -1,12 +1,12 @@
 # SHERLOG API 설계
 
-> 2026-11-02 · v0.1.0 · dev ff33fe1 대조 · 42개 동작 중 구현 40개·계획 2개 · 실제 분석/AI 연결 상태는 BE 작업표 참조
+> 2026-11-02 · v0.1.0 · dev ff33fe1 대조 · 45개 동작 중 구현 43개·계획 2개 · 실제 분석/AI 연결 상태는 BE 작업표 참조
 
 ## 1. 목적과 적용 범위
 
 FE가 분석할 로그를 고르고, BE가 DATA·실행 복원·정상 비교·AI를 호출하며, 결과에서 원문까지 추적하기 위한 계약이다. 전체 경로·필드 정의는 [상세 목록](ENDPOINTS.md)과 [OpenAPI JSON](API_CONTRACT.json)에 있다. 사용자의 실제 로그나 운영 DB에 적용한 API가 아니다.
 
-S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66에서 기본 runtime의 DB 생성/버전·스키마·FK·WAL 준비를 health=ok에 연결했다. 당시 DB 연결 기반은 분석 엔진 준비나 중단 job/AI 업무 복구를 제공하지 않았다. 중단 복구는 -71에서 연결했다. S15P31B107-67은 getSettings/replaceSettings와 strong ETag·원자적 설정 파일 교체·기본 참조 검증을 구현했다. [설정 API](../SETTINGS_API.md)에 최초 기본값·거부 조건·작업 snapshot 사용법을 기록했다. -68은 경로 확인·날짜 자리 추론·날짜/파일 메타데이터 조회와 snapshot 커서·취소 가능한 분리 작업자를 구현했다. [카탈로그 API](../CATALOG_API.md)에 접근 오류·시간/캐시 한도·미분류·실행/FE 전달 규칙을 기록했다. -69는 수동 프로파일 목록·등록·상세·초안 교체·검증·승인 6개 API를 구현했다. [프로파일 API](../PROFILES_API.md)에 200행 표본·Alarm 수락·승인 전 파일/설정 확인·승인 불변 저장을 기록했다. -70은 [AI 프로파일 제안 BE 연동](../PROFILE_PROPOSALS_API.md)의 주입 계약·DATA 샘플링·검사·새 draft 저장을 구현했다. 실제 생성기는 미제공이며 기본 runtime은 503 AI_UNAVAILABLE이다. 실제 AI 호출/품질 검증은 남아 있다. -71은 [작업 생명주기](../JOBS_API.md)의 접수·진행률·취소·파일 상태·중단 복구를 구현했다. 기본 실행기가 없으면 queued/awaiting_executor로 대기한다. -76은 [원문 API](../SOURCE_API.md)의 getEvent/getSource를 구현했다. dev 병합된 정상 기준 4개 API(-81)는 [정상 기준 API](../BASELINES_API.md)를 따르며 등록 전 모듈 탐색 discoverModules(-252, MR !162 dev e8b230c 병합)를 포함해 전체 42개 중 40개를 등록한다. 히트맵·모듈 비교 2개 operationId는 planned다. 실행·인증·오류 검증은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다. 실행 OpenAPI는 세션으로 보호된 /api/openapi.json이며 전체 설계 계약과 구분한다.
+S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66에서 기본 runtime의 DB 생성/버전·스키마·FK·WAL 준비를 health=ok에 연결했다. 당시 DB 연결 기반은 분석 엔진 준비나 중단 job/AI 업무 복구를 제공하지 않았다. 중단 복구는 -71에서 연결했다. S15P31B107-67은 getSettings/replaceSettings와 strong ETag·원자적 설정 파일 교체·기본 참조 검증을 구현했다. [설정 API](../SETTINGS_API.md)에 최초 기본값·거부 조건·작업 snapshot 사용법을 기록했다. -68은 경로 확인·날짜 자리 추론·날짜/파일 메타데이터 조회와 snapshot 커서·취소 가능한 분리 작업자를 구현했다. [카탈로그 API](../CATALOG_API.md)에 접근 오류·시간/캐시 한도·미분류·실행/FE 전달 규칙을 기록했다. -69는 수동 프로파일 목록·등록·상세·초안 교체·검증·승인 6개 API를 구현했다. [프로파일 API](../PROFILES_API.md)에 200행 표본·Alarm 수락·승인 전 파일/설정 확인·승인 불변 저장을 기록했다. -70은 [AI 프로파일 제안 BE 연동](../PROFILE_PROPOSALS_API.md)의 주입 계약·DATA 샘플링·검사·새 draft 저장을 구현했다. 실제 생성기는 미제공이며 기본 runtime은 503 AI_UNAVAILABLE이다. 실제 AI 호출/품질 검증은 남아 있다. -71은 [작업 생명주기](../JOBS_API.md)의 접수·진행률·취소·파일 상태·중단 복구를 구현했다. 기본 실행기가 없으면 queued/awaiting_executor로 대기한다. -76은 [원문 API](../SOURCE_API.md)의 getEvent/getSource를 구현했다. dev 병합된 정상 기준 4개 API(-81)는 [정상 기준 API](../BASELINES_API.md)를 따르며 등록 전 모듈 탐색 discoverModules(-252, MR !162 dev e8b230c 병합)를 포함해 전체 45개 중 40개를 등록한다. 히트맵·모듈 비교 2개 operationId는 planned다. 실행·인증·오류 검증은 [백엔드 실행 안내](../BACKEND_SETUP.md)를 따른다. 실행 OpenAPI는 세션으로 보호된 /api/openapi.json이며 전체 설계 계약과 구분한다.
 
 기능은 [요구사항 v0.2](../requirements/REQUIREMENTS_SPEC.md), 역할은 [프로젝트 명세](../PROJECT_SPEC.md), 데이터는 [테이블 정의서](../architecture/TABLE_DEFINITIONS.md)와 [조회 규칙](../architecture/QUERY_RULES.md)을 참조했다. 새로운 기능이나 테이블을 추가하는 문서가 아니다. API에 반환할 파생값과 저장할 값을 구분한다.
 
@@ -15,7 +15,7 @@ S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66�
 | 항목 | 계약 |
 | --- | --- |
 | 기본 경로 | `/api`. 앱과 로컬 백엔드를 함께 배포하므로 URL에 버전을 붙이지 않는다. `127.0.0.1`의 앱 전용 포트. JSON의 8765는 예시이며 실행 시 배정한다. 다른 PC에 HTTP 서버를 공개하지 않는다. |
-| Electron 연결 | main이 Python 프로세스와 세션을 관리하고 구현된 40개 operationId의 고정 bridge를 preload에 제공한다. 폴더 선택 IPC와 기동/종료·연결 상태를 구현했으며 화면별 실제 연결·제품 검증은 해당 FE/통합 이슈에서 확인한다. renderer에서 임의 URL·파일 접근을 허용하는 범용 bridge를 만들지 않는다. |
+| Electron 연결 | main이 Python 프로세스와 세션을 관리하고 구현된 43개 operationId의 고정 bridge를 preload에 제공한다. 폴더 선택 IPC와 기동/종료·연결 상태를 구현했으며 화면별 실제 연결·제품 검증은 해당 FE/통합 이슈에서 확인한다. renderer에서 임의 URL·파일 접근을 허용하는 범용 bridge를 만들지 않는다. |
 | 로컬 세션 | 앱 실행마다 생성한 `X-Sherlog-Session`으로 호출. main의 부트스트랩 채널로 전달하며 URL·Git·로그에 기록하지 않는다. 사내 LLM 키는 별도 서버 설정이며 API 요청·응답에 포함하지 않는다. |
 | JSON | UTF-8, snake_case. 성공은 DTO 그대로, 실패는 공통 ErrorResponse. JSON 컬럼은 문자열화한 JSON이 아니라 객체·배열로 전송한다. 지정되지 않은 키는 422. |
 | 필수와 null | required는 키의 존재 여부, null은 값의 부재다. 응답의 미관측·미확인 값은 명시적 null. 요청에서 생략한 baselines는 빈 배열, allow_alarm_unavailable은 false다. |

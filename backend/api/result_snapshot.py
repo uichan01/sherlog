@@ -38,7 +38,12 @@ def _readonly(path):
 
 
 def _check(connection):
-    Database.verify_existing(connection)
+    version = connection.execute('PRAGMA user_version').fetchone()[0]
+    if version == 2:
+        legacy = Path(__file__).parents[1] / 'storage/migrations/schema_v2.sql'
+        Database._verify(connection, legacy.read_text(encoding='utf-8'))
+    else:
+        Database.verify_existing(connection)
     if connection.execute('PRAGMA quick_check').fetchall() != [('ok',)]:
         raise StorageError('DB_CORRUPT')
 
@@ -63,6 +68,17 @@ def _write_new(path, data):
 
 def create_snapshot(source, destination, *, timeout=60):
     """An incomplete new directory has no manifest and is never a valid backup."""
+    source = local_directory(source)
+    owner = OwnerLock(source / 'sherlog.db.lock')
+    owner.acquire()
+    try:
+        return _snapshot_locked(source, destination, timeout=timeout)
+    finally:
+        owner.release()
+
+
+def _snapshot_locked(source, destination, *, timeout=60):
+    """Caller holds the source OS owner lock for the entire operation."""
     source, destination = local_directory(source), local_directory(destination)
     if source == destination or source in destination.parents or destination in source.parents:
         raise SnapshotError('SNAPSHOT_PATH_OVERLAP')
@@ -72,36 +88,31 @@ def create_snapshot(source, destination, *, timeout=60):
         ensure_single_file(source / name)
         if not (source / name).is_file():
             raise SnapshotError('SNAPSHOT_MISSING_FILE')
-    owner = OwnerLock(source / 'sherlog.db.lock')
-    owner.acquire()
-    try:
-        with closing(_readonly(source / FILES[0])) as original:
-            _check(original)
-            SettingsStore(source).load()
-            settings = (source / FILES[1]).read_bytes()
-            destination.mkdir()  # exclusive; never reuse or overwrite a prior backup
-            started = time.monotonic()
-            def progress(*_):
-                if time.monotonic() - started > timeout:
-                    raise SnapshotError('SNAPSHOT_TIMEOUT')
-            with closing(sqlite3.connect(destination / FILES[0])) as copy:
-                original.backup(copy, pages=128, progress=progress)
-                # The backup is a standalone DB, including committed WAL pages.
-                copy.execute('PRAGMA journal_mode=DELETE')
-                _check(copy)
-            with (destination / FILES[0]).open('r+b') as stream:
-                os.fsync(stream.fileno())
-            _write_new(destination / FILES[1], settings)
-            manifest = {'format_version': 1, 'schema_version': SCHEMA_VERSION,
-                        'files': {name: _fingerprint(destination / name) for name in FILES}}
-            # Publish completion only after the temporary manifest is fsynced.
-            # A failure even after its full write must not look like a backup.
-            temporary = destination / (MANIFEST + '.tmp')
-            _write_new(temporary, json.dumps(manifest, sort_keys=True).encode('utf-8'))
-            os.replace(temporary, destination / MANIFEST)
-            return manifest
-    finally:
-        owner.release()
+    with closing(_readonly(source / FILES[0])) as original:
+        _check(original)
+        SettingsStore(source).load()
+        settings = (source / FILES[1]).read_bytes()
+        destination.mkdir()  # exclusive; never reuse or overwrite a prior backup
+        started = time.monotonic()
+        def progress(*_):
+            if time.monotonic() - started > timeout:
+                raise SnapshotError('SNAPSHOT_TIMEOUT')
+        with closing(sqlite3.connect(destination / FILES[0])) as copy:
+            original.backup(copy, pages=128, progress=progress)
+            # The backup is a standalone DB, including committed WAL pages.
+            copy.execute('PRAGMA journal_mode=DELETE')
+            _check(copy)
+        with (destination / FILES[0]).open('r+b') as stream:
+            os.fsync(stream.fileno())
+        _write_new(destination / FILES[1], settings)
+        manifest = {'format_version': 1, 'schema_version': original.execute('PRAGMA user_version').fetchone()[0],
+                    'files': {name: _fingerprint(destination / name) for name in FILES}}
+        # Publish completion only after the temporary manifest is fsynced.
+        # A failure even after its full write must not look like a backup.
+        temporary = destination / (MANIFEST + '.tmp')
+        _write_new(temporary, json.dumps(manifest, sort_keys=True).encode('utf-8'))
+        os.replace(temporary, destination / MANIFEST)
+        return manifest
 
 
 def verify_snapshot(directory):
@@ -111,7 +122,7 @@ def verify_snapshot(directory):
         manifest = json.loads((directory / MANIFEST).read_bytes())
         if (set(manifest) != {'format_version', 'schema_version', 'files'}
                 or type(manifest['format_version']) is not int or manifest['format_version'] != 1
-                or type(manifest['schema_version']) is not int or manifest['schema_version'] != SCHEMA_VERSION
+                or type(manifest['schema_version']) is not int or manifest['schema_version'] not in (2, SCHEMA_VERSION)
                 or set(manifest['files']) != set(FILES)):
             raise SnapshotError('SNAPSHOT_INVALID')
         # Check manifest bytes before opening SQLite; no WAL/SHM needed in a snapshot.
@@ -121,6 +132,8 @@ def verify_snapshot(directory):
             raise SnapshotError('SNAPSHOT_INVALID')
         with closing(_readonly(directory / FILES[0])) as connection:
             _check(connection)
+            if connection.execute('PRAGMA user_version').fetchone()[0] != manifest['schema_version']:
+                raise SnapshotError('SNAPSHOT_INVALID')
         SettingsStore(directory).load()
         return manifest
     except (ValueError, TypeError, KeyError, OSError):

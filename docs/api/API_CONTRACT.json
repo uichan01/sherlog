@@ -3,7 +3,7 @@
   "info": {
     "title": "SHERLOG 로컬 API 설계안",
     "version": "0.1.0",
-    "description": "Jira S15P31B107-54에서 시작한 전체 계약. 2026-11-02 dev ff33fe1 기준 42개 동작 중 implemented 40개, planned 2개(compareBaseline/compareModules). 실제 라우트와 대조하며 API 구현과 전체 분석·AI 실호출 검증은 구분한다. 저장 구조는 TABLE_DEFINITIONS.md 기준."
+    "description": "2026-11-02 -198: 전체 45개 동작 중 implemented 43개, planned 2개. 에러 사전 저장/조회 3개를 추가하며 실제 전체 분석·AI 검증은 별도로 구분한다. 저장 구조는 TABLE_DEFINITIONS.md 기준."
   },
   "servers": [
     {
@@ -5986,6 +5986,529 @@
             }
           }
         }
+      }
+    },
+    "/error-dictionaries": {
+      "post": {
+        "summary": "에러 사전 버전 등록",
+        "operationId": "createErrorDictionary",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorDictionaryWrite"
+              },
+              "example": {
+                "dictionary": {
+                  "name": "dummy-errors",
+                  "version": 1,
+                  "status": "draft",
+                  "categories": [
+                    {
+                      "id": "timeout",
+                      "name": "시간 초과",
+                      "description": "대기·시간 초과를 알리는 문장"
+                    },
+                    {
+                      "id": "interlock",
+                      "name": "인터락",
+                      "description": "인터락이 걸렸다는 문장"
+                    },
+                    {
+                      "id": "sensor",
+                      "name": "센서",
+                      "description": "센서 값을 읽지 못했다는 문장"
+                    },
+                    {
+                      "id": "motion",
+                      "name": "구동·위치",
+                      "description": "구동·위치 오류 문장"
+                    },
+                    {
+                      "id": "vacuum",
+                      "name": "진공",
+                      "description": "진공 오류 문장"
+                    },
+                    {
+                      "id": "temperature",
+                      "name": "온도",
+                      "description": "온도가 범위를 벗어났다는 문장"
+                    },
+                    {
+                      "id": "wafer",
+                      "name": "웨이퍼 감지",
+                      "description": "웨이퍼 감지 오류 문장"
+                    },
+                    {
+                      "id": "safety",
+                      "name": "안전",
+                      "description": "도어 열림·비상 정지 문장"
+                    },
+                    {
+                      "id": "warning",
+                      "name": "경고",
+                      "description": "경고 알람"
+                    },
+                    {
+                      "id": "operator_prompt",
+                      "name": "작업자 확인",
+                      "description": "작업자에게 확인을 묻는 알람"
+                    }
+                  ],
+                  "patterns": [
+                    {
+                      "id": "wait_seconds_error",
+                      "category": "timeout",
+                      "kind": "error",
+                      "template": "WaitSeconds Error"
+                    },
+                    {
+                      "id": "timeout_error",
+                      "category": "timeout",
+                      "kind": "error",
+                      "template": "Timeout Error"
+                    },
+                    {
+                      "id": "timeout_occurred",
+                      "category": "timeout",
+                      "kind": "error",
+                      "template": "Timeout occurred (<*>ms) - <*>"
+                    },
+                    {
+                      "id": "interlock_error",
+                      "category": "interlock",
+                      "kind": "error",
+                      "template": "Interlock Error"
+                    },
+                    {
+                      "id": "sensor_read_error",
+                      "category": "sensor",
+                      "kind": "error",
+                      "template": "Sensor Read Error"
+                    },
+                    {
+                      "id": "motion_error",
+                      "category": "motion",
+                      "kind": "error",
+                      "template": "Motion Error"
+                    },
+                    {
+                      "id": "robot_position_error",
+                      "category": "motion",
+                      "kind": "error",
+                      "template": "Robot Position Error"
+                    },
+                    {
+                      "id": "vacuum_error",
+                      "category": "vacuum",
+                      "kind": "error",
+                      "template": "Vacuum Error"
+                    },
+                    {
+                      "id": "temperature_out_of_range",
+                      "category": "temperature",
+                      "kind": "error",
+                      "template": "Temperature Out of Range"
+                    },
+                    {
+                      "id": "wafer_not_detected",
+                      "category": "wafer",
+                      "kind": "error",
+                      "template": "Wafer Not Detected"
+                    },
+                    {
+                      "id": "door_open",
+                      "category": "safety",
+                      "kind": "error",
+                      "template": "Alarm <*> : Door Open"
+                    },
+                    {
+                      "id": "emo_pressed",
+                      "category": "safety",
+                      "kind": "error",
+                      "template": "Alarm <*> : EMO Pressed"
+                    },
+                    {
+                      "id": "submodule_warning",
+                      "category": "warning",
+                      "kind": "alarm",
+                      "alarm_id": "0160722"
+                    },
+                    {
+                      "id": "leak_rate_warning",
+                      "category": "warning",
+                      "kind": "alarm",
+                      "alarm_id": "0164034"
+                    },
+                    {
+                      "id": "rf_hardware_interlock",
+                      "category": "interlock",
+                      "kind": "alarm",
+                      "alarm_id": "0160697"
+                    },
+                    {
+                      "id": "dechuck_confirm",
+                      "category": "operator_prompt",
+                      "kind": "alarm",
+                      "alarm_id": "0161113"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDictionaryRecord"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "x-implementation": "implemented",
+        "x-owner": "BE 1 이어진",
+        "x-phase": "P1",
+        "x-requirements": [],
+        "tags": [
+          "error-dictionaries"
+        ],
+        "description": "DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유지하며 같은 버전 중복은 409다. 등록한 JSON은 불변이며 기존 분석·AI 결과를 수정하지 않는다. draft/validated/approved는 명시적으로 가져온 상태이며 자동 검증·승인을 뜻하지 않는다. 목록은 status/limit에 바인딩된 120초 snapshot 커서를 사용하며 변경·만료는 409, 잘못된 커서는 400이다.",
+        "parameters": [],
+        "x-screens": []
+      },
+      "get": {
+        "summary": "에러 사전 목록 조회",
+        "operationId": "listErrorDictionaries",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "validated",
+                    "approved"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDictionaryPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "x-implementation": "implemented",
+        "x-owner": "BE 1 이어진",
+        "x-phase": "P1",
+        "x-requirements": [],
+        "tags": [
+          "error-dictionaries"
+        ],
+        "description": "DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유지하며 같은 버전 중복은 409다. 등록한 JSON은 불변이며 기존 분석·AI 결과를 수정하지 않는다. draft/validated/approved는 명시적으로 가져온 상태이며 자동 검증·승인을 뜻하지 않는다. 목록은 status/limit에 바인딩된 120초 snapshot 커서를 사용하며 변경·만료는 409, 잘못된 커서는 400이다.",
+        "x-screens": []
+      }
+    },
+    "/error-dictionaries/detail": {
+      "get": {
+        "summary": "에러 사전 상세 조회",
+        "operationId": "getErrorDictionary",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dictionary_version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Dictionary Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDictionaryRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "x-implementation": "implemented",
+        "x-owner": "BE 1 이어진",
+        "x-phase": "P1",
+        "x-requirements": [],
+        "tags": [
+          "error-dictionaries"
+        ],
+        "description": "DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유지하며 같은 버전 중복은 409다. 등록한 JSON은 불변이며 기존 분석·AI 결과를 수정하지 않는다. draft/validated/approved는 명시적으로 가져온 상태이며 자동 검증·승인을 뜻하지 않는다. 목록은 status/limit에 바인딩된 120초 snapshot 커서를 사용하며 변경·만료는 409, 잘못된 커서는 400이다.",
+        "x-screens": []
       }
     }
   },
@@ -12405,6 +12928,309 @@
           "sampled_lines"
         ],
         "title": "ModuleDiscoveryResult",
+        "type": "object"
+      },
+      "ErrorDictionaryWrite": {
+        "properties": {
+          "dictionary": {
+            "$ref": "#/components/schemas/ErrorDictionary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dictionary"
+        ],
+        "title": "ErrorDictionaryWrite"
+      },
+      "ErrorDictionary": {
+        "additionalProperties": false,
+        "description": "승인·버전 흐름은 파싱 프로파일과 같다. 패턴은 위에서부터 처음 맞은 하나만 쓴다.",
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "validated",
+              "approved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorCategory"
+            },
+            "minItems": 1,
+            "title": "Categories",
+            "type": "array"
+          },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorPattern"
+            },
+            "title": "Patterns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "status",
+          "categories",
+          "patterns"
+        ],
+        "title": "ErrorDictionary",
+        "type": "object"
+      },
+      "ErrorDictionaryRecord": {
+        "properties": {
+          "dictionary_version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Dictionary Version"
+          },
+          "dictionary": {
+            "$ref": "#/components/schemas/ErrorDictionary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dictionary_version",
+          "dictionary"
+        ],
+        "title": "ErrorDictionaryRecord"
+      },
+      "ErrorDictionaryPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorDictionarySummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "page"
+        ],
+        "title": "ErrorDictionaryPage"
+      },
+      "ErrorDictionarySummary": {
+        "properties": {
+          "dictionary_version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Dictionary Version"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "validated",
+              "approved"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dictionary_version",
+          "name",
+          "version",
+          "status"
+        ],
+        "title": "ErrorDictionarySummary"
+      },
+      "ErrorCategory": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ErrorCategory",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Request Id"
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetail"
+            },
+            "type": "array",
+            "title": "Details"
+          },
+          "retryable": {
+            "type": "boolean",
+            "title": "Retryable"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "details",
+          "retryable"
+        ],
+        "title": "ErrorBody"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field",
+          "reason"
+        ],
+        "title": "ErrorDetail"
+      },
+      "ErrorPattern": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "error",
+              "alarm"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Template"
+          },
+          "alarm_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Alarm Id"
+          },
+          "source": {
+            "default": "manual",
+            "enum": [
+              "manual",
+              "llm"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Note"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "kind"
+        ],
+        "title": "ErrorPattern",
         "type": "object"
       }
     },

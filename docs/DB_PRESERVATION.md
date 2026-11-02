@@ -1,19 +1,34 @@
 # DB 버전과 재설치 보존
 
-> 2026-11-02 · S15P31B107-197 · 스키마 v2 보존·백업/복구 로컬 검증, dev 병합 대기
+
+> 2026-11-02 · -197 기반 dev 병합 완료 · -198 v3 사전 저장·명시적 이전 구현/검증 중(dev 병합 전)
 
 ## 지원 기준
 
 | 입력 DB | 현재 앱의 처리 |
 | --- | --- |
-| v2 + 배포 DDL 일치 + 정상 FK | 기존 DB를 다시 사용한다. 같은 스키마를 사용하는 앱 재설치·업데이트에서도 결과와 설정을 유지한다. |
-| v0 / v1 | DB_UNSUPPORTED_VERSION으로 시작을 중단하고 원본을 보존한다. v1은 출시 전 PM 키 기반 더미 DB이며 -163의 미이전 결정을 유지한다. |
-| v3 이상·알 수 없는 버전 | DB_UNSUPPORTED_VERSION으로 거부한다. 하위 앱으로 덮어 설치해도 새 DB를 채택하거나 초기화하지 않는다. |
-| v2지만 DDL/FK 불일치 | DB_SCHEMA_MISMATCH / DB_CORRUPT로 거부한다. 버전 숫자만으로 호환성을 판단하지 않는다. |
+| v3 + 배포 DDL 일치 + 정상 FK | 결과·설정을 보존해 다시 사용한다. |
+| v2 | 앱 시작은 DB_UNSUPPORTED_VERSION으로 거부하고 원본을 보존한다. 앱/외부 DB 도구 종료 후 아래 명시적 백업·이전 명령을 사용한다. |
+| v0 / v1 | DB_UNSUPPORTED_VERSION으로 거부한다. 출시 전 v1은 -163의 미이전 결정을 유지한다. |
+| v4 이상·알 수 없는 버전 | 거부하고 원본을 보존한다. 하위 앱이 user_version을 낮추거나 DB를 초기화하지 않는다. |
+| 지원 버전이지만 DDL/FK 불일치 | DB_SCHEMA_MISMATCH / DB_CORRUPT로 거부한다. |
 
-보존 지원의 기준은 `storage.database.SCHEMA_VERSION=2`와 현재 배포 `schema.sql`이다. 앱 표시 버전과 DB 버전을 구분한다. 이번 작업은 스키마를 변경하지 않으며 지원하는 버전 간 변환 경로도 추가하지 않는다. 향후 DDL 변경은 새 Jira/MR에서 이전·대상 버전, 변환 SQL, 백업, 실패 시 롤백, 모든 참조 대조와 이전 앱으로의 복귀 범위를 함께 구현한 뒤 지원 표에 추가한다.
+현재 SCHEMA_VERSION=3이다. v2의 11테이블·97컬럼·19FK에 불변 error_dictionary 1테이블·2컬럼·3트리거만 추가한다. 시작은 v3만 허용하고, 백업/검증 도구는 v2와 v3를 각각 배포 DDL과 비교한다. v2 DDL은 storage/migrations/schema_v2.sql에 고정한다. 기존 DB에 초기 생성 SQL을 다시 실행하지 않는다.
 
-시작과 백업은 같은 `Database.verify_existing`으로 user_version·전체 DDL·FK를 검사한다. 기존 DB에는 초기 생성 SQL을 실행하지 않는다. 설치 폴더와 결과 폴더는 분리하며, `appId=com.sherlog.desktop`, 제품명 `SHERLOG`, NSIS `deleteAppDataOnUninstall=false`를 유지한다. 설치본의 결과 위치는 Electron userData 아래 `results`다. [SQLite 실행 기반](architecture/SQLITE_RUNTIME.md)과 [Windows 패키징](WINDOWS_PACKAGING.md)을 따른다.
+## v2에서 v3로 명시적 이전
+
+앱과 외부 DB 도구를 닫고 backend 폴더에서 실행한다. 백업은 새 폴더만 허용한다.
+
+```powershell
+python -m api.upgrade_results "C:\SHERLOG\results" "C:\SHERLOG\before-v3"
+python -m api.result_snapshot verify "C:\SHERLOG\before-v3"
+```
+
+source OS 잠금을 백업부터 COMMIT까지 유지한다. v2의 전체 DDL/FK/quick_check와 설정을 검증하고 SQLite backup으로 커밋된 WAL을 포함한 DB·설정 백업을 만든다. 백업의 완료 표식·해시·구조를 확인한 뒤 BEGIN IMMEDIATE 안에서 v2를 재검증하고 2_to_3.sql과 user_version=3을 적용한다. 최종 v3 DDL/FK/quick_check가 성공해야 COMMIT한다. 실패는 전체 DDL/버전 트랜잭션을 ROLLBACK하며 기존 결과 행·설정을 변경하지 않는다. 완료된 v2 백업은 계속 유지한다.
+
+하위 v2 앱은 v3 DB를 열 수 없다. 되돌리려면 앱을 종료하고 현재 v3 결과 폴더도 별도 보관한 뒤, 이전 직전 v2 백업의 DB·설정을 **원래 절대 경로**로 함께 복구하고 v2 앱을 사용한다. 이전 이후 v3에서 추가한 사전·결과는 v2 백업에 없으므로 자동 역변환/합병하지 않는다. 실패한 이전을 재시도할 때도 기존 백업을 덮어쓰지 않는다. 사용자 실제 DB·목표 PC에 이전 명령을 실행한 상태는 아니다.
+
+설치 폴더와 결과 폴더는 분리하며 appId=com.sherlog.desktop, NSIS deleteAppDataOnUninstall=false를 유지한다. 설치본 결과 위치는 Electron userData 아래 results다. [SQLite 실행 기반](architecture/SQLITE_RUNTIME.md)과 [Windows 패키징](WINDOWS_PACKAGING.md)을 따른다.
 
 ## 명시적 백업
 
@@ -43,7 +58,7 @@ python -m api.result_snapshot verify "C:\SHERLOG\backup-20261102"
 
 ## 검증 범위
 
-2026-11-02 Windows Python 3.14.10·SQLite: 전체 백엔드 회귀 1,087개, slow CSV 10만 행 규모 1개 통과. 마지막 보완 후 보존 전용 12개를 재검증했다. 관련 저장/공통 API 85개·API 계약 검사·Windows 번들 회귀 8개도 통과했다. 전체 회귀는 보존 전용 마지막 1개 추가 전 실행 결과이며 이를 합산해 새 전체 실행 수치로 표시하지 않는다.
+이하 -197 당시 기록(v2): 2026-11-02 Windows Python 3.14.10·SQLite: 전체 백엔드 회귀 1,087개, slow CSV 10만 행 규모 1개 통과. 마지막 보완 후 보존 전용 12개를 재검증했다. 관련 저장/공통 API 85개·API 계약 검사·Windows 번들 회귀 8개도 통과했다. 전체 회귀는 보존 전용 마지막 1개 추가 전 실행 결과이며 이를 합산해 새 전체 실행 수치로 표시하지 않는다.
 
 `backend/tests/test_result_preservation.py`는 합성 결과로 11개 테이블을 모두 채우고 새 앱 런타임으로 재기동한 뒤, 검증된 백업을 같은 위치로 복구해 전체 행과 9개 API 응답을 대조한다. 작업·파일·실행·이벤트 연결·사건/근거·AI 결과·피드백·정상 기준/학습 관계와 설정 바이트를 보존하며 FK 오류가 없는지 확인한다. 저장된 합성 AI 결과의 보존 검증이며 실제 AI 품질 검증은 아니다.
 

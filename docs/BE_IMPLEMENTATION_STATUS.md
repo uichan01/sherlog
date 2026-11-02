@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-02 KST · dev ff33fe1 기준 · Jira 재조회 및 dev 이력/실제 라우트 대조 · -255 MR !168 병합 완료 · -180 MR !171 병합 완료 · -84 기본 실행기 MR !177 검토 중
+> 2026-11-02 KST · dev 1b0c084 기준 · Jira 재조회 및 dev 이력/실제 라우트 대조 · -255 MR !168 병합 완료 · -180 MR !171 병합 완료 · -84 MR !177 병합 완료 · -198 구현 브랜치 검증/MR 대기
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -14,15 +14,15 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 
 | 담당 | 계획 | 계획 범위 완료·dev 반영 | BE 기반 병합 / 외부 검증 대기 | 구현·검토/병합 대기 | 계획 범위 미완료 |
 | --- | --- | --- | --- | --- | --- |
-| 이어진 | 23 | 17 | 4 (-70/-79/-85/-88) | 0 | 2 (-84/-89) |
-| 강현지 | 7 | 5 (-18/-19/-72/-77/-80) | 0 | 0 | 2 (-82/-83) |
-| 합계 | 30 | 22 | 4 | 0 | 4 |
+| 이어진 | 22 | 17 | 4 (-70/-79/-85/-88) | 0 | 1 (-89) |
+| 강현지 | 8 | 6 (-18/-19/-72/-77/-80/-84) | 0 | 0 | 2 (-82/-83) |
+| 합계 | 30 | 23 | 4 | 0 | 3 |
 
-계획 범위 완료는 이어진 17/23≈74%, 강현지 5/7≈71%, 합계 22/30≈73%다. Jira 상태는 26개 완료·4개 해야 할 일이지만, 실제 외부 검증이 남은 4개를 별도 열로 구분한다. 이 비율은 코드량·제품 완성도·성능 비율이 아니다. -84의 BE 1 부분이 병합됐어도 전체 완료 수에는 더하지 않는다.
+현재 담당자 기준으로 -84는 강현지에게 이관됐다(이어진 22개·강현지 8개). 계획 범위 완료는 이어진 17/22≈77%, 강현지 6/8=75%, 합계 23/30≈77%다. 실제 외부 검증이 남은 4개는 별도 열로 구분하며 코드량·제품 완성도·성능 비율이 아니다. -84 완료도 정상 기준 편차(-182)·목표 PC 통과를 대신하지 않는다.
 
 ## 기존 계획의 완료 범위
 
-아래 22개는 Jira 완료와 dev 반영을 확인했다. 이전 문서의 미병합/선행 대기 표시는 이 표로 대체한다. 상세 구현과 당시 검증 수치는 각 기능 문서 및 git 이력을 따른다.
+아래 23개는 Jira 완료와 dev 반영을 확인했다. 이전 문서의 미병합/선행 대기 표시는 이 표로 대체한다. 상세 구현과 당시 검증 수치는 각 기능 문서 및 git 이력을 따른다.
 
 | Jira | 담당 | dev에 반영된 결과·후속 경계 |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 | -67 | 이어진 | [설정 API](SETTINGS_API.md), ETag·원자적 교체·기본 참조/경로·접수 snapshot |
 | -68 | 이어진 | [카탈로그 API](CATALOG_API.md), metadata worker·snapshot 커서·취소 |
 | -69 | 이어진 | [프로파일 API](PROFILES_API.md), 표본 검증·승인·불변 저장 |
-| -71 | 이어진 | [작업 API](JOBS_API.md), 접수·진행률·취소·파일 상태·중단 복구. 기본 executor 없음 |
+| -71 | 이어진 | [작업 API](JOBS_API.md), 접수·진행률·취소·파일 상태·중단 복구. 앱 진입점 실행기 주입은 -84 |
 | -73 | 이어진 | [실행 조회](EXECUTIONS_API.md), terminal 요약·관측 품질. 실제 -84 결과 연결은 -227 |
 | -74 | 이어진 | [타임라인 JSON](TIMELINE_API.md), 양방향 키셋·anchor·ERROR 이동·시각 미상 |
 | -75 | 이어진 | [미니맵·CSV](TIMELINE_EXPORT_API.md), 필터 일치·조회 예산·writer lease·중단 정리 |
@@ -41,12 +41,13 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 | -78 | 이어진 | [사건 조회](INCIDENTS_API.md), 저장 후보·검증된 AI 분류·사용자 판단·근거. 실제 후보 연결은 -192 |
 | -81 | 이어진 | [정상 기준 API](BASELINES_API.md), 미리보기·버전/표본 관계·불변 상세·호환 목록. MR !153, dev 5e0a070 |
 | -86 | 이어진 | [이력·보존](HISTORY_API.md), 참조 보호·원자적 삭제·terminal 보관. MR !127, dev f1c5723 |
-| -87 | 이어진 | [Electron bridge](ELECTRON_BACKEND_BRIDGE.md), 기동/종료·연결 상태·고정 operationId. 현재 생성 bridge는 40개 동작 |
+| -87 | 이어진 | [Electron bridge](ELECTRON_BACKEND_BRIDGE.md), 기동/종료·연결 상태·고정 operationId. 현재 생성 bridge는 43개 동작 |
 | -90 | 이어진 | [사용자 판단](FEEDBACK_API.md), 확인/메모/분류 수정의 append 이력. dev 80d64b9·Jira 완료. FE 확인/관련 없음/메모는 -218 병합, 분류 수정 UI·실제 분석 검증은 후속 |
 | -18 | 강현지 | analysis/ordering.py, 시각 비교·로그 흐름 구간·역전 진단. dev 1e9fe1a |
 | -19 | 강현지 | analysis/pairing.py, Run–End·누락/중복/고아 End·경계·duration. MR !96, dev 24f0f68 |
 | -72 | 강현지 | analysis/hierarchy.py, 계층·이벤트 귀속·sequence duplicate/call·메타데이터. MR !126, dev d3ad7a0. 후속 확정 기준에 따라 PROC마다 wafer_run_id, POST는 NULL·별도 공정 |
 | -77 | 강현지 | analysis/incidents.py, 중단/ERROR/ACT~CLR 알람·구조적 이상·역할별 근거/metrics. MR !145, dev c61f34b |
+| -84 | 강현지 | [기본 분석 실행기](JOB_EXECUTOR.md), MR !177·dev 1b0c084 병합·Jira 완료. 파일 단계→-180→실행/귀속/링크/사건/근거 저장·complete, 앱/미리보기 주입. 정상 기준 편차는 -182 후속 |
 | -80 | 강현지 | analysis/baseline.py, 항목 대응·Decimal 통계·표본 품질·수행 시간 비교. MR !146, dev f00b546. 편차→사건 연결은 -182 |
 
 ## 기반 병합 후 외부 연결·제품 검증 대기
@@ -62,7 +63,6 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 
 | Jira | 담당·상태 | 남은 결과·선행 조건 |
 | --- | --- | --- |
-| -84 | 강현지 · 진행 중 | [기본 분석 실행기](JOB_EXECUTOR.md) 구현: -255 파일 단계 → 대상 공정 범위 → -180 → 실행/귀속/링크/사건/근거 저장 → complete, 앱·미리보기에 주입. [MR !177](https://lab.ssafy.com/s15-final/S15P31B107/-/merge_requests/177) 검토 중·dev 미병합. 정상 기준 편차 사건은 -182(선택 시 BASELINE_NOT_COMPARED) |
 | -89 | 이어진 · 해야 할 일 | 실제 전체 분석의 목표 PC CPU/RSS·저장 시간/처리량·DB/WAL/SHM/임시 공간·조회/취소 측정. -84와 설치파일 준비 후 진행 |
 | -82 | 강현지 · 해야 할 일 | 정상 기준 편차·σ 히트맵 비교 API. -81은 병합 완료 |
 | -83 | 강현지 · 해야 할 일 | 같은 레시피 공정군의 Step 평균 시간 비교 API. -80/-73은 병합 완료 |
@@ -88,7 +88,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 
 - 입력: analysis/pipeline.py의 FIELDS로 -252 event_batches를 읽고 read_segments(files, batches, complete=)가 경량 Event를 만든다. 이벤트 필드 12개·attrs 키 12개와 반복 문자열 intern을 사용하며 log_type은 파일 흐름에서 채운다.
 - 출력: analyze() → Analysis(hierarchy, incidents). 실행·귀속·event_link·사건 후보를 반환하며 execution_id UPDATE와 사건/근거 저장은 -84 몫이다([기본 분석 실행기](JOB_EXECUTOR.md)의 저장 형식 변환 참고).
-- 호출자 책임: 선택 끝/실패 파일에서 구간이 잘렸는지 complete(group)로 판정하고 실제 Alarm 관측 여부를 전달한다. 실행기 연결·최종 상태 확정은 -84 브랜치에서 구현했다(dev 미병합).
+- 호출자 책임: 선택 끝/실패 파일에서 구간이 잘렸는지 complete(group)로 판정하고 실제 Alarm 관측 여부를 전달한다. 실행기 연결·최종 상태 확정은 -84 MR !177/dev 1b0c084에 병합됐다.
 - 현재 read_segments는 구간별 경량 이벤트 목록을 만들고 analyze는 전체 segment를 list로 보관한다. 경량화와 임의 크기 입력의 메모리 상한 보장을 구분한다.
 - -180 담당자 기록: PM 1대 site-day 177MB·205만 줄, Windows 작업자 4에서 ParsedEvent 113초·최대 RSS 9.0GB → 경량 57초·1.8GB, 실행/링크/사건 수 동일. -199에서 재측정한 값이 아니며 측정 스크립트·추가 절감은 -188이다. 전체 -84 저장/완료·목표 PC 통과로 대신 표시하지 않는다.
 
@@ -97,23 +97,23 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | Jira | 담당·현재 상태 | 다음 조건 |
 | --- | --- | --- |
 | -182 | 강현지 · 해야 할 일 | 정상 기준 수행 시간 편차→사건 후보·근거 연결 |
-| -199 | 이어진 · 진행 중 | 이 문서·README·실제 라우트/계약·생성 ENDPOINTS 대조. 현재 -199 브랜치 검토 준비, dev 미병합 |
+| -199 | 이어진 · 완료 | MR !172·dev 5978f6b 병합. 최신 기능·상태 변화는 각 후속 MR에서 갱신 |
 | -192/-194/-195/-227 | 이어진 · 해야 할 일 | -84 실제 분석 결과가 준비된 뒤 사건/근거 조회·실패 응답·취소/복구·나머지 조회 API 통합 검증 |
 | -193 | 이어진 · 해야 할 일 | -200(AI 접속/켬·끔 결정)과 AI provider 계약/구현을 확인해 설정·주입 연결. -200은 아직 해야 할 일 |
 | -228 | 이어진 · 해야 할 일 | -84/-193 실제 runtime 소스·자원·의존성의 Windows 번들 검증. INFRA 설치파일 빌드와 구분 |
 | -196 | 이어진 · 해야 할 일 | -81은 병합. -82/-83/-187의 확정 비교 API 후 고정 bridge 연결 |
-| -198 | 이어진 · 해야 할 일 | -210(DATA 에러 사전 형식) 확정 후 저장/조회. -210은 [형식 문서](architecture/ERROR_DICTIONARY.md) MR 검토 대기(dev 미병합). 저장 조건은 그 문서 6장 |
+| -198 | 이어진 · 진행 중 | -210 dev e4b6afb 병합·Jira 완료. [사전 저장/조회 API](ERROR_DICTIONARIES_API.md) 3개·v3 저장·v2 백업 후 명시적 이전 구현. 현재 브랜치 검증/MR 대기, dev 미병합. AI 제안/실제 분류 실행·결과 저장은 별도 |
 
 ## HTTP 계약과 기본 실행 상태
 
-현재 계약 **42개 동작 중 implemented 40개 / planned 2개**다. planned는 compareBaseline(-82), compareModules(-83)이며 실제 서버 라우트에는 없다. implemented 표시는 app factory의 method/path/operationId와 대조한다. /api/openapi.json 자체는 이 42개 동작 집계에서 제외한 메타데이터 경로다. 생성 bridge도 implemented 40개이며 내부 JobContext 파일/저장 포트는 HTTP 수에 더하지 않는다.
+현재 계약 **45개 동작 중 implemented 43개 / planned 2개**다. planned는 compareBaseline(-82), compareModules(-83)이며 실제 서버 라우트에는 없다. implemented 표시는 app factory의 method/path/operationId와 대조한다. /api/openapi.json 자체는 이 45개 동작 집계에서 제외한 메타데이터 경로다. 생성 bridge도 implemented 43개이며 내부 JobContext 파일/저장 포트는 HTTP 수에 더하지 않는다.
 
-[ENDPOINTS](api/ENDPOINTS.md)는 [API_CONTRACT.json](api/API_CONTRACT.json)에서 생성하며 [API 안내](api/README.md)와 [백엔드 실행 안내](BACKEND_SETUP.md)를 함께 따른다. 앱 진입점·미리보기는 -84 run_job을 주입한다(브랜치, dev 미병합). 주입하지 않은 create_app 기본 executor=None이면 작업은 queued/awaiting_executor, 실제 AI provider가 없으면 AI 요청은 기존 503이다. health 성공은 DB/설정/중단 복구 준비이며 BE 2 분석·AI 접속 성공을 보증하지 않는다.
+[ENDPOINTS](api/ENDPOINTS.md)는 [API_CONTRACT.json](api/API_CONTRACT.json)에서 생성하며 [API 안내](api/README.md)와 [백엔드 실행 안내](BACKEND_SETUP.md)를 함께 따른다. 앱 진입점·미리보기는 -84 run_job을 주입한다(MR !177/dev 1b0c084 병합 완료). 주입하지 않은 create_app 기본 executor=None이면 작업은 queued/awaiting_executor, 실제 AI provider가 없으면 AI 요청은 기존 503이다. health 성공은 DB/설정/중단 복구 준비이며 BE 2 분석·AI 접속 성공을 보증하지 않는다.
 
 ## 다음 진행 순서와 검증 근거
 
-1. 이어진은 -199 문서 정리를 검토·병합한다. -255와 -180은 모두 dev 병합·Jira 완료다.
-2. -84 기본 실행기 MR을 검토·병합한다. 정상 기준 선택 분석의 편차 사건은 -182에서 연결한다.
+1. -199/-255/-180/-84는 dev 병합·Jira 완료다. 이어진은 선행 -210이 병합된 -198 에러 사전 저장·조회·보존을 검증해 MR로 올린다.
+2. 병합된 -84의 실제 결과로 조회·근거·오류·취소/복구 통합 검증을 진행한다. 정상 기준 선택 분석의 편차 사건은 강현지의 -182 후속이다.
 3. 실제 결과로 -192/-227 조회·근거, -194/-195 오류·취소/복구를 검증하고 -228 번들·-89 목표 PC 검증으로 진행한다. AI -193과 DATA -198은 각 확정 선행을 확인해 병행한다.
 
 이번 대조는 Jira 계획 30개와 추가 업무 상태, 주요 병합 커밋의 origin/dev 포함 여부, 실제 FastAPI 라우트·계약·생성 bridge를 기준으로 한다. -255의 [MR CI #259288](https://lab.ssafy.com/s15-final/S15P31B107/-/pipelines/259288)는 당시 커밋 57dcfc7c에서 backend 1,172개 통과·1개 OS 검사 건너뜀 및 계약/FE/보안/번들 성공을 확인한 이력이다. 이 결과를 -199에서 새 전체 테스트를 실행한 수치나 BE 2/설비 PC 실측으로 표시하지 않는다. 저장 계측의 합성 결과·FULL/NORMAL·관측 크기 구분은 [EVENT_INGEST](EVENT_INGEST.md)의 정의를 유지한다.
