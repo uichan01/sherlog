@@ -1,15 +1,23 @@
 """The BE adapter preserves source identity and Toby parsing semantics."""
 import json
+import io
 import sqlite3
 import unittest
 from contextlib import contextmanager
 from unittest.mock import patch
 
-from ai.toby.backend_bridge import analyze_stored_incident, build_normal_reference, build_snapshot
+from ai.toby.backend_bridge import (_raw_ids_in_model_requests, analyze_stored_incident,
+                                    build_normal_reference, build_snapshot)
 from ai.toby.parallel_evidence_tools import InvestigationToolsV3
 
 
 class BackendBridgeTest(unittest.TestCase):
+    def test_model_visibility_counts_raw_rows_not_summary_ids(self):
+        audit = [{"user": json.dumps({"anchor": {"id": 2}, "raw_events": [{"id": 4}],
+                                      "summary": {"event_id": 99}})},
+                 {"user": '{"protected_raw_events":[{"id":5}]}\n[ROUND 1/5]'}]
+        self.assertEqual(_raw_ids_in_model_requests(audit), {2, 4, 5})
+
     def setUp(self):
         self.be = sqlite3.connect(":memory:")
         self.be.row_factory = sqlite3.Row
@@ -199,6 +207,63 @@ class BackendBridgeTest(unittest.TestCase):
             "line_no": 4, "ts": "2026-11-02T10:00:03.000", "source_module": "PHY_GAS01"}])
         self.assertEqual(result["backend_refs"]["primary_event_id"], "Module1/PHY_GAS01_10.log:4")
         self.assertTrue(result["backend_refs"]["valid_for_publication"])
+
+    def test_search_round_cites_newly_opened_raw_event_and_audits_prompts(self):
+        class Database:
+            @contextmanager
+            def reader(inner):
+                yield self.be
+
+        class Response:
+            def __init__(self, value):
+                self.body = io.BytesIO(json.dumps({
+                    "model": "test-model", "usage": {"prompt_tokens": 20, "completion_tokens": 10},
+                    "choices": [{"finish_reason": "stop", "message": {
+                        "content": json.dumps(value)}}],
+                }).encode("utf-8"))
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                self.body.close()
+
+            def read(self, size=-1):
+                return self.body.read(size)
+
+        prompts = []
+
+        def model_request(request, timeout):
+            payload = json.loads(request.data)
+            prompts.append(payload)
+            if len(prompts) == 1:
+                value = {"phase": "search", "requests": [{"tool": "get_process_inventory"}],
+                         "reason": "Inspect process"}
+            else:
+                final = json.loads(payload["messages"][1]["content"])
+                events = final["raw_events"] + final["boundary_events"]
+                gas = next(event for event in events if "Gas flow : 0.2" in event["message"])
+                value = {"primary_event_id": gas["id"], "findings": [{
+                    "event_id": gas["id"], "evidence_event_ids": [gas["id"]],
+                    "observation_status": "directly_observed", "incident_relation": "plausible",
+                    "recovery_status": "not_observed", "description": "Measured flow differs"}],
+                    "physical_cause_confirmed": False, "limitations": [],
+                    "roles": {"first_observed_signal_id": gas["id"],
+                              "abort_observation_event_ids": [],
+                              "last_observed_event_id": None,
+                              "parallel_context_event_ids": [],
+                              "cause_status": "plausible"}}
+            return Response(value)
+
+        with patch("ai.toby.incident_analyzer.urllib.request.urlopen", side_effect=model_request):
+            result = analyze_stored_incident(Database(), "job", "inc", base_url="http://localhost/v1",
+                                             model="test-model", rounds=1,
+                                             count_tokens=lambda model, messages: 20)
+        self.assertEqual(result["status"], "VALID_CITATIONS")
+        self.assertEqual(result["backend_refs"]["primary_event_id"], "Module1/PHY_GAS01_10.log:4")
+        self.assertEqual(len(prompts), 2)
+        self.assertEqual(len(result["private_prompt_audit"]), 2)
+        self.assertIn("Gas flow : 0.2", result["private_prompt_audit"][1]["user"])
 
 
 if __name__ == "__main__":

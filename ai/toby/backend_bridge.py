@@ -90,11 +90,14 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                                                   base_url=base_url, model=model,
                                                   dry_run=dry_run, rounds=rounds)
         result["private_prompt_audit"] = prompt_audit
+        visible_raw_ids = _raw_ids_in_model_requests(prompt_audit)
         sources = []
         for source in result.get("sources", []):
             internal_id = source["event_id"]
             if internal_id not in snapshot.event_ids:
                 raise ValueError("Toby cited an unknown source event")
+            if prompt_audit and internal_id not in visible_raw_ids:
+                raise ValueError("Toby cited an event absent from every model request")
             stored = snapshot.db.execute(
                 "SELECT source_file,source_line,ts,module FROM events WHERE id=?",
                 (internal_id,)).fetchone()
@@ -141,6 +144,41 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
         return result
     finally:
         snapshot.close()
+
+
+def _raw_ids_in_model_requests(audit: list[dict]) -> set[int]:
+    """Independently inventory raw rows actually sent to the model.
+
+    Search messages begin with a JSON object followed by round markers. The
+    final and parallel-review messages are JSON objects throughout. Numeric
+    IDs in summaries or execution metadata do not count as visible raw rows.
+    """
+    visible = set()
+
+    def visit(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key in ("raw_events", "protected_raw_events", "boundary_events") and isinstance(item, list):
+                    visible.update(row["id"] for row in item if isinstance(row, dict)
+                                   and type(row.get("id")) is int)
+                elif key == "anchor" and isinstance(item, dict) and type(item.get("id")) is int:
+                    visible.add(item["id"])
+                visit(item)
+        elif isinstance(value, list):
+            for item in value:
+                visit(item)
+
+    decoder = json.JSONDecoder()
+    for entry in audit:
+        user = entry.get("user", "").lstrip()
+        if not user.startswith("{"):
+            continue
+        try:
+            document, _ = decoder.raw_decode(user)
+        except json.JSONDecodeError:
+            continue
+        visit(document)
+    return visible
 
 
 def build_normal_reference(unit, baseline_id: str | None, *, max_events: int = MAX_SNAPSHOT_EVENTS) -> dict:
