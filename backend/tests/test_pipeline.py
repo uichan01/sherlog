@@ -1,11 +1,12 @@
 """BE 2 진입 함수(-180): 저장 행 → 경량 이벤트 경로가 ParsedEvent 경로와 같은 결과를 낸다."""
 
+import gc
 from itertools import chain
 
 from analysis.hierarchy import Segment, build_hierarchy
 from analysis.incidents import build_incidents
 from analysis.ordering import segments, stream_file
-from analysis.pipeline import FIELDS, analyze, read_segments
+from analysis.pipeline import FIELDS, analyze, gc_paused, read_segments
 from parsing.engine import parse_file
 from storage import encode_json
 from test_generator_labels import PROFILE, generate, run_files
@@ -73,3 +74,20 @@ def test_complete_is_decided_per_segment(tmp_path):
     last = max(files, key=lambda f: (f.date, f.hour or 0))
     segs = read_segments(files, lambda file_id: [], complete=lambda group: last not in group)
     assert [s.complete for s in segs] == [last not in g for g in segments(files)]
+
+
+def test_gc_paused_restores_the_callers_setting():
+    """겹쳐 불러도 마지막이 나갈 때만 되돌리고, 원래 꺼져 있었으면 켜지 않는다(-188)."""
+    assert gc.isenabled()
+    with gc_paused():
+        with gc_paused():
+            assert not gc.isenabled()
+        assert not gc.isenabled()
+    assert gc.isenabled()
+    gc.disable()
+    try:
+        with gc_paused():
+            pass
+        assert not gc.isenabled()
+    finally:
+        gc.enable()
