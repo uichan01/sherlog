@@ -125,7 +125,7 @@ export function LogSelectionScreen({ adapter, onNext, onCancel, onSettingsSaved 
         </section>
       </div>
     </Card>
-    <AnalysisFooter className="selection-footer">{onCancel && <Button variant="ghost" onClick={onCancel}>취소</Button>}<p id="next-reason" className="caption" role="status">{blocked || (real?'실제 로그 선택을 확인할 수 있어요. 다음 단계에서 실제 프로파일을 조회·검증해요.':'다음 단계에서 이 로그를 읽는 방법(파싱 프로파일)을 확인해요.')}</p><Button size="lg" disabled={Boolean(blocked)} aria-describedby="next-reason" onClick={next}>{'다음 · 읽는 방법'}</Button></AnalysisFooter>
+    <AnalysisFooter className="selection-footer wizard-navigation-footer">{onCancel && <Button variant="ghost" onClick={onCancel}>취소</Button>}{blocked && <p id="next-reason" className="caption" role="status">{blocked}</p>}<Button size="lg" aria-label="다음 · 읽는 방법" disabled={Boolean(blocked)} aria-describedby={blocked ? 'next-reason' : undefined} onClick={next}>다음</Button></AnalysisFooter>
     {!onNext && handoff && <Card role="region" className="selection-panel selection-handoff" aria-label="다음 단계 전달값"><p role="status"><strong>{real?'실제 파일 메타데이터 선택을 준비했어요':'다음 단계로 보낼 선택을 준비했어요 · 목업'}</strong></p><p className="caption">{real?'② 프로파일 조회·검증은 실제 연동 전이에요. 실제 파일을 목업 파싱 성공으로 처리하지 않아요.':'② 화면은 아직 연결되지 않았어요. 이 화면의 선택 상태는 유지돼요.'}</p>
       <p>{formatDate(handoff.date)} · {module?.name} · {real?'발견한 파일':'로그 파일'} {handoff.summary.file_count}개</p><p className="mono-2">{handoff.resolvedPath}</p><Button variant="secondary" size="sm" onClick={() => setHandoff(null)}>선택 계속하기</Button>
     </Card>}

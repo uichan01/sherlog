@@ -48,6 +48,8 @@ async function flow(page, label, register) {
   await expect(wizard.getByRole('region', { name: '찾은 로그', exact: true })).toContainText('로그 파일 8개')
   await page.getByRole('radio', { name: 'Module1', exact: true }).check()
   await expect(wizard.getByRole('region', { name: '찾은 로그', exact: true })).toContainText('로그 파일 15개')
+  await expect(page.getByRole('button', { name: '다음 · 읽는 방법', exact: true })).toHaveText('다음')
+  await expect(wizard.locator('#next-reason')).toHaveCount(0)
 
   await page.getByRole('button', { name: '다음 · 읽는 방법', exact: true }).click()
   await expect(wizard.locator('.wizard-steps [aria-current="step"]')).toContainText('읽는 방법')
@@ -55,6 +57,9 @@ async function flow(page, label, register) {
   await expect(wizard.getByText('목업 모듈 대응표:', { exact: false })).toHaveCount(0)
   await expect(wizard.locator('.profile-selection-row strong')).toHaveCSS('font-size', '18px')
   await expect(wizard.locator('.reading-panel-heading h2')).toHaveCSS('font-size', '20px')
+  await expect(page.getByRole('button', { name: '이전 · 로그 선택', exact: true })).toHaveText('이전')
+  await expect(page.getByRole('button', { name: '다음 · 비교 기준', exact: true })).toHaveText('다음')
+  await expect(wizard.locator('#profile-next-reason')).toHaveCount(0)
   const resultRows = wizard.locator('.profile-results tbody tr')
   await expect(resultRows).toHaveCount(3)
   for (let index = 0; index < 3; index += 1) {
@@ -70,6 +75,9 @@ async function flow(page, label, register) {
   await page.screenshot({ path: join(output, `${label}-reading-method.png`) })
   await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click()
   await expect(wizard.locator('.wizard-steps [aria-current="step"]')).toContainText('비교 기준')
+  await expect(page.getByRole('button', { name: '이전 · 읽는 방법', exact: true })).toHaveText('이전')
+  await expect(page.getByRole('button', { name: '다음 · 확인', exact: true })).toHaveText('다음')
+  await expect(wizard.locator('#baseline-next-reason')).toHaveCount(0)
   await page.getByRole('button', { name: '분석 창 닫기', exact: true }).click()
   const confirm = page.getByRole('dialog', { name: '분석 작성을 닫을까요?', exact: true })
   await expect(confirm).toBeVisible()
@@ -110,6 +118,9 @@ async function flow(page, label, register) {
   await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click()
   await page.getByRole('button', { name: '정상 기준 없이 진행', exact: true }).click()
   await expect(wizard.locator('.wizard-steps [aria-current="step"]')).toContainText('확인 · 분석 시작')
+  await expect(page.getByRole('button', { name: '이전 · 비교 기준', exact: true })).toHaveText('이전')
+  await expect(page.getByRole('button', { name: '분석 시작 · 목업', exact: true })).toHaveText('분석 시작')
+  await expect(wizard.locator('#confirmation-start-reason')).toHaveCount(0)
   for (const size of [{ width: 1440, height: 1000 }, { width: 1000, height: 700 }]) {
     await page.setViewportSize(size)
     const footer = await page.locator('.wizard-actions').boundingBox(), panel = await wizard.boundingBox()

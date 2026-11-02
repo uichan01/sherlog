@@ -73,7 +73,7 @@ export function ParsingProfileScreen({ logs, adapter, onBack, onNext, onReview, 
       {notice && <p role="status" className="caption">{notice}</p>}{pickerError && <p role="alert">{pickerError}</p>}
       </div>
     </Card>
-    <AnalysisFooter className="selection-footer profile-footer"><span className="profile-footer-rule" aria-hidden="true"><span /></span><Button variant="secondary" size="lg" onClick={onBack}>이전 · 로그 선택</Button><p id="profile-next-reason" className="caption" role="status">{blocked || `${moduleName} · ${profile?.name} v${profile?.version} 목업 읽기 확인을 마쳤어요.`}</p><Button size="lg" disabled={Boolean(blocked)} aria-describedby="profile-next-reason" onClick={next}>다음 · 비교 기준</Button></AnalysisFooter>
+    <AnalysisFooter className="selection-footer profile-footer wizard-navigation-footer"><span className="profile-footer-rule" aria-hidden="true"><span /></span><Button variant="secondary" size="lg" aria-label="이전 · 로그 선택" onClick={onBack}>이전</Button>{blocked && <p id="profile-next-reason" className="caption" role="status">{blocked}</p>}<Button size="lg" aria-label="다음 · 비교 기준" disabled={Boolean(blocked)} aria-describedby={blocked ? 'profile-next-reason' : undefined} onClick={next}>다음</Button></AnalysisFooter>
     {!onNext && handoff && <Card role="region" className="selection-panel" aria-label="비교 기준 전달 확인"><p role="status">③으로 보낼 선택을 준비했어요 · 목업</p><p>{formatDate(handoff.logs.date)} · {moduleName} · {handoff.profile.name} v{handoff.profile.version} · {handoff.alarm.include ? 'Alarm 포함' : 'Alarm 제외'}</p><p className="caption">③ 비교 기준 전달값이에요.</p><Button variant="secondary" onClick={() => setHandoff(null)}>읽는 방법 계속 확인</Button></Card>}
   </main>
 }
