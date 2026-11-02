@@ -60,4 +60,4 @@ python scripts/check_api_contract.py --render
 node frontend/scripts/generate-api.cjs
 ```
 
-계약 검사는 OpenAPI·내부 참조·예시·7개 DATA 모델/중첩 타입·SQLite enum·실제 라우트의 일치와 Markdown 링크·생성 문서 드리프트를 확인한다. 서버 lifespan·HTTP·사용자 DB·설비 로그를 시작하지 않는다. 실제 HTTP/자식 프로세스는 backend 테스트, 설치파일/목표 PC·AI 실호출은 별도 검증이다. 기능별 당시 테스트 수를 새 전체 실행의 수치로 합산하지 않는다.
+계약 검사는 OpenAPI·내부 참조·예시·8개 DATA 모델/중첩 타입·SQLite enum·실제 라우트의 일치와 Markdown 링크·생성 문서 드리프트를 확인한다. 서버 lifespan·HTTP·사용자 DB·설비 로그를 시작하지 않는다. 실제 HTTP/자식 프로세스는 backend 테스트, 설치파일/목표 PC·AI 실호출은 별도 검증이다. 기능별 당시 테스트 수를 새 전체 실행의 수치로 합산하지 않는다.
