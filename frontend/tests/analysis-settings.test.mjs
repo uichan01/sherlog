@@ -38,6 +38,12 @@ test('fixture settings valid and Windows/UNC date template inference preserves a
  for(const path of ['C:\\no-date','C:\\20260230\\PM1','C:\\20261014\\20261015'])assert.throws(()=>inferTemplate(path))
  for(const path of ['relative\\{날짜}','http://host/{날짜}','C:\\x\\..\\{날짜}','\\\\?\\C:\\{날짜}','C:\\x\\{date}','C:\\{날짜}\\{날짜}','\\\\user@host\\share\\{날짜}'])assert.ok(pathProblem(path))
 })
+test('server paths only in the live web preview build',()=>{
+ assert.ok(pathProblem('/data/logs/Module1/{날짜}'))
+ assert.equal(pathProblem('/data/logs/Module1/{날짜}',false,true),'')
+ assert.equal(pathProblem('C:\\EQ\\{날짜}',false,true),'')
+ for(const path of ['/data/../{날짜}','/data/x','data/{날짜}'])assert.ok(pathProblem(path,false,true))
+})
 test('names/default references and numeric ranges block invalid draft',()=>{
  for(const edit of [v=>v.modules[0].name='alarm',v=>v.modules[0].name=' Module1',v=>v.modules[1].name='module1',v=>v.defaultModule='missing',v=>v.missingEndMinutes=0,v=>v.deviationPercent=101,v=>v.maxEvidenceLines=1.5,v=>v.retentionCount=0,v=>v.missingEndMinutes=NaN]){const value=initialSettings();edit(value);assert.ok(settingsProblems(value).length)}
 })

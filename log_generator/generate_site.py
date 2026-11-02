@@ -1,14 +1,18 @@
 """여러 PM·여러 날짜의 합성 사이트를 만든다(S15P31B107-170). 모듈 → 날짜 → 하루 전체 분석 흐름을 시험하는 데이터다.
 
-<output>/ModuleN/YYYYMMDD/{sequence|SubmoduleK|FUNC_FNC_PROC|FUNC_FNC_POST}_HH.log   PM마다 모듈 로그 루트
-<output>/ModuleN_alarm/YYYYMMDD.log                                                PM마다 SCAMS 알람 루트(줄의 PM 이름은 PMN)
-<output>/truth/labels.jsonl · metadata.json                                        줄별 정답과 생성 조건
+<output>/YYYYMMDD/PMN/{sequence|SubmoduleK|FUNC_FNC_PROC|FUNC_FNC_POST}_HH.log     모듈 로그(Base\날짜\모듈 폴더, 1차 멘토링 구조).
+                                                                                폴더 이름은 PMN, 로그 줄 머리 이름은 ModuleN으로 일부러 다르다
+<output>/ModuleN_alarm/YYYYMMDD.log                                                SCAMS 알람(기본: PM마다, 줄의 PM 이름은 PMN)
+<output>/alarm/YYYYMMDD.log                                                        alarm_layout="equipment"면 설비 하나에 하나
+<output>/truth/labels.jsonl · metadata.json · incidents.json(시나리오를 넣었을 때)   줄별 정답·생성 조건·사건 정답
 
 줄 모양과 줄별 정답은 generate_dataset.RunBuilder를 그대로 쓴다. 여기서는 PM마다 날짜를 이어 가는 시간축을 짜고,
 Step에 레시피별 길이(PROC 1~5분, POST 30초~2분)를 준다. 모든 파일은 CRLF·UTF-8이고, 기록이 없는 시간에는 파일이 없다.
-지금은 정상 공정만 넣는다. 웨이퍼 배정(-171), 시나리오(-172), 노이즈(-173)는 뒤 작업이다.
+시나리오는 기존 S0~S5·RS0~RS2의 대상 공정을 PM 하나에 하나씩 넣는다(-207). 웨이퍼 배정(-171), 4차 멘토링 시나리오(-172),
+노이즈(-173)는 뒤 작업이다.
 
 python log_generator/generate_site.py --output datasets/site-small
+python log_generator/generate_site.py --demo --output datasets/demo   # 멘토 시연용(-207): 설비 1 · PM 3 · 1일 · 오류 3건 + README
 """
 from __future__ import annotations
 
@@ -20,7 +24,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from generate_dataset import (LEVELS, POST_RECIPES, PROJECT_ROOT, RECIPE_STEPS, SCAMS_BACKGROUND, SCAMS_EVENTS,
-                              RunBuilder, legacy)
+                              SCENARIO_ALARM, SCENARIOS, RunBuilder, legacy)
 
 GENERATOR = "log_generator/generate_site.py"
 RULES_VERSION = 1
@@ -32,12 +36,23 @@ GAP_MINUTES = (15, 45)        # 공정(PROC+POST) 사이 웨이퍼 교체·대�
 LAST_START = timedelta(hours=1, minutes=30)  # 사이트 끝 전 이만큼 남았을 때까지만 공정을 시작한다(가장 긴 공정 약 70분)
 BACKGROUND_PER_HOUR = 10      # 공정과 무관한 Submodule 함수 실행
 ASSUMPTIONS = [
-    "PM마다 알람 루트가 따로 있다(10-30 금준영). 알람 줄의 PM 이름(PMN)은 모듈 폴더 이름(ModuleN)과 달라 pm_aliases로 잇는다",
+    "알람 위치는 확정 전이다(5차 멘토링 질문). 기본은 PM마다 알람 루트, alarm_layout=\"equipment\"면 설비 하나에 알람 파일 하나다. "
+    "알람 줄의 PM 이름(PMN)은 모듈 폴더 이름(ModuleN)과 달라 별칭으로 잇는다",
     "Step 길이는 레시피·Step마다 고정: PROC 60~300초, POST 30~120초(10-21 멘토: Step 5분 이하, 레시피 60분 이하)",
     f"공정 사이 대기 {GAP_MINUTES[0]}~{GAP_MINUTES[1]}분, 공정과 무관한 함수 실행 PM마다 시간당 {BACKGROUND_PER_HOUR}회",
     "같은 Submodule의 같은 함수는 겹쳐 돌지 않는다(겹침은 노이즈로 따로 넣는다, -173)",
     "레시피는 공정마다 무작위, PROC 줄의 웨이퍼 값은 LOT.A01·슬롯 0 고정(웨이퍼 배정은 -171)",
 ]
+# 멘토 시연(-207): PM마다 오류 시나리오 하나, 첫날 그 시각 이후 첫 공정에 넣는다
+DEMO_SCENARIOS = {1: ("S1", "10:00"), 2: ("RS0", "13:00"), 3: ("RS1", "15:00")}
+DEMO_TEXT = {
+    "S1": ("직접 오류로 공정 중단", "Step 2 마지막 함수의 직접 ERROR → 함수 ABORTED → 공정 ERROR·End ABORTED로 전파된다. "
+           "Step 1의 Timeout ERROR는 Retry로 복구돼 사건이 아니다"),
+    "RS0": ("호출 연쇄 중단", "가장 아래 PHY_GAS01 로그에 직접 ERROR(유량이 설정값보다 낮음)가 있고, AGN_GSP → FUNC_FNC_PROC 순서로 "
+            "ABORTED가 전파된다. 원인 위치는 PHY 로그다"),
+    "RS1": ("인터록 알람만 있고 원인 로그 없음", "Step 4에서 VALUE_INTERLOCK 알람 뒤 함수와 공정이 ABORTED된다. 직접 원인 ERROR·센서 값 "
+            "로그는 없다. 원인을 확정하지 않고 알람을 근거로 확인 사항만 낸다"),
+}
 
 
 def step_seconds(recipe: str, step_no: int) -> int:
@@ -47,23 +62,31 @@ def step_seconds(recipe: str, step_no: int) -> int:
 
 
 class PmBuilder(RunBuilder):
-    """PM 한 대의 사이트 기간 전체. 시나리오 없이 정상 공정과 공정 밖 함수만 만든다."""
+    """PM 한 대의 사이트 기간 전체. 정상 공정·공정 밖 함수와, 주면 시나리오 공정 하나."""
 
-    def __init__(self, pm: str, seed: int, variation: float):
-        super().__init__(None, 0, seed, variation, 0.0, pm=pm)
+    def __init__(self, pm: str, seed: int, variation: float, scenario: str | None = None):
+        super().__init__(scenario, 1, seed, variation, 0.0, pm=pm)
 
     def step_hold(self, recipe: str, step_no: int) -> timedelta:
         return timedelta(seconds=step_seconds(recipe, step_no))
 
-    def build_site(self, days: int):
+    def build_site(self, days: int, inject_at: datetime | None = None):
         end = START + timedelta(days=days)
         t = START + timedelta(minutes=self.rng.randint(0, 30), milliseconds=self.rng.randrange(1000))
+        injected = self.scenario is None
         while t + LAST_START < end:
-            self.recipe = self.rng.choice(legacy.RECIPE_NAMES)
+            primary = not injected and t >= inject_at
+            if primary:  # 시나리오 공정의 레시피는 generate_dataset과 같게 고른다
+                self.recipe = "TEST_RCP_03" if self.scenario in ("RS0", "RS1") else self.rng.choice(legacy.RECIPE_NAMES)
+                self.target_recipe, injected = self.recipe, True
+            else:
+                self.recipe = self.rng.choice(legacy.RECIPE_NAMES)
             self.steps = RECIPE_STEPS[self.recipe]
             self.post_recipe = POST_RECIPES[legacy.RECIPE_NAMES.index(self.recipe) % len(POST_RECIPES)]
-            t = self.build_process(t, primary=False)
+            t = self.build_process(t, primary=primary)
             t += timedelta(minutes=self.rng.randint(*GAP_MINUTES), milliseconds=self.rng.randrange(1000))
+        if not injected:
+            raise ValueError(f"{self.pm}: {inject_at} 뒤에 시나리오 공정을 넣을 자리가 없다")
         busy = self.function_spans()
         for hour in range(days * 24):
             placed = 0
@@ -92,26 +115,62 @@ class PmBuilder(RunBuilder):
                 spans.setdefault(key, []).append((open_runs.pop(key), e.dt))
         return spans
 
-    def alarm_rows(self, days: int, alarm_pm: str) -> list[tuple[datetime, str]]:
-        """공정과 무관한 SCAMS 알람(날마다 4~6건). 모듈 로그와 따로 뽑아 모듈 로그가 바뀌지 않게 한다."""
+    def alarm_rows(self, days: int, alarm_pm: str) -> list[tuple[datetime, str, str | None]]:
+        """SCAMS 알람 (시각, 본문, 모듈 로그 이벤트 ID). 모듈 로그의 ALARM OCCURRED마다 ACT → RCV → CLR,
+        그 밖에 날마다 공정과 무관한 4~6건. 모듈 로그와 따로 뽑아 모듈 로그가 바뀌지 않게 한다."""
         rng = random.Random(f"{self.seed}:{self.pm}:scams")
         rows = []
+        for e in self.events:
+            match = SCENARIO_ALARM.search(e.message)
+            if match:
+                alarm_id = f"{int(match.group(1)):07d}"
+                response = e.dt + timedelta(seconds=rng.randint(2, 30), milliseconds=rng.randint(0, 999))
+                rows += [(e.dt, f"[ACT][{alarm_id}][{alarm_pm}][{match.group(2)}][Severity:2]", e.id),
+                         (response, f"[RCV][{alarm_id}][{alarm_pm}][Severity:2][By:admin, RID:{rng.randint(1, 99):04d}->Clear]", None),
+                         (response + timedelta(milliseconds=30), f"[CLR][{alarm_id}][{alarm_pm}][Severity:2]", None)]
         for day in range(days):
             for _ in range(rng.randint(4, 6)):
                 alarm_id, message, severity = rng.choice(SCAMS_BACKGROUND)
                 dt = START + timedelta(days=day, milliseconds=rng.randrange(86_399_000))
                 level = f"[Severity:{severity}]"
-                rows += [(dt, f"[ACT][{alarm_id}][{alarm_pm}][{message}]{level}"),
-                         (dt + timedelta(milliseconds=1), f"[CLR][{alarm_id}][{alarm_pm}]{level}")]
+                rows += [(dt, f"[ACT][{alarm_id}][{alarm_pm}][{message}]{level}", None),
+                         (dt + timedelta(milliseconds=1), f"[CLR][{alarm_id}][{alarm_pm}]{level}", None)]
                 if rng.random() < 0.5:
                     rows.append((dt + timedelta(milliseconds=rng.randint(300, 500)),
-                                 f"[RCV][{alarm_id}][{alarm_pm}]{level}[By:, RID:0002->Clear]"))
+                                 f"[RCV][{alarm_id}][{alarm_pm}]{level}[By:, RID:0002->Clear]", None))
         return sorted(rows, key=lambda row: row[0])
+
+    def incident(self, places: dict[str, list[str]], alarm_places: dict[str, list[str]], alarm_pm: str) -> dict:
+        """넣은 시나리오의 정답. 근거는 출력 폴더 기준 `상대경로:행`(모듈 로그 `날짜/모듈/파일`, 알람 `알람 루트/날짜.log`)이다.
+        원인은 가설로만 둔다."""
+        by_id = {e.id: e for e in self.events}
+
+        def ref(eid):
+            e = by_id[eid]
+            return {"ts": e.dt.isoformat(timespec="milliseconds"), "message": e.message,
+                    "evidence": places[eid] + alarm_places.get(eid, [])}
+
+        return {
+            "pm": self.pm, "alarm_pm": alarm_pm, "scenario": self.scenario, "scenario_type": SCENARIOS[self.scenario][0],
+            "recipe": self.target_recipe,
+            "expected_process_status": self.status, "process_start": ref(self.target_process_start_event_id),
+            "core_errors": [ref(x) for x in self.core_error_ids],
+            "first_anomaly": ref(self.first_anomaly_event_id) if self.first_anomaly_event_id else None,
+            "propagation": [ref(x) for x in self.propagation_ids],
+            "recovered_errors": [ref(x) for x in self.recovered_error_ids],
+            "related_alarms": [ref(x) for x in self.related_alarm_ids],
+            "investigation_target": self.target, "anomaly_type": (self.anomaly_details or {}).get("type"),
+            "cause_is_hypothesis": True, "hardware_root_cause_verified": False,
+        }
 
 
 def write_lines(path: Path, lines: list[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\r\n")
+
+
+def write_json(path: Path, data: object) -> None:
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def prepare(output: Path) -> None:
@@ -124,62 +183,141 @@ def prepare(output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
 
 
-def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, variation: float = 0.15) -> dict:
-    if pms < 1 or days < 1 or not 0 <= variation <= 1:
-        raise ValueError("pms·days는 1 이상, variation은 0~1")
+def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, variation: float = 0.15,
+                  alarm_layout: str = "pm", scenarios: dict[int, tuple[str, str]] | None = None) -> dict:
+    """scenarios: {PM 번호: (시나리오, "HH:MM")} — 첫날 그 시각 이후 첫 공정을 그 시나리오의 대상 공정으로 만든다."""
+    scenarios = scenarios or {}
+    if pms < 1 or days < 1 or not 0 <= variation <= 1 or alarm_layout not in ("pm", "equipment"):
+        raise ValueError("pms·days는 1 이상, variation은 0~1, alarm_layout은 pm 또는 equipment")
+    if any(n not in range(1, pms + 1) or scenario not in SCENARIOS for n, (scenario, _) in scenarios.items()):
+        raise ValueError(f"시나리오는 PM 1~{pms}에 {sorted(SCENARIOS)} 중 하나")
+    builders = []
+    for n in range(1, pms + 1):  # 다 만든 뒤에 쓴다: 중간에 실패하면 반쯤 쓴 폴더가 남지 않게
+        pm, alarm_pm = f"Module{n}", f"PM{n}"
+        scenario, at = scenarios.get(n, (None, None))
+        inject_at = datetime.combine(START.date(), datetime.strptime(at, "%H:%M").time()) if at else None
+        builders.append((PmBuilder(pm, random.Random(f"{seed}:{pm}").getrandbits(64), variation, scenario)
+                         .build_site(days, inject_at), alarm_pm))
     prepare(output)
-    labels, summary = [], []
-    for n in range(1, pms + 1):
-        pm, alarm_pm, alarm_root = f"Module{n}", f"PM{n}", f"Module{n}_alarm"
-        builder = PmBuilder(pm, random.Random(f"{seed}:{pm}").getrandbits(64), variation).build_site(days)
+    labels, summary, alarm_rows = [], [], []
+    places: dict[str, dict[str, list[str]]] = {}
+    for n, (builder, alarm_pm) in enumerate(builders, 1):
+        pm, scenario = builder.pm, builder.scenario
+        folder = alarm_pm  # 모듈 폴더 이름(PMn)은 로그 줄 머리 이름(Modulen)과 다를 수 있다고 보고 일부러 다르게 둔다
         by_id = {e.id: e for e in builder.events}
+        places[pm] = {}
         for name, lines in sorted(builder.log_lines().items()):
-            write_lines(output / pm / name, [line for _, line in lines])
-            log_type = "sequence" if "/sequence_" in name else "submodule"
-            labels += [builder.label(by_id[eid], name, no, log_type) for no, (eid, _) in enumerate(lines, 1)]
-        alarm_files: dict[str, list[tuple[datetime, str]]] = {}
-        for dt, body in builder.alarm_rows(days, alarm_pm):
-            alarm_files.setdefault(f"{dt:%Y%m%d}.log", []).append((dt, body))
-        for name, rows in sorted(alarm_files.items()):
-            write_lines(output / alarm_root / name, [f"{legacy.fmt_ts(dt)}[SCAMS] {body}" for dt, body in rows])
-            for no, (dt, body) in enumerate(rows, 1):
-                kind = SCAMS_EVENTS[body[1:4]]
-                labels.append({
-                    "source_root": alarm_root, "source_file": name, "line_no": no, "generator_event_id": None,
-                    "log_type": "alarm", "ts": dt.isoformat(timespec="milliseconds"), "pm": pm, "event_type": kind,
-                    "level": LEVELS.get(kind, "INFO"), "process_type": None, "submodule": None, "function": None,
-                    "args": [], "status": None, "params": [],
-                })
+            day, file_name = name.split("/")
+            rel = f"{day}/{folder}/{file_name}"  # Base\YYYYMMDD\모듈 폴더\ (1차 멘토링 기록의 구조). source_file은 Base 기준
+            write_lines(output / rel, [line for _, line in lines])
+            log_type = "sequence" if file_name.startswith("sequence_") else "submodule"
+            labels += [builder.label(by_id[eid], rel, no, log_type) for no, (eid, _) in enumerate(lines, 1)]
+            for no, (eid, _) in enumerate(lines, 1):
+                places[pm].setdefault(eid, []).append(f"{rel}:{no}")
+        equipment, alarm_root = ("EQ1", "alarm") if alarm_layout == "equipment" else (f"EQ{n}", f"Module{n}_alarm")
+        alarm_rows += [(alarm_root, dt, body, eid, pm) for dt, body, eid in builder.alarm_rows(days, alarm_pm)]
         runs = [e for e in builder.events if e.label["event_type"] == "process_run"]
-        summary.append({"pm": pm, "log_root": pm, "alarm_root": alarm_root, "alarm_pm": alarm_pm,
+        summary.append({"pm": pm, "folder": folder, "equipment_id": equipment, "path_template": "{날짜}/" + folder,
+                        "alarm_root": alarm_root, "alarm_pm": alarm_pm,
                         "proc_runs": sum(e.submodule == legacy.PROC_SUBMODULE for e in runs),
-                        "post_runs": sum(e.submodule != legacy.PROC_SUBMODULE for e in runs)})
+                        "post_runs": sum(e.submodule != legacy.PROC_SUBMODULE for e in runs), "scenario": scenario})
+    alarm_files: dict[tuple[str, str], list[tuple[datetime, str, str | None, str]]] = {}
+    for root, dt, body, eid, pm in alarm_rows:
+        alarm_files.setdefault((root, f"{dt:%Y%m%d}.log"), []).append((dt, body, eid, pm))
+    alarm_places: dict[str, dict[str, list[str]]] = {item["pm"]: {} for item in summary}
+    for (root, name), rows in sorted(alarm_files.items()):
+        rows.sort(key=lambda row: row[0])  # 설비 하나에 모으면 PM들의 줄이 시각순으로 섞인다
+        write_lines(output / root / name, [f"{legacy.fmt_ts(dt)}[SCAMS] {body}" for dt, body, _, _ in rows])
+        for no, (dt, body, eid, pm) in enumerate(rows, 1):
+            kind = SCAMS_EVENTS[body[1:4]]
+            labels.append({
+                "source_root": root, "source_file": name, "line_no": no, "generator_event_id": eid,
+                "log_type": "alarm", "ts": dt.isoformat(timespec="milliseconds"), "pm": pm, "event_type": kind,
+                "level": LEVELS.get(kind, "INFO"), "process_type": None, "submodule": None, "function": None,
+                "args": [], "status": None, "params": [],
+            })
+            if eid:
+                alarm_places[pm].setdefault(eid, []).append(f"{root}/{name}:{no}")
     metadata = {
         "generator": GENERATOR, "rules_version": RULES_VERSION, "seed": seed, "normal_variation": variation,
-        "start_date": f"{START:%Y-%m-%d}", "days": days, "pms": summary,
+        "start_date": f"{START:%Y-%m-%d}", "days": days, "alarm_layout": alarm_layout, "pms": summary,
+        "alarm_roots": {item["equipment_id"]: item["alarm_root"] for item in summary},
         "pm_aliases": {item["alarm_pm"]: item["pm"] for item in summary},
         "assumptions": ASSUMPTIONS, "synthetic_assumption": True, "hardware_root_cause_verified": False,
     }
     (output / "truth").mkdir()
     (output / "truth" / "labels.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in labels),
                                                    encoding="utf-8")
-    (output / "truth" / "metadata.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
-                                                    encoding="utf-8")
+    if scenarios:
+        write_json(output / "truth" / "incidents.json",
+                   [b.incident(places[b.pm], alarm_places[b.pm], alarm_pm) for b, alarm_pm in builders if b.scenario])
+    write_json(output / "truth" / "metadata.json", metadata)
     return metadata
+
+
+def write_demo_readme(output: Path, meta: dict) -> None:
+    """멘토 시연용 설정 안내와 정답 메모. 근거 위치는 incidents.json에서 그대로 옮긴다."""
+    incidents = json.loads((output / "truth" / "incidents.json").read_text(encoding="utf-8"))
+    day = meta["start_date"]
+    lines = [
+        "# SHERLOG 시연용 예시 로그", "",
+        "합성 데이터다. 실제 설비 로그가 아니며, 원인은 모두 가설이다(로그에 없는 HW 원인은 확정하지 않는다).",
+        f"생성: `python log_generator/generate_site.py --demo` (시드 {meta['seed']}). 같은 명령이면 같은 파일이 나온다.", "",
+        "## 분석 설정", "",
+        "이 폴더를 `D:\\SHERLOG_DEMO`에 풀었다고 할 때의 값이다. 다른 곳에 풀었으면 앞부분만 바꾼다.", "",
+        "모듈 폴더 이름(`PM1`)과 로그 줄에 적힌 PM 이름(`Module1`)은 일부러 다르게 만들었다. 실제 설비도 다를 수 있다.", "",
+        "| 설비 ID | 모듈 폴더 | 로그에 적힌 PM 이름 | 로그 경로 | 별칭(알람에 적힌 이름) |", "|---|---|---|---|---|",
+    ]
+    lines += [f"| {item['equipment_id']} | {item['folder']} | {item['pm']} | "
+              f"`D:\\SHERLOG_DEMO\\{item['path_template'].replace('/', chr(92))}` | {item['alarm_pm']} |" for item in meta["pms"]]
+    folders = {item["pm"]: item["folder"] for item in meta["pms"]}
+    lines += ["", f"- 알람 파일(설비 {', '.join(meta['alarm_roots'])}): "
+              + ", ".join(f"`D:\\SHERLOG_DEMO\\{root}\\{{날짜}}.log`" for root in meta["alarm_roots"].values()),
+              "- 자료 종류: 합성(`SYNTHETIC`), 가림 범위: 없음(합성 데이터)",
+              f"- 분석할 날짜: {day} (PM마다 하루 전체)", "",
+              "## 나와야 하는 사건", ""]
+    for no, inc in enumerate(incidents, 1):
+        title, expect = DEMO_TEXT.get(inc["scenario"], (inc["scenario_type"], ""))
+        start = inc["process_start"]
+        lines += [f"### {no}. {folders[inc['pm']]}({inc['pm']}) · {start['ts'][11:16]} 시작 공정 · {title}", "",
+                  f"- 공정: PROC {inc['recipe']}, 결과 {inc['expected_process_status']} — `{start['evidence'][0]}`",
+                  f"- 무엇이 보여야 하나: {expect}"]
+        for label, refs in (("핵심 오류", inc["core_errors"]), ("관련 알람", inc["related_alarms"]),
+                            ("전파", inc["propagation"]), ("사건이 아닌 복구 오류", inc["recovered_errors"])):
+            lines += [f"- {label}: `{r['message']}` — " + ", ".join(f"`{e}`" for e in r["evidence"]) for r in refs]
+        if inc["investigation_target"]:
+            target = inc["investigation_target"]
+            lines.append(f"- 확인할 곳: Step {target['step_number']}의 {target['submodule']} `{target['function']}`")
+        lines.append("")
+    total = sum(item["proc_runs"] for item in meta["pms"])
+    lines += ["## 사건이 아닌 것", "",
+              f"- 나머지 PROC {total - len(incidents)}건과 그 뒤 POST는 모두 정상(SUCCESS)이다.",
+              "- PM마다 공정과 무관한 알람 4~6건(ACT·CLR, 일부 RCV)이 있다.",
+              "- 근거 위치는 이 폴더 기준 `날짜 폴더/모듈 폴더/파일:행`(알람은 `alarm/날짜.log:행`)이다. "
+              "줄별 정답은 `truth/labels.jsonl`, 사건 정답은 `truth/incidents.json`."]
+    (output / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "datasets" / "site-small")
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--pms", type=int, default=3)
     parser.add_argument("--days", type=int, default=2)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--normal-variation", type=float, default=0.15)
+    parser.add_argument("--demo", action="store_true", help="멘토 시연용: 설비 1 · PM 3 · 1일 · PM마다 오류 시나리오 1건 + README")
     args = parser.parse_args()
-    meta = generate_site(args.output, pms=args.pms, days=args.days, seed=args.seed, variation=args.normal_variation)
+    if args.demo:
+        output = args.output or PROJECT_ROOT / "datasets" / "demo"
+        meta = generate_site(output, pms=3, days=1, seed=args.seed, variation=args.normal_variation,
+                             alarm_layout="equipment", scenarios=DEMO_SCENARIOS)
+        write_demo_readme(output, meta)
+    else:
+        output = args.output or PROJECT_ROOT / "datasets" / "site-small"
+        meta = generate_site(output, pms=args.pms, days=args.days, seed=args.seed, variation=args.normal_variation)
     for item in meta["pms"]:
-        print(f"{item['pm']}: PROC {item['proc_runs']}, POST {item['post_runs']}")
-    print(f"-> {args.output}")
+        print(f"{item['pm']}: PROC {item['proc_runs']}, POST {item['post_runs']}" + (f", {item['scenario']}" if item["scenario"] else ""))
+    print(f"-> {output}")
 
 
 if __name__ == "__main__":

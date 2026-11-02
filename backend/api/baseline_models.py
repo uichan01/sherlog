@@ -1,0 +1,125 @@
+"""Normal baseline transport: callers select samples, never supply statistics."""
+from typing import Annotated, Literal
+
+from pydantic import Field, model_serializer, model_validator
+
+from api.analysis_models import Citation
+from api.catalog_models import PageInfo
+from api.job_models import NonEmpty
+from api.models import ApiModel
+
+Number = Annotated[float, Field(allow_inf_nan=False)]
+Kind = Literal['duration', 'parameter']
+ProcessType = Literal['PROC', 'POST']
+RANGE_RULES = [
+    {'if': {'properties': {'mode': {'const': 'percent'}}},
+     'then': {'required': ['percent'], 'not': {'anyOf': [{'required': ['lower']}, {'required': ['upper']}]}},
+     'else': {'not': {'required': ['percent']}}},
+    {'if': {'properties': {'mode': {'const': 'manual'}}},
+     'then': {'required': ['lower', 'upper']},
+     'else': {'not': {'anyOf': [{'required': ['lower']}, {'required': ['upper']}]}}},
+]
+
+
+class TrainingSample(ApiModel):
+    job_id: NonEmpty
+    execution_id: NonEmpty
+    included: bool
+    reason: str | None
+
+
+class RangePolicy(ApiModel):
+    model_config = {**ApiModel.model_config, 'json_schema_extra': {'allOf': RANGE_RULES}}
+    mode: Literal['min_max', 'mean_3sigma', 'percent', 'manual']
+    percent: Number = Field(default=None, gt=0, le=50)
+    lower: Number = None
+    upper: Number = None
+
+    @model_validator(mode='after')
+    def coherent(self):
+        required = {'mode'} | ({'percent'} if self.mode == 'percent' else {'lower', 'upper'} if self.mode == 'manual' else set())
+        if self.model_fields_set != required:
+            raise ValueError('Supply only the fields required by this range mode.')
+        if self.mode == 'manual' and self.lower >= self.upper:
+            raise ValueError('The lower bound must be smaller than the upper bound.')
+        return self
+
+    @model_serializer(mode='wrap')
+    def serialize(self, handler):
+        return {k: v for k, v in handler(self).items() if v is not None}
+
+
+class BaselineItemRequest(ApiModel):
+    key: str
+    occurrence: int = Field(ge=1)
+    kind: Kind
+    unit: str
+    range: RangePolicy
+
+
+class BaselineCreate(ApiModel):
+    profile_version: NonEmpty
+    module_id: str
+    recipe: NonEmpty
+    process_type: ProcessType
+    samples: list[TrainingSample] = Field(min_length=1, max_length=200)
+    items: list[BaselineItemRequest] = Field(min_length=1, max_length=200)
+
+    @model_validator(mode='after')
+    def unique(self):
+        if len({(s.job_id, s.execution_id) for s in self.samples}) != len(self.samples):
+            raise ValueError('A training execution may be selected only once.')
+        if len({(v.key, v.occurrence) for v in self.items}) != len(self.items):
+            raise ValueError('A baseline item may be selected only once.')
+        if not any(s.included for s in self.samples):
+            raise ValueError('Select at least one included sample.')
+        return self
+
+
+class BaselineItem(BaselineItemRequest):
+    sample_count: int = Field(ge=1)
+    mean: Number
+    stddev: Number = Field(ge=0)
+    min: Number
+    max: Number
+    lower: Number
+    upper: Number
+    sample_refs: list[Citation] = Field(min_length=1)
+
+
+class BaselinePreview(ApiModel):
+    profile_version: NonEmpty
+    module_id: str
+    recipe: str
+    process_type: ProcessType
+    items: list[BaselineItem]
+    samples: list[TrainingSample]
+    warnings: list[str]
+
+
+class Baseline(ApiModel):
+    baseline_id: NonEmpty
+    version: int = Field(ge=1)
+    profile_version: NonEmpty
+    module_id: str
+    recipe: str
+    process_type: ProcessType
+    items: list[BaselineItem] = Field(min_length=1)
+    samples: list[TrainingSample] = Field(min_length=1)
+    rules_version: str
+
+
+class BaselineSummary(ApiModel):
+    baseline_id: NonEmpty
+    version: int = Field(ge=1)
+    profile_version: NonEmpty
+    module_id: str
+    recipe: str
+    process_type: ProcessType
+    item_count: int = Field(ge=0)
+    included_samples: int = Field(ge=0)
+
+
+class BaselineSummaryPage(ApiModel):
+    items: list[BaselineSummary]
+    page: PageInfo

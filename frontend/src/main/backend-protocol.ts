@@ -8,6 +8,9 @@ for (const [path, methods] of Object.entries(contract.paths)) for (const [method
   if (definition['x-implementation'] === 'implemented') operations.set(definition.operationId, { path: '/api' + path, method: method.toUpperCase(), definition })
 }
 
+// 웹 미리보기(web-backend.ts)도 이 파일을 쓰므로 Node 전용 Buffer 대신 TextEncoder를 쓴다.
+const utf8Length = (text: string) => new TextEncoder().encode(text).length
+
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value) &&
     [Object.prototype, null].includes(Object.getPrototypeOf(value))
@@ -60,7 +63,7 @@ export function validate(schema: Schema, value: unknown, depth = 0): boolean {
 export function prepareOperation(operationId: string, input: unknown) {
   const operation = operations.get(operationId)
   if (!operation || !object(input)) throw new Error('INVALID_OPERATION')
-  if (Buffer.byteLength(JSON.stringify(input)) > 4 * 1024 * 1024) throw new Error('INVALID_INPUT')
+  if (utf8Length(JSON.stringify(input)) > 4 * 1024 * 1024) throw new Error('INVALID_INPUT')
   const expected: Schema = { type: 'object', additionalProperties: false, properties: {}, required: [] }
   for (const location of ['path', 'query']) {
     const parameters = (operation.definition.parameters || []).filter((p: Schema) => p.in === location)
@@ -85,7 +88,7 @@ export function prepareOperation(operationId: string, input: unknown) {
   for (const [name, value] of Object.entries((input.query || {}) as object)) query.set(name, String(value))
   if (query.size) path += '?' + query.toString()
   const body = input.body === undefined ? undefined : JSON.stringify(input.body)
-  if (body && Buffer.byteLength(body) > 4 * 1024 * 1024) throw new Error('INVALID_INPUT')
+  if (body && utf8Length(body) > 4 * 1024 * 1024) throw new Error('INVALID_INPUT')
   return { path, method: operation.method, body, ifMatch: input.if_match as string | undefined,
     responses: operation.definition.responses }
 }

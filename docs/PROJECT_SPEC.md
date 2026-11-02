@@ -1,6 +1,6 @@
 # SEMES 로그 분석 프로젝트 정보
 
-> 수정일: 2026.10.28
+> 수정일: 2026.11.02 · DB 버전/재설치 보존 지원 갱신(-197)
 > FE 새 분석 입력 흐름 갱신: 2026.10.30 — S15P31B107-144.
 > FE 첫 실행 안내 갱신: 2026.11.02 — S15P31B107-213. 헤더의 도움말 아이콘에서 시작 순서를 안내하고, 분석 엔진 실패별 조치와 수동 재연결을 제공한다. DB 상세 진단·결과 폴더 이전은 포함하지 않는다.
 > 현재 정리된 프로젝트 방향과 Pain Point–Solution 정의를 반영했습니다. 기술 스택과 사용할 LLM 모델은 검토안이며, 담당자는 현재 팀 배정을 반영했습니다. 기능과 AI 기술은 구현 계획을 기준으로 작성했습니다.
@@ -451,7 +451,7 @@ DATA `attrs`의 고정 이름은 `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_n
 - **업무 기준 결정(-22):** 사용자 D01 수락·D02~D06 판단 위임을 반영해 [요구사항 v0.4](requirements/REQUIREMENTS_SPEC.md)와 Word, [D01~D06 결정표·정답 예제](requirements/DOMAIN_DECISIONS.md)를 갱신했습니다. 원문순 구조 복원·End 미기록/관측 잘림·확인된 PROC/POST·웨이퍼 배타 집계·정상 학습 기준을 결정했습니다. [사용자 제공 P2의 연동 기준](requirements/P2_INTEGRATION_DECISIONS.md)은 선택된 사건 하나의 실제 입력 원문 인용과 관측 출처/영향/물리 원인 미확정을 구분합니다. 개별 담당자의 승인·실제 BE 2/AI 엔진 완료를 뜻하지 않으며 이 MR의 dev 병합 뒤 후속 이슈에서 구현합니다.
 - **최소 저장 설계안:** [ERD](architecture/ERD.md)와 [테이블 정의서](architecture/TABLE_DEFINITIONS.md)는 최신 요구사항 v0.2와 DATA 파서 형식을 기준으로 11개 테이블을 제안합니다. 실제 DB 마이그레이션·API 적용 전 BE 1·BE 2·DATA·AI가 연동 형식을 검토합니다.
 - **스키마 구현 기준:** 테이블명·전체 97개 컬럼·SQLite 자료형·NULL·PK/FK·저장 규칙은 [테이블 정의서](architecture/TABLE_DEFINITIONS.md)를 기준으로 봅니다. ERD 이미지·Mermaid는 전체 컬럼을 같은 순서로 표시하고, ERDCloud용 SQL은 해당 구조를 MySQL 문법으로 변환한 산출물입니다.
-- **실행용 SQLite DDL:** [backend/storage/schema.sql](../backend/storage/schema.sql)은 11개 테이블·19개 FK·2개 UNIQUE·11개 인덱스와 STRICT·CHECK·트리거를 포함한 초기 생성 SQL입니다. [SQLite 적용 안내](architecture/SQLITE_SCHEMA.md)와 [공통 저장 계층](architecture/SQLITE_RUNTIME.md)에 따라 새 파일에만 적용하고 user_version=1을 같은 트랜잭션으로 설정합니다. 기존 DB는 호환성을 검사하며 자동 업그레이드·재초기화하지 않습니다. 기능별 Repository/API 연동은 후속 작업입니다.
+- **실행용 SQLite DDL:** [backend/storage/schema.sql](../backend/storage/schema.sql)은 11개 테이블·19개 FK·2개 UNIQUE·11개 인덱스와 STRICT·CHECK·트리거를 포함한 초기 생성 SQL입니다. [SQLite 적용 안내](architecture/SQLITE_SCHEMA.md)와 [공통 저장 계층](architecture/SQLITE_RUNTIME.md)에 따라 새 파일에만 적용하고 모듈 식별 변경(-163)을 반영한 user_version=2를 같은 트랜잭션으로 설정합니다. 기존 v2 DB는 DDL·FK까지 확인해 재사용하며 v0/v1/상위 버전은 원본을 보존하고 거부합니다. [DB 버전과 재설치 보존](DB_PRESERVATION.md)에 따라 같은 스키마의 재설치에서 결과·설정·참조를 유지하고 앱 종료 후 명시적 백업·검증을 제공합니다(-197). 자동 버전 변환은 지원 경로를 별도 구현한 뒤 추가합니다. 기능별 연동 상태는 BE 작업표를 따릅니다.
 - **중복 제거 후 조회 계약:** [조회 규칙](architecture/QUERY_RULES.md)에 따라 실행 속성은 경계·직접 귀속 메타데이터·검증한 참조에서 복원하고 충돌을 구분합니다. DATA ts는 그대로 저장하되 비교 전용 키로 소수 초를 정확히 비교하며, 파일이 생성되지 않는 루트 접근 실패는 작업 error_json에 남겨 알람 0건과 구분합니다. [설계 검토](architecture/ERD_REVIEW.md)의 재현 검증은 참고 구현이며 실제 BE 저장·API 적용은 후속 작업입니다.
 
 ### 저장 대상

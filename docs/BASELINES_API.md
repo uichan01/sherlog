@@ -1,0 +1,38 @@
+# 정상 기준 API
+
+> 2026-11-02 · S15P31B107-81 · MR !153 dev 5e0a070 병합·CI/Jira 완료 · 저장 크기 후속 -248
+
+`GET /api/normal-baselines`, `POST /api/normal-baselines/preview`, `POST /api/normal-baselines`, `GET /api/normal-baselines/{baseline_id}`를 제공한다. 기존 계약 기반 생성기로 정상 기준 4개 operationId도 Electron의 고정 bridge에 연결했다(총 39개). 비교 API(-82/-83 및 후속 패치 비교)의 bridge 연결(-196), FE 화면 연결(-219), 실제 분석 실행기(-84)는 별도 작업이다. 요청/응답은 [OpenAPI](api/API_CONTRACT.json)와 [필드표](api/ENDPOINTS.md)를 따른다.
+
+## 표본과 계산
+
+- 서버에 저장된 completed/full 작업의 process 실행을 최대 200개 선택한다. module_id·profile_version·확인된 recipe·process_type이 일치해야 한다. 다른 설비의 동명 PM은 섞지 않는다.
+- 포함 표본은 paired/SUCCESS, 실제 관측 범위 안의 유효한 시작·종료, 필수 파일의 완전 읽기와 파싱 품질을 확인한다. 불완전 실행은 포함 사유가 있어도 거부한다. 후보/ERROR가 있는 실행은 명시적인 포함 사유가 필요하다. 제외 표본도 작업·실행·사유 관계를 저장한다.
+- `analysis.baseline.observe/build_items`를 재사용한다. 현재 지원 값은 공정 전체와 Step 경계의 수행 시간(ms)이다. Function 파라미터 학습은 -186이 제공한 계약으로 후속 연결하며 없는 값을 만들지 않는다.
+- 같은 key/occurrence의 표본끼리 통계를 계산한다. 항목별 결측·단위 불일치의 제외 사유는 metrics_json.excluded_items에 남긴다. 유효 표본 0개인 항목은 422다. 5개 미만과 표본 1개의 σ=0 경고는 미리보기 및 저장 metrics_json.warnings에 남긴다.
+- 각 sample_refs는 실제 저장 이벤트의 job_id·event_id·source_root·source_file·line_no·원형 ts다. Step의 종료 이벤트를 만들지 않고 확인된 boundary_event_id로 시간을 계산한다. 단일 요청의 원문 이벤트 합계는 10,000개, process/자식 Step은 표본당 1,000개, 계산 예산은 5초, 응답은 1MiB로 제한한다. 한도를 넘으면 503 QUERY_BUDGET_EXCEEDED다.
+- 내부 AI BaselineStatistic은 표본 200개 × 시작/종료 2개인 항목당 인용 400개를 허용한다. 기존 사건/근거 패키지의 전체 조회·입력 토큰 예산은 유지한다. 모든 항목·표본을 무제한 AI 입력에 넣는다는 뜻은 아니다.
+
+## 불변 저장과 참조
+
+미리보기는 읽기 snapshot에서 계산하며 DB에 저장하지 않는다. 저장 시 settings.guard → 단일 writer 순서로 잠그고, BEGIN IMMEDIATE 안에서 같은 표본을 다시 읽어 검증·계산한다. `(module_id, recipe, process_type)` 범위의 다음 version과 새 baseline_id는 서버가 배정한다. normal_baseline 및 모든 baseline_execution 삽입이 함께 커밋되며 SQL 실패 시 전부 롤백한다. DDL·스키마 버전은 변경하지 않았다.
+
+새 버전 생성은 설정의 default_baselines나 과거 작업 config/실행의 baseline_id를 바꾸지 않는다. 포함/제외 표본 모두 기존 이력·보존(-86)의 참조 보호를 적용해 학습 원천 작업의 삭제를 막는다. 기존 기준을 변경하거나 덮어쓰는 API는 없다.
+
+## 목록과 오류
+
+목록은 통계/원문 대신 BaselineSummary만 반환한다. module_id·recipe·process_type·profile_version 필터와 limit(기본 100, 최대 500), 양방향 서명 커서를 지원한다. 세션·필터·limit을 바꾸면 400 INVALID_CURSOR, 같은 조회 범위에 새 버전이 추가되거나 커서가 만료되면 409 CURSOR_STALE이다. 서버 snapshot 캐시는 최대 16개/16MiB, TTL 120초다.
+
+중복 표본/항목·포함 표본 0개·위조 ID/version/통계·RangePolicy 오류는 422 VALIDATION_ERROR다. 호환 범위 충돌은 409 BASELINE_SCOPE_MISMATCH, 미완료/불완전 표본은 409 BASELINE_SAMPLE_INVALID, 후보 포함 사유 누락은 422 BASELINE_SAMPLE_REVIEW_REQUIRED, 계산할 수 없는 항목은 422 BASELINE_ITEMS_INVALID다. 없는 작업/프로파일/기준은 404이며 승인되지 않은 프로파일은 409다. 일반 저장/조회 장애는 기존 StorageError 계약으로 처리한다.
+
+## 검증
+
+`backend/tests/test_baselines_api.py`는 실제 HTTP·SQLite로 미리보기 후 변경/삭제 재검증, 범위·관측/품질 거부, Step 경계 원문, 항목 제외, 동시 버전 생성, 중간 SQL 실패 롤백, 설정/과거 참조 보존, 양방향 커서·변경 감지를 확인한다. 합성 저장 표본 검증과 -84 실제 분석·FE·AI 연동 검증은 구분한다.
+
+2026-11-02 검증 환경은 Windows의 Python 3.14.10·SQLite와 합성 저장 표본이다. 전체 백엔드 회귀 1,064개가 통과했고 slow 규모 검사 1개는 제외했다. 마지막 경계 조건 보완 후 정상 기준 전용 35개를 다시 통과했다. API 계약 검사·계약 회귀 14개, bridge 단위 16개, 실제 Node→Python→SQLite 통합 1개, TypeScript 검사와 Electron 빌드도 통과했다. 이후 AI 평가 데이터만 추가된 최신 dev 11a42d3를 반영했다. MR 리뷰 준비를 마쳤으며 병합은 사용자가 진행한다.
+
+## 저장 크기 후속(-248)
+
+2026-11-02: 수정 전 ASCII·한글 두 재현 테스트에서 잘못된 201 응답을 확인했다. 수정 후 정상 기준·이력·공통 API 103개와 API 계약 검사를 통과했다. 이 후속 수정은 dev 미병합이며 MR 리뷰 준비 상태다.
+
+응답 크기와 별도로 warnings·excluded_items를 포함한 metrics_json 전체를 UTF-8 바이트로 검사한다. 1MiB를 넘으면 삽입 전에 503 QUERY_BUDGET_EXCEEDED로 거부하여 기준과 표본 관계가 남지 않는다. 상세 조회의 저장 메트릭 크기도 같은 바이트 기준으로 검사한다. 항목별 제외 사유가 많은 합성 표본과 한글 Step 이름으로 초과 거부·기존 데이터 보존·정확한 허용 경계에서 생성 후 상세 조회를 검증한다. 기존 기준을 수정하거나 덮어쓰지 않는다.

@@ -15,6 +15,8 @@
 
 ## 고정 입력과 버전 정책
 
+DB 보존 지원은 앱/Python 표시 버전과 별도로 [DB 버전과 재설치 보존](DB_PRESERVATION.md)에 명시한다(-197). 현재 스키마 v2·같은 DDL을 사용하는 재설치에서 결과·설정·근거 참조를 보존한다. 업데이트 전 앱을 종료하고 `api.result_snapshot`의 명시적 백업·검증을 사용할 수 있다. 이 명령은 새 번들 생성 후 포함되며 기존 설치본에 있다고 가정하지 않는다. 실제 새 설치파일/목표 PC 검증은 -228/-89와 연결한다.
+
 | 입력 | 기준 |
 | --- | --- |
 | Python | [python-runtime.json](../deploy/windows/python-runtime.json)의 Windows x64 ZIP·버전·SHA256 |
@@ -203,7 +205,7 @@ Windows 개발 PC에서 공식 embeddable Python 3.12.10·SQLite 3.49.1·Electro
 
 ## -99 EC2 설치파일 빌드 (2026-10-28 · 강현지)
 
-`.gitlab-ci.yml`의 `package-backend` → `package-windows`가 Windows PC 없이 EC2 러너에서 위 번들과 NSIS 설치파일을 만든다. MR·Run pipeline에서는 `package-backend`를 눌러야 돌고(선택 버튼이라 안 눌러도 파이프라인은 통과), `vX.Y.Z` 태그에서는 자동이다. 설치파일은 잡 artifact 한도(100MB)를 넘어서 Generic Package Registry `sherlog-windows/<package.json 버전>-pipeline.<번호>`에 올린다. Release 게시·서명·태그는 하지 않는다. 잡 구성은 [CI_PIPELINE](CI_PIPELINE.md) 2장.
+`.gitlab-ci.yml`의 `package-backend` → `package-windows`가 Windows PC 없이 EC2 러너에서 위 번들과 NSIS 설치파일을 만든다. MR·Run pipeline에서는 `package-backend`를 눌러야 돌고(선택 버튼이라 안 눌러도 파이프라인은 통과), `vX.Y.Z` 태그에서는 자동이다. 설치파일은 잡 artifact 한도(100MB)를 넘어서 Generic Package Registry `sherlog-windows/<package.json 버전>-pipeline.<번호>`에 올린다. `vX.Y.Z` 태그에서는 `sherlog-windows/X.Y.Z`로 올리고, 태그와 `frontend/package.json` 버전이 다르면 빌드 전에 실패한다(릴리스 전 `npm version X.Y.Z --no-git-tag-version`). Release 게시·서명·태그는 하지 않는다. 잡 구성은 [CI_PIPELINE](CI_PIPELINE.md) 2장.
 
 | 항목 | 값 |
 | --- | --- |

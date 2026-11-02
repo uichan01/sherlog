@@ -182,9 +182,32 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 python log_generator/generate_site.py --output datasets/site-small   # PM 3대 × 2일(2026-10-06~07), 로그 약 6MB
 ```
 
-- **모듈 설정:** PM마다 모듈 하나. `pm`은 `Module1`~`Module3`, 경로 틀은 `<output>/Module1/{날짜}`처럼 PM 폴더 아래 날짜 폴더다.
-- **알람:** PM마다 알람 루트가 따로 있다(`<output>/Module1_alarm/{날짜}.log`). 알람 줄의 PM 이름은 `PM1`~`PM3`이라 `pm_aliases`에 `{"PM1": "Module1", "PM2": "Module2", "PM3": "Module3"}`를 넣어야 이어진다(`truth/metadata.json`의 `pm_aliases`).
-  - 지금 설정의 `alarm_root`는 하나다. 한 PM의 알람 루트만 가리킬 수 있어 나머지 PM의 알람은 읽히지 않는다. PM별 알람 루트가 확정되면(설계 4.3) 설정을 PM마다 받도록 바꿔야 한다.
-- **들어 있는 것:** 지금은 정상 공정만 있다. PM마다 하루 약 22장(PROC 뒤 POST), Step은 1~5분, 자정을 넘는 공정이 자연스럽게 생긴다. 웨이퍼 배정(-171), 사건 시나리오(-172), 노이즈(-173)는 뒤 작업에서 더한다.
-- **정답:** `truth/labels.jsonl`은 모든 줄의 필드 정답이다(2장 형식, `source_root`는 `Module1`·`Module1_alarm`처럼 루트 폴더 이름). 같은 시드면 바이트 단위로 같다.
+- **모듈 설정:** PM마다 모듈 하나. 1차 멘토링 기록의 구조(`Base Log Path\YYYYMMDD\Module1\`)처럼 날짜 폴더 아래 모듈 폴더가 있다. **모듈 폴더 이름(`PM1`)과 로그 줄 머리의 PM 이름(`Module1`)은 일부러 다르게 만들었다.** 실제 설비도 다를 수 있다고 보고(11-02 금준영) 등록은 `pm`=`Module1`(로그에 적힌 그대로), 경로 틀 `<output>/{날짜}/PM1`, 화면에 보이는 이름은 폴더 이름 `PM1`이다. 모듈의 `aliases`에 알람 줄의 PM 이름(`PM1`~`PM3`)을 넣어야 알람이 그 모듈에 이어진다.
+- **알람:** 설정은 설비마다 알람 파일 하나다(`alarm_roots: {설비 ID: 경로}`, -163). 기본 사이트는 PM마다 알람 루트(`<output>/Module1_alarm/{날짜}.log`)를 두므로, PM마다 설비를 하나씩 등록한다(`EQ1`~`EQ3`). 설비 하나에 알람 파일 하나인 구성은 아래 시연 세트처럼 `alarm_layout="equipment"`로 만든다(`<output>/alarm/{날짜}.log`, 세 PM의 줄이 시각순으로 섞임). 실제가 어느 쪽인지는 5차 멘토링에서 확인한다(설계 4.3). 권장 설정값은 `truth/metadata.json`의 `pms[].equipment_id`·`alarm_roots`·`pm_aliases`에 있다.
+- **들어 있는 것:** 기본 사이트는 정상 공정만 있다. PM마다 하루 약 22장(PROC 뒤 POST), Step은 1~5분, 자정을 넘는 공정이 자연스럽게 생긴다. 웨이퍼 배정(-171), 4차 멘토링 시나리오(-172), 노이즈(-173)는 뒤 작업에서 더한다.
+- **정답:** `truth/labels.jsonl`은 모든 줄의 필드 정답이다(2장 형식). `source_root`는 모듈 로그면 로그에 적힌 PM 이름(`Module1`, 폴더 이름 `PM1`이 아님), 알람이면 알람 루트 폴더 이름(`Module1_alarm`·`alarm`)이고, `source_file`은 출력 폴더 기준 상대 경로(`20261006/PM1/sequence_10.log`)다. 시나리오를 넣으면 `truth/incidents.json`에 사건 정답(핵심 오류·전파·관련 알람·확인할 곳)이 생긴다. 근거는 출력 폴더 기준 `날짜/모듈 폴더/파일:행`(알람은 `alarm/날짜.log:행`)이다. 같은 시드면 바이트 단위로 같다.
 - 생성 결과(`datasets/`)는 Git에 넣지 않는다.
+
+**멘토 시연 세트(-207):** 설치본과 함께 보내는 예시 로그다. 설비 하나(`EQ1`)에 PM 3대 × 1일(2026-10-06), 알람 파일 하나, PM마다 오류 공정 하나(PM1 S1 직접 오류 중단 · PM2 RS0 호출 연쇄 중단 · PM3 RS1 인터록 알람만)와 나머지 정상 공정이 있다. 폴더 안 `README.md`에 분석 설정값과 나와야 하는 사건(근거 파일·행)이 자동으로 적힌다.
+
+```bash
+python log_generator/generate_site.py --demo --output datasets/demo   # 로그 약 3MB
+```
+
+## 9. 모듈 등록 전 로그 루트 탐색 (BE 1·FE, S15P31B107-251)
+
+11-02 금준영 결정: 사용자는 **로그 루트(Base Log Path) 하나만** 고른다. 프로그램이 편의를 위해 최신 기록을 알아서 훑어 모듈 후보를 보여 준다. 훑는 범위는 기간이 아니라 **이름순으로 가장 최근인 날짜 폴더 N개**(기본 30, `recent`)다. 다른 날짜는 사용자가 고른다("다른 날짜에서 찾기"는 화면에 늘 있다). 모듈 폴더 이름과 로그에 적힌 PM 이름은 다를 수 있다고 본다(폴더 `PM1`, 줄 머리 `[Module1]`). 화면에 보이는 이름은 폴더 이름이다.
+
+```python
+from parsing.catalog import discover_modules
+found = discover_modules(r"D:\EQLog", profile)                        # 가장 최근 날짜 폴더 30개
+found = discover_modules(r"D:\EQLog", profile, target_date="20260901")  # 사용자가 고른 날 하나
+```
+
+- **찾는 구조:** 1차 멘토링 기록의 `Base\YYYYMMDD\<모듈 폴더>\<시간 파일>`. 날짜 폴더 바로 아래에 로그 파일이 있으면(멘토 더미) 모듈 폴더 없는 모듈 하나로 본다. 날짜 폴더 자체를 고르면 그 부모를 루트로 보고 그 날짜만 본다.
+- **읽는 양:** 모듈은 폴더 이름으로만 고른다. 모듈마다 가장 최근 날짜의 분류된 파일 최대 5개, 파일마다 앞 50줄(64KB)만 읽어 줄 머리의 `module` 값을 센다. 날짜 365개 × 모듈 3개 폴더 열거는 로컬에서 약 20ms, 시연 세트 전체 탐색은 약 40ms였다(공유 경로는 재지 않음).
+- **결과:** `state`(`found` · `no_modules`: 날짜 폴더는 있는데 모듈이 없음 · `date_missing`: 준 날짜의 폴더가 없음 · `no_dates`: 날짜 폴더가 없음), `root`, `date_count`·`oldest_date`·`newest_date`, `scanned_dates`, `sampled_files`·`sampled_lines`, `modules[]`
+  - `modules[]`: `folder`(화면 이름, 모듈 폴더가 없으면 `null`), `path_template`(`Base\{날짜}\PM1` 그대로 설정에 저장), `first_date`·`last_date`·`date_count`(훑은 날짜 안에서 그 모듈이 있는 날), `log_names[]`(`pm`: 로그에 적힌 그대로, `line_count`, `evidence[]`: `source_file`·`line_no` 최대 3개)
+  - 없는 경로·권한 없음은 `FileNotFoundError`·`PermissionError`로 올린다. "후보 없음"과 구분해야 한다.
+- **BE 1(이어진):** 등록 전 API 하나로 감싸면 된다. 지금의 `inferPathTemplate`(경로 문자열 안의 날짜만 찾음)과 `findPmCandidates`(날짜 필수)를 이 결과로 대신할 수 있다. 작업자 프로세스에서 돌리고, 계약(`docs/api/API_CONTRACT.json`)과 FE 생성 타입을 함께 고친다.
+- **FE(하수연):** 루트 선택 → 후보 목록(폴더 이름, 로그에 적힌 PM 이름과 근거, 있는 날) → 설비 식별번호 입력(사용자가 직접) → 등록. "다른 날짜에서 찾기"는 늘 둔다(최신 N개 밖의 날짜에만 있는 모듈). 등록값은 `pm`=고른 `log_names[].pm`, `root.path_template`=`path_template`, 화면 이름은 `folder`(없으면 `pm`). `log_names`가 둘 이상이면 사용자가 고르고, 비어 있으면 직접 입력한다. `state`가 `found`가 아니면 그때 날짜 선택을 띄운다.

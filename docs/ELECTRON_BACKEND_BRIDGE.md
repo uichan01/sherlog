@@ -94,3 +94,7 @@ Node 단위 검사는 합성 자식의 잘못된 ready·시간 초과·health �
 ## FE -118의 네이티브 CSV 저장 확장 (2026-10-29)
 
 [실제 결과 후속 FE 연결](RESULT_FOLLOWUP_INTEGRATION.md)은 JSON 연산 31개와 별개로 `exportTimeline`/`cancelTimelineExport`를 preload에 추가한다. 입력은 기존 overview path/query 타입이며 URL·세션·헤더·저장 경로를 받지 않는다. main의 trustedFrame 검사·네이티브 저장창·고정 loopback CSV 스트림·임시 파일 후 rename·동시 한 개·취소/종료 정리·10만 행/256MiB/125초 제한을 적용한다. AI 접수의 main HTTP 기한은 provider 준비 예산에 맞춰 130초다. 위 과거 구현 기록의 20개 연산 수는 당시 기준이며 실제 목록은 생성된 operationIds를 따른다. BE API·계산 완료 판정은 변경하지 않는다.
+
+## 정상 기준 API 연결(-81, 2026-11-02)
+
+이 브랜치는 API 계약·생성 타입의 구현 표시에 따라 listBaselines/createBaseline/previewBaseline/getBaseline을 기존 고정 IPC에 연결한다. 총 39개 operationId이며 임의 URL·헤더·파일 접근은 열지 않는다. 비교 API는 아직 planned이므로 거부한다. -196의 남은 비교 연결 및 -219 화면, -84 실제 분석 연동과 구분한다. 단위 bridge와 Node→Python→SQLite 검사·타입 검사 결과는 [정상 기준 API](BASELINES_API.md)에 연결한다.

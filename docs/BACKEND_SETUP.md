@@ -27,6 +27,8 @@ cd ..
 
 ## 실제 프로세스 실행
 
+스키마 v2 결과·설정의 재설치 보존 지원 범위와 앱 종료 후 명시적 백업/복구 명령은 [DB 버전과 재설치 보존](DB_PRESERVATION.md)을 참고한다(-197).
+
 진입점은 backend 폴더의 `python -m api`다. 부모 프로세스가 stdin 파이프로 UTF-8 JSON 한 줄 `{"session":"실행마다 생성한 난수","result_directory":"C:/SHERLOG/results"}`을 보낸다. result_directory는 로컬 고정 디스크의 절대 경로이며 필수다. 선택 필드 sqlite_synchronous는 FULL(기본)/NORMAL만 허용한다. 기존 DB 이동·설정 저장 API는 후속 작업이다. session은 32~512자의 공백 없는 출력 가능한 ASCII이며, 실제 부모는 secrets.token_urlsafe(32)와 동등한 난수를 사용한다. 세션을 실행 인수·URL·로그·Git에 넣지 않는다.
 
 다음 예시는 저장소 루트에서 실행하며 실제 포트의 health 확인 후 자신이 만든 프로세스만 종료한다. 세션 값은 출력하지 않는다.

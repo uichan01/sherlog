@@ -37,9 +37,9 @@ dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따�
 | `secrets` | test | MR에서만, 항상. MR의 커밋들을 gitleaks로 검사(키 · 토큰 모양 문자열) + `dummy_logs/` 밖에 `*.log`가 추가되면 실패(커밋마다, 한글 경로 포함). **병합을 막음** (S15P31B107-141) | gitleaks 설치 후 `gitleaks git --redact --log-opts="origin/dev..HEAD" .` |
 | `windows-backend-bundle` | test | Linux Python에서 Windows ZIP/wheel 조립·해시/입력 검사·오프라인 재조립 | `python scripts/build_windows_backend.py` → `--verify` → `--offline --output .build/windows/offline-backend` |
 | `package-backend` | package | 수동 선택(안 눌러도 MR 통과 · 태그는 자동). Windows용 Python · wheel · 백엔드 번들 조립 (-88 빌더) | `python scripts/build_windows_backend.py` → `--verify` |
-| `package-windows` | package | `package-backend` 다음. `electronuserland/builder:wine`에서 NSIS 설치파일 → Package Registry `sherlog-windows/<버전>-pipeline.<번호>` | Windows에서 `cd frontend` → `npm run package:win` ([WINDOWS_PACKAGING](WINDOWS_PACKAGING.md)) |
+| `package-windows` | package | `package-backend` 다음. `electronuserland/builder:wine`에서 NSIS 설치파일 → Package Registry `sherlog-windows/<버전>-pipeline.<번호>` (태그는 `<태그 버전>`, package.json과 다르면 실패) | Windows에서 `cd frontend` → `npm run package:win` ([WINDOWS_PACKAGING](WINDOWS_PACKAGING.md)) |
 | `preview-deploy` | deploy | `dev`에서만. EC2에서 미리보기 이미지를 다시 빌드·기동 | 해당 없음 (서버 작업) |
-| `notify-success` | .post | `dev` 성공 시 MM 카드 | `MM_WEBHOOK_URL` 없이 `python .gitlab/ci_notify.py` → 보낼 JSON 출력 |
+| `notify-success` | .post | `dev` 성공 시 MM 카드. 마지막 성공 이후 머지된 MR을 모두 싣는다 (앞 파이프라인이 `interruptible`로 취소돼도 빠지지 않게) | `MM_WEBHOOK_URL` 없이 `python .gitlab/ci_notify.py` → 보낼 JSON 출력 |
 | `notify-failure` | .post | 어디서든 실패 시 MM 카드 + 실행자 멘션 | 위와 같음 |
 
 - **바뀐 경로에 해당하는 테스트 잡만 생깁니다** (-113). 문서만 바꾼 MR은 `api-contract`만 돕니다. 태그 · Run pipeline에서는 모두 돕니다.
@@ -112,9 +112,18 @@ MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 �
 
 ## 5. 미리보기
 
-- 주소: <https://k15b107.p.ssafy.io> — 로그인 없이 열립니다. 링크는 팀 안에서만 공유합니다.
-- 내용: `dev`의 React 웹 빌드(`build:web`). 지금은 화면만 있고 `/api`는 없습니다. API가 생기면 FastAPI가 화면과 `/api`를 함께 제공하도록 바꿀 예정입니다.
-- 올라간 버전 확인: <https://k15b107.p.ssafy.io/version.txt> → 커밋 짧은 해시
+두 버전을 같이 띄웁니다 (-189). 로그인 없이 열리고 `/api`도 공개입니다(10/27 팀 결정). 링크는 팀 안에서만 공유합니다.
+
+| 주소 | 내용 | 쓸 때 |
+| --- | --- | --- |
+| <https://k15b107.p.ssafy.io/> | API 연결판 — 화면 + 실제 BE (`api` 컨테이너) | 실제 흐름 확인. exe 빌드 없이 dev 기능을 바로 봄 |
+| <https://k15b107.p.ssafy.io/mockup/> | 목업판 — BE 없이 목업 데이터 | 화면 · 디자인 확인, 실제 데이터가 아직 안 나오는 화면 |
+
+- 버전 확인: `/version.txt` (두 버전 모두 같은 커밋)
+- 구성: 서버 Caddy가 `/api/*`를 `api` 컨테이너로 넘기면서 세션 토큰을 넣고 Host를 `127.0.0.1`로 바꾸고 Origin을 지웁니다. 나머지는 `app` 컨테이너(정적 파일)입니다. BE 코드는 Electron과 같고 시작 파일만 [`deploy/preview/serve_live.py`](../deploy/preview/serve_live.py)입니다.
+- **폴더 선택:** 브라우저는 PC 경로를 줄 수 없어서 서버 경로를 직접 입력합니다. 합성 로그(PM 3대 × 2일)가 `/data/logs/20261006~07/PM1~3`(폴더는 `PMn`, 로그 줄 머리는 `Modulen`), 알람은 `/data/logs/Modulen_alarm/YYYYMMDD.log`(줄의 PM 이름은 `PMn`)에 있습니다. 팀원 안내: [미리보기 사용 안내](PREVIEW_GUIDE.md)
+- **데이터는 팀 공유:** 설정 · 모듈 · 분석 이력을 모두가 같이 씁니다. 결과 DB는 볼륨 없이 컨테이너 안에 있어, BE가 바뀌어 `api` 이미지가 다시 만들어지면 초기화됩니다.
+- **exe로만 확인:** 폴더 선택 창, CSV 저장, BE 자동 실행 · 재시작, Windows 경로 · 공유 폴더, 실제 규모 · 실제 로그.
 - **실제 설비 로그는 미리보기에 올리지 않습니다.** 공유 가능한 더미 데이터만 사용합니다.
 
 ## 6. 되돌리기

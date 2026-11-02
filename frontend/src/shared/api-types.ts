@@ -69,7 +69,7 @@ export type ApiTrainingSample = { "job_id": string; "execution_id": string; "inc
 export type ApiRangePolicy = { "mode": "min_max" | "mean_3sigma" | "percent" | "manual"; "percent"?: number; "lower"?: number; "upper"?: number }
 export type ApiBaselineItemRequest = { "key": string; "occurrence": number; "kind": "duration" | "parameter"; "unit": string; "range": ApiRangePolicy }
 export type ApiBaselineCreate = { "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "samples": Array<ApiTrainingSample>; "items": Array<ApiBaselineItemRequest> }
-export type ApiBaselineItem = { "key": string; "occurrence": number; "kind": "duration" | "parameter"; "unit": string; "sample_count": number; "mean": number; "stddev": number; "min": number; "max": number; "lower": number; "upper": number; "sample_refs": Array<ApiCitation>; "range": ApiRangePolicy }
+export type ApiBaselineItem = { "key": string; "occurrence": number; "kind": "duration" | "parameter"; "unit": string; "range": ApiRangePolicy; "sample_count": number; "mean": number; "stddev": number; "min": number; "max": number; "lower": number; "upper": number; "sample_refs": Array<ApiCitation> }
 export type ApiBaselinePreview = { "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "items": Array<ApiBaselineItem>; "samples": Array<ApiTrainingSample>; "warnings": Array<string> }
 export type ApiBaseline = { "baseline_id": string; "version": number; "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "items": Array<ApiBaselineItem>; "samples": Array<ApiTrainingSample>; "rules_version": string }
 export type ApiBaselineCompareRequest = { "executions": Array<ApiExecutionRef> }
@@ -150,7 +150,11 @@ export interface BackendOperations {
   createAnalysis: { input: { path: { "incident_id": string; "job_id": string }; body: ApiAnalysisCreate }; output: ApiAnalysis }
   getAnalysis: { input: { path: { "analysis_id": string; "job_id": string } }; output: ApiAnalysis }
   cancelAnalysis: { input: { path: { "analysis_id": string; "job_id": string } }; output: ApiAnalysis }
+  listBaselines: { input: { query?: { "module_id"?: string | null; "recipe"?: string | null; "process_type"?: "PROC" | "POST" | null; "profile_version"?: string | null; "limit"?: number; "cursor"?: string | null } }; output: ApiBaselineSummaryPage }
+  createBaseline: { input: { body: ApiBaselineCreate }; output: ApiBaseline }
+  previewBaseline: { input: { body: ApiBaselineCreate }; output: ApiBaselinePreview }
+  getBaseline: { input: { path: { "baseline_id": string } }; output: ApiBaseline }
   getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","getJobSummary"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","getJobSummary"] as const

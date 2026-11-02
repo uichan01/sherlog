@@ -108,7 +108,7 @@ api-contract:                           # 조건 없이 항상 — 파이프라�
     - python scripts/domain_review_reference.py
     - python -m unittest discover -s scripts -p test_domain_review.py
     - python -m unittest discover -s scripts -p test_windows_backend.py
-    - python -m unittest discover -s .gitlab -p test_ai_review.py
+    - python -m unittest discover -s .gitlab -p "test_*.py"
 
 # MR AI 리뷰 (S15P31B107-101): 찾기 1번 + 검증 1번 → MR 댓글 하나를 고쳐 씀. 형식 · 기준은 .gitlab/ai_review.py · REVIEW.md
 # 막지 않음(allow_failure). 끄기: CI 변수 AI_REVIEW_ENABLED를 true 말고 다른 값으로 — MR 없이 바로 꺼진다
@@ -223,11 +223,20 @@ package-windows:                        # electron-builder가 Wine으로 NSIS �
   script:
     - node --version
     - cd frontend
+    # 릴리스 태그는 태그 버전 그대로(v0.2.0 → 0.2.0), MR · Run pipeline은 <버전>-pipeline.<번호> (-247)
+    # 설치파일 이름은 package.json 버전을 따르므로 태그와 다르면 빌드 전에 멈춘다
+    - |
+      APP_VERSION=$(node -p "require('./package.json').version")
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        [ "${CI_COMMIT_TAG#v}" = "$APP_VERSION" ] || { echo "태그 $CI_COMMIT_TAG ≠ frontend/package.json $APP_VERSION — package.json 버전을 먼저 올리세요"; exit 1; }
+        VERSION="$APP_VERSION"
+      else
+        VERSION="$APP_VERSION-pipeline.$CI_PIPELINE_IID"
+      fi
     - npm ci --no-audit --no-fund
     - npm run package:win               # beforePack이 번들과 현재 backend 소스 일치를 검사
     - ls -la release/*.exe && sha256sum release/*.exe
     # 설치파일은 100MB를 넘을 수 있어 artifact 대신 Package Registry에 올린다 (CI-CD 검토 8-2)
-    - VERSION="$(node -p "require('./package.json').version")-pipeline.$CI_PIPELINE_IID"
     - FILE=$(ls release/*.exe | head -1)
     - >-
       curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file "$FILE"
