@@ -52,6 +52,8 @@ checkModule은 DATA root_dir, 즉 **날짜 자리 앞의 기준 폴더**를 현�
 
 FE는 현재 `inferPathTemplate`·`findPmCandidates`를 호출 중이다. 새 API의 계약·생성 타입·고정 IPC는 이 MR에 반영하지만 FE 화면 이전은 후속이다. 기존 두 API는 FE가 이전한 뒤 정리한다.
 
+검증(2026-11-02): 최신 dev 4a39a66 반영 후 신규 탐색·기존 카탈로그·공통 API·생성기 벤치 111개 통과. 실제 자식 작업자 결과와 DATA 직접 호출의 필드/값을 대조했고, 빈 후보 3개 상태·최근 30개 기본값·오류 코드/원시 문자열 비노출·시간 초과 회수·미등록 설정 무변경을 확인했다. 계약 42개 operation(브랜치 구현 40개)·생성 타입 검사, FE 모델 208개·IPC 16개·실제 Node→Python→DATA 작업자 연동 1개·Electron 타입/빌드·Windows 번들 회귀 8개도 통과했다. FE 화면의 새 API 이전·실제 설비 PC 측정을 완료한 것으로 표시하지 않는다.
+
 ### PM 이름 후보 (등록 전)
 
 PM 이름은 로그에 적힌 그대로여야 로그를 찾을 수 있다. 사용자가 이름을 타이핑하지 않도록 `findPmCandidates · POST /api/modules/pm-candidates`가 경로 틀의 실제 파일에서 이름을 읽어 후보로 준다. 쿼리는 없고 본문만 받는다.

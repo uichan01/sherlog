@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-02 KST · dev 09f1ee2 기준 · -197/-248 병합·Jira 완료 · -252 MR !162 배치 저장/조회 및 등록 전 모듈 탐색 API 구현·미병합 · -84/-180 실제 계산·FE 탐색 이전/목표 PC 검증 대기
+> 2026-11-02 KST · dev 4a39a66 기준 · -197/-248 병합·Jira 완료 · -252 MR !162 배치 저장/조회 및 등록 전 모듈 탐색 API 구현·미병합 · -84/-180 실제 계산·FE 탐색 이전/목표 PC 검증 대기
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -84,6 +84,8 @@ HTTP 계약은 dev에서 -81 정상 기준 4개를 포함해 **39/41개 구현(d
 
 
 2026-11-02 사용자 추가 요청: 같은 미병합 MR !162에서 **등록 전 모듈 탐색 API**를 보완한다. DATA -251 함수는 dev 병합 완료지만 BE 공개 경로는 없었다. `POST /api/modules/discover`(discoverModules)는 selected_path/선택 target_date/선택 recent(기본 30)로 별도 프로세스의 DATA 결과를 그대로 반환한다. FileNotFoundError 404·PermissionError 403·그 밖 작업 오류 503, 후보 없음은 200+state다. 계약·ENDPOINTS·FE 생성 타입/고정 IPC를 갱신했다. 현재 FE의 inferPathTemplate/findPmCandidates 사용을 확인해 둘은 유지하며, FE 이전 뒤 정리한다. 기존 30개 기능 집계는 유지하며 이 API 1개는 branch 구현·리뷰 대기다. [카탈로그 API](CATALOG_API.md) 참조.
+
+추가 범위 검증: 최신 dev 4a39a66 반영 후 관련 BE 111개·계약 42개 operation·FE 모델 208개·IPC 16개·실제 Node→Python→DATA 작업자 1개·Electron 타입/빌드·Windows 번들 회귀 8개 통과. 등록 전 후보 조회의 필드·원문 이름/근거와 설정 무변경을 확인했다. 이전 배치 저장의 CI #258837 성공과 이번 API 추가 후 새 CI 결과를 구분한다. 현재 MR !162는 dev 미병합이며 FE 화면 이전도 후속이다.
 
 ## 강현지의 작업
 
