@@ -24,3 +24,22 @@ test('completed AI requires current provenance checks; legacy or failed validati
   assert.equal(!!f.model.snapshot().analysis.data,Object.keys(patch).length===0)
  }
 })
+
+test('Toby response retains multiple candidates and rejects invalid roles or foreign sources',async()=>{
+ const t={incident_kind:'ABORTED_EXECUTION',primary_event_id:'e',first_observed_signal_id:'e',last_observed_event_id:null,
+  sources:[{job_id:'j',event_id:'e'}],abort_observation_event_ids:[],parallel_context_event_ids:[],
+  findings:[{event_id:'e',evidence_event_ids:['e']}],cause_candidates:[{lead_event_id:'e',supporting_event_ids:['e'],counter_event_ids:[]},{lead_event_id:'e',supporting_event_ids:[],counter_event_ids:[]}]}
+ const validation={schema:'passed',citations:'passed',roles:'passed',sources:'passed',evidence_version:'toby-v1',claims:'not_checked',numbers:'not_checked'}
+ for(const change of [null,'missing_source','closed_tail','foreign','failed_validation']){
+  const data=structuredClone(t), report={...validation}
+  if(change==='missing_source')data.cause_candidates[0].lead_event_id='unknown'
+  if(change==='closed_tail')data.last_observed_event_id='e'
+  if(change==='foreign')data.sources[0].job_id='other'
+  if(change==='failed_validation')report.roles='failed'
+  const f=fixture();await f.model.select('i')
+  f.api.getAnalysis=async()=>ok(analysis({status:'completed',response:{engine:'toby',toby:data},validation:report}))
+  await f.model.analysis('a')
+  assert.equal(Boolean(f.model.snapshot().analysis.data),change===null)
+  if(change===null)assert.equal(f.model.snapshot().analysis.data.response.toby.cause_candidates.length,2)
+ }
+})

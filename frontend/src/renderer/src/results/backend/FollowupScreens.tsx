@@ -1,11 +1,36 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { BackendApi } from '../../../../shared/backend.ts'
-import type { ApiAnalysisCreate, ApiTimelineOverview, ApiCoverage } from '../../../../shared/api-types.ts'
+import type { ApiAnalysisCreate, ApiAnalysisResponse, ApiTimelineOverview, ApiCoverage } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { FollowupModel, classifications, purposes, activeAnalysis, type IncidentQuery } from './followupModel.ts'
 import type { TimelineFilters } from './model.ts'
 
 const shown=(x:unknown)=>x===null||x===undefined?'미기록':String(x)
+
+function TobyResult({response,onEvidence}:{response:ApiAnalysisResponse;onEvidence:(id:string)=>void}){
+  const detail=response.toby
+  if(!detail)return null
+  const strength={high:'높음',medium:'중간',low:'낮음'}
+  const relation={direct_log_link:'로그상 직접 연결',plausible:'관련 가능',linked_candidate:'연결 후보',not_established:'연결 근거 부족',unrelated:'관련 없음'}
+  const recovery={recovered:'복구 관측',not_observed:'조사 구간에서 복구 미관측',unknown:'복구 여부 불명'}
+  const link=(id:string,label:string)=>{const src=detail.sources.find(s=>s.event_id===id);return <Button variant="link" onClick={()=>onEvidence(id)}>{label} · {src?`${src.source_file}:${src.line_no}`:id}</Button>}
+  return <section aria-label="Toby 원인 분석 결과">
+    <h4>AI 원인 후보 · 물리적 원인 확정 아님</h4>
+    {detail.primary_event_id&&link(detail.primary_event_id,'먼저 확인할 로그')}
+    {detail.first_observed_signal_id&&link(detail.first_observed_signal_id,'최초 이상 관측')}
+    {detail.last_observed_event_id&&link(detail.last_observed_event_id,'미종료 실행의 마지막 관측')}
+    <h4>원인 후보 {detail.cause_candidates.length}개</h4><p>근거 강도는 원인일 확률을 뜻하지 않아요.</p>
+    {detail.cause_candidates.map((c,i)=><div className="actual-evidence" key={`${c.lead_event_id}-${i}`}>
+      <strong>후보 {i+1} · 근거 {strength[c.evidence_strength]}</strong><p>{c.description}</p><p>{relation[c.incident_relation]} · 물리적 원인 미확인</p>
+      {link(c.lead_event_id,'후보 원문')}{c.supporting_event_ids.map(id=><span key={id}>{link(id,'지지 근거')}</span>)}{c.counter_event_ids.map(id=><span key={id}>{link(id,'반증·복구 근거')}</span>)}
+    </div>)}
+    {!detail.cause_candidates.length&&<p>현재 근거로 제시할 원인 후보가 없어요.</p>}
+    <h4>관측 사실과 관련성</h4>{detail.findings.map((f,i)=><div key={`${f.event_id}-${i}`}><p>{f.description}</p><p>{relation[f.incident_relation]} · {recovery[f.recovery_status]}</p>{link(f.event_id,'관측 원문')}{f.evidence_event_ids.map(id=><span key={id}>{link(id,'근거')}</span>)}</div>)}
+    <h4>한계</h4>{response.limitations.map((text,i)=><p key={i}>{text}</p>)}
+    <p>정상 기준: {detail.baseline_id??'미적용'} · 물리적 원인 확인: {detail.physical_cause_confirmed?'모델이 확인했다고 판단함 · 근거 검토 필요':'확인 불가'}</p>
+    <p>입력 {shown(response.usage.input_tokens)} / 출력 {shown(response.usage.output_tokens)} 토큰</p>
+  </section>
+}
 export function Coverage({rows}:{rows:ApiCoverage[]}){return <details><summary>관측 품질 {rows.length}개 · 빈 결과는 정상 판정이 아니에요</summary>{rows.map(row=><p key={row.source_root}>{row.source_root} · {row.state} · {row.stats?`파싱 성공 ${row.stats.ok}, 부분 ${row.stats.partial}, 실패 ${row.stats.unparsed}`:'통계 미제공'}{row.issues.map((x,i)=><span key={i}> · {x.code}: {x.message}</span>)}</p>)}</details>}
 function Status({load,retry}:{load:{loading:boolean;error:string};retry:()=>void}){return <>{load.loading&&<p role="status">조회 중…</p>}{load.error&&<div role="alert"><p>{load.error}</p><Button variant="outline" onClick={retry}>다시 조회</Button></div>}</>}
 export function Incidents({api,jobId,onEvidence,onClear,onExecution}:{api:BackendApi;jobId:string;onEvidence:(id:string)=>void;onClear:()=>void;onExecution:(id:string)=>void}){
