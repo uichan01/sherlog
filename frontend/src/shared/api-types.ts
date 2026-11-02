@@ -119,6 +119,18 @@ export type ApiTobyFinding = { "event_id": string; "evidence_event_ids": Array<s
 export type ApiTobyCauseCandidate = { "role": "direct_failure" | "other_observation" | "preceding_signal"; "lead_event_id": string; "supporting_event_ids": Array<string>; "counter_event_ids": Array<string>; "incident_relation": "direct_log_link" | "plausible" | "linked_candidate"; "evidence_strength": "high" | "medium" | "low"; "physical_cause_status": "not_confirmed"; "description": string }
 export type ApiTobyExplanation = { "incident_kind": string; "anchor_event_id": string; "process_execution_id": string | null; "incident_execution_id": string | null; "baseline_id": string | null; "primary_event_id": string | null; "first_observed_signal_id": string | null; "last_observed_event_id": string | null; "abort_observation_event_ids": Array<string>; "parallel_context_event_ids": Array<string>; "cause_status": "direct_log_evidence" | "plausible" | "unknown"; "findings": Array<ApiTobyFinding>; "cause_candidates": Array<ApiTobyCauseCandidate>; "parallel_assessments"?: Array<ApiTobyParallelAssessment>; "physical_cause_confirmed": boolean; "sources": Array<ApiTobySource> }
 export type ApiTobyParallelAssessment = { "execution_id": string; "signal_event_ids": Array<string>; "supporting_event_ids": Array<string>; "counter_event_ids": Array<string>; "relation": "linked_candidate" | "separate_or_recovered" | "not_established"; "recovery_status": "recovered" | "not_observed" | "unknown"; "reason": string }
+export type ApiModuleDiscoveryRequest = { "selected_path": string; "target_date"?: string | null; "recent"?: number }
+export type ApiDiscoveredModule = { "folder": string | null; "path_template": string; "first_date": string; "last_date": string; "date_count": number; "log_names": Array<ApiPmCandidate> }
+export type ApiModuleDiscoveryResult = { "state": "found" | "no_modules" | "date_missing" | "no_dates"; "root": string; "date_count": number; "oldest_date": string | null; "newest_date": string | null; "scanned_dates": Array<string>; "modules": Array<ApiDiscoveredModule>; "sampled_files": number; "sampled_lines": number }
+export type ApiErrorDictionaryWrite = { "dictionary": ApiErrorDictionary }
+export type ApiErrorDictionary = { "name": string; "version": number; "status": "draft" | "validated" | "approved"; "categories": Array<ApiErrorCategory>; "patterns": Array<ApiErrorPattern> }
+export type ApiErrorDictionaryRecord = { "dictionary_version": string; "dictionary": ApiErrorDictionary }
+export type ApiErrorDictionaryPage = { "items": Array<ApiErrorDictionarySummary>; "page": ApiPageInfo }
+export type ApiErrorDictionarySummary = { "dictionary_version": string; "name": string; "version": number; "status": "draft" | "validated" | "approved" }
+export type ApiErrorCategory = { "id": string; "name": string; "description"?: string }
+export type ApiErrorBody = { "code": string; "message": string; "request_id": string; "details": Array<ApiErrorDetail>; "retryable": boolean }
+export type ApiErrorDetail = { "field": string | null; "reason": string }
+export type ApiErrorPattern = { "id": string; "category": string; "kind": "error" | "alarm"; "template"?: string | null; "alarm_id"?: string | null; "source"?: "manual" | "llm"; "note"?: string | null }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }
@@ -160,6 +172,10 @@ export interface BackendOperations {
   previewBaseline: { input: { body: ApiBaselineCreate }; output: ApiBaselinePreview }
   getBaseline: { input: { path: { "baseline_id": string } }; output: ApiBaseline }
   getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
+  discoverModules: { input: { body: ApiModuleDiscoveryRequest }; output: ApiModuleDiscoveryResult }
+  createErrorDictionary: { input: { body: ApiErrorDictionaryWrite }; output: ApiErrorDictionaryRecord }
+  listErrorDictionaries: { input: { query?: { "status"?: "draft" | "validated" | "approved" | null; "limit"?: number; "cursor"?: string | null } }; output: ApiErrorDictionaryPage }
+  getErrorDictionary: { input: { query: { "dictionary_version": string } }; output: ApiErrorDictionaryRecord }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","getJobSummary"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary"] as const

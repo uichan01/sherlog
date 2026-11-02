@@ -98,3 +98,7 @@ Node 단위 검사는 합성 자식의 잘못된 ready·시간 초과·health �
 ## 정상 기준 API 연결(-81, 2026-11-02)
 
 이 브랜치는 API 계약·생성 타입의 구현 표시에 따라 listBaselines/createBaseline/previewBaseline/getBaseline을 기존 고정 IPC에 연결한다. 총 39개 operationId이며 임의 URL·헤더·파일 접근은 열지 않는다. 비교 API는 아직 planned이므로 거부한다. -196의 남은 비교 연결 및 -219 화면, -84 실제 분석 연동과 구분한다. 단위 bridge와 Node→Python→SQLite 검사·타입 검사 결과는 [정상 기준 API](BASELINES_API.md)에 연결한다.
+
+## 등록 전 모듈 탐색 추가 (-252, MR !162 미병합)
+
+discoverModules POST /api/modules/discover의 요청/응답 타입과 고정 IPC를 공유 계약에서 생성했다. 구현 operationId는 이 브랜치에서 40개다. selected_path/선택 target_date/선택 recent 외 필드·쿼리는 거부한다. FE 화면의 새 탐색 흐름 이전은 후속이며 현재 쓰는 inferPathTemplate/findPmCandidates는 유지한다. [카탈로그 API](CATALOG_API.md)를 따른다.

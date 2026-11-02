@@ -32,6 +32,6 @@ export function BackendComparisonScreen({reading,onBack,onNext,blockedReason='',
       <div className="backend-comparison-choice"><CircleCheck aria-hidden="true"/><div><strong>이번 분석 · 정상 기준 비교 안 함</strong><p className="caption">선택한 로그와 프로파일은 그대로 유지돼요.</p></div></div>
     </Card>
 
-    <AnalysisFooter className="selection-footer backend-comparison-footer"><Button variant="outline" onClick={onBack}>이전 · 읽는 방법</Button><p className="caption" role="status" id="backend-comparison-next-reason">{blockedReason||'다음 단계에서 설정을 확인한 뒤 분석을 시작해요.'}</p><Button disabled={Boolean(blockedReason)} aria-describedby="backend-comparison-next-reason" onClick={()=>{if(!blockedReason)onNext()}}>정상 기준 없이 진행</Button></AnalysisFooter>
+    <AnalysisFooter className="selection-footer wizard-navigation-footer backend-comparison-footer"><Button variant="outline" aria-label="이전 · 읽는 방법" onClick={onBack}>이전</Button>{blockedReason&&<p className="caption" role="status" id="backend-comparison-next-reason">{blockedReason}</p>}<Button aria-label="정상 기준 없이 진행" disabled={Boolean(blockedReason)} aria-describedby={blockedReason?'backend-comparison-next-reason':undefined} onClick={()=>{if(!blockedReason)onNext()}}>다음</Button></AnalysisFooter>
   </main>
 }

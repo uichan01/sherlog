@@ -2,7 +2,7 @@
 .backend-home-history .home-history-heading { min-height:64px; }
 .backend-home-history .home-history-title { flex-wrap:wrap; }
 .backend-home-history .home-filters { gap:var(--space-2); }
-.backend-home-history .home-filters input,.backend-home-history .home-filters select { min-width:96px; }
+.backend-home-history .home-filters input,.backend-home-history .home-filters [data-slot='select-trigger'] { min-width:96px; }
 .home-main .backend-home-history .home-table-wrap { overflow-x:auto; }
 .home-main .backend-home-history table { min-width:580px; }
 .home-main .backend-home-history th:nth-child(1) { width:18%; }
@@ -25,3 +25,13 @@
 .home-main .backend-job-shortcut > .sh-button { margin-left:auto; }
 .home-main .backend-home-history .sh-button[data-variant='outline'] { background:var(--surface); color:var(--fg); border-color:var(--line-control); }
 .home-main .backend-home-history .sh-button:disabled { opacity:.45; }
+.backend-history-notice { margin: var(--space-4) var(--space-5); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-left: 3px solid var(--danger); border-radius: var(--radius-m); background: var(--danger-weak); color: var(--fg); font-size: 13px; line-height: 20px; display: grid; gap: var(--space-2); }
+.backend-history-notice p { margin: 0; color: var(--fg-secondary); overflow-wrap: anywhere; }
+.backend-history-delete { margin:var(--space-4) var(--space-5); padding:var(--space-4); border:1px solid var(--danger); border-radius:var(--radius-m); background:var(--danger-weak); }
+.backend-history-delete p { margin:var(--space-2) 0 var(--space-3); color:var(--fg-secondary); font-size:13px; }
+.backend-history-delete .sh-button + .sh-button { margin-left:var(--space-2); }
+.backend-history-actions { display:flex; gap:var(--space-1); flex-wrap:nowrap; }
+.backend-home-history .home-filters { flex-wrap:wrap; }
+
+.backend-history-actions .backend-history-delete-icon { width:28px; height:28px; padding:4px; color:var(--fg-secondary); }
+.backend-history-actions .backend-history-delete-icon:hover { color:var(--danger); background:var(--danger-weak); }

@@ -46,7 +46,7 @@ async function flow(page,label,app){
  const first=page.getByRole('tab',{name:'모듈 · 로그 경로',exact:true});await first.focus();await page.keyboard.press('End');await expect(page.getByRole('tab',{name:'분석 기본값',exact:true})).toBeFocused()
  await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('101');await expect(save).toBeDisabled();await expect(main.getByRole('alert')).toContainText('0~100%')
  await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('8');await page.getByRole('spinbutton',{name:'End 누락 기준 (분)',exact:true}).fill('12');await page.getByRole('spinbutton',{name:'최대 근거 줄 수',exact:true}).fill('200')
- await page.getByRole('checkbox',{name:'사내 LLM 사용 허용 · 목업 옵션',exact:true}).check()
+ await page.getByRole('checkbox',{name:'사내 LLM 사용 허용',exact:true}).check()
  await save.click();await expect(main).toContainText('이번 세션에 목업 설정을 저장했어요');await expect(main.locator('.settings-savebar')).toHaveCount(0)
  await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('20')
  await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await expect(page.getByRole('dialog',{name:'저장하지 않은 변경',exact:true})).toBeVisible();await page.getByRole('button',{name:'계속 편집',exact:true}).click()
@@ -67,7 +67,7 @@ async function flow(page,label,app){
  const active=page.getByRole('region',{name:'진행 중인 분석',exact:true});await expect(active).toHaveCount(0,{timeout:15000});await page.getByRole('button',{name:'2026/10/14 Module1 열기',exact:true}).click();await page.getByRole('button',{name:'결과 연결 확인 · 목업',exact:true}).click()
  await expect(page.getByRole('region',{name:'결과 화면 전달값',exact:true})).toContainText('기준 초과 8%')
  await page.getByRole('button',{name:'홈에서 기다리기',exact:true}).click();await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await page.getByRole('button',{name:app?'로그 폴더 등록':'목업 폴더 등록',exact:true}).click();await page.getByRole('button',{name:'2026/10/14 로그 있음',exact:true}).click();for(const name of ['다음 · 읽는 방법','다음 · 비교 기준','다음 · 확인'])await page.getByRole('button',{name,exact:true}).click();await expect(page.getByRole('region',{name:'분석 설정 스냅샷',exact:true})).toContainText('기준 초과 9%')
- await page.locator('.selection-appbar').getByRole('button',{name:'홈',exact:true}).click();await page.getByRole('button',{name:'2026/10/14 Module1 열기',exact:true}).click();await page.getByRole('button',{name:'설정 확인으로 돌아가기',exact:true}).click();await expect(page.getByRole('region',{name:'분석 설정 스냅샷',exact:true})).toContainText('기준 초과 8%')
+ await page.getByRole('button',{name:'분석 창 닫기',exact:true}).click();await page.getByRole('button',{name:'임시 저장',exact:true}).click();await page.locator('.selection-appbar').getByRole('button',{name:'홈',exact:true}).click();await page.getByRole('button',{name:'2026/10/14 Module1 열기',exact:true}).click();await page.getByRole('button',{name:'설정 확인으로 돌아가기',exact:true}).click();await expect(page.getByRole('region',{name:'분석 설정 스냅샷',exact:true})).toContainText('기준 초과 8%')
  passed.push(`${label}: settings edit/path validation/picker/add/delete, keyboard/discard/save, themes, next-request snapshot and old-run isolation`)
 }
 ;(async()=>{

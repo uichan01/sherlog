@@ -32,12 +32,13 @@ summary = summarize_day(date, files, events)                 # 날짜 선택 화
 targets = files_in_range(template, start_ts, end_ts, profile, "PM1")   # ③ 고른 공정의 시간 범위 파일(날짜를 넘어서도)
 jobs = [FileJob(root_dir(template) / f.source_file, f, pm="PM1") for f in targets]
 for result in parse_files(jobs, profile):                    # 파일이 끝나는 순서대로 하나씩
-    if result.error:                                         # 그 파일만 실패. 나머지는 계속된다
+    if result.error:                                         # 그 파일만 실패(일시 오류는 이미 한 번 더 해 본 뒤). 나머지는 계속된다
         ...                                                  # "timeout", "unknown_log_type", "작업자가 비정상 종료했다", "예외이름: 내용"
     else:
         result.read.events, result.read.stats, result.read.state   # ParsedEvent 목록, ParseStats, FileState
 ```
 
+- **이름 구분:** `parsing.runner`(`parse_files`·`run_jobs`, DATA 문서의 "runner")는 파일 여러 개를 작업자 프로세스로 나눠 엔진을 돌리는 DATA 부품이다. 시간 제한·일시 오류 재시도(-256)가 여기 있다. BE의 분석 **실행기**(executor, -84)는 분석 작업 하나를 목록 → 파싱 → 저장 → 실행 복원 → 사건까지 진행하며, 그 안에서 runner를 부른다. DATA 문서는 runner를 "실행기"라고 부르지 않는다.
 - **알람 로그:** 경로 틀이 파일이다(`D:\SCAMS\Alarm\{날짜}.log`). `source_root`는 `"alarm"`이고 `FileJob`의 `pm`은 넘기지 않는다. 알람은 한 파일에 여러 PM이 섞여 있어 PM을 줄에서 읽는다(설계 4.3).
 - **다른 PM:** 경로 틀과 `source_root`·`pm`만 바꿔 같은 함수를 부른다(설계 4.2).
 - **설비 범위(2026-10-30):** BE 설정은 모듈을 설비 식별번호 + PM 이름으로 구분하고 이력은 `module_id`로 잇는다. DATA에 넘기는 값은 그대로다. `pm`·`source_root`는 로그에 적힌 PM 이름이고, `pm_aliases`는 **같은 설비 모듈의 별칭만** 담은 `{별칭: PM 이름}`이며, 알람 경로도 그 설비의 것만 넘긴다. 다른 설비에 같은 이름의 PM이 있어도 한 작업은 한 설비만 읽으므로 엔진 동작은 바뀌지 않는다.
@@ -64,7 +65,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 - **정상 기준은 프로파일 버전마다 따로다.** 기준을 고를 때 작업의 `profile_version`과 같은지 확인한다. 추출 형식이 바뀌면 같은 항목 이름이라도 값을 비교할 수 없다(설계 5장).
 - **진입점:** 작업자 프로세스를 쓰므로 Windows에서는 진입점을 `if __name__ == "__main__":` 아래에서 실행한다. 설치본은 앱에 넣은 embeddable Python으로 작업자를 띄우므로 `freeze_support()`는 필요 없다(설계 9장, [Windows 패키징](../WINDOWS_PACKAGING.md)).
 - **결과는 받는 대로 저장한다.** `parse_files`는 한 번에 하나씩만 넘기므로, 받은 결과를 바로 저장하고 버리면 하루치 이벤트가 메모리에 쌓이지 않는다. 중간에 그만두려면 `close()`를 부른다. 작업자는 기본 `min(CPU 수, 4)`개, 파일당 30초 제한이다.
-- **빠른 확인(FR-04):** `check_profile(jobs, profile, max_lines=200)`에 종류마다 첫 파일 하나와, 종류를 모르는 파일을 모두 넘긴다(종류를 모르는 파일은 읽지 않고 이름만 남는다). `can_proceed`가 거짓이면 다음 단계로 못 간다.
+- **빠른 확인(FR-04):** `check_profile(jobs, profile, max_lines=200)`에 `quick_check_files(files)`가 고른 파일을 넘긴다: 종류·파일 이름 묶음(이름에서 숫자를 뗀 것)마다 가장 큰 파일 하나(종류당 최대 20개)와, 종류를 모르는 파일 전부(읽지 않고 이름만 남는다). 종류마다 첫 파일만 넘기면 submodule은 공정 파일만 보게 된다(-257). `can_proceed`가 거짓이면 다음 단계로 못 간다.
 - **프로파일 HTTP 연결(-69):** [프로파일 API](../PROFILES_API.md)는 위 호출과 ProfileReport 원형을 사용한다. 200은 파일별 물리 행 상한이며 표본 수치를 전체 파일 행 수로 표시하지 않는다. Sequence/Submodule 누락·불일치를 차단하고 Alarm만 미관측이면 명시적 수락을 요구한다. 전용 alarm_root가 있으면 Alarm은 그 루트에서만 고른다. check_profile/run_jobs의 선택적 cancel_event는 is_set() 프로토콜을 사용한다. 지정 시 최대 50ms 간격으로 취소를 확인하고 InterruptedError와 기존 finally로 자식 프로세스를 정리한다. 선택적 mp_context로 프로세스 컨텍스트를 주입할 수 있으며 HTTP 검증은 spawn을 명시해 스레드에서 fork하지 않는다. 두 인자 미지정 호출의 기본 동작·DATA DTO·파싱/색인 인터페이스는 유지한다.
 
 ## 3. BE 2(강현지) — 실행 복원
@@ -120,7 +121,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 
 **처음 보는 형식에서 잘 만드는지 재기:** 공개 로그(Loghub-2k 수정판)를 `scripts/fetch_loghub_2k.py`로 받는다. 어느 시스템을 이미 어떤 규칙에 썼는지는 [공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 7장 장부에 있다. 프롬프트·규칙을 고친 뒤 확인은 아직 안 쓴 시스템으로 한다. 그 샘플로 LLM이 만든 프로파일을 `python -m parsing.scoring <로그> <정답 CSV> <프로파일> <로그 종류>`로 채점한다(GA·PA·FTA). 공개 로그를 검증기에 돌릴 때는 `check_profile(..., check_dates=False)`를 쓴다. 한 파일이 여러 날에 걸쳐 파일 날짜와 비교할 수 없다. 참고로 정답 템플릿으로 만든 기준 프로파일의 점수(엔진이 낼 수 있는 상한)는 Windows·HealthApp·Proxifier 1.0, Android 0.999다. 순서와 지표의 뜻은 [공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 1·3·6장에 있다.
 
-**에러 분류 사전(-44):** `parsing.error_dictionary.classify(events, dictionary)` → `ErrorReport`다. `new`에 사전에 없는 패턴(에러 문장의 템플릿 후보 또는 알람 ID, 줄 수, 첫 문장, 근거 `event_id`)이 있다. 사용자가 요청할 때 이것을 LLM에 넘겨 기존 카테고리에 매핑하거나 새 카테고리를 제안받는다. 분석 중에는 부르지 않는다. 사전 형식은 `ErrorDictionary`, 시작 사전은 [`dummy_errors.json`](../../backend/parsing/dictionaries/dummy_errors.json)이다. BE·화면 연결은 아직 없다(설계 11장).
+**에러 분류 사전(-44, 형식 -210):** `parsing.error_dictionary.classify(events, dictionary)` → `ErrorReport`다. 형식·버전 규칙·AI 제안 절차·BE 저장 조건은 [에러 분류 사전 형식](ERROR_DICTIONARY.md)에 있다. `new`에 사전에 없는 패턴(에러 문장의 템플릿 후보 또는 알람 ID, 줄 수, 첫 문장, 근거 `event_id`)이 있다. 사용자가 요청할 때 이것을 LLM에 넘겨 기존 카테고리에 매핑하거나 새 카테고리를 제안받는다. `candidates`는 오류로 읽히지 않았지만 오류로 보이는 줄(못 읽은 줄의 오류 낱말, 로그 레벨 ERROR인 `info` 줄)이다. LLM에 넘기지 않고 프로파일 규칙을 고칠 신호로 보여 준다. 분석 중에는 LLM을 부르지 않는다. 시작 사전은 [`dummy_errors.json`](../../backend/parsing/dictionaries/dummy_errors.json)이다. BE·화면 연결은 -198이다(설계 11장).
 
 **프롬프트에 넣을 규칙** (모두 검증기가 확인한다)
 1. 구체적인 규칙을 먼저 쓴다(예: ABORTED용 End 규칙을 일반 End 규칙보다 앞에). 엔진은 처음 맞은 규칙 하나만 쓴다. 순서가 반대면 ABORTED가 INFO로 읽히는데 성공률은 그대로다(`shadowed`).
@@ -164,7 +165,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 | `decode_error` | 안 걸린 줄, 엔진 `partial` | 프로파일의 어느 인코딩으로도 글자를 못 읽었다 | `encodings` |
 | `no_rule_matched` | 안 걸린 줄 | 줄 머리는 맞는데 맞는 메시지 규칙이 없다 | 규칙 추가 |
 | `pm_mismatch`, `ts_format_mismatch`, `ts_truncated`, `level_unmapped`, `process_type_unknown`, `line_incomplete` | 엔진 `partial` | 줄의 PM이 경로와 다름 / 시각 형식 불일치(원래 값은 이벤트의 `attrs.ts_raw`, 보고서의 `ts_examples`) / 시각 뒤의 소수 초·초를 버림 / 레벨 대응 없음 / 공정 표기 대응 없음 / 쓰는 중이던 마지막 줄 | 설계 6.1 |
-| `timeout`, `unknown_log_type`, `작업자가 비정상 종료했다`, `예외이름: 내용` | 파일(`FileResult.error`, `failed_files`) | 30초 초과 / 이름 규칙에 안 맞음 / 작업자 종료 / 읽기 오류 | 파일 하나만 실패. 나머지는 계속 |
+| `timeout`, `unknown_log_type`, `작업자가 비정상 종료했다`, `예외이름: 내용` | 파일(`FileResult.error`. 검증기에서는 `failed_files`, 단 `unknown_log_type`은 읽지 않으므로 `unknown_files`에만) | 30초 초과 / 이름 규칙에 안 맞음 / 작업자 종료 / 읽기 오류 | 파일 하나만 실패. 나머지는 계속. 작업자 종료와 OS 오류(없는 파일 제외)는 2초 뒤 한 번 더 해 본 뒤의 결과다(-256). 그 파일만 다시 읽으려면 그 `FileJob`만 `parse_files`에 넘긴다 |
 
 ## 7. DATA 형식을 바꿀 때
 
@@ -184,14 +185,20 @@ python log_generator/generate_site.py --output datasets/site-small   # PM 3대 �
 
 - **모듈 설정:** PM마다 모듈 하나. 1차 멘토링 기록의 구조(`Base Log Path\YYYYMMDD\Module1\`)처럼 날짜 폴더 아래 모듈 폴더가 있다. **모듈 폴더 이름(`PM1`)과 로그 줄 머리의 PM 이름(`Module1`)은 일부러 다르게 만들었다.** 실제 설비도 다를 수 있다고 보고(11-02 금준영) 등록은 `pm`=`Module1`(로그에 적힌 그대로), 경로 틀 `<output>/{날짜}/PM1`, 화면에 보이는 이름은 폴더 이름 `PM1`이다. 모듈의 `aliases`에 알람 줄의 PM 이름(`PM1`~`PM3`)을 넣어야 알람이 그 모듈에 이어진다.
 - **알람:** 설정은 설비마다 알람 파일 하나다(`alarm_roots: {설비 ID: 경로}`, -163). 기본 사이트는 PM마다 알람 루트(`<output>/Module1_alarm/{날짜}.log`)를 두므로, PM마다 설비를 하나씩 등록한다(`EQ1`~`EQ3`). 설비 하나에 알람 파일 하나인 구성은 아래 시연 세트처럼 `alarm_layout="equipment"`로 만든다(`<output>/alarm/{날짜}.log`, 세 PM의 줄이 시각순으로 섞임). 실제가 어느 쪽인지는 5차 멘토링에서 확인한다(설계 4.3). 권장 설정값은 `truth/metadata.json`의 `pms[].equipment_id`·`alarm_roots`·`pm_aliases`에 있다.
-- **들어 있는 것:** 기본 사이트는 정상 공정만 있다. PM마다 하루 약 22장(PROC 뒤 POST), Step은 1~5분, 자정을 넘는 공정이 자연스럽게 생긴다. 웨이퍼 배정(-171), 4차 멘토링 시나리오(-172), 노이즈(-173)는 뒤 작업에서 더한다.
-- **정답:** `truth/labels.jsonl`은 모든 줄의 필드 정답이다(2장 형식). `source_root`는 모듈 로그면 로그에 적힌 PM 이름(`Module1`, 폴더 이름 `PM1`이 아님), 알람이면 알람 루트 폴더 이름(`Module1_alarm`·`alarm`)이고, `source_file`은 출력 폴더 기준 상대 경로(`20261006/PM1/sequence_10.log`)다. 시나리오를 넣으면 `truth/incidents.json`에 사건 정답(핵심 오류·전파·관련 알람·확인할 곳)이 생긴다. 근거는 출력 폴더 기준 `날짜/모듈 폴더/파일:행`(알람은 `alarm/날짜.log:행`)이다. 같은 시드면 바이트 단위로 같다.
+- **들어 있는 것:** 기본 사이트는 정상 공정만 있다. PM마다 하루 약 22장(PROC 뒤 POST), Step은 1~5분이다. 웨이퍼는 4차 멘토링 규칙대로 배정한다(-171): FOUP마다 25장, 로드 포트 A·B·C 차례, 웨이퍼 k(슬롯 k-1)는 PM ((k-1) mod PM 수)+1이 맡아 PM n의 PROC 줄 웨이퍼 값은 늘 `LOT.<포트>0n`이다. PROC 안 함수의 `wafer id :` 줄은 공정 동안 같은 값이다. PM1은 첫날 마지막 PROC를 23시 50분대에 시작해 자정 뒤에 끝내고, 그 POST는 다음 날 폴더에 있다(D03: 각자 시작 날짜의 공정). 4차 멘토링 시나리오(-172), 노이즈(-173)는 뒤 작업에서 더한다.
+- **정답:** `truth/labels.jsonl`은 모든 줄의 필드 정답이다(2장 형식). `source_root`는 모듈 로그면 로그에 적힌 PM 이름(`Module1`, 폴더 이름 `PM1`이 아님), 알람이면 알람 루트 폴더 이름(`Module1_alarm`·`alarm`)이고, `source_file`은 출력 폴더 기준 상대 경로(`20261006/PM1/sequence_10.log`)다. `truth/processes.jsonl`은 공정(PROC·POST 따로) 하나에 한 줄이다: PM·폴더·종류·레시피·LOT·웨이퍼·슬롯(POST는 비움)·시작 날짜·시작/끝 시각·상태·넣은 시나리오·시작 줄 위치(공정 파일). 그날 공정 목록과 Run–End 복원을 맞춰 볼 때 쓴다. 시나리오를 넣으면 `truth/incidents.json`에 사건 정답(핵심 오류·전파·관련 알람·확인할 곳)이 생긴다. 근거는 출력 폴더 기준 `날짜/모듈 폴더/파일:행`(알람은 `alarm/날짜.log:행`)이다. 같은 시드면 바이트 단위로 같다.
 - 생성 결과(`datasets/`)는 Git에 넣지 않는다.
 
 **멘토 시연 세트(-207):** 설치본과 함께 보내는 예시 로그다. 설비 하나(`EQ1`)에 PM 3대 × 1일(2026-10-06), 알람 파일 하나, PM마다 오류 공정 하나(PM1 S1 직접 오류 중단 · PM2 RS0 호출 연쇄 중단 · PM3 RS1 인터록 알람만)와 나머지 정상 공정이 있다. 폴더 안 `README.md`에 분석 설정값과 나와야 하는 사건(근거 파일·행)이 자동으로 적힌다.
 
 ```bash
 python log_generator/generate_site.py --demo --output datasets/demo   # 로그 약 3MB
+```
+
+**실제 규모 하루(-175):** 저장·조회 속도를 잴 때 쓴다(BE -84 등). PM 3대 × 1일, PM마다 약 176MB·205만 줄·파일 2,229개로 실제 환경 수치에 맞췄다. 모듈 설정은 위 사이트와 같고(`{날짜}/PM1`, `pm`=`Module1`) 알람 파일은 없다. 정답은 공정 단위(`truth/processes.jsonl`, 위와 같은 형식)뿐이다. DATA 측정값(파싱 작업자 4개 23초, 저장 줄당 594B·하루 약 1.1GB·73초)은 설계 9장에 있다.
+
+```bash
+python log_generator/generate_site.py --day --output datasets/site-day   # 3대 약 530MB, 2분쯤
 ```
 
 ## 9. 모듈 등록 전 로그 루트 탐색 (BE 1·FE, S15P31B107-251)
@@ -211,3 +218,9 @@ found = discover_modules(r"D:\EQLog", profile, target_date="20260901")  # 사용
   - 없는 경로·권한 없음은 `FileNotFoundError`·`PermissionError`로 올린다. "후보 없음"과 구분해야 한다.
 - **BE 1(이어진):** 등록 전 API 하나로 감싸면 된다. 지금의 `inferPathTemplate`(경로 문자열 안의 날짜만 찾음)과 `findPmCandidates`(날짜 필수)를 이 결과로 대신할 수 있다. 작업자 프로세스에서 돌리고, 계약(`docs/api/API_CONTRACT.json`)과 FE 생성 타입을 함께 고친다.
 - **FE(하수연):** 루트 선택 → 후보 목록(폴더 이름, 로그에 적힌 PM 이름과 근거, 있는 날) → 설비 식별번호 입력(사용자가 직접) → 등록. "다른 날짜에서 찾기"는 늘 둔다(최신 N개 밖의 날짜에만 있는 모듈). 등록값은 `pm`=고른 `log_names[].pm`, `root.path_template`=`path_template`, 화면 이름은 `folder`(없으면 `pm`). `log_names`가 둘 이상이면 사용자가 고르고, 비어 있으면 직접 입력한다. `state`가 `found`가 아니면 그때 날짜 선택을 띄운다.
+
+## BE 1 파일 실행 연결 (-255)
+
+[파일 실행 단계](../FILE_PIPELINE.md)는 list_files/files_in_range를 별도 metadata 프로세스에서 호출하고, process_index/full의 공정 파일을 먼저 처리한 뒤 full 범위 파일을 job별로 중복 제거한다. DATA FileResult는 모아서 보관하지 않고 EventIngest에 하나씩 저장하며 원래 파일/행/시각/통계를 보존한다. 대상/다음 날 파일을 읽되 실행 귀속·다음 날 Run 경계 해석은 BE 2의 후속 책임이다.
+
+parse_files에 선택적 cancel_event(is_set 프로토콜)를 추가해 기존 run_jobs로 전달한다. 취소 시 unknown 파일 처리와 자식 작업자 대기에서 InterruptedError를 전달하고 기존 finally로 정리한다. BE 1은 thread next()를 회수한 뒤 generator를 닫는다. 미지정 호출·DATA DTO/JSON 출력은 유지한다. 이 연결은 -180의 경량 DTO/segment 규약 확정을 의미하지 않는다.

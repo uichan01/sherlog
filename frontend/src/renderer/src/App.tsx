@@ -3,7 +3,7 @@ import { BackendHistoryModel, activeHistoryRow } from './home/backendHistory.ts'
 import { AnalysisWizard, WizardPage } from './components/AnalysisWizard'
 import type { ResultSection, ResultNavigationRequest, ResultLinks } from './components/navigation'
 import { BackendResultWorkspace } from './results/backend/BackendResultWorkspace'
-import type { ApiJobProgress } from '../../shared/api-types.ts'
+import type { ApiJobProgress, ApiJobListItem } from '../../shared/api-types.ts'
 import { BackendJobModel, jobStatus } from './analysis-progress/backend/model.ts'
 import { BackendJobScreen } from './analysis-progress/backend/BackendJobScreen'
 import type { BackendReadingSelection } from './parsing-profile/backend/model.ts'
@@ -20,7 +20,9 @@ import { ProgressScreen } from './analysis-progress/ProgressScreen'
 import { createMockProgressAdapter } from './analysis-progress/mockAdapter.ts'
 import type { ProgressAdapter } from './analysis-progress/types.ts'
 import type { AnalysisPreviewReceipt } from './analysis-confirmation/types.ts'
-import { HomeScreen } from './home/HomeScreen'
+import { HomeScreen, type AnalysisDraftSummary } from './home/HomeScreen'
+import { UsageGuide } from './components/FirstRunGuide'
+import { BackendConnectionNotice } from './components/BackendConnectionNotice'
 import { SettingsScreen } from './analysis-settings/SettingsScreen'
 import { SettingsModel } from './analysis-settings/model.ts'
 import { createMockSettingsAdapter, initialSettings } from './analysis-settings/mockAdapter.ts'
@@ -60,11 +62,29 @@ function initialTheme(): 'light' | 'dark' {
 }
 const REAL_JOB_KEY = 'sherlog.last-real-job'
 type AppStep = 1 | 2 | 3 | 4 | 'review' | 'baseline-create' | 'progress' | 'home' | 'settings' | 'results' | 'empty-results' | 'backend-job' | 'backend-results'
+type PreparationStep = 1 | 2 | 3 | 4 | 'review' | 'baseline-create'
+type AnalysisDraft = {
+  id: string
+  savedAt: number
+  step: PreparationStep
+  settings?: SettingsSnapshot
+  logs: LogSelection | null
+  reading: ReadingSelection | null
+  actualReading: BackendReadingSelection | null
+  comparison: ComparisonSelection | null
+  review: ReviewLaunch | null
+  completedReview: string
+  reviewed: { logsKey: string; profile: ProfileOption } | null
+  creation: CreationScope | null
+  createdBaseline: { readingKey: string; item: BaselineOption } | null
+  backendReady: boolean
+}
 type SherlogHistoryState = { sherlog: true; index: number; step: AppStep; section: ResultSection }
 const resultNames:Record<ResultSection,string>={results:'웨이퍼',anomaly:'이상 분석',comparison:'모듈 비교',heatmap:'정상 기준'}
 const resultSections:Record<string,ResultSection>={'웨이퍼':'results','웨이퍼 결과':'results','이상 분석':'anomaly','모듈 비교':'comparison','정상 기준':'heatmap'}
 const noSubscription = () => () => {}
 const noJobSnapshot = () => null
+const preparationNames: Record<PreparationStep, string> = { 1: '로그 선택', 2: '읽는 방법', 3: '비교 기준', 4: '확인 · 분석 시작', review: '프로파일 검토', 'baseline-create': '정상 기준 만들기' }
 function restoreRealJob() { try { const id=localStorage.getItem(REAL_JOB_KEY);return window.sherlog?.backend&&id?new BackendJobModel(window.sherlog.backend,null,id):null } catch { return null } }
 function isAppStep(value:unknown):value is AppStep { return value===1||value===2||value===3||value===4||['review','baseline-create','progress','home','settings','results','empty-results','backend-job','backend-results'].includes(String(value)) }
 function historyState(value:unknown):SherlogHistoryState|null {
@@ -90,9 +110,9 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const realState=useSyncExternalStore(realJob?.subscribe||noSubscription,realJob?.snapshot||noJobSnapshot)
   const [draftSettings, setDraftSettings] = useState<SettingsSnapshot | undefined>(undefined)
   const [source] = useState(() => adapter || (window.sherlog?.backend ? createBackendCatalogAdapter(window.sherlog.backend) : createMockAdapter()))
-  const [realHistory] = useState(() => source.source==='backend' && window.sherlog?.backend ? new BackendHistoryModel(window.sherlog.backend,{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)}) : null)
+  const [realHistory] = useState(() => source.source==='backend' && window.sherlog?.backend ? new BackendHistoryModel(window.sherlog.backend) : null)
   const realHistoryState=useSyncExternalStore(realHistory?.subscribe||noSubscription,realHistory?.snapshot||noJobSnapshot)
-  const trackedActive=Boolean(realHistoryState?.rows.some(activeHistoryRow))
+  const trackedActive=Boolean(realHistoryState && realHistory?.hasActive())
   const [profileStore] = useState(() => createSessionProfileStore(profileAdapter || createMockProfileAdapter()))
   const profileSource = profileStore.adapter
   const [reviewSource] = useState(() => reviewAdapter || createMockReviewAdapter())
@@ -117,11 +137,13 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const [draftNotice, setDraftNotice] = useState('')
   const [closeRequest, setCloseRequest] = useState(0)
   const [wizardOpen, setWizardOpen] = useState(false)
-  const [draftStep, setDraftStep] = useState<typeof step>(1)
+  const [draftStep, setDraftStep] = useState<PreparationStep>(1)
   const [hasDraft, setHasDraft] = useState(false)
+  const [drafts, setDrafts] = useState<AnalysisDraft[]>([])
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(null)
   const [background, setBackground] = useState<'home' | 'settings' | 'results' | 'backend-results' | 'progress' | 'backend-job' | 'empty-results'>(designPreview?.screen || 'home')
   const [actualReading, setActualReading] = useState<BackendReadingSelection | null>(null)
-  const isPreparation = (value: typeof step) => typeof value === 'number' || value === 'review' || value === 'baseline-create'
+  const isPreparation = (value: typeof step): value is PreparationStep => typeof value === 'number' || value === 'review' || value === 'baseline-create'
   const current = typeof step === 'number' ? step : step === 'review' ? 2 : step === 'baseline-create' ? 3 : 1
   const [previewSubmitting, setPreviewSubmitting] = useState(false)
   const closeBlocked = Boolean(previewSubmitting || realState?.submitting || realState?.uncertain || realState?.suggestedId)
@@ -132,8 +154,23 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     if(value!=='backend-job')setViewedJob(null)
     updateStep(value)
   }
-  function storeDraft() { setWizardOpen(false) }
-  function discardDraft() { setWizardOpen(false); setHasDraft(false); setLogs(null); setReading(null); setActualReading(null); setComparison(null); setReview(null); setCreation(null); setReviewed(null); setCreatedBaseline(null); if (realJob?.choice && !realState?.id && !realJob.blocksNew()) setRealJob(null); updateStep(background) }
+  function captureDraft(id: string): AnalysisDraft {
+    return structuredClone({ id, savedAt: Date.now(), step: draftStep, settings: draftSettings, logs, reading, actualReading, comparison, review, completedReview, reviewed, creation, createdBaseline, backendReady: Boolean(realJob?.choice && !realState?.id) })
+  }
+  function clearDraftEditor() {
+    setLogs(null); setReading(null); setActualReading(null); setComparison(null); setReview(null); setCreation(null); setReviewed(null); setCreatedBaseline(null); setCompletedReview(''); setDraftNotice('')
+    if (realJob?.choice && !realState?.id && !realJob.blocksNew()) setRealJob(null)
+  }
+  function storeDraft() {
+    const id = activeDraftId || crypto.randomUUID()
+    const saved = captureDraft(id)
+    setDrafts(rows => [saved, ...rows.filter(row => row.id !== id)])
+    setActiveDraftId(id); setHasDraft(true); setWizardOpen(false)
+  }
+  function discardDraft() {
+    if (activeDraftId) setDrafts(rows => rows.filter(row => row.id !== activeDraftId))
+    setActiveDraftId(null); setWizardOpen(false); setHasDraft(false); clearDraftEditor(); updateStep(background)
+  }
   const resultRef = useRef(result)
   const historyIndex = useRef(1)
   const historyReady = useRef(false)
@@ -148,18 +185,33 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     if (draftSettings) { const request = structuredClone({ ...receipt.request, settingsSnapshot: draftSettings }); receipt = { ...receipt, request, requestKey: requestKey(request) } }
     const key = crypto.randomUUID()
     setEntries(rows => addHistory(rows, { id: key, startedAt: Date.now(), receipt, update: { snapshot: null, starting: true, cancelling: false, error: '' } }))
-    setHasDraft(false); setProgress({ key, receipt: structuredClone(receipt) }); setStep('progress')
+    if (activeDraftId) setDrafts(rows => rows.filter(row => row.id !== activeDraftId))
+    setActiveDraftId(null); setHasDraft(false); setProgress({ key, receipt: structuredClone(receipt) }); setStep('progress')
   }
   function newAnalysis() {
-    const savedSettings = settingsModel.snapshot().saved.revision ? settingsModel.capture() : undefined
-    if (hasDraft && savedSettings?.source === draftSettings?.source && JSON.stringify(savedSettings?.data) === JSON.stringify(draftSettings?.data)) { setBackground(page); updateStep(draftStep); setWizardOpen(true); return }
-    setDraftNotice(hasDraft ? '저장된 분석 설정이 변경되어 로그와 프로파일을 다시 확인해 주세요. 이전 검증을 새 설정에 재사용하지 않아요.' : '')
     if(realJob?.blocksNew()){setViewedJob(null);setStep('backend-job');return}
     const existing=realHistoryState?.rows.find(activeHistoryRow);if(existing){openActualStatus(existing.id);return}
     if (entries.some(activeEntry)) return
-    setReviewed(null); setCompletedReview(''); setActualReading(null)
+    setActiveDraftId(null); setHasDraft(false); clearDraftEditor()
     setDraftSettings(settingsModel.snapshot().saved.revision ? settingsModel.capture() : undefined)
-    setDraft(value => value + 1); setLogs(null); setReading(null); setComparison(null); setReview(null); setCreation(null); setProgress(null); setCreatedBaseline(null); setStep(1)
+    setDraft(value => value + 1); setProgress(null); setStep(1)
+  }
+  function openDraft(id: string) {
+    const stored = drafts.find(row => row.id === id)
+    if (!stored || entries.some(activeEntry) || realJob?.blocksNew() || trackedActive) return
+    const savedSettings = settingsModel.snapshot().saved.revision ? settingsModel.capture() : undefined
+    const settingsMatch = savedSettings?.source === stored.settings?.source && JSON.stringify(savedSettings?.data) === JSON.stringify(stored.settings?.data)
+    const restored: AnalysisDraft = settingsMatch ? structuredClone(stored) : { ...structuredClone(stored), step: 1, settings: savedSettings, logs: null, reading: null, actualReading: null, comparison: null, review: null, completedReview: '', reviewed: null, creation: null, createdBaseline: null, backendReady: false }
+    setDraftNotice(settingsMatch ? '' : '저장된 분석 설정이 변경되어 로그와 프로파일을 다시 확인해 주세요. 이전 검증을 새 설정에 재사용하지 않아요.')
+    setActiveDraftId(restored.id); setHasDraft(true); setDraftSettings(restored.settings); setDraft(value => value + 1)
+    setLogs(restored.logs); setReading(restored.reading); setActualReading(restored.actualReading); setComparison(restored.comparison); setReview(restored.review); setCompletedReview(restored.completedReview); setReviewed(restored.reviewed); setCreation(restored.creation); setCreatedBaseline(restored.createdBaseline)
+    if (restored.backendReady && restored.actualReading && window.sherlog?.backend) setRealJob(new BackendJobModel(window.sherlog.backend, restored.actualReading))
+    else if (realJob?.choice && !realState?.id && !realJob.blocksNew()) setRealJob(null)
+    setBackground(page === 'backend-job' ? 'home' : page); setDraftStep(restored.step); updateStep(restored.step); setWizardOpen(true)
+  }
+  function deleteDraft(id: string) {
+    setDrafts(rows => rows.filter(row => row.id !== id))
+    if (activeDraftId === id) { setActiveDraftId(null); setHasDraft(false); clearDraftEditor() }
   }
   function openHistory(entry: HistoryEntry) {
     const active = entries.find(activeEntry)
@@ -192,26 +244,27 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     else if(viewedState?.id!==id)setViewedJob(new BackendJobModel(window.sherlog.backend,null,id))
     setStep('backend-job')
   }
-  async function openActualHistory(job:ApiJobProgress,wantResult:boolean) {
+  async function openActualHistory(job:ApiJobListItem,wantResult:boolean) {
     if(!window.sherlog?.backend)throw Error('백엔드 연결이 필요해요.')
     if(wantResult){
       const response=await window.sherlog.backend.getJob({path:{job_id:job.job_id}})
       if(!response.ok)throw Error(response.status===404?'서버에서 작업을 찾지 못했어요.':'작업 결과 상태를 확인하지 못했어요. 다시 조회해 주세요.')
       if(response.data.job_id!==job.job_id)throw Error('다른 작업의 응답이에요.')
       realHistory?.observe(response.data)
-      if(response.data.status==='completed'){setActualResult(structuredClone(response.data));setStep('backend-results');return}
+      if(['completed','failed','cancelled'].includes(response.data.status)){setActualResult(structuredClone(response.data));setStep('backend-results');return}
     }
     openActualStatus(job.job_id)
   }
   useEffect(()=>{void viewedJob?.initialize();return()=>viewedJob?.dispose()},[viewedJob])
   useEffect(()=>{realHistory?.initialize();return()=>realHistory?.dispose()},[realHistory])
+  useEffect(()=>{const id=realHistoryState?.deletedId;if(!id)return;if(realState?.id===id)setRealJob(null);if(viewedState?.id===id)setViewedJob(null);if(actualResult?.job_id===id)setActualResult(null);try{if(localStorage.getItem(REAL_JOB_KEY)===id)localStorage.removeItem(REAL_JOB_KEY)}catch{}},[realHistoryState?.deletedId])
   useEffect(()=>{if(realState?.job)realHistory?.observe(realState.job)},[realHistory,realState?.job])
   useEffect(()=>{if(viewedState?.job)realHistory?.observe(viewedState.job)},[realHistory,viewedState?.job])
   useEffect(()=>{realHistory?.setVisible(page==='home'&&!wizardOpen)},[realHistory,page,wizardOpen])
   const statusModel=viewedJob||realJob,statusState=viewedState||realState
   useEffect(()=>{void realJob?.initialize();return()=>realJob?.dispose()},[realJob])
   useEffect(()=>{if(realState?.job){try{localStorage.setItem(REAL_JOB_KEY,realState.job.job_id)}catch{}}},[realState?.job?.job_id])
-  useEffect(() => { if (wizardOpen && step === 4 && actualReading && logs?.dataSource === 'backend' && realState?.id && realJob?.choice) { setHasDraft(false); setWizardOpen(false); setBackground('backend-job'); updateStep('backend-job') } }, [wizardOpen, step, actualReading, logs, realState?.id, realJob])
+  useEffect(() => { if (wizardOpen && step === 4 && actualReading && logs?.dataSource === 'backend' && realState?.id && realJob?.choice) { if (activeDraftId) setDrafts(rows => rows.filter(row => row.id !== activeDraftId)); setActiveDraftId(null); setHasDraft(false); setWizardOpen(false); setBackground('backend-job'); updateStep('backend-job') } }, [wizardOpen, step, actualReading, logs, realState?.id, realJob, activeDraftId])
   useEffect(()=>{resultRef.current=result},[result])
   useEffect(() => {
     if (window.sherlog?.backend) return
@@ -265,12 +318,24 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     document.documentElement.style.colorScheme = theme
     try { localStorage.setItem('sherlog.theme', theme) } catch { /* 화면 전환은 유지 */ }
   }, [theme])
+  const draftSummaries: AnalysisDraftSummary[] = drafts.map(item => {
+    const date = item.logs?.date
+    const moduleName = item.logs?.moduleId.replace(/^module/i, 'Module')
+    const profile = item.reading?.profile.name || item.actualReading?.profile_version
+    return {
+      id: item.id,
+      savedAt: item.savedAt,
+      title: date && moduleName ? `${date.slice(0, 4)}.${date.slice(4, 6)}.${date.slice(6, 8)} · ${moduleName}` : '날짜·모듈 선택 전',
+      subtitle: profile ? `${profile} · 로그 파일 ${item.logs?.summary.file_count ?? 0}개` : item.logs ? `로그 파일 ${item.logs.summary.file_count}개 · 읽는 방법 선택 전` : '아직 선택한 로그가 없어요.',
+      stepLabel: preparationNames[item.step]
+    }
+  })
   return <TooltipProvider delayDuration={300}>
     <div inert={wizardOpen} aria-hidden={wizardOpen || undefined}>
     <header className="selection-appbar">
       <span className="sl-logo">SHERLOG</span><span className="selection-breadcrumb"><button type="button" className="home-link" onClick={goHome}>홈</button>{page === 'settings' ? ' › 분석 설정' : page === 'results' || page === 'empty-results' ? ` › ${resultSection}` : page === 'backend-results' ? ' › 실제 저장 결과' : page === 'backend-job' ? ' › 실제 작업 접수·상태' : page === 'progress' ? ' › 분석 진행' : ''}</span>
-      {hasDraft && !wizardOpen && page !== 'settings' && <Button variant="outline" className="wizard-resume" onClick={newAnalysis}>작성 중인 분석 이어서 열기</Button>}
       <GlobalSearch modules={settingsModel.snapshot().draft.modules} availableResults={new Set((['results','anomaly','comparison','heatmap'] as const).filter(section=>Boolean(({results:resultLinks.onResults,anomaly:resultLinks.onAnomaly,comparison:resultLinks.onComparison,heatmap:resultLinks.onHeatmap})[section])))} onNavigate={navigateFromSearch} />
+      <UsageGuide realMode={source.source === 'backend'} onSettings={() => setStep('settings')} />
       <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="selection-theme" aria-label={theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
         <span className="design-theme" aria-hidden="true" /><span className="selection-sun" aria-hidden="true">☼</span>
       </Button></TooltipTrigger><TooltipContent>{theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'}</TooltipContent></Tooltip><span className="design-header-line" aria-hidden="true" />
@@ -280,10 +345,10 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     <div data-analysis-page="empty-results" hidden={page!=='empty-results'}><ResultEmptyScreen section={resultNavigation.section} links={resultLinks} onHome={goHome} onSettings={()=>setStep('settings')} onNew={newAnalysis}/></div>
     {actualResult&&window.sherlog?.backend&&<div data-analysis-page="backend-results" hidden={page!=='backend-results'}><BackendResultWorkspace navigation={resultNavigation} key={actualResult.job_id} api={window.sherlog.backend} job={actualResult} onHome={goHome} onSettings={()=>setStep('settings')} onStatus={()=>openActualStatus(actualResult.job_id)}/></div>}
     {statusModel && (!statusModel.choice || statusState?.id || !hasDraft) && <div data-analysis-page="backend-job" hidden={page!=='backend-job'}><BackendJobScreen key={statusModel.viewKey} model={statusModel} onResults={job=>{setActualResult(structuredClone(job));setStep('backend-results')}} onHome={goHome} onBack={newAnalysis}/></div>}
-    <div data-analysis-page="home" hidden={page !== 'home'}><HomeScreen realHistory={realHistory} onRealOpen={openActualHistory} realJobPanel={realJob&&<aside className="backend-job-shortcut" aria-label="마지막 실제 작업"><strong>{realState?.job?jobStatus[realState.job.status]:realState?.submitting?'실제 작업 접수 중':'실제 작업 상태 확인/접수 준비'}</strong><span className="sr-only">{realState?.id||'아직 작업 ID 없음'}</span>{realState?.job&&<span>{realState.job.target_date.slice(4,6)}/{realState.job.target_date.slice(6)} · {realState.job.pm}</span>}<Button variant="outline" onClick={()=>{if(realJob.choice&&!realState?.id)setStep(4);else openActualStatus(realState?.id||'')}}>실제 작업 상태 열기</Button></aside>} realMode={source.source==='backend'} canStart={!realJob?.blocksNew()&&!trackedActive} entries={entries} onNew={newAnalysis} onOpen={openHistory} onSettings={() => setStep('settings')} {...resultLinks} currentId={progress?.key} /></div>
+    <div data-analysis-page="home" hidden={page !== 'home'}><HomeScreen realHistory={realHistory} onRealOpen={openActualHistory} realJobPanel={realJob&&<aside className="backend-job-shortcut" aria-label="마지막 실제 작업"><strong>{realState?.job?jobStatus[realState.job.status]:realState?.submitting?'실제 작업 접수 중':'실제 작업 상태 확인/접수 준비'}</strong><span className="sr-only">{realState?.id||'아직 작업 ID 없음'}</span>{realState?.job&&<span>{realState.job.target_date.slice(4,6)}/{realState.job.target_date.slice(6)} · {realState.job.pm}</span>}<Button variant="outline" onClick={()=>{if(realJob.choice&&!realState?.id)setStep(4);else openActualStatus(realState?.id||'')}}>실제 작업 상태 열기</Button></aside>} realMode={source.source==='backend'} canStart={!realJob?.blocksNew()&&!trackedActive} entries={entries} drafts={draftSummaries} onOpenDraft={openDraft} onDeleteDraft={deleteDraft} onNew={newAnalysis} onOpen={openHistory} onSettings={() => setStep('settings')} {...resultLinks} currentId={progress?.key} /></div>
     <div data-analysis-page="settings" hidden={page !== 'settings'}><SettingsScreen resultLinks={resultLinks} model={settingsModel} onHome={() => setStep('home')} onNew={newAnalysis} canStart={!entries.some(activeEntry)&&!realJob?.blocksNew()&&!trackedActive} /></div>
     </div>
-    <AnalysisWizard pageKey={String(step)} theme={theme} onTheme={() => setTheme(theme === 'light' ? 'dark' : 'light')} closeRequest={closeRequest} open={wizardOpen} current={current} blocked={closeBlocked} canVisit={[true, current >= 2 && Boolean(logs), current >= 3 && Boolean(reading || actualReading), current >= 4 && Boolean(comparison || (actualReading && realJob?.choice))]} onVisit={setStep} onStore={storeDraft} onDiscard={discardDraft}>
+    <AnalysisWizard pageKey={String(step)} closeRequest={closeRequest} open={wizardOpen} current={current} blocked={closeBlocked} canVisit={[true, current >= 2 && Boolean(logs), current >= 3 && Boolean(reading || actualReading), current >= 4 && Boolean(comparison || (actualReading && realJob?.choice))]} onVisit={setStep} onStore={storeDraft} onDiscard={discardDraft}>
     {draftNotice && <p className="wizard-draft-notice caption" role="status">{draftNotice}</p>}
     <WizardPage page="1" active={step === 1}><LogSelectionScreen key={draft} adapter={source} onSettingsSaved={saved => { setDraftSettings(saved); setLogs(null); setReading(null); setActualReading(null); setComparison(null); setReview(null); setCreation(null); setReviewed(null); setCreatedBaseline(null); if (realJob?.choice && !realState?.id && !realJob.blocksNew()) setRealJob(null); void settingsModel.load() }} onCancel={() => setCloseRequest(value => value + 1)} onNext={value => { if (!logs || logKey(logs) !== logKey(value)) { setReading(null); setActualReading(null); setComparison(null); setReview(null); setCreation(null); setReviewed(null); setCreatedBaseline(null); if (realJob?.choice && !realState?.id && !realJob.blocksNew()) setRealJob(null) }; setLogs(value);setStep(2) }} /></WizardPage>
     {logs && <WizardPage page="2" active={step === 2}>{logs.dataSource==='backend' ? (window.sherlog?.backend ? <BackendProfileScreen key={`${draft}:${logKey(logs)}`} logs={logs} api={window.sherlog.backend} onBack={()=>setStep(1)} onSubmit={prepareActualJob}/> : <p role="alert">실제 프로파일을 조회하려면 Electron 백엔드 연결이 필요해요.</p>) : <ParsingProfileScreen key={`${draft}:${logKey(logs)}`} logs={logs} adapter={profileSource} onBack={() => setStep(1)} onNext={value => { if (!reading || readingKey(reading) !== readingKey(value)) { setComparison(null); setCreation(null); setCreatedBaseline(null) }; setReading(value); setStep(3) }} onReview={startReview} onResumeReview={review && completedReview !== review.id && logKey(review.logs) === logKey(logs) ? () => setStep('review') : undefined} reviewedProfile={reviewed?.logsKey === logKey(logs) ? reviewed.profile : undefined} />}</WizardPage>}
@@ -294,5 +359,6 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     {actualReading && logs?.dataSource === 'backend' && <WizardPage page="3" active={step === 3}><BackendComparisonScreen reading={actualReading} onBack={()=>setStep(2)} onNext={confirmActualComparison} blockedReason={realJob?.blocksNew()||trackedActive?'현재 작업이 끝나거나 취소된 뒤 새 분석을 접수할 수 있어요.':''}/></WizardPage>}
     {realJob?.choice && !realState?.id && <WizardPage page="4" active={step === 4 && logs?.dataSource === 'backend'}><BackendJobScreen key={realJob.viewKey} model={realJob} preparation onEdit={setStep} onResults={job => { setActualResult(structuredClone(job)); setStep('backend-results') }} onHome={storeDraft} onBack={() => setStep(3)} /></WizardPage>}
     </AnalysisWizard>
+    {source.source === 'backend' && <BackendConnectionNotice onRecovered={() => { const state = settingsModel.snapshot(); if (!state.loaded && !state.loading) void settingsModel.load() }} />}
   </TooltipProvider>
 }

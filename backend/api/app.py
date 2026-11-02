@@ -23,6 +23,7 @@ from api.event_routes import router as event_router
 from api.incident_routes import router as incident_router
 from api.analysis_routes import router as analysis_router
 from api.baseline_routes import router as baseline_router
+from api.dictionary_routes import router as dictionary_router
 
 SESSION_HEADER = APIKeyHeader(name='X-Sherlog-Session', scheme_name='LocalSession', auto_error=False)
 
@@ -81,4 +82,5 @@ def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory | None = 
     app.include_router(analysis_router)
     app.include_router(incident_router)
     app.include_router(baseline_router)
+    app.include_router(dictionary_router)
     return app

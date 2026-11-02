@@ -2,7 +2,7 @@
 
 > 기준: [TABLE_DEFINITIONS.md](TABLE_DEFINITIONS.md) · 작성일: 2026-10-26
 
-실행 파일은 [backend/storage/schema.sql](../../backend/storage/schema.sql)이다. **11개 테이블·97개 컬럼·19개 FK·UNIQUE 2개·명시적 인덱스 11개**를 정의서와 같은 이름·순서·자료형·NULL·기본값으로 생성한다. 테이블별 PK와 UNIQUE의 자동 인덱스는 11개 명시적 인덱스에 포함하지 않는다. 중복 컬럼이나 관리용 테이블을 추가하지 않았다.
+실행 파일은 [backend/storage/schema.sql](../../backend/storage/schema.sql)이다. **12개 테이블·99개 컬럼·19개 FK·UNIQUE 2개·명시적 인덱스 11개**를 정의서와 같은 이름·순서·자료형·NULL·기본값으로 생성한다. 테이블별 PK와 UNIQUE의 자동 인덱스는 11개 명시적 인덱스에 포함하지 않는다. 중복 컬럼이나 관리용 테이블을 추가하지 않았다.
 
 ## 1. 실행 조건
 
@@ -43,7 +43,7 @@ finally:
     connection.close()
 ```
 
-S15P31B107-66은 이 DDL을 변경 없이 앱 수명주기에 연결하고 새 파일에만 user_version을 원자적으로 설정한다(2026-10-30 모듈 식별 변경 후 2). 기존 파일에 이 예시를 재실행하지 않는다. 버전별 마이그레이션은 후속 범위다.
+S15P31B107-66은 이 DDL을 변경 없이 앱 수명주기에 연결하고 새 파일에만 user_version을 원자적으로 설정한다(2026-10-30 모듈 식별 변경 후 2). 기존 파일에 이 예시를 재실행하지 않는다. v3는 -198 에러 사전 테이블을 추가한다. v2→v3 명시적 백업·이전은 [보존 안내](../DB_PRESERVATION.md)를 따른다.
 
 ## 3. SQL이 보장하는 제약
 
@@ -68,7 +68,7 @@ raw `status`(원문 SUCCESS/ABORTED 등)·파일 `log_type`·후보 `candidate_t
 
 JSON NULL 문자열은 객체나 배열이 아니므로 거부한다. 선택 JSON의 **SQL NULL**은 허용한다. JSON 내부의 전체 스키마·숫자 단위·참조 존재는 아래 BE 검사 범위다. 앱·로그 시각 CHECK는 문자열 형식을 검사하며 실제 달력 날짜·시간의 유효성과 선후 관계는 BE가 검사한다. [SQLite CHECK 공식 설명](https://www.sqlite.org/lang_createtable.html#check_constraints)
 
-## 4. 트리거 9개
+## 4. 트리거 12개
 
 | 종류 | 개수 | 보장 |
 | --- | ---: | --- |
@@ -77,7 +77,8 @@ JSON NULL 문자열은 객체나 배열이 아니므로 거부한다. 선택 JSO
 | 승인 프로파일 원본 불변 | 2 | 승인 profile_version/profile_json UPDATE 및 기존 승인 ID에 대한 INSERT/REPLACE 차단 |
 | 정상 기준 행 불변 | 2 | 기준 UPDATE 및 기존 PK/범위 버전을 덮어쓰는 INSERT/REPLACE 차단 |
 | 실행 부모 순환 금지 | 2 | 실행 INSERT 및 부모/식별자 UPDATE에서 여러 부모를 경유하는 순환 차단 |
-| **합계** | **9** | |
+| 에러 사전 snapshot 불변 | 3 | UPDATE/DELETE·동일 ID INSERT/REPLACE/IGNORE 차단 |
+| **합계** | **12** | |
 
 승인 프로파일의 validation_json·generation_json 갱신은 원본 규칙 갱신과 구분한다. 승인 규칙·정상 기준을 수정하려면 새 버전을 INSERT한다. 기존 승인 ID나 기준 버전에는 INSERT OR IGNORE/REPLACE를 이용한 재등록도 허용하지 않으므로 먼저 기존 행을 조회한다. 업데이트 트리거만으로는 REPLACE의 삭제+삽입을 막을 수 없어 삽입 검사도 뒀다.
 

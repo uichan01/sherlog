@@ -1,0 +1,85 @@
+{
+  "scope": "Synthetic BE 1 only, 2026-11-02, tracemalloc overhead included; not equipment PC or end-to-end",
+  "runs": [
+    {
+      "kind": "synthetic-be1-only",
+      "python": "3.14.10",
+      "sqlite": "3.50.4",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "synchronous": "FULL",
+      "files": 20,
+      "events_per_file": 1000,
+      "limits": {
+        "max_rows": 5000,
+        "max_bytes": 4194304
+      },
+      "trace_memory": true,
+      "python_tracemalloc_peak_bytes": 2679008,
+      "ingest_seconds": 2.8884628999512643,
+      "projection_seconds": 0.27533669979311526,
+      "projected_events": 20000,
+      "max_page_rows": 1000,
+      "metrics": {
+        "files": 20,
+        "failed_files": 0,
+        "events": 20000,
+        "batches": 20,
+        "input_wait_seconds": 0.4981388992164284,
+        "parse_reported_seconds": 0.0,
+        "elapsed_seconds": 2.8883828001562506,
+        "serialization_seconds": 1.5693829148076475,
+        "write_wait_seconds": 0.657739500515163,
+        "sql_seconds": 0.36674030078575015,
+        "max_batch_rows": 1000,
+        "max_batch_bytes": 302456,
+        "db_bytes": 7270400,
+        "wal_bytes": 4622672,
+        "shm_bytes": 32768,
+        "max_observed_db_bytes": 7270400,
+        "max_observed_wal_bytes": 4622672,
+        "max_observed_shm_bytes": 32768
+      },
+      "note": "No real parsing, BE 2, AI, target PC, continuous RSS/temp peak or forced WAL checkpoint."
+    },
+    {
+      "kind": "synthetic-be1-only",
+      "python": "3.14.10",
+      "sqlite": "3.50.4",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "synchronous": "FULL",
+      "files": 200,
+      "events_per_file": 1000,
+      "limits": {
+        "max_rows": 5000,
+        "max_bytes": 4194304
+      },
+      "trace_memory": true,
+      "python_tracemalloc_peak_bytes": 2702480,
+      "ingest_seconds": 33.414133300073445,
+      "projection_seconds": 1.792216300033033,
+      "projected_events": 200000,
+      "max_page_rows": 1000,
+      "metrics": {
+        "files": 200,
+        "failed_files": 0,
+        "events": 200000,
+        "batches": 200,
+        "input_wait_seconds": 5.3549268008209765,
+        "parse_reported_seconds": 0.0,
+        "elapsed_seconds": 33.41405909997411,
+        "serialization_seconds": 18.43283162289299,
+        "write_wait_seconds": 7.699756992282346,
+        "sql_seconds": 4.176589996786788,
+        "max_batch_rows": 1000,
+        "max_batch_bytes": 304456,
+        "db_bytes": 87171072,
+        "wal_bytes": 4606192,
+        "shm_bytes": 32768,
+        "max_observed_db_bytes": 87171072,
+        "max_observed_wal_bytes": 4606192,
+        "max_observed_shm_bytes": 32768
+      },
+      "note": "No real parsing, BE 2, AI, target PC, continuous RSS/temp peak or forced WAL checkpoint."
+    }
+  ]
+}

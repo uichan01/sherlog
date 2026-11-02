@@ -19,6 +19,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path(__file__).resolve().parent / "log_gen.py"
+SOURCE_NAME = str(SOURCE.relative_to(PROJECT_ROOT)).replace("\\", "/")  # metadata.json의 표시. 이 생성기가 만든 실행 폴더인지 본다
 spec = importlib.util.spec_from_file_location("semes_supplied_log_gen", SOURCE)
 legacy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(legacy)
@@ -82,6 +83,15 @@ def dump(path: Path, data: object) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def _ours(run_dir: Path) -> bool:
+    """이 생성기가 만든 실행 폴더인지. metadata.json에 생성기 표시가 있어야 한다."""
+    marker = run_dir / "metadata.json"
+    try:
+        return not run_dir.is_symlink() and json.loads(marker.read_text(encoding="utf-8")).get("source_generator") == SOURCE_NAME
+    except (OSError, ValueError, AttributeError):  # 없거나 깨졌거나 JSON 객체가 아니면 남의 폴더로 본다
+        return False
+
+
 @dataclass
 class Event:
     id: str
@@ -119,6 +129,7 @@ class RunBuilder:
         self.related_alarm_ids: list[str] = []
         self.omission_anchor_id: str | None = None
         self.parameter_readings: list[dict] = []
+        self.wafer_id: str | None = None  # set by the site generator: a `wafer id :` line follows each Run in that PROC
 
     def add(self, dt: datetime, sub: str, message: str, source_file: str | None = None, **label) -> str:
         """label: event_type and, where the line has them, function, args, status, params [(name, value, unit)], level."""
@@ -135,6 +146,8 @@ class RunBuilder:
         dt = start
         suffix = " " + " ".join(args) if args else ""
         self.add(dt, sub, f"[{sub}] ===> Run {func}{suffix} mode.", event_type="function_run", function=func, args=args)
+        if self.wafer_id:  # fixed for the whole PROC (mentor, 10-29); the dummy drew a new one per line
+            self.add(dt, sub, f"wafer id : {self.wafer_id}", event_type="info")
         dt += timedelta(milliseconds=self.rng.randint(2, 12))
         count = 3 if mode == "parameter" else self.rng.randint(1, 3)
         for j in range(count):
@@ -268,12 +281,13 @@ class RunBuilder:
         dt = start
         if name == legacy.PROC_SUBMODULE:
             recipe, steps = self.recipe, self.steps
-            lot = self.rng.choice(legacy.DUMMY_LOT_IDS)
-            tail = f" {lot}.A01 {lot} 0"
+            lot, wafer, slot = self.next_wafer()
+            tail = f" {wafer} {lot} {slot}"
             job = f"{lot}_PJ1"
         else:  # POST has no wafer, so no LOT·wafer·slot (mentor, 10-29). Real job ID shape unknown.
             recipe, steps = self.post_recipe, RECIPE_STEPS[self.post_recipe]
             tail, job = "", "PJ1"
+            self.wafer_id = None
         path = f"[(@RMS@)]{job}@{dt:%y%m%d%H%M%S}/{self.pm}/RUN/Process/{self.pm}/Process/TEST/{recipe}.rcp{tail}"
         process_start_id = self.process(dt, f"[{name}] ===> Run PROCESS  {path} mode.", name, event_type="process_run")
         if primary:
@@ -388,6 +402,11 @@ class RunBuilder:
         """How long a step stays open after it starts. Scenario runs keep steps back to back."""
         return timedelta(0)
 
+    def next_wafer(self) -> tuple[str, str, int]:
+        """(LOT, wafer, slot) of the next PROC. Scenario runs keep the dummy's single wafer."""
+        lot = self.rng.choice(legacy.DUMMY_LOT_IDS)
+        return lot, f"{lot}.A01", 0
+
     def build(self):
         self.build_process(self.start, primary=True)
         spans = [self.process_span(0)]
@@ -469,10 +488,10 @@ class RunBuilder:
                              f"[RCV][{alarm_id}][Module1]{level}[By:, RID:0002->Clear]", None, alarm_id))
         return sorted(rows, key=lambda row: row[0])
 
-    def log_lines(self) -> dict[str, list[tuple[str, str]]]:
+    def log_lines(self, events: list[Event] | None = None) -> dict[str, list[tuple[str, str]]]:
         """Module log lines by file ("YYYYMMDD/<submodule|sequence>_HH.log"), as (event ID, line) in time order."""
         buckets: dict[str, list[tuple[str, str]]] = {}
-        for e in sorted(self.events, key=lambda item: item.dt):
+        for e in sorted(self.events if events is None else events, key=lambda item: item.dt):
             day, hour = f"{e.dt:%Y%m%d}", f"{e.dt:%H}"
             buckets.setdefault(f"{day}/{e.submodule}_{hour}.log", []).append(
                 (e.id, f"{legacy.fmt_ts(e.dt)}[{self.pm}] {e.loc} {e.message}"))
@@ -500,6 +519,9 @@ class RunBuilder:
         run_dir = root / run_id
         logs = run_dir / "logs"
         alarm = run_dir / "alarm"
+        if run_dir.exists() and any(run_dir.iterdir()) and not _ours(run_dir):
+            # 실제 로그 폴더를 잘못 가리켜도 지우거나 덮어쓰지 않는다(-258)
+            raise ValueError(f"{run_dir}: 비어 있지 않고 이 생성기가 만든 실행 폴더도 아니어서 쓰지 않는다")
         for folder in (logs, alarm):
             if folder.exists():
                 if not folder.resolve().is_relative_to(root.resolve()) or folder.is_symlink():
@@ -570,7 +592,7 @@ class RunBuilder:
             "scams_missing_severity_lines": missing_severity,
             "minimum_log_lines": MIN_LOG_LINES,
             "assumptions": "Synthetic conditional temperature and function timing distributions; POST runs after every SUCCESS PROC with the PROC line structure; no verified equipment behavior.",
-            "source_generator": str(SOURCE.relative_to(PROJECT_ROOT)).replace("\\", "/"),
+            "source_generator": SOURCE_NAME,
         }
         dump(run_dir / "ground_truth.json", truth)
         dump(run_dir / "event_mapping.json", mapping)

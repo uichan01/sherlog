@@ -102,7 +102,7 @@ def test_schema_matches_every_documented_column_key_index_and_default(db):
     tables, foreign_keys, unique, indexes = definition()
     actual_tables = {row["name"] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
     assert actual_tables == set(tables)
-    assert len(tables) == 11 and sum(map(len, tables.values())) == 97
+    assert len(tables) == 12 and sum(map(len, tables.values())) == 99
     actual_foreign_keys, actual_unique, actual_indexes = [], [], []
     for table, columns in tables.items():
         actual = list(db.execute(f'PRAGMA table_info("{table}")'))
@@ -133,7 +133,7 @@ def test_schema_matches_every_documented_column_key_index_and_default(db):
     assert all(row["strict"] == 1 and row["wr"] == 0 for row in db.execute("PRAGMA table_list") if row["name"] in tables)
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
     assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-    assert len(db.execute("SELECT name FROM sqlite_schema WHERE type='trigger'").fetchall()) == 9
+    assert len(db.execute("SELECT name FROM sqlite_schema WHERE type='trigger'").fetchall()) == 12
 
 
 @pytest.mark.parametrize("table,column,value", [

@@ -8,7 +8,7 @@ RUN pip install --no-cache-dir -r requirements.lock
 COPY log_generator/ /tmp/log_generator/
 RUN python /tmp/log_generator/generate_site.py --output /data/logs && rm -rf /tmp/log_generator
 COPY backend/ ./
-COPY deploy/preview/serve_live.py ./
+COPY deploy/preview/serve_live.py deploy/preview/seed_live.py ./
 # 결과 DB는 볼륨 없이 컨테이너 안에 둔다 → BE가 바뀌어 이미지가 새로 만들어지면 초기화된다.
 RUN useradd --create-home sherlog && mkdir -p /data/results && chown -R sherlog /data
 USER sherlog

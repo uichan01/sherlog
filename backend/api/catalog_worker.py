@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import stat
 import sys
+from datetime import datetime, timedelta
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from parsing import catalog
@@ -58,15 +59,35 @@ def dispatch(data):
             except FileNotFoundError:  # 목록을 만든 뒤 지워졌다. 기준 경로 없음이 아니라 다시 조회다
                 return {'changed': True}
         result = {'items': dates, 'identity': identities}
-    elif operation == 'files':
+    elif operation in ('files', 'range'):
         profile = None if data['profile'] is None else ParsingProfile.model_validate(data['profile'])
-        day = Path(template.replace('{날짜}', data['target_date']))
-        try:
-            contained(day, base)
-            day_before = identity(day)
-        except FileNotFoundError:
-            day_before = None
-        files = catalog.list_files(template, data['target_date'], profile, data['pm'])
+        if operation == 'files':
+            dates = [data['target_date']]
+        else:
+            first, last = datetime.fromisoformat(data['start']), datetime.fromisoformat(data['end'])
+            if (last < first or first.tzinfo is not None or last.tzinfo is not None or
+                    (last.date() - first.date()).days > 1):
+                raise ValueError('Invalid local observation range.')
+            dates = []
+            current = first.date()
+            while current <= last.date():
+                dates.append(current.strftime('%Y%m%d'))
+                if current == last.date():
+                    break
+                current += timedelta(days=1)
+        def days_identity():
+            values = []
+            for date in dates:
+                day = Path(template.replace('{날짜}', date))
+                contained(day, base)
+                try:
+                    values.append(identity(day))
+                except FileNotFoundError:
+                    values.append(None)
+            return values
+        day_before = days_identity()
+        files = (catalog.list_files(template, data['target_date'], profile, data['pm']) if operation == 'files' else
+                 catalog.files_in_range(template, data['start'], data['end'], profile, data['pm']))
         identities = []
         for file in files:
             path = base / file.source_file
@@ -78,10 +99,7 @@ def dispatch(data):
                 identities.append(identity(path))
             except FileNotFoundError:  # 목록을 만든 뒤 지워졌다. 기준 경로 없음이 아니라 다시 조회다
                 return {'changed': True}
-        try:
-            day_after = identity(day)
-        except FileNotFoundError:
-            day_after = None
+        day_after = days_identity()
         if day_before != day_after:
             return {'changed': True}
         result = {'items': [file.model_dump(mode='json') for file in files], 'identity': identities}

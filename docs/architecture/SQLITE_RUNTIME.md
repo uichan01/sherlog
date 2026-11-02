@@ -11,8 +11,8 @@
 결과 폴더는 절대 경로의 로컬 고정 디스크여야 한다. Windows는 경로 별칭을 해소한 뒤 볼륨 종류를 검사한다. UNC·장치 경로·매핑 네트워크 드라이브·이동식 드라이브를 거부한다. Linux 개발/CI에서는 NFS·CIFS 등 네트워크 마운트를 거부한다. 이 제한은 결과 DB에 적용한다. 원문 로그 루트의 네트워크 경로 정책은 별개다.
 
 1. 폴더 안 `sherlog.db.lock`을 OS 파일 잠금으로 소유한다. 같은 폴더의 다른 앱은 `DB_IN_USE`로 거부한다. 잠금 파일은 정상 종료 후에도 남기며, 파일 존재 자체로 실행 중을 판단하지 않는다. 프로세스 종료/강제 종료 시 OS가 잠금을 해제한다. DB/잠금 파일의 심볼릭 링크와 하드 링크를 거부한다.
-2. **파일이 없는 경우만** 새 `sherlog.db`를 배타적으로 만들고, DDL과 `PRAGMA user_version=2`(storage/database.py의 SCHEMA_VERSION)를 하나의 트랜잭션으로 커밋한다. 초기 생성 실패는 DDL·버전을 롤백한다. 실패한 빈 파일을 자동 삭제하거나 다음 실행에서 재초기화하지 않는다.
-3. 기존 파일은 읽기 전용으로 먼저 검사한다. `user_version=2` 및 배포 DDL의 테이블·인덱스·트리거 SQL과 정확히 일치해야 한다. `foreign_key_check` 결과도 비어 있어야 한다. 그 뒤 쓰기 연결을 연다. 기존 파일에 초기 생성 DDL이나 자동 보정 SQL을 실행하지 않는다.
+2. **파일이 없는 경우만** 새 `sherlog.db`를 배타적으로 만들고, DDL과 `PRAGMA user_version=3`(storage/database.py의 SCHEMA_VERSION)를 하나의 트랜잭션으로 커밋한다. 초기 생성 실패는 DDL·버전을 롤백한다. 실패한 빈 파일을 자동 삭제하거나 다음 실행에서 재초기화하지 않는다.
+3. 기존 파일은 읽기 전용으로 먼저 검사한다. `user_version=3` 및 배포 DDL의 테이블·인덱스·트리거 SQL과 정확히 일치해야 한다. `foreign_key_check` 결과도 비어 있어야 한다. 그 뒤 쓰기 연결을 연다. 기존 파일에 초기 생성 DDL이나 자동 보정 SQL을 실행하지 않는다.
 4. 매 연결에 `foreign_keys=ON`, `busy_timeout=5000`, 선택한 `synchronous`를 적용한다. writer가 WAL을 설정·확인하고 reader도 WAL을 확인한다. SQLite 3.38+ 및 JSON 함수가 필요하다.
 
 **과거에 schema.sql만 수동 실행한 DB는 user_version=0이므로 거부한다.** 2026-10-30 모듈 식별 변경(analysis_job·normal_baseline의 pm → module_id)으로 버전 2가 되었고, 출시 전 로컬 더미 데이터뿐이라 팀 결정으로 버전 1 DB는 이전하지 않고 DB_UNSUPPORTED_VERSION으로 거부한다(새 결과 폴더로 시작). 0·알 수 없는 버전·상위 버전을 자동 채택하지 않는다. 마이그레이션은 별도 작업이며, 오류 해결 목적으로 기존 파일을 지우거나 버전 숫자만 올리지 않는다. 배포 데이터에 대한 업그레이드를 이번 작업에서 수행하지 않았다.
@@ -101,3 +101,7 @@ StorageError는 SQL·바인딩 값·원문·키·경로를 공개 메시지로 �
 `Database.job_lease(job_id, timeout=5)`는 공통 writer 큐에서 획득을 직렬화하고 연결/쓰기 트랜잭션을 붙잡지 않는다. 대기 초과는 DB_BUSY(503)이며 취소된 큐 항목이 늦은 lease를 생성하지 않도록 정리한다. writer 연결의 TEMP 트리거는 lease가 있는 작업의 analysis_job/log_file/parsed_event/execution 추가·변경·삭제를 `DB_JOB_IN_USE`(409)로 거부한다. 다른 작업과 AI/feedback은 영향을 받지 않는다. main schema.sql·user_version·11개 테이블/97컬럼·인덱스는 유지하며 임시 트리거는 연결 종료 시 사라진다. 후속 -86 purge도 공통 writer를 사용한다.
 
 [미니맵·CSV API](../TIMELINE_EXPORT_API.md)는 lease 안에서 전송 전 행 한도를 검사하고 배치별 read snapshot을 닫은 뒤 네트워크로 보낸다. 중단·실패·종료·120초 만료 시 lease를 해제하며, CSV를 읽지 않는 수신자도 소유 타이머로 정리한다. 스트림 중 배치 사이 writer 커밋·checkpoint와 실제 삭제 거부/해제를 검증한다.
+
+## 에러 사전 v3 (-198)
+
+독립 불변 사전 테이블을 추가한다. v2 DB는 시작 시 자동 변경하지 않으며 [DB 보존 안내](../DB_PRESERVATION.md)의 백업 후 명시적 이전을 사용한다. 스냅샷 도구는 v2/v3의 전체 DDL을 구분해 검증한다. 기존 분석·AI 결과는 변경하지 않는다.

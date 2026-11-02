@@ -1,15 +1,19 @@
-"""합성 사이트 생성기(S15P31B107-170, -207): PM별 로그·알람 루트, 시간 파일, CRLF, 재현성, 기본 프로파일로 모든 줄을
-정답대로 읽는지, 시연 세트(설비 하나 알람 · 오류 시나리오 3건)의 사건 정답이 실제 줄을 가리키는지."""
+"""합성 사이트 생성기(S15P31B107-170, -207, -171): PM별 로그·알람 루트, 시간 파일, CRLF, 재현성, 기본 프로파일로 모든 줄을
+정답대로 읽는지, 시연 세트(설비 하나 알람 · 오류 시나리오 3건)의 사건 정답이 실제 줄을 가리키는지,
+공정 정답(processes.jsonl)이 파서가 읽은 공정 시작과 같고 FOUP 배정·자정 넘김·고정 wafer id 규칙을 지키는지."""
 
 import hashlib
 import json
+import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 
 from parsing.catalog import list_dates, list_files, root_dir
 from parsing.engine import parse_file
+from parsing.models import EventType
 from parsing.profile import ParsingProfile
 
 REPO = Path(__file__).resolve().parents[2]
@@ -116,6 +120,83 @@ def test_the_same_function_never_overlaps_itself_on_one_pm(name, request):
         elif label["event_type"] == "function_end":
             assert state.get(key), key
             state[key] = False
+
+
+def rows_of(out):
+    return [json.loads(line) for line in (out / "truth" / "processes.jsonl").read_text(encoding="utf-8").splitlines()]
+
+
+@pytest.mark.parametrize("name", ["site", "demo"])
+def test_process_truth_matches_the_process_starts_the_parser_reads(name, request):
+    out, meta = request.getfixturevalue(name)
+    by_type = {t.log_type: t for t in PROFILE.log_types}
+    for item in meta["pms"]:
+        template = str(out / item["path_template"])
+        parsed = []
+        for date in list_dates(template):
+            for log_file in list_files(template, date, PROFILE, item["pm"]):
+                if log_file.is_process_file:
+                    events, _ = parse_file(root_dir(template) / log_file.source_file, source_root=item["pm"],
+                                           source_file=log_file.source_file, log_profile=by_type[log_file.log_type],
+                                           profile_version=PROFILE.version_id, pm=item["pm"])
+                    parsed += [(date, e.process_type.value, f"{e.source_file}:{e.line_no}")
+                               for e in events if e.event_type is EventType.PROCESS_RUN]
+        rows = [r for r in rows_of(out) if r["pm"] == item["pm"]]
+        assert parsed and sorted(parsed) == sorted((r["date"], r["process_type"], r["evidence"]) for r in rows)
+
+
+@pytest.mark.parametrize("name", ["site", "demo"])
+def test_wafers_follow_the_foup_rule_and_processes_never_overlap(name, request):
+    out, meta = request.getfixturevalue(name)
+    chambers, seen = len(meta["pms"]), set()
+    for item in meta["pms"]:
+        n = int(item["folder"].removeprefix("PM"))
+        rows = [r for r in rows_of(out) if r["pm"] == item["pm"]]
+        for r in rows:
+            line = line_at(out, r["evidence"])
+            if r["process_type"] == "PROC":  # LOT.<로드 포트><챔버>: PM n 로그의 접미사는 늘 n, 웨이퍼 k(슬롯 k-1)는 챔버 ((k-1) mod 3)+1
+                assert re.fullmatch(rf"{r['lot']}\.[ABC]{n:02d}", r["wafer"]) and r["slot"] % chambers + 1 == n, r
+                assert line.endswith(f".rcp {r['wafer']} {r['lot']} {r['slot']} mode.")
+                assert (r["lot"], r["slot"]) not in seen  # 한 FOUP의 웨이퍼는 한 번만 공정한다
+                seen.add((r["lot"], r["slot"]))
+            else:
+                assert (r["lot"], r["wafer"], r["slot"]) == (None, None, None) and line.endswith(".rcp mode.")
+        assert all(a["end_ts"] < b["start_ts"] for a, b in zip(rows, rows[1:]))  # 한 PM 안에서 공정이 겹치지 않는다
+
+
+def test_a_cut_process_stays_in_the_truth_without_an_end(tmp_path):
+    out = tmp_path / "cut"
+    generate_site(out, pms=1, days=1, scenarios={1: ("RS2", "10:00")})
+    rows = rows_of(out)
+    starts = [line for path in out.glob("*/PM1/FUNC_FNC_*.log")
+              for line in path.read_text(encoding="utf-8").splitlines() if "===> Run PROCESS" in line]
+    assert len(rows) == len(starts)  # 다음 공정이 이어져도 끊긴 공정을 말없이 빼지 않는다
+    cut = [r for r in rows if r["scenario"] == "RS2"]
+    assert len(cut) == 1 and (cut[0]["end_ts"], cut[0]["status"]) == (None, None)
+
+
+def test_pm1_crosses_midnight_and_its_post_starts_the_next_day(site):
+    out, _ = site
+    rows = [r for r in rows_of(out) if r["pm"] == "Module1"]
+    crossing = [i for i, r in enumerate(rows) if r["process_type"] == "PROC" and r["date"] == "20261006"
+                and r["end_ts"] >= "2026-10-07"]
+    assert crossing, "자정을 넘는 PROC가 없다"
+    proc, post = rows[crossing[0]], rows[crossing[0] + 1]
+    assert proc["start_ts"][11:15] == "23:5" and proc["evidence"].startswith("20261006/PM1/")
+    assert post["process_type"] == "POST" and post["date"] == "20261007" and post["evidence"].startswith("20261007/PM1/")
+
+
+def test_wafer_id_lines_stay_fixed_within_a_proc(site):
+    out, meta = site
+    for item in meta["pms"]:
+        procs = [r for r in rows_of(out) if r["pm"] == item["pm"] and r["process_type"] == "PROC"]
+        lines = [line for path in out.glob(f"*/{item['folder']}/Submodule*.log")
+                 for line in path.read_text(encoding="utf-8").splitlines() if " ) wafer id : " in line]
+        assert lines
+        for line in lines:
+            ts = datetime.strptime(line[1:24], "%Y/%m/%d %H:%M:%S.%f").isoformat(timespec="milliseconds")
+            owner = [r for r in procs if r["start_ts"] <= ts <= r["end_ts"]]  # 공정 밖 함수에는 wafer id 줄이 없다
+            assert len(owner) == 1 and line.endswith(f"wafer id : Wafer{owner[0]['slot'] + 1:02d}"), line
 
 
 def test_same_seed_gives_same_bytes_and_overwrites_only_its_own_folder(tmp_path):

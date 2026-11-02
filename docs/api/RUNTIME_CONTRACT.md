@@ -32,9 +32,9 @@
 | 읽기 | 요청별/소유 스레드별 연결과 짧은 읽기 트랜잭션. worker 간 하나의 연결을 무단 공유하지 않는다. | 긴 reader는 WAL checkpoint 진행을 막을 수 있다. |
 | checkpoint | 기본 자동 checkpoint를 출발점으로 삼고 WAL 크기를 측정한다. idle/정상 종료 때 checkpoint 시도. | CSV 스트림 동안 장시간 snapshot을 유지하면 WAL이 커질 수 있다. 매 행/배치 TRUNCATE나 매 작업 VACUUM은 하지 않는다. |
 | 부하 제한 | 초기 실행기는 full/process_index 분석을 전역 1개로 시작한다. 같은 PM 중복은 항상 409. 확장 전 목표 PC에서 CPU/RSS/디스크를 측정한다. | API가 다른 PM에 확장 가능해도 동시에 무제한 실행할 필요는 없다. 초과는 503 BUSY다. |
-| DB 버전 | 초기 생성과 기존 DB 업그레이드를 구분한다. user_version 등으로 실제 버전 확인 후 지원하지 않는 DB는 시작을 중단한다. | CREATE TABLE IF NOT EXISTS만으로 변경된 스키마가 적용되지는 않는다. 버전별 마이그레이션은 후속 구현이다. |
+| DB 버전 | 초기 생성과 기존 DB 업그레이드를 구분한다. user_version 등으로 실제 버전 확인 후 지원하지 않는 DB는 시작을 중단한다. | CREATE TABLE IF NOT EXISTS만으로 변경된 스키마가 적용되지는 않는다. v2→v3는 앱 종료 후 명시적 백업·이전 경로를 제공한다. |
 
-근거: [SQLite WAL](https://www.sqlite.org/wal.html), [foreign_keys](https://www.sqlite.org/foreignkeys.html), [synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous). 실제 배포 Python/SQLite 버전에서 STRICT·JSON 함수·트리거 지원도 확인한다. 위 연결·내구성 정책은 -66에서 구현했다. 분석 실행 부하 제한과 업무 상태 복구, 배포 PC 성능 검증은 후속 작업이다. 신규 DB는 DDL과 user_version(현재 2)을 같은 트랜잭션으로 생성하며 기존 버전 0/미지원 버전은 자동 수정하지 않고 거부한다.
+근거: [SQLite WAL](https://www.sqlite.org/wal.html), [foreign_keys](https://www.sqlite.org/foreignkeys.html), [synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous). 실제 배포 Python/SQLite 버전에서 STRICT·JSON 함수·트리거 지원도 확인한다. 위 연결·내구성 정책은 -66에서 구현했다. 분석 실행 부하 제한과 업무 상태 복구, 배포 PC 성능 검증은 후속 작업이다. 신규 DB는 DDL과 user_version(현재 3)을 같은 트랜잭션으로 생성하며 기존 버전 0/미지원 버전은 자동 수정하지 않고 거부한다.
 
 동일 PM 작업 중복 검사와 접수, 정상 기준 버전 배정, AI 중복 요청 검사는 writer의 같은 트랜잭션에서 처리한다. `MAX(version)+1`을 읽고 나중에 저장하면 경합할 수 있으므로 BEGIN IMMEDIATE 안에서 조회·삽입한다. feedback_json append도 읽기/변경/쓰기 전체를 원자적으로 처리한다. 존재/호환성 검증을 통과하기 전에 부분 관계를 커밋하지 않는다.
 
@@ -82,3 +82,11 @@ BE 1은 HTTP/세션/취소/중단 복구/원자적 저장·삭제를, BE 2는 �
 ## 요청형 AI 수명주기 (-79)
 
 [요청형 AI API](../ANALYSES_API.md)는 같은 lifespan에 AnalysisService를 추가한다. 기본 provider는 없으며 분석 작업 완료 때 자동 호출하지 않는다. HTTP 접수와 서버 소유 commit/dispatch·실행 태스크를 분리하고 종료 시 접수→수락된 publication→실행/제공자 자식을 정리한 뒤 공통 작업·DB를 닫는다. 기존 JobRepository.interrupt가 기동 시 고아 AI를 failed/PROCESS_INTERRUPTED로, 종료 시 남은 active AI를 cancelled/APP_SHUTDOWN으로 확정한다. 과거 completed는 보존한다. 원본 프롬프트·입력 JSON·키는 일반 조회로 내보내지 않는다. 동일 사건·purpose 중복을 writer와 실제 태스크 소유권으로 막으며 외부 I/O 중 DB 트랜잭션을 유지하지 않는다. -85의 [근거/토큰/수치·상태/의미 검토](../EVIDENCE_PIPELINE.md)를 연결했다. 접수한 provider 인스턴스·review_version을 보존하고 정확한 prompt와 선별 장부를 비공개 저장한다. 실제 provider는 별도 제공해야 한다. 과거 검증만 있는 completed는 DB 보존 후 조회에서 REVALIDATION_REQUIRED로 가린다.
+
+## BE 1 이벤트 저장·입력 조회 기반 (-252)
+
+[이벤트 배치 저장·조회](../EVENT_INGEST.md)의 JobContext 포트는 DATA worker 기본 1개로 파일 결과를 하나씩 소비하고 writer 커밋 뒤 다음 결과를 받는다. 배치는 초기 5,000행/직렬화 payload 4MiB이며 취소·중간 실패의 이전 커밋과 실제 읽기 통계를 보존한다. 저장 완료 파일에서 필요한 DB 열을 숫자 행 구간으로 조회하고 snapshot을 yield 전에 닫는다. -180의 경량 저장 행 FIELDS/read_segments/analyze는 dev d796c76에 병합됐고 -84 실제 호출/저장 연결은 후속이다. 기본 executor 미설정 동작·공개 API·스키마 v2를 유지한다. 실제 -84 계산 연결/terminal 판정과 -188 BE 2 규모 측정·-89 목표 PC 하루치 검증은 후속이다.
+
+## BE 1 파일 실행 단계 (-255)
+
+[파일 실행 단계](../FILE_PIPELINE.md)는 parsing 상태에서 접수 시점 루트·PM/별칭·승인 프로파일로 대상/다음 날 공정 파일을 먼저 저장하고, full의 실행 범위별 추가 파일을 DATA files_in_range로 선택한다. 같은 job의 파일은 한 번만 파싱하며 DATA 결과는 파일별 커밋 뒤 해제한다. 메타데이터만 코디네이터에 남기고 실제 관측 시각은 선택 범위와 구분한다. Alarm 파일 준비 여부는 BE 2 alarm_observed나 0건 판정이 아니다. Metadata worker와 DATA 취소 신호를 소유 범위 안에서 정리하며 커밋된 근거는 유지한다. 이 포트는 BE 2 DTO/segment 경계·analyzing/terminal 판정을 대신하지 않으며 기본 실행기는 계속 미설정이다.

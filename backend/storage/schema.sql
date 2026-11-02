@@ -1,5 +1,5 @@
 -- SHERLOG 초기 SQLite 스키마
--- 기준: docs/architecture/TABLE_DEFINITIONS.md (11테이블 / 97컬럼 / 19 FK)
+-- 기준: docs/architecture/TABLE_DEFINITIONS.md (12테이블 / 99컬럼 / 19 FK)
 -- SQLite >= 3.38.0 + JSON 함수 필요. STRICT, 일반 rowid 테이블을 사용한다.
 -- 빈 DB에서 한 번 실행한다. 기존 DB 변경/업그레이드용 SQL이 아니다.
 -- 외래 키는 연결마다, 트랜잭션 시작 전에 켠다. 실행 전 열린 트랜잭션이 없어야 한다.
@@ -773,4 +773,33 @@ END;
 -- 실행 경계/페어링 상태의 최종 일치, 사건 근거 최소 1개, 포함 학습 표본 최소 1개,
 -- 레시피/PM/프로파일 기준 일치, JSON 내부 참조, 완료 동결은 BE가 COMMIT 전에 검증한다.
 -- 자세한 적용법과 책임 범위: docs/architecture/SQLITE_SCHEMA.md
+-- Add one immutable DATA dictionary snapshot per version. No existing row changes.
+CREATE TABLE error_dictionary (
+    dictionary_version TEXT NOT NULL,
+    dictionary_json TEXT NOT NULL,
+    CONSTRAINT pk_error_dictionary PRIMARY KEY (dictionary_version),
+    CONSTRAINT ck_error_dictionary_contract CHECK (
+        CASE WHEN json_valid(dictionary_json) THEN coalesce(
+        json_type(dictionary_json) = 'object'
+        AND json_type(dictionary_json, '$.name') = 'text'
+        AND length(json_extract(dictionary_json, '$.name')) > 0
+        AND json_type(dictionary_json, '$.version') = 'integer'
+        AND json_extract(dictionary_json, '$.version') >= 1
+        AND json_extract(dictionary_json, '$.status') IN ('draft', 'validated', 'approved')
+        AND json_type(dictionary_json, '$.categories') = 'array'
+        AND json_array_length(dictionary_json, '$.categories') > 0
+        AND json_type(dictionary_json, '$.patterns') = 'array'
+        AND dictionary_version = json_extract(dictionary_json, '$.name') || '-v' || json_extract(dictionary_json, '$.version'), 0)
+        ELSE 0 END
+    )
+) STRICT;
+
+CREATE TRIGGER error_dictionary_no_update BEFORE UPDATE ON error_dictionary
+BEGIN SELECT RAISE(ABORT, 'dictionary_immutable'); END;
+CREATE TRIGGER error_dictionary_no_delete BEFORE DELETE ON error_dictionary
+BEGIN SELECT RAISE(ABORT, 'dictionary_immutable'); END;
+CREATE TRIGGER error_dictionary_no_replace BEFORE INSERT ON error_dictionary
+WHEN EXISTS (SELECT 1 FROM error_dictionary WHERE dictionary_version = NEW.dictionary_version)
+BEGIN SELECT RAISE(ABORT, 'dictionary_immutable'); END;
+
 COMMIT;

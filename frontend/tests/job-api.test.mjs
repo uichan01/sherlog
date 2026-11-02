@@ -45,3 +45,17 @@ test('wrong admission scope is uncertain and wrong job ID is never displayed as 
 test('automatic polling stops on server terminal state and on read failure',async()=>{
  for(const response of [ok(job({status:'failed',finished_at:'done'})),fail(503,'BACKEND_NOT_READY')]){const f=fixture('',true);let reads=0;f.api.getJob=async()=>{reads++;return response};await f.model.submit(true);await new Promise(r=>setTimeout(r,1650));assert.equal(reads,1);await new Promise(r=>setTimeout(r,1600));assert.equal(reads,1);if(response.ok)assert.equal(f.model.snapshot().job.status,'failed');else{assert.equal(f.model.snapshot().job.status,'queued');assert.ok(f.model.snapshot().error)}f.model.dispose()}
 })
+import {progressView} from '../src/renderer/src/analysis-progress/backend/progress.ts'
+
+test('live progress labels only known server stages, never invents running steps for queued or unknown values',()=>{
+ for(const [stage,label] of [['catalog','로그 파일 확인'],['process_files','로그 읽기·파싱'],['parsing','로그 읽기·파싱'],['analysis','공정·특이사항 분석'],['saving','결과 저장']]){
+  const view=progressView(job({status:stage==='analysis'||stage==='saving'?'analyzing':'parsing',stage,progress:30}));assert.equal(view.label,label);assert.equal(view.steps.filter(x=>x.state==='current').length,1)
+ }
+ assert.equal(progressView(job()).label,'실행기 연결 대기');assert.ok(progressView(job()).steps.every(x=>x.state==='pending'))
+ const unknown=progressView(job({status:'analyzing',stage:'future-stage'}));assert.equal(unknown.label,'서버에서 처리 중');assert.ok(unknown.steps.every(x=>x.state==='pending'))
+})
+test('terminal progress prioritizes server status without turning failed or cancelled work into completion',()=>{
+ const failed=progressView(job({status:'failed',stage:'analysis',progress:50}));assert.equal(failed.label,'분석 실패');assert.equal(failed.steps[2].state,'failed');assert.equal(failed.steps[3].state,'pending')
+ const cancelled=progressView(job({status:'cancelled',stage:'catalog',progress:5}));assert.equal(cancelled.steps[0].state,'cancelled');assert.equal(cancelled.steps[1].state,'pending')
+ const complete=progressView(job({status:'completed',stage:'saving',progress:100}));assert.equal(complete.label,'분석 완료');assert.ok(complete.steps.every(x=>x.state==='completed'))
+})

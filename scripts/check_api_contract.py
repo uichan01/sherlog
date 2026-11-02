@@ -22,9 +22,10 @@ except ImportError as error:
 from parsing.models import ParsedEvent, LogFile, DaySummary, FileState, ParseStats
 from parsing.profile import ParsingProfile
 from parsing.validator import ProfileReport
+from parsing.error_dictionary import ErrorDictionary
 
 TARGET = ROOT / 'docs/api'
-DATA_MODELS = (ParsedEvent, LogFile, DaySummary, FileState, ParseStats, ParsingProfile, ProfileReport)
+DATA_MODELS = (ParsedEvent, LogFile, DaySummary, FileState, ParseStats, ParsingProfile, ProfileReport, ErrorDictionary)
 
 def load(path):
     def reject_constant(value):
@@ -114,6 +115,13 @@ def check_runtime_routes(doc):
         if isinstance(value, list):
             return [constraints(child) for child in value]
         return value
+    def dictionary_constraints(value):
+        if isinstance(value, dict):
+            return {k: dictionary_constraints(v) for k,v in value.items() if not (k == 'default' and v is None)}
+        if isinstance(value, list): return [dictionary_constraints(v) for v in value]
+        return value
+    for name in ('ErrorDictionaryWrite','ErrorDictionaryRecord','ErrorDictionarySummary','ErrorDictionaryPage','ErrorDictionary','ErrorPattern','ErrorCategory'):
+        assert dictionary_constraints(constraints(runtime['components']['schemas'][name])) == dictionary_constraints(constraints(doc['components']['schemas'][name])), 'Runtime dictionary schema drift: ' + name
     for name in ('TrainingSample','RangePolicy','BaselineItemRequest','BaselineCreate','BaselineItem',
                  'BaselinePreview','Baseline','BaselineSummary','BaselineSummaryPage'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime baseline schema drift: ' + name
@@ -196,7 +204,7 @@ def check_runtime_routes(doc):
         if path in ('/profiles/draft','/profiles/validate','/profiles/approve'):
             header = next(p for p in actual['parameters'] if p['name']=='If-Match')
             assert header['in']=='header' and header['required'], 'Runtime profile If-Match contract drift'
-    for path, method in (('/modules/check','post'), ('/modules/path-template','post'), ('/modules/pm-candidates','post'), ('/modules/dates','get'), ('/modules/files','get')):
+    for path, method in (('/modules/check','post'), ('/modules/path-template','post'), ('/modules/pm-candidates','post'), ('/modules/discover','post'), ('/modules/dates','get'), ('/modules/files','get')):
         expected = doc['paths'][path][method]
         actual = runtime['paths']['/api'+path][method]
         assert {p['name'] for p in actual.get('parameters',[])} == {p['name'] for p in expected['parameters']}, 'Runtime catalog query drift: '+path
@@ -204,6 +212,12 @@ def check_runtime_routes(doc):
             if p['name'] == 'limit':
                 assert p['schema']['default'] == 100 and p['schema']['minimum'] == 1 and p['schema']['maximum'] == 500
         assert actual['responses']['200']['content']['application/json']['schema'] == expected['responses']['200']['content']['application/json']['schema']
+    discovery = runtime['paths']['/api/modules/discover']['post']
+    declared_discovery = doc['paths']['/modules/discover']['post']
+    assert discovery['requestBody']['content']['application/json']['schema'] == declared_discovery['requestBody']['content']['application/json']['schema']
+    assert set(discovery['responses']) == set(declared_discovery['responses']), 'Discovery status drift'
+    for name in ('ModuleDiscoveryRequest', 'ModuleDiscoveryResult', 'DiscoveredModule'):
+        assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Discovery schema drift: '+name
     for method in ('get', 'put'):
         response = runtime['paths']['/api/settings'][method]['responses']['200']
         assert response['content']['application/json']['schema']['$ref'] == '#/components/schemas/Settings'
@@ -322,7 +336,10 @@ def render(doc):
         if schema.get('type') == 'array':
             return shape(schema['items'])+'[]'
         return str(schema.get('type','object'))
+    operations = [operation for methods in paths.values() for operation in methods.values()]
+    implemented = sum(operation['x-implementation'] == 'implemented' for operation in operations)
     lines=['# SHERLOG API 상세 목록', '', '> API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.',
+           '', f'계약 {len(operations)}개 동작 중 구현 {implemented}개·계획 {len(operations) - implemented}개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.',
            '', '범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.', '']
     for path, methods in paths.items():
         for method, operation in methods.items():
@@ -395,7 +412,7 @@ def main():
     else:
         assert (TARGET / 'ENDPOINTS.md').read_text(encoding='utf-8') == rendered, 'Run --render after changing the contract'
     check_links()
-    print(f'PASS: OpenAPI 3.1, {len(operations)} operations, all local refs, 7 DATA models/nested schemas, SQLite status/purpose/pairing enums')
+    print(f'PASS: OpenAPI 3.1, {len(operations)} operations, all local refs, 8 DATA models/nested schemas, SQLite status/purpose/pairing enums')
     print(f'PASS: {positives} positive / {negatives} negative / {inline} inline examples; nested DATA validation; Markdown links; generated endpoint document')
     print('Contract validation only. No HTTP server, user DB or equipment logs were used.')
 

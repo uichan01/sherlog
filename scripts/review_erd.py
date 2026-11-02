@@ -176,7 +176,7 @@ class ReviewTests(unittest.TestCase):
         fixture(self.db)
 
     def test_schema_and_actual_fk_count(self):
-        self.assertEqual((len(TABLES), sum(map(len, TABLES.values())), len(FKS), len(INDEXES)), (11, 97, 19, 11))
+        self.assertEqual((len(TABLES), sum(map(len, TABLES.values())), len(FKS), len(INDEXES)), (12, 99, 19, 11))
         actual = sum(len({row[0] for row in self.db.execute("PRAGMA foreign_key_list(" + table + ")")}) for table in TABLES)
         self.assertEqual(actual, 19)
         self.assertEqual(list(self.db.execute("PRAGMA foreign_key_check")), [])
@@ -341,7 +341,7 @@ if __name__ == "__main__":
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     if not result.wasSuccessful():
         raise SystemExit(1)
-    summary = {"tests_run": result.testsRun, "schema": {"tables": len(TABLES), "columns": 97, "foreign_keys": len(FKS)},
+    summary = {"tests_run": result.testsRun, "schema": {"tables": len(TABLES), "columns": 99, "foreign_keys": len(FKS)},
                "sqlite_version": sqlite3.sqlite_version, "production_backend_integrated": False}
     if options.benchmark_events:
         if options.benchmark_events < 1000:

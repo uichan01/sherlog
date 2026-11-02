@@ -1,3 +1,4 @@
+import type { DiscoverModules } from './moduleDiscovery.ts'
 import type { ApiPathTemplateResult, ApiDateItemPage, ApiRootConfig, ApiPmCandidateResult } from '../../../shared/api-types.ts'
 export type SourceType = 'REAL_MASKED' | 'MENTOR_DUMMY' | 'SYNTHETIC'
 export interface SettingsModule { id: string; equipmentId?: string; aliases?: string[]; name: string; pathTemplate: string; sourceType?: SourceType; maskingScope?: string; defaultProfileVersion?:string|null; defaultBaselineCount?:number }
@@ -15,6 +16,7 @@ export interface PathCheck {
 }
 export interface SettingsAdapter {
   readonly source: 'mock' | 'backend'
+  discoverModules?: DiscoverModules
   load?(signal: AbortSignal): Promise<SettingsSnapshot>
   save(data: SettingsData, revision: number, signal: AbortSignal): Promise<SettingsSnapshot>
   check(module: SettingsModule, signal: AbortSignal): Promise<PathCheck>

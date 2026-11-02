@@ -1,9 +1,11 @@
+import { SherlogSelect } from '../../components/ui/select'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { BackendApi } from '../../../../shared/backend.ts'
 import type { ApiAnalysisCreate, ApiAnalysisResponse, ApiTimelineOverview, ApiCoverage } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { FollowupModel, classifications, purposes, activeAnalysis, type IncidentQuery } from './followupModel.ts'
 import type { TimelineFilters } from './model.ts'
+import { IncidentFeedback } from './IncidentFeedback'
 
 const shown=(x:unknown)=>x===null||x===undefined?'미기록':String(x)
 
@@ -42,22 +44,22 @@ export function Incidents({api,jobId,onEvidence,onClear,onExecution}:{api:Backen
   return <section aria-label="실제 이상 분석" className="actual-followup">
     <form className="result-filter-row" onSubmit={e=>{e.preventDefault();onClear();setConsent(false);void model.list(query)}}>
       <label>사건의 실행 ID<input value={query.execution_id||''} disabled={s.working} onChange={e=>setQuery({...query,execution_id:e.target.value||undefined})}/></label>
-      <label>코드 후보 종류<select disabled={s.working} value={query.candidate_type||''} onChange={e=>setQuery({...query,candidate_type:(e.target.value||undefined) as IncidentQuery['candidate_type']})}><option value="">전체</option>{['alarm','error','structure','duration','parameter'].map(x=><option key={x}>{x}</option>)}</select></label>
-      <label>검증된 AI 분류<select disabled={s.working} value={query.classification||''} onChange={e=>setQuery({...query,classification:(e.target.value||undefined) as IncidentQuery['classification']})}><option value="">전체 · 미분류 포함</option>{Object.entries(classifications).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      <label>코드 후보 종류<SherlogSelect disabled={s.working} value={query.candidate_type||''} onChange={e=>setQuery({...query,candidate_type:(e.target.value||undefined) as IncidentQuery['candidate_type']})}><option value="">전체</option>{['alarm','error','structure','duration','parameter'].map(x=><option key={x}>{x}</option>)}</SherlogSelect></label>
+      <label>검증된 AI 분류<SherlogSelect disabled={s.working} value={query.classification||''} onChange={e=>setQuery({...query,classification:(e.target.value||undefined) as IncidentQuery['classification']})}><option value="">전체 · 미분류 포함</option>{Object.entries(classifications).map(([k,v])=><option key={k} value={k}>{v}</option>)}</SherlogSelect></label>
       <Button type="submit" variant="outline" disabled={s.working||s.incidents.loading}>사건 필터 적용</Button><Button variant="outline" disabled={s.working} onClick={()=>{setQuery({});onClear();setConsent(false);void model.list({})}}>사건 필터 초기화</Button>
     </form>
     <Status load={s.incidents} retry={()=>void model.list()}/>
     {s.incidents.data&&<><Coverage rows={s.incidents.data.coverage}/><p>현재 페이지 {s.incidents.data.items.length}개 · {s.incidents.data.page.provisional?'진행 중 잠정 목록':'저장 목록'} · 미분류 후보를 핵심 오류로 확정하지 않아요.</p></>}
-    <div className="actual-incident-grid"><div className="actual-incident-list" aria-label="사건 목록">{s.incidents.data?.items.map(x=><Button variant="outline" key={x.incident_id} disabled={s.working} aria-pressed={s.incidentId===x.incident_id} onClick={()=>choose(x.incident_id)}><strong>{x.title}</strong><span>코드 후보: {x.candidate_type} · {x.classification?classifications[x.classification]:'AI 미분류'}</span><span>{shown(x.start_ts)} · {shown(x.execution_id)}</span></Button>)}{s.incidents.data&&!s.incidents.data.items.length&&<p role="status">조건에 맞는 저장 사건이 없어요. 후보 생성·관측 상태를 확인해 주세요.</p>}
+    <div className={`actual-incident-grid${s.incidents.data&&!s.incidents.data.items.length?' is-empty':''}`}><div className="actual-incident-list" aria-label="사건 목록">{s.incidents.data?.items.map(x=><Button variant="outline" key={x.incident_id} disabled={s.working} aria-pressed={s.incidentId===x.incident_id} onClick={()=>choose(x.incident_id)}><strong>{x.title}</strong><span>코드 후보: {x.candidate_type} · {x.classification?classifications[x.classification]:'AI 미분류'}</span><span>{shown(x.start_ts)} · {shown(x.execution_id)}</span></Button>)}{s.incidents.data&&!s.incidents.data.items.length&&<p role="status">조건에 맞는 저장 사건이 없어요. 필터를 초기화하거나 관측 품질을 확인해 주세요. 사건이 없다고 정상으로 확정하지 않아요.</p>}
       <div className="result-toolbar"><Button variant="outline" disabled={s.working||s.incidents.loading||!s.incidents.data?.page.previous_cursor} onClick={()=>{onClear();void model.list(s.query,s.incidents.data!.page.previous_cursor!)}}>사건 이전 페이지</Button><Button variant="outline" disabled={s.working||s.incidents.loading||!s.incidents.data?.page.next_cursor} onClick={()=>{onClear();void model.list(s.query,s.incidents.data!.page.next_cursor!)}}>사건 다음 페이지</Button></div>
     </div><div className="actual-incident-detail"><Status load={s.incident} retry={()=>choose(s.incidentId)}/>{incident&&<>
       <h2>{incident.incident.title}</h2><p>코드 후보 {incident.incident.candidate_type} · AI 분류 {incident.incident.classification?classifications[incident.incident.classification]:'아직 없음'}</p><p>분류 출처 {shown(incident.incident.classification_analysis_id)} · 최신 요청 {shown(incident.latest_analysis_id)} · 두 ID는 다를 수 있어요.</p>
       {incident.incident.execution_id&&<Button variant="outline" disabled={s.working} onClick={()=>onExecution(incident.incident.execution_id!)}>관련 실행 상세</Button>}
       <details><summary>코드 수치 근거</summary><pre>{JSON.stringify(incident.incident.metrics,null,2)}</pre></details>
       <h3>역할별 저장 근거</h3>{incident.evidence.map((e,i)=><div className="actual-evidence" key={`${e.role}-${e.record.event.event_id}-${i}`}><strong>{e.role}</strong><p className="mono-2 actual-message">{e.record.event.message}</p><Button variant="link" onClick={()=>onEvidence(e.record.event.event_id)}>{e.record.event.source_file}:{e.record.event.line_no} · {shown(e.record.event.ts)}</Button></div>)}
-      <details><summary>저장된 사용자 판단 {incident.incident.feedback.length}개 · 읽기 전용</summary><pre>{JSON.stringify(incident.incident.feedback,null,2)}</pre></details>
+      <IncidentFeedback key={incident.incident.incident_id} api={api} jobId={jobId} incidentId={incident.incident.incident_id}/>
       <h3>요청형 AI 분석</h3><p>기본 AI 제공자는 아직 없어요. 요청 실패를 성공으로 표시하지 않으며, 여기서 설정을 자동 변경하지 않아요.</p>
-      <label>AI 요청 목적<select disabled={s.working} value={purpose} onChange={e=>{setConsent(false);setPurpose(e.target.value as ApiAnalysisCreate['purpose'])}}>{Object.entries(purposes).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      <label>AI 요청 목적<SherlogSelect disabled={s.working} value={purpose} onChange={e=>{setConsent(false);setPurpose(e.target.value as ApiAnalysisCreate['purpose'])}}>{Object.entries(purposes).map(([k,v])=><option key={k} value={k}>{v}</option>)}</SherlogSelect></label>
       <label className="sl-check"><input type="checkbox" checked={consent} disabled={s.working} onChange={e=>setConsent(e.target.checked)}/>선택한 사건의 저장 근거를 AI 제공자에게 보내 분석을 요청하는 데 동의해요.</label>
       <Button variant="outline" disabled={!consent||s.working} onClick={()=>{setConsent(false);void model.mutate('create',purpose)}}>선택 사건 AI 분석 요청</Button>
       {s.actionError&&<p role="alert">{s.actionError}</p>}{s.notice&&<p role="status">{s.notice}</p>}{s.working&&<p role="status">요청 처리 중 · 화면을 떠나도 접수된 서버 작업은 계속될 수 있어요.</p>}

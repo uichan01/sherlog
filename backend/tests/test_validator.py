@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from parsing.catalog import list_files, root_dir
+from parsing.catalog import list_files, quick_check_files, root_dir
 from parsing.models import LogFile
 from parsing.profile import ParsingProfile
 from parsing.runner import FileJob
+from parsing import validator
 from parsing.validator import check_profile
 
 REPO = Path(__file__).resolve().parents[2]
@@ -32,11 +33,9 @@ def alarm_job():
 
 
 def quick_jobs():
-    """빠른 확인처럼 종류마다 첫 파일 하나."""
-    first = {}
-    for job in day_jobs() + [alarm_job()]:
-        first.setdefault(job.log_file.log_type, job)
-    return list(first.values())
+    """빠른 확인처럼 종류·파일 이름 묶음마다 대표 파일 하나(BE profile_service와 같은 고르기)."""
+    jobs = {job.log_file.source_file: job for job in day_jobs() + [alarm_job()]}
+    return [jobs[f.source_file] for f in quick_check_files([job.log_file for job in jobs.values()])]
 
 
 def submodule_job(path):
@@ -94,10 +93,26 @@ def test_quick_check_reads_first_lines_and_gates(broken, can_proceed):
 
     report, types = report_of(quick_jobs(), edited(change), max_lines=200)
     assert report.can_proceed is can_proceed
-    assert all(t.total <= 200 and t.files == 1 for t in types.values())
+    assert all(t.total <= 200 * t.files for t in types.values())
+    assert {name: t.files for name, t in types.items()} == {"sequence": 1, "submodule": 2, "alarm": 1}  # 공정 파일 + Submodule
     if broken:
         assert types[broken].verdict == "none"
     assert types["submodule"].verdict == "all"
+
+
+def test_quick_check_reads_submodule_function_lines():
+    # 함수 Run 규칙이 틀린 프로파일. 종류마다 첫 파일(공정 파일 FUNC_FNC_PROC_18)만 보던 때는 '모두 읽음'으로 통과했다(-257)
+    def change(types):
+        for rule in types["submodule"]["rules"]:
+            if rule["id"] in ("function_run", "function_run_noargs"):
+                rule["regex"] = r"^NEVER$"
+
+    first = {}
+    for job in day_jobs():
+        first.setdefault(job.log_file.log_type, job)
+    _, before = report_of(list(first.values()), edited(change), max_lines=200)
+    _, after = report_of(quick_jobs(), edited(change), max_lines=200)
+    assert before["submodule"].verdict == "all" and after["submodule"].verdict == "partial"
 
 
 @pytest.mark.parametrize("position", [0, None])
@@ -361,6 +376,20 @@ def test_files_of_unknown_type_are_listed_not_read(tmp_path):
     report, types = report_of([unknown, submodule_job(DAY / "Submodule13_18.log")])
     assert report.unknown_files == ["20261006/Submodule13_18_1.log"]
     assert types["submodule"].files == 1 and types["submodule"].verdict == "all"
+
+
+def test_report_does_not_depend_on_which_file_finishes_first(monkeypatch):
+    # 작업자가 끝나는 순서는 OS·실행마다 다르다(리눅스 CI에서 Submodule 파일이 먼저 끝나 통계 순서가 바뀌었다, -257)
+    def stable(report):
+        for t in report.log_types:
+            for r in t.rules:
+                r.total_ms = r.slowest_ms = 0.0
+        return report.model_dump_json()
+
+    forward = stable(report_of(quick_jobs(), max_lines=200)[0])
+    original = validator.run_jobs
+    monkeypatch.setattr(validator, "run_jobs", lambda *args, **kwargs: list(original(*args, **kwargs))[::-1])
+    assert stable(report_of(quick_jobs(), max_lines=200)[0]) == forward
 
 
 def test_report_sample_is_current():
