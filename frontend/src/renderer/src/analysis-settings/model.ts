@@ -1,3 +1,4 @@
+import type { DiscoveryRequest } from './moduleDiscovery.ts'
 import type { SettingsDestination } from '../components/navigation.ts'
 import type { FolderSelection } from '../../../shared/desktop.ts'
 import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, SettingsSnapshot, SettingsDates, SourceType } from './types.ts'
@@ -93,6 +94,8 @@ export class SettingsModel {
   private dateSerial=new Map<string,number>()
   constructor(adapter: SettingsAdapter, initial: SettingsData) { this.adapter = adapter; const now=new Date();this.state = {datesMonth:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`,dates:{}, loaded:!adapter.load,loading:false,conflict:false,saved: { version:1, source:adapter.source, revision:0, data:structuredClone(initial) }, draft:structuredClone(initial), saving:false, picking:'', notice:'', error:'', checks:{}, checking:{}, checkErrors:{}, leaveRequested:false,leaveTarget:'home' } }
   get source() { return this.adapter.source }
+  get discoveryAvailable() { return Boolean(this.adapter.discoverModules) }
+  discoverModules = async (input:DiscoveryRequest,signal:AbortSignal) => { if(!this.adapter.discoverModules)throw Error('새 모듈 탐색 API가 아직 연결되지 않았어요.');return this.adapter.discoverModules(input,signal) }
   inferPathTemplate = async (pm: string, path: string, date: string, signal: AbortSignal) => {
     if(this.source!=='backend'||!this.adapter.inferPathTemplate)throw Error('실제 날짜 경로 추론 API가 연결되지 않았어요.')
     return this.adapter.inferPathTemplate(pm,path,date,signal)
@@ -143,10 +146,12 @@ export class SettingsModel {
   }
   edit<K extends Exclude<keyof SettingsData,'modules'>>(key: K, value: SettingsData[K]) { if (!this.busy()) this.patch({ draft:{...this.state.draft,[key]:value}, notice:'',error:'' }) }
   addModule(values: Omit<SettingsModule,'id'> = {name:'',pathTemplate:''}) { if (!this.busy() && this.state.draft.modules.length < 50) this.patch({draft:{...this.state.draft,modules:[...this.state.draft.modules,{id:`custom-${crypto.randomUUID()}`,...values}]},notice:''}) }
-  async registerModule(values: Omit<SettingsModule,'id'>): Promise<boolean> {
+  async registerModule(values: Omit<SettingsModule,'id'>): Promise<boolean> { return this.registerModules([values]) }
+  async registerModules(values: Omit<SettingsModule,'id'>[]): Promise<boolean> {
     if (this.busy() || this.dirty() || this.state.conflict) return false
     const data = structuredClone(this.state.saved.data)
-    data.modules.push({ id: `custom-${crypto.randomUUID()}`, ...values })
+    if(!values.length)return false
+    data.modules.push(...values.map(value=>({id:`custom-${crypto.randomUUID()}`,...value})))
     const issues = this.problems(data)
     if (issues.length) { this.patch({ error: issues[0] }); return false }
     const revision = this.state.saved.revision, generation = this.generation
@@ -155,7 +160,7 @@ export class SettingsModel {
     try {
       const result = await this.adapter.save(data, revision, signal)
       if (generation !== this.generation) return false
-      if (result.source !== this.source || result.version !== 1 || result.revision !== revision + 1 || this.problems(result.data).length || !result.data.modules.some(row => row.equipmentId === values.equipmentId && row.name === values.name && row.pathTemplate === values.pathTemplate && row.sourceType === values.sourceType && row.maskingScope === values.maskingScope)) throw Error('모듈 등록 응답을 확인하지 못했어요. 최신 목록을 다시 조회해 주세요.')
+      if (result.source !== this.source || result.version !== 1 || result.revision !== revision + 1 || this.problems(result.data).length || result.data.modules.length!==data.modules.length || new Set(result.data.modules.map(row=>row.id)).size!==result.data.modules.length || values.some(value=>!result.data.modules.some(row=>row.equipmentId===value.equipmentId && row.name===value.name && row.pathTemplate===value.pathTemplate && row.sourceType===value.sourceType && row.maskingScope===value.maskingScope && JSON.stringify(row.aliases||[])===JSON.stringify(value.aliases||[])))) throw Error('모듈 등록 응답을 확인하지 못했어요. 최신 목록을 다시 조회해 주세요.')
       this.clearDates()
       this.patch({ saved: structuredClone(result), draft: structuredClone(result.data), saving: false, notice: '모듈을 등록했어요.' })
       return true

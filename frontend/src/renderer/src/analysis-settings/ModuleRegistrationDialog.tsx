@@ -1,3 +1,4 @@
+import { ModuleDiscoveryDialog } from './ModuleDiscoveryDialog'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { FolderOpenIcon } from 'lucide-react'
 import { Button } from '../components/ui/button'
@@ -13,7 +14,7 @@ import './module-registration.css'
 
 type RegistrationField = 'equipment' | 'pm' | 'aliases' | 'path' | 'scope'
 const sources: [SourceType, string][] = [['REAL_MASKED','설비 로그'], ['MENTOR_DUMMY','멘토 더미'], ['SYNTHETIC','합성 로그']]
-export function ModuleRegistrationDialog({ settings, onClose, returnFocus }: { settings: SettingsModel; onClose: () => void; returnFocus: HTMLButtonElement | null }) {
+function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { settings: SettingsModel; onClose: () => void; returnFocus: HTMLButtonElement | null }) {
   const saved = useSyncExternalStore(settings.subscribe, settings.snapshot)
   const [paths] = useState(() => new PathTemplateModel(settings.inferPathTemplate, 'registration', ''))
   const state = useSyncExternalStore(paths.subscribe, paths.snapshot)
@@ -130,4 +131,8 @@ export function ModuleRegistrationDialog({ settings, onClose, returnFocus }: { s
     {reason && <p className="caption" id="module-registration-reason" role="status">{reason}</p>}
     <DialogFooter><Button variant="outline" disabled={locked} onClick={onClose}>취소</Button><Button disabled={blocked} aria-describedby={reason?"module-registration-reason":undefined} onClick={() => void register()}>{saved.saving ? '등록 중…' : '등록'}</Button></DialogFooter>
   </DialogContent></Dialog>
+}
+
+export function ModuleRegistrationDialog(props: { settings: SettingsModel; onClose: () => void; returnFocus: HTMLButtonElement | null }) {
+  return props.settings.discoveryAvailable ? <ModuleDiscoveryDialog {...props} /> : <LegacyModuleRegistrationDialog {...props} />
 }

@@ -1,3 +1,4 @@
+import type { DiscoveryApi } from './moduleDiscovery.ts'
 import type { BackendApi, BackendResult } from '../../../shared/backend.ts'
 import type { ApiRootConfig, ApiSettings } from '../../../shared/api-types.ts'
 import type { SettingsAdapter, SettingsData, SettingsSnapshot, SourceType } from './types.ts'
@@ -46,10 +47,10 @@ export function savedSettingsMatch(body:ApiSettings,saved:ApiSettings,previous:A
   }
   return canonical(normalized)===canonical(saved)
 }
-export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|'replaceSettings'|'checkModule'|'getConnectionStatus'|'inferPathTemplate'|'listLogDates'|'findPmCandidates'>): SettingsAdapter {
+export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|'replaceSettings'|'checkModule'|'getConnectionStatus'|'inferPathTemplate'|'listLogDates'|'findPmCandidates'> & DiscoveryApi): SettingsAdapter {
   let stored: ApiSettings | null=null,etag='',revision=0,conflicted=false
   function snapshot(value: ApiSettings): SettingsSnapshot { return {version:1,source:'backend',revision:++revision,data:settingsView(value)} }
-  return { source:'backend',async load(signal) {
+  return { source:'backend',discoverModules:api.discoverModules?async(input,signal)=>{active(signal);const result=await api.discoverModules!({body:input});active(signal);if(!result.ok)failed(result);return structuredClone(result.data)}:undefined,async load(signal) {
     // Startup can still be running when React mounts. This wait is abortable and never creates mock data.
     const deadline=Date.now()+21000
     while(true){active(signal);const status=await api.getConnectionStatus();active(signal);if(status.state==='ready')break;if(status.state==='failed'||status.state==='stopped'||Date.now()>deadline)throw Error('백엔드 연결을 확인한 뒤 설정을 다시 불러와 주세요.');await new Promise<void>(resolve=>setTimeout(resolve,200))}
