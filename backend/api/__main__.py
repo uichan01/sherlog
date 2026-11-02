@@ -12,6 +12,7 @@ import uvicorn
 
 from api.app import create_app
 from api.config import LocalConfig
+from api.job_executor import run_job
 from api.process_ownership import own_worker_tree
 
 
@@ -82,7 +83,7 @@ async def serve(config: LocalConfig):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.bind(('127.0.0.1', 0))
         listener.listen(128)
-        server = LocalServer(uvicorn.Config(create_app(config), host='127.0.0.1', port=0,
+        server = LocalServer(uvicorn.Config(create_app(config, job_executor=run_job), host='127.0.0.1', port=0,
                                            access_log=False, proxy_headers=False, log_level='warning',
                                            timeout_graceful_shutdown=8))
         threading.Thread(target=watch_parent, args=(server, asyncio.get_running_loop()), daemon=True).start()
