@@ -1,3 +1,4 @@
+const { selectOption } = require('./select-helper.cjs')
 // Production built renderer -> preload -> main -> real owned Python catalog worker.
 const { _electron: electron, expect } = require('@playwright/test')
 const { resolve, join } = require('node:path')
@@ -17,7 +18,7 @@ let app
  const pathsDialog=page.getByRole('dialog',{name:'모듈·경로 관리',exact:true});await expect(pathsDialog).toBeVisible();const settings=pathsDialog.locator('.settings-main');await expect(settings).toContainText('서버에서 저장된 설정을 불러왔어요.')
  for(const [name,path] of [['Module1',join(logs,'{날짜}')],['Module2',join(directory,'missing','{날짜}')]]){
    await settings.getByRole('button',{name:'모듈 추가',exact:true}).click();const dialog=page.getByRole('dialog',{name:'모듈 추가',exact:true})
-   await dialog.getByLabel('설비 식별번호',{exact:true}).fill('CATALOG-EQ');await dialog.getByText('경로 직접 입력',{exact:true}).click();await dialog.getByLabel('직접 등록 PM 이름',{exact:true}).fill(name);await dialog.getByLabel('직접 등록 로그 경로 틀',{exact:true}).fill(path);await dialog.getByText('고급 설정',{exact:true}).click();await dialog.getByLabel('데이터 종류',{exact:true}).selectOption('SYNTHETIC');await dialog.getByRole('button',{name:'선택한 모듈 등록',exact:true}).click();await expect(dialog).not.toBeVisible()
+   await dialog.getByLabel('설비 식별번호',{exact:true}).fill('CATALOG-EQ');await dialog.getByText('경로 직접 입력',{exact:true}).click();await dialog.getByLabel('직접 등록 PM 이름',{exact:true}).fill(name);await dialog.getByLabel('직접 등록 로그 경로 틀',{exact:true}).fill(path);await dialog.getByText('고급 설정',{exact:true}).click();await selectOption(dialog.getByLabel('데이터 종류',{exact:true}), 'SYNTHETIC');await dialog.getByRole('button',{name:'선택한 모듈 등록',exact:true}).click();await expect(dialog).not.toBeVisible()
  }
  await expect(settings.locator('tbody tr')).toHaveCount(2)
  await pathsDialog.getByRole('button',{name:'로그 선택으로 돌아가기',exact:true}).click();await expect(pathsDialog).not.toBeVisible();await expect(page.getByRole('dialog',{name:'새 분석',exact:true})).toBeVisible()

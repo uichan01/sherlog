@@ -1,3 +1,4 @@
+const { expectSelectValue, selectOption } = require('./select-helper.cjs')
 const {chromium,expect}=require('@playwright/test')
 const {spawn}=require('node:child_process')
 const {resolve,join}=require('node:path')
@@ -21,7 +22,7 @@ let server,browser,page
  await expect(dialog.getByRole('button',{name:'다른 날짜에서 찾기',exact:true})).toHaveAttribute('aria-expanded','false');await expect(dialog.getByLabel('찾을 날짜',{exact:true})).toHaveCount(0)
  await expect(dialog.getByText(/개 날짜 폴더에서 파일/)).not.toBeVisible();await dialog.getByText('탐색 정보',{exact:true}).click();await expect(dialog.getByText(/개 날짜 폴더에서 파일/)).toBeVisible()
  await dialog.getByRole('checkbox',{name:'PM1 등록',exact:true}).check();await dialog.getByRole('checkbox',{name:'PM2 등록',exact:true}).check()
- await dialog.getByRole('combobox',{name:'PM2 PM 이름',exact:true}).selectOption('Module6')
+ await selectOption(dialog.getByRole('combobox',{name:'PM2 PM 이름',exact:true}), 'Module6')
  await dialog.getByRole('checkbox',{name:'PM3 등록',exact:true}).check();await dialog.getByRole('textbox',{name:'PM3 PM 이름',exact:true}).fill('Module1')
  await dialog.getByRole('textbox',{name:'마스킹 범위',exact:true}).fill('합성 시연용')
  await dialog.getByRole('button',{name:'선택한 모듈 등록 (목업)',exact:true}).click();await expect(dialog.getByRole('alert')).toContainText('중복')
@@ -29,7 +30,7 @@ let server,browser,page
  await dialog.getByText('로그 속 이름과 근거 보기',{exact:true}).first().click();await expect(dialog).toContainText('Submodule1_10.log / 1행')
  // Native cancel preserves candidates, checked state, entered identity and chosen log PM.
  await page.evaluate(()=>window.nextFolder={status:'cancelled'});await dialog.getByRole('button',{name:'로그 루트 폴더 선택',exact:true}).click();await expect(dialog).toContainText('기존 후보와 입력은 유지돼요')
- await expect(dialog.getByRole('checkbox',{name:'PM1 등록',exact:true})).toBeChecked();await expect(dialog.getByRole('combobox',{name:'PM2 PM 이름',exact:true})).toHaveValue('Module6')
+ await expect(dialog.getByRole('checkbox',{name:'PM1 등록',exact:true})).toBeChecked();await expectSelectValue(dialog.getByRole('combobox',{name:'PM2 PM 이름',exact:true}),'Module6')
  await page.screenshot({path:join(output,'module-discovery-light.png')});await page.evaluate(()=>document.documentElement.dataset.theme='dark');await page.screenshot({path:join(output,'module-discovery-dark.png')})
  await dialog.getByRole('button',{name:'선택한 모듈 등록 (목업)',exact:true}).click();await expect(dialog).not.toBeVisible()
  const saved=JSON.parse(await page.getByLabel('저장 결과',{exact:true}).textContent());expect(saved.writes).toBe(1);expect(saved.modules).toHaveLength(2);expect(saved.modules.map(row=>row.name)).toEqual(['Module1','Module6']);expect(saved.modules[0].pathTemplate).toBe('C:\\MOCK_ONLY\\Logs\\{날짜}\\PM1')

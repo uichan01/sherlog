@@ -1,3 +1,4 @@
+import { SherlogSelect } from '../components/ui/select'
 import { BackendHistory } from './BackendHistoryPanel'
 import type { BackendHistoryModel } from './backendHistory.ts'
 import type { ApiJobProgress } from '../../../shared/api-types.ts'
@@ -175,7 +176,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
           <div className="home-filters">
             <label>시작<span className="home-date-field"><input type="date" aria-label="이력 시작 날짜" value={filter.start} onChange={event => change({ start: event.target.value })} /><span className="home-filter-calendar" aria-hidden="true" /></span></label>
             <label>끝<span className="home-date-field"><input type="date" aria-label="이력 끝 날짜" value={filter.end} onChange={event => change({ end: event.target.value })} /><span className="home-filter-calendar" aria-hidden="true" /></span></label>
-            <label>모듈<span className="home-select-field"><select aria-label="이력 모듈" value={filter.module} onChange={event => change({ module: event.target.value })}><option value="">전체 모듈</option>{modules.map(id => <option key={id} value={id}>{moduleName(id)}</option>)}</select><span className="home-filter-chevron" aria-hidden="true" /></span></label>
+            <label>모듈<span className="home-select-field"><SherlogSelect aria-label="이력 모듈" value={filter.module} onChange={event => change({ module: event.target.value })}><option value="">전체 모듈</option>{modules.map(id => <option key={id} value={id}>{moduleName(id)}</option>)}</SherlogSelect></span></label>
             <div className="home-status-filters" role="group" aria-label="이력 상태">
               {[['', '전체'], ['completed', '완료'], ['running', '분석중'], ['failed', '실패']].map(([value, label]) => <button key={label} type="button" aria-pressed={filter.status === value} onClick={() => change({ status: value })}>{label}</button>)}
             </div>

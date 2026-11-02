@@ -1,3 +1,4 @@
+import { SherlogSelect } from '../components/ui/select'
 import { AnalysisFooter } from '../components/AnalysisWizard'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { InfoIcon, PlusIcon } from 'lucide-react'
@@ -43,7 +44,7 @@ export function BaselineSelectionScreen({ reading, adapter, onBack, onLogs, onCr
         {state.catalog.recipes.map(row => {
           const key = scopeKey(row); const options = model.options(row); const selected = options.find(item => item.id === state.selected[key])
           return <tr key={key}><th scope="row" className="is-mono">{row.recipe}<span className="baseline-process caption">{row.processType}</span></th><td>{row.executionCount}회 · 목업</td><td>
-            <div className="sl-input"><select aria-label={`${row.recipe} ${row.processType} 정상 기준`} value={state.selected[key] || ''} onChange={event => { setHandoff(null); model.choose(key, event.target.value || null) }}><option value="">비교하지 않기</option>{options.map(item => <option key={item.id} value={item.id}>{item.name} v{item.version}</option>)}</select></div>
+            <div className="baseline-select-cell"><SherlogSelect aria-label={`${row.recipe} ${row.processType} 정상 기준`} value={state.selected[key] || ''} onChange={event => { setHandoff(null); model.choose(key, event.target.value || null) }}><option value="">비교하지 않기</option>{options.map(item => <option key={item.id} value={item.id}>{item.name} v{item.version}</option>)}</SherlogSelect></div>
             {!options.length && <span className="caption baseline-no-option">호환되는 정상 기준 없음</span>}
           </td><td>{selected ? <Dialog><DialogTrigger asChild><Button variant="ghost" size="sm" aria-label={`${row.recipe} ${row.processType} 학습 정보 보기`}>{selected.trainingCount}회 사용 · {selected.excludedCount}회 제외</Button></DialogTrigger><DialogContent className="profile-dialog baseline-dialog"><DialogHeader><DialogTitle>정상 기준 학습 정보 · 목업</DialogTitle><DialogDescription>{selected.name} v{selected.version} · {moduleName} · {row.recipe} · {row.processType}</DialogDescription></DialogHeader><p>학습 {selected.trainingCount}회 · 제외 {selected.excludedCount}회</p><p className="caption">학습 수만 합성 예시로 제공해요. 실제 실행 목록·파일·행 근거는 아직 연결되지 않았어요. 실행 추가·제외와 기준 저장은 정상 기준 만들기 화면에서 별도로 구현해요.</p></DialogContent></Dialog> : '—'}</td><td><Button variant="outline" size="sm" className="baseline-create-button" disabled={!onCreate || Boolean(blocked)} aria-label={`${row.recipe} ${row.processType} 정상 기준 만들기`} onClick={() => onCreate?.(row)} aria-describedby="baseline-create-reason"><PlusIcon aria-hidden="true" />정상 기준 만들기</Button></td></tr>
         })}

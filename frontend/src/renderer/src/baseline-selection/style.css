@@ -39,10 +39,8 @@
 .baseline-table .baseline-create-button:disabled { border-color: var(--line); background: var(--fill-weak); color: var(--fg-tertiary); }
 .baseline-table tbody tr { position: relative; }
 .baseline-table tbody tr::after { content: ''; position: absolute; bottom: 0; left: 0; width: 100%; height: 1px; background: var(--line); mask: url('../assets/baseline-selection/81d26.svg') 0 0 / 1060px 1px no-repeat; pointer-events: none; }
-.baseline-table .sl-input { padding-inline: var(--space-2); }
-.baseline-table select { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--fg); font-family: var(--font-sans); font-size: 12px; padding: var(--space-2); }
-.baseline-table select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.baseline-table option { color: var(--fg); background: var(--surface); }
+.baseline-table .baseline-select-cell { padding-inline: var(--space-2); }
+.baseline-table [data-slot='select-trigger'] { width: 100%; min-width: 0; font-size: 12px; }
 .baseline-process { display: block; color: var(--fg-secondary); margin-top: var(--space-1); font-size: 11px; line-height: 16px; }
 .baseline-table .baseline-no-option { display: block; color: var(--warning); margin-top: var(--space-2); font-size: 11px; line-height: 16px; }
 .baseline-main .baseline-panel .baseline-summary { padding: var(--space-2) var(--space-4); border-top: 1px solid var(--line); font-size: 11px; color: var(--fg-secondary); }
