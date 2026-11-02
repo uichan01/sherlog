@@ -1,6 +1,8 @@
 """Packaging boundaries: bad inputs must fail before creating a distributable."""
 import hashlib
 import json
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -11,6 +13,22 @@ import build_windows_backend as builder
 
 
 class WindowsBackendTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('node'), 'Node is required for the Electron packaging gate')
+    def test_electron_gate_accepts_builder_inventory_and_rejects_missing_toby(self):
+        manifest = {'format': 1, 'target': 'win32-x64', 'python': {'version': 'test-only'},
+                    'inputs': builder.inputs(), 'files': {}}
+        path = self.root / 'manifest.json'
+        path.write_text(json.dumps(manifest), encoding='utf-8')
+        script = "require('./frontend/scripts/check-backend-bundle.cjs').verify(process.argv[1])"
+        command = ['node', '-e', script, str(self.root)]
+        good = subprocess.run(command, cwd=builder.ROOT, capture_output=True, text=True, encoding='utf-8')
+        self.assertEqual(good.returncode, 0, good.stderr)
+        del manifest['inputs']['ai/toby/incident_analyzer.py']
+        path.write_text(json.dumps(manifest), encoding='utf-8')
+        bad = subprocess.run(command, cwd=builder.ROOT, capture_output=True, text=True, encoding='utf-8')
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn('stale or damaged', bad.stderr)
+
     def setUp(self):
         directory = builder.BUILD / 'tests'
         directory.mkdir(parents=True, exist_ok=True)
