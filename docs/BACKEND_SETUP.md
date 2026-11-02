@@ -65,6 +65,7 @@ finally:
 
 - GET /api/health: lifespan에 주입된 runtime이 준비되면 `{"status":"ok"}`. **기본 runtime은 결과 DB 생성/버전·스키마·FK·WAL과 설정 파일 준비를 확인한다.** 호환 불가 DB는 서버 시작을 중단한다. -71은 이전 미완료 작업/AI의 중단 복구도 준비 전에 수행한다. 분석 엔진(-84) 준비는 후속 범위다. 미시작·미준비는 503 NOT_READY다.
 - GET/PUT /api/settings: 설정 조회·전체 교체와 ETag를 제공한다. PUT의 If-Match 누락은 428, 편집 충돌은 412다. [설정 API](SETTINGS_API.md)의 기본 참조·경로·snapshot 규칙을 따른다.
+- POST /api/modules/discover: 등록 전 selected_path/선택 target_date/선택 recent(기본 30)로 DATA 모듈 후보와 로그 이름·파일/행 근거를 조회한다. 별도 작업자·후보 없음 200+state·404/403/503·no-store를 제공한다. 기존 path-template/pm-candidates는 FE 이전까지 유지한다(-252, MR !162 미병합).
 - POST /api/modules/check, /api/modules/path-template 및 GET /api/modules/dates, /api/modules/files: [카탈로그 API](CATALOG_API.md)의 메타데이터 조회·양방향 커서·분리 작업자·시간 제한을 제공한다. 로그 내용·시각·recipe는 읽지 않는다.
 - 프로파일 목록·등록·상세·초안 교체·200행 표본 검증·승인 6개 API: [프로파일 API](PROFILES_API.md)의 ETag·승인 전 재확인·승인 불변 저장을 제공한다.
 - POST /api/profiles/proposals: [AI 프로파일 제안 BE 연동](PROFILE_PROPOSALS_API.md)의 선택·DATA 샘플링·주입 제공자·후보 검증·새 draft 저장을 제공한다. 실제 AI 생성기는 미제공이며 기본 runtime은 503 AI_UNAVAILABLE이다. 테스트용 제공자는 실제 AI 생성 완료 근거가 아니다.
