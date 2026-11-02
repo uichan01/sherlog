@@ -142,7 +142,8 @@ def check_profile(
     for job, value, error in run_jobs(items, check_file, workers=workers, timeout_s=timeout_s,
                                      cancel_event=cancel_event, mp_context=mp_context):
         results[job.log_file.log_type].append((job.log_file.source_file, value, error))
-    reports = [_summarize(t, results[t.log_type]) for t in profile.log_types]
+    # 작업자가 끝나는 순서는 실행마다 다르다. 파일 이름순으로 합쳐야 같은 입력이면 같은 보고서가 나온다(-257)
+    reports = [_summarize(t, sorted(results[t.log_type], key=lambda r: r[0])) for t in profile.log_types]
     return ProfileReport(
         profile_version=profile.version_id,
         max_lines=max_lines,

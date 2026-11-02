@@ -10,6 +10,7 @@ from parsing.catalog import list_files, quick_check_files, root_dir
 from parsing.models import LogFile
 from parsing.profile import ParsingProfile
 from parsing.runner import FileJob
+from parsing import validator
 from parsing.validator import check_profile
 
 REPO = Path(__file__).resolve().parents[2]
@@ -375,6 +376,20 @@ def test_files_of_unknown_type_are_listed_not_read(tmp_path):
     report, types = report_of([unknown, submodule_job(DAY / "Submodule13_18.log")])
     assert report.unknown_files == ["20261006/Submodule13_18_1.log"]
     assert types["submodule"].files == 1 and types["submodule"].verdict == "all"
+
+
+def test_report_does_not_depend_on_which_file_finishes_first(monkeypatch):
+    # 작업자가 끝나는 순서는 OS·실행마다 다르다(리눅스 CI에서 Submodule 파일이 먼저 끝나 통계 순서가 바뀌었다, -257)
+    def stable(report):
+        for t in report.log_types:
+            for r in t.rules:
+                r.total_ms = r.slowest_ms = 0.0
+        return report.model_dump_json()
+
+    forward = stable(report_of(quick_jobs(), max_lines=200)[0])
+    original = validator.run_jobs
+    monkeypatch.setattr(validator, "run_jobs", lambda *args, **kwargs: list(original(*args, **kwargs))[::-1])
+    assert stable(report_of(quick_jobs(), max_lines=200)[0]) == forward
 
 
 def test_report_sample_is_current():
