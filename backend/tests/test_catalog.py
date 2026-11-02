@@ -2,8 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from parsing.catalog import files_in_range, index_day, index_processes, list_dates, list_files, root_dir, summarize_day
-from parsing.models import PROCESS_EVENTS, EventType
+from parsing.catalog import (QUICK_MAX_FILES, files_in_range, index_day, index_processes, list_dates, list_files,
+                             quick_check_files, root_dir, summarize_day)
+from parsing.models import PROCESS_EVENTS, EventType, LogFile
 from parsing.profile import ParsingProfile
 
 REPO = Path(__file__).resolve().parents[2]
@@ -186,3 +187,22 @@ def test_range_files_cross_midnight_and_include_each_days_alarm(midnight):
     assert "20261007/Submodule1_00.log" in names(files_in_range(midnight, start, "2026-10-07T00:00:00.000", PROFILE, "Module1"))
     with pytest.raises(ValueError):
         files_in_range(midnight, end, start, PROFILE, "Module1")
+
+
+def quick_file(name, size, log_type="submodule"):
+    return LogFile(source_root="Module1", source_file=f"20261006/{name}", date="20261006", log_type=log_type, size=size, mtime=0)
+
+
+def test_quick_check_takes_the_largest_file_of_each_name_group():
+    files = [quick_file("FUNC_FNC_PROC_18.log", 10), quick_file("Submodule1_16.log", 5), quick_file("Submodule2_16.log", 9),
+             quick_file("sequence_16.log", 3, "sequence"), quick_file("notes.txt", 1, None), quick_file("sequence_17.log", 3, "sequence")]
+    picked = [f.source_file.removeprefix("20261006/") for f in quick_check_files(files)]
+    # 공정 파일과 Submodule 묶음의 가장 큰 파일, 같은 크기면 앞선 파일, 종류를 모르는 파일은 모두(목록 순서 그대로)
+    assert picked == ["FUNC_FNC_PROC_18.log", "Submodule2_16.log", "sequence_16.log", "notes.txt"]
+
+
+def test_quick_check_caps_files_per_type_taking_the_biggest_groups():
+    files = [quick_file(f"Name{chr(65 + i)}_10.log", 1) for i in range(QUICK_MAX_FILES + 5)]  # 숫자를 떼도 다른 이름 묶음들
+    files += [quick_file(f"Busy_{h:02d}.log", 1) for h in range(3)]  # 파일이 가장 많은 묶음은 꼭 들어간다
+    picked = quick_check_files(files)
+    assert len(picked) == QUICK_MAX_FILES and any(f.source_file.endswith("Busy_00.log") for f in picked)
