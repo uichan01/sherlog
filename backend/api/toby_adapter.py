@@ -18,7 +18,7 @@ class TobyStorageAdapter:
 
     def analyze(self, job_id: str, incident_id: str, *, base_url: str | None = None,
                 model: str | None = None, dry_run: bool = False, rounds: int = 5,
-                count_tokens=None) -> dict:
+                count_tokens=None, run_analysis=None) -> dict:
         # BE owns job readiness, incident identity and applied baseline policy.
         with self.database.reader() as unit:
             context = self.repository.context(unit, job_id, incident_id, "explanation", 1000)
@@ -26,4 +26,4 @@ class TobyStorageAdapter:
         return analyze_stored_incident(self.database, job_id, incident_id,
                                        baseline_id=baseline_id, base_url=base_url,
                                        model=model, dry_run=dry_run, rounds=rounds,
-                                       count_tokens=count_tokens)
+                                       count_tokens=count_tokens, run_analysis=run_analysis)

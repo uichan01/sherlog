@@ -65,7 +65,7 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                             baseline_id: str | None = None, base_url: str | None = None,
                             model: str | None = None, dry_run: bool = False,
                             rounds: int = 5, max_events: int = MAX_SNAPSHOT_EVENTS,
-                            count_tokens=None) -> dict:
+                            count_tokens=None, run_analysis=None) -> dict:
     """Run unchanged Toby investigation on a BE job and map citations back.
 
     ``baseline_id`` must be the BE-validated applied baseline for this Process;
@@ -84,7 +84,12 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
             raise
     try:
         prompt_audit = []
-        with _TOBY_CALL_LOCK:
+        if run_analysis is not None:
+            result = run_analysis(snapshot.db, snapshot.incident, reference,
+                                  base_url=base_url, model=model, dry_run=dry_run, rounds=rounds)
+            prompt_audit = result.pop('private_prompt_audit')
+        else:
+          with _TOBY_CALL_LOCK:
             with request_audit(prompt_audit, count_tokens=count_tokens):
                 result = analyze_incident_from_db(snapshot.db, snapshot.incident, reference,
                                                   base_url=base_url, model=model,
@@ -142,6 +147,15 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
             "primary_event_id": mapped(answer.get("primary_event_id")),
             "first_observed_signal_id": mapped(roles.get("first_observed_signal_id")),
             "last_observed_event_id": mapped(roles.get("last_observed_event_id")),
+            "abort_observation_event_ids": [mapped(value) for value in roles.get("abort_observation_event_ids", [])],
+            "parallel_context_event_ids": [mapped(value) for value in roles.get("parallel_context_event_ids", [])],
+            "findings": [{**finding, "event_id": mapped(finding.get("event_id")),
+                          "evidence_event_ids": [mapped(value) for value in finding.get("evidence_event_ids", [])]}
+                         for finding in answer.get("findings", [])],
+            "parallel_assessments": [{**item, 'execution_id': snapshot.execution_ids.get(item.get('execution_id')),
+                **{key: [mapped(value) for value in item.get(key, [])]
+                   for key in ('signal_event_ids', 'supporting_event_ids', 'counter_event_ids')}}
+                for item in answer.get('parallel_assessments', [])],
             "cause_candidates": candidates,
             "mapping_issues": mapping_issues,
             "valid_for_publication": result.get("status") == "VALID_CITATIONS" and not mapping_issues,

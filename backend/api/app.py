@@ -78,7 +78,7 @@ def create_app(config: LocalConfig, *, runtime_factory: RuntimeFactory | None = 
     app.include_router(event_router)
     app.include_router(execution_router)
     app.include_router(timeline_router)
-    app.include_router(incident_router)
     app.include_router(analysis_router)
+    app.include_router(incident_router)
     app.include_router(baseline_router)
     return app

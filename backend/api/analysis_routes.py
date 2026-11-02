@@ -48,7 +48,7 @@ def headers(response, job_id, analysis_id=None):
         response.headers['Location'] = '/api/jobs/' + quote(job_id, safe='') + '/analyses/' + quote(analysis_id, safe='')
 
 
-@router.post('/{job_id}/incidents/{incident_id}/analyses', operation_id='createAnalysis', status_code=202, response_model=Analysis,
+@router.post('/{job_id}/incidents/{incident_id:path}/analyses', operation_id='createAnalysis', status_code=202, response_model=Analysis,
     dependencies=[Depends(analysis_input)], responses={**ERRORS, **{s: {'model': ErrorResponse} for s in (409, 413, 504)}, 202: {'headers': LOCATION}})
 async def create_analysis(job_id: JobId, incident_id: ResourceId, body: AnalysisCreate, request: Request, response: Response, analyses: Service):
     value = await connected(request, analyses.create(job_id, incident_id, body))
@@ -56,7 +56,7 @@ async def create_analysis(job_id: JobId, incident_id: ResourceId, body: Analysis
     return value
 
 
-@router.get('/{job_id}/incidents/{incident_id}/analyses', operation_id='listAnalyses', response_model=AnalysisSummaryPage,
+@router.get('/{job_id}/incidents/{incident_id:path}/analyses', operation_id='listAnalyses', response_model=AnalysisSummaryPage,
     dependencies=[Depends(analysis_input)], responses={**ERRORS, **{s: {'model': ErrorResponse} for s in (400, 409)}})
 def list_analyses(job_id: JobId, incident_id: ResourceId, response: Response, analyses: Service,
                   limit: Annotated[int, Query(ge=1, le=500)] = 100, cursor: Annotated[str | None, Query(min_length=1)] = None):

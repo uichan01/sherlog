@@ -4,7 +4,7 @@ import secrets
 
 from pydantic import ValidationError
 
-from api.analysis_models import Analysis, AnalysisSummary, AnalysisUsage
+from api.analysis_models import Analysis, AnalysisSummary, AnalysisUsage, validation_passed
 from api.analysis_provider import AnalysisContext
 from api.catalog_paging import digest
 from api.errors import ApiError
@@ -131,6 +131,7 @@ class AnalysisRepository:
             json_extract(validation_json,'$.numbers') AS numbers,json_extract(validation_json,'$.claims') AS claims,
             json_extract(validation_json,'$.evidence_version') AS evidence_version,json_extract(validation_json,'$.conflict_count') AS conflict_count,
             json_extract(validation_json,'$.checked_at') AS checked_at
+            ,json_extract(validation_json,'$.roles') AS roles,json_extract(validation_json,'$.sources') AS sources
             FROM ai_analysis WHERE job_id=? AND analysis_id=?''', (job_id, analysis_id))
         if row is None:
             missing()
@@ -140,8 +141,9 @@ class AnalysisRepository:
         validation = {k: row.pop(field) for k, field in (('schema', 'schema_result'), ('citations', 'citations'), ('numbers', 'numbers'),
             ('claims', 'claims'), ('evidence_version', 'evidence_version'), ('conflict_count', 'conflict_count'), ('checked_at', 'checked_at'))}
         validation = {k: v for k, v in validation.items() if v is not None}
-        if row['status'] == 'completed' and (any(validation.get(k) != 'passed' for k in ('schema', 'citations', 'numbers', 'claims'))
-                or validation.get('evidence_version') != 'evidence-v1'):
+        validation.update({key: row.pop(key) for key in ('roles', 'sources') if row.get(key) is not None})
+        row.pop('roles', None); row.pop('sources', None)
+        if row['status'] == 'completed' and not validation_passed(validation):
             row.update(status='failed', error_message='REVALIDATION_REQUIRED')
         if row['status'] == 'completed':
             response = json.loads(unit.scalar('SELECT response_json FROM ai_analysis WHERE job_id=? AND analysis_id=?', (job_id, analysis_id)))
@@ -157,6 +159,7 @@ class AnalysisRepository:
             json_extract(a.validation_json,'$.schema') AS schema_result,json_extract(a.validation_json,'$.citations') AS citations,
             json_extract(a.validation_json,'$.numbers') AS numbers,json_extract(a.validation_json,'$.claims') AS claims,
             json_extract(a.validation_json,'$.evidence_version') AS evidence_version,
+            json_extract(a.validation_json,'$.roles') AS roles,json_extract(a.validation_json,'$.sources') AS sources,
             json_extract(a.response_json,'$.usage.input_tokens') AS input_tokens,
             json_extract(a.response_json,'$.usage.output_tokens') AS output_tokens
             FROM ai_analysis a WHERE a.job_id=? AND a.incident_id=? ORDER BY {REQUEST_ORDER} LIMIT ?''',
@@ -167,7 +170,10 @@ class AnalysisRepository:
         for row in rows:
             validation = [row.pop(k) for k in ('schema_result', 'citations', 'numbers', 'claims')]
             version = row.pop('evidence_version')
-            if row['status'] == 'completed' and (validation != ['passed']*4 or version != 'evidence-v1'):
+            roles, sources = row.pop('roles'), row.pop('sources')
+            passed = (validation == ['passed']*4 and version == 'evidence-v1') or (
+                version == 'toby-v1' and validation[:2] == ['passed']*2 and roles == sources == 'passed')
+            if row['status'] == 'completed' and not passed:
                 row.update(status='failed', error_message='REVALIDATION_REQUIRED')
             row['error_message'] = public_error(row['error_message'])
             try:
@@ -185,6 +191,17 @@ class AnalysisRepository:
             unit.execute("UPDATE ai_analysis SET status='running' WHERE job_id=? AND analysis_id=?", (job_id, analysis_id))
             return True
         return await self.database.awrite(save)
+
+    async def attach_toby_audit(self, job_id, analysis_id, result):
+        def save(unit):
+            row = unit.fetchone('SELECT input_json FROM ai_analysis WHERE job_id=? AND analysis_id=?', (job_id, analysis_id))
+            saved = json.loads(row['input_json'])
+            saved['toby_private_result'] = result
+            value = encode_json(saved)
+            if len(value.encode('utf-8')) > 16*1024*1024:
+                self.too_large()
+            unit.execute('UPDATE ai_analysis SET input_json=? WHERE job_id=? AND analysis_id=?', (value, job_id, analysis_id))
+        await self.database.awrite(save)
 
     async def cancel(self, job_id, analysis_id):
         def save(unit):
@@ -214,7 +231,7 @@ class AnalysisRepository:
             if error == 'SOURCE_CHANGED':
                 report['citations'] = 'failed'
             report['checked_at'] = now()
-            report['evidence_version'] = 'evidence-v1'
+            report['evidence_version'] = saved.get('context_version', 'evidence-v1')
             report['evidence_fingerprint'] = saved.get('fingerprint')
             unit.execute('UPDATE ai_analysis SET status=?,response_json=?,validation_json=?,error_message=?,finished_at=? WHERE job_id=? AND analysis_id=?',
                 (selected, encode_json(response.model_dump(mode='json')) if response is not None else None,

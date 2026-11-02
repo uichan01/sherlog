@@ -51,7 +51,7 @@ def list_incidents(job_id: JobId, response: Response, incidents: Service,
     return incidents.list(job_id, dict(execution_id=execution_id, candidate_type=candidate_type, classification=classification), limit, cursor)
 
 
-@router.get('/{job_id}/incidents/{incident_id}', operation_id='getIncident', response_model=IncidentDetail,
+@router.get('/{job_id}/incidents/{incident_id:path}', operation_id='getIncident', response_model=IncidentDetail,
             dependencies=[Depends(incident_input)], responses=ERRORS)
 def get_incident(job_id: JobId, incident_id: Annotated[str, Path(min_length=1)], response: Response, incidents: Service):
     response.headers['Cache-Control'] = 'no-store'
@@ -65,7 +65,7 @@ def feedback_service(request: Request):
     return value
 
 
-@router.post('/{job_id}/incidents/{incident_id}/feedback', operation_id='appendFeedback', response_model=Feedback,
+@router.post('/{job_id}/incidents/{incident_id:path}/feedback', operation_id='appendFeedback', response_model=Feedback,
              status_code=201, dependencies=[Depends(incident_input)],
              responses={**ERRORS, 409: {'model': ErrorResponse},
                         201: {'headers': {'Location': {'schema': {'type': 'string'}}}}})

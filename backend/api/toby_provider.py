@@ -1,0 +1,113 @@
+"""Cancellable process ownership around the unchanged synchronous Toby engine."""
+import asyncio
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+import queue
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+from pydantic import BaseModel
+
+from api.toby_adapter import TobyStorageAdapter
+
+
+class TobyPlan(BaseModel):
+    model: str
+    prompt_version: str
+    context_version: str
+    tokenizer_version: str
+    rounds: int
+    input_tokens: int = 0  # Each dynamic request is counted by the worker before transmission.
+    output_tokens: int = 3000
+
+
+class TobyProvider:
+    engine = 'toby'
+    prompt_version = 'toby-v4-role-contract-v1'
+    context_version = 'toby-v1'
+
+    def __init__(self, *, base_url, model, count_tokens, tokenizer_version, rounds=5):
+        if not callable(count_tokens) or not tokenizer_version or not 1 <= rounds <= 20:
+            raise ValueError('Toby requires a configured tokenizer and search budget.')
+        self.base_url, self.model = base_url, model
+        self.count_tokens, self.tokenizer_version, self.rounds = count_tokens, tokenizer_version, rounds
+
+    def metadata(self):
+        return TobyPlan(model=self.model, prompt_version=self.prompt_version,
+                    context_version=self.context_version, tokenizer_version=self.tokenizer_version,
+                    rounds=self.rounds)
+
+    async def explain(self, database, context, deadline):
+        stop = threading.Event()
+        task = asyncio.create_task(asyncio.to_thread(self._explain, database, context, deadline, stop))
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            stop.set()
+            try:
+                await asyncio.shield(task)
+            except (TimeoutError, ValueError):
+                pass
+            raise
+
+    def _explain(self, database, context, deadline, stop):
+        def runner(db, incident, normal, **options):
+            if stop.is_set() or time.monotonic() >= deadline:
+                raise TimeoutError()
+            with tempfile.TemporaryDirectory(prefix='sherlog-toby-') as temp:
+                folder = Path(temp)
+                with closing(sqlite3.connect(folder / 'snapshot.db')) as target:
+                    db.backup(target)
+                (folder / 'input.json').write_text(json.dumps(dict(incident=incident, normal=normal,
+                    base_url=self.base_url, model=self.model, rounds=self.rounds), ensure_ascii=False), encoding='utf-8')
+                env = os.environ.copy()
+                # Source-tree and packaged imports use explicit application paths.
+                backend = Path(__file__).resolve().parents[1]
+                env['PYTHONPATH'] = os.pathsep.join((str(backend), str(backend.parent)))
+                options = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               text=True, encoding='utf-8', env=env)
+                if os.name == 'nt':
+                    options['creationflags'] = subprocess.CREATE_NO_WINDOW
+                process = subprocess.Popen([sys.executable, '-m', 'api.toby_worker', str(folder)], **options)
+                lines = queue.Queue()
+                def reader():
+                    for line in process.stdout:
+                        lines.put(line)
+                thread = threading.Thread(target=reader, daemon=True)
+                thread.start()
+                try:
+                    while process.poll() is None:
+                        if stop.is_set() or time.monotonic() >= deadline:
+                            raise TimeoutError()
+                        try:
+                            message = json.loads(lines.get(timeout=.05))
+                        except queue.Empty:
+                            continue
+                        tokens = self.count_tokens(message['model'], message['messages'])
+                        if type(tokens) is not int or tokens < 0:
+                            raise ValueError('Invalid model token count')
+                        if stop.is_set():
+                            raise TimeoutError()
+                        process.stdin.write(json.dumps(dict(tokens=tokens)) + '\n')
+                        process.stdin.flush()
+                    if process.returncode:
+                        raise ValueError('Toby worker failed')
+                    result_file = folder / 'result.json'
+                    if result_file.stat().st_size > 16 * 1024 * 1024:
+                        raise ValueError('Toby audit exceeds storage budget')
+                    return json.loads(result_file.read_text(encoding='utf-8'))
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                    process.wait(timeout=5)
+                    thread.join(timeout=2)
+                    process.stdin.close()
+                    process.stdout.close()
+        return TobyStorageAdapter(database).analyze(context.job_id, context.incident_id,
+            base_url=self.base_url, model=self.model, rounds=self.rounds, run_analysis=runner)

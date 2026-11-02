@@ -1275,6 +1275,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `next_checks` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `usage` | AnalysisUsage | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `selection_evidence_refs` | EvidenceRef[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `engine` | string | 아니오 |  값: evidence, toby 기본값: "evidence" |
+| `toby` | TobyExplanation / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `Analysis`
 
@@ -1781,3 +1783,72 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `candidates` | PmCandidate[] | 예 | 줄 수 내림차순, 같으면 이름순. |
 | `sampled_files` | integer | 예 | 읽은 파일 수(최대 20). |
 | `sampled_lines` | integer | 예 | 읽은 줄 수(파일마다 최대 200). |
+
+### `TobySource`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_module` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyFinding`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `evidence_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `observation_status` | string | 예 |  값: directly_observed, inferred, unknown |
+| `incident_relation` | string | 예 |  값: direct_log_link, plausible, not_established, unrelated |
+| `recovery_status` | string | 예 |  값: recovered, not_observed, unknown |
+| `description` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyCauseCandidate`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `role` | string | 예 |  값: direct_failure, other_observation, preceding_signal |
+| `lead_event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `supporting_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `counter_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `incident_relation` | string | 예 |  값: direct_log_link, plausible, linked_candidate |
+| `evidence_strength` | string | 예 |  값: high, medium, low |
+| `physical_cause_status` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `description` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyExplanation`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `incident_kind` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `anchor_event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_execution_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `incident_execution_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `baseline_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `primary_event_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `first_observed_signal_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `last_observed_event_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `abort_observation_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `parallel_context_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `cause_status` | string | 예 |  값: direct_log_evidence, plausible, unknown |
+| `findings` | TobyFinding[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `cause_candidates` | TobyCauseCandidate[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `parallel_assessments` | TobyParallelAssessment[] | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `physical_cause_confirmed` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `sources` | TobySource[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyParallelAssessment`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `execution_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `signal_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `supporting_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `counter_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `relation` | string | 예 |  값: linked_candidate, separate_or_recovered, not_established |
+| `recovery_status` | string | 예 |  값: recovered, not_observed, unknown |
+| `reason` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |

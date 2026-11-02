@@ -1,0 +1,112 @@
+"""HTTP -> owned Toby worker -> stored result, with a local mock model server."""
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import threading
+import time
+
+import pytest
+
+from api.toby_provider import TobyProvider
+from test_analyses_api import prepared, BASE, finish
+from test_profiles_api import running
+
+
+@contextmanager
+def model_server(*, gate=None):
+    calls = []
+    entered = threading.Event()
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_POST(self):
+            value = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            calls.append(value)
+            entered.set()
+            if gate is not None:
+                gate.wait(15)
+            if len(calls) == 1:
+                answer = dict(phase='finish', requests=[], reason='No more evidence')
+            else:
+                document = json.loads(value['messages'][1]['content'])
+                eid = document['anchor']['id']
+                answer = dict(primary_event_id=eid, findings=[dict(event_id=eid, evidence_event_ids=[eid],
+                    observation_status='directly_observed', incident_relation='plausible', recovery_status='unknown',
+                    description='Test observation')], physical_cause_confirmed=False, limitations=['Synthetic model'],
+                    roles=dict(first_observed_signal_id=eid, last_observed_event_id=None,
+                        abort_observation_event_ids=[], parallel_context_event_ids=[], cause_status='unknown'))
+            body = json.dumps(dict(usage=dict(prompt_tokens=20, completion_tokens=10), model='test',
+                choices=[dict(finish_reason='stop', message=dict(content=json.dumps(answer)))])).encode()
+            try:
+                self.send_response(200); self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+    server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f'http://127.0.0.1:{server.server_port}/v1', calls, entered
+    finally:
+        if gate is not None:
+            gate.set()
+        server.shutdown(); server.server_close(); thread.join(2)
+
+
+def configure(runtime, url, counter=None):
+    runtime.analyses.provider = TobyProvider(base_url=url, model='test',
+        count_tokens=counter or (lambda model, messages: 20), tokenizer_version='synthetic-test-only', rounds=1)
+
+
+def test_toby_request_is_saved_and_read_without_private_prompts(prepared):
+    client, runtime, _ = prepared
+    with model_server() as (url, calls, _):
+        configure(runtime, url)
+        accepted = client.post(BASE, json=dict(purpose='explanation'))
+        assert accepted.status_code == 202, accepted.text
+        value = finish(client, accepted.headers['location'])
+    assert value['response']['engine'] == 'toby'
+    assert value['response']['toby']['sources'][0]['job_id'] == 'j1'
+    assert value['validation']['evidence_version'] == 'toby-v1'
+    assert value['validation']['claims'] == 'not_checked'
+    assert value['response']['usage'] == dict(input_tokens=40, output_tokens=20)
+    assert len(calls) == 2
+    assert 'private_prompt_audit' not in json.dumps(value)
+    with runtime.database.reader() as unit:
+        stored = json.loads(unit.scalar('SELECT input_json FROM ai_analysis WHERE analysis_id=?', (value['analysis_id'],)))
+    assert len(stored['toby_private_result']['private_prompt_audit']) == 2
+    history = client.get(BASE).json()
+    assert history['items'][0]['status'] == 'completed'
+
+
+def test_toby_cancel_terminates_model_worker(prepared):
+    client, runtime, _ = prepared
+    with model_server(gate=threading.Event()) as (url, _, entered):
+        configure(runtime, url)
+        accepted = client.post(BASE, json=dict(purpose='explanation'))
+        assert entered.wait(5)
+        duplicate = client.post(BASE, json=dict(purpose='explanation'))
+        assert duplicate.status_code == 409
+        location = accepted.headers['location']
+        assert client.post(location + '/cancel').status_code == 202
+        finish(client, location, 'cancelled')
+    assert not runtime.analyses.owned
+
+
+def test_toby_token_budget_rejects_before_model_network(prepared):
+    client, runtime, _ = prepared
+    with model_server() as (url, calls, _):
+        configure(runtime, url, counter=lambda model, messages: 30000)
+        accepted = client.post(BASE, json=dict(purpose='explanation'))
+        value = finish(client, accepted.headers['location'], 'failed')
+    assert not calls
+    assert value['response'] is None
+
+
+def test_toby_does_not_claim_selection_support(prepared):
+    client, runtime, _ = prepared
+    configure(runtime, 'http://127.0.0.1:1')
+    response = client.post(BASE, json=dict(purpose='selection'))
+    assert response.status_code == 409
+    assert response.json()['error']['code'] == 'PURPOSE_NOT_SUPPORTED'
