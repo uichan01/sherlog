@@ -51,6 +51,23 @@ async function flow(page, label, register) {
 
   await page.getByRole('button', { name: '다음 · 읽는 방법', exact: true }).click()
   await expect(wizard.locator('.wizard-steps [aria-current="step"]')).toContainText('읽는 방법')
+  await expect(wizard.getByText('모듈은 서로 다른 PC에 있을 수 있어요.', { exact: false })).toHaveCount(0)
+  await expect(wizard.getByText('목업 모듈 대응표:', { exact: false })).toHaveCount(0)
+  await expect(wizard.locator('.profile-selection-row strong')).toHaveCSS('font-size', '18px')
+  await expect(wizard.locator('.reading-panel-heading h2')).toHaveCSS('font-size', '20px')
+  const resultRows = wizard.locator('.profile-results tbody tr')
+  await expect(resultRows).toHaveCount(3)
+  for (let index = 0; index < 3; index += 1) {
+    const row = await resultRows.nth(index).boundingBox()
+    const badge = await resultRows.nth(index).locator('.reading-result-cell [data-slot="badge"]').boundingBox()
+    const detail = await resultRows.nth(index).locator('.reading-sample-result').boundingBox()
+    expect(badge.y - row.y).toBeGreaterThanOrEqual(12)
+    expect(row.y + row.height - (detail.y + detail.height)).toBeGreaterThanOrEqual(12)
+  }
+  const readingMain = await wizard.locator('.reading-main').boundingBox()
+  const profilePanel = await wizard.locator('.reading-main .profile-panel').boundingBox()
+  expect(readingMain.y + readingMain.height - (profilePanel.y + profilePanel.height)).toBeLessThanOrEqual(24)
+  await page.screenshot({ path: join(output, `${label}-reading-method.png`) })
   await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click()
   await expect(wizard.locator('.wizard-steps [aria-current="step"]')).toContainText('비교 기준')
   await page.getByRole('button', { name: '분석 창 닫기', exact: true }).click()

@@ -82,7 +82,7 @@ export function LogSelectionScreen({ adapter, onNext, onCancel, onSettingsSaved 
           {item.access !== 'available' && <span className="log-module-warning caption">{real?'기준 경로와 권한을 확인한 뒤 새로 조회해 주세요.':'공유 폴더 권한을 확인해 주세요 · 목업 예시'}</span>}
         </label>)}
       </RadioGroup>}
-      </div><p className="log-module-help caption">모듈은 서로 다른 PC에 있을 수 있어요. 다른 PC 로그는 공유 경로로 지정해요.</p>
+      </div>
     </Card>
     <Card role="region" className="selection-panel selection-date-panel" aria-labelledby="date-title">
       <div className="log-panel-heading"><div><h2 id="date-title" className="title-3">날짜</h2><span className="caption">왼쪽에서 날짜를 고르면 해당 날짜의 로그가 오른쪽에 표시돼요.</span></div>{!real && <Badge variant="outline">목업 데이터</Badge>}</div>
