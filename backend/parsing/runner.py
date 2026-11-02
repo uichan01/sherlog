@@ -53,6 +53,7 @@ def parse_files(
     pm_aliases: Optional[Dict[str, str]] = None,
     workers: Optional[int] = None,
     timeout_s: float = 30.0,
+    cancel_event=None,
 ) -> Generator[FileResult, None, None]:
     """파일이 끝나는 순서대로 FileResult를 하나씩 내보낸다. 모든 job에 대해 정확히 하나씩 나온다.
 
@@ -68,9 +69,11 @@ def parse_files(
         if job.log_file.log_type is not None
     ]
     for job in jobs:
+        if cancel_event is not None and cancel_event.is_set():
+            raise InterruptedError('File work cancelled.')
         if job.log_file.log_type is None:  # 이름 규칙에 안 맞는 파일은 읽을 규칙이 없다. 읽지 않고 실패로 알린다
             yield FileResult(job, None, "unknown_log_type")
-    for result in run_jobs(items, read_incremental, workers=workers, timeout_s=timeout_s):
+    for result in run_jobs(items, read_incremental, workers=workers, timeout_s=timeout_s, cancel_event=cancel_event):
         yield FileResult(*result)
         del result  # release the prior payload before requesting/unpickling another file
 

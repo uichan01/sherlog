@@ -43,6 +43,10 @@ class JobContext:
         from api.event_ingest import DEFAULT_FIELDS, iter_file_batches
         return iter_file_batches(self, file_id, fields=DEFAULT_FIELDS if fields is None else fields, limits=limits)
 
+    def file_pipeline(self, *, limits=None):
+        from api.file_pipeline import FilePipeline
+        return FilePipeline(self, limits=limits)
+
     async def complete(self, *, required_ok):
         await self.service.repository.complete(self.job_id,required_ok=required_ok)
 
@@ -63,6 +67,7 @@ class JobService:
         self.tasks={};self.signals={};self.admissions=set();self.closed=False
         self.paging=CatalogPaging();self.guard=threading.RLock()
         self.on_terminal=None
+        self.file_stages={}
 
     def initialize(self):
         return self.repository.interrupt()

@@ -1,12 +1,12 @@
 # BE 1 이벤트 배치 저장·조회 (-252)
 
-> 2026-11-02 · 기준 dev 26f88f0 · -252 로컬 구현, dev 병합 대기. -180 규약 미확정에 따라 BE 1 부분을 먼저 분리했다.
+> 2026-11-02 · -252 MR !162 dev e8b230c 병합·Jira 완료. -255에서 파일 실행·취소 연결을 추가하며 -180 규약은 계속 미확정이다.
 
 ## 범위와 연결 지점
 
 `JobContext.persist_files(source, limits=...)`는 비동기 `FileResult` 공급자를 소유한다. 결과 하나를 저장하고 참조를 해제한 뒤 다음 결과를 요청한다. writer 커밋을 기다리는 동안 다음 파일을 가져오거나 큐에 쌓지 않는다. 정상 종료·오류·취소에서 공급자의 `aclose()`를 호출한다.
 
-기존 동기 DATA runner 연결은 `persist_parsed_files(jobs, profile, **options)`를 사용한다. blocking pipe 읽기를 스레드에서 한 번에 하나만 실행하며 기본 worker는 1이다(DATA 자체 runner의 기본 4는 유지). 실제 작업 설정의 `config.pm`·`config.pm_aliases`와 승인 프로파일을 호출자가 전달한다. thread 읽기가 취소되면 DATA 파일 timeout까지 기다려 읽기를 정리한 뒤 generator를 닫고 자식 작업자를 종료한다. 파일 메타데이터는 먼저 `put_file`로 등록해야 한다.
+기존 동기 DATA runner 연결은 `persist_parsed_files(jobs, profile, **options)`를 사용한다. blocking pipe 읽기를 스레드에서 한 번에 하나만 실행하며 기본 worker는 1이다(DATA 자체 runner의 기본 4는 유지). 실제 작업 설정의 `config.pm`·`config.pm_aliases`와 승인 프로파일을 호출자가 전달한다. thread 읽기가 취소되면 cancel_event를 DATA에 전달하고 진행 중 next()를 회수한 뒤 generator를 닫는다. DATA가 소유 작업자를 정리하며 연속 취소도 실행 중 generator를 먼저 닫지 않는다. 자체 생성한 event만 정상 종료에 set하고 호출자가 빌려준 event는 정상 완료 때 변경하지 않는다. 이미 진행 중인 대형 pipe 수신/역직렬화·네트워크 I/O의 취소 지연 상한은 별도 검증이 필요하다. 파일 메타데이터는 먼저 `put_file`로 등록해야 한다.
 
 ```python
 metrics = await ctx.persist_parsed_files(
@@ -18,7 +18,7 @@ for batch in ctx.event_batches(file_id, fields=('event_id', 'line_no', 'ts', 'ev
     consume_bounded_projection(batch)
 ```
 
-실제 카탈로그/범위 선택과 BE 2 계산·저장·필수 실패 판정·terminal 확정은 -84 후속이다. 기본 `JobService.executor=None`는 여전히 queued/awaiting_executor이며 이 포트 추가로 분석이 자동 완료되지는 않는다. 읽기 포트는 동기식이므로 실제 비동기 실행기는 DB 페이지 소비를 worker thread 등에서 수행해야 한다. BE 2에서 이 페이지들을 다시 `list`로 모으면 메모리 문제는 재발한다.
+카탈로그/범위 선택·중복 파싱 방지·DATA 실행·필수 파일 실패 판정은 [파일 실행 단계](FILE_PIPELINE.md)(-255)에서 연결한다. BE 2 계산·관계 저장·terminal 확정은 -180/-84 후속이다. 기본 `JobService.executor=None`는 여전히 queued/awaiting_executor이며 이 포트 추가로 분석이 자동 완료되지는 않는다. 읽기 포트는 동기식이므로 실제 비동기 실행기는 DB 페이지 소비를 worker thread 등에서 수행해야 한다. BE 2에서 이 페이지들을 다시 `list`로 모으면 메모리 문제는 재발한다.
 
 ## 저장과 실패 경계
 

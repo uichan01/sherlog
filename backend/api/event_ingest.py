@@ -8,6 +8,7 @@ import asyncio
 import json
 from pathlib import Path
 import time
+import threading
 import uuid
 
 from api.errors import ApiError
@@ -29,11 +30,14 @@ INSERT = ('INSERT INTO parsed_event(job_id,file_id,' + ','.join(COLUMNS) +
 async def data_results(jobs, profile, **options):
     """Offload blocking DATA pipe reads, with one in-flight next() and no prefetch.
 
-    A cancelled pipe read must finish before closing the generator. DATA's
-    per-file timeout bounds this drain; its finally stops workers.
+    Relay cancellation into DATA, then drain the in-flight next() before close.
+    Repeated task cancellation must not close a still-running Python generator.
     """
     from parsing.runner import parse_files
     options.setdefault('workers', 1)
+    own_cancel = options.get('cancel_event') is None
+    cancel = threading.Event() if own_cancel else options['cancel_event']
+    options['cancel_event'] = cancel
     iterator = parse_files(jobs, profile, **options)
     try:
         while True:
@@ -41,13 +45,25 @@ async def data_results(jobs, profile, **options):
             try:
                 item = await asyncio.shield(work)
             except asyncio.CancelledError:
-                await asyncio.gather(work, return_exceptions=True)
+                cancel.set()
+                while not work.done():
+                    try:
+                        await asyncio.shield(work)
+                    except asyncio.CancelledError:
+                        continue  # shutdown may follow a user cancellation
+                    except Exception:
+                        break
+                if not work.cancelled():
+                    work.exception()  # consume DATA's cancellation/worker failure
+                del work
                 raise
             if item is None:
                 return
             yield item
             del item
     finally:
+        if own_cancel:
+            cancel.set()
         await asyncio.to_thread(iterator.close)
 
 
