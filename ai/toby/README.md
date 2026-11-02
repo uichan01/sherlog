@@ -61,6 +61,14 @@ python -m ai.toby --target C:\logs\target --normal C:\logs\normal --output C:\an
 
 `analyze_incident_from_db(db, incident, normal_baseline, *, base_url, model, dry_run=False, rounds=5)`는 **Toby의 SQLite 스키마**를 받는다. 백엔드 저장소 연결에는 `backend/api/toby_adapter.py`의 `TobyStorageAdapter(database).analyze(job_id, incident_id, ...)`를 사용한다. 이 어댑터가 백엔드의 완료된 full 작업·사건·적용 정상 기준을 확인하고, `ai/toby/backend_bridge.py`가 해당 PM의 사건 구간을 Toby의 메모리 SQLite 스냅샷으로 변환한다. 원본 로그 파일을 다시 읽지 않으며 Toby의 탐색·프롬프트·판단 로직은 수정하지 않는다. 실제 모델 요청마다 보낸 원문 ID를 기록하고 최종 인용 ID가 그 원문에 있었는지도 확인한다. 요약에 ID만 등장한 행은 원문 인용으로 인정하지 않는다.
 
+완료된 백엔드 DB를 별도 프로세스에서 점검할 때는 백엔드 앱을 종료한 뒤 다음 명령을 실행한다. 백엔드가 실행 중인 결과 폴더는 단일 소유 잠금으로 보호되므로 두 번째 작업자가 직접 열 수 없다. 실행 중 점검에는 백엔드가 승인한 읽기 스냅샷을 사용해야 한다.
+
+```powershell
+python scripts/run_toby_backend.py --result-directory C:\SHERLOG\results --job-id JOB_ID --incident-id INCIDENT_ID --dry-run --output C:\analysis\toby-dry-run.json
+```
+
+실제 모델 호출에서는 `--dry-run`을 빼고 `GMS_API_KEY`를 프로세스 환경에 설정한다. `--base-url`, `--model`, `--rounds`로 서버와 탐색 한도를 변경할 수 있다. 출력 파일에는 프롬프트 감사 원장을 넣지 않으며, 원문 로그가 포함될 수 있으므로 로컬에 보관한다.
+
 ```python
 from api.toby_adapter import TobyStorageAdapter
 
