@@ -6,7 +6,7 @@ const root=resolve(__dirname,'..'),output=join(root,'test-results');mkdirSync(ou
 const directory=mkdtempSync(join(output,'catalog-api-')),logs=join(directory,'logs'),today=new Date(),year=today.getFullYear(),month=String(today.getMonth()+1).padStart(2,'0'),date=`${year}${month}15`,empty=`${year}${month}16`
 const day=join(logs,date);mkdirSync(day,{recursive:true});mkdirSync(join(logs,empty),{recursive:true})
 for(let index=0;index<105;index++)writeFileSync(join(day,`synthetic-${String(index).padStart(3,'0')}.log`),'Synthetic metadata-only test file\n')
-const env={...process.env,SHERLOG_PYTHON_EXECUTABLE:process.env.SHERLOG_PYTHON_EXECUTABLE||resolve(root,'../.build/windows/backend/python/python.exe')};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
+const env={...process.env,SHERLOG_PYTHON_EXECUTABLE:process.env.SHERLOG_PYTHON_EXECUTABLE||resolve(root,'../.build/windows/dev-python/python.exe')};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
 let app
 ;(async()=>{
  app=await electron.launch({args:[root,`--user-data-dir=${join(directory,'userData')}`],env});const page=await app.firstWindow();await page.setViewportSize({width:1440,height:1000})
@@ -17,11 +17,11 @@ let app
  const pathsDialog=page.getByRole('dialog',{name:'모듈·경로 관리',exact:true});await expect(pathsDialog).toBeVisible();const settings=pathsDialog.locator('.settings-main');await expect(settings).toContainText('서버에서 저장된 설정을 불러왔어요.')
  for(const [name,path] of [['Module1',join(logs,'{날짜}')],['Module2',join(directory,'missing','{날짜}')]]){
    await settings.getByRole('button',{name:'모듈 추가',exact:true}).click();const dialog=page.getByRole('dialog',{name:'모듈 추가',exact:true})
-   await dialog.getByRole('textbox',{name:'모듈 이름',exact:true}).fill(name);await dialog.getByText('고급 설정',{exact:true}).click();await dialog.getByRole('textbox',{name:'로그 경로 틀',exact:true}).fill(path);if(!await dialog.getByRole('radio',{name:'합성 로그',exact:true}).isVisible())await dialog.getByText('고급 설정',{exact:true}).click();await dialog.getByRole('radio',{name:'합성 로그',exact:true}).check();await dialog.getByRole('button',{name:'등록',exact:true}).click();await expect(dialog).not.toBeVisible()
+   await dialog.getByLabel('설비 식별번호',{exact:true}).fill('CATALOG-EQ');await dialog.getByText('경로 직접 입력',{exact:true}).click();await dialog.getByLabel('직접 등록 PM 이름',{exact:true}).fill(name);await dialog.getByLabel('직접 등록 로그 경로 틀',{exact:true}).fill(path);await dialog.getByText('고급 설정',{exact:true}).click();await dialog.getByLabel('데이터 종류',{exact:true}).selectOption('SYNTHETIC');await dialog.getByRole('button',{name:'선택한 모듈 등록',exact:true}).click();await expect(dialog).not.toBeVisible()
  }
- await expect(settings).toContainText('모듈을 등록했어요.')
+ await expect(settings.locator('tbody tr')).toHaveCount(2)
  await pathsDialog.getByRole('button',{name:'로그 선택으로 돌아가기',exact:true}).click();await expect(pathsDialog).not.toBeVisible();await expect(page.getByRole('dialog',{name:'새 분석',exact:true})).toBeVisible()
- await expect(main.getByRole('radio',{name:'Module1',exact:true})).toBeEnabled();await expect(main.getByRole('radio',{name:'Module2',exact:true})).toBeDisabled();await expect(main).toContainText('경로 없음')
+ await expect(main.getByRole('radio',{name:'CATALOG-EQ · Module1',exact:true})).toBeEnabled();await expect(main.getByRole('radio',{name:'CATALOG-EQ · Module2',exact:true})).toBeDisabled();await expect(main).toContainText('경로 없음')
  const dayButton=main.getByRole('button',{name:`${year}/${month}/15 날짜 폴더 있음`,exact:true})
  await dayButton.click();await expect(main).toContainText('발견한 파일 105개')
  await main.getByRole('button',{name:'모듈·경로 관리',exact:true}).click();await expect(settings).toContainText('서버에서 저장된 설정을 불러왔어요.')
