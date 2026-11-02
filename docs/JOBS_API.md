@@ -39,6 +39,7 @@ create_app(config, job_executor=executor) 또는 open_runtime(config, job_execut
 | --- | --- |
 | advance(status, stage, progress) | parsing→analyzing, 단계/진행률 보고. 역전·범위 밖 진행률 거부 |
 | put_file(JobFile) | 파일 상태·원래 DATA read_offset/line_count/ParseStats 보고. 확정 파일의 재작성/카운터 역전 거부 |
+| file_pipeline(limits=...) | [BE 1 파일 단계](FILE_PIPELINE.md): snapshot 기반 metadata 선택·job 내 중복 파싱 방지·DATA 순차 저장·소유 worker 취소. async with로 소유하며 BE 2 계산/완료는 호출하지 않음 |
 | catalog_complete(start, end) | 파일 열거 확정, 실제 관측한 로그 현지 시각 또는 null. 이후 새 파일 추가 거부 |
 | write_batch(callback) | 단일 writer 안에서 취소·terminal 확인 후 callback(unit, job_id) 실행. 오류는 배치 전체 롤백 |
 | checkpoint() / cancellation | 취소를 DB의 안전한 배치 경계에서 확정. event는 대기 중 I/O 취소를 알리는 신호 |
