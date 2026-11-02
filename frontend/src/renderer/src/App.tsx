@@ -21,6 +21,8 @@ import { createMockProgressAdapter } from './analysis-progress/mockAdapter.ts'
 import type { ProgressAdapter } from './analysis-progress/types.ts'
 import type { AnalysisPreviewReceipt } from './analysis-confirmation/types.ts'
 import { HomeScreen } from './home/HomeScreen'
+import { UsageGuide } from './components/FirstRunGuide'
+import { BackendConnectionNotice } from './components/BackendConnectionNotice'
 import { SettingsScreen } from './analysis-settings/SettingsScreen'
 import { SettingsModel } from './analysis-settings/model.ts'
 import { createMockSettingsAdapter, initialSettings } from './analysis-settings/mockAdapter.ts'
@@ -271,6 +273,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
       <span className="sl-logo">SHERLOG</span><span className="selection-breadcrumb"><button type="button" className="home-link" onClick={goHome}>홈</button>{page === 'settings' ? ' › 분석 설정' : page === 'results' || page === 'empty-results' ? ` › ${resultSection}` : page === 'backend-results' ? ' › 실제 저장 결과' : page === 'backend-job' ? ' › 실제 작업 접수·상태' : page === 'progress' ? ' › 분석 진행' : ''}</span>
       {hasDraft && !wizardOpen && page !== 'settings' && <Button variant="outline" className="wizard-resume" onClick={newAnalysis}>작성 중인 분석 이어서 열기</Button>}
       <GlobalSearch modules={settingsModel.snapshot().draft.modules} availableResults={new Set((['results','anomaly','comparison','heatmap'] as const).filter(section=>Boolean(({results:resultLinks.onResults,anomaly:resultLinks.onAnomaly,comparison:resultLinks.onComparison,heatmap:resultLinks.onHeatmap})[section])))} onNavigate={navigateFromSearch} />
+      <UsageGuide realMode={source.source === 'backend'} onSettings={() => setStep('settings')} />
       <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="selection-theme" aria-label={theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
         <span className="design-theme" aria-hidden="true" /><span className="selection-sun" aria-hidden="true">☼</span>
       </Button></TooltipTrigger><TooltipContent>{theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'}</TooltipContent></Tooltip><span className="design-header-line" aria-hidden="true" />
@@ -294,5 +297,6 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     {actualReading && logs?.dataSource === 'backend' && <WizardPage page="3" active={step === 3}><BackendComparisonScreen reading={actualReading} onBack={()=>setStep(2)} onNext={confirmActualComparison} blockedReason={realJob?.blocksNew()||trackedActive?'현재 작업이 끝나거나 취소된 뒤 새 분석을 접수할 수 있어요.':''}/></WizardPage>}
     {realJob?.choice && !realState?.id && <WizardPage page="4" active={step === 4 && logs?.dataSource === 'backend'}><BackendJobScreen key={realJob.viewKey} model={realJob} preparation onEdit={setStep} onResults={job => { setActualResult(structuredClone(job)); setStep('backend-results') }} onHome={storeDraft} onBack={() => setStep(3)} /></WizardPage>}
     </AnalysisWizard>
+    {source.source === 'backend' && <BackendConnectionNotice onRecovered={() => { const state = settingsModel.snapshot(); if (!state.loaded && !state.loading) void settingsModel.load() }} />}
   </TooltipProvider>
 }

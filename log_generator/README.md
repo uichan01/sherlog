@@ -47,12 +47,6 @@ python log_generator/validate_dataset.py --dataset datasets/synthetic
 python log_generator/test_dataset.py -v
 ```
 
-속도 측정용 하루 규모 데이터는 `generate_day.py`로 만듭니다. 공급 생성기의 함수·PROC 세션으로 PM 1대 하루치(기본 176MB, Submodule 90개 × 24시간, 약 2,200개 파일)를 시간 단위로 만들어 바로 씁니다. 정답 라벨과 시나리오 주입은 없습니다. 측정은 backend의 `python -m parsing.bench`로 합니다(설계 문서 9장).
-
-```bash
-python log_generator/generate_day.py --output datasets/day --size-mb 176
-```
-
 ## 합성 사이트 (여러 PM·여러 날짜)
 
 모듈 → 날짜 → 하루 전체 분석 흐름을 시험하는 데이터는 `generate_site.py`로 만듭니다(S15P31B107-170). 기본은 PM 3대 × 2일(2026-10-06~07)이고 로그는 약 6MB입니다.
@@ -78,7 +72,21 @@ python log_generator/generate_site.py --output datasets/site-small --pms 3 --day
 - 모든 파일은 CRLF·UTF-8이고, 기록이 없는 시간에는 시간 파일이 없습니다. 같은 시드면 바이트 단위로 같습니다.
 - 출력 폴더가 비어 있지 않으면, 이 생성기가 만든 폴더(`truth/metadata.json`의 `generator`)일 때만 지우고 다시 씁니다. 실제 로그 폴더를 잘못 가리켜도 지우지 않습니다.
 - `truth/labels.jsonl`은 모든 줄의 필드 정답입니다. `source_root`는 모듈 로그면 로그에 적힌 PM 이름(`Module1`), 알람이면 알람 루트 폴더 이름(`Module1_alarm`·`alarm`)이고, `source_file`은 출력 폴더 기준 상대 경로(`20261006/PM1/…`)입니다. 알람 줄의 `pm`은 별칭을 적용한 이름(`Module1`)입니다. backend의 `tests/test_site_generator.py`가 기본 프로파일로 읽은 결과와 비교합니다.
-- 웨이퍼 배정(FOUP·로드 포트·PM 병렬, -171), 4차 멘토링 시나리오(-172), 노이즈(-173), 사이트 검증기(-174), 실제 규모 `site-day`(-175)는 뒤 작업입니다. 그전까지 PROC 줄의 웨이퍼 값은 `LOT.A01`·슬롯 0으로 고정입니다.
+- 웨이퍼 배정(FOUP·로드 포트·PM 병렬, -171), 4차 멘토링 시나리오(-172), 노이즈(-173), 사이트 검증기(-174)는 뒤 작업입니다. 그전까지 PROC 줄의 웨이퍼 값은 `LOT.A01`·슬롯 0으로 고정입니다.
+
+### 실제 규모 하루 (`--day`, S15P31B107-175)
+
+```bash
+python log_generator/generate_site.py --day --output datasets/site-day
+python log_generator/generate_site.py --day --output datasets/site-day --pms 1 --size-mb 176 --submodules 90
+```
+
+파싱 속도·저장 측정용입니다(설계 문서 9장). PM 3대 × 1일, PM마다 약 176MB·205만 줄·파일 2,200여 개(Submodule 90개 + sequence·PROC·POST, 24시간)로 실제 환경 수치(하루 176MB·2,231개)에 맞춥니다. 3대를 만드는 데 2분쯤 걸립니다.
+
+- 공정은 사이트와 같게 짜고, 남은 시간은 Submodule마다 시간당 같은 바이트가 되게 공정과 무관한 함수 실행으로 채웁니다. Submodule 16 이상은 공급 생성기 15개의 함수 목록을 돌려 씁니다. 같은 Submodule의 같은 함수는 겹치지 않습니다.
+- 한 시간씩 만들어 바로 쓰므로 하루치를 메모리에 쌓지 않습니다. 시간을 넘긴 실행의 줄은 다음 시간 파일에 씁니다.
+- 줄별 정답·시나리오·알람 파일은 없습니다. 정답은 `truth/processes.jsonl`(공정마다 PROC/POST·레시피·시작/끝 시각·상태·시작 줄 위치)뿐입니다.
+- 측정: backend에서 `python -m parsing.bench "../datasets/site-day/{날짜}/PM1" 20261006 --workers 1 4 8`.
 
 ### 멘토 시연 세트 (`--demo`, S15P31B107-207)
 

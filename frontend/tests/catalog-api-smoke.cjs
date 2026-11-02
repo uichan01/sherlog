@@ -17,7 +17,7 @@ let app
  const pathsDialog=page.getByRole('dialog',{name:'모듈·경로 관리',exact:true});await expect(pathsDialog).toBeVisible();const settings=pathsDialog.locator('.settings-main');await expect(settings).toContainText('서버에서 저장된 설정을 불러왔어요.')
  for(const [name,path] of [['Module1',join(logs,'{날짜}')],['Module2',join(directory,'missing','{날짜}')]]){
    await settings.getByRole('button',{name:'모듈 추가',exact:true}).click();const dialog=page.getByRole('dialog',{name:'모듈 추가',exact:true})
-   await dialog.getByRole('textbox',{name:'모듈 이름',exact:true}).fill(name);await dialog.getByText('상세 설정 · 경로 직접 입력',{exact:true}).click();await dialog.getByRole('textbox',{name:'로그 경로 틀',exact:true}).fill(path);await dialog.getByRole('radio',{name:'합성 로그',exact:true}).check();await dialog.getByRole('button',{name:'등록',exact:true}).click();await expect(dialog).not.toBeVisible()
+   await dialog.getByRole('textbox',{name:'모듈 이름',exact:true}).fill(name);await dialog.getByText('고급 설정',{exact:true}).click();await dialog.getByRole('textbox',{name:'로그 경로 틀',exact:true}).fill(path);if(!await dialog.getByRole('radio',{name:'합성 로그',exact:true}).isVisible())await dialog.getByText('고급 설정',{exact:true}).click();await dialog.getByRole('radio',{name:'합성 로그',exact:true}).check();await dialog.getByRole('button',{name:'등록',exact:true}).click();await expect(dialog).not.toBeVisible()
  }
  await expect(settings).toContainText('모듈을 등록했어요.')
  await pathsDialog.getByRole('button',{name:'로그 선택으로 돌아가기',exact:true}).click();await expect(pathsDialog).not.toBeVisible();await expect(page.getByRole('dialog',{name:'새 분석',exact:true})).toBeVisible()

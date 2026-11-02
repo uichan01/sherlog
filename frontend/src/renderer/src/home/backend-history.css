@@ -25,3 +25,5 @@
 .home-main .backend-job-shortcut > .sh-button { margin-left:auto; }
 .home-main .backend-home-history .sh-button[data-variant='outline'] { background:var(--surface); color:var(--fg); border-color:var(--line-control); }
 .home-main .backend-home-history .sh-button:disabled { opacity:.45; }
+.backend-history-notice { margin: var(--space-4) var(--space-5); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-left: 3px solid var(--danger); border-radius: var(--radius-m); background: var(--danger-weak); color: var(--fg); font-size: 13px; line-height: 20px; display: grid; gap: var(--space-2); }
+.backend-history-notice p { margin: 0; color: var(--fg-secondary); overflow-wrap: anywhere; }

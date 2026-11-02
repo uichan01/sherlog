@@ -1,7 +1,7 @@
 """하루 규모 로그로 DATA 단계별 시간과 메모리를 잰다(docs/architecture/DATA_ARCHITECTURE.md 9장).
 
 python -m parsing.bench <모듈 로그 경로 틀> <날짜> [--workers 1 4 8] [--pm Module1]
-예: python -m parsing.bench "../datasets/day/{날짜}" 20261006
+예: python -m parsing.bench "../datasets/site-day/{날짜}/PM1" 20261006  (데이터: log_generator/generate_site.py --day)
 
 - ① 목록: 파일 이름·크기·수정 시각만 본다
 - ② 실행 색인: 공정 파일만 읽는다(한 프로세스)
