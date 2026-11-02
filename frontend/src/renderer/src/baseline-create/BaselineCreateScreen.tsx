@@ -1,7 +1,7 @@
 import { SherlogSelect } from '../components/ui/select'
 import { AnalysisFooter } from '../components/AnalysisWizard'
 import { Fragment, useEffect, useState, useSyncExternalStore } from 'react'
-import { InfoIcon } from 'lucide-react'
+import { FolderOpenIcon, InfoIcon } from 'lucide-react'
 import { AnalysisSteps } from '../components/AnalysisSteps'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -43,7 +43,7 @@ export function BaselineCreateScreen({ scope, adapter, onCancel, onSaved }: { sc
     <h1 className="title-1" tabIndex={-1}>정상 기준 만들기</h1>
     <p className="creation-intro caption">정상으로 고른 합성 실행으로 수행 시간·파라미터의 범위를 계산해요.</p>
     <Alert role="note" className="selection-preview"><InfoIcon aria-hidden="true" /><AlertTitle>합성 실행으로 만드는 세션 예시예요</AlertTitle><AlertDescription>실행 목록·값은 목업이에요. 고른 합성 값으로 화면에서 범위를 계산하며 실제 로그 읽기·학습·DB 저장은 하지 않아요. 저장한 기준은 앱 종료·새로고침 시 사라져요.</AlertDescription></Alert>
-    <Card className="creation-panel creation-overview"><div><span className="caption">레시피 · 공정 · 모듈</span><strong>{scope.recipe} · {scope.processType} · {scope.reading.logs.moduleId.replace(/^module/, 'Module')}</strong></div><div className="sl-field"><label htmlFor="creation-name">기준 이름</label><div className="sl-input"><input id="creation-name" value={state.draft.name} maxLength={60} disabled={locked} onChange={event => model.setName(event.target.value)} /></div></div><div><span className="caption">선택 날짜 로그 경로 · 학습 실행은 합성</span><span className="creation-path mono-2">{scope.reading.logs.resolvedPath}</span><Button variant="ghost" size="sm" disabled={locked} onClick={() => void browse()}>＋ 폴더 경로 선택</Button></div>{folder && <p className="caption creation-folder">{isDesktop ? '실제 선택 · 파일 조회 전' : '브라우저 목업 경로'}: {folder}</p>}{folderNotice && <p role="status" className="caption creation-folder">{folderNotice}</p>}</Card>
+    <Card className="creation-panel creation-overview"><div><span className="caption">레시피 · 공정 · 모듈</span><strong>{scope.recipe} · {scope.processType} · {scope.reading.logs.moduleId.replace(/^module/, 'Module')}</strong></div><div className="sl-field"><label htmlFor="creation-name">기준 이름</label><div className="sl-input"><input id="creation-name" value={state.draft.name} maxLength={60} disabled={locked} onChange={event => model.setName(event.target.value)} /></div></div><div><span className="caption">선택 날짜 로그 경로 · 학습 실행은 합성</span><span className="creation-path mono-2">{scope.reading.logs.resolvedPath}</span><Button variant="ghost" size="sm" disabled={locked} onClick={() => void browse()}><FolderOpenIcon aria-hidden="true" />{picking ? '폴더 선택 중…' : folder || scope.reading.logs.resolvedPath ? '폴더 변경' : '폴더 선택'}</Button></div>{folder && <p className="caption creation-folder">{isDesktop ? '실제 선택 · 파일 조회 전' : '브라우저 목업 경로'}: {folder}</p>}{folderNotice && <p role="status" className="caption creation-folder">{folderNotice}</p>}</Card>
     {state.loading && <p role="status">합성 학습 실행을 불러오고 있어요…</p>}
     {state.error && <Alert variant="destructive"><AlertTitle>정상 기준 요청 실패</AlertTitle><AlertDescription>{state.error}<Button variant="secondary" onClick={() => state.data ? model.clearSaveError() : void model.load()}>{state.data ? '저장 다시 확인' : '학습 실행 다시 조회'}</Button></AlertDescription></Alert>}
     {state.data && <>
