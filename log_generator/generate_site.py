@@ -1,6 +1,7 @@
 """여러 PM·여러 날짜의 합성 사이트를 만든다(S15P31B107-170). 모듈 → 날짜 → 하루 전체 분석 흐름을 시험하는 데이터다.
 
-<output>/ModuleN/YYYYMMDD/{sequence|SubmoduleK|FUNC_FNC_PROC|FUNC_FNC_POST}_HH.log   PM마다 모듈 로그 루트
+<output>/YYYYMMDD/PMN/{sequence|SubmoduleK|FUNC_FNC_PROC|FUNC_FNC_POST}_HH.log     모듈 로그(Base\날짜\모듈 폴더, 1차 멘토링 구조).
+                                                                                폴더 이름은 PMN, 로그 줄 머리 이름은 ModuleN으로 일부러 다르다
 <output>/ModuleN_alarm/YYYYMMDD.log                                                SCAMS 알람(기본: PM마다, 줄의 PM 이름은 PMN)
 <output>/alarm/YYYYMMDD.log                                                        alarm_layout="equipment"면 설비 하나에 하나
 <output>/truth/labels.jsonl · metadata.json · incidents.json(시나리오를 넣었을 때)   줄별 정답·생성 조건·사건 정답
@@ -140,7 +141,8 @@ class PmBuilder(RunBuilder):
         return sorted(rows, key=lambda row: row[0])
 
     def incident(self, places: dict[str, list[str]], alarm_places: dict[str, list[str]], alarm_pm: str) -> dict:
-        """넣은 시나리오의 정답. 근거는 BE와 같은 `루트/상대경로:행` 모양이다. 원인은 가설로만 둔다."""
+        """넣은 시나리오의 정답. 근거는 출력 폴더 기준 `상대경로:행`(모듈 로그 `날짜/모듈/파일`, 알람 `알람 루트/날짜.log`)이다.
+        원인은 가설로만 둔다."""
         by_id = {e.id: e for e in self.events}
 
         def ref(eid):
@@ -201,18 +203,22 @@ def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, 
     places: dict[str, dict[str, list[str]]] = {}
     for n, (builder, alarm_pm) in enumerate(builders, 1):
         pm, scenario = builder.pm, builder.scenario
+        folder = alarm_pm  # 모듈 폴더 이름(PMn)은 로그 줄 머리 이름(Modulen)과 다를 수 있다고 보고 일부러 다르게 둔다
         by_id = {e.id: e for e in builder.events}
         places[pm] = {}
         for name, lines in sorted(builder.log_lines().items()):
-            write_lines(output / pm / name, [line for _, line in lines])
-            log_type = "sequence" if "/sequence_" in name else "submodule"
-            labels += [builder.label(by_id[eid], name, no, log_type) for no, (eid, _) in enumerate(lines, 1)]
+            day, file_name = name.split("/")
+            rel = f"{day}/{folder}/{file_name}"  # Base\YYYYMMDD\모듈 폴더\ (1차 멘토링 기록의 구조). source_file은 Base 기준
+            write_lines(output / rel, [line for _, line in lines])
+            log_type = "sequence" if file_name.startswith("sequence_") else "submodule"
+            labels += [builder.label(by_id[eid], rel, no, log_type) for no, (eid, _) in enumerate(lines, 1)]
             for no, (eid, _) in enumerate(lines, 1):
-                places[pm].setdefault(eid, []).append(f"{pm}/{name}:{no}")
+                places[pm].setdefault(eid, []).append(f"{rel}:{no}")
         equipment, alarm_root = ("EQ1", "alarm") if alarm_layout == "equipment" else (f"EQ{n}", f"Module{n}_alarm")
         alarm_rows += [(alarm_root, dt, body, eid, pm) for dt, body, eid in builder.alarm_rows(days, alarm_pm)]
         runs = [e for e in builder.events if e.label["event_type"] == "process_run"]
-        summary.append({"pm": pm, "equipment_id": equipment, "log_root": pm, "alarm_root": alarm_root, "alarm_pm": alarm_pm,
+        summary.append({"pm": pm, "folder": folder, "equipment_id": equipment, "path_template": "{날짜}/" + folder,
+                        "alarm_root": alarm_root, "alarm_pm": alarm_pm,
                         "proc_runs": sum(e.submodule == legacy.PROC_SUBMODULE for e in runs),
                         "post_runs": sum(e.submodule != legacy.PROC_SUBMODULE for e in runs), "scenario": scenario})
     alarm_files: dict[tuple[str, str], list[tuple[datetime, str, str | None, str]]] = {}
@@ -259,10 +265,12 @@ def write_demo_readme(output: Path, meta: dict) -> None:
         f"생성: `python log_generator/generate_site.py --demo` (시드 {meta['seed']}). 같은 명령이면 같은 파일이 나온다.", "",
         "## 분석 설정", "",
         "이 폴더를 `D:\\SHERLOG_DEMO`에 풀었다고 할 때의 값이다. 다른 곳에 풀었으면 앞부분만 바꾼다.", "",
-        "| 설비 ID | 모듈(PM 이름) | 로그 경로 | 별칭 |", "|---|---|---|---|",
+        "모듈 폴더 이름(`PM1`)과 로그 줄에 적힌 PM 이름(`Module1`)은 일부러 다르게 만들었다. 실제 설비도 다를 수 있다.", "",
+        "| 설비 ID | 모듈 폴더 | 로그에 적힌 PM 이름 | 로그 경로 | 별칭(알람에 적힌 이름) |", "|---|---|---|---|---|",
     ]
-    lines += [f"| {item['equipment_id']} | {item['pm']} | `D:\\SHERLOG_DEMO\\{item['pm']}\\{{날짜}}` | {item['alarm_pm']} |"
-              for item in meta["pms"]]
+    lines += [f"| {item['equipment_id']} | {item['folder']} | {item['pm']} | "
+              f"`D:\\SHERLOG_DEMO\\{item['path_template'].replace('/', chr(92))}` | {item['alarm_pm']} |" for item in meta["pms"]]
+    folders = {item["pm"]: item["folder"] for item in meta["pms"]}
     lines += ["", f"- 알람 파일(설비 {', '.join(meta['alarm_roots'])}): "
               + ", ".join(f"`D:\\SHERLOG_DEMO\\{root}\\{{날짜}}.log`" for root in meta["alarm_roots"].values()),
               "- 자료 종류: 합성(`SYNTHETIC`), 가림 범위: 없음(합성 데이터)",
@@ -271,7 +279,7 @@ def write_demo_readme(output: Path, meta: dict) -> None:
     for no, inc in enumerate(incidents, 1):
         title, expect = DEMO_TEXT.get(inc["scenario"], (inc["scenario_type"], ""))
         start = inc["process_start"]
-        lines += [f"### {no}. {inc['pm']} · {start['ts'][11:16]} 시작 공정 · {title}", "",
+        lines += [f"### {no}. {folders[inc['pm']]}({inc['pm']}) · {start['ts'][11:16]} 시작 공정 · {title}", "",
                   f"- 공정: PROC {inc['recipe']}, 결과 {inc['expected_process_status']} — `{start['evidence'][0]}`",
                   f"- 무엇이 보여야 하나: {expect}"]
         for label, refs in (("핵심 오류", inc["core_errors"]), ("관련 알람", inc["related_alarms"]),
@@ -285,7 +293,8 @@ def write_demo_readme(output: Path, meta: dict) -> None:
     lines += ["## 사건이 아닌 것", "",
               f"- 나머지 PROC {total - len(incidents)}건과 그 뒤 POST는 모두 정상(SUCCESS)이다.",
               "- PM마다 공정과 무관한 알람 4~6건(ACT·CLR, 일부 RCV)이 있다.",
-              "- 근거 위치의 형식은 `모듈 폴더/날짜 폴더/파일:행`이다. 줄별 정답은 `truth/labels.jsonl`, 사건 정답은 `truth/incidents.json`."]
+              "- 근거 위치는 이 폴더 기준 `날짜 폴더/모듈 폴더/파일:행`(알람은 `alarm/날짜.log:행`)이다. "
+              "줄별 정답은 `truth/labels.jsonl`, 사건 정답은 `truth/incidents.json`."]
     (output / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

@@ -64,9 +64,9 @@ python log_generator/generate_site.py --output datasets/site-small --pms 3 --day
 
 ```
 <output>/
-  Module1/20261006/sequence_00.log, Submodule1_00.log, FUNC_FNC_PROC_00.log, FUNC_FNC_POST_00.log, …   PM마다 모듈 로그 루트
-  Module1_alarm/20261006.log                                                                          PM마다 SCAMS 알람 루트
-  Module2/ …  Module2_alarm/ …  Module3/ …  Module3_alarm/ …
+  20261006/PM1/sequence_00.log, Submodule1_00.log, FUNC_FNC_PROC_00.log, FUNC_FNC_POST_00.log, …   Base\날짜\모듈 폴더(1차 멘토링 구조)
+  20261006/PM2/ …  20261006/PM3/ …  20261007/…                                                        폴더는 PMn, 로그 줄 머리는 [Modulen]
+  Module1_alarm/20261006.log  Module2_alarm/ …  Module3_alarm/ …                                      PM마다 SCAMS 알람 루트
   truth/labels.jsonl  metadata.json
 ```
 
@@ -74,10 +74,10 @@ python log_generator/generate_site.py --output datasets/site-small --pms 3 --day
 - PM마다 공정(PROC → 2초 뒤 POST)을 날짜를 넘어 이어서 돌립니다. 공정 사이 대기는 15~45분, PM마다 하루 약 22장입니다. Step 길이는 레시피·Step마다 고정(PROC 60~300초, POST 30~120초)이라 자정을 넘는 공정이 자연스럽게 생깁니다.
 - 공정과 무관한 Submodule 함수 실행을 PM마다 시간당 10회 넣습니다. 같은 Submodule의 같은 함수가 겹치면 다시 뽑습니다(겹침은 노이즈로 따로 넣을 예정).
 - 알람은 PM마다 날마다 공정과 무관한 4~6건입니다. 알람 줄의 PM 이름은 `PM<n>`이라 모듈 폴더 이름과 다릅니다. 분석 설정에서 모듈의 별칭(`aliases`)으로 잇습니다(`metadata.json`의 `pm_aliases`). 설정은 설비마다 알람 파일 하나라, 기본(PM마다 알람 루트)은 PM마다 설비를 하나씩(`EQ1`~`EQ3`) 등록합니다. `generate_site(..., alarm_layout="equipment")`면 설비 하나에 `alarm/YYYYMMDD.log` 하나로 씁니다.
-- `generate_site(..., scenarios={PM 번호: (시나리오, "HH:MM")})`는 첫날 그 시각 뒤 첫 공정을 `generate_dataset.py`의 그 시나리오 대상 공정으로 만듭니다. 사건 정답은 `truth/incidents.json`(핵심 오류·전파·관련 알람·확인할 곳, 근거는 `루트/상대경로:행`, 원인은 가설)입니다. 넣을 자리가 없거나 없는 PM·시나리오면 오류를 냅니다.
+- `generate_site(..., scenarios={PM 번호: (시나리오, "HH:MM")})`는 첫날 그 시각 뒤 첫 공정을 `generate_dataset.py`의 그 시나리오 대상 공정으로 만듭니다. 사건 정답은 `truth/incidents.json`(핵심 오류·전파·관련 알람·확인할 곳, 근거는 출력 폴더 기준 `날짜/모듈 폴더/파일:행`·알람은 `alarm/날짜.log:행`, 원인은 가설)입니다. 넣을 자리가 없거나 없는 PM·시나리오면 오류를 냅니다.
 - 모든 파일은 CRLF·UTF-8이고, 기록이 없는 시간에는 시간 파일이 없습니다. 같은 시드면 바이트 단위로 같습니다.
 - 출력 폴더가 비어 있지 않으면, 이 생성기가 만든 폴더(`truth/metadata.json`의 `generator`)일 때만 지우고 다시 씁니다. 실제 로그 폴더를 잘못 가리켜도 지우지 않습니다.
-- `truth/labels.jsonl`은 모든 줄의 필드 정답입니다. `source_root`는 루트 폴더 이름(`Module1`, `Module1_alarm`)이고, 알람 줄의 `pm`은 별칭을 적용한 이름(`Module1`)입니다. backend의 `tests/test_site_generator.py`가 기본 프로파일로 읽은 결과와 비교합니다.
+- `truth/labels.jsonl`은 모든 줄의 필드 정답입니다. `source_root`는 모듈 로그면 로그에 적힌 PM 이름(`Module1`), 알람이면 알람 루트 폴더 이름(`Module1_alarm`·`alarm`)이고, `source_file`은 출력 폴더 기준 상대 경로(`20261006/PM1/…`)입니다. 알람 줄의 `pm`은 별칭을 적용한 이름(`Module1`)입니다. backend의 `tests/test_site_generator.py`가 기본 프로파일로 읽은 결과와 비교합니다.
 - 웨이퍼 배정(FOUP·로드 포트·PM 병렬, -171), 4차 멘토링 시나리오(-172), 노이즈(-173), 사이트 검증기(-174), 실제 규모 `site-day`(-175)는 뒤 작업입니다. 그전까지 PROC 줄의 웨이퍼 값은 `LOT.A01`·슬롯 0으로 고정입니다.
 
 ### 멘토 시연 세트 (`--demo`, S15P31B107-207)
