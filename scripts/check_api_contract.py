@@ -114,6 +114,17 @@ def check_runtime_routes(doc):
         if isinstance(value, list):
             return [constraints(child) for child in value]
         return value
+    for name in ('TrainingSample','RangePolicy','BaselineItemRequest','BaselineCreate','BaselineItem',
+                 'BaselinePreview','Baseline','BaselineSummary','BaselineSummaryPage'):
+        assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime baseline schema drift: ' + name
+    for path in ('/normal-baselines','/normal-baselines/preview','/normal-baselines/{baseline_id}'):
+        for method, expected in doc['paths'][path].items():
+            actual = runtime['paths']['/api'+path][method]
+            for key in ('parameters','requestBody','responses'):
+                left, right = actual.get(key), expected.get(key)
+                if key == 'parameters':
+                    left, right = left or [], right or []
+                assert constraints(left) == constraints(right), 'Runtime baseline operation drift: ' + path
     for name in ('Settings', 'ModuleConfig', 'RootConfig', 'Policy'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime settings schema drift: ' + name
     for name in ('AccessCheck', 'PathTemplateRequest', 'PathTemplateResult', 'PmCandidateRequest', 'LineRef', 'PmCandidate', 'PmCandidateResult', 'PageInfo', 'DateItem', 'DateItemPage', 'LogFilePage'):

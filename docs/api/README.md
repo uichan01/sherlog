@@ -17,9 +17,9 @@ ERD와 SQLite 초기 DDL은 dev에 반영됐다. **S15P31B107-25에서 로컬 HT
 
 ## 범위
 
-40개 동작 중 P0는 로그 선택부터 프로파일·작업·실행·근거·요청형 AI·정상 기준까지의 기본 흐름이다. P1은 사용자 판단, 히트맵, 모듈 비교다. health·설정·카탈로그·프로파일/제안·작업·원문 20개 동작이 `x-implementation: implemented`, 나머지 20개는 planned이며 P0라는 이유로 구현 완료가 되지 않는다. 현재 health는 DB 생성/호환성·FK·WAL과 설정 파일 준비를 포함한다. 설정 동작·기본값·재기동/오류는 [설정 API](../SETTINGS_API.md)를 따른다. 중단 job/AI 상태 복구는 -71에서 제공하고 실제 분석 엔진은 후속 범위다. 계정·권한 관리 테이블, 이벤트·관계 직접 수정 API, 실시간 감시, 패치 전후 비교 API는 만들지 않는다.
+41개 동작 중 P0는 로그 선택부터 프로파일·작업·실행·근거·요청형 AI·정상 기준까지의 기본 흐름이다. P1은 사용자 판단, 히트맵, 모듈 비교다. 이 브랜치에는 정상 기준 4개 API(-81)를 포함한 39개 동작이 `x-implementation: implemented`, 히트맵/모듈 비교 2개는 planned이며 P0라는 이유로 구현 완료가 되지 않는다. 현재 health는 DB 생성/호환성·FK·WAL과 설정 파일 준비를 포함한다. 설정 동작·기본값·재기동/오류는 [설정 API](../SETTINGS_API.md)를 따른다. 중단 job/AI 상태 복구는 -71에서 제공하고 실제 분석 엔진은 후속 범위다. 계정·권한 관리 테이블, 이벤트·관계 직접 수정 API, 실시간 감시, 패치 전후 비교 API는 만들지 않는다.
 
-폴더 선택은 이미 있는 `window.sherlog.selectFolder()` IPC를 사용한다. 현재 renderer에는 HTTP 연동용 bridge가 없다. Python DATA 함수를 React에서 직접 부르지 말고 후속 BE 1의 로컬 API 및 Electron 연동 작업을 통해 연결한다. 그 전에는 FE 어댑터에 mock임을 명시한다.
+폴더 선택은 이미 있는 `window.sherlog.selectFolder()` IPC를 사용한다. 현재 renderer에는 고정 operationId bridge가 있으며 이 브랜치는 정상 기준 4개를 포함한 39개를 연결한다. 비교 API 연결은 -196, 정상 기준 FE 화면은 -219에서 진행한다. Python DATA 함수를 React에서 직접 부르지 말고 로컬 API 및 Electron 연동을 통해 연결한다. 목업 어댑터는 mock임을 명시한다.
 
 ## 화면별 호출 입구
 
@@ -57,3 +57,5 @@ OpenAPI 문서 구조, 내부 참조, 요청·응답 예시, DATA 스키마의 �
 MR CI의 api-contract job은 위 문서 검사·회귀 테스트 13개와 `scripts/api_query_reference.py`의 경계 사례 검사를 실행한다. 구현 표시는 실제 app factory의 라우트 메타데이터와 대조하며 이 검사에서는 lifespan·HTTP·DB를 시작하지 않는다. 실제 HTTP·자식 프로세스 검증은 backend job의 전체 pytest에서 실행한다. 대용량 합성 실험은 [개발 검토](DEVELOPMENT_REVIEW.md)의 명령으로 별도 재현한다.
 
 근거 형식: [OpenAPI 3.1.0 공식 명세](https://spec.openapis.org/oas/v3.1.0.html). 외부 사이트에 실제 설비 로그나 설정을 업로드하지 말고 로컬 도구로 열어 본다.
+
+2026-11-02: -81의 [정상 기준 API](../BASELINES_API.md)를 이 브랜치에 구현했다. dev 병합·실제 분석 실행기·FE 연결과 구분한다.

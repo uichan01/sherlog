@@ -9,7 +9,7 @@ import { operationChannel } from '../src/shared/backend.ts'
 test('only implemented operations and declared input fields can reach HTTP', () => {
   assert.equal(validate({not:{type:'null'}},null),false)
   assert.equal(validate({type:'array',uniqueItems:true},[{a:1,b:2},{b:2,a:1}]),false)
-  assert.equal(operationIds.length,35)
+  assert.equal(operationIds.length,39)
   for (const [operation, input] of [
     ['getHealth',{url:'http://outside'}],['getHealth',{headers:{'X-Sherlog-Session':'forged'}}],
     ['getSource',{path:{job_id:'j1'},query:{event_id:'e',before:16}}],
@@ -42,6 +42,12 @@ test('only implemented operations and declared input fields can reach HTTP', () 
   assert.equal(feedback.method,'POST')
   assert.throws(()=>prepareOperation('appendFeedback',{path:{job_id:'j1',incident_id:'i1'},body:{action:'classification_override',classification:'anomaly'}}))
   assert.throws(()=>prepareOperation('appendFeedback',{path:{job_id:'j1',incident_id:'i1'},body:{action:'confirmed',created_at:'2026-10-30T00:00:00Z'}}))
+  const baselines=prepareOperation('listBaselines',{query:{module_id:'mod-1',recipe:'R1',limit:2}})
+  assert.equal(baselines.path,'/api/normal-baselines?module_id=mod-1&recipe=R1&limit=2')
+  const baseline=prepareOperation('getBaseline',{path:{baseline_id:'baseline ?/'}})
+  assert.equal(baseline.path,'/api/normal-baselines/baseline%20%3F%2F')
+  assert.throws(()=>prepareOperation('getBaseline',{path:{baseline_id:'b1'},query:{job_id:'foreign'}}))
+  assert.throws(()=>prepareOperation('compareBaseline',{path:{baseline_id:'b1'},body:{executions:[]}}))
 })
 
 test('shared contract request examples survive bridge validation, without changing DATA fields', () => {

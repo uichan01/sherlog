@@ -85,7 +85,7 @@ class DataApiContractTests(unittest.TestCase):
 
     def test_implementation_markers_must_match_real_routes(self):
         check_runtime_routes(self.doc)
-        for path, method, state in (('/health', 'get', 'planned'), ('/normal-baselines', 'post', 'implemented')):
+        for path, method, state in (('/health', 'get', 'planned'), ('/normal-baselines', 'post', 'planned')):
             with self.subTest(path=path, state=state):
                 changed = copy.deepcopy(self.doc)
                 changed['paths'][path][method]['x-implementation'] = state
