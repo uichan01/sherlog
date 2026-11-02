@@ -2,11 +2,15 @@ import type { SettingsDestination } from '../components/navigation.ts'
 import type { FolderSelection } from '../../../shared/desktop.ts'
 import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, SettingsSnapshot, SettingsDates, SourceType } from './types.ts'
 
-export function pathProblem(path: string, optional = false): string {
+// 미리보기 API 연결판(-189)의 BE는 리눅스 컨테이너라 `/data/logs/...` 같은 서버 경로를 쓴다. Electron · 목업 빌드는 Windows 경로만.
+const SERVER_PATHS = import.meta.env?.VITE_SHERLOG_API === '1'
+
+export function pathProblem(path: string, optional = false, serverPaths = SERVER_PATHS): string {
   if (!path && optional) return ''
   if (!path.trim() || path.trim() !== path) return '앞뒤 공백 없는 절대 경로를 입력해 주세요.'
   const value = path.replaceAll('/', '\\')
-  if (value.startsWith('\\\\?\\') || value.startsWith('\\\\.\\') || (!/^[a-z]:\\/i.test(value) && !/^\\\\[^\\@:\s]+\\[^\\:\s]+/.test(value))) return 'Windows 로컬 또는 UNC 절대 경로가 필요해요.'
+  const posix = serverPaths && /^\/[^/]/.test(path)
+  if (!posix && (value.startsWith('\\\\?\\') || value.startsWith('\\\\.\\') || (!/^[a-z]:\\/i.test(value) && !/^\\\\[^\\@:\s]+\\[^\\:\s]+/.test(value)))) return serverPaths ? '/로 시작하는 서버 절대 경로가 필요해요.' : 'Windows 로컬 또는 UNC 절대 경로가 필요해요.'
   if (value.split('\\').some(part => part === '..' || part === '.') || /[<>"|?*\x00-\x1f]/.test(value) || value.slice(2).includes(':')) return '상위 이동·장치 경로·사용할 수 없는 문자는 넣을 수 없어요.'
   if ((value.match(/\{날짜\}/g) || []).length !== 1 || /[{}]/.test(value.replace('{날짜}', ''))) return '{날짜} 자리를 정확히 하나 넣어 주세요.'
   return ''
@@ -31,7 +35,7 @@ export function inferAlarmTemplate(path: string): string {
   const candidate=candidates[0],date=candidate.match![1]
   if(new Date(Date.UTC(Number(date.slice(0,4)),Number(date.slice(4,6))-1,Number(date.slice(6)))).toISOString().slice(0,10).replaceAll('-','')!==date)throw Error('알람 파일의 날짜를 확인해 주세요.')
   parts[candidate.index]=`{날짜}${candidate.match![2]||''}`
-  const value=parts.join('\\'),problem=alarmFileProblem(value)
+  const value=parts.join(/^\/[^/]/.test(path)?'/':'\\'),problem=alarmFileProblem(value)
   if(problem)throw Error(problem)
   return value
 }
