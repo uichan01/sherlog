@@ -21,6 +21,7 @@ from api.analysis_service import AnalysisService
 from api.history_service import HistoryService
 from api.feedback_service import FeedbackService
 from api.baseline_service import BaselineService
+from api.dictionary_service import ErrorDictionaryService
 
 
 class Runtime(Protocol):
@@ -53,6 +54,7 @@ async def open_runtime(config: LocalConfig, *, proposal_provider=None, job_execu
         incidents = IncidentService(database)
         feedback = FeedbackService(database, incidents)
         baselines = BaselineService(database, settings)
+        dictionaries = ErrorDictionaryService(database)
         analyses = AnalysisService(database, settings, analysis_provider)
         def invalidate(job_id):
             jobs.invalidate(job_id)
@@ -65,10 +67,11 @@ async def open_runtime(config: LocalConfig, *, proposal_provider=None, job_execu
         jobs.on_terminal = history.notify
         history.start()
         try:
-            yield DatabaseRuntime(database, settings, catalog, profiles, proposals, jobs, events, executions, timeline, incidents, analyses, history, feedback, baselines)
+            yield DatabaseRuntime(database, settings, catalog, profiles, proposals, jobs, events, executions, timeline, incidents, analyses, history, feedback, baselines, dictionaries)
         finally:
             await history.close()
             baselines.close()
+            dictionaries.close()
             await analyses.close()
             incidents.close()
             timeline.close()
@@ -96,6 +99,7 @@ class DatabaseRuntime:
     history: HistoryService
     feedback: FeedbackService
     baselines: BaselineService
+    dictionaries: ErrorDictionaryService
 
     def is_ready(self) -> bool:
         return self.database.is_ready()

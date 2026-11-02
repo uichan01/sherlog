@@ -22,9 +22,10 @@ except ImportError as error:
 from parsing.models import ParsedEvent, LogFile, DaySummary, FileState, ParseStats
 from parsing.profile import ParsingProfile
 from parsing.validator import ProfileReport
+from parsing.error_dictionary import ErrorDictionary
 
 TARGET = ROOT / 'docs/api'
-DATA_MODELS = (ParsedEvent, LogFile, DaySummary, FileState, ParseStats, ParsingProfile, ProfileReport)
+DATA_MODELS = (ParsedEvent, LogFile, DaySummary, FileState, ParseStats, ParsingProfile, ProfileReport, ErrorDictionary)
 
 def load(path):
     def reject_constant(value):
@@ -114,6 +115,13 @@ def check_runtime_routes(doc):
         if isinstance(value, list):
             return [constraints(child) for child in value]
         return value
+    def dictionary_constraints(value):
+        if isinstance(value, dict):
+            return {k: dictionary_constraints(v) for k,v in value.items() if not (k == 'default' and v is None)}
+        if isinstance(value, list): return [dictionary_constraints(v) for v in value]
+        return value
+    for name in ('ErrorDictionaryWrite','ErrorDictionaryRecord','ErrorDictionarySummary','ErrorDictionaryPage','ErrorDictionary','ErrorPattern','ErrorCategory'):
+        assert dictionary_constraints(constraints(runtime['components']['schemas'][name])) == dictionary_constraints(constraints(doc['components']['schemas'][name])), 'Runtime dictionary schema drift: ' + name
     for name in ('TrainingSample','RangePolicy','BaselineItemRequest','BaselineCreate','BaselineItem',
                  'BaselinePreview','Baseline','BaselineSummary','BaselineSummaryPage'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime baseline schema drift: ' + name
@@ -404,7 +412,7 @@ def main():
     else:
         assert (TARGET / 'ENDPOINTS.md').read_text(encoding='utf-8') == rendered, 'Run --render after changing the contract'
     check_links()
-    print(f'PASS: OpenAPI 3.1, {len(operations)} operations, all local refs, 7 DATA models/nested schemas, SQLite status/purpose/pairing enums')
+    print(f'PASS: OpenAPI 3.1, {len(operations)} operations, all local refs, 8 DATA models/nested schemas, SQLite status/purpose/pairing enums')
     print(f'PASS: {positives} positive / {negatives} negative / {inline} inline examples; nested DATA validation; Markdown links; generated endpoint document')
     print('Contract validation only. No HTTP server, user DB or equipment logs were used.')
 

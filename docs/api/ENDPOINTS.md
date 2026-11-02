@@ -2,7 +2,7 @@
 
 > API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.
 
-계약 42개 동작 중 구현 40개·계획 2개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
+계약 45개 동작 중 구현 43개·계획 2개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
 
 범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.
 
@@ -670,6 +670,210 @@ selected_path 하나로 DATA discover_modules 결과를 필드·값 그대로 �
   "selected_path": "D:\\SHERLOG_DEMO\\EQLog"
 }
 ```
+
+## `createErrorDictionary` — 에러 사전 버전 등록
+
+`POST /api/error-dictionaries`
+
+구현: implemented · 단계: P1 · 담당: BE 1 이어진 · 화면: 공통 · 요구사항: 실행 기반
+
+DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유지하며 같은 버전 중복은 409다. 등록한 JSON은 불변이며 기존 분석·AI 결과를 수정하지 않는다. draft/validated/approved는 명시적으로 가져온 상태이며 자동 검증·승인을 뜻하지 않는다. 목록은 status/limit에 바인딩된 120초 snapshot 커서를 사용하며 변경·만료는 409, 잘못된 커서는 400이다.
+
+요청 JSON: `ErrorDictionaryWrite` (아래 DTO 필드표 참조).
+
+성공: `201` ErrorDictionaryRecord. 오류: `401`, `403`, `422`, `500`, `503`, `409`.
+
+요청 예시:
+
+```json
+{
+  "dictionary": {
+    "name": "dummy-errors",
+    "version": 1,
+    "status": "draft",
+    "categories": [
+      {
+        "id": "timeout",
+        "name": "시간 초과",
+        "description": "대기·시간 초과를 알리는 문장"
+      },
+      {
+        "id": "interlock",
+        "name": "인터락",
+        "description": "인터락이 걸렸다는 문장"
+      },
+      {
+        "id": "sensor",
+        "name": "센서",
+        "description": "센서 값을 읽지 못했다는 문장"
+      },
+      {
+        "id": "motion",
+        "name": "구동·위치",
+        "description": "구동·위치 오류 문장"
+      },
+      {
+        "id": "vacuum",
+        "name": "진공",
+        "description": "진공 오류 문장"
+      },
+      {
+        "id": "temperature",
+        "name": "온도",
+        "description": "온도가 범위를 벗어났다는 문장"
+      },
+      {
+        "id": "wafer",
+        "name": "웨이퍼 감지",
+        "description": "웨이퍼 감지 오류 문장"
+      },
+      {
+        "id": "safety",
+        "name": "안전",
+        "description": "도어 열림·비상 정지 문장"
+      },
+      {
+        "id": "warning",
+        "name": "경고",
+        "description": "경고 알람"
+      },
+      {
+        "id": "operator_prompt",
+        "name": "작업자 확인",
+        "description": "작업자에게 확인을 묻는 알람"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "wait_seconds_error",
+        "category": "timeout",
+        "kind": "error",
+        "template": "WaitSeconds Error"
+      },
+      {
+        "id": "timeout_error",
+        "category": "timeout",
+        "kind": "error",
+        "template": "Timeout Error"
+      },
+      {
+        "id": "timeout_occurred",
+        "category": "timeout",
+        "kind": "error",
+        "template": "Timeout occurred (<*>ms) - <*>"
+      },
+      {
+        "id": "interlock_error",
+        "category": "interlock",
+        "kind": "error",
+        "template": "Interlock Error"
+      },
+      {
+        "id": "sensor_read_error",
+        "category": "sensor",
+        "kind": "error",
+        "template": "Sensor Read Error"
+      },
+      {
+        "id": "motion_error",
+        "category": "motion",
+        "kind": "error",
+        "template": "Motion Error"
+      },
+      {
+        "id": "robot_position_error",
+        "category": "motion",
+        "kind": "error",
+        "template": "Robot Position Error"
+      },
+      {
+        "id": "vacuum_error",
+        "category": "vacuum",
+        "kind": "error",
+        "template": "Vacuum Error"
+      },
+      {
+        "id": "temperature_out_of_range",
+        "category": "temperature",
+        "kind": "error",
+        "template": "Temperature Out of Range"
+      },
+      {
+        "id": "wafer_not_detected",
+        "category": "wafer",
+        "kind": "error",
+        "template": "Wafer Not Detected"
+      },
+      {
+        "id": "door_open",
+        "category": "safety",
+        "kind": "error",
+        "template": "Alarm <*> : Door Open"
+      },
+      {
+        "id": "emo_pressed",
+        "category": "safety",
+        "kind": "error",
+        "template": "Alarm <*> : EMO Pressed"
+      },
+      {
+        "id": "submodule_warning",
+        "category": "warning",
+        "kind": "alarm",
+        "alarm_id": "0160722"
+      },
+      {
+        "id": "leak_rate_warning",
+        "category": "warning",
+        "kind": "alarm",
+        "alarm_id": "0164034"
+      },
+      {
+        "id": "rf_hardware_interlock",
+        "category": "interlock",
+        "kind": "alarm",
+        "alarm_id": "0160697"
+      },
+      {
+        "id": "dechuck_confirm",
+        "category": "operator_prompt",
+        "kind": "alarm",
+        "alarm_id": "0161113"
+      }
+    ]
+  }
+}
+```
+
+## `listErrorDictionaries` — 에러 사전 목록 조회
+
+`GET /api/error-dictionaries`
+
+구현: implemented · 단계: P1 · 담당: BE 1 이어진 · 화면: 공통 · 요구사항: 실행 기반
+
+DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유지하며 같은 버전 중복은 409다. 등록한 JSON은 불변이며 기존 분석·AI 결과를 수정하지 않는다. draft/validated/approved는 명시적으로 가져온 상태이며 자동 검증·승인을 뜻하지 않는다. 목록은 status/limit에 바인딩된 120초 snapshot 커서를 사용하며 변경·만료는 409, 잘못된 커서는 400이다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `status` | string / null | 아니오 |  |
+| query | `limit` | integer | 아니오 |  기본값: 100 |
+| query | `cursor` | string / null | 아니오 |  |
+
+성공: `200` ErrorDictionaryPage. 오류: `401`, `403`, `422`, `500`, `503`, `400`, `409`.
+
+## `getErrorDictionary` — 에러 사전 상세 조회
+
+`GET /api/error-dictionaries/detail`
+
+구현: implemented · 단계: P1 · 담당: BE 1 이어진 · 화면: 공통 · 요구사항: 실행 기반
+
+DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유지하며 같은 버전 중복은 409다. 등록한 JSON은 불변이며 기존 분석·AI 결과를 수정하지 않는다. draft/validated/approved는 명시적으로 가져온 상태이며 자동 검증·승인을 뜻하지 않는다. 목록은 status/limit에 바인딩된 120초 snapshot 커서를 사용하며 변경·만료는 409, 잘못된 커서는 400이다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `dictionary_version` | string | 예 |  |
+
+성공: `200` ErrorDictionaryRecord. 오류: `401`, `403`, `422`, `500`, `503`, `404`.
 
 ## DTO 필드
 
@@ -1836,3 +2040,79 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `modules` | DiscoveredModule[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `sampled_files` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `sampled_lines` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ErrorDictionaryWrite`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `dictionary` | ErrorDictionary | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ErrorDictionary`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `name` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `status` | string | 예 |  값: draft, validated, approved |
+| `categories` | ErrorCategory[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `patterns` | ErrorPattern[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ErrorDictionaryRecord`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `dictionary_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `dictionary` | ErrorDictionary | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ErrorDictionaryPage`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `items` | ErrorDictionarySummary[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ErrorDictionarySummary`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `dictionary_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `name` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `status` | string | 예 |  값: draft, validated, approved |
+
+### `ErrorCategory`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `name` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `description` | string | 아니오 |  기본값: "" |
+
+### `ErrorBody`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `code` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `message` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `request_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `details` | ErrorDetail[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `retryable` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ErrorDetail`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `field` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `reason` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `ErrorPattern`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `category` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `kind` | string | 예 |  값: error, alarm |
+| `template` | string / null | 아니오 |  기본값: null |
+| `alarm_id` | string / null | 아니오 |  기본값: null |
+| `source` | string | 아니오 |  값: manual, llm 기본값: "manual" |
+| `note` | string / null | 아니오 |  기본값: null |

@@ -1,8 +1,8 @@
 # SHERLOG 테이블 정의서
 
-> 작성일: 2026-10-26 · 대상: SQLite · 상태: 중복 제거·조회 정합성 검토 반영 설계안
+> 작성일: 2026-10-26 · 수정: 2026-11-02 (-198, v3 에러 사전) · 대상: SQLite · 상태: 중복 제거·조회 정합성 검토 반영 설계안
 
-**구현 기준은 이 문서다.** 11개 테이블·97개 컬럼·19개 FK를 정의한다. [ERD](ERD.md), [Mermaid 원본](ERD.mmd), [ERDCloud SQL](ERD_CLOUD.sql), PNG·SVG는 이 구조와 전체 컬럼이 일치해야 한다. 실제 프로그램의 초기 생성 SQL은 [backend/storage/schema.sql](../../backend/storage/schema.sql)이며 적용 조건과 제약 책임은 [SQLite 안내](SQLITE_SCHEMA.md)를 따른다. MySQL 표기 차이와 검증 결과는 [가져오기 안내](ERD_CLOUD_IMPORT.md)·[SQL 검증](ERD_CLOUD_AUDIT.md)을 따른다. 사용자 운영 DB 적용과 버전 업그레이드 마이그레이션은 아직 수행하지 않았다.
+**구현 기준은 이 문서다.** 12개 테이블·99개 컬럼·19개 FK를 정의한다. [ERD](ERD.md), [Mermaid 원본](ERD.mmd), [ERDCloud SQL](ERD_CLOUD.sql), PNG·SVG는 이 구조와 전체 컬럼이 일치해야 한다. 실제 프로그램의 초기 생성 SQL은 [backend/storage/schema.sql](../../backend/storage/schema.sql)이며 적용 조건과 제약 책임은 [SQLite 안내](SQLITE_SCHEMA.md)를 따른다. MySQL 표기 차이와 검증 결과는 [가져오기 안내](ERD_CLOUD_IMPORT.md)·[SQL 검증](ERD_CLOUD_AUDIT.md)을 따른다. 사용자 운영 DB에는 적용하지 않았다. v2→v3 명시적 백업·이전 경로는 [보존 안내](../DB_PRESERVATION.md)를 따른다.
 
 ## 1. 저장 원칙
 
@@ -319,3 +319,14 @@ PK·UNIQUE와 같은 인덱스는 중복 생성하지 않는다. JSON 추출·�
 DDL/컬럼 변경 없이 기존 JSON을 사용한다. ai_analysis.input_json은 model/prompt/tokenizer/reviewer/context 버전·전체 exact prompt·선별 packet·fingerprint·출력 예약과 검증용 context를 비공개 저장한다. validation_json은 schema/citations/numbers/claims, evidence_version=evidence-v1, evidence_fingerprint, 문장별 reviews·출처 conflicts를 저장한다. 공개 조회에는 단계/버전/충돌 개수/시각만 노출한다. 과거 검증만 있는 completed의 DB 상태는 보존하지만 API는 REVALIDATION_REQUIRED/failed·response=null이며 최신 분류에서도 제외한다.
 
 normal_baseline.metrics_json은 {rules_version,items:[BaselineItem]}를 사용한다. 각 item의 key/occurrence/kind/unit/sample_count/mean/stddev/min/max/lower/upper/range/sample_refs를 읽으며 계산은 -80 담당이다. baseline_execution.included=1인 실제 호환 완료 Process 표본만 원문 출처로 허용한다. source fingerprint는 불변 기준 원본·전체 포함/제외 관계·표본 실행을 함께 반영한다. 자세한 제한과 DTO는 [근거 검증](../EVIDENCE_PIPELINE.md)을 따른다.
+
+## 14. `error_dictionary` — 에러 분류 사전 버전 (-198, v3)
+
+| 컬럼 | 타입 | 필수 여부 | 설명·필요한 이유 |
+| --- | --- | --- | --- |
+| `dictionary_version` | TEXT | 필수, PK | DATA name-vN ID. 자동 발급·대소문자 변경 없이 사용한다. |
+| `dictionary_json` | TEXT(JSON) | 필수 | DATA ErrorDictionary 원본 객체. 카테고리·패턴 배열 순서, 생략 필드와 알람 ID의 앞자리 0을 유지한다. 공백/들여쓰기 바이트까지 보존하는 형식은 아니다. |
+
+등록 전 DATA 모델을 strict=True로 검증한다. 이름·버전·상태·배열 최소 형태와 버전 ID는 SQL CHECK로도 검사한다. 동일 ID의 INSERT OR IGNORE/REPLACE, UPDATE, DELETE는 트리거 3개로 거부한다. 등록은 모든 상태에 대해 불변 snapshot이며 초안 수정도 새 버전으로 등록한다. API에 승인/검증 상태 전환이나 기본 버전 자동 선택은 없다. validated/approved 가져오기는 호출자가 확인한 상태의 명시적 등록이며 BE의 표본 검증이나 자동 승인을 뜻하지 않는다.
+
+사전 변경은 기존 결과를 다시 계산하지 않는다. ErrorReport.dictionary_version과 event_ids는 소비자가 결과에 함께 보존하며 AI 제안은 확정 사전과 구분한다. 이 작업은 분석 실행기·분류 결과 저장을 새로 연결하지 않는다. 기존 19개 FK·11개 명시적 인덱스는 그대로이며 사전은 독립된 버전 자원이다. 상세는 [사전 API](../ERROR_DICTIONARIES_API.md)와 [DATA 형식](ERROR_DICTIONARY.md)을 따른다.
