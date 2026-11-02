@@ -13,12 +13,12 @@
 import re
 import time
 from collections import Counter, defaultdict
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Dict, Iterable, List, Literal, NamedTuple, Optional, Tuple
 
 from pydantic import BaseModel, ConfigDict
 
-from parsing.engine import parse_file
+from parsing.engine import match_file, parse_file
 from parsing.models import EventType, LogFile, ParsedEvent, ParseStatus
 from parsing.profile import LogTypeProfile, MessageRule, ParsingProfile
 from parsing.runner import FileJob, run_jobs
@@ -45,6 +45,7 @@ PROCESS_WORD = "PROCESS"
 ALARM_ID = re.compile(r"[\w.-]+")  # 한 토큰이면 된다. 자릿수는 로그마다 다르다(형식 예시 7자리, 더미 4자리)
 SLOW_MS = 10.0  # 한 줄을 맞춰 보는 데 이보다 오래 걸린 규칙은 검토가 필요하다
 EXAMPLES = 3  # 사유마다 남기는 원문 예시 수
+ANCHORED_END = re.compile(r"(?<!\\)\$$|\\Z$")  # 파일 이름 규칙이 끝까지 맞추는지(끝의 $가 글자 \$가 아님)
 # 이름 없는 <*> 자리의 값을 형태로 묶어(_forms) 2~8형태이고 그중 문장 형태가 있으면 서로 다른 문장을 한 규칙에
 # 묶은 것이다(broad_slot). 더 많으면 자유 글로 본다. 한 단어 값(HTTPS/SOCKS5)만 다른 것은 한 형태라 걸지 않는다
 SENTENCE_WORDS = 3  # 문장 형태: 세 단어 이상이고 고정 단어가 둘 이상
@@ -99,6 +100,7 @@ class LogTypeReport(BaseModel):
     # ts_format_mismatch 줄의 시각 값(서로 다른 값만). 사유만으로는 어떤 값이 형식과 안 맞았는지 모른다
     ts_examples: List[str] = []
     rules: List[RuleReport]
+    open_file_patterns: List[str] = []  # 끝이 고정되지 않은 파일 이름 규칙. 사본(.1, .bak)도 같은 파일로 읽힌다
 
 
 class ProfileReport(BaseModel):
@@ -109,6 +111,8 @@ class ProfileReport(BaseModel):
     can_proceed: bool  # alarm이 아닌 종류가 하나라도 '맞지 않음'이면 다음 단계로 못 간다(FR-04)
     log_types: List[LogTypeReport]
     unknown_files: List[str] = []  # 어느 파일 이름 규칙에도 안 맞아 읽지 않은 파일(source_file). 이름 규칙이 좁을 수 있다
+    # 둘 이상의 종류 이름 규칙에 맞는 파일 → 맞은 종류들. 앞 종류로 읽었다. 이름 규칙이 넓어 종류가 조용히 틀어질 수 있다
+    ambiguous_files: Dict[str, List[str]] = {}
 
 
 def check_profile(
@@ -150,7 +154,25 @@ def check_profile(
         can_proceed=all(r.verdict != "none" for r in reports if r.log_type != "alarm"),
         log_types=reports,
         unknown_files=sorted(job.log_file.source_file for job in jobs if job.log_file.log_type is None),
+        ambiguous_files=_ambiguous(jobs, profile),
     )
+
+
+def _ambiguous(jobs: List[FileJob], profile: ParsingProfile) -> Dict[str, List[str]]:
+    """둘 이상의 종류 이름 규칙에 맞는 파일 → 맞은 종류들(-259). 분류는 앞 종류로 하므로 뒤 종류는 그 파일을 받지 못한다."""
+    found = {}
+    for job in jobs:
+        if job.log_file.log_type is not None:
+            name = PurePosixPath(job.log_file.source_file).name
+            matched = [t.log_type for t in profile.log_types if match_file(t, name) is not None]
+            if len(matched) > 1:
+                found[job.log_file.source_file] = matched
+    return dict(sorted(found.items()))
+
+
+def _open_patterns(log_profile: LogTypeProfile) -> List[str]:
+    """끝이 $(또는 \\Z)로 고정되지 않은 파일 이름 규칙(-259). sequence_10.log.1 같은 사본도 그 시간 파일로 읽혀 이벤트가 두 번 들어간다."""
+    return [p for p in log_profile.file_patterns + log_profile.process_file_patterns if not ANCHORED_END.search(p)]
 
 
 class _Line(NamedTuple):
@@ -368,6 +390,7 @@ def _summarize(log_profile: LogTypeProfile, results) -> LogTypeReport:
             _rule_report(rule, hits[rule.id], near[rule.id], [] if hits[rule.id] else _shadowed(could[rule.id], hits), timing[rule.id])
             for rule in log_profile.rules
         ],
+        open_file_patterns=_open_patterns(log_profile),
     )
 
 

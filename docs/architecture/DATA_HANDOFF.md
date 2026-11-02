@@ -142,7 +142,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 ## 5. FE(하수연) — 화면에 보여 줄 값
 
 - **날짜 선택(FR-02):** `DaySummary` = `date`, `file_count`, `first_ts`, `last_ts`, `recipes`, `unknown_files`(이름 규칙에 안 맞아 읽지 못하는 파일). `unknown_files`가 비어 있지 않으면 "읽지 못하는 파일 N개"를 보여 준다.
-- **읽는 방법·검토 화면(FR-04·05):** `ProfileReport` = `can_proceed`, `max_lines`, `log_types`(종류별 `LogTypeReport`), `unknown_files`.
+- **읽는 방법·검토 화면(FR-04·05):** `ProfileReport` = `can_proceed`, `max_lines`, `log_types`(종류별 `LogTypeReport`), `unknown_files`, `ambiguous_files`(둘 이상의 종류 이름 규칙에 맞아 앞 종류로 읽은 파일 → 맞은 종류들, -259). 종류별 `open_file_patterns`는 끝이 고정되지 않은 파일 이름 규칙이다(사본까지 읽어 이벤트가 두 번 들어갈 수 있음). 둘 다 진행을 막지 않는 검토 신호라, 비어 있지 않으면 BE가 `UNKNOWN_FILES`처럼 경고를 붙이고 화면에 보이면 된다.
   - `LogTypeReport`: `verdict`(`all` 모두 읽음 / `partial` 일부 / `none` 맞지 않음), `rate`(통과 ÷ 전체 기록), `info`(통과 중 info 줄, 따로 보여 준다), `unmatched`·`unmatched_examples`(어느 규칙에도 안 걸린 줄), `failed_files`(파일 단위 실패), `event_counts`(Run·End 수 비교), `alarm_unpaired`, `continued`·`continued_examples`(앞 기록에 붙은 줄), `ts_examples`(형식에 안 맞은 시각 값), `rules`
   - `RuleReport`: `hits`, `passed`, `problems`, `near_miss`, `shadowed_by`(어느 규칙에 가려졌는지), `review`(검토 사유 목록), `examples`(원문 예시: 파일·행·메시지), 실행 시간
 - **0과 정상을 구분한다.** 읽지 못한 파일·붙은 줄·실패한 파일이 있는데 "모두 읽음"만 보이면 경고 없이 틀린다. 검토 사유가 있는 규칙은 성공률과 관계없이 눈에 띄게 둔다.

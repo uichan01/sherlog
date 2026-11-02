@@ -7463,6 +7463,14 @@
             },
             "title": "Rules",
             "type": "array"
+          },
+          "open_file_patterns": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Open File Patterns",
+            "type": "array"
           }
         },
         "required": [
@@ -7590,6 +7598,17 @@
             },
             "title": "Unknown Files",
             "type": "array"
+          },
+          "ambiguous_files": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "default": {},
+            "title": "Ambiguous Files",
+            "type": "object"
           }
         },
         "required": [
