@@ -265,6 +265,22 @@ class BackendBridgeTest(unittest.TestCase):
         self.assertEqual(len(result["private_prompt_audit"]), 2)
         self.assertIn("Gas flow : 0.2", result["private_prompt_audit"][1]["user"])
 
+    def test_invalid_optional_role_is_retained_as_failed_result_without_crashing(self):
+        class Database:
+            @contextmanager
+            def reader(inner):
+                yield self.be
+
+        raw = {"status": "INVALID_ROLE_OUTPUT", "answer": {"primary_event_id": None,
+               "roles": {"last_observed_event_id": 999999}}, "sources": []}
+        with patch("ai.toby.service.analyze_incident_from_db", return_value=raw):
+            result = analyze_stored_incident(Database(), "job", "inc", base_url="local", model="model")
+        self.assertEqual(result["status"], "INVALID_ROLE_OUTPUT")
+        self.assertEqual(result["answer"]["roles"]["last_observed_event_id"], 999999)
+        self.assertIsNone(result["backend_refs"]["last_observed_event_id"])
+        self.assertFalse(result["backend_refs"]["valid_for_publication"])
+        self.assertTrue(result["backend_refs"]["mapping_issues"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,9 @@ import sys
 from unittest.mock import patch
 
 from api.toby_adapter import TobyStorageAdapter
+from api.event_repository import event_row, restore_event
+from analysis.hierarchy import Segment, build_hierarchy
+from storage import encode_json
 from test_analyses_api import prepared
 from test_evidence_pipeline import attach_baseline
 from test_profiles_api import running
@@ -29,6 +32,25 @@ def test_real_backend_applied_baseline_is_used(prepared):
     result = TobyStorageAdapter(runtime.database).analyze("j1", "i1", dry_run=True)
     assert result["backend_refs"]["baseline_id"] == "b1"
     assert result["initial_context"]["normal_source"] == "b1"
+
+
+def test_actual_hierarchy_metadata_reaches_toby(prepared):
+    _, runtime, _ = prepared
+    with runtime.database.reader() as unit:
+        ids = unit.fetchall("SELECT event_id FROM parsed_event WHERE job_id='j1' ORDER BY byte_offset")
+        # The API fixture stores its miniature original stream as sequence;
+        # hierarchy deliberately ignores sequence duplicates, so mark these
+        # input rows as originals before invoking the real hierarchy producer.
+        events = [restore_event(event_row(unit, 'j1', row['event_id'])).model_copy(
+            update={'log_type': 'submodule'}) for row in ids]
+    hierarchy = build_hierarchy([Segment(events, True)])
+    process = next(item for item in hierarchy.executions if item.execution_type == 'process')
+    assert isinstance(process.metrics['metadata_refs'], dict)
+    runtime.database.write(lambda unit: unit.execute(
+        "UPDATE execution SET metrics_json=? WHERE job_id='j1' AND execution_id='p1'",
+        (encode_json(process.metrics),)))
+    result = TobyStorageAdapter(runtime.database).analyze('j1', 'i1', dry_run=True)
+    assert result['status'] == 'DRY_RUN'
 
 
 def test_backend_worker_database_can_be_analyzed_from_a_separate_process(prepared, tmp_path):

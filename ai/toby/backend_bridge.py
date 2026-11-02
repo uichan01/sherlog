@@ -109,11 +109,15 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                             "line_no": stored["source_line"], "ts": stored["ts"],
                             "source_module": stored["module"]})
         cited = {row["event_id"] for row in result.get("sources", [])}
+        mapping_issues = []
         def mapped(event_id):
             if event_id is None:
                 return None
             if type(event_id) is not int or event_id not in cited:
-                raise ValueError("Toby answer references an unvalidated raw event")
+                # Preserve a failed model result for diagnosis instead of
+                # crashing while mapping an already invalid optional role.
+                mapping_issues.append({"event_id": event_id, "reason": "not_in_validated_raw_sources"})
+                return None
             return snapshot.event_ids[event_id]
         answer = result.get("answer") or {}
         roles = answer.get("roles") or {}
@@ -139,8 +143,11 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
             "first_observed_signal_id": mapped(roles.get("first_observed_signal_id")),
             "last_observed_event_id": mapped(roles.get("last_observed_event_id")),
             "cause_candidates": candidates,
-            "valid_for_publication": result.get("status") == "VALID_CITATIONS",
+            "mapping_issues": mapping_issues,
+            "valid_for_publication": result.get("status") == "VALID_CITATIONS" and not mapping_issues,
         }
+        if mapping_issues and result.get("status") == "VALID_CITATIONS":
+            result["status"] = "INVALID_BACKEND_MAPPING"
         return result
     finally:
         snapshot.close()

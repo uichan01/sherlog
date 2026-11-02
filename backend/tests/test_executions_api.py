@@ -95,18 +95,21 @@ def test_detail_exact_microseconds_raw_times_metadata_and_child_inheritance(prep
     assert 'children' not in child
 
 
-def test_explicit_metadata_refs_allow_shared_but_reject_another_process(prepared):
+@pytest.mark.parametrize('structured', [False, True])
+def test_explicit_metadata_refs_allow_shared_but_reject_another_process(prepared, structured):
     client, runtime, _ = prepared
+    def refs(event_id):
+        return {'recipe': {'status': 'confirmed', 'event_ids': [event_id]}} if structured else [event_id]
     def save(unit):
         shared = event(unit, attrs={'recipe': 'R2'})
-        unit.execute('UPDATE execution SET metrics_json=? WHERE execution_id=?', (encode_json({'metadata_refs': [shared]}), 'p1'))
+        unit.execute('UPDATE execution SET metrics_json=? WHERE execution_id=?', (encode_json({'metadata_refs': refs(shared)}), 'p1'))
     runtime.database.write(save)
     result = valid(client.get(JOB + '/executions/p1'), 'Execution')
     assert result['attributes']['recipe']['state'] == 'conflict'
     assert valid(client.get(JOB + '/executions', params={'recipe': 'R1'}), 'ExecutionPage')['items'] == []
     def foreign(unit):
         first, _ = run(unit, 'p2', ordinal=2)
-        unit.execute('UPDATE execution SET metrics_json=? WHERE execution_id=?', (encode_json({'metadata_refs': [first]}), 'p1'))
+        unit.execute('UPDATE execution SET metrics_json=? WHERE execution_id=?', (encode_json({'metadata_refs': refs(first)}), 'p1'))
     runtime.database.write(foreign)
     error(client.get(JOB + '/executions/p1'), 500, 'EXECUTION_METADATA_INVALID')
 
@@ -127,12 +130,13 @@ def test_missing_or_negative_duration_never_becomes_zero_or_success(prepared, pa
         assert result['end_ts'] is None and result['end_status'] is None
 
 
-def test_boundary_only_uses_actual_ancestor_end_without_fabricating_end(prepared):
+@pytest.mark.parametrize('boundary_key', ['boundary_end_event_id', 'boundary_event_id'])
+def test_boundary_only_uses_actual_ancestor_end_without_fabricating_end(prepared, boundary_key):
     client, runtime, _ = prepared
     def save(unit):
         boundary = unit.scalar("SELECT end_event_id FROM execution WHERE execution_id='p1'")
         run(unit, 'step', parent='p1', execution_type='step', pairing='boundary_only', end=None,
-            attrs={'step_name': 'Boundary step'}, metrics={'boundary_end_event_id': boundary})
+            attrs={'step_name': 'Boundary step'}, metrics={boundary_key: boundary})
     runtime.database.write(save)
     result = valid(client.get(JOB + '/executions/step'), 'Execution')
     assert result['duration']['method'] == 'boundary_only' and result['duration']['value_ms'] == .001
