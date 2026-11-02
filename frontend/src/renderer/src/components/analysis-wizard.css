@@ -5,10 +5,13 @@
 .wizard-header h2 { font-size:20px; line-height:28px; margin:0 0 4px; outline:none; }
 .wizard-header p { margin:0; color:var(--fg-secondary); }
 .wizard-header > button { flex-shrink:0; }
+.wizard-close { width:40px; height:40px; padding:0; flex-shrink:0; border-color:var(--line-control); background:var(--fill-weak); }
+.wizard-close:hover:not(:disabled) { background:var(--fill-hover); }
+.wizard-close svg { width:20px; height:20px; }
 .wizard-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-2); padding:0 var(--space-6) var(--space-4); border-bottom:1px solid var(--line); }
-.wizard-steps button { height:auto; min-height:44px; justify-content:flex-start; gap:var(--space-2); white-space:normal; text-align:left; border:1px solid var(--line); }
+.wizard-steps button { height:56px; min-height:56px; justify-content:flex-start; gap:var(--space-2); white-space:normal; text-align:left; border:1px solid var(--line); font-size:15px; line-height:22px; }
 .wizard-steps [aria-current="step"] { border-color:var(--accent); background:var(--accent-weak); color:var(--accent); }
-.wizard-steps button > span { border:1px solid currentColor; border-radius:50%; width:22px; height:22px; flex-shrink:0; display:grid; place-items:center; }
+.wizard-steps button > span { border:1px solid currentColor; border-radius:50%; width:26px; height:26px; flex-shrink:0; display:grid; place-items:center; font-size:14px; }
 .wizard-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; background:var(--surface-subtle); }
 .wizard-body .selection-main { width:100%; max-width:none; padding:var(--space-5) var(--space-6); margin:0; min-width:0; }
 .wizard-body .selection-main > .selection-steps { display:none; }

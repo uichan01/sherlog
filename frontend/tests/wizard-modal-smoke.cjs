@@ -52,7 +52,8 @@ async function flow(page, label, register) {
   }
   const start = page.getByRole('button', { name: '분석 시작 · 목업', exact: true })
   await start.focus(); await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: '다크 테마로 전환', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: '분석 창 닫기', exact: true })).toBeFocused()
+  await expect(wizard.getByRole('button', { name: /테마로 전환/ })).toHaveCount(0)
   await page.keyboard.press('Shift+Tab'); await expect(start).toBeFocused()
   await start.click(); await expect(wizard).not.toBeVisible(); await expect(page.locator('.progress-main')).toBeVisible()
   passed.push(`${label}: four steps, nested Escape, inert background, retained selection/resume, fixed actions, focus trap, mock start exits modal`)
