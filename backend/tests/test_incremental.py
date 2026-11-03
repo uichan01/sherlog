@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from parsing import engine
 from parsing.engine import parse_file, read_incremental
 from parsing.models import LogFile, ParseStatus
 from parsing.profile import ParsingProfile
@@ -114,3 +115,29 @@ def test_new_profile_version_reads_everything_again(log):
     newer = f"{PROFILE.name}-v{PROFILE.version + 1}"
     again = read(path, log_file, state, version=newer)
     assert again.reset and len(again.events) == 4 and all(e.profile_version == newer for e in again.events)
+
+
+def test_too_large_file_is_refused_before_reading(log, monkeypatch):
+    # 이어 붙인 파일·덤프처럼 비정상으로 큰 파일은 통째로 읽지 않는다(-260). 상한을 작게 바꿔 시험한다
+    path, log_file = log
+    path.write_bytes(b"".join(LINES))
+    monkeypatch.setattr(engine, "MAX_FILE_BYTES", len(LINES[0]) + len(LINES[1]))
+    with pytest.raises(engine.FileTooLarge):
+        read(path, log_file)
+    with pytest.raises(engine.FileTooLarge):
+        parse_file(path, source_root="Module1", source_file=log_file.source_file, log_profile=SUBMODULE,
+                   profile_version=PROFILE.version_id, pm="Module1")
+    # 앞 N줄만 읽는 빠른 확인도 막는다. 줄바꿈이 없는 파일이면 첫 '줄'이 파일 전체라서다
+    with pytest.raises(engine.FileTooLarge):
+        parse_file(path, source_root="Module1", source_file=log_file.source_file, log_profile=SUBMODULE,
+                   profile_version=PROFILE.version_id, pm="Module1", max_lines=2)
+
+
+def test_appended_part_is_checked_not_the_whole_file(log, monkeypatch):
+    path, log_file = log
+    path.write_bytes(LINES[0] + LINES[1])
+    first = read(path, log_file)
+    with path.open("ab") as f:
+        f.write(LINES[2] + LINES[3])
+    monkeypatch.setattr(engine, "MAX_FILE_BYTES", len(LINES[2]) + len(LINES[3]))  # 파일 전체보다 작고 새 부분과 같다
+    assert [e.line_no for e in read(path, log_file, first.state).events] == [3, 4]
