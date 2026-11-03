@@ -6,16 +6,19 @@
 <output>/alarm/YYYYMMDD.log                                                        alarm_layout="equipment"면 설비 하나에 하나
 <output>/truth/labels.jsonl · processes.jsonl · metadata.json · incidents.json(시나리오를 넣었을 때)
                                                                                 줄별 정답·공정 정답·생성 조건·사건 정답
+                                                                                patch_diff.json(패치 후 B 세트일 때, 기대 차이)
 
 줄 모양과 줄별 정답은 generate_dataset.RunBuilder를 그대로 쓴다. 여기서는 PM마다 날짜를 이어 가는 시간축을 짜고,
 Step에 레시피별 길이(PROC 1~5분, POST 30초~2분)를 준다. 모든 파일은 CRLF·UTF-8이고, 기록이 없는 시간에는 파일이 없다.
 웨이퍼는 4차 멘토링 규칙대로 FOUP·로드 포트·PM 병렬로 배정하고, PM1은 날이 바뀌기 전 PROC로 자정을 넘긴다(-171).
 시나리오는 기존 S0~S5·RS0~RS2의 대상 공정을 PM 하나에 하나씩 넣는다(-207). 4차 멘토링 시나리오(-172), 노이즈(-173)는
 뒤 작업이다. --day는 실제 규모 하루(-175)로, 파싱 속도·저장 측정에 쓴다(정답은 truth/processes.jsonl 공정 단위만).
+--ab는 패치 전후 비교(-211)용 A·B 두 사이트다. B는 A와 PATCH_* 차이만 다르다.
 
 python log_generator/generate_site.py --output datasets/site-small
 python log_generator/generate_site.py --demo --output datasets/demo   # 멘토 시연용(-207): 설비 1 · PM 3 · 1일 · 오류 3건 + README
 python log_generator/generate_site.py --day --output datasets/site-day   # PM 3 · 1일 · PM마다 약 176MB·파일 2,200여 개
+python log_generator/generate_site.py --ab --output datasets/patch-ab   # <output>/A(패치 전) · <output>/B(패치 후), PM 3 · 1일
 """
 from __future__ import annotations
 
@@ -25,11 +28,12 @@ import json
 import random
 import re
 import shutil
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from generate_dataset import (LEVELS, POST_RECIPES, PROCESS_SUBMODULES, PROJECT_ROOT, RECIPE_STEPS, SCAMS_BACKGROUND,
-                              SCAMS_EVENTS, SCENARIO_ALARM, SCENARIOS, RunBuilder, legacy)
+from generate_dataset import (LEVELS, POST_RECIPES, POST_SUBMODULE, PROCESS_SUBMODULES, PROJECT_ROOT, RECIPE_STEPS,
+                              SCAMS_BACKGROUND, SCAMS_EVENTS, SCENARIO_ALARM, SCENARIOS, RunBuilder, legacy)
 
 GENERATOR = "log_generator/generate_site.py"
 RULES_VERSION = 2
@@ -63,12 +67,28 @@ DEMO_TEXT = {
     "RS1": ("인터록 알람만 있고 원인 로그 없음", "Step 4에서 VALUE_INTERLOCK 알람 뒤 함수와 공정이 ABORTED된다. 직접 원인 ERROR·센서 값 "
             "로그는 없다. 원인을 확정하지 않고 알람을 근거로 확인 사항만 낸다"),
 }
+# 패치 전후 비교(-211): B(패치 후)에만 넣는 차이. A(패치 전)는 보통 사이트이고, B는 A를 다 만든 뒤 이것만 바꾼다
+PATCH_STEP = ("TEST_RCP_02", 2, 60)  # 이 레시피 PROC의 이 Step이 60초 길어진다
+PATCH_WARNING = ("Submodule12", "FUNCTION33", "WARNING : transient wait, recovered")  # 이 함수가 실행마다 이 경고를 남긴다
+PATCH_ALARM = ("0164034", 3)  # 이 알람이 PM마다 하루 3건 더 난다
 
 
 def step_seconds(recipe: str, step_no: int) -> int:
     """레시피·Step마다 고정된 Step 길이(초)."""
     low, high = (30, 120) if recipe in POST_RECIPES else (60, 300)
     return random.Random(f"{recipe}:{step_no}").randint(low, high)
+
+
+def background_alarm(rng: random.Random, day: int, alarm_pm: str, alarm_id: str, message: str, severity: int) -> list:
+    """공정과 무관한 SCAMS 알람 하나: ACT → CLR, 반은 RCV도."""
+    dt = START + timedelta(days=day, milliseconds=rng.randrange(86_399_000))
+    level = f"[Severity:{severity}]"
+    rows = [(dt, f"[ACT][{alarm_id}][{alarm_pm}][{message}]{level}", None),
+            (dt + timedelta(milliseconds=1), f"[CLR][{alarm_id}][{alarm_pm}]{level}", None)]
+    if rng.random() < 0.5:
+        rows.append((dt + timedelta(milliseconds=rng.randint(300, 500)),
+                     f"[RCV][{alarm_id}][{alarm_pm}]{level}[By:, RID:0002->Clear]", None))
+    return rows
 
 
 class PmBuilder(RunBuilder):
@@ -78,6 +98,7 @@ class PmBuilder(RunBuilder):
         super().__init__(scenario, 1, seed, variation, 0.0, pm=pm)
         self.chamber = chamber
         self.wafers = self.foup_wafers(chambers)
+        self.patch_diff: list[dict] | None = None  # 패치 후(B) 세트면 기대 차이(apply_patch)
 
     def foup_wafers(self, chambers: int):
         """이 PM이 차례로 맡는 (LOT, 웨이퍼, 슬롯). 웨이퍼 k는 PM ((k-1) mod PM 수)+1로 가서 웨이퍼 값의 접미사는 늘 이 PM 번호다."""
@@ -133,6 +154,40 @@ class PmBuilder(RunBuilder):
                 placed += 1
         return self
 
+    def apply_patch(self) -> None:
+        """패치 후(B) 세트. 다 만든 뒤 PATCH_STEP·PATCH_WARNING만 바꾸고 날짜마다 기대 차이를 patch_diff에 남긴다.
+        새 줄의 난수는 A 줄을 다 뽑은 뒤에 써서 나머지 줄은 A와 같다. 늘린 Step 뒤 줄(이어진 POST까지)만 그만큼 늦어지고
+        다음 공정 시작은 A와 같다(그 사이 대기가 준다)."""
+        recipe, step_no, seconds = PATCH_STEP
+        sub, func, message = PATCH_WARNING
+        events, steps, warnings = self.events, Counter(), Counter()
+        for i, e in enumerate(events):  # 공정 줄은 만든 순서대로 이어져 있다(PROC → POST → 다음 PROC, 공정 밖 함수는 맨 뒤)
+            if e.label["event_type"] != "process_run" or e.submodule != legacy.PROC_SUBMODULE or f"/{recipe}.rcp " not in e.message:
+                continue
+            step = next(j for j in range(i, len(events)) if f"] Run {step_no} Step [" in events[j].message)
+            first = next(j for j in range(step + 1, len(events)) if events[j].submodule == legacy.PROC_SUBMODULE)
+            last = next(j for j in range(first, len(events))
+                        if events[j].submodule == POST_SUBMODULE and events[j].label["event_type"] == "process_result")
+            for x in events[first:last + 1]:
+                x.dt += timedelta(seconds=seconds)
+            if last + 1 < len(events) and events[last + 1].label["event_type"] == "process_run" and events[last + 1].dt <= events[last].dt:
+                raise ValueError(f"{self.pm}: {recipe} Step {step_no}을 늘리면 다음 공정과 겹친다")
+            steps[f"{e.dt:%Y%m%d}"] += 1
+        for i, e in enumerate(events[:]):  # add()가 뒤에 붙이므로 처음 목록만 돈다
+            if e.label["event_type"] == "function_run" and (e.submodule, e.label["function"]) == (sub, func):
+                runtime = next(x for x in itertools.islice(events, i, None) if x.submodule == sub and x.label["event_type"] == "runtime")
+                self.add(runtime.dt, sub, message, event_type="info", level="WARN")
+                warnings[f"{runtime.dt:%Y%m%d}"] += 1
+        if any(b[0] <= a[1] for spans in self.function_spans().values() for a, b in itertools.pairwise(sorted(spans))):
+            raise ValueError(f"{self.pm}: {recipe} Step {step_no}을 늘리면 같은 함수가 겹친다")
+        self.patch_diff = []
+        for date, n in sorted(steps.items()):  # 공정 항목의 날짜는 공정 시작 날짜
+            base = {"pm": self.pm, "date": date, "process_type": "PROC", "recipe": recipe, "runs": n, "delta_ms": seconds * 1000}
+            self.patch_diff += [{"item": "step_time", **base, "step_no": step_no, "step_name": RECIPE_STEPS[recipe][step_no - 1][0]},
+                                {"item": "process_time", **base}]
+        self.patch_diff += [{"item": "event_count", "pm": self.pm, "date": date, "submodule": sub, "function": func,
+                             "level": "WARN", "message": message, "a": 0, "b": n} for date, n in sorted(warnings.items())]
+
     def function_spans(self) -> dict[tuple[str, str], list[tuple[datetime, datetime]]]:
         """(Submodule, 함수)마다 이미 만든 실행의 Run~End 구간. 공정 안의 같은 함수는 겹치지 않는다."""
         spans, open_runs = {}, {}
@@ -159,14 +214,17 @@ class PmBuilder(RunBuilder):
                          (response + timedelta(milliseconds=30), f"[CLR][{alarm_id}][{alarm_pm}][Severity:2]", None)]
         for day in range(days):
             for _ in range(rng.randint(4, 6)):
-                alarm_id, message, severity = rng.choice(SCAMS_BACKGROUND)
-                dt = START + timedelta(days=day, milliseconds=rng.randrange(86_399_000))
-                level = f"[Severity:{severity}]"
-                rows += [(dt, f"[ACT][{alarm_id}][{alarm_pm}][{message}]{level}", None),
-                         (dt + timedelta(milliseconds=1), f"[CLR][{alarm_id}][{alarm_pm}]{level}", None)]
-                if rng.random() < 0.5:
-                    rows.append((dt + timedelta(milliseconds=rng.randint(300, 500)),
-                                 f"[RCV][{alarm_id}][{alarm_pm}]{level}[By:, RID:0002->Clear]", None))
+                rows += background_alarm(rng, day, alarm_pm, *rng.choice(SCAMS_BACKGROUND))
+        if self.patch_diff is not None:  # 패치 후(B): 이 알람을 하루 per_day건 더한다. A 알람이 바뀌지 않게 난수를 따로 쓴다
+            alarm_id, per_day = PATCH_ALARM
+            spec, patch_rng = next(x for x in SCAMS_BACKGROUND if x[0] == alarm_id), random.Random(f"{self.seed}:{self.pm}:patch")
+            for day in range(days):
+                date = f"{START + timedelta(days=day):%Y%m%d}"
+                before = sum(body.startswith(f"[ACT][{alarm_id}]") and f"{dt:%Y%m%d}" == date for dt, body, _ in rows)
+                for _ in range(per_day):
+                    rows += background_alarm(patch_rng, day, alarm_pm, *spec)
+                self.patch_diff.append({"item": "alarm_count", "pm": self.pm, "alarm_pm": alarm_pm, "date": date,
+                                        "alarm_id": alarm_id, "a": before, "b": before + per_day})
         return sorted(rows, key=lambda row: row[0])
 
     def incident(self, places: dict[str, list[str]], alarm_places: dict[str, list[str]], alarm_pm: str) -> dict:
@@ -240,20 +298,25 @@ def prepare(output: Path) -> None:
 
 
 def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, variation: float = 0.15,
-                  alarm_layout: str = "pm", scenarios: dict[int, tuple[str, str]] | None = None) -> dict:
-    """scenarios: {PM 번호: (시나리오, "HH:MM")} — 첫날 그 시각 이후 첫 공정을 그 시나리오의 대상 공정으로 만든다."""
+                  alarm_layout: str = "pm", scenarios: dict[int, tuple[str, str]] | None = None, patched: bool = False) -> dict:
+    """scenarios: {PM 번호: (시나리오, "HH:MM")} — 첫날 그 시각 이후 첫 공정을 그 시나리오의 대상 공정으로 만든다.
+    patched: 패치 후(B) 세트(-211). 같은 인자로 만든 사이트와 PATCH_* 차이만 다르고, 기대 차이를 truth/patch_diff.json에 쓴다."""
     scenarios = scenarios or {}
     if pms < 1 or days < 1 or not 0 <= variation <= 1 or alarm_layout not in ("pm", "equipment"):
         raise ValueError("pms·days는 1 이상, variation은 0~1, alarm_layout은 pm 또는 equipment")
     if any(n not in range(1, pms + 1) or scenario not in SCENARIOS for n, (scenario, _) in scenarios.items()):
         raise ValueError(f"시나리오는 PM 1~{pms}에 {sorted(SCENARIOS)} 중 하나")
+    if patched and scenarios:
+        raise ValueError("패치 후 세트에는 시나리오를 넣지 않는다(중단된 공정에는 늘릴 Step·경고 자리가 없다)")
     builders = []
     for n in range(1, pms + 1):  # 다 만든 뒤에 쓴다: 중간에 실패하면 반쯤 쓴 폴더가 남지 않게
         pm, alarm_pm = f"Module{n}", f"PM{n}"
         scenario, at = scenarios.get(n, (None, None))
         inject_at = datetime.combine(START.date(), datetime.strptime(at, "%H:%M").time()) if at else None
-        builders.append((PmBuilder(pm, random.Random(f"{seed}:{pm}").getrandbits(64), variation, scenario, n, pms)
-                         .build_site(days, inject_at), alarm_pm))
+        builder = PmBuilder(pm, random.Random(f"{seed}:{pm}").getrandbits(64), variation, scenario, n, pms).build_site(days, inject_at)
+        if patched:
+            builder.apply_patch()
+        builders.append((builder, alarm_pm))
     prepare(output)
     labels, summary, alarm_rows, processes = [], [], [], []
     places: dict[str, dict[str, list[str]]] = {}
@@ -312,8 +375,22 @@ def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, 
     if scenarios:
         write_json(output / "truth" / "incidents.json",
                    [b.incident(places[b.pm], alarm_places[b.pm], alarm_pm) for b, alarm_pm in builders if b.scenario])
+    if patched:
+        write_json(output / "truth" / "patch_diff.json", {
+            "before": "같은 인자(시드 포함)로 patched 없이 만든 사이트(generate_ab의 A)",
+            "rule": "아래 차이 밖의 줄은 A와 내용·시각이 같다. 더한 줄만큼 행 번호가 밀리고, 늘린 Step 뒤 줄은 그만큼 늦다",
+            "patch": {"step": PATCH_STEP, "warning": PATCH_WARNING, "alarm": PATCH_ALARM},
+            "differences": [d for b, _ in builders for d in b.patch_diff],
+        })
     write_json(output / "truth" / "metadata.json", metadata)
     return metadata
+
+
+def generate_ab(output: Path, *, pms: int = 3, days: int = 1, seed: int = 42, variation: float = 0.15) -> dict:
+    """패치 전후 비교 세트(-211): <output>/A(패치 전), <output>/B(패치 후). 둘 다 사이트 모양이고 각 폴더만 지우고 다시 쓴다.
+    기본 1일: 자정을 넘는 공정이 없어 하루 분석 하나가 날짜 하나의 차이 정답과 그대로 맞는다."""
+    generate_site(output / "A", pms=pms, days=days, seed=seed, variation=variation)
+    return generate_site(output / "B", pms=pms, days=days, seed=seed, variation=variation, patched=True)
 
 
 def text_bytes(builder: RunBuilder, events: list) -> int:
@@ -451,13 +528,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--pms", type=int, default=3)
-    parser.add_argument("--days", type=int, default=2)
+    parser.add_argument("--days", type=int, help="기본 2일(--ab는 1일)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--normal-variation", type=float, default=0.15)
     parser.add_argument("--demo", action="store_true", help="멘토 시연용: 설비 1 · PM 3 · 1일 · PM마다 오류 시나리오 1건 + README")
     parser.add_argument("--day", action="store_true", help="실제 규모 하루(-175): PM마다 약 --size-mb, 공정 정답만")
     parser.add_argument("--size-mb", type=float, default=176)
     parser.add_argument("--submodules", type=int, default=90)
+    parser.add_argument("--ab", action="store_true", help="패치 전후 비교용(-211): <output>/A · <output>/B, 기대 차이는 B/truth/patch_diff.json")
     args = parser.parse_args()
     if args.demo:
         output = args.output or PROJECT_ROOT / "datasets" / "demo"
@@ -468,9 +546,14 @@ def main():
         output = args.output or PROJECT_ROOT / "datasets" / "site-day"
         meta = generate_site_day(output, pms=args.pms, seed=args.seed, variation=args.normal_variation,
                                  size_mb=args.size_mb, submodules=args.submodules)
+    elif args.ab:
+        output = args.output or PROJECT_ROOT / "datasets" / "patch-ab"
+        meta = generate_ab(output, pms=args.pms, days=1 if args.days is None else args.days, seed=args.seed,
+                           variation=args.normal_variation)
     else:
         output = args.output or PROJECT_ROOT / "datasets" / "site-small"
-        meta = generate_site(output, pms=args.pms, days=args.days, seed=args.seed, variation=args.normal_variation)
+        meta = generate_site(output, pms=args.pms, days=2 if args.days is None else args.days, seed=args.seed,
+                             variation=args.normal_variation)
     for item in meta["pms"]:
         extra = f", {item['scenario']}" if item.get("scenario") else ""
         if "files" in item:

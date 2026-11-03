@@ -196,6 +196,12 @@ python log_generator/generate_site.py --output datasets/site-small   # PM 3대 �
 python log_generator/generate_site.py --demo --output datasets/demo   # 로그 약 3MB
 ```
 
+**패치 전후 비교 세트(-211):** 패치 비교 계산(BE -187)과 화면(FE -221)을 시험할 때 쓴다. `<output>/A`(패치 전)와 `<output>/B`(패치 후) 두 사이트이고, 각 폴더의 모듈 설정은 위 사이트와 같다. B는 A와 세 가지만 다르다: `TEST_RCP_02` PROC의 Step 2(`STEPNAME4`)가 60초 길고, `Submodule12` `FUNCTION33` 실행마다 `WARNING : transient wait, recovered` 줄이 하나 있고, 알람 `0164034`가 PM마다 하루 3건 더 난다. 나머지 줄은 내용·시각이 같다(더한 줄만큼 행 번호만 밀림). 차이 정답은 `B/truth/patch_diff.json`이다. PM·날짜마다 Step·공정 시간은 B − A(`delta_ms`), 경고 줄·알람은 A·B 건수다. 목록에 없는 항목은 차이가 0이다. 형식은 [`log_generator/README.md`](../../log_generator/README.md)에 있다.
+
+```bash
+python log_generator/generate_site.py --ab --output datasets/patch-ab   # PM 3대 × 1일 두 세트
+```
+
 **실제 규모 하루(-175):** 저장·조회 속도를 잴 때 쓴다(BE -84 등). PM 3대 × 1일, PM마다 약 176MB·205만 줄·파일 2,229개로 실제 환경 수치에 맞췄다. 모듈 설정은 위 사이트와 같고(`{날짜}/PM1`, `pm`=`Module1`) 알람 파일은 없다. 정답은 공정 단위(`truth/processes.jsonl`, 위와 같은 형식)뿐이다. DATA 측정값(파싱 작업자 4개 23초, 저장 줄당 594B·하루 약 1.1GB·73초)은 설계 9장에 있다.
 
 ```bash
