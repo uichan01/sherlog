@@ -5,7 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
 from api.baseline_models import (Baseline, BaselineCompareRequest, BaselineComparison, BaselineCreate, BaselinePreview,
-                                 BaselineSummaryPage, ModuleComparison, ModuleComparisonRequest, ProcessType)
+                                 BaselineSummaryPage, ModuleComparison, ModuleComparisonRequest, PatchComparison,
+                                 PatchComparisonRequest, ProcessType)
 from api.baseline_service import BaselineService
 from api.errors import ApiError
 from api.models import ErrorResponse
@@ -87,3 +88,10 @@ def compare_baseline(baseline_id: Annotated[str, Path(min_length=1)], body: Base
 def compare_modules(body: ModuleComparisonRequest, response: Response, service: Service):
     response.headers['Cache-Control'] = 'no-store'
     return service.compare_modules(body)
+
+
+@comparison_router.post('/patches', operation_id='comparePatches', response_model=PatchComparison,
+                        dependencies=[Depends(baseline_input)], responses={**ERRORS, **{s: {'model': ErrorResponse} for s in (404, 409, 503)}})
+def compare_patches(body: PatchComparisonRequest, response: Response, service: Service):
+    response.headers['Cache-Control'] = 'no-store'
+    return service.compare_patches(body)

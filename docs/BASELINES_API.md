@@ -2,7 +2,7 @@
 
 > 2026-11-02 · S15P31B107-81 · MR !153 dev 5e0a070 병합·CI/Jira 완료 · 저장 크기 후속 -248
 
-`GET /api/normal-baselines`, `POST /api/normal-baselines/preview`, `POST /api/normal-baselines`, `GET /api/normal-baselines/{baseline_id}`, 그리고 -82의 `POST /api/normal-baselines/{baseline_id}/compare`를 제공한다. 기존 계약 기반 생성기로 정상 기준 4개 operationId도 Electron의 고정 bridge에 연결했다(당시 총 39개). -82 compareBaseline · -83 compareModules도 같은 생성기로 연결돼 지금 생성 bridge는 45개다. 비교 API(-82/-83 및 후속 패치 비교)의 bridge 연결(-196), FE 화면 연결(-219), 실제 분석 실행기(-84)는 별도 작업이다. 요청/응답은 [OpenAPI](api/API_CONTRACT.json)와 [필드표](api/ENDPOINTS.md)를 따른다.
+`GET /api/normal-baselines`, `POST /api/normal-baselines/preview`, `POST /api/normal-baselines`, `GET /api/normal-baselines/{baseline_id}`, 그리고 -82의 `POST /api/normal-baselines/{baseline_id}/compare`를 제공한다. 기존 계약 기반 생성기로 정상 기준 4개 operationId도 Electron의 고정 bridge에 연결했다(당시 총 39개). -82 · -83 · -187 비교 API도 같은 생성기로 연결돼 지금 생성 bridge는 46개다. 비교 API(-82/-83 및 후속 패치 비교)의 bridge 연결(-196), FE 화면 연결(-219), 실제 분석 실행기(-84)는 별도 작업이다. 요청/응답은 [OpenAPI](api/API_CONTRACT.json)와 [필드표](api/ENDPOINTS.md)를 따른다.
 
 ## 표본과 계산
 
@@ -35,6 +35,17 @@
 - 비교할 수 없는 칸은 0으로 채우지 않는다. 그 그룹에 항목이 없으면 `missing_item`, 첫 그룹 기준인데 첫 그룹에 없으면 `reference_unavailable`, 기준이 0이면 delta_percent null·`zero_reference`이고 모두 band `unavailable`이다.
 - `top_items`: 항목별 최대 |delta_percent|가 큰 순 4개, 동률은 key·occurrence 순.
 - 조회는 그룹마다 실행 1번 + 이벤트 1번(배치)이다. 원문 이벤트 합계는 10,000개 예산이고 넘으면 503 `QUERY_BUDGET_EXCEEDED`다. 결과는 저장하지 않는다.
+
+## 패치 전후 비교(-187)
+
+`POST /api/comparisons/patches`(`comparePatches`, FR-18)는 SW 패치나 정기 점검 전후의 두 분석을 비교한다. 요청은 `{before_job_id, after_job_id}`이고 응답은 `PatchComparison{before_job_id, after_job_id, incidents, alarms, steps, warnings}`다. 결과는 저장하지 않는다.
+
+- 두 작업은 같은 모듈의 completed·full이어야 한다(다른 모듈 409 `BASELINE_SCOPE_MISMATCH`, 미완료 409 `BASELINE_SAMPLE_INVALID`, 같은 작업 422). 프로파일이 다르면(로그 형식 변경 등) 거부하지 않고 warnings에 `profile_changed`를 둔다.
+- `incidents`: 저장된 사건 후보를 -181 묶음 키(규칙·candidate_type·PM·Submodule·Function, error는 문장 템플릿)로 모아 작업마다 `selection.repeat_count` 합을 센다(-181 이전 작업은 행마다 1). 알람은 빼고 `alarms`에 둔다.
+- `alarms`: 알람 사건(ACT~CLR 구간)을 (PM, 알람 ID — 앞자리 0 제외)별로 센다.
+- `change`: 0 → n `added`, n → 0 `removed`, `increased`·`decreased`·`same`. 두 목록은 |after − before|가 큰 순(같으면 키 순)이고 500행까지다. 넘으면 warnings에 `incidents_truncated:N`·`alarms_truncated:N`.
+- `steps`: 두 작업의 (recipe, process_type)마다 -83과 같은 계산(paired·SUCCESS 공정의 Step 평균)을 before 기준으로 한다. 한쪽에만 있는 레시피·Step은 `not_in_before`/`not_in_after`이고 차이는 null이다. band는 -83과 같은 5/10% 경계다.
+- 검증: 생성기 S3(오류 없음, TEST_RCP_02) → S5(직접 오류로 공정 중단, 같은 레시피)에서 process_aborted 0→1 `added`, ERROR 0→2, 알람 4101·4102 `added`, TEST_RCP_02 공정 시간 차이가 나온다. DATA의 A/B 정답 세트(-211)가 나오면 그 정답과 대조하는 테스트를 더한다.
 
 ## 불변 저장과 참조
 

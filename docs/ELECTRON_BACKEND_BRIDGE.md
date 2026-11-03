@@ -108,7 +108,7 @@ npm run test:bridge
 
 ## 정상 기준 API 연결(-81, 2026-11-02)
 
-이 브랜치는 API 계약·생성 타입의 구현 표시에 따라 listBaselines/createBaseline/previewBaseline/getBaseline을 기존 고정 IPC에 연결한다. 당시 총 39개 operationId였고(지금은 -82 compareBaseline · -83 compareModules를 더해 45개) 임의 URL·헤더·파일 접근은 열지 않는다. 비교 API 두 개도 같은 고정 IPC로 연결된다(-82 · -83). -196의 남은 비교 연결 및 -219 화면, -84 실제 분석 연동과 구분한다. 단위 bridge와 Node→Python→SQLite 검사·타입 검사 결과는 [정상 기준 API](BASELINES_API.md)에 연결한다.
+이 브랜치는 API 계약·생성 타입의 구현 표시에 따라 listBaselines/createBaseline/previewBaseline/getBaseline을 기존 고정 IPC에 연결한다. 당시 총 39개 operationId였고(지금은 -82 · -83 · -187 비교 API를 더해 46개) 임의 URL·헤더·파일 접근은 열지 않는다. 비교 API 세 개도 같은 고정 IPC로 연결된다(-82 · -83 · -187). -196의 남은 비교 연결 및 -219 화면, -84 실제 분석 연동과 구분한다. 단위 bridge와 Node→Python→SQLite 검사·타입 검사 결과는 [정상 기준 API](BASELINES_API.md)에 연결한다.
 
 ## 등록 전 모듈 탐색 추가 (-252, MR !162 미병합)
 
