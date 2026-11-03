@@ -197,5 +197,5 @@ class ParseStats(BaseModel):
 
     @property
     def total(self) -> int:
-        """전체 줄 수. 앞 기록에 붙인 줄도 센다."""
+        """빈 줄을 뺀 전체 줄 수. 앞 기록에 붙인 줄도 센다(-146부터 빈 줄은 이벤트도 통계도 만들지 않는다)."""
         return self.ok + self.partial + self.unparsed + self.continued

@@ -34,7 +34,7 @@ NOT_ATTRS = RESERVED_GROUPS | PARAM_GROUPS | FILE_ONLY_GROUPS
 TS_TAIL = re.compile(r"[.:,]?\d")
 # 한 파일에서 한 번에 읽는 상한(-260, -239에서 64MB → 8MB). 이보다 크면 이어 붙인 파일·덤프 같은 비정상 파일로 보고 읽지 않는다.
 # 이벤트 메모리가 원문의 약 60배라 7.4MB 파일이면 작업자 481MB·부모 457MB를 쓴다(64MB면 각각 3.6GB 넘고 30초 제한에 걸린다).
-# 실제 가장 큰 파일(31,042줄, 약 2.5MB 추정)의 3배다
+# 멘토가 공유한 실제 가장 큰 파일(sequence 2.2MB·31,042줄)의 약 3.6배다
 MAX_FILE_BYTES = 8 * 1024 * 1024
 
 
@@ -180,7 +180,7 @@ class _LineParser:
         log_profile, pm = self.log_profile, self.pm
         text, decoded = decode_line(raw.rstrip(b"\r"), log_profile.encodings)
         if line_no == 1:
-            text = text.lstrip("﻿")  # UTF-8 BOM
+            text = text.lstrip("\ufeff")  # UTF-8 BOM
         if not text.strip():  # 문자열 속 줄바꿈이 남긴 빈 줄(10-29 멘토). 정보가 없어 건너뛰고 행 번호는 그대로 센다
             return None
         head = self.header_re.match(text)
