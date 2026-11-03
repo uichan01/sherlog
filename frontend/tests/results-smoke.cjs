@@ -194,7 +194,7 @@ async function flow(page,label,register){
  await expect(comparisonTable.getByRole('row')).toHaveCount(3)
  await expect(comparisonTable).toContainText('POST · Step 2 ISO_PLASMA')
 
- await comparison.getByRole('button',{name:'현재 분석 모듈의 히트맵 · 합성',exact:true}).click()
+ await comparison.getByRole('button',{name:'정상 기준 탭에서 보기',exact:true}).click()
  await expect(main.getByRole('heading',{name:'정상 기준',exact:true})).toBeFocused()
  await expect(navigation.locator('[aria-current="page"]')).toHaveText('정상 기준')
  await expect(page.locator('.selection-breadcrumb')).toContainText('정상 기준')

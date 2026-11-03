@@ -27,6 +27,9 @@
 .comparison-bars i.is-selected { background: var(--accent); }
 .comparison-bars strong { font: 10px/18px var(--font-mono); }
 .comparison-selected { padding: var(--space-3); border-left: 4px solid var(--accent); border-radius: var(--radius-s); background: var(--accent-weak); display: flex; flex-direction: column; gap: var(--space-2); font-size: 11px; line-height: 18px; overflow-wrap: anywhere; }
+.comparison-baseline-action { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding-top: var(--space-1); }
+.comparison-baseline-action .sh-button { min-height: 40px; }
+.comparison-baseline-action .caption { margin: 0; color: var(--fg-secondary); }
 .comparison-picker { max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-2); }
 .comparison-picker-row { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m); }
 .comparison-picker-row > span { display: flex; flex-direction: column; gap: var(--space-1); }
