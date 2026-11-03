@@ -120,7 +120,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 
 ## HTTP 계약과 기본 실행 상태
 
-현재 계약 **46개 동작 모두 implemented**다(-187 comparePatches가 마지막). implemented 표시는 app factory의 method/path/operationId와 대조한다. /api/openapi.json 자체는 이 45개 동작 집계에서 제외한 메타데이터 경로다. 생성 bridge도 implemented 46개이며 내부 JobContext 파일/저장 포트는 HTTP 수에 더하지 않는다.
+현재 계약 **46개 동작 모두 implemented**다(-187 comparePatches가 마지막). implemented 표시는 app factory의 method/path/operationId와 대조한다. /api/openapi.json 자체는 이 46개 동작 집계에서 제외한 메타데이터 경로다. 생성 bridge도 implemented 46개이며 내부 JobContext 파일/저장 포트는 HTTP 수에 더하지 않는다.
 
 [ENDPOINTS](api/ENDPOINTS.md)는 [API_CONTRACT.json](api/API_CONTRACT.json)에서 생성하며 [API 안내](api/README.md)와 [백엔드 실행 안내](BACKEND_SETUP.md)를 함께 따른다. 앱 진입점·미리보기는 -84 run_job을 주입한다(MR !177/dev 1b0c084 병합 완료). 주입하지 않은 create_app 기본 executor=None이면 작업은 queued/awaiting_executor, 실제 AI provider가 없으면 AI 요청은 기존 503이다. health 성공은 DB/설정/중단 복구 준비이며 BE 2 분석·AI 접속 성공을 보증하지 않는다.
 

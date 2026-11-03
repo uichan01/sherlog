@@ -284,14 +284,16 @@ class BaselineService:
         with self.settings.guard:
             settings, _ = self.settings.get()
             with self.database.reader() as unit, self.budget(unit):
-                groups, profiles = [], set()
+                groups, profiles, remaining = [], set(), MAX_EVENTS  # one budget across all groups
                 for group in body.groups:
                     job = job_row(unit, group.job_id)
                     if job['status'] != 'completed' or json.loads(job['config_json']).get('mode') != 'full':
                         reject('BASELINE_SAMPLE_INVALID', 'groups', 'completed_full_required')
                     find_module(settings, job['module_id'])  # the PM must still be registered
                     profiles.add(job['profile_version'])
-                    runs = self._job_runs(unit, group.job_id).get((group.recipe, group.process_type), [])
+                    found, used = self._job_runs(unit, group.job_id, remaining)
+                    remaining -= used
+                    runs = found.get((group.recipe, group.process_type), [])
                     if not runs:
                         reject('BASELINE_SAMPLE_INVALID', 'groups', 'no_completed_process')
                     groups.append(runs)
@@ -301,11 +303,11 @@ class BaselineService:
         return self.bounded(ModuleComparison(groups=[g.model_dump() for g in body.groups], reference=body.reference,
                                              cells=cells, top_items=top))
 
-    def _job_runs(self, unit, job_id):
-        """Every paired SUCCESS process of a job, by confirmed (recipe, process_type): observe results.
+    def _job_runs(self, unit, job_id, remaining):
+        """Every paired SUCCESS process of a job, by confirmed (recipe, process_type): (observe results, events read).
 
         Batched per job (executions, then one event query) so a day with hundreds of processes stays a few queries.
-        The 10,000-event budget applies per job.
+        Like the former per-group loader it reads every process's references before filtering by recipe.
         """
         rows = unit.fetchall('''SELECT * FROM execution WHERE job_id=? AND execution_type IN ('process','step')
             ORDER BY ordinal,execution_id''', (job_id,))
@@ -317,7 +319,7 @@ class BaselineService:
                                     value.get('boundary_end_event_id')) if x)
             metadata = value.get('metadata_refs', [])
             refs.update(metadata if isinstance(metadata, list) else [e for v in metadata.values() for e in v.get('event_ids', [])])
-        if len(refs) > MAX_EVENTS:
+        if len(refs) > remaining:
             budget_exceeded()
         events = unit.fetchall('''SELECT e.*,f.source_root,f.source_file,f.log_type,j.profile_version
             FROM parsed_event e JOIN log_file f ON f.job_id=e.job_id AND f.file_id=e.file_id
@@ -345,7 +347,7 @@ class BaselineService:
                           for m in members]
             runs.setdefault((next(iter(recipes)), start.process_type), []).append(
                 observe(Hierarchy(executions, {}, []), by_id)[r['execution_id']])
-        return runs
+        return runs, len(events)
 
     def compare_patches(self, body):
         """-187: two completed analyses of one module, before and after a patch.
@@ -371,7 +373,7 @@ class BaselineService:
                 if jobs[0]['profile_version'] != jobs[1]['profile_version']:
                     warnings.append('profile_changed')
                 counts = [self._patch_counts(unit, job['job_id']) for job in jobs]
-                runs = [self._job_runs(unit, job['job_id']) for job in jobs]
+                runs = [self._job_runs(unit, job['job_id'], MAX_EVENTS)[0] for job in jobs]  # a whole day each: 10,000 per job
         incidents = patch_rows(counts[0][0], counts[1][0])
         alarms = patch_rows(counts[0][1], counts[1][1])
         steps = []

@@ -349,7 +349,7 @@ def test_compare_returns_value_sigma_and_reasons_per_execution_and_item(prepared
     error(c.post(URL + '/missing/compare', json=dict(executions=refs)), 404, 'RESOURCE_NOT_FOUND')
 
 
-def test_compare_modules_groups_completed_processes_and_rejects_bad_groups(prepared):
+def test_compare_modules_groups_completed_processes_and_rejects_bad_groups(prepared, monkeypatch):
     """-83: (job, recipe, process_type) groups of paired SUCCESS processes; scope, duplicates and empty groups refused."""
     c, runtime, day = prepared
     seed(runtime, day, job='j2')
@@ -376,6 +376,13 @@ def test_compare_modules_groups_completed_processes_and_rejects_bad_groups(prepa
     error(c.post(url, json=dict(groups=[group('j1', 'R9'), group('j2', 'R9')], reference='first')), 409, 'BASELINE_SAMPLE_INVALID')
     error(c.post(url, json=dict(groups=[group('j1'), group('j3')], reference='first')), 409, 'BASELINE_SAMPLE_INVALID')
     error(c.post(url, json=dict(groups=[group('j1'), group('nope')], reference='first')), 404, 'RESOURCE_NOT_FOUND')
+
+    # One event budget across all groups (j1 reads 6 lines, j2 4): each fits 8 alone, together they do not
+    import api.baseline_service as service
+    monkeypatch.setattr(service, 'MAX_EVENTS', 8)
+    error(c.post(url, json=dict(groups=[group('j1'), group('j2')], reference='first')), 503, 'QUERY_BUDGET_EXCEEDED')
+    monkeypatch.setattr(service, 'MAX_EVENTS', 10)
+    assert c.post(url, json=dict(groups=[group('j1'), group('j2')], reference='first')).status_code == 200
 
 
 def test_patch_rows_classify_and_sort_changes():
