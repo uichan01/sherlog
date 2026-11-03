@@ -311,7 +311,7 @@ def _sample_pm_names(template: str, date: str, profile: ParsingProfile) -> Tuple
             rows = rows[:-1]
         for line_no, raw in enumerate(rows[:DISCOVER_LINES], 1):
             lines += 1
-            text = raw.rstrip(b"\r").decode("utf-8", "replace").lstrip("﻿")
+            text = raw.rstrip(b"\r").decode("utf-8", "replace").lstrip("\ufeff")
             match = next((m for m in (regex.match(text) for regex in headers) if m and m["module"]), None)
             if match is None:
                 continue

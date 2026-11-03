@@ -90,13 +90,16 @@ class TimelineOverviewService:
                         first = stamp if first is None else first
                         last = stamp
             else:
+                scope_start, scope_end = repository.timed_bounds or (None, None)
+                timed_params = {'scope_start': scope_start, 'scope_end': scope_end}
+                timed_where = repository.predicates(True, False) + ' AND e.ts>=:scope_start AND e.ts<:scope_end'
                 bounds = repository.query(f'''SELECT min({TIME_KEY}) AS first,max({TIME_KEY}) AS last,
-                    sum(e.ts IS NULL) AS untimed,
-                    sum(e.ts IS NOT NULL AND NOT coalesce(strftime('%Y-%m-%dT%H:%M:%S',substr(e.ts,1,19),'+0 seconds')=substr(e.ts,1,19),0)) AS bad
-                    {repository.source} WHERE {repository.predicates(True,False)}''')[0]
+                    sum(NOT coalesce(strftime('%Y-%m-%dT%H:%M:%S',substr(e.ts,1,19),'+0 seconds')=substr(e.ts,1,19),0)) AS bad
+                    {repository.source} WHERE {timed_where}''', **timed_params)[0]
                 if bounds['bad']:
                     invalid_evidence()
-                first, last, untimed = bounds['first'], bounds['last'], bounds['untimed'] or 0
+                first, last = bounds['first'], bounds['last']
+                untimed = repository.untimed_count()
             boundaries = edges(first, last, filters)
             bins = [dict(start=a, end=b, events=0, errors=0, alarms=0) for a,b in zip(boundaries,boundaries[1:])]
             if bins:
@@ -113,8 +116,8 @@ class TimelineOverviewService:
                     grouped = repository.query(f'''SELECT {bin_case(boundaries)} AS bin,count(*) AS events,
                         sum(CASE WHEN {ERROR} THEN 1 ELSE 0 END) AS errors,
                         sum(CASE WHEN {ALARMS} THEN 1 ELSE 0 END) AS alarms
-                        {repository.source} WHERE {repository.predicates(True,False)} AND e.ts IS NOT NULL GROUP BY bin''',
-                        **{'edge_'+str(i): value for i,value in enumerate(boundaries)})
+                        {repository.source} WHERE {timed_where} GROUP BY bin''',
+                        **timed_params, **{'edge_'+str(i): value for i,value in enumerate(boundaries)})
                     for values in grouped:
                         bins[values['bin']].update({name: values[name] for name in ('events','errors','alarms')})
             config = json.loads(row['config_json'])

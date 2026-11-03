@@ -90,7 +90,7 @@ async def serve(config: LocalConfig):
         await server.serve(sockets=[listener])
 
 
-def main():
+def main(*, worker_job_name=None):
     # Pipes must use the same UTF-8 encoding on Windows and Linux, including
     # Korean startup diagnostics raised before the HTTP server is ready.
     sys.stdout.reconfigure(encoding='utf-8')
@@ -112,7 +112,7 @@ def main():
         print('SHERLOG bootstrap rejected.', file=sys.stderr)
         return 2
     try:
-        worker_job = own_worker_tree()
+        worker_job = own_worker_tree(worker_job_name)
         asyncio.run(serve(config))
     except Exception:
         print('SHERLOG startup failed.', file=sys.stderr)

@@ -163,7 +163,7 @@ def _read(files: Iterable[Tuple[str, Path]], encodings: List[str]) -> List[Tuple
         for line_no, raw in enumerate(path.read_bytes().split(b"\n"), 1):
             text = decode_line(raw.rstrip(b"\r"), encodings)[0]
             if line_no == 1:
-                text = text.lstrip("﻿")  # UTF-8 BOM
+                text = text.lstrip("\ufeff")  # UTF-8 BOM
             if text.strip():
                 rows.append((source_file, line_no, text))
     return rows

@@ -28,8 +28,13 @@ def test_day_lines_are_all_read_and_bench_counts_them(tmp_path):
     report = check_profile([FileJob(root_dir(template) / f.source_file, f, pm=pm["pm"]) for f in files], PROFILE)
     assert all(t.verdict == "all" for t in report.log_types if t.log_type != "alarm")
 
-    result = bench(template, "20261006", PROFILE, pm=pm["pm"], workers=[2])
+    result = bench(template, "20261006", PROFILE, pm=pm["pm"], workers=[2], file_mb=[1])
     assert (result["full_parse"][2]["lines"], result["full_parse"][2]["failed"]) == (pm["lines"], 0)
+    # 메모리는 새 프로세스의 작업 집합이다(-239). 늘린 파일은 요청한 크기를 넘지 않는다
+    memory = result["memory_mb"]
+    (grown,) = memory["by_file_size"]
+    assert memory["parent"][2] > 0 and memory["worker_biggest"] > 0 and grown["worker"] > 0 and grown["parent"] > 0
+    assert 0 < grown["size_mb"] <= 1 and grown["lines"] > result["biggest_file"]["lines"]
     assert result["process_files"] > 0 and result["process_events"] > 0
 
     # 공정 정답의 근거는 그 공정의 Run PROCESS 줄을 가리킨다

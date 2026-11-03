@@ -307,3 +307,72 @@ def test_new_version_does_not_change_settings_or_job_snapshot(prepared):
     assert runtime.settings.get()[0].modules[0].default_baselines == [old['baseline_id']]
     with runtime.database.reader() as u:
         assert json.loads(u.scalar('SELECT config_json FROM analysis_job'))['baselines'][0]['baseline_id'] == old['baseline_id']
+
+
+def test_compare_returns_value_sigma_and_reasons_per_execution_and_item(prepared):
+    """-82: cells in reference order x item order; σ=0, missing items and scope errors are never 0 deviations."""
+    c, runtime, _ = prepared
+    def save(u):
+        run(u, 'p2', ordinal=2, start='2026-10-06T18:00:01', end='2026-10-06T18:00:01.300')   # 300 ms
+        step = event(u, kind='step_run', process_type='PROC', ts='2026-10-06T18:00:01.010', attrs={'step_name': 'Etch'})
+        edge = event(u, owner='p2', kind='info', ts='2026-10-06T18:00:01.060')
+        u.execute('''INSERT INTO execution(job_id,execution_id,parent_execution_id,execution_type,ordinal,step_no,start_event_id,pairing_status,metrics_json)
+            VALUES ('j1','s2','p2','step',1,1,?,'boundary_only',?)''', (step, encode_json({'boundary_event_id': edge})))
+        u.execute("UPDATE parsed_event SET execution_id='s2' WHERE event_id=?", (step,))
+        run(u, 'p3', ordinal=3, start='2026-10-06T18:00:02', end='2026-10-06T18:00:02.400')   # 400 ms
+        run(u, 'p4', ordinal=4, start='2026-10-06T18:00:03', end='2026-10-06T18:00:03.050',
+            attrs={'recipe': 'R2', 'lot': 'L1', 'wafer': 'w1', 'slot': '01'})
+        u.execute("UPDATE parsed_event SET pm='Module1'")
+    runtime.database.write(save)
+    items = [dict(key='process', occurrence=1, kind='duration', unit='ms', range=dict(mode='mean_3sigma')),
+             dict(key='step:1:Etch', occurrence=1, kind='duration', unit='ms', range=dict(mode='min_max'))]
+    two = [dict(job_id='j1', execution_id=k, included=True, reason=None) for k in ('p1', 'p2')]
+    base = valid(c.post(URL, json=request(samples=two, items=items)), 'Baseline', 201)  # 100, 300 -> μ 200, σ 100; Etch only in p2
+    url = URL + '/' + base['baseline_id'] + '/compare'
+
+    refs = [dict(job_id='j1', execution_id=k) for k in ('p3', 'p1')]
+    got = valid(c.post(url, json=dict(executions=refs)), 'BaselineComparison')
+    assert got['baseline_id'] == base['baseline_id'] and 'low_sample_count:process#1' in got['warnings']
+    assert [(x['execution']['execution_id'], x['key'], x['value'], x['sigma'], x['reason']) for x in got['cells']] == [
+        ('p3', 'process', 400.0, 2.0, None), ('p3', 'step:1:Etch', None, None, 'missing_item'),
+        ('p1', 'process', 100.0, -1.0, None), ('p1', 'step:1:Etch', None, None, 'missing_item')]
+
+    single = valid(c.post(URL, json=request(items=items[:1])), 'Baseline', 201)  # p1 only: σ=0
+    got = valid(c.post(URL + '/' + single['baseline_id'] + '/compare', json=dict(executions=refs[:1])), 'BaselineComparison')
+    assert [(x['key'], x['value'], x['sigma'], x['reason']) for x in got['cells']] == [('process', 400.0, None, 'zero_stddev')]
+
+    error(c.post(url, json=dict(executions=[refs[0], refs[0]])), 422, 'VALIDATION_ERROR')
+    error(c.post(url, json=dict(executions=[])), 422, 'VALIDATION_ERROR')
+    error(c.post(url, json=dict(executions=[dict(job_id='j1', execution_id=f'x{i}') for i in range(201)])), 422, 'VALIDATION_ERROR')
+    error(c.post(url, json=dict(executions=[dict(job_id='j1', execution_id='p4')])), 409, 'BASELINE_SCOPE_MISMATCH')
+    error(c.post(url, json=dict(executions=[dict(job_id='j1', execution_id='nope')])), 409, 'BASELINE_SAMPLE_INVALID')
+    error(c.post(URL + '/missing/compare', json=dict(executions=refs)), 404, 'RESOURCE_NOT_FOUND')
+
+
+def test_compare_modules_groups_completed_processes_and_rejects_bad_groups(prepared):
+    """-83: (job, recipe, process_type) groups of paired SUCCESS processes; scope, duplicates and empty groups refused."""
+    c, runtime, day = prepared
+    seed(runtime, day, job='j2')
+    seed(runtime, day, job='j3', status='failed')
+    def save(u):
+        run(u, 'p2', ordinal=2, start='2026-10-06T18:00:01', end='2026-10-06T18:00:01.300')            # j1: 100, 300
+        run(u, 'p3', ordinal=3, start='2026-10-06T18:00:02', end='2026-10-06T18:00:02.900', end_status='ABORTED')  # not counted
+        run(u, 'q1', job='j2', start='2026-10-06T19:00:00', end='2026-10-06T19:00:00.220')            # j2: 220
+        run(u, 'q2', job='j2', ordinal=2, start='2026-10-06T19:00:01', end='2026-10-06T19:00:01.050',
+            attrs={'recipe': 'R2', 'lot': 'L1', 'wafer': 'w1', 'slot': '01'})                           # other recipe
+        u.execute("UPDATE parsed_event SET pm='Module1'")
+    runtime.database.write(save)
+    url = '/api/comparisons/modules'
+    group = lambda job, recipe='R1': dict(job_id=job, recipe=recipe, process_type='PROC')
+    got = valid(c.post(url, json=dict(groups=[group('j1'), group('j2')], reference='first')), 'ModuleComparison')
+    assert [(x['group_index'], x['key'], x['sample_count'], x['mean_ms'], x['delta_ms'], x['delta_percent'], x['band'])
+            for x in got['cells']] == [(0, 'process', 2, 200.0, 0.0, 0.0, 'none'), (1, 'process', 1, 220.0, 20.0, 10.0, 'red')]
+    assert got['top_items'] == [{'key': 'process', 'occurrence': 1}] and got['groups'][1]['job_id'] == 'j2'
+
+    error(c.post(url, json=dict(groups=[group('j1')], reference='first')), 422, 'VALIDATION_ERROR')
+    error(c.post(url, json=dict(groups=[group('j1')] * 2, reference='first')), 422, 'VALIDATION_ERROR')
+    error(c.post(url, json=dict(groups=[group(f'j{i}') for i in range(7)], reference='first')), 422, 'VALIDATION_ERROR')
+    error(c.post(url, json=dict(groups=[group('j1'), group('j2', 'R2')], reference='first')), 409, 'BASELINE_SCOPE_MISMATCH')
+    error(c.post(url, json=dict(groups=[group('j1', 'R9'), group('j2', 'R9')], reference='first')), 409, 'BASELINE_SAMPLE_INVALID')
+    error(c.post(url, json=dict(groups=[group('j1'), group('j3')], reference='first')), 409, 'BASELINE_SAMPLE_INVALID')
+    error(c.post(url, json=dict(groups=[group('j1'), group('nope')], reference='first')), 404, 'RESOURCE_NOT_FOUND')

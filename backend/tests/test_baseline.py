@@ -159,3 +159,69 @@ def test_dummy_logs_build_a_per_recipe_baseline_and_compare_deterministically():
     assert all(i["lower"] >= 0 and i["min"] <= i["mean"] <= i["max"] and len(i["sample_refs"]) == 20 for i in got.items)
     rows = compare(observed[same[0].execution_id], got.items, deviation_percent=5)
     assert all(r["reason"] is None and r["sigma"] is not None for r in rows)
+
+
+def test_parameter_items_pool_function_runs_in_the_process_window():
+    """-186: 공정 Run~End 안·같은 PM의 값만, Function 실행마다 평균 하나. 기준은 모든 실행을 모으고 비교는 실행마다."""
+    from analysis.baseline import Reading, parameter_observations, readings
+
+    def r(ts, fn, value, pm="PM1", key="param:submodule2:temp"):
+        return Reading(ts, pm, fn, key, "unknown", Decimal(str(value)), f"e{ts}")
+
+    found = sorted([r(10, "f1", 33), r(11, "f1", 35), r(20, "f2", 34), r(25, "f3", 30, pm="PM2"), r(99, "f4", 50)])
+    obs = parameter_observations(found, "PM1", 0, 30)  # f3 다른 PM, f4 창 밖
+    assert [(o.occurrence, o.value, o.event_ids) for o in obs] == [(1, Decimal(34), ("e10", "e11")), (2, Decimal(34), ("e20",))]
+
+    samples = [("j", "p1", obs), ("j", "p2", parameter_observations([r(5, "g1", 32), r(6, "g2", 36)], "PM1", 0, 30))]
+    req = ItemRequest("param:submodule2:temp", 1, "parameter", "unknown", {"mode": "min_max"})
+    (item,) = build_items(samples, [req]).items
+    assert (item["sample_count"], item["min"], item["max"], item["mean"]) == (2, 32.0, 36.0, 34.0)  # 표본 2개, 값 4개
+
+    now = parameter_observations([r(1, "h1", 34), r(2, "h2", 38)], "PM1", 0, 30)
+    rows = compare(now, [item], deviation_percent=5)
+    assert [(x["occurrence"], x["value"], x["candidate"]) for x in rows] == [(1, 34.0, False), (2, 38.0, True)]
+    assert compare([], [item], deviation_percent=5)[0]["reason"] == "missing_item"
+
+    # Subfunction 줄은 부모 Function, 숫자 아닌 값·시각 없는 줄·Function 밖 줄은 버림, 단위 없으면 unknown
+    from analysis.pipeline import Event
+    def ev_(n, ts, params, owner="submodule2"):
+        return Event(f"x:{n}", "submodule", "PM1", ts, "Submodule5", None, None, "param", None, None, "", {"owner": owner}, params)
+    got = readings([ev_(1, "2026-10-06T10:00:00.000", (("temp", 33.5, None),)),
+                    ev_(2, "2026-10-06T10:00:01.000", (("temp", "n/a", None),)),
+                    ev_(3, None, (("temp", 1.0, None),)),
+                    ev_(4, "2026-10-06T10:00:02.000", (("temp", 2.0, "C"),))],
+                   {"x:1": "sub:1", "x:2": "sub:1", "x:3": "sub:1", "x:4": "proc:1"},
+                   {"sub:1": ("subfunction", "fn:1"), "fn:1": ("function", None), "proc:1": ("process", None)})
+    assert [(g.function_id, g.key, g.unit, g.value) for g in got] == [("fn:1", "param:submodule2:temp", "unknown", Decimal("33.5"))]
+
+
+def test_module_comparison_reference_bands_missing_and_top_items():
+    """-83: 그룹 평균을 (key, occurrence)로 맞춤. 중앙값(홀수·짝수)·첫 그룹 기준, 5/10% 경계, 결측·기준 0, top4 동률."""
+    from analysis.baseline import module_comparison
+
+    def runs(**values):  # 공정 하나: key=ms
+        return [Observation(k.replace("_", ":"), 1, "duration", "ms", None if v is None else Decimal(str(v)), None, ())
+                for k, v in values.items()]
+    g = [[runs(process=100, step_1_A=10)], [runs(process=105, step_1_A=11)], [runs(process=110), runs(process=110)]]
+    cells, top = module_comparison(g, "median")
+    by = {(c["group_index"], c["key"]): c for c in cells}
+    assert (by[0, "process"]["reference_ms"], by[2, "process"]["sample_count"]) == (105.0, 2)  # 홀수 중앙값
+    assert [by[i, "process"]["band"] for i in range(3)] == ["none", "none", "none"]  # ±4.76%
+    assert by[2, "step:1:A"] == {"group_index": 2, "key": "step:1:A", "occurrence": 1, "sample_count": 0, "mean_ms": None,
+                                 "reference_ms": 10.5, "delta_ms": None, "delta_percent": None, "band": "unavailable",
+                                 "reason": "missing_item"}  # 없는 Step을 0으로 채우지 않음, 중앙값은 있는 그룹 둘의 평균(짝수)
+    assert by[1, "step:1:A"]["band"] == "none" and abs(by[1, "step:1:A"]["delta_percent"] - 4.7619) < 1e-3
+
+    cells, top = module_comparison([[runs(process=100)], [runs(process=105)], [runs(process=110)], [runs(process=89.9)]], "first")
+    assert [c["band"] for c in cells] == ["none", "orange", "red", "red"]  # 0, 5(경계 포함), 10, -10.1
+    assert top == [{"key": "process", "occurrence": 1}]
+
+    cells, _ = module_comparison([[runs(process=0)], [runs(process=5)]], "first")
+    assert [(c["delta_ms"], c["delta_percent"], c["reason"]) for c in cells] == [(0.0, None, "zero_reference"), (5.0, None, "zero_reference")]
+    cells, _ = module_comparison([[runs(step_1_A=1)], [runs(process=5)]], "first")
+    assert {c["reason"] for c in cells if c["key"] == "process"} == {"reference_unavailable", "missing_item"}
+
+    many = {f"step_{n}_S": 100 for n in range(1, 7)}
+    other = {f"step_{n}_S": v for n, v in zip(range(1, 7), (120, 120, 90, 130, 101, 120))}
+    _, top = module_comparison([[runs(**many)], [runs(**other)]], "first")
+    assert [t["key"] for t in top] == ["step:4:S", "step:1:S", "step:2:S", "step:6:S"]  # 30, 20, 20, 20 — 동률은 key 순

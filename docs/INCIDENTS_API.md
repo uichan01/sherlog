@@ -35,7 +35,7 @@ SQLite/Python 조회 기한 2초, 직렬화 응답 1 MiB, 상세 근거 최대 1
 
 ## 후보 생성 규칙과 metrics
 
--77 `backend/analysis/incidents.py`의 `build_incidents(segments, hierarchy, rules_version, alarm_observed)`가 -72 계층과 원문 이벤트로 incident·incident_evidence 행을 만든다. 저장·통합 실행은 -84다. 최종 4분류는 저장하지 않으며(AI 전 classification=null) 수행 시간 편차 후보(duration)는 -182가 -80 `compare()` 결과로 추가한다(parameter는 -186). 기준은 [D05](requirements/DOMAIN_DECISIONS.md#7-d05-사건-묶음과-p2-근거-계약)와 [P2 연동 기준](requirements/P2_INTEGRATION_DECISIONS.md) 2장이다.
+-77 `backend/analysis/incidents.py`의 `build_incidents(segments, hierarchy, rules_version, alarm_observed)`가 -72 계층과 원문 이벤트로 incident·incident_evidence 행을 만든다. 저장·통합 실행은 -84다. 최종 4분류는 저장하지 않으며(AI 전 classification=null) 정상 기준 후보는 -80 `compare()` 결과로 추가한다. 수행 시간(duration)은 -182, 파라미터(parameter)는 -186이다. 기준은 [D05](requirements/DOMAIN_DECISIONS.md#7-d05-사건-묶음과-p2-근거-계약)와 [P2 연동 기준](requirements/P2_INTEGRATION_DECISIONS.md) 2장이다.
 
 | rule_id | candidate_type | trigger | 한 사건으로 묶는 것·근거 |
 | --- | --- | --- | --- |
@@ -47,6 +47,7 @@ SQLite/Python 조회 기한 2초, 직렬화 응답 1 MiB, 상세 근거 최대 1
 | `subfunction_end_missing` | structure | Subfunction Start | 부모 Function이 SUCCESS로 닫았는데 End가 없음. 부모가 ABORTED면 중단 사건에 딸림 |
 | `orphan_end`, `duplicate_run` | structure | 해당 줄 | -19 짝 맞춤 결과 그대로 |
 | `duration_deviation` | duration | 공정 Run | -182. 작업에 고른 정상 기준과 확인된 레시피·공정 종류가 같은 공정에서 평균 대비 \|편차\| > `deviation_percent`(strict)인 수행 시간 항목(공정 전체·Step)을 공정당 한 사건으로 묶는다. 근거는 trigger 공정 Run, 항목의 시작·끝(Step 경계) 줄 boundary. 표본 원문은 저장하지 않고 AI 근거가 `execution.baseline_id`로 comparison 근거를 만든다 |
+| `parameter_out_of_range` | parameter | 공정 Run | -186. 고른 기준에 파라미터 항목이 있으면, 대상 공정 Run~End 안·같은 PM의 Function 실행 평균이 기준 허용 범위 밖인 것을 공정당 한 사건으로 묶는다. 근거는 trigger 공정 Run, boundary 공정 End, related 그 값 줄. metrics `observation`은 `PROCESS_WINDOW`(시각으로만 연결, 원인 아님) |
 | `post_missing` | structure | SUCCESS PROC End | 같은 PM에서 POST가 관측되는데 다음 PROC 전까지 POST가 없음(멘토 10-29 설비 알람). POST를 하나도 관측하지 못한 PM은 판단하지 않음 |
 
 혼자 있는 WARN 줄과 range_cut(관측 범위 끝·수집 중·파일 실패)은 후보가 아니다. Step은 원래 End가 없어 구조 후보로 세지 않는다. sequence에 같은 기록이 있으면(-72 duplicate 링크) 그 줄도 related 근거로 남긴다. 사건 ID는 `rule_id:trigger event_id`이고 같은 입력이면 사건·근거·수치가 같다. 근거가 없는 사건은 만들지 않는다.
@@ -62,6 +63,7 @@ SQLite/Python 조회 기한 2초, 직렬화 응답 1 MiB, 상세 근거 최대 1
 | `alarm.active_duration` | alarm | 첫 ACT→첫 CLR ms. CLR이 없으면 null `not_cleared`. occurrence는 같은 PM·ID의 구간 회차 |
 | `execution.silence` | missing_end | 마지막 귀속 기록→같은 흐름의 관측 끝 ms(D02 10분 기준과 같은 값) |
 | `post.count` | post_missing | 0 |
+| `parameter.value` | parameter_out_of_range | 범위 밖 Function 실행마다 하나. 실행 평균(원문 단위), `item_key`·occurrence(공정 안 실행 순서)·`lower`·`upper`·`mean`·`sigma`·`readings`(값 줄 수) |
 | `duration.deviation` | duration_deviation | 후보 항목마다 하나. 평균 대비 편차 %. `item_key`(기준 항목 key)·occurrence·`observed_ms`·`mean_ms`·`sigma`(σ=0이면 null, `sigma_reason`)·`out_of_range`. 사건 metrics에는 `baseline_id`·`baseline_version`·`threshold_percent`·`compared_count`·`not_compared`(비교 못 한 항목과 이유)도 둔다 |
 
 생성기 S5(seed 42)의 공정 중단 사건 예시다. 정답의 직접 오류(Submodule5 FUNCTION9의 `Sensor Read Error`)와 관련 알람 4101/4102가 근거에 있다.
@@ -92,7 +94,36 @@ SQLite/Python 조회 기한 2초, 직렬화 응답 1 MiB, 상세 근거 최대 1
 
 근거(role): trigger 공정 End ABORTED · boundary 공정 Run, FUNCTION9 Run · related 공정 ERROR(`Function aborted (Step 2 …, Submodule5 FUNCTION9)`), `Run ABORTED.`, `ERROR : Sensor Read Error`, FUNCTION9 End ABORTED, 알람 4101/4102의 모듈 로그·SCAMS ACT, 그리고 각 줄의 sequence 중복. 알람 두 건은 Function End 뒤에 기록돼 실행 귀속이 아니라 time_only이며 원인으로 확정하지 않는다.
 
-규모: 하루 규모 합성 로그(`log_generator/generate_day.py` 176MB, PM 1대 206만 줄, 알람 로그 제외. 이 생성기는 -175에서 `generate_site.py --day`로 바뀌었다)에서 후보 43,140개, 계산 8.3초·추가 메모리 최대 217MiB였다(로컬 Python 3.14.0). 42,629개가 공정과 확인된 관계가 없는 Function 중단인데, 멘토 더미 생성기가 Function의 약 13%를 무작위로 ABORTED로 끝내기 때문이다(멘토 더미 성공 세트도 582회 중 77회). 실제 설비의 중단 비율을 모르므로 규칙은 바꾸지 않았다(사용자 결정 2026-10-30). 위 목록의 작업당 5,000개 한도를 넘을 수 있어 -84 저장·목록 예산 검토가 필요하다.
+규모: 하루 규모 합성 로그(`log_generator/generate_day.py` 176MB, PM 1대 206만 줄, 알람 로그 제외. 이 생성기는 -175에서 `generate_site.py --day`로 바뀌었다)에서 후보 43,140개, 계산 8.3초·추가 메모리 최대 217MiB였다(로컬 Python 3.14.0). 42,629개가 공정과 확인된 관계가 없는 Function 중단인데, 멘토 더미 생성기가 Function의 약 13%를 무작위로 ABORTED로 끝내기 때문이다(멘토 더미 성공 세트도 582회 중 77회). 실제 설비의 중단 비율을 모르므로 규칙은 바꾸지 않았다(사용자 결정 2026-10-30). 이 수는 작업당 5,000개 목록 한도를 넘었고, 아래 반복 묶음(-181)으로 686개가 됐다.
+
+## 반복 묶음과 선별 값(-181)
+
+같은 종류가 하루에 수십~수백 번 반복되면 목록이 반복으로 덮이고 작업당 5,000개 한도를 넘는다. 실행기는 범위 밖 제외를 마친 뒤 `group_repeats`로 공정 밖 반복을 한 사건으로 묶는다. 규칙 세부 조정은 5차 멘토링 Q2(실제 Function ABORTED 빈도) 답 뒤에 한다.
+
+| 묶는 것 | 묶음 키 |
+| --- | --- |
+| `function_aborted` | (규칙, PM, Submodule, Function). 공정과 call로 확인된 Function은 이미 공정 사건에 합쳐져 여기 오지 않는다 |
+| 공정·Step 밖 `error` | (규칙, PM, 문장 템플릿). 숫자·경로만 다른 문장은 같다(-77과 같은 템플릿) |
+| 공정·Step 밖 구조 후보(`subfunction_end_missing`, `orphan_end`, `duplicate_run`, `missing_end`) | (규칙, PM, Submodule, Function) |
+
+- 묶지 않는 것: 실행이 공정·Step인 사건(`process_aborted`, `duration_deviation`, `parameter_out_of_range`, `post_missing`, 공정 쪽 error·구조)은 웨이퍼마다 다르므로 그대로 둔다. `alarm`도 그대로 둔다. 중단 사건의 `alarm_links`가 알람 사건 ID를 가리키기 때문이다.
+- 묶인 사건: 가장 이른 발생의 사건 ID·실행·trigger·수치를 쓴다. 다른 발생의 trigger는 related 근거가 된다. 근거는 앞 발생 20개까지만 붙인다. metrics `repeat`에는 `count`·`first_ts`·`last_ts`·`occurrences`(앞 50개의 원래 사건 ID·실행 ID·시각)·`truncated`를 두고, items에 `repeat.count`(count)를 더한다. 나머지 발생의 원문은 실행 조회로 찾는다.
+- 선별 값: 모든 사건의 metrics `selection`은 `tier`(1 = 실행이 공정·Step, 2 = 그 밖)·`repeat_count`·`rank`다. rank는 (tier, 반복 수가 적은 순, 첫 시각, 사건 ID) 순서의 1부터 번호다. 매번 나는 것은 만성 잡음일 수 있어 드문 것을 앞에 둔다(멘토: 의도적·무의미 알람이 많고 레벨로 위험도를 판단할 수 없음). **목록 API 정렬은 바꾸지 않았다**(근거가 가장 이른 시각순). 화면에서 rank로 정렬할지는 FE가 정한다(사용자 결정 2026-11-03).
+
+측정(멘토 더미 생성기 하루치, -175 이전 `generate_day.py` seed 42, 176MB·206만 줄, 로컬 Windows Python 3.14.0):
+
+| 규칙 | 묶기 전 | 묶은 뒤 |
+| --- | ---: | ---: |
+| function_aborted | 42,629 | 450 |
+| subfunction_end_missing | 174 | 78 |
+| orphan_end | 152 | 70 |
+| error | 87 | 12 |
+| duplicate_run | 67 | 45 |
+| process_aborted | 28 | 28 |
+| missing_end | 3 | 3 |
+| **합계** | **43,140** | **686** |
+
+묶기 0.17초, 사건 하나의 근거 최대 112개(상세 상한 1,000)·metrics 최대 11KB다. rank 1~28은 공정 중단이다. 시나리오를 넣지 않은 현재 `generate_site.py --day` 하루치는 216개(구조 후보만)다.
 
 ## 검증
 

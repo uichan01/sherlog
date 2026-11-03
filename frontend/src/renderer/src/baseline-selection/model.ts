@@ -55,13 +55,12 @@ export class BaselineModel {
     if (!this.state.catalog) return '비교 기준 조회 전이에요.'
     return ''
   }
-  selection(skipAll = false): ComparisonSelection | null {
+  selection(): ComparisonSelection | null {
     if (this.blockedReason()) return null
     const choices = this.state.catalog!.recipes.map(row => {
-      const selected = !skipAll && this.options(row).find(item => item.id === this.state.selected[scopeKey(row)])
+      const selected = this.options(row).find(item => item.id === this.state.selected[scopeKey(row)])
       return { recipe: row.recipe, processType: row.processType, baseline: selected ? { id: selected.id, name: selected.name, version: selected.version } : null }
     })
-    if (skipAll) this.patch({ selected: Object.fromEntries(choices.map(row => [scopeKey(row), null])) })
     return structuredClone({ version: 1, reading: this.reading, choices, explicitErrorsOnly: choices.every(row => row.baseline === null), dataSource: 'mock' })
   }
   dispose = () => { this.request++; this.abort?.abort() }

@@ -187,22 +187,39 @@ def test_progress_first_page_is_provisional_and_summary_does_not_aggregate(prepa
 
 
 def test_summary_coverage_day_unknown_files_histogram_and_scope(prepared):
-    client, runtime, _ = prepared
+    client, runtime, day = prepared
+    seed(runtime, day, job='other')
     def save(unit):
         event(unit, kind='alarm_act', ts='2026-10-06T23:59:59.999999')
+        event(unit, job='other', kind='alarm_act', ts='2026-10-06T23:59:59.999999')
+        event(unit, job='other', kind='process_run', ts='2026-10-06T00:00:00', process_type='PROC')
+        event(unit, kind='alarm_act', ts='2026-10-06T23:59:59')
         event(unit, kind='alarm_act', ts='2026-10-07T00:00:00')
         event(unit, kind='alarm_act', ts=None)
+        event(unit, kind='alarm_clr', ts='2026-10-07T00:01:00')
     runtime.database.write(save)
     result = valid(client.get(JOB + '/summary'), 'JobSummary')
     assert result['day']['file_count'] == 1 and result['day']['unknown_files'] == ['20261006/notes.txt']
     assert result['day']['first_ts'].endswith('.5') and result['day']['last_ts'].endswith('.500001')
     assert result['day']['recipes'] == ['R1']
     assert [(b['start'], b['end'], b['count']) for b in result['alarm_histogram']] == [
-        ('2026-10-06T23:59:00', '2026-10-07T00:00:00', 1), ('2026-10-07T00:00:00', '2026-10-07T00:01:00', 1)]
+        ('2026-10-06T23:59:00', '2026-10-07T00:00:00', 2), ('2026-10-07T00:00:00', '2026-10-07T00:01:00', 1)]
     coverage = {c['source_root']: c for c in result['coverage']}
     assert coverage['Module1']['state'] == 'observed' and coverage['Module1']['stats']['ok'] == 20
     assert coverage['alarm']['state'] == 'no_files' and coverage['alarm']['stats'] is None
     assert result['wafer_tiles']['unknown'] == 1  # Missing required POST stays unknown.
+
+
+@pytest.mark.parametrize('kind,stamps', [
+    ('process_run', ['2026-10-06T18:00:00.5'] * 4),
+    ('alarm_act', [f'2026-10-06T23:{minute:02d}:00' for minute in range(4)]),
+])
+def test_summary_preserves_independent_evidence_limits(prepared, monkeypatch, kind, stamps):
+    client, runtime, _ = prepared
+    monkeypatch.setattr('api.execution_service.MAX_EVIDENCE', 3)
+    process_type = 'PROC' if kind == 'process_run' else None
+    runtime.database.write(lambda unit: [event(unit, kind=kind, ts=stamp, process_type=process_type) for stamp in stamps])
+    error(client.get(JOB + '/summary'), 503, 'QUERY_BUDGET_EXCEEDED')
 
 
 def test_d04_tiles_are_exclusive_child_abort_does_not_interrupt_wafer(prepared):

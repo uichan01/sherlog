@@ -137,7 +137,8 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
    - Proxifier 실데이터에서 2,000줄 중 241줄을 이렇게 놓쳤다. 검증기는 이런 줄을 `near_miss`로 보여 준다([공개 로그 데이터셋 조사](PUBLIC_LOG_DATASETS.md) 6장).
 8. 숫자 자릿수를 고정하지 않는다. HealthApp 시각은 `22:16:0:119`처럼 초가 한 자리일 때가 있어, `\d{2}`로 쓴 줄 머리가 582줄을 놓쳤다. `\d{1,2}`나 `\d+`로 쓴다. 줄 머리가 안 맞은 줄은 `header_mismatch`로 보인다.
 9. 서로 다른 문장을 `<*>` 하나로 묶지 않는다. 오류 문장 5종을 `<*> error : <*>` 하나로 쓰면 모든 줄이 통과하지만 오류 종류를 가를 수 없다. 문장마다 규칙을 나누고, 일부러 한 필드로 둘 때는 이름 있는 그룹(`(?P<error>.+)`)으로 잡는다(`broad_slot`).
-10. 시각은 소수 초까지 `ts` 그룹 하나에 담고, `ts_format`에 `%f`를 쓴다. 공개 HealthApp의 `22:15:29:606`에서 `606`을 다른 그룹에 빼고 `%f`를 안 쓴 프로파일은 통과율 1.0이었지만 밀리초가 모두 사라졌다. 같은 초 안의 순서와 1초 미만 수행 시간이 틀린다(`ts_truncated`).
+10. 시각은 소수 초까지 `ts` 그룹 하나에 담고, `ts_format`에 `%f`를 쓴다. 공개 HealthApp의 `22:15:29:606`에서 `606`을 다른 그룹에 빼고 `%f`를 안 쓴 프로파일은 통과율 1.0이었지만 밀리초가 모두 사라졌다. 같은 초 안의 순서와 1초 미만 수행 시간이 틀린다(`ts_truncated`). `%f`를 써도 `ts` 그룹이 소수 초 일부만 잡으면(6자리 중 3자리) `ts_truncated`다(-264).
+11. 로그에 레벨 글자가 있으면 그 글자를 잡은 그룹 이름을 `level_group`에 적고 `level_map`(글자 → 레벨)을 함께 쓴다. `level` 이름으로 잡고 `level_group`을 `level`로 두지 않거나, `level_group`이 정규식에 없는 이름이면 프로파일 검사가 거부한다. 엔진은 레벨 글자를 `level_group`으로만 읽어서 그 값이 어디에도 남지 않기 때문이다(-264).
 
 ## 5. FE(하수연) — 화면에 보여 줄 값
 
@@ -164,8 +165,8 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 | `header_mismatch` | 안 걸린 줄 | 줄 머리가 안 맞는다 | 줄 머리 규칙 |
 | `decode_error` | 안 걸린 줄, 엔진 `partial` | 프로파일의 어느 인코딩으로도 글자를 못 읽었다 | `encodings` |
 | `no_rule_matched` | 안 걸린 줄 | 줄 머리는 맞는데 맞는 메시지 규칙이 없다 | 규칙 추가 |
-| `pm_mismatch`, `ts_format_mismatch`, `ts_truncated`, `level_unmapped`, `process_type_unknown`, `line_incomplete` | 엔진 `partial` | 줄의 PM이 경로와 다름 / 시각 형식 불일치(원래 값은 이벤트의 `attrs.ts_raw`, 보고서의 `ts_examples`) / 시각 뒤의 소수 초·초를 버림 / 레벨 대응 없음 / 공정 표기 대응 없음 / 쓰는 중이던 마지막 줄 | 설계 6.1 |
-| `timeout`, `unknown_log_type`, `작업자가 비정상 종료했다`, `FileTooLarge: …`(64MB 초과, -260), `예외이름: 내용` | 파일(`FileResult.error`. 검증기에서는 `failed_files`, 단 `unknown_log_type`은 읽지 않으므로 `unknown_files`에만) | 30초 초과 / 이름 규칙에 안 맞음 / 작업자 종료 / 읽기 오류 | 파일 하나만 실패. 나머지는 계속. 작업자 종료와 OS 오류(없는 파일 제외)는 2초 뒤 한 번 더 해 본 뒤의 결과다(-256). 그 파일만 다시 읽으려면 그 `FileJob`만 `parse_files`에 넘긴다 |
+| `pm_mismatch`, `ts_format_mismatch`, `ts_truncated`, `level_unmapped`, `process_type_unknown`, `param_name_empty`, `line_incomplete` | 엔진 `partial` | 줄의 PM이 경로와 다름 / 시각 형식 불일치(원래 값은 이벤트의 `attrs.ts_raw`, 보고서의 `ts_examples`) / 시각 뒤에 남은 숫자를 버림 / 레벨 대응 없음 / 공정 표기 대응 없음 / 파라미터 이름이 비어 `params`를 비움(-264) / 쓰는 중이던 마지막 줄 | 설계 6.1 |
+| `timeout`, `unknown_log_type`, `작업자가 비정상 종료했다`, `FileTooLarge: …`(8MB 초과, -260·-239), `예외이름: 내용` | 파일(`FileResult.error`. 검증기에서는 `failed_files`, 단 `unknown_log_type`은 읽지 않으므로 `unknown_files`에만) | 30초 초과 / 이름 규칙에 안 맞음 / 작업자 종료 / 읽기 오류 | 파일 하나만 실패. 나머지는 계속. 작업자 종료와 OS 오류(없는 파일 제외)는 2초 뒤 한 번 더 해 본 뒤의 결과다(-256). 그 파일만 다시 읽으려면 그 `FileJob`만 `parse_files`에 넘긴다 |
 
 ## 7. DATA 형식을 바꿀 때
 

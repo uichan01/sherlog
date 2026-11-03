@@ -100,7 +100,7 @@ class ParsedEvent(BaseModel):
     attrs: Dict[str, Any] = {}
     parse_status: ParseStatus
     # 쉼표로 여러 개: header_mismatch, no_rule_matched(unparsed) / decode_error, pm_mismatch,
-    # ts_format_mismatch(원래 값은 attrs.ts_raw), ts_truncated(시각 뒤 소수 초를 버림), level_unmapped, process_type_unknown(partial, decode_error는 unparsed에도),
+    # ts_format_mismatch(원래 값은 attrs.ts_raw), ts_truncated(시각 뒤 숫자를 버림), level_unmapped, process_type_unknown, param_name_empty(partial, decode_error는 unparsed에도),
     # line_incomplete(증분 읽기에서 줄바꿈 없는 마지막 줄, 어느 쪽에나)
     unparsed_reason: Optional[str] = None
     profile_version: str
@@ -197,5 +197,5 @@ class ParseStats(BaseModel):
 
     @property
     def total(self) -> int:
-        """전체 줄 수. 앞 기록에 붙인 줄도 센다."""
+        """빈 줄을 뺀 전체 줄 수. 앞 기록에 붙인 줄도 센다(-146부터 빈 줄은 이벤트도 통계도 만들지 않는다)."""
         return self.ok + self.partial + self.unparsed + self.continued

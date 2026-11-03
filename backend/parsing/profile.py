@@ -108,6 +108,14 @@ class LogTypeProfile(BaseModel):
             raise ValueError(f"{self.log_type}: 규칙 id가 겹친다")
         if self.level_group and not self.level_map:
             raise ValueError(f"{self.log_type}: level_group을 쓰면 level_map이 있어야 한다")
+        # 엔진은 레벨 글자를 level_group으로만 읽는다. 아니면 잡은 값이 어디에도 남지 않는다(-264)
+        # 엔진은 파일 이름 그룹도 줄의 기본값으로 쓴다
+        regexes = [self.header.regex, *(rule.regex for rule in self.rules), *self.file_patterns, *self.process_file_patterns]
+        groups = {g for rx in regexes for g in re.compile(rx).groupindex}
+        if "level" in groups and self.level_group != "level":
+            raise ValueError(f"{self.log_type}: level 그룹을 잡으면 level_group을 \"level\"로 두고 level_map을 둔다")
+        if self.level_group and self.level_group not in groups:
+            raise ValueError(f"{self.log_type}: level_group {self.level_group!r} 그룹이 줄 머리·메시지 규칙 어디에도 없다")
         return self
 
 

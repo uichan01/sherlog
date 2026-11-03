@@ -29,11 +29,13 @@ from parsing.profile import PARAM_GROUPS, RESERVED_GROUPS, LogTypeProfile
 # 파일 이름에서만 뽑아 FileState에 쓰는 그룹. 이벤트의 attrs에는 넣지 않는다.
 FILE_ONLY_GROUPS = frozenset({"hour", "date"})
 NOT_ATTRS = RESERVED_GROUPS | PARAM_GROUPS | FILE_ONLY_GROUPS
-# ts 그룹 바로 뒤에 남은 소수 초·초. ts_format에 %f가 없는데 이게 있으면 원문의 시각 일부를 버린 것이다
-TS_TAIL = re.compile(r"[.:,]\d")
-# 한 파일에서 한 번에 읽는 상한. 실제 가장 큰 파일(31,042줄, 약 2.5MB 추정)의 20배가 넘는다. 이보다 크면 이어 붙인 파일·덤프 같은
-# 비정상 파일로 보고 읽지 않는다. 통째로 읽으면 이벤트 객체로 GB 단위 메모리를 써서 설비 PC의 다른 프로그램까지 느려진다(-260)
-MAX_FILE_BYTES = 64 * 1024 * 1024
+# ts 그룹 바로 뒤에 남은 숫자(구분자가 있든 없든). 있으면 원문의 시각 일부를 버린 것이다. ts_format에 %f가 있어도
+# ts 그룹이 소수 초 일부만 잡을 수 있어(6자리 중 3자리) 형식과 상관없이 본다(-264)
+TS_TAIL = re.compile(r"[.:,]?\d")
+# 한 파일에서 한 번에 읽는 상한(-260, -239에서 64MB → 8MB). 이보다 크면 이어 붙인 파일·덤프 같은 비정상 파일로 보고 읽지 않는다.
+# 이벤트 메모리가 원문의 약 60배라 7.4MB 파일이면 작업자 481MB·부모 457MB를 쓴다(64MB면 각각 3.6GB 넘고 30초 제한에 걸린다).
+# 멘토가 공유한 실제 가장 큰 파일(sequence 2.2MB·31,042줄)의 약 3.6배다
+MAX_FILE_BYTES = 8 * 1024 * 1024
 
 
 class FileTooLarge(ValueError):
@@ -152,7 +154,7 @@ class _LineParser:
         self.defaults = {k: v for k, v in file_groups.items() if k not in FILE_ONLY_GROUPS}
         self.header_re = re.compile(log_profile.header.regex)
         ts_format = log_profile.header.ts_format
-        self.check_ts_tail = bool(ts_format) and "%f" not in ts_format and "ts" in self.header_re.groupindex
+        self.check_ts_tail = bool(ts_format) and "ts" in self.header_re.groupindex
         self.rules = [(rule, re.compile(rule.regex)) for rule in log_profile.rules]
         self.aliases = pm_aliases or {}
         self.source_root, self.source_file = source_root, source_file
@@ -178,7 +180,7 @@ class _LineParser:
         log_profile, pm = self.log_profile, self.pm
         text, decoded = decode_line(raw.rstrip(b"\r"), log_profile.encodings)
         if line_no == 1:
-            text = text.lstrip("﻿")  # UTF-8 BOM
+            text = text.lstrip("\ufeff")  # UTF-8 BOM
         if not text.strip():  # 문자열 속 줄바꿈이 남긴 빈 줄(10-29 멘토). 정보가 없어 건너뛰고 행 번호는 그대로 센다
             return None
         head = self.header_re.match(text)
@@ -248,6 +250,7 @@ class _LineParser:
             if process_type is None:
                 reasons.append("process_type_unknown")
 
+        params = _params(groups, rule.param_name, reasons)
         reasons += extra
         return ParsedEvent(
             **base,
@@ -262,7 +265,7 @@ class _LineParser:
             level=level,
             level_source=level_source,
             message=message,
-            params=_params(groups, rule.param_name),
+            params=params,
             attrs={**{k: v for k, v in groups.items() if k not in NOT_ATTRS}, **ts_raw},
             parse_status=ParseStatus.PARTIAL if reasons else ParseStatus.OK,
             unparsed_reason=",".join(reasons) or None,
@@ -315,12 +318,16 @@ def _parse_ts(raw: Optional[str], ts_format: Optional[str], reasons: List[str]) 
         return None
 
 
-def _params(groups: Dict[str, str], default_name: Optional[str]) -> List[Param]:
+def _params(groups: Dict[str, str], default_name: Optional[str], reasons: List[str]) -> List[Param]:
     if "param_value" not in groups:
+        return []
+    name = groups.get("param_name") or default_name
+    if name is None:  # 이름 그룹이 빈 값을 잡았거나 안 잡혔다. 파일 전체를 실패시키지 않고 이 줄만 표시한다(-264)
+        reasons.append("param_name_empty")
         return []
     raw = groups["param_value"]
     try:
         value = float(raw)
     except ValueError:
         value = raw
-    return [Param(name=groups.get("param_name") or default_name, value=value, unit=groups.get("param_unit"))]
+    return [Param(name=name, value=value, unit=groups.get("param_unit"))]
