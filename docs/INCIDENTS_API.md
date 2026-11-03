@@ -35,7 +35,7 @@ SQLite/Python 조회 기한 2초, 직렬화 응답 1 MiB, 상세 근거 최대 1
 
 ## 후보 생성 규칙과 metrics
 
--77 `backend/analysis/incidents.py`의 `build_incidents(segments, hierarchy, rules_version, alarm_observed)`가 -72 계층과 원문 이벤트로 incident·incident_evidence 행을 만든다. 저장·통합 실행은 -84다. 최종 4분류는 저장하지 않으며(AI 전 classification=null) 정상 편차 후보(duration·parameter)는 -80 결과로 추가한다. 기준은 [D05](requirements/DOMAIN_DECISIONS.md#7-d05-사건-묶음과-p2-근거-계약)와 [P2 연동 기준](requirements/P2_INTEGRATION_DECISIONS.md) 2장이다.
+-77 `backend/analysis/incidents.py`의 `build_incidents(segments, hierarchy, rules_version, alarm_observed)`가 -72 계층과 원문 이벤트로 incident·incident_evidence 행을 만든다. 저장·통합 실행은 -84다. 최종 4분류는 저장하지 않으며(AI 전 classification=null) 수행 시간 편차 후보(duration)는 -182가 -80 `compare()` 결과로 추가한다(parameter는 -186). 기준은 [D05](requirements/DOMAIN_DECISIONS.md#7-d05-사건-묶음과-p2-근거-계약)와 [P2 연동 기준](requirements/P2_INTEGRATION_DECISIONS.md) 2장이다.
 
 | rule_id | candidate_type | trigger | 한 사건으로 묶는 것·근거 |
 | --- | --- | --- | --- |
@@ -46,6 +46,7 @@ SQLite/Python 조회 기한 2초, 직렬화 응답 1 MiB, 상세 근거 최대 1
 | `missing_end` | structure | 실행 Run | End 미기록(END_NOT_RECORDED). 10분 이상 공백 여부는 `missing_end_candidate`(확신도)이고 후보 자체는 남김 |
 | `subfunction_end_missing` | structure | Subfunction Start | 부모 Function이 SUCCESS로 닫았는데 End가 없음. 부모가 ABORTED면 중단 사건에 딸림 |
 | `orphan_end`, `duplicate_run` | structure | 해당 줄 | -19 짝 맞춤 결과 그대로 |
+| `duration_deviation` | duration | 공정 Run | -182. 작업에 고른 정상 기준과 확인된 레시피·공정 종류가 같은 공정에서 평균 대비 \|편차\| > `deviation_percent`(strict)인 수행 시간 항목(공정 전체·Step)을 공정당 한 사건으로 묶는다. 근거는 trigger 공정 Run, 항목의 시작·끝(Step 경계) 줄 boundary. 표본 원문은 저장하지 않고 AI 근거가 `execution.baseline_id`로 comparison 근거를 만든다 |
 | `post_missing` | structure | SUCCESS PROC End | 같은 PM에서 POST가 관측되는데 다음 PROC 전까지 POST가 없음(멘토 10-29 설비 알람). POST를 하나도 관측하지 못한 PM은 판단하지 않음 |
 
 혼자 있는 WARN 줄과 range_cut(관측 범위 끝·수집 중·파일 실패)은 후보가 아니다. Step은 원래 End가 없어 구조 후보로 세지 않는다. sequence에 같은 기록이 있으면(-72 duplicate 링크) 그 줄도 related 근거로 남긴다. 사건 ID는 `rule_id:trigger event_id`이고 같은 입력이면 사건·근거·수치가 같다. 근거가 없는 사건은 만들지 않는다.
@@ -61,6 +62,7 @@ SQLite/Python 조회 기한 2초, 직렬화 응답 1 MiB, 상세 근거 최대 1
 | `alarm.active_duration` | alarm | 첫 ACT→첫 CLR ms. CLR이 없으면 null `not_cleared`. occurrence는 같은 PM·ID의 구간 회차 |
 | `execution.silence` | missing_end | 마지막 귀속 기록→같은 흐름의 관측 끝 ms(D02 10분 기준과 같은 값) |
 | `post.count` | post_missing | 0 |
+| `duration.deviation` | duration_deviation | 후보 항목마다 하나. 평균 대비 편차 %. `item_key`(기준 항목 key)·occurrence·`observed_ms`·`mean_ms`·`sigma`(σ=0이면 null, `sigma_reason`)·`out_of_range`. 사건 metrics에는 `baseline_id`·`baseline_version`·`threshold_percent`·`compared_count`·`not_compared`(비교 못 한 항목과 이유)도 둔다 |
 
 생성기 S5(seed 42)의 공정 중단 사건 예시다. 정답의 직접 오류(Submodule5 FUNCTION9의 `Sensor Read Error`)와 관련 알람 4101/4102가 근거에 있다.
 

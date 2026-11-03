@@ -6,7 +6,8 @@
   onward) are not stored as executions/incidents.
 - complete(segment) is False where the selection range or a failed file cuts the stream (pairing:
   open runs become range_cut, not missing_end).
-- Baseline deviation candidates are -182; a job with selected baselines records BASELINE_NOT_COMPARED.
+- Selected baselines (-182): each target process whose confirmed recipe/process_type matches is compared
+  (execution.baseline_id), deviating items become one duration_deviation incident per process.
 - Stored execution/incident IDs escape '%' and '/' (path_id): BE 2 IDs embed DATA event IDs, and the
   detail/feedback/analysis routes take them as one path segment.
 """
@@ -38,16 +39,42 @@ async def run_job(ctx, *, limits=None):
         config, profile, log_files, next_day = files.config, files.profile, dict(files.log_files), files.next_day
     if start is None:
         await ctx.issue('NO_PROCESS_RUNS', '대상 날짜에 시각이 있는 공정 기록이 없습니다.')
-    if any(choice.get('baseline_id') for choice in config['baselines']):
-        await ctx.issue('BASELINE_NOT_COMPARED', '정상 기준 비교는 아직 연결되지 않아 수행하지 않았습니다.')
+    baselines, skipped = await asyncio.to_thread(load_baselines, ctx, config)
+    for choice in skipped:
+        await ctx.issue('BASELINE_RULES_MISMATCH', f"정상 기준({choice['recipe']}·{choice['process_type']})의 규칙 버전이 "
+                        '작업과 달라 비교하지 않았습니다.')
     await ctx.advance('analyzing', 'analysis', 50)
     process_bound = (next_day.strftime('%Y%m%d'), 23)
     window_bound = process_bound if end is None else (end[:10].replace('-', ''), int(end[11:13]))
     result = await asyncio.to_thread(analyze_job, ctx, config, profile, log_files, end,
-                                     process_bound, window_bound, alarm_observed)
+                                     process_bound, window_bound, alarm_observed, baselines)
+    compared = set(result[-1].values())
+    for (recipe, process_type), baseline in baselines.items():
+        if baseline['baseline_id'] not in compared:
+            await ctx.issue('BASELINE_NO_MATCHING_RUNS', f'정상 기준({recipe}·{process_type})과 레시피·공정 종류가 '
+                            '같은 대상 공정이 없어 비교하지 않았습니다.')
     await ctx.advance('analyzing', 'saving', 80)
     await save(ctx, *result, chunk=limits.max_rows)
     await ctx.complete(required_ok=True)
+
+
+def load_baselines(ctx, config):
+    """Selected baselines -> ({(recipe, process_type): baseline}, choices skipped for another rules_version).
+
+    Admission already checked module/profile/recipe/process_type; AI evidence rejects a rules_version mismatch.
+    """
+    chosen = [c for c in config['baselines'] if c.get('baseline_id')]
+    out, skipped = {}, []
+    with ctx.service.database.reader() as unit:
+        for choice in chosen:
+            row = unit.fetchone('SELECT version, metrics_json FROM normal_baseline WHERE baseline_id=?', (choice['baseline_id'],))
+            metrics = json.loads(row['metrics_json'])
+            if metrics.get('rules_version') != config['policy']['rules_version']:
+                skipped.append(choice)
+                continue
+            out[(choice['recipe'], choice['process_type'])] = {'baseline_id': choice['baseline_id'],
+                                                                'version': row['version'], 'items': metrics['items']}
+    return out, skipped
 
 
 def alarm_records_observed(ctx):
@@ -95,7 +122,7 @@ def _start(f):
     return datetime.strptime(f.date, '%Y%m%d') + timedelta(hours=f.hour or 0)
 
 
-def analyze_job(ctx, config, profile, log_files, end, process_bound, window_bound, alarm_observed):
+def analyze_job(ctx, config, profile, log_files, end, process_bound, window_bound, alarm_observed, baselines):
     with ctx.service.database.reader() as unit:
         states = {r['file_id']: json.loads(r['parse_stats_json']).get('state') for r in
                   unit.fetchall('SELECT file_id, parse_stats_json FROM log_file WHERE job_id=?', (ctx.job_id,))}
@@ -120,7 +147,8 @@ def analyze_job(ctx, config, profile, log_files, end, process_bound, window_boun
 
     policy = config['policy']
     result = analyze(read_segments(parsed, batches, complete=complete), rules_version=policy['rules_version'],
-                     alarm_observed=alarm_observed, missing_end_minutes=policy['missing_end_minutes'])
+                     alarm_observed=alarm_observed, missing_end_minutes=policy['missing_end_minutes'],
+                     baselines=baselines, deviation_percent=policy['deviation_percent'])
     dropped = set()
     for x in result.hierarchy.executions:  # parents precede children (same segment, earlier line)
         if x.parent_execution_id in dropped or (x.start_event_id or x.end_event_id) in late:
@@ -129,7 +157,8 @@ def analyze_job(ctx, config, profile, log_files, end, process_bound, window_boun
     attribution = [(x, e) for e, x in result.hierarchy.attribution.items() if x not in dropped]
     incidents = [i for i in result.incidents if i.execution_id not in dropped
                  and not any(role == 'trigger' and e in late for e, role in i.evidence)]
-    return executions, attribution, result.hierarchy.links, incidents
+    applied = {x: b for x, b in result.baseline_ids.items() if x not in dropped}
+    return executions, attribution, result.hierarchy.links, incidents, applied
 
 
 def path_id(value):
@@ -156,14 +185,14 @@ def incident_metrics(i):
     return encode_json(metrics)
 
 
-async def save(ctx, executions, attribution, links, incidents, *, chunk):
+async def save(ctx, executions, attribution, links, incidents, baseline_ids, *, chunk):
     """Each chunk is one writer transaction; parents commit before children and events."""
     plan = [
         ('INSERT INTO execution(job_id,execution_id,parent_execution_id,execution_type,ordinal,step_no,wafer_run_id,'
-         'start_event_id,end_event_id,pairing_status,metrics_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+         'start_event_id,end_event_id,pairing_status,baseline_id,metrics_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
          [(path_id(x.execution_id), path_id(x.parent_execution_id), x.execution_type, x.ordinal, x.step_no,
-           path_id(x.wafer_run_id), x.start_event_id, x.end_event_id, x.pairing_status, stored_metrics(x))
-          for x in executions]),
+           path_id(x.wafer_run_id), x.start_event_id, x.end_event_id, x.pairing_status,
+           baseline_ids.get(x.execution_id), stored_metrics(x)) for x in executions]),
         ('UPDATE parsed_event SET execution_id=?2 WHERE job_id=?1 AND event_id=?3',
          [(path_id(x), e) for x, e in attribution]),
         ('INSERT INTO event_link VALUES (?,?,?,?,?,?)', [tuple(link) for link in links]),

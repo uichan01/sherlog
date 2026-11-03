@@ -9,7 +9,7 @@ from parsing.profile import ParsingProfile
 from test_file_pipeline import started, write
 from test_generator_labels import SCENARIOS
 from test_jobs_api import call, rows
-from test_profiles_api import profile, running  # noqa: F401  pytest fixture
+from test_profiles_api import MODULE, profile, running  # noqa: F401  pytest fixture
 
 FILES = {'sequence': r'^sequence_(?P<hour>\d{2})[.]log$', 'submodule': r'^(?P<submodule>proc|sub)_(?P<hour>\d{2})[.]log$',
          'alarm': r'^\d{8}[.]log$'}
@@ -86,18 +86,37 @@ def test_target_day_processes_are_stored_and_the_job_completes(ready, mode):
         assert len(response.json()['items']) == (2 if path.endswith('executions') else 1)
 
 
-def test_selected_baselines_are_reported_as_not_compared(ready):
-    _, _, site, _ = ready
-    day_inputs(site)
-    client, runtime, _, key, ctx = started(ready, allow_alarm_unavailable=True)
-    config = json.loads(rows(runtime)[0]['config_json'])
-    config['baselines'] = [{'recipe': 'R1', 'process_type': 'PROC', 'baseline_id': 'b1'}]
-    runtime.database.write(lambda u: u.execute('UPDATE analysis_job SET config_json=? WHERE job_id=?',
-                                                (json.dumps(config), key)))
-    call(client, run_job, ctx)
-    issues = json.loads(rows(runtime)[0]['error_json'])['issues']
-    assert 'BASELINE_NOT_COMPARED' in {i['code'] for i in issues}
-    assert runtime.jobs.repository.get(key).status == 'completed'
+def generated(running, tmp_path, scenario):
+    """Point the module (and its equipment alarm root) at one generator day with the approved dummy_etch profile."""
+    from api.settings_models import RootConfig
+    from test_generator_labels import PROFILE, generate
+
+    _, runtime, _ = running
+    run = generate(scenario, 1, 42, tmp_path / 'gen', 0.15, 0.05)[0]
+    settings, tag = runtime.settings.get()
+    module = settings.modules[0]
+    module.root.path_template = str(run / 'logs' / '{날짜}')
+    settings.alarm_roots = {module.equipment_id: RootConfig(path_template=str(run / 'alarm' / '{날짜}.log'),
+                                                            source_type='SYNTHETIC', masking_scope='synthetic')}
+    runtime.settings.replace(settings, tag)
+    runtime.database.write(lambda u: runtime.profiles.repository.insert(u, PROFILE.model_copy(update={'status': 'approved'})))
+    return run
+
+
+def submit(client, runtime, **values):
+    """Admit a full job for the generated day through the real route (what __main__ injects runs it) and wait."""
+    from parsing.catalog import list_dates
+    from test_generator_labels import PROFILE
+    from test_jobs_api import create
+
+    settings, _ = runtime.settings.get()
+    runtime.jobs.executor = run_job
+    response = create(client, target_date=list_dates(settings.modules[0].root.path_template)[0],
+                      profile_version=PROFILE.version_id, **values)
+    assert response.status_code == 202, response.text
+    key = response.json()['job_id']
+    call(client, asyncio.wait_for, runtime.jobs.tasks[key], 120)
+    return key
 
 
 def unescape(value):
@@ -115,28 +134,11 @@ def test_synthetic_day_flows_into_the_read_apis(running, tmp_path, scenario):
     The stored rows equal the same files analyzed in memory (nothing lost between DATA and the read APIs),
     and the incidents meet the scenario's ground truth.
     """
-    from api.settings_models import RootConfig
-    from parsing.catalog import list_dates
-    from test_generator_labels import PROFILE, generate
     from test_incidents import analyze_run
-    from test_jobs_api import create
 
     client, runtime, _ = running
-    run = generate(scenario, 1, 42, tmp_path / 'gen', 0.15, 0.05)[0]
-    settings, tag = runtime.settings.get()
-    module = settings.modules[0]
-    module.root.path_template = str(run / 'logs' / '{날짜}')
-    settings.alarm_roots = {module.equipment_id: RootConfig(path_template=str(run / 'alarm' / '{날짜}.log'),
-                                                            source_type='SYNTHETIC', masking_scope='synthetic')}
-    runtime.settings.replace(settings, tag)
-    approved = PROFILE.model_copy(update={'status': 'approved'})
-    runtime.database.write(lambda u: runtime.profiles.repository.insert(u, approved))
-    target = list_dates(module.root.path_template)[0]
-    runtime.jobs.executor = run_job  # what __main__ injects: admission dispatches it
-    response = create(client, target_date=target, profile_version=approved.version_id)
-    assert response.status_code == 202, response.text
-    key = response.json()['job_id']
-    call(client, asyncio.wait_for, runtime.jobs.tasks[key], 120)
+    run = generated(running, tmp_path, scenario)
+    key = submit(client, runtime)
 
     job = runtime.jobs.repository.get(key)
     assert (job.status, job.has_issues) == ('completed', False), rows(runtime)[0]['error_json']
@@ -184,3 +186,76 @@ def test_synthetic_day_flows_into_the_read_apis(running, tmp_path, scenario):
     assert '/' not in process['execution_id'] + incident
     assert runtime.executions.detail(key, process['execution_id']).execution_id == process['execution_id']
     assert runtime.incidents.detail(key, incident)
+
+
+def test_selected_baseline_turns_duration_deviations_into_incidents(running, tmp_path, monkeypatch):
+    """-182: job 1 -> baseline from its clean PROC runs (real API) -> job 2 of the same day compares against it."""
+    from decimal import Decimal
+
+    from api.evidence_repository import applied_baseline, execution_scope
+
+    client, runtime, _ = running
+    generated(running, tmp_path, 'S0')
+    first = submit(client, runtime)
+
+    def processes(key):
+        response = client.get(f'/api/jobs/{key}/executions', params={'execution_type': 'process', 'limit': 500})
+        assert response.status_code == 200, response.text
+        return [runtime.executions.detail(key, x['execution_id']) for x in response.json()['items']]
+
+    flagged = {r['execution_id'] for r in rows(runtime, 'incident')}
+    clean = [x for x in processes(first) if x.process_type == 'PROC' and x.end_status == 'SUCCESS'
+             and x.attributes.recipe.state == 'confirmed' and x.execution_id not in flagged]
+    recipe = max({x.attributes.recipe.value for x in clean}, key=[x.attributes.recipe.value for x in clean].count)
+    samples = [x for x in clean if x.attributes.recipe.value == recipe]
+    response = client.post('/api/normal-baselines', json=dict(
+        profile_version=runtime.jobs.repository.get(first).profile_version, module_id=MODULE, recipe=recipe,
+        process_type='PROC', samples=[dict(job_id=first, execution_id=x.execution_id, included=True, reason=None)
+                                      for x in samples],
+        items=[dict(key='process', occurrence=1, kind='duration', unit='ms', range=dict(mode='mean_3sigma'))]))
+    assert response.status_code == 201, response.text
+    baseline = response.json()
+    mean = Decimal(str(baseline['items'][0]['mean']))
+
+    second = submit(client, runtime, baselines=[dict(recipe=recipe, process_type='PROC', baseline_id=baseline['baseline_id'])])
+    job = runtime.jobs.repository.get(second)
+    assert (job.status, job.has_issues) == ('completed', False), rows(runtime)[-1]['error_json']
+
+    every = processes(second)
+    compared = [x for x in every if x.baseline_id]
+    assert {x.execution_id for x in compared} == {x.execution_id for x in every if x.process_type == 'PROC'
+                                                   and x.attributes.recipe.state == 'confirmed'
+                                                   and x.attributes.recipe.value == recipe}
+    assert {x.baseline_id for x in compared} == {baseline['baseline_id']}
+    expected = {x.execution_id for x in compared
+                if abs(Decimal(str(x.duration.value_ms)) - mean) / mean * 100 > Decimal(5)}
+    assert expected  # 15% generator variation: some runs leave the 5% band
+    response = client.get(f'/api/jobs/{second}/incidents', params={'limit': 500})
+    found = [i for i in response.json()['items'] if i['candidate_type'] == 'duration']
+    assert {i['execution_id'] for i in found} == expected
+
+    detail = runtime.incidents.detail(second, found[0]['incident_id'])
+    (item,) = detail.incident.metrics['items']
+    process = next(x for x in compared if x.execution_id == found[0]['execution_id'])
+    assert (detail.incident.metrics['rule_id'], detail.incident.metrics['baseline_id'], item['item_key']) == (
+        'duration_deviation', baseline['baseline_id'], 'process')
+    assert Decimal(str(item['value'])).quantize(Decimal('0.001')) == (
+        (Decimal(str(process.duration.value_ms)) - mean) / mean * 100).quantize(Decimal('0.001'))
+    roles = {e.record.event.event_id: e.role for e in detail.evidence}
+    assert roles[process.start_event_id] == 'trigger' and roles[process.end_event_id] == 'boundary'
+
+    with runtime.database.reader() as unit:  # what AI evidence (-85) resolves through execution.baseline_id
+        job_row = unit.fetchone('SELECT * FROM analysis_job WHERE job_id=?', (second,))
+        _, scope = execution_scope(unit, second, process.execution_id)
+        applied = applied_baseline(unit, job_row, json.loads(job_row['config_json']), scope)
+    assert applied.baseline_id == baseline['baseline_id']
+
+    # After a rules upgrade an older baseline is not compared (AI evidence would reject it), only reported
+    monkeypatch.setattr('api.settings_service.SUPPORTED_RULES', frozenset({'rules-demo-v1', 'rules-next'}))
+    settings, tag = runtime.settings.get()
+    settings.defaults.rules_version = 'rules-next'
+    runtime.settings.replace(settings, tag)
+    third = submit(client, runtime, baselines=[dict(recipe=recipe, process_type='PROC', baseline_id=baseline['baseline_id'])])
+    issues = json.loads(next(r for r in rows(runtime) if r['job_id'] == third)['error_json'])['issues']
+    assert [i['code'] for i in issues] == ['BASELINE_RULES_MISMATCH']
+    assert not any(x.baseline_id for x in processes(third))

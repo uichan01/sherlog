@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from itertools import chain
 from typing import Callable, Iterable, Iterator, List, NamedTuple, Optional
 
+from analysis.baseline import deviation_incidents
 from analysis.hierarchy import Hierarchy, Segment, build_hierarchy
 from analysis.incidents import Incident, build_incidents
 from analysis.ordering import StreamFile, segments
@@ -80,6 +81,7 @@ def read_segments(files: Iterable[StreamFile], batches: Callable[[str], Iterable
 class Analysis(NamedTuple):
     hierarchy: Hierarchy
     incidents: List[Incident]
+    baseline_ids: dict = {}  # 공정 execution_id → 비교한 baseline_id(-182). 읽기 전용
 
 
 _gc_lock = threading.Lock()
@@ -111,10 +113,17 @@ def gc_paused():
 
 
 def analyze(segs: Iterable[Segment], *, rules_version: str, alarm_observed: bool,
-            missing_end_minutes: float = 10) -> Analysis:
-    """계층 → 사건. 사건이 흐름을 넘는 근거(호출·알람·중복)를 보므로 구간은 모두 받은 뒤 계산한다."""
+            missing_end_minutes: float = 10, baselines: Optional[dict] = None, deviation_percent=5) -> Analysis:
+    """계층 → 사건. 사건이 흐름을 넘는 근거(호출·알람·중복)를 보므로 구간은 모두 받은 뒤 계산한다.
+
+    baselines: (recipe, process_type) → 저장된 정상 기준(baseline.deviation_incidents). 있으면 편차 사건을 더한다.
+    """
     with gc_paused():
         segs = list(segs)
         hierarchy = build_hierarchy(segs, missing_end_minutes=missing_end_minutes)
-        return Analysis(hierarchy, build_incidents(segs, hierarchy, rules_version=rules_version,
-                                                   alarm_observed=alarm_observed))
+        incidents = build_incidents(segs, hierarchy, rules_version=rules_version, alarm_observed=alarm_observed)
+        if not baselines:
+            return Analysis(hierarchy, incidents)
+        found, applied = deviation_incidents(segs, hierarchy, baselines, deviation_percent=deviation_percent,
+                                             rules_version=rules_version)
+        return Analysis(hierarchy, incidents + found, applied)

@@ -24,7 +24,9 @@
 - **complete(구간)**: 선택 범위 끝에서 잘린 구간은 False다(공정 파일은 다음 날 23시, 나머지는 범위 끝 시각의 파일). 실패한 파일 바로 앞에서 끊긴 구간도 False다. 그런 구간에서 열린 Run은 missing_end가 아닌 range_cut이 된다.
 - **alarm_observed**: full에서 범위의 Alarm 날짜 파일을 확보하고, 저장된 Alarm 파일이 전부 alarm 종류·parsed 상태·read_offset=size_bytes·error 없음·partial/unparsed 0일 때만 True다(-192). 파일이 있어도 미완성 마지막 줄이나 해석 불가 줄이 있으면 False다. process_index와 Alarm 미관측 수락은 False이며, 이때 알람 수는 0이 아니라 null이다.
 - **대상 날짜 공정 없음**: 시각이 있는 공정 줄이 없으면 NO_PROCESS_RUNS를 진단에 남긴다. 범위 없이 확정하며 실행은 0개다.
-- **정상 기준**: 편차 사건 연결은 -182 범위다. 기준을 선택한 작업은 BASELINE_NOT_COMPARED를 진단에 남기고 비교 없이 완료한다. 비교 없는 결과를 정상으로 숨기지 않는다.
+- **정상 기준**(-182): 접수 때 고른 기준(`baseline_id`가 있는 선택)을 불러온다. 확인된 recipe(-72 메타데이터 confirmed)와 공정 종류가 같은 대상 공정마다 -80 `compare()`로 비교하고, 그 공정 행의 `execution.baseline_id`에 기준을 남긴다(편차가 없어도 남긴다. AI 근거가 이 칸으로 기준을 찾는다). |편차| > 작업 정책 `deviation_percent`인 항목이 있으면 공정당 사건 하나(`duration_deviation`, [사건 API](INCIDENTS_API.md#후보-생성-규칙과-metrics))를 만든다.
+  - 기준의 rules_version이 작업 정책과 다르면 비교하지 않고 BASELINE_RULES_MISMATCH를 진단에 남긴다(AI 근거도 그 기준을 거부한다).
+  - 기준과 레시피·공정 종류가 같은 대상 공정이 없으면 BASELINE_NO_MATCHING_RUNS를 남긴다. 비교 없는 결과를 정상으로 숨기지 않는다.
 - AI는 자동 호출하지 않는다.
 
 ## 저장 형식 변환
@@ -48,7 +50,7 @@ ID 이스케이프 이유: DATA event_id에는 `/`가 들어 있다. uvicorn은 
 `backend/tests/test_job_executor.py`는 실제 카탈로그·DATA 자식 프로세스·SQLite·HTTP로 검증한다.
 
 - full/process_index: 자정을 넘는 공정, End 없는 공정(missing_end 사건), 다음 날 첫 Run 제외·귀속 NULL, 관측 범위, completed/100, 실행·사건 목록 API.
-- 정상 기준 선택 시 BASELINE_NOT_COMPARED.
+- 정상 기준(-182): 생성기 S0 하루를 분석한 작업의 깨끗한 PROC로 기준을 만든다(실제 `POST /api/normal-baselines`). 같은 날을 그 기준으로 다시 분석하면 같은 레시피 PROC 전부에 `baseline_id`가 남는다. 사건은 5%를 넘는 공정과 정확히 같다(표본 11개 중 6개). 사건 수치·근거 역할도 확인하고, AI 근거(`applied_baseline`)가 그 기준을 찾는지 본다. 규칙 버전이 바뀐 작업은 BASELINE_RULES_MISMATCH만 남긴다.
 - end-to-end 회귀(-183): dummy_etch 프로파일과 생성기 하루치 시나리오 전부(S0~S5, RS0~RS2). 기본 `pytest`는 S0·S1·RS2만 돌고, 나머지 6개는 `slow`다(CI `backend-slow`: 실행기·분석·파싱·생성기가 바뀔 때, 태그·Run pipeline은 항상). 실제 접수 경로(JobService 디스패치)로 실행한 뒤 실행 목록·사건 목록·요약·타임라인 HTTP와 실행·사건 상세를 확인한다. 이어서 두 가지를 확인한다.
   - 저장된 실행·사건 ID가 같은 파일을 DB 없이 메모리에서 분석한 결과(`test_incidents.analyze_run`)와 같다. DATA → SQLite → 실행기 → 저장 사이에서 빠지거나 더해진 것이 없다는 뜻이다.
   - 생성기 정답(`ground_truth.json`)을 만족한다. 따로 남은 ERROR 사건 수 = 복구 오류 수다. 중단 공정은 조사 대상 Function에 연결된다(RS0은 호출한 AGN 함수에 연결되고 PHY 함수는 따로 function_aborted, RS1은 인터록 알람 time_only). RS2는 조사 대상 Function이 missing_end다. SUCCESS 시나리오에는 공정 중단이 없다. S3(Function 반복)·S4(파라미터 이동)는 BE 2 규칙이 아직 없어 정답 대조에서 뺀다(파라미터는 -186).
