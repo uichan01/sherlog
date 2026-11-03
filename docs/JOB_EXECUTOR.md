@@ -24,6 +24,7 @@
 - **complete(구간)**: 선택 범위 끝에서 잘린 구간은 False다(공정 파일은 다음 날 23시, 나머지는 범위 끝 시각의 파일). 실패한 파일 바로 앞에서 끊긴 구간도 False다. 그런 구간에서 열린 Run은 missing_end가 아닌 range_cut이 된다.
 - **alarm_observed**: full에서 범위의 Alarm 날짜 파일을 확보하고, 저장된 Alarm 파일이 전부 alarm 종류·parsed 상태·read_offset=size_bytes·error 없음·partial/unparsed 0일 때만 True다(-192). 파일이 있어도 미완성 마지막 줄이나 해석 불가 줄이 있으면 False다. process_index와 Alarm 미관측 수락은 False이며, 이때 알람 수는 0이 아니라 null이다.
 - **대상 날짜 공정 없음**: 시각이 있는 공정 줄이 없으면 NO_PROCESS_RUNS를 진단에 남긴다. 범위 없이 확정하며 실행은 0개다.
+- **반복 묶음**(-181): 범위 밖 제외를 마친 사건에 `group_repeats`를 적용한다. 그래야 묶인 사건이 저장하지 않은 실행을 가리키지 않는다. 기준·측정은 [사건 API](INCIDENTS_API.md#반복-묶음과-선별-값-181). `repeat.occurrences`의 사건·실행 ID도 다른 ID처럼 이스케이프한다.
 - **정상 기준**(-182): 접수 때 고른 기준(`baseline_id`가 있는 선택)을 불러온다. 확인된 recipe(-72 메타데이터 confirmed)와 공정 종류가 같은 대상 공정마다 -80 `compare()`로 비교하고, 그 공정 행의 `execution.baseline_id`에 기준을 남긴다(편차가 없어도 남긴다. AI 근거가 이 칸으로 기준을 찾는다). |편차| > 작업 정책 `deviation_percent`인 항목이 있으면 공정당 사건 하나(`duration_deviation`, [사건 API](INCIDENTS_API.md#후보-생성-규칙과-metrics))를 만든다.
   - 기준의 rules_version이 작업 정책과 다르면 비교하지 않고 BASELINE_RULES_MISMATCH를 진단에 남긴다(AI 근거도 그 기준을 거부한다).
   - 기준과 레시피·공정 종류가 같은 대상 공정이 없으면 BASELINE_NO_MATCHING_RUNS를 남긴다. 비교 없는 결과를 정상으로 숨기지 않는다.

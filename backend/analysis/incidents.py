@@ -13,6 +13,9 @@
   range_cut은 관측 한계라 후보가 아니다(웨이퍼 타일의 판단 불가).
 - 중단 사건의 같은 PM 알람은 실행에 귀속됐으면 attributed, 시각만 겹치면 time_only로 적는다. 원인으로 확정하지 않는다.
 - 알람 로그를 관측하지 못한 작업에서 알람 수는 0이 아니라 null(alarm_not_observed)이다.
+- 반복 묶음(-181, group_repeats): 공정·Step 밖의 같은 Function 중단·같은 ERROR 문장·같은 구조 이상을 한 사건으로
+  묶고 반복 수를 남긴다. 실행기가 범위 밖 제외를 마친 뒤 부른다. 공정 쪽 사건과 알람(중단 사건이 ID로 가리킴)은
+  묶지 않는다. 목록 순서는 바꾸지 않고 metrics `selection`(tier·repeat_count·rank)만 준다.
 """
 
 from collections import defaultdict
@@ -33,6 +36,7 @@ class Incident(NamedTuple):
     candidate_type: str
     metrics: dict
     evidence: List[Tuple[str, str]]  # (event_id, role). 중복 없음, 결정적 순서
+    scope: Optional[tuple] = None  # (묶음 키 또는 None, trigger ts, tier). group_repeats만 읽고 저장하지 않는다
 
 
 def build_incidents(segments: Iterable[Segment], hierarchy: Hierarchy, *, rules_version: str,
@@ -48,7 +52,7 @@ def build_incidents(segments: Iterable[Segment], hierarchy: Hierarchy, *, rules_
             duplicate[link.from_event_id], duplicate[link.to_event_id] = link.to_event_id, link.from_event_id
         elif link.link_type == "call":
             calls[link.from_event_id].append(f"function:{link.to_event_id}")
-    b = _Builder(events, duplicate, rules_version)
+    b = _Builder(events, execs, duplicate, rules_version)
 
     def aborted(x):
         return x.end_event_id is not None and events[x.end_event_id].status == "ABORTED"
@@ -165,8 +169,8 @@ def build_incidents(segments: Iterable[Segment], hierarchy: Hierarchy, *, rules_
 
 
 class _Builder:
-    def __init__(self, events, duplicate, rules_version):
-        self.events, self.duplicate, self.rules = events, duplicate, rules_version
+    def __init__(self, events, execs, duplicate, rules_version):
+        self.events, self.execs, self.duplicate, self.rules = events, execs, duplicate, rules_version
         self.incidents = []
 
     def new(self, candidate_type, rule_id, execution_id, trigger, *, keep=True):
@@ -201,7 +205,16 @@ class _Builder:
     def done(self, inc):
         if not inc["evidence"]:  # 근거 없는 사건은 만들지 않는다(조회 API의 INCIDENT_EVIDENCE_INVALID)
             raise ValueError(f"incident without evidence: {inc['id']}")
-        return Incident(inc["id"], inc["exec"], inc["type"], inc["metrics"], list(inc["evidence"].items()))
+        trigger = self.events[next(e for e, role in inc["evidence"].items() if role == "trigger")]
+        x = self.execs.get(inc["exec"])
+        tier = 1 if x is not None and x.execution_type in ("process", "step") else 2
+        rule, key = inc["metrics"]["rule_id"], None
+        if tier == 2 and rule == "error":
+            key = (rule, trigger.pm, _template_of(trigger.attrs.get("error") or trigger.message))
+        elif tier == 2 and rule != "alarm":
+            key = (rule, trigger.pm, trigger.submodule, trigger.function)
+        return Incident(inc["id"], inc["exec"], inc["type"], inc["metrics"], list(inc["evidence"].items()),
+                        (key, trigger.ts, tier))
 
 
 def _alarms(b, alarms, attribution):
@@ -291,3 +304,54 @@ def _post_missing(b, execs, events):
                 b.add(inc, nxt_id, "boundary")
                 b.item(inc, "post.count", 0, "count", [x.end_event_id, nxt_id])
 
+
+
+KEEP_EVIDENCE, KEEP_OCCURRENCES = 20, 50  # 묶음 하나의 근거·발생 목록 상한(상세 근거 1,000개·1MiB 안)
+
+
+def group_repeats(incidents: Iterable[Incident]) -> List[Incident]:
+    """-181: 같은 묶음 키의 사건을 하나로. 첫 발생(시각순)이 사건 ID·trigger·수치이고 다른 발생의 trigger는 related다.
+
+    metrics에 `repeat`(count·first_ts·last_ts·occurrences 앞 50개)와 D05 항목 `repeat.count`를 더한다.
+    근거는 앞 발생 20개까지만 붙인다(나머지 원문은 occurrences의 실행으로 찾는다).
+    모든 사건에 `selection`을 단다: tier 1 = 공정·Step 사건, 2 = 그 밖. rank는 (tier, 반복 수 적은 순, 첫 시각) 순서다.
+    """
+    buckets: Dict = {}
+    for i in incidents:
+        key = i.scope[0] if i.scope else None
+        buckets.setdefault(key or ("one", i.incident_id), []).append(i)
+    merged = [_merge(sorted(group, key=_when)) for group in buckets.values()]
+    ranked = sorted(merged, key=lambda i: (i.metrics["selection"]["tier"], i.metrics["selection"]["repeat_count"],
+                                           *_when(i)[:2], i.incident_id))
+    for rank, i in enumerate(ranked, 1):
+        i.metrics["selection"]["rank"] = rank
+    return sorted(merged, key=lambda i: i.incident_id)
+
+
+def _when(i: Incident):
+    ts = i.scope[1] if i.scope else None
+    micros = ts_micros(ts)
+    return micros is None, micros or 0, i.incident_id
+
+
+def _merge(group: List[Incident]) -> Incident:
+    first = group[0]
+    tier = first.scope[2] if first.scope else 1
+    metrics = {**first.metrics, "selection": {"tier": tier, "repeat_count": len(group)}}
+    if len(group) == 1:
+        return first._replace(metrics=metrics)
+    evidence = dict(first.evidence)
+    for other in group[1:KEEP_EVIDENCE]:
+        for event_id, role in other.evidence:
+            evidence.setdefault(event_id, "related" if role == "trigger" else role)
+    times = [i.scope[1] for i in group if i.scope and i.scope[1] is not None]
+    metrics["repeat"] = {
+        "count": len(group), "first_ts": times[0] if times else None, "last_ts": times[-1] if times else None,
+        "occurrences": [{"incident_id": i.incident_id, "execution_id": i.execution_id, "ts": i.scope[1] if i.scope else None}
+                        for i in group[:KEEP_OCCURRENCES]],
+        "truncated": len(group) > KEEP_OCCURRENCES}
+    triggers = [e for i in group[:KEEP_EVIDENCE] for e, role in i.evidence if role == "trigger"]
+    metrics["items"] = [*first.metrics["items"], {
+        "metric_key": "repeat.count", "occurrence": 1, "value": len(group), "unit": "count", "null_reason": None,
+        "evidence_refs": triggers, "rules_version": first.metrics["rules_version"]}]
+    return first._replace(metrics=metrics, evidence=list(evidence.items()))

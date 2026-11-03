@@ -262,5 +262,5 @@ def deviation_incidents(segs, hierarchy: Hierarchy, baselines: Dict[tuple, dict]
              "compared_count": sum(r["reason"] is None for r in rows),
              "not_compared": [{"item_key": r["key"], "occurrence": r["occurrence"], "reason": r["reason"]}
                               for r in rows if r["reason"]]},
-            [(x.start_event_id, "trigger")] + [(i, "boundary") for i in boundary]))
+            [(x.start_event_id, "trigger")] + [(i, "boundary") for i in boundary], (None, run.ts, 1)))
     return incidents, applied
