@@ -295,11 +295,17 @@ def _sample_pm_names(template: str, date: str, profile: ParsingProfile) -> Tuple
         return [], 0, 0
     root = root_dir(template)
     found: Dict[str, dict] = {}
-    files = [f for f in list_files(template, date, profile, "discover") if f.log_type][:DISCOVER_FILES]
-    lines = 0
+    files = [f for f in list_files(template, date, profile, "discover") if f.log_type]
+    read = lines = 0
     for log_file in files:
-        with (root / log_file.source_file).open("rb") as stream:
-            head = stream.read(DISCOVER_BYTES)
+        if read == DISCOVER_FILES:
+            break
+        try:
+            with (root / log_file.source_file).open("rb") as stream:
+                head = stream.read(DISCOVER_BYTES)
+        except OSError:  # 설비가 잠갔거나 목록 뒤 지워진 파일 하나로 루트 전체가 '권한 없음'이 되지 않게 다음 파일을 본다(-265)
+            continue
+        read += 1
         rows = head.split(b"\n")
         if len(head) == DISCOVER_BYTES or rows[-1] == b"":  # 줄바꿈 뒤 빈 꼬리, 크기 제한에 잘린 줄은 뺀다
             rows = rows[:-1]
@@ -313,15 +319,20 @@ def _sample_pm_names(template: str, date: str, profile: ParsingProfile) -> Tuple
             entry["line_count"] += 1
             if len(entry["evidence"]) < 3:
                 entry["evidence"].append({"source_file": log_file.source_file, "line_no": line_no})
-    return sorted(found.values(), key=lambda item: (-item["line_count"], item["pm"])), len(files), lines
+    return sorted(found.values(), key=lambda item: (-item["line_count"], item["pm"])), read, lines
 
 
 def _classify(profile: ParsingProfile, file_name: str) -> Tuple[Optional[str], Dict[str, str], bool]:
     for log_type in profile.log_types:
         groups = match_file(log_type, file_name)
-        if groups is not None:
+        # 이름 규칙에 맞아도 시간이 0~23이 아니면(Heater_32.log) 그 종류 파일이 아니다. 목록 전체를 실패시키지 않고 다음 종류를 본다(-265)
+        if groups is not None and _hour_ok(groups.get("hour")):
             return log_type.log_type, groups, _is_process_file(log_type, file_name)
     return None, {}, False
+
+
+def _hour_ok(hour: Optional[str]) -> bool:
+    return hour is None or (hour.isdecimal() and int(hour) < 24)
 
 
 def _is_process_file(log_type: LogTypeProfile, file_name: str) -> bool:

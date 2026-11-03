@@ -89,3 +89,23 @@ def test_reads_only_the_head_of_a_few_files(tmp_path):
     found = discover_modules(str(base), PROFILE)
     assert found["sampled_files"] == DISCOVER_FILES and found["sampled_lines"] == DISCOVER_FILES * DISCOVER_LINES
     assert found["modules"][0]["log_names"][0]["line_count"] == DISCOVER_FILES * DISCOVER_LINES
+
+
+def test_a_file_that_cannot_be_opened_is_skipped_not_the_whole_root(tmp_path, monkeypatch):
+    # 설비가 지금 쓰는 날의 파일을 공유 없이 잡고 있으면 열기가 PermissionError다. 루트 전체가 '권한 없음'이 되지 않고
+    # 다음 파일로 표본 수를 채운다(-265)
+    base = tmp_path / "EQLog"
+    for hour in range(DISCOVER_FILES + 1):
+        write_log(base / "20261006" / "PM1" / f"Submodule1_{hour:02d}.log", "Module1")
+    real_open = Path.open
+
+    def locked(self, *args, **kwargs):
+        if self.name == "Submodule1_00.log":
+            raise PermissionError(13, "locked", str(self))
+        return real_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", locked)
+    found = discover_modules(str(base), PROFILE)
+    assert (found["state"], found["sampled_files"]) == ("found", DISCOVER_FILES)
+    assert [name["pm"] for name in found["modules"][0]["log_names"]] == ["Module1"]
+    assert "20261006/PM1/Submodule1_00.log" not in {e["source_file"] for e in found["modules"][0]["log_names"][0]["evidence"]}

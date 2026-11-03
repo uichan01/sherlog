@@ -212,10 +212,10 @@ found = discover_modules(r"D:\EQLog", profile, target_date="20260901")  # 사용
 ```
 
 - **찾는 구조:** 1차 멘토링 기록의 `Base\YYYYMMDD\<모듈 폴더>\<시간 파일>`. 날짜 폴더 바로 아래에 로그 파일이 있으면(멘토 더미) 모듈 폴더 없는 모듈 하나로 본다. 날짜 폴더 자체를 고르면 그 부모를 루트로 보고 그 날짜만 본다.
-- **읽는 양:** 모듈은 폴더 이름으로만 고른다. 모듈마다 가장 최근 날짜의 분류된 파일 최대 5개, 파일마다 앞 50줄(64KB)만 읽어 줄 머리의 `module` 값을 센다. 날짜 365개 × 모듈 3개 폴더 열거는 로컬에서 약 20ms, 시연 세트 전체 탐색은 약 40ms였다(공유 경로는 재지 않음).
+- **읽는 양:** 모듈은 폴더 이름으로만 고른다. 모듈마다 가장 최근 날짜의 분류된 파일 최대 5개, 파일마다 앞 50줄(64KB)만 읽어 줄 머리의 `module` 값을 센다. 열리지 않는 파일(설비가 잠갔거나 목록 뒤 지워짐)은 건너뛰고 다음 파일로 5개를 채운다. `sampled_files`는 실제로 읽은 파일 수다(-265). 날짜 365개 × 모듈 3개 폴더 열거는 로컬에서 약 20ms, 시연 세트 전체 탐색은 약 40ms였다(공유 경로는 재지 않음).
 - **결과:** `state`(`found` · `no_modules`: 날짜 폴더는 있는데 모듈이 없음 · `date_missing`: 준 날짜의 폴더가 없음 · `no_dates`: 날짜 폴더가 없음), `root`, `date_count`·`oldest_date`·`newest_date`, `scanned_dates`, `sampled_files`·`sampled_lines`, `modules[]`
   - `modules[]`: `folder`(화면 이름, 모듈 폴더가 없으면 `null`), `path_template`(`Base\{날짜}\PM1` 그대로 설정에 저장), `first_date`·`last_date`·`date_count`(훑은 날짜 안에서 그 모듈이 있는 날), `log_names[]`(`pm`: 로그에 적힌 그대로, `line_count`, `evidence[]`: `source_file`·`line_no` 최대 3개)
-  - 없는 경로·권한 없음은 `FileNotFoundError`·`PermissionError`로 올린다. "후보 없음"과 구분해야 한다.
+  - 루트·날짜 폴더가 없거나 열거할 권한이 없으면 `FileNotFoundError`·`PermissionError`로 올린다. "후보 없음"과 구분해야 한다. 표본 파일 하나가 안 열리는 것은 오류로 올리지 않는다.
 - **BE 1(이어진):** 등록 전 API 하나로 감싸면 된다. 지금의 `inferPathTemplate`(경로 문자열 안의 날짜만 찾음)과 `findPmCandidates`(날짜 필수)를 이 결과로 대신할 수 있다. 작업자 프로세스에서 돌리고, 계약(`docs/api/API_CONTRACT.json`)과 FE 생성 타입을 함께 고친다.
 - **FE(하수연):** 루트 선택 → 후보 목록(폴더 이름, 로그에 적힌 PM 이름과 근거, 있는 날) → 설비 식별번호 입력(사용자가 직접) → 등록. "다른 날짜에서 찾기"는 늘 둔다(최신 N개 밖의 날짜에만 있는 모듈). 등록값은 `pm`=고른 `log_names[].pm`, `root.path_template`=`path_template`, 화면 이름은 `folder`(없으면 `pm`). `log_names`가 둘 이상이면 사용자가 고르고, 비어 있으면 직접 입력한다. `state`가 `found`가 아니면 그때 날짜 선택을 띄운다.
 

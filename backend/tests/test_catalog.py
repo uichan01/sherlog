@@ -91,6 +91,18 @@ def test_file_that_vanishes_while_listing_is_skipped(tmp_path, monkeypatch, erro
         assert [f.source_file for f in list_files(str(tmp_path / "{날짜}"), "20261006", PROFILE, "Module1")] == listed
 
 
+def test_file_name_with_an_hour_outside_the_day_is_an_unknown_file(tmp_path):
+    # 기본 submodule 이름 규칙은 대문자로 시작해 _두자리.log로 끝나는 모든 파일에 맞는다. Heater_32.log 하나로 그날 목록 전체가
+    # ValidationError로 끝나면 안 된다. 종류 모름으로 남아 날짜 요약·검증 보고서에 이름이 보인다(-265)
+    day = tmp_path / "20261006"
+    day.mkdir()
+    for name in ("sequence_09.log", "Heater_32.log", "Heater_09.log"):
+        (day / name).write_bytes(b"x\r\n")
+    files = list_files(str(tmp_path / "{날짜}"), "20261006", PROFILE, "Module1")
+    assert [(f.source_file, f.log_type, f.hour) for f in files] == [
+        ("20261006/Heater_09.log", "submodule", 9), ("20261006/Heater_32.log", None, None), ("20261006/sequence_09.log", "sequence", 9)]
+
+
 def test_date_slot_inside_a_folder_name(tmp_path):
     for name in ["log_20261006", "log_20261007", "log_x", "other_20261008"]:
         (tmp_path / name / "PM1").mkdir(parents=True)
