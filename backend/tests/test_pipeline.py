@@ -35,7 +35,8 @@ def test_light_path_matches_parsed_events(tmp_path):
 
         pages = {k: [[_row(e) for e in v[i:i + 7]] for i in range(0, len(v), 7)] for k, v in parsed.items()}
         light = read_segments(files, lambda file_id: iter(pages[file_id]), complete=lambda group: True)
-        assert tuple(analyze(light, rules_version="r", alarm_observed=True)) == expected, scenario
+        got = analyze(light, rules_version="r", alarm_observed=True)
+        assert (got.hierarchy, got.incidents) == expected, scenario
 
 
 def test_reads_rows_saved_by_event_ingest(prepared, tmp_path):
@@ -65,7 +66,7 @@ def test_reads_rows_saved_by_event_ingest(prepared, tmp_path):
     light = read_segments(files, lambda file_id: ctx.event_batches(ids[file_id], fields=FIELDS),
                           complete=lambda group: True)
     got = analyze(light, rules_version="r", alarm_observed=True)
-    assert got.hierarchy.executions and tuple(got) == expected
+    assert got.hierarchy.executions and (got.hierarchy, got.incidents) == expected
 
 
 def test_complete_is_decided_per_segment(tmp_path):

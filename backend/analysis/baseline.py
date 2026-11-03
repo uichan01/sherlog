@@ -1,7 +1,7 @@
 """정상 기준 항목 대응·통계·실행 편차(docs/requirements/DOMAIN_DECISIONS.md D06).
 
 -72 계층에서 공정 실행의 항목 값을 뽑고(observe), 표본으로 항목별 통계와 허용 범위를 만들고(build_items),
-현재 실행을 그 기준과 비교한다(compare). 저장·API는 -81, 히트맵 셀은 -82, 사건 후보 연결은 -77/-84.
+현재 실행을 그 기준과 비교한다(compare). 저장·API는 -81, 히트맵 셀은 -82, 사건 후보 연결은 -182(deviation_incidents).
 - 항목은 수행 시간만: 공정 전체(`process`)와 Step(`step:{번호}:{이름}`). 같은 Step이 다시 나오면 occurrence 2.
   Step은 End가 없어 경계(다음 Step·공정 노트·공정 End)까지다. 파라미터는 Function이 Step에 확인된 관계로
   이어지지 않아(D01) 아직 뽑지 않는다(5차 멘토링 질문, 10-30 결정).
@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 from analysis.hierarchy import Hierarchy
+from analysis.incidents import Incident
 from analysis.ordering import elapsed_us
 
 LOW_SAMPLE = 5  # D06: 5개 미만 경고. 운영 정확도 보증이 아니라 초기 정책
@@ -213,3 +214,53 @@ def _mean(values: List[Decimal]) -> Decimal:
 def _stddev(values: List[Decimal]) -> Decimal:
     mean = _mean(values)
     return (sum(((v - mean) ** 2 for v in values), Decimal(0)) / len(values)).sqrt()
+
+
+DEVIATION_RULE = "duration_deviation"
+
+
+def deviation_incidents(segs, hierarchy: Hierarchy, baselines: Dict[tuple, dict], *, deviation_percent,
+                        rules_version: str):
+    """-182: 기준을 고른 (레시피, 공정 종류)의 공정을 compare → 후보 항목이 있으면 공정당 사건 하나(D05 같은 실행 묶음).
+
+    baselines: (recipe, process_type) → {"baseline_id", "version", "items"(저장된 BaselineItem)}.
+    recipe는 -72 메타데이터가 confirmed일 때 그 근거 줄의 값이다. 같은 작업이라 모듈·프로파일은 접수에서 맞췄다.
+    돌려주는 값: (사건, 공정 execution_id → 비교한 baseline_id). 후보가 없어도 비교한 공정은 baseline_id를 남긴다.
+    """
+    needed = set()
+    for x in hierarchy.executions:
+        if x.execution_type in ("process", "step"):
+            needed.update(i for i in (x.start_event_id, x.end_event_id, x.metrics.get("boundary_event_id")) if i)
+        if x.execution_type == "process":
+            needed.update(x.metrics.get("metadata_refs", {}).get("recipe", {}).get("event_ids", [])[:1])
+    events = {e.event_id: e for s in segs for e in s.events if e.event_id in needed}
+    observed = observe(hierarchy, events)
+    incidents, applied = [], {}
+    for x in hierarchy.executions:
+        run = events.get(x.start_event_id) if x.execution_type == "process" and x.start_event_id else None
+        recipe = x.metrics.get("metadata_refs", {}).get("recipe", {}) if run else {}
+        if recipe.get("status") != "confirmed":
+            continue
+        baseline = baselines.get((events[recipe["event_ids"][0]].attrs.get("recipe"), run.process_type))
+        if baseline is None:
+            continue
+        applied[x.execution_id] = baseline["baseline_id"]
+        rows = compare(observed[x.execution_id], baseline["items"], deviation_percent=deviation_percent)
+        found = [r for r in rows if r["candidate"]]
+        if not found:
+            continue
+        items = [{"metric_key": "duration.deviation", "item_key": r["key"], "occurrence": r["occurrence"],
+                  "value": r["percent"], "unit": "%", "null_reason": None, "evidence_refs": r["event_ids"],
+                  "rules_version": rules_version, "observed_ms": r["value"], "mean_ms": r["mean"],
+                  "sigma": r["sigma"], "sigma_reason": r["sigma_reason"], "out_of_range": r["out_of_range"]}
+                 for r in found]
+        boundary = list(dict.fromkeys(i for r in found for i in r["event_ids"] if i != x.start_event_id))
+        incidents.append(Incident(
+            f"{DEVIATION_RULE}:{x.start_event_id}", x.execution_id, "duration",
+            {"rule_id": DEVIATION_RULE, "rules_version": rules_version, "baseline_id": baseline["baseline_id"],
+             "baseline_version": baseline["version"], "threshold_percent": deviation_percent, "items": items,
+             "compared_count": sum(r["reason"] is None for r in rows),
+             "not_compared": [{"item_key": r["key"], "occurrence": r["occurrence"], "reason": r["reason"]}
+                              for r in rows if r["reason"]]},
+            [(x.start_event_id, "trigger")] + [(i, "boundary") for i in boundary]))
+    return incidents, applied
