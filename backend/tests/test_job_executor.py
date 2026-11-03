@@ -100,7 +100,10 @@ def generated(running, tmp_path, scenario):
     settings.alarm_roots = {module.equipment_id: RootConfig(path_template=str(run / 'alarm' / '{날짜}.log'),
                                                             source_type='SYNTHETIC', masking_scope='synthetic')}
     runtime.settings.replace(settings, tag)
-    runtime.database.write(lambda u: runtime.profiles.repository.insert(u, PROFILE.model_copy(update={'status': 'approved'})))
+    def save(unit):  # a second generated day reuses the same approved profile
+        if not unit.scalar('SELECT 1 FROM parsing_profile WHERE profile_version=?', (PROFILE.version_id,)):
+            runtime.profiles.repository.insert(unit, PROFILE.model_copy(update={'status': 'approved'}))
+    runtime.database.write(save)
     return run
 
 
@@ -438,3 +441,30 @@ def test_parameter_baseline_finds_the_shifted_sensor_in_the_target_process(runni
         _, scope = execution_scope(unit, second, target)
         applied = applied_baseline(unit, job_row, json.loads(job_row['config_json']), scope)
     assert applied.baseline_id == baseline['baseline_id'] and any(e.record.event.event_type == 'param' for e in applied.evidence)
+
+
+@pytest.mark.slow
+def test_patch_comparison_shows_the_new_abort_alarms_and_step_times(running, tmp_path):
+    """-187: generator S3 (no errors) as before, S5 (direct error -> process aborted, abort alarms) as after.
+
+    Both run recipe TEST_RCP_02 (seed 42), so their Step times are comparable.
+    """
+    client, runtime, _ = running
+    generated(running, tmp_path / 'a', 'S3')
+    before = submit(client, runtime)
+    run = generated(running, tmp_path / 'b', 'S5')
+    after = submit(client, runtime)
+    truth = json.loads((run / 'ground_truth.json').read_text(encoding='utf-8'))
+    response = client.post('/api/comparisons/patches', json=dict(before_job_id=before, after_job_id=after))
+    assert response.status_code == 200, response.text
+    got = response.json()
+    aborted = [x for x in got['incidents'] if x['rule_id'] == 'process_aborted']
+    assert [(x['before'], x['after'], x['change']) for x in aborted] == [(0, 1, 'added')]
+    errors = [x for x in got['incidents'] if x['rule_id'] == 'error']
+    assert (sum(x['before'] for x in errors), sum(x['after'] for x in errors)) == (0, len(truth['recovered_error_ids']))
+    alarms = {x['alarm_id']: x['change'] for x in got['alarms']}
+    assert alarms['4101'] == alarms['4102'] == 'added'  # S5's function-abort alarms
+    both = [x for x in got['steps'] if x['key'] == 'process' and x['process_type'] == 'PROC' and x['before_count'] and x['after_count']]
+    assert [x['recipe'] for x in both] == ['TEST_RCP_02'] and both[0]['delta_ms'] is not None
+    one_sided = [x for x in got['steps'] if not (x['before_count'] and x['after_count'])]  # e.g. a POST recipe of one day
+    assert all(x['reason'] in ('not_in_before', 'not_in_after') and x['delta_ms'] is None for x in one_sided)

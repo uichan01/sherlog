@@ -376,3 +376,25 @@ def test_compare_modules_groups_completed_processes_and_rejects_bad_groups(prepa
     error(c.post(url, json=dict(groups=[group('j1', 'R9'), group('j2', 'R9')], reference='first')), 409, 'BASELINE_SAMPLE_INVALID')
     error(c.post(url, json=dict(groups=[group('j1'), group('j3')], reference='first')), 409, 'BASELINE_SAMPLE_INVALID')
     error(c.post(url, json=dict(groups=[group('j1'), group('nope')], reference='first')), 404, 'RESOURCE_NOT_FOUND')
+
+
+def test_patch_rows_classify_and_sort_changes():
+    from api.baseline_service import patch_rows
+    rows = patch_rows({('a',): 3, ('b',): 2, ('c',): 1}, {('a',): 3, ('b',): 5, ('d',): 4})
+    assert rows == [(('d',), dict(before=0, after=4, change='added')), (('b',), dict(before=2, after=5, change='increased')),
+                    (('c',), dict(before=1, after=0, change='removed')), (('a',), dict(before=3, after=3, change='same'))]
+
+
+def test_compare_patches_refuses_the_same_job_other_modules_and_unfinished_jobs(prepared):
+    c, runtime, day = prepared
+    seed(runtime, day, job='j2')
+    seed(runtime, day, job='j3', status='failed')
+    url = '/api/comparisons/patches'
+    got = valid(c.post(url, json=dict(before_job_id='j1', after_job_id='j2')), 'PatchComparison')
+    assert (got['incidents'], got['alarms'], got['warnings']) == ([], [], [])
+    assert [(x['key'], x['before_count'], x['after_count'], x['reason']) for x in got['steps']] == [('process', 1, 0, 'not_in_after')]
+    error(c.post(url, json=dict(before_job_id='j1', after_job_id='j1')), 422, 'VALIDATION_ERROR')
+    error(c.post(url, json=dict(before_job_id='j1', after_job_id='j3')), 409, 'BASELINE_SAMPLE_INVALID')
+    error(c.post(url, json=dict(before_job_id='j1', after_job_id='nope')), 404, 'RESOURCE_NOT_FOUND')
+    runtime.database.write(lambda u: u.execute("UPDATE analysis_job SET module_id='other' WHERE job_id='j2'"))
+    error(c.post(url, json=dict(before_job_id='j1', after_job_id='j2')), 409, 'BASELINE_SCOPE_MISMATCH')
