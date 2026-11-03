@@ -41,7 +41,7 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 | -78 | 이어진 | [사건 조회](INCIDENTS_API.md), 저장 후보·검증된 AI 분류·사용자 판단·근거. 실제 후보 연결은 -192 |
 | -81 | 이어진 | [정상 기준 API](BASELINES_API.md), 미리보기·버전/표본 관계·불변 상세·호환 목록. MR !153, dev 5e0a070 |
 | -86 | 이어진 | [이력·보존](HISTORY_API.md), 참조 보호·원자적 삭제·terminal 보관. MR !127, dev f1c5723 |
-| -87 | 이어진 | [Electron bridge](ELECTRON_BACKEND_BRIDGE.md), 기동/종료·연결 상태·고정 operationId. 현재 생성 bridge는 43개 동작 |
+| -87 | 이어진 | [Electron bridge](ELECTRON_BACKEND_BRIDGE.md), 기동/종료·연결 상태·고정 operationId. 현재 생성 bridge는 44개 동작(-82 compareBaseline 포함) |
 | -90 | 이어진 | [사용자 판단](FEEDBACK_API.md), 확인/메모/분류 수정의 append 이력. dev 80d64b9·Jira 완료. FE 확인/관련 없음/메모는 -218 병합, 분류 수정 UI·실제 분석 검증은 후속 |
 | -18 | 강현지 | analysis/ordering.py, 시각 비교·로그 흐름 구간·역전 진단. dev 1e9fe1a |
 | -19 | 강현지 | analysis/pairing.py, Run–End·누락/중복/고아 End·경계·duration. MR !96, dev 24f0f68 |
