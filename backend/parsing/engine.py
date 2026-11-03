@@ -31,6 +31,18 @@ FILE_ONLY_GROUPS = frozenset({"hour", "date"})
 NOT_ATTRS = RESERVED_GROUPS | PARAM_GROUPS | FILE_ONLY_GROUPS
 # ts 그룹 바로 뒤에 남은 소수 초·초. ts_format에 %f가 없는데 이게 있으면 원문의 시각 일부를 버린 것이다
 TS_TAIL = re.compile(r"[.:,]\d")
+# 한 파일에서 한 번에 읽는 상한. 실제 가장 큰 파일(31,042줄, 약 2.5MB 추정)의 20배가 넘는다. 이보다 크면 이어 붙인 파일·덤프 같은
+# 비정상 파일로 보고 읽지 않는다. 통째로 읽으면 이벤트 객체로 GB 단위 메모리를 써서 설비 PC의 다른 프로그램까지 느려진다(-260)
+MAX_FILE_BYTES = 64 * 1024 * 1024
+
+
+class FileTooLarge(ValueError):
+    """MAX_FILE_BYTES보다 큰 파일. 다시 읽어도 같으므로 일시 오류가 아니다(runner가 재시도하지 않는다)."""
+
+
+def check_file_size(size: int, path: Path) -> None:
+    if size > MAX_FILE_BYTES:
+        raise FileTooLarge(f"{path.name}: {size:,} bytes > {MAX_FILE_BYTES:,}")
 
 
 def match_file(log_profile: LogTypeProfile, file_name: str) -> Optional[Dict[str, str]]:
@@ -68,6 +80,8 @@ def parse_file(
     started = time.perf_counter()
     parser = _LineParser(path.name, source_root, source_file, log_profile, profile_version, pm, pm_aliases)
     with path.open("rb") as f:
+        if max_lines is None:  # 앞 N줄만 읽을 때는 파일 크기와 상관없다
+            check_file_size(os.fstat(f.fileno()).st_size, path)
         data = f.read() if max_lines is None else b"".join(islice(f, max_lines))
     events = parser.parse_chunk(data, offset=0, line_no=1, mark_incomplete_tail=False)
     return events, parser.stats(events, started)
@@ -105,6 +119,7 @@ def read_incremental(
 
     offset, line_no = (0, 1) if reset else (state.read_offset, state.line_count + 1)
     with path.open("rb") as f:
+        check_file_size(os.fstat(f.fileno()).st_size - offset, path)  # 이어 읽을 때는 새로 읽을 부분만 본다
         f.seek(offset)
         data = f.read()
         after = os.fstat(f.fileno())

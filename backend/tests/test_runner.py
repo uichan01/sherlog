@@ -11,7 +11,7 @@ import pytest
 
 from parsing import runner
 from parsing.catalog import list_files, root_dir
-from parsing.engine import read_incremental
+from parsing.engine import FileTooLarge, read_incremental
 from parsing.models import LogFile
 from parsing.profile import ParsingProfile
 from parsing.runner import FileJob, parse_files
@@ -163,7 +163,8 @@ def flaky(counter, fail_times, kind):
     if calls <= fail_times:
         if kind == "crash":
             os._exit(3)
-        raise {"PermissionError": PermissionError, "FileNotFoundError": FileNotFoundError, "ValueError": ValueError}[kind](kind)
+        raise {"PermissionError": PermissionError, "FileNotFoundError": FileNotFoundError, "ValueError": ValueError,
+               "FileTooLarge": FileTooLarge}[kind](kind)
     return calls
 
 
@@ -173,6 +174,7 @@ def flaky(counter, fail_times, kind):
     ("crash", 1, 2, True),               # 작업자 비정상 종료도 새 작업자로 한 번 더
     ("FileNotFoundError", 9, 1, False),  # 없는 파일은 다시 해도 없다
     ("ValueError", 9, 1, False),         # 규칙·코드 문제는 다시 해도 같다
+    ("FileTooLarge", 9, 1, False),       # 비정상으로 큰 파일은 다시 읽어도 크다(-260)
 ])
 def test_only_transient_failures_are_retried_once(tmp_path, monkeypatch, kind, fail_times, attempts, ok):
     monkeypatch.setattr(runner, "RETRY_DELAY_S", 0)
