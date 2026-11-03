@@ -80,8 +80,8 @@ def parse_file(
     started = time.perf_counter()
     parser = _LineParser(path.name, source_root, source_file, log_profile, profile_version, pm, pm_aliases)
     with path.open("rb") as f:
-        if max_lines is None:  # 앞 N줄만 읽을 때는 파일 크기와 상관없다
-            check_file_size(os.fstat(f.fileno()).st_size, path)
+        # 앞 N줄만 읽어도 본다. 줄바꿈이 없는 파일은 첫 '줄'이 파일 전체다
+        check_file_size(os.fstat(f.fileno()).st_size, path)
         data = f.read() if max_lines is None else b"".join(islice(f, max_lines))
     events = parser.parse_chunk(data, offset=0, line_no=1, mark_incomplete_tail=False)
     return events, parser.stats(events, started)
