@@ -158,6 +158,7 @@ def test_ts_that_does_not_fit_the_format_is_kept_raw(tmp_path):
 @pytest.mark.parametrize("ts_group, ts_format, truncated", [
     (r"(?P<ts>[^\].]+)\.(?P<ms>\d+)", "%Y/%m/%d %H:%M:%S", True),  # 밀리초를 다른 그룹에 뺐다(공개 HealthApp에서 LLM이 한 실수)
     (r"(?P<ts>\d{4}/\d{2}/\d{2} \d{2}:\d{2}):[^\]]+", "%Y/%m/%d %H:%M", True),  # 초까지 버렸다
+    (r"(?P<ts>.{21})\d*", "%Y/%m/%d %H:%M:%S.%f", True),  # %f가 있어도 소수 초 일부만 잡았다(-264). 구분자 없이 숫자가 바로 붙는다
     (r"(?P<ts>[^\]]+)", "%Y/%m/%d %H:%M:%S.%f", False),  # 기본 프로파일
 ])
 def test_digits_left_right_after_the_ts_are_flagged(tmp_path, ts_group, ts_format, truncated):
@@ -167,6 +168,16 @@ def test_digits_left_right_after_the_ts_are_flagged(tmp_path, ts_group, ts_forma
     (event,), _ = parse(path, profile(header={"regex": header, "ts_format": ts_format}))
     assert event.unparsed_reason == ("ts_truncated" if truncated else None)
     assert event.ts.startswith("2026-10-06T18:03")
+
+
+def test_empty_param_name_marks_only_that_line(tmp_path):
+    # 이름 그룹이 빈 값을 잡거나 안 잡히고 기본 이름도 없으면 그 줄만 partial이다. 전에는 파일 전체가 실패했다(-264)
+    rule = {"id": "runtime", "regex": r"^Runtime is (?:(?P<param_name>[a-z]*)=)?(?P<param_value>[\d.]+)\((?P<param_unit>\w+)\)$",
+            "template": "Runtime is <*>(<*>)", "event_type": "runtime"}
+    lines = [HEAD + "Runtime is =1.0(sec)", HEAD + "Runtime is 2.0(sec)", HEAD + "Runtime is speed=3.0(sec)"]
+    empty, missing, named = parse(write(tmp_path, "Submodule1_10.log", [line.encode() for line in lines]), profile(rules=[rule]))[0]
+    assert [(e.parse_status, e.unparsed_reason, e.params) for e in (empty, missing)] == [(ParseStatus.PARTIAL, "param_name_empty", [])] * 2
+    assert (named.parse_status, named.params[0].name, named.params[0].value) == (ParseStatus.OK, "speed", 3.0)
 
 
 def test_process_lines_get_process_type_from_the_map(tmp_path):
