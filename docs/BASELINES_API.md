@@ -2,7 +2,7 @@
 
 > 2026-11-02 · S15P31B107-81 · MR !153 dev 5e0a070 병합·CI/Jira 완료 · 저장 크기 후속 -248
 
-`GET /api/normal-baselines`, `POST /api/normal-baselines/preview`, `POST /api/normal-baselines`, `GET /api/normal-baselines/{baseline_id}`를 제공한다. 기존 계약 기반 생성기로 정상 기준 4개 operationId도 Electron의 고정 bridge에 연결했다(총 39개). 비교 API(-82/-83 및 후속 패치 비교)의 bridge 연결(-196), FE 화면 연결(-219), 실제 분석 실행기(-84)는 별도 작업이다. 요청/응답은 [OpenAPI](api/API_CONTRACT.json)와 [필드표](api/ENDPOINTS.md)를 따른다.
+`GET /api/normal-baselines`, `POST /api/normal-baselines/preview`, `POST /api/normal-baselines`, `GET /api/normal-baselines/{baseline_id}`, 그리고 -82의 `POST /api/normal-baselines/{baseline_id}/compare`를 제공한다. 기존 계약 기반 생성기로 정상 기준 4개 operationId도 Electron의 고정 bridge에 연결했다(당시 총 39개). -82 compareBaseline도 같은 생성기로 연결돼 지금 생성 bridge는 44개다. 비교 API(-82/-83 및 후속 패치 비교)의 bridge 연결(-196), FE 화면 연결(-219), 실제 분석 실행기(-84)는 별도 작업이다. 요청/응답은 [OpenAPI](api/API_CONTRACT.json)와 [필드표](api/ENDPOINTS.md)를 따른다.
 
 ## 표본과 계산
 
@@ -13,6 +13,16 @@
 - 같은 key/occurrence의 표본끼리 통계를 계산한다. 항목별 결측·단위 불일치의 제외 사유는 metrics_json.excluded_items에 남긴다. 유효 표본 0개인 항목은 422다. 5개 미만과 표본 1개의 σ=0 경고는 미리보기 및 저장 metrics_json.warnings에 남긴다.
 - 각 sample_refs는 실제 저장 이벤트의 job_id·event_id·source_root·source_file·line_no·원형 ts다. Step의 종료 이벤트를 만들지 않고 확인된 boundary_event_id로 시간을 계산한다. 단일 요청의 원문 이벤트 합계는 10,000개, process/자식 Step은 표본당 1,000개, 계산 예산은 5초, 응답은 1MiB로 제한한다. 한도를 넘으면 503 QUERY_BUDGET_EXCEEDED다.
 - 내부 AI BaselineStatistic은 표본 200개 × 시작/종료 2개인 항목당 인용 400개를 허용한다. 기존 사건/근거 패키지의 전체 조회·입력 토큰 예산은 유지한다. 모든 항목·표본을 무제한 AI 입력에 넣는다는 뜻은 아니다.
+
+## 기준 대비 비교(-82)
+
+`POST /api/normal-baselines/{baseline_id}/compare`(`compareBaseline`)는 히트맵용이다. 요청은 `executions`(1~200개 `{job_id, execution_id}`, 중복 422)이고 응답은 `BaselineComparison{baseline_id, cells, warnings}`다.
+
+- 각 실행은 학습 표본과 같은 범위 검사를 받는다. 완료·full 작업, 기준의 module_id·profile_version, 확인된 recipe, process_type이 맞아야 한다. 아니면 409 `BASELINE_SCOPE_MISMATCH`/`BASELINE_SAMPLE_INVALID`다. 품질(포함 사유·관측 범위)은 비교에 요구하지 않는다.
+- 값은 -80 `observe`/`compare` 그대로다. cell = (실행, 기준 항목) 하나이고 요청 순서 → 저장 항목 순서다. 파라미터 항목(-186)은 공정 창 안 Function 실행마다 cell 하나(occurrence = 실행 순서)다.
+- `sigma` = (값 − 평균) / σ. σ=0이면 sigma null·reason `zero_stddev`, 항목이 없으면 value·sigma null·reason `missing_item`, 단위가 다르면 `unit_mismatch`다. 비교할 수 없는 값을 0으로 채우지 않는다.
+- `warnings`는 기준을 만들 때의 경고(`low_sample_count`, `zero_stddev`)를 그대로 준다. 비교 결과는 저장하지 않는다(새 테이블 없음).
+- 원문 이벤트 합계는 기준 생성과 같은 10,000개·5초·1MiB 예산이다. 넘으면 503 `QUERY_BUDGET_EXCEEDED`다.
 
 ## 불변 저장과 참조
 

@@ -5612,10 +5612,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P1",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + BE 2",
         "x-screens": [
           "SC-09"

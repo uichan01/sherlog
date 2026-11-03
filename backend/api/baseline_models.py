@@ -123,3 +123,28 @@ class BaselineSummary(ApiModel):
 class BaselineSummaryPage(ApiModel):
     items: list[BaselineSummary]
     page: PageInfo
+
+
+class ExecutionRef(ApiModel):
+    job_id: NonEmpty
+    execution_id: NonEmpty
+
+
+class BaselineCompareRequest(ApiModel):
+    executions: list[ExecutionRef] = Field(min_length=1, max_length=200)
+
+
+class BaselineCell(ApiModel):
+    """-82: one execution x item cell. value/sigma are null with a reason; never filled with 0."""
+    execution: ExecutionRef
+    key: str
+    occurrence: int = Field(ge=1)
+    value: Number | None
+    sigma: Number | None
+    reason: str | None
+
+
+class BaselineComparison(ApiModel):
+    baseline_id: NonEmpty
+    cells: list[BaselineCell]
+    warnings: list[str]

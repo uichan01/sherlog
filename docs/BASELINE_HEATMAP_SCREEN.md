@@ -20,7 +20,7 @@
 
 ## 실제 기능 경계
 
-히트맵 API `compareBaseline`은 현재 저장소 문서에서 planned다. `results/baseline-heatmap/`의 `HeatmapAdapter`·타입·모델·목업·화면을 분리했다. 이는 FE 내부 계약이며 HTTP DTO가 아니다. 실제 백엔드 호출·기준 목록 조회·파싱·AI·DB 저장은 수행하지 않는다.
+히트맵 API `compareBaseline`은 -82에서 BE가 구현했다(계약 implemented, 생성 bridge 포함). FE 화면 연결은 아직이다. `results/baseline-heatmap/`의 `HeatmapAdapter`·타입·모델·목업·화면을 분리했다. 이는 FE 내부 계약이며 HTTP DTO가 아니다. 실제 백엔드 호출·기준 목록 조회·파싱·AI·DB 저장은 수행하지 않는다.
 
 목업은 같은 레시피·공정의 결과 실행을 입구로 삼되, 8개 항목과 8개 정상 학습 실행 및 측정값을 합성한다. 셀 상세의 파일·행·시각도 합성 문맥이며 해당 원문에서 센서값을 추출했다고 주장하지 않는다. 분석 요청에서 고른 정상 기준의 실제 통계를 불러온 결과도 아니다.
 
