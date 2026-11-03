@@ -30,7 +30,7 @@ dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따�
 | --- | --- | --- | --- |
 | `tested-in-mr` | .pre | `dev`에서만. 머지 커밋 트리가 MR 브랜치와 같으면 `TESTED_IN_MR=1`을 뒤 잡에 넘김 → `backend` · `backend-slow` · `frontend` · `api-contract` · `windows-backend-bundle`이 바로 성공. 실패해도 막지 않음(평소대로 테스트) | `git diff --quiet HEAD^2 HEAD && echo 같음` |
 | `backend` | test | `requirements-dev.lock` 설치 → `pytest` (`slow` 표시 테스트는 `pytest.ini`에서 제외) | `cd backend` → `pip install -r requirements-dev.lock` → `pytest` |
-| `backend-slow` | test | `backend`와 같은 설치 → `pytest -m slow` (CSV 10만 행 내보내기처럼 오래 걸리는 테스트, CI에서 약 1분) | `cd backend` → `pytest -m slow` |
+| `backend-slow` | test | `backend`와 같은 설치 → `pytest -m slow` (CSV 10만 행 내보내기, 생성기 시나리오 e2e 나머지 6개처럼 오래 걸리는 테스트) | `cd backend` → `pytest -m slow` |
 | `frontend` | test | `npm ci` → `test:model` → `build:web`(타입 검사 포함) | `cd frontend` → `npm ci` → `npm run test:model` → `npm run build:web` |
 | `api-contract` | test | API 계약·참고 조회 검사, CI 스크립트 테스트(`test_ai_review.py`) | `python scripts/check_api_contract.py` 외 `.gitlab-ci.yml`의 명령 |
 | `ai-review` | test | MR에서만, 코드가 바뀌었을 때. Claude가 리뷰해 MR 댓글 하나를 고쳐 씀. 실패해도 병합을 막지 않음 (2-1) | `python -m unittest discover -s .gitlab -p test_ai_review.py` (API 호출 없이) |
@@ -47,7 +47,7 @@ dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따�
   | 잡 | 이 경로가 바뀌면 |
   | --- | --- |
   | `backend` | `backend/` · `docs/api/` · `docs/architecture/`(스키마 테스트가 테이블 정의와 대조) · `log_generator/` · `dummy_logs/` · `.python-version` · `.gitlab-ci.yml` |
-  | `backend-slow` | 내보내기·DB 코드(`backend/api/timeline_*` · `execution_*` · `job_repository.py` · `backend/storage/`) · `requirements*.lock` · `pytest.ini` · `test_timeline_exports_api.py` · `.python-version` · `.gitlab-ci.yml`. 다른 파일 때문에 느려진 경우는 태그 파이프라인에서 걸러집니다 |
+  | `backend-slow` | 내보내기·DB 코드(`backend/api/timeline_*` · `execution_*` · `job_repository.py` · `backend/storage/`) · 실행기·분석·파싱(`job_executor.py` · `file_pipeline.py` · `backend/analysis/` · `backend/parsing/` · `log_generator/`, -183) · `requirements*.lock` · `pytest.ini` · `test_timeline_exports_api.py` · `test_job_executor.py` · `.python-version` · `.gitlab-ci.yml`. 다른 파일 때문에 느려진 경우는 태그 파이프라인에서 걸러집니다 |
   | `frontend` | `frontend/` · `docs/api/` · `docs/design/`(CSS import) · `.gitlab-ci.yml` |
   | `windows-backend-bundle` | 아래 문단 |
   | `api-contract` | 항상. 잡이 하나도 없으면 파이프라인이 생기지 않아 병합이 막히므로 조건을 걸지 않습니다 |

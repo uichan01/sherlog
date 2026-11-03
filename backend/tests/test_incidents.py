@@ -187,27 +187,36 @@ def test_every_incident_has_evidence_valid_metrics_and_is_deterministic():
         assert rules(got) == expected[kind]
 
 
-def test_generator_scenarios_match_ground_truth(tmp_path):
-    """생성기 정답과 대조: 중단 공정에 이어진 Function = investigation_targets, 따로 남은 ERROR = 복구 오류 수."""
-    import json
+def analyze_run(run):
+    """생성기 Run 하나를 DB 없이 메모리에서 바로 분석한다: (event_id → 이벤트, 계층, 사건)."""
     from itertools import chain
 
     from analysis.ordering import segments, stream_file
     from parsing.engine import parse_file
-    from test_generator_labels import PROFILE, generate, run_files
+    from test_generator_labels import PROFILE, run_files
 
     types = {t.log_type: t for t in PROFILE.log_types}
+    files, parsed = [], {}
+    for path, log_file, pm in run_files(run):
+        file_id = f"{log_file.source_root}/{log_file.source_file}"
+        files.append(stream_file(file_id, log_file, PROFILE))
+        parsed[file_id], _ = parse_file(path, source_root=log_file.source_root, source_file=log_file.source_file,
+                                        log_profile=types[log_file.log_type], profile_version="t", pm=pm)
+    segs = [Segment(list(chain.from_iterable(parsed[f.file_id] for f in s)), True) for s in segments(files)]
+    hierarchy = build_hierarchy(segs)
+    events = {x.event_id: x for s in segs for x in s.events}
+    return events, hierarchy, build_incidents(segs, hierarchy, rules_version="r", alarm_observed=True)
+
+
+def test_generator_scenarios_match_ground_truth(tmp_path):
+    """생성기 정답과 대조: 중단 공정에 이어진 Function = investigation_targets, 따로 남은 ERROR = 복구 오류 수."""
+    import json
+
+    from test_generator_labels import generate
+
     for scenario in ("S1", "S2", "S5", "RS1"):
         run = generate(scenario, 1, 42, tmp_path, 0.15, 0.05)[0]
-        files, parsed = [], {}
-        for path, log_file, pm in run_files(run):
-            file_id = f"{log_file.source_root}/{log_file.source_file}"
-            files.append(stream_file(file_id, log_file, PROFILE))
-            parsed[file_id], _ = parse_file(path, source_root=log_file.source_root, source_file=log_file.source_file,
-                                            log_profile=types[log_file.log_type], profile_version="t", pm=pm)
-        segs = [Segment(list(chain.from_iterable(parsed[f.file_id] for f in s)), True) for s in segments(files)]
-        events = {x.event_id: x for s in segs for x in s.events}
-        got = build_incidents(segs, build_hierarchy(segs), rules_version="r", alarm_observed=True)
+        events, _, got = analyze_run(run)
         truth = json.loads((run / "ground_truth.json").read_text(encoding="utf-8"))
         (aborted,) = [i for i in got if i.metrics["rule_id"] == "process_aborted"]
         if scenario == "RS1":  # 직접 오류 없이 다른 모듈 알람 하나: 시각만 겹친 관련 알람으로만 남는다

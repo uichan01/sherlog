@@ -1,8 +1,9 @@
 """Default job executor (-84): DATA file stages (-255) -> BE 2 (-180) -> batched result rows.
 
-- Scope: processes that start on the target date. Next-day process files are read so a run that
-  crosses midnight keeps its End and a following Run, but rows anchored after the last target-day
-  process line (the next day's first Run onward) are not stored as executions/incidents.
+- Scope: the whole target date (-183: also functions/alarms outside any process, and an open run's
+  lines after the last process line). Next-day process files are read so a run that crosses midnight
+  keeps its End and a following Run, but rows anchored after the range end (the next day's first Run
+  onward) are not stored as executions/incidents.
 - complete(segment) is False where the selection range or a failed file cuts the stream (pairing:
   open runs become range_cut, not missing_end).
 - Baseline deviation candidates are -182; a job with selected baselines records BASELINE_NOT_COMPARED.
@@ -70,7 +71,8 @@ def alarm_records_observed(ctx):
 
 
 def process_window(ctx, file_ids, target_day):
-    """Target-date process span from stored process lines: (first line, last line before the next day's first Run)."""
+    """Target-date span: the whole day, extended to the last process line before the next day's first Run
+    (a run crossing midnight keeps its End). (None, None) when the day has no timed process line."""
     day = target_day.isoformat()
     lines, next_run = [], None
     for file_id in file_ids:
@@ -82,10 +84,11 @@ def process_window(ctx, file_ids, target_day):
                 lines.append((micros, row['ts']))
                 if row['event_type'] == 'process_run' and row['ts'][:10] > day and (next_run is None or micros < next_run):
                     next_run = micros
-    target = [line for line in lines if line[1][:10] == day]
-    if not target:
+    if not any(line[1][:10] == day for line in lines):
         return None, None
-    return min(target)[1], max(line for line in lines if next_run is None or line[0] < next_run)[1]
+    day_end = f'{day}T23:59:59.999999'
+    last = max(line for line in lines if next_run is None or line[0] < next_run)
+    return f'{day}T00:00:00', last[1] if last[0] > ts_micros(day_end) else day_end
 
 
 def _start(f):
