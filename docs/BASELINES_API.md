@@ -8,7 +8,8 @@
 
 - 서버에 저장된 completed/full 작업의 process 실행을 최대 200개 선택한다. module_id·profile_version·확인된 recipe·process_type이 일치해야 한다. 다른 설비의 동명 PM은 섞지 않는다.
 - 포함 표본은 paired/SUCCESS, 실제 관측 범위 안의 유효한 시작·종료, 필수 파일의 완전 읽기와 파싱 품질을 확인한다. 불완전 실행은 포함 사유가 있어도 거부한다. 후보/ERROR가 있는 실행은 명시적인 포함 사유가 필요하다. 제외 표본도 작업·실행·사유 관계를 저장한다.
-- `analysis.baseline.observe/build_items`를 재사용한다. 현재 지원 값은 공정 전체와 Step 경계의 수행 시간(ms)이다. Function 파라미터 학습은 -186이 제공한 계약으로 후속 연결하며 없는 값을 만들지 않는다.
+- `analysis.baseline.observe/build_items`를 재사용한다. 지원 값은 공정 전체와 Step 경계의 수행 시간(ms), 그리고 파라미터(-186)다.
+- 파라미터 항목(`kind: parameter`, key `param:{값 주인}:{이름}`, 예 `param:submodule2:temp`, 단위가 없으면 `unknown`): Function은 공정과 확인된 관계가 없으므로(D01) 표본 공정의 Run~End 시각 안, 같은 PM의 param 줄만 쓴다. 값은 Function 실행(Subfunction 줄은 부모 Function)마다 평균 하나이고 모든 표본의 실행 평균을 모아 통계를 낸다. occurrence는 1로 요청한다. `sample_count`는 값을 낸 표본 공정 수다. sample_refs는 그 param 줄이며 AI 근거 상한(항목당 400) 때문에 앞 400개까지만 남긴다(통계는 전체 값). 원인 연결이 아니라 "공정 시간에 관측"이다.
 - 같은 key/occurrence의 표본끼리 통계를 계산한다. 항목별 결측·단위 불일치의 제외 사유는 metrics_json.excluded_items에 남긴다. 유효 표본 0개인 항목은 422다. 5개 미만과 표본 1개의 σ=0 경고는 미리보기 및 저장 metrics_json.warnings에 남긴다.
 - 각 sample_refs는 실제 저장 이벤트의 job_id·event_id·source_root·source_file·line_no·원형 ts다. Step의 종료 이벤트를 만들지 않고 확인된 boundary_event_id로 시간을 계산한다. 단일 요청의 원문 이벤트 합계는 10,000개, process/자식 Step은 표본당 1,000개, 계산 예산은 5초, 응답은 1MiB로 제한한다. 한도를 넘으면 503 QUERY_BUDGET_EXCEEDED다.
 - 내부 AI BaselineStatistic은 표본 200개 × 시작/종료 2개인 항목당 인용 400개를 허용한다. 기존 사건/근거 패키지의 전체 조회·입력 토큰 예산은 유지한다. 모든 항목·표본을 무제한 AI 입력에 넣는다는 뜻은 아니다.

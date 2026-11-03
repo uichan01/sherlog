@@ -21,10 +21,10 @@ from analysis.ordering import StreamFile, segments
 
 # BE 2가 읽는 attrs 키. 나머지는 버린다(근거 원문은 DB에서 다시 읽는다)
 ATTR_KEYS = ("lot", "pj", "recipe", "wafer", "slot", "step_no", "step_name", "subfunction", "alarm_id",
-             "error", "target_function", "target_submodule")
+             "error", "target_function", "target_submodule", "owner")
 # event_batches(file_id, fields=FIELDS)로 읽을 열. log_type은 파일 쪽 값이라 흐름에서 채운다
 FIELDS = ("event_id", "pm", "ts", "submodule", "function", "status", "event_type", "process_type", "level",
-          "message", "attrs_json")
+          "message", "attrs_json", "params_json")
 _NO_ATTRS: dict = {}  # 읽기 전용으로 공유한다
 
 
@@ -43,6 +43,7 @@ class Event(NamedTuple):
     level: Optional[str]
     message: str
     attrs: dict
+    params: tuple = ()  # param 줄만 (이름, 값, 단위). 나머지 줄은 풀지 않는다(-186)
 
 
 def _events(rows: Iterable[dict], log_type: str, pool: dict) -> List[Event]:
@@ -60,8 +61,10 @@ def _events(rows: Iterable[dict], log_type: str, pool: dict) -> List[Event]:
             attrs = {k: found[k] for k in ATTR_KEYS if found.get(k) is not None} or _NO_ATTRS
         pm, sub, fn, st, et, pt, lv = (r["pm"], r["submodule"], r["function"], r["status"], r["event_type"],
                                        r["process_type"], r["level"])
+        params = (tuple((v["name"], v["value"], v.get("unit")) for v in json.loads(r["params_json"]))
+                  if et == "param" and r["params_json"] not in (None, "[]") else ())
         out.append(Event(r["event_id"], log_type, same(pm, pm), r["ts"], same(sub, sub), same(fn, fn), same(st, st),
-                         same(et, et), same(pt, pt), same(lv, lv), r["message"], attrs))
+                         same(et, et), same(pt, pt), same(lv, lv), r["message"], attrs, params))
     return out
 
 

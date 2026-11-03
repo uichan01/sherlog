@@ -6,7 +6,7 @@
 
 AnalysisContext는 저장 incident_evidence, 사건 실행과 가장 가까운 Process의 관측 상태·duration·metrics, 작업에 적용된 정상 기준을 읽는다. 임의 외부 URL·파일 검색이나 다른 사건 검색을 추가하지 않는다. 관련 실행·전환점 검색 확장은 -77/-84의 저장 근거 생성과 연결할 후속이다.
 
-정상 기준은 Process.baseline_id와 작업 생성 당시 config.baselines의 동결 선택이 일치해야 한다. PM·recipe·PROC/POST·profile_version·rules_version을 대조한다. baseline_execution.included=1인 완료 full 작업의 호환 Process만 표본으로 허용하며 대상 Process 자체를 정상 표본으로 사용할 수 없다. item.sample_refs는 그 포함 실행 또는 자식의 실제 저장 이벤트/시작·종료여야 한다. 제외 표본·다른 기준·다른 recipe의 원문을 가져오지 않는다. 기준이 적용되지 않았으면 baseline=null이다.
+정상 기준은 Process.baseline_id와 작업 생성 당시 config.baselines의 동결 선택이 일치해야 한다. PM·recipe·PROC/POST·profile_version·rules_version을 대조한다. baseline_execution.included=1인 완료 full 작업의 호환 Process만 표본으로 허용하며 대상 Process 자체를 정상 표본으로 사용할 수 없다. item.sample_refs는 그 포함 실행 또는 자식의 실제 저장 이벤트/시작·종료여야 한다. 파라미터 항목(-186)은 포함 표본 공정의 Run~End 시각 안 param 줄도 허용한다(Function은 공정의 자식이 아니라 시각으로만 연결). 제외 표본·다른 기준·다른 recipe의 원문을 가져오지 않는다. 기준이 적용되지 않았으면 baseline=null이다.
 
 기존 normal_baseline.metrics_json의 {rules_version,items}를 읽고 통계를 재계산하지 않는다. 계산 엔진(-80)과 정상 기준 API(-81)는 후속이다. 기준 관계는 최대 200개, 항목 200개, 고유 표본 원문 1,000개, 기준 JSON 1 MiB로 제한한다. 같은 이벤트를 여러 항목이 참조하면 출처·파일·행·시각이 일치해야 한다. 불일치는 409 BASELINE_SCOPE_MISMATCH다.
 

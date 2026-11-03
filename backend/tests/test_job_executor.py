@@ -370,3 +370,58 @@ def test_selected_baseline_turns_duration_deviations_into_incidents(running, tmp
     issues = json.loads(next(r for r in rows(runtime) if r['job_id'] == third)['error_json'])['issues']
     assert [i['code'] for i in issues] == ['BASELINE_RULES_MISMATCH']
     assert not any(x.baseline_id for x in processes(third))
+
+
+@pytest.mark.slow
+def test_parameter_baseline_finds_the_shifted_sensor_in_the_target_process(running, tmp_path):
+    """-186: S4 (submodule2 temp 34 -> 38 in the target process). Baseline = the day's other clean PROC windows."""
+    from api.evidence_repository import applied_baseline, execution_scope
+
+    client, runtime, _ = running
+    run = generated(running, tmp_path, 'S4')
+    truth = json.loads((run / 'ground_truth.json').read_text(encoding='utf-8'))
+    labels = {x['generator_event_id']: x for x in map(json.loads, (run / 'labels.jsonl').read_text(encoding='utf-8').splitlines())
+              if x['log_type'] != 'sequence'}  # one generator event can also be duplicated in sequence
+    start = labels[truth['target_process_start_event_id']]
+    target = path_id(f"process:{start['source_root']}/{start['source_file']}:{start['line_no']}")
+    first = submit(client, runtime)
+
+    response = client.get(f'/api/jobs/{first}/executions', params={'execution_type': 'process', 'limit': 500})
+    processes = [runtime.executions.detail(first, x['execution_id']) for x in response.json()['items']]
+    flagged = {r['execution_id'] for r in rows(runtime, 'incident')}
+    samples = [x for x in processes if x.process_type == 'PROC' and x.end_status == 'SUCCESS' and x.execution_id != target
+               and x.attributes.recipe.state == 'confirmed' and x.execution_id not in flagged]
+    recipe = next(x.attributes.recipe.value for x in processes if x.execution_id == target)
+    samples = [x for x in samples if x.attributes.recipe.value == recipe]
+    key = 'param:submodule2:temp'
+    response = client.post('/api/normal-baselines', json=dict(
+        profile_version=runtime.jobs.repository.get(first).profile_version, module_id=MODULE, recipe=recipe,
+        process_type='PROC', samples=[dict(job_id=first, execution_id=x.execution_id, included=True, reason=None)
+                                      for x in samples],
+        items=[dict(key=key, occurrence=1, kind='parameter', unit='unknown', range=dict(mode='mean_3sigma'))]))
+    assert response.status_code == 201, response.text
+    baseline = response.json()
+    (item,) = baseline['items']
+    assert item['sample_count'] == len(samples) and item['upper'] < 37.7  # the shifted readings are 37.7~38.1
+
+    second = submit(client, runtime, baselines=[dict(recipe=recipe, process_type='PROC', baseline_id=baseline['baseline_id'])])
+    assert runtime.jobs.repository.get(second).status == 'completed'
+    response = client.get(f'/api/jobs/{second}/incidents', params={'limit': 500})
+    found = {i['execution_id']: i for i in response.json()['items'] if i['candidate_type'] == 'parameter'}
+    assert target in found
+    detail = runtime.incidents.detail(second, found[target]['incident_id'])
+    metrics = detail.incident.metrics
+    assert (metrics['rule_id'], metrics['observation'], metrics['baseline_id']) == (
+        'parameter_out_of_range', 'PROCESS_WINDOW', baseline['baseline_id'])
+    shifted = [x for x in metrics['items'] if x['item_key'] == key and x['value'] > item['upper']]
+    assert shifted and 37.7 <= shifted[0]['value'] <= 38.1
+    roles = dict((e.record.event.event_id, e.role) for e in detail.evidence)
+    want = {f"{labels[r['event_id']]['source_root']}/{labels[r['event_id']]['source_file']}:{labels[r['event_id']]['line_no']}"
+            for r in truth['anomaly_details']['readings']}
+    assert want <= {e for e, role in roles.items() if role == 'related'}  # the three shifted readings are the evidence
+
+    with runtime.database.reader() as unit:  # AI evidence accepts the window readings as baseline citations
+        job_row = unit.fetchone('SELECT * FROM analysis_job WHERE job_id=?', (second,))
+        _, scope = execution_scope(unit, second, target)
+        applied = applied_baseline(unit, job_row, json.loads(job_row['config_json']), scope)
+    assert applied.baseline_id == baseline['baseline_id'] and any(e.record.event.event_type == 'param' for e in applied.evidence)
