@@ -148,3 +148,40 @@ class BaselineComparison(ApiModel):
     baseline_id: NonEmpty
     cells: list[BaselineCell]
     warnings: list[str]
+
+
+class ModuleGroup(ApiModel):
+    job_id: NonEmpty
+    recipe: NonEmpty
+    process_type: ProcessType
+
+
+class ModuleComparisonRequest(ApiModel):
+    groups: list[ModuleGroup] = Field(min_length=2, max_length=6, json_schema_extra={'uniqueItems': True})
+    reference: Literal['median', 'first']
+
+
+class ModuleCell(ApiModel):
+    """-83: one group x item. Missing or incomparable values are null with a reason and band unavailable."""
+    group_index: int = Field(ge=0, le=5)
+    key: str
+    occurrence: int = Field(ge=1)
+    sample_count: int = Field(ge=0)
+    mean_ms: Number | None
+    reference_ms: Number | None
+    delta_ms: Number | None
+    delta_percent: Number | None
+    band: Literal['none', 'orange', 'red', 'unavailable']
+    reason: str | None
+
+
+class TopItem(ApiModel):
+    key: str
+    occurrence: int = Field(ge=1)
+
+
+class ModuleComparison(ApiModel):
+    groups: list[ModuleGroup]
+    reference: Literal['median', 'first']
+    cells: list[ModuleCell]
+    top_items: list[TopItem] = Field(max_length=4)

@@ -347,3 +347,32 @@ def test_compare_returns_value_sigma_and_reasons_per_execution_and_item(prepared
     error(c.post(url, json=dict(executions=[dict(job_id='j1', execution_id='p4')])), 409, 'BASELINE_SCOPE_MISMATCH')
     error(c.post(url, json=dict(executions=[dict(job_id='j1', execution_id='nope')])), 409, 'BASELINE_SAMPLE_INVALID')
     error(c.post(URL + '/missing/compare', json=dict(executions=refs)), 404, 'RESOURCE_NOT_FOUND')
+
+
+def test_compare_modules_groups_completed_processes_and_rejects_bad_groups(prepared):
+    """-83: (job, recipe, process_type) groups of paired SUCCESS processes; scope, duplicates and empty groups refused."""
+    c, runtime, day = prepared
+    seed(runtime, day, job='j2')
+    seed(runtime, day, job='j3', status='failed')
+    def save(u):
+        run(u, 'p2', ordinal=2, start='2026-10-06T18:00:01', end='2026-10-06T18:00:01.300')            # j1: 100, 300
+        run(u, 'p3', ordinal=3, start='2026-10-06T18:00:02', end='2026-10-06T18:00:02.900', end_status='ABORTED')  # not counted
+        run(u, 'q1', job='j2', start='2026-10-06T19:00:00', end='2026-10-06T19:00:00.220')            # j2: 220
+        run(u, 'q2', job='j2', ordinal=2, start='2026-10-06T19:00:01', end='2026-10-06T19:00:01.050',
+            attrs={'recipe': 'R2', 'lot': 'L1', 'wafer': 'w1', 'slot': '01'})                           # other recipe
+        u.execute("UPDATE parsed_event SET pm='Module1'")
+    runtime.database.write(save)
+    url = '/api/comparisons/modules'
+    group = lambda job, recipe='R1': dict(job_id=job, recipe=recipe, process_type='PROC')
+    got = valid(c.post(url, json=dict(groups=[group('j1'), group('j2')], reference='first')), 'ModuleComparison')
+    assert [(x['group_index'], x['key'], x['sample_count'], x['mean_ms'], x['delta_ms'], x['delta_percent'], x['band'])
+            for x in got['cells']] == [(0, 'process', 2, 200.0, 0.0, 0.0, 'none'), (1, 'process', 1, 220.0, 20.0, 10.0, 'red')]
+    assert got['top_items'] == [{'key': 'process', 'occurrence': 1}] and got['groups'][1]['job_id'] == 'j2'
+
+    error(c.post(url, json=dict(groups=[group('j1')], reference='first')), 422, 'VALIDATION_ERROR')
+    error(c.post(url, json=dict(groups=[group('j1')] * 2, reference='first')), 422, 'VALIDATION_ERROR')
+    error(c.post(url, json=dict(groups=[group(f'j{i}') for i in range(7)], reference='first')), 422, 'VALIDATION_ERROR')
+    error(c.post(url, json=dict(groups=[group('j1'), group('j2', 'R2')], reference='first')), 409, 'BASELINE_SCOPE_MISMATCH')
+    error(c.post(url, json=dict(groups=[group('j1', 'R9'), group('j2', 'R9')], reference='first')), 409, 'BASELINE_SAMPLE_INVALID')
+    error(c.post(url, json=dict(groups=[group('j1'), group('j3')], reference='first')), 409, 'BASELINE_SAMPLE_INVALID')
+    error(c.post(url, json=dict(groups=[group('j1'), group('nope')], reference='first')), 404, 'RESOURCE_NOT_FOUND')

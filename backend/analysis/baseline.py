@@ -370,3 +370,60 @@ def deviation_incidents(segs, hierarchy: Hierarchy, baselines: Dict[tuple, dict]
                 [(x.start_event_id, "trigger"), *[(i, "boundary") for i in (x.end_event_id,) if i],
                  *[(i, "related") for i in related]], (None, run.ts, 1)))
     return incidents, applied
+
+
+BANDS = ((Decimal(10), "red"), (Decimal(5), "orange"))  # D06 P1 모듈 비교 색: <5 none, 5~10 orange, ≥10 red
+
+
+def module_comparison(groups: List[List[List[Observation]]], reference: str):
+    """-83: 공정군(그룹)마다 Step·공정 수행 시간 평균을 (key, occurrence)로 맞춰 비교한다(웨이퍼끼리 짝짓지 않음).
+
+    groups[i] = 그 그룹의 완료 공정마다 observe 결과. reference = "median"(그룹 평균의 중앙값) | "first"(첫 그룹 평균).
+    값이 없는 그룹은 0으로 채우지 않고 missing_item, 기준이 0이면 delta_percent null(zero_reference).
+    돌려주는 값: (cells, top_items). top_items는 항목별 최대 |delta_percent|가 큰 순 4개, 동률은 key·occurrence 순.
+    """
+    items = sorted({(o.key, o.occurrence) for group in groups for runs in group for o in runs
+                    if o.kind == "duration" and o.unit == "ms"}, key=_item_order)
+    cells, worst = [], {}
+    for key, occurrence in items:
+        means = []
+        for group in groups:
+            values = [o.value for runs in group for o in runs
+                      if (o.key, o.occurrence) == (key, occurrence) and o.unit == "ms" and o.value is not None]
+            means.append((_mean(values) if values else None, len(values)))
+        present = [m for m, _ in means if m is not None]
+        ref = means[0][0] if reference == "first" else _median(present) if present else None
+        for index, (mean, count) in enumerate(means):
+            cell = {"group_index": index, "key": key, "occurrence": occurrence, "sample_count": count,
+                    "mean_ms": None if mean is None else float(mean), "reference_ms": None if ref is None else float(ref),
+                    "delta_ms": None, "delta_percent": None, "band": "unavailable", "reason": None}
+            if mean is None:
+                cell["reason"] = "missing_item"
+            elif ref is None:
+                cell["reason"] = "reference_unavailable"
+            else:
+                cell["delta_ms"] = float(mean - ref)
+                if ref == 0:
+                    cell["reason"] = "zero_reference"
+                else:
+                    percent = (mean - ref) * 100 / abs(ref)
+                    cell["delta_percent"] = float(percent)
+                    cell["band"] = next((band for edge, band in BANDS if abs(percent) >= edge), "none")
+                    worst[(key, occurrence)] = max(worst.get((key, occurrence), Decimal(0)), abs(percent))
+            cells.append(cell)
+    top = sorted(worst.items(), key=lambda kv: (-kv[1], kv[0][0], kv[0][1]))[:4]
+    return cells, [{"key": k, "occurrence": o} for (k, o), _ in top]
+
+
+def _item_order(item):
+    key, occurrence = item
+    if key == "process":
+        return (0, 0, key, occurrence)
+    number = key.split(":")[1] if key.count(":") >= 2 else ""
+    return (1, int(number) if number.isdigit() else 10 ** 9, key, occurrence)
+
+
+def _median(values: List[Decimal]) -> Decimal:
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2

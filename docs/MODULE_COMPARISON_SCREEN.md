@@ -19,7 +19,7 @@
 ## 데이터와 계산
 
 - `frontend/src/renderer/src/results/module-comparison/`에 타입, 순수 계산 모델, 목업 어댑터, 화면, 스타일을 분리했다.
-- `ComparisonAdapter.load(seed, signal)`는 이번 화면의 FE 내부 경계다. 확정된 HTTP endpoint나 서버 응답 형식이 아니다. 실제 모듈 비교 API는 저장소 문서에서 계획 단계다.
+- `ComparisonAdapter.load(seed, signal)`는 이번 화면의 FE 내부 경계다. 확정된 HTTP endpoint나 서버 응답 형식이 아니다. 실제 모듈 비교 API는 -83에서 BE가 구현했다(`POST /api/comparisons/modules`, 생성 bridge 포함). FE 화면 연결은 아직이다.
 - 현재 어댑터는 합성 공정군만 반환한다. 처음 4개를 미리 선택하며, 추가 공정군이 합성 예시임을 화면에 표시한다. 경로 탐색·접근 권한·실제 파싱·실제 분석 결과를 조회하지 않는다.
 - `paired`이며 정상 End인 완료 실행만 표본으로 사용한다. 중단·미완료 실행은 제외 수로 표시한다. 평균, 모집단 표준편차, 유효·결측·제외 수와 표본 5개 미만 안내를 제공한다.
 - 단계 키·회차를 맞추고 단위를 확인한다. 단위 불일치는 자동 환산하지 않는다. 같은 실행의 단계·회차 중복, 결측·유효하지 않은 값은 이유를 표시하며 0으로 대체하지 않는다.

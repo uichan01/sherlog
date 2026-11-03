@@ -5714,10 +5714,30 @@
                 }
               }
             }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P1",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + BE 2",
         "x-screens": [
           "SC-10"
@@ -10848,33 +10868,7 @@
           "groups": {
             "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "job_id": {
-                  "type": "string",
-                  "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-                  "minLength": 1
-                },
-                "recipe": {
-                  "type": "string",
-                  "description": "",
-                  "minLength": 1
-                },
-                "process_type": {
-                  "type": "string",
-                  "enum": [
-                    "PROC",
-                    "POST"
-                  ],
-                  "description": ""
-                }
-              },
-              "required": [
-                "job_id",
-                "recipe",
-                "process_type"
-              ]
+              "$ref": "#/components/schemas/ModuleGroup"
             },
             "description": "",
             "minItems": 2,
@@ -11005,32 +10999,7 @@
           "groups": {
             "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "job_id": {
-                  "type": "string",
-                  "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-                  "minLength": 1
-                },
-                "recipe": {
-                  "type": "string",
-                  "description": ""
-                },
-                "process_type": {
-                  "type": "string",
-                  "enum": [
-                    "PROC",
-                    "POST"
-                  ],
-                  "description": ""
-                }
-              },
-              "required": [
-                "job_id",
-                "recipe",
-                "process_type"
-              ]
+              "$ref": "#/components/schemas/ModuleGroup"
             },
             "description": ""
           },
@@ -11052,23 +11021,7 @@
           "top_items": {
             "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "key": {
-                  "type": "string",
-                  "description": ""
-                },
-                "occurrence": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "description": ""
-                }
-              },
-              "required": [
-                "key",
-                "occurrence"
-              ]
+              "$ref": "#/components/schemas/TopItem"
             },
             "description": "",
             "maxItems": 4
@@ -13261,6 +13214,54 @@
         ],
         "title": "ErrorPattern",
         "type": "object"
+      },
+      "ModuleGroup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "recipe": {
+            "type": "string",
+            "description": "",
+            "minLength": 1
+          },
+          "process_type": {
+            "type": "string",
+            "enum": [
+              "PROC",
+              "POST"
+            ],
+            "description": ""
+          }
+        },
+        "required": [
+          "job_id",
+          "recipe",
+          "process_type"
+        ]
+      },
+      "TopItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": ""
+          },
+          "occurrence": {
+            "type": "integer",
+            "minimum": 1,
+            "description": ""
+          }
+        },
+        "required": [
+          "key",
+          "occurrence"
+        ]
       }
     },
     "securitySchemes": {
