@@ -4,7 +4,7 @@ import json
 import secrets
 import threading
 
-from analysis.baseline import ItemRequest, build_items, observe, sample_reasons, scope_mismatch
+from analysis.baseline import ItemRequest, build_items, observe, readings, sample_reasons, scope_mismatch
 from analysis.hierarchy import Execution, Hierarchy
 from analysis.ordering import ts_micros
 from api.baseline_models import Baseline, BaselinePreview, BaselineSummaryPage
@@ -131,8 +131,37 @@ class BaselineService:
                 IN (SELECT value FROM json_each(?)) LIMIT 1''', (sample.job_id, array(ids)))
             if (has_candidate or any(r['level'] == 'ERROR' for r in events)) and not (sample.reason and sample.reason.strip()):
                 reject('BASELINE_SAMPLE_REVIEW_REQUIRED', 'samples.reason', '명시적 포함 사유가 필요합니다.', 422)
-        observations = observe(Hierarchy(executions, {}, []), by_id)[sample.execution_id]
+        found = None
+        if any(v.kind == 'parameter' for v in body.items):
+            found, extra = self._readings(unit, sample.job_id, by_id.get(proc.start_event_id),
+                                          by_id.get(proc.end_event_id), remaining - len(events))
+            events = events + extra
+        observations = observe(Hierarchy(executions, {}, []), by_id, found)[sample.execution_id]
         return observations, events
+
+    def _readings(self, unit, job_id, start, end, remaining):
+        """-186: param lines on the process's PM between its Run and End, grouped by their Function.
+
+        Functions are not children of the process (D01), so only the time window ties them to it.
+        """
+        if start is None or end is None or ts_micros(start.ts) is None or ts_micros(end.ts) is None:
+            return [], []
+        rows = unit.fetchall('''SELECT e.*,f.source_root,f.source_file,f.log_type,j.profile_version
+            FROM parsed_event e JOIN log_file f ON f.job_id=e.job_id AND f.file_id=e.file_id
+            JOIN analysis_job j ON j.job_id=e.job_id WHERE e.job_id=? AND e.ts>=? AND e.ts<=?
+            AND e.event_type='param' AND e.pm IS ? ORDER BY e.event_id LIMIT ?''',
+            (job_id, start.ts[:19], end.ts[:19] + '~', start.pm, remaining + 1))
+        if len(rows) > remaining:
+            budget_exceeded()
+        parents, ask = {}, {r['execution_id'] for r in rows} - {None}
+        while ask:  # Subfunction -> Function: one more hop at most
+            found = unit.fetchall('''SELECT execution_id,execution_type,parent_execution_id FROM execution
+                WHERE job_id=? AND execution_id IN (SELECT value FROM json_each(?))''', (job_id, array(sorted(ask))))
+            parents.update({r['execution_id']: (r['execution_type'], r['parent_execution_id']) for r in found})
+            ask = {r['parent_execution_id'] for r in found if r['execution_type'] != 'function'} - {None} - parents.keys()
+        events = [restore_event(r) for r in rows]
+        attribution = {r['event_id']: r['execution_id'] for r in rows if r['execution_id']}
+        return readings(events, attribution, parents), rows
 
     def calculate(self, unit, body, settings):
         module = find_module(settings, body.module_id)

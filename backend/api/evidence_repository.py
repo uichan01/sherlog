@@ -95,6 +95,12 @@ def applied_baseline(unit, job, config, process):
         if not allowed:
             allowed = any(sj == source_job and event_id in (sample.start_event_id, sample.end_event_id)
                           for (sj, _), sample in sample_rows.items())
+        if not allowed and event.event_type == 'param':  # -186: parameter items cite lines in the process window
+            moment = ts_micros(event.ts)
+            allowed = moment is not None and any(
+                sj == source_job and ts_micros(sample.start_ts) is not None and ts_micros(sample.end_ts) is not None
+                and ts_micros(sample.start_ts) <= moment <= ts_micros(sample.end_ts)
+                for (sj, _), sample in sample_rows.items())
         if (not allowed or (citation.source_root, citation.source_file, citation.line_no) != (event.source_root, event.source_file, event.line_no)
                 or ((citation.ts is None) != (event.ts is None))
                 or (citation.ts is not None and (ts_micros(citation.ts) is None or ts_micros(citation.ts) != ts_micros(event.ts)))):

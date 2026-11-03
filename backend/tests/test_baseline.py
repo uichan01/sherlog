@@ -159,3 +159,37 @@ def test_dummy_logs_build_a_per_recipe_baseline_and_compare_deterministically():
     assert all(i["lower"] >= 0 and i["min"] <= i["mean"] <= i["max"] and len(i["sample_refs"]) == 20 for i in got.items)
     rows = compare(observed[same[0].execution_id], got.items, deviation_percent=5)
     assert all(r["reason"] is None and r["sigma"] is not None for r in rows)
+
+
+def test_parameter_items_pool_function_runs_in_the_process_window():
+    """-186: 공정 Run~End 안·같은 PM의 값만, Function 실행마다 평균 하나. 기준은 모든 실행을 모으고 비교는 실행마다."""
+    from analysis.baseline import Reading, parameter_observations, readings
+
+    def r(ts, fn, value, pm="PM1", key="param:submodule2:temp"):
+        return Reading(ts, pm, fn, key, "unknown", Decimal(str(value)), f"e{ts}")
+
+    found = sorted([r(10, "f1", 33), r(11, "f1", 35), r(20, "f2", 34), r(25, "f3", 30, pm="PM2"), r(99, "f4", 50)])
+    obs = parameter_observations(found, "PM1", 0, 30)  # f3 다른 PM, f4 창 밖
+    assert [(o.occurrence, o.value, o.event_ids) for o in obs] == [(1, Decimal(34), ("e10", "e11")), (2, Decimal(34), ("e20",))]
+
+    samples = [("j", "p1", obs), ("j", "p2", parameter_observations([r(5, "g1", 32), r(6, "g2", 36)], "PM1", 0, 30))]
+    req = ItemRequest("param:submodule2:temp", 1, "parameter", "unknown", {"mode": "min_max"})
+    (item,) = build_items(samples, [req]).items
+    assert (item["sample_count"], item["min"], item["max"], item["mean"]) == (2, 32.0, 36.0, 34.0)  # 표본 2개, 값 4개
+
+    now = parameter_observations([r(1, "h1", 34), r(2, "h2", 38)], "PM1", 0, 30)
+    rows = compare(now, [item], deviation_percent=5)
+    assert [(x["occurrence"], x["value"], x["candidate"]) for x in rows] == [(1, 34.0, False), (2, 38.0, True)]
+    assert compare([], [item], deviation_percent=5)[0]["reason"] == "missing_item"
+
+    # Subfunction 줄은 부모 Function, 숫자 아닌 값·시각 없는 줄·Function 밖 줄은 버림, 단위 없으면 unknown
+    from analysis.pipeline import Event
+    def ev_(n, ts, params, owner="submodule2"):
+        return Event(f"x:{n}", "submodule", "PM1", ts, "Submodule5", None, None, "param", None, None, "", {"owner": owner}, params)
+    got = readings([ev_(1, "2026-10-06T10:00:00.000", (("temp", 33.5, None),)),
+                    ev_(2, "2026-10-06T10:00:01.000", (("temp", "n/a", None),)),
+                    ev_(3, None, (("temp", 1.0, None),)),
+                    ev_(4, "2026-10-06T10:00:02.000", (("temp", 2.0, "C"),))],
+                   {"x:1": "sub:1", "x:2": "sub:1", "x:3": "sub:1", "x:4": "proc:1"},
+                   {"sub:1": ("subfunction", "fn:1"), "fn:1": ("function", None), "proc:1": ("process", None)})
+    assert [(g.function_id, g.key, g.unit, g.value) for g in got] == [("fn:1", "param:submodule2:temp", "unknown", Decimal("33.5"))]

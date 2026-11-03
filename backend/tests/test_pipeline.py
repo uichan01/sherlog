@@ -16,7 +16,8 @@ from test_jobs_api import prepared, running  # noqa: F401  pytest fixture
 def _row(e):
     """-252가 저장한 parsed_event 행을 FIELDS로 읽은 모양."""
     d = e.model_dump(mode="json")
-    return {f: encode_json(d["attrs"]) if f == "attrs_json" else d[f] for f in FIELDS}
+    d["attrs_json"], d["params_json"] = encode_json(d["attrs"]), encode_json(d["params"])
+    return {f: d[f] for f in FIELDS}
 
 
 def test_light_path_matches_parsed_events(tmp_path):
