@@ -3,7 +3,7 @@ import { BackendHistoryModel, activeHistoryRow } from './home/backendHistory.ts'
 import { AnalysisWizard, WizardPage } from './components/AnalysisWizard'
 import type { ResultSection, ResultNavigationRequest, ResultLinks } from './components/navigation'
 import { BackendResultWorkspace } from './results/backend/BackendResultWorkspace'
-import type { ApiJobProgress, ApiJobListItem } from '../../shared/api-types.ts'
+import type { ApiJobProgress, ApiJobListItem, ApiBaselineChoice } from '../../shared/api-types.ts'
 import { BackendJobModel, jobStatus } from './analysis-progress/backend/model.ts'
 import { BackendJobScreen } from './analysis-progress/backend/BackendJobScreen'
 import type { BackendReadingSelection } from './parsing-profile/backend/model.ts'
@@ -146,7 +146,8 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const isPreparation = (value: typeof step): value is PreparationStep => typeof value === 'number' || value === 'review' || value === 'baseline-create'
   const current = typeof step === 'number' ? step : step === 'review' ? 2 : step === 'baseline-create' ? 3 : 1
   const [previewSubmitting, setPreviewSubmitting] = useState(false)
-  const closeBlocked = Boolean(previewSubmitting || realState?.submitting || realState?.uncertain || realState?.suggestedId)
+  const [baselineBusy,setBaselineBusy]=useState(false)
+  const closeBlocked = Boolean(baselineBusy || previewSubmitting || realState?.submitting || realState?.uncertain || realState?.suggestedId)
   const page = wizardOpen || isPreparation(step) ? background : step
   function setStep(value: typeof step) {
     if (isPreparation(value)) { setDraftStep(value); if (!wizardOpen) setBackground(page === 'backend-job' ? 'home' : page); setWizardOpen(true); setHasDraft(true) }
@@ -237,7 +238,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     baselineStore.add(result); setCreatedBaseline({ readingKey: readingKey(reading), item: result.baseline }); setCreation(null); setStep(3)
   }
   function prepareActualJob(choice:BackendReadingSelection) { setActualReading(structuredClone(choice)); setStep(3) }
-  function confirmActualComparison() { if (!window.sherlog?.backend || !actualReading || realJob?.blocksNew() || trackedActive) return; setRealJob(new BackendJobModel(window.sherlog.backend,actualReading)); setStep(4) }
+  function confirmActualComparison(baselines:ApiBaselineChoice[]=[]) { if (!window.sherlog?.backend || !actualReading || realJob?.blocksNew() || trackedActive) return; const choice={...structuredClone(actualReading),baselines:structuredClone(baselines)};setActualReading(choice);setRealJob(new BackendJobModel(window.sherlog.backend,choice)); setStep(4) }
   function openActualStatus(id:string) {
     if(!window.sherlog?.backend)return
     if(realState?.id===id)setViewedJob(null)
@@ -356,7 +357,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     {review && <WizardPage page="review" active={step === 'review'}><ProfileReviewScreen key={review.id} launch={review} adapter={reviewSource} onBack={() => setStep(2)} onApproved={approveReview} /></WizardPage>}
     {creation && <WizardPage page="baseline-create" active={step === 'baseline-create'}><BaselineCreateScreen key={creation.id} scope={creation} adapter={creationSource} onCancel={() => { setCreation(null); setStep(3) }} onSaved={savedCreation} /></WizardPage>}
     {comparison && <WizardPage page="4" active={step === 4}><ConfirmationScreen onSubmitting={setPreviewSubmitting} key={confirmationKey(comparison)} selection={comparison} adapter={confirmationSource} onEdit={setStep} onStart={beginProgress} settingsSnapshot={draftSettings} /></WizardPage>}
-    {actualReading && logs?.dataSource === 'backend' && <WizardPage page="3" active={step === 3}><BackendComparisonScreen reading={actualReading} onBack={()=>setStep(2)} onNext={confirmActualComparison} blockedReason={realJob?.blocksNew()||trackedActive?'현재 작업이 끝나거나 취소된 뒤 새 분석을 접수할 수 있어요.':''}/></WizardPage>}
+    {actualReading && logs?.dataSource === 'backend' && <WizardPage page="3" active={step === 3}><BackendComparisonScreen onBusy={setBaselineBusy} key={actualReading.logs.moduleId+':'+actualReading.profile_version} api={window.sherlog!.backend} reading={actualReading} onBack={()=>setStep(2)} onNext={confirmActualComparison} blockedReason={realJob?.blocksNew()||trackedActive?'현재 작업이 끝나거나 취소된 뒤 새 분석을 접수할 수 있어요.':''}/></WizardPage>}
     {realJob?.choice && !realState?.id && <WizardPage page="4" active={step === 4 && logs?.dataSource === 'backend'}><BackendJobScreen key={realJob.viewKey} model={realJob} preparation onEdit={setStep} onResults={job => { setActualResult(structuredClone(job)); setStep('backend-results') }} onHome={storeDraft} onBack={() => setStep(3)} /></WizardPage>}
     </AnalysisWizard>
     {source.source === 'backend' && <BackendConnectionNotice onRecovered={() => { const state = settingsModel.snapshot(); if (!state.loaded && !state.loading) void settingsModel.load() }} />}

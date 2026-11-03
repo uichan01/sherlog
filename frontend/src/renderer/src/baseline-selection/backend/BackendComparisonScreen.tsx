@@ -1,37 +1,47 @@
-import { GitCompareArrows, CircleCheck } from 'lucide-react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import type { BackendApi } from '../../../../shared/backend.ts'
+import type { ApiBaselineChoice, ApiRangePolicy } from '../../../../shared/api-types.ts'
 import { AnalysisFooter } from '../../components/AnalysisWizard'
 import { AnalysisSteps } from '../../components/AnalysisSteps'
-import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
-import { formatDate } from '../../log-selection/calendar.ts'
+import { SherlogSelect } from '../../components/ui/select'
 import type { BackendReadingSelection } from '../../parsing-profile/backend/model.ts'
-import { backendBaselineAvailability, type BackendBaselineAvailability } from './availability.ts'
+import { BackendBaselineModel, executionScope } from './model.ts'
 import './style.css'
-
-export function BackendComparisonScreen({reading,onBack,onNext,blockedReason='',availability=backendBaselineAvailability}:{
-  reading:BackendReadingSelection
-  onBack:()=>void
-  onNext:()=>void
-  blockedReason?:string
-  availability?:BackendBaselineAvailability
-}) {
-  return <main className="selection-main backend-comparison-main">
-    <h1 className="title-1" tabIndex={-1}>비교 기준</h1>
-    <AnalysisSteps current={3} logLabel={`${formatDate(reading.logs.date)} · ${reading.logs.moduleId}`} profileLabel={reading.profile_version}/>
-    <p className="backend-comparison-intro body-2">정상 기준은 같은 레시피의 실행 시간과 파라미터를 비교할 때 사용해요. 선택 없이도 다음 단계로 진행할 수 있어요.</p>
-
-    <Card className="backend-comparison-card" role="region" aria-label="현재 분석 대상">
-      <div className="backend-comparison-heading"><h2 className="title-3">현재 분석 대상</h2><Badge variant="outline" className="comparison-profile-confirmed">프로파일 확인 완료</Badge></div>
-      <dl className="backend-comparison-context"><div><dt>로그 날짜</dt><dd>{formatDate(reading.logs.date)}</dd></div><div><dt>모듈</dt><dd>{reading.logs.moduleId}</dd></div><div><dt>파싱 프로파일</dt><dd title={reading.profile_version}>{reading.profile_version}</dd></div></dl>
-    </Card>
-
-    <Card className="backend-comparison-card" role="region" aria-label="정상 기준 선택">
-      <div className="backend-comparison-heading"><h2 className="title-3">정상 기준</h2><Badge variant="outline" className="comparison-optional">선택 사항</Badge></div>
-      {availability.state==='not-connected'&&<div className="backend-comparison-unavailable" role="status"><div className="comparison-empty-icon"><GitCompareArrows aria-hidden="true"/></div><h3 className="title-3">정상 기준 선택은 준비 중이에요</h3><p>현재는 정상 기준을 선택하거나 만들 수 없어요.<br/>이번 분석은 정상 기준 없이 진행해 주세요.</p><span className="caption">정상 기준과의 수행 시간·파라미터 범위 비교는 포함하지 않아요.</span></div>}
-      <div className="backend-comparison-choice"><CircleCheck aria-hidden="true"/><div><strong>이번 분석 · 정상 기준 비교 안 함</strong><p className="caption">선택한 로그와 프로파일은 그대로 유지돼요.</p></div></div>
-    </Card>
-
-    <AnalysisFooter className="selection-footer wizard-navigation-footer backend-comparison-footer"><Button variant="outline" aria-label="이전 · 읽는 방법" onClick={onBack}>이전</Button>{blockedReason&&<p className="caption" role="status" id="backend-comparison-next-reason">{blockedReason}</p>}<Button aria-label="정상 기준 없이 진행" disabled={Boolean(blockedReason)} aria-describedby={blockedReason?'backend-comparison-next-reason':undefined} onClick={()=>{if(!blockedReason)onNext()}}>다음</Button></AnalysisFooter>
-  </main>
+const key=(x:{recipe:string;process_type:string})=>JSON.stringify([x.recipe,x.process_type])
+export function BackendComparisonScreen({api,reading,onBack,onNext,blockedReason='',onBusy}:{onBusy?:(busy:boolean)=>void;api:BackendApi;reading:BackendReadingSelection;onBack:()=>void;onNext:(choices:ApiBaselineChoice[])=>void;blockedReason?:string}) {
+ const [model]=useState(()=>new BackendBaselineModel(api,reading.logs.moduleId,reading.profile_version,reading.baselines)),s=useSyncExternalStore(model.subscribe,model.snapshot)
+ const [editing,setEditing]=useState(false),[mode,setMode]=useState<ApiRangePolicy['mode']>('min_max'),[percent,setPercent]=useState('5'),[lower,setLower]=useState('0'),[upper,setUpper]=useState('1000')
+ useEffect(()=>{void model.initialize();return model.dispose},[model])
+ useEffect(()=>{onBusy?.(s.busy||s.uncertain);return()=>onBusy?.(false)},[s.busy,s.uncertain,onBusy])
+ const groups=[...new Map(s.executions?.items.flatMap(x=>{const scope=executionScope(x);return scope?[[key(scope),scope] as const]:[]})||[]).values()]
+ useEffect(()=>setMode(s.items[0]?.range.mode||'min_max'),[s.items[0]?.range.mode])
+ const policy=(m=mode,p=percent,l=lower,u=upper)=>model.policy(m==='percent'?{mode:m,percent:p.trim()?Number(p):NaN}:m==='manual'?{mode:m,lower:l.trim()?Number(l):NaN,upper:u.trim()?Number(u):NaN}:{mode:m})
+ const pageButtons=(page:{next_cursor:string|null;previous_cursor:string|null}|undefined,action:(cursor?:string)=>void,label:string)=><div className="baseline-api-actions"><Button variant="outline" disabled={s.busy||!page?.previous_cursor} onClick={()=>action(page!.previous_cursor!)}>{label} 이전 페이지</Button><Button variant="outline" disabled={s.busy||!page?.next_cursor} onClick={()=>action(page!.next_cursor!)}>{label} 다음 페이지</Button></div>
+ return <main className="selection-main backend-comparison-main"><h1 className="title-1" tabIndex={-1}>비교 기준</h1><AnalysisSteps current={3} logLabel={reading.logs.date} profileLabel={reading.profile_version}/>
+ <p>같은 모듈과 승인 프로파일의 저장된 정상 기준을 고르거나 완료한 분석으로 새 기준을 만들 수 있어요. 선택은 선택 사항이에요.</p>
+ <p className="caption" role="note">이번 로그의 Recipe는 전체 파싱 전에는 확정할 수 없어요. 기준 참조는 작업에 저장하지만 현재 실행기의 정상 편차 비교 계산은 아직 연결되지 않았어요.</p>
+ {s.error&&<p role="alert">{s.error}</p>}{s.busy&&<p role="status">서버에서 확인 중이에요…</p>}
+ <Card className="baseline-api-card" role="region" aria-label="저장된 정상 기준"><div className="backend-comparison-heading"><h2 className="title-3">정상 기준 선택</h2><div className="baseline-api-actions"><Button variant="outline" disabled={s.busy} onClick={()=>void model.catalog()}>기준 목록 새로 조회</Button><Button variant="outline" disabled={s.busy} onClick={()=>{if(!s.uncertain)setEditing(x=>!x)}}>정상 기준 만들기</Button></div></div>
+ <div className="baseline-api-content">{s.catalog&&!s.catalog.items.length&&<p role="status">이 모듈과 프로파일의 저장된 기준이 없어요. 완료한 분석으로 새 기준을 만들거나 기준 없이 진행할 수 있어요.</p>}
+ {s.catalog&&<><div className="baseline-api-scroll"><table className="sl-table"><thead><tr>{['Recipe / 공정','버전','포함 표본 / 항목','선택'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{s.catalog.items.map(row=><tr key={row.baseline_id}><th>{row.recipe} / {row.process_type}</th><td>v{row.version}</td><td>{row.included_samples}개 / {row.item_count}개</td><td><Button variant="outline" disabled={s.busy} aria-pressed={s.selected[key(row)]?.baseline_id===row.baseline_id} onClick={()=>void model.choose(row.baseline_id)}>{s.selected[key(row)]?.baseline_id===row.baseline_id?'선택됨':'선택·상세 보기'}</Button></td></tr>)}</tbody></table></div>{pageButtons(s.catalog.page,cursor=>void model.catalog(cursor),'기준')}</>}
+ {Object.entries(s.selected).map(([id,b])=><section key={id} className="baseline-api-choice"><strong>{b.recipe} / {b.process_type} / v{b.version}</strong><Button variant="outline" disabled={s.busy} onClick={()=>model.remove(id)}>선택 해제</Button><details><summary>저장된 기준 항목과 근거 보기</summary>{b.items.map(x=><div key={x.key+':'+x.occurrence}><p>{x.key} #{x.occurrence}: {x.lower} ~ {x.upper} {x.unit}</p>{x.sample_refs.map((r,i)=><p className="caption" key={i}>{r.source_file}:{r.line_no} / {r.ts??'시각 미기록'} / 작업 {r.job_id}</p>)}</div>)}</details></section>)}</div></Card>
+ {editing&&<Card className="baseline-api-card" role="region" aria-label="실제 정상 기준 만들기"><div className="backend-comparison-heading"><h2 className="title-3">정상 기준 만들기</h2><Button variant="outline" disabled={s.busy||s.uncertain} onClick={()=>setEditing(false)}>만들기 닫기</Button></div><div className="baseline-api-content">
+ <p>현재 API는 공정·Step 수행 시간(ms)을 지원해요. 파라미터 학습과 기존 기준 덮어쓰기는 제공하지 않아요. 저장 버전과 ID는 서버가 정해요.</p>
+ <Button variant="outline" disabled={s.busy} onClick={()=>void model.jobs()}>완료한 작업 다시 조회</Button>
+ <label>학습할 완료 분석<SherlogSelect disabled={s.busy} value={s.jobId} onChange={e=>void model.executions(e.target.value)}><option value="">완료 분석 선택</option>{s.jobs?.items.filter(x=>x.profile_version===reading.profile_version).map(x=><option key={x.job_id} value={x.job_id}>{x.target_date} / {x.equipment_id} / {x.pm} / {x.job_id}</option>)}</SherlogSelect></label>
+ {s.jobs&&!s.jobs.items.some(x=>x.profile_version===reading.profile_version)&&<p role="status">현재 페이지에 같은 프로파일로 완료한 full 분석이 없어요. 다른 페이지를 확인하거나 먼저 로그 분석을 완료해 주세요.</p>}{pageButtons(s.jobs?.page,cursor=>void model.jobs(cursor),'학습 작업')}
+ {!!groups.length&&<label>기준 Recipe와 공정<SherlogSelect disabled={s.busy} value={s.scope?key(s.scope):''} onChange={e=>model.scope(e.target.value)}><option value="">Recipe / 공정 선택</option>{groups.map(x=><option key={key(x)} value={key(x)}>{x.recipe} / {x.process_type}</option>)}</SherlogSelect></label>}
+ {s.executions&&<><div className="baseline-api-scroll"><table className="sl-table"><thead><tr>{['학습 표본','실행 / 상태','수행 시간','포함·제외 사유','항목'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{s.executions.items.filter(x=>!s.scope||key(executionScope(x)||{recipe:'',process_type:''})===key(s.scope)).map(row=>{const sample=s.samples[row.execution_id],scope=executionScope(row);return <tr key={row.execution_id}><td><SherlogSelect aria-label={`${row.execution_id} 표본 선택`} disabled={s.busy||!s.scope||!scope} value={sample?(sample.included?'included':'excluded'):''} onChange={e=>model.sample(row.execution_id,e.target.value as ''|'included'|'excluded')}><option value="">선택 안 함</option><option value="included">포함</option><option value="excluded">제외 기록</option></SherlogSelect></td><th>{row.execution_id}<p className="caption">{row.pairing_status} / {row.end_status??'종료 미기록'}</p></th><td>{row.duration.value_ms===null?'계산 불가':row.duration.value_ms+' ms'}</td><td><input aria-label={`${row.execution_id} 표본 사유`} maxLength={2000} disabled={s.busy||!sample} value={sample?.reason||''} onChange={e=>model.sample(row.execution_id,sample!.included?'included':'excluded',e.target.value||null)}/></td><td><Button variant="outline" size="sm" disabled={s.busy||!sample?.included} onClick={()=>{setMode('min_max');void model.stepItems(row.execution_id)}}>이 공정의 Step 항목 읽기</Button></td></tr>})}</tbody></table></div>{!s.executions.items.length&&<p role="status">저장된 공정 실행이 없어요.</p>}{pageButtons(s.executions.page,cursor=>void model.executions(s.jobId,cursor),'공정')}</>}
+ <p className="caption">오류 후보가 있는 표본은 포함 사유를 입력해 주세요. 미완료·관측 불완전 표본 등 최종 학습 가능 여부는 서버에서 확인해요. 최대 200개예요. 학습 작업 목록을 다시 조회하거나 작업을 바꾸면 표본 선택은 초기화돼요.</p>
+ <fieldset disabled={s.busy}><legend>학습할 수행 시간 항목</legend>{s.items.map(item=><label className="sl-check" key={item.key+':'+item.occurrence}><input type="checkbox" checked onChange={()=>model.item(item.key,item.occurrence,false)}/>{item.key} #{item.occurrence} ({item.unit})</label>)}{!s.items.length&&<Button variant="outline" onClick={()=>model.item('process',1,true)}>공정 전체 수행 시간 추가</Button>}</fieldset>
+ <div className="baseline-api-actions"><label>정상 범위 계산<SherlogSelect disabled={s.busy} value={mode} onChange={e=>{const value=e.target.value as ApiRangePolicy['mode'];setMode(value);policy(value)}}><option value="min_max">최소~최대</option><option value="mean_3sigma">평균 ± 3σ</option><option value="percent">평균 대비 비율</option><option value="manual">직접 입력 (ms)</option></SherlogSelect></label>{mode==='percent'&&<label>비율 (%)<input type="number" disabled={s.busy} value={percent} onChange={e=>{setPercent(e.target.value);policy(mode,e.target.value)}}/></label>}{mode==='manual'&&<><label>하한 (ms)<input type="number" disabled={s.busy} value={lower} onChange={e=>{setLower(e.target.value);policy(mode,percent,e.target.value)}}/></label><label>상한 (ms)<input type="number" disabled={s.busy} value={upper} onChange={e=>{setUpper(e.target.value);policy(mode,percent,lower,e.target.value)}}/></label></>}</div>
+ <div className="baseline-api-actions"><Button variant="outline" disabled={s.busy||s.uncertain} onClick={()=>void model.preview()}>정상 기준 미리보기</Button><Button disabled={s.busy||s.uncertain||!s.preview||!!s.preview.warnings.length&&!s.warningsAccepted} onClick={()=>void model.save()}>새 정상 기준 저장</Button></div>
+ {s.preview&&<section aria-label="서버 정상 기준 미리보기"><h3>서버 미리보기</h3>{s.preview.items.map(x=><p key={x.key+':'+x.occurrence}>{x.key} #{x.occurrence} / 표본 {x.sample_count}개 / 평균 {x.mean} / σ {x.stddev} / 범위 {x.lower} ~ {x.upper} {x.unit}</p>)}{!!s.preview.warnings.length&&<><ul>{s.preview.warnings.map(x=><li key={x}>{x}</li>)}</ul><label className="sl-check"><input type="checkbox" checked={s.warningsAccepted} onChange={e=>model.accept(e.target.checked)} disabled={s.busy}/>적은 표본·표준편차 경고를 확인했어요</label></>}</section>}
+ {s.saved&&<p role="status">정상 기준 v{s.saved.version}을 서버에 저장했어요. 위 기준 목록에서 선택할 수 있어요.</p>}
+ {s.uncertain&&<div role="alert"><p>저장 응답을 확인하지 못했어요. 기준이 저장됐을 수 있으니 위 목록에서 버전과 상세를 먼저 확인해 주세요. 자동 재저장하지 않아요.</p><Button variant="outline" disabled={s.busy} onClick={()=>model.retryAfterChecking()}>저장 상태를 확인했어요 · 다시 작성</Button></div>}
+ </div></Card>}
+ <AnalysisFooter className="selection-footer wizard-navigation-footer backend-comparison-footer"><Button variant="outline" disabled={s.busy||s.uncertain} onClick={onBack}>이전 · 읽는 방법</Button>{blockedReason&&<p role="status">{blockedReason}</p>}<Button variant="outline" aria-label="정상 기준 없이 진행" disabled={s.busy||s.uncertain||!!blockedReason} onClick={()=>onNext([])}>정상 기준 없이 진행</Button><Button disabled={s.busy||s.uncertain||!!blockedReason||!Object.keys(s.selected).length} onClick={()=>onNext(model.choices())}>선택한 기준으로 다음</Button></AnalysisFooter>
+ </main>
 }

@@ -87,4 +87,4 @@ export class BackendProfileModel {
   selection(){const s=this.state;if(this.busy()||s.conflict||s.record?.profile.status!=='approved'||!s.fresh||!s.live||!reportAllows(s.live)||(s.live.warnings.length&&!s.warningsAccepted))return null;return structuredClone({source:'backend' as const,logs:this.logs,profile_version:s.record.profile_version,allow_alarm_unavailable:s.live.allow_alarm_unavailable,validation:s.live})}
   dispose=()=>{this.listSerial++;this.detailSerial++;this.mutationSerial++}
 }
-export type BackendReadingSelection = NonNullable<ReturnType<BackendProfileModel['selection']>>
+export type BackendReadingSelection = NonNullable<ReturnType<BackendProfileModel['selection']>> & {baselines?:import('../../../../shared/api-types.ts').ApiBaselineChoice[]}
