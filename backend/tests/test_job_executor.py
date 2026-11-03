@@ -468,3 +468,58 @@ def test_patch_comparison_shows_the_new_abort_alarms_and_step_times(running, tmp
     assert [x['recipe'] for x in both] == ['TEST_RCP_02'] and both[0]['delta_ms'] is not None
     one_sided = [x for x in got['steps'] if not (x['before_count'] and x['after_count'])]  # e.g. a POST recipe of one day
     assert all(x['reason'] in ('not_in_before', 'not_in_after') and x['delta_ms'] is None for x in one_sided)
+
+
+@pytest.mark.slow
+def test_patch_comparison_matches_the_ab_site_truth(running, tmp_path):
+    """-187 x -211: DATA's A/B site day (PM 1). B/truth/patch_diff.json lists every difference; the rest must be the same."""
+    import sys
+    from pathlib import Path
+
+    from api.settings_models import RootConfig
+    from parsing.error_dictionary import _template_of
+    from test_generator_labels import PROFILE
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'log_generator'))
+    from generate_site import generate_ab
+
+    client, runtime, _ = running
+    (item,) = generate_ab(tmp_path / 'ab', pms=1, days=1, seed=42)['pms']
+    runtime.database.write(lambda u: runtime.profiles.repository.insert(u, PROFILE.model_copy(update={'status': 'approved'})))
+    jobs = []
+    for side in ('A', 'B'):
+        site = tmp_path / 'ab' / side
+        settings, tag = runtime.settings.get()
+        module = settings.modules[0]
+        module.root.path_template, module.aliases = str(site / item['path_template']), [item['alarm_pm']]  # alarm lines name the PM
+        settings.alarm_roots = {module.equipment_id: RootConfig(path_template=str(site / item['alarm_root'] / '{날짜}.log'),
+                                                                source_type='SYNTHETIC', masking_scope='synthetic')}
+        runtime.settings.replace(settings, tag)
+        jobs.append(submit(client, runtime))
+    truth = json.loads((tmp_path / 'ab' / 'B' / 'truth' / 'patch_diff.json').read_text(encoding='utf-8'))['differences']
+    response = client.post('/api/comparisons/patches', json=dict(before_job_id=jobs[0], after_job_id=jobs[1]))
+    assert response.status_code == 200, response.text
+    got = response.json()
+
+    changed = set()
+    for diff in truth:
+        if diff['item'] in ('step_time', 'process_time'):
+            key = 'process' if diff['item'] == 'process_time' else f"step:{diff['step_no']}:{diff['step_name']}"
+            (row,) = [x for x in got['steps'] if (x['recipe'], x['process_type'], x['key']) == (diff['recipe'], diff['process_type'], key)]
+            assert (row['before_count'], row['after_count']) == (diff['runs'], diff['runs'])
+            assert abs(row['delta_ms'] - diff['delta_ms']) < 1e-6, (key, row)
+            changed.add(('steps', diff['recipe'], diff['process_type'], key))
+        elif diff['item'] == 'event_count':
+            (row,) = [x for x in got['events'] if (x['submodule'], x['level'], x['template'])
+                      == (diff['submodule'], diff['level'], _template_of(diff['message']))]
+            assert (row['before'], row['after']) == (diff['a'], diff['b'])
+            changed.add(('events', row['submodule'], row['level'], row['template']))
+        elif diff['item'] == 'alarm_count':
+            (row,) = [x for x in got['alarms'] if x['alarm_id'] == diff['alarm_id'].lstrip('0')]
+            assert row['after'] - row['before'] == diff['b'] - diff['a']  # episodes; each added alarm is one ACT..CLR
+            changed.add(('alarms', row['alarm_id']))
+    # Everything the truth does not list stays the same
+    assert all(x['change'] == 'same' for x in got['incidents']), [x for x in got['incidents'] if x['change'] != 'same']
+    assert all(x['change'] == 'same' for x in got['alarms'] if ('alarms', x['alarm_id']) not in changed)
+    assert all(x['change'] == 'same' for x in got['events'] if ('events', x['submodule'], x['level'], x['template']) not in changed)
+    steady = [x for x in got['steps'] if ('steps', x['recipe'], x['process_type'], x['key']) not in changed]
+    assert steady and all(x['delta_ms'] == 0 for x in steady), [x for x in steady if x['delta_ms'] != 0][:3]

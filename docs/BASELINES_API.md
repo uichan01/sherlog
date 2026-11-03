@@ -38,14 +38,15 @@
 
 ## 패치 전후 비교(-187)
 
-`POST /api/comparisons/patches`(`comparePatches`, FR-18)는 SW 패치나 정기 점검 전후의 두 분석을 비교한다. 요청은 `{before_job_id, after_job_id}`이고 응답은 `PatchComparison{before_job_id, after_job_id, incidents, alarms, steps, warnings}`다. 결과는 저장하지 않는다.
+`POST /api/comparisons/patches`(`comparePatches`, FR-18)는 SW 패치나 정기 점검 전후의 두 분석을 비교한다. 요청은 `{before_job_id, after_job_id}`이고 응답은 `PatchComparison{before_job_id, after_job_id, incidents, alarms, events, steps, warnings}`다. 결과는 저장하지 않는다.
 
 - 두 작업은 같은 모듈의 completed·full이어야 한다(다른 모듈 409 `BASELINE_SCOPE_MISMATCH`, 미완료 409 `BASELINE_SAMPLE_INVALID`, 같은 작업 422). 프로파일이 다르면(로그 형식 변경 등) 거부하지 않고 warnings에 `profile_changed`를 둔다.
 - `incidents`: 저장된 사건 후보를 -181 묶음 키(규칙·candidate_type·PM·Submodule·Function, error는 문장 템플릿)로 모아 작업마다 `selection.repeat_count` 합을 센다(-181 이전 작업은 행마다 1). 알람은 빼고 `alarms`에 둔다.
 - `alarms`: 알람 사건(ACT~CLR 구간)을 (PM, 알람 ID — 앞자리 0 제외)별로 센다.
-- `change`: 0 → n `added`, n → 0 `removed`, `increased`·`decreased`·`same`. 두 목록은 |after − before|가 큰 순(같으면 키 순)이고 500행까지다. 넘으면 warnings에 `incidents_truncated:N`·`alarms_truncated:N`.
+- `events`: WARN·ERROR 줄(알람 줄 제외)을 (PM, Submodule, 수준, 문장 템플릿)별로 센다. 혼자 있는 WARN은 사건 후보가 아니지만 패치로 생기거나 사라질 수 있다(-211 `event_count`). INFO 줄은 세지 않는다. 멘토 더미 방식 하루치(206만 줄)에서 WARN·ERROR 12.8만 줄·키 1,182개를 작업당 약 0.9초에 센다(로컬 Windows, SQL에서 원문 문장별로 먼저 묶고 템플릿은 Python). 키가 500개를 넘으면 큰 변화 순 500개만 주고 `events_truncated:N` 경고를 단다.
+- `change`: 0 → n `added`, n → 0 `removed`, `increased`·`decreased`·`same`. 세 목록은 |after − before|가 큰 순(같으면 키 순)이고 500행까지다. 넘으면 warnings에 `incidents_truncated:N`·`alarms_truncated:N`·`events_truncated:N`.
 - `steps`: 두 작업의 (recipe, process_type)마다 -83과 같은 계산(paired·SUCCESS 공정의 Step 평균)을 before 기준으로 한다. 하루치 전체를 읽으므로 원문 이벤트 예산은 작업마다 10,000개다(넘으면 503). 한쪽에만 있는 레시피·Step은 `not_in_before`/`not_in_after`이고 차이는 null이다. band는 -83과 같은 5/10% 경계다.
-- 검증: 생성기 S3(오류 없음, TEST_RCP_02) → S5(직접 오류로 공정 중단, 같은 레시피)에서 process_aborted 0→1 `added`, ERROR 0→2, 알람 4101·4102 `added`, TEST_RCP_02 공정 시간 차이가 나온다. DATA의 A/B 정답 세트(-211)가 나오면 그 정답과 대조하는 테스트를 더한다.
+- 검증: (1) DATA의 A/B 사이트(-211, `generate_ab` PM 1·1일) — `B/truth/patch_diff.json`의 네 차이(TEST_RCP_02 Step 2·공정 시간 +60초, Submodule12 WARN 줄 0→31, 알람 0164034 +3)가 그대로 나오고, 목록에 없는 사건·알람·줄·Step은 모두 `same`·차이 0이다. (2) 생성기 S3 → S5(같은 레시피): process_aborted 0→1 `added`, ERROR 0→2, 알람 4101·4102 `added`.
 
 ## 불변 저장과 참조
 

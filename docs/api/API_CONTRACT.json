@@ -13652,6 +13652,12 @@
             },
             "type": "array"
           },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/PatchEventRow"
+            },
+            "type": "array"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/PatchStepRow"
@@ -13672,10 +13678,75 @@
           "after_job_id",
           "incidents",
           "alarms",
+          "events",
           "steps",
           "warnings"
         ],
         "description": "패치 전후 두 분석의 차이. 결과는 저장하지 않는다."
+      },
+      "PatchEventRow": {
+        "properties": {
+          "pm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "submodule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "WARN",
+              "ERROR"
+            ]
+          },
+          "template": {
+            "type": "string"
+          },
+          "before": {
+            "type": "integer",
+            "minimum": 0.0
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0.0
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "added",
+              "removed",
+              "increased",
+              "decreased",
+              "same"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pm",
+          "submodule",
+          "level",
+          "template",
+          "before",
+          "after",
+          "change"
+        ],
+        "description": "WARN·ERROR 줄 수. (PM, Submodule, 수준, 문장 템플릿)별. 알람 줄은 alarms에 있다. 혼자 있는 WARN은 사건 후보가 아니지만 패치로 생기거나 사라질 수 있다."
       }
     },
     "securitySchemes": {
