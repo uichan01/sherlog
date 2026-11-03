@@ -39,16 +39,15 @@
 .baseline-table .baseline-create-button:disabled { border-color: var(--line); background: var(--fill-weak); color: var(--fg-tertiary); }
 .baseline-table tbody tr { position: relative; }
 .baseline-table tbody tr::after { content: ''; position: absolute; bottom: 0; left: 0; width: 100%; height: 1px; background: var(--line); mask: url('../assets/baseline-selection/81d26.svg') 0 0 / 1060px 1px no-repeat; pointer-events: none; }
-.baseline-table .baseline-select-cell { padding-inline: var(--space-2); }
+.baseline-table .baseline-select-cell { display: flex; flex-direction: column; gap: var(--space-2); padding-inline: var(--space-2); margin-block: var(--space-1); }
 .baseline-table [data-slot='select-trigger'] { width: 100%; min-width: 0; font-size: 12px; }
 .baseline-process { display: block; color: var(--fg-secondary); margin-top: var(--space-1); font-size: 11px; line-height: 16px; }
-.baseline-table .baseline-no-option { display: block; color: var(--warning); margin-top: var(--space-2); font-size: 11px; line-height: 16px; }
+.baseline-table .baseline-no-option { display: block; color: var(--warning); font-size: 11px; line-height: 16px; }
 .baseline-main .baseline-panel .baseline-summary { padding: var(--space-2) var(--space-4); border-top: 1px solid var(--line); font-size: 11px; color: var(--fg-secondary); }
 .baseline-inline-choice { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line); background: var(--surface-subtle); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); }
 .baseline-inline-choice > p { flex-basis: 100%; font-size: 11px; }
 .baseline-inline-choice ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: 12px; }
 .baseline-choice-summary ul { margin: 0; padding-left: var(--space-5); }
 .baseline-main .baseline-footer { margin-top: var(--space-2); }
-.baseline-footer .baseline-skip-button { border: 1px solid var(--line-control); }
 .baseline-dialog { max-width: 600px; }
 @media (max-width: 800px) { .baseline-explanations { grid-template-columns: 1fr; } }

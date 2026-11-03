@@ -12,6 +12,7 @@
 .backend-job-main pre { white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto; }
 .backend-job-main input:not([type=checkbox]) { background:var(--fill-weak);color:var(--fg);border:1px solid var(--line-control);padding:var(--space-2);border-radius:var(--radius-s); }
 .backend-job-dialog { box-shadow:none; }
+.backend-job-dialog [data-slot='dialog-description'] { word-break:keep-all; overflow-wrap:break-word; }
 .backend-job-shortcut { width:100%;margin:0;display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-m);background:var(--surface); }
 .live-progress { display:grid; gap:var(--space-4); }
 .live-progress-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }
