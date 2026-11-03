@@ -100,6 +100,13 @@ def inputs(live, *, failed=False, alarm='observed', broken_module=False):
         (alarms / '20261006.log').write_bytes(b'\xff\n')  # Full read, no interpretable alarm record.
     elif alarm == 'partial_parse':
         (alarms / '20261006.log').write_text('[invalid-ts][PM6] ACT 0004101 warning\n', encoding='utf-8')
+    module = register_module(client, site, alarms)
+    approved = synthetic_profile()
+    runtime.database.write(lambda unit: runtime.profiles.repository.insert(unit, approved))
+    return module
+
+
+def register_module(client, site, alarms):
     settings = client.get('/api/settings')
     data = settings.json()
     data.update(modules=[dict(module_id=None, equipment_id='EQ1', pm='Module1', aliases=['PM6'],
@@ -108,7 +115,10 @@ def inputs(live, *, failed=False, alarm='observed', broken_module=False):
         alarm_roots={'EQ1': dict(path_template=str(alarms / '{날짜}.log'), source_type='SYNTHETIC', masking_scope='synthetic')})
     response = client.put('/api/settings', json=data, headers={'If-Match': settings.headers['etag']})
     assert response.status_code == 200, response.text
-    module = response.json()['modules'][0]['module_id']
+    return response.json()['modules'][0]['module_id']
+
+
+def synthetic_profile():
     value = profile(); value['status'] = 'approved'
     for kind in value['log_types']:
         name = kind['log_type']
@@ -126,15 +136,19 @@ def inputs(live, *, failed=False, alarm='observed', broken_module=False):
             kind['rules'] += [dict(id=action.lower(), regex=rf'^{action} (?P<alarm_id>\d+) (?P<alarm_message>.+)$',
                                   template=action + ' <*> <*>', event_type=event)
                               for action, event in [('ACT', 'alarm_act'), ('CLR', 'alarm_clr')]]
-    approved = ParsingProfile.model_validate(value)
-    runtime.database.write(lambda unit: runtime.profiles.repository.insert(unit, approved))
-    return module
+    return ParsingProfile.model_validate(value)
+
+
+def submit(client, module, *, allow_alarm=True):
+    return client.post('/api/jobs', json={
+        'module_id': module, 'target_date': '20261006', 'profile_version': 'synthetic-v1',
+        'mode': 'full', 'allow_alarm_unavailable': allow_alarm,
+    })
 
 
 def analyze(live, module):
     client, _, _, _ = live
-    response = client.post('/api/jobs', json=dict(module_id=module, target_date='20261006',
-        profile_version='synthetic-v1', mode='full', allow_alarm_unavailable=True))
+    response = submit(client, module)
     assert response.status_code == 202, response.text
     key = response.json()['job_id']
     value = wait_for(client, '/api/jobs/' + key)

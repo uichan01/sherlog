@@ -1,4 +1,4 @@
-import { CircleDashedIcon, TriangleAlertIcon, Columns3Icon, ChartNoAxesCombinedIcon } from 'lucide-react'
+import { CircleDashedIcon, TriangleAlertIcon, Columns3Icon, GitCompareArrowsIcon, ChartNoAxesCombinedIcon } from 'lucide-react'
 import { SideNavigation } from '../components/SideNavigation'
 import type { ResultLinks, ResultSection } from '../components/navigation'
 import { Button } from '../components/ui/button'
@@ -8,6 +8,7 @@ const copy = {
   results:{title:'웨이퍼',description:'아직 확인할 웨이퍼 분석 결과가 없어요.',Icon:CircleDashedIcon},
   anomaly:{title:'이상 분석',description:'아직 확인할 핵심 오류나 특이사항이 없어요.',Icon:TriangleAlertIcon},
   comparison:{title:'모듈 비교',description:'모듈을 비교하려면 먼저 분석 결과를 만들어 주세요.',Icon:Columns3Icon},
+  patch:{title:'패치 비교',description:'패치 전후를 비교하려면 먼저 분석 결과를 만들어 주세요.',Icon:GitCompareArrowsIcon},
   heatmap:{title:'정상 기준',description:'아직 확인할 정상 기준 분석 결과가 없어요.',Icon:ChartNoAxesCombinedIcon},
 } as const
 

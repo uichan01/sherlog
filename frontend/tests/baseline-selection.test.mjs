@@ -26,10 +26,11 @@ test('initially optional; compatible baseline, none and immutable handoff retain
   assert.equal(model.selection().reading.logs.summary.recipes.length, 2)
   model.choose(key, null); assert.equal(model.selection().explicitErrorsOnly, true)
 })
-test('skip clears every selected baseline and never sends previous baseline IDs', async () => {
+test('clearing a selected baseline produces an explicit error-only handoff', async () => {
   const model = await loaded(); model.choose(key, 'mock-baseline-1020')
   assert.equal(model.selection().explicitErrorsOnly, false)
-  assert.equal(model.selection(true).explicitErrorsOnly, true)
+  model.choose(key, null)
+  assert.equal(model.selection().explicitErrorsOnly, true)
   assert.equal(model.selection().choices[0].baseline, null)
 })
 test('module, profile, recipe and process kind all scope available choices', async () => {
@@ -45,10 +46,10 @@ test('PROC and POST of same recipe have independent selection', async () => {
   const model = await loaded(catalog({ recipes: [recipes[0], post], baselines: [...MOCK_BASELINES, { ...MOCK_BASELINES[0], id: 'post', processType: 'POST' }] }))
   model.choose(scopeKey(post), 'post'); assert.equal(model.selection().choices[0].baseline, null); assert.equal(model.selection().choices[1].baseline.id, 'post')
 })
-test('failure blocks both ordinary and skip handoff; retry clears stale selections', async () => {
+test('failure blocks handoff; retry clears stale selections', async () => {
   let fail = true
   const model = new BaselineModel({ source: 'mock', load: async () => { if(fail) throw Error('test'); return catalog() } }, reading)
-  await model.load(); assert.ok(model.blockedReason()); assert.equal(model.selection(true), null)
+  await model.load(); assert.ok(model.blockedReason()); assert.equal(model.selection(), null)
   fail = false; await model.load(); model.choose(key, 'mock-baseline-1007'); await model.load(); assert.equal(model.selection().explicitErrorsOnly, true)
 })
 test('late success and late failure do not replace current result, even ignoring abort', async () => {
@@ -63,7 +64,7 @@ test('late success and late failure do not replace current result, even ignoring
 })
 test('invalid scope response, duplicate rows/IDs, negative counts and invalid process kind stay blocked', async () => {
   for (const extra of [{ readingKey: 'old' }, { source: 'api' }, { recipes: [recipes[0], recipes[0]] }, { recipes: [{...recipes[0], executionCount: -1}] }, { recipes: [{...recipes[0], processType: 'OTHER'}] }, { baselines: [MOCK_BASELINES[0], MOCK_BASELINES[0]] }, { baselines: [{...MOCK_BASELINES[0], trainingCount: 0}] }]) {
-    const model = await loaded(catalog(extra)); assert.ok(model.blockedReason()); assert.equal(model.selection(true), null)
+    const model = await loaded(catalog(extra)); assert.ok(model.blockedReason()); assert.equal(model.selection(), null)
   }
 })
 test('empty catalog permits explicit error-only handoff; disposed responses ignored; reading key invalidates changes', async () => {

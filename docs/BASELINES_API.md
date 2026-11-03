@@ -2,16 +2,51 @@
 
 > 2026-11-02 · S15P31B107-81 · MR !153 dev 5e0a070 병합·CI/Jira 완료 · 저장 크기 후속 -248
 
-`GET /api/normal-baselines`, `POST /api/normal-baselines/preview`, `POST /api/normal-baselines`, `GET /api/normal-baselines/{baseline_id}`를 제공한다. 기존 계약 기반 생성기로 정상 기준 4개 operationId도 Electron의 고정 bridge에 연결했다(총 39개). 비교 API(-82/-83 및 후속 패치 비교)의 bridge 연결(-196), FE 화면 연결(-219), 실제 분석 실행기(-84)는 별도 작업이다. 요청/응답은 [OpenAPI](api/API_CONTRACT.json)와 [필드표](api/ENDPOINTS.md)를 따른다.
+`GET /api/normal-baselines`, `POST /api/normal-baselines/preview`, `POST /api/normal-baselines`, `GET /api/normal-baselines/{baseline_id}`, 그리고 -82의 `POST /api/normal-baselines/{baseline_id}/compare`를 제공한다. 기존 계약 기반 생성기로 정상 기준 4개 operationId도 Electron의 고정 bridge에 연결했다(당시 총 39개). -82 · -83 · -187 비교 API도 같은 생성기로 연결돼 지금 생성 bridge는 46개다. 비교 API(-82/-83 및 후속 패치 비교)의 bridge 연결(-196), FE 화면 연결(-219), 실제 분석 실행기(-84)는 별도 작업이다. 요청/응답은 [OpenAPI](api/API_CONTRACT.json)와 [필드표](api/ENDPOINTS.md)를 따른다.
 
 ## 표본과 계산
 
 - 서버에 저장된 completed/full 작업의 process 실행을 최대 200개 선택한다. module_id·profile_version·확인된 recipe·process_type이 일치해야 한다. 다른 설비의 동명 PM은 섞지 않는다.
 - 포함 표본은 paired/SUCCESS, 실제 관측 범위 안의 유효한 시작·종료, 필수 파일의 완전 읽기와 파싱 품질을 확인한다. 불완전 실행은 포함 사유가 있어도 거부한다. 후보/ERROR가 있는 실행은 명시적인 포함 사유가 필요하다. 제외 표본도 작업·실행·사유 관계를 저장한다.
-- `analysis.baseline.observe/build_items`를 재사용한다. 현재 지원 값은 공정 전체와 Step 경계의 수행 시간(ms)이다. Function 파라미터 학습은 -186이 제공한 계약으로 후속 연결하며 없는 값을 만들지 않는다.
+- `analysis.baseline.observe/build_items`를 재사용한다. 지원 값은 공정 전체와 Step 경계의 수행 시간(ms), 그리고 파라미터(-186)다.
+- 파라미터 항목(`kind: parameter`, key `param:{값 주인}:{이름}`, 예 `param:submodule2:temp`, 단위가 없으면 `unknown`): Function은 공정과 확인된 관계가 없으므로(D01) 표본 공정의 Run~End 시각 안, 같은 PM의 param 줄만 쓴다. 값은 Function 실행(Subfunction 줄은 부모 Function)마다 평균 하나이고 모든 표본의 실행 평균을 모아 통계를 낸다. occurrence는 1로 요청한다. `sample_count`는 값을 낸 표본 공정 수다. sample_refs는 그 param 줄이며 AI 근거 상한(항목당 400) 때문에 앞 400개까지만 남긴다(통계는 전체 값). 원인 연결이 아니라 "공정 시간에 관측"이다.
 - 같은 key/occurrence의 표본끼리 통계를 계산한다. 항목별 결측·단위 불일치의 제외 사유는 metrics_json.excluded_items에 남긴다. 유효 표본 0개인 항목은 422다. 5개 미만과 표본 1개의 σ=0 경고는 미리보기 및 저장 metrics_json.warnings에 남긴다.
 - 각 sample_refs는 실제 저장 이벤트의 job_id·event_id·source_root·source_file·line_no·원형 ts다. Step의 종료 이벤트를 만들지 않고 확인된 boundary_event_id로 시간을 계산한다. 단일 요청의 원문 이벤트 합계는 10,000개, process/자식 Step은 표본당 1,000개, 계산 예산은 5초, 응답은 1MiB로 제한한다. 한도를 넘으면 503 QUERY_BUDGET_EXCEEDED다.
 - 내부 AI BaselineStatistic은 표본 200개 × 시작/종료 2개인 항목당 인용 400개를 허용한다. 기존 사건/근거 패키지의 전체 조회·입력 토큰 예산은 유지한다. 모든 항목·표본을 무제한 AI 입력에 넣는다는 뜻은 아니다.
+
+## 기준 대비 비교(-82)
+
+`POST /api/normal-baselines/{baseline_id}/compare`(`compareBaseline`)는 히트맵용이다. 요청은 `executions`(1~200개 `{job_id, execution_id}`, 중복 422)이고 응답은 `BaselineComparison{baseline_id, cells, warnings}`다.
+
+- 각 실행은 학습 표본과 같은 범위 검사를 받는다. 완료·full 작업, 기준의 module_id·profile_version, 확인된 recipe, process_type이 맞아야 한다. 아니면 409 `BASELINE_SCOPE_MISMATCH`/`BASELINE_SAMPLE_INVALID`다. 품질(포함 사유·관측 범위)은 비교에 요구하지 않는다.
+- 값은 -80 `observe`/`compare` 그대로다. cell = (실행, 기준 항목) 하나이고 요청 순서 → 저장 항목 순서다. 파라미터 항목(-186)은 공정 창 안 Function 실행마다 cell 하나(occurrence = 실행 순서)다.
+- `sigma` = (값 − 평균) / σ. σ=0이면 sigma null·reason `zero_stddev`, 항목이 없으면 value·sigma null·reason `missing_item`, 단위가 다르면 `unit_mismatch`다. 비교할 수 없는 값을 0으로 채우지 않는다.
+- `warnings`는 기준을 만들 때의 경고(`low_sample_count`, `zero_stddev`)를 그대로 준다. 비교 결과는 저장하지 않는다(새 테이블 없음).
+- 원문 이벤트 합계는 기준 생성과 같은 10,000개·5초·1MiB 예산이다. 넘으면 503 `QUERY_BUDGET_EXCEEDED`다.
+
+## 모듈 비교(-83)
+
+`POST /api/comparisons/modules`(`compareModules`)는 같은 레시피를 돌린 공정군(보통 PM이나 날짜가 다른 작업)끼리 Step 평균 수행 시간을 나란히 본다. 웨이퍼끼리 짝짓지 않고 파라미터는 비교하지 않는다.
+
+- 요청: `groups` 2~6개 `{job_id, recipe, process_type}`(같은 그룹 중복 422)와 `reference`(`median` | `first`). 모든 그룹은 recipe·process_type·profile_version이 같아야 한다(409 `BASELINE_SCOPE_MISMATCH`). 작업은 completed·full이고 모듈이 등록돼 있어야 한다. 조건에 맞는 공정이 0개인 그룹은 409 `BASELINE_SAMPLE_INVALID`다.
+- 그룹의 공정: 짝이 맞고(paired) End가 SUCCESS이며, 확인된 recipe·process_type이 그룹과 같은 공정. 중단·End 없는 공정은 평균에 넣지 않는다.
+- 항목: -80 `observe`의 수행 시간(`process`, `step:{번호}:{이름}`, ms)을 (key, occurrence)로 맞춰 그룹마다 평균을 낸다. `sample_count`는 그 값을 낸 공정 수다.
+- 기준: 그룹 평균의 중앙값(짝수면 가운데 둘의 평균, 값이 있는 그룹만) 또는 첫 그룹 평균. `delta_percent` = 100 × (평균 − 기준) / |기준|. |%| < 5 none, 5~10 orange, ≥ 10 red(D06 P1).
+- 비교할 수 없는 칸은 0으로 채우지 않는다. 그 그룹에 항목이 없으면 `missing_item`, 첫 그룹 기준인데 첫 그룹에 없으면 `reference_unavailable`, 기준이 0이면 delta_percent null·`zero_reference`이고 모두 band `unavailable`이다.
+- `top_items`: 항목별 최대 |delta_percent|가 큰 순 4개, 동률은 key·occurrence 순.
+- 조회는 그룹마다 실행 1번 + 이벤트 1번(배치)이다. 그룹의 작업에서 모든 공정의 참조를 읽은 뒤 레시피로 거른다. 원문 이벤트는 모든 그룹 합계 10,000개 예산이고 넘으면 503 `QUERY_BUDGET_EXCEEDED`다. 결과는 저장하지 않는다.
+
+## 패치 전후 비교(-187)
+
+`POST /api/comparisons/patches`(`comparePatches`, FR-18)는 SW 패치나 정기 점검 전후의 두 분석을 비교한다. 요청은 `{before_job_id, after_job_id}`이고 응답은 `PatchComparison{before_job_id, after_job_id, incidents, alarms, events, steps, warnings}`다. 결과는 저장하지 않는다.
+
+- 두 작업은 같은 모듈의 completed·full이어야 한다(다른 모듈 409 `BASELINE_SCOPE_MISMATCH`, 미완료 409 `BASELINE_SAMPLE_INVALID`, 같은 작업 422). 프로파일이 다르면(로그 형식 변경 등) 거부하지 않고 warnings에 `profile_changed`를 둔다.
+- `incidents`: 저장된 사건 후보를 -181 묶음 키(규칙·candidate_type·PM·Submodule·Function, error는 문장 템플릿)로 모아 작업마다 `selection.repeat_count` 합을 센다(-181 이전 작업은 행마다 1). 알람은 빼고 `alarms`에 둔다.
+- `alarms`: 알람 사건(ACT~CLR 구간)을 (PM, 알람 ID — 앞자리 0 제외)별로 센다.
+- `events`: WARN·ERROR 줄(알람 줄 제외)을 (PM, Submodule, 수준, 문장 템플릿)별로 센다. 혼자 있는 WARN은 사건 후보가 아니지만 패치로 생기거나 사라질 수 있다(-211 `event_count`). INFO 줄은 세지 않는다. 멘토 더미 방식 하루치(206만 줄)에서 WARN·ERROR 12.8만 줄·키 1,182개를 작업당 약 0.9초에 센다(로컬 Windows, SQL에서 원문 문장별로 먼저 묶고 템플릿은 Python). 키가 500개를 넘으면 큰 변화 순 500개만 주고 `events_truncated:N` 경고를 단다.
+- `change`: 0 → n `added`, n → 0 `removed`, `increased`·`decreased`·`same`. 세 목록은 |after − before|가 큰 순(같으면 키 순)이고 500행까지다. 넘으면 warnings에 `incidents_truncated:N`·`alarms_truncated:N`·`events_truncated:N`.
+- `steps`: 두 작업의 (recipe, process_type)마다 -83과 같은 계산(paired·SUCCESS 공정의 Step 평균)을 before 기준으로 한다. 하루치 전체를 읽으므로 원문 이벤트 예산은 작업마다 10,000개다(넘으면 503). 한쪽에만 있는 레시피·Step은 `not_in_before`/`not_in_after`이고 차이는 null이다. band는 -83과 같은 5/10% 경계다.
+- 검증: (1) DATA의 A/B 사이트(-211, `generate_ab` PM 1·1일) — `B/truth/patch_diff.json`의 네 차이(TEST_RCP_02 Step 2·공정 시간 +60초, Submodule12 WARN 줄 0→31, 알람 0164034 +3)가 그대로 나오고, 목록에 없는 사건·알람·줄·Step은 모두 `same`·차이 0이다. (2) 생성기 S3 → S5(같은 레시피): process_aborted 0→1 `added`, ERROR 0→2, 알람 4101·4102 `added`.
 
 ## 불변 저장과 참조
 

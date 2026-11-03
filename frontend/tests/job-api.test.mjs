@@ -16,6 +16,11 @@ test('actual admission requires consent, exact validated scope and sends no base
  const f=fixture(),m=f.model;await m.submit(false);assert.equal(f.calls.length,0);await m.submit(true);assert.deepEqual(f.calls[0],['create',{body:{module_id:'Module1',target_date:'20261015',profile_version:choice.profile_version,mode:'full',baselines:[],allow_alarm_unavailable:true}}]);assert.equal(m.snapshot().job.progress,0);assert.equal(m.snapshot().job.files_total,null);assert.equal(m.snapshot().job.lines_read,null);assert.equal(m.blocksNew(),true);await m.submit(true);assert.equal(f.calls.length,1);m.dispose()
  const g=fixture();g.api.getSettings=async()=>ok({modules:[{module_id:'Module1',equipment_id:'EQ1',pm:'Module1',root:{...root,masking_scope:'changed'}}]});await g.model.submit(true);assert.equal(g.calls.length,0);assert.match(g.model.snapshot().error,/変|바뀌/);g.model.dispose()
 })
+
+test('selected immutable baseline references are copied into admission without fabricated comparison results',async()=>{
+ const f=fixture(),selected=[{recipe:'R',process_type:'PROC',baseline_id:'saved-v1'}],m=new BackendJobModel(f.api,{...choice,baselines:selected},'',false)
+ selected[0].baseline_id='mutated';await m.submit(true);assert.deepEqual(f.calls[0][1].body.baselines,[{recipe:'R',process_type:'PROC',baseline_id:'saved-v1'}]);assert.equal('comparison' in f.calls[0][1].body,false);m.dispose();f.model.dispose()
+})
 test('duplicate click and late disposed admission do not issue duplicate POST or update disposed state',async()=>{
  const f=fixture(),pending=defer();let calls=0;f.api.createJob=async()=>{calls++;return pending.promise};const first=f.model.submit(true);await tick();await f.model.submit(true);assert.equal(calls,1);f.model.dispose();pending.resolve(ok(job()));await first;assert.equal(f.model.snapshot().job,null)
 })

@@ -123,3 +123,130 @@ class BaselineSummary(ApiModel):
 class BaselineSummaryPage(ApiModel):
     items: list[BaselineSummary]
     page: PageInfo
+
+
+class ExecutionRef(ApiModel):
+    job_id: NonEmpty
+    execution_id: NonEmpty
+
+
+class BaselineCompareRequest(ApiModel):
+    executions: list[ExecutionRef] = Field(min_length=1, max_length=200)
+
+
+class BaselineCell(ApiModel):
+    """-82: one execution x item cell. value/sigma are null with a reason; never filled with 0."""
+    execution: ExecutionRef
+    key: str
+    occurrence: int = Field(ge=1)
+    value: Number | None
+    sigma: Number | None
+    reason: str | None
+
+
+class BaselineComparison(ApiModel):
+    baseline_id: NonEmpty
+    cells: list[BaselineCell]
+    warnings: list[str]
+
+
+class ModuleGroup(ApiModel):
+    job_id: NonEmpty
+    recipe: NonEmpty
+    process_type: ProcessType
+
+
+class ModuleComparisonRequest(ApiModel):
+    groups: list[ModuleGroup] = Field(min_length=2, max_length=6, json_schema_extra={'uniqueItems': True})
+    reference: Literal['median', 'first']
+
+
+class ModuleCell(ApiModel):
+    """-83: one group x item. Missing or incomparable values are null with a reason and band unavailable."""
+    group_index: int = Field(ge=0, le=5)
+    key: str
+    occurrence: int = Field(ge=1)
+    sample_count: int = Field(ge=0)
+    mean_ms: Number | None
+    reference_ms: Number | None
+    delta_ms: Number | None
+    delta_percent: Number | None
+    band: Literal['none', 'orange', 'red', 'unavailable']
+    reason: str | None
+
+
+class TopItem(ApiModel):
+    key: str
+    occurrence: int = Field(ge=1)
+
+
+class ModuleComparison(ApiModel):
+    groups: list[ModuleGroup]
+    reference: Literal['median', 'first']
+    cells: list[ModuleCell]
+    top_items: list[TopItem] = Field(max_length=4)
+
+
+class PatchComparisonRequest(ApiModel):
+    before_job_id: NonEmpty
+    after_job_id: NonEmpty
+
+
+Change = Literal['added', 'removed', 'increased', 'decreased', 'same']
+
+
+class PatchIncidentRow(ApiModel):
+    """-187: candidates with one -181 grouping key, counted by repeat_count in each job."""
+    rule_id: str
+    candidate_type: str
+    pm: str | None
+    submodule: str | None
+    function: str | None
+    template: str | None
+    before: int = Field(ge=0)
+    after: int = Field(ge=0)
+    change: Change
+
+
+class PatchAlarmRow(ApiModel):
+    pm: str | None
+    alarm_id: str | None
+    before: int = Field(ge=0)
+    after: int = Field(ge=0)
+    change: Change
+
+
+class PatchEventRow(ApiModel):
+    """-187: WARN/ERROR lines with one (pm, submodule, level, message template), alarm lines excluded."""
+    pm: str | None
+    submodule: str | None
+    level: Literal['WARN', 'ERROR']
+    template: str
+    before: int = Field(ge=0)
+    after: int = Field(ge=0)
+    change: Change
+
+
+class PatchStepRow(ApiModel):
+    recipe: str
+    process_type: ProcessType
+    key: str
+    occurrence: int = Field(ge=1)
+    before_count: int = Field(ge=0)
+    after_count: int = Field(ge=0)
+    before_ms: Number | None
+    after_ms: Number | None
+    delta_ms: Number | None
+    delta_percent: Number | None
+    band: Literal['none', 'orange', 'red', 'unavailable']
+    reason: str | None
+
+
+class PatchComparison(ApiModel):
+    before_job_id: NonEmpty
+    after_job_id: NonEmpty
+    incidents: list[PatchIncidentRow]
+    alarms: list[PatchAlarmRow]
+    events: list[PatchEventRow]
+    steps: list[PatchStepRow]
+    warnings: list[str]

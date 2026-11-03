@@ -2,6 +2,7 @@
 :root { --font-sans: "Pretendard Variable", Pretendard, "Malgun Gothic", system-ui, sans-serif; --font-mono: Consolas, ui-monospace, monospace; }
 * { box-sizing: border-box; }
 .selection-appbar { position: sticky; top: 0; width: 100%; height: var(--appbar); display: flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--line); z-index: 20; }
+.sl-logo { display: block; width: auto; height: 28px; flex: none; padding: 2px 5px; border-radius: var(--radius-xs); background: #fff; object-fit: contain; }
 .selection-breadcrumb { color: var(--fg-secondary); font-size: 12px; }
 .global-search { position: relative; display: flex; align-items: center; width: min(320px,32vw); margin-left: auto; color: var(--fg-tertiary); }
 .global-search > svg { position: absolute; left: 12px; width: 17px; height: 17px; pointer-events: none; }
@@ -85,7 +86,13 @@
 .selection-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-4); margin: var(--space-4) 0; }
 .selection-footer p { margin-right: auto; color: var(--fg-secondary); }
 .selection-handoff pre { overflow-x: auto; background: var(--fill-weak); padding: var(--space-4); border-radius: var(--radius-m); }
+.sl-table tbody tr.is-selectable-row { cursor: pointer; transition: background-color var(--dur-fast) var(--ease); }
+.sl-table tbody tr.is-selectable-row:not(.is-disabled):hover { background: var(--surface-subtle); }
+.sl-table tbody tr.is-selectable-row[aria-selected='true'], .sl-table tbody tr.is-selectable-row.is-selected { background: var(--accent-weak); }
+.sl-table tbody tr.is-selectable-row.is-disabled { cursor: not-allowed; }
+.sl-table tbody tr.is-selectable-row:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+:where(button, input, select, textarea, a[href], summary, [tabindex='0']):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 800px) {
   .selection-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .selection-date-layout, .selection-summary { grid-template-columns: minmax(0, 1fr); }

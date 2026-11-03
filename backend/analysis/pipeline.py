@@ -14,16 +14,17 @@ from contextlib import contextmanager
 from itertools import chain
 from typing import Callable, Iterable, Iterator, List, NamedTuple, Optional
 
+from analysis.baseline import deviation_incidents
 from analysis.hierarchy import Hierarchy, Segment, build_hierarchy
 from analysis.incidents import Incident, build_incidents
 from analysis.ordering import StreamFile, segments
 
 # BE 2가 읽는 attrs 키. 나머지는 버린다(근거 원문은 DB에서 다시 읽는다)
 ATTR_KEYS = ("lot", "pj", "recipe", "wafer", "slot", "step_no", "step_name", "subfunction", "alarm_id",
-             "error", "target_function", "target_submodule")
+             "error", "target_function", "target_submodule", "owner")
 # event_batches(file_id, fields=FIELDS)로 읽을 열. log_type은 파일 쪽 값이라 흐름에서 채운다
 FIELDS = ("event_id", "pm", "ts", "submodule", "function", "status", "event_type", "process_type", "level",
-          "message", "attrs_json")
+          "message", "attrs_json", "params_json")
 _NO_ATTRS: dict = {}  # 읽기 전용으로 공유한다
 
 
@@ -42,6 +43,7 @@ class Event(NamedTuple):
     level: Optional[str]
     message: str
     attrs: dict
+    params: tuple = ()  # param 줄만 (이름, 값, 단위). 나머지 줄은 풀지 않는다(-186)
 
 
 def _events(rows: Iterable[dict], log_type: str, pool: dict) -> List[Event]:
@@ -59,8 +61,10 @@ def _events(rows: Iterable[dict], log_type: str, pool: dict) -> List[Event]:
             attrs = {k: found[k] for k in ATTR_KEYS if found.get(k) is not None} or _NO_ATTRS
         pm, sub, fn, st, et, pt, lv = (r["pm"], r["submodule"], r["function"], r["status"], r["event_type"],
                                        r["process_type"], r["level"])
+        params = (tuple((v["name"], v["value"], v.get("unit")) for v in json.loads(r["params_json"]))
+                  if et == "param" and r["params_json"] not in (None, "[]") else ())
         out.append(Event(r["event_id"], log_type, same(pm, pm), r["ts"], same(sub, sub), same(fn, fn), same(st, st),
-                         same(et, et), same(pt, pt), same(lv, lv), r["message"], attrs))
+                         same(et, et), same(pt, pt), same(lv, lv), r["message"], attrs, params))
     return out
 
 
@@ -80,6 +84,7 @@ def read_segments(files: Iterable[StreamFile], batches: Callable[[str], Iterable
 class Analysis(NamedTuple):
     hierarchy: Hierarchy
     incidents: List[Incident]
+    baseline_ids: dict = {}  # 공정 execution_id → 비교한 baseline_id(-182). 읽기 전용
 
 
 _gc_lock = threading.Lock()
@@ -111,10 +116,17 @@ def gc_paused():
 
 
 def analyze(segs: Iterable[Segment], *, rules_version: str, alarm_observed: bool,
-            missing_end_minutes: float = 10) -> Analysis:
-    """계층 → 사건. 사건이 흐름을 넘는 근거(호출·알람·중복)를 보므로 구간은 모두 받은 뒤 계산한다."""
+            missing_end_minutes: float = 10, baselines: Optional[dict] = None, deviation_percent=5) -> Analysis:
+    """계층 → 사건. 사건이 흐름을 넘는 근거(호출·알람·중복)를 보므로 구간은 모두 받은 뒤 계산한다.
+
+    baselines: (recipe, process_type) → 저장된 정상 기준(baseline.deviation_incidents). 있으면 편차 사건을 더한다.
+    """
     with gc_paused():
         segs = list(segs)
         hierarchy = build_hierarchy(segs, missing_end_minutes=missing_end_minutes)
-        return Analysis(hierarchy, build_incidents(segs, hierarchy, rules_version=rules_version,
-                                                   alarm_observed=alarm_observed))
+        incidents = build_incidents(segs, hierarchy, rules_version=rules_version, alarm_observed=alarm_observed)
+        if not baselines:
+            return Analysis(hierarchy, incidents)
+        found, applied = deviation_incidents(segs, hierarchy, baselines, deviation_percent=deviation_percent,
+                                             rules_version=rules_version)
+        return Analysis(hierarchy, incidents + found, applied)

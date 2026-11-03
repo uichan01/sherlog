@@ -5612,10 +5612,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P1",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + BE 2",
         "x-screens": [
           "SC-09"
@@ -5704,10 +5714,30 @@
                 }
               }
             }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "x-phase": "P1",
-        "x-implementation": "planned",
+        "x-implementation": "implemented",
         "x-owner": "BE 1 + BE 2",
         "x-screens": [
           "SC-10"
@@ -6509,6 +6539,116 @@
         ],
         "description": "DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유지하며 같은 버전 중복은 409다. 등록한 JSON은 불변이며 기존 분석·AI 결과를 수정하지 않는다. draft/validated/approved는 명시적으로 가져온 상태이며 자동 검증·승인을 뜻하지 않는다. 목록은 status/limit에 바인딩된 120초 snapshot 커서를 사용하며 변경·만료는 409, 잘못된 커서는 400이다.",
         "x-screens": []
+      }
+    },
+    "/comparisons/patches": {
+      "post": {
+        "operationId": "comparePatches",
+        "summary": "패치 전후 두 분석 비교",
+        "description": "같은 모듈의 완료 full 분석 두 개(before·after). 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·Step 평균 수행 시간 차이. 프로파일이 다르면 warnings에 profile_changed. 파라미터 비교는 범위 밖.",
+        "tags": [
+          "comparisons"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "조회/동작 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchComparison"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "x-phase": "P1",
+        "x-implementation": "implemented",
+        "x-owner": "BE 2",
+        "x-screens": [],
+        "x-requirements": [
+          "FR-18"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchComparisonRequest"
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -7463,6 +7603,14 @@
             },
             "title": "Rules",
             "type": "array"
+          },
+          "open_file_patterns": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Open File Patterns",
+            "type": "array"
           }
         },
         "required": [
@@ -7590,6 +7738,17 @@
             },
             "title": "Unknown Files",
             "type": "array"
+          },
+          "ambiguous_files": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "default": {},
+            "title": "Ambiguous Files",
+            "type": "object"
           }
         },
         "required": [
@@ -10868,33 +11027,7 @@
           "groups": {
             "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "job_id": {
-                  "type": "string",
-                  "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-                  "minLength": 1
-                },
-                "recipe": {
-                  "type": "string",
-                  "description": "",
-                  "minLength": 1
-                },
-                "process_type": {
-                  "type": "string",
-                  "enum": [
-                    "PROC",
-                    "POST"
-                  ],
-                  "description": ""
-                }
-              },
-              "required": [
-                "job_id",
-                "recipe",
-                "process_type"
-              ]
+              "$ref": "#/components/schemas/ModuleGroup"
             },
             "description": "",
             "minItems": 2,
@@ -11025,32 +11158,7 @@
           "groups": {
             "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "job_id": {
-                  "type": "string",
-                  "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-                  "minLength": 1
-                },
-                "recipe": {
-                  "type": "string",
-                  "description": ""
-                },
-                "process_type": {
-                  "type": "string",
-                  "enum": [
-                    "PROC",
-                    "POST"
-                  ],
-                  "description": ""
-                }
-              },
-              "required": [
-                "job_id",
-                "recipe",
-                "process_type"
-              ]
+              "$ref": "#/components/schemas/ModuleGroup"
             },
             "description": ""
           },
@@ -11072,23 +11180,7 @@
           "top_items": {
             "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "key": {
-                  "type": "string",
-                  "description": ""
-                },
-                "occurrence": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "description": ""
-                }
-              },
-              "required": [
-                "key",
-                "occurrence"
-              ]
+              "$ref": "#/components/schemas/TopItem"
             },
             "description": "",
             "maxItems": 4
@@ -13739,6 +13831,429 @@
         ],
         "title": "ErrorPattern",
         "type": "object"
+      },
+      "ModuleGroup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+            "minLength": 1
+          },
+          "recipe": {
+            "type": "string",
+            "description": "",
+            "minLength": 1
+          },
+          "process_type": {
+            "type": "string",
+            "enum": [
+              "PROC",
+              "POST"
+            ],
+            "description": ""
+          }
+        },
+        "required": [
+          "job_id",
+          "recipe",
+          "process_type"
+        ]
+      },
+      "TopItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": ""
+          },
+          "occurrence": {
+            "type": "integer",
+            "minimum": 1,
+            "description": ""
+          }
+        },
+        "required": [
+          "key",
+          "occurrence"
+        ]
+      },
+      "PatchComparisonRequest": {
+        "properties": {
+          "before_job_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "after_job_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "before_job_id",
+          "after_job_id"
+        ]
+      },
+      "PatchIncidentRow": {
+        "properties": {
+          "rule_id": {
+            "type": "string"
+          },
+          "candidate_type": {
+            "type": "string"
+          },
+          "pm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "submodule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "function": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "type": "integer",
+            "minimum": 0.0
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0.0
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "added",
+              "removed",
+              "increased",
+              "decreased",
+              "same"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rule_id",
+          "candidate_type",
+          "pm",
+          "submodule",
+          "function",
+          "template",
+          "before",
+          "after",
+          "change"
+        ],
+        "description": "같은 -181 묶음 키(규칙·PM·Submodule·Function, ERROR는 문장 템플릿)의 사건 후보 수. 작업마다 repeat_count 합."
+      },
+      "PatchAlarmRow": {
+        "properties": {
+          "pm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alarm_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "type": "integer",
+            "minimum": 0.0
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0.0
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "added",
+              "removed",
+              "increased",
+              "decreased",
+              "same"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pm",
+          "alarm_id",
+          "before",
+          "after",
+          "change"
+        ],
+        "description": "PM·알람 ID(앞자리 0 제외)별 알람 구간 수."
+      },
+      "PatchStepRow": {
+        "properties": {
+          "recipe": {
+            "type": "string"
+          },
+          "process_type": {
+            "type": "string",
+            "enum": [
+              "PROC",
+              "POST"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "occurrence": {
+            "type": "integer",
+            "minimum": 1.0
+          },
+          "before_count": {
+            "type": "integer",
+            "minimum": 0.0
+          },
+          "after_count": {
+            "type": "integer",
+            "minimum": 0.0
+          },
+          "before_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delta_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delta_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "none",
+              "orange",
+              "red",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "recipe",
+          "process_type",
+          "key",
+          "occurrence",
+          "before_count",
+          "after_count",
+          "before_ms",
+          "after_ms",
+          "delta_ms",
+          "delta_percent",
+          "band",
+          "reason"
+        ],
+        "description": "같은 레시피·공정 종류의 Step 평균 수행 시간. 패치 전 작업이 기준(-83 계산). 한쪽에 없으면 not_in_before/not_in_after."
+      },
+      "PatchComparison": {
+        "properties": {
+          "before_job_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "after_job_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "incidents": {
+            "items": {
+              "$ref": "#/components/schemas/PatchIncidentRow"
+            },
+            "type": "array"
+          },
+          "alarms": {
+            "items": {
+              "$ref": "#/components/schemas/PatchAlarmRow"
+            },
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/PatchEventRow"
+            },
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PatchStepRow"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "before_job_id",
+          "after_job_id",
+          "incidents",
+          "alarms",
+          "events",
+          "steps",
+          "warnings"
+        ],
+        "description": "패치 전후 두 분석의 차이. 결과는 저장하지 않는다."
+      },
+      "PatchEventRow": {
+        "properties": {
+          "pm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "submodule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "WARN",
+              "ERROR"
+            ]
+          },
+          "template": {
+            "type": "string"
+          },
+          "before": {
+            "type": "integer",
+            "minimum": 0.0
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0.0
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "added",
+              "removed",
+              "increased",
+              "decreased",
+              "same"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pm",
+          "submodule",
+          "level",
+          "template",
+          "before",
+          "after",
+          "change"
+        ],
+        "description": "WARN·ERROR 줄 수. (PM, Submodule, 수준, 문장 템플릿)별. 알람 줄은 alarms에 있다. 혼자 있는 WARN은 사건 후보가 아니지만 패치로 생기거나 사라질 수 있다."
       }
     },
     "securitySchemes": {

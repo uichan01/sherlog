@@ -1,6 +1,7 @@
 """Index-bounded second buckets; never sort or materialize a whole process."""
 from collections import deque
 from datetime import datetime, timedelta
+from functools import cached_property
 from itertools import islice
 import json
 
@@ -86,6 +87,27 @@ class TimelineRepository:
     def query(self, sql, **values):
         return self.unit.fetchall(self.cte + sql, {**self.params, **values})
 
+    @cached_property
+    def timed_bounds(self):
+        # Seek the endpoints in (job, execution, ts) for each owner. Shared
+        # evidence can be unowned and can lie outside the execution boundaries.
+        row = self.query('''SELECT min(first) AS first,max(last) AS last FROM (
+            SELECT (SELECT e.ts FROM parsed_event e INDEXED BY ix_parsed_event_3
+                    WHERE e.job_id=:job AND e.execution_id=s.execution_id AND e.ts IS NOT NULL
+                    ORDER BY e.ts ASC LIMIT 1) AS first,
+                   (SELECT e.ts FROM parsed_event e INDEXED BY ix_parsed_event_3
+                    WHERE e.job_id=:job AND e.execution_id=s.execution_id AND e.ts IS NOT NULL
+                    ORDER BY e.ts DESC LIMIT 1) AS last
+            FROM scope s
+            UNION ALL
+            SELECT min(e.ts),max(e.ts) FROM shared s CROSS JOIN parsed_event e
+                WHERE e.job_id=:job AND e.event_id=s.event_id)''')[0]
+        if row['first'] is None:
+            return None
+        # Keep the full final second so alternate spellings of the same
+        # fractional timestamp remain in the exact-key bucket.
+        return row['first'][:19], row['last'][:19] + '~'
+
     def predicates(self, filtered, error_only):
         terms = [self.scope]
         if filtered:
@@ -144,9 +166,16 @@ class TimelineRepository:
                         break
                     position, first = key(rows[-1])[2:], False
                 continue
-            low = self.filters['start'][:19] if filtered and self.filters['start'] else '0001-01-01T00:00:00'
-            high = second_after(self.filters['end']) if filtered and self.filters['end'] else '~'
+            bounds = self.timed_bounds
+            if bounds is None:
+                continue
+            low, high = bounds
+            if filtered and self.filters['start']:
+                low = max(low, self.filters['start'][:19])
+            if filtered and self.filters['end']:
+                high = min(high, second_after(self.filters['end']))
             coarse = (bound[1][:19] if forward else second_after(bound[1])) if bound and bound[0] == 0 else (low if forward else high)
+            coarse = max(low, coarse) if forward else min(high, coarse)
             position = bound[1:] if bound and bound[0] == 0 else None
             first = True
             while (low <= coarse < high if forward else low < coarse <= high):
@@ -169,7 +198,7 @@ class TimelineRepository:
                 yield from rows
                 if len(rows) == self.batch_size:
                     position, first = key(rows[-1])[1:], False
-                    coarse = bucket if forward else end
+                    coarse = bucket if forward else min(high, end)
                 else:
                     coarse = end if forward else bucket
 

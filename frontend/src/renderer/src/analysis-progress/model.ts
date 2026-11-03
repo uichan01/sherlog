@@ -16,9 +16,9 @@ export function validSnapshot(value: ProgressSnapshot, key: string, previous: Pr
     return true
   } catch { return false }
 }
-interface State { snapshot: ProgressSnapshot | null; starting: boolean; cancelling: boolean; error: string; scenario: Scenario; handoff: ResultHandoff | null }
+interface State { snapshot: ProgressSnapshot | null; starting: boolean; cancelling: boolean; error: string; scenario: Scenario }
 export class ProgressModel {
-  private state: State = { snapshot: null, starting: false, cancelling: false, error: '', scenario: 'success', handoff: null }
+  private state: State = { snapshot: null, starting: false, cancelling: false, error: '', scenario: 'success' }
   private listeners = new Set<() => void>()
   private serial = 0
   private controller?: AbortController
@@ -43,7 +43,7 @@ export class ProgressModel {
     if (r.kind !== 'mock-request-preview' || r.source !== 'mock' || r.request.source !== 'mock' || r.request.version !== 1 || r.request.aiRequested !== false || typeof r.request.rememberDefaults !== 'boolean' || r.requestKey !== requestKey(r.request) || selectionProblem(r.request.selection)) { this.patch({ error: '설정 확인이 필요해요. ④로 돌아가 다시 준비해 주세요.' }); return }
     this.controller?.abort(); clearTimeout(this.timer); const serial = ++this.serial
     const signal = (this.controller = new AbortController()).signal
-    this.patch({ starting: true, snapshot: null, handoff: null, error: '' })
+    this.patch({ starting: true, snapshot: null, error: '' })
     try {
       const snapshot = await this.adapter.start(structuredClone(r.request), this.state.scenario, signal)
       if (serial !== this.serial) return
@@ -76,9 +76,9 @@ export class ProgressModel {
       this.patch({ cancelling: false, snapshot: structuredClone(value) })
     } catch { if (serial === this.serial) this.patch({ cancelling: false, error: '취소 여부를 확인하지 못했어요. 취소 완료로 표시하지 않으며 재조회 또는 취소를 다시 요청할 수 있어요.' }) }
   }
-  showResult() {
-    if (!this.state.snapshot?.resultAvailable || this.state.cancelling) return
-    this.patch({ handoff: structuredClone({ kind: 'mock-result-handoff', source: 'mock', runId: this.state.snapshot.runId, request: this.receipt.request, snapshot: this.state.snapshot }) })
+  showResult(): ResultHandoff | null {
+    if (!this.state.snapshot?.resultAvailable || this.state.cancelling) return null
+    return structuredClone({ kind: 'mock-result-handoff', source: 'mock', runId: this.state.snapshot.runId, request: this.receipt.request, snapshot: this.state.snapshot })
   }
   dispose = () => { this.serial++; this.controller?.abort(); clearTimeout(this.timer); this.reading = false; this.state = { ...this.state, starting: false, cancelling: false } }
 }

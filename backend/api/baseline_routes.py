@@ -4,7 +4,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
-from api.baseline_models import Baseline, BaselineCreate, BaselinePreview, BaselineSummaryPage, ProcessType
+from api.baseline_models import (Baseline, BaselineCompareRequest, BaselineComparison, BaselineCreate, BaselinePreview,
+                                 BaselineSummaryPage, ModuleComparison, ModuleComparisonRequest, PatchComparison,
+                                 PatchComparisonRequest, ProcessType)
 from api.baseline_service import BaselineService
 from api.errors import ApiError
 from api.models import ErrorResponse
@@ -12,6 +14,7 @@ from api.runtime import get_runtime
 from api.settings_service import invalid
 
 router = APIRouter(prefix='/api/normal-baselines')
+comparison_router = APIRouter(prefix='/api/comparisons')
 ERRORS = {s: {'model': ErrorResponse} for s in (401, 403, 422, 500)}
 
 
@@ -70,3 +73,25 @@ def create_baseline(body: BaselineCreate, response: Response, service: Service):
 def get_baseline(baseline_id: Annotated[str, Path(min_length=1)], response: Response, service: Service):
     response.headers['Cache-Control'] = 'no-store'
     return service.detail(baseline_id)
+
+
+@router.post('/{baseline_id}/compare', operation_id='compareBaseline', response_model=BaselineComparison,
+             dependencies=[Depends(baseline_input)], responses={**ERRORS, **{s: {'model': ErrorResponse} for s in (404, 409, 503)}})
+def compare_baseline(baseline_id: Annotated[str, Path(min_length=1)], body: BaselineCompareRequest, response: Response,
+                     service: Service):
+    response.headers['Cache-Control'] = 'no-store'
+    return service.compare(baseline_id, body)
+
+
+@comparison_router.post('/modules', operation_id='compareModules', response_model=ModuleComparison,
+                        dependencies=[Depends(baseline_input)], responses={**ERRORS, **{s: {'model': ErrorResponse} for s in (404, 409, 503)}})
+def compare_modules(body: ModuleComparisonRequest, response: Response, service: Service):
+    response.headers['Cache-Control'] = 'no-store'
+    return service.compare_modules(body)
+
+
+@comparison_router.post('/patches', operation_id='comparePatches', response_model=PatchComparison,
+                        dependencies=[Depends(baseline_input)], responses={**ERRORS, **{s: {'model': ErrorResponse} for s in (404, 409, 503)}})
+def compare_patches(body: PatchComparisonRequest, response: Response, service: Service):
+    response.headers['Cache-Control'] = 'no-store'
+    return service.compare_patches(body)

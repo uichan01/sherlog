@@ -12,6 +12,7 @@ import { monthCells, moveMonth, formatDate } from '../log-selection/calendar.ts'
 import { STAGE_NAMES } from '../analysis-progress/types.ts'
 import { activeEntry, emptyFilter, entryStatus, filteredHistory, pageHistory, statusName, type HistoryEntry, type HistoryFilter } from './model.ts'
 import { SideNavigation } from '../components/SideNavigation'
+import { useCalendarKeyboard } from '../components/useCalendarKeyboard'
 import type { ResultLinks } from '../components/navigation'
 import './style.css'
 
@@ -40,7 +41,7 @@ interface HomeScreenProps extends ResultLinks {
   onDeleteDraft?: (id: string) => void
 }
 
-export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAnomaly, onComparison, onHeatmap, actual, currentId, canStart = true, realJobPanel, realMode = false, realHistory, onRealOpen, drafts = [], onOpenDraft, onDeleteDraft }: HomeScreenProps) {
+export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAnomaly, onComparison, onPatch, onHeatmap, actual, currentId, canStart = true, realJobPanel, realMode = false, realHistory, onRealOpen, drafts = [], onOpenDraft, onDeleteDraft }: HomeScreenProps) {
   const [filter, setFilter] = useState(emptyFilter)
   const [month, setMonth] = useState('2026-10')
   const [page, setPage] = useState(1)
@@ -50,6 +51,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
   const rows = filteredHistory(entries, filter)
   const pagination = pageHistory(rows, page)
   const dates = new Set(entries.map(row => row.receipt.request.selection.reading.logs.date))
+  const calendar = useCalendarKeyboard(monthCells(month).filter((date): date is string => date !== null), filter.date)
   const modules = [...new Set(entries.map(row => row.receipt.request.selection.reading.logs.moduleId))]
   const selectedDateRange = filter.date
     ? `${filter.date.slice(4, 6)}/${filter.date.slice(6, 8)}`
@@ -81,7 +83,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
   }
 
   return <div className="app-with-navigation home-shell">
-    <SideNavigation current="home" onSettings={onSettings} onResults={onResults} onAnomaly={onAnomaly} onComparison={onComparison} onHeatmap={onHeatmap} actual={actual} />
+    <SideNavigation current="home" onSettings={onSettings} onResults={onResults} onAnomaly={onAnomaly} onComparison={onComparison} onPatch={onPatch} onHeatmap={onHeatmap} actual={actual} />
     <main className="selection-main profile-main home-main">
       <div className="home-heading">
         <div>
@@ -146,10 +148,11 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
             <Button variant="ghost" size="icon" aria-label="이력 달력 이전 달" onClick={() => setMonth(moveMonth(month, -1))}>‹</Button>
             <Button variant="ghost" size="icon" aria-label="이력 달력 다음 달" onClick={() => setMonth(moveMonth(month, 1))}>›</Button>
           </div>
-          <div className="home-calendar-grid">
+          <p id={calendar.helpId} className="visually-hidden">방향키로 날짜를 탐색하고 Enter 또는 Space로 이력 날짜 필터를 적용하거나 해제해요. 위아래는 일주일, Home과 End는 같은 주의 처음과 마지막 날짜예요. 월은 이전 달과 다음 달 버튼으로 바꿔요.</p>
+          <div className="home-calendar-grid" {...calendar.groupProps} aria-label={`${month} 분석 이력 날짜`}>
             {['일', '월', '화', '수', '목', '금', '토'].map(day => <span className="caption" key={day}>{day}</span>)}
             {monthCells(month).map((date, index) => date
-              ? <button key={date} className="home-day" aria-label={`${formatDate(date)}${dates.has(date) ? ' 로그 있음 · 분석함' : ' 로그 없음'}`} aria-pressed={filter.date === date} onClick={() => change({ date: filter.date === date ? '' : date })}>
+              ? <button key={date} className="home-day" {...calendar.dateProps(date)} aria-label={`${formatDate(date)}${dates.has(date) ? ' 로그 있음 · 분석함' : ' 로그 없음'}`} aria-pressed={filter.date === date} onClick={() => change({ date: filter.date === date ? '' : date })}>
                 {Number(date.slice(6))}{dates.has(date) && <span className="home-history-dot" aria-hidden="true" />}
               </button>
               : <span key={`empty-${index}`} />)}

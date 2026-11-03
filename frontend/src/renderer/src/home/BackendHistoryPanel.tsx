@@ -7,6 +7,7 @@ import { Button } from '../components/ui/button'
 import { Badge } from '../components/ui/badge'
 import { formatDate, monthCells, moveMonth } from '../log-selection/calendar.ts'
 import { jobStatus } from '../analysis-progress/backend/model.ts'
+import { useCalendarKeyboard } from '../components/useCalendarKeyboard'
 import { activeJob, emptyHistoryFilter, type BackendHistoryModel, type HistoryFilter } from './backendHistory.ts'
 import './backend-history.css'
 
@@ -15,6 +16,7 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
   const [opening, setOpening] = useState(''), [error, setError] = useState(''), [deleting, setDeleting] = useState('')
   const [month, setMonth] = useState(() => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}` })
   const { filter, rows } = state
+  const calendar = useCalendarKeyboard(monthCells(month).filter((date): date is string => date !== null), filter.start === filter.end ? filter.start.replaceAll('-', '') : '')
   const busy = state.loading || Boolean(state.deleting)
   const deleteTarget = rows.find(row => row.id === deleting)?.job
   const dates = new Set(rows.map(row => row.job.target_date))
@@ -29,11 +31,12 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
   return <div className="home-columns backend-home-columns">
     <Card className="home-calendar" role="region" aria-label="분석 이력 달력">
       <div className="home-calendar-heading"><h2 className="title-3">{month.replace('-','년 ')}월</h2><Button variant="ghost" size="icon" aria-label="이력 달력 이전 달" onClick={() => setMonth(moveMonth(month,-1))}>‹</Button><Button variant="ghost" size="icon" aria-label="이력 달력 다음 달" onClick={() => setMonth(moveMonth(month,1))}>›</Button></div>
-      <div className="home-calendar-grid">{['일','월','화','수','목','금','토'].map(day => <span className="caption" key={day}>{day}</span>)}{monthCells(month).map((date,index) => {
+      <p id={calendar.helpId} className="visually-hidden">방향키로 날짜를 탐색하고 Enter 또는 Space로 이력 날짜 필터를 적용하거나 해제해요. 위아래는 일주일, Home과 End는 같은 주의 처음과 마지막 날짜예요. 월은 이전 달과 다음 달 버튼으로 바꿔요.</p>
+      <div className="home-calendar-grid" {...calendar.groupProps} aria-label={`${month} 분석 이력 날짜`}>{['일','월','화','수','목','금','토'].map(day => <span className="caption" key={day}>{day}</span>)}{monthCells(month).map((date,index) => {
         if (!date) return <span key={`blank-${index}`}/>
         const value = `${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6)}`
         const selected = filter.start === value && filter.end === value
-        return <button key={date} type="button" className="home-day" disabled={busy} aria-label={`${formatDate(date)}${dates.has(date)?' 현재 페이지 분석 이력 있음':''}`} aria-pressed={selected} onClick={() => change({start:selected?'':value,end:selected?'':value})}>{Number(date.slice(6))}{dates.has(date)&&<i className="home-history-dot" aria-hidden="true"/>}</button>
+        return <button key={date} type="button" className="home-day" {...calendar.dateProps(date)} disabled={busy} aria-label={`${formatDate(date)}${dates.has(date)?' 현재 페이지 분석 이력 있음':''}`} aria-pressed={selected} onClick={() => change({start:selected?'':value,end:selected?'':value})}>{Number(date.slice(6))}{dates.has(date)&&<i className="home-history-dot" aria-hidden="true"/>}</button>
       })}</div>
       <p className="caption home-calendar-legends"><span><i className="home-history-dot" aria-hidden="true"/>현재 페이지의 분석 이력</span></p>
       {filter.start && filter.start === filter.end && <Button variant="ghost" size="sm" disabled={busy} onClick={() => change({start:'',end:''})}>날짜 선택 해제</Button>}

@@ -13,16 +13,16 @@ export function GlobalSearch({ modules, availableResults, onNavigate }: { module
   function choose(index:number){const item=results[index];if(!item||item.unavailable)return;onNavigate(item.destination);setQuery('');setOpen(false);setActive(0)}
   return <div className="global-search" ref={root} onBlur={event=>{if(!root.current?.contains(event.relatedTarget as Node))setOpen(false)}}>
     <SearchIcon aria-hidden="true" />
-    <input type="search" role="combobox" aria-label="화면 및 모듈 검색" aria-expanded={open&&Boolean(query)} aria-controls={listId} aria-activedescendant={open&&selected?`${listId}-${active}`:undefined} autoComplete="off" placeholder="화면·모듈 검색" value={query}
+    <input type="search" role="combobox" aria-label="화면 및 모듈 검색" aria-autocomplete="list" aria-expanded={open&&Boolean(query)} aria-controls={open&&query?listId:undefined} aria-activedescendant={open&&query&&selected?`${listId}-${active}`:undefined} autoComplete="off" placeholder="화면·모듈 검색" value={query}
       onFocus={()=>setOpen(true)} onChange={event=>{setQuery(event.target.value);setOpen(true);setActive(0)}} onKeyDown={event=>{
-        if(event.key==='Escape'){setOpen(false);event.currentTarget.select();return}
+        if(event.key==='Escape'){event.preventDefault();setOpen(false);event.currentTarget.select();return}
         if(!results.length)return
         if(event.key==='ArrowDown'){event.preventDefault();setOpen(true);setActive(value=>(value+1)%results.length)}
         else if(event.key==='ArrowUp'){event.preventDefault();setOpen(true);setActive(value=>(value+results.length-1)%results.length)}
-        else if(event.key==='Enter'){event.preventDefault();choose(active)}
+        else if(event.key==='Enter'&&open&&query){event.preventDefault();choose(active)}
       }} />
     {open&&query&&<div className="global-search-results" id={listId} role="listbox" aria-label="검색 결과">
-      {results.map((item,index)=><button type="button" role="option" id={`${listId}-${index}`} aria-selected={index===active} disabled={item.unavailable} key={item.id} onMouseDown={event=>event.preventDefault()} onClick={()=>choose(index)} onMouseEnter={()=>setActive(index)}>
+      {results.map((item,index)=><button type="button" role="option" tabIndex={-1} id={`${listId}-${index}`} aria-selected={index===active} disabled={item.unavailable} key={item.id} onMouseDown={event=>event.preventDefault()} onClick={()=>choose(index)} onMouseEnter={()=>setActive(index)}>
         <span><strong>{item.label}</strong><small>{item.description}</small></span>{item.unavailable&&<em>결과 필요</em>}
       </button>)}
       {!results.length&&<p role="status">일치하는 화면이나 모듈이 없어요.</p>}

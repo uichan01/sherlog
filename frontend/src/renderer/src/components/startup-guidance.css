@@ -1,10 +1,14 @@
 .selection-appbar .usage-guide-trigger { flex-shrink: 0; width: 36px; height: 36px; border: 1px solid var(--accent); border-radius: var(--radius-full); background: var(--accent-weak); color: var(--accent-ink); }
 .selection-appbar .usage-guide-trigger:hover { background: var(--fill-hover); }
-.selection-appbar .usage-guide-trigger svg { width: 20px; height: 20px; }
+.selection-appbar .usage-guide-question { font-size: 20px; font-weight: 700; line-height: 1; }
 .startup-steps { display: grid; gap: var(--space-4); padding-left: var(--space-6); margin: 0; list-style: decimal; }
 .startup-steps li { padding-left: var(--space-1); font-size: 14px; line-height: 1.6; }
 .startup-steps p { color: var(--fg-secondary); margin: var(--space-1) 0 0; }
-.startup-help { max-height: 85vh; overflow-y: auto; }
+.startup-help { max-height: 85vh; overflow-y: auto; word-break: keep-all; overflow-wrap: break-word; }
+.startup-help [data-slot='dialog-description'],
+.startup-help .body-2,
+.startup-steps li,
+.startup-steps p { word-break: keep-all; overflow-wrap: break-word; }
 .backend-connection-notice { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 30; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow-y: auto; padding: var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-l); background: var(--surface); color: var(--fg); font-size: 14px; line-height: 1.6; }
 .backend-connection-notice p { margin: var(--space-2) 0; color: var(--fg-secondary); }
 .backend-connection-notice details { margin-bottom: var(--space-3); }

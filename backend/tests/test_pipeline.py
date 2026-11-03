@@ -16,7 +16,8 @@ from test_jobs_api import prepared, running  # noqa: F401  pytest fixture
 def _row(e):
     """-252가 저장한 parsed_event 행을 FIELDS로 읽은 모양."""
     d = e.model_dump(mode="json")
-    return {f: encode_json(d["attrs"]) if f == "attrs_json" else d[f] for f in FIELDS}
+    d["attrs_json"], d["params_json"] = encode_json(d["attrs"]), encode_json(d["params"])
+    return {f: d[f] for f in FIELDS}
 
 
 def test_light_path_matches_parsed_events(tmp_path):
@@ -35,7 +36,8 @@ def test_light_path_matches_parsed_events(tmp_path):
 
         pages = {k: [[_row(e) for e in v[i:i + 7]] for i in range(0, len(v), 7)] for k, v in parsed.items()}
         light = read_segments(files, lambda file_id: iter(pages[file_id]), complete=lambda group: True)
-        assert tuple(analyze(light, rules_version="r", alarm_observed=True)) == expected, scenario
+        got = analyze(light, rules_version="r", alarm_observed=True)
+        assert (got.hierarchy, got.incidents) == expected, scenario
 
 
 def test_reads_rows_saved_by_event_ingest(prepared, tmp_path):
@@ -65,7 +67,7 @@ def test_reads_rows_saved_by_event_ingest(prepared, tmp_path):
     light = read_segments(files, lambda file_id: ctx.event_batches(ids[file_id], fields=FIELDS),
                           complete=lambda group: True)
     got = analyze(light, rules_version="r", alarm_observed=True)
-    assert got.hierarchy.executions and tuple(got) == expected
+    assert got.hierarchy.executions and (got.hierarchy, got.incidents) == expected
 
 
 def test_complete_is_decided_per_segment(tmp_path):

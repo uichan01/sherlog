@@ -58,7 +58,9 @@ def test_health_and_runtime_schema_match_implemented_contract(config):
                                        '/api/jobs/{job_id}/incidents/{incident_id}/analyses','/api/jobs/{job_id}/analyses/{analysis_id}',
                                        '/api/jobs/{job_id}/analyses/{analysis_id}/cancel',
                                        '/api/jobs/{job_id}/summary','/api/jobs/{job_id}/timeline','/api/jobs/{job_id}/timeline/overview',
-                                       '/api/normal-baselines','/api/normal-baselines/preview','/api/normal-baselines/{baseline_id}'}
+                                       '/api/normal-baselines','/api/normal-baselines/preview','/api/normal-baselines/{baseline_id}',
+                                       '/api/normal-baselines/{baseline_id}/compare','/api/comparisons/modules',
+                                       '/api/comparisons/patches'}
         assert schema['paths']['/api/health']['get']['operationId'] == 'getHealth'
         assert schema['paths']['/api/health']['get']['security'] == [{'LocalSession': []}]
         assert schema['components']['securitySchemes']['LocalSession']['name'] == 'X-Sherlog-Session'
@@ -95,7 +97,7 @@ def test_host_and_browser_origin_are_rejected(config, headers, code):
 
 def test_unimplemented_routes_and_methods_are_not_success_mocks(config):
     with client_for(create_app(config), config) as client:
-        assert_error(client.post('/api/normal-baselines/missing/compare'), 404, 'RESOURCE_NOT_FOUND')
+        assert_error(client.post('/api/comparisons/unknown'), 404, 'RESOURCE_NOT_FOUND')
         assert_error(client.put('/api/jobs'), 405, 'METHOD_NOT_ALLOWED')
         method_error = client.post('/api/health')
         assert_error(method_error, 405, 'METHOD_NOT_ALLOWED')

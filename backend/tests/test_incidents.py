@@ -187,27 +187,36 @@ def test_every_incident_has_evidence_valid_metrics_and_is_deterministic():
         assert rules(got) == expected[kind]
 
 
-def test_generator_scenarios_match_ground_truth(tmp_path):
-    """생성기 정답과 대조: 중단 공정에 이어진 Function = investigation_targets, 따로 남은 ERROR = 복구 오류 수."""
-    import json
+def analyze_run(run):
+    """생성기 Run 하나를 DB 없이 메모리에서 바로 분석한다: (event_id → 이벤트, 계층, 사건)."""
     from itertools import chain
 
     from analysis.ordering import segments, stream_file
     from parsing.engine import parse_file
-    from test_generator_labels import PROFILE, generate, run_files
+    from test_generator_labels import PROFILE, run_files
 
     types = {t.log_type: t for t in PROFILE.log_types}
+    files, parsed = [], {}
+    for path, log_file, pm in run_files(run):
+        file_id = f"{log_file.source_root}/{log_file.source_file}"
+        files.append(stream_file(file_id, log_file, PROFILE))
+        parsed[file_id], _ = parse_file(path, source_root=log_file.source_root, source_file=log_file.source_file,
+                                        log_profile=types[log_file.log_type], profile_version="t", pm=pm)
+    segs = [Segment(list(chain.from_iterable(parsed[f.file_id] for f in s)), True) for s in segments(files)]
+    hierarchy = build_hierarchy(segs)
+    events = {x.event_id: x for s in segs for x in s.events}
+    return events, hierarchy, build_incidents(segs, hierarchy, rules_version="r", alarm_observed=True)
+
+
+def test_generator_scenarios_match_ground_truth(tmp_path):
+    """생성기 정답과 대조: 중단 공정에 이어진 Function = investigation_targets, 따로 남은 ERROR = 복구 오류 수."""
+    import json
+
+    from test_generator_labels import generate
+
     for scenario in ("S1", "S2", "S5", "RS1"):
         run = generate(scenario, 1, 42, tmp_path, 0.15, 0.05)[0]
-        files, parsed = [], {}
-        for path, log_file, pm in run_files(run):
-            file_id = f"{log_file.source_root}/{log_file.source_file}"
-            files.append(stream_file(file_id, log_file, PROFILE))
-            parsed[file_id], _ = parse_file(path, source_root=log_file.source_root, source_file=log_file.source_file,
-                                            log_profile=types[log_file.log_type], profile_version="t", pm=pm)
-        segs = [Segment(list(chain.from_iterable(parsed[f.file_id] for f in s)), True) for s in segments(files)]
-        events = {x.event_id: x for s in segs for x in s.events}
-        got = build_incidents(segs, build_hierarchy(segs), rules_version="r", alarm_observed=True)
+        events, _, got = analyze_run(run)
         truth = json.loads((run / "ground_truth.json").read_text(encoding="utf-8"))
         (aborted,) = [i for i in got if i.metrics["rule_id"] == "process_aborted"]
         if scenario == "RS1":  # 직접 오류 없이 다른 모듈 알람 하나: 시각만 겹친 관련 알람으로만 남는다
@@ -219,3 +228,35 @@ def test_generator_scenarios_match_ground_truth(tmp_path):
         (target,) = truth["investigation_targets"]
         assert (run_line.submodule, run_line.function) == (target["submodule"], target["function"]), scenario
         assert rules(got)["error"] == len(truth["recovered_error_ids"]), scenario
+
+
+def test_repeats_outside_processes_group_and_every_incident_gets_a_selection():
+    """-181: 같은 Function 중단은 하나로(첫 발생이 기준, 근거·발생 목록은 상한까지), 공정 사건·알람은 그대로."""
+    from analysis.incidents import KEEP_EVIDENCE, KEEP_OCCURRENCES, group_repeats
+
+    count = KEEP_OCCURRENCES + 2
+    repeats = [func(100 + 10 * n, 1000 + 200 * n, status="ABORTED", sub="Submodule4", name="G") for n in range(count)]
+    once = func(2000, 900, status="ABORTED", sub="Submodule5", name="H")
+    alarms = [alarm(3000, "act", 50), alarm(3001, "clr", 60), alarm(3002, "act", 70)]  # 같은 ID의 두 구간
+    raw = build(proc(1, 0, steps=(1,), status="ABORTED"), *repeats, once, alarms)
+    assert rules(raw) == {"process_aborted": 1, "function_aborted": count + 1, "alarm": 2}
+
+    got = {i.incident_id: i for i in group_repeats(raw)}
+    assert rules(got.values()) == {"process_aborted": 1, "function_aborted": 2, "alarm": 2}
+    g = got["function_aborted:submodule:101"]  # 첫 발생(가장 이른 End)
+    repeat = g.metrics["repeat"]
+    assert (repeat["count"], len(repeat["occurrences"]), repeat["truncated"]) == (count, KEEP_OCCURRENCES, True)
+    assert repeat["occurrences"][1] == {"incident_id": "function_aborted:submodule:111",
+                                        "execution_id": "function:submodule:110", "ts": repeat["occurrences"][1]["ts"]}
+    assert items(g)["repeat.count"] == (count, None)
+    roles = dict(g.evidence)
+    assert [e for e, role in g.evidence if role == "trigger"] == ["submodule:101"]
+    assert roles["submodule:111"] == "related" and f"submodule:{100 + 10 * KEEP_EVIDENCE + 1}" not in roles
+
+    selection = {i.metrics["rule_id"] if i.metrics["rule_id"] != "function_aborted" else i.incident_id:
+                 i.metrics["selection"] for i in got.values()}
+    assert selection["process_aborted"] == {"tier": 1, "repeat_count": 1, "rank": 1}
+    assert selection["function_aborted:submodule:2001"]["tier"] == 2  # 한 번뿐인 H가 52번 난 G보다 앞
+    assert selection["function_aborted:submodule:2001"]["rank"] < selection["function_aborted:submodule:101"]["rank"]
+    assert sorted(i.metrics["selection"]["rank"] for i in got.values()) == list(range(1, len(got) + 1))
+    assert group_repeats(raw) == group_repeats(raw)  # 결정적

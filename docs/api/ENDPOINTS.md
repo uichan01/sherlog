@@ -2,7 +2,7 @@
 
 > API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.
 
-계약 45개 동작 중 구현 43개·계획 2개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
+계약 46개 동작 중 구현 46개·계획 0개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
 
 범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.
 
@@ -613,7 +613,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 `POST /api/normal-baselines/{baseline_id}/compare`
 
-구현: planned · 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-09 · 요구사항: FR-16
+구현: implemented · 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-09 · 요구사항: FR-16
 
 최대 200개 완료 process 참조. 호환성 일괄 검증. σ=0·미대응·단위 불일치는 null+reason. 나누기 0을 0%로 만들지 않음.
 
@@ -623,19 +623,19 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 요청 JSON: `BaselineCompareRequest` (아래 DTO 필드표 참조).
 
-성공: `200` BaselineComparison. 오류: `401`, `403`, `422`, `500`, `409`, `404`.
+성공: `200` BaselineComparison. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
 
 ## `compareModules` — 같은 레시피의 공정군 비교
 
 `POST /api/comparisons/modules`
 
-구현: planned · 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-10 · 요구사항: FR-17
+구현: implemented · 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-10 · 요구사항: FR-17
 
 2~6개의 job+recipe+process_type 그룹. 날짜는 작업을 찾는 입구이며 비교는 완료 process별 Step 수행 시간의 평균. 웨이퍼 1:1 매칭·파라미터·패치 비교 아님. 표준편차·기준 0과 결측 처리 API_SPEC 참조.
 
 요청 JSON: `ModuleComparisonRequest` (아래 DTO 필드표 참조).
 
-성공: `200` ModuleComparison. 오류: `401`, `403`, `422`, `500`, `409`.
+성공: `200` ModuleComparison. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
 
 ## `getJobSummary` — 완료/실패/취소 결과 요약
 
@@ -875,6 +875,18 @@ DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유�
 
 성공: `200` ErrorDictionaryRecord. 오류: `401`, `403`, `422`, `500`, `503`, `404`.
 
+## `comparePatches` — 패치 전후 두 분석 비교
+
+`POST /api/comparisons/patches`
+
+구현: implemented · 단계: P1 · 담당: BE 2 · 화면: 공통 · 요구사항: FR-18
+
+같은 모듈의 완료 full 분석 두 개(before·after). 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·Step 평균 수행 시간 차이. 프로파일이 다르면 warnings에 profile_changed. 파라미터 비교는 범위 밖.
+
+요청 JSON: `PatchComparisonRequest` (아래 DTO 필드표 참조).
+
+성공: `200` PatchComparison. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
+
 ## DTO 필드
 
 JSON 객체의 미지정 키는 기본적으로 거부한다. `additionalProperties`를 허용한 metrics/검증/생성 정보만 확장된다.
@@ -1043,6 +1055,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `continued_examples` | LineExample[] | 아니오 |  기본값: [] |
 | `ts_examples` | string[] | 아니오 |  기본값: [] |
 | `rules` | RuleReport[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `open_file_patterns` | string[] | 아니오 |  기본값: [] |
 
 ### `RuleReport`
 
@@ -1069,6 +1082,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `can_proceed` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `log_types` | LogTypeReport[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `unknown_files` | string[] | 아니오 |  기본값: [] |
+| `ambiguous_files` | object | 아니오 |  기본값: {} |
 
 ### `ErrorResponse`
 
@@ -1640,7 +1654,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `groups` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `groups` | ModuleGroup[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `reference` | string | 예 |  값: median, first |
 
 ### `ModuleCell`
@@ -1662,10 +1676,10 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `groups` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `groups` | ModuleGroup[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `reference` | string | 예 |  값: median, first |
 | `cells` | ModuleCell[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `top_items` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `top_items` | TopItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `PageInfo`
 
@@ -2189,3 +2203,90 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `alarm_id` | string / null | 아니오 |  기본값: null |
 | `source` | string | 아니오 |  값: manual, llm 기본값: "manual" |
 | `note` | string / null | 아니오 |  기본값: null |
+
+### `ModuleGroup`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_type` | string | 예 |  값: PROC, POST |
+
+### `TopItem`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `key` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `occurrence` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `PatchComparisonRequest`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `before_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `PatchIncidentRow`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `rule_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `candidate_type` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `pm` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `submodule` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `function` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `template` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `change` | string | 예 |  값: added, removed, increased, decreased, same |
+
+### `PatchAlarmRow`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `pm` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `alarm_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `change` | string | 예 |  값: added, removed, increased, decreased, same |
+
+### `PatchStepRow`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_type` | string | 예 |  값: PROC, POST |
+| `key` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `occurrence` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before_ms` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after_ms` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `delta_ms` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `delta_percent` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `band` | string | 예 |  값: none, orange, red, unavailable |
+| `reason` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `PatchComparison`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `before_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `incidents` | PatchIncidentRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `alarms` | PatchAlarmRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `events` | PatchEventRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `steps` | PatchStepRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `warnings` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `PatchEventRow`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `pm` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `submodule` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `level` | string | 예 |  값: WARN, ERROR |
+| `template` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `change` | string | 예 |  값: added, removed, increased, decreased, same |
