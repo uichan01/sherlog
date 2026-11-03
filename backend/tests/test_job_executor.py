@@ -188,6 +188,115 @@ def test_synthetic_day_flows_into_the_read_apis(running, tmp_path, scenario):
     assert runtime.incidents.detail(key, incident)
 
 
+def stored_lines(runtime, key):
+    """(source_root, source_file, line_no) -> the stored row in the generator label's shape."""
+    from test_generator_labels import FIELDS
+
+    files = {r['file_id']: r for r in rows(runtime, 'log_file') if r['job_id'] == key}
+    stored = {}
+    for r in rows(runtime, 'parsed_event'):
+        if r['job_id'] == key:
+            file = files[r['file_id']]
+            stored[(file['source_root'], file['source_file'], int(r['event_id'].rsplit(':', 1)[1]))] = {
+                **{name: r[name] for name in FIELDS if name not in ('log_type', 'args')}, 'log_type': file['log_type'],
+                'args': json.loads(r['args_json']), 'parse_status': r['parse_status'],
+                'params': [{k: p[k] for k in ('name', 'value', 'unit')} for p in json.loads(r['params_json'])]}
+    return stored
+
+
+def differences(stored, labels):
+    from test_generator_labels import FIELDS
+
+    assert len(stored) == len(labels)  # no line lost or added on the way to SQLite
+    return [(label['source_file'], label['line_no'], {k: (got[k], label[k]) for k in label if k in got and got[k] != label[k]})
+            for label in labels
+            for got in [stored[(label['source_root'], label['source_file'], label['line_no'])]]
+            if got['parse_status'] != 'ok' or any(got[k] != label[k] for k in (*FIELDS, 'params'))]
+
+
+@pytest.mark.parametrize('scenario', [s if s in FAST else pytest.param(s, marks=pytest.mark.slow) for s in SCENARIOS])
+def test_stored_events_match_generator_labels(running, tmp_path, scenario):
+    """-209: every generated line reaches parsed_event through the executor unchanged.
+
+    test_generator_labels checks the same labels against the engine in memory; this checks what the executor stored.
+    """
+    client, runtime, _ = running
+    run = generated(running, tmp_path, scenario)
+    key = submit(client, runtime)
+    labels = [json.loads(line) for line in (run / 'labels.jsonl').read_text(encoding='utf-8').splitlines()]
+    wrong = differences(stored_lines(runtime, key), labels)
+    assert not wrong, f'{scenario}: {len(wrong)} lines differ, e.g. {wrong[:3]}'
+
+
+def test_synthetic_site_pm_lines_match_labels(running, tmp_path):
+    """-209: the multi-PM site (folder PM1 vs log name Module1, its own alarm root with PM1 lines, PROC across midnight).
+
+    Only one PM and one day are analyzed, so only the labels of the files the job read are compared. Every file of
+    the target day and its alarm file must be among them.
+    """
+    import sys
+
+    from api.settings_models import RootConfig
+    from test_generator_labels import PROFILE, REPO
+
+    sys.path.insert(0, str(REPO / 'log_generator'))
+    from generate_site import generate_site
+
+    client, runtime, _ = running
+    out = tmp_path / 'site'
+    generate_site(out, pms=2, days=2)
+    settings, tag = runtime.settings.get()
+    module = settings.modules[0]
+    module.root.path_template = str(out / '{날짜}' / 'PM1')
+    module.aliases = ['PM1']  # alarm lines name the PM by its folder name
+    settings.alarm_roots = {module.equipment_id: RootConfig(path_template=str(out / 'Module1_alarm' / '{날짜}.log'),
+                                                            source_type='SYNTHETIC', masking_scope='synthetic')}
+    runtime.settings.replace(settings, tag)
+    runtime.database.write(lambda u: runtime.profiles.repository.insert(u, PROFILE.model_copy(update={'status': 'approved'})))
+    key = submit(client, runtime)
+    stored = stored_lines(runtime, key)
+    read = {(root, file) for root, file, _ in stored}
+    day = min(file[:8] for _, file in read)
+    roots = {'Module1': 'Module1', 'Module1_alarm': 'alarm'}  # label root -> job root
+    labels = [{**label, 'source_root': roots[label['source_root']]}
+              for line in (out / 'truth' / 'labels.jsonl').read_text(encoding='utf-8').splitlines()
+              for label in [json.loads(line)] if label['source_root'] in roots]
+    assert {(l['source_root'], l['source_file']) for l in labels
+            if l['source_file'].startswith(day) and l['source_root'] == 'Module1'} <= read
+    assert ('alarm', f'{day}.log') in read
+    wrong = differences(stored, [l for l in labels if (l['source_root'], l['source_file']) in read])
+    assert not wrong, f'{len(wrong)} lines differ, e.g. {wrong[:3]}'
+
+
+@pytest.mark.parametrize('folder', ['dummy_logs_success', 'dummy_logs_error'])
+def test_mentor_dummy_line_and_unparsed_counts_survive_the_executor(running, folder):
+    """-209: the mentor dummy has no line labels, so each stored file must hold the engine's own line and status counts."""
+    from collections import Counter
+
+    from parsing.catalog import root_dir
+    from parsing.engine import parse_file
+    from test_generator_labels import PROFILE, REPO
+
+    client, runtime, _ = running
+    settings, tag = runtime.settings.get()
+    template = str(REPO / 'dummy_logs' / folder / '{날짜}')
+    settings.modules[0].root.path_template = template
+    runtime.settings.replace(settings, tag)
+    runtime.database.write(lambda u: runtime.profiles.repository.insert(u, PROFILE.model_copy(update={'status': 'approved'})))
+    key = submit(client, runtime, allow_alarm_unavailable=True)  # the mentor dummy has no alarm file
+    assert runtime.jobs.repository.get(key).status == 'completed', rows(runtime)[0]['error_json']
+    files = [r for r in rows(runtime, 'log_file') if r['job_id'] == key]
+    stored = Counter((r['file_id'], r['parse_status']) for r in rows(runtime, 'parsed_event') if r['job_id'] == key)
+    by_type = {t.log_type: t for t in PROFILE.log_types}
+    assert files and sum(stored.values())
+    for file in files:
+        events, _ = parse_file(root_dir(template) / file['source_file'], source_root=file['source_root'],
+                               source_file=file['source_file'], log_profile=by_type[file['log_type']],
+                               profile_version=PROFILE.version_id, pm=settings.modules[0].pm)
+        want = Counter(e.parse_status.value for e in events)
+        assert {s: stored[(file['file_id'], s)] for s in ('ok', 'partial', 'unparsed')} == {s: want[s] for s in ('ok', 'partial', 'unparsed')}, file['source_file']
+
+
 def test_selected_baseline_turns_duration_deviations_into_incidents(running, tmp_path, monkeypatch):
     """-182: job 1 -> baseline from its clean PROC runs (real API) -> job 2 of the same day compares against it."""
     from decimal import Decimal
