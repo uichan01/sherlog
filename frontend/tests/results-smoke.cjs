@@ -12,7 +12,7 @@ async function flow(page,label,register){
  for(const name of ['웨이퍼','이상 분석','모듈 비교','정상 기준']){const b=page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name,exact:true});await expect(b).toBeDisabled();await expect(b).toHaveAttribute('title',/결과를 먼저/)}
  await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await register()
  await page.getByRole('button',{name:'2026/10/14 로그 있음',exact:true}).click()
- for(const name of ['다음 · 읽는 방법','다음 · 비교 기준','다음 · 확인','분석 시작 · 목업']){const button=page.getByRole('button',{name,exact:true});await expect(button).toBeEnabled();await button.press('Enter')}
+ for(const name of ['다음 · 읽는 방법','다음 · 비교 기준','다음','분석 시작 · 목업']){const button=page.getByRole('button',{name,exact:true});await expect(button).toBeEnabled();await button.press('Enter')}
  const result=page.getByRole('button',{name:'결과 연결 확인 · 목업',exact:true});await expect(result).toBeEnabled({timeout:20000});await result.press('Enter')
  await page.getByRole('button',{name:'웨이퍼 결과 보기 · 목업',exact:true}).press('Enter')
  const main=page.locator('.result-main');await expect(main.getByRole('heading',{name:'웨이퍼별 실행',exact:true})).toBeFocused()
@@ -34,9 +34,9 @@ async function flow(page,label,register){
  await main.getByRole('textbox',{name:'이 후보에 남길 메모 · 세션만 보관',exact:true}).fill('합성 확인 메모')
  await main.getByRole('button',{name:'메모 남기기',exact:true}).click();await expect(main.getByRole('status')).toContainText('2개 판단 기록')
  await page.screenshot({path:resolve(output,`${label}-results-detail.png`),fullPage:true})
- await main.getByRole('button',{name:'타임라인에서 보기',exact:true}).click()
+ await main.locator('.result-evidence tbody tr').first().locator('td').nth(1).click()
  await expect(main.getByRole('heading',{name:'Wafer #07 타임라인',exact:true})).toBeFocused()
- await expect(main.locator('.result-log-table tbody tr')).toHaveCount(54)
+ await expect(main.locator('.result-log-table tbody tr')).toHaveCount(54);const chosenLog=main.locator('.result-log-table tbody tr').nth(1);await chosenLog.locator('td').last().click();await expect(chosenLog).toHaveAttribute('aria-selected','true')
  await main.getByRole('button',{name:'다음 ERROR',exact:true}).click();await expect(main.locator('.result-source-grid')).toContainText('Timeout')
  await main.getByRole('button',{name:'이전 ERROR',exact:true}).click();await expect(main.locator('.result-source-grid')).toContainText('ABORTED')
  await main.getByRole('searchbox',{name:'로그 검색',exact:true}).fill('Timeout');await expect(main.locator('.result-log-table tbody tr')).toHaveCount(1)
@@ -161,8 +161,8 @@ async function flow(page,label,register){
  for(const width of [1440,1280,1000]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false)}
  await expect(comparison.locator('.comparison-detail')).toHaveCSS('box-shadow','none')
  await navigation.getByRole('button',{name:'웨이퍼',exact:true}).click()
- await main.getByRole('checkbox',{name:'WR-1014-01 PROC 선택',exact:true}).check()
- await main.getByRole('checkbox',{name:'WR-1014-01 POST 선택',exact:true}).check()
+ const procChoice=main.getByRole('checkbox',{name:'WR-1014-01 PROC 선택',exact:true});await procChoice.locator('xpath=ancestor::tr').locator('td').nth(1).click();await expect(procChoice).toBeChecked()
+ const postChoice=main.getByRole('checkbox',{name:'WR-1014-01 POST 선택',exact:true});await postChoice.locator('xpath=ancestor::tr').locator('td').nth(1).click();await expect(postChoice).toBeChecked()
  await expect(main.getByRole('button',{name:'선택한 공정군 비교',exact:true})).toBeDisabled()
  await main.getByRole('checkbox',{name:'WR-1014-01 POST 선택',exact:true}).uncheck()
  await main.getByRole('button',{name:'선택한 공정군 비교',exact:true}).click()
