@@ -2,7 +2,7 @@
 import os
 
 
-def own_worker_tree():
+def own_worker_tree(name=None):
     if os.name != 'nt':
         return None  # Electron owns the POSIX process group.
     import ctypes
@@ -31,9 +31,13 @@ def own_worker_tree():
     kernel.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
     kernel.AssignProcessToJobObject.restype = wintypes.BOOL
     kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
-    handle = kernel.CreateJobObjectW(None, None)
+    handle = kernel.CreateJobObjectW(None, name)
+    already_exists = ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
     if not handle:
         raise OSError('Cannot own backend workers.')
+    if name is not None and already_exists:
+        kernel.CloseHandle(handle)
+        raise OSError('Backend worker job name is already in use.')
     limits = ExtendedLimits()
     limits.Basic.Flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE; no breakaway.
     if (not kernel.SetInformationJobObject(handle, 9, ctypes.byref(limits), ctypes.sizeof(limits)) or

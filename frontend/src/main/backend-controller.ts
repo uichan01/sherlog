@@ -30,6 +30,7 @@ export class BackendController {
 
   constructor(options: Options) { this.options = options }
   getStatus(): ConnectionStatus { return { ...this.status } }
+  getProcessId(): number | undefined { return this.run?.child.pid }
 
   start(): Promise<ConnectionStatus> {
     if (this.starting) return this.starting
