@@ -41,7 +41,7 @@ interface HomeScreenProps extends ResultLinks {
   onDeleteDraft?: (id: string) => void
 }
 
-export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAnomaly, onComparison, onHeatmap, actual, currentId, canStart = true, realJobPanel, realMode = false, realHistory, onRealOpen, drafts = [], onOpenDraft, onDeleteDraft }: HomeScreenProps) {
+export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAnomaly, onComparison, onPatch, onHeatmap, actual, currentId, canStart = true, realJobPanel, realMode = false, realHistory, onRealOpen, drafts = [], onOpenDraft, onDeleteDraft }: HomeScreenProps) {
   const [filter, setFilter] = useState(emptyFilter)
   const [month, setMonth] = useState('2026-10')
   const [page, setPage] = useState(1)
@@ -83,7 +83,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
   }
 
   return <div className="app-with-navigation home-shell">
-    <SideNavigation current="home" onSettings={onSettings} onResults={onResults} onAnomaly={onAnomaly} onComparison={onComparison} onHeatmap={onHeatmap} actual={actual} />
+    <SideNavigation current="home" onSettings={onSettings} onResults={onResults} onAnomaly={onAnomaly} onComparison={onComparison} onPatch={onPatch} onHeatmap={onHeatmap} actual={actual} />
     <main className="selection-main profile-main home-main">
       <div className="home-heading">
         <div>

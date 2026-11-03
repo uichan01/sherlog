@@ -1,12 +1,14 @@
 """합성 사이트 생성기(S15P31B107-170, -207, -171): PM별 로그·알람 루트, 시간 파일, CRLF, 재현성, 기본 프로파일로 모든 줄을
 정답대로 읽는지, 시연 세트(설비 하나 알람 · 오류 시나리오 3건)의 사건 정답이 실제 줄을 가리키는지,
-공정 정답(processes.jsonl)이 파서가 읽은 공정 시작과 같고 FOUP 배정·자정 넘김·고정 wafer id 규칙을 지키는지."""
+공정 정답(processes.jsonl)이 파서가 읽은 공정 시작과 같고 FOUP 배정·자정 넘김·고정 wafer id 규칙을 지키는지,
+패치 전후 비교 세트(-211)의 B가 A와 차이 정답만큼만 다른지."""
 
 import hashlib
 import json
 import re
 import sys
-from datetime import datetime
+from collections import Counter
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -18,7 +20,8 @@ from parsing.profile import ParsingProfile
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "log_generator"))
-from generate_site import DEMO_SCENARIOS, generate_site, write_demo_readme  # noqa: E402
+from generate_site import (DEMO_SCENARIOS, PATCH_ALARM, PATCH_STEP, PATCH_WARNING, generate_ab, generate_site,  # noqa: E402
+                           write_demo_readme)
 
 PROFILE = ParsingProfile.model_validate_json((REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json").read_text(encoding="utf-8"))
 FIELDS = ("log_type", "ts", "pm", "event_type", "level", "process_type", "submodule", "function", "args", "status")
@@ -36,6 +39,18 @@ def demo(tmp_path_factory):
     meta = generate_site(out, pms=3, days=1, seed=42, alarm_layout="equipment", scenarios=DEMO_SCENARIOS)
     write_demo_readme(out, meta)
     return out, meta
+
+
+@pytest.fixture(scope="module")
+def ab(tmp_path_factory):
+    out = tmp_path_factory.mktemp("ab")
+    return out, generate_ab(out, pms=3, days=2, seed=42)  # 2일: 자정을 넘는 PROC와 날짜별 정답까지 본다
+
+
+@pytest.fixture(scope="module")
+def patched(ab):
+    out, meta = ab
+    return out / "B", meta
 
 
 def line_at(out, ref):
@@ -80,7 +95,7 @@ def test_files_are_crlf_and_an_hour_file_holds_only_its_hour(site):
         assert lines and all(line.startswith(stamp) for line in lines), path
 
 
-@pytest.mark.parametrize("name", ["site", "demo"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched"])
 def test_default_profile_reads_every_line_as_labelled(name, request):
     out, meta = request.getfixturevalue(name)
     by_type = {t.log_type: t for t in PROFILE.log_types}
@@ -108,7 +123,7 @@ def test_default_profile_reads_every_line_as_labelled(name, request):
     assert not wrong, f"{len(wrong)}줄 불일치, 예: {wrong[:3]}"
 
 
-@pytest.mark.parametrize("name", ["site", "demo"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched"])
 def test_the_same_function_never_overlaps_itself_on_one_pm(name, request):
     out, _ = request.getfixturevalue(name)
     state = {}
@@ -126,7 +141,7 @@ def rows_of(out):
     return [json.loads(line) for line in (out / "truth" / "processes.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
-@pytest.mark.parametrize("name", ["site", "demo"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched"])
 def test_process_truth_matches_the_process_starts_the_parser_reads(name, request):
     out, meta = request.getfixturevalue(name)
     by_type = {t.log_type: t for t in PROFILE.log_types}
@@ -145,7 +160,7 @@ def test_process_truth_matches_the_process_starts_the_parser_reads(name, request
         assert parsed and sorted(parsed) == sorted((r["date"], r["process_type"], r["evidence"]) for r in rows)
 
 
-@pytest.mark.parametrize("name", ["site", "demo"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched"])
 def test_wafers_follow_the_foup_rule_and_processes_never_overlap(name, request):
     out, meta = request.getfixturevalue(name)
     chambers, seen = len(meta["pms"]), set()
@@ -255,3 +270,69 @@ def test_refuses_to_write_into_a_folder_it_did_not_make(tmp_path):
     with pytest.raises(ValueError):
         generate_site(tmp_path / "logs", pms=1, days=1)
     assert (real / "keep.log").read_text(encoding="utf-8") == "real"
+
+
+def measured(out):
+    """BE가 A·B에서 셀 값. 시간: (PM, 공정 종류, 레시피, 시작 날짜, Step 번호 또는 "process") → ms 목록,
+    줄 수: (PM, 날짜, Submodule, 종류, 수준), 알람: (알람 PM, 날짜, 알람 ID)의 ACT 수. 날짜는 차이 정답처럼 공정 시작·줄 시각 기준."""
+    labels = labels_of(out)
+    times, counts, alarms = {}, Counter(), Counter()
+    for x in sorted((x for x in labels if x["log_type"] == "submodule"), key=lambda x: (x["pm"], x["submodule"], x["ts"])):
+        date, ts = x["ts"][:10].replace("-", ""), datetime.fromisoformat(x["ts"])
+        counts[x["pm"], date, x["submodule"], x["event_type"], x["level"]] += 1
+        if x["event_type"] == "process_run":
+            recipe = re.search(r"/(\w+)\.rcp", line_at(out, f"{x['source_file']}:{x['line_no']}")).group(1)
+            key, start, prev, step = (x["pm"], x["process_type"], recipe, date), ts, ts, 0
+        elif x["event_type"] in ("step_run", "process_end"):  # Step 끝은 다음 Step 시작, 마지막 Step은 End(BE 정상 기준과 같음)
+            if step:
+                times.setdefault((*key, step), []).append((ts - prev) // timedelta(milliseconds=1))
+            prev, step = ts, step + 1
+            if x["event_type"] == "process_end":
+                times.setdefault((*key, "process"), []).append((ts - start) // timedelta(milliseconds=1))
+    for x in labels:
+        if x["event_type"] == "alarm_act":
+            line = line_at(out, f"{x['source_root']}/{x['source_file']}:{x['line_no']}")
+            alarm_id, alarm_pm = re.search(r"\[ACT\]\[(\d+)\]\[(\w+)\]", line).groups()
+            alarms[alarm_pm, x["source_file"][:8], alarm_id] += 1
+    return times, counts, alarms
+
+
+def test_b_differs_from_a_only_by_the_patch_truth(ab):
+    """정해진 차이 밖에서는 A·B의 분포가 같다(여기서는 값까지 같다): BE가 셀 시간·줄 수·알람 수의 차이가 patch_diff.json과 같다."""
+    out, _ = ab
+    (a_times, a_counts, a_alarms), (b_times, b_counts, b_alarms) = measured(out / "A"), measured(out / "B")
+    truth = json.loads((out / "B" / "truth" / "patch_diff.json").read_text(encoding="utf-8"))["differences"]
+    longer = {(d["pm"], d["process_type"], d["recipe"], d["date"], d.get("step_no", "process")): (d["runs"], d["delta_ms"])
+              for d in truth if d["item"] in ("step_time", "process_time")}
+    assert longer and longer.keys() <= a_times.keys() and a_times.keys() == b_times.keys()
+    for key, before in a_times.items():
+        runs, delta = longer.get(key, (len(before), 0))
+        assert len(before) == len(b_times[key]) == runs and [y - x for x, y in zip(before, b_times[key])] == [delta] * runs, key
+    for item, a, b, key in (("event_count", a_counts, b_counts, lambda d: (d["pm"], d["date"], d["submodule"], "info", d["level"])),
+                            ("alarm_count", a_alarms, b_alarms, lambda d: (d["alarm_pm"], d["date"], d["alarm_id"]))):
+        rows = [d for d in truth if d["item"] == item]
+        assert rows and all(a[key(d)] == d["a"] for d in rows), item
+        assert b - a == Counter({key(d): d["b"] - d["a"] for d in rows}) and not a - b, item
+
+
+def test_b_keeps_every_a_line_and_only_moves_the_lines_after_the_longer_step(ab):
+    out, _ = ab
+
+    def by_id(root):
+        return {(x["pm"], x["log_type"], x["generator_event_id"]): x for x in labels_of(root) if x["generator_event_id"]}
+
+    def alarm_lines(root):
+        return Counter(line for path in root.glob("*_alarm/*.log") for line in path.read_text(encoding="utf-8").splitlines())
+
+    a, b = by_id(out / "A"), by_id(out / "B")
+    added = [b[k] for k in b.keys() - a.keys()]
+    assert a.keys() <= b.keys() and added
+    assert all((x["submodule"], x["event_type"], x["level"]) == (PATCH_WARNING[0], "info", "WARN") for x in added)
+    same, gaps = [f for f in (*FIELDS, "params") if f != "ts"], Counter()
+    for k, x in a.items():
+        assert {f: x[f] for f in same} == {f: b[k][f] for f in same}, k
+        gaps[(datetime.fromisoformat(b[k]["ts"]) - datetime.fromisoformat(x["ts"])) // timedelta(milliseconds=1)] += 1
+    assert gaps.keys() == {0, PATCH_STEP[2] * 1000}  # 늘린 Step 뒤 줄만 그만큼 늦다
+    extra = alarm_lines(out / "B") - alarm_lines(out / "A")
+    assert extra and not alarm_lines(out / "A") - alarm_lines(out / "B")
+    assert all(f"[{PATCH_ALARM[0]}]" in line for line in extra)

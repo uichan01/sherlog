@@ -100,8 +100,49 @@ python log_generator/generate_site.py --demo --output datasets/demo
 
 설비 하나(`EQ1`)에 PM 3대 × 1일(2026-10-06), 알람 파일 하나(`alarm/20261006.log`)입니다. PM1 10시 뒤 첫 공정은 S1(직접 오류로 공정 중단), PM2 13시 뒤는 RS0(PHY → AGN → FNC_PROC 호출 연쇄 중단), PM3 15시 뒤는 RS1(인터록 알람만, 원인 로그 없음)이고 나머지 공정은 정상입니다. 폴더 안 `README.md`에 분석 설정값(설비 ID·모듈 경로·별칭·알람 경로)과 나와야 하는 사건의 근거 파일·행이 자동으로 적힙니다. 로그는 약 3MB입니다.
 
+### 패치 전후 비교 세트 (`--ab`, S15P31B107-211)
+
+```bash
+python log_generator/generate_site.py --ab --output datasets/patch-ab
+```
+
+패치 전후 비교(FR-18)의 계산·화면을 검증하는 데이터입니다. `<output>/A`(패치 전)는 같은 시드로 만든 보통 사이트와 바이트까지 같고, `<output>/B`(패치 후)는 A를 다 만든 뒤 아래 세 가지만 바꿉니다. 두 폴더 모두 위 사이트와 모양이 같습니다. 기본은 PM 3대 × 1일입니다. 자정을 넘는 공정이 없어 PM·날짜 하나의 분석이 차이 정답의 날짜 하나와 그대로 맞습니다(`--days`로 늘릴 수 있습니다).
+
+| 항목 | B에서 바뀌는 것 | 생성기 상수 |
+|---|---|---|
+| Step 시간 | `TEST_RCP_02` PROC의 Step 2(`STEPNAME4`)가 실행마다 60초 길어집니다. 그 뒤 줄(이어진 POST 포함)이 60초 늦어져 그 PROC 전체 시간도 60초 늘고, 다음 공정 시작은 A와 같습니다(그 사이 대기가 60초 줍니다) | `PATCH_STEP` |
+| 이벤트 빈도 | `Submodule12`의 `FUNCTION33`이 실행마다 `WARNING : transient wait, recovered` 줄을 하나 남깁니다(Runtime 줄과 같은 시각). A에는 이 줄이 없습니다 | `PATCH_WARNING` |
+| 알람 빈도 | 알람 `0164034`(Leak rate 경고)가 PM마다 하루 3건 더 납니다(공정과 무관한 알람과 같은 모양) | `PATCH_ALARM` |
+
+- 이 밖의 줄은 A와 내용·시각이 같습니다. 새 줄의 난수를 A 줄을 다 뽑은 뒤에 쓰기 때문입니다. 더한 줄만큼 행 번호는 밀립니다. 파라미터 값 차이는 넣지 않았습니다(-211 범위 밖).
+- Step을 늘려 다음 공정이나 같은 함수 실행과 겹치게 되면 말없이 쓰지 않고 오류로 멈춥니다.
+- 차이 정답은 `B/truth/patch_diff.json`입니다. 목록에 없는 (PM, 날짜, 항목)은 차이가 0입니다.
+
+```json
+{
+  "before": "같은 인자(시드 포함)로 patched 없이 만든 사이트(generate_ab의 A)",
+  "rule": "아래 차이 밖의 줄은 A와 내용·시각이 같다. …",
+  "patch": {"step": ["TEST_RCP_02", 2, 60], "warning": ["Submodule12", "FUNCTION33", "WARNING : transient wait, recovered"], "alarm": ["0164034", 3]},
+  "differences": [
+    {"item": "step_time", "pm": "Module1", "date": "20261006", "process_type": "PROC", "recipe": "TEST_RCP_02", "runs": 7, "delta_ms": 60000, "step_no": 2, "step_name": "STEPNAME4"},
+    {"item": "process_time", "pm": "Module1", "date": "20261006", "process_type": "PROC", "recipe": "TEST_RCP_02", "runs": 7, "delta_ms": 60000},
+    {"item": "event_count", "pm": "Module1", "date": "20261006", "submodule": "Submodule12", "function": "FUNCTION33", "level": "WARN", "message": "WARNING : transient wait, recovered", "a": 0, "b": 31},
+    {"item": "alarm_count", "pm": "Module1", "alarm_pm": "PM1", "date": "20261006", "alarm_id": "0164034", "a": 2, "b": 5}
+  ]
+}
+```
+
+| `item` | 단위 | 값 |
+|---|---|---|
+| `step_time` | PM · 공정 시작 날짜 · 레시피 · Step | 그 레시피 PROC 수 `runs`, 실행마다 B − A `delta_ms`(평균 차이도 같음). Step 시간은 그 Step 시작 줄부터 다음 Step 시작 줄까지입니다(BE 정상 기준 항목 `step:2:STEPNAME4`) |
+| `process_time` | PM · 공정 시작 날짜 · 레시피 | 위와 같음. 공정 Run 줄부터 End 줄까지 |
+| `event_count` | PM · 줄 날짜 · Submodule · 줄 문장 | A·B 줄 수 `a`·`b`. `function`은 그 줄이 놓인 함수 실행이고, 줄 자체에는 함수 이름이 없습니다 |
+| `alarm_count` | 알람 줄의 PM 이름 `alarm_pm` · 알람 파일 날짜 · 알람 ID | A·B의 ACT 줄 수 `a`·`b` |
+
+backend의 `tests/test_site_generator.py`가 두 세트에서 Step·공정 시간, (PM·날짜·Submodule·종류·수준)별 줄 수, 알람 ID별 ACT 수를 직접 세어 차이가 이 파일과 같고 나머지는 같은지, A의 줄이 B에 모두 그대로 있는지 확인합니다. B도 기본 프로파일로 모든 줄을 정답대로 읽고 같은 함수·공정이 겹치지 않는지 사이트와 같은 테스트를 거칩니다.
+
 생성 결과(`datasets/`)는 다시 만들 수 있으므로 Git에 넣지 않습니다(`.gitignore`).
 
-두 생성기 모두 **자기가 만든 폴더만** 지우고 다시 씁니다. 사이트 생성기는 `truth/metadata.json`의 `generator`, 시나리오 생성기는 실행 폴더(`S1_001` 등) `metadata.json`의 `source_generator`를 보고, 아니면 아무것도 지우지 않고 오류로 멈춥니다(-258). `--output`이 실제 로그 폴더를 잘못 가리켜도 그 안의 파일은 그대로 남습니다.
+두 생성기 모두 **자기가 만든 폴더만** 지우고 다시 씁니다(`--ab`는 `<output>/A`·`<output>/B` 각각). 사이트 생성기는 `truth/metadata.json`의 `generator`, 시나리오 생성기는 실행 폴더(`S1_001` 등) `metadata.json`의 `source_generator`를 보고, 아니면 아무것도 지우지 않고 오류로 멈춥니다(-258). `--output`이 실제 로그 폴더를 잘못 가리켜도 그 안의 파일은 그대로 남습니다.
 
 `--all`의 기본 규모는 S0 10개, S1~S5와 RS0~RS2 각 5개로 총 50 Run입니다. 같은 시드·옵션·시나리오·순번이면 바이트 단위로 동일하게 재생성됩니다. 검증기는 형식, Timestamp, Run/End, 레시피 구조, PROC·POST 세트, 공정 시간 겹침, SCAMS 알람 형식과 시나리오 알람의 시각, 줄별 정답이 모든 줄에 하나씩 있는지, 상태·주입 조건, 중복 이벤트 일치, 모든 매핑 위치와 Ground Truth 참조를 검사합니다. 테스트는 재현성과 매핑 훼손 감지도 확인합니다.
