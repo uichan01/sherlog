@@ -107,7 +107,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const [resultNavigation,setResultNavigation]=useState<ResultNavigationRequest>({section:designPreview?.section || 'results',sequence:0})
   function openResultSection(section:ResultSection) {
     setResultNavigation(value=>({section,sequence:value.sequence+1}));setResultSection(resultNames[section])
-    if(!actualResult&&!result||(actualResult&&(section==='comparison'||section==='heatmap'))){setStep('empty-results');return}
+    if(!actualResult&&!result){setStep('empty-results');return}
     setStep(actualResult?'backend-results':'results')
   }
   const realState=useSyncExternalStore(realJob?.subscribe||noSubscription,realJob?.snapshot||noJobSnapshot)
