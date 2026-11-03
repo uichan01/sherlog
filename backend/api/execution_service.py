@@ -184,23 +184,47 @@ class ExecutionService:
         counts = unit.fetchone('''SELECT (SELECT count(*) FROM execution WHERE job_id=?) AS executions,
              (SELECT count(*) FROM incident WHERE job_id=?) AS incidents,
              EXISTS(SELECT 1 FROM parsed_event WHERE job_id=?) AS events''', (job_id, job_id, job_id))
-        times = unit.fetchall("SELECT ts FROM parsed_event WHERE job_id=? AND event_type IN ('process_run','process_end') AND ts IS NOT NULL LIMIT ?", (job_id, MAX_EVIDENCE + 1))
-        if len(times) > MAX_EVIDENCE:
-            budget_exceeded()
-        times = [(ts_micros(item['ts']), item['ts']) for item in times if ts_micros(item['ts']) is not None]
-        bins = unit.fetchall("SELECT substr(ts,1,16)||':00' AS start,count(*) AS count FROM parsed_event WHERE job_id=? AND event_type='alarm_act' AND ts IS NOT NULL GROUP BY substr(ts,1,16) ORDER BY start LIMIT ?", (job_id, MAX_EVIDENCE + 1))
-        if len(bins) > MAX_EVIDENCE:
-            budget_exceeded()
-        histogram = [{'start': item['start'], 'end': (datetime.fromisoformat(item['start']) + timedelta(minutes=1)).isoformat(), 'count': item['count']}
-                     for item in bins if ts_micros(item['start']) is not None]
+        first_ts, last_ts, histogram = self._event_summary(unit, job_id)
         tiles, unlinked = self._tiles(unit, job, executions, coverage)
         return JobSummary(job=job, day={'date': job.target_date, 'file_count': file_count,
-            'first_ts': min(times)[1] if times else None, 'last_ts': max(times)[1] if times else None,
+            'first_ts': first_ts, 'last_ts': last_ts,
             'recipes': sorted({candidate.value for item in executions for candidate in item.attributes.recipe.candidates}),
             'unknown_files': config.get('_lifecycle', {}).get('unknown_files', [])}, coverage=coverage,
             execution_count=counts['executions'], incident_count=counts['incidents'], alarm_histogram=histogram,
             results_available=bool((job.config.mode == 'full' and job.status == 'completed') or counts['events'] or counts['executions'] or counts['incidents']),
             wafer_tiles=tiles, unlinked_execution_count=unlinked)
+
+    @staticmethod
+    def _event_summary(unit, job_id):
+        # The timestamp index doesn't cover event_type. Read the job's rowid
+        # range once instead of looking up every event twice in timestamp order.
+        # Keep the job filter because other jobs' rows can be inside the range.
+        rows = unit.fetchall('''WITH bounds AS (
+                SELECT min(rowid) AS first, max(rowid) AS last FROM parsed_event WHERE job_id=?1
+            ) SELECT event_type='alarm_act' AS is_alarm,
+                     CASE WHEN event_type='alarm_act' THEN substr(ts,1,16)||':00' ELSE ts END AS stamp,
+                     count(*) AS count
+              FROM bounds CROSS JOIN parsed_event NOT INDEXED
+              WHERE parsed_event.rowid BETWEEN bounds.first AND bounds.last AND job_id=?1
+                AND event_type IN ('process_run','process_end','alarm_act') AND ts IS NOT NULL
+              GROUP BY is_alarm,stamp ORDER BY is_alarm,stamp LIMIT ?2''', (job_id, 2 * MAX_EVIDENCE + 1))
+        process_count = alarm_bins = 0
+        times, histogram = [], []
+        for row in rows:
+            stamp = row['stamp']
+            micros = ts_micros(stamp)
+            if row['is_alarm']:
+                alarm_bins += 1
+                if micros is not None:
+                    end = (datetime.fromisoformat(stamp) + timedelta(minutes=1)).isoformat()
+                    histogram.append({'start': stamp, 'end': end, 'count': row['count']})
+            else:
+                process_count += row['count']
+                if micros is not None:
+                    times.append((micros, stamp))
+            if process_count > MAX_EVIDENCE or alarm_bins > MAX_EVIDENCE:
+                budget_exceeded()
+        return min(times)[1] if times else None, max(times)[1] if times else None, histogram
 
     @staticmethod
     def _coverage(unit, job, config):
