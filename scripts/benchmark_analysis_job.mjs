@@ -11,6 +11,7 @@ import { BackendController } from '../frontend/src/main/backend-controller.ts'
 const repository = fileURLToPath(new URL('../', import.meta.url))
 const databaseFiles = ['sherlog.db', 'sherlog.db-wal', 'sherlog.db-shm']
 const terminal = new Set(['completed', 'failed', 'cancelled'])
+const cancellationStages = ['parsing', 'analysis', 'saving']
 
 function positiveInteger(value, option) {
   const parsed = Number(value)
@@ -58,13 +59,14 @@ async function prepare(invoke, options, profile) {
   return { module_id, profile_version, target_date: options.date, mode: 'full', allow_alarm_unavailable }
 }
 
-async function measure(invoke, results, body, timeoutMs, pollMs) {
+async function measure(invoke, results, body, timeoutMs, pollMs, cancelAt) {
   const storage = { observed_max_bytes: await bytes(results) }
   async function sample() {
     const current = await bytes(results)
     for (const name of databaseFiles) {
       storage.observed_max_bytes[name] = Math.max(storage.observed_max_bytes[name], current[name])
     }
+    return current
   }
   const started = performance.now()
   const accepted = await invoke('createJob', { body })
@@ -72,20 +74,49 @@ async function measure(invoke, results, body, timeoutMs, pollMs) {
   if (accepted.status !== 202) throw new Error('createJob did not return 202')
   const path = { job_id: accepted.data.job_id }
   let job
+  let cancelStarted, cancelHttp, beforeCancel
   while (true) {
     job = (await invoke('getJob', { path })).data
     if (terminal.has(job.status)) break
     const remaining = timeoutMs - (performance.now() - started)
     if (remaining <= 0) throw new Error('Timed out waiting for analysis')
+    if (cancelAt && cancelStarted === undefined && job.stage === cancelAt) {
+      beforeCancel = { status: job.status, stage: job.stage, files_done: job.files_done, lines_read: job.lines_read }
+      cancelStarted = performance.now()
+      const response = await invoke('cancelJob', { path })
+      cancelHttp = performance.now() - cancelStarted
+      if (response.status !== 202) throw new Error('cancelJob did not return 202 after observing ' + cancelAt)
+      if (terminal.has(response.data.status)) {
+        job = response.data
+        break
+      }
+      continue
+    }
     await sample()
     await delay(Math.min(pollMs, remaining))
   }
-  const elapsed = performance.now() - started
+  const observed = performance.now()
+  const elapsed = observed - started
+  if (cancelAt && cancelStarted === undefined) throw new Error('Job reached ' + job.status + ' before observing ' + cancelAt)
   await sample()
   const beforeSummary = performance.now()
   const summary = (await invoke('getJobSummary', { path })).data
   const summaryTime = performance.now() - beforeSummary
   const issueCodes = [...new Set(summary.job.issues.map(issue => issue.code))].sort()
+  if (cancelAt) {
+    if (job.status !== 'cancelled' || summary.job.status !== 'cancelled' || !issueCodes.includes('USER_CANCELLED')) {
+      throw new Error('Expected USER_CANCELLED after requesting cancellation in ' + cancelAt + ', got ' + job.status)
+    }
+    storage.before_shutdown_bytes = await sample()
+    return {
+      milliseconds: { admission, cancel_http: cancelHttp, cancel_observed: observed - cancelStarted },
+      cancellation: { before_request: beforeCancel, terminal_status: job.status, terminal_stage: job.stage },
+      counts: { files: summary.day.file_count, files_done: job.files_done, lines_read: job.lines_read,
+        executions: summary.execution_count, incidents: summary.incident_count },
+      issue_codes: issueCodes,
+      storage,
+    }
+  }
   if (job.status !== 'completed' || !summary.results_available) {
     throw new Error('Analysis ended as ' + job.status + ' (' + issueCodes.join(', ') + ')')
   }
@@ -103,8 +134,7 @@ async function measure(invoke, results, body, timeoutMs, pollMs) {
     nextTime = performance.now() - beforeNext
     if (!next.items.length) throw new Error('Timeline cursor returned an empty page')
   }
-  storage.before_shutdown_bytes = await bytes(results)
-  await sample()
+  storage.before_shutdown_bytes = await sample()
   return {
     milliseconds: { admission, analysis_observed: elapsed, summary: summaryTime, timeline_first: firstTime, timeline_next: nextTime },
     counts: {
@@ -157,7 +187,7 @@ async function runOnce(options, runtime, profile, scratch, timeoutMs, pollMs) {
     const status = await controller.start()
     if (status.state !== 'ready') throw new Error('Backend startup failed (' + status.code + ')')
     const body = await prepare(invoke, options, profile)
-    report = await measure(invoke, results, body, timeoutMs, pollMs)
+    report = await measure(invoke, results, body, timeoutMs, pollMs, options['cancel-at'])
   } finally {
     const stopped = await controller.stop()
     if (stopped.state !== 'stopped') throw new Error('Backend did not release its temporary results: ' + temporary)
@@ -193,16 +223,21 @@ async function main() {
     python: { type: 'string' }, bundle: { type: 'string' }, scratch: { type: 'string', default: tmpdir() },
     runs: { type: 'string', default: '3' }, 'timeout-s': { type: 'string', default: '900' },
     'poll-ms': { type: 'string', default: '250' },
+    'cancel-at': { type: 'string' },
   } })
   if (options.help) {
     console.log('node --experimental-strip-types scripts/benchmark_analysis_job.mjs --root-template <synthetic-path-with-{날짜}> --date YYYYMMDD')
-    console.log('Optional: --alarm-template --pm --alias --profile --python | --bundle --scratch --runs --timeout-s --poll-ms')
+    console.log('Optional: --alarm-template --pm --alias --profile --python | --bundle --scratch --runs --timeout-s --poll-ms --cancel-at parsing|analysis|saving')
     return
   }
   if (!options['root-template']?.includes('{날짜}') || !/^\d{8}$/.test(options.date ?? '')) {
     throw new Error('--root-template with {날짜} and --date YYYYMMDD are required')
   }
   if (options.python && options.bundle) throw new Error('Choose --python or --bundle')
+  const cancelAt = options['cancel-at']
+  if (cancelAt !== undefined && !cancellationStages.includes(cancelAt)) {
+    throw new Error('--cancel-at must be parsing, analysis, or saving')
+  }
   const repeats = positiveInteger(options.runs, 'runs')
   const timeoutMs = positiveInteger(options['timeout-s'], 'timeout-s') * 1000
   const pollMs = positiveInteger(options['poll-ms'], 'poll-ms')
@@ -212,7 +247,7 @@ async function main() {
   const runs = []
   for (let index = 0; index < repeats; index++) {
     const report = await runOnce(options, runtime, profile, scratch, timeoutMs, pollMs)
-    if (index && (JSON.stringify(report.counts) !== JSON.stringify(runs[0].counts)
+    if (!cancelAt && index && (JSON.stringify(report.counts) !== JSON.stringify(runs[0].counts)
         || JSON.stringify(report.issue_codes) !== JSON.stringify(runs[0].issue_codes))) {
       throw new Error('Repeat ' + (index + 1) + ' changed result counts or issue codes')
     }
@@ -224,7 +259,7 @@ async function main() {
     python_version: runtime.version,
     host: { platform: platform(), release: release(), arch: arch(), cpu: cpus()[0]?.model, ram_bytes: totalmem() },
     target_date: options.date, pm: options.pm, profile: profile.name + '-v' + profile.version,
-    poll_ms: pollMs, runs, statistics_ms: statisticsMs,
+    poll_ms: pollMs, ...(cancelAt ? { cancel_at: cancelAt } : {}), runs, statistics_ms: statisticsMs,
   }, null, 2))
 }
 
