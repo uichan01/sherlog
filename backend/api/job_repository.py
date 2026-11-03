@@ -83,15 +83,24 @@ class JobRepository:
         with self.database.reader() as unit:
             row = job_row(unit,job_id)
             # No raw files, events, executions, incidents or AI in this query.
-            counts = unit.fetchone("SELECT count(*) AS total,coalesce(sum(CASE WHEN coalesce(json_extract(parse_stats_json,'$.state'),'pending') <> 'pending' THEN 1 ELSE 0 END),0) AS done,"
-                "coalesce(sum(line_count),0) AS lines,coalesce(sum(CASE WHEN json_extract(parse_stats_json,'$.state')='failed' THEN 1 ELSE 0 END),0) AS failed FROM log_file WHERE job_id=?",(job_id,))
+            counts = unit.fetchone("""SELECT count(*) AS total,
+                coalesce(sum(CASE WHEN coalesce(json_extract(parse_stats_json,'$.state'),'pending') <> 'pending'
+                                  THEN 1 ELSE 0 END),0) AS done,
+                coalesce(sum(line_count),0) AS lines,
+                max(CASE json_extract(parse_stats_json,'$.state')
+                    WHEN 'failed' THEN 1
+                    WHEN 'parsed' THEN read_offset<size_bytes
+                        OR coalesce(json_extract(parse_stats_json,'$.stats.partial'),0)>0
+                        OR coalesce(json_extract(parse_stats_json,'$.stats.unparsed'),0)>0
+                    ELSE 0 END) AS has_file_issues
+                FROM log_file WHERE job_id=?""", (job_id,))
         config = json.loads(row['config_json'])
         known = bool(config.get('_lifecycle',{}).get('catalog_complete'))
         observed = known or counts['total']>0
         return JobProgress(**{key:row[key] for key in ('job_id','profile_version','module_id','target_date','status','stage','progress','created_at','started_at','finished_at')},
             equipment_id=config['equipment_id'],pm=config['pm'],mode=config['mode'],files_total=counts['total'] if known else None,
             files_done=counts['done'] if observed else None,lines_read=counts['lines'] if observed else None,
-            has_issues=bool(diagnostics(row).get('issues') or counts['failed']))
+            has_issues=bool(diagnostics(row).get('issues') or counts['has_file_issues']))
 
     def files(self, job_id):
         with self.database.reader() as unit:

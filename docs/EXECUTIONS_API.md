@@ -41,7 +41,7 @@ queued/parsing/analyzing 요약은 집계 전에 409 JOB_NOT_TERMINAL이다. 완
 - Job.config는 당시 공개 설정 snapshot이다. 내부 _lifecycle 값은 공개 config로 내보내지 않는다.
 - DaySummary.file_count는 그 작업의 log_file 수이며 카탈로그 전체 수와 다르다. first_ts/last_ts는 실제 process_run/process_end의 원래 시각, recipes는 검증된 공정 문맥에서 관측한 후보 값이다. 충돌 레시피를 자동 기준으로 적용하지 않는다.
 - 미분류 파일은 실행기의 `JobContext.catalog_complete(unknown_files=[상대 source_file, ...])`로 확정한 목록을 보존한다. 파일/이벤트를 재파싱하지 않는다.
-- Coverage는 selected root별 observed/partial/no_files/unavailable/out_of_scope를 구분한다. 통계가 없으면 null, 실제 측정 0은 0이다. 파일 처리 미완료는 별도 경고를 남긴다.
+- Coverage는 selected root별 observed/partial/no_files/unavailable/out_of_scope를 구분한다. 통계가 없으면 null, 실제 측정 0은 0이다. 파일 처리 미완료는 FILE_OBSERVATION_INCOMPLETE를 남긴다. 끝까지 읽은 파일도 부분 해석·미해석 행이 있으면 partial이며 FILE_PARSE_INCOMPLETE와 원래 통계를 제공한다.
 - alarm_histogram은 실제 관측한 alarm_act의 1분 반열린 구간이다. 자정을 날짜 연산으로 처리하며 시각 미상 이벤트나 미관측 구간을 임의의 분/0건으로 채우지 않는다.
 - execution_count는 전체 실행 행 수(계층 포함), incident_count는 코드 후보 수다. AI 핵심 오류 수로 대체하지 않는다.
 - wafer_tiles는 확인된 wafer_run_id를 배타적으로 센 total/interrupted/attention/clear/unknown이다. 우선순위는 실제 Process End ABORTED → 판단 불가 → 후보 주의 → 특이사항 없음이다. Function만 ABORTED인 것을 웨이퍼 중단으로 바꾸지 않는다. 미연결 process는 unlinked_execution_count로 분리한다. POST는 웨이퍼 실행에 들지 않으므로(D03, -149) 타일과 미연결 수 모두에서 빠진다.

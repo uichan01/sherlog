@@ -220,19 +220,23 @@ class ExecutionService:
             scope = root in job.config.roots and (job.config.mode == 'full' or root == job.config.pm)
             known = config.get('_lifecycle', {}).get('catalog_complete', False)
             measured = source is not None and source['measured'] > 0
+            totals = {key: source[key] or 0 for key in ('ok', 'partial', 'unparsed')} if measured else None
+            parse_incomplete = totals is not None and (totals['partial'] > 0 or totals['unparsed'] > 0)
             if not scope:
                 state = 'out_of_scope'
             elif not source:
                 state = 'no_files' if known and not issues else 'unavailable'
-            elif source['complete'] == source['files'] and known and not issues:
+            elif source['complete'] == source['files'] and known and not issues and not parse_incomplete:
                 state = 'observed'
             else:
                 state = 'partial' if measured else 'unavailable'
-            totals = {key: source[key] or 0 for key in ('ok', 'partial', 'unparsed')} if measured else None
             saved_issues = [i.model_dump() for i in issues]
             if scope and source and source['complete'] != source['files']:
                 saved_issues.append({'stage': 'read', 'source_root': root, 'code': 'FILE_OBSERVATION_INCOMPLETE',
                                      'message': '일부 대상 파일을 완전히 관측하지 못했습니다. 파일 상태를 확인하세요.'})
+            if scope and parse_incomplete:
+                saved_issues.append({'stage': 'read', 'source_root': root, 'code': 'FILE_PARSE_INCOMPLETE',
+                                     'message': '완전히 해석하지 못한 로그 행이 있습니다. 파싱 프로파일과 파일 상태를 확인하세요.'})
             coverage.append({'source_root': root, 'state': state, 'stats': totals if scope else None, 'issues': saved_issues})
         return coverage, sum(row['files'] for row in rows)
 
