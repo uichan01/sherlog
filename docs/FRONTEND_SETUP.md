@@ -280,3 +280,7 @@ listJobs/deleteJob으로 날짜·설비/PM·상태·분석 종류·서버 페이
 ## 실제 히트맵·모듈 비교 (S15P31B107-220)
 
 실제 분석 결과의 좌측 정상 기준/모듈 비교 메뉴에서 완료 작업·기준·공정을 선택해 비교한다. 고정 bridge의 compareBaseline/compareModules를 사용하며 목업 계산으로 대체하지 않는다. 실행·학습 문맥의 원문을 별도 표시하고 셀/그룹 평균의 직접 측정 인용으로 오인하지 않도록 안내한다. `npm run test:comparisons:api`는 직전 기준 smoke 결과가 필요하다. 실행 순서·검증·미확인 범위는 [실제 비교 FE 연결](COMPARISON_FRONTEND_INTEGRATION.md)을 확인한다.
+
+## 실제 패치 전후 비교 (S15P31B107-221)
+
+실제 저장 결과의 좌측 패치 비교에서 같은 모듈의 완료한 전체 분석 A/B를 선택한다. comparePatches의 저장 사건·알람 횟수·공정/Step 평균 차이와 경고·결측 사유를 표시하고 A/B 원본 분석으로 이동한다. 기존 목업 화면과 분리한다. `npm run test:patch:api`는 자체 합성 로그와 격리 결과 폴더를 사용하며 먼저 `npm run build`가 필요하다. 검증 결과와 현재 API 제한은 [실제 패치 비교 FE 연결](PATCH_FRONTEND_INTEGRATION.md)을 참고한다.
