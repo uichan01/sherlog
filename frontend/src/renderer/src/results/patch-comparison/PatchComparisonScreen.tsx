@@ -13,7 +13,7 @@ const dateLabel=(value:string)=>`${value.slice(0,4)}.${value.slice(4,6)}.${value
 const averageSeries = (rows: number[][]) => rows[0]?.map((_, index) => rows.reduce((sum, row) => sum + row[index], 0) / rows.length) || []
 export function PatchComparisonScreen({ module='Module1', date='20261014' }: { module?:string; date?:string }) {
   const [variant,setVariant]=useState(0), [picker,setPicker]=useState(false), [parameter,setParameter]=useState('voltage'), [zoom,setZoom]=useState(false), [selected,setSelected]=useState<PatchEventChange|null>(null)
-  const data=useMemo(()=>patchComparisonFixture(module,variant? '20261021':date),[module,date,variant])
+  const data=useMemo(()=>patchComparisonFixture(module,variant? '20261021':date,variant? {before:8,after:10}:{before:11,after:8}),[module,date,variant])
   const summary=patchSummary(data), series=data.parameters[parameter], maxFrequency=Math.max(...data.frequencies.flatMap(row=>[row.before,row.after]),1)
   const chartMin=zoom ? Math.min(...series.before.flat(),...series.after.flat())-.02 : series.min
   const chartMax=zoom ? Math.max(...series.before.flat(),...series.after.flat())+.02 : series.max
