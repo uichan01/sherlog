@@ -28,6 +28,7 @@ import { SettingsModel } from './analysis-settings/model.ts'
 import { createMockSettingsAdapter, initialSettings } from './analysis-settings/mockAdapter.ts'
 import type { SettingsAdapter, SettingsSnapshot } from './analysis-settings/types.ts'
 import { requestKey } from './analysis-confirmation/types.ts'
+import sherlogLogo from './assets/brand/sherlog-logo.png'
 import { activeEntry, addHistory, updateHistory, type HistoryEntry, type ProgressUpdate } from './home/model.ts'
 import type { ProgressSnapshot } from './analysis-progress/types.ts'
 import { createMockConfirmationAdapter } from './analysis-confirmation/mockAdapter.ts'
@@ -337,7 +338,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   return <TooltipProvider delayDuration={300}>
     <div inert={wizardOpen} aria-hidden={wizardOpen || undefined}>
     <header className="selection-appbar">
-      <span className="sl-logo">SHERLOG</span><span className="selection-breadcrumb"><button type="button" className="home-link" onClick={goHome}>홈</button>{page === 'settings' ? ' › 분석 설정' : page === 'results' || page === 'empty-results' ? ` › ${resultSection}` : page === 'backend-results' ? ' › 실제 저장 결과' : page === 'backend-job' ? ' › 실제 작업 접수·상태' : page === 'progress' ? ' › 분석 진행' : ''}</span>
+      <img className="sl-logo" src={sherlogLogo} alt="SHERLOG" /><span className="selection-breadcrumb"><button type="button" className="home-link" onClick={goHome}>홈</button>{page === 'settings' ? ' › 분석 설정' : page === 'results' || page === 'empty-results' ? ` › ${resultSection}` : page === 'backend-results' ? ' › 실제 저장 결과' : page === 'backend-job' ? ' › 실제 작업 접수·상태' : page === 'progress' ? ' › 분석 진행' : ''}</span>
       <GlobalSearch modules={settingsModel.snapshot().draft.modules} availableResults={new Set((['results','anomaly','comparison','heatmap'] as const).filter(section=>Boolean(({results:resultLinks.onResults,anomaly:resultLinks.onAnomaly,comparison:resultLinks.onComparison,heatmap:resultLinks.onHeatmap})[section])))} onNavigate={navigateFromSearch} />
       <UsageGuide realMode={source.source === 'backend'} onSettings={() => setStep('settings')} />
       <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="selection-theme" aria-label={theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
@@ -350,7 +351,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     {actualResult&&window.sherlog?.backend&&<div data-analysis-page="backend-results" hidden={page!=='backend-results'}><BackendResultWorkspace navigation={resultNavigation} key={actualResult.job_id} api={window.sherlog.backend} job={actualResult} onHome={goHome} onSettings={()=>setStep('settings')} onStatus={()=>openActualStatus(actualResult.job_id)}/></div>}
     {statusModel && (!statusModel.choice || statusState?.id || !hasDraft) && <div data-analysis-page="backend-job" hidden={page!=='backend-job'}><BackendJobScreen key={statusModel.viewKey} model={statusModel} onResults={job=>{setActualResult(structuredClone(job));setStep('backend-results')}} onHome={goHome} onBack={newAnalysis}/></div>}
     <div data-analysis-page="home" hidden={page !== 'home'}><HomeScreen realHistory={realHistory} onRealOpen={openActualHistory} realJobPanel={realJob&&<aside className="backend-job-shortcut" aria-label="마지막 실제 작업"><strong>{realState?.job?jobStatus[realState.job.status]:realState?.submitting?'실제 작업 접수 중':'실제 작업 상태 확인/접수 준비'}</strong><span className="sr-only">{realState?.id||'아직 작업 ID 없음'}</span>{realState?.job&&<span>{realState.job.target_date.slice(4,6)}/{realState.job.target_date.slice(6)} · {realState.job.pm}</span>}<Button variant="outline" onClick={()=>{if(realJob.choice&&!realState?.id)setStep(4);else openActualStatus(realState?.id||'')}}>실제 작업 상태 열기</Button></aside>} realMode={source.source==='backend'} canStart={!realJob?.blocksNew()&&!trackedActive} entries={entries} drafts={draftSummaries} onOpenDraft={openDraft} onDeleteDraft={deleteDraft} onNew={newAnalysis} onOpen={openHistory} onSettings={() => setStep('settings')} {...resultLinks} currentId={progress?.key} /></div>
-    <div data-analysis-page="settings" hidden={page !== 'settings'}><SettingsScreen resultLinks={resultLinks} model={settingsModel} onHome={() => setStep('home')} onNew={newAnalysis} canStart={!entries.some(activeEntry)&&!realJob?.blocksNew()&&!trackedActive} /></div>
+    <div data-analysis-page="settings" hidden={page !== 'settings'}><SettingsScreen resultLinks={resultLinks} model={settingsModel} onHome={() => setStep('home')} /></div>
     </div>
     <AnalysisWizard intent={wizardIntent} pageKey={String(step)} closeRequest={closeRequest} open={wizardOpen} current={current} blocked={closeBlocked} canVisit={[true, current >= 2 && Boolean(logs), current >= 3 && Boolean(reading || actualReading), current >= 4 && Boolean(comparison || (actualReading && realJob?.choice))]} onVisit={setStep} onStore={storeDraft} onDiscard={discardDraft}>
     {draftNotice && <p className="wizard-draft-notice caption" role="status">{draftNotice}</p>}

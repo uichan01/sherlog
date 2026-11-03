@@ -10,6 +10,7 @@ const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_R
 async function flow(page,label,register){
  await expect(page.getByRole('heading',{name:'분석',exact:true})).toBeFocused()
  await expect(page.getByRole('heading',{name:'분석',exact:true})).toHaveCSS('outline-style','none')
+ await expect(page.getByRole('img',{name:'SHERLOG',exact:true})).toHaveCSS('height','28px')
  await expect(page.getByRole('button',{name:'새 분석 시작',exact:true})).toHaveCSS('height','40px')
  expect(await page.locator('.home-main').evaluate(node=>getComputedStyle(node).fontFamily)).toContain('Pretendard Variable')
  const navigation=page.getByRole('navigation',{name:'분석 메뉴',exact:true})
