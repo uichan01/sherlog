@@ -11,7 +11,7 @@ import { Alert, AlertTitle, AlertDescription } from '../components/ui/alert'
 import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { isDesktop, selectFolder } from '../platform'
-import { calendarCoordinate, formatDate, formatDateLong, monthCells } from './calendar.ts'
+import { calendarCoordinate, calendarFocusDate, formatDate, formatDateLong, monthCells } from './calendar.ts'
 import { SelectionModel } from './model.ts'
 import type { LogSelection, LogSelectionAdapter } from './types.ts'
 import './layout.css'
@@ -25,6 +25,7 @@ export function LogSelectionScreen({ adapter, onNext, onCancel, onSettingsSaved 
   const [notice, setNotice] = useState('')
   const [pickerError, setPickerError] = useState('')
   const [handoff, setHandoff] = useState<LogSelection | null>(null)
+  const [focusedDate, setFocusedDate] = useState('')
   useEffect(() => { void model.loadRegistered(); return model.dispose }, [model])
   useEffect(() => { setHandoff(null) }, [state.date, state.moduleId, state.month, state.summary])
   const blocked = picking ? '폴더 선택이 끝날 때까지 기다려 주세요.' : model.blockedReason()
@@ -32,6 +33,8 @@ export function LogSelectionScreen({ adapter, onNext, onCancel, onSettingsSaved 
   const module = state.modules.find(item => item.id === state.moduleId)
   const cells = monthCells(state.month)
   const calendarCells = [...cells, ...Array(Math.max(0, 42 - cells.length)).fill(null)]
+  const availableDates = calendarCells.filter((date): date is string => Boolean(date && !state.calendarLoading && state.days.some(day => day.date === date && day.hasLogs)))
+  const tabDate = [focusedDate, state.date, ...availableDates].find(date => date && availableDates.includes(date))
   async function register() {
     if (picking || state.registering) return
     setPicking(true); setPickerError(''); setNotice('')
@@ -93,15 +96,23 @@ export function LogSelectionScreen({ adapter, onNext, onCancel, onSettingsSaved 
             <h3 className="label-1" aria-live="polite">{year}년 {Number(month)}월</h3>
             <Button variant="ghost" size="icon-sm" aria-label="다음 달" disabled={state.registering} onClick={() => void model.changeMonth(1)}>›</Button>
           </div><span className="caption">고른 날짜 <strong>{state.date ? formatDate(state.date) : '없음'}</strong></span></div>
-          <div className="selection-calendar-grid" aria-label={`${year}년 ${Number(month)}월 날짜`}>
+          <p id="calendar-keys" className="visually-hidden">방향키로 로그가 있는 날짜를 탐색하고 Enter 또는 Space로 선택해요. 위아래는 같은 요일, Home과 End는 주의 처음과 마지막 날짜예요. 월은 이전 달과 다음 달 버튼으로 바꿔요.</p>
+          <div className="selection-calendar-grid" role="group" aria-label={`${year}년 ${Number(month)}월 날짜`} aria-describedby="calendar-keys" onKeyDown={event => {
+            const target = event.target as HTMLElement, date = target.dataset.date
+            if (!date || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
+            event.preventDefault()
+            const next = calendarFocusDate(availableDates, date, event.key)
+            setFocusedDate(next)
+            event.currentTarget.querySelector<HTMLButtonElement>(`[data-date="${next}"]`)?.focus()
+          }}>
             {['일', '월', '화', '수', '목', '금', '토'].map((day, index) => <span className={`caption selection-weekday${index === 0 ? ' is-sunday' : index === 6 ? ' is-saturday' : ''}`} key={day}>{day}</span>)}
             {calendarCells.map((date, index) => {
               if (!date) return <span className="selection-day-placeholder" key={`empty-${index}`} aria-hidden="true" />
               const day = state.days.find(item => item.date === date)
               const hasLogs = Boolean(day?.hasLogs) && !state.calendarLoading
               const weekday = new Date(Number(date.slice(0, 4)), Number(date.slice(4, 6)) - 1, Number(date.slice(6))).getDay()
-              return <button key={date} className={`selection-day${hasLogs ? ' has-logs' : ''}${day?.analyzed ? ' is-analyzed' : ''}${weekday === 0 ? ' is-sunday' : weekday === 6 ? ' is-saturday' : ''}`} disabled={!hasLogs} aria-label={`${formatDate(date)}${hasLogs ? (real?' 날짜 폴더 있음':' 로그 있음') : (real?' 날짜 폴더 없음':' 로그 없음')}${day?.analyzed ? ' · 분석한 날짜' : ''}`} aria-pressed={date === state.date} onClick={() => void model.chooseDate(date)}>
-                <span className="selection-day-number">{Number(date.slice(6))}</span>{hasLogs && <span className="selection-day-status" aria-hidden="true">{day?.analyzed ? '분석함' : '로그'}</span>}
+              return <button key={date} data-date={date} tabIndex={hasLogs && date === tabDate ? 0 : -1} onFocus={() => setFocusedDate(date)} className={`selection-day${hasLogs ? ' has-logs' : ''}${day?.analyzed ? ' is-analyzed' : ''}${weekday === 0 ? ' is-sunday' : weekday === 6 ? ' is-saturday' : ''}`} disabled={!hasLogs} aria-label={`${formatDate(date)}${hasLogs ? (real?' 날짜 폴더 있음':' 로그 있음') : (real?' 날짜 폴더 없음':' 로그 없음')}${day?.analyzed ? ' · 분석한 날짜' : ''}`} aria-pressed={date === state.date} onClick={() => void model.chooseDate(date)}>
+                <span className="selection-day-number">{Number(date.slice(6))}</span>{hasLogs && <span className="selection-day-status" aria-hidden="true">{date === state.date ? '✓ 선택' : day?.analyzed ? '분석함' : '로그'}</span>}
               </button>
             })}
           </div>

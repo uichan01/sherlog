@@ -1,11 +1,23 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { SelectionModel } from '../src/renderer/src/log-selection/model.ts'
-import { calendarCoordinate, formatDateLong, monthCells, moveMonth } from '../src/renderer/src/log-selection/calendar.ts'
+import { calendarCoordinate, calendarFocusDate, formatDateLong, monthCells, moveMonth } from '../src/renderer/src/log-selection/calendar.ts'
 import { createMockAdapter } from '../src/renderer/src/log-selection/mockAdapter.ts'
 import { MOCK_MODULES } from '../src/renderer/src/log-selection/fixtures.ts'
 
 const day = date => ({ date, hasLogs: true, analyzed: date === '20261014' })
+test('calendar keyboard skips unavailable dates, keeps week/weekday meaning and never wraps month', () => {
+  const dates = ['20261006','20261007','20261013','20261014','20261016','20261020']
+  assert.equal(calendarFocusDate(dates, '20261007', 'ArrowRight'), '20261013')
+  assert.equal(calendarFocusDate(dates, '20261007', 'ArrowDown'), '20261014')
+  assert.equal(calendarFocusDate(dates, '20261020', 'ArrowUp'), '20261013')
+  assert.equal(calendarFocusDate(dates, '20261014', 'Home'), '20261013')
+  assert.equal(calendarFocusDate(dates, '20261014', 'End'), '20261016')
+  assert.equal(calendarFocusDate(dates, '20261006', 'ArrowLeft'), '20261006')
+  assert.equal(calendarFocusDate(dates, '20261020', 'ArrowRight'), '20261020')
+  assert.equal(calendarFocusDate(dates, '20261016', 'ArrowDown'), '20261016')
+  assert.equal(calendarFocusDate([], '20261016', 'ArrowRight'), '20261016')
+})
 const summary = date => ({ date, file_count: 15, first_ts: '2026-10-14 23:55:00.000', last_ts: '2026-10-15 00:05:00.000', recipes: ['TEST'] })
 function adapter(extra = {}) {
   return { source: 'mock', registerPath: async () => ({ modules: MOCK_MODULES, initialMonth: '2026-10' }), getMonth: async () => [day('20261014'), day('20261015')], getSummary: async (_module, date) => summary(date), ...extra }
