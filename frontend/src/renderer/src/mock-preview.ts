@@ -71,7 +71,7 @@ export function createDesignPreview(): DesignPreviewState {
 }
 
 function validSection(value: unknown): value is ResultSection {
-  return value === 'results' || value === 'anomaly' || value === 'comparison' || value === 'heatmap'
+  return value === 'results' || value === 'anomaly' || value === 'comparison' || value === 'patch' || value === 'heatmap'
 }
 
 export function validDesignPreview(value: unknown): value is DesignPreviewState {

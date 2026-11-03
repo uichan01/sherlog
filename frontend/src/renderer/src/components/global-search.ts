@@ -17,6 +17,7 @@ const pages: Array<Omit<GlobalSearchItem, 'unavailable'>> = [
   { id:'results', label:'웨이퍼', description:'웨이퍼별 실행 결과', destination:'results', keywords:['결과','실행'] },
   { id:'anomaly', label:'이상 분석', description:'핵심 오류와 특이사항', destination:'anomaly', keywords:['오류','알람','이상'] },
   { id:'comparison', label:'모듈 비교', description:'공정군별 수행 시간 비교', destination:'comparison', keywords:['비교','모듈'] },
+  { id:'patch', label:'패치 비교', description:'패치 전후 로그와 수행 변화 비교', destination:'patch', keywords:['비교','패치','버전','업데이트'] },
   { id:'heatmap', label:'정상 기준', description:'정상 실행 히트맵', destination:'heatmap', keywords:['기준','히트맵','정상'] },
   { id:'settings', label:'분석 설정', description:'모듈 경로와 분석 기본값 관리', destination:'settings', keywords:['관리','환경','설정'] },
 ]
@@ -24,7 +25,7 @@ const pages: Array<Omit<GlobalSearchItem, 'unavailable'>> = [
 function normalize(value: string) { return value.normalize('NFKC').toLocaleLowerCase('ko-KR').replace(/\s+/g,' ').trim() }
 
 export function globalSearchItems(modules: SettingsModule[], availableResults: ReadonlySet<ResultSection>): GlobalSearchItem[] {
-  const pageItems = pages.map(item => ({ ...item, unavailable:['results','anomaly','comparison','heatmap'].includes(item.destination) && !availableResults.has(item.destination as ResultSection) }))
+  const pageItems = pages.map(item => ({ ...item, unavailable:['results','anomaly','comparison','patch','heatmap'].includes(item.destination) && !availableResults.has(item.destination as ResultSection) }))
   const moduleItems = modules.map(module => ({
     id:`module:${module.id}`, label:module.name, description:'등록 모듈 · 분석 설정에서 경로 확인', destination:'settings' as const,
     keywords:['모듈',module.id,module.pathTemplate],
