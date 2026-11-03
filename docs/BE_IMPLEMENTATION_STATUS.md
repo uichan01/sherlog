@@ -98,6 +98,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | Jira | 담당·현재 상태 | 다음 조건 |
 | --- | --- | --- |
 | -182 | 강현지 · 완료 | dev 76afa820 병합·Jira 완료. 정상 기준 수행 시간 편차→사건 후보(`duration_deviation`)·근거·`execution.baseline_id`. [기본 분석 실행기](JOB_EXECUTOR.md) 정상 기준 항목 |
+| -181 | 강현지 · 진행 중 | 공정 밖 반복 후보 묶음(`group_repeats`)·`selection`(tier·repeat_count·rank). 멘토 더미 하루치 43,140 → 686. [사건 API](INCIDENTS_API.md#반복-묶음과-선별-값-181) |
 | -199 | 이어진 · 완료 | MR !172·dev 5978f6b 병합. 최신 기능·상태 변화는 각 후속 MR에서 갱신 |
 | -192 | 이어진 · 완료 | MR !184·dev 52854afb 병합·Jira 완료. [사건·AI 근거 실제 연동](INCIDENT_INTEGRATION.md)과 불완전 알람 관측의 0건 오판 방지 |
 | -194 | 이어진 · 완료 | MR !187·dev 50ae909b 병합·Jira 완료. [실패 응답](JOBS_API.md#실제-실패-응답) Windows 검증 및 불완전한 입력의 부분 관측·파일 진단 |

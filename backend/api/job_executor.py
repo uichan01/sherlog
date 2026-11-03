@@ -6,6 +6,7 @@
   onward) are not stored as executions/incidents.
 - complete(segment) is False where the selection range or a failed file cuts the stream (pairing:
   open runs become range_cut, not missing_end).
+- Repeated candidates outside processes are grouped after the range cut (-181 group_repeats).
 - Selected baselines (-182): each target process whose confirmed recipe/process_type matches is compared
   (execution.baseline_id), deviating items become one duration_deviation incident per process.
 - Stored execution/incident IDs escape '%' and '/' (path_id): BE 2 IDs embed DATA event IDs, and the
@@ -15,6 +16,7 @@ import asyncio
 from datetime import datetime, timedelta
 import json
 
+from analysis.incidents import group_repeats
 from analysis.ordering import stream_file, ts_micros
 from analysis.pipeline import FIELDS, analyze, read_segments
 from api.event_ingest import BatchLimits
@@ -155,8 +157,8 @@ def analyze_job(ctx, config, profile, log_files, end, process_bound, window_boun
             dropped.add(x.execution_id)
     executions = [x for x in result.hierarchy.executions if x.execution_id not in dropped]
     attribution = [(x, e) for e, x in result.hierarchy.attribution.items() if x not in dropped]
-    incidents = [i for i in result.incidents if i.execution_id not in dropped
-                 and not any(role == 'trigger' and e in late for e, role in i.evidence)]
+    incidents = group_repeats(i for i in result.incidents if i.execution_id not in dropped
+                              and not any(role == 'trigger' and e in late for e, role in i.evidence))
     applied = {x: b for x, b in result.baseline_ids.items() if x not in dropped}
     return executions, attribution, result.hierarchy.links, incidents, applied
 
@@ -182,6 +184,10 @@ def incident_metrics(i):
         metrics['linked_execution_ids'] = [path_id(v) for v in metrics['linked_execution_ids']]
     if 'alarm_links' in metrics:
         metrics['alarm_links'] = [{**v, 'incident_id': path_id(v['incident_id'])} for v in metrics['alarm_links']]
+    if 'repeat' in metrics:
+        metrics['repeat'] = {**metrics['repeat'], 'occurrences': [
+            {**v, 'incident_id': path_id(v['incident_id']), 'execution_id': path_id(v['execution_id'])}
+            for v in metrics['repeat']['occurrences']]}
     return encode_json(metrics)
 
 

@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from analysis.incidents import group_repeats
 from api.job_executor import path_id, run_job
 from parsing.profile import ParsingProfile
 from test_file_pipeline import started, write
@@ -150,6 +151,7 @@ def test_synthetic_day_flows_into_the_read_apis(running, tmp_path, scenario):
     assert pages['incidents']['page']['next_cursor'] is None
 
     events, hierarchy, expected = analyze_run(run)
+    expected = group_repeats(expected)  # what the executor stores after the range cut (-181)
     assert {r['execution_id'] for r in rows(runtime, 'execution')} == {path_id(x.execution_id) for x in hierarchy.executions}
     assert {i['incident_id'] for i in pages['incidents']['items']} == {path_id(i.incident_id) for i in expected}
 
@@ -162,7 +164,7 @@ def test_synthetic_day_flows_into_the_read_apis(running, tmp_path, scenario):
         line = events[unescape(execution_id).split(':', 1)[1]]
         return line.submodule, line.function
 
-    assert len(rule.get('error', [])) == len(truth['recovered_error_ids'])
+    assert sum(i.metrics['selection']['repeat_count'] for i in rule.get('error', [])) == len(truth['recovered_error_ids'])
     if truth['expected_process_status'] == 'ABORTED':
         (aborted,) = rule['process_aborted']
         if scenario == 'RS1':  # no direct error: only the interlock alarm, linked by time
