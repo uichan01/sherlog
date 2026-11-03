@@ -128,6 +128,11 @@ export type ApiErrorDetail = { "field": string | null; "reason": string }
 export type ApiErrorPattern = { "id": string; "category": string; "kind": "error" | "alarm"; "template"?: string | null; "alarm_id"?: string | null; "source"?: "manual" | "llm"; "note"?: string | null }
 export type ApiModuleGroup = { "job_id": string; "recipe": string; "process_type": "PROC" | "POST" }
 export type ApiTopItem = { "key": string; "occurrence": number }
+export type ApiPatchComparisonRequest = { "before_job_id": string; "after_job_id": string }
+export type ApiPatchIncidentRow = { "rule_id": string; "candidate_type": string; "pm": string | null; "submodule": string | null; "function": string | null; "template": string | null; "before": number; "after": number; "change": "added" | "removed" | "increased" | "decreased" | "same" }
+export type ApiPatchAlarmRow = { "pm": string | null; "alarm_id": string | null; "before": number; "after": number; "change": "added" | "removed" | "increased" | "decreased" | "same" }
+export type ApiPatchStepRow = { "recipe": string; "process_type": "PROC" | "POST"; "key": string; "occurrence": number; "before_count": number; "after_count": number; "before_ms": number | null; "after_ms": number | null; "delta_ms": number | null; "delta_percent": number | null; "band": "none" | "orange" | "red" | "unavailable"; "reason": string | null }
+export type ApiPatchComparison = { "before_job_id": string; "after_job_id": string; "incidents": Array<ApiPatchIncidentRow>; "alarms": Array<ApiPatchAlarmRow>; "steps": Array<ApiPatchStepRow>; "warnings": Array<string> }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }
@@ -175,6 +180,7 @@ export interface BackendOperations {
   createErrorDictionary: { input: { body: ApiErrorDictionaryWrite }; output: ApiErrorDictionaryRecord }
   listErrorDictionaries: { input: { query?: { "status"?: "draft" | "validated" | "approved" | null; "limit"?: number; "cursor"?: string | null } }; output: ApiErrorDictionaryPage }
   getErrorDictionary: { input: { query: { "dictionary_version": string } }; output: ApiErrorDictionaryRecord }
+  comparePatches: { input: { body: ApiPatchComparisonRequest }; output: ApiPatchComparison }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","compareBaseline","compareModules","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","compareBaseline","compareModules","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary","comparePatches"] as const
