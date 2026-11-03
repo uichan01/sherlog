@@ -49,7 +49,7 @@ async function flow(page,label,app){
  await page.getByRole('checkbox',{name:'사내 LLM 사용 허용',exact:true}).check()
  await save.click();await expect(main).toContainText('이번 세션에 목업 설정을 저장했어요');await expect(main.locator('.settings-savebar')).toHaveCount(0)
  await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('20')
- await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await expect(page.getByRole('dialog',{name:'저장하지 않은 변경',exact:true})).toBeVisible();await page.getByRole('button',{name:'계속 편집',exact:true}).click()
+ await expect(main.getByRole('button',{name:'새 분석 시작',exact:true})).toHaveCount(0)
  await page.locator('.selection-appbar').getByRole('button',{name:'홈',exact:true}).click();let dialog=page.getByRole('dialog',{name:'저장하지 않은 변경',exact:true});await expect(dialog).toBeVisible();await page.getByRole('button',{name:'계속 편집',exact:true}).click();await expect(page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'홈',exact:true})).toBeFocused()
  await page.locator('.selection-appbar').getByRole('button',{name:'홈',exact:true}).click();await page.getByRole('button',{name:'변경 버리고 계속',exact:true}).click()
  await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();await expect(page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true})).toHaveValue('8')
