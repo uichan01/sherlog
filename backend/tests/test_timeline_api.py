@@ -1,4 +1,5 @@
 """Stored synthetic evidence through real HTTP/SQLite; not the -72 engine."""
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from itertools import islice
 import json
@@ -267,6 +268,49 @@ def test_first_and_deep_pages_scale_with_candidate_windows(running):
         following = valid(get(client, limit=200, cursor=page['page']['next_cursor']), 'Timeline')
         assert following['items'][0]['event']['event_id'].endswith(':'+str(index+201))
     print(json.dumps({'events': count, 'first_and_deep_seconds': elapsed}))
+
+
+def test_short_process_navigation_skips_unrelated_job_tail(running, monkeypatch):
+    client, runtime, day = running
+    seed(runtime, day)
+
+    def save(unit):
+        run(unit, start=None, end=None, pairing='range_cut')
+        run(unit, 'p2', ordinal=2, start=None, end=None, pairing='range_cut')
+        shared = event(unit, kind='error', ts='2026-10-06T00:00:00.500000')
+        owned = event(unit, owner='p1', ts='2026-10-06T00:00:01')
+        unit.execute("UPDATE execution SET metrics_json=? WHERE job_id='j1' AND execution_id='p1'",
+                     (encode_json({'metadata_refs': [shared]}),))
+        unit.executemany('''INSERT INTO parsed_event(job_id,event_id,file_id,execution_id,byte_offset,ts,event_type,parse_status,message)
+            VALUES ('j1',?,'f','p2',?,'2026-10-06T23:00:00','error','ok','synthetic')''',
+            ((f'Module1/20261006/sequence.log:{i}', i * 10) for i in range(3, 20003)))
+        return shared, owned
+
+    shared, owned = runtime.database.write(save)
+    ticks = 0
+    original_budget = UnitOfWork.query_budget
+
+    def tick():
+        nonlocal ticks
+        ticks += 1
+        return 0
+
+    @contextmanager
+    def measured_budget(unit, seconds):
+        with original_budget(unit, seconds):
+            unit._connection.set_progress_handler(tick, 1000)
+            yield
+
+    monkeypatch.setattr(UnitOfWork, 'query_budget', measured_budget)
+    page = valid(get(client), 'Timeline')
+    assert [item['event']['event_id'] for item in page['items']] == [shared, owned]
+    assert page['page']['next_cursor'] is page['next_error_event_id'] is None
+    assert ticks < 100
+    ticks = 0
+    overview = valid(client.get(URL + '/overview', params={'execution_id': 'p1'}), 'TimelineOverview')
+    assert sum(bin['events'] for bin in overview['bins']) == 2
+    assert sum(bin['errors'] for bin in overview['bins']) == 1
+    assert ticks < 100
 
 
 def test_large_execution_scope_is_not_cut_off_at_reference_code_limit(running):
