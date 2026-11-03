@@ -4,9 +4,10 @@ import json
 
 import pytest
 
-from api.job_executor import run_job
+from api.job_executor import path_id, run_job
 from parsing.profile import ParsingProfile
 from test_file_pipeline import started, write
+from test_generator_labels import SCENARIOS
 from test_jobs_api import call, rows
 from test_profiles_api import profile, running  # noqa: F401  pytest fixture
 
@@ -64,7 +65,7 @@ def test_target_day_processes_are_stored_and_the_job_completes(ready, mode):
     job = runtime.jobs.repository.get(key)
     assert (job.status, job.progress, job.has_issues) == ('completed', 100, mode == 'full')  # full: no alarm files
     config = json.loads(rows(runtime)[0]['config_json'])
-    observed = ('2026-10-06T22:00:00.000', '2026-10-07T00:00:00.120') if mode == 'full' else (None, None)
+    observed = ('2026-10-06T00:00:00', '2026-10-07T00:00:00.120') if mode == 'full' else (None, None)
     assert (config['observation_start'], config['observation_end']) == observed
 
     executions = {r['start_event_id'].rsplit('/', 1)[1]: r for r in rows(runtime, 'execution')}
@@ -99,12 +100,25 @@ def test_selected_baselines_are_reported_as_not_compared(ready):
     assert runtime.jobs.repository.get(key).status == 'completed'
 
 
-@pytest.mark.parametrize('scenario', ['S1', 'S5', 'RS1'])
+def unescape(value):
+    return value.replace('%2F', '/').replace('%25', '%')
+
+
+# S0 (outside processes) · S1 (abort link) · RS2 (log cut) by default; the rest in backend-slow (CI_PIPELINE.md)
+FAST = ('S0', 'S1', 'RS2')
+
+
+@pytest.mark.parametrize('scenario', [s if s in FAST else pytest.param(s, marks=pytest.mark.slow) for s in SCENARIOS])
 def test_synthetic_day_flows_into_the_read_apis(running, tmp_path, scenario):
-    """dummy_etch profile + generator day (functions, aborts, alarms) -> executor -> every result API reads it."""
+    """-183 e2e: dummy_etch profile + generator day -> admission -> executor -> SQLite -> every result API.
+
+    The stored rows equal the same files analyzed in memory (nothing lost between DATA and the read APIs),
+    and the incidents meet the scenario's ground truth.
+    """
     from api.settings_models import RootConfig
     from parsing.catalog import list_dates
     from test_generator_labels import PROFILE, generate
+    from test_incidents import analyze_run
     from test_jobs_api import create
 
     client, runtime, _ = running
@@ -125,13 +139,43 @@ def test_synthetic_day_flows_into_the_read_apis(running, tmp_path, scenario):
     call(client, asyncio.wait_for, runtime.jobs.tasks[key], 120)
 
     job = runtime.jobs.repository.get(key)
-    assert job.status == 'completed', rows(runtime)[0]['error_json']
-    assert rows(runtime, 'execution') and rows(runtime, 'incident')
+    assert (job.status, job.has_issues) == ('completed', False), rows(runtime)[0]['error_json']
     pages = {}
     for path in ('executions', 'incidents', 'summary'):
-        response = client.get(f'/api/jobs/{key}/{path}')
+        response = client.get(f'/api/jobs/{key}/{path}', params=None if path == 'summary' else {'limit': 500})
         assert response.status_code == 200, (path, response.text)
         pages[path] = response.json()
+    assert pages['incidents']['page']['next_cursor'] is None
+
+    events, hierarchy, expected = analyze_run(run)
+    assert {r['execution_id'] for r in rows(runtime, 'execution')} == {path_id(x.execution_id) for x in hierarchy.executions}
+    assert {i['incident_id'] for i in pages['incidents']['items']} == {path_id(i.incident_id) for i in expected}
+
+    truth = json.loads((run / 'ground_truth.json').read_text(encoding='utf-8'))
+    found = [runtime.incidents.detail(key, i['incident_id']).incident for i in pages['incidents']['items']]
+    rule = {r: [i for i in found if i.metrics['rule_id'] == r] for r in {i.metrics['rule_id'] for i in found}}
+    targets = [(t['submodule'], t['function']) for t in truth['investigation_targets']]
+
+    def named(execution_id):
+        line = events[unescape(execution_id).split(':', 1)[1]]
+        return line.submodule, line.function
+
+    assert len(rule.get('error', [])) == len(truth['recovered_error_ids'])
+    if truth['expected_process_status'] == 'ABORTED':
+        (aborted,) = rule['process_aborted']
+        if scenario == 'RS1':  # no direct error: only the interlock alarm, linked by time
+            (link,) = aborted.metrics['alarm_links']
+            assert link['link'] == 'time_only' and 'VALUE_INTERLOCK' in link['incident_id']
+        elif scenario == 'RS0':  # the process names its caller; the PHY function under it aborts on its own
+            caller = (truth['anomaly_details']['caller'], targets[0][1])
+            assert [named(x) for x in aborted.metrics['linked_execution_ids']] == [caller]
+            assert [named(i.execution_id) for i in rule['function_aborted']] == targets
+        else:
+            assert [named(x) for x in aborted.metrics['linked_execution_ids']] == targets
+    elif truth['expected_process_status'] == 'INTERRUPTED':  # RS2: the log stops inside the target function
+        assert targets[0] in {named(i.execution_id) for i in rule['missing_end']}
+    else:  # S0 recovered errors only; S3 repeat and S4 parameter shift have no BE 2 rule yet (-186)
+        assert 'process_aborted' not in rule
     process = next(x for x in pages['executions']['items'] if x['execution_type'] == 'process')
     response = client.get(f'/api/jobs/{key}/timeline', params={'execution_id': process['execution_id']})
     assert response.status_code == 200, response.text

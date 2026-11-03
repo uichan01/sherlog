@@ -16,7 +16,7 @@ py -3.14 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r backend/requirements-dev.lock
 cd backend
 ..\.venv\Scripts\python.exe -m pytest
-..\.venv\Scripts\python.exe -m pytest -m slow  # CSV 10만 행 등 오래 걸리는 테스트. 내보내기·DB를 바꿨으면 실행
+..\.venv\Scripts\python.exe -m pytest -m slow  # CSV 10만 행, 생성기 시나리오 e2e 나머지 등 오래 걸리는 테스트. 내보내기·DB·실행기·분석·파싱을 바꿨으면 실행
 cd ..
 .venv\Scripts\python.exe scripts/check_api_contract.py
 .venv\Scripts\python.exe -m unittest discover -s scripts -p test_api_contract.py
