@@ -28,6 +28,7 @@ import { SettingsModel } from './analysis-settings/model.ts'
 import { createMockSettingsAdapter, initialSettings } from './analysis-settings/mockAdapter.ts'
 import type { SettingsAdapter, SettingsSnapshot } from './analysis-settings/types.ts'
 import { requestKey } from './analysis-confirmation/types.ts'
+import sherlogLogo from './assets/brand/sherlog-logo.png'
 import { activeEntry, addHistory, updateHistory, type HistoryEntry, type ProgressUpdate } from './home/model.ts'
 import type { ProgressSnapshot } from './analysis-progress/types.ts'
 import { createMockConfirmationAdapter } from './analysis-confirmation/mockAdapter.ts'
@@ -337,7 +338,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   return <TooltipProvider delayDuration={300}>
     <div inert={wizardOpen} aria-hidden={wizardOpen || undefined}>
     <header className="selection-appbar">
-      <span className="sl-logo">SHERLOG</span><span className="selection-breadcrumb"><button type="button" className="home-link" onClick={goHome}>홈</button>{page === 'settings' ? ' › 분석 설정' : page === 'results' || page === 'empty-results' ? ` › ${resultSection}` : page === 'backend-results' ? ' › 실제 저장 결과' : page === 'backend-job' ? ' › 실제 작업 접수·상태' : page === 'progress' ? ' › 분석 진행' : ''}</span>
+      <img className="sl-logo" src={sherlogLogo} alt="SHERLOG" /><span className="selection-breadcrumb"><button type="button" className="home-link" onClick={goHome}>홈</button>{page === 'settings' ? ' › 분석 설정' : page === 'results' || page === 'empty-results' ? ` › ${resultSection}` : page === 'backend-results' ? ' › 실제 저장 결과' : page === 'backend-job' ? ' › 실제 작업 접수·상태' : page === 'progress' ? ' › 분석 진행' : ''}</span>
       <GlobalSearch modules={settingsModel.snapshot().draft.modules} availableResults={new Set((['results','anomaly','comparison','heatmap'] as const).filter(section=>Boolean(({results:resultLinks.onResults,anomaly:resultLinks.onAnomaly,comparison:resultLinks.onComparison,heatmap:resultLinks.onHeatmap})[section])))} onNavigate={navigateFromSearch} />
       <UsageGuide realMode={source.source === 'backend'} onSettings={() => setStep('settings')} />
       <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="selection-theme" aria-label={theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>

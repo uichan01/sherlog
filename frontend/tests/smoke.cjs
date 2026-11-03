@@ -173,8 +173,8 @@ async function profileFlow(page, label, samples = false) {
   await next(page).click(); await expect(acknowledge).toBeChecked(); await expect(action).toBeEnabled()
   if (samples) {
     await picker.click(); await dialog.getByRole('button', { name: '새 프로파일 만들기', exact: true }).click()
-    const creation = page.getByRole('dialog', { name: '새 프로파일 샘플 준비', exact: true })
-    const confirm = creation.getByRole('button', { name: '샘플 구성 확인', exact: true })
+    const creation = page.getByRole('dialog', { name: '새 프로파일 준비', exact: true })
+    const confirm = creation.getByRole('button', { name: '샘플 확인', exact: true })
     await expect(confirm).toBeDisabled(); await creation.getByLabel('프로파일 이름', { exact: true }).fill('SYNTHETIC TEST')
     for (const kind of ['Sequence', 'Submodule']) await creation.getByLabel(`${kind} 샘플 · 1개 이상`, { exact: true }).setInputFiles({ name: `${kind}.log`, mimeType: 'text/plain', buffer: Buffer.from('SYNTHETIC TEST ONLY') })
     await expect(confirm).toBeDisabled()
@@ -244,10 +244,10 @@ async function baselineFlow(page, label) {
 async function prepareReview(page, name) {
   await page.getByRole('button', { name: '프로파일 선택', exact: true }).click()
   await page.getByRole('button', { name: '새 프로파일 만들기', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: '새 프로파일 샘플 준비', exact: true })
+  const dialog = page.getByRole('dialog', { name: '새 프로파일 준비', exact: true })
   await dialog.getByLabel('프로파일 이름', { exact: true }).fill(name)
   for (const kind of ['Sequence', 'Submodule', 'Alarm']) await dialog.getByLabel(`${kind} 샘플 · 1개 이상`, { exact: true }).setInputFiles({ name: `${kind}.log`, mimeType: 'text/plain', buffer: Buffer.from('SYNTHETIC TEST ONLY') })
-  await dialog.getByRole('button', { name: '샘플 구성 확인', exact: true }).click()
+  await dialog.getByRole('button', { name: '샘플 확인', exact: true }).click()
   await expect(page.getByRole('heading', { name: new RegExp(`${name} · .*규칙 후보`) })).toBeVisible()
 }
 async function reviewFlow(page, label) {
@@ -557,7 +557,7 @@ async function browser() {
         await page.getByRole('button', { name: '프로파일 선택', exact: true }).click()
         await expect(page.getByRole('button', { name: '선택 완료', exact: true })).toBeDisabled()
         await page.getByRole('button', { name: '새 프로파일 만들기', exact: true }).click()
-        await expect(page.getByRole('dialog', { name: '새 프로파일 샘플 준비', exact: true })).toBeVisible()
+        await expect(page.getByRole('dialog', { name: '새 프로파일 준비', exact: true })).toBeVisible()
         await page.keyboard.press('Escape')
         ok('browser: empty approved profile list blocks next but permits sample preparation'); continue
       }

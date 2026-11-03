@@ -137,8 +137,8 @@
 .home-history th:nth-child(4) { width: 15%; }
 .home-history th:nth-child(5) { width: 12%; }
 .home-history th:nth-child(6) { width: 15%; }
-.home-history th:nth-child(7) { width: 15%; }
-.home-history th:nth-child(8) { width: 11%; }
+.home-history th:nth-child(7),
+.home-history th:nth-child(8) { width: 13%; }
 .home-history thead,
 .home-history tr { position: relative; }
 .home-main .home-history th,
@@ -154,6 +154,10 @@
 .home-main .home-history td:nth-child(7),
 .home-main .home-history th:nth-child(8),
 .home-main .home-history td:nth-child(8) { white-space: nowrap; }
+.home-main .home-history th:nth-child(7),
+.home-main .home-history td:nth-child(7),
+.home-main .home-history th:nth-child(8),
+.home-main .home-history td:nth-child(8) { text-align: center; }
 .home-row-active { background: var(--accent-weak); }
 .home-status { border: 0; }
 .home-status.is-completed { color: var(--success); background: var(--success-weak); }
