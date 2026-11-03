@@ -2,7 +2,7 @@
 
 > 2026-11-02 · S15P31B107-81 · MR !153 dev 5e0a070 병합·CI/Jira 완료 · 저장 크기 후속 -248
 
-`GET /api/normal-baselines`, `POST /api/normal-baselines/preview`, `POST /api/normal-baselines`, `GET /api/normal-baselines/{baseline_id}`, 그리고 -82의 `POST /api/normal-baselines/{baseline_id}/compare`를 제공한다. 기존 계약 기반 생성기로 정상 기준 4개 operationId도 Electron의 고정 bridge에 연결했다(당시 총 39개). -82 compareBaseline도 같은 생성기로 연결돼 지금 생성 bridge는 44개다. 비교 API(-82/-83 및 후속 패치 비교)의 bridge 연결(-196), FE 화면 연결(-219), 실제 분석 실행기(-84)는 별도 작업이다. 요청/응답은 [OpenAPI](api/API_CONTRACT.json)와 [필드표](api/ENDPOINTS.md)를 따른다.
+`GET /api/normal-baselines`, `POST /api/normal-baselines/preview`, `POST /api/normal-baselines`, `GET /api/normal-baselines/{baseline_id}`, 그리고 -82의 `POST /api/normal-baselines/{baseline_id}/compare`를 제공한다. 기존 계약 기반 생성기로 정상 기준 4개 operationId도 Electron의 고정 bridge에 연결했다(당시 총 39개). -82 compareBaseline · -83 compareModules도 같은 생성기로 연결돼 지금 생성 bridge는 45개다. 비교 API(-82/-83 및 후속 패치 비교)의 bridge 연결(-196), FE 화면 연결(-219), 실제 분석 실행기(-84)는 별도 작업이다. 요청/응답은 [OpenAPI](api/API_CONTRACT.json)와 [필드표](api/ENDPOINTS.md)를 따른다.
 
 ## 표본과 계산
 
@@ -23,6 +23,18 @@
 - `sigma` = (값 − 평균) / σ. σ=0이면 sigma null·reason `zero_stddev`, 항목이 없으면 value·sigma null·reason `missing_item`, 단위가 다르면 `unit_mismatch`다. 비교할 수 없는 값을 0으로 채우지 않는다.
 - `warnings`는 기준을 만들 때의 경고(`low_sample_count`, `zero_stddev`)를 그대로 준다. 비교 결과는 저장하지 않는다(새 테이블 없음).
 - 원문 이벤트 합계는 기준 생성과 같은 10,000개·5초·1MiB 예산이다. 넘으면 503 `QUERY_BUDGET_EXCEEDED`다.
+
+## 모듈 비교(-83)
+
+`POST /api/comparisons/modules`(`compareModules`)는 같은 레시피를 돌린 공정군(보통 PM이나 날짜가 다른 작업)끼리 Step 평균 수행 시간을 나란히 본다. 웨이퍼끼리 짝짓지 않고 파라미터는 비교하지 않는다.
+
+- 요청: `groups` 2~6개 `{job_id, recipe, process_type}`(같은 그룹 중복 422)와 `reference`(`median` | `first`). 모든 그룹은 recipe·process_type·profile_version이 같아야 한다(409 `BASELINE_SCOPE_MISMATCH`). 작업은 completed·full이고 모듈이 등록돼 있어야 한다. 조건에 맞는 공정이 0개인 그룹은 409 `BASELINE_SAMPLE_INVALID`다.
+- 그룹의 공정: 짝이 맞고(paired) End가 SUCCESS이며, 확인된 recipe·process_type이 그룹과 같은 공정. 중단·End 없는 공정은 평균에 넣지 않는다.
+- 항목: -80 `observe`의 수행 시간(`process`, `step:{번호}:{이름}`, ms)을 (key, occurrence)로 맞춰 그룹마다 평균을 낸다. `sample_count`는 그 값을 낸 공정 수다.
+- 기준: 그룹 평균의 중앙값(짝수면 가운데 둘의 평균, 값이 있는 그룹만) 또는 첫 그룹 평균. `delta_percent` = 100 × (평균 − 기준) / |기준|. |%| < 5 none, 5~10 orange, ≥ 10 red(D06 P1).
+- 비교할 수 없는 칸은 0으로 채우지 않는다. 그 그룹에 항목이 없으면 `missing_item`, 첫 그룹 기준인데 첫 그룹에 없으면 `reference_unavailable`, 기준이 0이면 delta_percent null·`zero_reference`이고 모두 band `unavailable`이다.
+- `top_items`: 항목별 최대 |delta_percent|가 큰 순 4개, 동률은 key·occurrence 순.
+- 조회는 그룹마다 실행 1번 + 이벤트 1번(배치)이다. 원문 이벤트 합계는 10,000개 예산이고 넘으면 503 `QUERY_BUDGET_EXCEEDED`다. 결과는 저장하지 않는다.
 
 ## 불변 저장과 참조
 

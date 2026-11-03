@@ -5,10 +5,12 @@ import secrets
 import threading
 from types import SimpleNamespace
 
-from analysis.baseline import ItemRequest, build_items, compare, observe, readings, sample_reasons, scope_mismatch
+from analysis.baseline import (ItemRequest, build_items, compare, module_comparison, observe, readings, sample_reasons,
+                               scope_mismatch)
 from analysis.hierarchy import Execution, Hierarchy
 from analysis.ordering import ts_micros
-from api.baseline_models import Baseline, BaselineComparison, BaselinePreview, BaselineSummaryPage, TrainingSample
+from api.baseline_models import (Baseline, BaselineComparison, BaselinePreview, BaselineSummaryPage, ModuleComparison,
+                                 TrainingSample)
 from api.catalog_paging import CatalogPaging, digest, stale
 from api.errors import ApiError
 from api.event_repository import restore_event
@@ -260,6 +262,78 @@ class BaselineService:
                                           occurrence=r['occurrence'], value=r['value'], sigma=r['sigma'],
                                           reason=r['reason'] or r['sigma_reason']))
                 return self.bounded(BaselineComparison(baseline_id=baseline_id, cells=cells, warnings=metrics.get('warnings', [])))
+
+    def compare_modules(self, body):
+        """-83: 2~6 (job, recipe, process_type) groups of completed SUCCESS processes, Step means side by side."""
+        keys = [(g.job_id, g.recipe, g.process_type) for g in body.groups]
+        if len(set(keys)) != len(keys):
+            reject('VALIDATION_ERROR', 'groups', 'duplicate_group', 422)
+        if len({(g.recipe, g.process_type) for g in body.groups}) != 1:
+            reject('BASELINE_SCOPE_MISMATCH', 'groups', 'recipe/process_type')
+        with self.settings.guard:
+            settings, _ = self.settings.get()
+            with self.database.reader() as unit, self.budget(unit):
+                groups, profiles, remaining = [], set(), MAX_EVENTS
+                for group in body.groups:
+                    job = job_row(unit, group.job_id)
+                    if job['status'] != 'completed' or json.loads(job['config_json']).get('mode') != 'full':
+                        reject('BASELINE_SAMPLE_INVALID', 'groups', 'completed_full_required')
+                    find_module(settings, job['module_id'])  # the PM must still be registered
+                    profiles.add(job['profile_version'])
+                    runs, used = self._group_runs(unit, group, remaining)
+                    if not runs:
+                        reject('BASELINE_SAMPLE_INVALID', 'groups', 'no_completed_process')
+                    remaining -= used
+                    groups.append(runs)
+                if len(profiles) != 1:
+                    reject('BASELINE_SCOPE_MISMATCH', 'groups', 'profile_version')
+        cells, top = module_comparison(groups, body.reference)
+        return self.bounded(ModuleComparison(groups=[g.model_dump() for g in body.groups], reference=body.reference,
+                                             cells=cells, top_items=top))
+
+    def _group_runs(self, unit, group, remaining):
+        """Every paired SUCCESS process of the group's recipe/process_type in one job: (observe results, events read).
+
+        Batched per job (executions, then one event query) so a day with hundreds of processes stays a few queries.
+        """
+        rows = unit.fetchall('''SELECT * FROM execution WHERE job_id=? AND execution_type IN ('process','step')
+            ORDER BY ordinal,execution_id''', (group.job_id,))
+        metrics = {r['execution_id']: json.loads(r['metrics_json']) for r in rows}
+        refs = set()
+        for r in rows:
+            value = metrics[r['execution_id']]
+            refs.update(x for x in (r['start_event_id'], r['end_event_id'], value.get('boundary_event_id'),
+                                    value.get('boundary_end_event_id')) if x)
+            metadata = value.get('metadata_refs', [])
+            refs.update(metadata if isinstance(metadata, list) else [e for v in metadata.values() for e in v.get('event_ids', [])])
+        if len(refs) > remaining:
+            budget_exceeded()
+        events = unit.fetchall('''SELECT e.*,f.source_root,f.source_file,f.log_type,j.profile_version
+            FROM parsed_event e JOIN log_file f ON f.job_id=e.job_id AND f.file_id=e.file_id
+            JOIN analysis_job j ON j.job_id=e.job_id WHERE e.job_id=? AND e.event_id IN (SELECT value FROM json_each(?))''',
+            (group.job_id, array(sorted(refs))))
+        by_id = {r['event_id']: restore_event(r) for r in events}
+        steps = {}
+        for r in rows:
+            if r['execution_type'] == 'step':
+                steps.setdefault(r['parent_execution_id'], []).append(r)
+        runs = []
+        for r in rows:
+            start, end = by_id.get(r['start_event_id']), by_id.get(r['end_event_id'])
+            if (r['execution_type'] != 'process' or r['pairing_status'] != 'paired' or start is None or end is None
+                    or end.status != 'SUCCESS' or start.process_type != group.process_type):
+                continue
+            metadata = metrics[r['execution_id']].get('metadata_refs', [])
+            ids = metadata if isinstance(metadata, list) else [e for v in metadata.values() for e in v.get('event_ids', [])]
+            ids = ids or [r['start_event_id'], r['end_event_id']]  # no stored refs: the process's own lines, like _sample
+            recipes = {by_id[e].attrs['recipe'] for e in ids if e in by_id and by_id[e].attrs.get('recipe') is not None}
+            if recipes != {group.recipe}:
+                continue
+            members = [r, *steps.get(r['execution_id'], [])]
+            executions = [Execution(**{k: m[k] for k in Execution._fields if k != 'metrics'}, metrics=metrics[m['execution_id']])
+                          for m in members]
+            runs.append(observe(Hierarchy(executions, {}, []), by_id)[r['execution_id']])
+        return runs, len(events)
 
     def detail(self, baseline_id):
         with self.database.reader() as unit, self.budget(unit):

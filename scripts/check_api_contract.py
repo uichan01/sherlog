@@ -124,9 +124,11 @@ def check_runtime_routes(doc):
         assert dictionary_constraints(constraints(runtime['components']['schemas'][name])) == dictionary_constraints(constraints(doc['components']['schemas'][name])), 'Runtime dictionary schema drift: ' + name
     for name in ('TrainingSample','RangePolicy','BaselineItemRequest','BaselineCreate','BaselineItem',
                  'BaselinePreview','Baseline','BaselineSummary','BaselineSummaryPage',
-                 'ExecutionRef','BaselineCompareRequest','BaselineCell','BaselineComparison'):
+                 'ExecutionRef','BaselineCompareRequest','BaselineCell','BaselineComparison',
+                 'ModuleGroup','ModuleComparisonRequest','ModuleCell','TopItem','ModuleComparison'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime baseline schema drift: ' + name
-    for path in ('/normal-baselines','/normal-baselines/preview','/normal-baselines/{baseline_id}','/normal-baselines/{baseline_id}/compare'):
+    for path in ('/normal-baselines','/normal-baselines/preview','/normal-baselines/{baseline_id}','/normal-baselines/{baseline_id}/compare',
+                 '/comparisons/modules'):
         for method, expected in doc['paths'][path].items():
             actual = runtime['paths']['/api'+path][method]
             for key in ('parameters','requestBody','responses'):
