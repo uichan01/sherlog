@@ -90,6 +90,17 @@ node tests/smoke.cjs --desktop-only
 
 Node 단위 검사는 합성 자식의 잘못된 ready·시간 초과·health 실패·강제 종료·늦은 ready·동시 재시작과 IPC 위조를 검사한다. 실제 Python 검사는 설정/ETag·카탈로그·프로파일 검증/승인·작업 취소·중단 복구를, 실제 Electron 검사는 sandbox preload→main→API, 설정 보존·중복 앱·연결 실패/재시도를 확인한다. backend 회귀에는 부모 제어/EOF·DATA spawn·Windows 소유 작업자와 무관한 Python 생존 검사가 있다. 실제 설비 로그·키·사용자 DB는 사용하지 않는다.
 
+### 기본 실행기를 사용하는 브리지 회귀 검증
+
+S15P31B107-262에서 `npm run test:bridge`를 앱 진입점의 기본 실행기에 맞췄다. 개발 Python을 지정해 위 명령을 실행하거나, 조립한 Windows 번들 경로를 지정해 같은 검사를 실행한다.
+
+```powershell
+# frontend 폴더에서 실행
+$env:SHERLOG_BACKEND_BUNDLE = (Resolve-Path ../.build/windows/backend).Path
+npm run test:bridge
+```
+
+실제 프로파일 승인 후 합성 로그의 실행·타임라인·미니맵·사건을 고정 bridge로 조회한다. `20261006/submodule.log`의 2행과 Timestamp `2026-10-06T18:00:01.125`를 이벤트·원문 및 네이티브 CSV와 대조한다. 별도 날짜의 파싱 작업을 파일 대기 상태에서 취소하고 202 접수 뒤 cancelled 전환을 확인한다. 이어서 강제 종료와 stdin 정상 종료를 각각 재현해 재기동 후 PROCESS_INTERRUPTED·APP_SHUTDOWN, 완료 결과·원문 보존과 이력 삭제를 대조한다. 과거 번들 전용 결과 DB 주입은 제거했다. 실제 AI 어댑터 검증은 -228 범위다.
 
 ## FE -118의 네이티브 CSV 저장 확장 (2026-10-29)
 
