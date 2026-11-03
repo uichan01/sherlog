@@ -21,6 +21,7 @@
 .actual-incident-list > button { height: auto; min-height: var(--control-l); white-space: normal; text-align: left; align-items: stretch; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); overflow-wrap: anywhere; }
 .actual-incident-list > button[aria-pressed="true"] { background: var(--accent-weak); border-color: var(--accent); }
 .actual-evidence { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.actual-incident-detail h2 { overflow-wrap: anywhere; }
 .actual-incident-detail pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; }
 .actual-ai-response { border: 1px dashed var(--infer); background: var(--infer-weak); border-radius: var(--radius-m); padding: var(--space-4); }
 .actual-minimap { display: flex; gap: 2px; height: 100px; align-items: end; margin-block: var(--space-4); }

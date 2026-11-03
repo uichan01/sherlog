@@ -30,7 +30,7 @@ export function BackendResultWorkspace({api,job,onHome,onSettings,onStatus,navig
   return <div className="app-with-navigation"><SideNavigation actual current={state.view==='incidents'?'anomaly':'results'} onAnomaly={()=>model.showIncidents()} onHome={onHome} onSettings={onSettings} onResults={()=>model.backToList()}/><main className="selection-main result-main actual-result-main">
     <div className="result-toolbar"><h1 className="title-1" tabIndex={-1}>{state.view==='list'?'실제 결과 · 실행 목록':state.view==='detail'?'실제 실행 상세':state.view==='incidents'?'실제 이상 분석':'실제 공정 타임라인'}</h1><Button variant="outline" onClick={onStatus}>실제 작업 상태로</Button><Button variant="outline" onClick={()=>model.showIncidents()}>실제 이상 분석 열기</Button>{state.view!=='list'&&<Button variant="outline" onClick={()=>model.backToList()}>실행 목록으로</Button>}</div>
     <p className="caption">{job.equipment_id} · {job.pm} · {job.target_date} · {job.profile_version} · 작업 {job.job_id}</p>
-    <Alert role="note"><AlertTitle>저장된 서버 결과를 조회해요</AlertTitle><AlertDescription>저장된 실행과 원문 근거를 확인할 수 있어요. AI 분석은 사건을 선택한 뒤 별도로 요청해요. 정상 기준 비교는 아직 제공하지 않아요.</AlertDescription></Alert>
+    <Alert role="note"><AlertTitle>저장된 서버 결과를 조회해요</AlertTitle><AlertDescription>저장된 실행과 원문 근거를 확인할 수 있어요. AI 분석은 사건을 선택한 뒤 별도로 요청해요. 정상 기준 수행 시간 편차 사건은 이상 분석에서 확인할 수 있어요. 히트맵·모듈 비교는 준비 중이에요.</AlertDescription></Alert>
     {state.view==='list'&&<>
       <Panel title="실제 작업 요약" actions={<Button variant="outline" disabled={state.summary.loading} onClick={()=>void model.summary()}>요약 다시 조회</Button>}><ReadState value={state.summary} retry={()=>void model.summary()}/>{summary&&<>
         <p>서버 상태: {summary.job.status} · 모드 {summary.job.config.mode} · 저장 결과 {summary.results_available?'있음':'없음'}</p>
