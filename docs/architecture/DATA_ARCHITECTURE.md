@@ -194,8 +194,8 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 - **고정:** 규칙을 적는 틀(키 이름)과 출력 어휘(6장)만 고정한다. 엔진이 프로파일을 읽어 실행하고, 검증기가 규칙별 수치를 내고, BE·AI가 출력만 보고 동작하려면 이 둘이 고정되어야 한다.
 - **LLM이 정함:** 줄 머리·메시지를 나누는 법, 필드와 그 이름, 규칙 수, 정규식, 템플릿, 각 규칙의 이벤트 유형은 LLM이 로그를 보고 정한다.
 - **필드 이름 처리:**
-  - 예약된 그룹 이름(`ts`, `module`, `submodule`, `function`, `args`, `status`, `level`)으로 잡은 값은 출력 필드로 간다.
-  - `param_name`·`param_value`·`param_unit` 그룹은 `params`의 한 항목이 된다.
+  - 예약된 그룹 이름(`ts`, `module`, `submodule`, `function`, `args`, `status`, `level`)으로 잡은 값은 출력 필드로 간다. `level`만 원문의 레벨 글자라서 `level_group: "level"`과 `level_map`을 거쳐 레벨이 된다. `level` 그룹을 잡고 `level_group`이 `level`이 아니거나, `level_group`이 정규식에 없는 이름이면 프로파일 검사에서 거부한다. 엔진은 레벨 글자를 `level_group`으로만 읽어서 그 값이 어디에도 남지 않기 때문이다(11-03, -264).
+  - `param_name`·`param_value`·`param_unit` 그룹은 `params`의 한 항목이 된다. 값은 잡았는데 이름이 비면(이름 그룹이 빈 값을 잡거나 안 잡히고 규칙의 `param_name`도 없으면) 그 줄만 `partial`/`param_name_empty`로 두고 `params`를 비운다. 전에는 그 파일 전체가 실패했다(11-03, -264).
   - 새 이름은 `attrs`에 그대로 넣는다. 다만 BE가 이름으로 꺼내 쓰는 값은 6.1의 고정 이름으로 잡아야 한다. LLM에 후보를 요청할 때 이 목록을 함께 준다.
 
 **형식 [결정]**
@@ -266,7 +266,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 - **검사:** pydantic 모델로 정의했다. 같은 모델에서 JSON Schema를 뽑아 LLM 출력 검사에 그대로 쓴다. 모델을 고치면 `backend`에서 `python -m parsing.profile`로 Schema 파일을 다시 만든다(테스트가 둘이 다르면 실패한다).
 - **[결정] 공개 로그도 같은 형식으로 담는다** (10장의 공개 데이터 검증 때문):
   - 로그 종류는 Sequence·Submodule·Alarm 외에 이름을 붙인 범용 종류를 허용한다.
-  - 줄 머리의 이름 있는 그룹 중 출력 필드 이름(`ts`, `level`, `module`, `submodule`, `function`, `args`, `status`)은 그 필드로 옮긴다(`module`은 `pm`). 나머지는 `attrs`에 넣는다. 따로 둔 컴포넌트 필드는 없으므로, 공개 로그의 컴포넌트는 `submodule` 이름으로 잡는다.
+  - 줄 머리의 이름 있는 그룹 중 출력 필드 이름(`ts`, `level`, `module`, `submodule`, `function`, `args`, `status`)은 그 필드로 옮긴다(`module`은 `pm`, `level`은 `level_group`·`level_map`을 거친다). 나머지는 `attrs`에 넣는다. 따로 둔 컴포넌트 필드는 없으므로, 공개 로그의 컴포넌트는 `submodule` 이름으로 잡는다.
   - 공개 로그에는 Run·End 같은 뜻이 없으므로 `event_type`은 대개 `info`다.
 - **[제안] 템플릿 문자열 검사:** 검증기는 템플릿의 `<*>` 자리를 정규식이 잡은 값으로 채웠을 때 원래 메시지가 되는지 확인한다. 정규식과 템플릿이 서로 어긋나지 않게 하기 위해서다.
 
@@ -291,7 +291,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 | `message` | 줄 머리를 뺀 원문 | |
 | `params` | `[{name, value, unit, kind: "unknown"}]`. 설정값인지 측정값인지는 판단하지 않는다 (NFR-05) | `[{"name": "temp", "value": 64.98}]` |
 | `attrs` | 유형별 추가 값. 아래 고정 이름과 그 밖의 값(job 시각, Severity, RCV 응답 등). 값은 원문 문자열 그대로다 | `{"recipe": "TEST_RCP_03"}` |
-| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`(시각이 `ts_format`에 안 맞음. 줄 머리의 원래 값은 `attrs.ts_raw`에 남긴다, -94), `ts_truncated`(시각은 읽혔지만 `ts` 바로 뒤에 소수 초·초가 남았는데 `ts_format`에 `%f`가 없다. 밀리초를 다른 그룹에 뺐거나 초를 버린 것이다, -105), `level_unmapped`, `process_type_unknown`. 어느 쪽에나 붙는 것: `line_incomplete`(줄바꿈으로 끝나지 않은 마지막 줄. 쓰는 중이었을 수 있다, 4.1) | `pm_mismatch` |
+| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`(시각이 `ts_format`에 안 맞음. 줄 머리의 원래 값은 `attrs.ts_raw`에 남긴다, -94), `ts_truncated`(시각은 읽혔지만 `ts` 바로 뒤에 숫자가 남았다. 구분자 `.:,`가 있든 없든, `ts_format`에 `%f`가 있든 없든 본다. 밀리초를 다른 그룹에 뺐거나, 초를 버렸거나, 소수 초 일부만 잡은 것이다, -105·-264), `level_unmapped`, `process_type_unknown`, `param_name_empty`(파라미터 값은 잡았는데 이름이 비었다. 그 줄의 `params`는 비운다, -264). 어느 쪽에나 붙는 것: `line_incomplete`(줄바꿈으로 끝나지 않은 마지막 줄. 쓰는 중이었을 수 있다, 4.1) | `pm_mismatch` |
 | `profile_version` | 이 줄을 해석한 프로파일 버전 | |
 
 **`attrs` 고정 이름 [결정]:** BE 2는 실행 열(LOT·웨이퍼·슬롯·레시피·Step 번호와 이름)을 이 이름으로 꺼내 채운다(ERD 테이블 정의서 5.1). 그래서 프로파일은 같은 값을 줄마다 다른 이름으로 뽑지 않는다. 7장 검증기가 필수인 이름을 확인한다.
@@ -694,6 +694,7 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다.
 | 11-02 | 검증 보고서에 둘 이상의 종류 이름 규칙에 맞는 파일(`ambiguous_files`)과 끝이 열린 파일 이름 규칙(`open_file_patterns`)을 보인다. 분류(처음 맞은 종류)와 진행 가능 여부는 그대로다(7장, -259) | 파일 이름 규칙도 메시지 규칙처럼 처음 맞은 것만 쓰여서, AI 프로파일의 넓은 규칙이 다른 종류 파일을 경고 없이 가져가거나 사본 파일을 두 번 읽을 수 있다(금준영 확인) |
 | 11-02 | 엔진이 파일 하나를 통째로 읽는 곳(`parse_file`·`read_incremental`)에 크기 상한 64MB를 둔다(LLM 샘플은 BE가 파일당 4MB로 이미 막는다). 넘으면 읽기 전에 그 파일만 `FileTooLarge`로 실패한다(9장, -260) | 비정상으로 큰 파일이 섞이면 메모리를 GB 단위로 써 설비 PC의 다른 프로그램까지 느려질 수 있다. 실제 환경 시험 전에 막는다(금준영 승인) |
 | 11-03 | 이름의 시간이 0~23이 아닌 파일은 그 종류로 보지 않고 종류 모름으로 보고한다. 모듈 찾기는 열리지 않는 파일(잠김·목록 뒤 지워짐)을 건너뛰고 다음 파일로 표본을 채운다(4장, -265) | runner·catalog 점검(-231)에서 찾았다. 파일 하나 때문에 그날 목록·모듈 찾기 전체가 실패했다(`ValidationError`, `denied`). 설비가 지금 쓰는 날의 파일을 공유 없이 잡고 있으면 실제로 생길 수 있다 |
+| 11-03 | 엔진이 프로파일에 따라 값을 조용히 버리거나 파일째 실패하던 세 경로를 막는다. `level` 그룹은 `level_group: "level"`일 때만 허용하고 `level_group`은 정규식에 있어야 한다(프로파일 검사). 이름이 빈 파라미터는 그 줄만 `param_name_empty`. `ts_truncated`는 `%f` 유무·구분자 유무와 상관없이 `ts` 바로 뒤 숫자를 본다(5장·6.1, -264) | 엔진 코드를 읽다가 찾았다. 기본 프로파일·공개 로그 기준 프로파일 4개는 셋 다 걸리지 않지만(더미 하루 614만 줄 모두 `ok`), LLM이 만든 프로파일에서는 레벨이 경고 없이 규칙 레벨로 바뀌거나, 줄 하나 때문에 파일 전체가 실패하거나, `%f`를 쓰고도 소수 초 일부만 잡아 같은 초 안 순서가 사라질 수 있다(금준영 승인) |
 
 ## 15. 작업 계획
 

@@ -87,6 +87,22 @@ def test_broken_profiles_are_rejected(path, value):
         ParsingProfile.model_validate(changed(path, value))
 
 
+@pytest.mark.parametrize("group, level_group, ok", [
+    ("level", "level", True),
+    ("level", None, False),  # level 그룹만 잡으면 엔진이 읽지 않아 값이 어디에도 남지 않는다(-264)
+    ("level", "src", False),  # 다른 그룹을 level_group으로 두어도 level 값은 버려진다
+    ("lv", "lvl", False),  # level_group이 정규식에 없는 이름이면 모든 줄이 규칙 레벨이 된다
+])
+def test_level_values_that_would_be_dropped_are_rejected(group, level_group, ok):
+    profile = changed(["log_types", 0, "header", "regex"], rf"^\[(?P<ts>[^\]]+)\]\[(?P<{group}>[A-Z])\]\s+(?P<src>\S+)\s+")
+    profile["log_types"][0].update(level_group=level_group, level_map={"E": "ERROR"})
+    if ok:
+        ParsingProfile.model_validate(profile)
+    else:
+        with pytest.raises(ValidationError):
+            ParsingProfile.model_validate(profile)
+
+
 def test_duplicate_log_types_are_rejected():
     profile = copy.deepcopy(VALID)
     profile["log_types"].append(copy.deepcopy(profile["log_types"][0]))
