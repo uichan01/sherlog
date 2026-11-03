@@ -6,14 +6,7 @@ import sys
 
 import pytest
 
-from test_incident_integration import inputs, live, wait_for
-
-
-def submit(client, module, *, allow_alarm=True):
-    return client.post('/api/jobs', json={
-        'module_id': module, 'target_date': '20261006', 'profile_version': 'synthetic-v1',
-        'mode': 'full', 'allow_alarm_unavailable': allow_alarm,
-    })
+from test_incident_integration import inputs, live, submit, wait_for
 
 
 def safe_response(response, client, status):

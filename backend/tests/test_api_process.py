@@ -15,9 +15,9 @@ import httpx
 BACKEND = Path(__file__).resolve().parents[1]
 
 
-def start_process():
+def start_process(*args):
     return subprocess.Popen(
-        [sys.executable, '-m', 'api'], cwd=BACKEND,
+        [sys.executable, *(args or ('-m', 'api'))], cwd=BACKEND,
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, encoding='utf-8',
         creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0,
