@@ -83,8 +83,8 @@ type AnalysisDraft = {
   intent: WizardIntent
 }
 type SherlogHistoryState = { sherlog: true; index: number; step: AppStep; section: ResultSection }
-const resultNames:Record<ResultSection,string>={results:'웨이퍼',anomaly:'이상 분석',comparison:'모듈 비교',heatmap:'정상 기준'}
-const resultSections:Record<string,ResultSection>={'웨이퍼':'results','웨이퍼 결과':'results','이상 분석':'anomaly','모듈 비교':'comparison','정상 기준':'heatmap'}
+const resultNames:Record<ResultSection,string>={results:'웨이퍼',anomaly:'이상 분석',comparison:'모듈 비교',patch:'패치 비교',heatmap:'정상 기준'}
+const resultSections:Record<string,ResultSection>={'웨이퍼':'results','웨이퍼 결과':'results','이상 분석':'anomaly','모듈 비교':'comparison','패치 비교':'patch','정상 기준':'heatmap'}
 const noSubscription = () => () => {}
 const noJobSnapshot = () => null
 const preparationNames: Record<PreparationStep, string> = { 1: '로그 선택', 2: '읽는 방법', 3: '비교 기준', 4: '확인 · 분석 시작', review: '프로파일 검토', 'baseline-create': '정상 기준 만들기' }
@@ -93,7 +93,7 @@ function isAppStep(value:unknown):value is AppStep { return value===1||value===2
 function historyState(value:unknown):SherlogHistoryState|null {
   if(!value||typeof value!=='object')return null
   const state=value as Partial<SherlogHistoryState>
-  return state.sherlog===true&&Number.isSafeInteger(state.index)&&isAppStep(state.step)&&(state.section==='results'||state.section==='anomaly'||state.section==='comparison'||state.section==='heatmap')?state as SherlogHistoryState:null
+  return state.sherlog===true&&Number.isSafeInteger(state.index)&&isAppStep(state.step)&&(state.section==='results'||state.section==='anomaly'||state.section==='comparison'||state.section==='patch'||state.section==='heatmap')?state as SherlogHistoryState:null
 }
 export default function App({ adapter, profileAdapter, baselineAdapter, reviewAdapter, creationAdapter, confirmationAdapter, progressAdapter, settingsAdapter }: { adapter?: LogSelectionAdapter; profileAdapter?: ProfileAdapter; baselineAdapter?: BaselineAdapter; reviewAdapter?: ReviewAdapter; creationAdapter?: CreationAdapter; confirmationAdapter?: ConfirmationAdapter; progressAdapter?: ProgressAdapter; settingsAdapter?: SettingsAdapter }) {
   const [settingsModel] = useState(() => new SettingsModel(settingsAdapter || (window.sherlog?.backend ? createBackendSettingsAdapter(window.sherlog.backend) : createMockSettingsAdapter()), window.sherlog?.backend && !settingsAdapter ? emptyBackendSettings() : initialSettings()))
@@ -107,7 +107,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const [resultNavigation,setResultNavigation]=useState<ResultNavigationRequest>({section:designPreview?.section || 'results',sequence:0})
   function openResultSection(section:ResultSection) {
     setResultNavigation(value=>({section,sequence:value.sequence+1}));setResultSection(resultNames[section])
-    if(!actualResult&&!result||(actualResult&&(section==='comparison'||section==='heatmap'))){setStep('empty-results');return}
+    if(!actualResult&&!result||(actualResult&&(section==='comparison'||section==='patch'||section==='heatmap'))){setStep('empty-results');return}
     setStep(actualResult?'backend-results':'results')
   }
   const realState=useSyncExternalStore(realJob?.subscribe||noSubscription,realJob?.snapshot||noJobSnapshot)
@@ -134,7 +134,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const [entries, setEntries] = useState<HistoryEntry[]>([])
   const [resultSection, setResultSection] = useState(resultNames[designPreview?.section || 'results'])
   const [result, setResult] = useState<ResultHandoff | null>(designPreview?.result || null)
-  const resultLinks:ResultLinks={actual:Boolean(actualResult)||source.source==='backend',onResults:()=>openResultSection('results'),onAnomaly:()=>openResultSection('anomaly'),onComparison:()=>openResultSection('comparison'),onHeatmap:()=>openResultSection('heatmap')}
+  const resultLinks:ResultLinks={actual:Boolean(actualResult)||source.source==='backend',onResults:()=>openResultSection('results'),onAnomaly:()=>openResultSection('anomaly'),onComparison:()=>openResultSection('comparison'),onPatch:()=>openResultSection('patch'),onHeatmap:()=>openResultSection('heatmap')}
   const [draft, setDraft] = useState(0)
   const [step, updateStep] = useState<AppStep>(designPreview?.screen || 'home')
   const [draftNotice, setDraftNotice] = useState('')
@@ -339,7 +339,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     <div inert={wizardOpen} aria-hidden={wizardOpen || undefined}>
     <header className="selection-appbar">
       <img className="sl-logo" src={sherlogLogo} alt="SHERLOG" /><span className="selection-breadcrumb"><button type="button" className="home-link" onClick={goHome}>홈</button>{page === 'settings' ? ' › 분석 설정' : page === 'results' || page === 'empty-results' ? ` › ${resultSection}` : page === 'backend-results' ? ' › 실제 저장 결과' : page === 'backend-job' ? ' › 실제 작업 접수·상태' : page === 'progress' ? ' › 분석 진행' : ''}</span>
-      <GlobalSearch modules={settingsModel.snapshot().draft.modules} availableResults={new Set((['results','anomaly','comparison','heatmap'] as const).filter(section=>Boolean(({results:resultLinks.onResults,anomaly:resultLinks.onAnomaly,comparison:resultLinks.onComparison,heatmap:resultLinks.onHeatmap})[section])))} onNavigate={navigateFromSearch} />
+      <GlobalSearch modules={settingsModel.snapshot().draft.modules} availableResults={new Set((['results','anomaly','comparison','patch','heatmap'] as const).filter(section=>Boolean(({results:resultLinks.onResults,anomaly:resultLinks.onAnomaly,comparison:resultLinks.onComparison,patch:resultLinks.onPatch,heatmap:resultLinks.onHeatmap})[section])))} onNavigate={navigateFromSearch} />
       <UsageGuide realMode={source.source === 'backend'} onSettings={() => setStep('settings')} />
       <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="selection-theme" aria-label={theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
         <span className="design-theme" aria-hidden="true" /><span className="selection-sun" aria-hidden="true">☼</span>
@@ -348,7 +348,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     {progress && <div data-analysis-page="progress" hidden={page !== 'progress'}><ProgressScreen reanalysis={progress.intent === 'edit'} key={progress.key} receipt={progress.receipt} adapter={progressSource} initialSnapshot={progress.initialSnapshot} onResult={value => { setResult(value); setStep('results') }} onUpdate={updateProgress} onHome={() => setStep('home')} onBack={() => setStep(4)} onProfile={() => setStep(2)} /></div>}
     {result && <div data-analysis-page="results" hidden={page !== 'results'}><ResultWorkspace navigation={resultNavigation} onSectionChange={updateResultSection} key={result.runId} handoff={result} onHome={goHome} onSettings={() => setStep('settings')} onEdit={() => { setWizardIntent('edit'); setLogs(result.request.selection.reading.logs); setReading(result.request.selection.reading); setComparison(result.request.selection); setStep(4) }} /></div>}
     <div data-analysis-page="empty-results" hidden={page!=='empty-results'}><ResultEmptyScreen section={resultNavigation.section} links={resultLinks} onHome={goHome} onSettings={()=>setStep('settings')} onNew={newAnalysis}/></div>
-    {actualResult&&window.sherlog?.backend&&<div data-analysis-page="backend-results" hidden={page!=='backend-results'}><BackendResultWorkspace navigation={resultNavigation} key={actualResult.job_id} api={window.sherlog.backend} job={actualResult} onHome={goHome} onSettings={()=>setStep('settings')} onStatus={()=>openActualStatus(actualResult.job_id)}/></div>}
+    {actualResult&&window.sherlog?.backend&&<div data-analysis-page="backend-results" hidden={page!=='backend-results'}><BackendResultWorkspace navigation={resultNavigation} key={actualResult.job_id} api={window.sherlog.backend} job={actualResult} onHome={goHome} onSettings={()=>setStep('settings')} onStatus={()=>openActualStatus(actualResult.job_id)} onPatch={()=>openResultSection('patch')}/></div>}
     {statusModel && (!statusModel.choice || statusState?.id || !hasDraft) && <div data-analysis-page="backend-job" hidden={page!=='backend-job'}><BackendJobScreen key={statusModel.viewKey} model={statusModel} onResults={job=>{setActualResult(structuredClone(job));setStep('backend-results')}} onHome={goHome} onBack={newAnalysis}/></div>}
     <div data-analysis-page="home" hidden={page !== 'home'}><HomeScreen realHistory={realHistory} onRealOpen={openActualHistory} realJobPanel={realJob&&<aside className="backend-job-shortcut" aria-label="마지막 실제 작업"><strong>{realState?.job?jobStatus[realState.job.status]:realState?.submitting?'실제 작업 접수 중':'실제 작업 상태 확인/접수 준비'}</strong><span className="sr-only">{realState?.id||'아직 작업 ID 없음'}</span>{realState?.job&&<span>{realState.job.target_date.slice(4,6)}/{realState.job.target_date.slice(6)} · {realState.job.pm}</span>}<Button variant="outline" onClick={()=>{if(realJob.choice&&!realState?.id)setStep(4);else openActualStatus(realState?.id||'')}}>실제 작업 상태 열기</Button></aside>} realMode={source.source==='backend'} canStart={!realJob?.blocksNew()&&!trackedActive} entries={entries} drafts={draftSummaries} onOpenDraft={openDraft} onDeleteDraft={deleteDraft} onNew={newAnalysis} onOpen={openHistory} onSettings={() => setStep('settings')} {...resultLinks} currentId={progress?.key} /></div>
     <div data-analysis-page="settings" hidden={page !== 'settings'}><SettingsScreen resultLinks={resultLinks} model={settingsModel} onHome={() => setStep('home')} /></div>

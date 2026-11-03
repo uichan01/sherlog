@@ -4,6 +4,7 @@ import { BaselineHeatmapScreen } from './baseline-heatmap/BaselineHeatmapScreen'
 import { createMockHeatmapAdapter } from './baseline-heatmap/mockAdapter.ts'
 import type { HeatmapAdapter } from './baseline-heatmap/model.ts'
 import { ModuleComparisonScreen } from './module-comparison/ModuleComparisonScreen'
+import { PatchComparisonScreen } from './patch-comparison/PatchComparisonScreen'
 import { seedKey, type ComparisonSeed } from './module-comparison/types.ts'
 import { AnomalyScreen } from './AnomalyScreen'
 import { Evidence } from './EvidenceTable'
@@ -24,7 +25,7 @@ function Status({ row }: { row: ExecutionResult }) { return <Badge variant="outl
 export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit, onSectionChange, navigation }: { navigation?:ResultNavigationRequest; onSectionChange?: (section: string) => void; handoff: ResultHandoff; adapter?: ResultAdapter; onHome: () => void; onSettings: () => void; onEdit: () => void }) {
   const [source] = useState(() => adapter || createMockResultAdapter())
   const [data, setData] = useState<ResultDataset | null>(null), [error, setError] = useState(''), [retry, setRetry] = useState(0)
-  const [view, setView] = useState<'list' | 'detail' | 'timeline' | 'anomaly' | 'comparison' | 'heatmap'>('list'), [executionId, setExecutionId] = useState(''), [eventId, setEventId] = useState('')
+  const [view, setView] = useState<'list' | 'detail' | 'timeline' | 'anomaly' | 'comparison' | 'patch' | 'heatmap'>('list'), [executionId, setExecutionId] = useState(''), [eventId, setEventId] = useState('')
   const [heatmap, setHeatmap] = useState<{ context: string; adapter: HeatmapAdapter } | null>(null)
   const [comparisonSeed, setComparisonSeed] = useState<ComparisonSeed | null>(null)
   const [anomalyFocus, setAnomalyFocus] = useState<{ executionId: string; token: number } | undefined>()
@@ -67,26 +68,27 @@ export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit, 
     const context = JSON.stringify([data.runId, reading.logs.moduleId, reading.profile.id, reading.profile.version, row.recipe, row.process])
     setHeatmap(current => current?.context === context ? current : { context, adapter: createMockHeatmapAdapter(data, row.recipe, row.process) }); setView('heatmap')
   }
-  useEffect(()=>{if(!navigation||!data)return;externalSection.current=navigation.section;if(navigation.section==='results')setView('list');else if(navigation.section==='anomaly')setView('anomaly');else if(navigation.section==='comparison')openComparison();else openHeatmap()
+  useEffect(()=>{if(!navigation||!data)return;externalSection.current=navigation.section;if(navigation.section==='results')setView('list');else if(navigation.section==='anomaly')setView('anomaly');else if(navigation.section==='comparison')openComparison();else if(navigation.section==='patch')setView('patch');else openHeatmap()
     // Apply each external navigation once, including a repeat click on the same section.
   },[navigation,data])
   useEffect(() => {
     if (!data) return
-    const section = view === 'heatmap' ? 'heatmap' : view === 'anomaly' ? 'anomaly' : view === 'comparison' ? 'comparison' : 'results'
+    const section = view === 'heatmap' ? 'heatmap' : view === 'anomaly' ? 'anomaly' : view === 'comparison' ? 'comparison' : view === 'patch' ? 'patch' : 'results'
     if (externalSection.current && externalSection.current !== section) return
     externalSection.current = null
-    onSectionChange?.(section === 'heatmap' ? '정상 기준' : section === 'anomaly' ? '이상 분석' : section === 'comparison' ? '모듈 비교' : '웨이퍼 결과')
+    onSectionChange?.(section === 'heatmap' ? '정상 기준' : section === 'anomaly' ? '이상 분석' : section === 'comparison' ? '모듈 비교' : section === 'patch' ? '패치 비교' : '웨이퍼 결과')
   }, [data, view, onSectionChange])
-  return <div className="app-with-navigation"><SideNavigation onHeatmap={data ? () => openHeatmap() : undefined} current={view === 'heatmap' ? 'heatmap' : view === 'anomaly' ? 'anomaly' : view === 'comparison' ? 'comparison' : 'results'} onComparison={data?.executions.length ? openComparison : undefined} onAnomaly={() => setView('anomaly')} onHome={onHome} onSettings={onSettings} onResults={() => setView('list')} /><main className="selection-main result-main">
-    <h1 className="title-1" tabIndex={-1}>{view === 'heatmap' ? '정상 기준' : view === 'comparison' ? '모듈 비교' : view === 'anomaly' ? '이상 분석' : view === 'list' || !execution ? '웨이퍼별 실행' : `Wafer #${String(execution.slot).padStart(2, '0')}${view === 'timeline' ? ' 타임라인' : ' 실행 상세'}`}</h1>
+  return <div className="app-with-navigation"><SideNavigation onHeatmap={data ? () => openHeatmap() : undefined} current={view === 'heatmap' ? 'heatmap' : view === 'anomaly' ? 'anomaly' : view === 'comparison' ? 'comparison' : view === 'patch' ? 'patch' : 'results'} onComparison={data?.executions.length ? openComparison : undefined} onPatch={data ? () => setView('patch') : undefined} onAnomaly={() => setView('anomaly')} onHome={onHome} onSettings={onSettings} onResults={() => setView('list')} /><main className="selection-main result-main">
+    <h1 className="title-1" tabIndex={-1}>{view === 'heatmap' ? '정상 기준' : view === 'comparison' ? '모듈 비교' : view === 'patch' ? '패치 비교' : view === 'anomaly' ? '이상 분석' : view === 'list' || !execution ? '웨이퍼별 실행' : `Wafer #${String(execution.slot).padStart(2, '0')}${view === 'timeline' ? ' 타임라인' : ' 실행 상세'}`}</h1>
     <p className="result-disclosure" role="note">합성 결과 미리보기 · 실제 분석 결과가 아니에요. 파일·행·시각도 합성 근거예요. 실제 API·AI·DB 저장은 연결하지 않았어요.{handoff.snapshot.status === 'partial' && ' 목업 분석의 일부 실패 상태에서 열었어요.'}</p>
     <Card className="result-context"><span>{reading.logs.date} · {reading.logs.moduleId} · {reading.profile.name} v{reading.profile.version} · 요청의 선택 조건</span><Button variant="outline" size="sm" onClick={onEdit}>설정 바꾸기</Button></Card>
     {!data && !error && <p role="status">합성 결과를 불러오고 있어요…</p>}
     {error && <Card className="result-panel" role="alert"><p>{error}</p><Button variant="outline" onClick={() => setRetry(value => value + 1)}>결과 다시 조회</Button></Card>}
     {data && <div hidden={view !== 'anomaly'}><AnomalyScreen key={data.runId} data={data} selection={handoff.request.selection} focus={anomalyFocus} onOpen={open} onHeatmap={openHeatmap} /></div>}
     {data && comparisonSeed && <div hidden={view !== 'comparison'}><ModuleComparisonScreen key={seedKey(comparisonSeed)} seed={comparisonSeed} onHeatmap={() => openHeatmap(comparisonSeed.recipe, comparisonSeed.process)} /></div>}
+    {data && <div hidden={view !== 'patch'}><PatchComparisonScreen module={reading.logs.moduleId.replace(/^module/, 'Module')} date={reading.logs.date} /></div>}
     {data && heatmap && <div hidden={view !== 'heatmap'}><BaselineHeatmapScreen key={heatmap.context} context={heatmap.context} adapter={heatmap.adapter} /></div>}
-    {data && view !== 'heatmap' && view !== 'anomaly' && view !== 'comparison' && (view === 'list' || !execution ? <ExecutionList data={data} onAnomaly={openAnomaly} onCompare={compare} onOpen={open} /> : view === 'detail' ? <ExecutionDetail key={`${execution.id}:${detailCandidate}`} initialCandidate={detailCandidate} row={execution} onCompare={() => compare(execution)} onList={() => setView('list')} onTimeline={id => open(execution.id, 'timeline', id)} judgments={judgments} onJudgment={(id, judgment) => setJudgments(rows => ({ ...rows, [id]: [...(rows[id] || []), judgment] }))} /> : <Timeline key={execution.id} row={execution} onCompare={() => compare(execution)} initialEvent={eventId} onList={() => setView('list')} onDetail={() => open(execution.id, 'detail')} onAdjacent={direction => {
+    {data && view !== 'heatmap' && view !== 'anomaly' && view !== 'comparison' && view !== 'patch' && (view === 'list' || !execution ? <ExecutionList data={data} onAnomaly={openAnomaly} onCompare={compare} onOpen={open} /> : view === 'detail' ? <ExecutionDetail key={`${execution.id}:${detailCandidate}`} initialCandidate={detailCandidate} row={execution} onCompare={() => compare(execution)} onList={() => setView('list')} onTimeline={id => open(execution.id, 'timeline', id)} judgments={judgments} onJudgment={(id, judgment) => setJudgments(rows => ({ ...rows, [id]: [...(rows[id] || []), judgment] }))} /> : <Timeline key={execution.id} row={execution} onCompare={() => compare(execution)} initialEvent={eventId} onList={() => setView('list')} onDetail={() => open(execution.id, 'detail')} onAdjacent={direction => {
       const rows = data.executions.filter(row => row.process === execution.process && row.pairing !== 'not_run')
       const index = rows.findIndex(row => row.id === execution.id) + direction
       if (rows[index]) open(rows[index].id, 'timeline')
