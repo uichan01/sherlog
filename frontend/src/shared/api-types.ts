@@ -75,9 +75,9 @@ export type ApiBaseline = { "baseline_id": string; "version": number; "profile_v
 export type ApiBaselineCompareRequest = { "executions": Array<ApiExecutionRef> }
 export type ApiBaselineCell = { "execution": ApiExecutionRef; "key": string; "occurrence": number; "value": number | null; "sigma": number | null; "reason": string | null }
 export type ApiBaselineComparison = { "baseline_id": string; "cells": Array<ApiBaselineCell>; "warnings": Array<string> }
-export type ApiModuleComparisonRequest = { "groups": Array<{ "job_id": string; "recipe": string; "process_type": "PROC" | "POST" }>; "reference": "median" | "first" }
+export type ApiModuleComparisonRequest = { "groups": Array<ApiModuleGroup>; "reference": "median" | "first" }
 export type ApiModuleCell = { "group_index": number; "key": string; "occurrence": number; "sample_count": number; "mean_ms": number | null; "reference_ms": number | null; "delta_ms": number | null; "delta_percent": number | null; "band": "none" | "orange" | "red" | "unavailable"; "reason": string | null }
-export type ApiModuleComparison = { "groups": Array<{ "job_id": string; "recipe": string; "process_type": "PROC" | "POST" }>; "reference": "median" | "first"; "cells": Array<ApiModuleCell>; "top_items": Array<{ "key": string; "occurrence": number }> }
+export type ApiModuleComparison = { "groups": Array<ApiModuleGroup>; "reference": "median" | "first"; "cells": Array<ApiModuleCell>; "top_items": Array<ApiTopItem> }
 export type ApiPageInfo = { "next_cursor": string | null; "previous_cursor": string | null; "provisional": boolean }
 export type ApiDateItemPage = { "items": Array<ApiDateItem>; "page": ApiPageInfo }
 export type ApiLogFilePage = { "items": Array<ApiLogFile>; "page": ApiPageInfo; "total_files": number }
@@ -126,6 +126,8 @@ export type ApiErrorCategory = { "id": string; "name": string; "description"?: s
 export type ApiErrorBody = { "code": string; "message": string; "request_id": string; "details": Array<ApiErrorDetail>; "retryable": boolean }
 export type ApiErrorDetail = { "field": string | null; "reason": string }
 export type ApiErrorPattern = { "id": string; "category": string; "kind": "error" | "alarm"; "template"?: string | null; "alarm_id"?: string | null; "source"?: "manual" | "llm"; "note"?: string | null }
+export type ApiModuleGroup = { "job_id": string; "recipe": string; "process_type": "PROC" | "POST" }
+export type ApiTopItem = { "key": string; "occurrence": number }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }
@@ -167,6 +169,7 @@ export interface BackendOperations {
   previewBaseline: { input: { body: ApiBaselineCreate }; output: ApiBaselinePreview }
   getBaseline: { input: { path: { "baseline_id": string } }; output: ApiBaseline }
   compareBaseline: { input: { path: { "baseline_id": string }; body: ApiBaselineCompareRequest }; output: ApiBaselineComparison }
+  compareModules: { input: { body: ApiModuleComparisonRequest }; output: ApiModuleComparison }
   getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
   discoverModules: { input: { body: ApiModuleDiscoveryRequest }; output: ApiModuleDiscoveryResult }
   createErrorDictionary: { input: { body: ApiErrorDictionaryWrite }; output: ApiErrorDictionaryRecord }
@@ -174,4 +177,4 @@ export interface BackendOperations {
   getErrorDictionary: { input: { query: { "dictionary_version": string } }; output: ApiErrorDictionaryRecord }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","compareBaseline","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","compareBaseline","compareModules","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary"] as const

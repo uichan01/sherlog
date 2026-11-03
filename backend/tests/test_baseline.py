@@ -193,3 +193,35 @@ def test_parameter_items_pool_function_runs_in_the_process_window():
                    {"x:1": "sub:1", "x:2": "sub:1", "x:3": "sub:1", "x:4": "proc:1"},
                    {"sub:1": ("subfunction", "fn:1"), "fn:1": ("function", None), "proc:1": ("process", None)})
     assert [(g.function_id, g.key, g.unit, g.value) for g in got] == [("fn:1", "param:submodule2:temp", "unknown", Decimal("33.5"))]
+
+
+def test_module_comparison_reference_bands_missing_and_top_items():
+    """-83: 그룹 평균을 (key, occurrence)로 맞춤. 중앙값(홀수·짝수)·첫 그룹 기준, 5/10% 경계, 결측·기준 0, top4 동률."""
+    from analysis.baseline import module_comparison
+
+    def runs(**values):  # 공정 하나: key=ms
+        return [Observation(k.replace("_", ":"), 1, "duration", "ms", None if v is None else Decimal(str(v)), None, ())
+                for k, v in values.items()]
+    g = [[runs(process=100, step_1_A=10)], [runs(process=105, step_1_A=11)], [runs(process=110), runs(process=110)]]
+    cells, top = module_comparison(g, "median")
+    by = {(c["group_index"], c["key"]): c for c in cells}
+    assert (by[0, "process"]["reference_ms"], by[2, "process"]["sample_count"]) == (105.0, 2)  # 홀수 중앙값
+    assert [by[i, "process"]["band"] for i in range(3)] == ["none", "none", "none"]  # ±4.76%
+    assert by[2, "step:1:A"] == {"group_index": 2, "key": "step:1:A", "occurrence": 1, "sample_count": 0, "mean_ms": None,
+                                 "reference_ms": 10.5, "delta_ms": None, "delta_percent": None, "band": "unavailable",
+                                 "reason": "missing_item"}  # 없는 Step을 0으로 채우지 않음, 중앙값은 있는 그룹 둘의 평균(짝수)
+    assert by[1, "step:1:A"]["band"] == "none" and abs(by[1, "step:1:A"]["delta_percent"] - 4.7619) < 1e-3
+
+    cells, top = module_comparison([[runs(process=100)], [runs(process=105)], [runs(process=110)], [runs(process=89.9)]], "first")
+    assert [c["band"] for c in cells] == ["none", "orange", "red", "red"]  # 0, 5(경계 포함), 10, -10.1
+    assert top == [{"key": "process", "occurrence": 1}]
+
+    cells, _ = module_comparison([[runs(process=0)], [runs(process=5)]], "first")
+    assert [(c["delta_ms"], c["delta_percent"], c["reason"]) for c in cells] == [(0.0, None, "zero_reference"), (5.0, None, "zero_reference")]
+    cells, _ = module_comparison([[runs(step_1_A=1)], [runs(process=5)]], "first")
+    assert {c["reason"] for c in cells if c["key"] == "process"} == {"reference_unavailable", "missing_item"}
+
+    many = {f"step_{n}_S": 100 for n in range(1, 7)}
+    other = {f"step_{n}_S": v for n, v in zip(range(1, 7), (120, 120, 90, 130, 101, 120))}
+    _, top = module_comparison([[runs(**many)], [runs(**other)]], "first")
+    assert [t["key"] for t in top] == ["step:4:S", "step:1:S", "step:2:S", "step:6:S"]  # 30, 20, 20, 20 — 동률은 key 순

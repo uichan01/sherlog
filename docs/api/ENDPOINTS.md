@@ -2,7 +2,7 @@
 
 > API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.
 
-계약 45개 동작 중 구현 44개·계획 1개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
+계약 45개 동작 중 구현 45개·계획 0개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
 
 범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.
 
@@ -629,13 +629,13 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 `POST /api/comparisons/modules`
 
-구현: planned · 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-10 · 요구사항: FR-17
+구현: implemented · 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-10 · 요구사항: FR-17
 
 2~6개의 job+recipe+process_type 그룹. 날짜는 작업을 찾는 입구이며 비교는 완료 process별 Step 수행 시간의 평균. 웨이퍼 1:1 매칭·파라미터·패치 비교 아님. 표준편차·기준 0과 결측 처리 API_SPEC 참조.
 
 요청 JSON: `ModuleComparisonRequest` (아래 DTO 필드표 참조).
 
-성공: `200` ModuleComparison. 오류: `401`, `403`, `422`, `500`, `409`.
+성공: `200` ModuleComparison. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
 
 ## `getJobSummary` — 완료/실패/취소 결과 요약
 
@@ -1640,7 +1640,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `groups` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `groups` | ModuleGroup[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `reference` | string | 예 |  값: median, first |
 
 ### `ModuleCell`
@@ -1662,10 +1662,10 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `groups` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `groups` | ModuleGroup[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `reference` | string | 예 |  값: median, first |
 | `cells` | ModuleCell[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `top_items` | object[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `top_items` | TopItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `PageInfo`
 
@@ -2118,3 +2118,18 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `alarm_id` | string / null | 아니오 |  기본값: null |
 | `source` | string | 아니오 |  값: manual, llm 기본값: "manual" |
 | `note` | string / null | 아니오 |  기본값: null |
+
+### `ModuleGroup`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_type` | string | 예 |  값: PROC, POST |
+
+### `TopItem`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `key` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `occurrence` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
