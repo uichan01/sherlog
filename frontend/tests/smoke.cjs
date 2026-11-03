@@ -404,12 +404,12 @@ async function confirmationFlow(page, label) {
 }
 async function progressFlow(page, label) {
   const main = page.locator('.progress-main')
-  const result = page.getByRole('button', { name: '결과 연결 확인 · 목업', exact: true })
+  const result = page.getByRole('button', { name: '결과 확인', exact: true })
   await expect(page.getByRole('heading', { name: '새 분석 · 분석 진행', exact: true })).toBeFocused(); await assertContentColumn(page)
   await expect(main.getByRole('note')).toContainText('파일을 읽거나 분석하지 않아요')
   await expect(result).toBeDisabled()
   await expect(main.locator('.selection-steps .is-complete')).toHaveCount(4)
-  await expect(main.getByRole('button', { name: '설정 확인으로 돌아가기', exact: true })).toBeDisabled()
+  await expect(main.getByRole('button', { name: '설정으로', exact: true })).toBeDisabled()
   await page.evaluate(() => scrollTo(0, 0))
   const geometry = await main.evaluate(node => ({ width: node.getBoundingClientRect().width, steps: node.querySelector('.selection-steps').getBoundingClientRect().width, overflow: document.documentElement.scrollWidth > innerWidth }))
   expect(geometry).toEqual({ width: 1108, steps: 1060, overflow: false })
@@ -418,6 +418,8 @@ async function progressFlow(page, label) {
   expect(assets.map(a => [a.width, a.height])).toEqual([[viewportWidth, 1], [36, 36], [26, 26], [26, 26]])
   expect(assets.every(a => a.mask.startsWith('url('))).toBe(true)
   await expect(page.locator('.progress-panel')).toHaveCSS('box-shadow', 'none')
+  await expect(main.locator('.progress-total')).not.toContainText('목업 시간')
+  await expect(main.locator('.progress-stage-meta .mono-2')).toHaveCount(0)
   await page.screenshot({ path: resolve(output, `${label}-progress.png`), fullPage: true })
   await setTheme(page, 'dark')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
@@ -425,24 +427,25 @@ async function progressFlow(page, label) {
   await setTheme(page, 'light')
   const cancel = page.getByRole('button', { name: '분석 취소', exact: true })
   await cancel.click()
-  let dialog = page.getByRole('dialog', { name: '목업 분석 진행 취소', exact: true })
+  let dialog = page.getByRole('dialog', { name: '분석을 취소할까요?', exact: true })
   await expect(dialog).toHaveCSS('box-shadow', 'none'); await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); await expect(cancel).toBeFocused()
-  await cancel.click(); await page.getByRole('button', { name: '취소 확인', exact: true }).click(); await expect(dialog).toHaveCount(0)
+  await cancel.click(); await dialog.getByRole('button', { name: '분석 취소', exact: true }).click(); await expect(dialog).toHaveCount(0)
   await expect(main).toContainText('목업 진행을 취소했어요'); await expect(result).toBeDisabled()
   const scenario = page.getByLabel('다음 실행 시나리오 · 화면 테스트 전용', { exact: true })
   await selectOption(scenario, 'success'); await page.getByRole('button', { name: '목업 다시 실행', exact: true }).click()
   await expect(result).toBeEnabled({ timeout: 15000 }); await result.click()
-  await expect(page.getByRole('region', { name: '결과 화면 전달값', exact: true })).toContainText('합성 웨이퍼 결과')
+  await expect(page.locator('.result-main')).toBeVisible(); await expect(page.locator('.result-main')).toContainText('합성 결과 미리보기')
+  await page.getByRole('navigation', { name: '분석 메뉴', exact: true }).getByRole('button', { name: '홈', exact: true }).click(); await page.getByRole('button', { name: '2026/10/14 Module1 열기', exact: true }).click()
   await expect(main.locator('.progress-stage').last()).toContainText('건너뜀')
   await selectOption(scenario, 'partial'); await page.getByRole('button', { name: '목업 다시 실행', exact: true }).click()
-  await expect(page.getByRole('region', { name: '결과 화면 전달값', exact: true })).toHaveCount(0)
-  const partial = page.getByRole('button', { name: '이대로 결과 연결 확인 · 목업', exact: true })
+  const partial = page.getByRole('button', { name: '부분 결과 확인', exact: true })
   await expect(partial).toBeEnabled({ timeout: 10000 }); await partial.click()
+  await expect(page.locator('.result-main')).toBeVisible(); await expect(page.locator('.result-main').getByRole('note')).toContainText('일부 실패')
+  await page.getByRole('navigation', { name: '분석 메뉴', exact: true }).getByRole('button', { name: '홈', exact: true }).click(); await page.getByRole('button', { name: '2026/10/14 Module1 열기', exact: true }).click()
   await expect(main.getByRole('alert')).toContainText('예시 파일:')
-  await expect(page.getByRole('region', { name: '결과 화면 전달값', exact: true })).toContainText('일부 실패')
   await selectOption(scenario, 'failure'); await page.getByRole('button', { name: '목업 다시 실행', exact: true }).click()
   await expect(main.getByRole('alert')).toContainText('분석 실패 · 목업', { timeout: 10000 }); await expect(result).toBeDisabled()
-  await page.getByRole('button', { name: '② 읽는 방법으로', exact: true }).click()
+  await page.getByRole('button', { name: '읽는 방법 수정', exact: true }).click()
   await expect(page.locator('.wizard-steps [aria-current="step"]')).toContainText('읽는 방법')
   await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click(); await page.getByRole('button', { name: '다음', exact: true }).click()
   ok(`${label}: progress navigation/geometry/assets, cancellation confirmation/keyboard, success/skip, partial/failure, result handoff and settings return`)
@@ -631,12 +634,12 @@ async function browser() {
       await page.getByRole('button', { name: '목업 폴더 등록', exact: true }).click(); await chooseDate(page); await next(page).click()
       await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click(); await page.getByRole('button', { name: '다음', exact: true }).click()
       await page.getByRole('button', { name: '분석 시작 · 목업', exact: true }).click()
-      if (scenario === 'progress-cancel-failure') { await page.getByRole('button', { name: '분석 취소', exact: true }).click(); const cancelDialog = page.getByRole('dialog', { name: '목업 분석 진행 취소', exact: true }); await page.getByRole('button', { name: '취소 확인', exact: true }).click(); await expect(cancelDialog).toHaveCount(0) }
+      if (scenario === 'progress-cancel-failure') { await page.getByRole('button', { name: '분석 취소', exact: true }).click(); const cancelDialog = page.getByRole('dialog', { name: '분석을 취소할까요?', exact: true }); await cancelDialog.getByRole('button', { name: '분석 취소', exact: true }).click(); await expect(cancelDialog).toHaveCount(0) }
       const main = page.locator('.progress-main'); await expect(main.getByRole('alert')).toContainText('목업 요청 확인 필요')
       if (scenario === 'progress-start-failure') { await page.getByRole('button', { name: '목업 시작 재시도', exact: true }).click(); await expect(main.getByRole('button', { name: '분석 취소', exact: true })).toBeEnabled() }
       else if (scenario === 'progress-read-failure') { await page.getByRole('button', { name: '상태 다시 확인', exact: true }).click(); await expect(main.getByRole('alert')).toHaveCount(0) }
-      else if (scenario === 'progress-cancel-failure') { await page.getByRole('button', { name: '분석 취소', exact: true }).click(); await page.getByRole('button', { name: '취소 확인', exact: true }).click(); await expect(main).toContainText('목업 진행을 취소했어요') }
-      else { await expect(main.getByRole('button', { name: '결과 연결 확인 · 목업', exact: true })).toBeDisabled(); await expect(main.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0') }
+      else if (scenario === 'progress-cancel-failure') { await page.getByRole('button', { name: '분석 취소', exact: true }).click(); await page.getByRole('dialog', { name: '분석을 취소할까요?', exact: true }).getByRole('button', { name: '분석 취소', exact: true }).click(); await expect(main).toContainText('목업 진행을 취소했어요') }
+      else { await expect(main.getByRole('button', { name: '결과 확인', exact: true })).toBeDisabled(); await expect(main.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0') }
       ok(`browser: injected ${scenario}, preserved state and recovery/result gating`)
     }
     expect(errors).toEqual([])

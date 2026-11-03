@@ -45,4 +45,5 @@
 .progress-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); flex: 1; }
 .progress-footer > p { flex-basis: 100%; }
 .progress-cancel-dialog { box-shadow: none; }
+.progress-cancel-dialog [data-slot='dialog-description'] { word-break: keep-all; overflow-wrap: break-word; }
 @media (max-width: 600px) { .progress-stage { grid-template-columns: 26px minmax(0, 1fr); }.progress-stage-meta { grid-column: 2; align-items: start; } }

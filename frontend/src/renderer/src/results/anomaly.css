@@ -10,6 +10,9 @@
 .result-main .anomaly-filters { padding: var(--space-3); gap: var(--space-3); }
 .anomaly-filters > label { display: inline-flex; align-items: center; gap: var(--space-2); }
 .anomaly-filters > input { flex: 1; min-width: 150px !important; }
+.result-main .anomaly-reset-button { min-height: 36px; padding-inline: var(--space-3); border: 1px solid var(--line-control); background: var(--fill-weak); color: var(--fg); font-weight: 600; }
+.result-main .anomaly-reset-button:hover { border-color: var(--accent); background: var(--accent-weak); color: var(--accent-ink); }
+.result-main .anomaly-reset-button svg { width: 16px; height: 16px; }
 .anomaly-workspace { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.95fr); align-items: start; gap: var(--space-4); }
 .anomaly-candidate-list { max-height: 640px; overflow-y: auto; padding: var(--space-2); display: flex; flex-direction: column; gap: var(--space-2); }
 .anomaly-candidate { display: flex; flex-direction: column; gap: var(--space-4); min-height: 126px; width: 100%; padding: var(--space-3); border: 1px solid transparent; border-radius: var(--radius-m); text-align: left; color: var(--fg); background: var(--surface); cursor: pointer; }
