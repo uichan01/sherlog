@@ -3,11 +3,12 @@ from contextlib import contextmanager
 import json
 import secrets
 import threading
+from types import SimpleNamespace
 
-from analysis.baseline import ItemRequest, build_items, observe, readings, sample_reasons, scope_mismatch
+from analysis.baseline import ItemRequest, build_items, compare, observe, readings, sample_reasons, scope_mismatch
 from analysis.hierarchy import Execution, Hierarchy
 from analysis.ordering import ts_micros
-from api.baseline_models import Baseline, BaselinePreview, BaselineSummaryPage
+from api.baseline_models import Baseline, BaselineComparison, BaselinePreview, BaselineSummaryPage, TrainingSample
 from api.catalog_paging import CatalogPaging, digest, stale
 from api.errors import ApiError
 from api.event_repository import restore_event
@@ -229,6 +230,36 @@ class BaselineService:
                         [(baseline.baseline_id, s.job_id, s.execution_id, int(s.included), s.reason) for s in preview.samples])
                     return baseline
             return self.database.write(save)
+
+    def compare(self, baseline_id, body):
+        """-82: each referenced process against the stored items (-80 compare). Same scope checks as a sample.
+
+        Cells follow the reference order, then the stored item order (parameter items: one cell per Function run).
+        """
+        refs = [(e.job_id, e.execution_id) for e in body.executions]
+        if len(set(refs)) != len(refs):
+            reject('VALIDATION_ERROR', 'executions', 'duplicate_execution', 422)
+        with self.settings.guard:
+            settings, _ = self.settings.get()
+            with self.database.reader() as unit, self.budget(unit):
+                row = unit.fetchone('SELECT *,length(CAST(metrics_json AS BLOB)) AS size FROM normal_baseline WHERE baseline_id=?', (baseline_id,))
+                if row is None:
+                    raise ApiError(404, 'RESOURCE_NOT_FOUND', '정상 기준을 찾을 수 없습니다.')
+                if row['size'] > self.max_response_bytes:
+                    budget_exceeded()
+                metrics = json.loads(row['metrics_json'])
+                scope = SimpleNamespace(**{k: row[k] for k in SCOPE}, items=[SimpleNamespace(kind=i['kind']) for i in metrics['items']])
+                pm = find_module(settings, row['module_id']).pm
+                cells, remaining = [], MAX_EVENTS
+                for job_id, execution_id in refs:
+                    observations, events = self._sample(unit, TrainingSample(job_id=job_id, execution_id=execution_id,
+                                                                              included=False, reason='compare'), scope, pm, remaining)
+                    remaining -= len(events)
+                    for r in compare(observations, metrics['items'], deviation_percent=settings.defaults.deviation_percent):
+                        cells.append(dict(execution=dict(job_id=job_id, execution_id=execution_id), key=r['key'],
+                                          occurrence=r['occurrence'], value=r['value'], sigma=r['sigma'],
+                                          reason=r['reason'] or r['sigma_reason']))
+                return self.bounded(BaselineComparison(baseline_id=baseline_id, cells=cells, warnings=metrics.get('warnings', [])))
 
     def detail(self, baseline_id):
         with self.database.reader() as unit, self.budget(unit):

@@ -2,7 +2,7 @@
 
 > API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.
 
-계약 45개 동작 중 구현 43개·계획 2개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
+계약 45개 동작 중 구현 44개·계획 1개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
 
 범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.
 
@@ -613,7 +613,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 `POST /api/normal-baselines/{baseline_id}/compare`
 
-구현: planned · 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-09 · 요구사항: FR-16
+구현: implemented · 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-09 · 요구사항: FR-16
 
 최대 200개 완료 process 참조. 호환성 일괄 검증. σ=0·미대응·단위 불일치는 null+reason. 나누기 0을 0%로 만들지 않음.
 
@@ -623,7 +623,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 요청 JSON: `BaselineCompareRequest` (아래 DTO 필드표 참조).
 
-성공: `200` BaselineComparison. 오류: `401`, `403`, `422`, `500`, `409`, `404`.
+성공: `200` BaselineComparison. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
 
 ## `compareModules` — 같은 레시피의 공정군 비교
 
