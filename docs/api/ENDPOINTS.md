@@ -2202,5 +2202,18 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `after_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `incidents` | PatchIncidentRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `alarms` | PatchAlarmRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `events` | PatchEventRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `steps` | PatchStepRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `warnings` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `PatchEventRow`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `pm` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `submodule` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `level` | string | 예 |  값: WARN, ERROR |
+| `template` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `change` | string | 예 |  값: added, removed, increased, decreased, same |

@@ -284,14 +284,16 @@ class BaselineService:
         with self.settings.guard:
             settings, _ = self.settings.get()
             with self.database.reader() as unit, self.budget(unit):
-                groups, profiles = [], set()
+                groups, profiles, remaining = [], set(), MAX_EVENTS  # one budget across all groups
                 for group in body.groups:
                     job = job_row(unit, group.job_id)
                     if job['status'] != 'completed' or json.loads(job['config_json']).get('mode') != 'full':
                         reject('BASELINE_SAMPLE_INVALID', 'groups', 'completed_full_required')
                     find_module(settings, job['module_id'])  # the PM must still be registered
                     profiles.add(job['profile_version'])
-                    runs = self._job_runs(unit, group.job_id).get((group.recipe, group.process_type), [])
+                    found, used = self._job_runs(unit, group.job_id, remaining)
+                    remaining -= used
+                    runs = found.get((group.recipe, group.process_type), [])
                     if not runs:
                         reject('BASELINE_SAMPLE_INVALID', 'groups', 'no_completed_process')
                     groups.append(runs)
@@ -301,11 +303,11 @@ class BaselineService:
         return self.bounded(ModuleComparison(groups=[g.model_dump() for g in body.groups], reference=body.reference,
                                              cells=cells, top_items=top))
 
-    def _job_runs(self, unit, job_id):
-        """Every paired SUCCESS process of a job, by confirmed (recipe, process_type): observe results.
+    def _job_runs(self, unit, job_id, remaining):
+        """Every paired SUCCESS process of a job, by confirmed (recipe, process_type): (observe results, events read).
 
         Batched per job (executions, then one event query) so a day with hundreds of processes stays a few queries.
-        The 10,000-event budget applies per job.
+        Like the former per-group loader it reads every process's references before filtering by recipe.
         """
         rows = unit.fetchall('''SELECT * FROM execution WHERE job_id=? AND execution_type IN ('process','step')
             ORDER BY ordinal,execution_id''', (job_id,))
@@ -317,7 +319,7 @@ class BaselineService:
                                     value.get('boundary_end_event_id')) if x)
             metadata = value.get('metadata_refs', [])
             refs.update(metadata if isinstance(metadata, list) else [e for v in metadata.values() for e in v.get('event_ids', [])])
-        if len(refs) > MAX_EVENTS:
+        if len(refs) > remaining:
             budget_exceeded()
         events = unit.fetchall('''SELECT e.*,f.source_root,f.source_file,f.log_type,j.profile_version
             FROM parsed_event e JOIN log_file f ON f.job_id=e.job_id AND f.file_id=e.file_id
@@ -345,13 +347,14 @@ class BaselineService:
                           for m in members]
             runs.setdefault((next(iter(recipes)), start.process_type), []).append(
                 observe(Hierarchy(executions, {}, []), by_id)[r['execution_id']])
-        return runs
+        return runs, len(events)
 
     def compare_patches(self, body):
         """-187: two completed analyses of one module, before and after a patch.
 
         incidents: stored candidates by the -181 grouping key (counted by repeat_count), alarms: alarm episodes by
-        (pm, alarm id), steps: -83 module comparison of the same recipe with the before job as reference.
+        (pm, alarm id), events: WARN/ERROR lines by (pm, submodule, level, message template) — a lone WARN is no
+        candidate but a patch can add one (-211 event_count), steps: -83 module comparison with before as reference.
         """
         if body.before_job_id == body.after_job_id:
             reject('VALIDATION_ERROR', 'after_job_id', 'same_job', 422)
@@ -371,9 +374,11 @@ class BaselineService:
                 if jobs[0]['profile_version'] != jobs[1]['profile_version']:
                     warnings.append('profile_changed')
                 counts = [self._patch_counts(unit, job['job_id']) for job in jobs]
-                runs = [self._job_runs(unit, job['job_id']) for job in jobs]
+                lines = [self._patch_lines(unit, job['job_id']) for job in jobs]
+                runs = [self._job_runs(unit, job['job_id'], MAX_EVENTS)[0] for job in jobs]  # a whole day each: 10,000 per job
         incidents = patch_rows(counts[0][0], counts[1][0])
         alarms = patch_rows(counts[0][1], counts[1][1])
+        events = patch_rows(lines[0], lines[1])
         steps = []
         for recipe, process_type in sorted(set(runs[0]) | set(runs[1])):
             cells, _ = module_comparison([runs[0].get((recipe, process_type), []), runs[1].get((recipe, process_type), [])], 'first')
@@ -389,14 +394,29 @@ class BaselineService:
                                   before_ms=before['mean_ms'], after_ms=after['mean_ms'],
                                   delta_ms=after['delta_ms'], delta_percent=after['delta_percent'],
                                   band=after['band'], reason=reason))
-        for name, rows in (('incidents', incidents), ('alarms', alarms)):
+        for name, rows in (('incidents', incidents), ('alarms', alarms), ('events', events)):
             if len(rows) > MAX_PATCH_ROWS:
                 warnings.append(f'{name}_truncated:{len(rows)}')
         return self.bounded(PatchComparison(
             before_job_id=body.before_job_id, after_job_id=body.after_job_id, warnings=warnings, steps=steps,
             incidents=[dict(zip(('rule_id', 'candidate_type', 'pm', 'submodule', 'function', 'template'), k), **v)
                        for k, v in incidents[:MAX_PATCH_ROWS]],
-            alarms=[dict(zip(('pm', 'alarm_id'), k), **v) for k, v in alarms[:MAX_PATCH_ROWS]]))
+            alarms=[dict(zip(('pm', 'alarm_id'), k), **v) for k, v in alarms[:MAX_PATCH_ROWS]],
+            events=[dict(zip(('pm', 'submodule', 'level', 'template'), k), **v) for k, v in events[:MAX_PATCH_ROWS]]))
+
+    def _patch_lines(self, unit, job_id):
+        """WARN/ERROR lines of one job (alarm lines excluded, they are in alarms) -> {(pm, submodule, level, template): n}.
+
+        Grouped in SQL by the raw message first, so Python only templates the distinct messages.
+        """
+        rows = unit.fetchall('''SELECT pm,submodule,level,message,json_extract(attrs_json,'$.error') AS error,count(*) AS n
+            FROM parsed_event WHERE job_id=? AND level IN ('WARN','ERROR') AND event_type NOT LIKE 'alarm%'
+            GROUP BY pm,submodule,level,message,error''', (job_id,))
+        found = {}
+        for r in rows:
+            key = (r['pm'], r['submodule'], r['level'], _template_of(r['error'] or r['message']))
+            found[key] = found.get(key, 0) + r['n']
+        return found
 
     def _patch_counts(self, unit, job_id):
         """Stored candidates of one job -> ({incident key: count}, {(pm, alarm_id): episodes})."""

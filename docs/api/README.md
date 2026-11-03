@@ -17,7 +17,7 @@
 
 ## 구현과 실제 연결 범위
 
-현재 implemented 46개는 health·설정·카탈로그/등록 전 탐색·프로파일·작업/이력·실행/타임라인/원문·사건/사용자 판단·요청형 AI·정상 기준·[에러 사전](../ERROR_DICTIONARIES_API.md) API다. planned는 없다. compareBaseline은 -82, compareModules는 -83, 패치 전후 비교 comparePatches는 -187에서 구현했다. 패치 전후 비교 -187은 별도 미완료 작업이며 현재 45개 계약에 포함되지 않는다.
+현재 implemented 46개는 health·설정·카탈로그/등록 전 탐색·프로파일·작업/이력·실행/타임라인/원문·사건/사용자 판단·요청형 AI·정상 기준·[에러 사전](../ERROR_DICTIONARIES_API.md) API다. planned는 없다. compareBaseline은 -82, compareModules는 -83, 패치 전후 비교 comparePatches는 -187에서 구현했다.
 
 정상 기준 4개 API(-81), module_id(-163), 등록 전 discoverModules(-252), BE 1 파일 실행 단계(-255)는 dev 병합 완료다. -254에서 새 모듈 후보 탐색/다중 등록 FE를 연결했다. 기존 inferPathTemplate/findPmCandidates는 호환·수동 입력 경로가 남아 유지하며 삭제는 별도 호출자 점검 후 진행한다.
 

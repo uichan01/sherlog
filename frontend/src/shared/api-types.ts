@@ -132,7 +132,8 @@ export type ApiPatchComparisonRequest = { "before_job_id": string; "after_job_id
 export type ApiPatchIncidentRow = { "rule_id": string; "candidate_type": string; "pm": string | null; "submodule": string | null; "function": string | null; "template": string | null; "before": number; "after": number; "change": "added" | "removed" | "increased" | "decreased" | "same" }
 export type ApiPatchAlarmRow = { "pm": string | null; "alarm_id": string | null; "before": number; "after": number; "change": "added" | "removed" | "increased" | "decreased" | "same" }
 export type ApiPatchStepRow = { "recipe": string; "process_type": "PROC" | "POST"; "key": string; "occurrence": number; "before_count": number; "after_count": number; "before_ms": number | null; "after_ms": number | null; "delta_ms": number | null; "delta_percent": number | null; "band": "none" | "orange" | "red" | "unavailable"; "reason": string | null }
-export type ApiPatchComparison = { "before_job_id": string; "after_job_id": string; "incidents": Array<ApiPatchIncidentRow>; "alarms": Array<ApiPatchAlarmRow>; "steps": Array<ApiPatchStepRow>; "warnings": Array<string> }
+export type ApiPatchComparison = { "before_job_id": string; "after_job_id": string; "incidents": Array<ApiPatchIncidentRow>; "alarms": Array<ApiPatchAlarmRow>; "events": Array<ApiPatchEventRow>; "steps": Array<ApiPatchStepRow>; "warnings": Array<string> }
+export type ApiPatchEventRow = { "pm": string | null; "submodule": string | null; "level": "WARN" | "ERROR"; "template": string; "before": number; "after": number; "change": "added" | "removed" | "increased" | "decreased" | "same" }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }

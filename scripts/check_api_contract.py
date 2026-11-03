@@ -126,7 +126,7 @@ def check_runtime_routes(doc):
                  'BaselinePreview','Baseline','BaselineSummary','BaselineSummaryPage',
                  'ExecutionRef','BaselineCompareRequest','BaselineCell','BaselineComparison',
                  'ModuleGroup','ModuleComparisonRequest','ModuleCell','TopItem','ModuleComparison',
-                 'PatchComparisonRequest','PatchIncidentRow','PatchAlarmRow','PatchStepRow','PatchComparison'):
+                 'PatchComparisonRequest','PatchIncidentRow','PatchAlarmRow','PatchEventRow','PatchStepRow','PatchComparison'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime baseline schema drift: ' + name
     for path in ('/normal-baselines','/normal-baselines/preview','/normal-baselines/{baseline_id}','/normal-baselines/{baseline_id}/compare',
                  '/comparisons/modules','/comparisons/patches'):

@@ -216,6 +216,17 @@ class PatchAlarmRow(ApiModel):
     change: Change
 
 
+class PatchEventRow(ApiModel):
+    """-187: WARN/ERROR lines with one (pm, submodule, level, message template), alarm lines excluded."""
+    pm: str | None
+    submodule: str | None
+    level: Literal['WARN', 'ERROR']
+    template: str
+    before: int = Field(ge=0)
+    after: int = Field(ge=0)
+    change: Change
+
+
 class PatchStepRow(ApiModel):
     recipe: str
     process_type: ProcessType
@@ -236,5 +247,6 @@ class PatchComparison(ApiModel):
     after_job_id: NonEmpty
     incidents: list[PatchIncidentRow]
     alarms: list[PatchAlarmRow]
+    events: list[PatchEventRow]
     steps: list[PatchStepRow]
     warnings: list[str]

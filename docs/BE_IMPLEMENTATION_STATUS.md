@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-03 KST · dev fac1887b 기준 · -268 MR !204 병합·Jira 완료 · -269 Windows 프로세스 자원 계측은 MR 검토 대기
+> 2026-11-03 KST · dev 40360bf 기준 · -82(!212)·-83(!213)·-181(!208)·-186(!211) 병합·Jira 완료 · -187 패치 전후 비교는 MR !215 검토 대기
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -15,14 +15,14 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 | 담당 | 계획 | 계획 범위 완료·dev 반영 | BE 기반 병합 / 외부 검증 대기 | 구현·검토/병합 대기 | 계획 범위 미완료 |
 | --- | --- | --- | --- | --- | --- |
 | 이어진 | 22 | 17 | 4 (-70/-79/-85/-88) | 0 | 1 (-89) |
-| 강현지 | 8 | 6 (-18/-19/-72/-77/-80/-84) | 0 | 0 | 2 (-82/-83) |
-| 합계 | 30 | 23 | 4 | 0 | 3 |
+| 강현지 | 8 | 8 (-18/-19/-72/-77/-80/-82/-83/-84) | 0 | 0 | 0 |
+| 합계 | 30 | 25 | 4 | 0 | 1 |
 
-현재 담당자 기준으로 -84는 강현지에게 이관됐다(이어진 22개·강현지 8개). 계획 범위 완료는 이어진 17/22≈77%, 강현지 6/8=75%, 합계 23/30≈77%다. 실제 외부 검증이 남은 4개는 별도 열로 구분하며 코드량·제품 완성도·성능 비율이 아니다. -84 완료도 정상 기준 편차(-182)·목표 PC 통과를 대신하지 않는다.
+현재 담당자 기준으로 -84는 강현지에게 이관됐다(이어진 22개·강현지 8개). 계획 범위 완료는 이어진 17/22≈77%, 강현지 8/8=100%, 합계 25/30≈83%다. 실제 외부 검증이 남은 4개는 별도 열로 구분하며 코드량·제품 완성도·성능 비율이 아니다. -84 완료도 정상 기준 편차(-182)·목표 PC 통과를 대신하지 않는다.
 
 ## 기존 계획의 완료 범위
 
-아래 23개는 Jira 완료와 dev 반영을 확인했다. 이전 문서의 미병합/선행 대기 표시는 이 표로 대체한다. 상세 구현과 당시 검증 수치는 각 기능 문서 및 git 이력을 따른다.
+아래 25개는 Jira 완료와 dev 반영을 확인했다. 이전 문서의 미병합/선행 대기 표시는 이 표로 대체한다. 상세 구현과 당시 검증 수치는 각 기능 문서 및 git 이력을 따른다.
 
 | Jira | 담당 | dev에 반영된 결과·후속 경계 |
 | --- | --- | --- |
@@ -49,6 +49,8 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 | -77 | 강현지 | analysis/incidents.py, 중단/ERROR/ACT~CLR 알람·구조적 이상·역할별 근거/metrics. MR !145, dev c61f34b |
 | -84 | 강현지 | [기본 분석 실행기](JOB_EXECUTOR.md), MR !177·dev 1b0c084 병합·Jira 완료. 파일 단계→-180→실행/귀속/링크/사건/근거 저장·complete, 앱/미리보기 주입. 정상 기준 편차는 -182 후속 |
 | -80 | 강현지 | analysis/baseline.py, 항목 대응·Decimal 통계·표본 품질·수행 시간 비교. MR !146, dev f00b546. 편차→사건 연결은 -182 |
+| -82 | 강현지 | [기준 대비 비교](BASELINES_API.md#기준-대비-비교-82) `POST /api/normal-baselines/{baseline_id}/compare`. -80 `compare()`·-81 표본 범위 검사 재사용, σ=0·미대응·범위 불일치는 null+reason. MR !212, dev 3a149f4 병합·Jira 완료. |
+| -83 | 강현지 | [모듈 비교](BASELINES_API.md#모듈-비교-83) `POST /api/comparisons/modules`. 2~6 공정군·중앙값/첫 그룹 기준·5/10% 색·top 4, 결측은 0이 아니라 null+reason. MR !213, dev 4281ed7 병합·Jira 완료. |
 
 ## 기반 병합 후 외부 연결·제품 검증 대기
 
@@ -64,8 +66,6 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 | Jira | 담당·상태 | 남은 결과·선행 조건 |
 | --- | --- | --- |
 | -89 | 이어진 · 해야 할 일 | -184 설치파일과 목표 PC 및 성능 예산을 확정한 뒤 CPU/RSS·저장·조회·취소를 검증한다. [반복 HTTP 계측](ANALYSIS_BENCHMARK.md)과 -268 취소 측정은 dev에 병합됐다. -269 Windows 프로세스 자원 계측은 MR 검토 대기다. |
-| -82 | 강현지 · 진행 중 | [기준 대비 비교](BASELINES_API.md#기준-대비-비교-82) `POST /api/normal-baselines/{baseline_id}/compare`. -80 `compare()`·-81 표본 범위 검사 재사용, σ=0·미대응·범위 불일치는 null+reason |
-| -83 | 강현지 · 진행 중 | [모듈 비교](BASELINES_API.md#모듈-비교-83) `POST /api/comparisons/modules`. 2~6 공정군·중앙값/첫 그룹 기준·5/10% 색·top 4, 결측은 0이 아니라 null+reason |
 
 ## 분모 밖의 병합 완료·협업 범위
 
@@ -99,7 +99,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | --- | --- | --- |
 | -182 | 강현지 · 완료 | dev 76afa820 병합·Jira 완료. 정상 기준 수행 시간 편차→사건 후보(`duration_deviation`)·근거·`execution.baseline_id`. [기본 분석 실행기](JOB_EXECUTOR.md) 정상 기준 항목 |
 | -181 | 강현지 · MR !208, dev 9c4435d 병합·Jira 완료 | 공정 밖 반복 후보 묶음(`group_repeats`)·`selection`(tier·repeat_count·rank). 멘토 더미 하루치 43,140 → 686. [사건 API](INCIDENTS_API.md#반복-묶음과-선별-값-181) |
-| -186 | 강현지 · 진행 중 | 파라미터 정상 기준 항목(`param:{주인}:{이름}`, 공정 시간 안 Function 실행 평균)·`parameter_out_of_range` 사건·AI 근거 허용. 생성기 S4 이동 1건만 검출. FE 기준 만들기 화면의 파라미터 항목 고르기는 FE 후속 |
+| -186 | 강현지 · MR !211, dev 45b11ef 병합·Jira 완료 | 파라미터 정상 기준 항목(`param:{주인}:{이름}`, 공정 시간 안 Function 실행 평균)·`parameter_out_of_range` 사건·AI 근거 허용. 생성기 S4 이동 1건만 검출. FE 기준 만들기 화면의 파라미터 항목 고르기는 FE 후속 |
 | -199 | 이어진 · 완료 | MR !172·dev 5978f6b 병합. 최신 기능·상태 변화는 각 후속 MR에서 갱신 |
 | -192 | 이어진 · 완료 | MR !184·dev 52854afb 병합·Jira 완료. [사건·AI 근거 실제 연동](INCIDENT_INTEGRATION.md)과 불완전 알람 관측의 0건 오판 방지 |
 | -194 | 이어진 · 완료 | MR !187·dev 50ae909b 병합·Jira 완료. [실패 응답](JOBS_API.md#실제-실패-응답) Windows 검증 및 불완전한 입력의 부분 관측·파일 진단 |
@@ -115,12 +115,12 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | -193 | 이어진 · 해야 할 일 | -200(AI 접속/켬·끔 결정)과 AI provider 계약/구현을 확인해 설정·주입 연결. -200은 아직 해야 할 일 |
 | -228 | 이어진 · 해야 할 일 | 비AI 실행은 -261에서 먼저 검증. -193/-202/-203의 실제 adapter 소스·리소스·의존성이 확정되면 Windows 번들 import·주입·호출 검증 |
 | -196 | 이어진 · 해야 할 일 | -81은 병합. -82/-83/-187 비교 API는 생성 bridge(operationIds)에 자동으로 들어감 — 남은 일은 허용 목록·화면 쪽 확인 |
-| -187 | 강현지 · 진행 중 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187) `POST /api/comparisons/patches`. 사건(묶음 키별)·알람(ID별)·Step 시간(-83 계산), 계약 새로 추가. -211 A/B 정답 세트는 후속 |
+| -187 | 강현지 · MR !215 검토 대기 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187) `POST /api/comparisons/patches`. 사건(묶음 키별)·알람(ID별)·WARN·ERROR 줄(템플릿별)·Step 시간(-83 계산), 계약 새로 추가. -211 A/B 정답과 대조 통과 |
 | -198 | 이어진 · 완료 | [사전 저장/조회 API](ERROR_DICTIONARIES_API.md), MR !181·dev 64dc15c1 병합·Jira 완료. API 3개·v3 저장·v2 백업 후 명시적 이전. AI 제안/실제 분류 실행·결과 저장은 별도 |
 
 ## HTTP 계약과 기본 실행 상태
 
-현재 계약 **46개 동작 모두 implemented**다(-187 comparePatches가 마지막). implemented 표시는 app factory의 method/path/operationId와 대조한다. /api/openapi.json 자체는 이 45개 동작 집계에서 제외한 메타데이터 경로다. 생성 bridge도 implemented 46개이며 내부 JobContext 파일/저장 포트는 HTTP 수에 더하지 않는다.
+현재 계약 **46개 동작 모두 implemented**다(-187 comparePatches가 마지막). implemented 표시는 app factory의 method/path/operationId와 대조한다. /api/openapi.json 자체는 이 46개 동작 집계에서 제외한 메타데이터 경로다. 생성 bridge도 implemented 46개이며 내부 JobContext 파일/저장 포트는 HTTP 수에 더하지 않는다.
 
 [ENDPOINTS](api/ENDPOINTS.md)는 [API_CONTRACT.json](api/API_CONTRACT.json)에서 생성하며 [API 안내](api/README.md)와 [백엔드 실행 안내](BACKEND_SETUP.md)를 함께 따른다. 앱 진입점·미리보기는 -84 run_job을 주입한다(MR !177/dev 1b0c084 병합 완료). 주입하지 않은 create_app 기본 executor=None이면 작업은 queued/awaiting_executor, 실제 AI provider가 없으면 AI 요청은 기존 503이다. health 성공은 DB/설정/중단 복구 준비이며 BE 2 분석·AI 접속 성공을 보증하지 않는다.
 
