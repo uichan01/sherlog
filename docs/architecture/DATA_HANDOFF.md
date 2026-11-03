@@ -165,7 +165,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 | `decode_error` | 안 걸린 줄, 엔진 `partial` | 프로파일의 어느 인코딩으로도 글자를 못 읽었다 | `encodings` |
 | `no_rule_matched` | 안 걸린 줄 | 줄 머리는 맞는데 맞는 메시지 규칙이 없다 | 규칙 추가 |
 | `pm_mismatch`, `ts_format_mismatch`, `ts_truncated`, `level_unmapped`, `process_type_unknown`, `line_incomplete` | 엔진 `partial` | 줄의 PM이 경로와 다름 / 시각 형식 불일치(원래 값은 이벤트의 `attrs.ts_raw`, 보고서의 `ts_examples`) / 시각 뒤의 소수 초·초를 버림 / 레벨 대응 없음 / 공정 표기 대응 없음 / 쓰는 중이던 마지막 줄 | 설계 6.1 |
-| `timeout`, `unknown_log_type`, `작업자가 비정상 종료했다`, `예외이름: 내용` | 파일(`FileResult.error`. 검증기에서는 `failed_files`, 단 `unknown_log_type`은 읽지 않으므로 `unknown_files`에만) | 30초 초과 / 이름 규칙에 안 맞음 / 작업자 종료 / 읽기 오류 | 파일 하나만 실패. 나머지는 계속. 작업자 종료와 OS 오류(없는 파일 제외)는 2초 뒤 한 번 더 해 본 뒤의 결과다(-256). 그 파일만 다시 읽으려면 그 `FileJob`만 `parse_files`에 넘긴다 |
+| `timeout`, `unknown_log_type`, `작업자가 비정상 종료했다`, `FileTooLarge: …`(64MB 초과, -260), `예외이름: 내용` | 파일(`FileResult.error`. 검증기에서는 `failed_files`, 단 `unknown_log_type`은 읽지 않으므로 `unknown_files`에만) | 30초 초과 / 이름 규칙에 안 맞음 / 작업자 종료 / 읽기 오류 | 파일 하나만 실패. 나머지는 계속. 작업자 종료와 OS 오류(없는 파일 제외)는 2초 뒤 한 번 더 해 본 뒤의 결과다(-256). 그 파일만 다시 읽으려면 그 `FileJob`만 `parse_files`에 넘긴다 |
 
 ## 7. DATA 형식을 바꿀 때
 

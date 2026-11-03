@@ -8,7 +8,7 @@
 
 - **-88 / 이어진:** Python·의존성·백엔드 코드·데이터 파일 번들, Electron 실행 경로, 공통 패키징 명령과 Windows 동작 검증.
 - **-99 / 강현지:** EC2에서 Electron Windows 설치파일을 생성하는 PoC, CI 러너·파이프라인 연결과 본인 Windows 설치 확인. 이 변경은 해당 CI 작업을 새로 등록하거나 실행하지 않는다.
-- **-84:** 실제 DATA→BE 통합 분석 실행기. 현재 작업은 `queued/awaiting_executor`이며 패키지에서도 실제 분석 성공으로 표시하지 않는다.
+- **-84:** 앱 진입점에 DATA→BE 통합 분석 실행기를 주입한다. 동봉 Python의 실제 분석 경로는 [-261 검증](#동봉-python의-실제-분석-검증)을 따른다.
 - **-89:** 실제 목표 설비 PC의 권한·공유 로그·대용량 분석/메모리/응답 검증.
 
 배포본 작성·검증과 공개 배포를 구분한다. `dev → main`, 태그 생성, Release 게시, 코드 서명은 별도 요청 후 진행한다. 로컬 설치파일은 서명되지 않은 PoC이며 `--publish never`로 게시를 차단한다.
@@ -118,10 +118,6 @@ Linux에서 NSIS를 생성할 때는 Wine 등이 포함된 electron-builder 환�
 python -m unittest discover -s scripts -p test_windows_backend.py
 cd frontend
 npm run test:bridge:unit
-# 동봉 Python → 실제 API, DATA spawn·승인, fixture 원문 조회·취소·복구
-$env:SHERLOG_BACKEND_BUNDLE = (Resolve-Path ../.build/windows/backend).Path
-$env:SHERLOG_TEST_TMP = (New-Item -ItemType Directory -Force ../.build/tests).FullName
-npm run test:bridge
 # 실제 Windows 패키지 → sandbox preload → main → 동봉 Python
 $env:SHERLOG_TEST_COPY_PACKAGE = '1'
 npm run test:packaged:backend
@@ -142,9 +138,28 @@ npm run test:packaged:storage
 - 새 표준 사용자에서 DB/설정 쓰기 위치 확인. 현재 사용자에서 실제 deny-write 설치 ACL은 별도 통과했다.
 - 서로 다른 앱/DB 버전 간 업데이트·마이그레이션과 디스크 부족 안내. 같은 버전 NSIS 재설치/제거 시 선택한 user-data 보존은 별도 검증한다.
 - -99의 실제 EC2 생성 설치파일을 Windows에서 실행. → 아래 "-99 EC2 설치파일 빌드"에 기록 (Python 미설치 · Node 설치 PC)
-- -84 이후 핵심 더미 분석→원문 조회, -89 실제 목표 PC/공유 경로 검증.
+- -184 설치파일에서 실제 분석→원문 조회, -89 실제 목표 PC/공유 경로 검증. 동봉 백엔드 단독 결과는 아래 -261에 기록한다.
 
 연결 실패 시 설치 폴더에 쓰기 권한을 추가하거나 시스템 Python을 설치하는 방식으로 우회하지 않는다. 우선 backend 리소스·manifest·런타임 DLL·사용자 결과 경로·백신 격리 기록을 확인한다. 손상된 앱 리소스는 검증된 설치본으로 교체하고 사용자 DB는 보존한다. DB 버전/구조 오류는 지원 버전·마이그레이션 절차를 확인하며 DB를 삭제해 숨기지 않는다. 민감한 원문·세션·키가 담긴 진단을 외부에 올리지 않는다.
+
+## 동봉 Python의 실제 분석 검증
+
+S15P31B107-261은 Windows 빌드 26200에서 최신 백엔드 소스로 Python 3.14.10 x64 번들을 조립해 검증했다. 고정 ZIP·wheel 캐시를 사용한 오프라인 조립 결과는 wheel 14개와 manifest에 기록된 파일 639개다. Python 빌더와 Node 검사기로 소스 입력 및 번들 파일의 SHA256을 확인했다.
+
+저장소 루트에서 개발용 Python과 백엔드 테스트 의존성을 준비한 뒤 실행한다. ZIP·wheel이 캐시에 있으면 빌드에 `--offline`을 추가할 수 있다.
+
+```powershell
+python scripts/build_windows_backend.py
+python scripts/build_windows_backend.py --verify
+node frontend/scripts/check-backend-bundle.cjs
+$env:SHERLOG_BACKEND_BUNDLE = (Resolve-Path .build/windows/backend).Path
+cd backend
+python -m pytest tests/test_windows_bundle_analysis.py -q
+```
+
+테스트는 번들 외부 디렉터리에서 동봉 실행 파일을 절대 경로로 호출한다. PATH는 System32로 제한하고 잘못된 PYTHONHOME/PYTHONPATH를 설정한 채 import 경로가 번들 안으로 제한되는지 확인한다. 실제 HTTP로 프로파일 등록·표본 검증·승인 후 DATA→BE 2 분석을 수행한다. 합성 `proc_10.log` 2행의 오류 Timestamp `2026-10-06T10:00:01.100`을 타임라인·이벤트·원문과 대조한다. AI 비활성 요청은 AI_DISABLED, 사용을 켜고 제공자가 없는 요청은 AI_UNAVAILABLE이다.
+
+테스트용 파일의 읽기 ACL을 제한해 처리 대기 상태에서 취소한 뒤 파일 진단을 확인한다. stdin으로 정상 종료하고 같은 결과 폴더로 재기동해 완료 결과, 취소 상태 및 원문을 다시 조회한다. 검사 실행에 Windows와 SHERLOG_BACKEND_BUNDLE이 필요하다. CI의 Linux 번들 잡은 조립·해시를 검증한다. 실제 AI adapter의 Windows import·주입·호출은 -228, 설치파일·새 Windows PC 검증은 -184 범위다.
 
 ## 이번 구현의 실측
 

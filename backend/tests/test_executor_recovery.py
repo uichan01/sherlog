@@ -74,9 +74,9 @@ def send_frame(process, frame):
 
 
 @contextmanager
-def backend(folder, action=None):
+def backend(folder, action=None, *, launch=start_process):
     script = 'import sys; sys.path.insert(0, "tests"); from test_executor_recovery import run_paused; sys.exit(run_paused(sys.argv[1]))'
-    process = start_process('-c', script, action) if action else start_process()
+    process = launch('-c', script, action) if action else launch()
     frames = queue.Queue()
     diagnostics = []
     def read_frames():
