@@ -71,17 +71,19 @@ def test_waiting_for_parent_control_does_not_block_data_spawn(tmp_path):
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='Windows kill-on-close job ownership')
-def test_forced_backend_exit_kills_only_its_owned_workers(tmp_path):
+@pytest.mark.parametrize('sampling', [False, True])
+def test_forced_backend_exit_kills_only_its_owned_workers(sampling):
     import ctypes
     from ctypes import wintypes
     source = '''import subprocess,sys,time
 from api.process_ownership import own_worker_tree
-job=own_worker_tree()
+job=own_worker_tree(sys.argv[1] or None)
 child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(60)'],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 print(child.pid,flush=True)
 time.sleep(60)
 '''
-    parent = subprocess.Popen([sys.executable, '-c', source], cwd=BACKEND, stdout=subprocess.PIPE,
+    job_name = 'Local\\sherlog-test-' + secrets.token_hex(16) if sampling else ''
+    parent = subprocess.Popen([sys.executable, '-c', source, job_name], cwd=BACKEND, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, text=True, creationflags=subprocess.CREATE_NO_WINDOW)
     unrelated = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(60)'], creationflags=subprocess.CREATE_NO_WINDOW)
     kernel = ctypes.WinDLL('kernel32', use_last_error=True)
@@ -91,14 +93,28 @@ time.sleep(60)
     kernel.WaitForSingleObject.restype = wintypes.DWORD
     kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
     handle = None
+    sampler = None
     try:
         child_pid = int(parent.stdout.readline())
         handle = kernel.OpenProcess(0x100000, False, child_pid)  # SYNCHRONIZE only.
         assert handle
+        if sampling:
+            script = BACKEND.parent / 'scripts' / 'benchmark_windows_job.py'
+            sampler = subprocess.Popen([sys.executable, '-B', str(script), 'sample', job_name, str(parent.pid), '60000'],
+                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                                       creationflags=subprocess.CREATE_NO_WINDOW)
+            ready = queue.Queue()
+            threading.Thread(target=lambda: ready.put(sampler.stdout.readline()), daemon=True).start()
+            assert ready.get(timeout=5).strip() == 'ready'
         parent.kill(); parent.wait(timeout=5)
         assert kernel.WaitForSingleObject(handle, 5000) == 0
         assert unrelated.poll() is None
+        if sampler is not None:
+            assert sampler.poll() is None
     finally:
+        if sampler is not None:
+            sampler.kill(); sampler.wait(timeout=5)
+            sampler.stdin.close(); sampler.stdout.close()
         if parent.poll() is None: parent.kill(); parent.wait(timeout=5)
         unrelated.kill(); unrelated.wait(timeout=5)
         if handle: kernel.CloseHandle(handle)

@@ -27,7 +27,37 @@ node --experimental-strip-types scripts/benchmark_analysis_job.mjs --root-templa
 
 기본 폴링 간격은 250ms이며 `--poll-ms`로 바꿀 수 있다. `--timeout-s` 기본값은 900초다. 매 회차 새 프로세스와 새 DB를 사용하며 OS 파일 캐시의 상태는 실행 환경에 따른다. 입력은 실행 중 그대로 유지한다.
 
-이 도구는 개발·동봉 백엔드의 반복 측정에 쓰인다. 목표 PC의 허용 예산, 프로세스 트리 RSS·CPU, 대용량·동시쓰기 및 설치본 검증은 -89/-184의 결과로 관리한다. 배치 저장 내부 계측은 [EVENT_INGEST](EVENT_INGEST.md), BE 2 단계별 계측은 [BE 작업표의 -188 기록](BE_IMPLEMENTATION_STATUS.md)을 사용한다.
+이 도구는 개발·동봉 백엔드의 반복 측정에 쓰인다. 목표 PC의 허용 예산, 대용량·동시쓰기 및 설치본 검증은 -89/-184의 결과로 관리한다. 배치 저장 내부 계측은 [EVENT_INGEST](EVENT_INGEST.md), BE 2 단계별 계측은 [BE 작업표의 -188 기록](BE_IMPLEMENTATION_STATUS.md)을 사용한다.
+
+## Windows 프로세스 자원 측정
+
+Windows에서는 `--resource-sample-ms 250`을 추가해 각 회차의 `resources`에 자원 표본과 집계를 남긴다. 설정 범위는 50~60,000ms이며 실제 간격은 표본의 `elapsed_ms` 차이로 확인한다. 완료·취소 시나리오와 함께 사용할 수 있다.
+
+```powershell
+node --experimental-strip-types scripts/benchmark_analysis_job.mjs --root-template '.build/bench-site/{날짜}/PM1' --date 20261006 --scratch .build/bench-results --bundle .build/windows/backend --resource-sample-ms 250 --runs 3 > .build/bench-resources.json
+```
+
+설정·프로파일 승인 후 첫 표본을 읽고, 작업 접수부터 결과 조회까지 관측한 뒤 백엔드 종료 전에 마지막 표본을 읽는다. 샘플러는 별도 프로세스에서 백엔드와 작업자가 속한 Windows Job Object를 조회한다. 조회 핸들은 매 표본을 읽은 뒤 닫는다. Job Object의 사용자·커널 CPU 누적 시간에는 표본 사이에 종료된 작업자도 포함된다. [Microsoft Job Object 설명](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
+
+| 출력 | 의미 |
+| --- | --- |
+| `tree_cpu_seconds` | 첫 표본 이후 백엔드와 작업자가 사용한 사용자·커널 CPU 초의 합. |
+| `cpu_cores`, `mean_cpu_cores`, `peak_sample_cpu_cores` | 각 표본 간격과 전체 관측 시간의 CPU 초를 wall time으로 나눈 값. 2.0은 논리 코어 2개를 계속 사용한 것과 같은 양이다. |
+| `tree_working_set_bytes`, `peak_tree_working_set_bytes` | 같은 표본에서 읽은 프로세스별 작업 집합 크기의 합과 그 관측 최대치. 공유 페이지는 프로세스마다 포함될 수 있고 표본 사이의 메모리 최고치는 놓칠 수 있다. |
+| `backend_working_set_bytes`, `peak_backend_working_set_bytes` | 백엔드 본체의 표본과 관측 최대치. |
+| `active_processes`, `peak_active_processes`, `total_processes` | 표본에 열거된 프로세스 수, 그 최댓값, 종료된 프로세스를 포함한 Job Object의 누적 소속 수. 누적 소속 수에는 준비 단계도 포함된다. |
+| `unreadable_processes`, `incomplete_memory_samples` | 종료 경합 등으로 메모리를 읽지 못한 프로세스 수와 표본 수. 해당 표본의 트리 합계는 `null`이고 최대 합계 집계에서 제외한다. |
+
+이 옵션은 개발 PC에서도 반복 측정할 수 있다. 설치파일을 사용한 목표 PC 실측과 합격 판정은 -89에서 진행한다.
+
+2026-11-03 Windows 개발 PC에서 Python 3.14.10, 합성 로그 412개·94,346행과 100ms 설정 간격으로 동봉 백엔드 완료와 개발 백엔드 저장 중 취소를 각 1회 실행했다.
+
+| 시나리오 | 표본 | 트리 CPU 초 | 작업 집합 합계 최대 (MiB) | 동시 프로세스 최대 |
+| --- | ---: | ---: | ---: | ---: |
+| 동봉 백엔드 완료 | 278 | 22.77 | 161.1 | 3 |
+| 개발 백엔드 저장 취소 | 236 | 18.61 | 159.8 | 3 |
+
+두 회차 모두 작업자가 포함된 표본이 있었고 마지막 표본에는 백엔드만 남았다. 완료 회차는 실행 25,601개·사건 2개를 반환했고 취소 회차는 `USER_CANCELLED`와 커밋된 실행 5,000개를 반환했다. 같은 개발 PC에서 검증을 병행하며 얻은 관측값이다.
 
 ## 단계별 취소 측정
 

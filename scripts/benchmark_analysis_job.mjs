@@ -1,14 +1,17 @@
 // Measure the real local HTTP analysis path in a fresh results directory per run.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { arch, cpus, platform, release, tmpdir, totalmem } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { BackendController } from '../frontend/src/main/backend-controller.ts'
 
 const repository = fileURLToPath(new URL('../', import.meta.url))
+const windowsJobScript = join(repository, 'scripts', 'benchmark_windows_job.py')
 const databaseFiles = ['sherlog.db', 'sherlog.db-wal', 'sherlog.db-shm']
 const terminal = new Set(['completed', 'failed', 'cancelled'])
 const cancellationStages = ['parsing', 'analysis', 'saving']
@@ -168,13 +171,72 @@ async function resolveRuntime(options, scratch) {
   return { command, source, version }
 }
 
+async function samplerResponse(promise) {
+  const timer = new AbortController()
+  try {
+    return await Promise.race([promise, delay(10_000, null, { signal: timer.signal }).then(() => {
+      throw new Error('Windows resource sampler timed out')
+    })])
+  } finally {
+    timer.abort()
+  }
+}
+
+async function startSampler(command, cwd, jobName, pid, intervalMs) {
+  if (!pid) throw new Error('Backend process ID is unavailable')
+  const child = spawn(command, ['-B', '-X', 'utf8', windowsJobScript, 'sample', jobName, String(pid), String(intervalMs)], {
+    cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'],
+  })
+  child.on('error', () => {}) // A launch failure closes stdout and fails the ready check.
+  child.stdin.on('error', () => {})
+  const exit = new Promise(resolve => child.once('close', resolve))
+  const lines = createInterface({ input: child.stdout })
+  const output = lines[Symbol.asyncIterator]()
+  async function close() {
+    lines.close()
+    if (child.exitCode === null && child.signalCode === null) child.kill()
+    await samplerResponse(exit)
+  }
+  try {
+    const ready = await samplerResponse(output.next())
+    if (ready.value !== 'ready') throw new Error('Windows resource sampler did not start')
+  } catch (error) {
+    await close()
+    throw error
+  }
+  return async () => {
+    child.stdin.end()
+    try {
+      const result = await samplerResponse(output.next())
+      if (await samplerResponse(exit) !== 0 || result.done) throw new Error('Windows resource sampler did not finish')
+      return JSON.parse(result.value)
+    } finally {
+      await close()
+    }
+  }
+}
+
+async function stopBackend(controller, report, temporary, results, scratch) {
+  const stopped = await controller.stop()
+  if (stopped.state !== 'stopped') throw new Error('Backend did not release its temporary results: ' + temporary)
+  try {
+    if (report) report.storage.after_shutdown_bytes = await bytes(results)
+  } finally {
+    const cleanup = await realpath(temporary)
+    if (dirname(cleanup) !== scratch) throw new Error('Unexpected temporary results path')
+    await rm(cleanup, { recursive: true, force: true })
+  }
+}
+
 async function runOnce(options, runtime, profile, scratch, timeoutMs, pollMs) {
   const temporary = await mkdtemp(join(scratch, 'sherlog-benchmark-'))
   const results = join(temporary, 'results')
+  const cwd = options.bundle ? temporary : runtime.source
+  const jobName = options.resourceInterval ? 'Local\\sherlog-benchmark-' + randomUUID() : null
   const controller = new BackendController({
     command: runtime.command,
-    args: ['-B', '-X', 'utf8', '-m', 'api'],
-    cwd: options.bundle ? temporary : runtime.source,
+    args: ['-B', '-X', 'utf8', ...(jobName ? [windowsJobScript, 'serve', jobName] : ['-m', 'api'])],
+    cwd,
     resultDirectory: results,
   })
   const invoke = async (operation, input = {}) => {
@@ -182,21 +244,21 @@ async function runOnce(options, runtime, profile, scratch, timeoutMs, pollMs) {
     if (!response.ok) throw new Error(operation + ' failed (' + response.status + ' ' + response.error.code + ')')
     return response
   }
-  let report
+  let report, stopSampling
   try {
     const status = await controller.start()
     if (status.state !== 'ready') throw new Error('Backend startup failed (' + status.code + ')')
     const body = await prepare(invoke, options, profile)
+    if (jobName) stopSampling = await startSampler(runtime.command, cwd, jobName, controller.getProcessId(), options.resourceInterval)
     report = await measure(invoke, results, body, timeoutMs, pollMs, options['cancel-at'])
   } finally {
-    const stopped = await controller.stop()
-    if (stopped.state !== 'stopped') throw new Error('Backend did not release its temporary results: ' + temporary)
     try {
-      if (report) report.storage.after_shutdown_bytes = await bytes(results)
+      if (stopSampling) {
+        const resources = await stopSampling()
+        if (report) report.resources = resources
+      }
     } finally {
-      const cleanup = await realpath(temporary)
-      if (dirname(cleanup) !== scratch) throw new Error('Unexpected temporary results path')
-      await rm(cleanup, { recursive: true, force: true })
+      await stopBackend(controller, report, temporary, results, scratch)
     }
   }
   return report
@@ -224,10 +286,12 @@ async function main() {
     runs: { type: 'string', default: '3' }, 'timeout-s': { type: 'string', default: '900' },
     'poll-ms': { type: 'string', default: '250' },
     'cancel-at': { type: 'string' },
+    'resource-sample-ms': { type: 'string' },
   } })
   if (options.help) {
     console.log('node --experimental-strip-types scripts/benchmark_analysis_job.mjs --root-template <synthetic-path-with-{날짜}> --date YYYYMMDD')
     console.log('Optional: --alarm-template --pm --alias --profile --python | --bundle --scratch --runs --timeout-s --poll-ms --cancel-at parsing|analysis|saving')
+    console.log('Windows worker-tree sampling: --resource-sample-ms <50–60000>')
     return
   }
   if (!options['root-template']?.includes('{날짜}') || !/^\d{8}$/.test(options.date ?? '')) {
@@ -241,6 +305,13 @@ async function main() {
   const repeats = positiveInteger(options.runs, 'runs')
   const timeoutMs = positiveInteger(options['timeout-s'], 'timeout-s') * 1000
   const pollMs = positiveInteger(options['poll-ms'], 'poll-ms')
+  if (options['resource-sample-ms'] !== undefined) {
+    if (platform() !== 'win32') throw new Error('--resource-sample-ms requires Windows')
+    options.resourceInterval = positiveInteger(options['resource-sample-ms'], 'resource-sample-ms')
+    if (options.resourceInterval < 50 || options.resourceInterval > 60_000) {
+      throw new Error('--resource-sample-ms must be between 50 and 60000')
+    }
+  }
   const profile = JSON.parse(await readFile(options.profile, 'utf8'))
   const scratch = await realpath(options.scratch)
   const runtime = await resolveRuntime(options, scratch)
