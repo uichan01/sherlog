@@ -5,6 +5,7 @@
 .settings-tabs { overflow-x: auto; overflow-y: hidden; flex-shrink: 0; scrollbar-width: none; -ms-overflow-style: none; }
 .settings-tabs::-webkit-scrollbar { display: none; }
 .settings-tabs .sl-tab { white-space: nowrap; }.settings-tabs .sl-tab[aria-selected='true'] { color: var(--fg); border-bottom-color: var(--accent); }
+.settings-tabs .sl-tab:focus-visible { outline-offset: -2px; border-radius: var(--radius-s); }
 .settings-panel { border: 1px solid var(--line); background: var(--surface); padding: var(--space-4); gap: var(--space-3); box-shadow: none; }
 .settings-table-wrap { overflow-x: auto; }.settings-table { min-width: 800px; width: 100%; table-layout: fixed; }
 .settings-main .settings-table th, .settings-main .settings-table td { padding: var(--space-3); white-space: normal; vertical-align: top; overflow-wrap: anywhere; }

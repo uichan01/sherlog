@@ -21,6 +21,7 @@
     "test:smoke": "node tests/smoke.cjs",
     "test:results": "node tests/results-smoke.cjs",
     "test:wizard": "node tests/wizard-modal-smoke.cjs",
+    "test:accessibility": "node tests/accessibility-smoke.cjs",
     "test:modules:discovery:api": "node tests/module-discovery-api-smoke.cjs",
     "test:modules:discovery": "node tests/module-discovery-smoke.cjs",
     "dev:modules:discovery": "vite --config vite.test.config.ts --port 5198 --strictPort",

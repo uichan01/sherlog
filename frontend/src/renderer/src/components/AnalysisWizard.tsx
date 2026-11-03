@@ -28,10 +28,11 @@ export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDi
   closeRequest: number; pageKey: string
 }) {
   const panel = useRef<HTMLElement>(null), title = useRef<HTMLHeadingElement>(null)
+  const closeFocus = useRef<HTMLElement | null>(null)
   const wasOpen = useRef(false)
   const [footer, setFooter] = useState<HTMLDivElement | null>(null), [closing, setClosing] = useState(false)
   const close = useRef(() => {})
-  close.current = () => { if (!blocked) setClosing(true) }
+  close.current = () => { if (!blocked) { closeFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setClosing(true) } }
   useEffect(() => { if (closeRequest > 0 && open) close.current() }, [closeRequest])
   useEffect(() => {
     if (!open) return
@@ -42,7 +43,7 @@ export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDi
       if (event.defaultPrevented || nestedLayer()) return
       if (event.key === 'Escape') { event.preventDefault(); close.current(); return }
       if (event.key !== 'Tab') return
-      const items = [...(panel.current?.querySelectorAll<HTMLElement>(focusable) || [])].filter(node => node.getClientRects().length > 0)
+      const items = [...(panel.current?.querySelectorAll<HTMLElement>(focusable) || [])].filter(node => node.tabIndex >= 0 && node.getClientRects().length > 0)
       const first = items[0], last = items.at(-1)
       if (!items.includes(document.activeElement as HTMLElement) || (event.shiftKey && document.activeElement === first)) { event.preventDefault(); (event.shiftKey ? last : first)?.focus() }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
@@ -72,6 +73,14 @@ export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDi
         <div className="wizard-body">{children}</div><div className="wizard-actions" ref={setFooter} />
       </section>
     </div>
-    <Dialog open={open && closing} onOpenChange={setClosing}><DialogContent className="wizard-close-confirmation"><DialogHeader><DialogTitle>분석 작성을 닫을까요?</DialogTitle><DialogDescription>임시 저장은 앱 종료 전까지만 유지돼요. 저장하지 않으면 작성 내용만 삭제되며, 서버의 프로파일·설정은 유지돼요.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => { setClosing(false); onDiscard() }}>저장 안 함</Button><Button onClick={() => { setClosing(false); onStore() }}>임시 저장</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={open && closing} onOpenChange={setClosing}><DialogContent className="wizard-close-confirmation" onCloseAutoFocus={event => {
+      event.preventDefault()
+      if (panel.current?.getClientRects().length) {
+        const previous = closeFocus.current
+        if (previous?.isConnected && panel.current.contains(previous) && !previous.matches(':disabled')) previous.focus()
+        else (panel.current.querySelector<HTMLElement>('.wizard-steps [aria-current="step"]') || title.current)?.focus()
+      }
+      closeFocus.current = null
+    }}><DialogHeader><DialogTitle>분석 작성을 닫을까요?</DialogTitle><DialogDescription>임시 저장은 앱 종료 전까지만 유지돼요. 저장하지 않으면 작성 내용만 삭제되며, 서버의 프로파일·설정은 유지돼요.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => { setClosing(false); onDiscard() }}>저장 안 함</Button><Button onClick={() => { setClosing(false); onStore() }}>임시 저장</Button></DialogFooter></DialogContent></Dialog>
   </FooterTarget.Provider>
 }
