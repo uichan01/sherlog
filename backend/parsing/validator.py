@@ -71,7 +71,7 @@ class RuleReport(BaseModel):
     passed: int  # 그중 필수 값·형식·템플릿까지 맞은 줄
     problems: Dict[str, int] = {}  # 통과 못 한 사유 → 줄 수
     near_miss: int = 0  # 어느 규칙에도 안 걸렸지만 이 규칙의 템플릿 모양인 줄
-    # 걸린 줄이 0인데, 앞 규칙이 먼저 가져간 줄 중 이 규칙도 읽을 수 있었던 줄 수(앞 규칙 → 줄 수). 순서를 바꿔야 한다
+    # 걸린 줄이 0인데, 이 규칙보다 넓은 앞 규칙이 먼저 가져간 줄 중 이 규칙도 읽을 수 있었던 줄 수(앞 규칙 → 줄 수). 순서를 바꿔야 한다
     shadowed_by: Dict[str, int] = {}
     total_ms: float
     slowest_ms: float  # 가장 오래 걸린 한 줄
