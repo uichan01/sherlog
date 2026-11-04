@@ -28,6 +28,45 @@ SOURCE_HEADER=(r'\(\s*(?P<code_line>\d+)\s*-\s*(?P<code_level>[A-Za-z])\s*-'
                r'\s*(?P<code_file>[^()\r\n]*?\S)\s*\)[ \t]*')
 
 
+def preserve_alarm_payload(settings,sample,context):
+    """Keep intermediate Alarm tags in the body instead of swallowing them.
+
+    Only shorten a proven bracket-timestamp prefix when a registered PM occurs
+    after intervening tags. Values/roles of those tags remain for message rules.
+    No action names, alarm IDs, equipment names, or timestamp format are fixed.
+    """
+    if context.get('log_type')!='alarm':return settings
+    header=re.compile(settings.header.regex)
+    rows={(row.source_file,row.line_no):row for row in sample.block+sample.lines}
+    if not rows:return settings
+    prefixes=set()
+    consumes_payload=False
+    for row in rows.values():
+        found=header.match(row.text)
+        if not found or 'ts' not in header.groupindex:return settings
+        module=source_observations(row.text,context).get('module')
+        if not module:return settings
+        start,end=found.span('ts')
+        if start<1 or row.text[start-1]!='[' or row.text[end:end+1]!=']':return settings
+        try:datetime.strptime(found['ts'],settings.header.ts_format)
+        except (ValueError,TypeError):return settings
+        prefixes.add(row.text[:start])
+        between=row.text[end+1:module['span'][0]-1]
+        if '[' not in between:return settings
+        consumes_payload|=bool(row.text[end+1:found.end()].strip())
+    if len(prefixes)!=1 or not consumes_payload:return settings
+    from parsing.proposal_rule_repairs import capture_ranges
+    spans=[(start,end) for start,end in capture_ranges(settings.header.regex)
+           if settings.header.regex.startswith('(?P<ts>',start)]
+    if len(spans)!=1:return settings
+    start,end=spans[0]
+    timestamp_group=settings.header.regex[start:end]
+    if '(?' in timestamp_group[len('(?P<ts>'):]:return settings
+    replacement=HeaderRule(regex='^'+re.escape(next(iter(prefixes)))+timestamp_group+r'\][ \t]*',
+                           ts_format=settings.header.ts_format)
+    return settings.model_copy(update={'header':replacement,'level_group':None,'level_map':{}})
+
+
 def complete_observed_header(settings,sample,context):
     """Repair known timestamp/registered-PM spans without literal equipment IDs.
 

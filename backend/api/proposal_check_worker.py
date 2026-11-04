@@ -9,6 +9,7 @@ from parsing.proposal_validation import check_sample
 from parsing.sampling import LogSample
 from parsing.proposal_templates import compile_templates
 from parsing.proposal_stages import ProfileSettings, inspect_settings, complete_source_header,complete_observed_header
+from parsing.proposal_stages import preserve_alarm_payload
 from parsing.proposal_order import resolve_order
 from parsing.proposal_rule_repairs import repair_supported_rules,prepare_source_rules
 from parsing.proposal_fields import source_observations
@@ -24,6 +25,7 @@ def main():
         sample = LogSample.model_validate(data['sample'])
         if data.get('operation') == 'settings':
             settings=ProfileSettings.model_validate_json(json.dumps(data['settings']),strict=True)
+            settings=preserve_alarm_payload(settings,sample,data.get('context') or {})
             settings=complete_observed_header(settings,sample,data.get('context') or {})
             settings=complete_source_header(settings,sample)
             result=inspect_settings(settings,sample,data.get('context') or {})

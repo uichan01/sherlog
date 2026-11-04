@@ -9,7 +9,7 @@ import re
 
 from parsing.engine import match_file, parse_sample_lines
 from parsing.models import PROCESS_EVENTS
-from parsing.proposal_fields import inspect_fields, run_probe, assignment_capture_mismatches
+from parsing.proposal_fields import inspect_fields, run_probe, assignment_capture_mismatches, NUMBER
 from parsing.validator import _judge, _parts, _summarize
 
 
@@ -76,6 +76,8 @@ def check_sample(sample, profile, protected=None, *, context=None):
             review['unverified_parameter_binding'] += 1
         if event.attrs.get('recipe'):
             review['unverified_recipe_semantics'] += 1
+        if len(re.findall(r'(?<![\w])\w+[ \t]*[:=][ \t]*'+NUMBER.pattern+r'(?![\w.])',event.message))>1:
+            review['multiple_numeric_assignments'] += 1
         old = protected.get(key)
         if old:
             # Only source-backed anchors are protected. Arbitrary old model attrs

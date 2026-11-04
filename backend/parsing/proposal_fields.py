@@ -215,6 +215,10 @@ def inspect_fields(raw, event, kind, context):
         anchors['event_type'] = 'error'
         if event.event_type is None or event.event_type.value != 'error':
             problems.append('wrong_role:explicit_error')
+    warning=re.match(r'^(?:\[[^\]\r\n]+\]\s*)?(?:WARNING|WARN)\s*:',
+                     without_source_location(event.message))
+    if warning and event.event_type is not None and event.event_type.value=='error':
+        problems.append('wrong_role:explicit_warning')
     # A standalone key=numeric-value record is observable independently of the
     # proposed event type, so relabelling it INFO cannot hide lost measurements.
     body_start = expected.get('submodule', {}).get('span', [0, -1])[1]+1 if 'submodule' in expected else (header.end() if header else 0)

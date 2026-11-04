@@ -12,6 +12,7 @@ from ai.toby.profile_staged import StagedProfileProposalProvider
 from ai.toby.profile_staged_prompt import PROMPT_VERSION
 from parsing.profile import ParsingProfile
 from parsing.proposal_stages import ProfileSettings,inspect_settings,complete_source_header,complete_observed_header
+from parsing.proposal_stages import preserve_alarm_payload
 from test_profile_model_provider import KEY,completion,request,prepare
 from test_profile_repairs import ERROR_RULE,PARAM_RULE,sample
 from test_profile_proposals import post,count,StubProvider
@@ -197,6 +198,24 @@ def test_alarm_observed_header_generalizes_pm_and_keeps_actions_in_message():
         assert found.group('module')=='CHAMBER_B'
         assert changed[found.end():].startswith(('ACT ','CLR '))
     assert complete_observed_header(fixed,rows,context)==fixed
+
+
+def test_overlong_alarm_header_cannot_swallow_action_id_or_pm_as_constants():
+    import re
+    value=sample(['[ACTIVE][708][CELL_7][New message]',
+                  '[CLEARED][709][CELL_7][Other message]'],kind='alarm')
+    config=ProfileSettings.model_validate(settings('alarm'))
+    config.header.regex=r'^\[(?P<ts>[^\]]+)\] \[(?P<level>ACTIVE|CLEARED)\]\[\d+\]\[(?P<module>CELL_\d+)\]'
+    config.level_group='level'
+    config.level_map={'ACTIVE':'INFO','CLEARED':'INFO'}
+    fixed=preserve_alarm_payload(config,value,dict(log_type='alarm',selected_pm='CELL_7'))
+    assert fixed!=config and fixed.level_group is None and not fixed.level_map
+    assert re.match(fixed.header.regex,value.block[0].text).groupdict()=={'ts':'2026-10-06 18:00:00'}
+    checked=inspect_settings(fixed,value,dict(log_type='alarm',selected_pm='CELL_7'))
+    assert checked['complete'],checked['issues']
+    assert checked['groups'][0]['lines'][0]['message'].startswith('[ACTIVE]')
+    assert preserve_alarm_payload(fixed,value,dict(log_type='alarm',selected_pm='CELL_7'))==fixed
+    assert preserve_alarm_payload(config,value,dict(log_type='sequence',selected_pm='CELL_7'))==config
 
 
 def test_alarm_observed_header_accepts_registered_aliases_without_collapsing_ids():

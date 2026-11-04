@@ -4,6 +4,10 @@
 
 ## 현재 구현 범위
 
+현재 버전은 `profile-proposal-v14-source-argument-preservation`이다. 기존 Process 정규식이 읽고도 버리던 비공백 인자를 메타데이터로 보존하고, 명시적 WARNING의 error 오분류와 알람 헤더의 본문 태그 소비를 보완했다. 생성된 규칙으로 선택한493줄 전체·기존219줄 전체를 DATA에서 검사했다. 미등록 본문은 `unparsed`로 원문/관측 헤더를 보존하며, 오류 표현 또는 매핑된 ERROR 헤더 레벨은 오류 사전의 후보로 남긴다. 모든 미등록 문장을 정상으로 분류하거나 자동 승인하지 않는다. [구현·실호출·범위](PROFILE_STAGED_RESULTS.md#공정-인자와-미등록-메시지-보완)를 따른다. 아래 버전은 이력이다.
+
+`generation.policy.sample_validation_scope`는 `full_selected_sample`, `original_validation_scope`는 `first_200_physical_lines_per_selected_file`이며 제안 단계의 검사 범위다. 별도 검증 API는 대표 파일을 선택해 파일당200줄까지 검사한다. 일부만 파싱되면 `warnings`에 `PARTIAL_PARSE_COVERAGE`를 추가한다. `validated`/`approved`가 원본 전체 파싱이나 의미 정확도를 보장하지 않으며, 기존 수동 승인 적격 정책은 유지한다. `review_required.multiple_numeric_assignments`는 한 줄에 여러 수치 대입이 있다는 검토 표시로, 복수 파라미터 자동 추출 완료가 아니다.
+
 현재 버전은 `profile-proposal-v13-representative-examples`다. 모델에는 그룹별 대표/실패 원문을 최대4줄로 제공하고 실제 요청 크기에 따라 상한을 줄이지만, worker의 전체 선택 표본 검사는 유지한다. 미포함 변형이 실패하면 다음 요청에 넣으며 그룹·스키마·원문 일부를 임의 삭제해 통과시키지 않는다. 내부 `model_selection`은 검증 완료 판정이 아닌 포함 수와 검사 정책이다. 공개 API 계약과 수동 승인·호출 제한은 유지한다.493줄의 토큰 초과는 해소됐지만 공정 인자 누락으로 전체 생성은 실패했고, 기존219줄의 생성/저장/원본 검증은 통과했다. [범위·실제 결과](PROFILE_STAGED_RESULTS.md#대표-원문과-전체-선택-표본-검증)를 먼저 따른다. 아래 버전별 설명은 이력이다.
 
 현재 버전은 `profile-proposal-v12-source-error-frame`이다. 미관측 규칙의 실제 원문 그룹 전체가 동일한 명시적 ERROR 구조이면 고정 문구를 원문에서 보존하고, 확인된 소속·단순 key=value·숫자 위치만 변수로 구성한다. 미확인/복합 문법은 추측하지 않으며 보완된 규칙도 전체 검증과 수동 승인을 거친다. 공개 API/DB 계약은 유지한다. 다른98줄·기존219줄의 실제 새 생성/저장/원본 검사와 이전 오타 응답의 추가 LLM 없는 고정 재현을 [최신 검증](PROFILE_STAGED_RESULTS.md#원문으로-error-고정-문구-보존)에 기록했다. 아래 버전별 실패는 이력이다.

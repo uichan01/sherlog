@@ -199,3 +199,13 @@ def test_alarm_metadata_tag_after_pm_is_not_assumed_to_be_a_submodule():
     assert checked['complete'],checked['issues']
     fields=source_observations(value.block[0].text,{**CONTEXT,'log_type':'alarm'})
     assert 'submodule' not in fields
+
+
+def test_multiple_numeric_assignments_require_review_without_inventing_parameter_meaning():
+    rule=dict(id='values',regex=r'^\[(?P<submodule>\w+)\] First=(?P<param_value>[\d.]+) '
+              r'Second=(?P<second_value>[\d.]+)$',param_name='First',
+              template='[<*>] First=<*> Second=<*>',event_type='param')
+    checked=check_sample(rows('[DEVICE_A] First=10 Second=0.2'),candidate([rule]),context=CONTEXT)
+    assert checked['review_required']['multiple_numeric_assignments']==1
+    assert len(checked['examples'][0]['captured']['params'])==1
+    assert checked['examples'][0]['captured']['attrs']['second_value']=='0.2'

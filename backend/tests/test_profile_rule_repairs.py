@@ -188,3 +188,43 @@ def test_uncaptured_private_token_does_not_leak_into_saved_template():
     events=parse_sample_lines([(r.line_no,r.text) for r in original.block],source_file=original.block[0].source_file,
                               log_profile=profile.log_types[0],profile_version=profile.version_id)
     assert events[0].attrs['metadata_param_name']=='ACTUAL789.A03'
+
+
+def test_process_anonymous_tokens_preserve_entire_variable_arguments_and_suffixes():
+    import re
+    from parsing.models import ProcessType
+    messages=['[PROC_A] Run PROCESS recipe.rcp LOT77.A03 LOT77 18 mode.',
+              '[PROC_A] Run PROCESS recipe.rcp LOT88.B02 LOT88 1 mode.']
+    value=sample(messages)
+    rule=dict(id='proc',regex=r'^\[(?P<submodule>\w+)\] Run PROCESS (?P<recipe>\S+) '
+              r'[^\s]+ \S+ (?P<slot>\d+) mode\.$',template='',event_type='process_run')
+    original=candidate([rule],header=HEADER)
+    original.log_types[0].process_type_map={'PROC_A':ProcessType.PROC}
+    original.log_types[0].process_file_patterns=[r'^sequence\.log$']
+    assert compile_templates(original,value)[1]  # Variable suffixes formerly stayed literal.
+    prepared,repairs=prepare_source_rules(original,value)
+    compiled,issues=compile_templates(prepared,value)
+    assert repairs and not issues and check_sample(value,compiled)['complete']
+    changed='[PROC_A] Run PROCESS different.rcp OTHER.C99 OTHER -5 mode.'
+    # Adding captures never broadens the generated grammar (slot stays unsigned).
+    assert re.match(original.log_types[0].rules[0].regex,changed) is None
+    assert re.match(compiled.log_types[0].rules[0].regex,changed) is None
+    changed=changed.replace('-5','25')
+    found=re.fullmatch(compiled.log_types[0].rules[0].regex,changed)
+    assert found['recipe']=='different.rcp' and found['slot']=='25'
+    assert {value for key,value in found.groupdict().items() if key.startswith('opaque_arg_')}=={'OTHER.C99','OTHER'}
+    assert prepare_source_rules(compiled,value)[1]==[]
+
+
+def test_opaque_argument_preparation_leaves_assertions_and_backreferences_unchanged():
+    from parsing.proposal_rule_repairs import preserve_opaque_arguments
+    for pattern in (r'^(?P<ref>\S+) \1$',r'^(?!STOP)\S+$',r'^(?P<ref>\S+)(?P=ref)$'):
+        assert preserve_opaque_arguments(pattern)==pattern
+
+
+def test_source_warning_cannot_become_an_error_even_when_regex_matches():
+    rule=dict(id='warning',regex=r'^WARNING : (?P<warning>.+)$',template='',event_type='error',level='WARN')
+    profile,checked,issues,repairs=run(sample(['WARNING : Response delayed']),rule)
+    assert repairs and checked['complete'] and not issues
+    assert profile.log_types[0].rules[0].event_type.value=='info'
+    assert profile.log_types[0].rules[0].level.value=='WARN'

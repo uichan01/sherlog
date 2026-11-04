@@ -237,15 +237,25 @@ class _LineParser:
             reasons.append("ts_truncated")  # 밀리초를 다른 그룹에 뺐거나 초를 버렸다. 같은 초 안의 순서가 경고 없이 사라진다
         ts_raw = {"ts_raw": groups["ts"]} if "ts_format_mismatch" in reasons else {}  # 어떤 값이 형식과 안 맞았는지 남긴다
 
+        line_pm = groups.get("module")
+        line_pm = self.aliases.get(line_pm, line_pm) if line_pm is not None else None
         matched = _first_match(self.rules, message)
         if matched is None:
+            if pm is not None and line_pm is not None and line_pm != pm:
+                reasons.append("pm_mismatch")
+            header_fields = _named(head)
+            observed_level = log_profile.level_map.get(header_fields.get(log_profile.level_group))
             return ParsedEvent(
                 **base,
-                pm=pm,
+                pm=pm if pm is not None else line_pm,
                 ts=ts,
                 submodule=groups.get("submodule"),
                 message=message,
-                attrs=ts_raw,
+                # Unknown bodies must not lose verified header metadata. These
+                # fields are observations, not a guessed event type or level.
+                attrs={**{k:v for k,v in groups.items() if k not in NOT_ATTRS},
+                       **({"header_fields": header_fields} if header_fields else {}),
+                       **({"observed_header_level": observed_level.value} if observed_level else {}), **ts_raw},
                 parse_status=ParseStatus.UNPARSED,
                 unparsed_reason=",".join(reasons + ["no_rule_matched"] + extra),
             )

@@ -226,6 +226,9 @@ class ProposalService:
                 'policy':{'context_tokens':CONTEXT_TOKENS,'reserved_output_tokens':OUTPUT_TOKENS,
                     'sample_tokens':SAMPLE_TOKENS,'sample_counter':'DATA utf8-bytes/3 estimate',
                     'counted_input_tokens':dict(zip(KINDS,counts)), 'seed':0,'validation_max_lines':200,
+                    'sample_validation_scope':'full_selected_sample',
+                    'original_validation_scope':'first_200_physical_lines_per_selected_file',
+                    'unseen_message_policy':'retain_unparsed_without_automatic_approval',
                     **getattr(self.provider,'generation_policy',{'max_repairs_per_kind':MAX_REPAIRS}),
                     'usage_semantics':'usage=final call; aggregate_usage=all attempts'}}
             for sample in samples:

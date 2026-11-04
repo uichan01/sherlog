@@ -87,7 +87,8 @@ def quality(report):
              for item in report['log_types']]
     return dict(max_lines_per_file=report['max_lines'], kinds=kinds,
                 passed=sum(item['passed'] for item in kinds), total=sum(item['total'] for item in kinds),
-                full_sample_coverage=all(item['verdict'] == 'all' and not item['failed_files'] for item in kinds)
+                coverage_scope='representative_files_up_to_max_lines_per_file',
+                all_checked_lines_passed=all(item['verdict'] == 'all' and not item['failed_files'] for item in kinds)
                     and not report['unknown_files'] and not report['ambiguous_files'],
                 unknown_files=report['unknown_files'], ambiguous_files=report['ambiguous_files'])
 
@@ -173,7 +174,7 @@ def main():
         print(json.dumps({k: summary.get(k) for k in ('status', 'http_status', 'proposal_seconds', 'stored_rows', 'quality')}, ensure_ascii=False))
         if summary['status'] != 'completed':
             return 1
-        return 0 if summary['quality']['full_sample_coverage'] else 2
+        return 0 if summary['quality']['all_checked_lines_passed'] else 2
     except Exception as exc:
         print((type(exc).__name__ + ': ' + str(exc)).replace(key, '[REDACTED]'), file=sys.stderr)
         return 1

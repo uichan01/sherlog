@@ -66,6 +66,31 @@ def capture_ranges(pattern):
     return ranges
 
 
+def preserve_opaque_arguments(pattern):
+    """Name existing anonymous token atoms without changing their language.
+
+    Process metadata has no universal LOT/wafer/slot grammar. Keep opaque
+    tokens instead of guessing their meaning or leaving variable suffixes in
+    the generated template. Backreferences/assertions need manual/model repair.
+    """
+    if re.search(r'\\[1-9]|\(\?\(|\(\?[=!]|\(\?<[=!]|\(\?P=',pattern):
+        return pattern
+    captures=capture_ranges(pattern)
+    syntax=syntax_ranges(pattern)
+    names=set(re.compile(pattern).groupindex)
+    atom=r'(?:\\S|\[\^\\s\])(?:[+*?]|\{\d+(?:,\d*)?\})(?:\?)?'
+    for index,found in enumerate(reversed(list(re.finditer(atom,pattern))),1):
+        if any(start<=found.start()<end for start,end in captures):continue
+        if any(start<=found.start()<end and not (start==found.start() and found[0].startswith('['))
+               for start,end in syntax):continue
+        if found.start() and pattern[found.start()-1]=='\\':continue
+        name='opaque_arg_'+str(index)
+        while name in names:name+='_extra'
+        names.add(name)
+        pattern=pattern[:found.start()]+'(?P<'+name+'>'+found[0]+')'+pattern[found.end():]
+    return pattern
+
+
 def preserve_unbound_parameters(raw):
     """An unnamed Process argument is metadata, never an invented parameter.
 
@@ -130,6 +155,7 @@ def prepare_source_rules(profile,sample):
                 while name in names:name+='_extra'
                 names.add(name)
                 pattern=pattern[:atom.start()]+'(?P<'+name+'>'+atom[0]+')'+pattern[atom.end():]
+            pattern=preserve_opaque_arguments(pattern)
         names=set(re.compile(pattern).groupindex)
         number=0
         for value in sorted(values,key=lambda item:(-len(item),item)):
@@ -243,6 +269,8 @@ def repair_supported_rules(profile,checked,rule_messages=None,rule_observations=
                     changes.update(regex=SCALAR_RULE,event_type='param',param_name=None)
             elif problem=='wrong_role:explicit_error' and re.match(r'ERROR\s*:',issue.get('message','')):
                 changes.update(regex=r'^ERROR\s*:\s*(?P<error>.+)$',event_type='error',level='ERROR',param_name=None)
+            elif problem=='wrong_role:explicit_warning':
+                changes.update(event_type='info',level='WARN')
         if changes:
             # Validate through the same DATA model; no bypass around generated
             # regex/schema checks or the subsequent full-sample validation.
