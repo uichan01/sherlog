@@ -37,17 +37,20 @@
 - `top_items`: 항목별 최대 |delta_percent|가 큰 순 4개, 동률은 key·occurrence 순.
 - 조회는 고른 공정이 속한 작업마다 실행 1번 + 이벤트 1번(배치)이며 고른 공정과 그 Step만 읽는다. 원문 이벤트는 모든 작업 합계 10,000개 예산이고 넘으면 503 `QUERY_BUDGET_EXCEEDED`다. 결과는 저장하지 않는다.
 
-## 패치 전후 비교(-187)
+## 패치 전후 비교(-187, 공정 선택 -280)
 
-`POST /api/comparisons/patches`(`comparePatches`, FR-18)는 SW 패치나 정기 점검 전후의 두 분석을 비교한다. 요청은 `{before_job_id, after_job_id}`이고 응답은 `PatchComparison{before_job_id, after_job_id, incidents, alarms, events, steps, warnings}`다. 결과는 저장하지 않는다.
+`POST /api/comparisons/patches`(`comparePatches`, FR-18)는 SW 패치나 정기 점검 전후를 비교한다. 2026-11-04(-280)부터 모듈 비교(-279)처럼 전·후로 고른 공정을 받는다. 요청은 `{before: {executions}, after: {executions}}`(각 1~500개, 같은 모듈의 여러 완료 full 작업·날짜 가능)이고 응답은 `PatchComparison{before_processes, after_processes, before_jobs, after_jobs, before_day_processes, after_day_processes, incidents, alarms, events, steps, warnings}`다. 하루 단위 요청 형태는 없앴고 "그날 전체"는 FE 기본 선택값이다. 결과는 저장하지 않는다.
 
-- 두 작업은 같은 모듈의 completed·full이어야 한다(다른 모듈 409 `BASELINE_SCOPE_MISMATCH`, 미완료 409 `BASELINE_SAMPLE_INVALID`, 같은 작업 422). 프로파일이 다르면(로그 형식 변경 등) 거부하지 않고 warnings에 `profile_changed`를 둔다.
+**무엇을 어디서 세나(-280 A안, 2026-11-04 팀 결정).** Step 시간은 **고른 공정**으로 비교한다. 사건·알람·WARN/ERROR 줄은 **고른 공정이 속한 날(작업) 전체**에서 세고, 그 날들의 전체 공정 수로 나눈 **공정 1회당 값**으로 변화를 판정한다. 고른 공정의 Run~End 안만 세는 방식(C안)은 구현해 시험했으나 버렸다. Function은 공정의 자식이 아니라 따로 돌아(D01) Function 오류·알람 대부분이 공정과 공정 사이에 나기 때문이다. 생성기 S5 하루에서 공정 24개의 Run~End 합은 약 3분이었고 ERROR·알람 사건 9건 중 8건이 그 밖이었다. 그 결과 S3→S5의 ERROR 0→2가 0→0이 되고 -211 알람 +3이 +2로 줄었다. 실제 장비에서 공정 밖 알람 빈도와 현실적인 비교 범위는 멘토 확인 대기다.
+
+- 고른 공정의 작업은 모두 같은 모듈의 completed·full이어야 한다(다른 모듈 409 `BASELINE_SCOPE_MISMATCH`, 미완료 409 `BASELINE_SAMPLE_INVALID`, 그 작업의 process가 아니면 409 `process_required`, 없는 작업 404). 같은 날(작업)이 전·후 양쪽에 있으면 하루 단위 횟수가 같아져 비교가 무의미하므로 422(`same_job_on_both_sides`)다. 같은 공정 중복도 422다. 프로파일이 다르면(로그 형식 변경 등) 거부하지 않고 warnings에 `profile_changed`를 둔다.
+- 크기: `before_processes`/`after_processes` 고른 공정 수(Step 비교 대상), `before_jobs`/`after_jobs` 그 공정이 속한 날 수, `before_day_processes`/`after_day_processes` 그 날들의 전체 process 수(공정 1회당 값의 분모).
 - `incidents`: 저장된 사건 후보를 -181 묶음 키(규칙·candidate_type·PM·Submodule·Function, error는 문장 템플릿)로 모아 작업마다 `selection.repeat_count` 합을 센다(-181 이전 작업은 행마다 1). 알람은 빼고 `alarms`에 둔다.
 - `alarms`: 알람 사건(ACT~CLR 구간)을 (PM, 알람 ID — 앞자리 0 제외)별로 센다.
 - `events`: WARN·ERROR 줄(알람 줄 제외)을 (PM, Submodule, 수준, 문장 템플릿)별로 센다. 혼자 있는 WARN은 사건 후보가 아니지만 패치로 생기거나 사라질 수 있다(-211 `event_count`). INFO 줄은 세지 않는다. 멘토 더미 방식 하루치(206만 줄)에서 WARN·ERROR 12.8만 줄·키 1,182개를 작업당 약 0.9초에 센다(로컬 Windows, SQL에서 원문 문장별로 먼저 묶고 템플릿은 Python). 키가 500개를 넘으면 큰 변화 순 500개만 주고 `events_truncated:N` 경고를 단다.
-- `change`: 0 → n `added`, n → 0 `removed`, `increased`·`decreased`·`same`. 세 목록은 |after − before|가 큰 순(같으면 키 순)이고 500행까지다. 넘으면 warnings에 `incidents_truncated:N`·`alarms_truncated:N`·`events_truncated:N`.
-- `steps`: 두 작업의 (recipe, process_type)마다 -83과 같은 계산(paired·SUCCESS 공정의 Step 평균)을 before 기준으로 한다. 하루치 전체를 읽으므로 원문 이벤트 예산은 작업마다 10,000개다(넘으면 503). 한쪽에만 있는 레시피·Step은 `not_in_before`/`not_in_after`이고 차이는 null이다. band는 -83과 같은 5/10% 경계다.
-- 검증: (1) DATA의 A/B 사이트(-211, `generate_ab` PM 1·1일) — `B/truth/patch_diff.json`의 네 차이(TEST_RCP_02 Step 2·공정 시간 +60초, Submodule12 WARN 줄 0→31, 알람 0164034 +3)가 그대로 나오고, 목록에 없는 사건·알람·줄·Step은 모두 `same`·차이 0이다. (2) 생성기 S3 → S5(같은 레시피): process_aborted 0→1 `added`, ERROR 0→2, 알람 4101·4102 `added`.
+- 행마다 `before`/`after`(원래 수)와 `before_per_process`/`after_per_process`(= 수 / 그 쪽 날들의 전체 공정 수)를 준다. `change`: 0 → n `added`, n → 0 `removed`, 둘 다 있으면 공정 1회당 값으로 `increased`·`decreased`·`same`(정수 곱으로 정확히 비교). 세 목록은 |공정 1회당 차이|가 큰 순(같으면 키 순)이고 500행까지다. 넘으면 warnings에 `incidents_truncated:N`·`alarms_truncated:N`·`events_truncated:N`.
+- `steps`: 고른 공정의 (recipe, process_type)마다 -83과 같은 계산(paired·SUCCESS 공정의 Step 평균)을 before 기준으로 한다. 고른 공정과 그 Step만 읽고 원문 이벤트 예산은 작업마다 10,000개다(넘으면 503). 한쪽에만 있는 레시피·Step은 `not_in_before`/`not_in_after`이고 차이는 null이다. band는 -83과 같은 5/10% 경계다.
+- 검증: (1) DATA의 A/B 사이트(-211, `generate_ab` PM 1·1일) — `B/truth/patch_diff.json`의 네 차이(TEST_RCP_02 Step 2·공정 시간 +60초, Submodule12 WARN 줄 0→31, 알람 0164034 +3)가 그대로 나오고, 목록에 없는 사건·알람·줄·Step은 모두 `same`·차이 0이다. (2) 생성기 S3 → S5(같은 레시피): process_aborted 0→1 `added`, ERROR 0→2, 알람 4101·4102 `added`. 두 검증 모두 -280부터 FE 기본값처럼 각 날의 공정 전체를 골라 같은 결과다.
 
 ## 불변 저장과 참조
 

@@ -1697,6 +1697,33 @@
       }
     },
     {
+      "name": "패치 비교는 전·후로 고른 공정",
+      "operation_id": "comparePatches",
+      "part": "request",
+      "body": {
+        "before": {
+          "executions": [
+            {
+              "job_id": "job-demo-1",
+              "execution_id": "exec-demo-1"
+            }
+          ]
+        },
+        "after": {
+          "executions": [
+            {
+              "job_id": "job-demo-2",
+              "execution_id": "exec-demo-7"
+            },
+            {
+              "job_id": "job-demo-3",
+              "execution_id": "exec-demo-2"
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "정상 기준 히트맵의 실행 참조",
       "operation_id": "compareBaseline",
       "part": "request",

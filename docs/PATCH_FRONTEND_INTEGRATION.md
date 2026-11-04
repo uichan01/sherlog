@@ -6,7 +6,7 @@
 
 Electron에서 실제 저장 결과를 열고 좌측 **패치 비교**를 선택한다. 완료한 전체 분석(completed/full) 목록에서 A와 B를 고른 뒤 **패치 비교 실행**을 누른다. 같은 module_id의 서로 다른 분석만 허용하며 설비 식별번호·PM·날짜·작업 ID를 함께 표시한다. 프로파일이 달라도 서버가 허용하면 비교하되 변경 경고를 표시한다.
 
-고정 bridge의 listJobs, comparePatches, getJob만 사용한다. 요청은 `{before_job_id, after_job_id}`이며 HTTP 경로·생성 타입·BE 계산은 변경하지 않았다. 계약은 [정상 기준·비교 API](BASELINES_API.md)의 패치 전후 비교 절을 따른다.
+고정 bridge의 listJobs, listExecutions, comparePatches, getJob만 사용한다. -280부터 요청은 `{before: {executions}, after: {executions}}`이며, 화면은 지금처럼 A/B 분석(날) 두 개를 고르고 비교 때 backendModel.ts가 각 날의 process 전체(listExecutions, 페이지 500, 최대 500)를 보낸다. 공정을 직접 고르는 선택기는 FE 후속이다. 응답 검사는 날 수 1·고른 공정 수로 한다. 이전에는 `{before_job_id, after_job_id}`였으며 HTTP 경로·생성 타입·BE 계산은 변경하지 않았다. 계약은 [정상 기준·비교 API](BASELINES_API.md)의 패치 전후 비교 절을 따른다.
 
 ## 표시 범위
 

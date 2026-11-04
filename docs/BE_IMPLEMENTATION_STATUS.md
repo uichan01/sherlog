@@ -131,10 +131,11 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | -193 | 강현지(이어진 부재 대행) · 완료 | dev 19f844b 병합·Jira 완료. [AI 접속 설정과 시작 주입](ANALYSES_API.md#ai-접속-설정과-시작-주입--193): stdin 부트스트랩 `ai` → `ai.toby.provider.create_providers` 주입, 없거나 고장이면 503 유지. 모의 모듈로 검증, 실모델 호출은 -202/-203 뒤. 저장 화면/IPC는 FE -278(하수연) |
 | -228 | 강현지(이어진 부재 대행) · 진행 중 | 비AI 실행은 -261에서 먼저 검증, 2026-11-04 dev 8bb2555 번들로 재확인. -193 주입 대상인 `ai/toby` 런타임이 개발 실행·번들 경로에 아직 없다. -193/-202/-203의 실제 adapter 소스·리소스·의존성이 확정되면 Windows 번들 import·주입·호출 검증 |
 | -196 | 강현지(이어진 부재 대행) · 완료 | MR !221·dev a95537d 병합·Jira 완료. 정상 기준 4개·compareBaseline·compareModules·comparePatches가 생성 operationIds(46개)로 고정 IPC에 연결됨. api:check·bridge 단위 16개 통과, 실제 Electron smoke는 FE -219·-220·-221·-273 기록. [브리지 문서](ELECTRON_BACKEND_BRIDGE.md#정상-기준비교-api-연결-확인--196-2026-11-04) |
-| -187 | 강현지 · MR !215, dev 1ac6d99 병합·Jira 완료 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187) `POST /api/comparisons/patches`. 사건(묶음 키별)·알람(ID별)·WARN·ERROR 줄(템플릿별)·Step 시간(-83 계산), 계약 새로 추가. -211 A/B 정답과 대조 통과 |
+| -187 | 강현지 · MR !215, dev 1ac6d99 병합·Jira 완료 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187-공정-선택--280) `POST /api/comparisons/patches`. 사건(묶음 키별)·알람(ID별)·WARN·ERROR 줄(템플릿별)·Step 시간(-83 계산), 계약 새로 추가. -211 A/B 정답과 대조 통과 |
 | -203 | 정의찬 · 작업 브랜치 구현·검증, dev 미병합(Jira 해야 할 일 유지) | [동일 입력5건 독립/연동 실호출](TOBY_PAIRED_PIPELINE_RESULTS.md) 뒤 최신 dev 프론트 연동. 표준 기동 -193의 실제 factory·키 전달·GPT-4o 토큰 계산 연결, Electron 버튼→실제 모델→저장/화면·원문 이동 1건 통과. [AI API](TOBY_ANALYSIS_API.md)의 최신 검증 참고. 설치본·사내 모델 tokenizer·설정 저장 화면(-278)은 별도 |
 | -198 | 이어진 · 완료 | [사전 저장/조회 API](ERROR_DICTIONARIES_API.md), MR !181·dev 64dc15c1 병합·Jira 완료. API 3개·v3 저장·v2 백업 후 명시적 이전. AI 제안/실제 분류 실행·결과 저장은 별도 |
-| -279 | 강현지 · MR 검토 대기 | [모듈 비교](BASELINES_API.md#모듈-비교-83-공정-선택--279)가 그룹마다 고른 공정(1~500개, 여러 날 가능)을 받는다. 하루 단위 요청 형태는 없애고 FE는 그날 레시피 공정 전체를 기본으로 보낸다. 공정을 직접 고르는 FE 선택기는 후속 |
+| -279 | 강현지 · dev acb1b79 병합 | [모듈 비교](BASELINES_API.md#모듈-비교-83-공정-선택--279)가 그룹마다 고른 공정(1~500개, 여러 날 가능)을 받는다. 하루 단위 요청 형태는 없애고 FE는 그날 레시피 공정 전체를 기본으로 보낸다. 공정을 직접 고르는 FE 선택기는 후속 |
+| -280 | 강현지 · MR 검토 대기 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187-공정-선택--280)가 전·후로 고른 공정(각 1~500개, 여러 날 가능)을 받는다. Step은 고른 공정, 사건·알람·WARN/ERROR는 그 공정이 속한 날 전체를 공정 1회당 값으로 비교(Run~End 안만 세는 안은 Function 오류·알람 대부분을 놓쳐 버림). 같은 날 양쪽 422. 공정 밖 알람 빈도·비교 범위는 멘토 확인 대기 |
 
 ## HTTP 계약과 기본 실행 상태
 
