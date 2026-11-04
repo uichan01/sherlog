@@ -83,7 +83,9 @@ print(child.pid,flush=True)
 time.sleep(60)
 '''
     job_name = 'Local\\sherlog-test-' + secrets.token_hex(16) if sampling else ''
-    parent = subprocess.Popen([sys.executable, '-c', source, job_name], cwd=BACKEND, stdout=subprocess.PIPE,
+    # A Windows venv python.exe is a launcher that re-spawns the real interpreter, so its PID is
+    # outside the job. Run the stdlib-only parent on the base interpreter, like the bundled backend.
+    parent = subprocess.Popen([sys._base_executable, '-c', source, job_name], cwd=BACKEND, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, text=True, creationflags=subprocess.CREATE_NO_WINDOW)
     unrelated = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(60)'], creationflags=subprocess.CREATE_NO_WINDOW)
     kernel = ctypes.WinDLL('kernel32', use_last_error=True)
