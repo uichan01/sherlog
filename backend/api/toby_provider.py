@@ -35,11 +35,12 @@ class TobyProvider:
     prompt_version = 'toby-v4-history-completion-v2'
     context_version = 'toby-v1'  # Also used as the stored public validation schema version.
 
-    def __init__(self, *, base_url, model, count_tokens, tokenizer_version, rounds=5):
+    def __init__(self, *, base_url, model, count_tokens, tokenizer_version, rounds=5, api_key=None):
         if not callable(count_tokens) or not tokenizer_version or not 1 <= rounds <= 20:
             raise ValueError('Toby requires a configured tokenizer and search budget.')
         self.base_url, self.model = base_url, model
         self.count_tokens, self.tokenizer_version, self.rounds = count_tokens, tokenizer_version, rounds
+        self._connection_key = api_key
 
     def metadata(self):
         return TobyPlan(model=self.model, prompt_version=self.prompt_version,
@@ -85,6 +86,10 @@ class TobyProvider:
                 thread = threading.Thread(target=reader, daemon=True)
                 thread.start()
                 try:
+                    # Credentials stay on the owned private pipe, never in the snapshot,
+                    # audit, command line or process environment. None retains CLI auth.
+                    process.stdin.write(json.dumps({'type': 'auth', 'api_key': self._connection_key}) + '\n')
+                    process.stdin.flush()
                     while process.poll() is None:
                         if stop.is_set() or time.monotonic() >= deadline:
                             raise TimeoutError()

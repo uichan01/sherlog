@@ -49,6 +49,8 @@ AI 모듈 계약: `create_providers`는 네트워크를 부르지 않고 provide
 
 검증(`tests/test_ai_providers.py`, 2026-11-04 Windows · Python 3.14): 주소 규칙과 repr에서 키 숨김, 모듈 없음·고장·모르는 포트일 때 빈 주입과 로그에 키 없음, 가짜 AI 모듈로 실제 `python -m api` 부트스트랩 → 연결값 전달 · ready · stderr에 키 없음, 잘못된 값은 AI 없이 기동, 잘못된 필드 구조는 거부. Electron은 `backend-controller.test.mjs`에서 `ai`가 있을 때만 부트스트랩에 실리고 재시작 때 다시 읽으며 argv에 없음을 확인한다. **모의 모듈 검증이며 실제 모델 호출은 -202/-203의 provider가 생긴 뒤 확인한다.** 동봉 Python에 AI 모듈을 넣는 것은 -228이다.
 
+같은 날 -203 후속(작업 브랜치): 실제 `ai.toby.provider` factory를 구현하고 Electron 버튼에서 GPT-4o를 호출했다. `analysis_provider`만 연결하며 임의 사내 모델의 tokenizer는 자동 대체하지 않는다. 최신 키 전달·의존성·실호출 범위는 [Toby 표준 기동 연결](TOBY_ANALYSIS_API.md#표준-데스크톱-기동-연결-2026-11-04)을 따른다. 위 모의 검증 기록은 당시 범위로 보존한다.
+
 ## 실패·취소·복구
 
 202 이후의 제공자 오류·시간 초과는 GET의 200 Analysis 안에서 status=failed와 안전한 AI_UNAVAILABLE/AI_TIMEOUT 메시지로 조회한다. 새 HTTP 요청의 503/504와 구분한다. 스키마·인용·검증 실패는 AI_RESPONSE_INVALID, 실행 중 근거 변경은 SOURCE_CHANGED다. 외부 예외 문자열·키·진단 원문을 응답하거나 로그에 출력하지 않는다.

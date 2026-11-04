@@ -122,9 +122,18 @@ Toby가 보낸 실제 프롬프트에 원문이 있었는지 확인하고, 답�
 
 `TobyProvider`를 `create_app(..., analysis_provider=provider)`에 주입한다. 프로세스별 별도 Toby 스냅샷으로 실행하므로 전역 사용량이 다른 분석과 섞이지 않는다. 취소·시간 초과 시 소유한 자식 프로세스를 종료하고 임시 원문 파일을 정리한다. DB 트랜잭션을 연 상태로 모델 호출하지 않는다. 중복 요청은 기존 분석 ID를 포함한 409다.
 
-제공자는 `base_url/model/count_tokens/tokenizer_version/rounds`를 서버 구성에서 받는다. `count_tokens(model,messages)`는 매 모델 호출 전 전체 메시지와 해당 모델의 채팅 포맷을 포함한 입력 토큰을 세어야 한다. 각 요청의 입력+예약 출력 30,000 한도를 worker가 확인한다. 모델마다 다른 tokenizer를 임의로 대체하지 않는다. 제공자가 없으면 기존처럼 AI_UNAVAILABLE이다. GMS 키는 `GMS_API_KEY`, 로컬 호환 서버는 `OPENAI_API_KEY` 환경에서만 읽는다.
+제공자는 `base_url/model/count_tokens/tokenizer_version/rounds`를 서버 구성에서 받는다. `count_tokens(model,messages)`는 매 모델 호출 전 전체 메시지와 해당 모델의 채팅 포맷을 포함한 입력 토큰을 세어야 한다. 각 요청의 입력+예약 출력 30,000 한도를 worker가 확인한다. 모델마다 다른 tokenizer를 임의로 대체하지 않는다. 제공자가 없으면 기존처럼 AI_UNAVAILABLE이다. 독립 CLI는 기존 `GMS_API_KEY`/`OPENAI_API_KEY` 환경 인증을 유지한다. 데스크톱 연결은 아래 비공개 파이프 경로를 사용한다.
 
-표준 기동의 제공자/토큰 계산기 구성과 전체 로그 자동 실행기는 별도 연결 사항이다. 이번 API 연결이 파싱 작업 실행기(-84) 완료를 의미하지 않는다.
+이 API의 초기 검증 당시 표준 기동 제공자·전체 로그 실행기는 후속이었다. 이후 자동 실행기 검증은 [전체 경로](TOBY_JOB_PIPELINE_RESULTS.md), 최신 표준 기동 연결은 아래 기록을 따른다.
+
+### 표준 데스크톱 기동 연결 (2026-11-04)
+
+- `ai/toby/provider.py:create_providers(connection)`가 `analysis_provider`를 반환한다. 시작 시 네트워크를 호출하지 않으며 명시적 사건 설명 요청 때만 Toby를 실행한다. 파싱 프로파일 제안 provider는 이 factory의 구현 범위가 아니다.
+- 기본 모델은 사용자가 설정한 GPT-4o 계열만 지원한다. 기존 검증과 같은 `tiktoken` 인코딩 + 채팅 프레이밍 128토큰 여유를 쓰고 실제 버전/인코딩명을 계획에 남긴다. 임의 사내 모델을 GPT-4o tokenizer로 대체하지 않는다. 지원되지 않는 모델은 제공자를 비활성화하며 해당 모델의 계산기를 별도로 구현해야 한다.
+- 토크나이저는 첫 분석 시 지연 로딩한다. 오프라인 배포는 해당 인코딩 캐시도 사전 준비해야 한다. `tiktoken==0.14.0`과 전이 의존성을 BE 개발/런타임·Windows 해시 잠금 파일에 반영했다. 이 변경만으로 설치본 검증이 완료된 것은 아니다.
+- Electron safeStorage 파일 → main → BE bootstrap stdin → Toby worker stdin으로 키를 전달한다. 요청별 ContextVar에만 보관하고 argv·환경 변수·스냅샷 JSON·결과 DB·감사 원장에 쓰지 않는다. 빈 키 설정은 인증 없는 호환 서버의 `EMPTY`로 처리하며 이전 CLI 환경키를 우연히 가져오지 않는다.
+- Windows/Python 3.11: BE 기동/연결/조회39개, Python·Electron 번들 목록 경계10개 통과. 실제 키가 워커의 HTTP 헤더에만 전달되는 경로는 로컬 모의 서버로 검증했다.
+- 실제 Electron 화면에서 합성 RB0(66,567이벤트, 정상5표본을 적용한 기존 작업 복사본)의 분석 버튼으로 `gpt-4o` 호출·저장·재조회·원문 이동까지 완료했다. 새 분석 `e7b7beab45803b8a174b962cd2bb6243`, 모델3회/도구2회, 입력19,399·출력467토큰. 별도 키 저장 화면(-278)은 구현하지 않았으며 테스트가 암호화 설정을 준비했다. 실제 설비·설치본 성능 검증은 아니다.
 
 ## 사용자 판단과 원문 조회
 

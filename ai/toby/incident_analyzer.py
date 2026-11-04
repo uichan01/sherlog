@@ -16,21 +16,27 @@ GMS_ENDPOINT="https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions"
 CALL_USAGE=[]
 _REQUEST_AUDIT: ContextVar[list | None] = ContextVar("toby_request_audit", default=None)
 _TOKEN_COUNTER: ContextVar[object | None] = ContextVar("toby_token_counter", default=None)
+_CONNECTION_KEY: ContextVar[str | None] = ContextVar("toby_connection_key", default=None)
 
 
 @contextmanager
-def request_audit(records: list, *, count_tokens=None):
+def request_audit(records: list, *, count_tokens=None, api_key: str | None = None):
     """Capture exact model inputs privately without changing Toby decisions."""
     token = _REQUEST_AUDIT.set(records)
     counter_token = _TOKEN_COUNTER.set(count_tokens)
+    key_token = _CONNECTION_KEY.set(api_key)
     try:
         yield
     finally:
+        _CONNECTION_KEY.reset(key_token)
         _TOKEN_COUNTER.reset(counter_token)
         _REQUEST_AUDIT.reset(token)
 
 
 def _api_key(base_url: str) -> str:
+    configured = _CONNECTION_KEY.get()
+    if configured is not None:
+        return configured or 'EMPTY'
     if "gms.ssafy.io" in base_url:
         value=os.environ.get("GMS_API_KEY")
         if not value:

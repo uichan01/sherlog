@@ -2,6 +2,8 @@
 
 > 2026-11-04 KST · dev 88282a2 기준 · -82·-83·-181·-186·-187·-196·-193·-269 병합·Jira 완료 · 남은 BE: -89 목표 PC 성능, -228 AI 모듈 번들(-202/-203 대기)
 >
+> 같은 날 -203 앱 연동: 최신 `origin/dev be96245`를 작업 브랜치에 병합했다. 표준 기동에서 실제 `ai.toby.provider.create_providers`를 연결하고 GPT-4o 토큰 계산·요청별 키 전달을 구현했다. Windows/Python 3.11에서 BE 관련39개·패키징 경계10개 통과. Electron 분석 버튼 → 실제 GPT-4o3회 → 결과 저장/표시·원문 이동을 합성 RB0 1건으로 검증했다. 설치본/Python 3.14·사내 모델 tokenizer와 -278 설정 저장 화면은 미검증/별도이며 다른 담당자의 완료 상태는 변경하지 않는다.
+>
 > 2026-11-04 KST · -203 실행기/정상 기준/Toby 실제 API 검증 갱신 · AI 작업 브랜치에 origin/dev 1ac6d99 반영 · 다른 담당자 표는 기존 스냅샷을 유지
 >
 > 같은 날 -203 후속: 실제 도구 호출 원장을 `response.toby.retrieval_history`로 제공하는 BE 응답 확장을 구현했다. 기존 응답은 null 허용, 프론트 파일은 변경하지 않았다. 검증 결과와 공개 필드 의미는 [Toby 분석 API](TOBY_ANALYSIS_API.md#실제-조회-내역-retrieval_history-2026-11-04)를 따른다. 표준 기동 provider(-193)·Electron/설치본 검증은 여전히 별도다.
@@ -128,7 +130,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | -228 | 강현지(이어진 부재 대행) · 진행 중 | 비AI 실행은 -261에서 먼저 검증, 2026-11-04 dev 8bb2555 번들로 재확인. -193 주입 대상인 `ai/toby` 런타임이 개발 실행·번들 경로에 아직 없다. -193/-202/-203의 실제 adapter 소스·리소스·의존성이 확정되면 Windows 번들 import·주입·호출 검증 |
 | -196 | 강현지(이어진 부재 대행) · 완료 | MR !221·dev a95537d 병합·Jira 완료. 정상 기준 4개·compareBaseline·compareModules·comparePatches가 생성 operationIds(46개)로 고정 IPC에 연결됨. api:check·bridge 단위 16개 통과, 실제 Electron smoke는 FE -219·-220·-221·-273 기록. [브리지 문서](ELECTRON_BACKEND_BRIDGE.md#정상-기준비교-api-연결-확인--196-2026-11-04) |
 | -187 | 강현지 · MR !215, dev 1ac6d99 병합·Jira 완료 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187) `POST /api/comparisons/patches`. 사건(묶음 키별)·알람(ID별)·WARN·ERROR 줄(템플릿별)·Step 시간(-83 계산), 계약 새로 추가. -211 A/B 정답과 대조 통과 |
-| -203 | 정의찬 · 작업 브랜치 구현·검증, dev 미병합(Jira 해야 할 일 유지) | 실제 파일/작업/기준 API→Toby 검증 후, [동일 입력5건 독립/연동 실호출](TOBY_PAIRED_PIPELINE_RESULTS.md) 완료. 입력·핵심 반환 위치5/5일치, 양쪽 우선 조사 정답4/5·복수 오류 누락은 공통 한계. 표준 기동 -193·Electron/설치본은 별도. [전체 경로](TOBY_JOB_PIPELINE_RESULTS.md) |
+| -203 | 정의찬 · 작업 브랜치 구현·검증, dev 미병합(Jira 해야 할 일 유지) | [동일 입력5건 독립/연동 실호출](TOBY_PAIRED_PIPELINE_RESULTS.md) 뒤 최신 dev 프론트 연동. 표준 기동 -193의 실제 factory·키 전달·GPT-4o 토큰 계산 연결, Electron 버튼→실제 모델→저장/화면·원문 이동 1건 통과. [AI API](TOBY_ANALYSIS_API.md)의 최신 검증 참고. 설치본·사내 모델 tokenizer·설정 저장 화면(-278)은 별도 |
 | -198 | 이어진 · 완료 | [사전 저장/조회 API](ERROR_DICTIONARIES_API.md), MR !181·dev 64dc15c1 병합·Jira 완료. API 3개·v3 저장·v2 백업 후 명시적 이전. AI 제안/실제 분류 실행·결과 저장은 별도 |
 
 ## HTTP 계약과 기본 실행 상태

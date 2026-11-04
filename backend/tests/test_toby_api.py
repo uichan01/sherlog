@@ -14,7 +14,7 @@ from test_profiles_api import running
 
 
 @contextmanager
-def model_server(*, gate=None, enriched_finding=False, search=False):
+def model_server(*, gate=None, enriched_finding=False, search=False, headers=False):
     calls = []
     entered = threading.Event()
     class Handler(BaseHTTPRequestHandler):
@@ -23,6 +23,8 @@ def model_server(*, gate=None, enriched_finding=False, search=False):
 
         def do_POST(self):
             value = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            if headers:
+                value['_test_authorization'] = self.headers.get('Authorization')
             calls.append(value)
             entered.set()
             if gate is not None:
