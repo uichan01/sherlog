@@ -110,7 +110,9 @@ RB0_001에서 독립 실행 DB와 66,567 events·6,495 executions·11,388 readin
 | `sources[]` | job_id, BE 문자열 event_id, 실제 파일·행·시각·출처 모듈 |
 | `baseline_id` | 백엔드에서 선택·적용한 정상 기준, 없으면 null |
 
-`limitations`와 실제 호출을 합산한 `usage`는 response 공통 필드다. 키·프롬프트·원문 감사 원장·내부 정수 ID는 HTTP로 반환하지 않는다. 프론트는 원문 이동에 BE 문자열 이벤트 ID를 사용한다. 출처 모듈은 실제 고장 HW를 뜻하지 않는다.
+`limitations`와 실제 호출을 합산한 `usage`는 response 공통 필드다. 키·프롬프트·원문 감사 원장은 HTTP로 반환하지 않는다. 조회 이력의 허용된 호출 인자에는 snapshot 정수 ID가 포함될 수 있으나 프론트 원문 이동에는 BE 문자열 이벤트 ID를 사용한다. 출처 모듈은 실제 고장 HW를 뜻하지 않는다.
+
+최신 dev 프론트의 필드 표시 위치와 실제 Electron 검증은 [Toby 프론트 연결](TOBY_FRONTEND_INTEGRATION.md)을 따른다. 이 문서의 앞선 '프론트 미연결' 기록은 당시 상태다.
 
 ## 검증 의미
 

@@ -59,7 +59,7 @@ export function Incidents({api,jobId,onEvidence,onClear,onExecution}:{api:Backen
       <details><summary>코드 수치 근거</summary><pre>{JSON.stringify(incident.incident.metrics,null,2)}</pre></details>
       <h3>역할별 저장 근거</h3>{incident.evidence.map((e,i)=><div className="actual-evidence" key={`${e.role}-${e.record.event.event_id}-${i}`}><strong>{e.role}</strong><p className="mono-2 actual-message">{e.record.event.message}</p><Button variant="link" onClick={()=>onEvidence(e.record.event.event_id)}>{e.record.event.source_file}:{e.record.event.line_no} · {shown(e.record.event.ts)}</Button></div>)}
       <IncidentFeedback key={incident.incident.incident_id} api={api} jobId={jobId} incidentId={incident.incident.incident_id}/>
-      <h3>요청형 AI 분석</h3><p>기본 AI 제공자는 아직 없어요. 요청 실패를 성공으로 표시하지 않으며, 여기서 설정을 자동 변경하지 않아요.</p>
+      <h3>요청형 AI 분석</h3><p>설정된 AI 연결로 선택 사건을 분석합니다. AI 사용 허용과 연결 설정이 필요하며, 요청 버튼을 눌렀을 때 호출됩니다.</p>
       <label>AI 요청 목적<SherlogSelect disabled={s.working} value={purpose} onChange={e=>{setConsent(false);setPurpose(e.target.value as ApiAnalysisCreate['purpose'])}}>{Object.entries(purposes).map(([k,v])=><option key={k} value={k}>{v}</option>)}</SherlogSelect></label>
       <label className="sl-check"><input type="checkbox" checked={consent} disabled={s.working} onChange={e=>setConsent(e.target.checked)}/>선택한 사건의 저장 근거를 AI 제공자에게 보내 분석을 요청하는 데 동의해요.</label>
       <Button variant="outline" disabled={!consent||s.working} onClick={()=>{setConsent(false);void model.mutate('create',purpose)}}>선택 사건 AI 분석 요청</Button>

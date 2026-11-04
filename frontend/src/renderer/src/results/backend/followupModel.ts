@@ -41,7 +41,7 @@ export class FollowupModel {
       const t=r.toby
       if(x.purpose!=='explanation'||!t||x.validation.evidence_version!=='toby-v1'||['schema','citations','roles','sources'].some(k=>x.validation[k]!=='passed'))throw Error('Toby 근거 검증이 완료되지 않았어요.')
       const known=new Set(t.sources.map(e=>e.event_id))
-      const ids=[t.primary_event_id,t.first_observed_signal_id,t.last_observed_event_id,...t.abort_observation_event_ids,...t.parallel_context_event_ids,...t.findings.flatMap(f=>[f.event_id,...f.evidence_event_ids,...(f.counter_event_ids??[])]),...t.cause_candidates.flatMap(c=>[c.lead_event_id,...c.supporting_event_ids,...c.counter_event_ids])]
+      const ids=[t.primary_event_id,t.first_observed_signal_id,t.last_observed_event_id,...t.abort_observation_event_ids,...t.parallel_context_event_ids,...t.findings.flatMap(f=>[f.event_id,...f.evidence_event_ids,...(f.counter_event_ids??[])]),...t.cause_candidates.flatMap(c=>[c.lead_event_id,...c.supporting_event_ids,...c.counter_event_ids]),...(t.parallel_assessments??[]).flatMap(a=>[...a.signal_event_ids,...a.supporting_event_ids,...a.counter_event_ids])]
       if(t.sources.some(e=>e.job_id!==this.jobId)||ids.some(v=>v!==null&&!known.has(v)))throw Error('Toby 결과와 원문 근거가 달라요.')
       if(t.last_observed_event_id!==null&&!['OPEN_AT_CAPTURE_END','END_NOT_RECORDED'].includes(t.incident_kind))throw Error('종료된 사건의 마지막 관측 위치가 잘못되었어요.')
       return

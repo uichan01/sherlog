@@ -30,10 +30,11 @@ test('Toby response retains multiple candidates and rejects invalid roles or for
   sources:[{job_id:'j',event_id:'e'}],abort_observation_event_ids:[],parallel_context_event_ids:[],
   findings:[{event_id:'e',evidence_event_ids:['e']}],cause_candidates:[{lead_event_id:'e',supporting_event_ids:['e'],counter_event_ids:[]},{lead_event_id:'e',supporting_event_ids:[],counter_event_ids:[]}]}
  const validation={schema:'passed',citations:'passed',roles:'passed',sources:'passed',evidence_version:'toby-v1',claims:'not_checked',numbers:'not_checked'}
- for(const change of [null,'missing_source','bad_counter','closed_tail','foreign','failed_validation']){
+ for(const change of [null,'missing_source','bad_counter','bad_parallel','closed_tail','foreign','failed_validation']){
   const data=structuredClone(t), report={...validation}
   if(change==='missing_source')data.cause_candidates[0].lead_event_id='unknown'
   if(change==='bad_counter')data.findings[0].counter_event_ids=['unknown']
+  if(change==='bad_parallel')data.parallel_assessments=[{signal_event_ids:['e'],supporting_event_ids:[],counter_event_ids:['unknown']}]
   if(change==='closed_tail')data.last_observed_event_id='e'
   if(change==='foreign')data.sources[0].job_id='other'
   if(change==='failed_validation')report.roles='failed'
