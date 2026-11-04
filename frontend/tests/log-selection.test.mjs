@@ -164,3 +164,70 @@ test('registration ignores disposed responses and reports invalid mock path', as
   assert.match(mock.snapshot().registrationError, /YYYYMMDD/)
   assert.deepEqual(mock.snapshot().modules, [])
 })
+
+test('a session draft restores a non-default module and date but refreshes calendar and file results', async () => {
+  const original = await registered()
+  await original.chooseModule('module2'); await original.chooseDate('20261015')
+  const draft = original.draft()
+  assert.equal('summary' in draft, false)
+  let summaryCalls = 0
+  const restored = new SelectionModel(adapter({ getSummary: async (_module, date) => { summaryCalls++; return { ...summary(date), file_count: 23 } } }), draft)
+  await restored.loadRegistered()
+  assert.equal(restored.snapshot().moduleId, 'module2'); assert.equal(restored.snapshot().date, '20261015')
+  assert.equal(restored.selection().summary.file_count, 23); assert.equal(summaryCalls, 1)
+  draft.modules[0].pathTemplate = 'mutated'; assert.notEqual(restored.draft().modules[0].pathTemplate, 'mutated')
+})
+
+async function backendDraft() {
+  const model = await registered()
+  await model.chooseModule('module2'); await model.chooseDate('20261015')
+  return { ...model.draft(), source: 'backend' }
+}
+function restoringBackend(extra = {}) {
+  return adapter({ source: 'backend', loadRegistered: async () => ({ modules: structuredClone(MOCK_MODULES), defaultModuleId: 'module1', initialMonth: '2026-11' }), ...extra })
+}
+
+test('backend restoration rechecks access, retains the chosen month over the default and blocks until files arrive', async () => {
+  const pending = deferred(), draft = await backendDraft(), calls = []
+  const model = new SelectionModel(restoringBackend({ getMonth: async (id, month) => { calls.push([id, month]); return [day(draft.date)] }, getSummary: () => pending.promise }), draft)
+  const loading = model.loadRegistered(); await new Promise(resolve => setImmediate(resolve))
+  assert.equal(model.selection(), null); assert.equal(model.snapshot().summaryLoading, true)
+  pending.resolve({ ...summary(draft.date), file_count: 9 }); await loading
+  assert.deepEqual(calls, [['module2','2026-10']]); assert.equal(model.snapshot().date, draft.date)
+  assert.equal(model.selection().summary.file_count, 9); assert.equal(model.selection().dataSource, 'backend')
+})
+
+test('removed, denied or changed saved module paths do not restore old dates or summaries', async () => {
+  const draft = await backendDraft()
+  for (const change of ['removed','denied','path']) {
+    let summaries = 0
+    const modules = structuredClone(MOCK_MODULES).filter(row => change !== 'removed' || row.id !== 'module2')
+    const selected = modules.find(row => row.id === 'module2')
+    if (change === 'denied') selected.access = 'denied'
+    if (change === 'path') selected.pathTemplate = 'D:\\new\\{날짜}'
+    const model = new SelectionModel(restoringBackend({ loadRegistered: async () => ({ modules, initialMonth: '2026-11' }), getSummary: async () => { summaries++; return summary(draft.date) } }), draft)
+    await model.loadRegistered()
+    assert.equal(model.snapshot().date, ''); assert.equal(model.selection(), null); assert.equal(summaries, 0)
+    assert.match(model.snapshot().dateNotice, /모듈/)
+  }
+})
+
+test('failed restore can retry the saved input without admitting stale files; missing dates stay unselected', async () => {
+  const draft = await backendDraft(); let fail = true
+  const model = new SelectionModel(restoringBackend({ loadRegistered: async () => { if (fail) throw Error('offline'); return { modules: structuredClone(MOCK_MODULES), initialMonth: '2026-11' } } }), draft)
+  await model.loadRegistered(); assert.equal(model.selection(), null); assert.match(model.snapshot().registrationError, /offline/)
+  assert.equal(model.draft().moduleId, 'module2')
+  fail = false; await model.loadRegistered(); assert.equal(model.selection().date, draft.date)
+  const missing = new SelectionModel(restoringBackend({ getMonth: async () => [] }), draft)
+  await missing.loadRegistered(); assert.equal(missing.snapshot().date, ''); assert.equal(missing.selection(), null)
+})
+
+test('restoration rejects old async responses after disposal and safely initializes again', async () => {
+  const draft = await backendDraft(), pending = deferred(); let calls = 0
+  const model = new SelectionModel(restoringBackend({ loadRegistered: async () => ++calls === 1 ? pending.promise : { modules: structuredClone(MOCK_MODULES), initialMonth: '2026-11' } }), draft)
+  const old = model.loadRegistered(); model.dispose(); await model.loadRegistered()
+  pending.resolve({ modules: [], initialMonth: '2000-01' }); await old
+  assert.equal(model.snapshot().month, '2026-10'); assert.equal(model.selection().moduleId, 'module2')
+  const fresh = new SelectionModel(adapter())
+  await fresh.loadRegistered(); assert.equal(fresh.snapshot().date, ''); assert.equal(fresh.snapshot().modules.length, 0)
+})

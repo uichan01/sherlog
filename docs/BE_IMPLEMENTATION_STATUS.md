@@ -1,5 +1,7 @@
 # BE 구현 현황과 남은 작업
 
+> 2026-11-04 KST · dev 88282a2 기준 · -82·-83·-181·-186·-187·-196·-193·-269 병합·Jira 완료 · 남은 BE: -89 목표 PC 성능, -228 AI 모듈 번들(-202/-203 대기)
+>
 > 2026-11-04 KST · -203 실행기/정상 기준/Toby 실제 API 검증 갱신 · AI 작업 브랜치에 origin/dev 1ac6d99 반영 · 다른 담당자 표는 기존 스냅샷을 유지
 >
 > 같은 날 -203 후속: 실제 도구 호출 원장을 `response.toby.retrieval_history`로 제공하는 BE 응답 확장을 구현했다. 기존 응답은 null 허용, 프론트 파일은 변경하지 않았다. 검증 결과와 공개 필드 의미는 [Toby 분석 API](TOBY_ANALYSIS_API.md#실제-조회-내역-retrieval_history-2026-11-04)를 따른다. 표준 기동 provider(-193)·Electron/설치본 검증은 여전히 별도다.
@@ -75,7 +77,7 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 
 | Jira | 담당·상태 | 남은 결과·선행 조건 |
 | --- | --- | --- |
-| -89 | 이어진 · 해야 할 일 | -184 설치파일과 목표 PC 및 성능 예산을 확정한 뒤 CPU/RSS·저장·조회·취소를 검증한다. [반복 HTTP 계측](ANALYSIS_BENCHMARK.md)과 -268 취소 측정은 dev에 병합됐다. -269 Windows 프로세스 자원 계측은 MR 검토 대기다. |
+| -89 | 이어진 · 해야 할 일 | -184 설치파일과 목표 PC 및 성능 예산을 확정한 뒤 CPU/RSS·저장·조회·취소를 검증한다. [반복 HTTP 계측](ANALYSIS_BENCHMARK.md)과 -268 취소 측정은 dev에 병합됐다. -269 Windows 프로세스 자원 계측도 dev에 병합됐다(22c3be2, 자원 표본은 `--bundle`로 측정 — -276). |
 
 ## 분모 밖의 병합 완료·협업 범위
 
@@ -121,12 +123,12 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | -266 | 이어진 · 완료 | MR !201·dev 689742c1 병합·Jira 완료. [대용량 작업 요약 조회](EXECUTIONS_API.md#대용량-작업-요약-조회)에서 기존 결과 DB의 공정 시각과 알람 히스토그램을 한 번에 집계한다. |
 | -267 | 이어진 · 완료 | MR !203·dev b8a6d322 병합·Jira 완료. [대용량 공정 타임라인](TIMELINE_API.md#대용량-작업의-공정-탐색) JSON·미니맵 탐색 범위를 좁히고 기존 v3 합성 DB에서 검증했다. |
 | -268 | 이어진 · 완료 | MR !204·dev 85e5adee 병합·Jira 완료. [단계별 취소 측정](ANALYSIS_BENCHMARK.md#단계별-취소-측정)에서 파싱·분석·저장 중 취소 응답과 종료 지연을 기록한다. |
-| -269 | 이어진 · MR 검토 대기 | [Windows 자원 측정](ANALYSIS_BENCHMARK.md#windows-프로세스-자원-측정)에서 백엔드와 작업자의 누적 CPU 시간과 표본별 작업 집합 크기를 기록한다. |
-| -193 | 이어진 · 해야 할 일 | -200(AI 접속/켬·끔 결정)과 AI provider 계약/구현을 확인해 설정·주입 연결. -200은 아직 해야 할 일 |
+| -269 | 이어진 · 완료 | dev 22c3be2 병합·Jira 완료. [Windows 자원 측정](ANALYSIS_BENCHMARK.md#windows-프로세스-자원-측정)에서 백엔드와 작업자의 누적 CPU 시간과 표본별 작업 집합 크기를 기록한다. |
+| -193 | 강현지(이어진 부재 대행) · 완료 | dev 19f844b 병합·Jira 완료. [AI 접속 설정과 시작 주입](ANALYSES_API.md#ai-접속-설정과-시작-주입--193): stdin 부트스트랩 `ai` → `ai.toby.provider.create_providers` 주입, 없거나 고장이면 503 유지. 모의 모듈로 검증, 실모델 호출은 -202/-203 뒤. 저장 화면/IPC는 FE -278(하수연) |
+| -228 | 강현지(이어진 부재 대행) · 진행 중 | 비AI 실행은 -261에서 먼저 검증, 2026-11-04 dev 8bb2555 번들로 재확인. -193 주입 대상인 `ai/toby` 런타임이 개발 실행·번들 경로에 아직 없다. -193/-202/-203의 실제 adapter 소스·리소스·의존성이 확정되면 Windows 번들 import·주입·호출 검증 |
+| -196 | 강현지(이어진 부재 대행) · 완료 | MR !221·dev a95537d 병합·Jira 완료. 정상 기준 4개·compareBaseline·compareModules·comparePatches가 생성 operationIds(46개)로 고정 IPC에 연결됨. api:check·bridge 단위 16개 통과, 실제 Electron smoke는 FE -219·-220·-221·-273 기록. [브리지 문서](ELECTRON_BACKEND_BRIDGE.md#정상-기준비교-api-연결-확인--196-2026-11-04) |
+| -187 | 강현지 · MR !215, dev 1ac6d99 병합·Jira 완료 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187) `POST /api/comparisons/patches`. 사건(묶음 키별)·알람(ID별)·WARN·ERROR 줄(템플릿별)·Step 시간(-83 계산), 계약 새로 추가. -211 A/B 정답과 대조 통과 |
 | -203 | 정의찬 · 작업 브랜치 구현·검증, dev 미병합(Jira 해야 할 일 유지) | 실제 파일/작업/기준 API→Toby 검증 후, [동일 입력5건 독립/연동 실호출](TOBY_PAIRED_PIPELINE_RESULTS.md) 완료. 입력·핵심 반환 위치5/5일치, 양쪽 우선 조사 정답4/5·복수 오류 누락은 공통 한계. 표준 기동 -193·Electron/설치본은 별도. [전체 경로](TOBY_JOB_PIPELINE_RESULTS.md) |
-| -228 | 이어진 · 해야 할 일 | 비AI 실행은 -261에서 먼저 검증. -193/-202/-203의 실제 adapter 소스·리소스·의존성이 확정되면 Windows 번들 import·주입·호출 검증 |
-| -196 | 이어진 · 해야 할 일 | -81은 병합. -82/-83/-187 비교 API는 생성 bridge(operationIds)에 자동으로 들어감 — 남은 일은 허용 목록·화면 쪽 확인 |
-| -187 | 강현지 · MR !215 검토 대기 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187) `POST /api/comparisons/patches`. 사건(묶음 키별)·알람(ID별)·WARN·ERROR 줄(템플릿별)·Step 시간(-83 계산), 계약 새로 추가. -211 A/B 정답과 대조 통과 |
 | -198 | 이어진 · 완료 | [사전 저장/조회 API](ERROR_DICTIONARIES_API.md), MR !181·dev 64dc15c1 병합·Jira 완료. API 3개·v3 저장·v2 백업 후 명시적 이전. AI 제안/실제 분류 실행·결과 저장은 별도 |
 
 ## HTTP 계약과 기본 실행 상태
@@ -139,13 +141,13 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 
 1. -199/-255/-180/-84/-198/-192/-194/-195/-227/-261/-262/-263/-266/-267/-268은 dev 병합·Jira 완료다. -269는 목표 PC 검증을 위해 실제 분석 중 Windows 프로세스 자원 계측을 추가한다.
 2. 정상 기준 선택 분석의 편차 사건은 -182(강현지)가 연결했다. FE 확인 화면의 "비교 미수행" 안내 문구는 FE 후속이다.
-3. -193은 -200의 접속 결정이 필요하다. 실행기와 확정 provider를 -228 Windows 번들에서 검증하고 설치파일 준비 후 -89 목표 PC 검증을 진행한다.
+3. -193 설정·주입 통로는 -200 결정과 무관하게(GMS·vLLM 모두 OpenAI 호환) 먼저 연결했다. 실행기와 확정 provider를 -228 Windows 번들에서 검증하고 설치파일 준비 후 -89 목표 PC 검증을 진행한다.
 
 이번 대조는 Jira 계획 30개와 추가 업무 상태, 주요 병합 커밋의 origin/dev 포함 여부, 실제 FastAPI 라우트·계약·생성 bridge를 기준으로 한다. -255의 [MR CI #259288](https://lab.ssafy.com/s15-final/S15P31B107/-/pipelines/259288)는 당시 커밋 57dcfc7c에서 backend 1,172개 통과·1개 OS 검사 건너뜀 및 계약/FE/보안/번들 성공을 확인한 이력이다. 이 결과를 -199에서 새 전체 테스트를 실행한 수치나 BE 2/설비 PC 실측으로 표시하지 않는다. 저장 계측의 합성 결과·FULL/NORMAL·관측 크기 구분은 [EVENT_INGEST](EVENT_INGEST.md)의 정의를 유지한다.
 
 ## DATA가 고친 BE 코드 -257
 
-2026-11-02 금준영 승인으로 DATA가 프로파일 표본 검증(-69)의 파일 고르기를 고쳤다(MR 검토 대기, dev 미병합). `profile_service._scan`은 종류마다 이름순 첫 파일 하나 대신 DATA `parsing.catalog.quick_check_files`를 쓴다. 종류·파일 이름 묶음(이름에서 숫자를 뗀 것)마다 가장 큰 파일 하나(종류당 최대 20개)와 종류를 모르는 파일 전부다. 이전에는 submodule이 늘 공정 파일(`FUNC_FNC_PROC_*`)이라 함수·값·오류 줄 규칙을 확인하지 못했다.
+2026-11-02 금준영 승인으로 DATA가 프로파일 표본 검증(-69)의 파일 고르기를 고쳤다(dev 병합 48aa3fb). `profile_service._scan`은 종류마다 이름순 첫 파일 하나 대신 DATA `parsing.catalog.quick_check_files`를 쓴다. 종류·파일 이름 묶음(이름에서 숫자를 뗀 것)마다 가장 큰 파일 하나(종류당 최대 20개)와 종류를 모르는 파일 전부다. 이전에는 submodule이 늘 공정 파일(`FUNC_FNC_PROC_*`)이라 함수·값·오류 줄 규칙을 확인하지 못했다.
 
 - HTTP·스키마·`max_lines=200`·승인 조건은 그대로다. 기존 30개 분모와 집계는 바뀌지 않는다.
 - 고르는 파일이 바뀌어 표본 서명이 달라진다. 배포 전에 검증만 하고 승인하지 않은 프로파일은 승인할 때 다시 검증을 요구받는다. 승인된 프로파일은 영향이 없다.

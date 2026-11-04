@@ -1,12 +1,12 @@
 # Electron–Python 실행과 API 연결
 
-> 2026-10-28 · S15P31B107-87 · BE 1 · 기능 브랜치 구현·검증, dev 병합 전
+> 2026-10-28 · S15P31B107-87 · BE 1 · dev 병합(6786ef8)
 
 ## 동작 범위
 
 Electron main이 자신이 실행한 Python 백엔드에만 연결한다. 기존 폴더·알람 파일 선택과 contextIsolation/sandbox/Node integration 차단을 유지하며 앱 단일 인스턴스를 보장한다. 브라우저는 Python을 실행하지 않는다. 기존 분석 화면의 mockAdapter는 그대로 유지하고, 실제 API 연결 통로와 연결 실패·재시도 표시를 추가했다. 화면별 실제 API 전환은 FE 후속 작업이다.
 
-main은 실행마다 32바이트 난수로 새 세션을 만들고, 자식 stdin에 `session`과 절대 `result_directory`를 담은 UTF-8 JSON 한 줄을 보낸다. Python은 `127.0.0.1:0`으로 한 번 바인딩하고 DB/설정/중단 복구 후 `{"type":"ready","port":…}`를 한 번 출력한다. main은 ready 형식과 포트 범위를 검사하고 세션을 붙인 health가 성공해야 `ready`로 표시한다. 기동 기한은 20초다.
+main은 실행마다 32바이트 난수로 새 세션을 만들고, 자식 stdin에 `session`과 절대 `result_directory`를 담은 UTF-8 JSON 한 줄을 보낸다. AI 접속값이 저장돼 있으면 같은 줄에 `ai`를 더한다([AI 접속 설정 -193](ANALYSES_API.md#ai-접속-설정과-시작-주입--193)). Python은 `127.0.0.1:0`으로 한 번 바인딩하고 DB/설정/중단 복구 후 `{"type":"ready","port":…}`를 한 번 출력한다. main은 ready 형식과 포트 범위를 검사하고 세션을 붙인 health가 성공해야 `ready`로 표시한다. 기동 기한은 20초다.
 
 세션은 argv·URL·일반 로그·renderer 응답에 넣지 않는다. main은 자식 stderr를 비우되 원시 내용을 renderer나 앱 로그로 복사하지 않는다. 잘못된 ready·health 실패·기동 시간 초과·자식 종료를 명시적인 실패 상태로 반환한다. 화면은 연결 실패와 `연결 다시 시도` 버튼을 표시한다. 재시작은 이전 자식 정리 후 새 세션과 포트로 실행한다.
 
@@ -110,6 +110,18 @@ npm run test:bridge
 
 이 브랜치는 API 계약·생성 타입의 구현 표시에 따라 listBaselines/createBaseline/previewBaseline/getBaseline을 기존 고정 IPC에 연결한다. 당시 총 39개 operationId였고(지금은 -82 · -83 · -187 비교 API를 더해 46개) 임의 URL·헤더·파일 접근은 열지 않는다. 비교 API 세 개도 같은 고정 IPC로 연결된다(-82 · -83 · -187). -196의 남은 비교 연결 및 -219 화면, -84 실제 분석 연동과 구분한다. 단위 bridge와 Node→Python→SQLite 검사·타입 검사 결과는 [정상 기준 API](BASELINES_API.md)에 연결한다.
 
-## 등록 전 모듈 탐색 추가 (-252, MR !162 미병합)
+## 등록 전 모듈 탐색 추가 (-252, MR !162 dev 병합 e8b230c)
 
-discoverModules POST /api/modules/discover의 요청/응답 타입과 고정 IPC를 공유 계약에서 생성했다. 구현 operationId는 이 브랜치에서 40개다. selected_path/선택 target_date/선택 recent 외 필드·쿼리는 거부한다. FE 화면의 새 탐색 흐름 이전은 후속이며 현재 쓰는 inferPathTemplate/findPmCandidates는 유지한다. [카탈로그 API](CATALOG_API.md)를 따른다.
+discoverModules POST /api/modules/discover의 요청/응답 타입과 고정 IPC를 공유 계약에서 생성했다. 구현 operationId는 병합 당시 40개였다(2026-11-04 46개). selected_path/선택 target_date/선택 recent 외 필드·쿼리는 거부한다. FE 화면의 새 탐색 흐름 이전은 후속이며 현재 쓰는 inferPathTemplate/findPmCandidates는 유지한다. [카탈로그 API](CATALOG_API.md)를 따른다.
+
+## 정상 기준·비교 API 연결 확인 (-196, 2026-11-04)
+
+정상 기준 4개(-81 listBaselines/previewBaseline/createBaseline/getBaseline), 기준 대비 비교 compareBaseline(-82), 모듈 비교 compareModules(-83), 패치 전후 비교 comparePatches(-187)는 모두 계약에서 implemented이고, `npm run api:generate`가 만든 `operationIds`(46개)로 main이 같은 고정 IPC 채널을 등록한다. 따라서 이 작업에서 허용 목록이나 preload를 따로 손대지 않았다. 임의 URL·메서드는 그대로 열지 않는다.
+
+| 완료 조건 | 근거 |
+| --- | --- |
+| 위 7개를 bridge로 호출 | `frontend/src/shared/api-types.ts`의 `operationIds`에 7개 모두 포함, `backend-ipc.ts`가 operationIds마다 채널 등록. -187 이름·경로는 계약(MR !215)에서 확정된 것만 사용 |
+| 요청/응답 타입·오류 전달 일치, 허용 밖 operationId 거부 | `npm run api:check` 46개 계약 검사, `npm run test:bridge:unit` 16개 통과(목록 밖 이름 `toString`·잘못된 입력·승인되지 않은 호출자 `CALLER_NOT_ALLOWED` 거부 포함) |
+| 실제 Node/Electron→Python 연동 | FE 실제 smoke가 최신 Python/FastAPI/SQLite로 호출해 통과: `test:comparisons:api`(compareBaseline·compareModules, [비교 FE 연결](COMPARISON_FRONTEND_INTEGRATION.md)), `test:patch:api`·`test:patch:ab`(comparePatches, -211 A/B 사이트 포함, [패치 FE 연결](PATCH_FRONTEND_INTEGRATION.md)), 정상 기준 4개는 `test:baselines:api`([정상 기준 FE 연결](BASELINE_FRONTEND_INTEGRATION.md)) |
+
+2026-11-04 dev 8bb2555 기준으로 `api:check`·`test:bridge:unit`을 로컬(Windows, Node)에서 다시 돌려 통과했다. 실제 Electron smoke는 FE 담당 기록을 근거로 삼고 이 작업에서 다시 돌리지 않았다(`.build/windows/dev-python` 필요).

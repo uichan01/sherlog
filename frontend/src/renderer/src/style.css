@@ -2,7 +2,7 @@
 :root { --font-sans: "Pretendard Variable", Pretendard, "Malgun Gothic", system-ui, sans-serif; --font-mono: Consolas, ui-monospace, monospace; }
 * { box-sizing: border-box; }
 .selection-appbar { position: sticky; top: 0; width: 100%; height: var(--appbar); display: flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--line); z-index: 20; }
-.sl-logo { display: block; width: auto; height: 28px; flex: none; padding: 2px 5px; border-radius: var(--radius-xs); background: #fff; object-fit: contain; }
+.sl-logo { display: block; width: auto; height: 28px; flex: none; background: transparent; object-fit: contain; }
 .selection-breadcrumb { color: var(--fg-secondary); font-size: 12px; }
 .global-search { position: relative; display: flex; align-items: center; width: min(320px,32vw); margin-left: auto; color: var(--fg-tertiary); }
 .global-search > svg { position: absolute; left: 12px; width: 17px; height: 17px; pointer-events: none; }

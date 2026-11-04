@@ -18,3 +18,8 @@
 .backend-patch-band.is-unavailable { background:var(--surface-subtle); }
 .backend-patch-error { color:var(--danger); }
 @media(max-width:900px) { .backend-patch-inputs { grid-template-columns:minmax(0,1fr); } }
+
+.backend-patch .backend-patch-level { font-weight:600; }
+.backend-patch-level.is-warn { color:var(--warning); }
+.backend-patch-level.is-error { color:var(--danger); }
+.backend-patch .sl-table .is-num { text-align:right; font-variant-numeric:tabular-nums; }

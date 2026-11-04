@@ -2,6 +2,32 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
+
+
+def printable(value, low, high):
+    return isinstance(value, str) and low <= len(value) <= high and value.isascii() and all(33 <= ord(c) <= 126 for c in value)
+
+
+@dataclass(frozen=True)
+class AiConnection:
+    """OpenAI-compatible endpoint (GMS or vLLM, -200). The key never leaves this object in repr/logs."""
+    base_url: str
+    model: str
+    api_key: str = field(default='', repr=False)
+
+    def __post_init__(self):
+        if not printable(self.base_url, 1, 2048):
+            raise ValueError('AI base URL is invalid.')
+        url = urlsplit(self.base_url)
+        loopback = url.hostname in ('127.0.0.1', '::1', 'localhost')
+        if not url.hostname or url.username or url.password or url.query or url.fragment or \
+                not (url.scheme == 'https' or url.scheme == 'http' and loopback):
+            raise ValueError('AI base URL must be https (http only for loopback) without credentials.')
+        if not printable(self.model, 1, 200):
+            raise ValueError('AI model is invalid.')
+        if self.api_key != '' and not printable(self.api_key, 1, 1024):
+            raise ValueError('AI key is invalid.')
 
 
 @dataclass(frozen=True)
@@ -9,10 +35,12 @@ class LocalConfig:
     session_token: str = field(repr=False)
     result_directory: Path | None = None
     sqlite_synchronous: Literal['FULL', 'NORMAL'] = 'FULL'
+    ai: AiConnection | None = None
 
     def __post_init__(self):
-        token = self.session_token
-        if not isinstance(token, str) or not 32 <= len(token) <= 512 or not token.isascii() or not all(33 <= ord(c) <= 126 for c in token):
+        if not printable(self.session_token, 32, 512):
             raise ValueError('Session must contain 32 to 512 printable ASCII characters.')
         if self.sqlite_synchronous not in ('FULL', 'NORMAL'):
             raise ValueError('SQLite synchronous must be FULL or NORMAL.')
+        if self.ai is not None and not isinstance(self.ai, AiConnection):
+            raise ValueError('AI connection is invalid.')

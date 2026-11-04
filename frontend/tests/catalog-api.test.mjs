@@ -39,10 +39,39 @@ test('changed settings reject list queries until a fresh registration; failed/ab
 test('real selection model returns backend-only metadata and clears stale page replies on module/date changes',async()=>{
  const f=fixture(),a=f.adapter(),model=new SelectionModel(a);await model.loadRegistered();await model.chooseDate('20261015');const selection=model.selection()
  assert.equal(selection.dataSource,'backend');assert.equal(selection.pathSource,'settings-api');assert.equal(selection.resolvedPath,'C:\\logs\\20261015');selection.summary.files[0].source_file='mutated';assert.equal(model.selection().summary.files[0].source_file,'a.log')
- let finish;f.api.listCatalogFiles=()=>new Promise(resolve=>finish=resolve);const pending=model.loadSummary('next');await new Promise(resolve=>setTimeout(resolve,0));await model.changeMonth(1);finish(ok({...page([file()]),total_files:1}));await pending
+ let finish;f.api.listCatalogFiles=()=>new Promise(resolve=>finish=resolve);const pending=model.loadSummary('next');await new Promise(resolve=>setTimeout(resolve,0));const monthChange=model.changeMonth(1);finish(ok({...page([file()]),total_files:1}));await monthChange;await pending
  assert.equal(model.snapshot().summary,null);assert.equal(model.snapshot().date,'');assert.equal(model.selection(),null);model.dispose()
 })
 test('wrong dates, duplicate file refs and invalid sizes fail validation',async()=>{
  const f=fixture(),a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal)
  for(const files of [[{...file(),date:'20261016'}],[file(),file()],[{...file(),size:-1}]]){f.api.listCatalogFiles=async()=>ok({...page(files),total_files:files.length});await assert.rejects(a.getSummary('PM1','20261015',signal),/응답/)}
+})
+
+test('aborted registration and its replacement stay within the two catalog worker slots',async()=>{
+ const f=fixture(),a=f.adapter();let release,active=0,maximum=0
+ const gate=new Promise(resolve=>release=resolve),original=f.api.checkModule
+ f.api.checkModule=async input=>{active++;maximum=Math.max(maximum,active);await gate;active--;return original(input)}
+ const first=new AbortController(),old=a.loadRegistered(first.signal)
+ // Install a rejection handler before aborting; a real IPC worker is still running.
+ const cancelled=assert.rejects(old,{name:'AbortError'})
+ await new Promise(resolve=>setImmediate(resolve));first.abort()
+ const latest=a.loadRegistered(new AbortController().signal)
+ await new Promise(resolve=>setImmediate(resolve));const peak=maximum;release()
+ await cancelled;const result=await latest
+ assert.equal(peak,1);assert.equal(result.modules.length,2)
+})
+
+test('rapid month changes wait for uncancellable IPC and skip a cancelled queued request',async()=>{
+ const f=fixture(),a=f.adapter();await a.loadRegistered(new AbortController().signal)
+ let release;const gate=new Promise(resolve=>release=resolve),calls=[]
+ f.api.listLogDates=async({query})=>{calls.push(query.month);if(query.month==='202610')await gate;return ok(page([{date:query.month+'15',analyzed:false}]))}
+ const first=new AbortController(),skipped=new AbortController()
+ const old=a.getMonth('PM1','2026-10',first.signal),cancelled=assert.rejects(old,{name:'AbortError'})
+ await new Promise(resolve=>setImmediate(resolve));first.abort()
+ const middle=a.getMonth('PM1','2026-11',skipped.signal),cancelledMiddle=assert.rejects(middle,{name:'AbortError'})
+ await new Promise(resolve=>setImmediate(resolve));skipped.abort()
+ const latest=a.getMonth('PM1','2026-12',new AbortController().signal)
+ await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(calls,['202610']);release()
+ await cancelled;await cancelledMiddle;assert.deepEqual((await latest).map(day=>day.date),['20261215'])
+ assert.deepEqual(calls,['202610','202612'])
 })

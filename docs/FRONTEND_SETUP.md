@@ -284,3 +284,11 @@ listJobs/deleteJob으로 날짜·설비/PM·상태·분석 종류·서버 페이
 ## 실제 패치 전후 비교 (S15P31B107-221)
 
 실제 저장 결과의 좌측 패치 비교에서 같은 모듈의 완료한 전체 분석 A/B를 선택한다. comparePatches의 저장 사건·알람 횟수·공정/Step 평균 차이와 경고·결측 사유를 표시하고 A/B 원본 분석으로 이동한다. 기존 목업 화면과 분리한다. `npm run test:patch:api`는 자체 합성 로그와 격리 결과 폴더를 사용하며 먼저 `npm run build`가 필요하다. 검증 결과와 현재 API 제한은 [실제 패치 비교 FE 연결](PATCH_FRONTEND_INTEGRATION.md)을 참고한다.
+
+## 패치 WARN·ERROR 로그 변화 (S15P31B107-273)
+
+실제 패치 비교에 events의 문장 패턴별 A/B 줄 수와 변화, 최대 500종류 절단 안내를 추가했다. `npm run build` 후 `npm run test:patch:ab`는 -211 사이트 A/B 정답 세트를 자체 생성해 실제 분석하고 화면을 대조한다. 기존 S3/S5 회귀는 `npm run test:patch:api`다. [패치 비교 검증 기록](PATCH_FRONTEND_INTEGRATION.md)에 실제·모의 검증과 제한을 구분했다.
+
+## 새 분석 임시 보관 복원 (S15P31B107-281)
+
+보관한 초안의 모듈·날짜·조회 월과 입력 경로를 복원하고 실제 카탈로그는 재조회한다. `npm run build` 후 `npm run test:drafts`로 목업 초안 전환과 실제 Electron 메타데이터 복원을 점검한다. 실패/경로 변경은 이전 파일 목록으로 진행하지 않으며, 세션 밖 초안 보존은 포함하지 않는다. 상세는 [새 분석 모달](ANALYSIS_WIZARD_MODAL.md)의 281번 절을 따른다.

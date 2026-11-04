@@ -19,6 +19,16 @@ export interface DaySummary {
   previousCursor?: string | null
 }
 export interface Registration { modules: ModuleInfo[]; initialMonth: string; defaultModuleId?: string }
+// Session-only input checkpoint. Access and file results must be queried again on restore.
+export interface LogSelectionDraft {
+  source: 'mock' | 'backend'
+  modules: ModuleInfo[]
+  moduleId: string
+  month: string
+  date: string
+  selectedPath: string
+  pathSource: PathSource
+}
 export interface LogSelectionAdapter {
   readonly source: 'mock' | 'backend'
   loadRegistered?(signal: AbortSignal): Promise<Registration>
