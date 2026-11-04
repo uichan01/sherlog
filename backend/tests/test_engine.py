@@ -292,6 +292,15 @@ def test_file_anomalies_show_up_instead_of_dropping_lines(tmp_path, data, want):
     assert_positions(path, events)
 
 
+def test_nul_line_is_not_glued_by_continuation(tmp_path):
+    # continuation이 켜져도 NUL 채움 줄은 앞 기록에 붙지 않는다. 붙으면 사유 없이 continued로만 세어진다
+    path = tmp_path / "Submodule1_10.log"
+    path.write_bytes(START + b"\r\n" + b"\0" * 64 + b"\r\n")
+    (start, nul_line), stats = parse(path, profile(continuation=True))
+    assert (start.message, stats.continued) == ("subfunction1 Start.", 0)
+    assert (nul_line.parse_status.value, nul_line.unparsed_reason) == ("unparsed", "header_mismatch,nul_bytes")
+
+
 def test_file_name_groups():
     assert match_file(profile(), "Submodule13_18.log") == {"submodule": "Submodule13", "hour": "18"}
     assert match_file(profile(), "sequence_18.log") is None

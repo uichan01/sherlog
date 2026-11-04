@@ -188,7 +188,7 @@ class _LineParser:
         if not text.strip():  # 문자열 속 줄바꿈이 남긴 빈 줄(10-29 멘토). 정보가 없어 건너뛰고 행 번호는 그대로 센다
             return None
         head = self.header_re.match(text)
-        if head is None and log_profile.continuation and events:
+        if head is None and log_profile.continuation and events and not nul:  # NUL 줄은 붙이지 않고 사유와 함께 따로 남긴다
             events[-1].message += "\n" + text
             return None
 
