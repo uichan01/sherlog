@@ -115,7 +115,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | -268 | 이어진 · 완료 | MR !204·dev 85e5adee 병합·Jira 완료. [단계별 취소 측정](ANALYSIS_BENCHMARK.md#단계별-취소-측정)에서 파싱·분석·저장 중 취소 응답과 종료 지연을 기록한다. |
 | -269 | 이어진 · MR 검토 대기 | [Windows 자원 측정](ANALYSIS_BENCHMARK.md#windows-프로세스-자원-측정)에서 백엔드와 작업자의 누적 CPU 시간과 표본별 작업 집합 크기를 기록한다. |
 | -193 | 이어진 · 해야 할 일 | -200(AI 접속/켬·끔 결정)과 AI provider 계약/구현을 확인해 설정·주입 연결. -200은 아직 해야 할 일 |
-| -203 | 정의찬 · 작업 브랜치 구현·검증, dev 미병합(Jira 해야 할 일 유지) | 실제 파일/프로파일/작업/정상 기준 API→Toby GPT-4o 2건 완료. 표준 기동 -193·실제 Electron/설치본은 별도. [결과·남은 범위](TOBY_JOB_PIPELINE_RESULTS.md) |
+| -203 | 정의찬 · 작업 브랜치 구현·검증, dev 미병합(Jira 해야 할 일 유지) | 실제 파일/작업/기준 API→Toby 검증 후, [동일 입력5건 독립/연동 실호출](TOBY_PAIRED_PIPELINE_RESULTS.md) 완료. 입력·핵심 반환 위치5/5일치, 양쪽 우선 조사 정답4/5·복수 오류 누락은 공통 한계. 표준 기동 -193·Electron/설치본은 별도. [전체 경로](TOBY_JOB_PIPELINE_RESULTS.md) |
 | -228 | 이어진 · 해야 할 일 | 비AI 실행은 -261에서 먼저 검증. -193/-202/-203의 실제 adapter 소스·리소스·의존성이 확정되면 Windows 번들 import·주입·호출 검증 |
 | -196 | 이어진 · 해야 할 일 | -81은 병합. -82/-83/-187 비교 API는 생성 bridge(operationIds)에 자동으로 들어감 — 남은 일은 허용 목록·화면 쪽 확인 |
 | -187 | 강현지 · MR !215 검토 대기 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187) `POST /api/comparisons/patches`. 사건(묶음 키별)·알람(ID별)·WARN·ERROR 줄(템플릿별)·Step 시간(-83 계산), 계약 새로 추가. -211 A/B 정답과 대조 통과 |

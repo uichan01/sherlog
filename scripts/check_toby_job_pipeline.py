@@ -28,6 +28,10 @@ from api.toby_adapter import TobyStorageAdapter
 from api.toby_provider import TobyProvider
 from ai.toby.incident_analyzer import GMS_ENDPOINT
 from ai.toby.log_pipeline import connect, ingest
+from ai.toby.native_bridge import native_execution
+from ai.toby.normal_baseline import from_db
+from ai.toby.service import analyze_incident_from_db
+from ai.toby.incident_analyzer import request_audit, CALL_USAGE
 from check_toby_input_parity import compare
 
 
@@ -144,6 +148,68 @@ def choose_incident(client, job_id, anchor=None):
     raise ValueError('No supported process incident; use another synthetic case')
 
 
+def standalone_pair(runtime, output, baseline, incident, args, provider, backend_private):
+    """Independent file ingest DB + the exact same approved normal executions.
+
+    Only the selected incident boundary is shared, never a cause label or a
+    model answer. Original file positions map sample boundaries into this DB.
+    """
+    db = connect(output / 'standalone.sqlite')
+    try:
+        by_position = {(r['source_file'].replace('\\', '/'), r['source_line']): r['id'] for r in db.execute(
+            'SELECT id,source_file,source_line FROM events')}
+        selected = set()
+        with runtime.database.reader() as unit:
+            for sample in baseline['samples']:
+                if not sample['included']:
+                    continue
+                row = unit.fetchone('SELECT * FROM execution WHERE job_id=? AND execution_id=?',
+                                    (sample['job_id'], sample['execution_id']))
+                event = unit.fetchone('''SELECT e.event_id,f.source_file FROM parsed_event e JOIN log_file f
+                    ON (f.job_id,f.file_id)=(e.job_id,e.file_id) WHERE e.job_id=? AND e.event_id=?''',
+                    (sample['job_id'], row['start_event_id']))
+                native_id = by_position[(event['source_file'].replace('\\', '/'), int(event['event_id'].rsplit(':', 1)[1]))]
+                selected.add(native_execution(db, row, {row['start_event_id']: native_id}))
+        normal = from_db(db, process_ids=selected, source=baseline['baseline_id'],
+                         source_policy='be_applied_included_processes')
+        audit = []
+        CALL_USAGE.clear()
+        began = time.perf_counter()
+        with request_audit(audit, count_tokens=provider.count_tokens):
+            result = analyze_incident_from_db(db, incident, normal,
+                base_url=args.base_url, model=args.model, rounds=5)
+        result['elapsed_seconds'] = round(time.perf_counter()-began, 3)
+        save(output, 'standalone_analysis.json', result)
+        save(output, 'standalone_private_audit.json', audit)
+        def roles(value):
+            answer = value['answer']
+            def position(eid):
+                if eid is None:
+                    return None
+                row = db.execute('SELECT source_file,source_line FROM events WHERE id=?', (eid,)).fetchone()
+                return [row[0].replace('\\', '/'), row[1]] if row else ['unknown_event', eid]
+            return dict(primary=position(answer.get('primary_event_id')),
+                first_signal=position(answer.get('roles', {}).get('first_observed_signal_id')),
+                last_observed=position(answer.get('roles', {}).get('last_observed_event_id')),
+                candidate_positions=sorted({tuple(position(c['lead_event_id']))
+                    for c in answer.get('cause_candidates', []) if c.get('lead_event_id') is not None}))
+        left, right = roles(result), roles(backend_private)
+        backend_audit = backend_private['private_prompt_audit']
+        first_equal = all(audit[0][k] == backend_audit[0][k] for k in ('system', 'user'))
+        pair = dict(standalone_status=result['status'], standalone_elapsed_seconds=result['elapsed_seconds'],
+            standalone_model_calls=len(result['api_calls']), standalone=left, backend=right,
+            first_model_input_equal=first_equal,
+            primary_equal=left['primary'] == right['primary'],
+            first_signal_equal=left['first_signal'] == right['first_signal'],
+            last_observed_equal=left['last_observed'] == right['last_observed'],
+            candidate_positions_equal=left['candidate_positions'] == right['candidate_positions'],
+            standalone_max_input_plus_output=max(x['input_tokens_preflight'] + x['max_output_tokens'] for x in audit))
+        save(output, 'paired_comparison.json', pair)
+        return pair
+    finally:
+        db.close()
+
+
 def main(args, provider=None):
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -232,6 +298,10 @@ def main(args, provider=None):
                 model_calls=len(private['api_calls']), sources_match=all(source_checks), source_count=len(source_checks),
                 max_input_plus_output=max(x['input_tokens_preflight']+x['max_output_tokens'] for x in private['private_prompt_audit']))
             assert toby['baseline_id'] == baseline['baseline_id'] and all(source_checks)
+            if getattr(args, 'compare_standalone', False):
+                print('Calling standalone Toby with identical files, incident and normal samples...', flush=True)
+                summary['paired_comparison'] = standalone_pair(runtime, output, baseline,
+                    parity['native_incident'], args, provider, private)
         else:
             dry = TobyStorageAdapter(runtime.database).analyze(target['job_id'], incident['incident_id'], dry_run=True)
             assert dry['initial_context']['normal_source'] == baseline['baseline_id']
@@ -246,6 +316,7 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--normal-samples', type=int, default=5, choices=range(1, 11))
     parser.add_argument('--live', action='store_true')
+    parser.add_argument('--compare-standalone', action='store_true', help='With --live, also call standalone Toby on identical input')
     parser.add_argument('--base-url', default=GMS_ENDPOINT)
     parser.add_argument('--model', default='gpt-4o')
     args = parser.parse_args()
