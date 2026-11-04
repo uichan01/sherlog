@@ -22,6 +22,11 @@ BUILD = ROOT / '.build'
 CONFIG = ROOT / 'deploy/windows/python-runtime.json'
 LOCK = ROOT / 'deploy/windows/requirements.lock'
 PACKAGES = ('api', 'parsing', 'storage', 'analysis')
+# -228: the BPE file tiktoken would fetch on the first AI analysis (gpt-4o family, ai/toby/provider.py).
+# Shipped under the cache name tiktoken itself uses so the installed app never downloads it; tiktoken
+# re-checks the same SHA256 when reading it.
+TOKENIZERS = {'https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken':
+              '446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d'}
 
 
 def toby_runtime_sources():
@@ -96,25 +101,37 @@ def extract(archive, directory):
         bundle.extractall(directory)
 
 
-def download_python(config, cache, offline):
-    archive = cache / config['archive']
+def fetch(url, sha256, archive, offline, host, label):
+    """Download once into the verified cache; --offline uses only the cache. The hash is always rechecked."""
     if not archive.exists():
         if offline:
             raise ValueError('Offline cache is missing ' + archive.name)
-        if not config['url'].startswith('https://www.python.org/ftp/python/'):
-            raise ValueError('Unexpected Python download host.')
+        if not url.startswith(host):
+            raise ValueError(f'Unexpected {label} download host.')
         temporary = archive.with_suffix('.download')
         try:
-            with urlopen(config['url'], timeout=60) as response, temporary.open('wb') as output:
+            with urlopen(url, timeout=60) as response, temporary.open('wb') as output:
                 shutil.copyfileobj(response, output)
-            if digest(temporary) != config['sha256']:
-                raise ValueError('Python archive SHA256 mismatch.')
+            if digest(temporary) != sha256:
+                raise ValueError(f'{label} SHA256 mismatch.')
             temporary.replace(archive)
         finally:
             temporary.unlink(missing_ok=True)
-    if digest(archive) != config['sha256']:
-        raise ValueError('Python archive SHA256 mismatch; remove the corrupt cached archive.')
+    if digest(archive) != sha256:
+        raise ValueError(f'{label} SHA256 mismatch; remove the corrupt cached file.')
     return archive
+
+
+def download_python(config, cache, offline):
+    return fetch(config.get('url', ''), config['sha256'], cache / config['archive'], offline,
+                 'https://www.python.org/ftp/python/', 'Python archive')
+
+
+def tokenizer_files(cache, offline):
+    """{cache name tiktoken uses (sha1 of the URL): verified cached file}."""
+    return {hashlib.sha1(url.encode()).hexdigest(): fetch(url, sha256, cache / url.rsplit('/', 1)[1], offline,
+                                                         'https://openaipublic.blob.core.windows.net/encodings/', 'Tokenizer')
+            for url, sha256 in TOKENIZERS.items()}
 
 
 def pip(*arguments):
@@ -168,6 +185,7 @@ def build(output, offline=False):
     cache = BUILD / 'download-cache'
     cache.mkdir(parents=True, exist_ok=True)
     archive = download_python(config, cache, offline)
+    tokenizers = tokenizer_files(cache, offline)
     with tempfile.TemporaryDirectory(prefix='backend-', dir=output.parent) as temporary:
         work = Path(temporary)
         wheels, bundle = work / 'wheels', work / 'bundle'
@@ -208,6 +226,9 @@ def build(output, offline=False):
                 destination = bundle / 'app' / relative
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / relative, destination)
+        (bundle / 'app/tiktoken_cache').mkdir(parents=True)
+        for name, source in tokenizers.items():
+            shutil.copyfile(source, bundle / 'app/tiktoken_cache' / name)
         shutil.copyfile(LOCK, bundle / 'requirements.lock')
         shutil.copyfile(CONFIG, bundle / 'python-runtime.json')
         notices(site, bundle / 'THIRD_PARTY_LICENSES.md')
