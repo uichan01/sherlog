@@ -39,6 +39,13 @@ observation, not the first signal of this incident or a strong cause candidate.
 Do not infer physical recovery or unrelatedness from a recovery word alone;
 check the supplied execution, request/channel identifiers, and later events.
 Use null if the available raw events do not establish a first abnormal observation.
+For a non-null first_observed_signal_id, include a finding whose event_id is that
+ID and describe both its abnormal observation and its incident link. Being cited
+as supporting context, sharing an execution, or preceding an ERROR does not make
+a command or ordinary waiting message abnormal. Use per-event normal comparisons
+with the matching recipe/Step/unit. A possible incident relationship and an
+unconfirmed physical cause can coexist. Review earlier retained observations;
+do not substitute the first row of a later page for an earlier relevant signal.
 primary_event_id is the single most informative raw event for an engineer to open
 first. It may be later than first_observed_signal_id and may be a clearer direct
 error message. Do not copy primary_event_id into first_observed_signal_id by default.
@@ -69,6 +76,16 @@ is not the first signal of this incident without an execution/request link,
 an explicit cross-module log link, or direct-error evidence citing that row.
 For an open execution with no abnormal event, keep first_observed_signal_id
 null and report the last observed unfinished child in last_observed_event_id.
+last_observed_event_id is applicable ONLY when incident.kind is
+OPEN_AT_CAPTURE_END or END_NOT_RECORDED. For every other incident kind,
+including an execution with a recorded ABORTED End, return
+last_observed_event_id: null. Do not use this field for the latest event in
+the Process, the source file, another execution, or the overall capture.
+For an applicable open incident, choose only a raw event actually supplied
+for that unfinished execution or its unfinished child. If that raw event
+has not been supplied, retrieve it or return null. An ID in an execution
+summary alone is not permission to cite the unseen event. Never extrapolate
+an event ID from a numeric sequence.
 """
 
 
@@ -118,6 +135,9 @@ def analyze_v2(tools: InvestigationToolsV2, *, base_url: str | None, model: str 
                 role_ids.extend(value)
         if roles.get("cause_status") not in ("direct_log_evidence", "plausible", "unknown"):
             issues.append("cause_status_invalid")
+        if (roles.get("last_observed_event_id") is not None
+                and tools.incident.get("kind") not in ("OPEN_AT_CAPTURE_END", "END_NOT_RECORDED")):
+            issues.append("last_observed_event_id_not_applicable_to_incident")
     invalid_role_ids = sorted({x for x in role_ids if x not in visible})
     if invalid_role_ids:
         issues.append("role_event_id_not_in_final_input")

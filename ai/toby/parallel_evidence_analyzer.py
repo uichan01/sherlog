@@ -52,6 +52,8 @@ def semantic_issues(expected: dict, assessment: dict) -> list[str]:
         issues.append("link_claim_without_supporting_citation")
     if relation == "linked_candidate" and different:
         issues.append("link_claim_with_different_identifiers")
+    if links and relation == 'not_established' and not support_ids and not counter_ids:
+        issues.append('observed_identifier_link_not_addressed_by_citations')
     linked_focus_ids = {item["focus_event_id"] for item in links}
     if relation == "linked_candidate" and linked_focus_ids & counter_ids:
         issues.append("shared_identifier_focus_event_used_as_counter")
@@ -66,7 +68,7 @@ def semantic_issues(expected: dict, assessment: dict) -> list[str]:
     return issues
 
 
-def _followup_input(tools: InvestigationToolsV3, first_answer: dict) -> dict:
+def _followup_input(tools: InvestigationToolsV3, first_answer: dict, *, max_raw_events=48) -> dict:
     candidates = tools.last_facts.get("parallel_relation_evidence", [])
     ids = set()
     for item in candidates:
@@ -91,7 +93,7 @@ def _followup_input(tools: InvestigationToolsV3, first_answer: dict) -> dict:
             for event_id in sorted(ids)]
     rows = [row for row in rows if row is not None]
     rows.sort(key=lambda row: (row["ts"], row["id"]))
-    if len(rows) > 48:
+    if len(rows) > max_raw_events:
         raise ValueError("parallel follow-up evidence budget exceeded; partition candidates")
     return {"incident": tools.incident,
             "first_analysis": {"primary_event_id": primary,

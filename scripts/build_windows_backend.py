@@ -24,6 +24,11 @@ LOCK = ROOT / 'deploy/windows/requirements.lock'
 PACKAGES = ('api', 'parsing', 'storage', 'analysis')
 
 
+def toby_runtime_sources():
+    """Ship only Toby runtime modules, never evaluation logs or test fixtures."""
+    return [ROOT / 'ai/__init__.py', *(ROOT / 'ai/toby').glob('*.py')]
+
+
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -36,6 +41,7 @@ def inputs():
                      if path.is_file() and path.suffix in ('.py', '.json', '.sql')
                      and '__pycache__' not in path.parts and 'examples' not in path.parts
                      and path.name != 'bench.py')
+    paths.extend(toby_runtime_sources())
     return {path.relative_to(ROOT).as_posix(): digest(path) for path in sorted(paths)}
 
 
@@ -195,6 +201,11 @@ def build(output, offline=False):
         for relative in inputs():
             if relative.startswith('backend/') and relative.split('/')[1] in PACKAGES:
                 destination = bundle / 'app' / Path(relative).relative_to('backend')
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / relative, destination)
+            elif relative == 'ai/__init__.py' or (relative.startswith('ai/toby/')
+                                                  and Path(relative).parent == Path('ai/toby')):
+                destination = bundle / 'app' / relative
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / relative, destination)
         shutil.copyfile(LOCK, bundle / 'requirements.lock')

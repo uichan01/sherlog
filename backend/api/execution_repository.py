@@ -21,6 +21,37 @@ def array(values):
     return json.dumps(list(values), ensure_ascii=True)
 
 
+def metadata_event_refs(metrics):
+    """Read hierarchy._metadata output and older flat stored references.
+
+    The recorded status is diagnostic only. Attribute values and conflicts are
+    still recomputed below from the referenced original events.
+    """
+    refs = metrics.get('metadata_refs', [])
+    if isinstance(refs, dict):
+        flattened = []
+        for value in refs.values():
+            if (not isinstance(value, dict) or value.get('status') not in ('missing', 'confirmed', 'conflict')
+                    or not isinstance(value.get('event_ids'), list)):
+                invalid_evidence()
+            flattened.extend(value['event_ids'])
+        refs = flattened
+    if not isinstance(refs, list) or any(not isinstance(value, str) or not value for value in refs):
+        invalid_evidence()
+    return set(refs)
+
+
+def boundary_event_ref(metrics):
+    # hierarchy emits boundary_event_id; older API fixtures used the longer key.
+    current, legacy = metrics.get('boundary_event_id'), metrics.get('boundary_end_event_id')
+    if current is not None and legacy is not None and current != legacy:
+        invalid_evidence()
+    value = current if current is not None else legacy
+    if value is not None and (not isinstance(value, str) or not value):
+        invalid_evidence()
+    return value
+
+
 def ancestors(unit, job_id, ids):
     ids = set(ids)
     if not ids:
@@ -72,13 +103,11 @@ class ExecutionResolver:
             for row in chain:
                 event_ids.update(value for value in (row['start_event_id'], row['end_event_id']) if value)
         for key, metrics in process_metrics.items():
-            refs = metrics.get('metadata_refs', [])
-            if not isinstance(refs, list) or any(not isinstance(value, str) or not value for value in refs):
-                invalid_evidence()
-            self.refs[key] = set(refs)
+            refs = metadata_event_refs(metrics)
+            self.refs[key] = refs
             event_ids.update(refs)
         for metrics in self.metrics.values():
-            boundary = metrics.get('boundary_end_event_id')
+            boundary = boundary_event_ref(metrics)
             if boundary is not None:
                 if not isinstance(boundary, str):
                     invalid_evidence()
@@ -159,7 +188,7 @@ class ExecutionResolver:
             if micros is not None:
                 value, method = micros / 1000, 'run_end'
         elif row['pairing_status'] == 'boundary_only' and start and end is None:
-            ref = self.metrics[row['execution_id']].get('boundary_end_event_id')
+            ref = boundary_event_ref(self.metrics[row['execution_id']])
             # A recovery boundary must be the actual end of an ancestor.
             if ref and any(parent['end_event_id'] == ref for parent in chain[1:]):
                 micros, reason = elapsed_us(start['ts'], self.events[ref]['ts'])

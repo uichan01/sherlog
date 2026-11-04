@@ -5,15 +5,38 @@ import json
 import os
 import re
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 import urllib.error
 import urllib.request
 from .llm_tools import InvestigationTools
+from .log_pipeline import NUMBER, extract_readings
 
 GMS_ENDPOINT="https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions"
 CALL_USAGE=[]
+_REQUEST_AUDIT: ContextVar[list | None] = ContextVar("toby_request_audit", default=None)
+_TOKEN_COUNTER: ContextVar[object | None] = ContextVar("toby_token_counter", default=None)
+_CONNECTION_KEY: ContextVar[str | None] = ContextVar("toby_connection_key", default=None)
+
+
+@contextmanager
+def request_audit(records: list, *, count_tokens=None, api_key: str | None = None):
+    """Capture exact model inputs privately without changing Toby decisions."""
+    token = _REQUEST_AUDIT.set(records)
+    counter_token = _TOKEN_COUNTER.set(count_tokens)
+    key_token = _CONNECTION_KEY.set(api_key)
+    try:
+        yield
+    finally:
+        _CONNECTION_KEY.reset(key_token)
+        _TOKEN_COUNTER.reset(counter_token)
+        _REQUEST_AUDIT.reset(token)
 
 
 def _api_key(base_url: str) -> str:
+    configured = _CONNECTION_KEY.get()
+    if configured is not None:
+        return configured or 'EMPTY'
     if "gms.ssafy.io" in base_url:
         value=os.environ.get("GMS_API_KEY")
         if not value:
@@ -42,6 +65,14 @@ def _json_response(base_url: str, model: str, system: str, user: str, max_tokens
     payload={"model":model,"messages":[{"role":"system","content":system},
         {"role":"user","content":user}],"max_tokens":max_tokens,"temperature":0,
         "response_format":{"type":"json_object"}}
+    counter = _TOKEN_COUNTER.get()
+    input_tokens = None
+    if counter is not None:
+        input_tokens = counter(model, payload["messages"])
+        if type(input_tokens) is not int or input_tokens < 0:
+            raise ValueError("Toby requires an exact nonnegative model token count")
+        if input_tokens + max_tokens > 30_000:
+            raise ValueError("Toby model request exceeds the 30,000 token context limit")
     data=json.dumps(payload,ensure_ascii=False).encode("utf-8")
     req=urllib.request.Request(url,data=data,headers={"Content-Type":"application/json",
         "Authorization":"Bearer "+_api_key(base_url)})
@@ -62,6 +93,13 @@ def _json_response(base_url: str, model: str, system: str, user: str, max_tokens
     CALL_USAGE.append({"usage":body.get("usage",{}),"elapsed_seconds":round(time.perf_counter()-began,3),
                        "model":body.get("model",model)})
     content=body["choices"][0]["message"]["content"].strip()
+    audit = _REQUEST_AUDIT.get()
+    if audit is not None:
+        audit.append({"model": model, "system": system, "user": user,
+                      "input_tokens_preflight": input_tokens,
+                      "max_output_tokens": max_tokens, "usage": body.get("usage", {}),
+                      "finish_reason": body["choices"][0].get("finish_reason"),
+                      "response_content": content})
     if content.startswith("```"):
         content=content.split("\n",1)[-1].rsplit("```",1)[0].strip()
     try:
@@ -97,6 +135,39 @@ def _bounded(value: dict, max_chars: int) -> str:
     return json.dumps(copy,ensure_ascii=False,default=str)
 
 
+def _final_context_text(value: dict, required_raw_ids: set[int], max_chars=52000) -> str:
+    """Bound final input while preserving incident and retained search evidence.
+
+    The graph already summarizes boundary rows. Optional boundary duplicates
+    must not displace the direct error, recovered signal or earliest retained
+    measurement. Fail explicitly if required evidence itself cannot fit.
+    """
+    packet = json.loads(json.dumps(value, ensure_ascii=False))
+    required_boundaries = {packet['anchor']['id']}
+    for node in packet.get('execution_graph', []):
+        if node['id'] in (packet['incident'].get('execution_id'), packet['incident'].get('process_id')):
+            required_boundaries.update((node.get('start_event_id'), node.get('end_event_id')))
+    original_ids = {r['id'] for r in packet.get('raw_events', [])}
+    while len(json.dumps(packet, ensure_ascii=False)) > max_chars:
+        boundary = next((r for r in reversed(packet.get('boundary_events', []))
+                         if r['id'] not in required_boundaries and r['id'] not in required_raw_ids), None)
+        optional = next((r for r in reversed(packet.get('raw_events', []))
+                         if r['id'] not in required_raw_ids), None)
+        if boundary is not None:
+            packet['boundary_events'].remove(boundary)
+            packet['boundaries_truncated'] = True
+        elif optional is not None:
+            packet['raw_events'].remove(optional)
+            packet['normal_comparisons'] = [c for c in packet.get('normal_comparisons', [])
+                                            if c['event_id'] != optional['id']]
+        else:
+            raise ValueError('final_evidence_budget_exceeded: partition incident evidence')
+    included = {r['id'] for r in packet.get('raw_events', [])}
+    if not (required_raw_ids & original_ids) <= included:
+        raise ValueError('Required raw evidence was lost from final context')
+    return json.dumps(packet, ensure_ascii=False)
+
+
 def _search_history_entry(number: int, decision: dict, outputs: list[dict]) -> dict:
     """Keep the model's purpose separate from facts returned by search tools."""
     entry = {"round": number, "llm_reason_unverified": str(decision.get("reason", ""))[:240],
@@ -111,11 +182,124 @@ def _search_history_entry(number: int, decision: dict, outputs: list[dict]) -> d
             "llm_tool_reason_unverified": output.get("llm_tool_reason_unverified"),
             "summary": {k: summary[k] for k in
                         ("scope", "rows_scanned", "candidate_count", "raw_count",
-                         "next_cursor", "includes_other_processes") if k in summary},
+                         "cursor", "next_cursor", "start", "end", "execution_id", "step",
+                         "includes_other_processes") if k in summary},
             "returned_raw_event_ids": [x["id"] for x in result.get("raw_events", [])[:20]],
             "error": output.get("error"),
         })
     return entry
+
+
+def _compact_history(history: list[dict], max_chars: int = 8000) -> list[dict]:
+    """Retain query identity and paging; trim commentary before observed scope."""
+    compact = json.loads(json.dumps(history, ensure_ascii=False))
+    size = lambda: len(json.dumps(compact, ensure_ascii=False))
+    if size() <= max_chars:
+        return compact
+    for entry in compact:
+        entry['llm_reason_unverified'] = entry.get('llm_reason_unverified', '')[:80]
+        for observation in entry['tool_observations']:
+            observation['llm_tool_reason_unverified'] = None
+            ids = observation['returned_raw_event_ids']
+            if len(ids) > 4:
+                observation['returned_raw_event_ids_omitted'] = len(ids) - 4
+                observation['returned_raw_event_ids'] = ids[:2] + ids[-2:]
+    if size() > max_chars:
+        # The full audit is retained privately; never imply omitted queries
+        # were not made, or that their results established a causal fact.
+        omitted = 0
+        while len(compact) > 1 and size() > max_chars - 100:
+            compact.pop(0)
+            omitted += 1
+        compact.insert(0, {'earlier_rounds_omitted': omitted,
+                          'full_history_available_in_private_audit': True})
+    if size() > max_chars:
+        raise ValueError('Search history metadata exceeds its context budget')
+    return compact
+
+
+def _search_memory(trace: list[dict], max_chars: int = 10000) -> dict:
+    """Summarize observed rows, never inferred causes or unseen normal values.
+
+    Repeated query rows count once. Numeric groups preserve Step/execution/
+    metric/unit identity. First observed here does not mean first occurrence
+    in the equipment or even in the complete supplied logs.
+    """
+    known = {}
+    for entry in trace:
+        for output in entry.get('tool_results', []):
+            for row in output.get('result', {}).get('raw_events', []):
+                if type(row.get('id')) is int:
+                    known[row['id']] = row
+    rows = sorted(known.values(), key=lambda row: (row.get('ts', ''), row['id']))
+    metrics, templates = {}, {}
+    for row in rows:
+        identity = (row.get('pm'), row.get('module'), row.get('step_id'), row.get('execution_id'))
+        group = (*identity, row.get('kind'), NUMBER.sub('<NUM>', row.get('message', '')))
+        templates.setdefault(group, []).append(row)
+        seen_readings = set()
+        for metric, value, unit in extract_readings(row.get('message', '')):
+            if (metric, unit) in seen_readings:
+                continue
+            seen_readings.add((metric, unit))  # Match the parser's INSERT OR IGNORE semantics.
+            key = (*identity, metric, unit)
+            metrics.setdefault(key, []).append((row, value))
+    summaries, representatives = [], []
+    for key, readings in metrics.items():
+        first, last = readings[0], readings[-1]
+        low, high = min(readings, key=lambda item: item[1]), max(readings, key=lambda item: item[1])
+        point = lambda item: dict(event_id=item[0]['id'], ts=item[0].get('ts'), value=item[1])
+        summaries.append(dict(pm=key[0], module=key[1], step_id=key[2], execution_id=key[3],
+                              metric=key[4], unit=key[5], observed_samples=len(readings),
+                              first=point(first), last=point(last), minimum=point(low), maximum=point(high)))
+        representatives.extend(item[0] for item in (first, last, low, high))
+    for group in templates.values():
+        representatives.extend((group[0], group[-1]))
+    comparisons = {}
+    for entry in trace:
+        for output in entry.get('tool_results', []):
+            result = output.get('result', {})
+            for deviation in result.get('deviations', []):
+                row = known.get(deviation.get('event_id'), {})
+                scope = result.get('summary', {})
+                reference_step = deviation.get('step', scope.get('step'))
+                group = (scope.get('execution_id'), reference_step, row.get('step_id'),
+                         deviation.get('type'), deviation.get('metric'))
+                point = dict(deviation, reported_reference_step=reference_step,
+                             reported_recipe=deviation.get('recipe', scope.get('recipe')), event_step_id=row.get('step_id'),
+                             reference_is_tool_reported_not_independently_verified=True)
+                comparisons.setdefault(group, []).append(point)
+    comparison_rows = []
+    for group in comparisons.values():
+        comparison_rows.append(group[0])
+        if group[-1] != group[0]:
+            comparison_rows.append(group[-1])
+    unique = {row['id']: row for row in representatives}
+    selected = sorted(unique.values(), key=lambda row: (row.get('ts', ''), row['id']))
+    memory = dict(version='observed-search-memory-v1', observed_only=True, complete_coverage=False,
+                  first_observed_is_not_confirmed_onset=True,
+                  observed_unique_raw_count=len(rows), known_raw_event_ids=sorted(known),
+                  known_ids_omitted=0, metric_summaries=summaries, omitted_metric_groups=0,
+                  comparison_observations=comparison_rows, omitted_comparison_observations=0,
+                  raw_events=selected, omitted_raw_events=len(rows) - len(selected))
+    size = lambda: len(json.dumps(memory, ensure_ascii=False))
+    # Earlier evidence survives later page turns. Discarded raw rows remain
+    # reopenable by known ID, or by replaying the original query in the audit.
+    while size() > max_chars and memory['raw_events']:
+        memory['raw_events'].pop()
+        memory['omitted_raw_events'] += 1
+    while size() > max_chars and memory['metric_summaries']:
+        memory['metric_summaries'].pop()
+        memory['omitted_metric_groups'] += 1
+    while size() > max_chars and memory['comparison_observations']:
+        memory['comparison_observations'].pop()
+        memory['omitted_comparison_observations'] += 1
+    while size() > max_chars and memory['known_raw_event_ids']:
+        memory['known_raw_event_ids'].pop()
+        memory['known_ids_omitted'] += 1
+    if size() > max_chars:
+        raise ValueError('Search memory metadata exceeds its context budget')
+    return memory
 
 
 def _schema_issues(answer: dict) -> list[str]:
@@ -142,15 +326,32 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
             search_system: str | None = None, search_ledger: bool = False) -> dict:
     CALL_USAGE.clear()
     initial=tools.initial()
+    from .search_completion import check_completion
     final_system=final_system or FINAL
     search_system=search_system or SEARCH
+    search_system += ("\nget_parameter_history summarizes the requested module/metric through the incident, "
+                      "using each record's own Step reference, identifier groups, first departure, numeric "
+                      "return/re-exit and last sample; important checkpoint raw events are paged. "
+                      "A normal-range return is not proof of equipment recovery. "
+                      "A SEARCH COMPLETION CHECK may reject finish when an already observed, linked "
+                      "numeric deviation has no history inspection. Choose an appropriate tool to resolve "
+                      "the stated missing evidence; this check is not a root-cause verdict. "
+                      "Do not repeat failed or identical requests. If coverage remains incomplete at the "
+                      "round limit, state that limitation rather than claiming the true onset was found.")
     if search_ledger:
-        search_system += ("\nFor each search request, add a short reason stating what you expect to verify. "
-                          "Treat search reasons as hypotheses; separate them from observed tool results. "
-                          "Review SEARCH HISTORY before choosing another tool or finishing.")
+        search_system += ("\nReview SEARCH HISTORY and SEARCH MEMORY before choosing a tool or finishing. "
+                          "History reasons are unverified model interpretations, not observed facts. "
+                          "Memory values summarize only raw events actually returned by tools, grouped by "
+                          "Step/execution/metric/unit; they are not normal ranges or complete coverage. "
+                          "The first row of the latest page does not replace an earlier observation in memory. "
+                          "A first retained abnormal row does not prove the onset without earlier coverage. "
+                          "Reopen raw IDs when a summary needs verification. Cite a memory ID only if its "
+                          "raw message is supplied, not merely because the ID appears in a summary. "
+                          "Use the existing phase/requests/reason response schema.")
     # Character bound is intentionally below 30k tokens; the exact tokenizer
     # remains deployment-specific and must be checked against server usage.
     initial_text=_bounded(initial,26000)
+    visible_initial=json.loads(initial_text)
     trace=[]
     history=[]
     if dry_run:
@@ -169,16 +370,28 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
         raise ValueError("LLM requires --base-url and --model")
     latest=""
     called=set()
+    completion_feedback=''
+    completion=None
     for number in range(1,rounds+1):
         history_text=("\n[SEARCH HISTORY: tool observations are facts; LLM reasons are unverified]\n"+
-                      json.dumps(history,ensure_ascii=False) if search_ledger and history else "")
-        prompt=initial_text+history_text+"\n[LAST TOOL RESULT]\n"+latest+f"\n[ROUND {number}/{rounds}]"
+                      json.dumps(_compact_history(history),ensure_ascii=False) if search_ledger and history else "")
+        memory_text=("\n[SEARCH MEMORY: observed rows, not a diagnosis]\n"+
+                     json.dumps(_search_memory(trace),ensure_ascii=False) if search_ledger and trace else "")
+        prompt=(initial_text+history_text+memory_text+"\n[LAST TOOL RESULT]\n"+latest
+                +completion_feedback+f"\n[ROUND {number}/{rounds}]")
         decision=_json_response(base_url,model,search_system,prompt)
         if decision.get("phase") not in ("search","finish"):
             decision=_json_response(base_url,model,search_system+"\nPrevious response omitted the required phase. Reply only with phase/search or phase/finish JSON.",prompt)
         trace.append({"round":number,"decision":decision})
         if decision.get("phase")=="finish":
-            break
+            completion=check_completion(tools,visible_initial,trace)
+            accepted=completion['pending_count']==0
+            trace[-1]['finish_accepted']=accepted
+            trace[-1]['completion_check']=completion
+            if accepted:
+                break
+            completion_feedback='\n[SEARCH COMPLETION CHECK: unresolved observations, not causes]\n'+json.dumps(completion,ensure_ascii=False)
+            continue
         if decision.get("phase")!="search" or not isinstance(decision.get("requests"),list):
             latest=json.dumps({"error":"invalid phase or requests"}); continue
         outputs=[]
@@ -206,6 +419,10 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
             outputs.append(output)
         latest=_bounded({"tool_results":outputs},16000)
         trace[-1]["tool_results"]=outputs
+        # Retain exactly what this search request was shown for completion checks.
+        trace[-1]['presented_tool_results']=json.loads(latest).get('tool_results', [])
+        completion=check_completion(tools,visible_initial,trace)
+        completion_feedback='\n[SEARCH COMPLETION CHECK: unresolved observations, not causes]\n'+json.dumps(completion,ensure_ascii=False)
         if search_ledger:
             history.append(_search_history_entry(number, decision, outputs))
     # Preserve raw evidence from each tool round while bounding the final call.
@@ -214,17 +431,29 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
         for output in item.get("tool_results",[]):
             evidence.extend(output.get("result",{}).get("raw_events",[]))
     protected=initial.get("protected_raw_events",[])
-    unique={e["id"]:e for e in [*protected,*evidence]}
+    memory = _search_memory(trace) if search_ledger else None
+    completion=check_completion(tools,visible_initial,trace)
+    completion['status']='budget_exhausted' if completion['pending_count'] else 'no_pending_observed_history'
+    unique={e["id"]:e for e in [*(memory['raw_events'] if memory else []),*protected,*evidence]}
     final_context={"incident":initial["incident"],"anchor":initial["anchor"],
                    "execution_graph":initial["execution_graph"],
                    "boundary_events":initial["boundary_events"],
                    "raw_events":list(unique.values()),
+                   "search_completion":completion,
                    "search_summaries":[o.get("result",{}).get("summary",{}) for t in trace for o in t.get("tool_results",[])]}
     if "observed_facts" in initial:
         final_context["observed_facts"]=initial["observed_facts"]
     if search_ledger:
-        final_context["search_history"]=history
-    final_text=_bounded(final_context,52000)
+        final_context["search_history"]=_compact_history(history)
+        final_context['search_memory']={key: value for key, value in memory.items() if key != 'raw_events'}
+    if callable(getattr(tools, 'normal_comparisons', None)):
+        representatives = {row['id']: row for row in [*(memory['raw_events'] if memory else []), *protected]}
+        final_context['normal_comparisons'] = [comparison for row in representatives.values()
+                                               for comparison in tools.normal_comparisons(row)]
+        final_context['normal_comparison_scope'] = 'retained_representatives_only_not_full_process'
+    required_raw_ids={r['id'] for r in [*protected, *(memory['raw_events'] if memory else [])]}
+    required_raw_ids.update(r['id'] for r in evidence if r.get('kind') in ('error', 'alarm'))
+    final_text=_final_context_text(final_context, required_raw_ids)
     answer=_json_response(base_url,model,final_system,final_text,max_tokens=3000)
     issues=_schema_issues(answer)
     if issues:
@@ -239,6 +468,8 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
     if isinstance(answer.get("limitations"),str):
         answer["limitations"]=[answer["limitations"]]
         normalization_warnings.append("string_limitations_wrapped_as_array")
+    if completion['pending_count'] and isinstance(answer.get('limitations'),list):
+        answer['limitations'].append(f"탐색 예산 내에 관련 수치 {completion['pending_count']}개 계열의 이전·후속 이력 확인을 마치지 못했습니다.")
     issues=_schema_issues(answer)
     provided=json.loads(final_text)
     visible={provided["anchor"]["id"]}
@@ -270,6 +501,8 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
             "incident":tools.incident,"answer":answer,"invalid_citation_ids":invalid,
             "sources":source,"trace":trace,"llm_called":True,
             "search_history":history if search_ledger else None,
+            "search_memory":memory,
+            "search_completion":completion,
             "final_input_raw_event_ids":[e["id"] for e in provided.get("raw_events",[])],
             "initial_input_raw_event_ids":[e["id"] for e in json.loads(initial_text).get("protected_raw_events",[])],
             "api_calls":CALL_USAGE.copy(),

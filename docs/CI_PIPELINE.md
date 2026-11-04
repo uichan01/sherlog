@@ -46,13 +46,15 @@ dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따�
 
   | 잡 | 이 경로가 바뀌면 |
   | --- | --- |
-  | `backend` | `backend/` · `docs/api/` · `docs/architecture/`(스키마 테스트가 테이블 정의와 대조) · `log_generator/` · `dummy_logs/` · `.python-version` · `.gitlab-ci.yml` |
+  | `backend` | `backend/` · `ai/toby/`(실제 provider 어댑터 회귀) · `docs/api/` · `docs/architecture/`(스키마 테스트가 테이블 정의와 대조) · `log_generator/` · `dummy_logs/` · `.python-version` · `.gitlab-ci.yml` |
   | `backend-slow` | 내보내기·DB 코드(`backend/api/timeline_*` · `execution_*` · `job_repository.py` · `backend/storage/`) · 실행기·분석·파싱(`job_executor.py` · `file_pipeline.py` · `backend/analysis/` · `backend/parsing/` · `log_generator/`, -183) · `requirements*.lock` · `pytest.ini` · `test_timeline_exports_api.py` · `test_job_executor.py` · `.python-version` · `.gitlab-ci.yml`. 다른 파일 때문에 느려진 경우는 태그 파이프라인에서 걸러집니다 |
   | `frontend` | `frontend/` · `docs/api/` · `docs/design/`(CSS import) · `.gitlab-ci.yml` |
-  | `windows-backend-bundle` | 아래 문단 |
+  | `windows-backend-bundle` | 아래 문단의 경로 및 `ai/toby/`(동봉 AI 소스 목록 검증) |
   | `api-contract` | 항상. 잡이 하나도 없으면 파이프라인이 생기지 않아 병합이 막히므로 조건을 걸지 않습니다 |
 
   테스트가 새로 이 목록 밖의 파일을 읽게 되면 해당 잡의 `rules: changes`에 경로를 추가합니다.
+
+  - Toby 연동(-203)부터 `backend/pytest.ini`의 `pythonpath = . ..`로 backend와 저장소 루트를 함께 검색합니다. `cd backend`에서 실행하는 CI/로컬 pytest가 별도 환경 변수 없이 형제 `ai.toby`를 가져오기 위한 테스트 설정이며 제품 기동 로직과는 별도입니다.
 
 - **같은 브랜치·MR(또는 `dev`)에 새 커밋이 오면 옛 파이프라인은 자동 취소됩니다** (`interruptible: true`). `preview-deploy`는 배포 도중에 끊기지 않도록 예외이며, 이미 배포가 시작된 파이프라인은 끝까지 돕니다.
 - `backend` · `backend-slow` · `api-contract`는 pip 캐시(`key: pip`)를, `frontend`는 `package-lock.json`별 npm 캐시를 러너에 남겨 다음 잡에서 재사용합니다. 정리는 4절.

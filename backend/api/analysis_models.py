@@ -63,6 +63,138 @@ class AnalysisResponse(ApiModel):
     next_checks: list[str] = Field(max_length=50)
     usage: AnalysisUsage
     selection_evidence_refs: list[EvidenceRef] = Field(max_length=20)
+    engine: Literal['evidence', 'toby'] = 'evidence'
+    toby: 'TobyExplanation | None' = None
+
+
+class TobySource(Citation):
+    source_module: str
+
+
+class TobyFinding(ApiModel):
+    event_id: NonEmpty
+    evidence_event_ids: list[NonEmpty] = Field(max_length=100)
+    counter_event_ids: list[NonEmpty] = Field(default_factory=list, max_length=100)
+    relation_reason: str | None = Field(default=None, max_length=4000)
+    observation_status: Literal['directly_observed', 'inferred', 'unknown']
+    incident_relation: Literal['direct_log_link', 'plausible', 'not_established', 'unrelated']
+    recovery_status: Literal['recovered', 'not_observed', 'unknown']
+    description: str = Field(min_length=1, max_length=4000)
+
+
+class TobyCauseCandidate(ApiModel):
+    role: Literal['direct_failure', 'other_observation', 'preceding_signal']
+    lead_event_id: NonEmpty
+    supporting_event_ids: list[NonEmpty] = Field(max_length=100)
+    counter_event_ids: list[NonEmpty] = Field(max_length=100)
+    incident_relation: Literal['direct_log_link', 'plausible', 'linked_candidate']
+    evidence_strength: Literal['high', 'medium', 'low']
+    physical_cause_status: Literal['not_confirmed']
+    description: str = Field(min_length=1, max_length=4000)
+
+
+class TobyParallelAssessment(ApiModel):
+    execution_id: NonEmpty
+    signal_event_ids: list[NonEmpty] = Field(max_length=100)
+    supporting_event_ids: list[NonEmpty] = Field(max_length=100)
+    counter_event_ids: list[NonEmpty] = Field(max_length=100)
+    relation: Literal['linked_candidate', 'separate_or_recovered', 'not_established']
+    recovery_status: Literal['recovered', 'not_observed', 'unknown']
+    reason: str = Field(min_length=1, max_length=4000)
+
+
+class TobyToolArguments(ApiModel):
+    execution_id: int | None = None
+    event_id: int | None = None
+    event_ids: list[int] | None = None
+    relation: str | None = None
+    cursor: int | None = None
+    before_seconds: int | None = None
+    after_seconds: int | None = None
+    module: str | None = None
+    metric: str | None = None
+
+
+class TobyToolCall(ApiModel):
+    round: int = Field(ge=1)
+    tool: Literal['get_process_inventory', 'get_execution_context', 'get_events_around',
+                  'get_normal_comparison', 'get_parameter_history', 'open_events', 'unsupported_tool']
+    arguments: TobyToolArguments
+    arguments_omitted: bool
+    status: Literal['succeeded', 'failed', 'skipped']
+    error_code: Literal['tool_error', 'duplicate_request', 'invalid_request'] | None
+    scope: str | None
+    start_ts: LocalTime | None
+    end_ts: LocalTime | None
+    includes_other_processes: bool | None
+    rows_scanned: int | None = Field(ge=0)
+    candidate_count: int | None = Field(ge=0)
+    raw_returned: int = Field(ge=0)
+    effective_cursor: int | None = Field(ge=0)
+    next_cursor: int | None = Field(ge=0)
+    unread_next_page: bool
+
+
+class TobyRetrievalHistory(ApiModel):
+    # Numeric arguments are private snapshot IDs, not public BE event/execution IDs.
+    id_namespace: Literal['analysis_snapshot'] = 'analysis_snapshot'
+    model_calls: int = Field(ge=0)
+    tool_calls: int = Field(ge=0)
+    calls: list[TobyToolCall]
+    rows_scanned_total: int | None = Field(ge=0)
+    raw_returned_total: int = Field(ge=0)
+    model_visible_raw_count: int | None = Field(ge=0)
+    final_input_raw_count: int | None = Field(ge=0)
+    pending_queries: int = Field(ge=0)
+    stopped_by_model: bool
+
+
+class TobyExplanation(ApiModel):
+    incident_kind: NonEmpty
+    anchor_event_id: NonEmpty
+    process_execution_id: NonEmpty | None
+    incident_execution_id: NonEmpty | None
+    baseline_id: NonEmpty | None
+    primary_event_id: NonEmpty | None
+    first_observed_signal_id: NonEmpty | None
+    last_observed_event_id: NonEmpty | None
+    abort_observation_event_ids: list[NonEmpty] = Field(max_length=100)
+    parallel_context_event_ids: list[NonEmpty] = Field(max_length=100)
+    cause_status: Literal['direct_log_evidence', 'plausible', 'unknown']
+    findings: list[TobyFinding] = Field(max_length=100)
+    cause_candidates: list[TobyCauseCandidate] = Field(max_length=100)
+    parallel_assessments: list[TobyParallelAssessment] = Field(default_factory=list, max_length=100)
+    physical_cause_confirmed: bool
+    sources: list[TobySource] = Field(max_length=1000)
+    retrieval_history: TobyRetrievalHistory | None = None
+
+    @model_validator(mode='after')
+    def linked(self):
+        known = {source.event_id for source in self.sources}
+        ids = [self.primary_event_id, self.first_observed_signal_id, self.last_observed_event_id,
+               *self.abort_observation_event_ids, *self.parallel_context_event_ids]
+        for finding in self.findings:
+            ids.extend([finding.event_id, *finding.evidence_event_ids, *finding.counter_event_ids])
+        for candidate in self.cause_candidates:
+            ids.extend([candidate.lead_event_id, *candidate.supporting_event_ids, *candidate.counter_event_ids])
+        for assessment in self.parallel_assessments:
+            ids.extend([*assessment.signal_event_ids, *assessment.supporting_event_ids, *assessment.counter_event_ids])
+        if any(value is not None and value not in known for value in ids):
+            raise ValueError('Every Toby role and claim must cite a validated raw source.')
+        if (self.last_observed_event_id is not None
+                and self.incident_kind not in ('OPEN_AT_CAPTURE_END', 'END_NOT_RECORDED')):
+            raise ValueError('A closed incident has no unfinished last-observed role.')
+        return self
+
+
+AnalysisResponse.model_rebuild()
+
+
+def validation_passed(report):
+    if report.get('evidence_version') == 'toby-v1':
+        return all(report.get(key) == 'passed' for key in ('schema', 'citations', 'roles', 'sources'))
+    return (report.get('evidence_version') == 'evidence-v1'
+            and all(report.get(key) == 'passed' for key in ('schema', 'citations', 'numbers', 'claims')))
 
 
 class AnalysisSummary(ApiModel):
@@ -103,6 +235,13 @@ ANALYSIS_RULES = [
 def analysis_schema(schema):
     rules = deepcopy(ANALYSIS_RULES)
     rules[0]['then']['properties']['response'] = deepcopy(schema['properties']['response']['anyOf'][0])
+    rules[0]['then']['properties']['validation'] = {'type': 'object', 'anyOf': [
+        {'required': ['evidence_version', 'schema', 'citations', 'numbers', 'claims'], 'properties': {
+            'evidence_version': {'const': 'evidence-v1'},
+            **{key: {'const': 'passed'} for key in ('schema', 'citations', 'numbers', 'claims')}}},
+        {'required': ['evidence_version', 'schema', 'citations', 'roles', 'sources'], 'properties': {
+            'evidence_version': {'const': 'toby-v1'},
+            **{key: {'const': 'passed'} for key in ('schema', 'citations', 'roles', 'sources')}}}]}
     schema['allOf'] = rules
 
 
@@ -127,10 +266,13 @@ class Analysis(ApiModel):
         if terminal != (self.finished_at is not None):
             raise ValueError('Terminal requests require a finish timestamp.')
         if self.status == 'completed':
-            if self.response is None or any(self.validation.get(k) != 'passed' for k in ('schema', 'citations', 'numbers', 'claims')):
+            if self.response is None or not validation_passed(self.validation):
                 raise ValueError('Completed responses require validation.')
-            if self.validation.get('evidence_version') != 'evidence-v1':
-                raise ValueError('Completed responses require the current evidence validation version.')
+            if self.validation.get('evidence_version') == 'toby-v1':
+                if self.purpose != 'explanation' or self.response.engine != 'toby' or self.response.toby is None:
+                    raise ValueError('Toby requests require their explanation payload.')
+            elif self.response.engine != 'evidence' or self.response.toby is not None:
+                raise ValueError('Legacy validation cannot validate Toby output.')
             if self.purpose != 'explanation' and (self.response.classification is None or not self.response.selection_reason
                                                  or not self.response.selection_evidence_refs):
                 raise ValueError('Selection requires a classification and cited reason.')

@@ -7,7 +7,7 @@ import json
 
 from analysis.ordering import ts_micros
 from api.errors import ApiError
-from api.execution_repository import invalid_evidence
+from api.execution_repository import invalid_evidence, metadata_event_refs
 from api.settings_service import invalid
 
 TIME_KEY = "substr(e.ts,1,19)||'.'||substr(substr(e.ts,21)||'000000',1,6)"
@@ -61,9 +61,7 @@ class TimelineRepository:
         if process['execution_type'] != 'process':
             raise ApiError(422, 'VALIDATION_ERROR', 'process 실행을 선택하세요.')
         self.process = process
-        refs = json.loads(process['metrics_json']).get('metadata_refs', [])
-        if not isinstance(refs, list) or any(not isinstance(ref, str) or not ref for ref in refs):
-            invalid_evidence()
+        refs = sorted(metadata_event_refs(json.loads(process['metrics_json'])))
         self.params = dict(job=job_id, process=process_id, shared=json.dumps(refs), **filters)
         self.params.update(coarse_start=filters['start'][:19] if filters['start'] else None,
                            coarse_end=second_after(filters['end']) if filters['end'] else None)
