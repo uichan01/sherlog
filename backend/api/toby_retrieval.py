@@ -101,4 +101,5 @@ def retrieval_history(result):
         model_visible_raw_count=len(_raw_ids_in_model_requests(audit)) if audit else None,
         final_input_raw_count=len(set(final_ids)) if final_ids is not None else None,
         pending_queries=len(pending),
-        stopped_by_model=any(entry.get('decision', {}).get('phase') == 'finish' for entry in result['trace']))
+        stopped_by_model=any(entry.get('decision', {}).get('phase') == 'finish'
+                             and entry.get('finish_accepted', True) for entry in result['trace']))

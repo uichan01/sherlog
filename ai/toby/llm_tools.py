@@ -99,16 +99,21 @@ class InvestigationTools:
                 score+=3; why.append(f"outside_normal_sample:{m['metric']}")
         return score,why
 
-    def _page(self, rows: list[sqlite3.Row], cursor: int, *, summary: dict) -> dict:
+    def _page(self, rows: list[sqlite3.Row], cursor: int, *, summary: dict,
+              priority_event_ids: list[int] = ()) -> dict:
         if not isinstance(cursor,int) or not 0<=cursor<=10000:
             raise ValueError("invalid cursor")
         counts=Counter((e["module"],e["template"]) for e in rows)
+        priority = {eid: index for index, eid in enumerate(priority_event_ids)}
         ranked=[]
         for e in rows:
             score,why=self._rank(e,counts)
-            if score:
+            if e['id'] in priority:
+                why.append('parameter_history_checkpoint')
+            if score or e['id'] in priority:
                 ranked.append((score,e,why))
-        ranked.sort(key=lambda item:(-item[0],item[1]["ts"],item[1]["id"]))
+        ranked.sort(key=lambda item:(priority.get(item[1]['id'], len(priority)),
+                                     -item[0],item[1]["ts"],item[1]["id"]))
         start=cursor*PAGE
         chosen=ranked[start:start+PAGE]
         self.visible.update(e["id"] for _,e,_ in chosen)
@@ -259,7 +264,17 @@ class InvestigationTools:
                     WHERE e.pm=? AND e.module=? AND r.metric=? AND e.process_id=? ORDER BY e.ts,e.id""",
                     (self.anchor["pm"],module,metric,self.process_id)).fetchall()
                 scope="observed_process"
-            return self._page(rows,cursor,summary={"module":module,"metric":metric,"scope":scope})
+            from .parameter_history import summarize_history
+            rows = list({row['id']: row for row in rows}.values())
+            history, checkpoints = summarize_history(self, rows, metric, module, scope)
+            # These IDs denote summarized records; open_events may retrieve
+            # their raw messages, but summaries alone are not valid citations.
+            self.visible.update(checkpoints)
+            result = self._page(rows,cursor,summary={"module":module,"metric":metric,"scope":scope,
+                                "parameter_history":history}, priority_event_ids=checkpoints)
+            result['normal_comparisons'] = [comparison for row in result['raw_events']
+                                             for comparison in self.normal_comparisons(row)]
+            return result
         if tool=="open_events":
             ids=args.get("event_ids")
             if not isinstance(ids,list) or not 1<=len(ids)<=8 or any(type(i)!=int or i not in self.visible for i in ids):

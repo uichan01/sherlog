@@ -77,3 +77,11 @@ def test_older_results_remain_null_and_no_search_is_not_missing_audit():
     history = retrieval_history(audit_result([]))
     assert history.tool_calls == history.rows_scanned_total == history.pending_queries == 0
     assert history.model_calls == 3 and history.model_visible_raw_count == 3
+
+
+def test_rejected_finish_is_not_reported_as_a_model_stop():
+    result = audit_result([])
+    result['trace'][-1]['finish_accepted'] = False
+    assert not retrieval_history(result).stopped_by_model
+    result['trace'].append(dict(round=3, decision=dict(phase='finish'), finish_accepted=True))
+    assert retrieval_history(result).stopped_by_model

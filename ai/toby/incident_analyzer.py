@@ -320,8 +320,18 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
             search_system: str | None = None, search_ledger: bool = False) -> dict:
     CALL_USAGE.clear()
     initial=tools.initial()
+    from .search_completion import check_completion
     final_system=final_system or FINAL
     search_system=search_system or SEARCH
+    search_system += ("\nget_parameter_history summarizes the requested module/metric through the incident, "
+                      "using each record's own Step reference, identifier groups, first departure, numeric "
+                      "return/re-exit and last sample; important checkpoint raw events are paged. "
+                      "A normal-range return is not proof of equipment recovery. "
+                      "A SEARCH COMPLETION CHECK may reject finish when an already observed, linked "
+                      "numeric deviation has no history inspection. Choose an appropriate tool to resolve "
+                      "the stated missing evidence; this check is not a root-cause verdict. "
+                      "Do not repeat failed or identical requests. If coverage remains incomplete at the "
+                      "round limit, state that limitation rather than claiming the true onset was found.")
     if search_ledger:
         search_system += ("\nReview SEARCH HISTORY and SEARCH MEMORY before choosing a tool or finishing. "
                           "History reasons are unverified model interpretations, not observed facts. "
@@ -335,6 +345,7 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
     # Character bound is intentionally below 30k tokens; the exact tokenizer
     # remains deployment-specific and must be checked against server usage.
     initial_text=_bounded(initial,26000)
+    visible_initial=json.loads(initial_text)
     trace=[]
     history=[]
     if dry_run:
@@ -353,18 +364,28 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
         raise ValueError("LLM requires --base-url and --model")
     latest=""
     called=set()
+    completion_feedback=''
+    completion=None
     for number in range(1,rounds+1):
         history_text=("\n[SEARCH HISTORY: tool observations are facts; LLM reasons are unverified]\n"+
                       json.dumps(_compact_history(history),ensure_ascii=False) if search_ledger and history else "")
         memory_text=("\n[SEARCH MEMORY: observed rows, not a diagnosis]\n"+
                      json.dumps(_search_memory(trace),ensure_ascii=False) if search_ledger and trace else "")
-        prompt=initial_text+history_text+memory_text+"\n[LAST TOOL RESULT]\n"+latest+f"\n[ROUND {number}/{rounds}]"
+        prompt=(initial_text+history_text+memory_text+"\n[LAST TOOL RESULT]\n"+latest
+                +completion_feedback+f"\n[ROUND {number}/{rounds}]")
         decision=_json_response(base_url,model,search_system,prompt)
         if decision.get("phase") not in ("search","finish"):
             decision=_json_response(base_url,model,search_system+"\nPrevious response omitted the required phase. Reply only with phase/search or phase/finish JSON.",prompt)
         trace.append({"round":number,"decision":decision})
         if decision.get("phase")=="finish":
-            break
+            completion=check_completion(tools,visible_initial,trace)
+            accepted=completion['pending_count']==0
+            trace[-1]['finish_accepted']=accepted
+            trace[-1]['completion_check']=completion
+            if accepted:
+                break
+            completion_feedback='\n[SEARCH COMPLETION CHECK: unresolved observations, not causes]\n'+json.dumps(completion,ensure_ascii=False)
+            continue
         if decision.get("phase")!="search" or not isinstance(decision.get("requests"),list):
             latest=json.dumps({"error":"invalid phase or requests"}); continue
         outputs=[]
@@ -392,6 +413,10 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
             outputs.append(output)
         latest=_bounded({"tool_results":outputs},16000)
         trace[-1]["tool_results"]=outputs
+        # Retain exactly what this search request was shown for completion checks.
+        trace[-1]['presented_tool_results']=json.loads(latest).get('tool_results', [])
+        completion=check_completion(tools,visible_initial,trace)
+        completion_feedback='\n[SEARCH COMPLETION CHECK: unresolved observations, not causes]\n'+json.dumps(completion,ensure_ascii=False)
         if search_ledger:
             history.append(_search_history_entry(number, decision, outputs))
     # Preserve raw evidence from each tool round while bounding the final call.
@@ -401,11 +426,14 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
             evidence.extend(output.get("result",{}).get("raw_events",[]))
     protected=initial.get("protected_raw_events",[])
     memory = _search_memory(trace) if search_ledger else None
+    completion=check_completion(tools,visible_initial,trace)
+    completion['status']='budget_exhausted' if completion['pending_count'] else 'no_pending_observed_history'
     unique={e["id"]:e for e in [*(memory['raw_events'] if memory else []),*protected,*evidence]}
     final_context={"incident":initial["incident"],"anchor":initial["anchor"],
                    "execution_graph":initial["execution_graph"],
                    "boundary_events":initial["boundary_events"],
                    "raw_events":list(unique.values()),
+                   "search_completion":completion,
                    "search_summaries":[o.get("result",{}).get("summary",{}) for t in trace for o in t.get("tool_results",[])]}
     if "observed_facts" in initial:
         final_context["observed_facts"]=initial["observed_facts"]
@@ -434,6 +462,8 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
     if isinstance(answer.get("limitations"),str):
         answer["limitations"]=[answer["limitations"]]
         normalization_warnings.append("string_limitations_wrapped_as_array")
+    if completion['pending_count'] and isinstance(answer.get('limitations'),list):
+        answer['limitations'].append(f"탐색 예산 내에 관련 수치 {completion['pending_count']}개 계열의 이전·후속 이력 확인을 마치지 못했습니다.")
     issues=_schema_issues(answer)
     provided=json.loads(final_text)
     visible={provided["anchor"]["id"]}
@@ -466,6 +496,7 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
             "sources":source,"trace":trace,"llm_called":True,
             "search_history":history if search_ledger else None,
             "search_memory":memory,
+            "search_completion":completion,
             "final_input_raw_event_ids":[e["id"] for e in provided.get("raw_events",[])],
             "initial_input_raw_event_ids":[e["id"] for e in json.loads(initial_text).get("protected_raw_events",[])],
             "api_calls":CALL_USAGE.copy(),
