@@ -25,7 +25,9 @@ def evaluate(folder, case):
                      (not cutoff or result['first_observed_signal_id'] is None),
         core_candidate_hits=sum(bool(group & leads) for group in groups), core_error_count=len(groups),
         primary_position=sources.get(result['primary_event_id']),
-        primary_is_core_error=any(sources.get(result['primary_event_id']) in group for group in groups),
+        primary_is_core_error=any(sources.get(result['primary_event_id']) in group for group in groups) if groups else None,
+        primary_matches_reference_position=(any(sources.get(result['primary_event_id']) in group for group in groups)
+            if groups else sources.get(result['primary_event_id']) in expected(truth['first_anomaly_event_id'])),
         source_count=summary['source_count'], all_source_positions_match=summary['sources_match'],
         no_ai_before_explicit_request=summary['no_ai_before_explicit_request'],
         parity_passed=summary['parity_passed'], model_calls=summary['model_calls'],
