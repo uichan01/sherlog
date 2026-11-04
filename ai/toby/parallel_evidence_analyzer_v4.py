@@ -49,15 +49,33 @@ recovery_status=recovered에는 동일 대상의 복구 원문이 필요하다.
 """
 
 
-REVIEW_SYSTEM = """Review ONE parallel assessment against the raw events and
-computed comparisons. The issues are consistency warnings, not a claim about
-physical cause. Return JSON only with a single corrected assessment under
-"parallel_assessments". Copy execution_id and signal_event_ids exactly.
-Use the same fields and allowed values as the prior assessment. Check key+value
-identity, recovery chronology, support versus counter IDs. A physical cause
-cannot be inferred from time overlap or shared identifier alone.
-linked_candidate denotes a possible incident relationship, not proof of physical
-causation. Lack of physical proof alone does not refute an observed possible link.
+REVIEW_SYSTEM = """관측 원문과 계산한 비교값으로 실행 하나의 관련성 판단을 재검토한다.
+validation_issues는 재검토할 불일치이며 원인 정답을 알려주는 정보가 아니다.
+반드시 JSON {"parallel_assessments": [object]}만 반환하고 객체는 하나여야 한다.
+execution_id와 signal_event_ids는 observed_execution의 값을 그대로 복사한다.
+객체의 전체 필드와 허용값:
+- execution_id: integer
+- signal_event_ids, supporting_event_ids, counter_event_ids: integer 배열
+- relation: linked_candidate | separate_or_recovered | not_established
+- recovery_status: recovered | not_observed | unknown
+- reason: 한국어 문자열
+
+recovered는 동일 대상의 복구 원문이 있을 때, not_observed는 조사한 기록에서
+복구를 관측하지 못했을 때, unknown은 자료만으로 판단하기 어려울 때 사용한다.
+not_observed가 실제로 복구되지 않았다는 확정은 아니다. 허용값을 새로 만들지 않는다.
+각 수치는 자신의 Recipe/Step/단위에 대응하는 normal_comparisons로 판단한다.
+서로 다른 Step의 절대값이 작아진 사실만으로 복구를 주장하지 않는다.
+해당 Step의 정상 범위를 계속 벗어나면 정상 범위 복귀 근거로 사용하지 않는다.
+
+키와 값이 함께 일치하는 식별자, 관측 순서, 복구·재발, 지지와 반증을 확인한다.
+linked_candidate는 관련 가능성을 지지하는 근거가 있어 조사할 가치가 있다는 뜻이며
+물리 원인을 증명했다는 뜻이 아니다. 연결 양쪽 원문을 supporting_event_ids에 인용한다.
+separate_or_recovered는 별개 대상 또는 복구 근거가 있을 때 사용하고 반증을 인용한다.
+not_established는 관련 가능성을 판단할 근거가 부족할 때 사용한다.
+공유 식별자가 있는데도 관련성을 배제하거나 보류한다면 부족한 연결 근거를 설명한다.
+물리적 고장 미확정이라는 이유만으로 가능한 연결을 부정하지 않는다.
+반대로 시간상 근접이나 식별자 일치만으로 실제 인과관계를 확정하지 않는다.
+원문으로 제시된 ID만 인용한다.
 """
 
 
