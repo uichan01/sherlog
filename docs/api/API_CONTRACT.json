@@ -5649,7 +5649,7 @@
       "post": {
         "operationId": "compareModules",
         "summary": "같은 레시피의 공정군 비교",
-        "description": "2~6개의 job+recipe+process_type 그룹. 날짜는 작업을 찾는 입구이며 비교는 완료 process별 Step 수행 시간의 평균. 웨이퍼 1:1 매칭·파라미터·패치 비교 아님. 표준편차·기준 0과 결측 처리 API_SPEC 참조.",
+        "description": "2~6개 그룹, 그룹마다 사용자가 고른 공정 1~500개(여러 작업·날짜 가능, -279). 하루 전체는 FE 기본 선택값이며 별도 요청 형태는 없다. 비교는 고른 공정 중 Run–End 짝·SUCCESS 공정의 Step 수행 시간 평균이고 모든 그룹이 같은 레시피·공정 종류·프로파일이어야 한다. 웨이퍼 1:1 매칭·파라미터·패치 비교 아님. 표준편차·기준 0과 결측 처리 API_SPEC 참조.",
         "tags": [
           "comparisons"
         ],
@@ -11031,8 +11031,7 @@
             },
             "description": "",
             "minItems": 2,
-            "maxItems": 6,
-            "uniqueItems": true
+            "maxItems": 6
           },
           "reference": {
             "type": "string",
@@ -11155,12 +11154,24 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "recipe": {
+            "type": "string",
+            "description": "모든 그룹이 쓴 공정의 레시피"
+          },
+          "process_type": {
+            "type": "string",
+            "enum": [
+              "PROC",
+              "POST"
+            ],
+            "description": ""
+          },
           "groups": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ModuleGroup"
+              "$ref": "#/components/schemas/ModuleGroupResult"
             },
-            "description": ""
+            "description": "요청 그룹 순서"
           },
           "reference": {
             "type": "string",
@@ -11187,6 +11198,8 @@
           }
         },
         "required": [
+          "recipe",
+          "process_type",
           "groups",
           "reference",
           "cells",
@@ -13846,29 +13859,40 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "job_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
-          },
-          "recipe": {
-            "type": "string",
-            "description": "",
-            "minLength": 1
-          },
-          "process_type": {
-            "type": "string",
-            "enum": [
-              "PROC",
-              "POST"
-            ],
-            "description": ""
+          "executions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExecutionRef"
+            },
+            "description": "사용자가 고른 공정. 여러 작업(날짜)에 걸칠 수 있다. 하루 전체는 FE 기본 선택값",
+            "minItems": 1,
+            "maxItems": 500
           }
         },
         "required": [
-          "job_id",
-          "recipe",
-          "process_type"
+          "executions"
+        ]
+      },
+      "ModuleGroupResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "selected_count": {
+            "type": "integer",
+            "description": "그룹에서 고른 공정 수",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "used_count": {
+            "type": "integer",
+            "description": "그중 평균에 쓴 공정 수(Run–End 짝·SUCCESS·공통 레시피)",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "required": [
+          "selected_count",
+          "used_count"
         ]
       },
       "TopItem": {

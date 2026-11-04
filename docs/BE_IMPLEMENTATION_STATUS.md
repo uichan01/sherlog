@@ -66,7 +66,7 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 | -84 | 강현지 | [기본 분석 실행기](JOB_EXECUTOR.md), MR !177·dev 1b0c084 병합·Jira 완료. 파일 단계→-180→실행/귀속/링크/사건/근거 저장·complete, 앱/미리보기 주입. 정상 기준 편차는 -182 후속 |
 | -80 | 강현지 | analysis/baseline.py, 항목 대응·Decimal 통계·표본 품질·수행 시간 비교. MR !146, dev f00b546. 편차→사건 연결은 -182 |
 | -82 | 강현지 | [기준 대비 비교](BASELINES_API.md#기준-대비-비교-82) `POST /api/normal-baselines/{baseline_id}/compare`. -80 `compare()`·-81 표본 범위 검사 재사용, σ=0·미대응·범위 불일치는 null+reason. MR !212, dev 3a149f4 병합·Jira 완료. |
-| -83 | 강현지 | [모듈 비교](BASELINES_API.md#모듈-비교-83) `POST /api/comparisons/modules`. 2~6 공정군·중앙값/첫 그룹 기준·5/10% 색·top 4, 결측은 0이 아니라 null+reason. MR !213, dev 4281ed7 병합·Jira 완료. |
+| -83 | 강현지 | [모듈 비교](BASELINES_API.md#모듈-비교-83-공정-선택--279) `POST /api/comparisons/modules`. 2~6 공정군·중앙값/첫 그룹 기준·5/10% 색·top 4, 결측은 0이 아니라 null+reason. MR !213, dev 4281ed7 병합·Jira 완료. |
 
 ## 기반 병합 후 외부 연결·제품 검증 대기
 
@@ -81,7 +81,7 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 
 | Jira | 담당·상태 | 남은 결과·선행 조건 |
 | --- | --- | --- |
-| -89 | 이어진 · 해야 할 일 | -184 설치파일과 목표 PC 및 성능 예산을 확정한 뒤 CPU/RSS·저장·조회·취소를 검증한다. [반복 HTTP 계측](ANALYSIS_BENCHMARK.md)과 -268 취소 측정은 dev에 병합됐다. -269 Windows 프로세스 자원 계측도 dev에 병합됐다(22c3be2, 자원 표본은 `--bundle`로 측정 — -276). |
+| -89 | 강현지 · 진행 중 | 2026-11-04 개발 PC에서 동봉 백엔드로 완료·취소를 측정했다([기록](ANALYSIS_BENCHMARK.md#-89-개발-pc-측정-2026-11-04)): 하루치 177MB 완료 486~966초·작업 집합 최대 1.98GiB·DB 1.88GB, 취소 관측 최대 489ms. 하루치 단일 파일(153MB)은 DATA 8MiB 상한으로 명시적 실패한다. 목표 PC 사양·성능 예산 합의와 그 PC의 설치파일(-184) 재측정, 깊은 cursor·동시 쓰기 등은 남았다. |
 
 ## 분모 밖의 병합 완료·협업 범위
 
@@ -134,6 +134,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | -187 | 강현지 · MR !215, dev 1ac6d99 병합·Jira 완료 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187) `POST /api/comparisons/patches`. 사건(묶음 키별)·알람(ID별)·WARN·ERROR 줄(템플릿별)·Step 시간(-83 계산), 계약 새로 추가. -211 A/B 정답과 대조 통과 |
 | -203 | 정의찬 · 작업 브랜치 구현·검증, dev 미병합(Jira 해야 할 일 유지) | [동일 입력5건 독립/연동 실호출](TOBY_PAIRED_PIPELINE_RESULTS.md) 뒤 최신 dev 프론트 연동. 표준 기동 -193의 실제 factory·키 전달·GPT-4o 토큰 계산 연결, Electron 버튼→실제 모델→저장/화면·원문 이동 1건 통과. [AI API](TOBY_ANALYSIS_API.md)의 최신 검증 참고. 설치본·사내 모델 tokenizer·설정 저장 화면(-278)은 별도 |
 | -198 | 이어진 · 완료 | [사전 저장/조회 API](ERROR_DICTIONARIES_API.md), MR !181·dev 64dc15c1 병합·Jira 완료. API 3개·v3 저장·v2 백업 후 명시적 이전. AI 제안/실제 분류 실행·결과 저장은 별도 |
+| -279 | 강현지 · MR 검토 대기 | [모듈 비교](BASELINES_API.md#모듈-비교-83-공정-선택--279)가 그룹마다 고른 공정(1~500개, 여러 날 가능)을 받는다. 하루 단위 요청 형태는 없애고 FE는 그날 레시피 공정 전체를 기본으로 보낸다. 공정을 직접 고르는 FE 선택기는 후속 |
 
 ## HTTP 계약과 기본 실행 상태
 

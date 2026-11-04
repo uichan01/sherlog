@@ -349,8 +349,9 @@ def test_compare_returns_value_sigma_and_reasons_per_execution_and_item(prepared
     error(c.post(URL + '/missing/compare', json=dict(executions=refs)), 404, 'RESOURCE_NOT_FOUND')
 
 
-def test_compare_modules_groups_completed_processes_and_rejects_bad_groups(prepared, monkeypatch):
-    """-83: (job, recipe, process_type) groups of paired SUCCESS processes; scope, duplicates and empty groups refused."""
+def test_compare_modules_groups_picked_processes_and_rejects_bad_groups(prepared, monkeypatch):
+    """-83/-279: groups of picked processes (any jobs); only paired SUCCESS ones enter the means; scope, duplicates,
+    unknown processes and groups with nothing usable refused."""
     c, runtime, day = prepared
     seed(runtime, day, job='j2')
     seed(runtime, day, job='j3', status='failed')
@@ -363,26 +364,37 @@ def test_compare_modules_groups_completed_processes_and_rejects_bad_groups(prepa
         u.execute("UPDATE parsed_event SET pm='Module1'")
     runtime.database.write(save)
     url = '/api/comparisons/modules'
-    group = lambda job, recipe='R1': dict(job_id=job, recipe=recipe, process_type='PROC')
-    got = valid(c.post(url, json=dict(groups=[group('j1'), group('j2')], reference='first')), 'ModuleComparison')
-    assert [(x['group_index'], x['key'], x['sample_count'], x['mean_ms'], x['delta_ms'], x['delta_percent'], x['band'])
-            for x in got['cells']] == [(0, 'process', 2, 200.0, 0.0, 0.0, 'none'), (1, 'process', 1, 220.0, 20.0, 10.0, 'red')]
-    assert got['top_items'] == [{'key': 'process', 'occurrence': 1}] and got['groups'][1]['job_id'] == 'j2'
+    group = lambda *refs: dict(executions=[dict(job_id=r.split(':')[0], execution_id=r.split(':')[1]) for r in refs])
+    compare = lambda *groups: c.post(url, json=dict(groups=list(groups), reference='first'))
+    cells = lambda got: [(x['group_index'], x['sample_count'], x['mean_ms'], x['delta_ms'], x['delta_percent'], x['band'])
+                         for x in got['cells'] if x['key'] == 'process']
 
-    error(c.post(url, json=dict(groups=[group('j1')], reference='first')), 422, 'VALIDATION_ERROR')
-    error(c.post(url, json=dict(groups=[group('j1')] * 2, reference='first')), 422, 'VALIDATION_ERROR')
-    error(c.post(url, json=dict(groups=[group(f'j{i}') for i in range(7)], reference='first')), 422, 'VALIDATION_ERROR')
-    error(c.post(url, json=dict(groups=[group('j1'), group('j2', 'R2')], reference='first')), 409, 'BASELINE_SCOPE_MISMATCH')
-    error(c.post(url, json=dict(groups=[group('j1', 'R9'), group('j2', 'R9')], reference='first')), 409, 'BASELINE_SAMPLE_INVALID')
-    error(c.post(url, json=dict(groups=[group('j1'), group('j3')], reference='first')), 409, 'BASELINE_SAMPLE_INVALID')
-    error(c.post(url, json=dict(groups=[group('j1'), group('nope')], reference='first')), 404, 'RESOURCE_NOT_FOUND')
+    # The day's whole R1 PROC set (the FE default) gives the former per-day result; the aborted p3 is picked but not used
+    got = valid(compare(group('j1:p1', 'j1:p2', 'j1:p3'), group('j2:q1')), 'ModuleComparison')
+    assert cells(got) == [(0, 2, 200.0, 0.0, 0.0, 'none'), (1, 1, 220.0, 20.0, 10.0, 'red')]
+    assert (got['recipe'], got['process_type'], got['top_items']) == ('R1', 'PROC', [{'key': 'process', 'occurrence': 1}])
+    assert got['groups'] == [dict(selected_count=3, used_count=2), dict(selected_count=1, used_count=1)]
+    # Only the picked processes count, and one group may span jobs (days)
+    assert cells(valid(compare(group('j1:p1'), group('j2:q1')), 'ModuleComparison'))[1][2:5] == (220.0, 120.0, 120.0)
+    assert [x[2] for x in cells(valid(compare(group('j1:p1', 'j2:q1'), group('j1:p2')), 'ModuleComparison'))] == [160.0, 300.0]
 
-    # One event budget across all groups (j1 reads 6 lines, j2 4): each fits 8 alone, together they do not
+    error(compare(group('j1:p1')), 422, 'VALIDATION_ERROR')                                           # one group
+    error(compare(*[group(f'j1:p{i}') for i in range(7)]), 422, 'VALIDATION_ERROR')                    # seven groups
+    error(compare(group('j1:p1'), group('j1:p1', 'j2:q1')), 422, 'VALIDATION_ERROR')                   # picked twice
+    error(compare(group('j1:p1'), group(*[f'j2:x{i}' for i in range(501)])), 422, 'VALIDATION_ERROR')  # over 500
+    error(compare(group('j1:p1'), dict(executions=[])), 422, 'VALIDATION_ERROR')
+    error(compare(group('j1:p1'), group('j2:q2')), 409, 'BASELINE_SCOPE_MISMATCH')                    # R1 vs R2
+    error(compare(group('j1:p1'), group('j1:p3')), 409, 'BASELINE_SAMPLE_INVALID')                    # nothing usable
+    error(compare(group('j1:p1'), group('j1:nope')), 409, 'BASELINE_SAMPLE_INVALID')                  # not a process
+    error(compare(group('j1:p1'), group('j3:p1')), 409, 'BASELINE_SAMPLE_INVALID')                    # failed job
+    error(compare(group('j1:p1'), group('nope:p1')), 404, 'RESOURCE_NOT_FOUND')
+
+    # One event budget across all jobs, and only the picked processes are read (j1 p1+p2: 4 lines, j2 q1: 2)
     import api.baseline_service as service
-    monkeypatch.setattr(service, 'MAX_EVENTS', 8)
-    error(c.post(url, json=dict(groups=[group('j1'), group('j2')], reference='first')), 503, 'QUERY_BUDGET_EXCEEDED')
-    monkeypatch.setattr(service, 'MAX_EVENTS', 10)
-    assert c.post(url, json=dict(groups=[group('j1'), group('j2')], reference='first')).status_code == 200
+    monkeypatch.setattr(service, 'MAX_EVENTS', 5)
+    error(compare(group('j1:p1', 'j1:p2'), group('j2:q1')), 503, 'QUERY_BUDGET_EXCEEDED')
+    monkeypatch.setattr(service, 'MAX_EVENTS', 6)
+    assert compare(group('j1:p1', 'j1:p2'), group('j2:q1')).status_code == 200
 
 
 def test_patch_rows_classify_and_sort_changes():
