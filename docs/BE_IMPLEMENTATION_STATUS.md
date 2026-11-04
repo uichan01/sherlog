@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-04 KST · dev 88282a2 기준 · -82·-83·-181·-186·-187·-196·-193·-269 병합·Jira 완료 · 남은 BE: -89 목표 PC 성능, -228 AI 모듈 번들(-202/-203 대기)
+> 2026-11-04 KST · dev c578fb8 기준 · -82·-83·-181·-186·-187·-196·-193·-269 병합·Jira 완료, -203·-279·-280 병합 · -228 AI 모듈 번들(토크나이저 동봉)은 MR 검토 대기 · 남은 BE: -89 목표 PC 성능(개발 PC 측정은 병합), 실제 LLM 연결(-200)
 >
 > 같은 날 -203 앱 연동: 최신 `origin/dev be96245`를 작업 브랜치에 병합했다. 표준 기동에서 실제 `ai.toby.provider.create_providers`를 연결하고 GPT-4o 토큰 계산·요청별 키 전달을 구현했다. Windows/Python 3.11에서 BE 관련39개·패키징 경계10개 통과. Electron 분석 버튼 → 실제 GPT-4o3회 → 결과 저장/표시·원문 이동을 합성 RB0 1건으로 검증했다. 설치본/Python 3.14·사내 모델 tokenizer와 -278 설정 저장 화면은 미검증/별도이며 다른 담당자의 완료 상태는 변경하지 않는다.
 >
@@ -132,7 +132,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | -228 | 강현지(이어진 부재 대행) · MR 검토 대기 | [AI 모듈 번들 검증](WINDOWS_PACKAGING.md#ai-모듈-번들-검증--228-2026-11-04--강현지): -203이 넣은 `ai/toby`·tiktoken을 동봉 Python에서 import·provider 생성·오프라인 토큰 계산까지 확인. 빠져 있던 gpt-4o 토크나이저 파일을 번들에 넣어 설치 후 다운로드 없음. 실제 LLM 호출·설치파일(-184)·목표 PC(-89)는 남음. 이전 메모: -193/-202/-203의 실제 adapter 소스·리소스·의존성이 확정되면 Windows 번들 import·주입·호출 검증 |
 | -196 | 강현지(이어진 부재 대행) · 완료 | MR !221·dev a95537d 병합·Jira 완료. 정상 기준 4개·compareBaseline·compareModules·comparePatches가 생성 operationIds(46개)로 고정 IPC에 연결됨. api:check·bridge 단위 16개 통과, 실제 Electron smoke는 FE -219·-220·-221·-273 기록. [브리지 문서](ELECTRON_BACKEND_BRIDGE.md#정상-기준비교-api-연결-확인--196-2026-11-04) |
 | -187 | 강현지 · MR !215, dev 1ac6d99 병합·Jira 완료 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187-공정-선택--280) `POST /api/comparisons/patches`. 사건(묶음 키별)·알람(ID별)·WARN·ERROR 줄(템플릿별)·Step 시간(-83 계산), 계약 새로 추가. -211 A/B 정답과 대조 통과 |
-| -203 | 정의찬 · 작업 브랜치 구현·검증, dev 미병합(Jira 해야 할 일 유지) | [동일 입력5건 독립/연동 실호출](TOBY_PAIRED_PIPELINE_RESULTS.md) 뒤 최신 dev 프론트 연동. 표준 기동 -193의 실제 factory·키 전달·GPT-4o 토큰 계산 연결, Electron 버튼→실제 모델→저장/화면·원문 이동 1건 통과. [AI API](TOBY_ANALYSIS_API.md)의 최신 검증 참고. 설치본·사내 모델 tokenizer·설정 저장 화면(-278)은 별도 |
+| -203 | 정의찬 · dev 0b7c38e 병합 | [동일 입력5건 독립/연동 실호출](TOBY_PAIRED_PIPELINE_RESULTS.md) 뒤 최신 dev 프론트 연동. 표준 기동 -193의 실제 factory·키 전달·GPT-4o 토큰 계산 연결, Electron 버튼→실제 모델→저장/화면·원문 이동 1건 통과. [AI API](TOBY_ANALYSIS_API.md)의 최신 검증 참고. 설치본·사내 모델 tokenizer·설정 저장 화면(-278)은 별도 |
 | -198 | 이어진 · 완료 | [사전 저장/조회 API](ERROR_DICTIONARIES_API.md), MR !181·dev 64dc15c1 병합·Jira 완료. API 3개·v3 저장·v2 백업 후 명시적 이전. AI 제안/실제 분류 실행·결과 저장은 별도 |
 | -279 | 강현지 · dev acb1b79 병합 | [모듈 비교](BASELINES_API.md#모듈-비교-83-공정-선택--279)가 그룹마다 고른 공정(1~500개, 여러 날 가능)을 받는다. 하루 단위 요청 형태는 없애고 FE는 그날 레시피 공정 전체를 기본으로 보낸다. 공정을 직접 고르는 FE 선택기는 후속 |
 | -280 | 강현지 · MR 검토 대기 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187-공정-선택--280)가 전·후로 고른 공정(각 1~500개, 여러 날 가능)을 받는다. Step은 고른 공정, 사건·알람·WARN/ERROR는 그 공정이 속한 날 전체를 공정 1회당 값으로 비교(Run~End 안만 세는 안은 Function 오류·알람 대부분을 놓쳐 버림). 같은 날 양쪽 422. 공정 밖 알람 빈도·비교 범위는 멘토 확인 대기 |
@@ -147,7 +147,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 
 1. -199/-255/-180/-84/-198/-192/-194/-195/-227/-261/-262/-263/-266/-267/-268은 dev 병합·Jira 완료다. -269는 목표 PC 검증을 위해 실제 분석 중 Windows 프로세스 자원 계측을 추가한다.
 2. 정상 기준 선택 분석의 편차 사건은 -182(강현지)가 연결했다. FE 확인 화면의 "비교 미수행" 안내 문구는 FE 후속이다.
-3. -193 설정·주입 통로는 -200 결정과 무관하게(GMS·vLLM 모두 OpenAI 호환) 먼저 연결했다. 실행기와 확정 provider를 -228 Windows 번들에서 검증하고 설치파일 준비 후 -89 목표 PC 검증을 진행한다.
+3. -193 설정·주입 통로는 -200 결정과 무관하게(GMS·vLLM 모두 OpenAI 호환) 먼저 연결했다. -203 Toby provider가 병합됐고 -228이 동봉 Python에서 provider import·오프라인 토큰 계산을 확인했다(MR 검토 대기). 설치파일(-184) 준비 후 -89 목표 PC 검증을 진행한다.
 
 이번 대조는 Jira 계획 30개와 추가 업무 상태, 주요 병합 커밋의 origin/dev 포함 여부, 실제 FastAPI 라우트·계약·생성 bridge를 기준으로 한다. -255의 [MR CI #259288](https://lab.ssafy.com/s15-final/S15P31B107/-/pipelines/259288)는 당시 커밋 57dcfc7c에서 backend 1,172개 통과·1개 OS 검사 건너뜀 및 계약/FE/보안/번들 성공을 확인한 이력이다. 이 결과를 -199에서 새 전체 테스트를 실행한 수치나 BE 2/설비 PC 실측으로 표시하지 않는다. 저장 계측의 합성 결과·FULL/NORMAL·관측 크기 구분은 [EVENT_INGEST](EVENT_INGEST.md)의 정의를 유지한다.
 
