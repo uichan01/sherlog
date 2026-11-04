@@ -11,6 +11,7 @@ from parsing.proposal_templates import compile_templates
 from parsing.proposal_stages import ProfileSettings, inspect_settings, complete_source_header,complete_observed_header
 from parsing.proposal_order import resolve_order
 from parsing.proposal_rule_repairs import repair_supported_rules,prepare_source_rules
+from parsing.proposal_fields import source_observations
 import re
 
 
@@ -40,13 +41,18 @@ def main():
             header=re.compile(profile.log_types[0].header.regex)
             rows={(row.source_file,row.line_no):row for row in sample.block+sample.lines}
             examples={}
+            observations={}
+            source_locations={}
             for key,locations in data.get('rule_examples',{}).items():
                 for location in locations:
                     row=rows.get((location['source_file'],location['line_no']))
                     found=header.match(row.text) if row else None
                     if found:
                         examples.setdefault(key,[]).append(row.text[found.end():])
-            profile,repairs=repair_supported_rules(profile,{**result,'issues':result['issues']+template_issues},examples)
+                        observations.setdefault(key,[]).append(source_observations(row.text,data.get('context') or {}))
+                        source_locations.setdefault(key,[]).append(dict(source_file=row.source_file,line_no=row.line_no))
+            profile,repairs=repair_supported_rules(profile,{**result,'issues':result['issues']+template_issues},
+                                                   examples,observations,source_locations)
             if repairs:
                 profile,result,template_issues,order=resolve_order(profile,sample,data.get('protected') or {},
                                                                 data.get('context') or {})

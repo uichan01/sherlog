@@ -9,6 +9,7 @@ from parsing.proposal_fields import IDENTIFIER, NUMBER, SCALAR,function_boundary
 from parsing.sampling import PRIVATE
 from parsing.models import PROCESS_EVENTS
 from parsing.validator import PROCESS_WORD
+from parsing.proposal_source_patterns import source_error_pattern
 
 TEXT_ASSIGNMENT=re.compile(r'(?P<field_name>[\wµμΩ][\w ./-]*?)\s*[:=]\s*(?P<field_value>\S[^\r\n]*)')
 
@@ -192,7 +193,7 @@ def identifier_capture(pattern,name):
     return pattern
 
 
-def repair_supported_rules(profile,checked,rule_messages=None):
+def repair_supported_rules(profile,checked,rule_messages=None,rule_observations=None,rule_locations=None):
     replacements={}
     repairs=[]
     by_id={rule.id:rule for rule in profile.log_types[0].rules}
@@ -202,6 +203,7 @@ def repair_supported_rules(profile,checked,rule_messages=None):
             continue
         rule=replacements.get(key,by_id[key])
         changes={}
+        source_locations=[]
         message=issue.get('message','').strip()
         boundary=function_boundary(issue.get('raw',''))
         basic_fields={'submodule','function','args','status'}
@@ -217,7 +219,11 @@ def repair_supported_rules(profile,checked,rule_messages=None):
             changes.update(regex='^'+TEXT_ASSIGNMENT.pattern+'$',event_type='info',param_name=None)
         if 'template_unobserved' in issue['problems']:
             messages=(rule_messages or {}).get(key,[])
-            if messages and len(set(messages))==1 and messages[0].strip() and not re.search(r'\w',messages[0]):
+            error_pattern=source_error_pattern(messages,(rule_observations or {}).get(key,[]))
+            if error_pattern:
+                changes.update(regex=error_pattern,event_type='error',level='ERROR',param_name=None)
+                source_locations=(rule_locations or {}).get(key,[])
+            elif messages and len(set(messages))==1 and messages[0].strip() and not re.search(r'\w',messages[0]):
                 changes.update(regex='^'+re.escape(messages[0])+'$',event_type='info',param_name=None)
             elif messages and all(SCALAR.fullmatch(text.strip()) for text in messages):
                 changes.update(regex=SCALAR_RULE,event_type='param',param_name=None)
@@ -243,8 +249,12 @@ def repair_supported_rules(profile,checked,rule_messages=None):
             replacement=type(rule).model_validate({**rule.model_dump(mode='json'),**changes,'template':''})
             if replacement!=rule:
                 replacements[key]=replacement
-                repairs.append(dict(rule_id=key,problems=issue['problems'],
-                                    source_file=issue['source_file'],line_no=issue['line_no']))
+                location=source_locations[0] if source_locations else issue
+                repair=dict(rule_id=key,problems=issue['problems'],
+                            source_file=location['source_file'],line_no=location['line_no'])
+                if source_locations:
+                    repair.update(repair_kind='source_error_frame',source_locations=source_locations)
+                repairs.append(repair)
     kind=profile.log_types[0].model_copy(update={'rules':[replacements.get(rule.id,rule)
                                                        for rule in profile.log_types[0].rules]})
     return profile.model_copy(update={'log_types':[kind]}),repairs

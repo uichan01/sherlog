@@ -11,7 +11,7 @@ from parsing.proposal_stages import ProfileSettings
 from parsing.validator import REQUIRED
 from parsing.proposal_fields import NUMBER
 
-PROMPT_VERSION='profile-proposal-v11-capture-value-feedback'
+PROMPT_VERSION='profile-proposal-v12-source-error-frame'
 BATCH_GROUPS=3
 
 
