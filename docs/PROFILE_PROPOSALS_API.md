@@ -4,6 +4,8 @@
 
 ## 현재 구현 범위
 
+최신 작업 버전은 `profile-proposal-v16-source-origin-errors`다. 소유 원문으로 확인한 공정 경로/인자·결과/End·status를 보완하고 같은 요청의 검증된 동일본문 Process규칙을 종류간 재사용한다. 공유규칙도 대상전체검사를 거치며 요청종료시 폐기한다. ERROR기록출처와본문참조를구분하고, 검증된헤더식별자의리터럴고정을보완한다. 공개요청/응답·DB·승인·기존예산은변경하지않는다. [조건·지원문법·실제검증](PROFILE_STAGED_RESULTS.md#공정-문법-및-출처-검증-보완)을따른다. 아래버전설명은이력이다.
+
 현재 버전은 `profile-proposal-v14-source-argument-preservation`이다. 기존 Process 정규식이 읽고도 버리던 비공백 인자를 메타데이터로 보존하고, 명시적 WARNING의 error 오분류와 알람 헤더의 본문 태그 소비를 보완했다. 생성된 규칙으로 선택한493줄 전체·기존219줄 전체를 DATA에서 검사했다. 미등록 본문은 `unparsed`로 원문/관측 헤더를 보존하며, 오류 표현 또는 매핑된 ERROR 헤더 레벨은 오류 사전의 후보로 남긴다. 모든 미등록 문장을 정상으로 분류하거나 자동 승인하지 않는다. [구현·실호출·범위](PROFILE_STAGED_RESULTS.md#공정-인자와-미등록-메시지-보완)를 따른다. 아래 버전은 이력이다.
 
 `generation.policy.sample_validation_scope`는 `full_selected_sample`, `original_validation_scope`는 `first_200_physical_lines_per_selected_file`이며 제안 단계의 검사 범위다. 별도 검증 API는 대표 파일을 선택해 파일당200줄까지 검사한다. 일부만 파싱되면 `warnings`에 `PARTIAL_PARSE_COVERAGE`를 추가한다. `validated`/`approved`가 원본 전체 파싱이나 의미 정확도를 보장하지 않으며, 기존 수동 승인 적격 정책은 유지한다. `review_required.multiple_numeric_assignments`는 한 줄에 여러 수치 대입이 있다는 검토 표시로, 복수 파라미터 자동 추출 완료가 아니다.

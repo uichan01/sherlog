@@ -17,6 +17,7 @@ from parsing.profile import HeaderRule
 from parsing.proposal_stages import ProfileSettings
 from parsing.proposal_rule_repairs import preserve_unbound_parameters
 from ai.toby.profile_prompt_selection import fit_model_examples,MAX_MODEL_ROWS
+from ai.toby.profile_rule_exchange import generation_session,matching,publish
 
 logger=logging.getLogger('sherlog.profile_proposal')
 
@@ -29,6 +30,7 @@ def _schema_feedback(error):
 
 
 class StagedProfileProposalProvider(ProfileProposalProvider):
+    generation_session=staticmethod(generation_session)
     parallel_kinds=True
     generation_policy=dict(max_calls_per_kind=MAX_GENERATION_CALLS,max_repairs_per_stage=MAX_REPAIRS,
                            rule_batch_groups=BATCH_GROUPS,final_review_passes=1,parallel_kinds=3,
@@ -225,6 +227,19 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                         else:
                             unique[signature]=key
                     reasons.extend(reply.reasons)
+                    for group in batch:
+                        shared=matching(group,request.sample.log_type)
+                        if shared is None:continue
+                        existing=[key for key in rules if owners[key]==group['group_id']]
+                        if any(key in locked for key in existing):continue
+                        for key in existing:
+                            del rules[key];del owners[key]
+                        rule=GeneratedRule.model_validate(shared['rule'])
+                        rules={rule.id:rule,**rules}
+                        owners[rule.id]=group['group_id']
+                        source_repairs[rule.id]=dict(rule_id=rule.id,
+                            repair_kind='same_request_verified_process_rule',source_kind=shared['source_kind'],
+                            problems=['shared_exact_source_messages'])
                     if not rules:
                         feedback=dict(stage='rule_schema',rule_errors=schema_errors)
                         record(phase,usage,counted,'schema_invalid',sorted(expected))
@@ -271,6 +286,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                     # rule forever once more forms become available.
                     locked.difference_update(bad_ids)
                     locked.update(key for key in rules if key in exercised and key not in bad_ids)
+                    publish(checked.get('verified_process_rules',[]))
                     record(phase,usage,counted,'schema_invalid' if schema_errors else
                            'valid' if checked['complete'] else 'sample_invalid',sorted(expected),checked)
                     logger.info('Profile sample check: kind=%s problems=%s',request.sample.log_type,

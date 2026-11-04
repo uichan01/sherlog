@@ -12,6 +12,7 @@ from parsing.validator import PROCESS_WORD
 from parsing.proposal_source_patterns import source_error_pattern
 
 TEXT_ASSIGNMENT=re.compile(r'(?P<field_name>[\wµμΩ][\w ./-]*?)\s*[:=]\s*(?P<field_value>\S[^\r\n]*)')
+TAGGED_ERROR=re.compile(r'^\[(?P<submodule>'+IDENTIFIER.pattern+r')\][ \t]*ERROR[ \t]*:[ \t]*(?P<error>\S[^\r\n]*)$')
 
 
 def function_rule(verb):
@@ -230,7 +231,19 @@ def repair_supported_rules(profile,checked,rule_messages=None,rule_observations=
         rule=replacements.get(key,by_id[key])
         changes={}
         source_locations=[]
+        repair_kind=None
         message=issue.get('message','').strip()
+        if ('missing_or_wrong_capture:submodule' in issue['problems']
+                and rule.event_type.value=='error' and 'param_value' not in re.compile(rule.regex).groupindex):
+            messages=(rule_messages or {}).get(key,[])
+            observations=(rule_observations or {}).get(key,[])
+            if messages and len(messages)==len(observations) and all(
+                    (tag:=TAGGED_ERROR.fullmatch(text)) is not None
+                    and fields.get('submodule',{}).get('value')==tag['submodule']
+                    for text,fields in zip(messages,observations)):
+                changes.update(regex=TAGGED_ERROR.pattern,event_type='error',level='ERROR',param_name=None)
+                source_locations=(rule_locations or {}).get(key,[])
+                repair_kind='source_error_origin'
         boundary=function_boundary(issue.get('raw',''))
         basic_fields={'submodule','function','args','status'}
         if (boundary and set(re.compile(rule.regex).groupindex)<=basic_fields
@@ -281,7 +294,7 @@ def repair_supported_rules(profile,checked,rule_messages=None,rule_observations=
                 repair=dict(rule_id=key,problems=issue['problems'],
                             source_file=location['source_file'],line_no=location['line_no'])
                 if source_locations:
-                    repair.update(repair_kind='source_error_frame',source_locations=source_locations)
+                    repair.update(repair_kind=repair_kind or 'source_error_frame',source_locations=source_locations)
                 repairs.append(repair)
     kind=profile.log_types[0].model_copy(update={'rules':[replacements.get(rule.id,rule)
                                                        for rule in profile.log_types[0].rules]})

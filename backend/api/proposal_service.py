@@ -111,6 +111,12 @@ class ProposalService:
             raise
 
     async def _candidate(self, body, samples, deadline, snapshot):
+        from contextlib import nullcontext
+        factory=getattr(self.provider,'generation_session',nullcontext)
+        with factory():
+            return await self._candidate_scoped(body,samples,deadline,snapshot)
+
+    async def _candidate_scoped(self, body, samples, deadline, snapshot):
         requests=[ProposalInput(name=body.name,version=body.version,sample=sample,instructions=body.instructions,
             selected_pm=snapshot['module'].pm,pm_aliases=snapshot['aliases'],target_date=body.samples.target_date)
             for sample in samples]

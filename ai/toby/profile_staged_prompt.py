@@ -11,7 +11,7 @@ from parsing.proposal_stages import ProfileSettings
 from parsing.validator import REQUIRED
 from parsing.proposal_fields import NUMBER
 
-PROMPT_VERSION='profile-proposal-v14-source-argument-preservation'
+PROMPT_VERSION='profile-proposal-v16-source-origin-errors'
 BATCH_GROUPS=3
 
 
@@ -130,8 +130,12 @@ missing 필드가 원문에 없으면 event_roles와 대조해 event_type이 잘
 각 규칙은 message 전체 끝까지 읽는다. 남은 원문 인자/변수도 named group으로 보존하고 끝을 $로 닫는다.
 메시지에 End 또는 SUCCESS라는 단어가 있다고 모두 종료 경계가 아니다. 대기/준비 상태 안내와 실제 종료 기록을 구분한다.
 명시적 ERROR 표시는 error다. 조건 이름이나 대기 문구를 function Run/End 경계로 바꾸지 않는다.
+ERROR 앞의 소속 태그는 기록 출처다. 본문에서 언급한 다른 모듈/함수를 기록 출처 submodule/function으로 바꾸지 않는다. 참조 내용은 error 본문/메타데이터로 보존한다.
 명시적 WARNING/WARN 표시는 info 유형과 WARN 레벨로 보존한다. 경고만으로 장애/error라고 단정하지 않는다.
 경로는 실제 경계까지 하나로 캡처하며 디렉터리를 반복 열거하지 않는다.
+경로 중간의 LOT/시간/디렉터리를 recipe 값으로 쓰지 않는다. 경로 원문은 메타데이터로 보존하고 확인된 레시피 파일명만 recipe로 분리한다.
+Run SUCCESS./Run ABORTED.처럼 공정 결과를 보고하는 문장은 실제 End 경계와 구분해 process_result로 작성하고 상태 토큰을 status로 캡처한다.
+이 결과 문법은 settings에 공정 소속/파일로 확인된 경우에 적용한다. 일반 함수 이름이나 자유 문장을 결과로 바꾸지 않는다.
 named group의 ts/module/submodule/function/args/status/level은 같은 이름의 이벤트 필드로 간다.
 그 외 named group은 attrs에 보존된다. 원문에 있는 LOT/웨이퍼/인자/가변 숫자를 이름 없는 와일드카드로 버리지 않는다.
 공정 인자의 의미가 확인되지 않으면 opaque 메타데이터로 보존한다. 인자 수/순서가 다른 변형을 수정할 때 중간 토큰을 삭제하지 않는다.

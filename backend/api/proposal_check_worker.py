@@ -9,10 +9,11 @@ from parsing.proposal_validation import check_sample
 from parsing.sampling import LogSample
 from parsing.proposal_templates import compile_templates
 from parsing.proposal_stages import ProfileSettings, inspect_settings, complete_source_header,complete_observed_header
-from parsing.proposal_stages import preserve_alarm_payload
+from parsing.proposal_stages import preserve_alarm_payload,generalize_verified_header_identifiers
 from parsing.proposal_order import resolve_order
 from parsing.proposal_rule_repairs import repair_supported_rules,prepare_source_rules
 from parsing.proposal_fields import source_observations
+from parsing.proposal_process_patterns import repair_process_frames,verified_process_rules
 import re
 
 
@@ -26,6 +27,7 @@ def main():
         if data.get('operation') == 'settings':
             settings=ProfileSettings.model_validate_json(json.dumps(data['settings']),strict=True)
             settings=preserve_alarm_payload(settings,sample,data.get('context') or {})
+            settings=generalize_verified_header_identifiers(settings,sample,data.get('context') or {})
             settings=complete_observed_header(settings,sample,data.get('context') or {})
             settings=complete_source_header(settings,sample)
             result=inspect_settings(settings,sample,data.get('context') or {})
@@ -38,8 +40,6 @@ def main():
         profile = ParsingProfile.model_validate(data['profile'])
         if data.get('resolve_order'):
             profile,source_repairs=prepare_source_rules(profile,sample)
-            profile,result,template_issues,order=resolve_order(profile,sample,data.get('protected') or {},
-                                                            data.get('context') or {})
             header=re.compile(profile.log_types[0].header.regex)
             rows={(row.source_file,row.line_no):row for row in sample.block+sample.lines}
             examples={}
@@ -53,6 +53,10 @@ def main():
                         examples.setdefault(key,[]).append(row.text[found.end():])
                         observations.setdefault(key,[]).append(source_observations(row.text,data.get('context') or {}))
                         source_locations.setdefault(key,[]).append(dict(source_file=row.source_file,line_no=row.line_no))
+            profile,process_repairs=repair_process_frames(profile,examples,source_locations)
+            source_repairs+=process_repairs
+            profile,result,template_issues,order=resolve_order(profile,sample,data.get('protected') or {},
+                                                            data.get('context') or {})
             profile,repairs=repair_supported_rules(profile,{**result,'issues':result['issues']+template_issues},
                                                    examples,observations,source_locations)
             if repairs:
@@ -74,6 +78,7 @@ def main():
             for problem in issue['problems']:
                 result['problem_counts'][problem] = result['problem_counts'].get(problem,0)+1
         result['complete'] = result['complete'] and not template_issues
+        result['verified_process_rules']=verified_process_rules(profile,sample,result)
         wire = json.dumps(result, ensure_ascii=True, allow_nan=False).encode('ascii')
         if len(wire) > 8 * 1024 * 1024:
             raise ValueError('budget')

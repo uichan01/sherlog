@@ -67,6 +67,38 @@ def preserve_alarm_payload(settings,sample,context):
     return settings.model_copy(update={'header':replacement,'level_group':None,'level_map':{}})
 
 
+def generalize_verified_header_identifiers(settings,sample,context):
+    """Widen only source-confirmed groups that fail identifier rename probes."""
+    from parsing.proposal_rule_repairs import identifier_capture
+    pattern=settings.header.regex
+    rows={(row.source_file,row.line_no):row for row in sample.block+sample.lines}
+    for name in ('module','submodule','function'):
+        header=re.compile(pattern)
+        if name not in header.groupindex or not rows:continue
+        verified=[]
+        for row in rows.values():
+            found=header.match(row.text)
+            expected=source_observations(row.text,context).get(name)
+            if (not found or not expected or list(found.span(name))!=expected['span']
+                    or not IDENTIFIER.fullmatch(expected['value'])):
+                break
+            verified.append((row.text,found,expected))
+        if len(verified)!=len(rows):continue
+        fails=False
+        for raw,found,expected in verified:
+            start,end=expected['span']
+            replacement=_renamed(expected['value'])
+            probe=header.match(raw[:start]+replacement+raw[end:])
+            fails|=not probe or probe.groupdict().get(name)!=replacement
+        if not fails:continue
+        changed=identifier_capture(pattern,name)
+        updated=re.compile(changed)
+        if all((new:=updated.match(raw)) is not None and new.end()==old.end()
+               and new.groupdict()==old.groupdict() for raw,old,_ in verified):
+            pattern=changed
+    return settings.model_copy(update={'header':HeaderRule(regex=pattern,ts_format=settings.header.ts_format)})
+
+
 def complete_observed_header(settings,sample,context):
     """Repair known timestamp/registered-PM spans without literal equipment IDs.
 
