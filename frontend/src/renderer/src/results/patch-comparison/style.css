@@ -1,9 +1,9 @@
 .patch-comparison {
-  --patch-blue: #2563eb;
-  --patch-blue-soft: #eff6ff;
-  --patch-slate: #64748b;
-  --patch-border: #e2e8f0;
-  --patch-panel: #ffffff;
+  --patch-blue: var(--accent-strong);
+  --patch-blue-soft: var(--accent-weak);
+  --patch-slate: var(--fg-tertiary);
+  --patch-border: var(--line);
+  --patch-panel: var(--surface);
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -45,7 +45,7 @@
   flex: none;
   padding-inline: 16px;
   border-color: var(--patch-border);
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   background: var(--patch-panel);
   font-weight: 600;
 }
@@ -77,14 +77,14 @@
   width: 10px;
   height: 10px;
   flex: none;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 
 .patch-dot.is-before,
 .patch-frequency i.is-before,
 .patch-legend i.is-before,
 .patch-mini-legend i.is-before {
-  background: #94a3b8;
+  background: var(--fg-tertiary);
 }
 
 .patch-dot.is-after,
@@ -99,10 +99,10 @@
   align-items: flex-start;
   gap: 12px;
   padding: 16px 20px;
-  border: 1px solid #bfdbfe;
-  border-radius: 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-m);
   background: var(--patch-blue-soft);
-  color: #1e3a8a;
+  color: var(--accent-ink);
   font-size: 14px;
   line-height: 1.55;
 }
@@ -133,9 +133,9 @@
   padding: 20px;
   gap: 8px;
   border: 1px solid var(--patch-border);
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   background: var(--patch-panel);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+  box-shadow: none;
 }
 
 .patch-summary-card > span {
@@ -182,10 +182,10 @@
   display: grid;
   gap: 10px;
   padding: 20px 24px;
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--accent);
   border-left: 4px solid var(--patch-blue);
-  border-radius: 12px;
-  background: #f8fbff;
+  border-radius: var(--radius-l);
+  background: var(--surface-subtle);
   box-shadow: none;
 }
 
@@ -197,9 +197,9 @@
 }
 
 .patch-evidence-heading [data-slot='badge'] {
-  border-color: #93c5fd;
+  border-color: var(--accent);
   background: var(--patch-blue-soft);
-  color: #1d4ed8;
+  color: var(--accent-ink);
 }
 
 .patch-evidence-heading strong {
@@ -241,9 +241,9 @@
   gap: 0;
   overflow: hidden;
   border: 1px solid var(--patch-border);
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   background: var(--patch-panel);
-  box-shadow: 0 1px 3px rgb(15 23 42 / 4%);
+  box-shadow: none;
 }
 
 .patch-panel > header {
@@ -254,7 +254,7 @@
   gap: 12px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--patch-border);
-  background: #fff;
+  background: var(--surface);
 }
 
 .patch-panel h3 {
@@ -281,7 +281,7 @@
 
 .patch-events thead,
 .patch-duration thead {
-  background: #f8fafc;
+  background: var(--surface-subtle);
 }
 
 .patch-events th,
@@ -300,7 +300,7 @@
 
 .patch-events tbody tr:hover,
 .patch-events tbody tr:focus-visible {
-  background: #f8fbff;
+  background: var(--surface-subtle);
   outline: none;
 }
 
@@ -326,21 +326,21 @@
 }
 
 .patch-events .is-added {
-  border-color: #fecaca;
-  background: #fff7f7;
-  color: #b91c1c;
+  border-color: var(--danger);
+  background: var(--danger-weak);
+  color: var(--danger);
 }
 
 .patch-events .is-removed {
-  border-color: #cbd5e1;
-  background: #f8fafc;
-  color: #475569;
+  border-color: var(--line-strong);
+  background: var(--surface-subtle);
+  color: var(--fg-secondary);
 }
 
 .patch-events .is-reordered {
-  border-color: #bfdbfe;
+  border-color: var(--accent);
   background: var(--patch-blue-soft);
-  color: #1d4ed8;
+  color: var(--accent-ink);
 }
 
 .patch-events button {
@@ -371,7 +371,7 @@
   display: grid;
   gap: 10px;
   padding: 12px 0;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--line);
 }
 
 .patch-frequency-row:last-child {
@@ -401,11 +401,11 @@
   display: block;
   min-width: 2px;
   height: 9px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .patch-frequency-bars span.is-before {
-  background: #94a3b8;
+  background: var(--fg-tertiary);
 }
 
 .patch-frequency-bars span.is-after {
@@ -439,14 +439,14 @@
 
 .patch-chart > header button {
   min-height: 34px;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   font-size: 13px;
 }
 
 .patch-chart > header button[aria-pressed='true'] {
-  border-color: #93c5fd;
+  border-color: var(--accent);
   background: var(--patch-blue-soft);
-  color: #1d4ed8;
+  color: var(--accent-ink);
 }
 
 .patch-legend {
@@ -516,7 +516,7 @@
 }
 
 .patch-chart polyline.before {
-  stroke: #64748b;
+  stroke: var(--fg-tertiary);
 }
 
 .patch-chart polyline.after {
@@ -553,12 +553,12 @@
 }
 
 .patch-duration .is-notable {
-  color: #b45309;
+  color: var(--warning);
   font-weight: 700;
 }
 
 .patch-total-row {
-  background: #f8fafc;
+  background: var(--surface-subtle);
   font-weight: 700;
 }
 
@@ -578,7 +578,7 @@
   gap: 5px;
   padding: 16px;
   border: 1px solid var(--line-control);
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   background: var(--surface);
   color: var(--fg);
   text-align: left;
@@ -601,8 +601,8 @@
   margin: 0;
   padding: 16px;
   border: 1px solid var(--patch-border);
-  border-radius: 10px;
-  background: #f8fafc;
+  border-radius: var(--radius-m);
+  background: var(--surface-subtle);
   font-size: 13px;
 }
 

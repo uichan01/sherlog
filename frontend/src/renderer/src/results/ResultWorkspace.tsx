@@ -70,7 +70,7 @@ export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit, 
   }
   useEffect(()=>{if(!navigation||!data)return;externalSection.current=navigation.section;if(navigation.section==='results')setView('list');else if(navigation.section==='anomaly')setView('anomaly');else if(navigation.section==='comparison')openComparison();else if(navigation.section==='patch')setView('patch');else openHeatmap()
     // Apply each external navigation once, including a repeat click on the same section.
-  },[navigation,data])
+  },[navigation?.sequence,data])
   useEffect(() => {
     if (!data) return
     const section = view === 'heatmap' ? 'heatmap' : view === 'anomaly' ? 'anomaly' : view === 'comparison' ? 'comparison' : view === 'patch' ? 'patch' : 'results'

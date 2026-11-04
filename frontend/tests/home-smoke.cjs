@@ -41,7 +41,7 @@ async function flow(page,label,register){
   await expect(page.getByRole('region',{name:'웨이퍼 분석 요약',exact:true})).not.toContainText('판단 불가')
  }else{
   await expect(page.getByRole('heading',{name:'웨이퍼',exact:true})).toBeFocused()
-  await expect(page.getByText('아직 확인할 웨이퍼 분석 결과가 없어요.',{exact:true})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'확인할 분석을 선택해 주세요',exact:true})).toBeVisible()
  }
  await expect(navigation.locator('[aria-current="page"]')).toHaveText('웨이퍼')
  await navigation.getByRole('button',{name:'홈',exact:true}).click()

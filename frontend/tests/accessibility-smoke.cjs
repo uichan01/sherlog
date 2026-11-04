@@ -63,7 +63,7 @@ async function flow(label, registration) {
   const tabs = page.getByRole('tablist', { name: '분석 설정 탭' })
   const first = tabs.getByRole('tab').first(); await first.focus(); await first.press('ArrowRight')
   await expect(tabs.getByRole('tab').nth(1)).toBeFocused(); await expect(tabs.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true')
-  await page.keyboard.press('End'); await expect(tabs.getByRole('tab').nth(3)).toBeFocused()
+  await page.keyboard.press('End'); await expect(tabs.getByRole('tab').last()).toBeFocused()
   await page.keyboard.press('Home'); await expect(first).toBeFocused()
   await activate(page.getByRole('navigation', { name: '분석 메뉴' }).getByRole('button', { name: '홈', exact: true }))
   const helpButton = page.getByRole('button', { name: '사용 안내', exact: true })
@@ -90,7 +90,7 @@ async function flow(label, registration) {
   await page.keyboard.press('Shift+Tab'); await expect(day('20')).toBeFocused()
   // Roving calendar remains one tab stop; the wizard must not trap Shift+Tab on tabindex=-1 dates.
   await activate(day('14'))
-  for (const name of ['다음 · 읽는 방법', '다음 · 비교 기준', '다음 · 확인']) {
+  for (const name of ['다음 · 읽는 방법', '다음 · 비교 기준', '다음']) {
     await activate(wizard.getByRole('button', { name, exact: true }))
     await expect(wizard.locator('.wizard-steps [aria-current="step"]')).toBeFocused()
   }
@@ -98,8 +98,7 @@ async function flow(label, registration) {
   await expect(close).toBeVisible(); await page.keyboard.press('Escape'); await expect(close).toBeHidden()
   await expect(wizard.locator('.wizard-steps [aria-current="step"]')).toBeFocused()
   await activate(wizard.getByRole('button', { name: '분석 시작 · 목업', exact: true }))
-  await activate(page.getByRole('button', { name: '결과 연결 확인 · 목업', exact: true }))
-  await activate(page.getByRole('button', { name: '웨이퍼 결과 보기 · 목업', exact: true }))
+  await activate(page.getByRole('button', { name: '결과 확인', exact: true }))
   await expect(page.locator('.result-main h1')).toBeFocused()
   // Status cards have readable text even without color; result row actions are real buttons.
   for (const status of ['중단', '주의', '특이사항 없음']) await expect(page.locator('.result-main').getByRole('button', { name: new RegExp(`^${status}\\s`) })).toBeVisible()
@@ -110,8 +109,8 @@ async function flow(label, registration) {
   const cell = heatmap.locator('.heat-cell').first(); await activate(cell)
   await expect(cell).toHaveAttribute('aria-pressed', 'true')
   await expect(heatmap.getByRole('region', { name: '선택 히트맵 셀 상세' })).toContainText('기준 평균')
-  const make = heatmap.getByRole('button', { name: '정상 기준 만들기', exact: true })
-  await activate(make); await expect(page.getByRole('dialog', { name: '정상 기준 만들기 · 합성', exact: true })).toBeVisible()
+  const make = heatmap.getByRole('button', { name: '학습 실행 수정', exact: true })
+  await activate(make); await expect(page.getByRole('dialog', { name: '학습 실행 수정 · 새 버전', exact: true })).toBeVisible()
   await page.keyboard.press('Escape'); await expect(make).toBeFocused()
   for (const theme of ['light', 'dark']) {
     if (theme === 'dark') await activate(page.getByRole('button', { name: '다크 테마로 전환', exact: true }))
@@ -131,7 +130,10 @@ async function flow(label, registration) {
   await app.evaluate(({ dialog }) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: ['C:\\Synthetic\\20261014'] }) })
   await flow('electron', '로그 폴더 등록')
   await app.close(); app = null
-  const realEnv = { ...env, SHERLOG_PYTHON_EXECUTABLE: resolve(root, '../.build/windows/dev-python/python.exe') }
+  const realEnv = {
+    ...env,
+    SHERLOG_PYTHON_EXECUTABLE: process.env.SHERLOG_PYTHON_EXECUTABLE || resolve(root, '../backend/.venv/Scripts/python.exe'),
+  }
   app = await electron.launch({ args: [root, `--user-data-dir=${mkdtempSync(join(out, 'a11y-real-home-'))}`], env: realEnv })
   page = await app.firstWindow()
   await expect.poll(() => page.evaluate(() => window.sherlog.backend.getConnectionStatus()), { timeout: 25000 }).toMatchObject({ state: 'ready' })
