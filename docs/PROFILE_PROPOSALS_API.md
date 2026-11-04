@@ -4,9 +4,79 @@
 
 ## 현재 구현 범위
 
-POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링→주입형 AI 제공자→후보 검사→새 draft 저장을 연결했다. **실제 AI 생성기·프롬프트·토크나이저는 아직 없다**(사용자 확인). 기본 runtime은 503 AI_UNAVAILABLE을 반환하고 후보나 analysis_job 행을 만들지 않는다. 테스트용 StubProvider는 BE 계약 검증에만 사용하며 AI 품질·실제 호출 성공의 근거가 아니다.
+최신 작업 버전은 `profile-proposal-v16-source-origin-errors`다. 소유 원문으로 확인한 공정 경로/인자·결과/End·status를 보완하고 같은 요청의 검증된 동일본문 Process규칙을 종류간 재사용한다. 공유규칙도 대상전체검사를 거치며 요청종료시 폐기한다. ERROR기록출처와본문참조를구분하고, 검증된헤더식별자의리터럴고정을보완한다. 공개요청/응답·DB·승인·기존예산은변경하지않는다. [조건·지원문법·실제검증](PROFILE_STAGED_RESULTS.md#공정-문법-및-출처-검증-보완)을따른다. 아래버전설명은이력이다.
 
-실제 AI 제공자의 입출력·오류·가명 처리 검토와 실호출 검증은 남아 있다. 아래는 AI 담당자가 구현할 **BE 주입 계약**이며 이미 제공된 AI 구현을 설명하는 문서가 아니다. 승인 흐름은 [프로파일 API](PROFILES_API.md), 표본의 원래 의미는 [DATA 연동 안내](architecture/DATA_HANDOFF.md)를 따른다.
+현재 버전은 `profile-proposal-v14-source-argument-preservation`이다. 기존 Process 정규식이 읽고도 버리던 비공백 인자를 메타데이터로 보존하고, 명시적 WARNING의 error 오분류와 알람 헤더의 본문 태그 소비를 보완했다. 생성된 규칙으로 선택한493줄 전체·기존219줄 전체를 DATA에서 검사했다. 미등록 본문은 `unparsed`로 원문/관측 헤더를 보존하며, 오류 표현 또는 매핑된 ERROR 헤더 레벨은 오류 사전의 후보로 남긴다. 모든 미등록 문장을 정상으로 분류하거나 자동 승인하지 않는다. [구현·실호출·범위](PROFILE_STAGED_RESULTS.md#공정-인자와-미등록-메시지-보완)를 따른다. 아래 버전은 이력이다.
+
+`generation.policy.sample_validation_scope`는 `full_selected_sample`, `original_validation_scope`는 `first_200_physical_lines_per_selected_file`이며 제안 단계의 검사 범위다. 별도 검증 API는 대표 파일을 선택해 파일당200줄까지 검사한다. 일부만 파싱되면 `warnings`에 `PARTIAL_PARSE_COVERAGE`를 추가한다. `validated`/`approved`가 원본 전체 파싱이나 의미 정확도를 보장하지 않으며, 기존 수동 승인 적격 정책은 유지한다. `review_required.multiple_numeric_assignments`는 한 줄에 여러 수치 대입이 있다는 검토 표시로, 복수 파라미터 자동 추출 완료가 아니다.
+
+현재 버전은 `profile-proposal-v13-representative-examples`다. 모델에는 그룹별 대표/실패 원문을 최대4줄로 제공하고 실제 요청 크기에 따라 상한을 줄이지만, worker의 전체 선택 표본 검사는 유지한다. 미포함 변형이 실패하면 다음 요청에 넣으며 그룹·스키마·원문 일부를 임의 삭제해 통과시키지 않는다. 내부 `model_selection`은 검증 완료 판정이 아닌 포함 수와 검사 정책이다. 공개 API 계약과 수동 승인·호출 제한은 유지한다.493줄의 토큰 초과는 해소됐지만 공정 인자 누락으로 전체 생성은 실패했고, 기존219줄의 생성/저장/원본 검증은 통과했다. [범위·실제 결과](PROFILE_STAGED_RESULTS.md#대표-원문과-전체-선택-표본-검증)를 먼저 따른다. 아래 버전별 설명은 이력이다.
+
+현재 버전은 `profile-proposal-v12-source-error-frame`이다. 미관측 규칙의 실제 원문 그룹 전체가 동일한 명시적 ERROR 구조이면 고정 문구를 원문에서 보존하고, 확인된 소속·단순 key=value·숫자 위치만 변수로 구성한다. 미확인/복합 문법은 추측하지 않으며 보완된 규칙도 전체 검증과 수동 승인을 거친다. 공개 API/DB 계약은 유지한다. 다른98줄·기존219줄의 실제 새 생성/저장/원본 검사와 이전 오타 응답의 추가 LLM 없는 고정 재현을 [최신 검증](PROFILE_STAGED_RESULTS.md#원문으로-error-고정-문구-보존)에 기록했다. 아래 버전별 실패는 이력이다.
+
+2026-11-04 후속 버전은 `profile-proposal-v11-capture-value-feedback`다. 원문에서 등록 PM·시각의 공통 접두 구조가 확인되면 Alarm도 식별자 일반화를 적용한다. 시각과 PM 사이의 action/level 등 추가 필드를 상수로 삼지 않고 미지원·혼합 형식은 기존 모델 규칙의 검증으로 남긴다. 수치 라벨 검증은 이미 추출한 메타데이터 값의 원문 위치를 제외하며, 하위 함수의 상태 안내를 레시피 공정 이벤트로 간주하지 않도록 지시한다. 미매칭 행의 단순 캡처와 실제 key=value의 충돌은 비공개 모델 피드백에 제공하며 규칙을 자동으로 넓히거나 역할을 확정하지 않는다. 공개 계약·수동 승인·호출 예산은 유지한다. [새 형식 실패와 수정 검증](PROFILE_STAGED_RESULTS.md#다른-로그-형식의-실패와-필드-경계-보완)을 따른다. 아래 버전 설명은 이력이다.
+
+최신 -202 작업 브랜치의 생성 버전은 `profile-proposal-v8-source-metadata-header`다. 원문으로 확인한 ts/등록PM/코드 위치 헤더, 명시적 함수·수치·문자열 문법, 가명 식별자 일반화/공정 인자 보존을 보정하고 전체 원문을 재검사한다. 수동 승인·공개 요청/응답·DB 계약을 유지한다. `generation.field_validation.<종류>.review_required.server_source_rule_repairs`는 서버가 보정한 누적 규칙 수이며 의미 정확도 점수가 아니다. 아래 v5~v7 설명·미완료 수치는 과거 이력이다. [최신 구현과 실제 원본 검사](PROFILE_STAGED_RESULTS.md#원문-구조-기반-헤더필드-보정)를 먼저 따른다.
+
+2026-11-04 규칙 충돌 후속: 생성 프롬프트는 `profile-proposal-v7-rule-conflict-repair`다. 잠금과 적용 순서를 구분하고, 격리 작업자에서 실제 원문 검증을 통과하는 대안을 먼저 적용한다. 각 후보의 전체 표본과 이전 원문 근거를 계속 검사하며 임의 점수로 규칙을 정렬하지 않는다. 공개 입출력·승인 계약은 유지한다. 아래 이전 실행 수치는 해당 시점의 이력이며 최신 결과는 [규칙 충돌 수정 기록](PROFILE_STAGED_RESULTS.md#규칙-충돌-수정-구현)을 따른다.
+
+> 2026-11-04 최신 작업 브랜치: 표준 factory는 `profile_staged.py`의 헤더→최대3개 문장 그룹→규칙별 수정→전체 재검사 제공자를 사용한다. 종류별 총32호출/각 단계 수정최대2회/최종 검토1회, 세 종류 최대3개 병렬, API전체120초/호출별3만 토큰이다. `attempts.phase/group_ids`와 호출 정책을 기록한다. [전체 계약·실제 실패/미완료 범위](PROFILE_STAGED_RESULTS.md)를 따른다. **복합 전체 생성은 아직 성공하지 못했으며 dev 미병합**이다. 아래 v5 생성/부분 수정 설명은 비교 제공자의 이력이다. 공통 공개 요청/저장/승인 계약은 계속 적용한다.
+
+POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링→주입형 AI 제공자→후보 검사→새 draft 저장을 연결했다. 2026-11-04 -202 작업 브랜치에서 실제 생성기·프롬프트를 추가하고 기존 GPT-4o 토큰 계산기와 연결했다. 기동 접속값이 없거나 provider를 주입하지 않은 runtime은 계속 503 AI_UNAVAILABLE을 반환한다. 테스트용 StubProvider 및 HTTP 모의 응답은 BE 계약 검증이며 실제 모델 품질의 근거가 아니다.
+
+아래 BE 주입 계약은 그대로 유지한다. 실제 구현은 `ai/toby/profile_provider.py`, 프롬프트는 `profile_prompt.py`이며 사건 원인 탐색과 독립된 기능이다. 표준 `ai.toby.provider.create_providers`가 사건 분석과 프로파일 제안 provider를 함께 반환한다. 기동 시 네트워크 호출은 없다. 승인 흐름은 [프로파일 API](PROFILES_API.md), 표본의 원래 의미는 [DATA 연동 안내](architecture/DATA_HANDOFF.md)를 따른다.
+
+### 실제 생성기(-202, 2026-11-04)
+
+- 현재 `profile-proposal-v5-grouped-patch`: DATA 스키마·필수 값・PM 메타데이터・원문 필드 위치를 제공하고, 선택한 원문을 문장 모양별 `message_groups`로 묶는다. 같은 파일/행은 한 번만 넣고 모든 선택 원문을 보존한다. 그룹마다 모델을 별도로 호출하지 않고 종류별 한 요청으로 생성한다. 특정 평가 프로파일이나 정답 정규식은 입력하지 않는다. `param_unit`은 규칙 속성이 아닌 이름 있는 정규식 그룹이다.
+- 기존 접속 설정의 GPT-4o 계열 모델로 `/chat/completions`를 호출한다. 세 종류를 순차 처리하며 **종류별 최초 생성1회+검증 피드백 수정 최대2회**, 전체 최대9회다. HTTP 실패·출력 잘림·거절·usage 오류는 자동 재시도하지 않는다. JSON 객체 응답 옵션(`response_format.type=json_object`)을 사용하고 응답은 별도로 엄격하게 검증한다. 형식 옵션만으로 정규식/필드 의미가 보장되지는 않는다. 기본 프로파일 대체나 Tool Calling은 사용하지 않는다. [Chat Completions 공식 계약](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)을 사용하되 사내 호환 서버 검증은 별도다.
+- 기존 tokenizer로 스키마·지시·표본을 포함한 동일 messages를 계산/전송한다. GPT-4o는 tiktoken 계산에 기존 chat framing 여유128을 추가한 보수적 사전 값이다. `max_tokens=8000`, 각 사전 입력+예약 출력≤30,000을 검사한다. 알려지지 않은 모델은 임의 토크나이저로 대신하지 않으며 사전 값을 실제 usage로 기록하지 않는다.
+- 응답의 `finish_reason=stop`, JSON 중복 키/스키마, 요청 name/version/log_type 및 draft/llm 상태, 실제 usage를 확인한다. 잘린/거절/잘못된 응답은 422 UNSUPPORTED_PROFILE, 접속 실패는 503, 시간 초과는 504로 실패한다. usage가 없으면 null이다.
+- 실패 로그에는 검사 단계·허용된 스키마 필드명/배열 인덱스·호출별 토큰/검증 행 수·검사 실패 코드별 수를 남긴다. 원시 모델 응답·정규식·검증 예외 메시지·알 수 없는 추가 키는 로깅하지 않는다.
+- HTTPX async I/O로 취소 시 연결을 정리한다. 세 종류 전체의 기존120초 한도를 유지한다. 키는 부트스트랩의 메모리 접속값에서 HTTP Authorization 헤더에만 전달하며 프롬프트·결과·DB에 기록하지 않는다.
+- 개발·런타임·Windows 잠금 파일에 HTTPX 의존성을 반영했다. 관련 회귀84개, 최종 provider28개, 기동부19개, Windows 번들 경계10개와 API 계약 검사를 통과했다. 실제 GPT-4o 호출·실패·파싱 수치는 [실험 결과](PROFILE_PROPOSAL_RESULTS.md)를 따른다. 설치본·사내 서버는 미검증이다.
+
+**생성 품질의 현재 한계:** v2는 복합219행 중107행만 검증 통과한 부분 초안을 저장했다. v3 수정 단계에서도 필수 값 검사를 통과한 소속·단위 오류가 남았다. 현재 provider는 확인 가능한 필드 역할·단위와 식별자 변형까지 검사하고 실패가 남으면 최대2회 수정 후422로 종료한다. 최종 단순30행과 별도 두 파일(각24행)은 지정한 의미 필드까지 통과했지만 복합 더미는 여전히 첫 종류에서 실패했다. 별도 원본 파일200행 검사와 수동 프로파일 경로의 `partial` 정책은 유지한다. `draft`/`validated`는 자동 파싱 완성이나 모든 의미의 정확도를 보장하지 않는다. [최신 평가](PROFILE_PROPOSAL_RESULTS.md#필드-역할단위일반화-검증-추가-2026-11-04)를 따른다.
+
+### 제한된 자동 수정
+
+```text
+종류 하나의 표본 → 최초 생성 → JSON/스키마/동일 요청 검사
+  → 격리 작업자에서 원문/named capture로 template 구성 → DATA 전체 선택 표본 실행
+  → 유효 초안이 있으면 실패 규칙/미매칭 그룹/허용된 공통 설정만 패치(최대2회)
+  → 최초 JSON/스키마부터 무효라 패치할 초안이 없으면 전체 초안 재요청
+  → 통과한 줄까지 모두 재실행 → 세 종류 병합
+  → 원본 파일별200행 검사·입력 변경 여부 확인 → 검토용 draft 저장
+```
+
+### 문장 묶음·부분 수정·서버 템플릿
+
+`ai/toby/profile_patch.py`가 패치 범위를 검증한다. `replacements`는 실제 실패한 rule_id에만 적용하고 규칙 분리/삭제를 허용한다. `additions`는 미매칭 원문이 있는 group_id에만 허용한다. 공통 `header/file_patterns/process_type_map/level` 설정은 대응 실패가 검출된 필드만 수정할 수 있다. 다른 규칙과 요청 식별 정보는 모델이 변경하지 못한다. 패치의 규칙 ID 중복도 최종 DATA 스키마로 거부한다.
+
+초안과 패치는 `template`을 생성할 필요가 없다. `backend/parsing/proposal_templates.py`가 **실제 header를 뺀 message**에서 이름 있는 캡처 구간을 `<*>`로 치환하고 나머지 문구를 보존한다. 겹치거나 공백만 사이에 둔 캡처는 합쳐 선택 인자를 처리한다. 변수 추출값 자체는 바꾸지 않는다. 한 규칙에서 서로 다른 상수 프레임이 나오면 `template_ambiguous`, 관측된 매칭이 없으면 `template_unobserved`로 수정 요청한다. 만능 템플릿을 만들어 통과시키지 않는다. regex 실행은 기존 취소 가능한 작업자 안에서 수행한다.
+
+패치 요청에는 대상 규칙·관련 원문 그룹·검사 피드백과 잠긴 규칙 ID를 제공한다. 이전 전체 JSON 응답을 대화에 반복하지 않는다. 패치 자체가 무효여도 원래 표본 실패 피드백을 보존해 다음 요청에 함께 전달한다. 매번 **전체 선택 표본과 기존 원문 근거**를 재검사하므로 부분 수정이 다른 줄을 망가뜨린 경우를 차단한다. 저장/반환되는 `profile_json`은 서버가 구성한 템플릿을 포함하며 공개 API/DB 형식은 유지한다.
+
+이 방식은 정규식/이벤트 의미를 코드가 자동으로 정답으로 만드는 방식이 아니다. 현재 복합 입력의 실제 잔여 실패는 [문장 묶음 평가](PROFILE_PROPOSAL_RESULTS.md#문장-묶음부분-수정원문-템플릿-2026-11-04)에 기록한다.
+
+- 피드백: 원래 상대 파일/행·원문·헤더 제거 후 message·적용 규칙·실제 추출값·누락 필드·필요한 캡처 그룹. 실패 조합(사유/규칙/파일)별 최대24예시와 통과 규칙별 최대12예시를 제공하고 제외한 예시 수를 명시한다. 최초 요청에는 선택 표본 전체, 부분 수정에는 실패 관련 그룹 원문을 제공하며 재검사는 선택 표본 전체에 수행한다.
+- 스키마 오류에는 필드 경로·검사 유형을 전달한다. 리터럴 매칭은 필드를 채우지 않으며, `process_type_map`만 넣어도 `submodule`이 없으면 실패한다는 실행 의미를 명시한다.
+- 수정을 위해 별도 정답 규칙/장비 이름/수치 기준을 주입하지 않는다. 패치는 현재 초안에서 뽑은 대상 규칙/공통 설정과 최신 표본 피드백만 제공한다. 유효 초안이 없는 스키마 수정에만 직전 assistant 후보를 전달하며 실패 이력 전체를 누적하지 않는다.
+- 선택된 표본의 모든 줄을 DATA `parse_sample_lines`/행·템플릿 검사로 다시 확인한다. 연속되지 않은 표본을 continuation으로 합치지 않는다. 종류 파일 패턴·공정 파일 표기, 식별자의 숫자 접미사만 추출하는 경우도 검사한다.
+- 이전 후보의 전체 추출값을 정답으로 고정하지 않는다. 원문·PM 메타데이터로 확인된 `verified_anchors`만 보호한다. 새 원문 검사가 뒷받침하는 소속·함수·단위 교정은 허용하며, 확인된 ERROR/함수 경계/수치 근거가 사라지면 `regression:*`으로 재검토한다. 임의 `attrs`와 확인하지 못한 레시피 의미를 정답으로 동결하지 않는다.
+- 검증은 원문을 임시 파일에 쓰지 않고 별도 `proposal_check_worker.py`에서 수행한다. 생성된 정규식의 조회·매칭은 작업자에서만 실행하며10초 초과/취소 시 자식을 정리한다. 전체 요청120초 제한은 그대로다.
+- 입력+예약출력8,000≤30,000을 **수정 호출마다** 다시 계산한다. 넘으면 표본/실패 원문을 몰래 잘라 계속하지 않고422 TOKEN_BUDGET_EXCEEDED로 종료한다. 수정 한도 후 검사 실패가 남으면422이며 DB에 초안을 저장하지 않는다.
+- 필수 값/형식 검사는 의미 정답 검사가 아니다. PM과 Submodule 구분, 레시피 의미, 선택 사항인 단위, 아직 관측하지 못한 이름·형식은 별도 검토/파일 평가가 필요하다.
+
+### 원문으로 확인 가능한 필드와 일반화 검사
+
+- `ProposalInput.selected_pm`, `pm_aliases`, `target_date`는 BE의 기존 선택·등록 정보다. 상대 파일 정보와 함께 전달하며 절대 루트/자격증명은 넣지 않는다. Alarm은 다른 PM이 섞일 수 있어 선택 PM으로 덮지 않는다.
+- `source_observations`는 등록 PM 태그 바로 뒤 식별자, 명시적 Run/End mode 경계, 독립적인 이름=숫자 기록에서 확인한 원문 값/문자 범위다. 최대12개 대표 모양을 제공한다. **정답 프로파일/정규식이 아니며** 정적 코드로 찾은 관측값이다. Python 문자 오프셋이며 byte_offset이 아니다.
+- `proposal_fields.py`는 실제 named group의 원문 범위와 비교해 PM을 하위 모듈로 잡은 경우, 소속/전체 함수/상태 누락, 숫자 일부 캡처, 원문 단위·파라미터 이름 누락을 검사한다. 단위는 인접한 원문 토큰을 보존하며 물리적 의미·설정/측정 구분이나 단위 환산을 추정하지 않는다.
+- 등록 PM을 확인할 수 있는 `[PM] [식별자]` 구조 및 명시적 경계에 한해 역할을 검사한다. 설명문 속 인용된 Run 문자열을 실행 경계로 확정하지 않는다. 다른 문법의 역할을 임의로 채우지 않으며 확인할 수 없는 소속/함수/파라미터 및 레시피는 `review_required`로 남긴다.
+- 원문 식별자의 길이·대소문자·숫자 형태를 유지해 글자만 바꾼 `identifier_probe`를 실행한다. 종류별 최대24개, 규칙/필드 조합당1개다. 실제 장애 로그가 아닌 **합성 검사 반례**이며 PM·소속·함수가 리터럴로 고정된 경우를 검출한다. PROC/POST 매핑 키인 Process 소속은 임의로 바꾸지 않는다. 유한한 반례 통과가 모든 새 형식 지원을 증명하지 않는다.
+- `generation.field_validation`은 모델 판단이 아닌 코드 검사 메타데이터다. 종류별 `sample_rows`, `identifier_probes`, `passed_identifier_probes`, `review_required`(사유별 행 수)를 제공한다. 현재 검토 사유는 `unverified_submodule_role`, `unverified_function_role`, `unverified_parameter_binding`, `unverified_recipe_semantics`다. 빈 사유는 이 검사가 아는 실패/검토 사항이 없다는 뜻이며 의미 정확도100%가 아니다.
+- 프론트 요청 DTO는 유지하며 검토 화면이 새 메타데이터를 표시하는 UI는 이번 작업에 포함하지 않았다. 기존 승인 프로파일을 실행하는 파서와 Toby 원인 분석은 그대로 사용한다.
 
 ## HTTP 요청과 응답
 
@@ -49,19 +119,20 @@ DATA는 알려진 SEMES LOT/wafer 자리에서 발견한 값을 같은 모양의
 
 | 호출/타입 | BE가 요구하는 계약 |
 | --- | --- |
-| ProposalInput | name, version, DATA LogSample 하나, instructions. 파일 경로는 상대 source_file이며 LogSample text는 DATA 가명 처리 결과 |
+| ProposalInput | name, version, DATA LogSample 하나, instructions, selected_pm/pm_aliases/target_date(선택). 파일 경로는 상대 source_file이며 LogSample text는 DATA 가명 처리 결과 |
 | count_input_tokens(request) → int | **실제 사용할 모델의 토크나이저**로 전체 지시문·스키마·입력 직렬화까지 센 정확한 입력 토큰 수. bool/음수/None/추정치 불가 |
 | generate(request, max_output_tokens=8000) | 동일 입력으로 한 종류의 ParsingProfile JSON을 생성. 취소를 준수하고 모델·프롬프트 선택/보완은 AI가 담당 |
-| ProposalOutput | profile_json(최대 1MiB), model, prompt_version, reasons, usage |
+| ProposalOutput | profile_json(최대 1MiB), model, prompt_version, reasons, usage, attempts/field_validation(선택) |
 | ProviderUsage 또는 null | 실제 제공된 input_tokens/output_tokens만 기록. 일부/전체 미제공은 null. 추정 샘플 토큰으로 채우지 않음 |
+| ProposalAttempt | attempt(종류 내1~32), phase(draft/settings/rules/final), group_ids(최대3), counted_input_tokens, usage, outcome(schema_invalid/sample_invalid/valid), sample_total/sample_passed. 원문 없음 |
 
-세 종류를 sequence→submodule→alarm 순으로 요청하며 **각 호출마다** 전체 입력+예약 출력 8000≤30000을 검사한다. DATA UTF-8 바이트/3 추정치는 표본 선택에만 쓴다. 이 추정치를 모델 usage로 저장하거나 정확한 토큰 계산을 대신하지 않는다. 토큰 초과는 422 TOKEN_BUDGET_EXCEEDED이며 provider 생성 호출을 하지 않는다. 실제 제공 usage도 한도를 검사한다. 생성·토큰 계산에서 발생한 원시 예외 메시지는 공개하지 않는다.
+기존 비교 제공자는 세 종류를 순차, 현재 staged 제공자는 최대3개 병렬로 요청하며 **각 호출마다** 전체 입력+예약 출력 8000≤30000을 검사한다. DATA UTF-8 바이트/3 추정치는 표본 선택에만 쓴다. 이 추정치를 모델 usage로 저장하거나 정확한 토큰 계산을 대신하지 않는다. 토큰 초과는 422 TOKEN_BUDGET_EXCEEDED이며 provider 생성 호출을 하지 않는다. 실제 제공 usage도 한도를 검사한다. 생성·토큰 계산에서 발생한 원시 예외 메시지는 공개하지 않는다.
 
-**AI 제공 후 남은 확인:** 실제 모듈·모델/프롬프트 버전, 직렬화/토크나이저 일치, 사내 호출 인증·오류·usage 계약, 샘플 마스킹 검토, 합성 로그의 실호출 후보 품질과 취소를 확인해야 한다. 현재 이 항목은 검증되지 않았다.
+**남은 확인:** 관측한 규칙 누락/필수 그룹 누락의 개선과 별도 형식 평가, 사내 모델/tokenizer·인증·usage 계약 및 설치본 검증이 남았다. 새로운 로그 형식의 마스킹 완전성은 보장하지 않는다.
 
 ## 저장·시간 제한·늦은 결과
 
-generation_json에는 종류별 모델·프롬프트 버전·이유·실제 usage, 선택한 파일/행 참조, DATA의 실제 읽은 입력 행 수와 선택 행 수, 추정 표본 토큰, 200행 검증의 수치, 토큰 정책·시각을 보관한다. 원시 프롬프트·응답·샘플 text·키는 저장하지 않는다. generation 공개 허용 필드에 policy를 추가했다. 기존 parsing_profile 4개 컬럼과 DATA DTO를 유지한다.
+generation_json에는 종류별 모델·프롬프트 버전·이유·최종 호출 usage, 선택한 파일/행 참조, DATA의 실제 읽은 입력 행 수와 선택 행 수, 추정 표본 토큰, 200행 검증의 수치, 토큰 정책·시각을 보관한다. `attempts`는 호출별 실제 사용량/검사 결과이며 `aggregate_usage`는 최초 생성과 수정 호출의 합이다. 어느 호출이 usage를 보고하지 않으면 해당 합계 필드는null로 두어 일부 합계를 전체 사용량으로 보이지 않는다. 3만 토큰 제한은 합계가 아닌 각 호출에 적용한다. 공개 generation 허용 키에 두 필드를 추가했으며 기존 usage는 최종 호출 의미를 유지한다. 원시 프롬프트·응답·샘플 text·키는 저장하지 않는다. 기존 parsing_profile 4개 컬럼과 DATA DTO를 유지한다.
 
 제안은 전역 1개, 전체 준비 예산 최대 120초다. 메타데이터는 카탈로그의 5초·2개 제한, 샘플러는 30초·1개, 내용 검증은 기존 ProfileRunner의 2개 작업자·파일당 30초 제한을 공유한다. 전체 준비 시간 초과는 504 AI_TIMEOUT이며 자식 정리를 기다린다. 따라서 취소 정리 시간은 응답까지 추가될 수 있다.
 

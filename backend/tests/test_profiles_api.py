@@ -154,6 +154,18 @@ def test_only_first_200_physical_lines_are_reported_not_invented_as_full_line_co
     assert all('total_lines' not in file for file in checked.json()['files'])
 
 
+def test_partially_recognized_new_messages_are_explicitly_reported_before_approval(running):
+    client,_,day=running
+    (day/'sequence.log').write_text('[2026-10-06 18:00:00] OK V1\n'
+                                   '[2026-10-06 18:00:01] FATAL : Previously unseen message\n',encoding='utf-8')
+    checked=validate(client,create(client).headers['etag'])
+    assert checked.status_code==200
+    assert 'PARTIAL_PARSE_COVERAGE' in checked.json()['warnings']
+    sequence=next(item for item in checked.json()['report']['log_types'] if item['log_type']=='sequence')
+    assert sequence['verdict']=='partial' and sequence['passed']==1 and sequence['total']==2
+    assert sequence['unmatched']['no_rule_matched']==1
+
+
 @pytest.mark.parametrize('kind',['sequence','submodule'])
 def test_required_kind_with_zero_or_failed_lines_cannot_be_approved(running,kind):
     client,_,day=running;(day/(kind+'.log')).write_text('does not match header\n',encoding='utf-8')

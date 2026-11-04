@@ -22,6 +22,7 @@ from parsing.engine import match_file, parse_file
 from parsing.models import EventType, LogFile, ParsedEvent, ParseStatus
 from parsing.profile import LogTypeProfile, MessageRule, ParsingProfile
 from parsing.runner import FileJob, run_jobs
+from parsing.template_spans import named_spans
 
 # 유형마다 꼭 뽑아야 하는 값. 모든 유형에 ts가 더해진다. ParsedEvent 필드가 아닌 이름은 attrs의 고정 이름이다(6.1장).
 REQUIRED: Dict[EventType, Tuple[str, ...]] = {
@@ -323,6 +324,7 @@ def _slot_words(values: List[str], found: "re.Match[str]") -> Tuple[Tuple[int, T
     이름 있는 그룹이 잡은 값과 같은 자리는 일부러 둔 필드라 뺀다(기본 프로파일의 ERROR : (?P<error>.+?) …).
     """
     named = {_bare(v) for v in found.groupdict().values() if v}
+    named.update(_bare(found.string[start:end]) for start,end in named_spans(found))
     slots = []
     for i, value in enumerate(values):
         words = tuple(w for w in (t.strip(PUNCT) for t in value.split()) if WORD.fullmatch(w))

@@ -106,7 +106,7 @@ def classify(events: Iterable[ParsedEvent], dictionary: ErrorDictionary) -> Erro
     """ERROR 줄과 알람 발생(ACT) 줄을 사전의 패턴과 새 패턴으로 묶는다. 알람 처리·수신(CLR·RCV)은 새 에러가 아니라 뺀다.
 
     ERROR 줄은 `attrs.error`(기본 프로파일의 에러 규칙이 뽑는 이름)에, 없으면 메시지 전체에 템플릿을 맞춘다.
-    어느 규칙에도 안 걸린 줄 중 오류 낱말(ERROR_WORDS)이 있는 줄과, 로그에 적힌 레벨이 ERROR인데 info로 읽힌 줄은
+    어느 규칙에도 안 걸린 줄 중 오류 낱말(ERROR_WORDS) 또는 헤더의 ERROR 레벨이 있는 줄과, 로그에 적힌 레벨이 ERROR인데 info로 읽힌 줄은
     오류 후보로 따로 묶는다. 이벤트 유형만 보면 프로파일이 모르는 새 형태의 오류가 보이지 않기 때문이다.
     """
     errors = [(p, _parts(p.template)) for p in dictionary.patterns if p.kind == "error"]
@@ -123,8 +123,10 @@ def classify(events: Iterable[ParsedEvent], dictionary: ErrorDictionary) -> Erro
             text, alarm_id = event.attrs.get("alarm_message", ""), event.attrs["alarm_id"]
             pattern = alarms.get(alarm_id)
             key = ("known", pattern.id) if pattern else ("new", "alarm", alarm_id)
-        elif event.parse_status is ParseStatus.UNPARSED and ERROR_WORDS.search(event.message):
-            text, reason = event.message, "unparsed"
+        elif event.parse_status is ParseStatus.UNPARSED and (
+                ERROR_WORDS.search(event.message) or event.attrs.get('observed_header_level') == Level.ERROR.value):
+            text = event.message
+            reason = 'unparsed' if ERROR_WORDS.search(event.message) else 'log_level'
         elif event.event_type is EventType.INFO and event.level is Level.ERROR and event.level_source is LevelSource.LOG:
             text, reason = event.message, "log_level"
         else:

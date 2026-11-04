@@ -9,7 +9,8 @@ from api.profile_models import ProfileRecord, ProfileValidation
 from parsing.profile import ParsingProfile
 from storage import encode_json
 
-PUBLIC_GENERATION = {'model', 'prompt_version', 'sample_refs', 'samples', 'reasons', 'usage', 'policy', 'requested_at', 'generated_at'}
+PUBLIC_GENERATION = {'model', 'prompt_version', 'sample_refs', 'samples', 'reasons', 'usage', 'attempts',
+                     'aggregate_usage', 'field_validation', 'policy', 'requested_at', 'generated_at'}
 PRIVATE_KEYS = {'key', 'api_key', 'access_token', 'token', 'authorization', 'password', 'secret',
                 'prompt', 'raw_prompt', 'request', 'response', 'raw_response'}
 

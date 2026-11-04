@@ -158,6 +158,8 @@ class ProfileService:
                     warnings.append('REQUIRED_LOG_TYPE_MISSING')
                 if report.unknown_files:
                     warnings.append('UNKNOWN_FILES')
+                if any(item.verdict=='partial' for item in report.log_types):
+                    warnings.append('PARTIAL_PARSE_COVERAGE')
                 if 'alarm' not in kinds or kinds['alarm'].verdict == 'none' or kinds['alarm'].failed_files:
                     warnings.append('ALARM_UNAVAILABLE_ACCEPTED' if body.allow_alarm_unavailable else 'ALARM_UNAVAILABLE_NOT_ACCEPTED')
                 validation = ProfileValidation(report=report,selection=before['selection'],
