@@ -22,8 +22,13 @@ def test_connection_accepts_https_or_loopback_http_and_hides_key(url):
     assert KEY not in repr(connection) and KEY not in repr(LocalConfig('s' * 32, ai=connection))
 
 
+def test_connection_accepts_the_keyless_in_house_http_endpoint():
+    """-287: the in-house LLM is plain http with no key (mentor MM 2026-11-04)."""
+    assert AiConnection('http://10.0.0.5:8000/v1', 'in-house-model').api_key == ''
+
+
 @pytest.mark.parametrize('url,model,key', [
-    ('http://10.0.0.5:8000/v1', 'm', ''), ('https://user:pw@host/v1', 'm', ''), ('https://host/v1?key=1', 'm', ''),
+    ('http://10.0.0.5:8000/v1', 'm', 'key-1'), ('https://user:pw@host/v1', 'm', ''), ('https://host/v1?key=1', 'm', ''),
     ('ftp://host', 'm', ''), ('https://host', '', ''), ('https://host', 'm', 'has space'), ('https://host', 1, ''),
 ])
 def test_connection_rejects_unsafe_or_malformed_values(url, model, key):
@@ -75,7 +80,11 @@ def run_bootstrap(tmp_path, ai, env=None):
             process.wait(timeout=5)
 
 
-def test_real_process_injects_bootstrap_connection_without_exposing_key(tmp_path):
+@pytest.mark.parametrize('ai,expected', [
+    ({'base_url': 'https://host/v1', 'model': 'm', 'api_key': KEY}, ['https://host/v1', 'm', True]),
+    ({'base_url': 'http://10.0.0.5:8000/v1', 'model': 'm'}, ['http://10.0.0.5:8000/v1', 'm', False]),  # -287 in-house
+])
+def test_real_process_injects_bootstrap_connection_without_exposing_key(tmp_path, ai, expected):
     package = tmp_path / 'fake' / 'ai' / 'toby'
     package.mkdir(parents=True)
     (package.parent / '__init__.py').write_text('')
@@ -86,10 +95,10 @@ def test_real_process_injects_bootstrap_connection_without_exposing_key(tmp_path
         f'def create_providers(c):\n    open({str(marker)!r}, "w").write(json.dumps([c.base_url, c.model, c.api_key == {KEY!r}]))\n'
         '    return {}\n')
     env = {**os.environ, 'PYTHONPATH': str(tmp_path / 'fake')}
-    ready, process = run_bootstrap(tmp_path, {'base_url': 'https://host/v1', 'model': 'm', 'api_key': KEY}, env)
+    ready, process = run_bootstrap(tmp_path, ai, env)
     stderr = process.stderr.read()
     assert ready and ready['type'] == 'ready'
-    assert json.loads(marker.read_text()) == ['https://host/v1', 'm', True]
+    assert json.loads(marker.read_text()) == expected
     assert KEY not in stderr
 
 

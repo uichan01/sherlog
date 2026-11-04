@@ -1,3 +1,4 @@
+import type { AiConnectionApi } from './ai-connection'
 import type { BackendApi } from './backend'
 import type { TimelineExportInput, TimelineExportResult } from './timeline-export.ts'
 
@@ -10,6 +11,7 @@ export type FolderSelection =
   | { status: 'error'; message: string }
 
 export interface DesktopApi {
+  aiConnection?: AiConnectionApi
   backend: BackendApi
   selectFolder: () => Promise<FolderSelection>
   selectAlarmFile: () => Promise<FolderSelection>

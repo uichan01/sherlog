@@ -111,3 +111,25 @@
 .baseline-execution-id-popover code { display:block;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all;user-select:text;font:12px/18px var(--font-mono);padding:var(--space-2);border-radius:var(--radius-m);background:var(--fill-weak);max-height:180px;overflow:auto; }
 
 .baseline-creation-dialog .sl-table tbody th { background:transparent; }
+
+/* Keep the connected screen on the same visual grid as the approved mock. */
+.backend-comparison-main .baseline-panel-title { display:grid;gap:var(--space-1);min-width:0; }
+.wizard-body .backend-comparison-main { min-height:0; }
+.backend-comparison-main .baseline-panel-title > .caption { display:inline-flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);color:var(--fg-secondary); }
+.backend-comparison-main .baseline-panel > .baseline-api-content { padding:0;gap:0; }
+.backend-comparison-main .baseline-api-content > [role='status'],
+.backend-comparison-main .baseline-api-content > [role='alert'],
+.backend-comparison-main .baseline-api-content > .baseline-api-actions { margin:var(--space-3) var(--space-4); }
+.backend-comparison-main .baseline-api-content > .baseline-api-choice { margin:0 var(--space-4) var(--space-4); }
+.backend-comparison-main .baseline-api-scroll { max-width:100%; }
+.backend-comparison-main .baseline-table { min-width:720px; }
+.backend-comparison-main .baseline-table th:nth-child(1) { width:34%; }
+.backend-comparison-main .baseline-table th:nth-child(2) { width:14%; }
+.backend-comparison-main .baseline-table th:nth-child(3) { width:28%; }
+.backend-comparison-main .baseline-table th:nth-child(4) { width:24%; }
+.backend-comparison-footer > [role='status'] { flex:1;min-width:200px;overflow-wrap:anywhere; }
+@media(max-width:700px) {
+  .backend-comparison-heading { align-items:stretch; }
+  .backend-comparison-heading > .baseline-api-actions { width:100%; }
+  .backend-comparison-heading > .baseline-api-actions .sh-button { flex:1; }
+}

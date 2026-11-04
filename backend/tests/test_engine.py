@@ -265,6 +265,44 @@ def test_utf8_bom_does_not_break_the_first_line(tmp_path):
     assert event.parse_status is ParseStatus.OK and event.byte_offset == 0
 
 
+START, RUNTIME = (HEAD + "subfunction1 Start.").encode(), (HEAD + "Runtime is 1.0(sec)").encode()
+
+
+@pytest.mark.parametrize("data, want", [
+    # 이어 붙인 파일: 중간 줄 앞의 BOM은 1행이 아니어도 뗀다
+    (START + b"\r\n\xef\xbb\xbf" + RUNTIME + b"\r\n", [("ok", None)] * 2),
+    # 비정상 종료 뒤 NUL로 채워진 자리에 다시 쓴 줄: NUL을 떼고 읽되 사유를 남긴다. 전에는 그 줄이 header_mismatch로 묻혔다
+    (START + b"\r\n" + b"\0" * 300 + RUNTIME + b"\r\n", [("ok", None), ("partial", "nul_bytes")]),
+    # NUL만 있는 줄·파일 끝의 NUL 채움은 빈 줄로 건너뛰지 않는다
+    (START + b"\r\n" + b"\0" * 64 + b"\r\n" + RUNTIME + b"\r\n", [("ok", None), ("unparsed", "header_mismatch,nul_bytes"), ("ok", None)]),
+    (START + b"\r\n" + RUNTIME + b"\r\n" + b"\0" * 4096, [("ok", None), ("ok", None), ("unparsed", "header_mismatch,nul_bytes")]),
+    # 줄 안의 NUL은 어느 칸이든 드러난다(소스 위치 칸이면 값은 맞게 읽혀도 partial)
+    (HEAD.replace("Func_code", "Func\0code").encode() + b"subfunction1 Start.\r\n" + START.replace(b"Start", b"St\0art") + b"\r\n",
+     [("partial", "nul_bytes"), ("unparsed", "no_rule_matched,nul_bytes")]),
+    # 줄 끝이 섞인 파일(LF, CRLF, CR CR LF)은 그대로 읽는다
+    (START + b"\n" + RUNTIME + b"\r\r\n" + START + b"\r\n", [("ok", None)] * 3),
+    # 알려진 한계: CR만으로 나뉜 줄은 한 줄로 합쳐져 실패 줄 하나로 드러난다(행 번호는 LF만 센다)
+    (START + b"\r" + RUNTIME + b"\r\n", [("unparsed", "no_rule_matched")]),
+    (b"", []),
+])
+def test_file_anomalies_show_up_instead_of_dropping_lines(tmp_path, data, want):
+    path = tmp_path / "Submodule1_10.log"
+    path.write_bytes(data)
+    events, stats = parse(path, profile())
+    assert [(e.parse_status.value, e.unparsed_reason) for e in events] == want
+    assert stats.total == len(want)
+    assert_positions(path, events)
+
+
+def test_nul_line_is_not_glued_by_continuation(tmp_path):
+    # continuation이 켜져도 NUL 채움 줄은 앞 기록에 붙지 않는다. 붙으면 사유 없이 continued로만 세어진다
+    path = tmp_path / "Submodule1_10.log"
+    path.write_bytes(START + b"\r\n" + b"\0" * 64 + b"\r\n")
+    (start, nul_line), stats = parse(path, profile(continuation=True))
+    assert (start.message, stats.continued) == ("subfunction1 Start.", 0)
+    assert (nul_line.parse_status.value, nul_line.unparsed_reason) == ("unparsed", "header_mismatch,nul_bytes")
+
+
 def test_file_name_groups():
     assert match_file(profile(), "Submodule13_18.log") == {"submodule": "Submodule13", "hour": "18"}
     assert match_file(profile(), "sequence_18.log") is None

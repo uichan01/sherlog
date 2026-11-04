@@ -881,7 +881,7 @@ DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유�
 
 구현: implemented · 단계: P1 · 담당: BE 2 · 화면: 공통 · 요구사항: FR-18
 
-같은 모듈의 완료 full 분석 두 개(before·after). 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·Step 평균 수행 시간 차이. 프로파일이 다르면 warnings에 profile_changed. 파라미터 비교는 범위 밖.
+패치 전·후로 고른 공정(before.executions·after.executions, 각 1~500, 같은 모듈의 여러 완료 full 작업·날짜 가능, -280). Step 평균 수행 시간은 고른 공정으로, 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·WARN/ERROR 줄은 고른 공정이 속한 날(작업) 전체로 센다. Function 오류·알람은 대부분 공정 사이에 나기 때문이다(D01). 횟수는 그 날들의 전체 공정 수로 나눈 공정 1회당 값으로 변화를 판정한다. 같은 날이 전·후 양쪽에 있으면 422. 하루 전체는 FE 기본 선택값. 프로파일이 다르면 warnings에 profile_changed. 파라미터 비교는 범위 밖.
 
 요청 JSON: `PatchComparisonRequest` (아래 DTO 필드표 참조).
 
@@ -2231,8 +2231,14 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `before_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `after_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before` | PatchSide | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after` | PatchSide | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `PatchSide`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `executions` | ExecutionRef[] | 예 | 패치 전 또는 후로 고른 공정. 같은 모듈의 여러 작업(날짜)에 걸칠 수 있다. 하루 전체는 FE 기본 선택값 |
 
 ### `PatchIncidentRow`
 
@@ -2246,6 +2252,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `template` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
+| `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
 | `change` | string | 예 |  값: added, removed, increased, decreased, same |
 
 ### `PatchAlarmRow`
@@ -2256,6 +2264,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `alarm_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
+| `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
 | `change` | string | 예 |  값: added, removed, increased, decreased, same |
 
 ### `PatchStepRow`
@@ -2279,8 +2289,12 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `before_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `after_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before_processes` | integer | 예 | 패치 전으로 고른 공정 수(Step 비교 대상) |
+| `after_processes` | integer | 예 | 패치 후로 고른 공정 수 |
+| `before_jobs` | integer | 예 | 패치 전 공정이 속한 날(작업) 수. 횟수는 이 날들 전체에서 센다 |
+| `after_jobs` | integer | 예 | 패치 후 공정이 속한 날(작업) 수 |
+| `before_day_processes` | integer | 예 | 패치 전 날들의 전체 공정 수(공정 1회당 값의 분모) |
+| `after_day_processes` | integer | 예 | 패치 후 날들의 전체 공정 수 |
 | `incidents` | PatchIncidentRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `alarms` | PatchAlarmRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `events` | PatchEventRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -2297,6 +2311,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `template` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
+| `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
 | `change` | string | 예 |  값: added, removed, increased, decreased, same |
 
 ### `TobyRetrievalHistory`

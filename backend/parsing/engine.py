@@ -202,12 +202,16 @@ class _LineParser:
     def _parse_line(self, raw, line_no, offset, events, extra) -> Optional[ParsedEvent]:
         log_profile, pm = self.log_profile, self.pm
         text, decoded = decode_line(raw.rstrip(b"\r"), log_profile.encodings)
-        if line_no == 1:
-            text = text.lstrip("\ufeff")  # UTF-8 BOM
+        nul = "\0" in text
+        if nul:  # 비정상 종료로 NUL이 채워진 파일. NUL이 있던 줄은 어디든 사유를 남긴다(-243)
+            extra = [*extra, "nul_bytes"]
+        # 앞의 UTF-8 BOM(이어 붙인 파일이면 1행이 아니어도 온다)과 NUL 채움을 떼고, 그 뒤에 이어 쓴 줄을 읽는다.
+        # NUL만 있던 줄은 빈 줄로 건너뛰지 않고 실패 줄로 남긴다
+        text = text.lstrip("\ufeff\0") or (text if nul else "")
         if not text.strip():  # 문자열 속 줄바꿈이 남긴 빈 줄(10-29 멘토). 정보가 없어 건너뛰고 행 번호는 그대로 센다
             return None
         head = self.header_re.match(text)
-        if head is None and log_profile.continuation and events:
+        if head is None and log_profile.continuation and events and not nul:  # NUL 줄은 붙이지 않고 사유와 함께 따로 남긴다
             events[-1].message += "\n" + text
             return None
 

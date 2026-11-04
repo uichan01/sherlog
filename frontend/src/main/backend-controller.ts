@@ -32,6 +32,7 @@ export class BackendController {
 
   constructor(options: Options) { this.options = options }
   getStatus(): ConnectionStatus { return { ...this.status } }
+  hasPendingRequests(): boolean { return Boolean(this.run?.requests.size) }
   getProcessId(): number | undefined { return this.run?.child.pid }
 
   start(): Promise<ConnectionStatus> {

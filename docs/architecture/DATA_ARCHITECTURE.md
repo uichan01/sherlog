@@ -141,6 +141,11 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
   - 줄바꿈으로 끝나지 않은 마지막 줄도 버리지 않고 `line_incomplete` 사유를 붙여 내보낸다. 읽은 위치는 그 줄 앞에 둔다.
   - 작업은 이 줄을 그대로 저장한다. 다음 작업이 처음부터 읽으면 온전한 줄로 나온다. 증분으로 다시 읽으면 같은 `event_id`로 다시 나온다.
   - 줄바꿈 없이 끝난 채 닫힌 파일도 마지막 줄을 잃지 않는다.
+- **파일 이상 (11-04, -243):** 줄은 경고 없이 빠지지 않는다. 살려 읽거나, 못 읽으면 사유를 남긴다. 행 번호·바이트 위치는 원문 그대로다. `backend/tests/test_engine.py`의 `test_file_anomalies_show_up_instead_of_dropping_lines`가 모두 확인한다.
+  - UTF-8 BOM: 줄 앞의 BOM은 1행이 아니어도 뗀다(파일을 이어 붙이면 중간에 온다).
+  - NUL 바이트: 비정상 종료 뒤 NUL로 채워진 자리에 다시 쓴 줄은 앞의 NUL을 떼고 읽고 `nul_bytes` 사유를 붙인다. 전에는 그 줄이 `header_mismatch` 실패 줄에 묻혀, 예를 들어 함수 End가 사라졌다. NUL만 있는 줄(파일 끝 채움 포함)은 `unparsed`로 남기고, 줄 안 어디에 NUL이 있어도 `nul_bytes`가 붙는다.
+  - 줄 끝이 섞인 파일(LF·CRLF·CR CR LF)은 그대로 읽는다. 빈 파일은 이벤트가 없다.
+  - 알려진 한계: CR만으로 나뉜 줄은 LF가 나올 때까지 한 줄로 합쳐져 실패 줄 하나로 드러난다. 행 번호는 LF만 세므로, CR을 줄바꿈으로 보는 편집기와 행 번호가 다르다. UTF-16 같은 다른 인코딩은 지원하지 않고 `decode_error`로 드러난다.
 - **크기를 잰 뒤에 줄이 더 붙는 경우:** 실제로 읽은 데까지를 크기로 남긴다. 다음 호출이 이어진 부분을 놓치지 않는다. 수정 시각도 읽은 뒤의 값을 남긴다. 읽기 전 값을 남기면, 읽는 동안 커졌다가 멈춘 파일이 다음에 "크기는 같은데 수정 시각이 다름"이 되어 바뀐 것으로 보인다.
 - **원문이 바뀌었는지 [결정]:** 로그는 뒤에 덧붙기만 한다고 본다. 그래서 파일이 커지면서 앞부분도 바뀌면 모른다. 원문을 다시 열 때도 같은 기준을 쓴다(10-26). 파일이 없으면 삭제, 저장한 크기보다 작거나 크기는 같은데 수정 시각이 다르면 변경이다. 해시는 만들지 않는다.
 - **코드:** [`backend/parsing/engine.py`](../../backend/parsing/engine.py)의 `read_incremental(경로, LogFile, 프로파일, 지난 FileState)`다. 이벤트, 통계, 새 `FileState`, 그리고 처음부터 다시 읽었는지(`reset`)를 돌려준다. `reset`이면 그 파일에서 전에 낸 이벤트를 모두 버리고 새로 받은 것으로 바꾼다.
@@ -289,7 +294,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 | `message` | 줄 머리를 뺀 원문 | |
 | `params` | `[{name, value, unit, kind: "unknown"}]`. 설정값인지 측정값인지는 판단하지 않는다 (NFR-05) | `[{"name": "temp", "value": 64.98}]` |
 | `attrs` | 유형별 추가 값. 아래 고정 이름과 그 밖의 값(job 시각, Severity, RCV 응답 등). 값은 원문 문자열 그대로다 | `{"recipe": "TEST_RCP_03"}` |
-| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`(시각이 `ts_format`에 안 맞음. 줄 머리의 원래 값은 `attrs.ts_raw`에 남긴다, -94), `ts_truncated`(시각은 읽혔지만 `ts` 바로 뒤에 숫자가 남았다. 구분자 `.:,`가 있든 없든, `ts_format`에 `%f`가 있든 없든 본다. 밀리초를 다른 그룹에 뺐거나, 초를 버렸거나, 소수 초 일부만 잡은 것이다, -105·-264), `level_unmapped`, `process_type_unknown`, `param_name_empty`(파라미터 값은 잡았는데 이름이 비었다. 그 줄의 `params`는 비운다, -264). 어느 쪽에나 붙는 것: `line_incomplete`(줄바꿈으로 끝나지 않은 마지막 줄. 쓰는 중이었을 수 있다, 4.1). `decode_error`와 시각 사유(`ts_format_mismatch`·`ts_truncated`)는 줄 머리나 규칙이 안 맞은 `unparsed` 줄에도 함께 붙는다(예: `ts_format_mismatch,no_rule_matched`. 글자가 깨지고 줄 머리도 안 맞으면 `decode_error`만 남는다) | `pm_mismatch` |
+| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`(시각이 `ts_format`에 안 맞음. 줄 머리의 원래 값은 `attrs.ts_raw`에 남긴다, -94), `ts_truncated`(시각은 읽혔지만 `ts` 바로 뒤에 숫자가 남았다. 구분자 `.:,`가 있든 없든, `ts_format`에 `%f`가 있든 없든 본다. 밀리초를 다른 그룹에 뺐거나, 초를 버렸거나, 소수 초 일부만 잡은 것이다, -105·-264), `level_unmapped`, `process_type_unknown`, `param_name_empty`(파라미터 값은 잡았는데 이름이 비었다. 그 줄의 `params`는 비운다, -264). 어느 쪽에나 붙는 것: `line_incomplete`(줄바꿈으로 끝나지 않은 마지막 줄. 쓰는 중이었을 수 있다, 4.1), `nul_bytes`(줄에 NUL 바이트가 있었다. 비정상 종료로 NUL이 채워진 자리에 다시 쓴 줄은 앞의 NUL을 떼고 읽는다. NUL만 있는 줄은 빈 줄로 건너뛰지 않고 `unparsed`로 남긴다, -243). `decode_error`와 시각 사유(`ts_format_mismatch`·`ts_truncated`)는 줄 머리나 규칙이 안 맞은 `unparsed` 줄에도 함께 붙는다(예: `ts_format_mismatch,no_rule_matched`. 글자가 깨지고 줄 머리도 안 맞으면 `decode_error`만 남는다) | `pm_mismatch` |
 | `profile_version` | 이 줄을 해석한 프로파일 버전 | |
 
 **`attrs` 고정 이름 [결정]:** BE 2는 실행 열(LOT·웨이퍼·슬롯·레시피·Step 번호와 이름)을 이 이름으로 꺼내 채운다(ERD 테이블 정의서 5.1). 그래서 프로파일은 같은 값을 줄마다 다른 이름으로 뽑지 않는다. 7장 검증기가 필수인 이름을 확인한다.
@@ -782,7 +787,7 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다. �
 | [S15P31B107-240](https://ssafy.atlassian.net/browse/S15P31B107-240) | 정상 기준·모듈 비교 계산을 검증할 합성 기준 세트(평균·σ를 아는 분포)를 만든다 | 3 | 할 일 | — |
 | [S15P31B107-241](https://ssafy.atlassian.net/browse/S15P31B107-241) | Loghub-2.0으로 기본·AI 프로파일 최종 채점을 돌리고 기록한다 | 2 | 할 일 | -91 |
 | [S15P31B107-242](https://ssafy.atlassian.net/browse/S15P31B107-242) | 프로파일 검증 보고서에 PM별 요약을 더한다 | 2 | 할 일 | — |
-| [S15P31B107-243](https://ssafy.atlassian.net/browse/S15P31B107-243) | BOM·NUL 바이트·잘린 마지막 줄 같은 파일 이상을 엔진·검증기가 드러내는지 점검한다 | 2 | 할 일 | — |
+| [S15P31B107-243](https://ssafy.atlassian.net/browse/S15P31B107-243) | BOM·NUL 바이트·잘린 마지막 줄 같은 파일 이상을 엔진·검증기가 드러내는지 점검한다 | 2 | 진행 중 | — |
 | [S15P31B107-244](https://ssafy.atlassian.net/browse/S15P31B107-244) | 5차 멘토링 사용성 피드백 중 DATA 쪽 바로 고칠 것을 고친다 | 2 | 할 일 | — |
 | [S15P31B107-245](https://ssafy.atlassian.net/browse/S15P31B107-245) | 달력에 날짜별 공정 수를 보여 줄 수 있게 날짜 요약을 넓힌다 | 2 | 할 일 | — |
 | [S15P31B107-246](https://ssafy.atlassian.net/browse/S15P31B107-246) | LLM 샘플 고르기가 여러 PM 로그에서 대표 줄을 고르게 한다 | 2 | 할 일 | — |

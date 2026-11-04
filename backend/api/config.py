@@ -11,7 +11,11 @@ def printable(value, low, high):
 
 @dataclass(frozen=True)
 class AiConnection:
-    """OpenAI-compatible endpoint (GMS or vLLM, -200). The key never leaves this object in repr/logs."""
+    """OpenAI-compatible endpoint (GMS or vLLM, -200). The key never leaves this object in repr/logs.
+
+    The in-house LLM is plain http with no key, reachable from approved IPs only (mentor MM 2026-11-04, -287), so
+    http is accepted; a key is only sent over https or to loopback.
+    """
     base_url: str
     model: str
     api_key: str = field(default='', repr=False)
@@ -22,12 +26,14 @@ class AiConnection:
         url = urlsplit(self.base_url)
         loopback = url.hostname in ('127.0.0.1', '::1', 'localhost')
         if not url.hostname or url.username or url.password or url.query or url.fragment or \
-                not (url.scheme == 'https' or url.scheme == 'http' and loopback):
-            raise ValueError('AI base URL must be https (http only for loopback) without credentials.')
+                url.scheme not in ('http', 'https'):
+            raise ValueError('AI base URL must be http(s) without credentials or a query.')
         if not printable(self.model, 1, 200):
             raise ValueError('AI model is invalid.')
         if self.api_key != '' and not printable(self.api_key, 1, 1024):
             raise ValueError('AI key is invalid.')
+        if self.api_key and url.scheme == 'http' and not loopback:
+            raise ValueError('An AI key is only sent over https (or http to loopback).')
 
 
 @dataclass(frozen=True)

@@ -77,6 +77,16 @@ class WindowsBackendTests(unittest.TestCase):
         self.assertFalse(any(path.startswith('ai/toby/evaluation/') or
                              path.startswith('ai/toby/tests/') for path in sources))
 
+    def test_tokenizer_ships_under_the_tiktoken_cache_name_and_is_hash_checked(self):
+        (url, sha256), = builder.TOKENIZERS.items()
+        self.assertEqual(url, 'https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken')
+        (self.root / 'o200k_base.tiktoken').write_bytes(b'corrupt')
+        with self.assertRaisesRegex(ValueError, 'SHA256'):
+            builder.tokenizer_files(self.root, True)
+        (self.root / 'o200k_base.tiktoken').unlink()
+        with self.assertRaisesRegex(ValueError, 'Offline cache is missing'):
+            builder.tokenizer_files(self.root, True)
+
     def test_runtime_rejects_a_wheel_abi_for_another_python_version(self):
         config = json.loads(builder.CONFIG.read_text(encoding='utf-8'))
         builder.validate_runtime(config)

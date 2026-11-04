@@ -129,3 +129,23 @@ def test_bundle_analyzes_reads_sources_cancels_and_reopens(tmp_path, bundled_bac
         assert result(client.get(cancelled))['status'] == 'cancelled'
         assert result(client.get(path + '/event', params=query))['record']['job_id'] == job
         assert result(client.get(path + '/source', params={**query, 'before': 0, 'after': 0})) == source
+
+
+def test_bundle_loads_the_toby_provider_and_its_tokenizer_offline(tmp_path):
+    """-228: ai.toby.provider imports from the bundle and counts gpt-4o tokens with no network (shipped BPE file)."""
+    if os.name != 'nt' or not os.environ.get('SHERLOG_BACKEND_BUNDLE'):
+        pytest.skip('requires Windows and SHERLOG_BACKEND_BUNDLE')
+    bundle = Path(os.environ['SHERLOG_BACKEND_BUNDLE']).resolve()
+    blocked = 'http://127.0.0.1:9'  # any download attempt fails fast
+    env = {k: v for k, v in os.environ.items() if k != 'TIKTOKEN_CACHE_DIR'}
+    env.update(PATH=str(Path(os.environ['SystemRoot']) / 'System32'), PYTHONPATH=str(tmp_path / 'missing'),
+               HTTPS_PROXY=blocked, HTTP_PROXY=blocked)
+    script = ('import json; from api.ai_providers import create_providers; from api.config import AiConnection; '
+              "import ai.toby.provider as toby; "
+              "p = create_providers(AiConnection('https://llm.invalid/v1', 'gpt-4o', 'k'))['analysis_provider']; "
+              "print(json.dumps([p.count_tokens('gpt-4o', [{'role': 'user', 'content': 'hello world'}]), toby.__file__]))")
+    done = subprocess.run([bundle / 'python' / 'python.exe', '-B', '-X', 'utf8', '-c', script], cwd=tmp_path, env=env,
+                          encoding='utf-8', capture_output=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
+    assert done.returncode == 0, done.stderr
+    tokens, source = json.loads(done.stdout)
+    assert tokens > 131 and Path(source).resolve() == bundle / 'app' / 'ai' / 'toby' / 'provider.py'

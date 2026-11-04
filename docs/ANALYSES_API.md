@@ -35,13 +35,13 @@ BE는 AnalysisResponse DTO, 응답 1 MiB, 실제 제공 usage 타입/상한, 선
 
 ## AI 접속 설정과 시작 주입 (-193)
 
-접속값은 OpenAI 호환 엔드포인트 하나다(GMS 또는 vLLM, 어느 쪽인지는 -200 결정). Electron main이 userData의 `ai-connection.bin`(OS safeStorage 암호화)을 읽어 기동마다 비공개 stdin 부트스트랩에 `ai: {base_url, model, api_key?}`로 넣는다. argv·환경 변수·결과 DB·설정 파일에는 넣지 않는다. 값을 저장하는 설정 화면/IPC는 후속이며, 파일이 없거나 복호화되지 않으면 `ai`를 보내지 않는다.
+접속값은 OpenAI 호환 엔드포인트 하나다(GMS 또는 vLLM, 어느 쪽인지는 -200 결정). Electron main이 userData의 `ai-connection.bin`(OS safeStorage 암호화)을 읽어 기동마다 비공개 stdin 부트스트랩에 `ai: {base_url, model, api_key?}`로 넣는다. argv·환경 변수·결과 DB·설정 파일에는 넣지 않는다. 값을 저장하는 설정 화면/IPC는 FE -278에서 구현·검증했다([범위와 검증](AI_CONNECTION_SETTINGS.md), 병합 상태는 Jira·GitLab MR 기록 기준). 파일이 없거나 복호화되지 않으면 `ai`를 보내지 않는다.
 
 | 입력 | 처리 |
 | --- | --- |
 | `ai` 없음 | provider 없음 → 기존 503 AI_UNAVAILABLE |
 | `ai`가 객체가 아님·`base_url`/`model` 누락·모르는 필드 | 부트스트랩 거부(종료 코드 2, 입력을 되풀이하지 않음) |
-| 값이 잘못됨(https가 아닌 원격 주소, 주소에 계정·쿼리, 공백 있는 키 등) | 경고 한 줄 후 AI 없이 기동. 비AI 분석은 그대로 |
+| 값이 잘못됨(http·https가 아닌 주소, 주소에 계정·쿼리, 공백 있는 키, **키를 원격 http로 보내려는 경우** 등) | 경고 한 줄 후 AI 없이 기동. 비AI 분석은 그대로. 사내 LLM은 http·키 없음·승인 IP만(멘토 MM 2026-11-04)이라 키 없는 원격 http는 받는다(-287). 키가 있으면 https나 루프백 http만 |
 | 유효한 값 | `api.ai_providers.create_providers(연결값)` → AI 모듈 `ai.toby.provider`의 `create_providers(connection)`가 돌려준 `proposal_provider`/`analysis_provider`를 `create_app`에 주입 |
 | AI 모듈 없음·import 실패·모르는 포트 | 예외 이름만 경고하고 AI 없이 기동(503 유지). 예외 문자열은 키를 담을 수 있어 남기지 않는다 |
 

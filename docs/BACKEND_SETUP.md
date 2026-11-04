@@ -23,6 +23,13 @@ cd ..
 .venv\Scripts\python.exe scripts/api_query_reference.py
 ```
 
+CI는 Linux라서 Windows 전용 테스트를 건너뛴다(`skipif`). 실제 제품은 Windows에서 돌므로 백엔드 프로세스·작업자·실행기·저장 경계를 바꾼 MR은 올리기 전에 Windows에서 아래를 실행하고 MR 검증란에 결과를 적는다. 2026-11-04 기준 대상은 `test_parent_control.py`(kill-on-close Job·자원 표본), `test_executor_recovery.py`의 Windows 작업자 소유권 경우, `test_job_failure_integration.py`의 ACL 2개, `test_windows_bundle_analysis.py`(동봉 Python, `SHERLOG_BACKEND_BUNDLE` 필요 — [Windows 패키징](WINDOWS_PACKAGING.md#동봉-python의-실제-분석-검증))다. venv에서 자식 프로세스 PID를 Job과 대조하는 테스트는 venv 런처 대신 `sys._base_executable`로 띄운다(-276).
+
+```powershell
+cd backend
+..\.venv\Scripts\python.exe -m pytest tests/test_parent_control.py tests/test_executor_recovery.py tests/test_job_failure_integration.py -q
+```
+
 런타임만 설치할 때는 backend/requirements.lock을 사용한다. 직접 의존성은 requirements.txt/requirements-dev.txt, 전이 의존성까지 고정한 설치 기준은 대응하는 .lock 파일이다. 의존성을 변경하면 저장소 루트에서 `uv pip compile backend/requirements.txt -o backend/requirements.lock`, `uv pip compile backend/requirements-dev.txt -o backend/requirements-dev.lock`으로 다시 만들고 회귀 검증한다.
 
 ## 실제 프로세스 실행
