@@ -11,7 +11,7 @@ from api.proposal_provider import InvalidProposalResponse, MAX_GENERATION_CALLS,
 from ai.toby.profile_staged import StagedProfileProposalProvider
 from ai.toby.profile_staged_prompt import PROMPT_VERSION
 from parsing.profile import ParsingProfile
-from parsing.proposal_stages import ProfileSettings,inspect_settings
+from parsing.proposal_stages import ProfileSettings,inspect_settings,complete_source_header,complete_observed_header
 from test_profile_model_provider import KEY,completion,request,prepare
 from test_profile_repairs import ERROR_RULE,PARAM_RULE,sample
 from test_profile_proposals import post,count,StubProvider
@@ -112,6 +112,92 @@ def test_header_cannot_consume_registered_pm_as_a_literal():
     config['header']['regex']=r'^\[(?P<ts>[^\]]+)\] \[CELL_7\]\s*'
     checked=inspect_settings(ProfileSettings.model_validate(config),rows,dict(selected_pm='CELL_7'))
     assert 'consumed_without_capture:module' in checked['issues'][0]['problems']
+
+
+def test_source_location_is_saved_in_header_and_not_duplicated_in_message_rules():
+    rows=sample(['( 12-I-first.cpp ) [UNIT_A] Run TASK_A mode.',
+                 '( 905-W-other.hpp ) [UNIT_A] Run TASK_A mode.'])
+    value=request().model_copy(update={'sample':rows})
+    calls=[]
+    def handler(req):
+        data=json.loads(json.loads(req.content)['messages'][1]['content'])
+        calls.append(data)
+        if len(calls)==1:
+            return response(dict(settings=settings(),reasons=['header']))
+        row=data['message_groups'][0]['lines'][0]
+        assert row['message']=='[UNIT_A] Run TASK_A mode.'
+        assert row['header_captures']['code_file'] in ('first.cpp','other.hpp')
+        rules=[dict(group_id=group['group_id'],rules=[dict(id='run',
+            regex=r'^\[(?P<submodule>\w+)\] Run (?P<function>\w+) mode\.$',event_type='function_run')])
+            for group in data['message_groups']]
+        return response(dict(groups=rules,reasons=['body']))
+    output=asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
+    profile=ParsingProfile.model_validate_json(output.profile_json)
+    from parsing.engine import parse_sample_lines
+    events=parse_sample_lines([(row.line_no,row.text) for row in rows.block],source_file=rows.block[0].source_file,
+                              log_profile=profile.log_types[0],profile_version=profile.version_id)
+    assert [event.function for event in events]==['TASK_A','TASK_A']
+    assert [event.attrs['code_line'] for event in events]==['12','905']
+    assert [event.attrs['code_file'] for event in events]==['first.cpp','other.hpp']
+    assert [event.attrs['code_level'] for event in events]==['I','W']
+    assert output.attempts[-1].sample_passed==2
+
+
+def test_mixed_or_unrecognized_source_prefix_does_not_change_header():
+    config=ProfileSettings.model_validate(settings())
+    for messages in (['( 12-I-first.cpp ) OK','OK'],['( free prose ) OK'],['OK']):
+        result=complete_source_header(config,sample(messages))
+        assert result==config
+
+
+def test_header_metadata_completion_is_idempotent_and_actual_error_role_is_checked():
+    from parsing.proposal_validation import check_sample
+    rows=sample(['( 12-I-first.cpp ) ERROR : Motor stalled'])
+    config=complete_source_header(ProfileSettings.model_validate(settings()),rows)
+    assert complete_source_header(config,rows)==config
+    kind=dict(log_type='sequence',**config.model_dump(mode='json'),rules=[dict(id='wrong',
+              regex=r'^ERROR : (?P<detail>.+)$',template='ERROR : <*>',event_type='info')])
+    profile=ParsingProfile.model_validate(dict(name='metadata',version=1,status='draft',source='llm',log_types=[kind]))
+    checked=check_sample(rows,profile)
+    assert not checked['complete']
+    assert 'wrong_role:explicit_error' in checked['issues'][0]['problems']
+
+
+def test_known_header_uses_observed_timestamp_and_pm_spans_without_fixing_pm_name():
+    rows=sample(['[CELL_7] [DEVICE_A] Run TASK_A mode.','[CELL_7] [DEVICE_A] Run TASK_B mode.'])
+    config=ProfileSettings.model_validate(settings())
+    config.header.regex=r'(?P<ts>[^\]]+)\]\[CELL_7\]'
+    result=complete_observed_header(config,rows,dict(selected_pm='CELL_7'))
+    checked=inspect_settings(result,rows,dict(selected_pm='CELL_7'))
+    assert checked['complete'],checked['issues']
+    assert 'CELL_7' not in result.header.regex
+    assert re.match(result.header.regex,rows.block[0].text).group('module')=='CELL_7'
+
+
+def test_header_reconstruction_does_not_guess_unknown_layouts_or_discard_other_fields():
+    config=ProfileSettings.model_validate(settings())
+    rows=sample(['[CELL_7] OK'])
+    assert complete_observed_header(config,rows,dict(log_type='alarm',selected_pm='CELL_7'))==config
+    assert complete_observed_header(config,rows,dict(selected_pm='OTHER'))==config
+    config.header.regex=r'^\[(?P<ts>[^\]]+)\] (?P<level>\w+)'
+    assert complete_observed_header(config,rows,dict(selected_pm='CELL_7'))==config
+
+
+def test_source_repairs_are_saved_and_reviewed_instead_of_reusing_old_model_regex():
+    value=request().model_copy(update={'sample':sample(['[UNIT_A] Run JOB44 mode.'])})
+    calls=[]
+    def handler(req):
+        data=json.loads(json.loads(req.content)['messages'][1]['content'])
+        calls.append(data)
+        if len(calls)==1:return response(dict(settings=settings(),reasons=['header']))
+        return response(dict(groups=[dict(group_id='G001',rules=[dict(id='job',
+            regex=r'^\[(?P<submodule>UNIT_\w+)\] Run (?P<function>JOB\d+) mode\.$',event_type='function_run')])],
+            reasons=['body']))
+    output=asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
+    rule=json.loads(output.profile_json)['log_types'][0]['rules'][0]
+    assert 'JOB' not in rule['regex'] and 'UNIT_' not in rule['regex']
+    assert output.field_validation.review_required['server_source_rule_repairs']==1
+    assert len(calls)==2
 
 
 def test_process_shared_settings_are_checked_before_freezing_the_header():
@@ -229,13 +315,13 @@ def test_locked_rule_in_same_group_survives_a_peer_schema_error_and_mutation():
 
 @pytest.mark.parametrize('omit_repair_once',[False,True])
 def test_specific_process_repair_can_precede_a_previously_verified_general_function(omit_repair_once):
-    rows=sample(['[PROC_A] ===> Run PROCESS recipe_A.rcp 15 mode.',
-                 '[PROC_A] ===> Run PROCESS recipe_A.rcp 24 mode.',
+    rows=sample(['[PROC_A] ===> Run PROCESS recipe_A.rcp FAST mode.',
+                 '[PROC_A] ===> Run PROCESS recipe_A.rcp SLOW mode.',
                  '[UNIT_A] ===> Run TASK arg mode.'])
     for row in rows.block:
         row.shape='process' if 'PROCESS ' in row.text else 'task'
     value=request().model_copy(update={'sample':rows})
-    process=dict(id='proc',regex=r'^\[(?P<submodule>\w+)\] ===> Run PROCESS (?P<recipe>\S+) \d+ mode\.$',
+    process=dict(id='proc',regex=r'^\[(?P<submodule>\w+)\] ===> Run PROCESS (?P<recipe>\S+) (?:FAST|SLOW) mode\.$',
                  event_type='process_run')
     general=dict(id='task',regex=r'^\[(?P<submodule>\w+)\] ===> Run (?P<function>\w+) (?P<args>.+) mode\.$',
                  event_type='function_run')
@@ -259,7 +345,7 @@ def test_specific_process_repair_can_precede_a_previously_verified_general_funct
             assert omit_repair_once and len(calls)==4
             assert 'G002:task' not in data['locked_rule_ids']
             assert {g['group_id'] for g in data['message_groups']}=={'G001','G002'}
-        fixed={**process,'regex':process['regex'].replace(r'\d+',r'(?P<mode>\d+)')}
+        fixed={**process,'regex':process['regex'].replace('(?:FAST|SLOW)','(?P<mode>FAST|SLOW)')}
         groups=[dict(group_id=g['group_id'],rules=[fixed if g['group_id']=='G001' else general])
                 for g in data['message_groups']]
         return response(dict(groups=groups,reasons=['repair']))
@@ -269,7 +355,7 @@ def test_specific_process_repair_can_precede_a_previously_verified_general_funct
     events=parse_sample_lines([(row.line_no,row.text) for row in rows.block],source_file=rows.block[0].source_file,
                               log_profile=result.log_types[0],profile_version=result.version_id)
     assert [event.event_type.value for event in events]==['process_run','process_run','function_run']
-    assert [event.attrs.get('mode') for event in events[:2]]==['15','24']
+    assert [event.attrs.get('mode') for event in events[:2]]==['FAST','SLOW']
     assert events[-1].function=='TASK'
     assert output.attempts[-1].sample_passed==3
 

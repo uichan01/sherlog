@@ -14,6 +14,8 @@ from ai.toby.profile_staged_prompt import (BATCH_GROUPS, PROMPT_VERSION, RulesRe
                                           rules_messages, settings_messages)
 from parsing.profile import ParsingProfile
 from parsing.profile import HeaderRule
+from parsing.proposal_stages import ProfileSettings
+from parsing.proposal_rule_repairs import preserve_unbound_parameters
 
 logger=logging.getLogger('sherlog.profile_proposal')
 
@@ -38,6 +40,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
             raise ValueError('Invalid output token budget')
         runner=CatalogRunner(timeout=10,max_workers=1)
         attempts, reasons, protected=[],[],{}
+        source_repairs={}
         context=dict(selected_pm=request.selected_pm,pm_aliases=request.pm_aliases,target_date=request.target_date,
                      log_type=request.sample.log_type)
         sample=request.sample.model_dump(mode='json')
@@ -67,11 +70,14 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                                 rules=[rule.model_dump(mode='json') for rule in rules.values()])])),strict=True)
 
         def output(checked):
+            review=dict(checked['review_required'])
+            if source_repairs:
+                review['server_source_rule_repairs']=len(source_repairs)
             return ProposalOutput(profile_json=json.dumps(checked['compiled_profile'],ensure_ascii=False),
                 model=self.connection.model,prompt_version=PROMPT_VERSION,reasons=list(dict.fromkeys(reasons))[:20],
                 usage=attempts[-1].usage,attempts=attempts,
                 field_validation=FieldValidation(sample_rows=checked['total'],identifier_probes=checked['probe_total'],
-                    passed_identifier_probes=checked['probe_passed'],review_required=checked['review_required']))
+                    passed_identifier_probes=checked['probe_passed'],review_required=review))
 
         try:
             feedback=None
@@ -101,15 +107,16 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                     json.dumps(dict(Counter(problem for issue in preview['issues'] for problem in issue['problems'])),
                                separators=(',',':')))
                 if preview['complete']:
-                    settings=reply.settings
+                    settings=ProfileSettings.model_validate_json(json.dumps(preview['settings']),strict=True)
                     reasons.extend(reply.reasons)
                     break
                 feedback=dict(stage='settings',total=preview['total'],passed=preview['passed'],
-                              current_settings=reply.settings.model_dump(mode='json'),failures=preview['issues'][:24])
+                              current_settings=preview['settings'],failures=preview['issues'][:24])
             else:
                 raise InvalidProposalResponse('Header/settings validation failed after bounded repairs')
 
             all_groups=preview['groups']
+            groups_by_id={group['group_id']:group for group in all_groups}
             row_owner={(row['source_file'],row['line_no']):group['group_id']
                        for group in all_groups for row in group['lines']}
             rules,owners,locked={}, {}, set()
@@ -176,6 +183,9 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                         seen=set()
                         for raw_rule in item.rules:
                             try:
+                                normalized_rule=preserve_unbound_parameters(raw_rule)
+                                shape_repaired=normalized_rule!=raw_rule
+                                raw_rule=normalized_rule
                                 rule=GeneratedRule.model_validate_json(json.dumps(raw_rule),strict=True)
                                 key=rule.id if rule.id.startswith(item.group_id+':') else item.group_id+':'+rule.id
                                 if key in seen:
@@ -189,6 +199,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                                 continue
                             rules[key]=rule
                             owners[key]=item.group_id
+                            if shape_repaired:
+                                source_repairs[key]=dict(rule_id=key,problems=['unnamed_process_argument'])
                             incoming.append(key)
                     # Locking protects a rule's content, not its priority. A new
                     # specific repair must be evaluated before old broad rules.
@@ -211,16 +223,26 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                         record(phase,usage,counted,'schema_invalid',sorted(expected))
                         continue
                     candidate=profile_for(settings,rules)
+                    rule_examples={key:[dict(source_file=row['source_file'],line_no=row['line_no'])
+                                        for row in groups_by_id[owners[key]]['lines']] for key in rules}
                     checked=await runner.run(dict(profile=candidate.model_dump(mode='json'),sample=sample,
-                                                  protected=protected,context=context,resolve_order=True),worker=CHECK_WORKER)
+                        protected=protected,context=context,resolve_order=True,rule_examples=rule_examples),worker=CHECK_WORKER)
                     if 'error' in checked:
                         raise InvalidProposalResponse('Generated rules could not be validated')
-                    rules={item['id']:rules[item['id']] for item in checked['compiled_profile']['log_types'][0]['rules']}
+                    source_repairs.update({item['rule_id']:item for item in checked.get('server_rule_repairs',[])})
+                    rules={item['id']:GeneratedRule.model_validate(item).model_copy(update={'template':''})
+                           for item in checked['compiled_profile']['log_types'][0]['rules']}
                     shadowed={issue['rule_id'] for issue in checked['issues']
                               if 'template_shadowed' in issue['problems'] and
                               all(f"{item['source_file']}:{item['line_no']}" in checked['protected']
                                   for item in issue.get('matched_locations',[])) and
                               bool(issue.get('matched_locations'))}
+                    # An invented variation is unnecessary when the actual
+                    # owner group's rows are all already validated elsewhere.
+                    shadowed.update(issue['rule_id'] for issue in checked['issues']
+                        if 'template_unobserved' in issue['problems'] and issue['rule_id'] in owners
+                        and all(f"{row['source_file']}:{row['line_no']}" in checked['protected']
+                                for row in groups_by_id[owners[issue['rule_id']]]['lines']))
                     if shadowed:
                         for key in shadowed:
                             del rules[key]
@@ -228,10 +250,13 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                             locked.discard(key)
                         candidate=profile_for(settings,rules)
                         checked=await runner.run(dict(profile=candidate.model_dump(mode='json'),sample=sample,
-                            protected=protected,context=context,resolve_order=True),worker=CHECK_WORKER)
+                            protected=protected,context=context,resolve_order=True,
+                            rule_examples={key:rule_examples[key] for key in rules}),worker=CHECK_WORKER)
                         if 'error' in checked:
                             raise InvalidProposalResponse('Remaining rules could not be validated')
-                        rules={item['id']:rules[item['id']] for item in checked['compiled_profile']['log_types'][0]['rules']}
+                        source_repairs.update({item['rule_id']:item for item in checked.get('server_rule_repairs',[])})
+                        rules={item['id']:GeneratedRule.model_validate(item).model_copy(update={'template':''})
+                               for item in checked['compiled_profile']['log_types'][0]['rules']}
                     protected.update(checked['protected'])
                     bad_ids={issue.get('rule_id') for issue in checked['issues']}
                     exercised={item['rule_id'] for item in checked['examples']}

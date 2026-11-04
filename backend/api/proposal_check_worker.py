@@ -8,8 +8,10 @@ from parsing.profile import ParsingProfile
 from parsing.proposal_validation import check_sample
 from parsing.sampling import LogSample
 from parsing.proposal_templates import compile_templates
-from parsing.proposal_stages import ProfileSettings, inspect_settings
+from parsing.proposal_stages import ProfileSettings, inspect_settings, complete_source_header,complete_observed_header
 from parsing.proposal_order import resolve_order
+from parsing.proposal_rule_repairs import repair_supported_rules,prepare_source_rules
+import re
 
 
 def main():
@@ -20,8 +22,11 @@ def main():
         data = json.loads(raw)
         sample = LogSample.model_validate(data['sample'])
         if data.get('operation') == 'settings':
-            result=inspect_settings(ProfileSettings.model_validate_json(json.dumps(data['settings']),strict=True),
-                                    sample,data.get('context') or {})
+            settings=ProfileSettings.model_validate_json(json.dumps(data['settings']),strict=True)
+            settings=complete_observed_header(settings,sample,data.get('context') or {})
+            settings=complete_source_header(settings,sample)
+            result=inspect_settings(settings,sample,data.get('context') or {})
+            result['settings']=settings.model_dump(mode='json')
             wire=json.dumps(result,ensure_ascii=True,allow_nan=False).encode('ascii')
             if len(wire)>8*1024*1024:
                 raise ValueError('budget')
@@ -29,8 +34,26 @@ def main():
             return
         profile = ParsingProfile.model_validate(data['profile'])
         if data.get('resolve_order'):
+            profile,source_repairs=prepare_source_rules(profile,sample)
             profile,result,template_issues,order=resolve_order(profile,sample,data.get('protected') or {},
                                                             data.get('context') or {})
+            header=re.compile(profile.log_types[0].header.regex)
+            rows={(row.source_file,row.line_no):row for row in sample.block+sample.lines}
+            examples={}
+            for key,locations in data.get('rule_examples',{}).items():
+                for location in locations:
+                    row=rows.get((location['source_file'],location['line_no']))
+                    found=header.match(row.text) if row else None
+                    if found:
+                        examples.setdefault(key,[]).append(row.text[found.end():])
+            profile,repairs=repair_supported_rules(profile,{**result,'issues':result['issues']+template_issues},examples)
+            if repairs:
+                profile,result,template_issues,order=resolve_order(profile,sample,data.get('protected') or {},
+                                                                data.get('context') or {})
+            repairs=source_repairs+repairs
+            result['server_rule_repairs']=repairs
+            if repairs:
+                result['review_required']['server_source_rule_repairs']=len(repairs)
             result['rule_order_validation']=order
         else:
             profile, template_issues = compile_templates(profile, sample)

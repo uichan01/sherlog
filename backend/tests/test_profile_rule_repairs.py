@@ -1,0 +1,190 @@
+"""Structural source repairs are generic, explicit, and never skip validation."""
+from parsing.engine import parse_sample_lines
+from parsing.proposal_rule_repairs import identifier_capture,repair_supported_rules,prepare_source_rules,preserve_unbound_parameters
+from parsing.proposal_templates import compile_templates
+from parsing.proposal_validation import check_sample
+from test_profile_fields import candidate
+from test_profile_repairs import sample
+
+HEADER=dict(regex=r'^\[(?P<ts>[^\]]+)\]\s*',ts_format='%Y-%m-%d %H:%M:%S')
+
+
+def run(rows,rule,rule_messages=None):
+    profile=candidate([rule],header=HEADER)
+    compiled,issues=compile_templates(profile,rows)
+    checked=check_sample(rows,compiled)
+    fixed,repairs=repair_supported_rules(compiled,{**checked,'issues':checked['issues']+issues},rule_messages)
+    compiled,issues=compile_templates(fixed,rows)
+    checked=check_sample(rows,compiled)
+    return compiled,checked,issues,repairs
+
+
+def test_source_function_grammar_preserves_identifiers_and_role():
+    rows=sample(['[UNIT_A] Run JOB44 mode.','[UNIT_A] Run JOB45 mode.'])
+    rule=dict(id='job',regex=r'^\[(?P<submodule>UNIT_\w+)\] Run (?P<function>JOB\d+) mode\.$',
+              template='',event_type='function_run')
+    profile,checked,issues,repairs=run(rows,rule)
+    assert repairs and checked['complete'] and not issues
+    varied=sample(['[OTHER_UNIT] Run ENTIRELY_DIFFERENT mode.'])
+    assert check_sample(varied,profile)['complete']
+    regex=profile.log_types[0].rules[0].regex
+    import re
+    assert not re.match(regex,'[UNIT_A] Run PROCESS recipe.rcp mode.')
+    assert not re.match(regex,'JOB44 failed')
+    assert 'JOB' not in regex and 'UNIT_' not in regex
+
+
+def test_scalar_full_label_and_optional_unit_are_preserved_without_guessing_a_module():
+    rows=sample(['device_x Voltage : 71.0','device_y Voltage : 72.5 V'])
+    rule=dict(id='voltage',regex=r'^(?P<submodule>\w+) Voltage : (?P<param_value>[\d.]+)(?: (?P<param_unit>\w+))?$',
+              template='',event_type='param',param_name='Voltage')
+    profile,checked,issues,repairs=run(rows,rule)
+    assert repairs and checked['complete'] and not issues
+    events=parse_sample_lines([(r.line_no,r.text) for r in rows.block],source_file=rows.block[0].source_file,
+                              log_profile=profile.log_types[0],profile_version=profile.version_id)
+    assert [e.params[0].name for e in events]==['device_x Voltage','device_y Voltage']
+    assert [e.params[0].unit for e in events]==[None,'V']
+    assert all(e.submodule is None for e in events)
+
+
+def test_observed_numeric_assignment_cannot_remain_an_info_record():
+    rows=sample(['Signal = 7.5 [mV]'])
+    rule=dict(id='note',regex=r'^(?P<text>.+)$',template='',event_type='info')
+    _,checked,issues,repairs=run(rows,rule)
+    assert repairs and checked['complete'] and not issues
+    assert checked['examples'][0]['captured']['params'][0]['value']==7.5
+    assert checked['examples'][0]['captured']['params'][0]['unit']=='mV'
+
+
+def test_explicit_error_repair_requires_a_source_marker():
+    rule=dict(id='error',regex=r'^(?P<text>.+)$',template='',event_type='info')
+    profile,checked,issues,repairs=run(sample(['ERROR : Actuator stopped']),rule)
+    assert repairs and checked['complete'] and not issues
+    assert profile.log_types[0].rules[0].event_type.value=='error'
+    _,checked,_,repairs=run(sample(['Operator wrote an error explanation']),rule)
+    assert not repairs
+
+
+def test_nested_named_fields_are_not_erased_by_identifier_repair():
+    regex=r'^(?P<function>JOB(?P<revision>\d+))$'
+    assert identifier_capture(regex,'function')==regex
+    guarded=r'^(?P<function>(?!PROCESS\b)\w+)$'
+    assert identifier_capture(guarded,'function')==guarded
+
+
+def test_unmatched_unknown_layout_does_not_receive_an_invented_rule():
+    profile=candidate([dict(id='known',regex=r'^KNOWN$',template='KNOWN',event_type='info')],header=HEADER)
+    rows=sample(['UNKNOWN FORMAT'])
+    checked=check_sample(rows,profile)
+    repaired,repairs=repair_supported_rules(profile,checked)
+    assert repaired==profile and not repairs
+    assert not checked['complete']
+
+
+def test_string_assignment_is_not_an_execution_start():
+    rule=dict(id='metadata',regex=r'^configuration : (?P<recipe>\S+)$',template='',event_type='process_run')
+    profile,checked,issues,repairs=run(sample(['configuration : MODE_A']),rule)
+    assert repairs and checked['complete'] and not issues
+    assert profile.log_types[0].rules[0].event_type.value=='info'
+    assert checked['examples'][0]['captured']['attrs']==dict(field_name='configuration',field_value='MODE_A')
+
+
+def test_punctuation_record_keeps_its_actual_text_without_an_invented_module():
+    rule=dict(id='punctuation',regex=r'^(?P<submodule>\w+) -+$',template='',event_type='process_note')
+    rows=sample(['---','---'])
+    profile,checked,issues,repairs=run(rows,rule,{'punctuation':['---','---']})
+    assert repairs and checked['complete'] and not issues
+    assert profile.log_types[0].rules[0].regex=='^'+__import__('re').escape('---')+'$'
+    assert checked['examples'][0]['captured']['submodule'] is None
+
+
+def test_masked_identifiers_and_process_arguments_are_not_runtime_constants_or_sensor_units():
+    from parsing.models import ProcessType
+    rows=sample(['[PROC_A] ===> Run PROCESS [(@RMS@)]MASK123_PJ2@/recipe.rcp MASK123.A03 MASK123 15 mode.'])
+    rule=dict(id='proc',regex=r'^\[(?P<submodule>\w+)\] ===> Run PROCESS \[\(@RMS@\)\](?P<recipe>\S+) '
+              r'(?P<param_name>MASK123\.[A-Z0-9]+) MASK123 (?P<param_value>\d+) (?P<param_unit>mode)\.$',
+              template='',event_type='process_run',param_name='MASK123')
+    profile=candidate([rule],header=HEADER)
+    profile.log_types[0].process_file_patterns=[r'^sequence\.log$']
+    profile.log_types[0].process_type_map={'PROC_A':ProcessType.PROC}
+    fixed,repairs=prepare_source_rules(profile,rows)
+    assert repairs
+    assert 'MASK123' not in fixed.log_types[0].rules[0].regex
+    fixed,issues=compile_templates(fixed,rows)
+    assert not issues and check_sample(rows,fixed)['complete']
+    original=sample([rows.block[0].text.split('] ',1)[1].replace('MASK123','ACTUAL789')])
+    assert check_sample(original,fixed)['complete']
+    events=parse_sample_lines([(r.line_no,r.text) for r in original.block],source_file=original.block[0].source_file,
+                              log_profile=fixed.log_types[0],profile_version=fixed.version_id)
+    assert not events[0].params
+    assert events[0].attrs['metadata_param_name']=='ACTUAL789.A03'
+    assert events[0].attrs['metadata_param_value']=='15'
+    assert prepare_source_rules(fixed,rows)[1]==[]
+
+
+def test_private_literal_repair_does_not_rewrite_regex_declarations_or_character_classes():
+    rows=sample(['[(@RMS@)]MASK123_PJ2@/recipe.rcp'])
+    rule=dict(id='syntax',regex=r'^(?P<MASK123>[MASK123]+)$',template='',event_type='info')
+    profile=candidate([rule],header=HEADER)
+    repaired,repairs=prepare_source_rules(profile,rows)
+    assert not repairs and repaired==profile
+
+
+def test_function_argument_variants_have_one_complete_frame():
+    rows=sample(['[UNIT_A] Run JOB44 first mode.','[UNIT_A] Run JOB44 first second mode.',
+                 '[UNIT_A] Run JOB44 mode.'])
+    rule=dict(id='args',regex=r'^\[(?P<submodule>\w+)\] Run (?P<function>\w+)(?: first(?: (?P<args>.+))?)? mode\.$',
+              template='',event_type='function_run')
+    profile,checked,issues,repairs=run(rows,rule)
+    assert repairs and checked['complete'] and not issues
+    events=parse_sample_lines([(r.line_no,r.text) for r in rows.block],source_file=rows.block[0].source_file,
+                              log_profile=profile.log_types[0],profile_version=profile.version_id)
+    assert [event.args for event in events]==[['first'],['first','second'],[]]
+
+
+def test_unobserved_string_assignment_rule_is_repaired_from_its_actual_group_only():
+    rows=sample(['configuration : MODE_A'])
+    rule=dict(id='note',regex=r'^START SOMETHING$',template='',event_type='process_run')
+    profile,checked,issues,repairs=run(rows,rule,{'note':['configuration : MODE_A']})
+    assert repairs and checked['complete'] and not issues
+    assert profile.log_types[0].rules[0].event_type.value=='info'
+
+
+def test_process_variable_numbers_are_preserved_as_metadata_without_a_sensor_name():
+    from parsing.models import ProcessType
+    rows=sample(['[PROC_A] Run PROCESS recipe.rcp 15 mode.','[PROC_A] Run PROCESS recipe.rcp 24 mode.'])
+    rule=dict(id='proc',regex=r'^\[(?P<submodule>\w+)\] Run PROCESS (?P<recipe>\S+) \d+ mode\.$',
+              template='',event_type='process_run')
+    profile=candidate([rule],header=HEADER)
+    profile.log_types[0].process_type_map={'PROC_A':ProcessType.PROC}
+    profile.log_types[0].process_file_patterns=[r'^sequence\.log$']
+    prepared,repairs=prepare_source_rules(profile,rows)
+    compiled,issues=compile_templates(prepared,rows)
+    assert repairs and not issues and check_sample(rows,compiled)['complete']
+    assert 'unbound_number_' in compiled.log_types[0].rules[0].regex
+
+
+def test_unnamed_parameter_in_process_is_metadata_and_other_roles_stay_strict():
+    raw=dict(id='proc',regex=r'^(?P<metadata_param_name>\w+) (?P<param_value>\d+)$',event_type='process_run')
+    fixed=preserve_unbound_parameters(raw)
+    assert '(?P<unbound_param_value>' in fixed['regex']
+    assert preserve_unbound_parameters({**raw,'event_type':'param'})=={**raw,'event_type':'param'}
+
+
+def test_uncaptured_private_token_does_not_leak_into_saved_template():
+    from parsing.models import ProcessType
+    rows=sample(['[PROC_A] Run PROCESS [(@RMS@)]MASK123_PJ2@/recipe.rcp MASK123.A03 MASK123 15 mode.'])
+    rule=dict(id='proc',regex=r'^\[(?P<submodule>\w+)\] Run PROCESS \[\(@RMS@\)\](?P<recipe>\S+) '
+              r'(?P<param_name>\S+) \S+ (?P<index>\d+) mode\.$',template='',event_type='process_run')
+    profile=candidate([rule],header=HEADER)
+    profile.log_types[0].process_type_map={'PROC_A':ProcessType.PROC}
+    profile.log_types[0].process_file_patterns=[r'^sequence\.log$']
+    profile,_=prepare_source_rules(profile,rows)
+    profile,issues=compile_templates(profile,rows)
+    assert not issues
+    assert 'MASK123' not in profile.log_types[0].rules[0].template
+    original=sample([rows.block[0].text.split('] ',1)[1].replace('MASK123','ACTUAL789')])
+    assert check_sample(original,profile)['complete']
+    events=parse_sample_lines([(r.line_no,r.text) for r in original.block],source_file=original.block[0].source_file,
+                              log_profile=profile.log_types[0],profile_version=profile.version_id)
+    assert events[0].attrs['metadata_param_name']=='ACTUAL789.A03'

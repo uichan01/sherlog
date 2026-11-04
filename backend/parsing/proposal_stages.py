@@ -8,9 +8,10 @@ from pydantic import create_model
 
 from api.models import ApiModel
 from parsing.profile import LogTypeProfile
-from parsing.proposal_fields import source_observations, IDENTIFIER, _renamed
+from parsing.proposal_fields import source_observations, IDENTIFIER, _renamed, TAG
 from parsing.proposal_templates import message_groups
 from parsing.validator import PROCESS_WORD
+from parsing.profile import HeaderRule
 
 # Same explicit PROCESS marker recognized by DATA; no equipment/function names.
 PROCESS_BOUNDARY=re.compile(r'\[(?P<submodule>[A-Za-z_][\w.:-]*)\]\s*(?:===>\s*)?'
@@ -20,6 +21,89 @@ PROCESS_BOUNDARY=re.compile(r'\[(?P<submodule>[A-Za-z_][\w.:-]*)\]\s*(?:===>\s*)
 ProfileSettings = create_model('ProfileSettings', __base__=ApiModel, **{
     name:(field.annotation,deepcopy(field)) for name,field in LogTypeProfile.model_fields.items()
     if name not in ('rules','log_type')})
+
+# The same structural source-location grammar already recognized by field
+# validation, with every variable preserved. No source filename is fixed.
+SOURCE_HEADER=(r'\(\s*(?P<code_line>\d+)\s*-\s*(?P<code_level>[A-Za-z])\s*-'
+               r'\s*(?P<code_file>[^()\r\n]*?\S)\s*\)[ \t]*')
+
+
+def complete_observed_header(settings,sample,context):
+    """Repair known timestamp/registered-PM spans without literal equipment IDs.
+
+    All rows must prove the same prefix layout. Unknown timestamp directives,
+    Alarm layouts, and additional generated header fields are left unchanged.
+    """
+    if context.get('log_type')=='alarm' or not context.get('selected_pm'):
+        return settings
+    if set(re.compile(settings.header.regex).groupindex)-{'ts','module'}:
+        return settings
+    fmt=settings.header.ts_format or ''
+    directives={'Y':r'\d{4}','m':r'\d{2}','d':r'\d{2}','H':r'\d{2}',
+                'M':r'\d{2}','S':r'\d{2}','f':r'\d{1,6}','%':'%'}
+    chunks=[]
+    i=0
+    while i<len(fmt):
+        if fmt[i]=='%':
+            if i+1>=len(fmt) or fmt[i+1] not in directives:
+                return settings
+            chunks.append(directives[fmt[i+1]])
+            i+=2
+        else:
+            chunks.append(re.escape(fmt[i]))
+            i+=1
+    if not chunks:
+        return settings
+    rows={(row.source_file,row.line_no):row for row in sample.block+sample.lines}
+    if not rows:
+        return settings
+    regex=None
+    for row in rows.values():
+        fields=source_observations(row.text,context)
+        module=fields.get('module')
+        if not module:
+            return settings
+        timestamp=None
+        for tag in TAG.finditer(row.text):
+            if tag.end()>module['span'][0]: break
+            try: datetime.strptime(tag['value'],fmt)
+            except ValueError: continue
+            timestamp=tag
+            break
+        if timestamp is None:
+            return settings
+        start,end=timestamp.span('value')
+        mstart,mend=module['span']
+        if regex is None:
+            regex=('^'+re.escape(row.text[:start])+'(?P<ts>'+''.join(chunks)+')'
+                   +re.escape(row.text[end:mstart])+'(?P<module>'+IDENTIFIER.pattern+')'
+                   +re.escape(row.text[mend:mend+1])+r'[ \t]*')
+        found=re.match(regex,row.text)
+        if (not found or found.span('ts')!=(start,end) or list(found.span('module'))!=module['span']):
+            return settings
+    return settings.model_copy(update={'header':HeaderRule(regex=regex,ts_format=fmt)})
+
+
+def complete_source_header(settings,sample):
+    """Promote an observed uniform code-location prefix, in the regex worker.
+
+    A mixed/unknown layout is left unchanged; original text is never rewritten.
+    Captures live in the saved DATA header so runtime and validation agree.
+    """
+    header=re.compile(settings.header.regex)
+    location=re.compile(SOURCE_HEADER)
+    if set(location.groupindex)&set(header.groupindex):
+        return settings
+    rows={(row.source_file,row.line_no):row for row in sample.block+sample.lines}
+    if not rows:
+        return settings
+    for row in rows.values():
+        found=header.match(row.text)
+        if not found or not location.match(row.text[found.end():]):
+            return settings
+    return settings.model_copy(update={'header':HeaderRule(
+        regex='(?:'+settings.header.regex+')[ \t]*'+SOURCE_HEADER,
+        ts_format=settings.header.ts_format)})
 
 
 def inspect_settings(settings, sample, context):

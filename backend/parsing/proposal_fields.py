@@ -159,7 +159,7 @@ def inspect_fields(raw, event, kind, context):
                 anchors['status'] = status['value']
     # Explicit ERROR marker corroborates the event role, unlike a former model
     # prediction alone. Unknown free-text statements do not acquire a role here.
-    if re.search(r'(?:^|\]\s*)ERROR\s*:', raw):
+    if re.search(r'(?:^|\]\s*)ERROR\s*:', raw) or re.match(r'ERROR\s*:',without_source_location(event.message)):
         anchors['event_type'] = 'error'
         if event.event_type is None or event.event_type.value != 'error':
             problems.append('wrong_role:explicit_error')

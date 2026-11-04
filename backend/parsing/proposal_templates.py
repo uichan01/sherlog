@@ -8,6 +8,7 @@ from difflib import SequenceMatcher
 import re
 
 from parsing.template_spans import named_spans
+from parsing.sampling import PRIVATE
 
 
 def message_groups(sample):
@@ -35,6 +36,12 @@ def compile_templates(profile, sample):
         if not head:
             continue
         message = row.text[head.end():]
+        # Privacy identifiers are source-observed variables even when a model
+        # used an unnamed wildcard. Never freeze their masked sample spelling
+        # into the runtime template used on the original files.
+        private_values={match['value'] for pattern in PRIVATE for match in pattern.finditer(message)}
+        private_spans={match.span() for value in private_values for match in re.finditer(
+            r'(?<![A-Za-z0-9_])'+re.escape(value)+r'(?=$|[^A-Za-z0-9_]|_PJ)',message)}
         first_rule=None
         for rule,rx in compiled:
             found = rx.match(message)
@@ -51,7 +58,7 @@ def compile_templates(profile, sample):
                 partial.setdefault(rule.id,dict(source_file=row.source_file,line_no=row.line_no,
                     raw=row.text,message=message))
             chunks, position = [], 0
-            for start,end in named_spans(found):
+            for start,end in named_spans(found,private_spans):
                 chunks.extend((message[position:start], '<*>'))
                 position = end
             chunks.append(message[position:])
