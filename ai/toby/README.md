@@ -4,6 +4,14 @@ Toby는 **규칙이 선택한 사건 하나**를 출발점으로 로그를 조�
 
 ## 실행 흐름
 
+데스크톱 연결: `provider.py`는 표준 BE 부트스트랩의 접속값을 받아 실제 `TobyProvider`를 만든다. 현재 GPT-4o 계열 토큰 계산기를 지원하며 키는 비공개 stdin 파이프로 전달한다. 기동만으로 LLM을 호출하지 않는다. [지원 범위와 검증](../../docs/TOBY_ANALYSIS_API.md#표준-데스크톱-기동-연결-2026-11-04)을 참고한다.
+
+2026-11-04 후속: `review_context.py`가 실제 탐색에서 확보한 원문·관측 기억·이벤트별 정상 비교를 병렬/앞선 실행 검토까지 전달한다. 같은 실행에 속하는 일반 명령은 그 사실만으로 첫 이상 신호가 되지 않으며 관련 가능성과 물리적 원인 확정을 따로 판단한다. [구현·예산·검증 범위](../../docs/TOBY_ANALYSIS_API.md#관측-근거와-후속-검토-보완-2026-11-04)를 따른다.
+
+같은 날 조기 종료 보완: `search_completion.py`는 관측된 관련 이탈의 미확인 이력을 검사하고 `parameter_history.py`는 계측 대상·단위별 Step 정상 비교와 전환점을 계산한다. 물리 원인 판정이나 최소 호출 횟수 강제가 아니다. [종료 검사 계약](../../docs/TOBY_ANALYSIS_API.md#조건부-탐색-종료-검사-2026-11-04)과 [실제 GPT-4o 검증·남은 경고](../../docs/TOBY_HISTORY_COMPLETION_RESULTS.md)를 참고한다.
+
+2026-11-04 후속: 서비스의 탐색 기억을 기본 활성화했다. 매 라운드 이전 조회 조건·페이지·미확인 해석을 구분한 이력과, 실제 반환 원문의 계측 대상/Step/실행/단위별 처음·마지막·최솟값·최댓값 및 대표 원문을 다시 전달한다. 기억은 인과 판정이나 정상 기준이 아니며, 해당 분석 안에서만 유지한다. 문자 예산으로 압축하고 생략 여부를 기록한다. [동작·검증·한계](../../docs/TOBY_ANALYSIS_API.md#탐색-기억-2026-11-04)를 따른다.
+
 ```text
 분석 기간의 .log 파일들 ─┐
                        ├─ 파싱·시각 정렬·실행 복원 ─ 규칙 사건 목록
@@ -59,7 +67,38 @@ python -m ai.toby --target C:\logs\target --normal C:\logs\normal --output C:\an
 
 ## 백엔드 연결 계약
 
-현재 `analyze_incident_from_db(db, incident, normal_baseline, *, base_url, model, dry_run=False, rounds=5)`를 호출할 수 있다. `db`는 **Toby의 SQLite 스키마**를 가진 `sqlite3.Connection`이고 `row_factory=sqlite3.Row`가 필요하다. 백엔드의 기존 `parsed_event`/`execution` 스키마를 그대로 넣는 함수는 아니다. DATA/BE가 보유한 정규화 결과를 아래 필드로 변환하는 어댑터가 필요하다. 사건 ID와 출처 ID의 일관성을 유지해야 한다.
+`analyze_incident_from_db(db, incident, normal_baseline, *, base_url, model, dry_run=False, rounds=5)`는 **Toby의 SQLite 스키마**를 받는다. 백엔드 저장소 연결에는 `backend/api/toby_adapter.py`의 `TobyStorageAdapter(database).analyze(job_id, incident_id, ...)`를 사용한다. 이 어댑터가 백엔드의 완료된 full 작업·사건·적용 정상 기준을 확인한다. 이후 `native_bridge.py`가 저장된 작업 전체의 message·PM·시각·원문 위치를 원본 파일/행 순서로 읽고 **독립 실행과 같은 insert_event→reconstruct→detect 경로**로 Toby 메모리 DB와 사건을 구성한다. BE 트리를 LLM 트리로 복사하지 않는다. 원본 파일을 다시 읽지는 않는다. 실제 모델 요청마다 보낸 원문 ID를 기록하고 최종 인용 ID가 그 원문에 있었는지도 확인한다. 요약에 ID만 등장한 행은 원문 인용으로 인정하지 않는다.
+
+완료된 백엔드 DB를 별도 프로세스에서 점검할 때는 백엔드 앱을 종료한 뒤 다음 명령을 실행한다. 백엔드가 실행 중인 결과 폴더는 단일 소유 잠금으로 보호되므로 두 번째 작업자가 직접 열 수 없다. 실행 중 점검에는 백엔드가 승인한 읽기 스냅샷을 사용해야 한다.
+
+```powershell
+python scripts/run_toby_backend.py --result-directory C:\SHERLOG\results --job-id JOB_ID --incident-id INCIDENT_ID --dry-run --output C:\analysis\toby-dry-run.json
+```
+
+실제 모델 호출에서는 `--dry-run`을 빼고 `GMS_API_KEY`를 프로세스 환경에 설정한다. `--base-url`, `--model`, `--rounds`로 서버와 탐색 한도를 변경할 수 있다. 출력 파일에는 프롬프트 감사 원장을 넣지 않으며, 원문 로그가 포함될 수 있으므로 로컬에 보관한다.
+
+```python
+from api.toby_adapter import TobyStorageAdapter
+
+result = TobyStorageAdapter(database).analyze(
+    job_id, incident_id, base_url=llm_base_url, model=llm_model,
+    rounds=5, count_tokens=exact_sync_model_tokenizer,
+)
+```
+
+`result["backend_refs"]`에는 백엔드의 문자열 `event_id`로 되돌린 `anchor_event_id`, `primary_event_id`, `first_observed_signal_id`, `last_observed_event_id`, 복수 `cause_candidates`, `sources`가 있다. 각 `sources` 항목은 `job_id`, `event_id`, `source_root`, `source_file`, `line_no`, `ts`, `source_module`을 포함한다. 경로 구분자와 시각의 문자열 표기는 BE 원문 링크 계약으로 되돌린다. `valid_for_publication`은 인용·출력 상태 검증이며 원인 정답을 뜻하지 않는다. 내부 숫자 ID는 원본 파일/행 순서로 생성된다. 공개 실행 ID는 동일한 Run 원문 또는 내용이 같은 중복 기록으로 BE 실행을 유일하게 확인할 때만 연결한다. 일치하지 않는 실행을 시간만으로 같은 실행이라고 표시하지 않는다.
+
+`count_tokens(model, messages)`는 **해당 모델의 정확한 동기 토크나이저**를 제공할 때만 사용한다. 제공하면 각 LLM 요청 전에 입력과 예약 출력의 합이 30,000토큰 이하인지 검사한다. 제공하지 않는 독립 실험에서는 기존 Toby의 문자 수 제한만 적용되므로 30,000토큰 보장이 없다. `private_prompt_audit`에는 각 실제 요청의 system/user 전문, 모델, 예약 출력, 사전 토큰 수, 서버 사용량, 응답 원문을 기록한다. API 응답으로 보내지 말고 서버 내부 검증·재현에만 사용한다.
+
+백엔드 프로파일이 한 줄의 첫 번째 수치만 구조화했더라도 공통 `insert_event`가 원문 message에서 Toby 수치·템플릿을 추출한다. 정상 비교는 기준의 included 표본을 같은 native 실행으로 매핑한 뒤 독립 실행과 같은 `normal_baseline.from_databases`로 계산한다. BE 승인 표본 5개를 과거 평가의 96개로 임의 확대하지 않는다. 비교 대상 표본이 다르면 입력 전체도 같다고 주장하지 않는다. BE duration/승인 허용범위를 Toby의 수치 min/max와 동일한 기준이라고 표시하지 않는다.
+
+현재 native 입력은 원래 PM·message가 보존되고 밀리초 시각을 가진 로그를 전제로 한다. PM/시각 누락, 원문 경로 충돌, 사건/정상 실행 매핑 불가·중복, 전체 작업 또는 정상 corpus의 20만 이벤트 한도 초과는 조용히 생략하거나 이전 BE 트리 변환으로 돌아가지 않고 실패한다. DATA의 모든 프로파일 형식에 대한 동등성을 검증한 것은 아니다. 같은 파일 집합과 정상 표본의 동등성은 다음 도구로 점검한다.
+
+```powershell
+python scripts/check_toby_input_parity.py --result-directory C:\SHERLOG\results --reference-db C:\analysis\standalone\target.sqlite --reference-analysis C:\analysis\standalone\analysis.json --job-id JOB_ID --incident-id INCIDENT_ID --baseline-id BASELINE_ID --output C:\analysis\parity.json
+```
+
+이 진단은 독립 실행 DB와 events/executions/readings, 같은 표본의 정상 통계, 최초 system/user 프롬프트, 도구 반환을 비교하며 LLM을 호출하지 않는다. 선택 옵션 reference-analysis를 주면 기존 분석과 선택 사건도 같은지 검사한다. 정상 기준을 쓰지 않으면 baseline-id를 생략한다. 진단의 단일 reference DB는 대상 로그와 정상 표본이 같은 corpus인 조건을 지원한다. 여러 정상 source job은 실행 경로에서 지원하지만 이 진단에서는 별도 reference DB 대조가 필요하다.
 
 | 필요한 값 | 의미 |
 | --- | --- |
@@ -72,7 +111,7 @@ python -m ai.toby --target C:\logs\target --normal C:\logs\normal --output C:\an
 | `readings.event_id`, `metric`, `value`, `unit` | 원문에 실제 기록된 수치 |
 | `normal_baseline` | `normal_baseline.py` 형식의 선택 정상 통계, 없으면 `None` |
 
-권장 API 연결 형태는 다음과 같다. **경로는 연동 제안이며 이 커밋에서 FastAPI 엔드포인트를 구현하지 않는다.**
+공개 API 연결은 `TobyProvider`를 주입한 분석 서비스에서 사용한다. 현재 계약과 기동 구성의 남은 범위는 [Toby 분석 API](../../docs/TOBY_ANALYSIS_API.md)를 따른다.
 
 ```http
 POST /analysis-jobs/{job_id}/incidents/{incident_id}/explanation
@@ -94,7 +133,7 @@ Content-Type: application/json
     "roles": {
       "first_observed_signal_id": 192,
       "abort_observation_event_ids": [194, 28],
-      "last_observed_event_id": 28,
+      "last_observed_event_id": null,
       "parallel_context_event_ids": [],
       "cause_status": "direct_log_evidence"
     },
@@ -110,10 +149,10 @@ Content-Type: application/json
 }
 ```
 
-`first_observed_signal_id`는 사건 관련성이 확인된 가장 이른 이상 관측, `primary_event_id`는 엔지니어가 먼저 열 핵심 원문, `last_observed_event_id`는 관측된 마지막 지점이다. End가 없는 사건에서 첫 이상 원문이 없으면 `first_observed_signal_id=null`이 정상적인 표현일 수 있다. `cause_candidates`는 배열이며 근거 강도는 로그 **근거의 강도**이지 물리적 원인 확률이 아니다. `VALID_CITATIONS`는 원문 ID 검증을 통과했다는 뜻이지 원인 정답 인증이 아니다.
+`first_observed_signal_id`는 사건 관련성이 확인된 가장 이른 이상 관측, `primary_event_id`는 엔지니어가 먼저 열 핵심 원문이다. `last_observed_event_id`는 `OPEN_AT_CAPTURE_END` 또는 `END_NOT_RECORDED` 사건에서 미종료 실행·미종료 자식의 마지막 관측 원문만 가리킨다. ABORT End처럼 종료가 확인된 사건을 포함한 나머지 사건에서는 `null`이다. 실제 제공 원문에서 위치를 확인할 수 없으면 추정 ID를 채우지 않는다. 이를 어긴 응답은 자동으로 값을 지워 성공 처리하지 않고 `INVALID_ROLE_OUTPUT`으로 보존한다. End가 없는 사건에서 첫 이상 원문이 없으면 `first_observed_signal_id=null`이 정상적인 표현일 수 있다. `cause_candidates`는 배열이며 근거 강도는 로그 **근거의 강도**이지 물리적 원인 확률이 아니다. `VALID_CITATIONS`는 원문 ID 검증을 통과했다는 뜻이지 원인 정답 인증이 아니다.
 
 ## 검증 범위와 남은 연동
 
 2026-10-30 합성 로그 30건(`gpt-4o`, 온도 0, 최대 탐색 5라운드)의 실제 재호출에서 정답 근거 원문은 30/30건 입력에 있었고, 단절 9/9건은 마지막 관측 위치를 맞혔다. 나머지 21건의 첫 신호는 18/21건, 역할에 맞는 위치를 합친 수치는 **27/30건**이다. 이 패키지에 담긴 최종 결정적 검증 코드를 같은 실제 LLM 응답에 재적용한 결과는 19/21건, 합계 **28/30건**이었다(추가 LLM 호출 없음). 직접 오류가 있는 18건 모두 적어도 한 핵심 오류 후보를 제시했지만, 독립 오류 두 개를 모두 후보로 올리는 데는 2/2건 실패했다. 30건 모두 인용 ID는 유효했고, 복구된 경고를 핵심 후보로 올린 사례는 없었다. 새 호출 총 95회, 입력 705,770토큰, 출력 14,320토큰이었다. 이 집합은 이전 실패를 우선 뽑은 **동일 합성 생성기** 사례다. 실제 설비 성능으로 일반화할 수 없다.
 
-남은 연동은 기존 BE 스키마 어댑터, 사건/정상 기준 선택 API, 저장·취소·중복 요청 처리, 실제 설비에서의 파싱/검색 품질 검증이다. 현재 파서는 제공된 더미 형식의 `[Timestamp][PM]` `.log` 파일에 맞춰져 있으며, 전체 Process 조회가 메모리에 적재되는 구간이 있어 하루 176MB급 분석 전에는 BE의 저장·페이지 조회 계층과 연결해 부하를 확인해야 한다. 다른 시나리오의 첫 신호 3건과 복수 직접 오류 2건은 아직 판단 오류가 남는다.
+BE 스키마 변환과 저장된 사건 건조 실행은 연결했다. 남은 것은 공개 `AnalysisService`의 동적 탐색 계약, 저장·취소·중복 요청 처리, 실제 LLM 호출과 실설비 부하·품질 검증이다. 현재 `evidence-v1`은 **처음 저장한 고정 근거 패킷의 원문만** 검증하지만 Toby는 탐색 도구로 새 원문을 발견한다. 기존 `verify_plan`/`verify_response`를 그대로 사용하면 정당한 새 인용이 거부되므로, 탐색마다 보인 원문 ID·정확한 프롬프트·토큰 사용량을 저장하고 최종 인용을 그 원장과 검증하는 별도 버전이 필요하다. Toby의 현재 `urllib` 클라이언트는 호출당 180초와 재시도를 허용하므로 API의 120초 제한·취소 계약에도 맞춰야 한다. 이 두 계약을 해결하기 전에는 공개 API에 성공 결과를 연결하지 않는다. 현재 스냅샷은 사건 PM의 시간 구간을 최대 20만 이벤트까지 메모리에 담으므로 하루 176MB급 실측 부하 시험도 필요하다. 다른 시나리오의 첫 신호 3건과 복수 직접 오류 2건은 아직 판단 오류가 남는다.

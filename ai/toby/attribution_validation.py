@@ -61,6 +61,28 @@ def _direct_findings(tools, answer):
     return found
 
 
+def _abnormal_basis(tools, row, findings, direct) -> str | None:
+    if row is None:
+        return None
+    if row['kind'] in ('error', 'alarm', 'warning'):
+        return 'explicit_log_signal'
+    if any(item['outside_normal_range'] for item in tools.normal_comparisons(row)):
+        return 'event_step_normal_range_deviation'
+    pair = _paired_reading(tools, row['id'])
+    if pair and any(row['execution_id'] == error['execution_id']
+                    and row['id'] in finding.get('evidence_event_ids', [])
+                    and _direction_matches(error['message'], pair) for finding, error in direct):
+        return 'cited_measurement_target_difference_matching_error'
+    # Unfamiliar text may have no numeric/keyword rule. Preserve a separately
+    # described model finding as unverified interpretation, not code-proven
+    # abnormality. Supporting context alone is never enough.
+    own = findings.get(row['id'], {})
+    if (row['kind'] not in ('run', 'end', 'step_start') and own.get('description')
+            and own.get('incident_relation') in ('plausible', 'direct_log_link')):
+        return 'model_described_abnormality_not_independently_verified'
+    return None
+
+
 def validate_attribution(tools, result: dict) -> dict:
     """Check and conservatively repair the first-signal role.
 
@@ -83,11 +105,13 @@ def validate_attribution(tools, result: dict) -> dict:
                        and assessment.get("recovery_status") != "recovered"
                        for event_id in assessment.get("signal_event_ids", [])}
     first_row = _row(tools, first_id)
+    findings_by_id = {f.get('event_id'): f for f in answer.get('findings', []) if isinstance(f, dict)}
+    abnormal_basis = _abnormal_basis(tools, first_row, findings_by_id, direct)
     support_ids = {eid for finding, _ in direct
                    for eid in finding.get("evidence_event_ids", [])
                    if type(eid) is int}
     direct_ids = {row["id"] for _, row in direct}
-    supported = (
+    link_supported = (
         first_id is None or
         (first_id in visible and first_id in linked_parallel) or
         (first_row is not None and first_id in visible and
@@ -98,6 +122,7 @@ def validate_attribution(tools, result: dict) -> dict:
               first_row["execution_id"] == row["execution_id"]
               for _, row in direct)))
     )
+    supported = first_id is None or (link_supported and abnormal_basis is not None)
     # Reject only a narrow, demonstrably unlinked case: a baseline outlier
     # from another Step/module that no direct error cites. Other cross-Step
     # signals remain uncertain, not automatically excluded.
@@ -129,12 +154,29 @@ def validate_attribution(tools, result: dict) -> dict:
                     reading["execution_id"] == error["execution_id"] and
                     reading["ts"] <= error["ts"]):
                 eligible.append((reading["ts"], eid, "cited_same_execution_measured_target_pair"))
+    for finding in answer.get('findings', []):
+        eid = finding.get('event_id')
+        if (eid not in visible or finding.get('incident_relation') not in ('plausible', 'direct_log_link')
+                or finding.get('recovery_status') == 'recovered'):
+            continue
+        row = _row(tools, eid)
+        if (row is None or row['process_id'] != tools.process_id or row['ts'] > tools.anchor['ts']
+                or result.get('signal_lifecycles', {}).get(eid, {}).get('status') == 'recovered_before_incident'):
+            continue
+        basis = _abnormal_basis(tools, row, findings_by_id, direct)
+        if basis and (eid in linked_parallel or eid in direct_ids or any(
+                row['execution_id'] is not None and row['execution_id'] == error['execution_id']
+                for _, error in direct)):
+            eligible.append((row['ts'], eid, basis))
     eligible.sort()
     replacement = None
     reason = "supported_or_no_direct_error"
     if first_id is not None and cross_step_outlier:
         replacement = eligible[0] if eligible else None
         reason = "cross_step_baseline_outlier_without_link"
+    elif first_id is not None and abnormal_basis is None:
+        replacement = eligible[0] if eligible else None
+        reason = 'first_signal_has_no_abnormal_observation_basis'
     elif first_row is not None and first_id in direct_ids:
         # Only refine the error that the model itself marked as the direct
         # incident link. An earlier plausible finding may be independent.
@@ -147,7 +189,7 @@ def validate_attribution(tools, result: dict) -> dict:
         if lead_pairs and (lead_pairs[0][0], lead_pairs[0][1]) < (first_row["ts"], first_row["id"]):
             replacement = lead_pairs[0]
             reason = "earlier_cited_same_execution_signal"
-    if replacement is not None or (first_id is not None and cross_step_outlier):
+    if replacement is not None or (first_id is not None and (cross_step_outlier or abnormal_basis is None)):
         result["pre_attribution_answer"] = deepcopy(answer)
         roles["first_observed_signal_id"] = replacement[1] if replacement else None
         first_id = roles["first_observed_signal_id"]
@@ -159,7 +201,10 @@ def validate_attribution(tools, result: dict) -> dict:
         "first_signal_final_id": first_id,
         "first_signal_changed": result.get("pre_attribution_answer") is not None,
         "first_signal_basis": reason,
-        "first_signal_link_supported": supported,
+        "first_signal_link_supported": link_supported,
+        "first_signal_original_abnormality_basis": abnormal_basis,
+        "first_signal_original_role_supported": supported,
+        "first_signal_final_abnormality_basis": _abnormal_basis(tools, _row(tools, first_id), findings_by_id, direct),
         "cross_step_outlier_without_link": cross_step_outlier,
         "last_observed_event_id": last_id,
         "last_observed_matches_open_tail": last_id in tails if cutoff else None,

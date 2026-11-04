@@ -22,6 +22,7 @@ def analyze_incident_from_db(
     model: str | None = None,
     dry_run: bool = False,
     rounds: int = 5,
+    search_ledger: bool = True,
 ) -> dict:
     """Investigate one rule-selected incident in the Toby SQLite schema.
 
@@ -35,7 +36,7 @@ def analyze_incident_from_db(
         raise ValueError("rounds must be positive")
     tools = InvestigationToolsV3(db, incident, normal_baseline or load(None))
     return analyze_v4(tools, base_url=base_url, model=model,
-                      dry_run=dry_run, rounds=rounds)
+                      dry_run=dry_run, rounds=rounds, search_ledger=search_ledger)
 
 
 def run_pipeline(
