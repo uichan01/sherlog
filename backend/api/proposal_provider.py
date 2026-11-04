@@ -13,6 +13,7 @@ from parsing.sampling import LogSample
 CONTEXT_TOKENS = 30_000
 OUTPUT_TOKENS = 8_000
 MAX_REPAIRS = 2
+MAX_GENERATION_CALLS = 32
 
 
 class InvalidProposalResponse(ValueError):
@@ -39,7 +40,9 @@ class ProviderUsage(ApiModel):
 
 
 class ProposalAttempt(ApiModel):
-    attempt: int = Field(ge=1, le=MAX_REPAIRS + 1)
+    attempt: int = Field(ge=1, le=MAX_GENERATION_CALLS)
+    phase: Literal['draft','settings','rules','final'] = 'draft'
+    group_ids: list[str] = Field(default_factory=list,max_length=3)
     counted_input_tokens: int = Field(ge=0, le=CONTEXT_TOKENS-OUTPUT_TOKENS)
     usage: ProviderUsage | None = None
     outcome: Literal['schema_invalid', 'sample_invalid', 'valid']
@@ -69,7 +72,7 @@ class ProposalOutput(ApiModel):
     prompt_version: str = Field(min_length=1, max_length=200)
     reasons: list[str] = Field(max_length=20)
     usage: ProviderUsage | None = None
-    attempts: list[ProposalAttempt] = Field(default_factory=list, max_length=MAX_REPAIRS + 1)
+    attempts: list[ProposalAttempt] = Field(default_factory=list, max_length=MAX_GENERATION_CALLS)
     field_validation: FieldValidation | None = None
 
 

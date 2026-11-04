@@ -111,12 +111,11 @@ class ProposalService:
             raise
 
     async def _candidate(self, body, samples, deadline, snapshot):
-        profiles = []
-        outputs = []
-        counts = []
-        for sample in samples:
-            request = ProposalInput(name=body.name, version=body.version, sample=sample, instructions=body.instructions,
-                selected_pm=snapshot['module'].pm, pm_aliases=snapshot['aliases'], target_date=body.samples.target_date)
+        requests=[ProposalInput(name=body.name,version=body.version,sample=sample,instructions=body.instructions,
+            selected_pm=snapshot['module'].pm,pm_aliases=snapshot['aliases'],target_date=body.samples.target_date)
+            for sample in samples]
+
+        async def counted(request):
             try:
                 count = await self._invoke(self.provider.count_input_tokens(request.model_copy(deep=True)), deadline)
                 if type(count) is not int or count < 0:
@@ -127,6 +126,9 @@ class ProposalService:
                 raise ApiError(503, 'AI_UNAVAILABLE', 'AI 제공자 또는 토크나이저를 사용할 수 없습니다.', retryable=True) from None
             if count + OUTPUT_TOKENS > CONTEXT_TOKENS:
                 raise ApiError(422, 'TOKEN_BUDGET_EXCEEDED', '전체 프롬프트와 예약 출력이 30000토큰을 초과합니다.')
+            return count
+
+        async def generated(request,count):
             try:
                 raw = await self._invoke(self.provider.generate(request.model_copy(deep=True), max_output_tokens=OUTPUT_TOKENS), deadline)
             except TimeoutError:
@@ -142,7 +144,7 @@ class ProposalService:
                 profile = ParsingProfile.model_validate_json(output.profile_json, strict=True)
                 if (profile.name,profile.version,profile.status,profile.source) != (body.name,body.version,'draft','llm'):
                     raise ValueError('Candidate identity or state mismatch.')
-                if [item.log_type for item in profile.log_types] != [sample.log_type]:
+                if [item.log_type for item in profile.log_types] != [request.sample.log_type]:
                     raise ValueError('Candidate kind mismatch.')
                 if output.attempts:
                     if ([a.attempt for a in output.attempts] != list(range(1, len(output.attempts)+1))
@@ -156,9 +158,29 @@ class ProposalService:
                         raise ValueError('Actual per-call usage exceeded budget.')
             except (ValueError, TypeError):
                 raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.') from None
-            profiles.append(profile);outputs.append(output);counts.append(count)
-        merged = profiles[0].model_copy(update={'log_types':[item for profile in profiles for item in profile.log_types]})
-        return merged, outputs, counts
+            return profile,output,count
+
+        if getattr(self.provider,'parallel_kinds',False):
+            # Preflight every kind before spending any model call. At most the
+            # three required kinds run concurrently; results retain input order.
+            counts=[await counted(request) for request in requests]
+            tasks=[asyncio.create_task(generated(request,count)) for request,count in zip(requests,counts)]
+            try:
+                results=await asyncio.gather(*tasks)
+            except BaseException:
+                for task in tasks:
+                    if not task.done(): task.cancel()
+                await asyncio.gather(*tasks,return_exceptions=True)
+                raise
+        else:
+            results=[]
+            for request in requests:
+                results.append(await generated(request,await counted(request)))
+        profiles=[item[0] for item in results]
+        outputs=[item[1] for item in results]
+        counts=[item[2] for item in results]
+        merged=profiles[0].model_copy(update={'log_types':[kind for profile in profiles for kind in profile.log_types]})
+        return merged,outputs,counts
 
     async def propose(self, body):
         if self.closed or self.active or self.provider_tasks:
@@ -204,7 +226,8 @@ class ProposalService:
                 'policy':{'context_tokens':CONTEXT_TOKENS,'reserved_output_tokens':OUTPUT_TOKENS,
                     'sample_tokens':SAMPLE_TOKENS,'sample_counter':'DATA utf8-bytes/3 estimate',
                     'counted_input_tokens':dict(zip(KINDS,counts)), 'seed':0,'validation_max_lines':200,
-                    'max_repairs_per_kind':MAX_REPAIRS, 'usage_semantics':'usage=final call; aggregate_usage=all attempts'}}
+                    **getattr(self.provider,'generation_policy',{'max_repairs_per_kind':MAX_REPAIRS}),
+                    'usage_semantics':'usage=final call; aggregate_usage=all attempts'}}
             for sample in samples:
                 rows = sample.block+sample.lines
                 for line in rows:

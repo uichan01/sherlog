@@ -85,7 +85,7 @@ def build_messages(request):
     context = dict(selected_pm=request.selected_pm, pm_aliases=request.pm_aliases, target_date=request.target_date)
     observations, seen = [], set()
     for line in sample.block+sample.lines:
-        fields = source_observations(line.text, context)
+        fields = source_observations(line.text, {**context,'log_type':sample.log_type})
         signature = (line.shape,tuple(fields))
         if fields and signature not in seen:
             seen.add(signature)

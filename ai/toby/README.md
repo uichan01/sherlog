@@ -4,6 +4,8 @@ Toby는 **규칙이 선택한 사건 하나**를 출발점으로 로그를 조�
 
 ## 실행 흐름
 
+현재 프로파일 제안 factory는 `profile_staged.py`를 사용한다. 헤더를 검증하고 실제 message를 최대3개 모양씩 생성/검사하며 유효 규칙을 보존한다. 세 종류는 최대3개 병렬이고 종류별 총32호출/API전체120초를 제한한다. 복합 전체 생성은 미완료다. [최신 구조·실제 실패·중단 상태](../../docs/PROFILE_STAGED_RESULTS.md)를 먼저 확인한다. 아래 v5 부분 수정 설명은 비교 구현의 이력이며 Toby 사건 원인 탐색과 구분한다.
+
 데스크톱 연결: `provider.py`는 표준 BE 부트스트랩의 접속값을 받아 실제 `TobyProvider`를 만든다. 현재 GPT-4o 계열 토큰 계산기를 지원하며 키는 비공개 stdin 파이프로 전달한다. 기동만으로 LLM을 호출하지 않는다. [지원 범위와 검증](../../docs/TOBY_ANALYSIS_API.md#표준-데스크톱-기동-연결-2026-11-04)을 참고한다.
 
 프로파일 제안(-202): 같은 factory가 `profile_provider.py`의 `ProfileProposalProvider`도 주입한다. `profile_prompt.py`는 DATA 스키마와 표본으로 파싱 규칙 초안을 생성하는 별도 프롬프트이며 Toby 원인 탐색 라운드를 실행하지 않는다. [프로파일 API와 검증 범위](../../docs/PROFILE_PROPOSALS_API.md)를 따른다.

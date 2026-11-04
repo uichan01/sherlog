@@ -41,6 +41,15 @@ def test_unused_rule_cannot_be_given_an_invented_template():
     assert issues[0]['problems'] == ['template_unobserved']
 
 
+def test_prefix_only_match_and_shadowed_rule_are_not_counted_as_verified():
+    first=dict(id='first',regex=r'^OK (?P<value>\w+)',template='',event_type='info')
+    second={**first,'id':'shadow'}
+    profile=candidate([first,second],header=dict(regex=r'^\[(?P<ts>[^\]]+)\]\s*',ts_format='%Y-%m-%d %H:%M:%S'))
+    _,issues=compile_templates(profile,sample(['OK VALUE extra']))
+    assert any(i['rule_id']=='first' and 'message_partial_match' in i['problems'] for i in issues)
+    assert any(i['rule_id']=='shadow' and 'template_shadowed' in i['problems'] for i in issues)
+
+
 def test_duplicate_sample_rows_are_sent_once_in_stable_shape_groups():
     rows = sample(['B','A'])
     rows.lines = [rows.block[0]]

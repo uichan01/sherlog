@@ -8,6 +8,7 @@ from parsing.profile import ParsingProfile
 from parsing.proposal_validation import check_sample
 from parsing.sampling import LogSample
 from parsing.proposal_templates import compile_templates
+from parsing.proposal_stages import ProfileSettings, inspect_settings
 
 
 def main():
@@ -17,12 +18,20 @@ def main():
             raise ValueError('budget')
         data = json.loads(raw)
         sample = LogSample.model_validate(data['sample'])
+        if data.get('operation') == 'settings':
+            result=inspect_settings(ProfileSettings.model_validate_json(json.dumps(data['settings']),strict=True),
+                                    sample,data.get('context') or {})
+            wire=json.dumps(result,ensure_ascii=True,allow_nan=False).encode('ascii')
+            if len(wire)>8*1024*1024:
+                raise ValueError('budget')
+            sys.stdout.buffer.write(wire)
+            return
         profile = ParsingProfile.model_validate(data['profile'])
         profile, template_issues = compile_templates(profile, sample)
         result = check_sample(sample, profile, data.get('protected'),
                               context=data.get('context'))
         result['compiled_profile'] = profile.model_dump(mode='json')
-        result['templates_from_source'] = len(profile.log_types[0].rules)-len(template_issues)
+        result['templates_from_source'] = len(profile.log_types[0].rules)-len({issue['rule_id'] for issue in template_issues})
         for issue in template_issues:
             result['issues'].append(issue)
             for problem in issue['problems']:

@@ -18,12 +18,18 @@ UNIT = re.compile(r'^\s*(?:\[(?P<bracket>[A-Za-z%°µμΩ][\w%°µμΩ/*^+-]{0,2
 BOUNDARY = re.compile(r'\b(?P<verb>Run|End)\s+(?P<name>[A-Za-z_][\w.:-]*)')
 SCALAR = re.compile(r'(?P<name>[\wµμΩ][\w ./-]*?)\s*[:=]\s*(?P<value>'+NUMBER.pattern+r')'
     r'\s*(?:\[(?P<bracket_unit>[A-Za-z%°µμΩ][\w%°µμΩ/*^+-]{0,23})\]|(?P<unit>[A-Za-z%°µμΩ][\w%°µμΩ/*^+-]{0,23}))?\s*[.;]?')
+SOURCE_LOCATION=re.compile(r'^\s*\(\s*\d+\s*-\s*[A-Za-z]\s*-[^()\r\n]+\)\s*')
+
+
+def without_source_location(prefix):
+    """Only the structured (line-level-file) prefix, never arbitrary prose."""
+    return SOURCE_LOCATION.sub('',prefix,count=1)
 
 
 def function_boundary(raw):
     boundary = BOUNDARY.search(raw)
     if (boundary and boundary['name'] != 'PROCESS'
-            and re.fullmatch(r'[\s=>:\-]*', TAG.sub('', raw[:boundary.start()]))
+            and re.fullmatch(r'[\s=>:\-]*', without_source_location(TAG.sub('', raw[:boundary.start()])))
             and re.search(r'\s+mode(?:\.|\s*\[)', raw[boundary.end():])):
         return boundary
     return None
@@ -45,9 +51,9 @@ def source_observations(raw, context):
             continue
         fields['module'] = dict(value=tag['value'], span=list(tag.span('value')))
         body_start = tag.end()
-        if index+1 < len(tags):
+        if context.get('log_type')!='alarm' and index+1 < len(tags):
             following = tags[index+1]
-            if (not re.search(r'[\w\[\]]',raw[tag.end():following.start()])
+            if (not re.search(r'[\w\[\]]',without_source_location(raw[tag.end():following.start()]))
                     and IDENTIFIER.fullmatch(following['value'])):
                 fields['submodule'] = dict(value=following['value'], span=list(following.span('value')))
                 body_start = following.end()
@@ -60,6 +66,10 @@ def source_observations(raw, context):
             fields['status'] = dict(value=status['value'],span=list(status.span('value')))
     if body_start is not None:
         body = raw[body_start:]
+        location=SOURCE_LOCATION.match(body)
+        if location:
+            body_start+=location.end()
+            body=raw[body_start:]
         stripped = len(body)-len(body.lstrip())
         scalar = SCALAR.fullmatch(body.strip())
         if scalar:
@@ -121,10 +131,10 @@ def inspect_fields(raw, event, kind, context):
         # Only recognize the concrete [known PM] [identifier] layout. Words
         # between tags mean this isn't an immediate structural relationship.
         index = tags.index(module_tag)
-        if index+1 < len(tags):
+        if kind.log_type!='alarm' and index+1 < len(tags):
             tag = tags[index+1]
             between = raw[module_tag.end():tag.start()]
-            if not re.search(r'[\w\[\]]', between) and IDENTIFIER.fullmatch(tag['value']):
+            if not re.search(r'[\w\[\]]', without_source_location(between)) and IDENTIFIER.fullmatch(tag['value']):
                 expected['submodule'] = dict(value=tag['value'], span=list(tag.span('value')),
                                              source='tag_after_registered_pm')
                 if (event.submodule != tag['value'] or groups.get('submodule', {}).get('span') != list(tag.span('value'))):
@@ -156,7 +166,7 @@ def inspect_fields(raw, event, kind, context):
     # A standalone key=numeric-value record is observable independently of the
     # proposed event type, so relabelling it INFO cannot hide lost measurements.
     body_start = expected.get('submodule', {}).get('span', [0, -1])[1]+1 if 'submodule' in expected else (header.end() if header else 0)
-    body = raw[body_start:].strip()
+    body = without_source_location(raw[body_start:]).strip()
     scalar = SCALAR.fullmatch(body)
     if scalar:
         unit_value = scalar['bracket_unit'] or scalar['unit']

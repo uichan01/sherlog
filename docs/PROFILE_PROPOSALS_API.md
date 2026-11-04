@@ -4,6 +4,8 @@
 
 ## 현재 구현 범위
 
+> 2026-11-04 최신 작업 브랜치: 표준 factory는 `profile_staged.py`의 헤더→최대3개 문장 그룹→규칙별 수정→전체 재검사 제공자를 사용한다. 종류별 총32호출/각 단계 수정최대2회/최종 검토1회, 세 종류 최대3개 병렬, API전체120초/호출별3만 토큰이다. `attempts.phase/group_ids`와 호출 정책을 기록한다. [전체 계약·실제 실패/미완료 범위](PROFILE_STAGED_RESULTS.md)를 따른다. **복합 전체 생성은 아직 성공하지 못했으며 dev 미병합**이다. 아래 v5 생성/부분 수정 설명은 비교 제공자의 이력이다. 공통 공개 요청/저장/승인 계약은 계속 적용한다.
+
 POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링→주입형 AI 제공자→후보 검사→새 draft 저장을 연결했다. 2026-11-04 -202 작업 브랜치에서 실제 생성기·프롬프트를 추가하고 기존 GPT-4o 토큰 계산기와 연결했다. 기동 접속값이 없거나 provider를 주입하지 않은 runtime은 계속 503 AI_UNAVAILABLE을 반환한다. 테스트용 StubProvider 및 HTTP 모의 응답은 BE 계약 검증이며 실제 모델 품질의 근거가 아니다.
 
 아래 BE 주입 계약은 그대로 유지한다. 실제 구현은 `ai/toby/profile_provider.py`, 프롬프트는 `profile_prompt.py`이며 사건 원인 탐색과 독립된 기능이다. 표준 `ai.toby.provider.create_providers`가 사건 분석과 프로파일 제안 provider를 함께 반환한다. 기동 시 네트워크 호출은 없다. 승인 흐름은 [프로파일 API](PROFILES_API.md), 표본의 원래 의미는 [DATA 연동 안내](architecture/DATA_HANDOFF.md)를 따른다.
@@ -106,9 +108,9 @@ DATA는 알려진 SEMES LOT/wafer 자리에서 발견한 값을 같은 모양의
 | generate(request, max_output_tokens=8000) | 동일 입력으로 한 종류의 ParsingProfile JSON을 생성. 취소를 준수하고 모델·프롬프트 선택/보완은 AI가 담당 |
 | ProposalOutput | profile_json(최대 1MiB), model, prompt_version, reasons, usage, attempts/field_validation(선택) |
 | ProviderUsage 또는 null | 실제 제공된 input_tokens/output_tokens만 기록. 일부/전체 미제공은 null. 추정 샘플 토큰으로 채우지 않음 |
-| ProposalAttempt | attempt(1~3), counted_input_tokens, usage, outcome(schema_invalid/sample_invalid/valid), sample_total/sample_passed. 원문 없음 |
+| ProposalAttempt | attempt(종류 내1~32), phase(draft/settings/rules/final), group_ids(최대3), counted_input_tokens, usage, outcome(schema_invalid/sample_invalid/valid), sample_total/sample_passed. 원문 없음 |
 
-세 종류를 sequence→submodule→alarm 순으로 요청하며 **각 호출마다** 전체 입력+예약 출력 8000≤30000을 검사한다. DATA UTF-8 바이트/3 추정치는 표본 선택에만 쓴다. 이 추정치를 모델 usage로 저장하거나 정확한 토큰 계산을 대신하지 않는다. 토큰 초과는 422 TOKEN_BUDGET_EXCEEDED이며 provider 생성 호출을 하지 않는다. 실제 제공 usage도 한도를 검사한다. 생성·토큰 계산에서 발생한 원시 예외 메시지는 공개하지 않는다.
+기존 비교 제공자는 세 종류를 순차, 현재 staged 제공자는 최대3개 병렬로 요청하며 **각 호출마다** 전체 입력+예약 출력 8000≤30000을 검사한다. DATA UTF-8 바이트/3 추정치는 표본 선택에만 쓴다. 이 추정치를 모델 usage로 저장하거나 정확한 토큰 계산을 대신하지 않는다. 토큰 초과는 422 TOKEN_BUDGET_EXCEEDED이며 provider 생성 호출을 하지 않는다. 실제 제공 usage도 한도를 검사한다. 생성·토큰 계산에서 발생한 원시 예외 메시지는 공개하지 않는다.
 
 **남은 확인:** 관측한 규칙 누락/필수 그룹 누락의 개선과 별도 형식 평가, 사내 모델/tokenizer·인증·usage 계약 및 설치본 검증이 남았다. 새로운 로그 형식의 마스킹 완전성은 보장하지 않는다.
 

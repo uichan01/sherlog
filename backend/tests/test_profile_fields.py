@@ -128,3 +128,29 @@ def test_unconfirmed_roles_remain_explicit_review_items_instead_of_verified_trut
     assert checked['complete'], checked['issues']
     assert checked['review_required']['unverified_submodule_role'] == 1
     assert 'submodule' not in next(iter(checked['protected'].values()))
+
+
+def test_structured_source_location_does_not_hide_function_or_parameter_evidence():
+    raw='[2026-10-06 18:00:00][CELL_7] (  123-I-source.cpp ) [DEVICE_A] Run TASK mode.'
+    fields=source_observations(raw,CONTEXT)
+    assert fields['submodule']['value']=='DEVICE_A'
+    assert fields['function']['value']=='TASK'
+    for field in fields.values():
+        start,end=field['span']
+        assert raw[start:end]==field['value']
+    raw='[2026-10-06 18:00:00][CELL_7] (  123-I-source.cpp ) Pressure = 12.3 Pa'
+    fields=source_observations(raw,CONTEXT)
+    assert fields['param_name']['value']=='Pressure'
+    assert fields['param_value']['value']=='12.3'
+    assert fields['param_unit']['value']=='Pa'
+
+
+def test_alarm_metadata_tag_after_pm_is_not_assumed_to_be_a_submodule():
+    value=sample(['[CLR][0123456][CELL_7][Severity:2]'],kind='alarm')
+    rule=dict(id='clear',regex=r'^\[CLR\]\[(?P<alarm_id>\d+)\]\[(?P<module>\w+)\]\[Severity:(?P<severity>\d+)\]$',
+              template='[CLR][<*>][<*>][Severity:<*>]',event_type='alarm_clr')
+    header=dict(regex=r'^\[(?P<ts>[^\]]+)\]\s*',ts_format='%Y-%m-%d %H:%M:%S')
+    checked=check_sample(value,candidate([rule],header=header,kind='alarm'),context=CONTEXT)
+    assert checked['complete'],checked['issues']
+    fields=source_observations(value.block[0].text,{**CONTEXT,'log_type':'alarm'})
+    assert 'submodule' not in fields

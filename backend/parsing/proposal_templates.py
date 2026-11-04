@@ -4,6 +4,7 @@ Never guesses a template for an unmatched rule, nor changes regex/event semantic
 Different constant frames require distinct regex rules and produce repair feedback.
 """
 from collections import defaultdict
+from difflib import SequenceMatcher
 import re
 
 from parsing.template_spans import named_spans
@@ -25,15 +26,24 @@ def compile_templates(profile, sample):
     rows = {(row.source_file,row.line_no):row for row in sample.block+sample.lines}
     frames = {rule.id:{} for rule in kind.rules}
     compiled = [(rule,re.compile(rule.regex)) for rule in kind.rules]
+    effective=set()
+    partial={}
     for _,row in sorted(rows.items()):
         head = header.match(row.text)
         if not head:
             continue
         message = row.text[head.end():]
+        first=True
         for rule,rx in compiled:
             found = rx.match(message)
             if not found:
                 continue
+            if found.end()!=len(message):
+                partial.setdefault(rule.id,dict(source_file=row.source_file,line_no=row.line_no,
+                    raw=row.text,message=message))
+            if first:
+                effective.add(rule.id)
+                first=False
             chunks, position = [], 0
             for start,end in named_spans(found):
                 chunks.extend((message[position:start], '<*>'))
@@ -47,13 +57,30 @@ def compile_templates(profile, sample):
         choices = frames[rule.id]
         template = next(iter(choices),'')
         output.append(rule.model_copy(update={'template':template}))
-        if len(choices) != 1:
+        if rule.id in partial:
+            issues.append(dict(**partial[rule.id],rule_id=rule.id,problems=['message_partial_match'],captured={}))
+        if len(choices) != 1 or rule.id not in effective:
             example = next(iter(choices.values()),None)
             if example is None:
                 first = next(iter(rows.values()))
                 example = dict(source_file=first.source_file,line_no=first.line_no,raw=first.text,message='')
+            variations=[]
+            for other in list(choices)[1:4]:
+                for tag,start,end,other_start,other_end in SequenceMatcher(None,template,other,autojunk=False).get_opcodes():
+                    if tag!='equal':
+                        left,right=start,end
+                        while left>0 and not template[left-1].isspace(): left-=1
+                        while right<len(template) and not template[right].isspace(): right+=1
+                        other_left,other_right=other_start,other_end
+                        while other_left>0 and not other[other_left-1].isspace(): other_left-=1
+                        while other_right<len(other) and not other[other_right].isspace(): other_right+=1
+                        variation=dict(first=template[left:right][:200],other=other[other_left:other_right][:200])
+                        if variation not in variations: variations.append(variation)
             issues.append(dict(**example,rule_id=rule.id,
-                problems=['template_unobserved' if not choices else 'template_ambiguous'], captured={},
-                template_variants=list(choices.values())[:4]))
+                problems=['template_unobserved' if not choices else
+                          'template_ambiguous' if len(choices)>1 else 'template_shadowed'], captured={},
+                template_variants=list(choices.values())[:4],uncaptured_variations=variations[:16],
+                required_fixes=['원문 매칭만으로는 충분하지 않다. 캡처 밖에 남은 가변 구간을 named group으로 보존한다. '
+                                '같은 regex를 복제해도 해결되지 않는다.'] if variations else []))
     updated = kind.model_copy(update={'rules':output})
     return profile.model_copy(update={'log_types':[updated]}), issues

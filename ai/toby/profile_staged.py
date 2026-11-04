@@ -1,0 +1,246 @@
+"""Bounded header-first generation with independently validated message rules."""
+from collections import Counter
+import json
+import logging
+
+from pydantic import ValidationError
+
+from api.catalog_runner import CatalogRunner
+from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, MAX_GENERATION_CALLS,
+    FieldValidation, InvalidProposalResponse, ProposalAttempt, ProposalBudgetExceeded, ProposalOutput)
+from ai.toby.profile_patch import GeneratedRule
+from ai.toby.profile_provider import CHECK_WORKER, ProfileProposalProvider, _json
+from ai.toby.profile_staged_prompt import (BATCH_GROUPS, PROMPT_VERSION, RulesReply, SettingsReply,
+                                          rules_messages, settings_messages)
+from parsing.profile import ParsingProfile
+from parsing.profile import HeaderRule
+
+logger=logging.getLogger('sherlog.profile_proposal')
+
+
+def _schema_feedback(error):
+    # Private model feedback only; never log exception messages/values.
+    return dict(stage='schema',errors=([dict(field='.'.join(map(str,item['loc'])),type=item['type'],
+        message=item['msg'][:500]) for item in error.errors(include_input=False,include_context=False)[:12]]
+        if isinstance(error,ValidationError) else [dict(type='invalid_json_or_group_scope')]))
+
+
+class StagedProfileProposalProvider(ProfileProposalProvider):
+    parallel_kinds=True
+    generation_policy=dict(max_calls_per_kind=MAX_GENERATION_CALLS,max_repairs_per_stage=MAX_REPAIRS,
+                           rule_batch_groups=BATCH_GROUPS,final_review_passes=1,parallel_kinds=3)
+
+    async def count_input_tokens(self, request):
+        return self._count(settings_messages(request))
+
+    async def generate(self, request, *, max_output_tokens):
+        if type(max_output_tokens) is not int or not 1<=max_output_tokens<=OUTPUT_TOKENS:
+            raise ValueError('Invalid output token budget')
+        runner=CatalogRunner(timeout=10,max_workers=1)
+        attempts, reasons, protected=[],[],{}
+        context=dict(selected_pm=request.selected_pm,pm_aliases=request.pm_aliases,target_date=request.target_date,
+                     log_type=request.sample.log_type)
+        sample=request.sample.model_dump(mode='json')
+
+        async def call(messages):
+            if len(attempts)>=MAX_GENERATION_CALLS:
+                raise InvalidProposalResponse('Profile generation call limit exceeded')
+            counted=self._count(messages)
+            if counted+max_output_tokens>CONTEXT_TOKENS:
+                raise ProposalBudgetExceeded('Profile stage exceeds context budget')
+            content,usage=self._envelope(await self._call(messages,max_output_tokens),max_output_tokens)
+            return content,usage,counted
+
+        def record(phase,usage,counted,outcome,groups=(),checked=None):
+            attempt=ProposalAttempt(attempt=len(attempts)+1,phase=phase,group_ids=list(groups),
+                counted_input_tokens=counted,usage=usage,outcome=outcome,
+                sample_total=None if checked is None else checked['total'],
+                sample_passed=None if checked is None else checked['passed'])
+            attempts.append(attempt)
+            logger.info('Profile attempt: kind=%s metrics=%s',request.sample.log_type,
+                        json.dumps(attempt.model_dump(mode='json'),separators=(',',':')))
+
+        def profile_for(settings,rules):
+            return ParsingProfile.model_validate_json(json.dumps(dict(name=request.name,version=request.version,
+                status='draft',source='llm',description='문장별 검증을 거친 검토용 파싱 초안',
+                log_types=[dict(log_type=request.sample.log_type,**settings.model_dump(mode='json'),
+                                rules=[rule.model_dump(mode='json') for rule in rules.values()])])),strict=True)
+
+        def output(checked):
+            return ProposalOutput(profile_json=json.dumps(checked['compiled_profile'],ensure_ascii=False),
+                model=self.connection.model,prompt_version=PROMPT_VERSION,reasons=list(dict.fromkeys(reasons))[:20],
+                usage=attempts[-1].usage,attempts=attempts,
+                field_validation=FieldValidation(sample_rows=checked['total'],identifier_probes=checked['probe_total'],
+                    passed_identifier_probes=checked['probe_passed'],review_required=checked['review_required']))
+
+        try:
+            feedback=None
+            for retry in range(MAX_REPAIRS+1):
+                content,usage,counted=await call(settings_messages(request,feedback))
+                try:
+                    reply=SettingsReply.model_validate_json(json.dumps(_json(content)),strict=True)
+                    # Header separators are server-owned. Strip horizontal space
+                    # through the saved regex itself, not by changing message data.
+                    normalized=HeaderRule(regex='(?:'+reply.settings.header.regex+r')[ \t]*',
+                                          ts_format=reply.settings.header.ts_format)
+                    reply.settings.header=normalized
+                except (ValueError,TypeError,KeyError,AttributeError,RecursionError) as error:
+                    feedback=dict(stage='settings_schema',error=_schema_feedback(error),previous=feedback,
+                                  previous_response=content)
+                    record('settings',usage,counted,'schema_invalid')
+                    continue
+                preview=await runner.run(dict(operation='settings',settings=reply.settings.model_dump(mode='json'),
+                                              sample=sample,context=context),worker=CHECK_WORKER)
+                if 'error' in preview:
+                    feedback=dict(stage='settings',problems=['invalid_settings'],
+                                  current_settings=reply.settings.model_dump(mode='json'))
+                    record('settings',usage,counted,'sample_invalid')
+                    continue
+                record('settings',usage,counted,'valid' if preview['complete'] else 'sample_invalid',checked=preview)
+                logger.info('Profile settings check: kind=%s problems=%s',request.sample.log_type,
+                    json.dumps(dict(Counter(problem for issue in preview['issues'] for problem in issue['problems'])),
+                               separators=(',',':')))
+                if preview['complete']:
+                    settings=reply.settings
+                    reasons.extend(reply.reasons)
+                    break
+                feedback=dict(stage='settings',total=preview['total'],passed=preview['passed'],
+                              current_settings=reply.settings.model_dump(mode='json'),failures=preview['issues'][:24])
+            else:
+                raise InvalidProposalResponse('Header/settings validation failed after bounded repairs')
+
+            all_groups=preview['groups']
+            row_owner={(row['source_file'],row['line_no']):group['group_id']
+                       for group in all_groups for row in group['lines']}
+            rules,owners,locked={}, {}, set()
+            checked=None
+
+            def unresolved(result):
+                pending=set()
+                for issue in result['issues']:
+                    pending.update(owner for owner in (owners.get(issue.get('rule_id')),
+                        row_owner.get((issue['source_file'],issue['line_no']))) if owner)
+                return pending
+
+            batch_plan=[(all_groups[start:start+BATCH_GROUPS],False)
+                        for start in range(0,len(all_groups),BATCH_GROUPS)]+[(None,True)]
+            for batch,final_review in batch_plan:
+                if batch is None:
+                    if rules and checked is not None:
+                        pending=unresolved(checked)
+                        remaining=[group for group in all_groups if group['group_id'] in pending]
+                        batch_plan.extend((remaining[start:start+BATCH_GROUPS],True)
+                                          for start in range(0,len(remaining),BATCH_GROUPS))
+                    continue
+                phase='final' if final_review else 'rules'
+                if checked is not None:
+                    pending=unresolved(checked)
+                    batch=[group for group in batch if group['group_id'] in pending]
+                if not batch:
+                    continue
+                feedback=None
+                for retry in range(MAX_REPAIRS+1):
+                    expected={group['group_id'] for group in batch}
+                    current=[dict(group_id=owners[key],rule=rule.model_dump(mode='json'))
+                             for key,rule in rules.items() if owners[key] in expected]
+                    messages=rules_messages(request,settings,batch,current,locked,feedback)
+                    content,usage,counted=await call(messages)
+                    try:
+                        reply=RulesReply.model_validate_json(json.dumps(_json(content)),strict=True)
+                        received=[item.group_id for item in reply.groups]
+                        if len(set(received))!=len(received) or set(received)!=expected:
+                            raise ValueError('Invalid group scope')
+                    except (ValueError,TypeError,KeyError,AttributeError,RecursionError) as error:
+                        previous=feedback
+                        feedback=dict(stage='batch_schema',error=_schema_feedback(error),previous=previous)
+                        record(phase,usage,counted,'schema_invalid',sorted(expected))
+                        continue
+
+                    # Passing peers survive even when another rule has invalid syntax.
+                    for key in list(rules):
+                        if owners[key] in expected and key not in locked:
+                            del rules[key]
+                            del owners[key]
+                    schema_errors=[]
+                    incoming=[]
+                    for item in reply.groups:
+                        seen=set()
+                        for raw_rule in item.rules:
+                            try:
+                                rule=GeneratedRule.model_validate_json(json.dumps(raw_rule),strict=True)
+                                key=rule.id if rule.id.startswith(item.group_id+':') else item.group_id+':'+rule.id
+                                if key in seen:
+                                    raise ValueError('Duplicate rule ID')
+                                seen.add(key)
+                                rule=rule.model_copy(update={'id':key,'template':''})
+                                if key in locked and rule!=rules[key]:
+                                    raise ValueError('Locked rule mutation')
+                            except (ValueError,TypeError,KeyError,AttributeError,RecursionError) as error:
+                                schema_errors.append(dict(group_id=item.group_id,rule=raw_rule,error=_schema_feedback(error)))
+                                continue
+                            rules[key]=rule
+                            owners[key]=item.group_id
+                            incoming.append(key)
+                    order=list(dict.fromkeys([key for key in rules if key in locked]+incoming+list(rules)))
+                    rules={key:rules[key] for key in order}
+                    # Identical rules requested by different groups share one
+                    # implementation; do not retain untested shadow copies.
+                    unique={}
+                    for key in list(rules):
+                        signature=rules[key].model_dump_json(exclude={'id','template'})
+                        if signature in unique and key not in locked:
+                            del rules[key]
+                            del owners[key]
+                        else:
+                            unique[signature]=key
+                    reasons.extend(reply.reasons)
+                    if not rules:
+                        feedback=dict(stage='rule_schema',rule_errors=schema_errors)
+                        record(phase,usage,counted,'schema_invalid',sorted(expected))
+                        continue
+                    candidate=profile_for(settings,rules)
+                    checked=await runner.run(dict(profile=candidate.model_dump(mode='json'),sample=sample,
+                                                  protected=protected,context=context),worker=CHECK_WORKER)
+                    if 'error' in checked:
+                        raise InvalidProposalResponse('Generated rules could not be validated')
+                    shadowed={issue['rule_id'] for issue in checked['issues']
+                              if 'template_shadowed' in issue['problems'] and issue['rule_id'] not in locked}
+                    if shadowed:
+                        for key in shadowed:
+                            del rules[key]
+                            del owners[key]
+                        candidate=profile_for(settings,rules)
+                        checked=await runner.run(dict(profile=candidate.model_dump(mode='json'),sample=sample,
+                            protected=protected,context=context),worker=CHECK_WORKER)
+                        if 'error' in checked:
+                            raise InvalidProposalResponse('Remaining rules could not be validated')
+                    protected.update(checked['protected'])
+                    bad_ids={issue.get('rule_id') for issue in checked['issues']}
+                    exercised={item['rule_id'] for item in checked['examples']}
+                    locked.update(key for key in rules if key in exercised and key not in bad_ids)
+                    record(phase,usage,counted,'schema_invalid' if schema_errors else
+                           'valid' if checked['complete'] else 'sample_invalid',sorted(expected),checked)
+                    logger.info('Profile sample check: kind=%s problems=%s',request.sample.log_type,
+                                json.dumps(checked['problem_counts'],separators=(',',':')))
+                    if checked['complete'] and not schema_errors:
+                        return output(checked)
+                    pending=unresolved(checked)|{issue['group_id'] for issue in schema_errors}
+                    batch=[group for group in batch if group['group_id'] in pending]
+                    if not batch:
+                        break
+                    targets={group['group_id'] for group in batch}
+                    selected=[issue for issue in checked['issues'] if targets.intersection(
+                        (owners.get(issue.get('rule_id')),row_owner.get((issue['source_file'],issue['line_no']))))]
+                    feedback_checked={**checked,'issues':selected,
+                        'problem_counts':dict(Counter(problem for issue in selected for problem in issue['problems']))}
+                    feedback=self._sample_feedback(feedback_checked)
+                    feedback['rule_errors']=schema_errors
+                else:
+                    # A failed batch must not stop later forms. Unverified rules
+                    # stay editable behind verified/new rules; final full-sample
+                    # validation remains mandatory before any profile is stored.
+                    pending_ids={group['group_id'] for group in batch}
+                    logger.info('Profile batch incomplete: kind=%s groups=%s',request.sample.log_type,sorted(pending_ids))
+            raise InvalidProposalResponse('Full selected sample did not pass validation')
+        finally:
+            await runner.close()
