@@ -113,3 +113,15 @@ npm run test:bridge
 ## 등록 전 모듈 탐색 추가 (-252, MR !162 미병합)
 
 discoverModules POST /api/modules/discover의 요청/응답 타입과 고정 IPC를 공유 계약에서 생성했다. 구현 operationId는 이 브랜치에서 40개다. selected_path/선택 target_date/선택 recent 외 필드·쿼리는 거부한다. FE 화면의 새 탐색 흐름 이전은 후속이며 현재 쓰는 inferPathTemplate/findPmCandidates는 유지한다. [카탈로그 API](CATALOG_API.md)를 따른다.
+
+## 정상 기준·비교 API 연결 확인 (-196, 2026-11-04)
+
+정상 기준 4개(-81 listBaselines/previewBaseline/createBaseline/getBaseline), 기준 대비 비교 compareBaseline(-82), 모듈 비교 compareModules(-83), 패치 전후 비교 comparePatches(-187)는 모두 계약에서 implemented이고, `npm run api:generate`가 만든 `operationIds`(46개)로 main이 같은 고정 IPC 채널을 등록한다. 따라서 이 작업에서 허용 목록이나 preload를 따로 손대지 않았다. 임의 URL·메서드는 그대로 열지 않는다.
+
+| 완료 조건 | 근거 |
+| --- | --- |
+| 위 7개를 bridge로 호출 | `frontend/src/shared/api-types.ts`의 `operationIds`에 7개 모두 포함, `backend-ipc.ts`가 operationIds마다 채널 등록. -187 이름·경로는 계약(MR !215)에서 확정된 것만 사용 |
+| 요청/응답 타입·오류 전달 일치, 허용 밖 operationId 거부 | `npm run api:check` 46개 계약 검사, `npm run test:bridge:unit` 16개 통과(목록 밖 이름 `toString`·잘못된 입력·승인되지 않은 호출자 `CALLER_NOT_ALLOWED` 거부 포함) |
+| 실제 Node/Electron→Python 연동 | FE 실제 smoke가 최신 Python/FastAPI/SQLite로 호출해 통과: `test:comparisons:api`(compareBaseline·compareModules, [비교 FE 연결](COMPARISON_FRONTEND_INTEGRATION.md)), `test:patch:api`·`test:patch:ab`(comparePatches, -211 A/B 사이트 포함, [패치 FE 연결](PATCH_FRONTEND_INTEGRATION.md)), 정상 기준 4개는 `test:baselines:api`([정상 기준 FE 연결](BASELINE_FRONTEND_INTEGRATION.md)) |
+
+2026-11-04 dev 8bb2555 기준으로 `api:check`·`test:bridge:unit`을 로컬(Windows, Node)에서 다시 돌려 통과했다. 실제 Electron smoke는 FE 담당 기록을 근거로 삼고 이 작업에서 다시 돌리지 않았다(`.build/windows/dev-python` 필요).
