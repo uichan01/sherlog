@@ -15,6 +15,7 @@ import { ProposalDialog } from './ProposalDialog'
 import { BackendProfileReview } from './BackendProfileReview'
 import { Badge } from '../../components/ui/badge'
 import { SelectableTableRow } from '../../components/ui/selectable-table-row'
+import '../layout.css'
 import './style.css'
 
 interface Editor { editing:boolean; name:string; version:number; rules:string; original:ApiParsingProfile|null }
@@ -36,13 +37,14 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
   }catch(error){setEditorError(error instanceof SyntaxError?'규칙 JSON 문법을 확인해 주세요.':error instanceof Error?error.message:'규칙을 확인해 주세요.')}}
   const startProposal=()=>setProposal({name:'',version:1,instructions:''})
   const proposalDialog=proposal&&<ProposalDialog api={api} logs={logs} {...proposal} onClose={()=>setProposal(null)} onCreated={async id=>{await model.select(id);if(model.snapshot().record?.profile_version!==id)throw Error('저장된 후보를 열지 못했어요. 프로파일 목록에서 다시 선택해 주세요.');await model.load();setChooserOpen(false);setProposal(null);setReviewOpen(true)}}/>
-  if(reviewOpen)return <main className="selection-main backend-profile-main"><h1 className="title-1" tabIndex={-1}>프로파일 검토</h1><AnalysisSteps current={2} logLabel={`${logs.date} · ${logs.moduleId}`} profileLabel={record?`${record.profile.name} v${record.profile.version}`:undefined}/><BackendProfileReview model={model} onBack={()=>setReviewOpen(false)} onRepropose={instructions=>{if(record)setProposal({name:record.profile.name,version:record.profile.version+1,instructions})}}/>{proposalDialog}</main>
-  return <main className="selection-main backend-profile-main">
-    <h1 className="title-1" tabIndex={-1}>읽는 방법</h1><AnalysisSteps current={2} logLabel={`${logs.date} · ${logs.moduleId}`} profileLabel={record?`${record.profile.name} v${record.profile.version}`:undefined}/>
-    <Card className="selection-panel backend-profile-panel profile-reading-card">
-      <div className="profile-reading-heading"><h2 className="title-3">파싱 프로파일</h2><span className="caption" title={logs.resolvedPath}>{logs.resolvedPath} · 파일 {logs.summary.file_count}개</span></div>
-      <div className="profile-reading-content">
-        <div className="profile-current-selection"><div>{record ? <h3 className="profile-selected-name">{record.profile.name} <span>v{record.profile.version}</span></h3> : <strong>{state.loading || state.listing ? '불러오는 중…' : '선택한 프로파일 없음'}</strong>}</div>
+  if(reviewOpen)return <main className="selection-main backend-profile-main reading-main"><h1 className="title-1" tabIndex={-1}>프로파일 검토</h1><AnalysisSteps current={2} logLabel={`${logs.date} · ${logs.moduleId}`} profileLabel={record?`${record.profile.name} v${record.profile.version}`:undefined}/><BackendProfileReview model={model} onBack={()=>setReviewOpen(false)} onRepropose={instructions=>{if(record)setProposal({name:record.profile.name,version:record.profile.version+1,instructions})}}/>{proposalDialog}</main>
+  return <main className="selection-main backend-profile-main reading-main">
+    <h1 className="title-1" tabIndex={-1}>새 분석 · 읽는 방법</h1><AnalysisSteps current={2} logLabel={`${logs.date} · ${logs.moduleId}`} profileLabel={record?`${record.profile.name} v${record.profile.version}`:undefined}/>
+    <Alert role="note" className="selection-preview backend-profile-disclosure"><AlertTitle>실제 저장 프로파일을 확인해요</AlertTitle><AlertDescription>선택한 로그와 서버에 저장된 프로파일로 표본을 검증해요. 승인·AI 제안·경고 확인은 실제 API 상태를 그대로 사용해요.</AlertDescription></Alert>
+    <Card className="selection-panel backend-profile-panel profile-panel profile-reading-card">
+      <div className="profile-reading-heading reading-panel-heading"><h2 className="title-3">파싱 프로파일</h2><span className="caption profile-path mono-2" title={logs.resolvedPath}>{logs.resolvedPath} · 로그 파일 {logs.summary.file_count}개</span></div>
+      <div className="profile-reading-content reading-panel-body">
+        <div className="profile-current-selection profile-selection-row"><div className="profile-selection-copy"><span className="profile-selection-eyebrow">선택한 프로파일</span>{record ? <strong className="profile-selected-name">{record.profile.name} <span>v{record.profile.version}</span></strong> : <strong>{state.loading || state.listing ? '불러오는 중…' : '선택 전'}</strong>}<span className="profile-selection-meta">{record?.profile.log_types.map(item=>item.log_type).join(' · ')||'Sequence · Submodule · Alarm'}</span></div>
           <Badge variant="outline" className={`profile-status is-${record?.profile.status||'empty'}`}>{record ? ({draft:'초안',validated:'검증됨',approved:'승인됨'}[record.profile.status] || record.profile.status) : '선택 필요'}</Badge>
           <Button ref={chooserButton} variant="outline" disabled={busy} onClick={()=>setChooserOpen(true)}>프로파일 선택</Button>
         </div>
