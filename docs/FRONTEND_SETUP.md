@@ -296,3 +296,7 @@ Toby 사건 설명 화면은 [Toby 실제 분석 화면 연결](TOBY_FRONTEND_IN
 ## 새 분석 임시 보관 복원 (S15P31B107-281)
 
 보관한 초안의 모듈·날짜·조회 월과 입력 경로를 복원하고 실제 카탈로그는 재조회한다. `npm run build` 후 `npm run test:drafts`로 목업 초안 전환과 실제 Electron 메타데이터 복원을 점검한다. 실패/경로 변경은 이전 파일 목록으로 진행하지 않으며, 세션 밖 초안 보존은 포함하지 않는다. 상세는 [새 분석 모달](ANALYSIS_WIZARD_MODAL.md)의 281번 절을 따른다.
+
+## 결과 화면에서 다른 분석 선택 (S15P31B107-282)
+
+실제 웨이퍼·이상 분석 상단의 **분석 대상 변경**에서 날짜·설비/모듈·종료 상태로 저장 이력을 골라 현재 메뉴를 유지한 채 연다. 기존 API만 사용하고 새 job_id로 이전 상세·원문·AI 선택을 초기화한다. `npm run build` 후 `npm run test:results:targets`는 격리 합성 저장 결과의 실제 Electron IPC를, `npm run test:results:targets:browser`는 브라우저 모의 오류/취소/키보드 UI를 확인한다. 사용법·입출력·검증 결과와 제한은 [분석 결과 대상 전환](RESULT_TARGET_SWITCHER.md)을 따른다. 최종 리뷰·병합 상태는 Jira와 GitLab을 기준으로 확인한다.
