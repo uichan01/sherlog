@@ -14,6 +14,8 @@ with contextlib.redirect_stdout(io.StringIO()):
 data = json.loads(payload)
 
 def seed(unit):
+    # Global hierarchy ordinals need not be consecutive in the process-only list.
+    unit.execute("UPDATE execution SET ordinal=CASE WHEN ordinal=3 THEN 104 ELSE ordinal*25+28 END WHERE job_id='synthetic-result-job' AND execution_type='process'")
     for i in range(12):
         config = dict(fixture['fixture']['config'])
         config.update(equipment_id='SYNTHETIC_EQ_B', pm='Module1')
