@@ -138,6 +138,7 @@ async function flow(page,label,register){
   const headerWidths=await page.evaluate(()=>({header:document.querySelector('.selection-appbar').getBoundingClientRect().width,line:document.querySelector('.design-header-line').getBoundingClientRect().width}))
   expect(headerWidths.line).toBe(headerWidths.header)
   expect(headerWidths.header).toBe(await page.evaluate(()=>innerWidth))
+  await expect(page.locator('.sl-logo')).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
   for(const selector of ['.home-history-heading','.home-filters','.home-history thead','.home-history tbody tr']) {
    const line=await page.locator(selector).first().evaluate(node=>{const style=getComputedStyle(node,'::after');return {height:style.height,size:style.maskSize,mask:style.maskImage}})
    expect(line.height).toBe('1px');expect(line.size).toBe('808px 1px');expect(line.mask.startsWith('url(')).toBe(true)
@@ -147,6 +148,7 @@ async function flow(page,label,register){
  await page.screenshot({path:resolve(output,`${label}-home-history.png`),fullPage:true})
  await page.getByRole('button',{name:'다크 테마로 전환',exact:true}).click()
  await expect(history).toHaveCSS('background-color','rgb(20, 21, 24)')
+ await expect(page.locator('.sl-logo')).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
   await expect(history.locator('.home-status.is-failed')).toHaveCSS('color','rgb(255, 107, 102)')
  await page.screenshot({path:resolve(output,`${label}-home-history-dark.png`),fullPage:true})
  for(const [width,height] of [[1440,1000],[1000,720],[1000,600]]){await page.setViewportSize({width,height});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);expect(await navigation.evaluate(node=>node.scrollHeight<=node.clientHeight)).toBe(true)}
