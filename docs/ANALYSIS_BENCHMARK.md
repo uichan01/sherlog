@@ -37,6 +37,8 @@ Windows에서는 `--resource-sample-ms 250`을 추가해 각 회차의 `resource
 node --experimental-strip-types scripts/benchmark_analysis_job.mjs --root-template '.build/bench-site/{날짜}/PM1' --date 20261006 --scratch .build/bench-results --bundle .build/windows/backend --resource-sample-ms 250 --runs 3 > .build/bench-resources.json
 ```
 
+자원 표본은 위처럼 `--bundle`로 측정한다. Windows venv의 `.venv/Scripts/python.exe`는 실제 Python을 자식으로 다시 띄우는 런처라서 샘플러가 받은 백엔드 PID가 Job Object 밖에 있고 `Cannot read the backend working set.`으로 멈춘다(-276). 자원 표본 없이 시간만 재는 위 개발 명령은 venv로 실행해도 된다.
+
 설정·프로파일 승인 후 첫 표본을 읽고, 작업 접수부터 결과 조회까지 관측한 뒤 백엔드 종료 전에 마지막 표본을 읽는다. 샘플러는 별도 프로세스에서 백엔드와 작업자가 속한 Windows Job Object를 조회한다. 조회 핸들은 매 표본을 읽은 뒤 닫는다. Job Object의 사용자·커널 CPU 누적 시간에는 표본 사이에 종료된 작업자도 포함된다. [Microsoft Job Object 설명](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
 
 | 출력 | 의미 |
