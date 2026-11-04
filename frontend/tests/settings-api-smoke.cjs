@@ -4,7 +4,7 @@ const { _electron: electron, expect } = require('@playwright/test')
 const { resolve, join } = require('node:path')
 const { mkdtempSync, mkdirSync, writeFileSync } = require('node:fs')
 const root=resolve(__dirname,'..'),output=resolve(root,'test-results');mkdirSync(output,{recursive:true})
-const directory=mkdtempSync(join(output,'settings-api-')),logs=join(directory,'logs'),python=process.env.SHERLOG_PYTHON_EXECUTABLE||resolve(root,'../.build/windows/dev-python/python.exe')
+const directory=mkdtempSync(join(output,'settings-api-')),logs=join(directory,'logs'),python=process.env.SHERLOG_PYTHON_EXECUTABLE||resolve(root,'../backend/.venv/Scripts/python.exe')
 mkdirSync(join(logs,'20261028'),{recursive:true});writeFileSync(join(logs,'20261028','synthetic.log'),'[2026/10/28 18:00:00.000][Module1] [Submodule4] ===> Run FUNCTION3 mode.\n')
 writeFileSync(join(logs,'20261028','other.log'),'[2026/10/28 18:00:01.000][Module2] [Submodule4] ===> Run FUNCTION3 mode.\n')
 const env={...process.env,SHERLOG_PYTHON_EXECUTABLE:python};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL

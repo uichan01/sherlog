@@ -1,7 +1,7 @@
 // Generate two synthetic days, analyze through the owned real executor, then compare through the actual UI.
 const {_electron:electron,expect}=require('@playwright/test'),{selectOption}=require('./select-helper.cjs')
 const {resolve,join}=require('node:path'),{mkdirSync,mkdtempSync,writeFileSync}=require('node:fs'),{spawnSync}=require('node:child_process')
-const root=resolve(__dirname,'..'),out=join(root,'test-results');mkdirSync(out,{recursive:true});const directory=mkdtempSync(join(out,'patch-api-')),userData=join(directory,'userData'),python=resolve(root,'../.build/windows/dev-python/python.exe')
+const root=resolve(__dirname,'..'),out=join(root,'test-results');mkdirSync(out,{recursive:true});const directory=mkdtempSync(join(out,'patch-api-')),userData=join(directory,'userData'),python=process.env.SHERLOG_PYTHON_EXECUTABLE||resolve(root,'../.build/windows/dev-python/python.exe')
 const env={...process.env,SHERLOG_PYTHON_EXECUTABLE:python};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
 const ab=process.argv.includes('--ab'),artifact=ab?'patch-ab':'patch-api'
 const changes={added:'새로 생김',removed:'사라짐',increased:'증가',decreased:'감소',same:'변화 없음'}

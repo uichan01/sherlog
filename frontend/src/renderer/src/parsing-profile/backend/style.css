@@ -10,7 +10,8 @@
 .backend-profile-scroll thead th { position:sticky;top:0;background:var(--surface-subtle); }
 .backend-profile-main pre { white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;padding:var(--space-3);background:var(--surface-subtle);font:12px/1.6 var(--font-mono); }
 .backend-profile-report { display:grid;gap:var(--space-3); }
-.backend-profile-main [data-slot='select-trigger'],.backend-profile-dialog input,.backend-profile-dialog textarea { background:var(--fill-weak);color:var(--fg);border:1px solid var(--line-control);border-radius:var(--radius-s);padding:var(--space-2); }
+.backend-profile-main [data-slot='select-trigger'] { background:var(--fill-weak);color:var(--fg);border:1px solid var(--line-control);border-radius:var(--radius-s);padding:var(--space-2) 34px var(--space-2) var(--space-2); }
+.backend-profile-dialog input,.backend-profile-dialog textarea { background:var(--fill-weak);color:var(--fg);border:1px solid var(--line-control);border-radius:var(--radius-s);padding:var(--space-2); }
 .backend-profile-dialog { width: min(840px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow:auto;box-shadow:none; }
 .backend-profile-dialog label { display:grid;gap:var(--space-2); }
 .backend-profile-dialog textarea { min-height:230px;resize:vertical;font:12px/1.6 var(--font-mono); }
@@ -45,7 +46,17 @@
 .profile-alarm-path { overflow-wrap:anywhere; }
 .profile-empty-state { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-3); padding:var(--space-3); border:1px dashed var(--line-control); border-radius:var(--radius-m); }
 .profile-picker-dialog { width:min(840px,calc(100vw - 48px)); max-width:min(840px,calc(100vw - 48px)); }
-.profile-picker-dialog [data-slot='select-trigger'] { background:var(--fill-weak); color:var(--fg); border:1px solid var(--line-control); border-radius:var(--radius-s); padding:var(--space-2); }
+.profile-picker-dialog [data-slot='select-trigger'] { background:var(--fill-weak); color:var(--fg); border:1px solid var(--line-control); border-radius:var(--radius-s); padding:var(--space-2) 34px var(--space-2) var(--space-2); }
+.profile-picker-dialog .backend-profile-toolbar { align-items:flex-end; gap:var(--space-2); }
+.profile-picker-dialog .backend-profile-toolbar > label { gap:var(--space-1); }
+.profile-picker-dialog .backend-profile-toolbar [data-slot='select-trigger'],.profile-picker-dialog .backend-profile-toolbar > .sh-button { box-sizing:border-box; height:var(--control-m); min-height:var(--control-m); white-space:nowrap; }
+.profile-picker-dialog .backend-profile-toolbar > .sh-button[data-variant='outline'] { border-color:var(--line-control); background:var(--surface); }
+.profile-picker-dialog .sh-button[data-variant='outline'] { border-color:var(--line-control); background:var(--surface); }
+.profile-picker-empty { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); padding:var(--space-3) 0; border-block:1px solid var(--line); }
+.profile-picker-empty > div,.profile-picker-create > div { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; }
+.profile-picker-create { border-top:1px solid var(--line); padding-top:var(--space-3); }
+.profile-picker-create > summary { width:max-content; color:var(--fg-secondary); cursor:pointer; font-size:13px; font-weight:600; }
+.profile-picker-create > div { margin-top:var(--space-3); }
 @media(max-width:800px) { .profile-current-selection { grid-template-columns:minmax(0,1fr) auto; gap:var(--space-3); }.profile-current-selection > .caption { grid-column:1 / -1; }.profile-reading-heading > span { max-width:100%; text-align:left; } }
 
 /* Reading summaries use the same UI face; raw rules/logs keep their mono face. */
