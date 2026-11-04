@@ -48,6 +48,11 @@ def build_corpus(unit, job_id, *, max_events):
         db.commit()
         reconstruct(db)
         db.execute('CREATE INDEX IF NOT EXISTS native_execution_start ON executions(kind,start_event_id)')
+        # BE may contain many more execution rows than native Toby. Mapping
+        # each boundary must not rescan every event in the day's corpus.
+        # Message equality is still checked by equivalents; no identity or
+        # causal relationship is inferred from sharing a timestamp.
+        db.execute('CREATE INDEX IF NOT EXISTS native_event_identity ON events(ts,pm,module,kind)')
         return db, event_ids, source_roots, reverse
     except BaseException:
         db.close()
