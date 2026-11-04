@@ -54,7 +54,7 @@ def test_real_parser_feedback_and_full_sample_recheck_prevent_error_downgrade():
     assert feedback['failures'][0]['captured']['params'] == []
     assert feedback['validated_examples'][0]['captured']['event_type'] == 'error'
     next_feedback = json.loads(sent[2][-1]['content'])['validation_feedback']
-    assert next_feedback['failures'][0]['previous_validated_values']['event_type'] == 'error'
+    assert next_feedback['failures'][0]['previous_verified_anchors']['event_type'] == 'error'
     assert 'regression:event_type' in next_feedback['failures'][0]['problems']
     assert all(m[1]['content'] == sent[0][1]['content'] for m in sent)
     assert all(len(m) == 4 for m in sent[1:])  # No unbounded conversation history.

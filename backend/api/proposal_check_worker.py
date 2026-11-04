@@ -16,7 +16,8 @@ def main():
             raise ValueError('budget')
         data = json.loads(raw)
         result = check_sample(LogSample.model_validate(data['sample']),
-                              ParsingProfile.model_validate(data['profile']), data.get('protected'))
+                              ParsingProfile.model_validate(data['profile']), data.get('protected'),
+                              context=data.get('context'))
         wire = json.dumps(result, ensure_ascii=True, allow_nan=False).encode('ascii')
         if len(wire) > 8 * 1024 * 1024:
             raise ValueError('budget')

@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from api.catalog_runner import CatalogRunner
 from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
                                   ProposalBudgetExceeded, ProposalAttempt, ProposalOutput, ProviderUsage)
+from api.proposal_provider import FieldValidation
 from ai.toby.profile_prompt import DraftReply, PROMPT_VERSION, build_messages, build_repair_messages
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -77,7 +78,9 @@ class ProfileProposalProvider:
                                               outcome='schema_invalid')
                 else:
                     checked = await runner.run({'sample': request.sample.model_dump(mode='json'),
-                        'profile': json.loads(output.profile_json), 'protected': protected}, worker=CHECK_WORKER)
+                        'profile': json.loads(output.profile_json), 'protected': protected,
+                        'context':dict(selected_pm=request.selected_pm, pm_aliases=request.pm_aliases,
+                                       target_date=request.target_date)}, worker=CHECK_WORKER)
                     if 'error' in checked:
                         raise InvalidProposalResponse('Generated profile could not be validated')
                     attempt = ProposalAttempt(attempt=number, counted_input_tokens=count, usage=usage,
@@ -92,7 +95,10 @@ class ProfileProposalProvider:
                 logger.info('Profile attempt: kind=%s metrics=%s', request.sample.log_type,
                             json.dumps(attempt.model_dump(mode='json'), separators=(',', ':')))
                 if attempt.outcome == 'valid':
-                    return output.model_copy(update={'attempts': attempts})
+                    return output.model_copy(update={'attempts': attempts,
+                        'field_validation':FieldValidation(sample_rows=checked['total'],
+                            identifier_probes=checked['probe_total'],passed_identifier_probes=checked['probe_passed'],
+                            review_required=checked['review_required'])})
                 if number > MAX_REPAIRS:
                     raise InvalidProposalResponse('Profile validation failed after bounded repairs')
                 messages = build_repair_messages(request, content, feedback)
@@ -113,6 +119,8 @@ class ProfileProposalProvider:
                 break
         return dict(stage='sample_validation', total=checked['total'], passed=checked['passed'],
                     problem_counts=checked['problem_counts'], failures=selected,
+                    probe_total=checked['probe_total'], probe_passed=checked['probe_passed'],
+                    review_required=checked['review_required'],
                     omitted_failure_examples=len(checked['issues'])-len(selected),
                     validated_examples=checked['examples'][:12], limitation=checked['limitation'])
 

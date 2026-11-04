@@ -6,9 +6,10 @@ from pydantic import Field
 from api.models import ApiModel
 from parsing.models import PROCESS_EVENTS
 from parsing.profile import ParsingProfile
+from parsing.proposal_fields import source_observations
 from parsing.validator import REQUIRED
 
-PROMPT_VERSION = 'profile-proposal-v3-repair.2'
+PROMPT_VERSION = 'profile-proposal-v4-field-evidence.1'
 
 
 class DraftReply(ApiModel):
@@ -24,6 +25,12 @@ profile은 출력 스키마를 따르고 name/version은 요청과 같아야 한
 log_types에는 요청된 log_type 하나만 넣는다. reasons와 description은 한국어로 작성한다.
 표본에 없는 장비명, 레시피, 오류, 필드 값이나 동작을 만들지 않는다. 불확실한 부분은 reasons에 적는다.
 Python 코드가 아닌 Python re 정규식과 값 매핑만 생성한다. JSON의 역슬래시는 올바르게 이스케이프한다.
+context.selected_pm과 pm_aliases는 등록된 PM 정보다. PM 이름을 submodule로 잘못 넣지 않는다.
+Alarm 파일에는 선택 PM 외의 PM도 있을 수 있으므로 원문 PM을 읽고 선택 PM으로 덮지 않는다.
+field_roles는 필드의 의미이며 특정 장비 값이나 정답 규칙이 아니다.
+source_observations는 등록 PM과 원문 구분자로 확인한 값의 위치다. 각 항목의 필드를 실제 이름 있는 그룹으로 추출한다.
+value를 정규식에 리터럴로 고정하라는 뜻이 아니다. module/submodule/function은 다른 식별자로 바뀌어도 읽어야 한다.
+source_observations가 없는 형식은 임의 위치를 채우지 말고 표본을 검토하며, 판단이 불가능하면 reasons에 적는다.
 
 파서의 실제 동작:
 - file_patterns는 경로가 아닌 파일 이름에 match한다. 끝을 $로 닫고 다른 로그 종류까지 모두 잡지 않는다.
@@ -42,6 +49,9 @@ Python 코드가 아닌 Python re 정규식과 값 매핑만 생성한다. JSON�
   그 밖의 그룹은 attrs로 보존한다. 관측된 값은 lot, wafer, slot, recipe, step_no, step_name,
   subfunction, alarm_id 등 계약 이름으로 추출한다. 알람 ID의 앞자리 0을 보존한다.
 - param_value를 잡으면 param_name 그룹 또는 규칙의 param_name이 필요하다. 단위는 param_unit으로 잡는다.
+  원문에 하위 모듈이나 단위가 있으면 리터럴로 소비하고 버리지 말고 실제 submodule/param_unit으로 추출한다.
+  function/submodule/module은 변할 수 있는 식별자다. 표본 값 하나에 고정하지 말고 같은 형식의 다른 이름도 읽는다.
+  고정 구분자·메시지 종류는 보존한다. 모든 문장을 만능 규칙으로 합치지 않는다.
   param_unit은 정규식의 이름 있는 그룹에만 쓴다. 규칙 객체에 param_unit 속성을 추가할 수 없다.
   규칙 객체의 허용 키는 id, regex, template, event_type, level, param_name뿐이다.
   한 규칙에서 파라미터 하나를 만든다. 추가 수치는 서로 다른 그룹으로 보존한다. 설정/측정 의미를 추측하지 않는다.
@@ -59,8 +69,24 @@ Python 코드가 아닌 Python re 정규식과 값 매핑만 생성한다. JSON�
 def build_messages(request):
     """Exactly the same schema, metadata and sample are counted and transmitted."""
     sample = request.sample
+    context = dict(selected_pm=request.selected_pm, pm_aliases=request.pm_aliases, target_date=request.target_date)
+    observations, seen = [], set()
+    for line in sample.block+sample.lines:
+        fields = source_observations(line.text, context)
+        signature = (line.shape,tuple(fields))
+        if fields and signature not in seen:
+            seen.add(signature)
+            observations.append(dict(source_file=line.source_file,line_no=line.line_no,fields=fields))
+        if len(observations)==12:
+            break
     data = dict(name=request.name, version=request.version, log_type=sample.log_type,
                 instructions=request.instructions,
+                context=context, source_observations=observations,
+                field_roles=dict(module='로그를 기록한 PM. 경로에서 이미 아는 선택 PM과 원문 PM을 구분한다.',
+                                 submodule='PM 내부의 하위 모듈 식별자. PM 자체를 복사하지 않는다.',
+                                 function='실행된 함수의 전체 식별자. 인자는 args로 구분한다.',
+                                 param_name='원문의 파라미터 이름. 의미를 추정해 다른 센서 이름으로 바꾸지 않는다.',
+                                 param_unit='원문 수치 옆에 명시된 단위. 없으면 null이며 임의로 만들지 않는다.'),
                 event_requirements={kind.value: list(fields) for kind, fields in REQUIRED.items()},
                 process_event_types=sorted(kind.value for kind in PROCESS_EVENTS),
                 sample=dict(total_lines=sample.total_lines,
@@ -87,7 +113,10 @@ def build_repair_messages(request, previous_content, feedback):
 원문에 값이 보여도 이름 있는 그룹이 없으면 그 필드는 null이다. missing:<필드>는 그 필드를
 헤더/파일/메시지의 이름 있는 그룹으로 실제 추출하도록 고쳐야 한다. 고정 문자열만 다시 쓰면 해결되지 않는다.
 process_type_map은 이미 추출한 submodule 값으로 조회한다. submodule이 null이면 map만 추가해도 실패한다.
-이미 검증된 경계·오류·수치의 유형과 값을 없애거나 info로 덮어 통과율을 높이지 않는다.
+원문/메타데이터로 확인된 verified_anchors만 보호한다. 이전 후보의 모든 추출값이 정답은 아니다.
+잘못된 PM/소속/단위/레시피 추출은 원문 근거에 맞게 교정한다. 경계·오류·수치를 info로 덮어 검사를 피하지 않는다.
+identifier_probe는 원문 식별자만 같은 글자 형태로 바꾼 검사 반례다. 실제 장애 로그로 해석하지 않는다.
+반례 실패는 해당 식별자를 리터럴로 고정했거나 템플릿에 이름을 고정한 문제일 수 있다.
 원래 제공된 모든 표본을 재검토한다. 일부 실패 예시만 고치는 좁은 리터럴 규칙을 만들지 않는다.
 로그의 고정 구분자는 보존하되 장비·함수·레시피의 실제 값은 캡처한다.
 판단할 수 없는 의미는 reasons에 명시한다. 검증 통과를 의미 정답이라고 주장하지 않는다.

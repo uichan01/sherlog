@@ -90,7 +90,7 @@ def parse_file(
 
 
 def parse_sample_lines(rows, *, source_file: str, log_profile: LogTypeProfile,
-                       profile_version: str) -> List[ParsedEvent]:
+                       profile_version: str, pm=None, pm_aliases=None) -> List[ParsedEvent]:
     """Parse already decoded, numbered sample rows with the production line parser.
 
     No fabricated file offsets or missing lines are exposed as real source evidence.
@@ -99,7 +99,7 @@ def parse_sample_lines(rows, *, source_file: str, log_profile: LogTypeProfile,
     """
     parser = _LineParser(Path(source_file).name, 'sample', source_file,
                          log_profile.model_copy(update={'encodings': ['utf-8']}),
-                         profile_version, None, None)
+                         profile_version, pm, pm_aliases)
     events, chunk, previous = [], [], None
     for line_no, text in sorted(rows):
         if previous is not None and line_no != previous + 1:

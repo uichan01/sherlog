@@ -110,12 +110,13 @@ class ProposalService:
                 task.cancel()
             raise
 
-    async def _candidate(self, body, samples, deadline):
+    async def _candidate(self, body, samples, deadline, snapshot):
         profiles = []
         outputs = []
         counts = []
         for sample in samples:
-            request = ProposalInput(name=body.name, version=body.version, sample=sample, instructions=body.instructions)
+            request = ProposalInput(name=body.name, version=body.version, sample=sample, instructions=body.instructions,
+                selected_pm=snapshot['module'].pm, pm_aliases=snapshot['aliases'], target_date=body.samples.target_date)
             try:
                 count = await self._invoke(self.provider.count_input_tokens(request.model_copy(deep=True)), deadline)
                 if type(count) is not int or count < 0:
@@ -177,7 +178,7 @@ class ProposalService:
                 payload = {'files':[{k:v for k,v in file.items() if k != 'metadata'} for file in before['files']]}
                 data = self._result(await self.sampler.run(payload,worker=WORKER))
                 samples = [LogSample.model_validate(item) for item in data['samples']]
-                profile, outputs, counts = await self._candidate(body,samples,deadline)
+                profile, outputs, counts = await self._candidate(body,samples,deadline,before)
                 after = await self._snapshot(body,profile)
                 if after['signature'] != before['signature']:
                     changed()
@@ -196,6 +197,8 @@ class ProposalService:
                 'attempts':{s.log_type:[a.model_dump(mode='json') for a in o.attempts] for s,o in zip(samples,outputs)},
                 'aggregate_usage':{s.log_type:(aggregate_usage(o.attempts).model_dump(mode='json') if o.attempts
                     else None if o.usage is None else o.usage.model_dump(mode='json')) for s,o in zip(samples,outputs)},
+                'field_validation':{s.log_type:None if o.field_validation is None else o.field_validation.model_dump(mode='json')
+                                    for s,o in zip(samples,outputs)},
                 'sample_refs':[], 'samples':{}, 'requested_at':requested,
                 'generated_at':datetime.now(timezone.utc).isoformat().replace('+00:00','Z'),
                 'policy':{'context_tokens':CONTEXT_TOKENS,'reserved_output_tokens':OUTPUT_TOKENS,

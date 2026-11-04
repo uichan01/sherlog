@@ -10,7 +10,7 @@ POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링�
 
 ### 실제 생성기(-202, 2026-11-04)
 
-- 현재 `profile-proposal-v3-repair.2`: DATA의 실제 ParsingProfile JSON Schema, 이벤트별 필수 값, 파서의 헤더/메시지/파일 이름 규칙을 지시한다. 특정 평가 프로파일이나 정답 정규식을 입력하지 않는다. 각 종류의 표본·상대 파일/행·모양 빈도와 사용자 지시를 함께 전달한다. `param_unit`은 규칙 속성이 아닌 이름 있는 정규식 그룹이다.
+- 현재 `profile-proposal-v4-field-evidence.1`: DATA의 실제 ParsingProfile JSON Schema와 필수 값, BE 등록 PM·별칭·선택 날짜, 필드 역할 및 원문에서 확인한 필드 위치를 제공한다. 특정 평가 프로파일이나 정답 정규식을 입력하지 않는다. 각 종류의 표본·상대 파일/행·모양 빈도와 사용자 지시를 함께 전달한다. `param_unit`은 규칙 속성이 아닌 이름 있는 정규식 그룹이다.
 - 기존 접속 설정의 GPT-4o 계열 모델로 `/chat/completions`를 호출한다. 세 종류를 순차 처리하며 **종류별 최초 생성1회+검증 피드백 수정 최대2회**, 전체 최대9회다. HTTP 실패·출력 잘림·거절·usage 오류는 자동 재시도하지 않는다. 기본 프로파일로 대신하지 않으며 JSON Mode/Tool Calling 지원을 요구하지 않는다. [Chat Completions 공식 계약](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)을 사용하되 사내 호환 서버 검증은 별도다.
 - 기존 tokenizer로 스키마·지시·표본을 포함한 동일 messages를 계산/전송한다. GPT-4o는 tiktoken 계산에 기존 chat framing 여유128을 추가한 보수적 사전 값이다. `max_tokens=8000`, 각 사전 입력+예약 출력≤30,000을 검사한다. 알려지지 않은 모델은 임의 토크나이저로 대신하지 않으며 사전 값을 실제 usage로 기록하지 않는다.
 - 응답의 `finish_reason=stop`, JSON 중복 키/스키마, 요청 name/version/log_type 및 draft/llm 상태, 실제 usage를 확인한다. 잘린/거절/잘못된 응답은 422 UNSUPPORTED_PROFILE, 접속 실패는 503, 시간 초과는 504로 실패한다. usage가 없으면 null이다.
@@ -18,7 +18,7 @@ POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링�
 - HTTPX async I/O로 취소 시 연결을 정리한다. 세 종류 전체의 기존120초 한도를 유지한다. 키는 부트스트랩의 메모리 접속값에서 HTTP Authorization 헤더에만 전달하며 프롬프트·결과·DB에 기록하지 않는다.
 - 개발·런타임·Windows 잠금 파일에 HTTPX 의존성을 반영했다. 관련 회귀84개, 최종 provider28개, 기동부19개, Windows 번들 경계10개와 API 계약 검사를 통과했다. 실제 GPT-4o 호출·실패·파싱 수치는 [실험 결과](PROFILE_PROPOSAL_RESULTS.md)를 따른다. 설치본·사내 서버는 미검증이다.
 
-**생성 품질의 현재 한계:** 이전 v2는 복합219행 중107행만 검증 통과한 부분 초안을 저장했다. 현재 실제 provider는 선택된 표본에 알려진 검사 실패가 남으면 최대2회 수정 후422로 종료한다. 별도 원본 파일200행 검사와 수동 프로파일 경로의 기존 `partial` 정책은 유지한다. 최신 단순 합성은30/30행 검증을 통과했지만 소속·단위 의미 오류가 남았고, 이름을 바꾼 별도 합성파일은8/24행만 통과했다. 초안 저장/`validated`는 자동 파싱 완성이나 의미 정확도가 아니다. 사용자의 검토·승인을 유지한다. 전체 실패·수치는 [실험 결과](PROFILE_PROPOSAL_RESULTS.md#검증-피드백-수정-추가-2026-11-04)를 따른다.
+**생성 품질의 현재 한계:** v2는 복합219행 중107행만 검증 통과한 부분 초안을 저장했다. v3 수정 단계에서도 필수 값 검사를 통과한 소속·단위 오류가 남았다. 현재 provider는 확인 가능한 필드 역할·단위와 식별자 변형까지 검사하고 실패가 남으면 최대2회 수정 후422로 종료한다. 최종 단순30행과 별도 두 파일(각24행)은 지정한 의미 필드까지 통과했지만 복합 더미는 여전히 첫 종류에서 실패했다. 별도 원본 파일200행 검사와 수동 프로파일 경로의 `partial` 정책은 유지한다. `draft`/`validated`는 자동 파싱 완성이나 모든 의미의 정확도를 보장하지 않는다. [최신 평가](PROFILE_PROPOSAL_RESULTS.md#필드-역할단위일반화-검증-추가-2026-11-04)를 따른다.
 
 ### 제한된 자동 수정
 
@@ -34,10 +34,20 @@ POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링�
 - 스키마 오류에는 필드 경로·검사 유형을 전달한다. 리터럴 매칭은 필드를 채우지 않으며, `process_type_map`만 넣어도 `submodule`이 없으면 실패한다는 실행 의미를 명시한다.
 - 수정을 위해 별도 정답 규칙/장비 이름/수치 기준을 주입하지 않는다. 앞선 assistant 후보와 최신 피드백만 유지하며 실패 이력 전체를 누적하지 않는다.
 - 선택된 표본의 모든 줄을 DATA `parse_sample_lines`/행·템플릿 검사로 다시 확인한다. 연속되지 않은 표본을 continuation으로 합치지 않는다. 종류 파일 패턴·공정 파일 표기, 식별자의 숫자 접미사만 추출하는 경우도 검사한다.
-- 앞서 검증을 통과한 이벤트의 타입·시각·소속·값을 없애거나 바꾸면 `regression:*`으로 재검토한다. `info`를 구체 이벤트로 세분화하거나 새 필드를 추가하는 것은 허용한다. 이것은 기존에 잘못 분류된 값의 의미를 자동 판별하는 기능은 아니다.
+- 이전 후보의 전체 추출값을 정답으로 고정하지 않는다. 원문·PM 메타데이터로 확인된 `verified_anchors`만 보호한다. 새 원문 검사가 뒷받침하는 소속·함수·단위 교정은 허용하며, 확인된 ERROR/함수 경계/수치 근거가 사라지면 `regression:*`으로 재검토한다. 임의 `attrs`와 확인하지 못한 레시피 의미를 정답으로 동결하지 않는다.
 - 검증은 원문을 임시 파일에 쓰지 않고 별도 `proposal_check_worker.py`에서 수행한다. 생성된 정규식의 조회·매칭은 작업자에서만 실행하며10초 초과/취소 시 자식을 정리한다. 전체 요청120초 제한은 그대로다.
 - 입력+예약출력8,000≤30,000을 **수정 호출마다** 다시 계산한다. 넘으면 표본/실패 원문을 몰래 잘라 계속하지 않고422 TOKEN_BUDGET_EXCEEDED로 종료한다. 수정 한도 후 검사 실패가 남으면422이며 DB에 초안을 저장하지 않는다.
 - 필수 값/형식 검사는 의미 정답 검사가 아니다. PM과 Submodule 구분, 레시피 의미, 선택 사항인 단위, 아직 관측하지 못한 이름·형식은 별도 검토/파일 평가가 필요하다.
+
+### 원문으로 확인 가능한 필드와 일반화 검사
+
+- `ProposalInput.selected_pm`, `pm_aliases`, `target_date`는 BE의 기존 선택·등록 정보다. 상대 파일 정보와 함께 전달하며 절대 루트/자격증명은 넣지 않는다. Alarm은 다른 PM이 섞일 수 있어 선택 PM으로 덮지 않는다.
+- `source_observations`는 등록 PM 태그 바로 뒤 식별자, 명시적 Run/End mode 경계, 독립적인 이름=숫자 기록에서 확인한 원문 값/문자 범위다. 최대12개 대표 모양을 제공한다. **정답 프로파일/정규식이 아니며** 정적 코드로 찾은 관측값이다. Python 문자 오프셋이며 byte_offset이 아니다.
+- `proposal_fields.py`는 실제 named group의 원문 범위와 비교해 PM을 하위 모듈로 잡은 경우, 소속/전체 함수/상태 누락, 숫자 일부 캡처, 원문 단위·파라미터 이름 누락을 검사한다. 단위는 인접한 원문 토큰을 보존하며 물리적 의미·설정/측정 구분이나 단위 환산을 추정하지 않는다.
+- 등록 PM을 확인할 수 있는 `[PM] [식별자]` 구조 및 명시적 경계에 한해 역할을 검사한다. 설명문 속 인용된 Run 문자열을 실행 경계로 확정하지 않는다. 다른 문법의 역할을 임의로 채우지 않으며 확인할 수 없는 소속/함수/파라미터 및 레시피는 `review_required`로 남긴다.
+- 원문 식별자의 길이·대소문자·숫자 형태를 유지해 글자만 바꾼 `identifier_probe`를 실행한다. 종류별 최대24개, 규칙/필드 조합당1개다. 실제 장애 로그가 아닌 **합성 검사 반례**이며 PM·소속·함수가 리터럴로 고정된 경우를 검출한다. PROC/POST 매핑 키인 Process 소속은 임의로 바꾸지 않는다. 유한한 반례 통과가 모든 새 형식 지원을 증명하지 않는다.
+- `generation.field_validation`은 모델 판단이 아닌 코드 검사 메타데이터다. 종류별 `sample_rows`, `identifier_probes`, `passed_identifier_probes`, `review_required`(사유별 행 수)를 제공한다. 현재 검토 사유는 `unverified_submodule_role`, `unverified_function_role`, `unverified_parameter_binding`, `unverified_recipe_semantics`다. 빈 사유는 이 검사가 아는 실패/검토 사항이 없다는 뜻이며 의미 정확도100%가 아니다.
+- 프론트 요청 DTO는 유지하며 검토 화면이 새 메타데이터를 표시하는 UI는 이번 작업에 포함하지 않았다. 기존 승인 프로파일을 실행하는 파서와 Toby 원인 분석은 그대로 사용한다.
 
 ## HTTP 요청과 응답
 
@@ -80,10 +90,10 @@ DATA는 알려진 SEMES LOT/wafer 자리에서 발견한 값을 같은 모양의
 
 | 호출/타입 | BE가 요구하는 계약 |
 | --- | --- |
-| ProposalInput | name, version, DATA LogSample 하나, instructions. 파일 경로는 상대 source_file이며 LogSample text는 DATA 가명 처리 결과 |
+| ProposalInput | name, version, DATA LogSample 하나, instructions, selected_pm/pm_aliases/target_date(선택). 파일 경로는 상대 source_file이며 LogSample text는 DATA 가명 처리 결과 |
 | count_input_tokens(request) → int | **실제 사용할 모델의 토크나이저**로 전체 지시문·스키마·입력 직렬화까지 센 정확한 입력 토큰 수. bool/음수/None/추정치 불가 |
 | generate(request, max_output_tokens=8000) | 동일 입력으로 한 종류의 ParsingProfile JSON을 생성. 취소를 준수하고 모델·프롬프트 선택/보완은 AI가 담당 |
-| ProposalOutput | profile_json(최대 1MiB), model, prompt_version, reasons, usage, attempts(선택) |
+| ProposalOutput | profile_json(최대 1MiB), model, prompt_version, reasons, usage, attempts/field_validation(선택) |
 | ProviderUsage 또는 null | 실제 제공된 input_tokens/output_tokens만 기록. 일부/전체 미제공은 null. 추정 샘플 토큰으로 채우지 않음 |
 | ProposalAttempt | attempt(1~3), counted_input_tokens, usage, outcome(schema_invalid/sample_invalid/valid), sample_total/sample_passed. 원문 없음 |
 

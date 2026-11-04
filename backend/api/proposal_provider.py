@@ -28,6 +28,9 @@ class ProposalInput(ApiModel):
     version: int
     sample: LogSample = Field(repr=False)
     instructions: str = Field(repr=False)
+    selected_pm: str | None = None
+    pm_aliases: dict[str, str] = Field(default_factory=dict)
+    target_date: str | None = Field(default=None, pattern=r'^\d{8}$')
 
 
 class ProviderUsage(ApiModel):
@@ -42,6 +45,13 @@ class ProposalAttempt(ApiModel):
     outcome: Literal['schema_invalid', 'sample_invalid', 'valid']
     sample_total: int | None = Field(default=None, ge=0)
     sample_passed: int | None = Field(default=None, ge=0)
+
+
+class FieldValidation(ApiModel):
+    sample_rows: int = Field(ge=0)
+    identifier_probes: int = Field(ge=0)
+    passed_identifier_probes: int = Field(ge=0)
+    review_required: dict[str, int] = Field(default_factory=dict)
 
 
 def aggregate_usage(attempts):
@@ -60,6 +70,7 @@ class ProposalOutput(ApiModel):
     reasons: list[str] = Field(max_length=20)
     usage: ProviderUsage | None = None
     attempts: list[ProposalAttempt] = Field(default_factory=list, max_length=MAX_REPAIRS + 1)
+    field_validation: FieldValidation | None = None
 
 
 class ProposalProvider(Protocol):
