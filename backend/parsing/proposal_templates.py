@@ -27,23 +27,29 @@ def compile_templates(profile, sample):
     frames = {rule.id:{} for rule in kind.rules}
     compiled = [(rule,re.compile(rule.regex)) for rule in kind.rules]
     effective=set()
+    locations=defaultdict(list)
+    blockers=defaultdict(set)
     partial={}
     for _,row in sorted(rows.items()):
         head = header.match(row.text)
         if not head:
             continue
         message = row.text[head.end():]
-        first=True
+        first_rule=None
         for rule,rx in compiled:
             found = rx.match(message)
             if not found:
                 continue
+            locations[rule.id].append(dict(source_file=row.source_file,line_no=row.line_no))
+            if first_rule is None:
+                effective.add(rule.id)
+                first_rule=rule.id
+            else:
+                blockers[rule.id].add(first_rule)
+                continue  # DATA parses only the first match; don't mix losing rows into its template.
             if found.end()!=len(message):
                 partial.setdefault(rule.id,dict(source_file=row.source_file,line_no=row.line_no,
                     raw=row.text,message=message))
-            if first:
-                effective.add(rule.id)
-                first=False
             chunks, position = [], 0
             for start,end in named_spans(found):
                 chunks.extend((message[position:start], '<*>'))
@@ -77,9 +83,11 @@ def compile_templates(profile, sample):
                         variation=dict(first=template[left:right][:200],other=other[other_left:other_right][:200])
                         if variation not in variations: variations.append(variation)
             issues.append(dict(**example,rule_id=rule.id,
-                problems=['template_unobserved' if not choices else
+                problems=['template_shadowed' if rule.id not in effective and locations[rule.id] else
+                          'template_unobserved' if not choices else
                           'template_ambiguous' if len(choices)>1 else 'template_shadowed'], captured={},
                 template_variants=list(choices.values())[:4],uncaptured_variations=variations[:16],
+                matched_locations=locations[rule.id],blocking_rule_ids=sorted(blockers[rule.id]),
                 required_fixes=['원문 매칭만으로는 충분하지 않다. 캡처 밖에 남은 가변 구간을 named group으로 보존한다. '
                                 '같은 regex를 복제해도 해결되지 않는다.'] if variations else []))
     updated = kind.model_copy(update={'rules':output})

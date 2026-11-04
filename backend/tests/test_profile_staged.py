@@ -81,8 +81,8 @@ def test_one_invalid_rule_preserves_valid_peer_and_repairs_only_failed_group():
     assert [a.outcome for a in output.attempts]==['valid','schema_invalid','valid']
     assert output.attempts[1].sample_passed==1
     rules=json.loads(output.profile_json)['log_types'][0]['rules']
-    assert [rule['id'] for rule in rules]==['G001:err','G002:value']
-    assert rules[0]['event_type']=='error'
+    assert {rule['id'] for rule in rules}=={'G001:err','G002:value'}
+    assert next(rule for rule in rules if rule['id']=='G001:err')['event_type']=='error'
 
 
 def test_bad_header_is_repaired_before_any_message_rule_generation():
@@ -222,9 +222,83 @@ def test_locked_rule_in_same_group_survives_a_peer_schema_error_and_mutation():
         return response(dict(groups=[dict(group_id='G001',rules=rules)],reasons=['repair']))
     output=asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
     result=ParsingProfile.model_validate_json(output.profile_json)
-    assert result.log_types[0].rules[0].event_type.value=='error'
+    assert next(rule for rule in result.log_types[0].rules if rule.id=='G001:err').event_type.value=='error'
     assert len(result.log_types[0].rules)==2
     assert len(calls)==4
+
+
+@pytest.mark.parametrize('omit_repair_once',[False,True])
+def test_specific_process_repair_can_precede_a_previously_verified_general_function(omit_repair_once):
+    rows=sample(['[PROC_A] ===> Run PROCESS recipe_A.rcp 15 mode.',
+                 '[PROC_A] ===> Run PROCESS recipe_A.rcp 24 mode.',
+                 '[UNIT_A] ===> Run TASK arg mode.'])
+    for row in rows.block:
+        row.shape='process' if 'PROCESS ' in row.text else 'task'
+    value=request().model_copy(update={'sample':rows})
+    process=dict(id='proc',regex=r'^\[(?P<submodule>\w+)\] ===> Run PROCESS (?P<recipe>\S+) \d+ mode\.$',
+                 event_type='process_run')
+    general=dict(id='task',regex=r'^\[(?P<submodule>\w+)\] ===> Run (?P<function>\w+) (?P<args>.+) mode\.$',
+                 event_type='function_run')
+    calls=[]
+    def handler(req):
+        data=json.loads(json.loads(req.content)['messages'][1]['content'])
+        calls.append(data)
+        if len(calls)==1:
+            config=settings()
+            config.update(process_file_patterns=[r'^sequence\.log$'],process_type_map={'PROC_A':'PROC'})
+            return response(dict(settings=config,reasons=['settings']))
+        if len(calls)==2:
+            return response(dict(groups=[dict(group_id='G001',rules=[process]),
+                                         dict(group_id='G002',rules=[general])],reasons=['initial']))
+        if len(calls)==3:
+            assert data['locked_rule_ids']==['G002:task']
+            assert [g['group_id'] for g in data['message_groups']]==['G001']
+            if omit_repair_once:
+                return response(dict(groups=[dict(group_id='G001',rules=[])],reasons=['omit']))
+        else:
+            assert omit_repair_once and len(calls)==4
+            assert 'G002:task' not in data['locked_rule_ids']
+            assert {g['group_id'] for g in data['message_groups']}=={'G001','G002'}
+        fixed={**process,'regex':process['regex'].replace(r'\d+',r'(?P<mode>\d+)')}
+        groups=[dict(group_id=g['group_id'],rules=[fixed if g['group_id']=='G001' else general])
+                for g in data['message_groups']]
+        return response(dict(groups=groups,reasons=['repair']))
+    output=asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
+    result=ParsingProfile.model_validate_json(output.profile_json)
+    from parsing.engine import parse_sample_lines
+    events=parse_sample_lines([(row.line_no,row.text) for row in rows.block],source_file=rows.block[0].source_file,
+                              log_profile=result.log_types[0],profile_version=result.version_id)
+    assert [event.event_type.value for event in events]==['process_run','process_run','function_run']
+    assert [event.attrs.get('mode') for event in events[:2]]==['15','24']
+    assert events[-1].function=='TASK'
+    assert output.attempts[-1].sample_passed==3
+
+
+def test_new_broad_rule_cannot_hide_previously_verified_error_evidence():
+    value=request().model_copy(update={'sample':sample(['ERROR : Jam detected','Latency = 80 ms'])})
+    calls=[]
+    def handler(req):
+        data=json.loads(json.loads(req.content)['messages'][1]['content'])
+        calls.append(data)
+        if len(calls)==1: return response(dict(settings=settings(),reasons=['header']))
+        if len(calls)==2:
+            rules=[dict(group_id='G001',rules=[ERROR_RULE]),
+                   dict(group_id='G002',rules=[{**PARAM_RULE,'regex':'('}])]
+        elif len(calls)==3:
+            rules=[dict(group_id='G002',rules=[dict(id='bad',regex=r'^(?P<text>.+)$',event_type='info')])]
+        else:
+            assert len(calls)==4
+            feedback=data['validation_feedback']
+            # The worker restored ERROR priority before producing feedback;
+            # the broad INFO rule still cannot hide the numeric observation.
+            assert any('missing_capture:param_value' in issue['problems'] for issue in feedback['failures'])
+            assert any(example['captured']['event_type']=='error' for example in feedback['validated_examples'])
+            rules=[dict(group_id=g['group_id'],rules=[ERROR_RULE if g['group_id']=='G001' else PARAM_RULE])
+                   for g in data['message_groups']]
+        return response(dict(groups=rules,reasons=['rules']))
+    output=asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
+    assert output.attempts[-1].sample_passed==2
+    assert any(rule['event_type']=='error' for rule in json.loads(output.profile_json)['log_types'][0]['rules'])
 
 
 def test_total_call_cap_stops_before_another_network_request(monkeypatch):

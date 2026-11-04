@@ -11,7 +11,7 @@ from parsing.proposal_stages import ProfileSettings
 from parsing.validator import REQUIRED
 from parsing.proposal_fields import NUMBER
 
-PROMPT_VERSION='profile-proposal-v6-header-rule-batches'
+PROMPT_VERSION='profile-proposal-v7-rule-conflict-repair'
 BATCH_GROUPS=3
 
 
@@ -98,12 +98,16 @@ def rules_messages(request, settings, groups, rules, locked, feedback=None):
     system=COMMON+'''두 번째 단계: 제공된 소량의 message_groups에 대한 rules만 작성한다. settings를 바꾸지 않는다.
 반드시 각 행의 message 문자열에 적용할 regex를 작성한다. text는 전체 원문 참조이며 header_captures는 이미 추출된 값이다.
 regex에 이미 제거된 header를 다시 넣지 않는다. 화살표/태그/단어의 순서를 message와 그대로 맞춘다.
+토큰 사이 공백 수가 달라질 수 있으면 공백/탭 반복을 허용한다. 공백을 임의로 줄인 리터럴을 작성하지 않는다.
 field_pattern_guidance는 식별자/숫자의 일반 문자 범위다. 함수/소속의 실제 이름이나 그 접두사를 regex에 고정하지 말고
 해당 일반 범위를 named group 안에 사용한다. 숫자 접미사만 캡처하면 전체 식별자가 추출되지 않는다.
 groups의 group_id는 요청에 있는 값만 사용하고, 그룹별 rules에 rule_schema에 맞는 객체를 넣는다.
 규칙 id는 그룹 안에서 유일하게 둔다. 전체 소속/함수/인자/상태/단위는 이름 있는 그룹으로 캡처한다.
 template은 서버 계산이므로 생성하지 않는다. 서로 다른 상수 문장을 하나의 만능 규칙으로 덮지 않는다.
 검증 실패 수정 시 실패 규칙만 교정한다. locked_rule_ids의 규칙은 서버가 보존하므로 생략할 수 있고 변경하면 거부된다.
+잠금은 내용 보호이며 적용 순서 고정이 아니다. 새 규칙을 먼저 적용한 뒤 전체 원문과 기존 근거를 재검사한다.
+기존 규칙이 다른 문장을 잘못 읽으면 잠금을 해제하고 해당 규칙의 그룹도 수정 범위에 포함할 수 있다.
+넓은 규칙과 구체 규칙이 충돌하면 가려진 규칙을 단순 복제하지 말고 원문에 맞는 역할과 매칭 범위를 구분한다.
 규칙 하나의 문법 오류가 있어도 다른 유효 규칙은 보존된다. 미매칭 원문을 빠짐없이 읽고 실패 규칙을 누락한 채 완료하지 않는다.
 identifier_probe는 식별자만 바꾼 반례다. 원래 값과 바뀐 값 모두를 같은 역할로 읽도록 일반화한다.
 수치/오류/공정 경계를 info로 낮춰 검사를 회피하지 않는다. 실제 레시피 시작은 process_run, 준비 안내는 process_note다.
@@ -115,6 +119,8 @@ missing 필드가 원문에 없으면 event_roles와 대조해 event_type이 잘
 경로는 실제 경계까지 하나로 캡처하며 디렉터리를 반복 열거하지 않는다.
 named group의 ts/module/submodule/function/args/status/level은 같은 이름의 이벤트 필드로 간다.
 그 외 named group은 attrs에 보존된다. 원문에 있는 LOT/웨이퍼/인자/가변 숫자를 이름 없는 와일드카드로 버리지 않는다.
+코드 위치의 행 번호·소스 파일·기록 레벨은 실행 함수가 아니다. 헤더에서 제거되지 않았다면 별도 메타데이터 그룹으로 보존한다.
+원문의 가변 메타데이터도 캡처해야 템플릿이 여러 행에서 일치한다. 문자열 식별자를 수치나 단위로 임의 분류하지 않는다.
 param은 param_name/param_value/param_unit named group으로 만든다. 규칙 속성 param_name은 고정 항목 이름일 때만 쓴다.
 param_unit은 규칙 객체의 속성이 아니다. 원문에 단위가 없으면 만들지 않는다. 한 규칙에서 대표 파라미터 하나를 만든다.
 규칙의 키는 id/regex/event_type/level/param_name뿐이다. level이 없으면 공통 설정의 기본 레벨을 쓴다.

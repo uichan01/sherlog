@@ -9,6 +9,7 @@ from parsing.proposal_validation import check_sample
 from parsing.sampling import LogSample
 from parsing.proposal_templates import compile_templates
 from parsing.proposal_stages import ProfileSettings, inspect_settings
+from parsing.proposal_order import resolve_order
 
 
 def main():
@@ -27,9 +28,14 @@ def main():
             sys.stdout.buffer.write(wire)
             return
         profile = ParsingProfile.model_validate(data['profile'])
-        profile, template_issues = compile_templates(profile, sample)
-        result = check_sample(sample, profile, data.get('protected'),
-                              context=data.get('context'))
+        if data.get('resolve_order'):
+            profile,result,template_issues,order=resolve_order(profile,sample,data.get('protected') or {},
+                                                            data.get('context') or {})
+            result['rule_order_validation']=order
+        else:
+            profile, template_issues = compile_templates(profile, sample)
+            result = check_sample(sample, profile, data.get('protected'),
+                                  context=data.get('context'))
         result['compiled_profile'] = profile.model_dump(mode='json')
         result['templates_from_source'] = len(profile.log_types[0].rules)-len({issue['rule_id'] for issue in template_issues})
         for issue in template_issues:

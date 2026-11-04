@@ -140,6 +140,15 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                     continue
                 feedback=None
                 for retry in range(MAX_REPAIRS+1):
+                    # A formerly valid broad rule may fail on a later group.
+                    # Include its owner in the bounded repair scope, rather than
+                    # repeatedly editing only the rule it masks.
+                    if checked is not None:
+                        targets={group['group_id'] for group in batch}
+                        conflicts={owners.get(issue.get('rule_id')) for issue in checked['issues']
+                                   if row_owner.get((issue['source_file'],issue['line_no'])) in targets}
+                        batch += [group for group in all_groups if group['group_id'] in conflicts-targets][
+                            :BATCH_GROUPS-len(batch)]
                     expected={group['group_id'] for group in batch}
                     current=[dict(group_id=owners[key],rule=rule.model_dump(mode='json'))
                              for key,rule in rules.items() if owners[key] in expected]
@@ -181,7 +190,10 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                             rules[key]=rule
                             owners[key]=item.group_id
                             incoming.append(key)
-                    order=list(dict.fromkeys([key for key in rules if key in locked]+incoming+list(rules)))
+                    # Locking protects a rule's content, not its priority. A new
+                    # specific repair must be evaluated before old broad rules.
+                    # Source-backed anchors and the full sample guard regressions.
+                    order=list(dict.fromkeys(incoming+list(rules)))
                     rules={key:rules[key] for key in order}
                     # Identical rules requested by different groups share one
                     # implementation; do not retain untested shadow copies.
@@ -200,23 +212,32 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                         continue
                     candidate=profile_for(settings,rules)
                     checked=await runner.run(dict(profile=candidate.model_dump(mode='json'),sample=sample,
-                                                  protected=protected,context=context),worker=CHECK_WORKER)
+                                                  protected=protected,context=context,resolve_order=True),worker=CHECK_WORKER)
                     if 'error' in checked:
                         raise InvalidProposalResponse('Generated rules could not be validated')
+                    rules={item['id']:rules[item['id']] for item in checked['compiled_profile']['log_types'][0]['rules']}
                     shadowed={issue['rule_id'] for issue in checked['issues']
-                              if 'template_shadowed' in issue['problems'] and issue['rule_id'] not in locked}
+                              if 'template_shadowed' in issue['problems'] and
+                              all(f"{item['source_file']}:{item['line_no']}" in checked['protected']
+                                  for item in issue.get('matched_locations',[])) and
+                              bool(issue.get('matched_locations'))}
                     if shadowed:
                         for key in shadowed:
                             del rules[key]
                             del owners[key]
+                            locked.discard(key)
                         candidate=profile_for(settings,rules)
                         checked=await runner.run(dict(profile=candidate.model_dump(mode='json'),sample=sample,
-                            protected=protected,context=context),worker=CHECK_WORKER)
+                            protected=protected,context=context,resolve_order=True),worker=CHECK_WORKER)
                         if 'error' in checked:
                             raise InvalidProposalResponse('Remaining rules could not be validated')
+                        rules={item['id']:rules[item['id']] for item in checked['compiled_profile']['log_types'][0]['rules']}
                     protected.update(checked['protected'])
                     bad_ids={issue.get('rule_id') for issue in checked['issues']}
                     exercised={item['rule_id'] for item in checked['examples']}
+                    # Passing on an earlier subset must not lock an invalid
+                    # rule forever once more forms become available.
+                    locked.difference_update(bad_ids)
                     locked.update(key for key in rules if key in exercised and key not in bad_ids)
                     record(phase,usage,counted,'schema_invalid' if schema_errors else
                            'valid' if checked['complete'] else 'sample_invalid',sorted(expected),checked)
@@ -235,6 +256,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                         'problem_counts':dict(Counter(problem for issue in selected for problem in issue['problems']))}
                     feedback=self._sample_feedback(feedback_checked)
                     feedback['rule_errors']=schema_errors
+                    feedback['rule_order_validation']=checked.get('rule_order_validation',{})
                 else:
                     # A failed batch must not stop later forms. Unverified rules
                     # stay editable behind verified/new rules; final full-sample
