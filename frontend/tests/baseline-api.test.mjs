@@ -20,3 +20,36 @@ test('frozen preload API methods can be called through the lifecycle guard',asyn
 test('draft baseline references are re-read and checked before restoring selection',async()=>{const f=fixture(),m=new BackendBaselineModel(f.api,'m','v',[{recipe:'R',process_type:'PROC',baseline_id:'b'}]);await m.initialize();assert.equal(m.choices()[0].baseline_id,'b');m.dispose();const wrong=new BackendBaselineModel(f.api,'m','v',[{recipe:'other',process_type:'PROC',baseline_id:'b'}]);await wrong.initialize();assert.equal(wrong.choices().length,0);assert.match(wrong.snapshot().error,/임시 보관/);wrong.dispose()})
 
 test('refreshing the source job page clears old scope, samples and preview',async()=>{const f=fixture();await ready(f);await f.model.preview();await f.model.jobs('next');assert.deepEqual(f.model.snapshot().samples,{});assert.equal(f.model.snapshot().preview,null);assert.equal(f.model.snapshot().scope,null);assert.equal(f.model.snapshot().jobId,'')})
+
+
+test('parameter keys, unit defaults, duplicates and per-item ranges stay separate from durations',async()=>{
+ const f=fixture();await ready(f)
+ assert.equal(f.model.parameter('submodule2','temp','C'),true)
+ assert.deepEqual(f.model.body().items[1],{key:'param:submodule2:temp',kind:'parameter',unit:'C',occurrence:1,range:{mode:'min_max'}})
+ assert.equal(f.model.parameter('submodule2','temp','V'),false);assert.match(f.model.snapshot().parameterError,/이미 추가/);assert.equal(f.model.snapshot().error,'')
+ assert.equal(f.model.parameter('','', ''),false);assert.equal(f.model.parameter('sub:2','temp','C'),false)
+ assert.equal(f.model.parameter('','voltage',''),true);assert.equal(f.model.body().items[2].unit,'unknown')
+ f.model.parameterPolicy('param:submodule2:temp',{mode:'manual',lower:-20,upper:5})
+ f.model.policy({mode:'manual',lower:100,upper:200})
+ assert.deepEqual(f.model.body().items[1].range,{mode:'manual',lower:-20,upper:5})
+ await f.model.stepItems('p');assert.equal(f.model.body().items.filter(x=>x.kind==='parameter').length,2)
+ assert.deepEqual(f.model.body().items.find(x=>x.key==='param:submodule2:temp').range,{mode:'manual',lower:-20,upper:5})
+ await f.model.preview();f.model.accept(true);f.model.parameterPolicy('param:voltage',{mode:'mean_3sigma'})
+ assert.equal(f.model.snapshot().preview,null);assert.equal(f.model.snapshot().warningsAccepted,false)
+ f.model.item('param:voltage',1,false);assert.equal(f.model.body().items.some(x=>x.key==='param:voltage'),false)
+ f.model.scope(JSON.stringify(['R','PROC']));assert.equal(f.model.snapshot().items.some(x=>x.kind==='parameter'),false)
+})
+test('parameter range validation blocks empty, equal, reversed and infinite bounds before transport',async()=>{
+ const f=fixture();await ready(f);f.model.parameter('submodule2','temp','C')
+ for(const range of [{mode:'manual',lower:NaN,upper:5},{mode:'manual',lower:5,upper:5},{mode:'manual',lower:6,upper:5},{mode:'manual',lower:-Infinity,upper:5},{mode:'percent',percent:0},{mode:'percent',percent:51}]){
+ f.model.parameterPolicy('param:submodule2:temp',range);await f.model.preview();assert.equal(f.calls.filter(x=>x[0]==='preview').length,0);assert.match(f.model.snapshot().error,/숫자/)
+ }
+ f.model.parameterPolicy('param:submodule2:temp',{mode:'manual',lower:-10,upper:0});await f.model.preview();assert.equal(f.calls.filter(x=>x[0]==='preview').length,1)
+ f.model.policy({mode:'manual',lower:-1,upper:0});assert.throws(()=>f.model.body(),/수행 시간/)
+})
+
+test('server missing or mismatched sensor samples preserve input and never enable save',async()=>{
+ const f=fixture();await ready(f);f.model.parameter('submodule1','temp','wrong-unit');f.api.previewBaseline=async()=>fail('BASELINE_ITEMS_INVALID',422)
+ await f.model.preview();assert.match(f.model.snapshot().error,/센서 이름/);assert.equal(f.model.snapshot().items[1].unit,'wrong-unit');assert.equal(f.model.snapshot().preview,null)
+ await f.model.save();assert.equal(f.calls.some(x=>x[0]==='save'),false)
+})
