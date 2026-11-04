@@ -5,8 +5,10 @@ import type { BackendResult, ConnectionStatus } from '../shared/backend.ts'
 import { prepareOperation, validResponse } from './backend-protocol.ts'
 import { saveTimelineCsv } from './timeline-export.ts'
 import type { TimelineExportResult } from '../shared/timeline-export.ts'
+import type { AiConnection } from './ai-connection.ts'
 
-type Options = { command: string; args: string[]; cwd: string; resultDirectory: string; startupMs?: number; shutdownMs?: number }
+type Options = { command: string; args: string[]; cwd: string; resultDirectory: string; startupMs?: number; shutdownMs?: number
+  aiConnection?: () => AiConnection | null }
 type Run = { child: ChildProcessWithoutNullStreams; token: string; port: number | null; stopping: boolean;
   closed: boolean; exit: Promise<void>; requests: Set<ClientRequest>; abortStartup: () => void }
 
@@ -97,7 +99,8 @@ export class BackendController {
           })
         } catch { finish('BACKEND_PROTOCOL_ERROR'); this.force(run) }
       })
-      const bootstrap = JSON.stringify({ session: token, result_directory: this.options.resultDirectory }) + '\n'
+      const ai = this.options.aiConnection?.() ?? null // Read per start so a restart picks up a new value.
+      const bootstrap = JSON.stringify({ session: token, result_directory: this.options.resultDirectory, ...(ai ? { ai } : {}) }) + '\n'
       if (Buffer.byteLength(bootstrap) > 4096) finish('BACKEND_START_FAILED')
       else child.stdin.write(bootstrap)
     })

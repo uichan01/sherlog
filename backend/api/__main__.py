@@ -10,8 +10,9 @@ import time
 
 import uvicorn
 
+from api.ai_providers import create_providers
 from api.app import create_app
-from api.config import LocalConfig
+from api.config import AiConnection, LocalConfig
 from api.job_executor import run_job
 from api.process_ownership import own_worker_tree
 
@@ -83,11 +84,23 @@ async def serve(config: LocalConfig):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.bind(('127.0.0.1', 0))
         listener.listen(128)
-        server = LocalServer(uvicorn.Config(create_app(config, job_executor=run_job), host='127.0.0.1', port=0,
+        app = create_app(config, job_executor=run_job, **create_providers(config.ai))
+        server = LocalServer(uvicorn.Config(app, host='127.0.0.1', port=0,
                                            access_log=False, proxy_headers=False, log_level='warning',
                                            timeout_graceful_shutdown=8))
         threading.Thread(target=watch_parent, args=(server, asyncio.get_running_loop()), daemon=True).start()
         await server.serve(sockets=[listener])
+
+
+def connection(ai):
+    """A bad AI value disables AI only; non-AI analysis must still start (-193)."""
+    if ai is None:
+        return None
+    try:
+        return AiConnection(**ai)
+    except (ValueError, TypeError):
+        logging.getLogger('sherlog.api').warning('AI connection rejected; AI requests stay unavailable.')
+        return None
 
 
 def main(*, worker_job_name=None):
@@ -102,12 +115,15 @@ def main(*, worker_job_name=None):
         if len(bootstrap) > 4096 or not bootstrap.endswith(b'\n'):
             raise ValueError('Invalid bootstrap frame.')
         data = json.loads(bootstrap)
-        if not isinstance(data, dict) or not {'session', 'result_directory'} <= data.keys() or set(data) - {'session', 'result_directory', 'sqlite_synchronous'}:
+        if not isinstance(data, dict) or not {'session', 'result_directory'} <= data.keys() or set(data) - {'session', 'result_directory', 'sqlite_synchronous', 'ai'}:
             raise ValueError('Invalid bootstrap fields.')
         if not isinstance(data['result_directory'], str) or not data['result_directory']:
             raise ValueError('Invalid result directory.')
+        ai = data.get('ai')
+        if ai is not None and (not isinstance(ai, dict) or not {'base_url', 'model'} <= ai.keys() or set(ai) - {'base_url', 'model', 'api_key'}):
+            raise ValueError('Invalid AI connection fields.')
         config = LocalConfig(session_token=data['session'], result_directory=data['result_directory'],
-                             sqlite_synchronous=data.get('sqlite_synchronous', 'FULL'))
+                             sqlite_synchronous=data.get('sqlite_synchronous', 'FULL'), ai=connection(ai))
     except (ValueError, KeyError, TypeError):
         print('SHERLOG bootstrap rejected.', file=sys.stderr)
         return 2

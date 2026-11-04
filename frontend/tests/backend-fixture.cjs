@@ -12,7 +12,7 @@ input.on('line', line => {
     const bootstrap = JSON.parse(line); token = bootstrap.session
     if (mode === 'exit') return process.exit(1)
     server = createServer((request, response) => {
-      if (capture) writeFileSync(capture, JSON.stringify({ sessionHash: hash(token), headerHash: hash(request.headers['x-sherlog-session'] || ''), argv: process.argv, pid: process.pid, url: request.url }))
+      if (capture) writeFileSync(capture, JSON.stringify({ sessionHash: hash(token), headerHash: hash(request.headers['x-sherlog-session'] || ''), argv: process.argv, pid: process.pid, url: request.url, ai: bootstrap.ai ?? null }))
       response.setHeader('Content-Type', 'application/json')
       if (mode === 'health-failed') { response.statusCode = 503; return response.end('{}') }
       if (request.url === '/api/health') return response.end(JSON.stringify({ status: 'ok' }))
