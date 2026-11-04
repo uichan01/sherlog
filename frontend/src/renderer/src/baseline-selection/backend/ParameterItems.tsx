@@ -5,12 +5,14 @@ import { Button } from '../../components/ui/button'
 import { SherlogSelect } from '../../components/ui/select'
 import { validRange } from './parameter.ts'
 
+const displayNumber = (value: number | null | undefined, fallback = '') => value == null ? fallback : Number.isFinite(value) ? String(value) : ''
+
 function ParameterRange({ item, disabled, onChange }: { item: ApiBaselineItemRequest; disabled: boolean; onChange: (range: ApiRangePolicy) => void }) {
   const range = item.range
   // Keep intermediate '-' / decimal input while the model rejects incomplete ranges.
-  const [lower, setLower] = useState(String(range.lower ?? ''))
-  const [upper, setUpper] = useState(String(range.upper ?? ''))
-  const [percent, setPercent] = useState(String(range.percent ?? 5))
+  const [lower, setLower] = useState(displayNumber(range.lower))
+  const [upper, setUpper] = useState(displayNumber(range.upper))
+  const [percent, setPercent] = useState(displayNumber(range.percent, '5'))
   const number = (value: string) => value.trim() ? Number(value) : NaN
   return <div className="baseline-api-actions">
     <label>센서 정상 범위<SherlogSelect aria-label={`${item.key} 범위 계산`} disabled={disabled} value={range.mode} onChange={e => {
