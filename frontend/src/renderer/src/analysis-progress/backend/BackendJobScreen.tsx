@@ -1,6 +1,7 @@
 import { LiveProgress } from './LiveProgress'
 import { ANALYSIS_START_CONSENT, BackendConfirmationSummary } from '../../analysis-confirmation/backend/BackendConfirmationSummary'
 import { AnalysisFooter } from '../../components/AnalysisWizard'
+import { AnalysisSteps } from '../../components/AnalysisSteps'
 import type { ApiJobProgress } from '../../../../shared/api-types.ts'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { HouseIcon } from 'lucide-react'
@@ -9,19 +10,25 @@ import { Card } from '../../components/ui/card'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
 import { isActive, jobStatus, type BackendJobModel } from './model.ts'
+import '../../analysis-confirmation/style.css'
+import '../style.css'
 import './style.css'
 export function BackendJobScreen({model,onHome,onBack,onResults,preparation=false,onEdit}:{onEdit?:(step:1|2|3)=>void;preparation?:boolean;model:BackendJobModel;onResults?:(job:ApiJobProgress)=>void;onHome:()=>void;onBack:()=>void}) {
   const state=useSyncExternalStore(model.subscribe,model.snapshot),[accepted,setAccepted]=useState(false),[cancelOpen,setCancelOpen]=useState(false),[id,setId]=useState('')
   const cancelButton=useRef<HTMLButtonElement>(null),heading=useRef<HTMLHeadingElement>(null),busy=state.submitting||state.cancelling,job=state.job,choice=model.choice
   const baselineCount=choice?.baselines?.filter(item=>item.baseline_id).length??0
-  return <main className="selection-main backend-job-main"><h1 ref={heading} className="title-1" tabIndex={-1}>{preparation?'확인 · 분석 시작':'분석 진행'}</h1>
+  const logLabel=choice?`${choice.logs.date} · ${choice.logs.moduleId}`:job?`${job.target_date} · ${job.equipment_id}`:'작업 조회'
+  const profileLabel=choice?.profile_version??job?.profile_version??'프로파일 확인 중'
+  const comparisonLabel=choice?(baselineCount?`${baselineCount}개 범위 비교`:'비교 안 함 · 명시적 오류만'):'서버 작업 설정'
+  return <main className={`selection-main profile-main backend-job-main ${preparation?'confirmation-main':'progress-main'}`}><h1 ref={heading} className="title-1" tabIndex={-1}>{preparation?'새 분석 · 확인 · 분석 시작':choice?'새 분석 · 분석 진행':'분석 진행'}</h1>
+    {(choice||job)&&<AnalysisSteps current={preparation?4:'complete'} logLabel={logLabel} profileLabel={profileLabel} comparisonLabel={comparisonLabel}/>}
 
-    {preparation&&choice&&!state.id&&<BackendConfirmationSummary choice={choice} accepted={accepted} onAccept={setAccepted} locked={busy||state.uncertain||Boolean(state.suggestedId)} onEdit={onEdit}/>}
+    {preparation&&choice&&!state.id&&<><section className="confirmation-intro"><h2 className="title-2">4. 확인 · 분석 시작</h2><p className="caption">고른 설정을 확인해요. 바꿀 곳이 있으면 해당 단계로 돌아갈 수 있어요.</p></section><BackendConfirmationSummary choice={choice} accepted={accepted} onAccept={setAccepted} locked={busy||state.uncertain||Boolean(state.suggestedId)} onEdit={onEdit}/></>}
     {!preparation&&choice&&!state.id&&<Card className="selection-panel backend-job-panel" role="region" aria-label="실제 작업 요청 확인"><h2 className="title-3">접수할 선택</h2><dl className="backend-job-facts"><dt>모듈</dt><dd>{choice.logs.moduleId}</dd><dt>로그 날짜</dt><dd>{choice.logs.date}</dd><dt>승인 프로파일</dt><dd>{choice.profile_version}</dd><dt>모드</dt><dd>full</dd><dt>정상 기준</dt><dd>{baselineCount?`선택 기준 ${baselineCount}개 · 수행 시간 비교 요청`:'비교 없음'}</dd><dt>Alarm 미관측 수락</dt><dd>{choice.allow_alarm_unavailable?'예 · 표본 검증에서 명시적 수락':'아니요'}</dd></dl><p className="caption">서버가 접수 시점의 설정을 고정해요. Recipe·실행 범위는 표본 결과만으로 확정하지 않아요.</p><label className="sl-check"><input type="checkbox" checked={accepted} disabled={busy||state.uncertain} onChange={event=>setAccepted(event.target.checked)}/>{ANALYSIS_START_CONSENT}</label>{!preparation&&<Button disabled={!accepted||busy||state.uncertain||Boolean(state.suggestedId)} onClick={()=>void model.submit(accepted)}>{state.submitting?'서버에 접수 중…':'서버에 실제 작업 접수'}</Button>}</Card>}
     {state.error&&<Alert variant="destructive" role="alert"><AlertTitle>실제 작업 요청 확인 필요</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>}
     {state.uncertain&&<Alert variant="destructive"><AlertTitle>접수 결과를 확인하지 못했어요</AlertTitle><AlertDescription>응답이 없어도 서버에 작업이 생성됐을 수 있어요. 자동 재접수하지 않아요. 알고 있는 작업 ID로 상태를 확인해 주세요. 홈의 분석 이력에서 접수된 작업을 확인할 수 있어요.</AlertDescription></Alert>}
     {state.suggestedId&&!state.job&&<div><p>서버가 반환한 작업 ID: {state.suggestedId}</p><Button variant="outline" disabled={busy} onClick={()=>void model.resume(state.suggestedId)}>반환된 작업 조회</Button></div>}
-    {(state.id||job)&&<Card className="selection-panel backend-job-panel" role="region" aria-label="실제 서버 작업 상태"><div className="backend-job-toolbar"><h2 className="title-3">{job?jobStatus[job.status]:state.reading?'작업 상태 조회 중':'작업 상태 미확인'}</h2><Button variant="outline" disabled={state.reading||busy} onClick={()=>void model.refresh()}>서버 상태 다시 조회</Button></div><p className="mono-2">작업 ID: {state.id}</p>
+    {(state.id||job)&&<Card className="selection-panel progress-panel backend-job-panel" role="region" aria-label="실제 서버 작업 상태"><div className="progress-panel-heading backend-job-toolbar"><div><h2 className="title-2">분석 진행</h2><p className="caption">{logLabel} · {profileLabel}</p></div><div className="progress-heading-actions"><strong role="status">{job?jobStatus[job.status]:state.reading?'작업 상태 조회 중':'작업 상태 미확인'}</strong><Button variant="outline" disabled={state.reading||busy} onClick={()=>void model.refresh()}>서버 상태 다시 조회</Button></div></div><p className="mono-2 backend-job-id">작업 ID: {state.id}</p>
       {job&&<><details><summary>작업 정보</summary><dl className="backend-job-facts"><dt>모듈·날짜</dt><dd>{job.equipment_id} · {job.pm} · {job.target_date}</dd><dt>프로파일</dt><dd>{job.profile_version}</dd><dt>모드</dt><dd>{job.mode}</dd><dt>서버 단계</dt><dd>{job.stage||'미제공'}</dd><dt>생성</dt><dd>{job.created_at}</dd><dt>시작</dt><dd>{job.started_at||'아직 시작하지 않음'}</dd><dt>종료</dt><dd>{job.finished_at||'종료 전'}</dd></dl></details>
       {job.status==='queued'&&job.stage==='awaiting_executor'&&<Alert><AlertTitle>실행기 연결 대기</AlertTitle><AlertDescription>작업 접수는 완료됐지만 실제 분석은 시작하지 않았어요. 시간이 지나도 임의로 진행률을 올리거나 완료 처리하지 않아요.</AlertDescription></Alert>}
       <LiveProgress job={job} stale={Boolean(state.error)}/>
