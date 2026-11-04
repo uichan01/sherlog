@@ -1,12 +1,18 @@
 """Cancellable OpenAI-compatible profile generator, separate from Toby search."""
 import json
+import logging
 
 import httpx
+from pydantic import ValidationError
 
 from api.proposal_provider import CONTEXT_TOKENS, OUTPUT_TOKENS, InvalidProposalResponse, ProposalOutput, ProviderUsage
 from ai.toby.profile_prompt import DraftReply, PROMPT_VERSION, build_messages
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+logger = logging.getLogger('sherlog.profile_proposal')
+_SCHEMA_FIELDS = frozenset('profile reasons name version status source description log_types log_type file_patterns '
+    'process_file_patterns encodings header regex ts_format rules id template event_type level param_name '
+    'level_group level_map level_default continuation process_type_map'.split())
 
 
 def _unique_object(pairs):
@@ -70,6 +76,7 @@ class ProfileProposalProvider:
         return self._output(data, request, max_output_tokens)
 
     def _output(self, raw, request, max_output_tokens):
+        stage = 'response_envelope'
         try:
             data = _json(raw)
             choices = data['choices']
@@ -83,8 +90,11 @@ class ProfileProposalProvider:
             if not isinstance(content, str) or not content.strip():
                 raise ValueError('Empty completion')
             # Reject duplicate keys/NaN and then use DATA's actual strict schema/validators.
+            stage = 'content_json'
             _json(content)
+            stage = 'profile_schema'
             reply = DraftReply.model_validate_json(content, strict=True)
+            stage = 'profile_identity'
             profile = reply.profile
             if (profile.name, profile.version, profile.status, profile.source) != (
                     request.name, request.version, 'draft', 'llm'):
@@ -92,6 +102,7 @@ class ProfileProposalProvider:
             if [kind.log_type for kind in profile.log_types] != [request.sample.log_type]:
                 raise ValueError('Profile log kind mismatch')
             usage_data = data.get('usage')
+            stage = 'usage'
             usage = None
             if usage_data is not None:
                 usage = ProviderUsage(input_tokens=usage_data.get('prompt_tokens'),
@@ -101,6 +112,14 @@ class ProfileProposalProvider:
                     raise ValueError('Reported usage exceeds budget')
             return ProposalOutput(profile_json=profile.model_dump_json(), model=self.connection.model,
                                   prompt_version=PROMPT_VERSION, reasons=reply.reasons, usage=usage)
-        except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError):
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError) as error:
+            # Diagnostics must contain only known field names/indexes; validation messages
+            # and arbitrary extra keys can contain sample content or credentials.
+            locations = []
+            if isinstance(error, ValidationError):
+                locations = ['.'.join(str(part) if type(part) is int or part in _SCHEMA_FIELDS else '*'
+                                      for part in item['loc'])
+                             for item in error.errors(include_input=False, include_context=False)[:10]]
+            logger.info('Profile candidate rejected: stage=%s fields=%s', stage, locations)
             # Do not expose completion text, samples, endpoint credentials or validation inputs.
             raise InvalidProposalResponse('Profile model returned an invalid candidate') from None

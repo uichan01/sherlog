@@ -10,12 +10,15 @@ POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링�
 
 ### 실제 생성기(-202, 2026-11-04)
 
-- `profile-proposal-v1`: DATA의 실제 ParsingProfile JSON Schema, 이벤트별 필수 값, 파서의 헤더/메시지/파일 이름 규칙을 지시한다. 특정 평가 프로파일이나 정답 정규식을 입력하지 않는다. 각 종류의 표본·상대 파일/행·모양 빈도와 사용자 지시를 함께 전달한다.
+- `profile-proposal-v2`: DATA의 실제 ParsingProfile JSON Schema, 이벤트별 필수 값, 파서의 헤더/메시지/파일 이름 규칙을 지시한다. 특정 평가 프로파일이나 정답 정규식을 입력하지 않는다. 각 종류의 표본·상대 파일/행·모양 빈도와 사용자 지시를 함께 전달한다. `param_unit`을 규칙 객체 속성으로 만드는 실제 실패를 보고 허용 키/정규식 그룹의 차이를 명시했다.
 - 기존 접속 설정의 GPT-4o 계열 모델로 `/chat/completions`를 호출한다. 종류별 1회, 기본 세 종류 순차 호출이며 자동 재시도·LLM 교정·기본 프로파일 대체는 없다. JSON Mode/Tool Calling 지원을 요구하지 않는다. [Chat Completions 공식 계약](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)을 사용하되 사내 호환 서버 검증은 별도다.
-- 기존 tokenizer로 스키마·지시·표본을 포함한 동일 messages를 계산/전송한다. `max_tokens=8000`, 각 입력+예약 출력≤30,000을 검사한다. 알려지지 않은 모델은 임의 토크나이저로 대신하지 않는다.
+- 기존 tokenizer로 스키마·지시·표본을 포함한 동일 messages를 계산/전송한다. GPT-4o는 tiktoken 계산에 기존 chat framing 여유128을 추가한 보수적 사전 값이다. `max_tokens=8000`, 각 사전 입력+예약 출력≤30,000을 검사한다. 알려지지 않은 모델은 임의 토크나이저로 대신하지 않으며 사전 값을 실제 usage로 기록하지 않는다.
 - 응답의 `finish_reason=stop`, JSON 중복 키/스키마, 요청 name/version/log_type 및 draft/llm 상태, 실제 usage를 확인한다. 잘린/거절/잘못된 응답은 422 UNSUPPORTED_PROFILE, 접속 실패는 503, 시간 초과는 504로 실패한다. usage가 없으면 null이다.
+- 실패 로그에는 검사 단계와 허용된 스키마 필드명/배열 인덱스만 남긴다. 원시 모델 응답·정규식·검증 예외 메시지·알 수 없는 추가 키는 로깅하지 않는다.
 - HTTPX async I/O로 취소 시 연결을 정리한다. 세 종류 전체의 기존120초 한도를 유지한다. 키는 부트스트랩의 메모리 접속값에서 HTTP Authorization 헤더에만 전달하며 프롬프트·결과·DB에 기록하지 않는다.
-- 개발·런타임·Windows 잠금 파일에 HTTPX 의존성을 반영했다. 관련 회귀82개 통과; 실제 GPT-4o·설치본·사내 서버 확인 결과는 수행 후 별도 기록한다.
+- 개발·런타임·Windows 잠금 파일에 HTTPX 의존성을 반영했다. 관련 회귀84개, 최종 provider28개, 기동부19개, Windows 번들 경계10개와 API 계약 검사를 통과했다. 실제 GPT-4o 호출·실패·파싱 수치는 [실험 결과](PROFILE_PROPOSAL_RESULTS.md)를 따른다. 설치본·사내 서버는 미검증이다.
+
+**생성 품질의 현재 한계:** v2의 복합 더미 219행 실행은 201로 초안을 저장했지만 Sequence60/80·Submodule38/130·Alarm9/9만 DATA 검증을 통과했다. 이후 단순 합성 형식에서도 422 표본 검증 실패를 관측했다. 초안 저장은 자동 파싱 완성이나 정확도 보장이 아니다. 기존 API는 일부 행을 읽을 수 있는 `partial` 후보도 검토용으로 저장한다. 종류 하나라도 `none`이거나 파일 실패가 있으면 저장하지 않는다. 별도 검증이 `validated`로 바뀌어도 사용자의 승인 전에는 `approved`가 아니다.
 
 ## HTTP 요청과 응답
 
@@ -66,7 +69,7 @@ DATA는 알려진 SEMES LOT/wafer 자리에서 발견한 값을 같은 모양의
 
 세 종류를 sequence→submodule→alarm 순으로 요청하며 **각 호출마다** 전체 입력+예약 출력 8000≤30000을 검사한다. DATA UTF-8 바이트/3 추정치는 표본 선택에만 쓴다. 이 추정치를 모델 usage로 저장하거나 정확한 토큰 계산을 대신하지 않는다. 토큰 초과는 422 TOKEN_BUDGET_EXCEEDED이며 provider 생성 호출을 하지 않는다. 실제 제공 usage도 한도를 검사한다. 생성·토큰 계산에서 발생한 원시 예외 메시지는 공개하지 않는다.
 
-**남은 확인:** 합성 로그의 실호출 후보 품질·저장, 사내 모델/tokenizer·인증·usage 계약 및 설치본 검증을 구분해 기록한다. 새로운 로그 형식의 마스킹 완전성은 보장하지 않는다.
+**남은 확인:** 관측한 규칙 누락/필수 그룹 누락의 개선과 별도 형식 평가, 사내 모델/tokenizer·인증·usage 계약 및 설치본 검증이 남았다. 새로운 로그 형식의 마스킹 완전성은 보장하지 않는다.
 
 ## 저장·시간 제한·늦은 결과
 

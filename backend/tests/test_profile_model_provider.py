@@ -10,7 +10,7 @@ from api.config import AiConnection
 from api.proposal_provider import InvalidProposalResponse, ProposalInput
 from ai.toby.profile_prompt import PROMPT_VERSION, build_messages
 from ai.toby.profile_provider import ProfileProposalProvider
-from parsing.sampling import LogSample, SampleLine
+from parsing.sampling import LogSample, SampleLine, ShapeCount
 from test_profile_proposals import body, count, post
 from test_profiles_api import error, profile, running
 
@@ -65,6 +65,34 @@ def test_complete_prompt_is_counted_and_sent_without_credentials_or_schema_chang
     assert output.usage.input_tokens == 120 and output.usage.output_tokens == 90
     assert KEY not in json.dumps(calls) and KEY not in output.model_dump_json()
     assert 'step_no' in calls[0]['messages'][0]['content']
+
+
+def test_context_preserves_every_selected_raw_line_and_shape_coverage():
+    value = request()
+    original = value.sample.block[0]
+    second = original.model_copy(update={'line_no': 2, 'text': 'other V2', 'shape': 'other <*>'})
+    third = original.model_copy(update={'line_no': 3, 'text': 'OK V3'})
+    value.sample.lines = [second, third]
+    value.sample.shapes = [ShapeCount(shape=original.shape, count=80, sampled=2),
+                          ShapeCount(shape=second.shape, count=1, sampled=1),
+                          ShapeCount(shape='not selected', count=1, sampled=0)]
+    sample = json.loads(build_messages(value)[1]['content'])['sample']
+    rows = sample['block'] + sample['lines']
+    assert sorted(rows, key=lambda row: row['line_no']) == [
+        line.model_dump(include={'source_file', 'line_no', 'text'}) for line in (original, second, third)]
+    assert sample['shapes'] == [shape.model_dump() for shape in value.sample.shapes]
+
+
+def test_invalid_schema_diagnostics_never_log_model_text_or_extra_key(caplog):
+    data = completion()
+    reply = json.loads(data['choices'][0]['message']['content'])
+    reply[KEY] = 'private raw sample'
+    data['choices'][0]['message']['content'] = json.dumps(reply)
+    with caplog.at_level('INFO', logger='sherlog.profile_proposal'):
+        with pytest.raises(InvalidProposalResponse):
+            asyncio.run(provider(lambda req: httpx.Response(200, json=data)).generate(request(), max_output_tokens=8000))
+    assert 'profile_schema' in caplog.text and "['*']" in caplog.text
+    assert KEY not in caplog.text and 'private raw sample' not in caplog.text
 
 
 @pytest.mark.parametrize('fault', ['length', 'refusal', 'tool_calls', 'empty', 'bad-json', 'duplicate',

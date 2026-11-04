@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-04 -202 착수: 최신 dev 8398d8d에서 `feat/S15P31B107-202-profile-proposal-provider`를 생성했다. 기존 -70의 표본·검증·draft 저장에 실제 `ProfileProposalProvider`를 주입하고, 취소 가능한 HTTP 호출·엄격한 JSON/usage 검사·30,000토큰 한도를 연결했다. 관련 BE/provider 회귀82개 통과. 합성 로그 GPT-4o 실호출은 아직 진행 전이며 dev 미병합이다. -203은 MR !231/dev 0b7c38e로 병합·Jira 완료돼 아래 작업 브랜치 상태 기록은 과거 이력이다.
+> 2026-11-04 -202 구현: 최신 dev 8398d8d에서 `feat/S15P31B107-202-profile-proposal-provider`를 생성했다. 기존 -70의 표본·검증·draft 저장에 실제 `ProfileProposalProvider`를 주입하고, 취소 가능한 HTTP 호출·엄격한 JSON/usage 검사·30,000토큰 한도를 연결했다. 관련 회귀84개·최종 provider28개·기동19개·번들 경계10개·API 계약 통과. GPT-4o 실제 API8실행 중 초안 저장2회/검증 거부6회를 확인했고, 복합 더미의 기본 v2는107/219행만 DATA 검증 통과여서 생성 품질 보완이 남았다([실험 결과](PROFILE_PROPOSAL_RESULTS.md)). 원인 분석 모델 정확도 평가가 아니며 dev 미병합이다. -203은 MR !231/dev 0b7c38e로 병합·Jira 완료돼 아래 작업 브랜치 상태 기록은 과거 이력이다.
 
 > 2026-11-04 KST · dev 88282a2 기준 · -82·-83·-181·-186·-187·-196·-193·-269 병합·Jira 완료 · 남은 BE: -89 목표 PC 성능, -228 AI 모듈 번들(-202/-203 대기)
 >

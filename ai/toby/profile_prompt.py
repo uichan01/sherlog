@@ -8,7 +8,7 @@ from parsing.models import PROCESS_EVENTS
 from parsing.profile import ParsingProfile
 from parsing.validator import REQUIRED
 
-PROMPT_VERSION = 'profile-proposal-v1'
+PROMPT_VERSION = 'profile-proposal-v2'
 
 
 class DraftReply(ApiModel):
@@ -42,6 +42,8 @@ Python 코드가 아닌 Python re 정규식과 값 매핑만 생성한다. JSON�
   그 밖의 그룹은 attrs로 보존한다. 관측된 값은 lot, wafer, slot, recipe, step_no, step_name,
   subfunction, alarm_id 등 계약 이름으로 추출한다. 알람 ID의 앞자리 0을 보존한다.
 - param_value를 잡으면 param_name 그룹 또는 규칙의 param_name이 필요하다. 단위는 param_unit으로 잡는다.
+  param_unit은 정규식의 이름 있는 그룹에만 쓴다. 규칙 객체에 param_unit 속성을 추가할 수 없다.
+  규칙 객체의 허용 키는 id, regex, template, event_type, level, param_name뿐이다.
   한 규칙에서 파라미터 하나를 만든다. 추가 수치는 서로 다른 그룹으로 보존한다. 설정/측정 의미를 추측하지 않는다.
 - level 그룹을 쓰면 level_group=level과 관측된 문자열의 level_map을 함께 지정한다.
   그렇지 않으면 규칙의 level 또는 level_default를 사용한다. 실패/오류를 정보로 덮지 않는다.
