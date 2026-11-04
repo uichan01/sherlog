@@ -31,10 +31,12 @@ SOURCE_HEADER=(r'\(\s*(?P<code_line>\d+)\s*-\s*(?P<code_level>[A-Za-z])\s*-'
 def complete_observed_header(settings,sample,context):
     """Repair known timestamp/registered-PM spans without literal equipment IDs.
 
-    All rows must prove the same prefix layout. Unknown timestamp directives,
-    Alarm layouts, and additional generated header fields are left unchanged.
+    All rows must prove the same prefix layout, including Alarm samples. Only
+    punctuation may separate the timestamp and registered PM: an Alarm action
+    or other uncaptured field must not become a literal part of the header.
+    Unknown layouts and additional generated header fields are left unchanged.
     """
-    if context.get('log_type')=='alarm' or not context.get('selected_pm'):
+    if not context.get('selected_pm'):
         return settings
     if set(re.compile(settings.header.regex).groupindex)-{'ts','module'}:
         return settings
@@ -74,6 +76,10 @@ def complete_observed_header(settings,sample,context):
             return settings
         start,end=timestamp.span('value')
         mstart,mend=module['span']
+        # Do not bake an action/severity/other variable into a reconstructed
+        # prefix. Such layouts require their own validated model captures.
+        if re.search(r'\w',row.text[:start]+row.text[end:mstart]):
+            return settings
         if regex is None:
             regex=('^'+re.escape(row.text[:start])+'(?P<ts>'+''.join(chunks)+')'
                    +re.escape(row.text[end:mstart])+'(?P<module>'+IDENTIFIER.pattern+')'

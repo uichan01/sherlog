@@ -11,7 +11,7 @@ from parsing.proposal_stages import ProfileSettings
 from parsing.validator import REQUIRED
 from parsing.proposal_fields import NUMBER
 
-PROMPT_VERSION='profile-proposal-v8-source-metadata-header'
+PROMPT_VERSION='profile-proposal-v11-capture-value-feedback'
 BATCH_GROUPS=3
 
 
@@ -81,7 +81,7 @@ def rules_messages(request, settings, groups, rules, locked, feedback=None):
         event_roles=dict(process_run='레시피 전체 공정의 시작. 실제 recipe 원문이 있는 경우다.',
             process_end='전체 공정의 종료이며 status를 추출한다.',
             process_result='전체 공정의 결과이며 status를 추출한다.',
-            process_note='공정 준비/후처리/대기/대기 완료 등의 안내. 새로운 레시피 시작이나 실제 End 경계가 아니다.',
+            process_note='공정 소속·공정 파일이 settings에 확인된 레시피 준비/후처리/대기 안내. 일반 하위 함수의 대기 안내와 구분한다.',
             step_run='공정 안의 개별 Step 시작. step_no를 추출한다. 전체 공정 시작과 구분한다.',
             function_run='하위 모듈 함수의 실행 시작. function과 선택 args를 추출한다.',
             function_end='하위 모듈 함수의 실행 종료. function/status를 추출한다.',
@@ -95,7 +95,7 @@ def rules_messages(request, settings, groups, rules, locked, feedback=None):
             step_no='Step 번호',step_name='Step 이름',lot='LOT 식별자',wafer='웨이퍼 식별자',
             param_name='원문 수치 항목 이름',param_value='원문의 수치',param_unit='수치에 명시된 단위'),
         field_pattern_guidance=dict(module=r'[^\]\s]+',submodule=r'[^\]\s]+',
-                                    function=r'[^\]\[\s]+',param_value=NUMBER.pattern),
+                                    function=r'[^\]\[\s]+',param_value=NUMBER.pattern,metadata_token=r'[^\s]+'),
         message_groups=[{key:value for key,value in group.items() if key!='shape'} for group in groups],
         current_rules=rules,locked_rule_ids=sorted(locked),validation_feedback=feedback,
         rule_schema=schema)
@@ -115,12 +115,18 @@ template은 서버 계산이므로 생성하지 않는다. 서로 다른 상수 
 넓은 규칙과 구체 규칙이 충돌하면 가려진 규칙을 단순 복제하지 말고 원문에 맞는 역할과 매칭 범위를 구분한다.
 규칙 하나의 문법 오류가 있어도 다른 유효 규칙은 보존된다. 미매칭 원문을 빠짐없이 읽고 실패 규칙을 누락한 채 완료하지 않는다.
 identifier_probe는 식별자만 바꾼 반례다. 원래 값과 바뀐 값 모두를 같은 역할로 읽도록 일반화한다.
-수치/오류/공정 경계를 info로 낮춰 검사를 회피하지 않는다. 실제 레시피 시작은 process_run, 준비 안내는 process_note다.
+capture_value_mismatches는 실제 key=value의 값과 단순 캡처 패턴이 충돌한 위치다. observed_value 전체를 확인한다.
+이 진단이 관련 없는 규칙을 넓히라는 뜻은 아니다. 해당 원문에 적용할 규칙에서 가변 문자열의 실제 문자 범위를 보존한다.
+가변 metadata_token에는 구두점이 포함될 수 있다. 단어 문자만 허용하는 패턴으로 원문 값을 잘라 읽지 않는다.
+수치/오류/공정 경계를 info로 낮춰 검사를 회피하지 않는다. 실제 레시피 시작은 process_run이다.
+process_note도 공정 이벤트이므로 settings의 process_type_map과 process_file_patterns에 연결되는 실제 공정 안내에만 쓴다.
+일반 하위 함수의 준비/대기/통신 상태 문장은 그 자체로 레시피 공정 이벤트가 아니다. 해당 의미와 메타데이터를 info/warning/error로 보존한다.
 Step을 시작하는 문장은 step_run이다. 문장 끝에 Process가 있어도 전체 레시피 시작으로 바꾸지 않는다.
 missing 필드가 원문에 없으면 event_roles와 대조해 event_type이 잘못됐는지 먼저 확인한다.
 원문에 없는 단어/절을 regex에 추가해서 누락 필드를 채우려 하지 않는다. 실제 message만 읽어야 한다.
 각 규칙은 message 전체 끝까지 읽는다. 남은 원문 인자/변수도 named group으로 보존하고 끝을 $로 닫는다.
 메시지에 End 또는 SUCCESS라는 단어가 있다고 모두 종료 경계가 아니다. 대기/준비 상태 안내와 실제 종료 기록을 구분한다.
+명시적 ERROR 표시는 error다. 조건 이름이나 대기 문구를 function Run/End 경계로 바꾸지 않는다.
 경로는 실제 경계까지 하나로 캡처하며 디렉터리를 반복 열거하지 않는다.
 named group의 ts/module/submodule/function/args/status/level은 같은 이름의 이벤트 필드로 간다.
 그 외 named group은 attrs에 보존된다. 원문에 있는 LOT/웨이퍼/인자/가변 숫자를 이름 없는 와일드카드로 버리지 않는다.

@@ -108,6 +108,58 @@ def _captures(groups, found, offset, source):
             groups[name] = dict(value=value, source=source, span=[start+offset, end+offset])
 
 
+def numeric_label(raw, value_start, groups):
+    """Keep already captured metadata values out of a numeric field's label.
+
+    A prefix assignment may precede a multiword label. Source spans, rather
+    than any particular metadata key or channel naming scheme, disambiguate
+    the boundary. Uncaptured ambiguous prefixes remain unverified.
+    """
+    pattern=r'(?P<name>[\wµμΩ][\w ./-]*?)\s*[:=]\s*$'
+    found=re.search(pattern,raw[:value_start])
+    if not found:
+        return None
+    start=found.start('name')
+    ends=[item['span'][1] for name,item in groups.items()
+          if name not in ('param_name','param_value','param_unit') and item.get('span')
+          and item['span'][0]<found.end('name') and start<item['span'][1]<=found.end('name')]
+    if ends:
+        boundary=max(ends)
+        # The field after a captured metadata value must start separately.
+        if not raw[boundary:value_start].startswith((' ','\t')):
+            return None
+        found=re.search(pattern,raw[boundary:value_start])
+        return found['name'].strip() if found else None
+    if start and raw[start-1] in '=:':
+        return None
+    return found['name'].strip()
+
+
+def assignment_capture_mismatches(raw, rules, limit=24):
+    """Diagnostic only: show why a simple key/value capture rejects its token.
+
+    Keys come from the actual source and capture names, never a sensor schema.
+    Nested/complex regex groups are deliberately skipped. A mismatch does not
+    authorize changing any rule or choosing an event role.
+    """
+    values={}
+    for found in re.finditer(r'(?<![\w])(?P<key>[A-Za-z_]\w*)\s*=\s*(?P<value>[^\s]+)',raw):
+        values.setdefault(found['key'],[]).append(found['value'])
+    result=[]
+    for rule in rules:
+        for found in re.finditer(r'\(\?P<(?P<name>[^>]+)>(?P<pattern>[^()]+)\)',rule.regex):
+            for value in values.get(found['name'],[]):
+                try:
+                    matched=re.fullmatch(found['pattern'],value)
+                except re.error:
+                    continue
+                if not matched:
+                    result.append(dict(rule_id=rule.id,field=found['name'],observed_value=value,
+                                       capture_pattern=found['pattern'],source='raw_assignment_token'))
+                    if len(result)>=limit:return result
+    return result
+
+
 def inspect_fields(raw, event, kind, context):
     groups, header = provenance(raw, event, kind)
     problems, anchors, expected, probes = [], {}, {}, []
@@ -198,10 +250,10 @@ def inspect_fields(raw, event, kind, context):
                                                source='token_adjacent_to_numeric_value')
                 if event.params[0].unit != expected_unit or groups.get('param_unit', {}).get('span') != expected['param_unit']['span']:
                     problems.append('missing_or_wrong_capture:param_unit')
-        label = re.search(r'(?P<name>[\wµμΩ][\w ./-]*?)\s*[:=]\s*$', raw[:start])
-        if label and event.params[0].name != label['name'].strip():
+        label = numeric_label(raw,start,groups)
+        if label and event.params[0].name != label:
             problems.append('wrong_capture:param_name')
-            expected['param_name'] = dict(value=label['name'].strip(), source='label_before_assignment')
+            expected['param_name'] = dict(value=label, source='label_before_assignment')
         if numeric_complete and (label or scalar) and not any(p.startswith(('missing_or_wrong_capture:param_unit','wrong_capture:param_name','wrong_capture:param_value','numeric_truncated')) for p in problems):
             anchors['params'] = [p.model_dump(mode='json') for p in event.params]
             if scalar and event.event_type.value in ('param','runtime'):

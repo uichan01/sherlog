@@ -1,11 +1,12 @@
 """Role/value correctness, source anchors and unseen-identifier probes."""
 import json
+import re
 
 import pytest
 
 from parsing.profile import ParsingProfile
 from parsing.proposal_validation import check_sample
-from parsing.proposal_fields import source_observations
+from parsing.proposal_fields import source_observations,numeric_label
 from test_profile_repairs import sample, with_rules
 
 CONTEXT = dict(selected_pm='CELL_7', pm_aliases={'ALIAS_7':'CELL_7'}, target_date='20261006')
@@ -48,6 +49,50 @@ def test_source_values_units_and_identifiers_survive_parser_and_variation_probes
     assert checked['probe_total'] == checked['probe_passed'] == 2
     assert checked['examples'][0]['captured']['submodule'] == 'DEVICE_A'
     assert checked['examples'][0]['captured']['params'][0]['unit'] == unit
+
+
+@pytest.mark.parametrize('key,value,label',[('channel_id','PV-A','Pressure'),
+                                         ('sensor_ref','R7-B','Outlet Pressure')])
+def test_metadata_assignment_before_numeric_label_is_not_part_of_parameter_name(key,value,label):
+    rule=dict(id='numeric',regex=r'^\[(?P<submodule>\w+)\] '+key+r'=(?P<reference>\S+) '
+              +re.escape(label)+r': (?P<param_value>[\d.]+) (?P<param_unit>\w+)$',
+              param_name=label,template='[<*>] '+key+'=<*> '+label+': <*>',event_type='param')
+    checked=check_sample(rows('[DEVICE_A] '+key+'='+value+' '+label+': 12.3 Pa'),candidate([rule]),context=CONTEXT)
+    assert checked['complete'],checked['issues']
+    assert checked['examples'][0]['verified_anchors']['params'][0]['name']==label
+    wrong={**rule,'param_name':'Different'}
+    checked=check_sample(rows('[DEVICE_A] '+key+'='+value+' '+label+': 12.3 Pa'),candidate([wrong]),context=CONTEXT)
+    assert 'wrong_capture:param_name' in checked['issues'][0]['problems']
+    assert checked['issues'][0]['source_fields']['param_name']['value']==label
+
+
+def test_uncaptured_ambiguous_prefix_is_not_claimed_as_a_verified_parameter_label():
+    text='reference=R7-B Outlet Pressure: 12.3 Pa'
+    assert numeric_label(text,text.index('12.3'),{}) is None
+    text='Outlet Pressure: 12.3 Pa'
+    assert numeric_label(text,text.index('12.3'),{})=='Outlet Pressure'
+
+
+def test_unmatched_assignment_reports_actual_token_constraint_without_rewriting_rule():
+    rule=dict(id='token',regex=r'^\[(?P<submodule>\w+)\] Message source_ref=(?P<source_ref>\w+)$',
+              template='[<*>] Message source_ref=<*>',event_type='info')
+    profile=candidate([rule])
+    before=profile.model_dump(mode='json')
+    checked=check_sample(rows('[DEVICE_A] Message source_ref=REF-A.2'),profile,context=CONTEXT)
+    assert not checked['complete']
+    assert checked['issues'][0]['capture_value_mismatches']==[
+        dict(rule_id='token',field='source_ref',observed_value='REF-A.2',
+             capture_pattern=r'\w+',source='raw_assignment_token')]
+    assert profile.model_dump(mode='json')==before
+
+
+def test_assignment_diagnostics_skip_nested_expressions_and_respect_limit():
+    from parsing.proposal_fields import assignment_capture_mismatches
+    from types import SimpleNamespace
+    rules=[SimpleNamespace(id='nested',regex=r'(?P<other>(?:A|B))'),
+           SimpleNamespace(id='simple',regex=r'(?P<ref>\w+)')]
+    result=assignment_capture_mismatches('other=X ref=A-1 ref=B-2',rules,limit=1)
+    assert len(result)==1 and result[0]['observed_value']=='A-1'
 
 
 def test_a_literal_function_or_template_fails_the_identifier_probe():

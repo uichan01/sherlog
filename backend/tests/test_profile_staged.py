@@ -177,10 +177,66 @@ def test_known_header_uses_observed_timestamp_and_pm_spans_without_fixing_pm_nam
 def test_header_reconstruction_does_not_guess_unknown_layouts_or_discard_other_fields():
     config=ProfileSettings.model_validate(settings())
     rows=sample(['[CELL_7] OK'])
-    assert complete_observed_header(config,rows,dict(log_type='alarm',selected_pm='CELL_7'))==config
     assert complete_observed_header(config,rows,dict(selected_pm='OTHER'))==config
     config.header.regex=r'^\[(?P<ts>[^\]]+)\] (?P<level>\w+)'
     assert complete_observed_header(config,rows,dict(selected_pm='CELL_7'))==config
+
+
+def test_alarm_observed_header_generalizes_pm_and_keeps_actions_in_message():
+    rows=sample(['[CELL_7] ACT alarm_id=A1 message=Warning',
+                 '[CELL_7] CLR alarm_id=A1'],kind='alarm')
+    config=ProfileSettings.model_validate(settings('alarm'))
+    config.header.regex=r'^\[(?P<ts>[^\]]+)\] \[(?P<module>CELL_7)\]\s*'
+    context=dict(log_type='alarm',selected_pm='CELL_7')
+    fixed=complete_observed_header(config,rows,context)
+    assert fixed!=config and 'CELL_7' not in fixed.header.regex
+    assert inspect_settings(fixed,rows,context)['complete']
+    for row in rows.block:
+        changed=row.text.replace('[CELL_7]','[CHAMBER_B]')
+        found=re.match(fixed.header.regex,changed)
+        assert found.group('module')=='CHAMBER_B'
+        assert changed[found.end():].startswith(('ACT ','CLR '))
+    assert complete_observed_header(fixed,rows,context)==fixed
+
+
+def test_alarm_observed_header_accepts_registered_aliases_without_collapsing_ids():
+    rows=sample(['[CELL_7] ACT alarm_id=A1','[CELL_ALIAS] CLR alarm_id=A1'],kind='alarm')
+    config=ProfileSettings.model_validate(settings('alarm'))
+    context=dict(log_type='alarm',selected_pm='CELL_7',pm_aliases={'CELL_ALIAS':'CELL_7'})
+    fixed=complete_observed_header(config,rows,context)
+    assert fixed!=config
+    assert [re.match(fixed.header.regex,row.text).group('module') for row in rows.block]==['CELL_7','CELL_ALIAS']
+    assert inspect_settings(fixed,rows,context)['complete']
+
+
+@pytest.mark.parametrize('messages',[
+    ['[CELL_7] ACT alarm_id=A1','[OTHER_PM] ACT alarm_id=A2'],
+    ['ACT [CELL_7] alarm_id=A1','CLR [CELL_7] alarm_id=A1'],
+    ['ACT [CELL_7] alarm_id=A1'],
+    ['[CELL_7] ACT alarm_id=A1','prefix [CELL_7] CLR alarm_id=A1'],
+])
+def test_alarm_unknown_pm_or_action_before_pm_does_not_reconstruct(messages):
+    rows=sample(messages,kind='alarm')
+    config=ProfileSettings.model_validate(settings('alarm'))
+    context=dict(log_type='alarm',selected_pm='CELL_7')
+    assert complete_observed_header(config,rows,context)==config
+
+
+def test_alarm_valid_multi_pm_header_is_preserved_and_each_pm_is_captured():
+    rows=sample(['[CELL_7] ACT alarm_id=A1','[OTHER_PM] ACT alarm_id=A2'],kind='alarm')
+    config=ProfileSettings.model_validate(settings('alarm'))
+    config.header.regex=r'^\[(?P<ts>[^\]]+)\] \[(?P<module>[A-Za-z_][\w.:-]*)\]\s*'
+    context=dict(log_type='alarm',selected_pm='CELL_7')
+    fixed=complete_observed_header(config,rows,context)
+    assert fixed==config and inspect_settings(fixed,rows,context)['complete']
+    assert [re.match(fixed.header.regex,row.text).group('module') for row in rows.block]==['CELL_7','OTHER_PM']
+
+
+def test_alarm_header_does_not_discard_captured_action():
+    rows=sample(['ACT [CELL_7] alarm_id=A1'],kind='alarm')
+    config=ProfileSettings.model_validate(settings('alarm'))
+    config.header.regex=r'^\[(?P<ts>[^\]]+)\] (?P<action>ACT) \[(?P<module>[^\]]+)\]\s*'
+    assert complete_observed_header(config,rows,dict(log_type='alarm',selected_pm='CELL_7'))==config
 
 
 def test_source_repairs_are_saved_and_reviewed_instead_of_reusing_old_model_regex():

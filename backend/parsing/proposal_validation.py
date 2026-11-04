@@ -9,7 +9,7 @@ import re
 
 from parsing.engine import match_file, parse_sample_lines
 from parsing.models import PROCESS_EVENTS
-from parsing.proposal_fields import inspect_fields, run_probe
+from parsing.proposal_fields import inspect_fields, run_probe, assignment_capture_mismatches
 from parsing.validator import _judge, _parts, _summarize
 
 
@@ -106,6 +106,8 @@ def check_sample(sample, profile, protected=None, *, context=None):
                       verified_anchors=fields['anchors'], source_fields=fields['expected'],
                       capture_provenance=fields['provenance'], identifier_probes=probe_results)
         if problems:
+            if not line.rule_id:
+                detail['capture_value_mismatches']=assignment_capture_mismatches(raw,kind.rules)
             rule = next((r for r in kind.rules if r.id == line.rule_id), None)
             detail['matched_rule'] = None if rule is None else dict(regex=rule.regex, template=rule.template,
                 event_type=rule.event_type.value, named_groups=sorted(re.compile(rule.regex).groupindex))
