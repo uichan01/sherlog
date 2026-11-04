@@ -3,6 +3,7 @@ import { SideNavigation } from '../components/SideNavigation'
 import type { ResultLinks, ResultSection } from '../components/navigation'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import type { ReactNode } from 'react'
 
 const copy = {
   results:{title:'웨이퍼',description:'아직 확인할 웨이퍼 분석 결과가 없어요.',Icon:CircleDashedIcon},
@@ -12,7 +13,7 @@ const copy = {
   heatmap:{title:'정상 기준',description:'아직 확인할 정상 기준 분석 결과가 없어요.',Icon:ChartNoAxesCombinedIcon},
 } as const
 
-export function ResultEmptyScreen({ section, links, onHome, onSettings, onNew }: { section:ResultSection; links:ResultLinks; onHome:()=>void; onSettings:()=>void; onNew:()=>void }) {
+export function ResultEmptyScreen({ section, links, onHome, onSettings, onNew, resultPicker }: { section:ResultSection; links:ResultLinks; onHome:()=>void; onSettings:()=>void; onNew:()=>void; resultPicker?:ReactNode }) {
   const item=copy[section]
   return <div className="app-with-navigation result-empty-shell">
     <SideNavigation current={section} onHome={onHome} onSettings={onSettings} {...links} />
@@ -20,9 +21,10 @@ export function ResultEmptyScreen({ section, links, onHome, onSettings, onNew }:
       <h1 className="title-1" tabIndex={-1}>{item.title}</h1>
       <Card className="result-empty-card">
         <item.Icon aria-hidden="true" />
-        <h2>{item.description}</h2>
-        <p>새 분석을 완료하면 이 메뉴에서 결과를 바로 확인할 수 있어요.</p>
-        <Button onClick={onNew}>새 분석 시작</Button>
+        <h2>{resultPicker ? '확인할 분석을 선택해 주세요' : item.description}</h2>
+        <p>{resultPicker ? '저장된 분석 결과를 선택하면 이 메뉴에서 바로 확인할 수 있어요.' : '새 분석을 완료하면 이 메뉴에서 결과를 바로 확인할 수 있어요.'}</p>
+        {resultPicker}
+        <Button variant={resultPicker ? 'outline' : 'default'} onClick={onNew}>{resultPicker ? '다른 로그로 새 분석' : '새 분석 시작'}</Button>
       </Card>
     </main>
   </div>
