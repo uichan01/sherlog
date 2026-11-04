@@ -1,5 +1,5 @@
 import { moveMonth } from './calendar.ts'
-import type { CalendarDay, DaySummary, LogSelection, LogSelectionAdapter, ModuleInfo, PathSource } from './types.ts'
+import type { CalendarDay, DaySummary, LogSelection, LogSelectionAdapter, LogSelectionDraft, ModuleInfo, PathSource } from './types.ts'
 
 export interface SelectionState {
   modules: ModuleInfo[]; moduleId: string; month: string; date: string
@@ -23,17 +23,35 @@ export class SelectionModel {
   private summaryAbort?: AbortController
   private registerAbort?: AbortController
   private adapter: LogSelectionAdapter
-  constructor(adapter: LogSelectionAdapter) { this.adapter = adapter }
+  private pendingDraft: LogSelectionDraft | null
+  constructor(adapter: LogSelectionAdapter, draft?: LogSelectionDraft | null) {
+    this.adapter = adapter
+    this.pendingDraft = draft?.source === adapter.source ? structuredClone(draft) : null
+  }
   get source() { return this.adapter.source }
+  draft(): LogSelectionDraft {
+    if (this.pendingDraft) return structuredClone(this.pendingDraft)
+    const { modules, moduleId, month, date, selectedPath, pathSource } = this.state
+    return structuredClone({ source: this.source, modules, moduleId, month, date, selectedPath, pathSource })
+  }
   async loadRegistered() {
-    if(!this.adapter.loadRegistered)return
+    if(!this.adapter.loadRegistered){
+      const draft=this.pendingDraft
+      if(draft){this.pendingDraft=null;this.patch({modules:structuredClone(draft.modules),moduleId:draft.moduleId,month:draft.month,date:draft.date,selectedPath:draft.selectedPath,pathSource:draft.pathSource})}
+      if(this.state.modules.length){this.clearSummary();await this.loadMonth()}
+      return
+    }
     const request=++this.registerRequest;this.registerAbort?.abort();this.calendarAbort?.abort();this.calendarRequest++;this.clearSummary()
     const abort=this.registerAbort=new AbortController()
     this.patch({modules:[],moduleId:'',date:'',days:[],selectedPath:'',pathSource:'settings-api',registering:true,registrationError:'',calendarError:'',calendarLoading:false})
     try { const registration=await this.adapter.loadRegistered(abort.signal);if(request!==this.registerRequest)return
-      const selected=registration.modules.find(row=>row.id===registration.defaultModuleId&&row.access==='available')||registration.modules.find(row=>row.access==='available')
-      this.patch({modules:registration.modules,moduleId:selected?.id||'',month:registration.initialMonth,registering:false})
+      const draft=this.pendingDraft, saved=draft?.modules.find(row=>row.id===draft.moduleId)
+      const restored=draft&&registration.modules.find(row=>row.id===draft.moduleId&&row.access==='available'&&row.pathTemplate===saved?.pathTemplate)
+      const selected=restored||registration.modules.find(row=>row.id===registration.defaultModuleId&&row.access==='available')||registration.modules.find(row=>row.access==='available')
+      this.pendingDraft=null
+      this.patch({modules:registration.modules,moduleId:selected?.id||'',month:draft?.month||registration.initialMonth,date:restored?draft!.date:'',registering:false})
       if(selected)await this.loadMonth()
+      if(draft?.moduleId&&!restored&&request===this.registerRequest)this.patch({dateNotice:'보관한 모듈의 경로나 접근 상태가 달라졌어요. 모듈과 날짜를 다시 선택해 주세요.'})
     }catch(error){if(request===this.registerRequest)this.patch({registering:false,registrationError:error instanceof Error?error.message:'등록된 설정을 불러오지 못했어요.'})}
   }
   snapshot = (): SelectionState => this.state
