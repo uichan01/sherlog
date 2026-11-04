@@ -6545,7 +6545,7 @@
       "post": {
         "operationId": "comparePatches",
         "summary": "패치 전후 두 분석 비교",
-        "description": "같은 모듈의 완료 full 분석 두 개(before·after). 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·Step 평균 수행 시간 차이. 프로파일이 다르면 warnings에 profile_changed. 파라미터 비교는 범위 밖.",
+        "description": "패치 전·후로 고른 공정(before.executions·after.executions, 각 1~500, 같은 모듈의 여러 완료 full 작업·날짜 가능, -280). Step 평균 수행 시간은 고른 공정으로, 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·WARN/ERROR 줄은 고른 공정이 속한 날(작업) 전체로 센다. Function 오류·알람은 대부분 공정 사이에 나기 때문이다(D01). 횟수는 그 날들의 전체 공정 수로 나눈 공정 1회당 값으로 변화를 판정한다. 같은 날이 전·후 양쪽에 있으면 422. 하루 전체는 FE 기본 선택값. 프로파일이 다르면 warnings에 profile_changed. 파라미터 비교는 범위 밖.",
         "tags": [
           "comparisons"
         ],
@@ -13916,20 +13916,36 @@
       },
       "PatchComparisonRequest": {
         "properties": {
-          "before_job_id": {
-            "type": "string",
-            "minLength": 1
+          "before": {
+            "$ref": "#/components/schemas/PatchSide"
           },
-          "after_job_id": {
-            "type": "string",
-            "minLength": 1
+          "after": {
+            "$ref": "#/components/schemas/PatchSide"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "before_job_id",
-          "after_job_id"
+          "before",
+          "after"
+        ]
+      },
+      "PatchSide": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "executions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExecutionRef"
+            },
+            "description": "패치 전 또는 후로 고른 공정. 같은 모듈의 여러 작업(날짜)에 걸칠 수 있다. 하루 전체는 FE 기본 선택값",
+            "minItems": 1,
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "executions"
         ]
       },
       "PatchIncidentRow": {
@@ -13988,6 +14004,16 @@
             "type": "integer",
             "minimum": 0.0
           },
+          "before_per_process": {
+            "type": "number",
+            "description": "before / 패치 전 날들의 전체 공정 수",
+            "minimum": 0
+          },
+          "after_per_process": {
+            "type": "number",
+            "description": "after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정",
+            "minimum": 0
+          },
           "change": {
             "type": "string",
             "enum": [
@@ -14010,6 +14036,8 @@
           "template",
           "before",
           "after",
+          "before_per_process",
+          "after_per_process",
           "change"
         ],
         "description": "같은 -181 묶음 키(규칙·PM·Submodule·Function, ERROR는 문장 템플릿)의 사건 후보 수. 작업마다 repeat_count 합."
@@ -14044,6 +14072,16 @@
             "type": "integer",
             "minimum": 0.0
           },
+          "before_per_process": {
+            "type": "number",
+            "description": "before / 패치 전 날들의 전체 공정 수",
+            "minimum": 0
+          },
+          "after_per_process": {
+            "type": "number",
+            "description": "after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정",
+            "minimum": 0
+          },
           "change": {
             "type": "string",
             "enum": [
@@ -14062,6 +14100,8 @@
           "alarm_id",
           "before",
           "after",
+          "before_per_process",
+          "after_per_process",
           "change"
         ],
         "description": "PM·알람 ID(앞자리 0 제외)별 알람 구간 수."
@@ -14173,13 +14213,39 @@
       },
       "PatchComparison": {
         "properties": {
-          "before_job_id": {
-            "type": "string",
-            "minLength": 1
+          "before_processes": {
+            "type": "integer",
+            "description": "패치 전으로 고른 공정 수(Step 비교 대상)",
+            "minimum": 1,
+            "maximum": 500
           },
-          "after_job_id": {
-            "type": "string",
-            "minLength": 1
+          "after_processes": {
+            "type": "integer",
+            "description": "패치 후로 고른 공정 수",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "before_jobs": {
+            "type": "integer",
+            "description": "패치 전 공정이 속한 날(작업) 수. 횟수는 이 날들 전체에서 센다",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "after_jobs": {
+            "type": "integer",
+            "description": "패치 후 공정이 속한 날(작업) 수",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "before_day_processes": {
+            "type": "integer",
+            "description": "패치 전 날들의 전체 공정 수(공정 1회당 값의 분모)",
+            "minimum": 1
+          },
+          "after_day_processes": {
+            "type": "integer",
+            "description": "패치 후 날들의 전체 공정 수",
+            "minimum": 1
           },
           "incidents": {
             "items": {
@@ -14215,15 +14281,19 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "before_job_id",
-          "after_job_id",
+          "before_processes",
+          "after_processes",
+          "before_jobs",
+          "after_jobs",
+          "before_day_processes",
+          "after_day_processes",
           "incidents",
           "alarms",
           "events",
           "steps",
           "warnings"
         ],
-        "description": "패치 전후 두 분석의 차이. 결과는 저장하지 않는다."
+        "description": "패치 전·후 비교(-280). Step은 고른 공정, 횟수는 고른 공정이 속한 날 전체. 결과는 저장하지 않는다."
       },
       "PatchEventRow": {
         "properties": {
@@ -14265,6 +14335,16 @@
             "type": "integer",
             "minimum": 0.0
           },
+          "before_per_process": {
+            "type": "number",
+            "description": "before / 패치 전 날들의 전체 공정 수",
+            "minimum": 0
+          },
+          "after_per_process": {
+            "type": "number",
+            "description": "after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정",
+            "minimum": 0
+          },
           "change": {
             "type": "string",
             "enum": [
@@ -14285,6 +14365,8 @@
           "template",
           "before",
           "after",
+          "before_per_process",
+          "after_per_process",
           "change"
         ],
         "description": "WARN·ERROR 줄 수. (PM, Submodule, 수준, 문장 템플릿)별. 알람 줄은 alarms에 있다. 혼자 있는 WARN은 사건 후보가 아니지만 패치로 생기거나 사라질 수 있다."
