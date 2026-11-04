@@ -174,8 +174,9 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
 def _raw_ids_in_model_requests(audit: list[dict]) -> set[int]:
     """Independently inventory raw rows actually sent to the model.
 
-    Search messages begin with a JSON object followed by round markers. The
-    final and parallel-review messages are JSON objects throughout. Numeric
+    Search messages contain an initial JSON object and explicitly marked
+    history/memory/latest-result sections. The final and parallel-review
+    messages are JSON objects throughout. Numeric
     IDs in summaries or execution metadata do not count as visible raw rows.
     """
     visible = set()
@@ -194,15 +195,28 @@ def _raw_ids_in_model_requests(audit: list[dict]) -> set[int]:
                 visit(item)
 
     decoder = json.JSONDecoder()
+    section = re.compile(r'\n\[(?:SEARCH HISTORY[^\]\n]*|SEARCH MEMORY[^\]\n]*|LAST TOOL RESULT)\]\n')
     for entry in audit:
-        user = entry.get("user", "").lstrip()
-        if not user.startswith("{"):
-            continue
-        try:
-            document, _ = decoder.raw_decode(user)
-        except json.JSONDecodeError:
-            continue
-        visit(document)
+        user = entry.get("user", "")
+        offset = 0
+        while offset < len(user):
+            remaining = user[offset:].lstrip()
+            json_start = offset + len(user[offset:]) - len(remaining)
+            if remaining.startswith(('{', '[')):
+                try:
+                    document, end = decoder.raw_decode(remaining)
+                except json.JSONDecodeError:
+                    pass
+                else:
+                    visit(document)
+                    offset = json_start + end
+                    continue
+            # Advance only across known top-level sections. Never search for
+            # JSON inside a raw message or treat summary IDs as visible rows.
+            marker = section.search(user, offset)
+            if marker is None:
+                break
+            offset = marker.end()
     return visible
 
 

@@ -24,14 +24,16 @@ class TobyPlan(BaseModel):
     tokenizer_version: str
     rounds: int
     input_version: str = 'toby-native-input-v1'
+    search_memory_version: str = 'observed-search-memory-v1'
+    search_ledger: bool = True
     input_tokens: int = 0  # Each dynamic request is counted by the worker before transmission.
     output_tokens: int = 3000
 
 
 class TobyProvider:
     engine = 'toby'
-    prompt_version = 'toby-v4-role-contract-v1'
-    context_version = 'toby-v1'
+    prompt_version = 'toby-v4-role-contract-memory-v1'
+    context_version = 'toby-v1'  # Also used as the stored public validation schema version.
 
     def __init__(self, *, base_url, model, count_tokens, tokenizer_version, rounds=5):
         if not callable(count_tokens) or not tokenizer_version or not 1 <= rounds <= 20:

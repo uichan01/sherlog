@@ -87,6 +87,8 @@ def test_toby_request_is_saved_and_read_without_private_prompts(prepared):
     with runtime.database.reader() as unit:
         stored = json.loads(unit.scalar('SELECT input_json FROM ai_analysis WHERE analysis_id=?', (value['analysis_id'],)))
     assert len(stored['toby_private_result']['private_prompt_audit']) == 2
+    assert stored['search_memory_version'] == 'observed-search-memory-v1'
+    assert stored['search_ledger'] is True
     history = client.get(BASE).json()
     assert history['items'][0]['status'] == 'completed'
     feedback_url = '/api/jobs/j1/incidents/i1/feedback'
@@ -113,6 +115,9 @@ def test_toby_executed_tool_history_survives_api_storage_and_legacy_reads(prepar
     assert history['calls'][0]['tool'] == 'get_process_inventory'
     assert history['calls'][0]['status'] == 'succeeded'
     assert history['calls'][0]['rows_scanned'] > 0
+    final_input = json.loads(calls[-1]['messages'][1]['content'])
+    assert final_input['search_memory']['version'] == 'observed-search-memory-v1'
+    assert final_input['search_history'][0]['tool_observations'][0]['tool'] == 'get_process_inventory'
     assert not history['stopped_by_model']  # Final answer followed the one-round search budget.
     assert client.get(accepted.headers['location']).json()['response']['toby']['retrieval_history'] == history
     assert 'private_prompt_audit' not in json.dumps(value)
