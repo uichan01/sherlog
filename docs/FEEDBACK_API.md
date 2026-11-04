@@ -1,6 +1,6 @@
 # 사용자 판단 저장 API
 
-> 2026-10-30 · S15P31B107-90 · BE 1 이어진 · dev acabc5b 기준 기능 브랜치 구현·검증, dev 미병합
+> 2026-10-30 · S15P31B107-90 · BE 1 이어진 · dev acabc5b 기준 구현·검증, dev 병합(80d64b9)
 
 `POST /api/jobs/{job_id}/incidents/{incident_id}/feedback` (`appendFeedback`)는 사용자의 확인·관련 없음·메모·분류 수정을 `incident.feedback_json` 배열 끝에 보존한다. 코드 후보·원문 상태·AI 응답·기존 이력은 덮어쓰지 않는다. 실제 AI 제공자 없이도 확인·메모를 남길 수 있다.
 
