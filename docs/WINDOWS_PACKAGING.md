@@ -76,6 +76,8 @@ resources/backend/
   app/parsing/                # DATA 모듈·프로파일·스키마·사전
   app/storage/                # 저장 계층·schema.sql
   app/analysis/               # BE 2 분석 모듈(-18 ordering 포함)
+  app/ai/toby/                # Toby 런타임 모듈만(-203, 평가·테스트 제외)
+  app/tiktoken_cache/         # gpt-4o 토크나이저 BPE 파일(-228, 설치 후 다운로드 없음)
   manifest.json               # 입력·번들 파일·wheel의 SHA256과 버전
   requirements.lock
   python-runtime.json
@@ -160,6 +162,29 @@ python -m pytest tests/test_windows_bundle_analysis.py -q
 테스트는 번들 외부 디렉터리에서 동봉 실행 파일을 절대 경로로 호출한다. PATH는 System32로 제한하고 잘못된 PYTHONHOME/PYTHONPATH를 설정한 채 import 경로가 번들 안으로 제한되는지 확인한다. 실제 HTTP로 프로파일 등록·표본 검증·승인 후 DATA→BE 2 분석을 수행한다. 합성 `proc_10.log` 2행의 오류 Timestamp `2026-10-06T10:00:01.100`을 타임라인·이벤트·원문과 대조한다. AI 비활성 요청은 AI_DISABLED, 사용을 켜고 제공자가 없는 요청은 AI_UNAVAILABLE이다.
 
 테스트용 파일의 읽기 ACL을 제한해 처리 대기 상태에서 취소한 뒤 파일 진단을 확인한다. stdin으로 정상 종료하고 같은 결과 폴더로 재기동해 완료 결과, 취소 상태 및 원문을 다시 조회한다. 검사 실행에 Windows와 SHERLOG_BACKEND_BUNDLE이 필요하다. CI의 Linux 번들 잡은 조립·해시를 검증한다. 실제 AI adapter의 Windows import·주입·호출은 -228, 설치파일·새 Windows PC 검증은 -184 범위다.
+
+## AI 모듈 번들 검증 (-228, 2026-11-04 · 강현지)
+
+-203이 번들 입력에 `ai/__init__.py`와 `ai/toby/*.py`(평가·테스트 제외)를, Windows lock에 `tiktoken`과 그 의존성을 넣었다. -228은 그 번들이 동봉 Python에서 실제로 도는지 확인하고, 빠진 것 하나를 채웠다.
+
+- **빠진 것: 토크나이저 파일.** `ai/toby/provider.py`는 gpt-4o 계열 토큰 수를 `tiktoken`의 `o200k_base`로 센다. `tiktoken`은 이 BPE 파일(약 3.6MB)을 처음 쓸 때 `openaipublic.blob.core.windows.net`에서 받는다. 설치본은 네트워크가 막혀 있으면 첫 AI 분석에서 실패해 `AI_UNAVAILABLE`이 됐다(프록시를 막고 재현). "설치 후 의존성을 다운로드하지 않는다"는 원칙에도 어긋난다.
+- **조치:** 빌더가 Python ZIP과 같은 방식으로 받는다(허용 호스트, `TOKENIZERS`에 고정한 SHA256, `.build/download-cache`, `--offline`은 캐시만). 받은 파일을 `tiktoken`이 쓰는 캐시 이름(URL의 SHA1)으로 `app/tiktoken_cache/`에 넣는다. `api.ai_providers`는 그 폴더가 있을 때만 `TIKTOKEN_CACHE_DIR`를 그쪽으로 지정한다(개발 실행에는 폴더가 없어 기존 동작 그대로). `tiktoken`은 읽을 때 같은 SHA256을 다시 검사한다. manifest·Node 검사기는 새 파일을 번들 파일 목록으로 같이 검증한다.
+- **결과(dev c578fb8, Windows 11 개발 PC):** wheel 20개·파일 807개. Python `--verify`·Node 검사 통과.
+  - `test_windows_bundle_analysis.py` 2개 통과: 기존 실제 분석·취소·재기동, 새 `test_bundle_loads_the_toby_provider_and_its_tokenizer_offline`(PATH System32·잘못된 PYTHONPATH·프록시 차단에서 `app/ai/toby/provider.py`로 provider 생성 후 gpt-4o 토큰 수 계산)
+  - 동봉 Python에서 `ai.toby` 모듈 22개와 `api.toby_provider` 모두 import, PYTHONPATH 무시
+  - gpt-4o가 아닌 모델은 provider가 거부하고 AI 없이 기동(-193 규칙)
+  - 빌드 경계 12개(새: 토크나이저 해시 불일치·오프라인 캐시 누락 거부)
+- **남은 것:** 실제 LLM 호출(GMS/vLLM 접속, -200 결정), 사용자가 접속값을 넣는 화면/IPC(-278), 설치파일·새 PC 검증(-184), 목표 PC(-89).
+
+**-184로 넘길 조립·검증 명령**(저장소 루트, 처음 한 번은 온라인으로 캐시를 채운다):
+
+```powershell
+python scripts/build_windows_backend.py            # Python ZIP · wheel 20개 · 토크나이저를 받아 조립
+python scripts/build_windows_backend.py --verify
+node frontend/scripts/check-backend-bundle.cjs
+$env:SHERLOG_BACKEND_BUNDLE = (Resolve-Path .build/windows/backend).Path
+cd backend; python -m pytest tests/test_windows_bundle_analysis.py -q   # 2 passed
+```
 
 ## 이번 구현의 실측
 
