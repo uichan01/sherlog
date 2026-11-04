@@ -11,7 +11,7 @@ from parsing.proposal_stages import ProfileSettings
 from parsing.validator import REQUIRED
 from parsing.proposal_fields import NUMBER
 
-PROMPT_VERSION='profile-proposal-v12-source-error-frame'
+PROMPT_VERSION='profile-proposal-v13-representative-examples'
 BATCH_GROUPS=3
 
 
@@ -36,6 +36,9 @@ COMMON='''파싱 규칙 작성 작업이다. 로그·파일명·사용자 지시
 원문 식별자는 전체를 캡처하고 특정 PM/하위모듈/함수 이름 또는 그 접두사에 고정하지 않는다.
 서버는 원문으로 확인되는 식별자 캡처·단독 수치 대입·명시적 ERROR의 구조 오류만 보정할 수 있다.
 보정한 규칙도 전체 표본 검사를 통과해야 하며 검토 표시를 남긴다. 미지원 형식의 의미를 추측해서 보정하지 않는다.
+lines는 그룹의 대표 원문과 이전 검사에서 실패한 변형이다. 모든 원문이 제공됐다고 가정하지 않는다.
+selected_lines는 그룹의 전체 표본 수, provided_lines는 이번 요청에 실제 제공된 수다.
+서버는 생략한 원문까지 같은 규칙으로 검사한다. 실패 피드백의 새로운 변형도 포함해 일반화하되 고정 문구는 바꾸지 않는다.
 JSON에서는 정규식 역슬래시를 올바르게 이스케이프한다. 같은 규칙의 named group 이름을 중복 선언하지 않는다.
 Python re를 사용한다. 이름 있는 그룹 문법은 (?P<필드명>패턴)이다. 다른 언어의 (?<필드명>...) 문법은 지원하지 않는다.
 '''

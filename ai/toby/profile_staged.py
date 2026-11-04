@@ -16,6 +16,7 @@ from parsing.profile import ParsingProfile
 from parsing.profile import HeaderRule
 from parsing.proposal_stages import ProfileSettings
 from parsing.proposal_rule_repairs import preserve_unbound_parameters
+from ai.toby.profile_prompt_selection import fit_model_examples,MAX_MODEL_ROWS
 
 logger=logging.getLogger('sherlog.profile_proposal')
 
@@ -30,10 +31,15 @@ def _schema_feedback(error):
 class StagedProfileProposalProvider(ProfileProposalProvider):
     parallel_kinds=True
     generation_policy=dict(max_calls_per_kind=MAX_GENERATION_CALLS,max_repairs_per_stage=MAX_REPAIRS,
-                           rule_batch_groups=BATCH_GROUPS,final_review_passes=1,parallel_kinds=3)
+                           rule_batch_groups=BATCH_GROUPS,final_review_passes=1,parallel_kinds=3,
+                           max_model_rows_per_group=MAX_MODEL_ROWS,token_budgeted_examples=True,
+                           full_sample_validation=True)
+
+    def _model_messages(self,messages):
+        return fit_model_examples(messages,self._count,CONTEXT_TOKENS-OUTPUT_TOKENS)
 
     async def count_input_tokens(self, request):
-        return self._count(settings_messages(request))
+        return self._count(self._model_messages(settings_messages(request)))
 
     async def generate(self, request, *, max_output_tokens):
         if type(max_output_tokens) is not int or not 1<=max_output_tokens<=OUTPUT_TOKENS:
@@ -48,6 +54,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
         async def call(messages):
             if len(attempts)>=MAX_GENERATION_CALLS:
                 raise InvalidProposalResponse('Profile generation call limit exceeded')
+            messages=self._model_messages(messages)
             counted=self._count(messages)
             if counted+max_output_tokens>CONTEXT_TOKENS:
                 raise ProposalBudgetExceeded('Profile stage exceeds context budget')
