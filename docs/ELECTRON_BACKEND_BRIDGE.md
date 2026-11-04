@@ -125,3 +125,7 @@ discoverModules POST /api/modules/discover의 요청/응답 타입과 고정 IPC
 | 실제 Node/Electron→Python 연동 | FE 실제 smoke가 최신 Python/FastAPI/SQLite로 호출해 통과: `test:comparisons:api`(compareBaseline·compareModules, [비교 FE 연결](COMPARISON_FRONTEND_INTEGRATION.md)), `test:patch:api`·`test:patch:ab`(comparePatches, -211 A/B 사이트 포함, [패치 FE 연결](PATCH_FRONTEND_INTEGRATION.md)), 정상 기준 4개는 `test:baselines:api`([정상 기준 FE 연결](BASELINE_FRONTEND_INTEGRATION.md)) |
 
 2026-11-04 dev 8bb2555 기준으로 `api:check`·`test:bridge:unit`을 로컬(Windows, Node)에서 다시 돌려 통과했다. 실제 Electron smoke는 FE 담당 기록을 근거로 삼고 이 작업에서 다시 돌리지 않았다(`.build/windows/dev-python` 필요).
+
+## AI 접속 설정 입력 · FE -278 (2026-11-04)
+
+FE가 기존 암호화 읽기·기동별 stdin 주입을 사용하는 저장/삭제 IPC와 설정 카드를 추가했다. 병합 상태는 Jira·GitLab MR 기록을 따른다. read/save/delete 고정 채널은 기존 trustedFrame으로 제한하고 키를 응답하지 않는다. 암호화 불가 시 평문 저장을 거부하며 저장·삭제 후 엔진을 재시작한다. 진행 중 요청·접수/분석 작업을 확인해 변경을 막는다. 실제 Windows 암호화·재실행 복원·외부 창 거부와 모의 오류 검증, 전역 비동기 AI 작업 확인의 한계는 [AI 접속 설정](AI_CONNECTION_SETTINGS.md)에 기록했다. 46개 HTTP bridge·BE 계약·실행기는 변경하지 않았다.

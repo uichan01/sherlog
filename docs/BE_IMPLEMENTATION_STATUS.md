@@ -193,3 +193,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 추가한 `api/job_baselines.py`는 저장한 Process에 사용자가 명시적으로 선택한 정상 기준을 연결한다. 동일 module/profile/규칙 버전·확정 Recipe/PROC·POST를 확인하고 AI API의 applied_baseline 검증을 재사용한다. 정상 표본을 임의 보충하거나 LLM을 호출하지 않는다. 기준 선택 오류는 BASELINE_ATTACHMENT_FAILED를 남기고 완료로 처리하지 않는다. BE 수행 시간 편차 사건 계산(-182)은 별도로 남아 있어 BASELINE_NOT_COMPARED 진단을 유지한다.
 
 사용자 요청으로 여기서 중단한다. 추가 기준 연결·잘못된 기준 차단 검사와 기존 자정/범위 실행기 검사 6개 통과(6.80초, 생성기 3개 제외). 정상 기준 연결→native Toby 건조 실행에서 normal_source가 유지되고 AI 저장 행이 생성되지 않음을 확인했다. 아직 이 변경을 포함한 실제 자동 실행기→정상 기준→Toby GPT-4o 전체 경로는 호출하지 않았다. 다음 작업은 저장 결과 주입 없이 POST /api/jobs로 실제 파일을 처리하고, 승인 정상 표본으로 기준 등록·적용한 별도 작업의 사건을 POST analyses로 분석하는 것이다. 표준 기동 AI provider 설정(-193), Electron 직접 조작·설치본 및 목표 PC 검증은 별도다. 원격 푸시/MR/dev 병합은 이번 작업에서 수행하지 않았다.
+
+## FE -278 접속 설정 후속 경계 (2026-11-04)
+
+최신 dev c998d00(-287 키 없는 HTTP 허용)을 기준으로 FE -278은 저장/삭제·고정 IPC·OS 암호화·기동별 재시작을 구현·검증했다. 병합 상태는 Jira·GitLab MR 기록을 따른다. BE 코드·46개 HTTP 계약·기존 집계는 바꾸지 않는다. -193의 기동 통로를 재사용하며 -200 실제 사내 환경/모델·-202 프로파일 provider·-216 실응답 검증의 완료를 대신하지 않는다. [구현·검증·남은 제한](AI_CONNECTION_SETTINGS.md)을 따른다. 다른 담당자의 기존 표 상태와 과거 검증은 이 FE 작업에서 변경하지 않았다.
