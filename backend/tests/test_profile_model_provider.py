@@ -61,6 +61,7 @@ def test_complete_prompt_is_counted_and_sent_without_credentials_or_schema_chang
     output = asyncio.run(run())
     assert counted[0] == counted[1] == ('gpt-4o', calls[0]['messages'])
     assert calls[0]['max_tokens'] == 8000 and calls[0]['stream'] is False
+    assert calls[0]['response_format'] == {'type':'json_object'}
     assert output.prompt_version == PROMPT_VERSION
     assert output.usage.input_tokens == 120 and output.usage.output_tokens == 90
     assert KEY not in json.dumps(calls) and KEY not in output.model_dump_json()
@@ -76,8 +77,9 @@ def test_context_preserves_every_selected_raw_line_and_shape_coverage():
     value.sample.shapes = [ShapeCount(shape=original.shape, count=80, sampled=2),
                           ShapeCount(shape=second.shape, count=1, sampled=1),
                           ShapeCount(shape='not selected', count=1, sampled=0)]
-    sample = json.loads(build_messages(value)[1]['content'])['sample']
-    rows = sample['block'] + sample['lines']
+    payload = json.loads(build_messages(value)[1]['content'])
+    sample = payload['sample']
+    rows = [line for group in payload['message_groups'] for line in group['lines']]
     assert sorted(rows, key=lambda row: row['line_no']) == [
         line.model_dump(include={'source_file', 'line_no', 'text'}) for line in (original, second, third)]
     assert sample['shapes'] == [shape.model_dump() for shape in value.sample.shapes]
@@ -195,7 +197,7 @@ def test_existing_api_samples_generates_validates_and_saves_unapproved_draft(run
     value = response.json()
     assert [call['log_type'] for call in calls] == ['sequence', 'submodule', 'alarm']
     assert all(call['context']['selected_pm']=='Module1' and call['context']['target_date']=='20261006' for call in calls)
-    assert all(call['sample']['block'] or call['sample']['lines'] for call in calls)
+    assert all(call['message_groups'][0]['lines'] for call in calls)
     assert value['profile']['status'] == 'draft' and value['profile']['source'] == 'llm'
     assert value['validation'] is None and count(runtime) == 1
     assert client.get(response.headers['location']).json() == value

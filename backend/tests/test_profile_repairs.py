@@ -41,24 +41,30 @@ PARAM_RULE = dict(id='value', regex=r'^(?P<param_name>\w+) = (?P<param_value>[\d
 def test_real_parser_feedback_and_full_sample_recheck_prevent_error_downgrade():
     value = request().model_copy(update={'sample': sample(['ERROR : Jam detected', 'Latency = 80 ms'])})
     downgraded = {**ERROR_RULE, 'event_type': 'info', 'level': 'INFO'}
-    replies = [with_rules([ERROR_RULE]), with_rules([downgraded, PARAM_RULE]), with_rules([ERROR_RULE, PARAM_RULE])]
+    def patch_response(patch):
+        data = completion()
+        data['choices'][0]['message']['content'] = json.dumps(patch)
+        return data
+    replies = [with_rules([ERROR_RULE]),
+        patch_response(dict(replacements=[dict(rule_id='err',rules=[downgraded])],reasons=['invalid change'])),
+        patch_response(dict(additions=[dict(group_id='G002',rules=[PARAM_RULE])],reasons=['add unmatched parameter']))]
     sent = []
     def handler(req):
         sent.append(json.loads(req.content)['messages'])
         return httpx.Response(200, json=replies[len(sent)-1])
     output = asyncio.run(provider(handler).generate(value, max_output_tokens=8000))
-    assert [a.outcome for a in output.attempts] == ['sample_invalid', 'sample_invalid', 'valid']
-    assert [a.sample_passed for a in output.attempts] == [1, 1, 2]
-    feedback = json.loads(sent[1][-1]['content'])['validation_feedback']
+    assert [a.outcome for a in output.attempts] == ['sample_invalid', 'schema_invalid', 'valid']
+    assert [a.sample_passed for a in output.attempts] == [1, None, 2]
+    feedback = json.loads(sent[1][1]['content'])['validation_feedback']
     assert feedback['failures'][0]['raw'].endswith('Latency = 80 ms')
     assert feedback['failures'][0]['captured']['params'] == []
     assert feedback['validated_examples'][0]['captured']['event_type'] == 'error'
-    next_feedback = json.loads(sent[2][-1]['content'])['validation_feedback']
-    assert next_feedback['failures'][0]['previous_verified_anchors']['event_type'] == 'error'
-    assert 'regression:event_type' in next_feedback['failures'][0]['problems']
-    assert all(m[1]['content'] == sent[0][1]['content'] for m in sent)
-    assert all(len(m) == 4 for m in sent[1:])  # No unbounded conversation history.
-    assert sent[1][-2]['role'] == 'assistant'
+    next_feedback = json.loads(sent[2][1]['content'])['validation_feedback']
+    assert next_feedback['patch_error']['stage'] == 'patch_validation'
+    assert next_feedback['failures'][0]['raw'].endswith('Latency = 80 ms')
+    assert json.loads(sent[2][1]['content'])['locked_rule_ids'] == ['err']
+    assert json.loads(output.profile_json)['log_types'][0]['rules'][0]['event_type'] == 'error'
+    assert all(len(m) == 2 for m in sent[1:])  # Canonical scoped context, no replayed full draft.
 
 
 def test_schema_feedback_is_used_without_ever_saving_the_invalid_draft():

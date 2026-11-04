@@ -10,7 +10,9 @@ from api.catalog_runner import CatalogRunner
 from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
                                   ProposalBudgetExceeded, ProposalAttempt, ProposalOutput, ProviderUsage)
 from api.proposal_provider import FieldValidation
-from ai.toby.profile_prompt import DraftReply, PROMPT_VERSION, build_messages, build_repair_messages
+from ai.toby.profile_prompt import DraftReply, PROMPT_VERSION, build_messages, build_repair_messages, build_patch_messages
+from ai.toby.profile_patch import ProfilePatch, apply_scoped_patch, patch_scope
+from parsing.profile import ParsingProfile
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 logger = logging.getLogger('sherlog.profile_proposal')
@@ -60,6 +62,7 @@ class ProfileProposalProvider:
         if type(max_output_tokens) is not int or not 1 <= max_output_tokens <= OUTPUT_TOKENS:
             raise ValueError('Invalid output token budget')
         attempts, protected = [], {}
+        candidate, scope, output, sample_feedback = None, None, None, None
         runner = CatalogRunner(timeout=10, max_workers=1)
         try:
             for number in range(1, MAX_REPAIRS + 2):
@@ -69,25 +72,44 @@ class ProfileProposalProvider:
                 raw = await self._call(messages, max_output_tokens)
                 content, usage = self._envelope(raw, max_output_tokens)
                 try:
-                    output = self._output(content, usage, request)
+                    if candidate is None:
+                        output = self._output(content, usage, request)
+                        candidate = ParsingProfile.model_validate_json(output.profile_json, strict=True)
+                    else:
+                        try:
+                            patch = ProfilePatch.model_validate_json(json.dumps(_json(content)), strict=True)
+                            updated = apply_scoped_patch(candidate, patch, scope)
+                        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+                            invalid = InvalidProposalResponse('Profile patch is outside the allowed schema or scope')
+                            invalid.feedback = dict(stage='patch_validation',
+                                instruction='Return only the allowed rule replacements, unmatched-group additions and settings keys.')
+                            raise invalid from None
+                        candidate = updated
+                        output = output.model_copy(update={'reasons':patch.reasons,'usage':usage})
                 except InvalidProposalResponse as error:
                     feedback = getattr(error, 'feedback', None)
                     if feedback is None:
                         raise
+                    if sample_feedback is not None:
+                        feedback = {**sample_feedback, 'patch_error':feedback}
                     attempt = ProposalAttempt(attempt=number, counted_input_tokens=count, usage=usage,
                                               outcome='schema_invalid')
                 else:
                     checked = await runner.run({'sample': request.sample.model_dump(mode='json'),
-                        'profile': json.loads(output.profile_json), 'protected': protected,
+                        'profile': candidate.model_dump(mode='json'), 'protected': protected,
                         'context':dict(selected_pm=request.selected_pm, pm_aliases=request.pm_aliases,
                                        target_date=request.target_date)}, worker=CHECK_WORKER)
                     if 'error' in checked:
                         raise InvalidProposalResponse('Generated profile could not be validated')
+                    candidate = ParsingProfile.model_validate_json(json.dumps(checked['compiled_profile']), strict=True)
+                    output = output.model_copy(update={'profile_json':candidate.model_dump_json()})
                     attempt = ProposalAttempt(attempt=number, counted_input_tokens=count, usage=usage,
                         outcome='valid' if checked['complete'] else 'sample_invalid',
                         sample_total=checked['total'], sample_passed=checked['passed'])
                     protected.update(checked['protected'])
                     feedback = self._sample_feedback(checked)
+                    sample_feedback = feedback
+                    scope = patch_scope(request.sample, checked)
                     logger.info('Profile sample check: kind=%s problems=%s', request.sample.log_type,
                                 json.dumps(checked['problem_counts'], separators=(',', ':')))
                 attempts.append(attempt)
@@ -101,7 +123,8 @@ class ProfileProposalProvider:
                             review_required=checked['review_required'])})
                 if number > MAX_REPAIRS:
                     raise InvalidProposalResponse('Profile validation failed after bounded repairs')
-                messages = build_repair_messages(request, content, feedback)
+                messages = (build_repair_messages(request, content, feedback) if candidate is None else
+                            build_patch_messages(request, candidate, scope, feedback))
         finally:
             await runner.close()
 
@@ -126,7 +149,8 @@ class ProfileProposalProvider:
 
     async def _call(self, messages, max_output_tokens):
         payload = dict(model=self.connection.model, messages=messages, temperature=0,
-                       max_tokens=max_output_tokens, stream=False)
+                       max_tokens=max_output_tokens, stream=False,
+                       response_format={'type':'json_object'})
         headers = {'Authorization': 'Bearer ' + (self.connection.api_key or 'EMPTY')}
         # The BE deadline covers generation, all repairs, and DATA validation.
         # Per-call clients are closed on success, exceptions and cancellation alike.
@@ -175,9 +199,16 @@ class ProfileProposalProvider:
         stage = 'content_json'
         try:
             # Reject duplicate keys/NaN and then use DATA's actual strict schema/validators.
-            _json(content)
+            parsed = _json(content)
             stage = 'profile_schema'
-            reply = DraftReply.model_validate_json(content, strict=True)
+            # Templates are owned by the server; absence is permitted in generation.
+            if isinstance(parsed, dict) and isinstance(parsed.get('profile'), dict):
+                for kind in parsed['profile'].get('log_types', []):
+                    if isinstance(kind, dict):
+                        for rule in kind.get('rules', []):
+                            if isinstance(rule, dict):
+                                rule.setdefault('template', '')
+            reply = DraftReply.model_validate_json(json.dumps(parsed), strict=True)
             stage = 'profile_identity'
             profile = reply.profile
             if (profile.name, profile.version, profile.status, profile.source) != (
