@@ -1,5 +1,6 @@
 """Map Toby's validated explanation into public IDs without exposing prompts."""
 from api.analysis_models import AnalysisResponse, TobyExplanation
+from api.toby_retrieval import retrieval_history
 
 
 def public_response(result):
@@ -11,7 +12,8 @@ def public_response(result):
               'baseline_id', 'primary_event_id', 'first_observed_signal_id', 'last_observed_event_id',
               'abort_observation_event_ids', 'parallel_context_event_ids', 'findings', 'cause_candidates', 'sources', 'parallel_assessments')},
         incident_kind=result['incident']['kind'], cause_status=answer['roles']['cause_status'],
-        physical_cause_confirmed=answer['physical_cause_confirmed'])
+        physical_cause_confirmed=answer['physical_cause_confirmed'],
+        retrieval_history=retrieval_history(result))
     calls = [item.get('usage', {}) for item in result.get('api_calls', [])]
     def total(key):
         return sum(item[key] for item in calls) if calls and all(type(item.get(key)) is int for item in calls) else None

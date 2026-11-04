@@ -2082,6 +2082,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `parallel_assessments` | TobyParallelAssessment[] | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `physical_cause_confirmed` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `sources` | TobySource[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `retrieval_history` | TobyRetrievalHistory / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `TobyParallelAssessment`
 
@@ -2290,3 +2291,53 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `change` | string | 예 |  값: added, removed, increased, decreased, same |
+
+### `TobyRetrievalHistory`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `id_namespace` | string | 아니오 |  기본값: "analysis_snapshot" |
+| `model_calls` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `tool_calls` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `calls` | TobyToolCall[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `rows_scanned_total` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `raw_returned_total` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `model_visible_raw_count` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `final_input_raw_count` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `pending_queries` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `stopped_by_model` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyToolArguments`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `execution_id` | integer / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_id` | integer / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_ids` | integer[] / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `relation` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `cursor` | integer / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before_seconds` | integer / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after_seconds` | integer / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `metric` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyToolCall`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `round` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `tool` | string | 예 |  값: get_process_inventory, get_execution_context, get_events_around, get_normal_comparison, get_parameter_history, open_events, unsupported_tool |
+| `arguments` | TobyToolArguments | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `arguments_omitted` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `status` | string | 예 |  값: succeeded, failed, skipped |
+| `error_code` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `scope` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `start_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `end_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `includes_other_processes` | boolean / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `rows_scanned` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `candidate_count` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `raw_returned` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `effective_cursor` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `next_cursor` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unread_next_page` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |

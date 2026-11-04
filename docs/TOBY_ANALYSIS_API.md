@@ -14,6 +14,48 @@ RB0_001에서 독립 실행 DB와 66,567 events·6,495 executions·11,388 readin
 
 ## 응답 계약
 
+### 실제 조회 내역: retrieval_history (2026-11-04)
+
+신규 완료 응답은 `response.toby.retrieval_history`에 서버가 실제 도구 실행 원장에서 계산한 내역을 추가한다. 기존 요청 경로/본문·원인 후보·역할·출처 검증은 유지한다. 기록이 없는 이전 저장 응답은 `null`로 읽히며 재분석이나 DB 마이그레이션은 하지 않는다. 프론트 구현/생성 타입은 이번 변경에서 수정하지 않았다.
+
+| 필드 | 의미 |
+| --- | --- |
+| `id_namespace` | `analysis_snapshot`. 아래 호출 인자의 숫자 ID는 해당 분석 안에서만 유효한 Toby ID이며, 공개 이벤트/실행 조회 API에 그대로 사용할 수 없다. 기존 `sources`의 문자열 BE ID와 구분한다. |
+| `model_calls` / `tool_calls` | 실제 모델 요청 수 / 도구 실행 시도 수. 중복으로 건너뛴 요청은 도구 수에서 제외한다. `calls`에는 실패·건너뛴 요청도 상태와 함께 남는다. |
+| `calls[]` | 순서대로 round·tool·arguments·status·error_code 및 조회 범위/행 수/페이지 정보를 제공한다. |
+| `rows_scanned_total` | 각 실행의 조회 행 수 합계. 같은 행을 다시 조회하면 중복 계산한다. 한 실행이라도 행 수가 없으면 `null`이며 도구 실행이 없으면 0이다. 하루 전체 로그 크기나 고유 행 수가 아니다. |
+| `raw_returned_total` | 각 도구가 반환한 원문 수 합계. 중복 포함이며 모델이 읽은 고유 원문 수와 다르다. |
+| `model_visible_raw_count` | 초기 입력을 포함한 실제 모델 요청 전체에서 원문으로 제공한 고유 이벤트 수. 요약에만 등장한 ID는 제외한다. 모델 요청 원장 자체가 비어 있으면 `null`이다. |
+| `final_input_raw_count` | Toby가 최종 분석용 `raw_events`에 선택한 고유 ID 수. 별도 anchor/boundary 입력을 합친 전체 입력 크기나 토큰 수는 아니다. 기록이 없으면 `null`이다. |
+| `pending_queries` | 반환된 다음 페이지를 실제로 읽지 않은 서로 다른 검색 조건 수. 남은 총 페이지 수나 누락 오류 수가 아니다. |
+| `stopped_by_model` | 탐색 결정에 명시적 `finish`가 있었는지. false이면 예산 종료 등으로 최종 분석에 들어갔을 수 있으며, 전체 조사 완료 여부가 아니다. |
+
+각 `calls[]`의 인자는 허용된 도구 파라미터만 제공한다. 허용되지 않은 키/형식은 제외하고 `arguments_omitted=true`로 표시한다. 원문·프롬프트·모델 탐색 이유·오류 상세 문자열·서버 주소·키는 제공하지 않는다. 실패 원인은 `tool_error` 등 코드만 반환한다.
+
+`start_ts/end_ts`는 도구가 반환한 실제 시간 조회 범위이며 없는 경우 `null`이다. 다른 도구의 범위를 추측해 채우지 않는다. `rows_scanned/candidate_count`도 미제공 시 `null`이다. `effective_cursor`는 도구가 실제 처리한 페이지, `arguments.cursor`는 요청한 페이지다. 잘못된 cursor를 도구가 0으로 교정했다면 요청했던 페이지를 읽었다고 계산하지 않는다. 다음 페이지 방문 여부는 같은 도구·같은 검색 조건의 성공한 실행만 기준으로 한다. 시간상 겹치는 다른 검색, 실패, 중복 요청으로는 페이지가 읽힌 것으로 처리하지 않는다.
+
+```json
+{
+  "tool": "get_events_around",
+  "round": 1,
+  "arguments": {"event_id": 132, "before_seconds": 5, "after_seconds": 5},
+  "status": "succeeded",
+  "start_ts": "2026-10-06T08:16:55.871000",
+  "end_ts": "2026-10-06T08:17:05.871000",
+  "includes_other_processes": true,
+  "rows_scanned": 386,
+  "candidate_count": 141,
+  "raw_returned": 20,
+  "effective_cursor": 0,
+  "next_cursor": 1,
+  "unread_next_page": true
+}
+```
+
+위는 앞선 합성 RB0 실호출 기록에서 발췌한 일부 필드 예시다. 전체 DTO는 [공개 API 계약](api/API_CONTRACT.json)의 `TobyRetrievalHistory/TobyToolCall/TobyToolArguments`를 따른다. 조회 기록은 검색의 관측 사실이며 인과관계 정답 검증이나 근거 인용 목록을 대체하지 않는다.
+
+검증: 집계·페이지·오류 비노출·이전 응답 호환성 및 실제 HTTP 저장/재조회 등 관련 BE 64개 테스트와 API 계약 검사(46개 동작, 예시74개 유효/56개 무효/inline5개) 통과. 새 합성 RB0 GPT-4o 실호출도32.76초에 완료했다(분석 ID `eb695e541d3034f7ec532193fe1bd360`). 모델3회/도구2회·조회합계388행·도구반환21줄·전체 모델 원문23개·최종 선택22개·미조회 조건1개를 실제 원장과 대조했고 공개 응답 저장/재조회 일치를 확인했다. 로컬 원장/DB/키는 Git에 포함하지 않는다. 제품 FE가 이 정보를 표시하거나 Electron/설치본이 검증됐다는 뜻은 아니다. 프론트 후속 시 `npm run api:generate`로 새 계약의 타입을 생성해야 한다.
+
 `Analysis.response.engine`이 `toby`이면 `response.toby`를 표시한다. 기존 `classification/selection_reason`은 null, `observed_facts/suspected_points/selection_evidence_refs/next_checks`는 빈 배열로 남겨 기존 클라이언트가 역직렬화할 수 있게 한다. 이 빈 배열은 이상이 없다는 판단이 아니다.
 
 | 필드 | 의미 |

@@ -103,6 +103,52 @@ class TobyParallelAssessment(ApiModel):
     reason: str = Field(min_length=1, max_length=4000)
 
 
+class TobyToolArguments(ApiModel):
+    execution_id: int | None = None
+    event_id: int | None = None
+    event_ids: list[int] | None = None
+    relation: str | None = None
+    cursor: int | None = None
+    before_seconds: int | None = None
+    after_seconds: int | None = None
+    module: str | None = None
+    metric: str | None = None
+
+
+class TobyToolCall(ApiModel):
+    round: int = Field(ge=1)
+    tool: Literal['get_process_inventory', 'get_execution_context', 'get_events_around',
+                  'get_normal_comparison', 'get_parameter_history', 'open_events', 'unsupported_tool']
+    arguments: TobyToolArguments
+    arguments_omitted: bool
+    status: Literal['succeeded', 'failed', 'skipped']
+    error_code: Literal['tool_error', 'duplicate_request', 'invalid_request'] | None
+    scope: str | None
+    start_ts: LocalTime | None
+    end_ts: LocalTime | None
+    includes_other_processes: bool | None
+    rows_scanned: int | None = Field(ge=0)
+    candidate_count: int | None = Field(ge=0)
+    raw_returned: int = Field(ge=0)
+    effective_cursor: int | None = Field(ge=0)
+    next_cursor: int | None = Field(ge=0)
+    unread_next_page: bool
+
+
+class TobyRetrievalHistory(ApiModel):
+    # Numeric arguments are private snapshot IDs, not public BE event/execution IDs.
+    id_namespace: Literal['analysis_snapshot'] = 'analysis_snapshot'
+    model_calls: int = Field(ge=0)
+    tool_calls: int = Field(ge=0)
+    calls: list[TobyToolCall]
+    rows_scanned_total: int | None = Field(ge=0)
+    raw_returned_total: int = Field(ge=0)
+    model_visible_raw_count: int | None = Field(ge=0)
+    final_input_raw_count: int | None = Field(ge=0)
+    pending_queries: int = Field(ge=0)
+    stopped_by_model: bool
+
+
 class TobyExplanation(ApiModel):
     incident_kind: NonEmpty
     anchor_event_id: NonEmpty
@@ -120,6 +166,7 @@ class TobyExplanation(ApiModel):
     parallel_assessments: list[TobyParallelAssessment] = Field(default_factory=list, max_length=100)
     physical_cause_confirmed: bool
     sources: list[TobySource] = Field(max_length=1000)
+    retrieval_history: TobyRetrievalHistory | None = None
 
     @model_validator(mode='after')
     def linked(self):

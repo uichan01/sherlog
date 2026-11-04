@@ -13266,6 +13266,16 @@
             "type": "array",
             "maxItems": 1000,
             "title": "Sources"
+          },
+          "retrieval_history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TobyRetrievalHistory"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -14254,6 +14264,384 @@
           "change"
         ],
         "description": "WARN·ERROR 줄 수. (PM, Submodule, 수준, 문장 템플릿)별. 알람 줄은 alarms에 있다. 혼자 있는 WARN은 사건 후보가 아니지만 패치로 생기거나 사라질 수 있다."
+      },
+      "TobyRetrievalHistory": {
+        "properties": {
+          "id_namespace": {
+            "type": "string",
+            "const": "analysis_snapshot",
+            "title": "Id Namespace",
+            "default": "analysis_snapshot"
+          },
+          "model_calls": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Model Calls"
+          },
+          "tool_calls": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Tool Calls"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/TobyToolCall"
+            },
+            "type": "array",
+            "title": "Calls"
+          },
+          "rows_scanned_total": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Scanned Total"
+          },
+          "raw_returned_total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Raw Returned Total"
+          },
+          "model_visible_raw_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Visible Raw Count"
+          },
+          "final_input_raw_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Input Raw Count"
+          },
+          "pending_queries": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Pending Queries"
+          },
+          "stopped_by_model": {
+            "type": "boolean",
+            "title": "Stopped By Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model_calls",
+          "tool_calls",
+          "calls",
+          "rows_scanned_total",
+          "raw_returned_total",
+          "model_visible_raw_count",
+          "final_input_raw_count",
+          "pending_queries",
+          "stopped_by_model"
+        ],
+        "title": "TobyRetrievalHistory"
+      },
+      "TobyToolArguments": {
+        "properties": {
+          "execution_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Id"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "event_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Ids"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "before_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Seconds"
+          },
+          "after_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Seconds"
+          },
+          "module": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Module"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TobyToolArguments"
+      },
+      "TobyToolCall": {
+        "properties": {
+          "round": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Round"
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "get_process_inventory",
+              "get_execution_context",
+              "get_events_around",
+              "get_normal_comparison",
+              "get_parameter_history",
+              "open_events",
+              "unsupported_tool"
+            ],
+            "title": "Tool"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/TobyToolArguments"
+          },
+          "arguments_omitted": {
+            "type": "boolean",
+            "title": "Arguments Omitted"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "skipped"
+            ],
+            "title": "Status"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "tool_error",
+                  "duplicate_request",
+                  "invalid_request"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "start_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Ts"
+          },
+          "end_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Ts"
+          },
+          "includes_other_processes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Includes Other Processes"
+          },
+          "rows_scanned": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Scanned"
+          },
+          "candidate_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Count"
+          },
+          "raw_returned": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Raw Returned"
+          },
+          "effective_cursor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Cursor"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "unread_next_page": {
+            "type": "boolean",
+            "title": "Unread Next Page"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "round",
+          "tool",
+          "arguments",
+          "arguments_omitted",
+          "status",
+          "error_code",
+          "scope",
+          "start_ts",
+          "end_ts",
+          "includes_other_processes",
+          "rows_scanned",
+          "candidate_count",
+          "raw_returned",
+          "effective_cursor",
+          "next_cursor",
+          "unread_next_page"
+        ],
+        "title": "TobyToolCall"
       }
     },
     "securitySchemes": {

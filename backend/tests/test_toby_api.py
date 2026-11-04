@@ -14,7 +14,7 @@ from test_profiles_api import running
 
 
 @contextmanager
-def model_server(*, gate=None, enriched_finding=False):
+def model_server(*, gate=None, enriched_finding=False, search=False):
     calls = []
     entered = threading.Event()
     class Handler(BaseHTTPRequestHandler):
@@ -28,7 +28,8 @@ def model_server(*, gate=None, enriched_finding=False):
             if gate is not None:
                 gate.wait(15)
             if len(calls) == 1:
-                answer = dict(phase='finish', requests=[], reason='No more evidence')
+                answer = (dict(phase='search', requests=[dict(tool='get_process_inventory')], reason='Inspect process')
+                          if search else dict(phase='finish', requests=[], reason='No more evidence'))
             else:
                 document = json.loads(value['messages'][1]['content'])
                 eid = document['anchor']['id']
@@ -79,6 +80,9 @@ def test_toby_request_is_saved_and_read_without_private_prompts(prepared):
     assert value['validation']['claims'] == 'not_checked'
     assert value['response']['usage'] == dict(input_tokens=40, output_tokens=20)
     assert len(calls) == 2
+    history = value['response']['toby']['retrieval_history']
+    assert history['model_calls'] == 2 and history['tool_calls'] == 0
+    assert history['calls'] == [] and history['model_visible_raw_count'] > 0
     assert 'private_prompt_audit' not in json.dumps(value)
     with runtime.database.reader() as unit:
         stored = json.loads(unit.scalar('SELECT input_json FROM ai_analysis WHERE analysis_id=?', (value['analysis_id'],)))
@@ -95,6 +99,30 @@ def test_toby_request_is_saved_and_read_without_private_prompts(prepared):
                                                      (value['analysis_id'],)))
     invalid = client.post(feedback_url, json=dict(action='confirmed', analysis_id=value['analysis_id']))
     assert invalid.status_code == 409
+
+
+def test_toby_executed_tool_history_survives_api_storage_and_legacy_reads(prepared):
+    client, runtime, _ = prepared
+    with model_server(search=True) as (url, calls, _):
+        configure(runtime, url)
+        accepted = client.post(BASE, json=dict(purpose='explanation'))
+        value = finish(client, accepted.headers['location'])
+    history = value['response']['toby']['retrieval_history']
+    assert history['model_calls'] == len(calls) == 2
+    assert history['tool_calls'] == 1
+    assert history['calls'][0]['tool'] == 'get_process_inventory'
+    assert history['calls'][0]['status'] == 'succeeded'
+    assert history['calls'][0]['rows_scanned'] > 0
+    assert not history['stopped_by_model']  # Final answer followed the one-round search budget.
+    assert client.get(accepted.headers['location']).json()['response']['toby']['retrieval_history'] == history
+    assert 'private_prompt_audit' not in json.dumps(value)
+    # Already stored responses need no migration and no extra LLM call.
+    runtime.database.write(lambda unit: unit.execute(
+        "UPDATE ai_analysis SET response_json=json_remove(response_json,'$.toby.retrieval_history') WHERE analysis_id=?",
+        (value['analysis_id'],)))
+    older = client.get(accepted.headers['location'])
+    assert older.status_code == 200 and older.json()['status'] == 'completed'
+    assert older.json()['response']['toby']['retrieval_history'] is None
 
 
 def test_toby_enriched_findings_preserve_reason_and_validate_counter_sources(prepared):
