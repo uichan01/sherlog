@@ -33,6 +33,22 @@ BE는 AnalysisResponse DTO, 응답 1 MiB, 실제 제공 usage 타입/상한, 선
 
 허용 문맥은 **해당 사건 근거와 적용 정상 기준의 실제 포함 학습 표본**이다. 임의 검색 이벤트·제외 표본은 허용하지 않는다. -85의 EvidenceAnalysisProvider가 전체 prompt의 exact tokenizer 호출, 선별 장부, 수치/상태 출처와 의미 검토 게이트를 제공한다. 실제 AI 어댑터의 tokenizer·의미 평가 품질은 별도 실호출 검증이 필요하다. 테스트 어댑터가 passed를 반환한 결과는 실제 AI 품질·HW 원인의 증명이 아니다.
 
+## AI 접속 설정과 시작 주입 (-193)
+
+접속값은 OpenAI 호환 엔드포인트 하나다(GMS 또는 vLLM, 어느 쪽인지는 -200 결정). Electron main이 userData의 `ai-connection.bin`(OS safeStorage 암호화)을 읽어 기동마다 비공개 stdin 부트스트랩에 `ai: {base_url, model, api_key?}`로 넣는다. argv·환경 변수·결과 DB·설정 파일에는 넣지 않는다. 값을 저장하는 설정 화면/IPC는 후속이며, 파일이 없거나 복호화되지 않으면 `ai`를 보내지 않는다.
+
+| 입력 | 처리 |
+| --- | --- |
+| `ai` 없음 | provider 없음 → 기존 503 AI_UNAVAILABLE |
+| `ai`가 객체가 아님·`base_url`/`model` 누락·모르는 필드 | 부트스트랩 거부(종료 코드 2, 입력을 되풀이하지 않음) |
+| 값이 잘못됨(https가 아닌 원격 주소, 주소에 계정·쿼리, 공백 있는 키 등) | 경고 한 줄 후 AI 없이 기동. 비AI 분석은 그대로 |
+| 유효한 값 | `api.ai_providers.create_providers(연결값)` → AI 모듈 `ai.toby.provider`의 `create_providers(connection)`가 돌려준 `proposal_provider`/`analysis_provider`를 `create_app`에 주입 |
+| AI 모듈 없음·import 실패·모르는 포트 | 예외 이름만 경고하고 AI 없이 기동(503 유지). 예외 문자열은 키를 담을 수 있어 남기지 않는다 |
+
+AI 모듈 계약: `create_providers`는 네트워크를 부르지 않고 provider 객체만 만든다. 실제 호출은 사용자가 요청한 기존 API에서만 일어난다. 인증·접속 실패는 provider 예외 → 503 AI_UNAVAILABLE, 시간 초과는 504 AI_TIMEOUT으로 기존 서비스가 바꾸며 예외 내용은 로그·응답에 남지 않는다. 설정 AI 사용(`ai_enabled`)이 꺼져 있으면 연결값이 있어도 AI_DISABLED다. 연결값이 있다는 것만으로 health나 화면에 AI 사용 가능을 표시하지 않는다.
+
+검증(`tests/test_ai_providers.py`, 2026-11-04 Windows · Python 3.14): 주소 규칙과 repr에서 키 숨김, 모듈 없음·고장·모르는 포트일 때 빈 주입과 로그에 키 없음, 가짜 AI 모듈로 실제 `python -m api` 부트스트랩 → 연결값 전달 · ready · stderr에 키 없음, 잘못된 값은 AI 없이 기동, 잘못된 필드 구조는 거부. Electron은 `backend-controller.test.mjs`에서 `ai`가 있을 때만 부트스트랩에 실리고 재시작 때 다시 읽으며 argv에 없음을 확인한다. **모의 모듈 검증이며 실제 모델 호출은 -202/-203의 provider가 생긴 뒤 확인한다.** 동봉 Python에 AI 모듈을 넣는 것은 -228이다.
+
 ## 실패·취소·복구
 
 202 이후의 제공자 오류·시간 초과는 GET의 200 Analysis 안에서 status=failed와 안전한 AI_UNAVAILABLE/AI_TIMEOUT 메시지로 조회한다. 새 HTTP 요청의 503/504와 구분한다. 스키마·인용·검증 실패는 AI_RESPONSE_INVALID, 실행 중 근거 변경은 SOURCE_CHANGED다. 외부 예외 문자열·키·진단 원문을 응답하거나 로그에 출력하지 않는다.

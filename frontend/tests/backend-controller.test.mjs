@@ -31,6 +31,21 @@ test('real owned child: stdin session, actual ephemeral port, health, restart an
   } finally {await ctx.close()}
 })
 
+test('AI connection rides the private bootstrap only when present and is re-read on restart',async()=>{
+  let ai=null
+  const ctx=setup('normal',{aiConnection:()=>ai})
+  try {
+    assert.equal((await ctx.controller.start()).state,'ready')
+    await ctx.controller.invoke('getHealth',{})
+    assert.equal(JSON.parse(readFileSync(ctx.capture,'utf8')).ai,null)
+    ai={base_url:'https://host/v1',model:'m',api_key:'synthetic-key'}
+    assert.equal((await ctx.controller.restart()).state,'ready')
+    await ctx.controller.invoke('getHealth',{})
+    const captured=JSON.parse(readFileSync(ctx.capture,'utf8'))
+    assert.deepEqual(captured.ai,ai)
+    assert.ok(!captured.argv.join(' ').includes('synthetic-key'))
+  } finally {await ctx.close()}
+})
 test('only declared empty 204 responses succeed and return typed null',async()=>{
   const ctx=setup('unexpected-no-content')
   try {
