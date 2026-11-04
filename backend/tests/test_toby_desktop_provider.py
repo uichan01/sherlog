@@ -16,7 +16,7 @@ def test_factory_does_not_download_or_call_model_at_startup(monkeypatch):
     import tiktoken
     monkeypatch.setattr(tiktoken, 'get_encoding', lambda *_: pytest.fail('startup must stay offline'))
     providers = create_providers(AiConnection('https://host/v1', 'gpt-4o', 'private-test-key'))
-    assert set(providers) == {'analysis_provider'}
+    assert set(providers) == {'analysis_provider', 'proposal_provider'}
     plan = providers['analysis_provider'].metadata().model_dump()
     assert plan['rounds'] == 5 and 'private-test-key' not in json.dumps(plan)
     assert create_providers(AiConnection('https://host/v1', 'unknown-private-model')) == {}

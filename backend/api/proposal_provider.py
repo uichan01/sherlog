@@ -14,6 +14,10 @@ CONTEXT_TOKENS = 30_000
 OUTPUT_TOKENS = 8_000
 
 
+class InvalidProposalResponse(ValueError):
+    """The model responded, but the candidate/usage was invalid (never a success)."""
+
+
 class ProposalInput(ApiModel):
     name: str
     version: int

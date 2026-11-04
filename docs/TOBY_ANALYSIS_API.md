@@ -130,7 +130,7 @@ Toby가 보낸 실제 프롬프트에 원문이 있었는지 확인하고, 답�
 
 ### 표준 데스크톱 기동 연결 (2026-11-04)
 
-- `ai/toby/provider.py:create_providers(connection)`가 `analysis_provider`를 반환한다. 시작 시 네트워크를 호출하지 않으며 명시적 사건 설명 요청 때만 Toby를 실행한다. 파싱 프로파일 제안 provider는 이 factory의 구현 범위가 아니다.
+- `ai/toby/provider.py:create_providers(connection)`가 `analysis_provider`를 반환한다. 시작 시 네트워크를 호출하지 않으며 명시적 사건 설명 요청 때만 Toby를 실행한다. -202 후속은 같은 factory에 별도 `proposal_provider`를 추가한다([프로파일 제안](PROFILE_PROPOSALS_API.md)). 프로파일 요청은 Toby 사건 탐색을 실행하지 않는다.
 - 기본 모델은 사용자가 설정한 GPT-4o 계열만 지원한다. 기존 검증과 같은 `tiktoken` 인코딩 + 채팅 프레이밍 128토큰 여유를 쓰고 실제 버전/인코딩명을 계획에 남긴다. 임의 사내 모델을 GPT-4o tokenizer로 대체하지 않는다. 지원되지 않는 모델은 제공자를 비활성화하며 해당 모델의 계산기를 별도로 구현해야 한다.
 - 토크나이저는 첫 분석 시 지연 로딩한다. 오프라인 배포는 해당 인코딩 캐시도 사전 준비해야 한다. `tiktoken==0.14.0`과 전이 의존성을 BE 개발/런타임·Windows 해시 잠금 파일에 반영했다. 이 변경만으로 설치본 검증이 완료된 것은 아니다.
 - Electron safeStorage 파일 → main → BE bootstrap stdin → Toby worker stdin으로 키를 전달한다. 요청별 ContextVar에만 보관하고 argv·환경 변수·스냅샷 JSON·결과 DB·감사 원장에 쓰지 않는다. 빈 키 설정은 인증 없는 호환 서버의 `EMPTY`로 처리하며 이전 CLI 환경키를 우연히 가져오지 않는다.

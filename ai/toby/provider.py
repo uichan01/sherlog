@@ -9,6 +9,7 @@ from functools import lru_cache
 import tiktoken
 
 from api.toby_provider import TobyProvider
+from ai.toby.profile_provider import ProfileProposalProvider
 
 
 def create_providers(connection):
@@ -29,6 +30,7 @@ def create_providers(connection):
         return 131 + sum(3 + sum(len(encoder.encode(value, disallowed_special=()))
                                 for value in message.values()) for message in messages)
 
-    return {'analysis_provider': TobyProvider(base_url=connection.base_url, model=connection.model,
+    return {'proposal_provider': ProfileProposalProvider(connection, count),
+        'analysis_provider': TobyProvider(base_url=connection.base_url, model=connection.model,
         api_key=connection.api_key, count_tokens=count,
         tokenizer_version=f'tiktoken-{tiktoken.__version__}-{encoding_name}-chat-plus-128', rounds=5)}

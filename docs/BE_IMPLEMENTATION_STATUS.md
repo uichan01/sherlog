@@ -1,5 +1,7 @@
 # BE 구현 현황과 남은 작업
 
+> 2026-11-04 -202 착수: 최신 dev 8398d8d에서 `feat/S15P31B107-202-profile-proposal-provider`를 생성했다. 기존 -70의 표본·검증·draft 저장에 실제 `ProfileProposalProvider`를 주입하고, 취소 가능한 HTTP 호출·엄격한 JSON/usage 검사·30,000토큰 한도를 연결했다. 관련 BE/provider 회귀82개 통과. 합성 로그 GPT-4o 실호출은 아직 진행 전이며 dev 미병합이다. -203은 MR !231/dev 0b7c38e로 병합·Jira 완료돼 아래 작업 브랜치 상태 기록은 과거 이력이다.
+
 > 2026-11-04 KST · dev 88282a2 기준 · -82·-83·-181·-186·-187·-196·-193·-269 병합·Jira 완료 · 남은 BE: -89 목표 PC 성능, -228 AI 모듈 번들(-202/-203 대기)
 >
 > 같은 날 -203 앱 연동: 최신 `origin/dev be96245`를 작업 브랜치에 병합했다. 표준 기동에서 실제 `ai.toby.provider.create_providers`를 연결하고 GPT-4o 토큰 계산·요청별 키 전달을 구현했다. Windows/Python 3.11에서 BE 관련39개·패키징 경계10개 통과. Electron 분석 버튼 → 실제 GPT-4o3회 → 결과 저장/표시·원문 이동을 합성 RB0 1건으로 검증했다. 설치본/Python 3.14·사내 모델 tokenizer와 -278 설정 저장 화면은 미검증/별도이며 다른 담당자의 완료 상태는 변경하지 않는다.
@@ -72,7 +74,7 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 
 | Jira | dev에 반영된 기반 | 남은 검증 |
 | --- | --- | --- |
-| -70 | [AI 프로파일 제안](PROFILE_PROPOSALS_API.md), DATA 표본→제공자 포트→후보 검증→draft 저장 | 실제 AI 생성기·모델/토큰/품질 검증. 기본 provider=None, 요청은 503 |
+| -70 | [AI 프로파일 제안](PROFILE_PROPOSALS_API.md), DATA 표본→제공자 포트→후보 검증→draft 저장 | -202 작업 브랜치에서 실제 생성기를 연결·회귀 검증했다. 실호출 검증·dev 병합은 대기. 접속값/provider 미지정 시 503 유지 |
 | -79 | [요청형 AI 관리](ANALYSES_API.md), 접수/이력·중복 방지·취소·timeout/복구. MR !111, dev 39f7721 | 실제 사건 분석 provider 연결·실호출. 기본 provider 없음 |
 | -85 | [근거·검증](EVIDENCE_PIPELINE.md), exact prompt/tokenizer 포트·선별 장부·인용·수치/상태·의미 검토. MR !112, dev 8d34e23 | 실제 -77/-80 결과와 AI tokenizer/reviewer·품질 평가 |
 | -88 | [Windows 번들](WINDOWS_PACKAGING.md), embeddable Python 3.14.10·고정 wheel·기동/보존·오류 회귀. MR !90, dev ec4ccad | 실제 전체 분석·선택 AI 모듈·새 Windows/목표 PC·OS 공간 소진 등 최종 제품 검증(-228/-89) |

@@ -10,7 +10,7 @@ from api.errors import ApiError
 from api.profile_models import Selection
 from api.profile_repository import public_record, record_tag
 from api.profile_service import PROBE
-from api.proposal_provider import CONTEXT_TOKENS, OUTPUT_TOKENS, ProposalInput, ProposalOutput
+from api.proposal_provider import CONTEXT_TOKENS, OUTPUT_TOKENS, InvalidProposalResponse, ProposalInput, ProposalOutput
 from api.settings_service import invalid
 from parsing.catalog import root_dir
 from parsing.models import LogFile
@@ -129,6 +129,8 @@ class ProposalService:
                 raw = await self._invoke(self.provider.generate(request.model_copy(deep=True), max_output_tokens=OUTPUT_TOKENS), deadline)
             except TimeoutError:
                 raise timeout() from None
+            except InvalidProposalResponse:
+                raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.') from None
             except Exception:
                 raise ApiError(503, 'AI_UNAVAILABLE', 'AI 제공자를 사용할 수 없습니다.', retryable=True) from None
             try:

@@ -4,9 +4,18 @@
 
 ## 현재 구현 범위
 
-POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링→주입형 AI 제공자→후보 검사→새 draft 저장을 연결했다. **실제 AI 생성기·프롬프트·토크나이저는 아직 없다**(사용자 확인). 기본 runtime은 503 AI_UNAVAILABLE을 반환하고 후보나 analysis_job 행을 만들지 않는다. 테스트용 StubProvider는 BE 계약 검증에만 사용하며 AI 품질·실제 호출 성공의 근거가 아니다.
+POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링→주입형 AI 제공자→후보 검사→새 draft 저장을 연결했다. 2026-11-04 -202 작업 브랜치에서 실제 생성기·프롬프트를 추가하고 기존 GPT-4o 토큰 계산기와 연결했다. 기동 접속값이 없거나 provider를 주입하지 않은 runtime은 계속 503 AI_UNAVAILABLE을 반환한다. 테스트용 StubProvider 및 HTTP 모의 응답은 BE 계약 검증이며 실제 모델 품질의 근거가 아니다.
 
-실제 AI 제공자의 입출력·오류·가명 처리 검토와 실호출 검증은 남아 있다. 아래는 AI 담당자가 구현할 **BE 주입 계약**이며 이미 제공된 AI 구현을 설명하는 문서가 아니다. 승인 흐름은 [프로파일 API](PROFILES_API.md), 표본의 원래 의미는 [DATA 연동 안내](architecture/DATA_HANDOFF.md)를 따른다.
+아래 BE 주입 계약은 그대로 유지한다. 실제 구현은 `ai/toby/profile_provider.py`, 프롬프트는 `profile_prompt.py`이며 사건 원인 탐색과 독립된 기능이다. 표준 `ai.toby.provider.create_providers`가 사건 분석과 프로파일 제안 provider를 함께 반환한다. 기동 시 네트워크 호출은 없다. 승인 흐름은 [프로파일 API](PROFILES_API.md), 표본의 원래 의미는 [DATA 연동 안내](architecture/DATA_HANDOFF.md)를 따른다.
+
+### 실제 생성기(-202, 2026-11-04)
+
+- `profile-proposal-v1`: DATA의 실제 ParsingProfile JSON Schema, 이벤트별 필수 값, 파서의 헤더/메시지/파일 이름 규칙을 지시한다. 특정 평가 프로파일이나 정답 정규식을 입력하지 않는다. 각 종류의 표본·상대 파일/행·모양 빈도와 사용자 지시를 함께 전달한다.
+- 기존 접속 설정의 GPT-4o 계열 모델로 `/chat/completions`를 호출한다. 종류별 1회, 기본 세 종류 순차 호출이며 자동 재시도·LLM 교정·기본 프로파일 대체는 없다. JSON Mode/Tool Calling 지원을 요구하지 않는다. [Chat Completions 공식 계약](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)을 사용하되 사내 호환 서버 검증은 별도다.
+- 기존 tokenizer로 스키마·지시·표본을 포함한 동일 messages를 계산/전송한다. `max_tokens=8000`, 각 입력+예약 출력≤30,000을 검사한다. 알려지지 않은 모델은 임의 토크나이저로 대신하지 않는다.
+- 응답의 `finish_reason=stop`, JSON 중복 키/스키마, 요청 name/version/log_type 및 draft/llm 상태, 실제 usage를 확인한다. 잘린/거절/잘못된 응답은 422 UNSUPPORTED_PROFILE, 접속 실패는 503, 시간 초과는 504로 실패한다. usage가 없으면 null이다.
+- HTTPX async I/O로 취소 시 연결을 정리한다. 세 종류 전체의 기존120초 한도를 유지한다. 키는 부트스트랩의 메모리 접속값에서 HTTP Authorization 헤더에만 전달하며 프롬프트·결과·DB에 기록하지 않는다.
+- 개발·런타임·Windows 잠금 파일에 HTTPX 의존성을 반영했다. 관련 회귀82개 통과; 실제 GPT-4o·설치본·사내 서버 확인 결과는 수행 후 별도 기록한다.
 
 ## HTTP 요청과 응답
 
@@ -57,7 +66,7 @@ DATA는 알려진 SEMES LOT/wafer 자리에서 발견한 값을 같은 모양의
 
 세 종류를 sequence→submodule→alarm 순으로 요청하며 **각 호출마다** 전체 입력+예약 출력 8000≤30000을 검사한다. DATA UTF-8 바이트/3 추정치는 표본 선택에만 쓴다. 이 추정치를 모델 usage로 저장하거나 정확한 토큰 계산을 대신하지 않는다. 토큰 초과는 422 TOKEN_BUDGET_EXCEEDED이며 provider 생성 호출을 하지 않는다. 실제 제공 usage도 한도를 검사한다. 생성·토큰 계산에서 발생한 원시 예외 메시지는 공개하지 않는다.
 
-**AI 제공 후 남은 확인:** 실제 모듈·모델/프롬프트 버전, 직렬화/토크나이저 일치, 사내 호출 인증·오류·usage 계약, 샘플 마스킹 검토, 합성 로그의 실호출 후보 품질과 취소를 확인해야 한다. 현재 이 항목은 검증되지 않았다.
+**남은 확인:** 합성 로그의 실호출 후보 품질·저장, 사내 모델/tokenizer·인증·usage 계약 및 설치본 검증을 구분해 기록한다. 새로운 로그 형식의 마스킹 완전성은 보장하지 않는다.
 
 ## 저장·시간 제한·늦은 결과
 
