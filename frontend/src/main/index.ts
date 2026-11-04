@@ -1,8 +1,10 @@
-import { app, BrowserWindow, dialog, ipcMain, session, type OpenDialogOptions } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, type OpenDialogOptions } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { SELECT_FOLDER_CHANNEL, SELECT_ALARM_FILE_CHANNEL, type FolderSelection } from '../shared/desktop'
 import { loadAiConnection } from './ai-connection'
+import { AiConnectionStore } from './ai-connection-storage'
+import { registerAiConnectionIpc } from './ai-connection-ipc'
 import { BackendController } from './backend-controller'
 import { registerBackendIpc, trustedFrame } from './backend-ipc'
 import { backendLaunch } from './backend-launch'
@@ -54,7 +56,12 @@ app.whenReady().then(() => {
     pythonExecutable: process.env.SHERLOG_PYTHON_EXECUTABLE }),
     resultDirectory: join(app.getPath('userData'), 'results'),
     aiConnection: () => loadAiConnection(app.getPath('userData')) })
-  registerBackendIpc(ipcMain, backend, event => trustedFrame(event, mainWindow, rendererAddress))
+  const aiStore = new AiConnectionStore(app.getPath('userData'), {
+    isEncryptionAvailable:()=>safeStorage.isEncryptionAvailable() && (process.platform!=='linux'||safeStorage.getSelectedStorageBackend()!=='basic_text'),
+    encryptString:value=>safeStorage.encryptString(value), decryptString:value=>safeStorage.decryptString(value)
+  })
+  const aiChanging = registerAiConnectionIpc(ipcMain,aiStore,backend,event=>trustedFrame(event,mainWindow,rendererAddress))
+  registerBackendIpc(ipcMain, backend, event => trustedFrame(event, mainWindow, rendererAddress), aiChanging)
   const cancelExport=registerTimelineExportIpc(ipcMain,backend,event=>trustedFrame(event,mainWindow,rendererAddress),async()=>{
     const result=await dialog.showSaveDialog(mainWindow!,{title:'현재 타임라인 CSV 저장',defaultPath:'sherlog-timeline.csv',filters:[{name:'CSV',extensions:['csv']}]})
     return result.canceled?null:result.filePath||null

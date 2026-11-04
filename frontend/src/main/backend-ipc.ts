@@ -9,11 +9,12 @@ export function trustedFrame(event: IpcMainInvokeEvent, win: BrowserWindow | nul
 }
 
 export function registerBackendIpc(ipc: Pick<IpcMain, 'handle'>, backend: BackendController,
-                                   authorized: (event: IpcMainInvokeEvent) => boolean): void {
+                                   authorized: (event: IpcMainInvokeEvent) => boolean, blocked:()=>boolean=()=>false): void {
   ipc.handle(BACKEND_STATUS_CHANNEL, (event, ...args) => authorized(event) && !args.length ? backend.getStatus() : { state: 'failed', code: 'CALLER_NOT_ALLOWED' })
-  ipc.handle(BACKEND_RESTART_CHANNEL, (event, ...args) => authorized(event) && !args.length ? backend.restart() : { state: 'failed', code: 'CALLER_NOT_ALLOWED' })
+  ipc.handle(BACKEND_RESTART_CHANNEL, (event, ...args) => authorized(event) && !args.length ? blocked() ? {state:'failed',code:'AI_CONFIGURATION_BUSY'} : backend.restart() : { state: 'failed', code: 'CALLER_NOT_ALLOWED' })
   for (const operation of operationIds) ipc.handle(operationChannel(operation), (event, ...args) => {
     if (!authorized(event)) return localError('CALLER_NOT_ALLOWED', 403)
+    if (blocked()) return localError('AI_CONFIGURATION_BUSY')
     if (args.length !== 1) return localError('VALIDATION_ERROR', 422)
     return backend.invoke(operation, args[0])
   })

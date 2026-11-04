@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // -193: OpenAI-compatible endpoint for the backend bootstrap. Stored only as an OS-encrypted
-// file in userData; never in argv, environment, logs or the results DB. Writing it (settings
-// screen/IPC) is a follow-up; the backend validates the values and keeps AI off when they are bad.
+// file in userData; never in argv, environment, logs or the results DB. -278 writes it through
+// AiConnectionStore and fixed trusted-frame IPC; the backend remains authoritative for validation.
 export type AiConnection = { base_url: string; model: string; api_key?: string }
 export const AI_CONNECTION_FILE = 'ai-connection.bin'
 

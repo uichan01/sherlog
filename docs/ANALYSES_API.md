@@ -35,7 +35,7 @@ BE는 AnalysisResponse DTO, 응답 1 MiB, 실제 제공 usage 타입/상한, 선
 
 ## AI 접속 설정과 시작 주입 (-193)
 
-접속값은 OpenAI 호환 엔드포인트 하나다(GMS 또는 vLLM, 어느 쪽인지는 -200 결정). Electron main이 userData의 `ai-connection.bin`(OS safeStorage 암호화)을 읽어 기동마다 비공개 stdin 부트스트랩에 `ai: {base_url, model, api_key?}`로 넣는다. argv·환경 변수·결과 DB·설정 파일에는 넣지 않는다. 값을 저장하는 설정 화면/IPC는 후속이며, 파일이 없거나 복호화되지 않으면 `ai`를 보내지 않는다.
+접속값은 OpenAI 호환 엔드포인트 하나다(GMS 또는 vLLM, 어느 쪽인지는 -200 결정). Electron main이 userData의 `ai-connection.bin`(OS safeStorage 암호화)을 읽어 기동마다 비공개 stdin 부트스트랩에 `ai: {base_url, model, api_key?}`로 넣는다. argv·환경 변수·결과 DB·설정 파일에는 넣지 않는다. 값을 저장하는 설정 화면/IPC는 FE -278에서 구현·검증했다([범위와 검증](AI_CONNECTION_SETTINGS.md), 병합 상태는 Jira·GitLab MR 기록 기준). 파일이 없거나 복호화되지 않으면 `ai`를 보내지 않는다.
 
 | 입력 | 처리 |
 | --- | --- |
