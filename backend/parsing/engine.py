@@ -89,6 +89,29 @@ def parse_file(
     return events, parser.stats(events, started)
 
 
+def parse_sample_lines(rows, *, source_file: str, log_profile: LogTypeProfile,
+                       profile_version: str) -> List[ParsedEvent]:
+    """Parse already decoded, numbered sample rows with the production line parser.
+
+    No fabricated file offsets or missing lines are exposed as real source evidence.
+    Only adjacent sampled lines can continue a preceding event. This validation-only
+    entry point must run in a disposable worker, just like parse_file/check_file.
+    """
+    parser = _LineParser(Path(source_file).name, 'sample', source_file,
+                         log_profile.model_copy(update={'encodings': ['utf-8']}),
+                         profile_version, None, None)
+    events, chunk, previous = [], [], None
+    for line_no, text in sorted(rows):
+        if previous is not None and line_no != previous + 1:
+            events.extend(chunk)
+            chunk = []
+        event = parser._parse_line(text.encode('utf-8'), line_no, 0, chunk, [])
+        if event is not None:
+            chunk.append(event)
+        previous = line_no
+    return events + chunk
+
+
 def read_incremental(
     path: Path,
     log_file: LogFile,

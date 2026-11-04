@@ -117,9 +117,14 @@ def test_invalid_completion_never_becomes_a_candidate(fault):
         if fault == 'wrong-name': reply['profile']['name'] = 'other'
         if fault == 'bad-regex': reply['profile']['log_types'][0]['header']['regex'] = '('
         message['content'] = json.dumps(reply)
-    impl = provider(lambda req: httpx.Response(200, json=data))
-    with pytest.raises(InvalidProposalResponse, match='invalid candidate'):
+    calls = []
+    def handler(req):
+        calls.append(req)
+        return httpx.Response(200, json=data)
+    impl = provider(handler)
+    with pytest.raises(InvalidProposalResponse):
         asyncio.run(impl.generate(request(), max_output_tokens=8000))
+    assert len(calls) == (3 if fault in {'bad-json', 'duplicate', 'extra', 'approved', 'wrong-kind', 'wrong-name', 'bad-regex'} else 1)
 
 
 def test_unreported_usage_stays_null():

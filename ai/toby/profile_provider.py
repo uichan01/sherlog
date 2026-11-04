@@ -1,18 +1,22 @@
 """Cancellable OpenAI-compatible profile generator, separate from Toby search."""
 import json
 import logging
+from pathlib import Path
 
 import httpx
 from pydantic import ValidationError
 
-from api.proposal_provider import CONTEXT_TOKENS, OUTPUT_TOKENS, InvalidProposalResponse, ProposalOutput, ProviderUsage
-from ai.toby.profile_prompt import DraftReply, PROMPT_VERSION, build_messages
+from api.catalog_runner import CatalogRunner
+from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
+                                  ProposalBudgetExceeded, ProposalAttempt, ProposalOutput, ProviderUsage)
+from ai.toby.profile_prompt import DraftReply, PROMPT_VERSION, build_messages, build_repair_messages
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 logger = logging.getLogger('sherlog.profile_proposal')
 _SCHEMA_FIELDS = frozenset('profile reasons name version status source description log_types log_type file_patterns '
     'process_file_patterns encodings header regex ts_format rules id template event_type level param_name '
     'level_group level_map level_default continuation process_type_map'.split())
+CHECK_WORKER = Path(__file__).resolve().parents[2] / 'backend' / 'api' / 'proposal_check_worker.py'
 
 
 def _unique_object(pairs):
@@ -30,7 +34,11 @@ def _json(value):
 
 
 class ProfileProposalProvider:
-    """One request per log kind. No generated code, automatic repair, or fallback profile."""
+    """Generate, execute DATA checks, and repair at most twice per log kind.
+
+    Only schema/sample errors are repairable. HTTP, usage, refusal, truncation,
+    timeout and cancellation never trigger an automatic model retry.
+    """
 
     def __init__(self, connection, count_tokens, *, transport=None):
         self.connection = connection
@@ -50,12 +58,69 @@ class ProfileProposalProvider:
         messages = build_messages(request)
         if type(max_output_tokens) is not int or not 1 <= max_output_tokens <= OUTPUT_TOKENS:
             raise ValueError('Invalid output token budget')
-        if self._count(messages) + max_output_tokens > CONTEXT_TOKENS:
-            raise ValueError('Profile request exceeds context budget')
+        attempts, protected = [], {}
+        runner = CatalogRunner(timeout=10, max_workers=1)
+        try:
+            for number in range(1, MAX_REPAIRS + 2):
+                count = self._count(messages)
+                if count + max_output_tokens > CONTEXT_TOKENS:
+                    raise ProposalBudgetExceeded('Profile request exceeds context budget')
+                raw = await self._call(messages, max_output_tokens)
+                content, usage = self._envelope(raw, max_output_tokens)
+                try:
+                    output = self._output(content, usage, request)
+                except InvalidProposalResponse as error:
+                    feedback = getattr(error, 'feedback', None)
+                    if feedback is None:
+                        raise
+                    attempt = ProposalAttempt(attempt=number, counted_input_tokens=count, usage=usage,
+                                              outcome='schema_invalid')
+                else:
+                    checked = await runner.run({'sample': request.sample.model_dump(mode='json'),
+                        'profile': json.loads(output.profile_json), 'protected': protected}, worker=CHECK_WORKER)
+                    if 'error' in checked:
+                        raise InvalidProposalResponse('Generated profile could not be validated')
+                    attempt = ProposalAttempt(attempt=number, counted_input_tokens=count, usage=usage,
+                        outcome='valid' if checked['complete'] else 'sample_invalid',
+                        sample_total=checked['total'], sample_passed=checked['passed'])
+                    protected.update(checked['protected'])
+                    feedback = self._sample_feedback(checked)
+                    logger.info('Profile sample check: kind=%s problems=%s', request.sample.log_type,
+                                json.dumps(checked['problem_counts'], separators=(',', ':')))
+                attempts.append(attempt)
+                # Counts only. No raw text, rules, paths or generated reasons in logs.
+                logger.info('Profile attempt: kind=%s metrics=%s', request.sample.log_type,
+                            json.dumps(attempt.model_dump(mode='json'), separators=(',', ':')))
+                if attempt.outcome == 'valid':
+                    return output.model_copy(update={'attempts': attempts})
+                if number > MAX_REPAIRS:
+                    raise InvalidProposalResponse('Profile validation failed after bounded repairs')
+                messages = build_repair_messages(request, content, feedback)
+        finally:
+            await runner.close()
+
+    @staticmethod
+    def _sample_feedback(checked):
+        # One example per error signature/rule/file; frequent failures must not
+        # consume every example slot. All original samples stay in the prompt.
+        selected, seen = [], set()
+        for issue in checked['issues']:
+            signature = (tuple(issue['problems']), issue['rule_id'], issue['source_file'])
+            if signature not in seen:
+                selected.append(issue)
+                seen.add(signature)
+            if len(selected) == 24:
+                break
+        return dict(stage='sample_validation', total=checked['total'], passed=checked['passed'],
+                    problem_counts=checked['problem_counts'], failures=selected,
+                    omitted_failure_examples=len(checked['issues'])-len(selected),
+                    validated_examples=checked['examples'][:12], limitation=checked['limitation'])
+
+    async def _call(self, messages, max_output_tokens):
         payload = dict(model=self.connection.model, messages=messages, temperature=0,
                        max_tokens=max_output_tokens, stream=False)
         headers = {'Authorization': 'Bearer ' + (self.connection.api_key or 'EMPTY')}
-        # The BE deadline covers all three calls and cancels this async I/O operation.
+        # The BE deadline covers generation, all repairs, and DATA validation.
         # Per-call clients are closed on success, exceptions and cancellation alike.
         try:
             async with httpx.AsyncClient(timeout=120, trust_env=False, follow_redirects=False,
@@ -73,24 +138,35 @@ class ProfileProposalProvider:
             raise TimeoutError('Profile model timed out') from None
         except httpx.HTTPError:
             raise RuntimeError('Profile model connection failed') from None
-        return self._output(data, request, max_output_tokens)
+        return data
 
-    def _output(self, raw, request, max_output_tokens):
-        stage = 'response_envelope'
+    def _envelope(self, raw, max_output_tokens):
+        """Validate finish/usage before any repair; malformed usage is never hidden."""
         try:
             data = _json(raw)
             choices = data['choices']
             if not isinstance(choices, list) or len(choices) != 1:
-                raise ValueError('Expected one completion')
-            choice = choices[0]
-            message = choice['message']
-            if choice.get('finish_reason') != 'stop' or message.get('refusal') or message.get('tool_calls'):
-                raise ValueError('Completion did not finish normally')
+                raise ValueError()
+            choice, message = choices[0], choices[0]['message']
             content = message['content']
-            if not isinstance(content, str) or not content.strip():
-                raise ValueError('Empty completion')
+            if (choice.get('finish_reason') != 'stop' or message.get('refusal') or message.get('tool_calls')
+                    or not isinstance(content, str) or not content.strip()):
+                raise ValueError()
+            usage_data, usage = data.get('usage'), None
+            if usage_data is not None:
+                usage = ProviderUsage(input_tokens=usage_data.get('prompt_tokens'),
+                                      output_tokens=usage_data.get('completion_tokens'))
+                if ((usage.input_tokens or 0) > CONTEXT_TOKENS-max_output_tokens
+                        or (usage.output_tokens or 0) > max_output_tokens):
+                    raise ValueError()
+            return content, usage
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError):
+            raise InvalidProposalResponse('Profile model returned an invalid candidate') from None
+
+    def _output(self, content, usage, request):
+        stage = 'content_json'
+        try:
             # Reject duplicate keys/NaN and then use DATA's actual strict schema/validators.
-            stage = 'content_json'
             _json(content)
             stage = 'profile_schema'
             reply = DraftReply.model_validate_json(content, strict=True)
@@ -101,15 +177,6 @@ class ProfileProposalProvider:
                 raise ValueError('Profile identity/state mismatch')
             if [kind.log_type for kind in profile.log_types] != [request.sample.log_type]:
                 raise ValueError('Profile log kind mismatch')
-            usage_data = data.get('usage')
-            stage = 'usage'
-            usage = None
-            if usage_data is not None:
-                usage = ProviderUsage(input_tokens=usage_data.get('prompt_tokens'),
-                                      output_tokens=usage_data.get('completion_tokens'))
-                if ((usage.input_tokens or 0) > CONTEXT_TOKENS - max_output_tokens
-                        or (usage.output_tokens or 0) > max_output_tokens):
-                    raise ValueError('Reported usage exceeds budget')
             return ProposalOutput(profile_json=profile.model_dump_json(), model=self.connection.model,
                                   prompt_version=PROMPT_VERSION, reasons=reply.reasons, usage=usage)
         except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError) as error:
@@ -122,4 +189,12 @@ class ProfileProposalProvider:
                              for item in error.errors(include_input=False, include_context=False)[:10]]
             logger.info('Profile candidate rejected: stage=%s fields=%s', stage, locations)
             # Do not expose completion text, samples, endpoint credentials or validation inputs.
-            raise InvalidProposalResponse('Profile model returned an invalid candidate') from None
+            invalid = InvalidProposalResponse('Profile model returned an invalid candidate')
+            if stage in ('content_json', 'profile_schema', 'profile_identity'):
+                details = ([{'field': '.'.join(map(str, item['loc'])), 'type': item['type'], 'message': item['msg'][:500]}
+                            for item in error.errors(include_input=False, include_context=False)[:20]]
+                           if isinstance(error, ValidationError) else [])
+                invalid.feedback = dict(stage=stage, errors=details,
+                    required_identity=dict(name=request.name, version=request.version, status='draft',
+                                           source='llm', log_type=request.sample.log_type))
+            raise invalid from None

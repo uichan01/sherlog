@@ -10,15 +10,34 @@ POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링�
 
 ### 실제 생성기(-202, 2026-11-04)
 
-- `profile-proposal-v2`: DATA의 실제 ParsingProfile JSON Schema, 이벤트별 필수 값, 파서의 헤더/메시지/파일 이름 규칙을 지시한다. 특정 평가 프로파일이나 정답 정규식을 입력하지 않는다. 각 종류의 표본·상대 파일/행·모양 빈도와 사용자 지시를 함께 전달한다. `param_unit`을 규칙 객체 속성으로 만드는 실제 실패를 보고 허용 키/정규식 그룹의 차이를 명시했다.
-- 기존 접속 설정의 GPT-4o 계열 모델로 `/chat/completions`를 호출한다. 종류별 1회, 기본 세 종류 순차 호출이며 자동 재시도·LLM 교정·기본 프로파일 대체는 없다. JSON Mode/Tool Calling 지원을 요구하지 않는다. [Chat Completions 공식 계약](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)을 사용하되 사내 호환 서버 검증은 별도다.
+- 현재 `profile-proposal-v3-repair.2`: DATA의 실제 ParsingProfile JSON Schema, 이벤트별 필수 값, 파서의 헤더/메시지/파일 이름 규칙을 지시한다. 특정 평가 프로파일이나 정답 정규식을 입력하지 않는다. 각 종류의 표본·상대 파일/행·모양 빈도와 사용자 지시를 함께 전달한다. `param_unit`은 규칙 속성이 아닌 이름 있는 정규식 그룹이다.
+- 기존 접속 설정의 GPT-4o 계열 모델로 `/chat/completions`를 호출한다. 세 종류를 순차 처리하며 **종류별 최초 생성1회+검증 피드백 수정 최대2회**, 전체 최대9회다. HTTP 실패·출력 잘림·거절·usage 오류는 자동 재시도하지 않는다. 기본 프로파일로 대신하지 않으며 JSON Mode/Tool Calling 지원을 요구하지 않는다. [Chat Completions 공식 계약](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)을 사용하되 사내 호환 서버 검증은 별도다.
 - 기존 tokenizer로 스키마·지시·표본을 포함한 동일 messages를 계산/전송한다. GPT-4o는 tiktoken 계산에 기존 chat framing 여유128을 추가한 보수적 사전 값이다. `max_tokens=8000`, 각 사전 입력+예약 출력≤30,000을 검사한다. 알려지지 않은 모델은 임의 토크나이저로 대신하지 않으며 사전 값을 실제 usage로 기록하지 않는다.
 - 응답의 `finish_reason=stop`, JSON 중복 키/스키마, 요청 name/version/log_type 및 draft/llm 상태, 실제 usage를 확인한다. 잘린/거절/잘못된 응답은 422 UNSUPPORTED_PROFILE, 접속 실패는 503, 시간 초과는 504로 실패한다. usage가 없으면 null이다.
-- 실패 로그에는 검사 단계와 허용된 스키마 필드명/배열 인덱스만 남긴다. 원시 모델 응답·정규식·검증 예외 메시지·알 수 없는 추가 키는 로깅하지 않는다.
+- 실패 로그에는 검사 단계·허용된 스키마 필드명/배열 인덱스·호출별 토큰/검증 행 수·검사 실패 코드별 수를 남긴다. 원시 모델 응답·정규식·검증 예외 메시지·알 수 없는 추가 키는 로깅하지 않는다.
 - HTTPX async I/O로 취소 시 연결을 정리한다. 세 종류 전체의 기존120초 한도를 유지한다. 키는 부트스트랩의 메모리 접속값에서 HTTP Authorization 헤더에만 전달하며 프롬프트·결과·DB에 기록하지 않는다.
 - 개발·런타임·Windows 잠금 파일에 HTTPX 의존성을 반영했다. 관련 회귀84개, 최종 provider28개, 기동부19개, Windows 번들 경계10개와 API 계약 검사를 통과했다. 실제 GPT-4o 호출·실패·파싱 수치는 [실험 결과](PROFILE_PROPOSAL_RESULTS.md)를 따른다. 설치본·사내 서버는 미검증이다.
 
-**생성 품질의 현재 한계:** v2의 복합 더미 219행 실행은 201로 초안을 저장했지만 Sequence60/80·Submodule38/130·Alarm9/9만 DATA 검증을 통과했다. 이후 단순 합성 형식에서도 422 표본 검증 실패를 관측했다. 초안 저장은 자동 파싱 완성이나 정확도 보장이 아니다. 기존 API는 일부 행을 읽을 수 있는 `partial` 후보도 검토용으로 저장한다. 종류 하나라도 `none`이거나 파일 실패가 있으면 저장하지 않는다. 별도 검증이 `validated`로 바뀌어도 사용자의 승인 전에는 `approved`가 아니다.
+**생성 품질의 현재 한계:** 이전 v2는 복합219행 중107행만 검증 통과한 부분 초안을 저장했다. 현재 실제 provider는 선택된 표본에 알려진 검사 실패가 남으면 최대2회 수정 후422로 종료한다. 별도 원본 파일200행 검사와 수동 프로파일 경로의 기존 `partial` 정책은 유지한다. 최신 단순 합성은30/30행 검증을 통과했지만 소속·단위 의미 오류가 남았고, 이름을 바꾼 별도 합성파일은8/24행만 통과했다. 초안 저장/`validated`는 자동 파싱 완성이나 의미 정확도가 아니다. 사용자의 검토·승인을 유지한다. 전체 실패·수치는 [실험 결과](PROFILE_PROPOSAL_RESULTS.md#검증-피드백-수정-추가-2026-11-04)를 따른다.
+
+### 제한된 자동 수정
+
+```text
+종류 하나의 표본 → 최초 생성 → JSON/스키마/동일 요청 검사
+  → DATA 실제 파서·검증기로 전체 선택 표본 실행
+  → 실패하면 직전 후보 + 검증 피드백을 전달해 수정(최대2회)
+  → 통과한 줄까지 모두 재실행 → 세 종류 병합
+  → 원본 파일별200행 검사·입력 변경 여부 확인 → 검토용 draft 저장
+```
+
+- 피드백: 원래 상대 파일/행·원문·헤더 제거 후 message·적용 규칙·실제 추출값·누락 필드·필요한 캡처 그룹. 실패 조합(사유/규칙/파일)별 최대24예시와 통과 규칙별 최대12예시를 제공하고 제외한 예시 수를 명시한다. 원래 선택한 표본은 수정 요청에도 그대로 유지한다.
+- 스키마 오류에는 필드 경로·검사 유형을 전달한다. 리터럴 매칭은 필드를 채우지 않으며, `process_type_map`만 넣어도 `submodule`이 없으면 실패한다는 실행 의미를 명시한다.
+- 수정을 위해 별도 정답 규칙/장비 이름/수치 기준을 주입하지 않는다. 앞선 assistant 후보와 최신 피드백만 유지하며 실패 이력 전체를 누적하지 않는다.
+- 선택된 표본의 모든 줄을 DATA `parse_sample_lines`/행·템플릿 검사로 다시 확인한다. 연속되지 않은 표본을 continuation으로 합치지 않는다. 종류 파일 패턴·공정 파일 표기, 식별자의 숫자 접미사만 추출하는 경우도 검사한다.
+- 앞서 검증을 통과한 이벤트의 타입·시각·소속·값을 없애거나 바꾸면 `regression:*`으로 재검토한다. `info`를 구체 이벤트로 세분화하거나 새 필드를 추가하는 것은 허용한다. 이것은 기존에 잘못 분류된 값의 의미를 자동 판별하는 기능은 아니다.
+- 검증은 원문을 임시 파일에 쓰지 않고 별도 `proposal_check_worker.py`에서 수행한다. 생성된 정규식의 조회·매칭은 작업자에서만 실행하며10초 초과/취소 시 자식을 정리한다. 전체 요청120초 제한은 그대로다.
+- 입력+예약출력8,000≤30,000을 **수정 호출마다** 다시 계산한다. 넘으면 표본/실패 원문을 몰래 잘라 계속하지 않고422 TOKEN_BUDGET_EXCEEDED로 종료한다. 수정 한도 후 검사 실패가 남으면422이며 DB에 초안을 저장하지 않는다.
+- 필수 값/형식 검사는 의미 정답 검사가 아니다. PM과 Submodule 구분, 레시피 의미, 선택 사항인 단위, 아직 관측하지 못한 이름·형식은 별도 검토/파일 평가가 필요하다.
 
 ## HTTP 요청과 응답
 
@@ -64,8 +83,9 @@ DATA는 알려진 SEMES LOT/wafer 자리에서 발견한 값을 같은 모양의
 | ProposalInput | name, version, DATA LogSample 하나, instructions. 파일 경로는 상대 source_file이며 LogSample text는 DATA 가명 처리 결과 |
 | count_input_tokens(request) → int | **실제 사용할 모델의 토크나이저**로 전체 지시문·스키마·입력 직렬화까지 센 정확한 입력 토큰 수. bool/음수/None/추정치 불가 |
 | generate(request, max_output_tokens=8000) | 동일 입력으로 한 종류의 ParsingProfile JSON을 생성. 취소를 준수하고 모델·프롬프트 선택/보완은 AI가 담당 |
-| ProposalOutput | profile_json(최대 1MiB), model, prompt_version, reasons, usage |
+| ProposalOutput | profile_json(최대 1MiB), model, prompt_version, reasons, usage, attempts(선택) |
 | ProviderUsage 또는 null | 실제 제공된 input_tokens/output_tokens만 기록. 일부/전체 미제공은 null. 추정 샘플 토큰으로 채우지 않음 |
+| ProposalAttempt | attempt(1~3), counted_input_tokens, usage, outcome(schema_invalid/sample_invalid/valid), sample_total/sample_passed. 원문 없음 |
 
 세 종류를 sequence→submodule→alarm 순으로 요청하며 **각 호출마다** 전체 입력+예약 출력 8000≤30000을 검사한다. DATA UTF-8 바이트/3 추정치는 표본 선택에만 쓴다. 이 추정치를 모델 usage로 저장하거나 정확한 토큰 계산을 대신하지 않는다. 토큰 초과는 422 TOKEN_BUDGET_EXCEEDED이며 provider 생성 호출을 하지 않는다. 실제 제공 usage도 한도를 검사한다. 생성·토큰 계산에서 발생한 원시 예외 메시지는 공개하지 않는다.
 
@@ -73,7 +93,7 @@ DATA는 알려진 SEMES LOT/wafer 자리에서 발견한 값을 같은 모양의
 
 ## 저장·시간 제한·늦은 결과
 
-generation_json에는 종류별 모델·프롬프트 버전·이유·실제 usage, 선택한 파일/행 참조, DATA의 실제 읽은 입력 행 수와 선택 행 수, 추정 표본 토큰, 200행 검증의 수치, 토큰 정책·시각을 보관한다. 원시 프롬프트·응답·샘플 text·키는 저장하지 않는다. generation 공개 허용 필드에 policy를 추가했다. 기존 parsing_profile 4개 컬럼과 DATA DTO를 유지한다.
+generation_json에는 종류별 모델·프롬프트 버전·이유·최종 호출 usage, 선택한 파일/행 참조, DATA의 실제 읽은 입력 행 수와 선택 행 수, 추정 표본 토큰, 200행 검증의 수치, 토큰 정책·시각을 보관한다. `attempts`는 호출별 실제 사용량/검사 결과이며 `aggregate_usage`는 최초 생성과 수정 호출의 합이다. 어느 호출이 usage를 보고하지 않으면 해당 합계 필드는null로 두어 일부 합계를 전체 사용량으로 보이지 않는다. 3만 토큰 제한은 합계가 아닌 각 호출에 적용한다. 공개 generation 허용 키에 두 필드를 추가했으며 기존 usage는 최종 호출 의미를 유지한다. 원시 프롬프트·응답·샘플 text·키는 저장하지 않는다. 기존 parsing_profile 4개 컬럼과 DATA DTO를 유지한다.
 
 제안은 전역 1개, 전체 준비 예산 최대 120초다. 메타데이터는 카탈로그의 5초·2개 제한, 샘플러는 30초·1개, 내용 검증은 기존 ProfileRunner의 2개 작업자·파일당 30초 제한을 공유한다. 전체 준비 시간 초과는 504 AI_TIMEOUT이며 자식 정리를 기다린다. 따라서 취소 정리 시간은 응답까지 추가될 수 있다.
 

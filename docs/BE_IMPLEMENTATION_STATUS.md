@@ -1,5 +1,7 @@
 # BE 구현 현황과 남은 작업
 
+> 2026-11-04 -202 후속: 실제 생성기에 DATA 검증 피드백 수정(종류별 최대2회)을 추가했다. 전체 선택 표본 재검사·이전 근거 손실 차단·작업자 시간 제한·수정 호출별3만 토큰·호출별/합계 usage를 연결했다. 최종 관련93개, DATA 엔진/validator 포함61개(일부 중복), API 계약·번들10개 통과. 실제 GPT-4o API5실행/18요청+진단3요청에서 단순 입력2실행은30/30행 검증, 복합3실행은 실패를422로 차단했다. 별도 입력에서는 의미 필드8/24 및 이름 변경 시 파싱8/24여서 자동 생성 품질 보완이 남는다. [전체 결과](PROFILE_PROPOSAL_RESULTS.md#검증-피드백-수정-추가-2026-11-04)를 따른다. dev 미병합이며 기존 수동 승인·Toby 사건 판단·프론트는 변경하지 않았다.
+
 > 2026-11-04 -202 구현: 최신 dev 8398d8d에서 `feat/S15P31B107-202-profile-proposal-provider`를 생성했다. 기존 -70의 표본·검증·draft 저장에 실제 `ProfileProposalProvider`를 주입하고, 취소 가능한 HTTP 호출·엄격한 JSON/usage 검사·30,000토큰 한도를 연결했다. 관련 회귀84개·최종 provider28개·기동19개·번들 경계10개·API 계약 통과. GPT-4o 실제 API8실행 중 초안 저장2회/검증 거부6회를 확인했고, 복합 더미의 기본 v2는107/219행만 DATA 검증 통과여서 생성 품질 보완이 남았다([실험 결과](PROFILE_PROPOSAL_RESULTS.md)). 원인 분석 모델 정확도 평가가 아니며 dev 미병합이다. -203은 MR !231/dev 0b7c38e로 병합·Jira 완료돼 아래 작업 브랜치 상태 기록은 과거 이력이다.
 
 > 2026-11-04 KST · dev 88282a2 기준 · -82·-83·-181·-186·-187·-196·-193·-269 병합·Jira 완료 · 남은 BE: -89 목표 PC 성능, -228 AI 모듈 번들(-202/-203 대기)
@@ -74,7 +76,7 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 
 | Jira | dev에 반영된 기반 | 남은 검증 |
 | --- | --- | --- |
-| -70 | [AI 프로파일 제안](PROFILE_PROPOSALS_API.md), DATA 표본→제공자 포트→후보 검증→draft 저장 | -202 작업 브랜치에서 실제 생성기를 연결·회귀 검증했다. 실호출 검증·dev 병합은 대기. 접속값/provider 미지정 시 503 유지 |
+| -70 | [AI 프로파일 제안](PROFILE_PROPOSALS_API.md), DATA 표본→제공자 포트→후보 검증→draft 저장 | -202 작업 브랜치에서 실제 생성기·제한된 수정·실호출 검증을 진행했다. 의미 정확도/다른 형식 품질과 dev 병합은 대기. 접속값/provider 미지정 시503 유지 |
 | -79 | [요청형 AI 관리](ANALYSES_API.md), 접수/이력·중복 방지·취소·timeout/복구. MR !111, dev 39f7721 | 실제 사건 분석 provider 연결·실호출. 기본 provider 없음 |
 | -85 | [근거·검증](EVIDENCE_PIPELINE.md), exact prompt/tokenizer 포트·선별 장부·인용·수치/상태·의미 검토. MR !112, dev 8d34e23 | 실제 -77/-80 결과와 AI tokenizer/reviewer·품질 평가 |
 | -88 | [Windows 번들](WINDOWS_PACKAGING.md), embeddable Python 3.14.10·고정 wheel·기동/보존·오류 회귀. MR !90, dev ec4ccad | 실제 전체 분석·선택 AI 모듈·새 Windows/목표 PC·OS 공간 소진 등 최종 제품 검증(-228/-89) |

@@ -10,7 +10,8 @@ from api.errors import ApiError
 from api.profile_models import Selection
 from api.profile_repository import public_record, record_tag
 from api.profile_service import PROBE
-from api.proposal_provider import CONTEXT_TOKENS, OUTPUT_TOKENS, InvalidProposalResponse, ProposalInput, ProposalOutput
+from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
+                                  ProposalBudgetExceeded, ProposalInput, ProposalOutput, aggregate_usage)
 from api.settings_service import invalid
 from parsing.catalog import root_dir
 from parsing.models import LogFile
@@ -129,6 +130,8 @@ class ProposalService:
                 raw = await self._invoke(self.provider.generate(request.model_copy(deep=True), max_output_tokens=OUTPUT_TOKENS), deadline)
             except TimeoutError:
                 raise timeout() from None
+            except ProposalBudgetExceeded:
+                raise ApiError(422, 'TOKEN_BUDGET_EXCEEDED', '수정 요청의 전체 입력과 예약 출력을 30000토큰 안에 넣을 수 없습니다.') from None
             except InvalidProposalResponse:
                 raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.') from None
             except Exception:
@@ -140,10 +143,16 @@ class ProposalService:
                     raise ValueError('Candidate identity or state mismatch.')
                 if [item.log_type for item in profile.log_types] != [sample.log_type]:
                     raise ValueError('Candidate kind mismatch.')
-                usage = output.usage
-                if usage is not None and ((usage.input_tokens or 0)+(usage.output_tokens or 0) > CONTEXT_TOKENS
-                        or (usage.input_tokens or 0) > CONTEXT_TOKENS-OUTPUT_TOKENS or (usage.output_tokens or 0) > OUTPUT_TOKENS):
-                    raise ValueError('Actual usage exceeded budget.')
+                if output.attempts:
+                    if ([a.attempt for a in output.attempts] != list(range(1, len(output.attempts)+1))
+                            or output.attempts[-1].outcome != 'valid'
+                            or output.attempts[-1].usage != output.usage
+                            or output.attempts[0].counted_input_tokens != count):
+                        raise ValueError('Inconsistent generation attempt accounting.')
+                for usage in [output.usage] + [a.usage for a in output.attempts]:
+                    if usage is not None and ((usage.input_tokens or 0)+(usage.output_tokens or 0) > CONTEXT_TOKENS
+                            or (usage.input_tokens or 0) > CONTEXT_TOKENS-OUTPUT_TOKENS or (usage.output_tokens or 0) > OUTPUT_TOKENS):
+                        raise ValueError('Actual per-call usage exceeded budget.')
             except (ValueError, TypeError):
                 raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.') from None
             profiles.append(profile);outputs.append(output);counts.append(count)
@@ -184,11 +193,15 @@ class ProposalService:
                 'prompt_version':{s.log_type:o.prompt_version for s,o in zip(samples,outputs)},
                 'reasons':{s.log_type:o.reasons for s,o in zip(samples,outputs)},
                 'usage':{s.log_type:None if o.usage is None else o.usage.model_dump(mode='json') for s,o in zip(samples,outputs)},
+                'attempts':{s.log_type:[a.model_dump(mode='json') for a in o.attempts] for s,o in zip(samples,outputs)},
+                'aggregate_usage':{s.log_type:(aggregate_usage(o.attempts).model_dump(mode='json') if o.attempts
+                    else None if o.usage is None else o.usage.model_dump(mode='json')) for s,o in zip(samples,outputs)},
                 'sample_refs':[], 'samples':{}, 'requested_at':requested,
                 'generated_at':datetime.now(timezone.utc).isoformat().replace('+00:00','Z'),
                 'policy':{'context_tokens':CONTEXT_TOKENS,'reserved_output_tokens':OUTPUT_TOKENS,
                     'sample_tokens':SAMPLE_TOKENS,'sample_counter':'DATA utf8-bytes/3 estimate',
-                    'counted_input_tokens':dict(zip(KINDS,counts)), 'seed':0,'validation_max_lines':200}}
+                    'counted_input_tokens':dict(zip(KINDS,counts)), 'seed':0,'validation_max_lines':200,
+                    'max_repairs_per_kind':MAX_REPAIRS, 'usage_semantics':'usage=final call; aggregate_usage=all attempts'}}
             for sample in samples:
                 rows = sample.block+sample.lines
                 for line in rows:

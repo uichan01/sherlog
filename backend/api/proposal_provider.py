@@ -3,7 +3,7 @@
 No default provider, credentials, model selection or simulated production result.
 One generate call consumes one DATA log-kind sample. Cancellation is required.
 """
-from typing import Protocol
+from typing import Literal, Protocol
 
 from pydantic import Field
 
@@ -12,10 +12,15 @@ from parsing.sampling import LogSample
 
 CONTEXT_TOKENS = 30_000
 OUTPUT_TOKENS = 8_000
+MAX_REPAIRS = 2
 
 
 class InvalidProposalResponse(ValueError):
     """The model responded, but the candidate/usage was invalid (never a success)."""
+
+
+class ProposalBudgetExceeded(ValueError):
+    """A complete initial or repair request cannot fit the per-call budget."""
 
 
 class ProposalInput(ApiModel):
@@ -30,12 +35,31 @@ class ProviderUsage(ApiModel):
     output_tokens: int | None = Field(default=None, ge=0)
 
 
+class ProposalAttempt(ApiModel):
+    attempt: int = Field(ge=1, le=MAX_REPAIRS + 1)
+    counted_input_tokens: int = Field(ge=0, le=CONTEXT_TOKENS-OUTPUT_TOKENS)
+    usage: ProviderUsage | None = None
+    outcome: Literal['schema_invalid', 'sample_invalid', 'valid']
+    sample_total: int | None = Field(default=None, ge=0)
+    sample_passed: int | None = Field(default=None, ge=0)
+
+
+def aggregate_usage(attempts):
+    """Never present a partial sum of unreported tokens as a complete usage total."""
+    values = {}
+    for name in ('input_tokens', 'output_tokens'):
+        parts = [getattr(item.usage, name, None) for item in attempts]
+        values[name] = sum(parts) if parts and all(p is not None for p in parts) else None
+    return ProviderUsage(**values)
+
+
 class ProposalOutput(ApiModel):
     profile_json: str = Field(max_length=1024*1024, repr=False)
     model: str = Field(min_length=1, max_length=200)
     prompt_version: str = Field(min_length=1, max_length=200)
     reasons: list[str] = Field(max_length=20)
     usage: ProviderUsage | None = None
+    attempts: list[ProposalAttempt] = Field(default_factory=list, max_length=MAX_REPAIRS + 1)
 
 
 class ProposalProvider(Protocol):
