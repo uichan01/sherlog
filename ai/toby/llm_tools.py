@@ -50,6 +50,30 @@ class InvestigationTools:
         row=self.db.execute("SELECT name FROM executions WHERE id=?",(eid,)).fetchone()
         return row[0] if row else "PROCESS"
 
+    def normal_comparisons(self, event) -> list[dict]:
+        """Compare a raw event with its own recipe/Step, never its parent's Step.
+
+        A selected sample range is a reference, not a hardware alarm limit.
+        Unknown or undersampled references produce no numeric judgment.
+        """
+        process = self.db.execute("SELECT recipe FROM executions WHERE id=?",
+                                  (event["process_id"],)).fetchone()
+        recipe = process[0] if process else None
+        step = self._step_name(event["step_id"])
+        output = []
+        for reading in self.db.execute("SELECT metric,value,unit FROM readings WHERE event_id=?",
+                                       (event["id"],)):
+            ref = self.metric_refs.get((recipe, step, event["module"], reading["metric"], reading["unit"]))
+            if ref is None or ref["sample_count"] < 5:
+                continue
+            output.append(dict(event_id=event["id"], recipe=recipe, step=step,
+                               step_id=event["step_id"], module=event["module"],
+                               metric=reading["metric"], unit=reading["unit"], value=reading["value"],
+                               normal_min=ref["min"], normal_max=ref["max"], sample_count=ref["sample_count"],
+                               outside_normal_range=not ref["min"] <= reading["value"] <= ref["max"],
+                               basis="selected_normal_sample_range_not_fault_confirmation"))
+        return output
+
     def _rank(self, event: sqlite3.Row, counts: Counter) -> tuple[int,list[str]]:
         score=0
         why=[]
@@ -193,24 +217,25 @@ class InvestigationTools:
             column="step_id" if execution["kind"]=="step" else "execution_id"
             rows=self.db.execute(f"SELECT e.* FROM events e WHERE e.{column}=? ORDER BY e.ts,e.id",(eid,)).fetchall()
             recipe=execution["recipe"] or self._process_recipe()
-            step=self._step_name(eid if execution["kind"]=="step" else execution["parent_id"])
+            steps=sorted({self._step_name(e["step_id"]) for e in rows})
             deviations=[]
             for e in rows:
+                step=self._step_name(e["step_id"])
                 key=(recipe,step,e["module"],e["template"])
                 if ((recipe,step,e["module"]) in self.template_groups
                         and key not in self.template_refs
                         and e["kind"] not in ("run","end","step_start")):
-                    deviations.append({"event_id":e["id"],"type":"template_absent_in_selected_normal"})
-                for m in self.db.execute("SELECT * FROM readings WHERE event_id=?",(e["id"],)):
-                    ref=self.metric_refs.get((recipe,step,e["module"],m["metric"],m["unit"]))
-                    if ref and ref["sample_count"]>=5 and not ref["min"]<=m["value"]<=ref["max"]:
-                        deviations.append({"event_id":e["id"],"type":"outside_normal_sample_range",
-                                           "metric":m["metric"],"value":m["value"],"normal_min":ref["min"],
-                                           "normal_max":ref["max"],"sample_count":ref["sample_count"]})
+                    deviations.append({"event_id":e["id"],"type":"template_absent_in_selected_normal",
+                                       "recipe":recipe,"step":step,"step_id":e["step_id"]})
+                deviations.extend(dict(comparison, type="outside_normal_sample_range")
+                                  for comparison in self.normal_comparisons(e)
+                                  if comparison["outside_normal_range"])
             start=cursor*PAGE
             page=deviations[start:start+PAGE]
             self.visible.update(x["event_id"] for x in page)
-            return {"summary":{"execution_id":eid,"recipe":recipe,"step":step,
+            return {"summary":{"execution_id":eid,"recipe":recipe,
+                "step":steps[0] if len(steps)==1 else None,"steps":steps,
+                "reference_selection":"each_event_recipe_and_step",
                 "normal_source":self.normal.get("source"),"rows_scanned":len(rows),
                 "deviation_count":len(deviations),"cursor":cursor,
                 "next_cursor":cursor+1 if start+PAGE<len(deviations) else None},

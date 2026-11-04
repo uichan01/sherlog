@@ -11,6 +11,7 @@ from .signal_lifecycle import observe_lifecycles, resolve_first_signal
 from .attribution_validation import validate_attribution
 from .parallel_evidence_analyzer import _followup_input, semantic_issues
 from .parallel_evidence_tools import InvestigationToolsV3
+from .review_context import build_review_input
 
 
 FOLLOWUP_SYSTEM = """Review observed parallel executions for one selected incident.
@@ -34,6 +35,21 @@ If no link is observed, use not_established. If a different request's warning
 recovered, use separate_or_recovered. If the same request recovered before a
 later failure, preserve the recovery as counterevidence and state uncertainty.
 Never cite a recovery as supporting a failure link. Cite only visible raw IDs.
+
+These entries may include earlier executions discovered during search, not only
+functions whose lifetimes overlap. Review the retained search memory and the
+per-event normal comparisons, including earlier Steps. A comparison against a
+different Step's reference is invalid. First retained evidence is not necessarily
+the true onset, and missing coverage is not evidence of no recovery.
+
+Judge three separate questions: what abnormality was observed, what raw evidence
+connects it to the selected incident, and whether a physical cause is confirmed.
+linked_candidate means an investigation candidate with a supported POSSIBLE
+relationship; it does not mean proven physical causation. Lack of physical proof
+alone is not a reason for not_established. A shared identifier alone also does not
+force linked_candidate: evaluate the meaning of the messages, chronology,
+condition-matched deviations, recovery and conflicting identifiers. Cite both
+ends of a proposed link and retain counterevidence. Never infer hardware failure.
 """
 
 
@@ -44,6 +60,8 @@ physical cause. Return JSON only with a single corrected assessment under
 Use the same fields and allowed values as the prior assessment. Check key+value
 identity, recovery chronology, support versus counter IDs. A physical cause
 cannot be inferred from time overlap or shared identifier alone.
+linked_candidate denotes a possible incident relationship, not proof of physical
+causation. Lack of physical proof alone does not refute an observed possible link.
 """
 
 
@@ -95,10 +113,8 @@ def analyze_v4(tools: InvestigationToolsV3, *, base_url: str | None,
     result["strategy"] = "Toby-v4-neutral-evidence-review"
     if dry_run:
         return result
-    followup = _followup_input(tools, result["answer"])
-    observed = followup.pop("parallel_candidates")
-    followup["observed_parallel_executions"] = observed
-    followup["instruction"] = "Select supporting and counter evidence before relation; inspect raw text for explicit cross-module links."
+    followup = build_review_input(tools, result)
+    observed = followup['observed_parallel_executions']
     result["parallel_followup_input"] = followup
     visible = {x["id"] for x in followup["raw_events"]}
     if observed:
@@ -128,7 +144,11 @@ def analyze_v4(tools: InvestigationToolsV3, *, base_url: str | None,
         raw_ids.update(x["id"] for x in followup["raw_events"] if x["execution_id"] == obs["focus_execution_id"])
         payload = {"observed_execution": obs, "previous_assessment": by_id.get(eid),
                    "validation_issues": related or issues,
-                   "raw_events": [x for x in followup["raw_events"] if x["id"] in raw_ids]}
+                   "raw_events": followup["raw_events"],
+                   "normal_comparisons": followup['normal_comparisons'],
+                   "search_memory": followup['search_memory'],
+                   "search_history": followup['search_history'],
+                   "review_coverage": followup['review_coverage']}
         revised = _json_response(base_url, model, REVIEW_SYSTEM,
                                  json.dumps(payload, ensure_ascii=False), max_tokens=650)
         review_calls.append({"execution_id": eid, "input": payload, "response": revised})
@@ -156,10 +176,10 @@ def analyze_v4(tools: InvestigationToolsV3, *, base_url: str | None,
     result["api_calls"] = CALL_USAGE.copy()
     if issues and result["status"] == "VALID_CITATIONS":
         result["status"] = "INVALID_PARALLEL_ASSESSMENT"
-    result["signal_lifecycles"] = observe_lifecycles(tools, result)
-    result["answer"]["cause_candidates"] = build_cause_candidates(result)
     if reconcile_answer(result) and result["status"] == "VALID_CITATIONS":
         result["status"] = "INCONSISTENT_FINAL_ANSWER"
+    result["signal_lifecycles"] = observe_lifecycles(tools, result)
     resolve_first_signal(tools, result)
     validate_attribution(tools, result)
+    result["answer"]["cause_candidates"] = build_cause_candidates(result)
     return result

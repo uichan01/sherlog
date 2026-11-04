@@ -39,6 +39,13 @@ observation, not the first signal of this incident or a strong cause candidate.
 Do not infer physical recovery or unrelatedness from a recovery word alone;
 check the supplied execution, request/channel identifiers, and later events.
 Use null if the available raw events do not establish a first abnormal observation.
+For a non-null first_observed_signal_id, include a finding whose event_id is that
+ID and describe both its abnormal observation and its incident link. Being cited
+as supporting context, sharing an execution, or preceding an ERROR does not make
+a command or ordinary waiting message abnormal. Use per-event normal comparisons
+with the matching recipe/Step/unit. A possible incident relationship and an
+unconfirmed physical cause can coexist. Review earlier retained observations;
+do not substitute the first row of a later page for an earlier relevant signal.
 primary_event_id is the single most informative raw event for an engineer to open
 first. It may be later than first_observed_signal_id and may be a clearer direct
 error message. Do not copy primary_event_id into first_observed_signal_id by default.

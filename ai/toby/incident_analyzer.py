@@ -223,10 +223,11 @@ def _search_memory(trace: list[dict], max_chars: int = 10000) -> dict:
             for deviation in result.get('deviations', []):
                 row = known.get(deviation.get('event_id'), {})
                 scope = result.get('summary', {})
-                group = (scope.get('execution_id'), scope.get('step'), row.get('step_id'),
+                reference_step = deviation.get('step', scope.get('step'))
+                group = (scope.get('execution_id'), reference_step, row.get('step_id'),
                          deviation.get('type'), deviation.get('metric'))
-                point = dict(deviation, reported_reference_step=scope.get('step'),
-                             reported_recipe=scope.get('recipe'), event_step_id=row.get('step_id'),
+                point = dict(deviation, reported_reference_step=reference_step,
+                             reported_recipe=deviation.get('recipe', scope.get('recipe')), event_step_id=row.get('step_id'),
                              reference_is_tool_reported_not_independently_verified=True)
                 comparisons.setdefault(group, []).append(point)
     comparison_rows = []
@@ -378,6 +379,11 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
     if search_ledger:
         final_context["search_history"]=_compact_history(history)
         final_context['search_memory']={key: value for key, value in memory.items() if key != 'raw_events'}
+    if callable(getattr(tools, 'normal_comparisons', None)):
+        representatives = {row['id']: row for row in [*(memory['raw_events'] if memory else []), *protected]}
+        final_context['normal_comparisons'] = [comparison for row in representatives.values()
+                                               for comparison in tools.normal_comparisons(row)]
+        final_context['normal_comparison_scope'] = 'retained_representatives_only_not_full_process'
     final_text=_bounded(final_context,52000)
     answer=_json_response(base_url,model,final_system,final_text,max_tokens=3000)
     issues=_schema_issues(answer)
