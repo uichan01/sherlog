@@ -32,7 +32,7 @@ class TobyPlan(BaseModel):
 
 class TobyProvider:
     engine = 'toby'
-    prompt_version = 'toby-v4-observation-review-v1'
+    prompt_version = 'toby-v4-observation-review-v2'
     context_version = 'toby-v1'  # Also used as the stored public validation schema version.
 
     def __init__(self, *, base_url, model, count_tokens, tokenizer_version, rounds=5):

@@ -1,5 +1,4 @@
 """Regression cases for remembered evidence and separate event roles."""
-import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -9,6 +8,7 @@ from ai.toby.incident_analyzer import _search_memory
 from ai.toby.llm_tools import event_dict
 from ai.toby.log_pipeline import connect, ingest
 from ai.toby.parallel_evidence_tools import InvestigationToolsV3
+from ai.toby.parallel_evidence_analyzer import semantic_issues
 from ai.toby.review_context import build_review_input
 from ai.toby.rule_detector import detect
 
@@ -128,6 +128,30 @@ class ObservationReviewTest(unittest.TestCase):
         result['search_memory'] = dict(known_raw_event_ids=[999999], raw_events=[], complete_coverage=False)
         review = build_review_input(self.tools, result)
         self.assertNotIn(999999, {r['id'] for r in review['raw_events']})
+
+    def test_search_can_add_an_execution_missing_from_initial_review_targets(self):
+        row = self.row('Pressure: 10.8')
+        self.tools.last_facts['parallel_relation_evidence'] = []
+        result = self.result(self.row('Await response'))
+        result['trace'] = [dict(tool_results=[dict(result=dict(raw_events=[row]))])]
+        result['search_memory'] = _search_memory(result['trace'])
+        review = build_review_input(self.tools, result)
+        self.assertIn(row['execution_id'], review['review_coverage']['added_execution_ids'])
+        item = next(o for o in review['observed_parallel_executions'] if o['execution_id'] == row['execution_id'])
+        self.assertTrue(item['shared_identifier_links'])
+        self.assertEqual(item['causal_relation'], 'not_determined_by_backend')
+
+    def test_ignored_link_requests_review_without_auto_promoting_causality(self):
+        expected = dict(shared_identifier_links=[dict(focus_event_id=3)], different_identifiers=[], recovery_observations=[])
+        answer = dict(relation='not_established', recovery_status='unknown',
+                      supporting_event_ids=[], counter_event_ids=[])
+        self.assertIn('observed_identifier_link_not_addressed_by_citations', semantic_issues(expected, answer))
+        self.assertEqual(answer['relation'], 'not_established')
+
+    def test_unknown_or_sparse_normal_reference_does_not_create_deviation(self):
+        row = self.row('Pressure: 10.8')
+        self.tools.metric_refs = {}
+        self.assertEqual(self.tools.normal_comparisons(row), [])
 
 
 if __name__ == '__main__':

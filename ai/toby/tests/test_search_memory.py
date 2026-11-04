@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from ai.toby.backend_bridge import _raw_ids_in_model_requests
-from ai.toby.incident_analyzer import _compact_history, _search_history_entry, _search_memory, analyze
+from ai.toby.incident_analyzer import _compact_history, _final_context_text, _search_history_entry, _search_memory, analyze
 
 
 def event(number, value, *, step=1, unit='Pa'):
@@ -20,6 +20,19 @@ def trace_entry(number, rows):
 
 
 class SearchMemoryTest(unittest.TestCase):
+    def test_boundary_volume_cannot_displace_required_final_error_or_earlier_memory(self):
+        packet = dict(incident=dict(execution_id=1), anchor=dict(id=99), execution_graph=[],
+                      boundary_events=[dict(id=i+100, message='Run ' * 100) for i in range(15)],
+                      raw_events=[event(1, 1), event(2, 3)])
+        bounded = json.loads(_final_context_text(packet, {1, 2}, max_chars=1500))
+        self.assertEqual({r['id'] for r in bounded['raw_events']}, {1, 2})
+        self.assertTrue(bounded['boundaries_truncated'])
+
+    def test_required_final_evidence_over_budget_fails_explicitly(self):
+        packet = dict(incident={}, anchor=dict(id=99), raw_events=[event(1, 1)])
+        with self.assertRaisesRegex(ValueError, 'final_evidence_budget_exceeded'):
+            _final_context_text(packet, {1}, max_chars=50)
+
     def test_first_values_and_extremes_survive_later_pages_and_duplicates(self):
         trace = [trace_entry(1, [event(1, 1), event(2, 5)]),
                  trace_entry(2, [event(2, 5), event(3, 3)]), trace_entry(3, [event(4, 4)])]

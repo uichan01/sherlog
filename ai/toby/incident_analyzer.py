@@ -129,6 +129,39 @@ def _bounded(value: dict, max_chars: int) -> str:
     return json.dumps(copy,ensure_ascii=False,default=str)
 
 
+def _final_context_text(value: dict, required_raw_ids: set[int], max_chars=52000) -> str:
+    """Bound final input while preserving incident and retained search evidence.
+
+    The graph already summarizes boundary rows. Optional boundary duplicates
+    must not displace the direct error, recovered signal or earliest retained
+    measurement. Fail explicitly if required evidence itself cannot fit.
+    """
+    packet = json.loads(json.dumps(value, ensure_ascii=False))
+    required_boundaries = {packet['anchor']['id']}
+    for node in packet.get('execution_graph', []):
+        if node['id'] in (packet['incident'].get('execution_id'), packet['incident'].get('process_id')):
+            required_boundaries.update((node.get('start_event_id'), node.get('end_event_id')))
+    original_ids = {r['id'] for r in packet.get('raw_events', [])}
+    while len(json.dumps(packet, ensure_ascii=False)) > max_chars:
+        boundary = next((r for r in reversed(packet.get('boundary_events', []))
+                         if r['id'] not in required_boundaries and r['id'] not in required_raw_ids), None)
+        optional = next((r for r in reversed(packet.get('raw_events', []))
+                         if r['id'] not in required_raw_ids), None)
+        if boundary is not None:
+            packet['boundary_events'].remove(boundary)
+            packet['boundaries_truncated'] = True
+        elif optional is not None:
+            packet['raw_events'].remove(optional)
+            packet['normal_comparisons'] = [c for c in packet.get('normal_comparisons', [])
+                                            if c['event_id'] != optional['id']]
+        else:
+            raise ValueError('final_evidence_budget_exceeded: partition incident evidence')
+    included = {r['id'] for r in packet.get('raw_events', [])}
+    if not (required_raw_ids & original_ids) <= included:
+        raise ValueError('Required raw evidence was lost from final context')
+    return json.dumps(packet, ensure_ascii=False)
+
+
 def _search_history_entry(number: int, decision: dict, outputs: list[dict]) -> dict:
     """Keep the model's purpose separate from facts returned by search tools."""
     entry = {"round": number, "llm_reason_unverified": str(decision.get("reason", ""))[:240],
@@ -384,7 +417,9 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
         final_context['normal_comparisons'] = [comparison for row in representatives.values()
                                                for comparison in tools.normal_comparisons(row)]
         final_context['normal_comparison_scope'] = 'retained_representatives_only_not_full_process'
-    final_text=_bounded(final_context,52000)
+    required_raw_ids={r['id'] for r in [*protected, *(memory['raw_events'] if memory else [])]}
+    required_raw_ids.update(r['id'] for r in evidence if r.get('kind') in ('error', 'alarm'))
+    final_text=_final_context_text(final_context, required_raw_ids)
     answer=_json_response(base_url,model,final_system,final_text,max_tokens=3000)
     issues=_schema_issues(answer)
     if issues:

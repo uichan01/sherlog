@@ -10,7 +10,6 @@ from copy import deepcopy
 import json
 
 from .incident_analyzer import _compact_history
-from .llm_tools import event_dict
 from .parallel_evidence_analyzer import _followup_input
 from .parallel_evidence_tools import identifiers, is_recovery
 
@@ -27,7 +26,7 @@ def _representatives(rows, limit=6):
 
 
 def build_review_input(tools, result: dict, *, max_chars=52000, max_raw=80) -> dict:
-    base = _followup_input(tools, result['answer'])
+    base = _followup_input(tools, result['answer'], max_raw_events=max_raw)
     observations = {item['execution_id']: deepcopy(item) for item in base.pop('parallel_candidates')}
     original_ids = set(observations)
     known = {row['id']: row for row in base['raw_events']}

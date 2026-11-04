@@ -9,47 +9,43 @@ from .cause_candidate_summary import build_cause_candidates
 from .answer_reconciliation import reconcile_answer
 from .signal_lifecycle import observe_lifecycles, resolve_first_signal
 from .attribution_validation import validate_attribution
-from .parallel_evidence_analyzer import _followup_input, semantic_issues
+from .parallel_evidence_analyzer import semantic_issues
 from .parallel_evidence_tools import InvestigationToolsV3
 from .review_context import build_review_input
 
 
-FOLLOWUP_SYSTEM = """Review observed parallel executions for one selected incident.
-The input lists observations, not proposed causes. Explore the supplied raw events
-and computed comparisons. Decide the relationship only after choosing evidence.
-Return JSON only: {"parallel_assessments": [objects]} with exactly one object per
-observed_parallel_executions entry, in order. Each object has:
-execution_id (integer), signal_event_ids (copy exactly), supporting_event_ids
-(raw IDs directly supporting a relationship), counter_event_ids (raw IDs that
-weaken the relationship, including observed recovery), relation
-(linked_candidate|separate_or_recovered|not_established), recovery_status
-(recovered|not_observed|unknown), reason (Korean sentence).
+FOLLOWUP_SYSTEM = """선택된 사건과 다른 실행에서 관측한 징후의 관련 가능성을 검토한다.
+앞선 Step의 실행과 병렬 실행을 모두 다룬다. 입력은 관측 자료이며 정답이나 확정 원인이 아니다.
+반드시 다음 JSON만 반환한다: {"parallel_assessments": [objects]}.
+observed_parallel_executions의 각 항목에 대해 입력 순서대로 한 객체를 반환한다.
+필드: execution_id(integer), signal_event_ids(입력 그대로), supporting_event_ids(integer 배열),
+counter_event_ids(integer 배열), relation(linked_candidate|separate_or_recovered|not_established),
+recovery_status(recovered|not_observed|unknown), reason(한국어).
 
-Compare identifier KEY and VALUE, not a bare number. An alarm_code is not a
-request_id. A shared key+value in messages on two modules supports only a
-possible link, not physical causation. A different request ID or a recovery
-weakens the proposed link. Time overlap and same Process alone do not link
-executions. A link without a shared identifier is possible only if raw text
-explicitly describes a cross-module connection; cite that text and explain it.
-If no link is observed, use not_established. If a different request's warning
-recovered, use separate_or_recovered. If the same request recovered before a
-later failure, preserve the recovery as counterevidence and state uncertainty.
-Never cite a recovery as supporting a failure link. Cite only visible raw IDs.
+각 항목에서 먼저 원문과 normal_comparisons로 어떤 비정상 관측이 있는지 확인한다.
+이어서 그 관측과 선택한 사건이 같은 계측 대상/요청인지, 원문이 나타내는 실패 조건과
+관측 변화가 관련될 수 있는지, 선후 관계와 복구 또는 상충하는 기록이 있는지 확인한다.
+식별자는 키와 값을 함께 비교한다. 동일한 Process 또는 시간상 근접만으로는 부족하다.
+공유 식별자가 없어도 원문이 실행 사이의 연결을 설명하면 그 원문을 검토한다.
 
-These entries may include earlier executions discovered during search, not only
-functions whose lifetimes overlap. Review the retained search memory and the
-per-event normal comparisons, including earlier Steps. A comparison against a
-different Step's reference is invalid. First retained evidence is not necessarily
-the true onset, and missing coverage is not evidence of no recovery.
+relation의 의미:
+- linked_candidate: 해당 사건과 관련 가능성을 뒷받침하는 로그가 있어 조사할 가치가 있음.
+  계측 대상의 이상과 그 대상을 사용하는 실패 조건 사이에 가능한 연결이 있는지 판단한다.
+  물리적 고장 증명이 없어도 선택할 수 있다. 공유 식별자만 일치하면 자동 선택하지 않는다.
+  supporting_event_ids에는 관측과 사건을 연결하는 양쪽 원문을 인용한다.
+- separate_or_recovered: 별개의 요청/대상이거나, 관련 징후가 복구된 근거가 있음.
+  복구 뒤 재발했는지도 확인하고 복구 원문은 counter_event_ids에 기록한다.
+- not_established: 사건과의 관련 가능성을 판단할 연결 근거가 부족함.
+  공유 식별자가 있는데도 이 값을 선택한다면 그 연결만으로 부족한 이유와 확인할 근거를 적는다.
+  물리적 원인 미확정이라는 사실 하나로 이 값을 선택하지 않는다.
 
-Judge three separate questions: what abnormality was observed, what raw evidence
-connects it to the selected incident, and whether a physical cause is confirmed.
-linked_candidate means an investigation candidate with a supported POSSIBLE
-relationship; it does not mean proven physical causation. Lack of physical proof
-alone is not a reason for not_established. A shared identifier alone also does not
-force linked_candidate: evaluate the meaning of the messages, chronology,
-condition-matched deviations, recovery and conflicting identifiers. Cite both
-ends of a proposed link and retain counterevidence. Never infer hardware failure.
+reason에는 관측 내용, 사건과의 연결 판단, 남은 불확실성을 간결히 적는다.
+search_memory와 search_history의 관측 및 미조회 범위를 이어서 사용한다.
+정상 비교는 각 이벤트의 Recipe/Step/계측명/단위와 일치해야 한다.
+처음 확보한 이탈이 실제 최초 발생임을 보장하지 않으며 미조회 구간은 복구 부재를 증명하지 않는다.
+recovery_status=recovered에는 동일 대상의 복구 원문이 필요하다.
+원문이 실제 제공된 ID만 인용하고, 정상 요약의 ID만 보고 인용하지 않는다.
+어떤 relation을 고르더라도 로그에 없는 하드웨어 고장을 확정하지 않는다.
 """
 
 
@@ -137,11 +133,6 @@ def analyze_v4(tools: InvestigationToolsV3, *, base_url: str | None,
         related = [x for x in [*issues, *warnings] if x.endswith(f":{eid}")]
         if not related and eid in by_id and not invalid:
             continue
-        raw_ids = set(obs["signal_event_ids"])
-        raw_ids.update(x["event_id"] for x in obs["recovery_observations"])
-        for link in obs["shared_identifier_links"]:
-            raw_ids.update((link["parallel_event_id"], link["focus_event_id"]))
-        raw_ids.update(x["id"] for x in followup["raw_events"] if x["execution_id"] == obs["focus_execution_id"])
         payload = {"observed_execution": obs, "previous_assessment": by_id.get(eid),
                    "validation_issues": related or issues,
                    "raw_events": followup["raw_events"],
