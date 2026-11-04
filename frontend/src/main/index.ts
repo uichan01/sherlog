@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, session, type OpenDialogOptions } 
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { SELECT_FOLDER_CHANNEL, SELECT_ALARM_FILE_CHANNEL, type FolderSelection } from '../shared/desktop'
+import { loadAiConnection } from './ai-connection'
 import { BackendController } from './backend-controller'
 import { registerBackendIpc, trustedFrame } from './backend-ipc'
 import { backendLaunch } from './backend-launch'
@@ -51,7 +52,8 @@ app.whenReady().then(() => {
   backend = new BackendController({ ...backendLaunch({ isPackaged: app.isPackaged,
     resourcesPath: process.resourcesPath, appPath: app.getAppPath(), platform: process.platform,
     pythonExecutable: process.env.SHERLOG_PYTHON_EXECUTABLE }),
-    resultDirectory: join(app.getPath('userData'), 'results') })
+    resultDirectory: join(app.getPath('userData'), 'results'),
+    aiConnection: () => loadAiConnection(app.getPath('userData')) })
   registerBackendIpc(ipcMain, backend, event => trustedFrame(event, mainWindow, rendererAddress))
   const cancelExport=registerTimelineExportIpc(ipcMain,backend,event=>trustedFrame(event,mainWindow,rendererAddress),async()=>{
     const result=await dialog.showSaveDialog(mainWindow!,{title:'현재 타임라인 CSV 저장',defaultPath:'sherlog-timeline.csv',filters:[{name:'CSV',extensions:['csv']}]})
