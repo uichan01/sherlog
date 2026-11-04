@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-03 KST · dev 40360bf 기준 · -82(!212)·-83(!213)·-181(!208)·-186(!211) 병합·Jira 완료 · -187 패치 전후 비교는 MR !215 검토 대기
+> 2026-11-04 KST · dev 8bb2555 기준 · -82·-83·-181·-186·-187 병합·Jira 완료 · -196 비교 API bridge 확인은 MR 검토 대기
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -114,8 +114,8 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | -269 | 이어진 · MR 검토 대기 | [Windows 자원 측정](ANALYSIS_BENCHMARK.md#windows-프로세스-자원-측정)에서 백엔드와 작업자의 누적 CPU 시간과 표본별 작업 집합 크기를 기록한다. |
 | -193 | 이어진 · 해야 할 일 | -200(AI 접속/켬·끔 결정)과 AI provider 계약/구현을 확인해 설정·주입 연결. -200은 아직 해야 할 일 |
 | -228 | 이어진 · 해야 할 일 | 비AI 실행은 -261에서 먼저 검증. -193/-202/-203의 실제 adapter 소스·리소스·의존성이 확정되면 Windows 번들 import·주입·호출 검증 |
-| -196 | 이어진 · 해야 할 일 | -81은 병합. -82/-83/-187 비교 API는 생성 bridge(operationIds)에 자동으로 들어감 — 남은 일은 허용 목록·화면 쪽 확인 |
-| -187 | 강현지 · MR !215 검토 대기 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187) `POST /api/comparisons/patches`. 사건(묶음 키별)·알람(ID별)·WARN·ERROR 줄(템플릿별)·Step 시간(-83 계산), 계약 새로 추가. -211 A/B 정답과 대조 통과 |
+| -196 | 이어진 · 검토 대기(강현지 진행) | 정상 기준 4개·compareBaseline·compareModules·comparePatches가 생성 operationIds(46개)로 고정 IPC에 연결됨. api:check·bridge 단위 16개 통과, 실제 Electron smoke는 FE -219·-220·-221·-273 기록. [브리지 문서](ELECTRON_BACKEND_BRIDGE.md#정상-기준비교-api-연결-확인--196-2026-11-04) |
+| -187 | 강현지 · MR !215, dev 1ac6d99 병합·Jira 완료 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187) `POST /api/comparisons/patches`. 사건(묶음 키별)·알람(ID별)·WARN·ERROR 줄(템플릿별)·Step 시간(-83 계산), 계약 새로 추가. -211 A/B 정답과 대조 통과 |
 | -198 | 이어진 · 완료 | [사전 저장/조회 API](ERROR_DICTIONARIES_API.md), MR !181·dev 64dc15c1 병합·Jira 완료. API 3개·v3 저장·v2 백업 후 명시적 이전. AI 제안/실제 분류 실행·결과 저장은 별도 |
 
 ## HTTP 계약과 기본 실행 상태
