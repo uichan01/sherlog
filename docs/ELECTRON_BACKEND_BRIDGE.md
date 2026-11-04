@@ -1,6 +1,6 @@
 # Electron–Python 실행과 API 연결
 
-> 2026-10-28 · S15P31B107-87 · BE 1 · 기능 브랜치 구현·검증, dev 병합 전
+> 2026-10-28 · S15P31B107-87 · BE 1 · dev 병합(6786ef8)
 
 ## 동작 범위
 
@@ -110,9 +110,9 @@ npm run test:bridge
 
 이 브랜치는 API 계약·생성 타입의 구현 표시에 따라 listBaselines/createBaseline/previewBaseline/getBaseline을 기존 고정 IPC에 연결한다. 당시 총 39개 operationId였고(지금은 -82 · -83 · -187 비교 API를 더해 46개) 임의 URL·헤더·파일 접근은 열지 않는다. 비교 API 세 개도 같은 고정 IPC로 연결된다(-82 · -83 · -187). -196의 남은 비교 연결 및 -219 화면, -84 실제 분석 연동과 구분한다. 단위 bridge와 Node→Python→SQLite 검사·타입 검사 결과는 [정상 기준 API](BASELINES_API.md)에 연결한다.
 
-## 등록 전 모듈 탐색 추가 (-252, MR !162 미병합)
+## 등록 전 모듈 탐색 추가 (-252, MR !162 dev 병합 e8b230c)
 
-discoverModules POST /api/modules/discover의 요청/응답 타입과 고정 IPC를 공유 계약에서 생성했다. 구현 operationId는 이 브랜치에서 40개다. selected_path/선택 target_date/선택 recent 외 필드·쿼리는 거부한다. FE 화면의 새 탐색 흐름 이전은 후속이며 현재 쓰는 inferPathTemplate/findPmCandidates는 유지한다. [카탈로그 API](CATALOG_API.md)를 따른다.
+discoverModules POST /api/modules/discover의 요청/응답 타입과 고정 IPC를 공유 계약에서 생성했다. 구현 operationId는 병합 당시 40개였다(2026-11-04 46개). selected_path/선택 target_date/선택 recent 외 필드·쿼리는 거부한다. FE 화면의 새 탐색 흐름 이전은 후속이며 현재 쓰는 inferPathTemplate/findPmCandidates는 유지한다. [카탈로그 API](CATALOG_API.md)를 따른다.
 
 ## 정상 기준·비교 API 연결 확인 (-196, 2026-11-04)
 
