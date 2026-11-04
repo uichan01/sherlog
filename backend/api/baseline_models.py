@@ -151,14 +151,19 @@ class BaselineComparison(ApiModel):
 
 
 class ModuleGroup(ApiModel):
-    job_id: NonEmpty
-    recipe: NonEmpty
-    process_type: ProcessType
+    """-279: processes the user picked for one group; they may span jobs (days). "A whole day" is a client default."""
+    executions: list[ExecutionRef] = Field(min_length=1, max_length=500)
 
 
 class ModuleComparisonRequest(ApiModel):
-    groups: list[ModuleGroup] = Field(min_length=2, max_length=6, json_schema_extra={'uniqueItems': True})
+    groups: list[ModuleGroup] = Field(min_length=2, max_length=6)
     reference: Literal['median', 'first']
+
+
+class ModuleGroupResult(ApiModel):
+    """selected_count picked, used_count of them paired SUCCESS with the shared recipe/process type (in the means)."""
+    selected_count: int = Field(ge=1, le=500)
+    used_count: int = Field(ge=1, le=500)
 
 
 class ModuleCell(ApiModel):
@@ -181,7 +186,9 @@ class TopItem(ApiModel):
 
 
 class ModuleComparison(ApiModel):
-    groups: list[ModuleGroup]
+    recipe: str
+    process_type: ProcessType
+    groups: list[ModuleGroupResult]
     reference: Literal['median', 'first']
     cells: list[ModuleCell]
     top_items: list[TopItem] = Field(max_length=4)

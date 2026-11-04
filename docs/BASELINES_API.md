@@ -24,17 +24,18 @@
 - `warnings`는 기준을 만들 때의 경고(`low_sample_count`, `zero_stddev`)를 그대로 준다. 비교 결과는 저장하지 않는다(새 테이블 없음).
 - 원문 이벤트 합계는 기준 생성과 같은 10,000개·5초·1MiB 예산이다. 넘으면 503 `QUERY_BUDGET_EXCEEDED`다.
 
-## 모듈 비교(-83)
+## 모듈 비교(-83, 공정 선택 -279)
 
-`POST /api/comparisons/modules`(`compareModules`)는 같은 레시피를 돌린 공정군(보통 PM이나 날짜가 다른 작업)끼리 Step 평균 수행 시간을 나란히 본다. 웨이퍼끼리 짝짓지 않고 파라미터는 비교하지 않는다.
+`POST /api/comparisons/modules`(`compareModules`)는 같은 레시피를 돌린 공정군(보통 PM이나 날짜가 다른 작업)끼리 Step 평균 수행 시간을 나란히 본다. 웨이퍼끼리 짝짓지 않고 파라미터는 비교하지 않는다. 2026-11-04(-279)부터 히트맵(-82)처럼 그룹마다 사용자가 고른 공정을 받는다. 비교 화면의 선택 기준을 "공정 선택" 하나로 맞추기 위해서이며, 예전의 하루 단위 요청 형태는 없앴다. 하루 전체는 FE 기본 선택값(`listExecutions` recipe·process_type 필터 전체)으로 표현한다.
 
-- 요청: `groups` 2~6개 `{job_id, recipe, process_type}`(같은 그룹 중복 422)와 `reference`(`median` | `first`). 모든 그룹은 recipe·process_type·profile_version이 같아야 한다(409 `BASELINE_SCOPE_MISMATCH`). 작업은 completed·full이고 모듈이 등록돼 있어야 한다. 조건에 맞는 공정이 0개인 그룹은 409 `BASELINE_SAMPLE_INVALID`다.
-- 그룹의 공정: 짝이 맞고(paired) End가 SUCCESS이며, 확인된 recipe·process_type이 그룹과 같은 공정. 중단·End 없는 공정은 평균에 넣지 않는다.
+- 요청: `groups` 2~6개 `{executions: [{job_id, execution_id}]}`(그룹당 1~500개, 여러 작업·날짜 가능)와 `reference`(`median` | `first`). 같은 공정을 두 번 고르면(그룹 안·그룹 사이) 422다. 공정의 작업은 completed·full이고 모듈이 등록돼 있어야 하며 모든 작업의 profile_version이 같아야 한다(409 `BASELINE_SCOPE_MISMATCH`). 그 작업의 process가 아니면 409 `BASELINE_SAMPLE_INVALID`(`process_required`), 없는 작업은 404다.
+- 그룹의 공정: 고른 공정 중 짝이 맞고(paired) End가 SUCCESS이며 확인된 recipe가 하나인 공정만 평균에 넣는다. 중단·End 없는 공정은 골라도 빠진다. 평균에 쓴 공정이 0개인 그룹은 409 `BASELINE_SAMPLE_INVALID`(`no_completed_process`), 그룹들이 쓴 공정의 (recipe, process_type)이 둘 이상이면 409 `BASELINE_SCOPE_MISMATCH`다.
+- 응답: `recipe`·`process_type`(모든 그룹 공통)과 `groups[]` `{selected_count, used_count}`(요청 순서, 고른 수와 평균에 쓴 수). 그날 같은 레시피 공정 전체를 고르면 -83 하루 단위 결과와 같다.
 - 항목: -80 `observe`의 수행 시간(`process`, `step:{번호}:{이름}`, ms)을 (key, occurrence)로 맞춰 그룹마다 평균을 낸다. `sample_count`는 그 값을 낸 공정 수다.
 - 기준: 그룹 평균의 중앙값(짝수면 가운데 둘의 평균, 값이 있는 그룹만) 또는 첫 그룹 평균. `delta_percent` = 100 × (평균 − 기준) / |기준|. |%| < 5 none, 5~10 orange, ≥ 10 red(D06 P1).
 - 비교할 수 없는 칸은 0으로 채우지 않는다. 그 그룹에 항목이 없으면 `missing_item`, 첫 그룹 기준인데 첫 그룹에 없으면 `reference_unavailable`, 기준이 0이면 delta_percent null·`zero_reference`이고 모두 band `unavailable`이다.
 - `top_items`: 항목별 최대 |delta_percent|가 큰 순 4개, 동률은 key·occurrence 순.
-- 조회는 그룹마다 실행 1번 + 이벤트 1번(배치)이다. 그룹의 작업에서 모든 공정의 참조를 읽은 뒤 레시피로 거른다. 원문 이벤트는 모든 그룹 합계 10,000개 예산이고 넘으면 503 `QUERY_BUDGET_EXCEEDED`다. 결과는 저장하지 않는다.
+- 조회는 고른 공정이 속한 작업마다 실행 1번 + 이벤트 1번(배치)이며 고른 공정과 그 Step만 읽는다. 원문 이벤트는 모든 작업 합계 10,000개 예산이고 넘으면 503 `QUERY_BUDGET_EXCEEDED`다. 결과는 저장하지 않는다.
 
 ## 패치 전후 비교(-187)
 
