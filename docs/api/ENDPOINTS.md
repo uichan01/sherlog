@@ -631,7 +631,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 구현: implemented · 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-10 · 요구사항: FR-17
 
-2~6개의 job+recipe+process_type 그룹. 날짜는 작업을 찾는 입구이며 비교는 완료 process별 Step 수행 시간의 평균. 웨이퍼 1:1 매칭·파라미터·패치 비교 아님. 표준편차·기준 0과 결측 처리 API_SPEC 참조.
+2~6개 그룹, 그룹마다 사용자가 고른 공정 1~500개(여러 작업·날짜 가능, -279). 하루 전체는 FE 기본 선택값이며 별도 요청 형태는 없다. 비교는 고른 공정 중 Run–End 짝·SUCCESS 공정의 Step 수행 시간 평균이고 모든 그룹이 같은 레시피·공정 종류·프로파일이어야 한다. 웨이퍼 1:1 매칭·파라미터·패치 비교 아님. 표준편차·기준 0과 결측 처리 API_SPEC 참조.
 
 요청 JSON: `ModuleComparisonRequest` (아래 DTO 필드표 참조).
 
@@ -1674,7 +1674,9 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `groups` | ModuleGroup[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `recipe` | string | 예 | 모든 그룹이 쓴 공정의 레시피 |
+| `process_type` | string | 예 |  값: PROC, POST |
+| `groups` | ModuleGroupResult[] | 예 | 요청 그룹 순서 |
 | `reference` | string | 예 |  값: median, first |
 | `cells` | ModuleCell[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `top_items` | TopItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -2135,9 +2137,14 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `process_type` | string | 예 |  값: PROC, POST |
+| `executions` | ExecutionRef[] | 예 | 사용자가 고른 공정. 여러 작업(날짜)에 걸칠 수 있다. 하루 전체는 FE 기본 선택값 |
+
+### `ModuleGroupResult`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `selected_count` | integer | 예 | 그룹에서 고른 공정 수 |
+| `used_count` | integer | 예 | 그중 평균에 쓴 공정 수(Run–End 짝·SUCCESS·공통 레시피) |
 
 ### `TopItem`
 

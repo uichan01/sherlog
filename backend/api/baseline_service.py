@@ -275,42 +275,61 @@ class BaselineService:
                 return self.bounded(BaselineComparison(baseline_id=baseline_id, cells=cells, warnings=metrics.get('warnings', [])))
 
     def compare_modules(self, body):
-        """-83: 2~6 (job, recipe, process_type) groups of completed SUCCESS processes, Step means side by side."""
-        keys = [(g.job_id, g.recipe, g.process_type) for g in body.groups]
-        if len(set(keys)) != len(keys):
-            reject('VALIDATION_ERROR', 'groups', 'duplicate_group', 422)
-        if len({(g.recipe, g.process_type) for g in body.groups}) != 1:
-            reject('BASELINE_SCOPE_MISMATCH', 'groups', 'recipe/process_type')
+        """-83/-279: 2~6 groups of picked processes (may span jobs), Step means side by side.
+
+        Only paired SUCCESS processes with one confirmed recipe enter a mean; every group's used processes must
+        share one recipe/process type and all jobs one profile. Picking a day's whole recipe gives the -83 result.
+        """
+        picked = [[(e.job_id, e.execution_id) for e in g.executions] for g in body.groups]
+        flat = [ref for refs in picked for ref in refs]
+        if len(set(flat)) != len(flat):
+            reject('VALIDATION_ERROR', 'groups', 'duplicate_execution', 422)
+        by_job = {}
+        for job_id, execution_id in flat:
+            by_job.setdefault(job_id, set()).add(execution_id)
         with self.settings.guard:
             settings, _ = self.settings.get()
             with self.database.reader() as unit, self.budget(unit):
-                groups, profiles, remaining = [], set(), MAX_EVENTS  # one budget across all groups
-                for group in body.groups:
-                    job = job_row(unit, group.job_id)
+                runs, profiles, remaining = {}, set(), MAX_EVENTS  # one budget across all groups
+                for job_id, execution_ids in by_job.items():  # one execution and one event query per job
+                    job = job_row(unit, job_id)
                     if job['status'] != 'completed' or json.loads(job['config_json']).get('mode') != 'full':
                         reject('BASELINE_SAMPLE_INVALID', 'groups', 'completed_full_required')
                     find_module(settings, job['module_id'])  # the PM must still be registered
                     profiles.add(job['profile_version'])
-                    found, used = self._job_runs(unit, group.job_id, remaining)
+                    found, used = self._job_runs(unit, job_id, remaining, execution_ids)
                     remaining -= used
-                    runs = found.get((group.recipe, group.process_type), [])
-                    if not runs:
-                        reject('BASELINE_SAMPLE_INVALID', 'groups', 'no_completed_process')
-                    groups.append(runs)
+                    runs.update(((job_id, execution_id), run) for execution_id, run in found.items())
                 if len(profiles) != 1:
                     reject('BASELINE_SCOPE_MISMATCH', 'groups', 'profile_version')
-        cells, top = module_comparison(groups, body.reference)
-        return self.bounded(ModuleComparison(groups=[g.model_dump() for g in body.groups], reference=body.reference,
-                                             cells=cells, top_items=top))
+        used = [[runs[ref] for ref in refs if ref in runs] for refs in picked]
+        if not all(used):
+            reject('BASELINE_SAMPLE_INVALID', 'groups', 'no_completed_process')
+        scopes = {scope for group in used for scope, _ in group}
+        if len(scopes) != 1:
+            reject('BASELINE_SCOPE_MISMATCH', 'groups', 'recipe/process_type')
+        (recipe, process_type), = scopes
+        cells, top = module_comparison([[run for _, run in group] for group in used], body.reference)
+        return self.bounded(ModuleComparison(
+            recipe=recipe, process_type=process_type, reference=body.reference, cells=cells, top_items=top,
+            groups=[dict(selected_count=len(refs), used_count=len(group)) for refs, group in zip(picked, used)]))
 
-    def _job_runs(self, unit, job_id, remaining):
-        """Every paired SUCCESS process of a job, by confirmed (recipe, process_type): (observe results, events read).
+    def _job_runs(self, unit, job_id, remaining, execution_ids=None):
+        """Paired SUCCESS processes of a job: ({execution_id: ((recipe, process_type), observe result)}, events read).
 
+        execution_ids limits the read to those processes and their Steps; each must be a process of the job.
         Batched per job (executions, then one event query) so a day with hundreds of processes stays a few queries.
-        Like the former per-group loader it reads every process's references before filtering by recipe.
         """
-        rows = unit.fetchall('''SELECT * FROM execution WHERE job_id=? AND execution_type IN ('process','step')
-            ORDER BY ordinal,execution_id''', (job_id,))
+        if execution_ids is None:
+            rows = unit.fetchall('''SELECT * FROM execution WHERE job_id=? AND execution_type IN ('process','step')
+                ORDER BY ordinal,execution_id''', (job_id,))
+        else:
+            ids = array(sorted(execution_ids))
+            rows = unit.fetchall('''SELECT * FROM execution WHERE job_id=? AND execution_type IN ('process','step')
+                AND (execution_id IN (SELECT value FROM json_each(?)) OR parent_execution_id IN (SELECT value FROM json_each(?)))
+                ORDER BY ordinal,execution_id''', (job_id, ids, ids))
+            if {r['execution_id'] for r in rows if r['execution_type'] == 'process'} != set(execution_ids):
+                reject('BASELINE_SAMPLE_INVALID', 'groups', 'process_required')
         metrics = {r['execution_id']: json.loads(r['metrics_json']) for r in rows}
         refs = set()
         for r in rows:
@@ -345,8 +364,8 @@ class BaselineService:
             members = [r, *steps.get(r['execution_id'], [])]
             executions = [Execution(**{k: m[k] for k in Execution._fields if k != 'metrics'}, metrics=metrics[m['execution_id']])
                           for m in members]
-            runs.setdefault((next(iter(recipes)), start.process_type), []).append(
-                observe(Hierarchy(executions, {}, []), by_id)[r['execution_id']])
+            runs[r['execution_id']] = ((next(iter(recipes)), start.process_type),
+                                       observe(Hierarchy(executions, {}, []), by_id)[r['execution_id']])
         return runs, len(events)
 
     def compare_patches(self, body):
@@ -375,7 +394,12 @@ class BaselineService:
                     warnings.append('profile_changed')
                 counts = [self._patch_counts(unit, job['job_id']) for job in jobs]
                 lines = [self._patch_lines(unit, job['job_id']) for job in jobs]
-                runs = [self._job_runs(unit, job['job_id'], MAX_EVENTS)[0] for job in jobs]  # a whole day each: 10,000 per job
+                runs = []
+                for job in jobs:  # a whole day each: 10,000 per job
+                    by_scope = {}
+                    for scope, run in self._job_runs(unit, job['job_id'], MAX_EVENTS)[0].values():
+                        by_scope.setdefault(scope, []).append(run)
+                    runs.append(by_scope)
         incidents = patch_rows(counts[0][0], counts[1][0])
         alarms = patch_rows(counts[0][1], counts[1][1])
         events = patch_rows(lines[0], lines[1])

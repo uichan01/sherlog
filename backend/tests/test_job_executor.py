@@ -370,9 +370,13 @@ def test_selected_baseline_turns_duration_deviations_into_incidents(running, tmp
     assert response.status_code == 200, response.text
     sigmas = {x['execution']['execution_id']: x['sigma'] for x in response.json()['cells']}
     assert set(sigmas) == {x.execution_id for x in compared} and all(v is not None for v in sigmas.values())
+    # -279: the FE "whole day" default = every PROC of the recipe (listExecutions recipe filter), aborted ones included
+    day = lambda job: [dict(job_id=job, execution_id=x.execution_id) for x in processes(job) if x.process_type == 'PROC'
+                       and x.attributes.recipe.state == 'confirmed' and x.attributes.recipe.value == recipe]
     response = client.post('/api/comparisons/modules', json=dict(reference='first', groups=[
-        dict(job_id=job, recipe=recipe, process_type='PROC') for job in (first, second)]))
+        dict(executions=day(job)) for job in (first, second)]))
     assert response.status_code == 200, response.text
+    assert (response.json()['recipe'], [g['used_count'] for g in response.json()['groups']]) == (recipe, [len(samples)] * 2)
     cells = response.json()['cells']
     assert {x['sample_count'] for x in cells if x['key'] == 'process'} == {len(samples)}  # the same clean PROCs both days
     assert {x['delta_ms'] for x in cells if x['group_index'] == 1 and x['reason'] is None} == {0.0}
