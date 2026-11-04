@@ -2,6 +2,7 @@
 .backend-profile-main h1,.backend-profile-main h2,.backend-profile-main h3,.backend-profile-main p { margin:0; }
 .backend-profile-main .selection-steps { margin:0; }
 .backend-profile-main .selection-panel { margin:0; }
+.backend-profile-disclosure { margin:0; }
 .backend-profile-panel { display:grid;gap:var(--space-4); }
 .backend-profile-toolbar { display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap; }
 .backend-profile-scroll { max-height:360px;overflow:auto; }
@@ -18,7 +19,7 @@
 .profile-reading-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); flex-wrap:wrap; padding:var(--space-4); border-bottom:1px solid var(--line); }
 .profile-reading-heading > span { max-width:70%; overflow-wrap:anywhere; text-align:right; }
 .profile-reading-content { display:grid; gap:var(--space-4); padding:var(--space-4); }
-.profile-current-selection { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:var(--space-4); align-items:center; padding:var(--space-3) var(--space-4); border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface-subtle); }
+.profile-current-selection { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:var(--space-4); align-items:center; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface-subtle); }
 .profile-current-selection > div { display:grid; gap:var(--space-1); min-width:0; overflow-wrap:anywhere; }
 .profile-current-selection > .sh-button { border:1px solid var(--line-control); }
 .profile-status.is-approved { color:var(--success); background:var(--success-weak); }
@@ -49,7 +50,7 @@
 
 /* Reading summaries use the same UI face; raw rules/logs keep their mono face. */
 .backend-profile-main .profile-current-selection { font-family:var(--font-sans); }
-.backend-profile-main .profile-selected-name { font:600 14px/20px var(--font-sans); letter-spacing:normal; }
+.backend-profile-main .profile-selected-name { color:var(--fg);font:700 18px/26px var(--font-sans); letter-spacing:normal; }
 .profile-selected-name > span { color:var(--fg-secondary); font:500 12px/20px var(--font-sans); }
 .backend-profile-main .profile-validation-summary .sl-table { font:400 13px/20px var(--font-sans); }
 .backend-profile-main .profile-validation-summary .sl-table th { font:500 12px/18px var(--font-sans); }
