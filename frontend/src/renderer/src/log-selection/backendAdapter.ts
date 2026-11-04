@@ -12,6 +12,14 @@ function unwrap<T>(response: BackendResult<T>): T {
 }
 export function createBackendCatalogAdapter(api: CatalogApi, now = () => new Date()): LogSelectionAdapter {
   let settings: ApiSettings | null=null,etag=''
+  // Aborting renderer work does not stop an IPC filesystem worker. Let it settle
+  // before sending the latest selection, and never start queued cancelled reads.
+  let workerTail: Promise<void> = Promise.resolve()
+  function catalogRead<T>(signal: AbortSignal, request: () => Promise<T>): Promise<T> {
+    const result=workerTail.then(()=>{active(signal);return request()})
+    workerTail=result.then(()=>undefined,()=>undefined)
+    return result.then(value=>{active(signal);return value})
+  }
   const moduleFor = (id: string) => {const row=settings?.modules.find(item=>item.module_id===id);if(!row)throw Error('저장된 모듈을 먼저 불러와 주세요.');return row}
   async function unchanged(signal: AbortSignal) {
     active(signal);const result=await api.getSettings({});active(signal);unwrap(result)
@@ -23,8 +31,7 @@ export function createBackendCatalogAdapter(api: CatalogApi, now = () => new Dat
       while(true){active(signal);const status=await api.getConnectionStatus();active(signal);if(status.state==='ready')break;if(status.state==='failed'||status.state==='stopped'||Date.now()>deadline)throw Error('백엔드 연결을 확인하고 설정·접근 상태를 새로 조회해 주세요.');await new Promise<void>(resolve=>setTimeout(resolve,200))}
       const response=await api.getSettings({});active(signal);const initial=unwrap(response);if(!response.ok||!response.etag)throw Error('설정 조회 토큰이 없어요.')
       const modules: ModuleInfo[]=initial.modules.map(row=>({id:row.module_id!,name:`${row.equipment_id} · ${row.pm}`,pathTemplate:row.root.path_template,location:row.root.path_template.startsWith('\\\\')?'shared':'local',access:'unknown'}))
-      // Catalog workers are limited to two per app. Keep access checks within that limit.
-      for(let offset=0;offset<modules.length;offset+=2){await Promise.all(modules.slice(offset,offset+2).map(async row=>{try{active(signal);const access=unwrap(await api.checkModule({query:{module_id:row.id}}));active(signal);if(access.module_id!==row.id)throw Error('다른 모듈 접근 결과예요.');row.access=access.state}catch(error){active(signal);row.access='error'}}));active(signal)}
+      for(const row of modules){try{active(signal);const access=unwrap(await catalogRead(signal,()=>api.checkModule({query:{module_id:row.id}})));active(signal);if(access.module_id!==row.id)throw Error('다른 모듈 접근 결과예요.');row.access=access.state}catch(error){active(signal);row.access='error'}}
       const after=await api.getSettings({});active(signal);unwrap(after);if(!after.ok||after.etag!==response.etag)throw Error('조회 중 설정이 바뀌었어요. 설정·접근 상태를 다시 조회해 주세요.')
       settings=structuredClone(initial);etag=response.etag
       const today=now();return {modules,defaultModuleId:initial.default_module_id || undefined,initialMonth:`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}`}
@@ -32,7 +39,7 @@ export function createBackendCatalogAdapter(api: CatalogApi, now = () => new Dat
     async getMonth(id,month,signal) {
       moduleFor(id);await unchanged(signal)
       const days: {date:string;hasLogs:boolean;analyzed:boolean}[]=[],seen=new Set<string>(),valid=new Set(monthCells(month).filter(Boolean));let cursor: string | undefined
-      do {active(signal);const page=unwrap(await api.listLogDates({query:{module_id:id,month:month.replace('-',''),limit:100,...(cursor?{cursor}:{})}}));active(signal)
+      do {active(signal);const page=unwrap(await catalogRead(signal,()=>api.listLogDates({query:{module_id:id,month:month.replace('-',''),limit:100,...(cursor?{cursor}:{})}})));active(signal)
         for(const item of page.items){if(!valid.has(item.date)||days.some(day=>day.date===item.date))throw Error('중복되거나 요청 월과 다른 날짜 목록이에요. 다시 조회해 주세요.');days.push({date:item.date,hasLogs:true,analyzed:item.analyzed})}
         if(page.page.provisional)throw Error('아직 확정되지 않은 날짜 목록이에요. 다시 조회해 주세요.')
         const next=page.page.next_cursor;if(next&&seen.has(next))throw Error('날짜 페이지가 반복됐어요. 다시 조회해 주세요.');if(next)seen.add(next);cursor=next || undefined
@@ -41,7 +48,7 @@ export function createBackendCatalogAdapter(api: CatalogApi, now = () => new Dat
     },
     async getSummary(id,date,signal,cursor) {
       moduleFor(id);await unchanged(signal)
-      const page=unwrap(await api.listCatalogFiles({query:{module_id:id,target_date:date,limit:100,...(cursor?{cursor}:{})}}));active(signal)
+      const page=unwrap(await catalogRead(signal,()=>api.listCatalogFiles({query:{module_id:id,target_date:date,limit:100,...(cursor?{cursor}:{})}})));active(signal)
       if(page.page.provisional||!Number.isSafeInteger(page.total_files)||page.total_files<page.items.length||new Set(page.items.map(file=>JSON.stringify([file.source_root,file.source_file]))).size!==page.items.length||page.items.some(file=>file.date!==date||!Number.isSafeInteger(file.size)||file.size<0||(!Number.isFinite(file.mtime)||Math.abs(file.mtime)>8640000000000)))throw Error('파일 목록 응답이 현재 날짜와 맞지 않아요. 처음부터 다시 조회해 주세요.')
       await unchanged(signal)
       return {date,file_count:page.total_files,first_ts:null,last_ts:null,recipes:[],files:structuredClone(page.items),nextCursor:page.page.next_cursor,previousCursor:page.page.previous_cursor}

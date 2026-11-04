@@ -13,11 +13,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { isDesktop, selectFolder } from '../platform'
 import { calendarCoordinate, calendarFocusDate, formatDate, formatDateLong, monthCells } from './calendar.ts'
 import { SelectionModel } from './model.ts'
-import type { LogSelection, LogSelectionAdapter } from './types.ts'
+import type { LogSelection, LogSelectionAdapter, LogSelectionDraft } from './types.ts'
 import './layout.css'
 
-export function LogSelectionScreen({ adapter, onNext, onCancel, onSettingsSaved }: { adapter: LogSelectionAdapter; onNext?: (value: LogSelection) => void; onCancel?: () => void; onSettingsSaved?: (saved: SettingsSnapshot) => void }) {
-  const [model] = useState(() => new SelectionModel(adapter))
+export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNext, onCancel, onSettingsSaved }: { adapter: LogSelectionAdapter; initialDraft?: LogSelectionDraft | null; onDraftChange?: (draft: LogSelectionDraft) => void; onNext?: (value: LogSelection) => void; onCancel?: () => void; onSettingsSaved?: (saved: SettingsSnapshot) => void }) {
+  const [model] = useState(() => new SelectionModel(adapter, initialDraft))
   const state = useSyncExternalStore(model.subscribe, model.snapshot)
   const real = model.source === 'backend'
   const [pathsOpen, setPathsOpen] = useState(false)
@@ -27,6 +27,7 @@ export function LogSelectionScreen({ adapter, onNext, onCancel, onSettingsSaved 
   const [handoff, setHandoff] = useState<LogSelection | null>(null)
   const [focusedDate, setFocusedDate] = useState('')
   useEffect(() => { void model.loadRegistered(); return model.dispose }, [model])
+  useEffect(() => { onDraftChange?.(model.draft()) }, [model, state, onDraftChange])
   useEffect(() => { setHandoff(null) }, [state.date, state.moduleId, state.month, state.summary])
   const blocked = picking ? '폴더 선택이 끝날 때까지 기다려 주세요.' : model.blockedReason()
   const [year, month] = state.month.split('-')

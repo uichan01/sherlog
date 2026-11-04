@@ -370,9 +370,13 @@ def test_selected_baseline_turns_duration_deviations_into_incidents(running, tmp
     assert response.status_code == 200, response.text
     sigmas = {x['execution']['execution_id']: x['sigma'] for x in response.json()['cells']}
     assert set(sigmas) == {x.execution_id for x in compared} and all(v is not None for v in sigmas.values())
+    # -279: the FE "whole day" default = every PROC of the recipe (listExecutions recipe filter), aborted ones included
+    day = lambda job: [dict(job_id=job, execution_id=x.execution_id) for x in processes(job) if x.process_type == 'PROC'
+                       and x.attributes.recipe.state == 'confirmed' and x.attributes.recipe.value == recipe]
     response = client.post('/api/comparisons/modules', json=dict(reference='first', groups=[
-        dict(job_id=job, recipe=recipe, process_type='PROC') for job in (first, second)]))
+        dict(executions=day(job)) for job in (first, second)]))
     assert response.status_code == 200, response.text
+    assert (response.json()['recipe'], [g['used_count'] for g in response.json()['groups']]) == (recipe, [len(samples)] * 2)
     cells = response.json()['cells']
     assert {x['sample_count'] for x in cells if x['key'] == 'process'} == {len(samples)}  # the same clean PROCs both days
     assert {x['delta_ms'] for x in cells if x['group_index'] == 1 and x['reason'] is None} == {0.0}
@@ -443,6 +447,12 @@ def test_parameter_baseline_finds_the_shifted_sensor_in_the_target_process(runni
     assert applied.baseline_id == baseline['baseline_id'] and any(e.record.event.event_type == 'param' for e in applied.evidence)
 
 
+def whole_day(runtime, job):
+    """-280: the FE default side = every process of the job."""
+    return dict(executions=[dict(job_id=job, execution_id=r['execution_id']) for r in rows(runtime, 'execution')
+                            if r['job_id'] == job and r['execution_type'] == 'process'])
+
+
 @pytest.mark.slow
 def test_patch_comparison_shows_the_new_abort_alarms_and_step_times(running, tmp_path):
     """-187: generator S3 (no errors) as before, S5 (direct error -> process aborted, abort alarms) as after.
@@ -455,7 +465,7 @@ def test_patch_comparison_shows_the_new_abort_alarms_and_step_times(running, tmp
     run = generated(running, tmp_path / 'b', 'S5')
     after = submit(client, runtime)
     truth = json.loads((run / 'ground_truth.json').read_text(encoding='utf-8'))
-    response = client.post('/api/comparisons/patches', json=dict(before_job_id=before, after_job_id=after))
+    response = client.post('/api/comparisons/patches', json=dict(before=whole_day(runtime, before), after=whole_day(runtime, after)))
     assert response.status_code == 200, response.text
     got = response.json()
     aborted = [x for x in got['incidents'] if x['rule_id'] == 'process_aborted']
@@ -496,7 +506,7 @@ def test_patch_comparison_matches_the_ab_site_truth(running, tmp_path):
         runtime.settings.replace(settings, tag)
         jobs.append(submit(client, runtime))
     truth = json.loads((tmp_path / 'ab' / 'B' / 'truth' / 'patch_diff.json').read_text(encoding='utf-8'))['differences']
-    response = client.post('/api/comparisons/patches', json=dict(before_job_id=jobs[0], after_job_id=jobs[1]))
+    response = client.post('/api/comparisons/patches', json=dict(before=whole_day(runtime, jobs[0]), after=whole_day(runtime, jobs[1])))
     assert response.status_code == 200, response.text
     got = response.json()
 

@@ -4,6 +4,7 @@ import json
 from pydantic import ValidationError
 
 from api.errors import ApiError
+from api.analysis_models import validation_passed
 from api.incident_models import Feedback
 from api.incident_repository import invalid_incident
 from api.job_repository import TERMINAL, job_row, now
@@ -24,12 +25,14 @@ class FeedbackService:
             json_extract(validation_json,'$.citations') AS citations,
             json_extract(validation_json,'$.numbers') AS numbers,
             json_extract(validation_json,'$.claims') AS claims,
-            json_extract(validation_json,'$.evidence_version') AS evidence_version
+            json_extract(validation_json,'$.evidence_version') AS evidence_version,
+            json_extract(validation_json,'$.roles') AS roles,
+            json_extract(validation_json,'$.sources') AS sources
             FROM ai_analysis WHERE job_id=? AND incident_id=? AND analysis_id=?''',
             (job_id, incident_id, body.analysis_id))
-        if (row is None or row['status'] != 'completed'
-                or any(row[key] != 'passed' for key in ('schema_result', 'citations', 'numbers', 'claims'))
-                or row['evidence_version'] != 'evidence-v1'):
+        if (row is None or row['status'] != 'completed' or not validation_passed({
+                'schema': row['schema_result'], **{key: row[key] for key in
+                    ('citations', 'numbers', 'claims', 'evidence_version', 'roles', 'sources')}})):
             raise ApiError(409, 'FEEDBACK_ANALYSIS_INVALID', '같은 사건의 검증 완료 AI 요청을 선택하세요.')
         if body.action == 'classification_override' and (row['purpose'] not in ('selection', 'selection_and_explanation')
                 or row['classification'] not in ('core_error', 'anomaly', 'related_alarm', 'reference_alarm')):

@@ -2,6 +2,10 @@
 .backend-job-main h1,.backend-job-main h2,.backend-job-main p { margin:0; }
 .backend-job-main .selection-panel { margin:0; }
 .backend-job-panel { display:grid;gap:var(--space-4); }
+.backend-job-main.progress-main .backend-job-panel.progress-panel { padding:0; gap:0; overflow:hidden; }
+.backend-job-main .backend-job-id { padding:0 var(--space-4); color:var(--fg-secondary); overflow-wrap:anywhere; }
+.backend-job-main .progress-panel > details,.backend-job-main .progress-panel > .sl-alert,.backend-job-main .progress-panel > .caption,.backend-job-main .progress-panel > [role='status'],.backend-job-main .progress-panel > .sh-button { margin-inline:var(--space-4); }
+.backend-job-main .progress-panel > .sh-button:last-of-type { margin-bottom:var(--space-4); }
 .backend-job-panel > .sh-button { justify-self:start; }
 :is(.backend-job-main,.backend-job-dialog) .sh-button[data-variant='outline'] { border:1px solid var(--line-control); }
 .backend-job-toolbar,.backend-job-counts { display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3); }
@@ -14,20 +18,15 @@
 .backend-job-dialog { box-shadow:none; }
 .backend-job-dialog [data-slot='dialog-description'] { word-break:keep-all; overflow-wrap:break-word; }
 .backend-job-shortcut { width:100%;margin:0;display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-m);background:var(--surface); }
-.live-progress { display:grid; gap:var(--space-4); }
+.live-progress { display:grid; gap:0; }
 .live-progress-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }
 .live-progress-heading h3 { margin:0; }
 .live-progress-heading > strong { font-variant-numeric:tabular-nums; color:var(--accent); }
-.live-progress-stages { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-3); list-style:none; margin:0; padding:0; }
-.live-progress-stages li { display:flex; align-items:flex-start; gap:var(--space-2); padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-m); color:var(--fg-secondary); font-size:13px; }
-.live-progress-stages li > svg { flex-shrink:0; width:18px; height:18px; }
-.live-progress-stages li small { display:block; margin-top:var(--space-1); }
-.live-progress-stages .is-current { border-color:var(--accent); background:var(--accent-weak); color:var(--fg); }
-.live-progress-stages .is-completed { color:var(--success); }
-.live-progress-stages .is-failed { color:var(--danger); border-color:var(--danger); }
-.live-progress-stages .is-cancelled { color:var(--fg-secondary); border-style:dashed; }
+.live-progress-stages { list-style:none; margin:0; padding:0; }
+.live-progress-stages .progress-stage-icon svg { width:14px; height:14px; }
+.live-progress-stages .is-cancelled .progress-stage-icon { color:var(--fg-secondary); border-style:dashed; }
 .live-progress-counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:0; gap:var(--space-3); }
 .live-progress-counts > div { border:1px solid var(--line); border-radius:var(--radius-s); padding:var(--space-3); }
 .live-progress-counts dt { color:var(--fg-secondary); font-size:12px; }
 .live-progress-counts dd { margin:var(--space-2) 0 0; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
-@media(max-width:850px) { .live-progress-stages { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.live-progress-counts,.live-progress > .caption,.live-progress > [role='status'] { margin:var(--space-3) var(--space-4); }

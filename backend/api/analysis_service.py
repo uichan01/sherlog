@@ -117,12 +117,19 @@ class AnalysisService:
             if work.provider is None:
                 raise ApiError(503, 'AI_UNAVAILABLE', MESSAGES['AI_UNAVAILABLE'], retryable=True)
             try:
-                raw = await self._invoke(work, work.provider.prepare(context.model_copy(deep=True), max_output_tokens=self.output_tokens))
-                plan = parsed(AnalysisPlan, raw)
-                verify_plan(context, plan, self.output_tokens)
+                if getattr(work.provider, 'engine', None) == 'toby':
+                    if body.purpose != 'explanation':
+                        raise ApiError(409, 'PURPOSE_NOT_SUPPORTED', 'Toby는 선택 사건의 원인 설명만 지원합니다.')
+                    plan = work.provider.metadata()
+                else:
+                    raw = await self._invoke(work, work.provider.prepare(context.model_copy(deep=True), max_output_tokens=self.output_tokens))
+                    plan = parsed(AnalysisPlan, raw)
+                    verify_plan(context, plan, self.output_tokens)
             except (TimeoutError, RequestCancelled):
                 raise ApiError(504, 'AI_TIMEOUT', MESSAGES['AI_TIMEOUT'], retryable=True) from None
             except ApiError as error:
+                if error.code == 'PURPOSE_NOT_SUPPORTED':
+                    raise
                 if error.status_code == 413 and error.code in ('EVIDENCE_BUDGET_EXCEEDED', 'TOKEN_BUDGET_EXCEEDED'):
                     raise
                 raise ApiError(503, 'AI_UNAVAILABLE', MESSAGES['AI_UNAVAILABLE'], retryable=True) from None
@@ -187,6 +194,17 @@ class AnalysisService:
         try:
             if work.signal.is_set() or not await self.repository.start(context.job_id, work.analysis_id):
                 raise RequestCancelled()
+            if getattr(work.provider, 'engine', None) == 'toby':
+                from api.toby_response import public_response, validation_report, verify_stored_sources
+                result = await self._invoke(work, work.provider.explain(self.database, context, work.deadline))
+                await self.repository.attach_toby_audit(context.job_id, work.analysis_id, result)
+                response = public_response(result)
+                if len(response.model_dump_json().encode('utf-8')) > self.repository.max_bytes:
+                    raise ValueError('Response too large')
+                await asyncio.to_thread(verify_stored_sources, self.database, context.job_id, response)
+                validation = validation_report()
+                await self.repository.finish(context, work.analysis_id, 'completed', response=response, validation=validation)
+                return
             raw = await self._invoke(work, work.provider.generate(context.model_copy(deep=True), plan.model_copy(deep=True), max_output_tokens=plan.output_tokens))
             validation['schema'] = 'failed'
             candidate = parsed(AnalysisResponse, raw)

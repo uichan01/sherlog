@@ -101,7 +101,7 @@ class ParsedEvent(BaseModel):
     parse_status: ParseStatus
     # 쉼표로 여러 개: header_mismatch, no_rule_matched(unparsed) / decode_error, pm_mismatch,
     # ts_format_mismatch(원래 값은 attrs.ts_raw), ts_truncated(시각 뒤 숫자를 버림), level_unmapped, process_type_unknown, param_name_empty(partial, decode_error는 unparsed에도),
-    # line_incomplete(증분 읽기에서 줄바꿈 없는 마지막 줄, 어느 쪽에나)
+    # line_incomplete(증분 읽기에서 줄바꿈 없는 마지막 줄, 어느 쪽에나), nul_bytes(줄에 NUL이 있었다, 어느 쪽에나)
     unparsed_reason: Optional[str] = None
     profile_version: str
 

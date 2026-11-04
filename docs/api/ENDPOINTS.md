@@ -631,7 +631,7 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 
 구현: implemented · 단계: P1 · 담당: BE 1 + BE 2 · 화면: SC-10 · 요구사항: FR-17
 
-2~6개의 job+recipe+process_type 그룹. 날짜는 작업을 찾는 입구이며 비교는 완료 process별 Step 수행 시간의 평균. 웨이퍼 1:1 매칭·파라미터·패치 비교 아님. 표준편차·기준 0과 결측 처리 API_SPEC 참조.
+2~6개 그룹, 그룹마다 사용자가 고른 공정 1~500개(여러 작업·날짜 가능, -279). 하루 전체는 FE 기본 선택값이며 별도 요청 형태는 없다. 비교는 고른 공정 중 Run–End 짝·SUCCESS 공정의 Step 수행 시간 평균이고 모든 그룹이 같은 레시피·공정 종류·프로파일이어야 한다. 웨이퍼 1:1 매칭·파라미터·패치 비교 아님. 표준편차·기준 0과 결측 처리 API_SPEC 참조.
 
 요청 JSON: `ModuleComparisonRequest` (아래 DTO 필드표 참조).
 
@@ -881,7 +881,7 @@ DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유�
 
 구현: implemented · 단계: P1 · 담당: BE 2 · 화면: 공통 · 요구사항: FR-18
 
-같은 모듈의 완료 full 분석 두 개(before·after). 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·Step 평균 수행 시간 차이. 프로파일이 다르면 warnings에 profile_changed. 파라미터 비교는 범위 밖.
+패치 전·후로 고른 공정(before.executions·after.executions, 각 1~500, 같은 모듈의 여러 완료 full 작업·날짜 가능, -280). Step 평균 수행 시간은 고른 공정으로, 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·WARN/ERROR 줄은 고른 공정이 속한 날(작업) 전체로 센다. Function 오류·알람은 대부분 공정 사이에 나기 때문이다(D01). 횟수는 그 날들의 전체 공정 수로 나눈 공정 1회당 값으로 변화를 판정한다. 같은 날이 전·후 양쪽에 있으면 422. 하루 전체는 FE 기본 선택값. 프로파일이 다르면 warnings에 profile_changed. 파라미터 비교는 범위 밖.
 
 요청 JSON: `PatchComparisonRequest` (아래 DTO 필드표 참조).
 
@@ -1515,6 +1515,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `next_checks` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `usage` | AnalysisUsage | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `selection_evidence_refs` | EvidenceRef[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `engine` | string | 아니오 |  값: evidence, toby 기본값: "evidence" |
+| `toby` | TobyExplanation / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `Analysis`
 
@@ -1674,7 +1676,9 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `groups` | ModuleGroup[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `recipe` | string | 예 | 모든 그룹이 쓴 공정의 레시피 |
+| `process_type` | string | 예 |  값: PROC, POST |
+| `groups` | ModuleGroupResult[] | 예 | 요청 그룹 순서 |
 | `reference` | string | 예 |  값: median, first |
 | `cells` | ModuleCell[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `top_items` | TopItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -2022,6 +2026,78 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `sampled_files` | integer | 예 | 읽은 파일 수(최대 20). |
 | `sampled_lines` | integer | 예 | 읽은 줄 수(파일마다 최대 200). |
 
+### `TobySource`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_module` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyFinding`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `evidence_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `counter_event_ids` | string[] | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `relation_reason` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `observation_status` | string | 예 |  값: directly_observed, inferred, unknown |
+| `incident_relation` | string | 예 |  값: direct_log_link, plausible, not_established, unrelated |
+| `recovery_status` | string | 예 |  값: recovered, not_observed, unknown |
+| `description` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyCauseCandidate`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `role` | string | 예 |  값: direct_failure, other_observation, preceding_signal |
+| `lead_event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `supporting_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `counter_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `incident_relation` | string | 예 |  값: direct_log_link, plausible, linked_candidate |
+| `evidence_strength` | string | 예 |  값: high, medium, low |
+| `physical_cause_status` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `description` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyExplanation`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `incident_kind` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `anchor_event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_execution_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `incident_execution_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `baseline_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `primary_event_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `first_observed_signal_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `last_observed_event_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `abort_observation_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `parallel_context_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `cause_status` | string | 예 |  값: direct_log_evidence, plausible, unknown |
+| `findings` | TobyFinding[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `cause_candidates` | TobyCauseCandidate[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `parallel_assessments` | TobyParallelAssessment[] | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `physical_cause_confirmed` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `sources` | TobySource[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `retrieval_history` | TobyRetrievalHistory / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyParallelAssessment`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `execution_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `signal_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `supporting_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `counter_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `relation` | string | 예 |  값: linked_candidate, separate_or_recovered, not_established |
+| `recovery_status` | string | 예 |  값: recovered, not_observed, unknown |
+| `reason` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
 ### `ModuleDiscoveryRequest`
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
@@ -2135,9 +2211,14 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `job_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
-| `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `process_type` | string | 예 |  값: PROC, POST |
+| `executions` | ExecutionRef[] | 예 | 사용자가 고른 공정. 여러 작업(날짜)에 걸칠 수 있다. 하루 전체는 FE 기본 선택값 |
+
+### `ModuleGroupResult`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `selected_count` | integer | 예 | 그룹에서 고른 공정 수 |
+| `used_count` | integer | 예 | 그중 평균에 쓴 공정 수(Run–End 짝·SUCCESS·공통 레시피) |
 
 ### `TopItem`
 
@@ -2150,8 +2231,14 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `before_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `after_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before` | PatchSide | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after` | PatchSide | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `PatchSide`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `executions` | ExecutionRef[] | 예 | 패치 전 또는 후로 고른 공정. 같은 모듈의 여러 작업(날짜)에 걸칠 수 있다. 하루 전체는 FE 기본 선택값 |
 
 ### `PatchIncidentRow`
 
@@ -2165,6 +2252,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `template` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
+| `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
 | `change` | string | 예 |  값: added, removed, increased, decreased, same |
 
 ### `PatchAlarmRow`
@@ -2175,6 +2264,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `alarm_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
+| `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
 | `change` | string | 예 |  값: added, removed, increased, decreased, same |
 
 ### `PatchStepRow`
@@ -2198,8 +2289,12 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `before_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `after_job_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before_processes` | integer | 예 | 패치 전으로 고른 공정 수(Step 비교 대상) |
+| `after_processes` | integer | 예 | 패치 후로 고른 공정 수 |
+| `before_jobs` | integer | 예 | 패치 전 공정이 속한 날(작업) 수. 횟수는 이 날들 전체에서 센다 |
+| `after_jobs` | integer | 예 | 패치 후 공정이 속한 날(작업) 수 |
+| `before_day_processes` | integer | 예 | 패치 전 날들의 전체 공정 수(공정 1회당 값의 분모) |
+| `after_day_processes` | integer | 예 | 패치 후 날들의 전체 공정 수 |
 | `incidents` | PatchIncidentRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `alarms` | PatchAlarmRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `events` | PatchEventRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -2216,4 +2311,56 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `template` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
+| `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
 | `change` | string | 예 |  값: added, removed, increased, decreased, same |
+
+### `TobyRetrievalHistory`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `id_namespace` | string | 아니오 |  기본값: "analysis_snapshot" |
+| `model_calls` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `tool_calls` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `calls` | TobyToolCall[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `rows_scanned_total` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `raw_returned_total` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `model_visible_raw_count` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `final_input_raw_count` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `pending_queries` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `stopped_by_model` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyToolArguments`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `execution_id` | integer / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_id` | integer / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_ids` | integer[] / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `relation` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `cursor` | integer / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `before_seconds` | integer / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `after_seconds` | integer / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `metric` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyToolCall`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `round` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `tool` | string | 예 |  값: get_process_inventory, get_execution_context, get_events_around, get_normal_comparison, get_parameter_history, open_events, unsupported_tool |
+| `arguments` | TobyToolArguments | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `arguments_omitted` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `status` | string | 예 |  값: succeeded, failed, skipped |
+| `error_code` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `scope` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `start_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `end_ts` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `includes_other_processes` | boolean / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `rows_scanned` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `candidate_count` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `raw_returned` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `effective_cursor` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `next_cursor` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unread_next_page` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |

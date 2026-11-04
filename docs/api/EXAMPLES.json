@@ -1667,23 +1667,60 @@
       "status": "200"
     },
     {
-      "name": "모듈 비교는 공정군 2~6개",
+      "name": "모듈 비교는 그룹 2~6개, 그룹마다 고른 공정",
       "operation_id": "compareModules",
       "part": "request",
       "body": {
         "groups": [
           {
-            "job_id": "job-demo-1",
-            "recipe": "TEST_RCP_03",
-            "process_type": "PROC"
+            "executions": [
+              {
+                "job_id": "job-demo-1",
+                "execution_id": "exec-demo-1"
+              },
+              {
+                "job_id": "job-demo-2",
+                "execution_id": "exec-demo-7"
+              }
+            ]
           },
           {
-            "job_id": "job-other-pm-1",
-            "recipe": "TEST_RCP_03",
-            "process_type": "PROC"
+            "executions": [
+              {
+                "job_id": "job-other-pm-1",
+                "execution_id": "exec-other-3"
+              }
+            ]
           }
         ],
         "reference": "median"
+      }
+    },
+    {
+      "name": "패치 비교는 전·후로 고른 공정",
+      "operation_id": "comparePatches",
+      "part": "request",
+      "body": {
+        "before": {
+          "executions": [
+            {
+              "job_id": "job-demo-1",
+              "execution_id": "exec-demo-1"
+            }
+          ]
+        },
+        "after": {
+          "executions": [
+            {
+              "job_id": "job-demo-2",
+              "execution_id": "exec-demo-7"
+            },
+            {
+              "job_id": "job-demo-3",
+              "execution_id": "exec-demo-2"
+            }
+          ]
+        }
       }
     },
     {

@@ -53,7 +53,7 @@ def list_executions(job_id: JobId, response: Response, executions: Service,
     return executions.list(job_id, filters, limit, cursor)
 
 
-@router.get('/{job_id}/executions/{execution_id}', operation_id='getExecution', response_model=Execution,
+@router.get('/{job_id}/executions/{execution_id:path}', operation_id='getExecution', response_model=Execution,
             dependencies=[Depends(execution_input)], responses=ERRORS)
 def get_execution(job_id: JobId, execution_id: Annotated[str, Path(min_length=1)], response: Response, executions: Service):
     response.headers['Cache-Control'] = 'no-store'

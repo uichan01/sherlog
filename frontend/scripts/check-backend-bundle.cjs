@@ -11,8 +11,8 @@ function files(directory, base = directory) {
     return stat.isDirectory() ? files(path, base) : [relative(base, path).split(sep).join('/')]
   })
 }
-function verify() {
-  const manifest = JSON.parse(readFileSync(join(bundle, 'manifest.json'), 'utf8'))
+function verify(bundleDirectory = bundle) {
+  const manifest = JSON.parse(readFileSync(join(bundleDirectory, 'manifest.json'), 'utf8'))
   if (manifest.format !== 1 || manifest.target !== 'win32-x64') throw new Error('Expected Windows x64 backend bundle.')
   const sourcePaths = ['deploy/windows/python-runtime.json', 'deploy/windows/requirements.lock', '.python-version',
     'backend/requirements.txt', 'backend/requirements.lock', 'scripts/build_windows_backend.py']
@@ -23,8 +23,14 @@ function verify() {
       }
     }
   }
-  const inventory = files(bundle).filter(path => path !== 'manifest.json')
-  for (const [paths, expected, base] of [[sourcePaths, manifest.inputs, root], [inventory, manifest.files, bundle]]) {
+  sourcePaths.push('ai/__init__.py')
+  for (const name of readdirSync(join(root, 'ai/toby')).sort()) {
+    if (name.endsWith('.py') && lstatSync(join(root, 'ai/toby', name)).isFile()) {
+      sourcePaths.push(`ai/toby/${name}`)
+    }
+  }
+  const inventory = files(bundleDirectory).filter(path => path !== 'manifest.json')
+  for (const [paths, expected, base] of [[sourcePaths, manifest.inputs, root], [inventory, manifest.files, bundleDirectory]]) {
     if (JSON.stringify([...paths].sort()) !== JSON.stringify(Object.keys(expected).sort()) ||
         paths.some(path => hash(join(base, path)) !== expected[path])) {
       throw new Error('Backend bundle is stale or damaged. Run scripts/build_windows_backend.py again.')

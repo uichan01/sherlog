@@ -13,36 +13,52 @@ DATA 출력을 쓰는 BE 1·BE 2·AI·FE가 처음 읽는 문서다. 무엇을 �
 
 ## 1. 호출 순서 한눈에 보기
 
-몇 년 치 로그를 매번 다 읽지 않으려고 세 단계로 나눴다(설계 4장). ①은 이름만 보고, ②는 공정 파일만 읽고, ③은 사용자가 고른 공정의 시간 범위 파일만 읽는다. 아래 예시는 더미 로그에서 실제로 돌려 확인했다.
+몇 년 치 로그를 매번 다 읽지 않으려고 세 단계로 나눴다(설계 4장). ①은 이름만 보고, ②는 공정 파일만 읽고, ③은 대상 날짜 하루(자정을 넘는 공정은 End까지)에 걸친 파일을 읽는다. 제품에서는 BE의 분석 실행기(-84, `backend/api/job_executor.py`의 `run_job`)가 아래 순서로 부른다([기본 분석 실행기](../JOB_EXECUTOR.md)). DATA 함수는 `FilePipeline`(`backend/api/file_pipeline.py`)과 카탈로그 작업자(`backend/api/catalog_worker.py`)가 부른다.
+
+| 실행기 단계 | DATA 호출 | 하는 일 |
+|---|---|---|
+| 1. 공정 파일(②) | `list_files`를 대상 날짜와 다음 날에 부르고 `is_process_file`인 파일만 `parse_files` | 두 날짜의 PROC·POST 파일을 처음부터 읽어 저장한다 |
+| 2. 대상 범위 | 없음(BE가 계산) | 저장된 공정 줄로 범위를 정한다(-183, `process_window`). 시작은 대상 날짜 00:00이다. 끝은 대상 날짜 끝(23:59:59.999999)과 다음 날 첫 공정 Run 직전의 마지막 공정 줄 중 늦은 쪽이다. 대상 날짜에 시각이 있는 공정 줄이 없으면 범위가 없다(`NO_PROCESS_RUNS`) |
+| 3. 나머지 로그(③) | 루트마다(모듈·알람) `files_in_range(경로 틀, 시작, 끝, 프로파일, 루트)`를 부르고 `parse_files` | 범위에 걸친 sequence·Submodule 시간 파일과 날짜별 알람 파일을 읽어 저장한다. 1단계에서 읽은 공정 파일은 다시 읽지 않고, 그사이 크기·수정 시각이 바뀌었으면 `SOURCE_CHANGED`로 작업이 실패한다 |
+| 4. 분석과 저장 | 없음 | 저장된 행으로 BE 2 분석(-180)을 돌리고 실행·사건을 저장한다 |
+
+아래 예시는 위 순서를 DATA 함수만으로 옮긴 것이다.
 
 ```python
-from parsing.catalog import files_in_range, index_day, list_dates, list_files, root_dir, summarize_day
+from parsing.catalog import files_in_range, list_files, root_dir
 from parsing.profile import ParsingProfile
 from parsing.runner import FileJob, parse_files
 
 profile = ParsingProfile.model_validate_json(profile_text)   # 승인된 프로파일 한 버전
-template = r"D:\EQLog\{날짜}\PM1"                            # 모듈별 로그 경로(FR-01)
+template = r"D:\EQLog\{날짜}\PM1"                            # 모듈 로그 경로 틀(FR-01). 폴더 이름 PM1은 로그 줄의 PM 이름과 다를 수 있다
+pm = "Module1"                                               # 로그 줄에 적힌 PM 이름. source_root로도 쓴다
 
-dates = list_dates(template)                                 # ① 로그가 있는 날짜. 기준 폴더에 못 닿으면 FileNotFoundError
-files = list_files(template, date, profile, "PM1")           # ① 그날 파일 목록(LogFile). 내용은 읽지 않는다
-reads = index_day(template, date, profile, "PM1", pm="PM1")  # ② 그날 시작한 공정의 공정 줄(자정 넘긴 End 포함)
-events = [e for r in reads for e in r.events]
-summary = summarize_day(date, files, events)                 # 날짜 선택 화면(DaySummary)
-
-targets = files_in_range(template, start_ts, end_ts, profile, "PM1")   # ③ 고른 공정의 시간 범위 파일(날짜를 넘어서도)
-jobs = [FileJob(root_dir(template) / f.source_file, f, pm="PM1") for f in targets]
-for result in parse_files(jobs, profile):                    # 파일이 끝나는 순서대로 하나씩
+# 1. 공정 파일(②): 대상 날짜와 다음 날에서 공정 파일만. 기준 폴더에 못 닿으면 FileNotFoundError
+process = [f for day in (date, next_date) for f in list_files(template, day, profile, pm) if f.is_process_file]
+# process도 3단계처럼 FileJob으로 만들어 parse_files로 읽고 저장한다
+# 2. BE가 저장한 공정 줄로 start_ts·end_ts를 정한다(위 표)
+# 3. 나머지 로그(③): 그 범위에 걸친 파일. 알람 루트도 같은 함수로 따로 부른다
+targets = files_in_range(template, start_ts, end_ts, profile, pm)
+jobs = [FileJob(root_dir(template) / f.source_file, f, pm=pm) for f in targets]
+for result in parse_files(jobs, profile, workers=1):         # 실행기는 작업자 1개로 부른다. 파일이 끝나는 순서대로 하나씩
     if result.error:                                         # 그 파일만 실패(일시 오류는 이미 한 번 더 해 본 뒤). 나머지는 계속된다
         ...                                                  # "timeout", "unknown_log_type", "작업자가 비정상 종료했다", "예외이름: 내용"
     else:
         result.read.events, result.read.stats, result.read.state   # ParsedEvent 목록, ParseStats, FileState
 ```
 
+**실행기 밖에서 쓰는 DATA 함수**
+- 모듈 찾기(-251): `discover_modules`(9장)
+- 프로파일 빠른 확인(-69): `quick_check_files`로 고른 파일을 `check_profile`에 넘긴다(2장)
+- 카탈로그 API(-68): `list_dates`·`list_files`(2장)
+- `index_day`·`summarize_day`: 날짜 하나의 공정 줄과 날짜 화면 요약(`DaySummary`)이다. 지금 제품은 부르지 않는다. 실행기는 1단계에서 같은 공정 파일을 직접 읽고, 날짜 요약을 주는 API는 아직 없다(-245)
+
+**알아 둘 것**
 - **이름 구분:** `parsing.runner`(`parse_files`·`run_jobs`, DATA 문서의 "runner")는 파일 여러 개를 작업자 프로세스로 나눠 엔진을 돌리는 DATA 부품이다. 시간 제한·일시 오류 재시도(-256)가 여기 있다. BE의 분석 **실행기**(executor, -84)는 분석 작업 하나를 목록 → 파싱 → 저장 → 실행 복원 → 사건까지 진행하며, 그 안에서 runner를 부른다. DATA 문서는 runner를 "실행기"라고 부르지 않는다.
 - **알람 로그:** 경로 틀이 파일이다(`D:\SCAMS\Alarm\{날짜}.log`). `source_root`는 `"alarm"`이고 `FileJob`의 `pm`은 넘기지 않는다. 알람은 한 파일에 여러 PM이 섞여 있어 PM을 줄에서 읽는다(설계 4.3).
 - **다른 PM:** 경로 틀과 `source_root`·`pm`만 바꿔 같은 함수를 부른다(설계 4.2).
 - **설비 범위(2026-10-30):** BE 설정은 모듈을 설비 식별번호 + PM 이름으로 구분하고 이력은 `module_id`로 잇는다. DATA에 넘기는 값은 그대로다. `pm`·`source_root`는 로그에 적힌 PM 이름이고, `pm_aliases`는 **같은 설비 모듈의 별칭만** 담은 `{별칭: PM 이름}`이며, 알람 경로도 그 설비의 것만 넘긴다. 다른 설비에 같은 이름의 PM이 있어도 한 작업은 한 설비만 읽으므로 엔진 동작은 바뀌지 않는다.
-- **`start_ts`·`end_ts`:** ②의 공정 줄로 BE가 정한 실행 범위다. End가 없으면 같은 PM의 다음 공정 직전, 그것도 없으면 지금 시각을 준다(설계 4장 "파일 경계").
+- **`start_ts`·`end_ts`:** ②의 공정 줄로 BE 실행기가 정한 하루 범위다(위 표 2단계, 설계 4장 "파일 경계"). 자정을 넘는 공정은 End까지 보고, 다음 날 첫 공정부터는 그 날짜의 분석이 다룬다. 11-03 -183 전에는 범위가 그날 첫 공정 줄부터 마지막 공정 줄까지여서, 그 앞뒤 같은 날의 공정 밖 함수·알람이 빠졌다.
 
 ## 2. BE 1(이어진) — 저장과 API
 
@@ -51,20 +67,20 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 | DATA가 내는 것 | 표 | 주의 |
 |---|---|---|
 | `ParsedEvent` | `parsed_event` | 필드 이름 그대로. `ts`는 받은 문자열 그대로 둔다(소수 초 자릿수도). `line_no`는 `event_id`(`루트/상대경로:행`)의 마지막 콜론 뒤 숫자로 복원한다 |
-| `FileState` + `ParseStats` | `log_file` | `size_bytes`는 **`read.state.size`(읽은 뒤의 크기)**를 쓴다. ①의 `LogFile.size`는 읽는 동안 커진 파일에서 `read_offset`보다 작아 DB 제약(`read_offset ≤ size_bytes`)에 걸린다. `parse_stats_json`의 `total`은 전체 줄 수다(`continued` 포함) |
+| `LogFile` → `FileState` + `ParseStats` | `log_file` | 실행기는 읽기 전에 ①의 `LogFile`(크기·수정 시각)로 행을 먼저 만든다(`pending`). 읽은 뒤 `read.state`의 크기·수정 시각이 목록 값과 다르면 `SOURCE_CHANGED`로 작업이 실패한다(설비가 쓰고 있는 파일). 같으면 `read_offset`·`line_count`를 `read.state`로 채운다. `parse_stats_json`의 `total`은 빈 줄을 뺀 줄 수다(앞 줄에 붙인 `continued` 포함, -146) |
 | `unknown_log_type` 실패 | `log_file` | 이름 규칙에 안 맞는 파일도 한 행으로 남긴다. `log_type`은 NULL, `parse_stats_json`에 실패 사유. 빼면 근거 파일이 빠진 것을 아무도 모른다(설계 4장) |
-| ② `index_day` 결과 | `process_index` 작업의 `log_file`·`parsed_event` | 이벤트는 공정 줄만이지만 `stats`·`state`는 파일 전체 줄 기준이다. ③과 똑같이 저장한다 |
+| ② 공정 파일(실행기 1단계) | `log_file`·`parsed_event` | ③과 똑같이 저장한다. 같은 작업의 ③이 같은 파일을 다시 고르면 새로 읽지 않고 이 행을 쓴다. `mode: process_index` 작업은 이 공정 파일만 읽는다(③ 없음) |
 | 프로파일 JSON | `parsing_profile.profile_json` | `profile_version`은 `ParsingProfile.version_id`(`이름-v버전`) |
 | `ProfileReport` | `parsing_profile.validation_json` | 검사한 범위(`max_lines`)도 같이 남아 샘플 성공률을 전체 품질로 오해하지 않는다 |
 
 **지킬 것**
 - **작업마다 처음부터 한 번 읽는다.** 끝난 작업의 결과는 바꾸지 않는다. 다시 분석하면 새 작업이다(설계 4.1). 해시는 만들지 않고 크기·수정 시각으로 원문 변경을 알린다.
-- **작업 설정에 분석 범위를 남긴다.** 분석은 공정 단위다(설계 4장 "범위는 공정 단위"). `analysis_job.config_json`에 고른 공정(② 공정 시작 줄의 `event_id`), `files_in_range`에 준 `start_ts`·`end_ts`, 참고한 `process_index` 작업 ID를 남겨야 같은 분석을 다시 할 수 있다.
+- **작업에 분석 범위를 남긴다.** 분석 작업은 모듈 하나의 날짜 하루다(설계 4장 "분석 단위"). 실행기가 정한 범위(`files_in_range`에 준 시작·끝)는 작업 설정(`config_json`)의 `observation_start`·`observation_end`로 고정된다([작업 API](../JOBS_API.md)). 그래야 같은 분석을 다시 할 수 있다.
 - **카탈로그 HTTP 연동(-68):** [카탈로그 API](../CATALOG_API.md)가 list_dates/list_files를 로그 본문 없이 호출한다. list_files의 기존 인자 순서에서 profile=None을 지원하며 종류·hour는 null, is_process_file은 false다. 프로파일을 주면 기존 DATA 이름 규칙으로 분류하고 미분류 파일도 남긴다. list_dates는 실제 달력 날짜만 반환하고 stat/부분 열거의 권한·OS 오류를 전파한다. DATA 출력 필드와 기존 파싱/색인 호출은 바꾸지 않았다. 단, 열거한 뒤 `stat` 전에 지워진 파일(로그 정리·이동, 끊긴 링크)은 list_files가 건너뛰고, 카탈로그 작업자는 다시 확인할 때 사라진 파일·날짜 폴더를 `changed`(다시 조회, 409)로 알린다(-103). 예전에는 파일 하나 때문에 그날 목록 전체가 404 ROOT_NOT_FOUND였다.
 - **경로 오류와 로그 없음을 구분한다.** 기준 폴더가 없으면 `FileNotFoundError`다. 화면에는 "경로에 접근할 수 없음"으로 보인다. 그날 폴더만 없으면 빈 목록이고, 이것이 "로그 없음"이다.
 - **정상 기준은 프로파일 버전마다 따로다.** 기준을 고를 때 작업의 `profile_version`과 같은지 확인한다. 추출 형식이 바뀌면 같은 항목 이름이라도 값을 비교할 수 없다(설계 5장).
 - **진입점:** 작업자 프로세스를 쓰므로 Windows에서는 진입점을 `if __name__ == "__main__":` 아래에서 실행한다. 설치본은 앱에 넣은 embeddable Python으로 작업자를 띄우므로 `freeze_support()`는 필요 없다(설계 9장, [Windows 패키징](../WINDOWS_PACKAGING.md)).
-- **결과는 받는 대로 저장한다.** `parse_files`는 한 번에 하나씩만 넘기므로, 받은 결과를 바로 저장하고 버리면 하루치 이벤트가 메모리에 쌓이지 않는다. 중간에 그만두려면 `close()`를 부른다. 작업자는 기본 `min(CPU 수, 4)`개, 파일당 30초 제한이다.
+- **결과는 받는 대로 저장한다.** `parse_files`는 한 번에 하나씩만 넘기므로, 받은 결과를 바로 저장하고 버리면 하루치 이벤트가 메모리에 쌓이지 않는다. 중간에 그만두려면 `close()`를 부른다. 작업자는 기본 `min(CPU 수, 4)`개, 파일당 30초 제한이다. 실행기는 `workers=1`로 부른다.
 - **빠른 확인(FR-04):** `check_profile(jobs, profile, max_lines=200)`에 `quick_check_files(files)`가 고른 파일을 넘긴다: 종류·파일 이름 묶음(이름에서 숫자를 뗀 것)마다 가장 큰 파일 하나(종류당 최대 20개)와, 종류를 모르는 파일 전부(읽지 않고 이름만 남는다). 종류마다 첫 파일만 넘기면 submodule은 공정 파일만 보게 된다(-257). `can_proceed`가 거짓이면 다음 단계로 못 간다.
 - **프로파일 HTTP 연결(-69):** [프로파일 API](../PROFILES_API.md)는 위 호출과 ProfileReport 원형을 사용한다. 200은 파일별 물리 행 상한이며 표본 수치를 전체 파일 행 수로 표시하지 않는다. Sequence/Submodule 누락·불일치를 차단하고 Alarm만 미관측이면 명시적 수락을 요구한다. 전용 alarm_root가 있으면 Alarm은 그 루트에서만 고른다. check_profile/run_jobs의 선택적 cancel_event는 is_set() 프로토콜을 사용한다. 지정 시 최대 50ms 간격으로 취소를 확인하고 InterruptedError와 기존 finally로 자식 프로세스를 정리한다. 선택적 mp_context로 프로세스 컨텍스트를 주입할 수 있으며 HTTP 검증은 spawn을 명시해 스레드에서 fork하지 않는다. 두 인자 미지정 호출의 기본 동작·DATA DTO·파싱/색인 인터페이스는 유지한다.
 
@@ -79,7 +95,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 - `attrs` 고정 이름: `lot`, `pj`, `recipe`, `wafer`, `slot`, `step_no`, `step_name`, `subfunction`, `alarm_id`. 프로파일이 바뀌어도 이 이름은 그대로다. 검증기가 공정 시작 줄의 `recipe`, Step 줄의 `step_no`, Subfunction 줄의 `subfunction`, 알람 줄의 `pm`·`alarm_id`를 요구한다(설계 7장). 값은 문자열이다. `alarm_id`는 앞자리 0을 보존한다
 
 **알아 둘 것**
-- **자정을 넘긴 공정:** `index_day`는 그날 시작한 공정만 내고, 그 공정의 End가 다음 날 파일에 있으면 가져온다. 자정 뒤 시작한 POST는 다음 날 목록에 들어간다. PROC·POST는 별개 공정이라 그대로가 맞다(설계 4.4, 10-30).
+- **자정을 넘긴 공정:** 실행기는 다음 날 공정 파일까지 읽고, 범위를 다음 날 첫 공정 Run 직전까지 늘려 자정을 넘긴 공정의 End를 담는다(1장 표). 다음 날 첫 Run(자정 뒤 시작한 POST 포함)부터는 다음 날 분석의 공정이고, 범위보다 늦게 시작한 실행은 저장하지 않는다. PROC·POST는 별개 공정이라 그대로가 맞다(설계 4.4, 10-30).
 - **품질을 확인하고 쓴다:** `parse_status`가 `partial`이면 `unparsed_reason`에 빠진 이유가 있다(예: `process_type_unknown`, `pm_mismatch`, `line_incomplete`). `unparsed` 줄은 `event_type`이 없다. 원문에 없는 값을 추정해 채우지 않는다.
 - **마지막 줄:** 쓰는 중이던 마지막 줄은 `line_incomplete` 사유로 남는다. 다음 분석이 처음부터 읽으므로 버려지지 않는다(설계 4.1).
 
@@ -166,6 +182,7 @@ for result in parse_files(jobs, profile):                    # 파일이 끝나�
 | `decode_error` | 안 걸린 줄, 엔진 `partial` | 프로파일의 어느 인코딩으로도 글자를 못 읽었다 | `encodings` |
 | `no_rule_matched` | 안 걸린 줄 | 줄 머리는 맞는데 맞는 메시지 규칙이 없다 | 규칙 추가 |
 | `pm_mismatch`, `ts_format_mismatch`, `ts_truncated`, `level_unmapped`, `process_type_unknown`, `param_name_empty`, `line_incomplete` | 엔진 `partial` | 줄의 PM이 경로와 다름 / 시각 형식 불일치(원래 값은 이벤트의 `attrs.ts_raw`, 보고서의 `ts_examples`) / 시각 뒤에 남은 숫자를 버림 / 레벨 대응 없음 / 공정 표기 대응 없음 / 파라미터 이름이 비어 `params`를 비움(-264) / 쓰는 중이던 마지막 줄 | 설계 6.1 |
+| `nul_bytes` | 엔진 `partial`·`unparsed`, 검증기 규칙 `problems`·안 걸린 줄 | 줄에 NUL 바이트가 있었다. 비정상 종료로 NUL이 채워진 자리에 다시 쓴 줄은 NUL을 떼고 읽는다. NUL만 있는 줄은 `unparsed`(-243) | 원문 파일 확인 |
 | `timeout`, `unknown_log_type`, `작업자가 비정상 종료했다`, `FileTooLarge: …`(8MB 초과, -260·-239), `예외이름: 내용` | 파일(`FileResult.error`. 검증기에서는 `failed_files`, 단 `unknown_log_type`은 읽지 않으므로 `unknown_files`에만) | 30초 초과 / 이름 규칙에 안 맞음 / 작업자 종료 / 읽기 오류 | 파일 하나만 실패. 나머지는 계속. 작업자 종료와 OS 오류(없는 파일 제외)는 2초 뒤 한 번 더 해 본 뒤의 결과다(-256). 그 파일만 다시 읽으려면 그 `FileJob`만 `parse_files`에 넘긴다 |
 
 ## 7. DATA 형식을 바꿀 때

@@ -40,6 +40,7 @@ backend:
         - .python-version
         - .gitlab-ci.yml
         - backend/**/*
+        - ai/toby/**/*                  # BE provider tests import the sibling Toby package
         - docs/api/**/*                 # 계약 검사 테스트
         - docs/architecture/**/*        # test_sqlite_schema가 테이블 정의 문서와 대조
         - docs/requirements/DOMAIN_REVIEW_CASES.json   # test_pairing · test_ordering 정답 예제
@@ -176,6 +177,7 @@ windows-backend-bundle:
         - .python-version
         - .gitlab-ci.yml
         - backend/**/*
+        - ai/toby/**/*                  # bundled AI source inventory is verified too
         - deploy/windows/**/*
         - scripts/build_windows_backend.py
         - frontend/scripts/check-backend-bundle.cjs

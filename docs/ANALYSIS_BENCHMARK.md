@@ -102,3 +102,56 @@ node --experimental-strip-types scripts/benchmark_analysis_job.mjs --root-templa
 | Windows 동봉 Python | 1 | 24.78초 | 152.2ms | 159.0ms |
 
 프로세스 종료 뒤 DB는 약 90.6MB였고 WAL·SHM 파일은 정리됐다. 표는 스크립트 동작을 확인한 소수 회차의 관측값이다. 이전 체크아웃을 가리키는 인터프리터는 import 검사에서 거부했다.
+
+## -89 개발 PC 측정 (2026-11-04)
+
+목표 PC 사양과 성능 예산이 아직 정해지지 않아 **개발 PC 관측값**만 기록한다. 목표 PC 통과로 표시하지 않으며, 아래 10분은 멘토가 말한 참고 기준(MM 10/20)이지 합의 예산이 아니다.
+
+환경: Windows 11 Enterprise 빌드 26200, i7-13700H(14코어·논리 20), RAM 31.6GiB, NVMe SSD(NTFS, 여유 약 688GB), Defender 실시간 보호 꺼짐. Node 24.18.0, 동봉 Python 3.14.10·SQLite 3.50.4. dev 88282a2에서 `scripts/build_windows_backend.py`로 만든 번들이며 그 뒤 dev의 backend·scripts·deploy 변경은 없다. 같은 PC에서 다른 개발 작업이 함께 돌았다.
+
+입력은 DATA 생성기의 하루치 설정을 따른다(시드 42, Alarm 없음 → ALARM_UNAVAILABLE).
+
+```powershell
+python log_generator/generate_site.py --day --output .build/bench-small --pms 1 --size-mb 8 --submodules 12 --seed 42
+python log_generator/generate_site.py --day --output .build/bench-day --pms 1 --size-mb 176 --submodules 90 --seed 42
+python log_generator/generate_site.py --day --output .build/bench-cap --pms 1 --size-mb 176 --submodules 1 --seed 42
+node --experimental-strip-types scripts/benchmark_analysis_job.mjs --root-template '.build/bench-day/{날짜}/PM1' --date 20261006 --scratch .build/bench-results --bundle .build/windows/backend --timeout-s 1800 --resource-sample-ms 500 --runs 3 > .build/raw/day-complete.json
+```
+
+취소는 같은 명령에 `--cancel-at parsing|analysis|saving --poll-ms 100`을 더했다. 소형 입력은 표본 간격 250ms다. `bench-cap`은 Submodule 하나에 바이트를 몰아 `Submodule1_HH.log` 24개가 각각 약 6.4MB(파일 상한 8MiB의 약 76%)다.
+
+### 완료
+
+| 입력 | 회차 | 완료 관측 p50 / p95·max | 회차별 (초) | 트리 CPU 초 | 작업 집합 합계 최대 | DB / WAL 최대 |
+| --- | ---: | --- | --- | --- | ---: | --- |
+| 소형 8.5MB·412파일·94,346행 | 5 | 29.9초 / 96.8초 | 29.5, 29.9, 28.4, 45.1, 96.8 | 24, 23, 23, 37, 89 | 170.1MiB | 85.4 / 13.8MiB |
+| 하루치 177MB·2,230파일·2,048,906행 | 3 | 506.4초 / 965.9초 | 965.9, 506.4, 486.2 | 842, 449, 432 | 1,981.4MiB | 1,877.1 / 15.0MiB |
+| 상한 근처 176MB·347파일·2,042,828행 | 3 | 1,458.5초 / 1,732.1초 | 1,732.1, 1,458.5, 465.7 | 708, 1,351, 450 | 2,020.0MiB | 1,877.7 / 14.2MiB |
+
+- 회차마다 결과 건수가 같았다. 하루치는 실행 558,752개·사건 132개, 상한 근처는 실행 565,840개·사건 3개, 소형은 실행 25,601개·사건 2개다. 성능 조정은 하지 않아 조정 전후 비교는 없다.
+- 요약 조회 p50은 하루치 1.24초·상한 근처 1.53초, 첫 타임라인은 44~50ms다. 첫 공정이 한 페이지(30행)라 깊은 cursor(`timeline_next`)는 재지 못했다.
+- 작업 집합 최대는 모든 회차에서 백엔드 프로세스 하나의 값과 같았고 동시 프로세스는 최대 3개였다. 하루치 분석 단계 취소 시점은 약 0.2GiB, 저장 단계 취소 시점은 약 2.0GiB라 2GiB는 분석 계산 이후 구간에서 생긴다.
+- 프로세스 종료 뒤 WAL·SHM은 정리됐고 DB는 하루치 약 1,878.6MiB가 남았다.
+- **변동:** 하루치 1회차, 상한 근처 1·2회차, 소형 4·5회차는 같은 결과에 CPU 초를 1.6~3배 쓰거나(상한 근처 1회차는 평균 0.41코어로) 오래 기다렸다. 함께 돈 다른 작업의 영향으로 보이나 원인은 확인하지 못했다. 그 밖의 회차는 하루치·상한 근처 모두 466~506초(약 8분)로 10분 참고 기준 안이지만 여유가 크지 않다. 더 느린 목표 PC나 부하가 있는 PC에서는 넘을 수 있다.
+
+### 취소
+
+| 입력 | 단계 | 회차 | 취소 관측 p50 / max | 취소 뒤 남은 결과 |
+| --- | --- | ---: | --- | --- |
+| 소형 | 파싱 | 3 | 13.5 / 13.6ms | 실행 0 |
+| 소형 | 분석 | 3 | 133.0 / 141.0ms | 실행 0 |
+| 소형 | 저장 | 3 | 297.7 / 303.1ms | 실행 5,000 |
+| 하루치 | 파싱 | 2 | 11.7 / 11.9ms | 실행 0 |
+| 하루치 | 분석 | 2 | 142.9 / 146.1ms | 실행 0 |
+| 하루치 | 저장 | 2 | 447.9 / 488.5ms | 실행 5,000 |
+| 단일 153MB 파일 입력 | 파싱 | 2 | 18.2 / 19.1ms | 실행 0 |
+
+모든 회차가 HTTP 202·`cancelled`·`USER_CANCELLED`였다. 파싱 단계 취소는 모두 읽은 행 0에서 끝나 큰 파일을 읽는 도중의 취소 지연은 재지 못했다. 하루치 저장 단계 취소의 첫 시도는 시작 약 90초(파싱 중)에 `getJob`이 `BACKEND_REQUEST_FAILED`(연결 오류)로 끝났다. 같은 명령으로 다시 실행한 2회는 정상이었고 재현하지 못했다. 백엔드 stderr는 버리고 임시 결과 폴더는 지우므로 원인 기록이 없다.
+
+### 하루치 단일 파일
+
+`bench-cap`의 `Submodule1_00~23.log`를 시간순으로 이어 붙인 `Submodule1_00.log`(153,418,955바이트·1,663,638행) 하나로 바꾸면 완료 시나리오 명령(기동 포함)이 약 1분 만에 `FILE_PARSE_FAILED`·`REQUIRED_FILE_FAILED`·`EXECUTOR_FAILED`로 실패한다. DATA 파일 상한 8MiB(`engine.MAX_FILE_BYTES`, -239)에 따른 명시적 실패이며 파일을 자르거나 일부만 저장하지 않는다. 하루치 규모 단일 파일을 받으려면 DATA 스트리밍 처리가 필요하다(후속).
+
+### 남은 조건
+
+목표 PC 사양·시간/메모리/용량/취소 예산 합의와 그 PC에서 설치파일(-184)로 재측정, 다른 작업 없는 상태의 반복, cold cache, 깊은 cursor, 큰 파일 읽기 도중 취소, 동시 쓰기·CSV·오류 파일·디스크 부족·공유 경로 지연, 정상 기준 비교 포함 시나리오, 임시 파일 크기, 위 연결 오류 재발 여부가 남았다.

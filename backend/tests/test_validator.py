@@ -354,6 +354,17 @@ def test_slow_rule_is_flagged_and_runaway_file_fails_alone(tmp_path):
     assert t.verdict == "partial"
 
 
+def test_nul_bytes_from_a_crash_are_shown_with_a_reason(tmp_path):
+    # -243: 비정상 종료로 NUL이 채워진 파일. 다시 쓴 줄은 규칙에 걸려도 통과로 세지 않고, NUL만 있는 줄은 못 읽은 줄로 남는다
+    path = tmp_path / "Submodule98_18.log"
+    path.write_bytes(HEAD + b"subfunction1 Start.\r\n" + b"\0" * 64 + b"\r\n" + b"\0" * 300 + HEAD + b"subfunction1 End.\r\n")
+    _, types = report_of([submodule_job(path)])
+    t = types["submodule"]
+    assert (t.total, t.passed, t.verdict) == (3, 1, "partial")
+    assert t.unmatched == {"header_mismatch": 1, "nul_bytes": 1}
+    assert rules_of(t)["subfunction_end"].problems == {"nul_bytes": 1}
+
+
 def test_lines_glued_by_continuation_are_counted_and_shown(tmp_path):
     # continuation은 줄 머리가 안 맞는 줄을 앞 기록에 붙인다. ( 파일.cpp )만 빠진 에러 줄도 붙어 성공률로는 안 보인다
     def glue(types):

@@ -5649,7 +5649,7 @@
       "post": {
         "operationId": "compareModules",
         "summary": "같은 레시피의 공정군 비교",
-        "description": "2~6개의 job+recipe+process_type 그룹. 날짜는 작업을 찾는 입구이며 비교는 완료 process별 Step 수행 시간의 평균. 웨이퍼 1:1 매칭·파라미터·패치 비교 아님. 표준편차·기준 0과 결측 처리 API_SPEC 참조.",
+        "description": "2~6개 그룹, 그룹마다 사용자가 고른 공정 1~500개(여러 작업·날짜 가능, -279). 하루 전체는 FE 기본 선택값이며 별도 요청 형태는 없다. 비교는 고른 공정 중 Run–End 짝·SUCCESS 공정의 Step 수행 시간 평균이고 모든 그룹이 같은 레시피·공정 종류·프로파일이어야 한다. 웨이퍼 1:1 매칭·파라미터·패치 비교 아님. 표준편차·기준 0과 결측 처리 API_SPEC 참조.",
         "tags": [
           "comparisons"
         ],
@@ -6545,7 +6545,7 @@
       "post": {
         "operationId": "comparePatches",
         "summary": "패치 전후 두 분석 비교",
-        "description": "같은 모듈의 완료 full 분석 두 개(before·after). 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·Step 평균 수행 시간 차이. 프로파일이 다르면 warnings에 profile_changed. 파라미터 비교는 범위 밖.",
+        "description": "패치 전·후로 고른 공정(before.executions·after.executions, 각 1~500, 같은 모듈의 여러 완료 full 작업·날짜 가능, -280). Step 평균 수행 시간은 고른 공정으로, 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·WARN/ERROR 줄은 고른 공정이 속한 날(작업) 전체로 센다. Function 오류·알람은 대부분 공정 사이에 나기 때문이다(D01). 횟수는 그 날들의 전체 공정 수로 나눈 공정 1회당 값으로 변화를 판정한다. 같은 날이 전·후 양쪽에 있으면 422. 하루 전체는 FE 기본 선택값. 프로파일이 다르면 warnings에 profile_changed. 파라미터 비교는 범위 밖.",
         "tags": [
           "comparisons"
         ],
@@ -10042,18 +10042,17 @@
         "type": "object"
       },
       "AnalysisResponse": {
-        "additionalProperties": false,
         "properties": {
           "classification": {
             "anyOf": [
               {
+                "type": "string",
                 "enum": [
                   "core_error",
                   "anomaly",
                   "related_alarm",
                   "reference_alarm"
-                ],
-                "type": "string"
+                ]
               },
               {
                 "type": "null"
@@ -10076,42 +10075,42 @@
             "items": {
               "$ref": "#/components/schemas/CitedText"
             },
+            "type": "array",
             "maxItems": 50,
-            "title": "Observed Facts",
-            "type": "array"
+            "title": "Observed Facts"
           },
           "suspected_points": {
             "items": {
               "$ref": "#/components/schemas/CitedText"
             },
+            "type": "array",
             "maxItems": 50,
-            "title": "Suspected Points",
-            "type": "array"
+            "title": "Suspected Points"
           },
           "evidence": {
             "items": {
               "$ref": "#/components/schemas/Citation"
             },
-            "minItems": 1,
-            "title": "Evidence",
             "type": "array",
-            "maxItems": 1000
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Evidence"
           },
           "limitations": {
             "items": {
               "type": "string"
             },
-            "title": "Limitations",
             "type": "array",
-            "maxItems": 50
+            "maxItems": 50,
+            "title": "Limitations"
           },
           "next_checks": {
             "items": {
               "type": "string"
             },
-            "title": "Next Checks",
             "type": "array",
-            "maxItems": 50
+            "maxItems": 50,
+            "title": "Next Checks"
           },
           "usage": {
             "$ref": "#/components/schemas/AnalysisUsage"
@@ -10120,11 +10119,32 @@
             "items": {
               "$ref": "#/components/schemas/EvidenceRef"
             },
+            "type": "array",
             "maxItems": 20,
-            "title": "Selection Evidence Refs",
-            "type": "array"
+            "title": "Selection Evidence Refs"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "evidence",
+              "toby"
+            ],
+            "title": "Engine",
+            "default": "evidence"
+          },
+          "toby": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TobyExplanation"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "classification",
           "selection_reason",
@@ -10136,20 +10156,11 @@
           "usage",
           "selection_evidence_refs"
         ],
-        "title": "AnalysisResponse",
-        "type": "object"
+        "title": "AnalysisResponse"
       },
       "Analysis": {
-        "additionalProperties": false,
         "allOf": [
           {
-            "else": {
-              "properties": {
-                "response": {
-                  "type": "null"
-                }
-              }
-            },
             "if": {
               "properties": {
                 "status": {
@@ -10163,36 +10174,73 @@
                   "$ref": "#/components/schemas/AnalysisResponse"
                 },
                 "finished_at": {
-                  "format": "date-time",
+                  "type": "string",
                   "pattern": "Z$",
-                  "type": "string"
+                  "format": "date-time"
                 },
                 "validation": {
-                  "properties": {
-                    "schema": {
-                      "const": "passed"
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "evidence_version": {
+                          "const": "evidence-v1"
+                        },
+                        "schema": {
+                          "const": "passed"
+                        },
+                        "citations": {
+                          "const": "passed"
+                        },
+                        "numbers": {
+                          "const": "passed"
+                        },
+                        "claims": {
+                          "const": "passed"
+                        }
+                      },
+                      "required": [
+                        "evidence_version",
+                        "schema",
+                        "citations",
+                        "numbers",
+                        "claims"
+                      ]
                     },
-                    "citations": {
-                      "const": "passed"
-                    },
-                    "numbers": {
-                      "const": "passed"
-                    },
-                    "claims": {
-                      "const": "passed"
-                    },
-                    "evidence_version": {
-                      "const": "evidence-v1"
+                    {
+                      "properties": {
+                        "evidence_version": {
+                          "const": "toby-v1"
+                        },
+                        "schema": {
+                          "const": "passed"
+                        },
+                        "citations": {
+                          "const": "passed"
+                        },
+                        "roles": {
+                          "const": "passed"
+                        },
+                        "sources": {
+                          "const": "passed"
+                        }
+                      },
+                      "required": [
+                        "evidence_version",
+                        "schema",
+                        "citations",
+                        "roles",
+                        "sources"
+                      ]
                     }
-                  },
-                  "required": [
-                    "schema",
-                    "citations",
-                    "numbers",
-                    "claims",
-                    "evidence_version"
                   ],
                   "type": "object"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "response": {
+                  "type": "null"
                 }
               }
             }
@@ -10230,9 +10278,9 @@
             "then": {
               "properties": {
                 "finished_at": {
-                  "format": "date-time",
+                  "type": "string",
                   "pattern": "Z$",
-                  "type": "string"
+                  "format": "date-time"
                 }
               }
             }
@@ -10256,17 +10304,17 @@
                 "response": {
                   "properties": {
                     "classification": {
+                      "type": "string",
                       "enum": [
                         "core_error",
                         "anomaly",
                         "related_alarm",
                         "reference_alarm"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "selection_reason": {
-                      "minLength": 1,
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1
                     },
                     "selection_evidence_refs": {
                       "minItems": 1
@@ -10280,30 +10328,31 @@
         ],
         "properties": {
           "job_id": {
+            "type": "string",
             "minLength": 1,
-            "title": "Job Id",
-            "type": "string"
+            "title": "Job Id"
           },
           "analysis_id": {
+            "type": "string",
             "minLength": 1,
-            "title": "Analysis Id",
-            "type": "string"
+            "title": "Analysis Id"
           },
           "incident_id": {
+            "type": "string",
             "minLength": 1,
-            "title": "Incident Id",
-            "type": "string"
+            "title": "Incident Id"
           },
           "purpose": {
+            "type": "string",
             "enum": [
               "selection",
               "explanation",
               "selection_and_explanation"
             ],
-            "title": "Purpose",
-            "type": "string"
+            "title": "Purpose"
           },
           "status": {
+            "type": "string",
             "enum": [
               "queued",
               "running",
@@ -10311,8 +10360,7 @@
               "failed",
               "cancelled"
             ],
-            "title": "Status",
-            "type": "string"
+            "title": "Status"
           },
           "model": {
             "anyOf": [
@@ -10348,8 +10396,8 @@
           },
           "validation": {
             "additionalProperties": true,
-            "title": "Validation",
-            "type": "object"
+            "type": "object",
+            "title": "Validation"
           },
           "error_message": {
             "anyOf": [
@@ -10363,17 +10411,17 @@
             "title": "Error Message"
           },
           "requested_at": {
-            "format": "date-time",
+            "type": "string",
             "pattern": "Z$",
-            "title": "Requested At",
-            "type": "string"
+            "format": "date-time",
+            "title": "Requested At"
           },
           "finished_at": {
             "anyOf": [
               {
-                "format": "date-time",
+                "type": "string",
                 "pattern": "Z$",
-                "type": "string"
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -10382,6 +10430,8 @@
             "title": "Finished At"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "job_id",
           "analysis_id",
@@ -10396,8 +10446,7 @@
           "requested_at",
           "finished_at"
         ],
-        "title": "Analysis",
-        "type": "object"
+        "title": "Analysis"
       },
       "ExecutionRef": {
         "type": "object",
@@ -10982,8 +11031,7 @@
             },
             "description": "",
             "minItems": 2,
-            "maxItems": 6,
-            "uniqueItems": true
+            "maxItems": 6
           },
           "reference": {
             "type": "string",
@@ -11106,12 +11154,24 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "recipe": {
+            "type": "string",
+            "description": "모든 그룹이 쓴 공정의 레시피"
+          },
+          "process_type": {
+            "type": "string",
+            "enum": [
+              "PROC",
+              "POST"
+            ],
+            "description": ""
+          },
           "groups": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ModuleGroup"
+              "$ref": "#/components/schemas/ModuleGroupResult"
             },
-            "description": ""
+            "description": "요청 그룹 순서"
           },
           "reference": {
             "type": "string",
@@ -11138,6 +11198,8 @@
           }
         },
         "required": [
+          "recipe",
+          "process_type",
           "groups",
           "reference",
           "cells",
@@ -12854,6 +12916,474 @@
           "sampled_lines"
         ]
       },
+      "TobySource": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Job Id"
+          },
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Event Id"
+          },
+          "source_root": {
+            "type": "string",
+            "title": "Source Root"
+          },
+          "source_file": {
+            "type": "string",
+            "title": "Source File"
+          },
+          "line_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Line No"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts"
+          },
+          "source_module": {
+            "type": "string",
+            "title": "Source Module"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "job_id",
+          "event_id",
+          "source_root",
+          "source_file",
+          "line_no",
+          "ts",
+          "source_module"
+        ],
+        "title": "TobySource"
+      },
+      "TobyFinding": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Event Id"
+          },
+          "evidence_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Evidence Event Ids"
+          },
+          "counter_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Counter Event Ids"
+          },
+          "relation_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation Reason"
+          },
+          "observation_status": {
+            "type": "string",
+            "enum": [
+              "directly_observed",
+              "inferred",
+              "unknown"
+            ],
+            "title": "Observation Status"
+          },
+          "incident_relation": {
+            "type": "string",
+            "enum": [
+              "direct_log_link",
+              "plausible",
+              "not_established",
+              "unrelated"
+            ],
+            "title": "Incident Relation"
+          },
+          "recovery_status": {
+            "type": "string",
+            "enum": [
+              "recovered",
+              "not_observed",
+              "unknown"
+            ],
+            "title": "Recovery Status"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event_id",
+          "evidence_event_ids",
+          "observation_status",
+          "incident_relation",
+          "recovery_status",
+          "description"
+        ],
+        "title": "TobyFinding"
+      },
+      "TobyCauseCandidate": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "direct_failure",
+              "other_observation",
+              "preceding_signal"
+            ],
+            "title": "Role"
+          },
+          "lead_event_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Lead Event Id"
+          },
+          "supporting_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Supporting Event Ids"
+          },
+          "counter_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Counter Event Ids"
+          },
+          "incident_relation": {
+            "type": "string",
+            "enum": [
+              "direct_log_link",
+              "plausible",
+              "linked_candidate"
+            ],
+            "title": "Incident Relation"
+          },
+          "evidence_strength": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Evidence Strength"
+          },
+          "physical_cause_status": {
+            "type": "string",
+            "const": "not_confirmed",
+            "title": "Physical Cause Status"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "lead_event_id",
+          "supporting_event_ids",
+          "counter_event_ids",
+          "incident_relation",
+          "evidence_strength",
+          "physical_cause_status",
+          "description"
+        ],
+        "title": "TobyCauseCandidate"
+      },
+      "TobyExplanation": {
+        "properties": {
+          "incident_kind": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Incident Kind"
+          },
+          "anchor_event_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Anchor Event Id"
+          },
+          "process_execution_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Process Execution Id"
+          },
+          "incident_execution_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Execution Id"
+          },
+          "baseline_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Id"
+          },
+          "primary_event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Event Id"
+          },
+          "first_observed_signal_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Observed Signal Id"
+          },
+          "last_observed_event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Observed Event Id"
+          },
+          "abort_observation_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Abort Observation Event Ids"
+          },
+          "parallel_context_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Parallel Context Event Ids"
+          },
+          "cause_status": {
+            "type": "string",
+            "enum": [
+              "direct_log_evidence",
+              "plausible",
+              "unknown"
+            ],
+            "title": "Cause Status"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/TobyFinding"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Findings"
+          },
+          "cause_candidates": {
+            "items": {
+              "$ref": "#/components/schemas/TobyCauseCandidate"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Cause Candidates"
+          },
+          "parallel_assessments": {
+            "items": {
+              "$ref": "#/components/schemas/TobyParallelAssessment"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Parallel Assessments"
+          },
+          "physical_cause_confirmed": {
+            "type": "boolean",
+            "title": "Physical Cause Confirmed"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/TobySource"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Sources"
+          },
+          "retrieval_history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TobyRetrievalHistory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "incident_kind",
+          "anchor_event_id",
+          "process_execution_id",
+          "incident_execution_id",
+          "baseline_id",
+          "primary_event_id",
+          "first_observed_signal_id",
+          "last_observed_event_id",
+          "abort_observation_event_ids",
+          "parallel_context_event_ids",
+          "cause_status",
+          "findings",
+          "cause_candidates",
+          "physical_cause_confirmed",
+          "sources"
+        ],
+        "title": "TobyExplanation"
+      },
+      "TobyParallelAssessment": {
+        "properties": {
+          "execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Execution Id"
+          },
+          "signal_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Signal Event Ids"
+          },
+          "supporting_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Supporting Event Ids"
+          },
+          "counter_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Counter Event Ids"
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "linked_candidate",
+              "separate_or_recovered",
+              "not_established"
+            ],
+            "title": "Relation"
+          },
+          "recovery_status": {
+            "type": "string",
+            "enum": [
+              "recovered",
+              "not_observed",
+              "unknown"
+            ],
+            "title": "Recovery Status"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "execution_id",
+          "signal_event_ids",
+          "supporting_event_ids",
+          "counter_event_ids",
+          "relation",
+          "recovery_status",
+          "reason"
+        ],
+        "title": "TobyParallelAssessment"
+      },
       "ModuleDiscoveryRequest": {
         "additionalProperties": false,
         "properties": {
@@ -13329,29 +13859,40 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "job_id": {
-            "type": "string",
-            "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
-            "minLength": 1
-          },
-          "recipe": {
-            "type": "string",
-            "description": "",
-            "minLength": 1
-          },
-          "process_type": {
-            "type": "string",
-            "enum": [
-              "PROC",
-              "POST"
-            ],
-            "description": ""
+          "executions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExecutionRef"
+            },
+            "description": "사용자가 고른 공정. 여러 작업(날짜)에 걸칠 수 있다. 하루 전체는 FE 기본 선택값",
+            "minItems": 1,
+            "maxItems": 500
           }
         },
         "required": [
-          "job_id",
-          "recipe",
-          "process_type"
+          "executions"
+        ]
+      },
+      "ModuleGroupResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "selected_count": {
+            "type": "integer",
+            "description": "그룹에서 고른 공정 수",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "used_count": {
+            "type": "integer",
+            "description": "그중 평균에 쓴 공정 수(Run–End 짝·SUCCESS·공통 레시피)",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "required": [
+          "selected_count",
+          "used_count"
         ]
       },
       "TopItem": {
@@ -13375,20 +13916,36 @@
       },
       "PatchComparisonRequest": {
         "properties": {
-          "before_job_id": {
-            "type": "string",
-            "minLength": 1
+          "before": {
+            "$ref": "#/components/schemas/PatchSide"
           },
-          "after_job_id": {
-            "type": "string",
-            "minLength": 1
+          "after": {
+            "$ref": "#/components/schemas/PatchSide"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "before_job_id",
-          "after_job_id"
+          "before",
+          "after"
+        ]
+      },
+      "PatchSide": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "executions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExecutionRef"
+            },
+            "description": "패치 전 또는 후로 고른 공정. 같은 모듈의 여러 작업(날짜)에 걸칠 수 있다. 하루 전체는 FE 기본 선택값",
+            "minItems": 1,
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "executions"
         ]
       },
       "PatchIncidentRow": {
@@ -13447,6 +14004,16 @@
             "type": "integer",
             "minimum": 0.0
           },
+          "before_per_process": {
+            "type": "number",
+            "description": "before / 패치 전 날들의 전체 공정 수",
+            "minimum": 0
+          },
+          "after_per_process": {
+            "type": "number",
+            "description": "after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정",
+            "minimum": 0
+          },
           "change": {
             "type": "string",
             "enum": [
@@ -13469,6 +14036,8 @@
           "template",
           "before",
           "after",
+          "before_per_process",
+          "after_per_process",
           "change"
         ],
         "description": "같은 -181 묶음 키(규칙·PM·Submodule·Function, ERROR는 문장 템플릿)의 사건 후보 수. 작업마다 repeat_count 합."
@@ -13503,6 +14072,16 @@
             "type": "integer",
             "minimum": 0.0
           },
+          "before_per_process": {
+            "type": "number",
+            "description": "before / 패치 전 날들의 전체 공정 수",
+            "minimum": 0
+          },
+          "after_per_process": {
+            "type": "number",
+            "description": "after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정",
+            "minimum": 0
+          },
           "change": {
             "type": "string",
             "enum": [
@@ -13521,6 +14100,8 @@
           "alarm_id",
           "before",
           "after",
+          "before_per_process",
+          "after_per_process",
           "change"
         ],
         "description": "PM·알람 ID(앞자리 0 제외)별 알람 구간 수."
@@ -13632,13 +14213,39 @@
       },
       "PatchComparison": {
         "properties": {
-          "before_job_id": {
-            "type": "string",
-            "minLength": 1
+          "before_processes": {
+            "type": "integer",
+            "description": "패치 전으로 고른 공정 수(Step 비교 대상)",
+            "minimum": 1,
+            "maximum": 500
           },
-          "after_job_id": {
-            "type": "string",
-            "minLength": 1
+          "after_processes": {
+            "type": "integer",
+            "description": "패치 후로 고른 공정 수",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "before_jobs": {
+            "type": "integer",
+            "description": "패치 전 공정이 속한 날(작업) 수. 횟수는 이 날들 전체에서 센다",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "after_jobs": {
+            "type": "integer",
+            "description": "패치 후 공정이 속한 날(작업) 수",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "before_day_processes": {
+            "type": "integer",
+            "description": "패치 전 날들의 전체 공정 수(공정 1회당 값의 분모)",
+            "minimum": 1
+          },
+          "after_day_processes": {
+            "type": "integer",
+            "description": "패치 후 날들의 전체 공정 수",
+            "minimum": 1
           },
           "incidents": {
             "items": {
@@ -13674,15 +14281,19 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "before_job_id",
-          "after_job_id",
+          "before_processes",
+          "after_processes",
+          "before_jobs",
+          "after_jobs",
+          "before_day_processes",
+          "after_day_processes",
           "incidents",
           "alarms",
           "events",
           "steps",
           "warnings"
         ],
-        "description": "패치 전후 두 분석의 차이. 결과는 저장하지 않는다."
+        "description": "패치 전·후 비교(-280). Step은 고른 공정, 횟수는 고른 공정이 속한 날 전체. 결과는 저장하지 않는다."
       },
       "PatchEventRow": {
         "properties": {
@@ -13724,6 +14335,16 @@
             "type": "integer",
             "minimum": 0.0
           },
+          "before_per_process": {
+            "type": "number",
+            "description": "before / 패치 전 날들의 전체 공정 수",
+            "minimum": 0
+          },
+          "after_per_process": {
+            "type": "number",
+            "description": "after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정",
+            "minimum": 0
+          },
           "change": {
             "type": "string",
             "enum": [
@@ -13744,9 +14365,389 @@
           "template",
           "before",
           "after",
+          "before_per_process",
+          "after_per_process",
           "change"
         ],
         "description": "WARN·ERROR 줄 수. (PM, Submodule, 수준, 문장 템플릿)별. 알람 줄은 alarms에 있다. 혼자 있는 WARN은 사건 후보가 아니지만 패치로 생기거나 사라질 수 있다."
+      },
+      "TobyRetrievalHistory": {
+        "properties": {
+          "id_namespace": {
+            "type": "string",
+            "const": "analysis_snapshot",
+            "title": "Id Namespace",
+            "default": "analysis_snapshot"
+          },
+          "model_calls": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Model Calls"
+          },
+          "tool_calls": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Tool Calls"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/TobyToolCall"
+            },
+            "type": "array",
+            "title": "Calls"
+          },
+          "rows_scanned_total": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Scanned Total"
+          },
+          "raw_returned_total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Raw Returned Total"
+          },
+          "model_visible_raw_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Visible Raw Count"
+          },
+          "final_input_raw_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Input Raw Count"
+          },
+          "pending_queries": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Pending Queries"
+          },
+          "stopped_by_model": {
+            "type": "boolean",
+            "title": "Stopped By Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model_calls",
+          "tool_calls",
+          "calls",
+          "rows_scanned_total",
+          "raw_returned_total",
+          "model_visible_raw_count",
+          "final_input_raw_count",
+          "pending_queries",
+          "stopped_by_model"
+        ],
+        "title": "TobyRetrievalHistory"
+      },
+      "TobyToolArguments": {
+        "properties": {
+          "execution_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Id"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "event_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Ids"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "before_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Seconds"
+          },
+          "after_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Seconds"
+          },
+          "module": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Module"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TobyToolArguments"
+      },
+      "TobyToolCall": {
+        "properties": {
+          "round": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Round"
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "get_process_inventory",
+              "get_execution_context",
+              "get_events_around",
+              "get_normal_comparison",
+              "get_parameter_history",
+              "open_events",
+              "unsupported_tool"
+            ],
+            "title": "Tool"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/TobyToolArguments"
+          },
+          "arguments_omitted": {
+            "type": "boolean",
+            "title": "Arguments Omitted"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "skipped"
+            ],
+            "title": "Status"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "tool_error",
+                  "duplicate_request",
+                  "invalid_request"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "start_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Ts"
+          },
+          "end_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Ts"
+          },
+          "includes_other_processes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Includes Other Processes"
+          },
+          "rows_scanned": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Scanned"
+          },
+          "candidate_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Count"
+          },
+          "raw_returned": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Raw Returned"
+          },
+          "effective_cursor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Cursor"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "unread_next_page": {
+            "type": "boolean",
+            "title": "Unread Next Page"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "round",
+          "tool",
+          "arguments",
+          "arguments_omitted",
+          "status",
+          "error_code",
+          "scope",
+          "start_ts",
+          "end_ts",
+          "includes_other_processes",
+          "rows_scanned",
+          "candidate_count",
+          "raw_returned",
+          "effective_cursor",
+          "next_cursor",
+          "unread_next_page"
+        ],
+        "title": "TobyToolCall"
       }
     },
     "securitySchemes": {

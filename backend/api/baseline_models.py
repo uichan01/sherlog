@@ -151,14 +151,19 @@ class BaselineComparison(ApiModel):
 
 
 class ModuleGroup(ApiModel):
-    job_id: NonEmpty
-    recipe: NonEmpty
-    process_type: ProcessType
+    """-279: processes the user picked for one group; they may span jobs (days). "A whole day" is a client default."""
+    executions: list[ExecutionRef] = Field(min_length=1, max_length=500)
 
 
 class ModuleComparisonRequest(ApiModel):
-    groups: list[ModuleGroup] = Field(min_length=2, max_length=6, json_schema_extra={'uniqueItems': True})
+    groups: list[ModuleGroup] = Field(min_length=2, max_length=6)
     reference: Literal['median', 'first']
+
+
+class ModuleGroupResult(ApiModel):
+    """selected_count picked, used_count of them paired SUCCESS with the shared recipe/process type (in the means)."""
+    selected_count: int = Field(ge=1, le=500)
+    used_count: int = Field(ge=1, le=500)
 
 
 class ModuleCell(ApiModel):
@@ -181,15 +186,22 @@ class TopItem(ApiModel):
 
 
 class ModuleComparison(ApiModel):
-    groups: list[ModuleGroup]
+    recipe: str
+    process_type: ProcessType
+    groups: list[ModuleGroupResult]
     reference: Literal['median', 'first']
     cells: list[ModuleCell]
     top_items: list[TopItem] = Field(max_length=4)
 
 
+class PatchSide(ApiModel):
+    """-280: processes picked for one side of a patch; they may span jobs (days) of one module."""
+    executions: list[ExecutionRef] = Field(min_length=1, max_length=500)
+
+
 class PatchComparisonRequest(ApiModel):
-    before_job_id: NonEmpty
-    after_job_id: NonEmpty
+    before: PatchSide
+    after: PatchSide
 
 
 Change = Literal['added', 'removed', 'increased', 'decreased', 'same']
@@ -205,6 +217,8 @@ class PatchIncidentRow(ApiModel):
     template: str | None
     before: int = Field(ge=0)
     after: int = Field(ge=0)
+    before_per_process: Number = Field(ge=0)
+    after_per_process: Number = Field(ge=0)
     change: Change
 
 
@@ -213,6 +227,8 @@ class PatchAlarmRow(ApiModel):
     alarm_id: str | None
     before: int = Field(ge=0)
     after: int = Field(ge=0)
+    before_per_process: Number = Field(ge=0)
+    after_per_process: Number = Field(ge=0)
     change: Change
 
 
@@ -224,6 +240,8 @@ class PatchEventRow(ApiModel):
     template: str
     before: int = Field(ge=0)
     after: int = Field(ge=0)
+    before_per_process: Number = Field(ge=0)
+    after_per_process: Number = Field(ge=0)
     change: Change
 
 
@@ -243,8 +261,13 @@ class PatchStepRow(ApiModel):
 
 
 class PatchComparison(ApiModel):
-    before_job_id: NonEmpty
-    after_job_id: NonEmpty
+    """Steps use the picked processes; counts use the whole days (jobs) they belong to, per process of those days."""
+    before_processes: int = Field(ge=1, le=500)
+    after_processes: int = Field(ge=1, le=500)
+    before_jobs: int = Field(ge=1, le=500)
+    after_jobs: int = Field(ge=1, le=500)
+    before_day_processes: int = Field(ge=1)
+    after_day_processes: int = Field(ge=1)
     incidents: list[PatchIncidentRow]
     alarms: list[PatchAlarmRow]
     events: list[PatchEventRow]
