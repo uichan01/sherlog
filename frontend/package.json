@@ -37,6 +37,7 @@
     "test:jobs:api": "node tests/job-api-smoke.cjs",
     "test:paths:api": "node tests/path-template-api-smoke.cjs",
     "test:patch:api": "node tests/patch-api-smoke.cjs",
+    "test:patch:ab": "node tests/patch-api-smoke.cjs --ab",
     "test:comparisons:api": "node tests/comparison-api-smoke.cjs",
     "test:baselines:api": "npm run test:live-executor && node tests/baseline-api-smoke.cjs",
     "test:results:api": "node tests/result-api-smoke.cjs",

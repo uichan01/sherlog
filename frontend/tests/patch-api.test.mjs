@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BackendPatchModel,patchBlocked} from '../src/renderer/src/results/patch-comparison/backendModel.ts'
+import {eventSummary,patchChanges,patchWarning} from '../src/renderer/src/results/patch-comparison/presentation.ts'
 const ok=data=>({ok:true,status:200,data,etag:null})
 const job=(id,extra={})=>({job_id:id,module_id:'module',equipment_id:'EQ',pm:'PM1',profile_version:'profile',target_date:'20261106',status:'completed',mode:'full',...extra})
 const a=job('a'),b=job('b'),foreign=job('foreign',{module_id:'another',equipment_id:'EQ2'}),changed=job('changed',{profile_version:'profile-v2'})
 const list=items=>({items,page:{next_cursor:null,previous_cursor:null,provisional:false}})
-const result={before_job_id:'a',after_job_id:'b',incidents:[{rule_id:'error',candidate_type:'error',pm:'PM1',submodule:null,function:null,template:'ERROR',before:0,after:2,change:'added'}],alarms:[],steps:[{recipe:'R',process_type:'PROC',key:'step:2:heat',occurrence:1,before_count:0,after_count:1,before_ms:null,after_ms:10,delta_ms:null,delta_percent:null,band:'unavailable',reason:'not_in_before'}],warnings:['profile_changed','incidents_truncated:501']}
+const result={before_job_id:'a',after_job_id:'b',incidents:[{rule_id:'error',candidate_type:'error',pm:'PM1',submodule:null,function:null,template:'ERROR',before:0,after:2,change:'added'}],alarms:[],events:[{pm:'PM1',submodule:'Submodule12',level:'WARN',template:'Pressure settling',before:0,after:31,change:'added'}],steps:[{recipe:'R',process_type:'PROC',key:'step:2:heat',occurrence:1,before_count:0,after_count:1,before_ms:null,after_ms:10,delta_ms:null,delta_percent:null,band:'unavailable',reason:'not_in_before'}],warnings:['profile_changed','incidents_truncated:501']}
 function setup(overrides={}){return new BackendPatchModel({listJobs:async()=>ok(list([a,b,foreign,changed])),getJob:async r=>ok(job(r.path.job_id)),comparePatches:async()=>ok(result),...overrides})}
 async function ready(m){await m.initialize(a);m.choose('after','b')}
 test('forwards A/B IDs, preserves server counts, null, reason, band and warnings',async()=>{let sent;const m=setup({comparePatches:async x=>{sent=x;return ok(result)}});await ready(m);await m.compare();assert.deepEqual(sent,{body:{before_job_id:'a',after_job_id:'b'}});assert.deepEqual(m.snapshot().result,result);assert.equal(m.snapshot().result.steps[0].delta_percent,null)})
@@ -16,3 +17,13 @@ test('503 preserves selections and explicit retry works; response IDs checked',a
 test('original analysis GET verifies job identity/status without submitting an analysis',async()=>{const m=setup();await ready(m);assert.equal((await m.open('after')).job_id,'b');const invalid=setup({getJob:async()=>ok(job('other'))});await ready(invalid);assert.equal(await invalid.open('after'),undefined);assert.match(invalid.snapshot().error,/상태/)})
 test('cursor navigation retains A/B, clears old results and validates completed/full pages',async()=>{let cursor;const m=setup({listJobs:async r=>{cursor=r.query.cursor;return ok(list(cursor?[job('next')]:[a,b]))}});await ready(m);await m.compare();await m.jobs('cursor');assert.equal(cursor,'cursor');assert.equal(m.snapshot().before.job_id,'a');assert.equal(m.snapshot().after.job_id,'b');assert.equal(m.snapshot().result,null);const invalid=setup({listJobs:async()=>ok(list([job('bad',{mode:'process_index'})]))});await invalid.initialize();assert.equal(invalid.snapshot().jobs,null);assert.match(invalid.snapshot().error,/목록 범위/)})
 test('dispose/StrictMode and late initial read do not overwrite current input',async()=>{let release;const m=setup({listJobs:()=>new Promise(r=>release=r)});const first=m.initialize(a);m.dispose();release(ok(list([a,b])));await first;assert.equal(m.snapshot().before,null);const second=m.initialize(a);release(ok(list([a,b])));await second;assert.equal(m.snapshot().before.job_id,'a')})
+
+test('preserves all event changes, zero counts and server order without inventing incident counts',async()=>{
+ const kinds=['same','added','removed','decreased','increased'];const events=kinds.map((change,i)=>({pm:i===0?null:'PM1',submodule:null,level:i%2?'ERROR':'WARN',template:`Pattern ${i}`,before:[52,0,52,52,31][i],after:[52,31,0,31,52][i],change}));
+ const m=setup({comparePatches:async()=>ok({...result,events,warnings:['events_truncated:1182']})});await ready(m);await m.compare();assert.deepEqual(m.snapshot().result.events,events);assert.equal(eventSummary(events),'변화 있는 패턴 4종류 / 반환된 목록 5종류');assert.deepEqual(kinds.map(x=>patchChanges[x]),['변화 없음','새로 생김','사라짐','감소','증가']);assert.equal(m.snapshot().result.incidents.length,1);
+ events[1].after=999;assert.equal(m.snapshot().result.events[1].after,31);m.swap();assert.equal(m.snapshot().result,null)
+})
+test('empty event list remains empty, and truncation warning explains only returned patterns',async()=>{
+ const m=setup({comparePatches:async()=>ok({...result,events:[],warnings:['events_truncated:1182']})});await ready(m);await m.compare();assert.deepEqual(m.snapshot().result.events,[]);assert.equal(eventSummary([]),'변화 있는 패턴 0종류 / 반환된 목록 0종류');
+ assert.match(patchWarning('events_truncated:1182'),/WARN·ERROR 로그 패턴.*1,182.*500.*반환된 목록/);assert.match(patchWarning('alarms_truncated:501'),/알람/);assert.match(patchWarning('incidents_truncated:501'),/사건/);assert.match(patchWarning('profile_changed'),/프로파일/);assert.equal(patchWarning('unknown_warning'),'unknown_warning');assert.equal(patchWarning('events_truncated:invalid'),'events_truncated:invalid')
+})
