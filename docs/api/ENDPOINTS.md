@@ -245,7 +245,7 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 
 구현: implemented · 단계: P0 · 담당: BE 1 + DATA + BE 2 · 화면: SC-01, SC-03b, SC-04 · 요구사항: FR-02, FR-06, FR-19
 
-approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id 생성. mode별 독립 작업. 이전 실행 복사·동일 작업 재읽기·AI 자동 호출 없음. 정상 기준이 불일치하면 조용히 생략하지 않고 409. -71은 생명주기 기반이며 실제 실행기(-84) 미연결 시 queued/awaiting_executor로 대기하고 자동 완료하지 않는다.
+approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id 생성. mode별 독립 작업. 이전 실행 복사·동일 작업 재읽기·AI 자동 호출 없음. 정상 기준이 불일치하면 조용히 생략하지 않고 409. 다른 작업이 진행 중이어도 queued로 접수하고 한 번에 하나씩 접수 순서대로 실행한다(-295, 대기 stage waiting_turn). 같은 모듈·날짜·모드의 활성 작업은 409 JOB_IN_PROGRESS, 활성 작업 10개면 503 BUSY. 실행기(-84) 미주입 시 queued/awaiting_executor로 대기하고 자동 완료하지 않는다.
 
 요청 JSON: `JobCreate` (아래 DTO 필드표 참조).
 

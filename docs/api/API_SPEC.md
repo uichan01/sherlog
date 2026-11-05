@@ -95,7 +95,7 @@ terminal은 completed/failed/cancelled이다. stage는 catalog/read/pairing/dete
 
 취소 API는 안전한 배치 경계에서 종료시키는 요청이다. 이미 terminal이면 현 상태를 200으로 반환한다. 실행 중이면 202로 접수하고 FE는 terminal까지 폴링한다. 취소 요청과 완료가 경합해 완료가 먼저 확정됐다면 completed를 유지한다. AI 취소도 같은 원칙이며 코드 분석 상태를 바꾸지 않는다.
 
-한 번에 PM 하나를 분석하며 같은 PM의 queued/parsing/analyzing 작업은 중복 접수하지 않는다. 다른 PM의 동시 처리 수는 BE 1 실행기의 제한을 따르고 초과하면 503 BUSY로 재시도를 안내한다. 1초 이상 간격으로 상태를 조회하고 terminal에서 자동 폴링을 멈춘다. 화면을 홈으로 옮겨도 작업은 앱이 실행되는 동안 계속된다.
+작업 하나는 PM 하나·날짜 하나를 분석하며 같은 모듈·날짜·모드의 queued/parsing/analyzing 작업은 중복 접수하지 않는다(409). 다른 모듈·날짜 작업은 대기열(queued)로 받아 한 번에 하나씩 접수 순서대로 실행하고, 활성(대기+실행) 작업이 10개면 503 BUSY로 재시도를 안내한다(-295). 1초 이상 간격으로 상태를 조회하고 terminal에서 자동 폴링을 멈춘다. 화면을 홈으로 옮겨도 작업은 앱이 실행되는 동안 계속된다.
 
 `POST /jobs`·취소·`GET /jobs/{job_id}`는 가벼운 JobProgress를 반환한다. analysis_job·log_file의 상태/통계만 읽고 parsed_event를 집계하지 않는다. lines_read는 관측 line_count의 합이며 저장 이벤트 수가 아니다. 대상 열거 전 files_total 등은 null이다. terminal을 확인한 후 `GET /jobs/{job_id}/summary`로 설정·관측 품질·공정/사건 수·알람 집계를 한 번 조회한다. summary를 1초 폴링에 쓰지 않는다. 목록도 각각 Summary DTO를 사용하며 프로파일 규칙·AI 전체 응답·사건 metrics는 상세에서만 가져온다.
 

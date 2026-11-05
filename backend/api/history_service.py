@@ -7,15 +7,10 @@ from api.catalog_service import date_value
 from api.errors import ApiError
 from api.execution_repository import budget_exceeded
 from api.job_models import JobListPage
-from api.job_repository import ACTIVE, job_row
+from api.job_repository import ACTIVE, CREATED_KEY, job_row
 from api.models import ErrorDetail
 from api.settings_service import invalid
 from storage import StorageError
-
-
-# UTC strings may omit fractions or use 1..6 digits. Compare at exact microsecond
-# precision without changing the stored/output spelling or using floating point.
-CREATED_KEY = "substr(created_at,1,19)||substr((CASE WHEN substr(created_at,20,1)='.' THEN substr(created_at,21,length(created_at)-21) ELSE '' END)||'000000',1,6)"
 
 
 def in_use(reason):

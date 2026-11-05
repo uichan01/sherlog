@@ -129,6 +129,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | -278 | 하수연 · 완료 | dev `a2af395a` 병합·Jira 완료. [AI 접속 설정](AI_CONNECTION_SETTINGS.md)의 저장/삭제·고정 IPC·OS 암호화·기동별 재시작. -200 사내 환경 결정과 -216 실제 응답/실패 안내 검증은 별도 |
 | -292 | 이어진 · dev 병합 / Jira 해야 할 일 | MR !249·dev `5b66c36f` 병합·MR CI #269738 성공. Jira는 사용자 승인 백로그·1포인트 초안·기한 없음 및 해야 할 일을 유지한다. 완료 조건 검토·작업표 산출물은 병합됐으며 Jira 상태와 구분한다. 기존 30개 분모 밖 |
 | -294 | 이어진 · MR 검토 대기 / Jira 해야 할 일 | [MR !250](https://lab.ssafy.com/s15-final/S15P31B107/-/merge_requests/250), dev 미병합. 기존 listCatalogFiles에 선택 source=module/alarm을 추가해 선택 설비의 별도 알람 루트를 조회한다. Windows/Python 3.14.10 관련 회귀 206개·계약 회귀 15개·FE 타입/생성 bridge·Node bridge 23개 통과. 반환 참조→proposeProfile 수락·DATA 검증·미승인 저장까지 합성 제공자로 확인했다. FE 목록 연결·실모델 검증은 별도. 기존 30개 분모 밖이며 FE -290 레이아웃 및 DATA -234의 PM별 설정 확장과 구분 |
+| -295 | 강현지 · 진행 중 | [작업 대기열](JOBS_API.md#대기열--295): 다른 모듈·날짜 작업이 진행 중이어도 queued로 접수, 한 번에 1개씩 created_at 순 실행, 같은 모듈·날짜·모드 409, 활성 10개 초과 503 BUSY. FE 후속 -296(여러 날짜 접수)·-297(홈 진행·대기 목록) |
 
 ## HTTP 계약과 기본 실행 상태
 
