@@ -9,9 +9,9 @@ function fixture(){const calls=[],settings={modules:[{module_id:'PM1',equipment_
  const api={getSettings:async()=>ok(settings),listCatalogFiles:async input=>{calls.push(['list',input]);return ok({items:files,page:{provisional:false,next_cursor:null,previous_cursor:null},total_files:3})},proposeProfile:async input=>{calls.push(['propose',input]);return ok({profile_version:'candidate-v1',profile:{name:'candidate',version:1,source:'llm',status:'draft'},validation:null,generation:{}})}}
  const model=new ProposalModel(api,logs);return {api,model,calls,settings}
 }
-async function ready(f){await f.model.loadAll();f.model.edit({name:'candidate',version:1,consent:true,instructions:'custom request'});for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i])}
-test('requires explicit types and consent; forwards registered relative references and feedback only',async()=>{
- const f=fixture();await f.model.loadAll();f.model.edit({name:'candidate'});assert.match(f.model.reason(),/각각/);for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i]);assert.match(f.model.reason(),/동의/);assert.equal(await f.model.propose(),null);assert.equal(f.calls.length,1);f.model.edit({consent:true,instructions:'custom request'});assert.equal(await f.model.propose(),'candidate-v1');assert.deepEqual(f.calls.at(-1)[1].body,{name:'candidate',version:1,samples:{module_id:'PM1',target_date:logs.date,files:files.map((file,i)=>({source_root:file.source_root,source_file:file.source_file,log_type:['sequence','submodule','alarm'][i]}))},instructions:'custom request'});f.model.dispose()
+async function ready(f){await f.model.loadAll();f.model.edit({name:'candidate',version:1,instructions:'custom request'});for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i])}
+test('requires explicit types; forwards registered relative references and reproposal feedback',async()=>{
+ const f=fixture();await f.model.loadAll();f.model.edit({name:'candidate'});assert.match(f.model.reason(),/각각/);assert.equal(await f.model.propose(),null);assert.equal(f.calls.length,1);for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i]);assert.equal(f.model.reason(),'');f.model.edit({instructions:'custom request'});assert.equal(await f.model.propose(),'candidate-v1');assert.deepEqual(f.calls.at(-1)[1].body,{name:'candidate',version:1,samples:{module_id:'PM1',target_date:logs.date,files:files.map((file,i)=>({source_root:file.source_root,source_file:file.source_file,log_type:['sequence','submodule','alarm'][i]}))},instructions:'custom request'});f.model.dispose()
 })
 test('unlisted files and unsupported kinds cannot become samples; reload clears all selections',async()=>{
  const f=fixture();await ready(f);f.model.choose({source_root:'PM1',source_file:'other'},'alarm');f.model.choose(files[0],'unknown');assert.equal(f.model.snapshot().selected.length,3);await f.model.loadAll();assert.equal(f.model.snapshot().selected.length,0);f.model.dispose()
@@ -42,7 +42,7 @@ function alarmFixture(){
  f.api.listCatalogFiles=async input=>{f.calls.push(['list',input]);const alarm=input.query.source==='alarm';return ok({items:alarm?[alarmFile]:files.slice(0,2),page:{provisional:false,next_cursor:alarm?'alarm-next':'module-next',previous_cursor:null},total_files:alarm?2:106})}
  return {...f,alarmFile}
 }
-async function readyAlarm(f){await f.model.loadAll();f.model.edit({name:'candidate',consent:true});f.model.choose(files[0],'sequence');f.model.choose(files[1],'submodule');f.model.choose(f.alarmFile,'alarm','alarm')}
+async function readyAlarm(f){await f.model.loadAll();f.model.edit({name:'candidate'});f.model.choose(files[0],'sequence');f.model.choose(files[1],'submodule');f.model.choose(f.alarmFile,'alarm','alarm')}
 
 test('separate alarm references are forwarded unchanged; module files cannot impersonate the alarm root',async()=>{
  const f=alarmFixture();await readyAlarm(f)

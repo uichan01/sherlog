@@ -42,9 +42,7 @@ export function ProposalSamplePicker({model,state,disabled}:{model:ProposalModel
   }
   const allChecked=available.length>0&&available.every(file=>checked.includes(sampleKey(file)))
   return <>
-    <p id="sample-transfer-help" className="caption">왼쪽에서 여러 파일을 체크한 뒤 추가하거나, 오른쪽 종류 영역으로 끌어 놓으세요.</p>
-    <p className="caption">선택한 파일에서 대표 로그를 추출해 AI에 전달합니다. 파일당 4 MiB, 합계 16 MiB 이내로 선택하세요.</p>
-    <div className="proposal-transfer" aria-describedby="sample-transfer-help">
+    <div className="proposal-transfer">
       <section className={`proposal-available ${dropTarget==='available'?'is-drop-target':''}`} aria-label="사용 가능한 표본 파일" onDragOver={event=>over(event,'available')} onDrop={event=>drop(event)} onDragLeave={event=>{if(!(event.relatedTarget instanceof Node&&event.currentTarget.contains(event.relatedTarget)))setDropTarget(null)}}>
         <div className="proposal-transfer-heading"><h4 className="title-3">사용 가능한 파일</h4><span className="caption">현재 출처 전체 {catalog.page?.total_files??0}개</span></div>
         <div className="proposal-source-buttons" role="group" aria-label="표본 파일 출처">

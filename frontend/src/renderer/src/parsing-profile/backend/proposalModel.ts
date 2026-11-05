@@ -72,7 +72,7 @@ function unwrap<T>(response:BackendResult<T>):T {
   if(typeof error.request_id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(error.request_id))message+=` (요청 ID: ${error.request_id})`
   throw Error(message)
 }
-interface State { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; error:string; name:string; version:number; instructions:string; consent:boolean }
+interface State { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; error:string; name:string; version:number; instructions:string }
 const emptyCatalog=():Catalog=>({page:null,loading:false,error:''})
 export class ProposalModel {
   private state:State
@@ -83,7 +83,7 @@ export class ProposalModel {
   private listeners=new Set<()=>void>()
   constructor(api:Api,logs:LogSelection,name='',version=1,instructions='') {
     this.api=api;this.logs=structuredClone(logs)
-    this.state={catalogs:{module:emptyCatalog(),alarm:emptyCatalog()},alarmConfigured:null,configuring:false,selecting:false,selectionNote:'',selected:[],working:false,error:'',name,version,instructions,consent:false}
+    this.state={catalogs:{module:emptyCatalog(),alarm:emptyCatalog()},alarmConfigured:null,configuring:false,selecting:false,selectionNote:'',selected:[],working:false,error:'',name,version,instructions}
   }
   snapshot=()=>this.state
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
@@ -113,7 +113,7 @@ export class ProposalModel {
       await Promise.all([this.load('module'),...(context.alarm?[this.load('alarm')]:[])])
     }catch(error){if(serial===this.serial)this.patch({configuring:false,error:error instanceof Error?error.message:'설정을 불러오지 못했어요.'})}
   }
-  edit(value:Partial<Pick<State,'name'|'version'|'instructions'|'consent'>>){if(!this.state.working)this.patch({...value,error:''})}
+  edit(value:Partial<Pick<State,'name'|'version'|'instructions'>>){if(!this.state.working)this.patch({...value,error:''})}
   assign(files:SampleRef[],kind:ApiSampleFile['log_type']):boolean{
     if(this.state.working||this.state.configuring||this.state.selecting||this.disposed||!files.length)return false
     const unique=[...new Map(files.map(file=>[sampleKey(file),file])).values()]
@@ -211,7 +211,6 @@ export class ProposalModel {
     if(!s.name.trim()||s.name.trim().length>200||!Number.isSafeInteger(s.version)||s.version<1)return '이름과 1 이상의 정수 버전을 입력해 주세요.'
     if(s.instructions.length>2000)return '추가 요청은 2000자 이내로 입력해 주세요.'
     if(!proposalKinds.every(kind=>s.selected.some(file=>file.log_type===kind)))return 'Sequence·Submodule·Alarm 표본을 각각 1개 이상 지정해 주세요.'
-    if(!s.consent)return '선택한 표본으로 AI 제안을 요청하는 데 동의해 주세요.'
     return ''
   }
   async propose():Promise<string|null>{
