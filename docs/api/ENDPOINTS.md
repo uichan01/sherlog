@@ -1102,8 +1102,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
 | `path_template` | string | 예 | 날짜 자리 {날짜} 한 개를 포함한 절대 로컬/UNC 경로. 암호·계정 포함 금지. |
-| `source_type` | string | 예 | 루트 출처. API 제안 어휘. 값: REAL_MASKED, MENTOR_DUMMY, SYNTHETIC |
-| `masking_scope` | string | 예 | 가명 처리 범위. 알 수 없으면 unknown. 빈 문자열 금지. |
+| `source_type` | string | 아니오 | 설비 로그(REAL)가 기본값. 이전 출처 값은 기존 설정과 분석 이력 호환용. 값: REAL, REAL_MASKED, MENTOR_DUMMY, SYNTHETIC 기본값: "REAL" |
+| `masking_scope` | string | 아니오 | 선택적 가명 처리 설명. 생략하거나 빈 문자열로 둘 수 있으며 자동 마스킹하지 않는다. 기본값: "" |
 
 ### `ModuleConfig`
 

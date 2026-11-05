@@ -10,8 +10,10 @@ NonEmpty = Annotated[str, Field(min_length=1)]
 
 class RootConfig(ApiModel):
     path_template: str = Field(min_length=1)
-    source_type: Literal['REAL_MASKED', 'MENTOR_DUMMY', 'SYNTHETIC']
-    masking_scope: str = Field(min_length=1)
+    # New app input is equipment logs. Keep legacy values readable without
+    # relabelling old settings or immutable analysis snapshots.
+    source_type: Literal['REAL', 'REAL_MASKED', 'MENTOR_DUMMY', 'SYNTHETIC'] = 'REAL'
+    masking_scope: str = ''
 
 
 class ModuleConfig(ApiModel):
