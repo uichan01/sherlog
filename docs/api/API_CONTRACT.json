@@ -14030,20 +14030,22 @@
           },
           "before_seen": {
             "type": "integer",
-            "minimum": 0.0
+            "minimum": 0.0,
+            "description": "이 키가 나타난 패치 전 고른 공정 수(-307, 개별 변화: 0이면 전에는 어느 고른 공정에도 없었음)"
           },
           "after_seen": {
             "type": "integer",
-            "minimum": 0.0
+            "minimum": 0.0,
+            "description": "이 키가 나타난 패치 후 고른 공정 수(-307)"
           },
           "before_per_process": {
             "type": "number",
-            "description": "before / 패치 전 날들의 전체 공정 수",
+            "description": "before / 패치 전으로 고른 공정 수(-307)",
             "minimum": 0
           },
           "after_per_process": {
             "type": "number",
-            "description": "after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정",
+            "description": "after / 패치 후로 고른 공정 수(-307). change는 이 두 값으로 판정",
             "minimum": 0
           },
           "change": {
@@ -14067,7 +14069,7 @@
                 "type": "null"
               }
             ],
-            "description": "before / 패치 전 날들의 PROC 수. 그 쪽에 PROC가 없으면 null(-298)"
+            "description": "before / 패치 전으로 고른 공정 중 PROC 수. 고른 PROC가 없으면 null(-298·-307)"
           },
           "after_per_proc": {
             "anyOf": [
@@ -14079,7 +14081,7 @@
                 "type": "null"
               }
             ],
-            "description": "after / 패치 후 날들의 PROC 수. 없으면 null"
+            "description": "after / 패치 후로 고른 공정 중 PROC 수. 없으면 null"
           },
           "change_per_proc": {
             "anyOf": [
@@ -14109,7 +14111,7 @@
                 "type": "null"
               }
             ],
-            "description": "before / 패치 전 날들의 POST 수. 그 쪽에 POST가 없으면 null(-298)"
+            "description": "before / 패치 전으로 고른 공정 중 POST 수. 고른 POST가 없으면 null(-298·-307)"
           },
           "after_per_post": {
             "anyOf": [
@@ -14121,7 +14123,7 @@
                 "type": "null"
               }
             ],
-            "description": "after / 패치 후 날들의 POST 수. 없으면 null"
+            "description": "after / 패치 후로 고른 공정 중 POST 수. 없으면 null"
           },
           "change_per_post": {
             "anyOf": [
@@ -14199,20 +14201,22 @@
           },
           "before_seen": {
             "type": "integer",
-            "minimum": 0.0
+            "minimum": 0.0,
+            "description": "이 키가 나타난 패치 전 고른 공정 수(-307, 개별 변화: 0이면 전에는 어느 고른 공정에도 없었음)"
           },
           "after_seen": {
             "type": "integer",
-            "minimum": 0.0
+            "minimum": 0.0,
+            "description": "이 키가 나타난 패치 후 고른 공정 수(-307)"
           },
           "before_per_process": {
             "type": "number",
-            "description": "before / 패치 전 날들의 전체 공정 수",
+            "description": "before / 패치 전으로 고른 공정 수(-307)",
             "minimum": 0
           },
           "after_per_process": {
             "type": "number",
-            "description": "after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정",
+            "description": "after / 패치 후로 고른 공정 수(-307). change는 이 두 값으로 판정",
             "minimum": 0
           },
           "change": {
@@ -14236,7 +14240,7 @@
                 "type": "null"
               }
             ],
-            "description": "before / 패치 전 날들의 PROC 수. 그 쪽에 PROC가 없으면 null(-298)"
+            "description": "before / 패치 전으로 고른 공정 중 PROC 수. 고른 PROC가 없으면 null(-298·-307)"
           },
           "after_per_proc": {
             "anyOf": [
@@ -14248,7 +14252,7 @@
                 "type": "null"
               }
             ],
-            "description": "after / 패치 후 날들의 PROC 수. 없으면 null"
+            "description": "after / 패치 후로 고른 공정 중 PROC 수. 없으면 null"
           },
           "change_per_proc": {
             "anyOf": [
@@ -14278,7 +14282,7 @@
                 "type": "null"
               }
             ],
-            "description": "before / 패치 전 날들의 POST 수. 그 쪽에 POST가 없으면 null(-298)"
+            "description": "before / 패치 전으로 고른 공정 중 POST 수. 고른 POST가 없으면 null(-298·-307)"
           },
           "after_per_post": {
             "anyOf": [
@@ -14290,7 +14294,7 @@
                 "type": "null"
               }
             ],
-            "description": "after / 패치 후 날들의 POST 수. 없으면 null"
+            "description": "after / 패치 후로 고른 공정 중 POST 수. 없으면 null"
           },
           "change_per_post": {
             "anyOf": [
@@ -14587,20 +14591,22 @@
           },
           "before_seen": {
             "type": "integer",
-            "minimum": 0.0
+            "minimum": 0.0,
+            "description": "이 키가 나타난 패치 전 고른 공정 수(-307, 개별 변화: 0이면 전에는 어느 고른 공정에도 없었음)"
           },
           "after_seen": {
             "type": "integer",
-            "minimum": 0.0
+            "minimum": 0.0,
+            "description": "이 키가 나타난 패치 후 고른 공정 수(-307)"
           },
           "before_per_process": {
             "type": "number",
-            "description": "before / 패치 전 날들의 전체 공정 수",
+            "description": "before / 패치 전으로 고른 공정 수(-307)",
             "minimum": 0
           },
           "after_per_process": {
             "type": "number",
-            "description": "after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정",
+            "description": "after / 패치 후로 고른 공정 수(-307). change는 이 두 값으로 판정",
             "minimum": 0
           },
           "change": {
@@ -14624,7 +14630,7 @@
                 "type": "null"
               }
             ],
-            "description": "before / 패치 전 날들의 PROC 수. 그 쪽에 PROC가 없으면 null(-298)"
+            "description": "before / 패치 전으로 고른 공정 중 PROC 수. 고른 PROC가 없으면 null(-298·-307)"
           },
           "after_per_proc": {
             "anyOf": [
@@ -14636,7 +14642,7 @@
                 "type": "null"
               }
             ],
-            "description": "after / 패치 후 날들의 PROC 수. 없으면 null"
+            "description": "after / 패치 후로 고른 공정 중 PROC 수. 없으면 null"
           },
           "change_per_proc": {
             "anyOf": [
@@ -14666,7 +14672,7 @@
                 "type": "null"
               }
             ],
-            "description": "before / 패치 전 날들의 POST 수. 그 쪽에 POST가 없으면 null(-298)"
+            "description": "before / 패치 전으로 고른 공정 중 POST 수. 고른 POST가 없으면 null(-298·-307)"
           },
           "after_per_post": {
             "anyOf": [
@@ -14678,7 +14684,7 @@
                 "type": "null"
               }
             ],
-            "description": "after / 패치 후 날들의 POST 수. 없으면 null"
+            "description": "after / 패치 후로 고른 공정 중 POST 수. 없으면 null"
           },
           "change_per_post": {
             "anyOf": [

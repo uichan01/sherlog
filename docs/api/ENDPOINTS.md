@@ -2254,16 +2254,16 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `template` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `before_seen` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `after_seen` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
-| `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
+| `before_seen` | integer | 예 | 이 키가 나타난 패치 전 고른 공정 수(-307, 개별 변화: 0이면 전에는 어느 고른 공정에도 없었음) |
+| `after_seen` | integer | 예 | 이 키가 나타난 패치 후 고른 공정 수(-307) |
+| `before_per_process` | number | 예 | before / 패치 전으로 고른 공정 수(-307) |
+| `after_per_process` | number | 예 | after / 패치 후로 고른 공정 수(-307). change는 이 두 값으로 판정 |
 | `change` | string | 예 | before_per_process·after_per_process(PROC+POST 전체 공정 기준)로 판정. 타입별 판정은 change_per_proc·change_per_post(-298) 값: added, removed, increased, decreased, same |
-| `before_per_proc` | number / null | 예 | before / 패치 전 날들의 PROC 수. 그 쪽에 PROC가 없으면 null(-298) |
-| `after_per_proc` | number / null | 예 | after / 패치 후 날들의 PROC 수. 없으면 null |
+| `before_per_proc` | number / null | 예 | before / 패치 전으로 고른 공정 중 PROC 수. 고른 PROC가 없으면 null(-298·-307) |
+| `after_per_proc` | number / null | 예 | after / 패치 후로 고른 공정 중 PROC 수. 없으면 null |
 | `change_per_proc` | string / null | 예 | PROC당 값으로 판정한 변화. 어느 한쪽에 PROC가 없으면 null |
-| `before_per_post` | number / null | 예 | before / 패치 전 날들의 POST 수. 그 쪽에 POST가 없으면 null(-298) |
-| `after_per_post` | number / null | 예 | after / 패치 후 날들의 POST 수. 없으면 null |
+| `before_per_post` | number / null | 예 | before / 패치 전으로 고른 공정 중 POST 수. 고른 POST가 없으면 null(-298·-307) |
+| `after_per_post` | number / null | 예 | after / 패치 후로 고른 공정 중 POST 수. 없으면 null |
 | `change_per_post` | string / null | 예 | POST당 값으로 판정한 변화. 어느 한쪽에 POST가 없으면(POST 로그 미입력 등) null |
 
 ### `PatchAlarmRow`
@@ -2274,16 +2274,16 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `alarm_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `before_seen` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `after_seen` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
-| `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
+| `before_seen` | integer | 예 | 이 키가 나타난 패치 전 고른 공정 수(-307, 개별 변화: 0이면 전에는 어느 고른 공정에도 없었음) |
+| `after_seen` | integer | 예 | 이 키가 나타난 패치 후 고른 공정 수(-307) |
+| `before_per_process` | number | 예 | before / 패치 전으로 고른 공정 수(-307) |
+| `after_per_process` | number | 예 | after / 패치 후로 고른 공정 수(-307). change는 이 두 값으로 판정 |
 | `change` | string | 예 | before_per_process·after_per_process(PROC+POST 전체 공정 기준)로 판정. 타입별 판정은 change_per_proc·change_per_post(-298) 값: added, removed, increased, decreased, same |
-| `before_per_proc` | number / null | 예 | before / 패치 전 날들의 PROC 수. 그 쪽에 PROC가 없으면 null(-298) |
-| `after_per_proc` | number / null | 예 | after / 패치 후 날들의 PROC 수. 없으면 null |
+| `before_per_proc` | number / null | 예 | before / 패치 전으로 고른 공정 중 PROC 수. 고른 PROC가 없으면 null(-298·-307) |
+| `after_per_proc` | number / null | 예 | after / 패치 후로 고른 공정 중 PROC 수. 없으면 null |
 | `change_per_proc` | string / null | 예 | PROC당 값으로 판정한 변화. 어느 한쪽에 PROC가 없으면 null |
-| `before_per_post` | number / null | 예 | before / 패치 전 날들의 POST 수. 그 쪽에 POST가 없으면 null(-298) |
-| `after_per_post` | number / null | 예 | after / 패치 후 날들의 POST 수. 없으면 null |
+| `before_per_post` | number / null | 예 | before / 패치 전으로 고른 공정 중 POST 수. 고른 POST가 없으면 null(-298·-307) |
+| `after_per_post` | number / null | 예 | after / 패치 후로 고른 공정 중 POST 수. 없으면 null |
 | `change_per_post` | string / null | 예 | POST당 값으로 판정한 변화. 어느 한쪽에 POST가 없으면(POST 로그 미입력 등) null |
 
 ### `PatchStepRow`
@@ -2333,16 +2333,16 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `template` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `before_seen` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `after_seen` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
-| `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
+| `before_seen` | integer | 예 | 이 키가 나타난 패치 전 고른 공정 수(-307, 개별 변화: 0이면 전에는 어느 고른 공정에도 없었음) |
+| `after_seen` | integer | 예 | 이 키가 나타난 패치 후 고른 공정 수(-307) |
+| `before_per_process` | number | 예 | before / 패치 전으로 고른 공정 수(-307) |
+| `after_per_process` | number | 예 | after / 패치 후로 고른 공정 수(-307). change는 이 두 값으로 판정 |
 | `change` | string | 예 | before_per_process·after_per_process(PROC+POST 전체 공정 기준)로 판정. 타입별 판정은 change_per_proc·change_per_post(-298) 값: added, removed, increased, decreased, same |
-| `before_per_proc` | number / null | 예 | before / 패치 전 날들의 PROC 수. 그 쪽에 PROC가 없으면 null(-298) |
-| `after_per_proc` | number / null | 예 | after / 패치 후 날들의 PROC 수. 없으면 null |
+| `before_per_proc` | number / null | 예 | before / 패치 전으로 고른 공정 중 PROC 수. 고른 PROC가 없으면 null(-298·-307) |
+| `after_per_proc` | number / null | 예 | after / 패치 후로 고른 공정 중 PROC 수. 없으면 null |
 | `change_per_proc` | string / null | 예 | PROC당 값으로 판정한 변화. 어느 한쪽에 PROC가 없으면 null |
-| `before_per_post` | number / null | 예 | before / 패치 전 날들의 POST 수. 그 쪽에 POST가 없으면 null(-298) |
-| `after_per_post` | number / null | 예 | after / 패치 후 날들의 POST 수. 없으면 null |
+| `before_per_post` | number / null | 예 | before / 패치 전으로 고른 공정 중 POST 수. 고른 POST가 없으면 null(-298·-307) |
+| `after_per_post` | number / null | 예 | after / 패치 후로 고른 공정 중 POST 수. 없으면 null |
 | `change_per_post` | string / null | 예 | POST당 값으로 판정한 변화. 어느 한쪽에 POST가 없으면(POST 로그 미입력 등) null |
 
 ### `TobyRetrievalHistory`
