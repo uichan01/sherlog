@@ -222,6 +222,20 @@ def test_summary_coverage_day_unknown_files_histogram_and_scope(prepared):
     assert result['wafer_tiles']['unknown'] == 1  # Missing required POST stays unknown.
 
 
+def test_process_key_and_day_counts_leave_start_less_process_apart(prepared):
+    """-318: the Run PROCESS token names a process; an END without its start line is counted apart."""
+    client, runtime, _ = prepared
+    def save(unit):
+        run(unit, 'p2', ordinal=2, group=None, process_type='POST', attrs={'pj': 'PJ1', 'job_time': '261006180001', 'recipe': 'R9'})
+        run(unit, 'p3', ordinal=3, attrs={'lot': 'L7', 'pj': 'PJ2', 'job_time': '261006180002', 'recipe': 'R1'})
+        run(unit, 'p4', ordinal=4, group=None, pairing='orphan_end', start=None)
+    runtime.database.write(save)
+    keys = {row['execution_id']: row['attributes']['process_key'] for row in valid(client.get(JOB + '/executions'), 'ExecutionPage')['items']}
+    assert keys['p2']['value'] == 'PJ1@261006180001' and keys['p3']['value'] == 'L7_PJ2@261006180002'
+    assert keys['p1']['state'] == keys['p4']['state'] == 'missing'  # no PJ token: never invented
+    assert valid(client.get(JOB + '/summary'), 'JobSummary')['process_counts'] == {'proc': 2, 'post': 1, 'orphan_end': 1}
+
+
 @pytest.mark.parametrize('kind,stamps', [
     ('process_run', ['2026-10-06T18:00:00.5'] * 4),
     ('alarm_act', [f'2026-10-06T23:{minute:02d}:00' for minute in range(4)]),

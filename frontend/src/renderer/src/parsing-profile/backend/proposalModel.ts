@@ -12,7 +12,7 @@ export type SampleRef = {source:SampleSource;source_root:string;source_file:stri
 type Catalog = {page:ApiLogFilePage|null;loading:boolean;error:string}
 const messages:Record<string,string> = {
   AI_UNAVAILABLE:'AI 생성 요청을 처리하지 못했어요. 접속 설정과 분석 엔진 상태를 확인해 주세요.',
-  AI_DISABLED:'분석 설정에서 AI 사용이 꺼져 있어요. 설정을 확인해 주세요.',
+  AI_DISABLED:'AI 사용 꺼짐 · 분석 설정 › AI 접속 › AI 사용',
   AI_TIMEOUT:'AI 제안 시간이 초과됐어요. 목록에서 저장 여부를 확인한 뒤 다시 요청해 주세요.',
   BUSY:'다른 AI 제안이 진행 중이에요. 잠시 후 다시 시도해 주세요.',
   RESOURCE_IN_USE:'같은 이름과 버전이 이미 있어요. 기존 후보를 조회하거나 버전을 올려 주세요.',

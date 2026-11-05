@@ -8942,6 +8942,37 @@
         ],
         "title": "AlarmBin"
       },
+      "ProcessCounts": {
+        "additionalProperties": false,
+        "description": "-318: 그날 공정 행 수. 이 날 로그에 시작 줄이 없는 공정(orphan_end)은 따로 센다",
+        "properties": {
+          "proc": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Proc",
+            "description": "PROC 공정 수(시작 기록 없는 공정 제외)"
+          },
+          "post": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Post",
+            "description": "POST 공정 수(시작 기록 없는 공정 제외)"
+          },
+          "orphan_end": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Orphan End",
+            "description": "이 날 로그에 시작 줄이 없고 끝 줄만 있는 공정 수. 전날 시작해 자정 뒤 끝난 공정이면 전날 분석에서 짝을 맞춘다(D03)"
+          }
+        },
+        "required": [
+          "proc",
+          "post",
+          "orphan_end"
+        ],
+        "title": "ProcessCounts",
+        "type": "object"
+      },
       "JobSummary": {
         "properties": {
           "job": {
@@ -8988,6 +9019,9 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Unlinked Execution Count"
+          },
+          "process_counts": {
+            "$ref": "#/components/schemas/ProcessCounts"
           }
         },
         "additionalProperties": false,
@@ -9001,7 +9035,8 @@
           "alarm_histogram",
           "results_available",
           "wafer_tiles",
-          "unlinked_execution_count"
+          "unlinked_execution_count",
+          "process_counts"
         ],
         "title": "JobSummary"
       },
@@ -12455,6 +12490,10 @@
           },
           "slot": {
             "$ref": "#/components/schemas/AttributeValue"
+          },
+          "process_key": {
+            "$ref": "#/components/schemas/AttributeValue",
+            "description": "공정 구분 ID(-318): Run PROCESS 줄의 `LOT_PJ@시각`(PROC) 또는 `PJ@시각`(POST). 시작 줄 attrs의 lot·pj·job_time으로 만든다"
           }
         },
         "additionalProperties": false,
@@ -12463,7 +12502,8 @@
           "recipe",
           "lot",
           "wafer",
-          "slot"
+          "slot",
+          "process_key"
         ],
         "title": "ExecutionAttributes"
       },

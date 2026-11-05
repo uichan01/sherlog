@@ -270,7 +270,12 @@
           "clear": 0,
           "unknown": 0
         },
-        "unlinked_execution_count": 1
+        "unlinked_execution_count": 1,
+        "process_counts": {
+          "proc": 1,
+          "post": 0,
+          "orphan_end": 0
+        }
       },
       "status": "200"
     },
@@ -490,6 +495,18 @@
             "candidates": [
               {
                 "value": "5",
+                "event_ids": [
+                  "Module1/20261006/FUNC_FNC_PROC_18.log:1"
+                ]
+              }
+            ]
+          },
+          "process_key": {
+            "state": "confirmed",
+            "value": "DUMMYLOT002_PJ1@261006182241",
+            "candidates": [
+              {
+                "value": "DUMMYLOT002_PJ1@261006182241",
                 "event_ids": [
                   "Module1/20261006/FUNC_FNC_PROC_18.log:1"
                 ]

@@ -14,7 +14,7 @@ export interface GlobalSearchItem {
 const pages: Array<Omit<GlobalSearchItem, 'unavailable'>> = [
   { id:'home', label:'홈', description:'분석 현황과 최근 작업', destination:'home', keywords:['메인','시작'] },
   { id:'analysis', label:'새 분석', description:'로그 날짜와 모듈 선택', destination:'analysis', keywords:['로그','실행','분석 시작'] },
-  { id:'results', label:'웨이퍼', description:'웨이퍼별 실행 결과', destination:'results', keywords:['결과','실행'] },
+  { id:'results', label:'공정 분석', description:'모듈·날짜별 공정 분석 결과', destination:'results', keywords:['결과','실행','웨이퍼','공정'] },
   { id:'anomaly', label:'이상 분석', description:'핵심 오류와 특이사항', destination:'anomaly', keywords:['오류','알람','이상'] },
   { id:'comparison', label:'모듈 비교', description:'공정군별 수행 시간 비교', destination:'comparison', keywords:['비교','모듈'] },
   { id:'patch', label:'패치 비교', description:'패치 전후 로그와 수행 변화 비교', destination:'patch', keywords:['비교','패치','버전','업데이트'] },

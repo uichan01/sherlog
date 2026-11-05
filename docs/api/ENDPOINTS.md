@@ -1319,6 +1319,14 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `end` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
+### `ProcessCounts`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `proc` | integer | 예 | PROC 공정 수(시작 기록 없는 공정 제외) |
+| `post` | integer | 예 | POST 공정 수(시작 기록 없는 공정 제외) |
+| `orphan_end` | integer | 예 | 이 날 로그에 시작 줄이 없고 끝 줄만 있는 공정 수. 전날 시작해 자정 뒤 끝난 공정이면 전날 분석에서 짝을 맞춘다(D03) |
+
 ### `JobSummary`
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
@@ -1332,6 +1340,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `results_available` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `wafer_tiles` | WaferTiles | 예 | 확인된 wafer_run_id의 D04 배타 집계. 필요한 공정 구성/완전 관측/식별 증거가 없으면 unknown. |
 | `unlinked_execution_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_counts` | ProcessCounts | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `JobFile`
 
@@ -1920,6 +1929,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `lot` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `wafer` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `slot` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_key` | AttributeValue | 예 | 공정 구분 ID(-318): Run PROCESS 줄의 `LOT_PJ@시각`(PROC) 또는 `PJ@시각`(POST). 시작 줄 attrs의 lot·pj·job_time으로 만든다 |
 
 ### `WaferTiles`
 

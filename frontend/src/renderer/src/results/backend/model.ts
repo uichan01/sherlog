@@ -16,7 +16,7 @@ const empty=<T>():Load<T>=>({data:null,loading:false,error:''})
 const TIMELINE_PAGE=500  // -319: the API maximum, so the log minimap covers a whole process in most cases
 const messages:Record<string,string>={JOB_NOT_TERMINAL:'아직 종료되지 않은 작업이에요. 실제 작업 상태에서 종료 여부를 확인해 주세요.',CURSOR_STALE:'목록이 바뀌거나 커서가 만료됐어요. 첫 페이지부터 다시 조회해 주세요.',RESOURCE_NOT_FOUND:'작업·실행·이벤트를 찾지 못했어요.',SOURCE_CHANGED:'원문 파일이 저장 당시와 달라요. 저장된 이벤트는 유지하지만 현재 원문을 과거 근거로 보여 줄 수 없어요.',SOURCE_MISSING:'원문 파일을 찾지 못했어요. 저장된 이벤트 상세는 계속 볼 수 있어요.',SOURCE_ACCESS_DENIED:'원문 파일 접근 권한이 없어요. 저장된 이벤트 상세는 유지해요.',SOURCE_UNAVAILABLE:'원문 연결을 확인한 뒤 다시 조회해 주세요.',QUERY_BUDGET_EXCEEDED:'조회 한도를 초과했어요. 필터 범위를 좁혀 다시 조회해 주세요.',BACKEND_NOT_READY:'백엔드 연결을 확인한 뒤 다시 조회해 주세요.'}
 function value<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(messages[r.error.code]||`실제 결과 조회 실패 (${r.error.code}).`)}
-export function attribute(value:ApiExecution['attributes']['recipe']){return value.state==='confirmed'?value.value??'미기록':value.state==='conflict'?`충돌: ${value.candidates.map(c=>c.value).join(' / ')}`:'미기록'}
+export function attribute(value:ApiExecution['attributes']['recipe']){return value.state==='confirmed'?value.value??'—':value.state==='conflict'?`충돌: ${value.candidates.map(c=>c.value).join(' / ')}`:'—'}
 export function duration(value:ApiExecution['duration']){return value.value_ms===null?`계산 불가 · ${value.reason||'근거 부족'}`:`${value.value_ms.toLocaleString('ko-KR',{maximumFractionDigits:6})} ms · ${value.method}`}
 export class BackendResultModel {
   readonly job:ApiJobProgress
