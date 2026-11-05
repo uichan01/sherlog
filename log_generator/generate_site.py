@@ -74,8 +74,9 @@ DEMO_TEXT = {
 }
 # 패치 전후 비교(-211): B(패치 후)에만 넣는 차이. A(패치 전)는 보통 사이트이고, B는 A를 다 만든 뒤 이것만 바꾼다
 PATCH_STEP = ("TEST_RCP_02", 2, 60)  # 이 레시피 PROC의 이 Step이 60초 길어진다
-PATCH_WARNING = ("Submodule12", "FUNCTION33", "WARNING : transient wait, recovered")  # 이 함수가 실행마다 이 경고를 남긴다
-PATCH_ALARM = ("0164034", 3)  # 이 알람이 PM마다 하루 3건 더 난다
+# 패치 비교는 고른 공정의 Run~End 안만 본다(-307). 그래서 아래 차이는 모두 패치한 레시피(PATCH_STEP) PROC 공정 안에 넣는다
+PATCH_WARNING = ("Submodule12", "WARNING : transient wait, recovered")  # 그 공정마다 늘린 Step 안에 이 경고 1줄
+PATCH_ALARM = ("0164034", 3)  # PM마다 하루 3건 더, ACT는 그날 그 공정 중 하나의 Run~End 안
 # 정상 기준 세트(-240): Step 길이를 평균 step_seconds, σ = 평균 × cv로 공정마다 뽑는다. 마지막 날(비교 기간)에만
 # 이 PM·레시피·Step의 평균을 이 비율만큼 늘린다
 BASELINE_SHIFT = ("Module2", "TEST_RCP_01", 3, 0.20)
@@ -91,9 +92,10 @@ def step_seconds(recipe: str, step_no: int) -> int:
     return random.Random(f"{recipe}:{step_no}").randint(low, high)
 
 
-def background_alarm(rng: random.Random, day: int, alarm_pm: str, alarm_id: str, message: str, severity: int) -> list:
-    """공정과 무관한 SCAMS 알람 하나: ACT → CLR, 반은 RCV도."""
-    dt = START + timedelta(days=day, milliseconds=rng.randrange(86_399_000))
+def background_alarm(rng: random.Random, day: int, alarm_pm: str, alarm_id: str, message: str, severity: int,
+                     dt: datetime | None = None) -> list:
+    """공정과 무관한 SCAMS 알람 하나: ACT → CLR, 반은 RCV도. dt를 주면 그 시각에 ACT(패치 알람)."""
+    dt = dt or START + timedelta(days=day, milliseconds=rng.randrange(86_399_000))
     level = f"[Severity:{severity}]"
     rows = [(dt, f"[ACT][{alarm_id}][{alarm_pm}][{message}]{level}", None),
             (dt + timedelta(milliseconds=1), f"[CLR][{alarm_id}][{alarm_pm}]{level}", None)]
@@ -174,13 +176,14 @@ class PmBuilder(RunBuilder):
         return self
 
     def apply_patch(self, start: datetime = START) -> None:
-        """패치 후(B) 세트. 다 만든 뒤 PATCH_STEP·PATCH_WARNING만 바꾸고 날짜마다 기대 차이를 patch_diff에 남긴다.
-        새 줄의 난수는 A 줄을 다 뽑은 뒤에 써서 나머지 줄은 A와 같다. 늘린 Step 뒤 줄(이어진 POST까지)만 그만큼 늦어지고
-        다음 공정 시작은 A와 같다(그 사이 대기가 준다). start: 이 시각부터 시작한 공정·함수만 바꾼다(팀 세트는 패치 날부터)."""
+        """패치 후(B) 세트. 다 만든 뒤 PATCH_STEP을 늘리고 그 공정마다 늘린 Step 안에 PATCH_WARNING 한 줄을 넣는다.
+        날짜마다 기대 차이를 patch_diff에 남긴다. 새 줄의 난수는 A 줄을 다 뽑은 뒤에 써서 나머지 줄은 A와 같다. 늘린 Step 뒤
+        줄(이어진 POST까지)만 그만큼 늦어지고 다음 공정 시작은 A와 같다(그 사이 대기가 준다). start: 이 시각부터 시작한
+        공정만 바꾼다(팀 세트는 패치 날부터). 바꾼 PROC 공정의 Run~End는 patch_windows에 남겨 패치 알람을 그 안에 넣는다."""
         recipe, step_no, seconds = PATCH_STEP
-        sub, func, message = PATCH_WARNING
-        events, steps, warnings = self.events, Counter(), Counter()
-        self.patch_start = start
+        sub, message = PATCH_WARNING
+        events, steps, warnings, lines = self.events, Counter(), Counter(), []
+        self.patch_windows = []
         for i, e in enumerate(events):  # 공정 줄은 만든 순서대로 이어져 있다(PROC → POST → 다음 PROC, 공정 밖 함수는 맨 뒤)
             if (e.label["event_type"] != "process_run" or e.submodule != legacy.PROC_SUBMODULE or f"/{recipe}.rcp " not in e.message
                     or e.dt < start):
@@ -191,14 +194,15 @@ class PmBuilder(RunBuilder):
                         if events[j].submodule == POST_SUBMODULE and events[j].label["event_type"] == "process_result")
             for x in events[first:last + 1]:
                 x.dt += timedelta(seconds=seconds)
+            end = next(x for x in events[first:last + 1] if x.submodule == legacy.PROC_SUBMODULE and x.label["event_type"] == "process_end")
+            self.patch_windows.append((e.dt, end.dt))
+            lines.append(events[step].dt + timedelta(seconds=seconds / 2))  # 늘어난 Step 2 한가운데쯤
             if last + 1 < len(events) and events[last + 1].label["event_type"] == "process_run" and events[last + 1].dt <= events[last].dt:
                 raise ValueError(f"{self.pm}: {recipe} Step {step_no}을 늘리면 다음 공정과 겹친다")
             steps[f"{e.dt:%Y%m%d}"] += 1
-        for i, e in enumerate(events[:]):  # add()가 뒤에 붙이므로 처음 목록만 돈다
-            if e.label["event_type"] == "function_run" and (e.submodule, e.label["function"]) == (sub, func) and e.dt >= start:
-                runtime = next(x for x in itertools.islice(events, i, None) if x.submodule == sub and x.label["event_type"] == "runtime")
-                self.add(runtime.dt, sub, message, event_type="info", level="WARN")
-                warnings[f"{runtime.dt:%Y%m%d}"] += 1
+        for dt in lines:
+            self.add(dt, sub, message, event_type="info", level="WARN")
+            warnings[f"{dt:%Y%m%d}"] += 1
         if any(b[0] <= a[1] for spans in self.function_spans().values() for a, b in itertools.pairwise(sorted(spans))):
             raise ValueError(f"{self.pm}: {recipe} Step {step_no}을 늘리면 같은 함수가 겹친다")
         self.patch_diff = []
@@ -206,7 +210,7 @@ class PmBuilder(RunBuilder):
             base = {"pm": self.pm, "date": date, "process_type": "PROC", "recipe": recipe, "runs": n, "delta_ms": seconds * 1000}
             self.patch_diff += [{"item": "step_time", **base, "step_no": step_no, "step_name": RECIPE_STEPS[recipe][step_no - 1][0]},
                                 {"item": "process_time", **base}]
-        self.patch_diff += [{"item": "event_count", "pm": self.pm, "date": date, "submodule": sub, "function": func,
+        self.patch_diff += [{"item": "event_count", "pm": self.pm, "date": date, "submodule": sub,
                              "level": "WARN", "message": message, "a": 0, "b": n} for date, n in sorted(warnings.items())]
 
     def function_spans(self) -> dict[tuple[str, str], list[tuple[datetime, datetime]]]:
@@ -236,16 +240,18 @@ class PmBuilder(RunBuilder):
         for day in range(days):
             for _ in range(rng.randint(4, 6)):
                 rows += background_alarm(rng, day, alarm_pm, *rng.choice(SCAMS_BACKGROUND))
-        if self.patch_diff is not None:  # 패치 후(B): 이 알람을 하루 per_day건 더한다. A 알람이 바뀌지 않게 난수를 따로 쓴다
+        if self.patch_diff is not None:  # 패치 후(B): 그날 패치한 공정 안에 이 알람을 per_day건 더한다. A 알람이 바뀌지 않게 난수를 따로 쓴다
             alarm_id, per_day = PATCH_ALARM
             spec, patch_rng = next(x for x in SCAMS_BACKGROUND if x[0] == alarm_id), random.Random(f"{self.seed}:{self.pm}:patch")
             for day in range(days):
-                if START + timedelta(days=day) < self.patch_start:  # 패치 전 날짜(팀 세트)
-                    continue
                 date = f"{START + timedelta(days=day):%Y%m%d}"
+                windows = [w for w in self.patch_windows if f"{w[0]:%Y%m%d}" == date]  # 공정 시작 날짜 기준(Step 차이와 같다)
+                if not windows:  # 패치 전 날짜(팀 세트)이거나 그날 패치한 레시피 공정이 없다
+                    continue
                 before = sum(body.startswith(f"[ACT][{alarm_id}]") and f"{dt:%Y%m%d}" == date for dt, body, _ in rows)
                 for _ in range(per_day):
-                    rows += background_alarm(patch_rng, day, alarm_pm, *spec)
+                    run, end = patch_rng.choice(windows)
+                    rows += background_alarm(patch_rng, day, alarm_pm, *spec, dt=run + (end - run) * patch_rng.uniform(0.1, 0.9))
                 self.patch_diff.append({"item": "alarm_count", "pm": self.pm, "alarm_pm": alarm_pm, "date": date,
                                         "alarm_id": alarm_id, "a": before, "b": before + per_day})
         return sorted(rows, key=lambda row: row[0])
@@ -654,7 +660,7 @@ def write_team_readme(output: Path, meta: dict) -> None:
     folders = {item["pm"]: item["folder"] for item in meta["pms"]}
     first, compare = TEAM_BASELINE_DAYS
     p_recipe, p_step, p_seconds = PATCH_STEP
-    p_sub, p_func, p_message = PATCH_WARNING
+    p_sub, p_message = PATCH_WARNING
     warn = sum(d["b"] for d in patch["differences"] if d["item"] == "event_count")
     lines = [
         "# SHERLOG 팀 공통 개발용 합성 로그", "",
@@ -675,8 +681,8 @@ def write_team_readme(output: Path, meta: dict) -> None:
               f"| {day(first)} ~ {day(compare - 1)} | 정상 공정만(정상 기준 기간) |",
               f"| {day(compare)} | {shift['pm']} {shift['recipe']} PROC Step {shift['step_no']}({step_name})만 평균 "
               f"+{shift['share']:.0%}(비교 날) |",
-              f"| {day(TEAM_PATCH_FROM)} | 패치 후: {p_recipe} PROC Step {p_step} +{p_seconds}초, {p_sub} {p_func} 실행마다 "
-              f"`{p_message}` 줄, 알람 {PATCH_ALARM[0]}이 PM마다 +{PATCH_ALARM[1]}건 |", "",
+              f"| {day(TEAM_PATCH_FROM)} | 패치 후: {p_recipe} PROC Step {p_step} +{p_seconds}초, 그 공정마다 Step {p_step} 안에 "
+              f"{p_sub} `{p_message}` 줄 1개, 알람 {PATCH_ALARM[0]}이 PM마다 +{PATCH_ALARM[1]}건(그 공정 안) |", "",
               f"모든 날: Step 길이는 레시피·Step마다 정한 평균에서 σ {base['cv']:.0%}로 흔들린다. PM1은 날마다 마지막 PROC가 자정을 "
               "넘고 그 POST는 다음 날 공정이다. PM마다 하루에 공정과 무관한 알람 4~6건이 있다.", "",
               "## 기능별로 고를 것과 나와야 하는 것", "",
@@ -691,13 +697,13 @@ def write_team_readme(output: Path, meta: dict) -> None:
               f"| 모듈 비교 | {day(compare)}의 PM1·PM2·PM3 {shift['recipe']} PROC 공정 | {folders[shift['pm']]}의 Step "
               f"{shift['step_no']}만 약 +{shift['share']:.0%}. 다른 Step도 σ {base['cv']:.0%} 흔들림으로 5% 근처 색이 몇 칸 나올 수 있다 "
               "| 위와 같음 |",
-              f"| 패치 전후 비교 | 같은 PM의 {day(compare - 1)} 공정(전)과 {day(TEAM_PATCH_FROM)} 공정(후). {day(compare)}은 "
-              f"{folders[shift['pm']]} Step이 늘어난 날이라 패치 전으로 쓰지 않는다 | {p_recipe} PROC Step {p_step} +{p_seconds}초, "
-              f"WARNING 줄 새로 생김(세 PM 합계 {warn}줄), 알람 {PATCH_ALARM[0]}이 패치가 없을 때보다 PM마다 {PATCH_ALARM[1]}건 많음"
-              "(전날과 비교하면 배경 알람이 날마다 달라 다른 알람 ID도 늘거나 준다) | `truth/patch_diff.json` |",
+              f"| 패치 전후 비교 | 같은 PM의 {day(compare - 1)}(전)·{day(TEAM_PATCH_FROM)}(후) 분석에서 {p_recipe} · PROC 공정. "
+              f"{day(compare)}은 {folders[shift['pm']]} Step이 늘어난 날이라 패치 전으로 쓰지 않는다 | {p_recipe} PROC Step {p_step} "
+              f"+{p_seconds}초, WARNING 줄이 고른 B 공정마다 1줄 새로 생김(세 PM 합계 {warn}줄), 알람 {PATCH_ALARM[0]}이 PM마다 "
+              f"{PATCH_ALARM[1]}건 B 공정 안에 새로 남(A 공정 안에 그 알람이 우연히 있으면 증가) | `truth/patch_diff.json` |",
               "| 자정 넘김 | PM1 · 아무 날 | 마지막 PROC의 End는 다음 날 파일에, 그 POST는 다음 날 공정 | `truth/processes.jsonl` |", "",
-              f"패치 비교는 11-05 멘토 답에 따라 \"공정 안에서 난 것, 같은 레시피끼리\"로 바뀔 예정이다. 패치 날의 WARNING 줄·알람 중 "
-              "공정 밖에서 난 것은 그때 세지 않을 수 있다.", "",
+              "패치 비교는 고른 공정의 Run~End 안만 본다(공정 밖 줄·알람은 세지 않는다). 그래서 패치 차이는 모두 패치한 레시피 "
+              "PROC 공정 안에 넣었다.", "",
               f"## {day(0)} 사건", ""]
     for no, inc in enumerate(incidents, 1):
         title, expect = DEMO_TEXT.get(inc["scenario"], (inc["scenario_type"], ""))

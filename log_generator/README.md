@@ -111,8 +111,10 @@ python log_generator/generate_site.py --ab --output datasets/patch-ab
 | 항목 | B에서 바뀌는 것 | 생성기 상수 |
 |---|---|---|
 | Step 시간 | `TEST_RCP_02` PROC의 Step 2(`STEPNAME4`)가 실행마다 60초 길어집니다. 그 뒤 줄(이어진 POST 포함)이 60초 늦어져 그 PROC 전체 시간도 60초 늘고, 다음 공정 시작은 A와 같습니다(그 사이 대기가 60초 줍니다) | `PATCH_STEP` |
-| 이벤트 빈도 | `Submodule12`의 `FUNCTION33`이 실행마다 `WARNING : transient wait, recovered` 줄을 하나 남깁니다(Runtime 줄과 같은 시각). A에는 이 줄이 없습니다 | `PATCH_WARNING` |
-| 알람 빈도 | 알람 `0164034`(Leak rate 경고)가 PM마다 하루 3건 더 납니다(공정과 무관한 알람과 같은 모양) | `PATCH_ALARM` |
+| 이벤트 빈도 | 그 `TEST_RCP_02` PROC 공정마다 늘어난 Step 2 한가운데에 `Submodule12`의 `WARNING : transient wait, recovered` 줄을 하나 남깁니다. A에는 이 줄이 없습니다 | `PATCH_WARNING` |
+| 알람 빈도 | 알람 `0164034`(Leak rate 경고)가 PM마다 하루 3건 더 납니다. ACT는 그날 그 `TEST_RCP_02` PROC 공정 중 하나의 Run~End 안입니다 | `PATCH_ALARM` |
+
+패치 비교는 고른 공정의 Run~End 안만 봅니다(-307). 그래서 세 차이 모두 패치한 레시피 PROC 공정 안에 넣습니다. 그 공정들을 고르면 차이가 모두 보이고, 공정 사이의 줄·알람은 비교에 들어가지 않습니다.
 
 - 이 밖의 줄은 A와 내용·시각이 같습니다. 새 줄의 난수를 A 줄을 다 뽑은 뒤에 쓰기 때문입니다. 더한 줄만큼 행 번호는 밀립니다. 파라미터 값 차이는 넣지 않았습니다(-211 범위 밖).
 - Step을 늘려 다음 공정이나 같은 함수 실행과 겹치게 되면 말없이 쓰지 않고 오류로 멈춥니다.
@@ -122,11 +124,11 @@ python log_generator/generate_site.py --ab --output datasets/patch-ab
 {
   "before": "같은 인자(시드 포함)로 patched 없이 만든 사이트(generate_ab의 A)",
   "rule": "아래 차이 밖의 줄은 A와 내용·시각이 같다. …",
-  "patch": {"step": ["TEST_RCP_02", 2, 60], "warning": ["Submodule12", "FUNCTION33", "WARNING : transient wait, recovered"], "alarm": ["0164034", 3]},
+  "patch": {"step": ["TEST_RCP_02", 2, 60], "warning": ["Submodule12", "WARNING : transient wait, recovered"], "alarm": ["0164034", 3]},
   "differences": [
     {"item": "step_time", "pm": "Module1", "date": "20261006", "process_type": "PROC", "recipe": "TEST_RCP_02", "runs": 7, "delta_ms": 60000, "step_no": 2, "step_name": "STEPNAME4"},
     {"item": "process_time", "pm": "Module1", "date": "20261006", "process_type": "PROC", "recipe": "TEST_RCP_02", "runs": 7, "delta_ms": 60000},
-    {"item": "event_count", "pm": "Module1", "date": "20261006", "submodule": "Submodule12", "function": "FUNCTION33", "level": "WARN", "message": "WARNING : transient wait, recovered", "a": 0, "b": 31},
+    {"item": "event_count", "pm": "Module1", "date": "20261006", "submodule": "Submodule12", "level": "WARN", "message": "WARNING : transient wait, recovered", "a": 0, "b": 7},
     {"item": "alarm_count", "pm": "Module1", "alarm_pm": "PM1", "date": "20261006", "alarm_id": "0164034", "a": 2, "b": 5}
   ]
 }
@@ -136,8 +138,8 @@ python log_generator/generate_site.py --ab --output datasets/patch-ab
 |---|---|---|
 | `step_time` | PM · 공정 시작 날짜 · 레시피 · Step | 그 레시피 PROC 수 `runs`, 실행마다 B − A `delta_ms`(평균 차이도 같음). Step 시간은 그 Step 시작 줄부터 다음 Step 시작 줄까지입니다(BE 정상 기준 항목 `step:2:STEPNAME4`) |
 | `process_time` | PM · 공정 시작 날짜 · 레시피 | 위와 같음. 공정 Run 줄부터 End 줄까지 |
-| `event_count` | PM · 줄 날짜 · Submodule · 줄 문장 | A·B 줄 수 `a`·`b`. `function`은 그 줄이 놓인 함수 실행이고, 줄 자체에는 함수 이름이 없습니다 |
-| `alarm_count` | 알람 줄의 PM 이름 `alarm_pm` · 알람 파일 날짜 · 알람 ID | A·B의 ACT 줄 수 `a`·`b` |
+| `event_count` | PM · 줄 날짜 · Submodule · 줄 문장 | A·B 줄 수 `a`·`b`(B는 그날 패치한 공정 수와 같습니다) |
+| `alarm_count` | 알람 줄의 PM 이름 `alarm_pm` · 알람 파일 날짜 · 알람 ID | A·B의 그날 ACT 줄 수 `a`·`b`(차이 3건은 모두 패치한 공정 안) |
 
 backend의 `tests/test_site_generator.py`가 두 세트에서 Step·공정 시간, (PM·날짜·Submodule·종류·수준)별 줄 수, 알람 ID별 ACT 수를 직접 세어 차이가 이 파일과 같고 나머지는 같은지, A의 줄이 B에 모두 그대로 있는지 확인합니다. B도 기본 프로파일로 모든 줄을 정답대로 읽고 같은 함수·공정이 겹치지 않는지 사이트와 같은 테스트를 거칩니다.
 

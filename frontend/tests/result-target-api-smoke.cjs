@@ -61,9 +61,9 @@ async function byDate(dialog, date) {
   await expect(executionRows).toHaveCount(200)
   const originalOrdinals=await page.evaluate(async()=>{const r=await window.sherlog.backend.listExecutions({path:{job_id:'synthetic-result-job'},query:{execution_type:'process',limit:100}});if(!r.ok)throw Error(r.error.code);return r.data.items.slice(0,3).map(row=>row.ordinal)})
   expect(originalOrdinals).toEqual([53,78,104])
-  await expect(executionRows.nth(0).locator('td').nth(4)).toHaveText('PROC')
-  await expect(executionRows.nth(1).locator('td').nth(4)).toHaveText('POST')
-  await expect(executionRows.nth(0).locator('td').nth(2)).toHaveText(await executionRows.nth(1).locator('td').nth(2).innerText())
+  await expect(executionRows.nth(0).locator('td').nth(3)).toHaveText('PROC')
+  await expect(executionRows.nth(1).locator('td').nth(3)).toHaveText('POST')
+  await expect(executionRows.nth(0).locator('td').nth(1)).toHaveText(await executionRows.nth(1).locator('td').nth(1).innerText())  // 같은 웨이퍼 슬롯
   const firstSelection=executionRows.nth(0).getByRole('checkbox')
   await executionRows.nth(0).locator('td').nth(1).click()
   await expect(firstSelection).toBeChecked()
@@ -79,7 +79,8 @@ async function byDate(dialog, date) {
   await executions.getByRole('textbox',{name:'Recipe 필터',exact:true}).fill('')
   await executions.getByRole('textbox',{name:'Recipe 필터',exact:true}).press('Enter')
   await expect(executionRows).toHaveCount(200)
-  await expect(executions.getByRole('columnheader',{name:'실행 ID',exact:true})).toHaveCount(1)
+  await expect(executions.getByRole('columnheader',{name:'실행 ID',exact:true})).toHaveCount(0)
+  await expect(executions).not.toContainText('서버 기록 없음')
   const scrollCheck=await executions.locator('.result-table-scroll').evaluate(element=>{
     const header=element.querySelector('thead th'), row=element.querySelector('tbody tr')
     return {fits:element.scrollWidth<=element.clientWidth,header:getComputedStyle(header).position,row:getComputedStyle(row).position}

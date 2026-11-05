@@ -232,7 +232,7 @@ Remove-Item Env:SHERLOG_SESSION, Env:SHERLOG_RESULT_DIR, Env:SHERLOG_SEED_LOGS, 
 python log_generator/generate_site.py --demo --output datasets/demo   # 로그 약 3MB
 ```
 
-**패치 전후 비교 세트(-211):** 패치 비교 계산(BE -187)과 화면(FE -221)을 시험할 때 쓴다. `<output>/A`(패치 전)와 `<output>/B`(패치 후) 두 사이트이고, 각 폴더의 모듈 설정은 위 사이트와 같다. B는 A와 세 가지만 다르다: `TEST_RCP_02` PROC의 Step 2(`STEPNAME4`)가 60초 길고, `Submodule12` `FUNCTION33` 실행마다 `WARNING : transient wait, recovered` 줄이 하나 있고, 알람 `0164034`가 PM마다 하루 3건 더 난다. 나머지 줄은 내용·시각이 같다(더한 줄만큼 행 번호만 밀림). 차이 정답은 `B/truth/patch_diff.json`이다. PM·날짜마다 Step·공정 시간은 B − A(`delta_ms`), 경고 줄·알람은 A·B 건수다. 목록에 없는 항목은 차이가 0이다. 형식은 [`log_generator/README.md`](../../log_generator/README.md)에 있다.
+**패치 전후 비교 세트(-211):** 패치 비교 계산(BE -187)과 화면(FE -221)을 시험할 때 쓴다. `<output>/A`(패치 전)와 `<output>/B`(패치 후) 두 사이트이고, 각 폴더의 모듈 설정은 위 사이트와 같다. B는 A와 세 가지만 다르다: `TEST_RCP_02` PROC의 Step 2(`STEPNAME4`)가 60초 길고, 그 공정마다 늘어난 Step 2 안에 `Submodule12` `WARNING : transient wait, recovered` 줄이 하나 있고, 알람 `0164034`가 PM마다 하루 3건 그 공정 안에서 더 난다(패치 비교는 고른 공정 안만 보므로, -307). 나머지 줄은 내용·시각이 같다(더한 줄만큼 행 번호만 밀림). 차이 정답은 `B/truth/patch_diff.json`이다. PM·날짜마다 Step·공정 시간은 B − A(`delta_ms`), 경고 줄·알람은 A·B 건수다. 목록에 없는 항목은 차이가 0이다. 형식은 [`log_generator/README.md`](../../log_generator/README.md)에 있다.
 
 ```bash
 python log_generator/generate_site.py --ab --output datasets/patch-ab   # PM 3대 × 1일 두 세트

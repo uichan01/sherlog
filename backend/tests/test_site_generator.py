@@ -354,6 +354,30 @@ def test_b_keeps_every_a_line_and_only_moves_the_lines_after_the_longer_step(ab)
     assert all(f"[{PATCH_ALARM[0]}]" in line for line in extra)
 
 
+def test_patch_lines_and_alarms_are_inside_the_patched_processes(ab):
+    """-307: 패치 비교는 고른 공정의 Run~End 안만 본다. B에 더한 WARNING 줄과 알람 ACT는 모두 패치한 레시피 PROC 공정 안이다."""
+    out, _ = ab
+    b = out / "B"
+    windows, run = {}, {}
+    for x in sorted((x for x in labels_of(b) if x["log_type"] == "submodule" and x["process_type"] == "PROC"
+                     and x["event_type"] in ("process_run", "process_end")), key=lambda x: (x["pm"], x["ts"])):
+        ts = datetime.fromisoformat(x["ts"])
+        if x["event_type"] == "process_run":
+            run[x["pm"]] = ts if f"/{PATCH_STEP[0]}.rcp " in line_at(b, f"{x['source_file']}:{x['line_no']}") else None
+        elif run.get(x["pm"]):
+            windows.setdefault(x["pm"], []).append((run.pop(x["pm"]), ts))
+    inside = lambda x: any(s <= datetime.fromisoformat(x["ts"]) <= e for s, e in windows[x["pm"]])
+
+    def key(x):
+        return x["pm"], x["log_type"], x["generator_event_id"] or (x["source_file"], x["ts"], x["event_type"])
+    a = {key(x) for x in labels_of(out / "A")}
+    added = [x for x in labels_of(b) if key(x) not in a]
+    lines = [x for x in added if x["log_type"] == "submodule"]
+    acts = [x for x in added if x["event_type"] == "alarm_act"]
+    assert lines and all(x["submodule"] == PATCH_WARNING[0] and inside(x) for x in lines)
+    assert len(acts) == PATCH_ALARM[1] * len({(x["pm"], x["ts"][:10]) for x in acts}) and all(inside(x) for x in acts)
+
+
 def baseline_truth_of(out):
     return json.loads((out / "truth" / "baseline_truth.json").read_text(encoding="utf-8"))
 
@@ -431,7 +455,7 @@ def test_team_patch_day_differs_from_the_days_before_only_by_the_patch_truth(tea
     out, _ = team
     times, counts, alarms = measured(out)
     patch = json.loads((out / "truth" / "patch_diff.json").read_text(encoding="utf-8"))["differences"]
-    sub, _, _ = PATCH_WARNING
+    sub, _ = PATCH_WARNING
     warn = Counter({(pm, date): n for (pm, date, s, kind, level), n in counts.items() if (s, kind, level) == (sub, "info", "WARN")})
     assert warn == Counter({(d["pm"], d["date"]): d["b"] for d in patch if d["item"] == "event_count"})
     for d in (d for d in patch if d["item"] == "alarm_count"):

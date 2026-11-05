@@ -5,9 +5,6 @@
 .backend-patch .patch-heading h1,.backend-patch .patch-heading p { margin:0; }
 .backend-patch .patch-heading p { color:var(--fg-secondary); font-size:13px; }
 
-.patch-actual-banner { display:flex; align-items:center; gap:var(--space-3); min-height:64px; padding:var(--space-3) var(--space-4); border:1px solid var(--accent); border-radius:var(--radius-m); background:var(--accent-weak); color:var(--accent-ink); }
-.patch-actual-banner svg { width:20px; height:20px; flex:0 0 auto; }
-.patch-actual-banner strong { margin-right:var(--space-2); }
 .backend-patch-picker { display:grid; gap:var(--space-3); min-width:0; padding:var(--space-4); }
 .backend-patch-picker>.result-toolbar:first-child { justify-content:space-between; }
 .backend-patch-picker>.result-toolbar h2 { margin:0; }
@@ -25,16 +22,6 @@
 .backend-patch-picker.is-compact .backend-patch-inputs [data-slot='select-trigger'] { min-height:40px; height:40px; }
 .backend-patch-picker.is-compact .backend-patch-picker-actions .sh-button { min-height:34px; height:34px; }
 
-.result-main .patch-actual-context { display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:var(--space-4); min-height:58px; padding:var(--space-3) var(--space-4); border-color:var(--line); box-shadow:none; text-align:left; }
-.patch-actual-context>span { min-width:0; overflow-wrap:anywhere; }
-.patch-actual-context .sh-button { flex:0 0 auto; font-weight:650; }
-.patch-actual-target-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:var(--space-5); padding-top:var(--space-2); }
-.patch-actual-target-heading>div:first-child { display:grid; gap:var(--space-2); min-width:0; }
-.patch-actual-target-heading h2,.patch-actual-target-heading p { margin:0; }
-.patch-actual-target-heading h2 { font-size:24px; line-height:1.35; }
-.patch-actual-target-heading p { color:var(--fg-secondary); }
-.patch-actual-target-actions { display:flex; flex:none; gap:var(--space-2); }
-.patch-actual-target-actions .sh-button { min-height:42px; }
 .backend-patch .patch-targets { overflow-wrap:anywhere; }
 .backend-patch .patch-targets span { display:inline-flex; }
 
@@ -48,10 +35,6 @@
 .backend-patch .patch-summary-card>span { font-size:13px; }
 .backend-patch .patch-summary-card>strong { font-size:28px; }
 .backend-patch .patch-summary-card>p { font-size:12px; }
-.backend-patch .patch-evidence-summary { border-color:color-mix(in srgb,var(--accent) 35%,var(--line)); border-left-color:var(--accent); background:var(--surface); }
-.backend-patch .patch-evidence-summary p { max-width:none; }
-.patch-evidence-actions { display:flex; flex-wrap:wrap; gap:var(--space-2); }
-.patch-evidence-actions .sh-button { height:auto; padding:0; }
 
 .backend-patch-dashboard { display:grid; grid-template-columns:minmax(0,2.2fr) minmax(330px,.92fr); gap:var(--space-4); align-items:start; }
 .backend-patch-primary,.backend-patch-secondary { display:grid; min-width:0; gap:var(--space-4); }
@@ -78,9 +61,6 @@
 .backend-patch-frequency .patch-frequency-bars span { height:10px; }
 .backend-patch-frequency>.caption,.patch-duration>.caption { margin:0; padding:var(--space-3) var(--space-4); border-top:1px solid var(--line); }
 .backend-patch-frequency>p:not(.caption),.patch-duration>p:not(.caption) { padding:var(--space-4); }
-.backend-patch .patch-duration .sl-table { width:100%; min-width:0; table-layout:fixed; }
-.backend-patch .patch-duration .sl-table th,.backend-patch .patch-duration .sl-table td { max-width:none; padding:12px 10px!important; font-size:12px!important; }
-.backend-patch .patch-duration .sl-table th:first-child { width:34%; }
 
 .backend-patch-chart-legend { display:flex; align-items:center; gap:var(--space-4); padding:var(--space-3) var(--space-4) 0; color:var(--fg-secondary); }
 .backend-patch-chart-legend span { display:inline-flex; align-items:center; gap:var(--space-2); }
@@ -105,6 +85,16 @@
 .backend-patch-level.is-warn { color:var(--warning); }
 .backend-patch-level.is-error { color:var(--danger); }
 .backend-patch .sl-table .is-num { text-align:right; font-variant-numeric:tabular-nums; }
+.backend-patch-scope { display:grid; gap:var(--space-2); max-width:560px; }
+.backend-patch-runs { display:grid; gap:var(--space-2); min-width:0; align-content:start; }
+.backend-patch-runs .patch-table-scroll { max-height:320px; }
+.backend-patch-runs .sl-table { min-width:0; }
+.backend-patch .patch-panel header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--space-3); }
+.backend-patch-limits { display:flex; flex-wrap:wrap; gap:var(--space-3); }
+.backend-patch-limits label { display:flex; align-items:center; gap:var(--space-1); }
+.backend-patch-limits input { width:4.5rem; }
+.backend-patch .sl-table tr.is-new { background:var(--accent-weak); }
+.backend-patch .sl-table tbody th { color:var(--fg); font-weight:600; }
 
 @media(max-width:1200px) {
  .backend-patch-dashboard { grid-template-columns:minmax(0,1fr); }
@@ -112,17 +102,14 @@
 }
 @media(max-width:900px) {
  .backend-patch-inputs,.backend-patch-secondary { grid-template-columns:minmax(0,1fr); }
- .patch-actual-target-heading { flex-direction:column; }
- .patch-actual-target-actions { width:100%; }
 }
 @media(max-width:760px) {
  .backend-patch .patch-heading { align-items:stretch; flex-direction:column; }
  .backend-patch .patch-heading>.sh-button { align-self:flex-start; }
  .backend-patch .patch-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
- .result-main .patch-actual-context { align-items:flex-start; flex-direction:column; }
 }
 @media(max-width:520px) {
  .backend-patch .patch-summary { grid-template-columns:minmax(0,1fr); }
- .backend-patch-picker>.result-toolbar,.backend-patch-picker-actions,.patch-actual-target-actions { align-items:stretch; flex-direction:column; }
- .backend-patch-picker>.result-toolbar .sh-button,.backend-patch-picker-actions .sh-button,.patch-actual-target-actions .sh-button { width:100%; margin-left:0; }
+ .backend-patch-picker>.result-toolbar,.backend-patch-picker-actions { align-items:stretch; flex-direction:column; }
+ .backend-patch-picker>.result-toolbar .sh-button,.backend-patch-picker-actions .sh-button { width:100%; margin-left:0; }
 }

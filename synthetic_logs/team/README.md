@@ -22,7 +22,7 @@
 | 2026-10-06 | PM마다 오류 시나리오 하나(아래 사건), 나머지 공정은 정상 |
 | 2026-10-07 ~ 2026-10-08 | 정상 공정만(정상 기준 기간) |
 | 2026-10-09 | Module2 TEST_RCP_01 PROC Step 3(Pressure)만 평균 +20%(비교 날) |
-| 2026-10-10 | 패치 후: TEST_RCP_02 PROC Step 2 +60초, Submodule12 FUNCTION33 실행마다 `WARNING : transient wait, recovered` 줄, 알람 0164034이 PM마다 +3건 |
+| 2026-10-10 | 패치 후: TEST_RCP_02 PROC Step 2 +60초, 그 공정마다 Step 2 안에 Submodule12 `WARNING : transient wait, recovered` 줄 1개, 알람 0164034이 PM마다 +3건(그 공정 안) |
 
 모든 날: Step 길이는 레시피·Step마다 정한 평균에서 σ 5%로 흔들린다. PM1은 날마다 마지막 PROC가 자정을 넘고 그 POST는 다음 날 공정이다. PM마다 하루에 공정과 무관한 알람 4~6건이 있다.
 
@@ -34,10 +34,10 @@
 | 정상 기준 만들기 | PM2 · 2026-10-07~2026-10-08 분석의 TEST_RCP_01 PROC 공정 | Step 3 평균 약 86초, σ 약 4.3초 | `truth/baseline_truth.json`의 baseline |
 | 편차 사건·히트맵 | 위 정상 기준으로 PM2 · 2026-10-09 | Step 3만 약 +17초(약 4σ). 다른 Step은 차이 없음 | `truth/baseline_truth.json`의 compare |
 | 모듈 비교 | 2026-10-09의 PM1·PM2·PM3 TEST_RCP_01 PROC 공정 | PM2의 Step 3만 약 +20%. 다른 Step도 σ 5% 흔들림으로 5% 근처 색이 몇 칸 나올 수 있다 | 위와 같음 |
-| 패치 전후 비교 | 같은 PM의 2026-10-08 공정(전)과 2026-10-10 공정(후). 2026-10-09은 PM2 Step이 늘어난 날이라 패치 전으로 쓰지 않는다 | TEST_RCP_02 PROC Step 2 +60초, WARNING 줄 새로 생김(세 PM 합계 102줄), 알람 0164034이 패치가 없을 때보다 PM마다 3건 많음(전날과 비교하면 배경 알람이 날마다 달라 다른 알람 ID도 늘거나 준다) | `truth/patch_diff.json` |
+| 패치 전후 비교 | 같은 PM의 2026-10-08(전)·2026-10-10(후) 분석에서 TEST_RCP_02 · PROC 공정. 2026-10-09은 PM2 Step이 늘어난 날이라 패치 전으로 쓰지 않는다 | TEST_RCP_02 PROC Step 2 +60초, WARNING 줄이 고른 B 공정마다 1줄 새로 생김(세 PM 합계 23줄), 알람 0164034이 PM마다 3건 B 공정 안에 새로 남(A 공정 안에 그 알람이 우연히 있으면 증가) | `truth/patch_diff.json` |
 | 자정 넘김 | PM1 · 아무 날 | 마지막 PROC의 End는 다음 날 파일에, 그 POST는 다음 날 공정 | `truth/processes.jsonl` |
 
-패치 비교는 11-05 멘토 답에 따라 "공정 안에서 난 것, 같은 레시피끼리"로 바뀔 예정이다. 패치 날의 WARNING 줄·알람 중 공정 밖에서 난 것은 그때 세지 않을 수 있다.
+패치 비교는 고른 공정의 Run~End 안만 본다(공정 밖 줄·알람은 세지 않는다). 그래서 패치 차이는 모두 패치한 레시피 PROC 공정 안에 넣었다.
 
 ## 2026-10-06 사건
 

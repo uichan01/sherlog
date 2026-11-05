@@ -7,8 +7,8 @@
 [2026/10/10 03:13:28.341][Module3] (  709-I-Func_code.cpp      ) submodule2 temp : 29.9
 [2026/10/10 03:13:28.344][Module3] (  141-I-Func_code.cpp      ) subfunction2 End.
 [2026/10/10 03:13:28.348][Module3] (  205-I-Func_code.cpp      ) Runtime is 0.100(sec)
-[2026/10/10 03:13:28.348][Module3] (  491-I-Func_code.cpp      ) WARNING : transient wait, recovered
 [2026/10/10 03:13:28.354][Module3] (  281-I-Func_code.cpp      ) [Submodule12] ===> End FUNCTION33 mode [SUCCESS]
+[2026/10/10 03:17:03.676][Module3] (  529-I-Func_code.cpp      ) WARNING : transient wait, recovered
 [2026/10/10 03:19:30.267][Module3] (  327-I-Func_code.cpp      ) [Submodule12] ===> Run FUNCTION134 arg1 mode.
 [2026/10/10 03:19:30.278][Module3] (  119-I-Func_code.cpp      ) subfunction2 Start.
 [2026/10/10 03:19:30.300][Module3] (  334-I-Func_code.cpp      ) submodule2 temp : 27.3
@@ -43,7 +43,6 @@
 [2026/10/10 03:31:16.781][Module3] (  844-I-Func_code.cpp      ) submodule2 temp : 30.4
 [2026/10/10 03:31:16.784][Module3] (  318-I-Func_code.cpp      ) subfunction2 End.
 [2026/10/10 03:31:16.788][Module3] (  371-I-Func_code.cpp      ) Runtime is 0.162(sec)
-[2026/10/10 03:31:16.788][Module3] (  724-I-Func_code.cpp      ) WARNING : transient wait, recovered
 [2026/10/10 03:31:16.795][Module3] (  684-I-Func_code.cpp      ) [Submodule12] ===> End FUNCTION33 mode [SUCCESS]
 [2026/10/10 03:50:06.656][Module3] (  248-I-Func_code.cpp      ) [Submodule12] ===> Run FUNCTION134 arg1 mode.
 [2026/10/10 03:50:06.664][Module3] (  363-I-Func_code.cpp      ) subfunction2 Start.
