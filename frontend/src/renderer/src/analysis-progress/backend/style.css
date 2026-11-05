@@ -1,9 +1,12 @@
 .backend-job-main { display:flex;flex-direction:column;gap:var(--space-4);min-width:0; }
 .backend-job-main h1,.backend-job-main h2,.backend-job-main p { margin:0; }
 .backend-job-main .selection-panel { margin:0; }
+.backend-job-main .selection-steps li { min-width:0; }
+.backend-job-main .selection-steps li > span:last-child { width:100%; min-width:0; }
+.backend-job-main .selection-steps .caption { max-width:100%; line-height:18px; overflow-wrap:break-word; word-break:keep-all; }
 .backend-job-panel { display:grid;gap:var(--space-4); }
 .backend-job-main.progress-main .backend-job-panel.progress-panel { padding:0; gap:0; overflow:hidden; }
-.backend-job-main .backend-job-id { padding:0 var(--space-4); color:var(--fg-secondary); overflow-wrap:anywhere; }
+.backend-job-main .backend-job-id { padding:var(--space-1) var(--space-4) var(--space-2); color:var(--fg-secondary); overflow-wrap:anywhere; word-break:normal; }
 .backend-job-main .progress-panel > details,.backend-job-main .progress-panel > .sl-alert,.backend-job-main .progress-panel > .caption,.backend-job-main .progress-panel > [role='status'],.backend-job-main .progress-panel > .sh-button { margin-inline:var(--space-4); }
 .backend-job-main .progress-panel > .sh-button:last-of-type { margin-bottom:var(--space-4); }
 .backend-job-panel > .sh-button { justify-self:start; }
@@ -13,34 +16,49 @@
 .backend-job-facts dt { color:var(--fg-secondary); }.backend-job-facts dd { margin:0;overflow-wrap:anywhere; }
 .backend-job-scroll { overflow:auto;max-height:400px; }.backend-job-scroll table { min-width:800px;width:100%; }
 .backend-job-scroll thead th { position:sticky;top:0;background:var(--surface-subtle); }
+.backend-job-scroll .sl-table th,
+.backend-job-scroll .sl-table td { height:52px; padding-block:var(--space-3); vertical-align:middle; }
+.backend-job-scroll .sl-table details > summary { min-height:28px; display:flex; align-items:center; }
+.backend-job-scroll .sl-table details[open] { padding-block:var(--space-1); }
+.backend-job-scroll .sl-table pre { margin:var(--space-2) 0 0; padding:var(--space-3); border-radius:var(--radius-s); background:var(--surface-subtle); }
 .backend-job-main pre { white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto; }
 .backend-job-main input:not([type=checkbox]) { background:var(--fill-weak);color:var(--fg);border:1px solid var(--line-control);padding:var(--space-2);border-radius:var(--radius-s); }
 .backend-job-dialog { box-shadow:none; }
 .backend-job-dialog [data-slot='dialog-description'] { word-break:keep-all; overflow-wrap:break-word; }
 .backend-job-shortcut { width:100%;margin:0;display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-m);background:var(--surface); }
 .live-progress { display:grid; gap:0; }
-.live-progress-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }
+.live-progress-heading { display:flex; min-width:0; align-items:center; justify-content:space-between; gap:var(--space-4); }
 .live-progress-heading h3 { margin:0; }
-.live-progress-heading > strong { font-variant-numeric:tabular-nums; color:var(--accent); }
+.live-progress-heading > strong { flex:none; padding-inline:var(--space-1); font-variant-numeric:tabular-nums; color:var(--accent); }
 .live-progress-stages { list-style:none; margin:0; padding:0; }
 .live-progress-stages .progress-stage-icon svg { width:14px; height:14px; }
 .live-progress-stages .is-cancelled .progress-stage-icon { color:var(--fg-secondary); border-style:dashed; }
 .live-progress-counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:0; gap:var(--space-3); }
-.live-progress-counts > div { border:1px solid var(--line); border-radius:var(--radius-s); padding:var(--space-3); }
+.live-progress-counts > div { min-width:0; border:1px solid var(--line); border-radius:var(--radius-s); padding:var(--space-3) var(--space-4); }
 .live-progress-counts dt { color:var(--fg-secondary); font-size:12px; }
-.live-progress-counts dd { margin:var(--space-2) 0 0; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
+.live-progress-counts dd { margin:var(--space-2) 0 0; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .live-progress-counts,.live-progress > .caption,.live-progress > [role='status'] { margin:var(--space-3) var(--space-4); }
 .backend-job-main > details { min-width:0;overflow-wrap:anywhere; }
-.backend-job-main .progress-panel-heading { flex-wrap:wrap; }
+.backend-job-main .progress-panel-heading { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center; }
+.backend-job-main .progress-panel-heading > div:first-child { min-width:0; }
+.backend-job-main .progress-panel-heading > div:first-child .caption { min-width:0;overflow-wrap:break-word;word-break:keep-all; }
 .backend-job-main .progress-heading-actions { display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space-3); }
+.backend-job-main .progress-heading-actions strong { white-space:nowrap; }
+.backend-job-main .progress-stage { min-width:0; padding-inline:var(--space-5); }
+.backend-job-main .progress-stage > div:nth-child(2) { min-width:0; }
+.backend-job-main .progress-stage-meta { padding-left:var(--space-2); }
 .wizard-body .backend-job-main { min-height:0; }
 .backend-result-action { display:grid;justify-items:end;gap:var(--space-1);min-width:0; }
 .backend-result-action .caption { text-align:right;overflow-wrap:anywhere; }
 .progress-footer { align-items:center; }
 @media(max-width:700px) {
+  .backend-job-main .selection-steps { grid-template-columns:1fr; }
+  .backend-job-main .progress-panel-heading { grid-template-columns:1fr;align-items:start; }
   .backend-job-facts { grid-template-columns:1fr;gap:var(--space-1); }
   .backend-job-facts dd { margin-bottom:var(--space-2); }
   .backend-job-main .progress-heading-actions { justify-content:flex-start; }
+  .backend-job-main .progress-stage { padding-inline:var(--space-4); }
+  .live-progress-counts { grid-template-columns:1fr; }
   .backend-result-action { width:100%;justify-items:stretch; }
   .backend-result-action .caption { text-align:left; }
   .backend-result-action .sh-button { width:100%; }

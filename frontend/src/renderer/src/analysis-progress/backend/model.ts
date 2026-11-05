@@ -5,7 +5,7 @@ import type { BackendReadingSelection } from '../../parsing-profile/backend/mode
 export type JobApi=Pick<BackendApi,'createJob'|'getJob'|'cancelJob'|'listJobFiles'|'getSettings'|'getConnectionStatus'>
 export const isActive=(job:ApiJobProgress|null)=>Boolean(job&&['queued','parsing','analyzing'].includes(job.status))
 export const jobStatus:Record<ApiJobProgress['status'],string>={queued:'접수·대기',parsing:'파싱 중',analyzing:'분석 중',completed:'서버 작업 완료',failed:'실패',cancelled:'취소됨'}
-const messages:Record<string,string>={JOB_IN_PROGRESS:'같은 모듈·날짜·분석 종류의 작업이 이미 대기 또는 진행 중이에요. 기존 작업을 확인해 주세요.',BUSY:'대기열이 가득 찼어요(최대 10개). 작업이 끝나거나 취소된 뒤 다시 접수해 주세요.',BACKEND_NOT_READY:'백엔드가 준비되지 않았어요. 연결 상태를 확인해 주세요.',RESOURCE_NOT_FOUND:'작업 또는 필요한 설정을 찾지 못했어요.',CURSOR_STALE:'파일 처리 목록이 바뀌었어요. 첫 페이지부터 다시 조회해 주세요.'}
+const messages:Record<string,string>={JOB_IN_PROGRESS:'같은 모듈·날짜·분석 종류의 작업이 이미 대기 또는 진행 중이에요. 기존 작업을 확인해 주세요.',BUSY:'대기열이 가득 찼어요(최대 10개). 작업이 끝나거나 취소된 뒤 다시 접수해 주세요.',BACKEND_NOT_READY:'백엔드가 준비되지 않았어요. 연결 상태를 확인해 주세요.',RESOURCE_NOT_FOUND:'작업 또는 필요한 설정을 찾지 못했어요.',CURSOR_STALE:'파일 처리 목록이 바뀌었어요. 처음부터 다시 조회해 주세요.'}
 function unwrap<T>(value:BackendResult<T>):T{if(value.ok)return value.data;throw Error(messages[value.error.code]||`작업 요청에 실패했어요 (${value.error.code}).`)}
 export interface BatchAdmissionRow { date:string; outcome:'waiting'|'submitting'|'accepted'|'duplicate'|'full'|'failed'|'uncertain'|'not_sent'; message:string; jobId:string; job:ApiJobProgress|null }
 export interface BackendJobState { id:string; job:ApiJobProgress|null; submitting:boolean; reading:boolean; cancelling:boolean; cancelRequested:boolean; uncertain:boolean; notFound:boolean; error:string; errorCode:string; notice:string; files:ApiJobFilePage|null; filesLoading:boolean; filesError:string; suggestedId:string; batchResults:BatchAdmissionRow[]; batchComplete:boolean }
@@ -99,12 +99,16 @@ export class BackendJobModel {
     try {const job=unwrap(await this.api.cancelJob({path:{job_id:id}}));if(epoch!==this.epoch)return;this.check(job,id);this.apply(job);this.patch({cancelRequested:isActive(job),notice:isActive(job)?'취소 요청을 보냈어요. 서버가 종료 상태를 확정할 때까지 확인해요.':'서버가 확정한 종료 상태를 확인했어요.'})}
     catch(error){if(epoch===this.epoch){this.patch({cancelling:false,error:error instanceof Error?error.message:'취소 요청 실패'});}}
   }
-  async loadFiles(cursor?:string){
+  async loadFiles(){
     if(!this.state.id||!this.state.job||this.state.cancelling)return
     const serial=++this.fileSerial,id=this.state.id;this.patch({filesLoading:true,filesError:'',files:null})
-    try {const value=unwrap(await this.api.listJobFiles({path:{job_id:id},query:{limit:100,...(cursor?{cursor}:{})}}));if(serial!==this.fileSerial||id!==this.state.id)return
-      if(new Set(value.items.map(row=>row.file_id)).size!==value.items.length)throw Error('파일 ID가 중복된 처리 목록이에요.')
-      this.patch({files:structuredClone(value),filesLoading:false})
+    try {const items:ApiJobFilePage['items']=[],seenIds=new Set<string>(),seenCursors=new Set<string>();let cursor:string|undefined,provisional=false
+      do {const value=unwrap(await this.api.listJobFiles({path:{job_id:id},query:{limit:100,...(cursor?{cursor}:{})}}));if(serial!==this.fileSerial||id!==this.state.id)return
+        provisional=provisional||value.page.provisional
+        for(const row of value.items){if(seenIds.has(row.file_id))throw Error('파일 ID가 중복된 처리 목록이에요.');seenIds.add(row.file_id);items.push(structuredClone(row))}
+        const next=value.page.next_cursor;if(next&&seenCursors.has(next))throw Error('파일 처리 목록 페이지가 반복됐어요. 처음부터 다시 조회해 주세요.');if(next)seenCursors.add(next);cursor=next||undefined
+      }while(cursor)
+      this.patch({files:{items,page:{next_cursor:null,previous_cursor:null,provisional}},filesLoading:false})
     }catch(error){if(serial===this.fileSerial&&id===this.state.id)this.patch({filesLoading:false,filesError:error instanceof Error?error.message:'파일 상태 조회 실패'})}
   }
   dispose=()=>{this.stop();this.epoch++;this.submitSerial++;this.fileSerial++}

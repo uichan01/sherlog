@@ -35,7 +35,7 @@ export interface LogSelectionAdapter {
   loadRegistered?(signal: AbortSignal): Promise<Registration>
   registerPath(path: string, signal: AbortSignal): Promise<Registration>
   getMonth(moduleId: string, month: string, signal: AbortSignal): Promise<CalendarDay[]>
-  getSummary(moduleId: string, date: string, signal: AbortSignal, cursor?: string): Promise<DaySummary>
+  getSummary(moduleId: string, date: string, signal: AbortSignal): Promise<DaySummary>
 }
 // FE 내부 전달 계약 v1. 분석 실행 요청이나 확정된 BE DTO가 아니다.
 export interface LogSelection {

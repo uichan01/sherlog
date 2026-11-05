@@ -8,12 +8,12 @@ import { SherlogSelect } from '../../components/ui/select'
 import { ResultTargetModel, defaultTargetFilter, targetDate, targetStatus, targetTime, type TargetFilter } from './resultTargetModel.ts'
 import './result-target.css'
 
-export function ResultTargetSwitcher({ api, job, onOpen }: { api: BackendApi; job: ApiJobProgress | null; onOpen: (job: ApiJobProgress) => void }) {
+export function ResultTargetSwitcher({ api, job, onOpen, compact = false }: { api: BackendApi; job: ApiJobProgress | null; onOpen: (job: ApiJobProgress) => void; compact?: boolean }) {
   const [open, setOpen] = useState(false)
   return <Dialog open={open} onOpenChange={setOpen}>
-    <section className="result-target-bar" aria-label={job ? '현재 분석 대상' : '분석 결과 선택'}>
+    <section className={`result-target-bar${compact ? ' is-compact' : ''}`} aria-label={job ? '현재 분석 대상' : '분석 결과 선택'}>
       <div className="result-target-label"><ArrowLeftRight size={18}/><strong>{job ? '현재 분석 대상' : '분석 결과 선택'}</strong></div>
-      {job && <dl><div><dt><CalendarDays size={14}/>로그 날짜</dt><dd>{targetDate(job.target_date)}</dd></div><div><dt><Factory size={14}/>설비</dt><dd>{job.equipment_id}</dd></div><div><dt>모듈</dt><dd>{job.pm}</dd></div><div><dt>분석 시각</dt><dd>{targetTime(job.created_at)}</dd></div></dl>}
+      {job && (compact ? <p className="result-target-summary"><strong>{job.target_date}</strong><span>·</span><span>{job.equipment_id}</span><span>·</span><span>{job.pm}</span><span>·</span><span>프로파일 {job.profile_version}</span></p> : <dl><div><dt><CalendarDays size={14}/>로그 날짜</dt><dd>{targetDate(job.target_date)}</dd></div><div><dt><Factory size={14}/>설비</dt><dd>{job.equipment_id}</dd></div><div><dt>모듈</dt><dd>{job.pm}</dd></div><div><dt>분석 시각</dt><dd>{targetTime(job.created_at)}</dd></div></dl>)}
       <DialogTrigger asChild><Button variant={job ? 'outline' : 'default'} className="result-target-change"><ArrowLeftRight size={16}/>{job ? '분석 대상 변경' : '저장된 분석 선택'}</Button></DialogTrigger>
     </section>
     <DialogContent className="result-target-dialog">

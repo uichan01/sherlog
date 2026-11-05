@@ -1,7 +1,7 @@
 import type { BackendApi, BackendResult } from '../../../shared/backend.ts'
 import type { ApiSettings } from '../../../shared/api-types.ts'
 import { monthCells } from './calendar.ts'
-import type { LogSelectionAdapter, ModuleInfo } from './types.ts'
+import type { DaySummary, LogSelectionAdapter, ModuleInfo } from './types.ts'
 
 type CatalogApi = Pick<BackendApi,'getConnectionStatus'|'getSettings'|'checkModule'|'listLogDates'|'listCatalogFiles'>
 const active = (signal: AbortSignal) => { if(signal.aborted)throw new DOMException('Aborted','AbortError') }
@@ -46,12 +46,19 @@ export function createBackendCatalogAdapter(api: CatalogApi, now = () => new Dat
       }while(cursor)
       await unchanged(signal);return days.sort((a,b)=>a.date.localeCompare(b.date))
     },
-    async getSummary(id,date,signal,cursor) {
+    async getSummary(id,date,signal) {
       moduleFor(id);await unchanged(signal)
-      const page=unwrap(await catalogRead(signal,()=>api.listCatalogFiles({query:{module_id:id,target_date:date,limit:100,...(cursor?{cursor}:{})}})));active(signal)
-      if(page.page.provisional||!Number.isSafeInteger(page.total_files)||page.total_files<page.items.length||new Set(page.items.map(file=>JSON.stringify([file.source_root,file.source_file]))).size!==page.items.length||page.items.some(file=>file.date!==date||!Number.isSafeInteger(file.size)||file.size<0||(!Number.isFinite(file.mtime)||Math.abs(file.mtime)>8640000000000)))throw Error('파일 목록 응답이 현재 날짜와 맞지 않아요. 처음부터 다시 조회해 주세요.')
+      const files: NonNullable<DaySummary['files']>=[],seenFiles=new Set<string>(),seenCursors=new Set<string>();let cursor: string | undefined,total: number | undefined
+      do {active(signal);const page=unwrap(await catalogRead(signal,()=>api.listCatalogFiles({query:{module_id:id,target_date:date,limit:100,...(cursor?{cursor}:{})}})));active(signal)
+        if(page.page.provisional||!Number.isSafeInteger(page.total_files)||page.total_files<page.items.length||page.items.some(file=>file.date!==date||!Number.isSafeInteger(file.size)||file.size<0||(!Number.isFinite(file.mtime)||Math.abs(file.mtime)>8640000000000)))throw Error('파일 목록 응답이 현재 날짜와 맞지 않아요. 처음부터 다시 조회해 주세요.')
+        if(total===undefined)total=page.total_files
+        if(total!==page.total_files)throw Error('조회 중 전체 파일 수가 바뀌었어요. 처음부터 다시 조회해 주세요.')
+        for(const file of page.items){const key=JSON.stringify([file.source_root,file.source_file]);if(seenFiles.has(key))throw Error('파일 목록 응답에 중복된 파일이 있어요. 처음부터 다시 조회해 주세요.');seenFiles.add(key);files.push(structuredClone(file))}
+        const next=page.page.next_cursor;if(next&&seenCursors.has(next))throw Error('파일 페이지가 반복됐어요. 처음부터 다시 조회해 주세요.');if(next)seenCursors.add(next);cursor=next||undefined
+      }while(cursor)
+      if(total!==files.length)throw Error('전체 파일 수와 조회된 파일 수가 달라요. 처음부터 다시 조회해 주세요.')
       await unchanged(signal)
-      return {date,file_count:page.total_files,first_ts:null,last_ts:null,recipes:[],files:structuredClone(page.items),nextCursor:page.page.next_cursor,previousCursor:page.page.previous_cursor}
+      return {date,file_count:total,first_ts:null,last_ts:null,recipes:[],files,nextCursor:null,previousCursor:null}
     }
   }
 }

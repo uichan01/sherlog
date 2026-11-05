@@ -1,4 +1,4 @@
-.wizard-scrim { position:fixed; inset:0; z-index:40; background:var(--scrim); display:flex; align-items:center; justify-content:center; padding:var(--space-6); }
+.wizard-scrim { position:fixed; inset:0; z-index:40; background:var(--scrim); display:flex; align-items:center; justify-content:center; padding:var(--space-6); overflow:hidden; overscroll-behavior:contain; }
 .wizard-scrim[hidden] { display:none; }
 .analysis-wizard { width:min(1200px,100%); height:min(920px,100%); min-width:0; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--surface); color:var(--fg); }
 .wizard-header { display:flex; align-items:flex-start; justify-content:space-between; gap:var(--space-4); padding:var(--space-5) var(--space-6) 12px; }
@@ -12,7 +12,7 @@
 .wizard-steps button { height:56px; min-height:56px; justify-content:flex-start; gap:var(--space-2); white-space:normal; text-align:left; border:1px solid var(--line); font-size:15px; line-height:22px; }
 .wizard-steps [aria-current="step"] { border-color:var(--accent); background:var(--accent-weak); color:var(--accent); }
 .wizard-steps button > span { border:1px solid currentColor; border-radius:50%; width:26px; height:26px; flex-shrink:0; display:grid; place-items:center; font-size:14px; }
-.wizard-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; background:var(--surface-subtle); }
+.wizard-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scroll-padding-bottom:var(--space-6); background:var(--surface-subtle); }
 .wizard-body .selection-main { width:100%; max-width:none; padding:var(--space-5) var(--space-6); margin:0; min-width:0; }
 .wizard-body .selection-main > .selection-steps { display:none; }
 .wizard-body .selection-main > h1 { display:none; }
