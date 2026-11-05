@@ -36,8 +36,7 @@ export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDi
   useEffect(() => { if (closeRequest > 0 && open) close.current() }, [closeRequest])
   useEffect(() => {
     if (!open) return
-    const previous = document.activeElement as HTMLElement | null, overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const previous = document.activeElement as HTMLElement | null
     title.current?.focus()
     function key(event: KeyboardEvent) {
       if (event.defaultPrevented || nestedLayer()) return
@@ -49,7 +48,7 @@ export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDi
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
     }
     document.addEventListener('keydown', key)
-    return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', key); if (previous?.isConnected && !previous.closest('[inert]')) previous.focus() }
+    return () => { document.removeEventListener('keydown', key); if (previous?.isConnected && !previous.closest('[inert]')) previous.focus() }
   }, [open])
   useEffect(() => {
     if (open) {

@@ -52,6 +52,10 @@ export class BackendResultModel {
   showIncidents(){this.clear('detail','children','timeline','event','source');this.patch({view:'incidents',executionId:'',processId:'',eventId:''})}
   backToList(){this.clear('detail','children','timeline','event','source');this.patch({view:'list',executionId:'',processId:'',eventId:''})}
   openTimeline(){const row=this.state.detail.data;if(row?.execution_type!=='process')return;this.patch({view:'timeline',processId:row.execution_id,timelineFilters:{}});return this.timeline({})}
+  openExecutionTimeline(id:string){
+    this.clear('detail','children','timeline','event','source');this.patch({view:'timeline',executionId:id,processId:id,eventId:'',timelineFilters:{}})
+    return this.timeline({})
+  }
   timeline(filters:TimelineFilters=this.state.timelineFilters,cursor?:string,anchor?:string){
     filters=Object.fromEntries(Object.entries(filters).filter(([,value])=>value!==undefined)) as TimelineFilters
     const process=this.state.processId;if(!process||cursor&&anchor)return

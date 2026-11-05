@@ -133,7 +133,7 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
               {state.calendarError && <div role="alert"><p>{state.calendarError}</p><Button variant="secondary" size="sm" onClick={() => void model.loadMonth()}>날짜 다시 조회</Button></div>}
             </div>
           </div>
-          {real && state.summary && <CatalogFiles summary={state.summary} onPage={cursor=>void model.loadSummary(cursor)}/>}
+          {real && state.summary && <CatalogFiles summary={state.summary}/>}
         </section>
       </div>
     </Card>

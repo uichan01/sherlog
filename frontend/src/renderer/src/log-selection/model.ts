@@ -112,7 +112,7 @@ export class SelectionModel {
     this.patch({ date, dateNotice: '' })
     await this.loadSummary()
   }
-  async loadSummary(cursor?: string) {
+  async loadSummary() {
     const { date, moduleId } = this.state
     if (!date || !moduleId) return
     this.clearSummary()
@@ -120,7 +120,7 @@ export class SelectionModel {
     const abort = this.summaryAbort = new AbortController()
     this.patch({ summaryLoading: true })
     try {
-      const summary = await this.adapter.getSummary(moduleId, date, abort.signal, cursor)
+      const summary = await this.adapter.getSummary(moduleId, date, abort.signal)
       if (request !== this.summaryRequest) return
       if (summary.date !== date || !Number.isSafeInteger(summary.file_count) || summary.file_count < 0) throw new Error('Mismatched summary')
       this.patch({ summary, summaryLoading: false })

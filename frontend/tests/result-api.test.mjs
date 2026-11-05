@@ -23,6 +23,9 @@ test('list rejects duplicate IDs, foreign jobs and incorrect child parents/types
 test('children are bounded direct requests and timeline only opens for process',async()=>{
  const f=fixture();await f.model.selectExecution('p1');assert.deepEqual(f.calls.at(-1),['list',{path:{job_id:'j1'},query:{execution_type:'step',parent_execution_id:'p1',limit:100}}]);await f.model.children('function','signed-child');assert.equal(f.calls.at(-1)[1].query.cursor,'signed-child');f.api.getExecution=async()=>ok(row('s1',{execution_type:'step',parent_execution_id:'p1'}));await f.model.selectExecution('s1');await f.model.openTimeline();assert.equal(f.calls.some(([name])=>name==='timeline'),false);f.model.dispose()
 })
+test('list action opens a process timeline without an unnecessary detail request',async()=>{
+ const f=fixture();await f.model.openExecutionTimeline('p1');assert.deepEqual(f.calls.at(-1),['timeline',{path:{job_id:'j1'},query:{execution_id:'p1',limit:100}}]);assert.equal(f.model.snapshot().view,'timeline');assert.equal(f.model.snapshot().processId,'p1');f.model.dispose()
+})
 test('timeline forwards exact filters/cursors and ERROR anchors without cursor; unknown times are retained',async()=>{
  const f=fixture();await f.model.selectExecution('p1');await f.model.openTimeline();const filters={log_type:'sequence',level:'ERROR',start:'2026-10-06T00:00:00',near_errors:true};await f.model.timeline(filters,'signed-time');assert.deepEqual(f.calls.at(-1)[1],{path:{job_id:'j1'},query:{...filters,execution_id:'p1',limit:100,cursor:'signed-time'}});assert.equal(f.model.snapshot().timeline.data.untimed_count,1);assert.equal(f.model.snapshot().timeline.data.items[0].event.ts,null);await f.model.jumpError('next');const input=f.calls.at(-1)[1];assert.equal(input.query.anchor_event_id,'later');assert.equal('cursor' in input.query,false);assert.equal(input.query.near_errors,true);f.model.dispose()
 })

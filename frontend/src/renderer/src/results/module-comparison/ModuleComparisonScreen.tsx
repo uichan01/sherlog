@@ -11,7 +11,7 @@ import './style.css'
 
 const numeric = (value: number | null, digits = 3) => value === null ? '—' : value.toLocaleString('ko-KR', { maximumFractionDigits: digits })
 const signed = (value: number | null, suffix: string) => value === null ? '—' : `${value > 0 ? '+' : ''}${numeric(value, 2)}${suffix}`
-export function ModuleComparisonScreen({ seed, adapter, onHeatmap }: { seed: ComparisonSeed; adapter?: ComparisonAdapter; onHeatmap?: () => void }) {
+export function ModuleComparisonScreen({ seed, adapter, onHeatmap, showSeed = true }: { seed: ComparisonSeed; adapter?: ComparisonAdapter; onHeatmap?: () => void; showSeed?: boolean }) {
   const [source] = useState(() => adapter || createMockComparisonAdapter())
   const [catalog, setCatalog] = useState<ComparisonCatalog | null>(null), [error, setError] = useState(''), [retry, setRetry] = useState(0)
   const [ids, setIds] = useState<string[]>([]), [basis, setBasis] = useState<'median' | 'first'>('median'), [display, setDisplay] = useState<'percent' | 'seconds'>('percent')
@@ -47,7 +47,7 @@ export function ModuleComparisonScreen({ seed, adapter, onHeatmap }: { seed: Com
     setDraftIds(current => checked ? [...new Set([...current,id])] : current.filter(value => value !== id))
   }
   return <section className="module-comparison" aria-label="모듈 비교 결과">
-    <div className="comparison-seed" role="note"><strong>선택한 공정군을 넣었어요 · 합성 비교 예시</strong><span>{seed.module} · {seed.recipe} · {seed.process} · {seed.date}</span><span className="caption">추가 공정군은 합성 예시로 미리 선택돼요. 완료 공정의 Step 평균을 비교하며 웨이퍼 1:1·파라미터·패치 비교는 하지 않아요.</span></div>
+    {showSeed&&<div className="comparison-seed" role="note"><strong>선택한 공정군을 넣었어요 · 합성 비교 예시</strong><span>{seed.module} · {seed.recipe} · {seed.process} · {seed.date}</span><span className="caption">추가 공정군은 합성 예시로 미리 선택돼요. 완료 공정의 Step 평균을 비교하며 웨이퍼 1:1·파라미터·패치 비교는 하지 않아요.</span></div>}
     {!catalog && !error && <p role="status">비교할 합성 공정군을 불러오고 있어요…</p>}
     {error && <Card className="result-panel comparison-error" role="alert"><p>{error}</p><Button variant="outline" onClick={() => setRetry(value => value + 1)}>공정군 다시 조회</Button></Card>}
     {catalog && <>
