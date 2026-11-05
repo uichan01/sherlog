@@ -47,18 +47,18 @@ function copyDate(source,destination,from,to){
  await expect(reading.getByRole('region',{name:'실제 표본 검증 리포트',exact:true})).toBeVisible({timeout:30000})
  const warning=reading.getByRole('checkbox',{name:'반환된 검증 경고를 확인했어요',exact:true});if(await warning.count())await warning.check()
  await page.getByRole('button',{name:'다음 · 비교 기준',exact:true}).click();await page.getByRole('button',{name:'다음',exact:true}).click()
- const status=page.locator('.backend-job-main');await expect(status).toContainText('선택한 3개 날짜를 같은 모듈')
- await status.getByRole('checkbox',{name:'선택한 설정으로 로그 분석을 시작하는 것에 동의해요',exact:true}).check()
+ const status=page.locator('.backend-job-main');await expect(status).toContainText('3개 날짜를 같은 모듈')
  await page.getByRole('button',{name:'3개 날짜 분석 시작',exact:true}).click()
- await expect(page.getByRole('dialog',{name:'새 분석',exact:true})).not.toBeVisible({timeout:60000})
- const receipt=page.getByRole('region',{name:'날짜별 접수 결과',exact:true});await expect(receipt).toContainText('3/3개 접수됨');await expect(receipt.locator('li')).toHaveCount(3)
+ // -317: 접수 결과는 새 분석 창 안에서 잠시 보인 뒤 홈으로 간다(홈에는 작업 목록 하나)
+ const receipt=page.getByRole('region',{name:'접수 결과',exact:true});await expect(receipt).toContainText('3/3개 접수됨',{timeout:60000});await expect(receipt.locator('li')).toHaveCount(3)
+ await expect(page.getByRole('dialog',{name:'새 분석',exact:true})).not.toBeVisible({timeout:10000});await expect(receipt).toHaveCount(0)
  const jobs=(await call('listJobs',{query:{mode:'full',limit:100}})).data.items
  expect(jobs).toHaveLength(3);expect(jobs.map(job=>job.target_date).sort()).toEqual(dates)
  for(const job of jobs)await expect.poll(async()=>(await call('getJob',{path:{job_id:job.job_id}})).data.status,{timeout:120000,intervals:[300,1000]}).toBe('completed')
  await expect(page.getByRole('table',{name:'실제 분석 작업 이력',exact:true}).locator('tbody tr[data-job-id]')).toHaveCount(3,{timeout:12000})
  // A new batch using the same scope gets the real server's duplicate response if one is active;
  // deterministic 409/503/partial/unknown scenarios are covered in job-api.test.mjs.
- for(const theme of ['light','dark']){await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);for(const width of [1440,1000,640]){await page.setViewportSize({width,height:1000});expect(await receipt.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true)}}
+ for(const theme of ['light','dark']){await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);for(const width of [1440,1000,640]){await page.setViewportSize({width,height:1000});expect(await page.getByRole('region',{name:'진행·대기 중인 분석',exact:true}).evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true)}}
  await page.setViewportSize({width:1440,height:1000});await page.evaluate(()=>document.documentElement.dataset.theme='light');await page.screenshot({path:join(out,'BATCH_ADMISSION_296.png'),fullPage:true})
  console.log('PASS actual batch: three-date selection and draft restoration, keyboard focus, three real admissions and completions, home receipts/history, themes/layout; no AI')
 })().catch(async error=>{console.error(error);await page?.screenshot({path:join(out,'batch-admission-error.png'),fullPage:true}).catch(()=>{});process.exitCode=1}).finally(async()=>{await app?.close()})

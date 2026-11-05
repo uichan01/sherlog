@@ -4,10 +4,12 @@ import type { BackendReadingSelection } from '../../parsing-profile/backend/mode
 
 export type JobApi=Pick<BackendApi,'createJob'|'getJob'|'cancelJob'|'listJobFiles'|'getSettings'|'getConnectionStatus'>
 export const isActive=(job:ApiJobProgress|null)=>Boolean(job&&['queued','parsing','analyzing'].includes(job.status))
-export const jobStatus:Record<ApiJobProgress['status'],string>={queued:'접수·대기',parsing:'파싱 중',analyzing:'분석 중',completed:'서버 작업 완료',failed:'실패',cancelled:'취소됨'}
+export const jobStatus:Record<ApiJobProgress['status'],string>={queued:'접수·대기',parsing:'파싱 중',analyzing:'분석 중',completed:'분석 완료',failed:'분석 실패',cancelled:'취소됨'}
 const messages:Record<string,string>={JOB_IN_PROGRESS:'같은 모듈·날짜·분석 종류의 작업이 이미 대기 또는 진행 중이에요. 기존 작업을 확인해 주세요.',BUSY:'대기열이 가득 찼어요(최대 10개). 작업이 끝나거나 취소된 뒤 다시 접수해 주세요.',BACKEND_NOT_READY:'백엔드가 준비되지 않았어요. 연결 상태를 확인해 주세요.',RESOURCE_NOT_FOUND:'작업 또는 필요한 설정을 찾지 못했어요.',CURSOR_STALE:'파일 처리 목록이 바뀌었어요. 처음부터 다시 조회해 주세요.'}
 function unwrap<T>(value:BackendResult<T>):T{if(value.ok)return value.data;throw Error(messages[value.error.code]||`작업 요청에 실패했어요 (${value.error.code}).`)}
 export interface BatchAdmissionRow { date:string; outcome:'waiting'|'submitting'|'accepted'|'duplicate'|'full'|'failed'|'uncertain'|'not_sent'; message:string; jobId:string; job:ApiJobProgress|null }
+// -317: 접수가 끝났고 모든 날짜가 접수됐을 때만 접수 결과를 잠시 보인 뒤 홈으로 간다(실패·불명확은 머문다)
+export const allAdmitted=(s:BackendJobState)=>s.batchComplete?s.batchResults.length>0&&s.batchResults.every(row=>row.outcome==='accepted'):Boolean(s.job&&!s.batchResults.length)
 export interface BackendJobState { id:string; job:ApiJobProgress|null; submitting:boolean; reading:boolean; cancelling:boolean; cancelRequested:boolean; uncertain:boolean; notFound:boolean; error:string; errorCode:string; notice:string; files:ApiJobFilePage|null; filesLoading:boolean; filesError:string; suggestedId:string; batchResults:BatchAdmissionRow[]; batchComplete:boolean }
 export class BackendJobModel {
   readonly viewKey=crypto.randomUUID()
@@ -50,13 +52,13 @@ export class BackendJobModel {
         if(serial!==this.submitSerial)return
         if(state.job)publish(i,{outcome:'accepted',message:'접수됨',jobId:state.job.job_id,job:state.job})
         else publish(i,{outcome:state.uncertain?'uncertain':state.errorCode==='JOB_IN_PROGRESS'?'duplicate':state.errorCode==='BUSY'?'full':'failed',message:state.error||'접수 응답을 확인하지 못했어요.',jobId:state.suggestedId})
-        if(state.uncertain){for(let j=i+1;j<dates.length;j++)publish(j,{outcome:'not_sent',message:'앞선 요청의 결과가 불명확해 보내지 않았어요.'});break}
+        if(state.uncertain){for(let j=i+1;j<dates.length;j++)publish(j,{outcome:'not_sent',message:'앞선 요청 결과가 불명확해 보내지 않음'});break}
       }
-    }catch(error){if(serial!==this.submitSerial)return;rows=rows.map(row=>row.outcome==='waiting'?{...row,outcome:'not_sent',message:error instanceof Error?error.message:'설정을 확인하지 못해 접수하지 않았어요.'}:row);this.patch({batchResults:rows})}
+    }catch(error){if(serial!==this.submitSerial)return;rows=rows.map(row=>row.outcome==='waiting'?{...row,outcome:'not_sent',message:error instanceof Error?error.message:'설정 확인 실패로 접수하지 않음'}:row);this.patch({batchResults:rows})}
     if(serial!==this.submitSerial)return
     const first=rows.find(row=>row.job)?.job
     if(first)this.apply(first)
-    this.patch({submitting:false,batchComplete:true,batchResults:structuredClone(rows),notice:'날짜별 접수 결과를 확인해 주세요. 접수된 작업은 그대로 진행해요.'})
+    this.patch({submitting:false,batchComplete:true,batchResults:structuredClone(rows)})
   }
   async submit(acknowledged:boolean){
     if(!this.choice||!acknowledged||this.state.id||this.state.submitting||this.state.uncertain||this.state.suggestedId||this.state.batchComplete)return
@@ -70,7 +72,7 @@ export class BackendJobModel {
       const body:ApiJobCreate={module_id:this.choice.logs.moduleId,target_date:this.choice.logs.date,profile_version:this.choice.profile_version,mode:'full',baselines:structuredClone(this.choice.baselines||[]),allow_alarm_unavailable:this.choice.allow_alarm_unavailable}
       sent=true;const response=await this.api.createJob({body});if(serial!==this.submitSerial)return
       if(!response.ok){const code=response.error.code,existing=response.error.details?.find(item=>item.field==='job_id')?.reason||'';this.patch({submitting:false,errorCode:code,error:messages[code]||`작업 접수에 실패했어요 (${code}).`,suggestedId:code==='JOB_IN_PROGRESS'?existing:'',uncertain:(response.status===0&&code!=='BACKEND_NOT_READY')||response.status>=500&&!['BUSY','BACKEND_NOT_READY','ROOT_UNAVAILABLE','QUERY_BUDGET_EXCEEDED'].includes(code)});return}
-      const job=response.data;this.patch({suggestedId:job.job_id});this.check(job,job.job_id,true);this.epoch++;this.lastRead=Date.now();this.apply(job);this.patch({notice:'분석 작업을 접수했어요. 서버의 처리 상태를 확인하고 있어요.'})
+      const job=response.data;this.patch({suggestedId:job.job_id});this.check(job,job.job_id,true);this.epoch++;this.lastRead=Date.now();this.apply(job)
     }catch(error){if(serial===this.submitSerial)this.patch({submitting:false,uncertain:sent,error:error instanceof Error?error.message:'접수 응답을 확인하지 못했어요.'})}
   }
   async resume(id:string){
