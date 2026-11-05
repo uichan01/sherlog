@@ -41,4 +41,3 @@ export function formatDateLong(date: string): string {
   const weekday = weekdays[new Date(year, month - 1, day).getDay()]
   return `${year}년 ${month}월 ${day}일 ${weekday}요일`
 }
-

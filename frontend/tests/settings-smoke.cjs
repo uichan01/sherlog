@@ -13,7 +13,7 @@ async function flow(page,label,app){
  await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await expect(row).toContainText('이 PC');await expect(row).toContainText('09/30–11/01')
  const original=await row.locator('td').nth(1).innerText(),edit=row.getByRole('button',{name:'모듈 1 수정',exact:true})
  await edit.click();let editor=page.getByRole('dialog',{name:'모듈 경로 수정',exact:true}),path=editor.getByRole('textbox',{name:'로그 경로 틀',exact:true})
- await path.fill('relative');await expect(editor.getByRole('button',{name:'목록에 적용',exact:true})).toBeDisabled();await editor.getByRole('button',{name:'편집 취소',exact:true}).click();await expect(row).toContainText(original);await expect(row).toContainText('이 PC');await expect(edit).toBeFocused()
+ await path.fill('relative');await expect(editor.getByRole('button',{name:'저장',exact:true})).toBeDisabled();await editor.getByRole('button',{name:'취소',exact:true}).click();await expect(row).toContainText(original);await expect(row).toContainText('이 PC');await expect(edit).toBeFocused()
  await edit.click();const pick=editor.getByRole('button',{name:app?'날짜 폴더로 경로 지정':'목업 날짜 폴더로 경로 지정',exact:true})
  if(app){
   await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({canceled:true,filePaths:[]})});await pick.click();await expect(path).toHaveValue(original)
@@ -23,7 +23,9 @@ async function flow(page,label,app){
  await pick.click();await expect(path).toHaveValue(app?'C:\\SHERLOG settings\\{날짜}\\Module1':'C:\\SHERLOG_DEMO\\{날짜}\\Module1')
  await expect(row.locator('td').nth(1)).toHaveText(original)
  if(app)expect(await app.evaluate(()=>globalThis.pickerOptions.properties)).toEqual(['openDirectory'])
- await editor.getByRole('button',{name:'목록에 적용',exact:true}).click();await expect(row).toContainText('미확인');await page.getByRole('button',{name:'되돌리기',exact:true}).click();await expect(row).toContainText(original)
+ // -315: the editor saves at once and the row is checked again on its own
+ await editor.getByRole('button',{name:'저장',exact:true}).click();await expect(main).toContainText('모듈 수정 · 저장됨');await expect(row).toContainText(app?'C:\\SHERLOG settings\\{날짜}\\Module1':'C:\\SHERLOG_DEMO\\{날짜}\\Module1');await expect(row).toContainText('이 PC');await expect(main.locator('.settings-savebar')).toHaveCount(0)
+ await edit.click();await path.fill(original);await editor.getByRole('button',{name:'저장',exact:true}).click();await expect(editor).not.toBeVisible();await expect(row).toContainText(original)
  const alarm=page.getByRole('textbox',{name:'알람 로그 파일',exact:true}),alarmOriginal=await alarm.inputValue(),browse=page.getByRole('button',{name:app?'찾아보기':'찾아보기 · 목업',exact:true})
  if(app){
   await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({canceled:true,filePaths:[]})});await browse.click();await expect(alarm).toHaveValue(alarmOriginal)
@@ -39,8 +41,8 @@ async function flow(page,label,app){
  }
  await alarm.fill('C:\\Alarm\\{날짜}');await expect(save).toBeDisabled();await alarm.fill(alarmOriginal)
  if(await page.getByRole('button',{name:'되돌리기',exact:true}).isVisible())await page.getByRole('button',{name:'되돌리기',exact:true}).click()
- await page.getByRole('button',{name:'모듈 추가',exact:true}).click();const add=page.getByRole('dialog',{name:'모듈 추가',exact:true});await expect(add.getByRole('button',{name:'목록에 적용',exact:true})).toBeDisabled();await add.getByRole('textbox',{name:'모듈 이름',exact:true}).fill('Module4');await add.getByRole('textbox',{name:'로그 경로 틀',exact:true}).fill('C:\\Logs\\{날짜}\\PM4');await add.getByRole('button',{name:'목록에 적용',exact:true}).click();await expect(main.locator('tbody tr')).toHaveCount(4)
- const del=page.getByRole('button',{name:'모듈 4 삭제',exact:true});await del.click();await page.keyboard.press('Escape');await expect(del).toBeFocused();await del.click();await page.getByRole('button',{name:'모듈 삭제 확인',exact:true}).click();await expect(main.locator('tbody tr')).toHaveCount(3)
+ await page.getByRole('button',{name:'모듈 추가',exact:true}).click();const add=page.getByRole('dialog',{name:'모듈 추가',exact:true});await expect(add.getByRole('button',{name:'저장',exact:true})).toBeDisabled();await add.getByRole('textbox',{name:'모듈 이름',exact:true}).fill('Module4');await add.getByRole('textbox',{name:'로그 경로 틀',exact:true}).fill('C:\\Logs\\{날짜}\\PM4');await add.getByRole('button',{name:'저장',exact:true}).click();await expect(main.locator('tbody tr')).toHaveCount(4);await expect(main.locator('.settings-savebar')).toHaveCount(0)
+ const del=page.getByRole('button',{name:'모듈 4 삭제',exact:true});await del.click();await page.keyboard.press('Escape');await expect(del).toBeFocused();await del.click();await page.getByRole('dialog',{name:'모듈 삭제',exact:true}).getByRole('button',{name:'삭제',exact:true}).click();await expect(main.locator('tbody tr')).toHaveCount(3);await expect(main).toContainText('모듈 삭제 · 저장됨');await expect(page.getByRole('button',{name:'모듈 추가',exact:true})).toBeEnabled()
  await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await main.locator('tbody tr').nth(1).getByRole('button',{name:'모듈 2 연결 확인 · 목업',exact:true}).click();await main.locator('tbody tr').nth(2).getByRole('button',{name:'모듈 3 연결 확인 · 목업',exact:true}).click();await expect(main).toContainText('권한 없음')
  await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:resolve(output,`${label}-settings-paths.png`),fullPage:true})
  await expect(main.getByRole('tab',{name:'파싱 프로파일',exact:true})).toHaveCount(0);await expect(main.getByRole('tab',{name:'정상 기준',exact:true})).toHaveCount(0);await expect(main).not.toContainText('준비 중')
@@ -48,7 +50,7 @@ async function flow(page,label,app){
  await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('101');await expect(save).toBeDisabled();await expect(main.getByRole('alert')).toContainText('0~100%')
  await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('8');await page.getByRole('spinbutton',{name:'End 누락 기준 (분)',exact:true}).fill('12');await page.getByRole('spinbutton',{name:'최대 근거 줄 수',exact:true}).fill('200')
  await page.getByRole('checkbox',{name:'사내 LLM 사용 허용',exact:true}).check()
- await save.click();await expect(main).toContainText('이번 세션에 목업 설정을 저장했어요');await expect(main.locator('.settings-savebar')).toHaveCount(0)
+ await save.click();await expect(main).toContainText('목업 설정 저장됨');await expect(main.locator('.settings-savebar')).toHaveCount(0)
  await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('20')
  await expect(main.getByRole('button',{name:'새 분석 시작',exact:true})).toHaveCount(0)
  await page.locator('.selection-appbar').getByRole('button',{name:'홈',exact:true}).click();let dialog=page.getByRole('dialog',{name:'저장하지 않은 변경',exact:true});await expect(dialog).toBeVisible();await page.getByRole('button',{name:'계속 편집',exact:true}).click();await expect(page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'홈',exact:true})).toBeFocused()
@@ -61,13 +63,13 @@ async function flow(page,label,app){
  await page.getByRole('button',{name:'새 분석 시작',exact:true}).click()
  if(app)await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:['C:\\SHERLOG settings\\20261014\\Module1']})})
  await page.getByRole('button',{name:app?'로그 폴더 등록':'목업 폴더 등록',exact:true}).click();await page.getByRole('button',{name:'2026/10/14 로그 있음',exact:true}).click()
- for(const name of ['다음 · 읽는 방법','다음 · 비교 기준','다음'])await page.getByRole('button',{name,exact:true}).click()
+ for(const name of ['다음 · 파싱 기준','다음 · 비교 기준','다음'])await page.getByRole('button',{name,exact:true}).click()
  await expect(page.getByRole('region',{name:'분석 설정 스냅샷',exact:true})).toContainText('기준 초과 8%')
  await page.getByRole('button',{name:'분석 시작 · 목업',exact:true}).click();await page.getByRole('button',{name:'홈으로',exact:true}).click();await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click()
  await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('9');await save.click();await expect(main.locator('.settings-savebar')).toHaveCount(0);await page.locator('.selection-appbar').getByRole('button',{name:'홈',exact:true}).click()
  const active=page.getByRole('region',{name:'진행 중인 분석',exact:true});await expect(active).toHaveCount(0,{timeout:15000});await page.getByRole('button',{name:'2026/10/14 Module1 열기',exact:true}).click();await page.getByRole('button',{name:'결과 확인',exact:true}).click()
  await expect(page.locator('.result-main')).toBeVisible()
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'홈',exact:true}).click();await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await page.getByRole('button',{name:app?'로그 폴더 등록':'목업 폴더 등록',exact:true}).click();await page.getByRole('button',{name:'2026/10/14 로그 있음',exact:true}).click();for(const name of ['다음 · 읽는 방법','다음 · 비교 기준','다음'])await page.getByRole('button',{name,exact:true}).click();await expect(page.getByRole('region',{name:'분석 설정 스냅샷',exact:true})).toContainText('기준 초과 9%')
+ await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'홈',exact:true}).click();await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await page.getByRole('button',{name:app?'로그 폴더 등록':'목업 폴더 등록',exact:true}).click();await page.getByRole('button',{name:'2026/10/14 로그 있음',exact:true}).click();for(const name of ['다음 · 파싱 기준','다음 · 비교 기준','다음'])await page.getByRole('button',{name,exact:true}).click();await expect(page.getByRole('region',{name:'분석 설정 스냅샷',exact:true})).toContainText('기준 초과 9%')
  await page.getByRole('button',{name:'분석 창 닫기',exact:true}).click();await page.getByRole('button',{name:'임시 저장',exact:true}).click();await page.locator('.selection-appbar').getByRole('button',{name:'홈',exact:true}).click();await page.getByRole('button',{name:'2026/10/14 Module1 열기',exact:true}).click();await page.getByRole('button',{name:'설정으로',exact:true}).click();await expect(page.getByRole('region',{name:'분석 설정 스냅샷',exact:true})).toContainText('기준 초과 8%')
  passed.push(`${label}: settings edit/path validation/picker/add/delete, keyboard/discard/save, themes, next-request snapshot and old-run isolation`)
 }
@@ -78,7 +80,7 @@ async function flow(page,label,app){
   await page.reload();await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();await page.getByRole('tab',{name:'분석 기본값',exact:true}).click();await expect(page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true})).toHaveValue('5');passed.push('browser: reload resets mock settings')
   for(const scenario of ['settings-save-failure','settings-check-failure']){
    await page.goto(`http://127.0.0.1:5194/harness.html?scenario=${scenario}`);await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click()
-   if(scenario==='settings-save-failure'){await page.getByRole('tab',{name:'분석 기본값',exact:true}).click();await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('8');await page.getByRole('button',{name:'목업 설정 저장',exact:true}).click();await expect(page.getByRole('alert')).toContainText('설정 요청 실패');await page.getByRole('button',{name:'목업 설정 저장',exact:true}).click();await expect(page.locator('.settings-main')).toContainText('이번 세션에 목업 설정을 저장했어요');await expect(page.locator('.settings-savebar')).toHaveCount(0)}
+   if(scenario==='settings-save-failure'){await page.getByRole('tab',{name:'분석 기본값',exact:true}).click();await page.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true}).fill('8');await page.getByRole('button',{name:'목업 설정 저장',exact:true}).click();await expect(page.getByRole('alert')).toContainText('설정 요청 실패');await page.getByRole('button',{name:'목업 설정 저장',exact:true}).click();await expect(page.locator('.settings-main')).toContainText('목업 설정 저장됨');await expect(page.locator('.settings-savebar')).toHaveCount(0)}
    else{const row=page.locator('.settings-main tbody tr').first();await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await expect(row.getByRole('alert')).toContainText('실패');await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await expect(row).toContainText('이 PC')}
    passed.push(`browser: injected ${scenario} and retry`)
   }

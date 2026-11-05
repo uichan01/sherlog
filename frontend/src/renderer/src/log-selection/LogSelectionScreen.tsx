@@ -151,7 +151,7 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
         </section>
       </div>
     </Card>
-    <AnalysisFooter className="selection-footer wizard-navigation-footer">{onCancel && <Button variant="ghost" onClick={onCancel}>취소</Button>}{blocked && <p id="next-reason" className="caption" role="status">{blocked}</p>}<Button size="lg" aria-label="다음 · 읽는 방법" disabled={Boolean(blocked)} aria-describedby={blocked ? 'next-reason' : undefined} onClick={next}>다음</Button></AnalysisFooter>
+    <AnalysisFooter className="selection-footer wizard-navigation-footer">{onCancel && <Button variant="ghost" onClick={onCancel}>취소</Button>}{blocked && <p id="next-reason" className="caption" role="status">{blocked}</p>}<Button size="lg" aria-label="다음 · 파싱 기준" disabled={Boolean(blocked)} aria-describedby={blocked ? 'next-reason' : undefined} onClick={next}>다음</Button></AnalysisFooter>
     {!onNext && handoff && <Card role="region" className="selection-panel selection-handoff" aria-label="다음 단계 전달값"><p role="status"><strong>{real?'실제 파일 메타데이터 선택 준비됨':'다음 단계로 보낼 선택 준비됨 · 목업'}</strong></p><p className="caption">{real?'② 프로파일 조회·검증은 실제 연동 전 · 실제 파일을 목업 파싱 성공으로 처리하지 않음':'② 화면 미연결 · 이 화면의 선택 상태 유지'}</p>
       <p>{formatDate(handoff.date)} · {module?.name} · 파일 {handoff.summary.file_count}개</p><p className="mono-2">{handoff.resolvedPath}</p><Button variant="secondary" size="sm" onClick={() => setHandoff(null)}>선택 계속하기</Button>
     </Card>}

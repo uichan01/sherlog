@@ -12,7 +12,7 @@ test('equipment-scoped PM/alias identity and alarms round-trip independently of 
  assert.deepEqual(settingsWrite(view,original),original)
  view.modules[0].name='PM-renamed';view.modules[0].pathTemplate='E:\\new\\{날짜}'
  assert.equal(settingsWrite(view,original).modules[0].module_id,'id-1')
- view.modules[0].equipmentId='EQ3';assert.throws(()=>settingsWrite(view,original),/변경할 수 없어요/)
+ view.modules[0].equipmentId='EQ3';assert.throws(()=>settingsWrite(view,original),/변경 불가/)
 })
 test('same equipment PM/alias collision is blocked; removing last module of equipment clears only its alarm',()=>{
  const original=fixture(),view=settingsView(original)

@@ -1,6 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SettingsModel, settingsProblems, pathProblem, inferTemplate, inferAlarmTemplate, alarmFileProblem, checkPeriod } from '../src/renderer/src/analysis-settings/model.ts'
+import { SettingsModel, settingsProblems, pathProblem, inferTemplate, inferAlarmTemplate, alarmFileProblem, checkPeriod, alarmFileRule } from '../src/renderer/src/analysis-settings/model.ts'
+test('-315: the alarm rule shows the dated file name, or the whole template when the date is a folder', () => {
+ assert.equal(alarmFileRule('D:\\SCAMS\\PM1_alarm\\{날짜}.log'), '{날짜}.log')
+ assert.equal(alarmFileRule('D:\\SCAMS\\alarm_{날짜}.txt'), 'alarm_{날짜}.txt')
+ assert.equal(alarmFileRule('D:\\SCAMS\\{날짜}\\alarm.log'), 'D:\\SCAMS\\{날짜}\\alarm.log')
+})
 import { initialSettings } from '../src/renderer/src/analysis-settings/mockAdapter.ts'
 import { folderSuggestions } from '../src/renderer/src/analysis-settings/moduleSuggestions.ts'
 const adapter=()=>({source:'mock',save:async(data,revision)=>({version:1,source:'mock',revision:revision+1,data:structuredClone(data)}),check:async row=>({source:'mock',moduleId:row.id,pathTemplate:row.pathTemplate,status:'available',days:['20261014']})})
@@ -13,7 +18,7 @@ test('folder suggestions only use explicit module names and a unique valid date'
  assert.deepEqual(folderSuggestions('D:\\PM1\\Module2\\20261014\\20261015'), {name:'',date:''})
 })
 
-test('register saves once, publishes only after success, and does not save other pending edits', async () => {
+test('register saves once, publishes only after success, and saves pending edits with it (-315)', async () => {
  const a=adapter(),pending=deferred();let calls=0
  a.save=async(data,revision)=>{calls++;await pending.promise;return {version:1,source:'mock',revision:revision+1,data}}
  const m=new SettingsModel(a,initialSettings()),value={name:'NewModule',pathTemplate:'D:\\EQ\\{날짜}'}
@@ -21,7 +26,7 @@ test('register saves once, publishes only after success, and does not save other
  assert.equal(m.snapshot().draft.modules.length,3);assert.equal(m.snapshot().saving,true)
  pending.resolve();assert.equal(await first,true);assert.equal(calls,1);assert.equal(m.capture().data.modules.length,4);assert.equal(m.dirty(),false)
  assert.equal(await m.registerModule(value),false);assert.equal(calls,1)
- m.edit('deviationPercent',12);assert.equal(await m.registerModule({...value,name:'Another'}),false);assert.equal(calls,1);assert.equal(m.capture().data.deviationPercent,5)
+ m.edit('deviationPercent',12);assert.equal(await m.registerModule({...value,name:'Another'}),true);assert.equal(calls,2);assert.equal(m.capture().data.deviationPercent,12);assert.equal(m.dirty(),false)
 })
 
 test('register failure, conflict and disposed responses preserve saved modules without phantom additions', async () => {
@@ -66,8 +71,22 @@ test('check failure retries and response must match module/path/source',async()=
 test('folder cancellation/error preserve path, browser mock disclosure, dispose ignores late pick',async()=>{
  const m=new SettingsModel(adapter(),initialSettings());const path=m.snapshot().draft.modules[0].pathTemplate;await m.pick('module1',async()=>({status:'cancelled'}));assert.equal(m.snapshot().draft.modules[0].pathTemplate,path);await m.pick('module1',async()=>({status:'error',message:'test'}));assert.ok(m.snapshot().error);await m.pick('module1',async()=>({status:'selected',path:'MOCK:/fake'}),true);assert.equal(m.snapshot().draft.modules[0].pathTemplate,'C:\\SHERLOG_DEMO\\{날짜}\\Module1');assert.match(m.snapshot().notice,/목업/);const task=deferred();const p=m.pick('module1',async()=>task.promise);m.dispose();task.resolve({status:'selected',path:'C:\\NEW\\20261014'});await p;assert.notEqual(m.snapshot().draft.modules[0].pathTemplate,'C:\\NEW\\{날짜}')
 })
-test('delete default clears preference, last module remains and draft never deletes actual data',()=>{
- const m=new SettingsModel(adapter(),initialSettings());m.removeModule('module1');assert.equal(m.snapshot().draft.defaultModule,'');m.removeModule('module2');m.removeModule('module3');assert.equal(m.snapshot().draft.modules.length,1);m.discard();assert.equal(m.snapshot().draft.modules.length,3);m.addModule();assert.equal(m.snapshot().draft.modules.length,4);assert.ok(settingsProblems(m.snapshot().draft).length);m.dispose()
+test('-315: delete saves at once, clears the default preference and keeps the last module',async()=>{
+ const m=new SettingsModel(adapter(),initialSettings());assert.equal(await m.removeModule('module1'),true);assert.equal(m.snapshot().draft.defaultModule,'');assert.equal(m.dirty(),false);assert.match(m.snapshot().notice,/삭제/)
+ assert.equal(await m.removeModule('module2'),true);assert.equal(await m.removeModule('module3'),false);assert.equal(m.snapshot().draft.modules.length,1);assert.equal(m.capture().data.modules.length,1)
+ m.addModule();assert.equal(m.snapshot().draft.modules.length,2);assert.ok(settingsProblems(m.snapshot().draft).length);m.discard();assert.equal(m.snapshot().draft.modules.length,1);m.dispose()
+})
+test('-315: a failed immediate save keeps the change in the draft and says why; invalid drafts never call save',async()=>{
+ let calls=0;const a=adapter();a.save=async()=>{calls++;throw Error('disk full')}
+ const m=new SettingsModel(a,initialSettings());assert.equal(await m.removeModule('module1'),false);assert.equal(calls,1);assert.equal(m.snapshot().draft.modules.length,2);assert.equal(m.dirty(),true);assert.ok(m.snapshot().error)
+ const b=new SettingsModel(adapter(),initialSettings());b.edit('deviationPercent',500);assert.equal(await b.updateModule('module1',{name:'Renamed'}),false);assert.match(b.snapshot().error,/0~100/);assert.equal(b.capture().data.modules[0].name,initialSettings().modules[0].name)
+ assert.equal(await b.updateModule('missing',{name:'X'}),false)
+ let writes=0;const c0=adapter(),c=new SettingsModel({...c0,save:async(...args)=>{writes++;return c0.save(...args)}},initialSettings());assert.equal(await c.updateModule('module1',{name:initialSettings().modules[0].name}),true);assert.equal(writes,0)  // an unchanged edit closes without a write
+})
+test('-315: connection is checked on its own after a save, not only from the row button',async()=>{
+ const checked=[],a=adapter(),original=a.check;a.check=async(row,signal)=>{checked.push(row.id);return original(row,signal)}
+ const m=new SettingsModel(a,initialSettings());assert.equal(await m.updateModule('module1',{pathTemplate:'D:\\New\\{날짜}\\PM1'}),true);await new Promise(r=>setTimeout(r,0))
+ assert.ok(checked.includes('module1'));assert.ok(m.snapshot().checks.module1)
 })
 test('alarm file template is distinct from directory root and requires valid date and log extension',()=>{
  assert.equal(inferAlarmTemplate('D:\\SCAMS\\Alarm\\20261014.log'),'D:\\SCAMS\\Alarm\\{날짜}.log')

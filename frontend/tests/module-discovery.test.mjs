@@ -23,6 +23,14 @@ test('invalid dates never request; actual failure stays failure and retry is exp
  let calls=0;const model=new ModuleDiscoveryModel(async()=>{calls++;if(calls===1)throw Error('ROOT_FORBIDDEN');return fixture()})
  model.setPath('C:\\logs');model.setDate('2026-02-30');await model.load(true);assert.equal(calls,0);await model.load();assert.equal(model.snapshot().error,'ROOT_FORBIDDEN');assert.equal(model.snapshot().result,null);await model.load();assert.equal(model.snapshot().error,'')
 })
+test('-315: picks under an earlier root stay when another root is scanned and register together',async()=>{
+ const other={...fixture(),root:'\\\\pc2\\logs',modules:[{...fixture().modules[0],folder:'PM2',path_template:'\\\\pc2\\logs\\{날짜}\\PM2',log_names:[{pm:'Module2',line_count:3,evidence:[{source_file:'x.log',line_no:1}]}]}]}
+ const model=new ModuleDiscoveryModel(async input=>input.selected_path==='C:\\logs'?fixture():other)
+ model.setPath('C:\\logs');await model.load();model.toggle(0,true);model.keepSelected();model.setPath('\\\\pc2\\logs');await model.load();model.toggle(0,true)
+ assert.deepEqual(model.selected().map(row=>row.pm),['Module1','Module2'])
+ model.unkeep('C:\\logs\\{날짜}\\PM1');assert.deepEqual(model.selected().map(row=>row.pm),['Module2'])
+ model.keepSelected();model.setPath('C:\\logs');await model.load();assert.deepEqual(model.selected().map(row=>row.pm),['Module2'])  // rescanning a root shows its rows unticked; kept rows of other roots stay
+})
 test('all empty states preserve their meaning; malformed evidence and duplicate paths are rejected',()=>{
  for(const state of ['no_modules','no_dates','date_missing'])assert.equal(validateDiscovery({...fixture(),state,modules:[]}).state,state)
  assert.throws(()=>validateDiscovery({...fixture(),state:'found',modules:[]}))
