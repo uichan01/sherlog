@@ -40,7 +40,7 @@ test('real selection model returns backend-only metadata and clears stale page r
  const f=fixture(),a=f.adapter(),model=new SelectionModel(a);await model.loadRegistered();await model.chooseDate('20261015');const selection=model.selection()
  assert.equal(selection.dataSource,'backend');assert.equal(selection.pathSource,'settings-api');assert.equal(selection.resolvedPath,'C:\\logs\\20261015');selection.summary.files[0].source_file='mutated';assert.equal(model.selection().summary.files[0].source_file,'a.log')
  let finish;f.api.listCatalogFiles=()=>new Promise(resolve=>finish=resolve);const pending=model.loadSummary('next');await new Promise(resolve=>setTimeout(resolve,0));const monthChange=model.changeMonth(1);finish(ok({...page([file()]),total_files:1}));await monthChange;await pending
- assert.equal(model.snapshot().summary,null);assert.equal(model.snapshot().date,'');assert.equal(model.selection(),null);model.dispose()
+ assert.equal(model.snapshot().summary,null);assert.equal(model.snapshot().date,'20261015');assert.deepEqual(model.snapshot().dates,['20261015']);assert.equal(model.selection(),null);model.dispose()
 })
 test('wrong dates, duplicate file refs and invalid sizes fail validation',async()=>{
  const f=fixture(),a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal)
