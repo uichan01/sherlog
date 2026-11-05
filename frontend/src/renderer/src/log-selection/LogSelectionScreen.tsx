@@ -63,7 +63,7 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
       <p>{isDesktop?'폴더 선택창과 선택한 경로만 실제예요. 파일 수·접근 상태·분석 이력·Recipe는 예시이며 실제 파일을 읽거나 권한을 검사하지 않아요.':'브라우저 미리보기 · 폴더 선택도 고정 목업 경로를 사용해요. 파일 수·접근 상태·분석 이력·Recipe는 예시이며 실제 파일을 읽거나 권한을 검사하지 않아요.'}</p>
       </AlertDescription>
     </Alert>}
-    {real && !state.modules.length && !state.registering && !state.registrationError && <Card className="selection-panel selection-registration"><h2 className="title-3">등록된 모듈이 없어요</h2><p>분석 설정에서 모듈·로그 경로·데이터 출처를 저장한 뒤 새 분석을 시작해 주세요.</p></Card>}
+    {real && !state.modules.length && !state.registering && !state.registrationError && <Card className="selection-panel selection-registration"><h2 className="title-3">등록된 모듈이 없어요</h2><p>분석 설정에서 모듈과 로그 경로를 저장한 뒤 새 분석을 시작해 주세요.</p></Card>}
     {!real && !state.modules.length && <Card role="region" className="selection-panel selection-registration" aria-labelledby="register-title">
       <div><h2 id="register-title" className="title-3">처음 사용할 로그 폴더를 등록해 주세요</h2><p className="body-3">YYYYMMDD 날짜 폴더가 포함된 경로를 선택해요. 이번 등록은 세션 동안만 유지돼요.</p></div>
       <Button variant="secondary" size="lg" disabled={picking || state.registering} onClick={register}>{picking || state.registering ? '폴더 선택 중…' : isDesktop ? '로그 폴더 등록' : '목업 폴더 등록'}</Button>

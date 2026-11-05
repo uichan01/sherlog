@@ -1,6 +1,6 @@
 import type { DiscoverModules } from './moduleDiscovery.ts'
 import type { ApiPathTemplateResult, ApiDateItemPage, ApiRootConfig, ApiPmCandidateResult } from '../../../shared/api-types.ts'
-export type SourceType = 'REAL_MASKED' | 'MENTOR_DUMMY' | 'SYNTHETIC'
+export type SourceType = NonNullable<ApiRootConfig['source_type']>
 export interface SettingsModule { id: string; equipmentId?: string; aliases?: string[]; name: string; pathTemplate: string; sourceType?: SourceType; maskingScope?: string; defaultProfileVersion?:string|null; defaultBaselineCount?:number }
 export interface SettingsDates {month:string;page:ApiDateItemPage|null;loading:boolean;error:string}
 export interface SettingsData {

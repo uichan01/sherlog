@@ -25,7 +25,7 @@ export function createBackendCatalogAdapter(api: CatalogApi, now = () => new Dat
     active(signal);const result=await api.getSettings({});active(signal);unwrap(result)
     if(!result.ok||!etag||result.etag!==etag)throw Error('서버 설정이 변경됐어요. 설정·접근 상태를 새로 조회해 주세요.')
   }
-  return { source:'backend',async registerPath(){throw Error('모듈 등록은 분석 설정에서 경로·출처·마스킹 범위를 입력해 저장해 주세요.')},
+  return { source:'backend',async registerPath(){throw Error('모듈 등록은 분석 설정에서 설비와 로그 경로를 입력해 저장해 주세요.')},
     async loadRegistered(signal) {
       const deadline=Date.now()+21000
       while(true){active(signal);const status=await api.getConnectionStatus();active(signal);if(status.state==='ready')break;if(status.state==='failed'||status.state==='stopped'||Date.now()>deadline)throw Error('백엔드 연결을 확인하고 설정·접근 상태를 새로 조회해 주세요.');await new Promise<void>(resolve=>setTimeout(resolve,200))}
