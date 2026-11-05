@@ -13,6 +13,7 @@ from parsing.proposal_templates import message_groups
 from parsing.validator import PROCESS_WORD
 from parsing.profile import HeaderRule
 from parsing.proposal_file_ownership import file_owner_evidence, file_owner_problems
+from parsing.proposal_filename_generalization import other_kind_matches
 
 # Same explicit PROCESS marker recognized by DATA; no equipment/function names.
 PROCESS_BOUNDARY=re.compile(r'\[(?P<submodule>[A-Za-z_][\w.:-]*)\]\s*(?:===>\s*)?'
@@ -27,6 +28,21 @@ ProfileSettings = create_model('ProfileSettings', __base__=ApiModel, **{
 # validation, with every variable preserved. No source filename is fixed.
 SOURCE_HEADER=(r'\(\s*(?P<code_line>\d+)\s*-\s*(?P<code_level>[A-Za-z])\s*-'
                r'\s*(?P<code_file>[^()\r\n]*?\S)\s*\)[ \t]*')
+
+
+def process_settings_evidence(sample):
+    """Explicit PROCESS boundaries, not names guessed from a filename alone."""
+    observed={}
+    for row in sample.block+sample.lines:
+        found=PROCESS_BOUNDARY.search(row.text)
+        if not found:
+            continue
+        owner=found['submodule']
+        tokens=set(re.findall(r'(?<![A-Za-z])(PROC|POST)(?![A-Za-z])',owner))
+        observed.setdefault((row.source_file,owner),dict(source_file=row.source_file,line_no=row.line_no,
+            file_name=PurePosixPath(row.source_file).name,submodule=owner,
+            explicit_type_token=next(iter(tokens)) if len(tokens)==1 else None))
+    return list(observed.values())
 
 
 def uncaptured_alarm_tags(raw, found):
@@ -205,6 +221,7 @@ def inspect_settings(settings, sample, context):
     issues, groups = [], message_groups(sample)
     ownership = file_owner_evidence(sample, context)
     owner_problems = file_owner_problems(settings, ownership)
+    collisions = other_kind_matches(settings, context)
     total = 0
     probed=set()
     for group in groups:
@@ -213,6 +230,8 @@ def inspect_settings(settings, sample, context):
             raw = row['text']
             found = header.match(raw)
             problems=list(owner_problems.get(row['source_file'], []))
+            if collisions:
+                problems.append('file_pattern_matches_other_log_type')
             if not any(rx.match(PurePosixPath(row['source_file']).name) for rx in patterns):
                 problems.append('file_pattern_mismatch')
             fields=source_observations(raw,context)
@@ -268,6 +287,7 @@ def inspect_settings(settings, sample, context):
                                    file_name=PurePosixPath(row['source_file']).name,
                                    problems=problems,source_fields=fields,
                                    file_ownership=ownership.get(row['source_file']),
+                                   filename_collisions=collisions,
                                    identifier_probes=probes if found else []))
     return dict(complete=bool(total) and not issues,total=total,passed=total-len(issues),
                 issues=issues,groups=groups,file_ownership=ownership)

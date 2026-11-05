@@ -7,11 +7,11 @@ from pydantic import Field
 from api.models import ApiModel
 from ai.toby.profile_patch import GeneratedRule
 from ai.toby.profile_prompt import build_messages
-from parsing.proposal_stages import ProfileSettings
+from parsing.proposal_stages import ProfileSettings, process_settings_evidence
 from parsing.validator import REQUIRED
 from parsing.proposal_fields import NUMBER
 
-PROMPT_VERSION='profile-proposal-v18-alarm-payload'
+PROMPT_VERSION='profile-proposal-v19-filename-slots'
 BATCH_GROUPS=3
 
 
@@ -51,9 +51,16 @@ def settings_messages(request, feedback=None):
     original['validation_feedback']=feedback
     original['file_match_targets']=sorted({PurePosixPath(row.source_file).name
                                           for row in request.sample.block+request.sample.lines})
+    original['selected_file_kinds']=request.selected_file_kinds
+    original['observed_submodules']=request.observed_submodules
+    original['process_settings_evidence']=process_settings_evidence(request.sample)
     system=COMMON+'''첫 단계: 공통 settings만 작성한다. 메시지 rules나 template은 작성하지 않는다.
 file_patterns는 실제 파일 이름만 읽으며 끝을 $로 닫는다. 변하는 날짜/시간은 일반화한다.
 file_match_targets가 정규식의 실제 입력이다. 상대 디렉터리를 file_patterns에 넣지 않는다.
+selected_file_kinds의 다른 종류 파일을 매칭하는 만능 파일 규칙은 금지한다. filename_collisions 피드백이 있으면 범위를 구분한다.
+표본 파일의 시간·날짜를 리터럴로 고정하지 않는다. 원문 시각과 일치하는 가변부는 hour/date 그룹으로 보존한다.
+서버는 원문 시각과 파일명 소속을 대조해 가변부를 일반화한다. 숫자만 있다고 시각으로 추정하지 않는다.
+observed_submodules에서 같은 이름 계열의 여러 번호가 관측된 경우만 파일 소속 번호를 일반화한다. 다른 이름 계열의 형식까지 같다고 가정하지 않는다.
 submodule 종류에서 파일명 일부가 본문의 반복된 실행 출처와 일치하면 file_patterns에 전체 식별자를 (?P<submodule>...)로 캡처한다.
 파일명 일치만으로 소속 필드가 채워지지 않는다. 파일명 그룹은 소속을 생략한 본문의 기본값이 된다.
 파일 소속은 같은 파일의 명시적 출처 태그·실행 경계로 검증한다. 단일 오류의 참조 대상이나 PM을 파일 소속으로 쓰지 않는다.
@@ -71,6 +78,10 @@ Alarm은 선택한 공정과 다른 PM 또는 여러 PM의 기록을 포함할 �
 Alarm의 시각 뒤 태그를 헤더에서 읽고 버리지 않는다. 각 태그를 별도 필드로 보존할 수 없다면 시각까지만 헤더로 읽고 나머지는 본문에 남긴다.
 서버는 캡처되지 않은 알람 태그를 발견하면 검증된 시각 접두사만 남겨 본문을 복원한다. 태그의 역할이나 PM 이름을 추측하지 않는다.
 process_file_patterns는 실제 레시피 공정 시작/종료가 있는 파일만 지정한다.
+process_settings_evidence는 원문에서 Run/End PROCESS 경계가 확인된 파일과 소속이다. 비어 있지 않으면 process_file_patterns를 비워둘 수 없다.
+해당 파일의 시각 가변부를 유지하는 파일 패턴을 process_file_patterns에도 포함한다. Sequence 파일도 공정 경계를 기록할 수 있다.
+각 evidence의 submodule을 process_type_map의 키로 쓴다. explicit_type_token은 그 원문 식별자에 명시된 PROC/POST이며 해당 값을 매핑한다.
+명시 토큰이 null이면 다른 원문 문맥을 확인하고, 정보가 부족하면 임의 분류하지 말고 이유를 설명한다.
 process_type_map은 원문에서 확인한 공정 소속(submodule)과 PROC/POST의 매핑이다. 준비/후처리 안내만으로 시작을 만들지 않는다.
 일반 함수의 소속을 모두 공정 매핑에 추가하지 않는다. 공정 내부의 후처리 안내만 보고 전체 공정을 POST로 바꾸지 않는다.
 소속 식별자에 PROC/POST가 명시돼 있으면 그 표기와 일치시킨다. 그렇지 않으면 레시피 문맥을 확인하고 불확실성을 reasons에 적는다.

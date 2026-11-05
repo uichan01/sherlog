@@ -68,6 +68,16 @@ def count(runtime):
         return reader.scalar('SELECT count(*) FROM parsing_profile')
 
 
+def test_provider_receives_cross_kind_filename_context_from_selected_samples(prepared):
+    client,runtime,day,provider=prepared
+    result=post(client)
+    assert result.status_code==201,result.text
+    expected={f'20261006/{kind}.log':kind for kind in ('sequence','submodule','alarm')}
+    assert len(provider.requests)==3
+    assert all(request.selected_file_kinds==expected for request in provider.requests)
+    assert all(request.observed_submodules==[] for request in provider.requests)
+
+
 @pytest.mark.parametrize('daily_file,denied', [
     (False, False), (True, False),
     pytest.param(True, True, marks=pytest.mark.skipif(sys.platform != 'win32', reason='requires Windows ACLs')),
