@@ -29,15 +29,16 @@ test('-311: samples from several analyses stay when the list refreshes or anothe
  assert.deepEqual(Object.keys(f.model.snapshot().samples),['j p','k p']);assert.deepEqual(f.model.body().samples.map(x=>x.job_id),['j','k'])
  f.model.clearSamples();assert.deepEqual(f.model.snapshot().samples,{})
 })
-test('-311: one representative keeps a single included sample and avoids a zero-width range',async()=>{
+test('-317: one included sample uses a ±5% range, two or more go back to min~max; a range the user chose stays',async()=>{
  const f=fixture();f.api.listJobs=async()=>ok({items:[{job_id:'j',module_id:'m',profile_version:'v',status:'completed',mode:'full'},{job_id:'k',module_id:'m',profile_version:'v',status:'completed',mode:'full'}],page})
  f.api.listExecutions=async x=>ok({items:x.query.execution_type==='process'?[{...row,job_id:x.path.job_id,pairing_status:'paired',end_status:'SUCCESS'}]:[{...row,job_id:x.path.job_id,execution_id:'s',execution_type:'step',parent_execution_id:'p',step_no:1}],page})
- await ready(f);await f.model.executions('k');f.model.includeAll();await idle(f.model);assert.equal(Object.keys(f.model.snapshot().samples).length,2)
- f.model.setSampling('one');assert.deepEqual(Object.keys(f.model.snapshot().samples),['j p']);assert.ok(f.model.snapshot().items.filter(x=>x.kind==='duration').every(x=>x.range.mode==='percent'))
- f.model.includeAll();assert.equal(Object.keys(f.model.snapshot().samples).length,1)  // 대표 하나에서는 일괄 담기 없음
- f.model.sample('p','included');assert.deepEqual(Object.keys(f.model.snapshot().samples),['k p']);await idle(f.model)
- await f.model.stepItems('k p');assert.ok(f.model.snapshot().items.filter(x=>x.kind==='duration').every(x=>x.range.mode==='percent'))  // 다시 읽은 Step 항목도 비율
- f.model.sample('p','');assert.throws(()=>f.model.body(),/포함할 표본/)
+ const modes=()=>[...new Set(f.model.snapshot().items.filter(x=>x.kind==='duration').map(x=>x.range.mode))]
+ await ready(f);assert.deepEqual(modes(),['percent'])  // 표본 1개 → 대표 하나, 평균 대비 5%
+ await f.model.executions('k');f.model.includeAll();await idle(f.model);assert.equal(Object.keys(f.model.snapshot().samples).length,2);assert.deepEqual(modes(),['min_max'])  // 2개 → 평균
+ f.model.sample('p','');assert.deepEqual(modes(),['percent'])  // 다시 1개
+ await f.model.stepItems('j p');assert.deepEqual(modes(),['percent'])  // 다시 읽은 Step 항목도 비율
+ f.model.policy({mode:'manual',lower:1,upper:2});f.model.sample('p','included');assert.deepEqual(modes(),['manual'])  // 사용자가 고른 범위는 그대로
+ f.model.clearSamples();assert.throws(()=>f.model.body(),/포함할 표본/)
 })
 
 

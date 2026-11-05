@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BackendJobModel } from '../src/renderer/src/analysis-progress/backend/model.ts'
+import { BackendJobModel, allAdmitted } from '../src/renderer/src/analysis-progress/backend/model.ts'
 
 const ok=data=>({ok:true,status:200,etag:null,data})
 const fail=(status,code,details=[])=>({ok:false,status,error:{code,message:code,details}})
@@ -20,6 +20,7 @@ test('batch sends date-ordered requests once, retains success and classifies dup
  for(const body of sent){assert.equal(body.module_id,choice.logs.moduleId);assert.equal(body.profile_version,choice.profile_version);assert.deepEqual(body.baselines,selected.baselines)}
  assert.deepEqual(model.snapshot().batchResults.map(row=>row.outcome),['accepted','duplicate','full','failed'])
  assert.equal(model.snapshot().batchResults[1].jobId,'existing');assert.equal(model.snapshot().job.job_id,'job-1');assert.equal(model.snapshot().batchComplete,true)
+ assert.equal(allAdmitted(model.snapshot()),false)  // -317: 실패가 있으면 접수 결과 화면에 머문다
  model.dispose()
 })
 
@@ -106,4 +107,12 @@ test('terminal progress prioritizes server status without turning failed or canc
  const failed=progressView(job({status:'failed',stage:'analysis',progress:50}));assert.equal(failed.label,'분석 실패');assert.equal(failed.steps[2].state,'failed');assert.equal(failed.steps[3].state,'pending')
  const cancelled=progressView(job({status:'cancelled',stage:'catalog',progress:5}));assert.equal(cancelled.steps[0].state,'cancelled');assert.equal(cancelled.steps[1].state,'pending')
  const complete=progressView(job({status:'completed',stage:'saving',progress:100}));assert.equal(complete.label,'분석 완료');assert.ok(complete.steps.every(x=>x.state==='completed'))
+})
+
+test('-317: the wizard leaves on its own only when every date or the single job was accepted',async()=>{
+ const f=fixture(),single=new BackendJobModel(f.api,choice,'',false);assert.equal(allAdmitted(single.snapshot()),false)
+ await single.submit(true);assert.equal(allAdmitted(single.snapshot()),true);single.dispose()
+ const g=fixture(),batch=new BackendJobModel(g.api,{...structuredClone(choice),logs:{...choice.logs,dates:['20261015','20261016']}},'',false)
+ g.api.createJob=async({body})=>ok(job({job_id:'job-'+body.target_date,target_date:body.target_date}))
+ await batch.submit(true);assert.deepEqual(batch.snapshot().batchResults.map(row=>row.outcome),['accepted','accepted']);assert.equal(allAdmitted(batch.snapshot()),true);batch.dispose()
 })

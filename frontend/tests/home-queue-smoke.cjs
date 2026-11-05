@@ -30,7 +30,7 @@ let app,page
  await expect(queue.locator('[data-queue-job-id="q2"]')).toContainText('대기 1번째');expect(await app.evaluate(()=>globalThis.__homeQueue.cancelCalls)).toBe(1)
  await app.evaluate(()=>{const s=globalThis.__homeQueue;s.jobs.find(j=>j.job_id==='run').status='completed';Object.assign(s.jobs.find(j=>j.job_id==='q2'),{status:'analyzing',stage:'analysis',progress:75})})
  await queue.getByRole('button',{name:'작업 상태 새로고침',exact:true}).click();await expect(queue.locator('li')).toHaveCount(1);await expect(queue.getByRole('progressbar')).toHaveAttribute('aria-valuenow','75')
- await expect(page.getByRole('table',{name:'실제 분석 작업 이력',exact:true})).toContainText('서버 작업 완료')
+ await expect(page.getByRole('table',{name:'실제 분석 작업 이력',exact:true})).toContainText('분석 완료')
  await app.evaluate(()=>{globalThis.__homeQueue.bad=true});await queue.getByRole('button',{name:'작업 상태 새로고침',exact:true}).click();await expect(queue.getByRole('alert')).toBeVisible();await expect(queue.getByRole('progressbar')).toHaveAttribute('aria-valuenow','75')
  await app.evaluate(()=>{globalThis.__homeQueue.bad=false});await queue.getByRole('button',{name:'작업 상태 새로고침',exact:true}).click();await expect(queue.getByRole('alert')).toHaveCount(0)
  for(const theme of ['light','dark']){await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);for(const width of [1349,1000,640]){await page.setViewportSize({width,height:900});expect(await queue.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true)}}
