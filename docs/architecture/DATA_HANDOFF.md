@@ -207,21 +207,23 @@ python log_generator/generate_site.py --output datasets/site   # PM 3대 × 2일
 - **정답:** `truth/labels.jsonl`은 모든 줄의 필드 정답이다(2장 형식). `source_root`는 모듈 로그면 로그에 적힌 PM 이름(`Module1`, 폴더 이름 `PM1`이 아님), 알람이면 알람 루트 폴더 이름(`Module1_alarm`·`alarm`)이고, `source_file`은 출력 폴더 기준 상대 경로(`20261006/PM1/sequence_10.log`)다. `truth/processes.jsonl`은 공정(PROC·POST 따로) 하나에 한 줄이다: PM·폴더·종류·레시피·LOT·웨이퍼·슬롯(POST는 비움)·시작 날짜·시작/끝 시각·상태·넣은 시나리오·시작 줄 위치(공정 파일). 그날 공정 목록과 Run–End 복원을 맞춰 볼 때 쓴다. 시나리오를 넣으면 `truth/incidents.json`에 사건 정답(핵심 오류·전파·관련 알람·확인할 곳)이 생긴다. 근거는 출력 폴더 기준 `날짜/모듈 폴더/파일:행`(알람은 `alarm/날짜.log:행`)이다. 같은 시드면 바이트 단위로 같다. 실행기가 저장한 이벤트(`parsed_event`)도 이 정답과 같은지 `backend/tests/test_job_executor.py`가 확인한다(-209).
 - 생성 결과(`datasets/`)는 Git에 넣지 않는다.
 
-**미리보기 웹과 로컬 Electron에 등록하기:** 미리보기 웹은 이 사이트를 이미지에 굽고(`deploy/preview/Dockerfile.api`), 결과 DB가 비어 있으면 시드(`deploy/preview/seed_live.py`, -253)가 모듈 Module1~3·알람·`합성 사이트` 프로파일(검증·승인, 모듈 기본값)을 앱 API로 등록한다. 로컬 Electron(`npm run dev`)에는 이 단계가 없어 처음에는 비어 있다. 같은 시드를 앱 결과 폴더에 한 번 돌리면 된다(11-05 확인: 등록 뒤 다시 열어도 남아 있고, Module1 · 2026-10-06 전체 분석이 14초에 끝남).
+**팀 공통 개발 세트(-306):** 팀원이 각자 Electron에서 로컬 개발할 때 같이 쓰는 로그다. 한 사이트(PM 3대 × 5일)에 날짜마다 역할을 나눠 넣었다: 10-06 사건(PM마다 시나리오 하나), 10-07~08 정상 기준 기간, 10-09 비교 날(PM2 `TEST_RCP_01` Step 3 +20%), 10-10 패치 후. 로그 루트 하나만 등록하면 모든 기능을 시험할 수 있고, 기능마다 고를 것과 나와야 하는 것은 폴더 안 `README.md`에 있다. 같은 명령이면 누구나 같은 파일을 얻는다(`log_generator/README.md`).
+
+**미리보기 웹과 로컬 Electron에 등록하기:** 미리보기 웹은 보통 사이트를 이미지에 굽고(`deploy/preview/Dockerfile.api`), 결과 DB가 비어 있으면 시드(`deploy/preview/seed_live.py`, -253)가 모듈 Module1~3·알람·`합성 사이트` 프로파일(검증·승인, 모듈 기본값)을 앱 API로 등록한다. 로컬 Electron(`npm run dev`)에는 이 단계가 없어 처음에는 비어 있다. 같은 시드를 팀 세트로 앱 결과 폴더에 한 번 돌리면 된다(11-05 확인: 등록 뒤 다시 열어도 남아 있고, 10-06 사건·10-08→10-10 패치 비교·10-09 모듈 비교가 정답대로 나옴).
 
 ```powershell
 # 저장소 루트. Electron 창은 먼저 닫는다(같은 결과 폴더를 동시에 열면 DB_IN_USE)
 $py = (Resolve-Path backend\.venv\Scripts\python.exe).Path   # Electron이 쓰는 venv. embeddable Python은 PYTHONPATH를 무시해 안 된다
-& $py log_generator\generate_site.py --output datasets\site
+& $py log_generator\generate_site.py --team --output datasets\team
 $env:SHERLOG_SESSION    = [guid]::NewGuid().ToString()
 $env:SHERLOG_RESULT_DIR = "$env:APPDATA\sherlog-frontend\results"   # 개발 실행의 userData\results. npm run dev를 한 번 실행하면 생긴다
-$env:SHERLOG_SEED_LOGS  = (Resolve-Path datasets\site).Path
+$env:SHERLOG_SEED_LOGS  = (Resolve-Path datasets\team).Path
 $env:PYTHONPATH         = (Resolve-Path backend).Path
 & $py deploy\preview\serve_live.py   # "SHERLOG seed: 프로파일 합성 사이트-v1 승인 · 모듈 기본값 지정"이 나오면 Ctrl+C
 Remove-Item Env:SHERLOG_SESSION, Env:SHERLOG_RESULT_DIR, Env:SHERLOG_SEED_LOGS, Env:PYTHONPATH
 ```
 
-- 시드는 등록만 한다. 결과 화면에 볼 데이터는 앱에서 새 분석으로 만든다. 패치 비교는 같은 모듈의 두 날(10-06·10-07), 모듈 비교는 같은 날 Module1~3을 분석해 둔다.
+- 시드는 등록만 한다. 결과 화면에 볼 데이터는 앱에서 새 분석으로 만든다. 무엇을 분석하면 무엇이 나와야 하는지는 `datasets\team\README.md`에 있다.
 - 모듈이 이미 있으면 모듈을, 프로파일이 이미 있으면 프로파일 등록을 건너뛴다. 기존 등록은 덮어쓰지 않는다.
 - 이 서버는 `0.0.0.0:8000`으로 뜬다. Windows 방화벽 창은 취소해도 로컬 등록은 된다. 8000번 포트가 쓰이고 있으면 뜨지 않는다.
 

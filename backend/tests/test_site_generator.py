@@ -23,7 +23,7 @@ from parsing.profile import ParsingProfile
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "log_generator"))
 from generate_site import (DEMO_SCENARIOS, PATCH_ALARM, PATCH_STEP, PATCH_WARNING, generate_ab, generate_baseline,  # noqa: E402
-                           generate_site, write_demo_readme)
+                           generate_site, generate_team, step_seconds, write_demo_readme)
 
 PROFILE = ParsingProfile.model_validate_json((REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json").read_text(encoding="utf-8"))
 FIELDS = ("log_type", "ts", "pm", "event_type", "level", "process_type", "submodule", "function", "args", "status")
@@ -59,6 +59,12 @@ def patched(ab):
 def baseline(tmp_path_factory):
     out = tmp_path_factory.mktemp("baseline") / "baseline-set"
     return out, generate_baseline(out, pms=3, days=3, seed=42)
+
+
+@pytest.fixture(scope="module")
+def team(tmp_path_factory):
+    out = tmp_path_factory.mktemp("team") / "team"
+    return out, generate_team(out, seed=42)
 
 
 def line_at(out, ref):
@@ -103,7 +109,7 @@ def test_files_are_crlf_and_an_hour_file_holds_only_its_hour(site):
         assert lines and all(line.startswith(stamp) for line in lines), path
 
 
-@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline", "team"])
 def test_default_profile_reads_every_line_as_labelled(name, request):
     out, meta = request.getfixturevalue(name)
     by_type = {t.log_type: t for t in PROFILE.log_types}
@@ -131,7 +137,7 @@ def test_default_profile_reads_every_line_as_labelled(name, request):
     assert not wrong, f"{len(wrong)}줄 불일치, 예: {wrong[:3]}"
 
 
-@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline", "team"])
 def test_the_same_function_never_overlaps_itself_on_one_pm(name, request):
     out, _ = request.getfixturevalue(name)
     state = {}
@@ -149,7 +155,7 @@ def rows_of(out):
     return [json.loads(line) for line in (out / "truth" / "processes.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
-@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline", "team"])
 def test_process_truth_matches_the_process_starts_the_parser_reads(name, request):
     out, meta = request.getfixturevalue(name)
     by_type = {t.log_type: t for t in PROFILE.log_types}
@@ -168,7 +174,7 @@ def test_process_truth_matches_the_process_starts_the_parser_reads(name, request
         assert parsed and sorted(parsed) == sorted((r["date"], r["process_type"], r["evidence"]) for r in rows)
 
 
-@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline", "team"])
 def test_wafers_follow_the_foup_rule_and_processes_never_overlap(name, request):
     out, meta = request.getfixturevalue(name)
     chambers, seen = len(meta["pms"]), set()
@@ -300,7 +306,7 @@ def measured(out):
             elif x["event_type"] == "process_end":
                 times.setdefault((*key, "process"), []).append((ts - start) // timedelta(milliseconds=1))
     for x in labels:
-        if x["event_type"] == "alarm_act":
+        if x["event_type"] == "alarm_act" and x["log_type"] == "alarm":  # 모듈 로그의 ALARM OCCURRED(시나리오)는 세지 않는다
             line = line_at(out, f"{x['source_root']}/{x['source_file']}:{x['line_no']}")
             alarm_id, alarm_pm = re.search(r"\[ACT\]\[(\d+)\]\[(\w+)\]", line).groups()
             alarms[alarm_pm, x["source_file"][:8], alarm_id] += 1
@@ -352,14 +358,17 @@ def baseline_truth_of(out):
     return json.loads((out / "truth" / "baseline_truth.json").read_text(encoding="utf-8"))
 
 
-def test_baseline_truth_matches_the_times_in_the_logs(baseline):
-    """정답의 기간별 수·평균·σ가 로그 줄에서 BE 정의로 잰 값과 같다(정답이 실제 줄과 어긋나면 BE 검증이 경고 없이 틀린다)."""
-    out, _ = baseline
+@pytest.mark.parametrize("name", ["baseline", "team"])
+def test_baseline_truth_matches_the_times_in_the_logs(name, request):
+    """정답의 기간별 수·평균·σ가 로그 줄에서 BE 정의로 잰 값과 같다(정답이 실제 줄과 어긋나면 BE 검증이 경고 없이 틀린다).
+    팀 세트는 기준·비교 날 밖(사건 날·패치 날)의 공정을 세지 않는다."""
+    out, _ = request.getfixturevalue(name)
     truth = baseline_truth_of(out)
     found = {}
     for (pm, ptype, recipe, date, key), values in measured(out)[0].items():
-        period = "compare" if date in truth["compare_dates"] else "baseline"
-        found.setdefault((pm, ptype, recipe, key), {"baseline": [], "compare": []})[period] += values
+        period = "compare" if date in truth["compare_dates"] else "baseline" if date in truth["baseline_dates"] else None
+        if period:
+            found.setdefault((pm, ptype, recipe, key), {"baseline": [], "compare": []})[period] += values
     for item in truth["items"]:
         key = "process" if item["key"] == "process" else int(item["key"].split(":")[1])
         for period, values in found.pop((item["pm"], item["process_type"], item["recipe"], key)).items():
@@ -369,10 +378,11 @@ def test_baseline_truth_matches_the_times_in_the_logs(baseline):
     assert not found and truth["items"]
 
 
-def test_baseline_set_draws_the_set_mean_and_sigma_and_shifts_one_step(baseline):
+@pytest.mark.parametrize("name", ["baseline", "team"])
+def test_baseline_set_draws_the_set_mean_and_sigma_and_shifts_one_step(name, request):
     """허용 오차: 평균은 항목·기간마다 표준오차의 4배 안, σ는 모든 Step 실행을 합친 비율이 1 ± 0.1. 비교 기간에는
     정한 한 Step만 평균이 shift만큼 길고, 그 차이는 잡음보다 충분히 크다."""
-    out, _ = baseline
+    out, _ = request.getfixturevalue(name)
     truth = baseline_truth_of(out)
     steps = [item for item in truth["items"] if "set" in item]
     spread = runs = 0
@@ -399,3 +409,46 @@ def test_baseline_set_rejects_what_it_cannot_make(tmp_path):
     for kwargs in (dict(days=1), dict(pms=1), dict(cv=0.0), dict(cv=0.6)):  # 비교 기간이 없거나, 늘릴 PM이 없거나, σ가 이상하다
         with pytest.raises(ValueError):
             generate_baseline(tmp_path / "x", **kwargs)
+
+
+def test_team_set_puts_each_role_on_its_own_day(team):
+    """팀 세트(-306): 사건은 첫날, 정상 기준은 둘째·셋째 날, 비교는 넷째 날, 패치는 다섯째 날에만 있고 README가 그 값을 옮긴다."""
+    out, meta = team
+    assert list_dates(str(out / "{날짜}" / "PM1")) == [f"202610{d:02d}" for d in range(6, 11)]
+    incidents = json.loads((out / "truth" / "incidents.json").read_text(encoding="utf-8"))
+    assert sorted(x["scenario"] for x in incidents) == sorted(s for s, _ in DEMO_SCENARIOS.values())
+    assert all(x["process_start"]["ts"].startswith("2026-10-06") for x in incidents)
+    truth = baseline_truth_of(out)
+    assert (truth["baseline_dates"], truth["compare_dates"]) == (["20261007", "20261008"], ["20261009"])
+    patch = json.loads((out / "truth" / "patch_diff.json").read_text(encoding="utf-8"))["differences"]
+    assert patch and {d["date"] for d in patch} == {"20261010"}
+    readme = (out / "README.md").read_text(encoding="utf-8")
+    assert all(text in readme for text in ("2026-10-09", "2026-10-10", PATCH_STEP[0], PATCH_ALARM[0], "Module1_alarm"))
+
+
+def test_team_patch_day_differs_from_the_days_before_only_by_the_patch_truth(team):
+    """패치 날의 WARNING 줄·알람 수가 patch_diff와 같고 그 앞날에는 없다. 늘린 Step은 그날만 정해 둔 평균 + 60초 근처다."""
+    out, _ = team
+    times, counts, alarms = measured(out)
+    patch = json.loads((out / "truth" / "patch_diff.json").read_text(encoding="utf-8"))["differences"]
+    sub, _, _ = PATCH_WARNING
+    warn = Counter({(pm, date): n for (pm, date, s, kind, level), n in counts.items() if (s, kind, level) == (sub, "info", "WARN")})
+    assert warn == Counter({(d["pm"], d["date"]): d["b"] for d in patch if d["item"] == "event_count"})
+    for d in (d for d in patch if d["item"] == "alarm_count"):
+        assert alarms[d["alarm_pm"], d["date"], d["alarm_id"]] == d["b"] and d["b"] - d["a"] == PATCH_ALARM[1]
+    recipe, step_no, seconds = PATCH_STEP
+    mean = step_seconds(recipe, step_no) * 1000
+    sigma = mean * json.loads((out / "truth" / "baseline_truth.json").read_text(encoding="utf-8"))["cv"]
+    for d in (d for d in patch if d["item"] == "step_time"):
+        for date, shift in (("20261009", 0), (d["date"], seconds * 1000)):
+            values = times[d["pm"], "PROC", recipe, date, step_no]
+            assert abs(statistics.fmean(values) - mean - shift) <= 4 * sigma / math.sqrt(len(values)), (d["pm"], date)
+        assert len(times[d["pm"], "PROC", recipe, d["date"], step_no]) == d["runs"]
+
+
+def test_rejects_roles_that_would_share_a_day(tmp_path):
+    """시나리오·정상 기준·패치가 같은 날에 겹치면 정답이 서로를 망가뜨리므로 만들지 않는다."""
+    base = dict(pms=3, days=5, seed=42, scenarios=DEMO_SCENARIOS)
+    for kwargs in (dict(patched=True), dict(step_cv=0.05), dict(step_cv=0.05, baseline_days=(1, 3), patched=True, patch_from=3)):
+        with pytest.raises(ValueError):
+            generate_site(tmp_path / "x", **base, **kwargs)

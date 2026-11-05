@@ -569,6 +569,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
 6. 멘토 시연 세트 — S15P31B107-207, 추가함. `generate_site.py --demo`가 설비 하나(PM 3대 × 1일, 알람 파일 하나)에 기존 시나리오 S1·RS0·RS1의 대상 공정을 PM마다 하나씩 시간축에 넣는다(`RunBuilder`의 대상 공정을 그대로 씀). `truth/incidents.json`에 사건 정답(근거는 출력 폴더 기준 `날짜/모듈 폴더/파일:행`, 원인은 가설)을, 폴더 안 `README.md`에 분석 설정값과 나와야 하는 사건을 쓴다. 테스트가 근거 위치가 실제 줄을 가리키는지, 메모에 근거가 빠짐없는지 확인한다.
 7. 패치 전후 비교 세트 — S15P31B107-211, 추가함. `generate_site.py --ab`가 같은 시드로 A(패치 전, 보통 사이트와 바이트까지 같음)와 B(패치 후)를 만든다(기본 PM 3대 × 1일). B는 A를 다 만든 뒤 정한 차이만 넣는다: `TEST_RCP_02` PROC Step 2가 60초 길고, `Submodule12` `FUNCTION33` 실행마다 `WARNING` 줄이 하나 생기고, 알람 `0164034`가 PM마다 하루 3건 더 난다. 새 줄의 난수를 A 줄을 다 뽑은 뒤에 써서 나머지 줄은 A와 내용·시각이 같다. 차이 정답은 `B/truth/patch_diff.json`(PM·날짜·항목마다 A·B 값 또는 차이)이다. 테스트가 두 세트에서 Step·공정 시간, 줄 수, 알람 수를 직접 세어 차이가 정답과 같고 나머지는 같은지 확인한다. 형식은 `log_generator/README.md`.
 8. 정상 기준 세트 — S15P31B107-240, 추가함. `generate_site.py --baseline`이 Step 길이를 공정마다 평균(레시피·Step 고정값)과 σ(평균 × cv, 기본 5%)인 정규분포로 뽑는다(보통 사이트는 고정이라 σ가 0이다). 기본 PM 3대 × 3일이고 앞 2일은 기준 기간, 마지막 날은 비교 기간이다. 비교 기간에는 Module2 `TEST_RCP_01` PROC Step 3만 평균이 20% 길다(약 4σ). Step 길이는 따로 뽑는 난수라 다른 뽑기 규칙은 보통 사이트와 같다. 정답 `truth/baseline_truth.json`은 항목(PM·레시피·BE 정상 기준과 같은 키)마다 정해 둔 평균·σ, 기대 차이, 기간별로 잰 수·평균·모집단 σ다. 테스트가 정답의 기간별 값이 로그 줄에서 BE 정의로 잰 값과 같은지, 평균이 정한 값의 표준오차 4배 안이고 합친 σ 비율이 1 ± 0.1인지, 늘린 Step만 차이가 잡음보다 큰지 확인한다. 형식은 `log_generator/README.md`.
+9. 팀 공통 개발 세트 — S15P31B107-306, 추가함. 11-05부터 팀원이 기능 하나씩을 프론트까지 맡아 각자 Electron에서 로컬 개발한다. `generate_site.py --team`이 위 세트들을 한 사이트(PM 3대 × 5일, 알람은 PM마다)의 날짜로 나눠 넣는다: 10-06 시연 시나리오(PM마다 사건 하나), 10-07~08 정상 기준 기간, 10-09 비교 날(BASELINE_SHIFT), 10-10 패치 후(PATCH_*). 모든 날 Step 길이는 σ 5%다. 로그 루트 하나로 모든 기능을 시험할 수 있고, 폴더 안 `README.md`에 기능마다 고를 것과 나와야 하는 것을 정답 파일의 숫자로 쓴다. 시나리오·정상 기준·패치가 같은 날에 겹치면 정답이 서로를 망가뜨리므로 `generate_site`가 거부한다. 다른 세트 출력은 바이트까지 그대로다. 실제 로그 형식에 맞추지는 않는다(11-05 멘토: 밖에서 알 수 없는 내부 값·형식에 시간을 쓰지 말고 우리 생성 로그를 기준으로 한다).
 
 **채점 [결정]**
 - 더미 형식은 생성기가 낸 줄별 정답으로 채점한다.
@@ -712,7 +713,7 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다. �
 
 ## 15. 작업 계획
 
-에픽 [S15P31B107-13](https://ssafy.atlassian.net/browse/S15P31B107-13)(로그 파싱·정규화)과 [S15P31B107-33](https://ssafy.atlassian.net/browse/S15P31B107-33)(합성 로그와 평가 데이터)의 DATA 작업이다. 제목·포인트·상태는 11-05 Jira 조회 그대로다(작업 89개 중 완료 68개). 원본은 Jira이고 이 표는 그날의 스냅샷이다.
+에픽 [S15P31B107-13](https://ssafy.atlassian.net/browse/S15P31B107-13)(로그 파싱·정규화)과 [S15P31B107-33](https://ssafy.atlassian.net/browse/S15P31B107-33)(합성 로그와 평가 데이터)의 DATA 작업이다. 제목·포인트·상태는 11-05 오후 Jira 조회 그대로다(작업 91개 중 완료 71개). 원본은 Jira이고 이 표는 그날의 스냅샷이다.
 
 | 이슈 | 작업 | 포인트 | 상태 | 먼저 끝나야 할 것 |
 |---|---|---|---|---|
@@ -778,7 +779,7 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다. �
 | [S15P31B107-225](https://ssafy.atlassian.net/browse/S15P31B107-225) | 5차 멘토링 답을 DATA 설계·연동 안내와 생성기 가정에 반영한다 | 1 | 할 일 | -208 |
 | [S15P31B107-226](https://ssafy.atlassian.net/browse/S15P31B107-226) | 시각 빠른 경로로 하루 파싱 시간을 줄인다 | 2 | 할 일 | — |
 | [S15P31B107-229](https://ssafy.atlassian.net/browse/S15P31B107-229) | ParsedEvent 만드는 비용을 줄여 하루 파싱 시간을 더 줄인다 | 3 | 할 일 | — |
-| [S15P31B107-230](https://ssafy.atlassian.net/browse/S15P31B107-230) | attrs.src를 빼서 하루 저장 용량을 줄인다 | 2 | 진행 중 | — |
+| [S15P31B107-230](https://ssafy.atlassian.net/browse/S15P31B107-230) | attrs.src를 빼서 하루 저장 용량을 줄인다 | 2 | 완료 | — |
 | [S15P31B107-231](https://ssafy.atlassian.net/browse/S15P31B107-231) | 하루 전체 분석 경로에서 경고 없이 빠지는 줄·파일을 site-day로 점검한다 | 3 | 할 일 | -175 |
 | [S15P31B107-232](https://ssafy.atlassian.net/browse/S15P31B107-232) | AI 프로파일 제안 결과를 생성기 정답·공개 로그로 채점하는 평가 스크립트를 만든다 | 3 | 할 일 | — |
 | [S15P31B107-233](https://ssafy.atlassian.net/browse/S15P31B107-233) | 5차 멘토링 답에 따라 기본 프로파일(이어진 줄·@ 뒤 시각)을 고친다 | 2 | 할 일 | -225 |
@@ -788,7 +789,7 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다. �
 | [S15P31B107-237](https://ssafy.atlassian.net/browse/S15P31B107-237) | 실행기 연결에 맞춰 DATA 연동 안내의 호출 순서·저장 지점을 갱신한다 | 1 | 완료 | -84 |
 | [S15P31B107-238](https://ssafy.atlassian.net/browse/S15P31B107-238) | DATA 설계 작업 계획·결정 기록을 5주차 기준으로 정리한다 | 1 | 완료 | — |
 | [S15P31B107-239](https://ssafy.atlassian.net/browse/S15P31B107-239) | 하루치 파싱 메모리 상한을 site-day로 재고 목표 PC 기준과 비교한다 | 1 | 완료 | -175 |
-| [S15P31B107-240](https://ssafy.atlassian.net/browse/S15P31B107-240) | 정상 기준·모듈 비교 계산을 검증할 합성 기준 세트(평균·σ를 아는 분포)를 만든다 | 3 | 진행 중 | — |
+| [S15P31B107-240](https://ssafy.atlassian.net/browse/S15P31B107-240) | 정상 기준·모듈 비교 계산을 검증할 합성 기준 세트(평균·σ를 아는 분포)를 만든다 | 3 | 완료 | — |
 | [S15P31B107-241](https://ssafy.atlassian.net/browse/S15P31B107-241) | Loghub-2.0으로 기본·AI 프로파일 최종 채점을 돌리고 기록한다 | 2 | 할 일 | -91 |
 | [S15P31B107-242](https://ssafy.atlassian.net/browse/S15P31B107-242) | 프로파일 검증 보고서에 PM별 요약을 더한다 | 2 | 할 일 | — |
 | [S15P31B107-243](https://ssafy.atlassian.net/browse/S15P31B107-243) | BOM·NUL 바이트·잘린 마지막 줄 같은 파일 이상을 엔진·검증기가 드러내는지 점검한다 | 2 | 완료 | — |
@@ -804,4 +805,6 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다. �
 | [S15P31B107-260](https://ssafy.atlassian.net/browse/S15P31B107-260) | 비정상으로 큰 로그 파일은 통째로 읽지 않고 실패로 낸다 (파일 크기 상한) | 1 | 완료 | — |
 | [S15P31B107-264](https://ssafy.atlassian.net/browse/S15P31B107-264) | 엔진이 level 그룹·빈 파라미터 이름·시각 뒤 숫자를 조용히 버리거나 파일째 실패하지 않게 한다 | 2 | 완료 | — |
 | [S15P31B107-265](https://ssafy.atlassian.net/browse/S15P31B107-265) | 이름이 이상하거나 잠긴 파일 하나 때문에 그날 목록·모듈 찾기 전체가 실패하지 않게 한다 | 1 | 완료 | -231 |
-| [S15P31B107-291](https://ssafy.atlassian.net/browse/S15P31B107-291) | DATA 설계·연동 안내를 -202 파서 변경과 11-04까지 작업에 맞춘다 | 1 | 진행 중 | — |
+| [S15P31B107-291](https://ssafy.atlassian.net/browse/S15P31B107-291) | DATA 설계·연동 안내를 -202 파서 변경과 11-04까지 작업에 맞춘다 | 1 | 완료 | — |
+| [S15P31B107-299](https://ssafy.atlassian.net/browse/S15P31B107-299) | 실제 규모 하루(site-day)에 PM별 알람 파일을 더한다 | 1 | 할 일 | — |
+| [S15P31B107-306](https://ssafy.atlassian.net/browse/S15P31B107-306) | 팀 공통 로컬 개발용 합성 사이트(사건·정상 기준·모듈 비교·패치 날짜를 한 사이트에)를 만든다 | 2 | 진행 중 | — |
