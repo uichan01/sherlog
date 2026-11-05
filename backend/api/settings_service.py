@@ -29,7 +29,7 @@ def validate_root(root: RootConfig, field: str):
             or any(ord(c) < 32 for c in text) or '\x7f' in text
             or text.startswith(('\\\\?', '\\\\.')) or '://' in text
             or not (windows.is_absolute() or (os.name != 'nt' and Path(text).is_absolute()))
-            or '..' in windows.parts or not root.masking_scope.strip()):
+            or '..' in windows.parts):
         invalid(field)
     # UNC server/share may not carry URI-style credentials; no network I/O here.
     if windows.drive.startswith('\\\\') and any(c in windows.drive for c in ('@', ':')):

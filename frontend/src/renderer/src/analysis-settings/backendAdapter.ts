@@ -11,13 +11,12 @@ function failed(result: Exclude<BackendResult<unknown>, {ok:true}>): never {
 }
 function active(signal: AbortSignal) { if(signal.aborted)throw new DOMException('Aborted','AbortError') }
 function metadata(source: SourceType | undefined, scope: string | undefined, path: string): ApiRootConfig {
-  if(!source || !['REAL_MASKED','MENTOR_DUMMY','SYNTHETIC'].includes(source) || !scope?.trim())throw Error('로그 경로의 데이터 출처와 마스킹 범위를 입력해 주세요.')
-  return { path_template:path,source_type:source,masking_scope:scope.trim() }
+  return { path_template:path,source_type:source ?? 'REAL',masking_scope:scope?.trim() ?? '' }
 }
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key,item[key]])) : item)
 export const emptyBackendSettings = (): SettingsData => ({modules:[],alarmFileTemplate:'',defaultModule:'',rememberLast:true,missingEndMinutes:10,deviationPercent:5,aiEnabled:false,maxEvidenceLines:100,retentionCount:20})
 export function settingsView(value: ApiSettings): SettingsData {
-  return { modules:value.modules.map(row=>{if(!row.module_id)throw Error('서버 모듈 ID가 없어요. 최신 설정을 다시 불러와 주세요.');return {id:row.module_id,equipmentId:row.equipment_id,aliases:[...row.aliases],name:row.pm,pathTemplate:row.root.path_template,sourceType:row.root.source_type,maskingScope:row.root.masking_scope,defaultProfileVersion:row.default_profile_version,defaultBaselineCount:row.default_baselines.length}}), alarmRoots:structuredClone(value.alarm_roots), alarmFileTemplate:'',
+  return { modules:value.modules.map(row=>{if(!row.module_id)throw Error('서버 모듈 ID가 없어요. 최신 설정을 다시 불러와 주세요.');return {id:row.module_id,equipmentId:row.equipment_id,aliases:[...row.aliases],name:row.pm,pathTemplate:row.root.path_template,sourceType:row.root.source_type ?? 'REAL',maskingScope:row.root.masking_scope ?? '',defaultProfileVersion:row.default_profile_version,defaultBaselineCount:row.default_baselines.length}}), alarmRoots:structuredClone(value.alarm_roots), alarmFileTemplate:'',
     resultDirectory:value.result_directory,defaultModule:value.default_module_id || '',rememberLast:value.remember_last_selection,missingEndMinutes:value.defaults.missing_end_minutes,deviationPercent:value.defaults.deviation_percent,aiEnabled:value.defaults.ai_enabled,maxEvidenceLines:value.defaults.max_evidence_lines,retentionCount:value.retention_count }
 }
 export function settingsWrite(data: SettingsData, previous: ApiSettings): ApiSettings {

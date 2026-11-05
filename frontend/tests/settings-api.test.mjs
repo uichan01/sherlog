@@ -11,13 +11,26 @@ test('whole DTO translation preserves hidden references, aliases, root metadata,
  assert.deepEqual(updated.modules[0].aliases,original.modules[0].aliases);assert.deepEqual(updated.modules[0].default_baselines,['base-v1']);assert.equal(updated.modules[0].default_profile_version,'approved-v2');assert.equal(updated.modules[0].root.source_type,'REAL_MASKED')
  assert.equal(original.modules[0].root.path_template,'C:\\logs\\{날짜}')
  assert.equal(settingsWrite({...data,modules:[{...data.modules[0],name:'Renamed'}]},original).modules[0].module_id,'mod-1')
- assert.throws(()=>settingsWrite({...data,modules:[{...data.modules[0],sourceType:undefined}]},original),/데이터 출처/)
+ assert.equal(settingsWrite({...data,modules:[{...data.modules[0],sourceType:undefined,maskingScope:undefined}]},original).modules[0].root.source_type,'REAL')
 })
 test('real model load/save uses ETag and returns normalized new PM identity without mock fallback',async()=>{
  const server=fake(),model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());assert.equal(model.busy(),true)
  await model.load();assert.equal(model.capture().source,'backend');assert.equal(model.dirty(),false)
  model.addModule({equipmentId:'EQ1',aliases:[],name:'Module2',pathTemplate:'D:\\dummy\\{날짜}',sourceType:'SYNTHETIC',maskingScope:'synthetic'})
  await model.save();assert.equal(model.snapshot().error,'');assert.equal(model.capture().data.modules[1].id,'issued-1');assert.equal(server.writes[0].if_match,'"1"');assert.match(model.snapshot().notice,/서버에 설정을 저장/);model.dispose()
+})
+
+test('new module and alarm roots default to equipment logs with optional masking, preserving legacy roots',async()=>{
+ const previous=fixture(),view=settingsView(previous)
+ view.modules.push({id:'new',equipmentId:'EQ2',aliases:[],name:'PM2',pathTemplate:'D:\\equipment\\{날짜}'})
+ view.alarmRoots={EQ1:{path_template:'D:\\alarm\\{날짜}.log'}}
+ const body=settingsWrite(view,previous)
+ assert.deepEqual(body.modules[0].root,previous.modules[0].root)
+ assert.equal(body.modules[1].root.source_type,'REAL');assert.equal(body.modules[1].root.masking_scope,'')
+ assert.equal(body.alarm_roots.EQ1.source_type,'REAL');assert.equal(body.alarm_roots.EQ1.masking_scope,'')
+ const server=fake(),model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await model.load()
+ assert.equal(await model.registerModule({equipmentId:'EQ2',name:'PM2',pathTemplate:'D:\\equipment\\{날짜}'}),true)
+ assert.equal(model.capture().data.modules[1].sourceType,'REAL');assert.equal(model.capture().data.modules[1].maskingScope,'');model.dispose()
 })
 test('412 retains draft and old snapshot, blocks stale retry, and explicit reload admits latest server settings',async()=>{
  const server=fake(),model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await model.load();model.edit('retentionCount',30);server.change();await model.save()

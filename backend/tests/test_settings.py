@@ -92,6 +92,40 @@ def test_first_install_empty_settings_are_real_contract_and_have_strong_etag(run
     assert client.get('/api/health').status_code == 200
 
 
+@pytest.mark.parametrize('metadata', [{}, {'source_type': 'REAL'}, {'masking_scope': ''}])
+def test_equipment_roots_allow_omitted_source_and_masking_for_modules_and_alarms(running, metadata):
+    client, runtime, _ = running
+    body, tag = configured(client)
+    body['modules'][0]['root'] = {'path_template': r'D:\SYNTHETIC\{날짜}\PM1', **metadata}
+    body['alarm_roots'] = {'EQ1': {'path_template': r'D:\SYNTHETIC\Alarm\{날짜}.log', **metadata}}
+    response = put(client, body, tag)
+    assert response.status_code == 200
+    saved = response.json()
+    for root in (saved['modules'][0]['root'], saved['alarm_roots']['EQ1']):
+        assert root['source_type'] == 'REAL'
+        assert root['masking_scope'] == ''
+    Draft202012Validator({'$ref': '#/components/schemas/Settings', 'components': CONTRACT['components']}).validate(saved)
+    assert read(client)[0] == saved
+    snapshot = runtime.settings.capture(saved['modules'][0]['module_id'])
+    assert snapshot['roots']['Module1']['source_type'] == 'REAL'
+
+
+@pytest.mark.parametrize('source', ['REAL_MASKED', 'MENTOR_DUMMY', 'SYNTHETIC'])
+def test_legacy_root_provenance_is_not_relabelled_by_loading_or_policy_save(running, source):
+    client, runtime, _ = running
+    body, tag = configured(client)
+    body['modules'][0]['root'].update(source_type=source, masking_scope='기존 설명')
+    response = put(client, body, tag)
+    assert response.status_code == 200
+    before = runtime.settings.store.path.read_bytes()
+    saved, tag = read(client)
+    assert runtime.settings.store.path.read_bytes() == before
+    saved['retention_count'] = 30
+    response = put(client, saved, tag)
+    assert response.status_code == 200
+    assert response.json()['modules'][0]['root'] == body['modules'][0]['root']
+
+
 def test_roundtrip_survives_restart_and_unicode_is_not_renamed(tmp_path):
     config = LocalConfig(session_token=secrets.token_urlsafe(32), result_directory=tmp_path)
     app = create_app(config)
@@ -163,7 +197,7 @@ def test_strict_nested_types_and_bounds(running, field, value):
 
 @pytest.mark.parametrize('change', ['duplicate_pm', 'default_module', 'alias_overrides_pm', 'duplicate_alias', 'alias_is_own_pm',
                                   'blank_alias', 'blank_equipment', 'forged_module_id', 'alarm_unknown_equipment',
-                                  'reserved_pm', 'blank_masking', 'unsupported_rules', 'duplicate_baselines'])
+                                  'reserved_pm', 'unsupported_rules', 'duplicate_baselines'])
 def test_cross_field_validation_does_not_publish_partial_settings(running, change):
     client, _, _ = running
     body, tag = configured(client)
@@ -181,7 +215,6 @@ def test_cross_field_validation_does_not_publish_partial_settings(running, chang
     elif change == 'forged_module_id': body['modules'][0]['module_id'] = 'client-made'
     elif change == 'alarm_unknown_equipment': body['alarm_roots'] = {'EQ9': body['modules'][0]['root']}
     elif change == 'reserved_pm': body['modules'][0]['pm'] = 'alarm'
-    elif change == 'blank_masking': body['modules'][0]['root']['masking_scope'] = ' '
     elif change == 'unsupported_rules': body['defaults']['rules_version'] = 'future-rules'
     elif change == 'duplicate_baselines': body['modules'][0]['default_baselines'] = ['b1', 'b1']
     error(put(client, body, tag), 422, 'VALIDATION_ERROR')

@@ -7869,22 +7869,22 @@
           "source_type": {
             "type": "string",
             "enum": [
+              "REAL",
               "REAL_MASKED",
               "MENTOR_DUMMY",
               "SYNTHETIC"
             ],
-            "description": "루트 출처. API 제안 어휘."
+            "description": "설비 로그(REAL)가 기본값. 이전 출처 값은 기존 설정과 분석 이력 호환용.",
+            "default": "REAL"
           },
           "masking_scope": {
             "type": "string",
-            "description": "가명 처리 범위. 알 수 없으면 unknown. 빈 문자열 금지.",
-            "minLength": 1
+            "description": "선택적 가명 처리 설명. 생략하거나 빈 문자열로 둘 수 있으며 자동 마스킹하지 않는다.",
+            "default": ""
           }
         },
         "required": [
-          "path_template",
-          "source_type",
-          "masking_scope"
+          "path_template"
         ]
       },
       "ModuleConfig": {
