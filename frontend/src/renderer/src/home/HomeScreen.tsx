@@ -1,3 +1,4 @@
+import { ActiveJobQueue } from './ActiveJobQueue'
 import { SherlogSelect } from '../components/ui/select'
 import { BackendHistory } from './BackendHistoryPanel'
 import type { BackendHistoryModel } from './backendHistory.ts'
@@ -125,6 +126,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
       </Dialog>
 
       {realJobPanel}
+      {realMode && realHistory && onRealOpen && <ActiveJobQueue model={realHistory} onOpen={onRealOpen}/>}
 
       {active && <Card role="region" aria-label="진행 중인 분석" className="home-active">
         <div>

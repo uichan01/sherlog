@@ -54,3 +54,38 @@ test('late delete response after disposal does not alter a remounted model',asyn
 test('live completion while active-status queries are pending is not overwritten by a stale list row',async()=>{
  const waiting=pending();const m=new BackendHistoryModel(api(async({query})=>query.status==='queued'&&query.mode==='full'?waiting.promise:query.status?ok():ok([job('a','queued')])));m.observe(job('a','queued'));const reading=m.refresh();await tick();m.observe(job('a'));waiting.resolve(ok());await reading;assert.equal(m.snapshot().rows[0].job.status,'completed');m.dispose()
 })
+
+
+test('queue lists ten per active state independently of history filters and orders by admission',async()=>{
+ const calls=[],q1={...job('q1','queued','m2'),created_at:'2026-10-30T01:00:01Z'},q2={...job('q2','queued'),created_at:'2026-10-30T01:00:02Z'},running={...job('run','parsing'),progress:42}
+ const m=new BackendHistoryModel(api(async({query})=>{calls.push(query);return ['queued','parsing','analyzing'].includes(query.status)?ok(query.mode==='full'?[running,q2,q1].filter(row=>row.status===query.status):[]):ok([job('done')])}))
+ m.setFilter({module:'m1',status:'completed'});await tick()
+ assert.deepEqual(m.snapshot().activeRows.map(row=>row.job_id),['run','q1','q2'])
+ assert.ok(calls.slice(1).every(query=>query.limit===10&&!query.module_id&&!query.date_from))
+ assert.equal(m.snapshot().rows.length,1);m.dispose()
+})
+
+test('queue failures preserve last confirmed rows and retry reads without retrying cancellation',async()=>{
+ let broken=false,writes=0;const q=job('queue','queued')
+ const a=api(async({query})=>query.status?broken?failed('ROOT_UNAVAILABLE',503):ok(query.mode==='full'&&query.status==='queued'?[q]:[]):ok())
+ a.cancelJob=async()=>{writes++;return failed('BACKEND_REQUEST_TIMEOUT',0)}
+ const m=new BackendHistoryModel(a);await m.refresh();assert.equal(m.snapshot().activeRows.length,1)
+ broken=true;await m.refresh();assert.equal(m.snapshot().activeRows.length,1);assert.match(m.snapshot().queueError,/마지막/)
+ assert.equal(await m.cancel('queue'),false);assert.equal(writes,1);assert.equal(m.snapshot().activeRows.length,1);m.dispose()
+})
+
+test('queue cancellation is single-flight, confirms the server job and refreshes remaining positions',async()=>{
+ const first=job('first','queued'),second={...job('second','queued'),created_at:'2026-10-30T01:00:02Z'}
+ let rows=[first,second],writes=0;const waiting=pending()
+ const a=api(async({query})=>query.status?ok(query.mode==='full'&&query.status==='queued'?rows:[]):ok())
+ a.cancelJob=async()=>{writes++;await waiting.promise;rows=[second];return {ok:true,status:200,data:{...first,status:'cancelled'}}}
+ const m=new BackendHistoryModel(a);await m.refresh();const cancelled=m.cancel('first')
+ assert.equal(await m.cancel('first'),false);waiting.resolve();assert.equal(await cancelled,true)
+ assert.equal(writes,1);assert.deepEqual(m.snapshot().activeRows.map(row=>row.job_id),['second']);m.dispose()
+})
+
+test('late queue status cannot resurrect a job completed while the list was pending',async()=>{
+ const waiting=pending();const a=api(async({query})=>query.mode==='full'&&query.status==='queued'?waiting.promise:ok())
+ const m=new BackendHistoryModel(a);m.observe(job('a','queued'));const read=m.refresh();await tick();m.observe(job('a','completed'))
+ waiting.resolve(ok([job('a','queued')]));await read;assert.equal(m.snapshot().activeRows.length,0);m.dispose()
+})

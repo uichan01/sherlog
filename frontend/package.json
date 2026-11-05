@@ -28,6 +28,8 @@
     "dev:modules:discovery": "vite --config vite.test.config.ts --port 5198 --strictPort",
     "test:startup": "node tests/startup-guidance-smoke.cjs",
     "test:home": "node tests/home-smoke.cjs",
+    "test:home:queue": "node tests/home-queue-smoke.cjs",
+    "test:home:queue:api": "node tests/live-executor-smoke.cjs --queue-home",
     "test:live-executor": "node tests/live-executor-smoke.cjs",
     "test:history:api": "node tests/history-api-smoke.cjs",
     "test:settings": "node tests/settings-smoke.cjs && node tests/settings-api-smoke.cjs",

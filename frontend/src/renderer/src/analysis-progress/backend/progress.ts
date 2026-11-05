@@ -6,7 +6,7 @@ const stages = [
   { id: 'analysis', label: '공정·특이사항 분석' },
   { id: 'saving', label: '결과 저장' },
 ] as const
-export function progressView(job: ApiJobProgress) {
+export function progressView(job: Pick<ApiJobProgress, 'status' | 'stage'>) {
   const index = stages.findIndex(stage => stage.id === (job.stage === 'process_files' ? 'parsing' : job.stage))
   const terminal = ['completed', 'failed', 'cancelled'].includes(job.status)
   const waiting = job.status === 'queued'

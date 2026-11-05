@@ -1,0 +1,39 @@
+// Controlled IPC responses exercise queue UI; real executor coverage is live-executor-smoke.cjs.
+const {_electron:electron,expect}=require('@playwright/test')
+const {join,resolve}=require('node:path'),{mkdtempSync,mkdirSync}=require('node:fs')
+const root=resolve(__dirname,'..'),out=join(root,'test-results');mkdirSync(out,{recursive:true})
+const directory=mkdtempSync(join(out,'home-queue-')),env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
+const base={module_id:'queue-module',equipment_id:'EQ-TEST',pm:'Module1',target_date:'20261006',profile_version:'queue-profile-v1',mode:'full',started_at:null,finished_at:null,files_done:0,files_total:4,lines_read:0,config:{},issues:[]}
+const jobs=[{...base,job_id:'run',status:'parsing',stage:'parsing',progress:45,created_at:'2026-11-05T01:00:00Z'},{...base,job_id:'q1',status:'queued',stage:'waiting_turn',progress:0,created_at:'2026-11-05T01:00:01Z'},{...base,job_id:'q2',status:'queued',stage:'waiting_turn',progress:0,created_at:'2026-11-05T01:00:02Z'}]
+let app,page
+;(async()=>{
+ app=await electron.launch({args:[root,`--user-data-dir=${join(directory,'userData')}`],env});page=await app.firstWindow();await page.setViewportSize({width:1349,height:900})
+ await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus()),{timeout:25000}).toMatchObject({state:'ready'})
+ await app.evaluate(({ipcMain},jobs)=>{
+  globalThis.__homeQueue={jobs,bad:false,cancelCalls:0}
+  for(const method of ['listJobs','getJob','cancelJob'])ipcMain.removeHandler(`sherlog:backend:${method}`)
+  ipcMain.handle('sherlog:backend:listJobs',(_event,input)=>{
+   const state=globalThis.__homeQueue;if(state.bad)return {ok:false,status:503,error:{code:'ROOT_UNAVAILABLE'}}
+   const q=input.query||{};let items=state.jobs.filter(j=>(!q.mode||q.mode===j.mode)&&(!q.status||q.status===j.status)&&(!q.module_id||q.module_id===j.module_id))
+   items.sort((a,b)=>b.created_at.localeCompare(a.created_at));return {ok:true,status:200,data:{items,page:{next_cursor:null,previous_cursor:null,provisional:items.some(j=>['queued','parsing','analyzing'].includes(j.status))}}}
+  })
+  ipcMain.handle('sherlog:backend:cancelJob',(_event,input)=>{const s=globalThis.__homeQueue;s.cancelCalls++;const job=s.jobs.find(j=>j.job_id===input.path.job_id);job.status='cancelled';job.stage='cancelled';return {ok:true,status:200,data:{...job}}})
+  ipcMain.handle('sherlog:backend:getJob',(_event,input)=>({ok:true,status:200,data:globalThis.__homeQueue.jobs.find(j=>j.job_id===input.path.job_id)}))
+ },jobs)
+ await page.reload();const queue=page.getByRole('region',{name:'진행·대기 중인 분석',exact:true})
+ await expect(queue.locator('li')).toHaveCount(3);await expect(queue).toContainText('대기 1번째');await expect(queue).toContainText('대기 2번째')
+ await expect(queue.getByRole('progressbar')).toHaveAttribute('aria-valuenow','45')
+ const start=page.getByRole('button',{name:'새 분석 시작',exact:true});await expect(start).toBeEnabled();await start.click();await expect(page.getByRole('dialog',{name:'새 분석',exact:true})).toBeVisible()
+ await page.reload();await expect(queue.locator('li')).toHaveCount(3)
+ await queue.getByRole('button',{name:'q1 취소',exact:true}).click();const cancel=page.getByRole('dialog',{name:'분석을 취소할까요?',exact:true});await page.keyboard.press('Escape');await expect(cancel).not.toBeVisible();await expect(queue.getByRole('button',{name:'q1 취소',exact:true})).toBeFocused()
+ await queue.getByRole('button',{name:'q1 취소',exact:true}).click();await cancel.getByRole('button',{name:'분석 취소',exact:true}).click();await expect(queue.locator('li')).toHaveCount(2)
+ await expect(queue.locator('[data-queue-job-id="q2"]')).toContainText('대기 1번째');expect(await app.evaluate(()=>globalThis.__homeQueue.cancelCalls)).toBe(1)
+ await app.evaluate(()=>{const s=globalThis.__homeQueue;s.jobs.find(j=>j.job_id==='run').status='completed';Object.assign(s.jobs.find(j=>j.job_id==='q2'),{status:'analyzing',stage:'analysis',progress:75})})
+ await queue.getByRole('button',{name:'작업 상태 새로고침',exact:true}).click();await expect(queue.locator('li')).toHaveCount(1);await expect(queue.getByRole('progressbar')).toHaveAttribute('aria-valuenow','75')
+ await expect(page.getByRole('table',{name:'실제 분석 작업 이력',exact:true})).toContainText('서버 작업 완료')
+ await app.evaluate(()=>{globalThis.__homeQueue.bad=true});await queue.getByRole('button',{name:'작업 상태 새로고침',exact:true}).click();await expect(queue.getByRole('alert')).toBeVisible();await expect(queue.getByRole('progressbar')).toHaveAttribute('aria-valuenow','75')
+ await app.evaluate(()=>{globalThis.__homeQueue.bad=false});await queue.getByRole('button',{name:'작업 상태 새로고침',exact:true}).click();await expect(queue.getByRole('alert')).toHaveCount(0)
+ for(const theme of ['light','dark']){await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);for(const width of [1349,1000,640]){await page.setViewportSize({width,height:900});expect(await queue.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true)}}
+ await page.setViewportSize({width:1349,height:900});await page.evaluate(()=>document.documentElement.dataset.theme='light');await queue.scrollIntoViewIfNeeded();await page.screenshot({path:join(out,'HOME_QUEUE_297.png')})
+ console.log('PASS simulated queue IPC: ordering, progress, active admission, cancel/Escape, completion history, error recovery, themes and widths')
+})().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await app?.close()})
