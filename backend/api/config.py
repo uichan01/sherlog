@@ -42,6 +42,7 @@ class LocalConfig:
     result_directory: Path | None = None
     sqlite_synchronous: Literal['FULL', 'NORMAL'] = 'FULL'
     ai: AiConnection | None = None
+    default_profile: bool = False  # -310: the app and the preview put the built-in profile into an empty store
 
     def __post_init__(self):
         if not printable(self.session_token, 32, 512):

@@ -218,12 +218,13 @@ $env:SHERLOG_SESSION    = [guid]::NewGuid().ToString()
 $env:SHERLOG_RESULT_DIR = "$env:APPDATA\sherlog-frontend\results"   # 개발 실행의 userData\results. npm run dev를 한 번 실행하면 생긴다
 $env:SHERLOG_SEED_LOGS  = (Resolve-Path synthetic_logs\team).Path   # 저장소에 들어 있는 팀 공통 로그
 $env:PYTHONPATH         = (Resolve-Path backend).Path
-& $py deploy\preview\serve_live.py   # "SHERLOG seed: 프로파일 합성 사이트-v1 승인 · 모듈 기본값 지정"이 나오면 Ctrl+C
+& $py deploy\preview\serve_live.py   # "SHERLOG seed: 모듈 3개 · 알람 3개 등록"(또는 "모듈이 이미 있어 건너뜀")이 나오면 Ctrl+C
 Remove-Item Env:SHERLOG_SESSION, Env:SHERLOG_RESULT_DIR, Env:SHERLOG_SEED_LOGS, Env:PYTHONPATH
 ```
 
 - 시드는 등록만 한다. 결과 화면에 볼 데이터는 앱에서 새 분석으로 만든다. 무엇을 분석하면 무엇이 나와야 하는지는 `synthetic_logs\team\README.md`에 있다.
-- 모듈이 이미 있으면 모듈을, 프로파일이 이미 있으면 프로파일 등록을 건너뛴다. 기존 등록은 덮어쓰지 않는다.
+- 모듈이 이미 있으면 모듈 등록을 건너뛴다. 기존 등록은 덮어쓰지 않는다.
+- 프로파일은 시드가 아니라 BE가 넣는다(-310): 결과 DB에 프로파일이 하나도 없으면 실행할 때 기본 프로파일 `기본-v7`(규칙 `backend/parsing/profiles/dummy_etch.json`, 승인)을 넣는다. Electron 앱·미리보기 웹 모두 같고, AI 없이 바로 분석할 수 있다. 프로파일이 하나라도 있으면 아무것도 넣지 않는다.
 - 이 서버는 `0.0.0.0:8000`으로 뜬다. Windows 방화벽 창은 취소해도 로컬 등록은 된다. 8000번 포트가 쓰이고 있으면 뜨지 않는다.
 
 **멘토 시연 세트(-207):** 설치본과 함께 보내는 예시 로그다. 설비 하나(`EQ1`)에 PM 3대 × 1일(2026-10-06), 알람 파일 하나, PM마다 오류 공정 하나(PM1 S1 직접 오류 중단 · PM2 RS0 호출 연쇄 중단 · PM3 RS1 인터록 알람만)와 나머지 정상 공정이 있다. 폴더 안 `README.md`에 분석 설정값과 나와야 하는 사건(근거 파일·행)이 자동으로 적힌다.

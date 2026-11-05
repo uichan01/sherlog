@@ -13,9 +13,9 @@ export function reportAllows(validation: ApiProfileValidation | null) {
   const kinds=new Map(validation.report.log_types.map(row=>[row.log_type,row])),alarm=kinds.get('alarm')
   return validation.report.can_proceed && ['sequence','submodule'].every(kind=>kinds.has(kind)&&kinds.get(kind)!.verdict!=='none') && (Boolean(alarm&&alarm.verdict!=='none'&&!Object.keys(alarm.failed_files||{}).length)||validation.allow_alarm_unavailable)
 }
-interface State { page:ApiProfileSummaryPage|null; filter:StatusFilter; listing:boolean; listError:string; record:ApiProfileRecord|null; selectedId:string; etag:string; loading:boolean; working:boolean; error:string; notice:string; live:ApiProfileValidation|null; fresh:boolean; allowAlarm:boolean; warningsAccepted:boolean; conflict:boolean }
+interface State { aiEnabled:boolean|null; page:ApiProfileSummaryPage|null; filter:StatusFilter; listing:boolean; listError:string; record:ApiProfileRecord|null; selectedId:string; etag:string; loading:boolean; working:boolean; error:string; notice:string; live:ApiProfileValidation|null; fresh:boolean; allowAlarm:boolean; warningsAccepted:boolean; conflict:boolean }
 export class BackendProfileModel {
-  private state:State={page:null,filter:'',listing:false,listError:'',record:null,selectedId:'',etag:'',loading:false,working:false,error:'',notice:'',live:null,fresh:false,allowAlarm:false,warningsAccepted:false,conflict:false}
+  private state:State={aiEnabled:null,page:null,filter:'',listing:false,listError:'',record:null,selectedId:'',etag:'',loading:false,working:false,error:'',notice:'',live:null,fresh:false,allowAlarm:false,warningsAccepted:false,conflict:false}
   private listeners=new Set<()=>void>();private listSerial=0;private detailSerial=0;private mutationSerial=0
   private api:ProfileApi;private logs:LogSelection
   constructor(api:ProfileApi,logs:LogSelection){this.api=api;this.logs=structuredClone(logs)}
@@ -30,7 +30,7 @@ export class BackendProfileModel {
       this.patch({page:structuredClone(page),listing:false})
       if(!this.state.selectedId){
         let preferred:string|null=null
-        if(!cursor&&!filter){const settings=result(await this.api.getSettings({}));if(serial!==this.listSerial)return;const module=settings.modules.find(row=>row.module_id===this.logs.moduleId);if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('선택 후 모듈 경로가 바뀌었어요. 로그 선택에서 다시 확인해 주세요.');preferred=module.default_profile_version||null}
+        if(!cursor&&!filter){const settings=result(await this.api.getSettings({}));if(serial!==this.listSerial)return;this.patch({aiEnabled:settings.defaults?.ai_enabled??null});const module=settings.modules.find(row=>row.module_id===this.logs.moduleId);if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('선택 후 모듈 경로가 바뀌었어요. 로그 선택에서 다시 확인해 주세요.');preferred=module.default_profile_version||null}
         if(serial!==this.listSerial||this.state.selectedId)return
         if(preferred){await this.select(preferred);if(serial===this.listSerial&&this.state.record?.profile_version===preferred)this.patch({notice:'모듈에 저장된 기본 프로파일을 우선 선택했어요. 현재 파일의 표본 검증은 새로 진행해 주세요.'})}
         else if(page.items.length)await this.select(page.items.find(row=>row.status==='approved')?.profile_version||page.items[0].profile_version)

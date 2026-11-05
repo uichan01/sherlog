@@ -131,7 +131,7 @@ def main(*, worker_job_name=None):
         if ai is not None and (not isinstance(ai, dict) or not {'base_url', 'model'} <= ai.keys() or set(ai) - {'base_url', 'model', 'api_key'}):
             raise ValueError('Invalid AI connection fields.')
         config = LocalConfig(session_token=data['session'], result_directory=data['result_directory'],
-                             sqlite_synchronous=data.get('sqlite_synchronous', 'FULL'), ai=connection(ai))
+                             sqlite_synchronous=data.get('sqlite_synchronous', 'FULL'), ai=connection(ai), default_profile=True)
     except (ValueError, KeyError, TypeError):
         print('SHERLOG bootstrap rejected.', file=sys.stderr)
         return 2
