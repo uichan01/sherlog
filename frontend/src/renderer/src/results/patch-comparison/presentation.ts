@@ -4,6 +4,8 @@ export const patchChanges = { added: '새로 생김', removed: '사라짐', incr
 
 export function patchWarning(value: string): string {
   if (value === 'profile_changed') return 'A와 B의 파싱 프로파일이 달라요. 로그 형식 차이가 결과에 영향을 줄 수 있어요.'
+  if (value === 'alarm_unobserved:before') return 'A 분석에서 알람 로그를 완전히 관측하지 못해 알람 변화를 확정할 수 없어요.'
+  if (value === 'alarm_unobserved:after') return 'B 분석에서 알람 로그를 완전히 관측하지 못해 알람 변화를 확정할 수 없어요.'
   const match = /^(incidents|alarms|events)_truncated:([0-9]+)$/.exec(value)
   if (!match) return value
   const names: Record<string, string> = { incidents: '사건', alarms: '알람', events: 'WARN·ERROR 로그 패턴' }

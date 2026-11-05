@@ -9,14 +9,14 @@ export type PatchState={busy:boolean;error:string;jobs:ApiJobListPage|null;befor
 export function patchBlocked(s:Pick<PatchState,'before'|'after'>){if(!s.before||!s.after)return '패치 전(A)과 패치 후(B) 분석을 선택해 주세요.';if(s.before.job_id===s.after.job_id)return '서로 다른 두 분석을 선택해 주세요.';if(s.before.module_id!==s.after.module_id)return '같은 설비의 같은 모듈을 선택해 주세요.';return ''}
 export class BackendPatchModel{
  private state:PatchState={busy:false,error:'',jobs:null,before:null,after:null,result:null}
- private listeners=new Set<()=>void>();private serial=0;private disposed=false;private api:PatchApi
- constructor(api:PatchApi){this.api=api}
+ private listeners=new Set<()=>void>();private serial=0;private disposed=false;private api:PatchApi;private autoCompare:boolean
+ constructor(api:PatchApi,autoCompare=true){this.api=api;this.autoCompare=autoCompare}
  snapshot=()=>this.state
  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
  private patch(p:Partial<PatchState>){this.state={...this.state,...p};this.listeners.forEach(fn=>fn())}
  private invalidate(p:Partial<PatchState>={}){this.serial++;this.patch({busy:false,error:'',result:null,...p})}
  private async request<T>(fetch:()=>Promise<BackendResult<T>>,check:(data:T)=>void,save:(data:T)=>void):Promise<T|undefined>{const n=++this.serial;this.patch({busy:true,error:''});try{const data=take(await fetch());if(this.disposed||n!==this.serial)return;check(data);const copy=structuredClone(data);save(copy);return copy}catch(e){if(!this.disposed&&n===this.serial)this.patch({error:e instanceof Error?e.message:'패치 비교 요청 실패'})}finally{if(!this.disposed&&n===this.serial)this.patch({busy:false})}}
- initialize(seed?:ApiJobProgress){this.disposed=false;const initial=this.jobs(),serial=this.serial;return initial.then(()=>{if(!this.disposed&&serial===this.serial&&seed&&this.state.jobs?.items.some(x=>x.job_id===seed.job_id)&&!this.state.before)this.choose('before',seed.job_id)})}
+ async initialize(seed?:ApiJobProgress){this.disposed=false;await this.jobs();if(this.disposed)return;const rows=this.state.jobs?.items??[],before=rows.find(x=>x.job_id===seed?.job_id)??rows[0];if(!before)return;this.choose('before',before.job_id);if(!this.autoCompare)return;const day=(value:string)=>Date.UTC(Number(value.slice(0,4)),Number(value.slice(4,6))-1,Number(value.slice(6,8)));const after=rows.filter(x=>x.job_id!==before.job_id&&x.module_id===before.module_id).sort((a,b)=>Number(a.target_date===before.target_date)-Number(b.target_date===before.target_date)||Math.abs(day(a.target_date)-day(before.target_date))-Math.abs(day(b.target_date)-day(before.target_date))||b.target_date.localeCompare(a.target_date))[0];if(!after)return;this.choose('after',after.job_id);await this.compare()}
  jobs(cursor?:string){this.invalidate({jobs:null});return this.request(()=>this.api.listJobs({query:{status:'completed',mode:'full',limit:100,...(cursor?{cursor}:{})}}),data=>{if(data.items.some(x=>x.status!=='completed'||x.mode!=='full')||new Set(data.items.map(x=>x.job_id)).size!==data.items.length)throw Error('비교할 작업 목록 범위가 달라요.')},jobs=>this.patch({jobs}))}
  choose(side:'before'|'after',id:string){const job=id?this.state.jobs?.items.find(x=>x.job_id===id):null;if(id&&!job)return;this.invalidate({[side]:job??null})}
  swap(){this.invalidate({before:this.state.after,after:this.state.before})}
