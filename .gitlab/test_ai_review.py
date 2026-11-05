@@ -31,6 +31,7 @@ class Input(unittest.TestCase):
         self.assertTrue(ar.skipped("backend/requirements-dev.lock"))
         self.assertTrue(ar.skipped("frontend/package-lock.json"))
         self.assertTrue(ar.skipped("dummy_logs/x/20261006/a.log"))
+        self.assertTrue(ar.skipped("synthetic_logs/team/20261010/PM2/Submodule12_03.log"))
         self.assertFalse(ar.skipped("backend/api/routes.py"))
 
     def test_marker_only_from_bot(self):

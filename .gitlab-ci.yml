@@ -47,6 +47,7 @@ backend:
         - scripts/domain_review_reference.py           # test_incidents metrics 검사
         - log_generator/**/*
         - dummy_logs/**/*
+        - synthetic_logs/**/*         # test_site_generator가 저장소의 팀 세트를 생성기 출력과 대조
   variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip" }
   cache: { key: pip, paths: [.pip] }
   script:
@@ -153,6 +154,7 @@ ai-review:
     - python .gitlab/ai_review.py
 
 # 키 · 실제 설비 로그 커밋 막기 (S15P31B107-141): MR의 커밋들을 gitleaks로 검사 + dummy_logs/ 밖에 *.log가 추가되면 실패.
+# synthetic_logs/team/은 예외: backend 잡이 생성기 출력과 파일 목록·바이트까지 대조하므로 다른 로그가 섞이면 거기서 실패 (-306)
 # 막는 잡이다(allow_failure 없음). dev는 MR로만 들어오므로 MR에서만 돈다. 오탐이면 docs/CI_PIPELINE.md 3장
 secrets:
   stage: test
@@ -165,8 +167,8 @@ secrets:
     - RANGE="$CI_MERGE_REQUEST_DIFF_BASE_SHA..$CI_COMMIT_SHA"
     - gitleaks git --no-banner --redact --log-opts="$RANGE" .   # --redact: 찾은 값은 로그에 가려서 찍음
     # 커밋마다 본다(중간에 넣었다 뺀 로그도) · quotePath=false: 한글 경로가 "\355..."로 감싸여 .log$를 빠져나가지 않게
-    - LOGS=$(git -c core.quotePath=false log --no-renames --diff-filter=A --name-only --format= "$RANGE" | grep -E '\.log$' | grep -v '^dummy_logs/' | sort -u || true)
-    - '[ -z "$LOGS" ] || { echo "dummy_logs/ 밖에 로그 파일이 추가됨 (실제 설비 로그는 커밋 금지):"; echo "$LOGS"; exit 1; }'
+    - LOGS=$(git -c core.quotePath=false log --no-renames --diff-filter=A --name-only --format= "$RANGE" | grep -E '\.log$' | grep -v -E '^(dummy_logs|synthetic_logs/team)/' | sort -u || true)
+    - '[ -z "$LOGS" ] || { echo "dummy_logs/ · synthetic_logs/team/ 밖에 로그 파일이 추가됨 (실제 설비 로그는 커밋 금지):"; echo "$LOGS"; exit 1; }'
 
 windows-backend-bundle:
   extends: .skip-if-tested-in-mr
