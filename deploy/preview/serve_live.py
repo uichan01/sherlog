@@ -15,8 +15,8 @@ from seed_live import seed
 
 if __name__ == '__main__':
     config = LocalConfig(session_token=os.environ['SHERLOG_SESSION'],
-                         result_directory=os.environ.get('SHERLOG_RESULT_DIR', '/data/results'))
-    threading.Thread(target=seed, daemon=True).start()  # 빈 DB면 합성 모듈 · 프로파일 등록 (-253)
+                         result_directory=os.environ.get('SHERLOG_RESULT_DIR', '/data/results'), default_profile=True)
+    threading.Thread(target=seed, daemon=True).start()  # 빈 DB면 합성 모듈 등록 (-253). 프로파일은 BE가 '기본'을 넣는다 (-310)
     # compose 네트워크 안에서만 열린다(ports 없음). 밖에서는 Caddy를 거쳐야 들어온다.
     uvicorn.run(create_app(config, job_executor=run_job), host='0.0.0.0', port=8000, access_log=False, proxy_headers=False,
                 log_level='warning', timeout_graceful_shutdown=8)

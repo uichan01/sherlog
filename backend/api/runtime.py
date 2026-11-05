@@ -45,6 +45,8 @@ async def open_runtime(config: LocalConfig, *, proposal_provider=None, job_execu
         settings.initialize()
         catalog = CatalogService(settings, database)
         profiles = ProfileService(database,settings,catalog)
+        if config.default_profile:
+            profiles.initialize()
         proposals = ProposalService(profiles,proposal_provider)
         jobs = JobService(database,settings,catalog,job_executor)
         jobs.initialize()

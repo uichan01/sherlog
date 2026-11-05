@@ -78,6 +78,21 @@ def error(response,status,code):
     assert 'PRIVATE_MARKER' not in response.text
 
 
+def test_built_in_profile_goes_only_into_an_empty_store(tmp_path):
+    """-310: the app (default_profile=True) puts the built-in rules into an empty store as approved '기본' so it works
+    without AI. A store that has any profile, even one draft, is the user's: nothing is added. Reopening never adds twice."""
+    def listing(results, default_profile, before=None):
+        config=LocalConfig(session_token=secrets.token_urlsafe(32),result_directory=results,default_profile=default_profile)
+        with TestClient(create_app(config),base_url='http://127.0.0.1',headers={'X-Sherlog-Session':config.session_token}) as client:
+            if before:
+                assert client.post('/api/profiles',json={'profile':before}).status_code==201
+            return [(x['profile_version'],x['status']) for x in client.get('/api/profiles').json()['items']]
+    assert listing(tmp_path/'a',False)==[]                                   # tests and other hosts: no seed
+    assert listing(tmp_path/'a',True)==listing(tmp_path/'a',True)==[('기본-v7','approved')]
+    assert listing(tmp_path/'b',False,profile())==[('synthetic-v1','draft')]
+    assert listing(tmp_path/'b',True)==[('synthetic-v1','draft')]           # the user's store stays as it is
+
+
 def test_create_detail_summary_and_data_version_id_are_not_reissued(running):
     client,runtime,_=running
     value=profile('한글/실험:수동',4);version='한글/실험:수동-v4'

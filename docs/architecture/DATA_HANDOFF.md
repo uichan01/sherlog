@@ -209,7 +209,7 @@ python log_generator/generate_site.py --output datasets/site   # PM 3대 × 2일
 
 **팀 공통 개발 세트(-306):** 팀원이 각자 Electron에서 로컬 개발할 때 같이 쓰는 로그다. 한 사이트(PM 3대 × 5일)에 날짜마다 역할을 나눠 넣었다: 10-06 사건(PM마다 시나리오 하나), 10-07~08 정상 기준 기간, 10-09 비교 날(PM2 `TEST_RCP_01` Step 3 +20%), 10-10 패치 후. 로그 루트 하나만 등록하면 모든 기능을 시험할 수 있고, 기능마다 고를 것과 나와야 하는 것은 폴더 안 `README.md`에 있다. 저장소의 `synthetic_logs/team`에 올려 두어 최신 `dev`를 받으면 함께 갱신된다. 생성기를 바꾸면 `python log_generator/generate_site.py --team`으로 다시 만들어 같은 MR에 올린다(테스트가 저장소 파일과 생성기 출력이 같은지 확인한다, `synthetic_logs/README.md`).
 
-**미리보기 웹과 로컬 Electron에 등록하기:** 미리보기 웹은 보통 사이트를 이미지에 굽고(`deploy/preview/Dockerfile.api`), 결과 DB가 비어 있으면 시드(`deploy/preview/seed_live.py`, -253)가 모듈 Module1~3·알람·`합성 사이트` 프로파일(검증·승인, 모듈 기본값)을 앱 API로 등록한다. 로컬 Electron(`npm run dev`)에는 이 단계가 없어 처음에는 비어 있다. 같은 시드를 팀 세트로 앱 결과 폴더에 한 번 돌리면 된다(11-05 확인: 등록 뒤 다시 열어도 남아 있고, 10-06 사건·10-08→10-10 패치 비교·10-09 모듈 비교가 정답대로 나옴).
+**미리보기 웹과 로컬 Electron에 등록하기:** 미리보기 웹은 보통 사이트를 이미지에 굽고(`deploy/preview/Dockerfile.api`), 결과 DB가 비어 있으면 시드(`deploy/preview/seed_live.py`, -253)가 모듈 Module1~3·알람을 앱 API로 등록한다. 프로파일은 시드가 아니라 BE가 빈 저장소에 기본 프로파일 `기본-v7`(승인)을 넣는다(-310, 모듈 기본값은 지정하지 않음). 로컬 Electron(`npm run dev`)에는 이 단계가 없어 처음에는 비어 있다. 같은 시드를 팀 세트로 앱 결과 폴더에 한 번 돌리면 된다(11-05 확인: 등록 뒤 다시 열어도 남아 있고, 10-06 사건·10-08→10-10 패치 비교·10-09 모듈 비교가 정답대로 나옴).
 
 ```powershell
 # 저장소 루트. Electron 창은 먼저 닫는다(같은 결과 폴더를 동시에 열면 DB_IN_USE)
@@ -218,12 +218,13 @@ $env:SHERLOG_SESSION    = [guid]::NewGuid().ToString()
 $env:SHERLOG_RESULT_DIR = "$env:APPDATA\sherlog-frontend\results"   # 개발 실행의 userData\results. npm run dev를 한 번 실행하면 생긴다
 $env:SHERLOG_SEED_LOGS  = (Resolve-Path synthetic_logs\team).Path   # 저장소에 들어 있는 팀 공통 로그
 $env:PYTHONPATH         = (Resolve-Path backend).Path
-& $py deploy\preview\serve_live.py   # "SHERLOG seed: 프로파일 합성 사이트-v1 승인 · 모듈 기본값 지정"이 나오면 Ctrl+C
+& $py deploy\preview\serve_live.py   # "SHERLOG seed: 모듈 3개 · 알람 3개 등록"(또는 "모듈이 이미 있어 건너뜀")이 나오면 Ctrl+C
 Remove-Item Env:SHERLOG_SESSION, Env:SHERLOG_RESULT_DIR, Env:SHERLOG_SEED_LOGS, Env:PYTHONPATH
 ```
 
 - 시드는 등록만 한다. 결과 화면에 볼 데이터는 앱에서 새 분석으로 만든다. 무엇을 분석하면 무엇이 나와야 하는지는 `synthetic_logs\team\README.md`에 있다.
-- 모듈이 이미 있으면 모듈을, 프로파일이 이미 있으면 프로파일 등록을 건너뛴다. 기존 등록은 덮어쓰지 않는다.
+- 모듈이 이미 있으면 모듈 등록을 건너뛴다. 기존 등록은 덮어쓰지 않는다.
+- 프로파일은 시드가 아니라 BE가 넣는다(-310): 결과 DB에 프로파일이 하나도 없으면 실행할 때 기본 프로파일 `기본-v7`(규칙 `backend/parsing/profiles/dummy_etch.json`, 승인)을 넣는다. Electron 앱·미리보기 웹 모두 같고, AI 없이 바로 분석할 수 있다. 프로파일이 하나라도 있으면 아무것도 넣지 않는다.
 - 이 서버는 `0.0.0.0:8000`으로 뜬다. Windows 방화벽 창은 취소해도 로컬 등록은 된다. 8000번 포트가 쓰이고 있으면 뜨지 않는다.
 
 **멘토 시연 세트(-207):** 설치본과 함께 보내는 예시 로그다. 설비 하나(`EQ1`)에 PM 3대 × 1일(2026-10-06), 알람 파일 하나, PM마다 오류 공정 하나(PM1 S1 직접 오류 중단 · PM2 RS0 호출 연쇄 중단 · PM3 RS1 인터록 알람만)와 나머지 정상 공정이 있다. 폴더 안 `README.md`에 분석 설정값과 나와야 하는 사건(근거 파일·행)이 자동으로 적힌다.
