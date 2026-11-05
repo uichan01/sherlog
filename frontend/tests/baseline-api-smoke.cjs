@@ -62,7 +62,7 @@ async function allPages(method,input){const items=[];let cursor;do{const result=
   details.push(detail)
  }
  // Exercise the existing result UI, not just its transport: filter -> incident -> stored original line.
- const status=page.locator('.backend-job-main');await expect(status.getByRole('region',{name:'분석 실행 진행',exact:true})).toContainText('분석 완료',{timeout:12000});await status.getByRole('button',{name:'실제 저장 결과 보기',exact:true}).click()
+ const status=page.locator('.backend-job-main');await expect(status.getByRole('region',{name:'분석 실행 진행',exact:true})).toContainText('분석 완료',{timeout:12000});await status.getByRole('button',{name:'결과 보기',exact:true}).click()
  const result=page.locator('.actual-result-main');await result.getByRole('button',{name:'실제 이상 분석 열기',exact:true}).click();const panel=result.getByRole('region',{name:'실제 이상 분석',exact:true})
  await selectOption(panel.getByRole('combobox',{name:'코드 후보 종류',exact:true}),'duration');await panel.getByRole('button',{name:'사건 필터 적용',exact:true}).click();await panel.getByRole('button',{name:/코드 후보: duration/}).first().click();await expect(panel).toContainText('역할별 저장 근거')
  await panel.getByText('코드 수치 근거',{exact:true}).click();await expect(panel.locator('.actual-incident-detail')).toContainText(checked.baseline_id)
