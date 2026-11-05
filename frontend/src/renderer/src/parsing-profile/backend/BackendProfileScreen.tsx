@@ -12,7 +12,8 @@ import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
 import { BackendProfileModel, type BackendReadingSelection, type StatusFilter } from './model.ts'
 import { ValidationSummary, profileWarningLabel } from './ValidationSummary'
-import { ProposalDialog } from './ProposalDialog'
+import { Elapsed, ProposalDialog } from './ProposalDialog'
+import { forgetProposal, keptProposal } from './proposalModel.ts'
 import { BackendProfileReview } from './BackendProfileReview'
 import { Badge } from '../../components/ui/badge'
 import { SelectableTableRow } from '../../components/ui/selectable-table-row'
@@ -21,6 +22,7 @@ import '../layout.css'
 import './style.css'
 
 interface Editor { editing:boolean; name:string; version:number; rules:string; original:ApiParsingProfile|null }
+const noSubscription=()=>()=>{},noSnapshot=()=>null
 export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelection;api:BackendApi;onBack:()=>void;onSubmit?:(value:BackendReadingSelection)=>void}) {
   const [model]=useState(()=>new BackendProfileModel(api,logs)),state=useSyncExternalStore(model.subscribe,model.snapshot)
   const [editor,setEditor]=useState<Editor|null>(null),[editorError,setEditorError]=useState(''),[approveOpen,setApproveOpen]=useState(false)
@@ -42,6 +44,9 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
     if(await model.save(profile,editor.editing)){setEditor(null);setChooserOpen(false)}
   }catch(error){setEditorError(error instanceof SyntaxError?'규칙 JSON 문법을 확인해 주세요.':error instanceof Error?error.message:'규칙을 확인해 주세요.')}}
   const aiOff=state.aiEnabled===false
+  // -313: a proposal keeps running after its dialog closes; its progress or result shows here
+  const kept=keptProposal(logs),keptState=useSyncExternalStore(kept?.subscribe??noSubscription,kept?.snapshot??noSnapshot)
+  async function reviewKept(id:string){await model.select(id);if(model.snapshot().record?.profile_version!==id)return;forgetProposal(logs);await model.load();setReviewOpen(true)}
   const startProposal=()=>{setChooserOpen(false);setProposal({name:'',version:1,instructions:''})}
   const proposalDialog=proposal&&<ProposalDialog api={api} logs={logs} {...proposal} onClose={()=>setProposal(null)} onCreated={async id=>{await model.select(id);if(model.snapshot().record?.profile_version!==id)throw Error('저장된 후보를 열지 못했어요. 프로파일 목록에서 다시 선택해 주세요.');await model.load();setChooserOpen(false);setProposal(null);setReviewOpen(true)}}/>
   if(reviewOpen)return <main className="selection-main profile-main backend-profile-main reading-main"><h1 className="title-1" tabIndex={-1}>프로파일 검토</h1><AnalysisSteps current={2} logLabel={`${logs.date} · ${logs.moduleId}`} profileLabel={record?`${record.profile.name} v${record.profile.version}`:undefined}/><BackendProfileReview model={model} onBack={()=>setReviewOpen(false)} onRepropose={instructions=>{if(record)setProposal({name:record.profile.name,version:record.profile.version+1,instructions})}}/>{proposalDialog}</main>
@@ -52,9 +57,13 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
       <div className="profile-reading-content reading-panel-body">
         <div className="profile-current-selection profile-selection-row">
           <div className="profile-selection-copy"><span className="profile-selection-icon" aria-hidden="true"><FileTextIcon /></span><div className="profile-selection-identity"><span className="profile-selection-eyebrow">선택한 프로파일</span><div className="profile-selection-title">{record ? <><strong className="profile-selected-name">{record.profile.name}</strong><span className="profile-selected-version">버전 {record.profile.version}</span></> : <strong className="profile-selected-name">{state.loading || state.listing ? '불러오는 중…' : '프로파일을 선택해 주세요'}</strong>}<Badge variant="outline" className={`profile-status is-${record?.profile.status||'empty'}`}>{record ? ({draft:'초안',validated:'검증됨',approved:'승인됨'}[record.profile.status] || record.profile.status) : '선택 필요'}</Badge></div></div></div>
-          <div className="profile-selection-actions">{record?.profile.source==='llm'&&<Button variant="outline" size="sm" disabled={busy} onClick={()=>setReviewOpen(true)}>AI 후보 검토</Button>}<Button ref={chooserButton} aria-label="프로파일 선택" variant="outline" size="sm" disabled={busy} onClick={()=>setChooserOpen(true)}><ArrowLeftRightIcon aria-hidden="true" />{record?'프로파일 변경':'프로파일 선택'}</Button></div>
+          <div className="profile-selection-actions"><Button size="sm" aria-label="AI로 새 프로파일 만들기" disabled={busy||aiOff} onClick={startProposal}>AI 프로파일 생성</Button><Button size="sm" aria-label="수동 프로파일 등록" variant="outline" disabled={busy} onClick={event=>edit('new',event.currentTarget)}>수동 등록</Button>{record?.profile.source==='llm'&&<Button variant="outline" size="sm" disabled={busy} onClick={()=>setReviewOpen(true)}>AI 후보 검토</Button>}<Button ref={chooserButton} aria-label="프로파일 선택" variant="outline" size="sm" disabled={busy} onClick={()=>setChooserOpen(true)}><ArrowLeftRightIcon aria-hidden="true" />{record?'프로파일 변경':'프로파일 선택'}</Button></div>
         </div>
-        {!record && !state.loading && !state.listing && <div className="profile-empty-state"><p>{state.page?.items.length ? '프로파일을 선택해 주세요.' : '등록된 프로파일이 없어요.'}</p><Button aria-label="AI로 새 프로파일 만들기" disabled={busy||aiOff} onClick={startProposal}>AI 프로파일 생성</Button><Button aria-label="수동 프로파일 등록" variant="outline" disabled={busy} onClick={event=>edit('new',event.currentTarget)}>수동 등록</Button>{aiOff&&<span className="caption">AI 사용 꺼짐 · 분석 설정 › 분석 기본값 › 사내 LLM 사용 허용</span>}</div>}
+        {!record && !state.loading && !state.listing && <div className="profile-empty-state"><p>{state.page?.items.length ? '프로파일을 선택해 주세요.' : '등록된 프로파일이 없어요.'}</p></div>}
+        {aiOff&&<p className="caption">AI 사용 꺼짐 · 분석 설정 › 분석 기본값 › 사내 LLM 사용 허용</p>}
+        {!proposal&&keptState?.working&&keptState.startedAt&&<p role="status" className="profile-proposal-status">AI 후보 생성 중 · <Elapsed since={keptState.startedAt}/> 경과 <Button size="sm" variant="outline" onClick={()=>setProposal({name:keptState.name,version:keptState.version,instructions:keptState.instructions})}>창 열기</Button></p>}
+        {!proposal&&keptState?.created&&<p role="status" className="profile-proposal-status">AI 후보 준비됨 · {keptState.name} v{keptState.version} <Button size="sm" disabled={busy} onClick={()=>void reviewKept(keptState.created)}>검토</Button></p>}
+        {!proposal&&keptState&&!keptState.working&&!keptState.created&&keptState.failed&&<p role="alert" className="profile-proposal-status">AI 후보 생성 실패 · {keptState.failed} <Button size="sm" variant="outline" onClick={()=>setProposal({name:keptState.name,version:keptState.version,instructions:keptState.instructions})}>창 열기</Button></p>}
         {state.listError && !chooserOpen && <p role="alert">{state.listError} 프로파일 선택에서 다시 조회해 주세요.</p>}
         {state.error && <Alert variant="destructive" role="alert"><AlertTitle>프로파일 요청 실패</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>}
         <ValidationSummary value={validation||null} fresh={state.fresh}/>

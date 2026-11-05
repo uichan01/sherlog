@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ProposalModel,MAX_PROPOSAL_FILES} from '../src/renderer/src/parsing-profile/backend/proposalModel.ts'
+import {ProposalModel,MAX_PROPOSAL_FILES,proposalFor,keptProposal,forgetProposal} from '../src/renderer/src/parsing-profile/backend/proposalModel.ts'
 import {chooseSamples,suggestedKind,PROPOSAL_FILE_BYTES,PROPOSAL_TOTAL_BYTES} from '../src/renderer/src/parsing-profile/backend/proposalAutoSelect.ts'
 const logs={moduleId:'PM1',date:'20261015',resolvedPath:'C:/logs/20261015',dataSource:'backend'}
 const files=['sequence','submodule','alarm'].map(kind=>({source_root:'PM1',source_file:`20261015/${kind}.log`,date:logs.date,size:100,mtime:1}))
@@ -223,4 +223,32 @@ test('automatic selection does not guess arbitrary module filenames and respects
  assert.ok(picked.bytes<=PROPOSAL_TOTAL_BYTES);assert.equal(picked.oversize,1);assert.equal(picked.unknown,1)
  assert.deepEqual(new Set(picked.selected.map(x=>x.log_type)),new Set(['sequence','submodule','alarm']))
  assert.equal(chooseSamples(many,[],true,3).selected.length,3)
+})
+test('-313: picks stay within 4 MiB per file and 16 MiB in all, and the selection shows its bytes',async()=>{
+ const f=fixture(),four=PROPOSAL_FILE_BYTES,extra=[1,2].map(n=>({...files[0],source_file:`20261015/sequence${n}.log`}))
+ f.api.listCatalogFiles=async()=>ok({items:[{...files[0],size:four+1},...files.slice(1).map(file=>({...file,size:four})),...extra.map(file=>({...file,size:four}))],page:{provisional:false}})
+ await f.model.loadAll();f.model.choose(files[0],'sequence');assert.match(f.model.snapshot().error,/4 MiB/);assert.equal(f.model.snapshot().selected.length,0)
+ f.model.choose(files[1],'submodule');f.model.choose(files[2],'alarm');f.model.choose(extra[0],'sequence');f.model.choose(extra[1],'sequence')
+ assert.equal(f.model.selectedBytes(),PROPOSAL_TOTAL_BYTES);assert.equal(f.model.snapshot().selected.length,4)           // exactly 16 MiB is allowed
+ f.api.listCatalogFiles=async()=>ok({items:[...files.slice(1),...extra,{...files[0],source_file:'20261015/sequence3.log'}].map(file=>({...file,size:four})),page:{provisional:false}})
+ await f.model.load('module','next')
+ assert.equal(f.model.assign([{source:'module',source_root:'PM1',source_file:'20261015/sequence3.log'}],'sequence'),false);assert.match(f.model.snapshot().error,/16 MiB/)
+})
+test('-313: one proposal per module and date outlives its dialog; the result and start time stay until reviewed',async()=>{
+ const f=fixture(),first=proposalFor(f.api,logs);assert.equal(proposalFor(f.api,logs),first);assert.equal(keptProposal(logs),first)
+ first.initialize();await new Promise(resolve=>setImmediate(resolve));first.edit({name:'candidate',version:1});for(let i=0;i<3;i++)first.choose(files[i],['sequence','submodule','alarm'][i])
+ first.initialize();assert.equal(first.snapshot().selected.length,3)                 // reopening keeps the picks
+ const done=first.propose();assert.equal(first.snapshot().working,true);assert.equal(typeof first.snapshot().startedAt,'number')
+ assert.equal(proposalFor(f.api,logs,'other',2,'again'),first)                        // a running one is not replaced
+ assert.equal(await done,'candidate-v1');assert.equal(first.snapshot().created,'candidate-v1')
+ assert.equal(proposalFor(f.api,logs,'candidate',1,''),first)                          // reopening the same one
+ const next=proposalFor(f.api,logs,'candidate',2,'more rules');assert.notEqual(next,first) // a re-proposal starts fresh
+ assert.deepEqual([next.snapshot().name,next.snapshot().version,next.snapshot().instructions,next.snapshot().selected.length],['candidate',2,'more rules',0])
+ forgetProposal(logs);assert.equal(keptProposal(logs),undefined);assert.notEqual(proposalFor(f.api,logs),next);forgetProposal(logs)
+})
+test('-313: only a failed generation request counts as a failure; a picking error does not',async()=>{
+ const f=fixture();f.api.listCatalogFiles=async()=>ok({items:[{...files[0],size:PROPOSAL_FILE_BYTES+1}],page:{provisional:false}});await f.model.loadAll();f.model.choose(files[0],'sequence')
+ assert.match(f.model.snapshot().error,/4 MiB/);assert.equal(f.model.snapshot().failed,'')
+ const g=fixture();await ready(g);g.api.proposeProfile=async()=>failure('AI_TIMEOUT');assert.equal(await g.model.propose(),null);assert.ok(g.model.snapshot().failed)
+ g.api.proposeProfile=()=>new Promise(()=>{});void g.model.propose();assert.equal(g.model.snapshot().failed,'');f.model.dispose();g.model.dispose()
 })
