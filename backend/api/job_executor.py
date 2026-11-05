@@ -80,15 +80,19 @@ def load_baselines(ctx, config):
 
 
 def alarm_records_observed(ctx):
+    with ctx.service.database.reader() as unit:
+        return alarm_files_observed(unit, ctx.job_id)
+
+
+def alarm_files_observed(unit, job_id):
     """File presence alone cannot establish an observed zero alarm count.
 
     DATA can finish a read while leaving an incomplete final line unread, or
     preserving partial/unparsed lines. Keep such alarm coverage unknown in BE 2.
-    Date/window availability is checked separately by FileStageResult.
+    Date/window availability is checked separately by FileStageResult (ALARM_UNAVAILABLE issue).
     """
-    with ctx.service.database.reader() as unit:
-        files = unit.fetchall('SELECT log_type,size_bytes,read_offset,parse_stats_json FROM log_file '
-                              'WHERE job_id=? AND source_root=?', (ctx.job_id, 'alarm'))
+    files = unit.fetchall('SELECT log_type,size_bytes,read_offset,parse_stats_json FROM log_file '
+                          'WHERE job_id=? AND source_root=?', (job_id, 'alarm'))
     for file in files:
         saved = json.loads(file['parse_stats_json'])
         stats = saved.get('stats')
