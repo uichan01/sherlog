@@ -470,8 +470,10 @@ def test_patch_comparison_shows_the_new_abort_alarms_and_step_times(running, tmp
     got = response.json()
     aborted = [x for x in got['incidents'] if x['rule_id'] == 'process_aborted']
     assert [(x['before'], x['after'], x['change']) for x in aborted] == [(0, 1, 'added')]
-    errors = [x for x in got['incidents'] if x['rule_id'] == 'error']
-    assert (sum(x['before'] for x in errors), sum(x['after'] for x in errors)) == (0, len(truth['recovered_error_ids']))
+    # -307: only inside the picked processes. S5's recovered ERROR candidates are between processes (D01), so they are
+    # not compared; the abort's ERROR lines inside the aborted process are
+    assert [x for x in got['incidents'] if x['rule_id'] == 'error'] == [] and truth['recovered_error_ids']
+    assert [(x['before'], x['after'], x['change']) for x in got['events'] if x['template'] == 'Function aborted'] == [(0, 2, 'added')]
     alarms = {x['alarm_id']: x['change'] for x in got['alarms']}
     assert alarms['4101'] == alarms['4102'] == 'added'  # S5's function-abort alarms
     both = [x for x in got['steps'] if x['key'] == 'process' and x['process_type'] == 'PROC' and x['before_count'] and x['after_count']]

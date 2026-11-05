@@ -217,6 +217,8 @@ class PatchIncidentRow(ApiModel):
     template: str | None
     before: int = Field(ge=0)
     after: int = Field(ge=0)
+    before_seen: int = Field(ge=0)  # -307: 이 키가 나타난 고른 공정 수
+    after_seen: int = Field(ge=0)
     before_per_process: Number = Field(ge=0)
     after_per_process: Number = Field(ge=0)
     change: Change
@@ -233,6 +235,8 @@ class PatchAlarmRow(ApiModel):
     alarm_id: str | None
     before: int = Field(ge=0)
     after: int = Field(ge=0)
+    before_seen: int = Field(ge=0)  # -307: 이 키가 나타난 고른 공정 수
+    after_seen: int = Field(ge=0)
     before_per_process: Number = Field(ge=0)
     after_per_process: Number = Field(ge=0)
     change: Change
@@ -252,6 +256,8 @@ class PatchEventRow(ApiModel):
     template: str
     before: int = Field(ge=0)
     after: int = Field(ge=0)
+    before_seen: int = Field(ge=0)  # -307: 이 키가 나타난 고른 공정 수
+    after_seen: int = Field(ge=0)
     before_per_process: Number = Field(ge=0)
     after_per_process: Number = Field(ge=0)
     change: Change
@@ -279,7 +285,7 @@ class PatchStepRow(ApiModel):
 
 
 class PatchComparison(ApiModel):
-    """Steps use the picked processes; counts use the whole days (jobs) they belong to, per process of those days."""
+    """Steps and counts use only the picked processes (-307: counts inside their Run~End, per picked process)."""
     before_processes: int = Field(ge=1, le=500)
     after_processes: int = Field(ge=1, le=500)
     before_jobs: int = Field(ge=1, le=500)

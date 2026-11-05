@@ -10,7 +10,6 @@
 [2026/10/10 22:05:49.178][Module2] (  731-I-Func_code.cpp      ) submodule5 temp : 33.1
 [2026/10/10 22:05:49.180][Module2] (  597-I-Func_code.cpp      ) subfunction5 End.
 [2026/10/10 22:05:49.184][Module2] (  607-I-Func_code.cpp      ) Runtime is 0.212(sec)
-[2026/10/10 22:05:49.184][Module2] (  361-I-Func_code.cpp      ) WARNING : transient wait, recovered
 [2026/10/10 22:05:49.191][Module2] (  124-I-Func_code.cpp      ) [Submodule12] ===> End FUNCTION33 mode [SUCCESS]
 [2026/10/10 22:08:15.693][Module2] (  761-I-Func_code.cpp      ) [Submodule12] ===> Run FUNCTION33 arg1 mode.
 [2026/10/10 22:08:15.701][Module2] (  135-I-Func_code.cpp      ) subfunction4 Start.
@@ -23,8 +22,8 @@
 [2026/10/10 22:08:15.917][Module2] (  613-I-Func_code.cpp      ) submodule4 temp : 32.0
 [2026/10/10 22:08:15.918][Module2] (  570-I-Func_code.cpp      ) subfunction4 End.
 [2026/10/10 22:08:15.919][Module2] (  271-I-Func_code.cpp      ) Runtime is 0.226(sec)
-[2026/10/10 22:08:15.919][Module2] (  557-I-Func_code.cpp      ) WARNING : transient wait, recovered
 [2026/10/10 22:08:15.925][Module2] (  777-I-Func_code.cpp      ) [Submodule12] ===> End FUNCTION33 mode [SUCCESS]
+[2026/10/10 22:09:11.286][Module2] (  671-I-Func_code.cpp      ) WARNING : transient wait, recovered
 [2026/10/10 22:14:05.050][Module2] (  682-I-Func_code.cpp      ) [Submodule12] ===> Run FUNCTION32 mode.
 [2026/10/10 22:14:05.050][Module2] (  350-I-Func_code.cpp      ) wafer id : Wafer05
 [2026/10/10 22:14:05.054][Module2] (  889-I-Func_code.cpp      ) subfunction5 Start.
@@ -50,7 +49,6 @@
 [2026/10/10 22:23:44.782][Module2] (  336-I-Func_code.cpp      ) submodule2 temp : 29.9
 [2026/10/10 22:23:44.785][Module2] (  379-I-Func_code.cpp      ) subfunction2 End.
 [2026/10/10 22:23:44.789][Module2] (  316-I-Func_code.cpp      ) Runtime is 0.161(sec)
-[2026/10/10 22:23:44.789][Module2] (  197-I-Func_code.cpp      ) WARNING : transient wait, recovered
 [2026/10/10 22:23:44.792][Module2] (  560-I-Func_code.cpp      ) [Submodule12] ===> End FUNCTION33 mode [SUCCESS]
 [2026/10/10 22:24:30.410][Module2] (  150-I-Func_code.cpp      ) [Submodule12] ===> Run FUNCTION32 mode.
 [2026/10/10 22:24:30.417][Module2] (  337-I-Func_code.cpp      ) subfunction1 Start.
