@@ -11,7 +11,7 @@ const server=spawn(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),
  await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click()
  await page.getByRole('tab',{name:'AI 접속',exact:true}).click()
  const card=page.getByRole('region',{name:'AI 접속 설정',exact:true})
- await expect(card).toContainText('Electron 앱에서만 입력·저장할 수 있어요.')
+ await expect(card).toContainText('설치한 앱에서만 입력·저장')
  await expect(card.locator('input')).toHaveCount(0)
  await expect(card.getByRole('button')).toHaveCount(0)
  await card.scrollIntoViewIfNeeded();await page.screenshot({path:join(root,'test-results/AI_CONNECTION_BROWSER.png')})
