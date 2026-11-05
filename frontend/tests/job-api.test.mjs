@@ -58,7 +58,7 @@ function fixture(initialId='',auto=false){const calls=[];const api={getSettings:
 
 test('actual admission requires consent, exact validated scope and sends no baselines or invented counts',async()=>{
  const f=fixture(),m=f.model;await m.submit(false);assert.equal(f.calls.length,0);await m.submit(true);assert.deepEqual(f.calls[0],['create',{body:{module_id:'Module1',target_date:'20261015',profile_version:choice.profile_version,mode:'full',baselines:[],allow_alarm_unavailable:true}}]);assert.equal(m.snapshot().job.progress,0);assert.equal(m.snapshot().job.files_total,null);assert.equal(m.snapshot().job.lines_read,null);assert.equal(m.blocksNew(),true);await m.submit(true);assert.equal(f.calls.length,1);m.dispose()
- const g=fixture();g.api.getSettings=async()=>ok({modules:[{module_id:'Module1',equipment_id:'EQ1',pm:'Module1',root:{...root,masking_scope:'changed'}}]});await g.model.submit(true);assert.equal(g.calls.length,0);assert.match(g.model.snapshot().error,/変|바뀌/);g.model.dispose()
+ const g=fixture();g.api.getSettings=async()=>ok({modules:[{module_id:'Module1',equipment_id:'EQ1',pm:'Module1',root:{...root,masking_scope:'changed'}}]});await g.model.submit(true);assert.equal(g.calls.length,0);assert.match(g.model.snapshot().error,/변경/);g.model.dispose()
 })
 
 test('selected immutable baseline references are copied into admission without fabricated comparison results',async()=>{
@@ -85,7 +85,7 @@ test('running cancellation waits for server terminal state and completed race st
  const g=fixture();await g.model.submit(true);g.api.cancelJob=async()=>ok(job({status:'completed',progress:100,finished_at:'done'}));await g.model.cancel();assert.equal(g.model.snapshot().job.status,'completed');assert.equal(g.model.snapshot().job.progress,100);assert.equal(g.model.blocksNew(),false);g.model.dispose()
 })
 test('file pages are merged for one scroll list and stale/late responses are not converted to empty success',async()=>{
- const f=fixture();await f.model.submit(true);f.api.listJobFiles=async input=>{f.calls.push(['files',input]);return ok({items:[],page:{next_cursor:input.query.cursor?null:'signed-cursor',previous_cursor:null,provisional:Boolean(input.query.cursor)}})};await f.model.loadFiles();assert.deepEqual(f.calls.slice(-2),[['files',{path:{job_id:'job-1'},query:{limit:100}}],['files',{path:{job_id:'job-1'},query:{limit:100,cursor:'signed-cursor'}}]]);assert.equal(f.model.snapshot().files.page.provisional,true);assert.equal(f.model.snapshot().files.page.next_cursor,null);f.api.listJobFiles=async()=>fail(409,'CURSOR_STALE');await f.model.loadFiles();assert.equal(f.model.snapshot().files,null);assert.match(f.model.snapshot().filesError,/처음부터/);const pending=defer();f.api.listJobFiles=async()=>pending.promise;const loading=f.model.loadFiles();await f.model.cancel();pending.resolve(ok(page));await loading;assert.equal(f.model.snapshot().files,null);f.model.dispose()
+ const f=fixture();await f.model.submit(true);f.api.listJobFiles=async input=>{f.calls.push(['files',input]);return ok({items:[],page:{next_cursor:input.query.cursor?null:'signed-cursor',previous_cursor:null,provisional:Boolean(input.query.cursor)}})};await f.model.loadFiles();assert.deepEqual(f.calls.slice(-2),[['files',{path:{job_id:'job-1'},query:{limit:100}}],['files',{path:{job_id:'job-1'},query:{limit:100,cursor:'signed-cursor'}}]]);assert.equal(f.model.snapshot().files.page.provisional,true);assert.equal(f.model.snapshot().files.page.next_cursor,null);f.api.listJobFiles=async()=>fail(409,'CURSOR_STALE');await f.model.loadFiles();assert.equal(f.model.snapshot().files,null);assert.match(f.model.snapshot().filesError,/다시 조회/);const pending=defer();f.api.listJobFiles=async()=>pending.promise;const loading=f.model.loadFiles();f.api.listJobFiles=async()=>ok({items:[],page:{next_cursor:null,previous_cursor:null,provisional:false}});await f.model.cancel();pending.resolve(ok({items:[{file_id:'stale'}],page:{next_cursor:null,previous_cursor:null,provisional:false}}));await loading;await new Promise(r=>setTimeout(r,0));assert.deepEqual(f.model.snapshot().files.items,[]);f.model.dispose()  // -327: the cancelled job's list is read again; the late reply from before is dropped
 })
 test('wrong admission scope is uncertain and wrong job ID is never displayed as current job',async()=>{
  const f=fixture();f.api.createJob=async()=>ok(job({module_id:'Module2'}));await f.model.submit(true);assert.equal(f.model.snapshot().uncertain,true);assert.equal(f.model.snapshot().job,null);assert.equal(f.model.snapshot().suggestedId,'job-1');f.model.dispose()
@@ -115,4 +115,12 @@ test('-317: the wizard leaves on its own only when every date or the single job 
  const g=fixture(),batch=new BackendJobModel(g.api,{...structuredClone(choice),logs:{...choice.logs,dates:['20261015','20261016']}},'',false)
  g.api.createJob=async({body})=>ok(job({job_id:'job-'+body.target_date,target_date:body.target_date}))
  await batch.submit(true);assert.deepEqual(batch.snapshot().batchResults.map(row=>row.outcome),['accepted','accepted']);assert.equal(allAdmitted(batch.snapshot()),true);batch.dispose()
+})
+test('-327: a finished job reads its file list on its own; a running one waits until it ends',async()=>{
+ const done=fixture('job-1');done.api.getJob=async()=>ok(job({status:'completed',stage:'saving',progress:100,finished_at:'2026-10-28T00:01:00Z'}))
+ await done.model.initialize();await new Promise(r=>setTimeout(r,0))
+ assert.equal(done.calls.filter(c=>c[0]==='files').length,1);assert.ok(done.model.snapshot().files);assert.equal(done.model.snapshot().notice,'');done.model.dispose()
+ const running=fixture('job-1');running.api.getJob=async()=>ok(job({status:'parsing',stage:'parsing'}))
+ await running.model.initialize();await new Promise(r=>setTimeout(r,0))
+ assert.equal(running.calls.filter(c=>c[0]==='files').length,0);assert.equal(running.model.snapshot().files,null);running.model.dispose()
 })
