@@ -1,0 +1,23 @@
+[2026/10/08 22:01:51.856][Module3] (  464-I-Func_code.cpp      ) [Submodule10] ===> Run FUNCTION128 arg1 mode.
+[2026/10/08 22:01:51.860][Module3] (  360-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/08 22:01:51.884][Module3] (  499-I-Func_code.cpp      ) submodule2 temp : 27.1
+[2026/10/08 22:01:51.887][Module3] (  889-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/08 22:01:51.891][Module3] (  591-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/08 22:01:51.917][Module3] (  302-I-Func_code.cpp      ) submodule2 temp : 27.4
+[2026/10/08 22:01:51.920][Module3] (  284-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/08 22:01:51.924][Module3] (  563-I-Func_code.cpp      ) Runtime is 0.068(sec)
+[2026/10/08 22:01:51.933][Module3] (  267-I-Func_code.cpp      ) [Submodule10] ===> End FUNCTION128 mode [SUCCESS]
+[2026/10/08 22:45:53.637][Module3] (  680-I-Func_code.cpp      ) [Submodule10] ===> Run FUNCTION128 arg1 mode.
+[2026/10/08 22:45:53.637][Module3] (  170-I-Func_code.cpp      ) wafer id : Wafer15
+[2026/10/08 22:45:53.639][Module3] (  102-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/08 22:45:53.681][Module3] (  191-I-Func_code.cpp      ) submodule3 temp : 34.0
+[2026/10/08 22:45:53.682][Module3] (  668-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/08 22:45:53.685][Module3] (  343-I-Func_code.cpp      ) Runtime is 0.048(sec)
+[2026/10/08 22:45:53.687][Module3] (  122-I-Func_code.cpp      ) [Submodule10] ===> End FUNCTION128 mode [SUCCESS]
+[2026/10/08 22:53:57.628][Module3] (  569-I-Func_code.cpp      ) [Submodule10] ===> Run FUNCTION28 mode.
+[2026/10/08 22:53:57.628][Module3] (  367-I-Func_code.cpp      ) wafer id : Wafer15
+[2026/10/08 22:53:57.633][Module3] (  447-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/08 22:53:57.719][Module3] (  734-I-Func_code.cpp      ) submodule5 temp : 35.7
+[2026/10/08 22:53:57.722][Module3] (  303-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/08 22:53:57.724][Module3] (  288-I-Func_code.cpp      ) Runtime is 0.096(sec)
+[2026/10/08 22:53:57.726][Module3] (  545-I-Func_code.cpp      ) [Submodule10] ===> End FUNCTION28 mode [SUCCESS]

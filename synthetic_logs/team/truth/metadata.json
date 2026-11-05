@@ -1,0 +1,65 @@
+{
+  "generator": "log_generator/generate_site.py",
+  "rules_version": 2,
+  "seed": 42,
+  "normal_variation": 0.15,
+  "start_date": "2026-10-06",
+  "days": 5,
+  "alarm_layout": "pm",
+  "pms": [
+    {
+      "pm": "Module1",
+      "folder": "PM1",
+      "equipment_id": "EQ1",
+      "path_template": "{날짜}/PM1",
+      "alarm_root": "Module1_alarm",
+      "alarm_pm": "PM1",
+      "proc_runs": 110,
+      "post_runs": 109,
+      "scenario": "S1"
+    },
+    {
+      "pm": "Module2",
+      "folder": "PM2",
+      "equipment_id": "EQ2",
+      "path_template": "{날짜}/PM2",
+      "alarm_root": "Module2_alarm",
+      "alarm_pm": "PM2",
+      "proc_runs": 114,
+      "post_runs": 113,
+      "scenario": "RS0"
+    },
+    {
+      "pm": "Module3",
+      "folder": "PM3",
+      "equipment_id": "EQ3",
+      "path_template": "{날짜}/PM3",
+      "alarm_root": "Module3_alarm",
+      "alarm_pm": "PM3",
+      "proc_runs": 116,
+      "post_runs": 115,
+      "scenario": "RS1"
+    }
+  ],
+  "alarm_roots": {
+    "EQ1": "Module1_alarm",
+    "EQ2": "Module2_alarm",
+    "EQ3": "Module3_alarm"
+  },
+  "pm_aliases": {
+    "PM1": "Module1",
+    "PM2": "Module2",
+    "PM3": "Module3"
+  },
+  "assumptions": [
+    "알람 위치는 확정 전이다(5차 멘토링 질문). 기본은 PM마다 알람 루트, alarm_layout=\"equipment\"면 설비 하나에 알람 파일 하나다. 알람 줄의 PM 이름(PMN)은 로그 줄 머리 이름(ModuleN)과 달라 별칭으로 잇는다",
+    "Step 길이는 레시피·Step마다 고정: PROC 60~300초, POST 30~120초(10-21 멘토: Step 5분 이하, 레시피 60분 이하)",
+    "공정 사이 대기 15~45분, 공정과 무관한 함수 실행 PM마다 시간당 10회",
+    "같은 Submodule의 같은 함수는 겹쳐 돌지 않는다(겹침은 노이즈로 따로 넣는다, -173)",
+    "레시피는 공정마다 무작위다. FOUP(LOT)마다 웨이퍼 25장, 로드 포트는 A·B·C를 차례로 쓴다. 웨이퍼 k는 PM ((k-1) mod PM 수)+1이 맡아 PM n 로그의 웨이퍼 값은 늘 LOT.Xnn(n)이고 슬롯은 k-1이다. PM마다 제 몫을 차례로 돌고 FOUP 경계에서 서로 기다리지 않는다",
+    "PROC 안의 함수 Run 뒤에 그 공정 동안 바뀌지 않는 `wafer id : Wafer<k>` 줄이 있다(멘토 더미는 줄마다 무작위)",
+    "PM1은 날이 바뀌기 전 마지막 PROC를 23시 50분대에 시작해 자정 뒤에 끝내고, POST는 다음 날 시작한다"
+  ],
+  "synthetic_assumption": true,
+  "hardware_root_cause_verified": false
+}

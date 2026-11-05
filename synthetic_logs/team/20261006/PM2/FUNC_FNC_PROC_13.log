@@ -1,0 +1,11 @@
+[2026/10/06 13:47:54.695][Module2] (  267-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ1@261006134754/Module2/RUN/Process/Module2/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B02 DUMMYLOT002 16 mode.
+[2026/10/06 13:47:55.029][Module2] (  799-I-Func_code.cpp      ) [FUNC_FNC_PROC] TempChk => Disabled!
+[2026/10/06 13:47:55.034][Module2] (  402-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] WaitEndALC is MODE_SUCCESS..
+[2026/10/06 13:47:56.034][Module2] (  431-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Prepare Process.
+[2026/10/06 13:47:57.034][Module2] (  701-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 1 Step [STEPNAME5] Process.
+[2026/10/06 13:50:16.336][Module2] (  152-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 2 Step [STEPNAME4] Process.
+[2026/10/06 13:52:11.365][Module2] (  152-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 3 Step [Pressure] Process.
+[2026/10/06 13:54:53.631][Module2] (  572-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 4 Step [Etch] Process.
+[2026/10/06 13:54:53.836][Module2] (  798-I-Func_code.cpp      ) [FUNC_FNC_PROC] ERROR : Function aborted (Step 4 [Etch], AGN_GSP setflow)
+[2026/10/06 13:54:53.846][Module2] (  287-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> End  mode [ABORTED]
+[2026/10/06 13:54:54.846][Module2] (  875-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run ABORTED.

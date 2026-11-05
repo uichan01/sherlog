@@ -176,6 +176,27 @@ python log_generator/generate_site.py --baseline --output datasets/baseline-set 
 
 backend의 `tests/test_site_generator.py`가 정답의 기간별 값이 로그 줄에서 BE 정의로 잰 값과 같은지 확인합니다. 또 평균이 정해 둔 값의 표준오차 4배 안인지, 모든 Step 실행을 합친 σ 비율이 1 ± 0.1인지, 늘린 Step만 차이가 잡음보다 충분히 큰지도 봅니다. 기준 세트도 기본 프로파일로 모든 줄을 정답대로 읽는 등 사이트와 같은 테스트를 거칩니다.
 
+### 팀 공통 개발 세트 (`--team`, S15P31B107-306)
+
+```bash
+python log_generator/generate_site.py --team   # 저장소의 synthetic_logs/team을 다시 만든다
+```
+
+팀원 모두가 Electron에서 로컬 개발할 때 같이 쓰는 로그입니다. 저장소의 `synthetic_logs/team`에 올려 두어 최신 `dev`를 받으면 함께 갱신됩니다. 생성기를 바꾸면 위 명령으로 다시 만들어 같은 MR에 올립니다. `tests/test_site_generator.py`가 저장소 파일과 생성기 출력이 바이트까지 같은지 확인하므로, 다시 만들지 않으면 CI가 실패합니다. 줄별 정답(`labels.jsonl`, 60MB 넘음)은 올리지 않습니다. 위 세트들을 한 사이트(PM 3대 × 5일, 알람은 PM마다)의 날짜로 나눠 넣어서, 로그 루트 하나만 등록하면 모든 기능을 시험할 수 있습니다. 폴더 안 `README.md`에 등록 값, 날짜별 역할, 기능마다 고를 것과 나와야 하는 것이 정답 파일의 숫자로 적힙니다.
+
+| 날짜 | 들어 있는 것 | 정답 |
+|---|---|---|
+| 10-06 | PM마다 오류 시나리오 하나(시연 세트와 같은 S1·RS0·RS1) | `truth/incidents.json` |
+| 10-07~08 | 정상 공정만(정상 기준 기간) | `truth/baseline_truth.json`의 baseline |
+| 10-09 | Module2 `TEST_RCP_01` PROC Step 3만 +20%(비교 날) | `truth/baseline_truth.json`의 compare |
+| 10-10 | 패치 후(Step +60초, WARNING 줄, 알람 +3) | `truth/patch_diff.json` |
+
+- 모든 날의 Step 길이가 σ 5%로 흔들립니다(`--cv`). 그래서 비교 화면에 5% 근처 색이 몇 칸 나올 수 있습니다.
+- 패치 전으로는 10-08을 씁니다. 10-09는 PM2의 Step이 늘어난 날이라 패치와 무관한 차이가 섞입니다.
+- 시나리오·정상 기준·패치는 서로 다른 날에만 넣습니다. 같은 날에 겹치면 정답이 서로를 망가뜨리므로 `generate_site`가 오류로 거부합니다.
+- 이 옵션을 더해도 다른 세트(보통 사이트·시연·A/B·정상 기준)의 로그는 바이트까지 같습니다. 정답 JSON·README는 저장소에 올리는 파일을 어느 OS에서 만들어도 같도록 LF로 씁니다(전에는 Windows에서 CRLF).
+- 테스트는 사이트와 같은 불변식 4개, 정상 기준 정답, 패치 날의 줄·알람·Step 차이, 날짜가 겹치는 조합 거부를 봅니다. 실제 BE에서는 10-06 사건, PM2 10-08→10-10 패치 비교(Step 2 +66.6초, WARNING 0→34줄), 10-09 모듈 비교(PM2 Step 3 +16.7%)를 확인했습니다(11-05).
+
 생성 결과(`datasets/`)는 다시 만들 수 있으므로 Git에 넣지 않습니다(`.gitignore`).
 
 두 생성기 모두 **자기가 만든 폴더만** 지우고 다시 씁니다(`--ab`는 `<output>/A`·`<output>/B` 각각). 사이트 생성기는 `truth/metadata.json`의 `generator`, 시나리오 생성기는 실행 폴더(`S1_001` 등) `metadata.json`의 `source_generator`를 보고, 아니면 아무것도 지우지 않고 오류로 멈춥니다(-258). `--output`이 실제 로그 폴더를 잘못 가리켜도 그 안의 파일은 그대로 남습니다.
