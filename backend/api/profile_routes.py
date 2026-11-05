@@ -81,7 +81,12 @@ async def propose_profile(body: ProfileProposalRequest,request: Request,response
     service = getattr(get_runtime(request),'proposals',None)
     if service is None:
         raise ApiError(503,'NOT_READY','프로파일 제안 서비스가 준비되지 않았습니다.',retryable=True)
-    value,tag = await connected(request,service.propose(body))
+    try:
+        value,tag = await connected(request,service.propose(body))
+    except ApiError as error:
+        from api.proposal_diagnostics import record_failure
+        record_failure(service.profiles.database.settings.result_directory, request.state.request_id, error)
+        raise
     response.headers['ETag']=tag
     response.headers['Location']='/api/profiles/detail?' + urlencode({'profile_version':value.profile_version})
     response.headers['Cache-Control']='no-store'

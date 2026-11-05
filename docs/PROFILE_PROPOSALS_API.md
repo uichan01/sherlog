@@ -4,7 +4,9 @@
 
 ## 현재 구현 범위
 
-최신 구현은 `profile-proposal-v19-filename-slots`다. 선택 PM과 다른 Alarm 태그를 보존하고 원문으로 검증된 파일명 소속·날짜·시간 가변부를 저장한다. 내부 provider 입력의 `selected_file_kinds`·`observed_submodules`는 이미 선택한 표본에서만 계산한다. 추가 파일 조회나 공개 HTTP/FE 계약 변경은 없으며 기존 승인본을 자동 수정하지 않는다. 새 프로파일의 수동 승인과 전체 파일 별도 검증을 유지한다. [결과·제한](PROFILE_STAGED_RESULTS.md#파일명-가변부와-공정-파일-일반화)을 따른다. 아래 버전 설명은 이력이다.
+최신 작업 구현은 `profile-proposal-v20-source-filename-repair`다(-305, 로컬 브랜치). 기존 v19의 파일명 일반화에 더해, 모델이 상대 경로 전체에 적용한 규칙이나 소속 식별자를 일부만 캡처한 규칙을 실제 basename·본문 출처 근거로 보정한다. 근거가 부족한 파일에는 소속을 추정해 채우지 않고 기존 수동 검토를 유지한다. 공개 표본 선택 한도는 20→500개이며 읽기·토큰·시간 예산은 유지한다. [재현·검증·한계](PROFILE_STAGED_RESULTS.md#프로파일-생성-거부와-표본-선택-개선)를 따른다. 아래 버전 설명은 이력이다.
+
+실패 응답은 기존 `ErrorResponse.details`에 `generation.stage`(settings/rules/sample/schema/call_limit), `generation.log_type`, `samples.files.<0부터 시작하는 인덱스>`와 검토된 문제 코드를 제공한다. 예를 들어 `file_pattern_mismatch`, `missing_or_wrong_file_capture:submodule`을 FE가 한글 설명으로 바꾼다. 원문·프롬프트·모델 응답·키는 공개 진단에 포함하지 않는다. 결과 저장 폴더의 `profile-failures/<request_id>.json`에 같은 코드·상세와 기록 시각을 최대100건 보관한다. 저장 실패는 기존 API 오류를 대체하지 않는다. 과거 요청 ID의 상세는 소급 복구하지 못한다.
 
 최신 작업 버전은 `profile-proposal-v16-source-origin-errors`다. 소유 원문으로 확인한 공정 경로/인자·결과/End·status를 보완하고 같은 요청의 검증된 동일본문 Process규칙을 종류간 재사용한다. 공유규칙도 대상전체검사를 거치며 요청종료시 폐기한다. ERROR기록출처와본문참조를구분하고, 검증된헤더식별자의리터럴고정을보완한다. 공개요청/응답·DB·승인·기존예산은변경하지않는다. [조건·지원문법·실제검증](PROFILE_STAGED_RESULTS.md#공정-문법-및-출처-검증-보완)을따른다. 아래버전설명은이력이다.
 
@@ -107,7 +109,7 @@ FE는 기존 `listCatalogFiles`를 모듈용(`source` 생략 또는 `module`)과
 
 instructions는 선택이며 기본 빈 문자열, 최대 2000자다. 원문 전체·키를 넣는 용도가 아니며 generation에 저장하지 않는다. API가 사용자 문장의 모든 비밀을 자동 식별하는 기능은 제공하지 않는다. 세션·Host·Origin과 공통 ErrorResponse를 사용하고 쿼리·추가 필드·중복 파일 참조를 거부한다.
 
-Sequence/Submodule/Alarm은 각각 최소 1개, 전체 최대 20개다. log_type은 사용자가 지정한 제안용 표본 종류이며 파일명으로 확정한 종류가 아니다. selection은 module_id로 받는다(이름·별칭 불가). Sequence/Submodule은 선택 PM 루트만, Alarm은 설정에 전용 alarm_root가 있으면 그 루트(source_root=alarm)만 사용한다. 전용 루트가 없으면 선택 PM 루트의 Alarm 파일을 사용한다.
+Sequence/Submodule/Alarm은 각각 최소 1개, 전체 최대 500개다. log_type은 사용자가 확인한 제안용 표본 종류이며 파일명으로 확정한 종류가 아니다. FE 자동 선택은 등록 경로·파일명 관례로 추천한 뒤 사용자가 수정할 수 있다. selection은 module_id로 받는다(이름·별칭 불가). Sequence/Submodule은 선택 PM 루트만, Alarm은 설정에 전용 alarm_root가 있으면 그 루트(source_root=alarm)만 사용한다. 전용 루트가 없으면 선택 PM 루트의 Alarm 파일을 사용한다.
 
 source_file은 등록 root_dir 기준 상대 경로이며 카탈로그에서 선택 날짜의 실제 파일과 일치해야 한다. 절대 경로·부모 이동·역슬래시·다른 PM/날짜 참조를 거부한다. 실제 경계 밖 링크도 거부한다. 설정·파일의 크기/수정 시각/식별 정보/읽기 권한을 표본 선택과 저장 전에 대조한다.
 
@@ -116,6 +118,8 @@ source_file은 등록 root_dir 기준 상대 경로이며 카탈로그에서 선
 ## DATA 샘플링과 검증
 
 내용을 읽는 샘플러는 별도 자식 프로세스로 실행한다. DATA select_sample을 종류마다 한 번 호출하고 seed=0, 샘플 예산 18000토큰 추정치, 이어진 구간·모양별 대표 선택을 그대로 사용한다. 한 파일 4MiB, 전체 16MiB, 물리 행 128KiB, 파일당 100000행, 입출력 8MiB 한도로 메모리 사용을 제한한다. 초과는 일부 파일만 성공으로 저장하지 않고 503 QUERY_BUDGET_EXCEEDED다. 빈 필수 표본도 거부한다.
+
+선택 파일 크기를 본문 읽기·AI 호출 전에 검사한다. 파일4MiB/합계16MiB 초과이면 `details=[{"field":"samples.files","reason":"sample_read_budget"}]`로 대표 파일 선택을 안내한다. 선택 개수 500개가 LLM에 파일 전체를 전송하거나 하루치 전체를 검증한다는 뜻은 아니다. 이보다 큰 자료의 스트리밍 표본 추출은 이번 범위에 포함하지 않는다.
 
 DATA는 알려진 SEMES LOT/wafer 자리에서 발견한 값을 같은 모양의 가명으로 바꾼다. **전체 비밀·임의 장비 식별자에 대한 익명화가 아니다.** 상대 파일명과 원래 행 번호는 유지되고, 원문에 있는 경로·기타 식별자를 모두 지우지 않는다. 절대 등록 루트·자격증명은 provider 입력에 보내지 않는다. 새로운 형식/외부 전송 정책에서 추가 마스킹이 필요하면 DATA·AI와 먼저 형식을 정한다. 파일명의 날짜·시각과 원문 시각을 임의로 바꾸지 않는다.
 

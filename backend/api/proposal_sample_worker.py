@@ -6,10 +6,9 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from api.catalog_worker import contained, identity
+from api.proposal_limits import FILE_BYTES, TOTAL_BYTES
 from parsing.sampling import select_sample
 
-FILE_BYTES = 4 * 1024 * 1024
-TOTAL_BYTES = 16 * 1024 * 1024
 LINE_BYTES = 128 * 1024
 MAX_LINES = 100_000
 WIRE_BYTES = 8 * 1024 * 1024

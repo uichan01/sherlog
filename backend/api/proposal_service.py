@@ -7,6 +7,9 @@ import time
 from api.catalog_paging import digest
 from api.catalog_runner import CatalogRunner
 from api.errors import ApiError
+from api.models import ErrorDetail
+from api.proposal_diagnostics import public_diagnostics
+from api.proposal_limits import FILE_BYTES, TOTAL_BYTES
 from api.profile_models import Selection
 from api.profile_repository import public_record, record_tag
 from api.profile_service import PROBE
@@ -69,16 +72,23 @@ class ProposalService:
             catalogs[source] = self._result(await self.profiles.catalog.runner.run({'operation':'files',
                 'template':roots[source]['path_template'], 'pm':source, 'target_date':selection.target_date,
                 'profile':None if profile is None else profile.model_dump(mode='json')}))
-        for file in body.samples.files:
+        for file_index, file in enumerate(body.samples.files):
             item = next((item for item in catalogs[file.source_root]['items'] if item['source_file'] == file.source_file), None)
             if item is None:
                 raise ApiError(404, 'RESOURCE_NOT_FOUND', '선택한 날짜의 파일을 찾을 수 없습니다.')
             if profile is not None and item['log_type'] != file.log_type:
-                raise ApiError(422, 'UNSUPPORTED_PROFILE', '후보 파일 규칙이 선택한 로그 종류와 맞지 않습니다.')
+                raise ApiError(422, 'UNSUPPORTED_PROFILE', '후보 파일 규칙이 선택한 로그 종류와 맞지 않습니다.', details=[
+                    ErrorDetail(field='generation.stage', reason='settings'),
+                    ErrorDetail(field='generation.log_type', reason=file.log_type),
+                    ErrorDetail(field=f'samples.files.{file_index}', reason='file_pattern_mismatch')])
             metadata = LogFile.model_validate(item).model_copy(update={'log_type':file.log_type})
             selected.append({'source_root':file.source_root, 'source_file':file.source_file, 'log_type':file.log_type,
                 'path':str(root_dir(roots[file.source_root]['path_template']) / file.source_file),
                 'base':str(root_dir(roots[file.source_root]['path_template'])), 'metadata':metadata})
+        # Reject over-budget selections before reading file bodies or calling AI.
+        if any(f['metadata'].size > FILE_BYTES for f in selected) or sum(f['metadata'].size for f in selected) > TOTAL_BYTES:
+            raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '표본은 파일당 4 MiB, 전체 16 MiB 이내로 선택하세요.',
+                           details=[ErrorDetail(field='samples.files', reason='sample_read_budget')])
         proof = self._result(await self.profiles.catalog.runner.run({'files':[
             {'path':file['path'],'base':file['base']} for file in selected]},worker=PROBE))
         if not all(item['readable'] for item in proof['samples']):
@@ -145,8 +155,9 @@ class ProposalService:
                 raise timeout() from None
             except ProposalBudgetExceeded:
                 raise ApiError(422, 'TOKEN_BUDGET_EXCEEDED', '수정 요청의 전체 입력과 예약 출력을 30000토큰 안에 넣을 수 없습니다.') from None
-            except InvalidProposalResponse:
-                raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.') from None
+            except InvalidProposalResponse as error:
+                raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.',
+                               details=public_diagnostics(error, request, body)) from None
             except Exception:
                 raise ApiError(503, 'AI_UNAVAILABLE', 'AI 제공자를 사용할 수 없습니다.', retryable=True) from None
             try:
@@ -167,7 +178,9 @@ class ProposalService:
                             or (usage.input_tokens or 0) > CONTEXT_TOKENS-OUTPUT_TOKENS or (usage.output_tokens or 0) > OUTPUT_TOKENS):
                         raise ValueError('Actual per-call usage exceeded budget.')
             except (ValueError, TypeError):
-                raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.') from None
+                raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.', details=[
+                    ErrorDetail(field='generation.stage', reason='schema'),
+                    ErrorDetail(field='generation.log_type', reason=request.sample.log_type)]) from None
             return profile,output,count
 
         if getattr(self.provider,'parallel_kinds',False):
@@ -218,7 +231,8 @@ class ProposalService:
                         for file in before['files']]
                 report = await self.profiles.runner.run(jobs,profile,before['aliases'])
                 if not report.can_proceed or any(item.verdict=='none' or item.failed_files for item in report.log_types):
-                    raise ApiError(422, 'UNSUPPORTED_PROFILE', '후보 규칙의 200행 표본 검증을 통과하지 못했습니다.')
+                    raise ApiError(422, 'UNSUPPORTED_PROFILE', '후보 규칙의 200행 표본 검증을 통과하지 못했습니다.',
+                                   details=[ErrorDetail(field='generation.stage', reason='sample')])
                 final = await self._snapshot(body,profile)
                 if final['signature'] != before['signature']:
                     changed()

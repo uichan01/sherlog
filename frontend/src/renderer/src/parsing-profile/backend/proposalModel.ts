@@ -1,10 +1,12 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiLogFilePage, ApiSampleFile, ApiSettings } from '../../../../shared/api-types.ts'
 import type { LogSelection } from '../../log-selection/types.ts'
+import {chooseSamples, type AutoFile} from './proposalAutoSelect.ts'
 
 type Api = Pick<BackendApi,'getSettings'|'listCatalogFiles'|'proposeProfile'>
 export const sampleKey = (file: {source_root:string;source_file:string}) => JSON.stringify([file.source_root,file.source_file])
 export const proposalKinds = ['sequence','submodule','alarm'] as const
+export const MAX_PROPOSAL_FILES = 500
 export type SampleSource = 'module' | 'alarm'
 export type SampleRef = {source:SampleSource;source_root:string;source_file:string}
 type Catalog = {page:ApiLogFilePage|null;loading:boolean;error:string}
@@ -23,6 +25,28 @@ const messages:Record<string,string> = {
   ROOT_ACCESS_DENIED:'로그 경로에 접근할 권한이 없어요. 공유 경로 권한을 확인해 주세요.',
   ROOT_UNAVAILABLE:'로그 경로를 조회하지 못했어요. 연결을 확인한 뒤 다시 조회해 주세요.',
 }
+const diagnosticLabels:Record<string,string> = {
+  file_pattern_mismatch:'파일명 규칙이 표본 파일과 맞지 않음',
+  'missing_or_wrong_file_capture:submodule':'파일에서 하위 모듈 소속을 정확히 추출하지 못함',
+  file_pattern_matches_other_log_type:'다른 로그 종류의 파일까지 선택하는 규칙',
+  ambiguous_file_submodule:'하위 모듈 소속이 모호함',
+  missing_process_file_pattern:'공정 파일 선택 규칙 누락',
+  missing_process_type_map:'공정 종류 매핑 누락',
+  header_mismatch:'로그 머리말 형식 불일치',
+  ts_format_mismatch:'시각 형식 불일치',
+  ts_truncated:'시각 일부 누락',
+  'bad_format:ts':'시각을 해석하지 못함',
+  empty_message:'메시지 추출 누락',
+  no_rule_matched:'일치하는 파싱 규칙 없음',
+  'missing_capture:module':'모듈 소속 추출 누락',
+  'missing_or_wrong_capture:submodule':'하위 모듈 소속 추출 불일치',
+  'wrong_role:function_boundary':'함수 시작·종료 역할 불일치',
+  'wrong_capture:function':'함수 이름 추출 불일치',
+  'wrong_file_owner:submodule':'파일 소속과 추출한 모듈 불일치',
+  'consumed_without_capture:alarm_payload':'알람 메시지 일부 누락',
+  'identifier_probe:module':'다른 모듈 이름에 적용되지 않는 규칙',
+}
+const stageLabels:Record<string,string> = {settings:'파일·머리말 설정',rules:'파싱 규칙',sample:'표본 검증',schema:'응답 구조',call_limit:'자동 수정 횟수'}
 function unwrap<T>(response:BackendResult<T>):T {
   if(response.ok)return response.data
   const error=response.error
@@ -34,10 +58,21 @@ function unwrap<T>(response:BackendResult<T>):T {
     else if(error.message==='AI 제공자를 사용할 수 없습니다.')message='AI 생성 요청 처리 중 오류가 발생했어요. 접속 주소·인증·AI 서버 상태를 확인해 주세요.'
   }
   if(error.code==='VALIDATION_ERROR'&&error.details?.some(detail=>detail.field==='samples.files.source_root'))message='선택한 표본의 출처가 등록된 경로와 달라요. 파일 목록을 새로 조회하고 별도 알람 경로의 파일은 알람 목록에서 선택해 주세요.'
+  if(error.code==='UNSUPPORTED_PROFILE'&&error.details?.length){
+    const stage=stageLabels[error.details.find(d=>d.field==='generation.stage')?.reason??'']
+    const kind=error.details.find(d=>d.field==='generation.log_type')?.reason
+    const label=kind&&proposalKinds.includes(kind as ApiSampleFile['log_type'])?`${kind} / `:''
+    const problems=[...new Set(error.details.flatMap(d=>{
+      const file=/^samples\.files\.(\d{1,3})$/.exec(d.field??'')
+      return file&&Number(file[1])<MAX_PROPOSAL_FILES&&diagnosticLabels[d.reason]?[`표본 ${Number(file[1])+1}: ${diagnosticLabels[d.reason]}`]:[]
+    }))]
+    if(stage||problems.length)message=`AI 후보 검증에 실패했어요 (${label}${stage??'규칙·파일 검사'}). ${problems.slice(0,3).join(' / ')}${problems.length>3?' / 추가 오류 있음':''} 표본 종류와 원문 형식을 확인해 주세요.`
+  }
+  if(error.code==='QUERY_BUDGET_EXCEEDED'&&error.details?.some(d=>d.reason==='sample_read_budget'))message='표본 읽기 용량을 초과했어요. 파일당 4 MiB, 선택 파일 합계 16 MiB 이내로 대표 파일을 선택해 주세요.'
   if(typeof error.request_id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(error.request_id))message+=` (요청 ID: ${error.request_id})`
   throw Error(message)
 }
-interface State { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selected:ApiSampleFile[]; working:boolean; error:string; name:string; version:number; instructions:string; consent:boolean }
+interface State { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; error:string; name:string; version:number; instructions:string }
 const emptyCatalog=():Catalog=>({page:null,loading:false,error:''})
 export class ProposalModel {
   private state:State
@@ -48,7 +83,7 @@ export class ProposalModel {
   private listeners=new Set<()=>void>()
   constructor(api:Api,logs:LogSelection,name='',version=1,instructions='') {
     this.api=api;this.logs=structuredClone(logs)
-    this.state={catalogs:{module:emptyCatalog(),alarm:emptyCatalog()},alarmConfigured:null,configuring:false,selected:[],working:false,error:'',name,version,instructions,consent:false}
+    this.state={catalogs:{module:emptyCatalog(),alarm:emptyCatalog()},alarmConfigured:null,configuring:false,selecting:false,selectionNote:'',selected:[],working:false,error:'',name,version,instructions}
   }
   snapshot=()=>this.state
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
@@ -64,12 +99,12 @@ export class ProposalModel {
     if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error(messages.SOURCE_CHANGED)
     return {module,alarm:settings.alarm_roots?.[module.equipment_id]??null}
   }
-  initialize(){this.disposed=false;this.patch({configuring:false,working:false});void this.loadAll()}
+  initialize(){this.disposed=false;this.patch({configuring:false,working:false,selecting:false});void this.loadAll()}
   async loadAll(){
-    if(this.state.working||this.state.configuring||this.disposed)return
+    if(this.state.working||this.state.configuring||this.state.selecting||this.disposed)return
     const serial=++this.serial;this.catalogSerial.module++;this.catalogSerial.alarm++
     this.clearSelections();this.signature=''
-    this.patch({configuring:true,error:'',alarmConfigured:null,catalogs:{module:emptyCatalog(),alarm:emptyCatalog()}})
+    this.patch({configuring:true,error:'',selectionNote:'',alarmConfigured:null,catalogs:{module:emptyCatalog(),alarm:emptyCatalog()}})
     try{
       const settings=unwrap(await this.api.getSettings({}))
       if(serial!==this.serial||this.disposed)return
@@ -78,9 +113,9 @@ export class ProposalModel {
       await Promise.all([this.load('module'),...(context.alarm?[this.load('alarm')]:[])])
     }catch(error){if(serial===this.serial)this.patch({configuring:false,error:error instanceof Error?error.message:'설정을 불러오지 못했어요.'})}
   }
-  edit(value:Partial<Pick<State,'name'|'version'|'instructions'|'consent'>>){if(!this.state.working)this.patch({...value,error:''})}
+  edit(value:Partial<Pick<State,'name'|'version'|'instructions'>>){if(!this.state.working)this.patch({...value,error:''})}
   assign(files:SampleRef[],kind:ApiSampleFile['log_type']):boolean{
-    if(this.state.working||this.state.configuring||this.disposed||!files.length)return false
+    if(this.state.working||this.state.configuring||this.state.selecting||this.disposed||!files.length)return false
     const unique=[...new Map(files.map(file=>[sampleKey(file),file])).values()]
     for(const file of unique){
       const catalog=this.state.catalogs[file.source]
@@ -91,13 +126,13 @@ export class ProposalModel {
       }
     }
     const keys=new Set(unique.map(sampleKey)),rest=this.state.selected.filter(file=>!keys.has(sampleKey(file)))
-    if(rest.length+unique.length>20){this.patch({error:'표본은 전체 20개까지 선택할 수 있어요. 선택할 파일 수를 줄여 주세요.'});return false}
+    if(rest.length+unique.length>MAX_PROPOSAL_FILES){this.patch({error:`표본은 전체 ${MAX_PROPOSAL_FILES}개까지 선택할 수 있어요. 선택할 파일 수를 줄여 주세요.`});return false}
     for(const file of unique)this.selectionSources.set(sampleKey(file),file.source)
     this.patch({selected:[...rest,...unique.map(file=>({source_root:file.source_root,source_file:file.source_file,log_type:kind}))],error:''})
     return true
   }
   remove(files:Pick<SampleRef,'source_root'|'source_file'>[]){
-    if(this.state.working||this.state.configuring||this.disposed)return
+    if(this.state.working||this.state.configuring||this.state.selecting||this.disposed)return
     const keys=new Set(files.map(sampleKey))
     for(const key of keys)this.selectionSources.delete(key)
     this.patch({selected:this.state.selected.filter(file=>!keys.has(sampleKey(file))),error:''})
@@ -105,16 +140,16 @@ export class ProposalModel {
   sourceOf(file:Pick<SampleRef,'source_root'|'source_file'>):SampleSource|undefined{return this.selectionSources.get(sampleKey(file))}
   choose(file: {source_root:string;source_file:string},kind:string,source:SampleSource='module'){
     const catalog=this.state.catalogs[source]
-    if(this.state.working||this.state.configuring||catalog.loading||!catalog.page?.items.some(row=>sampleKey(row)===sampleKey(file)))return
+    if(this.state.working||this.state.configuring||this.state.selecting||catalog.loading||!catalog.page?.items.some(row=>sampleKey(row)===sampleKey(file)))return
     const rest=this.state.selected.filter(row=>sampleKey(row)!==sampleKey(file))
     if(kind&&!proposalKinds.includes(kind as ApiSampleFile['log_type']))return
     if(kind&&((source==='alarm'&&kind!=='alarm')||(source==='module'&&this.state.alarmConfigured&&kind==='alarm')))return
-    if(kind&&rest.length>=20){this.patch({error:'표본은 전체 20개까지 선택할 수 있어요.'});return}
+    if(kind&&rest.length>=MAX_PROPOSAL_FILES){this.patch({error:`표본은 전체 ${MAX_PROPOSAL_FILES}개까지 선택할 수 있어요.`});return}
     if(kind)this.selectionSources.set(sampleKey(file),source);else this.selectionSources.delete(sampleKey(file))
     this.patch({selected:kind?[...rest,{source_root:file.source_root,source_file:file.source_file,log_type:kind as ApiSampleFile['log_type']}]:rest,error:''})
   }
   async load(source:SampleSource='module',cursor?:string){
-    if(this.state.working||this.state.configuring||this.state.catalogs[source].loading||this.disposed||!this.signature||(source==='alarm'&&!this.state.alarmConfigured))return
+    if(this.state.working||this.state.configuring||this.state.selecting||this.state.catalogs[source].loading||this.disposed||!this.signature||(source==='alarm'&&!this.state.alarmConfigured))return
     const serial=++this.catalogSerial[source]
     if(!cursor)this.clearSelections(source)
     this.catalog(source,{loading:true,error:'',page:null})
@@ -130,7 +165,45 @@ export class ProposalModel {
       this.catalog(source,{page:structuredClone(page),loading:false})
     }catch(error){if(serial===this.catalogSerial[source]&&!this.disposed){this.clearSelections(source);this.catalog(source,{loading:false,error:error instanceof Error?error.message:'파일 목록 조회 실패'})}}
   }
+  async autoSelect(){
+    if(this.state.working||this.state.configuring||this.state.selecting||this.disposed||!this.signature||Object.values(this.state.catalogs).some(c=>c.loading))return
+    const serial=++this.serial;this.patch({selecting:true,error:'',selectionNote:''})
+    try{
+      const settings=unwrap(await this.api.getSettings({}))
+      if(serial!==this.serial||this.disposed)return
+      if(JSON.stringify(this.context(settings))!==this.signature)throw Error(messages.SOURCE_CHANGED)
+      const sources:SampleSource[]=this.state.alarmConfigured?['module','alarm']:['module'],files:AutoFile[]=[]
+      let capped=false
+      for(const source of sources){
+        let cursor:string|undefined;const seen=new Set<string>()
+        for(let pageNo=0;pageNo<10;pageNo++){
+          const page=unwrap(await this.api.listCatalogFiles({query:{module_id:this.logs.moduleId,target_date:this.logs.date,limit:500,...(source==='alarm'?{source:'alarm' as const}:{}),...(cursor?{cursor}:{})}}))
+          if(serial!==this.serial||this.disposed)return
+          if(page.page.provisional||page.items.some(f=>source==='alarm'&&f.source_root!=='alarm'))throw Error('파일 목록을 확정하지 못했어요. 목록을 새로 조회해 주세요.')
+          files.push(...page.items.map(f=>({...f,source})))
+          const next=page.page.next_cursor
+          if(!next)break
+          if(seen.has(next))throw Error('파일 목록이 반복되어 자동 선택을 중단했어요. 목록을 새로 조회해 주세요.')
+          seen.add(next);cursor=next;if(pageNo===9)capped=true
+        }
+      }
+      if(new Set(files.map(sampleKey)).size!==files.length)throw Error(messages.SOURCE_CHANGED)
+      const current=unwrap(await this.api.getSettings({}))
+      if(serial!==this.serial||this.disposed)return
+      if(JSON.stringify(this.context(current))!==this.signature)throw Error(messages.SOURCE_CHANGED)
+      const picked=chooseSamples(files,this.state.selected,Boolean(this.state.alarmConfigured),MAX_PROPOSAL_FILES)
+      const missing=proposalKinds.filter(k=>!picked.selected.some(f=>f.log_type===k))
+      for(const file of files)if(picked.selected.some(f=>sampleKey(f)===sampleKey(file)))this.selectionSources.set(sampleKey(file),file.source)
+      const note=`${picked.added}개 추가 · 전체 ${picked.selected.length}개. 파일명·등록 경로 기준 추천이므로 종류를 확인하세요.`+
+        (picked.unknown?` 종류 미확인 ${picked.unknown}개는 직접 지정하세요.`:'')+
+        (picked.oversize+picked.omitted?` 용량·개수 제한으로 ${picked.oversize+picked.omitted}개 제외.`:'')+
+        (missing.length?` ${missing.join('·')} 표본이 필요해요.`:'')+
+        (capped?' 파일 목록은 경로별 최대 5,000개까지 확인했어요.':'')
+      this.patch({selected:picked.selected,selecting:false,selectionNote:note})
+    }catch(error){if(serial===this.serial)this.patch({selecting:false,error:error instanceof Error?error.message:'표본 자동 선택에 실패했어요.'})}
+  }
   reason(){const s=this.state
+    if(s.selecting)return '표본 파일을 자동으로 선택하고 있어요.'
     if(s.working||s.configuring||Object.values(s.catalogs).some(c=>c.loading))return '요청을 처리하고 있어요.'
     if(s.alarmConfigured===null)return '설정과 파일 목록을 먼저 조회해 주세요.'
     if(!s.catalogs.module.page)return '모듈 파일 목록을 다시 조회해 주세요.'
@@ -138,7 +211,6 @@ export class ProposalModel {
     if(!s.name.trim()||s.name.trim().length>200||!Number.isSafeInteger(s.version)||s.version<1)return '이름과 1 이상의 정수 버전을 입력해 주세요.'
     if(s.instructions.length>2000)return '추가 요청은 2000자 이내로 입력해 주세요.'
     if(!proposalKinds.every(kind=>s.selected.some(file=>file.log_type===kind)))return 'Sequence·Submodule·Alarm 표본을 각각 1개 이상 지정해 주세요.'
-    if(!s.consent)return '선택한 표본으로 AI 제안을 요청하는 데 동의해 주세요.'
     return ''
   }
   async propose():Promise<string|null>{

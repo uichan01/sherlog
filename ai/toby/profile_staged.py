@@ -57,7 +57,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
 
         async def call(messages):
             if len(attempts)>=MAX_GENERATION_CALLS:
-                raise InvalidProposalResponse('Profile generation call limit exceeded')
+                raise InvalidProposalResponse('Profile generation call limit exceeded', stage='call_limit')
             messages=self._model_messages(messages)
             counted=self._count(messages)
             if counted+max_output_tokens>CONTEXT_TOKENS:
@@ -86,6 +86,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                 review['server_source_rule_repairs']=len(source_repairs)
             if file_repairs:
                 for kind,label in (('file_submodule_capture','server_file_owner_repairs'),
+                                   ('file_basename_or_owner','server_file_domain_repairs'),
                                    ('file_variable_slots','server_file_variable_repairs')):
                     if count:=sum(r['repair_kind']==kind for r in file_repairs):
                         review[label]=count
@@ -132,7 +133,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                 feedback=dict(stage='settings',total=preview['total'],passed=preview['passed'],
                               current_settings=preview['settings'],failures=preview['issues'][:24])
             else:
-                raise InvalidProposalResponse('Header/settings validation failed after bounded repairs')
+                raise InvalidProposalResponse('Header/settings validation failed after bounded repairs',
+                    stage='settings', issues=(preview.get('issues', []) if 'preview' in locals() else []))
 
             all_groups=preview['groups']
             groups_by_id={group['group_id']:group for group in all_groups}
@@ -321,6 +323,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                     # validation remains mandatory before any profile is stored.
                     pending_ids={group['group_id'] for group in batch}
                     logger.info('Profile batch incomplete: kind=%s groups=%s',request.sample.log_type,sorted(pending_ids))
-            raise InvalidProposalResponse('Full selected sample did not pass validation')
+            raise InvalidProposalResponse('Full selected sample did not pass validation', stage='sample',
+                                          issues=checked.get('issues', []) if checked else [])
         finally:
             await runner.close()

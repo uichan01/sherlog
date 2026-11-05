@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from pydantic import Field, model_validator
 
 from api.models import ApiModel
+from api.proposal_limits import MAX_FILES
 from api.profile_models import Selection
 
 Kind = Literal['sequence', 'submodule', 'alarm']
@@ -16,7 +17,7 @@ class SampleFile(ApiModel):
 
 
 class SampleSelection(Selection):
-    files: Annotated[list[SampleFile], Field(min_length=1, max_length=20)]
+    files: Annotated[list[SampleFile], Field(min_length=1, max_length=MAX_FILES)]
 
     @model_validator(mode='after')
     def complete_unique_selection(self):
