@@ -118,3 +118,7 @@
 .selection-log-preview .catalog-page-actions { padding:var(--space-3) var(--space-4); border-top:1px solid var(--line); }
 
 .catalog-files-scroll thead th { position:sticky;top:0;z-index:1;background:var(--surface-subtle); }
+
+.selection-batch-dates { padding:16px 20px; border-bottom:1px solid var(--line); display:grid; gap:10px; }
+.selection-batch-dates > div { display:flex; gap:8px; flex-wrap:wrap; }
+.selection-batch-dates p { margin:0; }

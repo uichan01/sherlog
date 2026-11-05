@@ -7,14 +7,15 @@ export const isActive=(job:ApiJobProgress|null)=>Boolean(job&&['queued','parsing
 export const jobStatus:Record<ApiJobProgress['status'],string>={queued:'접수·대기',parsing:'파싱 중',analyzing:'분석 중',completed:'서버 작업 완료',failed:'실패',cancelled:'취소됨'}
 const messages:Record<string,string>={JOB_IN_PROGRESS:'같은 모듈·날짜·분석 종류의 작업이 이미 대기 또는 진행 중이에요. 기존 작업을 확인해 주세요.',BUSY:'대기열이 가득 찼어요(최대 10개). 작업이 끝나거나 취소된 뒤 다시 접수해 주세요.',BACKEND_NOT_READY:'백엔드가 준비되지 않았어요. 연결 상태를 확인해 주세요.',RESOURCE_NOT_FOUND:'작업 또는 필요한 설정을 찾지 못했어요.',CURSOR_STALE:'파일 처리 목록이 바뀌었어요. 첫 페이지부터 다시 조회해 주세요.'}
 function unwrap<T>(value:BackendResult<T>):T{if(value.ok)return value.data;throw Error(messages[value.error.code]||`작업 요청에 실패했어요 (${value.error.code}).`)}
-export interface BackendJobState { id:string; job:ApiJobProgress|null; submitting:boolean; reading:boolean; cancelling:boolean; cancelRequested:boolean; uncertain:boolean; notFound:boolean; error:string; notice:string; files:ApiJobFilePage|null; filesLoading:boolean; filesError:string; suggestedId:string }
+export interface BatchAdmissionRow { date:string; outcome:'waiting'|'submitting'|'accepted'|'duplicate'|'full'|'failed'|'uncertain'|'not_sent'; message:string; jobId:string; job:ApiJobProgress|null }
+export interface BackendJobState { id:string; job:ApiJobProgress|null; submitting:boolean; reading:boolean; cancelling:boolean; cancelRequested:boolean; uncertain:boolean; notFound:boolean; error:string; errorCode:string; notice:string; files:ApiJobFilePage|null; filesLoading:boolean; filesError:string; suggestedId:string; batchResults:BatchAdmissionRow[]; batchComplete:boolean }
 export class BackendJobModel {
   readonly viewKey=crypto.randomUUID()
   readonly choice:BackendReadingSelection|null
   readonly initialId:string
   private api:JobApi;private auto:boolean;private timer:ReturnType<typeof setTimeout>|undefined;private lastRead=0;private epoch=0;private fileSerial=0;private submitSerial=0
   private listeners=new Set<()=>void>()
-  private state:BackendJobState={id:'',job:null,submitting:false,reading:false,cancelling:false,cancelRequested:false,uncertain:false,notFound:false,error:'',notice:'',files:null,filesLoading:false,filesError:'',suggestedId:''}
+  private state:BackendJobState={id:'',job:null,submitting:false,reading:false,cancelling:false,cancelRequested:false,uncertain:false,notFound:false,error:'',errorCode:'',notice:'',files:null,filesLoading:false,filesError:'',suggestedId:'',batchResults:[],batchComplete:false}
   constructor(api:JobApi,choice:BackendReadingSelection|null,initialId='',autoPoll=true){this.api=api;this.choice=choice?structuredClone(choice):null;this.initialId=initialId;this.auto=autoPoll;this.state={...this.state,id:initialId}}
   snapshot=()=>this.state
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
@@ -30,15 +31,45 @@ export class BackendJobModel {
     if(old&&old.job_id===id&&(old.module_id!==job.module_id||old.target_date!==job.target_date||old.profile_version!==job.profile_version||old.mode!==job.mode||(!isActive(old)&&old.status!==job.status)))throw Error('이미 확인한 작업 정보나 종료 상태가 달라졌어요.')
   }
   private apply(job:ApiJobProgress){this.patch({id:job.job_id,job:structuredClone(job),reading:false,submitting:false,cancelling:false,uncertain:false,notFound:false,error:''});this.schedule()}
+  private async submitBatch(dates:string[]){
+    const serial=++this.submitSerial
+    let rows:BatchAdmissionRow[]=dates.map(date=>({date,outcome:'waiting',message:'접수 대기',jobId:'',job:null}))
+    const publish=(index:number,change:Partial<BatchAdmissionRow>)=>{rows=rows.map((row,i)=>i===index?{...row,...change}:row);this.patch({batchResults:structuredClone(rows)})}
+    this.patch({submitting:true,error:'',batchResults:rows})
+    try{
+      const settings=unwrap(await this.api.getSettings({}));if(serial!==this.submitSerial)return
+      const module=settings.modules.find(row=>row.module_id===this.choice!.logs.moduleId)
+      if(!module||module.root.path_template!==this.choice!.validation.roots[module.pm]?.path_template||module.root.path_template.replaceAll('{날짜}',this.choice!.logs.date)!==this.choice!.logs.resolvedPath)throw Error('모듈 경로가 바뀌었어요. 로그 선택에서 다시 확인해 주세요.')
+      for(let i=0;i<dates.length;i++){
+        if(serial!==this.submitSerial)return
+        publish(i,{outcome:'submitting',message:'접수 중…'})
+        const choice=structuredClone(this.choice!)
+        choice.logs={...choice.logs,date:dates[i],dates:undefined,resolvedPath:module.root.path_template.replaceAll('{날짜}',dates[i])}
+        const child=new BackendJobModel(this.api,choice,'',false)
+        await child.submit(true);const state=child.snapshot();child.dispose()
+        if(serial!==this.submitSerial)return
+        if(state.job)publish(i,{outcome:'accepted',message:'접수됨',jobId:state.job.job_id,job:state.job})
+        else publish(i,{outcome:state.uncertain?'uncertain':state.errorCode==='JOB_IN_PROGRESS'?'duplicate':state.errorCode==='BUSY'?'full':'failed',message:state.error||'접수 응답을 확인하지 못했어요.',jobId:state.suggestedId})
+        if(state.uncertain){for(let j=i+1;j<dates.length;j++)publish(j,{outcome:'not_sent',message:'앞선 요청의 결과가 불명확해 보내지 않았어요.'});break}
+      }
+    }catch(error){if(serial!==this.submitSerial)return;rows=rows.map(row=>row.outcome==='waiting'?{...row,outcome:'not_sent',message:error instanceof Error?error.message:'설정을 확인하지 못해 접수하지 않았어요.'}:row);this.patch({batchResults:rows})}
+    if(serial!==this.submitSerial)return
+    const first=rows.find(row=>row.job)?.job
+    if(first)this.apply(first)
+    this.patch({submitting:false,batchComplete:true,batchResults:structuredClone(rows),notice:'날짜별 접수 결과를 확인해 주세요. 접수된 작업은 그대로 진행해요.'})
+  }
   async submit(acknowledged:boolean){
-    if(!this.choice||!acknowledged||this.state.id||this.state.submitting||this.state.uncertain||this.state.suggestedId)return
+    if(!this.choice||!acknowledged||this.state.id||this.state.submitting||this.state.uncertain||this.state.suggestedId||this.state.batchComplete)return
+    const dates=this.choice.logs.dates
+    if(dates&&(!dates.length||dates.length>10||new Set(dates).size!==dates.length||!dates.includes(this.choice.logs.date)||dates.some(date=>!/^\d{8}$/.test(date)))){this.patch({error:'중복 없는 날짜를 1~10개 선택해 주세요.'});return}
+    if(dates&&dates.length>1)return this.submitBatch([...dates].sort())
     const serial=++this.submitSerial;let sent=false;this.patch({submitting:true,error:'',notice:'',suggestedId:''})
     try {const settings=unwrap(await this.api.getSettings({}));if(serial!==this.submitSerial)return
       const module=settings.modules.find(row=>row.module_id===this.choice!.logs.moduleId),expected=module&&this.choice.validation.roots[module.pm]
       if(!module||module.root.path_template.replaceAll('{날짜}',this.choice.logs.date)!==this.choice.logs.resolvedPath||!expected||module.root.source_type!==expected.source_type||module.root.masking_scope!==expected.masking_scope)throw Error('검증 이후 모듈 경로/출처가 바뀌었어요. 로그 선택과 프로파일을 다시 확인해 주세요.')
       const body:ApiJobCreate={module_id:this.choice.logs.moduleId,target_date:this.choice.logs.date,profile_version:this.choice.profile_version,mode:'full',baselines:structuredClone(this.choice.baselines||[]),allow_alarm_unavailable:this.choice.allow_alarm_unavailable}
       sent=true;const response=await this.api.createJob({body});if(serial!==this.submitSerial)return
-      if(!response.ok){const code=response.error.code,existing=response.error.details?.find(item=>item.field==='job_id')?.reason||'';this.patch({submitting:false,error:messages[code]||`작업 접수에 실패했어요 (${code}).`,suggestedId:code==='JOB_IN_PROGRESS'?existing:'',uncertain:(response.status===0&&code!=='BACKEND_NOT_READY')||response.status>=500&&!['BUSY','BACKEND_NOT_READY','ROOT_UNAVAILABLE','QUERY_BUDGET_EXCEEDED'].includes(code)});return}
+      if(!response.ok){const code=response.error.code,existing=response.error.details?.find(item=>item.field==='job_id')?.reason||'';this.patch({submitting:false,errorCode:code,error:messages[code]||`작업 접수에 실패했어요 (${code}).`,suggestedId:code==='JOB_IN_PROGRESS'?existing:'',uncertain:(response.status===0&&code!=='BACKEND_NOT_READY')||response.status>=500&&!['BUSY','BACKEND_NOT_READY','ROOT_UNAVAILABLE','QUERY_BUDGET_EXCEEDED'].includes(code)});return}
       const job=response.data;this.patch({suggestedId:job.job_id});this.check(job,job.job_id,true);this.epoch++;this.lastRead=Date.now();this.apply(job);this.patch({notice:'분석 작업을 접수했어요. 서버의 처리 상태를 확인하고 있어요.'})
     }catch(error){if(serial===this.submitSerial)this.patch({submitting:false,uncertain:sent,error:error instanceof Error?error.message:'접수 응답을 확인하지 못했어요.'})}
   }

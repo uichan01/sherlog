@@ -6,6 +6,30 @@ import { createMockAdapter } from '../src/renderer/src/log-selection/mockAdapter
 import { MOCK_MODULES } from '../src/renderer/src/log-selection/fixtures.ts'
 
 const day = date => ({ date, hasLogs: true, analyzed: date === '20261014' })
+
+test('backend multi dates toggle, cap at ten, survive month changes and restore drafts',async()=>{
+ const api=()=>adapter({source:'backend',loadRegistered:async()=>({modules:structuredClone(MOCK_MODULES),initialMonth:'2026-10'}),getMonth:async(_id,month)=>Array.from({length:14},(_,i)=>day(month.replace('-','')+String(i+1).padStart(2,'0')))})
+ const m=new SelectionModel(api());await m.loadRegistered()
+ for(let i=1;i<=11;i++)await m.chooseDate('202610'+String(i).padStart(2,'0'))
+ assert.equal(m.snapshot().dates.length,10);assert.match(m.snapshot().dateNotice,/10/)
+ await m.chooseDate('20261001');assert.equal(m.snapshot().dates.length,9)
+ await m.changeMonth(1);assert.equal(m.snapshot().dates.length,9)
+ await m.chooseDate('20261101');assert.equal(m.selection().dates.length,10)
+ const restored=new SelectionModel(api(),m.draft());await restored.loadRegistered()
+ assert.deepEqual(restored.selection().dates,m.selection().dates)
+ assert.equal(restored.selection().summary.date,'20261101')
+ await restored.removeDate('20261002');assert.equal(restored.selection().dates.length,9)
+ await restored.chooseModule('module2');assert.deepEqual(restored.snapshot().dates,[]);assert.equal(restored.selection(),null)
+ m.dispose();restored.dispose()
+})
+
+test('backend changed month removes only unavailable selected dates in that month and rejects stale replies',async()=>{
+ const pending=deferred();let first=true
+ const m=new SelectionModel(adapter({source:'backend',loadRegistered:async()=>({modules:structuredClone(MOCK_MODULES),initialMonth:'2026-10'}),getMonth:async(_id,month)=>month==='2026-10'?(first?[day('20261014')]:[]):pending.promise}))
+ await m.loadRegistered();await m.chooseDate('20261014');const old=m.changeMonth(1);first=false;await m.changeMonth(-1)
+ assert.deepEqual(m.snapshot().dates,[]);pending.resolve([day('20261101')]);await old
+ assert.equal(m.snapshot().month,'2026-10');assert.deepEqual(m.snapshot().dates,[]);assert.equal(m.selection(),null);m.dispose()
+})
 test('calendar keyboard skips unavailable dates, keeps week/weekday meaning and never wraps month', () => {
   const dates = ['20261006','20261007','20261013','20261014','20261016','20261020']
   assert.equal(calendarFocusDate(dates, '20261007', 'ArrowRight'), '20261013')
