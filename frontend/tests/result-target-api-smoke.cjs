@@ -53,7 +53,7 @@ async function byDate(dialog, date) {
   await initialDialog.getByRole('button',{name:/2026\/10\/06 SYNTHETIC_EQ Module1 .*결과 열기$/}).click()
   await expect(initialDialog).not.toBeVisible()
   await expect(page.locator('.actual-result-main h1')).toHaveText('이상 분석')
-  await page.locator('.actual-result-main').getByRole('button',{name:'실행 목록으로',exact:true}).click()
+  await nav().getByRole('button',{name:'웨이퍼',exact:true}).click()  // -319: 오른쪽 위 '실행 목록으로'를 뺌. 이상 분석에서는 사이드 메뉴로 간다
   const main = page.locator('.actual-result-main'), current = main.getByRole('region', { name: '현재 분석 대상', exact: true })
   await expect(current).toContainText('SYNTHETIC_EQ')
   const executions=main.getByRole('region',{name:'공정 실행 목록',exact:true})
