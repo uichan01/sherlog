@@ -31,7 +31,7 @@ export class ComparisonModel{
  // 비교 요청과 따로 센다: 그룹 추가 창에서 분석을 골라도 진행 중인 모듈 비교 결과가 버려지지 않게
  pickJob(id:string){const job=this.state.jobs?.items.find(x=>x.job_id===id)??null,first=this.state.groups[0],n=++this.picking;this.patch({pick:{job,runs:null,scope:first?scopeKey(first):'',ids:[]}});if(!job)return
   return (async()=>{try{const runs:ApiExecution[]=[];let cursor:string|undefined;do{const p=take(await this.api.listExecutions({path:{job_id:id},query:{execution_type:'process',limit:500,...(cursor?{cursor}:{})}}));if(p.items.some(x=>x.job_id!==id||x.execution_type!=='process'))throw Error('공정 목록 범위가 다름');runs.push(...p.items);if(runs.length>500)throw Error('한 분석의 공정은 500개까지');cursor=p.page.next_cursor||undefined}while(cursor)
-   if(!this.disposed&&n===this.picking&&this.state.pick.job?.job_id===id)this.patch({pick:{...this.state.pick,runs}})}catch(e){if(!this.disposed&&n===this.picking)this.patch({error:e instanceof Error?e.message:'공정 목록 읽기 실패'})}})()}
+   if(!this.disposed&&n===this.picking&&this.state.pick.job?.job_id===id)this.patch({pick:{...this.state.pick,runs}})}catch(e){if(!this.disposed&&n===this.picking)this.patch({error:e instanceof Error?e.message:'공정 목록 읽기 실패',pick:{...this.state.pick,job:null}})}})()}  // 실패하면 '읽는 중'을 지우고 다시 고를 수 있게
  pickScope(value:string){if(!this.state.groups.length)this.patch({pick:{...this.state.pick,scope:value,ids:[]}})}
  private pickable(){const {runs,scope}=this.state.pick;return (runs??[]).filter(x=>scopeKey(usable(x))===scope)}
  pickToggle(id:string){const p=this.state.pick;if(!this.pickable().some(x=>x.execution_id===id))return;this.patch({pick:{...p,ids:p.ids.includes(id)?p.ids.filter(x=>x!==id):[...p.ids,id]}})}
