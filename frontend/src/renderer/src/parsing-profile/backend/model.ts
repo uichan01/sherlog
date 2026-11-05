@@ -88,6 +88,8 @@ export class BackendProfileModel {
     }catch(error){if(serial===this.mutationSerial)this.fail(error)}
   }
   selection(){const s=this.state;if(this.busy()||s.conflict||s.record?.profile.status!=='approved'||!s.fresh||!s.live||!reportAllows(s.live)||(s.live.warnings.length&&!s.warningsAccepted))return null;return structuredClone({source:'backend' as const,logs:this.logs,profile_version:s.record.profile_version,allow_alarm_unavailable:s.live.allow_alarm_unavailable,validation:s.live})}
+  // -322: checking other modules re-saves the profile's last validation, so take the new tag (approved rules do not change)
+  async refreshTag(){const id=this.state.selectedId;if(!id||this.busy())return;try{const detail=tagged(await this.api.getProfile({query:{profile_version:id}}));if(this.state.selectedId===id&&detail.value.profile_version===id)this.patch({etag:detail.etag})}catch{/* the next request reports a stale tag */}}
   dispose=()=>{this.listSerial++;this.detailSerial++;this.mutationSerial++}
 }
-export type BackendReadingSelection = NonNullable<ReturnType<BackendProfileModel['selection']>> & {baselines?:import('../../../../shared/api-types.ts').ApiBaselineChoice[]}
+export type BackendReadingSelection = NonNullable<ReturnType<BackendProfileModel['selection']>> & {baselines?:import('../../../../shared/api-types.ts').ApiBaselineChoice[];targets?:import('./targetChecks.ts').BackendTarget[];excluded?:import('../../log-selection/types.ts').ModuleTarget[]}
