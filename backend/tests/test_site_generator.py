@@ -452,3 +452,18 @@ def test_rejects_roles_that_would_share_a_day(tmp_path):
     for kwargs in (dict(patched=True), dict(step_cv=0.05), dict(step_cv=0.05, baseline_days=(1, 3), patched=True, patch_from=3)):
         with pytest.raises(ValueError):
             generate_site(tmp_path / "x", **base, **kwargs)
+
+
+def test_committed_team_logs_match_the_generator(team):
+    """저장소의 synthetic_logs/team(팀이 같이 쓰는 로그)이 생성기 출력과 바이트까지 같다. 최신 dev를 받으면 로그도 최신이어야
+    하므로, 생성기를 바꾸고 다시 만들지 않으면 실패한다. 줄별 정답(labels.jsonl)은 크고 개발에 안 쓰여 올리지 않는다."""
+    out, _ = team
+    fix = "python log_generator/generate_site.py --team 으로 다시 만들어 같은 MR에 올린다"
+
+    def files(root):
+        return {p.relative_to(root).as_posix(): p for p in root.rglob("*") if p.is_file() and p.name != "labels.jsonl"}
+
+    want, have = files(out), files(REPO / "synthetic_logs" / "team")
+    assert want.keys() == have.keys(), f"파일 목록이 다르다 ({sorted(want.keys() ^ have.keys())[:5]}). {fix}"
+    changed = sorted(k for k in want if want[k].read_bytes() != have[k].read_bytes())
+    assert not changed, f"내용이 다르다 ({changed[:5]}, 모두 {len(changed)}개). {fix}"

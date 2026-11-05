@@ -22,7 +22,7 @@ python log_generator/generate_site.py --demo --output datasets/demo   # 멘토 �
 python log_generator/generate_site.py --day --output datasets/site-day   # PM 3 · 1일 · PM마다 약 176MB·파일 2,200여 개
 python log_generator/generate_site.py --ab --output datasets/patch-ab   # <output>/A(패치 전) · <output>/B(패치 후), PM 3 · 1일
 python log_generator/generate_site.py --baseline --output datasets/baseline-set   # PM 3 · 3일(기준 2일 + 비교 1일), cv 5%
-python log_generator/generate_site.py --team --output datasets/team   # 팀 공통 개발용(-306): PM 3 · 5일, 사건·기준·비교·패치 날 + README
+python log_generator/generate_site.py --team   # 팀 공통 개발용(-306): 저장소의 synthetic_logs/team을 다시 만든다(PM 3 · 5일 + README)
 """
 from __future__ import annotations
 
@@ -361,7 +361,7 @@ def write_lines(path: Path, lines: list[str]) -> None:
 
 
 def write_json(path: Path, data: object) -> None:
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")  # OS와 무관하게 LF
 
 
 def prepare(output: Path) -> None:
@@ -460,9 +460,9 @@ def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, 
     }
     (output / "truth").mkdir()
     (output / "truth" / "labels.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in labels),
-                                                   encoding="utf-8")
+                                                   encoding="utf-8", newline="\n")
     (output / "truth" / "processes.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in processes),
-                                                      encoding="utf-8")
+                                                      encoding="utf-8", newline="\n")
     if scenarios:
         write_json(output / "truth" / "incidents.json",
                    [b.incident(places[b.pm], alarm_places[b.pm], alarm_pm) for b, alarm_pm in builders if b.scenario])
@@ -591,7 +591,7 @@ def generate_site_day(output: Path, *, pms: int = 3, seed: int = 42, variation: 
     }
     (output / "truth").mkdir()
     (output / "truth" / "processes.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in processes),
-                                                      encoding="utf-8")
+                                                      encoding="utf-8", newline="\n")
     write_json(output / "truth" / "metadata.json", metadata)
     return metadata
 
@@ -636,7 +636,7 @@ def write_demo_readme(output: Path, meta: dict) -> None:
               "- PM마다 공정과 무관한 알람 4~6건(ACT·CLR, 일부 RCV)이 있다.",
               "- 근거 위치는 이 폴더 기준 `날짜 폴더/모듈 폴더/파일:행`(알람은 `alarm/날짜.log:행`)이다. "
               "줄별 정답은 `truth/labels.jsonl`, 사건 정답은 `truth/incidents.json`."]
-    (output / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (output / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
 def write_team_readme(output: Path, meta: dict) -> None:
@@ -659,7 +659,8 @@ def write_team_readme(output: Path, meta: dict) -> None:
     lines = [
         "# SHERLOG 팀 공통 개발용 합성 로그", "",
         "합성 데이터다. 실제 설비 로그가 아니며, 원인은 모두 가설이다.",
-        f"생성: `python log_generator/generate_site.py --team` (시드 {meta['seed']}). 같은 명령이면 누구나 같은 파일을 얻는다.", "",
+        "저장소의 `synthetic_logs/team`에 들어 있어 최신 `dev`를 받으면 함께 갱신된다. 손으로 고치지 말고 "
+        f"`python log_generator/generate_site.py --team`(시드 {meta['seed']})으로 다시 만든다. 같은 명령이면 누구나 같은 파일을 얻는다.", "",
         "## 등록", "",
         "이 폴더가 로그 루트다. 분석 설정의 모듈 찾기에서 이 폴더를 고르면 PM1~PM3가 나온다. "
         "모듈 폴더 이름(`PM1`)과 로그 줄에 적힌 PM 이름(`Module1`)은 일부러 다르게 만들었다.", "",
@@ -714,7 +715,7 @@ def write_team_readme(output: Path, meta: dict) -> None:
               "항목별 수·평균·σ와 기대 차이",
               f"- `truth/patch_diff.json`: {day(TEAM_PATCH_FROM)}의 기대 차이",
               "- `truth/metadata.json`: 권장 설정값(`alarm_roots`, `pm_aliases`)"]
-    (output / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (output / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
 def main():
@@ -734,7 +735,7 @@ def main():
     parser.add_argument("--team", action="store_true", help="팀 공통 로컬 개발용(-306): PM 3 · 5일 한 사이트에 사건·정상 기준·비교·패치 날 + README")
     args = parser.parse_args()
     if args.team:
-        output = args.output or PROJECT_ROOT / "datasets" / "team"
+        output = args.output or PROJECT_ROOT / "synthetic_logs" / "team"  # 저장소에 올려 팀이 같이 쓴다
         meta = generate_team(output, seed=args.seed, variation=args.normal_variation, cv=args.cv)
     elif args.demo:
         output = args.output or PROJECT_ROOT / "datasets" / "demo"

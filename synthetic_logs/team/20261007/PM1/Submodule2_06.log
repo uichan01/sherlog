@@ -1,0 +1,23 @@
+[2026/10/07 06:34:49.354][Module1] (  373-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION106 mode.
+[2026/10/07 06:34:49.354][Module1] (  441-I-Func_code.cpp      ) wafer id : Wafer01
+[2026/10/07 06:34:49.366][Module1] (  747-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/07 06:34:49.393][Module1] (  563-I-Func_code.cpp      ) submodule2 temp : 26.5
+[2026/10/07 06:34:49.394][Module1] (  750-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/07 06:34:49.398][Module1] (  671-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/07 06:34:49.422][Module1] (  310-I-Func_code.cpp      ) submodule2 temp : 27.1
+[2026/10/07 06:34:49.424][Module1] (  892-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/07 06:34:49.427][Module1] (  278-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 06:34:49.443][Module1] (  675-I-Func_code.cpp      ) submodule1 temp : 26.3
+[2026/10/07 06:34:49.446][Module1] (  472-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/07 06:34:49.448][Module1] (  436-I-Func_code.cpp      ) Runtime is 0.094(sec)
+[2026/10/07 06:34:49.457][Module1] (  724-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION106 mode [SUCCESS]
+[2026/10/07 06:40:31.651][Module1] (  320-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION5 arg1 arg2 mode.
+[2026/10/07 06:40:31.651][Module1] (  827-I-Func_code.cpp      ) wafer id : Wafer01
+[2026/10/07 06:40:31.656][Module1] (  207-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 06:40:31.670][Module1] (  524-I-Func_code.cpp      ) submodule1 temp : 26.0
+[2026/10/07 06:40:31.671][Module1] (  684-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/07 06:40:31.674][Module1] (  393-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 06:40:31.688][Module1] (  529-I-Func_code.cpp      ) submodule1 temp : 26.5
+[2026/10/07 06:40:31.691][Module1] (  690-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/07 06:40:31.693][Module1] (  502-I-Func_code.cpp      ) Runtime is 0.042(sec)
+[2026/10/07 06:40:31.695][Module1] (  410-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION5 mode [SUCCESS]

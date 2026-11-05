@@ -1,0 +1,12 @@
+[2026/10/06 15:31:32.551][Module2] (  207-I-Func_code.cpp      ) [FUNC_FNC_POST] ===> Run PROCESS  [(@RMS@)]PJ1@261006153132/Module2/RUN/Process/Module2/Process/TEST/TEST_ISD_02.rcp mode.
+[2026/10/06 15:31:33.022][Module2] (  185-I-Func_code.cpp      ) [FUNC_FNC_POST] TempChk => Disabled!
+[2026/10/06 15:31:33.027][Module2] (  607-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] WaitEndALC is MODE_SUCCESS..
+[2026/10/06 15:31:34.027][Module2] (  327-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run Prepare Process.
+[2026/10/06 15:31:35.027][Module2] (  158-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 1 Step [Ramp1] Process.
+[2026/10/06 15:32:06.948][Module2] (  823-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 2 Step [Dechuck] Process.
+[2026/10/06 15:33:14.070][Module2] (  678-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 3 Step [STEPNAME9] Process.
+[2026/10/06 15:34:25.699][Module2] (  696-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 4 Step [Etch] Process.
+[2026/10/06 15:36:12.343][Module2] (  399-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 5 Step [STEPNAME9] Process.
+[2026/10/06 15:37:15.734][Module2] (  750-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run Post Process
+[2026/10/06 15:37:15.984][Module2] (  617-I-Func_code.cpp      ) [FUNC_FNC_POST] ===> End  mode [SUCCESS]
+[2026/10/06 15:37:16.984][Module2] (  331-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run SUCCESS.

@@ -1,0 +1,15 @@
+[2026/10/09 00:22:54.388][Module2] (  823-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT009_PJ1@261009002254/Module2/RUN/Process/Module2/Process/TEST/TEST_RCP_02.rcp DUMMYLOT009.C02 DUMMYLOT009 16 mode.
+[2026/10/09 00:22:54.808][Module2] (  564-I-Func_code.cpp      ) [FUNC_FNC_PROC] TempChk => Disabled!
+[2026/10/09 00:22:54.813][Module2] (  422-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] WaitEndALC is MODE_SUCCESS..
+[2026/10/09 00:22:55.813][Module2] (  294-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Prepare Process.
+[2026/10/09 00:22:56.813][Module2] (  525-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 1 Step [Ramp1] Process.
+[2026/10/09 00:25:53.749][Module2] (  348-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 2 Step [STEPNAME4] Process.
+[2026/10/09 00:30:04.200][Module2] (  510-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 3 Step [Pressure] Process.
+[2026/10/09 00:31:15.727][Module2] (  695-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 4 Step [STEPNAME8] Process.
+[2026/10/09 00:36:06.393][Module2] (  694-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 5 Step [STEPNAME4] Process.
+[2026/10/09 00:37:25.665][Module2] (  583-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 6 Step [STEPNAME9] Process.
+[2026/10/09 00:40:04.935][Module2] (  870-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 7 Step [STEPNAME5] Process.
+[2026/10/09 00:43:33.595][Module2] (  198-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 8 Step [STEPNAME6] Process.
+[2026/10/09 00:48:23.174][Module2] (  108-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Post Process
+[2026/10/09 00:48:23.424][Module2] (  514-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> End  mode [SUCCESS]
+[2026/10/09 00:48:24.424][Module2] (  706-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run SUCCESS.
