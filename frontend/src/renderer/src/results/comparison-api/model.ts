@@ -12,10 +12,13 @@ const noPick:Picking={job:null,runs:null,scope:'',ids:[]}
 const take=<T>(r:BackendResult<T>):T=>{if(r.ok)return r.data;throw Error(`비교 API: ${r.error.code}. 입력 범위와 연결 상태를 확인해 주세요.`)}
 type State={busy:boolean;error:string;jobs:ApiJobListPage|null;job:ApiJobListItem|null;executions:ApiExecutionPage|null;catalog:ApiBaselineSummaryPage|null;baseline:ApiBaseline|null;selected:ApiExecution[];groups:Group[];pick:Picking;reference:'median'|'first';heat:ApiBaselineComparison|null;modules:ApiModuleComparison|null;source:ApiSourceExcerpt|null;context:ApiExecutionPage|null}
 export class ComparisonModel{
- private state:State={busy:false,error:'',jobs:null,job:null,executions:null,catalog:null,baseline:null,selected:[],groups:[],pick:noPick,reference:'median',heat:null,modules:null,source:null,context:null}
- private listeners=new Set<()=>void>();private serial=0;private picking=0;private disposed=false
- private api:ComparisonApi
+ private state:State={busy:false,error:'',jobs:null,job:null,executions:null,catalog:null,baseline:null,selected:[],groups:[],pick:noPick,reference:'first',heat:null,modules:null,source:null,context:null}
+ private listeners=new Set<()=>void>();private serial=0;private picking=0;private listing=0;private disposed=false
+ private referenceSet=false  // -324: 사용자가 비교 기준을 직접 고르면 그 값을 유지
+ readonly api:ComparisonApi
  constructor(api:ComparisonApi){this.api=api}
+ // -324: 그룹 2개면 중앙값 기준은 두 그룹이 늘 ±같은 %라 첫 그룹 기준, 3개 이상이면 중앙값
+ private autoReference(groups:number):'median'|'first'{return this.referenceSet?this.state.reference:groups<=2?'first':'median'}
  snapshot=()=>this.state
  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
  private patch(p:Partial<State>){this.state={...this.state,...p};this.listeners.forEach(fn=>fn())}
@@ -32,6 +35,8 @@ export class ComparisonModel{
  pickJob(id:string){const job=this.state.jobs?.items.find(x=>x.job_id===id)??null,first=this.state.groups[0],n=++this.picking;this.patch({pick:{job,runs:null,scope:first?scopeKey(first):'',ids:[]}});if(!job)return
   return (async()=>{try{const runs:ApiExecution[]=[];let cursor:string|undefined;do{const p=take(await this.api.listExecutions({path:{job_id:id},query:{execution_type:'process',limit:500,...(cursor?{cursor}:{})}}));if(p.items.some(x=>x.job_id!==id||x.execution_type!=='process'))throw Error('공정 목록 범위가 다름');runs.push(...p.items);if(runs.length>500)throw Error('한 분석의 공정은 500개까지');cursor=p.page.next_cursor||undefined}while(cursor)
    if(!this.disposed&&n===this.picking&&this.state.pick.job?.job_id===id)this.patch({pick:{...this.state.pick,runs}})}catch(e){if(!this.disposed&&n===this.picking)this.patch({error:e instanceof Error?e.message:'공정 목록 읽기 실패',pick:{...this.state.pick,job:null}})}})()}  // 실패하면 '읽는 중'을 지우고 다시 고를 수 있게
+ // -324: 모듈 비교가 그룹 추가 창을 열 때 완료 분석 목록만 새로 읽는다. jobs()와 달리 비교 결과를 지우거나 진행 중인 비교를 버리지 않게 따로 센다
+ refreshJobs(){const n=++this.listing;return (async()=>{try{const data=take(await this.api.listJobs({query:{status:'completed',mode:'full',limit:100}}));if(data.items.some(x=>x.status!=='completed'||x.mode!=='full'))throw Error('완료한 전체 분석만 비교 가능');if(n===this.listing)this.patch({jobs:data})}catch(e){if(n===this.listing)this.patch({error:e instanceof Error?e.message:'분석 목록 조회 실패'})}})()}
  pickScope(value:string){if(!this.state.groups.length)this.patch({pick:{...this.state.pick,scope:value,ids:[]}})}
  private pickable(){const {runs,scope}=this.state.pick;return (runs??[]).filter(x=>scopeKey(usable(x))===scope)}
  pickToggle(id:string){const p=this.state.pick;if(!this.pickable().some(x=>x.execution_id===id))return;this.patch({pick:{...p,ids:p.ids.includes(id)?p.ids.filter(x=>x!==id):[...p.ids,id]}})}
@@ -40,9 +45,10 @@ export class ComparisonModel{
   if(!job||!s||!ids.length)return
   if(this.state.groups.length>=6||this.state.groups.some(x=>x.job_id===job.job_id&&scopeKey(x)===key)){this.patch({error:'같은 분석·레시피는 한 번만, 그룹은 2~6개'});return}
   if(first&&(scopeKey(first)!==key||first.profile!==job.profile_version)){this.patch({error:'같은 레시피·공정 종류·프로파일의 그룹만 비교 가능'});return}
-  this.reset({groups:[...this.state.groups,{job_id:job.job_id,...s,pm:job.pm,date:job.target_date,profile:job.profile_version,executions:[...ids]}],pick:{...this.state.pick,ids:[]}})}
- removeGroup(index:number){if(this.state.busy)return;const groups=this.state.groups.filter((_,i)=>i!==index);this.reset({groups,pick:groups.length?this.state.pick:{...this.state.pick,ids:[]}})}
- reference(reference:'median'|'first'){this.reset({reference})}
+  const groups=[...this.state.groups,{job_id:job.job_id,...s,pm:job.pm,date:job.target_date,profile:job.profile_version,executions:[...ids]}]
+  this.reset({groups,reference:this.autoReference(groups.length),pick:{...this.state.pick,ids:[]}})}
+ removeGroup(index:number){if(this.state.busy)return;const groups=this.state.groups.filter((_,i)=>i!==index);this.reset({groups,reference:this.autoReference(groups.length),pick:groups.length?this.state.pick:{...this.state.pick,ids:[]}})}
+ reference(reference:'median'|'first'){this.referenceSet=true;this.reset({reference})}
  heat(){this.reset();return this.read(async valid=>{const {baseline,selected}=this.state;if(!baseline||!selected.length||selected.length>200)throw Error('기준과 비교 공정 1~200개를 선택해 주세요.');const data=take(await this.api.compareBaseline({path:{baseline_id:baseline.baseline_id},body:{executions:selected.map(x=>({job_id:x.job_id,execution_id:x.execution_id}))}}));if(data.baseline_id!==baseline.baseline_id||data.cells.some(c=>!selected.some(x=>x.job_id===c.execution.job_id&&x.execution_id===c.execution.execution_id)||!baseline.items.some(x=>x.key===c.key)))throw Error('히트맵 응답 범위가 달라요.');if(valid())this.patch({heat:data})})}
  modules(){this.reset();return this.read(async valid=>{const {groups,reference}=this.state;if(groups.length<2||groups.length>6)throw Error('그룹 2~6개 필요');const request:ApiModuleGroup[]=groups.map(g=>({executions:g.executions.map(execution_id=>({job_id:g.job_id,execution_id}))}));const data=take(await this.api.compareModules({body:{groups:request,reference}}));if(data.reference!==reference||data.recipe!==groups[0].recipe||data.process_type!==groups[0].process_type||data.groups.length!==request.length||data.groups.some((x,i)=>x.selected_count!==request[i].executions.length)||data.cells.some(c=>c.group_index<0||c.group_index>=groups.length))throw Error('모듈 비교 응답 범위가 달라요.');if(valid())this.patch({modules:data})})}
  clearSource(){this.serial++;this.patch({source:null,context:null,busy:false,error:''})}
@@ -50,3 +56,7 @@ export class ComparisonModel{
  source(job_id:string,event_id:string){this.patch({source:null});return this.read(async valid=>{const data=take(await this.api.getSource({path:{job_id},query:{event_id,before:3,after:3}}));if(data.job_id!==job_id||data.event_id!==event_id)throw Error('원문 응답 범위가 달라요.');if(valid())this.patch({source:data})})}
  dispose=()=>{this.disposed=true;this.serial++;this.picking++}
 }
+
+// -324: 모듈 비교는 다른 메뉴에 다녀와도 그룹·결과를 유지한다(패치 비교 patchModel과 같은 방식). 히트맵은 화면마다 새 모델
+let kept:ComparisonModel|null=null
+export const moduleComparisonModel=(api:ComparisonApi)=>kept?.api===api?kept:(kept=new ComparisonModel(api))
