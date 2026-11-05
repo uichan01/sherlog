@@ -5,6 +5,8 @@ body, #root { width:100%; min-width:0; }
 body { word-break: keep-all; overflow-wrap: break-word; }
 :where([data-slot='dialog-content'], [data-slot='dialog-description']) { word-break: keep-all; overflow-wrap: break-word; }
 body[data-scroll-locked] { margin-right:0!important; padding-right:0!important; }
+/* 드롭다운이 열리면 Radix 스크롤 잠금이 body를 overflow:hidden(스크롤 상자)으로 바꿔 sticky 상단바가 화면 밖으로 밀린다. 휠은 Radix가 따로 막는다 */
+html body[data-scroll-locked] { overflow:visible!important; }
 .right-scroll-bar-position { right:0!important; }
 .width-before-scroll-bar { margin-right:0!important; }
 [data-radix-popper-content-wrapper] { max-width:calc(100vw - 16px); }
