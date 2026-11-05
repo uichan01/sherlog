@@ -28,9 +28,12 @@ export class BackendProfileModel {
     try {const page=result(await this.api.listProfiles({query:{limit:100,...(filter?{status:filter}:{}),...(cursor?{cursor}:{})}}));if(serial!==this.listSerial)return
       if(page.page.provisional||new Set(page.items.map(row=>row.profile_version)).size!==page.items.length)throw Error('확정되지 않았거나 중복된 프로파일 목록이에요.')
       this.patch({page:structuredClone(page),listing:false})
+      // every first-page load re-reads the AI setting, so turning AI on shows after a list refresh (-310)
+      const settings=cursor?null:result(await this.api.getSettings({}));if(serial!==this.listSerial)return
+      if(settings)this.patch({aiEnabled:settings.defaults?.ai_enabled??null})
       if(!this.state.selectedId){
         let preferred:string|null=null
-        if(!cursor&&!filter){const settings=result(await this.api.getSettings({}));if(serial!==this.listSerial)return;this.patch({aiEnabled:settings.defaults?.ai_enabled??null});const module=settings.modules.find(row=>row.module_id===this.logs.moduleId);if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('선택 후 모듈 경로가 바뀌었어요. 로그 선택에서 다시 확인해 주세요.');preferred=module.default_profile_version||null}
+        if(settings&&!filter){const module=settings.modules.find(row=>row.module_id===this.logs.moduleId);if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('선택 후 모듈 경로가 바뀌었어요. 로그 선택에서 다시 확인해 주세요.');preferred=module.default_profile_version||null}
         if(serial!==this.listSerial||this.state.selectedId)return
         if(preferred){await this.select(preferred);if(serial===this.listSerial&&this.state.record?.profile_version===preferred)this.patch({notice:'모듈에 저장된 기본 프로파일을 우선 선택했어요. 현재 파일의 표본 검증은 새로 진행해 주세요.'})}
         else if(page.items.length)await this.select(page.items.find(row=>row.status==='approved')?.profile_version||page.items[0].profile_version)
