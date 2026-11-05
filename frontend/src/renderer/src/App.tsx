@@ -1,4 +1,3 @@
-import { BatchReceipt } from './analysis-progress/backend/BatchReceipt'
 import { BackendComparisonScreen } from './baseline-selection/backend/BackendComparisonScreen'
 import { BackendHistoryModel } from './home/backendHistory.ts'
 import { AnalysisWizard, WizardPage } from './components/AnalysisWizard'
@@ -6,7 +5,7 @@ import type { ResultSection, ResultNavigationRequest, ResultLinks } from './comp
 import { BackendResultWorkspace } from './results/backend/BackendResultWorkspace'
 import { ResultTargetSwitcher } from './results/backend/ResultTargetSwitcher'
 import type { ApiJobProgress, ApiJobListItem, ApiBaselineChoice } from '../../shared/api-types.ts'
-import { BackendJobModel, jobStatus } from './analysis-progress/backend/model.ts'
+import { BackendJobModel, allAdmitted, jobStatus } from './analysis-progress/backend/model.ts'
 import { BackendJobScreen } from './analysis-progress/backend/BackendJobScreen'
 import type { BackendReadingSelection } from './parsing-profile/backend/model.ts'
 import { BackendProfileScreen } from './parsing-profile/backend/BackendProfileScreen'
@@ -157,7 +156,6 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const current = typeof step === 'number' ? step : step === 'review' ? 2 : step === 'baseline-create' ? 3 : 1
   const [previewSubmitting, setPreviewSubmitting] = useState(false)
   const [baselineBusy,setBaselineBusy]=useState(false)
-  const closeBlocked = Boolean(baselineBusy || previewSubmitting || realState?.submitting || realState?.uncertain || realState?.suggestedId)
   const page = wizardOpen || isPreparation(step) ? background : step
   function setStep(value: typeof step) {
     if (isPreparation(value)) { setDraftStep(value); if (!wizardOpen) setBackground(page === 'backend-job' ? 'home' : page); setWizardOpen(true); setHasDraft(true) }
@@ -277,7 +275,13 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const statusModel=viewedJob||realJob,statusState=viewedState||realState
   useEffect(()=>{void realJob?.initialize();return()=>realJob?.dispose()},[realJob])
   useEffect(()=>{if(realState?.job){try{localStorage.setItem(REAL_JOB_KEY,realState.job.job_id)}catch{}}},[realState?.job?.job_id])
-  useEffect(() => { if (wizardOpen && step === 4 && actualReading && logs?.dataSource === 'backend' && !realState?.submitting && (realState?.id || realState?.batchComplete) && realJob?.choice) { if (activeDraftId) setDrafts(rows => rows.filter(row => row.id !== activeDraftId)); setActiveDraftId(null); setHasDraft(false); setWizardOpen(false); setBackground('home'); updateStep('home') } }, [wizardOpen, step, actualReading, logs, realState?.id, realState?.submitting, realState?.batchComplete, realJob, activeDraftId])
+  function finishAdmission() { if (activeDraftId) setDrafts(rows => rows.filter(row => row.id !== activeDraftId)); setActiveDraftId(null); setHasDraft(false); setWizardOpen(false); setBackground('home'); updateStep('home') }
+  // -317: 접수 결과를 새 분석 창에서 잠시 보인 뒤 홈으로 간다. 실패·불명확한 날짜가 있으면 '홈으로'를 누를 때까지 머문다
+  const admissionDone = Boolean(wizardOpen && step === 4 && actualReading && logs?.dataSource === 'backend' && !realState?.submitting && (realState?.id || realState?.batchComplete) && realJob?.choice)
+  const admitted = admissionDone && Boolean(realState && allAdmitted(realState))
+  // 접수 결과를 보이는 동안에는 닫기(임시 보관)·단계 이동을 막는다(보관하면 같은 분석을 다시 접수할 수 있음)
+  const closeBlocked = Boolean(baselineBusy || previewSubmitting || realState?.submitting || realState?.uncertain || realState?.suggestedId || admissionDone)
+  useEffect(() => { if (!admitted) return; const timer = setTimeout(finishAdmission, 1800); return () => clearTimeout(timer) }, [admitted, activeDraftId])
   useEffect(()=>{resultRef.current=result},[result])
   useEffect(() => {
     if (window.sherlog?.backend) return
@@ -358,7 +362,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     <div data-analysis-page="empty-results" hidden={page!=='empty-results'}>{page==='empty-results'&&resultNavigation.section==='patch'&&window.sherlog?.backend?<div className="app-with-navigation"><SideNavigation current="patch" onHome={goHome} onSettings={()=>setStep('settings')} {...resultLinks}/><BackendPatchComparisonScreen api={window.sherlog.backend}/></div>:<ResultEmptyScreen section={resultNavigation.section} links={resultLinks} onHome={goHome} onSettings={()=>setStep('settings')} onNew={newAnalysis} resultPicker={window.sherlog?.backend&&page==='empty-results'?<ResultTargetSwitcher api={window.sherlog.backend} job={null} onOpen={next=>{setActualResult(structuredClone(next));setStep('backend-results')}}/>:undefined}/>}</div>
     {actualResult&&window.sherlog?.backend&&<div data-analysis-page="backend-results" hidden={page!=='backend-results'}><BackendResultWorkspace navigation={resultNavigation} key={actualResult.job_id} api={window.sherlog.backend} job={actualResult} onHome={goHome} onSettings={()=>setStep('settings')} onStatus={()=>openActualStatus(actualResult.job_id)} onPatch={()=>openResultSection('patch')} onSectionChange={openResultSection} onOpenJob={(next,section='results')=>{setActualResult(structuredClone(next));setResultSection(resultNames[section]);setResultNavigation(value=>({section,sequence:value.sequence+1}));setStep('backend-results')}}/></div>}
     {statusModel && (!statusModel.choice || statusState?.id || !hasDraft) && <div data-analysis-page="backend-job" hidden={page!=='backend-job'}><BackendJobScreen key={statusModel.viewKey} model={statusModel} onResults={job=>{setActualResult(structuredClone(job));setStep('backend-results')}} onHome={goHome} onBack={newAnalysis}/></div>}
-    <div data-analysis-page="home" hidden={page !== 'home'}><HomeScreen realHistory={realHistory} onRealOpen={openActualHistory} realJobPanel={realState?.batchComplete?<BatchReceipt rows={realState.batchResults} onOpen={openActualStatus}/>:realJob&&!realState?.job&&<aside className="backend-job-shortcut" aria-label="마지막 실제 작업"><strong>{realState?.job?jobStatus[realState.job.status]:realState?.submitting?'실제 작업 접수 중':'실제 작업 상태 확인/접수 준비'}</strong><span className="sr-only">{realState?.id||'아직 작업 ID 없음'}</span>{realState?.job&&<span>{realState.job.target_date.slice(4,6)}/{realState.job.target_date.slice(6)} · {realState.job.pm}</span>}<Button variant="outline" onClick={()=>{if(realJob.choice&&!realState?.id)setStep(4);else openActualStatus(realState?.id||'')}}>실제 작업 상태 열기</Button></aside>} realMode={source.source==='backend'} canStart={!admissionBlocked} entries={entries} drafts={draftSummaries} onOpenDraft={openDraft} onDeleteDraft={deleteDraft} onNew={newAnalysis} onOpen={openHistory} onSettings={() => setStep('settings')} {...resultLinks} currentId={progress?.key} /></div>
+    <div data-analysis-page="home" hidden={page !== 'home'}><HomeScreen realHistory={realHistory} onRealOpen={openActualHistory} realJobPanel={realJob&&!realState?.job&&!realState?.batchComplete&&<aside className="backend-job-shortcut" aria-label="마지막 실제 작업"><strong>{realState?.job?jobStatus[realState.job.status]:realState?.submitting?'실제 작업 접수 중':'실제 작업 상태 확인/접수 준비'}</strong><span className="sr-only">{realState?.id||'아직 작업 ID 없음'}</span>{realState?.job&&<span>{realState.job.target_date.slice(4,6)}/{realState.job.target_date.slice(6)} · {realState.job.pm}</span>}<Button variant="outline" onClick={()=>{if(realJob.choice&&!realState?.id)setStep(4);else openActualStatus(realState?.id||'')}}>실제 작업 상태 열기</Button></aside>} realMode={source.source==='backend'} canStart={!admissionBlocked} entries={entries} drafts={draftSummaries} onOpenDraft={openDraft} onDeleteDraft={deleteDraft} onNew={newAnalysis} onOpen={openHistory} onSettings={() => setStep('settings')} {...resultLinks} currentId={progress?.key} /></div>
     <div data-analysis-page="settings" hidden={page !== 'settings'}><SettingsScreen resultLinks={resultLinks} model={settingsModel} onHome={() => setStep('home')} /></div>
     </div>
     <AnalysisWizard intent={wizardIntent} pageKey={String(step)} closeRequest={closeRequest} open={wizardOpen} current={current} blocked={closeBlocked} canVisit={[true, current >= 2 && Boolean(logs), current >= 3 && Boolean(reading || actualReading), current >= 4 && Boolean(comparison || (actualReading && realJob?.choice))]} onVisit={setStep} onStore={storeDraft} onDiscard={discardDraft}>
@@ -370,7 +374,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     {creation && <WizardPage page="baseline-create" active={step === 'baseline-create'}><BaselineCreateScreen key={creation.id} scope={creation} adapter={creationSource} onCancel={() => { setCreation(null); setStep(3) }} onSaved={savedCreation} /></WizardPage>}
     {comparison && <WizardPage page="4" active={step === 4}><ConfirmationScreen intent={wizardIntent} onSubmitting={setPreviewSubmitting} key={confirmationKey(comparison)} selection={comparison} adapter={confirmationSource} onEdit={setStep} onStart={beginProgress} settingsSnapshot={draftSettings} /></WizardPage>}
     {actualReading && logs?.dataSource === 'backend' && <WizardPage page="3" active={step === 3}><BackendComparisonScreen onBusy={setBaselineBusy} key={actualReading.logs.moduleId+':'+actualReading.profile_version} api={window.sherlog!.backend} reading={actualReading} onBack={()=>setStep(2)} onNext={confirmActualComparison} blockedReason={admissionBlocked?'접수 결과를 확인한 뒤 새 분석을 시작해 주세요.':''}/></WizardPage>}
-    {realJob?.choice && !realState?.id && !realState?.batchComplete && <WizardPage page="4" active={step === 4 && logs?.dataSource === 'backend'}><BackendJobScreen key={realJob.viewKey} model={realJob} preparation onEdit={setStep} onResults={job => { setActualResult(structuredClone(job)); setStep('backend-results') }} onHome={storeDraft} onBack={() => setStep(3)} /></WizardPage>}
+    {realJob?.choice && (!(realState?.id || realState?.batchComplete) || admissionDone) && <WizardPage page="4" active={step === 4 && logs?.dataSource === 'backend'}><BackendJobScreen key={realJob.viewKey} model={realJob} preparation onEdit={setStep} onResults={job => { setActualResult(structuredClone(job)); setStep('backend-results') }} onHome={finishAdmission} onBack={() => setStep(3)} /></WizardPage>}
     </AnalysisWizard>
     {source.source === 'backend' && <BackendConnectionNotice onRecovered={() => { const state = settingsModel.snapshot(); if (!state.loaded && !state.loading) void settingsModel.load() }} />}
   </TooltipProvider>
