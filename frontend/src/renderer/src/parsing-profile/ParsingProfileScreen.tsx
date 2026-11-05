@@ -51,7 +51,7 @@ export function ParsingProfileScreen({ logs, adapter, onBack, onNext, onReview, 
   }
   function next() { if (blocked) return; const selection = model.selection(); if (selection) { setHandoff(selection); onNext?.(selection) } }
   return <main className="selection-main profile-main reading-main">
-    <h1 className="title-1" tabIndex={-1}>새 분석 · 읽는 방법</h1>
+    <h1 className="title-1" tabIndex={-1}>새 분석 · 파싱 기준</h1>
     <AnalysisSteps current={2} logLabel={`${formatDate(logs.date)} · ${moduleName}`} profileLabel={profile ? `${profile.name} v${profile.version}` : undefined} onLogs={onBack} />
     <Alert role="note" className="selection-preview"><InfoIcon aria-hidden="true" /><AlertTitle>읽기 결과는 목업이에요</AlertTitle><AlertDescription>프로파일·줄 수·성공률·모듈 대응표는 예시예요. 실제 파일을 읽거나 파싱·권한 확인·AI 호출을 하지 않아요.</AlertDescription></Alert>
     {onResumeReview && <Button variant="secondary" className="profile-resume" onClick={onResumeReview}>검토 중 후보 계속 보기</Button>}
@@ -74,6 +74,6 @@ export function ParsingProfileScreen({ logs, adapter, onBack, onNext, onReview, 
       </div>
     </Card>
     <AnalysisFooter className="selection-footer profile-footer wizard-navigation-footer"><span className="profile-footer-rule" aria-hidden="true"><span /></span><Button variant="secondary" size="lg" aria-label="이전 · 로그 선택" onClick={onBack}>이전</Button>{blocked && <p id="profile-next-reason" className="caption" role="status">{blocked}</p>}<Button size="lg" aria-label="다음 · 비교 기준" disabled={Boolean(blocked)} aria-describedby={blocked ? 'profile-next-reason' : undefined} onClick={next}>다음</Button></AnalysisFooter>
-    {!onNext && handoff && <Card role="region" className="selection-panel" aria-label="비교 기준 전달 확인"><p role="status">③으로 보낼 선택을 준비했어요 · 목업</p><p>{formatDate(handoff.logs.date)} · {moduleName} · {handoff.profile.name} v{handoff.profile.version} · {handoff.alarm.include ? 'Alarm 포함' : 'Alarm 제외'}</p><p className="caption">③ 비교 기준 전달값이에요.</p><Button variant="secondary" onClick={() => setHandoff(null)}>읽는 방법 계속 확인</Button></Card>}
+    {!onNext && handoff && <Card role="region" className="selection-panel" aria-label="비교 기준 전달 확인"><p role="status">③으로 보낼 선택을 준비했어요 · 목업</p><p>{formatDate(handoff.logs.date)} · {moduleName} · {handoff.profile.name} v{handoff.profile.version} · {handoff.alarm.include ? 'Alarm 포함' : 'Alarm 제외'}</p><p className="caption">③ 비교 기준 전달값이에요.</p><Button variant="secondary" onClick={() => setHandoff(null)}>파싱 기준 계속 확인</Button></Card>}
   </main>
 }

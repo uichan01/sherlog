@@ -92,7 +92,7 @@ const resultNames:Record<ResultSection,string>={results:'웨이퍼',anomaly:'이
 const resultSections:Record<string,ResultSection>={'웨이퍼':'results','웨이퍼 결과':'results','이상 분석':'anomaly','모듈 비교':'comparison','패치 비교':'patch','정상 기준':'heatmap'}
 const noSubscription = () => () => {}
 const noJobSnapshot = () => null
-const preparationNames: Record<PreparationStep, string> = { 1: '로그 선택', 2: '읽는 방법', 3: '비교 기준', 4: '확인 · 분석 시작', review: '프로파일 검토', 'baseline-create': '정상 기준 만들기' }
+const preparationNames: Record<PreparationStep, string> = { 1: '로그 선택', 2: '파싱 기준', 3: '비교 기준', 4: '확인 · 분석 시작', review: '프로파일 검토', 'baseline-create': '정상 기준 만들기' }
 function restoreRealJob() { try { const id=localStorage.getItem(REAL_JOB_KEY);return window.sherlog?.backend&&id?new BackendJobModel(window.sherlog.backend,null,id):null } catch { return null } }
 function isAppStep(value:unknown):value is AppStep { return value===1||value===2||value===3||value===4||['review','baseline-create','progress','home','settings','results','empty-results','backend-job','backend-results'].includes(String(value)) }
 function historyState(value:unknown):SherlogHistoryState|null {
@@ -339,7 +339,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
       id: item.id,
       savedAt: item.savedAt,
       title: date && moduleName ? `${date.slice(0, 4)}.${date.slice(4, 6)}.${date.slice(6, 8)} · ${moduleName}` : '날짜·모듈 선택 전',
-      subtitle: item.step === 1 ? (item.logDraft?.moduleId ? '로그 선택 작성 중' : '아직 선택한 로그가 없어요.') : profile ? `${profile} · 로그 파일 ${item.logs?.summary.file_count ?? 0}개` : item.logs ? `로그 파일 ${item.logs.summary.file_count}개 · 읽는 방법 선택 전` : item.logDraft?.moduleId ? '로그 선택 작성 중' : '아직 선택한 로그가 없어요.',
+      subtitle: item.step === 1 ? (item.logDraft?.moduleId ? '로그 선택 작성 중' : '아직 선택한 로그가 없어요.') : profile ? `${profile} · 로그 파일 ${item.logs?.summary.file_count ?? 0}개` : item.logs ? `로그 파일 ${item.logs.summary.file_count}개 · 파싱 기준 선택 전` : item.logDraft?.moduleId ? '로그 선택 작성 중' : '아직 선택한 로그가 없어요.',
       stepLabel: preparationNames[item.step]
     }
   })

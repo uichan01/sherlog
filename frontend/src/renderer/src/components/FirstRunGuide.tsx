@@ -5,7 +5,7 @@ import './startup-guidance.css'
 function GuideSteps() {
   return <ol className="startup-steps">
     <li><strong>설비와 로그 경로 등록</strong><p>분석 설정에서 설비 식별번호와 로그에 적힌 PM 이름을 입력하고 날짜 폴더를 선택하세요. 같은 PM 이름도 설비별로 구분해요.</p></li>
-    <li><strong>로그 선택과 읽는 방법 확인</strong><p>새 분석에서 모듈과 날짜를 고르고, 파싱 프로파일을 선택해 표본을 검증·승인하세요.</p></li>
+    <li><strong>로그 선택과 파싱 기준 확인</strong><p>새 분석에서 모듈과 날짜를 고르고, 파싱 프로파일을 선택해 표본을 검증·승인하세요.</p></li>
     <li><strong>설정 확인 후 분석 시작</strong><p>비교 기준과 선택 내용을 확인해 작업을 접수하세요. 접수된 작업은 홈에서 상태를 확인할 수 있어요.</p></li>
   </ol>
 }

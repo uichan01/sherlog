@@ -23,7 +23,7 @@ let app
  },{path:join(logs,'{날짜}'),alarmPath:join(alarms,'{날짜}.log')})
  await page.getByRole('button',{name:'새 분석 시작',exact:true}).click()
  await page.getByRole('button',{name:`${year}/${month}/15 날짜 폴더 있음`,exact:true}).click()
- await page.getByRole('button',{name:'다음 · 읽는 방법',exact:true}).click()
+ await page.getByRole('button',{name:'다음 · 파싱 기준',exact:true}).click()
  await page.locator('.backend-profile-main').getByRole('button',{name:'AI로 새 프로파일 만들기',exact:true}).click()
  const dialog=page.getByRole('dialog',{name:'AI 프로파일 생성',exact:true})
  await dialog.getByRole('button',{name:'표본 자동 선택',exact:true}).click()

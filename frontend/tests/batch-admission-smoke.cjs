@@ -35,14 +35,14 @@ function copyDate(source,destination,from,to){
  await call('approveProfile',{query:{profile_version:profile.data.profile_version},if_match:validated.etag})
  const current=await call('getSettings',{});await call('replaceSettings',{if_match:current.etag,body:{...current.data,modules:current.data.modules.map(row=>({...row,default_profile_version:profile.data.profile_version})),default_module_id:module.module_id}})
  await page.reload();await page.getByRole('button',{name:'새 분석 시작',exact:true}).click()
- for(const date of dates){await page.locator(`.selection-calendar button[data-date="${date}"]`).click();await expect(page.getByRole('button',{name:'다음 · 읽는 방법',exact:true})).toBeEnabled()}
+ for(const date of dates){await page.locator(`.selection-calendar button[data-date="${date}"]`).click();await expect(page.getByRole('button',{name:'다음 · 파싱 기준',exact:true})).toBeEnabled()}
  const selected=page.getByRole('group',{name:'분석할 날짜',exact:true});await expect(selected).toContainText('선택한 날짜 3/10')
  // Same keyboard calendar contract: moving focus does not alter the selected set.
  const last=page.locator(`.selection-calendar button[data-date="${dates[2]}"]`);await last.focus();await last.press('ArrowLeft');await expect(page.locator(`.selection-calendar button[data-date="${dates[1]}"]`)).toBeFocused();await expect(selected).toContainText('선택한 날짜 3/10')
  await page.getByRole('button',{name:'분석 창 닫기',exact:true}).click();await page.getByRole('button',{name:'임시 저장',exact:true}).click()
  await page.getByRole('button',{name:/^임시 보관함/}).click();await page.getByRole('button',{name:'이어 작성',exact:true}).click();await expect(selected).toContainText('선택한 날짜 3/10')
  for(const date of dates)await expect(page.locator(`.selection-calendar button[data-date="${date}"]`)).toHaveAttribute('aria-pressed','true')
- await page.getByRole('button',{name:'다음 · 읽는 방법',exact:true}).click()
+ await page.getByRole('button',{name:'다음 · 파싱 기준',exact:true}).click()
  const reading=page.locator('.backend-profile-main');
  await expect(reading.getByRole('region',{name:'실제 표본 검증 리포트',exact:true})).toBeVisible({timeout:30000})
  const warning=reading.getByRole('checkbox',{name:'반환된 검증 경고를 확인했어요',exact:true});if(await warning.count())await warning.check()

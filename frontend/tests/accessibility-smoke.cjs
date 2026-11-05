@@ -90,7 +90,7 @@ async function flow(label, registration) {
   await page.keyboard.press('Shift+Tab'); await expect(day('20')).toBeFocused()
   // Roving calendar remains one tab stop; the wizard must not trap Shift+Tab on tabindex=-1 dates.
   await activate(day('14'))
-  for (const name of ['다음 · 읽는 방법', '다음 · 비교 기준', '다음']) {
+  for (const name of ['다음 · 파싱 기준', '다음 · 비교 기준', '다음']) {
     await activate(wizard.getByRole('button', { name, exact: true }))
     await expect(wizard.locator('.wizard-steps [aria-current="step"]')).toBeFocused()
   }

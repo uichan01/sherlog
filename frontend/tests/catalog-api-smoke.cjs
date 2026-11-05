@@ -40,8 +40,8 @@ async function selectDate(button){if(await button.getAttribute('aria-pressed')==
 
  const files=main.getByRole('region',{name:'실제 파일 메타데이터 목록',exact:true})
  await expect(files.locator('tbody tr')).toHaveCount(105);await expect(files).toContainText('분류 미요청');await expect(files).toContainText('전체 105개');await expect(main.locator('.selection-summary dt')).toHaveText(['파일 수']);await expect(main).not.toContainText('본문 파싱 후 확인');await expect(files.getByRole('button',{name:/파일 페이지/})).toHaveCount(0)
- await page.getByRole('button',{name:'다음 · 읽는 방법',exact:true}).click();await expect(page.locator('.backend-profile-main').getByRole('table',{name:'로그 종류별 표본 검증 요약',exact:true})).toBeVisible();await expect(page.locator('.backend-profile-main')).not.toContainText('읽기 결과는 목업이에요');await page.getByRole('button',{name:'이전 · 로그 선택',exact:true}).click()
- await main.getByRole('button',{name:`${year}/${month}/16 날짜 폴더 있음`,exact:true}).click();await expect(main).toContainText('발견한 파일 0개');await expect(page.getByRole('button',{name:'다음 · 읽는 방법',exact:true})).toBeDisabled()
+ await page.getByRole('button',{name:'다음 · 파싱 기준',exact:true}).click();await expect(page.locator('.backend-profile-main').getByRole('table',{name:'로그 종류별 표본 검증 요약',exact:true})).toBeVisible();await expect(page.locator('.backend-profile-main')).not.toContainText('읽기 결과는 목업이에요');await page.getByRole('button',{name:'이전 · 로그 선택',exact:true}).click()
+ await main.getByRole('button',{name:`${year}/${month}/16 날짜 폴더 있음`,exact:true}).click();await expect(main).toContainText('발견한 파일 0개');await expect(page.getByRole('button',{name:'다음 · 파싱 기준',exact:true})).toBeDisabled()
  await main.getByRole('button',{name:'다음 달',exact:true}).click();await expect(main).toContainText('이 달에는 날짜 폴더가 없어요.');await expect(files).not.toBeVisible()
  await main.getByRole('button',{name:'이전 달',exact:true}).click();await selectDate(dayButton);await expect(files.locator('tbody tr')).toHaveCount(105)
  writeFileSync(join(day,'added-after-snapshot.log'),'synthetic new file')

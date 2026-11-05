@@ -36,7 +36,7 @@ let app
   }, join(directory, 'logs', '{날짜}'))
   await page.getByRole('button', { name: '새 분석 시작', exact: true }).click()
   await page.locator('.log-selection-main').getByRole('button', { name: `${year}/${month}/15 날짜 폴더 있음`, exact: true }).click()
-  await page.getByRole('button', { name: '다음 · 읽는 방법', exact: true }).click()
+  await page.getByRole('button', { name: '다음 · 파싱 기준', exact: true }).click()
   const main = page.locator('.backend-profile-main')
   await expect(main).toContainText('등록된 프로파일이 없어요.')
   await main.getByRole('button', { name: '수동 프로파일 등록', exact: true }).click()

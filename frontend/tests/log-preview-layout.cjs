@@ -43,9 +43,9 @@ let app
     await summary.getByRole('heading', { name: '찾은 로그', exact: true }).scrollIntoViewIfNeeded()
     await page.screenshot({ path: join(output, `${theme}-${width}-${height}.png`) })
   }
-  await page.getByRole('button', { name: '다음 · 읽는 방법', exact: true }).scrollIntoViewIfNeeded()
-  await expect(page.getByRole('button', { name: '다음 · 읽는 방법', exact: true })).toBeEnabled()
-  await page.getByRole('button', { name: '다음 · 읽는 방법', exact: true }).click()
+  await page.getByRole('button', { name: '다음 · 파싱 기준', exact: true }).scrollIntoViewIfNeeded()
+  await expect(page.getByRole('button', { name: '다음 · 파싱 기준', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: '다음 · 파싱 기준', exact: true }).click()
   const reading = page.locator('.backend-profile-main')
   const picker = page.getByRole('dialog', { name: '프로파일 선택', exact: true })
   async function checkCreateActions() {
