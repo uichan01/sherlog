@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-05 KST · origin/dev `5b66c36f` 기준 · -292 MR !249 dev 병합·Jira 해야 할 일 재확인 · [알람 표본 조회 Bug -294](https://ssafy.atlassian.net/browse/S15P31B107-294) MR !250 검토 대기(dev 미병합)
+> 2026-11-05 KST · origin/dev `5b66c36f` 기준 · -292 MR !249 dev 병합·Jira 해야 할 일 재확인 · [알람 표본 조회 Bug -294](https://ssafy.atlassian.net/browse/S15P31B107-294) MR !250 검토 대기(dev 미병합) · [패치 비교 보정 -298](https://ssafy.atlassian.net/browse/S15P31B107-298) MR 검토 대기(origin/dev `7131969` 기준)
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -125,6 +125,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | -198 | 이어진 · 완료 | [사전 저장/조회 API](ERROR_DICTIONARIES_API.md), MR !181·dev 64dc15c1 병합·Jira 완료. API 3개·v3 저장·v2 백업 후 명시적 이전. AI 제안/실제 분류 실행·결과 저장은 별도 |
 | -279 | 강현지 · dev acb1b79 병합·Jira 완료 | [모듈 비교](BASELINES_API.md#모듈-비교-83-공정-선택--279)가 그룹마다 고른 공정(1~500개, 여러 날 가능)을 받는다. 하루 단위 요청 형태는 없애고 FE는 그날 레시피 공정 전체를 기본으로 보낸다. 공정을 직접 고르는 FE 선택기는 후속 |
 | -280 | 강현지 · dev c578fb8 병합·Jira 완료 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187-공정-선택--280)가 전·후로 고른 공정(각 1~500개, 여러 날 가능)을 받는다. Step은 고른 공정, 사건·알람·WARN/ERROR는 그 공정이 속한 날 전체를 공정 1회당 값으로 비교(Run~End 안만 세는 안은 Function 오류·알람 대부분을 놓쳐 버림). 같은 날 양쪽 422. 공정 밖 알람 빈도·비교 범위는 멘토 확인 대기 |
+| -298 | 강현지 · MR 검토 대기 / Jira 해야 할 일 | DATA의 -280 확인 3건 보정. [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187-공정-선택--280)의 WARN/ERROR 줄을 observation_end까지만 센다(작업에 저장된 다음 날 공정 파일 줄 제외, 실행기 자르기와 같은 기준). 알람 미관측 날(ALARM_UNAVAILABLE·알람 파일 미완료)이 있으면 `alarm_unobserved:before|after` 경고. 응답에 날 전체 PROC·POST 수, 행마다 PROC당·POST당 값과 변화 판정(그 타입이 없는 쪽은 null)을 더했다. 기존 `change`·`*_per_process`는 FE가 옮길 때까지 유지 — FE 패치 비교 화면(-273) 표시 변경은 별도 |
 | -202 | 정의찬 · 완료 | MR !246·dev `9bc183e1` 병합·Jira 완료. 단계별 실제 프로파일 제안 provider와 DATA 검증·실패/부분 결과·승인 분리를 연결했다. [최종 v16 및 중간 실패](PROFILE_STAGED_RESULTS.md), [프로파일 제안 API](PROFILE_PROPOSALS_API.md) |
 | -278 | 하수연 · 완료 | dev `a2af395a` 병합·Jira 완료. [AI 접속 설정](AI_CONNECTION_SETTINGS.md)의 저장/삭제·고정 IPC·OS 암호화·기동별 재시작. -200 사내 환경 결정과 -216 실제 응답/실패 안내 검증은 별도 |
 | -292 | 이어진 · dev 병합 / Jira 해야 할 일 | MR !249·dev `5b66c36f` 병합·MR CI #269738 성공. Jira는 사용자 승인 백로그·1포인트 초안·기한 없음 및 해야 할 일을 유지한다. 완료 조건 검토·작업표 산출물은 병합됐으며 Jira 상태와 구분한다. 기존 30개 분모 밖 |

@@ -398,12 +398,19 @@ def test_compare_modules_groups_picked_processes_and_rejects_bad_groups(prepared
 
 
 def test_patch_rows_compare_per_process_values():
-    """-280: 2 picked processes before, 4 after. 3 -> 6 is the same rate (1.5 each); 2 -> 5 rises."""
+    """-280: 2 processes before, 4 after. 3 -> 6 is the same rate (1.5 each); 2 -> 5 rises.
+    -298: each type has its own value and change; a type missing on one side has none (POST logs not given)."""
     from api.baseline_service import patch_rows
-    rows = patch_rows({('a',): 3, ('b',): 2, ('c',): 1}, {('a',): 6, ('b',): 5, ('d',): 4}, 2, 4)
+    rows = patch_rows({('a',): 3, ('b',): 2, ('c',): 1}, {('a',): 6, ('b',): 5, ('d',): 4},
+                      dict(process=2, proc=1, post=1), dict(process=4, proc=3, post=0))
     assert [(k, v['before'], v['after'], v['before_per_process'], v['after_per_process'], v['change']) for k, v in rows] == [
         (('d',), 0, 4, 0.0, 1.0, 'added'), (('c',), 1, 0, 0.5, 0.0, 'removed'),
         (('b',), 2, 5, 1.0, 1.25, 'increased'), (('a',), 3, 6, 1.5, 1.5, 'same')]
+    by_key = dict(rows)
+    assert [(by_key[k]['before_per_proc'], by_key[k]['after_per_proc'], by_key[k]['change_per_proc']) for k in (('a',), ('b',))] == [
+        (3.0, 2.0, 'decreased'), (2.0, 5 / 3, 'decreased')]                  # per PROC: 3 -> 2, 2 -> 1.67
+    assert {(v['before_per_post'], v['after_per_post'], v['change_per_post']) for v in by_key.values()} == {
+        (3.0, None, None), (2.0, None, None), (1.0, None, None), (0.0, None, None)}  # no POST after: no value
 
 
 def warn(unit, job, ts):
@@ -411,6 +418,12 @@ def warn(unit, job, ts):
     unit.execute("UPDATE parsed_event SET level='WARN',level_source='log',pm='Module1',submodule='sub1',message='slow pump 7' WHERE job_id=? AND event_id=?",
                  (job, key))
     return key
+
+
+def alarm_file(unit, job):
+    """The executor's observed alarm coverage: an alarm file read to its end without partial/unparsed lines."""
+    unit.execute('''INSERT INTO log_file(job_id,file_id,source_root,source_file,log_type,size_bytes,mtime,read_offset,line_count,parse_stats_json)
+        VALUES (?,'a','alarm','20261006/alarm.log','alarm',10,0,10,1,?)''', (job, encode_json({'state': 'parsed', 'stats': {'ok': 1, 'partial': 0, 'unparsed': 0}, 'error': None})))
 
 
 def candidate(unit, job, incident_id, trigger, metrics, execution_id=None):
@@ -436,6 +449,8 @@ def test_compare_patches_steps_from_picked_processes_counts_from_their_days(prep
                 warn(u, job, '2026-10-06T18:00:' + ts)
         candidate(u, 'j2', 'g', warn(u, 'j2', '2026-10-06T18:00:04'), {'rule_id': 'error', 'selection': {'repeat_count': 4}})
         candidate(u, 'j2', 'one', warn(u, 'j2', '2026-10-06T18:00:08'), {'rule_id': 'error'})
+        for job in ('j1', 'j2', 'j4'):
+            alarm_file(u, job)
     runtime.database.write(save)
     url = '/api/comparisons/patches'
     side = lambda *refs: dict(executions=[dict(job_id=r.split(':')[0], execution_id=r.split(':')[1]) for r in refs])
@@ -459,6 +474,45 @@ def test_compare_patches_steps_from_picked_processes_counts_from_their_days(prep
     assert (sizes(got), lines(got)) == ((1, 2, 1, 2, 2, 3), [(2, 6, 1.0, 2.0, 'increased')])
     # The same day on both sides would cancel out
     error(compare(side('j1:p1'), side('j1:p2')), 422, 'VALIDATION_ERROR')
+
+
+def test_compare_patches_counts_only_the_day_warns_unobserved_alarms_and_splits_proc_post(prepared):
+    """-298 (DATA review of -280). 1) The job also stores the next day's process files: lines after observation_end
+    (2026-10-07T00:00:00 in seed) are not counted, like the executor's cut (untimed lines kept, '.5' == '.500000').
+    2) A day without observed alarms warns instead of adding zero alarms. 3) PROC and POST have their own values."""
+    c, runtime, day = prepared
+    seed(runtime, day, job='j2')
+    def save(u):
+        run(u, 's1', ordinal=2, process_type='POST', start='2026-10-06T18:00:01', end='2026-10-06T18:00:01.300')
+        run(u, 'q1', job='j2', start='2026-10-06T18:00:00', end='2026-10-06T18:00:00.200')
+        u.execute("UPDATE parsed_event SET pm='Module1'")
+        for ts in ('2026-10-06T23:59:59.9', '2026-10-07T00:00:00', '2026-10-07T00:00:00.000000', None,  # the day: 4
+                   '2026-10-07T00:00:00.000001', '2026-10-07T00:00:00.5', '2026-10-07T22:06:00'):      # next day: 3
+            warn(u, 'j1', ts)
+        for ts in ('2026-10-06T10:00:00', '2026-10-06T11:00:00'):
+            warn(u, 'j2', ts)
+        alarm_file(u, 'j1')
+    runtime.database.write(save)
+    compare = lambda: valid(c.post('/api/comparisons/patches', json=dict(
+        before=dict(executions=[dict(job_id='j1', execution_id='p1')]),
+        after=dict(executions=[dict(job_id='j2', execution_id='q1')]))), 'PatchComparison')
+    got = compare()
+    assert [(x['before'], x['after']) for x in got['events']] == [(4, 2)]
+    assert got['warnings'] == ['alarm_unobserved:after']                         # j2 read no alarm file
+    sizes = tuple(got[k] for k in ('before_day_processes', 'before_day_procs', 'before_day_posts',
+                                   'after_day_processes', 'after_day_procs', 'after_day_posts'))
+    assert sizes == (2, 1, 1, 1, 1, 0)
+    row = got['events'][0]
+    assert (row['before_per_process'], row['after_per_process'], row['change']) == (2.0, 2.0, 'same')
+    assert (row['before_per_proc'], row['after_per_proc'], row['change_per_proc']) == (4.0, 2.0, 'decreased')
+    assert (row['before_per_post'], row['after_per_post'], row['change_per_post']) == (4.0, None, None)
+    # ALARM_UNAVAILABLE accepted (allow_alarm_unavailable) while some alarm file was read: still unobserved
+    def accepted(u):
+        alarm_file(u, 'j2')
+        u.execute("UPDATE analysis_job SET error_json=? WHERE job_id='j1'", (encode_json({'issues': [
+            {'stage': 'parsing', 'source_root': 'alarm', 'code': 'ALARM_UNAVAILABLE', 'message': 'm'}]}),))
+    runtime.database.write(accepted)
+    assert compare()['warnings'] == ['alarm_unobserved:before']
 
 
 def test_compare_patches_refuses_bad_picks(prepared):

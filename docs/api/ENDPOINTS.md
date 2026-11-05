@@ -882,7 +882,7 @@ DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유�
 
 구현: implemented · 단계: P1 · 담당: BE 2 · 화면: 공통 · 요구사항: FR-18
 
-패치 전·후로 고른 공정(before.executions·after.executions, 각 1~500, 같은 모듈의 여러 완료 full 작업·날짜 가능, -280). Step 평균 수행 시간은 고른 공정으로, 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·WARN/ERROR 줄은 고른 공정이 속한 날(작업) 전체로 센다. Function 오류·알람은 대부분 공정 사이에 나기 때문이다(D01). 횟수는 그 날들의 전체 공정 수로 나눈 공정 1회당 값으로 변화를 판정한다. 같은 날이 전·후 양쪽에 있으면 422. 하루 전체는 FE 기본 선택값. 프로파일이 다르면 warnings에 profile_changed. 파라미터 비교는 범위 밖.
+패치 전·후로 고른 공정(before.executions·after.executions, 각 1~500, 같은 모듈의 여러 완료 full 작업·날짜 가능, -280). Step 평균 수행 시간은 고른 공정으로, 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·WARN/ERROR 줄은 고른 공정이 속한 날(작업) 전체로 센다. Function 오류·알람은 대부분 공정 사이에 나기 때문이다(D01). 횟수는 그 날들의 전체 공정 수로 나눈 공정 1회당 값으로 변화를 판정한다. 분모는 전체 공정(change)과 PROC·POST 각각(change_per_proc·change_per_post, -298)이고, 그 타입이 없는 쪽은 값·판정이 null. WARN/ERROR 줄은 작업의 observation_end까지만 센다(다음 날 공정 파일 줄 제외, -298). 같은 날이 전·후 양쪽에 있으면 422. 하루 전체는 FE 기본 선택값. 프로파일이 다르면 warnings에 profile_changed. 알람을 관측하지 못한 날(ALARM_UNAVAILABLE 또는 알람 파일 미완료)이 있으면 그 쪽에 alarm_unobserved:before|after(알람 수는 0이 아니라 미관측). 파라미터 비교는 범위 밖.
 
 요청 JSON: `PatchComparisonRequest` (아래 DTO 필드표 참조).
 
@@ -2255,7 +2255,13 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
 | `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
-| `change` | string | 예 |  값: added, removed, increased, decreased, same |
+| `change` | string | 예 | before_per_process·after_per_process(PROC+POST 전체 공정 기준)로 판정. 타입별 판정은 change_per_proc·change_per_post(-298) 값: added, removed, increased, decreased, same |
+| `before_per_proc` | number / null | 예 | before / 패치 전 날들의 PROC 수. 그 쪽에 PROC가 없으면 null(-298) |
+| `after_per_proc` | number / null | 예 | after / 패치 후 날들의 PROC 수. 없으면 null |
+| `change_per_proc` | string / null | 예 | PROC당 값으로 판정한 변화. 어느 한쪽에 PROC가 없으면 null |
+| `before_per_post` | number / null | 예 | before / 패치 전 날들의 POST 수. 그 쪽에 POST가 없으면 null(-298) |
+| `after_per_post` | number / null | 예 | after / 패치 후 날들의 POST 수. 없으면 null |
+| `change_per_post` | string / null | 예 | POST당 값으로 판정한 변화. 어느 한쪽에 POST가 없으면(POST 로그 미입력 등) null |
 
 ### `PatchAlarmRow`
 
@@ -2267,7 +2273,13 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
 | `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
-| `change` | string | 예 |  값: added, removed, increased, decreased, same |
+| `change` | string | 예 | before_per_process·after_per_process(PROC+POST 전체 공정 기준)로 판정. 타입별 판정은 change_per_proc·change_per_post(-298) 값: added, removed, increased, decreased, same |
+| `before_per_proc` | number / null | 예 | before / 패치 전 날들의 PROC 수. 그 쪽에 PROC가 없으면 null(-298) |
+| `after_per_proc` | number / null | 예 | after / 패치 후 날들의 PROC 수. 없으면 null |
+| `change_per_proc` | string / null | 예 | PROC당 값으로 판정한 변화. 어느 한쪽에 PROC가 없으면 null |
+| `before_per_post` | number / null | 예 | before / 패치 전 날들의 POST 수. 그 쪽에 POST가 없으면 null(-298) |
+| `after_per_post` | number / null | 예 | after / 패치 후 날들의 POST 수. 없으면 null |
+| `change_per_post` | string / null | 예 | POST당 값으로 판정한 변화. 어느 한쪽에 POST가 없으면(POST 로그 미입력 등) null |
 
 ### `PatchStepRow`
 
@@ -2296,6 +2308,10 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `after_jobs` | integer | 예 | 패치 후 공정이 속한 날(작업) 수 |
 | `before_day_processes` | integer | 예 | 패치 전 날들의 전체 공정 수(공정 1회당 값의 분모) |
 | `after_day_processes` | integer | 예 | 패치 후 날들의 전체 공정 수 |
+| `before_day_procs` | integer | 예 | 패치 전 날들의 PROC 수(PROC당 값의 분모, -298) |
+| `after_day_procs` | integer | 예 | 패치 후 날들의 PROC 수 |
+| `before_day_posts` | integer | 예 | 패치 전 날들의 POST 수(POST당 값의 분모, -298) |
+| `after_day_posts` | integer | 예 | 패치 후 날들의 POST 수 |
 | `incidents` | PatchIncidentRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `alarms` | PatchAlarmRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `events` | PatchEventRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -2314,7 +2330,13 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
 | `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
-| `change` | string | 예 |  값: added, removed, increased, decreased, same |
+| `change` | string | 예 | before_per_process·after_per_process(PROC+POST 전체 공정 기준)로 판정. 타입별 판정은 change_per_proc·change_per_post(-298) 값: added, removed, increased, decreased, same |
+| `before_per_proc` | number / null | 예 | before / 패치 전 날들의 PROC 수. 그 쪽에 PROC가 없으면 null(-298) |
+| `after_per_proc` | number / null | 예 | after / 패치 후 날들의 PROC 수. 없으면 null |
+| `change_per_proc` | string / null | 예 | PROC당 값으로 판정한 변화. 어느 한쪽에 PROC가 없으면 null |
+| `before_per_post` | number / null | 예 | before / 패치 전 날들의 POST 수. 그 쪽에 POST가 없으면 null(-298) |
+| `after_per_post` | number / null | 예 | after / 패치 후 날들의 POST 수. 없으면 null |
+| `change_per_post` | string / null | 예 | POST당 값으로 판정한 변화. 어느 한쪽에 POST가 없으면(POST 로그 미입력 등) null |
 
 ### `TobyRetrievalHistory`
 

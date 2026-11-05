@@ -220,6 +220,12 @@ class PatchIncidentRow(ApiModel):
     before_per_process: Number = Field(ge=0)
     after_per_process: Number = Field(ge=0)
     change: Change
+    before_per_proc: Number | None = Field(ge=0)
+    after_per_proc: Number | None = Field(ge=0)
+    change_per_proc: Change | None
+    before_per_post: Number | None = Field(ge=0)
+    after_per_post: Number | None = Field(ge=0)
+    change_per_post: Change | None
 
 
 class PatchAlarmRow(ApiModel):
@@ -230,6 +236,12 @@ class PatchAlarmRow(ApiModel):
     before_per_process: Number = Field(ge=0)
     after_per_process: Number = Field(ge=0)
     change: Change
+    before_per_proc: Number | None = Field(ge=0)
+    after_per_proc: Number | None = Field(ge=0)
+    change_per_proc: Change | None
+    before_per_post: Number | None = Field(ge=0)
+    after_per_post: Number | None = Field(ge=0)
+    change_per_post: Change | None
 
 
 class PatchEventRow(ApiModel):
@@ -243,6 +255,12 @@ class PatchEventRow(ApiModel):
     before_per_process: Number = Field(ge=0)
     after_per_process: Number = Field(ge=0)
     change: Change
+    before_per_proc: Number | None = Field(ge=0)
+    after_per_proc: Number | None = Field(ge=0)
+    change_per_proc: Change | None
+    before_per_post: Number | None = Field(ge=0)
+    after_per_post: Number | None = Field(ge=0)
+    change_per_post: Change | None
 
 
 class PatchStepRow(ApiModel):
@@ -268,6 +286,10 @@ class PatchComparison(ApiModel):
     after_jobs: int = Field(ge=1, le=500)
     before_day_processes: int = Field(ge=1)
     after_day_processes: int = Field(ge=1)
+    before_day_procs: int = Field(ge=0)
+    after_day_procs: int = Field(ge=0)
+    before_day_posts: int = Field(ge=0)
+    after_day_posts: int = Field(ge=0)
     incidents: list[PatchIncidentRow]
     alarms: list[PatchAlarmRow]
     events: list[PatchEventRow]
