@@ -64,6 +64,17 @@
 .actual-module-picker-list > div > span { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .actual-module-picker-list small { color: var(--fg-secondary); overflow-wrap: anywhere; }
 
+/* -324: 단계·기준·그룹마다 평균·차이를 따로 둔 표. 숫자도 화면 글꼴(자릿수 정렬만 고정) */
+.actual-module-table th, .actual-module-table td { font-variant-numeric: tabular-nums; }
+.actual-module-table thead th[scope=colgroup] { text-align: center; }
+.actual-module-comparison .comparison-cell { min-height: 36px; justify-content: center; font: inherit; font-variant-numeric: tabular-nums; }
+.actual-module-comparison .comparison-bars strong { font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+.actual-module-delta.is-orange { color: var(--warning); font-weight: 650; }
+.actual-module-delta.is-red { color: var(--danger); font-weight: 650; }
+.actual-module-select-row { display: flex; align-items: center; gap: var(--space-2); }
+.actual-module-select-row > :first-child { flex: 1; min-width: 0; }
+.actual-module-picker-table td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
 @media(max-width:1100px) {
   .actual-module-detail { position: static; }
   .actual-module-groups .comparison-group-list { flex-wrap: wrap; }
