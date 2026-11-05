@@ -11,6 +11,7 @@ from parsing.proposal_templates import compile_templates
 from parsing.proposal_stages import ProfileSettings, inspect_settings, complete_source_header,complete_observed_header
 from parsing.proposal_stages import preserve_alarm_payload,generalize_verified_header_identifiers
 from parsing.proposal_file_ownership import complete_file_ownership
+from parsing.proposal_filename_generalization import generalize_file_patterns
 from parsing.proposal_order import resolve_order
 from parsing.proposal_rule_repairs import repair_supported_rules,prepare_source_rules
 from parsing.proposal_fields import source_observations
@@ -32,6 +33,8 @@ def main():
             settings=complete_observed_header(settings,sample,data.get('context') or {})
             settings=complete_source_header(settings,sample)
             settings,file_repairs=complete_file_ownership(settings,sample,data.get('context') or {})
+            settings,variable_repairs=generalize_file_patterns(settings,sample,data.get('context') or {})
+            file_repairs+=variable_repairs
             result=inspect_settings(settings,sample,data.get('context') or {})
             result['server_file_repairs']=file_repairs
             result['settings']=settings.model_dump(mode='json')
