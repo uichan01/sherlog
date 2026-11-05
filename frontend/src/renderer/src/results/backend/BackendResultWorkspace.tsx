@@ -16,19 +16,17 @@ import { Card } from '../../components/ui/card'
 import { Badge } from '../../components/ui/badge'
 import { Alert, AlertTitle, AlertDescription } from '../../components/ui/alert'
 import { SelectableTableRow } from '../../components/ui/selectable-table-row'
-import { attribute, duration, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
+import { attribute, duration, executionStatus, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
 import '../style.css'
 import './style.css'
 
 const show=(value:unknown)=>value===null||value===undefined?'—':String(value)
-const pairingLabel:Record<ApiExecution['pairing_status'],string>={paired:'완료',missing_end:'끝 기록 없음',orphan_end:'시작 기록 없음',duplicate_run:'시작 중복',range_cut:'관측 범위 밖',boundary_only:'경계만 관측'}
 const viewTitles={list:'공정 분석 결과',detail:'실행 상세',timeline:'공정 타임라인',incidents:'이상 분석'} as const
 // -319: time of day; the date only when an event is not on the analysed day (a process can cross midnight)
 const logTime=(ts:string|null|undefined,day:string)=>{if(!ts)return '—';const [date,time]=ts.split('T');return time===undefined||date===day?time??date:`${date.slice(5).replace('-','/')} ${time}`}
 // -318: the process key (LOT_PJ@time / PJ@time) first, then type·recipe·start
 function timelineLabel(load:{data:ApiExecution|null;error:string},id:string,day:string){const row=load.data;if(!row||row.execution_id!==id)return load.error?'공정 정보 조회 실패':'공정 정보 조회 중';const key=row.attributes.process_key;return [key.state==='confirmed'?key.value:null,row.process_type,attribute(row.attributes.recipe),row.start_ts?`${logTime(row.start_ts,day)} 시작`:null].filter(Boolean).join(' · ')}
 const executionTone=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'stopped':row.pairing_status==='paired'?'normal':row.pairing_status==='range_cut'||row.pairing_status==='boundary_only'?'unknown':'warning'
-const executionStatus=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'중단':pairingLabel[row.pairing_status]??row.pairing_status
 const executionTime=(value:string|null)=>value?value.includes('T')?value.split('T')[1]:value:'—'
 const executionDuration=(row:ApiExecution)=>row.duration.value_ms===null?'—':row.duration.value_ms>=1000?`${(row.duration.value_ms/1000).toLocaleString('ko-KR',{maximumFractionDigits:3})}s`:`${row.duration.value_ms.toLocaleString('ko-KR',{maximumFractionDigits:3})}ms`
 const executionMetric=(row:ApiExecution,key:'progress'|'candidate_count'|'alarm_count')=>{
