@@ -66,7 +66,7 @@ for result in parse_files(jobs, profile, workers=1):         # 실행기는 작�
 
 | DATA가 내는 것 | 표 | 주의 |
 |---|---|---|
-| `ParsedEvent` | `parsed_event` | 필드 이름 그대로. `ts`는 받은 문자열 그대로 둔다(소수 초 자릿수도). `line_no`는 `event_id`(`루트/상대경로:행`)의 마지막 콜론 뒤 숫자로 복원한다 |
+| `ParsedEvent` | `parsed_event` | 필드 이름 그대로. `ts`는 받은 문자열 그대로 둔다(소수 초 자릿수도). `line_no`는 `event_id`(`루트/상대경로:행`)의 마지막 콜론 뒤 숫자로 복원한다. 기본 프로파일 v7부터 줄 머리의 소스 위치(`attrs.src`)는 저장하지 않는다. 필요하면 원문 줄을 다시 읽는다(-230, 줄당 −7.0%) |
 | `LogFile` → `FileState` + `ParseStats` | `log_file` | 실행기는 읽기 전에 ①의 `LogFile`(크기·수정 시각)로 행을 먼저 만든다(`pending`). 읽은 뒤 `read.state`의 크기·수정 시각이 목록 값과 다르면 `SOURCE_CHANGED`로 작업이 실패한다(설비가 쓰고 있는 파일). 같으면 `read_offset`·`line_count`를 `read.state`로 채운다. `parse_stats_json`의 `total`은 빈 줄을 뺀 줄 수다(앞 줄에 붙인 `continued` 포함, -146) |
 | `unknown_log_type` 실패 | `log_file` | 이름 규칙에 안 맞는 파일도 한 행으로 남긴다. `log_type`은 NULL, `parse_stats_json`에 실패 사유. 빼면 근거 파일이 빠진 것을 아무도 모른다(설계 4장) |
 | ② 공정 파일(실행기 1단계) | `log_file`·`parsed_event` | ③과 똑같이 저장한다. 같은 작업의 ③이 같은 파일을 다시 고르면 새로 읽지 않고 이 행을 쓴다. `mode: process_index` 작업은 이 공정 파일만 읽는다(③ 없음) |
