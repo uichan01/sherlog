@@ -1,7 +1,7 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiLogFilePage, ApiSampleFile, ApiSettings } from '../../../../shared/api-types.ts'
 import type { LogSelection } from '../../log-selection/types.ts'
-import {chooseSamples, type AutoFile} from './proposalAutoSelect.ts'
+import {chooseSamples, PROPOSAL_FILE_BYTES, PROPOSAL_TOTAL_BYTES, type AutoFile} from './proposalAutoSelect.ts'
 
 type Api = Pick<BackendApi,'getSettings'|'listCatalogFiles'|'proposeProfile'>
 export const sampleKey = (file: {source_root:string;source_file:string}) => JSON.stringify([file.source_root,file.source_file])
@@ -72,18 +72,20 @@ function unwrap<T>(response:BackendResult<T>):T {
   if(typeof error.request_id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(error.request_id))message+=` (요청 ID: ${error.request_id})`
   throw Error(message)
 }
-interface State { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; error:string; name:string; version:number; instructions:string }
+interface State { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; startedAt:number|null; created:string; error:string; name:string; version:number; instructions:string }
 const emptyCatalog=():Catalog=>({page:null,loading:false,error:''})
 export class ProposalModel {
   private state:State
   private api:Api; private logs:LogSelection; private serial=0; private disposed=false
   private catalogSerial:Record<SampleSource,number>={module:0,alarm:0}
   private selectionSources=new Map<string,SampleSource>()
+  private sizes=new Map<string,number>()  // catalog bytes: BE refuses a file over 4 MiB or a selection over 16 MiB
+  private initialized=false
   private signature=''
   private listeners=new Set<()=>void>()
   constructor(api:Api,logs:LogSelection,name='',version=1,instructions='') {
     this.api=api;this.logs=structuredClone(logs)
-    this.state={catalogs:{module:emptyCatalog(),alarm:emptyCatalog()},alarmConfigured:null,configuring:false,selecting:false,selectionNote:'',selected:[],working:false,error:'',name,version,instructions}
+    this.state={catalogs:{module:emptyCatalog(),alarm:emptyCatalog()},alarmConfigured:null,configuring:false,selecting:false,selectionNote:'',selected:[],working:false,startedAt:null,created:'',error:'',name,version,instructions}
   }
   snapshot=()=>this.state
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
@@ -99,7 +101,14 @@ export class ProposalModel {
     if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error(messages.SOURCE_CHANGED)
     return {module,alarm:settings.alarm_roots?.[module.equipment_id]??null}
   }
-  initialize(){this.disposed=false;this.patch({configuring:false,working:false,selecting:false});void this.loadAll()}
+  // -313: the model outlives the dialog (proposalFor), so reopening keeps the samples and a running request
+  initialize(){this.disposed=false;if(this.initialized)return;this.initialized=true;this.patch({configuring:false,working:false,selecting:false});void this.loadAll()}
+  selectedBytes(){return this.state.selected.reduce((sum,file)=>sum+(this.sizes.get(sampleKey(file))??0),0)}
+  private tooBig(keys:string[],rest:ApiSampleFile[]){
+    if(keys.some(key=>(this.sizes.get(key)??0)>PROPOSAL_FILE_BYTES))return '파일당 4 MiB를 넘는 파일은 표본으로 쓸 수 없음'
+    const bytes=rest.reduce((sum,file)=>sum+(this.sizes.get(sampleKey(file))??0),0)+keys.reduce((sum,key)=>sum+(this.sizes.get(key)??0),0)
+    return bytes>PROPOSAL_TOTAL_BYTES?'표본 합계 16 MiB 초과 · 파일 수를 줄여 주세요':''
+  }
   async loadAll(){
     if(this.state.working||this.state.configuring||this.state.selecting||this.disposed)return
     const serial=++this.serial;this.catalogSerial.module++;this.catalogSerial.alarm++
@@ -127,6 +136,7 @@ export class ProposalModel {
     }
     const keys=new Set(unique.map(sampleKey)),rest=this.state.selected.filter(file=>!keys.has(sampleKey(file)))
     if(rest.length+unique.length>MAX_PROPOSAL_FILES){this.patch({error:`표본은 전체 ${MAX_PROPOSAL_FILES}개까지 선택할 수 있어요. 선택할 파일 수를 줄여 주세요.`});return false}
+    const big=this.tooBig(unique.map(sampleKey),rest);if(big){this.patch({error:big});return false}
     for(const file of unique)this.selectionSources.set(sampleKey(file),file.source)
     this.patch({selected:[...rest,...unique.map(file=>({source_root:file.source_root,source_file:file.source_file,log_type:kind}))],error:''})
     return true
@@ -145,6 +155,7 @@ export class ProposalModel {
     if(kind&&!proposalKinds.includes(kind as ApiSampleFile['log_type']))return
     if(kind&&((source==='alarm'&&kind!=='alarm')||(source==='module'&&this.state.alarmConfigured&&kind==='alarm')))return
     if(kind&&rest.length>=MAX_PROPOSAL_FILES){this.patch({error:`표본은 전체 ${MAX_PROPOSAL_FILES}개까지 선택할 수 있어요.`});return}
+    const big=kind?this.tooBig([sampleKey(file)],rest):'';if(big){this.patch({error:big});return}
     if(kind)this.selectionSources.set(sampleKey(file),source);else this.selectionSources.delete(sampleKey(file))
     this.patch({selected:kind?[...rest,{source_root:file.source_root,source_file:file.source_file,log_type:kind as ApiSampleFile['log_type']}]:rest,error:''})
   }
@@ -162,6 +173,7 @@ export class ProposalModel {
       const page=unwrap(response)
       if(page.page.provisional||new Set(page.items.map(sampleKey)).size!==page.items.length)throw Error('파일 목록을 확정하지 못했어요. 다시 조회해 주세요.')
       if(source==='alarm'&&page.items.some(file=>file.source_root!=='alarm'))throw Error('알람 파일의 출처를 확인하지 못했어요. 다시 조회해 주세요.')
+      for(const file of page.items)this.sizes.set(sampleKey(file),file.size)
       this.catalog(source,{page:structuredClone(page),loading:false})
     }catch(error){if(serial===this.catalogSerial[source]&&!this.disposed){this.clearSelections(source);this.catalog(source,{loading:false,error:error instanceof Error?error.message:'파일 목록 조회 실패'})}}
   }
@@ -188,6 +200,7 @@ export class ProposalModel {
         }
       }
       if(new Set(files.map(sampleKey)).size!==files.length)throw Error(messages.SOURCE_CHANGED)
+      for(const file of files)this.sizes.set(sampleKey(file),file.size)
       const current=unwrap(await this.api.getSettings({}))
       if(serial!==this.serial||this.disposed)return
       if(JSON.stringify(this.context(current))!==this.signature)throw Error(messages.SOURCE_CHANGED)
@@ -215,7 +228,7 @@ export class ProposalModel {
   }
   async propose():Promise<string|null>{
     if(this.reason()||this.disposed)return null
-    const serial=++this.serial,s=structuredClone(this.state);this.patch({working:true,error:''})
+    const serial=++this.serial,s=structuredClone(this.state);this.patch({working:true,startedAt:Date.now(),created:'',error:''})
     try{
       const settings=unwrap(await this.api.getSettings({}));if(serial!==this.serial||this.disposed)return null
       if(JSON.stringify(this.context(settings))!==this.signature)throw Error(messages.SOURCE_CHANGED)
@@ -224,8 +237,22 @@ export class ProposalModel {
       if(serial!==this.serial||this.disposed)return null
       const record=unwrap(response)
       if(!response.ok||!response.etag||!record.profile_version||record.profile.name!==s.name.trim()||record.profile.version!==s.version||record.profile.source!=='llm'||record.profile.status!=='draft'||record.validation!==null)throw Error('후보 응답을 확인하지 못했어요. 목록에서 저장 여부를 확인해 주세요.')
-      this.patch({working:false});return record.profile_version
+      this.patch({working:false,created:record.profile_version});return record.profile_version
     }catch(error){if(serial===this.serial)this.patch({working:false,error:error instanceof Error?error.message:'AI 제안 요청 실패'});return null}
   }
-  dispose=()=>{this.disposed=true;this.serial++;this.catalogSerial.module++;this.catalogSerial.alarm++}
+  dispose=()=>{this.disposed=true;this.initialized=false;this.serial++;this.catalogSerial.module++;this.catalogSerial.alarm++}
 }
+
+// -313: one proposal per module·date·path while the app runs, so the user can close the dialog or leave the step
+// during a long AI request and come back to its progress or result
+const kept=new Map<string,ProposalModel>()
+const keepKey=(logs:LogSelection)=>JSON.stringify([logs.moduleId,logs.date,logs.resolvedPath])
+export function proposalFor(api:Api,logs:LogSelection,name='',version=1,instructions=''){
+  const key=keepKey(logs);let model=kept.get(key);const s=model?.snapshot()
+  // a re-proposal (another name·version·request) replaces a finished or failed one; a running one stays
+  if(model&&s&&name&&!s.working&&(s.name!==name||s.version!==version||s.instructions!==instructions)){model.dispose();model=undefined}
+  if(!model){model=new ProposalModel(api,logs,name,version,instructions);kept.set(key,model)}
+  return model
+}
+export const keptProposal=(logs:LogSelection)=>kept.get(keepKey(logs))
+export function forgetProposal(logs:LogSelection){const key=keepKey(logs);kept.get(key)?.dispose();kept.delete(key)}
