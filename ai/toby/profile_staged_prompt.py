@@ -11,7 +11,7 @@ from parsing.proposal_stages import ProfileSettings
 from parsing.validator import REQUIRED
 from parsing.proposal_fields import NUMBER
 
-PROMPT_VERSION='profile-proposal-v17-file-ownership'
+PROMPT_VERSION='profile-proposal-v18-alarm-payload'
 BATCH_GROUPS=3
 
 
@@ -67,6 +67,9 @@ header.regex는 모든 문장에 공통인 접두사만 읽는다. ts는 전체 
 ts_format은 Python datetime.strptime 형식이다. 연/월/일/시/분/초/소수초 지정자는 %Y/%m/%d/%H/%M/%S/%f다.
 등록 PM 태그를 소비하면 module로 캡처한다. 서로 다른 위치의 소속/함수/센서 본문은 header에서 소비하지 않는다.
 등록된 PM 문자열을 리터럴로 소비하면 module 필드가 사라져 검증에 실패한다. ts/module 그룹을 실제로 선언해야 한다.
+Alarm은 선택한 공정과 다른 PM 또는 여러 PM의 기록을 포함할 수 있다. selected_pm은 원문 PM을 대체하거나 제한하는 값이 아니다.
+Alarm의 시각 뒤 태그를 헤더에서 읽고 버리지 않는다. 각 태그를 별도 필드로 보존할 수 없다면 시각까지만 헤더로 읽고 나머지는 본문에 남긴다.
+서버는 캡처되지 않은 알람 태그를 발견하면 검증된 시각 접두사만 남겨 본문을 복원한다. 태그의 역할이나 PM 이름을 추측하지 않는다.
 process_file_patterns는 실제 레시피 공정 시작/종료가 있는 파일만 지정한다.
 process_type_map은 원문에서 확인한 공정 소속(submodule)과 PROC/POST의 매핑이다. 준비/후처리 안내만으로 시작을 만들지 않는다.
 일반 함수의 소속을 모두 공정 매핑에 추가하지 않는다. 공정 내부의 후처리 안내만 보고 전체 공정을 POST로 바꾸지 않는다.
@@ -97,7 +100,8 @@ def rules_messages(request, settings, groups, rules, locked, feedback=None):
             subfunction_end='함수 안 세부 작업 종료. subfunction을 추출한다.',
             param='원문에 남은 수치 기록. 이름/수치/관측된 단위를 추출한다.',
             runtime='수행 시간 수치 기록. 이름/수치/관측된 단위를 추출한다.'),
-        field_roles=dict(submodule='PM 안에서 실행된 하위 모듈 전체 식별자',
+        field_roles=dict(module='원문에 기록된 PM 전체 식별자. Alarm도 pm이 아닌 module 그룹으로 추출하며 선택한 PM으로 치환하지 않는다.',
+            submodule='PM 안에서 실행된 하위 모듈 전체 식별자',
             function='실행 함수의 전체 식별자. 인자는 args로 구분',args='원문 실행 인자',
             recipe='실제 레시피 식별자/파일/경로. 다른 작업/LOT 식별자를 대신 넣지 않는다.',
             step_no='Step 번호',step_name='Step 이름',lot='LOT 식별자',wafer='웨이퍼 식별자',
@@ -142,6 +146,8 @@ ERROR 앞의 소속 태그는 기록 출처다. 본문에서 언급한 다른 �
 Run SUCCESS./Run ABORTED.처럼 공정 결과를 보고하는 문장은 실제 End 경계와 구분해 process_result로 작성하고 상태 토큰을 status로 캡처한다.
 이 결과 문법은 settings에 공정 소속/파일로 확인된 경우에 적용한다. 일반 함수 이름이나 자유 문장을 결과로 바꾸지 않는다.
 named group의 ts/module/submodule/function/args/status/level은 같은 이름의 이벤트 필드로 간다.
+module 캡처가 결과의 pm 필드가 된다. Alarm의 PM이 selected_pm과 달라도 원문 값을 module로 보존한다.
+알람 action, ID, severity와 선택적인 부가 필드를 원문에서 각각 캡처한다. 숫자 모양의 ID는 식별자로 보존하며 수치 파라미터로 바꾸지 않는다.
 그 외 named group은 attrs에 보존된다. 원문에 있는 LOT/웨이퍼/인자/가변 숫자를 이름 없는 와일드카드로 버리지 않는다.
 공정 인자의 의미가 확인되지 않으면 opaque 메타데이터로 보존한다. 인자 수/순서가 다른 변형을 수정할 때 중간 토큰을 삭제하지 않는다.
 표본에 없는 오류 문구를 열거하지 않는다. 명시적 ERROR 메시지 본문은 임의의 새 문구를 보존할 수 있게 캡처한다.

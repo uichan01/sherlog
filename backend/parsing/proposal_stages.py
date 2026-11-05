@@ -29,11 +29,26 @@ SOURCE_HEADER=(r'\(\s*(?P<code_line>\d+)\s*-\s*(?P<code_level>[A-Za-z])\s*-'
                r'\s*(?P<code_file>[^()\r\n]*?\S)\s*\)[ \t]*')
 
 
+def uncaptured_alarm_tags(raw, found):
+    """Find bracket fields consumed by a header without their own capture.
+
+    This checks preservation, not the meaning of an unknown tag. In particular,
+    it does not identify a PM by its spelling or by the currently selected PM.
+    """
+    if 'ts' not in found.re.groupindex or found.start('ts') < 0:
+        return []
+    spans={found.span(name) for name in found.re.groupindex if name!='ts'}
+    return [tag for tag in TAG.finditer(raw)
+            if tag.start() > found.end('ts') and tag.start() < found.end()
+            and tag.span('value') not in spans]
+
+
 def preserve_alarm_payload(settings,sample,context):
     """Keep intermediate Alarm tags in the body instead of swallowing them.
 
-    Only shorten a proven bracket-timestamp prefix when a registered PM occurs
-    after intervening tags. Values/roles of those tags remain for message rules.
+    Only shorten a proven bracket-timestamp prefix that consumes uncaptured
+    bracket fields. Values/roles of those tags remain for message rules, even
+    when the alarm PM differs from the selected Process PM.
     No action names, alarm IDs, equipment names, or timestamp format are fixed.
     """
     if context.get('log_type')!='alarm':return settings
@@ -45,16 +60,12 @@ def preserve_alarm_payload(settings,sample,context):
     for row in rows.values():
         found=header.match(row.text)
         if not found or 'ts' not in header.groupindex:return settings
-        module=source_observations(row.text,context).get('module')
-        if not module:return settings
         start,end=found.span('ts')
         if start<1 or row.text[start-1]!='[' or row.text[end:end+1]!=']':return settings
         try:datetime.strptime(found['ts'],settings.header.ts_format)
         except (ValueError,TypeError):return settings
         prefixes.add(row.text[:start])
-        between=row.text[end+1:module['span'][0]-1]
-        if '[' not in between:return settings
-        consumes_payload|=bool(row.text[end+1:found.end()].strip())
+        consumes_payload|=bool(uncaptured_alarm_tags(row.text,found))
     if len(prefixes)!=1 or not consumes_payload:return settings
     from parsing.proposal_rule_repairs import capture_ranges
     spans=[(start,end) for start,end in capture_ranges(settings.header.regex)
@@ -215,6 +226,12 @@ def inspect_settings(settings, sample, context):
                 problems.append('header_mismatch')
             else:
                 captures={key:value for key,value in found.groupdict().items() if value is not None}
+                if context.get('log_type')=='alarm' and uncaptured_alarm_tags(raw,found):
+                    problems.append('consumed_without_capture:alarm_payload')
+                if context.get('log_type')=='alarm' and captures.get('pm') is not None:
+                    # DATA maps the named group `module` to event.pm. An attrs
+                    # group named `pm` cannot be repaired once the header is frozen.
+                    problems.append('wrong_header_group:pm_use_module')
                 try:
                     timestamp=datetime.strptime(captures['ts'],settings.header.ts_format)
                     if context.get('target_date') and timestamp.strftime('%Y%m%d')!=context['target_date']:
