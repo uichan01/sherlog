@@ -211,7 +211,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 **버전과 기본 프로파일 [결정]**
 - 버전, 상태(초안 / 검증됨 / 승인됨), 만든 방식(수동 / LLM 후보를 고침)을 기록한다. 승인된 버전은 고치지 않고, 바꿀 때는 새 버전을 만든다.
 - 정상 기준은 프로파일 버전마다 따로 만든다(10-26). 버전이 바뀌면 원문에서 값을 뽑는 형식이 바뀌어 이전 기준과 정확히 비교할 수 없다. 그래서 버전을 올리면 그 PM의 정상 기준도 다시 만들어야 한다.
-- 더미 형식의 승인된 프로파일 하나를 기본으로 둔다. 손으로 쓰든 LLM 후보를 고쳐 승인하든 상관없다. 지금 기본 프로파일은 [`backend/parsing/profiles/dummy_etch.json`](../../backend/parsing/profiles/dummy_etch.json)(`dummy-etch-v6`, 수동 작성)이다. v6에서 sequence·Submodule 종류를 UTF-8 하나로만 읽고(5장 `encodings`), `wafer id :` 줄의 값을 `wafer_id`로 떼어 냈다(6.1). v5에서 LOT·웨이퍼 없는 POST 시작 줄 규칙(`process_run_post`)을 더했다(4.4). v4에서 `wafer id :` 줄의 값을 고정 이름 `wafer`로 읽게 했다(6.1). v3에서 생성기(10장)의 줄도 읽도록 Submodule 파일 이름 규칙을 대문자로 시작하는 이름 전체(`PHY_GAS01`, `AGN_GSP` 등)로 넓히고 `WARNING`·`Retry SUCCESS.`·`Gas valve`·`Gas flow … (setpoint …)`·Severity 없는 CLR 규칙을 더했다. 생성기 9개 시나리오의 모든 줄을 읽고 줄별 정답과 같다(테스트로 확인). v2에서 정규식의 선택 부분으로 두 모양을 함께 받던 규칙(인자 없는 Run, 단위 없는 값, Prepare·Post 줄)을 모양마다 나눴다. 템플릿 하나가 줄 모양 하나를 나타내야 검증기(7장)의 템플릿 검사와 공개 로그 채점이 맞는다. 더미 success·error 세트의 모든 줄과 알람 형식 예시 줄을 읽고, 출력은 6장의 예시와 같다(테스트로 확인).
+- 더미 형식의 승인된 프로파일 하나를 기본으로 둔다. 손으로 쓰든 LLM 후보를 고쳐 승인하든 상관없다. 지금 기본 프로파일은 [`backend/parsing/profiles/dummy_etch.json`](../../backend/parsing/profiles/dummy_etch.json)(`dummy-etch-v7`, 수동 작성)이다. v7에서 Submodule 줄 머리의 소스 위치(`(  763-I-Func_code.cpp      )`)를 그룹으로 잡지 않게 해 `attrs.src`를 뺐다(11-05 -230, 9장 저장 측정). v6에서 sequence·Submodule 종류를 UTF-8 하나로만 읽고(5장 `encodings`), `wafer id :` 줄의 값을 `wafer_id`로 떼어 냈다(6.1). v5에서 LOT·웨이퍼 없는 POST 시작 줄 규칙(`process_run_post`)을 더했다(4.4). v4에서 `wafer id :` 줄의 값을 고정 이름 `wafer`로 읽게 했다(6.1). v3에서 생성기(10장)의 줄도 읽도록 Submodule 파일 이름 규칙을 대문자로 시작하는 이름 전체(`PHY_GAS01`, `AGN_GSP` 등)로 넓히고 `WARNING`·`Retry SUCCESS.`·`Gas valve`·`Gas flow … (setpoint …)`·Severity 없는 CLR 규칙을 더했다. 생성기 9개 시나리오의 모든 줄을 읽고 줄별 정답과 같다(테스트로 확인). v2에서 정규식의 선택 부분으로 두 모양을 함께 받던 규칙(인자 없는 Run, 단위 없는 값, Prepare·Post 줄)을 모양마다 나눴다. 템플릿 하나가 줄 모양 하나를 나타내야 검증기(7장)의 템플릿 검사와 공개 로그 채점이 맞는다. 더미 success·error 세트의 모든 줄과 알람 형식 예시 줄을 읽고, 출력은 6장의 예시와 같다(테스트로 확인).
   - 같은 End 줄이라도 상태에 따라 레벨이 다르다(SUCCESS는 INFO, ABORTED는 ERROR). 그래서 ABORTED 규칙을 먼저 두고 일반 규칙을 뒤에 둔다.
 - 채점용 수동 프로파일은 따로 두지 않는다. 그것으로는 더미와 같은 형식만 채점할 수 있기 때문이다. LLM 프로파일의 정확도는 10장의 정답 데이터로 잰다.
 
@@ -232,7 +232,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 
 | 항목 | 내용 | 더미 예 |
 |---|---|---|
-| `file_patterns` | 파일 이름 정규식 목록. `hour`·`date` 그룹으로 시각·날짜를 뽑는다 | `^(?P<submodule>[A-Z]\w*?)_(?P<hour>\d{2})\.log$`(기본 프로파일 v6. 이름에서 잡은 `submodule`은 그 파일 줄들의 기본값이 된다) |
+| `file_patterns` | 파일 이름 정규식 목록. `hour`·`date` 그룹으로 시각·날짜를 뽑는다 | `^(?P<submodule>[A-Z]\w*?)_(?P<hour>\d{2})\.log$`(기본 프로파일 v7. 이름에서 잡은 `submodule`은 그 파일 줄들의 기본값이 된다) |
 | `process_file_patterns` | 공정 줄이 있는 파일. ② 실행 색인은 이 파일만 읽는다 | `^(?P<submodule>FUNC_FNC_(?:PROC\|POST))_(?P<hour>\d{2})\.log$` |
 | `encodings` | 앞에서부터 시도할 인코딩 | `["utf-8", "cp949"]`(기본값). 기본 프로파일의 sequence·Submodule은 `["utf-8"]`. 실제 로그가 UTF-8이고(10-29) CP949로 다시 읽으면 깨진 줄이 `decode_error` 없이 통과한다 |
 | `header` | 줄 머리 정규식 하나(`regex`)와 시각 형식(`ts_format`, `strptime` 형식). `ts` 그룹이 있으면 시각 형식이 꼭 있어야 한다 | `[YYYY/MM/DD HH:mm:ss.SSS][Module1] (소스 위치) ` |
@@ -244,7 +244,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 
 모르는 키는 거부한다. 그래서 프로파일에 코드를 넣을 자리가 없다. 정규식은 저장할 때 컴파일해 보고, 안 되면 거부한다.
 
-예를 들어 LLM이 더미 Submodule 로그를 보고 채운 프로파일의 한 조각은 이런 모양이다. 키 이름과 `event_type`·`level`의 값 목록은 고정이고, 정규식·템플릿·새 필드 이름(`src`)은 LLM이 정한 것이다.
+예를 들어 LLM이 더미 Submodule 로그를 보고 채운 프로파일의 한 조각은 이런 모양이다. 키 이름과 `event_type`·`level`의 값 목록은 고정이고, 정규식·템플릿·새 필드 이름(`src`)은 LLM이 정한 것이다. 기본 프로파일은 v7부터 이 소스 위치를 잡지 않는다. 읽는 코드가 없고 원문 위치로 다시 읽을 수 있기 때문이다(-230).
 
 ```json
 {
@@ -283,7 +283,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 |---|---|---|
 | `event_id` | `source_root/source_file:line_no`. 다시 파싱해도 같고, 루트끼리 겹치지 않는다 | `Module1/20261006/FUNC_FNC_PROC_18.log:1` |
 | `source_root` | 로그 루트. 모듈 로그는 모듈 이름, 알람 로그는 `alarm`. 원문을 다시 읽을 때 분석 설정의 이 루트 경로에 `source_file`을 붙인다 | `Module1`, `alarm` |
-| `pm` | PM 이름 매핑을 거친 대표 이름. 모듈 로그는 경로로, 알람 로그는 줄 안의 PM 이름으로 정한다. 줄 머리를 못 읽은 알람 줄은 비어 있다 | `Module1` |
+| `pm` | PM 이름 매핑을 거친 대표 이름. 모듈 로그는 경로로, 알람 로그는 줄 안의 PM 이름으로 정한다. 줄 머리를 못 읽은 알람 줄은 비어 있다. 줄 머리는 읽었는데 규칙에 안 걸린 알람 줄은 줄 머리의 PM으로 채운다(11-04 -202) | `Module1` |
 | `log_type` | `sequence` / `submodule` / `alarm`. PROC·POST 파일은 `submodule`이고, 공정 여부는 `process_type`으로 안다 | `submodule` |
 | `source_file`, `line_no`, `byte_offset` | 원문 위치. 원문 줄은 이 위치로 다시 읽는다 | |
 | `ts` | 로그에 찍힌 그대로의 현지 시각. 밀리초까지 쓰고 시간대는 붙이지 않는다. DB에도 이 문자열 그대로 저장한다(10-26) | `2026-10-06T18:22:41.159` |
@@ -293,8 +293,8 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 | `level`, `level_source` | 레벨과 그 출처. 출처는 `rule`(규칙으로 붙임) 또는 `log`(로그에 찍혀 있음) | `INFO`, `rule` |
 | `message` | 줄 머리를 뺀 원문 | |
 | `params` | `[{name, value, unit, kind: "unknown"}]`. 설정값인지 측정값인지는 판단하지 않는다 (NFR-05) | `[{"name": "temp", "value": 64.98}]` |
-| `attrs` | 유형별 추가 값. 아래 고정 이름과 그 밖의 값(job 시각, Severity, RCV 응답 등). 값은 원문 문자열 그대로다 | `{"recipe": "TEST_RCP_03"}` |
-| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`(시각이 `ts_format`에 안 맞음. 줄 머리의 원래 값은 `attrs.ts_raw`에 남긴다, -94), `ts_truncated`(시각은 읽혔지만 `ts` 바로 뒤에 숫자가 남았다. 구분자 `.:,`가 있든 없든, `ts_format`에 `%f`가 있든 없든 본다. 밀리초를 다른 그룹에 뺐거나, 초를 버렸거나, 소수 초 일부만 잡은 것이다, -105·-264), `level_unmapped`, `process_type_unknown`, `param_name_empty`(파라미터 값은 잡았는데 이름이 비었다. 그 줄의 `params`는 비운다, -264). 어느 쪽에나 붙는 것: `line_incomplete`(줄바꿈으로 끝나지 않은 마지막 줄. 쓰는 중이었을 수 있다, 4.1), `nul_bytes`(줄에 NUL 바이트가 있었다. 비정상 종료로 NUL이 채워진 자리에 다시 쓴 줄은 앞의 NUL을 떼고 읽는다. NUL만 있는 줄은 빈 줄로 건너뛰지 않고 `unparsed`로 남긴다, -243). `decode_error`와 시각 사유(`ts_format_mismatch`·`ts_truncated`)는 줄 머리나 규칙이 안 맞은 `unparsed` 줄에도 함께 붙는다(예: `ts_format_mismatch,no_rule_matched`. 글자가 깨지고 줄 머리도 안 맞으면 `decode_error`만 남는다) | `pm_mismatch` |
+| `attrs` | 유형별 추가 값. 아래 고정 이름과 그 밖의 값(job 시각, Severity, RCV 응답 등). 값은 원문 문자열 그대로다. 규칙에 안 걸린 줄(`no_rule_matched`)은 유형·레벨을 정하지 않는 대신 줄 머리에서 읽은 값을 남긴다(11-04 -202): 예약 이름(`ts`·`module`·`level` 등)이 아닌 줄 머리 그룹 값, `header_fields`(줄 머리의 이름 있는 그룹 전부), `observed_header_level`(줄 머리의 레벨 글자를 `level_map`으로 바꾼 값). 관측값일 뿐이라 `level`은 비어 있다 | `{"recipe": "TEST_RCP_03"}` |
+| `parse_status`, `unparsed_reason` | `ok` / `partial` / `unparsed`와 그 사유(여러 개면 쉼표로 잇는다). `unparsed`: `header_mismatch`(줄 머리가 안 맞음), `no_rule_matched`(맞는 메시지 규칙 없음). `partial`: `decode_error`(글자가 깨짐), `pm_mismatch`(줄의 PM이 경로의 PM과 다름), `ts_format_mismatch`(시각이 `ts_format`에 안 맞음. 줄 머리의 원래 값은 `attrs.ts_raw`에 남긴다, -94), `ts_truncated`(시각은 읽혔지만 `ts` 바로 뒤에 숫자가 남았다. 구분자 `.:,`가 있든 없든, `ts_format`에 `%f`가 있든 없든 본다. 밀리초를 다른 그룹에 뺐거나, 초를 버렸거나, 소수 초 일부만 잡은 것이다, -105·-264), `level_unmapped`, `process_type_unknown`, `param_name_empty`(파라미터 값은 잡았는데 이름이 비었다. 그 줄의 `params`는 비운다, -264). 어느 쪽에나 붙는 것: `line_incomplete`(줄바꿈으로 끝나지 않은 마지막 줄. 쓰는 중이었을 수 있다, 4.1), `nul_bytes`(줄에 NUL 바이트가 있었다. 비정상 종료로 NUL이 채워진 자리에 다시 쓴 줄은 앞의 NUL을 떼고 읽는다. NUL만 있는 줄은 빈 줄로 건너뛰지 않고 `unparsed`로 남긴다, -243). `decode_error`와 시각 사유(`ts_format_mismatch`·`ts_truncated`)는 줄 머리나 규칙이 안 맞은 `unparsed` 줄에도 함께 붙는다(예: `ts_format_mismatch,no_rule_matched`. 글자가 깨지고 줄 머리도 안 맞으면 `decode_error`만 남는다). `pm_mismatch`도 규칙이 안 맞은 줄에 함께 붙는다(예: `pm_mismatch,no_rule_matched`, 11-04 -202) | `pm_mismatch` |
 | `profile_version` | 이 줄을 해석한 프로파일 버전 | |
 
 **`attrs` 고정 이름 [결정]:** BE 2는 실행 열(LOT·웨이퍼·슬롯·레시피·Step 번호와 이름)을 이 이름으로 꺼내 채운다(ERD 테이블 정의서 5.1). 그래서 프로파일은 같은 값을 줄마다 다른 이름으로 뽑지 않는다. 7장 검증기가 필수인 이름을 확인한다.
@@ -467,6 +467,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
 - **역할 [결정] (10-26):** LLM에 넘길 샘플(`LogSample`: 고른 줄, 이어진 구간, 모양별 빈도표, 쓴 토큰)을 만들고 가명으로 바꾸는 데까지는 DATA가 맡는다. 그 뒤는 AI가 맡는다.
   - AI: 프롬프트, LLM 호출(`max_tokens` 지정 포함), 출력·프롬프트 몫 확정, 모양을 나눠 부른 결과 합치기, 검증기 결과로 보완하는 루프.
   - 보완 루프 제안: LLM이 만든 프로파일을 샘플이 아니라 입력 파일 전체에 검증기로 돌리고, 안 걸린 줄·near_miss·값이 빠진 줄만 다시 보내 규칙을 고치게 한다. 첫 샘플이 놓친 모양도 전체 파일로 잡힌다.
+  - AI 쪽 구현 (11-04, -202, 정의찬): 샘플은 지금도 DATA `select_sample`로 고른다(BE `proposal_sample_worker`). 그 뒤 줄 머리를 먼저 정하고 규칙을 묶음별로 받아 검사·수정하는 단계가 `backend/parsing/proposal_*.py`(8개)와 `template_spans.py`에 있다. 표본 줄을 제품 줄 파서로 읽는 검증 전용 입구 `engine.parse_sample_lines`도 이때 생겼다(번호 붙은 표본 줄만 받고, 바로 이어진 줄만 앞 기록에 붙인다. 저장할 이벤트를 만드는 데는 쓰지 않는다). 이 파일들은 DATA 패키지 안에 있지만 담당은 AI다. 절차와 실제 결과는 [프로파일 제안 API](../PROFILE_PROPOSALS_API.md)와 [단계별 생성 결과](../PROFILE_STAGED_RESULTS.md)에 있다.
 
 ## 9. 처리 방식과 기술 스택 [제안, DB 제외]
 
@@ -538,6 +539,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
   - 처음에는 준비된 결과를 한꺼번에 받아 sequence 파일 20개가 몰리면 1.1GB까지 컸다. 그래서 한 번에 하나만 받게 고쳤다. 작업자 수만큼 메모리가 늘고 8개를 넘으면 빨라지지 않으므로, 기본 작업자 수를 4로 둔다.
 - **저장 측정 (11-02 -175로 다시 잼, 처음은 10-30 -158):** 하루치의 10%(site-day PM1 파일 2,229개 중 이름순 10개마다 1개, 이벤트 19.9만 개)를 파일 순서대로 파싱해 실제 [`schema.sql`](../../backend/storage/schema.sql)의 `parsed_event`에 운영 설정(WAL, synchronous=NORMAL, FK 켬, 5,000줄 커밋)으로 넣고 하루로 환산했다. `job_id`·`file_id`는 32자리, `execution_id`는 비웠다. 줄당 594B(표 52%, 인덱스 48%), 초당 약 2.8만 줄로 **하루 약 1.1GB(1.22×10⁹B), 저장 약 73초**다. 작업자 4개 파싱(23초)보다 길다. 세 번 재어 차이는 1% 안이었다. 10-30 이전 데이터로는 577B·93초였다. 줄당 바이트의 큰 몫은 32자리 `job_id`·`file_id`가 표와 인덱스 4곳에 반복되는 것이다. BE 저장 경로(-84)가 생기면 그 코드로 다시 잰다.
   - 줄이는 방법(10-30, 이전 데이터로 잼): 시간 순서로 넣으면 저장 시간 −26%. DB 안쪽 키 `job_id`·`file_id`를 짧은 정수로 바꾸면 용량 −37%. 쓰는 곳이 없는 `attrs.src`(줄 머리의 소스 위치)를 빼면 용량 −4%. 셋을 합치면 줄당 349B, 약 53초다. 저장 구조는 BE(이어진)가 -84에서 정한다.
+  - `attrs.src` 제거 (11-05, -230): 기본 프로파일 v7에서 뺐다. 같은 10%(19만 8,866줄, `src`가 있던 줄 16만 7,673줄)를 지금 BE 저장 경로(`JobContext.persist_files`, 실제 `schema.sql`, synchronous=NORMAL, 5,000줄 묶음)로 넣고 VACUUM 뒤 DB 크기를 줄 수로 나눴다. 줄당 374.6B → 348.4B(−7.0%), `attrs_json`은 줄당 39.6B → 16.3B다. 파싱+저장 시간은 v6 14.7~16.7초, v7 14.9초로 차이가 측정 오차 안이다. 위 594B보다 작은 것은 그 뒤 BE 저장 구조가 바뀌었기 때문이다. AI 제안 프로파일은 소스 위치를 `code_line`·`code_level`·`code_file`로 잡아 저장하므로 이 절감이 적용되지 않는다(-202, AI 담당). 더미의 소스 위치 가운데 글자는 11,898줄 모두 `I`라 레벨 글자인지는 아직 모른다.
   - 파싱 쪽: 프로파일러로 보면 시각 해석(`strptime`)과 이벤트 모델 검사(pydantic)가 크다. 시각 형식이 정해져 있으면 직접 잘라 읽는 빠른 길이 같은 결과로 6배 빠르고, 파싱 전체가 약 13% 준다(아직 적용 안 함). 모델 검사를 건너뛰면 더 빠르지만 잘못 만든 이벤트가 경고 없이 통과하므로 하지 않는다.
 
 **DB [결정]:** DB는 BE가 정한다. DATA는 DB에 직접 쓰지 않는다. 파일 목록·프로파일을 받아 이벤트 묶음·파일 상태·파싱 통계를 돌려주고, 저장은 BE가 한다. 지난 파일 상태는 작업 사이 캐시를 붙일 때만 넘긴다(4.1). DATA가 DB에 바라는 조건은 다음과 같다(S15P31B107-42에서 전달).
@@ -562,7 +564,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
 1. POST 로그(`FUNC_FNC_POST`) — S15P31B107-45, 추가함(4.4)
 2. SCAMS 형식의 날짜별 알람 파일 — S15P31B107-46, 추가함. Run마다 `alarm/YYYYMMDD.log`가 생긴다. 시나리오 알람은 모듈 로그의 `ALARM OCCURRED` 줄과 같은 시각·ID(7자리)로 ACT가 찍히고, 배경 알람과 Severity가 빠진 CLR 한 줄(형식 편차)이 섞인다. 기본 프로파일은 이 한 줄만 못 읽는다.
 3. 줄별 필드 정답. LLM 프로파일의 정확도를 잴 때 쓴다 — S15P31B107-47, 추가함. Run마다 `labels.jsonl`(LLM 입력인 `logs/`·`alarm/` 밖)에 `logs/`·`alarm/`의 모든 줄마다 정답 한 줄이 있다. 필드 이름은 6.1과 같다(`source_root`, `source_file`, `line_no`, `log_type`, `ts`, `pm`, `event_type`, `level`, `process_type`, `submodule`, `function`, `args`, `status`, `params`). `generator_event_id`로 `event_mapping.json`과 이어진다. 정답은 생성기가 줄을 만드는 자리에서 그 줄에 쓴 값으로 붙이고, 레벨만 6.3의 규칙으로 정한다. `attrs`는 현재 평가 라벨에 넣지 않는다. BE가 읽는 고정 키는 6.1을 따르고 추가 속성은 프로파일이 정한다.
-4. 하루 규모 데이터. 속도를 잴 때 쓴다 — S15P31B107-48, 추가함. 11-02 -175에서 사이트 생성기의 실제 규모 하루(`generate_site.py --day`, site-day)로 바꾸고 멘토 생성기 복사본 `generate_day.py`는 지웠다. PM 3대 × 1일, PM마다 약 176MB·파일 2,229개로 실제 환경 수치(176MB·2,231개)에 맞춘다. 공정은 5번 사이트와 같게 짜고, 남은 시간은 Submodule 90개가 시간당 같은 바이트가 되게 공정과 무관한 함수 실행으로 채운다(같은 함수는 겹치지 않음). 한 시간씩 만들어 바로 쓰고, 시간을 넘긴 실행의 줄은 다음 시간 파일에 쓴다. 줄별 정답·시나리오·알람은 없고 정답은 공정 단위(`truth/processes.jsonl`, 시작 줄 위치 포함)만 있다. backend의 `tests/test_bench.py`가 작은 site-day로 모든 줄을 읽는지, 공정 정답이 실제 Run 줄을 가리키는지, 같은 함수가 겹치지 않는지 확인한다. 결과는 9장의 측정 결과에 있다.
+4. 하루 규모 데이터. 속도를 잴 때 쓴다 — S15P31B107-48, 추가함. 11-02 -175에서 사이트 생성기의 실제 규모 하루(`generate_site.py --day`, site-day)로 바꾸고 멘토 생성기 복사본 `generate_day.py`는 지웠다. PM 3대 × 1일, PM마다 약 176MB·파일 2,229개로 실제 환경 수치(176MB·2,231개)에 맞춘다. 공정은 5번 사이트와 같게 짜고, 남은 시간은 Submodule 90개가 시간당 같은 바이트가 되게 공정과 무관한 함수 실행으로 채운다(같은 함수는 겹치지 않음). 다른 함수끼리는 같은 Submodule에서 겹칠 수 있다. 11-04 확인: 함수 실행 186,166번 중 395번이 겹쳤고, BE 2가 Subfunction 줄을 가장 최근에 시작한 열린 함수에 붙이는 방식(stack)에서 나온 구조 후보 216개(`orphan_end` 108·`subfunction_end_missing` 100·`duplicate_run` 8)가 모두 이 구간 안이었다. 실제 설비에서 이런 겹침이 얼마나 있는지는 아직 모른다. 그래서 -173에서 의도하지 않은 겹침은 없애고, 겹침은 정답에 표시한 노이즈(N3)로만 넣는다. 한 시간씩 만들어 바로 쓰고, 시간을 넘긴 실행의 줄은 다음 시간 파일에 쓴다. 줄별 정답·시나리오·알람은 없고 정답은 공정 단위(`truth/processes.jsonl`, 시작 줄 위치 포함)만 있다. backend의 `tests/test_bench.py`가 작은 site-day로 모든 줄을 읽는지, 공정 정답이 실제 Run 줄을 가리키는지, 같은 함수가 겹치지 않는지 확인한다. 결과는 9장의 측정 결과에 있다.
 5. 여러 PM·여러 날짜의 합성 사이트. 모듈 → 날짜 → 하루 전체 분석 흐름을 시험한다 — S15P31B107-170, 뼈대 추가함. `log_generator/generate_site.py`가 PM마다 모듈 로그(`YYYYMMDD/PMN/`, 1차 멘토링 기록의 `Base Log Path\YYYYMMDD\Module1\` 구조. 폴더 이름 `PMN`과 로그 줄 머리 `ModuleN`은 다를 수 있다고 보고 일부러 다르게 둠)와 알람 루트(`ModuleN_alarm/YYYYMMDD.log`, 줄의 PM 이름은 `PMN`이라 별칭으로 잇는다)를 만든다. 기본은 PM 3대 × 2일, PM마다 하루 약 22장이다. 줄 모양과 줄별 정답(`truth/labels.jsonl`)은 기존 생성기를 그대로 쓰고, Step에는 레시피·Step마다 고정된 길이(PROC 1~5분, POST 30초~2분)를 준다. 모든 파일은 CRLF이고 기록이 없는 시간에는 파일이 없다. 같은 함수가 겹치지 않게 공정 밖 함수 실행을 다시 뽑는다. backend의 `tests/test_site_generator.py`가 모든 줄을 기본 프로파일로 정답대로 읽는지 확인한다. 웨이퍼 배정(-171, 4차 멘토링 규칙): FOUP(LOT)마다 25장, 로드 포트 A·B·C 차례, 웨이퍼 k(슬롯 k-1)는 PM ((k-1) mod PM 수)+1이 맡아 PM n의 PROC 줄 웨이퍼 값은 늘 `LOT.<포트>0n`이다. PM마다 제 몫을 차례로 돌고 FOUP 경계에서 서로 기다리지 않는 것은 가정이다. PROC 안 함수의 `wafer id :` 줄은 공정 동안 고정 값이다(더미는 줄마다 난수). PM1은 날이 바뀌기 전 마지막 PROC를 23시 50분대에 시작해 자정 뒤에 끝내고 POST는 다음 날 시작한다(4.4, D03). 공정 정답 `truth/processes.jsonl`(공정 하나에 한 줄: 종류·레시피·LOT·웨이퍼·슬롯·시작 날짜·시작/끝 시각·상태·시나리오·공정 파일의 시작 줄)을 쓰고, 테스트가 기본 프로파일로 읽은 공정 시작과 수·날짜·위치가 같은지, 웨이퍼 규칙·PM 안 겹침 없음·자정 넘김을 확인한다. 이어서 4차 멘토링 시나리오(-172), 노이즈(-173), 사이트 검증기(-174)를 더한다. 실제 규모 하루는 4번(-175). 사용법은 [DATA 연동 안내](DATA_HANDOFF.md) 8장.
 6. 멘토 시연 세트 — S15P31B107-207, 추가함. `generate_site.py --demo`가 설비 하나(PM 3대 × 1일, 알람 파일 하나)에 기존 시나리오 S1·RS0·RS1의 대상 공정을 PM마다 하나씩 시간축에 넣는다(`RunBuilder`의 대상 공정을 그대로 씀). `truth/incidents.json`에 사건 정답(근거는 출력 폴더 기준 `날짜/모듈 폴더/파일:행`, 원인은 가설)을, 폴더 안 `README.md`에 분석 설정값과 나와야 하는 사건을 쓴다. 테스트가 근거 위치가 실제 줄을 가리키는지, 메모에 근거가 빠짐없는지 확인한다.
 7. 패치 전후 비교 세트 — S15P31B107-211, 추가함. `generate_site.py --ab`가 같은 시드로 A(패치 전, 보통 사이트와 바이트까지 같음)와 B(패치 후)를 만든다(기본 PM 3대 × 1일). B는 A를 다 만든 뒤 정한 차이만 넣는다: `TEST_RCP_02` PROC Step 2가 60초 길고, `Submodule12` `FUNCTION33` 실행마다 `WARNING` 줄이 하나 생기고, 알람 `0164034`가 PM마다 하루 3건 더 난다. 새 줄의 난수를 A 줄을 다 뽑은 뒤에 써서 나머지 줄은 A와 내용·시각이 같다. 차이 정답은 `B/truth/patch_diff.json`(PM·날짜·항목마다 A·B 값 또는 차이)이다. 테스트가 두 세트에서 Step·공정 시간, 줄 수, 알람 수를 직접 세어 차이가 정답과 같고 나머지는 같은지 확인한다. 형식은 `log_generator/README.md`.
@@ -597,7 +599,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
     - 줄 수는 원문 줄 기준이다. Sequence·Submodule에 같은 기록이 있으면 둘 다 센다. 중복 연결은 BE 2가 한다.
     - 다른 프로파일이 에러 문장을 `error`가 아닌 이름으로 뽑으면 메시지 전체에 맞춘다. 이때 기본 사전의 템플릿은 맞지 않는다.
   - **형식 [결정] (11-02, -210):** 카테고리는 `id`·화면 이름 `name`·설명, 패턴은 템플릿 또는 알람 ID와 출처(`manual`/`llm`)·이유를 갖는다. 승인된 사전은 바꾸지 않고 버전을 올리며, ID는 버전이 바뀌어도 같은 뜻이다. 형식·JSON Schema·AI 제안을 더하는 절차·BE 저장 조건은 [에러 분류 사전 형식](ERROR_DICTIONARY.md)에 있다.
-  - **오류 후보 (11-02, -210):** 어떤 줄이 오류인지는 프로파일 규칙이 정해서, 규칙에 안 걸린 새 형태의 오류(`FATAL :`, `Exception …`)는 사전에 보이지 않았다. `ErrorReport.candidates`에 못 읽은 줄 중 오류 낱말이 있는 줄과 로그 레벨이 ERROR인데 `info`로 읽힌 줄을 템플릿 후보로 묶어 근거와 함께 보인다. 분류하지 않고 `total`에도 넣지 않는다. 프로파일 규칙을 고칠 신호다.
+  - **오류 후보 (11-02, -210):** 어떤 줄이 오류인지는 프로파일 규칙이 정해서, 규칙에 안 걸린 새 형태의 오류(`FATAL :`, `Exception …`)는 사전에 보이지 않았다. `ErrorReport.candidates`에 못 읽은 줄 중 오류 낱말이나 줄 머리의 ERROR 레벨 글자(11-04 -202)가 있는 줄과 로그 레벨이 ERROR인데 `info`로 읽힌 줄을 템플릿 후보로 묶어 근거와 함께 보인다. 분류하지 않고 `total`에도 넣지 않는다. 프로파일 규칙을 고칠 신호다.
   - **남은 것:** BE·DB·화면 연결(-198), LLM 제안(-204), 합성 시나리오 오류·SCAMS 알람으로 항목 채우기(-235).
 
 ## 12. 열린 질문
@@ -706,10 +708,11 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다. �
 | 11-03 | 이름의 시간이 0~23이 아닌 파일은 그 종류로 보지 않고 종류 모름으로 보고한다. 모듈 찾기는 열리지 않는 파일(잠김·목록 뒤 지워짐)을 건너뛰고 다음 파일로 표본을 채운다(4장, -265) | runner·catalog 점검(-231)에서 찾았다. 파일 하나 때문에 그날 목록·모듈 찾기 전체가 실패했다(`ValidationError`, `denied`). 설비가 지금 쓰는 날의 파일을 공유 없이 잡고 있으면 실제로 생길 수 있다 |
 | 11-03 | 엔진이 프로파일에 따라 값을 조용히 버리거나 파일째 실패하던 세 경로를 막는다. `level` 그룹은 `level_group: "level"`일 때만 허용하고 `level_group`은 정규식에 있어야 한다(프로파일 검사). 이름이 빈 파라미터는 그 줄만 `param_name_empty`. `ts_truncated`는 `%f` 유무·구분자 유무와 상관없이 `ts` 바로 뒤 숫자를 본다(5장·6.1, -264) | 엔진 코드를 읽다가 찾았다. 기본 프로파일·공개 로그 기준 프로파일 4개는 셋 다 걸리지 않지만(더미 하루 614만 줄 모두 `ok`), LLM이 만든 프로파일에서는 레벨이 경고 없이 규칙 레벨로 바뀌거나, 줄 하나 때문에 파일 전체가 실패하거나, `%f`를 쓰고도 소수 초 일부만 잡아 같은 초 안 순서가 사라질 수 있다(금준영 승인) |
 | 11-03 | 파일 크기 상한을 64MB에서 8MB로 낮춘다. 메모리는 운영체제 작업 집합으로 재고, 작업자 수별 상한 표를 남긴다(9장, -239) | 작업자·부모 메모리가 원문의 약 60배라 64MB는 각각 3.6GB를 넘고 30초 제한의 경계였다(-231 점검에서 찾음). 8MB면 각각 약 0.5GB, 작업자 4개 최악 2.4GB이고, 멘토가 공유한 실제 가장 큰 파일(2.2MB)의 약 3.6배다(금준영 선택) |
+| 11-05 | 기본 프로파일 v7은 줄 머리의 소스 위치를 그룹으로 잡지 않는다(`attrs.src` 제거, -230). 이미 등록된 프로파일·정상 기준은 그대로다 | 읽는 코드가 없고 `source_file`·`line_no`로 원문을 다시 읽을 수 있다. 줄당 저장 −7.0%(9장) |
 
 ## 15. 작업 계획
 
-에픽 [S15P31B107-13](https://ssafy.atlassian.net/browse/S15P31B107-13)(로그 파싱·정규화)과 [S15P31B107-33](https://ssafy.atlassian.net/browse/S15P31B107-33)(합성 로그와 평가 데이터)의 DATA 작업이다. 제목·포인트·상태는 11-04 Jira 조회 그대로다(작업 88개 중 완료 66개). 원본은 Jira이고 이 표는 그날의 스냅샷이다.
+에픽 [S15P31B107-13](https://ssafy.atlassian.net/browse/S15P31B107-13)(로그 파싱·정규화)과 [S15P31B107-33](https://ssafy.atlassian.net/browse/S15P31B107-33)(합성 로그와 평가 데이터)의 DATA 작업이다. 제목·포인트·상태는 11-05 Jira 조회 그대로다(작업 89개 중 완료 68개). 원본은 Jira이고 이 표는 그날의 스냅샷이다.
 
 | 이슈 | 작업 | 포인트 | 상태 | 먼저 끝나야 할 것 |
 |---|---|---|---|---|
@@ -775,20 +778,20 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다. �
 | [S15P31B107-225](https://ssafy.atlassian.net/browse/S15P31B107-225) | 5차 멘토링 답을 DATA 설계·연동 안내와 생성기 가정에 반영한다 | 1 | 할 일 | -208 |
 | [S15P31B107-226](https://ssafy.atlassian.net/browse/S15P31B107-226) | 시각 빠른 경로로 하루 파싱 시간을 줄인다 | 2 | 할 일 | — |
 | [S15P31B107-229](https://ssafy.atlassian.net/browse/S15P31B107-229) | ParsedEvent 만드는 비용을 줄여 하루 파싱 시간을 더 줄인다 | 3 | 할 일 | — |
-| [S15P31B107-230](https://ssafy.atlassian.net/browse/S15P31B107-230) | attrs.src를 빼서 하루 저장 용량을 줄인다 | 2 | 할 일 | — |
+| [S15P31B107-230](https://ssafy.atlassian.net/browse/S15P31B107-230) | attrs.src를 빼서 하루 저장 용량을 줄인다 | 2 | 진행 중 | — |
 | [S15P31B107-231](https://ssafy.atlassian.net/browse/S15P31B107-231) | 하루 전체 분석 경로에서 경고 없이 빠지는 줄·파일을 site-day로 점검한다 | 3 | 할 일 | -175 |
 | [S15P31B107-232](https://ssafy.atlassian.net/browse/S15P31B107-232) | AI 프로파일 제안 결과를 생성기 정답·공개 로그로 채점하는 평가 스크립트를 만든다 | 3 | 할 일 | — |
 | [S15P31B107-233](https://ssafy.atlassian.net/browse/S15P31B107-233) | 5차 멘토링 답에 따라 기본 프로파일(이어진 줄·@ 뒤 시각)을 고친다 | 2 | 할 일 | -225 |
 | [S15P31B107-234](https://ssafy.atlassian.net/browse/S15P31B107-234) | PM별 알람 루트를 카탈로그·검증기가 받게 한다 | 2 | 할 일 | — |
 | [S15P31B107-235](https://ssafy.atlassian.net/browse/S15P31B107-235) | 에러 사전에 합성 시나리오 에러·SCAMS 알람 항목을 채운다 | 2 | 할 일 | -210 |
 | [S15P31B107-236](https://ssafy.atlassian.net/browse/S15P31B107-236) | 달력 화면 시험용 긴 기간 합성 사이트(빠진 날 포함)를 만든다 | 2 | 할 일 | -170 |
-| [S15P31B107-237](https://ssafy.atlassian.net/browse/S15P31B107-237) | 실행기 연결에 맞춰 DATA 연동 안내의 호출 순서·저장 지점을 갱신한다 | 1 | 진행 중 | -84 |
+| [S15P31B107-237](https://ssafy.atlassian.net/browse/S15P31B107-237) | 실행기 연결에 맞춰 DATA 연동 안내의 호출 순서·저장 지점을 갱신한다 | 1 | 완료 | -84 |
 | [S15P31B107-238](https://ssafy.atlassian.net/browse/S15P31B107-238) | DATA 설계 작업 계획·결정 기록을 5주차 기준으로 정리한다 | 1 | 완료 | — |
 | [S15P31B107-239](https://ssafy.atlassian.net/browse/S15P31B107-239) | 하루치 파싱 메모리 상한을 site-day로 재고 목표 PC 기준과 비교한다 | 1 | 완료 | -175 |
 | [S15P31B107-240](https://ssafy.atlassian.net/browse/S15P31B107-240) | 정상 기준·모듈 비교 계산을 검증할 합성 기준 세트(평균·σ를 아는 분포)를 만든다 | 3 | 진행 중 | — |
 | [S15P31B107-241](https://ssafy.atlassian.net/browse/S15P31B107-241) | Loghub-2.0으로 기본·AI 프로파일 최종 채점을 돌리고 기록한다 | 2 | 할 일 | -91 |
 | [S15P31B107-242](https://ssafy.atlassian.net/browse/S15P31B107-242) | 프로파일 검증 보고서에 PM별 요약을 더한다 | 2 | 할 일 | — |
-| [S15P31B107-243](https://ssafy.atlassian.net/browse/S15P31B107-243) | BOM·NUL 바이트·잘린 마지막 줄 같은 파일 이상을 엔진·검증기가 드러내는지 점검한다 | 2 | 진행 중 | — |
+| [S15P31B107-243](https://ssafy.atlassian.net/browse/S15P31B107-243) | BOM·NUL 바이트·잘린 마지막 줄 같은 파일 이상을 엔진·검증기가 드러내는지 점검한다 | 2 | 완료 | — |
 | [S15P31B107-244](https://ssafy.atlassian.net/browse/S15P31B107-244) | 5차 멘토링 사용성 피드백 중 DATA 쪽 바로 고칠 것을 고친다 | 2 | 할 일 | — |
 | [S15P31B107-245](https://ssafy.atlassian.net/browse/S15P31B107-245) | 달력에 날짜별 공정 수를 보여 줄 수 있게 날짜 요약을 넓힌다 | 2 | 할 일 | — |
 | [S15P31B107-246](https://ssafy.atlassian.net/browse/S15P31B107-246) | LLM 샘플 고르기가 여러 PM 로그에서 대표 줄을 고르게 한다 | 2 | 할 일 | — |
@@ -801,3 +804,4 @@ DATA 파트에서 정한 것과 그 이유다. 날짜는 결정한 날이다. �
 | [S15P31B107-260](https://ssafy.atlassian.net/browse/S15P31B107-260) | 비정상으로 큰 로그 파일은 통째로 읽지 않고 실패로 낸다 (파일 크기 상한) | 1 | 완료 | — |
 | [S15P31B107-264](https://ssafy.atlassian.net/browse/S15P31B107-264) | 엔진이 level 그룹·빈 파라미터 이름·시각 뒤 숫자를 조용히 버리거나 파일째 실패하지 않게 한다 | 2 | 완료 | — |
 | [S15P31B107-265](https://ssafy.atlassian.net/browse/S15P31B107-265) | 이름이 이상하거나 잠긴 파일 하나 때문에 그날 목록·모듈 찾기 전체가 실패하지 않게 한다 | 1 | 완료 | -231 |
+| [S15P31B107-291](https://ssafy.atlassian.net/browse/S15P31B107-291) | DATA 설계·연동 안내를 -202 파서 변경과 11-04까지 작업에 맞춘다 | 1 | 진행 중 | — |
