@@ -1,5 +1,5 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
-import type { ApiJobCreate, ApiJobFilePage, ApiJobProgress } from '../../../../shared/api-types.ts'
+import type { ApiBaselineChoice, ApiJobCreate, ApiJobFilePage, ApiJobProgress, ApiProfileValidation } from '../../../../shared/api-types.ts'
 import type { BackendReadingSelection } from '../../parsing-profile/backend/model.ts'
 
 export type JobApi=Pick<BackendApi,'createJob'|'getJob'|'cancelJob'|'listJobFiles'|'getSettings'|'getConnectionStatus'>
@@ -7,10 +7,12 @@ export const isActive=(job:ApiJobProgress|null)=>Boolean(job&&['queued','parsing
 export const jobStatus:Record<ApiJobProgress['status'],string>={queued:'접수·대기',parsing:'파싱 중',analyzing:'분석 중',completed:'분석 완료',failed:'분석 실패',cancelled:'취소됨'}
 const messages:Record<string,string>={JOB_IN_PROGRESS:'같은 모듈·날짜·분석 종류의 작업이 이미 대기 또는 진행 중이에요. 기존 작업을 확인해 주세요.',BUSY:'대기열이 가득 찼어요(최대 10개). 작업이 끝나거나 취소된 뒤 다시 접수해 주세요.',BACKEND_NOT_READY:'백엔드가 준비되지 않았어요. 연결 상태를 확인해 주세요.',RESOURCE_NOT_FOUND:'작업 또는 필요한 설정을 찾지 못했어요.',CURSOR_STALE:'파일 처리 목록이 바뀌었어요. 처음부터 다시 조회해 주세요.'}
 function unwrap<T>(value:BackendResult<T>):T{if(value.ok)return value.data;throw Error(messages[value.error.code]||`작업 요청에 실패했어요 (${value.error.code}).`)}
-export interface BatchAdmissionRow { date:string; outcome:'waiting'|'submitting'|'accepted'|'duplicate'|'full'|'failed'|'uncertain'|'not_sent'; message:string; jobId:string; job:ApiJobProgress|null }
+export interface BatchAdmissionRow { date:string; moduleId?:string; moduleName?:string; outcome:'waiting'|'submitting'|'accepted'|'duplicate'|'full'|'failed'|'uncertain'|'not_sent'; message:string; jobId:string; job:ApiJobProgress|null }
 // -317: 접수가 끝났고 모든 날짜가 접수됐을 때만 접수 결과를 잠시 보인 뒤 홈으로 간다(실패·불명확은 머문다)
 export const allAdmitted=(s:BackendJobState)=>s.batchComplete?s.batchResults.length>0&&s.batchResults.every(row=>row.outcome==='accepted'):Boolean(s.job&&!s.batchResults.length)
 export interface BackendJobState { id:string; job:ApiJobProgress|null; submitting:boolean; reading:boolean; cancelling:boolean; cancelRequested:boolean; uncertain:boolean; notFound:boolean; error:string; errorCode:string; notice:string; files:ApiJobFilePage|null; filesLoading:boolean; filesError:string; suggestedId:string; batchResults:BatchAdmissionRow[]; batchComplete:boolean }
+const MAX_JOBS=10  // BE MAX_ACTIVE
+interface BatchGroup { moduleId:string; name:string; dates:string[]; checkDate:string; resolvedPath:string; validation:ApiProfileValidation; allow:boolean; baselines:ApiBaselineChoice[] }
 export class BackendJobModel {
   readonly viewKey=crypto.randomUUID()
   readonly choice:BackendReadingSelection|null
@@ -33,26 +35,36 @@ export class BackendJobModel {
     if(old&&old.job_id===id&&(old.module_id!==job.module_id||old.target_date!==job.target_date||old.profile_version!==job.profile_version||old.mode!==job.mode||(!isActive(old)&&old.status!==job.status)))throw Error('이미 확인한 작업 정보나 종료 상태가 달라졌어요.')
   }
   private apply(job:ApiJobProgress){this.patch({id:job.job_id,job:structuredClone(job),reading:false,submitting:false,cancelling:false,uncertain:false,notFound:false,error:''});this.schedule()}
-  private async submitBatch(dates:string[]){
+  // -322: every checked module with its own dates, validation, alarm choice and baselines (the first is the profile sample)
+  private groups():BatchGroup[]{
+    const c=this.choice!
+    return [{moduleId:c.logs.moduleId,name:c.logs.moduleName||c.logs.moduleId,dates:[...(c.logs.dates?.length?c.logs.dates:[c.logs.date])].sort(),checkDate:c.logs.date,resolvedPath:c.logs.resolvedPath,validation:c.validation,allow:c.allow_alarm_unavailable,baselines:c.baselines||[]},
+      ...(c.targets||[]).map(t=>({moduleId:t.moduleId,name:t.name,dates:[...t.dates].sort(),checkDate:t.dates[0],resolvedPath:t.resolvedPath,validation:t.validation,allow:t.allow_alarm_unavailable,baselines:t.baselines||[]}))]
+  }
+  private async submitBatch(groups:BatchGroup[]){
     const serial=++this.submitSerial
-    let rows:BatchAdmissionRow[]=dates.map(date=>({date,outcome:'waiting',message:'접수 대기',jobId:'',job:null}))
+    const jobs=groups.flatMap(group=>group.dates.map(date=>({group,date})))
+    let rows:BatchAdmissionRow[]=jobs.map(({group,date})=>({date,...(groups.length>1?{moduleId:group.moduleId,moduleName:group.name}:{}),outcome:'waiting',message:'접수 대기',jobId:'',job:null}))
     const publish=(index:number,change:Partial<BatchAdmissionRow>)=>{rows=rows.map((row,i)=>i===index?{...row,...change}:row);this.patch({batchResults:structuredClone(rows)})}
     this.patch({submitting:true,error:'',batchResults:rows})
     try{
       const settings=unwrap(await this.api.getSettings({}));if(serial!==this.submitSerial)return
-      const module=settings.modules.find(row=>row.module_id===this.choice!.logs.moduleId)
-      if(!module||module.root.path_template!==this.choice!.validation.roots[module.pm]?.path_template||module.root.path_template.replaceAll('{날짜}',this.choice!.logs.date)!==this.choice!.logs.resolvedPath)throw Error('모듈 경로가 바뀌었어요. 로그 선택에서 다시 확인해 주세요.')
-      for(let i=0;i<dates.length;i++){
+      // every module is checked before anything is sent: a moved path stops the whole batch instead of part of it
+      const modules=new Map(groups.map(group=>{const module=settings.modules.find(row=>row.module_id===group.moduleId)
+        if(!module||module.root.path_template!==group.validation.roots[module.pm]?.path_template||module.root.path_template.replaceAll('{날짜}',group.checkDate)!==group.resolvedPath)throw Error(`${group.name} 모듈 경로 변경됨 · 로그 선택에서 다시 확인`)
+        return [group.moduleId,module] as const}))
+      for(let i=0;i<jobs.length;i++){
         if(serial!==this.submitSerial)return
         publish(i,{outcome:'submitting',message:'접수 중…'})
-        const choice=structuredClone(this.choice!)
-        choice.logs={...choice.logs,date:dates[i],dates:undefined,resolvedPath:module.root.path_template.replaceAll('{날짜}',dates[i])}
+        const {group,date}=jobs[i],module=modules.get(group.moduleId)!
+        const choice:BackendReadingSelection={...structuredClone(this.choice!),targets:undefined,excluded:undefined,validation:structuredClone(group.validation),allow_alarm_unavailable:group.allow,baselines:structuredClone(group.baselines)}
+        choice.logs={...choice.logs,moduleId:group.moduleId,moduleName:group.name,date,dates:undefined,targets:undefined,skipped:undefined,resolvedPath:module.root.path_template.replaceAll('{날짜}',date)}
         const child=new BackendJobModel(this.api,choice,'',false)
         await child.submit(true);const state=child.snapshot();child.dispose()
         if(serial!==this.submitSerial)return
         if(state.job)publish(i,{outcome:'accepted',message:'접수됨',jobId:state.job.job_id,job:state.job})
         else publish(i,{outcome:state.uncertain?'uncertain':state.errorCode==='JOB_IN_PROGRESS'?'duplicate':state.errorCode==='BUSY'?'full':'failed',message:state.error||'접수 응답을 확인하지 못했어요.',jobId:state.suggestedId})
-        if(state.uncertain){for(let j=i+1;j<dates.length;j++)publish(j,{outcome:'not_sent',message:'앞선 요청 결과가 불명확해 보내지 않음'});break}
+        if(state.uncertain){for(let j=i+1;j<jobs.length;j++)publish(j,{outcome:'not_sent',message:'앞선 요청 결과가 불명확해 보내지 않음'});break}
       }
     }catch(error){if(serial!==this.submitSerial)return;rows=rows.map(row=>row.outcome==='waiting'?{...row,outcome:'not_sent',message:error instanceof Error?error.message:'설정 확인 실패로 접수하지 않음'}:row);this.patch({batchResults:rows})}
     if(serial!==this.submitSerial)return
@@ -64,7 +76,9 @@ export class BackendJobModel {
     if(!this.choice||!acknowledged||this.state.id||this.state.submitting||this.state.uncertain||this.state.suggestedId||this.state.batchComplete)return
     const dates=this.choice.logs.dates
     if(dates&&(!dates.length||dates.length>10||new Set(dates).size!==dates.length||!dates.includes(this.choice.logs.date)||dates.some(date=>!/^\d{8}$/.test(date)))){this.patch({error:'중복 없는 날짜를 1~10개 선택해 주세요.'});return}
-    if(dates&&dates.length>1)return this.submitBatch([...dates].sort())
+    const groups=this.groups(),total=groups.reduce((sum,group)=>sum+group.dates.length,0)
+    if(total>MAX_JOBS){this.patch({error:`분석 ${total}건 · 한 번에 최대 ${MAX_JOBS}건 · 모듈이나 날짜 줄이기`});return}
+    if(groups.length>1||(dates&&dates.length>1))return this.submitBatch(groups)
     const serial=++this.submitSerial;let sent=false;this.patch({submitting:true,error:'',notice:'',suggestedId:''})
     try {const settings=unwrap(await this.api.getSettings({}));if(serial!==this.submitSerial)return
       const module=settings.modules.find(row=>row.module_id===this.choice!.logs.moduleId),expected=module&&this.choice.validation.roots[module.pm]
