@@ -1,5 +1,6 @@
 /* UI 글꼴은 앱에 번들하고 원문 로그·수치 정렬 영역은 고정폭 글꼴을 유지한다. */
 :root { --font-sans: "Pretendard Variable", Pretendard, "Malgun Gothic", system-ui, sans-serif; --font-mono: Consolas, ui-monospace, monospace; }
+html { scrollbar-gutter: stable; }
 * { box-sizing: border-box; }
 .selection-appbar { position: sticky; top: 0; width: 100%; height: var(--appbar); display: flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--line); z-index: 20; }
 .sl-logo { display: block; width: auto; height: 28px; flex: none; background: transparent; object-fit: contain; }

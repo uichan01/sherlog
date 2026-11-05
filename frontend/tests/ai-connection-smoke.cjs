@@ -5,7 +5,7 @@ const { resolve,join }=require('node:path')
 const { mkdirSync,mkdtempSync,readFileSync,writeFileSync }=require('node:fs')
 const root=resolve(__dirname,'..'),out=join(root,'test-results');mkdirSync(out,{recursive:true})
 const directory=mkdtempSync(join(out,'ai-connection-')),userData=join(directory,'userData'),file=join(userData,'ai-connection.bin')
-const env={...process.env,SHERLOG_PYTHON_EXECUTABLE:resolve(root,'../.build/windows/dev-python/python.exe')};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
+const env={...process.env,SHERLOG_PYTHON_EXECUTABLE:process.env.SHERLOG_PYTHON_EXECUTABLE||resolve(root,'../.build/windows/dev-python/python.exe')};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
 const secret='synthetic-test-secret-278'
 let app,page
 async function launch(){app=await electron.launch({args:[root,`--user-data-dir=${userData}`],env});page=await app.firstWindow();await page.setViewportSize({width:1440,height:1000});await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus()),{timeout:25000}).toMatchObject({state:'ready'})}

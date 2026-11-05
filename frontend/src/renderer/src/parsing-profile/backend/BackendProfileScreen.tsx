@@ -41,7 +41,6 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
   if(reviewOpen)return <main className="selection-main profile-main backend-profile-main reading-main"><h1 className="title-1" tabIndex={-1}>프로파일 검토</h1><AnalysisSteps current={2} logLabel={`${logs.date} · ${logs.moduleId}`} profileLabel={record?`${record.profile.name} v${record.profile.version}`:undefined}/><BackendProfileReview model={model} onBack={()=>setReviewOpen(false)} onRepropose={instructions=>{if(record)setProposal({name:record.profile.name,version:record.profile.version+1,instructions})}}/>{proposalDialog}</main>
   return <main className="selection-main profile-main backend-profile-main reading-main">
     <h1 className="title-1" tabIndex={-1}>새 분석 · 읽는 방법</h1><AnalysisSteps current={2} logLabel={`${logs.date} · ${logs.moduleId}`} profileLabel={record?`${record.profile.name} v${record.profile.version}`:undefined}/>
-    <Alert role="note" className="selection-preview backend-profile-disclosure"><AlertTitle>실제 저장 프로파일을 확인해요</AlertTitle><AlertDescription>선택한 로그와 서버에 저장된 프로파일로 표본을 검증해요. 승인·AI 제안·경고 확인은 실제 API 상태를 그대로 사용해요.</AlertDescription></Alert>
     <Card className="selection-panel backend-profile-panel profile-panel profile-reading-card">
       <div className="profile-reading-heading reading-panel-heading"><h2 className="title-3">파싱 프로파일</h2><span className="caption profile-path mono-2" title={logs.resolvedPath}>{logs.resolvedPath} · 로그 파일 {logs.summary.file_count}개</span></div>
       <div className="profile-reading-content reading-panel-body">

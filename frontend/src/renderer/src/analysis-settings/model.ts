@@ -114,7 +114,7 @@ export class SettingsModel {
     this.patch({loading:true,error:'',notice:'',checks:{},checking:{},checkErrors:{}})
     try { const result=await this.adapter.load(signal);if(generation!==this.generation)return
       if(result.source!==this.source||result.version!==1||!Number.isSafeInteger(result.revision)||result.revision<1||this.problems(result.data).length)throw Error('설정 응답 형식을 확인해 주세요.')
-      this.patch({saved:structuredClone(result),draft:structuredClone(result.data),loaded:true,loading:false,conflict:false,notice:'서버에서 저장된 설정을 불러왔어요.'})
+      this.patch({saved:structuredClone(result),draft:structuredClone(result.data),loaded:true,loading:false,conflict:false,notice:''})
     }catch(error){if(generation===this.generation)this.patch({loading:false,error:error instanceof Error?error.message:'설정을 불러오지 못했어요.'})}
   }
   snapshot = () => this.state

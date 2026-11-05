@@ -2,7 +2,6 @@
 .backend-profile-main h1,.backend-profile-main h2,.backend-profile-main h3,.backend-profile-main p { margin:0; }
 .backend-profile-main .selection-steps { margin:0; }
 .backend-profile-main .selection-panel { margin:0; }
-.backend-profile-disclosure { margin:0; }
 .backend-profile-panel { display:grid;gap:var(--space-4); }
 .backend-profile-toolbar { display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap; }
 .backend-profile-scroll { max-height:360px;overflow:auto; }

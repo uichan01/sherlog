@@ -1,25 +1,58 @@
-// Production renderer -> current backend over isolated Python/userData and synthetic logs.
-const {_electron:electron,expect}=require('@playwright/test')
-const {resolve,join}=require('node:path'),{mkdirSync,mkdtempSync,cpSync,readFileSync,writeFileSync}=require('node:fs')
-const root=resolve(__dirname,'..'),output=join(root,'test-results');mkdirSync(output,{recursive:true})
-const directory=mkdtempSync(join(output,'settings-profiles-')),userData=join(directory,'userData'),pythonDir=join(directory,'python'),logs=join(directory,'logs')
-const now=new Date(),year=now.getFullYear(),month=String(now.getMonth()+1).padStart(2,'0'),ym=`${year}${month}`,date=ym+'06',next=new Date(year,Number(month),1),emptyMonth=`${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,'0')}`
-for(const day of ['06','08']){mkdirSync(join(logs,ym+day),{recursive:true});for(const kind of ['sequence','submodule'])writeFileSync(join(logs,ym+day,kind+'.log'),`ts=${year}-${month}-${day} 18:00:00|OK A\n`)}
-if(!process.env.SHERLOG_PYTHON_EXECUTABLE){cpSync(resolve(root,'../.build/windows/backend/python'),pythonDir,{recursive:true});const pth=join(pythonDir,'python314._pth');writeFileSync(pth,readFileSync(pth,'utf8').replace('../app',resolve(root,'../backend').replaceAll('\\','/')))}
-const env={...process.env,SHERLOG_PYTHON_EXECUTABLE:process.env.SHERLOG_PYTHON_EXECUTABLE||join(pythonDir,'python.exe')};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
-let app,page,ids
-async function launch(){app=await electron.launch({args:[root,`--user-data-dir=${userData}`],env});page=await app.firstWindow();await page.setViewportSize({width:1440,height:1000});await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus()),{timeout:25000}).toMatchObject({state:'ready'})}
-async function settings(){await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();const main=page.locator('.settings-main');await main.getByRole('button',{name:'최신 설정 불러오기',exact:true}).click();await expect(main).toContainText('서버에서 저장된 설정을 불러왔어요.');return main}
-;(async()=>{
- await launch();ids=await page.evaluate(async ({path,date})=>{const api=window.sherlog.backend,call=async promise=>{const r=await promise;if(!r.ok)throw Error(JSON.stringify(r));return r};const old=await call(api.getSettings({}));const registered=await call(api.replaceSettings({if_match:old.etag,body:{...old.data,modules:[{module_id:null,equipment_id:'EQ-01',aliases:[],pm:'Module1',root:{path_template:path,source_type:'SYNTHETIC',masking_scope:'profile settings synthetic only'},default_profile_version:null,default_baselines:[]}],default_module_id:null}}));const moduleId=registered.data.modules[0].module_id;const created=[];for(const name of ['a-default','b-default','draft-only']){const profile={name,version:1,status:'draft',source:'manual',log_types:['sequence','submodule','alarm'].map(log_type=>({log_type,file_patterns:['^'+log_type+'[.]log$'],header:{regex:'^ts=(?P<ts>[^|]+)[|]',ts_format:'%Y-%m-%d %H:%M:%S'},rules:[{id:'ok',regex:'^OK (?P<value>[A-Za-z0-9]+)$',template:'OK <*>',event_type:'info'}]}))};const p=await call(api.createProfile({body:{profile}}));created.push(p.data.profile_version);if(name!=='draft-only'){const v=await call(api.validateProfile({query:{profile_version:p.data.profile_version},if_match:p.etag,body:{selection:{module_id:moduleId,target_date:date},allow_alarm_unavailable:true}}));await call(api.approveProfile({query:{profile_version:p.data.profile_version},if_match:v.etag}))}}return created},{path:join(logs,'{날짜}'),date})
- let main=await settings();await expect(main.getByRole('tab',{name:'파싱 프로파일',exact:true})).toBeVisible();await expect(main.getByRole('tab',{name:'정상 기준',exact:true})).toHaveCount(0);await expect(main).not.toContainText('준비 중');await main.getByLabel('로그 날짜 조회 월',{exact:true}).fill(`${year}-${month}`);await main.getByRole('button',{name:`Module1 ${year}-${month} 날짜 조회`,exact:true}).click();await expect(main.locator('tbody tr')).toContainText(`${month}/06 · ${month}/08`);await main.getByLabel('로그 날짜 조회 월',{exact:true}).fill(emptyMonth);await expect(main.locator('tbody tr')).toContainText('조회 전');await main.getByRole('button',{name:`Module1 ${emptyMonth} 날짜 조회`,exact:true}).click();await expect(main.locator('tbody tr')).toContainText('이 월에 로그 날짜 없음')
- await main.getByRole('tab',{name:'파싱 프로파일',exact:true}).click();const list=main.getByRole('region',{name:'실제 프로파일 목록 관리',exact:true});await expect(list.locator('tbody tr')).toHaveCount(3);const toolbar=list.locator('.settings-profile-toolbar'),filter=toolbar.getByRole('combobox');await filter.focus();expect(await toolbar.evaluate(node=>{const controls=[...node.children].map(child=>child.getBoundingClientRect());return controls.every((rect,index)=>controls.slice(index+1).every(other=>rect.right+8<=other.left||other.right+8<=rect.left||rect.bottom+8<=other.top||other.bottom+8<=rect.top))})).toBe(true);await list.getByRole('row').filter({hasText:'draft-only'}).locator('td').first().click();const detail=main.getByRole('region',{name:'관리 프로파일 상세',exact:true});await expect(detail.getByRole('button',{name:'이 승인 버전을 기본으로 적용',exact:true})).toBeDisabled()
- await list.getByRole('button',{name:'b-default v1 관리 상세',exact:true}).click();await detail.getByRole('button',{name:'이 승인 버전을 기본으로 적용',exact:true}).click();expect(await page.evaluate(()=>window.sherlog.backend.getSettings({}))).toMatchObject({ok:true,data:{modules:[{default_profile_version:null}]}});await main.getByRole('button',{name:'설정 저장',exact:true}).click();await expect(main).toContainText('서버에 설정을 저장했어요.');await expect(main).not.toContainText('기본 프로파일 선택을 편집 목록에 적용했어요.');expect(await page.evaluate(()=>window.sherlog.backend.getSettings({}))).toMatchObject({ok:true,data:{modules:[{default_profile_version:ids[1]}]}})
- await page.screenshot({path:join(output,'settings-profiles-light.png'),fullPage:true});await page.getByRole('button',{name:'다크 테마로 전환',exact:true}).click();await page.screenshot({path:join(output,'settings-profiles-dark.png'),fullPage:true});for(const width of [1440,1280,1000]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false)}
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'홈',exact:true}).click();await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();const selection=page.locator('.log-selection-main');await selection.getByRole('button',{name:`${year}/${month}/06 날짜 폴더 있음`,exact:true}).click();await page.getByRole('button',{name:'다음 · 읽는 방법',exact:true}).click();const reading=page.locator('.backend-profile-main');await expect(reading).toContainText('모듈에 저장된 기본 프로파일을 우선 선택했어요.');await expect(reading.locator('.profile-selected-name')).toHaveText('b-default v1');await expect(page.getByRole('button',{name:'다음 · 비교 기준',exact:true})).toBeDisabled()
- await reading.getByRole('checkbox',{name:'Alarm을 읽지 못한 경우 제외하고 검증하는 것에 동의해요',exact:true}).check();await reading.getByRole('button',{name:'현재 파일 표본 검증',exact:true}).click();await expect(reading.getByRole('region',{name:'실제 표본 검증 리포트',exact:true})).toContainText('ALARM_UNAVAILABLE_ACCEPTED',{timeout:30000});await reading.getByRole('checkbox',{name:'반환된 검증 경고를 확인했어요',exact:true}).check();await expect(page.getByRole('button',{name:'다음 · 비교 기준',exact:true})).toBeEnabled();await reading.getByRole('button',{name:'프로파일 선택',exact:true}).click();const chooser=page.getByRole('dialog',{name:'프로파일 선택',exact:true});await chooser.getByRole('row').filter({hasText:'a-default'}).locator('td').first().click();await reading.getByRole('button',{name:'프로파일 선택',exact:true}).click();await chooser.getByRole('button',{name:'프로파일 목록 다시 조회',exact:true}).click();await chooser.getByRole('button',{name:'닫기',exact:true}).first().click();await expect(reading.locator('.profile-selected-name')).toHaveText('a-default v1')
- await page.getByRole('button',{name:'분석 창 닫기',exact:true}).click();await page.getByRole('button',{name:'저장 안 함',exact:true}).click();await page.locator('.selection-appbar').getByRole('button',{name:'홈',exact:true}).click();main=await settings();await main.getByRole('tab',{name:'파싱 프로파일',exact:true}).click();await main.getByRole('button',{name:'a-default v1 관리 상세',exact:true}).click();await main.getByRole('button',{name:'이 승인 버전을 기본으로 적용',exact:true}).click();await page.evaluate(async()=>{const api=window.sherlog.backend,s=await api.getSettings({});const r=await api.replaceSettings({if_match:s.etag,body:{...s.data,retention_count:60}});if(!r.ok)throw Error(r.error.code)});await main.getByRole('button',{name:'설정 저장',exact:true}).click();await expect(main.getByRole('alert')).toContainText('다른 곳에서 설정이 변경');await expect(main.getByRole('button',{name:'설정 저장',exact:true})).toBeDisabled();await expect(main.getByRole('cell',{name:ids[0],exact:true})).toBeVisible();expect(await page.evaluate(()=>window.sherlog.backend.getSettings({}))).toMatchObject({ok:true,data:{modules:[{default_profile_version:ids[1]}]}})
- await main.getByRole('button',{name:'최신 설정 불러오기',exact:true}).click();await page.getByRole('dialog',{name:'최신 설정 다시 불러오기',exact:true}).getByRole('button',{name:'변경 버리고 불러오기',exact:true}).click();await expect(main.getByRole('cell',{name:ids[1],exact:true})).toBeVisible();await main.getByRole('button',{name:'Module1 기본 프로파일 해제',exact:true}).click();await main.getByRole('button',{name:'되돌리기',exact:true}).click();await expect(main.getByRole('cell',{name:ids[1],exact:true})).toBeVisible()
- await app.close();app=null;await launch();main=await settings();await main.getByRole('tab',{name:'파싱 프로파일',exact:true}).click();await expect(main.getByRole('cell',{name:ids[1],exact:true})).toBeVisible();await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'홈',exact:true}).click();await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();const again=page.locator('.log-selection-main');await again.getByRole('button',{name:`${year}/${month}/06 날짜 폴더 있음`,exact:true}).click();await page.getByRole('button',{name:'다음 · 읽는 방법',exact:true}).click();await expect(page.locator('.backend-profile-main .profile-selected-name')).toHaveText('b-default v1');await expect(page.getByRole('button',{name:'다음 · 비교 기준',exact:true})).toBeDisabled()
- writeFileSync(join(output,'settings-profile-api-smoke.json'),JSON.stringify({timestamp:new Date().toISOString(),directory,passed:['real month dates and empty month without fabricated interval','real management list/detail and draft assignment blocked','explicit default apply vs save; server persistence and app relaunch','new analysis prefers saved approved default but requires fresh validation/consent','manual choice survives list refresh; actual ETag conflict keeps draft/default then explicit reload','clear/discard and light/dark/responsive layout'],backendSource:resolve(root,'../backend'),syntheticOnly:true},null,2));console.log('PASS: actual profile management/default save/preference/validation/ETag/month dates/relaunch')
-})().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await app?.close()})
+// Production renderer -> real backend. Profile APIs remain available while the confirmed
+// settings information architecture exposes only paths, defaults and AI connection.
+const { _electron: electron, expect } = require('@playwright/test')
+const { resolve, join } = require('node:path')
+const { mkdirSync, mkdtempSync } = require('node:fs')
+
+const root = resolve(__dirname, '..')
+const output = join(root, 'test-results')
+mkdirSync(output, { recursive: true })
+const directory = mkdtempSync(join(output, 'settings-profile-tab-'))
+const env = {
+  ...process.env,
+  SHERLOG_PYTHON_EXECUTABLE:
+    process.env.SHERLOG_PYTHON_EXECUTABLE ||
+    resolve(root, '../.build/windows/dev-python/python.exe')
+}
+delete env.ELECTRON_RUN_AS_NODE
+delete env.ELECTRON_RENDERER_URL
+
+let app
+;(async () => {
+  app = await electron.launch({
+    args: [root, `--user-data-dir=${join(directory, 'userData')}`],
+    env
+  })
+  const page = await app.firstWindow()
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await expect
+    .poll(() => page.evaluate(() => window.sherlog.backend.getConnectionStatus()), {
+      timeout: 25000
+    })
+    .toMatchObject({ state: 'ready' })
+
+  const profiles = await page.evaluate(() =>
+    window.sherlog.backend.listProfiles({ query: { limit: 1 } })
+  )
+  expect(profiles.ok).toBe(true)
+
+  await page
+    .getByRole('navigation', { name: '분석 메뉴', exact: true })
+    .getByRole('button', { name: '분석 설정', exact: true })
+    .click()
+  const main = page.locator('.settings-main')
+  await expect(main.getByRole('button', { name: '모듈 추가', exact: true })).toBeEnabled()
+  await expect(main).not.toContainText('서버에서 저장된 설정을 불러왔어요.')
+  await expect(main.getByRole('tab')).toHaveCount(3)
+  await expect(main.getByRole('tab', { name: '파싱 프로파일', exact: true })).toHaveCount(0)
+  await expect(main.getByRole('button', { name: '최신 설정 불러오기', exact: true })).toHaveCount(0)
+
+  console.log('PASS: profile API remains connected and actual settings uses the confirmed three-tab layout')
+})()
+  .catch(error => {
+    console.error(error)
+    process.exitCode = 1
+  })
+  .finally(async () => {
+    await app?.close()
+  })

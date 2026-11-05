@@ -14,7 +14,11 @@ const settings=async page=>{await page.getByRole('navigation',{name:'분석 메�
 ;(async()=>{
  let page=await launch();let main=await settings(page)
  await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus()),{timeout:25000}).toMatchObject({state:'ready'})
- await expect(main).toContainText('서버에서 저장된 설정을 불러왔어요.')
+ await expect(main.getByRole('button',{name:'모듈 추가',exact:true})).toBeEnabled()
+ await expect(main).not.toContainText('서버에서 저장된 설정을 불러왔어요.')
+ await expect(main).not.toContainText('실제 백엔드 설정이에요')
+ await expect(main).not.toContainText('서버 설정 조회·저장 차수')
+ await expect(main.getByRole('tab',{name:'파싱 프로파일',exact:true})).toHaveCount(0)
  await expect(main.locator('tbody tr')).toHaveCount(0)
  await expect(main.getByLabel('로그 날짜 조회 월',{exact:true})).toHaveCount(0)
  for(const equipment of ['EQ-01','EQ-02']){
@@ -26,7 +30,7 @@ const settings=async page=>{await page.getByRole('navigation',{name:'분석 메�
  }
  await expect(main.locator('tbody tr')).toHaveCount(2)
  // Keep equipment-specific alarm paths and default identity across a normal settings save.
- for(const id of ['EQ-01','EQ-02']){await main.getByLabel(`${id} 알람 경로`,{exact:true}).fill(join(directory,id,'{날짜}.log'));const field=main.getByRole('group',{name:id,exact:true});await selectOption(field.getByRole('combobox',{name:'데이터 출처',exact:true}), 'SYNTHETIC');await field.getByRole('textbox',{name:'마스킹 범위',exact:true}).fill('synthetic only')}
+ for(const id of ['EQ-01','EQ-02']){await main.getByLabel(`${id} 알람 경로`,{exact:true}).fill(join(directory,id,'{날짜}.log'));const field=main.getByRole('group',{name:id,exact:true});await field.getByText('데이터 출처 설정',{exact:true}).click();await selectOption(field.getByRole('combobox',{name:'데이터 출처',exact:true}), 'SYNTHETIC');await field.getByRole('textbox',{name:'마스킹 범위',exact:true}).fill('synthetic only')}
  await main.getByRole('button',{name:'설정 저장',exact:true}).click();await expect(main).toContainText('서버에 설정을 저장했어요.')
  const registered=await page.evaluate(()=>window.sherlog.backend.getSettings({}));expect(registered.ok).toBe(true);expect(new Set(registered.data.modules.map(row=>row.module_id)).size).toBe(2);expect(Object.keys(registered.data.alarm_roots)).toEqual(['EQ-01','EQ-02'])
  await main.getByRole('tab',{name:'분석 기본값',exact:true}).click()
@@ -43,7 +47,7 @@ const settings=async page=>{await page.getByRole('navigation',{name:'분석 메�
  await expect(deviation).toHaveValue('9');await expect(main.getByRole('spinbutton',{name:'결과 보관 건수',exact:true})).toHaveValue('60')
  await page.screenshot({path:join(output,'settings-api-light.png'),fullPage:true});await page.getByRole('button',{name:'다크 테마로 전환',exact:true}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await page.screenshot({path:join(output,'settings-api-dark.png'),fullPage:true})
  await app.close();app=null
- page=await launch();main=await settings(page);await expect(main).toContainText('서버에서 저장된 설정을 불러왔어요.',{timeout:25000});await expect(main.locator('tbody tr')).toHaveCount(2)
+ page=await launch();main=await settings(page);await expect(main.getByRole('button',{name:'모듈 추가',exact:true})).toBeEnabled({timeout:25000});await expect(main.locator('tbody tr')).toHaveCount(2)
  await main.getByRole('tab',{name:'분석 기본값',exact:true}).click();await expect(main.getByRole('spinbutton',{name:'기준 초과 (%)',exact:true})).toHaveValue('9');await expect(main.getByRole('spinbutton',{name:'결과 보관 건수',exact:true})).toHaveValue('60')
  await app.close();app=null
  page=await launch({SHERLOG_PYTHON_EXECUTABLE:join(directory,'missing.exe')});main=await settings(page);await expect(main.getByRole('alert')).toContainText('설정 요청 실패',{timeout:25000});await expect(main.getByRole('button',{name:'모듈 추가',exact:true})).toBeDisabled();await expect(main.locator('tbody tr')).toHaveCount(0)
