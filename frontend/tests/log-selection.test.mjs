@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { SelectionModel } from '../src/renderer/src/log-selection/model.ts'
-import { calendarCoordinate, calendarFocusDate, formatDateLong, monthCells, moveMonth } from '../src/renderer/src/log-selection/calendar.ts'
+import { calendarFocusDate, formatDateLong, monthCells, moveMonth } from '../src/renderer/src/log-selection/calendar.ts'
 import { createMockAdapter } from '../src/renderer/src/log-selection/mockAdapter.ts'
 import { MOCK_MODULES } from '../src/renderer/src/log-selection/fixtures.ts'
 
@@ -61,7 +61,6 @@ test('calendar: real weekday, month length, leap year and year rollover', () => 
   assert.equal(moveMonth('2026-12', 1), '2027-01')
   assert.equal(moveMonth('2026-01', -1), '2025-12')
   assert.equal(formatDateLong('20261021'), '2026년 10월 21일 수요일')
-  assert.equal(calendarCoordinate('20261021'), '4주차 · 수요일 열')
 })
 test('unregistered, no-log date and denied module cannot advance', async () => {
   const model = new SelectionModel(adapter())
@@ -129,7 +128,7 @@ test('module without selected date clears selection and explains why', async () 
   await model.chooseModule('module2')
   assert.equal(model.snapshot().date, '')
   assert.equal(model.snapshot().summary, null)
-  assert.match(model.snapshot().dateNotice, /로그 폴더가 없어요/)
+  assert.match(model.snapshot().dateNotice, /로그 폴더 없음/)
   assert.equal(model.selection(), null)
   await model.chooseDate('20261015')
   assert.equal(model.snapshot().dateNotice, '')
@@ -172,7 +171,7 @@ test('query failure blocks next, retry succeeds, zero files stay blocked', async
 test('calendar retry and mismatched summary date cannot unlock next', async () => {
   let fail = true
   const model = await registered({ getMonth: async () => { if (fail) throw new Error('failure'); return [day('20261014')] }, getSummary: async () => summary('20261015') })
-  assert.match(model.snapshot().calendarError, /불러오지/)
+  assert.match(model.snapshot().calendarError, /조회 실패/)
   fail = false; await model.loadMonth(); await model.chooseDate('20261014')
   assert.equal(model.selection(), null)
   assert.match(model.snapshot().summaryError, /다시 조회/)
@@ -254,4 +253,27 @@ test('restoration rejects old async responses after disposal and safely initiali
   assert.equal(model.snapshot().month, '2026-10'); assert.equal(model.selection().moduleId, 'module2')
   const fresh = new SelectionModel(adapter())
   await fresh.loadRegistered(); assert.equal(fresh.snapshot().date, ''); assert.equal(fresh.snapshot().modules.length, 0)
+})
+
+const backendWith = extra => adapter({ source: 'backend', loadRegistered: async () => ({ modules: structuredClone(MOCK_MODULES), initialMonth: '2026-11' }), ...extra })
+test('-316: a fresh start opens the latest month with logs (12 months back at most); a module change seeks again, user paging does not', async () => {
+  const asked = []
+  const m = new SelectionModel(backendWith({ getMonth: async (id, month) => { asked.push(`${id} ${month}`); return id === 'module1' && month === '2026-10' ? [day('20261010')] : id === 'module2' && month === '2026-08' ? [day('20260805')] : [] } }))
+  await m.loadRegistered(); assert.equal(m.snapshot().month, '2026-10'); assert.deepEqual(asked, ['module1 2026-11', 'module1 2026-10'])
+  await m.chooseModule('module2'); assert.equal(m.snapshot().month, '2026-08'); assert.deepEqual(m.snapshot().days.map(row => row.date), ['20260805'])
+  await m.changeMonth(1); assert.equal(m.snapshot().month, '2026-09'); assert.deepEqual(m.snapshot().days, [])
+  let calls = 0
+  const none = new SelectionModel(backendWith({ getMonth: async () => { calls++; return [] } }))
+  await none.loadRegistered(); assert.equal(none.snapshot().month, '2026-11'); assert.equal(calls, 13)
+  m.dispose(); none.dispose()
+})
+test('-316: every selected date gets its own file count; an empty or failing date blocks next', async () => {
+  const counts = { '20261005': 4, '20261006': 0, '20261007': 7 }; let fail = ''
+  const m = new SelectionModel(backendWith({ getMonth: async () => Object.keys(counts).map(day), getSummary: async (_id, date) => { if (date === fail) throw Error('offline'); return { ...summary(date), file_count: counts[date] } } }))
+  await m.loadRegistered(); await m.chooseDate('20261005'); await m.chooseDate('20261007')
+  assert.deepEqual(m.snapshot().counts, { '20261005': 4, '20261007': 7 }); assert.equal(m.snapshot().date, '20261007'); assert.deepEqual(m.selection().dates, ['20261005', '20261007'])
+  await m.chooseDate('20261006'); assert.equal(m.blockedReason(), '2026/10/06: 분석할 로그 파일 없음'); assert.equal(m.selection(), null)
+  await m.removeDate('20261006'); fail = '20261007'; await m.loadSummary()
+  assert.equal(m.snapshot().summaryError, '2026/10/07: offline'); assert.equal(m.selection(), null)
+  fail = ''; await m.loadSummary(); assert.deepEqual(m.selection().dates, ['20261005', '20261007']); m.dispose()
 })
