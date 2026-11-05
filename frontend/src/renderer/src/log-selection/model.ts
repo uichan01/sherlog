@@ -226,11 +226,8 @@ export class SelectionModel {
   jobs(counts = this.state.moduleCounts) {
     return this.state.moduleIds.flatMap(id => [...this.state.dates].sort().filter(date => (counts[id]?.[date] ?? 0) > 0).map(date => ({ moduleId: id, date })))
   }
-  // the profile sample: the first checked module that has files, on the previewed date when it has it
-  private sample(counts: Record<string, Record<string, number | null>>) {
-    const jobs = this.jobs(counts), first = jobs[0]
-    return first ? jobs.find(job => job.moduleId === first.moduleId && job.date === this.state.date) || first : null
-  }
+  // the profile sample: the first checked module that has files, on its first date (every other module also uses its first date)
+  private sample(counts: Record<string, Record<string, number | null>>) { return this.jobs(counts)[0] || null }
   blockedReason(): string {
     const state = this.state
     if (state.registering) return '저장된 모듈과 접근 상태 확인 중'

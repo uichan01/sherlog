@@ -1,6 +1,7 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiBaselineChoice, ApiJobCreate, ApiJobFilePage, ApiJobProgress, ApiProfileValidation } from '../../../../shared/api-types.ts'
 import type { BackendReadingSelection } from '../../parsing-profile/backend/model.ts'
+import { MAX_JOBS } from '../../log-selection/model.ts'
 
 export type JobApi=Pick<BackendApi,'createJob'|'getJob'|'cancelJob'|'listJobFiles'|'getSettings'|'getConnectionStatus'>
 export const isActive=(job:ApiJobProgress|null)=>Boolean(job&&['queued','parsing','analyzing'].includes(job.status))
@@ -11,7 +12,6 @@ export interface BatchAdmissionRow { date:string; moduleId?:string; moduleName?:
 // -317: 접수가 끝났고 모든 날짜가 접수됐을 때만 접수 결과를 잠시 보인 뒤 홈으로 간다(실패·불명확은 머문다)
 export const allAdmitted=(s:BackendJobState)=>s.batchComplete?s.batchResults.length>0&&s.batchResults.every(row=>row.outcome==='accepted'):Boolean(s.job&&!s.batchResults.length)
 export interface BackendJobState { id:string; job:ApiJobProgress|null; submitting:boolean; reading:boolean; cancelling:boolean; cancelRequested:boolean; uncertain:boolean; notFound:boolean; error:string; errorCode:string; notice:string; files:ApiJobFilePage|null; filesLoading:boolean; filesError:string; suggestedId:string; batchResults:BatchAdmissionRow[]; batchComplete:boolean }
-const MAX_JOBS=10  // BE MAX_ACTIVE
 interface BatchGroup { moduleId:string; name:string; dates:string[]; checkDate:string; resolvedPath:string; validation:ApiProfileValidation; allow:boolean; baselines:ApiBaselineChoice[] }
 export class BackendJobModel {
   readonly viewKey=crypto.randomUUID()

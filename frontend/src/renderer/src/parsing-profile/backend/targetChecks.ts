@@ -74,6 +74,7 @@ export class ModuleChecksModel {
     if (!row || row.result !== 'warnings' || this.state.running) return
     this.update(id, { warningsAccepted: true, result: 'ok' })
   }
+  retry(id: string) { if (!this.state.running && this.state.checks.some(row => row.target.moduleId === id && row.result === 'failed')) this.update(id, { result: 'waiting', live: null, error: '' }) }
   exclude(id: string, value: boolean) {
     if (this.state.running) return
     this.update(id, value ? { result: 'excluded' } : { result: 'waiting', live: null, error: '' })

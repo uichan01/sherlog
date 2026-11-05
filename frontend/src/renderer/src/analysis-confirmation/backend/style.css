@@ -31,3 +31,4 @@
 .actual-confirmation-targets-table { overflow-x: auto; }
 .actual-confirmation-targets-table th, .actual-confirmation-targets-table td { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .actual-confirmation-targets-table td.is-skipped { color: var(--fg-tertiary); }
+.actual-confirmation-targets-note { padding: var(--space-2) var(--space-4) var(--space-3); }

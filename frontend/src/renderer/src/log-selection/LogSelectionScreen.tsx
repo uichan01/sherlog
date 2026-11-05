@@ -164,5 +164,5 @@ function ModuleCounts({ state, dates, sample }: { state: ReturnType<SelectionMod
   const names = Object.fromEntries(state.modules.map(item => [item.id, item.name]))
   return <div className="selection-module-counts"><table className="sl-table" aria-label="모듈별 날짜별 파일 수"><thead><tr><th scope="col">모듈</th>{dates.map(date => <th scope="col" key={date}>{formatDate(date)}</th>)}</tr></thead>
     <tbody>{state.moduleIds.map(id => <tr key={id}><th scope="row">{names[id] || id}</th>{dates.map(date => { const count = state.moduleCounts[id]?.[date]; return <td key={date} className={count ? undefined : 'is-skipped'}>{count ? `파일 ${count}개` : count === 0 ? '파일 0개 · 건너뜀' : '없음 · 건너뜀'}</td> })}</tr>)}</tbody></table>
-    {sample && <p className="caption">프로파일 표본 검사: 각 모듈의 첫 날짜 · 달력 기준 {names[state.moduleId] || state.moduleId}</p>}</div>
+    {sample && <p className="caption">프로파일 표본 검사: 모듈마다 첫 날짜 · 달력은 체크한 모듈 중 하나라도 폴더가 있는 날짜</p>}</div>
 }

@@ -19,7 +19,7 @@ export function BackendConfirmationSummary({choice,locked,onEdit}:{
   const excludedAlarm=choice.allow_alarm_unavailable&&(!alarm||alarm.total===0)
   const heading=(step:1|2|3,title:string)=><div className="actual-confirmation-card-heading"><h2 className="title-3"><span className="actual-confirmation-complete"><Check aria-hidden="true"/></span>{step} {title}</h2>{onEdit&&<Button variant="ghost" size="sm" disabled={locked} aria-label={`${title} 바꾸기`} onClick={()=>onEdit(step)}>바꾸기</Button>}</div>
   return <section className="actual-confirmation-content" aria-label="실제 작업 요청 확인">
-    {(logs.dates?.length??0)>1&&<p className="body-3" role="note">{logs.dates!.length}개 날짜를 같은 모듈·프로파일·정상 기준으로 날짜마다 하나씩 접수 · 아래 파일 수·표본 검사는 {formatDate(logs.date)} 기준</p>}
+    {!choice.targets?.length&&(logs.dates?.length??0)>1&&<p className="body-3" role="note">{logs.dates!.length}개 날짜를 같은 모듈·프로파일·정상 기준으로 날짜마다 하나씩 접수 · 아래 파일 수·표본 검사는 {formatDate(logs.date)} 기준</p>}
     <div className="actual-confirmation-cards">
       <Card className="actual-confirmation-panel" role="region" aria-label="로그 선택 요약">{heading(1,'로그 선택')}<dl className="actual-confirmation-facts"><dt>날짜</dt><dd>{(logs.dates||[logs.date]).map(formatDate).join(", ")}</dd><dt>모듈</dt><dd>{logs.moduleName||logs.moduleId}</dd><dt>경로</dt><dd className="actual-confirmation-path">{logs.resolvedPath}</dd><dt>파일</dt><dd>{logs.summary.file_count.toLocaleString('ko-KR')}개</dd></dl></Card>
       <Card className="actual-confirmation-panel" role="region" aria-label="파싱 기준 요약">{heading(2,'파싱 기준')}<p className="actual-confirmation-profile" title={choice.profile_version}>{choice.profile_version}</p><ul className="actual-confirmation-read-rates">{[['sequence','Sequence'],['submodule','Submodule'],['alarm','Alarm']].map(([kind,label])=>{const row=report.log_types.find(item=>item.log_type===kind);return <li key={kind}><span>{label}</span><span>{row?.total?`${(row.rate*100).toFixed(1).replace(/\.0$/,'')}% 읽음`:kind==='alarm'&&excludedAlarm?'표본 없음 · 제외 동의':'표본 없음'}</span></li>})}</ul><p className="caption">파일당 앞 최대 {report.max_lines??200}줄 표본 검사</p></Card>
@@ -42,5 +42,5 @@ function TargetTable({choice}:{choice:BackendReadingSelection}) {
   return <Card className="actual-confirmation-panel actual-confirmation-section" role="region" aria-label="분석할 모듈·날짜"><h2 className="title-3">분석할 모듈·날짜 · {total}건</h2>
     <div className="actual-confirmation-targets-table"><table className="sl-table"><thead><tr><th scope="col">모듈</th>{dates.map(date=><th scope="col" key={date}>{formatDate(date)}</th>)}<th scope="col">정상 기준</th></tr></thead>
     <tbody>{[...names.keys()].map(id=>{const row=rows.find(item=>item.moduleId===id);return <tr key={id}><th scope="row">{names.get(id)}</th>{dates.map(date=><td key={date} className={cell(id,date)==='분석'?undefined:'is-skipped'}>{cell(id,date)}</td>)}<td>{row?(row.baselines?`${row.baselines}개`:'비교 안 함'):excluded.some(item=>item.moduleId===id)?'표본 검증에서 뺌':'—'}</td></tr>})}</tbody></table></div>
-    <p className="caption">프로파일 하나로 모듈마다 표본 검증 · 모듈마다 정상 기준 따로</p></Card>
+    <p className="caption actual-confirmation-targets-note">프로파일 하나로 모듈마다 표본 검증 · 모듈마다 정상 기준 따로</p></Card>
 }

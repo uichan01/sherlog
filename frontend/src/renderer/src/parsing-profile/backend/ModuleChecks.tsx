@@ -4,7 +4,7 @@ import { formatDate } from '../../log-selection/calendar.ts'
 import type { ModuleChecksModel, TargetResult } from './targetChecks.ts'
 import { profileWarningLabel } from './ValidationSummary'
 
-const labels: Record<TargetResult, string> = { waiting: '다음을 누르면 검증', checking: '검증 중…', ok: '통과', alarm: '알람 로그 없음', warnings: '검증 안내 있음', failed: '통과 못 함', excluded: '이번 분석에서 뺌' }
+const labels: Record<TargetResult, string> = { waiting: '검증 대기', checking: '검증 중…', ok: '통과', alarm: '알람 로그 없음', warnings: '검증 안내 있음', failed: '통과 못 함', excluded: '이번 분석에서 뺌' }
 
 // -322: the other checked modules, each checked with the same profile on its first date
 export function ModuleChecks({ model }: { model: ModuleChecksModel }) {
@@ -18,6 +18,7 @@ export function ModuleChecks({ model }: { model: ModuleChecksModel }) {
         <td className="profile-module-check-actions">
           {row.result === 'alarm' && <Button size="sm" variant="outline" disabled={state.running} onClick={() => void model.allowAlarm(id)}>알람 없이 검사</Button>}
           {row.result === 'warnings' && <Button size="sm" variant="outline" disabled={state.running} onClick={() => model.acceptWarnings(id)}>안내 확인</Button>}
+          {row.result === 'failed' && <Button size="sm" variant="outline" disabled={state.running} onClick={() => model.retry(id)}>다시 검사</Button>}
           {['alarm', 'warnings', 'failed'].includes(row.result) && <Button size="sm" variant="ghost" disabled={state.running} onClick={() => model.exclude(id, true)}>빼기</Button>}
           {row.result === 'excluded' && <Button size="sm" variant="ghost" disabled={state.running} onClick={() => model.exclude(id, false)}>다시 넣기</Button>}
         </td></tr> })}</tbody></table>

@@ -33,7 +33,7 @@ test('-322: checked modules share dates; a date without a folder or files is ski
   assert.equal(a.calls.some(([kind, id, date]) => kind === 'summary' && id === 'm2' && date === '20261007'), false)  // no folder: never read
   assert.equal(m.blockedReason(), '')
   const s = m.selection()
-  assert.equal(s.moduleId, 'm1'); assert.deepEqual(s.dates, ['20261007', '20261008']); assert.equal(s.resolvedPath, `C:\\logs\\${s.date}\\PM1`)
+  assert.equal(s.moduleId, 'm1'); assert.deepEqual(s.dates, ['20261007', '20261008']); assert.equal(s.date, '20261007'); assert.equal(s.resolvedPath, 'C:\\logs\\20261007\\PM1')  // sample: first module, first date
   assert.deepEqual(s.targets.map(t => [t.moduleId, t.dates, t.resolvedPath]), [['m2', ['20261008'], 'C:\\logs\\20261008\\PM2']])
   assert.deepEqual(s.skipped.map(x => [x.moduleId, x.date, x.reason]), [['m1', '20261009', 'no-folder'], ['m2', '20261007', 'no-folder'], ['m2', '20261009', 'no-files']])
   m.dispose()

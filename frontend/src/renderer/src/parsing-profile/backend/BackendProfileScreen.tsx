@@ -38,6 +38,9 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
   const alarmUnavailable=!alarmReport||alarmReport.verdict==='none'||Object.keys(alarmReport.failed_files||{}).length>0
   const unknownFiles=state.live?.report.unknown_files||[]
   useEffect(()=>{void model.load();return model.dispose},[model])
+  // -322: like the first module (-314), the other checked modules are checked as soon as the profile passes
+  const ready=model.selection()?.profile_version||''
+  useEffect(()=>{if(!checks||!ready||checkState?.running||checks.reason(ready)!=='다른 모듈 표본 검증 필요')return;void checks.run(ready).then(()=>model.refreshTag())},[checks,ready,checkState?.running,checkState?.checks,model])
   const nextReason = busy ? '요청을 처리하고 있어요.' : !record ? '사용할 프로파일을 선택하거나 등록해 주세요.' : !state.fresh ? '현재 날짜·모듈로 표본을 검증해 주세요.' : record.profile.status !== 'approved' ? '표본 검증과 경고를 확인한 뒤 프로파일을 승인해 주세요.' : !model.selection() ? '필수 로그 검증과 경고 확인·Alarm 수락 조건을 확인해 주세요.' : '승인한 프로파일과 표본 검증을 확인했어요. 다음은 선택적인 비교 기준이에요.'
   function edit(mode:'new'|'edit'|'copy',button:HTMLButtonElement){if(busy)return;focusReturn.current=button;setChooserOpen(false);setEditorError('');setEditor({editing:mode==='edit',name:mode==='new'?'':record?.profile.name||'',version:mode==='copy'?(record?.profile.version||0)+1:mode==='edit'?record!.profile.version:1,rules:JSON.stringify(mode==='new'?[]:record?.profile.log_types||[],null,2),original:mode==='new'?null:structuredClone(record!.profile)})}
   async function save(){if(!editor)return;setEditorError('');try{
