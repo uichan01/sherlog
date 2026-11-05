@@ -53,6 +53,8 @@ AI 모듈 계약: `create_providers`는 네트워크를 부르지 않고 provide
 
 ## 실패·취소·복구
 
+Toby 입력 준비에서 선택 사건 기준점·실행 시작의 시각/PM을 확인하지 못하면 `AI_INPUT_INVALID`로 실패하며 파일·행과 누락 이유를 안내한다. 모델 응답 검증 실패와 구분한다. 주변 시간 미상 행은 별도 품질 정보로 보존하며 가능한 범위에서 분석한다([구체 정책·응답](PARSER_TOBY_FALLBACK.md)).
+
 202 이후의 제공자 오류·시간 초과는 GET의 200 Analysis 안에서 status=failed와 안전한 AI_UNAVAILABLE/AI_TIMEOUT 메시지로 조회한다. 새 HTTP 요청의 503/504와 구분한다. 스키마·인용·검증 실패는 AI_RESPONSE_INVALID, 실행 중 근거 변경은 SOURCE_CHANGED다. 외부 예외 문자열·키·진단 원문을 응답하거나 로그에 출력하지 않는다.
 
 실패·취소 응답의 response는 항상 null이다. 타입·크기 검사를 통과한 응답은 진단/실제 usage 보존을 위해 DB에 남길 수 있으나 조회 상세에서 가린다. usage가 미제공이면 null이며 prepare의 입력 계산값을 사용량으로 복사하지 않는다. validation은 schema/citations/numbers/claims/evidence_version/conflict_count/서버 checked_at만 공개하고 나머지 내부 JSON은 가린다. 수행하지 않은 단계는 not_checked로 남기며 수행한 검증의 실제 passed/failed 결과를 보존한다.

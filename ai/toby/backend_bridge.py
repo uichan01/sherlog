@@ -96,7 +96,8 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                                                       base_url=base_url, model=model,
                                                       dry_run=dry_run, rounds=rounds)
         result["private_prompt_audit"] = prompt_audit
-        result['input_version'] = 'toby-native-input-v1'
+        from .native_bridge import VERSION
+        result['input_version'] = VERSION
         visible_raw_ids = _raw_ids_in_model_requests(prompt_audit)
         sources = []
         for source in result.get("sources", []):

@@ -85,7 +85,7 @@ class ErrorGroup(BaseModel):
     kind: Literal["error", "alarm"]
     key: str  # 사전 패턴 id. 새 패턴·오류 후보면 템플릿 후보(숫자·경로를 <*>로) 또는 알람 ID
     category: Optional[str] = None  # 새 패턴·오류 후보면 비어 있다
-    reason: Optional[Literal["unparsed", "log_level"]] = None  # 오류 후보만: 못 읽은 줄에 오류 낱말 / 로그 레벨이 ERROR인 info 줄
+    reason: Optional[Literal["unparsed", "log_level", "error_marker"]] = None  # 미해석 / 승인 헤더 레벨 / 다른 유형 안의 명시적 오류 표식
     count: int  # 원문 줄 수. Sequence·Submodule에 같은 기록이 있으면 둘 다 센다
     text: str  # 첫 줄의 에러 문장 또는 알람 메시지
     event_ids: List[str]  # 근거 줄(앞에서 EXAMPLES개)
@@ -109,6 +109,7 @@ def classify(events: Iterable[ParsedEvent], dictionary: ErrorDictionary) -> Erro
     어느 규칙에도 안 걸린 줄 중 오류 낱말(ERROR_WORDS) 또는 헤더의 ERROR 레벨이 있는 줄과, 로그에 적힌 레벨이 ERROR인데 info로 읽힌 줄은
     오류 후보로 따로 묶는다. 이벤트 유형만 보면 프로파일이 모르는 새 형태의 오류가 보이지 않기 때문이다.
     """
+    from parsing.error_signals import error_signal
     errors = [(p, _parts(p.template)) for p in dictionary.patterns if p.kind == "error"]
     alarms = {p.alarm_id: p for p in dictionary.patterns if p.kind == "alarm"}
     groups: Dict[tuple, ErrorGroup] = {}
@@ -129,6 +130,8 @@ def classify(events: Iterable[ParsedEvent], dictionary: ErrorDictionary) -> Erro
             reason = 'unparsed' if ERROR_WORDS.search(event.message) else 'log_level'
         elif event.event_type is EventType.INFO and event.level is Level.ERROR and event.level_source is LevelSource.LOG:
             text, reason = event.message, "log_level"
+        elif error_signal(event.message, event_type=event.event_type, attrs=event.attrs):
+            text, reason = event.message, 'log_level' if event.attrs.get('observed_header_level') == 'ERROR' else 'error_marker'
         else:
             continue
         if reason:

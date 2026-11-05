@@ -9,6 +9,7 @@ import re
 
 from parsing.engine import match_file, parse_sample_lines
 from parsing.models import PROCESS_EVENTS
+from parsing.error_signals import error_signal
 from parsing.proposal_fields import inspect_fields, run_probe, assignment_capture_mismatches, NUMBER
 from parsing.validator import _judge, _parts, _summarize
 
@@ -67,6 +68,10 @@ def check_sample(sample, profile, protected=None, *, context=None):
                         problems.append(f'identifier_fragment:{field}')
         captured = event.model_dump(mode='json', include={
             'ts', 'submodule', 'function', 'args', 'status', 'event_type', 'process_type', 'level', 'params', 'attrs', 'pm'})
+        if error_signal(event.message, event_type=event.event_type, attrs=event.attrs):
+            review['error_marker_outside_error_rule'] += 1
+        if event.attrs.get('code_level') and not kind.level_group:
+            review['unmapped_source_level'] += 1
         fields = inspect_fields(raw, event, kind, context)
         problems.extend(fields['problems'])
         for field in ('submodule','function'):

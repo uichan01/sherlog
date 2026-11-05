@@ -541,6 +541,8 @@ Execution(parent) → Execution(child)
 
 ## 권장 구현 순서
 
+2026-11-05 파싱–AI 연동 보완(-165 작업 브랜치): 본문이 param/info/unparsed여도 승인된 오류 레벨·명시적 오류 표식을 별도 사건 후보로 보존하며 ABORT 없는 경우도 선택 분석할 수 있다. 시간/PM 미상 주변 행은 원문 위치와 품질 한계를 별도로 제공하고, 필수 사건 기준점이 없으면 AI_INPUT_INVALID로 중단한다. 임의 시간·실행 귀속·HW 원인을 만들지 않는다. 상세 범위와 실제 합성 검증은 [PARSER_TOBY_FALLBACK.md](PARSER_TOBY_FALLBACK.md)를 따른다.
+
 ### 1차 — 핵심 기능
 
 1. 더미 로그용 수동 파싱 프로파일 작성

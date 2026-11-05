@@ -1,6 +1,15 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-05 KST · origin/dev `5b66c36f` 기준 · -292 MR !249 dev 병합·Jira 해야 할 일 재확인 · [알람 표본 조회 Bug -294](https://ssafy.atlassian.net/browse/S15P31B107-294) MR !250 검토 대기(dev 미병합)
+> 2026-11-05 KST · 이번 작업 기준 origin/dev `d284b97` · -165 파싱–Toby 보완은 `feat/S15P31B107-165-parser-toby-fallback`에서 로컬 검증 완료(dev 미병합). 기존 Jira 집계는 아래 조회 스냅샷이며 다른 담당자의 상태를 새로 확정하지 않았다.
+
+## -165 파싱–Toby 연결 보완 (작업 브랜치)
+
+- 명시적 오류 표식을 본문 파싱 유형과 분리해 SUCCESS 실행의 미등록 오류도 검토 후보로 저장한다. ABORT 사건에 연결되는 표식은 관련 원문으로 보존한다.
+- 시간/PM 미상 주변 행은 원문·물리적 파일 이웃을 별도 제공하고, 선택 기준점/시작 누락은 모델 호출 전 `AI_INPUT_INVALID`로 거부한다. 새 공개 품질 필드·계약·생성 FE 타입을 갱신했다. 화면 컴포넌트는 변경하지 않았다.
+- 합성 8조건의 실제 API 작업을 완료했다. GPT-4o 분석 6건 완료(23회 요청), 필수 입력 실패 1건 명시적 거부(0회), 헤더 의미 미승인 1건 후보 미생성(0회). [범위·결과](PARSER_TOBY_FALLBACK.md).
+- 기존 BE 30개 집계에는 추가하지 않는다. Jira -165는 진행 중이며 실제 설비·사내 모델 검증(-206)은 여전히 남는다. 로컬 검증과 dev 병합 완료를 구분한다.
+
+이전 스냅샷: origin/dev `5b66c36f`에서 -292 MR !249 dev 병합·Jira 해야 할 일, -294 MR !250 검토 대기로 기록돼 있었다. 이번 변경에서 다른 담당자의 Jira 상태를 갱신하지 않았다.
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -91,7 +100,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 
 강현지의 [MR !171](https://lab.ssafy.com/s15-final/S15P31B107/-/merge_requests/171)은 dev d796c76에 병합됐고 Jira 완료를 재조회했다. 기존 30개 분모 밖의 후속 Task이며 BE 2 코드는 변경하지 않고 다음 입출력·담당자 기록을 반영했다.
 
-- 입력: analysis/pipeline.py의 FIELDS로 -252 event_batches를 읽고 read_segments(files, batches, complete=)가 경량 Event를 만든다. 이벤트 필드 12개·attrs 키 12개와 반복 문자열 intern을 사용하며 log_type은 파일 흐름에서 채운다.
+- 입력: analysis/pipeline.py의 FIELDS로 -252 event_batches를 읽고 read_segments(files, batches, complete=)가 경량 Event를 만든다. 이벤트 필드 12개·현재 attrs 키 14개와 반복 문자열 intern을 사용하며 log_type은 파일 흐름에서 채운다. -165에서 승인된 헤더 레벨 보존을 위해 observed_header_level을 추가했다.
 - 출력: analyze() → Analysis(hierarchy, incidents). 실행·귀속·event_link·사건 후보를 반환하며 execution_id UPDATE와 사건/근거 저장은 -84 몫이다([기본 분석 실행기](JOB_EXECUTOR.md)의 저장 형식 변환 참고).
 - 호출자 책임: 선택 끝/실패 파일에서 구간이 잘렸는지 complete(group)로 판정하고 실제 Alarm 관측 여부를 전달한다. 실행기 연결·최종 상태 확정은 -84 MR !177/dev 1b0c084에 병합됐다.
 - 현재 read_segments는 구간별 경량 이벤트 목록을 만들고 analyze는 전체 segment를 list로 보관한다. 경량화와 임의 크기 입력의 메모리 상한 보장을 구분한다.

@@ -24,6 +24,7 @@ from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
 from analysis.hierarchy import Hierarchy, Segment
 from analysis.ordering import elapsed_us, ts_micros
 from parsing.error_dictionary import _template_of
+from parsing.error_signals import error_signal
 
 _ALARM_ORDER = {"alarm_act": 0, "alarm_rcv": 1, "alarm_clr": 2}  # 같은 시각이면 발생 → 수신 → 처리
 
@@ -61,12 +62,20 @@ def build_incidents(segments: Iterable[Segment], hierarchy: Hierarchy, *, rules_
     watched.update(f for targets in calls.values() for f in targets if f in execs)
     subtree = defaultdict(list)  # watched 실행 → 자기·자손에 귀속된 원본 줄(원문 순서)
     errors, warns, alarms, last_ts, order = [], defaultdict(list), [], {}, {}
+    signals = {}
     silent = {x.metrics.get("last_record_event_id") for x in execs.values()} - {None}
     for seg in segments:
-        if seg.events[0].log_type == "sequence":
-            continue
         observed = next((e.ts for e in reversed(seg.events) if e.ts is not None), None)
         for e in seg.events:
+            signal = error_signal(e.message, event_type=e.event_type, attrs=e.attrs)
+            # Keep a Sequence-only unknown signal, but never duplicate an
+            # original module event already linked by the hierarchy.
+            if e.log_type == 'sequence':
+                if signal and e.event_id not in duplicate:
+                    signals[e.event_id] = signal
+                continue
+            if signal:
+                signals[e.event_id] = signal
             if e.event_id in silent:  # 10분 규칙과 같은 관측 끝(-72 _attribute)
                 last_ts[e.event_id] = observed
             owner = attribution.get(e.event_id)
@@ -106,7 +115,10 @@ def build_incidents(segments: Iterable[Segment], hierarchy: Hierarchy, *, rules_
                     lines += subtree[f]
         found = [e for e in lines if e.event_type == "error"]
         for e in lines:
-            if e.event_type in ("error", "process_result", "function_end", "process_end") and e.level == "ERROR":
+            if e.event_id in signals:
+                b.add(inc, e.event_id, 'related')
+                absorbed.add(e.event_id)
+            elif e.event_type in ("error", "process_result", "function_end", "process_end") and e.level == "ERROR":
                 b.add(inc, e.event_id, "related")
             elif e.level == "WARN" and e.event_type not in _ALARM_ORDER:
                 b.add(inc, e.event_id, "preceding")
@@ -140,6 +152,22 @@ def build_incidents(segments: Iterable[Segment], hierarchy: Hierarchy, *, rules_
             b.add(inc, end_id, "boundary")
             b.duration(inc, "execution.duration", events.get(x.start_event_id), events.get(end_id), "end_not_recorded")
         b.item(inc, "error.count", len(found), "count", [e.event_id for e in found])
+
+    # Observed error markers that a body rule could not classify as error.
+    # Do not change the event type, promote a numeric code to a sensor value,
+    # or count these as confirmed errors in the existing error.count metric.
+    for event_id, basis in signals.items():
+        if event_id in absorbed:
+            continue
+        e = events[event_id]
+        owner = attribution.get(event_id) if e.ts is not None else None
+        inc = b.new('error', 'error_signal_candidate', owner, event_id)
+        inc['metrics'].update(observation='ERROR_SIGNAL_CANDIDATE', signal_basis=basis,
+                              parsed_event_type=e.event_type, review_required=True)
+        if owner:
+            x = execs[owner]
+            b.add(inc, x.start_event_id, 'boundary')
+            b.add(inc, x.end_event_id, 'boundary')
 
     # 3. 구조 이상
     for x in execs.values():
@@ -209,7 +237,7 @@ class _Builder:
         x = self.execs.get(inc["exec"])
         tier = 1 if x is not None and x.execution_type in ("process", "step") else 2
         rule, key = inc["metrics"]["rule_id"], None
-        if tier == 2 and rule == "error":
+        if tier == 2 and rule in ('error', 'error_signal_candidate'):
             key = (rule, trigger.pm, _template_of(trigger.attrs.get("error") or trigger.message))
         elif tier == 2 and rule != "alarm":
             key = (rule, trigger.pm, trigger.submodule, trigger.function)

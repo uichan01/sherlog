@@ -13303,6 +13303,16 @@
                 "type": "null"
               }
             ]
+          },
+          "input_quality": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TobyInputQuality"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -14762,6 +14772,148 @@
           "unread_next_page"
         ],
         "title": "TobyToolCall"
+      },
+      "TobyInputQuality": {
+        "properties": {
+          "unpositioned_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Unpositioned Count"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/TobyUnpositionedSource"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Samples"
+          },
+          "samples_truncated": {
+            "type": "boolean",
+            "title": "Samples Truncated"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "unpositioned_count",
+          "samples",
+          "samples_truncated"
+        ],
+        "title": "TobyInputQuality"
+      },
+      "TobyUnpositionedSource": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Event Id"
+          },
+          "source_root": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Source Root"
+          },
+          "source_file": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Source File"
+          },
+          "line_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Line No"
+          },
+          "missing_fields": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "ts",
+                "pm"
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Missing Fields"
+          },
+          "raw_excerpt": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Raw Excerpt"
+          },
+          "raw_truncated": {
+            "type": "boolean",
+            "title": "Raw Truncated"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TobyFileNeighbor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "following": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TobyFileNeighbor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "association": {
+            "type": "string",
+            "const": "unestablished",
+            "title": "Association"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event_id",
+          "source_root",
+          "source_file",
+          "line_no",
+          "missing_fields",
+          "raw_excerpt",
+          "raw_truncated",
+          "previous",
+          "following",
+          "association"
+        ],
+        "title": "TobyUnpositionedSource"
+      },
+      "TobyFileNeighbor": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Event Id"
+          },
+          "line_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Line No"
+          },
+          "ts": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?$",
+            "title": "Ts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event_id",
+          "line_no",
+          "ts"
+        ],
+        "title": "TobyFileNeighbor"
       }
     },
     "securitySchemes": {
