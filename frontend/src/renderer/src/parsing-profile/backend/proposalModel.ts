@@ -97,7 +97,7 @@ export class ProposalModel {
   private context(settings:ApiSettings){
     const module=settings.modules.find(row=>row.module_id===this.logs.moduleId)
     if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error(messages.SOURCE_CHANGED)
-    return {module,alarm:settings.alarm_roots?.[module.equipment_id]??null}
+    return {module,alarm:module.alarm_root??settings.alarm_roots?.[module.equipment_id]??null}  // -234: the PM's own alarm first
   }
   initialize(){this.disposed=false;this.patch({configuring:false,working:false,selecting:false});void this.loadAll()}
   async loadAll(){
