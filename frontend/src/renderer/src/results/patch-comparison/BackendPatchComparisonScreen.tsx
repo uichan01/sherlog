@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ArrowLeftRightIcon, InfoIcon, RefreshCwIcon } from 'lucide-react'
 import type { BackendApi } from '../../../../shared/backend.ts'
 import type { ApiJobListItem, ApiJobProgress, ApiPatchAlarmRow, ApiPatchEventRow, ApiPatchIncidentRow, ApiPatchStepRow } from '../../../../shared/api-types.ts'
@@ -23,17 +23,16 @@ type Row=ApiPatchIncidentRow|ApiPatchAlarmRow|ApiPatchEventRow
 const tally=(rows:Row[],...kinds:PatchChange[])=>rows.filter(x=>kinds.includes(x.change)).length
 // 나타난 고른 공정 수가 먼저(있었다/없었다), 횟수·공정당 값은 그 아래
 const counts=(x:Row,total:[number,number])=><>{([[x.before_seen,total[0],x.before,x.before_per_process],[x.after_seen,total[1],x.after,x.after_per_process]] as const).map(([seen,n,times,per],i)=><td key={i} className="is-num">{seen}/{n} 공정<br/><span className="caption">{count(times)}회 · 공정당 {short(per)}</span></td>)}</>
-const chartPoints=(rows:ApiPatchStepRow[],side:'before'|'after')=>{
- const values=rows.map(row=>side==='before'?row.before_ms:row.after_ms)
- const numeric=values.filter((value):value is number=>value!==null)
- const maximum=Math.max(1,...numeric),width=760,height=190
- return values.map((value,index)=>`${rows.length===1?width/2:index/(rows.length-1)*width},${value===null?height-12:value/maximum*-(height-24)+height-12}`).join(' ')
-}
+// A·B를 같은 눈금(둘 중 최댓값)으로 그린다. 값이 없는 항목은 0으로 그리지 않고 선을 끊는다
+const chartPoints=(rows:ApiPatchStepRow[],side:'before'|'after',maximum:number)=>rows.flatMap((row,index)=>{const value=side==='before'?row.before_ms:row.after_ms;return value===null?[]:[{index,x:rows.length===1?380:index/(rows.length-1)*760,y:178-value/maximum*166}]})
+const chartPath=(points:{index:number;x:number;y:number}[])=>points.map((p,i)=>`${i&&points[i-1].index===p.index-1?'L':'M'}${p.x},${p.y}`).join(' ')
 
-export function BackendPatchComparisonScreen({api,job,onBack}:{api:BackendApi;job?:ApiJobProgress|null;onBack?:()=>void}){
+export function BackendPatchComparisonScreen({api,job}:{api:BackendApi;job?:ApiJobProgress|null}){
  const [model]=useState(()=>patchModel(api)),s=useSyncExternalStore(model.subscribe,model.snapshot)
  useEffect(()=>{void model.initialize(job)},[model,job])
- const id=useId()
+ const id=useId(),resultHeading=useRef<HTMLHeadingElement>(null),[jump,setJump]=useState(0)
+ // 실행 뒤 결과가 아래에 붙기만 하면 못 볼 수 있어 결과 제목으로 옮긴다
+ useEffect(()=>{if(jump){resultHeading.current?.scrollIntoView({behavior:'smooth',block:'start'});resultHeading.current?.focus({preventScroll:true})}},[jump])
  const result=s.result,blocked=patchBlocked(s),limits=s.limits
  const choose=({side,title}:typeof sides[number])=>{const chosen=s[side],rows=patchOptions(s,side);return <label><span id={`${id}-${side}`}>{title}</span><SherlogSelect aria-labelledby={`${id}-${side}`} value={chosen?.job_id??''} disabled={s.busy} onChange={e=>void model.choose(side,e.target.value)}><option value="">분석 선택</option>{[...(chosen&&!rows.some(x=>x.job_id===chosen.job_id)?[chosen]:[]),...rows].map(x=><option key={x.job_id} value={x.job_id}>{label(x)}</option>)}</SherlogSelect></label>}
  const scopeCount=(side:PatchSide,key:string)=>(s.runs[side]??[]).filter(x=>patchScope(x)===key).length
@@ -50,19 +49,22 @@ export function BackendPatchComparisonScreen({api,job,onBack}:{api:BackendApi;jo
  const frequencyRows=useMemo(()=>result?[...result.alarms.map(row=>({id:`alarm:${row.pm}:${row.alarm_id}`,label:`${row.pm??'PM 미기록'} · 알람 ${row.alarm_id??'ID 미기록'}`,before:row.before_per_process,after:row.after_per_process})),...result.events.filter(row=>row.level==='ERROR').map(row=>({id:`event:${row.pm}:${row.submodule}:${row.template}`,label:row.template,before:row.before_per_process,after:row.after_per_process}))].sort((a,b)=>Math.max(b.before,b.after)-Math.max(a.before,a.after)):[],[result])
  const frequencyMax=Math.max(1,...frequencyRows.flatMap(row=>[row.before,row.after]))
  const chartRows=useMemo(()=>result?.steps.filter(row=>row.before_ms!==null||row.after_ms!==null).slice(0,16)??[],[result])
+ const chartMax=Math.max(1,...chartRows.flatMap(row=>[row.before_ms??0,row.after_ms??0]))
+ const chartSides=(['before','after'] as const).map(side=>({side,points:chartPoints(chartRows,side,chartMax)}))
  const limit=(key:'orange'|'red',text:string)=><label>{text}<input type="number" min={0} step={1} value={limits[key]} aria-label={`${text} 경계 %`} onChange={e=>{if(e.target.value!=='')model.setLimit(key,Number(e.target.value))}}/>%</label>
  const table=<T extends Row>(title:string,name:string,rows:T[],head:string[],cells:(x:T)=>ReactNode)=><Card className="result-panel patch-panel patch-events" role="region" aria-label={name}><header><h2 className="title-3">{title}</h2></header><div className="patch-table-scroll"><table className="sl-table"><thead><tr>{['변화',...head,'A','B'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{byChange(rows).map((x,i)=><tr key={i} className={x.change==='added'||x.change==='removed'?'is-new':undefined}><td><Badge variant="outline" className={`is-${x.change}`}>{changes[x.change]}</Badge></td>{cells(x)}{counts(x,[result!.before_processes,result!.after_processes])}</tr>)}</tbody></table></div>{!rows.length&&<p role="status">해당 없음</p>}</Card>
  return <main className="selection-main result-main actual-result-main backend-patch-main"><section className="patch-comparison backend-patch" aria-label="실제 패치 전후 비교">
-  <header className="patch-heading actual-result-header"><h1 className="title-1" tabIndex={-1}>패치 비교</h1>{onBack&&<Button variant="outline" onClick={onBack}>실행 결과로</Button>}</header>
+  <header className="patch-heading actual-result-header"><h1 className="title-1" tabIndex={-1}>패치 비교</h1></header>
   <Card className={`result-panel backend-patch-picker${result?' is-compact':''}`} role="region" aria-label="실제 패치 비교 대상"><div className="result-toolbar"><h2 className="title-3">비교 대상</h2><Button variant="outline" disabled={s.busy} onClick={()=>void model.jobs()}><RefreshCwIcon aria-hidden="true"/>목록 새로 조회</Button></div><div className="backend-patch-inputs">{sides.map(choose)}</div>
-   <label className="backend-patch-scope"><span id={`${id}-scope`}>레시피 · 공정</span><SherlogSelect aria-labelledby={`${id}-scope`} value={s.scope} disabled={s.busy||!scopes.length} onChange={e=>model.setScope(e.target.value)}><option value="">레시피·공정 선택</option>{scopes.map(x=><option key={x} value={x}>{`${x} (A ${scopeCount('before',x)}개 / B ${scopeCount('after',x)}개)`}</option>)}</SherlogSelect><span className="caption">Run~End가 있는 공정만 표시 · 여러 개를 고르면 평균 · 중단 공정은 수행 시간 제외</span></label>
+   <label className="backend-patch-scope"><span id={`${id}-scope`}>레시피 · 공정 (A·B 공통)</span><SherlogSelect aria-labelledby={`${id}-scope`} value={s.scope} disabled={s.busy||!scopes.length} onChange={e=>model.setScope(e.target.value)}><option value="">레시피·공정 선택</option>{scopes.map(x=><option key={x} value={x}>{`${x} (A ${scopeCount('before',x)}개 / B ${scopeCount('after',x)}개)`}</option>)}</SherlogSelect><span className="caption">Run~End가 있는 공정만 표시 · 여러 개를 고르면 평균 · 중단 공정은 수행 시간 제외</span></label>
    {s.scope&&<div className="backend-patch-inputs">{sides.map(runs)}</div>}
-   <div className="backend-patch-picker-actions"><Button variant="outline" disabled={s.busy||!s.before||!s.after} onClick={()=>void model.swap()}><ArrowLeftRightIcon aria-hidden="true"/>A/B 바꾸기</Button>{s.jobs?.page.previous_cursor&&<Button variant="outline" disabled={s.busy} onClick={()=>void model.jobs(s.jobs!.page.previous_cursor!)}>이전 목록</Button>}{s.jobs?.page.next_cursor&&<Button variant="outline" disabled={s.busy} onClick={()=>void model.jobs(s.jobs!.page.next_cursor!)}>다음 목록</Button>}<Button disabled={s.busy||!!blocked} onClick={()=>void model.compare()}>패치 비교 실행</Button></div>
+   <div className="backend-patch-picker-actions"><Button variant="outline" disabled={s.busy||!s.before||!s.after} onClick={()=>void model.swap()}><ArrowLeftRightIcon aria-hidden="true"/>A/B 바꾸기</Button>{s.jobs?.page.previous_cursor&&<Button variant="outline" disabled={s.busy} onClick={()=>void model.jobs(s.jobs!.page.previous_cursor!)}>이전 목록</Button>}{s.jobs?.page.next_cursor&&<Button variant="outline" disabled={s.busy} onClick={()=>void model.jobs(s.jobs!.page.next_cursor!)}>다음 목록</Button>}<Button disabled={s.busy||!!blocked} onClick={async()=>{if(await model.compare())setJump(n=>n+1)}}>패치 비교 실행</Button></div>
    {blocked&&<p className="backend-patch-blocked" role="status">{blocked}</p>}{s.jobs&&!s.jobs.items.length&&<p>완료한 전체 분석 없음</p>}
   </Card>
   {s.busy&&<p className="backend-patch-status" role="status">서버 확인 중</p>}{s.error&&<p className="backend-patch-error" role="alert">{s.error}</p>}
   {s.before&&s.after&&s.before.profile_version!==s.after.profile_version&&<p role="note">A·B 프로파일 다름</p>}
   {result&&<>
+   <h2 ref={resultHeading} tabIndex={-1} className="title-3 backend-patch-result-title">비교 결과</h2>
    <div className="patch-targets">{sides.map(({side,name})=><span key={side}>{name}: {s[side]&&label(s[side]!)} · {s.scope} 공정 {s.picked[side].length}개</span>)}</div>
    <div className="patch-disclosure backend-patch-notice" role="note"><InfoIcon aria-hidden="true"/><div>
     <p>고른 공정의 Run~End 안만 비교 · A·B 칸: 나타난 공정 수 / 고른 공정 수, 아래는 횟수 · 변화 판정은 공정당 값 기준</p>
@@ -78,7 +80,7 @@ export function BackendPatchComparisonScreen({api,job,onBack}:{api:BackendApi;jo
     </div>
     <div className="backend-patch-secondary">
      <Card className="result-panel patch-panel backend-patch-frequency" role="region" aria-label="실제 패치 알람·오류 빈도"><header><h2 className="title-3">알람·ERROR 빈도</h2><span className="patch-mini-legend"><i className="is-before"/>A <i className="is-after"/>B</span></header><div className="patch-frequency-list">{frequencyRows.map(row=><div className="patch-frequency-row" key={row.id}><strong>{row.label}</strong><div className="patch-frequency-bars"><div><span className="is-before" style={{width:`${row.before/frequencyMax*100}%`}}/><em>{short(row.before)}</em></div><div><span className="is-after" style={{width:`${row.after/frequencyMax*100}%`}}/><em>{short(row.after)}</em></div></div></div>)}</div>{!frequencyRows.length&&<p>해당 없음</p>}<p className="caption">공정당 횟수 · 알람은 ACT~CLR 구간</p></Card>
-     <Card className="result-panel patch-panel backend-patch-chart" role="region" aria-label="실제 패치 수행 시간 그래프"><header><h2 className="title-3">수행 시간 겹쳐 보기</h2><span className="caption">항목 평균</span></header><div className="backend-patch-chart-legend"><span><i className="is-before"/>A 평균</span><span><i className="is-after"/>B 평균</span></div><div className="backend-patch-chart-wrap">{chartRows.length?<svg viewBox="0 0 760 190" role="img" aria-label="패치 전후 수행 시간 평균 비교"><g className="grid"><line x1="0" y1="12" x2="760" y2="12"/><line x1="0" y1="95" x2="760" y2="95"/><line x1="0" y1="178" x2="760" y2="178"/></g><polyline className="before" points={chartPoints(chartRows,'before')}/><polyline className="after" points={chartPoints(chartRows,'after')}/></svg>:<p>해당 없음</p>}</div><p className="caption">공정·Step 항목 순서의 평균값 연결 · 개별 실행 그래프 아님</p></Card>
+     <Card className="result-panel patch-panel backend-patch-chart" role="region" aria-label="실제 패치 수행 시간 그래프"><header><h2 className="title-3">수행 시간 겹쳐 보기</h2><span className="caption">항목 평균</span></header><div className="backend-patch-chart-legend"><span><i className="is-before"/>A 평균</span><span><i className="is-after"/>B 평균</span></div><div className="backend-patch-chart-wrap">{chartRows.length?<svg viewBox="0 0 760 190" role="img" aria-label="패치 전후 수행 시간 평균 비교"><g className="grid"><line x1="0" y1="12" x2="760" y2="12"/><line x1="0" y1="95" x2="760" y2="95"/><line x1="0" y1="178" x2="760" y2="178"/></g>{chartSides.map(({side,points})=><g key={side} className={side}><path d={chartPath(points)}/>{points.map(p=><circle key={p.index} cx={p.x} cy={p.y} r={4}/>)}</g>)}</svg>:<p>해당 없음</p>}</div><p className="caption">공정·Step 항목 순서의 평균값 연결 · 개별 실행 그래프 아님 · A·B 값이 같으면 선이 겹침(A 점선)</p></Card>
     </div>
    </div>
   </>}
