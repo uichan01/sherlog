@@ -80,6 +80,12 @@ POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링�
 
 ## HTTP 요청과 응답
 
+### 별도 알람 경로의 표본 (-294)
+
+FE는 기존 `listCatalogFiles`를 모듈용(`source` 생략 또는 `module`)과 설비 알람용(`source=alarm`)으로 각각 호출한다. 알람 조회는 선택 `module_id`의 `equipment_id`에 등록된 경로만 사용한다. [카탈로그 계약](CATALOG_API.md#프로파일-표본의-모듈알람-출처-선택--294)의 출처별 페이지·총 개수·미등록/빈 날짜/접근 오류를 그대로 표시한다. 목록 레이아웃 문제 -290과 BE 조회 범위 수정은 별개다.
+
+제안 요청 형식은 바꾸지 않는다. 알람 목록의 `source_root`와 `source_file`을 그대로 넣고 사용자가 선택한 종류 `log_type=alarm`을 지정한다. 예를 들어 날짜 파일 템플릿이면 아래처럼 `alarm`/`20261006.log`다. 모듈 항목은 반환된 원문 PM 이름/상대 경로를 쓴다. 제안 서비스는 등록 경로·해당 날짜의 파일·본문 접근을 재확인하고, 생성된 규칙의 DATA 검증을 통과해야 미승인 프로파일을 저장한다. 아래 예시는 해당 설비의 알람 루트가 등록된 경우다. 별도 루트가 없을 때 모듈 폴더 안의 알람 파일을 선택하는 기존 동작도 유지한다.
+
 ```json
 {
   "name":"new-equipment",
@@ -90,7 +96,7 @@ POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링�
     "files":[
       {"source_root":"Module1","source_file":"20261006/sequence.log","log_type":"sequence"},
       {"source_root":"Module1","source_file":"20261006/submodule.log","log_type":"submodule"},
-      {"source_root":"Module1","source_file":"20261006/alarm.log","log_type":"alarm"}
+      {"source_root":"alarm","source_file":"20261006.log","log_type":"alarm"}
     ]
   },
   "instructions":"이전 후보에서 누락한 End 변형도 구분해 주세요."

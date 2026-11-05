@@ -153,7 +153,7 @@ export interface BackendOperations {
   inferPathTemplate: { input: { body: ApiPathTemplateRequest }; output: ApiPathTemplateResult }
   findPmCandidates: { input: { body: ApiPmCandidateRequest }; output: ApiPmCandidateResult }
   listLogDates: { input: { query: { "module_id": string; "month": string; "limit"?: number; "cursor"?: string } }; output: ApiDateItemPage }
-  listCatalogFiles: { input: { query: { "module_id": string; "target_date": string; "profile_version"?: string; "limit"?: number; "cursor"?: string } }; output: ApiLogFilePage }
+  listCatalogFiles: { input: { query: { "module_id": string; "target_date": string; "profile_version"?: string; "limit"?: number; "cursor"?: string; "source"?: "module" | "alarm" } }; output: ApiLogFilePage }
   listProfiles: { input: { query?: { "status"?: "draft" | "validated" | "approved"; "limit"?: number; "cursor"?: string } }; output: ApiProfileSummaryPage }
   createProfile: { input: { body: ApiProfileCreate }; output: ApiProfileRecord }
   proposeProfile: { input: { body: ApiProfileProposalRequest }; output: ApiProfileRecord }

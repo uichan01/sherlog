@@ -33,6 +33,8 @@ S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66�
 
 ## 3. 로그 선택부터 분석까지
 
+AI 프로파일 표본 선택에서는 기존 `/modules/files`를 모듈용(`source=module`, 기본)과 설비 알람용(`source=alarm`)으로 각각 호출한다(-294). `alarm_roots[equipment_id]`를 조회하며 각 출처의 페이지·total_files·커서는 독립적이다. 알람 미등록 409 `ALARM_ROOT_NOT_CONFIGURED`, 날짜 파일 없음 200 빈 목록, 기준 폴더 없음 404, 접근 거부 403을 구분한다. 반환 `source_root/source_file`과 명시적 `log_type=alarm`을 제안 요청에 그대로 사용한다. [카탈로그 상세](../CATALOG_API.md#프로파일-표본의-모듈알람-출처-선택--294)를 따른다.
+
 1. 설정의 등록 PM과 경로를 확인한다. 최초 등록이면 Electron 폴더 선택 → 날짜 자리 후보 확인 → 사용자가 후보 선택 → 설정 저장 순서다. 애매한 날짜 위치를 서버가 임의 확정하지 않는다. 접근 상태는 요청 때마다 확인하며, 경로 변경 후 과거 available을 재사용하지 않는다.
 2. `/modules/dates`는 폴더/파일 이름, `/modules/files`는 메타데이터만 읽는다. 날짜·PM이 바뀐 경우 FE는 이전 요청의 늦은 응답을 현재 선택에 적용하지 않는다. profile_version은 선택이며, 없으면 같은 날짜 경로의 파일을 분류 없이 열거해 log_type=null/is_process_file=false로 반환한다. 있으면 DATA list_files 규칙으로 분류한다. 내용은 읽지 않는다. 첫 사용에는 파일 수·접근 확인만으로 SC-02로 진행하고, 시각/레시피는 '읽는 방법 선택 후 확인'으로 표시한다. 목업이 제공하던 시각/레시피를 실제 값으로 만들기 위해 프로파일 선택 전부터 공정 색인을 강제하지 않는다.
 3. 종류별 앞 200줄 샘플을 프로파일에 실행한다. DATA ProfileReport의 can_proceed·verdict·info·failed_files·review를 그대로 표시한다. 샘플 성공률은 하루 전체 성공률이 아니다. Sequence/Submodule을 못 읽으면 진행 불가, Alarm만 불가하면 명시적 경고 수락 후 진행한다.

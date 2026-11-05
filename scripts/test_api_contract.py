@@ -108,6 +108,15 @@ class DataApiContractTests(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, 'Runtime catalog schema drift: ' + name):
                     check_runtime_routes(changed)
 
+    def test_catalog_source_values_and_default_must_match_runtime(self):
+        for key, value in [('enum', ['module']), ('default', 'alarm')]:
+            with self.subTest(constraint=key):
+                changed = copy.deepcopy(self.doc)
+                parameter = next(p for p in changed['paths']['/modules/files']['get']['parameters'] if p['name'] == 'source')
+                parameter['schema'][key] = value
+                with self.assertRaisesRegex(AssertionError, 'Runtime catalog source drift'):
+                    check_runtime_routes(changed)
+
     def test_runtime_profile_constraints_must_match_published_dtos(self):
         for name in ('Selection','ProfileSummary','ProfileSummaryPage','ProfileRecord','ProfileValidation','ProfileValidationRequest','ProfileDraftWrite','ProfileCreate','SampleFile','SampleSelection','ProfileProposalRequest'):
             with self.subTest(schema=name):
