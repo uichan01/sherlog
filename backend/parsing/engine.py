@@ -281,6 +281,10 @@ class _LineParser:
                 reasons.append("level_unmapped")
             level, level_source = rule.level or log_profile.level_default, LevelSource.RULE
 
+        # Persist the approved header observation independently of rule shape.
+        if level_source is LevelSource.LOG:
+            groups['observed_header_level'] = level.value
+
         process_type = None
         if rule.event_type in PROCESS_EVENTS:
             process_type = log_profile.process_type_map.get(groups.get("submodule"))

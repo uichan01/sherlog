@@ -3,6 +3,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -76,6 +77,26 @@ class WindowsBackendTests(unittest.TestCase):
         self.assertIn('ai/toby/incident_analyzer.py', sources)
         self.assertFalse(any(path.startswith('ai/toby/evaluation/') or
                              path.startswith('ai/toby/tests/') for path in sources))
+
+    def test_native_bridge_imports_shared_signal_rules_from_flat_bundle(self):
+        app = self.root / 'app'
+        for relative in builder.inputs():
+            if relative.startswith('backend/parsing/') or relative == 'ai/__init__.py' or relative.startswith('ai/toby/'):
+                target = app / (relative.removeprefix('backend/') if relative.startswith('backend/') else relative)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(builder.ROOT / relative, target)
+        script = '''import sys,sqlite3
+sys.path.insert(0,sys.argv[1])
+from ai.toby.native_bridge import build_corpus
+db=sqlite3.connect(':memory:');db.row_factory=sqlite3.Row
+db.executescript('CREATE TABLE parsed_event(job_id,event_id,file_id); CREATE TABLE log_file(job_id,file_id,source_file,source_root);')
+corpus,ids,roots,reverse=build_corpus(db,'empty',max_events=1)
+assert not ids
+corpus.close();db.close()
+'''
+        result = subprocess.run([sys.executable,'-I','-c',script,str(app)],cwd=self.root,
+                                capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode,0,result.stderr)
 
     def test_tokenizer_ships_under_the_tiktoken_cache_name_and_is_hash_checked(self):
         (url, sha256), = builder.TOKENIZERS.items()

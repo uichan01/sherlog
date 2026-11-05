@@ -443,6 +443,8 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
                    "search_summaries":[o.get("result",{}).get("summary",{}) for t in trace for o in t.get("tool_results",[])]}
     if "observed_facts" in initial:
         final_context["observed_facts"]=initial["observed_facts"]
+    if 'input_quality' in initial:
+        final_context['input_quality'] = initial['input_quality']
     if search_ledger:
         final_context["search_history"]=_compact_history(history)
         final_context['search_memory']={key: value for key, value in memory.items() if key != 'raw_events'}

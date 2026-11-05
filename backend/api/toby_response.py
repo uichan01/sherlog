@@ -13,7 +13,7 @@ def public_response(result):
               'abort_observation_event_ids', 'parallel_context_event_ids', 'findings', 'cause_candidates', 'sources', 'parallel_assessments')},
         incident_kind=result['incident']['kind'], cause_status=answer['roles']['cause_status'],
         physical_cause_confirmed=answer['physical_cause_confirmed'],
-        retrieval_history=retrieval_history(result))
+        retrieval_history=retrieval_history(result), input_quality=result.get('input_quality'))
     calls = [item.get('usage', {}) for item in result.get('api_calls', [])]
     def total(key):
         return sum(item[key] for item in calls) if calls and all(type(item.get(key)) is int for item in calls) else None
@@ -40,3 +40,23 @@ def verify_stored_sources(database, job_id, response):
             if (source.source_root, source.source_file, source.line_no, source.ts) != (
                 row['source_root'], row['source_file'], int(row['event_id'].rsplit(':', 1)[1]), row['ts']):
                 raise ValueError('Stored Toby source changed')
+        if response.toby.input_quality:
+            for source in response.toby.input_quality.samples:
+                row = event_row(unit, job_id, source.event_id)
+                if (source.source_root, source.source_file, source.line_no) != (
+                    row['source_root'], row['source_file'], int(row['event_id'].rsplit(':',1)[1])):
+                    raise ValueError('Unpositioned source identity changed')
+                if (source.missing_fields != [k for k in ('ts','pm') if row[k] is None]
+                        or source.raw_excerpt != row['message'][:400]
+                        or source.raw_truncated != (len(row['message'])>400)):
+                    raise ValueError('Unpositioned source content changed')
+                for direction, neighbor in (('previous', source.previous), ('following', source.following)):
+                    if neighbor is None:
+                        continue
+                    linked = event_row(unit, job_id, neighbor.event_id)
+                    if (linked['source_root'], linked['source_file'], linked['ts'],
+                            int(linked['event_id'].rsplit(':',1)[1])) != (
+                            source.source_root, source.source_file, neighbor.ts, neighbor.line_no):
+                        raise ValueError('Unpositioned file neighbor changed')
+                    if (neighbor.line_no < source.line_no) != (direction == 'previous') or neighbor.line_no == source.line_no:
+                        raise ValueError('Invalid file neighbor order')

@@ -73,14 +73,16 @@ class NativeInputTest(unittest.TestCase):
 
     def test_missing_or_ambiguous_boundaries_are_not_silently_replaced(self):
         self.be.execute("UPDATE incident_evidence SET event_id='PM/run.log:2'")
-        with self.assertRaisesRegex(ValueError, 'no unique equivalent'):
+        from ai.toby.input_quality import TobyInputError
+        with self.assertRaises(TobyInputError):
             build_snapshot(self.be, 'j', 'incident', max_events=100)
 
     def test_incomplete_input_is_rejected_before_model(self):
         with self.assertRaisesRegex(ValueError, 'budget exceeded'):
             build_corpus(self.be, 'j', max_events=8)
         self.be.execute("UPDATE parsed_event SET ts=NULL WHERE event_id='PM/run.log:2'")
-        with self.assertRaisesRegex(ValueError, 'lossless timestamp'):
+        from ai.toby.input_quality import TobyInputError
+        with self.assertRaises(TobyInputError):
             build_corpus(self.be, 'j', max_events=100)
 
     def test_included_normal_sample_is_not_expanded_to_all_successes(self):

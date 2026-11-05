@@ -49,6 +49,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
         runner=CatalogRunner(timeout=10,max_workers=1)
         attempts, reasons, protected=[],[],{}
         source_repairs={}
+        file_repairs=[]
         context=dict(selected_pm=request.selected_pm,pm_aliases=request.pm_aliases,target_date=request.target_date,
                      log_type=request.sample.log_type)
         sample=request.sample.model_dump(mode='json')
@@ -82,6 +83,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
             review=dict(checked['review_required'])
             if source_repairs:
                 review['server_source_rule_repairs']=len(source_repairs)
+            if file_repairs:
+                review['server_file_owner_repairs']=len(file_repairs)
             return ProposalOutput(profile_json=json.dumps(checked['compiled_profile'],ensure_ascii=False),
                 model=self.connection.model,prompt_version=PROMPT_VERSION,reasons=list(dict.fromkeys(reasons))[:20],
                 usage=attempts[-1].usage,attempts=attempts,
@@ -117,6 +120,9 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                                separators=(',',':')))
                 if preview['complete']:
                     settings=ProfileSettings.model_validate_json(json.dumps(preview['settings']),strict=True)
+                    file_repairs=preview.get('server_file_repairs', [])
+                    if file_repairs:
+                        reasons.append('파일명과 반복된 실행 출처가 일치하는 소속 캡처를 보완했습니다. 파일의 단일 모듈 소속을 검토하세요.')
                     reasons.extend(reply.reasons)
                     break
                 feedback=dict(stage='settings',total=preview['total'],passed=preview['passed'],

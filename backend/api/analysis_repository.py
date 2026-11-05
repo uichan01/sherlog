@@ -22,6 +22,7 @@ MESSAGES = {
     'AI_UNAVAILABLE': 'AI 제공자를 사용할 수 없습니다. 다시 요청하세요.',
     'AI_TIMEOUT': 'AI 분석 시간이 초과되었습니다. 다시 요청하세요.',
     'AI_RESPONSE_INVALID': 'AI 응답이 구조·근거 검증을 통과하지 못했습니다.',
+    'AI_INPUT_INVALID': '로그의 필수 시각·소속 또는 사건 연결을 확인하지 못해 분석 입력을 만들 수 없습니다.',
     'SOURCE_CHANGED': '분석 근거가 변경되었습니다. 사건을 다시 조회하세요.',
     'PROCESS_INTERRUPTED': '앱 중단으로 AI 분석을 완료하지 못했습니다.',
     'APP_SHUTDOWN': '앱 종료로 AI 분석을 취소했습니다.',
@@ -42,6 +43,8 @@ def duplicate(analysis_id):
 def public_error(value):
     if value is None:
         return None
+    if value.startswith('AI_INPUT_INVALID: '):
+        return 'AI_INPUT_INVALID: ' + MESSAGES['AI_INPUT_INVALID'] + ' ' + value[len('AI_INPUT_INVALID: '):2000]
     return value + ': ' + MESSAGES[value] if value in MESSAGES else 'AI 요청을 완료하지 못했습니다.'
 
 

@@ -2086,6 +2086,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `physical_cause_confirmed` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `sources` | TobySource[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `retrieval_history` | TobyRetrievalHistory / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `input_quality` | TobyInputQuality / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `TobyParallelAssessment`
 
@@ -2387,3 +2388,34 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `effective_cursor` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `next_cursor` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `unread_next_page` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyInputQuality`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `unpositioned_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `samples` | TobyUnpositionedSource[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `samples_truncated` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyUnpositionedSource`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `missing_fields` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `raw_excerpt` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `raw_truncated` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `previous` | TobyFileNeighbor / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `following` | TobyFileNeighbor / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `association` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyFileNeighbor`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `ts` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |

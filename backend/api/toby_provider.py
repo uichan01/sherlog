@@ -15,6 +15,7 @@ import time
 from pydantic import BaseModel
 
 from api.toby_adapter import TobyStorageAdapter
+from api.analysis_provider import AnalysisInputInvalid
 
 
 class TobyPlan(BaseModel):
@@ -23,7 +24,7 @@ class TobyPlan(BaseModel):
     context_version: str
     tokenizer_version: str
     rounds: int
-    input_version: str = 'toby-native-input-v1'
+    input_version: str = 'toby-native-input-v2'
     search_memory_version: str = 'observed-search-memory-v1'
     search_ledger: bool = True
     input_tokens: int = 0  # Each dynamic request is counted by the worker before transmission.
@@ -32,7 +33,7 @@ class TobyPlan(BaseModel):
 
 class TobyProvider:
     engine = 'toby'
-    prompt_version = 'toby-v4-history-completion-v2'
+    prompt_version = 'toby-v4-input-quality-v1'
     context_version = 'toby-v1'  # Also used as the stored public validation schema version.
 
     def __init__(self, *, base_url, model, count_tokens, tokenizer_version, rounds=5, api_key=None):
@@ -117,5 +118,9 @@ class TobyProvider:
                     thread.join(timeout=2)
                     process.stdin.close()
                     process.stdout.close()
-        return TobyStorageAdapter(database).analyze(context.job_id, context.incident_id,
-            base_url=self.base_url, model=self.model, rounds=self.rounds, run_analysis=runner)
+        from ai.toby.input_quality import TobyInputError
+        try:
+            return TobyStorageAdapter(database).analyze(context.job_id, context.incident_id,
+                base_url=self.base_url, model=self.model, rounds=self.rounds, run_analysis=runner)
+        except TobyInputError as error:
+            raise AnalysisInputInvalid(str(error)) from error

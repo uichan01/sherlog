@@ -35,8 +35,15 @@ def analyze_incident_from_db(
     if rounds < 1:
         raise ValueError("rounds must be positive")
     tools = InvestigationToolsV3(db, incident, normal_baseline or load(None))
-    return analyze_v4(tools, base_url=base_url, model=model,
-                      dry_run=dry_run, rounds=rounds, search_ledger=search_ledger)
+    result = analyze_v4(tools, base_url=base_url, model=model,
+                        dry_run=dry_run, rounds=rounds, search_ledger=search_ledger)
+    from .input_quality import read_quality, quality_limitations
+    quality = read_quality(db)
+    if quality:
+        result['input_quality'] = quality
+        if result.get('answer') is not None:
+            result['answer'].setdefault('limitations',[]).extend(quality_limitations(quality))
+    return result
 
 
 def run_pipeline(

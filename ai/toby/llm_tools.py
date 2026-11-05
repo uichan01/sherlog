@@ -140,7 +140,10 @@ class InvestigationTools:
           AND (process_id=? OR id IN (?,?,?)) AND kind IN ('run','end','step_start','alarm')
           ORDER BY ts,id LIMIT 80""",(self.anchor["pm"],self.process_id,self.anchor["id"],start_id,end_id))]
         self.visible.update(e["id"] for e in boundary)
-        return {"incident":self.incident,"anchor":event_dict(self.anchor),
+        from .input_quality import read_quality
+        quality = read_quality(self.db)
+        return {**({'input_quality':quality} if quality else {}),
+                "incident":self.incident,"anchor":event_dict(self.anchor),
                 "execution_graph":execution,"boundary_events":boundary,
                 "graph_truncated":len(execution)==200,"boundaries_truncated":len(boundary)==80,
                 "normal_source":self.normal.get("source"),

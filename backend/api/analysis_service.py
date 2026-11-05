@@ -6,7 +6,7 @@ import time
 from pydantic import BaseModel, ValidationError
 
 from api.analysis_models import AnalysisResponse, AnalysisSummaryPage
-from api.analysis_provider import AnalysisPlan, AnalysisValidation, CONTEXT_TOKENS, OUTPUT_TOKENS
+from api.analysis_provider import AnalysisPlan, AnalysisValidation, AnalysisInputInvalid, CONTEXT_TOKENS, OUTPUT_TOKENS
 from api.analysis_repository import AnalysisRepository, MESSAGES, duplicate
 from api.catalog_paging import digest, invalid_cursor
 from api.errors import ApiError
@@ -234,6 +234,9 @@ class AnalysisService:
         except EvidenceInvalid as error:
             validation[error.stage] = 'failed'
             await self.repository.finish(context, work.analysis_id, 'failed', code='AI_RESPONSE_INVALID', response=response, validation=validation)
+        except AnalysisInputInvalid as error:
+            await self.repository.finish(context, work.analysis_id, 'failed',
+                code='AI_INPUT_INVALID: ' + str(error)[:2000], response=response, validation=validation)
         except (ValidationError, ValueError, TypeError, KeyError):
             await self.repository.finish(context, work.analysis_id, 'failed', code='AI_RESPONSE_INVALID', response=response, validation=validation)
         except ApiError:

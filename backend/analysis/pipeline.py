@@ -21,7 +21,7 @@ from analysis.ordering import StreamFile, segments
 
 # BE 2가 읽는 attrs 키. 나머지는 버린다(근거 원문은 DB에서 다시 읽는다)
 ATTR_KEYS = ("lot", "pj", "recipe", "wafer", "slot", "step_no", "step_name", "subfunction", "alarm_id",
-             "error", "target_function", "target_submodule", "owner")
+             "error", "target_function", "target_submodule", "owner", "observed_header_level")
 # event_batches(file_id, fields=FIELDS)로 읽을 열. log_type은 파일 쪽 값이라 흐름에서 채운다
 FIELDS = ("event_id", "pm", "ts", "submodule", "function", "status", "event_type", "process_type", "level",
           "message", "attrs_json", "params_json")
