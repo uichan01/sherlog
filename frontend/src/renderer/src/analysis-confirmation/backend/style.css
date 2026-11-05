@@ -25,7 +25,6 @@
 .actual-confirmation-notes li { display:grid; grid-template-columns:88px minmax(0,1fr); gap:var(--space-3); align-items:start; padding:var(--space-3) var(--space-4); border-bottom:1px solid var(--line); }
 .actual-confirmation-notes li:last-child { border-bottom:0; }
 .actual-confirmation-notes [data-slot='badge'] { border:0; color:var(--fg-secondary); background:var(--fill-weak); justify-content:center; }
-.actual-confirmation-executor [data-slot='badge'] { color:var(--warning); background:var(--warning-weak); }
-.actual-confirmation-consent { padding-block:var(--space-2); }
+.actual-confirmation-notes li.is-warning [data-slot='badge'] { color:var(--warning); background:var(--warning-weak); }
 @media(max-width:1000px) { .actual-confirmation-cards { grid-template-columns:1fr; }.actual-confirmation-targets { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .actual-confirmation-notes li { grid-template-columns:1fr; }.actual-confirmation-notes [data-slot='badge'] { justify-self:start; } }

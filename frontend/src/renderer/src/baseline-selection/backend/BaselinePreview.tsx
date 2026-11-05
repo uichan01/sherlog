@@ -11,12 +11,12 @@ export function BaselinePreview({ preview, busy, accepted, onAccept }: { preview
     {!!preview.warnings.length && <div className="baseline-warning-box">
       <div className="baseline-warning-heading"><AlertTriangle aria-hidden="true"/><strong>저장 전 주의 사항</strong></div>
       <ul>
-        {preview.warnings.some(x => x.startsWith('low_sample_count')) && <li>일부 항목의 관측값이 5개 미만이에요. 충분한 정상 실행을 추가하면 기준의 신뢰도를 높일 수 있어요.</li>}
-        {preview.warnings.some(x => x.startsWith('zero_stddev')) && <li>일부 항목의 값이 모두 같아 표준편차가 0이에요. 편차를 해석할 때 확인이 필요해요.</li>}
+        {preview.warnings.some(x => x.startsWith('low_sample_count')) && <li>일부 항목 관측값 5개 미만 · 정상 실행을 더 담으면 신뢰도 상승</li>}
+        {preview.warnings.some(x => x.startsWith('zero_stddev')) && <li>일부 항목 값이 모두 같아 표준편차 0 · 편차 해석 시 주의</li>}
         {preview.warnings.filter(x => !x.startsWith('low_sample_count') && !x.startsWith('zero_stddev')).map(x => <li key={x}>{x}</li>)}
       </ul>
       <details><summary>항목별 경고 코드 보기</summary><ul>{preview.warnings.map(x => <li key={x}>{x}</li>)}</ul></details>
-      <label className="sl-check"><input type="checkbox" checked={accepted} onChange={e => onAccept(e.target.checked)} disabled={busy}/>적은 표본·표준편차 경고를 확인했어요</label>
+      <label className="sl-check"><input type="checkbox" checked={accepted} onChange={e => onAccept(e.target.checked)} disabled={busy}/>적은 표본·표준편차 경고 확인</label>
     </div>}
   </section>
 }

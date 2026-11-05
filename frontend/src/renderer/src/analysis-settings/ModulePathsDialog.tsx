@@ -23,7 +23,7 @@ export function ModulePathsDialog({ api, onClose, onSaved }: { api: BackendApi; 
   }
   function close() { if (model.requestLeave('home')) finish() }
   return <Dialog open onOpenChange={open => { if (!open && !busy) close() }}><DialogContent className="module-paths-dialog" showCloseButton={!busy} onCloseAutoFocus={event => { event.preventDefault(); if (opener.current?.isConnected && !opener.current.matches(':disabled')) opener.current.focus(); else document.querySelector<HTMLElement>('#wizard-title')?.focus() }}>
-    <DialogHeader><DialogTitle>모듈·경로 관리</DialogTitle><DialogDescription>로그 선택 창을 나가지 않고 모듈과 경로를 관리해요. 저장한 경로는 다음 분석에도 사용돼요. 저장 후 돌아오면 로그 목록을 새로 조회해요.</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle>모듈·경로 관리</DialogTitle><DialogDescription>모듈·경로 변경은 바로 저장 · 돌아가면 로그 목록 새로 조회</DialogDescription></DialogHeader>
     <div className="module-paths-body"><SettingsScreen pathsOnly model={model} onHome={finish} /></div>
     <DialogFooter><Button variant="outline" disabled={busy} onClick={close}>로그 선택으로 돌아가기</Button></DialogFooter>
   </DialogContent></Dialog>

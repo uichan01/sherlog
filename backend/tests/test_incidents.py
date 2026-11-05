@@ -146,6 +146,14 @@ def test_structure_candidates_follow_pairing_and_skip_observation_cuts():
     assert rules(build(orphan)) == {"orphan_end": 1}
 
 
+def test_process_end_before_the_days_first_run_is_an_observation_cut_not_a_candidate():
+    end_of = lambda first, ms: next(x for x in proc(first, ms, steps=(1,)) if x.event_type == "process_end")
+    carried = end_of(1, 0)  # 전날 시작한 공정의 End가 그날 첫 공정 기록
+    assert rules(build([carried] + proc(20, 60_000, steps=(1,)))) == {}
+    stray = end_of(40, 120_000)  # 같은 날 앞 공정이 이미 짝을 맞춘 뒤 Run 없이 나온 End는 그대로 후보
+    assert rules(build(proc(20, 60_000, steps=(1,)) + [stray])) == {"orphan_end": 1}
+
+
 def test_subfunction_without_end_is_a_candidate_only_under_a_successful_function():
     sub = e(2, "subfunction_start", 10, sub="Submodule3", attrs={"subfunction": "s1"})
     assert rules(build(func(1, 0, sub))) == {"subfunction_end_missing": 1}

@@ -10,6 +10,8 @@
 - 공정은 PM이 한 장씩 처리하므로 겹치지 않는다. 공정 Run이 End 전에 다시 나오면 앞 공정을 닫는다.
   lot·pj·recipe·wafer·slot이 모두 같으면 duplicate_run, 다르면 End 미기록(missing_end). DATA 잠정안(-43 확인 전).
   웨이퍼가 없는 공정(POST, 4차 멘토링)은 같은 공정인지 가릴 값이 없으므로 missing_end다.
+- 같은 키의 첫 Run보다 앞에 나온 End는 orphan_end지만 leading으로 표시한다. Run이 관측 구간 앞(전날 시작해 자정 뒤 끝난
+  공정 등)에 있다는 뜻이라, 구간 끝의 range_cut처럼 관측 한계다(-323).
 - 공정 ↔ Function처럼 흐름을 넘는 부모는 계층 복원(-72)이 정한다(analysis/hierarchy.py).
 가상 Run·End·시작 시각·수행 시간을 만들지 않고, 음수·미상 시간을 0초로 보정하지 않는다.
 """
@@ -34,6 +36,7 @@ class Pair(NamedTuple):
     candidate: Optional[bool] = False
     boundary: Optional[ParsedEvent] = None  # boundary_only를 닫은 부모의 실제 End
     parent: Optional[ParsedEvent] = None  # Subfunction만. 그것을 연 Function의 Run
+    leading: bool = False  # orphan_end만. 이 구간에서 같은 키의 Run이 아직 없었다(Run이 관측 구간 앞)
 
 
 def pair_key(e: ParsedEvent) -> Tuple:
@@ -103,7 +106,7 @@ def pair_runs(
             continue
         stack = open_runs.get(k)
         if not stack:
-            pairs.append(Pair(None, e, "orphan_end"))
+            pairs.append(Pair(None, e, "orphan_end", leading=k not in last_run))
             continue
         run = stack.pop()
         pairs.append(Pair(run, e, "paired"))
