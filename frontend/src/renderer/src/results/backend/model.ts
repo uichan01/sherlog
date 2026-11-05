@@ -7,9 +7,13 @@ export type TimelineFilters=Omit<BackendOperations['getTimeline']['input']['quer
 interface Reads {summary:ApiJobSummary;executions:ApiExecutionPage;detail:ApiExecution;children:ApiExecutionPage;timeline:ApiTimeline;event:ApiEventDetail;source:ApiSourceExcerpt}
 interface Load<T>{data:T|null;loading:boolean;error:string}
 type Slots={[K in keyof Reads]:Load<Reads[K]>}
-interface Context {view:'list'|'detail'|'timeline'|'incidents';executionId:string;processId:string;eventId:string;executionQuery:ExecutionQuery;childType:ApiExecution['execution_type'];timelineFilters:TimelineFilters}
+type View='list'|'detail'|'timeline'|'incidents'
+// -319: screens the user came through, so '돌아가기' returns to the previous screen, not always to the list
+export interface ResultStep {view:View;executionId:string;processId:string;timelineFilters:TimelineFilters}
+interface Context {view:View;executionId:string;processId:string;eventId:string;executionQuery:ExecutionQuery;childType:ApiExecution['execution_type'];timelineFilters:TimelineFilters;history:ResultStep[]}
 type State=Slots&Context
 const empty=<T>():Load<T>=>({data:null,loading:false,error:''})
+const TIMELINE_PAGE=500  // -319: the API maximum, so the log minimap covers a whole process in most cases
 const messages:Record<string,string>={JOB_NOT_TERMINAL:'아직 종료되지 않은 작업이에요. 실제 작업 상태에서 종료 여부를 확인해 주세요.',CURSOR_STALE:'목록이 바뀌거나 커서가 만료됐어요. 첫 페이지부터 다시 조회해 주세요.',RESOURCE_NOT_FOUND:'작업·실행·이벤트를 찾지 못했어요.',SOURCE_CHANGED:'원문 파일이 저장 당시와 달라요. 저장된 이벤트는 유지하지만 현재 원문을 과거 근거로 보여 줄 수 없어요.',SOURCE_MISSING:'원문 파일을 찾지 못했어요. 저장된 이벤트 상세는 계속 볼 수 있어요.',SOURCE_ACCESS_DENIED:'원문 파일 접근 권한이 없어요. 저장된 이벤트 상세는 유지해요.',SOURCE_UNAVAILABLE:'원문 연결을 확인한 뒤 다시 조회해 주세요.',QUERY_BUDGET_EXCEEDED:'조회 한도를 초과했어요. 필터 범위를 좁혀 다시 조회해 주세요.',BACKEND_NOT_READY:'백엔드 연결을 확인한 뒤 다시 조회해 주세요.'}
 function value<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(messages[r.error.code]||`실제 결과 조회 실패 (${r.error.code}).`)}
 export function attribute(value:ApiExecution['attributes']['recipe']){return value.state==='confirmed'?value.value??'미기록':value.state==='conflict'?`충돌: ${value.candidates.map(c=>c.value).join(' / ')}`:'미기록'}
@@ -19,12 +23,13 @@ export class BackendResultModel {
   private api:ResultApi
   private serial:Record<keyof Reads,number>={summary:0,executions:0,detail:0,children:0,timeline:0,event:0,source:0}
   private listeners=new Set<()=>void>()
-  private state:State={summary:empty(),executions:empty(),detail:empty(),children:empty(),timeline:empty(),event:empty(),source:empty(),view:'list',executionId:'',processId:'',eventId:'',executionQuery:{},childType:'step',timelineFilters:{}}
+  private state:State={summary:empty(),executions:empty(),detail:empty(),children:empty(),timeline:empty(),event:empty(),source:empty(),view:'list',executionId:'',processId:'',eventId:'',executionQuery:{},childType:'step',timelineFilters:{},history:[]}
   constructor(api:ResultApi,job:ApiJobProgress){this.api=api;this.job=structuredClone(job)}
   snapshot=()=>this.state
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
   private patch(change:Partial<State>){this.state={...this.state,...change};this.listeners.forEach(fn=>fn())}
   private clear(...keys:(keyof Reads)[]){for(const key of keys){this.serial[key]++;this.patch({[key]:empty()} as Partial<State>)}}
+  private remember(){const {view,executionId,processId,timelineFilters}=this.state;this.patch({history:[...this.state.history,{view,executionId,processId,timelineFilters:structuredClone(timelineFilters)}]})}
   private async read<K extends keyof Reads>(key:K,fetch:()=>Promise<BackendResult<Reads[K]>>,validate:(data:Reads[K])=>void):Promise<Reads[K]|undefined>{
     const serial=++this.serial[key];this.patch({[key]:{data:null,loading:true,error:''}} as Partial<State>)
     try{const data=value(await fetch());if(serial!==this.serial[key])return;validate(data);const saved=structuredClone(data);this.patch({[key]:{data:saved,loading:false,error:''}} as Partial<State>);return saved}
@@ -35,10 +40,11 @@ export class BackendResultModel {
   private page(page:ApiExecutionPage,type:ApiExecution['execution_type'],parent?:string){if(new Set(page.items.map(x=>x.execution_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.job.job_id||x.execution_type!==type||(parent!==undefined&&x.parent_execution_id!==parent)))throw Error('실행 목록과 현재 작업·계층이 달라요.')}
   list(query:ExecutionQuery=this.state.executionQuery,cursor?:string){
     const {cursor:_cursor,limit:_limit,execution_type:_type,parent_execution_id:_parent,...filters}=query
-    this.clear('detail','children','timeline','event','source');this.patch({view:'list',executionQuery:structuredClone(filters),executionId:'',processId:'',eventId:''})
+    this.clear('detail','children','timeline','event','source');this.patch({view:'list',executionQuery:structuredClone(filters),executionId:'',processId:'',eventId:'',history:[]})
     return this.read('executions',()=>this.api.listExecutions({path:{job_id:this.job.job_id},query:{...filters,execution_type:'process',limit:100,...(cursor?{cursor}:{})}}),page=>this.page(page,'process'))
   }
   async selectExecution(id:string){
+    if(this.state.view!=='detail'||this.state.executionId!==id)this.remember()
     this.clear('children','timeline','event','source');this.patch({view:'detail',executionId:id,processId:'',eventId:'',childType:'step'})
     const result=await this.read('detail',()=>this.api.getExecution({path:{job_id:this.job.job_id,execution_id:id}}),row=>{if(row.job_id!==this.job.job_id||row.execution_id!==id)throw Error('다른 작업·실행 상세 응답이에요.')})
     if(result&&this.state.executionId===id)await this.children()
@@ -49,18 +55,27 @@ export class BackendResultModel {
     return this.read('children',()=>this.api.listExecutions({path:{job_id:this.job.job_id},query:{execution_type:type,parent_execution_id:id,limit:100,...(cursor?{cursor}:{})}}),page=>this.page(page,type,id))
   }
   clearEvidence(){this.clear('event','source');this.patch({eventId:''})}
-  showIncidents(){this.clear('detail','children','timeline','event','source');this.patch({view:'incidents',executionId:'',processId:'',eventId:''})}
-  backToList(){this.clear('detail','children','timeline','event','source');this.patch({view:'list',executionId:'',processId:'',eventId:''})}
-  openTimeline(){const row=this.state.detail.data;if(row?.execution_type!=='process')return;this.patch({view:'timeline',processId:row.execution_id,timelineFilters:{}});return this.timeline({})}
-  openExecutionTimeline(id:string){
+  showIncidents(){this.clear('detail','children','timeline','event','source');this.patch({view:'incidents',executionId:'',processId:'',eventId:'',history:[]})}
+  backToList(){this.clear('detail','children','timeline','event','source');this.patch({view:'list',executionId:'',processId:'',eventId:'',history:[]})}
+  openTimeline(){const row=this.state.detail.data;if(row?.execution_type!=='process')return;if(this.state.view!=='timeline')this.remember();this.patch({view:'timeline',processId:row.execution_id,timelineFilters:{}});return this.timeline({})}
+  openExecutionTimeline(id:string,filters:TimelineFilters={}){
+    if(this.state.view!=='timeline'||this.state.processId!==id)this.remember()
     this.clear('detail','children','timeline','event','source');this.patch({view:'timeline',executionId:id,processId:id,eventId:'',timelineFilters:{}})
-    return this.timeline({})
+    void this.read('detail',()=>this.api.getExecution({path:{job_id:this.job.job_id,execution_id:id}}),row=>{if(row.job_id!==this.job.job_id||row.execution_id!==id)throw Error('다른 작업·실행 상세 응답이에요.')})  // -319: the log header names the process (type·recipe·start), not its internal ID
+    return this.timeline(filters)
+  }
+  back(){
+    const history=this.state.history,step=history.at(-1)
+    if(!step)return this.backToList()
+    const done=step.view==='detail'?this.selectExecution(step.executionId):step.view==='timeline'?this.openExecutionTimeline(step.processId,step.timelineFilters):step.view==='incidents'?this.showIncidents():this.backToList()
+    this.patch({history:history.slice(0,-1)})  // the calls above remembered the screen being left; going back drops it instead
+    return done
   }
   timeline(filters:TimelineFilters=this.state.timelineFilters,cursor?:string,anchor?:string){
     filters=Object.fromEntries(Object.entries(filters).filter(([,value])=>value!==undefined)) as TimelineFilters
     const process=this.state.processId;if(!process||cursor&&anchor)return
     this.clear('event','source');this.patch({timelineFilters:structuredClone(filters),eventId:''})
-    return this.read('timeline',()=>this.api.getTimeline({path:{job_id:this.job.job_id},query:{...filters,execution_id:process,limit:100,...(cursor?{cursor}:{}),...(anchor?{anchor_event_id:anchor}:{})}}),page=>{if(new Set(page.items.map(x=>x.event.event_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.job.job_id))throw Error('타임라인과 현재 작업이 달라요.')})
+    return this.read('timeline',()=>this.api.getTimeline({path:{job_id:this.job.job_id},query:{...filters,execution_id:process,limit:TIMELINE_PAGE,...(cursor?{cursor}:{}),...(anchor?{anchor_event_id:anchor}:{})}}),page=>{if(new Set(page.items.map(x=>x.event.event_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.job.job_id))throw Error('타임라인과 현재 작업이 달라요.')})
   }
   jumpError(direction:'previous'|'next'){const page=this.state.timeline.data,id=direction==='next'?page?.next_error_event_id:page?.previous_error_event_id;if(id)return this.timeline(this.state.timelineFilters,undefined,id)}
   async selectEvent(id:string){

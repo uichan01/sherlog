@@ -29,13 +29,15 @@ let app
   await page.evaluate(async ({path,alarmPath}) => {
     const api = window.sherlog.backend, old = await api.getSettings({})
     if (!old.ok) throw Error(old.error.code)
-    const saved = await api.replaceSettings({ if_match: old.etag, body: { ...old.data, modules: [{ module_id: null, equipment_id: 'LAYOUT_TEST', pm: 'Module1', aliases: [], root: { path_template: path, source_type: 'SYNTHETIC', masking_scope: 'synthetic layout fixture' }, default_profile_version: null, default_baselines: [] }], alarm_roots:alarmPath?{LAYOUT_TEST:{path_template:alarmPath,source_type:'SYNTHETIC',masking_scope:'synthetic alarm fixture'}}:{}, default_module_id: null } })
+    const saved = await api.replaceSettings({ if_match: old.etag, body: { ...old.data, defaults: { ...old.data.defaults, ai_enabled: true }, modules: [{ module_id: null, equipment_id: 'LAYOUT_TEST', pm: 'Module1', aliases: [], root: { path_template: path, source_type: 'SYNTHETIC', masking_scope: 'synthetic layout fixture' }, default_profile_version: null, default_baselines: [] }], alarm_roots:alarmPath?{LAYOUT_TEST:{path_template:alarmPath,source_type:'SYNTHETIC',masking_scope:'synthetic alarm fixture'}}:{}, default_module_id: null } })
     if (!saved.ok) throw Error(saved.error.code)
   }, {path:join(logs,'{날짜}'),alarmPath:withAlarm?join(alarmLogs,'{날짜}'):null})
   await page.getByRole('button', { name: '새 분석 시작', exact: true }).click()
   await page.locator('.log-selection-main').getByRole('button', { name: `${year}/${month}/15 날짜 폴더 있음`, exact: true }).click()
   await page.getByRole('button', { name: '다음 · 파싱 기준', exact: true }).click()
-  await page.locator('.backend-profile-main').getByRole('button', { name: 'AI로 새 프로파일 만들기', exact: true }).click()
+  // -310: the built-in profile is selected, so a new profile starts from the chooser; AI must be on to open the dialog
+  await page.locator('.backend-profile-main').getByRole('button', { name: '프로파일 선택', exact: true }).click()
+  await page.getByRole('dialog', { name: '프로파일 선택', exact: true }).getByRole('button', { name: 'AI로 새 프로파일 만들기', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'AI 프로파일 생성', exact: true })
 
   const available=dialog.getByRole('list',{name:'사용 가능한 모듈 파일',exact:true})
@@ -105,6 +107,6 @@ let app
   for(const kind of ['Sequence','Submodule','Alarm'])await count(kind,0)
   await dialog.getByRole('button',{name:'나중에',exact:true}).click();await expect(dialog).not.toBeVisible()
   const profiles=await page.evaluate(()=>window.sherlog.backend.listProfiles({}))
-  expect(profiles).toMatchObject({ok:true,data:{items:[]}})
+  expect(profiles).toMatchObject({ok:true,data:{items:[{profile_version:'기본-v7'}]}})
   console.log('PASS: batch selection, real drag/drop, source guards, pagination, keyboard, themes and responsive layout; no AI request')
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await app?.close()})

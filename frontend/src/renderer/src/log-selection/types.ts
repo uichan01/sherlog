@@ -14,9 +14,6 @@ export interface DaySummary {
   first_ts: string | null
   last_ts: string | null
   recipes: string[]
-  files?: { source_root: string; source_file: string; size: number; mtime: number; log_type?: string | null }[]
-  nextCursor?: string | null
-  previousCursor?: string | null
 }
 export interface Registration { modules: ModuleInfo[]; initialMonth: string; defaultModuleId?: string }
 // Session-only input checkpoint. Access and file results must be queried again on restore.

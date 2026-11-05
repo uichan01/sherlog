@@ -46,7 +46,7 @@ async function ready(page) {
 async function chooseDate(page) {
   await expect(date14(page)).toBeEnabled()
   await date14(page).click()
-  await expect(page.getByText('로그 파일 15개', { exact: true })).toBeVisible()
+  await expect(page.getByText('파일 15개', { exact: true })).toBeVisible()
   await expect(next(page)).toBeEnabled()
 }
 async function visit(page, url) { await page.goto(url); await page.getByRole('button', { name: '새 분석 시작', exact: true }).click() }
@@ -73,14 +73,13 @@ async function uiFlow(page) {
     const row = main.querySelector('.selection-module.is-selected')
     const name = row.querySelector('strong').getBoundingClientRect()
     const path = row.querySelector('.selection-module-path').getBoundingClientRect()
-    const summary = [...main.querySelectorAll('.selection-summary > div')].map(e => e.getBoundingClientRect())
-    return { calendarWidth: calendar.width, calendarHeight: calendar.height, panelWidth: panel.width, calendarRight: calendar.right, logsLeft: logs.left, nameBottom: name.bottom, pathTop: path.top, summaryTops: summary.map(r => r.top) }
+    return { calendarWidth: calendar.width, calendarHeight: calendar.height, panelWidth: panel.width, calendarRight: calendar.right, logsLeft: logs.left, nameBottom: name.bottom, pathTop: path.top, counts: main.querySelectorAll('.selection-date-counts li').length }
   })
   expect(Math.abs(layout.calendarWidth - layout.calendarHeight)).toBeLessThan(2)
   expect(layout.calendarWidth).toBeLessThan(layout.panelWidth * .55)
   expect(layout.logsLeft).toBeGreaterThanOrEqual(layout.calendarRight)
   expect(layout.pathTop).toBeGreaterThanOrEqual(layout.nameBottom)
-  expect(new Set(layout.summaryTops).size).toBe(1)
+  expect(layout.counts).toBe(1)
   await page.getByRole('button', { name: '취소', exact: true }).click()
   await page.getByRole('button', { name: '저장 안 함', exact: true }).click()
   await expect(page.getByRole('heading', { name: '분석', exact: true })).toBeVisible()
@@ -102,11 +101,11 @@ async function uiFlow(page) {
   await expect(next(page)).toBeDisabled()
   await expect(date14(page)).toBeEnabled()
   await date14(page).focus(); await page.keyboard.press('Enter')
-  await expect(page.getByText('로그 파일 8개', { exact: true })).toBeVisible()
+  await expect(page.getByText('파일 8개', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '다음 달', exact: true }).click()
   await expect(page.getByRole('heading', { name: '2026년 11월', exact: true })).toBeVisible()
   await expect(next(page)).toBeDisabled()
-  await expect(page.getByText('이 달에는 목업 로그가 없어요.', { exact: true })).toBeVisible()
+  await expect(page.getByText('이 달에 목업 로그 없음', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '이전 달', exact: true }).click()
   await expect(date14(page)).toBeEnabled()
   await page.getByRole('radio', { name: 'Module1', exact: true }).check()
@@ -466,7 +465,7 @@ async function desktop(executablePath) {
     expect(await page.evaluate(() => [Object.keys(window.sherlog).sort().join(','), typeof window.require])).toEqual(['backend,cancelTimelineExport,exportTimeline,selectAlarmFile,selectFolder', 'undefined'])
     ok(`${label}: renderer, isolated preload and local production URL`)
     await app.evaluate(({ dialog }) => { dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] }) })
-    await button().click(); await expect(page.getByText('폴더 선택을 취소했어요. 기존 선택은 유지돼요.', { exact: true })).toBeVisible()
+    await button().click(); await expect(page.getByText('폴더 선택 취소 · 기존 선택 유지', { exact: true })).toBeVisible()
     await expect(next(page)).toBeDisabled()
     await app.evaluate(({ dialog }) => { dialog.showOpenDialog = async () => { throw new Error('test-only failure') } })
     await button().click(); await expect(page.getByRole('alert')).toContainText('다시 선택')
@@ -571,7 +570,7 @@ async function browser() {
       }
       if (scenario === 'summary-failure') await date14(page).click()
       await expect(page.getByRole('alert')).toBeVisible(); await expect(next(page)).toBeDisabled()
-      await page.getByRole('button', { name: scenario === 'summary-failure' ? '요약 다시 조회' : '날짜 다시 조회', exact: true }).click()
+      await page.getByRole('button', { name: scenario === 'summary-failure' ? '다시 조회' : '날짜 다시 조회', exact: true }).click()
       if (scenario === 'calendar-failure') await date14(page).click()
       await expect(next(page)).toBeEnabled()
       ok(`browser: injected ${scenario} UI and retry`)

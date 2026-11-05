@@ -40,7 +40,10 @@
 .proposal-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-3); }
 .proposal-summary > div { padding:var(--space-4); display:grid; gap:var(--space-2); box-shadow:none; }
 .proposal-summary strong { font-size:20px; }
-.proposal-review-columns { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr); gap:var(--space-4); align-items:start; }
+/* -313: the evidence column fills the rules column's height (contain:size keeps its examples from growing the row) */
+.proposal-review-columns { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr); gap:var(--space-4); }
+.proposal-review-columns>.proposal-evidence { grid-template-rows:auto auto minmax(180px,1fr); }
+.proposal-review-columns .proposal-lines { max-height:none; contain:size; }
 .proposal-evidence,.proposal-rules,.proposal-warnings,.proposal-feedback { padding:var(--space-4); display:grid; gap:var(--space-3); min-width:0; box-shadow:none; }
 .proposal-lines { max-height:500px; min-height:180px; overflow:auto; }
 .proposal-line { padding:var(--space-3); border-bottom:1px solid var(--line); display:grid; gap:var(--space-1); }
@@ -55,7 +58,7 @@
 .proposal-rules label,.proposal-feedback label { display:grid; gap:var(--space-2); }
 .proposal-rules textarea,.proposal-rules input,.proposal-feedback textarea { width:100%; padding:var(--space-3); border:1px solid var(--line-control); background:var(--fill-weak); color:var(--fg); border-radius:var(--radius-s); font:12px/1.6 var(--font-mono); }
 .proposal-rules textarea,.proposal-feedback textarea { min-height:80px; resize:vertical; }
-@media(max-width:1000px) { .proposal-review-columns { grid-template-columns:1fr; } }
+@media(max-width:1000px) { .proposal-review-columns { grid-template-columns:1fr; } .proposal-review-columns .proposal-lines { max-height:500px; contain:none; } }
 @media(max-width:700px) { .proposal-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }.backend-profile-dialog.proposal-dialog { width:calc(100vw - 32px);max-width:calc(100vw - 32px);height:calc(100dvh - 32px);max-height:calc(100dvh - 32px); }.proposal-dialog .proposal-identity { grid-template-columns:1fr; } }
 
 .proposal-dialog p,.proposal-dialog h3 { margin:0; }
