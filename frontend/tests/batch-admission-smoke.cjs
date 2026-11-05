@@ -48,7 +48,7 @@ function copyDate(source,destination,from,to){
  const warning=reading.getByRole('checkbox',{name:'반환된 검증 경고를 확인했어요',exact:true});if(await warning.count())await warning.check()
  await page.getByRole('button',{name:'다음 · 비교 기준',exact:true}).click();await page.getByRole('button',{name:'다음',exact:true}).click()
  const status=page.locator('.backend-job-main');await expect(status).toContainText('3개 날짜를 같은 모듈')
- await page.getByRole('button',{name:'3개 날짜 분석 시작',exact:true}).click()
+ await page.getByRole('button',{name:'분석 3건 시작',exact:true}).click()
  // -317: 접수 결과는 새 분석 창 안에서 잠시 보인 뒤 홈으로 간다(홈에는 작업 목록 하나)
  const receipt=page.getByRole('region',{name:'접수 결과',exact:true});await expect(receipt).toContainText('3/3개 접수됨',{timeout:60000});await expect(receipt.locator('li')).toHaveCount(3)
  await expect(page.getByRole('dialog',{name:'새 분석',exact:true})).not.toBeVisible({timeout:10000});await expect(receipt).toHaveCount(0)

@@ -52,7 +52,7 @@ export class ResultTargetModel {
         for (const module of response.data.modules) this.addModule(module.module_id || '', module.equipment_id, module.pm)
         this.patch({ modules: this.options(), settingsNotice: '' })
       } catch {
-        if (!this.disposed && lifecycle === this.lifecycle) this.patch({ settingsNotice: '등록 모듈을 불러오지 못했어요. 현재 결과와 조회된 목록의 모듈로 선택할 수 있어요.' })
+        if (!this.disposed && lifecycle === this.lifecycle) this.patch({ settingsNotice: '등록 모듈 불러오기 실패 · 현재 결과와 조회된 목록의 모듈로 선택 가능' })
       }
     })()
     await Promise.all([this.read(), settings])
@@ -63,7 +63,7 @@ export class ResultTargetModel {
     this.serial++
     this.patch({ filter: { ...filter }, rows: [], page: emptyPage(), pageNumber: 1, error: '', notice: '' })
     if ((filter.start && !validDate(filter.start)) || (filter.end && !validDate(filter.end)) || (filter.start && filter.end && filter.start > filter.end)) {
-      this.patch({ error: '올바른 날짜 범위를 입력해 주세요. 끝 날짜는 시작 날짜보다 앞설 수 없어요.', loading: false }); return
+      this.patch({ error: '날짜 범위 오류 · 끝 날짜가 시작 날짜보다 앞섬', loading: false }); return
     }
     await this.read()
   }
@@ -83,17 +83,19 @@ export class ResultTargetModel {
       if (this.disposed || serial !== this.serial) return
       if (!response.ok) {
         if (cursor && !recovered && [400, 404, 409, 410, 422].includes(response.status)) {
-          this.patch({ notice: '저장 목록이 바뀌어 첫 페이지부터 다시 조회했어요.' })
+          this.patch({ notice: '저장 목록이 바뀌어 첫 페이지부터 다시 조회함' })
           return this.read(undefined, 1, true)
         }
-        throw Error('분석 목록을 불러오지 못했어요. 잠시 후 다시 조회해 주세요.')
+        throw Error('분석 목록 불러오기 실패 · 잠시 후 다시 조회')
       }
       const data = response.data
-      if (!Array.isArray(data?.items) || !data.page || ['next_cursor', 'previous_cursor'].some(key => data.page[key as keyof ApiPageInfo] !== null && typeof data.page[key as keyof ApiPageInfo] !== 'string') || data.items.some(job => !valid(job) || !matches(job, filter)) || new Set(data.items.map(job => job.job_id)).size !== data.items.length) throw Error('분석 목록 응답이 선택 조건과 맞지 않아요. 다시 조회해 주세요.')
+      if (!Array.isArray(data?.items) || !data.page || ['next_cursor', 'previous_cursor'].some(key => data.page[key as keyof ApiPageInfo] !== null && typeof data.page[key as keyof ApiPageInfo] !== 'string') || data.items.some(job => !valid(job) || !matches(job, filter)) || new Set(data.items.map(job => job.job_id)).size !== data.items.length) throw Error('분석 목록 응답이 선택 조건과 다름 · 다시 조회')
       data.items.forEach(job => this.addModule(job.module_id, job.equipment_id, job.pm))
-      this.patch({ rows: data.items.filter(terminal), page: data.page, pageNumber, modules: this.options() })
+      // shortcut: sorted within the page only (the server pages by analysis time), move to a server sort if results outgrow one page
+      const rows = data.items.filter(terminal).sort((a, b) => b.target_date.localeCompare(a.target_date) || `${a.equipment_id} ${a.pm}`.localeCompare(`${b.equipment_id} ${b.pm}`) || b.created_at.localeCompare(a.created_at))
+      this.patch({ rows, page: data.page, pageNumber, modules: this.options() })
     } catch (error) {
-      if (!this.disposed && serial === this.serial) this.patch({ error: error instanceof Error ? error.message : '분석 목록을 불러오지 못했어요.' })
+      if (!this.disposed && serial === this.serial) this.patch({ error: error instanceof Error ? error.message : '분석 목록 불러오기 실패' })
     } finally { if (!this.disposed && serial === this.serial) this.patch({ loading: false }) }
   }
   async choose(row: ApiJobListItem): Promise<ApiJobProgress | null> {
@@ -103,12 +105,12 @@ export class ResultTargetModel {
     try {
       const response = await this.api.getJob({ path: { job_id: row.job_id } })
       if (this.disposed || serial !== this.selectionSerial) return null
-      if (!response.ok) throw Error(response.status === 404 ? '선택한 분석이 삭제되었어요. 목록을 다시 조회해 주세요.' : '선택한 결과를 열지 못했어요. 현재 결과는 유지돼요. 다시 시도해 주세요.')
+      if (!response.ok) throw Error(response.status === 404 ? '선택한 분석이 삭제됨 · 목록 다시 조회' : '선택한 결과 열기 실패 · 현재 결과 유지')
       const job = response.data
-      if (!valid(job) || !terminal(job) || ['job_id', 'module_id', 'equipment_id', 'pm', 'target_date', 'profile_version', 'created_at'].some(key => job[key as keyof ApiJobProgress] !== row[key as keyof ApiJobListItem])) throw Error('선택한 분석의 상태나 대상이 바뀌었어요. 목록을 다시 조회해 주세요.')
+      if (!valid(job) || !terminal(job) || ['job_id', 'module_id', 'equipment_id', 'pm', 'target_date', 'profile_version', 'created_at'].some(key => job[key as keyof ApiJobProgress] !== row[key as keyof ApiJobListItem])) throw Error('선택한 분석의 상태나 대상이 바뀜 · 목록 다시 조회')
       return job
     } catch (error) {
-      if (!this.disposed && serial === this.selectionSerial) this.patch({ error: error instanceof Error ? error.message : '선택한 결과를 열지 못했어요.' })
+      if (!this.disposed && serial === this.selectionSerial) this.patch({ error: error instanceof Error ? error.message : '선택한 결과 열기 실패' })
       return null
     } finally { if (!this.disposed && serial === this.selectionSerial) this.patch({ selecting: '' }) }
   }

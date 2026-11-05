@@ -4,6 +4,11 @@
 .actual-comparison-scroll { overflow:auto; max-width:100%; max-height:520px; }
 .actual-comparison-scroll table { min-width:720px; }
 .actual-comparison-scroll .sl-table th { white-space:normal; overflow-wrap:anywhere; max-width:260px; }
+/* -325: refresh icon next to its select; one value per column with tabular numbers */
+.actual-heat-select { display:flex; align-items:flex-end; gap:var(--space-2); }
+.actual-heat-select label { flex:1; min-width:0; }
+.actual-heat-runs td.numeric, .actual-api-cell strong { font-variant-numeric:tabular-nums; }
+.actual-heat-bounds { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); }
 .actual-api-heatmap { table-layout:fixed; }
 .actual-api-heatmap th { width:180px; }
 .actual-api-cell { display:grid; gap:var(--space-1); padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-s); color:var(--fg); background:var(--surface); width:100%; min-width:145px; font:inherit; text-align:left; overflow-wrap:anywhere; cursor:pointer; }
@@ -58,6 +63,17 @@
 .actual-module-picker-list > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m); }
 .actual-module-picker-list > div > span { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .actual-module-picker-list small { color: var(--fg-secondary); overflow-wrap: anywhere; }
+
+/* -324: 단계·기준·그룹마다 평균·차이를 따로 둔 표. 숫자도 화면 글꼴(자릿수 정렬만 고정) */
+.actual-module-table th, .actual-module-table td { font-variant-numeric: tabular-nums; }
+.actual-module-table thead th[scope=colgroup] { text-align: center; }
+.actual-module-comparison .comparison-cell { min-height: 36px; justify-content: center; font: inherit; font-variant-numeric: tabular-nums; }
+.actual-module-comparison .comparison-bars strong { font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+.actual-module-delta.is-orange { color: var(--warning); font-weight: 650; }
+.actual-module-delta.is-red { color: var(--danger); font-weight: 650; }
+.actual-module-select-row { display: flex; align-items: center; gap: var(--space-2); }
+.actual-module-select-row > :first-child { flex: 1; min-width: 0; }
+.actual-module-picker-table td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 @media(max-width:1100px) {
   .actual-module-detail { position: static; }

@@ -1,5 +1,6 @@
 import { BackendPatchComparisonScreen } from '../patch-comparison/BackendPatchComparisonScreen'
 import { ComparisonWorkspace } from '../comparison-api/ComparisonWorkspace'
+import { ModuleComparisonScreen } from '../comparison-api/ModuleComparisonScreen'
 import { SherlogSelect } from '../../components/ui/select'
 import { Incidents, LogMinimap } from './FollowupScreens'
 import { ArrowLeft, SlidersHorizontal } from 'lucide-react'
@@ -16,19 +17,17 @@ import { Card } from '../../components/ui/card'
 import { Badge } from '../../components/ui/badge'
 import { Alert, AlertTitle, AlertDescription } from '../../components/ui/alert'
 import { SelectableTableRow } from '../../components/ui/selectable-table-row'
-import { attribute, duration, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
+import { attribute, duration, executionStatus, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
 import '../style.css'
 import './style.css'
 
 const show=(value:unknown)=>value===null||value===undefined?'—':String(value)
-const pairingLabel:Record<ApiExecution['pairing_status'],string>={paired:'완료',missing_end:'끝 기록 없음',orphan_end:'시작 기록 없음',duplicate_run:'시작 중복',range_cut:'관측 범위 밖',boundary_only:'경계만 관측'}
 const viewTitles={list:'공정 분석 결과',detail:'실행 상세',timeline:'공정 타임라인',incidents:'이상 분석'} as const
 // -319: time of day; the date only when an event is not on the analysed day (a process can cross midnight)
 const logTime=(ts:string|null|undefined,day:string)=>{if(!ts)return '—';const [date,time]=ts.split('T');return time===undefined||date===day?time??date:`${date.slice(5).replace('-','/')} ${time}`}
 // -318: the process key (LOT_PJ@time / PJ@time) first, then type·recipe·start
 function timelineLabel(load:{data:ApiExecution|null;error:string},id:string,day:string){const row=load.data;if(!row||row.execution_id!==id)return load.error?'공정 정보 조회 실패':'공정 정보 조회 중';const key=row.attributes.process_key;return [key.state==='confirmed'?key.value:null,row.process_type,attribute(row.attributes.recipe),row.start_ts?`${logTime(row.start_ts,day)} 시작`:null].filter(Boolean).join(' · ')}
 const executionTone=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'stopped':row.pairing_status==='paired'?'normal':row.pairing_status==='range_cut'||row.pairing_status==='boundary_only'?'unknown':'warning'
-const executionStatus=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'중단':pairingLabel[row.pairing_status]??row.pairing_status
 const executionTime=(value:string|null)=>value?value.includes('T')?value.split('T')[1]:value:'—'
 const executionDuration=(row:ApiExecution)=>row.duration.value_ms===null?'—':row.duration.value_ms>=1000?`${(row.duration.value_ms/1000).toLocaleString('ko-KR',{maximumFractionDigits:3})}s`:`${row.duration.value_ms.toLocaleString('ko-KR',{maximumFractionDigits:3})}ms`
 const executionMetric=(row:ApiExecution,key:'progress'|'candidate_count'|'alarm_count')=>{
@@ -91,13 +90,16 @@ function ExecutionIdentity({id}:{id:string}){
   }
   return <Dialog onOpenChange={()=>setMessage('')}><DialogTrigger asChild><Button variant="outline" size="sm">실행 ID 보기</Button></DialogTrigger><DialogContent className="execution-id-dialog"><DialogHeader><DialogTitle>실행 ID</DialogTitle><DialogDescription>이 실행의 내부 식별 ID</DialogDescription></DialogHeader><textarea ref={text} className="execution-id-value" aria-label="실행 ID 값" readOnly value={id} rows={3}/><div className="execution-id-actions"><span role="status">{message}</span><Button variant="outline" size="sm" disabled={copying} onClick={()=>void copy()}>ID 복사</Button></div></DialogContent></Dialog>
 }
-export function BackendResultWorkspace({api,job,onHome,onSettings,onStatus,onOpenJob,onSectionChange,navigation}:{navigation?:ResultNavigationRequest;api:BackendApi;job:ApiJobProgress;onHome:()=>void;onSettings:()=>void;onStatus:()=>void;onPatch?:()=>void;onOpenJob?:(job:ApiJobProgress,section?:'results'|'anomaly')=>void;onSectionChange?:(section:'results'|'anomaly'|'comparison'|'patch'|'heatmap')=>void}){
+export function BackendResultWorkspace({api,job,onHome,onSettings,onStatus,onOpenJob,onSectionChange,onShown,navigation}:{navigation?:ResultNavigationRequest;onShown?:(section:'results'|'anomaly'|'comparison'|'patch'|'heatmap')=>void;api:BackendApi;job:ApiJobProgress;onHome:()=>void;onSettings:()=>void;onStatus:()=>void;onPatch?:()=>void;onOpenJob?:(job:ApiJobProgress,section?:'results'|'anomaly')=>void;onSectionChange?:(section:'results'|'anomaly'|'comparison'|'patch'|'heatmap')=>void}){
   const [model]=useState(()=>new BackendResultModel(api,job)),state=useSyncExternalStore(model.subscribe,model.snapshot)
   const [comparisonMode,setComparisonMode]=useState<'heatmap'|'comparison'|'patch'|null>(null)
   const [query,setQuery]=useState<ExecutionQuery>({}),[sortMode,setSortMode]=useState<'priority'|'start'>('start'),[statusFilter,setStatusFilter]=useState<'all'|'stopped'|'warning'|'normal'>('all'),[before,setBefore]=useState(15),[after,setAfter]=useState(15)
   useEffect(()=>{void model.initialize();return model.dispose},[model])
   useEffect(()=>{if(navigation?.section==='comparison'||navigation?.section==='heatmap'||navigation?.section==='patch')setComparisonMode(navigation.section);else if(navigation){setComparisonMode(null)};if(navigation?.section==='anomaly')model.showIncidents();else if(navigation?.section==='results')model.backToList()},[navigation,model])
   useEffect(()=>{document.querySelector<HTMLElement>('.actual-result-main h1')?.focus()},[state.view])
+  // -329: the sidebar inside this workspace switches screens locally; the app bar breadcrumb follows what is shown
+  const shown=comparisonMode??(state.view==='incidents'?'anomaly':'results')
+  useEffect(()=>{onShown?.(shown)},[shown,onShown])
   useEffect(()=>{if(state.eventId){const heading=document.querySelector<HTMLElement>('.actual-result-main [aria-label="실제 이벤트·원문 근거"] h2');heading?.focus();heading?.scrollIntoView({block:'nearest'})}},[state.eventId])
   const summary=state.summary.data,detail=state.detail.data,event=state.event.data,source=state.source.data
   const lastExecutions=useRef<ApiExecutionPage|null>(null),logScroll=useRef<HTMLDivElement>(null)
@@ -124,8 +126,8 @@ export function BackendResultWorkspace({api,job,onHome,onSettings,onStatus,onOpe
   const showPatch=()=>setComparisonMode('patch')
   const showResults=()=>onSectionChange?onSectionChange('results'):model.backToList()
   const showIncidents=()=>onSectionChange?onSectionChange('anomaly'):model.showIncidents()
-  if(comparisonMode==='patch')return <div className="app-with-navigation"><SideNavigation actual current="patch" onHome={onHome} onSettings={onSettings} onResults={()=>setComparisonMode(null)} onAnomaly={()=>{setComparisonMode(null);model.showIncidents()}} onComparison={()=>setComparisonMode('comparison')} onHeatmap={()=>setComparisonMode('heatmap')}/><BackendPatchComparisonScreen api={api} job={job}/></div>
-  if(comparisonMode)return <div className="app-with-navigation"><SideNavigation actual onPatch={showPatch} current={comparisonMode} onHome={onHome} onSettings={onSettings} onResults={()=>setComparisonMode(null)} onAnomaly={()=>{setComparisonMode(null);model.showIncidents()}} onComparison={()=>setComparisonMode('comparison')} onHeatmap={()=>setComparisonMode('heatmap')}/><ComparisonWorkspace key={comparisonMode} api={api} job={job} mode={comparisonMode} onBack={()=>setComparisonMode(null)} onHeatmap={()=>setComparisonMode('heatmap')}/></div>
+  if(comparisonMode==='patch')return <div className="app-with-navigation"><SideNavigation actual current="patch" onHome={onHome} onSettings={onSettings} onResults={()=>{setComparisonMode(null);model.backToList()}} onAnomaly={()=>{setComparisonMode(null);model.showIncidents()}} onComparison={()=>setComparisonMode('comparison')} onHeatmap={()=>setComparisonMode('heatmap')}/><BackendPatchComparisonScreen api={api} job={job}/></div>
+  if(comparisonMode)return <div className="app-with-navigation"><SideNavigation actual onPatch={showPatch} current={comparisonMode} onHome={onHome} onSettings={onSettings} onResults={()=>{setComparisonMode(null);model.backToList()}} onAnomaly={()=>{setComparisonMode(null);model.showIncidents()}} onComparison={()=>setComparisonMode('comparison')} onHeatmap={()=>setComparisonMode('heatmap')}/>{comparisonMode==='comparison'?<ModuleComparisonScreen api={api} job={job}/>:<ComparisonWorkspace key={comparisonMode} api={api} job={job} mode={comparisonMode} onBack={()=>setComparisonMode(null)}/>}</div>
   return <div className="app-with-navigation"><SideNavigation actual onPatch={showPatch} onComparison={()=>setComparisonMode('comparison')} onHeatmap={()=>setComparisonMode('heatmap')} current={state.view==='incidents'?'anomaly':'results'} onAnomaly={showIncidents} onHome={onHome} onSettings={onSettings} onResults={showResults}/><main className="selection-main result-main actual-result-main">
     <header className="actual-result-header"><div>{(state.view==='detail'||state.view==='timeline')&&<Button variant="ghost" size="sm" className="actual-back" aria-label={`돌아가기: ${viewTitles[previousView]}`} onClick={()=>void model.back()}><ArrowLeft aria-hidden="true"/>{viewTitles[previousView]}</Button>}<h1 className="title-1" tabIndex={-1}>{viewTitles[state.view]}</h1></div>{state.view!=='list'&&state.view!=='incidents'&&<div className="result-toolbar"><Button variant="outline" onClick={onStatus}>작업 상태</Button><Button onClick={showIncidents}>이상 분석 열기</Button></div>}</header>
     {onOpenJob&&<ResultTargetSwitcher compact={state.view==='list'||state.view==='incidents'} api={api} job={job} onOpen={next=>onOpenJob(next,state.view==='incidents'?'anomaly':'results')}/>}
