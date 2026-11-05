@@ -432,23 +432,29 @@ def candidate(unit, job, incident_id, trigger, metrics, execution_id=None):
     unit.execute("INSERT INTO incident_evidence(job_id,incident_id,event_id,role) VALUES (?,?,?,'trigger')", (job, incident_id, trigger))
 
 
-def test_compare_patches_steps_from_picked_processes_counts_from_their_days(prepared):
-    """-280 (A): Steps compare the picked processes; incidents/alarms/lines count the whole days (jobs) they belong to,
-    per process of those days. before j1 = p1 + p2, after j2 = q1 + q2, j4 = r1 another after day."""
+def test_compare_patches_counts_only_inside_the_picked_processes(prepared):
+    """-307: Steps and counts both use only the picked processes. A WARN/ERROR line or a candidate counts when its time
+    is inside a picked Run~End (both ends); between processes, in a process not picked or without a time it is not
+    compared. Per-process values divide by the picked processes; *_seen is how many of them had the key."""
     c, runtime, day = prepared
     seed(runtime, day, job='j2')
     seed(runtime, day, job='j4')
     def save(u):
-        run(u, 'p2', ordinal=2, start='2026-10-06T18:00:01', end='2026-10-06T18:00:01.300')
-        run(u, 'q1', job='j2', start='2026-10-06T18:00:00', end='2026-10-06T18:00:00.200')
-        run(u, 'q2', job='j2', ordinal=2, start='2026-10-06T18:00:05', end='2026-10-06T18:00:05.200')
-        run(u, 'r1', job='j4', start='2026-10-06T18:00:00', end='2026-10-06T18:00:00.300')
+        run(u, 'p2', ordinal=2, start='2026-10-06T10:00:00', end='2026-10-06T10:30:00')
+        run(u, 'p3', ordinal=3, start='2026-10-06T11:00:00', end='2026-10-06T11:30:00')
+        run(u, 'q1', job='j2', start='2026-10-06T10:00:00', end='2026-10-06T10:30:00')
+        run(u, 'q2', job='j2', ordinal=2, start='2026-10-06T11:00:00', end='2026-10-06T11:30:00')
+        run(u, 'r1', job='j4', start='2026-10-06T10:00:00', end='2026-10-06T10:30:00')
         u.execute("UPDATE parsed_event SET pm='Module1'")
-        for job, times in (('j1', ('00.050', '00.500')), ('j2', ('00.100', '03', '09')), ('j4', ('07',))):
-            for ts in times:  # inside or between processes alike: the whole day counts
-                warn(u, job, '2026-10-06T18:00:' + ts)
-        candidate(u, 'j2', 'g', warn(u, 'j2', '2026-10-06T18:00:04'), {'rule_id': 'error', 'selection': {'repeat_count': 4}})
-        candidate(u, 'j2', 'one', warn(u, 'j2', '2026-10-06T18:00:08'), {'rule_id': 'error'})
+        for job, ts in (('j1', '2026-10-06T10:00:00'),                               # on p2's Run
+                        ('j1', '2026-10-06T10:45:00'), ('j1', None),                  # between processes, no time
+                        ('j1', '2026-10-06T11:10:00'),                               # inside p3
+                        ('j2', '2026-10-06T10:30:00'), ('j2', '2026-10-06T10:31:00'),  # on q1's End, after it
+                        ('j2', '2026-10-06T11:05:00'), ('j2', '2026-10-06T11:06:00'),  # inside q2 twice
+                        ('j4', '2026-10-06T10:10:00')):                              # inside r1
+            warn(u, job, ts)
+        candidate(u, 'j2', 'g', warn(u, 'j2', '2026-10-06T11:20:00'), {'rule_id': 'error', 'selection': {'repeat_count': 4}})
+        candidate(u, 'j2', 'out', warn(u, 'j2', '2026-10-06T12:00:00'), {'rule_id': 'error'})
         for job in ('j1', 'j2', 'j4'):
             alarm_file(u, job)
     runtime.database.write(save)
@@ -457,55 +463,50 @@ def test_compare_patches_steps_from_picked_processes_counts_from_their_days(prep
     compare = lambda before, after: c.post(url, json=dict(before=before, after=after))
     sizes = lambda got: tuple(got[k] for k in ('before_processes', 'after_processes', 'before_jobs', 'after_jobs',
                                                'before_day_processes', 'after_day_processes'))
-    lines = lambda got: [(x['before'], x['after'], x['before_per_process'], x['after_per_process'], x['change']) for x in got['events']]
+    rows = lambda got, name: [(x['before'], x['after'], x['before_seen'], x['after_seen'], x['before_per_process'],
+                               x['after_per_process'], x['change']) for x in got[name]]
 
-    got = valid(compare(side('j1:p1', 'j1:p2'), side('j2:q1', 'j2:q2')), 'PatchComparison')
-    assert (sizes(got), got['warnings']) == ((2, 2, 1, 1, 2, 2), [])
-    assert lines(got) == [(2, 5, 1.0, 2.5, 'increased')]                        # j2: 3 lines + 2 candidate triggers
-    assert [(x['before'], x['after'], x['change']) for x in got['incidents']] == [(0, 5, 'added')]  # group of 4 + 1
-    assert {x['key']: (x['before_count'], x['after_count']) for x in got['steps']} == {'process': (2, 2)}
-
-    # Picking fewer processes narrows the Steps only; the day still counts
-    got = valid(compare(side('j1:p1', 'j1:p2'), side('j2:q1')), 'PatchComparison')
-    assert (sizes(got), lines(got)) == ((2, 1, 1, 1, 2, 2), [(2, 5, 1.0, 2.5, 'increased')])
-    assert {x['key']: (x['before_count'], x['after_count']) for x in got['steps']} == {'process': (2, 1)}
-    # Several days on one side: their counts and processes add up (6 lines over 3 processes)
-    got = valid(compare(side('j1:p1'), side('j2:q1', 'j4:r1')), 'PatchComparison')
-    assert (sizes(got), lines(got)) == ((1, 2, 1, 2, 2, 3), [(2, 6, 1.0, 2.0, 'increased')])
+    got = valid(compare(side('j1:p2'), side('j2:q1', 'j2:q2')), 'PatchComparison')
+    assert (sizes(got), got['warnings']) == ((1, 2, 1, 1, 3, 2), [])
+    assert rows(got, 'events') == [(1, 4, 1, 2, 1.0, 2.0, 'increased')]        # q2: two lines + the candidate's trigger
+    assert rows(got, 'incidents') == [(0, 4, 0, 1, 0.0, 2.0, 'added')]          # 'g' (repeat 4) inside q2; 'out' is not
+    assert {x['key']: (x['before_count'], x['after_count']) for x in got['steps']} == {'process': (1, 2)}
+    # Several days on one side add up; the same count over as many processes is the same
+    got = valid(compare(side('j1:p2', 'j1:p3'), side('j2:q1', 'j4:r1')), 'PatchComparison')
+    assert (sizes(got), rows(got, 'events')) == ((2, 2, 1, 2, 3, 3), [(2, 2, 2, 2, 1.0, 1.0, 'same')])
     # The same day on both sides would cancel out
-    error(compare(side('j1:p1'), side('j1:p2')), 422, 'VALIDATION_ERROR')
+    error(compare(side('j1:p2'), side('j1:p3')), 422, 'VALIDATION_ERROR')
 
 
-def test_compare_patches_counts_only_the_day_warns_unobserved_alarms_and_splits_proc_post(prepared):
-    """-298 (DATA review of -280). 1) The job also stores the next day's process files: lines after observation_end
-    (2026-10-07T00:00:00 in seed) are not counted, like the executor's cut (untimed lines kept, '.5' == '.500000').
-    2) A day without observed alarms warns instead of adding zero alarms. 3) PROC and POST have their own values."""
+def test_compare_patches_warns_unobserved_alarms_and_splits_proc_post(prepared):
+    """-298 (DATA review of -280). 1) A day without observed alarms warns instead of adding zero alarms. 2) PROC and
+    POST have their own values, over the picked processes of that type (-307). The next day's lines the job also
+    stores are outside the picked processes, so the old observation_end cut is not needed."""
     c, runtime, day = prepared
     seed(runtime, day, job='j2')
     def save(u):
-        run(u, 's1', ordinal=2, process_type='POST', start='2026-10-06T18:00:01', end='2026-10-06T18:00:01.300')
-        run(u, 'q1', job='j2', start='2026-10-06T18:00:00', end='2026-10-06T18:00:00.200')
+        run(u, 's1', ordinal=2, process_type='POST', start='2026-10-06T19:00:00', end='2026-10-06T19:30:00')
+        run(u, 'q1', job='j2', start='2026-10-06T19:00:00', end='2026-10-06T19:30:00')
         u.execute("UPDATE parsed_event SET pm='Module1'")
-        for ts in ('2026-10-06T23:59:59.9', '2026-10-07T00:00:00', '2026-10-07T00:00:00.000000', None,  # the day: 4
-                   '2026-10-07T00:00:00.000001', '2026-10-07T00:00:00.5', '2026-10-07T22:06:00'):      # next day: 3
+        for ts in ('2026-10-06T18:00:00.100000', '2026-10-06T19:10:00', '2026-10-06T19:20:00',  # p1 End ('.1'), s1 twice
+                   '2026-10-07T19:10:00'):                                                     # the next day: outside
             warn(u, 'j1', ts)
-        for ts in ('2026-10-06T10:00:00', '2026-10-06T11:00:00'):
-            warn(u, 'j2', ts)
+        warn(u, 'j2', '2026-10-06T19:05:00')
         alarm_file(u, 'j1')
     runtime.database.write(save)
     compare = lambda: valid(c.post('/api/comparisons/patches', json=dict(
-        before=dict(executions=[dict(job_id='j1', execution_id='p1')]),
+        before=dict(executions=[dict(job_id='j1', execution_id='p1'), dict(job_id='j1', execution_id='s1')]),
         after=dict(executions=[dict(job_id='j2', execution_id='q1')]))), 'PatchComparison')
     got = compare()
-    assert [(x['before'], x['after']) for x in got['events']] == [(4, 2)]
+    assert [(x['before'], x['after'], x['before_seen'], x['after_seen']) for x in got['events']] == [(3, 1, 2, 1)]
     assert got['warnings'] == ['alarm_unobserved:after']                         # j2 read no alarm file
     sizes = tuple(got[k] for k in ('before_day_processes', 'before_day_procs', 'before_day_posts',
                                    'after_day_processes', 'after_day_procs', 'after_day_posts'))
     assert sizes == (2, 1, 1, 1, 1, 0)
     row = got['events'][0]
-    assert (row['before_per_process'], row['after_per_process'], row['change']) == (2.0, 2.0, 'same')
-    assert (row['before_per_proc'], row['after_per_proc'], row['change_per_proc']) == (4.0, 2.0, 'decreased')
-    assert (row['before_per_post'], row['after_per_post'], row['change_per_post']) == (4.0, None, None)
+    assert (row['before_per_process'], row['after_per_process'], row['change']) == (1.5, 1.0, 'decreased')
+    assert (row['before_per_proc'], row['after_per_proc'], row['change_per_proc']) == (3.0, 1.0, 'decreased')
+    assert (row['before_per_post'], row['after_per_post'], row['change_per_post']) == (3.0, None, None)
     # ALARM_UNAVAILABLE accepted (allow_alarm_unavailable) while some alarm file was read: still unobserved
     def accepted(u):
         alarm_file(u, 'j2')
@@ -513,6 +514,38 @@ def test_compare_patches_counts_only_the_day_warns_unobserved_alarms_and_splits_
             {'stage': 'parsing', 'source_root': 'alarm', 'code': 'ALARM_UNAVAILABLE', 'message': 'm'}]}),))
     runtime.database.write(accepted)
     assert compare()['warnings'] == ['alarm_unobserved:before']
+
+
+def test_compare_patches_counts_alarms_only_inside_the_picked_processes(prepared):
+    """-307: an alarm counts when its ACT is inside a picked process (Run~End, both ends included). Between processes
+    or inside a process that is not picked it is not compared; per-process values divide by the picked processes."""
+    c, runtime, day = prepared
+    seed(runtime, day, job='j2')
+    def save(u):
+        run(u, 'p2', ordinal=2, start='2026-10-06T10:00:00', end='2026-10-06T10:30:00')
+        run(u, 'p3', ordinal=3, start='2026-10-06T11:00:00', end='2026-10-06T11:30:00')
+        run(u, 'q1', job='j2', start='2026-10-06T10:00:00', end='2026-10-06T10:30:00')
+        for job, ts, alarm_id in (('j1', '2026-10-06T10:00:00', '0164034'),    # on p2's Run
+                                  ('j1', '2026-10-06T10:45:00', '0164034'),    # between processes
+                                  ('j1', '2026-10-06T11:10:00', '0164034'),    # inside p3
+                                  ('j2', '2026-10-06T10:30:00', '0164034'),    # on q1's End
+                                  ('j2', '2026-10-06T10:10:00', '0160697'),    # inside q1
+                                  ('j2', '2026-10-06T12:00:00', '0160722')):   # after q1
+            candidate(u, job, f'{job} {ts}', event(u, job=job, ts=ts, kind='alarm_act', attrs={'alarm_id': alarm_id}),
+                      {'rule_id': 'alarm'})
+        u.execute("UPDATE parsed_event SET pm='Module1'")
+        for job in ('j1', 'j2'):
+            alarm_file(u, job)
+    runtime.database.write(save)
+    compare = lambda *before: valid(c.post('/api/comparisons/patches', json=dict(
+        before=dict(executions=[dict(job_id='j1', execution_id=x) for x in before]),
+        after=dict(executions=[dict(job_id='j2', execution_id='q1')]))), 'PatchComparison')
+    alarms = lambda got: sorted((x['alarm_id'], x['before'], x['after'], x['before_seen'], x['before_per_process'], x['change'])
+                                for x in got['alarms'])
+    got = compare('p2')
+    assert got['before_day_processes'] == 3                                          # p1 (seed), p2, p3
+    assert alarms(got) == [('160697', 0, 1, 0, 0.0, 'added'), ('164034', 1, 1, 1, 1.0, 'same')]
+    assert alarms(compare('p2', 'p3')) == [('160697', 0, 1, 0, 0.0, 'added'), ('164034', 2, 1, 2, 1.0, 'same')]
 
 
 def test_compare_patches_refuses_bad_picks(prepared):

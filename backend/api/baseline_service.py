@@ -1,6 +1,7 @@
 """Bounded stored-sample calculation and writer-atomic immutable versions."""
+from bisect import bisect_right
 from contextlib import contextmanager
-from datetime import datetime
+from itertools import accumulate
 import json
 import secrets
 import threading
@@ -29,7 +30,7 @@ MAX_EVENTS = 10000
 MAX_PATCH_ROWS = 500  # incidents/alarms rows in one patch comparison (largest changes first)
 
 
-def patch_rows(before, after, n_before, n_after):
+def patch_rows(before, after, n_before, n_after, seen=({}, {})):
     """{key: count} x2 -> [(key, row)], row with per-process values (count / that side's process count).
 
     n_* = {'process': all, 'proc': PROC, 'post': POST} processes of that side's days (-298). Each denominator gets
@@ -47,7 +48,7 @@ def patch_rows(before, after, n_before, n_after):
     rows = []
     for k in set(before) | set(after):
         a, b = before.get(k, 0), after.get(k, 0)
-        row = dict(before=a, after=b)
+        row = dict(before=a, after=b, before_seen=len(seen[0].get(k, ())), after_seen=len(seen[1].get(k, ())))
         for name in ('process', 'proc', 'post'):
             n_a, n_b = n_before[name], n_after[name]
             row[f'before_per_{name}'] = a / n_a if n_a else None
@@ -399,11 +400,13 @@ class BaselineService:
     def compare_patches(self, body):
         """-187/-280: processes picked before and after a patch (any completed jobs of one module).
 
-        Steps: -83 comparison of the picked processes, before as reference. incidents (-181 grouping key, by
-        repeat_count), alarms (episodes by pm, alarm id) and events (WARN/ERROR lines by pm, submodule, level,
-        template; alarm lines excluded) count the whole days (jobs) the picked processes belong to: most Function
-        errors and alarms happen between processes (D01), so a Run~End window would miss them. Per-process values
-        divide by every process of those days. A day on both sides would cancel out and is refused.
+        Steps: -83 comparison of the picked processes, before as reference. -307: everything else counts only inside
+        the picked processes (time within Run~End, both ends included); a line, alarm or candidate between processes
+        or without a time is not compared. incidents (-181 grouping key, by repeat_count), alarms (episodes by pm,
+        alarm id; ACT time) and events (WARN/ERROR lines by pm, submodule, level, template; alarm lines excluded).
+        Per-process values divide by the picked processes; *_seen is how many picked processes had the key, so a
+        pattern that appears or goes away is told apart from one that only repeats more. Time is only compared; a
+        line is not linked to the process (D01). A day on both sides would cancel out and is refused.
         """
         sides = [[(e.job_id, e.execution_id) for e in side.executions] for side in (body.before, body.after)]
         if len(set(sides[0] + sides[1])) != len(sides[0]) + len(sides[1]):
@@ -427,16 +430,14 @@ class BaselineService:
                     warnings.append('profile_changed')
                 found = []
                 for name, side in zip(('before', 'after'), days):
-                    incidents, alarms, lines, runs = {}, {}, {}, {}
-                    processes = dict(process=0, proc=0, post=0)
+                    counts, seen, runs = ({}, {}, {}), ({}, {}, {}), {}  # incidents, alarms, lines
+                    processes, picked = dict(process=0, proc=0, post=0), dict(process=0, proc=0, post=0)
                     for job_id, ids in side.items():  # a whole day each: 10,000 events per job
                         for scope, run in self._job_runs(unit, job_id, MAX_EVENTS, ids, 'executions')[0].values():
                             runs.setdefault(scope, []).append(run)
-                        counted = self._patch_counts(unit, job_id)
-                        end = json.loads(jobs[job_id]['config_json']).get('observation_end')
-                        for total, part in ((incidents, counted[0]), (alarms, counted[1]), (lines, self._patch_lines(unit, job_id, end))):
-                            for key, n in part.items():
-                                total[key] = total.get(key, 0) + n
+                        inside = self._patch_windows(unit, job_id, ids, picked)
+                        self._patch_counts(unit, job_id, inside, counts, seen)
+                        self._patch_lines(unit, job_id, inside, counts[2], seen[2])
                         for r in unit.fetchall('''SELECT coalesce(s.process_type,e.process_type) AS t,count(*) AS n FROM execution x
                             LEFT JOIN parsed_event s ON s.job_id=x.job_id AND s.event_id=x.start_event_id
                             LEFT JOIN parsed_event e ON e.job_id=x.job_id AND e.event_id=x.end_event_id
@@ -448,11 +449,11 @@ class BaselineService:
                         if (any(i['code'] == 'ALARM_UNAVAILABLE' for i in diagnostics(jobs[job_id]).get('issues', []))
                                 or not alarm_files_observed(unit, job_id)):
                             warnings.append(f'alarm_unobserved:{name}')
-                    found.append((incidents, alarms, lines, runs, processes))
+                    found.append((counts, seen, runs, processes, picked))
         warnings = list(dict.fromkeys(warnings))
-        n = (found[0][4], found[1][4])
-        incidents, alarms, events = (patch_rows(found[0][i], found[1][i], *n) for i in range(3))
-        runs = [found[0][3], found[1][3]]
+        incidents, alarms, events = (patch_rows(found[0][0][i], found[1][0][i], found[0][4], found[1][4],
+                                                (found[0][1][i], found[1][1][i])) for i in range(3))
+        runs = [found[0][2], found[1][2]]
         steps = []
         for recipe, process_type in sorted(set(runs[0]) | set(runs[1])):
             cells, _ = module_comparison([runs[0].get((recipe, process_type), []), runs[1].get((recipe, process_type), [])], 'first')
@@ -473,52 +474,82 @@ class BaselineService:
                 warnings.append(f'{name}_truncated:{len(rows)}')
         return self.bounded(PatchComparison(
             before_processes=len(sides[0]), after_processes=len(sides[1]), before_jobs=len(days[0]),
-            after_jobs=len(days[1]), before_day_processes=n[0]['process'], after_day_processes=n[1]['process'],
-            before_day_procs=n[0]['proc'], after_day_procs=n[1]['proc'], before_day_posts=n[0]['post'],
-            after_day_posts=n[1]['post'], warnings=warnings, steps=steps,
+            after_jobs=len(days[1]), before_day_processes=found[0][3]['process'],
+            after_day_processes=found[1][3]['process'], before_day_procs=found[0][3]['proc'],
+            after_day_procs=found[1][3]['proc'], before_day_posts=found[0][3]['post'], after_day_posts=found[1][3]['post'], warnings=warnings, steps=steps,
             incidents=[dict(zip(('rule_id', 'candidate_type', 'pm', 'submodule', 'function', 'template'), k), **v)
                        for k, v in incidents[:MAX_PATCH_ROWS]],
             alarms=[dict(zip(('pm', 'alarm_id'), k), **v) for k, v in alarms[:MAX_PATCH_ROWS]],
             events=[dict(zip(('pm', 'submodule', 'level', 'template'), k), **v) for k, v in events[:MAX_PATCH_ROWS]]))
 
-    def _patch_lines(self, unit, job_id, end):
-        """WARN/ERROR lines of one job (alarm lines excluded, they are in alarms) -> {(pm, submodule, level, template): n}.
+    def _patch_windows(self, unit, job_id, ids, picked):
+        """Picked processes of one job -> inside(ts): the picked processes whose Run~End holds ts. Adds to picked counts.
 
-        -298: the job also stores the next day's process files (and the next day's first hour/alarm file when the
-        range crosses midnight); lines after observation_end are not that day's, the executor's cut for executions
-        and incidents (a timed line after the end, untimed lines kept). ts is TS_PATTERN, padded to 6 fraction
-        digits so the string comparison is the time comparison ('.5' == '.500000').
-        Grouped in SQL by the raw message first, so Python only templates the distinct messages.
+        A picked process without both times has no window. Windows of different processes may overlap (PROC and POST).
         """
-        end = None if end is None else datetime.fromisoformat(end).isoformat(timespec='microseconds')
-        rows = unit.fetchall('''SELECT pm,submodule,level,message,json_extract(attrs_json,'$.error') AS error,count(*) AS n
-            FROM parsed_event WHERE job_id=? AND level IN ('WARN','ERROR') AND event_type NOT LIKE 'alarm%'
-            AND (? IS NULL OR ts IS NULL OR substr(ts || CASE WHEN instr(ts,'.') THEN '00000' ELSE '.000000' END,1,26) <= ?)
-            GROUP BY pm,submodule,level,message,error''', (job_id, end, end))
-        found = {}
-        for r in rows:
-            key = (r['pm'], r['submodule'], r['level'], _template_of(r['error'] or r['message']))
-            found[key] = found.get(key, 0) + r['n']
-        return found
+        spans = []
+        for r in unit.fetchall('''SELECT x.execution_id,s.ts AS start,e.ts AS end,coalesce(s.process_type,e.process_type) AS t
+            FROM execution x LEFT JOIN parsed_event s ON s.job_id=x.job_id AND s.event_id=x.start_event_id
+            LEFT JOIN parsed_event e ON e.job_id=x.job_id AND e.event_id=x.end_event_id
+            WHERE x.job_id=? AND x.execution_id IN (SELECT value FROM json_each(?))''', (job_id, array(sorted(ids)))):
+            picked['process'] += 1
+            if r['t'] in ('PROC', 'POST'):
+                picked[r['t'].lower()] += 1
+            start, end = ts_micros(r['start']), ts_micros(r['end'])
+            if start is not None and end is not None:
+                spans.append((start, end, (job_id, r['execution_id'])))
+        spans.sort()
+        starts, reach = [s for s, _, _ in spans], list(accumulate((e for _, e, _ in spans), max))
 
-    def _patch_counts(self, unit, job_id):
-        """Stored candidates of one job -> ({incident key: count}, {(pm, alarm_id): episodes})."""
-        rows = unit.fetchall('''SELECT i.candidate_type,i.metrics_json,e.pm,e.submodule,e.function,e.message,e.attrs_json
+        def inside(ts):
+            t, found = ts_micros(ts), []
+            if t is not None:
+                i = bisect_right(starts, t) - 1
+                while i >= 0 and reach[i] >= t:  # reach: the latest end so far, so an earlier window can still hold t
+                    if spans[i][1] >= t:
+                        found.append(spans[i][2])
+                    i -= 1
+            return found
+        return inside
+
+    def _patch_lines(self, unit, job_id, inside, counts, seen):
+        """WARN/ERROR lines of one job inside the picked processes (alarm lines excluded, they are in alarms), added to
+        counts {(pm, submodule, level, template): n} and seen {key: picked processes}. The next day's process files the
+        job also stores are outside the picked windows, so the -298 observation_end cut is not needed any more.
+        """
+        templates = {}
+        for r in unit.fetchall('''SELECT pm,submodule,level,message,json_extract(attrs_json,'$.error') AS error,ts
+            FROM parsed_event WHERE job_id=? AND level IN ('WARN','ERROR') AND event_type NOT LIKE 'alarm%' AND ts IS NOT NULL''',
+                               (job_id,)):
+            processes = inside(r['ts'])
+            if processes:
+                text = r['error'] or r['message']
+                if text not in templates:
+                    templates[text] = _template_of(text)
+                key = (r['pm'], r['submodule'], r['level'], templates[text])
+                counts[key] = counts.get(key, 0) + 1
+                seen.setdefault(key, set()).update(processes)
+
+    def _patch_counts(self, unit, job_id, inside, counts, seen):
+        """Stored candidates of one job whose trigger time is inside the picked processes, added to counts/seen:
+        [0] incidents {-181 key: repeat_count}, [1] alarms {(pm, alarm_id): episodes} (the trigger is the ACT)."""
+        rows = unit.fetchall('''SELECT i.candidate_type,i.metrics_json,e.ts,e.pm,e.submodule,e.function,e.message,e.attrs_json
             FROM incident i JOIN incident_evidence v ON v.job_id=i.job_id AND v.incident_id=i.incident_id AND v.role='trigger'
             JOIN parsed_event e ON e.job_id=v.job_id AND e.event_id=v.event_id WHERE i.job_id=?''', (job_id,))
-        incidents, alarms = {}, {}
         for r in rows:
+            processes = inside(r['ts'])
+            if not processes:
+                continue
             metrics, attrs = json.loads(r['metrics_json']), json.loads(r['attrs_json'] or '{}')
             count = metrics.get('selection', {}).get('repeat_count', 1)  # jobs before -181 count one per row
             rule = metrics.get('rule_id')
             if rule == 'alarm':
-                key = (r['pm'], str(attrs.get('alarm_id') or '').lstrip('0') or None)
-                alarms[key] = alarms.get(key, 0) + count
-                continue
-            template = _template_of(attrs.get('error') or r['message']) if rule == 'error' else None
-            key = (rule, r['candidate_type'], r['pm'], r['submodule'], r['function'], template)
-            incidents[key] = incidents.get(key, 0) + count
-        return incidents, alarms
+                i, key = 1, (r['pm'], str(attrs.get('alarm_id') or '').lstrip('0') or None)
+            else:
+                template = _template_of(attrs.get('error') or r['message']) if rule == 'error' else None
+                i, key = 0, (rule, r['candidate_type'], r['pm'], r['submodule'], r['function'], template)
+            counts[i][key] = counts[i].get(key, 0) + count
+            seen[i].setdefault(key, set()).update(processes)
 
     def detail(self, baseline_id):
         with self.database.reader() as unit, self.budget(unit):
