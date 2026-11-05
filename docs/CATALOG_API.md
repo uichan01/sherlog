@@ -86,7 +86,7 @@ PM 이름은 로그에 적힌 그대로여야 로그를 찾을 수 있다. 사�
 
 ### 프로파일 표본의 모듈·알람 출처 선택 (-294)
 
-새 엔드포인트 대신 기존 `listCatalogFiles`의 선택 쿼리 `source`를 사용한다. `module`(생략 시 기본)은 선택 모듈의 `root.path_template`, `alarm`은 그 모듈의 `equipment_id`로 찾은 `settings.alarm_roots[equipment_id]`만 조회한다. 설비 ID·PM 이름·절대 경로를 `source` 값으로 받지 않는다. 다른 설비의 알람을 합치거나 요청 중 설정을 바꾸지 않는다. 날짜 폴더 형식과 `{날짜}.log`처럼 날짜별 단일 파일 형식을 모두 지원한다.
+새 엔드포인트 대신 기존 `listCatalogFiles`의 선택 쿼리 `source`를 사용한다. `module`(생략 시 기본)은 선택 모듈의 `root.path_template`, `alarm`은 그 모듈의 `alarm_root`(-234, 알람은 PM마다 하나), 없으면 그 모듈의 `equipment_id`로 찾은 `settings.alarm_roots[equipment_id]`만 조회한다. 설비 ID·PM 이름·절대 경로를 `source` 값으로 받지 않는다. 다른 설비의 알람을 합치거나 요청 중 설정을 바꾸지 않는다. 날짜 폴더 형식과 `{날짜}.log`처럼 날짜별 단일 파일 형식을 모두 지원한다.
 
 ```ts
 // 고정 Electron bridge의 기존 operationId를 그대로 사용한다.

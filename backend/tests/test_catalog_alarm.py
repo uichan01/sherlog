@@ -49,6 +49,37 @@ def test_alarm_source_is_equipment_scoped_metadata_and_default_is_unchanged(alar
     assert files(client, source='alarm').json()['total_files'] == 3
 
 
+def test_module_alarm_root_wins_over_the_equipment_one_and_pms_of_one_equipment_read_their_own(alarms, tmp_path):
+    """-234: an alarm log per PM. Two PMs of one equipment each read their own alarm folder; a PM without one still
+    falls back to the equipment's legacy alarm root, and the module scope used by analyses carries the same root."""
+    from api.settings_service import module_scope
+    client, runtime, _, _ = alarms
+    folders = {}
+    for name in ('pm1-alarm', 'pm2-alarm'):
+        folders[name] = tmp_path / name
+        folders[name].mkdir()
+        (folders[name] / '20261006.log').write_bytes(b'PRIVATE_SYNTHETIC_ALARM')
+    (folders['pm2-alarm'] / '20261007.log').write_bytes(b'PRIVATE_SYNTHETIC_ALARM')
+    settings, tag = runtime.settings.get()
+    second = settings.modules[0].model_copy(deep=True)
+    second.module_id, second.pm, second.aliases = 'mod-3', 'Module3', []  # same equipment EQ1, other PM
+    settings.modules.append(second)
+    runtime.settings.store.save(settings)
+    settings, tag = runtime.settings.get()
+    settings.modules[2].alarm_root = RootConfig(path_template=str(folders['pm2-alarm'] / '{날짜}.log'))
+    runtime.settings.replace(settings, tag)
+    listed = lambda module, date='20261006': [x['source_file'] for x in files(client, module_id=module, source='alarm', target_date=date).json()['items']]
+    assert listed('mod-3') == ['20261006.log'] and listed('mod-3', '20261007') == ['20261007.log']
+    assert listed(MODULE) == [f'20261006/{x}.log' for x in 'abc']                 # no own root: the equipment's
+    settings, tag = runtime.settings.get()
+    settings.modules[0].alarm_root = RootConfig(path_template=str(folders['pm1-alarm'] / '{날짜}.log'))
+    runtime.settings.replace(settings, tag)
+    assert listed(MODULE) == ['20261006.log']
+    settings, _ = runtime.settings.get()
+    scopes = [module_scope(settings, m)[0].get('alarm', {}).get('path_template') for m in settings.modules]
+    assert scopes == [str(folders['pm1-alarm'] / '{날짜}.log'), None, str(folders['pm2-alarm'] / '{날짜}.log')]
+
+
 def test_missing_registration_empty_date_and_missing_root_are_distinct(running):
     client, runtime, logs = running
     error(files(client, source='alarm'), 409, 'ALARM_ROOT_NOT_CONFIGURED')
