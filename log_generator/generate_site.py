@@ -7,6 +7,7 @@
 <output>/truth/labels.jsonl · processes.jsonl · metadata.json · incidents.json(시나리오를 넣었을 때)
                                                                                 줄별 정답·공정 정답·생성 조건·사건 정답
                                                                                 patch_diff.json(패치 후 B 세트일 때, 기대 차이)
+                                                                                baseline_truth.json(정상 기준 세트일 때, 평균·σ 정답)
 
 줄 모양과 줄별 정답은 generate_dataset.RunBuilder를 그대로 쓴다. 여기서는 PM마다 날짜를 이어 가는 시간축을 짜고,
 Step에 레시피별 길이(PROC 1~5분, POST 30초~2분)를 준다. 모든 파일은 CRLF·UTF-8이고, 기록이 없는 시간에는 파일이 없다.
@@ -14,11 +15,13 @@ Step에 레시피별 길이(PROC 1~5분, POST 30초~2분)를 준다. 모든 파�
 시나리오는 기존 S0~S5·RS0~RS2의 대상 공정을 PM 하나에 하나씩 넣는다(-207). 4차 멘토링 시나리오(-172), 노이즈(-173)는
 뒤 작업이다. --day는 실제 규모 하루(-175)로, 파싱 속도·저장 측정에 쓴다(정답은 truth/processes.jsonl 공정 단위만).
 --ab는 패치 전후 비교(-211)용 A·B 두 사이트다. B는 A와 PATCH_* 차이만 다르다.
+--baseline은 정상 기준 세트(-240)다. Step 길이를 평균·σ를 정해 뽑고, 마지막 날(비교 기간)에 BASELINE_SHIFT 한 항목만 길게 한다.
 
 python log_generator/generate_site.py --output datasets/site-small
 python log_generator/generate_site.py --demo --output datasets/demo   # 멘토 시연용(-207): 설비 1 · PM 3 · 1일 · 오류 3건 + README
 python log_generator/generate_site.py --day --output datasets/site-day   # PM 3 · 1일 · PM마다 약 176MB·파일 2,200여 개
 python log_generator/generate_site.py --ab --output datasets/patch-ab   # <output>/A(패치 전) · <output>/B(패치 후), PM 3 · 1일
+python log_generator/generate_site.py --baseline --output datasets/baseline-set   # PM 3 · 3일(기준 2일 + 비교 1일), cv 5%
 """
 from __future__ import annotations
 
@@ -28,6 +31,7 @@ import json
 import random
 import re
 import shutil
+import statistics
 from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -71,6 +75,10 @@ DEMO_TEXT = {
 PATCH_STEP = ("TEST_RCP_02", 2, 60)  # 이 레시피 PROC의 이 Step이 60초 길어진다
 PATCH_WARNING = ("Submodule12", "FUNCTION33", "WARNING : transient wait, recovered")  # 이 함수가 실행마다 이 경고를 남긴다
 PATCH_ALARM = ("0164034", 3)  # 이 알람이 PM마다 하루 3건 더 난다
+# 정상 기준 세트(-240): Step 길이를 평균 step_seconds, σ = 평균 × cv로 공정마다 뽑는다. 마지막 날(비교 기간)에만
+# 이 PM·레시피·Step의 평균을 이 비율만큼 늘린다
+BASELINE_SHIFT = ("Module2", "TEST_RCP_01", 3, 0.20)
+STEP_RUN = re.compile(r"\] Run (\d+) Step \[(.*)\] Process\.$")
 
 
 def step_seconds(recipe: str, step_no: int) -> int:
@@ -99,6 +107,7 @@ class PmBuilder(RunBuilder):
         self.chamber = chamber
         self.wafers = self.foup_wafers(chambers)
         self.patch_diff: list[dict] | None = None  # 패치 후(B) 세트면 기대 차이(apply_patch)
+        self.step_cv, self.step_rng, self.shift_day, self.started = 0.0, None, None, None  # 정상 기준 세트(-240)
 
     def foup_wafers(self, chambers: int):
         """이 PM이 차례로 맡는 (LOT, 웨이퍼, 슬롯). 웨이퍼 k는 PM ((k-1) mod PM 수)+1로 가서 웨이퍼 값의 접미사는 늘 이 PM 번호다."""
@@ -108,7 +117,12 @@ class PmBuilder(RunBuilder):
                 yield lot, f"{lot}.{LOAD_PORTS[i % len(LOAD_PORTS)]}{self.chamber:02d}", k - 1
 
     def step_hold(self, recipe: str, step_no: int) -> timedelta:
-        return timedelta(seconds=step_seconds(recipe, step_no))
+        seconds = step_seconds(recipe, step_no)
+        if self.step_cv:  # 정상 기준 세트(-240). Step 길이만 따로 뽑는 난수를 쓴다(다른 뽑기 규칙은 보통 사이트와 같다)
+            pm, shifted, shifted_no, share = BASELINE_SHIFT
+            mean = seconds * (1 + share) if (self.pm, recipe, step_no, self.started.date()) == (pm, shifted, shifted_no, self.shift_day) else seconds
+            seconds = round(max(1.0, self.step_rng.gauss(mean, seconds * self.step_cv)), 3)  # 로그 시각처럼 밀리초 단위
+        return timedelta(seconds=seconds)
 
     def next_wafer(self) -> tuple[str, str, int]:
         lot, wafer, slot = next(self.wafers)
@@ -131,6 +145,7 @@ class PmBuilder(RunBuilder):
                 self.recipe = self.rng.choice(legacy.RECIPE_NAMES)
             self.steps = RECIPE_STEPS[self.recipe]
             self.post_recipe = POST_RECIPES[legacy.RECIPE_NAMES.index(self.recipe) % len(POST_RECIPES)]
+            self.started = t
             done = self.build_process(t, primary=primary)
             t = done + timedelta(minutes=self.rng.randint(*GAP_MINUTES), milliseconds=self.rng.randrange(1000))
             t = next((a for a in anchors if done < a <= t + LAST_START), t)  # 다음 공정이 기준 시각을 넘을 수 있으면 기준 시각에 시작
@@ -251,6 +266,55 @@ class PmBuilder(RunBuilder):
         }
 
 
+def run_times(builder: PmBuilder) -> list[tuple[str, str, str, str, int]]:
+    """공정마다 (공정 종류, 레시피, 시작 날짜, 항목 키, ms). 키와 경계는 BE 정상 기준(-80 observe)과 같다:
+    process는 Run → End, step:번호:이름은 Step 줄 → 다음 Step 줄(마지막 Step은 그 뒤 첫 공정 줄)."""
+    rows, run, step = [], None, None
+    for e in builder.events:  # 공정 줄은 만든 순서대로 이어져 있다. 한 PM은 한 번에 한 공정만 돈다
+        if e.submodule not in PROCESS_SUBMODULES:
+            continue
+        kind = e.label["event_type"]
+        if step and kind in ("step_run", "process_note", "process_end"):
+            rows.append((*run[:3], step[0], (e.dt - step[1]) // timedelta(milliseconds=1)))
+            step = None
+        if kind == "process_run":
+            ptype = "PROC" if e.submodule == legacy.PROC_SUBMODULE else "POST"
+            run = (ptype, PROCESS_RUN.search(e.message).group(1), f"{e.dt:%Y%m%d}", e.dt)
+        elif kind == "step_run":
+            no, name = STEP_RUN.search(e.message).groups()
+            step = (f"step:{no}:{name}", e.dt)
+        elif kind == "process_end":
+            rows.append((*run[:3], "process", (e.dt - run[3]) // timedelta(milliseconds=1)))
+    return rows
+
+
+def baseline_truth(builders: list[PmBuilder], days: int, cv: float) -> dict:
+    """정상 기준 세트(-240)의 정답. 항목마다 정해 둔 평균·σ(Step만)·비교 기간의 기대 차이와, 생성한 공정에서 잰 기간별
+    수·평균·σ(모집단 σ, BE와 같음)."""
+    compare = f"{START + timedelta(days=days - 1):%Y%m%d}"
+    pm, shifted, shifted_no, share = BASELINE_SHIFT
+    shift_ms = step_seconds(shifted, shifted_no) * 1000 * share
+    found: dict[tuple, dict[str, list[int]]] = {}
+    for builder in builders:
+        for ptype, recipe, date, key, ms in run_times(builder):
+            found.setdefault((builder.pm, ptype, recipe, key), {"baseline": [], "compare": []})["compare" if date == compare else "baseline"].append(ms)
+    items = []
+    for (item_pm, ptype, recipe, key), periods in sorted(found.items()):
+        row = {"pm": item_pm, "process_type": ptype, "recipe": recipe, "key": key}
+        if key != "process":
+            mean = step_seconds(recipe, int(key.split(":")[1])) * 1000
+            row["set"] = {"mean_ms": mean, "sigma_ms": round(mean * cv, 3)}
+        hit = (item_pm, ptype, recipe) == (pm, "PROC", shifted) and key in ("process", f"step:{shifted_no}:{RECIPE_STEPS[shifted][shifted_no - 1][0]}")
+        row["expected_shift_ms"] = shift_ms if hit else 0
+        for period, values in periods.items():
+            row[period] = {"count": len(values), "mean_ms": round(statistics.fmean(values), 3),
+                           "sigma_ms": round(statistics.pstdev(values), 3)} if values else None
+        items.append(row)
+    return {"cv": cv, "baseline_dates": [f"{START + timedelta(days=d):%Y%m%d}" for d in range(days - 1)], "compare_dates": [compare],
+            "shift": {"pm": pm, "process_type": "PROC", "recipe": shifted, "step_no": shifted_no, "share": share},
+            "items": items}
+
+
 def process_rows(builder: PmBuilder, folder: str, refs: dict[str, str]) -> list[dict]:
     """공정 정답(truth/processes.jsonl) 한 줄씩. refs: 공정 시작 이벤트 ID → 공정 파일의 `상대경로:행`.
     PROC·POST는 따로 한 줄이다(D03, 묶지 않음). End가 없는 공정(로그가 끊김)도 끝 시각·상태를 비워 남긴다."""
@@ -298,9 +362,11 @@ def prepare(output: Path) -> None:
 
 
 def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, variation: float = 0.15,
-                  alarm_layout: str = "pm", scenarios: dict[int, tuple[str, str]] | None = None, patched: bool = False) -> dict:
+                  alarm_layout: str = "pm", scenarios: dict[int, tuple[str, str]] | None = None, patched: bool = False,
+                  step_cv: float = 0.0) -> dict:
     """scenarios: {PM 번호: (시나리오, "HH:MM")} — 첫날 그 시각 이후 첫 공정을 그 시나리오의 대상 공정으로 만든다.
-    patched: 패치 후(B) 세트(-211). 같은 인자로 만든 사이트와 PATCH_* 차이만 다르고, 기대 차이를 truth/patch_diff.json에 쓴다."""
+    patched: 패치 후(B) 세트(-211). 같은 인자로 만든 사이트와 PATCH_* 차이만 다르고, 기대 차이를 truth/patch_diff.json에 쓴다.
+    step_cv: 0보다 크면 정상 기준 세트(-240). Step 길이를 σ = 평균 × step_cv로 뽑고 정답을 truth/baseline_truth.json에 쓴다."""
     scenarios = scenarios or {}
     if pms < 1 or days < 1 or not 0 <= variation <= 1 or alarm_layout not in ("pm", "equipment"):
         raise ValueError("pms·days는 1 이상, variation은 0~1, alarm_layout은 pm 또는 equipment")
@@ -308,12 +374,18 @@ def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, 
         raise ValueError(f"시나리오는 PM 1~{pms}에 {sorted(SCENARIOS)} 중 하나")
     if patched and scenarios:
         raise ValueError("패치 후 세트에는 시나리오를 넣지 않는다(중단된 공정에는 늘릴 Step·경고 자리가 없다)")
+    if step_cv and (not 0 < step_cv <= 0.5 or days < 2 or pms < int(BASELINE_SHIFT[0].removeprefix("Module")) or scenarios or patched):
+        raise ValueError(f"정상 기준 세트는 step_cv 0~0.5, 기준·비교 기간 2일 이상, {BASELINE_SHIFT[0]}이 있어야 하고 시나리오·패치는 넣지 않는다")
     builders = []
     for n in range(1, pms + 1):  # 다 만든 뒤에 쓴다: 중간에 실패하면 반쯤 쓴 폴더가 남지 않게
         pm, alarm_pm = f"Module{n}", f"PM{n}"
         scenario, at = scenarios.get(n, (None, None))
         inject_at = datetime.combine(START.date(), datetime.strptime(at, "%H:%M").time()) if at else None
-        builder = PmBuilder(pm, random.Random(f"{seed}:{pm}").getrandbits(64), variation, scenario, n, pms).build_site(days, inject_at)
+        builder = PmBuilder(pm, random.Random(f"{seed}:{pm}").getrandbits(64), variation, scenario, n, pms)
+        if step_cv:
+            builder.step_cv, builder.step_rng = step_cv, random.Random(f"{seed}:{pm}:steps")
+            builder.shift_day = (START + timedelta(days=days - 1)).date()
+        builder.build_site(days, inject_at)
         if patched:
             builder.apply_patch()
         builders.append((builder, alarm_pm))
@@ -382,6 +454,8 @@ def generate_site(output: Path, *, pms: int = 3, days: int = 2, seed: int = 42, 
             "patch": {"step": PATCH_STEP, "warning": PATCH_WARNING, "alarm": PATCH_ALARM},
             "differences": [d for b, _ in builders for d in b.patch_diff],
         })
+    if step_cv:
+        write_json(output / "truth" / "baseline_truth.json", baseline_truth([b for b, _ in builders], days, step_cv))
     write_json(output / "truth" / "metadata.json", metadata)
     return metadata
 
@@ -391,6 +465,14 @@ def generate_ab(output: Path, *, pms: int = 3, days: int = 1, seed: int = 42, va
     기본 1일: 자정을 넘는 공정이 없어 하루 분석 하나가 날짜 하나의 차이 정답과 그대로 맞는다."""
     generate_site(output / "A", pms=pms, days=days, seed=seed, variation=variation)
     return generate_site(output / "B", pms=pms, days=days, seed=seed, variation=variation, patched=True)
+
+
+def generate_baseline(output: Path, *, pms: int = 3, days: int = 3, seed: int = 42, variation: float = 0.15,
+                      cv: float = 0.05) -> dict:
+    """정상 기준 세트(-240): 마지막 날 앞은 기준 기간, 마지막 날은 비교 기간이다. 정답은 truth/baseline_truth.json."""
+    if cv <= 0:  # generate_site는 0을 '기준 세트 아님'으로 읽어 정답 없는 보통 사이트를 만든다
+        raise ValueError("cv는 0보다 커야 한다")
+    return generate_site(output, pms=pms, days=days, seed=seed, variation=variation, step_cv=cv)
 
 
 def text_bytes(builder: RunBuilder, events: list) -> int:
@@ -528,7 +610,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--pms", type=int, default=3)
-    parser.add_argument("--days", type=int, help="기본 2일(--ab는 1일)")
+    parser.add_argument("--days", type=int, help="기본 2일(--ab는 1일, --baseline은 3일)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--normal-variation", type=float, default=0.15)
     parser.add_argument("--demo", action="store_true", help="멘토 시연용: 설비 1 · PM 3 · 1일 · PM마다 오류 시나리오 1건 + README")
@@ -536,6 +618,8 @@ def main():
     parser.add_argument("--size-mb", type=float, default=176)
     parser.add_argument("--submodules", type=int, default=90)
     parser.add_argument("--ab", action="store_true", help="패치 전후 비교용(-211): <output>/A · <output>/B, 기대 차이는 B/truth/patch_diff.json")
+    parser.add_argument("--baseline", action="store_true", help="정상 기준 세트(-240): Step 길이 σ = 평균 × --cv, 마지막 날은 비교 기간")
+    parser.add_argument("--cv", type=float, default=0.05)
     args = parser.parse_args()
     if args.demo:
         output = args.output or PROJECT_ROOT / "datasets" / "demo"
@@ -550,6 +634,10 @@ def main():
         output = args.output or PROJECT_ROOT / "datasets" / "patch-ab"
         meta = generate_ab(output, pms=args.pms, days=1 if args.days is None else args.days, seed=args.seed,
                            variation=args.normal_variation)
+    elif args.baseline:
+        output = args.output or PROJECT_ROOT / "datasets" / "baseline-set"
+        meta = generate_baseline(output, pms=args.pms, days=3 if args.days is None else args.days, seed=args.seed,
+                                 variation=args.normal_variation, cv=args.cv)
     else:
         output = args.output or PROJECT_ROOT / "datasets" / "site-small"
         meta = generate_site(output, pms=args.pms, days=2 if args.days is None else args.days, seed=args.seed,

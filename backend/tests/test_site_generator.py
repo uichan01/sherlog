@@ -1,11 +1,13 @@
 """합성 사이트 생성기(S15P31B107-170, -207, -171): PM별 로그·알람 루트, 시간 파일, CRLF, 재현성, 기본 프로파일로 모든 줄을
 정답대로 읽는지, 시연 세트(설비 하나 알람 · 오류 시나리오 3건)의 사건 정답이 실제 줄을 가리키는지,
 공정 정답(processes.jsonl)이 파서가 읽은 공정 시작과 같고 FOUP 배정·자정 넘김·고정 wafer id 규칙을 지키는지,
-패치 전후 비교 세트(-211)의 B가 A와 차이 정답만큼만 다른지."""
+패치 전후 비교 세트(-211)의 B가 A와 차이 정답만큼만 다른지, 정상 기준 세트(-240)의 정답 평균·σ가 로그에서 잰 값과 맞는지."""
 
 import hashlib
 import json
+import math
 import re
+import statistics
 import sys
 from collections import Counter
 from datetime import datetime, timedelta
@@ -20,8 +22,8 @@ from parsing.profile import ParsingProfile
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "log_generator"))
-from generate_site import (DEMO_SCENARIOS, PATCH_ALARM, PATCH_STEP, PATCH_WARNING, generate_ab, generate_site,  # noqa: E402
-                           write_demo_readme)
+from generate_site import (DEMO_SCENARIOS, PATCH_ALARM, PATCH_STEP, PATCH_WARNING, generate_ab, generate_baseline,  # noqa: E402
+                           generate_site, write_demo_readme)
 
 PROFILE = ParsingProfile.model_validate_json((REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json").read_text(encoding="utf-8"))
 FIELDS = ("log_type", "ts", "pm", "event_type", "level", "process_type", "submodule", "function", "args", "status")
@@ -51,6 +53,12 @@ def ab(tmp_path_factory):
 def patched(ab):
     out, meta = ab
     return out / "B", meta
+
+
+@pytest.fixture(scope="module")
+def baseline(tmp_path_factory):
+    out = tmp_path_factory.mktemp("baseline") / "baseline-set"
+    return out, generate_baseline(out, pms=3, days=3, seed=42)
 
 
 def line_at(out, ref):
@@ -95,7 +103,7 @@ def test_files_are_crlf_and_an_hour_file_holds_only_its_hour(site):
         assert lines and all(line.startswith(stamp) for line in lines), path
 
 
-@pytest.mark.parametrize("name", ["site", "demo", "patched"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline"])
 def test_default_profile_reads_every_line_as_labelled(name, request):
     out, meta = request.getfixturevalue(name)
     by_type = {t.log_type: t for t in PROFILE.log_types}
@@ -123,7 +131,7 @@ def test_default_profile_reads_every_line_as_labelled(name, request):
     assert not wrong, f"{len(wrong)}줄 불일치, 예: {wrong[:3]}"
 
 
-@pytest.mark.parametrize("name", ["site", "demo", "patched"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline"])
 def test_the_same_function_never_overlaps_itself_on_one_pm(name, request):
     out, _ = request.getfixturevalue(name)
     state = {}
@@ -141,7 +149,7 @@ def rows_of(out):
     return [json.loads(line) for line in (out / "truth" / "processes.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
-@pytest.mark.parametrize("name", ["site", "demo", "patched"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline"])
 def test_process_truth_matches_the_process_starts_the_parser_reads(name, request):
     out, meta = request.getfixturevalue(name)
     by_type = {t.log_type: t for t in PROFILE.log_types}
@@ -160,7 +168,7 @@ def test_process_truth_matches_the_process_starts_the_parser_reads(name, request
         assert parsed and sorted(parsed) == sorted((r["date"], r["process_type"], r["evidence"]) for r in rows)
 
 
-@pytest.mark.parametrize("name", ["site", "demo", "patched"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline"])
 def test_wafers_follow_the_foup_rule_and_processes_never_overlap(name, request):
     out, meta = request.getfixturevalue(name)
     chambers, seen = len(meta["pms"]), set()
@@ -282,12 +290,14 @@ def measured(out):
         counts[x["pm"], date, x["submodule"], x["event_type"], x["level"]] += 1
         if x["event_type"] == "process_run":
             recipe = re.search(r"/(\w+)\.rcp", line_at(out, f"{x['source_file']}:{x['line_no']}")).group(1)
-            key, start, prev, step = (x["pm"], x["process_type"], recipe, date), ts, ts, 0
-        elif x["event_type"] in ("step_run", "process_end"):  # Step 끝은 다음 Step 시작, 마지막 Step은 End(BE 정상 기준과 같음)
-            if step:
+            key, start, prev, step, open_step = (x["pm"], x["process_type"], recipe, date), ts, ts, 0, False
+        elif x["event_type"] in ("step_run", "process_note", "process_end"):
+            if open_step:  # Step 끝은 그 뒤 첫 공정 줄(다음 Step·Post Process 줄·End). BE 정상 기준(-80)과 같다
                 times.setdefault((*key, step), []).append((ts - prev) // timedelta(milliseconds=1))
-            prev, step = ts, step + 1
-            if x["event_type"] == "process_end":
+                open_step = False
+            if x["event_type"] == "step_run":
+                prev, step, open_step = ts, step + 1, True
+            elif x["event_type"] == "process_end":
                 times.setdefault((*key, "process"), []).append((ts - start) // timedelta(milliseconds=1))
     for x in labels:
         if x["event_type"] == "alarm_act":
@@ -336,3 +346,56 @@ def test_b_keeps_every_a_line_and_only_moves_the_lines_after_the_longer_step(ab)
     extra = alarm_lines(out / "B") - alarm_lines(out / "A")
     assert extra and not alarm_lines(out / "A") - alarm_lines(out / "B")
     assert all(f"[{PATCH_ALARM[0]}]" in line for line in extra)
+
+
+def baseline_truth_of(out):
+    return json.loads((out / "truth" / "baseline_truth.json").read_text(encoding="utf-8"))
+
+
+def test_baseline_truth_matches_the_times_in_the_logs(baseline):
+    """정답의 기간별 수·평균·σ가 로그 줄에서 BE 정의로 잰 값과 같다(정답이 실제 줄과 어긋나면 BE 검증이 경고 없이 틀린다)."""
+    out, _ = baseline
+    truth = baseline_truth_of(out)
+    found = {}
+    for (pm, ptype, recipe, date, key), values in measured(out)[0].items():
+        period = "compare" if date in truth["compare_dates"] else "baseline"
+        found.setdefault((pm, ptype, recipe, key), {"baseline": [], "compare": []})[period] += values
+    for item in truth["items"]:
+        key = "process" if item["key"] == "process" else int(item["key"].split(":")[1])
+        for period, values in found.pop((item["pm"], item["process_type"], item["recipe"], key)).items():
+            want = item[period]
+            assert (want and (want["count"], want["mean_ms"], want["sigma_ms"])) == (
+                values and (len(values), round(statistics.fmean(values), 3), round(statistics.pstdev(values), 3))), (item, period)
+    assert not found and truth["items"]
+
+
+def test_baseline_set_draws_the_set_mean_and_sigma_and_shifts_one_step(baseline):
+    """허용 오차: 평균은 항목·기간마다 표준오차의 4배 안, σ는 모든 Step 실행을 합친 비율이 1 ± 0.1. 비교 기간에는
+    정한 한 Step만 평균이 shift만큼 길고, 그 차이는 잡음보다 충분히 크다."""
+    out, _ = baseline
+    truth = baseline_truth_of(out)
+    steps = [item for item in truth["items"] if "set" in item]
+    spread = runs = 0
+    for item in steps:
+        mean, sigma = item["set"]["mean_ms"], item["set"]["sigma_ms"]
+        assert sigma == pytest.approx(mean * truth["cv"])
+        for period, shift in (("baseline", 0), ("compare", item["expected_shift_ms"])):
+            got = item[period]
+            if got:
+                assert abs(got["mean_ms"] - mean - shift) <= 4 * sigma / math.sqrt(got["count"]), (item, period)
+                spread += got["count"] * (got["sigma_ms"] ** 2 + (got["mean_ms"] - mean - shift) ** 2) / sigma ** 2
+                runs += got["count"]
+    assert math.sqrt(spread / runs) == pytest.approx(1, abs=0.1)
+    (shifted,) = [item for item in steps if item["expected_shift_ms"]]
+    shift = truth["shift"]
+    assert (shifted["pm"], shifted["recipe"], shifted["key"].split(":")[1]) == (shift["pm"], shift["recipe"], str(shift["step_no"]))
+    assert shifted["expected_shift_ms"] == pytest.approx(shifted["set"]["mean_ms"] * shift["share"])
+    delta = shifted["compare"]["mean_ms"] - shifted["baseline"]["mean_ms"]
+    noise = shifted["set"]["sigma_ms"] * math.sqrt(1 / shifted["baseline"]["count"] + 1 / shifted["compare"]["count"])
+    assert abs(delta - shifted["expected_shift_ms"]) <= 4 * noise and delta > 3 * noise
+
+
+def test_baseline_set_rejects_what_it_cannot_make(tmp_path):
+    for kwargs in (dict(days=1), dict(pms=1), dict(cv=0.0), dict(cv=0.6)):  # 비교 기간이 없거나, 늘릴 PM이 없거나, σ가 이상하다
+        with pytest.raises(ValueError):
+            generate_baseline(tmp_path / "x", **kwargs)

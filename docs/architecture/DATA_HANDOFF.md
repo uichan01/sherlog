@@ -219,6 +219,12 @@ python log_generator/generate_site.py --demo --output datasets/demo   # 로그 �
 python log_generator/generate_site.py --ab --output datasets/patch-ab   # PM 3대 × 1일 두 세트
 ```
 
+**정상 기준 세트(-240):** 정상 기준 편차·σ 히트맵(BE -82)과 모듈 비교(-83)를 시험할 때 쓴다. Step 길이를 평균(레시피·Step마다 고정값)과 σ(평균의 5%)로 뽑는다. PM 3대 × 3일이고, 앞 2일이 기준 기간, 마지막 날이 비교 기간이다. 비교 기간에는 Module2 `TEST_RCP_01` PROC Step 3만 평균이 20% 길다(약 4σ). 기준 기간 공정으로 정상 기준을 만들고 비교 기간 공정을 비교하면 그 Step만 크게 벗어나야 한다. 비교 기간의 PM1~3을 모듈 비교로 나란히 놓으면 PM2의 그 Step만 약 20% 길다. 정답 `truth/baseline_truth.json`에는 항목(PM·레시피·`process`/`step:번호:이름`)마다 정해 둔 평균·σ와 기대 차이, 기간별로 잰 수·평균·σ(BE와 같은 정의)가 있다. 형식은 [`log_generator/README.md`](../../log_generator/README.md)에 있다.
+
+```bash
+python log_generator/generate_site.py --baseline --output datasets/baseline-set   # PM 3대 × 3일, Step σ = 평균의 5%
+```
+
 **실제 규모 하루(-175):** 저장·조회 속도를 잴 때 쓴다(BE -84 등). PM 3대 × 1일, PM마다 약 176MB·205만 줄·파일 2,229개로 실제 환경 수치에 맞췄다. 모듈 설정은 위 사이트와 같고(`{날짜}/PM1`, `pm`=`Module1`) 알람 파일은 없다. 정답은 공정 단위(`truth/processes.jsonl`, 위와 같은 형식)뿐이다. DATA 측정값(파싱 작업자 4개 23초, 저장 줄당 594B·하루 약 1.1GB·73초)은 설계 9장에 있다.
 
 ```bash
