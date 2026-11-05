@@ -1,10 +1,11 @@
-import { moveMonth } from './calendar.ts'
+import { formatDate, moveMonth } from './calendar.ts'
 import type { CalendarDay, DaySummary, LogSelection, LogSelectionAdapter, LogSelectionDraft, ModuleInfo, PathSource } from './types.ts'
 
 export interface SelectionState {
   modules: ModuleInfo[]; moduleId: string; month: string; date: string
   dates: string[]
   days: CalendarDay[]; summary: DaySummary | null
+  counts: Record<string, number>  // file count of every selected date, loaded with the summary
   selectedPath: string; pathSource: PathSource
   registering: boolean; calendarLoading: boolean; summaryLoading: boolean
   registrationError: string; calendarError: string; summaryError: string
@@ -12,7 +13,7 @@ export interface SelectionState {
 }
 export class SelectionModel {
   private state: SelectionState = {
-    modules: [], moduleId: '', month: '2026-10', date: '', dates: [], days: [], summary: null,
+    modules: [], moduleId: '', month: '2026-10', date: '', dates: [], days: [], summary: null, counts: {},
     selectedPath: '', pathSource: 'browser-mock', registering: false, calendarLoading: false,
     summaryLoading: false, registrationError: '', calendarError: '', summaryError: '', dateNotice: ''
   }
@@ -52,9 +53,9 @@ export class SelectionModel {
       const selected=restored||registration.modules.find(row=>row.id===registration.defaultModuleId&&row.access==='available')||registration.modules.find(row=>row.access==='available')
       this.pendingDraft=null
       this.patch({modules:registration.modules,moduleId:selected?.id||'',month:draft?.month||registration.initialMonth,date:restored?draft!.date:'',dates:restored?[...new Set(draft!.dates||[draft!.date])].filter(Boolean).slice(0,10):[],registering:false})
-      if(selected)await this.loadMonth()
-      if(draft?.moduleId&&!restored&&request===this.registerRequest)this.patch({dateNotice:'보관한 모듈의 경로나 접근 상태가 달라졌어요. 모듈과 날짜를 다시 선택해 주세요.'})
-    }catch(error){if(request===this.registerRequest)this.patch({registering:false,registrationError:error instanceof Error?error.message:'등록된 설정을 불러오지 못했어요.'})}
+      if(selected)await this.loadMonth(!restored)
+      if(draft?.moduleId&&!restored&&request===this.registerRequest)this.patch({dateNotice:'보관한 모듈의 경로나 접근 상태 변경됨 · 모듈과 날짜 다시 선택'})
+    }catch(error){if(request===this.registerRequest)this.patch({registering:false,registrationError:error instanceof Error?error.message:'등록된 설정 조회 실패'})}
   }
   snapshot = (): SelectionState => this.state
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
@@ -62,7 +63,7 @@ export class SelectionModel {
   private clearSummary() {
     this.summaryRequest++
     this.summaryAbort?.abort()
-    this.patch({ summary: null, summaryError: '', summaryLoading: false })
+    this.patch({ summary: null, counts: {}, summaryError: '', summaryLoading: false })
   }
   async registerPath(path: string, pathSource: PathSource) {
     const request = ++this.registerRequest
@@ -77,25 +78,33 @@ export class SelectionModel {
       await this.loadMonth()
     } catch (error) {
       if (request !== this.registerRequest) return
-      this.patch({ registering: false, registrationError: error instanceof Error ? error.message : '경로를 등록하지 못했어요.' })
+      this.patch({ registering: false, registrationError: error instanceof Error ? error.message : '경로 등록 실패' })
     }
   }
-  async loadMonth() {
+  // seek: when this month has no logs, open the latest earlier month that has some
+  async loadMonth(seek = false) {
     const request = ++this.calendarRequest
     this.calendarAbort?.abort()
     const abort = this.calendarAbort = new AbortController()
     this.patch({ days: [], calendarError: '', calendarLoading: true, dateNotice: '' })
     try {
-      const days = await this.adapter.getMonth(this.state.moduleId, this.state.month, abort.signal)
+      const start = this.state.month
+      let days = await this.adapter.getMonth(this.state.moduleId, start, abort.signal)
+      // shortcut: looks back 12 months at most; an older last log keeps the starting month, add a latest-date API if that matters
+      for (let back = 1; seek && back <= 12 && !days.some(day => day.hasLogs); back++) {
+        if (request !== this.calendarRequest) return
+        const earlier = moveMonth(start, -back), found = await this.adapter.getMonth(this.state.moduleId, earlier, abort.signal)
+        if (request === this.calendarRequest && found.some(day => day.hasLogs)) { days = found; this.patch({ month: earlier }) }
+      }
       if (request !== this.calendarRequest) return
       const date = this.state.date
       const month=this.state.month.replace('-','')
       const dates=this.source==='backend'?this.state.dates.filter(value=>!value.startsWith(month)||days.some(day=>day.date===value&&day.hasLogs)):[]
       const available = Boolean(date && (date.startsWith(month)?days.some(day => day.date === date && day.hasLogs):dates.includes(date)))
-      this.patch({ days, dates, calendarLoading: false, date: available ? date : dates[0]||'', dateNotice: date && !available ? '선택한 모듈에는 해당 날짜의 로그 폴더가 없어요. 다른 날짜를 선택해 주세요.' : '' })
+      this.patch({ days, dates, calendarLoading: false, date: available ? date : dates[0]||'', dateNotice: date && !available ? '선택한 모듈에 이 날짜의 로그 폴더 없음 · 다른 날짜 선택' : '' })
       if (this.state.date) await this.loadSummary()
     } catch (error) {
-      if (request === this.calendarRequest) this.patch({ calendarError: this.source==='backend'&&error instanceof Error?error.message:'날짜 목록을 불러오지 못했어요.', calendarLoading: false })
+      if (request === this.calendarRequest) this.patch({ calendarError: this.source==='backend'&&error instanceof Error?error.message:'날짜 목록 조회 실패', calendarLoading: false })
     }
   }
   async changeMonth(delta: number) {
@@ -108,13 +117,13 @@ export class SelectionModel {
     if (!module || module.access !== 'available' || module.id === this.state.moduleId) return
     this.clearSummary()
     this.patch({ moduleId, ...(this.source==='backend'?{dates:[],date:''}:{}) })
-    await this.loadMonth()
+    await this.loadMonth(this.source==='backend')
   }
   async chooseDate(date: string) {
     if (!this.state.days.some(day => day.date === date && day.hasLogs) || this.state.calendarLoading) return
     if(this.source==='backend'){
       const dates=this.state.dates.includes(date)?this.state.dates.filter(value=>value!==date):[...this.state.dates,date].sort()
-      if(dates.length>10){this.patch({dateNotice:'날짜는 한 번에 최대 10개까지 선택할 수 있어요.'});return}
+      if(dates.length>10){this.patch({dateNotice:'날짜는 최대 10개'});return}
       this.clearSummary();this.patch({dates,date:dates.includes(date)?date:dates[0]||'',dateNotice:''})
     }else{this.clearSummary();this.patch({ date, dateNotice: '' })}
     await this.loadSummary()
@@ -124,35 +133,45 @@ export class SelectionModel {
     const dates=this.state.dates.filter(value=>value!==date)
     this.clearSummary();this.patch({dates,date:this.state.date===date?dates[0]||'':this.state.date,dateNotice:''});await this.loadSummary()
   }
-  async loadSummary(cursor?: string) {
+  // The previewed date first, then every other selected date: each becomes its own analysis, so each needs files.
+  async loadSummary() {
     const { date, moduleId } = this.state
     if (!date || !moduleId) return
     this.clearSummary()
     const request = ++this.summaryRequest
     const abort = this.summaryAbort = new AbortController()
     this.patch({ summaryLoading: true })
+    let current = date
     try {
-      const summary = await this.adapter.getSummary(moduleId, date, abort.signal)
-      if (request !== this.summaryRequest) return
-      if (summary.date !== date || !Number.isSafeInteger(summary.file_count) || summary.file_count < 0) throw new Error('Mismatched summary')
-      this.patch({ summary, summaryLoading: false })
+      const counts: Record<string, number> = {}
+      let summary: DaySummary | null = null
+      for (const value of [date, ...this.state.dates.filter(item => item !== date)]) {
+        current = value
+        const day = await this.adapter.getSummary(moduleId, value, abort.signal)
+        if (request !== this.summaryRequest) return
+        if (day.date !== value || !Number.isSafeInteger(day.file_count) || day.file_count < 0) throw new Error('Mismatched summary')
+        counts[value] = day.file_count; summary ??= day
+      }
+      this.patch({ summary, counts, summaryLoading: false })
     } catch (error) {
-      if (request === this.summaryRequest) this.patch({ summaryError: this.source==='backend'&&error instanceof Error?error.message:'로그 요약을 불러오지 못했어요. 다시 조회해 주세요.', summaryLoading: false })
+      const message = this.source==='backend'&&error instanceof Error?error.message:'로그 요약 조회 실패 · 다시 조회'
+      if (request === this.summaryRequest) this.patch({ summaryError: current === date ? message : `${formatDate(current)}: ${message}`, summaryLoading: false })
     }
   }
   blockedReason(): string {
     const state = this.state
-    if (state.registering) return '저장된 모듈과 접근 상태를 확인하고 있어요.'
-    if (state.registrationError) return '설정·접근 상태를 다시 조회해 주세요.'
-    if (!state.modules.length) return this.source==='backend'?'분석 설정에서 모듈과 로그 경로를 등록해 주세요.':'먼저 로그 폴더를 등록해 주세요.'
-    if (!state.moduleId) return '접근 가능한 모듈이 없어요. 경로와 권한을 확인해 주세요.'
-    if (state.calendarLoading) return '로그가 있는 날짜를 조회하고 있어요.'
-    if (state.calendarError) return '날짜 목록을 다시 조회해 주세요.'
-    if (!state.date) return '로그가 있는 날짜를 선택해 주세요.'
-    if (!state.modules.some(m => m.id === state.moduleId && m.access === 'available')) return '접근 가능한 모듈을 선택해 주세요.'
-    if (state.summaryLoading) return '선택한 로그의 요약을 조회하고 있어요.'
-    if (state.summaryError) return '로그 요약을 다시 조회해 주세요.'
-    if (!state.summary?.file_count) return '분석할 로그 파일이 없어요.'
+    if (state.registering) return '저장된 모듈과 접근 상태 확인 중'
+    if (state.registrationError) return '설정·접근 상태 다시 조회 필요'
+    if (!state.modules.length) return this.source==='backend'?'분석 설정에서 모듈과 로그 경로 등록 필요':'로그 폴더 등록 필요'
+    if (!state.moduleId) return '접근 가능한 모듈 없음 · 경로와 권한 확인'
+    if (state.calendarLoading) return '로그가 있는 날짜 조회 중'
+    if (state.calendarError) return '날짜 목록 다시 조회 필요'
+    if (!state.date) return '로그가 있는 날짜 선택 필요'
+    if (!state.modules.some(m => m.id === state.moduleId && m.access === 'available')) return '접근 가능한 모듈 선택 필요'
+    if (state.summaryLoading) return '날짜별 파일 수 조회 중'
+    if (state.summaryError) return '날짜별 파일 수 다시 조회 필요'
+    const empty = [state.date, ...state.dates].find(value => !state.counts[value])
+    if (!state.summary?.file_count || empty) return `${formatDate(empty || state.date)}: 분석할 로그 파일 없음`
     return ''
   }
   selection(): LogSelection | null {

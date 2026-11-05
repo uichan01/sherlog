@@ -22,24 +22,18 @@ let app
   await page.getByRole('button', { name: '새 분석 시작', exact: true }).click()
   const main = page.locator('.log-selection-main'), summary = main.locator('.selection-log-preview')
   await main.getByRole('button', { name: `${date.slice(0,4)}/${date.slice(4,6)}/${date.slice(6)} 날짜 폴더 있음`, exact: true }).click()
-  await expect(summary.locator('tbody tr')).toHaveCount(106)
+  await expect(summary).toContainText('파일 106개')
   for (const theme of ['light', 'dark']) for (const [width, height] of [[1440,1000], [1280,720], [1000,768], [800,900]]) {
     await page.setViewportSize({ width, height })
     await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme)
     const geometry = await summary.evaluate(panel => {
-      const body = panel.querySelector('.selection-log-preview-body'), files = panel.querySelector('.catalog-files-scroll')
+      const body = panel.querySelector('.selection-log-preview-body')
       const bounds = panel.getBoundingClientRect(), bodyBounds = body.getBoundingClientRect()
-      return { bodyFits: body.scrollHeight <= body.clientHeight + 1, bodyVisible: bodyBounds.top >= bounds.top && bodyBounds.bottom <= bounds.bottom + 1, fileHeight: files.clientHeight, rows: files.querySelectorAll('tbody tr').length, overflow: document.documentElement.scrollWidth > innerWidth }
+      return { bodyFits: body.scrollHeight <= body.clientHeight + 1, bodyVisible: bodyBounds.top >= bounds.top && bodyBounds.bottom <= bounds.bottom + 1, table: panel.querySelectorAll('table').length, overflow: document.documentElement.scrollWidth > innerWidth }
     })
-    expect(geometry).toMatchObject({ bodyFits: true, bodyVisible: true, rows: 106, overflow: false })
-    expect(geometry.fileHeight).toBeGreaterThanOrEqual(240)
-    const count = summary.getByText('발견한 파일 106개', { exact: true })
+    expect(geometry).toMatchObject({ bodyFits: true, bodyVisible: true, table: 0, overflow: false })
+    const count = summary.getByText('파일 106개', { exact: true })
     await count.scrollIntoViewIfNeeded(); await expect(count).toBeInViewport()
-    const list = summary.locator('.catalog-files-scroll')
-    await list.evaluate(element => { element.scrollTop = element.scrollHeight })
-    await summary.locator('tbody tr').last().scrollIntoViewIfNeeded()
-    await expect(summary.locator('tbody tr').last()).toBeInViewport()
-    await list.evaluate(element => { element.scrollTop = 0 })
     await summary.getByRole('heading', { name: '찾은 로그', exact: true }).scrollIntoViewIfNeeded()
     await page.screenshot({ path: join(output, `${theme}-${width}-${height}.png`) })
   }
