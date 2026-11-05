@@ -1,13 +1,12 @@
 import { SherlogSelect } from '../../components/ui/select'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject } from 'react'
 import { RotateCcw } from 'lucide-react'
 import type { BackendApi } from '../../../../shared/backend.ts'
-import type { ApiAlarmBin, ApiAnalysisResponse, ApiTimelineOverview, ApiCoverage } from '../../../../shared/api-types.ts'
+import type { ApiAlarmBin, ApiAnalysisResponse } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { Badge } from '../../components/ui/badge'
 import { Card } from '../../components/ui/card'
 import { FollowupModel, classifications, purposes, activeAnalysis, type IncidentQuery } from './followupModel.ts'
-import type { TimelineFilters } from './model.ts'
 import { IncidentFeedback } from './IncidentFeedback'
 import { AiAnalysisResult } from './AiAnalysisResult'
 
@@ -37,7 +36,6 @@ function TobyResult({response,onEvidence}:{response:ApiAnalysisResponse;onEviden
     <p>입력 {shown(response.usage.input_tokens)} / 출력 {shown(response.usage.output_tokens)} 토큰</p>
   </section>
 }
-export function Coverage({rows}:{rows:ApiCoverage[]}){return <details><summary>관측 품질 {rows.length}개 · 빈 결과는 정상 판정이 아니에요</summary>{rows.map(row=><p key={row.source_root}>{row.source_root} · {row.state} · {row.stats?`파싱 성공 ${row.stats.ok}, 부분 ${row.stats.partial}, 실패 ${row.stats.unparsed}`:'통계 미제공'}{row.issues.map((x,i)=><span key={i}> · {x.code}: {x.message}</span>)}</p>)}</details>}
 function Status({load,retry}:{load:{loading:boolean;error:string};retry:()=>void}){return <>{load.loading&&<p role="status">조회 중…</p>}{load.error&&<div role="alert"><p>{load.error}</p><Button variant="outline" onClick={retry}>다시 조회</Button></div>}</>}
 const candidateLabels:Record<string,string>={alarm:'알람 관련 후보',error:'오류 관련 후보',structure:'구조 이상 후보',duration:'시간 이상 후보',parameter:'값 이상 후보'}
 const candidateLabel=(type:string,title:string)=>type==='error'&&/abort|중단|end function|end step/i.test(title)?'중단 관련 후보':candidateLabels[type]||'기타 후보'
@@ -80,9 +78,44 @@ export function Incidents({api,jobId,alarmBins=[],onEvidence,onClear,onExecution
   </section>
 }
 
-export function TimelineOverview({api,jobId,processId,filters,onRange}:{api:BackendApi;jobId:string;processId:string;filters:TimelineFilters;onRange:(filters:TimelineFilters)=>void}){
-  const [state,setState]=useState<{data:ApiTimelineOverview|null;error:string;loading:boolean}>({data:null,error:'',loading:true}),[revision,setRevision]=useState(0)
-  useEffect(()=>{let current=true;setState({data:null,error:'',loading:true});void api.getTimelineOverview({path:{job_id:jobId},query:{...filters,execution_id:processId}}).then(r=>{if(!current)return;if(!r.ok)throw Error(`분포 조회 실패 (${r.error.code})`);setState({data:r.data,error:'',loading:false})}).catch(()=>{if(current)setState({data:null,error:'분포를 조회하지 못했어요. 관측 0건으로 해석하지 않아요.',loading:false})});return()=>{current=false}},[api,jobId,processId,JSON.stringify(filters),revision])
-  const data=state.data,max=Math.max(1,...(data?.bins.map(x=>x.events)||[]))
-  return <section aria-label="실제 타임라인 미니맵"><h3>저장 이벤트 분포</h3><Status load={state} retry={()=>setRevision(x=>x+1)}/>{data&&<><p>{data.provisional?'진행 중 잠정 분포':'저장된 분포'} · 시각 미상 {data.untimed_count}개 · ERROR와 알람 수는 겹칠 수 있어요.</p><div className="actual-minimap">{data.bins.map((bin,i)=><button key={i} type="button" style={{height:`${Math.max(8,bin.events/max*100)}%`}} className={bin.errors?'is-error':''} title={`${bin.start}–${bin.end} · 이벤트 ${bin.events}, ERROR ${bin.errors}, 알람 ${bin.alarms}`} aria-label={`${bin.start}부터 ${bin.end} · 이벤트 ${bin.events}, ERROR ${bin.errors}, 알람 ${bin.alarms} · 구간 보기`} onClick={()=>onRange({...filters,start:bin.start,end:bin.end})}/>)}</div>{!data.bins.length&&<p>시각이 있는 선택 이벤트가 없어요.</p>}<Coverage rows={data.coverage}/><p className="caption">막대를 누르면 해당 구간으로 좁혀요. 전체 범위는 타임라인 필터 초기화로 복원해요.</p></>}</section>
+// -319: VS Code-like minimap beside the integrated log, replacing the separate distribution chart. Marks follow the rendered
+// rows (a wrapped message is taller); time marks show where along the process the view is. A click jumps to the row there
+// (an ERROR/WARN row close by wins) and highlights it; a drag scrolls.
+export function LogMinimap({target,rows}:{target:RefObject<HTMLDivElement|null>;rows:[id:string,tone:string,time:string][]}){
+  const [marks,setMarks]=useState<{top:number;height:number}[]>([]),[view,setView]=useState({top:0,height:1})
+  const drag=useRef<{y:number;moved:boolean}|null>(null)
+  const key=rows.map(row=>row.join(':')).join('|')
+  useLayoutEffect(()=>{
+    const box=target.current;if(!box)return
+    const ratio=()=>Math.max(1,box.scrollHeight)
+    const measureView=()=>setView({top:box.scrollTop/ratio(),height:Math.min(1,box.clientHeight/ratio())})
+    const measure=()=>{setMarks([...box.querySelectorAll<HTMLElement>('tbody tr')].map(row=>({top:row.offsetTop/ratio(),height:row.offsetHeight/ratio()})));measureView()}
+    measure()
+    const observer=new ResizeObserver(measure);observer.observe(box);if(box.firstElementChild)observer.observe(box.firstElementChild)
+    box.addEventListener('scroll',measureView,{passive:true})
+    return()=>{observer.disconnect();box.removeEventListener('scroll',measureView)}
+  },[target,key])
+  const times=[0,1,2,3,4].map(k=>nearest(marks,k/4,()=>0)).filter((index,k,all)=>index>=0&&all.findIndex(other=>rows[other]?.[2]===rows[index]?.[2])===k)
+  const fraction=(event:PointerEvent<HTMLDivElement>)=>{const rect=event.currentTarget.getBoundingClientRect();return Math.min(1,Math.max(0,(event.clientY-rect.top)/Math.max(1,rect.height)))}
+  const scrollTo=(event:PointerEvent<HTMLDivElement>)=>{const box=target.current;if(box)box.scrollTop=fraction(event)*box.scrollHeight-box.clientHeight/2}
+  const jump=(event:PointerEvent<HTMLDivElement>)=>{
+    const box=target.current,index=nearest(marks,fraction(event),i=>rows[i]?.[1]?0.012:0),row=box?.querySelectorAll<HTMLElement>('tbody tr')[index]
+    if(!box||!row)return
+    box.scrollTop=row.offsetTop-box.clientHeight/2+row.offsetHeight/2
+    row.classList.remove('is-located');void row.offsetWidth;row.classList.add('is-located')
+    window.setTimeout(()=>row.classList.remove('is-located'),1600)
+  }
+  return <div className="actual-log-minimap" aria-hidden="true" title="미니맵 · 빨강 ERROR · 노랑 WARN · 누르면 그 줄로 이동 · 끌면 스크롤"
+    onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);drag.current={y:event.clientY,moved:false}}}
+    onPointerMove={event=>{const d=drag.current;if(!d||!(event.buttons&1))return;if(Math.abs(event.clientY-d.y)>3)d.moved=true;if(d.moved)scrollTo(event)}}
+    onPointerUp={event=>{const d=drag.current;drag.current=null;if(d&&!d.moved)jump(event)}}>
+    <div className="actual-log-minimap-times">{times.map((index,k)=><time key={index} style={{top:`${marks[index].top*100}%`,transform:`translateY(-${k/Math.max(1,times.length-1)*100}%)`}}>{rows[index]?.[2]}</time>)}</div>
+    <div className="actual-log-minimap-track">{marks.map((mark,i)=><i key={rows[i]?.[0]??i} className={rows[i]?.[1]} style={{top:`${mark.top*100}%`,height:`max(1px, calc(${mark.height*100}% - 1px))`}}/>)}<span style={{top:`${view.top*100}%`,height:`${view.height*100}%`}}/></div>
+  </div>
+}
+// the row whose middle is closest to the fraction; bonus lets an ERROR/WARN row a few pixels away win over a plain row
+function nearest(marks:{top:number;height:number}[],fraction:number,bonus:(index:number)=>number){
+  let best=-1,distance=Infinity
+  marks.forEach((mark,i)=>{const d=Math.abs(mark.top+mark.height/2-fraction)-bonus(i);if(d<distance){best=i;distance=d}})
+  return best
 }

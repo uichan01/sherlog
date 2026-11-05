@@ -99,7 +99,7 @@ async function byDate(dialog, date) {
   expect(idBounds.width).toBeLessThanOrEqual(440)
   expect(idBounds.height).toBeLessThan(350)
   await idDialog.getByRole('button',{name:'ID 복사',exact:true}).click()
-  await expect(idDialog.getByRole('status')).toHaveText('실행 ID를 복사했어요.')
+  await expect(idDialog.getByRole('status')).toHaveText('실행 ID 복사됨')
   expect(await app.evaluate(({clipboard})=>clipboard.readText())).toBe('p1')
   await page.screenshot({path:join(out,'EXECUTION_ID_DIALOG.png'),fullPage:true})
   await page.keyboard.press('Escape')
