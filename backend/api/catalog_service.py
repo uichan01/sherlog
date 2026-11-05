@@ -91,7 +91,7 @@ class CatalogService:
         text = request.selected_path
         if '{' in text or '}' in text or re.search(r'(^|[\\/])\(?MOCK\)?([\\/]|$)', text, re.I):
             invalid('selected_path')
-        validate_root(RootConfig(path_template=text + '/{날짜}', source_type='SYNTHETIC', masking_scope='unknown'), 'selected_path')
+        validate_root(RootConfig(path_template=text + '/{날짜}'), 'selected_path')
         result = await self.runner.run({'operation': 'infer', 'selected_path': text, 'target_date': request.target_date})
         if result.get('error') == 'invalid':
             invalid('selected_path')
@@ -100,7 +100,7 @@ class CatalogService:
     async def pm_candidates(self, request):
         """Names a module's lines carry, from a bounded head sample. Only a hint: the user confirms before PUT."""
         date_value(request.target_date)
-        validate_root(RootConfig(path_template=request.path_template, source_type='SYNTHETIC', masking_scope='unknown'), 'path_template')
+        validate_root(RootConfig(path_template=request.path_template), 'path_template')
         # Before any profile is approved for a new module, the shipped profile's `[time][module]` header applies.
         profile = (json.loads(DEFAULT_PROFILE.read_text(encoding='utf-8')) if request.profile_version is None
                    else self._profile(request.profile_version))
@@ -114,7 +114,7 @@ class CatalogService:
         text = request.selected_path
         if '{' in text or '}' in text or re.search(r'(^|[\\/])\(?MOCK\)?([\\/]|$)', text, re.I):
             invalid('selected_path')
-        validate_root(RootConfig(path_template=text + '/{날짜}', source_type='SYNTHETIC', masking_scope='unknown'), 'selected_path')
+        validate_root(RootConfig(path_template=text + '/{날짜}'), 'selected_path')
         result = await self.runner.run(request.model_dump(mode='json'), worker=DISCOVERY_WORKER)
         return ModuleDiscoveryResult(**self._result(result))
 

@@ -9,16 +9,14 @@ import { PmCandidatesModel } from './pmCandidates.ts'
 import { dateValue } from './pathTemplate.ts'
 import { folderSuggestions } from './moduleSuggestions.ts'
 import { pathProblem, type SettingsModel } from './model.ts'
-import type { SourceType } from './types.ts'
 import './module-registration.css'
 
 type RegistrationField = 'equipment' | 'pm' | 'aliases' | 'path' | 'scope'
-const sources: [SourceType, string][] = [['REAL_MASKED','설비 로그'], ['MENTOR_DUMMY','멘토 더미'], ['SYNTHETIC','합성 로그']]
 function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { settings: SettingsModel; onClose: () => void; returnFocus: HTMLButtonElement | null }) {
   const saved = useSyncExternalStore(settings.subscribe, settings.snapshot)
   const [paths] = useState(() => new PathTemplateModel(settings.inferPathTemplate, 'registration', ''))
   const state = useSyncExternalStore(paths.subscribe, paths.snapshot)
-  const [source, setSource] = useState<SourceType>('REAL_MASKED'), [scope, setScope] = useState('')
+  const [scope, setScope] = useState('')
   const [manual, setManual] = useState<string | null>(null), [picking, setPicking] = useState(false), [notice, setNotice] = useState(''), [pickError, setPickError] = useState('')
   const [equipment,setEquipment]=useState(''),[pm,setPm]=useState(''),[aliases,setAliases]=useState('')
   const [attempted, setAttempted] = useState(false)
@@ -57,7 +55,7 @@ function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { se
   }
   const locked = saved.saving || saved.loading || picking
   const template = manual ?? paths.selected('registration') ?? ''
-  const masking = source === 'SYNTHETIC' ? '합성 데이터' : source === 'MENTOR_DUMMY' ? '멘토 제공 더미 데이터' : scope.trim()
+  const masking = scope.trim()
   const folderName = folderSuggestions(state.path).name
   useEffect(()=>{candidates.reset()},[candidates,template,state.date])
   const aliasList=aliases?aliases.split(',').map(value=>value.trim()):[]
@@ -70,7 +68,6 @@ function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { se
   if (new Set(used).size !== used.length || aliasList.some(name=>!name)) errors.push({field:'aliases', message:'별칭이 비어 있거나 PM 이름과 중복돼요. 쉼표로 구분한 이름을 확인해 주세요.'})
   if (!template) errors.push({field:'path', message:'로그 폴더를 선택하고 날짜별 경로를 확인해 주세요.'})
   else if (pathProblem(template)) errors.push({field:'path', message:pathProblem(template)})
-  if (!masking) errors.push({field:'scope', message:'로그에서 가명으로 바꾼 항목을 적거나 아래 예시를 선택해 주세요.'})
   const invalid = (field: RegistrationField) => attempted && errors.some(error=>error.field===field)
   const fieldError = (field: RegistrationField) => invalid(field) ? <span className="module-field-error" id={`registration-${field}-error`}>{errors.find(error=>error.field===field)!.message}</span> : null
   const blocked = locked || names.loading || paths.busy() || saved.conflict || settings.dirty()
@@ -89,7 +86,7 @@ function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { se
     if (blocked) return
     setAttempted(true)
     if (errors.length) { focusField(errors[0].field); return }
-    const result = await settings.registerModule({ name: pm, equipmentId:equipment, aliases:aliasList, pathTemplate: template, sourceType: source, maskingScope: masking })
+    const result = await settings.registerModule({ name: pm, equipmentId:equipment, aliases:aliasList, pathTemplate: template, sourceType: 'REAL', maskingScope: masking })
     if (result && alive.current) onClose()
   }
   return <Dialog open onOpenChange={open => { if (!open && !locked) onClose() }}><DialogContent className="settings-dialog module-registration" showCloseButton={!locked} onCloseAutoFocus={event => { event.preventDefault(); returnFocus?.focus() }}>
@@ -114,14 +111,13 @@ function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { se
     {manual === null && state.result?.state === 'ambiguous' && <fieldset disabled={locked}><legend>날짜가 여러 위치에 있어요. 사용할 경로를 골라 주세요.</legend>{state.result.candidates.map(candidate => <label className="sl-check module-registration-candidate" key={candidate}><input type="radio" name="module-registration-path" checked={state.candidate === candidate} onChange={() => paths.choose(candidate)}/><span className="mono-2">{candidate}</span></label>)}</fieldset>}
     {state.error && <p role="alert">{state.error}</p>}
     {state.path && !paths.busy() && (state.error || state.result?.state === 'not_found') && <div><p className="caption">로그 날짜를 확인하거나 고급 설정에서 경로를 직접 입력해 주세요.</p><Button variant="outline" disabled={locked || Boolean(paths.reason())} onClick={() => void lookup()}>경로 다시 확인</Button></div>}
-    {source === 'REAL_MASKED' && <div className="module-masking-field">
-      <label className="settings-field"><span className="module-field-heading">마스킹 범위 <span className="module-required">필수</span></span><input ref={node=>{fieldRefs.current.scope=node??undefined}} aria-label="마스킹 범위" aria-required="true" aria-invalid={invalid('scope')} aria-describedby={`registration-masking-hint${invalid('scope')?' registration-scope-error':''}`} value={scope} disabled={locked} placeholder="예: 실제 설비 이름을 EQ-01로 바꿨어요" onChange={event => setScope(event.target.value)}/><span className="caption" id="registration-masking-hint">로그를 공유하기 전에 실제 이름을 가명으로 바꿨다면, 어떤 항목을 바꿨는지 적어 주세요. 이 입력으로 로그가 자동 변경되지는 않아요.</span>{fieldError('scope')}</label>
+    <div className="module-masking-field">
+      <label className="settings-field"><span className="module-field-heading">마스킹 범위 <span className="module-optional">선택 사항</span></span><input ref={node=>{fieldRefs.current.scope=node??undefined}} aria-label="마스킹 범위" aria-describedby={`registration-masking-hint${invalid('scope')?' registration-scope-error':''}`} value={scope} disabled={locked} placeholder="예: 실제 설비 이름을 EQ-01로 바꿨어요" onChange={event => setScope(event.target.value)}/><span className="caption" id="registration-masking-hint">이미 로그에서 가명으로 바꾼 항목이 있다면 적어 주세요. 비워 두어도 등록할 수 있어요. 이 입력으로 로그가 자동 변경되지는 않아요.</span>{fieldError('scope')}</label>
       <div className="module-masking-examples" role="group" aria-label="마스킹 범위 입력 예시"><span className="caption">실제로 바꾼 내용과 맞는 예시를 선택하거나 직접 입력하세요.</span>{['설비명만 가명으로 변경','설비명과 PM 이름을 가명으로 변경'].map(example=><Button key={example} variant="outline" size="sm" disabled={locked} onClick={()=>{setScope(example);fieldRefs.current.scope?.focus()}}>{example}</Button>)}</div>
-    </div>}
+    </div>
     <details ref={advancedRef} className="module-registration-details"><summary>고급 설정</summary>
       <div className="module-advanced-content">
         <section className="module-advanced-section"><label className="settings-field"><span className="module-field-heading">별칭 <span className="module-optional">선택 사항</span></span><input ref={node=>{fieldRefs.current.aliases=node??undefined}} aria-invalid={invalid('aliases')} aria-describedby={invalid('aliases')?'registration-aliases-error':undefined} aria-label="별칭" value={aliases} disabled={locked} placeholder="예: PM6, CH1" onChange={event=>setAliases(event.target.value)}/><span className="caption">같은 설비의 알람 등에서 다른 이름으로 적힐 때만 쉼표로 구분해요.</span>{fieldError('aliases')}</label></section>
-        <section className="module-advanced-section"><fieldset className="module-registration-sources" disabled={locked}><legend>데이터 종류</legend>{sources.map(([value,label]) => <label key={value} className={source === value ? 'is-selected' : ''}><input type="radio" name="module-registration-source" value={value} checked={source === value} onChange={() => setSource(value)}/>{label}</label>)}</fieldset></section>
         <section className="module-advanced-section"><h3 className="label-1">로그 경로 직접 입력</h3>{!needsDate && dateField}<label className="settings-field"><span>로그 경로 틀</span><input ref={manualRef} aria-invalid={invalid('path')} aria-describedby={invalid('path')?'registration-path-error':undefined} className="mono-2" value={template} disabled={locked} placeholder="D:\EQLog\{날짜}\PM1" onChange={event => setManual(event.target.value)}/></label><p className="caption">날짜가 바뀌는 위치에 {'{날짜}'}를 한 번 넣어요. 직접 입력한 경로는 폴더 접근이나 로그 내용을 확인한 결과가 아니에요.</p></section>
       </div>
     </details>

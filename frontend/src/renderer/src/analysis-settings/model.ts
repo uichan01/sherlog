@@ -1,7 +1,7 @@
 import type { DiscoveryRequest } from './moduleDiscovery.ts'
 import type { SettingsDestination } from '../components/navigation.ts'
 import type { FolderSelection } from '../../../shared/desktop.ts'
-import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, SettingsSnapshot, SettingsDates, SourceType } from './types.ts'
+import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, SettingsSnapshot, SettingsDates } from './types.ts'
 
 // 미리보기 API 연결판(-189)의 BE는 리눅스 컨테이너라 `/data/logs/...` 같은 서버 경로를 쓴다. Electron · 목업 빌드는 Windows 경로만.
 const SERVER_PATHS = import.meta.env?.VITE_SHERLOG_API === '1'
@@ -63,7 +63,7 @@ export function settingsProblems(data: SettingsData, allowEmpty = false): string
     }
     for(const [equipment,root] of Object.entries(data.alarmRoots??{})){
       if(!data.modules.some(row=>row.equipmentId===equipment))issues.push('알람 경로의 설비를 확인해 주세요.')
-      if(pathProblem(root.path_template)||!root.source_type||!root.masking_scope?.trim())issues.push(equipment+': 알람 경로·데이터 출처·마스킹 범위를 확인해 주세요.')
+      if(pathProblem(root.path_template))issues.push(equipment+': 알람 경로를 확인해 주세요.')
     }
   }
   for (const row of data.modules) { const issue = pathProblem(row.pathTemplate); if (issue) issues.push(`${row.name || '새 모듈'}: ${issue}`) }
@@ -104,10 +104,7 @@ export class SettingsModel {
     if(!this.adapter.pmCandidates)throw Error('PM 이름 후보 API가 연결되지 않았어요.')
     return this.adapter.pmCandidates(path,date,signal)
   }
-  problems(data = this.state.draft) { return settingsProblems(data,this.source==='backend').concat(this.source==='backend' ? [
-    ...data.modules.filter(row=>!row.sourceType||!row.maskingScope?.trim()).map(row=>row.name+': 데이터 출처와 마스킹 범위가 필요해요.'),
-    ...(data.alarmFileTemplate&&(!data.alarmSourceType||!data.alarmMaskingScope?.trim())?['알람 경로의 데이터 출처와 마스킹 범위가 필요해요.']:[]),
-  ] : []) }
+  problems(data = this.state.draft) { return settingsProblems(data,this.source==='backend') }
   async load() {
     if(!this.adapter.load||this.state.saving||this.state.picking)return
     this.clearDates();this.loadAbort?.abort();this.checkAbort.forEach(value=>value.abort());const generation=++this.generation,signal=(this.loadAbort=new AbortController()).signal
@@ -149,6 +146,7 @@ export class SettingsModel {
   async registerModule(values: Omit<SettingsModule,'id'>): Promise<boolean> { return this.registerModules([values]) }
   async registerModules(values: Omit<SettingsModule,'id'>[]): Promise<boolean> {
     if (this.busy() || this.dirty() || this.state.conflict) return false
+    values = values.map(value=>({...value,sourceType:value.sourceType ?? 'REAL',maskingScope:value.maskingScope?.trim() ?? ''}))
     const data = structuredClone(this.state.saved.data)
     if(!values.length)return false
     data.modules.push(...values.map(value=>({id:`custom-${crypto.randomUUID()}`,...value})))
@@ -198,7 +196,7 @@ export class SettingsModel {
       if(selected.status==='cancelled'){this.patch({notice:'알람 파일 선택을 취소했어요. 기존 파일 경로는 유지돼요.'});return}
       if(selected.status==='error')throw Error(selected.message)
       const value=inferAlarmTemplate(browserMock?'D:\\SCAMS\\Alarm\\20261014.log':selected.path)
-      this.patch({picking:''});if(equipmentId){const old=this.state.draft.alarmRoots?.[equipmentId];this.edit('alarmRoots',{...this.state.draft.alarmRoots,[equipmentId]:{path_template:value,source_type:old?.source_type as SourceType,masking_scope:old?.masking_scope||''}})}else this.edit('alarmFileTemplate',value)
+      this.patch({picking:''});if(equipmentId){const old=this.state.draft.alarmRoots?.[equipmentId];this.edit('alarmRoots',{...this.state.draft.alarmRoots,[equipmentId]:{path_template:value,source_type:old?.source_type ?? 'REAL',masking_scope:old?.masking_scope ?? ''}})}else this.edit('alarmFileTemplate',value)
       this.patch({notice:browserMock?'브라우저 목업 알람 파일 경로예요. 실제 파일을 선택하지 않았어요.':'알람 파일 경로만 선택했어요. 파일 내용·접근 권한은 확인하지 않았어요.'})
     }catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'알람 파일을 선택하지 못했어요.'})}
     finally{if(generation===this.generation)this.patch({picking:''})}

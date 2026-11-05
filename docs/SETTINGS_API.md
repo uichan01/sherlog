@@ -42,7 +42,7 @@ If-Match 누락은 **428 IF_MATCH_REQUIRED**, 이전 값·weak·wildcard·여러
 
 ```json
 {"module_id": null, "equipment_id": "EQ-01", "pm": "Module1", "aliases": ["PM6"],
- "root": {"path_template": "D:\\EQ01\\{날짜}\\Module1", "source_type": "MENTOR_DUMMY", "masking_scope": "dummy"},
+ "root": {"path_template": "D:\\EQ01\\{날짜}\\Module1", "source_type": "REAL", "masking_scope": ""},
  "default_profile_version": null, "default_baselines": []}
 ```
 
@@ -61,7 +61,7 @@ If-Match 누락은 **428 IF_MATCH_REQUIRED**, 이전 값·weak·wildcard·여러
 
 이전 형식(`pm_aliases`·`alarm_root`·`default_pm`)의 설정 파일과 user_version 1 DB는 자동 이전하지 않는다. 출시 전 로컬 더미 데이터뿐이라 2026-10-30 팀 결정으로 버렸다. 기동 시 SETTINGS_INVALID 또는 DB_UNSUPPORTED_VERSION이면 새 결과 폴더로 시작한다.
 
-RootConfig는 `{날짜}` 한 개가 있는 절대 Windows 로컬/UNC 경로와 source_type, 비어 있지 않은 masking_scope를 받는다. 장치 경로·URI·계정/암호를 넣은 UNC·상위 이동·다른 자리표시자는 거부한다. Linux 개발/CI의 절대 로컬 경로도 지원한다. **설정 저장 시 로그 폴더를 열거나 접근 성공을 판정하지 않는다.** 경로가 바뀌어도 과거 available/checked_at을 재사용할 수 없으며, 해당 키 자체가 Settings에 없다. [카탈로그 API(-68)](CATALOG_API.md)는 현재 설정으로 접근을 새로 확인한다. 원문 UNC 허용과 결과 DB의 로컬 고정 디스크 제한을 구분한다.
+RootConfig는 `{날짜}` 한 개가 있는 절대 Windows 로컬/UNC 경로를 받는다. -304부터 `source_type`은 생략 시 일반 설비 로그 `REAL`, `masking_scope`는 생략 시 빈 문자열이다. 마스킹 설명은 선택이며 자동 마스킹을 수행하지 않는다. 신규 앱 입력은 모두 `REAL`을 사용한다. 이전 `REAL_MASKED`·`MENTOR_DUMMY`·`SYNTHETIC` 값은 기존 설정/이력 호환을 위해 그대로 읽고 저장하며 과거 분석 snapshot을 재분류하지 않는다. SQLite 스키마·DB 버전·자동 이전은 변경하지 않는다. 장치 경로·URI·계정/암호를 넣은 UNC·상위 이동·다른 자리표시자는 거부한다. Linux 개발/CI의 절대 로컬 경로도 지원한다. **설정 저장 시 로그 폴더를 열거나 접근 성공을 판정하지 않는다.** 경로가 바뀌어도 과거 available/checked_at을 재사용할 수 없으며, 해당 키 자체가 Settings에 없다. [카탈로그 API(-68)](CATALOG_API.md)는 현재 설정으로 접근을 새로 확인한다. 원문 UNC 허용과 결과 DB의 로컬 고정 디스크 제한을 구분한다.
 
 ## 결과 위치와 원자적 파일 저장
 
