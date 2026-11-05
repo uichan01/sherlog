@@ -35,6 +35,7 @@
     "test:catalog:api": "node tests/catalog-api-smoke.cjs",
     "test:profiles:api": "node tests/profile-api-smoke.cjs",
     "test:profiles:proposal": "node tests/profile-proposal-smoke.cjs",
+    "test:profiles:proposal:layout": "node tests/profile-proposal-layout.cjs",
     "test:jobs:api": "node tests/job-api-smoke.cjs",
     "test:paths:api": "node tests/path-template-api-smoke.cjs",
     "test:patch:api": "node tests/patch-api-smoke.cjs",
