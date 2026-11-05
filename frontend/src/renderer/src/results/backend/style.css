@@ -88,6 +88,23 @@
 .actual-evidence-actions { padding-top:var(--space-1); }
 .actual-timeline-actions .actual-csv { margin-left:auto; }
 .actual-timeline-scroll { max-height:560px; }
+.actual-back { justify-self:start;margin-left:calc(-1 * var(--space-2));color:var(--fg-secondary); }
+.actual-timeline-quick { align-items:center; }.actual-timeline-quick .actual-timeline-actions { display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-left:auto; }
+.actual-timeline-more { padding-top:var(--space-2);border-top:1px solid var(--line); }
+.actual-log-workspace { display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:var(--space-2);align-items:stretch; }
+.actual-log-workspace .actual-timeline { min-width:960px;table-layout:fixed; }
+.actual-timeline col.is-time { width:112px; }.actual-timeline col.is-level { width:64px; }.actual-timeline col.is-kind { width:92px; }.actual-timeline col.is-submodule { width:140px; }.actual-timeline col.is-event { width:120px; }.actual-timeline col.is-file { width:200px; }
+.actual-log-workspace .actual-log-source { height:auto;min-height:0;padding:0;white-space:normal;text-align:left;overflow-wrap:anywhere; }
+.actual-log-workspace .actual-timeline tr.is-located { outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-weak); }
+.actual-log-workspace .actual-timeline thead th { position:sticky;top:0;z-index:1; }
+.actual-log-workspace .actual-timeline td { height:auto;max-width:none;padding-block:6px;white-space:normal;overflow-wrap:anywhere;vertical-align:top; }
+.actual-log-workspace .actual-message > span { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap; }
+.actual-log-minimap { position:relative;min-height:120px;cursor:pointer;touch-action:none;user-select:none; }
+.actual-log-minimap-times { position:absolute;inset:0 26px 0 0; }.actual-log-minimap-times time { position:absolute;right:4px;font:10px/14px var(--font-mono);color:var(--fg-tertiary);white-space:nowrap; }
+.actual-log-minimap-track { position:absolute;inset:0 0 0 auto;width:22px;border-radius:var(--radius-s);background:var(--surface-subtle);overflow:hidden; }
+.actual-log-minimap-track i { position:absolute;left:4px;right:4px;background:var(--line-control); }
+.actual-log-minimap-track i.is-error { left:0;right:0;background:var(--danger); }.actual-log-minimap-track i.is-warn { left:0;right:0;background:var(--warning); }
+.actual-log-minimap-track span { position:absolute;left:0;right:0;min-height:6px;border:1px solid var(--accent);background:var(--accent-weak);opacity:.55;pointer-events:none; }
 .actual-result-facts { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3);margin:0; }.actual-result-facts dt { color:var(--fg-secondary); }.actual-result-facts dd { margin:var(--space-2) 0;overflow-wrap:anywhere; }
 .actual-source { max-height:350px;overflow:auto;font:12px/1.7 var(--font-mono); }.actual-source>div { display:flex;gap:var(--space-3);min-width:max-content; }.actual-source span { min-width:5ch;color:var(--fg-secondary); }.actual-source code { white-space:pre; }.actual-source .is-target { background:var(--accent-weak);outline:1px solid var(--accent);outline-offset:-1px; }
 .actual-result-main .result-filter-row input[type=number] { width:88px; }.actual-timeline-filters input { max-width:210px; }
@@ -207,10 +224,6 @@
 .actual-ai-tool-calls code { font-size:12px; }
 .actual-ai-response pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:300px; overflow:auto; }
 @media(max-width:700px){.actual-ai-heading{align-items:flex-start;flex-wrap:wrap}.actual-ai-heading>div{align-items:flex-start;flex-wrap:wrap}.actual-ai-roles{grid-template-columns:1fr}.actual-ai-refresh{flex-shrink:0}.actual-ai-trace-heading{flex-wrap:wrap}}
-.actual-minimap { display: flex; gap: 2px; height: 100px; align-items: end; margin-block: var(--space-4); }
-.actual-minimap button { flex: 1; min-width: 0; padding: 0; border: 0; background: var(--chart-base); cursor: pointer; }
-.actual-minimap button.is-error { background: var(--danger); }
-.actual-minimap button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .actual-csv { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
 @media(max-width: 1100px) { .actual-incident-grid { grid-template-columns:minmax(0,1fr); }.actual-incident-list { max-height:min(620px,calc(100vh - 160px)); }.actual-result-main .actual-anomaly-filters { flex-wrap:wrap; }.actual-result-main .actual-anomaly-filters>input { flex-basis:55%; } }
 

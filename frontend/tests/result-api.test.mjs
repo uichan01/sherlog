@@ -24,10 +24,10 @@ test('children are bounded direct requests and timeline only opens for process',
  const f=fixture();await f.model.selectExecution('p1');assert.deepEqual(f.calls.at(-1),['list',{path:{job_id:'j1'},query:{execution_type:'step',parent_execution_id:'p1',limit:100}}]);await f.model.children('function','signed-child');assert.equal(f.calls.at(-1)[1].query.cursor,'signed-child');f.api.getExecution=async()=>ok(row('s1',{execution_type:'step',parent_execution_id:'p1'}));await f.model.selectExecution('s1');await f.model.openTimeline();assert.equal(f.calls.some(([name])=>name==='timeline'),false);f.model.dispose()
 })
 test('list action opens a process timeline without an unnecessary detail request',async()=>{
- const f=fixture();await f.model.openExecutionTimeline('p1');assert.deepEqual(f.calls.at(-1),['timeline',{path:{job_id:'j1'},query:{execution_id:'p1',limit:100}}]);assert.equal(f.model.snapshot().view,'timeline');assert.equal(f.model.snapshot().processId,'p1');f.model.dispose()
+ const f=fixture();await f.model.openExecutionTimeline('p1');assert.deepEqual(f.calls.at(-1),['timeline',{path:{job_id:'j1'},query:{execution_id:'p1',limit:500}}]);assert.equal(f.model.snapshot().view,'timeline');assert.equal(f.model.snapshot().processId,'p1');f.model.dispose()
 })
 test('timeline forwards exact filters/cursors and ERROR anchors without cursor; unknown times are retained',async()=>{
- const f=fixture();await f.model.selectExecution('p1');await f.model.openTimeline();const filters={log_type:'sequence',level:'ERROR',start:'2026-10-06T00:00:00',near_errors:true};await f.model.timeline(filters,'signed-time');assert.deepEqual(f.calls.at(-1)[1],{path:{job_id:'j1'},query:{...filters,execution_id:'p1',limit:100,cursor:'signed-time'}});assert.equal(f.model.snapshot().timeline.data.untimed_count,1);assert.equal(f.model.snapshot().timeline.data.items[0].event.ts,null);await f.model.jumpError('next');const input=f.calls.at(-1)[1];assert.equal(input.query.anchor_event_id,'later');assert.equal('cursor' in input.query,false);assert.equal(input.query.near_errors,true);f.model.dispose()
+ const f=fixture();await f.model.selectExecution('p1');await f.model.openTimeline();const filters={log_type:'sequence',level:'ERROR',start:'2026-10-06T00:00:00',near_errors:true};await f.model.timeline(filters,'signed-time');assert.deepEqual(f.calls.at(-1)[1],{path:{job_id:'j1'},query:{...filters,execution_id:'p1',limit:500,cursor:'signed-time'}});assert.equal(f.model.snapshot().timeline.data.untimed_count,1);assert.equal(f.model.snapshot().timeline.data.items[0].event.ts,null);await f.model.jumpError('next');const input=f.calls.at(-1)[1];assert.equal(input.query.anchor_event_id,'later');assert.equal('cursor' in input.query,false);assert.equal(input.query.near_errors,true);f.model.dispose()
 })
 test('event/source are separate reads; missing raw file never replaces stored event with mock content',async()=>{
  const f=fixture();f.sourceError();await f.model.selectEvent('Module1/x:1');assert.equal(f.model.snapshot().event.data.record.event.event_id,'Module1/x:1');assert.equal(f.model.snapshot().source.data,null);assert.match(f.model.snapshot().source.error,/원문 파일/);assert.deepEqual(f.calls.at(-1)[1].query,{event_id:'Module1/x:1',before:15,after:15});f.model.dispose()
@@ -47,4 +47,15 @@ test('wrong source location is rejected and invalid context limits do not send H
 })
 test('missing/conflicting attributes and unavailable/zero microsecond durations are not converted to normal values',()=>{
  assert.equal(attribute(attr),'—');assert.match(attribute({state:'conflict',value:null,candidates:[{value:'R1'},{value:'R2'}]}),/충돌: R1 \/ R2/);assert.equal(duration({value_ms:0,method:'run_end',reason:null}),'0 ms · run_end');assert.match(duration({value_ms:0.001,method:'run_end',reason:null}),/0.001/);assert.match(duration({value_ms:null,method:'unavailable',reason:'timestamp_reverse'}),/timestamp_reverse/)
+})
+test('-319: back returns to the screen the user came from, with its filters, then to the list',async()=>{
+ const f=fixture();await f.model.initialize();f.model.showIncidents()
+ await f.model.openExecutionTimeline('p1');await f.model.timeline({level:'ERROR'});await f.model.selectExecution('p1');await f.model.selectExecution('child')
+ assert.deepEqual(f.model.snapshot().history.map(s=>s.view),['incidents','timeline','detail'])
+ await f.model.selectExecution('child');assert.equal(f.model.snapshot().history.length,3)  // retrying the same screen adds no step
+ await f.model.back();assert.equal(f.model.snapshot().view,'detail');assert.equal(f.model.snapshot().executionId,'p1')
+ await f.model.back();assert.equal(f.model.snapshot().view,'timeline');assert.deepEqual(f.model.snapshot().timelineFilters,{level:'ERROR'});assert.deepEqual(f.calls.at(-1)[1].query,{level:'ERROR',execution_id:'p1',limit:500})
+ await f.model.back();assert.equal(f.model.snapshot().view,'incidents');assert.deepEqual(f.model.snapshot().history,[])
+ await f.model.back();assert.equal(f.model.snapshot().view,'list')
+ f.model.dispose()
 })

@@ -5,7 +5,8 @@
 .backend-patch .patch-heading h1,.backend-patch .patch-heading p { margin:0; }
 .backend-patch .patch-heading p { color:var(--fg-secondary); font-size:13px; }
 
-.backend-patch-picker { display:grid; gap:var(--space-3); min-width:0; padding:var(--space-4); }
+/* .result-panel(padding 0)보다 앞서도록 범위를 붙인다 */
+.backend-patch .backend-patch-picker { display:grid; gap:var(--space-3); min-width:0; padding:20px 24px; }
 .backend-patch-picker>.result-toolbar:first-child { justify-content:space-between; }
 .backend-patch-picker>.result-toolbar h2 { margin:0; }
 .backend-patch-inputs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-4); }
@@ -70,9 +71,12 @@
 .backend-patch-chart-wrap { min-height:300px; padding:var(--space-4); }
 .backend-patch-chart-wrap svg { width:100%; min-height:270px; overflow:visible; }
 .backend-patch-chart-wrap .grid line { stroke:var(--line); stroke-width:1; }
-.backend-patch-chart-wrap polyline { fill:none; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
-.backend-patch-chart-wrap polyline.before { stroke:var(--fg-tertiary); }
-.backend-patch-chart-wrap polyline.after { stroke:var(--accent); }
+.backend-patch-chart-wrap path { fill:none; stroke-linecap:round; stroke-linejoin:round; }
+/* A는 굵은 점선을 아래에, B는 가는 실선을 위에 그려 값이 같아도 둘 다 보인다 */
+.backend-patch-chart-wrap .before path { stroke:var(--fg-tertiary); stroke-width:5; stroke-dasharray:10 7; }
+.backend-patch-chart-wrap .after path { stroke:var(--accent); stroke-width:2; }
+.backend-patch-chart-wrap .before circle { fill:var(--fg-tertiary); }
+.backend-patch-chart-wrap .after circle { fill:var(--accent); r:3; }
 .backend-patch-chart>.caption { margin:0; padding:0 var(--space-4) var(--space-4); }
 
 .backend-patch-band.is-orange { background:var(--warning-weak); }
@@ -81,11 +85,14 @@
 .backend-patch-status { margin:0; color:var(--fg-secondary); font-size:12px; }
 .backend-patch-error { padding:var(--space-3) var(--space-4); border:1px solid var(--danger); border-radius:var(--radius-m); background:var(--danger-weak); color:var(--danger); }
 .backend-patch-error p { margin:0; }
-.backend-patch .backend-patch-level { font-weight:700; }
+.backend-patch .backend-patch-level { font-weight:700; white-space:nowrap; }
 .backend-patch-level.is-warn { color:var(--warning); }
 .backend-patch-level.is-error { color:var(--danger); }
 .backend-patch .sl-table .is-num { text-align:right; font-variant-numeric:tabular-nums; }
-.backend-patch-scope { display:grid; gap:var(--space-2); max-width:560px; }
+.backend-patch-scope { display:grid; gap:var(--space-2); padding-block:var(--space-3); border-block:1px solid var(--line); }
+.backend-patch-scope [data-slot='select-trigger'] { width:100%; }
+.backend-patch-result-title { margin:var(--space-2) 0 0; scroll-margin-top:calc(var(--appbar,72px) + var(--space-4)); }
+.backend-patch-result-title:focus { outline:none; }
 .backend-patch-runs { display:grid; gap:var(--space-2); min-width:0; align-content:start; }
 .backend-patch-runs .patch-table-scroll { max-height:320px; }
 .backend-patch-runs .sl-table { min-width:0; }
