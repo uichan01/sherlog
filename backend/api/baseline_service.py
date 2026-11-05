@@ -1,5 +1,6 @@
 """Bounded stored-sample calculation and writer-atomic immutable versions."""
 from contextlib import contextmanager
+from datetime import datetime
 import json
 import secrets
 import threading
@@ -16,7 +17,8 @@ from api.catalog_paging import CatalogPaging, digest, stale
 from api.errors import ApiError
 from api.event_repository import restore_event
 from api.execution_repository import array, budget_exceeded
-from api.job_repository import job_row
+from api.job_executor import alarm_files_observed
+from api.job_repository import diagnostics, job_row
 from api.models import ErrorDetail
 from api.profile_repository import load_profile, row_for
 from api.settings_service import find_module
@@ -30,19 +32,28 @@ MAX_PATCH_ROWS = 500  # incidents/alarms rows in one patch comparison (largest c
 def patch_rows(before, after, n_before, n_after):
     """{key: count} x2 -> [(key, row)], row with per-process values (count / that side's process count).
 
-    change compares the per-process values (a/n_before vs b/n_after, exactly in integers); largest per-process
-    difference first, then key.
+    n_* = {'process': all, 'proc': PROC, 'post': POST} processes of that side's days (-298). Each denominator gets
+    its own value and change (change = all processes, change_per_proc/_post per type); a type with no process on
+    a side has no value there (null). change compares the per-process values exactly in integers
+    (a * n_after vs b * n_before); largest per-process difference first, then key.
     """
-    def change(a, b):
+    def change(a, b, n_a, n_b):
+        if not n_a or not n_b:
+            return None
         if not a or not b:
             return 'added' if b else 'removed' if a else 'same'
-        x, y = a * n_after, b * n_before
+        x, y = a * n_b, b * n_a
         return 'increased' if y > x else 'decreased' if y < x else 'same'
     rows = []
     for k in set(before) | set(after):
         a, b = before.get(k, 0), after.get(k, 0)
-        rows.append((k, dict(before=a, after=b, before_per_process=a / n_before, after_per_process=b / n_after,
-                             change=change(a, b))))
+        row = dict(before=a, after=b)
+        for name in ('process', 'proc', 'post'):
+            n_a, n_b = n_before[name], n_after[name]
+            row[f'before_per_{name}'] = a / n_a if n_a else None
+            row[f'after_per_{name}'] = b / n_b if n_b else None
+            row['change' if name == 'process' else f'change_per_{name}'] = change(a, b, n_a, n_b)
+        rows.append((k, row))
     return sorted(rows, key=lambda kv: (-abs(kv[1]['after_per_process'] - kv[1]['before_per_process']),
                                         tuple('' if x is None else str(x) for x in kv[0])))
 
@@ -415,18 +426,30 @@ class BaselineService:
                 if len({job['profile_version'] for job in jobs.values()}) != 1:
                     warnings.append('profile_changed')
                 found = []
-                for side in days:
-                    incidents, alarms, lines, runs, processes = {}, {}, {}, {}, 0
+                for name, side in zip(('before', 'after'), days):
+                    incidents, alarms, lines, runs = {}, {}, {}, {}
+                    processes = dict(process=0, proc=0, post=0)
                     for job_id, ids in side.items():  # a whole day each: 10,000 events per job
                         for scope, run in self._job_runs(unit, job_id, MAX_EVENTS, ids, 'executions')[0].values():
                             runs.setdefault(scope, []).append(run)
                         counted = self._patch_counts(unit, job_id)
-                        for total, part in ((incidents, counted[0]), (alarms, counted[1]), (lines, self._patch_lines(unit, job_id))):
+                        end = json.loads(jobs[job_id]['config_json']).get('observation_end')
+                        for total, part in ((incidents, counted[0]), (alarms, counted[1]), (lines, self._patch_lines(unit, job_id, end))):
                             for key, n in part.items():
                                 total[key] = total.get(key, 0) + n
-                        processes += unit.scalar("SELECT count(*) FROM execution WHERE job_id=? AND execution_type='process'",
-                                                 (job_id,))
+                        for r in unit.fetchall('''SELECT coalesce(s.process_type,e.process_type) AS t,count(*) AS n FROM execution x
+                            LEFT JOIN parsed_event s ON s.job_id=x.job_id AND s.event_id=x.start_event_id
+                            LEFT JOIN parsed_event e ON e.job_id=x.job_id AND e.event_id=x.end_event_id
+                            WHERE x.job_id=? AND x.execution_type='process' GROUP BY t''', (job_id,)):
+                            processes['process'] += r['n']
+                            if r['t'] in ('PROC', 'POST'):
+                                processes[r['t'].lower()] += r['n']
+                        # -298: the executor's alarm coverage rule (ALARM_UNAVAILABLE or not fully parsed alarm files)
+                        if (any(i['code'] == 'ALARM_UNAVAILABLE' for i in diagnostics(jobs[job_id]).get('issues', []))
+                                or not alarm_files_observed(unit, job_id)):
+                            warnings.append(f'alarm_unobserved:{name}')
                     found.append((incidents, alarms, lines, runs, processes))
+        warnings = list(dict.fromkeys(warnings))
         n = (found[0][4], found[1][4])
         incidents, alarms, events = (patch_rows(found[0][i], found[1][i], *n) for i in range(3))
         runs = [found[0][3], found[1][3]]
@@ -450,20 +473,28 @@ class BaselineService:
                 warnings.append(f'{name}_truncated:{len(rows)}')
         return self.bounded(PatchComparison(
             before_processes=len(sides[0]), after_processes=len(sides[1]), before_jobs=len(days[0]),
-            after_jobs=len(days[1]), before_day_processes=n[0], after_day_processes=n[1], warnings=warnings, steps=steps,
+            after_jobs=len(days[1]), before_day_processes=n[0]['process'], after_day_processes=n[1]['process'],
+            before_day_procs=n[0]['proc'], after_day_procs=n[1]['proc'], before_day_posts=n[0]['post'],
+            after_day_posts=n[1]['post'], warnings=warnings, steps=steps,
             incidents=[dict(zip(('rule_id', 'candidate_type', 'pm', 'submodule', 'function', 'template'), k), **v)
                        for k, v in incidents[:MAX_PATCH_ROWS]],
             alarms=[dict(zip(('pm', 'alarm_id'), k), **v) for k, v in alarms[:MAX_PATCH_ROWS]],
             events=[dict(zip(('pm', 'submodule', 'level', 'template'), k), **v) for k, v in events[:MAX_PATCH_ROWS]]))
 
-    def _patch_lines(self, unit, job_id):
+    def _patch_lines(self, unit, job_id, end):
         """WARN/ERROR lines of one job (alarm lines excluded, they are in alarms) -> {(pm, submodule, level, template): n}.
 
+        -298: the job also stores the next day's process files (and the next day's first hour/alarm file when the
+        range crosses midnight); lines after observation_end are not that day's, the executor's cut for executions
+        and incidents (a timed line after the end, untimed lines kept). ts is TS_PATTERN, padded to 6 fraction
+        digits so the string comparison is the time comparison ('.5' == '.500000').
         Grouped in SQL by the raw message first, so Python only templates the distinct messages.
         """
+        end = None if end is None else datetime.fromisoformat(end).isoformat(timespec='microseconds')
         rows = unit.fetchall('''SELECT pm,submodule,level,message,json_extract(attrs_json,'$.error') AS error,count(*) AS n
             FROM parsed_event WHERE job_id=? AND level IN ('WARN','ERROR') AND event_type NOT LIKE 'alarm%'
-            GROUP BY pm,submodule,level,message,error''', (job_id,))
+            AND (? IS NULL OR ts IS NULL OR substr(ts || CASE WHEN instr(ts,'.') THEN '00000' ELSE '.000000' END,1,26) <= ?)
+            GROUP BY pm,submodule,level,message,error''', (job_id, end, end))
         found = {}
         for r in rows:
             key = (r['pm'], r['submodule'], r['level'], _template_of(r['error'] or r['message']))
