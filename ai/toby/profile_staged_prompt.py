@@ -11,7 +11,7 @@ from parsing.proposal_stages import ProfileSettings, process_settings_evidence
 from parsing.validator import REQUIRED
 from parsing.proposal_fields import NUMBER
 
-PROMPT_VERSION='profile-proposal-v19-filename-slots'
+PROMPT_VERSION='profile-proposal-v20-source-filename-repair'
 BATCH_GROUPS=3
 
 
@@ -56,7 +56,8 @@ def settings_messages(request, feedback=None):
     original['process_settings_evidence']=process_settings_evidence(request.sample)
     system=COMMON+'''첫 단계: 공통 settings만 작성한다. 메시지 rules나 template은 작성하지 않는다.
 file_patterns는 실제 파일 이름만 읽으며 끝을 $로 닫는다. 변하는 날짜/시간은 일반화한다.
-file_match_targets가 정규식의 실제 입력이다. 상대 디렉터리를 file_patterns에 넣지 않는다.
+file_match_targets의 각 문자열이 정규식의 실제 입력이다. source_file은 근거 위치이며 매칭 입력이 아니다.
+파일명 정규식에 상대 디렉터리, 경로 구분자, 폴더의 module/date 캡처를 넣지 않는다.
 selected_file_kinds의 다른 종류 파일을 매칭하는 만능 파일 규칙은 금지한다. filename_collisions 피드백이 있으면 범위를 구분한다.
 표본 파일의 시간·날짜를 리터럴로 고정하지 않는다. 원문 시각과 일치하는 가변부는 hour/date 그룹으로 보존한다.
 서버는 원문 시각과 파일명 소속을 대조해 가변부를 일반화한다. 숫자만 있다고 시각으로 추정하지 않는다.

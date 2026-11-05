@@ -7,7 +7,7 @@ import pytest
 from api.catalog_runner import CatalogRunner
 from ai.toby.profile_provider import CHECK_WORKER
 from parsing.engine import match_file
-from parsing.proposal_filename_generalization import generalize_file_patterns, source_file_context
+from parsing.proposal_filename_generalization import generalize_file_patterns, source_file_context, repair_filename_domain
 from parsing.proposal_stages import inspect_settings
 from test_profile_fields import CONTEXT
 from test_profile_file_ownership import config, source
@@ -17,6 +17,59 @@ def literal(owner='DRIVER_13', filename=None):
     rows=source(owner=owner,name=filename or owner+'_18.log')
     _, settings=config(r'^'+(filename or owner+'_18.log').replace('.',r'\.')+'$')
     return rows,settings
+
+
+@pytest.mark.parametrize('pattern', [r'^20261006/CELL/DRIVER_(?P<submodule>\d+)_18\.log$',
+                                   r'^DRIVER_(?P<submodule>\d+)_(?P<hour>\d{2})\.log$'])
+def test_path_or_partial_owner_is_rebuilt_from_verified_basename(pattern):
+    rows, settings = literal()
+    for row in rows.block:
+        row.source_file = '20261006/CELL/DRIVER_13_18.log'
+    settings.file_patterns = [pattern]
+    context = {**CONTEXT, 'log_type': 'submodule', 'observed_submodules': ['DRIVER_13', 'DRIVER_7'],
+               'selected_file_kinds': {'20261006/CELL/sequence_18.log': 'sequence'}}
+    fixed, repairs = repair_filename_domain(settings, rows, context)
+    assert repairs and pattern not in fixed.file_patterns
+    assert match_file(fixed, 'DRIVER_13_18.log') == dict(submodule='DRIVER_13', hour='18')
+    fixed, _ = generalize_file_patterns(fixed, rows, context)
+    assert match_file(fixed, 'DRIVER_7_03.log') == dict(submodule='DRIVER_7', hour='03')
+    assert match_file(fixed, 'sequence_18.log') is None
+    assert inspect_settings(fixed, rows, context)['complete']
+    assert repair_filename_domain(fixed, rows, context) == (fixed, [])
+
+
+def test_filename_domain_repair_requires_evidence_and_preserves_unknown_fields():
+    rows, settings = literal()
+    settings.file_patterns = [r'^DRIVER_(?P<submodule>\d+)_(?P<partition>\d+)\.log$']
+    assert repair_filename_domain(settings, rows, CONTEXT) == (settings, [])
+    settings.file_patterns = [r'^unrelated/.*\.log$']
+    assert repair_filename_domain(settings, rows, CONTEXT) == (settings, [])
+    settings.file_patterns = [r'^20261006/DRIVER_\d+_18\.log$']
+    context = {**CONTEXT, 'log_type': 'submodule', 'selected_file_kinds': {'other/DRIVER_13_18.log': 'alarm'}}
+    assert repair_filename_domain(settings, rows, context) == (settings, [])
+
+
+def test_partial_owner_repair_does_not_reassign_mixed_peer():
+    rows, settings = literal()
+    peer = source(owner='DRIVER_13', name='DRIVER_13_03.log', messages=[
+        '[DRIVER_13] Run A mode.', '[DRIVER_7] Run B mode.', '[DRIVER_13] End A mode [SUCCESS]'])
+    rows.lines = peer.block
+    settings.file_patterns = [r'^DRIVER_(?P<submodule>\d+)_(?P<hour>\d{2})\.log$']
+    assert repair_filename_domain(settings, rows, CONTEXT) == (settings, [])
+
+
+def test_missing_owner_is_repaired_locally_without_assigning_sparse_or_mixed_rotations():
+    rows, settings = literal()
+    sparse = source(owner='DRIVER_13', name='DRIVER_13_03.log', messages=['read value = 1'])
+    mixed = source(owner='DRIVER_7', name='DRIVER_7_18.log', messages=[
+        '[DRIVER_7] Run A mode.', '[DRIVER_9] Run B mode.'])
+    rows.lines = sparse.block + mixed.block
+    settings.file_patterns = [r'^DRIVER_\d+_(?P<hour>\d{2})\.log$']
+    fixed, repairs = repair_filename_domain(settings, rows, CONTEXT)
+    assert repairs
+    assert match_file(fixed, 'DRIVER_13_18.log') == dict(submodule='DRIVER_13', hour='18')
+    assert match_file(fixed, 'DRIVER_13_03.log') == dict(hour='03')
+    assert match_file(fixed, 'DRIVER_7_18.log') == dict(hour='18')
 
 
 def test_verified_hour_and_numbered_owner_family_cover_other_files():

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ProposalModel} from '../src/renderer/src/parsing-profile/backend/proposalModel.ts'
+import {ProposalModel,MAX_PROPOSAL_FILES} from '../src/renderer/src/parsing-profile/backend/proposalModel.ts'
+import {chooseSamples,suggestedKind,PROPOSAL_FILE_BYTES,PROPOSAL_TOTAL_BYTES} from '../src/renderer/src/parsing-profile/backend/proposalAutoSelect.ts'
 const logs={moduleId:'PM1',date:'20261015',resolvedPath:'C:/logs/20261015',dataSource:'backend'}
 const files=['sequence','submodule','alarm'].map(kind=>({source_root:'PM1',source_file:`20261015/${kind}.log`,date:logs.date,size:100,mtime:1}))
 const ok=(data)=>({ok:true,status:200,data,etag:'"1"'}),failure=code=>({ok:false,status:503,error:{code}})
@@ -108,11 +109,12 @@ test('one pending source does not block the other; old alarm replies cannot over
  assert.equal(f.model.snapshot().catalogs.alarm.page.items.length,1);f.model.dispose()
 })
 
-test('the combined selection limit is twenty across both sources',async()=>{
- const f=alarmFixture();const many=Array.from({length:20},(_,i)=>({...files[0],source_file:`file${i}.log`}))
- f.api.listCatalogFiles=async input=>ok({items:input.query.source==='alarm'?[f.alarmFile]:many,page:{provisional:false},total_files:20})
+test('the combined selection limit permits more than twenty files and caps both sources at 500',async()=>{
+ assert.equal(MAX_PROPOSAL_FILES,500)
+ const f=alarmFixture();const many=Array.from({length:500},(_,i)=>({...files[0],source_file:`file${i}.log`}))
+ f.api.listCatalogFiles=async input=>ok({items:input.query.source==='alarm'?[f.alarmFile]:many,page:{provisional:false},total_files:500})
  await f.model.loadAll();for(const file of many)f.model.choose(file,'sequence')
- f.model.choose(f.alarmFile,'alarm','alarm');assert.equal(f.model.snapshot().selected.length,20);assert.match(f.model.snapshot().error,/20개/);f.model.dispose()
+ f.model.choose(f.alarmFile,'alarm','alarm');assert.equal(f.model.snapshot().selected.length,500);assert.match(f.model.snapshot().error,/500개/);f.model.dispose()
 })
 
 test('AI unavailable distinguishes public failure stages and preserves a safe request id',async()=>{
@@ -145,17 +147,80 @@ test('batch assignment is atomic, deduplicates files and moves existing samples 
  assert.equal(f.model.sourceOf(refs[0]),undefined);f.model.dispose()
 })
 
-test('batch source guards and combined twenty-file limit never apply a partial selection',async()=>{
- const f=alarmFixture(),many=Array.from({length:21},(_,i)=>({...files[0],source_file:`bulk${i}.log`}))
+test('batch source guards and combined 500-file limit never apply a partial selection',async()=>{
+ const f=alarmFixture(),many=Array.from({length:501},(_,i)=>({...files[0],source_file:`bulk${i}.log`}))
  f.api.listCatalogFiles=async input=>ok({items:input.query.source==='alarm'?[f.alarmFile]:many,page:{provisional:false}})
  await f.model.loadAll();const refs=many.map(file=>({...file,source:'module'})),alarm={...f.alarmFile,source:'alarm'}
  assert.equal(f.model.assign(refs,'sequence'),false);assert.equal(f.model.snapshot().selected.length,0)
- assert.equal(f.model.assign(refs.slice(0,19),'sequence'),true)
- assert.equal(f.model.assign([refs[19],refs[20]],'submodule'),false);assert.equal(f.model.snapshot().selected.length,19)
+ assert.equal(f.model.assign(refs.slice(0,499),'sequence'),true)
+ assert.equal(f.model.assign([refs[499],refs[500]],'submodule'),false);assert.equal(f.model.snapshot().selected.length,499)
  assert.equal(f.model.assign([alarm],'submodule'),false)
- assert.equal(f.model.assign([refs[19]],'alarm'),false)
+ assert.equal(f.model.assign([refs[499]],'alarm'),false)
  assert.equal(f.model.assign([{...refs[0],source:'alarm'}],'alarm'),false)
- assert.equal(f.model.assign([alarm],'alarm'),true);assert.equal(f.model.snapshot().selected.length,20)
+ assert.equal(f.model.assign([alarm],'alarm'),true);assert.equal(f.model.snapshot().selected.length,500)
  f.model.dispose();assert.equal(f.model.assign([refs[0]],'submodule'),false)
- f.model.remove([alarm]);assert.equal(f.model.snapshot().selected.length,20)
+ f.model.remove([alarm]);assert.equal(f.model.snapshot().selected.length,500)
+})
+
+test('reviewed profile diagnostics identify kind, stage and sample without echoing provider text',async()=>{
+ const f=fixture();await ready(f)
+ f.api.proposeProfile=async()=>({ok:false,status:422,error:{code:'UNSUPPORTED_PROFILE',message:'PRIVATE_TEXT',request_id:'safe-id',details:[
+  {field:'generation.stage',reason:'settings'},{field:'generation.log_type',reason:'submodule'},
+  {field:'samples.files.1',reason:'missing_or_wrong_file_capture:submodule'},
+  {field:'samples.files.1',reason:'PRIVATE_REASON'},{field:'PRIVATE_PATH',reason:'file_pattern_mismatch'}]}})
+ assert.equal(await f.model.propose(),null)
+ assert.match(f.model.snapshot().error,/submodule \/ 파일·머리말 설정/)
+ assert.match(f.model.snapshot().error,/표본 2: 파일에서 하위 모듈 소속/)
+ assert.match(f.model.snapshot().error,/safe-id/)
+ assert.ok(!f.model.snapshot().error.includes('PRIVATE'))
+ assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
+})
+
+test('byte budget failure explains the retained sampling budget',async()=>{
+ const f=fixture();await ready(f)
+ f.api.proposeProfile=async()=>({ok:false,status:503,error:{code:'QUERY_BUDGET_EXCEEDED',details:[{field:'samples.files',reason:'sample_read_budget'}]}})
+ assert.equal(await f.model.propose(),null)
+ assert.match(f.model.snapshot().error,/파일당 4 MiB/);assert.match(f.model.snapshot().error,/16 MiB/);f.model.dispose()
+})
+
+test('automatic selection follows both catalogs across pages and preserves manual types without AI calls',async()=>{
+ const f=alarmFixture();await readyAlarm(f)
+ const auto=[{...files[0],source_file:'20261015/sequence_00.log'},
+  {...files[1],source_file:'20261015/FUNC_PROC_00.log'},
+  {...files[1],source_file:'20261015/Submodule21_00.log'},
+  {...files[1],source_file:'20261015/unknown.log'}]
+ const requests=[]
+ f.api.listCatalogFiles=async input=>{requests.push(input.query);return ok(input.query.source==='alarm'?{items:[f.alarmFile],page:{provisional:false}}:input.query.cursor?{items:auto.slice(1),page:{provisional:false}}:{items:[files[0],files[1],auto[0]],page:{provisional:false,next_cursor:'next-page'}})}
+ await f.model.autoSelect()
+ assert.equal(f.model.snapshot().selected.length,6)
+ assert.equal(f.model.snapshot().selected.find(x=>x.source_file===files[0].source_file).log_type,'sequence')
+ assert.equal(f.model.snapshot().selected.find(x=>x.source_file===auto[1].source_file).log_type,'submodule')
+ assert.match(f.model.snapshot().selectionNote,/종류 미확인 1개/)
+ assert.equal(requests.length,3);assert.equal(requests[1].cursor,'next-page')
+ assert.equal(f.calls.filter(([name])=>name==='propose').length,0);f.model.dispose()
+})
+
+test('automatic selection rejects partial, changed and repeating catalogs atomically',async()=>{
+ for(const bad of ['failure','duplicate','loop','settings']){
+  const f=fixture();await ready(f);const before=structuredClone(f.model.snapshot().selected)
+  f.api.listCatalogFiles=async()=>bad==='failure'?failure('ROOT_UNAVAILABLE'):ok({items:bad==='duplicate'?[...files,files[0]]:files,page:{provisional:false,...(bad==='loop'?{next_cursor:'loop'}:{})}})
+  if(bad==='settings')f.settings.modules[0].root.path_template='C:/changed/{날짜}'
+  await f.model.autoSelect();assert.deepEqual(f.model.snapshot().selected,before)
+  assert.ok(f.model.snapshot().error);assert.equal(f.model.snapshot().selecting,false);f.model.dispose()
+ }
+})
+
+test('automatic selection does not guess arbitrary module filenames and respects byte and count budgets',()=>{
+ const sample=(name,size=100,extra={})=>({...files[0],source:'module',source_file:name,size,...extra})
+ assert.equal(suggestedKind(sample('notes.txt'),false),null)
+ assert.equal(suggestedKind(sample('20261006.log'),false),null)
+ assert.equal(suggestedKind(sample('20261006.log',100,{source:'alarm'}),true),'alarm')
+ assert.equal(suggestedKind(sample('pressure.log',100,{log_type:'submodule'}),true),'submodule')
+ const many=[sample('sequence_00.log',PROPOSAL_FILE_BYTES),sample('FUNC_PROC_00.log',PROPOSAL_FILE_BYTES),
+  sample('20261006.log',100,{source:'alarm',source_root:'alarm'}),sample('sequence_01.log',PROPOSAL_FILE_BYTES),
+  sample('sequence_02.log',PROPOSAL_FILE_BYTES),sample('Submodule1_00.log',PROPOSAL_FILE_BYTES+1),sample('unknown.log')]
+ const picked=chooseSamples(many,[],true,500)
+ assert.ok(picked.bytes<=PROPOSAL_TOTAL_BYTES);assert.equal(picked.oversize,1);assert.equal(picked.unknown,1)
+ assert.deepEqual(new Set(picked.selected.map(x=>x.log_type)),new Set(['sequence','submodule','alarm']))
+ assert.equal(chooseSamples(many,[],true,3).selected.length,3)
 })

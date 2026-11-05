@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { ArrowRightIcon, GripVerticalIcon, XIcon } from 'lucide-react'
 import type { ApiSampleFile } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
-import { ProposalModel, proposalKinds, sampleKey, type SampleRef, type SampleSource } from './proposalModel.ts'
+import { ProposalModel, proposalKinds, sampleKey, MAX_PROPOSAL_FILES, type SampleRef, type SampleSource } from './proposalModel.ts'
 
 type Kind=ApiSampleFile['log_type']
 const labels={sequence:'Sequence',submodule:'Submodule',alarm:'Alarm'}
@@ -43,6 +43,7 @@ export function ProposalSamplePicker({model,state,disabled}:{model:ProposalModel
   const allChecked=available.length>0&&available.every(file=>checked.includes(sampleKey(file)))
   return <>
     <p id="sample-transfer-help" className="caption">왼쪽에서 여러 파일을 체크한 뒤 추가하거나, 오른쪽 종류 영역으로 끌어 놓으세요.</p>
+    <p className="caption">선택한 파일에서 대표 로그를 추출해 AI에 전달합니다. 파일당 4 MiB, 합계 16 MiB 이내로 선택하세요.</p>
     <div className="proposal-transfer" aria-describedby="sample-transfer-help">
       <section className={`proposal-available ${dropTarget==='available'?'is-drop-target':''}`} aria-label="사용 가능한 표본 파일" onDragOver={event=>over(event,'available')} onDrop={event=>drop(event)} onDragLeave={event=>{if(!(event.relatedTarget instanceof Node&&event.currentTarget.contains(event.relatedTarget)))setDropTarget(null)}}>
         <div className="proposal-transfer-heading"><h4 className="title-3">사용 가능한 파일</h4><span className="caption">현재 출처 전체 {catalog.page?.total_files??0}개</span></div>
@@ -67,7 +68,7 @@ export function ProposalSamplePicker({model,state,disabled}:{model:ProposalModel
         <div className="proposal-page-buttons"><Button variant="outline" size="sm" disabled={locked||catalog.loading||!catalog.page?.page.previous_cursor} onClick={()=>void model.load(source,catalog.page!.page.previous_cursor!)}>이전 {source==='alarm'?'알람':'표본'} 페이지</Button><Button variant="outline" size="sm" disabled={locked||catalog.loading||!catalog.page?.page.next_cursor} onClick={()=>void model.load(source,catalog.page!.page.next_cursor!)}>다음 {source==='alarm'?'알람':'표본'} 페이지</Button></div>
       </section>
       <section className="proposal-chosen" aria-label="선택한 표본">
-        <div className="proposal-transfer-heading"><h4 className="title-3">선택한 표본 <span className="caption">{state.selected.length}/20개</span></h4><Button variant="outline" size="sm" disabled={locked||!state.selected.length} onClick={()=>{model.remove(state.selected);setNotice('모든 표본을 선택 해제했어요.')}}>모두 선택 해제</Button></div>
+        <div className="proposal-transfer-heading"><h4 className="title-3">선택한 표본 <span className="caption">{state.selected.length}/{MAX_PROPOSAL_FILES}개</span></h4><Button variant="outline" size="sm" disabled={locked||!state.selected.length} onClick={()=>{model.remove(state.selected);setNotice('모든 표본을 선택 해제했어요.')}}>모두 선택 해제</Button></div>
         {proposalKinds.map(kind=>{const files=state.selected.filter(file=>file.log_type===kind);return <section key={kind} className={`proposal-kind-target ${dropTarget===kind?'is-drop-target':''}`} aria-label={`${labels[kind]} 선택 표본`} onDragOver={event=>over(event,kind,kind)} onDrop={event=>drop(event,kind)} onDragLeave={event=>{if(!(event.relatedTarget instanceof Node&&event.currentTarget.contains(event.relatedTarget)))setDropTarget(null)}}>
           <div className="proposal-transfer-heading"><h5>{labels[kind]} <span>{files.length}개</span></h5><span className={files.length?'proposal-kind-ready':'caption'}>{files.length?'선택됨':'최소 1개 필요'}</span></div>
           {kind==='alarm'&&state.alarmConfigured&&<p className="caption">알람 경로의 파일만 추가할 수 있어요.</p>}
@@ -76,7 +77,7 @@ export function ProposalSamplePicker({model,state,disabled}:{model:ProposalModel
         </section>})}
       </section>
     </div>
-    <p role="status" className="proposal-transfer-summary">{proposalKinds.map(kind=>`${labels[kind]} ${state.selected.filter(file=>file.log_type===kind).length}개`).join(' / ')} — 총 {state.selected.length}/20개</p>
+    <p role="status" className="proposal-transfer-summary">{proposalKinds.map(kind=>`${labels[kind]} ${state.selected.filter(file=>file.log_type===kind).length}개`).join(' / ')} — 총 {state.selected.length}/{MAX_PROPOSAL_FILES}개</p>
     {notice&&<p className="caption" role="status">{notice}</p>}
   </>
 }

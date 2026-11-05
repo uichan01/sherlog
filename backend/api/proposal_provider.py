@@ -18,6 +18,10 @@ MAX_GENERATION_CALLS = 32
 
 class InvalidProposalResponse(ValueError):
     """The model responded, but the candidate/usage was invalid (never a success)."""
+    def __init__(self, message, *, stage='schema', issues=()):
+        super().__init__(message)
+        self.stage = stage
+        self.issues = list(issues)
 
 
 class ProposalBudgetExceeded(ValueError):

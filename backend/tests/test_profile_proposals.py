@@ -181,7 +181,7 @@ def test_invalid_or_foreign_selections_never_reach_provider(prepared,change):
     elif change=='version-string':value['version']='1'
     elif change=='version-bool':value['version']=True
     elif change=='extra':value['api_key']='PRIVATE_MARKER'
-    elif change=='too-many':files.extend([copy.deepcopy(files[0])]*20)
+    elif change=='too-many':files.extend([{**files[0], 'source_file':f'20261006/extra{i}.log'} for i in range(498)])
     elif change=='instructions':value['instructions']='x'*2001
     response=post(client,value)
     assert response.status_code==(404 if change in ('other-date','unknown') else 422),response.text

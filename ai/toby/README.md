@@ -6,7 +6,7 @@ Toby는 **규칙이 선택한 사건 하나**를 출발점으로 로그를 조�
 
 2026-11-05 `origin/dev`의 구현을 기준으로 확인했다. 아래 실행·연동 안내는 현재 코드 기준이며, 버전별 실험은 문서 끝의 변경 이력과 각 결과 문서에서 구분한다.
 
-- **파싱 프로파일:** `provider.py`가 `profile_staged.py`의 `StagedProfileProposalProvider`를 주입한다. 현재 프롬프트는 `profile-proposal-v19-filename-slots`다. 원문으로 확인한 파일명 날짜·시간·소속 번호를 일반화하고 종류 간 충돌을 검사한다. 실제 GPT-4o 새 생성본으로 제공 더미와 알람 예제 329파일·14,647줄을 파싱한 조건과 한계는 [프로파일 결과](../../docs/PROFILE_STAGED_RESULTS.md#파일명-가변부와-공정-파일-일반화)를 따른다.
+- **파싱 프로파일:** `provider.py`가 `profile_staged.py`의 `StagedProfileProposalProvider`를 주입한다. 현재 작업 프롬프트는 `profile-proposal-v20-source-filename-repair`다. v19의 파일명 일반화에 상대 경로/basename 불일치·부분 소속 캡처 보정을 더했다. 선택 최대500파일과 실패 상세를 공개 계약에 반영했고, Toby 사건 탐색의 도구/라운드 예산과는 별개다. 실제 GPT-4o108파일 생성 및4,618줄 전체 파싱 결과는 [프로파일 결과](../../docs/PROFILE_STAGED_RESULTS.md#프로파일-생성-거부와-표본-선택-개선)를 따른다. 기존 승인본을 자동 변경하지 않는다.
 - **생성 절차와 예산:** 헤더 설정을 검증한 뒤 메시지 모양을 최대 3개씩 묶어 규칙을 생성·검사한다. 설정·규칙 묶음·마지막 검토의 각 단계에서 최대 2회 수정하며, 종류 전체를 통틀어 2회라는 뜻은 아니다. 종류별 총 32회 모델 요청, 최대 3종류 병렬, API 전체 120초 및 요청별 입력+예약출력 30,000토큰 예산을 적용한다. 전체 선택 표본에 알려진 검사 실패가 남으면 저장하지 않으며, 사용자의 승인은 별도다.
 - **생성 코드 구분:** `profile_provider.py`의 `ProfileProposalProvider`는 현재 단계별 provider가 상속하는 공통 기반과 이전 비교 경로다. 표준 앱이 이 클래스를 직접 주입하는 것은 아니다. 현재 단계별 프롬프트는 `profile_staged_prompt.py`에 있다. 프로파일 생성은 Toby의 사건 탐색 라운드를 실행하지 않는다.
 - **사건 분석:** 같은 factory가 `TobyProvider`를 주입해 공개 `AnalysisService`와 연결한다. 현재 `prompt_version=toby-v4-input-quality-v1`, `input_version=toby-native-input-v2`, `context_version=toby-v1`이며 탐색 기억은 기본 활성화다. 접수·저장·조회·취소·진행 중 중복 요청 차단과 실제 모델 연결은 구현돼 있다. [분석 API](../../docs/TOBY_ANALYSIS_API.md)와 [프론트 연결](../../docs/TOBY_FRONTEND_INTEGRATION.md)을 참고한다.

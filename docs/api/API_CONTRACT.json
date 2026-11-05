@@ -8199,7 +8199,7 @@
               "$ref": "#/components/schemas/SampleFile"
             },
             "type": "array",
-            "maxItems": 20,
+            "maxItems": 500,
             "minItems": 1,
             "title": "Files"
           }
