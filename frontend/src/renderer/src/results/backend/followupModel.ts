@@ -17,20 +17,38 @@ export class FollowupModel {
   private serial:Record<keyof Reads,number>={incidents:0,incident:0,analyses:0,analysis:0}
   private epoch=0
   private disposed=false
+  private pollTimer:ReturnType<typeof setTimeout>|undefined
+  private autoPoll:boolean
+  private pollMs:number
   private listeners=new Set<()=>void>()
   private api:FollowupApi
   readonly jobId:string
-  constructor(api:FollowupApi,jobId:string){this.api=api;this.jobId=jobId}
+  constructor(api:FollowupApi,jobId:string,autoPoll=true,pollMs=1500){this.api=api;this.jobId=jobId;this.autoPoll=autoPoll;this.pollMs=pollMs}
   snapshot=()=>this.state
   initialize(){this.disposed=false;this.patch({working:false});return this.list()}
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
   private patch(change:Partial<State>){if(!this.disposed){this.state={...this.state,...change};this.listeners.forEach(fn=>fn())}}
-  private clear(...keys:(keyof Reads)[]){for(const key of keys){this.serial[key]++;this.patch({[key]:empty()} as Partial<State>)}}
+  private stopPoll(){if(this.pollTimer)clearTimeout(this.pollTimer);this.pollTimer=undefined}
+  private schedulePoll(){this.stopPoll();if(this.autoPoll&&!this.disposed&&activeAnalysis(this.state.analysis.data)&&!this.state.analysis.loading&&!this.state.analysis.error)this.pollTimer=setTimeout(()=>void this.analysis(),this.pollMs)}
+  private clear(...keys:(keyof Reads)[]){if(keys.includes('analysis'))this.stopPoll();for(const key of keys){this.serial[key]++;this.patch({[key]:empty()} as Partial<State>)}}
   private async read<K extends keyof Reads>(key:K,request:()=>Promise<BackendResult<Reads[K]>>,validate:(x:Reads[K])=>void){const n=++this.serial[key];this.patch({[key]:{data:null,loading:true,error:''}} as Partial<State>);try{const data=value(await request());if(n!==this.serial[key]||this.disposed)return;validate(data);this.patch({[key]:{data:structuredClone(data),loading:false,error:''}} as Partial<State>);return data}catch(e){if(n===this.serial[key])this.patch({[key]:{data:null,loading:false,error:e instanceof Error?e.message:'조회 실패'}} as Partial<State>)}}
   list(query:IncidentQuery=this.state.query,cursor?:string){query=Object.fromEntries(Object.entries(query).filter(([,value])=>value!==undefined)) as IncidentQuery;if(this.state.working)return;this.epoch++;this.clear('incident','analyses','analysis');this.patch({query:structuredClone(query),incidentId:'',analysisId:'',actionError:'',notice:''});return this.read('incidents',()=>this.api.listIncidents({path:{job_id:this.jobId},query:{...query,limit:100,...(cursor?{cursor}:{})}}),page=>{if(new Set(page.items.map(x=>x.incident_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.jobId||query.execution_id&&x.execution_id!==query.execution_id||query.candidate_type&&x.candidate_type!==query.candidate_type||query.classification&&x.classification!==query.classification))throw Error('사건 목록의 작업·필터가 달라요.')})}
   async select(id:string){if(this.state.working)return;this.epoch++;this.clear('analyses','analysis');this.patch({incidentId:id,analysisId:'',actionError:'',notice:''});const data=await this.read('incident',()=>this.api.getIncident({path:{job_id:this.jobId,incident_id:id}}),x=>{if(x.incident.job_id!==this.jobId||x.incident.incident_id!==id||!x.evidence.length||x.evidence.some(e=>e.record.job_id!==this.jobId))throw Error('사건과 근거의 작업 정보가 달라요.')});if(data&&this.state.incidentId===id)await this.history()}
-  history(cursor?:string){const id=this.state.incidentId;if(!id)return;return this.read('analyses',()=>this.api.listAnalyses({path:{job_id:this.jobId,incident_id:id},query:{limit:100,...(cursor?{cursor}:{})}}),page=>{if(new Set(page.items.map(x=>x.analysis_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.jobId||x.incident_id!==id))throw Error('다른 사건의 AI 이력이에요.')})}
-  analysis(id=this.state.analysisId){if(!id)return;const incident=this.state.incidentId;this.patch({analysisId:id});return this.read('analysis',()=>this.api.getAnalysis({path:{job_id:this.jobId,analysis_id:id}}),x=>this.validateAnalysis(x,incident,id))}
+  async history(cursor?:string){const id=this.state.incidentId;if(!id)return;const page=await this.read('analyses',()=>this.api.listAnalyses({path:{job_id:this.jobId,incident_id:id},query:{limit:100,...(cursor?{cursor}:{})}}),page=>{if(new Set(page.items.map(x=>x.analysis_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.jobId||x.incident_id!==id))throw Error('다른 사건의 AI 이력이에요.')});if(page&&!cursor&&this.state.incidentId===id&&!this.state.analysisId){const latest=page.items.find(row=>row.purpose==='explanation');if(latest)await this.analysis(latest.analysis_id)}return page}
+  async analysis(id=this.state.analysisId){
+    if(!id||this.disposed)return
+    this.stopPoll()
+    const incident=this.state.incidentId,previous=id===this.state.analysisId?this.state.analysis.data:null,n=++this.serial.analysis
+    this.patch({analysisId:id,analysis:{data:previous,loading:true,error:''}})
+    try{
+      const data=value(await this.api.getAnalysis({path:{job_id:this.jobId,analysis_id:id}}))
+      if(n!==this.serial.analysis||this.disposed||incident!==this.state.incidentId||id!==this.state.analysisId)return
+      this.validateAnalysis(data,incident,id)
+      this.patch({analysis:{data:structuredClone(data),loading:false,error:''}})
+      this.schedulePoll()
+      return data
+    }catch(e){if(n===this.serial.analysis&&!this.disposed&&id===this.state.analysisId)this.patch({analysis:{data:previous,loading:false,error:e instanceof Error?e.message:'AI 상태 조회 실패'}})}
+  }
   private validateAnalysis(x:ApiAnalysis,incident:string,id?:string){
     if(x.job_id!==this.jobId||x.incident_id!==incident||id&&x.analysis_id!==id)throw Error('다른 사건의 AI 응답이에요.')
     if(x.status!=='completed'&&x.response!==null)throw Error('미완료 AI 응답은 표시할 수 없어요.')
@@ -52,9 +70,10 @@ export class FollowupModel {
 
   async mutate(kind:'create'|'cancel',purpose:ApiAnalysisCreate['purpose']='explanation'){
     if(this.state.working||!this.state.incident.data||kind==='cancel'&&!activeAnalysis(this.state.analysis.data))return
+    this.stopPoll()
     const epoch=this.epoch,id=this.state.incidentId,analysisId=this.state.analysisId;this.patch({working:true,actionError:'',notice:''})
-    try{const r=kind==='create'?await this.api.createAnalysis({path:{job_id:this.jobId,incident_id:id},body:{purpose}}):await this.api.cancelAnalysis({path:{job_id:this.jobId,analysis_id:analysisId}});const data=value(r);if(epoch!==this.epoch||this.disposed)return;this.validateAnalysis(data,id,kind==='cancel'?analysisId:undefined);this.clear('analysis');this.patch({analysisId:data.analysis_id,analysis:{data:structuredClone(data),loading:false,error:''},notice:kind==='create'?'AI 요청을 접수했어요. 접수는 완료가 아니에요. 상태를 다시 조회해 주세요.':activeAnalysis(data)?'취소를 접수했어요. 최종 상태를 다시 확인해 주세요.':`서버 최종 상태: ${data.status}`});await this.history()}
-    catch(e){if(epoch===this.epoch)this.patch({actionError:e instanceof Error?e.message:'AI 요청 실패'})}finally{if(epoch===this.epoch)this.patch({working:false})}
+    try{const r=kind==='create'?await this.api.createAnalysis({path:{job_id:this.jobId,incident_id:id},body:{purpose}}):await this.api.cancelAnalysis({path:{job_id:this.jobId,analysis_id:analysisId}});const data=value(r);if(epoch!==this.epoch||this.disposed)return;this.validateAnalysis(data,id,kind==='cancel'?analysisId:undefined);this.clear('analysis');this.patch({analysisId:data.analysis_id,analysis:{data:structuredClone(data),loading:false,error:''},notice:kind==='create'?'AI 요청을 접수했어요. 완료될 때까지 자동으로 확인해요.':activeAnalysis(data)?'취소를 접수했어요. 최종 상태를 자동으로 확인해요.':`서버 최종 상태: ${data.status}`});this.schedulePoll();await this.history()}
+    catch(e){if(epoch===this.epoch)this.patch({actionError:e instanceof Error?e.message:'AI 요청 실패'})}finally{if(epoch===this.epoch){this.patch({working:false});this.schedulePoll()}}
   }
-  dispose=()=>{this.disposed=true;this.epoch++;for(const key of Object.keys(this.serial) as (keyof Reads)[])this.serial[key]++}
+  dispose=()=>{this.stopPoll();this.disposed=true;this.epoch++;for(const key of Object.keys(this.serial) as (keyof Reads)[])this.serial[key]++}
 }

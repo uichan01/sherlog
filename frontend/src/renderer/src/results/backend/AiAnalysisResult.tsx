@@ -27,12 +27,10 @@ function EvidenceLink({ response, reference, prefix, onEvidence }: {
   </Button>
 }
 
-export function AiAnalysisResult({ analysis, response, onEvidence, onRefresh, refreshing }: {
+export function AiAnalysisResult({ analysis, response, onEvidence }: {
   analysis: ApiAnalysis
   response: ApiAnalysisResponse
   onEvidence: (id: string) => void
-  onRefresh: () => void
-  refreshing: boolean
 }) {
   const toby = response.engine === 'toby' ? response.toby : null
   const candidateCount = toby ? toby.cause_candidates.length : response.suspected_points.length
@@ -50,7 +48,6 @@ export function AiAnalysisResult({ analysis, response, onEvidence, onRefresh, re
   return <section className="actual-ai-response" aria-label="AI 원인 분석 결과">
     <header className="actual-ai-heading">
       <div><Badge className="actual-ai-badge">AI 추정</Badge><h3>선택 사건 원인 분석</h3></div>
-      <Button className="actual-ai-refresh" variant="ghost" size="sm" disabled={refreshing} onClick={onRefresh}>상태 다시 조회</Button>
     </header>
     <p className="actual-ai-summary">원인 후보 {candidateCount}개 · 근거 강도와 근거 수는 원인일 확률이 아닙니다.</p>
 
