@@ -149,6 +149,31 @@ class TobyRetrievalHistory(ApiModel):
     stopped_by_model: bool
 
 
+class TobyFileNeighbor(ApiModel):
+    event_id: NonEmpty
+    line_no: int = Field(ge=1)
+    ts: LocalTime
+
+
+class TobyUnpositionedSource(ApiModel):
+    event_id: NonEmpty
+    source_root: NonEmpty
+    source_file: NonEmpty
+    line_no: int = Field(ge=1)
+    missing_fields: list[Literal['ts', 'pm']] = Field(min_length=1, max_length=2)
+    raw_excerpt: str = Field(max_length=400)
+    raw_truncated: bool
+    previous: TobyFileNeighbor | None
+    following: TobyFileNeighbor | None
+    association: Literal['unestablished']
+
+
+class TobyInputQuality(ApiModel):
+    unpositioned_count: int = Field(ge=1)
+    samples: list[TobyUnpositionedSource] = Field(max_length=10)
+    samples_truncated: bool
+
+
 class TobyExplanation(ApiModel):
     incident_kind: NonEmpty
     anchor_event_id: NonEmpty
@@ -167,6 +192,7 @@ class TobyExplanation(ApiModel):
     physical_cause_confirmed: bool
     sources: list[TobySource] = Field(max_length=1000)
     retrieval_history: TobyRetrievalHistory | None = None
+    input_quality: TobyInputQuality | None = None
 
     @model_validator(mode='after')
     def linked(self):

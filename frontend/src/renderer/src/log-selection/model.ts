@@ -3,6 +3,7 @@ import type { CalendarDay, DaySummary, LogSelection, LogSelectionAdapter, LogSel
 
 export interface SelectionState {
   modules: ModuleInfo[]; moduleId: string; month: string; date: string
+  dates: string[]
   days: CalendarDay[]; summary: DaySummary | null
   selectedPath: string; pathSource: PathSource
   registering: boolean; calendarLoading: boolean; summaryLoading: boolean
@@ -11,7 +12,7 @@ export interface SelectionState {
 }
 export class SelectionModel {
   private state: SelectionState = {
-    modules: [], moduleId: '', month: '2026-10', date: '', days: [], summary: null,
+    modules: [], moduleId: '', month: '2026-10', date: '', dates: [], days: [], summary: null,
     selectedPath: '', pathSource: 'browser-mock', registering: false, calendarLoading: false,
     summaryLoading: false, registrationError: '', calendarError: '', summaryError: '', dateNotice: ''
   }
@@ -31,8 +32,8 @@ export class SelectionModel {
   get source() { return this.adapter.source }
   draft(): LogSelectionDraft {
     if (this.pendingDraft) return structuredClone(this.pendingDraft)
-    const { modules, moduleId, month, date, selectedPath, pathSource } = this.state
-    return structuredClone({ source: this.source, modules, moduleId, month, date, selectedPath, pathSource })
+    const { modules, moduleId, month, date, dates, selectedPath, pathSource } = this.state
+    return structuredClone({ source: this.source, modules, moduleId, month, date, dates, selectedPath, pathSource })
   }
   async loadRegistered() {
     if(!this.adapter.loadRegistered){
@@ -43,13 +44,14 @@ export class SelectionModel {
     }
     const request=++this.registerRequest;this.registerAbort?.abort();this.calendarAbort?.abort();this.calendarRequest++;this.clearSummary()
     const abort=this.registerAbort=new AbortController()
-    this.patch({modules:[],moduleId:'',date:'',days:[],selectedPath:'',pathSource:'settings-api',registering:true,registrationError:'',calendarError:'',calendarLoading:false})
+    const previous=this.draft()
+    this.patch({modules:[],moduleId:'',date:'',dates:[],days:[],selectedPath:'',pathSource:'settings-api',registering:true,registrationError:'',calendarError:'',calendarLoading:false})
     try { const registration=await this.adapter.loadRegistered(abort.signal);if(request!==this.registerRequest)return
-      const draft=this.pendingDraft, saved=draft?.modules.find(row=>row.id===draft.moduleId)
+      const draft=this.pendingDraft||(previous.moduleId?previous:null), saved=draft?.modules.find(row=>row.id===draft.moduleId)
       const restored=draft&&registration.modules.find(row=>row.id===draft.moduleId&&row.access==='available'&&row.pathTemplate===saved?.pathTemplate)
       const selected=restored||registration.modules.find(row=>row.id===registration.defaultModuleId&&row.access==='available')||registration.modules.find(row=>row.access==='available')
       this.pendingDraft=null
-      this.patch({modules:registration.modules,moduleId:selected?.id||'',month:draft?.month||registration.initialMonth,date:restored?draft!.date:'',registering:false})
+      this.patch({modules:registration.modules,moduleId:selected?.id||'',month:draft?.month||registration.initialMonth,date:restored?draft!.date:'',dates:restored?[...new Set(draft!.dates||[draft!.date])].filter(Boolean).slice(0,10):[],registering:false})
       if(selected)await this.loadMonth()
       if(draft?.moduleId&&!restored&&request===this.registerRequest)this.patch({dateNotice:'보관한 모듈의 경로나 접근 상태가 달라졌어요. 모듈과 날짜를 다시 선택해 주세요.'})
     }catch(error){if(request===this.registerRequest)this.patch({registering:false,registrationError:error instanceof Error?error.message:'등록된 설정을 불러오지 못했어요.'})}
@@ -87,32 +89,42 @@ export class SelectionModel {
       const days = await this.adapter.getMonth(this.state.moduleId, this.state.month, abort.signal)
       if (request !== this.calendarRequest) return
       const date = this.state.date
-      const available = Boolean(date && days.some(day => day.date === date && day.hasLogs))
-      this.patch({ days, calendarLoading: false, date: available ? date : '', dateNotice: date && !available ? '선택한 모듈에는 해당 날짜의 로그 폴더가 없어요. 다른 날짜를 선택해 주세요.' : '' })
-      if (available) await this.loadSummary()
+      const month=this.state.month.replace('-','')
+      const dates=this.source==='backend'?this.state.dates.filter(value=>!value.startsWith(month)||days.some(day=>day.date===value&&day.hasLogs)):[]
+      const available = Boolean(date && (date.startsWith(month)?days.some(day => day.date === date && day.hasLogs):dates.includes(date)))
+      this.patch({ days, dates, calendarLoading: false, date: available ? date : dates[0]||'', dateNotice: date && !available ? '선택한 모듈에는 해당 날짜의 로그 폴더가 없어요. 다른 날짜를 선택해 주세요.' : '' })
+      if (this.state.date) await this.loadSummary()
     } catch (error) {
       if (request === this.calendarRequest) this.patch({ calendarError: this.source==='backend'&&error instanceof Error?error.message:'날짜 목록을 불러오지 못했어요.', calendarLoading: false })
     }
   }
   async changeMonth(delta: number) {
     this.clearSummary()
-    this.patch({ month: moveMonth(this.state.month, delta), date: '', dateNotice: '' })
+    this.patch({ month: moveMonth(this.state.month, delta), date: this.source==='backend'?this.state.date:'', dateNotice: '' })
     if (this.state.modules.length) await this.loadMonth()
   }
   async chooseModule(moduleId: string) {
     const module = this.state.modules.find(m => m.id === moduleId)
     if (!module || module.access !== 'available' || module.id === this.state.moduleId) return
     this.clearSummary()
-    this.patch({ moduleId })
+    this.patch({ moduleId, ...(this.source==='backend'?{dates:[],date:''}:{}) })
     await this.loadMonth()
   }
   async chooseDate(date: string) {
     if (!this.state.days.some(day => day.date === date && day.hasLogs) || this.state.calendarLoading) return
-    this.clearSummary()
-    this.patch({ date, dateNotice: '' })
+    if(this.source==='backend'){
+      const dates=this.state.dates.includes(date)?this.state.dates.filter(value=>value!==date):[...this.state.dates,date].sort()
+      if(dates.length>10){this.patch({dateNotice:'날짜는 한 번에 최대 10개까지 선택할 수 있어요.'});return}
+      this.clearSummary();this.patch({dates,date:dates.includes(date)?date:dates[0]||'',dateNotice:''})
+    }else{this.clearSummary();this.patch({ date, dateNotice: '' })}
     await this.loadSummary()
   }
-  async loadSummary() {
+  async removeDate(date:string){
+    if(this.source!=='backend'||this.state.calendarLoading)return
+    const dates=this.state.dates.filter(value=>value!==date)
+    this.clearSummary();this.patch({dates,date:this.state.date===date?dates[0]||'':this.state.date,dateNotice:''});await this.loadSummary()
+  }
+  async loadSummary(cursor?: string) {
     const { date, moduleId } = this.state
     if (!date || !moduleId) return
     this.clearSummary()
@@ -120,7 +132,7 @@ export class SelectionModel {
     const abort = this.summaryAbort = new AbortController()
     this.patch({ summaryLoading: true })
     try {
-      const summary = await this.adapter.getSummary(moduleId, date, abort.signal)
+      const summary = await this.adapter.getSummary(moduleId, date, abort.signal, cursor)
       if (request !== this.summaryRequest) return
       if (summary.date !== date || !Number.isSafeInteger(summary.file_count) || summary.file_count < 0) throw new Error('Mismatched summary')
       this.patch({ summary, summaryLoading: false })
@@ -147,7 +159,7 @@ export class SelectionModel {
     if (this.blockedReason()) return null
     const { date, moduleId, pathSource, summary, modules } = this.state
     const module = modules.find(m => m.id === moduleId)!
-    return { version: 1, date, moduleId, resolvedPath: module.pathTemplate.replaceAll('{날짜}', date), pathSource: this.source==='backend'?'settings-api':moduleId === 'module1' ? pathSource : 'fixture', dataSource: this.source, selectionRule: 'process-start-date', summary: structuredClone(summary!) }
+    return { version: 1, date, ...(this.source==='backend'?{dates:[...this.state.dates]}:{}), moduleId, resolvedPath: module.pathTemplate.replaceAll('{날짜}', date), pathSource: this.source==='backend'?'settings-api':moduleId === 'module1' ? pathSource : 'fixture', dataSource: this.source, selectionRule: 'process-start-date', summary: structuredClone(summary!) }
   }
   dispose = () => {
     this.calendarRequest++; this.summaryRequest++; this.registerRequest++

@@ -29,5 +29,5 @@ export interface ReadingSelection {
   preview: ProfilePreview; dataSource: 'mock'
 }
 export function logKey(logs: LogSelection): string {
-  return JSON.stringify([logs.date, logs.moduleId, logs.resolvedPath, logs.pathSource, logs.dataSource, logs.summary])
+  return JSON.stringify([logs.date, logs.dates, logs.moduleId, logs.resolvedPath, logs.pathSource, logs.dataSource, logs.summary])
 }

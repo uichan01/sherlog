@@ -26,6 +26,7 @@ export interface LogSelectionDraft {
   moduleId: string
   month: string
   date: string
+  dates?: string[]
   selectedPath: string
   pathSource: PathSource
 }
@@ -40,6 +41,8 @@ export interface LogSelectionAdapter {
 export interface LogSelection {
   version: 1
   date: string
+  // FE batch admission only; date/summary describe the previewed sample day.
+  dates?: string[]
   moduleId: string
   resolvedPath: string
   dataSource: 'mock' | 'backend'

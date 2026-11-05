@@ -11,22 +11,32 @@ from .backend_bridge import TobySnapshot, _rows, _single
 from .log_pipeline import connect, insert_event, reconstruct
 from .normal_baseline import from_databases, load
 from .rule_detector import detect
+from .input_quality import TobyInputError
 
-VERSION = 'toby-native-input-v1'
+VERSION = 'toby-native-input-v2'
 
 
-def build_corpus(unit, job_id, *, max_events):
+def build_corpus(unit, job_id, *, max_events, allow_unpositioned=False):
+    # Windows bundles place parsing beside ai; root-only offline callers use
+    # the repository's backend namespace. Both import the same DATA helper.
+    try:
+        from parsing.error_signals import error_signal
+    except ModuleNotFoundError as error:
+        if error.name != 'parsing':
+            raise
+        from backend.parsing.error_signals import error_signal
     rows = _rows(unit, """SELECT e.*,f.source_file,f.source_root FROM parsed_event e
         JOIN log_file f ON (f.job_id,f.file_id)=(e.job_id,e.file_id)
         WHERE e.job_id=? LIMIT ?""", (job_id, max_events + 1))
     if len(rows) > max_events:
-        raise ValueError('Toby native input event budget exceeded')
+        raise TobyInputError('Toby native input event budget exceeded')
     # Native ingest traverses sorted Paths, then physical line order. IDs and
     # timestamp tie ordering must not depend on BE's SQL result order.
     rows.sort(key=lambda r: (Path(r['source_file']), int(r['event_id'].rsplit(':', 1)[1])))
     roots = {}
     db = connect(Path(':memory:'))
     event_ids, source_roots, reverse = {}, {}, {}
+    unpositioned = []
     try:
         for row in rows:
             path = str(Path(row['source_file']))
@@ -34,10 +44,15 @@ def build_corpus(unit, job_id, *, max_events):
             if prior != row['source_root']:
                 raise ValueError('Native source paths collide across backend roots')
             if row['ts'] is None or row['pm'] is None:
-                raise ValueError('Native input requires lossless timestamp and original PM fields')
+                if not allow_unpositioned:
+                    raise TobyInputError('timestamp 또는 PM 누락', source_file=path,
+                                         line_no=int(row['event_id'].rsplit(':',1)[1]))
+                unpositioned.append(row)
+                continue
             stamp = datetime.fromisoformat(row['ts'])
             if stamp.microsecond % 1000:
-                raise ValueError('Native Toby currently requires millisecond timestamps')
+                raise TobyInputError('지원되지 않는 timestamp 정밀도', source_file=path,
+                                     line_no=int(row['event_id'].rsplit(':',1)[1]))
             eid = insert_event(db, ts=stamp.isoformat(timespec='milliseconds'), pm=row['pm'],
                                message=row['message'], source_file=path,
                                source_line=int(row['event_id'].rsplit(':', 1)[1]))
@@ -45,8 +60,43 @@ def build_corpus(unit, job_id, *, max_events):
                 raise ValueError('Duplicate native source identity')
             event_ids[eid], source_roots[eid] = row['event_id'], row['source_root']
             reverse[row['event_id']] = eid
+            # DATA's approved header severity can expose an error even when
+            # native message keywords do not. This is a candidate observation.
+            basis = error_signal(row['message'], event_type=row.get('event_type'), attrs=json.loads(row.get('attrs_json', '{}')))
+            if basis:
+                db.execute("UPDATE events SET kind='error' WHERE id=? AND kind NOT IN ('run','end','step_start')", (eid,))
         db.commit()
         reconstruct(db)
+        if unpositioned:
+            # File neighbors are physical positions, not inferred timestamps
+            # or execution ownership. Bound prompt material, retain all raw in BE.
+            from bisect import bisect_left
+            by_file = {}
+            for row in rows:
+                if row['event_id'] in reverse:
+                    by_file.setdefault((row['source_root'],row['source_file']),[]).append(
+                        (int(row['event_id'].rsplit(':',1)[1]), row['event_id'], row['ts']))
+            samples = []
+            for row in unpositioned[:10]:
+                line = int(row['event_id'].rsplit(':',1)[1])
+                neighbors = by_file.get((row['source_root'],row['source_file']),[])
+                position = bisect_left(neighbors,(line,))
+                def neighbor(index):
+                    if 0 <= index < len(neighbors):
+                        n, event_id, ts = neighbors[index]
+                        return dict(event_id=event_id,line_no=n,ts=ts)
+                    return None
+                samples.append(dict(event_id=row['event_id'], source_root=row['source_root'],
+                    source_file=row['source_file'].replace('\\','/'), line_no=line,
+                    missing_fields=[k for k in ('ts','pm') if row[k] is None],
+                    raw_excerpt=row['message'][:400], raw_truncated=len(row['message'])>400,
+                    previous=neighbor(position-1), following=neighbor(position),
+                    association='unestablished'))
+            db.execute('CREATE TABLE input_quality(payload TEXT NOT NULL)')
+            db.execute('INSERT INTO input_quality VALUES(?)',(json.dumps(dict(
+                unpositioned_count=len(unpositioned), samples=samples,
+                samples_truncated=len(unpositioned)>len(samples)),ensure_ascii=False),))
+            db.commit()
         db.execute('CREATE INDEX IF NOT EXISTS native_execution_start ON executions(kind,start_event_id)')
         # BE may contain many more execution rows than native Toby. Mapping
         # each boundary must not rescan every event in the day's corpus.
@@ -91,13 +141,23 @@ def build_snapshot(unit, job_id, incident_id, *, max_events):
         WHEN 'boundary' THEN 1 ELSE 2 END,event_id""", (job_id, incident_id))
     if not evidence:
         raise ValueError('Backend incident requires original evidence')
-    db, event_ids, roots, reverse = build_corpus(unit, job_id, max_events=max_events)
+    db, event_ids, roots, reverse = build_corpus(unit, job_id, max_events=max_events, allow_unpositioned=True)
     try:
+        required = evidence[0]['event_id']
+        if required not in reverse:
+            source = _single(unit, 'SELECT e.*,f.source_file FROM parsed_event e JOIN log_file f '
+                'ON (e.job_id,e.file_id)=(f.job_id,f.file_id) WHERE e.job_id=? AND e.event_id=?', (job_id,required))
+            raise TobyInputError('사건 기준점의 timestamp 또는 PM 누락', source_file=source['source_file'],
+                                 line_no=int(required.rsplit(':',1)[1]))
         anchor_ids = equivalents(db, reverse[evidence[0]['event_id']])
         candidates = [i for i in detect(db) if i['anchor_event_id'] in anchor_ids]
         backend_run = _single(unit, 'SELECT * FROM execution WHERE job_id=? AND execution_id=?',
                               (job_id, backend['execution_id']))
         if backend_run is not None:
+            if backend_run['start_event_id'] and backend_run['start_event_id'] not in reverse:
+                raise TobyInputError('사건 실행 시작의 timestamp 또는 PM 누락',
+                    source_file=backend_run['start_event_id'].rsplit(':',1)[0],
+                    line_no=int(backend_run['start_event_id'].rsplit(':',1)[1]))
             try:
                 run_id = native_execution(db, backend_run, reverse)
             except ValueError:
@@ -112,7 +172,7 @@ def build_snapshot(unit, job_id, incident_id, *, max_events):
         if boundary:
             candidates = boundary
         if len(candidates) != 1:
-            raise ValueError('Backend incident has no unique equivalent native Toby rule incident')
+            raise TobyInputError('사건을 Toby 실행·원문에 유일하게 연결하지 못했습니다.')
         executions = {}
         for row in _rows(unit, 'SELECT * FROM execution WHERE job_id=?', (job_id,)):
             try:
@@ -124,8 +184,15 @@ def build_snapshot(unit, job_id, incident_id, *, max_events):
             elif executions[nid] != row['execution_id']:
                 executions[nid] = None  # Never invent a BE identity for ambiguous duplicates.
         timestamps = {reverse[row['event_id']]: row['ts'] for row in
-                      _rows(unit, 'SELECT event_id,ts FROM parsed_event WHERE job_id=?', (job_id,))}
-        return TobySnapshot(db, candidates[0], event_ids, executions, roots, timestamps)
+                      _rows(unit, 'SELECT event_id,ts FROM parsed_event WHERE job_id=?', (job_id,))
+                      if row['event_id'] in reverse}
+        incident = candidates[0]
+        metrics = json.loads(backend.get('metrics_json', '{}'))
+        if metrics.get('rule_id') == 'error_signal_candidate':
+            incident = {**incident,'kind':'ERROR_SIGNAL_CANDIDATE',
+                        'detail':'Recorded error marker; body classification/incident relevance requires review',
+                        'signal_basis':metrics.get('signal_basis')}
+        return TobySnapshot(db, incident, event_ids, executions, roots, timestamps)
     except BaseException:
         db.close()
         raise

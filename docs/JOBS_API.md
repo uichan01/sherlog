@@ -23,7 +23,11 @@
 
 실제 달력 날짜·등록된 module_id(이름·별칭은 받지 않음)·등록 루트 접근·approved 프로파일을 확인한다. 선택한 정상 기준은 module_id·프로파일·recipe·process_type이 모두 맞아야 한다. baseline_id=null은 명시적 비교 생략이다. 중복 recipe/process_type은 거부한다. process_index에서는 기준 비교와 Alarm 미관측 수락을 받지 않는다.
 
-설정·루트 확인은 파일 본문을 읽지 않는다. 설정 ETag를 다시 확인한 뒤 settings.guard→단일 writer 순서로 접수한다. 같은 모듈(module_id)의 queued/parsing/analyzing은 409 JOB_IN_PROGRESS와 기존 job_id, 다른 모듈의 활성 작업이 있으면 503 BUSY다. 두 검사는 INSERT와 같은 트랜잭션에서 반복해 동시 요청이 모두 접수되지 않게 한다. 초기 전역 제한은 full/process_index 합쳐 1개다.
+설정·루트 확인은 파일 본문을 읽지 않는다. 설정 ETag를 다시 확인한 뒤 settings.guard→단일 writer 순서로 접수한다. 같은 module_id·target_date·mode의 queued/parsing/analyzing은 409 JOB_IN_PROGRESS와 기존 job_id, 활성(대기+실행) 작업이 10개(`MAX_ACTIVE`)면 503 BUSY다. 두 검사는 INSERT와 같은 트랜잭션에서 반복해 동시 요청이 모두 접수되지 않게 한다.
+
+### 대기열 (-295)
+
+다른 모듈·날짜의 작업이 진행 중이어도 거절하지 않고 queued로 접수한다. 별도 큐 없이 analysis_job의 queued 행이 대기열이다. **실행은 full/process_index 합쳐 한 번에 1개**(SQLite 단일 writer·설비 PC 자원, 목표 PC 측정 -89 후 조정)이며, 실행 중 작업이 끝나면(completed/failed/cancelled) created_at 순으로 가장 오래된 queued 작업을 시작한다. 실행기가 있으면 대기 작업의 stage는 `waiting_turn`, 실행기를 주입하지 않은 runtime에서만 `awaiting_executor`다. 대기 중 취소는 실행 없이 바로 cancelled이고 대기열은 다음 작업으로 넘어간다. 대기열은 메모리에 따로 보관하지 않으므로 앱 종료(cancelled APP_SHUTDOWN)·비정상 종료 후 재기동(failed PROCESS_INTERRUPTED) 때 대기 작업도 실행 중 작업과 같이 종료 확정되며 이어서 실행하지 않는다. 대기 순번 필드는 없고 화면은 listJobs의 활성 상태를 created_at 순으로 정렬해 계산한다.
 
 결과는 항상 새 job_id다. 당시 equipment_id·pm(로그 이름)·roots(그 설비의 알람 루트 포함)·같은 설비의 pm_aliases·policy·baselines·mode·Alarm 수락과 observation_start/end를 config_json에 고정한다. 작업 컬럼의 module_id·날짜·프로파일·상태·진행률은 JSON에 중복 저장하지 않는다. 응답(JobProgress·목록)은 module_id와 함께 접수 시점의 equipment_id·pm 사본을 표시용으로 준다. 모듈 이름·경로를 바꾸거나 모듈을 지워도 과거 작업은 당시 이름으로 보이고 같은 module_id로 이어진다. 최초 관측 범위와 파일 수·읽은 줄 수는 미확정 null이다. 설정을 바꿔도 과거 snapshot은 바뀌지 않는다.
 

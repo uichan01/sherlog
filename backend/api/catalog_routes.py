@@ -1,6 +1,6 @@
 import asyncio
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
@@ -27,7 +27,7 @@ async def catalog_input(request: Request):
     if request.url.path.endswith('/dates'):
         allowed |= {'month', 'limit', 'cursor'}
     if request.url.path.endswith('/files'):
-        allowed |= {'target_date', 'profile_version', 'limit', 'cursor'}
+        allowed |= {'target_date', 'profile_version', 'limit', 'cursor', 'source'}
     for name in request.query_params:
         if name not in allowed or len(request.query_params.getlist(name)) != 1:
             invalid('query')
@@ -103,7 +103,8 @@ async def list_log_dates(module_id: ModuleId, month: Annotated[str, Query(patter
             dependencies=[Depends(catalog_input)], responses=PAGED_ERRORS)
 async def list_catalog_files(module_id: ModuleId, target_date: Annotated[str, Query(pattern=r'^\d{8}$')],
                              request: Request, response: Response, service: Service, limit: Limit = 100,
-                             cursor: Cursor = None, profile_version: Annotated[str | None, Query(min_length=1)] = None):
+                             cursor: Cursor = None, profile_version: Annotated[str | None, Query(min_length=1)] = None,
+                             source: Literal['module', 'alarm'] = 'module'):
     response.headers['Cache-Control'] = 'no-store'
     return await connected(request, service.listing(operation='files', module_id=module_id, target_date=target_date, profile_version=profile_version,
-                                                    limit=limit, cursor=cursor))
+                                                    limit=limit, cursor=cursor, source=source))

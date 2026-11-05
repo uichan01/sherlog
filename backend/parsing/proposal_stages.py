@@ -12,6 +12,8 @@ from parsing.proposal_fields import source_observations, IDENTIFIER, _renamed, T
 from parsing.proposal_templates import message_groups
 from parsing.validator import PROCESS_WORD
 from parsing.profile import HeaderRule
+from parsing.proposal_file_ownership import file_owner_evidence, file_owner_problems
+from parsing.proposal_filename_generalization import other_kind_matches
 
 # Same explicit PROCESS marker recognized by DATA; no equipment/function names.
 PROCESS_BOUNDARY=re.compile(r'\[(?P<submodule>[A-Za-z_][\w.:-]*)\]\s*(?:===>\s*)?'
@@ -28,11 +30,41 @@ SOURCE_HEADER=(r'\(\s*(?P<code_line>\d+)\s*-\s*(?P<code_level>[A-Za-z])\s*-'
                r'\s*(?P<code_file>[^()\r\n]*?\S)\s*\)[ \t]*')
 
 
+def process_settings_evidence(sample):
+    """Explicit PROCESS boundaries, not names guessed from a filename alone."""
+    observed={}
+    for row in sample.block+sample.lines:
+        found=PROCESS_BOUNDARY.search(row.text)
+        if not found:
+            continue
+        owner=found['submodule']
+        tokens=set(re.findall(r'(?<![A-Za-z])(PROC|POST)(?![A-Za-z])',owner))
+        observed.setdefault((row.source_file,owner),dict(source_file=row.source_file,line_no=row.line_no,
+            file_name=PurePosixPath(row.source_file).name,submodule=owner,
+            explicit_type_token=next(iter(tokens)) if len(tokens)==1 else None))
+    return list(observed.values())
+
+
+def uncaptured_alarm_tags(raw, found):
+    """Find bracket fields consumed by a header without their own capture.
+
+    This checks preservation, not the meaning of an unknown tag. In particular,
+    it does not identify a PM by its spelling or by the currently selected PM.
+    """
+    if 'ts' not in found.re.groupindex or found.start('ts') < 0:
+        return []
+    spans={found.span(name) for name in found.re.groupindex if name!='ts'}
+    return [tag for tag in TAG.finditer(raw)
+            if tag.start() > found.end('ts') and tag.start() < found.end()
+            and tag.span('value') not in spans]
+
+
 def preserve_alarm_payload(settings,sample,context):
     """Keep intermediate Alarm tags in the body instead of swallowing them.
 
-    Only shorten a proven bracket-timestamp prefix when a registered PM occurs
-    after intervening tags. Values/roles of those tags remain for message rules.
+    Only shorten a proven bracket-timestamp prefix that consumes uncaptured
+    bracket fields. Values/roles of those tags remain for message rules, even
+    when the alarm PM differs from the selected Process PM.
     No action names, alarm IDs, equipment names, or timestamp format are fixed.
     """
     if context.get('log_type')!='alarm':return settings
@@ -44,16 +76,12 @@ def preserve_alarm_payload(settings,sample,context):
     for row in rows.values():
         found=header.match(row.text)
         if not found or 'ts' not in header.groupindex:return settings
-        module=source_observations(row.text,context).get('module')
-        if not module:return settings
         start,end=found.span('ts')
         if start<1 or row.text[start-1]!='[' or row.text[end:end+1]!=']':return settings
         try:datetime.strptime(found['ts'],settings.header.ts_format)
         except (ValueError,TypeError):return settings
         prefixes.add(row.text[:start])
-        between=row.text[end+1:module['span'][0]-1]
-        if '[' not in between:return settings
-        consumes_payload|=bool(row.text[end+1:found.end()].strip())
+        consumes_payload|=bool(uncaptured_alarm_tags(row.text,found))
     if len(prefixes)!=1 or not consumes_payload:return settings
     from parsing.proposal_rule_repairs import capture_ranges
     spans=[(start,end) for start,end in capture_ranges(settings.header.regex)
@@ -191,6 +219,9 @@ def inspect_settings(settings, sample, context):
     for encoding in settings.encodings:
         ''.encode(encoding)
     issues, groups = [], message_groups(sample)
+    ownership = file_owner_evidence(sample, context)
+    owner_problems = file_owner_problems(settings, ownership)
+    collisions = other_kind_matches(settings, context)
     total = 0
     probed=set()
     for group in groups:
@@ -198,7 +229,9 @@ def inspect_settings(settings, sample, context):
             total += 1
             raw = row['text']
             found = header.match(raw)
-            problems=[]
+            problems=list(owner_problems.get(row['source_file'], []))
+            if collisions:
+                problems.append('file_pattern_matches_other_log_type')
             if not any(rx.match(PurePosixPath(row['source_file']).name) for rx in patterns):
                 problems.append('file_pattern_mismatch')
             fields=source_observations(raw,context)
@@ -212,6 +245,12 @@ def inspect_settings(settings, sample, context):
                 problems.append('header_mismatch')
             else:
                 captures={key:value for key,value in found.groupdict().items() if value is not None}
+                if context.get('log_type')=='alarm' and uncaptured_alarm_tags(raw,found):
+                    problems.append('consumed_without_capture:alarm_payload')
+                if context.get('log_type')=='alarm' and captures.get('pm') is not None:
+                    # DATA maps the named group `module` to event.pm. An attrs
+                    # group named `pm` cannot be repaired once the header is frozen.
+                    problems.append('wrong_header_group:pm_use_module')
                 try:
                     timestamp=datetime.strptime(captures['ts'],settings.header.ts_format)
                     if context.get('target_date') and timestamp.strftime('%Y%m%d')!=context['target_date']:
@@ -247,6 +286,8 @@ def inspect_settings(settings, sample, context):
                 issues.append(dict(source_file=row['source_file'],line_no=row['line_no'],raw=raw,
                                    file_name=PurePosixPath(row['source_file']).name,
                                    problems=problems,source_fields=fields,
+                                   file_ownership=ownership.get(row['source_file']),
+                                   filename_collisions=collisions,
                                    identifier_probes=probes if found else []))
     return dict(complete=bool(total) and not issues,total=total,passed=total-len(issues),
-                issues=issues,groups=groups)
+                issues=issues,groups=groups,file_ownership=ownership)

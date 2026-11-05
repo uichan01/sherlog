@@ -32,6 +32,8 @@ class ProposalInput(ApiModel):
     selected_pm: str | None = None
     pm_aliases: dict[str, str] = Field(default_factory=dict)
     target_date: str | None = Field(default=None, pattern=r'^\d{8}$')
+    selected_file_kinds: dict[str, str] = Field(default_factory=dict)
+    observed_submodules: list[str] = Field(default_factory=list)
 
 
 class ProviderUsage(ApiModel):

@@ -25,13 +25,15 @@ S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66�
 | ID | BE의 job/execution/incident/analysis/baseline ID는 서버 발급 URL 경로 안전 문자열. DATA profile_version·PM·event_id는 문자열 원형을 보존하고 쿼리에 URL 인코딩한다. event_id에 들어 있는 `/`·마지막 `:`를 분해해 별도 키로 바꾸지 않는다. |
 | 편집 충돌 | GET의 ETag를 If-Match로 보내 설정·프로파일 편집/검증/승인. 누락 428, 달라졌으면 412. ETag는 저장값에서 계산하며 새 DB 컬럼을 만들지 않는다. |
 | 접수 | 201은 새 리소스가 저장됨, 202는 비동기 작업 접수. Location으로 조회한다. 접수 응답을 완료로 표시하지 않는다. |
-| 재전송 | POST에 자동 네트워크 재시도를 붙이지 않는다. 응답 유실 시 작업/AI 목록에서 확인한 뒤 사용자가 새 분석을 요청한다. 같은 PM의 처리 중 분석은 409, 같은 사건·purpose의 처리 중 AI도 409로 기존 ID를 안내한다. |
+| 재전송 | POST에 자동 네트워크 재시도를 붙이지 않는다. 응답 유실 시 작업/AI 목록에서 확인한 뒤 사용자가 새 분석을 요청한다. 같은 모듈·날짜·모드의 대기·처리 중 분석은 409, 같은 사건·purpose의 처리 중 AI도 409로 기존 ID를 안내한다. |
 
 설정은 앱 결과 폴더의 원자적 교체 파일로 관리한다. 루트 출처는 REAL_MASKED / MENTOR_DUMMY / SYNTHETIC을 제안하며 masking_scope는 설명 문자열이다. 이 어휘는 DATA 이벤트 필드를 바꾸지 않는다. 모듈은 설비 식별번호·PM 이름으로 구분하고 서버가 발급한 module_id로 이력을 잇는다. 모듈의 설비 식별번호·PM 이름·루트별 경로(그 설비의 알람 루트 포함)·같은 설비의 별칭은 분석을 만들 때 config_json에 스냅샷으로 저장한다. 루트 템플릿은 `{날짜}` 한 개를 포함하며 실제 접근은 현재 Windows 사용자 권한으로 수행한다. 브라우저 목업 경로는 실제 분석 입력으로 받지 않는다.
 
 페이지 API는 limit 기본 100, 최대 500과 불투명 cursor를 쓴다. 커서는 같은 세션·경로·필터·정렬·limit에만 유효하다. 잘못된 커서/anchor 조합은 400, 조회 대상 변경은 409 CURSOR_STALE이다. 타임라인 정렬은 `(비교 시각 키, file_id, byte_offset, event_id)`이며 시각 미상은 알려진 시각 뒤의 별도 구간이다. 이전/다음 커서는 같은 정렬에서 페이지 경계를 이동하고, raw ts를 커서로 쓰지 않는다. 설정/파일 목록이 바뀌면 새 페이지를 처음부터 조회한다. 진행 중 결과는 첫 페이지의 잠정값만 반환하고 커서는 주지 않는다. PageInfo.provisional로 구분한다. 전체 건수·원문을 매번 함께 전송하지 않는다.
 
 ## 3. 로그 선택부터 분석까지
+
+AI 프로파일 표본 선택에서는 기존 `/modules/files`를 모듈용(`source=module`, 기본)과 설비 알람용(`source=alarm`)으로 각각 호출한다(-294). `alarm_roots[equipment_id]`를 조회하며 각 출처의 페이지·total_files·커서는 독립적이다. 알람 미등록 409 `ALARM_ROOT_NOT_CONFIGURED`, 날짜 파일 없음 200 빈 목록, 기준 폴더 없음 404, 접근 거부 403을 구분한다. 반환 `source_root/source_file`과 명시적 `log_type=alarm`을 제안 요청에 그대로 사용한다. [카탈로그 상세](../CATALOG_API.md#프로파일-표본의-모듈알람-출처-선택--294)를 따른다.
 
 1. 설정의 등록 PM과 경로를 확인한다. 최초 등록이면 Electron 폴더 선택 → 날짜 자리 후보 확인 → 사용자가 후보 선택 → 설정 저장 순서다. 애매한 날짜 위치를 서버가 임의 확정하지 않는다. 접근 상태는 요청 때마다 확인하며, 경로 변경 후 과거 available을 재사용하지 않는다.
 2. `/modules/dates`는 폴더/파일 이름, `/modules/files`는 메타데이터만 읽는다. 날짜·PM이 바뀐 경우 FE는 이전 요청의 늦은 응답을 현재 선택에 적용하지 않는다. profile_version은 선택이며, 없으면 같은 날짜 경로의 파일을 분류 없이 열거해 log_type=null/is_process_file=false로 반환한다. 있으면 DATA list_files 규칙으로 분류한다. 내용은 읽지 않는다. 첫 사용에는 파일 수·접근 확인만으로 SC-02로 진행하고, 시각/레시피는 '읽는 방법 선택 후 확인'으로 표시한다. 목업이 제공하던 시각/레시피를 실제 값으로 만들기 위해 프로파일 선택 전부터 공정 색인을 강제하지 않는다.
@@ -93,7 +95,7 @@ terminal은 completed/failed/cancelled이다. stage는 catalog/read/pairing/dete
 
 취소 API는 안전한 배치 경계에서 종료시키는 요청이다. 이미 terminal이면 현 상태를 200으로 반환한다. 실행 중이면 202로 접수하고 FE는 terminal까지 폴링한다. 취소 요청과 완료가 경합해 완료가 먼저 확정됐다면 completed를 유지한다. AI 취소도 같은 원칙이며 코드 분석 상태를 바꾸지 않는다.
 
-한 번에 PM 하나를 분석하며 같은 PM의 queued/parsing/analyzing 작업은 중복 접수하지 않는다. 다른 PM의 동시 처리 수는 BE 1 실행기의 제한을 따르고 초과하면 503 BUSY로 재시도를 안내한다. 1초 이상 간격으로 상태를 조회하고 terminal에서 자동 폴링을 멈춘다. 화면을 홈으로 옮겨도 작업은 앱이 실행되는 동안 계속된다.
+작업 하나는 PM 하나·날짜 하나를 분석하며 같은 모듈·날짜·모드의 queued/parsing/analyzing 작업은 중복 접수하지 않는다(409). 다른 모듈·날짜 작업은 대기열(queued)로 받아 한 번에 하나씩 접수 순서대로 실행하고, 활성(대기+실행) 작업이 10개면 503 BUSY로 재시도를 안내한다(-295). 1초 이상 간격으로 상태를 조회하고 terminal에서 자동 폴링을 멈춘다. 화면을 홈으로 옮겨도 작업은 앱이 실행되는 동안 계속된다.
 
 `POST /jobs`·취소·`GET /jobs/{job_id}`는 가벼운 JobProgress를 반환한다. analysis_job·log_file의 상태/통계만 읽고 parsed_event를 집계하지 않는다. lines_read는 관측 line_count의 합이며 저장 이벤트 수가 아니다. 대상 열거 전 files_total 등은 null이다. terminal을 확인한 후 `GET /jobs/{job_id}/summary`로 설정·관측 품질·공정/사건 수·알람 집계를 한 번 조회한다. summary를 1초 폴링에 쓰지 않는다. 목록도 각각 Summary DTO를 사용하며 프로파일 규칙·AI 전체 응답·사건 metrics는 상세에서만 가져온다.
 

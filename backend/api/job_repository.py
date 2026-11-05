@@ -13,6 +13,11 @@ from storage import encode_json
 
 ACTIVE = ('queued','parsing','analyzing')
 TERMINAL = ('completed','failed','cancelled')
+# Queued + running jobs. One runs at a time (JobService._pump); the rest wait in created_at order.
+MAX_ACTIVE = 10  # ponytail: fixed cap, revisit with the -89 target-PC measurements
+# UTC strings may omit fractions or use 1..6 digits. Compare at exact microsecond
+# precision without changing the stored/output spelling or using floating point.
+CREATED_KEY = "substr(created_at,1,19)||substr((CASE WHEN substr(created_at,20,1)='.' THEN substr(created_at,21,length(created_at)-21) ELSE '' END)||'000000',1,6)"
 
 
 def now():
@@ -53,17 +58,22 @@ class JobRepository:
     def __init__(self, database):
         self.database = database
 
-    def capacity(self, unit, module_id):
-        rows = unit.fetchall("SELECT job_id,module_id FROM analysis_job WHERE status IN ('queued','parsing','analyzing')")
-        same = next((row for row in rows if row['module_id']==module_id),None)
+    def capacity(self, unit, module_id, target_date, mode):
+        rows = unit.fetchall("SELECT job_id,module_id,target_date,json_extract(config_json,'$.mode') AS mode "
+                             "FROM analysis_job WHERE status IN ('queued','parsing','analyzing')")
+        same = next((row for row in rows if (row['module_id'],row['target_date'],row['mode'])==(module_id,target_date,mode)),None)
         if same:
-            raise ApiError(409,'JOB_IN_PROGRESS','같은 모듈의 작업이 진행 중입니다.',
+            raise ApiError(409,'JOB_IN_PROGRESS','같은 모듈·날짜·모드의 작업이 대기 중이거나 진행 중입니다.',
                            details=[ErrorDetail(field='job_id',reason=same['job_id'])])
-        if rows:
-            raise ApiError(503,'BUSY','다른 분석 작업이 진행 중입니다.',retryable=True)
+        if len(rows) >= MAX_ACTIVE:
+            raise ApiError(503,'BUSY',f'분석 대기열이 가득 찼습니다(최대 {MAX_ACTIVE}개).',retryable=True)
 
-    def insert(self, unit, body, module_id, config, issues):
-        self.capacity(unit,module_id)
+    def next_queued(self):
+        with self.database.reader() as unit:
+            return unit.scalar(f"SELECT job_id FROM analysis_job WHERE status='queued' ORDER BY {CREATED_KEY},job_id LIMIT 1")
+
+    def insert(self, unit, body, module_id, config, issues, stage='awaiting_executor'):
+        self.capacity(unit,module_id,body.target_date,body.mode)
         profile = load_profile(row_for(unit,body.profile_version))
         if profile.status != 'approved':
             raise ApiError(409,'PROFILE_NOT_APPROVED','승인된 프로파일을 선택하세요.')
@@ -75,7 +85,7 @@ class JobRepository:
                 raise ApiError(409,'BASELINE_SCOPE_MISMATCH','정상 기준의 모듈·프로파일·레시피·공정 종류를 확인하세요.')
         job_id = secrets.token_hex(16)
         unit.execute('INSERT INTO analysis_job(job_id,profile_version,module_id,target_date,status,stage,config_json,error_json,created_at) VALUES (?,?,?,?,?,?,?,?,?)',
-                     (job_id,body.profile_version,module_id,body.target_date,'queued','awaiting_executor',encode_json(config),
+                     (job_id,body.profile_version,module_id,body.target_date,'queued',stage,encode_json(config),
                       encode_json({'issues':issues}) if issues else None,now()))
         return job_id
 

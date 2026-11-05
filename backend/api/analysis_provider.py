@@ -15,6 +15,10 @@ CONTEXT_TOKENS = 30_000
 OUTPUT_TOKENS = 1_200
 
 
+class AnalysisInputInvalid(Exception):
+    """Safe source diagnostic prepared before any model response exists."""
+
+
 class AnalysisValidation(ApiModel):
     schema_result: Literal['passed', 'failed'] = Field(alias='schema')
     citations: Literal['passed', 'failed']

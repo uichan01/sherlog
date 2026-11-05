@@ -2,7 +2,9 @@
 
 Toby는 저장된 사건 하나를 탐색하는 `explanation`을 담당한다. 기존 `selection` 4분류는 별도 계약이다. 요청 경로는 `POST /api/jobs/{job_id}/incidents/{incident_id}/analyses`, 본문은 `{"purpose":"explanation"}`이다. 접수는 202이고 같은 분석 ID로 조회·취소한다. 사건 ID 안에 원문 경로의 `/`가 있어도 처리한다.
 
-## 입력 생성 변경: toby-native-input-v1
+## 입력 생성 변경: toby-native-input-v2
+
+2026-11-05 작업 브랜치에서 미등록 오류 표식의 사건 연결과 시간/PM 미상 행의 분리 처리를 추가했다. 선택 사건의 기준점·시작이 불명확하면 `AI_INPUT_INVALID`로 중단하고, 주변 행만 불명확하면 `response.toby.input_quality`와 `limitations`에 원문 위치·관측 한계를 남긴다. 헤더 E의 의미를 자동 추정하지 않는다. 이전 v1 입력 생성과의 차이·필드·실제 호출 결과는 [파싱–Toby 보완](PARSER_TOBY_FALLBACK.md)을 따른다. 현재 prompt_version은 `toby-v4-input-quality-v1`이다. 아래 날짜별 기록은 당시 구현 이력이다.
 
 ### 탐색 기억 (2026-11-04)
 

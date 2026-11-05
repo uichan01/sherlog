@@ -4,7 +4,9 @@ import copy
 import json
 from pathlib import Path
 import secrets
+import sys
 import threading
+from contextlib import nullcontext
 
 from fastapi.testclient import TestClient
 import pytest
@@ -64,6 +66,67 @@ def count(runtime):
     with runtime.database.reader() as reader:
         assert reader.scalar('SELECT count(*) FROM analysis_job')==0
         return reader.scalar('SELECT count(*) FROM parsing_profile')
+
+
+def test_provider_receives_cross_kind_filename_context_from_selected_samples(prepared):
+    client,runtime,day,provider=prepared
+    result=post(client)
+    assert result.status_code==201,result.text
+    expected={f'20261006/{kind}.log':kind for kind in ('sequence','submodule','alarm')}
+    assert len(provider.requests)==3
+    assert all(request.selected_file_kinds==expected for request in provider.requests)
+    assert all(request.observed_submodules==[] for request in provider.requests)
+
+
+@pytest.mark.parametrize('daily_file,denied', [
+    (False, False), (True, False),
+    pytest.param(True, True, marks=pytest.mark.skipif(sys.platform != 'win32', reason='requires Windows ACLs')),
+])
+def test_catalog_alarm_references_are_accepted_unchanged_by_proposal(prepared, tmp_path, daily_file, denied):
+    from api.settings_models import RootConfig
+    client, runtime, day, provider = prepared
+    alarm_root = tmp_path / 'separate-equipment-alarm'
+    alarm_day = alarm_root / '20261006'
+    alarm_day.mkdir(parents=True)
+    (day / 'alarm.log').rename(alarm_root / '20261006.log' if daily_file else alarm_day / 'alarm.log')
+    settings, tag = runtime.settings.get()
+    settings.alarm_roots['EQ1'] = RootConfig(
+        path_template=str(alarm_root / ('{날짜}.log' if daily_file else '{날짜}')),
+        source_type='SYNTHETIC', masking_scope='synthetic')
+    runtime.settings.replace(settings, tag)
+    if daily_file:
+        def date_pattern(candidate):
+            for kind in candidate['log_types']:
+                if kind['log_type'] == 'alarm':
+                    kind['file_patterns'] = [r'^\d{8}\.log$']
+        provider.mutate = date_pattern
+    response = client.get('/api/modules/files', params={
+        'module_id': MODULE, 'target_date': '20261006', 'source': 'alarm'})
+    assert response.status_code == 200, response.text
+    selected = response.json()['items']
+    assert len(selected) == 1 and selected[0]['source_root'] == 'alarm'
+    value = body()
+    value['samples']['files'][-1] = {
+        'source_root': selected[0]['source_root'], 'source_file': selected[0]['source_file'], 'log_type': 'alarm'}
+    from test_job_failure_integration import deny_read_data
+    with deny_read_data(alarm_root / '20261006.log') if denied else nullcontext():
+        if denied:
+            assert client.get('/api/modules/files', params={
+                'module_id': MODULE, 'target_date': '20261006', 'source': 'alarm'}).status_code == 200
+        result = post(client, value)
+    if denied:
+        error(result, 403, 'ROOT_ACCESS_DENIED')
+        assert not provider.requests and count(runtime) == 0
+        return
+    assert result.status_code == 201, result.text
+    record = result.json()
+    assert record['profile']['status'] == 'draft' and record['validation'] is None
+    assert [request.sample.log_type for request in provider.requests] == ['sequence', 'submodule', 'alarm']
+    assert record['generation']['samples']['alarm']['validation']['total'] == 1
+    refs = record['generation']['sample_refs']
+    assert any(ref['source_root'] == selected[0]['source_root'] and ref['source_file'] == selected[0]['source_file']
+               and ref['line_no'] == 1 for ref in refs)
+    assert count(runtime) == 1
 
 
 def test_selected_samples_generate_one_new_unapproved_draft_with_real_usage_metadata(prepared):

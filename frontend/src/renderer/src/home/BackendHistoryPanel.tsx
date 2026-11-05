@@ -15,9 +15,10 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
   const state = useSyncExternalStore(model.subscribe, model.snapshot)
   const [opening, setOpening] = useState(''), [error, setError] = useState(''), [deleting, setDeleting] = useState('')
   const [month, setMonth] = useState(() => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}` })
-  const { filter, rows } = state
+  const { filter } = state
+  const rows = state.rows.filter(row=>!activeJob(row.job))
   const calendar = useCalendarKeyboard(monthCells(month).filter((date): date is string => date !== null), filter.start === filter.end ? filter.start.replaceAll('-', '') : '')
-  const busy = state.loading || Boolean(state.deleting)
+  const busy = state.loading || Boolean(state.deleting) || Boolean(state.cancelling)
   const deleteTarget = rows.find(row => row.id === deleting)?.job
   const dates = new Set(rows.map(row => row.job.target_date))
   function change(values: Partial<HistoryFilter>) { setError(''); setDeleting(''); model.setFilter(values) }
@@ -47,7 +48,7 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
         <label>시작<input type="date" aria-label="실제 이력 시작 날짜" disabled={Boolean(state.deleting)} value={filter.start} onChange={event => change({start:event.target.value})}/></label>
         <label>끝<input type="date" aria-label="실제 이력 끝 날짜" disabled={Boolean(state.deleting)} value={filter.end} onChange={event => change({end:event.target.value})}/></label>
         <label>설비 / PM<SherlogSelect aria-label="실제 이력 모듈" disabled={Boolean(state.deleting)} value={filter.module} onChange={event => change({module:event.target.value})}><option value="">전체 모듈</option>{state.modules.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</SherlogSelect></label>
-        <label>상태<SherlogSelect aria-label="실제 이력 상태" disabled={Boolean(state.deleting)} value={filter.status} onChange={event => change({status:event.target.value as HistoryFilter['status']})}><option value="">전체 상태</option>{Object.entries(jobStatus).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</SherlogSelect></label>
+        <label>상태<SherlogSelect aria-label="실제 이력 상태" disabled={Boolean(state.deleting)} value={filter.status} onChange={event => change({status:event.target.value as HistoryFilter['status']})}><option value="">전체 상태</option>{Object.entries(jobStatus).filter(([value])=>['completed','failed','cancelled'].includes(value)).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</SherlogSelect></label>
         <label>분석 종류<SherlogSelect aria-label="실제 이력 분석 종류" disabled={Boolean(state.deleting)} value={filter.mode} onChange={event => change({mode:event.target.value as HistoryFilter['mode']})}><option value="full">전체 분석</option><option value="process_index">공정 색인</option></SherlogSelect></label>
         <Button variant="ghost" disabled={Boolean(state.deleting)} onClick={() => change(emptyHistoryFilter())}>조건 초기화</Button>
       </div>

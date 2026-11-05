@@ -81,7 +81,7 @@ class JobService:
             settings,tag=self.settings.get()
             module=find_module(settings,body.module_id)
             with self.database.reader() as unit:
-                self.repository.capacity(unit,module.module_id)
+                self.repository.capacity(unit,module.module_id,body.target_date,body.mode)
                 profile=load_profile(row_for(unit,body.profile_version))
                 if profile.status!='approved':raise ApiError(409,'PROFILE_NOT_APPROVED','승인된 프로파일을 선택하세요.')
             roots,aliases=module_scope(settings,module)
@@ -102,28 +102,35 @@ class JobService:
                 with self.settings.guard:
                     if self.closed:raise ApiError(503,'NOT_READY','작업 접수가 종료되었습니다.')
                     if self.settings.get()[1]!=tag:raise ApiError(409,'SOURCE_CHANGED','설정이 변경되었습니다. 다시 요청하세요.')
-                    return self.database.write(lambda unit:self.repository.insert(unit,body,module.module_id,config,issues))
+                    # awaiting_executor only when nothing will ever run it; otherwise it waits its turn.
+                    stage='awaiting_executor' if self.executor is None else 'waiting_turn'
+                    return self.database.write(lambda unit:self.repository.insert(unit,body,module.module_id,config,issues,stage))
             # A short accepted commit completes even if HTTP disconnects. Shutdown
             # waits for admissions before touching active rows or closing the DB.
             work=asyncio.create_task(asyncio.to_thread(commit))
             try:job_id=await asyncio.shield(work)
             except asyncio.CancelledError:
                 await asyncio.gather(work,return_exceptions=True)
-                if not work.cancelled() and work.exception() is None and not self.closed:
-                    self._dispatch(work.result())
+                if not work.cancelled() and work.exception() is None:
+                    self._pump()
                 raise
-            self._dispatch(job_id)
+            self._pump()
             return self.repository.get(job_id)
         finally:self.admissions.discard(task)
 
-    def _dispatch(self, job_id):
-        if self.executor is None:return
+    def _pump(self):
+        """Start the oldest queued job unless one is running. The event loop is single-threaded,
+        so the tasks check and the dispatch below cannot interleave with another _pump."""
+        if self.executor is None or self.closed or self.tasks:return
+        job_id=self.repository.next_queued()
+        if job_id is None:return
         signal=asyncio.Event();self.signals[job_id]=signal
         task=asyncio.create_task(self._run(job_id,signal));self.tasks[job_id]=task
         def done(task):
             self.tasks.pop(job_id,None);self.signals.pop(job_id,None)
             if not task.cancelled():task.exception()
             if self.on_terminal is not None:self.on_terminal()
+            self._pump()
         task.add_done_callback(done)
 
     async def _run(self, job_id, signal):

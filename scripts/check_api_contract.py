@@ -153,7 +153,8 @@ def check_runtime_routes(doc):
     for name in ('AnalysisCreate','Analysis','AnalysisSummary','AnalysisSummaryPage','AnalysisResponse','AnalysisUsage','Citation','EvidenceRef','CitedText','StatisticRef','EventNumber','IncidentNumber','ExecutionNumber','BaselineNumber','ExecutionState'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime analysis schema drift: '+name
     for name in ('TobyExplanation', 'TobyFinding', 'TobyCauseCandidate', 'TobyParallelAssessment',
-                 'TobySource', 'TobyRetrievalHistory', 'TobyToolCall', 'TobyToolArguments'):
+                 'TobySource', 'TobyRetrievalHistory', 'TobyToolCall', 'TobyToolArguments',
+                 'TobyInputQuality', 'TobyUnpositionedSource', 'TobyFileNeighbor'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime Toby schema drift: '+name
     for name in ('IncidentSummary','Incident','IncidentSummaryPage','IncidentDetail','Evidence','Feedback','FeedbackRequest'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime incident schema drift: '+name
@@ -218,6 +219,10 @@ def check_runtime_routes(doc):
         for p in actual.get('parameters',[]):
             if p['name'] == 'limit':
                 assert p['schema']['default'] == 100 and p['schema']['minimum'] == 1 and p['schema']['maximum'] == 500
+            if path == '/modules/files' and p['name'] == 'source':
+                declared = next(value for value in expected['parameters'] if value['name'] == 'source')
+                assert all(p['schema'].get(key) == declared['schema'].get(key)
+                           for key in ('type', 'enum', 'default')), 'Runtime catalog source drift'
         assert actual['responses']['200']['content']['application/json']['schema'] == expected['responses']['200']['content']['application/json']['schema']
     discovery = runtime['paths']['/api/modules/discover']['post']
     declared_discovery = doc['paths']['/modules/discover']['post']

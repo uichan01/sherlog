@@ -37,12 +37,22 @@ class CatalogService:
             raise ApiError(404, 'RESOURCE_NOT_FOUND', '등록된 프로파일을 찾을 수 없습니다.')
         return row['profile_json']
 
-    def _input(self, module_id, profile_version=None):
+    def _input(self, module_id, profile_version=None, source='module'):
         settings, tag = self.settings.get()
         module = find_module(settings, module_id)
+        if source not in ('module', 'alarm'):
+            invalid('source')
+        root = module.root
+        pm = module.pm
+        if source == 'alarm':
+            root = settings.alarm_roots.get(module.equipment_id)
+            if root is None:
+                raise ApiError(409, 'ALARM_ROOT_NOT_CONFIGURED', '선택한 설비의 알람 경로를 먼저 등록하세요.')
+            pm = 'alarm'
         profile = None if profile_version is None else self._profile(profile_version)
-        context = digest({'settings': tag, 'module_id': module_id, 'root': module.root.model_dump(mode='json'), 'profile': profile})
-        return module.pm, module.root.path_template, profile, context
+        context = digest({'settings': tag, 'module_id': module_id, 'source': source,
+                          'root': root.model_dump(mode='json'), 'profile': profile})
+        return pm, root.path_template, profile, context
 
     def _result(self, result, *, cursor=False):
         if result.get('error'):
@@ -108,19 +118,20 @@ class CatalogService:
         result = await self.runner.run(request.model_dump(mode='json'), worker=DISCOVERY_WORKER)
         return ModuleDiscoveryResult(**self._result(result))
 
-    async def listing(self, *, operation, module_id, limit, cursor=None, month=None, target_date=None, profile_version=None):
+    async def listing(self, *, operation, module_id, limit, cursor=None, month=None, target_date=None, profile_version=None,
+                      source='module'):
         date_value(month if operation == 'dates' else target_date, month=operation == 'dates')
         binding = digest({'operation': operation, 'module_id': module_id, 'month': month, 'target_date': target_date,
-                          'profile_version': profile_version, 'limit': limit})
+                          'profile_version': profile_version, 'source': source, 'limit': limit})
         sid = None
         offset = 0
         snapshot = None
         if cursor is not None:
             sid, offset, snapshot = self.paging.resolve(cursor, binding, limit)
         try:
-            pm, template, profile, context = self._input(module_id, profile_version)
+            pm, template, profile, context = self._input(module_id, profile_version, source)
         except ApiError as error:
-            if snapshot is not None and error.status_code == 404:
+            if snapshot is not None and (error.status_code == 404 or error.code == 'ALARM_ROOT_NOT_CONFIGURED'):
                 stale()
             raise
         if snapshot is not None and snapshot.context != context:
@@ -131,7 +142,13 @@ class CatalogService:
         if cursor is not None:
             # It may have expired/been evicted while filesystem work was in flight.
             sid, offset, snapshot = self.paging.resolve(cursor, binding, limit)
-        if self._input(module_id, profile_version)[3] != context:
+        try:
+            current = self._input(module_id, profile_version, source)[3]
+        except ApiError as error:
+            if error.status_code == 404 or error.code == 'ALARM_ROOT_NOT_CONFIGURED':
+                stale()
+            raise
+        if current != context:
             stale()
         items = data['items']
         if operation == 'dates':

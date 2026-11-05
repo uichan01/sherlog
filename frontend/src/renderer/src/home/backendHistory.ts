@@ -1,20 +1,21 @@
 import type { BackendApi } from '../../../shared/backend.ts'
 import type { ApiJobListItem, ApiJobProgress, ApiPageInfo, BackendOperations } from '../../../shared/api-types.ts'
 
-type Api = Pick<BackendApi, 'listJobs' | 'deleteJob' | 'getConnectionStatus'>
+type Api = Pick<BackendApi, 'listJobs' | 'deleteJob' | 'cancelJob' | 'getConnectionStatus'>
 export type HistoryFilter = { start: string; end: string; module: string; status: '' | ApiJobListItem['status']; mode: ApiJobListItem['mode'] }
 export const emptyHistoryFilter = (): HistoryFilter => ({ start: '', end: '', module: '', status: '', mode: 'full' })
+export const queueOrder = (a:ApiJobListItem,b:ApiJobListItem) => Date.parse(a.created_at)-Date.parse(b.created_at)||a.job_id.localeCompare(b.job_id)
 export const activeJob = (job: ApiJobListItem | null) => Boolean(job && ['queued', 'parsing', 'analyzing'].includes(job.status))
 export interface HistoryRow { id: string; job: ApiJobListItem; error: string; notFound?: boolean }
 export const activeHistoryRow = (row: HistoryRow) => !row.notFound && activeJob(row.job)
-interface State { rows: HistoryRow[]; active: boolean; loading: boolean; error: string; notice: string; deletedId: string; deleting: string; deleteError: string; page: ApiPageInfo; pageNumber: number; filter: HistoryFilter; modules: { id: string; label: string }[] }
+interface State { activeRows: ApiJobListItem[]; queueError: string; cancelling: string; cancelRequested: string[]; rows: HistoryRow[]; active: boolean; loading: boolean; error: string; notice: string; deletedId: string; deleting: string; deleteError: string; page: ApiPageInfo; pageNumber: number; filter: HistoryFilter; modules: { id: string; label: string }[] }
 const blankPage = (): ApiPageInfo => ({ next_cursor: null, previous_cursor: null, provisional: false })
 function valid(job: ApiJobListItem) {
   return typeof job?.job_id === 'string' && Boolean(job.job_id.trim()) && job.job_id.length <= 200 && typeof job.module_id === 'string' && typeof job.equipment_id === 'string' && typeof job.pm === 'string' && ['queued','parsing','analyzing','completed','failed','cancelled'].includes(job.status) && /^\d{8}$/.test(job.target_date) && Number.isFinite(Date.parse(job.created_at)) && Number.isFinite(job.progress) && job.progress >= 0 && job.progress <= 100
 }
 function matches(job: ApiJobListItem, f: HistoryFilter) { return job.mode === f.mode && (!f.start || job.target_date >= f.start.replaceAll('-', '')) && (!f.end || job.target_date <= f.end.replaceAll('-', '')) && (!f.module || job.module_id === f.module) && (!f.status || job.status === f.status) }
 export class BackendHistoryModel {
-  private state: State = { rows: [], active: false, loading: false, error: '', notice: '', deletedId: '', deleting: '', deleteError: '', page: blankPage(), pageNumber: 1, filter: emptyHistoryFilter(), modules: [] }
+  private state: State = { activeRows: [], queueError: '', cancelling: '', cancelRequested: [], rows: [], active: false, loading: false, error: '', notice: '', deletedId: '', deleting: '', deleteError: '', page: blankPage(), pageNumber: 1, filter: emptyHistoryFilter(), modules: [] }
   private listeners = new Set<() => void>()
   private serial = 0
   private observed = new Map<string, ApiJobListItem>()
@@ -27,21 +28,23 @@ export class BackendHistoryModel {
   snapshot = () => this.state
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn) } }
   private patch(change: Partial<State>) { this.state = { ...this.state, ...change }; this.listeners.forEach(fn => fn()) }
-  initialize() { this.disposed = false; this.visible = false; this.serial++; this.clearTimer(); this.patch({ loading: false, deleting: '' }) }
+  initialize() { this.disposed = false; this.visible = false; this.serial++; this.clearTimer(); this.patch({ loading: false, deleting: '', cancelling: '' }) }
   private clearTimer() { if (this.timer) clearTimeout(this.timer); this.timer = undefined }
-  private schedule() { this.clearTimer(); if (!this.disposed && this.visible && !this.state.loading && !this.state.deleting && this.hasActive()) this.timer = setTimeout(() => { this.timer = undefined; void this.read(this.cursor, this.state.pageNumber) }, 3000) }
+  private schedule() { this.clearTimer(); if (!this.disposed && this.visible && !this.state.loading && !this.state.deleting && !this.state.cancelling && (this.hasActive() || Boolean(this.state.queueError))) this.timer = setTimeout(() => { this.timer = undefined; void this.read(this.cursor, this.state.pageNumber) }, 3000) }
   observe(job: ApiJobProgress) {
     if (this.disposed || !valid(job)) return
     this.observed.set(job.job_id, structuredClone(job))
     const rows = this.state.rows.map(row => row.id === job.job_id ? { id: job.job_id, job: structuredClone(job), error: '' } : row).filter(row => matches(row.job, this.state.filter))
     if (this.state.pageNumber === 1 && matches(job, this.state.filter) && !rows.some(row => row.id === job.job_id)) rows.unshift({ id: job.job_id, job: structuredClone(job), error: '' })
-    this.patch({ rows: rows.slice(0, 10), modules: this.modules([...rows.map(row => row.job), job]) }); this.schedule()
+    const activeRows=this.state.activeRows.filter(row=>row.job_id!==job.job_id)
+    if(activeJob(job))activeRows.push(structuredClone(job))
+    this.patch({ activeRows: activeRows.sort(queueOrder), rows: rows.slice(0, 10), modules: this.modules([...rows.map(row => row.job), job]) }); this.schedule()
   }
   private modules(items: ApiJobListItem[]) { return [...new Map([...this.state.modules, ...items.map(job => ({ id: job.module_id, label: `${job.equipment_id} / ${job.pm}` }))].map(item => [item.id, item])).values()].sort((a,b) => a.label.localeCompare(b.label)) }
   setVisible(value: boolean) { if (this.visible === value || this.disposed) return; this.visible = value; if (value) void this.refresh(); else { this.clearTimer(); this.serial++; this.patch({ loading: false }) } }
-  setFilter(change: Partial<HistoryFilter>) { if(this.state.deleting || this.disposed) return; this.serial++; this.clearTimer(); this.patch({ filter: { ...this.state.filter, ...change }, rows: [], page: blankPage(), pageNumber: 1, loading: false, error: '', notice: '', deleteError: '' }); void this.refresh() }
-  async page(direction: 'next' | 'previous') { const cursor = direction === 'next' ? this.state.page.next_cursor : this.state.page.previous_cursor; if (!cursor || this.state.loading || this.state.deleting) return; await this.read(cursor, this.state.pageNumber + (direction === 'next' ? 1 : -1)) }
-  async refresh() { if (this.disposed || this.state.loading || this.state.deleting) return; await this.read(null, 1) }
+  setFilter(change: Partial<HistoryFilter>) { if(this.state.deleting || this.state.cancelling || this.disposed) return; this.serial++; this.clearTimer(); this.patch({ filter: { ...this.state.filter, ...change }, rows: [], page: blankPage(), pageNumber: 1, loading: false, error: '', notice: '', deleteError: '' }); void this.refresh() }
+  async page(direction: 'next' | 'previous') { const cursor = direction === 'next' ? this.state.page.next_cursor : this.state.page.previous_cursor; if (!cursor || this.state.loading || this.state.deleting || this.state.cancelling) return; await this.read(cursor, this.state.pageNumber + (direction === 'next' ? 1 : -1)) }
+  async refresh() { if (this.disposed || this.state.loading || this.state.deleting || this.state.cancelling) return; await this.read(null, 1) }
   private async read(cursor: string | null, pageNumber: number, staleRetried = false): Promise<void> {
     if (this.disposed) return
     this.clearTimer(); const serial = ++this.serial, f = { ...this.state.filter }, observed = new Map(this.observed)
@@ -68,22 +71,32 @@ export class BackendHistoryModel {
       // Separate status queries keep an active job visible to admission checks even when the history filter hides it.
       const active: Awaited<ReturnType<Api['listJobs']>>[] = []
       for (const mode of ['full','process_index'] as const) {
-        active.push(...await Promise.all((['queued','parsing','analyzing'] as const).map(status => this.api.listJobs({ query: { mode, status, limit: 1 } }))))
+        active.push(...await Promise.all((['queued','parsing','analyzing'] as const).map(status => this.api.listJobs({ query: { mode, status, limit: 10 } }))))
         if (serial !== this.serial || this.disposed) return
       }
       if (serial !== this.serial || this.disposed) return
       const knownActive = active.some(result => result.ok && Array.isArray(result.data.items) && result.data.items.some(job => valid(job) && activeJob(job)))
       const activeKnown = active.every(result => result.ok && Array.isArray(result.data.items) && result.data.items.every(valid))
       if (activeKnown && !knownActive) for (const [id, job] of observed) if (activeJob(job) && this.observed.get(id) === job) this.observed.delete(id)
+      const queue=new Map<string,ApiJobListItem>()
+      for(const response of active)if(response.ok)for(const job of response.data.items)if(valid(job)&&activeJob(job)){
+        const live=this.observed.get(job.job_id)
+        const current=live&&live!==observed.get(job.job_id)?live:job
+        if(activeJob(current))queue.set(current.job_id,current)
+      }
+      for(const [id,live] of this.observed)if(live!==observed.get(id)){
+        if(activeJob(live))queue.set(id,live);else queue.delete(id)
+      }
+      const activeRows=activeKnown?[...queue.values()].sort(queueOrder):this.state.activeRows
       const rows = items.map(job => { const live = this.observed.get(job.job_id); return { id: job.job_id, job: live && live !== observed.get(job.job_id) ? live : job, error: '' } }).filter(row => matches(row.job, f))
       for (const job of items) if (this.observed.get(job.job_id) === observed.get(job.job_id)) this.observed.delete(job.job_id)
       this.cursor = cursor
-      this.patch({ rows, page, pageNumber, modules: this.modules(items), active: activeKnown ? knownActive : this.state.active || knownActive })
-    } catch (error) { if (serial === this.serial && !this.disposed) this.patch({ error: error instanceof Error ? error.message : '목록 조회 실패' }) }
+      this.patch({ activeRows, queueError: activeKnown?'':'진행·대기 목록을 모두 확인하지 못했어요. 마지막 확인값을 표시해요.', cancelRequested: this.state.cancelRequested.filter(id=>activeRows.some(row=>row.job_id===id)), rows, page, pageNumber, modules: this.modules(items), active: activeKnown ? knownActive : this.state.active || knownActive })
+    } catch (error) { if (serial === this.serial && !this.disposed) this.patch({ error: error instanceof Error ? error.message : '목록 조회 실패', queueError:'진행·대기 상태를 갱신하지 못했어요. 마지막 확인값을 표시해요.' }) }
     finally { if (serial === this.serial && !this.disposed) { this.patch({ loading: false }); this.schedule() } }
   }
   async remove(id: string): Promise<boolean> {
-    if (this.disposed || this.state.deleting || this.state.loading) return false
+    if (this.disposed || this.state.deleting || this.state.cancelling || this.state.loading) return false
     const row = this.state.rows.find(row => row.id === id)
     if (!row) { this.patch({deleteError:'목록이 변경되었어요. 새로고침한 뒤 다시 선택해 주세요.'}); return false }
     if (activeJob(row.job)) return false
@@ -101,6 +114,23 @@ export class BackendHistoryModel {
     } catch (error) { if (!this.disposed && serial === this.serial) this.patch({ deleteError: error instanceof Error ? error.message : '삭제 실패' }); return false }
     finally { if (!this.disposed && (serial === this.serial || this.state.deleting === '')) { this.patch({ deleting: '' }); this.schedule() } }
   }
-  hasActive() { return this.state.active || [...this.observed.values()].some(activeJob) || this.state.rows.some(activeHistoryRow) }
+  async cancel(id: string): Promise<boolean> {
+    if(this.disposed||this.state.cancelling||this.state.deleting||this.state.cancelRequested.includes(id))return false
+    const row=this.state.activeRows.find(job=>job.job_id===id)
+    if(!row||!activeJob(row))return false
+    const serial=++this.serial;this.clearTimer();this.patch({cancelling:id,loading:false,queueError:''})
+    try{
+      const response=await this.api.cancelJob({path:{job_id:id}})
+      if(this.disposed||serial!==this.serial)return false
+      if(!response.ok)throw Error('취소 결과를 확인하지 못했어요. 목록을 새로고침한 뒤 상태를 확인해 주세요.')
+      const job=response.data
+      if(!valid(job)||job.job_id!==id||job.module_id!==row.module_id||job.target_date!==row.target_date||job.mode!==row.mode)throw Error('취소 응답의 작업 정보를 확인하지 못했어요.')
+      this.observe(job)
+      this.patch({cancelling:'',cancelRequested:activeJob(job)?[...this.state.cancelRequested,id]:this.state.cancelRequested.filter(value=>value!==id),notice:activeJob(job)?'취소를 요청했어요. 서버가 종료 상태를 확정할 때까지 기다려 주세요.':'서버가 확정한 작업 상태를 반영했어요.'})
+      await this.refresh();return true
+    }catch(error){if(serial===this.serial&&!this.disposed)this.patch({queueError:error instanceof Error?error.message:'취소 요청 실패'});return false}
+    finally{if(serial===this.serial&&!this.disposed){this.patch({cancelling:''});this.schedule()}}
+  }
+  hasActive() { return this.state.activeRows.some(activeJob) || this.state.active || [...this.observed.values()].some(activeJob) || this.state.rows.some(activeHistoryRow) }
   dispose = () => { this.disposed = true; this.serial++; this.clearTimer() }
 }

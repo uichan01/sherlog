@@ -117,8 +117,12 @@ class ProposalService:
             return await self._candidate_scoped(body,samples,deadline,snapshot)
 
     async def _candidate_scoped(self, body, samples, deadline, snapshot):
+        from parsing.proposal_filename_generalization import source_file_context
+        file_kinds, owners = source_file_context(samples, dict(selected_pm=snapshot['module'].pm,
+                                                              pm_aliases=snapshot['aliases']))
         requests=[ProposalInput(name=body.name,version=body.version,sample=sample,instructions=body.instructions,
-            selected_pm=snapshot['module'].pm,pm_aliases=snapshot['aliases'],target_date=body.samples.target_date)
+            selected_pm=snapshot['module'].pm,pm_aliases=snapshot['aliases'],target_date=body.samples.target_date,
+            selected_file_kinds=file_kinds,observed_submodules=owners)
             for sample in samples]
 
         async def counted(request):

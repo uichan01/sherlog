@@ -5,6 +5,12 @@ from .incident_analyzer import FINAL, SEARCH, analyze
 from .llm_tools_v2 import InvestigationToolsV2
 
 SEARCH_V2 = SEARCH + """
+input_quality contains source rows that lack a timestamp or PM. They are not
+ordered or attributed to this incident. File neighbors show physical positions
+only. Their string source IDs are not citable integer event IDs. Do not infer
+timestamps, causality, recovery, or complete coverage from these rows.
+ERROR_SIGNAL_CANDIDATE means a recorded marker requiring investigation, not a
+confirmed failure; verify surrounding execution and recovery before explaining it.
 Before finishing, inspect both the selected execution chain and relevant same-PM activity.
 The observed_facts section lists direct signals, earlier same-execution observations,
 normal-range deviations, open execution tails, and time-overlapping other executions.
@@ -15,6 +21,10 @@ execution relationships when needed. Time overlap alone does not prove causality
 """
 
 FINAL_V2 = FINAL + """
+When input_quality is present, state the incomplete coverage. Its unpositioned
+excerpts have no established chronological or execution relationship. Never use
+their string IDs in roles or findings, invent times, or call them the first cause.
+An ERROR_SIGNAL_CANDIDATE is a marker to review, not proof of a failed execution.
 In addition to the required keys, include a roles object with:
 first_observed_signal_id (integer or null), abort_observation_event_ids (array of integers),
 last_observed_event_id (integer or null), parallel_context_event_ids (array of integers),

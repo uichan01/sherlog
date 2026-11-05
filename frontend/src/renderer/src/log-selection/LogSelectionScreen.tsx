@@ -89,14 +89,15 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
       </div>
     </Card>
     <Card role="region" className="selection-panel selection-date-panel" aria-labelledby="date-title">
-      <div className="log-panel-heading"><div><h2 id="date-title" className="title-3">날짜</h2><span className="caption">왼쪽에서 날짜를 고르면 해당 날짜의 로그가 오른쪽에 표시돼요.</span></div>{!real && <Badge variant="outline">목업 데이터</Badge>}</div>
+      <div className="log-panel-heading"><div><h2 id="date-title" className="title-3">날짜</h2><span className="caption">{real?'최대 10개 날짜를 선택할 수 있어요. 다시 누르면 선택이 해제돼요.':'왼쪽에서 날짜를 고르면 해당 날짜의 로그가 오른쪽에 표시돼요.'}</span></div>{!real && <Badge variant="outline">목업 데이터</Badge>}</div>
+      {real&&<div className="selection-batch-dates" role="group" aria-label="분석할 날짜"><strong className="label-2">선택한 날짜 {state.dates.length}/10</strong><div>{state.dates.map(date=><Button key={date} variant="outline" size="sm" disabled={state.calendarLoading} aria-label={`${formatDate(date)} 선택 해제`} onClick={()=>void model.removeDate(date)}>{formatDate(date)} <span aria-hidden="true">×</span></Button>)}</div>{state.dates.length>1&&<p className="caption">파일 목록과 프로파일 표본 검사는 {formatDate(state.date)} 기준이에요. 같은 설정으로 날짜별 작업을 접수하고 각 날짜의 로그는 실행 시 읽어요.</p>}</div>}
       <div className="selection-date-layout">
         <div className="selection-calendar" aria-busy={state.calendarLoading}>
           <div className="selection-calendar-heading"><div className="log-month-navigation">
             <Button variant="ghost" size="icon-sm" aria-label="이전 달" disabled={state.registering} onClick={() => void model.changeMonth(-1)}>‹</Button>
             <h3 className="label-1" aria-live="polite">{year}년 {Number(month)}월</h3>
             <Button variant="ghost" size="icon-sm" aria-label="다음 달" disabled={state.registering} onClick={() => void model.changeMonth(1)}>›</Button>
-          </div><span className="caption">고른 날짜 <strong>{state.date ? formatDate(state.date) : '없음'}</strong></span></div>
+          </div><span className="caption">{real?'미리보기':'고른 날짜'} <strong>{state.date ? formatDate(state.date) : '없음'}</strong></span></div>
           <p id="calendar-keys" className="visually-hidden">방향키로 로그가 있는 날짜를 탐색하고 Enter 또는 Space로 선택해요. 위아래는 같은 요일, Home과 End는 주의 처음과 마지막 날짜예요. 월은 이전 달과 다음 달 버튼으로 바꿔요.</p>
           <div className="selection-calendar-grid" role="group" aria-label={`${year}년 ${Number(month)}월 날짜`} aria-describedby="calendar-keys" onKeyDown={event => {
             const target = event.target as HTMLElement, date = target.dataset.date
@@ -112,8 +113,9 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
               const day = state.days.find(item => item.date === date)
               const hasLogs = Boolean(day?.hasLogs) && !state.calendarLoading
               const weekday = new Date(Number(date.slice(0, 4)), Number(date.slice(4, 6)) - 1, Number(date.slice(6))).getDay()
-              return <button key={date} data-date={date} tabIndex={hasLogs && date === tabDate ? 0 : -1} onFocus={() => setFocusedDate(date)} className={`selection-day${hasLogs ? ' has-logs' : ''}${day?.analyzed ? ' is-analyzed' : ''}${weekday === 0 ? ' is-sunday' : weekday === 6 ? ' is-saturday' : ''}`} disabled={!hasLogs} aria-label={`${formatDate(date)}${hasLogs ? (real?' 날짜 폴더 있음':' 로그 있음') : (real?' 날짜 폴더 없음':' 로그 없음')}${day?.analyzed ? ' · 분석한 날짜' : ''}`} aria-pressed={date === state.date} onClick={() => void model.chooseDate(date)}>
-                <span className="selection-day-number">{Number(date.slice(6))}</span>{hasLogs && <span className="selection-day-status" aria-hidden="true">{date === state.date ? '✓ 선택' : day?.analyzed ? '분석함' : '로그'}</span>}
+              const selected=real?state.dates.includes(date):date===state.date
+              return <button key={date} data-date={date} tabIndex={hasLogs && date === tabDate ? 0 : -1} onFocus={() => setFocusedDate(date)} className={`selection-day${hasLogs ? ' has-logs' : ''}${day?.analyzed ? ' is-analyzed' : ''}${weekday === 0 ? ' is-sunday' : weekday === 6 ? ' is-saturday' : ''}`} disabled={!hasLogs} aria-label={`${formatDate(date)}${hasLogs ? (real?' 날짜 폴더 있음':' 로그 있음') : (real?' 날짜 폴더 없음':' 로그 없음')}${day?.analyzed ? ' · 분석한 날짜' : ''}`} aria-pressed={selected} onClick={() => void model.chooseDate(date)}>
+                <span className="selection-day-number">{Number(date.slice(6))}</span>{hasLogs && <span className="selection-day-status" aria-hidden="true">{selected ? '✓ 선택' : day?.analyzed ? '분석함' : '로그'}</span>}
               </button>
             })}
           </div>

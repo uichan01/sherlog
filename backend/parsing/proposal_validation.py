@@ -9,14 +9,18 @@ import re
 
 from parsing.engine import match_file, parse_sample_lines
 from parsing.models import PROCESS_EVENTS
+from parsing.error_signals import error_signal
 from parsing.proposal_fields import inspect_fields, run_probe, assignment_capture_mismatches, NUMBER
 from parsing.validator import _judge, _parts, _summarize
+from parsing.proposal_file_ownership import file_owner_evidence, file_owner_problems
 
 
 def check_sample(sample, profile, protected=None, *, context=None):
     kind = profile.log_types[0]
     protected = protected or {}
     context = context or {}
+    ownership = file_owner_evidence(sample, context)
+    owner_problems = file_owner_problems(kind, ownership)
     rows = {(row.source_file, row.line_no): row for row in sample.block + sample.lines}
     by_file = defaultdict(list)
     for (source, number), row in sorted(rows.items()):
@@ -25,7 +29,7 @@ def check_sample(sample, profile, protected=None, *, context=None):
     checks, events, file_problems, results = {}, {}, {}, []
     for source, numbered in by_file.items():
         name = PurePosixPath(source).name
-        file_problems[source] = [] if match_file(kind, name) is not None else ['file_pattern_mismatch']
+        file_problems[source] = ([] if match_file(kind, name) is not None else ['file_pattern_mismatch']) + owner_problems.get(source, [])
         parsed = parse_sample_lines(numbered, source_file=source, log_profile=kind, profile_version=profile.version_id,
             pm=None if kind.log_type=='alarm' else context.get('selected_pm'), pm_aliases=context.get('pm_aliases'))
         timing = {rule.id: [0.0, 0.0] for rule in kind.rules}
@@ -67,7 +71,20 @@ def check_sample(sample, profile, protected=None, *, context=None):
                         problems.append(f'identifier_fragment:{field}')
         captured = event.model_dump(mode='json', include={
             'ts', 'submodule', 'function', 'args', 'status', 'event_type', 'process_type', 'level', 'params', 'attrs', 'pm'})
+        if error_signal(event.message, event_type=event.event_type, attrs=event.attrs):
+            review['error_marker_outside_error_rule'] += 1
+        if event.attrs.get('code_level') and not kind.level_group:
+            review['unmapped_source_level'] += 1
         fields = inspect_fields(raw, event, kind, context)
+        owner = ownership.get(event.source_file, {})
+        if owner.get('status') == 'verified':
+            # Check the runtime DATA value too: a message/header capture could
+            # accidentally overwrite the verified default from the filename.
+            if event.submodule != owner['owner']:
+                problems.append('wrong_file_owner:submodule')
+            elif fields['provenance'].get('submodule', {}).get('source') == 'file':
+                fields['anchors']['submodule'] = event.submodule
+                fields['expected']['submodule'] = dict(value=event.submodule,source='verified_filename')
         problems.extend(fields['problems'])
         for field in ('submodule','function'):
             if captured[field] and field not in fields['anchors']:
@@ -142,6 +159,9 @@ def check_sample(sample, profile, protected=None, *, context=None):
             counts['regression:missing_event'] += 1
     # Complete raw lines, including continuations, must be accounted for.
     complete = bool(events) and not issues and len(events) + continued == len(rows)
+    review['file_ownership_review'] = sum(v['status']=='verified' for v in ownership.values())
+    if not review['file_ownership_review']:
+        del review['file_ownership_review']
     return dict(complete=complete, total=len(rows), events=len(events), passed=len(facts), continued=continued,
                 problem_counts=dict(counts), issues=issues, examples=examples, protected=facts,
                 probe_total=probe_total, probe_passed=probe_passed,

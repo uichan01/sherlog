@@ -1,5 +1,6 @@
 """Job lifecycle tests with synthetic files and explicitly injected test executors."""
 import asyncio
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 import json
@@ -8,6 +9,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -67,7 +69,7 @@ def test_default_admission_has_unknown_observation_and_waits_for_actual_executor
     newer=create(client);assert newer.status_code==202 and newer.json()['job_id']!=key
 
 
-def test_atomic_same_pm_and_global_capacity(prepared):
+def test_atomic_duplicate_scope_and_other_modules_queue(prepared):
     client,runtime,_=prepared;barrier=threading.Barrier(2)
     def submit(_):barrier.wait(timeout=5);return create(client)
     with ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(submit,(1,2)))
@@ -77,7 +79,47 @@ def test_atomic_same_pm_and_global_capacity(prepared):
     assert loser.json()['error']['code']=='JOB_IN_PROGRESS' and loser.json()['error']['details'][0]['reason']==winner
     settings,tag=runtime.settings.get();settings.modules.append(settings.modules[0].model_copy(update={'module_id':None,'pm':'Module2','aliases':[]}))
     saved,_=runtime.settings.replace(settings,tag)
-    error(create(client,module_id=saved.modules[1].module_id),503,'BUSY');assert len(rows(runtime))==1
+    other=create(client,module_id=saved.modules[1].module_id)
+    assert other.status_code==202 and other.json()['status']=='queued' and len(rows(runtime))==2
+
+
+def until(predicate):
+    for _ in range(500):
+        if predicate():return
+        time.sleep(.01)
+    raise AssertionError('timed out')
+
+
+def test_queue_capacity_and_duplicate_scope(prepared):
+    client,runtime,_=prepared
+    keys=[create(client,target_date=f'202610{day:02d}').json()['job_id'] for day in range(1,11)]
+    assert len(set(keys))==10 and all(r['status']=='queued' for r in rows(runtime))
+    error(create(client,target_date='20261011'),503,'BUSY')
+    duplicate=create(client,target_date='20261001');error(duplicate,409,'JOB_IN_PROGRESS')
+    assert duplicate.json()['error']['details'][0]['reason']==keys[0] and len(rows(runtime))==10
+    cancel(client,keys[0])
+    assert create(client,target_date='20261002',mode='process_index').status_code==202  # same date, other mode
+    error(create(client,target_date='20261011'),503,'BUSY')
+
+
+def test_queue_runs_one_job_at_a_time_in_admission_order(prepared):
+    client,runtime,_=prepared;started=[];gates=defaultdict(threading.Event)
+    async def executor(ctx):
+        started.append(ctx.job_id)
+        while not gates[ctx.job_id].is_set():await asyncio.sleep(.01)
+        await ctx.put_file(file(state='parsed',read_offset=100,line_count=1))
+        await ctx.catalog_complete();await ctx.advance('analyzing','pairing',100);await ctx.complete(required_ok=True)
+    runtime.jobs.executor=executor
+    keys=[create(client,target_date=day).json()['job_id'] for day in ('20261006','20261007','20261008')]
+    until(lambda:started==keys[:1])
+    waiting=[get(client,key).json() for key in keys[1:]]
+    assert all((job['status'],job['stage'])==('queued','waiting_turn') for job in waiting)
+    assert cancel(client,keys[2]).status_code==202 and get(client,keys[2]).json()['status']=='cancelled'
+    gates[keys[0]].set();until(lambda:started==keys[:2])
+    assert get(client,keys[0]).json()['status']=='completed' and len(runtime.jobs.tasks)==1
+    gates[keys[1]].set();until(lambda:get(client,keys[1]).json()['status']=='completed')
+    until(lambda:not runtime.jobs.tasks)
+    assert started==keys[:2] and get(client,keys[2]).json()['status']=='cancelled'
 
 
 @pytest.mark.parametrize('change',['date','mode','index-baseline','index-alarm','duplicate-baseline','unknown-module','unknown-profile','draft','baseline','extra'])

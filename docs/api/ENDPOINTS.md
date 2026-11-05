@@ -103,7 +103,7 @@ DATA list_dates로 이름만 조회하고 실제 달력 날짜·월을 검사한
 
 구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-02 · 요구사항: FR-02, FR-04
 
-파일 내용 없이 메타데이터만 조회. 프로파일이 있으면 DATA list_files로 종류를 분류한다. 없으면 같은 날짜 경로의 파일을 메타데이터로 열거하고 log_type=null, is_process_file=false로 반환한다. 첫 사용에서 파일 수만으로 SC-02로 진행할 수 있다. 프로파일을 준 경우 draft/validated도 허용하되 작업에는 approved만 허용. total_files는 같은 열거 결과의 전체 건수이며 이후 페이지를 전부 전송하지 않아도 첫 화면 파일 수를 제공한다. DATA list_files는 profile=None도 지원하며 알 수 없는 파일을 보존한다. 같은 세션·경로·PM·날짜·profile_version·limit의 커서만 허용한다. 다음 페이지마다 메타데이터와 프로파일·설정을 재확인하고 변경·만료/캐시 퇴출은 409 CURSOR_STALE. 기본 100/최대 500, 전체 건수는 같은 열거 snapshot에서 계산한다. 분리 작업자는 최대 2개·실행 5초이며 초과/취소는 오류 처리하고 늦은 결과를 캐시에 넣지 않는다.
+파일 내용 없이 메타데이터만 조회. 프로파일이 있으면 DATA list_files로 종류를 분류한다. 없으면 같은 날짜 경로의 파일을 메타데이터로 열거하고 log_type=null, is_process_file=false로 반환한다. 첫 사용에서 파일 수만으로 SC-02로 진행할 수 있다. 프로파일을 준 경우 draft/validated도 허용하되 작업에는 approved만 허용. total_files는 같은 열거 결과의 전체 건수이며 이후 페이지를 전부 전송하지 않아도 첫 화면 파일 수를 제공한다. DATA list_files는 profile=None도 지원하며 알 수 없는 파일을 보존한다. 같은 세션·경로·PM·날짜·profile_version·limit의 커서만 허용한다. 다음 페이지마다 메타데이터와 프로파일·설정을 재확인하고 변경·만료/캐시 퇴출은 409 CURSOR_STALE. 기본 100/최대 500, 전체 건수는 같은 열거 snapshot에서 계산한다. 분리 작업자는 최대 2개·실행 5초이며 초과/취소는 오류 처리하고 늦은 결과를 캐시에 넣지 않는다. source=alarm이면 설정 alarm_roots[equipment_id]의 별도 루트를 조회하고 source_root=alarm을 그대로 반환한다. 응답 LogFilePage는 동일하며 source별 파일 수와 커서는 독립적이다. 알람 루트 미등록은 409 ALARM_ROOT_NOT_CONFIGURED, 등록 기준 폴더 없음은 404 ROOT_NOT_FOUND, 접근 거부는 403 ROOT_ACCESS_DENIED, 그날 파일 없음은 200 items=[]/total_files=0이다. 두 출처 커서 혼용은 400 INVALID_CURSOR, 조회 도중 알람 설정 변경/해제는 409 CURSOR_STALE이다. 프로파일 미지정 시 log_type=null 정책을 유지하며 FE가 선택한 Alarm 파일에 log_type=alarm을 명시해 반환 source_root/source_file 그대로 proposeProfile에 전달한다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -112,6 +112,7 @@ DATA list_dates로 이름만 조회하고 실제 달력 날짜·월을 검사한
 | query | `profile_version` | string | 아니오 | 선택. 없으면 파일 종류 미분류 메타데이터 목록만 반환. |
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
 | query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+| query | `source` | string | 아니오 | module(기본)은 모듈 루트, alarm은 선택 모듈의 equipment_id에 등록된 알람 루트. source_root는 각각 원문 PM 이름/alarm이다. 출처별 total_files·커서를 사용하며 두 출처를 합치지 않는다. 기본값: module |
 
 성공: `200` LogFilePage. 오류: `401`, `403`, `422`, `500`, `503`, `400`, `409`, `404`.
 
@@ -244,7 +245,7 @@ DATA check_profile(max_lines=200). 실패 0건과 파일 미열람 구분. appro
 
 구현: implemented · 단계: P0 · 담당: BE 1 + DATA + BE 2 · 화면: SC-01, SC-03b, SC-04 · 요구사항: FR-02, FR-06, FR-19
 
-approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id 생성. mode별 독립 작업. 이전 실행 복사·동일 작업 재읽기·AI 자동 호출 없음. 정상 기준이 불일치하면 조용히 생략하지 않고 409. -71은 생명주기 기반이며 실제 실행기(-84) 미연결 시 queued/awaiting_executor로 대기하고 자동 완료하지 않는다.
+approved 프로파일·PM·정상 기준 범위·접근 확인 후 새 job_id 생성. mode별 독립 작업. 이전 실행 복사·동일 작업 재읽기·AI 자동 호출 없음. 정상 기준이 불일치하면 조용히 생략하지 않고 409. 다른 작업이 진행 중이어도 queued로 접수하고 한 번에 하나씩 접수 순서대로 실행한다(-295, 대기 stage waiting_turn). 같은 모듈·날짜·모드의 활성 작업은 409 JOB_IN_PROGRESS, 활성 작업 10개면 503 BUSY. 실행기(-84) 미주입 시 queued/awaiting_executor로 대기하고 자동 완료하지 않는다.
 
 요청 JSON: `JobCreate` (아래 DTO 필드표 참조).
 
@@ -881,7 +882,7 @@ DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유�
 
 구현: implemented · 단계: P1 · 담당: BE 2 · 화면: 공통 · 요구사항: FR-18
 
-패치 전·후로 고른 공정(before.executions·after.executions, 각 1~500, 같은 모듈의 여러 완료 full 작업·날짜 가능, -280). Step 평균 수행 시간은 고른 공정으로, 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·WARN/ERROR 줄은 고른 공정이 속한 날(작업) 전체로 센다. Function 오류·알람은 대부분 공정 사이에 나기 때문이다(D01). 횟수는 그 날들의 전체 공정 수로 나눈 공정 1회당 값으로 변화를 판정한다. 같은 날이 전·후 양쪽에 있으면 422. 하루 전체는 FE 기본 선택값. 프로파일이 다르면 warnings에 profile_changed. 파라미터 비교는 범위 밖.
+패치 전·후로 고른 공정(before.executions·after.executions, 각 1~500, 같은 모듈의 여러 완료 full 작업·날짜 가능, -280). Step 평균 수행 시간은 고른 공정으로, 사건 후보(묶음 키별 수)·알람(ID별 구간 수)·WARN/ERROR 줄은 고른 공정이 속한 날(작업) 전체로 센다. Function 오류·알람은 대부분 공정 사이에 나기 때문이다(D01). 횟수는 그 날들의 전체 공정 수로 나눈 공정 1회당 값으로 변화를 판정한다. 분모는 전체 공정(change)과 PROC·POST 각각(change_per_proc·change_per_post, -298)이고, 그 타입이 없는 쪽은 값·판정이 null. WARN/ERROR 줄은 작업의 observation_end까지만 센다(다음 날 공정 파일 줄 제외, -298). 같은 날이 전·후 양쪽에 있으면 422. 하루 전체는 FE 기본 선택값. 프로파일이 다르면 warnings에 profile_changed. 알람을 관측하지 못한 날(ALARM_UNAVAILABLE 또는 알람 파일 미완료)이 있으면 그 쪽에 alarm_unobserved:before|after(알람 수는 0이 아니라 미관측). 파라미터 비교는 범위 밖.
 
 요청 JSON: `PatchComparisonRequest` (아래 DTO 필드표 참조).
 
@@ -2085,6 +2086,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `physical_cause_confirmed` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `sources` | TobySource[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `retrieval_history` | TobyRetrievalHistory / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `input_quality` | TobyInputQuality / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `TobyParallelAssessment`
 
@@ -2254,7 +2256,13 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
 | `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
-| `change` | string | 예 |  값: added, removed, increased, decreased, same |
+| `change` | string | 예 | before_per_process·after_per_process(PROC+POST 전체 공정 기준)로 판정. 타입별 판정은 change_per_proc·change_per_post(-298) 값: added, removed, increased, decreased, same |
+| `before_per_proc` | number / null | 예 | before / 패치 전 날들의 PROC 수. 그 쪽에 PROC가 없으면 null(-298) |
+| `after_per_proc` | number / null | 예 | after / 패치 후 날들의 PROC 수. 없으면 null |
+| `change_per_proc` | string / null | 예 | PROC당 값으로 판정한 변화. 어느 한쪽에 PROC가 없으면 null |
+| `before_per_post` | number / null | 예 | before / 패치 전 날들의 POST 수. 그 쪽에 POST가 없으면 null(-298) |
+| `after_per_post` | number / null | 예 | after / 패치 후 날들의 POST 수. 없으면 null |
+| `change_per_post` | string / null | 예 | POST당 값으로 판정한 변화. 어느 한쪽에 POST가 없으면(POST 로그 미입력 등) null |
 
 ### `PatchAlarmRow`
 
@@ -2266,7 +2274,13 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
 | `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
-| `change` | string | 예 |  값: added, removed, increased, decreased, same |
+| `change` | string | 예 | before_per_process·after_per_process(PROC+POST 전체 공정 기준)로 판정. 타입별 판정은 change_per_proc·change_per_post(-298) 값: added, removed, increased, decreased, same |
+| `before_per_proc` | number / null | 예 | before / 패치 전 날들의 PROC 수. 그 쪽에 PROC가 없으면 null(-298) |
+| `after_per_proc` | number / null | 예 | after / 패치 후 날들의 PROC 수. 없으면 null |
+| `change_per_proc` | string / null | 예 | PROC당 값으로 판정한 변화. 어느 한쪽에 PROC가 없으면 null |
+| `before_per_post` | number / null | 예 | before / 패치 전 날들의 POST 수. 그 쪽에 POST가 없으면 null(-298) |
+| `after_per_post` | number / null | 예 | after / 패치 후 날들의 POST 수. 없으면 null |
+| `change_per_post` | string / null | 예 | POST당 값으로 판정한 변화. 어느 한쪽에 POST가 없으면(POST 로그 미입력 등) null |
 
 ### `PatchStepRow`
 
@@ -2295,6 +2309,10 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `after_jobs` | integer | 예 | 패치 후 공정이 속한 날(작업) 수 |
 | `before_day_processes` | integer | 예 | 패치 전 날들의 전체 공정 수(공정 1회당 값의 분모) |
 | `after_day_processes` | integer | 예 | 패치 후 날들의 전체 공정 수 |
+| `before_day_procs` | integer | 예 | 패치 전 날들의 PROC 수(PROC당 값의 분모, -298) |
+| `after_day_procs` | integer | 예 | 패치 후 날들의 PROC 수 |
+| `before_day_posts` | integer | 예 | 패치 전 날들의 POST 수(POST당 값의 분모, -298) |
+| `after_day_posts` | integer | 예 | 패치 후 날들의 POST 수 |
 | `incidents` | PatchIncidentRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `alarms` | PatchAlarmRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `events` | PatchEventRow[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -2313,7 +2331,13 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `after` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `before_per_process` | number | 예 | before / 패치 전 날들의 전체 공정 수 |
 | `after_per_process` | number | 예 | after / 패치 후 날들의 전체 공정 수. change는 이 두 값으로 판정 |
-| `change` | string | 예 |  값: added, removed, increased, decreased, same |
+| `change` | string | 예 | before_per_process·after_per_process(PROC+POST 전체 공정 기준)로 판정. 타입별 판정은 change_per_proc·change_per_post(-298) 값: added, removed, increased, decreased, same |
+| `before_per_proc` | number / null | 예 | before / 패치 전 날들의 PROC 수. 그 쪽에 PROC가 없으면 null(-298) |
+| `after_per_proc` | number / null | 예 | after / 패치 후 날들의 PROC 수. 없으면 null |
+| `change_per_proc` | string / null | 예 | PROC당 값으로 판정한 변화. 어느 한쪽에 PROC가 없으면 null |
+| `before_per_post` | number / null | 예 | before / 패치 전 날들의 POST 수. 그 쪽에 POST가 없으면 null(-298) |
+| `after_per_post` | number / null | 예 | after / 패치 후 날들의 POST 수. 없으면 null |
+| `change_per_post` | string / null | 예 | POST당 값으로 판정한 변화. 어느 한쪽에 POST가 없으면(POST 로그 미입력 등) null |
 
 ### `TobyRetrievalHistory`
 
@@ -2364,3 +2388,34 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `effective_cursor` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `next_cursor` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `unread_next_page` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyInputQuality`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `unpositioned_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `samples` | TobyUnpositionedSource[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `samples_truncated` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyUnpositionedSource`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_root` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `source_file` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `missing_fields` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `raw_excerpt` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `raw_truncated` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `previous` | TobyFileNeighbor / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `following` | TobyFileNeighbor / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `association` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyFileNeighbor`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `ts` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
