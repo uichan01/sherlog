@@ -144,11 +144,18 @@ export class SettingsModel {
   setDatesMonth(month:string){if(this.busy()||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month.startsWith('0000'))return;this.clearDates();this.patch({datesMonth:month})}
   async dates(id:string,cursor?:string){
     const module=this.state.draft.modules.find(row=>row.id===id);if(!module||this.busy()||!this.adapter.dates||this.state.dates[id]?.loading)return
-    const month=this.state.datesMonth,serial=(this.dateSerial.get(id)||0)+1,generation=this.generation
+    let month=this.state.datesMonth;const serial=(this.dateSerial.get(id)||0)+1,generation=this.generation
     this.dateSerial.set(id,serial);this.dateAbort.get(id)?.abort();const signal=(new AbortController());this.dateAbort.set(id,signal)
     const update=(read:SettingsDates)=>this.patch({dates:{...this.state.dates,[id]:read}})
     update({month,page:null,loading:true,error:''})
-    try{const page=await this.adapter.dates(structuredClone(module),month,cursor,signal.signal);if(generation!==this.generation||serial!==this.dateSerial.get(id))return
+    try{let page=await this.adapter.dates(structuredClone(module),month,cursor,signal.signal);if(generation!==this.generation||serial!==this.dateSerial.get(id))return
+      // 이번 달에 로그가 없으면 로그가 있는 최근 달을 보인다(11-05 점검: 10월 로그만 있으면 '—')
+      // shortcut: 12개월 전까지만 찾는다, 더 오래된 로그만 있는 설비가 나오면 BE에 최근 날짜 조회를 더한다
+      for(let back=1;!cursor&&!page.items.length&&back<=12;back++){
+        const [y,m]=this.state.datesMonth.split('-').map(Number),d=new Date(Date.UTC(y,m-1-back,1))
+        month=`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}`
+        page=await this.adapter.dates(structuredClone(module),month,undefined,signal.signal);if(generation!==this.generation||serial!==this.dateSerial.get(id))return
+      }
       if(new Set(page.items.map(row=>row.date)).size!==page.items.length||page.items.some(row=>!/^\d{8}$/.test(row.date)||!row.date.startsWith(month.replace('-',''))||new Date(`${row.date.slice(0,4)}-${row.date.slice(4,6)}-${row.date.slice(6)}T00:00:00Z`).toISOString().slice(0,10).replaceAll('-','')!==row.date))throw Error('다른 달이거나 올바르지 않은 날짜 응답')
       update({month,page:structuredClone(page),loading:false,error:''})
     }catch(error){if(generation===this.generation&&serial===this.dateSerial.get(id))update({month,page:null,loading:false,error:error instanceof Error?error.message:'날짜 조회 실패'})}

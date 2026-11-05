@@ -26,6 +26,13 @@ function datesFixture(){let tag='"1"';const calls=[],api={getConnectionStatus:as
 test('dates use saved module, exact month/cursor and actual days, never an invented contiguous period',async()=>{
  const f=datesFixture();await f.model.load();f.model.setDatesMonth('2026-10');await f.model.dates('Module1','signed');assert.deepEqual(f.calls.at(-1),{query:{module_id:'Module1',month:'202610',limit:100,cursor:'signed'}});assert.deepEqual(f.model.snapshot().dates.Module1.page.items.map(row=>row.date),['20261006','20261008']);f.model.editModule('Module1',{pathTemplate:'C:\\other\\{날짜}'});await f.model.dates('Module1');assert.match(f.model.snapshot().dates.Module1.error,/먼저 저장/);f.model.dispose()
 })
+test('-315: an empty current month falls back to the latest month with logs, at most 12 months back',async()=>{
+ const f=datesFixture();f.api.listLogDates=async input=>{f.calls.push(input);return ok({items:input.query.month==='202610'?[{date:'20261007',analyzed:false}]:[],page})}
+ await f.model.load();f.model.setDatesMonth('2026-12');await f.model.dates('Module1')
+ assert.deepEqual(f.calls.map(c=>c.query.month),['202612','202611','202610']);assert.equal(f.model.snapshot().dates.Module1.month,'2026-10');assert.deepEqual(f.model.snapshot().dates.Module1.page.items.map(row=>row.date),['20261007'])
+ const g=datesFixture();g.api.listLogDates=async input=>{g.calls.push(input);return ok({items:[],page})};await g.model.load();g.model.setDatesMonth('2026-12');await g.model.dates('Module1')
+ assert.equal(g.calls.length,13);assert.equal(g.model.snapshot().dates.Module1.page.items.length,0);assert.equal(g.model.snapshot().dates.Module1.error,'')
+})
 test('dates reject changed settings, wrong month, invalid days and duplicate days without empty-success fallback',async()=>{
  const f=datesFixture();await f.model.load();f.model.setDatesMonth('2026-10');const before=f.calls.length;f.change();await f.model.dates('Module1');assert.match(f.model.snapshot().dates.Module1.error,/서버 설정 변경됨/);assert.equal(f.calls.length,before);f.model.dispose()
  for(const items of [[{date:'20261101'}],[{date:'20261032'}],[{date:'20261006'},{date:'20261006'}]]){const f=datesFixture();f.api.listLogDates=async()=>ok({items,page});await f.model.load();f.model.setDatesMonth('2026-10');await f.model.dates('Module1');assert.equal(f.model.snapshot().dates.Module1.page,null);assert.ok(f.model.snapshot().dates.Module1.error);f.model.dispose()}
