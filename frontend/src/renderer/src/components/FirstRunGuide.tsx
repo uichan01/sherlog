@@ -5,7 +5,7 @@ import './startup-guidance.css'
 function GuideSteps() {
   return <ol className="startup-steps">
     <li><strong>설비와 로그 경로 등록</strong><p>분석 설정 › 모듈 추가: 설비 식별번호 입력 → 날짜 폴더들이 든 로그 루트 폴더 선택 → 찾은 모듈 후보 선택 후 등록. 알람 로그 경로는 같은 화면에서 따로 지정.</p></li>
-    <li><strong>로그 선택과 읽는 방법 확인</strong><p>새 분석: 모듈·날짜 선택 → 파싱 프로파일 선택(기본 프로파일 제공, AI 없이 사용 가능) → 현재 파일 표본 검증.</p></li>
+    <li><strong>로그 선택과 파싱 기준 확인</strong><p>새 분석: 모듈·날짜 선택 → 파싱 프로파일 선택(기본 프로파일 제공, AI 없이 사용 가능) → 표본 자동 검증.</p></li>
     <li><strong>설정 확인 후 분석 시작</strong><p>비교 기준(선택)과 선택 내용 확인 후 접수. 진행 상태는 홈에서 확인.</p></li>
   </ol>
 }

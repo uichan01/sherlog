@@ -17,6 +17,7 @@ export function ProposalSamplePicker({model,state,disabled}:{model:ProposalModel
   const available=(catalog.page?.items??[]).filter(file=>!selectedKeys.has(sampleKey(file))&&file.source_file.toLowerCase().includes(search.toLowerCase()))
   const refs=available.filter(file=>checked.includes(sampleKey(file))).map(file=>({...file,source}))
   const locked=disabled||state.configuring
+  const loading=Object.values(state.catalogs).some(item=>item.loading)
   const allowed=(refs:SampleRef[],kind:Kind)=>refs.every(file=>file.source==='alarm'?kind==='alarm':!state.alarmConfigured||kind!=='alarm')
   useEffect(()=>{setChecked([]);setSearch('');dragged.current=null;setDropTarget(null)},[source,catalog.page,state.configuring])
   useEffect(()=>{if(source==='alarm'&&!state.alarmConfigured)setSource('module')},[source,state.alarmConfigured])
@@ -45,10 +46,12 @@ export function ProposalSamplePicker({model,state,disabled}:{model:ProposalModel
     <div className="proposal-transfer">
       <section className={`proposal-available ${dropTarget==='available'?'is-drop-target':''}`} aria-label="사용 가능한 표본 파일" onDragOver={event=>over(event,'available')} onDrop={event=>drop(event)} onDragLeave={event=>{if(!(event.relatedTarget instanceof Node&&event.currentTarget.contains(event.relatedTarget)))setDropTarget(null)}}>
         <div className="proposal-transfer-heading"><h4 className="title-3">사용 가능한 파일</h4><span className="caption">현재 출처 전체 {catalog.page?.total_files??0}개</span></div>
-        <div className="proposal-source-buttons" role="group" aria-label="표본 파일 출처">
-          <Button variant={source==='module'?'secondary':'outline'} size="sm" aria-pressed={source==='module'} disabled={locked} onClick={()=>setSource('module')}>모듈 로그</Button>
-          {state.alarmConfigured&&<Button variant={source==='alarm'?'secondary':'outline'} size="sm" aria-pressed={source==='alarm'} disabled={locked} onClick={()=>setSource('alarm')}>알람 파일</Button>}
-          <Button variant="outline" size="sm" disabled={locked||catalog.loading} onClick={()=>void model.load(source)}>현재 출처 다시 조회</Button>
+        <div className="proposal-source-row">
+          <div className="proposal-source-buttons" role="group" aria-label="표본 파일 출처">
+            <Button variant={source==='module'?'secondary':'outline'} size="sm" aria-pressed={source==='module'} disabled={locked} onClick={()=>setSource('module')}>모듈 로그</Button>
+            {state.alarmConfigured&&<Button variant={source==='alarm'?'secondary':'outline'} size="sm" aria-pressed={source==='alarm'} disabled={locked} onClick={()=>setSource('alarm')}>알람 파일</Button>}
+          </div>
+          <Button variant="outline" size="sm" className="proposal-auto-select" disabled={locked||loading||state.alarmConfigured===null} onClick={()=>void model.autoSelect()}>{state.selecting?'표본 선택 중…':'표본 자동 선택'}</Button>
         </div>
         <label className="proposal-file-search">현재 페이지에서 파일 검색<input aria-label="현재 페이지에서 파일 검색" type="search" value={search} disabled={locked} onChange={event=>setSearch(event.target.value)}/></label>
         {catalog.error&&<p className="proposal-catalog-error" role="alert">{catalog.error}</p>}

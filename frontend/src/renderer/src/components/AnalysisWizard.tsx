@@ -16,7 +16,7 @@ export function AnalysisFooter(props: ComponentProps<'footer'>) {
   if (!active) return null
   return target ? createPortal(<footer {...props} />, target) : <footer {...props} />
 }
-const baseLabels = ['로그 선택', '읽는 방법', '비교 기준']
+const baseLabels = ['로그 선택', '파싱 기준', '비교 기준']
 const focusable = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex="0"]'
 // Nested shadcn dialogs/popovers own their own focus scope and Escape handling.
 function nestedLayer() {

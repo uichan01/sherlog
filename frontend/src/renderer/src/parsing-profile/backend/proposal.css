@@ -11,6 +11,8 @@
 .proposal-transfer-heading h4,.proposal-transfer-heading h5 { margin:0; font:600 13px/20px var(--font-sans); }
 .proposal-transfer-heading h5 span { color:var(--fg-secondary); font-weight:400; }
 .proposal-source-buttons,.proposal-page-buttons,.proposal-add-buttons { display:flex; flex-wrap:wrap; gap:var(--space-2); }
+.proposal-source-row { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2); }
+.proposal-auto-select { margin-left:auto; white-space:nowrap; }
 .proposal-source-buttons button[aria-pressed='true'] { background:var(--accent-weak); border-color:var(--accent); color:var(--accent-ink); }
 .proposal-file-search { font:400 12px/18px var(--font-sans); }
 .proposal-file-search input { width:100%; min-width:0; box-sizing:border-box; }

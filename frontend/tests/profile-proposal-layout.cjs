@@ -34,7 +34,7 @@ let app
   }, {path:join(logs,'{날짜}'),alarmPath:withAlarm?join(alarmLogs,'{날짜}'):null})
   await page.getByRole('button', { name: '새 분석 시작', exact: true }).click()
   await page.locator('.log-selection-main').getByRole('button', { name: `${year}/${month}/15 날짜 폴더 있음`, exact: true }).click()
-  await page.getByRole('button', { name: '다음 · 읽는 방법', exact: true }).click()
+  await page.getByRole('button', { name: '다음 · 파싱 기준', exact: true }).click()
   // -310: the built-in profile is selected, so a new profile starts from the chooser; AI must be on to open the dialog
   await page.locator('.backend-profile-main').getByRole('button', { name: '프로파일 선택', exact: true }).click()
   await page.getByRole('dialog', { name: '프로파일 선택', exact: true }).getByRole('button', { name: 'AI로 새 프로파일 만들기', exact: true }).click()
