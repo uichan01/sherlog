@@ -69,7 +69,7 @@ python log_generator/generate_site.py --output datasets/site-small --pms 3 --day
 - 웨이퍼 배정(S15P31B107-171, 4차 멘토링): FOUP(LOT `DUMMYLOT001`, `DUMMYLOT002`, …)마다 웨이퍼 25장이고 로드 포트는 A·B·C를 차례로 씁니다. 웨이퍼 k(슬롯 k-1)는 PM ((k-1) mod PM 수)+1이 맡아, PM n 로그의 PROC 줄 웨이퍼 값은 늘 `LOT.<포트>0n`입니다(3대면 PM1이 슬롯 0·3·6…). PM마다 제 몫을 차례로 돌고 FOUP 경계에서 서로 기다리지 않습니다. POST 줄에는 LOT·웨이퍼가 없습니다.
 - PROC 안의 함수 Run 뒤에는 `wafer id : Wafer<k>` 줄이 있고, 한 공정 동안 값이 바뀌지 않습니다(멘토 더미는 줄마다 무작위).
 - 자정 넘김: PM1은 날이 바뀌기 전 마지막 PROC를 23시 50분대에 시작해 자정 뒤에 끝내고, POST는 다음 날 폴더에서 시작합니다(그 전 공정이 끝나면 그때까지 쉽니다).
-- 공정과 무관한 Submodule 함수 실행을 PM마다 시간당 10회 넣습니다. 같은 Submodule의 같은 함수가 겹치면 다시 뽑습니다(겹침은 노이즈로 따로 넣을 예정).
+- 공정과 무관한 Submodule 함수 실행을 PM마다 시간당 10회 넣습니다. 같은 Submodule의 같은 함수가 겹치면 다시 뽑습니다. 다른 함수끼리는 지금 같은 Submodule에서 겹칠 수 있고, BE 2의 Subfunction 귀속에서 구조 후보가 됩니다(DATA 설계 10장 4번). -173에서 의도하지 않은 겹침은 없애고, 겹침은 정답에 표시한 노이즈로만 넣습니다.
 - 알람은 PM마다 날마다 공정과 무관한 4~6건입니다. 알람 줄의 PM 이름은 `PM<n>`이라 로그 줄 머리 이름(`Module<n>`)과 다릅니다. 분석 설정에서 모듈의 별칭(`aliases`)으로 잇습니다(`metadata.json`의 `pm_aliases`). 설정은 설비마다 알람 파일 하나라, 기본(PM마다 알람 루트)은 PM마다 설비를 하나씩(`EQ1`~`EQ3`) 등록합니다. `generate_site(..., alarm_layout="equipment")`면 설비 하나에 `alarm/YYYYMMDD.log` 하나로 씁니다.
 - `generate_site(..., scenarios={PM 번호: (시나리오, "HH:MM")})`는 첫날 그 시각 뒤 첫 공정을 `generate_dataset.py`의 그 시나리오 대상 공정으로 만듭니다. 사건 정답은 `truth/incidents.json`(핵심 오류·전파·관련 알람·확인할 곳, 근거는 출력 폴더 기준 `날짜/모듈 폴더/파일:행`·알람은 `alarm/날짜.log:행`, 원인은 가설)입니다. 넣을 자리가 없거나 없는 PM·시나리오면 오류를 냅니다.
 - 모든 파일은 CRLF·UTF-8이고, 기록이 없는 시간에는 시간 파일이 없습니다. 같은 시드면 바이트 단위로 같습니다.
