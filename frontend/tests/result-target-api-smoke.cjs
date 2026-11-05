@@ -61,15 +61,11 @@ async function byDate(dialog, date) {
   await expect(executionRows).toHaveCount(200)
   const originalOrdinals=await page.evaluate(async()=>{const r=await window.sherlog.backend.listExecutions({path:{job_id:'synthetic-result-job'},query:{execution_type:'process',limit:100}});if(!r.ok)throw Error(r.error.code);return r.data.items.slice(0,3).map(row=>row.ordinal)})
   expect(originalOrdinals).toEqual([53,78,104])
-  await expect(executionRows.nth(0).locator('td').nth(3)).toHaveText('PROC')
-  await expect(executionRows.nth(1).locator('td').nth(3)).toHaveText('POST')
-  await expect(executionRows.nth(0).locator('td').nth(1)).toHaveText(await executionRows.nth(1).locator('td').nth(1).innerText())  // 같은 웨이퍼 슬롯
-  const firstSelection=executionRows.nth(0).getByRole('checkbox')
-  await executionRows.nth(0).locator('td').nth(1).click()
-  await expect(firstSelection).toBeChecked()
+  await expect(executionRows.nth(0).locator('td').nth(1)).toHaveText('PROC')  // -318: 공정 ID·공정·레시피·슬롯 순
+  await expect(executionRows.nth(1).locator('td').nth(1)).toHaveText('POST')
+  await expect(executionRows.nth(0).locator('td').nth(3)).toHaveText(await executionRows.nth(1).locator('td').nth(3).innerText())  // 같은 웨이퍼 슬롯
+  await expect(executionRows.nth(0).getByRole('checkbox')).toHaveCount(0)  // -318: 동작 없는 선택 열을 뺌
   await expect(main.getByRole('heading',{name:'공정 분석 결과',exact:true})).toBeVisible()
-  await executionRows.nth(0).locator('td').nth(1).click()
-  await expect(firstSelection).not.toBeChecked()
   await executions.getByRole('button',{name:'다음 페이지',exact:true}).click()
   await expect(executionRows).toHaveCount(6)
   await executions.getByRole('button',{name:'이전 페이지',exact:true}).click()

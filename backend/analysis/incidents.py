@@ -10,7 +10,8 @@
 - structure: End 미기록(missing_end, 10분 여부는 missing_end_candidate로 확신도만)·orphan_end·duplicate_run,
   부모 Function이 SUCCESS로 닫았는데 End가 없는 Subfunction(boundary_only. 부모가 ABORTED면 중단 사건 쪽),
   그리고 POST가 관측되는 PM에서 SUCCESS PROC 뒤 다음 PROC 전까지 POST가 없음(멘토 10-29 설비 알람).
-  range_cut은 관측 한계라 후보가 아니다(웨이퍼 타일의 판단 불가).
+  range_cut은 관측 한계라 후보가 아니다(웨이퍼 타일의 판단 불가). 같은 이유로 그날 첫 공정 Run보다 앞에 나온
+  공정 End(전날 시작해 자정 뒤 끝난 공정, 전날 분석이 짝을 맞춤)도 후보가 아니다(-323).
 - 중단 사건의 같은 PM 알람은 실행에 귀속됐으면 attributed, 시각만 겹치면 time_only로 적는다. 원인으로 확정하지 않는다.
 - 알람 로그를 관측하지 못한 작업에서 알람 수는 0이 아니라 null(alarm_not_observed)이다.
 - 반복 묶음(-181, group_repeats): 공정·Step 밖의 같은 Function 중단·같은 ERROR 문장·같은 구조 이상을 한 사건으로
@@ -178,6 +179,8 @@ def build_incidents(segments: Iterable[Segment], hierarchy: Hierarchy, *, rules_
                 continue
             rule = "subfunction_end_missing"
         elif x.execution_type == "step" or rule not in ("missing_end", "orphan_end", "duplicate_run"):
+            continue
+        elif x.execution_type == "process" and x.metrics.get("before_first_run"):
             continue
         inc = b.new("structure", rule, x.execution_id, x.start_event_id or x.end_event_id)
         if rule == "subfunction_end_missing":
