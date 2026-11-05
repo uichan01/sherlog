@@ -43,7 +43,7 @@ function copyDate(source,destination,from,to){
  await page.getByRole('button',{name:/^임시 보관함/}).click();await page.getByRole('button',{name:'이어 작성',exact:true}).click();await expect(selected).toContainText('선택한 날짜 3/10')
  for(const date of dates)await expect(page.locator(`.selection-calendar button[data-date="${date}"]`)).toHaveAttribute('aria-pressed','true')
  await page.getByRole('button',{name:'다음 · 읽는 방법',exact:true}).click()
- const reading=page.locator('.backend-profile-main');await reading.getByRole('button',{name:'현재 파일 표본 검증',exact:true}).click()
+ const reading=page.locator('.backend-profile-main');
  await expect(reading.getByRole('region',{name:'실제 표본 검증 리포트',exact:true})).toBeVisible({timeout:30000})
  const warning=reading.getByRole('checkbox',{name:'반환된 검증 경고를 확인했어요',exact:true});if(await warning.count())await warning.check()
  await page.getByRole('button',{name:'다음 · 비교 기준',exact:true}).click();await page.getByRole('button',{name:'다음',exact:true}).click()

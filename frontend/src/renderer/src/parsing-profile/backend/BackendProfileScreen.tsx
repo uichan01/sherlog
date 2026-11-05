@@ -33,7 +33,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
   const alarmUnavailable=!alarmReport||alarmReport.verdict==='none'||Object.keys(alarmReport.failed_files||{}).length>0
   const unknownFiles=state.live?.report.unknown_files||[]
   useEffect(()=>{void model.load();return model.dispose},[model])
-  const nextReason = busy ? '요청을 처리하고 있어요.' : !record ? '사용할 프로파일을 선택하거나 등록해 주세요.' : !state.fresh ? '현재 날짜·모듈로 표본을 검증해 주세요.' : record.profile.status !== 'approved' ? '표본 검증과 경고를 확인한 뒤 프로파일을 승인해 주세요.' : !model.selection() ? '필수 로그 검증과 경고 확인·Alarm 수락 조건을 확인해 주세요.' : '승인한 프로파일과 표본 검증을 확인했어요. 다음은 선택적인 비교 기준이에요.'
+  const nextReason = busy ? '요청을 처리하고 있어요.' : !record ? '사용할 프로파일을 선택하거나 등록해 주세요.' : !state.fresh ? '현재 날짜·모듈의 표본 검증이 완료되지 않았어요.' : record.profile.status !== 'approved' ? '표본 검증과 경고를 확인한 뒤 프로파일을 승인해 주세요.' : !model.selection() ? '필수 로그 검증과 경고 확인·Alarm 수락 조건을 확인해 주세요.' : '승인한 프로파일과 표본 검증을 확인했어요. 다음은 선택적인 비교 기준이에요.'
   function edit(mode:'new'|'edit'|'copy',button:HTMLButtonElement){if(busy)return;focusReturn.current=button;setChooserOpen(false);setEditorError('');setEditor({editing:mode==='edit',name:mode==='new'?'':record?.profile.name||'',version:mode==='copy'?(record?.profile.version||0)+1:mode==='edit'?record!.profile.version:1,rules:JSON.stringify(mode==='new'?[]:record?.profile.log_types||[],null,2),original:mode==='new'?null:structuredClone(record!.profile)})}
   async function save(){if(!editor)return;setEditorError('');try{
     const rules:unknown=JSON.parse(editor.rules);if(!Array.isArray(rules)||!rules.length)throw Error('로그 종류별 규칙 JSON 배열을 1개 이상 입력해 주세요.')
@@ -55,11 +55,11 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
         </div>
         {!record && !state.loading && !state.listing && <div className="profile-empty-state"><p>{state.page?.items.length ? '프로파일을 선택해 주세요.' : '등록된 프로파일이 없어요.'}</p><Button aria-label="AI로 새 프로파일 만들기" disabled={busy} onClick={startProposal}>AI 프로파일 생성</Button><Button aria-label="수동 프로파일 등록" variant="outline" disabled={busy} onClick={event=>edit('new',event.currentTarget)}>수동 등록</Button></div>}
         {state.listError && !chooserOpen && <p role="alert">{state.listError} 프로파일 선택에서 다시 조회해 주세요.</p>}
-        {state.error && <Alert variant="destructive" role="alert"><AlertTitle>프로파일 요청 실패</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>}
+        {state.error && <Alert variant="destructive" role="alert"><AlertTitle>프로파일 요청 실패</AlertTitle><AlertDescription>{state.error}{record&&!state.fresh&&!busy&&!state.conflict&&<Button variant="outline" size="sm" onClick={()=>void model.validate()}>표본 검사 다시 시도</Button>}</AlertDescription></Alert>}
         <ValidationSummary value={validation||null} fresh={state.fresh}/>
         {record && <>
           {state.fresh&&state.live&&<div className="profile-reading-notices">{!state.allowAlarm&&alarmUnavailable&&<Button variant="outline" size="sm" disabled={busy} onClick={()=>setConfirmation('alarm')}>알람 없이 검사</Button>}{state.live.warnings.length>0&&!state.warningsAccepted&&<Button variant="outline" size="sm" disabled={busy} onClick={()=>setConfirmation('warnings')}>검증 안내 확인 ({state.live.warnings.length})</Button>}{state.live.allow_alarm_unavailable&&<span className="caption">알람을 제외하고 검사했어요.</span>}</div>}
-          <div className="backend-profile-toolbar profile-reading-actions"><Button variant={state.fresh?'outline':'default'} disabled={busy||state.conflict} onClick={()=>void model.validate()}>{state.working?'확인 중…':'현재 파일 표본 검증'}</Button>{record.profile.status!=='approved' && <><Button variant={model.approvalReason()?'outline':'default'} disabled={Boolean(model.approvalReason())} onClick={()=>setApproveOpen(true)}>프로파일 승인</Button><span className="caption">{model.approvalReason()||'검사 결과를 확인했으면 승인해 주세요.'}</span></>}</div>
+          {record.profile.status!=='approved' && <div className="backend-profile-toolbar profile-reading-actions"><Button variant={model.approvalReason()?'outline':'default'} disabled={Boolean(model.approvalReason())} onClick={()=>setApproveOpen(true)}>프로파일 승인</Button><span className="caption">{model.approvalReason()||'검사 결과를 확인했으면 승인해 주세요.'}</span></div>}
         </>}
       </div>
     </Card>

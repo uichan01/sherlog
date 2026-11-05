@@ -32,7 +32,7 @@ export class BackendProfileModel {
         let preferred:string|null=null
         if(!cursor&&!filter){const settings=result(await this.api.getSettings({}));if(serial!==this.listSerial)return;const module=settings.modules.find(row=>row.module_id===this.logs.moduleId);if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('선택 후 모듈 경로가 바뀌었어요. 로그 선택에서 다시 확인해 주세요.');preferred=module.default_profile_version||null}
         if(serial!==this.listSerial||this.state.selectedId)return
-        if(preferred){await this.select(preferred);if(serial===this.listSerial&&this.state.record?.profile_version===preferred)this.patch({notice:'모듈에 저장된 기본 프로파일을 우선 선택했어요. 현재 파일의 표본 검증은 새로 진행해 주세요.'})}
+        if(preferred)await this.select(preferred)
         else if(page.items.length)await this.select(page.items.find(row=>row.status==='approved')?.profile_version||page.items[0].profile_version)
       }
     }catch(error){if(serial===this.listSerial)this.patch({listing:false,listError:error instanceof Error?error.message:'목록을 불러오지 못했어요.'})}
@@ -41,7 +41,7 @@ export class BackendProfileModel {
   async select(id:string){
     if(this.state.working)return
     const serial=++this.detailSerial;this.patch({selectedId:id,record:null,etag:'',loading:true,error:'',notice:'',live:null,fresh:false,allowAlarm:false,warningsAccepted:false,conflict:false})
-    try {const detail=tagged(await this.api.getProfile({query:{profile_version:id}}));if(serial!==this.detailSerial)return;if(detail.value.profile_version!==id)throw Error('다른 프로파일의 조회 결과예요.');this.patch({record:structuredClone(detail.value),etag:detail.etag,loading:false})}
+    try {const detail=tagged(await this.api.getProfile({query:{profile_version:id}}));if(serial!==this.detailSerial)return;if(detail.value.profile_version!==id)throw Error('다른 프로파일의 조회 결과예요.');this.patch({record:structuredClone(detail.value),etag:detail.etag,loading:false});await this.validate()}
     catch(error){if(serial===this.detailSerial)this.patch({loading:false,error:error instanceof Error?error.message:'상세 조회 실패'})}
   }
   allowAlarm(value:boolean){if(this.busy())return;this.patch({allowAlarm:value,fresh:false,warningsAccepted:false,notice:''})}
@@ -59,7 +59,7 @@ export class BackendProfileModel {
     try {const response=editing?await this.api.replaceProfileDraft({query:{profile_version:id},if_match:this.state.etag,body:{profile:structuredClone(profile)}}):await this.api.createProfile({body:{profile:structuredClone(profile)}})
       const saved=tagged(response);if(serial!==this.mutationSerial)return false
       if(saved.value.profile.status!=='draft'||saved.value.profile.name!==profile.name||saved.value.profile.version!==profile.version||saved.value.profile.source!==profile.source||saved.value.validation!==null||(editing&&saved.value.profile_version!==id))throw Error('저장 응답의 프로파일 ID가 달라요.')
-      this.detailSerial++;this.patch({record:structuredClone(saved.value),selectedId:saved.value.profile_version,etag:saved.etag,working:false,conflict:false,notice:profile.source==='llm'?'AI 후보 규칙을 실제 저장했어요. 변경한 규칙은 다시 검증해야 해요.':'수동 초안을 실제 저장했어요. 변경한 규칙은 다시 검증해야 해요.'});await this.load();return true
+      this.detailSerial++;this.patch({record:structuredClone(saved.value),selectedId:saved.value.profile_version,etag:saved.etag,working:false,conflict:false,notice:'프로파일을 저장했어요. 현재 파일의 표본을 확인하고 있어요.'});await this.load();await this.validate();return true
     }catch(error){if(serial===this.mutationSerial)this.fail(error);return false}
   }
   async validate(){
