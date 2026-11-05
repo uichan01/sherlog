@@ -12,6 +12,7 @@ from parsing.proposal_fields import source_observations, IDENTIFIER, _renamed, T
 from parsing.proposal_templates import message_groups
 from parsing.validator import PROCESS_WORD
 from parsing.profile import HeaderRule
+from parsing.proposal_file_ownership import file_owner_evidence, file_owner_problems
 
 # Same explicit PROCESS marker recognized by DATA; no equipment/function names.
 PROCESS_BOUNDARY=re.compile(r'\[(?P<submodule>[A-Za-z_][\w.:-]*)\]\s*(?:===>\s*)?'
@@ -191,6 +192,8 @@ def inspect_settings(settings, sample, context):
     for encoding in settings.encodings:
         ''.encode(encoding)
     issues, groups = [], message_groups(sample)
+    ownership = file_owner_evidence(sample, context)
+    owner_problems = file_owner_problems(settings, ownership)
     total = 0
     probed=set()
     for group in groups:
@@ -198,7 +201,7 @@ def inspect_settings(settings, sample, context):
             total += 1
             raw = row['text']
             found = header.match(raw)
-            problems=[]
+            problems=list(owner_problems.get(row['source_file'], []))
             if not any(rx.match(PurePosixPath(row['source_file']).name) for rx in patterns):
                 problems.append('file_pattern_mismatch')
             fields=source_observations(raw,context)
@@ -247,6 +250,7 @@ def inspect_settings(settings, sample, context):
                 issues.append(dict(source_file=row['source_file'],line_no=row['line_no'],raw=raw,
                                    file_name=PurePosixPath(row['source_file']).name,
                                    problems=problems,source_fields=fields,
+                                   file_ownership=ownership.get(row['source_file']),
                                    identifier_probes=probes if found else []))
     return dict(complete=bool(total) and not issues,total=total,passed=total-len(issues),
-                issues=issues,groups=groups)
+                issues=issues,groups=groups,file_ownership=ownership)

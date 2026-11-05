@@ -11,7 +11,7 @@ from parsing.proposal_stages import ProfileSettings
 from parsing.validator import REQUIRED
 from parsing.proposal_fields import NUMBER
 
-PROMPT_VERSION='profile-proposal-v16-source-origin-errors'
+PROMPT_VERSION='profile-proposal-v17-file-ownership'
 BATCH_GROUPS=3
 
 
@@ -54,11 +54,16 @@ def settings_messages(request, feedback=None):
     system=COMMON+'''첫 단계: 공통 settings만 작성한다. 메시지 rules나 template은 작성하지 않는다.
 file_patterns는 실제 파일 이름만 읽으며 끝을 $로 닫는다. 변하는 날짜/시간은 일반화한다.
 file_match_targets가 정규식의 실제 입력이다. 상대 디렉터리를 file_patterns에 넣지 않는다.
+submodule 종류에서 파일명 일부가 본문의 반복된 실행 출처와 일치하면 file_patterns에 전체 식별자를 (?P<submodule>...)로 캡처한다.
+파일명 일치만으로 소속 필드가 채워지지 않는다. 파일명 그룹은 소속을 생략한 본문의 기본값이 된다.
+파일 소속은 같은 파일의 명시적 출처 태그·실행 경계로 검증한다. 단일 오류의 참조 대상이나 PM을 파일 소속으로 쓰지 않는다.
+여러 모듈이 섞인 파일과 Sequence/Alarm 파일에 단일 모듈 기본값을 임의로 부여하지 않는다.
+변하는 파일 시각/날짜는 확인된 경우 hour/date 그룹으로 보존하고 파일명 소속을 특정 이름에 고정하지 않는다.
 수정 요청이면 validation_feedback.current_settings의 잘못된 설정을 수정한다. 실패 이유만 보고 새로 추측하지 않는다.
 header.regex는 모든 문장에 공통인 접두사만 읽는다. ts는 전체 시각을 캡처하며 정확한 ts_format을 둔다.
 서버는 헤더와 본문 사이 공백/탭을 소비하는 부분을 최종 header.regex에 추가한다. 다음 단계 message는 그 뒤의 실제 문자열이다.
 공통 코드 위치 접두사가 모든 표본에서 확인되면 서버는 code_line/code_level/code_file을 헤더에 추가해 보존한다.
-코드 위치 메타데이터를 function/submodule로 캡처하지 않는다. 실제 실행 소속은 본문 태그에서 읽는다.
+코드 위치 메타데이터를 function/submodule로 캡처하지 않는다. 실행 소속은 명시적 태그 또는 검증된 파일명 소속에서 읽는다.
 ts_format은 Python datetime.strptime 형식이다. 연/월/일/시/분/초/소수초 지정자는 %Y/%m/%d/%H/%M/%S/%f다.
 등록 PM 태그를 소비하면 module로 캡처한다. 서로 다른 위치의 소속/함수/센서 본문은 header에서 소비하지 않는다.
 등록된 PM 문자열을 리터럴로 소비하면 module 필드가 사라져 검증에 실패한다. ts/module 그룹을 실제로 선언해야 한다.
