@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { KeyRoundIcon, ServerIcon } from 'lucide-react'
+import { KeyRoundIcon, RefreshCwIcon } from 'lucide-react'
 import type { AiConnectionApi, AiConnectionSummary, AiConnectionCode, AiConnectionWrite } from '../../../shared/ai-connection.ts'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -53,7 +53,7 @@ export function AiConnectionSettings({api,blocked=false,onDefaults}:{api?:AiConn
     if(!baseUrl||!model||(keyAction==='replace'&&!key.current?.value)){setError('접속 주소와 모델 이름을 입력해 주세요. 새 키로 교체할 때는 API 키도 입력해 주세요.');return}
     confirmFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setConfirm('save')
   }
-  return <Card className="settings-panel ai-connection-panel" role="region" aria-label="AI 접속 설정"><div className="ai-connection-heading"><h2 className="title-2"><ServerIcon aria-hidden="true"/>AI 접속 설정</h2><Badge variant="outline">{summary?.saved?'접속값 저장됨':'접속값 없음'}</Badge></div>
+  return <Card className="settings-panel ai-connection-panel" role="region" aria-label="AI 접속 설정"><div className="settings-panel-heading"><h2 className="title-2">AI 접속 설정</h2><div className="ai-connection-heading-actions"><Badge variant="outline">{summary?.saved?'접속값 저장됨':'접속값 없음'}</Badge>{api&&<Button type="button" variant="ghost" size="sm" disabled={busy} onClick={()=>{if(key.current)key.current.value='';setRetry(value=>value+1)}}><RefreshCwIcon aria-hidden="true"/>저장 상태 다시 조회</Button>}</div></div>
     {!api?<p className="caption">AI 접속값은 Electron 앱에서만 입력·저장할 수 있어요.</p>:<>
       <p className="caption">사용할 서버의 주소와 모델을 입력해 주세요. 저장은 실제 AI 연결 성공을 뜻하지 않으며, AI는 사용자가 요청할 때만 호출해요.</p>
       {summary?.saved&&!summary.readable&&<Alert variant="destructive"><AlertTitle>저장된 접속값을 읽을 수 없어요</AlertTitle><AlertDescription>새 접속값으로 덮어쓰거나 저장된 접속값을 삭제해 주세요.</AlertDescription></Alert>}
@@ -63,11 +63,10 @@ export function AiConnectionSettings({api,blocked=false,onDefaults}:{api?:AiConn
         <label className="settings-field"><span>모델 이름 (필수)</span><input autoComplete="off" aria-label="AI 모델 이름" value={model} maxLength={200} placeholder="서버에서 제공한 모델 이름" onChange={event=>setModel(event.target.value)}/><span className="caption">현재 제공자는 GPT-4o 계열만 지원해요. 사내 모델은 호환 토크나이저 확인이 필요해요.</span></label>
         <label className="settings-field"><span>인증 방식</span><SherlogSelect aria-label="AI 인증 방식" value={keyAction} onChange={event=>{setKeyAction(event.target.value as AiConnectionWrite['keyAction']);if(key.current)key.current.value=''}}>{summary?.hasKey&&<option value="keep">저장된 키 유지</option>}<option value="remove">키 없이 사용</option><option value="replace">새 키 입력</option></SherlogSelect><span className="caption"><KeyRoundIcon aria-hidden="true"/> {summary?.hasKey?'API 키 저장됨 (값은 표시하지 않음)':'저장된 API 키 없음'}</span></label>
         {keyAction==='replace'&&<label className="settings-field"><span>새 API 키 (필수)</span><input ref={key} type="password" autoComplete="off" spellCheck={false} maxLength={1024} aria-label="새 AI API 키"/><span className="caption">원격 HTTP에서는 키를 사용할 수 없어요. 키 없는 사내 HTTP 주소는 사용할 수 있어요.</span></label>}</div>
-        <div className="ai-connection-actions"><Button type="submit" disabled={!summary?.encryptionAvailable}>저장하고 엔진 재시작</Button><Button type="button" variant="outline" disabled={!summary?.saved} onClick={event=>{confirmFocus.current=event.currentTarget;setConfirm('remove')}}>접속 설정 삭제</Button></div>
+        <div className="ai-connection-actions"><Button type="button" variant="outline" disabled={!summary?.saved} onClick={event=>{confirmFocus.current=event.currentTarget;setConfirm('remove')}}>접속 설정 삭제</Button><Button type="submit" disabled={!summary?.encryptionAvailable}>저장하고 엔진 재시작</Button></div>
       </fieldset></form>
-      <div className="ai-connection-status">{busy&&<p role="status">접속 설정을 처리하고 있어요…</p>}{notice&&<p role="status">{notice}</p>}{blocked&&<p className="caption">편집 중인 다른 설정을 먼저 저장하거나 되돌려 주세요.</p>}{error&&<Alert variant="destructive"><AlertTitle>AI 접속 설정을 확인해 주세요</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}<Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>{if(key.current)key.current.value='';setRetry(value=>value+1)}}>저장 상태 다시 조회</Button></div>
-      <p className="caption">AI 사용 허용은 분석 기본값에서 별도로 저장해 주세요. 연결 실패·지원하지 않는 모델이면 AI 요청은 사용할 수 없지만 비AI 분석은 계속 사용할 수 있어요.</p>
-      {onDefaults&&<Button variant="outline" size="sm" onClick={onDefaults}>AI 사용 허용 설정 열기</Button>}
+      <div className="ai-connection-status">{busy&&<p role="status">접속 설정을 처리하고 있어요…</p>}{notice&&<p role="status">{notice}</p>}{blocked&&<p className="caption">편집 중인 다른 설정을 먼저 저장하거나 되돌려 주세요.</p>}{error&&<Alert variant="destructive"><AlertTitle>AI 접속 설정을 확인해 주세요</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}</div>
+      <div className="ai-connection-help"><p className="caption">AI 사용 허용은 분석 기본값에서 별도로 저장해 주세요. 연결 실패·지원하지 않는 모델이면 AI 요청은 사용할 수 없지만 비AI 분석은 계속 사용할 수 있어요.</p>{onDefaults&&<Button variant="outline" size="sm" onClick={onDefaults}>AI 사용 허용 설정 열기</Button>}</div>
       <Dialog open={confirm!==null} onOpenChange={open=>{if(!open)setConfirm(null)}}><DialogContent className="ai-connection-confirm" onCloseAutoFocus={event=>{event.preventDefault();confirmFocus.current?.focus()}}><DialogHeader><DialogTitle>{confirm==='remove'?'AI 접속 설정을 삭제할까요?':'AI 접속 설정을 저장할까요?'}</DialogTitle><DialogDescription>분석 엔진이 재시작돼요. 진행 중인 분석이나 AI 요청이 있다면 먼저 마쳐 주세요. 원본 로그와 저장된 분석 결과는 유지돼요.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={()=>setConfirm(null)}>취소</Button><Button variant={confirm==='remove'?'destructive':'default'} onClick={()=>void update()}>{confirm==='remove'?'삭제하고 재시작':'저장하고 재시작'}</Button></DialogFooter></DialogContent></Dialog>
     </>}
   </Card>
