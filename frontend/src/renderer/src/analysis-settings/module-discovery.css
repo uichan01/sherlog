@@ -4,6 +4,4 @@
 .discovery-candidate { display:grid; gap:var(--space-2); padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface-subtle); overflow-wrap:anywhere; }
 .discovery-check { display:flex; gap:var(--space-2); align-items:center; cursor:pointer; }
 .discovery-check input { accent-color:var(--accent); width:18px; height:18px; }
-.discovery-candidate ul { padding-left:var(--space-5); }
 .discovery-mock { padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-m); background:var(--warning-weak); font-size:13px; }
-.module-discovery summary { cursor:pointer; }
