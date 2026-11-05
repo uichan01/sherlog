@@ -2,39 +2,17 @@
 
 Toby는 **규칙이 선택한 사건 하나**를 출발점으로 로그를 조회하고, LLM이 관측된 오류·선행 신호·중단 전파·확인 불가 사항을 구분하도록 하는 AI 모듈이다. 이 폴더에는 여러 파일 파싱·시계열 통합, 실행 복원, 선택적 정상 기준, 규칙 사건 탐지, 조회 도구, LLM 분석, 근거 검증까지 독립 실행 가능한 파이프라인을 담았다. 규칙에 걸리지 않은 새 사건을 하루 전체에서 자동 발견하는 기능은 이 모듈의 입력 범위가 아니다.
 
+## 현재 연결 상태
+
+2026-11-05 `origin/dev`의 구현을 기준으로 확인했다. 아래 실행·연동 안내는 현재 코드 기준이며, 버전별 실험은 문서 끝의 변경 이력과 각 결과 문서에서 구분한다.
+
+- **파싱 프로파일:** `provider.py`가 `profile_staged.py`의 `StagedProfileProposalProvider`를 주입한다. 현재 프롬프트는 `profile-proposal-v19-filename-slots`다. 원문으로 확인한 파일명 날짜·시간·소속 번호를 일반화하고 종류 간 충돌을 검사한다. 실제 GPT-4o 새 생성본으로 제공 더미와 알람 예제 329파일·14,647줄을 파싱한 조건과 한계는 [프로파일 결과](../../docs/PROFILE_STAGED_RESULTS.md#파일명-가변부와-공정-파일-일반화)를 따른다.
+- **생성 절차와 예산:** 헤더 설정을 검증한 뒤 메시지 모양을 최대 3개씩 묶어 규칙을 생성·검사한다. 설정·규칙 묶음·마지막 검토의 각 단계에서 최대 2회 수정하며, 종류 전체를 통틀어 2회라는 뜻은 아니다. 종류별 총 32회 모델 요청, 최대 3종류 병렬, API 전체 120초 및 요청별 입력+예약출력 30,000토큰 예산을 적용한다. 전체 선택 표본에 알려진 검사 실패가 남으면 저장하지 않으며, 사용자의 승인은 별도다.
+- **생성 코드 구분:** `profile_provider.py`의 `ProfileProposalProvider`는 현재 단계별 provider가 상속하는 공통 기반과 이전 비교 경로다. 표준 앱이 이 클래스를 직접 주입하는 것은 아니다. 현재 단계별 프롬프트는 `profile_staged_prompt.py`에 있다. 프로파일 생성은 Toby의 사건 탐색 라운드를 실행하지 않는다.
+- **사건 분석:** 같은 factory가 `TobyProvider`를 주입해 공개 `AnalysisService`와 연결한다. 현재 `prompt_version=toby-v4-input-quality-v1`, `input_version=toby-native-input-v2`, `context_version=toby-v1`이며 탐색 기억은 기본 활성화다. 접수·저장·조회·취소·진행 중 중복 요청 차단과 실제 모델 연결은 구현돼 있다. [분석 API](../../docs/TOBY_ANALYSIS_API.md)와 [프론트 연결](../../docs/TOBY_FRONTEND_INTEGRATION.md)을 참고한다.
+- **데스크톱 접속:** 표준 BE 부트스트랩의 접속값을 사용하며 키는 비공개 stdin 파이프로 전달한다. 현재 factory는 GPT-4o 계열 토큰 계산기를 지원한다. 기동만으로 LLM을 호출하지 않는다. [기동 지원 범위](../../docs/TOBY_ANALYSIS_API.md#표준-데스크톱-기동-연결-2026-11-04)를 따른다.
+
 ## 실행 흐름
-
-최신 파싱 프로파일 생성은 `profile-proposal-v19-filename-slots`(-301)이다. 원문으로 확인한 파일명 날짜·시간·소속 번호를 일반화하고, 다른 종류 파일과의 충돌 및 공정 파일의 시간 변경을 검증한다. 새 GPT-4o 공개 API 생성본으로329파일14,647줄 파싱을 확인했다. [적용 조건·결과·한계](../../docs/PROFILE_STAGED_RESULTS.md#파일명-가변부와-공정-파일-일반화)를 따른다. 아래 버전은 이력이다.
-
-최신 파싱 프로파일 생성은 `profile-proposal-v18-alarm-payload`(-301)이다. 선택 PM과 다른 Alarm도 헤더에서 태그를 버리지 않고 원문 PM을 `module`로 추출한다. 실제 GPT-4o 공개 API 표본580줄 생성과 Alarm17줄 필드 보존을 확인했으며, 전체 파일명 일반화는 별도 미완료다. [결과·제한](../../docs/PROFILE_STAGED_RESULTS.md#선택-pm과-다른-알람의-원문-보존)을 따른다. 아래 버전은 이력이다.
-
-현재 파싱 프로파일 생성은 `profile-proposal-v17-file-ownership`이다. 파일명과 반복된 본문 출처·실행 경계가 같은 모듈을 가리킬 때 `submodule` 파일명 캡처를 요구하고, 누락된 캡처를 저장 규칙에 보완한다. 혼합 모듈 파일에 단일 소속을 붙이지 않으며 수동 승인과 Toby 분석 로직은 유지한다. 569줄의 실제 GPT-4o 생성→파싱→사건 저장→선택 사건 분석에서 하위 실행 부모 연결 35/35, 중복 Run 오탐 0건을 확인했다. [조건·결과·한계](../../docs/PROFILE_STAGED_RESULTS.md#파일명-소속-추출-보완)를 따른다. 아래 버전은 이력이다.
-
-이전 v16은 `profile-proposal-v16-source-origin-errors`다. 원문으로 확인한 Process문법·경로/인자·결과/상태·ERROR출처를 보완하며 같은 요청의 검증된 동일본문 규칙만 재사용한다. 각 종류 전체선택표본을 다시 검사하고 요청이 끝나면 공유내역을 폐기한다. 실제실험/지원범위는 [기록](../../docs/PROFILE_STAGED_RESULTS.md#공정-문법-및-출처-검증-보완)을 따른다. Toby원인분석·공개API·승인과기존예산은유지한다.
-
-현재 파싱 프로파일 생성은 `profile-proposal-v14-source-argument-preservation`이다. 공정 인자·WARNING 역할·알람 본문 경계를 보완하고 미등록 본문은 관측 헤더와 함께 `unparsed`로 보존한다. 실제 GPT-4o 생성 후 선택한493줄과 기존219줄 전체를 DATA에서 검사했다. 대표 파일 API 검증과 전체 검사를 구분하며 미등록 오류 자동 탐지를 보장하지 않는다. [최신 결과·범위](../../docs/PROFILE_STAGED_RESULTS.md#공정-인자와-미등록-메시지-보완)를 따른다. 아래 버전은 이력이다.
-
-현재 파싱 프로파일 생성은 `profile-proposal-v13-representative-examples`다. 모델 원문은 그룹별 대표/실패 예시로 제한하고 실제 토큰 크기로 축소하며, worker의 전체 선택표본 검사를 유지한다. 생략한 변형의 검사 실패는 후속 모델 입력에 반영한다. 관련161검사와 기존219줄의 실제 생성/저장/원본 검증은 통과했다.493줄의 예산 초과는 해소됐지만 공정 인자 누락4줄 때문에 전체 생성은 실패했다. [구현·실패·남은 범위](../../docs/PROFILE_STAGED_RESULTS.md#대표-원문과-전체-선택-표본-검증)를 먼저 따른다. 아래 버전별 결과는 이력이다.
-
-현재 프로파일 생성 버전은 `profile-proposal-v12-source-error-frame`이다. 명시적 ERROR 규칙의 고정 문구는 해당 그룹 원문에서 보존하고 확인된 변수 위치만 캡처한다. 다른98줄/기존219줄의 실제 GPT-4o 새 생성→저장→원본98/98·219/219와 이전 오타 정규식의 추가LLM0회 재현을 통과했다. 지원 문법의 구조 검증 결과이며 필드 의미/실설비/원인 판단 성능은 별도다. [구현·검증 범위](../../docs/PROFILE_STAGED_RESULTS.md#원문으로-error-고정-문구-보존)를 먼저 따른다. 아래 이전 버전은 이력이다.
-
-현재 프로파일 생성 버전은 `profile-proposal-v11-capture-value-feedback`이다. Alarm의 원문 시각/등록PM 헤더 일반화와 metadata/수치 라벨 경계를 보완하고, 실제 문자열과 캡처 패턴의 충돌을 비공개 피드백에 제공한다. 관련146검사와 기존219줄의 실제 생성→저장→원본219/219는 통과했다. 다른 합성98줄은 모델의 원문 문구 오타1행 때문에 전체 생성에 실패했으며 범용성 확보로 해석하지 않는다. [새 형식의 실패와 검증](../../docs/PROFILE_STAGED_RESULTS.md#다른-로그-형식의-실패와-필드-경계-보완)을 먼저 따른다. 아래 이전 버전 설명은 이력이다.
-
-최신 파싱 검증: v8 실제 GPT-4o API 생성→저장→원본 재검증에서 복합219/219(Sequence80·Submodule130·Alarm9)를 확인했다. 제안59.890초·원본 검증 포함62.047초이며 수동 승인 전 validated 상태다. 필드 의미 검토는 남아 있고 Toby의 장애 원인 분석 정확도 수치와는 별개다. [중간 실패와 최종 결과](../../docs/PROFILE_STAGED_RESULTS.md#마지막-변수-보존과-최종-실호출-complex_22)를 함께 확인한다.
-
-프로파일 생성 후속 버전은 `profile-proposal-v8-source-metadata-header`다. 원문 위치가 확인된 헤더·코드 메타데이터를 보존하고, 원문으로 검증되는 함수/수치/문자열 기록의 구조 오류를 보정한 뒤 전체 검사를 수행한다. 가명 식별자는 저장 규칙의 상수로 두지 않고 공정 인자를 센서값/단위로 단정하지 않는다. `backend/parsing/proposal_rule_repairs.py`의 보정은 저장 프로파일에 반영하며 검토 수치를 남긴다. 규칙 순서 보정과 실제 선택 원문 기반 템플릿은 유지한다. 실제 실행/원본 검증과 미확인 의미는 [최신 실험](../../docs/PROFILE_STAGED_RESULTS.md#원문-구조-기반-헤더필드-보정)을 따른다.
-
-현재 프로파일 제안 factory는 `profile_staged.py`를 사용한다. 헤더를 검증하고 실제 message를 최대3개 모양씩 생성/검사하며 유효 규칙을 보존한다. 세 종류는 최대3개 병렬이고 종류별 총32호출/API전체120초를 제한한다. [최신 구조·실제 성공/실패 범위](../../docs/PROFILE_STAGED_RESULTS.md)를 먼저 확인한다. 아래 v5 부분 수정 설명은 비교 구현의 이력이며 Toby 사건 원인 탐색과 구분한다.
-
-데스크톱 연결: `provider.py`는 표준 BE 부트스트랩의 접속값을 받아 실제 `TobyProvider`를 만든다. 현재 GPT-4o 계열 토큰 계산기를 지원하며 키는 비공개 stdin 파이프로 전달한다. 기동만으로 LLM을 호출하지 않는다. [지원 범위와 검증](../../docs/TOBY_ANALYSIS_API.md#표준-데스크톱-기동-연결-2026-11-04)을 참고한다.
-
-프로파일 제안(-202): 같은 factory가 `profile_provider.py`의 `ProfileProposalProvider`도 주입한다. `profile_prompt.py`는 DATA 스키마와 표본으로 파싱 규칙 초안을 생성하는 별도 프롬프트이며 Toby 원인 탐색 라운드를 실행하지 않는다. [프로파일 API와 검증 범위](../../docs/PROFILE_PROPOSALS_API.md)를 따른다.
-
-프로파일 생성은 DATA 검사 실패 피드백으로 종류별 최대2회 수정한다. 최초 표본 전체를 재검사하고 알려진 실패가 남으면 저장하지 않는다. 각 호출3만 토큰·전체120초와 수동 승인을 유지한다. 검사 통과가 소속·단위 의미 정확도를 보장하지 않는다는 [실제 호출/별도 파일 평가](../../docs/PROFILE_PROPOSAL_RESULTS.md#검증-피드백-수정-추가-2026-11-04)를 함께 확인한다.
-
-필드 검증 후속은 BE의 PM 메타데이터·원문 위치와 비교하고 식별자 변형을 시험한다. `proposal_fields.py`는 확인 가능한 역할만 검사하며 이전 후보의 임의 값을 정답으로 고정하지 않는다. 공개 generation의 `field_validation`은 코드 검사/검토 사유다. [최신 결과](../../docs/PROFILE_PROPOSAL_RESULTS.md#필드-역할단위일반화-검증-추가-2026-11-04)는 단순 형식 개선과 복합 형식 실패를 구분한다.
-
-같은 날 프로파일 v5 후속: 선택 원문을 문장 모양별로 묶고, `profile_patch.py`로 실패 규칙/미매칭 그룹만 수정한다. 서버의 `proposal_templates.py`가 실제 원문과 named capture로 템플릿을 구성한다. 전체 표본 재검사·최대 호출 수·토큰/시간 제한은 유지하며 GPT-4o JSON 객체 응답 옵션을 사용한다. [부분 수정 계약](../../docs/PROFILE_PROPOSALS_API.md#문장-묶음부분-수정서버-템플릿)과 [실패를 포함한 평가](../../docs/PROFILE_PROPOSAL_RESULTS.md#문장-묶음부분-수정원문-템플릿-2026-11-04)를 참고한다.
 
 2026-11-04 후속: `review_context.py`가 실제 탐색에서 확보한 원문·관측 기억·이벤트별 정상 비교를 병렬/앞선 실행 검토까지 전달한다. 같은 실행에 속하는 일반 명령은 그 사실만으로 첫 이상 신호가 되지 않으며 관련 가능성과 물리적 원인 확정을 따로 판단한다. [구현·예산·검증 범위](../../docs/TOBY_ANALYSIS_API.md#관측-근거와-후속-검토-보완-2026-11-04)를 따른다.
 
@@ -60,6 +38,19 @@ Toby는 **규칙이 선택한 사건 하나**를 출발점으로 로그를 조�
                              │
          analysis.json + 파일명/시각/행 번호 링크
 ```
+
+### 탐색 라운드와 LLM 호출 횟수
+
+**현재 표준 서비스 설정은 탐색 최대 5라운드이며, 전체 LLM 호출을 5회로 제한한다는 뜻은 아니다.**
+
+| 구간 | 실제 동작 |
+| --- | --- |
+| 탐색 | 라운드마다 LLM이 검색 또는 종료를 선택한다. 검색이면 코드가 최대 2개 조회 도구를 실행한다. SQLite 도구 실행 자체는 LLM 호출이 아니다. |
+| 조기 종료 | 모델의 종료 요청을 코드가 관측 이력 기준으로 검사하고 수락하면 5라운드 전에 끝날 수 있다. |
+| 최종 판단 | 탐색 후 LLM을 1회 호출한다. 5라운드를 모두 사용하면 이 단계까지 기본 6회다. |
+| 조건부 후속 처리 | 병렬·앞선 실행의 관련성 검토, 재검토, 응답 형식 수정·재시도가 있으면 모델 호출이 더 늘어난다. |
+
+표준 factory는 `rounds=5`를 주입한다. `TobyProvider`와 `scripts/run_toby_backend.py --rounds`는 1~20 범위로 설정할 수 있지만 공개 분석 요청 본문에는 이 옵션이 없다. 서비스의 전체 120초 제한·취소·토큰 예산 때문에 설정한 라운드를 모두 수행하지 못할 수도 있다. 실제 모델 요청은 비공개 `api_calls`/요청 감사 원장으로 확인하고, 공개 `retrieval_history`의 조회 횟수와 구분한다. 파싱 프로파일 생성의 호출 예산은 이 5라운드와 별개다.
 
 초기 입력은 **선택 사건의 원문**, 해당 Process의 실행 그래프(최대 200개), 경계 이벤트(최대 80개), 관측된 오류·수치 차이·열린 실행 끝·겹친 실행 개요를 포함한다. 특정 정답 Step이나 원인 위치는 제공하지 않는다. 정상 기준은 사용자가 별도로 선택한 성공 Process에서 만든다. 선택하지 않았거나 비교 가능한 표본이 없으면 기준 부재를 그대로 전달한다. 성공 상태만으로 엔지니어가 승인한 정상이라고 가정하지 않는다.
 
@@ -112,17 +103,19 @@ from api.toby_adapter import TobyStorageAdapter
 
 result = TobyStorageAdapter(database).analyze(
     job_id, incident_id, base_url=llm_base_url, model=llm_model,
-    rounds=5, count_tokens=exact_sync_model_tokenizer,
+    rounds=5, count_tokens=matching_sync_model_tokenizer,
 )
 ```
 
 `result["backend_refs"]`에는 백엔드의 문자열 `event_id`로 되돌린 `anchor_event_id`, `primary_event_id`, `first_observed_signal_id`, `last_observed_event_id`, 복수 `cause_candidates`, `sources`가 있다. 각 `sources` 항목은 `job_id`, `event_id`, `source_root`, `source_file`, `line_no`, `ts`, `source_module`을 포함한다. 경로 구분자와 시각의 문자열 표기는 BE 원문 링크 계약으로 되돌린다. `valid_for_publication`은 인용·출력 상태 검증이며 원인 정답을 뜻하지 않는다. 내부 숫자 ID는 원본 파일/행 순서로 생성된다. 공개 실행 ID는 동일한 Run 원문 또는 내용이 같은 중복 기록으로 BE 실행을 유일하게 확인할 때만 연결한다. 일치하지 않는 실행을 시간만으로 같은 실행이라고 표시하지 않는다.
 
-`count_tokens(model, messages)`는 **해당 모델의 정확한 동기 토크나이저**를 제공할 때만 사용한다. 제공하면 각 LLM 요청 전에 입력과 예약 출력의 합이 30,000토큰 이하인지 검사한다. 제공하지 않는 독립 실험에서는 기존 Toby의 문자 수 제한만 적용되므로 30,000토큰 보장이 없다. `private_prompt_audit`에는 각 실제 요청의 system/user 전문, 모델, 예약 출력, 사전 토큰 수, 서버 사용량, 응답 원문을 기록한다. API 응답으로 보내지 말고 서버 내부 검증·재현에만 사용한다.
+`count_tokens(model, messages)`에는 해당 모델·메시지 형식에 맞는 동기 토큰 계산기를 제공한다. 제공하면 각 LLM 요청 전에 계산된 입력과 예약 출력의 합이 30,000토큰 이하인지 검사한다. 현재 표준 factory는 GPT-4o의 `tiktoken` 인코딩에 메시지 포맷 비용과 128토큰 여유분을 더한다. 서버의 실제 chat template까지 동일하게 실행하는 계산은 아니므로 응답 `usage`와 구분한다. 사내 다른 모델에는 해당 토크나이저·메시지 템플릿에 맞는 계산기가 필요하다. 계산기를 제공하지 않는 독립 실험에서는 문자 수 제한만 적용되므로 30,000토큰 보장이 없다. `private_prompt_audit`에는 각 실제 요청의 system/user 전문, 모델, 예약 출력, 사전 토큰 수, 서버 사용량, 응답 원문을 기록한다. API 응답으로 보내지 말고 서버 내부 검증·재현에만 사용한다.
 
 백엔드 프로파일이 한 줄의 첫 번째 수치만 구조화했더라도 공통 `insert_event`가 원문 message에서 Toby 수치·템플릿을 추출한다. 정상 비교는 기준의 included 표본을 같은 native 실행으로 매핑한 뒤 독립 실행과 같은 `normal_baseline.from_databases`로 계산한다. BE 승인 표본 5개를 과거 평가의 96개로 임의 확대하지 않는다. 비교 대상 표본이 다르면 입력 전체도 같다고 주장하지 않는다. BE duration/승인 허용범위를 Toby의 수치 min/max와 동일한 기준이라고 표시하지 않는다.
 
-현재 native 입력은 원래 PM·message가 보존되고 밀리초 시각을 가진 로그를 전제로 한다. PM/시각 누락, 원문 경로 충돌, 사건/정상 실행 매핑 불가·중복, 전체 작업 또는 정상 corpus의 20만 이벤트 한도 초과는 조용히 생략하거나 이전 BE 트리 변환으로 돌아가지 않고 실패한다. DATA의 모든 프로파일 형식에 대한 동등성을 검증한 것은 아니다. 같은 파일 집합과 정상 표본의 동등성은 다음 도구로 점검한다.
+native 검색에 편입하는 행은 원래 PM·message와 밀리초 시각을 전제로 한다. 대상 작업의 **주변 행에만 PM/시각이 없으면** 실행·시간 귀속을 만들지 않고 `input_quality`로 분리한다. 누락 건수와 최대 10개 표본의 원문 발췌(각 400자), 파일·행, 물리적 앞뒤 위치를 전달하며 생략 여부를 표시한다. 전체 원문은 BE에 남는다. 반면 **선택 사건 기준점이나 해당 실행 시작의 PM/시각이 없으면** 모델 호출 전에 `AI_INPUT_INVALID`로 거부한다. 정상 기준 corpus는 PM/시각 누락을 허용하지 않는다. [파싱–Toby 예외 처리](../../docs/PARSER_TOBY_FALLBACK.md)를 따른다.
+
+원문 경로 충돌, 사건/정상 실행의 유일한 매핑 실패, 지원하지 않는 시각 정밀도, 전체 작업 또는 정상 corpus의 기본 20만 이벤트 한도 초과도 실패한다. 이전 BE 트리 변환으로 자동 대체하지 않는다. DATA의 모든 프로파일 형식에 대한 동등성을 검증한 것은 아니다. 같은 파일 집합과 정상 표본의 동등성은 다음 도구로 점검한다.
 
 ```powershell
 python scripts/check_toby_input_parity.py --result-directory C:\SHERLOG\results --reference-db C:\analysis\standalone\target.sqlite --reference-analysis C:\analysis\standalone\analysis.json --job-id JOB_ID --incident-id INCIDENT_ID --baseline-id BASELINE_ID --output C:\analysis\parity.json
@@ -141,18 +134,30 @@ python scripts/check_toby_input_parity.py --result-directory C:\SHERLOG\results 
 | `readings.event_id`, `metric`, `value`, `unit` | 원문에 실제 기록된 수치 |
 | `normal_baseline` | `normal_baseline.py` 형식의 선택 정상 통계, 없으면 `None` |
 
-공개 API 연결은 `TobyProvider`를 주입한 분석 서비스에서 사용한다. 현재 계약과 기동 구성의 남은 범위는 [Toby 분석 API](../../docs/TOBY_ANALYSIS_API.md)를 따른다.
+### 공개 HTTP API
+
+`TobyProvider`를 주입한 분석 서비스는 현재 `purpose=explanation`을 지원한다. [Toby 분석 API](../../docs/TOBY_ANALYSIS_API.md)와 [공개 DTO](../../backend/api/analysis_models.py)를 따른다.
 
 ```http
-POST /analysis-jobs/{job_id}/incidents/{incident_id}/explanation
+POST /api/jobs/{job_id}/incidents/{incident_id}/analyses
 Content-Type: application/json
 
-{"reanalyze": false}
+{"purpose": "explanation"}
 ```
 
-백엔드는 `job_id`와 `incident_id`의 소속을 확인하고, 해당 작업의 저장된 이벤트/실행/정상 기준을 Toby 스키마로 매핑한 뒤 호출한다. 결과 재사용 시에는 사건 ID뿐 아니라 모델·프롬프트·Context·정상 기준 버전도 비교해야 한다. LLM API 주소와 모델은 서버 설정에서 주입한다.
+백엔드는 작업·사건 소속과 입력을 확인하고 분석을 비동기로 접수한다. 접수 응답은 HTTP 202의 `Analysis`이며 `analysis_id`와 `Location`으로 조회한다. `reanalyze` 필드는 없고, 같은 작업·사건·목적의 진행 중 요청은 중복으로 거부한다. 완료 결과를 자동 재사용하는 옵션은 없다. 기존 결과는 조회하며, 다시 분석하려면 새 POST를 보낸다. LLM API 주소·모델·탐색 한도는 서버에서 설정한다.
 
-실제 결과의 핵심 구조는 아래와 같다. 숫자 ID는 해당 작업 DB 안에서만 의미가 있다. `sources`로 원문 파일·시각·행을 연결한다.
+| 동작 | 경로 |
+| --- | --- |
+| 상태·결과 조회 | `GET /api/jobs/{job_id}/analyses/{analysis_id}` |
+| 취소 | `POST /api/jobs/{job_id}/analyses/{analysis_id}/cancel` (본문 없음) |
+| 해당 사건의 분석 이력 | `GET /api/jobs/{job_id}/incidents/{incident_id}/analyses` |
+
+공개 응답의 최상위 `status`는 `queued/running/completed/failed/cancelled`다. 완료된 Toby 결과는 `response.engine="toby"`, `response.toby` 아래에 역할별 위치·복수 원인 후보·지지/반증 근거·관련성 이유·복구 상태·실제 조회 기록(`retrieval_history`)·입력 품질(`input_quality`)을 담는다. 원문 이동에는 BE 문자열 ID와 `sources`를 사용한다. `response.limitations`, `response.usage`, `validation`도 함께 반환한다. 프롬프트 전문과 비공개 감사 원장은 공개 응답에 포함하지 않는다.
+
+### 독립 실행의 내부 결과 예시
+
+아래는 독립 실행 `analysis.json`의 핵심 필드를 발췌한 설명용 예시다. 완전한 공개 HTTP 응답 예시는 아니다. 숫자 ID는 해당 Toby 작업 DB 안에서만 의미가 있다. 공개 API 변환 시 `backend_refs`와 `sources`로 BE 문자열 ID·원문 파일·시각·행을 연결한다.
 
 ```json
 {
@@ -181,8 +186,40 @@ Content-Type: application/json
 
 `first_observed_signal_id`는 사건 관련성이 확인된 가장 이른 이상 관측, `primary_event_id`는 엔지니어가 먼저 열 핵심 원문이다. `last_observed_event_id`는 `OPEN_AT_CAPTURE_END` 또는 `END_NOT_RECORDED` 사건에서 미종료 실행·미종료 자식의 마지막 관측 원문만 가리킨다. ABORT End처럼 종료가 확인된 사건을 포함한 나머지 사건에서는 `null`이다. 실제 제공 원문에서 위치를 확인할 수 없으면 추정 ID를 채우지 않는다. 이를 어긴 응답은 자동으로 값을 지워 성공 처리하지 않고 `INVALID_ROLE_OUTPUT`으로 보존한다. End가 없는 사건에서 첫 이상 원문이 없으면 `first_observed_signal_id=null`이 정상적인 표현일 수 있다. `cause_candidates`는 배열이며 근거 강도는 로그 **근거의 강도**이지 물리적 원인 확률이 아니다. `VALID_CITATIONS`는 원문 ID 검증을 통과했다는 뜻이지 원인 정답 인증이 아니다.
 
-## 검증 범위와 남은 연동
+## 검증 범위와 남은 과제
 
-2026-10-30 합성 로그 30건(`gpt-4o`, 온도 0, 최대 탐색 5라운드)의 실제 재호출에서 정답 근거 원문은 30/30건 입력에 있었고, 단절 9/9건은 마지막 관측 위치를 맞혔다. 나머지 21건의 첫 신호는 18/21건, 역할에 맞는 위치를 합친 수치는 **27/30건**이다. 이 패키지에 담긴 최종 결정적 검증 코드를 같은 실제 LLM 응답에 재적용한 결과는 19/21건, 합계 **28/30건**이었다(추가 LLM 호출 없음). 직접 오류가 있는 18건 모두 적어도 한 핵심 오류 후보를 제시했지만, 독립 오류 두 개를 모두 후보로 올리는 데는 2/2건 실패했다. 30건 모두 인용 ID는 유효했고, 복구된 경고를 핵심 후보로 올린 사례는 없었다. 새 호출 총 95회, 입력 705,770토큰, 출력 14,320토큰이었다. 이 집합은 이전 실패를 우선 뽑은 **동일 합성 생성기** 사례다. 실제 설비 성능으로 일반화할 수 없다.
+2026-10-30 합성 로그 30건(`gpt-4o`, 온도 0, 최대 탐색 5라운드)의 실제 재호출에서 정답 근거 원문은 30/30건 입력에 있었고, 단절 9/9건은 마지막 관측 위치를 맞혔다. 나머지 21건의 첫 신호는 18/21건, 역할에 맞는 위치를 합친 수치는 **27/30건**이다. 당시 최종 결정적 검증 코드를 같은 실제 LLM 응답에 재적용한 결과는 19/21건, 합계 **28/30건**이었다(추가 LLM 호출 없음). 직접 오류가 있는 18건 모두 적어도 한 핵심 오류 후보를 제시했지만, 독립 오류 두 개를 모두 후보로 올리는 데는 2/2건 실패했다. 30건 모두 인용 ID는 유효했고, 복구된 경고를 핵심 후보로 올린 사례는 없었다. 새 호출 총 95회, 입력 705,770토큰, 출력 14,320토큰이었다. 이 집합은 이전 실패를 우선 뽑은 **동일 합성 생성기** 사례다. 실제 설비 성능으로 일반화할 수 없다.
 
-BE 스키마 변환과 저장된 사건 건조 실행은 연결했다. 남은 것은 공개 `AnalysisService`의 동적 탐색 계약, 저장·취소·중복 요청 처리, 실제 LLM 호출과 실설비 부하·품질 검증이다. 현재 `evidence-v1`은 **처음 저장한 고정 근거 패킷의 원문만** 검증하지만 Toby는 탐색 도구로 새 원문을 발견한다. 기존 `verify_plan`/`verify_response`를 그대로 사용하면 정당한 새 인용이 거부되므로, 탐색마다 보인 원문 ID·정확한 프롬프트·토큰 사용량을 저장하고 최종 인용을 그 원장과 검증하는 별도 버전이 필요하다. Toby의 현재 `urllib` 클라이언트는 호출당 180초와 재시도를 허용하므로 API의 120초 제한·취소 계약에도 맞춰야 한다. 이 두 계약을 해결하기 전에는 공개 API에 성공 결과를 연결하지 않는다. 현재 스냅샷은 사건 PM의 시간 구간을 최대 20만 이벤트까지 메모리에 담으므로 하루 176MB급 실측 부하 시험도 필요하다. 다른 시나리오의 첫 신호 3건과 복수 직접 오류 2건은 아직 판단 오류가 남는다.
+현재 공개 서비스에는 `toby-v1` 동적 원문 검증, 비공개 요청 감사 저장, 결과 조회, 진행 중 중복 요청 차단, 소유 worker의 취소·전체 120초 제한이 연결돼 있다. 초기 `evidence-v1` 고정 패킷 검증과 분리한 경로다. 실제 HTTP→LLM→저장/조회와 정상 기준 적용 조건은 [작업 API 검증](../../docs/TOBY_JOB_PIPELINE_RESULTS.md), [독립/BE 입력 대조](../../docs/TOBY_INPUT_PARITY_RESULTS.md), [실행 파이프라인 대조](../../docs/TOBY_PAIRED_PIPELINE_RESULTS.md)에 기록돼 있다. 이 문서 수정에서는 LLM을 새로 호출하지 않았다.
+
+남은 검증은 다음과 같다.
+
+- 최신 코드·모델·프롬프트를 고정한 30건 재평가. 위 **28/30은 2026-10-30 저장 응답의 재검증 기록**이며 현재 버전의 새 호출 성능을 뜻하지 않는다. 당시 첫 신호 오답 2건과 복수 직접 오류 누락 2건의 개선 여부도 별도 확인해야 한다.
+- 실제 설비·사내 모델·다양한 파싱 형식에 대한 품질 검증. 인용 ID·출처 검증 통과는 물리적 원인이나 설명 내용 전체의 정답을 보장하지 않는다. 공개 검증도 `numbers/claims=not_checked`, `causal_correctness=not_verified`를 구분한다.
+- 하루 176MB급 실제 부하 검증. 현재 native 입력은 **사건 PM의 좁은 시간 창이 아니라 대상 작업 전체**를 메모리 corpus로 구성하며 기본 20만 이벤트 한도를 둔다. 정상 source job도 별도 corpus를 구성한다. 이 상한을 넘는 대규모 로그를 지원한다고 주장하지 않는다.
+
+## 파싱 프로파일 변경 이력
+
+아래는 이전 버전에서 수행한 실험과 당시 한계다. **현재 주입 클래스·호출 예산·지원 상태는 문서 앞의 ‘현재 연결 상태’를 따른다.** 예를 들어 v18의 파일명 미완료는 v19 보완 전 기록이다.
+
+당시 파싱 프로파일 생성은 `profile-proposal-v18-alarm-payload`(-301)이다. 선택 PM과 다른 Alarm도 헤더에서 태그를 버리지 않고 원문 PM을 `module`로 추출한다. 실제 GPT-4o 공개 API 표본580줄 생성과 Alarm17줄 필드 보존을 확인했으며, 전체 파일명 일반화는 별도 미완료다. [결과·제한](../../docs/PROFILE_STAGED_RESULTS.md#선택-pm과-다른-알람의-원문-보존)을 따른다.
+
+당시 파싱 프로파일 생성은 `profile-proposal-v17-file-ownership`이다. 파일명과 반복된 본문 출처·실행 경계가 같은 모듈을 가리킬 때 `submodule` 파일명 캡처를 요구하고, 누락된 캡처를 저장 규칙에 보완한다. 혼합 모듈 파일에 단일 소속을 붙이지 않으며 수동 승인과 Toby 분석 로직은 유지한다. 569줄의 실제 GPT-4o 생성→파싱→사건 저장→선택 사건 분석에서 하위 실행 부모 연결 35/35, 중복 Run 오탐 0건을 확인했다. [조건·결과·한계](../../docs/PROFILE_STAGED_RESULTS.md#파일명-소속-추출-보완)를 따른다.
+
+이전 v16은 `profile-proposal-v16-source-origin-errors`다. 원문으로 확인한 Process문법·경로/인자·결과/상태·ERROR출처를 보완하며 같은 요청의 검증된 동일본문 규칙만 재사용한다. 각 종류 전체선택표본을 다시 검사하고 요청이 끝나면 공유내역을 폐기한다. 실제실험/지원범위는 [기록](../../docs/PROFILE_STAGED_RESULTS.md#공정-문법-및-출처-검증-보완)을 따른다. Toby원인분석·공개API·승인과기존예산은유지한다.
+
+당시 파싱 프로파일 생성은 `profile-proposal-v14-source-argument-preservation`이다. 공정 인자·WARNING 역할·알람 본문 경계를 보완하고 미등록 본문은 관측 헤더와 함께 `unparsed`로 보존한다. 실제 GPT-4o 생성 후 선택한493줄과 기존219줄 전체를 DATA에서 검사했다. 대표 파일 API 검증과 전체 검사를 구분하며 미등록 오류 자동 탐지를 보장하지 않는다. [당시 결과·범위](../../docs/PROFILE_STAGED_RESULTS.md#공정-인자와-미등록-메시지-보완)를 따른다.
+
+당시 파싱 프로파일 생성은 `profile-proposal-v13-representative-examples`다. 모델 원문은 그룹별 대표/실패 예시로 제한하고 실제 토큰 크기로 축소하며, worker의 전체 선택표본 검사를 유지한다. 생략한 변형의 검사 실패는 후속 모델 입력에 반영한다. 관련161검사와 기존219줄의 실제 생성/저장/원본 검증은 통과했다.493줄의 예산 초과는 해소됐지만 공정 인자 누락4줄 때문에 전체 생성은 실패했다. [구현·실패·남은 범위](../../docs/PROFILE_STAGED_RESULTS.md#대표-원문과-전체-선택-표본-검증)를 먼저 따른다.
+
+당시 프로파일 생성 버전은 `profile-proposal-v12-source-error-frame`이다. 명시적 ERROR 규칙의 고정 문구는 해당 그룹 원문에서 보존하고 확인된 변수 위치만 캡처한다. 다른98줄/기존219줄의 실제 GPT-4o 새 생성→저장→원본98/98·219/219와 이전 오타 정규식의 추가LLM0회 재현을 통과했다. 지원 문법의 구조 검증 결과이며 필드 의미/실설비/원인 판단 성능은 별도다. [구현·검증 범위](../../docs/PROFILE_STAGED_RESULTS.md#원문으로-error-고정-문구-보존)를 먼저 따른다.
+
+당시 프로파일 생성 버전은 `profile-proposal-v11-capture-value-feedback`이다. Alarm의 원문 시각/등록PM 헤더 일반화와 metadata/수치 라벨 경계를 보완하고, 실제 문자열과 캡처 패턴의 충돌을 비공개 피드백에 제공한다. 관련146검사와 기존219줄의 실제 생성→저장→원본219/219는 통과했다. 다른 합성98줄은 모델의 원문 문구 오타1행 때문에 전체 생성에 실패했으며 범용성 확보로 해석하지 않는다. [새 형식의 실패와 검증](../../docs/PROFILE_STAGED_RESULTS.md#다른-로그-형식의-실패와-필드-경계-보완)을 먼저 따른다.
+
+v8 당시 파싱 검증: v8 실제 GPT-4o API 생성→저장→원본 재검증에서 복합219/219(Sequence80·Submodule130·Alarm9)를 확인했다. 제안59.890초·원본 검증 포함62.047초이며 수동 승인 전 validated 상태다. 필드 의미 검토는 남아 있고 Toby의 장애 원인 분석 정확도 수치와는 별개다. [중간 실패와 최종 결과](../../docs/PROFILE_STAGED_RESULTS.md#마지막-변수-보존과-최종-실호출-complex_22)를 함께 확인한다.
+
+프로파일 생성 후속 버전은 `profile-proposal-v8-source-metadata-header`다. 원문 위치가 확인된 헤더·코드 메타데이터를 보존하고, 원문으로 검증되는 함수/수치/문자열 기록의 구조 오류를 보정한 뒤 전체 검사를 수행한다. 가명 식별자는 저장 규칙의 상수로 두지 않고 공정 인자를 센서값/단위로 단정하지 않는다. `backend/parsing/proposal_rule_repairs.py`의 보정은 저장 프로파일에 반영하며 검토 수치를 남긴다. 규칙 순서 보정과 실제 선택 원문 기반 템플릿은 유지한다. 실제 실행/원본 검증과 미확인 의미는 [당시 실험](../../docs/PROFILE_STAGED_RESULTS.md#원문-구조-기반-헤더필드-보정)을 따른다.
+
+필드 검증 후속은 BE의 PM 메타데이터·원문 위치와 비교하고 식별자 변형을 시험한다. `proposal_fields.py`는 확인 가능한 역할만 검사하며 이전 후보의 임의 값을 정답으로 고정하지 않는다. 공개 generation의 `field_validation`은 코드 검사/검토 사유다. [당시 결과](../../docs/PROFILE_PROPOSAL_RESULTS.md#필드-역할단위일반화-검증-추가-2026-11-04)는 단순 형식 개선과 복합 형식 실패를 구분한다.
+
+같은 날 프로파일 v5 후속: 선택 원문을 문장 모양별로 묶고, `profile_patch.py`로 실패 규칙/미매칭 그룹만 수정한다. 서버의 `proposal_templates.py`가 실제 원문과 named capture로 템플릿을 구성한다. 전체 표본 재검사·최대 호출 수·토큰/시간 제한은 유지하며 GPT-4o JSON 객체 응답 옵션을 사용한다. [부분 수정 계약](../../docs/PROFILE_PROPOSALS_API.md#문장-묶음부분-수정서버-템플릿)과 [실패를 포함한 평가](../../docs/PROFILE_PROPOSAL_RESULTS.md#문장-묶음부분-수정원문-템플릿-2026-11-04)를 참고한다.
