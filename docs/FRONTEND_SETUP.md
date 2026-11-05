@@ -311,4 +311,4 @@ Toby 사건 설명 화면은 [Toby 실제 분석 화면 연결](TOBY_FRONTEND_IN
 
 ## 결과 화면에서 다른 분석 선택 (S15P31B107-282)
 
-실제 웨이퍼·이상 분석 상단의 **분석 대상 변경**에서 날짜·설비/모듈·종료 상태로 저장 이력을 골라 현재 메뉴를 유지한 채 연다. 기존 API만 사용하고 새 job_id로 이전 상세·원문·AI 선택을 초기화한다. `npm run build` 후 `npm run test:results:targets`는 격리 합성 저장 결과의 실제 Electron IPC를, `npm run test:results:targets:browser`는 브라우저 모의 오류/취소/키보드 UI를 확인한다. 사용법·입출력·검증 결과와 제한은 [분석 결과 대상 전환](RESULT_TARGET_SWITCHER.md)을 따른다. 최종 리뷰·병합 상태는 Jira와 GitLab을 기준으로 확인한다.
+실제 공정 분석·이상 분석 상단의 **다른 분석 보기**에서 날짜·설비/모듈·종료 상태로 저장 이력을 골라 현재 메뉴를 유지한 채 연다. 기존 API만 사용하고 새 job_id로 이전 상세·원문·AI 선택을 초기화한다. `npm run build` 후 `npm run test:results:targets`는 격리 합성 저장 결과의 실제 Electron IPC를, `npm run test:results:targets:browser`는 브라우저 모의 오류/취소/키보드 UI를 확인한다. 사용법·입출력·검증 결과와 제한은 [분석 결과 대상 전환](RESULT_TARGET_SWITCHER.md)을 따른다. 최종 리뷰·병합 상태는 Jira와 GitLab을 기준으로 확인한다.

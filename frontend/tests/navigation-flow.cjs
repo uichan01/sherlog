@@ -5,7 +5,7 @@ exports.navigationFlow=async function(page,{actual=false}={}){
  const settings=page.locator('.settings-main'),main=page.locator(actual?'.actual-result-main':'[data-analysis-page="results"] .result-main')
  await nav().getByRole('button',{name:'분석 설정',exact:true}).click()
  await expect(settings).toBeVisible()
- for(const name of ['웨이퍼','이상 분석'])await expect(nav().getByRole('button',{name,exact:true})).toBeEnabled()
+ for(const name of ['공정 분석','이상 분석'])await expect(nav().getByRole('button',{name,exact:true})).toBeEnabled()
  if(actual){for(const name of ['모듈 비교','정상 기준'])await expect(nav().getByRole('button',{name,exact:true})).toBeEnabled()}
  // Real settings now have equipment-scoped alarms. Use a draft-only policy field
  // so this navigation check also works when no equipment has been registered.
@@ -23,8 +23,8 @@ exports.navigationFlow=async function(page,{actual=false}={}){
  await nav().getByRole('button',{name:'홈',exact:true}).click();await nav().getByRole('button',{name:'이상 분석',exact:true}).click()
  await expect(main).toBeVisible();await expect(nav().getByRole('button',{name:'이상 분석',exact:true})).toHaveAttribute('aria-current','page')
  await nav().getByRole('button',{name:'분석 설정',exact:true}).click();if(actual)await settings.getByRole('tab',{name:'분석 기본값',exact:true}).click();await expect(path).toHaveValue(original)
- const sections=actual?['웨이퍼','이상 분석']:['웨이퍼','이상 분석','모듈 비교','정상 기준']
+ const sections=actual?['공정 분석','이상 분석']:['공정 분석','이상 분석','모듈 비교','정상 기준']
  for(const name of sections){await nav().getByRole('button',{name,exact:true}).click();await expect(main).toBeVisible();await expect(nav().getByRole('button',{name,exact:true})).toHaveAttribute('aria-current','page');await nav().getByRole('button',{name:'분석 설정',exact:true}).click()}
- await nav().getByRole('button',{name:'홈',exact:true}).click();await nav().getByRole('button',{name:'웨이퍼',exact:true}).click()
- await expect(main).toBeVisible();await expect(nav().getByRole('button',{name:'웨이퍼',exact:true})).toHaveAttribute('aria-current','page')
+ await nav().getByRole('button',{name:'홈',exact:true}).click();await nav().getByRole('button',{name:'공정 분석',exact:true}).click()
+ await expect(main).toBeVisible();await expect(nav().getByRole('button',{name:'공정 분석',exact:true})).toHaveAttribute('aria-current','page')
 }

@@ -192,7 +192,10 @@ class ExecutionService:
             'unknown_files': config.get('_lifecycle', {}).get('unknown_files', [])}, coverage=coverage,
             execution_count=counts['executions'], incident_count=counts['incidents'], alarm_histogram=histogram,
             results_available=bool((job.config.mode == 'full' and job.status == 'completed') or counts['events'] or counts['executions'] or counts['incidents']),
-            wafer_tiles=tiles, unlinked_execution_count=unlinked)
+            wafer_tiles=tiles, unlinked_execution_count=unlinked, process_counts={
+                'proc': sum(e.process_type == 'PROC' and e.pairing_status != 'orphan_end' for e in executions),
+                'post': sum(e.process_type == 'POST' and e.pairing_status != 'orphan_end' for e in executions),
+                'orphan_end': sum(e.pairing_status == 'orphan_end' for e in executions)})
 
     @staticmethod
     def _event_summary(unit, job_id):

@@ -20,7 +20,7 @@
 
 실행의 start/end/name/속성은 저장 이벤트에서 읽는다. 소수 초 원형을 보존하고 -18의 정수 마이크로초 차이를 ms로 반환한다. 누락·관측 잘림·역전은 null과 이유이며, boundary_only도 실제 end_event_id/end_ts/end_status를 만들지 않는다. 자식의 속성·process_type·wafer_run_id는 같은 작업의 가장 가까운 process 근거에서 조회한다. 원문 속성이나 wafer 값을 다른 PROC/POST에서 복사하지 않는다.
 
-공정의 경계와 직접 귀속된 메타데이터를 묶고, 서로 다른 값은 conflict로 반환한다. Step/Function/Subfunction의 이름은 그 실행의 실제 경계에서 읽는다. 모든 자손의 속성을 무조건 합치지 않는다.
+공정의 경계와 직접 귀속된 메타데이터를 묶고, 서로 다른 값은 conflict로 반환한다. `attributes.process_key`(-318)는 Run PROCESS 줄의 공정 구분 ID다. 저장 이벤트 attrs의 `lot`·`pj`·`job_time`으로 PROC는 `LOT_PJ@시각`, LOT가 없는 POST는 `PJ@시각`을 만든다. pj·job_time이 없으면 missing이며 다른 값으로 대신하지 않는다. Step/Function/Subfunction의 이름은 그 실행의 실제 경계에서 읽는다. 모든 자손의 속성을 무조건 합치지 않는다.
 
 ## BE 2 저장 연동 기준
 
@@ -43,6 +43,7 @@ queued/parsing/analyzing 요약은 집계 전에 409 JOB_NOT_TERMINAL이다. 완
 - 미분류 파일은 실행기의 `JobContext.catalog_complete(unknown_files=[상대 source_file, ...])`로 확정한 목록을 보존한다. 파일/이벤트를 재파싱하지 않는다.
 - Coverage는 selected root별 observed/partial/no_files/unavailable/out_of_scope를 구분한다. 통계가 없으면 null, 실제 측정 0은 0이다. 파일 처리 미완료는 FILE_OBSERVATION_INCOMPLETE를 남긴다. 끝까지 읽은 파일도 부분 해석·미해석 행이 있으면 partial이며 FILE_PARSE_INCOMPLETE와 원래 통계를 제공한다.
 - alarm_histogram은 실제 관측한 alarm_act의 1분 반열린 구간이다. 자정을 날짜 연산으로 처리하며 시각 미상 이벤트나 미관측 구간을 임의의 분/0건으로 채우지 않는다.
+- process_counts(-318)는 그날 공정 행 수다. proc·post는 시작 줄이 이 날 로그에 없는 공정(orphan_end)을 뺀 PROC·POST 수이고, orphan_end는 따로 센다. 전날 시작해 자정 뒤 끝난 공정은 전날 분석에서 짝을 맞추므로(D03) 화면 목록은 orphan_end 행을 기본으로 숨긴다.
 - execution_count는 전체 실행 행 수(계층 포함), incident_count는 코드 후보 수다. AI 핵심 오류 수로 대체하지 않는다.
 - wafer_tiles는 확인된 wafer_run_id를 배타적으로 센 total/interrupted/attention/clear/unknown이다. 우선순위는 실제 Process End ABORTED → 판단 불가 → 후보 주의 → 특이사항 없음이다. Function만 ABORTED인 것을 웨이퍼 중단으로 바꾸지 않는다. 미연결 process는 unlinked_execution_count로 분리한다. POST는 웨이퍼 실행에 들지 않으므로(D03, -149) 타일과 미연결 수 모두에서 빠진다.
 - 식별 충돌, 누락 공정, 불완전 관측/파싱, 미확인 필수 구성, process_index 또는 미완료 분석이면 clear를 확정하지 않는다. 실제 중단 근거는 이런 공백과 함께 보존한다.

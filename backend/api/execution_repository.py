@@ -147,9 +147,14 @@ class ExecutionResolver:
 
     @staticmethod
     def _attributes(events):
-        values = {key: {} for key in ('recipe', 'lot', 'wafer', 'slot')}
+        values = {key: {} for key in ('recipe', 'lot', 'wafer', 'slot', 'process_key')}
         for event in events:
             attrs = json.loads(event['attrs_json'])
+            pj, at, lot = attrs.get('pj'), attrs.get('job_time'), attrs.get('lot')
+            if pj and at:  # -318: the Run PROCESS token [LOT_]PJ@time names one process
+                if not all(isinstance(v, str) for v in (pj, at, lot or '')):
+                    invalid_evidence()
+                attrs['process_key'] = f'{lot}_{pj}@{at}' if lot else f'{pj}@{at}'
             for key, mapping in values.items():
                 value = attrs.get(key)
                 if value is None or value == '':

@@ -15,7 +15,7 @@ let server,browser,page
     window.faults={list:1,get:404,delay:false,getCalls:0}
     window.unmountTarget=mount({getSettings:async()=>bad(503),listJobs:async()=>window.faults.list-- >0?bad(503):ok({items:[current,next],page:{next_cursor:null,previous_cursor:null,provisional:false}}),getJob:async()=>{window.faults.getCalls++;if(window.faults.delay)await new Promise(resolve=>window.finishTargetRead=resolve);return window.faults.get?bad(window.faults.get):ok(next)}},current)
   },root)
-  const trigger=page.getByRole('button',{name:'분석 대상 변경',exact:true})
+  const trigger=page.getByRole('button',{name:'다른 분석 보기',exact:true})
   await trigger.focus();await page.keyboard.press('Enter')
   let dialog=page.getByRole('dialog',{name:'다른 분석 결과 선택',exact:true})
   await expect(dialog.getByRole('alert')).toContainText('분석 목록을 불러오지 못했어요')

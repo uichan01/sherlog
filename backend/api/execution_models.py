@@ -30,6 +30,7 @@ class ExecutionAttributes(ApiModel):
     lot: AttributeValue
     wafer: AttributeValue
     slot: AttributeValue
+    process_key: AttributeValue = Field(description='공정 구분 ID(-318): Run PROCESS 줄의 `LOT_PJ@시각`(PROC) 또는 `PJ@시각`(POST)')
 
 
 DURATION_RULES = [{'if': {'properties': {'method': {'const': 'unavailable'}}},
@@ -148,6 +149,13 @@ class WaferTiles(ApiModel):
         return self
 
 
+class ProcessCounts(ApiModel):
+    """-318: process rows of the day. A process whose start line is not in this day's logs (orphan_end) is counted apart."""
+    proc: int = Field(ge=0, description='PROC 공정 수(시작 기록 없는 공정 제외)')
+    post: int = Field(ge=0, description='POST 공정 수(시작 기록 없는 공정 제외)')
+    orphan_end: int = Field(ge=0, description='이 날 로그에 시작 줄이 없고 끝 줄만 있는 공정 수. 전날 시작해 자정 뒤 끝난 공정이면 전날 분석에서 짝을 맞춘다(D03)')
+
+
 class JobSummary(ApiModel):
     job: Job
     day: DaySummary
@@ -158,3 +166,4 @@ class JobSummary(ApiModel):
     results_available: bool
     wafer_tiles: WaferTiles
     unlinked_execution_count: int = Field(ge=0)
+    process_counts: ProcessCounts
