@@ -246,3 +246,9 @@ test('-313: one proposal per module and date outlives its dialog; the result and
  assert.deepEqual([next.snapshot().name,next.snapshot().version,next.snapshot().instructions,next.snapshot().selected.length],['candidate',2,'more rules',0])
  forgetProposal(logs);assert.equal(keptProposal(logs),undefined);assert.notEqual(proposalFor(f.api,logs),next);forgetProposal(logs)
 })
+test('-313: only a failed generation request counts as a failure; a picking error does not',async()=>{
+ const f=fixture();f.api.listCatalogFiles=async()=>ok({items:[{...files[0],size:PROPOSAL_FILE_BYTES+1}],page:{provisional:false}});await f.model.loadAll();f.model.choose(files[0],'sequence')
+ assert.match(f.model.snapshot().error,/4 MiB/);assert.equal(f.model.snapshot().failed,'')
+ const g=fixture();await ready(g);g.api.proposeProfile=async()=>failure('AI_TIMEOUT');assert.equal(await g.model.propose(),null);assert.ok(g.model.snapshot().failed)
+ g.api.proposeProfile=()=>new Promise(()=>{});void g.model.propose();assert.equal(g.model.snapshot().failed,'');f.model.dispose();g.model.dispose()
+})

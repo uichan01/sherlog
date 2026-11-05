@@ -72,7 +72,7 @@ function unwrap<T>(response:BackendResult<T>):T {
   if(typeof error.request_id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(error.request_id))message+=` (요청 ID: ${error.request_id})`
   throw Error(message)
 }
-interface State { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; startedAt:number|null; created:string; error:string; name:string; version:number; instructions:string }
+interface State { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; startedAt:number|null; created:string; failed:string; error:string; name:string; version:number; instructions:string }
 const emptyCatalog=():Catalog=>({page:null,loading:false,error:''})
 export class ProposalModel {
   private state:State
@@ -85,7 +85,7 @@ export class ProposalModel {
   private listeners=new Set<()=>void>()
   constructor(api:Api,logs:LogSelection,name='',version=1,instructions='') {
     this.api=api;this.logs=structuredClone(logs)
-    this.state={catalogs:{module:emptyCatalog(),alarm:emptyCatalog()},alarmConfigured:null,configuring:false,selecting:false,selectionNote:'',selected:[],working:false,startedAt:null,created:'',error:'',name,version,instructions}
+    this.state={catalogs:{module:emptyCatalog(),alarm:emptyCatalog()},alarmConfigured:null,configuring:false,selecting:false,selectionNote:'',selected:[],working:false,startedAt:null,created:'',failed:'',error:'',name,version,instructions}
   }
   snapshot=()=>this.state
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
@@ -228,7 +228,7 @@ export class ProposalModel {
   }
   async propose():Promise<string|null>{
     if(this.reason()||this.disposed)return null
-    const serial=++this.serial,s=structuredClone(this.state);this.patch({working:true,startedAt:Date.now(),created:'',error:''})
+    const serial=++this.serial,s=structuredClone(this.state);this.patch({working:true,startedAt:Date.now(),created:'',failed:'',error:''})
     try{
       const settings=unwrap(await this.api.getSettings({}));if(serial!==this.serial||this.disposed)return null
       if(JSON.stringify(this.context(settings))!==this.signature)throw Error(messages.SOURCE_CHANGED)
@@ -238,7 +238,7 @@ export class ProposalModel {
       const record=unwrap(response)
       if(!response.ok||!response.etag||!record.profile_version||record.profile.name!==s.name.trim()||record.profile.version!==s.version||record.profile.source!=='llm'||record.profile.status!=='draft'||record.validation!==null)throw Error('후보 응답을 확인하지 못했어요. 목록에서 저장 여부를 확인해 주세요.')
       this.patch({working:false,created:record.profile_version});return record.profile_version
-    }catch(error){if(serial===this.serial)this.patch({working:false,error:error instanceof Error?error.message:'AI 제안 요청 실패'});return null}
+    }catch(error){const message=error instanceof Error?error.message:'AI 제안 요청 실패';if(serial===this.serial)this.patch({working:false,error:message,failed:message});return null}
   }
   dispose=()=>{this.disposed=true;this.initialized=false;this.serial++;this.catalogSerial.module++;this.catalogSerial.alarm++}
 }
