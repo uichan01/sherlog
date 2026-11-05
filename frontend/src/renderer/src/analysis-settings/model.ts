@@ -72,10 +72,10 @@ export function settingsProblems(data: SettingsData, allowEmpty = false): string
   for (const row of data.modules) { const issue = row.alarmRoot?.path_template ? alarmFileProblem(row.alarmRoot.path_template) : ''; if (issue) issues.push(`${row.name || '새 모듈'} 알람: ${issue}`) }
   const alarm = allowEmpty ? pathProblem(data.alarmFileTemplate,true) : alarmFileProblem(data.alarmFileTemplate); if (alarm) issues.push(`알람 파일: ${alarm}`)
   if (data.defaultModule && !data.modules.some(row => row.id === data.defaultModule)) issues.push('처음 고를 모듈 다시 선택 필요')
-  if (!Number.isFinite(data.missingEndMinutes) || data.missingEndMinutes <= 0) issues.push('End 누락 기준: 0보다 큰 분 단위 숫자')
-  if (!Number.isFinite(data.deviationPercent) || data.deviationPercent < 0 || data.deviationPercent > 100) issues.push('기준 초과 비율: 0~100%')
-  if (!Number.isSafeInteger(data.maxEvidenceLines) || data.maxEvidenceLines < 1 || data.maxEvidenceLines > 1000) issues.push('최대 근거 줄 수: 1~1000 정수')
-  if (!Number.isSafeInteger(data.retentionCount) || data.retentionCount < 1) issues.push('보관 건수: 1 이상 정수')
+  if (!Number.isFinite(data.missingEndMinutes) || data.missingEndMinutes <= 0) issues.push('끝 기록 없음 판정 공백: 0보다 큰 분')
+  if (!Number.isFinite(data.deviationPercent) || data.deviationPercent < 0 || data.deviationPercent > 100) issues.push('정상 기준 허용 편차: 0~100%')
+  if (!Number.isSafeInteger(data.maxEvidenceLines) || data.maxEvidenceLines < 1 || data.maxEvidenceLines > 1000) issues.push('AI에 보낼 최대 근거 줄 수: 1~1000 정수')
+  if (!Number.isSafeInteger(data.retentionCount) || data.retentionCount < 1) issues.push('보관할 분석 결과 수: 1 이상 정수')
   if (typeof data.aiEnabled !== 'boolean' || typeof data.rememberLast !== 'boolean') issues.push('사용 여부 확인 필요')
   return issues
 }
@@ -169,6 +169,12 @@ export class SettingsModel {
     this.patch({ draft:{...this.state.draft,modules:this.state.draft.modules.map(row => row.id === id ? {...row,...values} : row)}, notice:'', error:'' })
   }
   edit<K extends Exclude<keyof SettingsData,'modules'>>(key: K, value: SettingsData[K]) { if (!this.busy()) this.patch({ draft:{...this.state.draft,[key]:value}, notice:'',error:'' }) }
+  // -328: the AI tab toggle saves at once; it refuses while other edits are unsaved so it never saves them silently
+  async setAiEnabled(on: boolean): Promise<boolean> {
+    if (this.busy() || this.dirty() || this.state.conflict || this.state.draft.aiEnabled === on) return false
+    this.edit('aiEnabled', on)
+    return this.save(on ? 'AI 사용 켬 · 저장됨' : 'AI 사용 끔 · 저장됨')
+  }
   addModule(values: Omit<SettingsModule,'id'> = {name:'',pathTemplate:''}): string { if (this.busy() || this.state.draft.modules.length >= 50) return ''; const id=`custom-${crypto.randomUUID()}`; this.patch({draft:{...this.state.draft,modules:[...this.state.draft.modules,{id,...values}]},notice:''}); return id }
   async registerModule(values: Omit<SettingsModule,'id'>): Promise<boolean> { return this.registerModules([values]) }
   async registerModules(values: Omit<SettingsModule,'id'>[]): Promise<boolean> {
