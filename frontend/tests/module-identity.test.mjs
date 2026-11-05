@@ -4,7 +4,7 @@ import { settingsView, settingsWrite, savedSettingsMatch, createBackendSettingsA
 import { settingsProblems, SettingsModel } from '../src/renderer/src/analysis-settings/model.ts'
 import { PmCandidatesModel } from '../src/renderer/src/analysis-settings/pmCandidates.ts'
 const root={path_template:'C:\\logs\\{날짜}',source_type:'SYNTHETIC',masking_scope:'unit'}
-const module=(id,equipment)=>({module_id:id,equipment_id:equipment,pm:'Module1',aliases:['PM6'],root,default_profile_version:null,default_baselines:[]})
+const module=(id,equipment)=>({module_id:id,equipment_id:equipment,pm:'Module1',aliases:['PM6'],root,alarm_root:null,default_profile_version:null,default_baselines:[]})
 const fixture=()=>({modules:[module('id-1','EQ1'),module('id-2','EQ2')],alarm_roots:{EQ1:root,EQ2:{...root,path_template:'D:\\alarms\\{날짜}.log'}},default_module_id:'id-2',defaults:{missing_end_minutes:10,deviation_percent:5,ai_enabled:false,max_evidence_lines:100,rules_version:'rules-demo-v1'},result_directory:'C:\\results',retention_count:20,remember_last_selection:true})
 test('equipment-scoped PM/alias identity and alarms round-trip independently of labels',()=>{
  const original=fixture(),view=settingsView(original)
@@ -47,4 +47,18 @@ test('equipment alarm picker blocks navigation/save and updates only the selecte
  await m.pickAlarm(async()=>({status:'selected',path:'D:\\Alarm\\20261028.log'}),false,'EQ1')
  assert.equal(m.snapshot().draft.alarmRoots.EQ1.path_template,'D:\\Alarm\\{날짜}.log')
  assert.deepEqual(m.snapshot().draft.alarmRoots.EQ2,fixture().alarm_roots.EQ2);m.dispose()
+})
+
+test('-234: each PM keeps its own alarm root; folder pick means YYYYMMDD.log inside the folder',async()=>{
+ const original=fixture();original.modules[0].alarm_root={...root,path_template:'D:\\pm1-alarm\\{날짜}.log'}
+ const view=settingsView(original);assert.equal(view.modules[0].alarmRoot.path_template,'D:\\pm1-alarm\\{날짜}.log');assert.equal(view.modules[1].alarmRoot,null)
+ assert.deepEqual(settingsWrite(view,original),original)
+ view.modules[1].alarmRoot={path_template:'relative\\{날짜}.log',source_type:'REAL',masking_scope:''};assert.ok(settingsProblems(view,true).some(x=>/알람/.test(x)))
+ const api={getConnectionStatus:async()=>({state:'ready'}),getSettings:async()=>({ok:true,data:fixture(),etag:'"1"'})}
+ const m=new SettingsModel(createBackendSettingsAdapter(api),emptyBackendSettings());await m.load()
+ await m.pickModuleAlarm('id-2',async()=>({status:'selected',path:'E:\\SCAMS\\PM2_alarm\\'}),true)
+ assert.equal(m.snapshot().draft.modules[1].alarmRoot.path_template,'E:\\SCAMS\\PM2_alarm\\{날짜}.log');assert.equal(m.snapshot().draft.modules[0].alarmRoot,null)
+ await m.pickModuleAlarm('id-1',async()=>({status:'selected',path:'D:\\Alarm\\PM1\\20261028.txt'}),false)
+ assert.equal(m.snapshot().draft.modules[0].alarmRoot.path_template,'D:\\Alarm\\PM1\\{날짜}.txt')
+ await m.pickModuleAlarm('id-1',async()=>({status:'cancelled'}),true);assert.equal(m.snapshot().draft.modules[0].alarmRoot.path_template,'D:\\Alarm\\PM1\\{날짜}.txt')
 })

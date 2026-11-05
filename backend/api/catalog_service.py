@@ -8,7 +8,7 @@ from api.catalog_paging import CatalogPaging, digest, stale
 from api.catalog_runner import CatalogRunner
 from api.errors import ApiError
 from api.settings_models import RootConfig
-from api.settings_service import find_module, invalid, validate_root
+from api.settings_service import find_module, invalid, module_alarm_root, validate_root
 
 CANDIDATE_WORKER = Path(__file__).with_name('pm_candidate_worker.py')
 DISCOVERY_WORKER = Path(__file__).with_name('module_discovery_worker.py')
@@ -45,9 +45,9 @@ class CatalogService:
         root = module.root
         pm = module.pm
         if source == 'alarm':
-            root = settings.alarm_roots.get(module.equipment_id)
+            root = module_alarm_root(settings, module)
             if root is None:
-                raise ApiError(409, 'ALARM_ROOT_NOT_CONFIGURED', '선택한 설비의 알람 경로를 먼저 등록하세요.')
+                raise ApiError(409, 'ALARM_ROOT_NOT_CONFIGURED', '선택한 모듈의 알람 경로를 먼저 등록하세요.')
             pm = 'alarm'
         profile = None if profile_version is None else self._profile(profile_version)
         context = digest({'settings': tag, 'module_id': module_id, 'source': source,

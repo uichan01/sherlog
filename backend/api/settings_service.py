@@ -45,11 +45,17 @@ def find_module(settings: Settings, module_id: str):
     return module
 
 
+def module_alarm_root(settings: Settings, module):
+    return module.alarm_root or settings.alarm_roots.get(module.equipment_id)
+
+
 def module_scope(settings: Settings, module):
-    """Roots and alias map of one module. The alarm log and aliases belong to its equipment only."""
+    """Roots and alias map of one module. Aliases belong to its equipment only; the alarm log is the module's own
+    (-234), else its equipment's legacy one."""
     roots = {module.pm: module.root.model_dump(mode='json')}
-    if module.equipment_id in settings.alarm_roots:
-        roots['alarm'] = settings.alarm_roots[module.equipment_id].model_dump(mode='json')
+    alarm = module_alarm_root(settings, module)
+    if alarm is not None:
+        roots['alarm'] = alarm.model_dump(mode='json')
     aliases = {alias: m.pm for m in settings.modules if m.equipment_id == module.equipment_id for alias in m.aliases}
     return roots, aliases
 
@@ -144,6 +150,8 @@ class SettingsService:
             for index, module in enumerate(modules):
                 field = f'modules.{index}'
                 validate_root(module.root, field + '.root')
+                if module.alarm_root is not None:
+                    validate_root(module.alarm_root, field + '.alarm_root')
                 if len(module.default_baselines) != len(set(module.default_baselines)) or any(not b.strip() for b in module.default_baselines):
                     invalid(field + '.default_baselines')
                 profile = module.default_profile_version

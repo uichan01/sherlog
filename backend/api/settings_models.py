@@ -25,6 +25,8 @@ class ModuleConfig(ApiModel):
     # Other spellings of this PM in the same equipment's logs (e.g. the alarm log).
     aliases: list[NonEmpty]
     root: RootConfig
+    # -234: this PM's alarm log (one per PM). None falls back to the equipment's alarm_roots entry.
+    alarm_root: RootConfig | None = None
     default_profile_version: str | None = Field(min_length=1)
     default_baselines: list[NonEmpty]
 
@@ -39,7 +41,7 @@ class Policy(ApiModel):
 
 class Settings(ApiModel):
     modules: list[ModuleConfig] = Field(json_schema_extra={'uniqueItems': True})
-    # One alarm log per equipment: equipment_id -> root.
+    # Legacy: one alarm log per equipment (equipment_id -> root). A module's own alarm_root wins (-234).
     alarm_roots: dict[str, RootConfig]
     default_module_id: str | None
     defaults: Policy

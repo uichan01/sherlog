@@ -67,6 +67,7 @@ export function settingsProblems(data: SettingsData, allowEmpty = false): string
     }
   }
   for (const row of data.modules) { const issue = pathProblem(row.pathTemplate); if (issue) issues.push(`${row.name || '새 모듈'}: ${issue}`) }
+  for (const row of data.modules) { const issue = row.alarmRoot?.path_template ? alarmFileProblem(row.alarmRoot.path_template) : ''; if (issue) issues.push(`${row.name || '새 모듈'} 알람: ${issue}`) }
   const alarm = allowEmpty ? pathProblem(data.alarmFileTemplate,true) : alarmFileProblem(data.alarmFileTemplate); if (alarm) issues.push(`알람 파일: ${alarm}`)
   if (data.defaultModule && !data.modules.some(row => row.id === data.defaultModule)) issues.push('처음 고를 모듈을 다시 선택해 주세요.')
   if (!Number.isFinite(data.missingEndMinutes) || data.missingEndMinutes <= 0) issues.push('End 누락 기준은 0보다 큰 분 단위 숫자예요.')
@@ -199,6 +200,25 @@ export class SettingsModel {
       this.patch({picking:''});if(equipmentId){const old=this.state.draft.alarmRoots?.[equipmentId];this.edit('alarmRoots',{...this.state.draft.alarmRoots,[equipmentId]:{path_template:value,source_type:old?.source_type ?? 'REAL',masking_scope:old?.masking_scope ?? ''}})}else this.edit('alarmFileTemplate',value)
       this.patch({notice:browserMock?'브라우저 목업 알람 파일 경로예요. 실제 파일을 선택하지 않았어요.':'알람 파일 경로만 선택했어요. 파일 내용·접근 권한은 확인하지 않았어요.'})
     }catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'알람 파일을 선택하지 못했어요.'})}
+    finally{if(generation===this.generation)this.patch({picking:''})}
+  }
+  // -234: 알람 로그는 PM(모듈)마다. 폴더를 고르면 그 안의 날짜 파일 `YYYYMMDD.log`, 파일을 고르면 그 이름의 날짜 자리를 쓴다
+  async pickModuleAlarm(id: string, choose: () => Promise<FolderSelection>, folder: boolean) {
+    const module=this.state.draft.modules.find(row=>row.id===id)
+    if(this.busy()||!module)return
+    const generation=this.generation;this.patch({picking:`alarm:${id}`,notice:'',error:''})
+    try{
+      const selected=await choose()
+      if(generation!==this.generation)return
+      if(selected.status==='cancelled'){this.patch({notice:'선택 취소 · 기존 알람 경로 유지'});return}
+      if(selected.status==='error')throw Error(selected.message)
+      const path=selected.path.replace(/[\\/]+$/,''),slash=path.includes('/')&&!path.includes('\\')?'/':'\\'
+      const value=folder?`${path}${slash}{날짜}.log`:inferAlarmTemplate(path),problem=alarmFileProblem(value)
+      if(problem)throw Error(problem)
+      this.patch({picking:''})  // editModule refuses while busy
+      this.editModule(id,{alarmRoot:{path_template:value,source_type:module.alarmRoot?.source_type??'REAL',masking_scope:module.alarmRoot?.masking_scope??''}})
+      this.patch({notice:folder?'알람 폴더 지정 · 파일 이름은 날짜(YYYYMMDD).log로 가정 · 저장 후 확인':'알람 파일 이름 규칙 지정'})
+    }catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'알람 경로를 지정하지 못했어요.'})}
     finally{if(generation===this.generation)this.patch({picking:''})}
   }
   async check(id: string) {

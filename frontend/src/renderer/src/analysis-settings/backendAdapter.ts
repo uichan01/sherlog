@@ -16,7 +16,7 @@ function metadata(source: SourceType | undefined, scope: string | undefined, pat
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key,item[key]])) : item)
 export const emptyBackendSettings = (): SettingsData => ({modules:[],alarmFileTemplate:'',defaultModule:'',rememberLast:true,missingEndMinutes:10,deviationPercent:5,aiEnabled:false,maxEvidenceLines:100,retentionCount:20})
 export function settingsView(value: ApiSettings): SettingsData {
-  return { modules:value.modules.map(row=>{if(!row.module_id)throw Error('서버 모듈 ID가 없어요. 최신 설정을 다시 불러와 주세요.');return {id:row.module_id,equipmentId:row.equipment_id,aliases:[...row.aliases],name:row.pm,pathTemplate:row.root.path_template,sourceType:row.root.source_type ?? 'REAL',maskingScope:row.root.masking_scope ?? '',defaultProfileVersion:row.default_profile_version,defaultBaselineCount:row.default_baselines.length}}), alarmRoots:structuredClone(value.alarm_roots), alarmFileTemplate:'',
+  return { modules:value.modules.map(row=>{if(!row.module_id)throw Error('서버 모듈 ID가 없어요. 최신 설정을 다시 불러와 주세요.');return {id:row.module_id,equipmentId:row.equipment_id,aliases:[...row.aliases],name:row.pm,pathTemplate:row.root.path_template,sourceType:row.root.source_type ?? 'REAL',maskingScope:row.root.masking_scope ?? '',defaultProfileVersion:row.default_profile_version,defaultBaselineCount:row.default_baselines.length,alarmRoot:row.alarm_root?structuredClone(row.alarm_root):null}}), alarmRoots:structuredClone(value.alarm_roots), alarmFileTemplate:'',
     resultDirectory:value.result_directory,defaultModule:value.default_module_id || '',rememberLast:value.remember_last_selection,missingEndMinutes:value.defaults.missing_end_minutes,deviationPercent:value.defaults.deviation_percent,aiEnabled:value.defaults.ai_enabled,maxEvidenceLines:value.defaults.max_evidence_lines,retentionCount:value.retention_count }
 }
 export function settingsWrite(data: SettingsData, previous: ApiSettings): ApiSettings {
@@ -26,7 +26,9 @@ export function settingsWrite(data: SettingsData, previous: ApiSettings): ApiSet
     if(old&&old.equipment_id!==row.equipmentId)throw Error('등록된 모듈의 설비 식별번호는 변경할 수 없어요. 삭제 후 다시 등록해 주세요.')
     const profile=row.defaultProfileVersion===undefined?old?.default_profile_version??null:row.defaultProfileVersion
     if(old?.default_baselines.length&&profile!==old.default_profile_version)throw Error('기본 정상 기준 참조가 있는 모듈의 프로파일은 이 화면에서 바꿀 수 없어요. 기존 참조를 보존했어요.')
-    return {...(old || {default_profile_version:null,default_baselines:[]}),module_id:old?.module_id??null,equipment_id:row.equipmentId,aliases:[...(row.aliases??old?.aliases??[])],default_profile_version:profile,pm:row.name,root:metadata(row.sourceType,row.maskingScope,row.pathTemplate)}
+    return {...(old || {default_profile_version:null,default_baselines:[]}),module_id:old?.module_id??null,equipment_id:row.equipmentId,aliases:[...(row.aliases??old?.aliases??[])],default_profile_version:profile,pm:row.name,root:metadata(row.sourceType,row.maskingScope,row.pathTemplate),
+      // -234: the PM's own alarm log; the server stores null when unset, so send it every time
+      alarm_root:row.alarmRoot?.path_template?metadata(row.alarmRoot.source_type,row.alarmRoot.masking_scope,row.alarmRoot.path_template):null}
   })
   if(data.defaultModule&&!modules.some(row=>row.module_id===data.defaultModule))throw Error('새 모듈은 먼저 등록한 뒤 기본 모듈로 선택해 주세요.')
   const equipment=new Set(modules.map(row=>row.equipment_id)),alarm_roots:ApiSettings['alarm_roots']={}
