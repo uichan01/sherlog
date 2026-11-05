@@ -209,7 +209,7 @@ python log_generator/generate_site.py --output datasets/site   # PM 3대 × 2일
 
 **팀 공통 개발 세트(-306):** 팀원이 각자 Electron에서 로컬 개발할 때 같이 쓰는 로그다. 한 사이트(PM 3대 × 5일)에 날짜마다 역할을 나눠 넣었다: 10-06 사건(PM마다 시나리오 하나), 10-07~08 정상 기준 기간, 10-09 비교 날(PM2 `TEST_RCP_01` Step 3 +20%), 10-10 패치 후. 로그 루트 하나만 등록하면 모든 기능을 시험할 수 있고, 기능마다 고를 것과 나와야 하는 것은 폴더 안 `README.md`에 있다. 저장소의 `synthetic_logs/team`에 올려 두어 최신 `dev`를 받으면 함께 갱신된다. 생성기를 바꾸면 `python log_generator/generate_site.py --team`으로 다시 만들어 같은 MR에 올린다(테스트가 저장소 파일과 생성기 출력이 같은지 확인한다, `synthetic_logs/README.md`).
 
-**미리보기 웹과 로컬 Electron에 등록하기:** 미리보기 웹은 보통 사이트를 이미지에 굽고(`deploy/preview/Dockerfile.api`), 결과 DB가 비어 있으면 시드(`deploy/preview/seed_live.py`, -253)가 모듈 Module1~3·알람·`합성 사이트` 프로파일(검증·승인, 모듈 기본값)을 앱 API로 등록한다. 로컬 Electron(`npm run dev`)에는 이 단계가 없어 처음에는 비어 있다. 같은 시드를 팀 세트로 앱 결과 폴더에 한 번 돌리면 된다(11-05 확인: 등록 뒤 다시 열어도 남아 있고, 10-06 사건·10-08→10-10 패치 비교·10-09 모듈 비교가 정답대로 나옴).
+**미리보기 웹과 로컬 Electron에 등록하기:** 미리보기 웹은 보통 사이트를 이미지에 굽고(`deploy/preview/Dockerfile.api`), 결과 DB가 비어 있으면 시드(`deploy/preview/seed_live.py`, -253)가 모듈 Module1~3·알람을 앱 API로 등록한다. 프로파일은 시드가 아니라 BE가 빈 저장소에 기본 프로파일 `기본-v7`(승인)을 넣는다(-310, 모듈 기본값은 지정하지 않음). 로컬 Electron(`npm run dev`)에는 이 단계가 없어 처음에는 비어 있다. 같은 시드를 팀 세트로 앱 결과 폴더에 한 번 돌리면 된다(11-05 확인: 등록 뒤 다시 열어도 남아 있고, 10-06 사건·10-08→10-10 패치 비교·10-09 모듈 비교가 정답대로 나옴).
 
 ```powershell
 # 저장소 루트. Electron 창은 먼저 닫는다(같은 결과 폴더를 동시에 열면 DB_IN_USE)
