@@ -1,5 +1,7 @@
 # BE 구현 현황과 남은 작업
 
+> 2026-11-06 KST · -318 공정 분석 결과(금준영, 기준 origin/dev `110ae09`, 로컬 검증·dev 미병합): 실행 속성 `process_key`(Run PROCESS 줄의 `LOT_PJ@시각`·`PJ@시각`)와 요약 `process_counts`(proc·post·orphan_end)를 더했다(계약 필드 추가). 저장 형식·DB는 바꾸지 않는다. 다른 담당자 기록과 상태는 변경하지 않는다.
+
 > 2026-11-05 KST · -310(금준영, 기준 origin/dev `078a440`, 로컬 검증·dev 미병합): `LocalConfig.default_profile`(앱 `python -m api`·미리보기 서버만 켬)이면 실행 시 프로파일 저장소가 비어 있을 때만 기본 프로파일 `기본-v7`(dummy_etch.json, 승인)을 넣는다. 기존 프로파일·데이터는 건드리지 않는다. 미리보기 시드의 프로파일 등록은 지웠다. API 계약 변경 없음. 다른 담당자 기록과 상태는 변경하지 않는다.
 
 > 2026-11-05 KST · -234 알람 경로 PM별(금준영, 기준 origin/dev `c250cf0`): 설정 `ModuleConfig.alarm_root`(선택, 없으면 설비별 `alarm_roots`)를 더하고 카탈로그·분석 실행 범위·프로파일 검증이 같은 규칙을 쓴다. 기존 설정·DB는 그대로 열린다. dev 병합(!272). 다른 담당자 상태는 변경하지 않는다.

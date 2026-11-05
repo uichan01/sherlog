@@ -148,7 +148,7 @@ def check_runtime_routes(doc):
     for name in ('EventRecord','EventLink','EventDetail','SourceLine','SourceExcerpt'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime evidence schema drift: ' + name
     for name in ('AttributeCandidate','AttributeValue','ExecutionAttributes','Duration','Execution','ExecutionPage',
-                 'Issue','JobConfig','Job','ParseTotals','Coverage','AlarmBin','WaferTiles','JobSummary'):
+                 'Issue','JobConfig','Job','ParseTotals','Coverage','AlarmBin','WaferTiles','ProcessCounts','JobSummary'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime execution schema drift: ' + name
     for name in ('AnalysisCreate','Analysis','AnalysisSummary','AnalysisSummaryPage','AnalysisResponse','AnalysisUsage','Citation','EvidenceRef','CitedText','StatisticRef','EventNumber','IncidentNumber','ExecutionNumber','BaselineNumber','ExecutionState'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime analysis schema drift: '+name

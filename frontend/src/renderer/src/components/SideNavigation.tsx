@@ -6,7 +6,7 @@ import type { ResultLinks } from './navigation'
 const groups = [
   { label:'', items:[{ label:'홈', Icon:HouseIcon, page:'home' }] },
   { label:'결과', items:[
-    { label:'웨이퍼', Icon:CircleDashedIcon, page:'results' },
+    { label:'공정 분석', Icon:CircleDashedIcon, page:'results' },
     { label:'이상 분석', Icon:TriangleAlertIcon, page:'anomaly' },
   ] },
   { label:'비교', items:[

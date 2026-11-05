@@ -19,7 +19,7 @@ async function launch() {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await expect.poll(() => page.evaluate(() => window.sherlog.backend.getConnectionStatus()), { timeout: 25000 }).toMatchObject({ state: 'ready' })
 }
-async function picker() { await page.getByRole('button', { name: '분석 대상 변경', exact: true }).click(); const dialog = page.getByRole('dialog', { name: '다른 분석 결과 선택', exact: true }); await expect(dialog.locator('article').first()).toBeVisible(); return dialog }
+async function picker() { await page.getByRole('button', { name: '다른 분석 보기', exact: true }).click(); const dialog = page.getByRole('dialog', { name: '다른 분석 결과 선택', exact: true }); await expect(dialog.locator('article').first()).toBeVisible(); return dialog }
 async function byDate(dialog, date) {
   await dialog.getByLabel('시작 날짜', { exact: true }).fill(date)
   await dialog.getByLabel('끝 날짜', { exact: true }).fill(date)
@@ -39,7 +39,7 @@ async function byDate(dialog, date) {
   // A saved history entry is not yet an opened result after application startup.
   // Every result-menu entry must offer the same picker instead of claiming no data.
   const nav=()=>page.getByRole('navigation',{name:'분석 메뉴',exact:true})
-  for(const name of ['웨이퍼','이상 분석','모듈 비교','패치 비교','정상 기준']){
+  for(const name of ['공정 분석','이상 분석','모듈 비교','패치 비교','정상 기준']){
     await nav().getByRole('button',{name,exact:true}).click()
     const empty=page.locator('[data-analysis-page="empty-results"]')
     await expect(empty).toContainText('확인할 분석을 선택해 주세요')
@@ -67,7 +67,7 @@ async function byDate(dialog, date) {
   const firstSelection=executionRows.nth(0).getByRole('checkbox')
   await executionRows.nth(0).locator('td').nth(1).click()
   await expect(firstSelection).toBeChecked()
-  await expect(main.getByRole('heading',{name:'웨이퍼별 실행',exact:true})).toBeVisible()
+  await expect(main.getByRole('heading',{name:'공정 분석 결과',exact:true})).toBeVisible()
   await executionRows.nth(0).locator('td').nth(1).click()
   await expect(firstSelection).not.toBeChecked()
   await executions.getByRole('button',{name:'다음 페이지',exact:true}).click()
@@ -116,7 +116,7 @@ async function byDate(dialog, date) {
   await page.keyboard.press('Escape')
   await expect(dialog).not.toBeVisible()
   await expect(main.getByRole('heading', { name: '실행 상세', exact: true, level: 1 })).toBeVisible()
-  await expect(page.getByRole('button', { name: '분석 대상 변경', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: '다른 분석 보기', exact: true })).toBeFocused()
   dialog = await picker()
   await byDate(dialog, '2026-10-07')
   await expect(dialog.locator('article')).toHaveCount(1)
@@ -125,7 +125,7 @@ async function byDate(dialog, date) {
   await expect(dialog).not.toBeVisible()
   await expect(current).toContainText('2026/10/07')
   await expect(current).toContainText('SYNTHETIC_EQ_B')
-  await expect(main.getByRole('heading', { name: '웨이퍼별 실행', exact: true })).toBeVisible()
+  await expect(main.getByRole('heading', { name: '공정 분석 결과', exact: true })).toBeVisible()
   await expect(main.getByRole('region', { name: '실제 이벤트·원문 근거', exact: true })).not.toBeVisible()
   await page.getByRole('button', { name: '이상 분석', exact: true }).click()
   dialog = await picker()
