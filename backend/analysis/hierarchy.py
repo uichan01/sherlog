@@ -102,6 +102,8 @@ def _segment(n, seg, minutes, threshold, execs, attribution):
             rec["parent"] = f"function:{p.parent.event_id}"
         if p.boundary is not None:
             rec["metrics"]["boundary_event_id"] = p.boundary.event_id
+        if p.leading:
+            rec["metrics"]["before_first_run"] = True  # -323: Run이 관측 구간 앞
         if p.end is not None:
             stop = pos[p.end.event_id]
         elif p.boundary is not None:

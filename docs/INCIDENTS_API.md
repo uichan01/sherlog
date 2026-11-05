@@ -45,7 +45,7 @@ SQLite/Python 조회 기한 2초, 직렬화 응답 1 MiB, 상세 근거 최대 1
 | `alarm` | alarm | 첫 ACT | 같은 PM·같은 알람 ID의 ACT부터 첫 CLR까지. 다른 실행에서 다시 ACT하거나 CLR 뒤 재발하면 새 사건. 모듈 로그 `[4101]`과 SCAMS `[0004101]` 같은 시각은 같은 발생으로 둘 다 근거 |
 | `missing_end` | structure | 실행 Run | End 미기록(END_NOT_RECORDED). 10분 이상 공백 여부는 `missing_end_candidate`(확신도)이고 후보 자체는 남김 |
 | `subfunction_end_missing` | structure | Subfunction Start | 부모 Function이 SUCCESS로 닫았는데 End가 없음. 부모가 ABORTED면 중단 사건에 딸림 |
-| `orphan_end`, `duplicate_run` | structure | 해당 줄 | -19 짝 맞춤 결과 그대로 |
+| `orphan_end`, `duplicate_run` | structure | 해당 줄 | -19 짝 맞춤 결과 그대로. 단 그 구간에서 같은 키의 첫 공정 Run보다 앞에 나온 공정 End(전날 시작해 자정 뒤 끝난 공정, 전날 분석이 짝을 맞춤)는 관측 한계라 후보가 아니다(-323, 실행 metrics `before_first_run`) |
 | `duration_deviation` | duration | 공정 Run | -182. 작업에 고른 정상 기준과 확인된 레시피·공정 종류가 같은 공정에서 평균 대비 \|편차\| > `deviation_percent`(strict)인 수행 시간 항목(공정 전체·Step)을 공정당 한 사건으로 묶는다. 근거는 trigger 공정 Run, 항목의 시작·끝(Step 경계) 줄 boundary. 표본 원문은 저장하지 않고 AI 근거가 `execution.baseline_id`로 comparison 근거를 만든다 |
 | `parameter_out_of_range` | parameter | 공정 Run | -186. 고른 기준에 파라미터 항목이 있으면, 대상 공정 Run~End 안·같은 PM의 Function 실행 평균이 기준 허용 범위 밖인 것을 공정당 한 사건으로 묶는다. 근거는 trigger 공정 Run, boundary 공정 End, related 그 값 줄. metrics `observation`은 `PROCESS_WINDOW`(시각으로만 연결, 원인 아님) |
 | `post_missing` | structure | SUCCESS PROC End | 같은 PM에서 POST가 관측되는데 다음 PROC 전까지 POST가 없음(멘토 10-29 설비 알람). POST를 하나도 관측하지 못한 PM은 판단하지 않음 |
