@@ -5,7 +5,7 @@ import type { BackendReadingSelection } from '../../parsing-profile/backend/mode
 export type JobApi=Pick<BackendApi,'createJob'|'getJob'|'cancelJob'|'listJobFiles'|'getSettings'|'getConnectionStatus'>
 export const isActive=(job:ApiJobProgress|null)=>Boolean(job&&['queued','parsing','analyzing'].includes(job.status))
 export const jobStatus:Record<ApiJobProgress['status'],string>={queued:'접수·대기',parsing:'파싱 중',analyzing:'분석 중',completed:'서버 작업 완료',failed:'실패',cancelled:'취소됨'}
-const messages:Record<string,string>={JOB_IN_PROGRESS:'같은 모듈의 기존 작업이 있어요. 새 작업을 만들지 않고 기존 작업을 확인해 주세요.',BUSY:'다른 작업이 진행 중이에요. 현재 작업이 끝난 뒤 접수해 주세요.',BACKEND_NOT_READY:'백엔드가 준비되지 않았어요. 연결 상태를 확인해 주세요.',RESOURCE_NOT_FOUND:'작업 또는 필요한 설정을 찾지 못했어요.',CURSOR_STALE:'파일 처리 목록이 바뀌었어요. 첫 페이지부터 다시 조회해 주세요.'}
+const messages:Record<string,string>={JOB_IN_PROGRESS:'같은 모듈·날짜·분석 종류의 작업이 이미 대기 또는 진행 중이에요. 기존 작업을 확인해 주세요.',BUSY:'대기열이 가득 찼어요(최대 10개). 작업이 끝나거나 취소된 뒤 다시 접수해 주세요.',BACKEND_NOT_READY:'백엔드가 준비되지 않았어요. 연결 상태를 확인해 주세요.',RESOURCE_NOT_FOUND:'작업 또는 필요한 설정을 찾지 못했어요.',CURSOR_STALE:'파일 처리 목록이 바뀌었어요. 첫 페이지부터 다시 조회해 주세요.'}
 function unwrap<T>(value:BackendResult<T>):T{if(value.ok)return value.data;throw Error(messages[value.error.code]||`작업 요청에 실패했어요 (${value.error.code}).`)}
 export interface BackendJobState { id:string; job:ApiJobProgress|null; submitting:boolean; reading:boolean; cancelling:boolean; cancelRequested:boolean; uncertain:boolean; notFound:boolean; error:string; notice:string; files:ApiJobFilePage|null; filesLoading:boolean; filesError:string; suggestedId:string }
 export class BackendJobModel {
