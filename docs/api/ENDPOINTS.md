@@ -1114,6 +1114,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `pm` | string | 예 | 로그에 적힌 PM 이름 그대로. 같은 설비 안에서만 유일하며 다른 설비의 동명 PM은 허용. `alarm` 불가. |
 | `aliases` | string[] | 예 | 같은 설비 로그의 다른 표기(예: 알람 로그의 PM6). 같은 설비의 PM 이름·별칭과 겹치지 않음. |
 | `root` | RootConfig | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `alarm_root` | RootConfig / null | 아니오 | -234: 이 모듈(PM)의 알람 로그. null이면 설비의 alarm_roots 값을 쓴다(이전 설정 호환) |
 | `default_profile_version` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `default_baselines` | string[] | 예 | 기본 정상 기준 ID. 서버가 모듈·프로파일 범위를 검사. |
 
@@ -1132,7 +1133,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
 | `modules` | ModuleConfig[] | 예 | 첫 설치는 빈 배열 허용. 등록 후 마지막 PM 삭제 불가. |
-| `alarm_roots` | object | 예 | 설비 식별번호 → 알람 루트. 알람 로그는 설비마다 하나이며 등록된 설비만 키로 사용. |
+| `alarm_roots` | object | 예 | 이전 설정 호환: 설비 식별번호 → 알람 루트(등록된 설비 키만). 모듈에 alarm_root가 있으면 그 값을 쓴다(-234, 알람 로그는 PM마다 하나) |
 | `default_module_id` | string / null | 예 | 기본 선택 모듈의 module_id 또는 null. |
 | `defaults` | Policy | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `result_directory` | string | 예 | SQLite와 설정을 관리하는 로컬 결과 위치. 변경·데이터 이동은 API_SPEC 정책 참조. |

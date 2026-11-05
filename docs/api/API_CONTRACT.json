@@ -7924,6 +7924,17 @@
           "root": {
             "$ref": "#/components/schemas/RootConfig"
           },
+          "alarm_root": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RootConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "-234: 이 모듈(PM)의 알람 로그. null이면 설비의 alarm_roots 값을 쓴다(이전 설정 호환)"
+          },
           "default_profile_version": {
             "anyOf": [
               {
@@ -8012,7 +8023,7 @@
               "$ref": "#/components/schemas/RootConfig"
             },
             "type": "object",
-            "description": "설비 식별번호 → 알람 루트. 알람 로그는 설비마다 하나이며 등록된 설비만 키로 사용."
+            "description": "이전 설정 호환: 설비 식별번호 → 알람 루트(등록된 설비 키만). 모듈에 alarm_root가 있으면 그 값을 쓴다(-234, 알람 로그는 PM마다 하나)"
           },
           "default_module_id": {
             "anyOf": [

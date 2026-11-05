@@ -101,7 +101,11 @@ def test_equipment_roots_allow_omitted_source_and_masking_for_modules_and_alarms
     response = put(client, body, tag)
     assert response.status_code == 200
     saved = response.json()
-    for root in (saved['modules'][0]['root'], saved['alarm_roots']['EQ1']):
+    body['modules'][0]['alarm_root'] = {'path_template': r'D:\SYNTHETIC\PM1_alarm\{날짜}.log', **metadata}  # -234
+    response = put(client, body, response.headers['etag'])
+    assert response.status_code == 200, response.text
+    saved = response.json()
+    for root in (saved['modules'][0]['root'], saved['alarm_roots']['EQ1'], saved['modules'][0]['alarm_root']):
         assert root['source_type'] == 'REAL'
         assert root['masking_scope'] == ''
     Draft202012Validator({'$ref': '#/components/schemas/Settings', 'components': CONTRACT['components']}).validate(saved)
@@ -135,6 +139,7 @@ def test_roundtrip_survives_restart_and_unicode_is_not_renamed(tmp_path):
         saved = put(client, body, tag)
         assert saved.status_code == 200 and saved.headers['etag'] != tag
         body['modules'][0]['module_id'] = saved.json()['modules'][0]['module_id']
+        body['modules'][0]['alarm_root'] = None  # -234: optional, the server fills null
         assert saved.json() == body
         assert put(client, body, saved.headers['etag']).headers['etag'] == saved.headers['etag']
         assert app.state.runtime.settings.store.load().model_dump(mode='json') == body
@@ -197,7 +202,7 @@ def test_strict_nested_types_and_bounds(running, field, value):
 
 @pytest.mark.parametrize('change', ['duplicate_pm', 'default_module', 'alias_overrides_pm', 'duplicate_alias', 'alias_is_own_pm',
                                   'blank_alias', 'blank_equipment', 'forged_module_id', 'alarm_unknown_equipment',
-                                  'reserved_pm', 'unsupported_rules', 'duplicate_baselines'])
+                                  'reserved_pm', 'unsupported_rules', 'duplicate_baselines', 'module_alarm_relative'])
 def test_cross_field_validation_does_not_publish_partial_settings(running, change):
     client, _, _ = running
     body, tag = configured(client)
@@ -217,6 +222,7 @@ def test_cross_field_validation_does_not_publish_partial_settings(running, chang
     elif change == 'reserved_pm': body['modules'][0]['pm'] = 'alarm'
     elif change == 'unsupported_rules': body['defaults']['rules_version'] = 'future-rules'
     elif change == 'duplicate_baselines': body['modules'][0]['default_baselines'] = ['b1', 'b1']
+    elif change == 'module_alarm_relative': body['modules'][0]['alarm_root'] = {'path_template': r'alarm\{날짜}.log'}
     error(put(client, body, tag), 422, 'VALIDATION_ERROR')
     assert read(client)[1] == tag
 
