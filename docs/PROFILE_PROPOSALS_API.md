@@ -4,6 +4,8 @@
 
 ## 현재 구현 범위
 
+최신 구현은 `profile-proposal-v19-filename-slots`다. 선택 PM과 다른 Alarm 태그를 보존하고 원문으로 검증된 파일명 소속·날짜·시간 가변부를 저장한다. 내부 provider 입력의 `selected_file_kinds`·`observed_submodules`는 이미 선택한 표본에서만 계산한다. 추가 파일 조회나 공개 HTTP/FE 계약 변경은 없으며 기존 승인본을 자동 수정하지 않는다. 새 프로파일의 수동 승인과 전체 파일 별도 검증을 유지한다. [결과·제한](PROFILE_STAGED_RESULTS.md#파일명-가변부와-공정-파일-일반화)을 따른다. 아래 버전 설명은 이력이다.
+
 최신 작업 버전은 `profile-proposal-v16-source-origin-errors`다. 소유 원문으로 확인한 공정 경로/인자·결과/End·status를 보완하고 같은 요청의 검증된 동일본문 Process규칙을 종류간 재사용한다. 공유규칙도 대상전체검사를 거치며 요청종료시 폐기한다. ERROR기록출처와본문참조를구분하고, 검증된헤더식별자의리터럴고정을보완한다. 공개요청/응답·DB·승인·기존예산은변경하지않는다. [조건·지원문법·실제검증](PROFILE_STAGED_RESULTS.md#공정-문법-및-출처-검증-보완)을따른다. 아래버전설명은이력이다.
 
 현재 버전은 `profile-proposal-v14-source-argument-preservation`이다. 기존 Process 정규식이 읽고도 버리던 비공백 인자를 메타데이터로 보존하고, 명시적 WARNING의 error 오분류와 알람 헤더의 본문 태그 소비를 보완했다. 생성된 규칙으로 선택한493줄 전체·기존219줄 전체를 DATA에서 검사했다. 미등록 본문은 `unparsed`로 원문/관측 헤더를 보존하며, 오류 표현 또는 매핑된 ERROR 헤더 레벨은 오류 사전의 후보로 남긴다. 모든 미등록 문장을 정상으로 분류하거나 자동 승인하지 않는다. [구현·실호출·범위](PROFILE_STAGED_RESULTS.md#공정-인자와-미등록-메시지-보완)를 따른다. 아래 버전은 이력이다.
@@ -125,7 +127,7 @@ DATA는 알려진 SEMES LOT/wafer 자리에서 발견한 값을 같은 모양의
 
 | 호출/타입 | BE가 요구하는 계약 |
 | --- | --- |
-| ProposalInput | name, version, DATA LogSample 하나, instructions, selected_pm/pm_aliases/target_date(선택). 파일 경로는 상대 source_file이며 LogSample text는 DATA 가명 처리 결과 |
+| ProposalInput | name, version, DATA LogSample 하나, instructions, selected_pm/pm_aliases/target_date(선택). `selected_file_kinds`는 이번 선택 파일의 상대 경로→종류, `observed_submodules`는 선택 원문에서 확인한 소속 식별자 목록(기본 빈 값). 파일 경로는 상대 source_file이며 LogSample text는 DATA 가명 처리 결과 |
 | count_input_tokens(request) → int | **실제 사용할 모델의 토크나이저**로 전체 지시문·스키마·입력 직렬화까지 센 정확한 입력 토큰 수. bool/음수/None/추정치 불가 |
 | generate(request, max_output_tokens=8000) | 동일 입력으로 한 종류의 ParsingProfile JSON을 생성. 취소를 준수하고 모델·프롬프트 선택/보완은 AI가 담당 |
 | ProposalOutput | profile_json(최대 1MiB), model, prompt_version, reasons, usage, attempts/field_validation(선택) |
