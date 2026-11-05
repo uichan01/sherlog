@@ -16,6 +16,13 @@ export const purposes = {selection:'중요도 선별',explanation:'설명',selec
 export const activeAnalysis = (row:ApiAnalysis|null) => row?.status==='queued'||row?.status==='running'
 export const analysisStatus:Record<ApiAnalysis['status'],string> = {queued:'대기',running:'분석 중',completed:'완료',failed:'실패',cancelled:'취소됨'}
 // the type prefix ('alarm: ', 'error: '...) repeats the candidate badge
+// Alarm minutes closer than one of `slots` equal parts of the span share a bar, so bars never overlap (-326)
+export function alarmBars<T extends {start:string;end:string;count:number}>(bins:T[], slots:number):T[] {
+  if(!bins.length)return []
+  const span=Math.max(1,Date.parse(bins.at(-1)!.end)-Date.parse(bins[0].start)),out:T[]=[]
+  for(const bin of bins){const last=out.at(-1);if(last&&(Date.parse(bin.start)-Date.parse(last.start))*slots<span)out[out.length-1]={...last,end:bin.end,count:last.count+bin.count};else out.push({...bin})}
+  return out
+}
 export const incidentTitle = (title:string) => title.replace(/^(alarm|error|structure|duration|parameter):\s*/i,'')
 const logTypes:Record<string,string> = {alarm:'알람 로그',sequence:'Sequence',submodule:'Submodule'}
 export const sourceLabel = (event:Pick<ApiParsedEvent,'submodule'|'log_type'>) => event.submodule||logTypes[event.log_type]||event.log_type

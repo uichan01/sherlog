@@ -116,7 +116,7 @@
 .actual-anomaly-histogram .result-panel-heading { padding:10px 14px; }
 .actual-anomaly-histogram .result-panel-heading h2 { font-size:15px; }
 .actual-anomaly-bars { position:relative;height:40px;margin:8px 14px 0; }
-.actual-anomaly-bars button { position:absolute;bottom:0;display:flex;align-items:flex-end;justify-content:center;width:10px;height:100%;margin-left:-5px;padding:0;border:0;background:transparent;cursor:pointer; }
+.actual-anomaly-bars button { position:absolute;bottom:0;display:flex;align-items:flex-end;justify-content:center;min-width:4px;height:100%;padding:0 1px;border:0;background:transparent;cursor:pointer; }
 .actual-anomaly-bars button i { display:block;width:100%;border-radius:4px 4px 0 0;background:var(--chart-base);transition:background .15s ease; }
 .actual-anomaly-bars button:hover i,.actual-anomaly-bars button[aria-pressed='true'] i { background:var(--accent); }
 .actual-anomaly-bars button:focus-visible { outline:2px solid var(--accent);outline-offset:2px; }
