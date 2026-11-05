@@ -103,7 +103,7 @@ DATA list_dates로 이름만 조회하고 실제 달력 날짜·월을 검사한
 
 구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-01, SC-02 · 요구사항: FR-02, FR-04
 
-파일 내용 없이 메타데이터만 조회. 프로파일이 있으면 DATA list_files로 종류를 분류한다. 없으면 같은 날짜 경로의 파일을 메타데이터로 열거하고 log_type=null, is_process_file=false로 반환한다. 첫 사용에서 파일 수만으로 SC-02로 진행할 수 있다. 프로파일을 준 경우 draft/validated도 허용하되 작업에는 approved만 허용. total_files는 같은 열거 결과의 전체 건수이며 이후 페이지를 전부 전송하지 않아도 첫 화면 파일 수를 제공한다. DATA list_files는 profile=None도 지원하며 알 수 없는 파일을 보존한다. 같은 세션·경로·PM·날짜·profile_version·limit의 커서만 허용한다. 다음 페이지마다 메타데이터와 프로파일·설정을 재확인하고 변경·만료/캐시 퇴출은 409 CURSOR_STALE. 기본 100/최대 500, 전체 건수는 같은 열거 snapshot에서 계산한다. 분리 작업자는 최대 2개·실행 5초이며 초과/취소는 오류 처리하고 늦은 결과를 캐시에 넣지 않는다. source=alarm이면 설정 alarm_roots[equipment_id]의 별도 루트를 조회하고 source_root=alarm을 그대로 반환한다. 응답 LogFilePage는 동일하며 source별 파일 수와 커서는 독립적이다. 알람 루트 미등록은 409 ALARM_ROOT_NOT_CONFIGURED, 등록 기준 폴더 없음은 404 ROOT_NOT_FOUND, 접근 거부는 403 ROOT_ACCESS_DENIED, 그날 파일 없음은 200 items=[]/total_files=0이다. 두 출처 커서 혼용은 400 INVALID_CURSOR, 조회 도중 알람 설정 변경/해제는 409 CURSOR_STALE이다. 프로파일 미지정 시 log_type=null 정책을 유지하며 FE가 선택한 Alarm 파일에 log_type=alarm을 명시해 반환 source_root/source_file 그대로 proposeProfile에 전달한다.
+파일 내용 없이 메타데이터만 조회. 프로파일이 있으면 DATA list_files로 종류를 분류한다. 없으면 같은 날짜 경로의 파일을 메타데이터로 열거하고 log_type=null, is_process_file=false로 반환한다. 첫 사용에서 파일 수만으로 SC-02로 진행할 수 있다. 프로파일을 준 경우 draft/validated도 허용하되 작업에는 approved만 허용. total_files는 같은 열거 결과의 전체 건수이며 이후 페이지를 전부 전송하지 않아도 첫 화면 파일 수를 제공한다. DATA list_files는 profile=None도 지원하며 알 수 없는 파일을 보존한다. 같은 세션·경로·PM·날짜·profile_version·limit의 커서만 허용한다. 다음 페이지마다 메타데이터와 프로파일·설정을 재확인하고 변경·만료/캐시 퇴출은 409 CURSOR_STALE. 기본 100/최대 500, 전체 건수는 같은 열거 snapshot에서 계산한다. 분리 작업자는 최대 2개·실행 5초이며 초과/취소는 오류 처리하고 늦은 결과를 캐시에 넣지 않는다. source=alarm이면 선택 모듈의 alarm_root(-234), 없으면 설정 alarm_roots[equipment_id]의 별도 루트를 조회하고 source_root=alarm을 그대로 반환한다. 응답 LogFilePage는 동일하며 source별 파일 수와 커서는 독립적이다. 모듈·설비 어디에도 알람 루트가 없으면 409 ALARM_ROOT_NOT_CONFIGURED, 등록 기준 폴더 없음은 404 ROOT_NOT_FOUND, 접근 거부는 403 ROOT_ACCESS_DENIED, 그날 파일 없음은 200 items=[]/total_files=0이다. 두 출처 커서 혼용은 400 INVALID_CURSOR, 조회 도중 알람 설정 변경/해제는 409 CURSOR_STALE이다. 프로파일 미지정 시 log_type=null 정책을 유지하며 FE가 선택한 Alarm 파일에 log_type=alarm을 명시해 반환 source_root/source_file 그대로 proposeProfile에 전달한다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -112,7 +112,7 @@ DATA list_dates로 이름만 조회하고 실제 달력 날짜·월을 검사한
 | query | `profile_version` | string | 아니오 | 선택. 없으면 파일 종류 미분류 메타데이터 목록만 반환. |
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
 | query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
-| query | `source` | string | 아니오 | module(기본)은 모듈 루트, alarm은 선택 모듈의 equipment_id에 등록된 알람 루트. source_root는 각각 원문 PM 이름/alarm이다. 출처별 total_files·커서를 사용하며 두 출처를 합치지 않는다. 기본값: module |
+| query | `source` | string | 아니오 | module(기본)은 모듈 루트, alarm은 선택 모듈의 alarm_root(-234), 없으면 그 equipment_id에 등록된 알람 루트. source_root는 각각 원문 PM 이름/alarm이다. 출처별 total_files·커서를 사용하며 두 출처를 합치지 않는다. 기본값: module |
 
 성공: `200` LogFilePage. 오류: `401`, `403`, `422`, `500`, `503`, `400`, `409`, `404`.
 
