@@ -1,27 +1,43 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
-import type { ApiExecutionRef, ApiJobListItem, ApiJobListPage, ApiJobProgress, ApiPatchComparison } from '../../../../shared/api-types.ts'
+import type { ApiExecution, ApiJobListItem, ApiJobListPage, ApiJobProgress, ApiPatchComparison } from '../../../../shared/api-types.ts'
+import { scope } from '../comparison-api/model.ts'
 
-// -280: the API takes picked processes; this screen still picks two days and sends every process of each
-export type PatchApi=Pick<BackendApi,'listJobs'|'getJob'|'listExecutions'|'comparePatches'>
-const errors:Record<string,string>={BASELINE_SCOPE_MISMATCH:'같은 설비의 같은 모듈에서 완료한 분석을 선택해 주세요.',BASELINE_SAMPLE_INVALID:'완료한 전체 분석만 비교할 수 있어요.',QUERY_BUDGET_EXCEEDED:'조회 한도를 초과했어요. 분석 범위를 줄여 주세요.',RESOURCE_NOT_FOUND:'선택한 분석을 찾지 못했어요. 목록을 다시 조회해 주세요.',CURSOR_STALE:'목록이 변경되거나 페이지가 만료됐어요. 첫 페이지부터 다시 조회해 주세요.',BACKEND_NOT_READY:'백엔드 연결을 확인한 뒤 다시 시도해 주세요.'}
-function take<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(`${Object.hasOwn(errors,r.error.code)?errors[r.error.code]:'패치 비교 요청을 완료하지 못했어요.'} (${r.error.code})`)}
-export type PatchState={busy:boolean;error:string;jobs:ApiJobListPage|null;before:ApiJobListItem|null;after:ApiJobListItem|null;result:ApiPatchComparison|null}
-export function patchBlocked(s:Pick<PatchState,'before'|'after'>){if(!s.before||!s.after)return '패치 전(A)과 패치 후(B) 분석을 선택해 주세요.';if(s.before.job_id===s.after.job_id)return '서로 다른 두 분석을 선택해 주세요.';if(s.before.module_id!==s.after.module_id)return '같은 설비의 같은 모듈을 선택해 주세요.';return ''}
+// -307: A/B 분석(날)을 고르고, 레시피·공정 종류 하나에서 양쪽 공정을 직접 고른다. 여러 개를 고르면 그 평균으로 비교한다
+export type PatchApi=Pick<BackendApi,'listJobs'|'listExecutions'|'comparePatches'>
+export type PatchSide='before'|'after'
+const errors:Record<string,string>={BASELINE_SCOPE_MISMATCH:'같은 모듈의 완료 분석만 비교 가능',BASELINE_SAMPLE_INVALID:'완료한 전체 분석의 공정만 비교 가능',QUERY_BUDGET_EXCEEDED:'조회 한도 초과 · 고른 공정 수를 줄여 다시 실행',RESOURCE_NOT_FOUND:'분석을 찾지 못함 · 목록 새로 조회',CURSOR_STALE:'목록이 바뀜 · 첫 페이지부터 다시 조회',BACKEND_NOT_READY:'백엔드 연결 확인 필요'}
+function take<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(`${Object.hasOwn(errors,r.error.code)?errors[r.error.code]:'패치 비교 요청 실패'} (${r.error.code})`)}
+// Run~End가 다 있는(paired) 공정만 고를 수 있다(공정 안 범위가 있어야 센다). 중단 공정도 고를 수 있다: 패치 뒤 중단이 가장 먼저 볼 변화다.
+// 수행 시간은 서버가 SUCCESS만 쓰므로 중단 공정은 횟수 비교에만 들어간다
+export const patchScope=(x:ApiExecution)=>{const s=x.pairing_status==='paired'?scope(x):null;return s?`${s.recipe} · ${s.process_type}`:''}
+export type PatchState={busy:boolean;error:string;jobs:ApiJobListPage|null;before:ApiJobListItem|null;after:ApiJobListItem|null;runs:Record<PatchSide,ApiExecution[]|null>;scope:string;picked:Record<PatchSide,string[]>;limits:{orange:number;red:number};result:ApiPatchComparison|null}
+export function patchBlocked(s:Pick<PatchState,'before'|'after'|'scope'|'picked'>){if(!s.before||!s.after)return '패치 전(A)·후(B) 분석 선택 필요';if(s.before.job_id===s.after.job_id)return '서로 다른 두 분석 선택 필요';if(s.before.module_id!==s.after.module_id)return '같은 모듈의 분석만 비교 가능';if(!s.scope)return '레시피·공정 선택 필요';if(!s.picked.before.length)return 'A 공정 1개 이상 선택 필요';if(!s.picked.after.length)return 'B 공정 1개 이상 선택 필요';return ''}
+// 같은 모듈이고 다른 쪽과 다른 분석만 고를 수 있게 보여 준다
+export const patchOptions=(s:Pick<PatchState,'jobs'|'before'|'after'>,side:PatchSide)=>{const other=s[side==='before'?'after':'before'];return (s.jobs?.items??[]).filter(x=>x.job_id!==other?.job_id&&(!other||x.module_id===other.module_id))}
 export class BackendPatchModel{
- private state:PatchState={busy:false,error:'',jobs:null,before:null,after:null,result:null}
- private listeners=new Set<()=>void>();private serial=0;private disposed=false;private api:PatchApi;private autoCompare:boolean
- constructor(api:PatchApi,autoCompare=true){this.api=api;this.autoCompare=autoCompare}
+ private state:PatchState={busy:false,error:'',jobs:null,before:null,after:null,runs:{before:null,after:null},scope:'',picked:{before:[],after:[]},limits:{orange:5,red:10},result:null}
+ private listeners=new Set<()=>void>();private serial=0;private loads={before:0,after:0};readonly api:PatchApi
+ constructor(api:PatchApi){this.api=api}
  snapshot=()=>this.state
  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
  private patch(p:Partial<PatchState>){this.state={...this.state,...p};this.listeners.forEach(fn=>fn())}
  private invalidate(p:Partial<PatchState>={}){this.serial++;this.patch({busy:false,error:'',result:null,...p})}
- private async request<T>(fetch:()=>Promise<BackendResult<T>>,check:(data:T)=>void,save:(data:T)=>void):Promise<T|undefined>{const n=++this.serial;this.patch({busy:true,error:''});try{const data=take(await fetch());if(this.disposed||n!==this.serial)return;check(data);const copy=structuredClone(data);save(copy);return copy}catch(e){if(!this.disposed&&n===this.serial)this.patch({error:e instanceof Error?e.message:'패치 비교 요청 실패'})}finally{if(!this.disposed&&n===this.serial)this.patch({busy:false})}}
- async initialize(seed?:ApiJobProgress){this.disposed=false;await this.jobs();if(this.disposed)return;const rows=this.state.jobs?.items??[],before=rows.find(x=>x.job_id===seed?.job_id)??rows[0];if(!before)return;this.choose('before',before.job_id);if(!this.autoCompare)return;const day=(value:string)=>Date.UTC(Number(value.slice(0,4)),Number(value.slice(4,6))-1,Number(value.slice(6,8)));const after=rows.filter(x=>x.job_id!==before.job_id&&x.module_id===before.module_id).sort((a,b)=>Number(a.target_date===before.target_date)-Number(b.target_date===before.target_date)||Math.abs(day(a.target_date)-day(before.target_date))-Math.abs(day(b.target_date)-day(before.target_date))||b.target_date.localeCompare(a.target_date))[0];if(!after)return;this.choose('after',after.job_id);await this.compare()}
- jobs(cursor?:string){this.invalidate({jobs:null});return this.request(()=>this.api.listJobs({query:{status:'completed',mode:'full',limit:100,...(cursor?{cursor}:{})}}),data=>{if(data.items.some(x=>x.status!=='completed'||x.mode!=='full')||new Set(data.items.map(x=>x.job_id)).size!==data.items.length)throw Error('비교할 작업 목록 범위가 달라요.')},jobs=>this.patch({jobs}))}
- choose(side:'before'|'after',id:string){const job=id?this.state.jobs?.items.find(x=>x.job_id===id):null;if(id&&!job)return;this.invalidate({[side]:job??null})}
- swap(){this.invalidate({before:this.state.after,after:this.state.before})}
- compare(){if(this.state.busy)return;const blocked=patchBlocked(this.state);if(blocked){this.patch({error:blocked});return}const before=this.state.before!,after=this.state.after!;this.invalidate();let sent:[number,number]=[0,0];return this.request(async()=>{const sides=[await this.processes(before.job_id),await this.processes(after.job_id)];sent=[sides[0].length,sides[1].length];return this.api.comparePatches({body:{before:{executions:sides[0]},after:{executions:sides[1]}}})},data=>{if(data.before_jobs!==1||data.after_jobs!==1||data.before_processes!==sent[0]||data.after_processes!==sent[1])throw Error('비교 응답의 A/B 분석이 선택과 달라요.')},result=>this.patch({result}))}
- private async processes(job_id:string){const refs:ApiExecutionRef[]=[];let cursor:string|undefined;do{const p=take(await this.api.listExecutions({path:{job_id},query:{execution_type:'process',limit:500,...(cursor?{cursor}:{})}}));if(p.items.some(x=>x.job_id!==job_id||x.execution_type!=='process'))throw Error('공정 목록 범위가 달라요.');refs.push(...p.items.map(x=>({job_id,execution_id:x.execution_id})));if(refs.length>500)throw Error('한 분석은 공정 500개까지 비교할 수 있어요.');cursor=p.page.next_cursor||undefined}while(cursor);if(!refs.length)throw Error('분석에 비교할 공정이 없어요.');return refs}
- open(side:'before'|'after'){if(this.state.busy)return;const selected=this.state[side];if(!selected)return;return this.request(()=>this.api.getJob({path:{job_id:selected.job_id}}),job=>{if(job.job_id!==selected.job_id||job.module_id!==selected.module_id||job.profile_version!==selected.profile_version||job.target_date!==selected.target_date||job.status!=='completed'||job.mode!=='full')throw Error('원본 분석 상태가 변경됐어요. 목록을 다시 조회해 주세요.')},()=>{})}
- dispose=()=>{this.disposed=true;this.serial++}
+ private async request<T>(fetch:()=>Promise<BackendResult<T>>,check:(data:T)=>void,save:(data:T)=>void):Promise<T|undefined>{const n=++this.serial;this.patch({busy:true,error:''});try{const data=take(await fetch());if(n!==this.serial)return;check(data);const copy=structuredClone(data);save(copy);return copy}catch(e){if(n===this.serial)this.patch({error:e instanceof Error?e.message:'패치 비교 요청 실패'})}finally{if(n===this.serial)this.patch({busy:false})}}
+ // 화면을 다시 열면(다른 메뉴에 다녀오거나 다른 결과를 열어도) 고른 A/B·공정·결과를 그대로 둔다. A가 비어 있을 때만 연 결과로 채운다
+ initialize(seed?:ApiJobProgress|null){const initial=this.state.jobs?Promise.resolve():this.jobs(),serial=this.serial;return initial.then(()=>{if(serial===this.serial&&seed&&this.state.jobs?.items.some(x=>x.job_id===seed.job_id)&&!this.state.before)return this.choose('before',seed.job_id)})}
+ jobs(cursor?:string){this.invalidate({jobs:null});return this.request(()=>this.api.listJobs({query:{status:'completed',mode:'full',limit:100,...(cursor?{cursor}:{})}}),data=>{if(data.items.some(x=>x.status!=='completed'||x.mode!=='full')||new Set(data.items.map(x=>x.job_id)).size!==data.items.length)throw Error('분석 목록 범위가 다름')},jobs=>this.patch({jobs}))}
+ choose(side:PatchSide,id:string){const job=id?this.state.jobs?.items.find(x=>x.job_id===id):null;if(id&&!job)return;this.invalidate({[side]:job??null,picked:{...this.state.picked,[side]:[]}});return this.load(side)}
+ // 수행 시간 판정 경계(%). 받은 결과를 다시 칠할 뿐 다시 요청하지 않는다
+ setLimit(key:'orange'|'red',value:number){if(Number.isFinite(value)&&value>=0)this.patch({limits:{...this.state.limits,[key]:value}})}
+ setScope(value:string){this.invalidate({scope:value,picked:{before:[],after:[]}})}
+ pick(side:PatchSide,id:string){if(this.state.busy||!this.state.runs[side]?.some(x=>x.execution_id===id&&patchScope(x)===this.state.scope))return;const now=this.state.picked[side];this.invalidate({picked:{...this.state.picked,[side]:now.includes(id)?now.filter(x=>x!==id):[...now,id]}})}
+ swap(){const s=this.state;this.loads.before++;this.loads.after++;this.invalidate({before:s.after,after:s.before,runs:{before:s.runs.after,after:s.runs.before},picked:{before:s.picked.after,after:s.picked.before}});return Promise.all((['before','after'] as const).filter(side=>this.state[side]&&!this.state.runs[side]).map(side=>this.load(side)))}
+ compare(){if(this.state.busy)return;const blocked=patchBlocked(this.state);if(blocked){this.patch({error:blocked});return}const {before,after,picked}=this.state,refs=(job:ApiJobListItem,ids:string[])=>ids.map(execution_id=>({job_id:job.job_id,execution_id}));this.invalidate();return this.request(()=>this.api.comparePatches({body:{before:{executions:refs(before!,picked.before)},after:{executions:refs(after!,picked.after)}}}),data=>{if(data.before_jobs!==1||data.after_jobs!==1||data.before_processes!==picked.before.length||data.after_processes!==picked.after.length)throw Error('비교 응답의 A/B 공정이 선택과 다름')},result=>this.patch({result}))}
+ // 한쪽 공정 목록 읽기. 비교 요청과 따로 센다(A를 읽는 중에 B를 골라도 A가 버려지지 않게)
+ private async load(side:PatchSide){const job=this.state[side],n=++this.loads[side];this.patch({runs:{...this.state.runs,[side]:null}});if(!job)return;try{const items=await this.processes(job.job_id);if(n===this.loads[side]&&this.state[side]?.job_id===job.job_id)this.patch({runs:{...this.state.runs,[side]:items}})}catch(e){if(n===this.loads[side])this.patch({error:e instanceof Error?e.message:'공정 목록 읽기 실패'})}}
+ private async processes(job_id:string){const items:ApiExecution[]=[];let cursor:string|undefined;do{const p=take(await this.api.listExecutions({path:{job_id},query:{execution_type:'process',limit:500,...(cursor?{cursor}:{})}}));if(p.items.some(x=>x.job_id!==job_id||x.execution_type!=='process'))throw Error('공정 목록 범위가 다름');items.push(...p.items);if(items.length>500)throw Error('한 분석의 공정은 500개까지');cursor=p.page.next_cursor||undefined}while(cursor);return items}
 }
+
+// 앱이 켜져 있는 동안 하나만 쓴다(결과 화면은 결과를 바꿀 때마다 새로 그려져 상태를 잃는다)
+let kept:BackendPatchModel|null=null
+export const patchModel=(api:PatchApi)=>kept?.api===api?kept:(kept=new BackendPatchModel(api))
