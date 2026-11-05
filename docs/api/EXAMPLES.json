@@ -2694,6 +2694,47 @@
           }
         ]
       }
+    },
+    {
+      "name": "catalog-equipment-alarm-file",
+      "operation_id": "listCatalogFiles",
+      "part": "response",
+      "status": "200",
+      "body": {
+        "items": [
+          {
+            "source_root": "alarm",
+            "source_file": "20261006.log",
+            "date": "20261006",
+            "hour": null,
+            "log_type": null,
+            "is_process_file": false,
+            "size": 128,
+            "mtime": 1791230400.0
+          }
+        ],
+        "total_files": 1,
+        "page": {
+          "next_cursor": null,
+          "previous_cursor": null,
+          "provisional": false
+        }
+      }
+    },
+    {
+      "name": "catalog-alarm-root-not-configured",
+      "operation_id": "listCatalogFiles",
+      "part": "response",
+      "status": "409",
+      "body": {
+        "error": {
+          "code": "ALARM_ROOT_NOT_CONFIGURED",
+          "message": "선택한 설비의 알람 경로를 먼저 등록하세요.",
+          "request_id": "synthetic-alarm-request",
+          "details": [],
+          "retryable": false
+        }
+      }
     }
   ],
   "invalid": [

@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-05 KST · origin/dev `f869bee3` 기준 · Jira 재조회 및 병합 이력 대조 · 작업 Task [S15P31B107-292](https://ssafy.atlassian.net/browse/S15P31B107-292)
+> 2026-11-05 KST · origin/dev `5b66c36f` 기준 · -292 MR !249 dev 병합·Jira 해야 할 일 재확인 · [알람 표본 조회 Bug -294](https://ssafy.atlassian.net/browse/S15P31B107-294) MR !250 검토 대기(dev 미병합)
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -127,7 +127,8 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | -280 | 강현지 · dev c578fb8 병합·Jira 완료 | [패치 전후 비교](BASELINES_API.md#패치-전후-비교-187-공정-선택--280)가 전·후로 고른 공정(각 1~500개, 여러 날 가능)을 받는다. Step은 고른 공정, 사건·알람·WARN/ERROR는 그 공정이 속한 날 전체를 공정 1회당 값으로 비교(Run~End 안만 세는 안은 Function 오류·알람 대부분을 놓쳐 버림). 같은 날 양쪽 422. 공정 밖 알람 빈도·비교 범위는 멘토 확인 대기 |
 | -202 | 정의찬 · 완료 | MR !246·dev `9bc183e1` 병합·Jira 완료. 단계별 실제 프로파일 제안 provider와 DATA 검증·실패/부분 결과·승인 분리를 연결했다. [최종 v16 및 중간 실패](PROFILE_STAGED_RESULTS.md), [프로파일 제안 API](PROFILE_PROPOSALS_API.md) |
 | -278 | 하수연 · 완료 | dev `a2af395a` 병합·Jira 완료. [AI 접속 설정](AI_CONNECTION_SETTINGS.md)의 저장/삭제·고정 IPC·OS 암호화·기동별 재시작. -200 사내 환경 결정과 -216 실제 응답/실패 안내 검증은 별도 |
-| -292 | 이어진 · 해야 할 일 | 이번 -63 완료 조건 검토·BE 작업표 최신화. 백로그·1포인트 초안·기한 없음으로 사용자 승인. 검토·문서 산출물을 이 MR로 제공하며 dev 병합 후 Jira 완료 여부를 확인한다. 기존 30개 분모 밖 |
+| -292 | 이어진 · dev 병합 / Jira 해야 할 일 | MR !249·dev `5b66c36f` 병합·MR CI #269738 성공. Jira는 사용자 승인 백로그·1포인트 초안·기한 없음 및 해야 할 일을 유지한다. 완료 조건 검토·작업표 산출물은 병합됐으며 Jira 상태와 구분한다. 기존 30개 분모 밖 |
+| -294 | 이어진 · MR 검토 대기 / Jira 해야 할 일 | [MR !250](https://lab.ssafy.com/s15-final/S15P31B107/-/merge_requests/250), dev 미병합. 기존 listCatalogFiles에 선택 source=module/alarm을 추가해 선택 설비의 별도 알람 루트를 조회한다. Windows/Python 3.14.10 관련 회귀 206개·계약 회귀 15개·FE 타입/생성 bridge·Node bridge 23개 통과. 반환 참조→proposeProfile 수락·DATA 검증·미승인 저장까지 합성 제공자로 확인했다. FE 목록 연결·실모델 검증은 별도. 기존 30개 분모 밖이며 FE -290 레이아웃 및 DATA -234의 PM별 설정 확장과 구분 |
 
 ## HTTP 계약과 기본 실행 상태
 
@@ -136,6 +137,8 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 [ENDPOINTS](api/ENDPOINTS.md)는 [API_CONTRACT.json](api/API_CONTRACT.json)에서 생성하며 [API 안내](api/README.md)와 [백엔드 실행 안내](BACKEND_SETUP.md)를 함께 따른다. 앱 진입점·미리보기는 -84 run_job을 주입한다(MR !177/dev 1b0c084 병합 완료). 주입하지 않은 create_app 기본 executor=None이면 작업은 queued/awaiting_executor, 실제 AI provider가 없으면 AI 요청은 기존 503이다. health 성공은 DB/설정/중단 복구 준비이며 BE 2 분석·AI 접속 성공을 보증하지 않는다.
 
 ## -63 완료 조건 검토 (2026-11-05)
+
+아래 검토는 -292 당시의 기준·회귀 결과다. 이후 별도 알람 표본 조회 결함은 새 Bug -294(-179 산하)에서 수정한다. 이 검토를 모든 후속 결함의 부재나 전체 제품 완료로 해석하지 않는다.
 
 대상은 [S15P31B107-63](https://ssafy.atlassian.net/browse/S15P31B107-63)의 로컬 API·저장·실행·조회·BE 어댑터 범위다. 정상 비교 자체는 -64, Windows 설치·목표 PC 검증은 -15/-184/-89, 실제 사내 LLM 접근은 -200에서 구분한다. -89가 같은 초기 계획에 있더라도 -63의 직접 하위 작업은 아니다.
 
@@ -160,7 +163,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 
 ## 다음 진행 순서
 
-1. -292 문서 검토·dev 반영 후 -63 완료 여부를 담당자가 확인한다. 이번 작업은 API·스키마·기능을 바꾸지 않는다.
+1. -294의 알람 조회·제안 수락 회귀와 API 계약/생성 타입을 검토·병합하고 FE가 출처별 목록·오류를 연결한다. -292 문서는 dev에 반영됐으며 -63 완료 여부와 Jira 상태는 별도로 확인한다.
 2. -184(강현지, 해야 할 일): 최신 -202/-203/-228/-278을 포함한 설치파일로 새 PC 설치→합성 분석→조회→제거를 확인한다.
 3. -89(강현지, 진행 중): 목표 PC 사양과 시간/메모리/용량/취소 예산을 합의하고 설치본으로 재측정한다. 개발 PC 계측과 목표 PC 통과를 구분하며 깊은 cursor·동시 쓰기/CSV·큰 파일 읽는 중 취소·디스크 부족 등 [남은 조건](ANALYSIS_BENCHMARK.md#남은-조건)을 확인한다.
 4. -200(정의찬, 해야 할 일)의 실제 사내 접속·모델/tokenizer 결정과 -216(하수연, 진행 중)의 실제 응답·503/timeout 안내 검증을 각 담당 범위에서 수행한다. 새 프로파일/사건 provider 구현은 이미 병합됐으므로 재구현 선행 조건으로 두지 않는다.

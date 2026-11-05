@@ -2,6 +2,8 @@
 
 > S15P31B107-68 · 2026-11-02 -252 MR !162 dev e8b230c 병합·-254 FE dev 3de8eb1 병합 · BE 1 / DATA / FE 1 연동
 
+2026-11-05 · S15P31B107-294: `listCatalogFiles`에 선택 `source=module|alarm`을 추가했다. 기본 모듈 조회와 응답 DTO는 유지하며, 별도 설비 알람 경로의 표본은 `source=alarm`으로 조회한다. BE 구현·검증과 FE 목록 연결·실제 LLM 검증은 구분한다.
+
 등록된 모듈의 실제 경로·날짜·파일 목록은 메타데이터로 확인한다. 등록 전 후보 API는 제한된 로그 머리 표본에서 이름과 파일·행 근거를 읽는다. [API 계약](api/API_CONTRACT.json)과 [설정 API](SETTINGS_API.md)를 따른다. discoverModules의 생성 타입·고정 IPC는 반영했으며 새 탐색 흐름의 FE 후보 확인·다중 등록은 -254에서 dev에 병합됐다([FE 검증 범위](MODULE_DISCOVERY_FRONTEND.md)).
 
 ## 제공하는 동작
@@ -13,13 +15,13 @@
 | discoverModules · POST /api/modules/discover | 쿼리 없음, selected_path/선택 target_date/선택 recent JSON | DATA 모듈 후보·날짜·로그 속 PM 이름과 근거, found/no_modules/date_missing/no_dates |
 | findPmCandidates · POST /api/modules/pm-candidates | 쿼리 없음, path_template/target_date/선택 profile_version JSON | 등록 전 로그 표본의 PM 이름 후보와 파일명·행 번호 근거, single/multiple/none |
 | listLogDates · GET /api/modules/dates | module_id, month=YYYYMM, limit/cursor | 실제 월의 날짜와 완료 full 분석 존재 여부 |
-| listCatalogFiles · GET /api/modules/files | module_id, target_date=YYYYMMDD, 선택 profile_version, limit/cursor | DATA LogFile 목록, 같은 snapshot의 total_files |
+| listCatalogFiles · GET /api/modules/files | module_id, target_date=YYYYMMDD, 선택 source=module(기본)/alarm, profile_version, limit/cursor | 선택 출처의 DATA LogFile 목록, 같은 snapshot의 total_files |
 
 세션/Host/Origin·오류/request_id는 기존 API와 같다. 알려지지 않은 쿼리·중복 쿼리·GET/접근 확인의 본문을 거부한다. limit는 기본 100, 정수 1~500이다. 날짜는 형식과 실제 달력을 확인하며 윤년·월말을 구분한다. 응답은 Cache-Control: no-store다.
 
 ## 경로 확인과 최초 등록
 
-날짜 조회·파일 조회·접근 확인은 [설정](SETTINGS_API.md#모듈-식별)의 **module_id**만 받는다. PM 이름·별칭은 다른 설비와 겹칠 수 있어 입력으로 받지 않으며, 모르는 값은 404다. AccessCheck.module_id는 요청 값을 그대로 돌려주고 LogFile.source_root는 로그에 적힌 PM 이름이다. 완료 분석 여부(analyzed)는 module_id로 찾으므로 경로·이름을 바꿔도 이어지고, 다른 설비의 동명 PM 작업은 섞이지 않는다.
+날짜 조회·파일 조회·접근 확인의 모듈 식별자는 [설정](SETTINGS_API.md#모듈-식별)의 **module_id**다. PM 이름·별칭은 다른 설비와 겹칠 수 있어 입력으로 받지 않으며, 모르는 값은 404다. AccessCheck.module_id는 요청 값을 그대로 돌려주고 LogFile.source_root는 모듈 조회에서 로그에 적힌 PM 이름, 알람 조회에서 고정 `alarm`이다. 완료 분석 여부(analyzed)는 module_id로 찾으므로 경로·이름을 바꿔도 이어지고, 다른 설비의 동명 PM 작업은 섞이지 않는다.
 
 checkModule은 DATA root_dir, 즉 **날짜 자리 앞의 기준 폴더**를 현재 Windows 사용자 권한으로 다시 검사한다. 이 폴더를 읽을 수 있다는 결과가 모든 날짜·하위 파일의 접근 성공까지 보장하지는 않는다. 권한 거부와 루트 없음은 성공한 AccessCheck의 denied/missing 상태다. 목록 API에서 같은 오류가 나면 빈 items로 바꾸지 않고 HTTP 오류로 반환한다. 접근 결과는 Settings에 저장하지 않는다.
 
@@ -82,6 +84,35 @@ PM 이름은 로그에 적힌 그대로여야 로그를 찾을 수 있다. 사�
 
 ## 파일·날짜의 의미
 
+### 프로파일 표본의 모듈·알람 출처 선택 (-294)
+
+새 엔드포인트 대신 기존 `listCatalogFiles`의 선택 쿼리 `source`를 사용한다. `module`(생략 시 기본)은 선택 모듈의 `root.path_template`, `alarm`은 그 모듈의 `equipment_id`로 찾은 `settings.alarm_roots[equipment_id]`만 조회한다. 설비 ID·PM 이름·절대 경로를 `source` 값으로 받지 않는다. 다른 설비의 알람을 합치거나 요청 중 설정을 바꾸지 않는다. 날짜 폴더 형식과 `{날짜}.log`처럼 날짜별 단일 파일 형식을 모두 지원한다.
+
+```ts
+// 고정 Electron bridge의 기존 operationId를 그대로 사용한다.
+const moduleFiles = await window.sherlog.backend.listCatalogFiles({
+  query: { module_id, target_date, source: 'module', limit: 100 }
+})
+const alarmFiles = await window.sherlog.backend.listCatalogFiles({
+  query: { module_id, target_date, source: 'alarm', limit: 100 }
+})
+```
+
+두 응답은 기존 `LogFilePage`이며 **각 출처별** `items/page/total_files`다. 예를 들어 모듈 106개는 첫 페이지 100개·다음 6개, 알람 1개는 별도 요청의 1개다. 각 목록의 커서와 선택 참조를 별도로 보관한다. 모듈의 커서를 알람 요청에 사용하거나 반대로 사용하면 400이다. 두 요청이 같은 시점의 통합 snapshot이라는 보장은 없으며, 한 출처의 실패를 다른 목록의 성공으로 덮지 않는다. 날짜 목록과 checkModule의 범위는 기존 모듈 경로 그대로다.
+
+| 알람 조회 결과 | HTTP / 코드 |
+| --- | --- |
+| 선택 모듈의 설비에 알람 경로 미등록 | 409 `ALARM_ROOT_NOT_CONFIGURED` |
+| 등록 기준 폴더는 있으나 대상 날짜 폴더/파일 없음 | 200, `items=[]`, `total_files=0` |
+| 등록 기준 폴더 자체 없음 | 404 `ROOT_NOT_FOUND` |
+| 실제 목록·메타데이터 접근 거부 | 403 `ROOT_ACCESS_DENIED` |
+| 그 밖의 경로/작업자 실패 | 503 `ROOT_UNAVAILABLE` |
+| 기존 커서의 설정·루트·파일 변경/등록 해제 | 409 `CURSOR_STALE` |
+
+모르는 module_id/profile_version은 기존 404 `RESOURCE_NOT_FOUND`다. 시간/크기·동시 작업 한도와 취소는 기존 오류를 유지한다. 목록은 파일 본문을 읽지 않으므로 메타데이터 조회 성공이 본문 읽기 권한을 보장하지 않는다. 파일 본문만 거부된 경우 목록은 200일 수 있고 `proposeProfile`의 표본 접근 검사에서 403으로 거부한다.
+
+프로파일 미지정 시 알람 목록도 `log_type=null`이다. FE가 Alarm 표본으로 선택한 항목에 `log_type:'alarm'`을 명시하고 **반환된 `source_root:'alarm'`과 `source_file`을 바꾸지 않고** `proposeProfile.samples.files`로 넘긴다. `source_file`은 `20261006/alarm.log` 또는 `20261006.log`처럼 등록 루트의 기준 폴더에 대한 상대 경로다. 파일 이름에서 PM 이름·날짜 경로를 임의로 붙이거나 제거하지 않는다. [제안 계약](PROFILE_PROPOSALS_API.md#별도-알람-경로의-표본--294)을 따른다.
+
 프로파일을 생략하면 **명시적으로 분류하지 않는다.** 모든 파일을 log_type=null, hour=null, is_process_file=false로 반환한다. 프로파일을 지정하면 DB의 DATA ParsingProfile로 파일 이름 규칙을 적용한다. 카탈로그에서는 draft/validated/approved 모두 조회 가능하며, 실제 분석에 필요한 approved 검사는 후속 작업 접수에서 수행한다.
 
 프로파일을 적용했는데도 이름 규칙에 맞지 않는 파일은 log_type=null로 그대로 남긴다. 분류 미요청과 분류 실패는 요청의 profile_version 유무와 함께 표시해야 한다. LogFile 필드명·source_file의 슬래시·크기·mtime을 유지한다. total_files는 미분류 파일을 포함한 전체 열거 건수이며, 해당 페이지의 길이와 구분한다. first_ts/last_ts/recipes를 만들기 위해 원문을 읽지 않는다.
@@ -94,7 +125,7 @@ PM 이름은 로그에 적힌 그대로여야 로그를 찾을 수 있다. 사�
 
 첫 조회는 메타데이터만 완전히 열거하고 정렬한 뒤 snapshot을 만든다. total_files와 페이지는 이 목록에서 계산한다. 다음/이전 커서는 세션 수명 동안만 유효한 HMAC 서명 토큰이며 내부 ID/페이지 위치를 담는다. 경로·파일 내용·인증 비밀값을 담지 않는다.
 
-- 같은 endpoint·module_id·날짜/월·profile_version·limit에서만 사용한다. 변조·다른 필터/limit/세션은 400 INVALID_CURSOR다.
+- 같은 endpoint·module_id·날짜/월·profile_version·source·limit에서만 사용한다. source 생략과 module은 같다. 변조·다른 필터/출처/limit/세션은 400 INVALID_CURSOR다.
 - 다음/이전 페이지 요청도 현재 설정·프로파일·파일 이름/크기/mtime/파일 식별 정보를 다시 확인한다. 목록/설정/분류 결과가 달라지거나 날짜의 analyzed 값이 바뀌면 409 CURSOR_STALE다.
 - 만료는 최초 snapshot 생성 후 120초다. 캐시는 최대 16개·16MiB이며 오래된 항목부터 퇴출한다. 만료/퇴출도 409다. 처음부터 다시 조회한다.
 - 느린 조회 중 설정이 바뀌거나 snapshot이 퇴출돼도 늦은 결과를 적용하지 않는다. 정상 페이지 사이의 파일 중복/누락 없이 같은 목록을 탐색한다.
@@ -125,5 +156,7 @@ HTTP 연결이 끊기면 진행 중 작업을 취소하고 자식을 종료·회
 DATA list_files는 같은 인자 순서에서 profile=None을 추가 지원한다. list_dates는 실제 달력 날짜만 반환하고, 두 함수는 stat/열거의 권한·부분 실패를 전파한다. [DATA 연동 안내](architecture/DATA_HANDOFF.md)도 갱신했다. FE는 요청 번호/AbortController로 이전 날짜/PM의 응답을 적용하지 않아야 한다. -69의 [프로파일 API](PROFILES_API.md)는 이 카탈로그의 파일 참조를 등록·편집·검증·승인에 연결한다. 내용 읽기는 명시적 프로파일 표본 검증에서만 수행하며 카탈로그 조회는 계속 메타데이터만 읽는다.
 
 ## 검증
+
+2026-11-05 -294: Windows/Python 3.14.10에서 기존 카탈로그·알람 출처·프로파일 제안/검증/승인·공통 API 관련 **206개**를 통과했다(121.44초). 별도 날짜 폴더와 `{날짜}.log` 단일 파일의 반환 참조를 그대로 제안해 DATA 검증·미승인 저장을 확인했고, 동일 PM 이름의 설비 격리·106개 모듈 파일의 100/6 페이지·출처별 커서·등록 해제/파일 변경·실제 NTFS 날짜 폴더 열거 거부·본문만 거부된 알람 파일의 제안 403을 검사했다. AI 제공자는 합성 응답이며 실모델·실설비 검증은 아니다. 계약 회귀 15개·FE 타입/생성 bridge·Node bridge 23개도 통과했다. Node 검사는 샌드박스 기본 임시 폴더에서 실패한 뒤 작업용 임시 경로로 재실행해 통과한 결과다.
 
 `tests/test_catalog_api.py`는 실제 HTTP·분리 작업자·합성 임시 파일로 최초 무프로파일/초안 분류·미분류 보존·날짜/이력·전체 개수·양방향 페이지·커서 범위/변경/만료/퇴출·경로 후보·취소/지연 결과를 검증한다. worker 직접 검증에서는 로그 open을 막고도 메타데이터 조회가 되는지 확인하고 부분 열거 오류를 주입한다. 느린 공유 경로는 대기하는 실제 자식 프로세스로 모사해 timeout/중복 접수/연결 취소/생성 중 종료를 검사한다. 실제 SMB 장애나 배포 PC 성능을 검증한 것으로 표시하지 않는다. 실제 loopback 프로세스 검증도 설정 저장 후 무프로파일 파일 목록을 호출한다.
