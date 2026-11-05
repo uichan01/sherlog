@@ -50,3 +50,4 @@
 .home-job-queue button[data-variant='outline'] { background:var(--surface); border:1px solid var(--line-control); }
 .home-queue-error { margin:0; padding:var(--space-3); border:1px solid var(--danger); border-radius:var(--radius-s); background:var(--danger-weak); }
 @media(max-width:850px) { .home-queue-list li { grid-template-columns:1fr; }.home-queue-actions { justify-content:flex-end; }.home-queue-heading { align-items:flex-start; } }
+.backend-history-module { white-space:nowrap; }

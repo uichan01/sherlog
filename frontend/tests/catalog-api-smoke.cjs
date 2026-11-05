@@ -30,7 +30,7 @@ async function selectDate(button){if(await button.getAttribute('aria-pressed')==
  await expect(settings).toContainText('모듈 수정 · 저장됨')
  await expect(settings.locator('tbody tr')).toHaveCount(2)
  await pathsDialog.getByRole('button',{name:'로그 선택으로 돌아가기',exact:true}).click();await expect(pathsDialog).not.toBeVisible();await expect(page.getByRole('dialog',{name:'새 분석',exact:true})).toBeVisible()
- await expect(main.getByRole('radio',{name:'CATALOG-EQ · Module1',exact:true})).toBeEnabled();await expect(main.getByRole('radio',{name:'CATALOG-EQ · Module2',exact:true})).toBeDisabled();await expect(main).toContainText('경로 없음')
+ await expect(main.getByRole('checkbox',{name:'CATALOG-EQ · Module1',exact:true})).toBeEnabled();await expect(main.getByRole('checkbox',{name:'CATALOG-EQ · Module2',exact:true})).toBeDisabled();await expect(main).toContainText('경로 없음')
  const dayButton=main.getByRole('button',{name:`${year}/${month}/15 날짜 폴더 있음`,exact:true})
  await selectDate(dayButton);await expect(main).toContainText('파일 105개')
  await main.getByRole('button',{name:'모듈·경로 관리',exact:true}).click();await expect(settings.getByRole('button',{name:'모듈 추가',exact:true})).toBeEnabled()

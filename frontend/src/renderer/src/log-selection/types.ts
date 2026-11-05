@@ -26,6 +26,9 @@ export interface LogSelectionDraft {
   dates?: string[]
   selectedPath: string
   pathSource: PathSource
+  // -322 format 2: every checked module (moduleId first). Older drafts have neither field and restore one module.
+  format?: 2
+  moduleIds?: string[]
 }
 export interface LogSelectionAdapter {
   readonly source: 'mock' | 'backend'
@@ -46,4 +49,9 @@ export interface LogSelection {
   pathSource: PathSource
   selectionRule: 'process-start-date'
   summary: DaySummary
+  // -322: other checked modules, each with its own dates (the common dates its log folders have)
+  moduleName?: string
+  targets?: ModuleTarget[]
+  skipped?: { moduleId: string; name: string; date: string; reason: 'no-folder' | 'no-files' }[]
 }
+export interface ModuleTarget { moduleId: string; name: string; resolvedPath: string; dates: string[]; fileCount: number }

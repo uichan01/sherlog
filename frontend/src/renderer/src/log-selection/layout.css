@@ -105,3 +105,9 @@
 .selection-batch-dates { padding:16px 20px; border-bottom:1px solid var(--line); display:grid; gap:10px; }
 .selection-batch-dates > div { display:flex; gap:8px; flex-wrap:wrap; }
 .selection-batch-dates p { margin:0; }
+/* -322: several modules at once */
+.log-selection-main .selection-module > .selection-module-check { grid-row: 1 / span 3; grid-column: 1; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.log-selection-main .selection-module-first { grid-row: 3; grid-column: 2; }
+.selection-module-counts { display: grid; gap: var(--space-2); overflow-x: auto; }
+.selection-module-counts td, .selection-module-counts th { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.selection-module-counts td.is-skipped { color: var(--fg-tertiary); }

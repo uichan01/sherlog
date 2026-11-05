@@ -4,6 +4,11 @@
 .actual-comparison-scroll { overflow:auto; max-width:100%; max-height:520px; }
 .actual-comparison-scroll table { min-width:720px; }
 .actual-comparison-scroll .sl-table th { white-space:normal; overflow-wrap:anywhere; max-width:260px; }
+/* -325: refresh icon next to its select; one value per column with tabular numbers */
+.actual-heat-select { display:flex; align-items:flex-end; gap:var(--space-2); }
+.actual-heat-select label { flex:1; min-width:0; }
+.actual-heat-runs td.numeric, .actual-api-cell strong { font-variant-numeric:tabular-nums; }
+.actual-heat-bounds { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); }
 .actual-api-heatmap { table-layout:fixed; }
 .actual-api-heatmap th { width:180px; }
 .actual-api-cell { display:grid; gap:var(--space-1); padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-s); color:var(--fg); background:var(--surface); width:100%; min-width:145px; font:inherit; text-align:left; overflow-wrap:anywhere; cursor:pointer; }

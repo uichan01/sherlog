@@ -10,12 +10,14 @@ export function GlobalSearch({ modules, availableResults, onNavigate }: { module
   const items=useMemo(()=>globalSearchItems(modules,availableResults),[modules,availableResults])
   const results=useMemo(()=>filterGlobalSearch(items,query),[items,query])
   const selected=results[active]
-  function choose(index:number){const item=results[index];if(!item||item.unavailable)return;onNavigate(item.destination);setQuery('');setOpen(false);setActive(0)}
-  return <div className="global-search" ref={root} onBlur={event=>{if(!root.current?.contains(event.relatedTarget as Node))setOpen(false)}}>
+  // -329: leaving the search clears the typed text so it does not linger in the app bar
+  function close(){setQuery('');setOpen(false);setActive(0)}
+  function choose(index:number){const item=results[index];if(!item||item.unavailable)return;onNavigate(item.destination);close()}
+  return <div className="global-search" ref={root} onBlur={event=>{if(!root.current?.contains(event.relatedTarget as Node))close()}}>
     <SearchIcon aria-hidden="true" />
     <input type="search" role="combobox" aria-label="화면 및 모듈 검색" aria-autocomplete="list" aria-expanded={open&&Boolean(query)} aria-controls={open&&query?listId:undefined} aria-activedescendant={open&&query&&selected?`${listId}-${active}`:undefined} autoComplete="off" placeholder="화면·모듈 검색" value={query}
       onFocus={()=>setOpen(true)} onChange={event=>{setQuery(event.target.value);setOpen(true);setActive(0)}} onKeyDown={event=>{
-        if(event.key==='Escape'){event.preventDefault();setOpen(false);event.currentTarget.select();return}
+        if(event.key==='Escape'){event.preventDefault();if(open){setOpen(false);event.currentTarget.select()}else close();return}  // first Escape closes the list, the next one clears
         if(!results.length)return
         if(event.key==='ArrowDown'){event.preventDefault();setOpen(true);setActive(value=>(value+1)%results.length)}
         else if(event.key==='ArrowUp'){event.preventDefault();setOpen(true);setActive(value=>(value+results.length-1)%results.length)}
