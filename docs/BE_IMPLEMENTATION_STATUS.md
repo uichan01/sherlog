@@ -1,6 +1,6 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-05 KST · origin/dev `5b66c36f` 기준 · -292 MR !249 dev 병합·Jira 해야 할 일 재확인 · [알람 표본 조회 Bug -294](https://ssafy.atlassian.net/browse/S15P31B107-294) 구현·로컬 검증 완료(dev 미병합)
+> 2026-11-05 KST · origin/dev `5b66c36f` 기준 · -292 MR !249 dev 병합·Jira 해야 할 일 재확인 · [알람 표본 조회 Bug -294](https://ssafy.atlassian.net/browse/S15P31B107-294) MR !250 검토 대기(dev 미병합)
 
 ## 이 작업표의 사용·갱신 규칙
 
@@ -128,7 +128,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 | -202 | 정의찬 · 완료 | MR !246·dev `9bc183e1` 병합·Jira 완료. 단계별 실제 프로파일 제안 provider와 DATA 검증·실패/부분 결과·승인 분리를 연결했다. [최종 v16 및 중간 실패](PROFILE_STAGED_RESULTS.md), [프로파일 제안 API](PROFILE_PROPOSALS_API.md) |
 | -278 | 하수연 · 완료 | dev `a2af395a` 병합·Jira 완료. [AI 접속 설정](AI_CONNECTION_SETTINGS.md)의 저장/삭제·고정 IPC·OS 암호화·기동별 재시작. -200 사내 환경 결정과 -216 실제 응답/실패 안내 검증은 별도 |
 | -292 | 이어진 · dev 병합 / Jira 해야 할 일 | MR !249·dev `5b66c36f` 병합·MR CI #269738 성공. Jira는 사용자 승인 백로그·1포인트 초안·기한 없음 및 해야 할 일을 유지한다. 완료 조건 검토·작업표 산출물은 병합됐으며 Jira 상태와 구분한다. 기존 30개 분모 밖 |
-| -294 | 이어진 · 해야 할 일 / 구현·로컬 검증 완료 | 기존 listCatalogFiles에 선택 source=module/alarm을 추가해 선택 설비의 별도 알람 루트를 조회한다. Windows/Python 3.14.10 관련 회귀 206개·계약 회귀 15개·FE 타입/생성 bridge·Node bridge 23개 통과. 반환 참조→proposeProfile 수락·DATA 검증·미승인 저장까지 합성 제공자로 확인했다. MR/dev 병합·FE 목록 연결·실모델 검증은 별도. 기존 30개 분모 밖이며 FE -290 레이아웃 및 DATA -234의 PM별 설정 확장과 구분 |
+| -294 | 이어진 · MR 검토 대기 / Jira 해야 할 일 | [MR !250](https://lab.ssafy.com/s15-final/S15P31B107/-/merge_requests/250), dev 미병합. 기존 listCatalogFiles에 선택 source=module/alarm을 추가해 선택 설비의 별도 알람 루트를 조회한다. Windows/Python 3.14.10 관련 회귀 206개·계약 회귀 15개·FE 타입/생성 bridge·Node bridge 23개 통과. 반환 참조→proposeProfile 수락·DATA 검증·미승인 저장까지 합성 제공자로 확인했다. FE 목록 연결·실모델 검증은 별도. 기존 30개 분모 밖이며 FE -290 레이아웃 및 DATA -234의 PM별 설정 확장과 구분 |
 
 ## HTTP 계약과 기본 실행 상태
 
