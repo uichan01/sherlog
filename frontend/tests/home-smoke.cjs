@@ -80,7 +80,7 @@ async function flow(page,label,register){
   const logLayout=await page.locator('[data-analysis-page="1"] main').boundingBox();expect(logLayout.width).toBeLessThanOrEqual(homeLayout.width);const contentWidth=await page.evaluate(()=>innerWidth);const modalLayout=await page.locator('.analysis-wizard').boundingBox();expect(Math.abs(modalLayout.x-(contentWidth-modalLayout.width)/2)).toBeLessThan(1)
   if(module!=='Module1')await page.getByRole('radio',{name:module,exact:true}).check()
   await page.getByRole('button',{name:`${date} 로그 있음`,exact:true}).click()
-  for(const name of ['다음 · 읽는 방법','다음 · 비교 기준','다음','분석 시작 · 목업'])await page.getByRole('button',{name,exact:true}).click()
+  for(const name of ['다음 · 파싱 기준','다음 · 비교 기준','다음','분석 시작 · 목업'])await page.getByRole('button',{name,exact:true}).click()
   await expect(page.locator('.progress-main')).toBeVisible()
  }
  await start('2026/10/14')

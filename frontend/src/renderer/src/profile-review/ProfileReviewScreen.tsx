@@ -40,7 +40,7 @@ export function ProfileReviewScreen({ launch, adapter, onBack, onApproved }: { l
     <AnalysisSteps current={2} logLabel={`${formatDate(launch.logs.date)} · ${launch.logs.moduleId.replace(/^module/, 'Module')}`} profileLabel="프로파일 검토 중" />
     <h1 className="title-1" tabIndex={-1}>파싱 프로파일 검토</h1>
     <Alert role="note" className="selection-preview"><InfoIcon aria-hidden="true" /><AlertTitle>후보·원문·검증은 모두 목업이에요</AlertTitle><AlertDescription>선택한 파일 이름만 받았으며 파일 내용 읽기·패턴 실행·AI 호출은 하지 않아요. 승인은 앱 메모리에만 보관하고 종료·새로고침하면 사라져요.</AlertDescription></Alert>
-    <div className="review-heading"><div><h2 className="title-2">{launch.name} · {kind} 규칙 후보 {state.candidate ? `v${state.candidate.version}` : ''}</h2><p className="caption">아래 원문은 선택 파일의 내용이 아닌 합성 예시예요. 200개 표본 수와 성공률도 고정 목업이에요.</p></div><Button variant="secondary" disabled={saving} onClick={back}>읽는 방법으로</Button></div>
+    <div className="review-heading"><div><h2 className="title-2">{launch.name} · {kind} 규칙 후보 {state.candidate ? `v${state.candidate.version}` : ''}</h2><p className="caption">아래 원문은 선택 파일의 내용이 아닌 합성 예시예요. 200개 표본 수와 성공률도 고정 목업이에요.</p></div><Button variant="secondary" disabled={saving} onClick={back}>파싱 기준으로</Button></div>
     <div className="sl-seg review-kinds" role="group" aria-label="검토할 로그 종류">{LOG_TYPES.map(value => <button key={value} aria-pressed={kind === value} onClick={() => changeKind(value)}>{value}</button>)}</div>
     <p className="caption review-sample-names">준비한 파일 이름 · {launch.samples[kind].join(' · ')} · 내용 미열람</p>
     <div className="review-summary" aria-label="목업 검증 요약">

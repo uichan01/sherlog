@@ -179,7 +179,6 @@
 .actual-ai-heading > div { display:flex; align-items:center; gap:var(--space-2); min-width:0; }
 .actual-ai-heading h3 { margin:0; overflow-wrap:anywhere; }
 .actual-ai-badge { border-radius:var(--radius-s); border:0; color:var(--infer); background:color-mix(in srgb, var(--infer) 12%, var(--surface)); }
-.actual-result-main .actual-ai-refresh { color:var(--infer); }
 .actual-ai-summary,.actual-ai-relation,.actual-ai-meta,.actual-ai-trace p,.actual-ai-empty { color:var(--fg-secondary); }
 .actual-ai-summary,.actual-ai-meta,.actual-ai-relation,.actual-ai-trace p { margin:0; }
 .actual-ai-selection,.actual-ai-observations,.actual-ai-next-checks { display:grid; gap:var(--space-2); }
@@ -223,7 +222,11 @@
 .actual-ai-tool-heading { display:flex; flex-wrap:wrap; justify-content:space-between; gap:var(--space-2); }
 .actual-ai-tool-calls code { font-size:12px; }
 .actual-ai-response pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:300px; overflow:auto; }
-@media(max-width:700px){.actual-ai-heading{align-items:flex-start;flex-wrap:wrap}.actual-ai-heading>div{align-items:flex-start;flex-wrap:wrap}.actual-ai-roles{grid-template-columns:1fr}.actual-ai-refresh{flex-shrink:0}.actual-ai-trace-heading{flex-wrap:wrap}}
+@media(max-width:700px){.actual-ai-heading{align-items:flex-start;flex-wrap:wrap}.actual-ai-heading>div{align-items:flex-start;flex-wrap:wrap}.actual-ai-roles{grid-template-columns:1fr}.actual-ai-trace-heading{flex-wrap:wrap}}
+.actual-minimap { display: flex; gap: 2px; height: 100px; align-items: end; margin-block: var(--space-4); }
+.actual-minimap button { flex: 1; min-width: 0; padding: 0; border: 0; background: var(--chart-base); cursor: pointer; }
+.actual-minimap button.is-error { background: var(--danger); }
+.actual-minimap button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .actual-csv { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
 @media(max-width: 1100px) { .actual-incident-grid { grid-template-columns:minmax(0,1fr); }.actual-incident-list { max-height:min(620px,calc(100vh - 160px)); }.actual-result-main .actual-anomaly-filters { flex-wrap:wrap; }.actual-result-main .actual-anomaly-filters>input { flex-basis:55%; } }
 

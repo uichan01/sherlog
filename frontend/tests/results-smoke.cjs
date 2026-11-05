@@ -12,7 +12,7 @@ async function flow(page,label,register){
  for(const name of ['공정 분석','이상 분석','모듈 비교','패치 비교','정상 기준']){const b=page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name,exact:true});await expect(b).toBeEnabled();await expect(b).not.toHaveAttribute('title',/결과를 먼저/)}
  await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await register()
  await page.getByRole('button',{name:'2026/10/14 로그 있음',exact:true}).click()
- for(const name of ['다음 · 읽는 방법','다음 · 비교 기준','다음','분석 시작 · 목업']){const button=page.getByRole('button',{name,exact:true});await expect(button).toBeEnabled();await button.press('Enter')}
+ for(const name of ['다음 · 파싱 기준','다음 · 비교 기준','다음','분석 시작 · 목업']){const button=page.getByRole('button',{name,exact:true});await expect(button).toBeEnabled();await button.press('Enter')}
  const result=page.getByRole('button',{name:'결과 확인',exact:true});await expect(result).toBeEnabled({timeout:20000});await result.press('Enter')
  const main=page.locator('.result-main:visible');await expect(main.getByRole('heading',{name:'공정 분석 결과',exact:true})).toBeFocused()
  const table=main.getByRole('table',{name:'웨이퍼별 공정 실행',exact:true});await expect(table.getByRole('row')).toHaveCount(25);await page.screenshot({path:resolve(output,`${label}-results-list.png`),fullPage:true})

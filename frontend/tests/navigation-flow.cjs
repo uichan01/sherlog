@@ -10,7 +10,7 @@ exports.navigationFlow=async function(page,{actual=false}={}){
  // Real settings now have equipment-scoped alarms. Use a draft-only policy field
  // so this navigation check also works when no equipment has been registered.
  if(actual)await settings.getByRole('tab',{name:'분석 기본값',exact:true}).click()
- const path=settings.getByRole(actual?'spinbutton':'textbox',{name:actual?'결과 보관 건수':'알람 로그 파일',exact:true}),original=await path.inputValue()
+ const path=settings.getByRole(actual?'spinbutton':'textbox',{name:actual?'보관할 분석 결과 수':'알람 로그 파일',exact:true}),original=await path.inputValue()
  const edited=actual?String(Number(original)+1):'D:\\UNSAVED_NAVIGATION_TEST\\{날짜}.log'
  await path.fill(edited)
  const anomaly=nav().getByRole('button',{name:'이상 분석',exact:true})

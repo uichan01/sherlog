@@ -17,7 +17,7 @@ test('real model load/save uses ETag and returns normalized new PM identity with
  const server=fake(),model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());assert.equal(model.busy(),true)
  await model.load();assert.equal(model.capture().source,'backend');assert.equal(model.dirty(),false)
  model.addModule({equipmentId:'EQ1',aliases:[],name:'Module2',pathTemplate:'D:\\dummy\\{날짜}',sourceType:'SYNTHETIC',maskingScope:'synthetic'})
- await model.save();assert.equal(model.snapshot().error,'');assert.equal(model.capture().data.modules[1].id,'issued-1');assert.equal(server.writes[0].if_match,'"1"');assert.match(model.snapshot().notice,/서버에 설정을 저장/);model.dispose()
+ await model.save();assert.equal(model.snapshot().error,'');assert.equal(model.capture().data.modules[1].id,'issued-1');assert.equal(server.writes[0].if_match,'"1"');assert.match(model.snapshot().notice,/설정 저장됨/);model.dispose()
 })
 
 test('new module and alarm roots default to equipment logs with optional masking, preserving legacy roots',async()=>{
@@ -38,12 +38,12 @@ test('412 retains draft and old snapshot, blocks stale retry, and explicit reloa
  await model.load();assert.equal(model.snapshot().conflict,false);assert.equal(model.snapshot().draft.retentionCount,60);model.edit('retentionCount',40);await model.save();assert.equal(server.writes[1].if_match,'"external"');assert.equal(model.capture().data.retentionCount,40);model.dispose()
 })
 test('saved path check reports actual access but never invents log dates; unsaved path must be saved first',async()=>{
- const server=fake(),model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await model.load();await model.check('mod-1');assert.equal(model.snapshot().checks['mod-1'].source,'backend');assert.deepEqual(model.snapshot().checks['mod-1'].days,[])
+ const server=fake(),model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await model.load();await new Promise(r=>setTimeout(r,20));assert.ok(model.snapshot().checks['mod-1'],'-315: checked on its own after load');await model.check('mod-1');assert.equal(model.snapshot().checks['mod-1'].source,'backend');assert.deepEqual(model.snapshot().checks['mod-1'].days,[])
  model.editModule('mod-1',{pathTemplate:'D:\\new\\{날짜}'});await model.check('mod-1');assert.match(model.snapshot().checkErrors['mod-1'],/먼저 저장/);assert.equal(model.snapshot().checks['mod-1'],undefined);model.dispose()
 })
 test('write failure retains draft and no successful notice, startup failure leaves editing locked',async()=>{
  const server=fake();server.api.replaceSettings=async()=>({ok:false,status:500,error:{code:'SETTINGS_WRITE_FAILED',message:'failure'}})
- const model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await model.load();model.edit('retentionCount',30);await model.save();assert.equal(model.capture().data.retentionCount,20);assert.equal(model.snapshot().draft.retentionCount,30);assert.match(model.snapshot().error,/저장하지 못/);assert.equal(model.snapshot().notice,'');model.dispose()
+ const model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await model.load();model.edit('retentionCount',30);await model.save();assert.equal(model.capture().data.retentionCount,20);assert.equal(model.snapshot().draft.retentionCount,30);assert.match(model.snapshot().error,/저장 실패/);assert.equal(model.snapshot().notice,'');model.dispose()
  server.api.getConnectionStatus=async()=>({state:'failed',code:'failed'});const other=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await other.load();assert.equal(other.snapshot().loaded,false);assert.equal(other.busy(),true);assert.deepEqual(other.snapshot().draft.modules,[]);assert.equal(other.requestLeave(),true);other.dispose()
 })
 test('empty first-install settings load and save policies without creating fake PMs or alarm paths',async()=>{
