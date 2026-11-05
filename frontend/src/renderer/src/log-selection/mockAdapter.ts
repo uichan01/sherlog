@@ -19,7 +19,7 @@ export function createMockAdapter(): LogSelectionAdapter {
         const parsed = new Date(Number(part.slice(0, 4)), Number(part.slice(4, 6)) - 1, Number(part.slice(6)))
         return dateKey(parsed) === part
       })
-      if (dates.length !== 1) throw new Error('YYYYMMDD 날짜 폴더가 하나 포함된 경로를 선택해 주세요. 실제 경로 자동 인식은 아직 연결되지 않았어요.')
+      if (dates.length !== 1) throw new Error('YYYYMMDD 날짜 폴더가 하나 포함된 경로 선택 필요 · 실제 경로 자동 인식 미연결')
       const template = path.split(dates[0]).join('{날짜}')
       return { initialMonth: MOCK_MONTH, modules: MOCK_MODULES.map(module => module.id === 'module1' ? { ...module, pathTemplate: template } : { ...module }) }
     },
@@ -30,7 +30,7 @@ export function createMockAdapter(): LogSelectionAdapter {
     },
     async getSummary(moduleId, date, signal) {
       await pause(signal)
-      if (!(MOCK_LOG_DAYS[moduleId] || []).includes(date)) throw new Error('선택한 날짜에 목업 로그가 없어요.')
+      if (!(MOCK_LOG_DAYS[moduleId] || []).includes(date)) throw new Error('선택한 날짜에 목업 로그 없음')
       const count = moduleId === 'module1' ? 15 : 8
       const day = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`
       return { date, file_count: count, first_ts: `${day} 08:55:00.000`, last_ts: `${day} 12:41:00.000`, recipes: ['TEST_RCP_03', 'TEST_RCP_05'] }
