@@ -128,9 +128,10 @@ export class SettingsModel {
     const generation=this.generation
     for(const row of [...this.state.draft.modules]){
       if(serial!==this.refreshSerial||generation!==this.generation)return
-      if(this.state.checks[row.id]||this.state.checking[row.id]||pathProblem(row.pathTemplate))continue
-      await this.check(row.id)
-      if(this.source==='backend'&&serial===this.refreshSerial&&generation===this.generation)await this.dates(row.id)
+      if(this.state.checking[row.id]||pathProblem(row.pathTemplate))continue
+      if(!this.state.checks[row.id])await this.check(row.id)
+      // a save clears every module's log days; read them again even when the connection result is still valid
+      if(this.source==='backend'&&serial===this.refreshSerial&&generation===this.generation&&!this.state.dates[row.id])await this.dates(row.id)
     }
   }
   snapshot = () => this.state

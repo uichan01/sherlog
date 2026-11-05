@@ -26,6 +26,14 @@ function datesFixture(){let tag='"1"';const calls=[],api={getConnectionStatus:as
 test('dates use saved module, exact month/cursor and actual days, never an invented contiguous period',async()=>{
  const f=datesFixture();await f.model.load();f.model.setDatesMonth('2026-10');await f.model.dates('Module1','signed');assert.deepEqual(f.calls.at(-1),{query:{module_id:'Module1',month:'202610',limit:100,cursor:'signed'}});assert.deepEqual(f.model.snapshot().dates.Module1.page.items.map(row=>row.date),['20261006','20261008']);f.model.editModule('Module1',{pathTemplate:'C:\\other\\{날짜}'});await f.model.dates('Module1');assert.match(f.model.snapshot().dates.Module1.error,/먼저 저장/);f.model.dispose()
 })
+test('-315: an immediate save reads the log days again for modules it did not touch',async()=>{
+ const f=datesFixture(),two=data();two.modules.push({...two.modules[0],module_id:'Module2',pm:'Module2',aliases:['PM2'],root:{...root,path_template:'C:\\logs2\\{날짜}'}})
+ let stored=structuredClone(two),tag='"1"';f.api.getSettings=async()=>ok(structuredClone(stored),tag);f.api.replaceSettings=async input=>{stored=structuredClone(input.body);tag='"2"';return ok(input.body,tag)};f.api.checkModule=async({query})=>ok({module_id:query.module_id,state:'available'});f.api.listLogDates=async input=>{f.calls.push(input);return ok({items:[{date:input.query.month+'07',analyzed:false}],page})}
+ const settle=async()=>{for(let i=0;i<20;i++)await new Promise(r=>setTimeout(r,0))}
+ await f.model.load();await settle();assert.ok(f.model.snapshot().dates.Module2?.page)
+ assert.equal(await f.model.updateModule('Module1',{aliases:['PM1','PMX']}),true);await settle()
+ assert.ok(f.model.snapshot().dates.Module2?.page,'untouched module keeps showing its log days after the save')
+})
 test('-315: an empty current month falls back to the latest month with logs, at most 12 months back',async()=>{
  const f=datesFixture();f.api.listLogDates=async input=>{f.calls.push(input);return ok({items:input.query.month==='202610'?[{date:'20261007',analyzed:false}]:[],page})}
  await f.model.load();f.model.setDatesMonth('2026-12');await f.model.dates('Module1')
