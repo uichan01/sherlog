@@ -49,7 +49,7 @@ let app
   }
   await reading.getByRole('button', { name: '프로파일 선택', exact: true }).click()
   // -310: a new install has the built-in profile and AI off, so AI generation is refused before its dialog opens
-  await expect(picker.getByRole('table').getByText('기본', { exact: true })).toBeVisible()
+  await expect(picker.getByRole('button', { name: '기본 v7 선택', exact: true })).toBeVisible()
   await checkCreateActions()
   await expect(picker.getByRole('button', { name: 'AI로 새 프로파일 만들기', exact: true })).toBeDisabled()
   await page.keyboard.press('Escape')
