@@ -55,7 +55,7 @@ export type ApiEventRecord = { "job_id": string; "execution_id": string | null; 
 export type ApiEventLink = { "from_event_id": string; "to_event_id": string; "link_type": "duplicate" | "call" | "alarm_lifecycle" | "context"; "certainty": "confirmed" | "inferred"; "reason": string }
 export type ApiEventDetail = { "record": ApiEventRecord; "links": Array<ApiEventLink> }
 export type ApiSourceLine = { "line_no": number; "text": string; "is_target": boolean }
-export type ApiSourceExcerpt = { "job_id": string; "event_id": string; "source_root": string; "source_file": string; "state": "unchanged" | "appended"; "lines": Array<ApiSourceLine>; "truncated_before": boolean; "truncated_after": boolean }
+export type ApiSourceExcerpt = { "job_id": string; "event_id": string; "source_root": string; "source_file": string; "state": "unchanged" | "appended"; "lines": Array<ApiSourceLine>; "truncated_before": boolean; "truncated_after": boolean; "before_cursor"?: string | null; "after_cursor"?: string | null }
 export type ApiEvidence = { "role": "trigger" | "related" | "preceding" | "boundary" | "comparison"; "record": ApiEventRecord }
 export type ApiFeedbackRequest = { "action": "confirmed" | "irrelevant" | "note" | "classification_override"; "note"?: string | null; "analysis_id"?: string | null; "classification"?: "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null }
 export type ApiFeedback = { "action": "confirmed" | "irrelevant" | "note" | "classification_override"; "note": string | null; "analysis_id": string | null; "before": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "after": "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | null; "created_at": string }
@@ -176,7 +176,7 @@ export interface BackendOperations {
   getTimeline: { input: { path: { "job_id": string }; query: { "execution_id": string; "log_type"?: string; "submodule"?: string; "level"?: ApiLevel; "event_type"?: ApiEventType; "start"?: string; "end"?: string; "near_errors"?: boolean; "anchor_event_id"?: string; "limit"?: number; "cursor"?: string } }; output: ApiTimeline }
   getTimelineOverview: { input: { path: { "job_id": string }; query: { "execution_id": string; "log_type"?: string; "submodule"?: string; "level"?: ApiLevel; "event_type"?: ApiEventType; "start"?: string; "end"?: string; "near_errors"?: boolean } }; output: ApiTimelineOverview }
   getEvent: { input: { path: { "job_id": string }; query: { "event_id": string } }; output: ApiEventDetail }
-  getSource: { input: { path: { "job_id": string }; query: { "event_id": string; "before"?: number; "after"?: number } }; output: ApiSourceExcerpt }
+  getSource: { input: { path: { "job_id": string }; query: { "event_id": string; "before"?: number; "after"?: number; "cursor"?: string | null } }; output: ApiSourceExcerpt }
   listIncidents: { input: { path: { "job_id": string }; query?: { "execution_id"?: string; "candidate_type"?: "alarm" | "error" | "structure" | "duration" | "parameter"; "classification"?: "core_error" | "anomaly" | "related_alarm" | "reference_alarm"; "limit"?: number; "cursor"?: string } }; output: ApiIncidentSummaryPage }
   getIncident: { input: { path: { "incident_id": string; "job_id": string } }; output: ApiIncidentDetail }
   appendFeedback: { input: { path: { "incident_id": string; "job_id": string }; body: ApiFeedbackRequest }; output: ApiFeedback }

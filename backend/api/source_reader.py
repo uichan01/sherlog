@@ -129,7 +129,38 @@ def excerpt(stream, *, offset, line_no, size, encodings, before, after):
         if number == 1:
             text = text.lstrip('\ufeff')
         lines.append({'line_no': number, 'text': text, 'is_target': number == line_no})
-    return {'lines': lines, 'truncated_before': truncated_before, 'truncated_after': truncated_after}
+    start = offset - sum(map(len, previous))
+    end = offset + len(target[0]) + sum(map(len, following))
+    return {'lines': lines, 'truncated_before': truncated_before, 'truncated_after': truncated_after,
+            '_before': [start, line_no - len(previous)] if start > 0 else None,
+            '_after': [end, line_no + len(following) + 1] if end < size else None}
+
+
+def source_page(stream, data):
+    offset, line_no, size = data['page_offset'], data['page_line'], data['size']
+    if offset < 0 or offset >= size or (offset and read_at(stream, offset - 1, 1) != b'\n'):
+        raise SourceChanged
+    previous = data['page_direction'] == 'before'
+    raw, truncated = (backward(stream, offset, CONTEXT_LIMIT, 15) if previous else
+                      forward(stream, offset, size, CONTEXT_LIMIT, 15))
+    if not raw:
+        # No progress at a non-boundary means the next physical line exceeds the budget.
+        if truncated:
+            raise SourceLineTooLarge
+        return {'lines': [], 'truncated_before': False, 'truncated_after': False,
+                '_before': None, '_after': None}
+    start = offset - sum(map(len, raw)) if previous else offset
+    end = offset if previous else offset + sum(map(len, raw))
+    first = line_no - len(raw) if previous else line_no
+    lines = []
+    for number, value in enumerate(raw, first):
+        text, _ = decode_line(value.removesuffix(b'\n').rstrip(b'\r'), data['encodings'])
+        lines.append({'line_no': number, 'text': text.lstrip('\ufeff') if number == 1 else text,
+                      'is_target': number == data['line_no']})
+    return {'lines': lines, 'truncated_before': truncated if previous else False,
+            'truncated_after': truncated if not previous else False,
+            '_before': [start, first] if start > 0 else None,
+            '_after': [end, first + len(raw)] if end < size else None}
 
 
 def read_source(data):
@@ -139,8 +170,9 @@ def read_source(data):
             raise PermissionError('Opened source escapes root.')
         initial = os.fstat(stream.fileno())
         check_stat(initial, data['size'], data['mtime'])
-        result = excerpt(stream, **{key: data[key] for key in
-                         ('offset', 'line_no', 'size', 'encodings', 'before', 'after')})
+        result = (source_page(stream, data) if 'page_direction' in data else
+                  excerpt(stream, **{key: data[key] for key in
+                         ('offset', 'line_no', 'size', 'encodings', 'before', 'after')}))
         final = os.fstat(stream.fileno())
         check_stat(final, data['size'], data['mtime'])
         current = path.stat()

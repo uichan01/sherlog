@@ -3803,7 +3803,7 @@
       "get": {
         "operationId": "getSource",
         "summary": "근거 원문 앞뒤 조회",
-        "description": "등록한 루트+저장 상대 경로+byte_offset로만 연다. before/after 최대 15. 저장 시점 size_bytes 밖은 읽지 않아 미완성 줄을 나중 내용으로 바꾸지 않는다. 파일 없음 410, 감소/동일 크기 mtime 변경 409, 권한 없음 403. 앞뒤 문맥은 최대 1MiB 안의 완전한 행만 반환하고 생략 방향을 알린다. 대상 행이 64KiB를 초과하면 413. 파일 앞부분 전체를 읽어 앞 15행을 찾지 않는다. 64KiB는 개행을 포함한 물리 행의 바이트 수다.",
+        "description": "등록한 루트+저장 상대 경로+byte_offset로만 연다. before/after 최대 15. 저장 시점 size_bytes 밖은 읽지 않아 미완성 줄을 나중 내용으로 바꾸지 않는다. 파일 없음 410, 감소/동일 크기 mtime 변경 409, 권한 없음 403. 앞뒤 문맥은 최대 1MiB 안의 완전한 행만 반환하고 생략 방향을 알린다. 대상 행이 64KiB를 초과하면 413. 파일 앞부분 전체를 읽어 앞 15행을 찾지 않는다. 64KiB는 개행을 포함한 물리 행의 바이트 수다. 커서 없이 최초 앞뒤 문맥을 조회하며 before_cursor/after_cursor로 각각15줄씩 이어 읽는다. cursor는 before/after와 함께 보낼 수 없다. 커서는 세션·작업·원래 이벤트·파일 snapshot에 묶이며10분 만료다. 잘못된 커서400, 만료/snapshot 불일치409. 처음/저장 EOF의 커서는 null이며 truncated 플래그는 계속 바이트 생략만 뜻한다.",
         "tags": [
           "jobs"
         ],
@@ -3855,6 +3855,25 @@
               "default": 15
             },
             "description": ""
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "description": "반환된 before_cursor 또는 after_cursor. 방향과 위치는 서버가 검증한다."
           }
         ],
         "responses": {
@@ -3950,6 +3969,16 @@
           },
           "503": {
             "description": "조회 혼잡/시간 제한 또는 원문 연결 실패",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
@@ -9629,6 +9658,28 @@
           "truncated_after": {
             "type": "boolean",
             "description": "요청한 뒤쪽 문맥이 바이트 한도로 줄었는지."
+          },
+          "before_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "앞 15행 조회 커서. 파일의 처음이면 null."
+          },
+          "after_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "뒤 15행 조회 커서. 저장 당시 파일의 끝이면 null."
           }
         },
         "required": [
