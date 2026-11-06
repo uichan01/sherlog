@@ -7,28 +7,24 @@ import { MOCK_MODULES } from '../src/renderer/src/log-selection/fixtures.ts'
 
 const day = date => ({ date, hasLogs: true, analyzed: date === '20261014' })
 
-test('backend multi dates toggle, cap at ten, survive month changes and restore drafts',async()=>{
+test('-340: backend picks one date; a new date replaces it, paging keeps it, and an old multi-module draft restores its first module and shown date',async()=>{
  const api=()=>adapter({source:'backend',loadRegistered:async()=>({modules:structuredClone(MOCK_MODULES),initialMonth:'2026-10'}),getMonth:async(_id,month)=>Array.from({length:14},(_,i)=>day(month.replace('-','')+String(i+1).padStart(2,'0')))})
  const m=new SelectionModel(api());await m.loadRegistered()
- for(let i=1;i<=11;i++)await m.chooseDate('202610'+String(i).padStart(2,'0'))
- assert.equal(m.snapshot().dates.length,10);assert.match(m.snapshot().dateNotice,/10/)
- await m.chooseDate('20261001');assert.equal(m.snapshot().dates.length,9)
- await m.changeMonth(1);assert.equal(m.snapshot().dates.length,9)
- await m.chooseDate('20261101');assert.equal(m.selection().dates.length,10)
- const restored=new SelectionModel(api(),m.draft());await restored.loadRegistered()
- assert.deepEqual(restored.selection().dates,m.selection().dates)
- assert.equal(restored.selection().summary.date,'20261101')
- await restored.removeDate('20261002');assert.equal(restored.selection().dates.length,9)
- await restored.chooseModule('module2');assert.deepEqual(restored.snapshot().dates,[]);assert.equal(restored.selection(),null)
+ await m.chooseDate('20261003');await m.chooseDate('20261005')
+ assert.equal(m.snapshot().date,'20261005');assert.equal(m.selection().date,'20261005');assert.equal('dates' in m.selection(),false);assert.equal(m.selection().moduleName,'Module1')
+ await m.changeMonth(1);assert.equal(m.snapshot().date,'20261005');assert.equal('dates' in m.draft(),false)
+ const legacy={...m.draft(),moduleId:'module2',date:'20261007',month:'2026-10',dates:['20261004','20261007'],format:2,moduleIds:['module2','module1']}
+ const restored=new SelectionModel(api(),legacy);await restored.loadRegistered()
+ assert.equal(restored.selection().moduleId,'module2');assert.equal(restored.selection().date,'20261007');assert.equal('dates' in restored.draft(),false)
  m.dispose();restored.dispose()
 })
 
-test('backend changed month removes only unavailable selected dates in that month and rejects stale replies',async()=>{
+test('backend month change drops a date its module no longer has and ignores stale month replies',async()=>{
  const pending=deferred();let first=true
  const m=new SelectionModel(adapter({source:'backend',loadRegistered:async()=>({modules:structuredClone(MOCK_MODULES),initialMonth:'2026-10'}),getMonth:async(_id,month)=>month==='2026-10'?(first?[day('20261014')]:[]):pending.promise}))
  await m.loadRegistered();await m.chooseDate('20261014');const old=m.changeMonth(1);first=false;await m.changeMonth(-1)
- assert.deepEqual(m.snapshot().dates,[]);pending.resolve([day('20261101')]);await old
- assert.equal(m.snapshot().month,'2026-10');assert.deepEqual(m.snapshot().dates,[]);assert.equal(m.selection(),null);m.dispose()
+ assert.equal(m.snapshot().date,'');pending.resolve([day('20261101')]);await old
+ assert.equal(m.snapshot().month,'2026-10');assert.equal(m.snapshot().date,'');assert.equal(m.selection(),null);m.dispose()
 })
 test('calendar keyboard skips unavailable dates, keeps week/weekday meaning and never wraps month', () => {
   const dates = ['20261006','20261007','20261013','20261014','20261016','20261020']
@@ -267,13 +263,13 @@ test('-316: a fresh start opens the latest month with logs (12 months back at mo
   await none.loadRegistered(); assert.equal(none.snapshot().month, '2026-11'); assert.equal(calls, 13)
   m.dispose(); none.dispose()
 })
-test('-316: every selected date gets its own file count; an empty or failing date blocks next', async () => {
-  const counts = { '20261005': 4, '20261006': 0, '20261007': 7 }; let fail = ''
-  const m = new SelectionModel(backendWith({ getMonth: async () => Object.keys(counts).map(day), getSummary: async (_id, date) => { if (date === fail) throw Error('offline'); return { ...summary(date), file_count: counts[date] } } }))
-  await m.loadRegistered(); await m.chooseDate('20261005'); await m.chooseDate('20261007')
-  assert.deepEqual(m.snapshot().counts, { '20261005': 4, '20261007': 7 }); assert.equal(m.snapshot().date, '20261007'); assert.deepEqual(m.selection().dates, ['20261005', '20261007'])
+test('-316·-340: the chosen date shows its file count; an empty date or a failed count blocks next', async () => {
+  const counts = { '20261005': 4, '20261006': 0 }; let fail = false
+  const m = new SelectionModel(backendWith({ getMonth: async () => Object.keys(counts).map(day), getSummary: async (_id, date) => { if (fail) throw Error('offline'); return { ...summary(date), file_count: counts[date] } } }))
+  await m.loadRegistered(); await m.chooseDate('20261005')
+  assert.equal(m.snapshot().summary.file_count, 4); assert.equal(m.selection().date, '20261005')
   await m.chooseDate('20261006'); assert.equal(m.blockedReason(), '2026/10/06: 분석할 로그 파일 없음'); assert.equal(m.selection(), null)
-  await m.removeDate('20261006'); fail = '20261007'; await m.loadSummary()
-  assert.equal(m.snapshot().summaryError, '2026/10/07: offline'); assert.equal(m.selection(), null)
-  fail = ''; await m.loadSummary(); assert.deepEqual(m.selection().dates, ['20261005', '20261007']); m.dispose()
+  await m.chooseDate('20261005'); fail = true; await m.loadSummary()
+  assert.equal(m.snapshot().summaryError, 'offline'); assert.equal(m.selection(), null)
+  fail = false; await m.loadSummary(); assert.equal(m.selection().date, '20261005'); m.dispose()
 })
