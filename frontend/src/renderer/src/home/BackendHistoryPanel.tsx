@@ -1,5 +1,5 @@
 import { SherlogSelect } from '../components/ui/select'
-import { useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { Trash2Icon } from 'lucide-react'
 import type { ApiJobListItem } from '../../../shared/api-types.ts'
 import { Card } from '../components/ui/card'
@@ -8,7 +8,7 @@ import { Badge } from '../components/ui/badge'
 import { formatDate, monthCells, moveMonth } from '../log-selection/calendar.ts'
 import { jobStatus } from '../analysis-progress/backend/model.ts'
 import { useCalendarKeyboard } from '../components/useCalendarKeyboard'
-import { activeJob, emptyHistoryFilter, historyMonth, type BackendHistoryModel, type HistoryFilter } from './backendHistory.ts'
+import { activeJob, calendarMonth, emptyHistoryFilter, type BackendHistoryModel, type HistoryFilter } from './backendHistory.ts'
 import './backend-history.css'
 
 export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; onOpen: (job: ApiJobListItem, result: boolean) => Promise<void> }) {
@@ -17,7 +17,9 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
   const [picked, setMonth] = useState('')  // '' until the user moves the calendar
   const { filter } = state
   const rows = state.rows.filter(row=>!activeJob(row.job))
-  const now = new Date(), month = picked || historyMonth(rows.map(row => row.job.target_date), `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`)
+  const shown = useRef('')  // keeps the month while a filter or reload empties the rows
+  const now = new Date(), month = calendarMonth(picked, filter.start, rows.map(row => row.job.target_date), state.loading, shown.current, `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`)
+  shown.current = month
   const calendar = useCalendarKeyboard(monthCells(month).filter((date): date is string => date !== null), filter.start === filter.end ? filter.start.replaceAll('-', '') : '')
   const busy = state.loading || Boolean(state.deleting) || Boolean(state.cancelling)
   const deleteTarget = rows.find(row => row.id === deleting)?.job
