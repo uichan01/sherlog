@@ -7,8 +7,20 @@ const warningLabels: Record<string,string> = {
   UNKNOWN_FILES: '프로파일에 맞는 종류가 없는 파일 있음',
   REQUIRED_LOG_TYPE_MISSING: '필수 로그(Sequence·Submodule) 검사 결과 없음 · 파일과 프로파일 규칙 확인',
   PARTIAL_PARSE_COVERAGE: '표본 중 일부 줄을 현재 프로파일로 읽지 못함',
+  ALARM_ROOT_UNAVAILABLE: '알람 로그 경로에 접근할 수 없어요',
+  ALARM_ROOT_OTHER_TYPES: '알람 경로에서 다른 종류의 파일이 발견됐어요',
 }
 export const profileWarningLabel = (code:string) => warningLabels[code] || '추가 확인이 필요한 검증 항목 있음'
+const warningActions:Record<string,string> = {
+  ALARM_UNAVAILABLE_NOT_ACCEPTED: '알람 경로를 확인하거나, 파싱 기준에서 알람을 제외하고 다시 검사해 주세요.',
+  ALARM_ROOT_UNAVAILABLE: '알람 폴더의 경로와 접근 권한을 확인해 주세요.',
+  ALARM_ROOT_OTHER_TYPES: '알람 경로에 등록한 폴더와 파일 종류를 확인해 주세요.',
+  ALARM_UNAVAILABLE_ACCEPTED: '알람을 제외한 검사이므로 알람 기반 분석은 제한될 수 있어요.',
+  PARTIAL_PARSE_COVERAGE: '읽지 못한 표본에 맞게 규칙을 수정하거나, 새 버전에 사용할 표본을 다시 확인해 주세요.',
+  UNKNOWN_FILES: '분석에 필요한 로그라면 프로파일의 파일명 규칙을 확인해 주세요.',
+  REQUIRED_LOG_TYPE_MISSING: 'Sequence와 Submodule 파일이 있는지 확인하고 다시 검사해 주세요.',
+}
+export const profileWarningAction = (code:string) => warningActions[code] || '현재 표본과 프로파일 규칙을 확인해 주세요.'
 export function ValidationSummary({ value, fresh }: { value: ApiProfileValidation | null; fresh: boolean }) {
   // -331: a quick check of the first lines of each file, not the full analysis; '100%' read as a perfect profile
   const sample = `파일마다 앞 최대 ${value?.report.max_lines ?? 200}줄만 빠르게 검사한 표본 · 전체 분석 결과와 다를 수 있음`
