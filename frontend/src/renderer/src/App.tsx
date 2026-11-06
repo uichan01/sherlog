@@ -214,7 +214,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     const savedSettings = settingsModel.snapshot().saved.revision ? settingsModel.capture() : undefined
     const settingsMatch = savedSettings?.source === stored.settings?.source && JSON.stringify(savedSettings?.data) === JSON.stringify(stored.settings?.data)
     const restored: AnalysisDraft = settingsMatch ? structuredClone(stored) : { ...structuredClone(stored), step: 1, settings: savedSettings, logDraft: null, logs: null, reading: null, actualReading: null, comparison: null, review: null, completedReview: '', reviewed: null, creation: null, createdBaseline: null, backendReady: false }
-    setDraftNotice(settingsMatch ? '' : '저장된 분석 설정이 변경되어 로그와 프로파일을 다시 확인해 주세요. 이전 검증을 새 설정에 재사용하지 않아요.')
+    setDraftNotice(settingsMatch ? '' : '저장된 분석 설정이 변경되어 로그와 프로파일을 다시 확인 필요 · 이전 검증을 새 설정에 재사용하지 않음')
     setWizardIntent(restored.intent || 'new'); setActiveDraftId(restored.id); setHasDraft(true); setDraftSettings(restored.settings); setDraft(value => value + 1)
     setLogDraft(restored.logDraft); setLogs(restored.logs); setReading(restored.reading); setActualReading(restored.actualReading); setComparison(restored.comparison); setReview(restored.review); setCompletedReview(restored.completedReview); setReviewed(restored.reviewed); setCreation(restored.creation); setCreatedBaseline(restored.createdBaseline)
     if (restored.backendReady && restored.actualReading && window.sherlog?.backend) setRealJob(new BackendJobModel(window.sherlog.backend, restored.actualReading))
@@ -257,11 +257,11 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     setStep('backend-job')
   }
   async function openActualHistory(job:ApiJobListItem,wantResult:boolean) {
-    if(!window.sherlog?.backend)throw Error('백엔드 연결이 필요해요.')
+    if(!window.sherlog?.backend)throw Error('백엔드 연결이 필요함')
     if(wantResult){
       const response=await window.sherlog.backend.getJob({path:{job_id:job.job_id}})
-      if(!response.ok)throw Error(response.status===404?'서버에서 작업을 찾지 못했어요.':'작업 결과 상태를 확인하지 못했어요. 다시 조회해 주세요.')
-      if(response.data.job_id!==job.job_id)throw Error('다른 작업의 응답이에요.')
+      if(!response.ok)throw Error(response.status===404?'서버에서 작업 찾기 실패':'작업 결과 상태 확인 실패 · 다시 조회 필요')
+      if(response.data.job_id!==job.job_id)throw Error('다른 작업의 응답')
       realHistory?.observe(response.data)
       if(['completed','failed','cancelled'].includes(response.data.status)){setActualResult(structuredClone(response.data));setStep('backend-results');return}
     }
@@ -346,7 +346,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
       id: item.id,
       savedAt: item.savedAt,
       title: date && moduleName ? `${date.slice(0, 4)}.${date.slice(4, 6)}.${date.slice(6, 8)} · ${moduleName}` : '날짜·모듈 선택 전',
-      subtitle: item.step === 1 ? (item.logDraft?.moduleId ? '로그 선택 작성 중' : '아직 선택한 로그가 없어요.') : profile ? `${profile} · 로그 파일 ${item.logs?.summary.file_count ?? 0}개` : item.logs ? `로그 파일 ${item.logs.summary.file_count}개 · 파싱 기준 선택 전` : item.logDraft?.moduleId ? '로그 선택 작성 중' : '아직 선택한 로그가 없어요.',
+      subtitle: item.step === 1 ? (item.logDraft?.moduleId ? '로그 선택 작성 중' : '아직 선택한 로그가 없음') : profile ? `${profile} · 로그 파일 ${item.logs?.summary.file_count ?? 0}개` : item.logs ? `로그 파일 ${item.logs.summary.file_count}개 · 파싱 기준 선택 전` : item.logDraft?.moduleId ? '로그 선택 작성 중' : '아직 선택한 로그가 없음',
       stepLabel: preparationNames[item.step]
     }
   })
@@ -371,7 +371,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     <AnalysisWizard intent={wizardIntent} pageKey={String(step)} closeRequest={closeRequest} open={wizardOpen} current={current} blocked={closeBlocked} canVisit={[true, current >= 2 && Boolean(logs), current >= 3 && Boolean(reading || actualReading), current >= 4 && Boolean(comparison || (actualReading && realJob?.choice))]} onVisit={setStep} onStore={storeDraft} onDiscard={discardDraft}>
     {draftNotice && <p className="wizard-draft-notice caption" role="status">{draftNotice}</p>}
     <WizardPage page="1" active={step === 1}><LogSelectionScreen key={draft} adapter={source} initialDraft={logDraft} onDraftChange={setLogDraft} onSettingsSaved={saved => { setDraftSettings(saved); setLogs(null); setReading(null); setActualReading(null); setComparison(null); setReview(null); setCreation(null); setReviewed(null); setCreatedBaseline(null); if (realJob?.choice && !realState?.id && !realJob.blocksNew()) setRealJob(null); void settingsModel.load() }} onCancel={() => setCloseRequest(value => value + 1)} onNext={value => { if (!logs || logKey(logs) !== logKey(value)) { setReading(null); setActualReading(null); setComparison(null); setReview(null); setCreation(null); setReviewed(null); setCreatedBaseline(null); if (realJob?.choice && !realState?.id && !realJob.blocksNew()) setRealJob(null) }; setLogs(value);setStep(2) }} /></WizardPage>
-    {logs && <WizardPage page="2" active={step === 2}>{logs.dataSource==='backend' ? (window.sherlog?.backend ? <BackendProfileScreen key={`${draft}:${logKey(logs)}`} logs={logs} api={window.sherlog.backend} onBack={()=>setStep(1)} onSubmit={prepareActualJob}/> : <p role="alert">실제 프로파일을 조회하려면 Electron 백엔드 연결이 필요해요.</p>) : <ParsingProfileScreen key={`${draft}:${logKey(logs)}`} logs={logs} adapter={profileSource} onBack={() => setStep(1)} onNext={value => { if (!reading || readingKey(reading) !== readingKey(value)) { setComparison(null); setCreation(null); setCreatedBaseline(null) }; setReading(value); setStep(3) }} onReview={startReview} onResumeReview={review && completedReview !== review.id && logKey(review.logs) === logKey(logs) ? () => setStep('review') : undefined} reviewedProfile={reviewed?.logsKey === logKey(logs) ? reviewed.profile : undefined} />}</WizardPage>}
+    {logs && <WizardPage page="2" active={step === 2}>{logs.dataSource==='backend' ? (window.sherlog?.backend ? <BackendProfileScreen key={`${draft}:${logKey(logs)}`} logs={logs} api={window.sherlog.backend} onBack={()=>setStep(1)} onSubmit={prepareActualJob}/> : <p role="alert">실제 프로파일을 조회하려면 Electron 백엔드 연결이 필요함</p>) : <ParsingProfileScreen key={`${draft}:${logKey(logs)}`} logs={logs} adapter={profileSource} onBack={() => setStep(1)} onNext={value => { if (!reading || readingKey(reading) !== readingKey(value)) { setComparison(null); setCreation(null); setCreatedBaseline(null) }; setReading(value); setStep(3) }} onReview={startReview} onResumeReview={review && completedReview !== review.id && logKey(review.logs) === logKey(logs) ? () => setStep('review') : undefined} reviewedProfile={reviewed?.logsKey === logKey(logs) ? reviewed.profile : undefined} />}</WizardPage>}
     {reading && <WizardPage page="3" active={step === 3}><BaselineSelectionScreen key={readingKey(reading)} reading={reading} adapter={baselineSource} onBack={() => setStep(2)} onLogs={() => setStep(1)} onCreate={startCreation} createdBaseline={createdBaseline?.readingKey === readingKey(reading) ? createdBaseline.item : undefined} onNext={selection => { setComparison(selection); setStep(4) }} /></WizardPage>}
     {review && <WizardPage page="review" active={step === 'review'}><ProfileReviewScreen key={review.id} launch={review} adapter={reviewSource} onBack={() => setStep(2)} onApproved={approveReview} /></WizardPage>}
     {creation && <WizardPage page="baseline-create" active={step === 'baseline-create'}><BaselineCreateScreen key={creation.id} scope={creation} adapter={creationSource} onCancel={() => { setCreation(null); setStep(3) }} onSaved={savedCreation} /></WizardPage>}

@@ -48,7 +48,7 @@ export class BackendHistoryModel {
   private async read(cursor: string | null, pageNumber: number, staleRetried = false): Promise<void> {
     if (this.disposed) return
     this.clearTimer(); const serial = ++this.serial, f = { ...this.state.filter }, observed = new Map(this.observed)
-    if (f.start && f.end && f.start > f.end) { this.patch({ error: '시작 날짜가 끝 날짜보다 늦어요.', loading: false }); return }
+    if (f.start && f.end && f.start > f.end) { this.patch({ error: '시작 날짜가 끝 날짜보다 늦음', loading: false }); return }
     this.patch({ loading: true, error: '' })
     try {
       const deadline = Date.now() + 21000
@@ -56,18 +56,18 @@ export class BackendHistoryModel {
         const connection = await this.api.getConnectionStatus()
         if (serial !== this.serial || this.disposed) return
         if (connection.state === 'ready') break
-        if (['failed','stopped'].includes(connection.state) || Date.now() > deadline) throw Error('백엔드에 연결하지 못했어요. 연결 후 목록을 새로고침해 주세요.')
+        if (['failed','stopped'].includes(connection.state) || Date.now() > deadline) throw Error('백엔드에 연결 실패 · 연결 후 목록 새로고침 필요')
         await new Promise(resolve => setTimeout(resolve, 200))
       }
       const query: NonNullable<BackendOperations['listJobs']['input']['query']> = { mode: f.mode, limit: 10, ...(f.start && { date_from: f.start.replaceAll('-', '') }), ...(f.end && { date_to: f.end.replaceAll('-', '') }), ...(f.module && { module_id: f.module }), ...(f.status && { status: f.status }), ...(cursor && { cursor }) }
       const response = await this.api.listJobs({ query })
       if (serial !== this.serial || this.disposed) return
       if (!response.ok) {
-        if (cursor && !staleRetried && ['CURSOR_STALE','INVALID_CURSOR'].includes(response.error.code)) { this.patch({ notice: '목록이 변경되었거나 페이지가 만료되어 첫 페이지로 돌아왔어요.', loading: false }); await this.read(null, 1, true); return }
-        throw Error(response.error.code === 'QUERY_BUDGET_EXCEEDED' ? '조회 범위가 너무 넓어요. 날짜나 모듈 조건을 좁혀 주세요.' : '분석 이력을 불러오지 못했어요. 다시 조회해 주세요.')
+        if (cursor && !staleRetried && ['CURSOR_STALE','INVALID_CURSOR'].includes(response.error.code)) { this.patch({ notice: '목록이 변경되었거나 페이지가 만료되어 첫 페이지로 돌아옴', loading: false }); await this.read(null, 1, true); return }
+        throw Error(response.error.code === 'QUERY_BUDGET_EXCEEDED' ? '조회 범위가 너무 넓음 · 날짜나 모듈 조건을 좁히기' : '분석 이력 불러오기 실패 · 다시 조회 필요')
       }
       const { items, page } = response.data
-      if (!Array.isArray(items) || items.some(job => !valid(job)) || new Set(items.map(job => job.job_id)).size !== items.length || !page || typeof page.provisional !== 'boolean' || ![page.next_cursor, page.previous_cursor].every(value => value === null || typeof value === 'string')) throw Error('분석 이력 응답을 확인하지 못했어요.')
+      if (!Array.isArray(items) || items.some(job => !valid(job)) || new Set(items.map(job => job.job_id)).size !== items.length || !page || typeof page.provisional !== 'boolean' || ![page.next_cursor, page.previous_cursor].every(value => value === null || typeof value === 'string')) throw Error('분석 이력 응답 확인 실패')
       // Separate status queries keep an active job visible to admission checks even when the history filter hides it.
       const active: Awaited<ReturnType<Api['listJobs']>>[] = []
       for (const mode of ['full','process_index'] as const) {
@@ -91,14 +91,14 @@ export class BackendHistoryModel {
       const rows = items.map(job => { const live = this.observed.get(job.job_id); return { id: job.job_id, job: live && live !== observed.get(job.job_id) ? live : job, error: '' } }).filter(row => matches(row.job, f))
       for (const job of items) if (this.observed.get(job.job_id) === observed.get(job.job_id)) this.observed.delete(job.job_id)
       this.cursor = cursor
-      this.patch({ activeRows, queueError: activeKnown?'':'진행·대기 목록을 모두 확인하지 못했어요. 마지막 확인값을 표시해요.', cancelRequested: this.state.cancelRequested.filter(id=>activeRows.some(row=>row.job_id===id)), rows, page, pageNumber, modules: this.modules(items), active: activeKnown ? knownActive : this.state.active || knownActive })
-    } catch (error) { if (serial === this.serial && !this.disposed) this.patch({ error: error instanceof Error ? error.message : '목록 조회 실패', queueError:'진행·대기 상태를 갱신하지 못했어요. 마지막 확인값을 표시해요.' }) }
+      this.patch({ activeRows, queueError: activeKnown?'':'진행·대기 목록을 모두 확인 실패 · 마지막 확인값을 표시함', cancelRequested: this.state.cancelRequested.filter(id=>activeRows.some(row=>row.job_id===id)), rows, page, pageNumber, modules: this.modules(items), active: activeKnown ? knownActive : this.state.active || knownActive })
+    } catch (error) { if (serial === this.serial && !this.disposed) this.patch({ error: error instanceof Error ? error.message : '목록 조회 실패', queueError:'진행·대기 상태 갱신 실패 · 마지막 확인값을 표시함' }) }
     finally { if (serial === this.serial && !this.disposed) { this.patch({ loading: false }); this.schedule() } }
   }
   async remove(id: string): Promise<boolean> {
     if (this.disposed || this.state.deleting || this.state.cancelling || this.state.loading) return false
     const row = this.state.rows.find(row => row.id === id)
-    if (!row) { this.patch({deleteError:'목록이 변경되었어요. 새로고침한 뒤 다시 선택해 주세요.'}); return false }
+    if (!row) { this.patch({deleteError:'목록이 변경됨 · 새로고침한 뒤 다시 선택 필요'}); return false }
     if (activeJob(row.job)) return false
     const serial = ++this.serial; this.clearTimer(); this.patch({ deleting: id, deleteError: '', notice: '' })
     try {
@@ -107,10 +107,10 @@ export class BackendHistoryModel {
       if (!response.ok) {
         const reasons: Record<string,string> = { job_executor: '실행기 정리', active_ai: 'AI 처리', export_lease: 'CSV 저장', baseline_sample: '정상 기준 학습 표본', baseline_evidence: '정상 기준 근거', profile_evidence: '프로파일 근거', ai_evidence: '다른 분석의 AI 근거', incident_evidence: '다른 사건의 근거' }
         const reason = response.error.details?.map(detail => typeof detail.reason === 'string' ? reasons[detail.reason] : '').filter(Boolean).join(', ')
-        throw Error(response.error.code === 'RESOURCE_IN_USE' ? `이 분석은 ${reason || '다른 데이터'}에서 사용 중이라 삭제할 수 없어요.` : response.error.code === 'JOB_ACTIVE' ? '진행 중인 분석은 삭제할 수 없어요. 상태를 새로고침해 주세요.' : response.status === 404 ? '이미 삭제되었거나 찾을 수 없는 분석이에요. 목록을 새로고침해 주세요.' : '삭제 결과를 확인하지 못했어요. 목록을 새로고침한 뒤 확인해 주세요.')
+        throw Error(response.error.code === 'RESOURCE_IN_USE' ? `이 분석은 ${reason || '다른 데이터'}에서 사용 중이라 삭제 불가` : response.error.code === 'JOB_ACTIVE' ? '진행 중인 분석은 삭제 불가 · 상태 새로고침 필요' : response.status === 404 ? '이미 삭제되었거나 찾을 수 없는 분석 · 목록 새로고침 필요' : '삭제 결과 확인 실패 · 목록을 새로고침한 뒤 확인 필요')
       }
-      if (response.status !== 204 || response.data !== null) throw Error('삭제 응답을 확인하지 못했어요. 목록을 새로고침해 주세요.')
-      this.observed.delete(id); this.patch({ rows: this.state.rows.filter(row => row.id !== id), notice: '분석 결과를 삭제했어요. 원본 로그 파일은 유지돼요.', deletedId: id, deleting: '' }); await this.refresh(); return true
+      if (response.status !== 204 || response.data !== null) throw Error('삭제 응답 확인 실패 · 목록 새로고침 필요')
+      this.observed.delete(id); this.patch({ rows: this.state.rows.filter(row => row.id !== id), notice: '분석 결과를 삭제함 · 원본 로그 파일은 유지됨', deletedId: id, deleting: '' }); await this.refresh(); return true
     } catch (error) { if (!this.disposed && serial === this.serial) this.patch({ deleteError: error instanceof Error ? error.message : '삭제 실패' }); return false }
     finally { if (!this.disposed && (serial === this.serial || this.state.deleting === '')) { this.patch({ deleting: '' }); this.schedule() } }
   }
@@ -122,11 +122,11 @@ export class BackendHistoryModel {
     try{
       const response=await this.api.cancelJob({path:{job_id:id}})
       if(this.disposed||serial!==this.serial)return false
-      if(!response.ok)throw Error('취소 결과를 확인하지 못했어요. 목록을 새로고침한 뒤 상태를 확인해 주세요.')
+      if(!response.ok)throw Error('취소 결과 확인 실패 · 목록을 새로고침한 뒤 상태 확인 필요')
       const job=response.data
-      if(!valid(job)||job.job_id!==id||job.module_id!==row.module_id||job.target_date!==row.target_date||job.mode!==row.mode)throw Error('취소 응답의 작업 정보를 확인하지 못했어요.')
+      if(!valid(job)||job.job_id!==id||job.module_id!==row.module_id||job.target_date!==row.target_date||job.mode!==row.mode)throw Error('취소 응답의 작업 정보 확인 실패')
       this.observe(job)
-      this.patch({cancelling:'',cancelRequested:activeJob(job)?[...this.state.cancelRequested,id]:this.state.cancelRequested.filter(value=>value!==id),notice:activeJob(job)?'취소를 요청했어요. 서버가 종료 상태를 확정할 때까지 기다려 주세요.':'서버가 확정한 작업 상태를 반영했어요.'})
+      this.patch({cancelling:'',cancelRequested:activeJob(job)?[...this.state.cancelRequested,id]:this.state.cancelRequested.filter(value=>value!==id),notice:activeJob(job)?'취소를 요청함 · 서버가 종료 상태를 확정할 때까지 대기':'서버가 확정한 작업 상태를 반영함'})
       await this.refresh();return true
     }catch(error){if(serial===this.serial&&!this.disposed)this.patch({queueError:error instanceof Error?error.message:'취소 요청 실패'});return false}
     finally{if(serial===this.serial&&!this.disposed){this.patch({cancelling:''});this.schedule()}}

@@ -38,8 +38,8 @@ export function BackendConnectionNotice({ onRecovered }: { onRecovered?: () => v
   const failed = status.state === 'failed' || status.state === 'stopped'
   const message = startupFailure(status.code)
   return <aside className="backend-connection-notice" aria-label="분석 엔진 연결" role={failed ? 'alert' : 'status'}>
-    <strong>{failed ? message.title : status.state === 'stopping' ? '분석 엔진을 종료하고 있어요' : '분석 엔진을 연결하고 있어요'}</strong>
-    {failed && <><p>{message.action}</p><details><summary>해결 방법과 진단 코드</summary><p>반복되는 경우 진단 코드와 발생 시점을 담당자에게 전달해 주세요. 기존 결과는 보존하고, 결과 폴더를 임의로 삭제하거나 덮어쓰지 마세요.</p><span className="caption">진단 코드: {message.code}</span><p>설치본에는 Python이 포함돼요. 별도로 Python을 설치할 필요는 없어요.</p></details></>}
+    <strong>{failed ? message.title : status.state === 'stopping' ? '분석 엔진 종료 중' : '분석 엔진 연결 중'}</strong>
+    {failed && <><p>{message.action}</p><details><summary>해결 방법과 진단 코드</summary><p>반복되는 경우 진단 코드와 발생 시점을 담당자에게 전달 필요 · 기존 결과는 보존하고, 결과 폴더를 임의로 삭제하거나 덮어쓰기 금지</p><span className="caption">진단 코드: {message.code}</span><p>설치본에는 Python이 포함됨 · 별도로 Python을 설치할 필요는 없음</p></details></>}
     {(failed || retrying) && <Button variant="outline" size="sm" disabled={retrying} onClick={() => void retry()}>{retrying ? '다시 연결하는 중…' : '다시 연결'}</Button>}
   </aside>
 }

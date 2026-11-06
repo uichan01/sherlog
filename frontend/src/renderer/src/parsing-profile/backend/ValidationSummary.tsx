@@ -2,17 +2,17 @@ import type { ApiProfileValidation } from '../../../../shared/api-types.ts'
 
 const kinds = [['sequence','Sequence'], ['submodule','Submodule'], ['alarm','Alarm']] as const
 const warningLabels: Record<string,string> = {
-  ALARM_UNAVAILABLE_ACCEPTED: '알람 로그 없이 검사한 결과예요.',
-  ALARM_UNAVAILABLE_NOT_ACCEPTED: '알람 로그를 읽지 못했어요. 경로를 확인하거나 제외에 동의해 주세요.',
-  UNKNOWN_FILES: '프로파일에 맞는 종류를 찾지 못한 파일이 있어요.',
-  REQUIRED_LOG_TYPE_MISSING: '필수 로그인 Sequence 또는 Submodule의 검사 결과가 없어요. 파일과 프로파일 규칙을 확인해 주세요.',
-  PARTIAL_PARSE_COVERAGE: '검사한 표본 중 일부 줄을 현재 프로파일로 읽지 못했어요.',
+  ALARM_UNAVAILABLE_ACCEPTED: '알람 로그 없이 검사한 결과',
+  ALARM_UNAVAILABLE_NOT_ACCEPTED: '알람 로그 읽기 실패 · 경로를 확인하거나 제외에 동의 필요',
+  UNKNOWN_FILES: '프로파일에 맞는 종류를 찾지 못한 파일이 있음',
+  REQUIRED_LOG_TYPE_MISSING: '필수 로그인 Sequence 또는 Submodule의 검사 결과가 없음 · 파일과 프로파일 규칙 확인 필요',
+  PARTIAL_PARSE_COVERAGE: '검사한 표본 중 일부 줄을 현재 프로파일로 읽기 실패',
 }
-export const profileWarningLabel = (code:string) => warningLabels[code] || '추가 확인이 필요한 검증 항목이 있어요.'
+export const profileWarningLabel = (code:string) => warningLabels[code] || '추가 확인이 필요한 검증 항목이 있음'
 export function ValidationSummary({ value, fresh }: { value: ApiProfileValidation | null; fresh: boolean }) {
   return <section className="profile-validation-summary" aria-label={value ? '실제 표본 검증 리포트' : undefined}>
-    {value && !fresh && <p className="caption profile-stale-result">이전 검사 결과예요. 현재 선택으로 다시 확인해 주세요.</p>}
-    <div className="backend-profile-scroll"><table className="sl-table" aria-label="로그 종류별 표본 검증 요약"><thead><tr><th scope="col">종류</th><th scope="col">파일</th><th scope="col" title={`파일당 앞 최대 ${value?.report.max_lines ?? 200}줄의 표본이에요.`}>표본 줄 수</th><th scope="col">표본 읽기 결과</th></tr></thead><tbody>{kinds.map(([kind,label]) => {
+    {value && !fresh && <p className="caption profile-stale-result">이전 검사 결과 · 현재 선택으로 다시 확인 필요</p>}
+    <div className="backend-profile-scroll"><table className="sl-table" aria-label="로그 종류별 표본 검증 요약"><thead><tr><th scope="col">종류</th><th scope="col">파일</th><th scope="col" title={`파일당 앞 최대 ${value?.report.max_lines ?? 200}줄의 표본`}>표본 줄 수</th><th scope="col">표본 읽기 결과</th></tr></thead><tbody>{kinds.map(([kind,label]) => {
       const row = value?.report.log_types.find(item => item.log_type === kind)
       const files = value?.files.filter(file => file.log_type === kind) || []
       const firstName = files[0]?.source_file.split(/[\\/]/).at(-1)

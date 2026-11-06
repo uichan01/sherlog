@@ -35,7 +35,7 @@ export class ReviewModel {
   setFeedback(feedback: string) { if (this.state.busy === 'idle') this.patch({ feedback: feedback.slice(0, 1000) }) }
   async propose() {
     if (this.state.busy === 'approving') return
-    if (!validLaunch(this.launch)) { this.patch({ error: '이름과 세 종류 샘플 구성을 확인해 주세요.', failedAction: 'propose' }); return }
+    if (!validLaunch(this.launch)) { this.patch({ error: '이름과 세 종류 샘플 구성 확인 필요', failedAction: 'propose' }); return }
     const { request, signal } = this.start('proposing'); const version = (this.state.candidate?.version || 0) + 1
     this.patch({ report: null })
     try {
@@ -43,7 +43,7 @@ export class ReviewModel {
       if (request !== this.request) return
       if (!validCandidate(candidate, this.launch, version)) throw new Error('Invalid candidate')
       this.patch({ candidate: structuredClone(candidate), busy: 'idle' })
-    } catch { if (request === this.request) this.patch({ busy: 'idle', error: '목업 후보를 준비하지 못했어요. 다시 요청해 주세요.', failedAction: 'propose' }) }
+    } catch { if (request === this.request) this.patch({ busy: 'idle', error: '목업 후보 준비 실패 · 다시 요청 필요', failedAction: 'propose' }) }
   }
   editRule(id: string, change: Pick<Partial<ReviewRule>, 'pattern' | 'mode'>) {
     if (!this.state.candidate || ['proposing', 'approving'].includes(this.state.busy)) return
@@ -55,8 +55,8 @@ export class ReviewModel {
     this.patch({ candidate, report: null, busy: 'idle', accepted: false, error: '', failedAction: null })
   }
   draftProblem(): string {
-    if (!this.state.candidate) return '먼저 목업 후보를 준비해 주세요.'
-    if (this.state.candidate.rules.some(rule => rule.mode === 'extract' && !rule.pattern.trim())) return '추출할 규칙의 패턴을 입력해 주세요.'
+    if (!this.state.candidate) return '먼저 목업 후보 준비 필요'
+    if (this.state.candidate.rules.some(rule => rule.mode === 'extract' && !rule.pattern.trim())) return '추출할 규칙의 패턴 입력 필요'
     return ''
   }
   async validate() {
@@ -67,16 +67,16 @@ export class ReviewModel {
       if (request !== this.request) return
       if (!validReport(report, candidate)) throw new Error('Invalid report')
       this.patch({ report: structuredClone(report), busy: 'idle' })
-    } catch { if (request === this.request) this.patch({ busy: 'idle', error: '목업 검증을 완료하지 못했어요. 다시 검증해 주세요.', failedAction: 'validate' }) }
+    } catch { if (request === this.request) this.patch({ busy: 'idle', error: '목업 검증 완료 실패 · 다시 검증 필요', failedAction: 'validate' }) }
   }
   acceptWarnings(accepted: boolean) { if (this.state.report && this.state.busy === 'idle') this.patch({ accepted }) }
   blockedReason(): string {
-    if (this.state.busy !== 'idle') return '진행 중인 요청이 끝날 때까지 기다려 주세요.'
-    if (this.state.error) return '실패한 요청을 다시 확인해 주세요.'
+    if (this.state.busy !== 'idle') return '진행 중인 요청이 끝날 때까지 대기'
+    if (this.state.error) return '실패한 요청을 다시 확인 필요'
     if (this.draftProblem()) return this.draftProblem()
-    if (!this.state.report || this.state.report.candidateKey !== candidateKey(this.state.candidate!)) return '현재 규칙을 검증한 뒤 승인할 수 있어요.'
-    if (!this.state.report.canProceed) return '필수 규칙을 추출 모드로 복구하고 다시 검증해 주세요.'
-    if (!this.state.accepted) return '검증 경고와 목업 저장 범위를 확인해 주세요.'
+    if (!this.state.report || this.state.report.candidateKey !== candidateKey(this.state.candidate!)) return '현재 규칙을 검증한 뒤 승인 가능'
+    if (!this.state.report.canProceed) return '필수 규칙을 추출 모드로 복구하고 다시 검증 필요'
+    if (!this.state.accepted) return '검증 경고와 목업 저장 범위 확인 필요'
     return ''
   }
   async approve(): Promise<ReviewApproval | null> {
@@ -88,7 +88,7 @@ export class ReviewModel {
       const profile = approval.profile
       if (approval.source !== 'mock' || approval.launchKey !== candidate.launchKey || approval.candidateKey !== candidateKey(candidate) || !profile.id.startsWith('MOCK-APPROVED-') || profile.status !== 'approved' || profile.name !== candidate.name || profile.version !== candidate.version || !LOG_TYPES.every(kind => profile.sampleReadCounts[kind] === report.counts[kind].parsed)) throw new Error('Invalid approval')
       this.patch({ busy: 'idle', accepted: true }); return structuredClone(approval)
-    } catch { if (request === this.request) this.patch({ busy: 'idle', error: '목업 승인을 완료하지 못했어요. 확인 후 다시 승인해 주세요.', failedAction: 'approve', accepted: true }); return null }
+    } catch { if (request === this.request) this.patch({ busy: 'idle', error: '목업 승인 완료 실패 · 확인 후 다시 승인 필요', failedAction: 'approve', accepted: true }); return null }
   }
   retry() { if (this.state.failedAction === 'propose') return this.propose(); if (this.state.failedAction === 'validate') return this.validate(); this.patch({ error: '', failedAction: null }); return Promise.resolve() }
   cancelPending = () => { this.abort?.abort(); this.request++; this.patch({ busy: 'idle' }) }

@@ -16,7 +16,7 @@
 .settings-field [data-slot='select-trigger'] { background: var(--fill-weak); color: var(--fg); border: 1px solid var(--line-control); border-radius: var(--radius-m); padding: 6px 34px 6px 8px; height: var(--control-m); min-width: 0; width: 100%; font: inherit; }
 .settings-field input[aria-invalid='true'] { border-color: var(--danger); }
 .settings-main .settings-field-error { color: var(--danger); }
-.settings-table td > .sh-button { margin-top: var(--space-2); }.settings-table input.mono-2 { font-family: var(--font-mono); font-size: 13px; }
+.settings-table td > .sh-button { margin-top: var(--space-2); }.settings-table input.mono-2 { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 13px; }
 .settings-defaults { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-6); }.settings-defaults > p, .settings-defaults > .sl-check { align-self: center; }
 .settings-notice { min-height: 20px; }
 .settings-savebar { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--surface); margin-top: auto; flex-wrap: wrap; }
@@ -26,7 +26,7 @@
 @media(max-width:700px) { .settings-defaults { grid-template-columns: 1fr; } }
 
 .settings-main .settings-table td { vertical-align: middle; padding-block: var(--space-2); font-size: 13px; }
-.settings-main .settings-table td.mono-2 { font-family: var(--font-mono); font-size: 13px; }
+.settings-main .settings-table td.mono-2 { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 13px; }
 .settings-main .settings-table td .caption { display: block; margin-top: var(--space-1); font-size: 11px; }
 .settings-row-actions { display: flex; gap: var(--space-1); flex-wrap: nowrap; }
 .settings-row-actions .sh-button svg { width: 16px; height: 16px; stroke-width: 1.5; }

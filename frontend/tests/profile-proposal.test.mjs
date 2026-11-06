@@ -17,7 +17,7 @@ test('unlisted files and unsupported kinds cannot become samples; reload clears 
  const f=fixture();await ready(f);f.model.choose({source_root:'PM1',source_file:'other'},'alarm');f.model.choose(files[0],'unknown');assert.equal(f.model.snapshot().selected.length,3);await f.model.loadAll();assert.equal(f.model.snapshot().selected.length,0);f.model.dispose()
 })
 test('settings changes and AI disabled prevent generation; input survives failures',async()=>{
- const f=fixture();await ready(f);f.settings.modules[0].root.path_template='C:/changed/{날짜}';assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/바뀌/);assert.equal(f.calls.filter(([name])=>name==='propose').length,0);f.settings.modules[0].root.path_template='C:/logs/{날짜}';f.settings.defaults.ai_enabled=false;await f.model.propose();assert.match(f.model.snapshot().error,/AI 사용 꺼짐/);assert.equal(f.model.snapshot().name,'candidate');assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
+ const f=fixture();await ready(f);f.settings.modules[0].root.path_template='C:/changed/{날짜}';assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/바뀜/);assert.equal(f.calls.filter(([name])=>name==='propose').length,0);f.settings.modules[0].root.path_template='C:/logs/{날짜}';f.settings.defaults.ai_enabled=false;await f.model.propose();assert.match(f.model.snapshot().error,/AI 사용 꺼짐/);assert.equal(f.model.snapshot().name,'candidate');assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
 })
 test('AI errors stay failures and preserve input without automatically retrying',async()=>{
  for(const code of ['AI_UNAVAILABLE','AI_TIMEOUT','RESOURCE_IN_USE','SOURCE_CHANGED','BUSY','UNSUPPORTED_PROFILE','TOKEN_BUDGET_EXCEEDED']){const f=fixture();await ready(f);f.api.proposeProfile=async()=>failure(code);assert.equal(await f.model.propose(),null);assert.ok(f.model.snapshot().error);assert.equal(f.model.snapshot().instructions,'custom request');assert.equal(f.model.snapshot().working,false);f.model.dispose()}
@@ -89,7 +89,7 @@ test('an unregistered alarm path permits same-folder alarms without making an un
 
 test('alarm path changes block submission; mismatched source and duplicate rows are rejected',async()=>{
  const f=alarmFixture();await readyAlarm(f);f.settings.alarm_roots.EQ1.path_template='C:/other/{날짜}.log'
- assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/바뀌/)
+ assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/바뀜/)
  for(const items of [[files[2]],[f.alarmFile,f.alarmFile]]){
   f.api.listCatalogFiles=async()=>ok({items,page:{provisional:false}});await f.model.load('alarm')
   assert.equal(f.model.snapshot().catalogs.alarm.page,null);assert.ok(f.model.snapshot().catalogs.alarm.error)
@@ -118,7 +118,7 @@ test('the combined selection limit permits more than twenty files and caps both 
 })
 
 test('AI unavailable distinguishes public failure stages and preserves a safe request id',async()=>{
- for(const [message,expected] of [['AI 프로파일 생성기가 연결되지 않았습니다.',/초기화/],['AI 제공자 또는 토크나이저를 사용할 수 없습니다.',/입력 준비/],['AI 제공자를 사용할 수 없습니다.',/요청 처리 중/],['PRIVATE_PROVIDER_TEXT',/AI 생성 요청을 처리하지 못했어요/]]){
+ for(const [message,expected] of [['AI 프로파일 생성기가 연결되지 않았습니다.',/초기화/],['AI 제공자 또는 토크나이저를 사용할 수 없습니다.',/입력 준비/],['AI 제공자를 사용할 수 없습니다.',/요청 처리 중/],['PRIVATE_PROVIDER_TEXT',/AI 생성 요청 처리 실패/]]){
   const f=fixture();await ready(f);f.api.proposeProfile=async()=>({ok:false,status:503,error:{code:'AI_UNAVAILABLE',message,request_id:'safe-id_123'}})
   assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,expected);assert.match(f.model.snapshot().error,/safe-id_123/);assert.ok(!f.model.snapshot().error.includes('PRIVATE_PROVIDER_TEXT'));assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
  }

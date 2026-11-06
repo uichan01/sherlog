@@ -32,10 +32,10 @@ async function launch(name,extra={}){app=await electron.launch({args:[root,`--us
  await app.close();app=null
  await launch('failed',{SHERLOG_PYTHON_EXECUTABLE:join(directory,'missing-python.exe')})
  const notice=page.getByRole('alert',{name:'분석 엔진 연결',exact:true})
- await expect(notice).toContainText('분석 엔진을 실행하지 못했어요',{timeout:25000})
- await notice.getByText('해결 방법과 진단 코드',{exact:true}).click();await expect(notice).toContainText('BACKEND_START_FAILED');await expect(notice).toContainText('삭제하거나 덮어쓰지 마세요')
+ await expect(notice).toContainText('분석 엔진 실행 실패',{timeout:25000})
+ await notice.getByText('해결 방법과 진단 코드',{exact:true}).click();await expect(notice).toContainText('BACKEND_START_FAILED');await expect(notice).toContainText('삭제하거나 덮어쓰기 금지')
  await page.screenshot({path:join(output,'startup-failure.png'),fullPage:true})
- await notice.getByRole('button',{name:'다시 연결',exact:true}).click();await expect(notice).toContainText('분석 엔진을 실행하지 못했어요')
+ await notice.getByRole('button',{name:'다시 연결',exact:true}).click();await expect(notice).toContainText('분석 엔진 실행 실패')
  await app.close();app=null
  // Browser-only component harness: deferred replies exercise races without stopping a real backend.
  server=spawn(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'--config','vite.web.config.ts','--port','5199','--strictPort'],{cwd:root,env,stdio:'pipe'})
@@ -49,7 +49,7 @@ async function launch(name,extra={}){app=await electron.launch({args:[root,`--us
    window.sherlog={backend:{getConnectionStatus:()=>{window.polls++;if(window.polls===1)return Promise.resolve({state:'failed',code:'BACKEND_EXITED'});return new Promise(resolve=>window.resolvePoll=resolve)},restart:()=>{window.calls++;return new Promise(resolve=>window.resolveRestart=resolve)}}}
    window.testRoot=mountConnectionNotice(()=>window.recovered++)
  },root)
- await expect(page.getByRole('alert',{name:'분석 엔진 연결'})).toContainText('분석 엔진이 종료됐어요')
+ await expect(page.getByRole('alert',{name:'분석 엔진 연결'})).toContainText('분석 엔진이 종료됨')
  await expect.poll(()=>page.evaluate(()=>window.polls)).toBe(2)
  await page.getByRole('button',{name:'다시 연결',exact:true}).click()
  await page.evaluate(()=>{document.querySelector('.backend-connection-notice button').click();window.resolvePoll({state:'failed',code:'BACKEND_EXITED'})})
@@ -61,8 +61,8 @@ async function launch(name,extra={}){app=await electron.launch({args:[root,`--us
    window.sherlog={backend:{getConnectionStatus:()=>Promise.reject(Error('private path')),restart:()=>Promise.reject(Error('private token'))}}
    window.testRoot=mountConnectionNotice(()=>window.recovered++)
  },root)
- await expect(page.getByRole('alert',{name:'분석 엔진 연결'})).toContainText('연결 상태를 가져오지 못했어요')
- await page.getByRole('button',{name:'다시 연결',exact:true}).click();await expect(page.getByRole('alert',{name:'분석 엔진 연결'})).toContainText('연결 상태를 가져오지 못했어요')
+ await expect(page.getByRole('alert',{name:'분석 엔진 연결'})).toContainText('연결 상태 가져오기 실패')
+ await page.getByRole('button',{name:'다시 연결',exact:true}).click();await expect(page.getByRole('alert',{name:'분석 엔진 연결'})).toContainText('연결 상태 가져오기 실패')
  await expect(page.locator('.backend-connection-notice')).not.toContainText('private')
  await page.evaluate(()=>window.testRoot.unmount())
  writeFileSync(join(output,'startup-guidance-smoke.json'),JSON.stringify({timestamp:new Date().toISOString(),directory,passed:['real Electron icon-only help; no inline guide','guide keyboard dismissal/focus and light/dark','real settings save and reload keep icon help available','missing Python diagnostic and retry','browser mock disclosure and no false startup error','deferred poll cannot overwrite retry; duplicate retry prevented']},null,2))

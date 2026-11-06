@@ -27,7 +27,7 @@ export function GlobalSearch({ modules, availableResults, onNavigate }: { module
       {results.map((item,index)=><button type="button" role="option" tabIndex={-1} id={`${listId}-${index}`} aria-selected={index===active} disabled={item.unavailable} key={item.id} onMouseDown={event=>event.preventDefault()} onClick={()=>choose(index)} onMouseEnter={()=>setActive(index)}>
         <span><strong>{item.label}</strong><small>{item.description}</small></span>{item.unavailable&&<em>결과 필요</em>}
       </button>)}
-      {!results.length&&<p role="status">일치하는 화면이나 모듈이 없어요.</p>}
+      {!results.length&&<p role="status">일치하는 화면이나 모듈이 없음</p>}
     </div>}
   </div>
 }
