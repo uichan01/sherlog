@@ -9,7 +9,7 @@ import { operationChannel } from '../src/shared/backend.ts'
 test('only implemented operations and declared input fields can reach HTTP', () => {
   assert.equal(validate({not:{type:'null'}},null),false)
   assert.equal(validate({type:'array',uniqueItems:true},[{a:1,b:2},{b:2,a:1}]),false)
-  assert.equal(operationIds.length,46)
+  assert.equal(operationIds.length,47)
   for (const [operation, input] of [
     ['getHealth',{url:'http://outside'}],['getHealth',{headers:{'X-Sherlog-Session':'forged'}}],
     ['getSource',{path:{job_id:'j1'},query:{event_id:'e',before:16}}],
@@ -48,6 +48,9 @@ test('only implemented operations and declared input fields can reach HTTP', () 
   assert.equal(deletion.path,'/api/jobs/job%20%3F%2F')
   assert.equal(deletion.method,'DELETE')
   assert.throws(()=>prepareOperation('deleteJob',{path:{job_id:'j1'},body:{}}))
+  const removal=prepareOperation('deleteProfile',{query:{profile_version:'수동/규칙 ?-v1'},if_match:'"t"'})
+  assert.deepEqual([removal.method,removal.path,removal.ifMatch,removal.body],['DELETE','/api/profiles/detail?profile_version=%EC%88%98%EB%8F%99%2F%EA%B7%9C%EC%B9%99+%3F-v1','"t"',undefined])
+  assert.throws(()=>prepareOperation('deleteProfile',{query:{profile_version:'a-v1'}}))  // -349: If-Match is required
   const feedback=prepareOperation('appendFeedback',{path:{job_id:'j1',incident_id:'incident ?/'},body:{action:'note',note:'사용자 메모'}})
   assert.equal(feedback.path,'/api/jobs/j1/incidents/incident%20%3F%2F/feedback')
   assert.equal(feedback.method,'POST')
