@@ -1,5 +1,6 @@
 """Read-only keyset pages and size-bounded terminal code-result caching."""
 from base64 import urlsafe_b64decode, urlsafe_b64encode
+from bisect import bisect_left, bisect_right
 from collections import Counter, OrderedDict
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -74,11 +75,12 @@ class ExecutionService:
 
     def detail(self, job_id, execution_id):
         with self.snapshot() as unit:
-            job_row(unit, job_id)
+            job = job_row(unit, job_id)
             row = unit.fetchone('SELECT * FROM execution WHERE job_id=? AND execution_id=?', (job_id, execution_id))
             if row is None:
                 raise ApiError(404, 'RESOURCE_NOT_FOUND', '실행을 찾을 수 없습니다.')
             result = ExecutionResolver(unit, job_id, [row]).restore(row)
+            result = self._counts(unit, job, [result])[0]
             self.bounded(result)
             return result
 
@@ -131,7 +133,7 @@ class ExecutionService:
                 if more or len(rows) < step:
                     break
                 anchor = [rows[-1]['ordinal'], rows[-1]['execution_id']]
-            items = items[:limit]
+            items = self._counts(unit, job, items[:limit])
             if direction == 'before':
                 items.reverse()
             next_cursor = previous_cursor = None
@@ -143,6 +145,47 @@ class ExecutionService:
             result = ExecutionPage(items=items, page={'next_cursor': next_cursor, 'previous_cursor': previous_cursor, 'provisional': provisional})
             self.bounded(result)
             return result
+
+    @staticmethod
+    def _counts(unit, job, items):
+        """-336: per process, incident candidates owned by it and alarm_act inside its start~end.
+
+        A candidate on a Step/Function counts for its nearest process (the D04 '주의' rule). Counts are
+        computed at read time, never stored. While the job runs, or when a bound is hit, they are null,
+        never a guessed 0. Non-process rows are returned unchanged."""
+        processes = [item for item in items if item.execution_type == 'process']
+        if not processes:
+            return items
+        candidates = alarms = None
+        if job['status'] in TERMINAL:
+            rows = unit.fetchall('SELECT execution_id FROM incident WHERE job_id=? AND execution_id IS NOT NULL LIMIT ?',
+                                 (job['job_id'], MAX_EVIDENCE + 1))
+            if len(rows) <= MAX_EVIDENCE:
+                chains = ancestors(unit, job['job_id'], [row['execution_id'] for row in rows])
+                candidates = Counter()
+                for row in rows:
+                    process = nearest_process(chains.get(row['execution_id'], []))
+                    if process:
+                        candidates[process['execution_id']] += 1
+            spans = [(item.start_ts, item.end_ts) for item in processes if item.start_ts and item.end_ts]
+            if spans:
+                # (job_id, ts) index range on the page's span, then exact microsecond comparison
+                low, high = min(a for a, _ in spans)[:19], max(b for _, b in spans)[:19] + '~'
+                rows = unit.fetchall("SELECT ts FROM parsed_event WHERE job_id=? AND ts>=? AND ts<=? AND event_type='alarm_act' LIMIT ?",
+                                     (job['job_id'], low, high, MAX_EVIDENCE + 1))
+                if len(rows) <= MAX_EVIDENCE:
+                    alarms = sorted(t for t in (ts_micros(row['ts']) for row in rows) if t is not None)
+        result = []
+        for item in items:
+            if item.execution_type == 'process':
+                start, end = ts_micros(item.start_ts), ts_micros(item.end_ts)
+                alarm_count = (bisect_right(alarms, end) - bisect_left(alarms, start)
+                               if alarms is not None and start is not None and end is not None else None)
+                item = item.model_copy(update={'metrics': {**item.metrics,
+                    'candidate_count': None if candidates is None else candidates[item.execution_id],
+                    'alarm_count': alarm_count}})
+            result.append(item)
+        return result
 
     def summary(self, job_id):
         # Serialize cache fills, not progress polling. AI and feedback never enter
