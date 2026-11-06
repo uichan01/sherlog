@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BackendResultModel,attribute,duration,processId } from '../src/renderer/src/results/backend/model.ts'
+import { BackendResultModel,attribute,duration } from '../src/renderer/src/results/backend/model.ts'
 const ok=data=>({ok:true,status:200,data,etag:null}),fail=(code,status=409)=>({ok:false,status,error:{code}})
 const page={next_cursor:null,previous_cursor:null,provisional:false}
 const job={job_id:'j1',module_id:'Module1',equipment_id:'EQ1',pm:'Module1',target_date:'20261006',profile_version:'v1',mode:'full',status:'cancelled'}
@@ -58,14 +58,4 @@ test('-319: back returns to the screen the user came from, with its filters, the
  await f.model.back();assert.equal(f.model.snapshot().view,'incidents');assert.deepEqual(f.model.snapshot().history,[])
  await f.model.back();assert.equal(f.model.snapshot().view,'list')
  f.model.dispose()
-})
-
-test('-335 process ID shows LOT · PJ, POST only PJ; the full Job ID stays in the attribute',()=>{
- const ok=value=>({state:'confirmed',value,candidates:[{value,event_ids:['e:1']}]}),none={state:'missing',value:null,candidates:[]}
- const row=(key,lot)=>({attributes:{process_key:key,lot}})
- assert.equal(processId(row(ok('DUMMYLOT001_PJ1@261006001100'),ok('DUMMYLOT001'))),'DUMMYLOT001 · PJ1')
- assert.equal(processId(row(ok('PJ1@261006003316'),none)),'PJ1')  // POST lines carry no LOT
- assert.equal(processId(row(ok('LOT_A_PJ2@261006010101'),ok('LOT_A'))),'LOT_A · PJ2')  // an underscore inside the LOT is kept
- assert.equal(processId(row(none,none)),'—')
- assert.match(processId(row({state:'conflict',value:null,candidates:[{value:'A_PJ1@1'},{value:'A_PJ1@2'}]},ok('A'))),/충돌/)
 })

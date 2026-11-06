@@ -19,7 +19,7 @@ import { Card } from '../../components/ui/card'
 import { Badge } from '../../components/ui/badge'
 import { Alert, AlertTitle, AlertDescription } from '../../components/ui/alert'
 import { SelectableTableRow } from '../../components/ui/selectable-table-row'
-import { attribute, duration, executionStatus, processId, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
+import { attribute, duration, executionStatus, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
 import '../style.css'
 import './style.css'
 
@@ -28,7 +28,7 @@ const viewTitles={list:'공정 분석 결과',detail:'실행 상세',timeline:'�
 // -319: time of day; the date only when an event is not on the analysed day (a process can cross midnight)
 const logTime=(ts:string|null|undefined,day:string)=>{if(!ts)return '—';const [date,time]=ts.split('T');return time===undefined||date===day?time??date:`${date.slice(5).replace('-','/')} ${time}`}
 // -318: the process key (LOT_PJ@time / PJ@time) first, then type·recipe·start
-function timelineLabel(load:{data:ApiExecution|null;error:string},id:string,day:string){const row=load.data;if(!row||row.execution_id!==id)return load.error?'공정 정보 조회 실패':'공정 정보 조회 중';const key=row.attributes.process_key;return [key.state==='confirmed'?processId(row):null,row.process_type,attribute(row.attributes.recipe),row.start_ts?`${logTime(row.start_ts,day)} 시작`:null].filter(Boolean).join(' · ')}
+function timelineLabel(load:{data:ApiExecution|null;error:string},id:string,day:string){const row=load.data;if(!row||row.execution_id!==id)return load.error?'공정 정보 조회 실패':'공정 정보 조회 중';const key=row.attributes.process_key;return [key.state==='confirmed'?key.value:null,row.process_type,attribute(row.attributes.recipe),row.start_ts?`${logTime(row.start_ts,day)} 시작`:null].filter(Boolean).join(' · ')}
 const executionTone=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'stopped':row.pairing_status==='paired'?'normal':row.pairing_status==='range_cut'||row.pairing_status==='boundary_only'?'unknown':'warning'
 const executionTime=(value:string|null)=>value?value.includes('T')?value.split('T')[1]:value:'—'
 const executionDuration=(row:ApiExecution)=>row.duration.value_ms===null?'—':row.duration.value_ms>=1000?`${(row.duration.value_ms/1000).toLocaleString('ko-KR',{maximumFractionDigits:3})}s`:`${row.duration.value_ms.toLocaleString('ko-KR',{maximumFractionDigits:3})}ms`
@@ -54,7 +54,7 @@ function Executions({data,busy,pairProcesses=false,onSelect,onTimeline,onPage}:{
   }
   return <><div className="result-table-scroll"><table className="sl-table actual-executions" aria-label="실제 공정 실행 목록"><thead><tr>{['공정 ID','공정','레시피','슬롯','시작','소요','후보','알람','상태','보기'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{displayRows.map(row=>{
     return <tr key={row.execution_id} className={row.process_type==='POST'?'result-post':''}>
-      <td className="mono-2 actual-process-key" title={`Job ID ${attribute(row.attributes.process_key)}`}>{processId(row)}</td>
+      <td className="mono-2 actual-process-key" title={`${attribute(row.attributes.process_key)} · Run PROCESS 줄의 LOT_PJ@시각(POST는 PJ@시각)`}>{attribute(row.attributes.process_key)}</td>
       <td>{show(row.process_type)}</td>
       <td>{attribute(row.attributes.recipe)}</td>
       <td>{attribute(row.attributes.slot)}</td>
