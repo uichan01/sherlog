@@ -8,7 +8,7 @@ import { CsvExport } from './CsvExport'
 import { ResultTargetSwitcher } from './ResultTargetSwitcher'
 import { EvidencePresentation } from './FloatingEvidence'
 import { TimelineSourceEvidence } from './TimelineSourceEvidence'
-import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { ApiExecution, ApiExecutionPage, ApiEventType, ApiLevel, ApiPageInfo, ApiJobProgress } from '../../../../shared/api-types.ts'
 import type { BackendApi } from '../../../../shared/backend.ts'
 import type { ResultNavigationRequest } from '../../components/navigation'
@@ -19,7 +19,7 @@ import { Card } from '../../components/ui/card'
 import { Badge } from '../../components/ui/badge'
 import { Alert, AlertTitle, AlertDescription } from '../../components/ui/alert'
 import { SelectableTableRow } from '../../components/ui/selectable-table-row'
-import { attribute, clockTime, duration, executionStatus, jobLogTypes, processSubmodules, shortDuration, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
+import { attribute, clockTime, displayTime, duration, executionStatus, jobLogTypes, parseTime, processSubmodules, shortDuration, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
 import '../style.css'
 import './style.css'
 
@@ -27,8 +27,6 @@ const show=(value:unknown)=>value===null||value===undefined?'—':String(value)
 const incidentCount=(value:unknown)=>typeof value==='number'&&Number.isInteger(value)&&value>0?String(value):''
 const viewTitles={list:'공정 분석 결과',detail:'실행 상세',timeline:'공정 타임라인',incidents:'이상 분석'} as const
 // -319: time of day; the date only when an event is not on the analysed day (a process can cross midnight)
-// -364: the whole date field opens the picker (its icon is hidden); typing still works
-const openPicker=(event:MouseEvent<HTMLInputElement>)=>{try{event.currentTarget.showPicker()}catch{/* not allowed here: typing still works */}}
 const logTime=(ts:string|null|undefined,day:string)=>{if(!ts)return '—';const [date,full]=ts.split('T'),time=full?.split('.')[0];return time===undefined||date===day?time??date:`${date.slice(5).replace('-','/')} ${time}`}
 // -318: the process key (LOT_PJ@time / PJ@time) first, then type·recipe·start
 function timelineLabel(load:{data:ApiExecution|null;error:string},id:string,day:string){const row=load.data;if(!row||row.execution_id!==id)return load.error?'공정 정보 조회 실패':'공정 정보 조회 중';const key=row.attributes.process_key;return [key.state==='confirmed'?key.value:null,row.process_type,attribute(row.attributes.recipe),row.start_ts?`${logTime(row.start_ts,day)} 시작`:null].filter(Boolean).join(' · ')}
@@ -169,7 +167,17 @@ function TimelineForm({busy,onApply,initialFilters,actions,logTypes,submodules}:
   const quick=(next:TimelineFilters)=>{setFilters(next);apply(next)}
   return <form className="actual-timeline-filters" onSubmit={e=>{e.preventDefault();apply(filters)}}>
     <div className="result-filter-row actual-timeline-quick"><label>레벨<SherlogSelect value={filters.level||''} disabled={busy} onChange={e=>quick({...filters,level:(e.target.value||undefined) as ApiLevel|undefined})}><option value="">전체</option>{['ERROR','WARN','INFO','DEBUG'].map(s=><option key={s}>{s}</option>)}</SherlogSelect></label><label className="sl-check" title="오류·알람 앞뒤 15개 이벤트만"><input type="checkbox" disabled={busy} checked={Boolean(filters.near_errors)} onChange={e=>quick({...filters,near_errors:e.target.checked||undefined})}/>오류·알람 주변만</label><Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={()=>setOpen(value=>!value)}><SlidersHorizontal aria-hidden="true"/>필터{more?` ${more}`:''}</Button><div className="actual-timeline-actions">{actions}</div></div>
-    {open&&<div className="result-filter-row actual-timeline-more"><label>로그 종류<SherlogSelect value={filters.log_type||''} disabled={logTypes===null} title={logTypes?.length===0?'로그 종류 목록을 불러오지 못함':undefined} onChange={e=>setFilters({...filters,log_type:e.target.value||undefined})}><option value="">전체</option>{[...new Set([...(logTypes??[]),...(filters.log_type?[filters.log_type]:[])])].map(s=><option key={s}>{s}</option>)}</SherlogSelect></label><label>서브모듈<SherlogSelect value={filters.submodule||''} disabled={submodules===null} title={submodules?.length===0?'서브모듈 목록을 불러오지 못함':undefined} onChange={e=>setFilters({...filters,submodule:e.target.value||undefined})}><option value="">전체</option>{[...new Set([...(submodules??[]),...(filters.submodule?[filters.submodule]:[])])].map(s=><option key={s}>{s}</option>)}</SherlogSelect></label><label>이벤트 종류<SherlogSelect value={filters.event_type||''} onChange={e=>setFilters({...filters,event_type:(e.target.value||undefined) as ApiEventType|undefined})}><option value="">전체</option>{types.map(s=><option key={s}>{s}</option>)}</SherlogSelect></label><label>시작 시각<input type="datetime-local" step="any" value={filters.start||''} onClick={openPicker} onChange={e=>setFilters({...filters,start:e.target.value||undefined})}/></label><label>끝 시각 · 미포함<input type="datetime-local" step="any" value={filters.end||''} onClick={openPicker} onChange={e=>setFilters({...filters,end:e.target.value||undefined})}/></label><div className="actual-timeline-more-actions"><Button variant="outline" size="sm" type="submit" aria-label="타임라인 필터 적용" disabled={busy}>적용</Button><Button type="button" variant="outline" size="sm" aria-label="타임라인 필터 초기화" disabled={busy} onClick={()=>{setFilters({});setError('');onApply({})}}>초기화</Button></div></div>}
+    {open&&<div className="result-filter-row actual-timeline-more"><label>로그 종류<SherlogSelect value={filters.log_type||''} disabled={logTypes===null} title={logTypes?.length===0?'로그 종류 목록을 불러오지 못함':undefined} onChange={e=>setFilters({...filters,log_type:e.target.value||undefined})}><option value="">전체</option>{[...new Set([...(logTypes??[]),...(filters.log_type?[filters.log_type]:[])])].map(s=><option key={s}>{s}</option>)}</SherlogSelect></label><label>서브모듈<SherlogSelect value={filters.submodule||''} disabled={submodules===null} title={submodules?.length===0?'서브모듈 목록을 불러오지 못함':undefined} onChange={e=>setFilters({...filters,submodule:e.target.value||undefined})}><option value="">전체</option>{[...new Set([...(submodules??[]),...(filters.submodule?[filters.submodule]:[])])].map(s=><option key={s}>{s}</option>)}</SherlogSelect></label><label>이벤트 종류<SherlogSelect value={filters.event_type||''} onChange={e=>setFilters({...filters,event_type:(e.target.value||undefined) as ApiEventType|undefined})}><option value="">전체</option>{types.map(s=><option key={s}>{s}</option>)}</SherlogSelect></label><DateTimeField label="시작" value={filters.start} onChange={start=>setFilters(current=>({...current,start}))}/><DateTimeField label="끝" title="끝 시각은 포함하지 않음" value={filters.end} onChange={end=>setFilters(current=>({...current,end}))}/><div className="actual-timeline-more-actions"><Button variant="outline" size="sm" type="submit" aria-label="타임라인 필터 적용" disabled={busy}>적용</Button><Button type="button" variant="outline" size="sm" aria-label="타임라인 필터 초기화" disabled={busy} onClick={()=>{setFilters({});setError('');onApply({})}}>초기화</Button></div></div>}
     {error&&<p role="alert">{error}</p>}
   </form>
+}
+// -371: 24h text field (typing works) over a hidden native picker that opens on click; invalid text is marked, not applied
+function DateTimeField({label,value,onChange,title}:{label:string;value?:string;onChange:(value?:string)=>void;title?:string}){
+  const picker=useRef<HTMLInputElement>(null),[draft,setDraft]=useState(displayTime(value)),[invalid,setInvalid]=useState(false)
+  useEffect(()=>{setDraft(displayTime(value));setInvalid(false)},[value])
+  const commit=()=>{const next=parseTime(draft);if(next===null){setInvalid(true);return}setInvalid(false);if(next!==value)onChange(next)}
+  return <label title={title}>{label}<span className="actual-time-field"><input type="text" inputMode="numeric" value={draft} placeholder="YYYY-MM-DD HH:MM:SS" aria-invalid={invalid||undefined}
+    onChange={e=>{setDraft(e.target.value);setInvalid(false)}} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();commit()}}}
+    onClick={()=>{try{picker.current?.showPicker()}catch{/* not allowed here: typing still works */}}}/>
+    <input ref={picker} type="datetime-local" step="1" tabIndex={-1} aria-hidden="true" value={value?.slice(0,19)??''} onChange={e=>onChange(parseTime(e.target.value)??undefined)}/></span></label>
 }

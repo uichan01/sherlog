@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BackendResultModel,attribute,duration,clockTime,shortDuration,jobLogTypes,processSubmodules } from '../src/renderer/src/results/backend/model.ts'
+import { BackendResultModel,attribute,duration,clockTime,shortDuration,jobLogTypes,processSubmodules,displayTime,parseTime } from '../src/renderer/src/results/backend/model.ts'
 const ok=data=>({ok:true,status:200,data,etag:null}),fail=(code,status=409)=>({ok:false,status,error:{code}})
 const page={next_cursor:null,previous_cursor:null,provisional:false}
 const job={job_id:'j1',module_id:'Module1',equipment_id:'EQ1',pm:'Module1',target_date:'20261006',profile_version:'v1',mode:'full',status:'cancelled'}
@@ -92,4 +92,15 @@ test('-370 the submodule filter lists the distinct submodules of the process acr
  assert.deepEqual(calls.map(c=>[c.path.job_id,c.query.execution_id,c.query.limit,c.query.cursor]),[['j1','p1',500,undefined],['j1','p1',500,'c2']])
  await assert.rejects(processSubmodules({getTimeline:async()=>({ok:false,error:{code:'RESOURCE_NOT_FOUND'}})},'j1','p1'),/RESOURCE_NOT_FOUND/)
  let n=0;assert.equal((await processSubmodules({getTimeline:async()=>({ok:true,data:{items:[ev(`s${n++}`)],page:{next_cursor:'x'}}})},'j1','p1',2)).length,2)  // page cap
+})
+
+test('-371 filter times show and parse as 24h YYYY-MM-DD HH:MM:SS',()=>{
+ assert.equal(displayTime('2026-10-06T13:47:54.123'),'2026-10-06 13:47:54')
+ assert.equal(displayTime('2026-10-06T13:47'),'2026-10-06 13:47:00')  // the native picker drops zero seconds
+ assert.equal(displayTime(undefined),'')
+ assert.equal(parseTime('2026-10-06 13:47:54'),'2026-10-06T13:47:54')
+ assert.equal(parseTime(' 2026-10-06T13:47 '),'2026-10-06T13:47:00')
+ assert.equal(parseTime(''),undefined)  // empty clears the bound
+ for(const bad of ['2026-10-06','2026-13-01 00:00:00','2026-02-30 10:00:00','2026-10-06 24:00:00','2026/10/06 10:00:00','오후 04:00'])assert.equal(parseTime(bad),null,bad)
+ assert.equal(parseTime('2028-02-29 23:59:59'),'2028-02-29T23:59:59')  // leap day
 })
