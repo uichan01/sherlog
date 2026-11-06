@@ -157,6 +157,8 @@
 .actual-anomaly-evidence { overflow:auto; }.actual-anomaly-evidence table { min-width:640px;table-layout:fixed; }
 .actual-anomaly-evidence col.is-time { width:96px; }.actual-anomaly-evidence col.is-source { width:120px; }.actual-anomaly-evidence col.is-level { width:56px; }.actual-anomaly-evidence col.is-file { width:180px; }
 .actual-anomaly-evidence td { vertical-align:top;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums; }
+.actual-anomaly-evidence td.actual-anomaly-source { overflow:hidden; }
+.actual-anomaly-evidence .actual-anomaly-source>span { display:block;max-width:100%;overflow-wrap:anywhere;word-break:break-all; }
 .actual-anomaly-evidence .actual-message > span { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap; }
 .actual-anomaly-evidence td.actual-anomaly-file { overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }.actual-anomaly-evidence td.actual-anomaly-file .sh-button { white-space:nowrap; }
 .actual-anomaly-evidence .sl-table th,.actual-anomaly-evidence .sl-table td { padding:8px 10px;font-size:11px;line-height:1.4; }
