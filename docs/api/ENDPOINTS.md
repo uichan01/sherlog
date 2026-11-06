@@ -1929,7 +1929,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `lot` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `wafer` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `slot` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `process_key` | AttributeValue | 예 | 공정 구분 ID(-318): Run PROCESS 줄의 `LOT_PJ@시각`(PROC) 또는 `PJ@시각`(POST). 시작 줄 attrs의 lot·pj·job_time으로 만든다 |
+| `process_key` | AttributeValue | 예 | Job ID(-318·-339): 설비가 Run 줄에 적은 작업 식별 문자열. 시작 줄 attrs의 lot·pj·job_time으로 `LOT_PJ@시각`(lot이 없으면 `PJ@시각`)을 만든다. @ 뒤 시각은 줄 시각과 다를 수 있고(스케줄링의 job 생성 시각으로 알려짐, 미확인), 고유성과 PROC·POST 연결은 가정하지 않는다. 실행 구분은 execution_id |
 
 ### `WaferTiles`
 
