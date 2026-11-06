@@ -10,7 +10,7 @@ Toby는 **규칙이 선택한 사건 하나**를 출발점으로 로그를 조�
 - **생성 절차와 예산:** 헤더 설정을 검증한 뒤 메시지 모양을 최대 3개씩 묶어 규칙을 생성·검사한다. 설정·규칙 묶음·마지막 검토의 각 단계에서 최대 2회 수정하며, 종류 전체를 통틀어 2회라는 뜻은 아니다. 종류별 총 32회 모델 요청, 최대 3종류 병렬, API 전체 120초 및 요청별 입력+예약출력 30,000토큰 예산을 적용한다. 전체 선택 표본에 알려진 검사 실패가 남으면 저장하지 않으며, 사용자의 승인은 별도다.
 - **생성 코드 구분:** `profile_provider.py`의 `ProfileProposalProvider`는 현재 단계별 provider가 상속하는 공통 기반과 이전 비교 경로다. 표준 앱이 이 클래스를 직접 주입하는 것은 아니다. 현재 단계별 프롬프트는 `profile_staged_prompt.py`에 있다. 프로파일 생성은 Toby의 사건 탐색 라운드를 실행하지 않는다.
 - **사건 분석:** 같은 factory가 `TobyProvider`를 주입해 공개 `AnalysisService`와 연결한다. 현재 `prompt_version=toby-v4-input-quality-v1`, `input_version=toby-native-input-v2`, `context_version=toby-v1`이며 탐색 기억은 기본 활성화다. 접수·저장·조회·취소·진행 중 중복 요청 차단과 실제 모델 연결은 구현돼 있다. [분석 API](../../docs/TOBY_ANALYSIS_API.md)와 [프론트 연결](../../docs/TOBY_FRONTEND_INTEGRATION.md)을 참고한다.
-- **데스크톱 접속:** 표준 BE 부트스트랩의 접속값을 사용하며 키는 비공개 stdin 파이프로 전달한다. 현재 factory는 GPT-4o 계열 토큰 계산기를 지원한다. 기동만으로 LLM을 호출하지 않는다. [기동 지원 범위](../../docs/TOBY_ANALYSIS_API.md#표준-데스크톱-기동-연결-2026-11-04)를 따른다.
+- **데스크톱 접속:** 표준 BE 부트스트랩의 접속값을 사용하며 키는 비공개 stdin 파이프로 전달한다. 모델 ID는 제한하지 않으며, 현재 factory는 모든 모델의 입력 예산을 GPT-4o 방식으로 추정한다. 기동만으로 LLM을 호출하지 않는다. [기동 지원 범위](../../docs/TOBY_ANALYSIS_API.md#표준-데스크톱-기동-연결-2026-11-04)를 따른다.
 
 ## 실행 흐름
 
@@ -109,7 +109,7 @@ result = TobyStorageAdapter(database).analyze(
 
 `result["backend_refs"]`에는 백엔드의 문자열 `event_id`로 되돌린 `anchor_event_id`, `primary_event_id`, `first_observed_signal_id`, `last_observed_event_id`, 복수 `cause_candidates`, `sources`가 있다. 각 `sources` 항목은 `job_id`, `event_id`, `source_root`, `source_file`, `line_no`, `ts`, `source_module`을 포함한다. 경로 구분자와 시각의 문자열 표기는 BE 원문 링크 계약으로 되돌린다. `valid_for_publication`은 인용·출력 상태 검증이며 원인 정답을 뜻하지 않는다. 내부 숫자 ID는 원본 파일/행 순서로 생성된다. 공개 실행 ID는 동일한 Run 원문 또는 내용이 같은 중복 기록으로 BE 실행을 유일하게 확인할 때만 연결한다. 일치하지 않는 실행을 시간만으로 같은 실행이라고 표시하지 않는다.
 
-`count_tokens(model, messages)`에는 해당 모델·메시지 형식에 맞는 동기 토큰 계산기를 제공한다. 제공하면 각 LLM 요청 전에 계산된 입력과 예약 출력의 합이 30,000토큰 이하인지 검사한다. 현재 표준 factory는 GPT-4o의 `tiktoken` 인코딩에 메시지 포맷 비용과 128토큰 여유분을 더한다. 서버의 실제 chat template까지 동일하게 실행하는 계산은 아니므로 응답 `usage`와 구분한다. 사내 다른 모델에는 해당 토크나이저·메시지 템플릿에 맞는 계산기가 필요하다. 계산기를 제공하지 않는 독립 실험에서는 문자 수 제한만 적용되므로 30,000토큰 보장이 없다. `private_prompt_audit`에는 각 실제 요청의 system/user 전문, 모델, 예약 출력, 사전 토큰 수, 서버 사용량, 응답 원문을 기록한다. API 응답으로 보내지 말고 서버 내부 검증·재현에만 사용한다.
+`count_tokens(model, messages)`는 요청 전 입력 예산을 계산한다. 표준 factory는 모든 모델에 GPT-4o의 `tiktoken` 인코딩, 메시지 포맷 비용, 128토큰 여유분을 적용하고 추정한 입력과 예약 출력의 합이 30,000토큰을 넘으면 요청을 막는다. 다른 모델의 실제 토크나이저·chat template과 다를 수 있으므로 30,000토큰 준수를 보장하는 계산은 아니다. 사내 모델 적용 전 서버 응답 `usage`와 한도 초과 동작을 확인하고 필요하면 전용 계산기로 교체한다. 계산기를 제공하지 않는 독립 실험에서는 문자 수 제한만 적용된다. `private_prompt_audit`에는 각 실제 요청의 system/user 전문, 모델, 예약 출력, 사전 토큰 수, 서버 사용량, 응답 원문을 기록한다. API 응답으로 보내지 말고 서버 내부 검증·재현에만 사용한다.
 
 백엔드 프로파일이 한 줄의 첫 번째 수치만 구조화했더라도 공통 `insert_event`가 원문 message에서 Toby 수치·템플릿을 추출한다. 정상 비교는 기준의 included 표본을 같은 native 실행으로 매핑한 뒤 독립 실행과 같은 `normal_baseline.from_databases`로 계산한다. BE 승인 표본 5개를 과거 평가의 96개로 임의 확대하지 않는다. 비교 대상 표본이 다르면 입력 전체도 같다고 주장하지 않는다. BE duration/승인 허용범위를 Toby의 수치 min/max와 동일한 기준이라고 표시하지 않는다.
 

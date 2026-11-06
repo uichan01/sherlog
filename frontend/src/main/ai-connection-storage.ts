@@ -10,8 +10,9 @@ export class ConnectionError extends Error {
   constructor(code:AiConnectionCode){super(code);this.code=code}
 }
 const printable=(s:unknown,max:number):s is string=>typeof s==='string'&&s.length>0&&s.length<=max&&/^[!-~]+$/.test(s)
+const modelName=(s:unknown):s is string=>typeof s==='string'&&s.length>0&&s.length<=200&&s===s.trim()&&/^[ -~]+$/.test(s)
 export function validateConnection(value:AiConnection){
-  if(!printable(value.base_url,2048)||!printable(value.model,200))throw new ConnectionError('VALIDATION_ERROR')
+  if(!printable(value.base_url,2048)||!modelName(value.model))throw new ConnectionError('VALIDATION_ERROR')
   let url:URL
   try{url=new URL(value.base_url)}catch{throw new ConnectionError('VALIDATION_ERROR')}
   if(!/^https?:\/\/[^/]/i.test(value.base_url)||!['http:','https:'].includes(url.protocol)||!url.hostname||url.username||url.password||value.base_url.includes('?')||value.base_url.includes('#'))throw new ConnectionError('VALIDATION_ERROR')

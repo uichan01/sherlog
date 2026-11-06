@@ -43,7 +43,8 @@ test('encryption failure and unsupported encryption never write plaintext or rep
 })
 test('malformed input, remote HTTP keys and unreadable saved key are rejected without destructive writes',t=>{
   const {store}=fixture(t)
-  for(const value of [null,[],{}, {...input,extra:'x'}, {...input,keyAction:'unknown'}, {...input,baseUrl:'https://user:pass@example.invalid'}, {...input,baseUrl:'https://example.invalid?key=x'}, {...input,apiKey:'two words'}, {...input,model:'with space'}])assert.throws(()=>store.save(value),e=>e.code==='VALIDATION_ERROR')
+  for(const value of [null,[],{}, {...input,extra:'x'}, {...input,keyAction:'unknown'}, {...input,baseUrl:'https://user:pass@example.invalid'}, {...input,baseUrl:'https://example.invalid?key=x'}, {...input,apiKey:'two words'}, {...input,model:' leading'}, {...input,model:'trailing '}, {...input,model:'bad\nmodel'}])assert.throws(()=>store.save(value),e=>e.code==='VALIDATION_ERROR')
+  assert.equal(store.save({...input,model:'private model 120b'}).model,'private model 120b')
   assert.throws(()=>store.save({...input,baseUrl:'http://example.invalid/v1'}),e=>e.code==='INSECURE_KEY')
   store.save({...input,baseUrl:'http://127.0.0.1/v1'})
   writeFileSync(store.file,'corrupt')
