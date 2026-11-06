@@ -67,7 +67,7 @@ async function flow(page,label,register){
  await expect(page.getByRole('heading',{name:'분석',exact:true})).toBeFocused()
  await expect(page.getByRole('region',{name:'진행 중인 분석',exact:true})).toHaveCount(0)
  await expect(page.locator('.home-main').getByRole('button',{name:'분석 설정',exact:true})).toHaveCount(0)
- await expect(page.getByRole('region',{name:'최근 분석 이력',exact:true})).toContainText('아직 분석 이력이 없습니다')
+ await expect(page.getByRole('region',{name:'최근 분석 이력',exact:true})).toContainText('아직 분석 이력이 없음')
  await expect(page.locator('.home-history-title .caption')).toHaveText('0건 · 로그 날짜')
  await expect(page.getByRole('region',{name:'분석 이력 달력',exact:true})).toContainText('로그 있음')
  await expect(page.getByRole('region',{name:'분석 이력 달력',exact:true})).toContainText('분석함')
@@ -117,7 +117,7 @@ async function flow(page,label,register){
  await expect(page.locator('.home-history-title .caption')).toHaveText('2건 · 로그 날짜')
  await page.getByLabel('이력 시작 날짜',{exact:true}).fill('2026-10-15');await page.getByLabel('이력 끝 날짜',{exact:true}).fill('2026-10-14')
  await expect(page.locator('.home-history-title .caption')).toHaveText('0건 · 로그 날짜 10/15–10/14')
- await expect(page.getByRole('alert')).toContainText('시작 날짜가 끝 날짜보다 늦어요')
+ await expect(page.getByRole('alert')).toContainText('시작 날짜가 끝 날짜보다 늦음')
  await page.getByRole('button',{name:'조건 초기화',exact:true}).click()
  // Reopen an older terminal entry after replacing the live progress component.
  await page.getByRole('button',{name:'2026/10/14 Module1 열기',exact:true}).click()
@@ -162,7 +162,7 @@ async function flow(page,label,register){
   for(let i=0;i<60;i++){try{if((await fetch('http://127.0.0.1:5196/')).ok)break}catch{}await new Promise(r=>setTimeout(r,100))}
   browser=await chromium.launch({channel:'chrome',headless:true});let page=await browser.newPage({viewport:{width:1440,height:1000}});await page.goto('http://127.0.0.1:5196/')
   await flow(page,'browser',async()=>page.getByRole('button',{name:'목업 폴더 등록',exact:true}).click())
-  await page.reload();await expect(page.getByRole('region',{name:'진행 중인 분석',exact:true})).toHaveCount(0);await expect(page.getByRole('region',{name:'최근 분석 이력',exact:true})).toContainText('아직 분석 이력이 없습니다')
+  await page.reload();await expect(page.getByRole('region',{name:'진행 중인 분석',exact:true})).toHaveCount(0);await expect(page.getByRole('region',{name:'최근 분석 이력',exact:true})).toContainText('아직 분석 이력이 없음')
   await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'이상 분석',exact:true}).click();await expect(page.getByRole('heading',{name:'이상 분석',exact:true})).toBeFocused()
   await page.reload();await expect(page.getByRole('heading',{name:'이상 분석',exact:true})).toBeFocused();await expect(page.getByRole('note')).toContainText('합성 결과 미리보기')
   await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'모듈 비교',exact:true}).click();await expect(page.getByRole('heading',{name:'모듈 비교',exact:true})).toBeFocused()

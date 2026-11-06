@@ -23,7 +23,7 @@ export function createMockReviewAdapter(): ReviewAdapter {
       return { candidateKey: candidateKey(candidate), source: 'mock', canProceed,
         counts: { Sequence: { sampled: 200, parsed: canProceed ? 200 : 0 }, Submodule: { sampled: 200, parsed: canProceed ? 199 : 0 }, Alarm: { sampled: 200, parsed: canProceed ? 196 : 0 } },
         rules: candidate.rules.map(rule => ({ id: rule.id, matched: rule.mode === 'ignore' ? 0 : rule.id === 'Alarm-response' ? 196 : rule.id === 'Alarm-severity' ? 198 : 200, sampled: 200, status: rule.mode === 'ignore' ? 'ignored' : ['Alarm-response', 'Alarm-severity'].includes(rule.id) ? 'review' : 'pass' })),
-        warnings: ['성공률·규칙별 일치 수와 실패 예시는 고정 목업이며 수정한 패턴의 실제 정확도를 보장하지 않아요.', ...(candidate.rules.some(rule => rule.mode === 'ignore') ? ['무시로 지정한 규칙이 있어요. 실제 적용 전 DATA 검증이 필요해요.'] : [])],
+        warnings: ['성공률·규칙별 일치 수와 실패 예시는 고정 목업이며 수정한 패턴의 실제 정확도를 보장하지 않음', ...(candidate.rules.some(rule => rule.mode === 'ignore') ? ['무시로 지정한 규칙이 있음 · 실제 적용 전 DATA 검증이 필요함'] : [])],
         occurrenceCount: 120, responseCount: 116,
       }
     },

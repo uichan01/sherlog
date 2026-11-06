@@ -2,11 +2,11 @@ import { LOG_TYPES } from '../parsing-profile/types.ts'
 import type { ReviewRule, SampleLine } from './types.ts'
 
 export const MOCK_REVIEW_RULES: ReviewRule[] = LOG_TYPES.flatMap(kind => [
-  { id: `${kind}-timestamp`, kind, label: 'Timestamp', pattern: String.raw`\[(?<ts>[^\]]+)\]`, mode: 'extract', required: true, reason: '합성 예시의 첫 대괄호를 시각 필드로 표시한 목업 설명이에요. 실제 AI 판단이 아니에요.' },
-  { id: `${kind}-event`, kind, label: kind === 'Alarm' ? '이벤트 구분 · 알람 ID' : '함수 · 상태', pattern: kind === 'Alarm' ? String.raw`\[(ACT|RCV)\]\[(?<alarm_id>\d+)\]` : String.raw`(?<status>Run|End)\s+(?<function>\w+)`, mode: 'extract', required: false, reason: '반복되는 상태와 식별자 위치를 보여 주는 고정 목업 규칙이에요.' },
+  { id: `${kind}-timestamp`, kind, label: 'Timestamp', pattern: String.raw`\[(?<ts>[^\]]+)\]`, mode: 'extract', required: true, reason: '합성 예시의 첫 대괄호를 시각 필드로 표시한 목업 설명 · 실제 AI 판단이 아님' },
+  { id: `${kind}-event`, kind, label: kind === 'Alarm' ? '이벤트 구분 · 알람 ID' : '함수 · 상태', pattern: kind === 'Alarm' ? String.raw`\[(ACT|RCV)\]\[(?<alarm_id>\d+)\]` : String.raw`(?<status>Run|End)\s+(?<function>\w+)`, mode: 'extract', required: false, reason: '반복되는 상태와 식별자 위치를 보여 주는 고정 목업 규칙' },
   ...(kind === 'Alarm' ? [
-    { id: 'Alarm-severity', kind, label: 'Severity', pattern: String.raw`\[Severity:(?<severity>\d+)\]`, mode: 'extract' as const, required: false, reason: '일부 합성 행에는 Severity 필드가 없어요. 누락을 무조건 정상으로 바꾸지 말고 검토해 주세요.' },
-    { id: 'Alarm-response', kind, label: '사용자 응답', pattern: String.raw`\[By:(?<user>[^,]+), RID:(?<response>[^\]]+)\]`, mode: 'extract' as const, required: false, reason: '괄호 설명의 유무가 다른 응답 예시를 확인해 주세요. 제안과 성공 수는 목업이에요.' },
+    { id: 'Alarm-severity', kind, label: 'Severity', pattern: String.raw`\[Severity:(?<severity>\d+)\]`, mode: 'extract' as const, required: false, reason: '일부 합성 행에는 Severity 필드가 없음 · 누락을 무조건 정상으로 바꾸지 말고 검토 필요' },
+    { id: 'Alarm-response', kind, label: '사용자 응답', pattern: String.raw`\[By:(?<user>[^,]+), RID:(?<response>[^\]]+)\]`, mode: 'extract' as const, required: false, reason: '괄호 설명의 유무가 다른 응답 예시 확인 필요 · 제안과 성공 수는 목업' },
   ] : []),
 ].map(rule => ({ ...rule, kind, mode: rule.mode as 'extract' | 'ignore' })))
 

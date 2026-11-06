@@ -53,5 +53,5 @@ test('saved default outside current page is preferred; stored approval never gra
 })
 test('late default settings cannot override manual profile selection and scope changes stop auto-selection',async()=>{
  const pending=defer(),api={getSettings:()=>pending.promise,listProfiles:async()=>ok({items:[{profile_version:'first',status:'approved'}],page}),getProfile:async input=>ok(profile(input.query.profile_version)),validateProfile:async()=>fail('VALIDATION_REQUIRED')};const m=new BackendProfileModel(api,logs),old=m.load();await new Promise(r=>setTimeout(r,0));const manual=m.select('manual');pending.resolve(ok(data()));await manual;await old;assert.equal(m.snapshot().selectedId,'manual');m.dispose()
- const other=new BackendProfileModel({...api,getSettings:async()=>ok({...data(),modules:[{...data().modules[0],root:{...root,path_template:'D:\\changed\\{날짜}'}}]})},logs);await other.load();assert.match(other.snapshot().listError,/경로가 바뀌/);assert.equal(other.snapshot().record,null);other.dispose()
+ const other=new BackendProfileModel({...api,getSettings:async()=>ok({...data(),modules:[{...data().modules[0],root:{...root,path_template:'D:\\changed\\{날짜}'}}]})},logs);await other.load();assert.match(other.snapshot().listError,/경로가 바뀜/);assert.equal(other.snapshot().record,null);other.dispose()
 })

@@ -28,7 +28,7 @@ export function ProfilePicker({ profiles, selectedId, disabled, onApply, onRevie
     <DialogTrigger asChild><Button variant="outline" disabled={disabled}>프로파일 선택</Button></DialogTrigger>
     <DialogContent className={`profile-dialog${mode === 'new' ? ' profile-create-dialog' : ''}`}>
       <DialogTitle>{mode === 'select' ? '파싱 프로파일 선택' : '새 프로파일 준비'}</DialogTitle>
-      <DialogDescription>{mode === 'select' ? '종류별 목업 성공률을 비교해 승인된 프로파일 한 세트를 골라요. 실제 파일 검사 결과는 아니에요.' : '이름과 로그 종류별 샘플을 선택하세요.'}</DialogDescription>
+      <DialogDescription>{mode === 'select' ? '종류별 목업 성공률을 비교해 승인된 프로파일 한 세트를 고름 · 실제 파일 검사 결과는 아님' : '이름과 로그 종류별 샘플을 선택'}</DialogDescription>
       {mode === 'select' ? <>
         <RadioGroup aria-label="파싱 프로파일 한 세트 선택" value={draftId} onValueChange={setDraftId} orientation="vertical" className="profile-options">
           {profiles.map(profile => <label className="profile-option" htmlFor={`profile-${profile.id}`} key={profile.id}>
@@ -44,10 +44,10 @@ export function ProfilePicker({ profiles, selectedId, disabled, onApply, onRevie
       </> : <>
         <div className="profile-create-form"><div className="sl-field profile-name-field"><label htmlFor="new-profile-name">프로파일 이름</label><div className="sl-input"><input id="new-profile-name" maxLength={60} value={name} onChange={event => { setName(event.target.value); setNotice('') }} placeholder="예: ETCH-A 표준" /></div></div>
         <div className="profile-samples">{LOG_TYPES.map(kind => <div className="profile-sample-card" key={kind}><div className="profile-sample-title"><strong>{kind}</strong><span className="caption">1개 이상</span></div><input className="sr-only profile-sample-input" aria-label={`${kind} 샘플 · 1개 이상`} id={`sample-${kind}`} type="file" multiple accept=".log,.txt" onChange={event => { setSamples(previous => ({ ...previous, [kind]: Array.from(event.target.files || [], file => file.name) })); setNotice('') }} /><div className="profile-file-row"><label className="profile-file-trigger" htmlFor={`sample-${kind}`}><UploadIcon aria-hidden="true" />파일 선택</label><span className="caption profile-file-name" title={samples[kind].join(' · ')}>{sampleSummary(kind)}</span></div></div>)}</div></div>
-        <p className="caption profile-create-status" id="sample-reason">{ready ? '샘플 준비가 완료됐어요.' : '이름과 세 종류 샘플을 모두 선택해 주세요.'}</p>
+        <p className="caption profile-create-status" id="sample-reason">{ready ? '샘플 준비가 완료됨' : '이름과 세 종류 샘플을 모두 선택 필요'}</p>
         {notice && <p role="status">{notice}</p>}
-        <p className="caption profile-create-note"><InfoIcon aria-hidden="true" />파일은 이름만 확인하며 내용은 읽거나 전송하지 않아요.</p>
-        <DialogFooter><Button variant="secondary" onClick={() => setMode('select')}>목록으로</Button><Button disabled={!ready} aria-describedby="sample-reason" onClick={() => { if (onReview) { setOpen(false); onReview({ name: name.trim(), samples: structuredClone(samples) }) } else setNotice('세 종류의 샘플 구성을 확인했어요. 검토 화면 연결 전이에요.') }}>샘플 확인</Button></DialogFooter>
+        <p className="caption profile-create-note"><InfoIcon aria-hidden="true" />파일은 이름만 확인하며 내용은 읽거나 전송하지 않음</p>
+        <DialogFooter><Button variant="secondary" onClick={() => setMode('select')}>목록으로</Button><Button disabled={!ready} aria-describedby="sample-reason" onClick={() => { if (onReview) { setOpen(false); onReview({ name: name.trim(), samples: structuredClone(samples) }) } else setNotice('세 종류의 샘플 구성을 확인함 · 검토 화면 연결 전') }}>샘플 확인</Button></DialogFooter>
       </>}
     </DialogContent>
   </Dialog>

@@ -153,12 +153,12 @@ async function profileFlow(page, label, samples = false) {
   await picker.click()
   await dialog.getByRole('radio', { name: 'ETCH-A v2', exact: true }).check()
   await dialog.getByRole('button', { name: '선택 완료', exact: true }).click()
-  await expect(page.getByText('필수 로그를 읽지 못해요', { exact: true })).toBeVisible()
+  await expect(page.getByText('필수 로그를 읽지 못함', { exact: true })).toBeVisible()
   await expect(action).toBeDisabled()
   await picker.click()
   await dialog.getByRole('radio', { name: 'ETCH-A v1', exact: true }).check()
   await dialog.getByRole('button', { name: '선택 완료', exact: true }).click()
-  const acknowledge = page.getByRole('checkbox', { name: 'Alarm 없이 분석하는 것을 확인했어요', exact: true })
+  const acknowledge = page.getByRole('checkbox', { name: 'Alarm 없이 분석하는 것을 확인함', exact: true })
   await expect(acknowledge).toBeVisible(); await expect(action).toBeDisabled()
   await acknowledge.check(); await expect(action).toBeEnabled(); await action.click()
   await expect(page.locator('.wizard-steps [aria-current="step"]')).toContainText('비교 기준')
@@ -232,7 +232,7 @@ async function baselineFlow(page, label) {
   const picker = page.getByRole('dialog', { name: '파싱 프로파일 선택', exact: true })
   await picker.getByRole('radio', { name: 'ETCH-A v1', exact: true }).check()
   await picker.getByRole('button', { name: '선택 완료', exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Alarm 없이 분석하는 것을 확인했어요', exact: true }).check()
+  await page.getByRole('checkbox', { name: 'Alarm 없이 분석하는 것을 확인함', exact: true }).check()
   await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click()
   await expect(action).toBeEnabled(); await expectSelectValue(first, ''); await expectSelectOptions(first, 1)
   await action.click(); await expect(handoff).toContainText('Alarm 제외'); await expect(handoff).toContainText('비교 안 함 · 명시적 오류만')
@@ -266,7 +266,7 @@ async function reviewFlow(page, label) {
   expect(reviewLayout.feedbackTop).toBe(reviewLayout.regenerateTop)
   const validate = page.getByRole('button', { name: '현재 규칙 목업 검증', exact: true })
   const approve = page.getByRole('button', { name: '목업 승인·세션에 저장', exact: true })
-  const accept = page.getByRole('checkbox', { name: '경고를 검토했고 실제 저장이 아닌 세션 목업 승인임을 확인했어요', exact: true })
+  const accept = page.getByRole('checkbox', { name: '경고를 검토했고 실제 저장이 아닌 세션 목업 승인임을 확인함', exact: true })
   await expect(validate).toBeEnabled(); await expect(approve).toBeDisabled()
   await page.getByRole('checkbox', { name: '실패한 줄만', exact: true }).check()
   await expect(page.locator('.review-line:visible')).toHaveCount(2)
@@ -516,7 +516,7 @@ async function browser() {
     await visit(page, 'http://127.0.0.1:5198'); await ready(page)
     await expect(page.getByRole('note')).toContainText('브라우저 미리보기')
     await page.getByRole('button', { name: '분석 창 닫기', exact: true }).click()
-    const pauseDialog = page.getByRole('dialog', { name: '분석 작성을 닫을까요?', exact: true })
+    const pauseDialog = page.getByRole('dialog', { name: '분석 작성 닫기', exact: true })
     if (await pauseDialog.isVisible()) {
       await page.getByRole('button', { name: '임시 저장', exact: true }).click()
     }
@@ -551,7 +551,7 @@ async function browser() {
       await page.getByRole('button', { name: '목업 폴더 등록', exact: true }).click()
       if (scenario === 'profiles-empty') {
         await chooseDate(page); await next(page).click()
-        await expect(page.getByText('선택할 수 있는 승인된 프로파일이 없어요.', { exact: true })).toBeVisible()
+        await expect(page.getByText('선택할 수 있는 승인된 프로파일이 없음', { exact: true })).toBeVisible()
         await expect(page.getByRole('button', { name: '다음 · 비교 기준', exact: true })).toBeDisabled()
         await page.getByRole('button', { name: '프로파일 선택', exact: true }).click()
         await expect(page.getByRole('button', { name: '선택 완료', exact: true })).toBeDisabled()
@@ -601,7 +601,7 @@ async function browser() {
       if (operation === 'propose') { await expect(page.getByRole('alert')).toContainText('검토 요청 실패'); await expect(approve).toBeDisabled(); await retry.click() }
       await expect(validate).toBeEnabled(); await validate.click()
       if (operation === 'validate') { await expect(page.getByRole('alert')).toContainText('검토 요청 실패'); await expect(approve).toBeDisabled(); await retry.click() }
-      await page.getByRole('checkbox', { name: '경고를 검토했고 실제 저장이 아닌 세션 목업 승인임을 확인했어요', exact: true }).check()
+      await page.getByRole('checkbox', { name: '경고를 검토했고 실제 저장이 아닌 세션 목업 승인임을 확인함', exact: true }).check()
       await approve.click()
       if (operation === 'approve') { await expect(page.getByRole('alert')).toContainText('검토 요청 실패'); await retry.click(); await approve.click() }
       await expect(page.locator('.profile-selection-row:visible')).toContainText('SYNTHETIC RETRY')

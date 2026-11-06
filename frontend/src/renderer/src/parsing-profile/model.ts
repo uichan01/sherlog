@@ -34,7 +34,7 @@ export class ProfileModel {
       const profile = result.profiles.find(p => p.id === this.state.profileId && p.status === 'approved') || result.profiles.find(p => p.recommended && p.status === 'approved') || result.profiles.find(p => p.status === 'approved')
       this.patch({ profiles: result.profiles, profileId: profile?.id || '', alarmFolder: this.state.alarmFolder || result.alarmFolder, listing: false })
       if (profile) await this.check()
-    } catch { if (request === this.listRequest) this.patch({ listError: '프로파일 목록을 불러오지 못했어요. 다시 조회해 주세요.', listing: false }) }
+    } catch { if (request === this.listRequest) this.patch({ listError: '프로파일 목록 불러오기 실패 · 다시 조회 필요', listing: false }) }
   }
   async chooseProfile(id: string) {
     if (!this.state.profiles.some(p => p.id === id && p.status === 'approved')) return
@@ -61,7 +61,7 @@ export class ProfileModel {
       if (request !== this.previewRequest) return
       if (!validatePreview(preview, logKey(this.logs), profileId, alarmFolder)) throw new Error('Invalid preview response')
       this.patch({ preview, checking: false })
-    } catch { if (request === this.previewRequest) this.patch({ checking: false, previewError: '읽기 결과를 확인하지 못했어요. 다시 검사해 주세요.' }) }
+    } catch { if (request === this.previewRequest) this.patch({ checking: false, previewError: '읽기 결과 확인 실패 · 다시 검사 필요' }) }
   }
   needsAlarmWarning(): boolean {
     const row = this.state.preview?.rows.find(row => row.kind === 'Alarm')
@@ -69,14 +69,14 @@ export class ProfileModel {
   }
   confirmSkipAlarm(confirmed: boolean) { this.patch({ skipAlarmConfirmed: confirmed }) }
   blockedReason(): string {
-    if (this.state.listing) return '프로파일 목록을 조회하고 있어요.'
-    if (this.state.listError) return '프로파일 목록을 다시 조회해 주세요.'
-    if (!this.state.profileId) return '승인된 프로파일을 선택해 주세요.'
-    if (this.state.checking) return '앞 200줄의 목업 읽기 결과를 검사하고 있어요.'
-    if (this.state.previewError || !this.state.preview) return '읽기 결과를 다시 검사해 주세요.'
+    if (this.state.listing) return '프로파일 목록 조회 중'
+    if (this.state.listError) return '프로파일 목록을 다시 조회 필요'
+    if (!this.state.profileId) return '승인된 프로파일 선택 필요'
+    if (this.state.checking) return '앞 200줄의 목업 읽기 결과 검사 중'
+    if (this.state.previewError || !this.state.preview) return '읽기 결과를 다시 검사 필요'
     const required = this.state.preview.rows.filter(row => row.kind !== 'Alarm' && row.readLines === 0)
-    if (required.length) return `${required.map(row => row.kind).join(' · ')} 로그를 읽지 못해요. 다른 프로파일을 선택해 주세요.`
-    if (this.needsAlarmWarning() && !this.state.skipAlarmConfirmed) return 'Alarm 없이 분석할지 확인해 주세요.'
+    if (required.length) return `${required.map(row => row.kind).join(' · ')} 로그를 읽지 못함 · 다른 프로파일 선택 필요`
+    if (this.needsAlarmWarning() && !this.state.skipAlarmConfirmed) return 'Alarm 없이 분석할지 확인 필요'
     return ''
   }
   selection(): ReadingSelection | null {

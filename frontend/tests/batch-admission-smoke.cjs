@@ -45,7 +45,7 @@ function copyDate(source,destination,from,to){
  await page.getByRole('button',{name:'다음 · 파싱 기준',exact:true}).click()
  const reading=page.locator('.backend-profile-main');
  await expect(reading.getByRole('region',{name:'실제 표본 검증 리포트',exact:true})).toBeVisible({timeout:30000})
- const warning=reading.getByRole('checkbox',{name:'반환된 검증 경고를 확인했어요',exact:true});if(await warning.count())await warning.check()
+ const warning=reading.getByRole('checkbox',{name:'반환된 검증 경고를 확인함',exact:true});if(await warning.count())await warning.check()
  await page.getByRole('button',{name:'다음 · 비교 기준',exact:true}).click();await page.getByRole('button',{name:'다음',exact:true}).click()
  const status=page.locator('.backend-job-main');await expect(status).toContainText('3개 날짜를 같은 모듈')
  await page.getByRole('button',{name:'분석 3건 시작',exact:true}).click()

@@ -94,7 +94,7 @@ async function flow(label, registration) {
     await activate(wizard.getByRole('button', { name, exact: true }))
     await expect(wizard.locator('.wizard-steps [aria-current="step"]')).toBeFocused()
   }
-  await page.keyboard.press('Escape'); const close = page.getByRole('dialog', { name: '분석 작성을 닫을까요?' })
+  await page.keyboard.press('Escape'); const close = page.getByRole('dialog', { name: '분석 작성 닫기' })
   await expect(close).toBeVisible(); await page.keyboard.press('Escape'); await expect(close).toBeHidden()
   await expect(wizard.locator('.wizard-steps [aria-current="step"]')).toBeFocused()
   await activate(wizard.getByRole('button', { name: '분석 시작 · 목업', exact: true }))

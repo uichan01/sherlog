@@ -25,7 +25,7 @@ let app,page
  await expect(queue.getByRole('progressbar')).toHaveAttribute('aria-valuenow','45')
  const start=page.getByRole('button',{name:'새 분석 시작',exact:true});await expect(start).toBeEnabled();await start.click();await expect(page.getByRole('dialog',{name:'새 분석',exact:true})).toBeVisible()
  await page.reload();await expect(queue.locator('li')).toHaveCount(3)
- await queue.getByRole('button',{name:'q1 취소',exact:true}).click();const cancel=page.getByRole('dialog',{name:'분석을 취소할까요?',exact:true});await page.keyboard.press('Escape');await expect(cancel).not.toBeVisible();await expect(queue.getByRole('button',{name:'q1 취소',exact:true})).toBeFocused()
+ await queue.getByRole('button',{name:'q1 취소',exact:true}).click();const cancel=page.getByRole('dialog',{name:'분석 취소',exact:true});await page.keyboard.press('Escape');await expect(cancel).not.toBeVisible();await expect(queue.getByRole('button',{name:'q1 취소',exact:true})).toBeFocused()
  await queue.getByRole('button',{name:'q1 취소',exact:true}).click();await cancel.getByRole('button',{name:'분석 취소',exact:true}).click();await expect(queue.locator('li')).toHaveCount(2)
  await expect(queue.locator('[data-queue-job-id="q2"]')).toContainText('대기 1번째');expect(await app.evaluate(()=>globalThis.__homeQueue.cancelCalls)).toBe(1)
  await app.evaluate(()=>{const s=globalThis.__homeQueue;s.jobs.find(j=>j.job_id==='run').status='completed';Object.assign(s.jobs.find(j=>j.job_id==='q2'),{status:'analyzing',stage:'analysis',progress:75})})

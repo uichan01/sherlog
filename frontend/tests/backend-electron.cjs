@@ -37,10 +37,10 @@ let desktop
   await desktop.close();desktop=null
   desktop=await electron.launch({args:[resolve('.'),'--user-data-dir='+directory],env:{...env,SHERLOG_PYTHON_EXECUTABLE:join(directory,'missing-python.exe')}})
   const failedPage=await desktop.firstWindow()
-  await expect(failedPage.getByRole('alert')).toContainText('분석 엔진을 실행하지 못했어요')
+  await expect(failedPage.getByRole('alert')).toContainText('분석 엔진 실행 실패')
   assert.equal((await failedPage.evaluate(()=>window.sherlog.backend.getHealth({}))).error.code,'BACKEND_NOT_READY')
   await failedPage.getByRole('button',{name:'다시 연결',exact:true}).click()
-  await expect(failedPage.getByRole('alert')).toContainText('분석 엔진을 실행하지 못했어요')
+  await expect(failedPage.getByRole('alert')).toContainText('분석 엔진 실행 실패')
   console.log('PASS: real Electron bridge, private session, fixed IPC, settings/ETag persistence, restart, duplicate app, shutdown and visible startup failure/retry')
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{
   await desktop?.close()

@@ -118,7 +118,7 @@ async function flow(page,label,register){
  await expect(editWizard).toBeVisible();await expect(editWizard.getByRole('heading',{name:'분석 설정 변경',exact:true})).toBeFocused()
  await expect(editWizard.locator('.wizard-steps [aria-current="step"]')).toContainText('확인 · 다시 분석')
  await expect(editWizard.getByRole('button',{name:'다시 분석 · 목업',exact:true})).toHaveText('다시 분석')
- await editWizard.getByRole('button',{name:'분석 창 닫기',exact:true}).click();await page.getByRole('dialog',{name:'분석 작성을 닫을까요?',exact:true}).getByRole('button',{name:'저장 안 함',exact:true}).click()
+ await editWizard.getByRole('button',{name:'분석 창 닫기',exact:true}).click();await page.getByRole('dialog',{name:'분석 작성 닫기',exact:true}).getByRole('button',{name:'저장 안 함',exact:true}).click()
  await expect(main).toBeVisible()
 
  await page.setViewportSize({width:1440,height:1000})

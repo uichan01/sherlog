@@ -89,7 +89,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
       <div className="home-heading">
         <div>
           <h1 className="title-1" tabIndex={-1}>분석</h1>
-          <p className="caption">로그를 고르고 기준을 정해 분석을 시작하세요.</p>
+          <p className="caption">로그를 고르고 기준을 정해 분석을 시작</p>
         </div>
         <div className="home-heading-actions">
           <Button variant="outline" className="home-drafts-action" disabled={Boolean(active) || !canStart} onClick={() => { setDeletingDraft(''); setDraftsOpen(true) }}><ArchiveIcon aria-hidden="true" />임시 보관함{drafts.length > 0 && <span className="home-drafts-count" aria-label={`${drafts.length}개`}>{drafts.length}</span>}</Button>
@@ -101,7 +101,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
         <DialogContent className="home-drafts-dialog">
           <DialogHeader>
             <DialogTitle>임시 보관함</DialogTitle>
-            <DialogDescription>현재 앱을 실행하는 동안 보관한 분석이에요. 이어서 작성할 초안을 선택하세요.</DialogDescription>
+            <DialogDescription>현재 앱을 실행하는 동안 보관한 분석 · 이어서 작성할 초안을 선택</DialogDescription>
           </DialogHeader>
           {drafts.length ? <ul className="home-drafts-list" aria-label="임시 보관한 분석">
             {drafts.map(item => <li key={item.id}>
@@ -112,7 +112,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
               </div>
               <div className="home-draft-actions">
                 {deletingDraft === item.id ? <>
-                  <span>삭제할까요?</span>
+                  <span>삭제 확인</span>
                   <Button variant="ghost" size="sm" onClick={() => setDeletingDraft('')}>취소</Button>
                   <Button variant="outline" size="sm" className="home-draft-delete-confirm" onClick={() => { onDeleteDraft?.(item.id); setDeletingDraft('') }}>삭제</Button>
                 </> : <>
@@ -121,7 +121,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
                 </>}
               </div>
             </li>)}
-          </ul> : <div className="home-drafts-empty" role="status"><ArchiveIcon aria-hidden="true" /><strong>임시 보관한 분석이 없어요.</strong><span>분석 창을 닫을 때 ‘임시 저장’을 선택하면 여기에 모여요.</span></div>}
+          </ul> : <div className="home-drafts-empty" role="status"><ArchiveIcon aria-hidden="true" /><strong>임시 보관한 분석이 없음</strong><span>분석 창을 닫을 때 ‘임시 저장’을 고르면 여기에 모임</span></div>}
         </DialogContent>
       </Dialog>
 
@@ -150,7 +150,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
             <Button variant="ghost" size="icon" aria-label="이력 달력 이전 달" onClick={() => setMonth(moveMonth(month, -1))}>‹</Button>
             <Button variant="ghost" size="icon" aria-label="이력 달력 다음 달" onClick={() => setMonth(moveMonth(month, 1))}>›</Button>
           </div>
-          <p id={calendar.helpId} className="visually-hidden">방향키로 날짜를 탐색하고 Enter 또는 Space로 이력 날짜 필터를 적용하거나 해제해요. 위아래는 일주일, Home과 End는 같은 주의 처음과 마지막 날짜예요. 월은 이전 달과 다음 달 버튼으로 바꿔요.</p>
+          <p id={calendar.helpId} className="visually-hidden">방향키로 날짜를 탐색하고 Enter 또는 Space로 이력 날짜 필터를 적용하거나 해제함 · 위아래는 일주일, Home과 End는 같은 주의 처음과 마지막 날짜 · 월은 이전 달과 다음 달 버튼으로 바꿈</p>
           <div className="home-calendar-grid" {...calendar.groupProps} aria-label={`${month} 분석 이력 날짜`}>
             {['일', '월', '화', '수', '목', '금', '토'].map(day => <span className="caption" key={day}>{day}</span>)}
             {monthCells(month).map((date, index) => date
@@ -163,7 +163,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
             <span><i className="home-calendar-key is-log" aria-hidden="true" />로그 있음</span>
             <span><i className="home-calendar-key is-analyzed" aria-hidden="true" />분석함</span>
           </div>
-          <p className="caption">날짜를 누르면 그날 로그의 분석만 보여요.</p>
+          <p className="caption">날짜를 누르면 그날 로그의 분석만 보임</p>
           {filter.date && <p className="caption">{formatDate(filter.date)} 이력만 표시 중</p>}
         </Card>
 
@@ -187,7 +187,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
             </div>
             <Button variant="ghost" size="sm" onClick={resetFilters}>조건 초기화</Button>
           </div>
-          {filter.start && filter.end && filter.start > filter.end && <p role="alert" className="home-filter-error">시작 날짜가 끝 날짜보다 늦어요.</p>}
+          {filter.start && filter.end && filter.start > filter.end && <p role="alert" className="home-filter-error">시작 날짜가 끝 날짜보다 늦음</p>}
           <div className="home-table-wrap">
             <table className="sl-table">
               <thead><tr>{['분석 일시', '로그 날짜', '모듈', '레시피', '프로파일', '정상 기준', '상태', '열기'].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
@@ -208,7 +208,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
                 </tr>
               })}</tbody>
             </table>
-            {!rows.length && <p className="home-empty" role="status">{entries.length ? '조건에 맞는 분석 이력이 없습니다.' : '아직 분석 이력이 없습니다.'}</p>}
+            {!rows.length && <p className="home-empty" role="status">{entries.length ? '조건에 맞는 분석 이력이 없음' : '아직 분석 이력이 없음'}</p>}
           </div>
           <nav aria-label="이력 페이지" className="home-pagination">
             <Button variant="ghost" disabled={pagination.page === 1} onClick={() => setPage(pagination.page - 1)}><span className="home-prev-icon" aria-hidden="true" />Previous</Button>

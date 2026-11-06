@@ -18,7 +18,7 @@ async function pick(path){await app.evaluate(({dialog},path)=>{dialog.showOpenDi
  await main.getByRole('button',{name:'모듈 추가',exact:true}).click();let dialog=page.getByRole('dialog',{name:'모듈 추가',exact:true}),register=dialog.getByRole('button',{name:'선택한 모듈 등록',exact:true})
  await register.click();await expect(dialog.getByLabel('설비 식별번호',{exact:true})).toBeFocused();await dialog.getByLabel('설비 식별번호',{exact:true}).fill('EQ-01')
  await pick(logs);await expect(dialog.getByRole('checkbox',{name:'PM1 등록',exact:true})).toBeVisible();await expect(dialog.getByRole('checkbox',{name:'PM2 등록',exact:true})).toBeVisible();expect((await settings()).data.modules).toHaveLength(0)
- await expect(dialog.getByText('폴더에 들어 있는 로그 날짜',{exact:true})).toHaveCount(0);await expect(dialog).not.toContainText('입력한 이름이 폴더명과 달라요')
+ await expect(dialog.getByText('폴더에 들어 있는 로그 날짜',{exact:true})).toHaveCount(0);await expect(dialog).not.toContainText('입력한 이름이 폴더명과 다름')
  await expect(dialog.getByText('로그 속 이름과 근거 보기',{exact:true})).toHaveCount(0);await expect(dialog).not.toContainText('로그 속 PM 이름:');await expect(dialog).not.toContainText('Submodule1_10.log / 1행')
  await dialog.getByRole('checkbox',{name:'PM1 등록',exact:true}).check();await dialog.getByRole('checkbox',{name:'PM2 등록',exact:true}).check();await selectOption(dialog.getByRole('combobox',{name:'PM2 PM 이름',exact:true}), 'Module6')
  await expect(dialog.getByLabel('데이터 종류',{exact:true})).toHaveCount(0);await expect(dialog.getByLabel('데이터 출처',{exact:true})).toHaveCount(0);await expect(dialog.getByLabel('마스킹 범위',{exact:true})).toHaveCount(0);for(const label of ['다른 날짜에서 찾기','탐색 정보','경로 직접 입력','마스킹 정보 (선택)'])await expect(dialog.getByText(label,{exact:true})).toHaveCount(0)
