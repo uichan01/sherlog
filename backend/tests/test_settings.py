@@ -36,6 +36,25 @@ def read(client):
     return result.json(), result.headers['etag']
 
 
+@pytest.mark.parametrize('legacy', [False, True])
+def test_legacy_ai_switch_is_discarded_in_files_api_and_snapshots(running, legacy):
+    client, runtime, _ = running
+    body, _ = read(client)
+    body['defaults']['ai_enabled'] = legacy
+    runtime.settings.store.path.write_text(json.dumps(body), encoding='utf-8')
+    loaded, tag = read(client)
+    assert 'ai_enabled' not in loaded['defaults']
+    assert loaded['retention_count'] == body['retention_count']
+    # The same Policy is used when old immutable job snapshots are read.
+    from api.settings_models import Policy
+    assert Policy.model_validate(body['defaults']).model_dump() == loaded['defaults']
+    saved = put(client, body, tag)
+    assert saved.status_code == 200, saved.text
+    assert 'ai_enabled' not in saved.json()['defaults']
+    assert 'ai_enabled' not in json.loads(runtime.settings.store.path.read_text())['defaults']
+    assert 'ai_enabled' not in Policy.model_json_schema()['properties']
+
+
 def module(pm='Module1', equipment='EQ1', module_id=None, aliases=()):
     return {'module_id': module_id, 'equipment_id': equipment, 'pm': pm, 'aliases': list(aliases),
             'root': {'path_template': r'D:\SYNTHETIC\{날짜}' + '\\' + pm, 'source_type': 'SYNTHETIC', 'masking_scope': 'synthetic'},
@@ -85,7 +104,7 @@ def test_first_install_empty_settings_are_real_contract_and_have_strong_etag(run
     body, tag = read(client)
     assert body['modules'] == [] and body['default_module_id'] is None and body['alarm_roots'] == {}
     assert body['result_directory'] == str(config.result_directory)
-    assert body['defaults']['ai_enabled'] is False
+    assert 'ai_enabled' not in body['defaults']
     assert re.fullmatch(r'"[0-9a-f]{64}"', tag)
     Draft202012Validator({'$ref': '#/components/schemas/Settings', 'components': CONTRACT['components']}).validate(body)
     assert runtime.settings.store.path.is_file()

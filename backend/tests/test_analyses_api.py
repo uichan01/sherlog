@@ -82,7 +82,6 @@ class Provider:
 def prepared(running):
     client, runtime, day = running
     settings, tag = runtime.settings.get()
-    settings.defaults.ai_enabled = True
     runtime.settings.replace(settings, tag)
     seed(runtime, day)
     runtime.database.write(lambda u: run(u))
@@ -99,6 +98,17 @@ def prepared(running):
 
 def create(client, purpose='selection'):
     return client.post(BASE, json=dict(purpose=purpose))
+
+
+def test_legacy_false_does_not_disable_a_configured_provider(prepared):
+    client, runtime, _ = prepared
+    stored = json.loads(runtime.settings.store.path.read_text(encoding='utf-8'))
+    stored['defaults']['ai_enabled'] = False
+    runtime.settings.store.path.write_text(json.dumps(stored), encoding='utf-8')
+    accepted = create(client)
+    assert accepted.status_code == 202, accepted.text
+    assert finish(client, accepted.headers['location'])['status'] == 'completed'
+    assert 'ai_enabled' not in client.get('/api/settings').json()['defaults']
 
 
 def finish(client, location, status='completed'):
@@ -188,11 +198,8 @@ def test_job_admission_requires_terminal_full(prepared, mode, status, code):
     assert not count(runtime) and not runtime.analyses.provider.calls
 
 
-def test_ai_disabled_missing_evidence_and_cross_job_are_rejected(prepared):
+def test_missing_evidence_and_cross_job_are_rejected(prepared):
     client, runtime, day = prepared
-    settings, tag = runtime.settings.get();settings.defaults.ai_enabled=False;runtime.settings.replace(settings,tag)
-    error(create(client), 409, 'AI_DISABLED')
-    settings, tag = runtime.settings.get();settings.defaults.ai_enabled=True;runtime.settings.replace(settings,tag)
     runtime.database.write(lambda u:u.execute("DELETE FROM incident_evidence WHERE job_id='j1'"))
     error(create(client), 409, 'INCIDENT_EVIDENCE_REQUIRED')
     seed(runtime, day, job='other')
@@ -314,7 +321,7 @@ def test_prepare_rechecks_settings_and_evidence_before_insertion(prepared,change
     with ThreadPoolExecutor(max_workers=1) as pool:
         pending=pool.submit(create,client);assert p.preparing.wait(2)
         if change=='settings':
-            settings,tag=runtime.settings.get();settings.defaults.ai_enabled=False;runtime.settings.replace(settings,tag)
+            settings,tag=runtime.settings.get();settings.defaults.max_evidence_lines=99;runtime.settings.replace(settings,tag)
         else:runtime.database.write(lambda u:u.execute("UPDATE incident SET metrics_json='{}' WHERE job_id='j1'"))
         signal(client,p.prepare_gate)
         error(pending.result(timeout=3),409,'SOURCE_CHANGED')

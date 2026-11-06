@@ -84,7 +84,7 @@ test('rapid month changes wait for uncancellable IPC and skip a cancelled queued
 // the dialog's check still running (IPC is not cancelled), the App settings reload's -315 check and the log selection reload.
 const RETRY=20
 const apiSettings=()=>({modules:[['PM1','C:\\logs\\{날짜}\\PM1'],['PM2','D:\\missing\\{날짜}']].map(([id,path])=>({module_id:id,equipment_id:'EQ1',pm:id,aliases:[],root:{path_template:path,source_type:'SYNTHETIC',masking_scope:''},alarm_root:null,default_profile_version:null,default_baselines:[]})),
- alarm_roots:{},default_module_id:'PM1',defaults:{missing_end_minutes:10,deviation_percent:5,ai_enabled:false,max_evidence_lines:100,rules_version:'1'},result_directory:'C:\\results',retention_count:20,remember_last_selection:true})
+ alarm_roots:{},default_module_id:'PM1',defaults:{missing_end_minutes:10,deviation_percent:5,max_evidence_lines:100,rules_version:'1'},result_directory:'C:\\results',retention_count:20,remember_last_selection:true})
 function limitedBackend(){
  let settings=apiSettings(),tag=1,active=0,gate=null;const busy=[],calls=[]
  const BUSY={ok:false,status:503,error:{code:'BUSY',message:'경로 조회가 혼잡합니다.',retryable:true}}

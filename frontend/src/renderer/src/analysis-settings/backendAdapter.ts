@@ -15,10 +15,10 @@ function metadata(source: SourceType | undefined, scope: string | undefined, pat
   return { path_template:path,source_type:source ?? 'REAL',masking_scope:scope?.trim() ?? '' }
 }
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key,item[key]])) : item)
-export const emptyBackendSettings = (): SettingsData => ({modules:[],alarmFileTemplate:'',defaultModule:'',rememberLast:true,missingEndMinutes:10,deviationPercent:5,aiEnabled:false,maxEvidenceLines:100,retentionCount:20})
+export const emptyBackendSettings = (): SettingsData => ({modules:[],alarmFileTemplate:'',defaultModule:'',rememberLast:true,missingEndMinutes:10,deviationPercent:5,maxEvidenceLines:100,retentionCount:20})
 export function settingsView(value: ApiSettings): SettingsData {
   return { modules:value.modules.map(row=>{if(!row.module_id)throw Error('서버 모듈 ID 없음 · 최신 설정 다시 불러오기');return {id:row.module_id,equipmentId:row.equipment_id,aliases:[...row.aliases],name:row.pm,pathTemplate:row.root.path_template,sourceType:row.root.source_type ?? 'REAL',maskingScope:row.root.masking_scope ?? '',defaultProfileVersion:row.default_profile_version,defaultBaselineCount:row.default_baselines.length,alarmRoot:row.alarm_root?structuredClone(row.alarm_root):null}}), alarmRoots:structuredClone(value.alarm_roots), alarmFileTemplate:'',
-    resultDirectory:value.result_directory,defaultModule:value.default_module_id || '',rememberLast:value.remember_last_selection,missingEndMinutes:value.defaults.missing_end_minutes,deviationPercent:value.defaults.deviation_percent,aiEnabled:value.defaults.ai_enabled,maxEvidenceLines:value.defaults.max_evidence_lines,retentionCount:value.retention_count }
+    resultDirectory:value.result_directory,defaultModule:value.default_module_id || '',rememberLast:value.remember_last_selection,missingEndMinutes:value.defaults.missing_end_minutes,deviationPercent:value.defaults.deviation_percent,maxEvidenceLines:value.defaults.max_evidence_lines,retentionCount:value.retention_count }
 }
 export function settingsWrite(data: SettingsData, previous: ApiSettings): ApiSettings {
   const modules=data.modules.map(row=>{
@@ -35,7 +35,7 @@ export function settingsWrite(data: SettingsData, previous: ApiSettings): ApiSet
   const equipment=new Set(modules.map(row=>row.equipment_id)),alarm_roots:ApiSettings['alarm_roots']={}
   for(const [id,root] of Object.entries(data.alarmRoots??previous.alarm_roots))if(equipment.has(id)&&root.path_template)alarm_roots[id]=metadata(root.source_type,root.masking_scope,root.path_template)
   return {...structuredClone(previous),modules,alarm_roots,default_module_id:data.defaultModule||null,remember_last_selection:data.rememberLast,retention_count:data.retentionCount,
-    defaults:{...previous.defaults,missing_end_minutes:data.missingEndMinutes,deviation_percent:data.deviationPercent,ai_enabled:data.aiEnabled,max_evidence_lines:data.maxEvidenceLines} }
+    defaults:{...previous.defaults,missing_end_minutes:data.missingEndMinutes,deviation_percent:data.deviationPercent,max_evidence_lines:data.maxEvidenceLines} }
 }
 // New IDs are the only fields the server may add; every other saved value must match.
 export function savedSettingsMatch(body:ApiSettings,saved:ApiSettings,previous:ApiSettings):boolean {

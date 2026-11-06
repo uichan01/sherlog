@@ -181,11 +181,6 @@ test('real Python bridge reads actual analysis and recovers active jobs', { time
     const evidence = (await invoke('getIncident', { path: incidentPath })).data.evidence
     assert.ok(evidence.some(item => item.record.event.event_id === event.event_id))
     const ai = { path: incidentPath, body: { purpose: 'selection' } }
-    await checkError('createAnalysis', ai, 409, 'AI_DISABLED')
-    const current = await invoke('getSettings')
-    await invoke('replaceSettings', {
-      if_match: current.etag, body: { ...current.data, defaults: { ...current.data.defaults, ai_enabled: true } },
-    })
     await checkError('createAnalysis', ai, 503, 'AI_UNAVAILABLE')
     assert.deepEqual((await invoke('listAnalyses', { path: incidentPath })).data.items, [])
     const judgment = { path: incidentPath, body: { action: 'note', note: '사용자 검토 완료' } }

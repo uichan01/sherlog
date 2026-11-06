@@ -121,8 +121,6 @@ class ProposalService:
 
     async def _snapshot(self, body, profile=None):
         selection, module, settings, tag, roots, aliases = self.profiles._selection(Selection(module_id=body.samples.module_id, target_date=body.samples.target_date))
-        if not settings.defaults.ai_enabled:
-            raise ApiError(503, 'AI_DISABLED', '설정에서 AI 사용을 허용한 뒤 요청하세요.')
         selected = []
         for file in body.samples.files:
             source = file.source_file

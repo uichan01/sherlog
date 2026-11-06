@@ -157,7 +157,7 @@ generation_json에는 종류별 모델·프롬프트 버전·이유·최종 호�
 | 403 / 404 | 루트/파일 접근 거부 또는 선택 날짜 리소스 없음 |
 | 409 SOURCE_CHANGED / RESOURCE_IN_USE | 선택·생성 중 표본/설정 변경 또는 중복 버전 |
 | 422 VALIDATION_ERROR / UNSUPPORTED_PROFILE / TOKEN_BUDGET_EXCEEDED | 잘못된 선택, 후보 구조/종류/표본 파싱 실패, 토큰 초과 |
-| 503 AI_UNAVAILABLE / AI_DISABLED / BUSY / QUERY_BUDGET_EXCEEDED | 제공자 미연결·호출/토크나이저 실패, AI 비활성, 동시 처리 제한, 샘플/조회 한도 |
+| 503 AI_UNAVAILABLE / BUSY / QUERY_BUDGET_EXCEEDED | 제공자 미연결·호출/토크나이저 실패, 동시 처리 제한, 샘플/조회 한도 |
 | 504 AI_TIMEOUT | 전체 준비 기한 또는 제공자 timeout |
 
 ## 검증 근거

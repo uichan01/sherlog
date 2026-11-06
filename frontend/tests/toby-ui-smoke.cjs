@@ -81,7 +81,7 @@ const api = (operation, input) => page.evaluate(async ({ operation, input }) => 
     await page.evaluate(async () => {
       const backend = window.sherlog.backend, settings = await backend.getSettings({})
       if (!settings.ok) throw Error(settings.error.code)
-      const saved = await backend.replaceSettings({ body: { ...settings.data, defaults: { ...settings.data.defaults, ai_enabled: true } }, if_match: settings.etag })
+      const saved = await backend.replaceSettings({ body: { ...settings.data, defaults: { ...settings.data.defaults, } }, if_match: settings.etag })
       if (!saved.ok) throw Error(saved.error.code)
     })
     await incidents.getByRole('checkbox', { name: /선택한 사건의 저장 근거/ }).check()

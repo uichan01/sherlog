@@ -1154,7 +1154,6 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `missing_end_minutes` | number | 예 | End 누락 판단 문턱. 관측 범위 끝은 range_cut과 구분. |
 | `deviation_percent` | number | 예 | 시간 편차 표시 문턱. |
-| `ai_enabled` | boolean | 예 | 사용자 요청형 AI 허용 여부. |
 | `max_evidence_lines` | integer | 예 | AI에 넣을 최대 근거 줄 수. 토큰 한도도 별도로 검사. |
 | `rules_version` | string | 예 | BE가 지원하는 탐지 규칙 버전. |
 

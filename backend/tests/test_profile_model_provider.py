@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from api.config import AiConnection
-from api.proposal_provider import InvalidProposalResponse, ProposalInput
+from api.proposal_provider import InvalidProposalResponse, ProposalInput, MAX_REPAIRS
 from ai.toby.profile_prompt import PROMPT_VERSION, build_messages
 from ai.toby.profile_provider import ProfileProposalProvider
 from parsing.sampling import LogSample, SampleLine, ShapeCount
@@ -126,7 +126,7 @@ def test_invalid_completion_never_becomes_a_candidate(fault):
     impl = provider(handler)
     with pytest.raises(InvalidProposalResponse):
         asyncio.run(impl.generate(request(), max_output_tokens=8000))
-    assert len(calls) == (3 if fault in {'bad-json', 'duplicate', 'extra', 'approved', 'wrong-kind', 'wrong-name', 'bad-regex'} else 1)
+    assert len(calls) == (MAX_REPAIRS + 1 if fault in {'bad-json', 'duplicate', 'extra', 'approved', 'wrong-kind', 'wrong-name', 'bad-regex'} else 1)
 
 
 def test_unreported_usage_stays_null():
@@ -178,7 +178,6 @@ def test_cancelling_generation_closes_async_transport():
 def prepare(running, handler):
     client, runtime, _ = running
     settings, _ = runtime.settings.get()
-    settings.defaults.ai_enabled = True
     runtime.settings.replace(settings, runtime.settings.get()[1])
     runtime.proposals.provider = provider(handler)
     return client, runtime

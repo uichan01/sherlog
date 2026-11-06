@@ -49,7 +49,7 @@ class StubProvider:
 @pytest.fixture
 def prepared(running):
     client,runtime,day=running
-    settings,tag=runtime.settings.get();settings.defaults.ai_enabled=True;runtime.settings.replace(settings,tag)
+    settings,tag=runtime.settings.get();runtime.settings.replace(settings,tag)
     provider=StubProvider();runtime.proposals.provider=provider
     return client,runtime,day,provider
 
@@ -214,12 +214,15 @@ def test_full_period_failure_line_is_sent_to_ai_and_repaired_before_saving(prepa
     assert 'Full-period trial failed' in retries[1].instructions
 
 
-def test_default_runtime_does_not_generate_fake_candidates_and_honors_ai_setting(prepared):
+def test_missing_provider_rejects_but_configured_provider_needs_no_ai_switch(prepared):
     client,runtime,_,provider=prepared;runtime.proposals.provider=None
     error(post(client),503,'AI_UNAVAILABLE');assert count(runtime)==0
     runtime.proposals.provider=provider
-    settings,tag=runtime.settings.get();settings.defaults.ai_enabled=False;runtime.settings.replace(settings,tag)
-    error(post(client),503,'AI_DISABLED');assert not provider.requests and count(runtime)==0
+    stored=json.loads(runtime.settings.store.path.read_text(encoding='utf-8'))
+    stored['defaults']['ai_enabled']=False
+    runtime.settings.store.path.write_text(json.dumps(stored),encoding='utf-8')
+    response=post(client);assert response.status_code==201,response.text
+    assert provider.requests and count(runtime)==1
 
 
 def test_provider_is_injected_at_app_construction(tmp_path):

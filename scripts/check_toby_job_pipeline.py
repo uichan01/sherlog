@@ -107,7 +107,7 @@ def setup(client, logs, day, output):
         root=dict(path_template=str(logs / '{날짜}'), source_type='SYNTHETIC', masking_scope='synthetic'),
         default_profile_version=None, default_baselines=[])], alarm_roots={}, default_module_id=None)
     # No model work is allowed during file parsing and rule storage.
-    data['defaults']['ai_enabled'] = False
+
     result = checked(client.put('/api/settings', json=data, headers={'If-Match': settings.headers['etag']}))
     module = result['modules'][0]['module_id']
     profile = json.loads((ROOT / 'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'))
@@ -272,7 +272,7 @@ def main(args, provider=None):
         if args.live:
             settings = client.get('/api/settings')
             data = checked(settings)
-            data['defaults']['ai_enabled'] = True
+
             checked(client.put('/api/settings', json=data, headers={'If-Match': settings.headers['etag']}))
             base = f'/api/jobs/{target["job_id"]}/incidents/{quote(incident["incident_id"], safe="")}/analyses'
             accepted = client.post(base, json={'purpose': 'explanation'})

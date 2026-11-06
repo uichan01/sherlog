@@ -210,7 +210,7 @@ def test_aborted_and_alarm_candidates_reach_real_http_and_ai_evidence(live):
     runtime.analyses.provider = EvidenceAnalysisProvider(EvidenceProviderConfig(model='synthetic-vocabulary',
         prompt_version='test-v1', tokenizer_version='character-test-v1', review_version='synthetic-review-v1',
         system_prompt='PRIVATE_SYNTHETIC_PROMPT'), model)
-    settings = client.get('/api/settings'); data = settings.json(); data['defaults']['ai_enabled'] = True
+    settings = client.get('/api/settings'); data = settings.json()
     assert client.put('/api/settings', json=data, headers={'If-Match': settings.headers['etag']}).status_code == 200
     incident = next(v['incident_id'] for v in page['items'] if v['candidate_type'] == 'error')
     path = f'/api/jobs/{job}/incidents/{quote(incident, safe="")}'

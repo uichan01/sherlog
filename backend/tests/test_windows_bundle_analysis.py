@@ -91,11 +91,6 @@ def test_bundle_analyzes_reads_sources_cancels_and_reopens(tmp_path, bundled_bac
         incidents = result(client.get(path + '/incidents'))['items']
         incident = next(item for item in incidents if item['candidate_type'] == 'error')
         analyses = path + '/incidents/' + quote(incident['incident_id'], safe='') + '/analyses'
-        assert result(client.post(analyses, json={'purpose': 'selection'}), 409)['error']['code'] == 'AI_DISABLED'
-        settings = client.get('/api/settings')
-        body = result(settings)
-        body['defaults']['ai_enabled'] = True
-        result(client.put('/api/settings', json=body, headers={'If-Match': settings.headers['etag']}))
         assert result(client.post(analyses, json={'purpose': 'selection'}), 503)['error']['code'] == 'AI_UNAVAILABLE'
         assert result(client.get(analyses))['items'] == []
 

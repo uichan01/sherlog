@@ -8167,10 +8167,6 @@
             "minimum": 0,
             "maximum": 100
           },
-          "ai_enabled": {
-            "type": "boolean",
-            "description": "사용자 요청형 AI 허용 여부."
-          },
           "max_evidence_lines": {
             "type": "integer",
             "minimum": 1,
@@ -8186,7 +8182,6 @@
         "required": [
           "missing_end_minutes",
           "deviation_percent",
-          "ai_enabled",
           "max_evidence_lines",
           "rules_version"
         ]

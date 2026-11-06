@@ -29,7 +29,7 @@ let app
   await page.evaluate(async ({path,alarmPath}) => {
     const api = window.sherlog.backend, old = await api.getSettings({})
     if (!old.ok) throw Error(old.error.code)
-    const saved = await api.replaceSettings({ if_match: old.etag, body: { ...old.data, defaults: { ...old.data.defaults, ai_enabled: true }, modules: [{ module_id: null, equipment_id: 'LAYOUT_TEST', pm: 'Module1', aliases: [], root: { path_template: path, source_type: 'SYNTHETIC', masking_scope: 'synthetic layout fixture' }, default_profile_version: null, default_baselines: [] }], alarm_roots:alarmPath?{LAYOUT_TEST:{path_template:alarmPath,source_type:'SYNTHETIC',masking_scope:'synthetic alarm fixture'}}:{}, default_module_id: null } })
+    const saved = await api.replaceSettings({ if_match: old.etag, body: { ...old.data, defaults: { ...old.data.defaults, }, modules: [{ module_id: null, equipment_id: 'LAYOUT_TEST', pm: 'Module1', aliases: [], root: { path_template: path, source_type: 'SYNTHETIC', masking_scope: 'synthetic layout fixture' }, default_profile_version: null, default_baselines: [] }], alarm_roots:alarmPath?{LAYOUT_TEST:{path_template:alarmPath,source_type:'SYNTHETIC',masking_scope:'synthetic alarm fixture'}}:{}, default_module_id: null } })
     if (!saved.ok) throw Error(saved.error.code)
   }, {path:join(logs,'{날짜}'),alarmPath:withAlarm?join(alarmLogs,'{날짜}'):null})
   await page.getByRole('button', { name: '새 분석 시작', exact: true }).click()

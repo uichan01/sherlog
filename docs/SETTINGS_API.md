@@ -29,7 +29,7 @@ If-Match 누락은 **428 IF_MATCH_REQUIRED**, 이전 값·weak·wildcard·여러
 | --- | --- |
 | modules / alarm_roots / default_module_id | `[]` / `{}` / `null`. 가상의 PM·경로·접근 성공을 만들지 않음 |
 | missing_end_minutes / deviation_percent | 10분 / 5%. 유한 숫자이며 각각 >0 / 0~100 |
-| ai_enabled / max_evidence_lines | false / 100. 근거 줄 수는 정수 1~1000 |
+| max_evidence_lines | 100. 근거 줄 수는 정수 1~1000 |
 | rules_version | `rules-demo-v1`. 현재 계약 예시의 식별자만 지원. 실제 탐지 엔진이나 미결정 업무 규칙(-22)의 구현 완료를 뜻하지 않음 |
 | retention_count / remember_last_selection | 20 / true. 보존 건수는 양의 정수. 실제 보관 정리(-86), 성공한 full 작업 선택 반영(-71/-84)은 해당 실행기에서 연결 |
 | 기본 선택 | default_module_id는 등록 모듈의 module_id 또는 null. 프로파일은 null 또는 DB에 등록된 approved 버전. 기준은 같은 모듈·기본 프로파일에 속한 ID만 허용 |
@@ -95,3 +95,7 @@ fragment = runtime.settings.capture(module_id)
 ## 검증
 
 `backend/tests/test_settings.py`는 실제 임시 파일·SQLite와 HTTP 요청으로 최초/재기동·ETag·동시 편집·중첩 DTO·module_id 발급/불변·설비 범위 PM/별칭 중복·다른 설비 동명 PM·설비별 알람 루트·기본 선택·루트 규칙·저장 오류 후 이전 값 보존·활성 작업 snapshot 보존을 검증한다. fsync의 ENOSPC와 replace의 EACCES를 주입하며 실제 디스크를 채우지 않는다. 실제 자식 프로세스 테스트는 설정 GET/PUT과 깨진 설정의 ready 미출력을 확인한다. 계약 검사는 실제 라우트, Settings/ModuleConfig/RootConfig/Policy의 전체 타입·필수·null·범위, If-Match·ETag를 대조한다.
+
+## -367 접속 설정으로 AI 사용 판단
+
+Policy의 `ai_enabled`를 제거했다. 새 API 응답·설정 저장·snapshot에는 포함하지 않는다. 예전 설정·snapshot·구버전 입력의 boolean 값은 읽을 때 버리며 다른 필드는 엄격하게 검증한다. AI 제공자가 구성되면 명시적 요청에서 사용한다. 암호화 접속값은 Electron 전용 저장소에 보관한다.

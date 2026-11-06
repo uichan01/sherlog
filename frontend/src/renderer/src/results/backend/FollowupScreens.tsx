@@ -6,7 +6,10 @@ import type { ApiAlarmBin } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { Badge } from '../../components/ui/badge'
 import { Card } from '../../components/ui/card'
-import { FollowupModel, classifications, purposes, activeAnalysis, analysisStatus, incidentTitle, sourceLabel, byTime, executionLabel, metricRows, AI_OFF, type IncidentQuery, alarmBars, analysisFailure } from './followupModel.ts'
+import { FollowupModel, classifications, purposes, activeAnalysis, analysisStatus, incidentTitle, sourceLabel, byTime, executionLabel, metricRows, type IncidentQuery, alarmBars, analysisFailure } from './followupModel.ts'
+import { ProfileAiSetupModel } from '../../parsing-profile/backend/aiSetupModel.ts'
+import { AiProfileSetupDialog } from '../../parsing-profile/backend/AiProfileSetupDialog'
+import '../../parsing-profile/backend/style.css'
 import { IncidentFeedback } from './IncidentFeedback'
 import { AiAnalysisResult } from './AiAnalysisResult'
 
@@ -23,6 +26,21 @@ const incidentWhen=(value:string|null,day:string|undefined)=>value&&day&&value.s
 const requested=(value:string)=>{const d=new Date(value);return Number.isNaN(d.getTime())?value:d.toLocaleString('ko-KR',{hour12:false})}
 export function Incidents({api,jobId,processExecutionId='',hasNormalBaseline,alarmBins=[],onEvidence,onClear,onExecution,onTimeline}:{api:BackendApi;jobId:string;processExecutionId?:string;hasNormalBaseline:boolean|null;alarmBins?:ApiAlarmBin[];onEvidence:(id:string)=>void;onClear:()=>void;onExecution:(id:string)=>void;onTimeline:(id:string)=>void}){
   const [model]=useState(()=>new FollowupModel(api,jobId)),s=useSyncExternalStore(model.subscribe,model.snapshot)
+  const [aiSetup]=useState(()=>new ProfileAiSetupModel(api,window.sherlog?.aiConnection))
+  useSyncExternalStore(aiSetup.subscribe,aiSetup.snapshot)
+  const [setupOpen,setSetupOpen]=useState(false),aiTrigger=useRef<HTMLButtonElement|null>(null),pendingIncident=useRef('')
+  useEffect(()=>{aiSetup.activate();return aiSetup.dispose},[aiSetup])
+  async function requestAi(){
+    if(s.working||activeAnalysis(s.analysis.data)||aiSetup.busy())return
+    const id=model.snapshot().incidentId;if(!id)return
+    pendingIncident.current=id
+    const ready=await aiSetup.check()
+    if(model.snapshot().incidentId!==id)return
+    if(ready)void model.mutate('create','explanation');else setSetupOpen(true)
+  }
+  async function continueAi(){
+    if(await aiSetup.check()&&pendingIncident.current===model.snapshot().incidentId){setSetupOpen(false);void model.mutate('create','explanation')}
+  }
   const [query,setQuery]=useState<IncidentQuery>(processExecutionId?{execution_id:processExecutionId}:{})
   const [search,setSearch]=useState(''),[selectedMinute,setSelectedMinute]=useState(''),[classification,setClassification]=useState(processExecutionId?'all':'unclassified')
   const detailRef=useRef<HTMLDivElement>(null),[detailHeight,setDetailHeight]=useState<number|null>(null)
@@ -65,7 +83,7 @@ export function Incidents({api,jobId,processExecutionId='',hasNormalBaseline,ala
     </Card><Card ref={detailRef} className="actual-incident-detail" role="region" aria-label="선택 이상 후보 상세"><Status load={s.incident} retry={()=>choose(s.incidentId)}/>{incident&&<>
       <header className="actual-incident-heading"><h2>{incidentTitle(incident.incident.title)}</h2><Badge className={`actual-candidate-badge is-${incident.incident.candidate_type}`} variant="outline">{incident.incident.classification?classifications[incident.incident.classification]:'미분류'} · {candidateLabel(incident.incident.candidate_type,incident.incident.title)}</Badge></header>
       <dl className="actual-incident-facts"><dt>관련 실행</dt><dd>{where}</dd><dt>관측 범위</dt><dd>{incidentWhen(incident.incident.start_ts,day)}{incident.incident.end_ts&&incident.incident.end_ts!==incident.incident.start_ts?` ~ ${incidentWhen(incident.incident.end_ts,day)}`:''}</dd><dt>출처</dt><dd>{[...new Set(incident.evidence.map(e=>sourceLabel(e.record.event)))].join(' · ')||'—'}</dd></dl>
-      {response?<AiAnalysisResult analysis={a!} response={response} onEvidence={onEvidence}/>:<section className="actual-anomaly-ai"><h3>AI 해석</h3><p className={!a&&hasNormalBaseline===false?'actual-ai-baseline-warning':undefined}>{progressText?`${progressText} · 완료되면 자동 표시`:aiText}</p><div className="actual-anomaly-ai-controls"><Button disabled={s.working||activeAnalysis(a)||s.aiEnabled===false} onClick={()=>void model.mutate('create','explanation')}>{progressText??(s.working?'AI 요청 접수 중':'AI 해석 요청')}</Button>{s.aiEnabled===false&&<span className="caption">{AI_OFF}</span>}</div>{s.analysis.error&&<p role="alert">AI 상태 조회 실패 · {s.analysis.error} <Button variant="outline" size="sm" disabled={s.analysis.loading} onClick={()=>void model.analysis()}>다시 조회</Button></p>}</section>}
+      {setupOpen&&<AiProfileSetupDialog model={aiSetup} continueLabel="AI 해석 요청 계속" description="접속 주소와 모델을 저장한 뒤 계속하면 선택한 사건의 AI 해석을 요청합니다." onClose={()=>setSetupOpen(false)} onContinue={()=>void continueAi()} restoreFocus={()=>aiTrigger.current?.focus()}/>}{response?<AiAnalysisResult analysis={a!} response={response} onEvidence={onEvidence}/>:<section className="actual-anomaly-ai"><h3>AI 해석</h3><p className={!a&&hasNormalBaseline===false?'actual-ai-baseline-warning':undefined}>{progressText?`${progressText} · 완료되면 자동 표시`:aiText}</p><div className="actual-anomaly-ai-controls"><Button ref={aiTrigger} disabled={s.working||activeAnalysis(a)||aiSetup.busy()} onClick={()=>void requestAi()}>{progressText??(s.working?'AI 요청 접수 중':'AI 해석 요청')}</Button></div>{s.analysis.error&&<p role="alert">AI 상태 조회 실패 · {s.analysis.error} <Button variant="outline" size="sm" disabled={s.analysis.loading} onClick={()=>void model.analysis()}>다시 조회</Button></p>}</section>}
       {s.actionError&&<p role="alert">{s.actionError}</p>}{s.notice&&<p role="status">{s.notice}</p>}{s.working&&<p role="status">요청 처리 중</p>}
       <div className="actual-anomaly-evidence-heading"><h3>자동 수집 관련 로그 {incident.evidence.length}건</h3><span>AI 분석을 요청하면 이 목록 외의 로그도 추가 탐색합니다</span></div><div className="actual-anomaly-evidence"><table className="sl-table"><colgroup><col className="is-time"/><col className="is-source"/><col className="is-level"/><col/><col className="is-file"/></colgroup><thead><tr><th>시각</th><th>출처</th><th>레벨</th><th>메시지</th><th>파일·행</th></tr></thead><tbody>{byTime(incident.evidence).map((e,i)=><tr key={`${e.role}-${e.record.event.event_id}-${i}`} className={e.record.event.level==='ERROR'?'is-error':e.record.event.level==='WARN'?'is-warn':''}><td>{incidentWhen(e.record.event.ts??null,day)}</td><td>{sourceLabel(e.record.event)}</td><td>{shown(e.record.event.level)}</td><td className="actual-message" title={e.record.event.message}><span>{e.record.event.message}</span></td><td className="actual-anomaly-file" title={`${e.record.event.source_file}:${e.record.event.line_no}`}><Button variant="link" onClick={()=>onEvidence(e.record.event.event_id)}>{e.record.event.source_file.split('/').at(-1)}:{e.record.event.line_no}</Button></td></tr>)}</tbody></table></div>
       <div className="actual-anomaly-actions">{incident.evidence[0]&&<Button onClick={()=>onEvidence(incident.evidence[0].record.event.event_id)}>확인 지점 보기</Button>}{incident.incident.execution_id&&<Button variant="outline" disabled={s.working} onClick={()=>onTimeline(incident.incident.execution_id!)}>타임라인에서 보기</Button>}{incident.incident.execution_id&&<Button variant="outline" disabled={s.working} onClick={()=>onExecution(incident.incident.execution_id!)}>관련 실행 상세</Button>}</div><IncidentFeedback key={incident.incident.incident_id} api={api} jobId={jobId} incidentId={incident.incident.incident_id}/>

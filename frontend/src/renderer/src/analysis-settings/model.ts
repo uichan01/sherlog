@@ -70,7 +70,7 @@ export function settingsProblems(data: SettingsData, allowEmpty = false): string
   if (!Number.isFinite(data.deviationPercent) || data.deviationPercent < 0 || data.deviationPercent > 100) issues.push('정상 기준 허용 편차: 0~100%')
   if (!Number.isSafeInteger(data.maxEvidenceLines) || data.maxEvidenceLines < 1 || data.maxEvidenceLines > 1000) issues.push('AI에 보낼 최대 근거 줄 수: 1~1000 정수')
   if (!Number.isSafeInteger(data.retentionCount) || data.retentionCount < 1) issues.push('보관할 분석 결과 수: 1 이상 정수')
-  if (typeof data.aiEnabled !== 'boolean' || typeof data.rememberLast !== 'boolean') issues.push('사용 여부 확인 필요')
+  if (typeof data.rememberLast !== 'boolean') issues.push('사용 여부 확인 필요')
   return issues
 }
 interface State {
@@ -138,12 +138,6 @@ export class SettingsModel {
     this.patch({ draft:{...this.state.draft,modules:this.state.draft.modules.map(row => row.id === id ? {...row,...values} : row)}, notice:'', error:'' })
   }
   edit<K extends Exclude<keyof SettingsData,'modules'>>(key: K, value: SettingsData[K]) { if (!this.busy()) this.patch({ draft:{...this.state.draft,[key]:value}, notice:'',error:'' }) }
-  // -328: the AI tab toggle saves at once; it refuses while other edits are unsaved so it never saves them silently
-  async setAiEnabled(on: boolean): Promise<boolean> {
-    if (this.busy() || this.dirty() || this.state.conflict || this.state.draft.aiEnabled === on) return false
-    this.edit('aiEnabled', on)
-    return this.save(on ? 'AI 사용 켬 · 저장됨' : 'AI 사용 끔 · 저장됨')
-  }
   addModule(values: Omit<SettingsModule,'id'> = {name:'',pathTemplate:''}): string { if (this.busy() || this.state.draft.modules.length >= 50) return ''; const id=`custom-${crypto.randomUUID()}`; this.patch({draft:{...this.state.draft,modules:[...this.state.draft.modules,{id,...values}]},notice:''}); return id }
   async registerModule(values: Omit<SettingsModule,'id'>): Promise<boolean> { return this.registerModules([values]) }
   async registerModules(values: Omit<SettingsModule,'id'>[]): Promise<boolean> {

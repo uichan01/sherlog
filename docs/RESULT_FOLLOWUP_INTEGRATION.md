@@ -10,11 +10,11 @@
 
 홈 → 실제 작업 상태 열기 → 종료 작업의 실제 저장 결과 보기 → **실제 이상 분석 열기** 또는 좌측 **이상 분석**.
 
-> 11-06 -326: 화면에 내부 실행 ID를 보이지 않는다. '관련 실행'은 `getExecution`의 공정 구분 ID(`process_key`)·공정 종류·레시피(Function은 종류·이름), 실행이 없으면 '공정 밖 기록'. 제목의 `alarm:`·`error:` 접두어는 후보 배지와 겹쳐 뺀다. '묶인 기록'은 시각순(같은 시각은 파일·행 순)이고 파일 이름 열 고정 폭, 메시지는 3줄까지(전체는 툴팁). AI 사용이 꺼져 있으면(`getSettings` `defaults.ai_enabled`) 'AI 해석 요청'을 미리 막고 켜는 위치를 보인다. 수치 근거는 `metrics.items`만 이름·값 표로 보이고(규칙 ID·selection 원문 JSON 없음), 알람 막대는 시각 위치에 놓고 양끝에 날짜·시각을 붙인다. AI 분류 탭은 AI가 분류한 후보가 생기기 전에는 숨긴다.
+> 11-06 -326: 화면에 내부 실행 ID를 보이지 않는다. '관련 실행'은 `getExecution`의 공정 구분 ID(`process_key`)·공정 종류·레시피(Function은 종류·이름), 실행이 없으면 '공정 밖 기록'. 제목의 `alarm:`·`error:` 접두어는 후보 배지와 겹쳐 뺀다. '묶인 기록'은 시각순(같은 시각은 파일·행 순)이고 파일 이름 열 고정 폭, 메시지는 3줄까지(전체는 툴팁). -367부터 'AI 해석 요청'에서 접속값이 없으면 설정 팝업을 열고 저장 후 선택 사건의 요청을 계속한다. 별도 AI 사용 스위치는 없다. 수치 근거는 `metrics.items`만 이름·값 표로 보이고(규칙 ID·selection 원문 JSON 없음), 알람 막대는 시각 위치에 놓고 양끝에 날짜·시각을 붙인다. AI 분류 탭은 AI가 분류한 후보가 생기기 전에는 숨긴다.
 
 1. `listIncidents/getIncident`: 실행 ID·코드 후보·검증된 AI 분류 필터, 100개 커서 페이지, coverage, 역할별 저장 근거·수치·읽기 전용 사용자 판단. 분류 출처와 최근 AI 요청을 구분하고 빈 결과를 정상으로 확정하지 않는다. 근거는 기존 이벤트/원문으로, 실행 ID는 상세로 연결한다.
 2. `getTimelineOverview`: 공정 타임라인과 같은 적용 필터, 서버 bin, 시각 미상·관측 품질·잠정 상태. 11-06 -319부터 화면은 이 가로 분포 막대를 쓰지 않는다(시간 단위가 없어 위치를 알 수 없고 세로 공간만 차지). 대신 통합 로그 표 오른쪽 세로 미니맵이 받은 행(한 페이지 최대 500개)을 줄 높이대로 그리고 시각 눈금을 둔다. 누르면 그 위치의 행(가까운 ERROR·WARN 우선)으로 이동해 강조하고, 끌면 스크롤한다. API는 그대로 둔다.
-3. `createAnalysis/listAnalyses/getAnalysis/cancelAnalysis`: 사건·목적별 명시적 동의, 접수/완료 구분, 수동 상태 조회·커서 이력·취소. 자동 호출/설정 변경 없음. AI_DISABLED/AI_UNAVAILABLE/중복/예산/실패 안내. 완료·검증 응답만 AI 추정으로 표시하고 문장·선별 근거·인용을 이벤트/원문으로 연결한다. 최근 실패로 기존 분류를 지우지 않는다. 취소/완료 경합은 서버 최종 상태를 따른다.
+3. `createAnalysis/listAnalyses/getAnalysis/cancelAnalysis`: 사건·목적별 명시적 동의, 접수/완료 구분, 수동 상태 조회·커서 이력·취소. 자동 호출/설정 변경 없음. AI_UNAVAILABLE/중복/예산/실패 안내. 완료·검증 응답만 AI 추정으로 표시하고 문장·선별 근거·인용을 이벤트/원문으로 연결한다. 최근 실패로 기존 분류를 지우지 않는다. 취소/완료 경합은 서버 최종 상태를 따른다.
 4. 기존 타임라인 `Accept: text/csv`: 같은 적용 필터 전체를 저장한다. cursor/limit/anchor를 보내지 않는다. Windows 저장창으로 main에서만 목적지를 정하며 브라우저 목업을 실제 저장으로 표시하지 않는다.
 
 사건 목록은 영역 내 스크롤, 상세는 옆에 놓고 좁은 화면에서 세로 배치한다. 공통 셸·컴포넌트·토큰·라이트/다크를 재사용한다. 새 Figma 재설계나 패널 그림자 추가는 없다.
@@ -52,7 +52,7 @@ npm run test:bridge:unit
 
 타입/31개 API 계약·Electron/웹 빌드, 모델 170개와 선택 필터 해제 추가 회귀 1개, CSV·IPC 8개, 브리지 14개가 통과했다. 기존 Vite 설정 전환·청크 크기 경고는 남는다. CSV 검사는 실제 HTTP·파일로 정상 전송, JSON 오류, 단절, 잘못된 헤더/종류, 바이트 제한, 취소, 기존 파일 보존·임시 파일 정리, 호출자·추가 인자·중복을 검증한다. AI 진행 중 취소와 늦은 응답은 합성 모델 응답으로 검사했다.
 
-`test:results:followup`은 격리 Python·userData·SQLite에 합성 사건 102개와 과거 완료/최근 실패 AI를 저장한 뒤 실제 renderer→preload→main→현재 backend로 검사했다. 사건 100/2 페이지·필터, 분류 출처/최근 실패 구분, 근거·인용→이벤트/원문, 실제 AI_DISABLED/AI_UNAVAILABLE, 미니맵의 ERROR/기간/초기화 조건, CSV 취소·실제 파일 전송을 통과했다. 네이티브 저장창의 **응답은 모의**이고 HTTP/파일 저장은 실제다. 라이트/다크와 1440/1280/1000px 가로 넘침도 확인했다.
+`test:results:followup`은 격리 Python·userData·SQLite에 합성 사건 102개와 과거 완료/최근 실패 AI를 저장한 뒤 실제 renderer→preload→main→현재 backend로 검사했다. 사건 100/2 페이지·필터, 분류 출처/최근 실패 구분, 근거·인용→이벤트/원문, 실제 AI_UNAVAILABLE, 미니맵의 ERROR/기간/초기화 조건, CSV 취소·실제 파일 전송을 통과했다. 네이티브 저장창의 **응답은 모의**이고 HTTP/파일 저장은 실제다. 라이트/다크와 1440/1280/1000px 가로 넘침도 확인했다.
 
 결과는 Git 제외 `frontend/test-results/result-followup-api-smoke.json`, `followup-incidents-light.png`, `followup-incidents-dark.png`, `followup-timeline.png`다. 합성 저장 AI는 실제 제공자 품질·HW 원인의 증명이 아니다. 실제 분석 실행·AI 실호출/진행 중 취소 UI·Windows 저장창 직접 조작·설치 EXE/목표 PC·SMB 장애는 미검증이다.
 
@@ -63,3 +63,5 @@ npm run test:bridge:unit
 2026-10-29 `origin/dev`의 `2e56e5b`를 기능 브랜치에 병합했다. 새 CitedText 스키마는 객체 속성과 anyOf 제약을 함께 사용하므로 타입 생성기가 속성을 누락하던 부분을 수정하고 타입을 재생성했다. AI 완료 응답은 schema·citations 외에 numbers·claims 통과와 evidence-v1도 요구하며 이전 검증 응답은 숨긴다. 합성 저장 응답 역시 새 검증 형식으로 갱신했고 실제 AI 제공자의 검증 결과로 표시하지 않는다.
 
 반영 후 타입/31개 API 계약·Electron/웹 빌드, CSV/IPC 8개, 브리지 15개, 후속 모델 10개와 실제 후속·기존 결과 API UI 검사를 통과했다. 기존 전체 모델 171개 통과 후 추가한 현재 근거 검증 회귀 1개도 통과했다. 제한된 환경의 CSV HTTP 연결 실패는 연결이 허용된 환경에서 재검증해 통과했으며 제품 오류와 구분한다. 앞 절의 미검증 항목은 유지한다.
+
+-367 후속은 [AI 접속 설정](AI_CONNECTION_SETTINGS.md#새-분석에서-바로-설정하기--367)을 따른다. `test:ai:incident-setup`은 접속 미설정·취소·암호화 저장·재시작·요청 연결을 검증하며 createAnalysis 응답만 모의 처리한다.

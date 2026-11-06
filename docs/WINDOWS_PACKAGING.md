@@ -159,7 +159,7 @@ cd backend
 python -m pytest tests/test_windows_bundle_analysis.py -q
 ```
 
-테스트는 번들 외부 디렉터리에서 동봉 실행 파일을 절대 경로로 호출한다. PATH는 System32로 제한하고 잘못된 PYTHONHOME/PYTHONPATH를 설정한 채 import 경로가 번들 안으로 제한되는지 확인한다. 실제 HTTP로 프로파일 등록·표본 검증·승인 후 DATA→BE 2 분석을 수행한다. 합성 `proc_10.log` 2행의 오류 Timestamp `2026-10-06T10:00:01.100`을 타임라인·이벤트·원문과 대조한다. AI 비활성 요청은 AI_DISABLED, 사용을 켜고 제공자가 없는 요청은 AI_UNAVAILABLE이다.
+테스트는 번들 외부 디렉터리에서 동봉 실행 파일을 절대 경로로 호출한다. PATH는 System32로 제한하고 잘못된 PYTHONHOME/PYTHONPATH를 설정한 채 import 경로가 번들 안으로 제한되는지 확인한다. 실제 HTTP로 프로파일 등록·표본 검증·승인 후 DATA→BE 2 분석을 수행한다. 합성 `proc_10.log` 2행의 오류 Timestamp `2026-10-06T10:00:01.100`을 타임라인·이벤트·원문과 대조한다. -367부터 별도 AI 사용 스위치는 없으며 제공자가 없는 요청은 AI_UNAVAILABLE이다.
 
 테스트용 파일의 읽기 ACL을 제한해 처리 대기 상태에서 취소한 뒤 파일 진단을 확인한다. stdin으로 정상 종료하고 같은 결과 폴더로 재기동해 완료 결과, 취소 상태 및 원문을 다시 조회한다. 검사 실행에 Windows와 SHERLOG_BACKEND_BUNDLE이 필요하다. CI의 Linux 번들 잡은 조립·해시를 검증한다. 실제 AI adapter의 Windows import·주입·호출은 -228, 설치파일·새 Windows PC 검증은 -184 범위다.
 

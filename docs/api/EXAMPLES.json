@@ -32,7 +32,6 @@
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
-          "ai_enabled": true,
           "max_evidence_lines": 100,
           "rules_version": "rules-demo-v1"
         },
@@ -73,7 +72,6 @@
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
-          "ai_enabled": true,
           "max_evidence_lines": 100,
           "rules_version": "rules-demo-v1"
         },
@@ -202,7 +200,6 @@
             "policy": {
               "missing_end_minutes": 10,
               "deviation_percent": 5,
-              "ai_enabled": true,
               "max_evidence_lines": 100,
               "rules_version": "rules-demo-v1"
             },
@@ -1986,7 +1983,6 @@
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
-          "ai_enabled": false,
           "max_evidence_lines": 100,
           "rules_version": "rules-demo-v1"
         },
@@ -2784,7 +2780,6 @@
           "policy": {
             "missing_end_minutes": 10,
             "deviation_percent": 5,
-            "ai_enabled": true,
             "max_evidence_lines": 100,
             "rules_version": "rules-demo-v1"
           },
@@ -2831,7 +2826,6 @@
           "policy": {
             "missing_end_minutes": 10,
             "deviation_percent": 5,
-            "ai_enabled": true,
             "max_evidence_lines": 100,
             "rules_version": "rules-demo-v1"
           },
@@ -2885,7 +2879,6 @@
           "policy": {
             "missing_end_minutes": 10,
             "deviation_percent": 5,
-            "ai_enabled": true,
             "max_evidence_lines": 100,
             "rules_version": "rules-demo-v1"
           },
@@ -3551,7 +3544,6 @@
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
-          "ai_enabled": true,
           "max_evidence_lines": 100,
           "rules_version": "rules-demo-v1"
         },
@@ -3652,7 +3644,6 @@
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
-          "ai_enabled": true,
           "max_evidence_lines": 100,
           "rules_version": "rules-demo-v1"
         },
@@ -3692,7 +3683,6 @@
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
-          "ai_enabled": true,
           "max_evidence_lines": 100,
           "rules_version": "rules-demo-v1"
         },
@@ -3732,7 +3722,6 @@
         "defaults": {
           "missing_end_minutes": 0,
           "deviation_percent": 5,
-          "ai_enabled": true,
           "max_evidence_lines": 100,
           "rules_version": "rules-demo-v1"
         },
@@ -3787,7 +3776,6 @@
         "defaults": {
           "missing_end_minutes": 10,
           "deviation_percent": 5,
-          "ai_enabled": true,
           "max_evidence_lines": 100,
           "rules_version": "rules-demo-v1"
         },

@@ -2,14 +2,14 @@ import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiIncidentDetail, ApiIncidentSummaryPage, ApiAnalysis, ApiAnalysisSummaryPage, ApiAnalysisCreate, ApiExecution, ApiParsedEvent, BackendOperations } from '../../../../shared/api-types.ts'
 
 export type IncidentQuery = Omit<NonNullable<BackendOperations['listIncidents']['input']['query']>, 'limit' | 'cursor'>
-export type FollowupApi = Pick<BackendApi, 'listIncidents' | 'getIncident' | 'listAnalyses' | 'getAnalysis' | 'createAnalysis' | 'cancelAnalysis'> & Partial<Pick<BackendApi, 'getSettings' | 'getExecution'>>
+export type FollowupApi = Pick<BackendApi, 'listIncidents' | 'getIncident' | 'listAnalyses' | 'getAnalysis' | 'createAnalysis' | 'cancelAnalysis'> & Partial<Pick<BackendApi, 'getExecution'>>
 type Load<T> = {data:T|null;loading:boolean;error:string}
 type Reads = {incidents:ApiIncidentSummaryPage;incident:ApiIncidentDetail;analyses:ApiAnalysisSummaryPage;analysis:ApiAnalysis}
-// execution: the selected incident's execution, only for a readable label (-326). aiEnabled: null = not read (the server still refuses)
-type State = {[K in keyof Reads]:Load<Reads[K]>} & {query:IncidentQuery;incidentId:string;analysisId:string;working:boolean;actionError:string;notice:string;execution:ApiExecution|null;aiEnabled:boolean|null}
+// execution: the selected incident's execution, only for a readable label (-326)
+type State = {[K in keyof Reads]:Load<Reads[K]>} & {query:IncidentQuery;incidentId:string;analysisId:string;working:boolean;actionError:string;notice:string;execution:ApiExecution|null}
 const empty = <T>():Load<T> => ({data:null,loading:false,error:''})
-export const AI_OFF = 'AI 사용 꺼짐 · 분석 설정 › AI 접속 › AI 사용'
-const messages:Record<string,string> = {AI_UNAVAILABLE:'AI 서버 응답을 받지 못함 · 접속 주소·모델명·인증 설정과 서버 상태 확인',AI_DISABLED:AI_OFF,JOB_NOT_READY:'끝난 전체 분석에서만 AI 요청 가능',INCIDENT_EVIDENCE_REQUIRED:'선택 사건에 저장된 원문 근거가 없음 · 사건과 파싱 결과 확인',ANALYSIS_IN_PROGRESS:'같은 사건의 AI 요청이 이미 진행 중',SOURCE_CHANGED:'분석 근거가 변경됨 · 사건을 다시 고른 뒤 요청',TOKEN_BUDGET_EXCEEDED:'AI 입력·출력 토큰 합계 한도 초과 · 사건 근거 범위 확인',EVIDENCE_TOO_LARGE:'사건 근거 크기 한도 초과 · 자동 수집 관련 로그 수와 원문 확인',AI_TIMEOUT:'AI 응답 제한 시간 초과 · 서버 상태 확인 후 재요청',PURPOSE_NOT_SUPPORTED:'현재 모델은 선택 사건의 원인 설명만 지원',CURSOR_STALE:'목록 변경됨 · 첫 페이지부터 다시 조회'}
+
+const messages:Record<string,string> = {AI_UNAVAILABLE:'AI 서버 응답을 받지 못함 · 접속 주소·모델명·인증 설정과 서버 상태 확인',JOB_NOT_READY:'끝난 전체 분석에서만 AI 요청 가능',INCIDENT_EVIDENCE_REQUIRED:'선택 사건에 저장된 원문 근거가 없음 · 사건과 파싱 결과 확인',ANALYSIS_IN_PROGRESS:'같은 사건의 AI 요청이 이미 진행 중',SOURCE_CHANGED:'분석 근거가 변경됨 · 사건을 다시 고른 뒤 요청',TOKEN_BUDGET_EXCEEDED:'AI 입력·출력 토큰 합계 한도 초과 · 사건 근거 범위 확인',EVIDENCE_TOO_LARGE:'사건 근거 크기 한도 초과 · 자동 수집 관련 로그 수와 원문 확인',AI_TIMEOUT:'AI 응답 제한 시간 초과 · 서버 상태 확인 후 재요청',PURPOSE_NOT_SUPPORTED:'현재 모델은 선택 사건의 원인 설명만 지원',CURSOR_STALE:'목록 변경됨 · 첫 페이지부터 다시 조회'}
 function value<T>(r:BackendResult<T>):T {if(r.ok)return r.data;const e=r.error;throw Error(`${messages[e.code] || `요청 실패 (${e.code})`}${e.request_id?` (요청 ID: ${e.request_id})`:''}`)}
 export function analysisFailure(raw:string|null,analysisId:string):string {
   const code=raw?.split(':',1)[0]||''
@@ -52,7 +52,7 @@ export function executionLabel(row:ApiExecution|null){if(!row)return null;const 
   if(row.execution_type==='step')return [row.step_no!==null?`Step ${row.step_no}`:'Step',row.name].filter(Boolean).join(' ')
   return [executionKinds[row.execution_type],row.name].filter(Boolean).join(' ')}
 export class FollowupModel {
-  private state:State={incidents:empty(),incident:empty(),analyses:empty(),analysis:empty(),query:{},incidentId:'',analysisId:'',working:false,actionError:'',notice:'',execution:null,aiEnabled:null}
+  private state:State={incidents:empty(),incident:empty(),analyses:empty(),analysis:empty(),query:{},incidentId:'',analysisId:'',working:false,actionError:'',notice:'',execution:null}
   private serial:Record<keyof Reads,number>={incidents:0,incident:0,analyses:0,analysis:0}
   private epoch=0
   private disposed=false
@@ -64,9 +64,9 @@ export class FollowupModel {
   readonly jobId:string
   constructor(api:FollowupApi,jobId:string,autoPoll=true,pollMs=1500){this.api=api;this.jobId=jobId;this.autoPoll=autoPoll;this.pollMs=pollMs}
   snapshot=()=>this.state
-  initialize(query:IncidentQuery={}){this.disposed=false;this.patch({working:false});void this.readAi();return this.list(query)}
-  // read on every entry so turning AI on in 분석 설정 shows here without a restart
-  private async readAi(){if(!this.api.getSettings)return;try{const r=await this.api.getSettings({});if(!this.disposed&&r.ok)this.patch({aiEnabled:r.data.defaults.ai_enabled===true})}catch{/* keep null: the server refuses with AI_DISABLED */}}
+  initialize(query:IncidentQuery={}){this.disposed=false;this.patch({working:false});return this.list(query)}
+
+
   private async readExecution(id:string,epoch:number){if(!this.api.getExecution)return;try{const r=await this.api.getExecution({path:{job_id:this.jobId,execution_id:id}});if(epoch===this.epoch&&!this.disposed&&r.ok&&r.data.execution_id===id)this.patch({execution:structuredClone(r.data)})}catch{/* label falls back to the evidence */}}
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
   private patch(change:Partial<State>){if(!this.disposed){this.state={...this.state,...change};this.listeners.forEach(fn=>fn())}}
