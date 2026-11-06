@@ -35,11 +35,22 @@ GET /api/jobs?mode=process_index
 | job_executor | terminal 상태를 기록했지만 아직 정리 중인 실제 실행기 |
 | active_ai | queued/running AI 또는 취소·시간 초과 후 제공자 정리가 끝나지 않은 요청 |
 | export_lease | CSV 전송 전 검사·전송에 사용하는 작업 lease |
-| baseline_sample | baseline_execution의 포함·제외 표본 모두 |
-| baseline_evidence | 정상 기준 metrics_json의 job_id 인용 |
+| baseline_sample | baseline_execution의 포함·제외 표본, 정상 기준 metrics_json의 job_id 인용(-372부터 baseline_evidence를 합침). 다른 사유를 모두 확인한 뒤 마지막에 보고하며 `detach_baselines=true`로 끊고 지울 수 있다 |
 | profile_evidence | 프로파일 검증·생성 기록의 job_id 인용 |
-| ai_evidence | 다른 작업 AI 입력·응답·검증 기록의 job_id 인용 |
+| ai_evidence | 다른 작업 AI 입력·응답·검증 기록의 job_id 인용. 그 AI 입력의 적용 정상 기준 포함 표본(`$.context.baseline.included_samples`)이라서 인용한 것은 baseline_sample로 본다 |
 | incident_evidence | 다른 작업 사건 metrics_json의 job_id 인용 |
+
+### 정상 기준 학습 표본 분석 삭제(-372)
+
+2026-11-06 금준영 결정: 학습 표본으로 쓴 분석도 경고 한 번 뒤 지운다. 기준(normal_baseline)은 불변 그대로 남아 평균·표준편차·범위로 계속 비교하고, 지운 분석의 표본 행과 원문 근거 줄(파일·행)만 없어진다.
+
+- `DELETE /api/jobs/{job_id}`(값 없음): 실행 중·실행기·AI·CSV·프로파일·다른 AI·다른 사건 사유를 먼저 확인한다. 정상 기준 참조만 남으면 409 RESOURCE_IN_USE이고 `details[0]={field:'job_id',reason:'baseline_sample'}`, 이어서 기준마다 `{field:'baseline',reason:'{"baseline_id","module_id","recipe","process_type","version"} JSON'}`이다(모듈·레시피·공정·버전 순).
+- `DELETE /api/jobs/{job_id}?detach_baselines=true`: 정상 기준 참조만 건너뛴다. 같은 writer 트랜잭션에서 그 작업의 baseline_execution 행(포함·제외)을 지운 뒤 기존 순서로 지운다. 다른 사유는 그대로 409다.
+- 다른 작업 AI 입력이 지운 분석을 적용 기준의 포함 표본으로만 인용했다면 막지 않는다. 저장된 AI 결과는 그대로 열리고, 그 인용의 원문 열기만 404다. 다른 작업 사건 metrics에는 기준 표본 job_id가 없다(baseline_id·version과 자기 이벤트 ID뿐).
+- 기준 읽기 규칙: metrics_json이 인용하지만 analysis_job에 없는 job_id를 "삭제된 표본 분석"으로 본다(-372 전에는 인용된 작업을 지울 수 없었다). 상세는 `deleted_sample_jobs`(job_id 목록)와 남은 표본만, 항목 `sample_refs`는 지운 분석 인용을 뺀다. 목록은 `deleted_sample_jobs`(수). AI 근거(-85)는 남은 표본의 원문만 인용하고 `deleted_sample_jobs`를 함께 보내며, 표본이 모두 지워진 기준도 원문 없이 적용한다. 지운 표본이 있으면 항목 `sample_count`와 남은 포함 표본 수 비교는 하지 않는다. Toby는 포함 표본이 하나도 없으면 정상 기준 없이 분석한다.
+- 한계: 제외 표본만 있던 분석이나 파라미터 인용(항목당 400개)에서 모두 잘린 분석은 metrics에 인용이 없어 삭제 수에 안 잡힌다. 정확히 세려면 끊은 행을 따로 저장해야 한다(DB 구조 변경).
+- 자동 보관 정리(prune)는 값을 넘기지 않으므로 표본 분석을 계속 건너뛴다. DB 구조 변경은 없다.
+- 검증: `test_history_api.py`(기준 목록 409·끊고 삭제·다른 사유 우선·AI 입력 기준 표본 인용·prune), `test_baselines_api.py`(상세·목록·비교, 표본 전부 삭제), `test_evidence_pipeline.py`(AI 근거·저장 AI 결과), slow `test_job_executor.py::test_baseline_keeps_comparing_after_its_sample_analysis_is_deleted`(실제 실행기 편차 사건·Toby 기준 없음). 팀 합성 로그 PM2로 격리 결과 폴더의 실제 BE와 웹 미리보기 화면에서 2026-10-07 분석 → TEST_RCP_01 PROC 9개 기준(Step 3 평균 85.2초) → 홈 경고 창 취소·확인 삭제 → 기준 상세 삭제 1·표본 0 → 2026-10-09 분석 편차 사건 8건(Step 3 약 +21%), 히트맵 Step 3 평균 5.2σ를 확인했다. Electron 창 자체는 확인하지 않았다.
 
 설정에서 선택한 프로파일·정상 기준 자체는 삭제하지 않는다. 선택된 기준의 학습 FK·JSON 인용도 위 검사로 보존한다. 설정 잠금을 잡고 참조 검사와 삭제를 단일 writer의 BEGIN IMMEDIATE 트랜잭션에서 수행한다. 정상 기준 생성과 AI 접수도 같은 writer에서 재검증하므로 삭제와 새 참조가 부분적으로 섞이지 않는다. 정상 기준 API(-81)의 실제 create/preview와의 연동 검증은 해당 API 제공 후 보완한다.
 

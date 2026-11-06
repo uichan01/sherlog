@@ -17,6 +17,7 @@ from api.baseline_models import (Baseline, BaselineComparison, BaselinePreview, 
 from api.catalog_paging import CatalogPaging, digest, stale
 from api.errors import ApiError
 from api.event_repository import restore_event
+from api.evidence_repository import DELETED_REF, deleted_sample_jobs, without_deleted
 from api.execution_repository import array, budget_exceeded
 from api.job_executor import alarm_files_observed
 from api.job_repository import diagnostics, job_row
@@ -261,7 +262,7 @@ class BaselineService:
                         (body.module_id, body.recipe, body.process_type))
                     baseline = Baseline(baseline_id=secrets.token_hex(16), version=version,
                         **{k: getattr(body, k) for k in SCOPE}, items=preview.items, samples=preview.samples,
-                        rules_version=settings.defaults.rules_version)
+                        deleted_sample_jobs=[], rules_version=settings.defaults.rules_version)
                     self.bounded(baseline)
                     metrics = dict(items=[v.model_dump(mode='json') for v in preview.items],
                         rules_version=baseline.rules_version, warnings=preview.warnings, excluded_items=exclusions)
@@ -562,9 +563,11 @@ class BaselineService:
             samples = unit.fetchall('SELECT job_id,execution_id,included,reason FROM baseline_execution WHERE baseline_id=? ORDER BY job_id,execution_id LIMIT 201', (baseline_id,))
             if len(samples) > 200:
                 budget_exceeded()
+            deleted = deleted_sample_jobs(unit, baseline_id)
             return self.bounded(Baseline(baseline_id=baseline_id, version=row['version'],
-                **{k: row[k] for k in SCOPE}, items=metrics['items'],
-                samples=[{**s, 'included': bool(s['included'])} for s in samples], rules_version=metrics['rules_version']))
+                **{k: row[k] for k in SCOPE}, items=without_deleted(metrics['items'], deleted),
+                samples=[{**s, 'included': bool(s['included'])} for s in samples], deleted_sample_jobs=deleted,
+                rules_version=metrics['rules_version']))
 
     def list(self, filters, limit, cursor):
         with self.guard:
@@ -580,7 +583,8 @@ class BaselineService:
             with self.database.reader() as unit, self.budget(unit):
                 rows = unit.fetchall('''SELECT b.baseline_id,b.version,b.profile_version,b.module_id,b.recipe,b.process_type,
                     coalesce(json_array_length(b.metrics_json,'$.items'),0) AS item_count,
-                    (SELECT count(*) FROM baseline_execution s WHERE s.baseline_id=b.baseline_id AND s.included=1) AS included_samples
+                    (SELECT count(*) FROM baseline_execution s WHERE s.baseline_id=b.baseline_id AND s.included=1) AS included_samples,
+                    (SELECT count(DISTINCT ref.value) FROM json_tree(b.metrics_json) AS ref WHERE ''' + DELETED_REF + ''') AS deleted_sample_jobs
                     FROM normal_baseline b''' + where + ' ORDER BY b.module_id,b.recipe,b.process_type,b.version DESC,b.baseline_id LIMIT ?',
                     (*params, self.max_scan + 1))
             if len(rows) > self.max_scan:

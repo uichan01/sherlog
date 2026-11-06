@@ -37,10 +37,20 @@ test('delete is single-flight, waits for 204, then refreshes from server',async(
  const wait=pending();let deleted=false,writes=0;const m=new BackendHistoryModel(api(async({query})=>query.status?ok():ok(deleted?[]:[job('a')]),async()=>{writes++;await wait.promise;deleted=true;return {ok:true,status:204,data:null}}));await m.refresh();const removing=m.remove('a');assert.equal(m.snapshot().rows.length,1);assert.equal(await m.remove('a'),false);wait.resolve();assert.equal(await removing,true);assert.equal(writes,1);assert.equal(m.snapshot().rows.length,0);assert.match(m.snapshot().notice,/원본/);m.dispose()
 })
 test('reference protections, active jobs, missing jobs and uncertain failures retain rows',async()=>{
- for(const response of [failed('RESOURCE_IN_USE',409,[{reason:'baseline_sample'}]),failed('JOB_ACTIVE'),failed('RESOURCE_NOT_FOUND',404),failed('NOT_READY',503)]){
+ for(const response of [failed('RESOURCE_IN_USE',409,[{field:'job_id',reason:'ai_evidence'}]),failed('JOB_ACTIVE'),failed('RESOURCE_NOT_FOUND',404),failed('NOT_READY',503)]){
   const m=new BackendHistoryModel(api(undefined,async()=>response));await m.refresh();assert.equal(await m.remove('server-only'),false);assert.equal(m.snapshot().rows.length,1);assert.ok(m.snapshot().deleteError);m.dispose()
  }
  let writes=0;const m=new BackendHistoryModel(api(async()=>ok([job('a','queued')]),async()=>{writes++;return {ok:true,status:204,data:null}}));await m.refresh();assert.equal(await m.remove('a'),false);assert.equal(writes,0);m.dispose()
+})
+test('a baseline sample asks first; confirming deletes with detach_baselines, cancelling sends nothing more (-372)',async()=>{
+ const named=[{field:'job_id',reason:'baseline_sample'},{field:'baseline',reason:JSON.stringify({baseline_id:'b',module_id:'m1',recipe:'RCP',process_type:'PROC',version:2})},{field:'baseline',reason:'{broken'}]
+ const calls=[];let deleted=false;const m=new BackendHistoryModel(api(async({query})=>query.status?ok():ok(deleted?[]:[job('a')]),async input=>{calls.push(input);if(input.query?.detach_baselines){deleted=true;return {ok:true,status:204,data:null}}return failed('RESOURCE_IN_USE',409,named)}))
+ await m.refresh();assert.equal(await m.remove('a'),false);assert.deepEqual(m.snapshot().baselineWarning,{id:'a',baselines:['RCP · PROC · v2']});assert.equal(m.snapshot().deleteError,'')
+ m.cancelBaselineWarning();assert.equal(m.snapshot().baselineWarning,null);assert.equal(calls.length,1);assert.equal(m.snapshot().rows.length,1)
+ assert.equal(await m.remove('a'),false);assert.equal(await m.remove('a',true),true);assert.deepEqual(calls.map(x=>x.query),[undefined,undefined,{detach_baselines:true}]);assert.equal(m.snapshot().baselineWarning,null);assert.equal(m.snapshot().rows.length,0);m.dispose()
+})
+test('a refused detach shows the other reason instead of asking again',async()=>{
+ const m=new BackendHistoryModel(api(undefined,async()=>failed('RESOURCE_IN_USE',409,[{field:'job_id',reason:'active_ai'}])));await m.refresh();assert.equal(await m.remove('server-only',true),false);assert.equal(m.snapshot().baselineWarning,null);assert.match(m.snapshot().deleteError,/AI 처리/);m.dispose()
 })
 test('remount drops a pre-cleanup list response',async()=>{
  const old=pending();let calls=0;const m=new BackendHistoryModel(api(async({query})=>query.status?ok():++calls===1?old.promise:ok([job('new')])));m.initialize();m.setVisible(true);await tick();m.dispose();m.initialize();m.setVisible(true);await tick();old.resolve(ok([job('old')]));await tick();assert.equal(m.snapshot().rows[0].id,'new');assert.equal(m.snapshot().loading,false);m.dispose()

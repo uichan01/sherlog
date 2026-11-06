@@ -16,7 +16,7 @@ ERRORS={code:{'model':ErrorResponse} for code in (401,403,404,409,422,500,503)}
 
 async def job_input(request:Request):
     allowed=({'module_id','date_from','date_to','status','mode','limit','cursor'} if request.url.path=='/api/jobs'
-             else {'limit','cursor'} if request.url.path.endswith('/files') else set()) if request.method=='GET' else set()
+             else {'limit','cursor'} if request.url.path.endswith('/files') else set()) if request.method=='GET' else {'detach_baselines'} if request.method=='DELETE' else set()
     for name in request.query_params:
         if name not in allowed or len(request.query_params.getlist(name))!=1:invalid('query')
     if 'limit' in request.query_params and re.fullmatch('[0-9]+',request.query_params['limit']) is None:invalid('limit')
@@ -55,8 +55,8 @@ def list_jobs(response:Response,history:History,module_id:str|None=None,date_fro
 
 @router.delete('/{job_id}',operation_id='deleteJob',status_code=204,
                dependencies=[Depends(job_input)],responses=ERRORS)
-def delete_job(job_id:JobId,history:History):
-    history.delete(job_id)
+def delete_job(job_id:JobId,history:History,detach_baselines:bool=False):
+    history.delete(job_id,detach_baselines)
     return Response(status_code=204,headers={'Cache-Control':'no-store'})
 
 
