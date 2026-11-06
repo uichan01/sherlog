@@ -4,7 +4,7 @@ export interface ModuleInfo {
   name: string
   pathTemplate: string
   location: 'local' | 'shared'
-  access: 'available' | 'denied' | 'missing' | 'error' | 'unknown'
+  access: 'available' | 'denied' | 'missing' | 'error' | 'unknown' | 'busy'  // busy: BE path scans full even after a retry (-341)
 }
 export interface CalendarDay { date: string; hasLogs: boolean; analyzed: boolean }
 // DATA DaySummary와 같은 필드. 이 타입은 HTTP endpoint 계약이 아니다.

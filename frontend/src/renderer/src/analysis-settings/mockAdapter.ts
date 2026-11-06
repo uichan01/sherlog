@@ -23,6 +23,6 @@ export function createMockSettingsAdapter(): SettingsAdapter {
   }, async check(module, signal) {
     await pause(signal)
     const fixture = MOCK_MODULES.find(row => row.id === module.id)
-    return { source: 'mock', moduleId: module.id, pathTemplate: module.pathTemplate, status: fixture?.access || 'unknown', days: [...(MOCK_LOG_DAYS[module.id] || [])] }
+    return { source: 'mock', moduleId: module.id, pathTemplate: module.pathTemplate, status: fixture && fixture.access !== 'busy' ? fixture.access : 'unknown', days: [...(MOCK_LOG_DAYS[module.id] || [])] }  // busy is a real BE reply only (-341)
   } }
 }
