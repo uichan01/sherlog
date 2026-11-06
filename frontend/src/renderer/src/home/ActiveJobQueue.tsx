@@ -22,7 +22,7 @@ export function ActiveJobQueue({model,onOpen}:{model:BackendHistoryModel;onOpen:
     try{await onOpen(job,false)}catch(error){setOpenError(error instanceof Error?error.message:'작업 상태 열기 실패')}finally{setOpening('')}
   }
   return <Card className="home-job-queue" role="region" aria-label="진행·대기 중인 분석">
-    <div className="home-queue-heading"><div><h2 ref={heading} tabIndex={-1} className="title-3">진행·대기 중</h2><p className="caption">진행 {running.length}개 / 대기 {queued.length}개 · 한 번에 하나씩 실행</p></div><Button variant="outline" size="sm" disabled={state.loading||Boolean(state.cancelling)} onClick={()=>void model.refresh()}>작업 상태 새로고침</Button></div>
+    <div className="home-queue-heading"><div><h2 ref={heading} tabIndex={-1} className="title-3">진행·대기 중</h2><p className="caption">진행 {running.length}개 / 대기 {queued.length}개 · 한 번에 하나씩 실행</p></div></div>
     {(state.queueError||openError)&&<p role="alert" className="home-queue-error">{openError||state.queueError}</p>}
     {!state.activeRows.length&&!state.loading&&!state.queueError&&<p className="caption" role="status">진행·대기 중인 분석 없음</p>}
     {state.loading&&!state.activeRows.length&&<p role="status" className="caption">작업 상태 확인 중…</p>}

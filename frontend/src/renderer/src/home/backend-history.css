@@ -1,16 +1,17 @@
 .home-main .backend-home-history { padding:0; display:block; min-width:0; box-shadow:none; }
-.backend-home-history .home-history-heading { min-height:64px; }
+.backend-home-history .home-history-heading { min-height:52px; padding:var(--space-3) var(--space-5) var(--space-2); }
 .backend-home-history .home-history-title { flex-wrap:wrap; }
-.backend-home-history .home-filters { gap:var(--space-2); }
+.backend-home-history .home-filters { gap:var(--space-2); padding-top:var(--space-2); padding-bottom:var(--space-3); }
 .backend-home-history .home-filters input,.backend-home-history .home-filters [data-slot='select-trigger'] { min-width:96px; }
 .home-main .backend-home-history .home-table-wrap { overflow-x:auto; }
-.home-main .backend-home-history table { min-width:580px; }
-.home-main .backend-home-history th:nth-child(1) { width:18%; }
+.home-main .backend-home-history table { min-width:580px; table-layout:fixed; }
+.home-main .home-history.backend-home-history th,.home-main .home-history.backend-home-history td { text-align:center; vertical-align:middle; }
+.home-main .backend-home-history th:nth-child(1) { width:16%; }
 .home-main .backend-home-history th:nth-child(2) { width:11%; }
-.home-main .backend-home-history th:nth-child(3) { width:12%; }
-.home-main .backend-home-history th:nth-child(4) { width:21%; }
-.home-main .backend-home-history th:nth-child(5) { width:23%; }
-.home-main .backend-home-history th:nth-child(6) { width:15%; }
+.home-main .backend-home-history th:nth-child(3) { width:18%; }
+.home-main .backend-home-history th:nth-child(4) { width:22%; }
+.home-main .backend-home-history th:nth-child(5) { width:14%; }
+.home-main .backend-home-history th:nth-child(6) { width:19%; }
 .home-main .backend-home-history td { white-space:normal; padding:var(--space-3) var(--space-2); }
 .backend-history-id { display:block; margin-top:var(--space-1); color:var(--fg-secondary); }
 .backend-home-history .home-status.is-queued { color:var(--warning); background:var(--warning-weak); }
@@ -28,10 +29,15 @@
 .backend-history-delete { margin:var(--space-4) var(--space-5); padding:var(--space-4); border:1px solid var(--danger); border-radius:var(--radius-m); background:var(--danger-weak); }
 .backend-history-delete p { margin:var(--space-2) 0 var(--space-3); color:var(--fg-secondary); font-size:13px; }
 .backend-history-delete .sh-button + .sh-button { margin-left:var(--space-2); }
-.backend-history-actions { display:flex; gap:var(--space-1); flex-wrap:nowrap; }
+.backend-history-status { display:flex; align-items:center; justify-content:center; gap:var(--space-1); flex-wrap:nowrap; }
+.backend-history-actions { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; width:100%; }
+.backend-history-actions > .sh-button:first-child { grid-column:2; }
+.backend-history-status { position:relative; width:100%; min-height:22px; }
+.backend-history-status .home-status { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); }
+.backend-history-new { position:absolute; right:calc(50% + 38px); top:50%; transform:translateY(-50%); color:var(--danger); font-size:10px; font-weight:800; letter-spacing:.02em; white-space:nowrap; }
 .backend-home-history .home-filters { flex-wrap:wrap; }
 
-.backend-history-actions .backend-history-delete-icon { width:28px; height:28px; padding:4px; color:var(--fg-secondary); }
+.backend-history-actions .backend-history-delete-icon { grid-column:3; justify-self:start; width:28px; height:28px; margin-left:var(--space-2); padding:4px; color:var(--danger); }
 .backend-history-actions .backend-history-delete-icon:hover { color:var(--danger); background:var(--danger-weak); }
 
 .home-main .home-job-queue { border:1px solid var(--line); background:var(--surface); color:var(--fg); padding:var(--space-4) var(--space-5); gap:var(--space-4); box-shadow:none; }

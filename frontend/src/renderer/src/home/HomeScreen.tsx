@@ -4,7 +4,7 @@ import { BackendHistory } from './BackendHistoryPanel'
 import type { BackendHistoryModel } from './backendHistory.ts'
 import type { ApiJobListItem } from '../../../shared/api-types.ts'
 import { useState, type ReactNode } from 'react'
-import { ArchiveIcon, PlusIcon } from 'lucide-react'
+import { ArchiveIcon, PlusIcon, RotateCcwIcon } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
@@ -15,6 +15,7 @@ import { activeEntry, emptyFilter, entryStatus, filteredHistory, pageHistory, st
 import { SideNavigation } from '../components/SideNavigation'
 import { useCalendarKeyboard } from '../components/useCalendarKeyboard'
 import type { ResultLinks } from '../components/navigation'
+import { HistoryPagination } from './HistoryPagination'
 import './style.css'
 
 export interface AnalysisDraftSummary {
@@ -185,7 +186,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
             <div className="home-status-filters" role="group" aria-label="이력 상태">
               {[['', '전체'], ['completed', '완료'], ['running', '분석중'], ['failed', '실패']].map(([value, label]) => <button key={label} type="button" aria-pressed={filter.status === value} onClick={() => change({ status: value })}>{label}</button>)}
             </div>
-            <Button variant="ghost" size="sm" onClick={resetFilters}>조건 초기화</Button>
+            <Button variant="ghost" size="icon" className="home-filter-reset" title="조건 초기화" aria-label="조건 초기화" onClick={resetFilters}><RotateCcwIcon aria-hidden="true" /></Button>
           </div>
           {filter.start && filter.end && filter.start > filter.end && <p role="alert" className="home-filter-error">시작 날짜가 끝 날짜보다 늦음</p>}
           <div className="home-table-wrap">
@@ -210,12 +211,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
             </table>
             {!rows.length && <p className="home-empty" role="status">{entries.length ? '조건에 맞는 분석 이력이 없음' : '아직 분석 이력이 없음'}</p>}
           </div>
-          <nav aria-label="이력 페이지" className="home-pagination">
-            <Button variant="ghost" disabled={pagination.page === 1} onClick={() => setPage(pagination.page - 1)}><span className="home-prev-icon" aria-hidden="true" />Previous</Button>
-            <span aria-current="page">{pagination.page} / {pagination.count}</span>
-            {pagination.count > 2 && <span className="home-dots" aria-hidden="true" />}
-            <Button variant="ghost" disabled={pagination.page === pagination.count} onClick={() => setPage(pagination.page + 1)}>Next<span className="home-next-icon" aria-hidden="true" /></Button>
-          </nav>
+          <HistoryPagination current={pagination.page} total={pagination.count} onPage={setPage}/>
         </Card>
       </div>}
     </main>
