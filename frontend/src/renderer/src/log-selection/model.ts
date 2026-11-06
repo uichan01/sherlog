@@ -144,7 +144,7 @@ export class SelectionModel {
     if (state.registering) return '저장된 모듈과 접근 상태 확인 중'
     if (state.registrationError) return '설정·접근 상태 다시 조회 필요'
     if (!state.modules.length) return this.source==='backend'?'분석 설정에서 모듈과 로그 경로 등록 필요':'로그 폴더 등록 필요'
-    if (!state.moduleId) return '접근 가능한 모듈 없음 · 경로와 권한 확인'
+    if (!state.moduleId) return state.modules.some(m => m.access === 'busy') ? '경로 조회가 바쁨 · 잠시 뒤 목록 새로고침' : '접근 가능한 모듈 없음 · 경로와 권한 확인'
     if (state.calendarLoading) return '로그가 있는 날짜 조회 중'
     if (state.calendarError) return '날짜 목록 다시 조회 필요'
     if (!state.date) return '로그가 있는 날짜 선택 필요'

@@ -81,8 +81,8 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
           <RadioGroupItem id={`module-${item.id}`} value={item.id} aria-label={item.name} disabled={item.access !== 'available'} />
           <strong className="label-2">{item.name}</strong>
           <span className="mono-2 selection-module-path">{item.pathTemplate.replaceAll('{날짜}', state.date || '{날짜}')}</span>
-          <Badge variant="outline" className={item.access !== 'available' ? 'selection-denied' : 'selection-available'}>{real?({available:'접근 가능',denied:'권한 없음',missing:'경로 없음',error:'확인 실패',unknown:'미확인'}[item.access]):item.access !== 'available' ? '목업 · 권한 없음' : `목업 · ${item.location === 'local' ? '이 PC' : '연결됨'}`}</Badge>
-          {item.access !== 'available' && <span className="log-module-warning caption">{real?'경로와 권한 확인 후 목록 새로고침':'공유 폴더 권한 확인 · 목업 예시'}</span>}
+          <Badge variant="outline" className={item.access !== 'available' ? 'selection-denied' : 'selection-available'}>{real?({available:'접근 가능',denied:'권한 없음',missing:'경로 없음',error:'확인 실패',unknown:'미확인',busy:'경로 조회 바쁨'}[item.access]):item.access !== 'available' ? '목업 · 권한 없음' : `목업 · ${item.location === 'local' ? '이 PC' : '연결됨'}`}</Badge>
+          {item.access !== 'available' && <span className="log-module-warning caption">{real?item.access==='busy'?'잠시 뒤 목록 새로고침':'경로와 권한 확인 후 목록 새로고침':'공유 폴더 권한 확인 · 목업 예시'}</span>}
         </label>)}
       </RadioGroup>}
       </div>

@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { isDesktop, selectFolder, selectAlarmFile } from '../platform'
 import { pathProblem, alarmFileProblem, alarmFileRule, checkPeriod, settingsProblems, type SettingsModel } from './model.ts'
 import type { SettingsModule } from './types.ts'
+import { BUSY_CHECK } from '../lib/catalogBusy.ts'
 import type { ResultLinks, SettingsDestination } from '../components/navigation'
 import { SideNavigation } from '../components/SideNavigation'
 import './style.css'
@@ -87,7 +88,7 @@ export function SettingsScreen({ model, onHome, resultLinks = {}, pathsOnly = fa
   </main></div>
 }
 
-function SettingsDateSummary({read}:{read:SettingsDates|undefined}){return <div className="settings-date-summary">{read?.loading?<span role="status">확인 중…</span>:read?.error?<span role="alert" className="settings-field-error">확인 실패</span>:read?.page?.items.length?<><span>{read.page.items.map(row=>`${row.date.slice(4,6)}/${row.date.slice(6)}`).join(' · ')}</span><span className="caption">{read.month} · {read.page.items.length}일</span></>:<span>—</span>}</div>}
+function SettingsDateSummary({read}:{read:SettingsDates|undefined}){return <div className="settings-date-summary">{read?.loading?<span role="status">확인 중…</span>:read?.error?<span role="alert" className="settings-field-error">{read.error===BUSY_CHECK?'경로 조회가 바쁨':'확인 실패'}</span>:read?.page?.items.length?<><span>{read.page.items.map(row=>`${row.date.slice(4,6)}/${row.date.slice(6)}`).join(' · ')}</span><span className="caption">{read.month} · {read.page.items.length}일</span></>:<span>—</span>}</div>}
 
 function ModuleAlarms({model}:{model:SettingsModel}){
   const state=useSyncExternalStore(model.subscribe,model.snapshot),busy=model.busy()
