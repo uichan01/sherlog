@@ -109,13 +109,12 @@ export class BackendResultModel {
     this.patch({history:history.slice(0,-1)})  // the calls above remembered the screen being left; going back drops it instead
     return done
   }
-  timeline(filters:TimelineFilters=this.state.timelineFilters,cursor?:string,anchor?:string){
+  timeline(filters:TimelineFilters=this.state.timelineFilters,cursor?:string){
     filters=Object.fromEntries(Object.entries(filters).filter(([,value])=>value!==undefined)) as TimelineFilters
-    const process=this.state.processId;if(!process||cursor&&anchor)return
+    const process=this.state.processId;if(!process)return
     this.clear('event','source');this.patch({timelineFilters:structuredClone(filters),eventId:''})
-    return this.read('timeline',()=>this.api.getTimeline({path:{job_id:this.job.job_id},query:{...filters,execution_id:process,limit:TIMELINE_PAGE,...(cursor?{cursor}:{}),...(anchor?{anchor_event_id:anchor}:{})}}),page=>{if(new Set(page.items.map(x=>x.event.event_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.job.job_id))throw Error('타임라인과 현재 작업 불일치')})
+    return this.read('timeline',()=>this.api.getTimeline({path:{job_id:this.job.job_id},query:{...filters,execution_id:process,limit:TIMELINE_PAGE,...(cursor?{cursor}:{})}}),page=>{if(new Set(page.items.map(x=>x.event.event_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.job.job_id))throw Error('타임라인과 현재 작업 불일치')})
   }
-  jumpError(direction:'previous'|'next'){const page=this.state.timeline.data,id=direction==='next'?page?.next_error_event_id:page?.previous_error_event_id;if(id)return this.timeline(this.state.timelineFilters,undefined,id)}
   async selectEvent(id:string){
     this.clear('source');this.patch({eventId:id})
     const result=await this.read('event',()=>this.api.getEvent({path:{job_id:this.job.job_id},query:{event_id:id}}),data=>{if(data.record.job_id!==this.job.job_id||data.record.event.event_id!==id)throw Error('다른 작업·이벤트 응답')})
