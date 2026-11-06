@@ -15650,6 +15650,27 @@
               }
             }
           },
+          "failure_event_ids": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "failure_ids_truncated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "failure_fingerprints": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
           "can_approve": {
             "type": "boolean"
           },

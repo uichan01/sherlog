@@ -467,6 +467,8 @@ def test_ai_profile_requires_whole_period_trial_before_approval(running):
         'allow_alarm_unavailable':False,'full':True})
     assert failed.status_code==200,failed.text
     trial=failed.json()['full_trial']
+    Draft202012Validator({'$ref':'#/components/schemas/FullTrial',
+        'components':CONTRACT['components']}).validate(trial)
     assert trial['checked_files']==trial['files']==3 and trial['unparsed_lines']==1
     assert not trial['can_approve'] and 'FULL_PARSE_FAILURE' in failed.json()['warnings']
     error(approve(client,failed.headers['etag'],version),409,'REVALIDATION_REQUIRED')

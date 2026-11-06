@@ -308,7 +308,7 @@ def repair_supported_rules(profile,checked,rule_messages=None,rule_observations=
         # preserves valid Process results and leaves mixed rules for review.
         if (rule.event_type.value == 'process_result'
                 and 'missing_process_file_pattern' in issue['problems']
-                and 'missing:submodule' in issue['problems']):
+                and any(problem in issue['problems'] for problem in ('missing:submodule','process_type_unknown'))):
             from parsing.proposal_process_patterns import process_frame
             from pathlib import PurePosixPath
             messages=(rule_messages or {}).get(key, [])

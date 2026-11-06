@@ -60,14 +60,18 @@ function unwrap<T>(response:BackendResult<T>):T {
   }
   if(error.code==='VALIDATION_ERROR'&&error.details?.some(detail=>detail.field==='samples.files.source_root'))message='선택한 표본의 출처가 등록된 경로와 다름 · 파일 목록을 새로 조회하고 별도 알람 경로의 파일은 알람 목록에서 선택 필요'
   if(error.code==='UNSUPPORTED_PROFILE'&&error.details?.length){
-    const stage=stageLabels[error.details.find(d=>d.field==='generation.stage')?.reason??'']
-    const kind=error.details.find(d=>d.field==='generation.log_type')?.reason
-    const label=kind&&proposalKinds.includes(kind as ApiSampleFile['log_type'])?`${kind} / `:''
-    const problems=[...new Set(error.details.flatMap(d=>{
-      const file=/^samples\.files\.(\d{1,3})$/.exec(d.field??'')
-      return file&&Number(file[1])<MAX_PROPOSAL_FILES&&diagnosticLabels[d.reason]?[`표본 ${Number(file[1])+1}: ${diagnosticLabels[d.reason]}`]:[]
-    }))]
-    if(stage||problems.length)message=`AI 후보 검증 실패 (${label}${stage??'규칙·파일 검사'}). ${problems.slice(0,3).join(' / ')}${problems.length>3?' / 추가 오류 있음':''} 표본 종류와 원문 형식 확인 필요`
+    if(error.details.some(d=>d.field==='generation.log_type'&&d.reason==='unknown_log_type')){
+      message='전체 기간에 종류를 모르는 로그 파일이 있어 중단됨 · 자동 선택에서 빠진 파일을 표본에 추가하고 종류를 지정한 뒤 다시 실행하세요'
+    }else{
+      const stage=stageLabels[error.details.find(d=>d.field==='generation.stage')?.reason??'']
+      const kind=error.details.find(d=>d.field==='generation.log_type')?.reason
+      const label=kind&&proposalKinds.includes(kind as ApiSampleFile['log_type'])?`${kind} / `:''
+      const problems=[...new Set(error.details.flatMap(d=>{
+        const file=/^samples\.files\.(\d{1,3})$/.exec(d.field??'')
+        return file&&Number(file[1])<MAX_PROPOSAL_FILES&&diagnosticLabels[d.reason]?[`표본 ${Number(file[1])+1}: ${diagnosticLabels[d.reason]}`]:[]
+      }))]
+      if(stage||problems.length)message=`AI 후보 검증 실패 (${label}${stage??'규칙·파일 검사'}). ${problems.slice(0,3).join(' / ')}${problems.length>3?' / 추가 오류 있음':''} 표본 종류와 원문 형식 확인 필요`
+    }
   }
   if(error.code==='QUERY_BUDGET_EXCEEDED'&&error.details?.some(d=>d.reason==='sample_read_budget'))message='표본 읽기 용량을 초과함 · 파일당 4 MiB, 선택 파일 합계 16 MiB 이내로 대표 파일 선택 필요'
   if(typeof error.request_id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(error.request_id))message+=` (요청 ID: ${error.request_id})`

@@ -1,0 +1,24 @@
+[2026/10/06 05:23:54.898][Module1] (  523-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION5 arg1 arg2 mode.
+[2026/10/06 05:23:54.910][Module1] (  145-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 05:23:55.004][Module1] (  512-I-Func_code.cpp      ) submodule5 temp : 32.5
+[2026/10/06 05:23:55.007][Module1] (  410-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 05:23:55.008][Module1] (  440-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 05:23:55.021][Module1] (  786-I-Func_code.cpp      ) submodule1 temp : 29.0
+[2026/10/06 05:23:55.024][Module1] (  581-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 05:23:55.026][Module1] (  803-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 05:23:55.042][Module1] (  676-I-Func_code.cpp      ) submodule1 temp : 28.7
+[2026/10/06 05:23:55.043][Module1] (  708-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 05:23:55.045][Module1] (  361-I-Func_code.cpp      ) Runtime is 0.147(sec)
+[2026/10/06 05:23:55.053][Module1] (  725-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION5 mode [SUCCESS]
+[2026/10/06 05:57:33.655][Module1] (  274-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION105 arg1 mode.
+[2026/10/06 05:57:33.660][Module1] (  145-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 05:57:33.714][Module1] (  464-I-Func_code.cpp      ) submodule4 temp : 31.9
+[2026/10/06 05:57:33.715][Module1] (  821-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 05:57:33.718][Module1] (  787-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 05:57:33.740][Module1] (  402-I-Func_code.cpp      ) submodule2 temp : 29.8
+[2026/10/06 05:57:33.741][Module1] (  317-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 05:57:33.744][Module1] (  110-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 05:57:33.772][Module1] (  221-I-Func_code.cpp      ) submodule2 temp : 30.4
+[2026/10/06 05:57:33.774][Module1] (  774-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 05:57:33.778][Module1] (  456-I-Func_code.cpp      ) Runtime is 0.123(sec)
+[2026/10/06 05:57:33.781][Module1] (  748-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION105 mode [SUCCESS]

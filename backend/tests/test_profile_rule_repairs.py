@@ -106,6 +106,21 @@ def test_success_word_outside_process_files_is_not_a_process_result():
     assert check_sample(rows,fixed)['complete']
 
 
+def test_nonprocess_result_repair_works_when_file_owner_supplies_submodule():
+    rows=sample(['Retry SUCCESS.'],kind='submodule')
+    rule=dict(id='retry',regex=r'^Retry (?P<status>SUCCESS)\.$',template='',event_type='process_result')
+    profile=candidate([rule],header=HEADER,kind='submodule')
+    profile.log_types[0].process_file_patterns=[r'^proc\.log$']
+    checked=check_sample(rows,profile)
+    assert 'process_type_unknown' in checked['issues'][0]['problems']
+    issue={**checked['issues'][0],
+        'problems':['missing_process_file_pattern','process_type_unknown']}
+    location=dict(source_file=rows.block[0].source_file,line_no=rows.block[0].line_no)
+    fixed,repairs=repair_supported_rules(profile,{**checked,'issues':[issue]},
+        {'retry':['Retry SUCCESS.']},None,{'retry':[location]})
+    assert repairs and fixed.log_types[0].rules[0].event_type.value=='info'
+
+
 def test_status_message_without_end_marker_does_not_create_orphan_function_end():
     rows=sample(['[UNIT_A] TempChk => Disabled!'],kind='submodule')
     rule=dict(id='state',regex=r'^\[(?P<submodule>[A-Za-z_]\w*)\] (?P<function>[A-Za-z_]\w*) => (?P<status>Disabled)!$',

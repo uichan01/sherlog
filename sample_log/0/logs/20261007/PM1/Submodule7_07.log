@@ -1,0 +1,23 @@
+[2026/10/07 07:12:01.977][Module1] (  419-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION120 arg1 mode.
+[2026/10/07 07:12:01.987][Module1] (  169-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 07:12:02.071][Module1] (  599-I-Func_code.cpp      ) submodule5 temp : 33.1
+[2026/10/07 07:12:02.073][Module1] (  229-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 07:12:02.074][Module1] (  844-I-Func_code.cpp      ) Runtime is 0.097(sec)
+[2026/10/07 07:12:02.075][Module1] (  272-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION120 mode [SUCCESS]
+[2026/10/07 07:43:29.598][Module1] (  612-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION22 arg1 arg2 mode.
+[2026/10/07 07:43:29.598][Module1] (  677-I-Func_code.cpp      ) wafer id : Wafer05
+[2026/10/07 07:43:29.604][Module1] (  224-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 07:43:29.647][Module1] (  495-I-Func_code.cpp      ) submodule3 temp : 30.9
+[2026/10/07 07:43:29.650][Module1] (  461-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 07:43:29.651][Module1] (  441-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 07:43:29.664][Module1] (  595-I-Func_code.cpp      ) submodule1 temp : 29.6
+[2026/10/07 07:43:29.665][Module1] (  608-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/07 07:43:29.668][Module1] (  616-I-Func_code.cpp      ) Runtime is 0.070(sec)
+[2026/10/07 07:43:29.676][Module1] (  627-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION22 mode [SUCCESS]
+[2026/10/07 07:52:14.688][Module1] (  697-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION23 mode.
+[2026/10/07 07:52:14.688][Module1] (  627-I-Func_code.cpp      ) wafer id : Wafer05
+[2026/10/07 07:52:14.695][Module1] (  818-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 07:52:14.795][Module1] (  364-I-Func_code.cpp      ) submodule5 temp : 32.8
+[2026/10/07 07:52:14.796][Module1] (  156-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 07:52:14.797][Module1] (  292-I-Func_code.cpp      ) Runtime is 0.109(sec)
+[2026/10/07 07:52:14.800][Module1] (  198-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION23 mode [SUCCESS]

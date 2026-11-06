@@ -88,7 +88,8 @@ async def propose_profile(body: ProfileProposalRequest,request: Request,response
         value,tag = await connected(request,service.propose(body))
     except ApiError as error:
         from api.proposal_diagnostics import record_failure
-        record_failure(service.profiles.database.settings.result_directory, request.state.request_id, error)
+        record_failure(service.profiles.database.settings.result_directory, request.state.request_id, error,
+                       trial_attempts=service.trial_attempts if error.code=='UNSUPPORTED_PROFILE' else ())
         raise
     response.headers['ETag']=tag
     response.headers['Location']='/api/profiles/detail?' + urlencode({'profile_version':value.profile_version})

@@ -64,6 +64,53 @@ def test_header_first_then_actual_message_with_same_counted_first_prompt():
     assert json.loads(output.profile_json)['log_types'][0]['rules'][0]['template']=='OK <*>'
 
 
+def test_full_trial_repair_adds_only_failed_message_rule_and_keeps_verified_rule():
+    initial=json.loads(completion()['choices'][0]['message']['content'])['profile']
+    previous=ParsingProfile.model_validate(initial)
+    value=request()
+    extra=value.sample.block[0].model_copy(update={'line_no':2,
+        'text':'[2026-10-06 18:00:01] OTHER FOO','shape':'OTHER FOO'})
+    value.sample.lines=[extra]
+    seen=[]
+    def handler(req):
+        payload=json.loads(req.content)
+        data=json.loads(payload['messages'][1]['content'])
+        seen.append(data)
+        assert data['locked_rule_ids']==['ok']
+        assert data['allowed_rule_ids']==[]
+        assert len(data['allowed_add_group_ids'])==1
+        assert all('OTHER FOO' in group['lines'][0]['text'] for group in data['message_groups'])
+        return response(dict(additions=[dict(group_id=data['allowed_add_group_ids'][0],
+            rules=[dict(id='other',regex=r'^OTHER FOO$',event_type='info')])],
+            reasons=['새 문장만 추가']))
+    output=asyncio.run(impl(handler).repair(value,previous,max_output_tokens=8000))
+    revised=ParsingProfile.model_validate_json(output.profile_json)
+    assert len(seen)==1
+    assert revised.log_types[0].rules[0]==previous.log_types[0].rules[0]
+    assert {rule.id for rule in revised.log_types[0].rules}=={'ok','other'}
+
+
+def test_full_trial_repair_replaces_failed_rule_without_changing_verified_peer():
+    initial=json.loads(completion()['choices'][0]['message']['content'])['profile']
+    initial['log_types'][0]['rules'].append(dict(id='bad_error',
+        regex=r'^ERROR : (?P<error>.+)$',template='ERROR : <*>',event_type='info'))
+    previous=ParsingProfile.model_validate(initial)
+    value=request()
+    value.sample.lines=[value.sample.block[0].model_copy(update={'line_no':2,
+        'text':'[2026-10-06 18:00:01] ERROR : Jam detected','shape':'ERROR : <*>'})]
+    def handler(req):
+        data=json.loads(json.loads(req.content)['messages'][1]['content'])
+        assert data['allowed_rule_ids']==['bad_error']
+        assert data['locked_rule_ids']==['ok']
+        return response(dict(replacements=[dict(rule_id='bad_error',rules=[dict(
+            id='bad_error',regex=r'^ERROR : (?P<error>.+)$',event_type='error',level='ERROR')])],
+            reasons=['오류 역할 수정']))
+    output=asyncio.run(impl(handler).repair(value,previous,max_output_tokens=8000))
+    revised=ParsingProfile.model_validate_json(output.profile_json)
+    assert revised.log_types[0].rules[0]==previous.log_types[0].rules[0]
+    assert revised.log_types[0].rules[1].event_type.value=='error'
+
+
 def test_one_invalid_rule_preserves_valid_peer_and_repairs_only_failed_group():
     value=request().model_copy(update={'sample':sample(['ERROR : Jam detected','Latency = 80 ms'])})
     calls=[]

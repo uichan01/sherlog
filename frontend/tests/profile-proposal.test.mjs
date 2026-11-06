@@ -176,6 +176,18 @@ test('reviewed profile diagnostics identify kind, stage and sample without echoi
  assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
 })
 
+test('unknown file type failure explains why automatic repair stopped',async()=>{
+ const f=fixture();await ready(f)
+ f.api.proposeProfile=async()=>({ok:false,status:422,error:{code:'UNSUPPORTED_PROFILE',message:'PRIVATE_TEXT',request_id:'safe-id',details:[
+  {field:'generation.stage',reason:'full_trial_file'},{field:'generation.log_type',reason:'unknown_log_type'}]}})
+ assert.equal(await f.model.propose(),null)
+ assert.match(f.model.snapshot().error,/종류를 모르는 로그 파일/)
+ assert.match(f.model.snapshot().error,/표본에 추가하고 종류를 지정/)
+ assert.match(f.model.snapshot().error,/safe-id/)
+ assert.ok(!f.model.snapshot().error.includes('PRIVATE'))
+ f.model.dispose()
+})
+
 test('byte budget failure explains the retained sampling budget',async()=>{
  const f=fixture();await ready(f)
  f.api.proposeProfile=async()=>({ok:false,status:503,error:{code:'QUERY_BUDGET_EXCEEDED',details:[{field:'samples.files',reason:'sample_read_budget'}]}})

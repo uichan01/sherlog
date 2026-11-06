@@ -29,6 +29,25 @@ WORKER = Path(__file__).with_name('proposal_sample_worker.py')
 FULL_TRIAL_REPAIRS = 5
 
 
+def trial_diagnostic(trial, attempt):
+    """Bounded event IDs and counts; never copy raw log text into diagnostics."""
+    return dict(attempt=attempt,files=trial.files,checked_files=trial.checked_files,
+        unparsed_lines=trial.unparsed_lines,partial_lines=trial.partial_lines,
+        missing_metadata=trial.missing_metadata,failed_files=trial.failed_files,
+        failure_event_ids=trial.failure_event_ids,
+        failure_ids_truncated=trial.failure_ids_truncated,
+        failure_fingerprints=trial.failure_fingerprints,can_approve=trial.can_approve)
+
+
+def affected_trial_kinds(trial, jobs):
+    owners={f'{job.log_file.source_root}/{job.log_file.source_file}':job.log_file.log_type for job in jobs}
+    affected=set()
+    for ids in trial.failure_event_ids.values():
+        affected.update(owners[event_id.rpartition(':')[0]] for event_id in ids
+                        if event_id.rpartition(':')[0] in owners)
+    return affected
+
+
 def repair_trial_samples(samples, trial, jobs):
     """Add bounded, pseudonymized failed full-period lines to the next model input."""
     by_id = {f'{job.log_file.source_root}/{job.log_file.source_file}': job for job in jobs}
@@ -95,6 +114,7 @@ class ProposalService:
         self.active = False
         self.closed = False
         self.progress_state = None
+        self.trial_attempts = []
 
     def _progress(self, body, stage, percent, *, status='running', completed_kinds=None, repair_attempt=None):
         if body.progress_id is None:
@@ -276,12 +296,61 @@ class ProposalService:
         merged=profiles[0].model_copy(update={'log_types':[kind for profile in profiles for kind in profile.log_types]})
         return merged,outputs,counts
 
+    async def _repair_candidate(self, body, samples, deadline, snapshot, previous, outputs, counts, affected):
+        if not hasattr(self.provider,'repair'):
+            raise ApiError(422,'UNSUPPORTED_PROFILE','AI 제공자가 규칙 단위 수정을 지원하지 않습니다.',
+                           details=[ErrorDetail(field='generation.stage',reason='full_trial')])
+        from parsing.proposal_filename_generalization import source_file_context
+        file_kinds,owners=source_file_context(samples,dict(selected_pm=snapshot['module'].pm,
+                                                          pm_aliases=snapshot['aliases']))
+        profiles={kind.log_type:previous.model_copy(update={'log_types':[kind]}) for kind in previous.log_types}
+        updated_outputs=dict(zip(KINDS,outputs))
+        updated_counts=dict(zip(KINDS,counts))
+        for sample in samples:
+            kind=sample.log_type
+            if kind not in affected:
+                continue
+            request=ProposalInput(name=body.name,version=body.version,sample=sample,
+                instructions=body.instructions,selected_pm=snapshot['module'].pm,
+                pm_aliases=snapshot['aliases'],target_date=body.samples.target_date,
+                selected_file_kinds=file_kinds,observed_submodules=owners)
+            try:
+                raw=await self._invoke(self.provider.repair(request.model_copy(deep=True),
+                    profiles[kind].model_copy(deep=True),max_output_tokens=OUTPUT_TOKENS),deadline)
+                output=ProposalOutput.model_validate(raw)
+                revised=ParsingProfile.model_validate_json(output.profile_json,strict=True)
+                if ([item.log_type for item in revised.log_types]!=[kind]
+                        or (revised.name,revised.version,revised.status,revised.source)
+                        !=(body.name,body.version,'draft','llm')
+                        or not output.attempts or output.attempts[-1].outcome!='valid'):
+                    raise ValueError('Invalid scoped repair result')
+                for usage in [output.usage]+[item.usage for item in output.attempts]:
+                    if usage is not None and ((usage.input_tokens or 0)+(usage.output_tokens or 0)>CONTEXT_TOKENS
+                            or (usage.output_tokens or 0)>OUTPUT_TOKENS):
+                        raise ValueError('Repair exceeded token budget')
+            except TimeoutError:
+                raise timeout() from None
+            except ProposalBudgetExceeded:
+                raise ApiError(422,'TOKEN_BUDGET_EXCEEDED','규칙 수정 입력이 30000토큰 예산을 초과했습니다.') from None
+            except InvalidProposalResponse as error:
+                raise ApiError(422,'UNSUPPORTED_PROFILE','실패 규칙만 수정해도 표본 검증을 통과하지 못했습니다.',
+                    details=public_diagnostics(error,request,body)) from None
+            except (ValueError,TypeError):
+                raise ApiError(422,'UNSUPPORTED_PROFILE','규칙 수정 결과의 구조를 확인할 수 없습니다.',
+                    details=[ErrorDetail(field='generation.stage',reason='schema')]) from None
+            profiles[kind]=revised
+            updated_outputs[kind]=output
+            updated_counts[kind]=output.attempts[0].counted_input_tokens
+        merged=previous.model_copy(update={'log_types':[profiles[kind].log_types[0] for kind in KINDS]})
+        return merged,[updated_outputs[kind] for kind in KINDS],[updated_counts[kind] for kind in KINDS]
+
     async def propose(self, body):
         if self.closed or self.active or self.provider_tasks:
             raise ApiError(503, 'BUSY', '프로파일 제안이 진행 중입니다.', retryable=True)
         if self.provider is None:
             raise ApiError(503, 'AI_UNAVAILABLE', 'AI 프로파일 생성기가 연결되지 않았습니다.')
         self.active = True
+        self.trial_attempts = []
         self._progress(body, 'checking_files', 5)
         task = asyncio.current_task();self.tasks.add(task)
         deadline = time.monotonic()+self.timeout_s
@@ -301,8 +370,13 @@ class ProposalService:
                         for file in before['files']]
                 candidate_body = body
                 repair_count = 0
+                affected=set()
                 for attempt in range(FULL_TRIAL_REPAIRS + 1):
-                    profile, outputs, counts = await self._candidate(candidate_body,samples,deadline,before)
+                    if attempt == 0:
+                        profile, outputs, counts = await self._candidate(candidate_body,samples,deadline,before)
+                    else:
+                        profile, outputs, counts = await self._repair_candidate(candidate_body,samples,deadline,
+                            before,profile,outputs,counts,affected)
                     self._progress(body, 'validating', 88)
                     after = await self._snapshot(body,profile)
                     if after['signature'] != before['signature']:
@@ -316,8 +390,14 @@ class ProposalService:
                     if whole['tag'] != before['tag']:
                         changed()
                     trial = await self.profiles.runner.run_full(whole['jobs'],profile,before['aliases'])
+                    self.trial_attempts.append(trial_diagnostic(trial,attempt))
                     if trial.can_approve:
                         break
+                    if 'unknown_log_type' in trial.failed_files.values():
+                        raise ApiError(422,'UNSUPPORTED_PROFILE',
+                            '전체 기간에 종류를 확인할 수 없는 파일이 있습니다. 실패 기록의 파일을 표본에 추가하고 로그 종류를 지정하세요.',
+                            details=[ErrorDetail(field='generation.stage',reason='full_trial_file'),
+                                     ErrorDetail(field='generation.log_type',reason='unknown_log_type')])
                     if attempt == FULL_TRIAL_REPAIRS:
                         raise ApiError(422, 'UNSUPPORTED_PROFILE', '전체 기간 시험 파싱이 자동 수정 5회 후에도 통과하지 못했습니다.',
                                        details=[ErrorDetail(field='generation.stage', reason='full_trial')])
@@ -328,6 +408,10 @@ class ProposalService:
                     self._progress(body, 'repairing_full_trial', 89 + repair_count,
                                    repair_attempt=repair_count, completed_kinds=0)
                     samples = repair_trial_samples(samples, trial, whole['jobs'])
+                    affected=affected_trial_kinds(trial,whole['jobs'])
+                    if not affected:
+                        raise ApiError(422,'UNSUPPORTED_PROFILE','전체 시험 파싱의 실패 원문을 수정 범위에 연결하지 못했습니다.',
+                            details=[ErrorDetail(field='generation.stage',reason='full_trial')])
                     feedback = (f'Full-period trial failed. Repair the parsing rules for the extra failed raw lines '
                         f'and file names in the sample. Preserve formats that already passed. '
                         f'Unparsed={trial.unparsed_lines}; partial={trial.partial_lines}; '
@@ -350,6 +434,7 @@ class ProposalService:
                 'sample_refs':[], 'samples':{}, 'requested_at':requested,
                 'full_trial_repairs':repair_count,
                 'full_trial':trial.model_dump(mode='json'),
+                'full_trial_attempts':self.trial_attempts,
                 'generated_at':datetime.now(timezone.utc).isoformat().replace('+00:00','Z'),
                 'policy':{'context_tokens':CONTEXT_TOKENS,'reserved_output_tokens':OUTPUT_TOKENS,
                     'sample_tokens':SAMPLE_TOKENS,'sample_counter':'DATA utf8-bytes/3 estimate',

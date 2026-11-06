@@ -9,7 +9,9 @@ from api.catalog_runner import CatalogRunner
 from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, MAX_GENERATION_CALLS,
     FieldValidation, InvalidProposalResponse, ProposalAttempt, ProposalBudgetExceeded, ProposalOutput)
 from ai.toby.profile_patch import GeneratedRule
+from ai.toby.profile_patch import ProfilePatch, apply_scoped_patch, patch_scope
 from ai.toby.profile_provider import CHECK_WORKER, ProfileProposalProvider, _json
+from ai.toby.profile_prompt import build_patch_messages
 from ai.toby.profile_staged_prompt import (BATCH_GROUPS, PROMPT_VERSION, RulesReply, SettingsReply,
                                           rules_messages, settings_messages)
 from parsing.profile import ParsingProfile
@@ -42,6 +44,66 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
 
     async def count_input_tokens(self, request):
         return self._count(self._model_messages(settings_messages(request)))
+
+    async def repair(self, request, previous, *, max_output_tokens):
+        """Patch only rules implicated by newly sampled full-period failures."""
+        if type(max_output_tokens) is not int or not 1 <= max_output_tokens <= OUTPUT_TOKENS:
+            raise ValueError('Invalid output token budget')
+        if [kind.log_type for kind in previous.log_types] != [request.sample.log_type]:
+            raise InvalidProposalResponse('Repair kind mismatch',stage='schema')
+        runner=CatalogRunner(timeout=10,max_workers=1)
+        context=dict(selected_pm=request.selected_pm,pm_aliases=request.pm_aliases,
+                     target_date=request.target_date)
+        attempts=[]
+        candidate=previous.model_copy(deep=True)
+        feedback=None
+        try:
+            for number in range(1,MAX_REPAIRS+2):
+                checked=await runner.run(dict(sample=request.sample.model_dump(mode='json'),
+                    profile=candidate.model_dump(mode='json'),context=context),worker=CHECK_WORKER)
+                if 'error' in checked:
+                    raise InvalidProposalResponse('Previous candidate could not be checked',stage='sample')
+                if checked['complete']:
+                    raise InvalidProposalResponse('Full-trial failures are absent from repair sample',stage='sample')
+                scope=patch_scope(request.sample,checked)
+                if not (scope['rule_ids'] or scope['add_group_ids'] or scope['settings_keys']):
+                    raise InvalidProposalResponse('No supported scoped repair target',stage='sample')
+                messages=self._model_messages(build_patch_messages(request,candidate,scope,
+                    feedback or self._sample_feedback(checked)))
+                count=self._count(messages)
+                if count+max_output_tokens>CONTEXT_TOKENS:
+                    raise ProposalBudgetExceeded('Scoped repair exceeds context budget')
+                content,usage=self._envelope(await self._call(messages,max_output_tokens),max_output_tokens)
+                try:
+                    patch=ProfilePatch.model_validate_json(json.dumps(_json(content)),strict=True)
+                    updated=apply_scoped_patch(candidate,patch,scope)
+                    revised=await runner.run(dict(sample=request.sample.model_dump(mode='json'),
+                        profile=updated.model_dump(mode='json'),context=context),worker=CHECK_WORKER)
+                    if 'error' in revised:
+                        raise ValueError('Patched candidate could not be checked')
+                    candidate=ParsingProfile.model_validate(revised['compiled_profile'])
+                    valid=bool(revised['complete'])
+                except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
+                    valid=False
+                    revised=checked
+                    patch=None
+                attempts.append(ProposalAttempt(attempt=number,phase='rules',
+                    counted_input_tokens=count,usage=usage,
+                    outcome='valid' if valid else 'sample_invalid',
+                    sample_total=revised['total'],sample_passed=revised['passed']))
+                if valid:
+                    return ProposalOutput(profile_json=candidate.model_dump_json(),model=self.connection.model,
+                        prompt_version='profile-proposal-v22-scoped-full-trial',reasons=patch.reasons,
+                        usage=usage,attempts=attempts,
+                        field_validation=FieldValidation(sample_rows=revised['total'],
+                            identifier_probes=revised['probe_total'],
+                            passed_identifier_probes=revised['probe_passed'],
+                            review_required=revised['review_required']))
+                feedback=self._sample_feedback(revised)
+            raise InvalidProposalResponse('Scoped full-trial repair failed',stage='sample',
+                issues=revised.get('issues',[]))
+        finally:
+            await runner.close()
 
     async def generate(self, request, *, max_output_tokens):
         if type(max_output_tokens) is not int or not 1<=max_output_tokens<=OUTPUT_TOKENS:

@@ -1,0 +1,22 @@
+[2026/10/07 04:00:02.275][Module2] (  422-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION5 arg1 arg2 mode.
+[2026/10/07 04:00:02.275][Module2] (  481-I-Func_code.cpp      ) wafer id : Wafer18
+[2026/10/07 04:00:02.282][Module2] (  772-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/07 04:00:02.306][Module2] (  229-I-Func_code.cpp      ) submodule2 temp : 26.9
+[2026/10/07 04:00:02.307][Module2] (  158-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/07 04:00:02.309][Module2] (  569-I-Func_code.cpp      ) Runtime is 0.034(sec)
+[2026/10/07 04:00:02.316][Module2] (  548-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION5 mode [SUCCESS]
+[2026/10/07 04:25:35.248][Module2] (  834-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION2 mode.
+[2026/10/07 04:25:35.250][Module2] (  177-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 04:25:35.347][Module2] (  647-I-Func_code.cpp      ) submodule5 temp : 29.7
+[2026/10/07 04:25:35.349][Module2] (  487-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 04:25:35.353][Module2] (  895-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 04:25:35.391][Module2] (  245-I-Func_code.cpp      ) submodule3 temp : 27.3
+[2026/10/07 04:25:35.394][Module2] (  465-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 04:25:35.396][Module2] (  130-I-Func_code.cpp      ) Runtime is 0.148(sec)
+[2026/10/07 04:25:35.406][Module2] (  801-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION2 mode [SUCCESS]
+[2026/10/07 04:27:35.253][Module2] (  559-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION106 mode.
+[2026/10/07 04:27:35.261][Module2] (  837-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/07 04:27:35.323][Module2] (  299-I-Func_code.cpp      ) submodule4 temp : 28.8
+[2026/10/07 04:27:35.324][Module2] (  373-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/07 04:27:35.325][Module2] (  362-I-Func_code.cpp      ) Runtime is 0.072(sec)
+[2026/10/07 04:27:35.327][Module2] (  111-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION106 mode [SUCCESS]

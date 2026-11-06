@@ -1,0 +1,283 @@
+[
+  {
+    "pm": "Module1",
+    "alarm_pm": "PM1",
+    "scenario": "S1",
+    "scenario_type": "direct_error_abort",
+    "recipe": "TEST_RCP_01",
+    "expected_process_status": "ABORTED",
+    "process_start": {
+      "ts": "2026-10-06T08:58:25.746",
+      "message": "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ1@261006085825/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_01.rcp DUMMYLOT002.B01 DUMMYLOT002 4 mode.",
+      "evidence": [
+        "20261006/PM1/FUNC_FNC_PROC_08.log:5",
+        "20261006/PM1/sequence_08.log:53"
+      ]
+    },
+    "core_errors": [
+      {
+        "ts": "2026-10-06T09:01:52.411",
+        "message": "ERROR : Sensor Read Error",
+        "evidence": [
+          "20261006/PM1/Submodule10_09.log:12"
+        ]
+      }
+    ],
+    "first_anomaly": {
+      "ts": "2026-10-06T09:01:52.411",
+      "message": "ERROR : Sensor Read Error",
+      "evidence": [
+        "20261006/PM1/Submodule10_09.log:12"
+      ]
+    },
+    "propagation": [
+      {
+        "ts": "2026-10-06T09:01:52.419",
+        "message": "[Submodule10] ===> End FUNCTION29 mode [ABORTED]",
+        "evidence": [
+          "20261006/PM1/Submodule10_09.log:13",
+          "20261006/PM1/sequence_09.log:9"
+        ]
+      },
+      {
+        "ts": "2026-10-06T09:01:52.449",
+        "message": "[FUNC_FNC_PROC] ERROR : Function aborted (Step 2 [Ramp1], Submodule10 FUNCTION29)",
+        "evidence": [
+          "20261006/PM1/FUNC_FNC_PROC_09.log:2",
+          "20261006/PM1/sequence_09.log:10"
+        ]
+      },
+      {
+        "ts": "2026-10-06T09:01:52.459",
+        "message": "[FUNC_FNC_PROC] ===> End  mode [ABORTED]",
+        "evidence": [
+          "20261006/PM1/FUNC_FNC_PROC_09.log:3",
+          "20261006/PM1/sequence_09.log:11"
+        ]
+      },
+      {
+        "ts": "2026-10-06T09:01:53.459",
+        "message": "===> [FUNC_FNC_PROC] Run ABORTED.",
+        "evidence": [
+          "20261006/PM1/FUNC_FNC_PROC_09.log:4",
+          "20261006/PM1/sequence_09.log:12"
+        ]
+      }
+    ],
+    "recovered_errors": [
+      {
+        "ts": "2026-10-06T08:58:31.196",
+        "message": "ERROR : Timeout Error",
+        "evidence": [
+          "20261006/PM1/Submodule3_08.log:6"
+        ]
+      }
+    ],
+    "related_alarms": [],
+    "investigation_target": {
+      "step_number": 2,
+      "submodule": "Submodule10",
+      "function": "FUNCTION29"
+    },
+    "anomaly_type": null,
+    "cause_is_hypothesis": true,
+    "hardware_root_cause_verified": false
+  },
+  {
+    "pm": "Module2",
+    "alarm_pm": "PM2",
+    "scenario": "RS0",
+    "scenario_type": "gas_flow_abort_chain",
+    "recipe": "TEST_RCP_03",
+    "expected_process_status": "ABORTED",
+    "process_start": {
+      "ts": "2026-10-06T10:21:37.382",
+      "message": "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT002_PJ1@261006102137/Module2/RUN/Process/Module2/Process/TEST/TEST_RCP_03.rcp DUMMYLOT002.B02 DUMMYLOT002 17 mode.",
+      "evidence": [
+        "20261006/PM2/FUNC_FNC_PROC_10.log:1",
+        "20261006/PM2/sequence_10.log:11"
+      ]
+    },
+    "core_errors": [
+      {
+        "ts": "2026-10-06T10:28:41.113",
+        "message": "ERROR : Gas flow below setpoint after valve Open command",
+        "evidence": [
+          "20261006/PM2/PHY_GAS01_10.log:4"
+        ]
+      }
+    ],
+    "first_anomaly": {
+      "ts": "2026-10-06T10:28:41.111",
+      "message": "Gas flow : 0.2 slm (setpoint : 10.0 slm)",
+      "evidence": [
+        "20261006/PM2/PHY_GAS01_10.log:3"
+      ]
+    },
+    "propagation": [
+      {
+        "ts": "2026-10-06T10:28:41.118",
+        "message": "[PHY_GAS01] ===> End setflow mode [ABORTED]",
+        "evidence": [
+          "20261006/PM2/PHY_GAS01_10.log:5",
+          "20261006/PM2/sequence_10.log:33"
+        ]
+      },
+      {
+        "ts": "2026-10-06T10:28:41.123",
+        "message": "[AGN_GSP] ===> End setflow mode [ABORTED]",
+        "evidence": [
+          "20261006/PM2/AGN_GSP_10.log:2",
+          "20261006/PM2/sequence_10.log:34"
+        ]
+      },
+      {
+        "ts": "2026-10-06T10:28:41.153",
+        "message": "[FUNC_FNC_PROC] ERROR : Function aborted (Step 4 [Etch], AGN_GSP setflow)",
+        "evidence": [
+          "20261006/PM2/FUNC_FNC_PROC_10.log:9",
+          "20261006/PM2/sequence_10.log:35"
+        ]
+      },
+      {
+        "ts": "2026-10-06T10:28:41.163",
+        "message": "[FUNC_FNC_PROC] ===> End  mode [ABORTED]",
+        "evidence": [
+          "20261006/PM2/FUNC_FNC_PROC_10.log:10",
+          "20261006/PM2/sequence_10.log:36"
+        ]
+      },
+      {
+        "ts": "2026-10-06T10:28:42.163",
+        "message": "===> [FUNC_FNC_PROC] Run ABORTED.",
+        "evidence": [
+          "20261006/PM2/FUNC_FNC_PROC_10.log:11",
+          "20261006/PM2/sequence_10.log:37"
+        ]
+      }
+    ],
+    "recovered_errors": [],
+    "related_alarms": [],
+    "investigation_target": {
+      "step_number": 4,
+      "submodule": "PHY_GAS01",
+      "function": "setflow"
+    },
+    "anomaly_type": "gas_flow_abort_chain",
+    "cause_is_hypothesis": true,
+    "hardware_root_cause_verified": false
+  },
+  {
+    "pm": "Module3",
+    "alarm_pm": "PM3",
+    "scenario": "RS1",
+    "scenario_type": "vacuum_interlock_alarm_only",
+    "recipe": "TEST_RCP_03",
+    "expected_process_status": "ABORTED",
+    "process_start": {
+      "ts": "2026-10-06T12:33:48.114",
+      "message": "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT003_PJ1@261006123348/Module3/RUN/Process/Module3/Process/TEST/TEST_RCP_03.rcp DUMMYLOT003.C03 DUMMYLOT003 2 mode.",
+      "evidence": [
+        "20261006/PM3/FUNC_FNC_PROC_12.log:4",
+        "20261006/PM3/sequence_12.log:47"
+      ]
+    },
+    "core_errors": [],
+    "first_anomaly": {
+      "ts": "2026-10-06T12:40:51.641",
+      "message": "ALARM OCCURRED : [5201] Value Interlock",
+      "evidence": [
+        "20261006/PM3/VALUE_INTERLOCK_12.log:1",
+        "alarm/20261006.log:32"
+      ]
+    },
+    "propagation": [
+      {
+        "ts": "2026-10-06T12:40:51.646",
+        "message": "[Submodule8] ===> End FUNCTION124 mode [ABORTED]",
+        "evidence": [
+          "20261006/PM3/Submodule8_12.log:15",
+          "20261006/PM3/sequence_12.log:68"
+        ]
+      },
+      {
+        "ts": "2026-10-06T12:40:51.676",
+        "message": "[FUNC_FNC_PROC] ERROR : Function aborted (Step 4 [Etch], Submodule8 FUNCTION124)",
+        "evidence": [
+          "20261006/PM3/FUNC_FNC_PROC_12.log:12",
+          "20261006/PM3/sequence_12.log:69"
+        ]
+      },
+      {
+        "ts": "2026-10-06T12:40:51.686",
+        "message": "[FUNC_FNC_PROC] ===> End  mode [ABORTED]",
+        "evidence": [
+          "20261006/PM3/FUNC_FNC_PROC_12.log:13",
+          "20261006/PM3/sequence_12.log:70"
+        ]
+      },
+      {
+        "ts": "2026-10-06T12:40:52.686",
+        "message": "===> [FUNC_FNC_PROC] Run ABORTED.",
+        "evidence": [
+          "20261006/PM3/FUNC_FNC_PROC_12.log:14",
+          "20261006/PM3/sequence_12.log:71"
+        ]
+      }
+    ],
+    "recovered_errors": [],
+    "related_alarms": [
+      {
+        "ts": "2026-10-06T12:40:51.641",
+        "message": "ALARM OCCURRED : [5201] Value Interlock",
+        "evidence": [
+          "20261006/PM3/VALUE_INTERLOCK_12.log:1",
+          "alarm/20261006.log:32"
+        ]
+      }
+    ],
+    "investigation_target": {
+      "step_number": 4,
+      "submodule": "VALUE_INTERLOCK",
+      "function": "monitor"
+    },
+    "anomaly_type": "alarm_only_interlock",
+    "cause_is_hypothesis": true,
+    "hardware_root_cause_verified": false
+  },
+  {
+    "pm": "Module4",
+    "alarm_pm": "PM4",
+    "scenario": "RS2",
+    "scenario_type": "pc_shutdown_incomplete_log",
+    "recipe": "TEST_RCP_03",
+    "expected_process_status": "INTERRUPTED",
+    "process_start": {
+      "ts": "2026-10-06T14:23:42.994",
+      "message": "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT003_PJ1@261006142342/Module4/RUN/Process/Module4/Process/TEST/TEST_RCP_03.rcp DUMMYLOT003.C04 DUMMYLOT003 7 mode.",
+      "evidence": [
+        "20261006/PM4/FUNC_FNC_PROC_14.log:1",
+        "20261006/PM4/sequence_14.log:22"
+      ]
+    },
+    "core_errors": [],
+    "first_anomaly": {
+      "ts": "2026-10-06T14:26:03.538",
+      "message": "subfunction1 Start.",
+      "evidence": [
+        "20261006/PM4/Submodule15_14.log:11"
+      ]
+    },
+    "propagation": [],
+    "recovered_errors": [],
+    "related_alarms": [],
+    "investigation_target": {
+      "step_number": 2,
+      "submodule": "Submodule15",
+      "function": "FUNCTION145"
+    },
+    "anomaly_type": "abrupt_log_cutoff",
+    "cause_is_hypothesis": true,
+    "hardware_root_cause_verified": false
+  }
+]

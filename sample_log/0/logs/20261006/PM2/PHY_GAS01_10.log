@@ -1,0 +1,5 @@
+[2026/10/06 10:28:40.986][Module2] (  289-I-Func_code.cpp      ) [PHY_GAS01] ===> Run setflow mode.
+[2026/10/06 10:28:40.991][Module2] (  456-I-Func_code.cpp      ) Gas valve Open set signal sent to HW.
+[2026/10/06 10:28:41.111][Module2] (  549-I-Func_code.cpp      ) Gas flow : 0.2 slm (setpoint : 10.0 slm)
+[2026/10/06 10:28:41.113][Module2] (  529-I-Func_code.cpp      ) ERROR : Gas flow below setpoint after valve Open command
+[2026/10/06 10:28:41.118][Module2] (  413-I-Func_code.cpp      ) [PHY_GAS01] ===> End setflow mode [ABORTED]
