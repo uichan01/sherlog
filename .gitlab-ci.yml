@@ -1,4 +1,7 @@
 workflow:
+  # 새 커밋이 오면 옛 파이프라인의 interruptible 잡만 취소 (-350). 기본값(conservative)은 interruptible: false인 preview-deploy가
+  # 시작된 dev 파이프라인을 통째로 남겨서, 미리보기가 기다리지 않는 backend-slow(약 15분)가 머지마다 끝까지 돌며 러너 자리를 쌓아 먹는다
+  auto_cancel: { on_new_commit: interruptible }
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
