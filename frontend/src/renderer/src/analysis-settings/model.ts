@@ -1,7 +1,7 @@
 import type { DiscoveryRequest } from './moduleDiscovery.ts'
 import type { SettingsDestination } from '../components/navigation.ts'
 import type { FolderSelection } from '../../../shared/desktop.ts'
-import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, SettingsSnapshot, SettingsDates } from './types.ts'
+import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, SettingsSnapshot } from './types.ts'
 
 // 미리보기 API 연결판(-189)의 BE는 리눅스 컨테이너라 `/data/logs/...` 같은 서버 경로를 쓴다. Electron · 목업 빌드는 Windows 경로만.
 const SERVER_PATHS = import.meta.env?.VITE_SHERLOG_API === '1'
@@ -40,17 +40,11 @@ export function inferAlarmTemplate(path: string): string {
   if(problem)throw Error(problem)
   return value
 }
-// -315: 폴더 선택과 파일 지정은 같은 틀을 만든다. 화면에 파일 이름 규칙(`{날짜}.log`)을 보여 둘의 차이를 알게 한다
+// -315: 저장된 알람 틀의 파일 이름 규칙(`{날짜}.log` 등)을 보인다. -351 전 '파일로 지정'으로 만든 틀도 같은 규칙으로 보인다
 export const alarmFileRule = (template: string) => { const leaf = template.split(/[\\/]/).at(-1) || ''; return leaf.includes('{날짜}') ? leaf : template }
-export function checkPeriod(days: string[]): string {
-  const sorted=[...new Set(days)].sort()
-  if(!sorted.length)return '—'
-  const display=(day:string)=>`${day.slice(4,6)}/${day.slice(6)}`
-  return sorted.length===1?display(sorted[0]):`${display(sorted[0])}–${display(sorted[sorted.length-1])}`
-}
 export function settingsProblems(data: SettingsData, allowEmpty = false): string[] {
   const issues: string[] = []
-  if ((!allowEmpty && !data.modules.length) || data.modules.length > 50) issues.push('모듈은 1~50개')
+  if (data.modules.length > 50) issues.push('모듈은 50개 이하')  // -351: an empty list is valid; the last module can be deleted
   const names = data.modules.map(row => row.name.toLowerCase())
   if (new Set(data.modules.map(row => row.id)).size !== data.modules.length || (!allowEmpty && new Set(names).size !== names.length) || data.modules.some(row => !row.id.trim() || !row.name.trim() || row.name.trim() !== row.name || row.name.toLowerCase() === 'alarm')) issues.push('모듈 이름: 공백·중복·예약어 alarm 불가')
   if(allowEmpty){
@@ -80,7 +74,6 @@ export function settingsProblems(data: SettingsData, allowEmpty = false): string
   return issues
 }
 interface State {
-  datesMonth:string;dates:Record<string,SettingsDates|undefined>
   loaded: boolean; loading: boolean; conflict: boolean; saved: SettingsSnapshot; draft: SettingsData; saving: boolean; picking: string; notice: string; error: string
   checks: Record<string, PathCheck | undefined>; checking: Record<string, boolean>; checkErrors: Record<string,string>; leaveRequested: boolean; leaveTarget: SettingsDestination
 }
@@ -93,9 +86,7 @@ export class SettingsModel {
   private saveAbort?: AbortController
   private checkAbort = new Map<string,AbortController>()
   private checkSerial = new Map<string,number>()
-  private dateAbort=new Map<string,AbortController>()
-  private dateSerial=new Map<string,number>()
-  constructor(adapter: SettingsAdapter, initial: SettingsData) { this.adapter = adapter; const now=new Date();this.state = {datesMonth:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`,dates:{}, loaded:!adapter.load,loading:false,conflict:false,saved: { version:1, source:adapter.source, revision:0, data:structuredClone(initial) }, draft:structuredClone(initial), saving:false, picking:'', notice:'', error:'', checks:{}, checking:{}, checkErrors:{}, leaveRequested:false,leaveTarget:'home' } }
+  constructor(adapter: SettingsAdapter, initial: SettingsData) { this.adapter = adapter; this.state = { loaded:!adapter.load,loading:false,conflict:false,saved: { version:1, source:adapter.source, revision:0, data:structuredClone(initial) }, draft:structuredClone(initial), saving:false, picking:'', notice:'', error:'', checks:{}, checking:{}, checkErrors:{}, leaveRequested:false,leaveTarget:'home' } }
   get source() { return this.adapter.source }
   get discoveryAvailable() { return Boolean(this.adapter.discoverModules) }
   discoverModules = async (input:DiscoveryRequest,signal:AbortSignal) => { if(!this.adapter.discoverModules)throw Error('모듈 탐색 API 미연결');return this.adapter.discoverModules(input,signal) }
@@ -110,7 +101,7 @@ export class SettingsModel {
   problems(data = this.state.draft) { return settingsProblems(data,this.source==='backend') }
   async load() {
     if(!this.adapter.load||this.state.saving||this.state.picking)return
-    this.clearDates();this.loadAbort?.abort();this.checkAbort.forEach(value=>value.abort());const generation=++this.generation,signal=(this.loadAbort=new AbortController()).signal
+    this.loadAbort?.abort();this.checkAbort.forEach(value=>value.abort());const generation=++this.generation,signal=(this.loadAbort=new AbortController()).signal
     this.patch({loading:true,error:'',notice:'',checks:{},checking:{},checkErrors:{}})
     try { const result=await this.adapter.load(signal);if(generation!==this.generation)return
       if(result.source!==this.source||result.version!==1||!Number.isSafeInteger(result.revision)||result.revision<1||this.problems(result.data).length)throw Error('설정 응답 형식 오류')
@@ -130,8 +121,6 @@ export class SettingsModel {
       if(serial!==this.refreshSerial||generation!==this.generation)return
       if(this.state.checking[row.id]||pathProblem(row.pathTemplate))continue
       if(!this.state.checks[row.id])await this.check(row.id)
-      // a save clears every module's log days; read them again even when the connection result is still valid
-      if(this.source==='backend'&&serial===this.refreshSerial&&generation===this.generation&&!this.state.dates[row.id])await this.dates(row.id)
     }
   }
   snapshot = () => this.state
@@ -140,27 +129,7 @@ export class SettingsModel {
   dirty() { return JSON.stringify(this.state.draft) !== JSON.stringify(this.state.saved.data) }
   busy() { return this.state.loading || !this.state.loaded || this.state.saving || Boolean(this.state.picking) }
   capture(): SettingsSnapshot { return structuredClone(this.state.saved) }
-  private invalidate(id: string) { this.dateSerial.set(id,(this.dateSerial.get(id)||0)+1);this.dateAbort.get(id)?.abort();this.patch({dates:{...this.state.dates,[id]:undefined}});this.checkSerial.set(id, (this.checkSerial.get(id)||0)+1); this.checkAbort.get(id)?.abort(); this.patch({ checks:{...this.state.checks,[id]:undefined}, checking:{...this.state.checking,[id]:false}, checkErrors:{...this.state.checkErrors,[id]:''} }) }
-  private clearDates(){this.dateAbort.forEach(controller=>controller.abort());this.dateSerial.forEach((serial,id)=>this.dateSerial.set(id,serial+1));this.patch({dates:{}})}
-  setDatesMonth(month:string){if(this.busy()||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month.startsWith('0000'))return;this.clearDates();this.patch({datesMonth:month})}
-  async dates(id:string,cursor?:string){
-    const module=this.state.draft.modules.find(row=>row.id===id);if(!module||this.busy()||!this.adapter.dates||this.state.dates[id]?.loading)return
-    let month=this.state.datesMonth;const serial=(this.dateSerial.get(id)||0)+1,generation=this.generation
-    this.dateSerial.set(id,serial);this.dateAbort.get(id)?.abort();const signal=(new AbortController());this.dateAbort.set(id,signal)
-    const update=(read:SettingsDates)=>this.patch({dates:{...this.state.dates,[id]:read}})
-    update({month,page:null,loading:true,error:''})
-    try{let page=await this.adapter.dates(structuredClone(module),month,cursor,signal.signal);if(generation!==this.generation||serial!==this.dateSerial.get(id))return
-      // 이번 달에 로그가 없으면 로그가 있는 최근 달을 보인다(11-05 점검: 10월 로그만 있으면 '—')
-      // shortcut: 12개월 전까지만 찾는다, 더 오래된 로그만 있는 설비가 나오면 BE에 최근 날짜 조회를 더한다
-      for(let back=1;!cursor&&!page.items.length&&back<=12;back++){
-        const [y,m]=this.state.datesMonth.split('-').map(Number),d=new Date(Date.UTC(y,m-1-back,1))
-        month=`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}`
-        page=await this.adapter.dates(structuredClone(module),month,undefined,signal.signal);if(generation!==this.generation||serial!==this.dateSerial.get(id))return
-      }
-      if(new Set(page.items.map(row=>row.date)).size!==page.items.length||page.items.some(row=>!/^\d{8}$/.test(row.date)||!row.date.startsWith(month.replace('-',''))||new Date(`${row.date.slice(0,4)}-${row.date.slice(4,6)}-${row.date.slice(6)}T00:00:00Z`).toISOString().slice(0,10).replaceAll('-','')!==row.date))throw Error('다른 달이거나 올바르지 않은 날짜 응답')
-      update({month,page:structuredClone(page),loading:false,error:''})
-    }catch(error){if(generation===this.generation&&serial===this.dateSerial.get(id))update({month,page:null,loading:false,error:error instanceof Error?error.message:'날짜 조회 실패'})}
-  }
+  private invalidate(id: string) { this.checkSerial.set(id, (this.checkSerial.get(id)||0)+1); this.checkAbort.get(id)?.abort(); this.patch({ checks:{...this.state.checks,[id]:undefined}, checking:{...this.state.checking,[id]:false}, checkErrors:{...this.state.checkErrors,[id]:''} }) }
   editModule(id: string, values: Partial<Omit<SettingsModule,'id'>>) {
     if (this.busy()) return
     const old=this.state.saved.data.modules.find(row=>row.id===id)
@@ -193,7 +162,6 @@ export class SettingsModel {
       const result = await this.adapter.save(data, revision, signal)
       if (generation !== this.generation) return false
       if (result.source !== this.source || result.version !== 1 || result.revision !== revision + 1 || this.problems(result.data).length || result.data.modules.length!==data.modules.length || new Set(result.data.modules.map(row=>row.id)).size!==result.data.modules.length || values.some(value=>!result.data.modules.some(row=>row.equipmentId===value.equipmentId && row.name===value.name && row.pathTemplate===value.pathTemplate && row.sourceType===value.sourceType && row.maskingScope===value.maskingScope && JSON.stringify(row.aliases||[])===JSON.stringify(value.aliases||[])))) throw Error('모듈 등록 응답 확인 실패 · 최신 목록 다시 조회 필요')
-      this.clearDates()
       this.patch({ saved: structuredClone(result), draft: structuredClone(result.data), saving: false, notice: `모듈 ${values.length}개 등록 · 저장됨` })
       void this.refreshChecks()
       return true
@@ -204,7 +172,7 @@ export class SettingsModel {
   }
   // -315: removing or editing a module saves at once; the draft keeps the change if the save fails
   async removeModule(id: string) {
-    if (this.busy() || this.state.draft.modules.length <= 1) return false
+    if (this.busy()) return false
     this.invalidate(id)
     this.patch({draft:{...this.state.draft,modules:this.state.draft.modules.filter(row=>row.id!==id),alarmRoots:Object.fromEntries(Object.entries(this.state.draft.alarmRoots??{}).filter(([equipment])=>this.state.draft.modules.some(row=>row.id!==id&&row.equipmentId===equipment))),defaultModule:this.state.draft.defaultModule===id?'':this.state.draft.defaultModule},notice:''})
     return this.save('모듈 삭제 · 저장됨')
@@ -244,9 +212,9 @@ export class SettingsModel {
     }catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'알람 파일 선택 실패'})}
     finally{if(generation===this.generation)this.patch({picking:''})}
   }
-  // -234: 알람 로그는 PM(모듈)마다. 폴더를 고르면 그 안의 날짜 파일 `YYYYMMDD.log`, 파일을 고르면 그 이름의 날짜 자리를 쓴다
+  // -234: 알람 로그는 PM(모듈)마다. 고른 폴더 안의 날짜 파일 `YYYYMMDD.log`를 쓴다(-351: 파일로 지정은 없앰)
   // -315: 고르면 바로 저장한다(모듈 표와 같은 규칙)
-  async pickModuleAlarm(id: string, choose: () => Promise<FolderSelection>, folder: boolean) {
+  async pickModuleAlarm(id: string, choose: () => Promise<FolderSelection>) {
     const module=this.state.draft.modules.find(row=>row.id===id)
     if(this.busy()||!module)return
     const generation=this.generation;this.patch({picking:`alarm:${id}`,notice:'',error:''})
@@ -256,7 +224,7 @@ export class SettingsModel {
       if(selected.status==='cancelled'){this.patch({notice:'선택 취소 · 기존 알람 경로 유지'});return}
       if(selected.status==='error')throw Error(selected.message)
       const path=selected.path.replace(/[\\/]+$/,''),slash=path.includes('/')&&!path.includes('\\')?'/':'\\'
-      const value=folder?`${path}${slash}{날짜}.log`:inferAlarmTemplate(path),problem=alarmFileProblem(value)
+      const value=`${path}${slash}{날짜}.log`,problem=alarmFileProblem(value)
       if(problem)throw Error(problem)
       this.patch({picking:''})  // editModule refuses while busy
       this.editModule(id,{alarmRoot:{path_template:value,source_type:module.alarmRoot?.source_type??'REAL',masking_scope:module.alarmRoot?.masking_scope??''}})
@@ -279,14 +247,14 @@ export class SettingsModel {
     try {
       const result=await this.adapter.check(structuredClone(module),signal.signal)
       if(generation!==this.generation||serial!==this.checkSerial.get(id))return
-      if(result.source!==this.source||result.moduleId!==id||result.pathTemplate!==module.pathTemplate||!['available','denied','unknown','missing','error'].includes(result.status)||!Array.isArray(result.days)||result.days.some(day=>!/^\d{8}$/.test(day)))throw Error('Mismatched check')
+      if(result.source!==this.source||result.moduleId!==id||result.pathTemplate!==module.pathTemplate||!['available','denied','unknown','missing','error'].includes(result.status))throw Error('Mismatched check')
       this.patch({checks:{...this.state.checks,[id]:structuredClone(result)},checking:{...this.state.checking,[id]:false}})
     }catch(error){if(generation===this.generation&&serial===this.checkSerial.get(id))this.patch({checking:{...this.state.checking,[id]:false},checkErrors:{...this.state.checkErrors,[id]:this.source==='backend'&&error instanceof Error?error.message:'목업 연결 확인 실패'}})}
   }
   async save(notice?: string): Promise<boolean> {
     if(this.busy()||this.state.conflict||!this.dirty())return false
     const issues=this.problems();if(issues.length){this.patch({error:issues[0]});return false}  // an immediate save must not fail silently
-    this.clearDates();const data=structuredClone(this.state.draft),revision=this.state.saved.revision,generation=this.generation
+    const data=structuredClone(this.state.draft),revision=this.state.saved.revision,generation=this.generation
     const signal=(this.saveAbort=new AbortController()).signal;this.patch({saving:true,error:'',notice:''})
     try {
       const result=await this.adapter.save(structuredClone(data),revision,signal)
@@ -299,9 +267,9 @@ export class SettingsModel {
   }
   discard() {
     if(this.busy())return
-    this.clearDates();this.generation++;this.checkAbort.forEach(abort=>abort.abort());this.patch({draft:structuredClone(this.state.saved.data),checks:{},checking:{},checkErrors:{},notice:this.source==='backend'?'마지막 서버 저장값으로 되돌림':'마지막 세션 저장값으로 되돌림',error:'',leaveRequested:false})
+    this.generation++;this.checkAbort.forEach(abort=>abort.abort());this.patch({draft:structuredClone(this.state.saved.data),checks:{},checking:{},checkErrors:{},notice:this.source==='backend'?'마지막 서버 저장값으로 되돌림':'마지막 세션 저장값으로 되돌림',error:'',leaveRequested:false})
   }
   requestLeave(target: SettingsDestination = 'home') { if(!this.state.loaded&&!this.state.loading)return true;if(this.busy())return false;if(this.dirty()){this.patch({leaveRequested:true,leaveTarget:target});return false}return true }
   cancelLeave() { this.patch({leaveRequested:false}) }
-  dispose = () => {this.generation++;this.dateAbort.forEach(abort=>abort.abort());this.loadAbort?.abort();this.saveAbort?.abort();this.checkAbort.forEach(abort=>abort.abort())}
+  dispose = () => {this.generation++;this.loadAbort?.abort();this.saveAbort?.abort();this.checkAbort.forEach(abort=>abort.abort())}
 }

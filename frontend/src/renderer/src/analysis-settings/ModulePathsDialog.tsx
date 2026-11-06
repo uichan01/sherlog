@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { BackendApi } from '../../../shared/backend.ts'
 import { Button } from '../components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog'
 import { SettingsModel } from './model.ts'
 import { createBackendSettingsAdapter, emptyBackendSettings } from './backendAdapter.ts'
 import { SettingsScreen } from './SettingsScreen'
@@ -22,8 +22,9 @@ export function ModulePathsDialog({ api, onClose, onSaved }: { api: BackendApi; 
     onClose()
   }
   function close() { if (model.requestLeave('home')) finish() }
-  return <Dialog open onOpenChange={open => { if (!open && !busy) close() }}><DialogContent className="module-paths-dialog" showCloseButton={!busy} onCloseAutoFocus={event => { event.preventDefault(); if (opener.current?.isConnected && !opener.current.matches(':disabled')) opener.current.focus(); else document.querySelector<HTMLElement>('#wizard-title')?.focus() }}>
-    <DialogHeader><DialogTitle>모듈·경로 관리</DialogTitle><DialogDescription>모듈·경로 변경은 바로 저장 · 돌아가면 로그 목록 새로 조회</DialogDescription></DialogHeader>
+  // -351: no subtitle; aria-describedby={undefined} is Radix's documented way to omit the description without a warning
+  return <Dialog open onOpenChange={open => { if (!open && !busy) close() }}><DialogContent className="module-paths-dialog" aria-describedby={undefined} showCloseButton={!busy} onCloseAutoFocus={event => { event.preventDefault(); if (opener.current?.isConnected && !opener.current.matches(':disabled')) opener.current.focus(); else document.querySelector<HTMLElement>('#wizard-title')?.focus() }}>
+    <DialogHeader><DialogTitle>모듈·경로 관리</DialogTitle></DialogHeader>
     <div className="module-paths-body"><SettingsScreen pathsOnly model={model} onHome={finish} /></div>
     <DialogFooter><Button variant="outline" disabled={busy} onClick={close}>로그 선택으로 돌아가기</Button></DialogFooter>
   </DialogContent></Dialog>
