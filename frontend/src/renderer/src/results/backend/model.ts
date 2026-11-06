@@ -20,6 +20,14 @@ function value<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(messag
 export const pairingLabel:Record<ApiExecution['pairing_status'],string>={paired:'완료',missing_end:'끝 기록 없음',orphan_end:'시작 기록 없음',duplicate_run:'시작 중복',range_cut:'관측 범위 밖',boundary_only:'경계만 관측'}
 export const executionStatus=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'중단':pairingLabel[row.pairing_status]??row.pairing_status
 export function attribute(value:ApiExecution['attributes']['recipe']){return value.state==='confirmed'?value.value??'—':value.state==='conflict'?`충돌: ${value.candidates.map(c=>c.value).join(' / ')}`:'—'}
+// -371: filter times are shown and typed as 24h 'YYYY-MM-DD HH:MM:SS' (the native field follows the OS locale, e.g. 오후 04:..)
+export function displayTime(value?:string){if(!value)return '';const [date,time='']=value.split('T');const hms=time.split('.')[0];return `${date} ${hms.length===5?`${hms}:00`:hms}`.trim()}
+// undefined = empty (no bound), null = not a valid time
+export function parseTime(text:string):string|undefined|null{const t=text.trim();if(!t)return undefined
+  const m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(t);if(!m)return null
+  const [,y,mo,d,h,mi,sec='00']=m,days=new Date(Number(y),Number(mo),0).getDate()
+  if(Number(mo)<1||Number(mo)>12||Number(d)<1||Number(d)>days||Number(h)>23||Number(mi)>59||Number(sec)>59)return null
+  return `${y}-${mo}-${d}T${h}:${mi}:${sec}`}
 // -359: log types that actually exist in this job, for the timeline filter (files are few per day; bounded pages)
 export async function jobLogTypes(api:Pick<BackendApi,'listJobFiles'>,jobId:string,maxPages=20):Promise<string[]>{
   const types=new Set<string>();let cursor:string|null=null

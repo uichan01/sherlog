@@ -78,7 +78,8 @@
 .actual-timeline-quick { align-items:center; }.actual-timeline-quick .actual-timeline-actions { display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-left:auto; }
 .actual-timeline-more { padding-top:var(--space-2);border-top:1px solid var(--line); }
 /* -364: date fields open their picker on click, so the icon goes; 적용·초기화 stay together at the row end */
-.actual-timeline-more input[type=datetime-local] { width:184px;cursor:pointer; }.actual-timeline-more input:not([type]) { width:140px; }.actual-timeline-more input[type=datetime-local]::-webkit-calendar-picker-indicator { display:none; }
+.actual-time-field { position:relative;display:inline-flex; }.actual-time-field input[type=text] { width:196px;font-variant-numeric:tabular-nums;cursor:pointer; }.actual-time-field input[type=text][aria-invalid=true] { border-color:var(--danger); }
+.actual-time-field input[type=datetime-local] { position:absolute;inset:0;width:100%;opacity:0;pointer-events:none; }  /* -371: the hidden native picker anchors under the text field */
 .actual-timeline-more-actions { display:flex;gap:var(--space-2);margin-left:auto; }
 .actual-log-workspace { display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:var(--space-2);align-items:stretch; }
 .actual-log-workspace .actual-timeline { min-width:960px;table-layout:fixed; }
