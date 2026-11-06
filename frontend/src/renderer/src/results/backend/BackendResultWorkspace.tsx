@@ -32,10 +32,6 @@ function timelineLabel(load:{data:ApiExecution|null;error:string},id:string,day:
 const executionTone=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'stopped':row.pairing_status==='paired'?'normal':row.pairing_status==='range_cut'||row.pairing_status==='boundary_only'?'unknown':'warning'
 const executionTime=(value:string|null)=>value?value.includes('T')?value.split('T')[1]:value:'—'
 const executionDuration=(row:ApiExecution)=>row.duration.value_ms===null?'—':row.duration.value_ms>=1000?`${(row.duration.value_ms/1000).toLocaleString('ko-KR',{maximumFractionDigits:3})}s`:`${row.duration.value_ms.toLocaleString('ko-KR',{maximumFractionDigits:3})}ms`
-const executionMetric=(row:ApiExecution,key:'candidate_count'|'alarm_count')=>{
-  const value=row.metrics[key]
-  return typeof value==='number'&&Number.isFinite(value)||typeof value==='string'&&value.trim()?String(value):'—'
-}
 function Panel({title,children,actions,className='' }:{title:string;children:ReactNode;actions?:ReactNode;className?:string}){return <Card className={`result-panel ${className}`.trim()} role="region" aria-label={title}><div className="result-panel-heading"><h2 tabIndex={-1}>{title}</h2>{actions}</div><div className="actual-result-content">{children}</div></Card>}
 function ReadState({value,retry}:{value:{loading:boolean;error:string};retry:()=>void}){return <>{value.loading&&<p role="status">서버에서 조회 중…</p>}{value.error&&<Alert variant="destructive" role="alert"><AlertTitle>실제 결과 조회 실패</AlertTitle><AlertDescription>{value.error}</AlertDescription><Button variant="outline" onClick={retry}>다시 조회</Button></Alert>}</>}
 function Pages({page,busy,onPage}:{page:ApiPageInfo;busy:boolean;onPage:(cursor:string)=>void}){return <nav className="result-toolbar" aria-label="서버 결과 페이지">{page.provisional&&<span>진행 중 잠정 목록 · 자동 갱신 안 함</span>}<Button variant="outline" disabled={busy||!page.previous_cursor} onClick={()=>onPage(page.previous_cursor!)}>이전 페이지</Button><Button variant="outline" disabled={busy||!page.next_cursor} onClick={()=>onPage(page.next_cursor!)}>다음 페이지</Button><span className="caption">현재 페이지 항목만 표시 · 전체 건수와 구분</span></nav>}
@@ -52,7 +48,7 @@ function Executions({data,busy,pairProcesses=false,onSelect,onTimeline,onPage}:{
     const post=pairedPosts.get(row.execution_id)  // 같은 웨이퍼로 연결된 POST만 PROC 바로 아래
     if(post)displayRows.push(post)
   }
-  return <><div className="result-table-scroll"><table className="sl-table actual-executions" aria-label="실제 공정 실행 목록"><thead><tr>{['공정 ID','공정','레시피','슬롯','시작','소요','후보','알람','상태','보기'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{displayRows.map(row=>{
+  return <><div className="result-table-scroll"><table className="sl-table actual-executions" aria-label="실제 공정 실행 목록"><thead><tr>{['공정 ID','공정','레시피','슬롯','시작','소요','상태','보기'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{displayRows.map(row=>{
     return <tr key={row.execution_id} className={row.process_type==='POST'?'result-post':''}>
       <td className="mono-2 actual-process-key" title={`${attribute(row.attributes.process_key)} · Run PROCESS 줄의 LOT_PJ@시각(POST는 PJ@시각)`}>{attribute(row.attributes.process_key)}</td>
       <td>{show(row.process_type)}</td>
@@ -60,8 +56,6 @@ function Executions({data,busy,pairProcesses=false,onSelect,onTimeline,onPage}:{
       <td>{attribute(row.attributes.slot)}</td>
       <td className="mono-2">{executionTime(row.start_ts)}</td>
       <td title={`${row.duration.method} · ${row.duration.reason||'저장된 시각 근거'}`}>{executionDuration(row)}</td>
-      <td title="서버 집계 없으면 —">{executionMetric(row,'candidate_count')}</td>
-      <td title="서버 집계 없으면 —">{executionMetric(row,'alarm_count')}</td>
       <td><Badge variant="outline" title={`${show(row.end_status)} · ${row.pairing_status}`} className={`result-status is-${executionTone(row)}`}>{executionStatus(row)}</Badge></td>
       <td><div className="result-row-actions"><Button variant="link" size="sm" disabled={row.execution_type!=='process'} aria-label={`실행 ${row.execution_id} 타임라인`} onClick={event=>{event.stopPropagation();onTimeline(row.execution_id)}}>타임라인</Button><Button variant="link" size="sm" aria-label={`실행 ${row.execution_id} 상세`} onClick={event=>{event.stopPropagation();onSelect(row.execution_id)}}>상세</Button></div></td>
     </tr>
