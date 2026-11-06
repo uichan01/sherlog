@@ -20,6 +20,17 @@ function value<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(messag
 export const pairingLabel:Record<ApiExecution['pairing_status'],string>={paired:'완료',missing_end:'끝 기록 없음',orphan_end:'시작 기록 없음',duplicate_run:'시작 중복',range_cut:'관측 범위 밖',boundary_only:'경계만 관측'}
 export const executionStatus=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'중단':pairingLabel[row.pairing_status]??row.pairing_status
 export function attribute(value:ApiExecution['attributes']['recipe']){return value.state==='confirmed'?value.value??'—':value.state==='conflict'?`충돌: ${value.candidates.map(c=>c.value).join(' / ')}`:'—'}
+// -359: log types that actually exist in this job, for the timeline filter (files are few per day; bounded pages)
+export async function jobLogTypes(api:Pick<BackendApi,'listJobFiles'>,jobId:string,maxPages=20):Promise<string[]>{
+  const types=new Set<string>();let cursor:string|null=null
+  for(let n=0;n<maxPages;n++){
+    const page=await api.listJobFiles({path:{job_id:jobId},query:{limit:100,...(cursor?{cursor}:{})}})
+    if(!page.ok)throw Error(page.error.code)
+    for(const file of page.data.items)if(file.log_type)types.add(file.log_type)
+    cursor=page.data.page.next_cursor;if(!cursor)break
+  }
+  return [...types].sort()
+}
 // -353: list cells show HH:MM:SS and h/m/s; the exact start and duration stay on hover and in the detail view
 export function clockTime(ts:string|null){if(!ts)return '—';const time=ts.includes('T')?ts.split('T')[1]:ts;return time.split('.')[0]}
 export function shortDuration(ms:number|null){if(ms===null)return '—';if(Math.round(ms)<1000)return `${Math.round(ms)}ms`
