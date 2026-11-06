@@ -19,7 +19,7 @@ import { Card } from '../../components/ui/card'
 import { Badge } from '../../components/ui/badge'
 import { Alert, AlertTitle, AlertDescription } from '../../components/ui/alert'
 import { SelectableTableRow } from '../../components/ui/selectable-table-row'
-import { attribute, duration, executionStatus, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
+import { attribute, clockTime, duration, executionStatus, shortDuration, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
 import '../style.css'
 import './style.css'
 
@@ -54,8 +54,8 @@ function Executions({data,busy,pairProcesses=false,onSelect,onTimeline,onPage}:{
       <td>{show(row.process_type)}</td>
       <td>{attribute(row.attributes.recipe)}</td>
       <td>{attribute(row.attributes.slot)}</td>
-      <td className="mono-2">{executionTime(row.start_ts)}</td>
-      <td title={`${row.duration.method} · ${row.duration.reason||'저장된 시각 근거'}`}>{executionDuration(row)}</td>
+      <td className="mono-2" title={executionTime(row.start_ts)}>{clockTime(row.start_ts)}</td>
+      <td title={`${executionDuration(row)} · ${row.duration.method} · ${row.duration.reason||'저장된 시각 근거'}`}>{shortDuration(row.duration.value_ms)}</td>
       <td><Badge variant="outline" title={`${show(row.end_status)} · ${row.pairing_status}`} className={`result-status is-${executionTone(row)}`}>{executionStatus(row)}</Badge></td>
       <td><div className="result-row-actions"><Button variant="ghost" size="icon-sm" title="타임라인 보기" disabled={row.execution_type!=='process'} aria-label={`실행 ${row.execution_id} 타임라인`} onClick={event=>{event.stopPropagation();onTimeline(row.execution_id)}}><ChartGantt aria-hidden="true"/></Button><Button variant="ghost" size="icon-sm" title="상세 보기" aria-label={`실행 ${row.execution_id} 상세`} onClick={event=>{event.stopPropagation();onSelect(row.execution_id)}}><FileSearch aria-hidden="true"/></Button></div></td>
     </tr>

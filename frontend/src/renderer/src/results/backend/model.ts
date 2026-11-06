@@ -20,6 +20,11 @@ function value<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(messag
 export const pairingLabel:Record<ApiExecution['pairing_status'],string>={paired:'완료',missing_end:'끝 기록 없음',orphan_end:'시작 기록 없음',duplicate_run:'시작 중복',range_cut:'관측 범위 밖',boundary_only:'경계만 관측'}
 export const executionStatus=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'중단':pairingLabel[row.pairing_status]??row.pairing_status
 export function attribute(value:ApiExecution['attributes']['recipe']){return value.state==='confirmed'?value.value??'—':value.state==='conflict'?`충돌: ${value.candidates.map(c=>c.value).join(' / ')}`:'—'}
+// -353: list cells show HH:MM:SS and h/m/s; the exact start and duration stay on hover and in the detail view
+export function clockTime(ts:string|null){if(!ts)return '—';const time=ts.includes('T')?ts.split('T')[1]:ts;return time.split('.')[0]}
+export function shortDuration(ms:number|null){if(ms===null)return '—';if(Math.round(ms)<1000)return `${Math.round(ms)}ms`
+  const total=Math.round(ms/1000),h=Math.floor(total/3600),m=Math.floor(total%3600/60),sec=total%60
+  return h?`${h}h ${m}m ${sec}s`:m?`${m}m ${sec}s`:`${sec}s`}
 export function duration(value:ApiExecution['duration']){return value.value_ms===null?`계산 불가 · ${value.reason||'근거 부족'}`:`${value.value_ms.toLocaleString('ko-KR',{maximumFractionDigits:6})} ms · ${value.method}`}
 export class BackendResultModel {
   readonly job:ApiJobProgress
