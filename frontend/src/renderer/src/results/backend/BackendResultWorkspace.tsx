@@ -3,7 +3,7 @@ import { ComparisonWorkspace } from '../comparison-api/ComparisonWorkspace'
 import { ModuleComparisonScreen } from '../comparison-api/ModuleComparisonScreen'
 import { SherlogSelect } from '../../components/ui/select'
 import { Incidents, LogMinimap } from './FollowupScreens'
-import { ArrowLeft, ChartGantt, FileSearch, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, ChartGantt, ChevronLeft, ChevronRight, FileSearch, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import { CsvExport } from './CsvExport'
 import { ResultTargetSwitcher } from './ResultTargetSwitcher'
 import { EvidencePresentation } from './FloatingEvidence'
@@ -35,7 +35,7 @@ const executionTime=(value:string|null)=>value?value.includes('T')?value.split('
 const executionDuration=(row:ApiExecution)=>row.duration.value_ms===null?'—':row.duration.value_ms>=1000?`${(row.duration.value_ms/1000).toLocaleString('ko-KR',{maximumFractionDigits:3})}s`:`${row.duration.value_ms.toLocaleString('ko-KR',{maximumFractionDigits:3})}ms`
 function Panel({title,children,actions,className='' }:{title:string;children:ReactNode;actions?:ReactNode;className?:string}){return <Card className={`result-panel ${className}`.trim()} role="region" aria-label={title}><div className="result-panel-heading"><h2 tabIndex={-1}>{title}</h2>{actions}</div><div className="actual-result-content">{children}</div></Card>}
 function ReadState({value,retry}:{value:{loading:boolean;error:string};retry:()=>void}){return <>{value.loading&&<p role="status">서버에서 조회 중…</p>}{value.error&&<Alert variant="destructive" role="alert"><AlertTitle>실제 결과 조회 실패</AlertTitle><AlertDescription>{value.error}</AlertDescription><Button variant="outline" onClick={retry}>다시 조회</Button></Alert>}</>}
-function Pages({page,busy,onPage}:{page:ApiPageInfo;busy:boolean;onPage:(cursor:string)=>void}){return <nav className="result-toolbar" aria-label="서버 결과 페이지">{page.provisional&&<span>진행 중 잠정 목록 · 자동 갱신 안 함</span>}<Button variant="outline" disabled={busy||!page.previous_cursor} onClick={()=>onPage(page.previous_cursor!)}>이전 페이지</Button><Button variant="outline" disabled={busy||!page.next_cursor} onClick={()=>onPage(page.next_cursor!)}>다음 페이지</Button></nav>}
+function Pages({page,busy,onPage}:{page:ApiPageInfo;busy:boolean;onPage:(cursor:string)=>void}){return <nav className="result-toolbar actual-pages" aria-label="서버 결과 페이지">{page.provisional&&<span>진행 중 잠정 목록 · 자동 갱신 안 함</span>}<Button variant="outline" size="icon-sm" aria-label="이전 페이지" title="이전 페이지" disabled={busy||!page.previous_cursor} onClick={()=>onPage(page.previous_cursor!)}><ChevronLeft aria-hidden="true"/></Button><Button variant="outline" size="icon-sm" aria-label="다음 페이지" title="다음 페이지" disabled={busy||!page.next_cursor} onClick={()=>onPage(page.next_cursor!)}><ChevronRight aria-hidden="true"/></Button></nav>}
 function Executions({data,busy,pairProcesses=false,onSelect,onTimeline,onPage,onAnomaly}:{data:ApiExecutionPage;busy:boolean;pairProcesses?:boolean;onSelect:(id:string)=>void;onTimeline:(id:string)=>void;onPage:(cursor:string)=>void;onAnomaly?:(id:string)=>void}){
   const displayRows:ApiExecution[]=[]
   const pairedPosts=new Map<string,ApiExecution>(),matchedPosts=new Set<string>()
