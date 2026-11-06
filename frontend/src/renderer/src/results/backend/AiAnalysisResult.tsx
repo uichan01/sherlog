@@ -49,7 +49,7 @@ export function AiAnalysisResult({ analysis, response, onEvidence }: {
     <header className="actual-ai-heading">
       <div><Badge className="actual-ai-badge">AI 추정</Badge><h3>선택 사건 원인 분석</h3></div>
     </header>
-    <p className="actual-ai-summary">원인 후보 {candidateCount}개 · 근거 강도와 근거 수는 원인일 확률이 아닙니다.</p>
+    <p className="actual-ai-summary">원인 후보 {candidateCount}개 · 근거 강도와 근거 수는 원인일 확률 아님</p>
 
     {toby ? <TobyAnalysisDetails toby={toby} onEvidence={onEvidence}/> : <>
     {response.selection_reason && <section className="actual-ai-selection" aria-label="AI 선별 설명">
@@ -61,7 +61,7 @@ export function AiAnalysisResult({ analysis, response, onEvidence }: {
       <h4>관측 사실</h4>
       {response.observed_facts.length ? response.observed_facts.map((fact, index) => <article key={`${fact.text}-${index}`}>
         <p>{fact.text}</p><div className="actual-ai-links">{fact.evidence_refs.map((reference, referenceIndex) => <EvidenceLink key={`${reference.event_id}-${referenceIndex}`} response={response} reference={reference} prefix="근거" onEvidence={onEvidence}/>)}</div>
-      </article>) : <p className="actual-ai-empty">별도로 정리된 관측 사실이 없습니다.</p>}
+      </article>) : <p className="actual-ai-empty">별도로 정리된 관측 사실 없음</p>}
     </section>
 
     <div className="actual-ai-candidates">
@@ -71,7 +71,7 @@ export function AiAnalysisResult({ analysis, response, onEvidence }: {
         <p className="actual-ai-relation">AI가 제시한 예상 확인 지점 · 물리적 원인 확정 아님</p>
         {candidate.evidence_refs[0] && <EvidenceLink response={response} reference={candidate.evidence_refs[0]} prefix="후보 원문" onEvidence={onEvidence}/>}<details><summary>연결된 근거 보기</summary><div className="actual-ai-links">{candidate.evidence_refs.map((reference, referenceIndex) => <EvidenceLink key={`${reference.event_id}-${referenceIndex}`} response={response} reference={reference} prefix="지지" onEvidence={onEvidence}/>)}</div></details>
       </article>)}
-      {!candidateCount && <p className="actual-ai-empty">현재 응답에서 제시된 원인 후보가 없습니다. 관측 사실과 원문 근거를 먼저 확인해 주세요.</p>}
+      {!candidateCount && <p className="actual-ai-empty">제시된 원인 후보 없음 · 관측 사실과 원문 근거 먼저 확인</p>}
     </div>
 
     {(firstCheck || earliestReference) && <dl className="actual-ai-roles">
@@ -85,10 +85,10 @@ export function AiAnalysisResult({ analysis, response, onEvidence }: {
     <section className="actual-ai-trace" aria-label="분석 기록">
       <div className="actual-ai-trace-heading"><strong>분석 기록</strong><span>인용 {response.evidence.length}개</span></div>
       <p>입력 {shown(response.usage.input_tokens)} 토큰 · 출력 {shown(response.usage.output_tokens)} 토큰</p>
-      {toby ? <TobyRetrievalHistory history={toby.retrieval_history}/> : <p className="actual-ai-contract-note">실제 도구 조회 횟수와 모델에 전달된 원문 행 수는 현재 공개 API에서 제공하지 않습니다.</p>}
+      {toby ? <TobyRetrievalHistory history={toby.retrieval_history}/> : <p className="actual-ai-contract-note">도구 조회 횟수와 모델에 전달된 원문 행 수는 제공되지 않음</p>}
     </section>
 
-    <details className="actual-ai-limitations"><summary>분석 한계 · {response.limitations.length}개</summary>{response.limitations.length ? <ul>{response.limitations.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul> : <p>저장된 분석 한계가 없습니다.</p>}</details>
+    <details className="actual-ai-limitations"><summary>분석 한계 · {response.limitations.length}개</summary>{response.limitations.length ? <ul>{response.limitations.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul> : <p>저장된 분석 한계 없음</p>}</details>
     <p className="actual-ai-meta">{shown(analysis.model)} · {purposes[analysis.purpose]} · 프롬프트 {shown(analysis.prompt_version)} · 인용 위치 검증 완료{toby && ' · 인과관계 정확성은 별도 검토 필요'}</p>
     <details className="actual-ai-validation"><summary>분석 정보 · 저장된 검증 보고서</summary>
       <dl className="actual-ai-roles"><dt>분석 ID</dt><dd>{analysis.analysis_id}</dd>

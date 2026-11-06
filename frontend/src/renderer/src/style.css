@@ -1,5 +1,7 @@
-/* UI 글꼴은 앱에 번들하고 원문 로그·수치 정렬 영역은 고정폭 글꼴을 유지한다. */
-:root { --font-sans: "Pretendard Variable", Pretendard, "Malgun Gothic", system-ui, sans-serif; --font-mono: Consolas, ui-monospace, monospace; }
+/* UI 글꼴 하나로 통일한다(-320). 고정폭은 원문 로그 줄에만 쓰고, 한글은 그 안에서도 UI 글꼴로 대체한다
+   (Consolas에 한글이 없어 Windows 기본 고정폭 한글 글꼴이 섞여 보이던 문제). 경로·시각·ID는 UI 글꼴 + 같은 폭 숫자. */
+:root { --font-sans: "Pretendard Variable", Pretendard, "Malgun Gothic", system-ui, sans-serif; --font-mono: Consolas, "Pretendard Variable", Pretendard, "Malgun Gothic", ui-monospace, monospace; }
+.mono-1, .mono-2, .sl-mono { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 html { min-width:100%; overflow-y:scroll; scrollbar-gutter:stable; }
 body, #root { width:100%; min-width:0; }
 body { word-break: keep-all; overflow-wrap: break-word; }
