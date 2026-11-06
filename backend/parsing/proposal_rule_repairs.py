@@ -5,7 +5,7 @@ Unknown roles/layouts stay with the model/manual review rather than being guesse
 """
 import re
 
-from parsing.proposal_fields import IDENTIFIER, NUMBER, SCALAR,function_boundary
+from parsing.proposal_fields import IDENTIFIER, NUMBER, SCALAR, SUBFUNCTION_FRAME, function_boundary
 from parsing.sampling import PRIVATE
 from parsing.models import PROCESS_EVENTS
 from parsing.validator import PROCESS_WORD
@@ -233,6 +233,28 @@ def repair_supported_rules(profile,checked,rule_messages=None,rule_observations=
         source_locations=[]
         repair_kind=None
         message=issue.get('message','').strip()
+        if ('wrong_capture:subfunction' in issue['problems']
+                and rule.event_type.value in ('subfunction_start', 'subfunction_end')):
+            messages=(rule_messages or {}).get(key, [])
+            locations=(rule_locations or {}).get(key, [])
+            verb='Start' if rule.event_type.value=='subfunction_start' else 'End'
+            if (messages and len(messages)==len(locations)
+                    and all((frame:=SUBFUNCTION_FRAME.fullmatch(text)) is not None
+                            and frame['verb']==verb for text in messages)):
+                changes.update(regex=r'^(?P<subfunction>'+IDENTIFIER.pattern+r')[ \t]+'
+                               +verb+r'\.$',param_name=None)
+                source_locations=locations
+                repair_kind='source_subfunction_boundary'
+        if ('wrong_role:function_end_without_terminal_marker' in issue['problems']
+                and rule.event_type.value=='function_end'):
+            messages=(rule_messages or {}).get(key, [])
+            locations=(rule_locations or {}).get(key, [])
+            if (messages and len(messages)==len(locations)
+                    and all(not re.search(r'\b(?:End|Completed?|Finished?)\b', text, re.IGNORECASE)
+                            for text in messages)):
+                changes.update(event_type='info')
+                source_locations=locations
+                repair_kind='source_nonterminal_state'
         # A result word in a submodule message is not a Process result. Only
         # reclassify when every source example for this rule is outside the
         # verified Process-file domain and none has a Process frame. This

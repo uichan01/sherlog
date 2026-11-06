@@ -106,6 +106,47 @@ def test_success_word_outside_process_files_is_not_a_process_result():
     assert check_sample(rows,fixed)['complete']
 
 
+def test_status_message_without_end_marker_does_not_create_orphan_function_end():
+    rows=sample(['[UNIT_A] TempChk => Disabled!'],kind='submodule')
+    rule=dict(id='state',regex=r'^\[(?P<submodule>[A-Za-z_]\w*)\] (?P<function>[A-Za-z_]\w*) => (?P<status>Disabled)!$',
+              template='',event_type='function_end')
+    profile=candidate([rule],header=HEADER,kind='submodule')
+    compiled,_=compile_templates(profile,rows)
+    checked=check_sample(rows,compiled)
+    assert 'wrong_role:function_end_without_terminal_marker' in checked['issues'][0]['problems']
+    location=dict(source_file=rows.block[0].source_file,line_no=rows.block[0].line_no)
+    fixed,repairs=repair_supported_rules(compiled,checked,{'state':['[UNIT_A] TempChk => Disabled!']},
+                                        None,{'state':[location]})
+    assert repairs and fixed.log_types[0].rules[0].event_type.value=='info'
+    fixed,_=compile_templates(fixed,rows)
+    assert check_sample(rows,fixed)['complete']
+
+
+def test_subfunction_start_and_end_preserve_the_same_complete_name():
+    from analysis.pairing import pair_runs
+    rows=sample(['subfunction4 Start.','subfunction4 End.'],kind='submodule')
+    start=dict(id='start',regex=r'^subfunction(?P<subfunction>\d+) Start\.$',
+               template='',event_type='subfunction_start')
+    end=dict(id='end',regex=r'^(?P<subfunction>\S+) End\.$',
+             template='',event_type='subfunction_end')
+    profile=candidate([start,end],header=HEADER,kind='submodule')
+    compiled,template_issues=compile_templates(profile,rows)
+    checked=check_sample(rows,compiled)
+    assert 'wrong_capture:subfunction' in checked['issues'][0]['problems']
+    assert not template_issues
+    locations={r.id:[dict(source_file=rows.block[0].source_file,line_no=n)]
+               for r,n in zip(compiled.log_types[0].rules,(1,2))}
+    fixed,repairs=repair_supported_rules(compiled,checked,
+        {'start':['subfunction4 Start.'],'end':['subfunction4 End.']},None,locations)
+    fixed,template_issues=compile_templates(fixed,rows)
+    assert not template_issues and len(repairs)==1
+    assert check_sample(rows,fixed)['complete']
+    events=parse_sample_lines([(r.line_no,r.text) for r in rows.block],source_file=rows.block[0].source_file,
+                              log_profile=fixed.log_types[0],profile_version=fixed.version_id)
+    assert [e.attrs['subfunction'] for e in events]==['subfunction4','subfunction4']
+    assert [p.status for p in pair_runs(events,complete=True)]==['paired']
+
+
 def test_process_result_repair_does_not_retype_mixed_process_locations():
     rows=sample(['Retry SUCCESS.'],kind='submodule')
     rule=dict(id='retry',regex=r'^Retry (?P<status>SUCCESS)\.$',template='',event_type='process_result')

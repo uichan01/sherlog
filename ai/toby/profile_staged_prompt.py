@@ -11,7 +11,7 @@ from parsing.proposal_stages import ProfileSettings, process_settings_evidence
 from parsing.validator import REQUIRED
 from parsing.proposal_fields import NUMBER
 
-PROMPT_VERSION='profile-proposal-v20-source-filename-repair'
+PROMPT_VERSION='profile-proposal-v21-structural-capture-validation'
 BATCH_GROUPS=3
 
 
@@ -117,6 +117,7 @@ def rules_messages(request, settings, groups, rules, locked, feedback=None):
             function='실행 함수의 전체 식별자. 인자는 args로 구분',args='원문 실행 인자',
             recipe='실제 레시피 식별자/파일/경로. 다른 작업/LOT 식별자를 대신 넣지 않는다.',
             step_no='Step 번호',step_name='Step 이름',lot='LOT 식별자',wafer='웨이퍼 식별자',
+            slot='웨이퍼 슬롯 번호. 공정 시작 원문에서 해당 역할을 식별할 수 있을 때만 캡처',
             param_name='원문 수치 항목 이름',param_value='원문의 수치',param_unit='수치에 명시된 단위'),
         field_pattern_guidance=dict(module=r'[^\]\s]+',submodule=r'[^\]\s]+',
                                     function=r'[^\]\[\s]+',param_value=NUMBER.pattern,metadata_token=r'[^\s]+'),
