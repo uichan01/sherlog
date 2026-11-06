@@ -38,7 +38,7 @@ async function byDate(dialog, date) {
   // A saved history entry is not yet an opened result after application startup.
   // Every result-menu entry must offer the same picker instead of claiming no data.
   const nav=()=>page.getByRole('navigation',{name:'분석 메뉴',exact:true})
-  for(const name of ['공정 분석','이상 분석','모듈 비교','패치 비교','정상 기준']){
+  for(const name of ['공정 분석','이상 분석','모듈 비교','패치 비교','기준 비교']){
     await nav().getByRole('button',{name,exact:true}).click()
     const empty=page.locator('[data-analysis-page="empty-results"]')
     await expect(empty).toContainText('확인할 분석 선택')

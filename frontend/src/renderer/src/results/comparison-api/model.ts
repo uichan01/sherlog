@@ -36,6 +36,21 @@ export class ComparisonModel{
  baselinePage(cursor:string){const job=this.state.job;if(!job)return;this.reset({catalog:null});return this.read(async valid=>{const data=take(await this.api.listBaselines({query:{module_id:job.module_id,profile_version:job.profile_version,limit:100,cursor}}));if(data.items.some(x=>x.module_id!==job.module_id||x.profile_version!==job.profile_version))throw Error('분석과 다른 기준 목록 응답');if(valid())this.patch({catalog:data})})}
  baseline(id:string){const row=this.state.catalog?.items.find(x=>x.baseline_id===id),job=this.state.job;this.reset({baseline:null,selected:[],executions:null});if(!row||!job)return;return this.read(async valid=>{const data=take(await this.api.getBaseline({path:{baseline_id:id}}));if(data.baseline_id!==id||data.module_id!==row.module_id||data.profile_version!==row.profile_version||data.recipe!==row.recipe||data.process_type!==row.process_type||data.version!==row.version)throw Error('선택과 다른 기준 상세 응답');const runs=sameScope(take(await this.runs(job,data)),job,data);if(valid())this.patch({baseline:data,executions:runs})})}
  toggle(row:ApiExecution){if(this.state.busy)return;const b=this.state.baseline,s=scope(row);if(!b||!s||s.recipe!==b.recipe||s.process_type!==b.process_type||row.job_id!==this.state.job?.job_id)return;const selected=this.state.selected.filter(x=>x.execution_id!==row.execution_id);if(selected.length===this.state.selected.length){if(selected.length===200){this.patch({error:'비교 공정은 최대 200개'});return}selected.push(row)}this.reset({selected})}
+ selectAll(){
+  const job=this.state.job,b=this.state.baseline;if(this.state.busy||!job||!b)return
+  return this.read(async valid=>{
+   const selected:ApiExecution[]=[],ids=new Set<string>(),cursors=new Set<string>();let cursor:string|undefined
+   do{
+    const data=sameScope(take(await this.runs(job,b,cursor)),job,b);if(!valid())return
+    for(const row of data.items){if(ids.has(row.execution_id))continue;ids.add(row.execution_id);selected.push(row)}
+    if(selected.length>200)throw Error('전체 공정이 200개를 초과해 한 번에 선택할 수 없습니다. 비교할 공정을 200개 이내로 직접 선택해 주세요.')
+    cursor=data.page.next_cursor||undefined
+    if(cursor){if(cursors.has(cursor))throw Error('공정 목록 페이지가 반복됩니다. 다시 조회해 주세요.');cursors.add(cursor)}
+   }while(cursor)
+   if(valid())this.reset({selected})
+  })
+ }
+ clearSelection(){if(!this.state.busy)this.reset({selected:[]})}
  // 그룹에 넣을 분석 하나를 고르면 그 분석의 공정을 모두 읽는다(500개까지). 첫 그룹이 있으면 레시피·공정은 그것으로 고정
  // 비교 요청과 따로 센다: 그룹 추가 창에서 분석을 골라도 진행 중인 모듈 비교 결과가 버려지지 않게
  pickJob(id:string){const job=this.state.jobs?.items.find(x=>x.job_id===id)??null,first=this.state.groups[0],n=++this.picking;this.patch({pick:{job,runs:null,scope:first?scopeKey(first):'',ids:[]}});if(!job)return

@@ -102,7 +102,7 @@ async function flow(label, registration) {
   await expect(page.locator('.result-main h1')).toBeFocused()
   // Status cards have readable text even without color; result row actions are real buttons.
   for (const status of ['중단', '주의', '특이사항 없음']) await expect(page.locator('.result-main').getByRole('button', { name: new RegExp(`^${status}\\s`) })).toBeVisible()
-  await activate(page.getByRole('navigation', { name: '분석 메뉴' }).getByRole('button', { name: '정상 기준', exact: true }))
+  await activate(page.getByRole('navigation', { name: '분석 메뉴' }).getByRole('button', { name: '기준 비교', exact: true }))
   const heatmap = page.getByRole('region', { name: '정상 기준 히트맵', exact: true })
   await expect(heatmap.locator('.heat-cell.is-outside').first()).toContainText('범위 밖')
   await expect(heatmap.locator('.heat-cell.is-outside').first()).toHaveAttribute('aria-label', /정상 범위 밖/)

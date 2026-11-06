@@ -90,8 +90,8 @@ type AnalysisDraft = {
   intent: WizardIntent
 }
 type SherlogHistoryState = { sherlog: true; index: number; step: AppStep; section: ResultSection }
-const resultNames:Record<ResultSection,string>={results:'공정 분석',anomaly:'이상 분석',comparison:'모듈 비교',patch:'패치 비교',heatmap:'정상 기준'}
-const resultSections:Record<string,ResultSection>={'공정 분석':'results','웨이퍼':'results','웨이퍼 결과':'results','이상 분석':'anomaly','모듈 비교':'comparison','패치 비교':'patch','정상 기준':'heatmap'}
+const resultNames:Record<ResultSection,string>={results:'공정 분석',anomaly:'이상 분석',comparison:'모듈 비교',patch:'패치 비교',heatmap:'기준 비교'}
+const resultSections:Record<string,ResultSection>={'공정 분석':'results','웨이퍼':'results','웨이퍼 결과':'results','이상 분석':'anomaly','모듈 비교':'comparison','패치 비교':'patch','기준 비교':'heatmap','정상 기준':'heatmap'}
 const noSubscription = () => () => {}
 const noJobSnapshot = () => null
 const preparationNames: Record<PreparationStep, string> = { 1: '로그 선택', 2: '파싱 기준', 3: '비교 기준', 4: '확인 · 분석 시작', review: '프로파일 검토', 'baseline-create': '정상 기준 만들기' }
