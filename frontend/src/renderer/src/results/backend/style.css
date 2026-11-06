@@ -78,8 +78,14 @@
 .actual-timeline-quick { align-items:center; }.actual-timeline-quick .actual-timeline-actions { display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-left:auto; }
 .actual-timeline-more { padding-top:var(--space-2);border-top:1px solid var(--line); }
 /* -364: date fields open their picker on click, so the icon goes; 적용·초기화 stay together at the row end */
-.actual-time-field { position:relative;display:inline-flex; }.actual-time-field input[type=text] { width:196px;font-variant-numeric:tabular-nums;cursor:pointer; }.actual-time-field input[type=text][aria-invalid=true] { border-color:var(--danger); }
-.actual-time-field input[type=datetime-local] { position:absolute;inset:0;width:100%;opacity:0;pointer-events:none; }  /* -371: the hidden native picker anchors under the text field */
+.actual-time-field { position:relative;display:inline-flex;align-items:center; }.actual-time-field input[type=text] { width:212px;padding-right:32px;font-variant-numeric:tabular-nums; }.actual-time-field input[type=text][aria-invalid=true] { border-color:var(--danger); }
+/* -373: icon inside the field opens the app picker; typing stays in the field */
+.actual-time-field-icon { position:absolute;right:4px;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:var(--radius-s);background:none;color:var(--fg-secondary);cursor:pointer; }.actual-time-field-icon:hover { background:var(--surface-subtle);color:var(--fg); }.actual-time-field-icon:focus-visible { outline:2px solid var(--accent);outline-offset:1px; }.actual-time-field-icon svg { width:16px;height:16px; }
+.actual-time-picker { z-index:50;width:264px;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-m);background:var(--surface);box-shadow:0 8px 24px rgb(0 0 0 / .14); }
+.actual-time-picker-body { display:grid;gap:var(--space-3); }.actual-time-picker-month { display:flex;align-items:center;justify-content:space-between; }.actual-time-picker-month strong { font-size:14px; }
+.actual-time-picker-days { display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center; }.actual-time-picker-weekday { font-size:11px;color:var(--fg-tertiary); }
+.actual-time-picker-days button { height:30px;padding:0;border:0;border-radius:var(--radius-s);background:none;color:var(--fg);font:inherit;font-size:13px;cursor:pointer; }.actual-time-picker-days button:hover { background:var(--surface-subtle); }.actual-time-picker-days button.is-selected,.actual-time-picker-days button.is-selected:hover { background:var(--accent-strong);color:var(--on-accent); }
+.actual-time-picker-time { display:flex;align-items:center;justify-content:center;gap:var(--space-1); }.actual-time-picker-time [data-slot='select-trigger'] { min-width:60px; }.actual-time-picker-actions { display:flex;justify-content:flex-end;gap:var(--space-2); }
 .actual-timeline-more-actions { display:flex;gap:var(--space-2);margin-left:auto; }
 .actual-log-workspace { display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:var(--space-2);align-items:stretch; }
 .actual-log-workspace .actual-timeline { min-width:960px;table-layout:fixed; }
