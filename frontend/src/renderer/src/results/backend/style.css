@@ -81,6 +81,9 @@
 .actual-back { justify-self:start;margin-left:calc(-1 * var(--space-2));color:var(--fg-secondary); }
 .actual-timeline-quick { align-items:center; }.actual-timeline-quick .actual-timeline-actions { display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-left:auto; }
 .actual-timeline-more { padding-top:var(--space-2);border-top:1px solid var(--line); }
+/* -364: date fields open their picker on click, so the icon goes; 적용·초기화 stay together at the row end */
+.actual-timeline-more input[type=datetime-local] { width:184px;cursor:pointer; }.actual-timeline-more input:not([type]) { width:140px; }.actual-timeline-more input[type=datetime-local]::-webkit-calendar-picker-indicator { display:none; }
+.actual-timeline-more-actions { display:flex;gap:var(--space-2);margin-left:auto; }
 .actual-log-workspace { display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:var(--space-2);align-items:stretch; }
 .actual-log-workspace .actual-timeline { min-width:960px;table-layout:fixed; }
 .actual-timeline col.is-time { width:112px; }.actual-timeline col.is-level { width:64px; }.actual-timeline col.is-kind { width:92px; }.actual-timeline col.is-submodule { width:140px; }.actual-timeline col.is-event { width:120px; }
