@@ -14,6 +14,7 @@ from parsing.proposal_file_ownership import complete_file_ownership
 from parsing.proposal_filename_generalization import generalize_file_patterns, repair_filename_domain
 from parsing.proposal_order import resolve_order
 from parsing.proposal_rule_repairs import repair_supported_rules,prepare_source_rules
+from parsing.proposal_alarm_recovery import recover_observed_alarm_rules
 from parsing.proposal_fields import source_observations
 from parsing.proposal_process_patterns import repair_process_frames,verified_process_rules
 import re
@@ -71,6 +72,12 @@ def main():
                 profile,result,template_issues,order=resolve_order(profile,sample,data.get('protected') or {},
                                                                 data.get('context') or {})
             repairs=source_repairs+repairs
+            if data.get('recover_alarm'):
+                profile,alarm_repairs=recover_observed_alarm_rules(profile,sample,result)
+                if alarm_repairs:
+                    profile,result,template_issues,order=resolve_order(profile,sample,data.get('protected') or {},
+                                                                     data.get('context') or {})
+                    repairs+=alarm_repairs
             result['server_rule_repairs']=repairs
             if repairs:
                 result['review_required']['server_source_rule_repairs']=len(repairs)

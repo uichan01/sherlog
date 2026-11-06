@@ -233,6 +233,25 @@ def repair_supported_rules(profile,checked,rule_messages=None,rule_observations=
         source_locations=[]
         repair_kind=None
         message=issue.get('message','').strip()
+        # A result word in a submodule message is not a Process result. Only
+        # reclassify when every source example for this rule is outside the
+        # verified Process-file domain and none has a Process frame. This
+        # preserves valid Process results and leaves mixed rules for review.
+        if (rule.event_type.value == 'process_result'
+                and 'missing_process_file_pattern' in issue['problems']
+                and 'missing:submodule' in issue['problems']):
+            from parsing.proposal_process_patterns import process_frame
+            from pathlib import PurePosixPath
+            messages=(rule_messages or {}).get(key, [])
+            locations=(rule_locations or {}).get(key, [])
+            process_patterns=profile.log_types[0].process_file_patterns
+            if (messages and len(messages)==len(locations)
+                    and all(process_frame(text) is None for text in messages)
+                    and all(not any(re.match(pattern, PurePosixPath(loc['source_file']).name)
+                                    for pattern in process_patterns) for loc in locations)):
+                changes.update(event_type='info',param_name=None)
+                source_locations=locations
+                repair_kind='source_nonprocess_result'
         if ('missing_or_wrong_capture:submodule' in issue['problems']
                 and rule.event_type.value=='error' and 'param_value' not in re.compile(rule.regex).groupindex):
             messages=(rule_messages or {}).get(key,[])

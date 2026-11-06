@@ -89,6 +89,36 @@ def test_string_assignment_is_not_an_execution_start():
     assert checked['examples'][0]['captured']['attrs']==dict(field_name='configuration',field_value='MODE_A')
 
 
+def test_success_word_outside_process_files_is_not_a_process_result():
+    rows=sample(['Retry SUCCESS.'],kind='submodule')
+    rule=dict(id='retry',regex=r'^Retry (?P<status>SUCCESS)\.$',template='',event_type='process_result')
+    profile=candidate([rule],header=HEADER,kind='submodule')
+    profile.log_types[0].process_file_patterns=[r'^proc\.log$']
+    compiled,issues=compile_templates(profile,rows)
+    checked=check_sample(rows,compiled)
+    assert 'missing_process_file_pattern' in checked['issues'][0]['problems']
+    location=dict(source_file=rows.block[0].source_file,line_no=rows.block[0].line_no)
+    fixed,repairs=repair_supported_rules(compiled,{**checked,'issues':checked['issues']+issues},
+        {'retry':['Retry SUCCESS.']},None,{'retry':[location]})
+    fixed,issues=compile_templates(fixed,rows)
+    assert repairs and not issues
+    assert fixed.log_types[0].rules[0].event_type.value=='info'
+    assert check_sample(rows,fixed)['complete']
+
+
+def test_process_result_repair_does_not_retype_mixed_process_locations():
+    rows=sample(['Retry SUCCESS.'],kind='submodule')
+    rule=dict(id='retry',regex=r'^Retry (?P<status>SUCCESS)\.$',template='',event_type='process_result')
+    profile=candidate([rule],header=HEADER,kind='submodule')
+    profile.log_types[0].process_file_patterns=[r'^proc\.log$']
+    checked=check_sample(rows,profile)
+    locations=[dict(source_file=rows.block[0].source_file,line_no=1),
+               dict(source_file='20261006/proc.log',line_no=2)]
+    fixed,repairs=repair_supported_rules(profile,checked,
+        {'retry':['Retry SUCCESS.','Retry SUCCESS.']},None,{'retry':locations})
+    assert fixed==profile and not repairs
+
+
 def test_punctuation_record_keeps_its_actual_text_without_an_invented_module():
     rule=dict(id='punctuation',regex=r'^(?P<submodule>\w+) -+$',template='',event_type='process_note')
     rows=sample(['---','---'])
