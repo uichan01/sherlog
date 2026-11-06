@@ -132,6 +132,8 @@ def test_process_filter_includes_child_execution_incidents_only(prepared):
     assert {item['incident_id'] for item in items} == {'i1', 'child'}
     child = valid(client.get(BASE, params={'execution_id': 'function1'}), 'IncidentSummaryPage')['items']
     assert [item['incident_id'] for item in child] == ['child']
+    processes = valid(client.get('/api/jobs/j1/executions', params={'execution_type': 'process'}), 'ExecutionPage')['items']
+    assert {item['execution_id']: item['metrics']['candidate_count'] for item in processes} == {'p1': 2, 'p2': 1}
 
 
 def test_paging_previous_ties_undated_and_changed_classification(prepared):

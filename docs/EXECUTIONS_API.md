@@ -20,7 +20,9 @@
 
 실행의 start/end/name/속성은 저장 이벤트에서 읽는다. 소수 초 원형을 보존하고 -18의 정수 마이크로초 차이를 ms로 반환한다. 누락·관측 잘림·역전은 null과 이유이며, boundary_only도 실제 end_event_id/end_ts/end_status를 만들지 않는다. 자식의 속성·process_type·wafer_run_id는 같은 작업의 가장 가까운 process 근거에서 조회한다. 원문 속성이나 wafer 값을 다른 PROC/POST에서 복사하지 않는다.
 
-공정의 경계와 직접 귀속된 메타데이터를 묶고, 서로 다른 값은 conflict로 반환한다. `attributes.process_key`(-318)는 설비가 Run 줄에 적은 작업 식별 문자열(Job ID)이다. 저장 이벤트 attrs의 `lot`·`pj`·`job_time`으로 `LOT_PJ@시각`(lot이 없으면 `PJ@시각`)을 만든다. 표시용이다(-339): @ 뒤 시각은 줄 시각과 다를 수 있고(스케줄링의 job 생성 시각으로 알려짐, 미확인), 고유성과 PROC·POST 연결은 가정하지 않는다. 실행은 `execution_id`로 구분한다. pj·job_time이 없으면 missing이며 다른 값으로 대신하지 않는다. Step/Function/Subfunction의 이름은 그 실행의 실제 경계에서 읽는다. 모든 자손의 속성을 무조건 합치지 않는다.
+공정의 경계와 직접 귀속된 메타데이터를 묶고, 서로 다른 값은 conflict로 반환한다. `attributes.process_key`(-318)는 설비가 Run 줄에 적은 작업 식별 문자열(Job ID)이다. 저장 이벤트 attrs의 `lot`·`pj`·`job_time`으로 `LOT_PJ@시각`(lot이 없으면 `PJ@시각`)을 만든다. 개별 필드가 없는 AI 프로파일 결과는 `recipe_reference_prefix`가 같은 문법과 일치하고 기존 필드와 충돌하지 않을 때만 복원한다. 표시용이다(-339): @ 뒤 시각은 줄 시각과 다를 수 있고(스케줄링의 job 생성 시각으로 알려짐, 미확인), 고유성과 PROC·POST 연결은 가정하지 않는다. 실행은 `execution_id`로 구분한다. Step/Function/Subfunction의 이름은 그 실행의 실제 경계에서 읽는다. 모든 자손의 속성을 무조건 합치지 않는다.
+
+종료된 작업의 공정 목록에는 각 공정과 하위 Step·Function·Subfunction에 귀속된 사건 후보 수를 `metrics.candidate_count`로 제공한다. 화면의 이상 분석 아이콘 옆 숫자는 이 값이다. 목록 페이지의 공정들을 한 번의 집계 쿼리로 계산하고, 공정 밖 사건·단순히 같은 시각에 발생한 다른 공정 사건은 세지 않는다. 진행 중 작업의 숫자는 미확정이므로 이 필드를 넣지 않는다. 상세 조회나 비공정 실행 목록에는 집계 쿼리를 추가하지 않는다.
 
 ## BE 2 저장 연동 기준
 
