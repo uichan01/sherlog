@@ -12,7 +12,6 @@ export type SampleRef = {source:SampleSource;source_root:string;source_file:stri
 type Catalog = {page:ApiLogFilePage|null;loading:boolean;error:string}
 const messages:Record<string,string> = {
   AI_UNAVAILABLE:'AI 생성 요청 처리 실패 · 접속 설정과 분석 엔진 상태 확인 필요',
-  AI_DISABLED:'AI 사용 꺼짐 · 분석 설정 › AI 접속 › AI 사용',
   AI_TIMEOUT:'AI 제안 시간이 초과됨 · 목록에서 저장 여부를 확인한 뒤 다시 요청 필요',
   VALIDATION_ERROR:'선택 파일이나 요청 입력 형식이 서버 조건과 맞지 않음 · 파일 종류·날짜를 확인하고 업데이트 직후라면 앱을 재시작 필요',
   BUSY:'다른 AI 제안이 진행 중 · 잠시 후 다시 시도 필요',
@@ -252,7 +251,7 @@ export class ProposalModel {
     try{
       const settings=unwrap(await this.api.getSettings({}));if(serial!==this.serial||this.disposed)return null
       if(JSON.stringify(this.context(settings))!==this.signature)throw Error(messages.SOURCE_CHANGED)
-      if(!settings.defaults.ai_enabled)throw Error(messages.AI_DISABLED)
+
       void this.pollProgress(progressId,serial)
       const response=await this.api.proposeProfile({body:{name:s.name.trim(),version:s.version,samples:{module_id:this.logs.moduleId,target_date:this.logs.date,files:s.selected},instructions:s.instructions.trim(),progress_id:progressId}})
       if(serial!==this.serial||this.disposed)return null

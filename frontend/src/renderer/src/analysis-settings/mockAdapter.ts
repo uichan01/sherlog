@@ -4,7 +4,7 @@ import type { SettingsAdapter, SettingsData } from './types.ts'
 export const initialSettings = (): SettingsData => ({
   modules: MOCK_MODULES.map(({ id, name, pathTemplate }) => ({ id, name, pathTemplate })),
   alarmFileTemplate: 'D:\\SCAMS\\Alarm\\{날짜}.log', defaultModule: 'module1', rememberLast: true,
-  missingEndMinutes: 10, deviationPercent: 5, aiEnabled: false, maxEvidenceLines: 100, retentionCount: 20,
+  missingEndMinutes: 10, deviationPercent: 5, maxEvidenceLines: 100, retentionCount: 20,
 })
 async function pause(signal: AbortSignal) {
   await new Promise<void>((resolve, reject) => {

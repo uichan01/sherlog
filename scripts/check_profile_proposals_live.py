@@ -110,7 +110,7 @@ def run(args, key):
         data.update(modules=[dict(module_id=None, equipment_id='PROFILE-SYNTHETIC', pm=args.pm, aliases=[],
             root=dict(path_template=str(args.logs.resolve() / '{날짜}'), source_type='SYNTHETIC', masking_scope='synthetic'),
             default_profile_version=None, default_baselines=[])], alarm_roots={}, default_module_id=None)
-        data['defaults']['ai_enabled'] = True
+
         settings = client.put('/api/settings', json=data, headers={'If-Match': settings.headers['etag']})
         module = checked(settings)['modules'][0]['module_id']
         body = dict(name=args.name, version=1,

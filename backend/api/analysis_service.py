@@ -99,8 +99,6 @@ class AnalysisService:
         with self.budget.snapshot() as unit:
             context = self.repository.context(unit, job_id, incident_id, purpose, settings.defaults.max_evidence_lines)
             self.repository.available(unit, job_id, incident_id, purpose)
-        if not settings.defaults.ai_enabled:
-            raise ApiError(409, 'AI_DISABLED', '설정에서 AI 사용을 허용한 뒤 요청하세요.')
         return context, settings, tag
 
     async def create(self, job_id, incident_id, body):

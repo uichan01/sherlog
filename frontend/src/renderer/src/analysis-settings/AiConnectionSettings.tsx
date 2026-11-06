@@ -22,11 +22,14 @@ const messages:Record<AiConnectionCode,string>={
   ACTIVE_JOBS:'접수·분석 중인 작업 있음 · 끝난 뒤 변경',
   BACKEND_CHECK_FAILED:'진행 중인 작업을 확인하지 못해 엔진을 재시작하지 않음 · 연결 상태 확인'
 }
-export function AiConnectionSettings({api,blocked=false}:{api?:AiConnectionApi;blocked?:boolean}){
+export function AiConnectionSettings({api,blocked=false,onDirtyChange}:{api?:AiConnectionApi;blocked?:boolean;onDirtyChange?:(dirty:boolean)=>void}){
   const [summary,setSummary]=useState<AiConnectionSummary|null>(null),[baseUrl,setBaseUrl]=useState(''),[model,setModel]=useState('')
   const [keyAction,setKeyAction]=useState<AiConnectionWrite['keyAction']>('remove'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [confirm,setConfirm]=useState<'save'|'remove'|null>(null),[retry,setRetry]=useState(0)
   const key=useRef<HTMLInputElement>(null),confirmFocus=useRef<HTMLElement|null>(null)
+  const dirty=Boolean(summary&&(baseUrl!==summary.baseUrl||model!==summary.model||keyAction!==(summary.hasKey?'keep':'remove')))
+  useEffect(()=>{onDirtyChange?.(dirty)},[dirty,onDirtyChange])
+  useEffect(()=>()=>onDirtyChange?.(false),[onDirtyChange])
   function apply(value:AiConnectionSummary){setSummary(value);setBaseUrl(value.baseUrl);setModel(value.model);setKeyAction(value.hasKey?'keep':'remove')}
   useEffect(()=>{
     if(!api)return
@@ -55,7 +58,7 @@ export function AiConnectionSettings({api,blocked=false}:{api?:AiConnectionApi;b
   }
   return <Card className="settings-panel ai-connection-panel" role="region" aria-label="AI 접속 설정"><div className="settings-panel-heading"><h2 className="title-2">AI 접속 설정</h2><div className="ai-connection-heading-actions"><Badge variant="outline">{summary?.saved?'접속값 저장됨':'접속값 없음'}</Badge></div></div>
     {!api?<p className="caption">AI 접속값은 설치한 앱에서만 입력·저장</p>:<>
-      <p className="caption">저장해도 연결은 확인하지 않음 · 연결은 AI를 요청할 때 확인 · AI는 요청할 때만 호출</p>
+
       {summary?.saved&&!summary.readable&&<Alert variant="destructive"><AlertTitle>저장된 접속값을 읽을 수 없음</AlertTitle><AlertDescription>새 접속값으로 덮어쓰거나 저장된 접속값 삭제</AlertDescription></Alert>}
       {summary&&!summary.encryptionAvailable&&<Alert variant="destructive"><AlertTitle>암호화 저장 불가</AlertTitle><AlertDescription>평문으로는 저장하지 않음 · 이 PC의 암호화 지원 상태 확인 필요</AlertDescription></Alert>}
       <form noValidate onSubmit={event=>{event.preventDefault();prepare()}}><fieldset disabled={busy||blocked||!summary}>
@@ -66,7 +69,7 @@ export function AiConnectionSettings({api,blocked=false}:{api?:AiConnectionApi;b
         <div className="ai-connection-actions"><Button type="button" variant="outline" disabled={!summary?.saved} onClick={event=>{confirmFocus.current=event.currentTarget;setConfirm('remove')}}>접속 설정 삭제</Button><Button type="submit" disabled={!summary?.encryptionAvailable}>저장하고 엔진 재시작</Button></div>
       </fieldset></form>
       <div className="ai-connection-status">{busy&&<p role="status">접속 설정 처리 중…</p>}{notice&&<p role="status">{notice}</p>}{blocked&&<p className="caption">편집 중인 다른 설정을 먼저 저장하거나 되돌리기</p>}{error&&<Alert variant="destructive"><AlertTitle>AI 접속 설정 확인 필요</AlertTitle><AlertDescription>{error}{!summary&&<Button type="button" variant="outline" size="sm" className="ai-connection-retry" disabled={busy} onClick={()=>setRetry(value=>value+1)}>다시 읽기</Button>}</AlertDescription></Alert>}</div>
-      <p className="caption ai-connection-help">연결 실패·지원하지 않는 모델이면 AI 요청만 안 됨 · AI 없는 분석은 그대로</p>
+
       <Dialog open={confirm!==null} onOpenChange={open=>{if(!open)setConfirm(null)}}><DialogContent className="ai-connection-confirm" onCloseAutoFocus={event=>{event.preventDefault();confirmFocus.current?.focus()}}><DialogHeader><DialogTitle>{confirm==='remove'?'AI 접속 설정 삭제':'AI 접속 설정 저장'}</DialogTitle><DialogDescription>분석 엔진이 재시작됨 · 진행 중인 분석·AI 요청은 먼저 끝내기 · 원본 로그와 저장된 분석 결과는 그대로</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={()=>setConfirm(null)}>취소</Button><Button variant={confirm==='remove'?'destructive':'default'} onClick={()=>void update()}>{confirm==='remove'?'삭제하고 재시작':'저장하고 재시작'}</Button></DialogFooter></DialogContent></Dialog>
     </>}
   </Card>

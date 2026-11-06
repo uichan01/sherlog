@@ -48,10 +48,10 @@ let app
     await expect(picker.getByRole('button', { name: '수동 프로파일 등록', exact: true })).toBeVisible()
   }
   await reading.getByRole('button', { name: '프로파일 선택', exact: true }).click()
-  // -310: a new install has the built-in profile and AI off, so AI generation is refused before its dialog opens
+  // -367: AI-off installations keep the create action available for inline setup
   await expect(picker.getByRole('button', { name: '기본 v7 선택', exact: true })).toBeVisible()
   await checkCreateActions()
-  await expect(picker.getByRole('button', { name: 'AI로 새 프로파일 만들기', exact: true })).toBeDisabled()
+  await expect(picker.getByRole('button', { name: 'AI로 새 프로파일 만들기', exact: true })).toBeEnabled()
   await page.keyboard.press('Escape')
   await page.evaluate(async () => {
     const result = await window.sherlog.backend.createProfile({ body: { profile: { name: 'layout-manual', version: 1, status: 'draft', source: 'manual', log_types: [{ log_type: 'sequence', file_patterns: ['^synthetic-.*[.]log$'], header: { regex: '^(?P<ts>[^|]+)[|]', ts_format: '%Y-%m-%d %H:%M:%S' }, rules: [{ id: 'info', regex: '^Synthetic (?P<value>.*)$', template: 'Synthetic <*>', event_type: 'info' }] }] } } })

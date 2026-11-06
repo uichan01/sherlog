@@ -116,11 +116,3 @@ test('dialog path selection can be staged locally without changing saved list un
  assert.equal(local,'C:\\{날짜}\\New');assert.equal(m.snapshot().draft.modules[0].pathTemplate,old);assert.equal(m.dirty(),false)
  m.editModule('module1',{pathTemplate:local});assert.equal(m.dirty(),true);assert.equal(m.requestLeave('analysis'),false);assert.equal(m.snapshot().leaveTarget,'analysis');m.cancelLeave();assert.equal(m.requestLeave('home'),false);assert.equal(m.snapshot().leaveTarget,'home');m.dispose()
 })
-
-test('-328: the AI toggle saves at once and never saves other unsaved edits with it',async()=>{
- const saves=[],a=adapter(),save=a.save;a.save=async(data,revision)=>{saves.push(structuredClone(data));return save(data,revision)}
- const m=new SettingsModel(a,initialSettings())
- assert.equal(await m.setAiEnabled(true),true);assert.equal(saves.length,1);assert.equal(saves[0].aiEnabled,true);assert.equal(m.dirty(),false);assert.match(m.snapshot().notice,/AI 사용 켬/)
- assert.equal(saves[0].rememberLast,initialSettings().rememberLast)  // the removed checkbox's value is sent back as loaded
- m.edit('deviationPercent',9);assert.equal(await m.setAiEnabled(false),false);assert.equal(saves.length,1);assert.equal(m.snapshot().draft.aiEnabled,true)
-})

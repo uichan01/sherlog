@@ -15,7 +15,7 @@
 
 ## 접수와 상태
 
-같은 작업에 존재하는 사건, 종료된 full 작업(completed/failed/cancelled), 실제 사건 근거, 현재 설정의 ai_enabled=true가 필요하다. 진행 중/process_index는 409 JOB_NOT_READY, 근거 없음은 409 INCIDENT_EVIDENCE_REQUIRED, AI 꺼짐은 409 AI_DISABLED다. 다른 작업/없는 사건·AI 요청은 404다. 초기 설정은 AI 꺼짐이며 사용자가 명시적으로 허용해야 한다.
+같은 작업에 존재하는 사건, 종료된 full 작업(completed/failed/cancelled), 실제 사건 근거, 구성된 AI 제공자가 필요하다. 진행 중/process_index는 409 JOB_NOT_READY, 근거 없음은 409 INCIDENT_EVIDENCE_REQUIRED, 제공자가 없으면 503 AI_UNAVAILABLE다. 다른 작업/없는 사건·AI 요청은 404다. AI는 사용자가 명시적으로 요청할 때만 호출한다.
 
 준비한 사건 스냅샷을 provider.prepare에 넘겨 모델·프롬프트 버전과 정확한 전체 입력 토큰 수를 받는다. prepare는 템플릿·시스템 지시를 포함해 generate가 실제 사용할 입력 전체를 계산해야 한다. 추정값을 실제 usage로 저장하지 않는다. 입력+예약 출력(기본 1,200)은 30,000토큰 이하여야 한다. -85가 실제 전송할 raw/summary/excluded를 구분하고 max_evidence_lines를 실제 raw에 적용한다. 필수 원문을 넣지 못하면 413 EVIDENCE_BUDGET_EXCEEDED다. 사건 조회는 최대 1,000개·문맥 1 MiB, 저장하는 전체 비공개 plan은 4 MiB로 제한한다. 입력/출력 구성 자체의 예산 초과도 거부한다.
 
@@ -45,7 +45,7 @@ BE는 AnalysisResponse DTO, 응답 1 MiB, 실제 제공 usage 타입/상한, 선
 | 유효한 값 | `api.ai_providers.create_providers(연결값)` → AI 모듈 `ai.toby.provider`의 `create_providers(connection)`가 돌려준 `proposal_provider`/`analysis_provider`를 `create_app`에 주입 |
 | AI 모듈 없음·import 실패·모르는 포트 | 예외 이름만 경고하고 AI 없이 기동(503 유지). 예외 문자열은 키를 담을 수 있어 남기지 않는다 |
 
-AI 모듈 계약: `create_providers`는 네트워크를 부르지 않고 provider 객체만 만든다. 실제 호출은 사용자가 요청한 기존 API에서만 일어난다. 인증·접속 실패는 provider 예외 → 503 AI_UNAVAILABLE, 시간 초과는 504 AI_TIMEOUT으로 기존 서비스가 바꾸며 예외 내용은 로그·응답에 남지 않는다. 설정 AI 사용(`ai_enabled`)이 꺼져 있으면 연결값이 있어도 AI_DISABLED다. 연결값이 있다는 것만으로 health나 화면에 AI 사용 가능을 표시하지 않는다.
+AI 모듈 계약: `create_providers`는 네트워크를 부르지 않고 provider 객체만 만든다. 실제 호출은 사용자가 요청한 기존 API에서만 일어난다. 인증·접속 실패는 provider 예외 → 503 AI_UNAVAILABLE, 시간 초과는 504 AI_TIMEOUT으로 기존 서비스가 바꾸며 예외 내용은 로그·응답에 남지 않는다. -367부터 별도의 AI 사용 정책은 없으며 접속 설정으로 구성된 provider를 사용한다. 연결값이 있다는 것만으로 health나 화면에 AI 사용 가능을 표시하지 않는다.
 
 검증(`tests/test_ai_providers.py`, 2026-11-04 Windows · Python 3.14): 주소 규칙과 repr에서 키 숨김, 모듈 없음·고장·모르는 포트일 때 빈 주입과 로그에 키 없음, 가짜 AI 모듈로 실제 `python -m api` 부트스트랩 → 연결값 전달 · ready · stderr에 키 없음, 잘못된 값은 AI 없이 기동, 잘못된 필드 구조는 거부. Electron은 `backend-controller.test.mjs`에서 `ai`가 있을 때만 부트스트랩에 실리고 재시작 때 다시 읽으며 argv에 없음을 확인한다. **모의 모듈 검증이며 실제 모델 호출은 -202/-203의 provider가 생긴 뒤 확인한다.** 동봉 Python에 AI 모듈을 넣는 것은 -228이다.
 

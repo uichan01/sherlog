@@ -5,7 +5,7 @@ import {chooseSamples,suggestedKind,PROPOSAL_FILE_BYTES,PROPOSAL_TOTAL_BYTES} fr
 const logs={moduleId:'PM1',date:'20261015',resolvedPath:'C:/logs/20261015',dataSource:'backend'}
 const files=['sequence','submodule','alarm'].map(kind=>({source_root:'PM1',source_file:`20261015/${kind}.log`,date:logs.date,size:100,mtime:1}))
 const ok=(data)=>({ok:true,status:200,data,etag:'"1"'}),failure=code=>({ok:false,status:503,error:{code}})
-function fixture(){const calls=[],settings={modules:[{module_id:'PM1',equipment_id:'EQ1',pm:'PM1',root:{path_template:'C:/logs/{날짜}'}}],alarm_roots:{},defaults:{ai_enabled:true}}
+function fixture(){const calls=[],settings={modules:[{module_id:'PM1',equipment_id:'EQ1',pm:'PM1',root:{path_template:'C:/logs/{날짜}'}}],alarm_roots:{},defaults:{}}
  const api={getSettings:async()=>ok(settings),listCatalogFiles:async input=>{calls.push(['list',input]);return ok({items:files,page:{provisional:false,next_cursor:null,previous_cursor:null},total_files:3})},proposeProfile:async input=>{calls.push(['propose',input]);return ok({profile_version:'candidate-v1',profile:{name:'candidate',version:1,source:'llm',status:'draft'},validation:null,generation:{}})},getProfileProposalProgress:async()=>ok({progress_id:'unused',status:'running',stage:'generating',percent:30,completed_kinds:0,total_kinds:3,repair_attempt:0,max_repair_attempts:5}),validateProfile:async input=>{calls.push(['validate',input]);return ok({selection:{module_id:logs.moduleId,target_date:logs.date},full_trial:{can_approve:true}})}}
  const model=new ProposalModel(api,logs);return {api,model,calls,settings}
 }
@@ -16,8 +16,8 @@ test('requires explicit types; forwards registered relative references and repro
 test('unlisted files and unsupported kinds cannot become samples; reload clears all selections',async()=>{
  const f=fixture();await ready(f);f.model.choose({source_root:'PM1',source_file:'other'},'alarm');f.model.choose(files[0],'unknown');assert.equal(f.model.snapshot().selected.length,3);await f.model.loadAll();assert.equal(f.model.snapshot().selected.length,0);f.model.dispose()
 })
-test('settings changes and AI disabled prevent generation; input survives failures',async()=>{
- const f=fixture();await ready(f);f.settings.modules[0].root.path_template='C:/changed/{날짜}';assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/바뀜/);assert.equal(f.calls.filter(([name])=>name==='propose').length,0);f.settings.modules[0].root.path_template='C:/logs/{날짜}';f.settings.defaults.ai_enabled=false;await f.model.propose();assert.match(f.model.snapshot().error,/AI 사용 꺼짐/);assert.equal(f.model.snapshot().name,'candidate');assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
+test('settings changes prevent stale generation; current settings need no AI switch',async()=>{
+ const f=fixture();await ready(f);f.settings.modules[0].root.path_template='C:/changed/{날짜}';assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/바뀜/);assert.equal(f.calls.filter(([name])=>name==='propose').length,0);f.settings.modules[0].root.path_template='C:/logs/{날짜}';assert.equal(await f.model.propose(),'candidate-v1');assert.equal(f.model.snapshot().name,'candidate');assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
 })
 test('AI errors stay failures and preserve input without automatically retrying',async()=>{
  for(const code of ['AI_UNAVAILABLE','AI_TIMEOUT','RESOURCE_IN_USE','SOURCE_CHANGED','BUSY','UNSUPPORTED_PROFILE','TOKEN_BUDGET_EXCEEDED']){const f=fixture();await ready(f);f.api.proposeProfile=async()=>failure(code);assert.equal(await f.model.propose(),null);assert.ok(f.model.snapshot().error);assert.equal(f.model.snapshot().instructions,'custom request');assert.equal(f.model.snapshot().working,false);f.model.dispose()}

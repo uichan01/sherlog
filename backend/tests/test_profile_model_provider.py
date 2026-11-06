@@ -178,7 +178,6 @@ def test_cancelling_generation_closes_async_transport():
 def prepare(running, handler):
     client, runtime, _ = running
     settings, _ = runtime.settings.get()
-    settings.defaults.ai_enabled = True
     runtime.settings.replace(settings, runtime.settings.get()[1])
     runtime.proposals.provider = provider(handler)
     return client, runtime

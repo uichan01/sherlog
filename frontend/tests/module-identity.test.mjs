@@ -5,7 +5,7 @@ import { settingsProblems, SettingsModel, alarmFileRule } from '../src/renderer/
 import { PmCandidatesModel } from '../src/renderer/src/analysis-settings/pmCandidates.ts'
 const root={path_template:'C:\\logs\\{날짜}',source_type:'SYNTHETIC',masking_scope:'unit'}
 const module=(id,equipment)=>({module_id:id,equipment_id:equipment,pm:'Module1',aliases:['PM6'],root,alarm_root:null,default_profile_version:null,default_baselines:[]})
-const fixture=()=>({modules:[module('id-1','EQ1'),module('id-2','EQ2')],alarm_roots:{EQ1:root,EQ2:{...root,path_template:'D:\\alarms\\{날짜}.log'}},default_module_id:'id-2',defaults:{missing_end_minutes:10,deviation_percent:5,ai_enabled:false,max_evidence_lines:100,rules_version:'rules-demo-v1'},result_directory:'C:\\results',retention_count:20,remember_last_selection:true})
+const fixture=()=>({modules:[module('id-1','EQ1'),module('id-2','EQ2')],alarm_roots:{EQ1:root,EQ2:{...root,path_template:'D:\\alarms\\{날짜}.log'}},default_module_id:'id-2',defaults:{missing_end_minutes:10,deviation_percent:5,max_evidence_lines:100,rules_version:'rules-demo-v1'},result_directory:'C:\\results',retention_count:20,remember_last_selection:true})
 test('equipment-scoped PM/alias identity and alarms round-trip independently of labels',()=>{
  const original=fixture(),view=settingsView(original)
  assert.equal(settingsProblems(view,true).length,0);assert.equal(view.modules[0].id,'id-1');assert.equal(view.defaultModule,'id-2')
@@ -26,7 +26,7 @@ test('only fresh unique server IDs may differ from a settings PUT; no unrequeste
  const body=settingsWrite(view,previous);assert.equal(body.modules[2].module_id,null)
  const saved=structuredClone(body);saved.modules[2].module_id='issued-3'
  assert.equal(savedSettingsMatch(body,saved,previous),true)
- for(const mutate of [s=>s.modules[2].module_id='id-1',s=>s.modules[2].module_id=null,s=>s.modules[0].module_id='unexpected',s=>s.modules[2].equipment_id='other',s=>s.alarm_roots={},s=>s.defaults.ai_enabled=true]){const bad=structuredClone(saved);mutate(bad);assert.equal(savedSettingsMatch(body,bad,previous),false)}
+ for(const mutate of [s=>s.modules[2].module_id='id-1',s=>s.modules[2].module_id=null,s=>s.modules[0].module_id='unexpected',s=>s.modules[2].equipment_id='other',s=>s.alarm_roots={},s=>s.defaults.max_evidence_lines=99]){const bad=structuredClone(saved);mutate(bad);assert.equal(savedSettingsMatch(body,bad,previous),false)}
  view.defaultModule='local-new';assert.throws(()=>settingsWrite(view,previous),/먼저 등록/)
 })
 const single={state:'single',sampled_files:1,sampled_lines:20,candidates:[{pm:'PM1',line_count:5,evidence:[{source_file:'sequence.log',line_no:4}]}]}

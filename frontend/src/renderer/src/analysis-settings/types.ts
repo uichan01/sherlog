@@ -5,7 +5,7 @@ export interface SettingsModule { id: string; equipmentId?: string; aliases?: st
 export interface SettingsData {
   modules: SettingsModule[]; alarmRoots?: Record<string, ApiRootConfig>; alarmFileTemplate: string; defaultModule: string
   rememberLast: boolean; missingEndMinutes: number; deviationPercent: number
-  aiEnabled: boolean; maxEvidenceLines: number; retentionCount: number
+  maxEvidenceLines: number; retentionCount: number
   alarmSourceType?: SourceType; alarmMaskingScope?: string; resultDirectory?: string
 }
 export interface SettingsSnapshot { version: 1; source: 'mock' | 'backend'; revision: number; data: SettingsData }

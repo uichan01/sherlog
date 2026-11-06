@@ -17,7 +17,7 @@ profile = {'name': 'result-synthetic', 'version': 1, 'status': 'approved', 'sour
      'rules': [{'id': 'ok', 'regex': '^(?P<value>.*)$', 'template': '<*>', 'event_type': 'info'}]}
     for kind in ['sequence', 'submodule', 'alarm']]}
 config = {'mode': 'full', 'equipment_id': 'SYNTHETIC_EQ', 'pm': 'Module1', 'roots': {'Module1': root}, 'pm_aliases': {}, 'baselines': [],
-          'policy': {'missing_end_minutes': 10, 'deviation_percent': 5, 'ai_enabled': False, 'max_evidence_lines': 100, 'rules_version': 'rules-demo-v1'},
+          'policy': {'missing_end_minutes': 10, 'deviation_percent': 5, 'max_evidence_lines': 100, 'rules_version': 'rules-demo-v1'},
           'observation_start': None, 'observation_end': None, 'allow_alarm_unavailable': True,
           '_lifecycle': {'catalog_complete': True, 'unknown_files': []}}
 records = []

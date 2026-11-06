@@ -1,7 +1,7 @@
 """Settings transport types. Domain/reference checks belong to the service."""
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from api.models import ApiModel
 
@@ -34,9 +34,19 @@ class ModuleConfig(ApiModel):
 class Policy(ApiModel):
     missing_end_minutes: float = Field(gt=0, allow_inf_nan=False)
     deviation_percent: float = Field(ge=0, le=100, allow_inf_nan=False)
-    ai_enabled: bool
     max_evidence_lines: int = Field(ge=1, le=1000)
     rules_version: str = Field(min_length=1)
+
+    @model_validator(mode='before')
+    @classmethod
+    def discard_legacy_ai_switch(cls, value):
+        # Read old settings and immutable job snapshots without keeping a second
+        # AI permission switch. New responses/snapshots omit this retired field.
+        if isinstance(value, dict) and 'ai_enabled' in value:
+            if not isinstance(value['ai_enabled'], bool):
+                raise ValueError('Invalid legacy AI setting.')
+            value = {key: item for key, item in value.items() if key != 'ai_enabled'}
+        return value
 
 
 class Settings(ApiModel):
@@ -53,7 +63,7 @@ class Settings(ApiModel):
 def initial_settings(result_directory: str) -> Settings:
     return Settings(
         modules=[], alarm_roots={}, default_module_id=None,
-        defaults=Policy(missing_end_minutes=10, deviation_percent=5, ai_enabled=False,
+        defaults=Policy(missing_end_minutes=10, deviation_percent=5,
                         max_evidence_lines=100, rules_version='rules-demo-v1'),
         result_directory=result_directory, retention_count=20, remember_last_selection=True,
     )
