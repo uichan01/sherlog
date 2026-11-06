@@ -230,5 +230,5 @@
 .execution-id-actions { display:flex;align-items:center;justify-content:flex-end;gap:var(--space-3); }
 .execution-id-actions [role='status'] { flex:1;min-width:0;font-size:12px;color:var(--fg-secondary); }
 @media(max-width:520px){.actual-wafer-tiles{grid-template-columns:1fr}.actual-result-content{padding:var(--space-3)}.actual-list-panel .actual-result-content{padding:0}.actual-result-header .result-toolbar,.actual-detail-heading .result-toolbar{width:100%;justify-content:stretch}.actual-result-header .result-toolbar .sh-button,.actual-detail-heading .result-toolbar .sh-button{flex:1}.actual-execution-filters label,.actual-execution-filters input,.actual-execution-filters [data-slot='select-trigger']{width:100%}}
-.actual-executions td.actual-process-key { white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }  /* -332: one line, full key in the title */
+.actual-executions td.actual-process-key { white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600; }  /* -332: one line, full key in the title · -352: bold */
 .actual-orphan-note { display:flex;align-items:center;gap:var(--space-2);margin:0;padding:var(--space-2) var(--space-4);color:var(--fg-secondary);font-size:13px; }
