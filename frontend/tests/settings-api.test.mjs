@@ -37,8 +37,8 @@ test('412 retains draft and old snapshot, blocks stale retry, and explicit reloa
  assert.equal(model.snapshot().conflict,true);assert.equal(model.snapshot().draft.retentionCount,30);assert.equal(model.capture().data.retentionCount,20);await model.save();assert.equal(server.writes.length,1)
  await model.load();assert.equal(model.snapshot().conflict,false);assert.equal(model.snapshot().draft.retentionCount,60);model.edit('retentionCount',40);await model.save();assert.equal(server.writes[1].if_match,'"external"');assert.equal(model.capture().data.retentionCount,40);model.dispose()
 })
-test('saved path check reports actual access but never invents log dates; unsaved path must be saved first',async()=>{
- const server=fake(),model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await model.load();await new Promise(r=>setTimeout(r,20));assert.ok(model.snapshot().checks['mod-1'],'-315: checked on its own after load');await model.check('mod-1');assert.equal(model.snapshot().checks['mod-1'].source,'backend');assert.deepEqual(model.snapshot().checks['mod-1'].days,[])
+test('saved path check reports actual access; unsaved path must be saved first',async()=>{
+ const server=fake(),model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await model.load();await new Promise(r=>setTimeout(r,20));assert.ok(model.snapshot().checks['mod-1'],'-315: checked on its own after load');await model.check('mod-1');assert.equal(model.snapshot().checks['mod-1'].source,'backend')
  model.editModule('mod-1',{pathTemplate:'D:\\new\\{날짜}'});await model.check('mod-1');assert.match(model.snapshot().checkErrors['mod-1'],/먼저 저장/);assert.equal(model.snapshot().checks['mod-1'],undefined);model.dispose()
 })
 test('write failure retains draft and no successful notice, startup failure leaves editing locked',async()=>{

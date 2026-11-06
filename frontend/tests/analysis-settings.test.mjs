@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SettingsModel, settingsProblems, pathProblem, inferTemplate, inferAlarmTemplate, alarmFileProblem, checkPeriod, alarmFileRule } from '../src/renderer/src/analysis-settings/model.ts'
+import { SettingsModel, settingsProblems, pathProblem, inferTemplate, inferAlarmTemplate, alarmFileProblem, alarmFileRule } from '../src/renderer/src/analysis-settings/model.ts'
 test('-315: the alarm rule shows the dated file name, or the whole template when the date is a folder', () => {
  assert.equal(alarmFileRule('D:\\SCAMS\\PM1_alarm\\{날짜}.log'), '{날짜}.log')
  assert.equal(alarmFileRule('D:\\SCAMS\\alarm_{날짜}.txt'), 'alarm_{날짜}.txt')
@@ -102,7 +102,6 @@ test('alarm file template is distinct from directory root and requires valid dat
  assert.equal(inferAlarmTemplate('D:\\20261014\\Alarm.txt'),'D:\\{날짜}\\Alarm.txt')
  for(const file of ['D:\\Alarm.log','D:\\20260230.log','D:\\20261014.exe','D:\\20261014\\20261014.log'])assert.throws(()=>inferAlarmTemplate(file))
  assert.ok(alarmFileProblem('D:\\Alarm\\{날짜}'));assert.equal(alarmFileProblem(''), '')
- assert.equal(checkPeriod(['20261021','20261014','20261021']),'10/14–10/21');assert.equal(checkPeriod([]),'—')
 })
 test('alarm picker retains path on cancel/error and suppresses late disposed replies',async()=>{
  const m=new SettingsModel(adapter(),initialSettings()),old=m.snapshot().draft.alarmFileTemplate

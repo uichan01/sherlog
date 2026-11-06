@@ -49,8 +49,8 @@ export function savedSettingsMatch(body:ApiSettings,saved:ApiSettings,previous:A
   }
   return canonical(normalized)===canonical(saved)
 }
-// -341: the -315 checks after a load or save may overlap the log selection reload; a BUSY check or date read is asked once more
-export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|'replaceSettings'|'checkModule'|'getConnectionStatus'|'inferPathTemplate'|'listLogDates'|'findPmCandidates'> & DiscoveryApi, busyRetryMs = BUSY_RETRY_MS): SettingsAdapter {
+// -341: the -315 checks after a load or save may overlap the log selection reload; a BUSY check is asked once more
+export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|'replaceSettings'|'checkModule'|'getConnectionStatus'|'inferPathTemplate'|'findPmCandidates'> & DiscoveryApi, busyRetryMs = BUSY_RETRY_MS): SettingsAdapter {
   let stored: ApiSettings | null=null,etag='',revision=0,conflicted=false
   function snapshot(value: ApiSettings): SettingsSnapshot { return {version:1,source:'backend',revision:++revision,data:settingsView(value)} }
   return { source:'backend',discoverModules:api.discoverModules?async(input,signal)=>{active(signal);const result=await api.discoverModules!({body:input});active(signal);if(!result.ok)failed(result);return structuredClone(result.data)}:undefined,async load(signal) {
@@ -72,18 +72,11 @@ export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|
     return structuredClone(response.data)
   },async pmCandidates(path,date,signal) {
     active(signal);const result=await api.findPmCandidates({body:{path_template:path,target_date:date}});active(signal);if(!result.ok)failed(result);return structuredClone(result.data)
-  },async dates(module,month,cursor,signal) {
-    active(signal);const saved=stored?.modules.find(row=>row.module_id===module.id),expected=etag
-    if(!saved||saved.equipment_id!==module.equipmentId||saved.pm!==module.name||saved.root.path_template!==module.pathTemplate)throw Error('저장된 모듈 경로만 날짜 조회 가능 · 먼저 저장')
-    const before=await api.getSettings({});active(signal);if(!before.ok)failed(before);if(before.etag!==expected)throw Error('조회 뒤 서버 설정 변경됨 · 최신 설정 다시 불러오기')
-    const result=await retryBusy(()=>api.listLogDates({query:{module_id:saved.module_id!,month:month.replace('-',''),limit:100,...(cursor?{cursor}:{})}}),signal,busyRetryMs);active(signal);if(!result.ok)failed(result)
-    const after=await api.getSettings({});active(signal);if(!after.ok)failed(after);if(after.etag!==expected)throw Error('날짜 조회 중 서버 설정 변경됨 · 최신 설정 다시 불러오기')
-    return structuredClone(result.data)
   },async check(module,signal) {
     active(signal);const old=stored?.modules.find(row=>row.module_id===module.id)
     if(!old||old.equipment_id!==module.equipmentId||old.pm!==module.name||old.root.path_template!==module.pathTemplate)throw Error('저장된 경로만 확인 가능 · 변경 내용 먼저 저장')
     const result=await retryBusy(()=>api.checkModule({query:{module_id:old.module_id!}}),signal,busyRetryMs);active(signal);if(!result.ok)failed(result)
     if(result.data.module_id!==old.module_id)throw Error('다른 모듈의 접근 확인 응답')
-    return {source:'backend',moduleId:module.id,pathTemplate:module.pathTemplate,status:result.data.state,days:[]}
+    return {source:'backend',moduleId:module.id,pathTemplate:module.pathTemplate,status:result.data.state}
   } }
 }

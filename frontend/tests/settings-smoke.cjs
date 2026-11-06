@@ -10,7 +10,7 @@ async function flow(page,label,app){
  await expect(main.locator('.settings-savebar')).toHaveCount(0);await expect(main.getByRole('note')).toContainText('실제')
  await expect(page.getByRole('navigation',{name:'분석 메뉴',exact:true})).toBeVisible()
  let row=main.locator('tbody tr').first()
- await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await expect(row).toContainText('이 PC');await expect(row).toContainText('09/30–11/01')
+ await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await expect(row).toContainText('이 PC')
  const original=await row.locator('td').nth(1).innerText(),edit=row.getByRole('button',{name:'모듈 1 수정',exact:true})
  await edit.click();let editor=page.getByRole('dialog',{name:'모듈 경로 수정',exact:true}),path=editor.getByRole('textbox',{name:'로그 경로 틀',exact:true})
  await path.fill('relative');await expect(editor.getByRole('button',{name:'저장',exact:true})).toBeDisabled();await editor.getByRole('button',{name:'취소',exact:true}).click();await expect(row).toContainText(original);await expect(row).toContainText('이 PC');await expect(edit).toBeFocused()
