@@ -1,7 +1,11 @@
-.actual-comparison-main { display:grid; gap:var(--space-4); }
+.actual-comparison-main { display:grid; gap:var(--space-4); height:calc(100dvh - var(--appbar)); min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable; align-self:start; }
+.actual-comparison-main > * { flex-shrink:0; }
+.app-with-navigation:has(> .actual-comparison-main) > .app-side-navigation { height:calc(100dvh - var(--appbar)); overflow-x:hidden; overflow-y:auto; justify-content:safe center; overscroll-behavior:contain; }
 .actual-comparison-panel { padding:var(--space-4); display:grid; gap:var(--space-3); min-width:0; }
 .actual-comparison-panel label { display:grid; gap:var(--space-2); }
 .actual-comparison-scroll { overflow:auto; max-width:100%; max-height:520px; }
+.actual-comparison-scroll:has(.actual-heat-runs) { max-height:clamp(140px,calc(100dvh - 400px),360px); scrollbar-gutter:stable; }
+.actual-comparison-scroll .sl-table thead th { position:sticky; top:0; z-index:1; background:var(--surface-subtle); }
 .actual-comparison-scroll table { min-width:720px; }
 .actual-comparison-scroll .sl-table th { white-space:normal; overflow-wrap:anywhere; max-width:260px; }
 /* -325: refresh icon next to its select; one value per column with tabular numbers */
