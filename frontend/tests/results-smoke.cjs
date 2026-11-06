@@ -9,7 +9,7 @@ const {tmpdir}=require('node:os')
 const root=resolve(__dirname,'..'),output=resolve(root,'test-results'),passed=[]
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
 async function flow(page,label,register){
- for(const name of ['공정 분석','이상 분석','모듈 비교','패치 비교','정상 기준']){const b=page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name,exact:true});await expect(b).toBeEnabled();await expect(b).not.toHaveAttribute('title',/결과를 먼저/)}
+ for(const name of ['공정 분석','이상 분석','모듈 비교','패치 비교','기준 비교']){const b=page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name,exact:true});await expect(b).toBeEnabled();await expect(b).not.toHaveAttribute('title',/결과를 먼저/)}
  await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await register()
  await page.getByRole('button',{name:'2026/10/14 로그 있음',exact:true}).click()
  for(const name of ['다음 · 파싱 기준','다음 · 비교 기준','다음','분석 시작 · 목업']){const button=page.getByRole('button',{name,exact:true});await expect(button).toBeEnabled();await button.press('Enter')}
@@ -98,7 +98,7 @@ async function flow(page,label,register){
  await expect(anomaly.getByRole('region',{name:'선택 이상 후보 상세',exact:true})).toContainText('WR-1014-07')
  await expect(anomaly.getByRole('button',{name:'정상 기준 히트맵 · 합성',exact:true})).toBeEnabled()
  await anomaly.getByRole('button',{name:'정상 기준 히트맵 · 합성',exact:true}).click()
- await expect(main.getByRole('heading',{name:'정상 기준',exact:true})).toBeFocused()
+ await expect(main.getByRole('heading',{name:'기준 비교',exact:true})).toBeFocused()
  await navigation.getByRole('button',{name:'이상 분석',exact:true}).click()
  if(await page.locator('html').getAttribute('data-theme')==='dark')await page.getByRole('button',{name:'라이트 테마로 전환',exact:true}).click()
  await expect(anomaly.locator('.anomaly-detail')).toHaveCSS('background-color','rgb(255, 255, 255)')
@@ -194,10 +194,10 @@ async function flow(page,label,register){
  await expect(comparisonTable.getByRole('row')).toHaveCount(3)
  await expect(comparisonTable).toContainText('POST · Step 2 ISO_PLASMA')
 
- await comparison.getByRole('button',{name:'정상 기준 탭에서 보기',exact:true}).click()
- await expect(main.getByRole('heading',{name:'정상 기준',exact:true})).toBeFocused()
- await expect(navigation.locator('[aria-current="page"]')).toHaveText('정상 기준')
- await expect(page.locator('.selection-breadcrumb')).toContainText('정상 기준')
+ await comparison.getByRole('button',{name:'기준 비교 탭에서 보기',exact:true}).click()
+ await expect(main.getByRole('heading',{name:'기준 비교',exact:true})).toBeFocused()
+ await expect(navigation.locator('[aria-current="page"]')).toHaveText('기준 비교')
+ await expect(page.locator('.selection-breadcrumb')).toContainText('기준 비교')
  const heatmap=main.getByRole('region',{name:'정상 기준 히트맵',exact:true})
  const heatTable=heatmap.getByRole('table',{name:'실행별 정상 기준 편차',exact:true})
  await expect(heatTable.locator('thead th')).toHaveCount(9)
@@ -223,7 +223,7 @@ async function flow(page,label,register){
  await expect(heatmap.getByRole('region',{name:'선택 히트맵 셀 상세',exact:true})).toContainText('σ가 0')
  await expect(heatmap.getByRole('button',{name:'정상 기준 만들기',exact:true})).toHaveCount(0)
  await navigation.getByRole('button',{name:'공정 분석',exact:true}).click()
- await navigation.getByRole('button',{name:'정상 기준',exact:true}).click()
+ await navigation.getByRole('button',{name:'기준 비교',exact:true}).click()
  await expect(heatmap).toContainText('v2 · 학습 1회')
  if(await page.locator('html').getAttribute('data-theme')==='dark')await page.getByRole('button',{name:'라이트 테마로 전환',exact:true}).click()
  await expect(heatmap.locator('.heatmap-panel').first()).toHaveCSS('background-color','rgb(255, 255, 255)')

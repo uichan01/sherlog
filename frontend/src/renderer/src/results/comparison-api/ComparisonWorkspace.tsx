@@ -33,7 +33,7 @@ export function ComparisonWorkspace({api,mode,job}:{api:BackendApi;mode:'heatmap
  // -325: a new heatmap result is announced by moving to it
  const heatHeading=useRef<HTMLHeadingElement>(null)
  useEffect(()=>{if(mode==='heatmap'&&s.heat){heatHeading.current?.scrollIntoView({behavior:'smooth',block:'start'});heatHeading.current?.focus({preventScroll:true})}},[mode,s.heat])
- const b=s.baseline,heat=mode==='heatmap',title=heat?'정상 기준 · 실행별 히트맵':'모듈 비교'
+ const b=s.baseline,heat=mode==='heatmap',title=heat?'기준 비교 · 실행별 히트맵':'모듈 비교'
  const page=(p:{previous_cursor:string|null;next_cursor:string|null}|undefined,load:(cursor:string)=>void)=>!p?.previous_cursor&&!p?.next_cursor?null:<div className="result-toolbar"><Button variant="outline" disabled={s.busy||!p?.previous_cursor} onClick={()=>load(p!.previous_cursor!)}>이전 페이지</Button><Button variant="outline" disabled={s.busy||!p?.next_cursor} onClick={()=>load(p!.next_cursor!)}>다음 페이지</Button></div>
  const executions=s.executions?.items??[]
  const columns=s.heat?[...new Map(s.heat.cells.map(c=>[JSON.stringify([c.key,c.occurrence]),{key:c.key,occurrence:c.occurrence}])).values()]:[]

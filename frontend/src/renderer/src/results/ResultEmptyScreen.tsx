@@ -10,7 +10,7 @@ const copy = {
   anomaly:{title:'이상 분석',description:'확인할 핵심 오류나 특이사항 없음',Icon:TriangleAlertIcon},
   comparison:{title:'모듈 비교',description:'모듈 비교 전에 분석 결과 필요',Icon:Columns3Icon},
   patch:{title:'패치 비교',description:'패치 전후 비교 전에 분석 결과 필요',Icon:GitCompareArrowsIcon},
-  heatmap:{title:'정상 기준',description:'확인할 정상 기준 분석 결과 없음',Icon:ChartNoAxesCombinedIcon},
+  heatmap:{title:'기준 비교',description:'확인할 정상 기준 분석 결과 없음',Icon:ChartNoAxesCombinedIcon},
 } as const
 
 export function ResultEmptyScreen({ section, links, onHome, onSettings, onNew, resultPicker }: { section:ResultSection; links:ResultLinks; onHome:()=>void; onSettings:()=>void; onNew:()=>void; resultPicker?:ReactNode }) {

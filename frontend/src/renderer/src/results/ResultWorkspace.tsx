@@ -76,10 +76,10 @@ export function ResultWorkspace({ handoff, adapter, onHome, onSettings, onEdit, 
     const section = view === 'heatmap' ? 'heatmap' : view === 'anomaly' ? 'anomaly' : view === 'comparison' ? 'comparison' : view === 'patch' ? 'patch' : 'results'
     if (externalSection.current && externalSection.current !== section) return
     externalSection.current = null
-    onSectionChange?.(section === 'heatmap' ? '정상 기준' : section === 'anomaly' ? '이상 분석' : section === 'comparison' ? '모듈 비교' : section === 'patch' ? '패치 비교' : '웨이퍼 결과')
+    onSectionChange?.(section === 'heatmap' ? '기준 비교' : section === 'anomaly' ? '이상 분석' : section === 'comparison' ? '모듈 비교' : section === 'patch' ? '패치 비교' : '웨이퍼 결과')
   }, [data, view, onSectionChange])
   return <div className="app-with-navigation"><SideNavigation onHeatmap={data ? () => openHeatmap() : undefined} current={view === 'heatmap' ? 'heatmap' : view === 'anomaly' ? 'anomaly' : view === 'comparison' ? 'comparison' : view === 'patch' ? 'patch' : 'results'} onComparison={data?.executions.length ? openComparison : undefined} onPatch={data ? () => setView('patch') : undefined} onAnomaly={() => setView('anomaly')} onHome={onHome} onSettings={onSettings} onResults={() => setView('list')} /><main className="selection-main result-main">
-    <h1 className="title-1" tabIndex={-1}>{view === 'heatmap' ? '정상 기준' : view === 'comparison' ? '모듈 비교' : view === 'patch' ? '패치 비교' : view === 'anomaly' ? '이상 분석' : view === 'list' || !execution ? '공정 분석 결과' : `Wafer #${String(execution.slot).padStart(2, '0')}${view === 'timeline' ? ' 타임라인' : ' 실행 상세'}`}</h1>
+    <h1 className="title-1" tabIndex={-1}>{view === 'heatmap' ? '기준 비교' : view === 'comparison' ? '모듈 비교' : view === 'patch' ? '패치 비교' : view === 'anomaly' ? '이상 분석' : view === 'list' || !execution ? '공정 분석 결과' : `Wafer #${String(execution.slot).padStart(2, '0')}${view === 'timeline' ? ' 타임라인' : ' 실행 상세'}`}</h1>
     <p className="result-disclosure" role="note">합성 결과 미리보기 · 실제 분석 결과 아님 · 파일·행·시각도 합성 근거{handoff.snapshot.status === 'partial' && ' 목업 분석의 일부 실패 상태에서 엶'}</p>
     <Card className="result-context"><span>{reading.logs.date} · {reading.logs.moduleId} · {reading.profile.name} v{reading.profile.version} · 요청의 선택 조건</span><Button variant="outline" size="sm" onClick={onEdit}>설정 바꾸기</Button></Card>
     {!data && !error && <p role="status">합성 결과 불러오는 중…</p>}
