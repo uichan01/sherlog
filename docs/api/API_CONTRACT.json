@@ -8351,6 +8351,10 @@
             "type": "boolean",
             "description": "알람만 읽을 수 없을 때 명시적 경고를 수락.",
             "default": false
+          },
+          "full": {
+            "type": "boolean",
+            "default": false
           }
         },
         "required": [
@@ -8398,6 +8402,16 @@
           "allow_alarm_unavailable": {
             "type": "boolean",
             "description": "검증 때 수락한 알람 미관측 경고."
+          },
+          "full_trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FullTrial"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -15298,6 +15312,81 @@
           "ts"
         ],
         "title": "TobyFileNeighbor"
+      },
+      "FullTrial": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checked_files": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unparsed_lines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "partial_lines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed_files": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "pair_statuses": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "missing_metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "examples": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "can_approve": {
+            "type": "boolean"
+          },
+          "file_captures": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "files",
+          "checked_files",
+          "lines",
+          "unparsed_lines",
+          "partial_lines",
+          "failed_files",
+          "pair_statuses",
+          "missing_metadata",
+          "file_captures",
+          "examples",
+          "can_approve"
+        ]
       }
     },
     "securitySchemes": {

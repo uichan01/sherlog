@@ -4,15 +4,60 @@ The resulting regex remains part of the saved profile and is fully revalidated.
 Unknown roles/layouts stay with the model/manual review rather than being guessed.
 """
 import re
+from pathlib import Path
+import json
 
 from parsing.proposal_fields import IDENTIFIER, NUMBER, SCALAR, SUBFUNCTION_FRAME, function_boundary
 from parsing.sampling import PRIVATE
-from parsing.models import PROCESS_EVENTS
+from parsing.models import EventType, PROCESS_EVENTS
 from parsing.validator import PROCESS_WORD
 from parsing.proposal_source_patterns import source_error_pattern
 
 TEXT_ASSIGNMENT=re.compile(r'(?P<field_name>[\wµμΩ][\w ./-]*?)\s*[:=]\s*(?P<field_value>\S[^\r\n]*)')
 TAGGED_ERROR=re.compile(r'^\[(?P<submodule>'+IDENTIFIER.pattern+r')\][ \t]*ERROR[ \t]*:[ \t]*(?P<error>\S[^\r\n]*)$')
+
+
+def _recover_reference_process_fields(pattern, rows, header):
+    """Name a known PROCESS argument layout only when every observed line proves it.
+
+    The bundled mentor profile is a source grammar, not a positional guess for
+    arbitrary equipment logs. An unknown layout keeps its opaque ``args``.
+    """
+    compiled = re.compile(pattern)
+    if 'args' not in compiled.groupindex or 'slot' in compiled.groupindex:
+        return pattern
+    from parsing.profile import ParsingProfile
+    reference = ParsingProfile.model_validate(json.loads(
+        (Path(__file__).parent / 'profiles' / 'dummy_etch.json').read_text(encoding='utf-8')))
+    known = re.compile(next(rule.regex for kind in reference.log_types if kind.log_type == 'submodule'
+                            for rule in kind.rules if rule.id == 'process_run'))
+    matches = []
+    for row in rows.values():
+        head = header.match(row.text)
+        body = row.text[head.end():] if head else ''
+        found = compiled.match(body)
+        if found and found.group('args'):
+            trusted = known.fullmatch(body)
+            if not trusted or found.group('args').split() != [trusted['wafer'], trusted['lot'], trusted['slot']]:
+                return pattern
+            matches.append((body, trusted))
+    if not matches:
+        return pattern
+    span = next((span for span in capture_ranges(pattern)
+                 if pattern[span[0]:span[1]].startswith('(?P<args>')), None)
+    if span is None:
+        return pattern
+    replacement = r'(?P<wafer>\S+)[ \t]+(?P<lot>\S+)[ \t]+(?P<slot>\d+)'
+    revised = pattern[:span[0]] + replacement + pattern[span[1]:]
+    try:
+        verified = re.compile(revised)
+    except re.error:
+        return pattern
+    if any(not (candidate := verified.fullmatch(body)) or
+           any(candidate[name] != trusted[name] for name in ('wafer', 'lot', 'slot'))
+           for body, trusted in matches):
+        return pattern
+    return revised
 
 
 def function_rule(verb):
@@ -129,6 +174,8 @@ def prepare_source_rules(profile,sample):
     for rule in profile.log_types[0].rules:
         pattern=rule.regex
         original=re.compile(pattern)
+        if rule.event_type == EventType.PROCESS_RUN:
+            pattern = _recover_reference_process_fields(pattern, rows, header)
         if rule.event_type in PROCESS_EVENTS and 'param_value' not in original.groupindex:
             for field in ('param_name','param_unit'):
                 if 'metadata_'+field not in original.groupindex:

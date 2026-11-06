@@ -14,7 +14,7 @@ function localError(code: string, status = 0): BackendResult<never> {
 async function invoke(operationId: string, input: unknown): Promise<BackendResult<unknown>> {
   let prepared: ReturnType<typeof prepareOperation>
   try { prepared = prepareOperation(operationId, input) } catch { return localError('VALIDATION_ERROR', 422) }
-  const timeout = operationId === 'proposeProfile' || operationId === 'createAnalysis' ? 130_000 : operationId === 'validateProfile' ? 70_000 : 10_000
+  const timeout = operationId === 'proposeProfile' || operationId === 'createAnalysis' ? 130_000 : operationId === 'validateProfile' ? (JSON.parse(prepared.body || '{}').full ? 650_000 : 70_000) : 10_000
   let response: Response
   try {
     response = await fetch(prepared.path, { method: prepared.method, body: prepared.body, signal: AbortSignal.timeout(timeout),

@@ -386,3 +386,40 @@ def test_profile_runner_timeout_waits_for_cooperative_cleanup(monkeypatch):
     runner=profile_runner.ProfileRunner(total_timeout=.03)
     with pytest.raises(ApiError) as failure:asyncio.run(runner.run([],ParsingProfile.model_validate(profile()),{}))
     assert failure.value.code=='QUERY_BUDGET_EXCEEDED' and stopped.is_set() and not runner.active
+
+
+def test_ai_profile_requires_whole_period_trial_before_approval(running):
+    client,runtime,day=running
+    (day/'notes.txt').unlink()
+    proposed=profile('ai-trial')
+    proposed['source']='llm'
+    version='ai-trial-v1'
+    runtime.database.write(lambda unit: runtime.profiles.repository.insert(
+        unit,ParsingProfile.model_validate(proposed)))
+    initial=get(client,version)
+    quick=validate(client,initial.headers['etag'],version=version)
+    assert quick.status_code==200 and quick.json()['full_trial'] is None
+    error(approve(client,quick.headers['etag'],version),409,'REVALIDATION_REQUIRED')
+    good='[2026-10-06 18:00:00] OK V1\n'
+    (day/'sequence.log').write_text(good*201+'not parsed after sample\n',encoding='utf-8')
+    failed=client.post('/api/profiles/validate',params={'profile_version':version},
+        headers={'If-Match':quick.headers['etag']},json={'selection':{'module_id':MODULE,'target_date':'20261006'},
+        'allow_alarm_unavailable':False,'full':True})
+    assert failed.status_code==200,failed.text
+    trial=failed.json()['full_trial']
+    assert trial['checked_files']==trial['files']==3 and trial['unparsed_lines']==1
+    assert not trial['can_approve'] and 'FULL_PARSE_FAILURE' in failed.json()['warnings']
+    error(approve(client,failed.headers['etag'],version),409,'REVALIDATION_REQUIRED')
+    (day/'sequence.log').write_text(good*202,encoding='utf-8')
+    checked=client.post('/api/profiles/validate',params={'profile_version':version},
+        headers={'If-Match':failed.headers['etag']},json={'selection':{'module_id':MODULE,'target_date':'20261006'},
+        'allow_alarm_unavailable':False,'full':True})
+    assert checked.status_code==200,checked.text
+    assert checked.json()['full_trial']['can_approve']
+    (day/'sequence.log').write_text(good*203,encoding='utf-8')
+    error(approve(client,checked.headers['etag'],version),409,'REVALIDATION_REQUIRED')
+    checked=client.post('/api/profiles/validate',params={'profile_version':version},
+        headers={'If-Match':checked.headers['etag']},json={'selection':{'module_id':MODULE,'target_date':'20261006'},
+        'allow_alarm_unavailable':False,'full':True})
+    assert checked.status_code==200 and checked.json()['full_trial']['can_approve']
+    assert approve(client,checked.headers['etag'],version).status_code==200

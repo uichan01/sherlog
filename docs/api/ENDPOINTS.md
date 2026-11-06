@@ -1221,6 +1221,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `selection` | Selection | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `allow_alarm_unavailable` | boolean | 예 | 알람만 읽을 수 없을 때 명시적 경고를 수락. 기본값: false |
+| `full` | boolean | 아니오 |  기본값: false |
 
 ### `ProfileValidation`
 
@@ -1233,6 +1234,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `roots` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `files` | LogFile[] | 예 | 샘플 범위의 파일 크기·mtime. 승인 직전 변경 시 재검증. |
 | `allow_alarm_unavailable` | boolean | 예 | 검증 때 수락한 알람 미관측 경고. |
+| `full_trial` | FullTrial / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `BaselineChoice`
 
@@ -2436,3 +2438,19 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `ts` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `FullTrial`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `files` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `checked_files` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `lines` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unparsed_lines` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `partial_lines` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `failed_files` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `pair_statuses` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `missing_metadata` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `examples` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `can_approve` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `file_captures` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |

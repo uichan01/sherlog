@@ -35,8 +35,8 @@ export type ApiProfileCreate = { "profile": unknown }
 export type ApiProfileDraftWrite = { "profile": unknown }
 export type ApiProfileProposalRequest = { "name": string; "version": number; "samples": ApiSampleSelection; "instructions"?: string }
 export type ApiProfileRecord = { "profile_version": string; "profile": ApiParsingProfile; "validation": ApiProfileValidation | null; "generation": Record<string, unknown> }
-export type ApiProfileValidationRequest = { "selection": ApiSelection; "allow_alarm_unavailable": boolean }
-export type ApiProfileValidation = { "report": ApiProfileReport; "selection": ApiSelection; "checked_at": string; "warnings": Array<string>; "roots": { [key: string]: ApiRootConfig }; "files": Array<ApiLogFile>; "allow_alarm_unavailable": boolean }
+export type ApiProfileValidationRequest = { "selection": ApiSelection; "allow_alarm_unavailable": boolean; "full"?: boolean }
+export type ApiProfileValidation = { "report": ApiProfileReport; "selection": ApiSelection; "checked_at": string; "warnings": Array<string>; "roots": { [key: string]: ApiRootConfig }; "files": Array<ApiLogFile>; "allow_alarm_unavailable": boolean; "full_trial"?: ApiFullTrial | null }
 export type ApiBaselineChoice = { "recipe": string; "process_type": "PROC" | "POST"; "baseline_id": string | null }
 export type ApiJobCreate = { "module_id": string; "target_date": string; "profile_version": string; "mode": "process_index" | "full"; "baselines"?: Array<ApiBaselineChoice>; "allow_alarm_unavailable"?: boolean }
 export type ApiIssue = { "stage": string; "source_root": string | null; "code": string; "message": string }
@@ -148,6 +148,7 @@ export type ApiTobyToolCall = { "round": number; "tool": "get_process_inventory"
 export type ApiTobyInputQuality = { "unpositioned_count": number; "samples": Array<ApiTobyUnpositionedSource>; "samples_truncated": boolean }
 export type ApiTobyUnpositionedSource = { "event_id": string; "source_root": string; "source_file": string; "line_no": number; "missing_fields": Array<"ts" | "pm">; "raw_excerpt": string; "raw_truncated": boolean; "previous": ApiTobyFileNeighbor | null; "following": ApiTobyFileNeighbor | null; "association": "unestablished" }
 export type ApiTobyFileNeighbor = { "event_id": string; "line_no": number; "ts": string }
+export type ApiFullTrial = { "files": number; "checked_files": number; "lines": number; "unparsed_lines": number; "partial_lines": number; "failed_files": { [key: string]: string }; "pair_statuses": { [key: string]: number }; "missing_metadata": { [key: string]: number }; "examples": { [key: string]: Array<string> }; "can_approve": boolean; "file_captures": { [key: string]: number } }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }

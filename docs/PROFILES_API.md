@@ -60,3 +60,7 @@ DATA check_profile/run_jobs에 선택적 cancel_event와 mp_context를 추가했
 ## 검증
 
 `backend/tests/test_profiles_api.py`는 합성 임시 파일·HTTP·실제 SQLite·DATA 자식 프로세스로 등록→검증→승인, ETag 경합, 승인 불변성, 200행 상한, 필수 종류/Alarm 수락, 파일 교체·추가·권한/설정 변경, 검증 중 변경, timeout 리포트, 취소와 자식 정리, generation 필터, 페이지·입력 오류를 검증한다. 실제 설비 로그·API 키·사용자 DB를 사용하지 않는다. 전체 계약·회귀 명령은 [API 참고](api/README.md)를 따른다.
+
+## AI 생성 프로파일 전체 기간 승인 검증 (2026-11-06)
+
+`POST /api/profiles/validate`에 `full: true`를 보내면 같은 선택 날짜의 모든 파일을 끝까지 시험 파싱한다. 기존 `report`는 대표 파일의 앞 200줄 표본이며, 새 `full_trial`은 전체 파일 수·검사 줄 수·미파싱/부분 파싱·읽기 실패·Run–End 짝·PROC 시작 메타데이터 누락을 구분해 반환한다. `file_captures`는 시간·모듈 파일명 캡처의 있음/없음 건수를 별도로 보여주며, 날짜별 파일처럼 캡처가 불필요한 형식도 있으므로 단독 실패 판정에 쓰지 않는다. 파일과 설정을 다시 확인하는 승인 서명도 전체 범위 기준으로 저장한다. AI 생성 프로파일(`source=llm`)은 `full_trial.can_approve=true`인 최신 검증이 있어야 승인된다. 실행 짝 이상은 실제 장애일 수 있으므로 자동 오류로 단정하지 않고 경고와 원문 ID를 보여준다. 승인 API는 동일 파일·설정 서명을 다시 검사한다. 수동 프로파일은 기존 빠른 검증 절차를 사용할 수 있다.

@@ -64,6 +64,8 @@ def main():
                         source_locations.setdefault(key,[]).append(dict(source_file=row.source_file,line_no=row.line_no))
             profile,process_repairs=repair_process_frames(profile,examples,source_locations)
             source_repairs+=process_repairs
+            profile,metadata_repairs=prepare_source_rules(profile,sample)
+            source_repairs+=metadata_repairs
             profile,result,template_issues,order=resolve_order(profile,sample,data.get('protected') or {},
                                                             data.get('context') or {})
             profile,repairs=repair_supported_rules(profile,{**result,'issues':result['issues']+template_issues},

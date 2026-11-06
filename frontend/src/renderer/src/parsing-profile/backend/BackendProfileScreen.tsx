@@ -80,7 +80,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
         {checks&&<ModuleChecks model={checks}/>}
         {record && <>
           {state.fresh&&state.live&&<div className="profile-reading-notices">{!state.allowAlarm&&alarmUnavailable&&<Button variant="outline" size="sm" disabled={busy} onClick={()=>setConfirmation('alarm')}>알람 없이 검사</Button>}{state.live.warnings.length>0&&!state.warningsAccepted&&<Button variant="outline" size="sm" disabled={busy} onClick={()=>setConfirmation('warnings')}>검증 안내 확인 ({state.live.warnings.length})</Button>}{state.live.allow_alarm_unavailable&&<span className="caption">알람을 제외하고 검사함</span>}</div>}
-          {record.profile.status!=='approved' && <div className="backend-profile-toolbar profile-reading-actions"><Button variant={model.approvalReason()?'outline':'default'} disabled={Boolean(model.approvalReason())} onClick={()=>setApproveOpen(true)}>프로파일 승인</Button><span className="caption">{model.approvalReason()||'검사 결과를 확인했으면 승인 필요'}</span></div>}
+          {record.profile.status!=='approved' && <div className="backend-profile-toolbar profile-reading-actions">{record.profile.source==='llm'&&<Button variant="outline" disabled={busy} onClick={()=>void model.validate(true)}>전체 기간 시험 파싱</Button>}<Button variant={model.approvalReason()?'outline':'default'} disabled={Boolean(model.approvalReason())} onClick={()=>setApproveOpen(true)}>프로파일 승인</Button><span className="caption">{model.approvalReason()||'검사 결과를 확인했으면 승인 필요'}</span></div>}
         </>}
       </div>
     </Card>
@@ -107,7 +107,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
           <p className="caption">표의 읽기 비율은 검사한 표본 기준이며, 폴더의 모든 파일을 읽었다는 뜻은 아님</p>
           {unknownFiles.length?<details className="profile-unknown-files"><summary>파일 목록 보기 ({unknownFiles.length}개)</summary><ul aria-label="미분류 파일 목록">{unknownFiles.map((file,index)=><li key={`${index}:${file}`}>{file}</li>)}</ul></details>:<p className="caption">검사 결과에 파일 목록이 포함되지 않음</p>}
         </>:profileWarningLabel(code)}</li>)}</ul>}
-        <DialogFooter><Button variant="outline" disabled={busy} onClick={()=>setConfirmation(null)}>취소</Button><Button disabled={busy||!state.fresh} onClick={async()=>{if(confirmation==='alarm'){model.allowAlarm(true);setConfirmation(null);await model.validate()}else{model.acceptWarnings(true);setConfirmation(null)}}}>{confirmation==='alarm'?'동의하고 다시 검사':'안내 확인'}</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" disabled={busy} onClick={()=>setConfirmation(null)}>취소</Button><Button disabled={busy||!state.fresh} onClick={async()=>{if(confirmation==='alarm'){model.allowAlarm(true);setConfirmation(null);await model.validate(record?.profile.source==='llm')}else{model.acceptWarnings(true);setConfirmation(null)}}}>{confirmation==='alarm'?'동의하고 다시 검사':'안내 확인'}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
     <Dialog open={approveOpen} onOpenChange={open=>{if(!state.working)setApproveOpen(open)}}><DialogContent className="backend-profile-dialog"><DialogHeader><DialogTitle>검증한 프로파일 승인</DialogTitle><DialogDescription>현재 모듈·날짜의 표본과 경고를 확인한 규칙을 승인해 저장함 · 승인된 규칙은 수정할 수 없고 새 버전으로만 변경 가능</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" disabled={state.working} onClick={()=>setApproveOpen(false)}>승인 취소</Button><Button disabled={Boolean(model.approvalReason())} onClick={async()=>{await model.approve();setApproveOpen(false)}}>검증 결과 승인</Button></DialogFooter></DialogContent></Dialog>

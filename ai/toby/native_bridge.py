@@ -187,6 +187,16 @@ def build_snapshot(unit, job_id, incident_id, *, max_events):
                       _rows(unit, 'SELECT event_id,ts FROM parsed_event WHERE job_id=?', (job_id,))
                       if row['event_id'] in reverse}
         incident = candidates[0]
+        # The backend knows whether its selected capture was complete. Toby's
+        # local corpus can only see an open Run at its own edge, so preserve a
+        # backend-confirmed missing End for the uniquely mapped same execution.
+        if (backend_run is not None and run_id is not None
+                and incident['execution_id'] == run_id
+                and backend_run['pairing_status'] == 'missing_end'
+                and incident['kind'] == 'OPEN_AT_CAPTURE_END'):
+            incident = {**incident, 'kind': 'END_NOT_RECORDED',
+                        'detail': 'Backend observed no End in the completed capture'}
+            db.execute("UPDATE executions SET status='END_NOT_RECORDED' WHERE id=?", (run_id,))
         metrics = json.loads(backend.get('metrics_json', '{}'))
         if metrics.get('rule_id') == 'error_signal_candidate':
             incident = {**incident,'kind':'ERROR_SIGNAL_CANDIDATE',

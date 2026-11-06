@@ -299,3 +299,20 @@ def test_source_warning_cannot_become_an_error_even_when_regex_matches():
     assert repairs and checked['complete'] and not issues
     assert profile.log_types[0].rules[0].event_type.value=='info'
     assert profile.log_types[0].rules[0].level.value=='WARN'
+
+
+def test_mentor_process_arguments_gain_verified_slot_but_unknown_layout_stays_opaque():
+    from parsing.models import ProcessType
+    lines = sample(['[FUNC_FNC_PROC] ===> Run PROCESS [(@RMS@)]DUMMYLOT003_PJ2@202610071000/TEST_RCP_03.rcp DUMMYLOT003.C01 DUMMYLOT003 12 mode.'],kind='submodule')
+    rule = dict(id='run',regex=r'^\[(?P<submodule>FUNC_FNC_PROC)\] ===> Run PROCESS \[\(@RMS@\)\]'
+                r'(?P<recipe>\S+\.rcp) (?P<args>.*?) mode\.$',template='',event_type='process_run')
+    value = candidate([rule],header=HEADER,kind='submodule')
+    value.log_types[0].process_type_map={'FUNC_FNC_PROC':ProcessType.PROC}
+    fixed,repairs=prepare_source_rules(value,lines)
+    assert repairs
+    match=__import__('re').match(fixed.log_types[0].rules[0].regex,
+        lines.block[0].text.split('] ',1)[1])
+    assert match and match['slot']=='12' and match['wafer']=='DUMMYLOT003.C01'
+    other=sample(['[FUNC_FNC_PROC] ===> Run PROCESS [(@RMS@)]DUMMYLOT003_PJ2@202610071000/TEST_RCP_03.rcp DUMMYLOT003.C01 DUMMYLOT003 mode.'],kind='submodule')
+    unchanged,_=prepare_source_rules(value,other)
+    assert 'slot' not in __import__('re').compile(unchanged.log_types[0].rules[0].regex).groupindex

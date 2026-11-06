@@ -5,6 +5,7 @@ import threading
 
 from api.errors import ApiError
 from parsing.validator import check_profile
+from parsing.full_trial import trial_parse
 
 
 class ProfileRunner:
@@ -26,6 +27,23 @@ class ProfileRunner:
             return await asyncio.wait_for(asyncio.shield(work), self.total_timeout)
         except TimeoutError:
             raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '프로파일 검증 시간이 초과되었습니다.', retryable=True) from None
+        finally:
+            cancel.set()
+            await asyncio.gather(work, return_exceptions=True)
+            self.active = False
+
+    async def run_full(self, jobs, profile, aliases):
+        if self.closed or self.active:
+            raise ApiError(503, 'BUSY', '프로파일 검증이 진행 중입니다.', retryable=True)
+        self.active = True
+        cancel = threading.Event()
+        work = asyncio.create_task(asyncio.to_thread(trial_parse, jobs, profile, pm_aliases=aliases,
+                                   workers=2, timeout_s=60, cancel_event=cancel,
+                                   mp_context=multiprocessing.get_context('spawn')))
+        try:
+            return await asyncio.wait_for(asyncio.shield(work), 600)
+        except TimeoutError:
+            raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '전체 기간 시험 파싱 시간이 초과되었습니다.', retryable=True) from None
         finally:
             cancel.set()
             await asyncio.gather(work, return_exceptions=True)
