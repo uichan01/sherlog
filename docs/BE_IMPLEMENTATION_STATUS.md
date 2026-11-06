@@ -1,5 +1,7 @@
 # BE 구현 현황과 남은 작업
 
+> 2026-11-06 KST · -330(금준영, 기준 origin/dev `2e41830`, 로컬 검증·dev 미병합): 작업 요약(`GET /jobs/{job_id}/summary`)의 alarm_histogram·first_ts·last_ts를 분석 범위 끝(`config.observation_end`)까지만 센다. 자정을 넘는 공정 때문에 읽은 다음 날 알람이 그날 알람 구간에 보이던 문제(팀 로그 10-06 PM1에 10-07 알람 5건). 실행기의 범위 밖 제외(late)와 같은 기준이며 저장 형식·API 계약 변경 없음. 다른 담당자 기록과 상태는 변경하지 않는다.
+
 > 2026-11-06 KST · -323(금준영, 기준 origin/dev `110ae09`, 로컬 검증·dev 미병합): 그 구간에서 같은 키의 첫 공정 Run보다 앞에 나온 공정 End를 짝 맞춤이 `leading`으로 표시하고(실행 metrics `before_first_run`), 사건 후보는 이 orphan_end를 구조 이상으로 만들지 않는다. 하루 끝의 range_cut과 같은 관측 한계 규칙이다. pairing_status·저장 형식·API 계약 변경 없음. 다른 담당자 기록과 상태는 변경하지 않는다.
 
 > 2026-11-06 KST · -318 공정 분석 결과(금준영, 기준 origin/dev `110ae09`, 로컬 검증·dev 미병합): 실행 속성 `process_key`(Run PROCESS 줄의 `LOT_PJ@시각`·`PJ@시각`)와 요약 `process_counts`(proc·post·orphan_end)를 더했다(계약 필드 추가). 저장 형식·DB는 바꾸지 않는다. 다른 담당자 기록과 상태는 변경하지 않는다.
