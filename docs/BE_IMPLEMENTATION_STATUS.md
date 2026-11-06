@@ -1,5 +1,7 @@
 # BE 구현 현황과 남은 작업
 
+> 2026-11-06 KST · -336 공정별 사건 후보 수·알람 수(강현지, 기준 origin/dev `edac166`, 로컬 검증·dev 미병합): 실행 목록·상세의 process 행 `metrics`에 `candidate_count`(가장 가까운 상위 process로 귀속, D04 '주의'와 같은 규칙)·`alarm_count`(공정 시간 안 `alarm_act`)를 조회 때 계산해 더한다. 작업 진행 중·시각 없음·한도 초과는 null. 저장 구조·API 계약 형식(metrics는 자유 객체) 변경 없음. [실행 조회](EXECUTIONS_API.md#공정별-사건-후보-수알람-수--336). 합성 `synthetic_logs/team` 10-06 PM1~PM3에서 중단 공정마다 후보 1, PM3 중단 공정 알람 2(인터록 포함) 확인. 상위 process가 없는 Function 실행의 사건(Submodule·PHY 파일)은 어느 공정에도 세지 않는다(웨이퍼 타일과 같음).
+
 > 2026-11-06 KST · -330(금준영, 기준 origin/dev `2e41830`, 로컬 검증·dev 미병합): 작업 요약(`GET /jobs/{job_id}/summary`)의 alarm_histogram·first_ts·last_ts를 분석 범위 끝(`config.observation_end`)까지만 센다. 자정을 넘는 공정 때문에 읽은 다음 날 알람이 그날 알람 구간에 보이던 문제(팀 로그 10-06 PM1에 10-07 알람 5건). 실행기의 범위 밖 제외(late)와 같은 기준이며 저장 형식·API 계약 변경 없음. 다른 담당자 기록과 상태는 변경하지 않는다.
 
 > 2026-11-06 KST · -323(금준영, 기준 origin/dev `110ae09`, 로컬 검증·dev 미병합): 그 구간에서 같은 키의 첫 공정 Run보다 앞에 나온 공정 End를 짝 맞춤이 `leading`으로 표시하고(실행 metrics `before_first_run`), 사건 후보는 이 orphan_end를 구조 이상으로 만들지 않는다. 하루 끝의 range_cut과 같은 관측 한계 규칙이다. pairing_status·저장 형식·API 계약 변경 없음. 다른 담당자 기록과 상태는 변경하지 않는다.
