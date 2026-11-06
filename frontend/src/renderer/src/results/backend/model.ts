@@ -20,6 +20,11 @@ function value<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(messag
 export const pairingLabel:Record<ApiExecution['pairing_status'],string>={paired:'완료',missing_end:'끝 기록 없음',orphan_end:'시작 기록 없음',duplicate_run:'시작 중복',range_cut:'관측 범위 밖',boundary_only:'경계만 관측'}
 export const executionStatus=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'중단':pairingLabel[row.pairing_status]??row.pairing_status
 export function attribute(value:ApiExecution['attributes']['recipe']){return value.state==='confirmed'?value.value??'—':value.state==='conflict'?`충돌: ${value.candidates.map(c=>c.value).join(' / ')}`:'—'}
+// -335: the Job ID (LOT_PJ@time) shortened to LOT · PJ (POST: PJ); the start column already tells processes apart (5차 멘토링: @ is the Job creation time)
+export function processId(row:ApiExecution){const key=row.attributes.process_key,lot=row.attributes.lot
+  if(key.state!=='confirmed'||!key.value)return attribute(key)
+  const head=key.value.split('@')[0]
+  return lot.state==='confirmed'&&lot.value&&head.startsWith(`${lot.value}_`)?`${lot.value} · ${head.slice(lot.value.length+1)}`:head}
 export function duration(value:ApiExecution['duration']){return value.value_ms===null?`계산 불가 · ${value.reason||'근거 부족'}`:`${value.value_ms.toLocaleString('ko-KR',{maximumFractionDigits:6})} ms · ${value.method}`}
 export class BackendResultModel {
   readonly job:ApiJobProgress
