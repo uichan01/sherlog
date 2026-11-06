@@ -1,6 +1,6 @@
 # SHERLOG API 설계
 
-> 2026-11-02 · v0.1.0 · dev af9ebb8 + -198 브랜치 대조 · 46개 동작 모두 구현(-82 compareBaseline · -83 compareModules · -187 comparePatches) · 실제 분석/AI 연결 상태는 BE 작업표 참조
+> 2026-11-02 · v0.1.0 · dev af9ebb8 + -198 브랜치 대조 · 47개 동작 모두 구현(-349 deleteProfile · -82 compareBaseline · -83 compareModules · -187 comparePatches) · 실제 분석/AI 연결 상태는 BE 작업표 참조
 
 ## 1. 목적과 적용 범위
 
@@ -15,7 +15,7 @@ S15P31B107-25는 getHealth와 로컬 HTTP 기반을 구현했다. S15P31B107-66�
 | 항목 | 계약 |
 | --- | --- |
 | 기본 경로 | `/api`. 앱과 로컬 백엔드를 함께 배포하므로 URL에 버전을 붙이지 않는다. `127.0.0.1`의 앱 전용 포트. JSON의 8765는 예시이며 실행 시 배정한다. 다른 PC에 HTTP 서버를 공개하지 않는다. |
-| Electron 연결 | main이 Python 프로세스와 세션을 관리하고 구현된 46개 operationId의 고정 bridge를 preload에 제공한다. 폴더 선택 IPC와 기동/종료·연결 상태를 구현했으며 화면별 실제 연결·제품 검증은 해당 FE/통합 이슈에서 확인한다. renderer에서 임의 URL·파일 접근을 허용하는 범용 bridge를 만들지 않는다. |
+| Electron 연결 | main이 Python 프로세스와 세션을 관리하고 구현된 47개 operationId의 고정 bridge를 preload에 제공한다. 폴더 선택 IPC와 기동/종료·연결 상태를 구현했으며 화면별 실제 연결·제품 검증은 해당 FE/통합 이슈에서 확인한다. renderer에서 임의 URL·파일 접근을 허용하는 범용 bridge를 만들지 않는다. |
 | 로컬 세션 | 앱 실행마다 생성한 `X-Sherlog-Session`으로 호출. main의 부트스트랩 채널로 전달하며 URL·Git·로그에 기록하지 않는다. 사내 LLM 키는 별도 서버 설정이며 API 요청·응답에 포함하지 않는다. |
 | JSON | UTF-8, snake_case. 성공은 DTO 그대로, 실패는 공통 ErrorResponse. JSON 컬럼은 문자열화한 JSON이 아니라 객체·배열로 전송한다. 지정되지 않은 키는 422. |
 | 필수와 null | required는 키의 존재 여부, null은 값의 부재다. 응답의 미관측·미확인 값은 명시적 null. 요청에서 생략한 baselines는 빈 배열, allow_alarm_unavailable은 false다. |
@@ -185,6 +185,7 @@ P1 모듈 비교는 2~6개의 `(job_id,recipe,process_type)` 공정군이다. �
 | 409 | JOB_IN_PROGRESS, ANALYSIS_IN_PROGRESS | 중복 처리. error.details에 기존 job_id/analysis_id 안내 |
 | 409 | PROFILE_NOT_APPROVED, BASELINE_SCOPE_MISMATCH, REVALIDATION_REQUIRED | 선택/검증을 고쳐 새 요청. 호환 안 되는 기준을 자동 생략하지 않음 |
 | 409 | CURSOR_STALE, RESOURCE_IN_USE, JOB_ACTIVE | 갱신/삭제 조건 미충족. 진행 중 결과 삭제 불가 |
+| 409 | PROFILE_IN_USE | 분석·정상 기준·모듈 기본값이 쓰거나 앱 기본 프로파일의 최신 버전이라 삭제 불가. details에 이유와 건수 |
 | 409 | SOURCE_CHANGED, RESULT_DIRECTORY_CHANGE_REQUIRES_MIGRATION | 원문 변경 또는 결과 저장 위치 변경에 별도 절차 필요 |
 | 410 | SOURCE_MISSING | 원문 유실. 저장된 파싱 결과는 계속 표시 |
 | 412 / 428 | EDIT_CONFLICT / IF_MATCH_REQUIRED | 최신 리소스를 읽고 편집 충돌 해결 |

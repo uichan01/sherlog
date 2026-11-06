@@ -6,6 +6,8 @@
 
 > 2026-11-06 · S15P31B107-348: 앱(`default_profile=True`)은 실행 때 `dummy_etch.json`의 지금 버전이 없으면 '기본-vN'(승인)을 넣는다(다른 프로파일이 있어도). 이미 있는 행은 고치지 않는다. 목록 요약의 `builtin`은 앱 기본 프로파일이면 `latest`(가장 높은 버전) 또는 `previous`, 아니면 null이다. 판정은 이름 '기본' + 승인 + 설명 '앱 기본 프로파일.'로 한다(-310 행도 같은 설명).
 
+> 2026-11-06 · S15P31B107-349: `deleteProfile`(DELETE /api/profiles/detail?profile_version=…, If-Match 필수, 204)은 프로파일 행 하나만 지운다(그 행의 검증·생성 기록 포함). 이 프로파일로 접수한 분석, 이 프로파일로 만든 정상 기준, 모듈의 기본 프로파일 지정, 앱 기본 프로파일의 최신 버전 중 하나라도 있으면 409 `PROFILE_IN_USE`로 거부하고 `error.details`에 이유별 field(`analysis_job`·`normal_baseline`·`modules`·`builtin`)와 건수를 담는다. 이전 기본 버전은 쓰이지 않으면 지울 수 있다. 설정 저장과 겹치지 않도록 설정 잠금 안에서 확인하고, 분석·정상 기준은 DB 외래 키(ON DELETE RESTRICT)가 한 번 더 막는다.
+
 ## 호출 순서
 
 | 동작 | HTTP | 결과 |
@@ -16,6 +18,7 @@
 | replaceProfileDraft | PUT /api/profiles/draft?profile_version=… | 전체 규칙 교체·기존 검증 무효화 |
 | validateProfile | POST /api/profiles/validate?profile_version=… | ProfileValidation·새 ETag |
 | approveProfile | POST /api/profiles/approve?profile_version=… | 승인한 ProfileRecord·새 ETag |
+| deleteProfile | DELETE /api/profiles/detail?profile_version=… | 쓰이지 않는 프로파일 삭제, 204. 쓰이면 409 PROFILE_IN_USE(-349) |
 
 등록·수정 본문은 `{"profile": ParsingProfile}`이다. 등록은 source=manual, status=draft만 허용한다. 수정은 draft 본문으로 보내며 name/version/source를 바꾸지 않는다. version_id를 재발급하거나 URL 경로 조각으로 분해하지 않는다. 상세·수정·검증·승인은 profile_version 쿼리를 사용하고 한글·슬래시·콜론도 URL 인코딩한다.
 
