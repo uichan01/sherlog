@@ -1,11 +1,7 @@
-.actual-comparison-main { display:grid; gap:var(--space-4); height:calc(100dvh - var(--appbar)); min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable; align-self:start; }
-.actual-comparison-main > * { flex-shrink:0; }
-.app-with-navigation:has(> .actual-comparison-main) > .app-side-navigation { height:calc(100dvh - var(--appbar)); overflow-x:hidden; overflow-y:auto; justify-content:safe center; overscroll-behavior:contain; }
+.actual-comparison-main { display:grid; gap:var(--space-4); }
 .actual-comparison-panel { padding:var(--space-4); display:grid; gap:var(--space-3); min-width:0; }
 .actual-comparison-panel label { display:grid; gap:var(--space-2); }
 .actual-comparison-scroll { overflow:auto; max-width:100%; max-height:520px; }
-.actual-comparison-scroll:has(.actual-heat-runs) { max-height:clamp(140px,calc(100dvh - 400px),360px); scrollbar-gutter:stable; }
-.actual-comparison-scroll .sl-table thead th { position:sticky; top:0; z-index:1; background:var(--surface-subtle); }
 .actual-comparison-scroll table { min-width:720px; }
 .actual-comparison-scroll .sl-table th { white-space:normal; overflow-wrap:anywhere; max-width:260px; }
 /* -325: refresh icon next to its select; one value per column with tabular numbers */
@@ -23,7 +19,7 @@
 .actual-api-cell.is-orange { background:var(--warning-weak); }
 .actual-api-cell.is-unavailable { background:var(--surface-subtle); }
 
-.actual-comparison-panel { --heatmap-low:color-mix(in srgb,var(--success) 30%,var(--surface)); --heatmap-high:color-mix(in srgb,var(--accent) 30%,var(--surface)); }
+.actual-comparison-panel { --heatmap-low:color-mix(in srgb,var(--accent) 30%,var(--surface)); --heatmap-high:color-mix(in srgb,var(--danger) 30%,var(--surface)); }
 .actual-heatmap-legend { width:100%; max-width:680px; display:grid; gap:var(--space-2); }
 .actual-heatmap-legend-labels { display:grid; grid-template-columns:1fr 1fr 1fr; gap:var(--space-2); font-size:12px; color:var(--fg-secondary); }
 .actual-heatmap-legend-labels span:nth-child(2) { text-align:center; }
