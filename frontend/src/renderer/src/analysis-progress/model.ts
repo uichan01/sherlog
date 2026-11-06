@@ -40,7 +40,7 @@ export class ProgressModel {
   async start() {
     if (this.active()) return
     const r = this.receipt
-    if (r.kind !== 'mock-request-preview' || r.source !== 'mock' || r.request.source !== 'mock' || r.request.version !== 1 || r.request.aiRequested !== false || typeof r.request.rememberDefaults !== 'boolean' || r.requestKey !== requestKey(r.request) || selectionProblem(r.request.selection)) { this.patch({ error: '설정 확인이 필요해요. ④로 돌아가 다시 준비해 주세요.' }); return }
+    if (r.kind !== 'mock-request-preview' || r.source !== 'mock' || r.request.source !== 'mock' || r.request.version !== 1 || r.request.aiRequested !== false || typeof r.request.rememberDefaults !== 'boolean' || r.requestKey !== requestKey(r.request) || selectionProblem(r.request.selection)) { this.patch({ error: '설정 확인 필요 · ④로 돌아가 다시 준비' }); return }
     this.controller?.abort(); clearTimeout(this.timer); const serial = ++this.serial
     const signal = (this.controller = new AbortController()).signal
     this.patch({ starting: true, snapshot: null, error: '' })
@@ -49,7 +49,7 @@ export class ProgressModel {
       if (serial !== this.serial) return
       if (!validSnapshot(snapshot, r.requestKey, null)) throw Error('Invalid start')
       this.patch({ starting: false, snapshot: structuredClone(snapshot) }); this.schedule()
-    } catch { if (serial === this.serial) this.patch({ starting: false, error: '목업 진행을 시작하지 못했어요. 다시 시도할 수 있어요.' }) }
+    } catch { if (serial === this.serial) this.patch({ starting: false, error: '목업 진행 시작 실패 · 다시 시도 가능' }) }
   }
   async refresh() {
     if (this.reading || this.state.cancelling || this.state.snapshot?.status !== 'running') return
@@ -60,7 +60,7 @@ export class ProgressModel {
       if (serial !== this.serial) return
       if (!validSnapshot(value, this.receipt.requestKey, previous)) throw Error('Invalid status')
       this.patch({ snapshot: structuredClone(value), error: '' }); this.schedule()
-    } catch { if (serial === this.serial) this.patch({ error: '목업 상태를 확인하지 못했어요. 마지막 상태를 유지하며 재조회 또는 취소할 수 있어요.' }) }
+    } catch { if (serial === this.serial) this.patch({ error: '목업 상태 확인 실패 · 마지막 상태 유지 · 재조회 또는 취소 가능' }) }
     finally { if (serial === this.serial) this.reading = false }
   }
   async cancel() {
@@ -74,7 +74,7 @@ export class ProgressModel {
       if (serial !== this.serial) return
       if (!validSnapshot(value, this.receipt.requestKey, previous) || value.status === 'running') throw Error('Invalid cancellation')
       this.patch({ cancelling: false, snapshot: structuredClone(value) })
-    } catch { if (serial === this.serial) this.patch({ cancelling: false, error: '취소 여부를 확인하지 못했어요. 취소 완료로 표시하지 않으며 재조회 또는 취소를 다시 요청할 수 있어요.' }) }
+    } catch { if (serial === this.serial) this.patch({ cancelling: false, error: '취소 여부 확인 실패 · 취소 완료로 표시하지 않음 · 재조회 또는 취소 재요청 가능' }) }
   }
   showResult(): ResultHandoff | null {
     if (!this.state.snapshot?.resultAvailable || this.state.cancelling) return null

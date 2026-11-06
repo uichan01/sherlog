@@ -2,25 +2,25 @@ import { groupScopeKey, type ComparisonCell, type ComparisonGroup, type Comparis
 
 export const completeRuns = (group: ComparisonGroup) => group.runs.filter(run => run.pairing === 'paired' && run.endStatus === 'normal')
 export function eligibility(group: ComparisonGroup, seed: ComparisonSeed): string {
-  if (group.recipe !== seed.recipe) return '레시피가 달라요.'
-  if (group.process !== seed.process) return '공정 유형이 달라요.'
-  if (group.profileId !== seed.profileId || group.profileVersion !== seed.profileVersion) return '프로파일 버전이 달라요.'
-  if (group.access !== 'available') return '접근 권한이 없어요 · 합성 예시'
-  if (!completeRuns(group).length) return '완료 공정이 없어요.'
-  if (new Set(group.runs.map(run => run.id)).size !== group.runs.length) return '실행 ID가 중복됐어요.'
+  if (group.recipe !== seed.recipe) return '레시피 다름'
+  if (group.process !== seed.process) return '공정 유형 다름'
+  if (group.profileId !== seed.profileId || group.profileVersion !== seed.profileVersion) return '프로파일 버전 다름'
+  if (group.access !== 'available') return '접근 권한 없음 · 합성 예시'
+  if (!completeRuns(group).length) return '완료 공정 없음'
+  if (new Set(group.runs.map(run => run.id)).size !== group.runs.length) return '실행 ID 중복'
   return ''
 }
 export function groupProblem(groups: ComparisonGroup[], seed: ComparisonSeed): string {
-  if (groups.length < 2 || groups.length > 6) return '비교할 공정군은 2~6개여야 해요.'
-  if (new Set(groups.map(groupScopeKey)).size !== groups.length || new Set(groups.map(group => group.id)).size !== groups.length) return '같은 공정군을 중복해서 비교할 수 없어요.'
+  if (groups.length < 2 || groups.length > 6) return '비교할 공정군은 2~6개'
+  if (new Set(groups.map(groupScopeKey)).size !== groups.length || new Set(groups.map(group => group.id)).size !== groups.length) return '같은 공정군 중복 비교 불가'
   return groups.map(group => eligibility(group, seed)).find(Boolean) || ''
 }
 export function difference(mean: number | null, reference: number | null) {
-  if (mean === null || reference === null || !Number.isFinite(mean) || !Number.isFinite(reference)) return { deltaSeconds: null, deltaPercent: null, deltaReason: '비교할 값이나 기준이 없어요.', tone: 'none' as const }
+  if (mean === null || reference === null || !Number.isFinite(mean) || !Number.isFinite(reference)) return { deltaSeconds: null, deltaPercent: null, deltaReason: '비교할 값이나 기준 없음', tone: 'none' as const }
   const deltaSeconds = mean - reference
-  if (reference === 0) return { deltaSeconds, deltaPercent: null, deltaReason: '기준이 0이라 편차율을 계산할 수 없어요.', tone: 'none' as const }
+  if (reference === 0) return { deltaSeconds, deltaPercent: null, deltaReason: '기준이 0이라 편차율 계산 불가', tone: 'none' as const }
   const raw = 100 * deltaSeconds / Math.abs(reference)
-  if (!Number.isFinite(raw)) return { deltaSeconds: Number.isFinite(deltaSeconds) ? deltaSeconds : null, deltaPercent: null, deltaReason:'편차율이 계산 가능한 숫자 범위를 벗어났어요.', tone:'none' as const }
+  if (!Number.isFinite(raw)) return { deltaSeconds: Number.isFinite(deltaSeconds) ? deltaSeconds : null, deltaPercent: null, deltaReason:'편차율이 계산 가능한 숫자 범위 벗어남', tone:'none' as const }
   const deltaPercent = Number(raw.toFixed(12)), absolute = Math.abs(deltaPercent)
   return { deltaSeconds, deltaPercent, deltaReason: '', tone: absolute >= 10 ? 'red' as const : absolute >= 5 ? 'orange' as const : 'none' as const }
 }
@@ -36,7 +36,7 @@ function statistics(group: ComparisonGroup, step: StepSample): ComparisonCell {
     if (sample.value === null || !Number.isFinite(sample.value) || sample.value < 0) { invalid++; continue }
     values.push(sample.value)
   }
-  const reason = duplicate ? '같은 단계·회차가 중복됐어요.' : mismatch ? '단위가 일치하지 않아요. 자동 환산하지 않아요.' : !values.length ? '유효한 수행 시간이 없어요 · 결측' : ''
+  const reason = duplicate ? '같은 단계·회차 중복' : mismatch ? '단위 불일치 · 자동 환산 안 함' : !values.length ? '유효한 수행 시간 없음 · 결측' : ''
   const mean = reason ? null : values.reduce((average,value,index) => average + (value - average) / (index + 1), 0)
   return { groupId: group.id, mean, stddev: mean === null ? null : Math.hypot(...values.map(value => (value - mean) / Math.sqrt(values.length))), count: values.length, missing: missing + invalid, excluded: group.runs.length - runs.length, reason,
     warning: [missing ? `${missing}개 실행에서 항목 없음` : '', invalid ? `${invalid}개 값 결측/유효하지 않음` : '', values.length < 5 ? '유효 표본 5개 미만 · 합성' : ''].filter(Boolean).join(' · '), ...difference(null, null) }

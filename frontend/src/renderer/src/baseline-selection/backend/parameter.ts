@@ -4,7 +4,7 @@ import type { ApiBaselineItemRequest, ApiRangePolicy } from '../../../../shared/
 export function parameterItem(owner: string, name: string, unit: string): ApiBaselineItemRequest {
   const parts = [owner.trim(), name.trim()]
   if (!parts[1] || parts.some(x => /[:\r\n]/.test(x)) || parts.some(x => x.length > 200) || unit.trim().length > 80 || /[\r\n]/.test(unit)) {
-    throw Error('센서 이름을 입력하고 값 주인·이름에 콜론이나 줄바꿈이 없는지 확인해 주세요.')
+    throw Error('센서 이름 입력 필요 · 값 주인·이름에 콜론이나 줄바꿈 불가')
   }
   return { key: `param:${parts.filter(Boolean).join(':')}`, occurrence: 1, kind: 'parameter', unit: unit.trim() || 'unknown', range: { mode: 'min_max' } }
 }

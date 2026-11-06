@@ -58,7 +58,7 @@ export function TobyAnalysisDetails({ toby: t, onEvidence }: Props) {
       <dt>관측된 중단 기록</dt><dd><Sources {...props} ids={t.abort_observation_event_ids}/></dd>
       <dt>병렬·주변 실행 근거</dt><dd><Sources {...props} ids={t.parallel_context_event_ids}/></dd>
     </dl>
-    {unfinished(t) && <p className="actual-ai-contract-note">마지막 관측 위치는 End가 확인되지 않은 실행의 마지막 기록입니다. 오류 발생 지점이나 PC 종료 원인을 뜻하지 않습니다.</p>}
+    {unfinished(t) && <p className="actual-ai-contract-note">마지막 관측 위치는 End가 확인되지 않은 실행의 마지막 기록 · 오류 발생 지점이나 PC 종료 원인 아님</p>}
 
     <div className="actual-ai-candidates">
       {t.cause_candidates.map((candidate, index) => {
@@ -77,12 +77,12 @@ export function TobyAnalysisDetails({ toby: t, onEvidence }: Props) {
           </div>
           <SourceLink {...props} id={candidate.lead_event_id}/>
           <div className="actual-ai-relation-reason"><strong>관련성 판단 이유</strong>
-            {reasons.length ? reasons.map(reason => <p key={reason}>{reason}</p>) : <p className="actual-ai-empty">별도의 관련성 판단 이유가 제공되지 않았습니다.</p>}
+            {reasons.length ? reasons.map(reason => <p key={reason}>{reason}</p>) : <p className="actual-ai-empty">별도의 관련성 판단 이유 없음</p>}
           </div>
           <EvidenceDetails {...props} supporting={candidate.supporting_event_ids} counter={candidate.counter_event_ids}/>
         </article>
       })}
-      {!t.cause_candidates.length && <p className="actual-ai-empty">제시된 원인 후보가 없습니다. 관측 사실과 조사 위치를 확인해 주세요.</p>}
+      {!t.cause_candidates.length && <p className="actual-ai-empty">제시된 원인 후보 없음 · 관측 사실과 조사 위치 확인</p>}
     </div>
 
     <details className="actual-ai-observations" open={!t.cause_candidates.length}>
@@ -96,7 +96,7 @@ export function TobyAnalysisDetails({ toby: t, onEvidence }: Props) {
         <div className="actual-ai-relation-reason"><strong>관련성 판단 이유</strong><p>{finding.relation_reason || '별도 판단 이유 미제공'}</p></div>
         <EvidenceDetails {...props} supporting={finding.evidence_event_ids} counter={finding.counter_event_ids ?? []}/>
       </article>)}
-      {!t.findings.length && <p>별도로 정리된 관측 사실이 없습니다.</p>}
+      {!t.findings.length && <p>별도로 정리된 관측 사실 없음</p>}
     </details>
 
     <details className="actual-ai-observations">
@@ -108,7 +108,7 @@ export function TobyAnalysisDetails({ toby: t, onEvidence }: Props) {
         <EvidenceDetails {...props} supporting={assessment.supporting_event_ids} counter={assessment.counter_event_ids}/>
         <small>실행 ID: {assessment.execution_id}</small>
       </article>)}
-      {!assessments.length && <p>저장된 별도 검토 결과가 없습니다. 다른 실행을 모두 확인했다는 의미는 아닙니다.</p>}
+      {!assessments.length && <p>저장된 별도 검토 결과 없음 · 다른 실행을 모두 확인했다는 뜻 아님</p>}
     </details>
 
     <details className="actual-ai-context"><summary>분석 대상 · 정상 기준 · 원문 목록</summary>
@@ -119,7 +119,7 @@ export function TobyAnalysisDetails({ toby: t, onEvidence }: Props) {
         <dt>사건 실행 ID</dt><dd>{shown(t.incident_execution_id)}</dd>
         <dt>정상 기준 ID</dt><dd>{t.baseline_id ?? '선택된 정상 기준 없음'}</dd>
       </dl>
-      <p className="actual-ai-contract-note">정상 기준 ID는 선택한 기준입니다. 실제 정상 비교 도구 사용 여부는 아래 조회 기록에서 확인할 수 있습니다.</p>
+      <p className="actual-ai-contract-note">정상 기준 ID는 선택한 기준 · 정상 비교 도구 사용 여부는 아래 조회 기록에서 확인</p>
       <Sources {...props} ids={t.sources.map(source => source.event_id)}/>
     </details>
   </>

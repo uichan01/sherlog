@@ -7,7 +7,7 @@ import type { DesktopApi, FolderSelection } from '../../shared/desktop'
 import { prepareOperation, validResponse } from '../../main/backend-protocol'
 
 function localError(code: string, status = 0): BackendResult<never> {
-  return { ok: false, status, error: { code, message: '백엔드 연결 상태와 요청을 확인해 주세요.',
+  return { ok: false, status, error: { code, message: '백엔드 연결 상태와 요청 확인 필요',
     retryable: true, request_id: crypto.randomUUID(), details: [] } }
 }
 

@@ -31,7 +31,7 @@ export class CreationModel {
       if (!validTrainingData(data, this.scope)) throw new Error('Invalid training scope')
       const copy = structuredClone(data)
       this.patch({ data: copy, loading: false, draft: { ...this.state.draft, runIds: copy.runs.filter(run => eligible(run, this.scope)).map(run => run.id), ranges: Object.fromEntries(copy.items.filter(item => item.id !== 'retry').map(item => [item.id, defaultRange()])) } })
-    } catch { if (request === this.request) this.patch({ loading: false, error: '합성 실행 목록을 불러오지 못했어요. 다시 조회해 주세요.' }) }
+    } catch { if (request === this.request) this.patch({ loading: false, error: '합성 실행 목록 불러오기 실패 · 다시 조회' }) }
   }
   private editable() { return Boolean(this.state.data) && !this.state.loading && !this.state.saving }
   setName(name: string) { if (this.editable()) this.patch({ draft: { ...this.state.draft, name: name.slice(0, 60) }, error: '' }) }
@@ -56,16 +56,16 @@ export class CreationModel {
   allPercent(text: string) {
     if (!this.editable()) return
     const number = Number(text)
-    if (!text.trim() || !Number.isFinite(number) || number <= 0 || number > 50) { this.patch({ bulkError: '모두 적용할 비율은 0 초과 50 이하로 입력해 주세요.' }); return }
+    if (!text.trim() || !Number.isFinite(number) || number <= 0 || number > 50) { this.patch({ bulkError: '모두 적용할 비율은 0 초과 50 이하' }); return }
     this.patch({ draft: { ...this.state.draft, ranges: Object.fromEntries(Object.entries(this.state.draft.ranges).map(([id, input]) => [id, { ...input, mode: 'percent', percent: text }])) }, error: '', bulkError: '' })
   }
   allAuto() { if (this.editable()) this.patch({ draft: { ...this.state.draft, ranges: Object.fromEntries(Object.entries(this.state.draft.ranges).map(([id, input]) => [id, { ...input, mode: 'auto' }])) }, error: '', bulkError: '' }) }
   preview() { return this.state.data ? previews(this.state.data, this.scope, this.state.draft) : [] }
   blockedReason(): string {
-    if (this.state.loading) return '학습 실행을 조회하고 있어요.'
-    if (this.state.saving) return '세션에 저장하고 있어요.'
-    if (!this.state.data) return '학습 실행을 다시 조회해 주세요.'
-    if (this.state.error) return '실패한 저장을 다시 확인하거나 입력을 바꿔 주세요.'
+    if (this.state.loading) return '학습 실행 조회 중'
+    if (this.state.saving) return '세션에 저장 중'
+    if (!this.state.data) return '학습 실행 다시 조회 필요'
+    if (this.state.error) return '실패한 저장 확인 또는 입력 수정 필요'
     if (this.state.bulkError) return this.state.bulkError
     return draftProblem(this.state.data, this.scope, this.state.draft)
   }
@@ -81,7 +81,7 @@ export class CreationModel {
       const base = result.baseline
       if (result.source !== 'mock' || result.scopeKey !== creationKey(this.scope) || result.draftKey !== draftKey(draft) || draftKey(result.draft) !== draftKey(draft) || !base.id.startsWith('MOCK-BASELINE-') || base.name !== draft.name || !Number.isSafeInteger(base.version) || base.version < 1 || base.moduleId !== this.scope.reading.logs.moduleId || base.profileId !== this.scope.reading.profile.id || base.recipe !== this.scope.recipe || base.processType !== this.scope.processType || base.trainingCount !== draft.runIds.length || base.excludedCount !== data.runs.length - draft.runIds.length || JSON.stringify(result.preview) !== JSON.stringify(previews(data, this.scope, draft))) throw new Error('Invalid saved baseline')
       this.patch({ saving: false }); return structuredClone(result)
-    } catch { if (request === this.request) this.patch({ saving: false, error: '세션 저장을 완료하지 못했어요. 입력을 보존했으니 다시 확인해 주세요.' }); return null }
+    } catch { if (request === this.request) this.patch({ saving: false, error: '세션 저장 실패 · 입력 보존 · 다시 확인' }); return null }
   }
   dispose = () => { this.abort?.abort(); this.request++ }
 }

@@ -41,7 +41,7 @@ async function flow(page,label,register){
   await expect(page.getByRole('region',{name:'공정 분석 요약',exact:true})).not.toContainText('판단 불가')
  }else{
   await expect(page.getByRole('heading',{name:'공정 분석',exact:true})).toBeFocused()
-  await expect(page.getByRole('heading',{name:'확인할 분석을 선택해 주세요',exact:true})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'확인할 분석 선택',exact:true})).toBeVisible()
  }
  await expect(navigation.locator('[aria-current="page"]')).toHaveText('공정 분석')
  await navigation.getByRole('button',{name:'홈',exact:true}).click()
@@ -101,8 +101,8 @@ async function flow(page,label,register){
  await expect(page.locator('.result-main')).toBeVisible()
  await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'홈',exact:true}).click()
  await start('2026/10/21','Module2')
- await page.getByRole('button',{name:'분석 취소',exact:true}).click();await page.getByRole('dialog',{name:'분석을 취소할까요?',exact:true}).getByRole('button',{name:'분석 취소',exact:true}).click()
- await expect(page.locator('.progress-main')).toContainText('목업 진행을 취소했어요')
+ await page.getByRole('button',{name:'분석 취소',exact:true}).click();await page.getByRole('dialog',{name:'분석 취소',exact:true}).getByRole('button',{name:'분석 취소',exact:true}).click()
+ await expect(page.locator('.progress-main')).toContainText('목업 진행 취소됨')
  await page.getByRole('button',{name:'홈으로',exact:true}).click()
  const history=page.getByRole('region',{name:'최근 분석 이력',exact:true})
  await expect(history.locator('tbody tr')).toHaveCount(2)

@@ -346,7 +346,7 @@ async function creationFlow(page, label) {
   await selectOption(page.getByLabel('Sensor Volt 자동 계산', { exact: true }), 'sigma')
   const folderButton = page.getByRole('button', { name: '폴더 변경', exact: true })
   await expect(folderButton.locator('svg')).toHaveCount(1); await folderButton.click()
-  await expect(page.getByText(/경로만 선택했어요/)).toBeVisible(); await expect(page.getByText(/8회 중 6회 선택/)).toBeVisible()
+  await expect(page.getByText(/경로만 선택됨/)).toBeVisible(); await expect(page.getByText(/8회 중 6회 선택/)).toBeVisible()
   await setTheme(page, 'light')
   await assertTheme(page, 'light', save)
   const geometry = await page.locator('.creation-main').evaluate(e => {
@@ -426,10 +426,10 @@ async function progressFlow(page, label) {
   await setTheme(page, 'light')
   const cancel = page.getByRole('button', { name: '분석 취소', exact: true })
   await cancel.click()
-  let dialog = page.getByRole('dialog', { name: '분석을 취소할까요?', exact: true })
+  let dialog = page.getByRole('dialog', { name: '분석 취소', exact: true })
   await expect(dialog).toHaveCSS('box-shadow', 'none'); await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); await expect(cancel).toBeFocused()
   await cancel.click(); await dialog.getByRole('button', { name: '분석 취소', exact: true }).click(); await expect(dialog).toHaveCount(0)
-  await expect(main).toContainText('목업 진행을 취소했어요'); await expect(result).toBeDisabled()
+  await expect(main).toContainText('목업 진행 취소됨'); await expect(result).toBeDisabled()
   const scenario = page.getByLabel('다음 실행 시나리오 · 화면 테스트 전용', { exact: true })
   await selectOption(scenario, 'success'); await page.getByRole('button', { name: '목업 다시 실행', exact: true }).click()
   await expect(result).toBeEnabled({ timeout: 15000 }); await result.click()
@@ -586,7 +586,7 @@ async function browser() {
         await page.getByRole('button', { name: '비교 기준 다시 조회', exact: true }).click()
         await expect(action).toBeEnabled(); await expect(page.getByRole('combobox')).toHaveCount(2)
       } else {
-        await expect(page.getByText(/확인된 레시피가 없어요/)).toBeVisible(); await expect(action).toBeEnabled()
+        await expect(page.getByText(/확인된 레시피 없음 · 정상 기준 없이 진행 가능/)).toBeVisible(); await expect(action).toBeEnabled()
         await action.click(); await expect(page.locator('.confirmation-main:visible')).toContainText('비교 안 함 · 명시적 오류만')
       }
       ok(`browser: injected ${scenario} recovery/empty state`)
@@ -633,11 +633,11 @@ async function browser() {
       await page.getByRole('button', { name: '목업 폴더 등록', exact: true }).click(); await chooseDate(page); await next(page).click()
       await page.getByRole('button', { name: '다음 · 비교 기준', exact: true }).click(); await page.getByRole('button', { name: '다음', exact: true }).click()
       await page.getByRole('button', { name: '분석 시작 · 목업', exact: true }).click()
-      if (scenario === 'progress-cancel-failure') { await page.getByRole('button', { name: '분석 취소', exact: true }).click(); const cancelDialog = page.getByRole('dialog', { name: '분석을 취소할까요?', exact: true }); await cancelDialog.getByRole('button', { name: '분석 취소', exact: true }).click(); await expect(cancelDialog).toHaveCount(0) }
+      if (scenario === 'progress-cancel-failure') { await page.getByRole('button', { name: '분석 취소', exact: true }).click(); const cancelDialog = page.getByRole('dialog', { name: '분석 취소', exact: true }); await cancelDialog.getByRole('button', { name: '분석 취소', exact: true }).click(); await expect(cancelDialog).toHaveCount(0) }
       const main = page.locator('.progress-main'); await expect(main.getByRole('alert')).toContainText('목업 요청 확인 필요')
       if (scenario === 'progress-start-failure') { await page.getByRole('button', { name: '목업 시작 재시도', exact: true }).click(); await expect(main.getByRole('button', { name: '분석 취소', exact: true })).toBeEnabled() }
       else if (scenario === 'progress-read-failure') { await page.getByRole('button', { name: '상태 다시 확인', exact: true }).click(); await expect(main.getByRole('alert')).toHaveCount(0) }
-      else if (scenario === 'progress-cancel-failure') { await page.getByRole('button', { name: '분석 취소', exact: true }).click(); await page.getByRole('dialog', { name: '분석을 취소할까요?', exact: true }).getByRole('button', { name: '분석 취소', exact: true }).click(); await expect(main).toContainText('목업 진행을 취소했어요') }
+      else if (scenario === 'progress-cancel-failure') { await page.getByRole('button', { name: '분석 취소', exact: true }).click(); await page.getByRole('dialog', { name: '분석 취소', exact: true }).getByRole('button', { name: '분석 취소', exact: true }).click(); await expect(main).toContainText('목업 진행 취소됨') }
       else { await expect(main.getByRole('button', { name: '결과 확인', exact: true })).toBeDisabled(); await expect(main.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0') }
       ok(`browser: injected ${scenario}, preserved state and recovery/result gating`)
     }
