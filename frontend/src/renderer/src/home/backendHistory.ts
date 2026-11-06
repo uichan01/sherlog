@@ -7,6 +7,20 @@ export const emptyHistoryFilter = (): HistoryFilter => ({ start: '', end: '', mo
 export const queueOrder = (a:ApiJobListItem,b:ApiJobListItem) => Date.parse(a.created_at)-Date.parse(b.created_at)||a.job_id.localeCompare(b.job_id)
 export const activeJob = (job: ApiJobListItem | null) => Boolean(job && ['queued', 'parsing', 'analyzing'].includes(job.status))
 export interface HistoryRow { id: string; job: ApiJobListItem; error: string; notFound?: boolean }
+// -331: the calendar opens on this month only if it has analyses; otherwise on the latest month that has some
+export function historyMonth(dates: Iterable<string>, current: string) {
+  let latest = ''
+  for (const date of dates) { if (!/^\d{8}$/.test(date)) continue; const month = `${date.slice(0,4)}-${date.slice(4,6)}`; if (month === current) return current; if (month > latest) latest = month }
+  return latest || current
+}
+// The month the history calendar shows: the user's pick, else the date filter's month, else the month already shown
+// while a reload has emptied the rows, else the latest month with analyses (-331)
+export function calendarMonth(picked: string, filterStart: string, dates: string[], loading: boolean, shown: string, current: string) {
+  if (picked) return picked
+  if (/^\d{4}-\d{2}-\d{2}$/.test(filterStart)) return filterStart.slice(0, 7)
+  if (!dates.length && loading && shown) return shown
+  return historyMonth(dates, current)
+}
 export const activeHistoryRow = (row: HistoryRow) => !row.notFound && activeJob(row.job)
 interface State { activeRows: ApiJobListItem[]; queueError: string; cancelling: string; cancelRequested: string[]; rows: HistoryRow[]; active: boolean; loading: boolean; error: string; notice: string; deletedId: string; deleting: string; deleteError: string; page: ApiPageInfo; pageNumber: number; filter: HistoryFilter; modules: { id: string; label: string }[] }
 const blankPage = (): ApiPageInfo => ({ next_cursor: null, previous_cursor: null, provisional: false })
