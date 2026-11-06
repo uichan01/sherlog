@@ -5,8 +5,8 @@ import type { LogSelection } from '../../log-selection/types.ts'
 export type ProfileApi = Pick<BackendApi,'getSettings'|'listProfiles'|'getProfile'|'createProfile'|'replaceProfileDraft'|'validateProfile'|'approveProfile'>
 export type StatusFilter = '' | 'draft' | 'validated' | 'approved'
 class RequestError extends Error { code: string; constructor(code: string,message: string){super(message);this.code=code} }
-const messages: Record<string,string> = {EDIT_CONFLICT:'다른 곳에서 프로파일이 변경됨 · 입력은 유지함 · 편집을 취소하고 최신 프로파일을 다시 조회 필요',REVALIDATION_REQUIRED:'규칙·설정·표본이 바뀜 · 현재 파일로 다시 검증 필요',CURSOR_STALE:'프로파일 목록이 바뀜 · 첫 페이지부터 다시 조회 필요',BUSY:'다른 표본 검증이 진행 중 · 잠시 후 다시 시도 필요',QUERY_BUDGET_EXCEEDED:'표본 검증 시간이 초과됨 · 파일과 규칙 확인 필요',BACKEND_NOT_READY:'백엔드가 준비되지 않음 · 연결 상태 확인 필요',RESOURCE_NOT_FOUND:'프로파일이나 등록된 모듈 찾기 실패 · 최신 목록과 설정 확인 필요'}
-function result<T>(response: BackendResult<T>): T {if(response.ok)return response.data;throw new RequestError(response.error.code,messages[response.error.code]||`프로파일 요청 실패 (${response.error.code}). ${(response.error.details||[]).slice(0,5).map(item=>[item.field,item.reason].filter(Boolean).join(': ')).join(' · ')}`)}
+const messages: Record<string,string> = {EDIT_CONFLICT:'다른 곳에서 프로파일이 변경됨 · 입력은 유지함 · 편집을 취소하고 최신 프로파일을 다시 조회 필요',REVALIDATION_REQUIRED:'규칙·설정·표본이 바뀜 · 현재 파일로 다시 검증 필요',CURSOR_STALE:'프로파일 목록이 바뀜 · 첫 페이지부터 다시 조회 필요',BUSY:'다른 표본 검증이 진행 중 · 잠시 후 다시 시도 필요',QUERY_BUDGET_EXCEEDED:'표본 검증 시간이 초과됨 · 파일과 규칙 확인 필요',BACKEND_NOT_READY:'백엔드가 준비되지 않음 · 연결 상태 확인 필요',RESOURCE_NOT_FOUND:'프로파일이나 등록된 모듈 찾기 실패 · 최신 목록과 설정 확인 필요',VALIDATION_ERROR:'요청 입력 형식이 맞지 않음 · 앱과 분석 엔진을 재시작해 버전을 맞춘 뒤 다시 시도하세요. 계속되면 선택 날짜·모듈과 입력값을 확인하세요'}
+function result<T>(response: BackendResult<T>): T {if(response.ok)return response.data;const error=response.error,details=(error.details||[]).slice(0,5).map(item=>[item.field,item.reason].filter(Boolean).join(': ')).join(' · '),message=messages[error.code]||`프로파일 요청 실패 (${error.code})`;throw new RequestError(error.code,`${message}${details?` · 서버 검사: ${details}`:''}${error.request_id?` (요청 ID: ${error.request_id})`:''}`)}
 function tagged<T>(response: BackendResult<T>) {const value=result(response);if(!response.ok||!response.etag)throw Error('편집 토큰(ETag)이 없음 · 다시 조회 필요');return {value,etag:response.etag}}
 export function reportAllows(validation: ApiProfileValidation | null) {
   if(!validation)return false
@@ -70,7 +70,7 @@ export class BackendProfileModel {
     const serial=++this.mutationSerial,id=this.state.selectedId,allow=this.state.allowAlarm,etag=this.state.etag
     this.patch({working:true,error:'',notice:'',fresh:false,live:null,warningsAccepted:false})
     try {await this.scope();if(serial!==this.mutationSerial)return
-      const validation=tagged(await this.api.validateProfile({query:{profile_version:id},if_match:etag,body:{selection:{module_id:this.logs.moduleId,target_date:this.logs.date},allow_alarm_unavailable:allow,full}}));if(serial!==this.mutationSerial)return
+      const validation=tagged(await this.api.validateProfile({query:{profile_version:id},if_match:etag,body:{selection:{module_id:this.logs.moduleId,target_date:this.logs.date},allow_alarm_unavailable:allow,...(full?{full:true}:{})}}));if(serial!==this.mutationSerial)return
       const live=validation.value,root=Object.entries(live.roots).find(([key])=>key!=='alarm')?.[1]
       if(live.selection.module_id!==this.logs.moduleId||live.selection.target_date!==this.logs.date||live.report.profile_version!==id||live.allow_alarm_unavailable!==allow||!root||root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('현재 모듈·날짜·경로와 검증 결과가 다름')
       const detail=tagged(await this.api.getProfile({query:{profile_version:id}}));if(serial!==this.mutationSerial)return

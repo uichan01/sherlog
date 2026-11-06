@@ -44,6 +44,21 @@ class ProposalService:
         self.provider_tasks = set()
         self.active = False
         self.closed = False
+        self.progress_state = None
+
+    def _progress(self, body, stage, percent, *, status='running', completed_kinds=None):
+        if body.progress_id is None:
+            return
+        previous = self.progress_state if self.progress_state and self.progress_state['progress_id'] == body.progress_id else None
+        self.progress_state = {'progress_id':body.progress_id, 'status':status, 'stage':stage,
+            'percent':max(percent, previous['percent'] if previous else 0),
+            'completed_kinds':completed_kinds if completed_kinds is not None else previous['completed_kinds'] if previous else 0,
+            'total_kinds':3}
+
+    def progress(self, progress_id):
+        if self.progress_state is None or self.progress_state['progress_id'] != progress_id:
+            raise ApiError(404, 'RESOURCE_NOT_FOUND', '해당 AI 후보 생성 진행 상태를 찾을 수 없습니다.')
+        return self.progress_state
 
     def _result(self, result):
         try:
@@ -134,6 +149,7 @@ class ProposalService:
             selected_pm=snapshot['module'].pm,pm_aliases=snapshot['aliases'],target_date=body.samples.target_date,
             selected_file_kinds=file_kinds,observed_submodules=owners)
             for sample in samples]
+        completed_kinds = 0
 
         async def counted(request):
             try:
@@ -149,6 +165,8 @@ class ProposalService:
             return count
 
         async def generated(request,count):
+            nonlocal completed_kinds
+            self._progress(body, 'generating', 30)
             try:
                 raw = await self._invoke(self.provider.generate(request.model_copy(deep=True), max_output_tokens=OUTPUT_TOKENS), deadline)
             except TimeoutError:
@@ -181,6 +199,8 @@ class ProposalService:
                 raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.', details=[
                     ErrorDetail(field='generation.stage', reason='schema'),
                     ErrorDetail(field='generation.log_type', reason=request.sample.log_type)]) from None
+            completed_kinds += 1
+            self._progress(body, 'generating', 30 + completed_kinds * 18, completed_kinds=completed_kinds)
             return profile,output,count
 
         if getattr(self.provider,'parallel_kinds',False):
@@ -211,6 +231,7 @@ class ProposalService:
         if self.provider is None:
             raise ApiError(503, 'AI_UNAVAILABLE', 'AI 프로파일 생성기가 연결되지 않았습니다.')
         self.active = True
+        self._progress(body, 'checking_files', 5)
         task = asyncio.current_task();self.tasks.add(task)
         deadline = time.monotonic()+self.timeout_s
         requested = datetime.now(timezone.utc).isoformat().replace('+00:00','Z')
@@ -220,10 +241,13 @@ class ProposalService:
                     raise ApiError(409, 'RESOURCE_IN_USE', '같은 프로파일 버전이 이미 등록되어 있습니다.')
             async with asyncio.timeout(self.timeout_s):
                 before = await self._snapshot(body)
+                self._progress(body, 'reading_samples', 15)
                 payload = {'files':[{k:v for k,v in file.items() if k != 'metadata'} for file in before['files']]}
                 data = self._result(await self.sampler.run(payload,worker=WORKER))
                 samples = [LogSample.model_validate(item) for item in data['samples']]
+                self._progress(body, 'preparing_input', 25)
                 profile, outputs, counts = await self._candidate(body,samples,deadline,before)
+                self._progress(body, 'validating', 88)
                 after = await self._snapshot(body,profile)
                 if after['signature'] != before['signature']:
                     changed()
@@ -266,6 +290,7 @@ class ProposalService:
                     'estimated_sample_tokens':sample.used_tokens,'validation':{'total':stats.total,'passed':stats.passed,'rate':stats.rate}}
             if task.cancelling():
                 raise asyncio.CancelledError()
+            self._progress(body, 'saving', 95)
             def commit():
                 with self.profiles.settings.guard:
                     if self.profiles.settings.get()[1] != before['tag']:
@@ -279,10 +304,15 @@ class ProposalService:
                         return row
                     return self.profiles.database.write(save)
             row = await self.profiles._finish(commit)
+            self._progress(body, 'completed', 100, status='completed')
             return public_record(row),record_tag(row)
         except TimeoutError:
             raise timeout() from None
         finally:
+            if (body.progress_id is not None and self.progress_state is not None
+                    and self.progress_state['progress_id'] == body.progress_id
+                    and self.progress_state['status'] == 'running'):
+                self._progress(body, 'failed', self.progress_state['percent'], status='failed')
             self.active = False;self.tasks.discard(task)
 
     async def close(self):

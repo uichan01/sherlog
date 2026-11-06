@@ -1431,6 +1431,26 @@
         }
       }
     },
+    "/profiles/proposals/progress": {
+      "get": {
+        "operationId": "getProfileProposalProgress",
+        "summary": "AI 프로파일 후보 생성 단계 조회",
+        "description": "실제로 완료된 처리 단계의 진행률. LLM 호출 시간의 예상 완료율은 아니다. 조회는 생성 작업을 변경하거나 취소하지 않는다.",
+        "tags": ["profiles"],
+        "parameters": [
+          {"name": "progress_id", "in": "query", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {"description": "진행 상태", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProfileProposalProgress"}}}},
+          "404": {"description": "진행 상태 없음", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
+        },
+        "x-implementation": "implemented",
+        "x-phase": "P0",
+        "x-owner": "BE 1 + FE",
+        "x-screens": ["SC-02a"],
+        "x-requirements": ["FR-05"]
+      }
+    },
     "/profiles/detail": {
       "get": {
         "operationId": "getProfile",
@@ -8294,6 +8314,13 @@
             "title": "Instructions",
             "default": "",
             "description": "재제안 보완 요청. 원문 전체나 키를 받지 않음."
+          },
+          "progress_id": {
+            "anyOf": [
+              {"type": "string", "format": "uuid"},
+              {"type": "null"}
+            ],
+            "description": "선택적 진행 상태 조회용 임의 UUID. 결과 식별자로 사용하지 않음."
           }
         },
         "additionalProperties": false,
@@ -8304,6 +8331,19 @@
           "samples"
         ],
         "title": "ProfileProposalRequest"
+      },
+      "ProfileProposalProgress": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "progress_id": {"type": "string", "format": "uuid"},
+          "status": {"type": "string", "enum": ["running", "completed", "failed"]},
+          "stage": {"type": "string", "enum": ["checking_files", "reading_samples", "preparing_input", "generating", "validating", "saving", "completed", "failed"]},
+          "percent": {"type": "integer", "minimum": 0, "maximum": 100},
+          "completed_kinds": {"type": "integer", "minimum": 0, "maximum": 3},
+          "total_kinds": {"type": "integer", "default": 3}
+        },
+        "required": ["progress_id", "status", "stage", "percent", "completed_kinds"]
       },
       "ProfileRecord": {
         "type": "object",

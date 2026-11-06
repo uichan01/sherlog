@@ -6,6 +6,8 @@ from pathlib import Path
 import secrets
 import sys
 import threading
+import time
+from uuid import uuid4
 from contextlib import nullcontext
 
 from fastapi.testclient import TestClient
@@ -60,6 +62,39 @@ def body(name='candidate',version=1):
 
 def post(client,value=None):
     return client.post('/api/profiles/proposals',json=body() if value is None else value)
+
+
+def test_proposal_reports_completed_stages_without_estimated_llm_time(prepared):
+    client, runtime, day, provider = prepared
+    token = str(uuid4())
+    request = body('progress-check')
+    request['progress_id'] = token
+    original = provider.generate
+
+    async def delayed(*args, **kwargs):
+        await asyncio.sleep(.12)
+        return await original(*args, **kwargs)
+
+    provider.generate = delayed
+    result = []
+    thread = threading.Thread(target=lambda: result.append(post(client, request)))
+    thread.start()
+    seen = []
+    try:
+        while thread.is_alive():
+            row = client.get('/api/profiles/proposals/progress', params={'progress_id': token})
+            if row.status_code == 200:
+                seen.append(row.json())
+            time.sleep(.02)
+    finally:
+        thread.join(timeout=5)
+    assert result and result[0].status_code == 201, result[0].text if result else 'no result'
+    assert seen and any(item['stage'] == 'generating' and item['percent'] < 100 for item in seen)
+    assert all(a['percent'] <= b['percent'] for a, b in zip(seen, seen[1:]))
+    done = client.get('/api/profiles/proposals/progress', params={'progress_id': token})
+    assert done.status_code == 200 and done.json()['percent'] == 100
+    assert done.json()['status'] == 'completed'
+    assert client.get('/api/profiles/proposals/progress', params={'progress_id': str(uuid4())}).status_code == 404
 
 
 def count(runtime):

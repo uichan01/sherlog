@@ -9,8 +9,15 @@ type Reads = {incidents:ApiIncidentSummaryPage;incident:ApiIncidentDetail;analys
 type State = {[K in keyof Reads]:Load<Reads[K]>} & {query:IncidentQuery;incidentId:string;analysisId:string;working:boolean;actionError:string;notice:string;execution:ApiExecution|null;aiEnabled:boolean|null}
 const empty = <T>():Load<T> => ({data:null,loading:false,error:''})
 export const AI_OFF = 'AI 사용 꺼짐 · 분석 설정 › AI 접속 › AI 사용'
-const messages:Record<string,string> = {AI_UNAVAILABLE:'AI 제공자 미연결 · AI 호출 안 함',AI_DISABLED:AI_OFF,JOB_NOT_READY:'끝난 전체 분석에서만 AI 요청 가능',INCIDENT_EVIDENCE_REQUIRED:'AI에 보낼 저장 근거 없음',ANALYSIS_IN_PROGRESS:'같은 AI 요청 진행 중',SOURCE_CHANGED:'근거 변경됨 · 사건을 다시 고른 뒤 요청',TOKEN_BUDGET_EXCEEDED:'입력 토큰 한도 초과',EVIDENCE_TOO_LARGE:'근거 크기 한도 초과',AI_TIMEOUT:'AI 응답 시간 초과',CURSOR_STALE:'목록 변경됨 · 첫 페이지부터 다시 조회'}
-function value<T>(r:BackendResult<T>):T {if(r.ok)return r.data;throw Error(messages[r.error.code] || `요청 실패 (${r.error.code})`)}
+const messages:Record<string,string> = {AI_UNAVAILABLE:'AI 서버 응답을 받지 못함 · 접속 주소·모델명·인증 설정과 서버 상태 확인',AI_DISABLED:AI_OFF,JOB_NOT_READY:'끝난 전체 분석에서만 AI 요청 가능',INCIDENT_EVIDENCE_REQUIRED:'선택 사건에 저장된 원문 근거가 없음 · 사건과 파싱 결과 확인',ANALYSIS_IN_PROGRESS:'같은 사건의 AI 요청이 이미 진행 중',SOURCE_CHANGED:'분석 근거가 변경됨 · 사건을 다시 고른 뒤 요청',TOKEN_BUDGET_EXCEEDED:'AI 입력·출력 토큰 합계 한도 초과 · 사건 근거 범위 확인',EVIDENCE_TOO_LARGE:'사건 근거 크기 한도 초과 · 묶인 기록 수와 원문 확인',AI_TIMEOUT:'AI 응답 제한 시간 초과 · 서버 상태 확인 후 재요청',PURPOSE_NOT_SUPPORTED:'현재 모델은 선택 사건의 원인 설명만 지원',CURSOR_STALE:'목록 변경됨 · 첫 페이지부터 다시 조회'}
+function value<T>(r:BackendResult<T>):T {if(r.ok)return r.data;const e=r.error;throw Error(`${messages[e.code] || `요청 실패 (${e.code})`}${e.request_id?` (요청 ID: ${e.request_id})`:''}`)}
+export function analysisFailure(raw:string|null,analysisId:string):string {
+  const code=raw?.split(':',1)[0]||''
+  const input=raw?.startsWith('AI_INPUT_INVALID:')?raw.slice('AI_INPUT_INVALID:'.length).replace(/^ 로그의 필수 시각·소속 또는 사건 연결을 확인하지 못해 분석 입력을 만들 수 없습니다\.\s*/,''):''
+  const detail=/timestamp|시각/i.test(input)?'사건 근거의 시각을 확인하지 못함 · 파싱 규칙과 원문 시각 확인':/\bPM\b|모듈 소속/i.test(input)?'사건 근거의 PM 소속을 확인하지 못함 · 파일 소속과 파싱 규칙 확인':/유일하게 연결|map uniquely/i.test(input)?'사건을 실행과 원문에 유일하게 연결하지 못함 · Run–End 짝과 중복 실행 확인':'사건 근거를 Toby 입력에 연결하지 못함 · 시각·PM·실행 짝 확인'
+  const message=code==='AI_INPUT_INVALID'?detail:({AI_UNAVAILABLE:'AI 서버 호출 실패 · 접속 주소·모델명·인증 및 서버 상태 확인',AI_TIMEOUT:'AI 응답 시간 초과 · 서버 상태 확인 후 재요청',AI_RESPONSE_INVALID:'AI 응답의 필드 또는 근거 ID가 검증을 통과하지 못함 · 모델 응답 형식 확인 후 재요청',SOURCE_CHANGED:'사건 근거가 요청 중 변경됨 · 사건 다시 선택',PROCESS_INTERRUPTED:'앱이 중단되어 분석 미완료 · 다시 요청'} as Record<string,string>)[code]||'AI 분석을 완료하지 못함 · 분석 기록과 서버 상태 확인'
+  return `${message} (진단 코드: ${code||'UNKNOWN'}, 분석 ID: ${analysisId})`
+}
 export const classifications = {core_error:'핵심 오류',anomaly:'특이사항',related_alarm:'관련 알람',reference_alarm:'참고 알람'}
 export const purposes = {selection:'중요도 선별',explanation:'설명',selection_and_explanation:'선별 및 설명'}
 export const activeAnalysis = (row:ApiAnalysis|null) => row?.status==='queued'||row?.status==='running'

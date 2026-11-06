@@ -71,7 +71,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
         </div>
         {!record && !state.loading && !state.listing && <div className="profile-empty-state"><p>{state.page?.items.length ? '프로파일 선택 필요' : '등록된 프로파일이 없음'}</p></div>}
         {aiOff&&<p className="caption">AI 사용 꺼짐 · 분석 설정 › AI 접속 › AI 사용</p>}
-        {!proposal&&keptState?.working&&keptState.startedAt&&<p role="status" className="profile-proposal-status">AI 후보 생성 중 · <Elapsed since={keptState.startedAt}/> 경과 <Button size="sm" variant="outline" onClick={()=>setProposal({name:keptState.name,version:keptState.version,instructions:keptState.instructions})}>창 열기</Button></p>}
+        {!proposal&&keptState?.working&&keptState.startedAt&&<p role="status" className="profile-proposal-status">AI 후보 생성 중 · 단계 진행률 {keptState.progressPercent}% · {keptState.progressStage} · <Elapsed since={keptState.startedAt}/> 경과 <Button size="sm" variant="outline" onClick={()=>setProposal({name:keptState.name,version:keptState.version,instructions:keptState.instructions})}>창 열기</Button></p>}
         {!proposal&&keptState?.created&&<p role="status" className="profile-proposal-status">AI 후보 준비됨 · {keptState.name} v{keptState.version} <Button size="sm" disabled={busy} onClick={()=>void reviewKept(keptState.created)}>검토</Button></p>}
         {!proposal&&keptState&&!keptState.working&&!keptState.created&&keptState.failed&&<p role="alert" className="profile-proposal-status">AI 후보 생성 실패 · {keptState.failed} <Button size="sm" variant="outline" onClick={()=>setProposal({name:keptState.name,version:keptState.version,instructions:keptState.instructions})}>창 열기</Button></p>}
         {state.listError && !chooserOpen && <p role="alert">{state.listError} 프로파일 선택에서 다시 조회 필요</p>}

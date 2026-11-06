@@ -33,7 +33,8 @@ export type ApiSelection = { "module_id": string; "target_date": string }
 export type ApiSampleSelection = { "module_id": string; "target_date": string; "files": Array<ApiSampleFile> }
 export type ApiProfileCreate = { "profile": unknown }
 export type ApiProfileDraftWrite = { "profile": unknown }
-export type ApiProfileProposalRequest = { "name": string; "version": number; "samples": ApiSampleSelection; "instructions"?: string }
+export type ApiProfileProposalRequest = { "name": string; "version": number; "samples": ApiSampleSelection; "instructions"?: string; "progress_id"?: string | null }
+export type ApiProfileProposalProgress = { "progress_id": string; "status": "running" | "completed" | "failed"; "stage": "checking_files" | "reading_samples" | "preparing_input" | "generating" | "validating" | "saving" | "completed" | "failed"; "percent": number; "completed_kinds": number; "total_kinds"?: number }
 export type ApiProfileRecord = { "profile_version": string; "profile": ApiParsingProfile; "validation": ApiProfileValidation | null; "generation": Record<string, unknown> }
 export type ApiProfileValidationRequest = { "selection": ApiSelection; "allow_alarm_unavailable": boolean; "full"?: boolean }
 export type ApiProfileValidation = { "report": ApiProfileReport; "selection": ApiSelection; "checked_at": string; "warnings": Array<string>; "roots": { [key: string]: ApiRootConfig }; "files": Array<ApiLogFile>; "allow_alarm_unavailable": boolean; "full_trial"?: ApiFullTrial | null }
@@ -162,6 +163,7 @@ export interface BackendOperations {
   listProfiles: { input: { query?: { "status"?: "draft" | "validated" | "approved"; "limit"?: number; "cursor"?: string } }; output: ApiProfileSummaryPage }
   createProfile: { input: { body: ApiProfileCreate }; output: ApiProfileRecord }
   proposeProfile: { input: { body: ApiProfileProposalRequest }; output: ApiProfileRecord }
+  getProfileProposalProgress: { input: { query: { "progress_id": string } }; output: ApiProfileProposalProgress }
   getProfile: { input: { query: { "profile_version": string } }; output: ApiProfileRecord }
   replaceProfileDraft: { input: { query: { "profile_version": string }; if_match: string; body: ApiProfileDraftWrite }; output: ApiProfileRecord }
   validateProfile: { input: { query: { "profile_version": string }; if_match: string; body: ApiProfileValidationRequest }; output: ApiProfileValidation }
@@ -199,4 +201,4 @@ export interface BackendOperations {
   comparePatches: { input: { body: ApiPatchComparisonRequest }; output: ApiPatchComparison }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","compareBaseline","compareModules","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary","comparePatches"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfileProposalProgress","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","compareBaseline","compareModules","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary","comparePatches"] as const

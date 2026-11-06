@@ -6,7 +6,7 @@ import type { ApiAlarmBin } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { Badge } from '../../components/ui/badge'
 import { Card } from '../../components/ui/card'
-import { FollowupModel, classifications, purposes, activeAnalysis, analysisStatus, incidentTitle, sourceLabel, byTime, executionLabel, metricRows, AI_OFF, type IncidentQuery, alarmBars } from './followupModel.ts'
+import { FollowupModel, classifications, purposes, activeAnalysis, analysisStatus, incidentTitle, sourceLabel, byTime, executionLabel, metricRows, AI_OFF, type IncidentQuery, alarmBars, analysisFailure } from './followupModel.ts'
 import { IncidentFeedback } from './IncidentFeedback'
 import { AiAnalysisResult } from './AiAnalysisResult'
 
@@ -47,7 +47,7 @@ export function Incidents({api,jobId,alarmBins=[],onEvidence,onClear,onExecution
   const reset=()=>{setSearch('');setSelectedMinute('');setClassification('unclassified');applyQuery({})}
   const day=incident?.incident.start_ts?.slice(0,10)
   const where=incident?(executionLabel(s.execution)??(incident.incident.execution_id?shown(incident.evidence[0]?.record.event.process_type):'공정 밖 기록')):''
-  const aiText=a?activeAnalysis(a)?`AI ${analysisStatus[a.status]}${s.analysis.error?' · 자동 조회 중단':' · 끝나면 자동 표시'}`:a.status==='failed'?`AI 분석 실패${a.error_message?` · ${a.error_message}`:''}`:a.status==='cancelled'?'AI 분석 취소됨':'완료 결과 표시 불가':'요청하면 AI가 핵심 오류 여부와 예상 원인 설명 · 근거는 아래 기록'
+  const aiText=a?activeAnalysis(a)?`AI ${analysisStatus[a.status]}${s.analysis.error?' · 자동 조회 중단':' · 끝나면 자동 표시'}`:a.status==='failed'?`AI 분석 실패 · ${analysisFailure(a.error_message,a.analysis_id)}`:a.status==='cancelled'?'AI 분석 취소됨':'완료 결과 표시 불가':'요청하면 AI가 핵심 오류 여부와 예상 원인 설명 · 근거는 아래 기록'
   const metrics=incident?metricRows(incident.incident.metrics):[]
   return <section aria-label="실제 이상 분석" className="actual-followup">
     <Status load={s.incidents} retry={()=>void model.list()}/>
