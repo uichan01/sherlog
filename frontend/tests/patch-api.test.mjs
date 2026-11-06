@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BackendPatchModel,patchBlocked,patchOptions,patchScope} from '../src/renderer/src/results/patch-comparison/backendModel.ts'
-import {byChange,byDelta,patchBand,patchChanges,patchReason,patchSeconds,patchPercent,patchWarning,stepLabel} from '../src/renderer/src/results/patch-comparison/presentation.ts'
+import {byChange,byStepOrder,patchBand,patchChanges,patchReason,patchSeconds,patchPercent,patchWarning,stepLabel} from '../src/renderer/src/results/patch-comparison/presentation.ts'
 const ok=data=>({ok:true,status:200,data,etag:null})
 const job=(id,extra={})=>({job_id:id,module_id:'module',equipment_id:'EQ',pm:'PM1',profile_version:'profile',target_date:'20261106',status:'completed',mode:'full',...extra})
 const a=job('a'),b=job('b'),foreign=job('foreign',{module_id:'another',equipment_id:'EQ2'}),changed=job('changed',{profile_version:'profile-v2'})
@@ -52,11 +52,19 @@ test('-307: B shows only other analyses of the same module, and A the same for B
  const s={jobs:list([a,b,foreign,changed]),before:a,after:null};assert.deepEqual(patchOptions(s,'after').map(x=>x.job_id),['b','changed'])
  assert.deepEqual(patchOptions({...s,before:null},'after').map(x=>x.job_id),['a','b','foreign','changed']);assert.deepEqual(patchOptions({...s,after:b},'before').map(x=>x.job_id),['a','changed'])
 })
-test('-307: bands follow the user limits without a new request; biggest change and new or gone items first',()=>{
+test('-347: duration rows follow numeric Step order and occurrence regardless of delta, without changing the response',()=>{
+ const step=(key,occurrence,delta_percent)=>({key,occurrence,delta_percent})
+ const rows=[step('step:10:heat',1,-100),step('step:2:cool',2,90),step('step:1:start',1,null),step('process',1,0),step('step:2:cool',1,1),step('unknown',1,500),step('step:2:renamed',1,-200)]
+ const original=[...rows]
+ assert.deepEqual(byStepOrder(rows).map(stepLabel),['공정 전체','Step 1 · start','Step 2 · cool','Step 2 · renamed','Step 2 · cool (#2)','Step 10 · heat','unknown'])
+ assert.deepEqual(rows,original)
+ assert.deepEqual(byStepOrder([]),[])
+})
+
+test('-307: bands follow the user limits without a new request; new or gone items first',()=>{
  const step=(key,delta_percent,occurrence=1)=>({recipe:'R',process_type:'PROC',key,occurrence,before_count:1,after_count:1,before_ms:1000,after_ms:1000,delta_ms:0,delta_percent,band:'none',reason:null})
  assert.deepEqual([4.9,-5,9.99,10,null].map(x=>patchBand(step('process',x),5,10)),['none','orange','orange','red','unavailable'])
  assert.deepEqual([2.9,-5,19.99,-20].map(x=>patchBand(step('process',x),3,20)),['none','orange','orange','red'])
- assert.deepEqual(byDelta([step('a',2),step('b',null),step('c',-30),step('d',8)]).map(x=>x.key),['c','d','a','b'])
  assert.deepEqual(byChange(['same','increased','removed','added','decreased','added'].map((change,i)=>({change,i}))).map(x=>x.i),[3,5,2,1,4,0])
  assert.deepEqual([step('process',0),step('step:2:STEPNAME4',0),step('step:3:Pressure',0,2)].map(stepLabel),['공정 전체','Step 2 · STEPNAME4','Step 3 · Pressure (#2)'])
  assert.deepEqual([patchSeconds(66579.881,true),patchSeconds(-86.8,true),patchSeconds(237520.286),patchSeconds(null),patchPercent(28.031),patchPercent(-0.29)],['+66.6초','-0.1초','237.5초','—','+28%','-0.3%'])
