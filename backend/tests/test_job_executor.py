@@ -173,10 +173,10 @@ def test_synthetic_day_flows_into_the_read_apis(running, tmp_path, scenario):
         if scenario == 'RS1':  # no direct error: only the interlock alarm, linked by time
             (link,) = aborted.metrics['alarm_links']
             assert link['link'] == 'time_only' and 'VALUE_INTERLOCK' in link['incident_id']
-        elif scenario == 'RS0':  # the process names its caller; the PHY function under it aborts on its own
+        elif scenario == 'RS0':  # the process names its caller; -337 also takes the PHY function its Step waited for
             caller = (truth['anomaly_details']['caller'], targets[0][1])
-            assert [named(x) for x in aborted.metrics['linked_execution_ids']] == [caller]
-            assert [named(i.execution_id) for i in rule['function_aborted']] == targets
+            assert [named(x) for x in aborted.metrics['linked_execution_ids']] == [caller, *targets]
+            assert 'function_aborted' not in rule
         else:
             assert [named(x) for x in aborted.metrics['linked_execution_ids']] == targets
     elif truth['expected_process_status'] == 'INTERRUPTED':  # RS2: the log stops inside the target function
@@ -186,6 +186,11 @@ def test_synthetic_day_flows_into_the_read_apis(running, tmp_path, scenario):
     process = next(x for x in pages['executions']['items'] if x['execution_type'] == 'process')
     response = client.get(f'/api/jobs/{key}/timeline', params={'execution_id': process['execution_id']})
     assert response.status_code == 200, response.text
+    if truth['expected_process_status'] == 'ABORTED' and scenario != 'RS1':
+        # -337: the Step's functions are children now, so the aborted process timeline holds the target's lines
+        response = client.get(f'/api/jobs/{key}/timeline', params={'execution_id': aborted.execution_id, 'limit': 500})
+        assert response.status_code == 200, response.text
+        assert targets[0][0] in {item['event']['submodule'] for item in response.json()['items']}
     # IDs are one path segment. TestClient decodes paths twice (uvicorn once), so details go through the services.
     incident = pages['incidents']['items'][0]['incident_id']
     assert '/' not in process['execution_id'] + incident
@@ -390,6 +395,53 @@ def test_selected_baseline_turns_duration_deviations_into_incidents(running, tmp
     issues = json.loads(next(r for r in rows(runtime) if r['job_id'] == third)['error_json'])['issues']
     assert [i['code'] for i in issues] == ['BASELINE_RULES_MISMATCH']
     assert not any(x.baseline_id for x in processes(third))
+
+
+def test_baseline_keeps_comparing_after_its_sample_analysis_is_deleted(running, tmp_path, monkeypatch):
+    """-372: job 1 -> baseline from its clean PROCs -> job 1 deleted after the warning -> job 2 still compares;
+    its deviation incidents and AI evidence report the deleted sample and carry no raw sample lines."""
+    from api.evidence_repository import applied_baseline, execution_scope
+    from api.toby_adapter import TobyStorageAdapter
+
+    client, runtime, _ = running
+    generated(running, tmp_path, 'S0')
+    first = submit(client, runtime)
+    flagged = {r['execution_id'] for r in rows(runtime, 'incident')}
+    listed = client.get(f'/api/jobs/{first}/executions', params={'execution_type': 'process', 'limit': 500}).json()['items']
+    clean = [x for x in (runtime.executions.detail(first, r['execution_id']) for r in listed)
+             if x.process_type == 'PROC' and x.end_status == 'SUCCESS' and x.attributes.recipe.state == 'confirmed'
+             and x.execution_id not in flagged]
+    recipe = max({x.attributes.recipe.value for x in clean}, key=[x.attributes.recipe.value for x in clean].count)
+    response = client.post('/api/normal-baselines', json=dict(
+        profile_version=runtime.jobs.repository.get(first).profile_version, module_id=MODULE, recipe=recipe,
+        process_type='PROC', samples=[dict(job_id=first, execution_id=x.execution_id, included=True, reason=None)
+                                      for x in clean if x.attributes.recipe.value == recipe],
+        items=[dict(key='process', occurrence=1, kind='duration', unit='ms', range=dict(mode='mean_3sigma'))]))
+    assert response.status_code == 201, response.text
+    baseline = response.json()
+    refused = client.delete(f'/api/jobs/{first}')
+    assert refused.status_code == 409 and json.loads(refused.json()['error']['details'][1]['reason'])['baseline_id'] == baseline['baseline_id']
+    assert client.delete(f'/api/jobs/{first}', params={'detach_baselines': 'true'}).status_code == 204
+
+    second = submit(client, runtime, baselines=[dict(recipe=recipe, process_type='PROC', baseline_id=baseline['baseline_id'])])
+    assert runtime.jobs.repository.get(second).status == 'completed'
+    found = [i for i in client.get(f'/api/jobs/{second}/incidents', params={'limit': 500}).json()['items']
+             if i['candidate_type'] == 'duration']
+    assert found  # 15% generator variation: some runs leave the 5% band
+    incident = found[0]
+    with runtime.database.reader() as unit:
+        job_row = unit.fetchone('SELECT * FROM analysis_job WHERE job_id=?', (second,))
+        _, scope = execution_scope(unit, second, incident['execution_id'])
+        applied = applied_baseline(unit, job_row, json.loads(job_row['config_json']), scope)
+    assert (applied.deleted_sample_jobs, applied.included_samples, applied.evidence) == ([first], [], [])
+    assert applied.items[0].mean == baseline['items'][0]['mean'] and applied.items[0].sample_refs == []
+    seen = {}  # Toby gets no baseline to rebuild a normal corpus from
+    monkeypatch.setattr('api.toby_adapter.analyze_stored_incident', lambda *args, **values: seen.update(values))
+    TobyStorageAdapter(runtime.database).analyze(second, incident['incident_id'])
+    assert seen['baseline_id'] is None
+    response = client.post(f"/api/normal-baselines/{baseline['baseline_id']}/compare",
+                           json=dict(executions=[dict(job_id=second, execution_id=incident['execution_id'])]))
+    assert response.status_code == 200 and response.json()['cells'][0]['sigma'] is not None
 
 
 @pytest.mark.slow

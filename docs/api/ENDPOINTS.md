@@ -313,11 +313,12 @@ analysis_job와 log_file 메타데이터만 조회. parsed_event 집계·파일 
 
 구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-00, SC-11 · 요구사항: FR-20
 
-terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409. FK·JSON 참조 확인 후 전체 트랜잭션 삭제. 원본 파일은 삭제하지 않는다. CSV 내보내기·실행기/AI 정리 중 요청·다른 결과의 JSON 인용도 RESOURCE_IN_USE로 보존한다.
+terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409. FK·JSON 참조 확인 후 전체 트랜잭션 삭제. 원본 파일은 삭제하지 않는다. CSV 내보내기·실행기/AI 정리 중 요청·다른 결과의 JSON 인용도 RESOURCE_IN_USE로 보존한다. -372: 다른 이유를 먼저 보고, 정상 기준 학습 표본만 남으면 409 RESOURCE_IN_USE(details[0].reason=baseline_sample, 이어서 field=baseline인 항목마다 reason에 기준 JSON {baseline_id,module_id,recipe,process_type,version}). detach_baselines=true면 기준은 남기고 이 작업의 학습 표본 행만 같은 트랜잭션에서 끊은 뒤 삭제한다. 자동 보관 정리는 끊지 않는다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
 | path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
+| query | `detach_baselines` | boolean | 아니오 | -372: 정상 기준 학습 표본이어도 경고 확인 뒤 삭제. 기준 값은 유지하고 이 작업의 표본 행·원문 근거만 없어진다. 기본값: False |
 
 성공: `204` 본문 없음. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
 
@@ -1665,7 +1666,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `max` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `lower` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `upper` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `sample_refs` | Citation[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `sample_refs` | Citation[] | 예 | 학습 원문 근거. 저장된 기준 조회는 삭제된 표본 분석(deleted_sample_jobs)의 인용을 빼므로 빈 배열일 수 있다. |
 
 ### `BaselinePreview`
 
@@ -1690,7 +1691,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `process_type` | string | 예 |  값: PROC, POST |
 | `items` | BaselineItem[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `samples` | TrainingSample[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `samples` | TrainingSample[] | 예 | 남은 학습 표본 행. 삭제된 표본 분석의 행은 없다. |
+| `deleted_sample_jobs` | string[] | 예 | -372: 경고 뒤 삭제한 학습 표본 분석 job_id. 기준 값은 그대로이고 그 원문 근거만 없다. |
 | `rules_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `BaselineCompareRequest`
@@ -1882,6 +1884,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `process_type` | string | 예 |  값: PROC, POST |
 | `item_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `included_samples` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `deleted_sample_jobs` | integer | 예 | -372: 삭제된 학습 표본 분석 수 |
 
 ### `IncidentSummary`
 

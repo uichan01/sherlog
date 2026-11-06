@@ -22,14 +22,19 @@ export function calendarMonth(picked: string, filterStart: string, dates: string
   return historyMonth(dates, current)
 }
 export const activeHistoryRow = (row: HistoryRow) => !row.notFound && activeJob(row.job)
-interface State { activeRows: ApiJobListItem[]; queueError: string; cancelling: string; cancelRequested: string[]; rows: HistoryRow[]; freshCompleted: string[]; active: boolean; loading: boolean; error: string; notice: string; deletedId: string; deleting: string; deleteError: string; page: ApiPageInfo; pageNumber: number; filter: HistoryFilter; modules: { id: string; label: string }[] }
+// -372: a 409 baseline_sample names each baseline as JSON {recipe, process_type, version, ...} in a 'baseline' detail
+function baselineLabel(reason: string) {
+  try { const b = JSON.parse(reason); return typeof b?.recipe === 'string' && typeof b.process_type === 'string' && Number.isInteger(b.version) ? `${b.recipe} · ${b.process_type} · v${b.version}` : '' } catch { return '' }
+}
+export interface BaselineWarning { id: string; baselines: string[] }
+interface State { baselineWarning: BaselineWarning | null; activeRows: ApiJobListItem[]; queueError: string; cancelling: string; cancelRequested: string[]; rows: HistoryRow[]; freshCompleted: string[]; active: boolean; loading: boolean; error: string; notice: string; deletedId: string; deleting: string; deleteError: string; page: ApiPageInfo; pageNumber: number; filter: HistoryFilter; modules: { id: string; label: string }[] }
 const blankPage = (): ApiPageInfo => ({ next_cursor: null, previous_cursor: null, provisional: false })
 function valid(job: ApiJobListItem) {
   return typeof job?.job_id === 'string' && Boolean(job.job_id.trim()) && job.job_id.length <= 200 && typeof job.module_id === 'string' && typeof job.equipment_id === 'string' && typeof job.pm === 'string' && ['queued','parsing','analyzing','completed','failed','cancelled'].includes(job.status) && /^\d{8}$/.test(job.target_date) && Number.isFinite(Date.parse(job.created_at)) && Number.isFinite(job.progress) && job.progress >= 0 && job.progress <= 100
 }
 function matches(job: ApiJobListItem, f: HistoryFilter) { return job.mode === f.mode && (!f.start || job.target_date >= f.start.replaceAll('-', '')) && (!f.end || job.target_date <= f.end.replaceAll('-', '')) && (!f.module || job.module_id === f.module) && (!f.status || job.status === f.status) }
 export class BackendHistoryModel {
-  private state: State = { activeRows: [], queueError: '', cancelling: '', cancelRequested: [], rows: [], freshCompleted: [], active: false, loading: false, error: '', notice: '', deletedId: '', deleting: '', deleteError: '', page: blankPage(), pageNumber: 1, filter: emptyHistoryFilter(), modules: [] }
+  private state: State = { baselineWarning: null, activeRows: [], queueError: '', cancelling: '', cancelRequested: [], rows: [], freshCompleted: [], active: false, loading: false, error: '', notice: '', deletedId: '', deleting: '', deleteError: '', page: blankPage(), pageNumber: 1, filter: emptyHistoryFilter(), modules: [] }
   private listeners = new Set<() => void>()
   private serial = 0
   private observed = new Map<string, ApiJobListItem>()
@@ -134,18 +139,26 @@ export class BackendHistoryModel {
     } catch (error) { if (serial === this.serial && !this.disposed) this.patch({ error: error instanceof Error ? error.message : '목록 조회 실패', queueError:'진행·대기 상태 갱신 실패 · 마지막 확인값을 표시함' }) }
     finally { if (serial === this.serial && !this.disposed) { this.patch({ loading: false }); this.schedule() } }
   }
-  async remove(id: string): Promise<boolean> {
+  cancelBaselineWarning() { if (!this.state.deleting) this.patch({ baselineWarning: null }) }
+  // detachBaselines: the user confirmed the warning; baselines keep their values, only this analysis's samples go (-372)
+  async remove(id: string, detachBaselines = false): Promise<boolean> {
     if (this.disposed || this.state.deleting || this.state.cancelling || this.state.loading) return false
     const row = this.state.rows.find(row => row.id === id)
     if (!row) { this.patch({deleteError:'목록이 변경됨 · 새로고침한 뒤 다시 선택 필요'}); return false }
     if (activeJob(row.job)) return false
-    const serial = ++this.serial; this.clearTimer(); this.patch({ deleting: id, deleteError: '', notice: '' })
+    const serial = ++this.serial; this.clearTimer(); this.patch({ deleting: id, deleteError: '', notice: '', baselineWarning: null })
     try {
-      const response = await this.api.deleteJob({ path: { job_id: id } })
+      const response = await this.api.deleteJob({ path: { job_id: id }, ...(detachBaselines && { query: { detach_baselines: true } }) })
       if (this.disposed || serial !== this.serial) return false
       if (!response.ok) {
+        const details = response.error.details ?? []
+        // The server reports every other reason first, so this one only needs the user's confirmation.
+        if (!detachBaselines && response.error.code === 'RESOURCE_IN_USE' && details[0]?.reason === 'baseline_sample') {
+          this.patch({ baselineWarning: { id, baselines: details.filter(detail => detail.field === 'baseline').map(detail => baselineLabel(detail.reason)).filter(Boolean) } })
+          return false
+        }
         const reasons: Record<string,string> = { job_executor: '실행기 정리', active_ai: 'AI 처리', export_lease: 'CSV 저장', baseline_sample: '정상 기준 학습 표본', baseline_evidence: '정상 기준 근거', profile_evidence: '프로파일 근거', ai_evidence: '다른 분석의 AI 근거', incident_evidence: '다른 사건의 근거' }
-        const reason = response.error.details?.map(detail => typeof detail.reason === 'string' ? reasons[detail.reason] : '').filter(Boolean).join(', ')
+        const reason = details.map(detail => typeof detail.reason === 'string' ? reasons[detail.reason] : '').filter(Boolean).join(', ')
         throw Error(response.error.code === 'RESOURCE_IN_USE' ? `이 분석은 ${reason || '다른 데이터'}에서 사용 중이라 삭제 불가` : response.error.code === 'JOB_ACTIVE' ? '진행 중인 분석은 삭제 불가 · 상태 새로고침 필요' : response.status === 404 ? '이미 삭제되었거나 찾을 수 없는 분석 · 목록 새로고침 필요' : '삭제 결과 확인 실패 · 목록을 새로고침한 뒤 확인 필요')
       }
       if (response.status !== 204 || response.data !== null) throw Error('삭제 응답 확인 실패 · 목록 새로고침 필요')

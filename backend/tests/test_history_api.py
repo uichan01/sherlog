@@ -179,6 +179,79 @@ def test_delete_blocks_live_work_and_fk_json_references(stored, protection):
         if protection == 'executor': runtime.jobs.tasks.clear()
 
 
+def reasons(response):
+    assert response.status_code == 409, response.text
+    return [d['reason'] for d in response.json()['error']['details'] if d['field'] == 'job_id']
+
+
+@pytest.mark.parametrize('kind', ['sample', 'excluded', 'baseline_json'])
+def test_baseline_sample_is_named_then_detached_keeping_the_baseline(stored, kind):
+    """-372: without the value the 409 names the baselines; with it only the job's sample rows go."""
+    client, runtime, _ = stored
+    baseline(runtime, included=0 if kind == 'excluded' else 1, json_only=kind == 'baseline_json')
+    refused = client.delete('/api/jobs/j1')
+    error(refused, 409, 'RESOURCE_IN_USE')
+    first, *named = refused.json()['error']['details']
+    assert first == {'field': 'job_id', 'reason': 'baseline_sample'}
+    assert [(d['field'], json.loads(d['reason'])) for d in named] == [('baseline', {
+        'baseline_id': 'b', 'module_id': 'mod-1', 'recipe': 'R1', 'process_type': 'PROC', 'version': 1})]
+    error(client.delete('/api/jobs/j1?detach_baselines=maybe'), 422, 'VALIDATION_ERROR')
+    assert client.delete('/api/jobs/j1', params={'detach_baselines': 'true'}).status_code == 204
+    with runtime.database.reader() as u:
+        assert u.scalar("SELECT count(*) FROM analysis_job WHERE job_id='j1'") == 0
+        assert u.scalar('SELECT count(*) FROM baseline_execution') == 0
+        assert u.scalar("SELECT count(*) FROM normal_baseline WHERE baseline_id='b'") == 1
+        assert not u.fetchall('PRAGMA foreign_key_check')
+
+
+@pytest.mark.parametrize('other', ['ai_running', 'export', 'executor', 'profile_json', 'cross_ai', 'cross_incident'])
+def test_other_reasons_come_before_the_baseline_and_still_refuse_a_detach(stored, other):
+    client, runtime, day = stored
+    baseline(runtime)
+    if other == 'ai_running':
+        graph(runtime, ai_status='running')
+    elif other == 'executor':
+        runtime.jobs.tasks['j1'] = object()
+    elif other == 'profile_json':
+        runtime.database.write(lambda u: u.execute("UPDATE parsing_profile SET generation_json=?", (encode_json({'sample': {'job_id': 'j1'}}),)))
+    elif other.startswith('cross_'):
+        seed(runtime, day, job='other')
+        runtime.database.write(lambda u: run(u, job='other'))
+        graph(runtime, job='other')
+        table = 'ai_analysis SET input_json' if other == 'cross_ai' else 'incident SET metrics_json'
+        runtime.database.write(lambda u: u.execute(f"UPDATE {table}=? WHERE job_id='other'", (encode_json({'evidence': [{'job_id': 'j1'}]}),)))
+    expected = {'ai_running': 'active_ai', 'export': 'export_lease', 'executor': 'job_executor', 'profile_json': 'profile_evidence',
+                'cross_ai': 'ai_evidence', 'cross_incident': 'incident_evidence'}[other]
+    try:
+        for path in ('/api/jobs/j1', '/api/jobs/j1?detach_baselines=true'):
+            if other == 'export':
+                with runtime.database.job_lease('j1'):
+                    assert reasons(client.delete(path)) == [expected]
+            else:
+                assert reasons(client.delete(path)) == [expected]
+        with runtime.database.reader() as u:
+            assert u.scalar("SELECT count(*) FROM baseline_execution WHERE job_id='j1'") == 1
+    finally:
+        runtime.jobs.tasks.clear()
+
+
+def test_ai_input_citing_the_job_only_as_a_baseline_sample_goes_with_the_baseline(stored):
+    """-372: another job's AI input cites the sample job through its applied baseline; that is the baseline reason."""
+    client, runtime, day = stored
+    baseline(runtime)
+    seed(runtime, day, job='other')
+    runtime.database.write(lambda u: run(u, job='other'))
+    graph(runtime, job='other')
+    cited = {'context': {'baseline': {'included_samples': [{'job_id': 'j1', 'execution_id': 'p1'}],
+                                      'evidence': [{'record': {'job_id': 'j1'}}]}}}
+    runtime.database.write(lambda u: u.execute("UPDATE ai_analysis SET input_json=?,response_json=? WHERE job_id='other'",
+                                               (encode_json(cited), encode_json({'evidence': [{'job_id': 'j1'}]}))))
+    assert reasons(client.delete('/api/jobs/j1')) == ['baseline_sample']
+    assert client.delete('/api/jobs/j1', params={'detach_baselines': 'true'}).status_code == 204
+    with runtime.database.reader() as u:
+        assert u.scalar("SELECT count(*) FROM ai_analysis WHERE job_id='other'") == 1
+
+
 def test_delete_rolls_back_every_table_on_midway_failure(stored, monkeypatch):
     client, runtime, _ = stored
     graph(runtime)
@@ -217,6 +290,8 @@ def test_prune_uses_identical_protection_oldest_first_and_keeps_sources(stored):
     assert ids(client.get('/api/jobs')) == ['j4', 'j1', 'active']
     assert (day / 'sequence.log').exists()
     assert runtime.history.prune() == []
+    with runtime.database.reader() as u:  # -372: retention never detaches a sample automatically
+        assert u.scalar("SELECT count(*) FROM baseline_execution WHERE job_id='j1'") == 1
 
 
 def test_prune_failure_rolls_back_all_candidates(stored, monkeypatch):

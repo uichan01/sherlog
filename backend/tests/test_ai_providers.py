@@ -25,11 +25,13 @@ def test_connection_accepts_https_or_loopback_http_and_hides_key(url):
 def test_connection_accepts_the_keyless_in_house_http_endpoint():
     """-287: the in-house LLM is plain http with no key (mentor MM 2026-11-04)."""
     assert AiConnection('http://10.0.0.5:8000/v1', 'in-house-model').api_key == ''
+    assert AiConnection('http://10.0.0.5:8000/v1', 'private model 120b').model == 'private model 120b'
 
 
 @pytest.mark.parametrize('url,model,key', [
     ('http://10.0.0.5:8000/v1', 'm', 'key-1'), ('https://user:pw@host/v1', 'm', ''), ('https://host/v1?key=1', 'm', ''),
     ('ftp://host', 'm', ''), ('https://host', '', ''), ('https://host', 'm', 'has space'), ('https://host', 1, ''),
+    ('https://host', ' leading', ''), ('https://host', 'trailing ', ''), ('https://host', 'bad\nmodel', ''),
 ])
 def test_connection_rejects_unsafe_or_malformed_values(url, model, key):
     with pytest.raises(ValueError):

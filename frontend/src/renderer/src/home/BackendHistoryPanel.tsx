@@ -5,6 +5,7 @@ import type { ApiJobListItem } from '../../../shared/api-types.ts'
 import { Card } from '../components/ui/card'
 import { Button } from '../components/ui/button'
 import { Badge } from '../components/ui/badge'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog'
 import { formatDate, monthCells, moveMonth } from '../log-selection/calendar.ts'
 import { jobStatus } from '../analysis-progress/backend/model.ts'
 import { useCalendarKeyboard } from '../components/useCalendarKeyboard'
@@ -28,6 +29,7 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
   const mutating = Boolean(state.deleting) || Boolean(state.cancelling)
   const busy = mutating || Boolean(opening)
   const deleteTarget = rows.find(row => row.id === deleting)?.job
+  const warning = state.baselineWarning
   const dates = new Set(historyRows.map(row => row.job.target_date))
   function change(values: Partial<HistoryFilter>) { setError(''); setDeleting(''); model.setFilter(values) }
   async function open(job: ApiJobListItem) {
@@ -74,5 +76,12 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
       })}</tbody></table>{!rows.length&&<p className="home-empty" role="status">{state.loading?'분석 이력 불러오는 중…':state.error?'목록 불러오기 실패 · 새로고침':'조건에 맞는 저장된 분석 없음'}</p>}</div>
       <HistoryPagination current={currentPage} total={pageCount} disabled={mutating} onPage={page => {setDeleting('');model.page(page)}}/>
     </Card>
+    <Dialog open={Boolean(warning)} onOpenChange={open => { if (!open) model.cancelBaselineWarning() }}>
+      <DialogContent className="backend-history-baseline-dialog">
+        <DialogHeader><DialogTitle>정상 기준 학습 표본 분석 삭제</DialogTitle><DialogDescription>이 분석은 아래 정상 기준의 학습 표본 · 기준의 평균·표준편차·범위는 그대로 유지 · 이 분석에서 온 학습 원문 근거(파일·행)만 사라짐 · 되돌릴 수 없음</DialogDescription></DialogHeader>
+        {warning && warning.baselines.length > 0 && <ul className="backend-history-baselines" aria-label="학습 표본으로 쓴 정상 기준">{warning.baselines.map(label => <li key={label}>{label}</li>)}</ul>}
+        <DialogFooter><Button variant="outline" onClick={() => model.cancelBaselineWarning()}>취소</Button><Button variant="destructive" onClick={() => { if (warning) void model.remove(warning.id, true).then(done => { if (done) setDeleting('') }) }}>기준 유지하고 삭제</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 }

@@ -10,12 +10,12 @@ from api.job_models import JobListPage
 from api.job_repository import ACTIVE, CREATED_KEY, job_row
 from api.models import ErrorDetail
 from api.settings_service import invalid
-from storage import StorageError
+from storage import StorageError, encode_json
 
 
-def in_use(reason):
+def in_use(reason, extra=()):
     raise ApiError(409, 'RESOURCE_IN_USE', '다른 결과나 요청에서 참조하는 작업은 삭제할 수 없습니다.',
-                   details=[ErrorDetail(field='job_id', reason=reason)])
+                   details=[ErrorDetail(field='job_id', reason=reason), *extra])
 
 
 class HistoryService:
@@ -96,16 +96,16 @@ class HistoryService:
             page['provisional'] = any(row['status'] in ACTIVE for row in rows)
             return JobListPage(items=values, page=page)
 
-    def _check(self, unit, job_id):
+    def _check(self, unit, job_id, detach_baselines=False):
         try:
             with unit.query_budget(self.query_seconds):
-                self._references(unit, job_id)
+                self._references(unit, job_id, detach_baselines)
         except StorageError as error:
             if error.code == 'DB_QUERY_TIMEOUT':
                 budget_exceeded()
             raise
 
-    def _references(self, unit, job_id):
+    def _references(self, unit, job_id, detach_baselines=False):
         row = job_row(unit, job_id)
         if row['status'] in ACTIVE:
             raise ApiError(409, 'JOB_ACTIVE', '진행 중 작업은 먼저 취소하고 종료를 확인하세요.')
@@ -115,12 +115,9 @@ class HistoryService:
             in_use('active_ai')
         if unit.scalar('SELECT sherlog_job_leased(?)', (job_id,)):
             in_use('export_lease')
-        if unit.scalar('SELECT 1 FROM baseline_execution WHERE job_id=? LIMIT 1', (job_id,)):
-            in_use('baseline_sample')
-        # JSON citations have no FK. Preserve even excluded samples and old AI
-        # input snapshots, including references outside the owning job.
+        # JSON citations have no FK. Preserve old AI input snapshots, including
+        # references outside the owning job.
         sources = (
-            ('normal_baseline', 'metrics_json', None, 'baseline_evidence'),
             ('parsing_profile', 'validation_json', None, 'profile_evidence'),
             ('parsing_profile', 'generation_json', None, 'profile_evidence'),
             ('ai_analysis', 'input_json', 'job_id', 'ai_evidence'),
@@ -134,8 +131,22 @@ class HistoryService:
             if owner:
                 sql += f' AND r.{owner}<>?'
                 args.append(job_id)
+            if table == 'ai_analysis':  # -372: cited only as a sample of the applied baseline -> the baseline check below
+                sql += (" AND NOT EXISTS (SELECT 1 FROM json_each(r.input_json,'$.context.baseline.included_samples') AS s"
+                        " WHERE json_extract(s.value,'$.job_id')=?)")
+                args.append(job_id)
             if unit.scalar(sql + ' LIMIT 1', args):
                 in_use(reason)
+        # -372: training samples (included or excluded rows, metrics citations) come last so the warning never
+        # hides another reason. Detaching keeps the immutable baseline; only this job's sample rows go.
+        if detach_baselines:
+            return
+        baselines = unit.fetchall('''SELECT baseline_id,module_id,recipe,process_type,version FROM normal_baseline AS b
+            WHERE baseline_id IN (SELECT baseline_id FROM baseline_execution WHERE job_id=?)
+            OR EXISTS (SELECT 1 FROM json_tree(b.metrics_json) AS ref WHERE ref.key='job_id' AND ref.value=?)
+            ORDER BY module_id,recipe,process_type,version,baseline_id''', (job_id, job_id))
+        if baselines:
+            in_use('baseline_sample', [ErrorDetail(field='baseline', reason=encode_json(b)) for b in baselines])
 
     def _erase(self, unit, job_id):
         for table in ('ai_analysis', 'incident_evidence', 'event_link', 'incident'):
@@ -145,13 +156,15 @@ class HistoryService:
         for table in ('execution', 'parsed_event', 'log_file', 'analysis_job'):
             unit.execute('DELETE FROM ' + table + ' WHERE job_id=?', (job_id,))
 
-    def delete(self, job_id):
+    def delete(self, job_id, detach_baselines=False):
         # Same lock order as settings edits / job admission. Settings references
         # cannot change between validation and the writer commit.
         with self.settings.guard:
             self.settings.get()
             def save(unit):
-                self._check(unit, job_id)
+                self._check(unit, job_id, detach_baselines)
+                if detach_baselines:  # prune never passes it: automatic retention keeps every sample job
+                    unit.execute('DELETE FROM baseline_execution WHERE job_id=?', (job_id,))
                 self._erase(unit, job_id)
             self.database.write(save)
         self.invalidate(job_id)

@@ -23,7 +23,7 @@ async function picker() { await page.getByRole('button', { name: '다른 분석 
 async function byDate(dialog, date) {
   await dialog.getByLabel('시작 날짜', { exact: true }).fill(date)
   await dialog.getByLabel('끝 날짜', { exact: true }).fill(date)
-  await expect(dialog.getByRole('button', { name: '초기화', exact: true })).toBeEnabled()  // -329: conditions apply on change
+  await expect(dialog.getByRole('button', { name: '조건 초기화', exact: true })).toBeEnabled()  // -329: conditions apply on change
 }
 ;(async () => {
   await launch()
@@ -102,7 +102,9 @@ async function byDate(dialog, date) {
   await expect(idTrigger).toBeFocused()
 
   let dialog = await picker()
+  await expect(dialog.getByRole('heading',{name:'다른 분석 결과 선택',exact:true})).toBeFocused()
   await expect(dialog.locator('tbody tr')).toHaveCount(10)
+  expect(await dialog.locator('.result-target-list').evaluate(element=>getComputedStyle(element).overflowY)).toBe('visible')
   await dialog.getByRole('button', { name: '다음', exact: true }).click()
   await expect(dialog.locator('tbody tr')).toHaveCount(3)
   await expect(dialog.getByRole('navigation', { name: '분석 선택 목록 페이지' })).toContainText('2페이지')
@@ -146,12 +148,12 @@ async function byDate(dialog, date) {
   for (const row of await dialog.locator('tbody tr').all()) await expect(row).toContainText('SYNTHETIC_EQ_B')
   await byDate(dialog, '2026-11-04')
   await expect(dialog).toContainText('조건에 맞는 저장 결과 없음')
-  await dialog.getByRole('button', { name: '초기화', exact: true }).click()
+  await dialog.getByRole('button', { name: '조건 초기화', exact: true }).click()
   await expect(dialog.locator('tbody tr')).toHaveCount(10)
   await selectOption(dialog.getByRole('combobox', { name: '분석 상태', exact: true }), 'cancelled')
   await expect(dialog.locator('tbody tr')).toHaveCount(1)
   await expect(dialog.locator('tbody tr')).toContainText('취소')
-  await dialog.getByRole('button', { name: '초기화', exact: true }).click()
+  await dialog.getByRole('button', { name: '조건 초기화', exact: true }).click()
   await expect(dialog.locator('tbody tr')).toHaveCount(10)
   await page.screenshot({ path: join(out, 'RESULT_TARGET_LIGHT.png'), fullPage: true })
   await page.keyboard.press('Escape')

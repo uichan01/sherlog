@@ -2630,7 +2630,7 @@
       "delete": {
         "operationId": "deleteJob",
         "summary": "분석 이력 삭제",
-        "description": "terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409. FK·JSON 참조 확인 후 전체 트랜잭션 삭제. 원본 파일은 삭제하지 않는다. CSV 내보내기·실행기/AI 정리 중 요청·다른 결과의 JSON 인용도 RESOURCE_IN_USE로 보존한다.",
+        "description": "terminal 작업만 허용. 학습·설정·진행 중 AI 참조가 있으면 409. FK·JSON 참조 확인 후 전체 트랜잭션 삭제. 원본 파일은 삭제하지 않는다. CSV 내보내기·실행기/AI 정리 중 요청·다른 결과의 JSON 인용도 RESOURCE_IN_USE로 보존한다. -372: 다른 이유를 먼저 보고, 정상 기준 학습 표본만 남으면 409 RESOURCE_IN_USE(details[0].reason=baseline_sample, 이어서 field=baseline인 항목마다 reason에 기준 JSON {baseline_id,module_id,recipe,process_type,version}). detach_baselines=true면 기준은 남기고 이 작업의 학습 표본 행만 같은 트랜잭션에서 끊은 뒤 삭제한다. 자동 보관 정리는 끊지 않는다.",
         "tags": [
           "jobs"
         ],
@@ -2645,6 +2645,16 @@
               "minLength": 1
             },
             "description": "서버 발급 ID 또는 등록한 PM. URL 인코딩."
+          },
+          {
+            "name": "detach_baselines",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "-372: 정상 기준 학습 표본이어도 경고 확인 뒤 삭제. 기준 값은 유지하고 이 작업의 표본 행·원문 근거만 없어진다."
           }
         ],
         "responses": {
@@ -11074,8 +11084,8 @@
               "$ref": "#/components/schemas/Citation"
             },
             "type": "array",
-            "minItems": 1,
-            "title": "Sample Refs"
+            "title": "Sample Refs",
+            "description": "학습 원문 근거. 저장된 기준 조회는 삭제된 표본 분석(deleted_sample_jobs)의 인용을 빼므로 빈 배열일 수 있다."
           }
         },
         "additionalProperties": false,
@@ -11201,8 +11211,17 @@
               "$ref": "#/components/schemas/TrainingSample"
             },
             "type": "array",
-            "minItems": 1,
-            "title": "Samples"
+            "title": "Samples",
+            "description": "남은 학습 표본 행. 삭제된 표본 분석의 행은 없다."
+          },
+          "deleted_sample_jobs": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Deleted Sample Jobs",
+            "description": "-372: 경고 뒤 삭제한 학습 표본 분석 job_id. 기준 값은 그대로이고 그 원문 근거만 없다."
           },
           "rules_version": {
             "type": "string",
@@ -11220,6 +11239,7 @@
           "process_type",
           "items",
           "samples",
+          "deleted_sample_jobs",
           "rules_version"
         ],
         "title": "Baseline"
@@ -12267,6 +12287,12 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Included Samples"
+          },
+          "deleted_sample_jobs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Deleted Sample Jobs",
+            "description": "-372: 삭제된 학습 표본 분석 수"
           }
         },
         "additionalProperties": false,
@@ -12279,7 +12305,8 @@
           "recipe",
           "process_type",
           "item_count",
-          "included_samples"
+          "included_samples",
+          "deleted_sample_jobs"
         ],
         "title": "BaselineSummary"
       },

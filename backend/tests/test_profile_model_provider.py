@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from api.config import AiConnection
-from api.proposal_provider import InvalidProposalResponse, ProposalInput, MAX_REPAIRS
+from api.proposal_provider import MAX_REPAIRS, InvalidProposalResponse, ProposalInput
 from ai.toby.profile_prompt import PROMPT_VERSION, build_messages
 from ai.toby.profile_provider import ProfileProposalProvider
 from parsing.sampling import LogSample, SampleLine, ShapeCount

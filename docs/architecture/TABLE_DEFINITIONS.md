@@ -127,7 +127,7 @@ level과 level_source는 함께 존재한다. ok에는 사유가 없고 partial�
 | `baseline_id` | TEXT | 선택, FK | `normal_baseline.baseline_id`. 공정 행에서만 사용. 해당 공정에 적용한 정상 기준 버전을 고정한다. 기준 미적용을 NULL로 표현하며, 같은 PM·레시피·공정 유형·프로파일 버전인지 확인할 출발점이 된다. |
 | `metrics_json` | TEXT(JSON) | 필수, 기본 `{}` | BE가 결정한 경계 이벤트 ID·계산 방식·규칙 버전과 분석 판단 근거를 저장한다. 원문 이름·레시피·시각·상태를 여기에 옮겨 중복 보관하지 않으며 단순 시간 차이와 정상 편차는 원문·기준에서 계산해 제공한다. |
 
-부모 순환을 금지한다. process → step → function → subfunction을 기본으로 하되 실제 확인하지 못한 단계나 부모를 만들지 않는다. ordinal은 관측 순서, step_no는 원문 Step 번호다. 같은 Step 번호가 반복돼도 ordinal로 구분하며 Step 외 행의 step_no는 NULL이다.
+부모 순환을 금지한다. process → step → function → subfunction을 기본으로 하되 실제 확인하지 못한 단계나 부모를 만들지 않는다. Function의 부모 Step은 같은 PM sequence 로그의 기록 순서로만 정한다(-337, metrics `parent_method`). ordinal은 관측 순서, step_no는 원문 Step 번호다. 같은 Step 번호가 반복돼도 ordinal로 구분하며 Step 외 행의 step_no는 NULL이다.
 
 실행 이름은 유형에 따라 시작/종료 이벤트의 function, attrs_json.step_name, attrs_json.subfunction 또는 공정 유형을 조회한다. PROC·POST는 공정 경계 이벤트의 process_type에서 읽는다. recipe·lot·wafer·slot은 해당 공정의 시작·종료와 직접 귀속된 메타데이터 이벤트에서 확인하고 자식 실행은 부모 공정을 따라 조회한다. 시작 줄에 없다는 이유만으로 별도의 info 줄을 무시하지 않는다. 공유 줄을 근거로 쓸 때는 BE가 확인한 metrics_json.metadata_refs만 사용하며 다른 공정이나 모든 자손의 속성을 무조건 합치지 않는다. 서로 다른 값이 있으면 conflict로 표시하고 자동 기준 선택에 쓰지 않는다. 미기록은 NULL이며 POST의 웨이퍼 값을 PROC에서 확인 없이 채우지 않는다. 실행 컬럼·JSON에 원문 값의 복사본을 두지 않는다. 구체적인 참조·충돌 규칙은 [조회 규칙](QUERY_RULES.md)을 따른다.
 
