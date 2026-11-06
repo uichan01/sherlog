@@ -66,7 +66,7 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
         </tr>
       })}</tbody></table>{!rows.length&&<p className="home-empty" role="status">{state.loading?'분석 이력 불러오는 중…':state.error?'목록 불러오기 실패 · 새로고침':'조건에 맞는 저장된 분석 없음'}</p>}</div>
       <div className="home-pagination"><Button variant="outline" disabled={!state.page.previous_cursor||busy} onClick={() => {setDeleting('');void model.page('previous')}}>이전 이력</Button><span>{state.pageNumber} 페이지</span><Button variant="outline" disabled={!state.page.next_cursor||busy} onClick={() => {setDeleting('');void model.page('next')}}>다음 이력</Button></div>
-      <div className="backend-history-note"><span className="caption">이 PC의 서버에 저장된 분석 이력</span><details><summary>목록 안내</summary><p className="caption">달력 점은 현재 페이지 기준 · 날짜를 고르면 그 날짜의 이력 조회</p></details></div>
+      <div className="backend-history-note"><span className="caption">이 PC의 서버에 저장된 분석 이력</span></div>
     </Card>
   </div>
 }

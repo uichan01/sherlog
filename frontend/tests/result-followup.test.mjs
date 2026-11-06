@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { FollowupModel } from '../src/renderer/src/results/backend/followupModel.ts'
+import { FollowupModel, incidentTitle, byTime, executionLabel, metricRows, sourceLabel, AI_OFF, alarmBars } from '../src/renderer/src/results/backend/followupModel.ts'
 const ok=data=>({ok:true,status:200,data}),fail=code=>({ok:false,status:503,error:{code}})
 const page={provisional:false,next_cursor:null,previous_cursor:null},item=id=>({job_id:'j',incident_id:id,execution_id:'p',candidate_type:'error',classification:null,title:'code candidate'}),event={job_id:'j',event:{event_id:'e',source_file:'s.log',line_no:1}},detail=id=>({incident:{...item(id),metrics:{zero:0},feedback:[]},evidence:[{role:'trigger',record:event}],latest_analysis_id:null}),analysis=(extra={})=>({job_id:'j',incident_id:'i',analysis_id:'a',status:'queued',purpose:'explanation',response:null,validation:{},...extra})
 function fixture(){const calls=[];const api={listIncidents:async input=>{calls.push(input);return ok({items:[item('i')],coverage:[{state:'partial'}],page})},getIncident:async input=>ok(detail(input.path.incident_id)),listAnalyses:async()=>ok({items:[],page}),getAnalysis:async()=>ok(analysis()),createAnalysis:async()=>fail('AI_UNAVAILABLE'),cancelAnalysis:async()=>ok(analysis({status:'cancelled'}))};return {api,calls,model:new FollowupModel(api,'j',false)}}
@@ -75,4 +75,34 @@ test('Toby response retains multiple candidates and rejects invalid roles or for
   assert.equal(Boolean(f.model.snapshot().analysis.data),change===null)
   if(change===null)assert.equal(f.model.snapshot().analysis.data.response.toby.cause_candidates.length,2)
  }
+})
+test('-326: readable incident labels — no type prefix, no internal execution id, time-ordered evidence, metric rows',()=>{
+ assert.equal(incidentTitle('alarm: [ACT][0164034][PM1]'),'[ACT][0164034][PM1]');assert.equal(incidentTitle('structure: End mode'),'End mode');assert.equal(incidentTitle('Sensor: alarm: x'),'Sensor: alarm: x')
+ const row=(ts,file,line)=>({record:{event:{ts,source_file:file,line_no:line}}})
+ assert.deepEqual(byTime([row('2026-10-06T10:55:00','a.log',1),row(null,'z.log',1),row('2026-10-06T10:51:00','b.log',9),row('2026-10-06T10:51:00','a.log',3)]).map(r=>`${r.record.event.source_file}:${r.record.event.line_no}`),['a.log:3','b.log:9','a.log:1','z.log:1'])
+ const confirmed=value=>({state:'confirmed',value,candidates:[]}),missing={state:'missing',value:null,candidates:[]}
+ const exec=(extra)=>({execution_id:'process:Module1%2F20261006%2FPM1%2FF.log:10',execution_type:'process',process_type:'PROC',name:null,step_no:null,attributes:{recipe:confirmed('TEST_RCP_01'),lot:missing,wafer:missing,slot:missing,process_key:confirmed('LOT1_PJ1@261006105154')},...extra})
+ assert.equal(executionLabel(exec()),'LOT1_PJ1@261006105154 · PROC · TEST_RCP_01')
+ assert.equal(executionLabel(exec({execution_type:'function',name:'FUNCTION28',process_type:null})),'Function FUNCTION28')
+ assert.equal(executionLabel(null),null);assert.doesNotMatch(executionLabel(exec({attributes:{recipe:missing,lot:missing,wafer:missing,slot:missing,process_key:missing}})),/process:|%2F/)
+ assert.deepEqual(metricRows({rule_id:'process_aborted',selection:{tier:1},items:[{metric_key:'execution.silence',value:900100,unit:'ms',null_reason:null},{metric_key:'alarm.window_count',value:null,unit:'count',null_reason:'alarm_not_observed'},{metric_key:'repeat.count',value:3,unit:'count'}]}),[['마지막 기록 뒤 공백','900.1초'],['같은 시간대 알람 수','알람 로그 없음'],['반복 수','3건']])
+ assert.deepEqual(metricRows({zero:0}),[]);assert.equal(sourceLabel({submodule:null,log_type:'alarm'}),'알람 로그');assert.equal(sourceLabel({submodule:'Submodule3',log_type:'submodule'}),'Submodule3')
+})
+test('-326: AI off is known before the request; the selected execution is read for its label and stale replies are dropped',async()=>{
+ const f=fixture();f.api.getSettings=async()=>ok({defaults:{ai_enabled:false}})
+ let resolve;f.api.getExecution=input=>new Promise(r=>resolve=()=>r(ok({execution_id:input.path.execution_id,execution_type:'process',process_type:'POST',name:null,step_no:null,attributes:{recipe:{state:'missing',value:null,candidates:[]},process_key:{state:'confirmed',value:'PJ1@261006012645',candidates:[]}}})))
+ await f.model.initialize();await new Promise(r=>setTimeout(r,0));assert.equal(f.model.snapshot().aiEnabled,false);assert.match(AI_OFF,/분석 설정 › AI 접속 › AI 사용/)
+ await f.model.select('i');assert.equal(f.model.snapshot().execution,null);resolve();await new Promise(r=>setTimeout(r,0))
+ assert.equal(executionLabel(f.model.snapshot().execution),'PJ1@261006012645 · POST')
+ const pending=f.api.getExecution;let late;f.api.getExecution=input=>new Promise(r=>late=()=>r(ok({execution_id:input.path.execution_id,execution_type:'process',process_type:'PROC',name:null,step_no:null,attributes:{recipe:{state:'missing',value:null,candidates:[]},process_key:{state:'confirmed',value:'OLD',candidates:[]}}})))
+ await f.model.select('i');f.api.getExecution=pending;await f.model.select('i');resolve();await new Promise(r=>setTimeout(r,0));late();await new Promise(r=>setTimeout(r,0))
+ assert.equal(executionLabel(f.model.snapshot().execution),'PJ1@261006012645 · POST')  // the earlier selection's late reply never wins
+ const g=fixture();await g.model.initialize();assert.equal(g.model.snapshot().aiEnabled,null)  // no settings API: unknown, the server still refuses
+})
+
+test('-326: alarm minutes that would overlap share one bar and keep their total and range',()=>{
+ const m=minute=>`2026-10-06T${minute}:00`,bin=(a,b,count)=>({start:m(a),end:m(b),count})
+ const bars=alarmBars([bin('00:00','00:01',1),bin('00:05','00:06',2),bin('12:00','12:01',1),bin('23:58','23:59',3)],60)  // slot = 24 min
+ assert.deepEqual(bars.map(b=>[b.start.slice(11,16),b.end.slice(11,16),b.count]),[['00:00','00:06',3],['12:00','12:01',1],['23:58','23:59',3]])
+ assert.deepEqual(alarmBars([],60),[])
 })
