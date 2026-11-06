@@ -22,6 +22,11 @@ dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따�
 - **CI는 MR을 열어야 돕니다.** `feat/*` 브랜치에 push만 해서는 파이프라인이 생기지 않습니다(-176). **MR은 리뷰 받을 준비가 끝났을 때** 열고, 그 뒤 고칠 것은 같은 브랜치에 push하면 MR 파이프라인이 다시 돕니다. Draft MR은 쓰지 않습니다 — MR 파이프라인마다 AI 리뷰가 돌아서(-101, 아래 2-1) 열린 MR은 곧 리뷰 요청이고, AI 리뷰는 Draft를 건너뛰며 Ready로 바꾸기만 해서는 파이프라인이 다시 돌지 않습니다.
   - 10/29 ~ 10/30에는 MR 없는 push에도 파이프라인을 돌렸습니다(-117). feat 파이프라인 24개 중 19개는 push 직후 MR이 열려 같은 커밋을 MR에서 또 돌렸고(그중 13개는 1분 안), CI 러너 사용의 30%, MR · `dev` 잡이 기다리는 동안 러너 자리의 36%를 차지해서 뺐습니다.
 - **`dev` 병합 결과가 MR 브랜치와 파일까지 같으면 `dev`에서 테스트를 다시 돌리지 않습니다** (-160). 그 내용은 MR 파이프라인에서 이미 통과했기 때문입니다(Pipelines must succeed). 맨 앞 `tested-in-mr` 잡이 머지 커밋과 MR 브랜치(두 번째 부모)를 비교해, 같으면 테스트 잡이 `건너뜀` 한 줄을 찍고 바로 성공합니다. 미리보기 배포 · 알림은 그대로 돕니다. MR을 연 뒤 다른 MR이 먼저 병합되어 내용이 달라졌으면 평소대로 테스트합니다 — 두 MR이 각자는 통과했는데 합치면 깨지는 경우(10/26 -61 + -54)를 여기서 잡습니다. 병합 전에 최신 `dev`를 받아 두면 미리보기가 빨리 바뀝니다.
+- **비상 모드 — MR에서 BE 테스트 건너뛰기** (-346). 머지가 몰려 `backend`(약 13분)가 병목일 때만 씁니다. Settings → CI/CD → Variables에 `SKIP_BE_TESTS_IN_MR` = `true` (Visible · **Protected ❌** — 켜면 MR 파이프라인에서 안 보임 · Environment scope **All**). 켜 두면:
+  - MR 파이프라인에 `backend` · `backend-slow`가 생기지 않습니다. **올리기 전에 각자 로컬에서 `pytest`를 돌립니다.**
+  - `dev` 병합 뒤에는 `backend`가 바뀐 경로와 상관없이 돌고, `tested-in-mr`도 "MR에서 통과"로 보지 않습니다. 깨지면 MM 실패 카드가 옵니다. 다음 병합이 앞 `dev` 파이프라인을 취소하므로 병합이 이어지는 동안은 결과가 늦게 나오고, 깨졌을 때 원인이 그사이 병합된 여러 MR 중 하나일 수 있습니다. 중간에 보려면 `dev`에서 Run pipeline.
+  - 미리보기는 `backend`가 끝난 뒤(약 13분) 배포됩니다.
+  - 끄기: 변수를 지우거나 `true` 말고 다른 값. MR 없이 바로 평소대로 돌아옵니다.
 - `dev`·`main`은 보호 브랜치입니다. 직접 push는 막혀 있고(Allowed to push: No one) Developer 이상이 MR로 병합합니다. MR은 **파이프라인이 성공해야 병합**됩니다 (Pipelines must succeed).
 
 ## 2. 잡 구성
@@ -104,6 +109,7 @@ MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 �
 | 러너 캐시 | docker 볼륨에 저장, **만료 없음**. 매주 일요일 04:30 root cron `clear-docker-cache`로 러너 볼륨 정리 | 정리 직후 첫 잡은 패키지를 새로 받아 조금 느림 |
 | 변수 `MM_WEBHOOK_URL` | Settings → CI/CD → Variables · Masked ✅ · Protected ❌ | MM 카드 전송. Protected를 켜면 MR 파이프라인에서 값이 비어 실패 알림이 안 감 |
 | 변수 `GITLAB_API_TOKEN` | 프로젝트 토큰 `ci-notify` (Reporter, `read_api`) | 카드의 실패 잡·변경 파일 조회. 없으면 이 정보만 빠지고 카드는 감 |
+| 변수 `SKIP_BE_TESTS_IN_MR` | Visible · Protected ❌ · Environment scope **All** · 평소에는 없음 | `true`면 비상 모드 (1장). `rules`에서 읽으므로 Protected · 범위를 묶으면 MR에서 안 보임 |
 | 변수 `AI_REVIEW_ENABLED` | Visible · Protected ❌ · Environment scope **All** | `true`일 때만 `ai-review` 잡이 생김. 잡을 만들지 정하는 `rules`에서 읽어서 범위를 묶으면 안 보임 |
 | 변수 `CLAUDE_CODE_OAUTH_TOKEN` | Masked and hidden · Protected ❌ · Environment scope **`ai-review`** | 담당자 PC에서 `claude setup-token`으로 만든 Claude Code 장기 토큰. 구독에 묶여 좌석 회수(11월 말)와 함께 끝남 |
 | 변수 `AI_REVIEW_GITLAB_TOKEN` | 프로젝트 토큰 `ai-review` (Reporter, `api`) · Masked and hidden · Protected ❌ · Environment scope **`ai-review`** | MR diff · `dev`의 리뷰 기준 파일 읽기 · 리뷰 댓글 쓰기. 댓글 작성자로 `ai-review` 봇이 보임 (이 봇이 쓴 댓글만 리뷰 댓글로 인정) |

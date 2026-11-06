@@ -23,7 +23,8 @@ tested-in-mr:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
   script:
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
-    - if git rev-parse -q --verify HEAD^2 > /dev/null && git diff --quiet HEAD^2 HEAD; then echo TESTED_IN_MR=1; else echo TESTED_IN_MR=0; fi | tee tested.env
+    # 비상 모드(SKIP_BE_TESTS_IN_MR, 아래 backend)에는 MR이 BE 테스트를 건너뛰었으므로 "MR에서 통과"로 보지 않는다
+    - if [ "$SKIP_BE_TESTS_IN_MR" != true ] && git rev-parse -q --verify HEAD^2 > /dev/null && git diff --quiet HEAD^2 HEAD; then echo TESTED_IN_MR=1; else echo TESTED_IN_MR=0; fi | tee tested.env
   artifacts: { reports: { dotenv: tested.env } }   # 뒤 단계 잡에 환경 변수로 들어감
 
 .skip-if-tested-in-mr:
@@ -36,6 +37,11 @@ backend:
   stage: test
   image: python:3.14.10-slim               # 운영/개발 기준 Python 3.14.10과 맞춤
   rules:
+    # 비상 모드 (-346, CI 변수 SKIP_BE_TESTS_IN_MR=true): MR에서는 건너뛰고(각자 로컬 pytest), dev 머지 뒤에는 바뀐 경로와 상관없이 돌린다.
+    # dev 파이프라인은 다음 머지에 취소되므로 changes로 거르면 취소된 머지의 BE 변경이 검사 없이 지나갈 수 있다
+    - if: $SKIP_BE_TESTS_IN_MR == "true" && $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - if: $SKIP_BE_TESTS_IN_MR == "true" && $CI_PIPELINE_SOURCE == "push"
     - changes:
         - .python-version
         - .gitlab-ci.yml
@@ -62,6 +68,8 @@ backend:
 backend-slow:
   extends: backend
   rules:
+    - if: $SKIP_BE_TESTS_IN_MR == "true" && $CI_PIPELINE_SOURCE == "merge_request_event"   # 비상 모드 (-346, backend 참고)
+      when: never
     - changes:
         - .python-version
         - .gitlab-ci.yml
