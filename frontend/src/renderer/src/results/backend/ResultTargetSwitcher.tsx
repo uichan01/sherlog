@@ -3,7 +3,7 @@ import { ArrowLeftRight, CalendarDays, Clock, Cpu, Factory, FileCog, RefreshCw, 
 import type { ApiJobProgress } from '../../../../shared/api-types.ts'
 import type { BackendApi } from '../../../../shared/backend.ts'
 import { Button } from '../../components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../../components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../../components/ui/dialog'
 import { SherlogSelect } from '../../components/ui/select'
 import { ResultTargetModel, defaultTargetFilter, targetDate, targetStatus, targetTime, type TargetFilter } from './resultTargetModel.ts'
 import './result-target.css'
@@ -16,8 +16,8 @@ export function ResultTargetSwitcher({ api, job, onOpen, compact = false }: { ap
       {job && (compact ? <p className="result-target-summary"><strong>{job.target_date}</strong><span>·</span><span>{job.equipment_id}</span><span>·</span><span>{job.pm}</span><span>·</span><span>프로파일 {job.profile_version}</span></p> : <dl><div><dt><CalendarDays size={14}/>로그 날짜</dt><dd>{targetDate(job.target_date)}</dd></div><div><dt><Factory size={14}/>설비</dt><dd>{job.equipment_id}</dd></div><div><dt><Cpu size={14}/>모듈</dt><dd>{job.pm}</dd></div><div><dt><Clock size={14}/>분석 시각</dt><dd>{targetTime(job.created_at)}</dd></div><div><dt><FileCog size={14}/>프로파일</dt><dd>{job.profile_version}</dd></div></dl>)}
       <DialogTrigger asChild><Button variant={job ? 'outline' : 'default'} className="result-target-change"><ArrowLeftRight size={16}/>{job ? '다른 분석 보기' : '저장된 분석 선택'}</Button></DialogTrigger>
     </section>
-    <DialogContent className="result-target-dialog" onOpenAutoFocus={event => { event.preventDefault(); titleRef.current?.focus() }}>
-      <DialogHeader><DialogTitle ref={titleRef} tabIndex={-1}>다른 분석 결과 선택</DialogTitle><DialogDescription>날짜·설비·모듈로 저장된 결과 찾기 · 결과를 바꿔도 현재 메뉴 유지</DialogDescription></DialogHeader>
+    <DialogContent className="result-target-dialog" aria-describedby={undefined} onOpenAutoFocus={event => { event.preventDefault(); titleRef.current?.focus() }}>
+      <DialogHeader><DialogTitle ref={titleRef} tabIndex={-1}>다른 분석 결과 선택</DialogTitle></DialogHeader>
       {open && <TargetPicker api={api} current={job} onOpen={next => { setOpen(false); onOpen(next) }}/>}
     </DialogContent>
   </Dialog>
@@ -54,7 +54,7 @@ function TargetPicker({ api, current, onOpen }: { api: BackendApi; current: ApiJ
         <tbody>{state.rows.map(row => <tr key={row.job_id} className={row.job_id === current?.job_id ? 'is-current' : ''}>
           <td>{targetDate(row.target_date)}</td><td>{row.equipment_id} · {row.pm}</td><td>{row.profile_version}</td>
           <td><span className={`result-target-status is-${row.status}`}>{targetStatus(row.status)}</span></td><td>{targetTime(row.created_at)}</td>
-          <td><Button size="sm" variant="outline" aria-label={`${targetDate(row.target_date)} ${row.equipment_id} ${row.pm} ${targetTime(row.created_at)} 결과 열기`} disabled={row.job_id === current?.job_id || state.loading || Boolean(state.selecting)} onClick={() => void choose(row)}>{state.selecting === row.job_id ? '확인 중…' : row.job_id === current?.job_id ? '현재 결과' : '열기'}</Button></td>
+          <td><Button size="xs" variant="outline" aria-label={`${targetDate(row.target_date)} ${row.equipment_id} ${row.pm} ${targetTime(row.created_at)} 결과 열기`} disabled={row.job_id === current?.job_id || state.loading || Boolean(state.selecting)} onClick={() => void choose(row)}>{state.selecting === row.job_id ? '확인 중…' : row.job_id === current?.job_id ? '현재 결과' : '열기'}</Button></td>
         </tr>)}</tbody></table>}
     </div>
     <footer className="result-target-footer"><p>실패·취소한 분석은 저장된 부분 결과만 표시</p><nav aria-label="분석 선택 목록 페이지"><Button variant="outline" disabled={state.loading || Boolean(state.selecting) || !state.page.previous_cursor} onClick={() => void model.page(state.page.previous_cursor!, -1)}>이전</Button><span>{state.pageNumber}페이지</span><Button variant="outline" disabled={state.loading || Boolean(state.selecting) || !state.page.next_cursor} onClick={() => void model.page(state.page.next_cursor!, 1)}>다음</Button></nav></footer>
