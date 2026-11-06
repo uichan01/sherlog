@@ -56,8 +56,9 @@
 .proposal-rule-list button[aria-pressed='true'] { border-color:var(--accent); background:var(--accent-weak); }
 .proposal-rule-list button:focus-visible { outline:2px solid var(--accent); }
 .proposal-rule-warning { color:var(--warning); font-size:12px; }
-.actual-profile-review .profile-review-back { border:1px solid var(--line-control); background:var(--surface); color:var(--fg); padding-inline:var(--space-3); }
-.actual-profile-review .profile-review-back:hover:not(:disabled) { background:var(--surface-subtle); border-color:var(--accent); }
+/* The wizard footer is portaled outside .actual-profile-review. */
+.sh-button.profile-review-back { border:1px solid var(--line-control); background:var(--surface-subtle); color:var(--fg); padding-inline:var(--space-4); }
+.sh-button.profile-review-back:hover:not(:disabled) { background:var(--accent-weak); border-color:var(--accent); }
 .profile-review-heading .profile-review-back { margin-left:auto; }
 .actual-profile-review .profile-review-kind { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-3); }
 .profile-review-kind [data-slot='select-trigger'] { min-width:150px; }

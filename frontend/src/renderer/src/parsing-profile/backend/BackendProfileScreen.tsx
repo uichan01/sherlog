@@ -36,6 +36,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
   const unknownFiles=state.live?.report.unknown_files||[]
   const alarmChoiceNeeded=!state.allowAlarm&&alarmUnavailable
   const warningsNeeded=Boolean(state.live?.warnings.length)&&!state.warningsAccepted
+  const missingRequired=['sequence','submodule'].filter(kind=>{const row=state.live?.report.log_types.find(item=>item.log_type===kind);return !row||row.verdict==='none'})
   useEffect(()=>{void model.load();return model.dispose},[model])
   const nextReason = busy ? '요청 처리 중' : !record ? '사용할 프로파일을 선택하거나 등록 필요' : !state.fresh ? '현재 날짜·모듈로 표본 검증 필요' : record.profile.status !== 'approved' ? '표본 검증과 경고를 확인한 뒤 프로파일 승인 필요' : !model.selection() ? '필수 로그 검증과 경고 확인·Alarm 수락 조건 확인 필요' : '승인한 프로파일과 표본 검증을 확인함 · 다음은 선택적인 비교 기준'
   function edit(mode:'new'|'edit'|'copy',button:HTMLButtonElement){if(busy)return;focusReturn.current=button;setChooserOpen(false);setEditorError('');setEditor({editing:mode==='edit',name:mode==='new'?'':record?.profile.name||'',version:mode==='copy'?(record?.profile.version||0)+1:mode==='edit'?record!.profile.version:1,rules:JSON.stringify(mode==='new'?[]:record?.profile.log_types||[],null,2),original:mode==='new'?null:structuredClone(record!.profile)})}
@@ -71,10 +72,13 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
         <ValidationSummary value={validation||null} fresh={state.fresh}/>
         {record && <>
           {state.fresh&&state.live&&<>
-            {(alarmChoiceNeeded||warningsNeeded)&&<section className="profile-reading-notices" aria-label="파싱 기준 확인 필요">
-              <header><CircleAlertIcon aria-hidden="true"/><h3>다음 단계로 가기 전 확인해 주세요</h3></header>
-              {alarmChoiceNeeded&&<div className="profile-reading-notice"><div><strong>알람 로그를 읽지 못했어요</strong><p id="profile-alarm-action">알람 경로를 확인하거나, 알람 기반 분석을 제외하고 검사할지 선택해 주세요.</p></div><Button variant="outline" disabled={busy} aria-describedby="profile-alarm-action" onClick={()=>setConfirmation('alarm')}>알람 제외 여부 확인<ArrowRightIcon aria-hidden="true"/></Button></div>}
-              {warningsNeeded&&<div className="profile-reading-notice"><div><strong>검증 내용 {state.live.warnings.length}건을 확인해야 해요</strong><p id="profile-warning-action">{alarmChoiceNeeded?'먼저 알람 제외 여부를 선택해 주세요. 다시 검사한 최신 안내를 이어서 확인할 수 있어요.':'계속 진행하려면 표본 검사 범위와 주의사항을 확인해 주세요.'}</p></div><Button variant={alarmChoiceNeeded?'outline':'default'} disabled={busy||alarmChoiceNeeded} aria-describedby="profile-warning-action" onClick={()=>setConfirmation('warnings')}>검증 내용 확인<ArrowRightIcon aria-hidden="true"/></Button></div>}
+            {(missingRequired.length>0||alarmChoiceNeeded||warningsNeeded)&&<section className={`profile-reading-notices${missingRequired.length?' is-blocked':''}`} aria-label="파싱 기준 확인 필요">
+              <span className="profile-notice-icon"><CircleAlertIcon aria-hidden="true"/></span>
+              <div className="profile-notice-copy"><strong>{missingRequired.length?'필수 로그를 읽지 못했어요':alarmChoiceNeeded?'알람 로그를 읽지 못했어요':'검사 결과를 확인해 주세요'}</strong><p id="profile-reading-action">{missingRequired.length?`${missingRequired.map(kind=>kind==='sequence'?'Sequence':'Submodule').join(', ')}에 맞는 프로파일을 선택하거나 규칙을 확인해 주세요.`:alarmChoiceNeeded?'알람 경로를 확인하거나, 알람을 제외하고 검사할지 선택해 주세요.':`검증 안내 ${state.live.warnings.length}건이 있어요. 검사 범위를 확인하면 다음 단계로 진행할 수 있어요.`}</p></div>
+              <div className="profile-notice-actions">{missingRequired.length>0?<>
+                {warningsNeeded&&<Button variant="outline" size="sm" disabled={busy} onClick={()=>setConfirmation('warnings')}>검사 내용 보기</Button>}
+                <Button variant="default" size="sm" disabled={busy} aria-describedby="profile-reading-action" onClick={()=>setChooserOpen(true)}>프로파일 변경<ArrowRightIcon aria-hidden="true"/></Button>
+              </>:<Button variant="default" size="sm" disabled={busy} aria-describedby="profile-reading-action" onClick={()=>setConfirmation(alarmChoiceNeeded?'alarm':'warnings')}>{alarmChoiceNeeded?'알람 제외 여부 확인':'검증 내용 확인'}<ArrowRightIcon aria-hidden="true"/></Button>}</div>
             </section>}
             {state.live.allow_alarm_unavailable&&<span className="caption">알람을 제외하고 검사함</span>}
           </>}
