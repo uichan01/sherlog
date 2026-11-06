@@ -1,6 +1,10 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-06 KST · -348(금준영, 기준 origin/dev `86bc5f6`, 로컬 검증·dev 미병합): 앱 기본 프로파일을 빈 저장소일 때만 넣던 -310을 바꿔, 실행 때 `dummy_etch.json`의 지금 버전이 없으면 '기본-vN'을 넣는다(다른 프로파일이 있어도, 기존 행은 고치지 않음). 목록 요약에 `builtin`(latest·previous·null) 필드 추가(계약 변경). 다른 담당자 기록과 상태는 변경하지 않는다.
+> 2026-11-06 KST · -349(금준영, 기준 origin/dev `51eb1007`, 로컬 검증·MR 검토 대기(!311)): 프로파일 삭제 `deleteProfile`(DELETE /api/profiles/detail, If-Match, 204)을 추가했다(계약 변경, 공개 작업 47개). 분석·정상 기준·모듈 기본값이 쓰거나 최신 앱 기본 프로파일이면 409 `PROFILE_IN_USE`와 이유별 건수로 거부하고 프로파일 행만 지운다. DB 구조 변경 없음. 다른 담당자 기록과 상태는 변경하지 않는다.
+
+> 2026-11-06 KST · -351 설정 API 마지막 PM 삭제 허용(금준영, 기준 origin/dev `4938d321`, dev 병합(!316)): 이어진의 -67이 막던 '등록 뒤 마지막 PM 삭제 → 409 RESOURCE_IN_USE' 규칙을 11-06 금준영 요청으로 풀었다. 모듈이 있던 설정도 빈 목록으로 저장한다(`default_module_id`는 null, 지운 모듈을 가리키면 기존 422). 다른 검증은 그대로이며 FE 모듈·경로 관리 정리와 같은 MR이다. [설정 API](SETTINGS_API.md)
+
+> 2026-11-06 KST · -348(금준영, 기준 origin/dev `86bc5f6`, dev 병합(!308)): 앱 기본 프로파일을 빈 저장소일 때만 넣던 -310을 바꿔, 실행 때 `dummy_etch.json`의 지금 버전이 없으면 '기본-vN'을 넣는다(다른 프로파일이 있어도, 기존 행은 고치지 않음). 목록 요약에 `builtin`(latest·previous·null) 필드 추가(계약 변경). 다른 담당자 기록과 상태는 변경하지 않는다.
 
 > 2026-11-06 KST · FE -338(하수연, 기준 origin/dev `edac1667`, 로컬 구현·검증, 리뷰·dev 병합 전): 타임라인 원문 팝업의 양방향 스크롤을 위해 기존 getSource에 선택 커서 입력과 before_cursor/after_cursor 응답을 더했다. 최초 앞뒤 15행, 추가 페이지 15행, 서버 서명·작업/이벤트/파일 snapshot 결합·10분 만료이며 기존 경로/수정 확인·저장 EOF·1MiB 예산을 유지한다. 새 라우트·DB 변경 없음. 격리 원문 API 45개와 API 계약, FE 20개·Electron 양방향 스크롤 검증 통과. 실제 설비/패키징 검증은 별도다. [원문 API](SOURCE_API.md)·[팝업](TIMELINE_EVIDENCE_POPUP.md). 기존 BE 30개 집계와 다른 담당자 상태는 바꾸지 않는다.
 
@@ -102,7 +106,7 @@ Jira 완료, dev 병합, MR 검토 대기, 실제 외부 연동/목표 PC 검증
 | -78 | 이어진 | [사건 조회](INCIDENTS_API.md), 저장 후보·검증된 AI 분류·사용자 판단·근거. 실제 후보 연결은 -192 |
 | -81 | 이어진 | [정상 기준 API](BASELINES_API.md), 미리보기·버전/표본 관계·불변 상세·호환 목록. MR !153, dev 5e0a070 |
 | -86 | 이어진 | [이력·보존](HISTORY_API.md), 참조 보호·원자적 삭제·terminal 보관. MR !127, dev f1c5723 |
-| -87 | 이어진 | [Electron bridge](ELECTRON_BACKEND_BRIDGE.md), 기동/종료·연결 상태·고정 operationId. 현재 생성 bridge는 46개 동작(-82 · -83 · -187 비교 API 포함) |
+| -87 | 이어진 | [Electron bridge](ELECTRON_BACKEND_BRIDGE.md), 기동/종료·연결 상태·고정 operationId. 현재 생성 bridge는 47개 동작(-82 · -83 · -187 비교 API, -349 deleteProfile 포함) |
 | -90 | 이어진 | [사용자 판단](FEEDBACK_API.md), 확인/메모/분류 수정의 append 이력. dev 80d64b9·Jira 완료. FE 확인/관련 없음/메모는 -218 병합, 분류 수정 UI·실제 분석 검증은 후속 |
 | -18 | 강현지 | analysis/ordering.py, 시각 비교·로그 흐름 구간·역전 진단. dev 1e9fe1a |
 | -19 | 강현지 | analysis/pairing.py, Run–End·누락/중복/고아 End·경계·duration. MR !96, dev 24f0f68 |
@@ -191,7 +195,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 
 ## HTTP 계약과 기본 실행 상태
 
-현재 계약 **46개 동작 모두 implemented**다(-187 comparePatches가 마지막). implemented 표시는 app factory의 method/path/operationId와 대조한다. /api/openapi.json 자체는 이 46개 동작 집계에서 제외한 메타데이터 경로다. 생성 bridge도 implemented 46개이며 내부 JobContext 파일/저장 포트는 HTTP 수에 더하지 않는다.
+현재 계약 **47개 동작 모두 implemented**다(-349 deleteProfile이 마지막). implemented 표시는 app factory의 method/path/operationId와 대조한다. /api/openapi.json 자체는 이 47개 동작 집계에서 제외한 메타데이터 경로다. 생성 bridge도 implemented 47개이며 내부 JobContext 파일/저장 포트는 HTTP 수에 더하지 않는다.
 
 [ENDPOINTS](api/ENDPOINTS.md)는 [API_CONTRACT.json](api/API_CONTRACT.json)에서 생성하며 [API 안내](api/README.md)와 [백엔드 실행 안내](BACKEND_SETUP.md)를 함께 따른다. 앱 진입점·미리보기는 -84 run_job을 주입한다(MR !177/dev 1b0c084 병합 완료). 주입하지 않은 create_app 기본 executor=None이면 작업은 queued/awaiting_executor, 실제 AI provider가 없으면 AI 요청은 기존 503이다. health 성공은 DB/설정/중단 복구 준비이며 BE 2 분석·AI 접속 성공을 보증하지 않는다.
 
@@ -203,7 +207,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 
 | 원래 완료 조건 | 검토 판단과 근거 |
 | --- | --- |
-| P0 하위 작업이 실제 HTTP/SQLite에서 동작하고 API_CONTRACT.json과 일치 | 기반 구현·통합 검증 근거 있음. 계약 46개 모두 implemented, app factory 실제 라우트와 계약/생성 bridge 검사를 대조한다. 실제 DATA→BE 2→SQLite HTTP 연결은 -192/-194/-195/-227 기록을 따른다. 설치·성능까지 완료했다는 뜻은 아니다. |
+| P0 하위 작업이 실제 HTTP/SQLite에서 동작하고 API_CONTRACT.json과 일치 | 기반 구현·통합 검증 근거 있음. 계약 47개 모두 implemented, app factory 실제 라우트와 계약/생성 bridge 검사를 대조한다. 실제 DATA→BE 2→SQLite HTTP 연결은 -192/-194/-195/-227 기록을 따른다. 설치·성능까지 완료했다는 뜻은 아니다. |
 | 파일명·행·Timestamp 근거와 terminal 동결·후속 AI/feedback 구분 | [사건 통합](INCIDENT_INTEGRATION.md), [실제 조회](EXECUTIONS_API.md#실제-분석-결과-조회-검증), [판단 이력](FEEDBACK_API.md) 및 jobs/feedback 회귀가 근거다. [Toby 대조](TOBY_PAIRED_PIPELINE_RESULTS.md)는 실제 API 5/5, 원문 출처 46개 일치 기록이며 원인 정확도는 별도다. |
 | 취소·부분 실패·권한 오류·중복 접수·원문 유실·재기동 복구 | [작업 API](JOBS_API.md#실제-실패-응답), [중단 검증](JOBS_API.md#실제-실행기-중단-검증), [원문 API](SOURCE_API.md), [이력](HISTORY_API.md)와 관련 회귀에 근거가 있다. 실제 Windows ACL·프로세스 검사는 기존 -194/-195 기록과 이번 재실행 여부를 구분한다. |
 | 관련 MR의 dev 병합·코드/통합 검사·사용 안내 연결 | 기존 하위 39개는 Jira 완료이며 주요 통합/AI/번들 병합 커밋이 origin/dev에 포함됐다. 이번 정리 Task -292는 새로 추가된 미병합 작업이므로 문서 반영까지 완료한 상태로 세지 않는다. |
@@ -214,7 +218,7 @@ FE -218([사용자 판단 입력](INCIDENT_FEEDBACK_FRONTEND.md))도 dev ff33fe1
 
 - Jira: 고정 계획 30개와 -63 하위 39개 및 -193/-196/-200/-202/-203/-216/-228/-278을 재조회했다. 문서 작업 -292 추가 전/후의 하위 수를 구분한다.
 - Git: 최초 검토·아래 합성 회귀는 dev `e7bb7d8e` 기준이다. MR 준비 중 최신 origin/dev `f869bee3`(-240 합성 정상 기준 세트)을 fast-forward로 반영했다. 추가 변경은 생성기·해당 테스트·DATA 안내이며 API/저장/실행 코드 변경은 없다. -202 MR !246·-203 MR !231·-228 MR !240의 J-06 댓글과 Jira 완료도 재조회했다. 이 문서의 원격 MR/CI 결과는 실제 GitLab 기록을 따른다.
-- 계약: `scripts/check_api_contract.py`의 46개 operation·75개 성공/56개 거부/5개 본문 예시·문서 링크·생성 ENDPOINTS 검사, 계약 회귀 unittest 14개 및 `npm --prefix frontend run api:check`의 생성 bridge 46개 검사를 통과했다. 계약 도구는 Python 3.12.14에서 실행했다.
+- 계약: `scripts/check_api_contract.py`의 47개 operation·77개 성공/56개 거부/5개 본문 예시·문서 링크·생성 ENDPOINTS 검사, 계약 회귀 unittest 14개 및 `npm --prefix frontend run api:check`의 생성 bridge 47개 검사를 통과했다. 계약 도구는 Python 3.12.14에서 실행했다.
 - 합성 HTTP/SQLite 회귀: Windows·Python 3.14.10에서 `test_api.py`, `test_jobs_api.py`, `test_incident_integration.py`, `test_result_query_integration.py`, `test_job_failure_integration.py`, `test_executor_recovery.py`, `test_feedback_api.py`, `test_history_api.py`, `test_analyses_api.py` **218개 통과(133.30초)**. Windows ACL·실제 worker 취소/종료·재기동을 포함하며 외부 LLM은 호출하지 않았다.
 - 원문 회귀: 같은 Python 3.14.10에서 `test_events_api.py` **40개 통과(12.18초)**. 원문 유실/변경·권한·작업 격리·파일명/행/시각·읽기 범위를 확인했다. 위 회귀와 합계 258개이며 slow·전체 백엔드·최신 설치본·실모델 검증으로 확대 해석하지 않는다.
 - 실행 환경: 캐시의 Python 3.14.10과 기존 테스트 의존성을 작업용 임시 폴더에서 재사용하되 import 경로는 이 체크아웃을 가리키는지 확인했다. 초기 기본 임시 경로/3.12 실행은 환경 준비 오류로 중단하고, 최종 회귀는 명시적 작업 폴더 `--basetemp`와 Python 3.14.10으로 수행했다. 폐기한 실행을 통과 수에 더하지 않았다. 두 최종 회귀 실행의 경고는 Starlette TestClient의 httpx 사용 중단 예정 안내 각 1개다.

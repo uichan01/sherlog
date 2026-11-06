@@ -2,7 +2,7 @@
 
 > API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.
 
-계약 46개 동작 중 구현 46개·계획 0개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
+계약 47개 동작 중 구현 47개·계획 0개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
 
 범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.
 
@@ -32,7 +32,7 @@
 
 구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-11 · 요구사항: FR-01, FR-03, FR-21
 
-GET의 단일 strong ETag를 If-Match로 받아 전체 설정을 원자적으로 교체한다. 누락 428, 불일치/weak/wildcard/다중 값 412. 마지막 PM 삭제·승인 프로파일/정상 기준 범위 불일치 409. 결과 위치는 기동 시 처음 지정하며 실행 중 경로 변경은 빈 DB도 409로 거부한다. 활성/과거 작업 snapshot은 바꾸지 않는다. 루트 접근 성공 여부는 저장하지 않고 카탈로그에서 다시 확인한다.
+GET의 단일 strong ETag를 If-Match로 받아 전체 설정을 원자적으로 교체한다. 누락 428, 불일치/weak/wildcard/다중 값 412. 승인 프로파일/정상 기준 범위 불일치 409. 모듈을 모두 지운 빈 목록도 저장한다(-351, 이때 default_module_id는 null). 결과 위치는 기동 시 처음 지정하며 실행 중 경로 변경은 빈 DB도 409로 거부한다. 활성/과거 작업 snapshot은 바꾸지 않는다. 루트 접근 성공 여부는 저장하지 않고 카탈로그에서 다시 확인한다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -169,6 +169,21 @@ profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인�
 | query | `profile_version` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
 
 성공: `200` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `404`, `409`, `503`.
+
+## `deleteProfile` — 파싱 프로파일 삭제
+
+`DELETE /api/profiles/detail`
+
+구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
+
+-349: 아무 데도 쓰이지 않는 프로파일 행 하나만 지운다(그 행의 검증·생성 기록 포함). 이 프로파일로 접수한 분석, 이 프로파일로 만든 정상 기준, 모듈의 기본 프로파일 지정, 앱 기본 프로파일의 최신 버전 중 하나라도 있으면 409 PROFILE_IN_USE로 거부하고 error.details에 이유별 field(analysis_job·normal_baseline·modules·builtin)와 건수를 담는다. 다른 행·분석 결과·원본 로그는 바꾸지 않는다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `profile_version` | string | 예 | DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음. |
+| header | `If-Match` | string | 예 | GET 응답 ETag. 누락 428, 변경되었으면 412. DB 컬럼을 추가하지 않고 계산. |
+
+성공: `204` 본문 없음. 오류: `401`, `403`, `422`, `500`, `409`, `412`, `428`, `404`, `503`.
 
 ## `replaceProfileDraft` — 프로파일 초안 수정
 
@@ -1133,7 +1148,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
-| `modules` | ModuleConfig[] | 예 | 첫 설치는 빈 배열 허용. 등록 후 마지막 PM 삭제 불가. |
+| `modules` | ModuleConfig[] | 예 | 빈 배열 허용(첫 설치, -351부터 등록 뒤 마지막 PM 삭제도). 빈 배열이면 default_module_id는 null. |
 | `alarm_roots` | object | 예 | 이전 설정 호환: 설비 식별번호 → 알람 루트(등록된 설비 키만). 모듈에 alarm_root가 있으면 그 값을 쓴다(-234, 알람 로그는 PM마다 하나) |
 | `default_module_id` | string / null | 예 | 기본 선택 모듈의 module_id 또는 null. |
 | `defaults` | Policy | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |

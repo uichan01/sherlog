@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { settingsView, settingsWrite, savedSettingsMatch, createBackendSettingsAdapter, emptyBackendSettings } from '../src/renderer/src/analysis-settings/backendAdapter.ts'
-import { settingsProblems, SettingsModel } from '../src/renderer/src/analysis-settings/model.ts'
+import { settingsProblems, SettingsModel, alarmFileRule } from '../src/renderer/src/analysis-settings/model.ts'
 import { PmCandidatesModel } from '../src/renderer/src/analysis-settings/pmCandidates.ts'
 const root={path_template:'C:\\logs\\{날짜}',source_type:'SYNTHETIC',masking_scope:'unit'}
 const module=(id,equipment)=>({module_id:id,equipment_id:equipment,pm:'Module1',aliases:['PM6'],root,alarm_root:null,default_profile_version:null,default_baselines:[]})
@@ -49,16 +49,16 @@ test('equipment alarm picker blocks navigation/save and updates only the selecte
  assert.deepEqual(m.snapshot().draft.alarmRoots.EQ2,fixture().alarm_roots.EQ2);m.dispose()
 })
 
-test('-234: each PM keeps its own alarm root; folder pick means YYYYMMDD.log inside the folder',async()=>{
+test('-234: each PM keeps its own alarm root; folder pick means YYYYMMDD.log inside the folder; -351: a saved file-named template still loads',async()=>{
  const original=fixture();original.modules[0].alarm_root={...root,path_template:'D:\\pm1-alarm\\{날짜}.log'}
  const view=settingsView(original);assert.equal(view.modules[0].alarmRoot.path_template,'D:\\pm1-alarm\\{날짜}.log');assert.equal(view.modules[1].alarmRoot,null)
  assert.deepEqual(settingsWrite(view,original),original)
  view.modules[1].alarmRoot={path_template:'relative\\{날짜}.log',source_type:'REAL',masking_scope:''};assert.ok(settingsProblems(view,true).some(x=>/알람/.test(x)))
- const api={getConnectionStatus:async()=>({state:'ready'}),getSettings:async()=>({ok:true,data:fixture(),etag:'"1"'})}
+ const saved=fixture();saved.modules[0].alarm_root={...root,path_template:'D:\\Alarm\\PM1\\alarm_{날짜}.txt'}  // made by the removed 파일로 지정
+ const api={getConnectionStatus:async()=>({state:'ready'}),getSettings:async()=>({ok:true,data:saved,etag:'"1"'})}
  const m=new SettingsModel(createBackendSettingsAdapter(api),emptyBackendSettings());await m.load()
- await m.pickModuleAlarm('id-2',async()=>({status:'selected',path:'E:\\SCAMS\\PM2_alarm\\'}),true)
- assert.equal(m.snapshot().draft.modules[1].alarmRoot.path_template,'E:\\SCAMS\\PM2_alarm\\{날짜}.log');assert.equal(m.snapshot().draft.modules[0].alarmRoot,null)
- await m.pickModuleAlarm('id-1',async()=>({status:'selected',path:'D:\\Alarm\\PM1\\20261028.txt'}),false)
- assert.equal(m.snapshot().draft.modules[0].alarmRoot.path_template,'D:\\Alarm\\PM1\\{날짜}.txt')
- await m.pickModuleAlarm('id-1',async()=>({status:'cancelled'}),true);assert.equal(m.snapshot().draft.modules[0].alarmRoot.path_template,'D:\\Alarm\\PM1\\{날짜}.txt')
+ assert.equal(m.snapshot().error,'');assert.equal(alarmFileRule(m.snapshot().draft.modules[0].alarmRoot.path_template),'alarm_{날짜}.txt')
+ await m.pickModuleAlarm('id-2',async()=>({status:'selected',path:'E:\\SCAMS\\PM2_alarm\\'}))
+ assert.equal(m.snapshot().draft.modules[1].alarmRoot.path_template,'E:\\SCAMS\\PM2_alarm\\{날짜}.log');assert.equal(m.snapshot().draft.modules[0].alarmRoot.path_template,'D:\\Alarm\\PM1\\alarm_{날짜}.txt')
+ await m.pickModuleAlarm('id-2',async()=>({status:'cancelled'}));assert.equal(m.snapshot().draft.modules[1].alarmRoot.path_template,'E:\\SCAMS\\PM2_alarm\\{날짜}.log')
 })

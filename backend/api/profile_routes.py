@@ -33,7 +33,7 @@ async def profile_input(request: Request):
             invalid('query')
     if 'limit' in request.query_params and re.fullmatch(r'[0-9]+',request.query_params['limit']) is None:
         invalid('limit')
-    if request.method == 'GET' or path.endswith('/approve'):
+    if request.method in ('GET','DELETE') or path.endswith('/approve'):
         async for chunk in request.stream():
             if chunk:
                 invalid('body')
@@ -99,6 +99,13 @@ def get_profile(profile_version: Version,response: Response,service: Service):
     value,tag=service.get(profile_version)
     response.headers['ETag']=tag;response.headers['Cache-Control']='no-store'
     return value
+
+
+@router.delete('/detail',operation_id='deleteProfile',status_code=204,
+               dependencies=[Depends(profile_input)],responses=EDIT_ERRORS,openapi_extra=MATCH)
+async def delete_profile(profile_version: Version,request: Request,service: Service):
+    await service.delete(profile_version,edit_tag(request))
+    return Response(status_code=204,headers={'Cache-Control':'no-store'})
 
 
 @router.put('/draft',operation_id='replaceProfileDraft',response_model=ProfileRecord,

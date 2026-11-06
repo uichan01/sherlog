@@ -3,3 +3,5 @@
 .module-paths-body .selection-main.settings-main { padding:0; max-width:none; width:100%; }
 .module-paths-body .settings-panel { padding:var(--space-4); }
 .module-paths-body .settings-table { min-width:680px; }
+/* -351: the outline variant's border is faint in the light theme; the footer button uses the control line token in both themes */
+.module-paths-dialog [data-slot='dialog-footer'] .sh-button[data-variant='outline'] { border: 1px solid var(--line-control); }
