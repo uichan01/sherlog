@@ -123,9 +123,9 @@ export class SettingsModel {
   // make the next 모듈 추가 discovery BUSY. A newer run waits for the older one, which stops at its next module.
   private refreshSerial=0
   private refreshChain=Promise.resolve()
-  private refreshChecks(){const serial=++this.refreshSerial;this.refreshChain=this.refreshChain.then(()=>this.runChecks(serial)).catch(()=>undefined);return this.refreshChain}
-  private async runChecks(serial:number){
-    const generation=this.generation
+  // -341: the generation is taken when a run is asked for, so a run still queued when the dialog closes (dispose) never starts.
+  private refreshChecks(){const serial=++this.refreshSerial,generation=this.generation;this.refreshChain=this.refreshChain.then(()=>this.runChecks(serial,generation)).catch(()=>undefined);return this.refreshChain}
+  private async runChecks(serial:number,generation:number){
     for(const row of [...this.state.draft.modules]){
       if(serial!==this.refreshSerial||generation!==this.generation)return
       if(this.state.checking[row.id]||pathProblem(row.pathTemplate))continue

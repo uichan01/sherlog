@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createBackendCatalogAdapter } from '../src/renderer/src/log-selection/backendAdapter.ts'
 import { SelectionModel } from '../src/renderer/src/log-selection/model.ts'
+import { SettingsModel } from '../src/renderer/src/analysis-settings/model.ts'
+import { createBackendSettingsAdapter, emptyBackendSettings } from '../src/renderer/src/analysis-settings/backendAdapter.ts'
 const ok=(data,etag=null)=>({ok:true,status:200,data,etag})
 const setting=()=>({modules:[{module_id:'PM1',equipment_id:'EQ1',pm:'PM1',root:{path_template:'C:\\logs\\{날짜}'}},{module_id:'PM2',equipment_id:'EQ1',pm:'PM2',root:{path_template:'D:\\missing\\{날짜}'}}],default_module_id:'PM1'})
 const page=(items,next=null,previous=null)=>({items,page:{next_cursor:next,previous_cursor:previous,provisional:false}})
@@ -76,4 +78,65 @@ test('rapid month changes wait for uncancellable IPC and skip a cancelled queued
  await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(calls,['202610']);release()
  await cancelled;await cancelledMiddle;assert.deepEqual((await latest).map(day=>day.date),['20261215'])
  assert.deepEqual(calls,['202610','202612'])
+})
+
+// -341: the BE runs at most 2 path scans at once (CatalogRunner). Closing 모듈·경로 관리 after a save sends three:
+// the dialog's check still running (IPC is not cancelled), the App settings reload's -315 check and the log selection reload.
+const RETRY=20
+const apiSettings=()=>({modules:[['PM1','C:\\logs\\{날짜}\\PM1'],['PM2','D:\\missing\\{날짜}']].map(([id,path])=>({module_id:id,equipment_id:'EQ1',pm:id,aliases:[],root:{path_template:path,source_type:'SYNTHETIC',masking_scope:''},alarm_root:null,default_profile_version:null,default_baselines:[]})),
+ alarm_roots:{},default_module_id:'PM1',defaults:{missing_end_minutes:10,deviation_percent:5,ai_enabled:false,max_evidence_lines:100,rules_version:'1'},result_directory:'C:\\results',retention_count:20,remember_last_selection:true})
+function limitedBackend(){
+ let settings=apiSettings(),tag=1,active=0,gate=null;const busy=[],calls=[]
+ const BUSY={ok:false,status:503,error:{code:'BUSY',message:'경로 조회가 혼잡합니다.',retryable:true}}
+ async function scan(name,answer){
+  calls.push(name);if(active>=2){busy.push(name);return BUSY}
+  active++;try{await (gate?gate.promise:new Promise(resolve=>setTimeout(resolve,2)));return answer()}finally{active--}
+ }
+ const api={getConnectionStatus:async()=>({state:'ready',code:null}),getSettings:async()=>ok(structuredClone(settings),`"${tag}"`),
+  replaceSettings:async({if_match,body})=>{if(if_match!==`"${tag}"`)return {ok:false,status:412,error:{code:'EDIT_CONFLICT'}};settings=structuredClone(body);tag++;return ok(structuredClone(settings),`"${tag}"`)},
+  checkModule:({query})=>scan(`check ${query.module_id}`,()=>ok({module_id:query.module_id,state:query.module_id==='PM1'?'available':'missing'})),
+  listLogDates:({query})=>scan(`dates ${query.module_id}`,()=>query.module_id==='PM1'?ok(page([{date:`${query.month}15`,analyzed:false}])):{ok:false,status:404,error:{code:'ROOT_NOT_FOUND'}}),
+  listCatalogFiles:({query})=>scan('files',()=>ok({...page([{...file(),date:query.target_date}]),total_files:1}))}
+ return {api,busy,calls,get active(){return active},hold(){let release;gate={promise:new Promise(resolve=>release=resolve)};return ()=>{gate=null;release()}}}
+}
+async function until(done,label){const end=Date.now()+3000;while(!done()){if(Date.now()>end)throw Error(`timed out: ${label}`);await new Promise(resolve=>setTimeout(resolve,1))}}
+const settled=model=>{const s=model.snapshot();return s.loaded&&!s.saving&&s.draft.modules.every(row=>!s.checking[row.id]&&(s.checks[row.id]||s.checkErrors[row.id])&&s.dates[row.id]&&!s.dates[row.id].loading)}
+const settingsModel=api=>new SettingsModel(createBackendSettingsAdapter(api,RETRY),emptyBackendSettings())
+const selectionModel=api=>new SelectionModel(createBackendCatalogAdapter(api,()=>new Date(2026,10,6),RETRY))
+
+for(const first of ['App settings','log selection'])test(`-341: a check that overlaps the reload after a module save is retried, so no module stays 확인 실패 (${first} reloads first)`,async()=>{
+ const be=limitedBackend(),dialog=settingsModel(be.api);await dialog.load();await until(()=>settled(dialog),'dialog checks')
+ const release=be.hold()
+ assert.equal(await dialog.updateModule('PM2',{pathTemplate:'D:\\moved\\{날짜}'}),true)
+ await until(()=>be.active===1,'check after the save');dialog.dispose()  // 로그 선택으로 돌아가기 while that check runs
+ const app=settingsModel(be.api),selection=selectionModel(be.api),start=[()=>app.load(),()=>selection.loadRegistered()]
+ if(first==='log selection')start.reverse()
+ const reload=[start[0]()];await until(()=>be.active===2,'second scan');reload.push(start[1]())
+ await until(()=>be.busy.length>0,'the third scan hits the limit');release()
+ await Promise.all(reload);await until(()=>settled(app),'app checks')
+ const [pm1,pm2]=selection.snapshot().modules
+ assert.equal(pm1.access,'available');assert.equal(pm2.access,'missing')  // a real missing path still shows as missing
+ assert.equal(app.snapshot().checks.PM1?.status,'available');assert.equal(app.snapshot().checks.PM2?.status,'missing')
+ assert.deepEqual(Object.values(app.snapshot().checkErrors).filter(Boolean),[]);assert.equal(app.snapshot().dates.PM1.error,'')
+ assert.equal(selection.blockedReason(),'로그가 있는 날짜 선택 필요')
+ app.dispose();selection.dispose()
+})
+test('-341: still busy after one retry says the path scan is busy, never 확인 실패 or 경로와 권한',async()=>{
+ const be=limitedBackend(),app=settingsModel(be.api);await app.load();await until(()=>settled(app),'app checks')
+ for(const [name,label] of [['checkModule','check'],['listLogDates','dates']])be.api[name]=async({query})=>{be.calls.push(`${label} ${query.module_id}`);return {ok:false,status:503,error:{code:'BUSY',message:'busy',retryable:true}}}
+ be.calls.length=0;await app.updateModule('PM1',{pathTemplate:'C:\\other\\{날짜}\\PM1'});await until(()=>settled(app),'busy check')
+ assert.deepEqual(be.calls.filter(call=>call.endsWith('PM1')),['check PM1','check PM1','dates PM1','dates PM1'])  // one retry each, no more
+ assert.equal(app.snapshot().checks.PM1,undefined);assert.equal(app.snapshot().checkErrors.PM1,'경로 조회가 바쁨 · 잠시 뒤 다시 확인')
+ assert.equal(app.snapshot().dates.PM1.error,'경로 조회가 바쁨 · 잠시 뒤 다시 확인')
+ const selection=selectionModel(be.api);await selection.loadRegistered()
+ assert.deepEqual(selection.snapshot().modules.map(row=>row.access),['busy','busy'])
+ assert.equal(selection.blockedReason(),'경로 조회가 바쁨 · 잠시 뒤 목록 새로고침')
+ app.dispose();selection.dispose()
+})
+test('-341: other check failures are not retried and still show as 확인 실패',async()=>{
+ const be=limitedBackend();be.api.checkModule=async({query})=>{be.calls.push(`check ${query.module_id}`);return {ok:false,status:503,error:{code:'ROOT_UNAVAILABLE'}}}
+ const selection=selectionModel(be.api);await selection.loadRegistered()
+ assert.deepEqual(selection.snapshot().modules.map(row=>row.access),['error','error']);assert.deepEqual(be.calls,['check PM1','check PM2'])
+ assert.equal(selection.blockedReason(),'접근 가능한 모듈 없음 · 경로와 권한 확인')
+ selection.dispose()
 })

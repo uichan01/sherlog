@@ -25,7 +25,12 @@ export function patchBand(row: Pick<ApiPatchStepRow, 'delta_percent'>, orange: n
   const size = Math.abs(row.delta_percent)
   return size >= red ? 'red' : size >= orange ? 'orange' : 'none'
 }
-export const byDelta = (rows: ApiPatchStepRow[]) => [...rows].sort((a, b) => (b.delta_percent === null ? -1 : Math.abs(b.delta_percent)) - (a.delta_percent === null ? -1 : Math.abs(a.delta_percent)))
+// 공정 전체를 먼저, Step 번호와 반복 회차를 숫자 오름차순으로 표시한다.
+// 번호가 없는 항목은 끝에 두고, 같은 순위의 항목은 응답 순서를 유지한다.
+export const byStepOrder = (rows: ApiPatchStepRow[]) => {
+  const number = (row: ApiPatchStepRow) => row.key === 'process' ? -1 : Number(/^step:([0-9]+):/.exec(row.key)?.[1] ?? Infinity)
+  return [...rows].sort((a, b) => number(a) - number(b) || a.occurrence - b.occurrence)
+}
 
 const reasons: Record<string, string> = { not_in_before: 'A에 없음', not_in_after: 'B에 없음', zero_reference: 'A 값 0', missing_item: '관측 항목 없음', reference_unavailable: '기준 항목 없음', unit_mismatch: '단위 불일치' }
 export const patchReason = (value: string) => reasons[value] ?? value

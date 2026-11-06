@@ -3,7 +3,7 @@ import { ComparisonWorkspace } from '../comparison-api/ComparisonWorkspace'
 import { ModuleComparisonScreen } from '../comparison-api/ModuleComparisonScreen'
 import { SherlogSelect } from '../../components/ui/select'
 import { Incidents, LogMinimap } from './FollowupScreens'
-import { ArrowLeft, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, ChartGantt, FileSearch, SlidersHorizontal } from 'lucide-react'
 import { CsvExport } from './CsvExport'
 import { ResultTargetSwitcher } from './ResultTargetSwitcher'
 import { EvidencePresentation } from './FloatingEvidence'
@@ -19,7 +19,7 @@ import { Card } from '../../components/ui/card'
 import { Badge } from '../../components/ui/badge'
 import { Alert, AlertTitle, AlertDescription } from '../../components/ui/alert'
 import { SelectableTableRow } from '../../components/ui/selectable-table-row'
-import { attribute, duration, executionStatus, processId, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
+import { attribute, duration, executionStatus, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
 import '../style.css'
 import './style.css'
 
@@ -28,14 +28,10 @@ const viewTitles={list:'공정 분석 결과',detail:'실행 상세',timeline:'�
 // -319: time of day; the date only when an event is not on the analysed day (a process can cross midnight)
 const logTime=(ts:string|null|undefined,day:string)=>{if(!ts)return '—';const [date,time]=ts.split('T');return time===undefined||date===day?time??date:`${date.slice(5).replace('-','/')} ${time}`}
 // -318: the process key (LOT_PJ@time / PJ@time) first, then type·recipe·start
-function timelineLabel(load:{data:ApiExecution|null;error:string},id:string,day:string){const row=load.data;if(!row||row.execution_id!==id)return load.error?'공정 정보 조회 실패':'공정 정보 조회 중';const key=row.attributes.process_key;return [key.state==='confirmed'?processId(row):null,row.process_type,attribute(row.attributes.recipe),row.start_ts?`${logTime(row.start_ts,day)} 시작`:null].filter(Boolean).join(' · ')}
+function timelineLabel(load:{data:ApiExecution|null;error:string},id:string,day:string){const row=load.data;if(!row||row.execution_id!==id)return load.error?'공정 정보 조회 실패':'공정 정보 조회 중';const key=row.attributes.process_key;return [key.state==='confirmed'?key.value:null,row.process_type,attribute(row.attributes.recipe),row.start_ts?`${logTime(row.start_ts,day)} 시작`:null].filter(Boolean).join(' · ')}
 const executionTone=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'stopped':row.pairing_status==='paired'?'normal':row.pairing_status==='range_cut'||row.pairing_status==='boundary_only'?'unknown':'warning'
 const executionTime=(value:string|null)=>value?value.includes('T')?value.split('T')[1]:value:'—'
 const executionDuration=(row:ApiExecution)=>row.duration.value_ms===null?'—':row.duration.value_ms>=1000?`${(row.duration.value_ms/1000).toLocaleString('ko-KR',{maximumFractionDigits:3})}s`:`${row.duration.value_ms.toLocaleString('ko-KR',{maximumFractionDigits:3})}ms`
-const executionMetric=(row:ApiExecution,key:'candidate_count'|'alarm_count')=>{
-  const value=row.metrics[key]
-  return typeof value==='number'&&Number.isFinite(value)||typeof value==='string'&&value.trim()?String(value):'—'
-}
 function Panel({title,children,actions,className='' }:{title:string;children:ReactNode;actions?:ReactNode;className?:string}){return <Card className={`result-panel ${className}`.trim()} role="region" aria-label={title}><div className="result-panel-heading"><h2 tabIndex={-1}>{title}</h2>{actions}</div><div className="actual-result-content">{children}</div></Card>}
 function ReadState({value,retry}:{value:{loading:boolean;error:string};retry:()=>void}){return <>{value.loading&&<p role="status">서버에서 조회 중…</p>}{value.error&&<Alert variant="destructive" role="alert"><AlertTitle>실제 결과 조회 실패</AlertTitle><AlertDescription>{value.error}</AlertDescription><Button variant="outline" onClick={retry}>다시 조회</Button></Alert>}</>}
 function Pages({page,busy,onPage}:{page:ApiPageInfo;busy:boolean;onPage:(cursor:string)=>void}){return <nav className="result-toolbar" aria-label="서버 결과 페이지">{page.provisional&&<span>진행 중 잠정 목록 · 자동 갱신 안 함</span>}<Button variant="outline" disabled={busy||!page.previous_cursor} onClick={()=>onPage(page.previous_cursor!)}>이전 페이지</Button><Button variant="outline" disabled={busy||!page.next_cursor} onClick={()=>onPage(page.next_cursor!)}>다음 페이지</Button><span className="caption">현재 페이지 항목만 표시 · 전체 건수와 구분</span></nav>}
@@ -52,18 +48,16 @@ function Executions({data,busy,pairProcesses=false,onSelect,onTimeline,onPage}:{
     const post=pairedPosts.get(row.execution_id)  // 같은 웨이퍼로 연결된 POST만 PROC 바로 아래
     if(post)displayRows.push(post)
   }
-  return <><div className="result-table-scroll"><table className="sl-table actual-executions" aria-label="실제 공정 실행 목록"><thead><tr>{['공정 ID','공정','레시피','슬롯','시작','소요','후보','알람','상태','보기'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{displayRows.map(row=>{
+  return <><div className="result-table-scroll"><table className="sl-table actual-executions" aria-label="실제 공정 실행 목록"><thead><tr>{['공정 ID','공정','레시피','슬롯','시작','소요','상태','보기'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{displayRows.map(row=>{
     return <tr key={row.execution_id} className={row.process_type==='POST'?'result-post':''}>
-      <td className="mono-2 actual-process-key" title={`Job ID ${attribute(row.attributes.process_key)}`}>{processId(row)}</td>
+      <td className="mono-2 actual-process-key" title={`${attribute(row.attributes.process_key)} · Run PROCESS 줄의 LOT_PJ@시각(POST는 PJ@시각)`}>{attribute(row.attributes.process_key)}</td>
       <td>{show(row.process_type)}</td>
       <td>{attribute(row.attributes.recipe)}</td>
       <td>{attribute(row.attributes.slot)}</td>
       <td className="mono-2">{executionTime(row.start_ts)}</td>
       <td title={`${row.duration.method} · ${row.duration.reason||'저장된 시각 근거'}`}>{executionDuration(row)}</td>
-      <td title="서버 집계 없으면 —">{executionMetric(row,'candidate_count')}</td>
-      <td title="서버 집계 없으면 —">{executionMetric(row,'alarm_count')}</td>
       <td><Badge variant="outline" title={`${show(row.end_status)} · ${row.pairing_status}`} className={`result-status is-${executionTone(row)}`}>{executionStatus(row)}</Badge></td>
-      <td><div className="result-row-actions"><Button variant="link" size="sm" disabled={row.execution_type!=='process'} aria-label={`실행 ${row.execution_id} 타임라인`} onClick={event=>{event.stopPropagation();onTimeline(row.execution_id)}}>타임라인</Button><Button variant="link" size="sm" aria-label={`실행 ${row.execution_id} 상세`} onClick={event=>{event.stopPropagation();onSelect(row.execution_id)}}>상세</Button></div></td>
+      <td><div className="result-row-actions"><Button variant="ghost" size="icon-sm" title="타임라인 보기" disabled={row.execution_type!=='process'} aria-label={`실행 ${row.execution_id} 타임라인`} onClick={event=>{event.stopPropagation();onTimeline(row.execution_id)}}><ChartGantt aria-hidden="true"/></Button><Button variant="ghost" size="icon-sm" title="상세 보기" aria-label={`실행 ${row.execution_id} 상세`} onClick={event=>{event.stopPropagation();onSelect(row.execution_id)}}><FileSearch aria-hidden="true"/></Button></div></td>
     </tr>
   })}</tbody></table></div>{!data.items.length&&<p className="result-empty" role="status">조건에 맞는 저장 실행 없음 · 빈 목록은 정상이라는 뜻이 아님</p>}<Pages page={data.page} busy={busy} onPage={onPage}/></>
 }

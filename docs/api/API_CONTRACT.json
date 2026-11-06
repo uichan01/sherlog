@@ -11995,6 +11995,21 @@
                 "type": "null"
               }
             ]
+          },
+          "builtin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "latest",
+                  "previous"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "앱 기본 프로파일(-348): 'latest'는 가장 높은 버전의 기본, 'previous'는 지난 분석이 참조할 수 있어 남긴 이전 기본, 아니면 null"
           }
         },
         "required": [
@@ -12004,7 +12019,8 @@
           "status",
           "source",
           "log_types",
-          "can_proceed"
+          "can_proceed",
+          "builtin"
         ],
         "description": "프로파일 목록. 규칙 JSON·샘플 원문·생성 응답은 상세에서만 조회."
       },

@@ -36,7 +36,8 @@ export class BackendProfileModel {
         if(settings&&!filter){const module=settings.modules.find(row=>row.module_id===this.logs.moduleId);if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('선택 후 모듈 경로가 바뀜 · 로그 선택에서 다시 확인 필요');preferred=module.default_profile_version||null}
         if(serial!==this.listSerial||this.state.selectedId)return
         if(preferred)await this.select(preferred)
-        else if(page.items.length)await this.select(page.items.find(row=>row.status==='approved')?.profile_version||page.items[0].profile_version)
+        // -348: without a module default the app's latest built-in profile comes first, then any approved one
+        else if(page.items.length)await this.select(page.items.find(row=>row.builtin==='latest')?.profile_version||page.items.find(row=>row.status==='approved')?.profile_version||page.items[0].profile_version)
       }
     }catch(error){if(serial===this.listSerial)this.patch({listing:false,listError:error instanceof Error?error.message:'목록 불러오기 실패'})}
   }

@@ -31,21 +31,15 @@
 .actual-result-main pre { overflow:auto;max-height:300px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--font-mono); }
 .actual-result-main .result-table-scroll { max-height:500px;overflow:auto; }
 .actual-result-main table { width:100%; }.actual-result-main table thead th { position:sticky;top:0;z-index:1;background:var(--surface-subtle); }
-.actual-executions { width:100%;min-width:0;table-layout:fixed;font-size:13px; }.actual-timeline { min-width:1100px; }
-.actual-executions th:nth-child(1),.actual-executions td:nth-child(1){width:22%}
-.actual-executions th:nth-child(2),.actual-executions td:nth-child(2){width:6%}
-.actual-executions th:nth-child(3),.actual-executions td:nth-child(3){width:9%}
-.actual-executions th:nth-child(4),.actual-executions td:nth-child(4){width:5%}
-.actual-executions th:nth-child(5),.actual-executions td:nth-child(5){width:10%}
-.actual-executions th:nth-child(6),.actual-executions td:nth-child(6){width:9%}
-.actual-executions th:nth-child(7),.actual-executions td:nth-child(7){width:5%;text-align:center}
-.actual-executions th:nth-child(8),.actual-executions td:nth-child(8){width:5%;text-align:center}
-.actual-executions th:nth-child(9),.actual-executions td:nth-child(9){width:14%}
-.actual-executions th:nth-child(10),.actual-executions td:nth-child(10){width:15%}
+.actual-executions { width:100%;min-width:0;table-layout:auto;font-size:13px; }
+/* -343: every column hugs its content with the same side padding so fields sit evenly apart; the last column (보기) takes the rest */
+.sl-table.actual-executions th,.sl-table.actual-executions td { width:1%;padding-inline:16px;white-space:nowrap; }
+.sl-table.actual-executions th:first-child,.sl-table.actual-executions td:first-child { padding-left:24px; }
+.sl-table.actual-executions th:last-child,.sl-table.actual-executions td:last-child { width:auto; }.actual-timeline { min-width:1100px; }
 .actual-executions td { white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
 .actual-executions .result-status { display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px; }
-.actual-executions .result-row-actions { display:flex;align-items:center;justify-content:flex-start;gap:0;white-space:nowrap; }
-.actual-executions .result-row-actions .sh-button { min-width:0;padding-inline:6px;font-size:12px; }
+.actual-executions .result-row-actions { display:flex;align-items:center;justify-content:flex-start;gap:var(--space-1);white-space:nowrap; }
+.actual-executions .result-row-actions .sh-button { min-width:0;color:var(--accent); }  /* -344: icon buttons, name on hover */
 .actual-result-main td { max-width:350px;overflow-wrap:anywhere; }.actual-message { white-space:pre-wrap;overflow-wrap:anywhere; }
 .actual-timeline tr.is-error { background:var(--danger-weak); }.actual-timeline tr.is-warn { background:var(--warning-weak); }
 .actual-timeline tr[aria-selected='true'] { outline:1px solid var(--accent);outline-offset:-1px;background:var(--accent-weak); }
@@ -63,8 +57,8 @@
 .actual-execution-filters .sh-button[data-size='icon'] { border-color:var(--line-control);background:var(--surface);color:var(--fg-secondary); }
 .actual-execution-filters .sh-button[data-size='icon']:hover { border-color:var(--accent);color:var(--accent);background:var(--accent-weak); }
 .actual-list-loading { position:absolute;z-index:2;right:var(--space-4);top:var(--space-3);margin:0!important;padding:var(--space-1) var(--space-2);border:1px solid var(--accent);border-radius:var(--radius-s);background:var(--accent-weak);color:var(--accent-ink);font-size:12px; }
-.actual-list-panel .result-table-scroll { max-height:none;overflow-x:hidden; }
-.actual-list-panel .actual-executions th,.actual-list-panel .actual-executions td { padding:10px 8px; }
+.actual-list-panel .result-table-scroll { max-height:none;overflow-x:auto; }  /* -343: full Job IDs are never clipped; scroll on narrow windows */
+.actual-list-panel .actual-executions th,.actual-list-panel .actual-executions td { padding-block:10px; }
 .actual-list-panel .actual-executions tbody tr { height:58px; }
 .actual-list-panel .actual-result-content>nav { min-height:60px;margin-top:auto;padding:var(--space-3) var(--space-4);border-top:1px solid var(--line); }
 .actual-detail-heading { display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-4); }

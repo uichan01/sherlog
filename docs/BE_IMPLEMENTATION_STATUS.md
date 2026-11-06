@@ -1,8 +1,10 @@
 # BE 구현 현황과 남은 작업
 
+> 2026-11-06 KST · -348(금준영, 기준 origin/dev `86bc5f6`, 로컬 검증·dev 미병합): 앱 기본 프로파일을 빈 저장소일 때만 넣던 -310을 바꿔, 실행 때 `dummy_etch.json`의 지금 버전이 없으면 '기본-vN'을 넣는다(다른 프로파일이 있어도, 기존 행은 고치지 않음). 목록 요약에 `builtin`(latest·previous·null) 필드 추가(계약 변경). 다른 담당자 기록과 상태는 변경하지 않는다.
+
 > 2026-11-06 KST · FE -338(하수연, 기준 origin/dev `edac1667`, 로컬 구현·검증, 리뷰·dev 병합 전): 타임라인 원문 팝업의 양방향 스크롤을 위해 기존 getSource에 선택 커서 입력과 before_cursor/after_cursor 응답을 더했다. 최초 앞뒤 15행, 추가 페이지 15행, 서버 서명·작업/이벤트/파일 snapshot 결합·10분 만료이며 기존 경로/수정 확인·저장 EOF·1MiB 예산을 유지한다. 새 라우트·DB 변경 없음. 격리 원문 API 45개와 API 계약, FE 20개·Electron 양방향 스크롤 검증 통과. 실제 설비/패키징 검증은 별도다. [원문 API](SOURCE_API.md)·[팝업](TIMELINE_EVIDENCE_POPUP.md). 기존 BE 30개 집계와 다른 담당자 상태는 바꾸지 않는다.
 
-> 2026-11-06 KST · -336 공정별 사건 후보 수·알람 수(강현지, 기준 origin/dev `edac166`, 로컬 검증·dev 미병합): 실행 목록·상세의 process 행 `metrics`에 `candidate_count`(가장 가까운 상위 process로 귀속, D04 '주의'와 같은 규칙)·`alarm_count`(공정 시간 안 `alarm_act`)를 조회 때 계산해 더한다. 작업 진행 중·시각 없음·한도 초과는 null. 저장 구조·API 계약 형식(metrics는 자유 객체) 변경 없음. [실행 조회](EXECUTIONS_API.md#공정별-사건-후보-수알람-수--336). 합성 `synthetic_logs/team` 10-06 PM1~PM3에서 중단 공정마다 후보 1, PM3 중단 공정 알람 2(인터록 포함) 확인. 상위 process가 없는 Function 실행의 사건(Submodule·PHY 파일)은 어느 공정에도 세지 않는다(웨이퍼 타일과 같음).
+> 2026-11-06 KST · -345 공정별 사건 후보 수·알람 수 집계 제거(강현지, 기준 origin/dev `e322523`, 로컬 검증·dev 미병합): -336이 실행 목록·상세의 process 행 `metrics`에 더하던 `candidate_count`·`alarm_count` 조회 계산을 뺐다. FE 목록의 후보·알람 열을 -343에서 빼 쓰는 곳이 없고, 목록 조회마다 사건 조상·알람 범위 조회가 돌았기 때문. 저장 구조·요약 API·웨이퍼 타일은 변경 없음.
 
 > 2026-11-06 KST · -330(금준영, 기준 origin/dev `2e41830`, 로컬 검증·dev 미병합): 작업 요약(`GET /jobs/{job_id}/summary`)의 alarm_histogram·first_ts·last_ts를 분석 범위 끝(`config.observation_end`)까지만 센다. 자정을 넘는 공정 때문에 읽은 다음 날 알람이 그날 알람 구간에 보이던 문제(팀 로그 10-06 PM1에 10-07 알람 5건). 실행기의 범위 밖 제외(late)와 같은 기준이며 저장 형식·API 계약 변경 없음. 다른 담당자 기록과 상태는 변경하지 않는다.
 
