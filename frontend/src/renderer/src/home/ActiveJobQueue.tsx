@@ -16,6 +16,7 @@ export function ActiveJobQueue({model,onOpen}:{model:BackendHistoryModel;onOpen:
   const queued=state.activeRows.filter(job=>job.status==='queued')
   const running=state.activeRows.filter(job=>job.status!=='queued')
   const target=state.activeRows.find(job=>job.job_id===cancelId)
+  if(!state.activeRows.length)return null
   async function open(job:ApiJobListItem){
     if(opening)return
     setOpening(job.job_id);setOpenError('')
@@ -24,8 +25,6 @@ export function ActiveJobQueue({model,onOpen}:{model:BackendHistoryModel;onOpen:
   return <Card className="home-job-queue" role="region" aria-label="진행·대기 중인 분석">
     <div className="home-queue-heading"><div><h2 ref={heading} tabIndex={-1} className="title-3">진행·대기 중</h2><p className="caption">진행 {running.length}개 / 대기 {queued.length}개 · 한 번에 하나씩 실행</p></div></div>
     {(state.queueError||openError)&&<p role="alert" className="home-queue-error">{openError||state.queueError}</p>}
-    {!state.activeRows.length&&!state.loading&&!state.queueError&&<p className="caption" role="status">진행·대기 중인 분석 없음</p>}
-    {state.loading&&!state.activeRows.length&&<p role="status" className="caption">작업 상태 확인 중…</p>}
     <ul className="home-queue-list">{[...running,...queued].map(job=>{
       const waiting=job.status==='queued',position=queued.findIndex(item=>item.job_id===job.job_id)+1
       const label=waiting?job.stage==='awaiting_executor'?'실행기 연결 대기':`대기 ${position}번째`:progressView(job).label

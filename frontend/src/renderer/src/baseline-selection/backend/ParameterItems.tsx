@@ -51,8 +51,7 @@ export function ParameterItems({ items, disabled, error, draft, onDraftChange, o
       <Button variant="outline" disabled={disabled} onClick={() => { if (onAdd(owner, name, unit)) { onDraftChange({...draft,name:'',unit:''}) } }}><Plus aria-hidden="true"/>센서 항목 추가</Button>
     </div>
     {error && <div ref={message} id={errorId} role="alert" className="baseline-inline-error"><AlertCircle aria-hidden="true"/><p>{error}</p></div>}
-    <p className="caption">로그에 적힌 이름 그대로 · 실제 값은 미리보기에서 확인</p>
-    <details className="baseline-help"><summary>센서 항목 입력 안내</summary><p>단위가 없으면 unknown · 같은 PM의 공정 시간 안 관측값으로 계산 · 공정 원인·Step 소속은 확정하지 않음</p></details>
+    <p className="caption">로그에 적힌 이름 그대로 · 실제 값은 미리보기에서 확인 · 단위가 없으면 unknown · 같은 PM의 공정 시간 안 관측값으로 계산</p>
     {!items.length && <p className="baseline-empty" role="status">추가한 센서 없음 · 수행 시간만으로도 기준 생성 가능</p>}
     {items.map(item => <section className="baseline-parameter-item" aria-label={item.key} key={item.key}>
       <div className="baseline-parameter-heading"><div><strong>{item.key.slice(6).split(':').join(' / ')}</strong><p className="caption">{item.unit === 'unknown' ? '단위 미기록' : `단위 ${item.unit}`}</p></div><Button variant="outline" size="sm" disabled={disabled} aria-label={`${item.key} 삭제`} onClick={() => onRemove(item)}><Trash2 aria-hidden="true"/>삭제</Button></div>

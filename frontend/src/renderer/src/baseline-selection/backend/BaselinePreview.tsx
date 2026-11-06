@@ -15,7 +15,6 @@ export function BaselinePreview({ preview, busy, accepted, onAccept }: { preview
         {preview.warnings.some(x => x.startsWith('zero_stddev')) && <li>일부 항목 값이 모두 같아 표준편차 0 · 편차 해석 시 주의</li>}
         {preview.warnings.filter(x => !x.startsWith('low_sample_count') && !x.startsWith('zero_stddev')).map(x => <li key={x}>{x}</li>)}
       </ul>
-      <details><summary>항목별 경고 코드 보기</summary><ul>{preview.warnings.map(x => <li key={x}>{x}</li>)}</ul></details>
       <label className="sl-check"><input type="checkbox" checked={accepted} onChange={e => onAccept(e.target.checked)} disabled={busy}/>적은 표본·표준편차 경고 확인</label>
     </div>}
   </section>

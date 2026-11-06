@@ -14,7 +14,7 @@ async function launch(){app=await electron.launch({args:[root,`--user-data-dir=$
 ;(async()=>{
  await launch();const settings=await page.evaluate(()=>window.sherlog.backend.getSettings({}));expect(settings.ok).toBe(true);await app.close();app=null
  const seeded=spawnSync(python,['-B','-X','utf8',join(__dirname,'seed-history-api.py')],{input:JSON.stringify({results:settings.data.result_directory,logs:join(directory,'logs')}),encoding:'utf8',windowsHide:true});if(seeded.status!==0)throw Error(seeded.stderr);source=JSON.parse(seeded.stdout).source
- await launch();expect(await page.evaluate(()=>localStorage.getItem('sherlog.real-job-ids'))).toBe(null);await expect(table().locator('tbody tr')).toHaveCount(10);await expect(table()).toContainText('EQ-A')
+ await launch();expect(await page.evaluate(()=>localStorage.getItem('sherlog.real-job-ids'))).toBe(null);await expect(table().locator('tbody tr')).toHaveCount(10);await expect(table()).toContainText('EQ-A');await expect(panel()).not.toContainText('이 PC의 서버에 저장된 분석 이력');await expect(page.getByRole('region',{name:'진행·대기 중인 분석',exact:true})).toHaveCount(0)
  await panel().getByRole('button',{name:'다음 페이지',exact:true}).click();await expect(panel()).toContainText('2/2 페이지');await expect(table().locator('tbody tr')).toHaveCount(4)
  await panel().getByRole('button',{name:'이전 페이지',exact:true}).click();await expect(panel()).toContainText('1/2 페이지')
  await page.getByLabel('실제 이력 시작 날짜',{exact:true}).fill('2026-10-06');await page.getByLabel('실제 이력 끝 날짜',{exact:true}).fill('2026-10-06');await ready();await expect(table().locator('tbody tr')).toHaveCount(2)
