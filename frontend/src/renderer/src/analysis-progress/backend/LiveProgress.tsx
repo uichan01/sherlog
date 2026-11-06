@@ -18,7 +18,7 @@ export function LiveProgress({job,stale}:{job:ApiJobProgress;stale:boolean}) {
     })}</ol>
     <dl className="live-progress-counts"><div><dt>처리 파일</dt><dd>{count(job.files_done)} / {count(job.files_total)}</dd></div><div><dt>읽은 행</dt><dd>{count(job.lines_read)}</dd></div><div><dt>읽기 경고</dt><dd>{job.has_issues?'있음':'없음'}</dd></div></dl>
     {job.has_issues&&<p role="status" className="caption">읽기 경고 있음</p>}
-    {job.status==='failed'&&<p role="status">분석 미완료 · 결과 화면에서 진단과 부분 결과 확인</p>}
+    {job.status==='failed'&&<p role="status">분석 미완료 · 결과 화면에서 저장된 부분 결과 확인</p>}
     {job.status==='cancelled'&&<p role="status">분석 취소됨 · 취소 전 저장된 부분 결과는 결과 화면에서 확인</p>}
   </section>
 }

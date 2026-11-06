@@ -40,9 +40,8 @@
 .actual-executions th:nth-child(6),.actual-executions td:nth-child(6){width:9%}
 .actual-executions th:nth-child(7),.actual-executions td:nth-child(7){width:5%;text-align:center}
 .actual-executions th:nth-child(8),.actual-executions td:nth-child(8){width:5%;text-align:center}
-.actual-executions th:nth-child(9),.actual-executions td:nth-child(9){width:5%;text-align:center}
-.actual-executions th:nth-child(10),.actual-executions td:nth-child(10){width:11%}
-.actual-executions th:nth-child(11),.actual-executions td:nth-child(11){width:13%}
+.actual-executions th:nth-child(9),.actual-executions td:nth-child(9){width:14%}
+.actual-executions th:nth-child(10),.actual-executions td:nth-child(10){width:15%}
 .actual-executions td { white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
 .actual-executions .result-status { display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px; }
 .actual-executions .result-row-actions { display:flex;align-items:center;justify-content:flex-start;gap:0;white-space:nowrap; }
