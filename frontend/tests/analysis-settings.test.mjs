@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SettingsModel, settingsProblems, pathProblem, inferTemplate, inferAlarmTemplate, alarmFileProblem, checkPeriod, alarmFileRule } from '../src/renderer/src/analysis-settings/model.ts'
+import { SettingsModel, settingsProblems, pathProblem, inferTemplate, inferAlarmTemplate, alarmFileProblem, alarmFileRule } from '../src/renderer/src/analysis-settings/model.ts'
 test('-315: the alarm rule shows the dated file name, or the whole template when the date is a folder', () => {
  assert.equal(alarmFileRule('D:\\SCAMS\\PM1_alarm\\{날짜}.log'), '{날짜}.log')
  assert.equal(alarmFileRule('D:\\SCAMS\\alarm_{날짜}.txt'), 'alarm_{날짜}.txt')
@@ -71,10 +71,10 @@ test('check failure retries and response must match module/path/source',async()=
 test('folder cancellation/error preserve path, browser mock disclosure, dispose ignores late pick',async()=>{
  const m=new SettingsModel(adapter(),initialSettings());const path=m.snapshot().draft.modules[0].pathTemplate;await m.pick('module1',async()=>({status:'cancelled'}));assert.equal(m.snapshot().draft.modules[0].pathTemplate,path);await m.pick('module1',async()=>({status:'error',message:'test'}));assert.ok(m.snapshot().error);await m.pick('module1',async()=>({status:'selected',path:'MOCK:/fake'}),true);assert.equal(m.snapshot().draft.modules[0].pathTemplate,'C:\\SHERLOG_DEMO\\{날짜}\\Module1');assert.match(m.snapshot().notice,/목업/);const task=deferred();const p=m.pick('module1',async()=>task.promise);m.dispose();task.resolve({status:'selected',path:'C:\\NEW\\20261014'});await p;assert.notEqual(m.snapshot().draft.modules[0].pathTemplate,'C:\\NEW\\{날짜}')
 })
-test('-315: delete saves at once, clears the default preference and keeps the last module',async()=>{
+test('-315: delete saves at once and clears the default preference; -351: the last module can be deleted too',async()=>{
  const m=new SettingsModel(adapter(),initialSettings());assert.equal(await m.removeModule('module1'),true);assert.equal(m.snapshot().draft.defaultModule,'');assert.equal(m.dirty(),false);assert.match(m.snapshot().notice,/삭제/)
- assert.equal(await m.removeModule('module2'),true);assert.equal(await m.removeModule('module3'),false);assert.equal(m.snapshot().draft.modules.length,1);assert.equal(m.capture().data.modules.length,1)
- m.addModule();assert.equal(m.snapshot().draft.modules.length,2);assert.ok(settingsProblems(m.snapshot().draft).length);m.discard();assert.equal(m.snapshot().draft.modules.length,1);m.dispose()
+ assert.equal(await m.removeModule('module2'),true);assert.equal(await m.removeModule('module3'),true);assert.equal(m.snapshot().draft.modules.length,0);assert.equal(m.capture().data.modules.length,0);assert.equal(m.snapshot().error,'')
+ m.addModule();assert.equal(m.snapshot().draft.modules.length,1);assert.ok(settingsProblems(m.snapshot().draft).length);m.discard();assert.equal(m.snapshot().draft.modules.length,0);m.dispose()
 })
 test('-315: a failed immediate save keeps the change in the draft and says why; invalid drafts never call save',async()=>{
  let calls=0;const a=adapter();a.save=async()=>{calls++;throw Error('disk full')}
@@ -102,7 +102,6 @@ test('alarm file template is distinct from directory root and requires valid dat
  assert.equal(inferAlarmTemplate('D:\\20261014\\Alarm.txt'),'D:\\{날짜}\\Alarm.txt')
  for(const file of ['D:\\Alarm.log','D:\\20260230.log','D:\\20261014.exe','D:\\20261014\\20261014.log'])assert.throws(()=>inferAlarmTemplate(file))
  assert.ok(alarmFileProblem('D:\\Alarm\\{날짜}'));assert.equal(alarmFileProblem(''), '')
- assert.equal(checkPeriod(['20261021','20261014','20261021']),'10/14–10/21');assert.equal(checkPeriod([]),'—')
 })
 test('alarm picker retains path on cancel/error and suppresses late disposed replies',async()=>{
  const m=new SettingsModel(adapter(),initialSettings()),old=m.snapshot().draft.alarmFileTemplate

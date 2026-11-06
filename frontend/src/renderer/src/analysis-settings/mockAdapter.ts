@@ -1,4 +1,4 @@
-import { MOCK_MODULES, MOCK_LOG_DAYS } from '../log-selection/fixtures.ts'
+import { MOCK_MODULES } from '../log-selection/fixtures.ts'
 import type { SettingsAdapter, SettingsData } from './types.ts'
 
 export const initialSettings = (): SettingsData => ({
@@ -23,6 +23,6 @@ export function createMockSettingsAdapter(): SettingsAdapter {
   }, async check(module, signal) {
     await pause(signal)
     const fixture = MOCK_MODULES.find(row => row.id === module.id)
-    return { source: 'mock', moduleId: module.id, pathTemplate: module.pathTemplate, status: fixture && fixture.access !== 'busy' ? fixture.access : 'unknown', days: [...(MOCK_LOG_DAYS[module.id] || [])] }  // busy is a real BE reply only (-341)
+    return { source: 'mock', moduleId: module.id, pathTemplate: module.pathTemplate, status: fixture && fixture.access !== 'busy' ? fixture.access : 'unknown' }  // busy is a real BE reply only (-341)
   } }
 }

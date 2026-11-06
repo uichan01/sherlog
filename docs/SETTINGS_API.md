@@ -58,7 +58,7 @@ If-Match 누락은 **428 IF_MATCH_REQUIRED**, 이전 값·weak·wildcard·여러
 
 이름·별칭·공백뿐인 값·앞뒤 공백은 거부한다. 다른 API(카탈로그·작업·이력·프로파일)는 모듈을 **module_id로만** 받는다. 이름이나 별칭을 module_id 자리에 넣으면 404다. 별칭은 API 입력 해석에 쓰지 않고 파싱 때 같은 설비 로그의 줄 이름을 PM 이름으로 맞추는 데만 쓴다.
 
-마지막 PM 삭제는 **409 RESOURCE_IN_USE**다. 첫 설치에서 계속 빈 설정을 저장하는 것은 허용한다. 승인되지 않은/없는 기본 프로파일은 **409 PROFILE_NOT_APPROVED**, 없거나 모듈·프로파일이 다른 기준은 **409 BASELINE_SCOPE_MISMATCH**다. 기준의 레시피·공정 유형과 실제 분석 대상의 일치는 작업 접수 때 추가 검사한다.
+마지막 PM도 삭제할 수 있다(-351, 2026-11-06). -67의 **409 RESOURCE_IN_USE** 규칙을 풀어 첫 설치와 같이 빈 모듈 목록을 저장한다. 이때 `default_module_id`는 `null`이어야 하며, 지운 모듈을 가리키면 422 `VALIDATION_ERROR`(`default_module_id`)다. 승인되지 않은/없는 기본 프로파일은 **409 PROFILE_NOT_APPROVED**, 없거나 모듈·프로파일이 다른 기준은 **409 BASELINE_SCOPE_MISMATCH**다. 기준의 레시피·공정 유형과 실제 분석 대상의 일치는 작업 접수 때 추가 검사한다.
 
 이전 형식(`pm_aliases`·`alarm_root`·`default_pm`)의 설정 파일과 user_version 1 DB는 자동 이전하지 않는다. 출시 전 로컬 더미 데이터뿐이라 2026-10-30 팀 결정으로 버렸다. 기동 시 SETTINGS_INVALID 또는 DB_UNSUPPORTED_VERSION이면 새 결과 폴더로 시작한다.
 

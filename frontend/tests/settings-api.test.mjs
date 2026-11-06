@@ -37,8 +37,8 @@ test('412 retains draft and old snapshot, blocks stale retry, and explicit reloa
  assert.equal(model.snapshot().conflict,true);assert.equal(model.snapshot().draft.retentionCount,30);assert.equal(model.capture().data.retentionCount,20);await model.save();assert.equal(server.writes.length,1)
  await model.load();assert.equal(model.snapshot().conflict,false);assert.equal(model.snapshot().draft.retentionCount,60);model.edit('retentionCount',40);await model.save();assert.equal(server.writes[1].if_match,'"external"');assert.equal(model.capture().data.retentionCount,40);model.dispose()
 })
-test('saved path check reports actual access but never invents log dates; unsaved path must be saved first',async()=>{
- const server=fake(),model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await model.load();await new Promise(r=>setTimeout(r,20));assert.ok(model.snapshot().checks['mod-1'],'-315: checked on its own after load');await model.check('mod-1');assert.equal(model.snapshot().checks['mod-1'].source,'backend');assert.deepEqual(model.snapshot().checks['mod-1'].days,[])
+test('saved path check reports actual access; unsaved path must be saved first',async()=>{
+ const server=fake(),model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await model.load();await new Promise(r=>setTimeout(r,20));assert.ok(model.snapshot().checks['mod-1'],'-315: checked on its own after load');await model.check('mod-1');assert.equal(model.snapshot().checks['mod-1'].source,'backend')
  model.editModule('mod-1',{pathTemplate:'D:\\new\\{날짜}'});await model.check('mod-1');assert.match(model.snapshot().checkErrors['mod-1'],/먼저 저장/);assert.equal(model.snapshot().checks['mod-1'],undefined);model.dispose()
 })
 test('write failure retains draft and no successful notice, startup failure leaves editing locked',async()=>{
@@ -49,6 +49,12 @@ test('write failure retains draft and no successful notice, startup failure leav
 test('empty first-install settings load and save policies without creating fake PMs or alarm paths',async()=>{
  const server=fake();server.api.getSettings=async()=>({ok:true,status:200,data:{...fixture(),modules:[],default_module_id:null,alarm_roots:{}},etag:'"empty"'});server.api.replaceSettings=async input=>({ok:true,status:200,data:input.body,etag:'"saved"'})
  const model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await model.load();assert.equal(model.snapshot().loaded,true);assert.deepEqual(model.snapshot().draft.modules,[]);model.edit('retentionCount',35);await model.save();assert.equal(model.snapshot().error,'');assert.equal(model.capture().data.retentionCount,35);model.dispose()
+})
+test('-351: deleting the last module saves an empty list and clears the default module',async()=>{
+ const server=fake(),model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());await model.load();assert.equal(model.snapshot().draft.defaultModule,'mod-1')
+ assert.equal(await model.removeModule('mod-1'),true);assert.equal(model.snapshot().error,'')
+ assert.deepEqual(server.writes.at(-1).body.modules,[]);assert.equal(server.writes.at(-1).body.default_module_id,null);assert.deepEqual(server.stored.modules,[])
+ assert.deepEqual(model.capture().data.modules,[]);assert.equal(model.capture().data.defaultModule,'');assert.equal(model.dirty(),false);model.dispose()
 })
 test('disposed and superseded loads cannot populate the screen',async()=>{
  let resolve;const server=fake();server.api.getSettings=()=>new Promise(r=>resolve=r);const model=new SettingsModel(createBackendSettingsAdapter(server.api),emptyBackendSettings());const pending=model.load();await new Promise(r=>setTimeout(r,0));model.dispose();resolve({ok:true,status:200,data:fixture(),etag:'"1"'});await pending;assert.equal(model.snapshot().loaded,false)

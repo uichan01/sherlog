@@ -10,7 +10,7 @@
 .settings-panel { border: 1px solid var(--line); background: var(--surface); padding: var(--space-4); gap: var(--space-3); box-shadow: none; }
 .settings-table-wrap { overflow-x: auto; }.settings-table { min-width: 800px; width: 100%; table-layout: fixed; }
 .settings-main .settings-table th, .settings-main .settings-table td { padding: var(--space-3); white-space: normal; vertical-align: top; overflow-wrap: anywhere; }
-.settings-table th:nth-child(1) { width: 16%; }.settings-table th:nth-child(2) { width: 34%; }.settings-table th:nth-child(3) { width: 14%; }.settings-table th:nth-child(4) { width: 18%; }.settings-table th:nth-child(5) { width: 18%; }
+.settings-table th:nth-child(1) { width: 20%; }.settings-table th:nth-child(2) { width: 46%; }.settings-table th:nth-child(3) { width: 16%; }.settings-table th:nth-child(4) { width: 18%; }
 .settings-field { display: flex; flex-direction: column; gap: var(--space-2); font-size: 14px; min-width: 0; }
 .settings-field input { background: var(--fill-weak); color: var(--fg); border: 1px solid var(--line-control); border-radius: var(--radius-m); padding: 6px 8px; height: var(--control-m); min-width: 0; width: 100%; font: inherit; }
 .settings-field [data-slot='select-trigger'] { background: var(--fill-weak); color: var(--fg); border: 1px solid var(--line-control); border-radius: var(--radius-m); padding: 6px 34px 6px 8px; height: var(--control-m); min-width: 0; width: 100%; font: inherit; }
@@ -39,8 +39,7 @@
 .settings-alarm-input { display: flex; gap: var(--space-4); align-items: center; }
 .settings-alarm-input input { min-width: 0; flex: 1; height: 40px; padding: var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-m); background: var(--fill-weak); color: var(--fg); }
 .settings-alarm-input input[aria-invalid='true'] { border-color: var(--danger); }
-.settings-alarm-input .sh-button { min-width: 110px; }
-.settings-date-summary { display:grid;gap:var(--space-1); }
+.settings-alarm-input .sh-button[data-size='default'] { min-width: 110px; }
 .settings-conflict-actions { display:flex;justify-content:flex-end; }
 .settings-alarm-metadata { margin-top:var(--space-3); }
 .settings-alarm-metadata > summary { cursor:pointer;color:var(--fg-secondary);font-size:13px; }
@@ -54,13 +53,11 @@
 .settings-path-inference fieldset { border:1px solid var(--line);border-radius:var(--radius-s);padding:var(--space-3);display:grid;gap:var(--space-3);min-width:0; }
 .settings-path-inference legend { font-size:13px;color:var(--fg-secondary); }
 .settings-path-candidate { align-items:start; }.settings-path-candidate span { overflow-wrap:anywhere;min-width:0; }
-.settings-dates-month { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; font-size:12px; }
-.settings-dates-month input { width:140px; max-width:100%; height:var(--control-s); padding:2px 6px; border:1px solid var(--line-control); border-radius:var(--radius-s); background:var(--surface); color:var(--fg); font:400 12px/18px var(--font-sans); }.settings-date-cell { display:grid;gap:var(--space-2); }.settings-date-cell .sh-button { justify-self:start; }
 .settings-profile-toolbar { display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,220px) auto;align-items:end;column-gap:var(--space-6);row-gap:var(--space-4);padding:2px; }
 .settings-profile-filter { display:grid;gap:var(--space-2);min-width:0;font-size:14px; }
 .settings-profile-filter [data-slot='select-trigger'] { width:100%;min-width:0; }
 .settings-profile-default-action { display:grid;grid-template-columns:minmax(220px,360px) auto;align-items:end;gap:var(--space-6);padding:2px; }
-.settings-profile-pagination,.settings-date-pagination { display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap;padding:2px; }
+.settings-profile-pagination { display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap;padding:2px; }
 .settings-profiles [data-slot='select-trigger'] { padding:var(--space-2) 34px var(--space-2) var(--space-2);border:1px solid var(--line-control);border-radius:var(--radius-m);color:var(--fg);background:var(--fill-weak);max-width:100%; }
 .settings-profiles table { width:100%;font-size:13px; }.settings-profiles th,.settings-profiles td { padding:var(--space-3);overflow-wrap:anywhere; }.settings-profiles tr[aria-selected='true'] { background:var(--accent-weak); }
 .settings-profile-scroll { max-height:350px;overflow:auto; }.settings-profile-scroll th { position:sticky;top:0;background:var(--surface-subtle); }.settings-profiles pre { white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;font:13px/1.6 var(--font-mono); }
@@ -75,8 +72,8 @@
 @media(max-width:560px) {
   .settings-profile-toolbar,.settings-profile-default-action { grid-template-columns:minmax(0,1fr); }
   .settings-profile-toolbar > .sh-button,.settings-profile-default-action > .sh-button { grid-column:auto;width:100%; }
-  .settings-profile-pagination,.settings-date-pagination { align-items:stretch; }
-  .settings-profile-pagination > .sh-button,.settings-date-pagination > .sh-button { flex:1 1 150px; }
+  .settings-profile-pagination { align-items:stretch; }
+  .settings-profile-pagination > .sh-button { flex:1 1 150px; }
 }
 
 /* -315: the save bar stays in view while the defaults are edited; picks and module edits save at once */

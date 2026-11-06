@@ -100,7 +100,7 @@ function limitedBackend(){
  return {api,busy,calls,get active(){return active},hold(){let release;gate={promise:new Promise(resolve=>release=resolve)};return ()=>{gate=null;release()}}}
 }
 async function until(done,label){const end=Date.now()+3000;while(!done()){if(Date.now()>end)throw Error(`timed out: ${label}`);await new Promise(resolve=>setTimeout(resolve,1))}}
-const settled=model=>{const s=model.snapshot();return s.loaded&&!s.saving&&s.draft.modules.every(row=>!s.checking[row.id]&&(s.checks[row.id]||s.checkErrors[row.id])&&s.dates[row.id]&&!s.dates[row.id].loading)}
+const settled=model=>{const s=model.snapshot();return s.loaded&&!s.saving&&s.draft.modules.every(row=>!s.checking[row.id]&&(s.checks[row.id]||s.checkErrors[row.id]))}
 const settingsModel=api=>new SettingsModel(createBackendSettingsAdapter(api,RETRY),emptyBackendSettings())
 const selectionModel=api=>new SelectionModel(createBackendCatalogAdapter(api,()=>new Date(2026,10,6),RETRY))
 
@@ -117,17 +117,16 @@ for(const first of ['App settings','log selection'])test(`-341: a check that ove
  const [pm1,pm2]=selection.snapshot().modules
  assert.equal(pm1.access,'available');assert.equal(pm2.access,'missing')  // a real missing path still shows as missing
  assert.equal(app.snapshot().checks.PM1?.status,'available');assert.equal(app.snapshot().checks.PM2?.status,'missing')
- assert.deepEqual(Object.values(app.snapshot().checkErrors).filter(Boolean),[]);assert.equal(app.snapshot().dates.PM1.error,'')
+ assert.deepEqual(Object.values(app.snapshot().checkErrors).filter(Boolean),[])
  assert.equal(selection.blockedReason(),'로그가 있는 날짜 선택 필요')
  app.dispose();selection.dispose()
 })
 test('-341: still busy after one retry says the path scan is busy, never 확인 실패 or 경로와 권한',async()=>{
  const be=limitedBackend(),app=settingsModel(be.api);await app.load();await until(()=>settled(app),'app checks')
- for(const [name,label] of [['checkModule','check'],['listLogDates','dates']])be.api[name]=async({query})=>{be.calls.push(`${label} ${query.module_id}`);return {ok:false,status:503,error:{code:'BUSY',message:'busy',retryable:true}}}
+ be.api.checkModule=async({query})=>{be.calls.push(`check ${query.module_id}`);return {ok:false,status:503,error:{code:'BUSY',message:'busy',retryable:true}}}
  be.calls.length=0;await app.updateModule('PM1',{pathTemplate:'C:\\other\\{날짜}\\PM1'});await until(()=>settled(app),'busy check')
- assert.deepEqual(be.calls.filter(call=>call.endsWith('PM1')),['check PM1','check PM1','dates PM1','dates PM1'])  // one retry each, no more
+ assert.deepEqual(be.calls.filter(call=>call.endsWith('PM1')),['check PM1','check PM1'])  // one retry, no more
  assert.equal(app.snapshot().checks.PM1,undefined);assert.equal(app.snapshot().checkErrors.PM1,'경로 조회가 바쁨 · 잠시 뒤 다시 확인')
- assert.equal(app.snapshot().dates.PM1.error,'경로 조회가 바쁨 · 잠시 뒤 다시 확인')
  const selection=selectionModel(be.api);await selection.loadRegistered()
  assert.deepEqual(selection.snapshot().modules.map(row=>row.access),['busy','busy'])
  assert.equal(selection.blockedReason(),'경로 조회가 바쁨 · 잠시 뒤 목록 새로고침')

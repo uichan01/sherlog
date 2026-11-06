@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BackendResultModel,attribute,duration } from '../src/renderer/src/results/backend/model.ts'
+import { BackendResultModel,attribute,duration,clockTime,shortDuration } from '../src/renderer/src/results/backend/model.ts'
 const ok=data=>({ok:true,status:200,data,etag:null}),fail=(code,status=409)=>({ok:false,status,error:{code}})
 const page={next_cursor:null,previous_cursor:null,provisional:false}
 const job={job_id:'j1',module_id:'Module1',equipment_id:'EQ1',pm:'Module1',target_date:'20261006',profile_version:'v1',mode:'full',status:'cancelled'}
@@ -58,4 +58,18 @@ test('-319: back returns to the screen the user came from, with its filters, the
  await f.model.back();assert.equal(f.model.snapshot().view,'incidents');assert.deepEqual(f.model.snapshot().history,[])
  await f.model.back();assert.equal(f.model.snapshot().view,'list')
  f.model.dispose()
+})
+
+test('-353 list cells show the start to the second and the duration as h/m/s',()=>{
+ assert.equal(clockTime('2026-10-06T00:03:00.609'),'00:03:00')
+ assert.equal(clockTime('2026-10-06T18:22:41'),'18:22:41')
+ assert.equal(clockTime(null),'—')
+ assert.equal(shortDuration(2068310),'34m 28s')
+ assert.equal(shortDuration(360600),'6m 1s')
+ assert.equal(shortDuration(3723000),'1h 2m 3s')
+ assert.equal(shortDuration(3600000),'1h 0m 0s')
+ assert.equal(shortDuration(45200),'45s')
+ assert.equal(shortDuration(101),'101ms')
+ assert.equal(shortDuration(999.6),'1s')  // rounds into seconds, never "1000ms"
+ assert.equal(shortDuration(null),'—')
 })
