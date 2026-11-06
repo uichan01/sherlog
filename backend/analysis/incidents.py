@@ -2,7 +2,7 @@
 
 -72 계층(build_hierarchy)과 원문 이벤트로 incident·incident_evidence 행을 만든다. 저장은 -84, 최종 4분류는 AI(-79/-85).
 - error: 실제 End가 ABORTED인 공정·Function은 그 End가 기준점인 사건 하나다. 공정 오류 줄의 call 링크로 확인된
-  Function은 공정 사건에 합친다. 그 밖의 ERROR 줄은 같은 실행·같은 문장 템플릿이면 한 사건이다(실행 경계가 곧 구간).
+  Function과 Step의 자식으로 이어진(-337, sequence 기록 순서) Function의 중단은 공정 사건에 합친다. 그 밖의 ERROR 줄은 같은 실행·같은 문장 템플릿이면 한 사건이다(실행 경계가 곧 구간).
   귀속 실행이 없는 ERROR는 구간을 확인할 수 없어 줄마다 따로 둔다.
 - WARN 줄(알람 제외)은 같은 실행의 사건이 있을 때만 preceding 근거다. 혼자서는 후보가 아니다.
 - alarm: 같은 PM·같은 알람 ID의 ACT부터 CLR까지가 한 구간이다. 다른 실행에서 다시 ACT하면 새 사건이다.
@@ -15,7 +15,7 @@
 - 중단 사건의 같은 PM 알람은 실행에 귀속됐으면 attributed, 시각만 겹치면 time_only로 적는다. 원인으로 확정하지 않는다.
 - 알람 로그를 관측하지 못한 작업에서 알람 수는 0이 아니라 null(alarm_not_observed)이다.
 - 반복 묶음(-181, group_repeats): 공정·Step 밖의 같은 Function 중단·같은 ERROR 문장·같은 구조 이상을 한 사건으로
-  묶고 반복 수를 남긴다. 실행기가 범위 밖 제외를 마친 뒤 부른다. 공정 쪽 사건과 알람(중단 사건이 ID로 가리킴)은
+  묶고 반복 수를 남긴다. 실행기가 범위 밖 제외를 마친 뒤 부른다. 공정 쪽 사건(Step 아래 Function 포함)과 알람(중단 사건이 ID로 가리킴)은
   묶지 않는다. 목록 순서는 바꾸지 않고 metrics `selection`(tier·repeat_count·rank)만 준다.
 """
 
@@ -55,6 +55,10 @@ def build_incidents(segments: Iterable[Segment], hierarchy: Hierarchy, *, rules_
         elif link.link_type == "call":
             calls[link.from_event_id].append(f"function:{link.to_event_id}")
     b = _Builder(events, execs, duplicate, rules_version)
+    children = defaultdict(list)
+    for x in execs.values():
+        if x.parent_execution_id is not None:
+            children[x.parent_execution_id].append(x.execution_id)
 
     def aborted(x):
         return x.end_event_id is not None and events[x.end_event_id].status == "ABORTED"
@@ -84,7 +88,10 @@ def build_incidents(segments: Iterable[Segment], hierarchy: Hierarchy, *, rules_
             while node is not None:
                 if node in watched:
                     subtree[node].append(e)
-                node = execs[node].parent_execution_id
+                x = execs[node]
+                if x.metrics.get("parent_method") == "sequence_order" and not aborted(x):
+                    break  # -337: 정상 종료한 Step 자식 Function의 줄(복구된 오류 등)은 공정 중단 사건에 넣지 않는다
+                node = x.parent_execution_id
             if e.event_type == "error":
                 errors.append(e)
             elif e.event_type in _ALARM_ORDER:
@@ -107,13 +114,17 @@ def build_incidents(segments: Iterable[Segment], hierarchy: Hierarchy, *, rules_
                     x.execution_id, x.end_event_id)
         b.add(inc, x.start_event_id, "boundary")
         lines, linked = list(subtree[x.execution_id]), []
-        for e in subtree[x.execution_id]:
-            for f in calls.get(e.event_id, []):
-                if f not in absorbed:
-                    absorbed.add(f)
-                    linked.append(f)
-                    b.add(inc, execs[f].start_event_id, "boundary")
-                    lines += subtree[f]
+        targets = [f for e in subtree[x.execution_id] for f in calls.get(e.event_id, [])]
+        # -337: Step의 자식으로 이어진 Function 중단도 call처럼 합친다(그 줄은 이미 subtree에 있다)
+        targets += [f for f in _descendants(children, x.execution_id) if execs[f].execution_type == "function"
+                    and aborted(execs[f])]
+        for f in targets:
+            if f not in absorbed:
+                absorbed.add(f)
+                linked.append(f)
+                b.add(inc, execs[f].start_event_id, "boundary")
+                lines += subtree[f]
+        lines = list({e.event_id: e for e in lines}.values())  # 자손이면서 call 대상인 Function의 줄을 두 번 세지 않는다
         found = [e for e in lines if e.event_type == "error"]
         for e in lines:
             if e.event_id in signals:
@@ -238,7 +249,9 @@ class _Builder:
             raise ValueError(f"incident without evidence: {inc['id']}")
         trigger = self.events[next(e for e, role in inc["evidence"].items() if role == "trigger")]
         x = self.execs.get(inc["exec"])
-        tier = 1 if x is not None and x.execution_type in ("process", "step") else 2
+        while x is not None and x.execution_type not in ("process", "step"):  # -337: Step 아래 Function도 공정 사건
+            x = self.execs.get(x.parent_execution_id)
+        tier = 1 if x is not None else 2
         rule, key = inc["metrics"]["rule_id"], None
         if tier == 2 and rule in ('error', 'error_signal_candidate'):
             key = (rule, trigger.pm, _template_of(trigger.attrs.get("error") or trigger.message))
@@ -246,6 +259,15 @@ class _Builder:
             key = (rule, trigger.pm, trigger.submodule, trigger.function)
         return Incident(inc["id"], inc["exec"], inc["type"], inc["metrics"], list(inc["evidence"].items()),
                         (key, trigger.ts, tier))
+
+
+def _descendants(children, root):
+    stack, out = list(children.get(root, [])), []
+    while stack:
+        node = stack.pop()
+        out.append(node)
+        stack.extend(children.get(node, []))
+    return sorted(out)
 
 
 def _alarms(b, alarms, attribution):

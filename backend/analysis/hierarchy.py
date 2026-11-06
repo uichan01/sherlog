@@ -1,9 +1,11 @@
 """공정 실행 계층·이벤트 귀속·웨이퍼 실행·메타데이터(docs/requirements/DOMAIN_DECISIONS.md D01~D03).
 
 -19 짝(pairing.pair_runs)을 execution 행으로 만들고 이벤트를 가장 구체적인 실행에 귀속한다. 저장은 -84.
-- 트리는 process → step, function → subfunction 두 갈래다. Function과 공정 사이에는 호출 ID가 없고
-  같은 PM·시각뿐이라 부모로 잇지 않는다(D01·D02: 시간 근접만으로 연결하지 않고 가짜 부모를 만들지 않음).
-  공정 오류 줄이 함수를 이름으로 적고 그 Step 안에 그 Run이 하나뿐이면 call 링크만 남긴다.
+- 트리는 process → step → function → subfunction이다. Function과 공정 사이에는 호출 ID가 없다(5차 멘토링).
+  그래서 시각이 아니라 같은 PM sequence 로그 한 파일의 기록 순서로만 Step에 잇는다(-337, _step_functions).
+  Step 줄 뒤·다음 경계 전에 Run이 찍히고 다음 Step·공정 Run 전에 End가 찍힌 Function이 대상이다. 그 밖의
+  Function(공정 밖, Step이 기다리지 않은 모니터링 등)은 부모 없이 둔다.
+  공정 오류 줄이 함수를 이름으로 적고 그 Step 안에 그 Run이 하나뿐이면 call 링크도 남긴다.
 - Step은 End가 없다. 다음 Step·Step 뒤의 공정 노트(더미 `Run Post Process`)·공정 End가 경계(boundary_only)다.
 - sequence 줄은 원본 줄과 (pm, ts, message)가 1:1일 때 duplicate 링크로만 쓰고 실행을 따로 만들지 않는다.
 - 웨이퍼 실행(wafer_run_id)은 PROC 실행 회차마다 하나다. POST는 LOT·웨이퍼가 없는 모듈별 별개 공정이라
@@ -67,17 +69,19 @@ def build_hierarchy(segments: Iterable[Segment], *, missing_end_minutes: float =
     execs: Dict[str, dict] = {}
     attribution: Dict[str, str] = {}
     events: Dict[str, ParsedEvent] = {}
-    originals, sequence = [], []
+    originals, sequences = [], []
     for n, seg in enumerate(segments):
         if not seg.events:
             continue
         events.update((e.event_id, e) for e in seg.events)
         if seg.events[0].log_type == "sequence":
-            sequence.extend(seg.events)
+            sequences.append(seg.events)
             continue
         originals.extend(seg.events)
         _segment(n, seg, missing_end_minutes, threshold, execs, attribution)
-    links = _duplicates(originals, sequence, attribution) + _calls(originals, execs, attribution, events)
+    links = _duplicates(originals, [e for evs in sequences for e in evs], attribution)
+    _step_functions(sequences, links, execs, events)
+    links += _calls(originals, execs, attribution, events)
     _metadata(execs, attribution, events)
     _wafer_runs(execs, events)
     return Hierarchy(_rows(execs, events), attribution, links)
@@ -194,6 +198,54 @@ def _duplicates(originals, sequence, attribution):
     return links
 
 
+_STEP_CLOSE = ("process_run", "process_note", "process_end", "process_result")
+
+
+def _step_functions(sequences, links, execs, events):
+    """-337: sequence 한 파일(모듈 전체 흐름)의 기록 순서로 Function을 Step의 자식으로 잇는다.
+
+    Step 줄 뒤·다음 Step/공정 노트/공정 End/공정 Run 전에 Run이 찍힌 Function 중, 다음 Step이나 다음 공정 Run보다
+    먼저 End가 찍힌 것만 잇는다(공정 End 뒤의 End는 중단 공정이라 인정). End가 아예 없는 함수(End 미기록)는
+    다음 Step·공정 Run 없이 파일이 끝났을 때만 그 Step에 둔다.
+    sequence 줄과 원본 줄이 1:1 duplicate로 확인된 Run·End·Step만 쓴다. 시각은 쓰지 않는다.
+    """
+    original = {}
+    for link in links:
+        if link.link_type == "duplicate":
+            a, b = events[link.from_event_id], events[link.to_event_id]
+            seq, orig = (a, b) if a.log_type == "sequence" else (b, a)
+            original[seq.event_id] = orig
+    by_end = {rec["end"]: rec for rec in execs.values() if rec["type"] == "function" and rec["end"]}
+
+    def attach(rec, step, evidence):
+        rec["parent"] = step["id"]
+        rec["metrics"]["parent_method"] = "sequence_order"
+        rec["metrics"]["parent_evidence_event_ids"] = evidence
+
+    for evs in sequences:
+        step, waiting = None, {}  # waiting: Function id → (rec, Step, 근거 줄). End를 아직 못 봄
+        for e in evs:
+            orig = original.get(e.event_id)
+            if e.event_type in ("step_run", "process_run"):
+                waiting.clear()  # 다음 Step·공정이 시작할 때까지 안 끝난 함수는 Step이 기다린 함수가 아니다
+            if e.event_type == "step_run":
+                rec = execs.get(f"step:{orig.event_id}") if orig else None
+                step = (rec, e) if rec else None
+            elif e.event_type in _STEP_CLOSE:
+                step = None
+            elif e.event_type == "function_run" and step and orig:
+                rec = execs.get(f"function:{orig.event_id}")
+                if rec and rec["parent"] is None and orig.pm == events[step[0]["start"]].pm:
+                    waiting[rec["id"]] = (rec, step[0], [step[1].event_id, e.event_id])
+            elif e.event_type == "function_end" and orig and orig.event_id in by_end:
+                hit = waiting.pop(by_end[orig.event_id]["id"], None)
+                if hit:
+                    attach(hit[0], hit[1], hit[2] + [e.event_id])
+        for rec, step_rec, evidence in waiting.values():
+            if rec["end"] is None:  # 파일 끝까지 End가 없는 함수만. End가 있는데 sequence에 없으면 근거가 모자란다
+                attach(rec, step_rec, evidence)
+
+
 def _calls(originals, execs, attribution, events):
     """공정 오류 줄이 적은 함수(attrs.target_submodule·target_function)의 Run이 그 Step 안에 하나면 call."""
     errors = [e for e in originals if e.attrs.get("target_function")]
@@ -262,10 +314,25 @@ def _rows(execs, events):
         siblings[rec["parent"]].append(rec)
     ordinal = {}
     for parent, recs in siblings.items():
-        # 자식은 부모와 같은 흐름이라 원문 기록 순서, 흐름이 다른 최상위 실행끼리는 시각 순서
-        recs.sort(key=lambda r: (r["seg"], r["pos"]) if parent else (_time(r, events), r["seg"], r["pos"]))
+        # 같은 흐름의 자식은 원문 기록 순서. 흐름이 다른 최상위 실행과 Step의 Function(-337, 다른 파일)은 시각 순서
+        by_time = parent is None or execs[parent]["type"] == "step"
+        recs.sort(key=lambda r: (_time(r, events), r["seg"], r["pos"]) if by_time else (r["seg"], r["pos"]))
         ordinal.update((r["id"], k) for k, r in enumerate(recs, 1))
-    rows = sorted(execs.values(), key=lambda r: (r["seg"], r["pos"], r["id"]))
+    rows, done, waiting = [], set(), defaultdict(list)
+
+    def emit(r):  # 부모 행이 먼저(저장 FK·실행기의 범위 밖 제외가 이 순서를 쓴다)
+        rows.append(r)
+        done.add(r["id"])
+        for child in waiting.pop(r["id"], []):
+            emit(child)
+
+    for r in sorted(execs.values(), key=lambda r: (r["seg"], r["pos"], r["id"])):
+        if r["parent"] is None or r["parent"] in done:
+            emit(r)
+        else:
+            waiting[r["parent"]].append(r)
+    if waiting:
+        raise ValueError(f"parent execution missing: {sorted(waiting)[:3]}")
     return [Execution(r["id"], r["parent"], r["type"], ordinal[r["id"]], r["step_no"], r["wafer_run"],
                       r["start"], r["end"], r["status"], r["metrics"]) for r in rows]
 

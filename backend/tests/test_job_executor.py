@@ -173,10 +173,10 @@ def test_synthetic_day_flows_into_the_read_apis(running, tmp_path, scenario):
         if scenario == 'RS1':  # no direct error: only the interlock alarm, linked by time
             (link,) = aborted.metrics['alarm_links']
             assert link['link'] == 'time_only' and 'VALUE_INTERLOCK' in link['incident_id']
-        elif scenario == 'RS0':  # the process names its caller; the PHY function under it aborts on its own
+        elif scenario == 'RS0':  # the process names its caller; -337 also takes the PHY function its Step waited for
             caller = (truth['anomaly_details']['caller'], targets[0][1])
-            assert [named(x) for x in aborted.metrics['linked_execution_ids']] == [caller]
-            assert [named(i.execution_id) for i in rule['function_aborted']] == targets
+            assert [named(x) for x in aborted.metrics['linked_execution_ids']] == [caller, *targets]
+            assert 'function_aborted' not in rule
         else:
             assert [named(x) for x in aborted.metrics['linked_execution_ids']] == targets
     elif truth['expected_process_status'] == 'INTERRUPTED':  # RS2: the log stops inside the target function
@@ -186,6 +186,11 @@ def test_synthetic_day_flows_into_the_read_apis(running, tmp_path, scenario):
     process = next(x for x in pages['executions']['items'] if x['execution_type'] == 'process')
     response = client.get(f'/api/jobs/{key}/timeline', params={'execution_id': process['execution_id']})
     assert response.status_code == 200, response.text
+    if truth['expected_process_status'] == 'ABORTED' and scenario != 'RS1':
+        # -337: the Step's functions are children now, so the aborted process timeline holds the target's lines
+        response = client.get(f'/api/jobs/{key}/timeline', params={'execution_id': aborted.execution_id, 'limit': 500})
+        assert response.status_code == 200, response.text
+        assert targets[0][0] in {item['event']['submodule'] for item in response.json()['items']}
     # IDs are one path segment. TestClient decodes paths twice (uvicorn once), so details go through the services.
     incident = pages['incidents']['items'][0]['incident_id']
     assert '/' not in process['execution_id'] + incident

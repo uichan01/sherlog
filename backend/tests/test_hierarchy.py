@@ -71,7 +71,50 @@ def test_open_process_leaves_its_last_step_open_and_cut_stays_cut():
         assert x["step:submodule:2"].pairing_status == "boundary_only"
 
 
-def test_functions_have_no_process_parent_and_subfunctions_keep_theirs():
+def sequence_of(*groups):
+    """원본 줄을 시각순으로 옮긴 sequence 사본. pm·ts·message가 같아 원본과 1:1 duplicate가 된다."""
+    lines = sorted((e for g in groups for e in g), key=lambda e: e.ts)
+    return [SimpleNamespace(**{**vars(e), "event_id": f"sequence:{k}", "log_type": "sequence"})
+            for k, e in enumerate(lines, 1)]
+
+
+def test_sequence_order_puts_only_awaited_functions_under_their_step():
+    proc = process(1, 0, steps=(1, 2))  # Run 0 · Step1 100 · Step2 200 · End 400 · 결과 450
+    funcs = [ev(10, "function_run", 110, sub="Submodule3", function="F"),
+             ev(11, "function_run", 120, sub="Submodule3", function="G"),
+             ev(12, "function_end", 150, sub="Submodule3", function="F"),
+             ev(13, "function_run", 210, sub="Submodule3", function="K"),
+             ev(14, "function_end", 250, sub="Submodule3", function="G"),   # 다음 Step 뒤에 끝남
+             ev(15, "function_end", 420, sub="Submodule3", function="K"),   # 공정 End 뒤(중단 공정 모양)
+             ev(16, "function_run", 500, sub="Submodule3", function="H"),   # 공정 밖
+             ev(17, "function_end", 510, sub="Submodule3", function="H")]
+    seq = sequence_of(proc, funcs)
+    h = build_hierarchy([Segment(funcs, True), Segment(proc, True), Segment(seq, True)])
+    x = by_id(h)
+    assert {name: x[f"function:submodule:{n}"].parent_execution_id for name, n in
+            (("F", 10), ("G", 11), ("K", 13), ("H", 16))} == {
+        "F": "step:submodule:2", "G": None, "K": "step:submodule:3", "H": None}
+    assert x["function:submodule:10"].metrics == {  # Step 줄·Run·End의 sequence 사본이 근거
+        "parent_method": "sequence_order", "parent_evidence_event_ids": ["sequence:2", "sequence:3", "sequence:5"]}
+    order = [r.execution_id for r in h.executions]  # 저장은 부모 먼저(FK)
+    assert order.index("step:submodule:2") < order.index("function:submodule:10")
+    _assert_tree(h)
+    # sequence가 없으면 근거가 없어 잇지 않는다
+    bare = build_hierarchy([Segment(funcs, True), Segment(proc, True)])
+    assert {r.parent_execution_id for r in bare.executions if r.execution_type == "function"} == {None}
+
+
+def test_sequence_order_keeps_a_function_without_end_in_the_last_open_step():
+    proc = process(1, 0, steps=(1,), end=False)
+    open_run = [ev(10, "function_run", 150, sub="Submodule3", function="M")]
+    h = build_hierarchy([Segment(proc, True), Segment(open_run, True), Segment(sequence_of(proc, open_run), True)])
+    assert by_id(h)["function:submodule:10"].parent_execution_id == "step:submodule:2"
+    later = proc + [ev(3, "step_run", 300, attrs={"step_no": "2", "step_name": "S2"})]
+    h = build_hierarchy([Segment(later, True), Segment(open_run, True), Segment(sequence_of(later, open_run), True)])
+    assert by_id(h)["function:submodule:10"].parent_execution_id is None  # 다음 Step이 기다리지 않고 시작했다
+
+
+def test_functions_without_a_sequence_copy_have_no_process_parent_and_subfunctions_keep_theirs():
     proc = process(1, 0, steps=(1,))
     func = [ev(10, "function_run", 150, sub="Submodule3", function="F"),
             ev(11, "subfunction_start", 160, sub="Submodule3", attrs={"subfunction": "s1"}),
@@ -219,3 +262,8 @@ def test_dummy_logs_build_a_complete_deterministic_tree():
         assert set(loose) <= {"alarm_act", "alarm_clr", "alarm_rcv"}
         sequence = sum(len(s.events) for s in segs if s.events[0].log_type == "sequence")
         assert Counter(l.link_type for l in h.links) == {"duplicate": sequence}
+        # -337: 공정 안 Function은 모두 Step 아래(멘토 생성기는 Step마다 함수를 불러 다 끝난 뒤 다음 Step)
+        x = by_id(h)
+        attached = [f for f in h.executions if f.execution_type == "function" and f.parent_execution_id]
+        assert len(attached) == {"success": 282, "error": 264}[kind]
+        assert {x[f.parent_execution_id].execution_type for f in attached} == {"step"}

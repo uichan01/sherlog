@@ -39,8 +39,8 @@ SQLite/Python 조회 기한 2초, 직렬화 응답 1 MiB, 상세 근거 최대 1
 
 | rule_id | candidate_type | trigger | 한 사건으로 묶는 것·근거 |
 | --- | --- | --- | --- |
-| `process_aborted` | error | 공정 End ABORTED | 공정·Step의 ERROR·결과 줄, 공정 오류 줄의 `call` 링크로 확인된 Function(그 Function은 따로 세지 않음), WARN은 preceding. 같은 PM 알람은 귀속이면 attributed, 시각만 겹치면 time_only |
-| `function_aborted` | error | Function End ABORTED | 그 Function·Subfunction의 ERROR, 위와 같은 알람 연결. 확인된 호출 관계가 없으면 공정과 시각이 겹쳐도 합치지 않음 |
+| `process_aborted` | error | 공정 End ABORTED | 공정·Step의 ERROR·결과 줄, 공정 오류 줄의 `call` 링크로 확인된 Function과 Step의 자식으로 이어진(-337) ABORTED Function(그 Function은 따로 세지 않음). 정상 종료한 Step 자식 Function의 줄(복구된 오류 등)은 넣지 않음. WARN은 preceding. 같은 PM 알람은 귀속이면 attributed, 시각만 겹치면 time_only |
+| `function_aborted` | error | Function End ABORTED | 그 Function·Subfunction의 ERROR, 위와 같은 알람 연결. 중단 공정과 call 링크 또는 Step 자식(-337)으로 이어지지 않았으면 시각이 겹쳐도 합치지 않음 |
 | `error` | error | 첫 ERROR 줄 | 중단 사건에 들지 않은 ERROR. 같은 실행+같은 문장 템플릿(숫자·경로만 다름)은 한 사건. 귀속 실행이 없으면 줄마다 따로. 앞선 WARN은 preceding |
 | `alarm` | alarm | 첫 ACT | 같은 PM·같은 알람 ID의 ACT부터 첫 CLR까지. 다른 실행에서 다시 ACT하거나 CLR 뒤 재발하면 새 사건. 모듈 로그 `[4101]`과 SCAMS `[0004101]` 같은 시각은 같은 발생으로 둘 다 근거 |
 | `missing_end` | structure | 실행 Run | End 미기록(END_NOT_RECORDED). 10분 이상 공백 여부는 `missing_end_candidate`(확신도)이고 후보 자체는 남김 |
@@ -102,15 +102,15 @@ SQLite/Python 조회 기한 2초, 직렬화 응답 1 MiB, 상세 근거 최대 1
 
 | 묶는 것 | 묶음 키 |
 | --- | --- |
-| `function_aborted` | (규칙, PM, Submodule, Function). 공정과 call로 확인된 Function은 이미 공정 사건에 합쳐져 여기 오지 않는다 |
+| `function_aborted` | (규칙, PM, Submodule, Function). 공정과 call로 확인된 Function은 이미 공정 사건에 합쳐져 여기 오지 않는다. Step 아래 Function(-337)은 tier 1이라 묶지 않는다 |
 | 공정·Step 밖 `error` | (규칙, PM, 문장 템플릿). 숫자·경로만 다른 문장은 같다(-77과 같은 템플릿) |
 | 공정·Step 밖 구조 후보(`subfunction_end_missing`, `orphan_end`, `duplicate_run`, `missing_end`) | (규칙, PM, Submodule, Function) |
 
 - 묶지 않는 것: 실행이 공정·Step인 사건(`process_aborted`, `duration_deviation`, `parameter_out_of_range`, `post_missing`, 공정 쪽 error·구조)은 웨이퍼마다 다르므로 그대로 둔다. `alarm`도 그대로 둔다. 중단 사건의 `alarm_links`가 알람 사건 ID를 가리키기 때문이다.
 - 묶인 사건: 가장 이른 발생의 사건 ID·실행·trigger·수치를 쓴다. 다른 발생의 trigger는 related 근거가 된다. 근거는 앞 발생 20개까지만 붙인다. metrics `repeat`에는 `count`·`first_ts`·`last_ts`·`occurrences`(앞 50개의 원래 사건 ID·실행 ID·시각)·`truncated`를 두고, items에 `repeat.count`(count)를 더한다. 나머지 발생의 원문은 실행 조회로 찾는다.
-- 선별 값: 모든 사건의 metrics `selection`은 `tier`(1 = 실행이 공정·Step, 2 = 그 밖)·`repeat_count`·`rank`다. rank는 (tier, 반복 수가 적은 순, 첫 시각, 사건 ID) 순서의 1부터 번호다. 매번 나는 것은 만성 잡음일 수 있어 드문 것을 앞에 둔다(멘토: 의도적·무의미 알람이 많고 레벨로 위험도를 판단할 수 없음). **목록 API 정렬은 바꾸지 않았다**(근거가 가장 이른 시각순). 화면에서 rank로 정렬할지는 FE가 정한다(사용자 결정 2026-11-03).
+- 선별 값: 모든 사건의 metrics `selection`은 `tier`(1 = 실행이 공정·Step이거나 그 아래(-337 Step 자식 Function 포함), 2 = 그 밖)·`repeat_count`·`rank`다. rank는 (tier, 반복 수가 적은 순, 첫 시각, 사건 ID) 순서의 1부터 번호다. 매번 나는 것은 만성 잡음일 수 있어 드문 것을 앞에 둔다(멘토: 의도적·무의미 알람이 많고 레벨로 위험도를 판단할 수 없음). **목록 API 정렬은 바꾸지 않았다**(근거가 가장 이른 시각순). 화면에서 rank로 정렬할지는 FE가 정한다(사용자 결정 2026-11-03).
 
-측정(멘토 더미 생성기 하루치, -175 이전 `generate_day.py` seed 42, 176MB·206만 줄, 로컬 Windows Python 3.14.0):
+측정은 -337(Step 자식 Function) 이전 값이다. Step 아래 Function 사건은 이제 묶지 않으므로 묶은 뒤 수가 늘 수 있다(다시 재지 않음). 측정(멘토 더미 생성기 하루치, -175 이전 `generate_day.py` seed 42, 176MB·206만 줄, 로컬 Windows Python 3.14.0):
 
 | 규칙 | 묶기 전 | 묶은 뒤 |
 | --- | ---: | ---: |
