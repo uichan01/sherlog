@@ -22,8 +22,9 @@ class BaselineStatistic(ApiModel):
     max: float = Field(allow_inf_nan=False)
     lower: float = Field(allow_inf_nan=False)
     upper: float = Field(allow_inf_nan=False)
-    # A duration item has two real boundary citations for each of 200 samples.
-    sample_refs: list[Citation] = Field(min_length=1, max_length=400)
+    # A duration item has two real boundary citations for each of 200 samples. Empty once every
+    # sample analysis it cites was deleted (-372 deleted_sample_jobs).
+    sample_refs: list[Citation] = Field(max_length=400)
     range: dict
 
 
@@ -41,7 +42,8 @@ class BaselineEvidence(ApiModel):
     process_type: Literal['PROC', 'POST']
     rules_version: NonEmpty
     items: list[BaselineStatistic] = Field(min_length=1, max_length=200)
-    included_samples: list[SampleRef] = Field(min_length=1, max_length=200)
+    included_samples: list[SampleRef] = Field(max_length=200)  # empty: every included sample analysis was deleted
+    deleted_sample_jobs: list[NonEmpty]  # -372: sample analyses deleted with the baseline kept (no raw lines left)
     evidence: list[Evidence] = Field(max_length=1000, repr=False)
     source_fingerprint: NonEmpty
 

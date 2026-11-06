@@ -44,11 +44,15 @@ def reply(ctx):
 
 def attach_baseline(runtime, day, *, excluded=False, variant=None):
     seed(runtime, day, job='normal')
+    if variant=='two_samples':seed(runtime,day,job='normal2')
     def save(u):
         first, last = run(u, 'normal-process', job='normal', start='2026-10-06T18:00:00', end='2026-10-06T18:00:00.010')
         sample = dict(job_id='normal', event_id=first, source_root='Module1', source_file='20261006/sequence.log', line_no=1, ts='2026-10-06T18:00:00')
         item = dict(key='process:duration', occurrence=1, kind='duration', unit='ms', sample_count=1,
             mean=10.0, stddev=0.0, min=10.0, max=10.0, lower=9.0, upper=11.0, sample_refs=[sample], range={'mode':'manual','lower':9.0,'upper':11.0})
+        if variant=='two_samples':
+            run(u,'normal-process',job='normal2',start='2026-10-06T18:00:00',end='2026-10-06T18:00:00.010')
+            item.update(sample_count=2,sample_refs=[sample,dict(sample,job_id='normal2')])
         if variant=='excluded_event':
             extra,_=run(u,'excluded',job='normal')
             sample.update(event_id=extra,line_no=3,ts='2026-10-06T18:00:00.5')
@@ -57,6 +61,7 @@ def attach_baseline(runtime, day, *, excluded=False, variant=None):
             ('other-recipe' if variant=='recipe' else 'R1',encode_json(dict(items=[item], rules_version='changed' if variant=='rules' else 'rules-demo-v1'))))
         u.execute('INSERT INTO baseline_execution VALUES (?,?,?,?,?)', ('b1','normal','normal-process',0 if excluded else 1,None))
         if variant=='excluded_event':u.execute("INSERT INTO baseline_execution VALUES ('b1','normal','excluded',0,NULL)")
+        if variant=='two_samples':u.execute("INSERT INTO baseline_execution VALUES ('b1','normal2','normal-process',1,NULL)")
         u.execute("UPDATE execution SET baseline_id='b1' WHERE job_id='j1' AND execution_id='p1'")
         config=json.loads(u.scalar("SELECT config_json FROM analysis_job WHERE job_id='j1'"))
         config['baselines']=[dict(baseline_id='b1',recipe='R1',process_type='PROC')]
@@ -212,6 +217,29 @@ def test_only_applied_included_baseline_sample_can_be_a_raw_citation(prepared):
     runtime.database.write(lambda u:u.execute("UPDATE baseline_execution SET included=0 WHERE baseline_id='b1'"))
     with pytest.raises(ApiError) as raised:context(runtime)
     assert raised.value.code=='BASELINE_SCOPE_MISMATCH'
+
+
+def test_deleted_sample_analysis_keeps_the_applied_baseline_for_ai_evidence(prepared):
+    """-372: a sample analysis deleted after the warning. The applied baseline keeps its values and the other sample's
+    raw lines; an AI input citing it only through the baseline does not block; with every sample gone no raw line is left."""
+    client,runtime,day=prepared;attach_baseline(runtime,day,variant='two_samples')
+    accepted=create(client);assert accepted.status_code==202
+    done=finish(client,accepted.headers['location'])
+    with runtime.database.reader() as u:
+        assert u.scalar("SELECT count(*) FROM ai_analysis,json_tree(input_json) AS r WHERE r.key='job_id' AND r.value='normal'")
+    refused=client.delete('/api/jobs/normal');error(refused,409,'RESOURCE_IN_USE')
+    assert refused.json()['error']['details'][0]['reason']=='baseline_sample'  # not ai_evidence
+    assert client.delete('/api/jobs/normal',params=dict(detach_baselines='true')).status_code==204
+    ctx=context(runtime);b=ctx.baseline
+    assert ([s.job_id for s in b.included_samples],b.deleted_sample_jobs)==(['normal2'],['normal'])
+    assert {e.record.job_id for e in b.evidence}=={r.job_id for r in b.items[0].sample_refs}=={'normal2'}
+    assert (b.items[0].mean,b.items[0].sample_count)==(10.0,2)
+    assert json.loads(plan_for(ctx).prompt[1].content)['baseline']['deleted_sample_jobs']==['normal']
+    assert client.get(accepted.headers['location']).json()==done  # the stored AI result still opens
+    assert client.delete('/api/jobs/normal2',params=dict(detach_baselines='true')).status_code==204
+    b=context(runtime).baseline
+    assert (b.included_samples,b.evidence,b.items[0].sample_refs,b.deleted_sample_jobs)==([],[],[],['normal','normal2'])
+    plan_for(context(runtime))
 
 
 def test_baseline_statistic_is_not_a_summary_only_raw_citation(prepared):

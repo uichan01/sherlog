@@ -294,6 +294,32 @@ def test_summary_filter_paging_staleness_and_detail_errors(prepared):
     error(c.request('GET', URL, content=b'{}'), 422, 'VALIDATION_ERROR')
 
 
+def test_deleted_sample_analyses_leave_the_baseline_values_and_comparisons(prepared):
+    """-372: sample analyses deleted after the warning. Values stay; detail/list name them; compare still works."""
+    c, runtime, day = prepared
+    for job, end in (('j2', '2026-10-06T18:00:00.300'), ('j3', '2026-10-06T18:00:00.200')):
+        seed(runtime, day, job=job)
+        runtime.database.write(lambda u: (run(u, job=job, start='2026-10-06T18:00:00', end=end),
+                                          u.execute('UPDATE parsed_event SET pm=?', ('Module1',))))
+    created = valid(c.post(URL, json=request(samples=[dict(job_id=j, execution_id='p1', included=True, reason=None)
+                                                      for j in ('j1', 'j2')])), 'Baseline', 201)
+    url, stats = URL + '/' + created['baseline_id'], ('sample_count', 'mean', 'stddev', 'lower', 'upper')
+    assert c.delete('/api/jobs/j1', params=dict(detach_baselines='true')).status_code == 204
+    detail = valid(c.get(url), 'Baseline')
+    assert (detail['deleted_sample_jobs'], [s['job_id'] for s in detail['samples']]) == (['j1'], ['j2'])
+    assert {r['job_id'] for r in detail['items'][0]['sample_refs']} == {'j2'}
+    assert {k: detail['items'][0][k] for k in stats} == {k: created['items'][0][k] for k in stats}
+    (row,) = valid(c.get(URL), 'BaselineSummaryPage')['items']
+    assert (row['included_samples'], row['deleted_sample_jobs']) == (1, 1)
+    assert c.delete('/api/jobs/j2', params=dict(detach_baselines='true')).status_code == 204
+    detail = valid(c.get(url), 'Baseline')
+    assert (detail['samples'], detail['deleted_sample_jobs'], detail['items'][0]['sample_refs']) == ([], ['j1', 'j2'], [])
+    assert {k: detail['items'][0][k] for k in stats} == {k: created['items'][0][k] for k in stats}
+    (cell,) = valid(c.post(url + '/compare', json=dict(executions=[dict(job_id='j3', execution_id='p1')])),
+                    'BaselineComparison')['cells']
+    assert cell['value'] == 200 and cell['reason'] is None
+
+
 def test_new_version_does_not_change_settings_or_job_snapshot(prepared):
     c, runtime, _ = prepared
     old = valid(c.post(URL, json=request()), 'Baseline', 201)

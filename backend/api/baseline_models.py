@@ -84,7 +84,7 @@ class BaselineItem(BaselineItemRequest):
     max: Number
     lower: Number
     upper: Number
-    sample_refs: list[Citation] = Field(min_length=1)
+    sample_refs: list[Citation]  # a stored baseline drops the citations of deleted sample analyses (-372)
 
 
 class BaselinePreview(ApiModel):
@@ -105,7 +105,8 @@ class Baseline(ApiModel):
     recipe: str
     process_type: ProcessType
     items: list[BaselineItem] = Field(min_length=1)
-    samples: list[TrainingSample] = Field(min_length=1)
+    samples: list[TrainingSample]  # rows of deleted sample analyses are gone (-372)
+    deleted_sample_jobs: list[NonEmpty]  # -372: sample analyses deleted with the baseline kept
     rules_version: str
 
 
@@ -118,6 +119,7 @@ class BaselineSummary(ApiModel):
     process_type: ProcessType
     item_count: int = Field(ge=0)
     included_samples: int = Field(ge=0)
+    deleted_sample_jobs: int = Field(ge=0)  # -372: count of deleted sample analyses
 
 
 class BaselineSummaryPage(ApiModel):

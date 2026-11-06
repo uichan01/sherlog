@@ -50,6 +50,8 @@ test('only implemented operations and declared input fields can reach HTTP', () 
   assert.equal(deletion.path,'/api/jobs/job%20%3F%2F')
   assert.equal(deletion.method,'DELETE')
   assert.throws(()=>prepareOperation('deleteJob',{path:{job_id:'j1'},body:{}}))
+  assert.equal(prepareOperation('deleteJob',{path:{job_id:'j1'},query:{detach_baselines:true}}).path,'/api/jobs/j1?detach_baselines=true')  // -372
+  assert.throws(()=>prepareOperation('deleteJob',{path:{job_id:'j1'},query:{detach_baselines:'yes'}}))
   const removal=prepareOperation('deleteProfile',{query:{profile_version:'수동/규칙 ?-v1'},if_match:'"t"'})
   assert.deepEqual([removal.method,removal.path,removal.ifMatch,removal.body],['DELETE','/api/profiles/detail?profile_version=%EC%88%98%EB%8F%99%2F%EA%B7%9C%EC%B9%99+%3F-v1','"t"',undefined])
   assert.throws(()=>prepareOperation('deleteProfile',{query:{profile_version:'a-v1'}}))  // -349: If-Match is required

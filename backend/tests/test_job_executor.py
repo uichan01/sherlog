@@ -397,6 +397,53 @@ def test_selected_baseline_turns_duration_deviations_into_incidents(running, tmp
     assert not any(x.baseline_id for x in processes(third))
 
 
+def test_baseline_keeps_comparing_after_its_sample_analysis_is_deleted(running, tmp_path, monkeypatch):
+    """-372: job 1 -> baseline from its clean PROCs -> job 1 deleted after the warning -> job 2 still compares;
+    its deviation incidents and AI evidence report the deleted sample and carry no raw sample lines."""
+    from api.evidence_repository import applied_baseline, execution_scope
+    from api.toby_adapter import TobyStorageAdapter
+
+    client, runtime, _ = running
+    generated(running, tmp_path, 'S0')
+    first = submit(client, runtime)
+    flagged = {r['execution_id'] for r in rows(runtime, 'incident')}
+    listed = client.get(f'/api/jobs/{first}/executions', params={'execution_type': 'process', 'limit': 500}).json()['items']
+    clean = [x for x in (runtime.executions.detail(first, r['execution_id']) for r in listed)
+             if x.process_type == 'PROC' and x.end_status == 'SUCCESS' and x.attributes.recipe.state == 'confirmed'
+             and x.execution_id not in flagged]
+    recipe = max({x.attributes.recipe.value for x in clean}, key=[x.attributes.recipe.value for x in clean].count)
+    response = client.post('/api/normal-baselines', json=dict(
+        profile_version=runtime.jobs.repository.get(first).profile_version, module_id=MODULE, recipe=recipe,
+        process_type='PROC', samples=[dict(job_id=first, execution_id=x.execution_id, included=True, reason=None)
+                                      for x in clean if x.attributes.recipe.value == recipe],
+        items=[dict(key='process', occurrence=1, kind='duration', unit='ms', range=dict(mode='mean_3sigma'))]))
+    assert response.status_code == 201, response.text
+    baseline = response.json()
+    refused = client.delete(f'/api/jobs/{first}')
+    assert refused.status_code == 409 and json.loads(refused.json()['error']['details'][1]['reason'])['baseline_id'] == baseline['baseline_id']
+    assert client.delete(f'/api/jobs/{first}', params={'detach_baselines': 'true'}).status_code == 204
+
+    second = submit(client, runtime, baselines=[dict(recipe=recipe, process_type='PROC', baseline_id=baseline['baseline_id'])])
+    assert runtime.jobs.repository.get(second).status == 'completed'
+    found = [i for i in client.get(f'/api/jobs/{second}/incidents', params={'limit': 500}).json()['items']
+             if i['candidate_type'] == 'duration']
+    assert found  # 15% generator variation: some runs leave the 5% band
+    incident = found[0]
+    with runtime.database.reader() as unit:
+        job_row = unit.fetchone('SELECT * FROM analysis_job WHERE job_id=?', (second,))
+        _, scope = execution_scope(unit, second, incident['execution_id'])
+        applied = applied_baseline(unit, job_row, json.loads(job_row['config_json']), scope)
+    assert (applied.deleted_sample_jobs, applied.included_samples, applied.evidence) == ([first], [], [])
+    assert applied.items[0].mean == baseline['items'][0]['mean'] and applied.items[0].sample_refs == []
+    seen = {}  # Toby gets no baseline to rebuild a normal corpus from
+    monkeypatch.setattr('api.toby_adapter.analyze_stored_incident', lambda *args, **values: seen.update(values))
+    TobyStorageAdapter(runtime.database).analyze(second, incident['incident_id'])
+    assert seen['baseline_id'] is None
+    response = client.post(f"/api/normal-baselines/{baseline['baseline_id']}/compare",
+                           json=dict(executions=[dict(job_id=second, execution_id=incident['execution_id'])]))
+    assert response.status_code == 200 and response.json()['cells'][0]['sigma'] is not None
+
+
 @pytest.mark.slow
 def test_parameter_baseline_finds_the_shifted_sensor_in_the_target_process(running, tmp_path):
     """-186: S4 (submodule2 temp 34 -> 38 in the target process). Baseline = the day's other clean PROC windows."""
