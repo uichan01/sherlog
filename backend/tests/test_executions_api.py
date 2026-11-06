@@ -222,6 +222,20 @@ def test_summary_coverage_day_unknown_files_histogram_and_scope(prepared):
     assert result['wafer_tiles']['unknown'] == 1  # Missing required POST stays unknown.
 
 
+def test_summary_stops_at_the_analysis_span_end(prepared):
+    """-330: next-day lines read for a run crossing midnight are the next day's job, not this day's alarms or range."""
+    client, runtime, _ = prepared  # seed: observation_end 2026-10-07T00:00:00
+    def save(unit):
+        event(unit, kind='alarm_act', ts='2026-10-06T23:30:00')
+        event(unit, kind='alarm_act', ts='2026-10-07T00:00:00.000001')
+        event(unit, kind='alarm_act', ts='2026-10-07T00:58:00')
+        event(unit, kind='process_end', ts='2026-10-07T23:58:33', status='SUCCESS', process_type='PROC')
+    runtime.database.write(save)
+    result = valid(client.get(JOB + '/summary'), 'JobSummary')
+    assert [(b['start'], b['count']) for b in result['alarm_histogram']] == [('2026-10-06T23:30:00', 1)]
+    assert result['day']['last_ts'] < '2026-10-07'
+
+
 def test_process_key_and_day_counts_leave_start_less_process_apart(prepared):
     """-318: the Run PROCESS token names a process; an END without its start line is counted apart."""
     client, runtime, _ = prepared

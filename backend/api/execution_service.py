@@ -184,7 +184,7 @@ class ExecutionService:
         counts = unit.fetchone('''SELECT (SELECT count(*) FROM execution WHERE job_id=?) AS executions,
              (SELECT count(*) FROM incident WHERE job_id=?) AS incidents,
              EXISTS(SELECT 1 FROM parsed_event WHERE job_id=?) AS events''', (job_id, job_id, job_id))
-        first_ts, last_ts, histogram = self._event_summary(unit, job_id)
+        first_ts, last_ts, histogram = self._event_summary(unit, job_id, job.config.observation_end)
         tiles, unlinked = self._tiles(unit, job, executions, coverage)
         return JobSummary(job=job, day={'date': job.target_date, 'file_count': file_count,
             'first_ts': first_ts, 'last_ts': last_ts,
@@ -198,7 +198,10 @@ class ExecutionService:
                 'orphan_end': sum(e.pairing_status == 'orphan_end' for e in executions)})
 
     @staticmethod
-    def _event_summary(unit, job_id):
+    def _event_summary(unit, job_id, end=None):
+        # -330: lines after the analysis span end (rest of the next day's files read for a run crossing midnight)
+        # belong to the next day's job, as the executor's `late` cut already says. Same-format local times, so
+        # comparing the text equals comparing the instants.
         # The timestamp index doesn't cover event_type. Read the job's rowid
         # range once instead of looking up every event twice in timestamp order.
         # Keep the job filter because other jobs' rows can be inside the range.
@@ -209,8 +212,8 @@ class ExecutionService:
                      count(*) AS count
               FROM bounds CROSS JOIN parsed_event NOT INDEXED
               WHERE parsed_event.rowid BETWEEN bounds.first AND bounds.last AND job_id=?1
-                AND event_type IN ('process_run','process_end','alarm_act') AND ts IS NOT NULL
-              GROUP BY is_alarm,stamp ORDER BY is_alarm,stamp LIMIT ?2''', (job_id, 2 * MAX_EVIDENCE + 1))
+                AND event_type IN ('process_run','process_end','alarm_act') AND ts IS NOT NULL AND (?3 IS NULL OR ts <= ?3)
+              GROUP BY is_alarm,stamp ORDER BY is_alarm,stamp LIMIT ?2''', (job_id, 2 * MAX_EVIDENCE + 1, end))
         process_count = alarm_bins = 0
         times, histogram = [], []
         for row in rows:
