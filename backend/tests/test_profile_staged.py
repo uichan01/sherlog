@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from api.config import AiConnection
-from api.proposal_provider import InvalidProposalResponse, MAX_GENERATION_CALLS, ProposalBudgetExceeded
+from api.proposal_provider import InvalidProposalResponse, MAX_GENERATION_CALLS, MAX_REPAIRS, ProposalBudgetExceeded
 from ai.toby.profile_staged import StagedProfileProposalProvider
 from ai.toby.profile_staged_prompt import PROMPT_VERSION
 from parsing.profile import ParsingProfile
@@ -491,7 +491,7 @@ def test_failed_batch_does_not_stop_unrelated_later_groups_or_save_partial_resul
         return response(dict(groups=groups,reasons=['read']))
     with pytest.raises(InvalidProposalResponse,match='Full selected sample'):
         asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
-    assert seen==[['G001','G002','G003'],['G001'],['G001'],['G004'],['G001'],['G001'],['G001']]
+    assert seen==[['G001','G002','G003']]+[['G001']]*MAX_REPAIRS+[['G004']]+[['G001']]*(MAX_REPAIRS+1)
 
 
 @pytest.mark.parametrize('fail',[False,True])
