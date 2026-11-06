@@ -99,7 +99,7 @@ class SettingsService:
                 # silently re-attribute its alarm lines, so that is delete + register instead.
                 elif known.get(module.module_id) != module.equipment_id:
                     invalid('modules')
-            self._validate(settings, previous)
+            self._validate(settings)
             self.store.save(settings)
             if settings.retention_count != previous.retention_count and self.on_retention_change is not None:
                 self.on_retention_change()
@@ -114,7 +114,7 @@ class SettingsService:
             return {'equipment_id': module.equipment_id, 'pm': module.pm, 'roots': roots, 'pm_aliases': aliases,
                     'policy': settings.defaults.model_dump(mode='json')}
 
-    def _validate(self, settings: Settings, previous: Settings | None = None):
+    def _validate(self, settings: Settings):
         modules = settings.modules
         ids = [module.module_id for module in modules]
         if None in ids or len(ids) != len(set(ids)) or any(module.pm == 'alarm' for module in modules):
@@ -126,8 +126,7 @@ class SettingsService:
             # A PM or alias twice in one equipment is ambiguous; the same name in another equipment is not.
             if not clean_name(equipment) or len(used) != len(set(used)) or not all(map(clean_name, used)):
                 invalid('modules')
-        if previous is not None and previous.modules and not modules:
-            raise ApiError(409, 'RESOURCE_IN_USE', '마지막 PM은 삭제할 수 없습니다.')
+        # -351: an empty list is valid after modules existed too (-67 refused it); default_module_id must then be null
         if settings.default_module_id is not None and settings.default_module_id not in ids:
             invalid('default_module_id')
         if settings.defaults.rules_version not in SUPPORTED_RULES:

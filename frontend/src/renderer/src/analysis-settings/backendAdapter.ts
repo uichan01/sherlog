@@ -7,7 +7,7 @@ import { BUSY_CHECK, BUSY_RETRY_MS, retryBusy } from '../lib/catalogBusy.ts'
 export class SettingsApiError extends Error { readonly conflict: boolean; constructor(message: string, conflict = false) { super(message); this.conflict=conflict } }
 function failed(result: Exclude<BackendResult<unknown>, {ok:true}>): never {
   const code=result.error.code
-  const messages: Record<string,string> = { EDIT_CONFLICT:'다른 곳에서 설정 변경됨 · 편집 내용 유지 · 최신 설정을 불러온 뒤 수정', BACKEND_NOT_READY:'백엔드 준비 안 됨 · 연결 상태 확인 후 다시 불러오기', SETTINGS_WRITE_FAILED:'설정 파일 저장 실패 · 디스크 공간과 권한 확인', RESOURCE_IN_USE:'다른 설정이 참조하거나 마지막 남은 모듈은 삭제 불가', RESULT_DIRECTORY_CHANGE_REQUIRES_MIGRATION:'실행 중 결과 폴더 변경 불가', BUSY:BUSY_CHECK }
+  const messages: Record<string,string> = { EDIT_CONFLICT:'다른 곳에서 설정 변경됨 · 편집 내용 유지 · 최신 설정을 불러온 뒤 수정', BACKEND_NOT_READY:'백엔드 준비 안 됨 · 연결 상태 확인 후 다시 불러오기', SETTINGS_WRITE_FAILED:'설정 파일 저장 실패 · 디스크 공간과 권한 확인', RESOURCE_IN_USE:'다른 설정이 참조해 삭제 불가', RESULT_DIRECTORY_CHANGE_REQUIRES_MIGRATION:'실행 중 결과 폴더 변경 불가', BUSY:BUSY_CHECK }
   throw new SettingsApiError(messages[code] || `설정 요청 실패 (${code}) · 입력 유지`,result.status===412)
 }
 function active(signal: AbortSignal) { if(signal.aborted)throw new DOMException('Aborted','AbortError') }

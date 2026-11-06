@@ -44,7 +44,7 @@ export function inferAlarmTemplate(path: string): string {
 export const alarmFileRule = (template: string) => { const leaf = template.split(/[\\/]/).at(-1) || ''; return leaf.includes('{날짜}') ? leaf : template }
 export function settingsProblems(data: SettingsData, allowEmpty = false): string[] {
   const issues: string[] = []
-  if ((!allowEmpty && !data.modules.length) || data.modules.length > 50) issues.push('모듈은 1~50개')
+  if (data.modules.length > 50) issues.push('모듈은 50개 이하')  // -351: an empty list is valid; the last module can be deleted
   const names = data.modules.map(row => row.name.toLowerCase())
   if (new Set(data.modules.map(row => row.id)).size !== data.modules.length || (!allowEmpty && new Set(names).size !== names.length) || data.modules.some(row => !row.id.trim() || !row.name.trim() || row.name.trim() !== row.name || row.name.toLowerCase() === 'alarm')) issues.push('모듈 이름: 공백·중복·예약어 alarm 불가')
   if(allowEmpty){
@@ -172,7 +172,7 @@ export class SettingsModel {
   }
   // -315: removing or editing a module saves at once; the draft keeps the change if the save fails
   async removeModule(id: string) {
-    if (this.busy() || this.state.draft.modules.length <= 1) return false
+    if (this.busy()) return false
     this.invalidate(id)
     this.patch({draft:{...this.state.draft,modules:this.state.draft.modules.filter(row=>row.id!==id),alarmRoots:Object.fromEntries(Object.entries(this.state.draft.alarmRoots??{}).filter(([equipment])=>this.state.draft.modules.some(row=>row.id!==id&&row.equipmentId===equipment))),defaultModule:this.state.draft.defaultModule===id?'':this.state.draft.defaultModule},notice:''})
     return this.save('모듈 삭제 · 저장됨')

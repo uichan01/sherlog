@@ -297,9 +297,18 @@ def test_valid_defaults_and_last_pm_deletion(running):
     body['default_module_id'] = body['modules'][0]['module_id']
     response = put(client, body, tag)
     assert response.status_code == 200
-    body.update(modules=[], default_module_id=None)
-    error(put(client, body, response.headers['etag']), 409, 'RESOURCE_IN_USE')
-    assert read(client)[0]['modules'][0]['default_baselines'] == ['b1']
+    # -351: the last PM can be deleted (-67 refused it), but a default that still names it is refused and nothing is written
+    tag = response.headers['etag']
+    body['modules'] = []
+    stale = put(client, body, tag)
+    error(stale, 422, 'VALIDATION_ERROR')
+    assert stale.json()['error']['details'][0]['field'] == 'default_module_id'
+    assert read(client)[1] == tag
+    body['default_module_id'] = None
+    deleted = put(client, body, tag)
+    assert deleted.status_code == 200, deleted.text
+    saved, _ = read(client)
+    assert saved['modules'] == [] and saved['default_module_id'] is None
 
 
 def test_edits_apply_to_future_snapshots_and_never_mutate_active_job(running):
