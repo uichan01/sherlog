@@ -42,7 +42,7 @@ def public_diagnostics(error, request, body):
     return details
 
 
-def record_failure(directory, request_id, error):
+def record_failure(directory, request_id, error, *, trial_attempts=()):
     """Bounded local diagnostics keyed by the public request ID, best effort."""
     if not re.fullmatch(r'[0-9a-f]{32}', request_id):
         return
@@ -55,7 +55,8 @@ def record_failure(directory, request_id, error):
         target = folder / (request_id + '.json')
         ensure_single_file(target)
         record = dict(request_id=request_id, recorded_at=datetime.now(timezone.utc).isoformat(),
-                      code=error.code, details=[d.model_dump() for d in error.details])
+                      code=error.code, details=[d.model_dump() for d in error.details],
+                      full_trial_attempts=list(trial_attempts)[:6])
         # Public reviewed messages/details only. Never store body/sample/model text.
         target.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding='utf-8')
         files = sorted((p for p in folder.glob('*.json') if re.fullmatch(r'[0-9a-f]{32}\.json', p.name)),

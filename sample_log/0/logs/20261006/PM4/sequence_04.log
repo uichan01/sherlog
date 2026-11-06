@@ -1,0 +1,67 @@
+[2026/10/06 04:00:24.258][Module4] ===> [FUNC_FNC_PROC] Run 8 Step [STEPNAME6] Process.
+[2026/10/06 04:00:24.288][Module4] [Submodule13] ===> Run FUNCTION137 mode.
+[2026/10/06 04:00:24.403][Module4] [Submodule13] ===> End FUNCTION137 mode [SUCCESS]
+[2026/10/06 04:05:13.288][Module4] ===> [FUNC_FNC_PROC] Run Post Process
+[2026/10/06 04:05:13.538][Module4] [FUNC_FNC_PROC] ===> End  mode [SUCCESS]
+[2026/10/06 04:05:14.538][Module4] ===> [FUNC_FNC_PROC] Run SUCCESS.
+[2026/10/06 04:05:16.538][Module4] [FUNC_FNC_POST] ===> Run PROCESS  [(@RMS@)]PJ1@261006040516/Module4/RUN/Process/Module4/Process/TEST/TEST_ISD_02.rcp mode.
+[2026/10/06 04:05:16.684][Module4] [FUNC_FNC_POST] TempChk => Disabled!
+[2026/10/06 04:05:16.689][Module4] ===> [FUNC_FNC_POST] WaitEndALC is MODE_SUCCESS..
+[2026/10/06 04:05:17.689][Module4] ===> [FUNC_FNC_POST] Run Prepare Process.
+[2026/10/06 04:05:18.689][Module4] ===> [FUNC_FNC_POST] Run 1 Step [Ramp1] Process.
+[2026/10/06 04:05:18.719][Module4] [Submodule2] ===> Run FUNCTION105 arg1 mode.
+[2026/10/06 04:05:18.754][Module4] [Submodule2] ===> End FUNCTION105 mode [SUCCESS]
+[2026/10/06 04:05:50.719][Module4] ===> [FUNC_FNC_POST] Run 2 Step [Dechuck] Process.
+[2026/10/06 04:05:50.749][Module4] [Submodule13] ===> Run FUNCTION139 mode.
+[2026/10/06 04:05:50.824][Module4] [Submodule13] ===> End FUNCTION139 mode [SUCCESS]
+[2026/10/06 04:06:52.749][Module4] ===> [FUNC_FNC_POST] Run 3 Step [STEPNAME9] Process.
+[2026/10/06 04:06:52.779][Module4] [Submodule15] ===> Run FUNCTION39 mode.
+[2026/10/06 04:06:52.961][Module4] [Submodule15] ===> End FUNCTION39 mode [SUCCESS]
+[2026/10/06 04:08:08.779][Module4] ===> [FUNC_FNC_POST] Run 4 Step [Etch] Process.
+[2026/10/06 04:08:08.809][Module4] [Submodule9] ===> Run FUNCTION126 arg1 mode.
+[2026/10/06 04:08:08.834][Module4] [Submodule8] ===> Run FUNCTION25 arg1 mode.
+[2026/10/06 04:08:08.897][Module4] [Submodule8] ===> End FUNCTION25 mode [SUCCESS]
+[2026/10/06 04:08:08.947][Module4] [Submodule9] ===> End FUNCTION126 mode [SUCCESS]
+[2026/10/06 04:09:49.809][Module4] ===> [FUNC_FNC_POST] Run 5 Step [STEPNAME9] Process.
+[2026/10/06 04:09:49.839][Module4] [Submodule8] ===> Run FUNCTION25 arg1 mode.
+[2026/10/06 04:09:49.864][Module4] [Submodule1] ===> Run FUNCTION102 mode.
+[2026/10/06 04:09:49.898][Module4] [Submodule1] ===> End FUNCTION102 mode [SUCCESS]
+[2026/10/06 04:09:49.947][Module4] [Submodule8] ===> End FUNCTION25 mode [SUCCESS]
+[2026/10/06 04:10:51.839][Module4] ===> [FUNC_FNC_POST] Run Post Process
+[2026/10/06 04:10:52.089][Module4] [FUNC_FNC_POST] ===> End  mode [SUCCESS]
+[2026/10/06 04:10:53.089][Module4] ===> [FUNC_FNC_POST] Run SUCCESS.
+[2026/10/06 04:11:52.525][Module4] [Submodule14] ===> Run FUNCTION36 mode.
+[2026/10/06 04:11:52.688][Module4] [Submodule14] ===> End FUNCTION36 mode [SUCCESS]
+[2026/10/06 04:11:58.684][Module4] [Submodule1] ===> Run FUNCTION101 arg1 arg2 mode.
+[2026/10/06 04:11:58.853][Module4] [Submodule1] ===> End FUNCTION101 mode [SUCCESS]
+[2026/10/06 04:18:08.671][Module4] [Submodule3] ===> Run FUNCTION7 arg1 mode.
+[2026/10/06 04:18:08.841][Module4] [Submodule3] ===> End FUNCTION7 mode [SUCCESS]
+[2026/10/06 04:19:54.693][Module4] [Submodule10] ===> Run FUNCTION28 mode.
+[2026/10/06 04:19:54.789][Module4] [Submodule10] ===> End FUNCTION28 mode [SUCCESS]
+[2026/10/06 04:22:43.962][Module4] [Submodule4] ===> Run FUNCTION111 arg1 mode.
+[2026/10/06 04:22:44.055][Module4] [Submodule4] ===> End FUNCTION111 mode [SUCCESS]
+[2026/10/06 04:34:38.240][Module4] [Submodule6] ===> Run FUNCTION20 mode.
+[2026/10/06 04:34:38.376][Module4] [Submodule6] ===> End FUNCTION20 mode [SUCCESS]
+[2026/10/06 04:45:08.347][Module4] [Submodule13] ===> Run FUNCTION34 arg1 arg2 mode.
+[2026/10/06 04:45:08.457][Module4] [Submodule13] ===> End FUNCTION34 mode [SUCCESS]
+[2026/10/06 04:52:20.355][Module4] [Submodule3] ===> Run FUNCTION108 mode.
+[2026/10/06 04:52:20.449][Module4] [Submodule3] ===> End FUNCTION108 mode [SUCCESS]
+[2026/10/06 04:52:54.051][Module4] [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT001_PJ1@261006045254/Module4/RUN/Process/Module4/Process/TEST/TEST_RCP_02.rcp DUMMYLOT001.A04 DUMMYLOT001 19 mode.
+[2026/10/06 04:52:54.464][Module4] [FUNC_FNC_PROC] TempChk => Disabled!
+[2026/10/06 04:52:54.469][Module4] ===> [FUNC_FNC_PROC] WaitEndALC is MODE_SUCCESS..
+[2026/10/06 04:52:55.469][Module4] ===> [FUNC_FNC_PROC] Run Prepare Process.
+[2026/10/06 04:52:56.469][Module4] ===> [FUNC_FNC_PROC] Run 1 Step [Ramp1] Process.
+[2026/10/06 04:52:56.499][Module4] [Submodule12] ===> Run FUNCTION33 arg1 mode.
+[2026/10/06 04:52:56.602][Module4] [Submodule12] ===> End FUNCTION33 mode [SUCCESS]
+[2026/10/06 04:55:53.499][Module4] ===> [FUNC_FNC_PROC] Run 2 Step [STEPNAME4] Process.
+[2026/10/06 04:55:53.529][Module4] [Submodule5] ===> Run FUNCTION9 mode.
+[2026/10/06 04:55:53.663][Module4] [Submodule5] ===> End FUNCTION9 mode [SUCCESS]
+[2026/10/06 04:56:45.410][Module4] [Submodule12] ===> Run FUNCTION32 mode.
+[2026/10/06 04:56:45.487][Module4] [Submodule12] ===> End FUNCTION32 mode [SUCCESS]
+[2026/10/06 04:58:20.229][Module4] [Submodule15] ===> Run FUNCTION143 arg1 mode.
+[2026/10/06 04:58:20.352][Module4] [Submodule15] ===> End FUNCTION143 mode [SUCCESS]
+[2026/10/06 04:59:54.529][Module4] ===> [FUNC_FNC_PROC] Run 3 Step [Pressure] Process.
+[2026/10/06 04:59:54.559][Module4] [Submodule12] ===> Run FUNCTION32 mode.
+[2026/10/06 04:59:54.584][Module4] [Submodule1] ===> Run FUNCTION1 arg1 mode.
+[2026/10/06 04:59:54.729][Module4] [Submodule1] ===> End FUNCTION1 mode [SUCCESS]
+[2026/10/06 04:59:54.784][Module4] [Submodule12] ===> End FUNCTION32 mode [SUCCESS]

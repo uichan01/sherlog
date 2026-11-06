@@ -1,0 +1,22 @@
+[2026/10/08 18:08:20.567][Module1] (  728-I-Func_code.cpp      ) [Submodule5] ===> Run FUNCTION4 arg1 arg2 arg3 mode.
+[2026/10/08 18:08:20.575][Module1] (  327-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/08 18:08:20.675][Module1] (  484-I-Func_code.cpp      ) submodule5 temp : 32.5
+[2026/10/08 18:08:20.676][Module1] (  549-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/08 18:08:20.680][Module1] (  429-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/08 18:08:20.722][Module1] (  184-I-Func_code.cpp      ) submodule3 temp : 31.2
+[2026/10/08 18:08:20.724][Module1] (  807-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/08 18:08:20.728][Module1] (  139-I-Func_code.cpp      ) Runtime is 0.161(sec)
+[2026/10/08 18:08:20.736][Module1] (  385-I-Func_code.cpp      ) [Submodule5] ===> End FUNCTION4 mode [SUCCESS]
+[2026/10/08 18:20:07.244][Module1] (  774-I-Func_code.cpp      ) [Submodule5] ===> Run FUNCTION114 arg1 arg2 mode.
+[2026/10/08 18:20:07.246][Module1] (  861-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/08 18:20:07.269][Module1] (  343-I-Func_code.cpp      ) submodule2 temp : 30.1
+[2026/10/08 18:20:07.272][Module1] (  552-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/08 18:20:07.275][Module1] (  301-I-Func_code.cpp      ) Runtime is 0.031(sec)
+[2026/10/08 18:20:07.282][Module1] (  847-I-Func_code.cpp      ) [Submodule5] ===> End FUNCTION114 mode [SUCCESS]
+[2026/10/08 18:34:46.556][Module1] (  310-I-Func_code.cpp      ) [Submodule5] ===> Run FUNCTION9 mode.
+[2026/10/08 18:34:46.556][Module1] (  698-I-Func_code.cpp      ) wafer id : Wafer21
+[2026/10/08 18:34:46.559][Module1] (  479-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/08 18:34:46.644][Module1] (  528-I-Func_code.cpp      ) submodule5 temp : 33.4
+[2026/10/08 18:34:46.647][Module1] (  221-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/08 18:34:46.651][Module1] (  360-I-Func_code.cpp      ) Runtime is 0.095(sec)
+[2026/10/08 18:34:46.658][Module1] (  397-I-Func_code.cpp      ) [Submodule5] ===> End FUNCTION9 mode [SUCCESS]

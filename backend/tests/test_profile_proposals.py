@@ -17,7 +17,7 @@ from api import create_app,LocalConfig
 from api.catalog_routes import connected
 from api.errors import ApiError
 from api.proposal_models import ProfileProposalRequest
-from api.proposal_provider import ProposalOutput,ProviderUsage
+from api.proposal_provider import ProposalOutput,ProviderUsage,ProposalAttempt
 from api.settings_models import Settings
 from parsing.profile import ParsingProfile
 from test_profiles_api import running,profile,error,MODULE
@@ -188,30 +188,84 @@ def test_full_period_failure_line_is_sent_to_ai_and_repaired_before_saving(prepa
     client,runtime,day,provider=prepared
     (day/'sequence_2.log').write_text('[2026-10-06 18:00:00] OTHER FOO\n',encoding='utf-8')
 
-    async def repairing(request, *, max_output_tokens):
-        provider.requests.append(request)
-        value=profile(request.name,request.version)
-        value['source']='llm'
-        value['log_types']=[kind for kind in value['log_types'] if kind['log_type']==request.sample.log_type]
-        if request.sample.log_type=='sequence':
-            value['log_types'][0]['file_patterns']=[r'^sequence(?:_\d+)?\.log$']
-            if any('OTHER FOO' in line.text for line in request.sample.lines):
-                value['log_types'][0]['rules'].append({'id':'other','regex':r'^OTHER FOO$',
-                    'template':'OTHER FOO','event_type':'info'})
-        return ProposalOutput(profile_json=json.dumps(value),model='stub-for-tests',prompt_version='test-only-v1',
-                              reasons=['Synthetic contract response'],usage=provider.usage)
-
-    provider.generate=repairing
+    def file_pattern(value):
+        for kind in value['log_types']:
+            if kind['log_type']=='sequence':
+                kind['file_patterns']=[r'^sequence(?:_\d+)?\.log$']
+    provider.mutate=file_pattern
+    repaired=[]
+    async def repairing(request, previous, *, max_output_tokens):
+        repaired.append((request,previous.model_copy(deep=True)))
+        assert request.sample.log_type=='sequence'
+        value=previous.model_dump(mode='json')
+        value['log_types'][0]['rules'].append({'id':'other','regex':r'^OTHER FOO$',
+            'template':'OTHER FOO','event_type':'info'})
+        return ProposalOutput(profile_json=json.dumps(value),model='stub-for-tests',prompt_version='test-only-repair',
+            reasons=['Scoped synthetic repair'],usage=provider.usage,
+            attempts=[ProposalAttempt(attempt=1,phase='rules',counted_input_tokens=1000,
+                usage=provider.usage,outcome='valid')])
+    provider.repair=repairing
     result=post(client)
     assert result.status_code==201,result.text
     generation=json.loads(runtime.profiles.repository.get('candidate-v1')['generation_json'])
     assert generation['full_trial_repairs']==1
     assert generation['full_trial']['can_approve'] is True
-    retries=[request for request in provider.requests if request.sample.log_type=='sequence']
-    assert len(retries)==2
+    assert len(provider.requests)==3 and len(repaired)==1
+    retries=[repaired[0][0]]
     assert any(line.source_file=='20261006/sequence_2.log' and line.line_no==1
-               and 'OTHER FOO' in line.text for line in retries[1].sample.lines)
-    assert 'Full-period trial failed' in retries[1].instructions
+               and 'OTHER FOO' in line.text for line in retries[0].sample.lines)
+    assert 'Full-period trial failed' in retries[0].instructions
+    assert all(rule.id!='other' for rule in repaired[0][1].log_types[0].rules)
+    assert [rule.id for rule in repaired[0][1].log_types[0].rules]==[
+        rule['id'] for rule in profile('candidate',1)['log_types'][0]['rules']]
+    assert generation['full_trial_attempts'][0]['unparsed_lines']==1
+    assert generation['full_trial_attempts'][0]['failure_event_ids']['unparsed']==['Module1/20261006/sequence_2.log:1']
+
+
+def test_repeated_full_trial_failure_records_each_round_without_regenerating_passed_kinds(prepared):
+    client,runtime,day,provider=prepared
+    (day/'sequence_2.log').write_text('[2026-10-06 18:00:00] OTHER FOO\n',encoding='utf-8')
+    def file_pattern(value):
+        for kind in value['log_types']:
+            if kind['log_type']=='sequence':
+                kind['file_patterns']=[r'^sequence(?:_\d+)?\.log$']
+    provider.mutate=file_pattern
+    repairs=[]
+    async def unchanged(request,previous,*,max_output_tokens):
+        repairs.append(request)
+        return ProposalOutput(profile_json=previous.model_dump_json(),model='stub-for-tests',
+            prompt_version='test-only-repair',reasons=['Still failing'],usage=provider.usage,
+            attempts=[ProposalAttempt(attempt=1,phase='rules',counted_input_tokens=1000,
+                usage=provider.usage,outcome='valid')])
+    provider.repair=unchanged
+    response=post(client)
+    assert response.status_code==422 and response.json()['error']['code']=='UNSUPPORTED_PROFILE'
+    diagnostic=runtime.profiles.database.settings.result_directory/'profile-failures'/(
+        response.json()['error']['request_id']+'.json')
+    saved=json.loads(diagnostic.read_text(encoding='utf-8'))
+    attempts=saved['full_trial_attempts']
+    assert len(attempts)==6 and len(repairs)==5 and len(provider.requests)==3
+    assert [item['unparsed_lines'] for item in attempts]==[1]*6
+    assert [item['failure_event_ids']['unparsed'] for item in attempts]==[
+        ['Module1/20261006/sequence_2.log:1']]*6
+    assert len({item['failure_fingerprints']['unparsed'] for item in attempts})==1
+    assert 'OTHER FOO' not in diagnostic.read_text(encoding='utf-8')
+
+
+def test_unclassified_full_period_file_stops_before_repeating_unsafe_kind_guess(prepared):
+    client,runtime,day,provider=prepared
+    (day/'novel_2.log').write_text('[2026-10-06 18:00:00] UNKNOWN FORM\n',encoding='utf-8')
+    result=post(client)
+    assert result.status_code==422
+    assert result.json()['error']['details']==[
+        dict(field='generation.stage',reason='full_trial_file'),
+        dict(field='generation.log_type',reason='unknown_log_type')]
+    diagnostic=runtime.profiles.database.settings.result_directory/'profile-failures'/(
+        result.json()['error']['request_id']+'.json')
+    attempts=json.loads(diagnostic.read_text(encoding='utf-8'))['full_trial_attempts']
+    assert len(attempts)==1
+    assert attempts[0]['failed_files']=={'20261006/novel_2.log':'unknown_log_type'}
+    assert len(provider.requests)==3
 
 
 def test_default_runtime_does_not_generate_fake_candidates_and_honors_ai_setting(prepared):

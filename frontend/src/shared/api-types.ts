@@ -150,7 +150,7 @@ export type ApiTobyToolCall = { "round": number; "tool": "get_process_inventory"
 export type ApiTobyInputQuality = { "unpositioned_count": number; "samples": Array<ApiTobyUnpositionedSource>; "samples_truncated": boolean }
 export type ApiTobyUnpositionedSource = { "event_id": string; "source_root": string; "source_file": string; "line_no": number; "missing_fields": Array<"ts" | "pm">; "raw_excerpt": string; "raw_truncated": boolean; "previous": ApiTobyFileNeighbor | null; "following": ApiTobyFileNeighbor | null; "association": "unestablished" }
 export type ApiTobyFileNeighbor = { "event_id": string; "line_no": number; "ts": string }
-export type ApiFullTrial = { "files": number; "checked_files": number; "lines": number; "unparsed_lines": number; "partial_lines": number; "failed_files": { [key: string]: string }; "pair_statuses": { [key: string]: number }; "missing_metadata": { [key: string]: number }; "examples": { [key: string]: Array<string> }; "can_approve": boolean; "file_captures": { [key: string]: number } }
+export type ApiFullTrial = { "files": number; "checked_files": number; "lines": number; "unparsed_lines": number; "partial_lines": number; "failed_files": { [key: string]: string }; "pair_statuses": { [key: string]: number }; "missing_metadata": { [key: string]: number }; "examples": { [key: string]: Array<string> }; "failure_event_ids"?: { [key: string]: Array<string> }; "failure_ids_truncated"?: { [key: string]: number }; "failure_fingerprints"?: { [key: string]: string }; "can_approve": boolean; "file_captures": { [key: string]: number } }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }

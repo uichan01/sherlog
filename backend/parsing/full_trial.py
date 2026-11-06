@@ -1,5 +1,7 @@
 """Whole-selection profile trial. Return compact evidence, never the raw day of logs."""
 from collections import Counter, defaultdict
+import hashlib
+import json
 from pathlib import PurePosixPath
 from typing import Optional
 
@@ -27,6 +29,9 @@ class FullTrial(BaseModel):
     missing_metadata: dict[str, int]
     file_captures: dict[str, int]
     examples: dict[str, list[str]]
+    failure_event_ids: dict[str, list[str]] = Field(default_factory=dict)
+    failure_ids_truncated: dict[str, int] = Field(default_factory=dict)
+    failure_fingerprints: dict[str, str] = Field(default_factory=dict)
     can_approve: bool
 
 
@@ -36,9 +41,20 @@ def _trial_file(path, log_file, log_profile, profile_version, pm, pm_aliases):
                            pm_aliases=pm_aliases)
     missing = Counter()
     examples = defaultdict(list)
+    failure_ids = defaultdict(list)
+    truncated = Counter()
+    fingerprints = defaultdict(hashlib.sha256)
+
+    def failure(field, event_id):
+        fingerprints[field].update(event_id.encode('utf-8')+b'\0')
+        if len(failure_ids[field]) < 1000:
+            failure_ids[field].append(event_id)
+        else:
+            truncated[field] += 1
     for event in events:
         if event.parse_status in (ParseStatus.UNPARSED, ParseStatus.PARTIAL):
             label = event.parse_status.value
+            failure(label,event.event_id)
             if len(examples[label]) < 5:
                 examples[label].append(event.event_id)
         if event.event_type != EventType.PROCESS_RUN:
@@ -47,13 +63,16 @@ def _trial_file(path, log_file, log_profile, profile_version, pm, pm_aliases):
         for field in fields:
             if not event.attrs.get(field):
                 missing[field] += 1
+                failure(field,event.event_id)
                 if len(examples[field]) < 5:
                     examples[field].append(event.event_id)
     return {
         'lines': len(events),
         'unparsed': sum(e.parse_status == ParseStatus.UNPARSED for e in events),
         'partial': sum(e.parse_status == ParseStatus.PARTIAL for e in events),
-        'missing': dict(missing), 'examples': dict(examples),
+        'missing': dict(missing), 'examples': dict(examples), 'failure_ids':dict(failure_ids),
+        'truncated':dict(truncated),
+        'fingerprints':{field:value.hexdigest() for field,value in fingerprints.items()},
         'boundaries': [e for e in events if e.event_type in BOUNDARIES],
     }
 
@@ -70,6 +89,9 @@ def trial_parse(jobs, profile, *, pm_aliases=None, workers=2, timeout_s=60, canc
     counts = Counter()
     missing = Counter()
     examples = defaultdict(list)
+    failure_ids = defaultdict(list)
+    failure_ids_truncated = Counter()
+    fingerprint_parts = defaultdict(list)
     boundaries = {}
     file_captures = Counter()
     for job in jobs:
@@ -93,6 +115,13 @@ def trial_parse(jobs, profile, *, pm_aliases=None, workers=2, timeout_s=60, canc
         missing.update(value['missing'])
         for field, ids in value['examples'].items():
             examples[field].extend(ids[:max(0, 5-len(examples[field]))])
+        for field, ids in value['failure_ids'].items():
+            remaining=max(0, 1000-len(failure_ids[field]))
+            failure_ids[field].extend(ids[:remaining])
+            failure_ids_truncated[field]+=max(0,len(ids)-remaining)
+        failure_ids_truncated.update(value['truncated'])
+        for field, fingerprint in value['fingerprints'].items():
+            fingerprint_parts[field].append((key,fingerprint))
         boundaries[key] = value['boundaries']
     pair_statuses = Counter()
     stream_files = [stream_file(job.log_file.source_file, job.log_file, profile) for job in jobs
@@ -108,5 +137,9 @@ def trial_parse(jobs, profile, *, pm_aliases=None, workers=2, timeout_s=60, canc
                      unparsed_lines=counts['unparsed'], partial_lines=counts['partial'],
                      failed_files=failed, pair_statuses=dict(pair_statuses),
                      missing_metadata=dict(missing), file_captures=dict(file_captures), examples=dict(examples),
+                     failure_event_ids=dict(failure_ids),failure_ids_truncated=dict(failure_ids_truncated),
+                     failure_fingerprints={field:hashlib.sha256(json.dumps(sorted(parts),
+                         ensure_ascii=False).encode('utf-8')).hexdigest()
+                         for field,parts in fingerprint_parts.items()},
                      can_approve=not failed and counts['checked'] == len(jobs) and counts['unparsed'] == 0
                      and counts['partial'] == 0 and not missing)

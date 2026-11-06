@@ -2512,5 +2512,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `pair_statuses` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `missing_metadata` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `examples` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `failure_event_ids` | object | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `failure_ids_truncated` | object | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `failure_fingerprints` | object | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `can_approve` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `file_captures` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
