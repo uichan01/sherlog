@@ -47,7 +47,7 @@
 .actual-executions td { white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
 .actual-executions .result-status { display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px; }
 .actual-executions .result-row-actions { display:flex;align-items:center;justify-content:flex-start;gap:var(--space-1);white-space:nowrap; }
-.actual-executions .result-row-actions .sh-button { min-width:0;color:var(--accent); }  /* -344: icon buttons, name on hover */
+.actual-executions .result-row-actions .sh-button { min-width:0;color:var(--fg); }  /* -344·-354: outlined icon buttons in the text colour, name on hover */
 .actual-result-main td { max-width:350px;overflow-wrap:anywhere; }.actual-message { white-space:pre-wrap;overflow-wrap:anywhere; }
 .actual-timeline tr.is-error { background:var(--danger-weak); }.actual-timeline tr.is-warn { background:var(--warning-weak); }
 .actual-timeline tr[aria-selected='true'] { outline:1px solid var(--accent);outline-offset:-1px;background:var(--accent-weak); }
