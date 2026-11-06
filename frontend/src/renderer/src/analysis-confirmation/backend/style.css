@@ -1,11 +1,12 @@
-.actual-confirmation-content { display:grid; gap:var(--space-4); min-width:0; font-family:var(--font-sans); }
+.actual-confirmation-content { display:grid; gap:var(--space-3); min-width:0; font-family:var(--font-sans); }
 .actual-confirmation-content h2,.actual-confirmation-content p { margin:0; }
 .actual-confirmation-intro,.actual-confirmation-content .caption { color:var(--fg-secondary); }
-.actual-confirmation-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-4); }
-.actual-confirmation-content .actual-confirmation-panel { min-width:0; padding:var(--space-4); display:grid; align-content:start; gap:var(--space-3); color:var(--fg); border:1px solid var(--line); background:var(--surface); box-shadow:none; }
+.actual-confirmation-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-3); }
+.actual-confirmation-content .actual-confirmation-panel { min-width:0; padding:14px; display:grid; align-content:start; gap:var(--space-2); color:var(--fg); border:1px solid var(--line); background:var(--surface); box-shadow:none; }
 .actual-confirmation-card-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); }
 .actual-confirmation-card-heading h2 { display:flex; align-items:center; gap:var(--space-2); font-size:14px; line-height:20px; }
-.actual-confirmation-card-heading .sh-button { flex-shrink:0; color:var(--accent-ink); font-size:12px; padding-inline:var(--space-2); }
+.actual-confirmation-card-heading .actual-confirmation-edit { flex-shrink:0; width:30px; height:30px; padding:6px; color:var(--accent-ink); }
+.actual-confirmation-card-heading .actual-confirmation-edit svg { width:16px; height:16px; }
 .actual-confirmation-complete { display:grid; place-items:center; flex-shrink:0; width:22px; height:22px; border-radius:var(--radius-full); color:var(--on-accent); background:var(--success); }
 .actual-confirmation-complete svg { width:14px; height:14px; }
 .actual-confirmation-facts { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--space-2) var(--space-3); margin:0; font-size:12px; line-height:20px; }
@@ -15,16 +16,10 @@
 .actual-confirmation-read-rates { list-style:none; margin:0; padding:0; display:grid; gap:var(--space-2); font-size:12px; line-height:18px; }
 .actual-confirmation-read-rates li { display:flex; justify-content:space-between; gap:var(--space-2); flex-wrap:wrap; }
 .actual-confirmation-neutral { justify-self:start; border:0; color:var(--fg-secondary); background:var(--fill-weak); }
-.actual-confirmation-content .actual-confirmation-section { padding:0; gap:0; overflow:hidden; }
-.actual-confirmation-section > h2 { padding:var(--space-3) var(--space-4); font-size:14px; border-bottom:1px solid var(--line); }
-.actual-confirmation-targets { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-3); padding:var(--space-4); margin:0; }
-.actual-confirmation-targets > div { min-width:0; padding:var(--space-3); display:grid; gap:var(--space-2); align-content:start; border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface-subtle); }
+.actual-confirmation-content .actual-confirmation-section { padding:0; gap:0; overflow:hidden; grid-template-columns:120px minmax(0,1fr); align-items:stretch; }
+.actual-confirmation-section > h2 { display:flex; align-items:center; padding:var(--space-3) var(--space-4); font-size:14px; border-right:1px solid var(--line); background:var(--surface-subtle); }
+.actual-confirmation-targets { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-2); padding:var(--space-3); margin:0; }
+.actual-confirmation-targets > div { min-width:0; padding:10px var(--space-3); display:grid; gap:4px; align-content:center; border-radius:var(--radius-s); background:var(--surface-subtle); }
 .actual-confirmation-targets dt { font-size:12px; line-height:18px; color:var(--fg-secondary); }
 .actual-confirmation-targets dd { margin:0; font-size:14px; line-height:20px; font-weight:600; overflow-wrap:anywhere; }
-.actual-confirmation-notes { margin:0; padding:0; list-style:none; font-size:13px; line-height:20px; }
-.actual-confirmation-notes li { display:grid; grid-template-columns:88px minmax(0,1fr); gap:var(--space-3); align-items:start; padding:var(--space-3) var(--space-4); border-bottom:1px solid var(--line); }
-.actual-confirmation-notes li:last-child { border-bottom:0; }
-.actual-confirmation-notes [data-slot='badge'] { border:0; color:var(--fg-secondary); background:var(--fill-weak); justify-content:center; }
-.actual-confirmation-notes li.is-warning [data-slot='badge'] { color:var(--warning); background:var(--warning-weak); }
-@media(max-width:1000px) { .actual-confirmation-cards { grid-template-columns:1fr; }.actual-confirmation-targets { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:600px) { .actual-confirmation-notes li { grid-template-columns:1fr; }.actual-confirmation-notes [data-slot='badge'] { justify-self:start; } }
+@media(max-width:1000px) { .actual-confirmation-cards { grid-template-columns:1fr; }.actual-confirmation-content .actual-confirmation-section { grid-template-columns:1fr; }.actual-confirmation-section > h2 { border-right:0; border-bottom:1px solid var(--line); }.actual-confirmation-targets { grid-template-columns:repeat(2,minmax(0,1fr)); } }

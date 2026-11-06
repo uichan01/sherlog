@@ -64,7 +64,7 @@ export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDi
   const labels = [...baseLabels, editing ? '확인 · 다시 분석' : '확인 · 분석 시작']
   return <FooterTarget.Provider value={footer}>
     <div className="wizard-scrim" hidden={!open} onClick={event => { if (event.target === event.currentTarget) close.current() }}>
-      <section className="analysis-wizard" ref={panel} role="dialog" aria-modal="true" aria-labelledby="wizard-title" aria-describedby="wizard-description">
+      <section className={`analysis-wizard${current === 4 ? ' is-confirmation' : ''}`} ref={panel} role="dialog" aria-modal="true" aria-labelledby="wizard-title" aria-describedby="wizard-description">
         <header className="wizard-header">
           <div><h2 id="wizard-title" ref={title} tabIndex={-1}>{editing ? '분석 설정 변경' : '새 분석'}</h2><p id="wizard-description" className="caption">{editing ? '현재 결과의 선택을 유지함 · 필요한 설정만 바꾼 뒤 다시 분석 가능' : '선택을 유지하며 단계를 오갈 수 있음 · 닫아도 앱을 종료하기 전까지 이어서 작성 가능'}</p></div>
           <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" className="wizard-close" disabled={blocked} aria-label="분석 창 닫기" onClick={() => close.current()}><XIcon aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>분석 창 닫기</TooltipContent></Tooltip>

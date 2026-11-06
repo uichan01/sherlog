@@ -132,7 +132,7 @@ async function flow(page,label,register){
  await page.evaluate(()=>scrollTo(0,0))
   await history.locator('.home-table-wrap').evaluate(node=>node.scrollLeft=0)
   const assets=await page.evaluate(()=>[
-   ['.design-theme',null,36,36],['.home-history-dot',null,4,4],['.home-filter-calendar',null,14,14],['.home-prev-icon',null,16,16],['.home-next-icon',null,16,16]
+   ['.design-theme',null,36,36],['.home-history-dot',null,4,4],['.home-filter-calendar',null,14,14]
   ].map(([selector,pseudo,width,height])=>{const el=document.querySelector(selector),css=getComputedStyle(el,pseudo);return {selector,width:parseFloat(css.width),height:parseFloat(css.height),expected:[width,height],mask:css.maskImage}}))
   for(const a of assets){expect([a.width,a.height]).toEqual(a.expected);expect(a.mask.startsWith('url(')).toBe(true)}
   const headerWidths=await page.evaluate(()=>({header:document.querySelector('.selection-appbar').getBoundingClientRect().width,line:document.querySelector('.design-header-line').getBoundingClientRect().width}))

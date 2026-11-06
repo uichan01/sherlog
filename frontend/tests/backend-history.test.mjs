@@ -9,18 +9,23 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve))
 const api=(listJobs=async({query})=>query.status?ok():ok([job('server-only')]),deleteJob=async()=>({ok:true,status:204,data:null}))=>({getConnectionStatus:async()=>({state:'ready'}),listJobs,deleteJob})
 
 test('loads server-only history without local IDs; explicit modes/filters reach the API',async()=>{
- const calls=[],m=new BackendHistoryModel(api(async({query})=>{calls.push(query);return query.status?ok():ok([job('server-only')])}));await m.refresh();assert.equal(m.snapshot().rows[0].id,'server-only');assert.deepEqual(calls[0],{mode:'full',limit:10})
- m.setFilter({start:'2026-10-01',end:'2026-10-31',module:'m2',mode:'process_index'});await tick();assert.deepEqual(calls[7],{mode:'process_index',limit:10,date_from:'20261001',date_to:'20261031',module_id:'m2'});m.dispose()
+ const calls=[],m=new BackendHistoryModel(api(async({query})=>{calls.push(query);return query.status?ok():ok([job('server-only')])}));await m.refresh();assert.equal(m.snapshot().rows[0].id,'server-only');assert.deepEqual(calls[0],{mode:'full',limit:500})
+ m.setFilter({start:'2026-10-01',end:'2026-10-31',module:'m2',mode:'process_index'});await tick();assert.deepEqual(calls[7],{mode:'process_index',limit:500,date_from:'20261001',date_to:'20261031',module_id:'m2'});m.dispose()
 })
-test('uses server cursors in both directions, stale cursor returns first page with notice',async()=>{
- const calls=[],m=new BackendHistoryModel(api(async({query})=>{if(query.status)return ok();calls.push(query.cursor);return query.cursor==='next'?failed('CURSOR_STALE'):ok([job('a')],{next_cursor:'next'})}));await m.refresh();await m.page('next');assert.deepEqual(calls,[undefined,'next',undefined]);assert.equal(m.snapshot().pageNumber,1);assert.match(m.snapshot().notice,/첫 페이지/);m.dispose()
- const n=new BackendHistoryModel(api(async({query})=>query.status?ok():query.cursor==='next'?ok([job('b')],{previous_cursor:'prev'}):ok([job('a')],{next_cursor:'next'})));await n.refresh();await n.page('next');assert.equal(n.snapshot().pageNumber,2);assert.equal(n.snapshot().rows[0].id,'b');await n.page('previous');assert.equal(n.snapshot().pageNumber,1);n.dispose()
+test('collects server cursor pages and paginates ten at a time in memory',async()=>{
+ const first=Array.from({length:10},(_,index)=>job(`a${index}`)), second=[job('b0'),job('b1')]
+ const calls=[],m=new BackendHistoryModel(api(async({query})=>{if(query.status)return ok();calls.push(query.cursor);return query.cursor==='next'?ok(second):ok(first,{next_cursor:'next'})}));await m.refresh()
+ assert.deepEqual(calls,[undefined,'next']);assert.equal(m.snapshot().rows.length,12);m.page(2);assert.equal(m.snapshot().pageNumber,2);m.page(99);assert.equal(m.snapshot().pageNumber,2);m.page(1);assert.equal(m.snapshot().pageNumber,1);m.dispose()
+})
+test('stale server cursor restarts the full collection once',async()=>{
+ let starts=0;const calls=[],m=new BackendHistoryModel(api(async({query})=>{if(query.status)return ok();calls.push(query.cursor);if(!query.cursor){starts++;return ok([job(`a${starts}`)],{next_cursor:'next'})}return starts===1?failed('CURSOR_STALE'):ok([job('b')])}));await m.refresh()
+ assert.deepEqual(calls,[undefined,'next',undefined,'next']);assert.deepEqual(m.snapshot().rows.map(row=>row.id),['a2','b']);assert.match(m.snapshot().notice,/첫 페이지/);m.dispose()
 })
 test('filter changes and disposal ignore late responses; invalid ranges do not query',async()=>{
  const old=pending();let count=0;const m=new BackendHistoryModel(api(async({query})=>query.status?ok():++count===1?old.promise:ok([job('new')])));const reading=m.refresh();await tick();m.setFilter({module:'m1'});await tick();old.resolve(ok([job('old')]));await reading;assert.equal(m.snapshot().rows[0].id,'new');m.setFilter({start:'2026-11-01',end:'2026-10-01'});await tick();assert.match(m.snapshot().error,/끝 날짜/);assert.equal(count,2);m.dispose()
 })
-test('live terminal observation wins over an in-flight stale queued list',async()=>{
- const old=pending(),m=new BackendHistoryModel(api(async({query})=>query.status?ok():old.promise));m.observe(job('a','queued'));const reading=m.refresh();await tick();m.observe(job('a'));old.resolve(ok([job('a','queued')]));await reading;assert.equal(m.snapshot().rows[0].job.status,'completed');assert.equal(m.hasActive(),false);m.dispose()
+test('live terminal observation wins over an in-flight stale queued list and marks a new result until seen',async()=>{
+ const old=pending(),m=new BackendHistoryModel(api(async({query})=>query.status?ok():old.promise));m.observe(job('a','queued'));const reading=m.refresh();await tick();m.observe(job('a'));old.resolve(ok([job('a','queued')]));await reading;assert.equal(m.snapshot().rows[0].job.status,'completed');assert.deepEqual(m.snapshot().freshCompleted,['a']);assert.equal(m.hasActive(),false);m.markSeen('a');assert.deepEqual(m.snapshot().freshCompleted,[]);m.dispose()
 })
 test('active server jobs outside the selected filter still block admission',async()=>{
  const m=new BackendHistoryModel(api(async({query})=>query.status==='queued'?ok([job('hidden','queued','m2')]):ok()));m.setFilter({module:'m1'});await tick();assert.equal(m.snapshot().rows.length,0);assert.equal(m.hasActive(),true);m.dispose()
@@ -61,7 +66,7 @@ test('queue lists ten per active state independently of history filters and orde
  const m=new BackendHistoryModel(api(async({query})=>{calls.push(query);return ['queued','parsing','analyzing'].includes(query.status)?ok(query.mode==='full'?[running,q2,q1].filter(row=>row.status===query.status):[]):ok([job('done')])}))
  m.setFilter({module:'m1',status:'completed'});await tick()
  assert.deepEqual(m.snapshot().activeRows.map(row=>row.job_id),['run','q1','q2'])
- assert.ok(calls.slice(1).every(query=>query.limit===10&&!query.module_id&&!query.date_from))
+ const activeCalls=calls.filter(query=>query.limit===10);assert.equal(activeCalls.length,6);assert.ok(activeCalls.every(query=>!query.module_id&&!query.date_from))
  assert.equal(m.snapshot().rows.length,1);m.dispose()
 })
 
@@ -82,6 +87,13 @@ test('queue cancellation is single-flight, confirms the server job and refreshes
  const m=new BackendHistoryModel(a);await m.refresh();const cancelled=m.cancel('first')
  assert.equal(await m.cancel('first'),false);waiting.resolve();assert.equal(await cancelled,true)
  assert.equal(writes,1);assert.deepEqual(m.snapshot().activeRows.map(row=>row.job_id),['second']);m.dispose()
+})
+
+test('polling marks a job that moved from active to completed as new, but not stored history',async()=>{
+ let completed=false;const active=job('fresh','analyzing')
+ const m=new BackendHistoryModel(api(async({query})=>query.status?ok(!completed&&query.mode==='full'&&query.status==='analyzing'?[active]:[]):ok(completed?[job('fresh')]:[])))
+ await m.refresh();assert.deepEqual(m.snapshot().freshCompleted,[]);completed=true;await m.refresh();assert.deepEqual(m.snapshot().freshCompleted,['fresh']);m.dispose()
+ const stored=new BackendHistoryModel(api());await stored.refresh();assert.deepEqual(stored.snapshot().freshCompleted,[]);stored.dispose()
 })
 
 test('late queue status cannot resurrect a job completed while the list was pending',async()=>{

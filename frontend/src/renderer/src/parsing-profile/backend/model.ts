@@ -79,7 +79,7 @@ export class BackendProfileModel {
       this.patch({record:structuredClone(detail.value),etag:detail.etag,live:structuredClone(live),fresh:true,working:false,notice:full?'선택 기간 전체 시험 파싱을 완료했습니다. 실행 짝과 메타데이터 결과를 확인하세요.':'대표 파일 앞 200줄을 검증했습니다.'})
     }catch(error){if(serial===this.mutationSerial)this.fail(error)}
   }
-  approvalReason(){const s=this.state;if(this.busy())return '요청이 진행 중';if(s.conflict)return '최신 프로파일 다시 조회 필요';if(s.record?.profile.status==='approved')return '이미 승인된 프로파일';if(!s.fresh||!s.live)return '현재 모듈·날짜로 먼저 검증 필요';if(s.record?.profile.source==='llm'&&!s.live.full_trial)return '선택 기간 전체 시험 파싱 필요';if(s.live.full_trial&&!s.live.full_trial.can_approve)return '전체 시험 파싱의 미파싱 줄·누락 메타데이터 확인 필요';if(!reportAllows(s.live)||s.record?.profile.status!=='validated')return '필수 로그 또는 Alarm 수락 조건 확인 필요';if(s.live.warnings.length&&!s.warningsAccepted)return '검증 경고 확인 필요';return ''}
+  approvalReason(){const s=this.state;if(this.busy())return '요청이 진행 중';if(s.conflict)return '최신 프로파일 다시 조회 필요';if(s.record?.profile.status==='approved')return '이미 승인된 프로파일';if(!s.fresh||!s.live)return '현재 모듈·날짜로 먼저 검증 필요';if(s.record?.profile.source==='llm'&&!s.live.full_trial)return '선택 기간 전체 시험 파싱 필요';if(s.live.full_trial&&!s.live.full_trial.can_approve)return '전체 시험 파싱의 미파싱 줄·누락 메타데이터 확인 필요';if(!reportAllows(s.live)||s.record?.profile.status!=='validated')return '필수 로그 또는 Alarm 수락 조건 확인 필요';return ''}
   async approve(){
     if(this.approvalReason())return
     const serial=++this.mutationSerial,id=this.state.selectedId;this.patch({working:true,error:'',notice:''})
@@ -101,7 +101,7 @@ export class BackendProfileModel {
       this.patch({working:false});await this.load();return ''
     }catch(error){if(serial===this.mutationSerial)this.patch({working:false});return error instanceof Error?error.message:'프로파일 삭제 실패'}
   }
-  selection(){const s=this.state;if(this.busy()||s.conflict||s.record?.profile.status!=='approved'||!s.fresh||!s.live||!reportAllows(s.live)||(s.live.warnings.length&&!s.warningsAccepted))return null;return structuredClone({source:'backend' as const,logs:this.logs,profile_version:s.record.profile_version,allow_alarm_unavailable:s.live.allow_alarm_unavailable,validation:s.live})}
+  selection(){const s=this.state;if(this.busy()||s.conflict||s.record?.profile.status!=='approved'||!s.fresh||!s.live||!reportAllows(s.live))return null;return structuredClone({source:'backend' as const,logs:this.logs,profile_version:s.record.profile_version,allow_alarm_unavailable:s.live.allow_alarm_unavailable,validation:s.live})}
   dispose=()=>{this.listSerial++;this.detailSerial++;this.mutationSerial++}
 }
 export type BackendReadingSelection = NonNullable<ReturnType<BackendProfileModel['selection']>> & {baselines?:import('../../../../shared/api-types.ts').ApiBaselineChoice[]}
