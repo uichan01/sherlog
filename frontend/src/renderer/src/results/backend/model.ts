@@ -31,6 +31,17 @@ export async function jobLogTypes(api:Pick<BackendApi,'listJobFiles'>,jobId:stri
   }
   return [...types].sort()
 }
+// -370: submodules that actually appear in this process, for the timeline filter (no listing API; bounded pages)
+export async function processSubmodules(api:Pick<BackendApi,'getTimeline'>,jobId:string,executionId:string,maxPages=20):Promise<string[]>{
+  const names=new Set<string>();let cursor:string|null=null
+  for(let n=0;n<maxPages;n++){
+    const page=await api.getTimeline({path:{job_id:jobId},query:{execution_id:executionId,limit:TIMELINE_PAGE,...(cursor?{cursor}:{})}})
+    if(!page.ok)throw Error(page.error.code)
+    for(const row of page.data.items)if(row.event.submodule)names.add(row.event.submodule)
+    cursor=page.data.page.next_cursor;if(!cursor)break
+  }
+  return [...names].sort()
+}
 // -353: list cells show HH:MM:SS and h/m/s; the exact start and duration stay on hover and in the detail view
 export function clockTime(ts:string|null){if(!ts)return '—';const time=ts.includes('T')?ts.split('T')[1]:ts;return time.split('.')[0]}
 export function shortDuration(ms:number|null){if(ms===null)return '—';if(Math.round(ms)<1000)return `${Math.round(ms)}ms`
