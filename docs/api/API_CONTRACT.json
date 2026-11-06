@@ -3823,7 +3823,7 @@
       "get": {
         "operationId": "getSource",
         "summary": "근거 원문 앞뒤 조회",
-        "description": "등록한 루트+저장 상대 경로+byte_offset로만 연다. before/after 최대 15. 저장 시점 size_bytes 밖은 읽지 않아 미완성 줄을 나중 내용으로 바꾸지 않는다. 파일 없음 410, 감소/동일 크기 mtime 변경 409, 권한 없음 403. 앞뒤 문맥은 최대 1MiB 안의 완전한 행만 반환하고 생략 방향을 알린다. 대상 행이 64KiB를 초과하면 413. 파일 앞부분 전체를 읽어 앞 15행을 찾지 않는다. 64KiB는 개행을 포함한 물리 행의 바이트 수다.",
+        "description": "등록한 루트+저장 상대 경로+byte_offset로만 연다. before/after 최대 15. 저장 시점 size_bytes 밖은 읽지 않아 미완성 줄을 나중 내용으로 바꾸지 않는다. 파일 없음 410, 감소/동일 크기 mtime 변경 409, 권한 없음 403. 앞뒤 문맥은 최대 1MiB 안의 완전한 행만 반환하고 생략 방향을 알린다. 대상 행이 64KiB를 초과하면 413. 파일 앞부분 전체를 읽어 앞 15행을 찾지 않는다. 64KiB는 개행을 포함한 물리 행의 바이트 수다. 커서 없이 최초 앞뒤 문맥을 조회하며 before_cursor/after_cursor로 각각15줄씩 이어 읽는다. cursor는 before/after와 함께 보낼 수 없다. 커서는 세션·작업·원래 이벤트·파일 snapshot에 묶이며10분 만료다. 잘못된 커서400, 만료/snapshot 불일치409. 처음/저장 EOF의 커서는 null이며 truncated 플래그는 계속 바이트 생략만 뜻한다.",
         "tags": [
           "jobs"
         ],
@@ -3875,6 +3875,25 @@
               "default": 15
             },
             "description": ""
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "description": "반환된 before_cursor 또는 after_cursor. 방향과 위치는 서버가 검증한다."
           }
         ],
         "responses": {
@@ -3970,6 +3989,16 @@
           },
           "503": {
             "description": "조회 혼잡/시간 제한 또는 원문 연결 실패",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
             "content": {
               "application/json": {
                 "schema": {
@@ -9685,6 +9714,28 @@
           "truncated_after": {
             "type": "boolean",
             "description": "요청한 뒤쪽 문맥이 바이트 한도로 줄었는지."
+          },
+          "before_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "앞 15행 조회 커서. 파일의 처음이면 null."
+          },
+          "after_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "뒤 15행 조회 커서. 저장 당시 파일의 끝이면 null."
           }
         },
         "required": [
@@ -12014,6 +12065,21 @@
                 "type": "null"
               }
             ]
+          },
+          "builtin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "latest",
+                  "previous"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "앱 기본 프로파일(-348): 'latest'는 가장 높은 버전의 기본, 'previous'는 지난 분석이 참조할 수 있어 남긴 이전 기본, 아니면 null"
           }
         },
         "required": [
@@ -12023,7 +12089,8 @@
           "status",
           "source",
           "log_types",
-          "can_proceed"
+          "can_proceed",
+          "builtin"
         ],
         "description": "프로파일 목록. 규칙 JSON·샘플 원문·생성 응답은 상세에서만 조회."
       },
@@ -12563,7 +12630,7 @@
           },
           "process_key": {
             "$ref": "#/components/schemas/AttributeValue",
-            "description": "공정 구분 ID(-318): Run PROCESS 줄의 `LOT_PJ@시각`(PROC) 또는 `PJ@시각`(POST). 시작 줄 attrs의 lot·pj·job_time으로 만든다"
+            "description": "Job ID(-318·-339): 설비가 Run 줄에 적은 작업 식별 문자열. 시작 줄 attrs의 lot·pj·job_time으로 `LOT_PJ@시각`(lot이 없으면 `PJ@시각`)을 만든다. @ 뒤 시각은 줄 시각과 다를 수 있고(스케줄링의 job 생성 시각으로 알려짐, 미확인), 고유성과 PROC·POST 연결은 가정하지 않는다. 실행 구분은 execution_id"
           }
         },
         "additionalProperties": false,

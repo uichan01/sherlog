@@ -36,7 +36,8 @@ export class BackendProfileModel {
         if(settings&&!filter){const module=settings.modules.find(row=>row.module_id===this.logs.moduleId);if(!module||module.root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('선택 후 모듈 경로가 바뀜 · 로그 선택에서 다시 확인 필요');preferred=module.default_profile_version||null}
         if(serial!==this.listSerial||this.state.selectedId)return
         if(preferred)await this.select(preferred)
-        else if(page.items.length)await this.select(page.items.find(row=>row.status==='approved')?.profile_version||page.items[0].profile_version)
+        // -348: without a module default the app's latest built-in profile comes first, then any approved one
+        else if(page.items.length)await this.select(page.items.find(row=>row.builtin==='latest')?.profile_version||page.items.find(row=>row.status==='approved')?.profile_version||page.items[0].profile_version)
       }
     }catch(error){if(serial===this.listSerial)this.patch({listing:false,listError:error instanceof Error?error.message:'목록 불러오기 실패'})}
   }
@@ -88,8 +89,6 @@ export class BackendProfileModel {
     }catch(error){if(serial===this.mutationSerial)this.fail(error)}
   }
   selection(){const s=this.state;if(this.busy()||s.conflict||s.record?.profile.status!=='approved'||!s.fresh||!s.live||!reportAllows(s.live)||(s.live.warnings.length&&!s.warningsAccepted))return null;return structuredClone({source:'backend' as const,logs:this.logs,profile_version:s.record.profile_version,allow_alarm_unavailable:s.live.allow_alarm_unavailable,validation:s.live})}
-  // -322: checking other modules re-saves the profile's last validation, so take the new tag (approved rules do not change)
-  async refreshTag(){const id=this.state.selectedId;if(!id||this.busy())return;try{const detail=tagged(await this.api.getProfile({query:{profile_version:id}}));if(this.state.selectedId===id&&detail.value.profile_version===id)this.patch({etag:detail.etag})}catch{/* the next request reports a stale tag */}}
   dispose=()=>{this.listSerial++;this.detailSerial++;this.mutationSerial++}
 }
-export type BackendReadingSelection = NonNullable<ReturnType<BackendProfileModel['selection']>> & {baselines?:import('../../../../shared/api-types.ts').ApiBaselineChoice[];targets?:import('./targetChecks.ts').BackendTarget[];excluded?:import('../../log-selection/types.ts').ModuleTarget[]}
+export type BackendReadingSelection = NonNullable<ReturnType<BackendProfileModel['selection']>> & {baselines?:import('../../../../shared/api-types.ts').ApiBaselineChoice[]}

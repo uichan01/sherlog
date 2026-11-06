@@ -44,3 +44,5 @@ class SourceExcerpt(ApiModel):
     lines: list[SourceLine] = Field(min_length=1, max_length=31)
     truncated_before: bool
     truncated_after: bool
+    before_cursor: str | None = None
+    after_cursor: str | None = None

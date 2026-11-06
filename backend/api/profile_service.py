@@ -9,7 +9,7 @@ from api.catalog_paging import CatalogPaging, digest, stale
 from api.catalog_service import DEFAULT_PROFILE, date_value
 from api.errors import ApiError
 from api.profile_models import ProfileValidation, ProfileSummaryPage
-from api.profile_repository import ProfileRepository, load_profile, precondition, public_record, record_tag, row_for, rules_digest
+from api.profile_repository import BUILTIN_NAME, BUILTIN_NOTE, ProfileRepository, load_profile, precondition, public_record, record_tag, row_for, rules_digest
 from api.profile_runner import ProfileRunner
 from api.settings_service import find_module, module_scope
 from parsing.catalog import quick_check_files, root_dir
@@ -47,13 +47,14 @@ class ProfileService:
         self.list_guard = threading.RLock()
 
     def initialize(self):
-        """-310: a store with no profile at all gets the built-in rules (dummy_etch.json, approved) as '기본', so a new install
-        works without AI. Any existing profile, even a draft, means the user's store: it is left as it is."""
+        """-310/-348: the built-in rules (dummy_etch.json, approved) are always there as '기본', so the app works without AI.
+        A raised JSON version adds a new '기본-vN'; older ones stay because past analyses and baselines refer to them.
+        An existing row with that version is never rewritten (it may even be the user's own '기본-vN')."""
         def seed(unit):
-            if not unit.scalar('SELECT count(*) FROM parsing_profile'):
-                profile = ParsingProfile.model_validate_json(DEFAULT_PROFILE.read_text(encoding='utf-8'))
-                self.repository.insert(unit, profile.model_copy(update={'name': '기본', 'description': (
-                    f'앱 기본 프로파일. 규칙은 backend/parsing/profiles/dummy_etch.json(v{profile.version})이고 AI 없이 쓸 수 있다')}))
+            rules = ParsingProfile.model_validate_json(DEFAULT_PROFILE.read_text(encoding='utf-8'))
+            builtin = rules.model_copy(update={'name': BUILTIN_NAME, 'description': BUILTIN_NOTE.format(version=rules.version)})
+            if not unit.scalar('SELECT count(*) FROM parsing_profile WHERE profile_version=?', (builtin.version_id,)):
+                self.repository.insert(unit, builtin)
         self.database.write(seed)
 
     def get(self, version):

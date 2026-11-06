@@ -78,19 +78,32 @@ def error(response,status,code):
     assert 'PRIVATE_MARKER' not in response.text
 
 
-def test_built_in_profile_goes_only_into_an_empty_store(tmp_path):
-    """-310: the app (default_profile=True) puts the built-in rules into an empty store as approved '기본' so it works
-    without AI. A store that has any profile, even one draft, is the user's: nothing is added. Reopening never adds twice."""
+def test_built_in_profile_is_always_there_and_a_raised_version_is_added(tmp_path, monkeypatch):
+    """-310/-348: the app (default_profile=True) always has the approved built-in '기본', even beside the user's
+    profiles. A raised dummy_etch.json version adds '기본-vN' as the latest; older built-ins stay as 'previous'.
+    No existing row is rewritten, and a user's own '기본-vN' blocks nothing. Reopening never adds twice."""
     def listing(results, default_profile, before=None):
         config=LocalConfig(session_token=secrets.token_urlsafe(32),result_directory=results,default_profile=default_profile)
         with TestClient(create_app(config),base_url='http://127.0.0.1',headers={'X-Sherlog-Session':config.session_token}) as client:
             if before:
                 assert client.post('/api/profiles',json={'profile':before}).status_code==201
-            return [(x['profile_version'],x['status']) for x in client.get('/api/profiles').json()['items']]
-    assert listing(tmp_path/'a',False)==[]                                   # tests and other hosts: no seed
-    assert listing(tmp_path/'a',True)==listing(tmp_path/'a',True)==[('기본-v7','approved')]
-    assert listing(tmp_path/'b',False,profile())==[('synthetic-v1','draft')]
-    assert listing(tmp_path/'b',True)==[('synthetic-v1','draft')]           # the user's store stays as it is
+            items=client.get('/api/profiles').json()['items']
+            tags={x['profile_version']:client.get('/api/profiles/detail',params={'profile_version':x['profile_version']}).headers['etag'] for x in items}
+            return [(x['profile_version'],x['status'],x['builtin']) for x in items],tags
+    assert listing(tmp_path/'a',False)[0]==[]                                # tests and other hosts: no seed
+    assert listing(tmp_path/'a',True)[0]==listing(tmp_path/'a',True)[0]==[('기본-v7','approved','latest')]
+    assert listing(tmp_path/'b',False,profile())[0]==[('synthetic-v1','draft',None)]
+    rows,before=listing(tmp_path/'b',True)                                   # beside the user's profile (-348)
+    assert rows==[('synthetic-v1','draft',None),('기본-v7','approved','latest')]
+    raised=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'));raised['version']=8
+    (tmp_path/'raised.json').write_text(json.dumps(raised),encoding='utf-8')
+    monkeypatch.setattr('api.profile_service.DEFAULT_PROFILE',tmp_path/'raised.json')
+    rows,after=listing(tmp_path/'b',True)
+    assert rows==[('synthetic-v1','draft',None),('기본-v7','approved','previous'),('기본-v8','approved','latest')]
+    assert {k:after[k] for k in before}==before                               # existing rows untouched
+    mine=profile('기본',8)                                                   # a user's own '기본-v8' already there
+    assert listing(tmp_path/'c',False,mine)[0]==[('기본-v8','draft',None)]
+    assert listing(tmp_path/'c',True)[0]==[('기본-v8','draft',None)]         # kept as it is, startup does not fail
 
 
 def test_create_detail_summary_and_data_version_id_are_not_reissued(running):
@@ -105,7 +118,7 @@ def test_create_detail_summary_and_data_version_id_are_not_reissued(running):
     assert fetched.json()['profile']==ParsingProfile.model_validate(value).model_dump(mode='json')
     listing=client.get('/api/profiles').json()['items']
     assert listing[0]['name']==value['name'] and listing[0]['can_proceed'] is None
-    assert set(listing[0])=={'profile_version','name','version','status','source','log_types','can_proceed'}
+    assert set(listing[0])=={'profile_version','name','version','status','source','log_types','can_proceed','builtin'} and listing[0]['builtin'] is None
     with runtime.database.reader() as reader:
         assert {row['name'] for row in reader.fetchall('PRAGMA table_info(parsing_profile)')}=={'profile_version','profile_json','validation_json','generation_json'}
     error(create(client,value),409,'RESOURCE_IN_USE')

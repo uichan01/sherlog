@@ -2,11 +2,12 @@ import type { DiscoveryApi } from './moduleDiscovery.ts'
 import type { BackendApi, BackendResult } from '../../../shared/backend.ts'
 import type { ApiRootConfig, ApiSettings } from '../../../shared/api-types.ts'
 import type { SettingsAdapter, SettingsData, SettingsSnapshot, SourceType } from './types.ts'
+import { BUSY_CHECK, BUSY_RETRY_MS, retryBusy } from '../lib/catalogBusy.ts'
 
 export class SettingsApiError extends Error { readonly conflict: boolean; constructor(message: string, conflict = false) { super(message); this.conflict=conflict } }
 function failed(result: Exclude<BackendResult<unknown>, {ok:true}>): never {
   const code=result.error.code
-  const messages: Record<string,string> = { EDIT_CONFLICT:'다른 곳에서 설정 변경됨 · 편집 내용 유지 · 최신 설정을 불러온 뒤 수정', BACKEND_NOT_READY:'백엔드 준비 안 됨 · 연결 상태 확인 후 다시 불러오기', SETTINGS_WRITE_FAILED:'설정 파일 저장 실패 · 디스크 공간과 권한 확인', RESOURCE_IN_USE:'다른 설정이 참조하거나 마지막 남은 모듈은 삭제 불가', RESULT_DIRECTORY_CHANGE_REQUIRES_MIGRATION:'실행 중 결과 폴더 변경 불가' }
+  const messages: Record<string,string> = { EDIT_CONFLICT:'다른 곳에서 설정 변경됨 · 편집 내용 유지 · 최신 설정을 불러온 뒤 수정', BACKEND_NOT_READY:'백엔드 준비 안 됨 · 연결 상태 확인 후 다시 불러오기', SETTINGS_WRITE_FAILED:'설정 파일 저장 실패 · 디스크 공간과 권한 확인', RESOURCE_IN_USE:'다른 설정이 참조하거나 마지막 남은 모듈은 삭제 불가', RESULT_DIRECTORY_CHANGE_REQUIRES_MIGRATION:'실행 중 결과 폴더 변경 불가', BUSY:BUSY_CHECK }
   throw new SettingsApiError(messages[code] || `설정 요청 실패 (${code}) · 입력 유지`,result.status===412)
 }
 function active(signal: AbortSignal) { if(signal.aborted)throw new DOMException('Aborted','AbortError') }
@@ -48,7 +49,8 @@ export function savedSettingsMatch(body:ApiSettings,saved:ApiSettings,previous:A
   }
   return canonical(normalized)===canonical(saved)
 }
-export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|'replaceSettings'|'checkModule'|'getConnectionStatus'|'inferPathTemplate'|'listLogDates'|'findPmCandidates'> & DiscoveryApi): SettingsAdapter {
+// -341: the -315 checks after a load or save may overlap the log selection reload; a BUSY check or date read is asked once more
+export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|'replaceSettings'|'checkModule'|'getConnectionStatus'|'inferPathTemplate'|'listLogDates'|'findPmCandidates'> & DiscoveryApi, busyRetryMs = BUSY_RETRY_MS): SettingsAdapter {
   let stored: ApiSettings | null=null,etag='',revision=0,conflicted=false
   function snapshot(value: ApiSettings): SettingsSnapshot { return {version:1,source:'backend',revision:++revision,data:settingsView(value)} }
   return { source:'backend',discoverModules:api.discoverModules?async(input,signal)=>{active(signal);const result=await api.discoverModules!({body:input});active(signal);if(!result.ok)failed(result);return structuredClone(result.data)}:undefined,async load(signal) {
@@ -74,13 +76,13 @@ export function createBackendSettingsAdapter(api: Pick<BackendApi,'getSettings'|
     active(signal);const saved=stored?.modules.find(row=>row.module_id===module.id),expected=etag
     if(!saved||saved.equipment_id!==module.equipmentId||saved.pm!==module.name||saved.root.path_template!==module.pathTemplate)throw Error('저장된 모듈 경로만 날짜 조회 가능 · 먼저 저장')
     const before=await api.getSettings({});active(signal);if(!before.ok)failed(before);if(before.etag!==expected)throw Error('조회 뒤 서버 설정 변경됨 · 최신 설정 다시 불러오기')
-    const result=await api.listLogDates({query:{module_id:saved.module_id!,month:month.replace('-',''),limit:100,...(cursor?{cursor}:{})}});active(signal);if(!result.ok)failed(result)
+    const result=await retryBusy(()=>api.listLogDates({query:{module_id:saved.module_id!,month:month.replace('-',''),limit:100,...(cursor?{cursor}:{})}}),signal,busyRetryMs);active(signal);if(!result.ok)failed(result)
     const after=await api.getSettings({});active(signal);if(!after.ok)failed(after);if(after.etag!==expected)throw Error('날짜 조회 중 서버 설정 변경됨 · 최신 설정 다시 불러오기')
     return structuredClone(result.data)
   },async check(module,signal) {
     active(signal);const old=stored?.modules.find(row=>row.module_id===module.id)
     if(!old||old.equipment_id!==module.equipmentId||old.pm!==module.name||old.root.path_template!==module.pathTemplate)throw Error('저장된 경로만 확인 가능 · 변경 내용 먼저 저장')
-    const result=await api.checkModule({query:{module_id:old.module_id!}});active(signal);if(!result.ok)failed(result)
+    const result=await retryBusy(()=>api.checkModule({query:{module_id:old.module_id!}}),signal,busyRetryMs);active(signal);if(!result.ok)failed(result)
     if(result.data.module_id!==old.module_id)throw Error('다른 모듈의 접근 확인 응답')
     return {source:'backend',moduleId:module.id,pathTemplate:module.pathTemplate,status:result.data.state,days:[]}
   } }

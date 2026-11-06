@@ -9,6 +9,13 @@ from api.profile_models import ProfileRecord, ProfileValidation
 from parsing.profile import ParsingProfile
 from storage import encode_json
 
+# -310/-348: the app's built-in profile is the approved '기본' carrying this note; rows from -310 have it too, so no row is
+# rewritten to mark it. shortcut: a user profile copying name and note counts as built-in; add a stored flag if that happens.
+BUILTIN_NAME = '기본'
+BUILTIN_NOTE = '앱 기본 프로파일. 규칙은 backend/parsing/profiles/dummy_etch.json(v{version})이고 AI 없이 쓸 수 있다'
+BUILTIN_SQL = ("json_extract(profile_json,'$.name')='" + BUILTIN_NAME + "' AND "
+               "json_extract(profile_json,'$.description') LIKE '앱 기본 프로파일.%' AND json_extract(profile_json,'$.status')='approved'")
+
 PUBLIC_GENERATION = {'model', 'prompt_version', 'sample_refs', 'samples', 'reasons', 'usage', 'attempts',
                      'aggregate_usage', 'field_validation', 'policy', 'requested_at', 'generated_at'}
 PRIVATE_KEYS = {'key', 'api_key', 'access_token', 'token', 'authorization', 'password', 'secret',
@@ -103,9 +110,11 @@ class ProfileRepository:
                 "json_extract(profile_json,'$.version') AS version,json_extract(profile_json,'$.status') AS status,"
                 "json_extract(profile_json,'$.source') AS source,"
                 "(SELECT json_group_array(json_extract(t.value,'$.log_type')) FROM json_each(p.profile_json,'$.log_types') t) AS log_types,"
-                "json_extract(validation_json,'$.report.can_proceed') AS can_proceed FROM parsing_profile p "
+                "json_extract(validation_json,'$.report.can_proceed') AS can_proceed,(" + BUILTIN_SQL + ") AS builtin FROM parsing_profile p "
                 "WHERE (? IS NULL OR json_extract(profile_json,'$.status')=?) "
                 "ORDER BY name COLLATE BINARY,version,profile_version COLLATE BINARY", (status,status), json_columns={'log_types':list})
+        latest = max((row['version'] for row in rows if row['builtin']), default=None)
         for row in rows:
             row['can_proceed'] = None if row['can_proceed'] is None else bool(row['can_proceed'])
+            row['builtin'] = ('latest' if row['version'] == latest else 'previous') if row['builtin'] else None
         return rows

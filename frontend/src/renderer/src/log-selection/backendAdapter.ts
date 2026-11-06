@@ -1,6 +1,7 @@
 import type { BackendApi, BackendResult } from '../../../shared/backend.ts'
 import type { ApiSettings } from '../../../shared/api-types.ts'
 import { monthCells } from './calendar.ts'
+import { BUSY_RETRY_MS, retryBusy } from '../lib/catalogBusy.ts'
 import type { LogSelectionAdapter, ModuleInfo } from './types.ts'
 
 type CatalogApi = Pick<BackendApi,'getConnectionStatus'|'getSettings'|'checkModule'|'listLogDates'|'listCatalogFiles'>
@@ -10,13 +11,14 @@ function unwrap<T>(response: BackendResult<T>): T {
   const messages: Record<string,string> = { CURSOR_STALE:'조회 중 목록이나 설정 변경됨 · 처음부터 다시 조회',ROOT_ACCESS_DENIED:'경로 접근 권한 없음',ROOT_NOT_FOUND:'로그 기준 경로 없음',ROOT_UNAVAILABLE:'로그 경로를 읽을 수 없음',RESOURCE_NOT_FOUND:'등록된 모듈 변경됨 · 설정·접근 상태 새로 조회',QUERY_BUDGET_EXCEEDED:'경로 조회 시간 또는 결과 한도 초과 · 다시 조회',BUSY:'경로 조회 진행 중 · 잠시 후 다시 조회',BACKEND_NOT_READY:'백엔드 준비 안 됨 · 연결 상태 확인' }
   throw Error(messages[response.error.code] || `로그 목록 조회 실패 (${response.error.code})`)
 }
-export function createBackendCatalogAdapter(api: CatalogApi, now = () => new Date()): LogSelectionAdapter {
+export function createBackendCatalogAdapter(api: CatalogApi, now = () => new Date(), busyRetryMs = BUSY_RETRY_MS): LogSelectionAdapter {
   let settings: ApiSettings | null=null,etag=''
   // Aborting renderer work does not stop an IPC filesystem worker. Let it settle
   // before sending the latest selection, and never start queued cancelled reads.
+  // -341: a read that overlaps the settings checks after a save may get BUSY; it is asked once more.
   let workerTail: Promise<void> = Promise.resolve()
-  function catalogRead<T>(signal: AbortSignal, request: () => Promise<T>): Promise<T> {
-    const result=workerTail.then(()=>{active(signal);return request()})
+  function catalogRead<T>(signal: AbortSignal, request: () => Promise<BackendResult<T>>): Promise<BackendResult<T>> {
+    const result=workerTail.then(()=>{active(signal);return retryBusy(request,signal,busyRetryMs)})
     workerTail=result.then(()=>undefined,()=>undefined)
     return result.then(value=>{active(signal);return value})
   }
@@ -31,7 +33,9 @@ export function createBackendCatalogAdapter(api: CatalogApi, now = () => new Dat
       while(true){active(signal);const status=await api.getConnectionStatus();active(signal);if(status.state==='ready')break;if(status.state==='failed'||status.state==='stopped'||Date.now()>deadline)throw Error('백엔드 연결 확인 후 설정·접근 상태 새로 조회');await new Promise<void>(resolve=>setTimeout(resolve,200))}
       const response=await api.getSettings({});active(signal);const initial=unwrap(response);if(!response.ok||!response.etag)throw Error('설정 조회 토큰 없음')
       const modules: ModuleInfo[]=initial.modules.map(row=>({id:row.module_id!,name:`${row.equipment_id} · ${row.pm}`,pathTemplate:row.root.path_template,location:row.root.path_template.startsWith('\\\\')?'shared':'local',access:'unknown'}))
-      for(const row of modules){try{active(signal);const access=unwrap(await catalogRead(signal,()=>api.checkModule({query:{module_id:row.id}})));active(signal);if(access.module_id!==row.id)throw Error('다른 모듈 접근 결과');row.access=access.state}catch(error){active(signal);row.access='error'}}
+      for(const row of modules){try{active(signal);const response=await catalogRead(signal,()=>api.checkModule({query:{module_id:row.id}}));active(signal)
+        if(!response.ok&&response.error.code==='BUSY'){row.access='busy';continue}  // still busy after the retry: not a path problem
+        const access=unwrap(response);if(access.module_id!==row.id)throw Error('다른 모듈 접근 결과');row.access=access.state}catch(error){active(signal);row.access='error'}}
       const after=await api.getSettings({});active(signal);unwrap(after);if(!after.ok||after.etag!==response.etag)throw Error('조회 중 설정 변경됨 · 설정·접근 상태 다시 조회')
       settings=structuredClone(initial);etag=response.etag
       const today=now();return {modules,defaultModuleId:initial.default_module_id || undefined,initialMonth:`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}`}

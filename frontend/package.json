@@ -30,7 +30,6 @@
     "test:home": "node tests/home-smoke.cjs",
     "test:home:queue": "node tests/home-queue-smoke.cjs",
     "test:home:queue:api": "node tests/live-executor-smoke.cjs --queue-home",
-    "test:jobs:batch": "node tests/batch-admission-smoke.cjs",
     "test:live-executor": "node tests/live-executor-smoke.cjs",
     "test:history:api": "node tests/history-api-smoke.cjs",
     "test:settings": "node tests/settings-smoke.cjs && node tests/settings-api-smoke.cjs",

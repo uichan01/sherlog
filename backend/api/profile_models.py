@@ -27,6 +27,8 @@ class ProfileSummary(ApiModel):
     source: Literal['manual', 'llm']
     log_types: list[NonEmpty]
     can_proceed: bool | None
+    builtin: Literal['latest', 'previous'] | None = Field(description=(
+        "앱 기본 프로파일(-348): 'latest'는 가장 높은 버전의 기본, 'previous'는 지난 분석이 참조할 수 있어 남긴 이전 기본, 아니면 null"))
 
 
 class ProfileSummaryPage(ApiModel):

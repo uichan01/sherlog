@@ -227,7 +227,9 @@ test('real Python bridge reads actual analysis and recovers active jobs', { time
     const stoppedSummary = (await invoke('getJobSummary', { path: quitting })).data
     assert.ok(stoppedSummary.job.issues.some(issue => issue.code === 'APP_SHUTDOWN'))
     assert.deepEqual((await invoke('getJobSummary', { path })).data, summary)
-    assert.deepEqual((await invoke('getSource', { path, query: { ...query, before: 0, after: 0 } })).data, source)
+    // Paging cursors are signed for a server session and expire; saved evidence is stable.
+    const stableSource = ({ before_cursor, after_cursor, ...evidence }) => evidence
+    assert.deepEqual(stableSource((await invoke('getSource', { path, query: { ...query, before: 0, after: 0 } })).data), stableSource(source))
     const history = (await invoke('listJobs', { query: { status: 'cancelled' } })).data
     assert.deepEqual(new Set(history.items.map(item => item.job_id)), new Set([cancelled.job_id, quitting.job_id]))
     const removed = await invoke('deleteJob', { path: quitting })

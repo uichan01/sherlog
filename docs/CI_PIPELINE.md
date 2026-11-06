@@ -1,12 +1,13 @@
 # CI 파이프라인과 미리보기
 
-> 기준: 2026-10-30 · `.gitlab-ci.yml` · 기본 CI 담당 BE 강현지 (-98), Windows backend 번들 검사 BE 이어진 (-88), 대기 시간 줄이기 INFRA 강현지 (-113), slow 테스트 분리 INFRA 강현지 (-116), MR AI 리뷰 INFRA 강현지 (-101), 중복 테스트 줄이기 INFRA 강현지 (-160), feat push 파이프라인 제거 INFRA 강현지 (-176)
+> 기준: 2026-10-30 · `.gitlab-ci.yml` · 기본 CI 담당 BE 강현지 (-98), Windows backend 번들 검사 BE 이어진 (-88), 대기 시간 줄이기 INFRA 강현지 (-113), slow 테스트 분리 INFRA 강현지 (-116), MR AI 리뷰 INFRA 강현지 (-101), 중복 테스트 줄이기 INFRA 강현지 (-160), feat push 파이프라인 제거 INFRA 강현지 (-176), 오래 걸리는 테스트 병합 뒤로 INFRA 강현지 (-350)
 
 MR · `dev` 병합마다 GitLab이 테스트·빌드를 돌리고, `dev`에 병합되면 웹 미리보기를 다시 띄운 뒤 Mattermost에 결과 카드를 보냅니다. 설정 파일은 [`.gitlab-ci.yml`](../.gitlab-ci.yml), 알림은 [`.gitlab/ci_notify.py`](../.gitlab/ci_notify.py), 미리보기는 [`deploy/preview/`](../deploy/preview/)입니다.
 
 ```text
-MR 생성·push ─▶ api-contract · secrets(MR만) (+ 바뀐 경로에 따라 backend · backend-slow · frontend · ai-review) ─▶ 실패 시 MM 카드(@실행자)
-dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따라 backend · backend-slow · frontend, MR과 같은 내용이면 바로 성공) ─▶ preview-deploy ─▶ MM 카드(성공·실패)
+MR 생성·push ─▶ api-contract · secrets(MR만) (+ 바뀐 경로에 따라 backend · frontend · ai-review, backend-slow는 ▶ 버튼) ─▶ 실패 시 MM 카드(@실행자)
+dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따라 backend · frontend, MR과 같은 내용이면 바로 성공) ─▶ preview-deploy ─▶ MM 카드(성공·실패)
+                                └▶ backend-slow (항상, 미리보기는 안 기다림) ─────────────────────────────────▶ 실패 시 MM 카드
 ```
 
 ## 1. 언제 도는가
@@ -22,15 +23,20 @@ dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따�
 - **CI는 MR을 열어야 돕니다.** `feat/*` 브랜치에 push만 해서는 파이프라인이 생기지 않습니다(-176). **MR은 리뷰 받을 준비가 끝났을 때** 열고, 그 뒤 고칠 것은 같은 브랜치에 push하면 MR 파이프라인이 다시 돕니다. Draft MR은 쓰지 않습니다 — MR 파이프라인마다 AI 리뷰가 돌아서(-101, 아래 2-1) 열린 MR은 곧 리뷰 요청이고, AI 리뷰는 Draft를 건너뛰며 Ready로 바꾸기만 해서는 파이프라인이 다시 돌지 않습니다.
   - 10/29 ~ 10/30에는 MR 없는 push에도 파이프라인을 돌렸습니다(-117). feat 파이프라인 24개 중 19개는 push 직후 MR이 열려 같은 커밋을 MR에서 또 돌렸고(그중 13개는 1분 안), CI 러너 사용의 30%, MR · `dev` 잡이 기다리는 동안 러너 자리의 36%를 차지해서 뺐습니다.
 - **`dev` 병합 결과가 MR 브랜치와 파일까지 같으면 `dev`에서 테스트를 다시 돌리지 않습니다** (-160). 그 내용은 MR 파이프라인에서 이미 통과했기 때문입니다(Pipelines must succeed). 맨 앞 `tested-in-mr` 잡이 머지 커밋과 MR 브랜치(두 번째 부모)를 비교해, 같으면 테스트 잡이 `건너뜀` 한 줄을 찍고 바로 성공합니다. 미리보기 배포 · 알림은 그대로 돕니다. MR을 연 뒤 다른 MR이 먼저 병합되어 내용이 달라졌으면 평소대로 테스트합니다 — 두 MR이 각자는 통과했는데 합치면 깨지는 경우(10/26 -61 + -54)를 여기서 잡습니다. 병합 전에 최신 `dev`를 받아 두면 미리보기가 빨리 바뀝니다.
+- **비상 모드 — MR에서 BE 테스트 건너뛰기** (-346). 머지가 몰려 `backend`(약 13분)가 병목일 때만 씁니다. Settings → CI/CD → Variables에 `SKIP_BE_TESTS_IN_MR` = `true` (Visible · **Protected ❌** — 켜면 MR 파이프라인에서 안 보임 · Environment scope **All**). 켜 두면:
+  - MR 파이프라인에 `backend` · `backend-slow`가 생기지 않습니다. **올리기 전에 각자 로컬에서 `pytest`를 돌립니다.**
+  - `dev` 병합 뒤에는 `backend`가 바뀐 경로와 상관없이 돌고, `tested-in-mr`도 "MR에서 통과"로 보지 않습니다. 깨지면 MM 실패 카드가 옵니다. 다음 병합이 앞 `dev` 파이프라인을 취소하므로 병합이 이어지는 동안은 결과가 늦게 나오고, 깨졌을 때 원인이 그사이 병합된 여러 MR 중 하나일 수 있습니다. 중간에 보려면 `dev`에서 Run pipeline.
+  - 미리보기는 `backend`가 끝난 뒤 배포됩니다 (-350 뒤로는 1초 넘는 테스트가 `backend-slow`로 빠져 몇 분, `backend-slow`는 안 기다림).
+  - 끄기: 변수를 지우거나 `true` 말고 다른 값. MR 없이 바로 평소대로 돌아옵니다.
 - `dev`·`main`은 보호 브랜치입니다. 직접 push는 막혀 있고(Allowed to push: No one) Developer 이상이 MR로 병합합니다. MR은 **파이프라인이 성공해야 병합**됩니다 (Pipelines must succeed).
 
 ## 2. 잡 구성
 
 | 잡 | 단계 | 하는 일 | 로컬에서 똑같이 확인 |
 | --- | --- | --- | --- |
-| `tested-in-mr` | .pre | `dev`에서만. 머지 커밋 트리가 MR 브랜치와 같으면 `TESTED_IN_MR=1`을 뒤 잡에 넘김 → `backend` · `backend-slow` · `frontend` · `api-contract` · `windows-backend-bundle`이 바로 성공. 실패해도 막지 않음(평소대로 테스트) | `git diff --quiet HEAD^2 HEAD && echo 같음` |
+| `tested-in-mr` | .pre | `dev`에서만. 머지 커밋 트리가 MR 브랜치와 같으면 `TESTED_IN_MR=1`을 뒤 잡에 넘김 → `backend` · `frontend` · `api-contract` · `windows-backend-bundle`이 바로 성공 (`backend-slow`는 MR에서 안 돌므로 항상 돎). 실패해도 막지 않음(평소대로 테스트) | `git diff --quiet HEAD^2 HEAD && echo 같음` |
 | `backend` | test | `requirements-dev.lock` 설치 → `pytest` (`slow` 표시 테스트는 `pytest.ini`에서 제외) | `cd backend` → `pip install -r requirements-dev.lock` → `pytest` |
-| `backend-slow` | test | `backend`와 같은 설치 → `pytest -m slow` (CSV 10만 행 내보내기, 생성기 시나리오 e2e 나머지 6개처럼 오래 걸리는 테스트) | `cd backend` → `pytest -m slow` |
+| `backend-slow` | test | `backend`와 같은 설치 → `pytest -m slow`: `backend/tests/slow_tests.txt`의 1초 넘는 테스트(11/06 측정 222개, `conftest.py`가 표시) + CSV 10만 행 · 생성기 시나리오 e2e. **병합을 막지 않음** (-350): MR은 ▶ 버튼(실패해도 병합 가능), `dev` 병합 · 태그 · Run pipeline은 항상 돌고 실패하면 MM 카드. 미리보기 배포는 기다리지 않음. 새 머지가 오면 옛 `dev` 파이프라인의 `backend-slow`는 취소됨(`workflow:auto_cancel: interruptible` — 미리보기 배포가 시작됐어도). MR에서 ▶를 눌러 실패하면 MR에 경고(!)만 남고 MM 카드는 안 감 | `cd backend` → `pytest -m slow` |
 | `frontend` | test | `npm ci` → `test:model` → `build:web`(타입 검사 포함) | `cd frontend` → `npm ci` → `npm run test:model` → `npm run build:web` |
 | `api-contract` | test | API 계약·참고 조회 검사, CI 스크립트 테스트(`test_ai_review.py`) | `python scripts/check_api_contract.py` 외 `.gitlab-ci.yml`의 명령 |
 | `ai-review` | test | MR에서만, 코드가 바뀌었을 때. Claude가 리뷰해 MR 댓글 하나를 고쳐 씀. 실패해도 병합을 막지 않음 (2-1) | `python -m unittest discover -s .gitlab -p test_ai_review.py` (API 호출 없이) |
@@ -38,7 +44,7 @@ dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따�
 | `windows-backend-bundle` | test | Linux Python에서 Windows ZIP/wheel 조립·해시/입력 검사·오프라인 재조립 | `python scripts/build_windows_backend.py` → `--verify` → `--offline --output .build/windows/offline-backend` |
 | `package-backend` | package | 수동 선택(안 눌러도 MR 통과 · 태그는 자동). Windows용 Python · wheel · 백엔드 번들 조립 (-88 빌더) | `python scripts/build_windows_backend.py` → `--verify` |
 | `package-windows` | package | `package-backend` 다음. `electronuserland/builder:wine`에서 NSIS 설치파일 → Package Registry `sherlog-windows/<버전>-pipeline.<번호>` (태그는 `<태그 버전>`, package.json과 다르면 실패) | Windows에서 `cd frontend` → `npm run package:win` ([WINDOWS_PACKAGING](WINDOWS_PACKAGING.md)) |
-| `preview-deploy` | deploy | `dev`에서만. EC2에서 미리보기 이미지를 다시 빌드·기동 | 해당 없음 (서버 작업) |
+| `preview-deploy` | deploy | `dev`에서만. EC2에서 미리보기 이미지를 다시 빌드·기동. `api-contract` · `backend` · `frontend` · `windows-backend-bundle`만 기다림(`needs`, `backend-slow`는 안 기다림 -350) | 해당 없음 (서버 작업) |
 | `notify-success` | .post | `dev` 성공 시 MM 카드. 마지막 성공 이후 머지된 MR을 모두 싣는다 (앞 파이프라인이 `interruptible`로 취소돼도 빠지지 않게) | `MM_WEBHOOK_URL` 없이 `python .gitlab/ci_notify.py` → 보낼 JSON 출력 |
 | `notify-failure` | .post | 어디서든 실패 시 MM 카드 + 실행자 멘션 | 위와 같음 |
 
@@ -47,7 +53,6 @@ dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따�
   | 잡 | 이 경로가 바뀌면 |
   | --- | --- |
   | `backend` | `backend/` · `ai/toby/`(실제 provider 어댑터 회귀) · `docs/api/` · `docs/architecture/`(스키마 테스트가 테이블 정의와 대조) · `log_generator/` · `dummy_logs/` · `synthetic_logs/` · `.python-version` · `.gitlab-ci.yml` |
-  | `backend-slow` | 내보내기·DB 코드(`backend/api/timeline_*` · `execution_*` · `job_repository.py` · `backend/storage/`) · 실행기·분석·파싱(`job_executor.py` · `file_pipeline.py` · `backend/analysis/` · `backend/parsing/` · `log_generator/`, -183) · `requirements*.lock` · `pytest.ini` · `test_timeline_exports_api.py` · `test_job_executor.py` · `.python-version` · `.gitlab-ci.yml`. 다른 파일 때문에 느려진 경우는 태그 파이프라인에서 걸러집니다 |
   | `frontend` | `frontend/` · `docs/api/` · `docs/design/`(CSS import) · `.gitlab-ci.yml` |
   | `windows-backend-bundle` | 아래 문단의 경로 및 `ai/toby/`(동봉 AI 소스 목록 검증) |
   | `api-contract` | 항상. 잡이 하나도 없으면 파이프라인이 생기지 않아 병합이 막히므로 조건을 걸지 않습니다 |
@@ -104,6 +109,7 @@ MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 �
 | 러너 캐시 | docker 볼륨에 저장, **만료 없음**. 매주 일요일 04:30 root cron `clear-docker-cache`로 러너 볼륨 정리 | 정리 직후 첫 잡은 패키지를 새로 받아 조금 느림 |
 | 변수 `MM_WEBHOOK_URL` | Settings → CI/CD → Variables · Masked ✅ · Protected ❌ | MM 카드 전송. Protected를 켜면 MR 파이프라인에서 값이 비어 실패 알림이 안 감 |
 | 변수 `GITLAB_API_TOKEN` | 프로젝트 토큰 `ci-notify` (Reporter, `read_api`) | 카드의 실패 잡·변경 파일 조회. 없으면 이 정보만 빠지고 카드는 감 |
+| 변수 `SKIP_BE_TESTS_IN_MR` | Visible · Protected ❌ · Environment scope **All** · 평소에는 없음 | `true`면 비상 모드 (1장). `rules`에서 읽으므로 Protected · 범위를 묶으면 MR에서 안 보임 |
 | 변수 `AI_REVIEW_ENABLED` | Visible · Protected ❌ · Environment scope **All** | `true`일 때만 `ai-review` 잡이 생김. 잡을 만들지 정하는 `rules`에서 읽어서 범위를 묶으면 안 보임 |
 | 변수 `CLAUDE_CODE_OAUTH_TOKEN` | Masked and hidden · Protected ❌ · Environment scope **`ai-review`** | 담당자 PC에서 `claude setup-token`으로 만든 Claude Code 장기 토큰. 구독에 묶여 좌석 회수(11월 말)와 함께 끝남 |
 | 변수 `AI_REVIEW_GITLAB_TOKEN` | 프로젝트 토큰 `ai-review` (Reporter, `api`) · Masked and hidden · Protected ❌ · Environment scope **`ai-review`** | MR diff · `dev`의 리뷰 기준 파일 읽기 · 리뷰 댓글 쓰기. 댓글 작성자로 `ai-review` 봇이 보임 (이 봇이 쓴 댓글만 리뷰 댓글로 인정) |

@@ -88,6 +88,15 @@ test('-315: connection is checked on its own after a save, not only from the row
  const m=new SettingsModel(a,initialSettings());assert.equal(await m.updateModule('module1',{pathTemplate:'D:\\New\\{날짜}\\PM1'}),true);await new Promise(r=>setTimeout(r,0))
  assert.ok(checked.includes('module1'));assert.ok(m.snapshot().checks.module1)
 })
+test('-341: a closed 모듈·경로 관리 starts no more checks, even a run still queued behind the one in flight',async()=>{
+ const checked=[],gate=deferred(),a=adapter();a.check=async row=>{checked.push(row.id);await gate.promise;return {source:'mock',moduleId:row.id,pathTemplate:row.pathTemplate,status:'available',days:[]}}
+ const m=new SettingsModel(a,initialSettings())
+ assert.equal(await m.updateModule('module1',{pathTemplate:'D:\\New\\{날짜}\\PM1'}),true);await new Promise(r=>setTimeout(r,0))
+ assert.deepEqual(checked,['module1'])  // the run after the first save is checking module1
+ assert.equal(await m.updateModule('module2',{pathTemplate:'D:\\Other\\{날짜}'}),true)  // the run after this save waits behind it
+ m.dispose();gate.resolve();await new Promise(r=>setTimeout(r,20))
+ assert.deepEqual(checked,['module1'])  // the BE allows 2 path scans at once; a closed dialog must not keep scanning
+})
 test('alarm file template is distinct from directory root and requires valid date and log extension',()=>{
  assert.equal(inferAlarmTemplate('D:\\SCAMS\\Alarm\\20261014.log'),'D:\\SCAMS\\Alarm\\{날짜}.log')
  assert.equal(inferAlarmTemplate('D:\\20261014\\Alarm.txt'),'D:\\{날짜}\\Alarm.txt')

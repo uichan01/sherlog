@@ -441,7 +441,7 @@ event_id에 /와 :가 있어 경로 조각 대신 URL 인코딩 쿼리로 받는
 
 구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-06, SC-07 · 요구사항: FR-08
 
-등록한 루트+저장 상대 경로+byte_offset로만 연다. before/after 최대 15. 저장 시점 size_bytes 밖은 읽지 않아 미완성 줄을 나중 내용으로 바꾸지 않는다. 파일 없음 410, 감소/동일 크기 mtime 변경 409, 권한 없음 403. 앞뒤 문맥은 최대 1MiB 안의 완전한 행만 반환하고 생략 방향을 알린다. 대상 행이 64KiB를 초과하면 413. 파일 앞부분 전체를 읽어 앞 15행을 찾지 않는다. 64KiB는 개행을 포함한 물리 행의 바이트 수다.
+등록한 루트+저장 상대 경로+byte_offset로만 연다. before/after 최대 15. 저장 시점 size_bytes 밖은 읽지 않아 미완성 줄을 나중 내용으로 바꾸지 않는다. 파일 없음 410, 감소/동일 크기 mtime 변경 409, 권한 없음 403. 앞뒤 문맥은 최대 1MiB 안의 완전한 행만 반환하고 생략 방향을 알린다. 대상 행이 64KiB를 초과하면 413. 파일 앞부분 전체를 읽어 앞 15행을 찾지 않는다. 64KiB는 개행을 포함한 물리 행의 바이트 수다. 커서 없이 최초 앞뒤 문맥을 조회하며 before_cursor/after_cursor로 각각15줄씩 이어 읽는다. cursor는 before/after와 함께 보낼 수 없다. 커서는 세션·작업·원래 이벤트·파일 snapshot에 묶이며10분 만료다. 잘못된 커서400, 만료/snapshot 불일치409. 처음/저장 EOF의 커서는 null이며 truncated 플래그는 계속 바이트 생략만 뜻한다.
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -449,8 +449,9 @@ event_id에 /와 :가 있어 경로 조각 대신 URL 인코딩 쿼리로 받는
 | query | `event_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
 | query | `before` | integer | 아니오 |  기본값: 15 |
 | query | `after` | integer | 아니오 |  기본값: 15 |
+| query | `cursor` | string / null | 아니오 | 반환된 before_cursor 또는 after_cursor. 방향과 위치는 서버가 검증한다. 기본값: None |
 
-성공: `200` SourceExcerpt. 오류: `401`, `403`, `422`, `500`, `409`, `410`, `404`, `413`, `503`.
+성공: `200` SourceExcerpt. 오류: `401`, `403`, `422`, `500`, `409`, `410`, `404`, `413`, `503`, `400`.
 
 ## `listIncidents` — 탐지 후보 목록
 
@@ -1474,6 +1475,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `lines` | SourceLine[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `truncated_before` | boolean | 예 | 요청한 앞쪽 문맥이 바이트 한도로 줄었는지. |
 | `truncated_after` | boolean | 예 | 요청한 뒤쪽 문맥이 바이트 한도로 줄었는지. |
+| `before_cursor` | string / null | 아니오 | 앞 15행 조회 커서. 파일의 처음이면 null. |
+| `after_cursor` | string / null | 아니오 | 뒤 15행 조회 커서. 저장 당시 파일의 끝이면 null. |
 
 ### `Evidence`
 
@@ -1851,6 +1854,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `source` | string | 예 |  값: manual, llm |
 | `log_types` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `can_proceed` | boolean / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `builtin` | string / null | 예 | 앱 기본 프로파일(-348): 'latest'는 가장 높은 버전의 기본, 'previous'는 지난 분석이 참조할 수 있어 남긴 이전 기본, 아니면 null |
 
 ### `BaselineSummary`
 
@@ -1969,7 +1973,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `lot` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `wafer` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `slot` | AttributeValue | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `process_key` | AttributeValue | 예 | 공정 구분 ID(-318): Run PROCESS 줄의 `LOT_PJ@시각`(PROC) 또는 `PJ@시각`(POST). 시작 줄 attrs의 lot·pj·job_time으로 만든다 |
+| `process_key` | AttributeValue | 예 | Job ID(-318·-339): 설비가 Run 줄에 적은 작업 식별 문자열. 시작 줄 attrs의 lot·pj·job_time으로 `LOT_PJ@시각`(lot이 없으면 `PJ@시각`)을 만든다. @ 뒤 시각은 줄 시각과 다를 수 있고(스케줄링의 job 생성 시각으로 알려짐, 미확인), 고유성과 PROC·POST 연결은 가정하지 않는다. 실행 구분은 execution_id |
 
 ### `WaferTiles`
 
