@@ -29,7 +29,7 @@ EFFORT = {"find": E("AI_REVIEW_EFFORT") or "medium",            # low · medium 
 MAX_ROUNDS = int(E("AI_REVIEW_MAX_ROUNDS") or 3)
 MAX_CHARS = int(E("AI_REVIEW_MAX_CHARS") or 300_000)  # 모델에 넣는 MR 데이터 상한 (대략 10만 토큰)
 LIMIT = {"nit": 3, "pre_existing": 2}  # 등급별 최대 개수 (REVIEW.md). Important는 자르지 않음
-SKIP = ["*.lock", "*package-lock.json", "dummy_logs/*", "synthetic_logs/*", "*.png", "*.jpg", "*.ico", "*.exe", "*.zip"]
+SKIP = ["*.lock", "*package-lock.json", "dummy_logs/*", "sample_log/0/*", "synthetic_logs/*", "*.png", "*.jpg", "*.ico", "*.exe", "*.zip"]
 MARKER = re.compile(r"<!-- ai-review round=(\d+) sha=(\w+) -->")
 LOG = re.compile(r"<!-- ai-review-log (.*?) -->", re.S)
 USAGE = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"]

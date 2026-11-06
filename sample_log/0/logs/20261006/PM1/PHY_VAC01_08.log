@@ -1,0 +1,5 @@
+[2026/10/06 08:17:03.404][Module1] (  868-I-Func_code.cpp      ) [PHY_VAC01] ===> Run evacuate mode.
+[2026/10/06 08:17:03.409][Module1] (  171-I-Func_code.cpp      ) Evacuation requested; chamber pressure upper limit : 5.0 Torr
+[2026/10/06 08:17:03.524][Module1] (  620-I-Func_code.cpp      ) Chamber pressure : 20.0 Torr (upper limit : 5.0 Torr)
+[2026/10/06 08:17:03.527][Module1] (  579-I-Func_code.cpp      ) ERROR : Chamber pressure above upper limit during evacuation
+[2026/10/06 08:17:03.536][Module1] (  104-I-Func_code.cpp      ) [PHY_VAC01] ===> End evacuate mode [ABORTED]

@@ -12,8 +12,8 @@ from parsing.sampling import LogSample
 
 CONTEXT_TOKENS = 30_000
 OUTPUT_TOKENS = 8_000
-MAX_REPAIRS = 2
-MAX_GENERATION_CALLS = 32
+MAX_REPAIRS = 5
+MAX_GENERATION_CALLS = 64
 
 
 class InvalidProposalResponse(ValueError):

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { activeEntry, addHistory, emptyFilter, entryStatus, filteredHistory, pageHistory, updateHistory } from '../src/renderer/src/home/model.ts'
+import { historyPageItems } from '../src/renderer/src/home/paginationRange.ts'
 const entry=(id,date='20261014',module='module1',status='completed')=>({id,startedAt:Number(id)||0,receipt:{requestKey:id,request:{selection:{reading:{logs:{date,moduleId:module}}}}},update:{starting:false,cancelling:false,error:'',snapshot:{status,requestKey:id}}})
 test('inclusive date/module/status and exact calendar filter compose on log date',()=>{
  const rows=[entry('1'),entry('2','20261015','module2','partial'),entry('3','20261016')]
@@ -13,3 +14,9 @@ test('session history retains latest 50 entries and deep copies caller data',()=
 test('unknown or mismatched updates ignored; valid updates copied',()=>{const rows=[entry('1')];assert.equal(updateHistory(rows,'other',rows[0].update),rows);assert.equal(updateHistory(rows,'1',{...rows[0].update,snapshot:{requestKey:'other'}}),rows);const value={...rows[0].update,snapshot:{requestKey:'1',status:'running'}};const next=updateHistory(rows,'1',value);value.snapshot.status='failed';assert.equal(next[0].update.snapshot.status,'running')})
 test('active state includes starting/cancelling/unknown status but not terminal failure',()=>{const value=entry('1');assert.equal(activeEntry(value),false);value.update.snapshot=null;value.update.starting=true;assert.equal(activeEntry(value),true);value.update.starting=false;value.update.error='start failed';assert.equal(activeEntry(value),false);assert.equal(entryStatus(value),'failed');value.update.snapshot={status:'running'};assert.equal(activeEntry(value),true);value.update.snapshot={status:'cancelled'};assert.equal(activeEntry(value),false)})
 test('pagination clamps after filtering and supports empty/large sets',()=>{const rows=Array.from({length:23},(_,i)=>entry(String(i)));assert.equal(pageHistory(rows,3).items.length,3);assert.equal(pageHistory(rows,99).page,3);assert.equal(pageHistory([],5).page,1);assert.equal(pageHistory(rows,-1).page,1)})
+test('pagination shows compact first, middle and last page ranges',()=>{
+ assert.deepEqual(historyPageItems(1,10),[1,2,3,4,5,'ellipsis',10])
+ assert.deepEqual(historyPageItems(6,10),[1,'ellipsis',5,6,7,'ellipsis',10])
+ assert.deepEqual(historyPageItems(10,10),[1,'ellipsis',6,7,8,9,10])
+ assert.deepEqual(historyPageItems(2,5),[1,2,3,4,5])
+})

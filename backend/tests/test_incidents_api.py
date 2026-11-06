@@ -119,6 +119,23 @@ def test_job_scoping_and_execution_filter(prepared):
         runtime.database.write(lambda u: u.execute('INSERT INTO incident_evidence VALUES (?,?,?,?)', ('j1', 'i1', 'private-event:1', 'related')))
 
 
+def test_process_filter_includes_child_execution_incidents_only(prepared):
+    client, runtime, _ = prepared
+    def save(u):
+        run(u, 'step1', parent='p1', execution_type='step')
+        run(u, 'function1', parent='step1', execution_type='function')
+        run(u, 'p2', group='w2')
+        candidate(u, 'child', execution='function1')
+        candidate(u, 'other', execution='p2')
+    runtime.database.write(save)
+    items = valid(client.get(BASE, params={'execution_id': 'p1'}), 'IncidentSummaryPage')['items']
+    assert {item['incident_id'] for item in items} == {'i1', 'child'}
+    child = valid(client.get(BASE, params={'execution_id': 'function1'}), 'IncidentSummaryPage')['items']
+    assert [item['incident_id'] for item in child] == ['child']
+    processes = valid(client.get('/api/jobs/j1/executions', params={'execution_type': 'process'}), 'ExecutionPage')['items']
+    assert {item['execution_id']: item['metrics']['candidate_count'] for item in processes} == {'p1': 2, 'p2': 1}
+
+
 def test_paging_previous_ties_undated_and_changed_classification(prepared):
     client, runtime, _ = prepared
     def save(u):

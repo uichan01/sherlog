@@ -124,6 +124,24 @@ def count(runtime):
         return u.scalar('SELECT count(*) FROM ai_analysis')
 
 
+def test_active_analysis_exposes_real_stage_progress_without_persisting_a_fake_result(prepared):
+    client,runtime,_=prepared
+    provider=runtime.analyses.provider
+    provider.generate_gate=client.portal.call(asyncio.Event)
+    accepted=create(client,'explanation')
+    assert accepted.status_code==202,accepted.text
+    analysis_id=accepted.json()['analysis_id']
+    work=next(item for item in runtime.analyses.owned.values() if item.analysis_id==analysis_id)
+    runtime.analyses._set_progress(work,'searching',35,2,5)
+    current=client.get(accepted.headers['location'])
+    assert current.status_code==200,current.text
+    assert current.json()['progress']=={'stage':'searching','percent':35,'round':2,'total_rounds':5}
+    assert current.json()['response'] is None
+    signal(client,provider.generate_gate)
+    finished=finish(client,accepted.headers['location'])
+    assert finished['progress'] is None
+
+
 def test_default_unavailable_and_empty_history_are_honest(prepared):
     client, runtime, _ = prepared
     assert not runtime.analyses.provider.calls and not count(runtime)

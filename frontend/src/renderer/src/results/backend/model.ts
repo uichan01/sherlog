@@ -10,7 +10,7 @@ type Slots={[K in keyof Reads]:Load<Reads[K]>}
 type View='list'|'detail'|'timeline'|'incidents'
 // -319: screens the user came through, so '돌아가기' returns to the previous screen, not always to the list
 export interface ResultStep {view:View;executionId:string;processId:string;timelineFilters:TimelineFilters}
-interface Context {view:View;executionId:string;processId:string;eventId:string;executionQuery:ExecutionQuery;childType:ApiExecution['execution_type'];timelineFilters:TimelineFilters;history:ResultStep[]}
+interface Context {view:View;executionId:string;processId:string;incidentProcessId:string;eventId:string;executionQuery:ExecutionQuery;childType:ApiExecution['execution_type'];timelineFilters:TimelineFilters;history:ResultStep[]}
 type State=Slots&Context
 const empty=<T>():Load<T>=>({data:null,loading:false,error:''})
 const TIMELINE_PAGE=500  // -319: the API maximum, so the log minimap covers a whole process in most cases
@@ -20,6 +20,17 @@ function value<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(messag
 export const pairingLabel:Record<ApiExecution['pairing_status'],string>={paired:'완료',missing_end:'끝 기록 없음',orphan_end:'시작 기록 없음',duplicate_run:'시작 중복',range_cut:'관측 범위 밖',boundary_only:'경계만 관측'}
 export const executionStatus=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'중단':pairingLabel[row.pairing_status]??row.pairing_status
 export function attribute(value:ApiExecution['attributes']['recipe']){return value.state==='confirmed'?value.value??'—':value.state==='conflict'?`충돌: ${value.candidates.map(c=>c.value).join(' / ')}`:'—'}
+// -359: log types that actually exist in this job, for the timeline filter (files are few per day; bounded pages)
+export async function jobLogTypes(api:Pick<BackendApi,'listJobFiles'>,jobId:string,maxPages=20):Promise<string[]>{
+  const types=new Set<string>();let cursor:string|null=null
+  for(let n=0;n<maxPages;n++){
+    const page=await api.listJobFiles({path:{job_id:jobId},query:{limit:100,...(cursor?{cursor}:{})}})
+    if(!page.ok)throw Error(page.error.code)
+    for(const file of page.data.items)if(file.log_type)types.add(file.log_type)
+    cursor=page.data.page.next_cursor;if(!cursor)break
+  }
+  return [...types].sort()
+}
 // -353: list cells show HH:MM:SS and h/m/s; the exact start and duration stay on hover and in the detail view
 export function clockTime(ts:string|null){if(!ts)return '—';const time=ts.includes('T')?ts.split('T')[1]:ts;return time.split('.')[0]}
 export function shortDuration(ms:number|null){if(ms===null)return '—';if(Math.round(ms)<1000)return `${Math.round(ms)}ms`
@@ -31,7 +42,7 @@ export class BackendResultModel {
   private api:ResultApi
   private serial:Record<keyof Reads,number>={summary:0,executions:0,detail:0,children:0,timeline:0,event:0,source:0}
   private listeners=new Set<()=>void>()
-  private state:State={summary:empty(),executions:empty(),detail:empty(),children:empty(),timeline:empty(),event:empty(),source:empty(),view:'list',executionId:'',processId:'',eventId:'',executionQuery:{},childType:'step',timelineFilters:{},history:[]}
+  private state:State={summary:empty(),executions:empty(),detail:empty(),children:empty(),timeline:empty(),event:empty(),source:empty(),view:'list',executionId:'',processId:'',incidentProcessId:'',eventId:'',executionQuery:{},childType:'step',timelineFilters:{},history:[]}
   constructor(api:ResultApi,job:ApiJobProgress){this.api=api;this.job=structuredClone(job)}
   snapshot=()=>this.state
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
@@ -63,7 +74,7 @@ export class BackendResultModel {
     return this.read('children',()=>this.api.listExecutions({path:{job_id:this.job.job_id},query:{execution_type:type,parent_execution_id:id,limit:100,...(cursor?{cursor}:{})}}),page=>this.page(page,type,id))
   }
   clearEvidence(){this.clear('event','source');this.patch({eventId:''})}
-  showIncidents(){this.clear('detail','children','timeline','event','source');this.patch({view:'incidents',executionId:'',processId:'',eventId:'',history:[]})}
+  showIncidents(processId=''){this.clear('detail','children','timeline','event','source');this.patch({view:'incidents',executionId:'',processId:'',incidentProcessId:processId,eventId:'',history:[]})}
   backToList(){this.clear('detail','children','timeline','event','source');this.patch({view:'list',executionId:'',processId:'',eventId:'',history:[]})}
   openTimeline(){const row=this.state.detail.data;if(row?.execution_type!=='process')return;if(this.state.view!=='timeline')this.remember();this.patch({view:'timeline',processId:row.execution_id,timelineFilters:{}});return this.timeline({})}
   openExecutionTimeline(id:string,filters:TimelineFilters={}){

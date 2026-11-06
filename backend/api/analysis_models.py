@@ -240,6 +240,13 @@ class AnalysisSummaryPage(ApiModel):
     page: PageInfo
 
 
+class AnalysisProgress(ApiModel):
+    stage: Literal['queued', 'preparing_input', 'searching', 'judging', 'validating', 'completed']
+    percent: int = Field(ge=0, le=100)
+    round: int | None = Field(default=None, ge=1)
+    total_rounds: int | None = Field(default=None, ge=1)
+
+
 ANALYSIS_RULES = [
     {'if': {'properties': {'status': {'const': 'completed'}}},
      'then': {'properties': {'response': {'$ref': '#/components/schemas/AnalysisResponse'},
@@ -285,6 +292,7 @@ class Analysis(ApiModel):
     error_message: str | None
     requested_at: Utc
     finished_at: Utc | None
+    progress: AnalysisProgress | None = None
 
     @model_validator(mode='after')
     def coherent(self):

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BackendResultModel,attribute,duration,clockTime,shortDuration } from '../src/renderer/src/results/backend/model.ts'
+import { BackendResultModel,attribute,duration,clockTime,shortDuration,jobLogTypes } from '../src/renderer/src/results/backend/model.ts'
 const ok=data=>({ok:true,status:200,data,etag:null}),fail=(code,status=409)=>({ok:false,status,error:{code}})
 const page={next_cursor:null,previous_cursor:null,provisional:false}
 const job={job_id:'j1',module_id:'Module1',equipment_id:'EQ1',pm:'Module1',target_date:'20261006',profile_version:'v1',mode:'full',status:'cancelled'}
@@ -72,4 +72,14 @@ test('-353 list cells show the start to the second and the duration as h/m/s',()
  assert.equal(shortDuration(101),'101ms')
  assert.equal(shortDuration(999.6),'1s')  // rounds into seconds, never "1000ms"
  assert.equal(shortDuration(null),'—')
+})
+
+test('-359 the log type filter lists the distinct types of the job files across pages',async()=>{
+ const pages={'':{items:[{log_type:'sequence'},{log_type:'submodule'},{log_type:null}],page:{next_cursor:'c2',previous_cursor:null,provisional:false}},
+  c2:{items:[{log_type:'alarm'},{log_type:'sequence'}],page:{next_cursor:null,previous_cursor:'c1',provisional:false}}}
+ const calls=[],api={listJobFiles:async input=>{calls.push(input);return {ok:true,data:pages[input.query.cursor||'']}}}
+ assert.deepEqual(await jobLogTypes(api,'j1'),['alarm','sequence','submodule'])
+ assert.deepEqual(calls.map(c=>[c.path.job_id,c.query.limit,c.query.cursor]),[['j1',100,undefined],['j1',100,'c2']])
+ await assert.rejects(jobLogTypes({listJobFiles:async()=>({ok:false,error:{code:'RESOURCE_NOT_FOUND'}})},'j1'),/RESOURCE_NOT_FOUND/)
+ let n=0;assert.deepEqual(await jobLogTypes({listJobFiles:async()=>({ok:true,data:{items:[{log_type:`t${n++}`}],page:{next_cursor:'again'}}})},'j1',3),['t0','t1','t2'])  // page cap
 })

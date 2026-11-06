@@ -141,7 +141,7 @@ def check_runtime_routes(doc):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime settings schema drift: ' + name
     for name in ('AccessCheck', 'PathTemplateRequest', 'PathTemplateResult', 'PmCandidateRequest', 'LineRef', 'PmCandidate', 'PmCandidateResult', 'PageInfo', 'DateItem', 'DateItemPage', 'LogFilePage'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime catalog schema drift: ' + name
-    for name in ('Selection','ProfileSummary','ProfileSummaryPage','ProfileRecord','ProfileValidation','ProfileValidationRequest','ProfileDraftWrite','ProfileCreate','SampleFile','SampleSelection','ProfileProposalRequest'):
+    for name in ('Selection','ProfileSummary','ProfileSummaryPage','ProfileRecord','ProfileValidation','ProfileValidationRequest','ProfileDraftWrite','ProfileCreate','SampleFile','SampleSelection','ProfileProposalRequest','ProfileProposalProgress'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime profile schema drift: ' + name
     for name in ('BaselineChoice','JobCreate','JobProgress','JobFile','JobFilePage','JobListItem','JobListPage'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime job schema drift: ' + name

@@ -111,6 +111,30 @@ def test_different_timestamp_peer_blocks_unproven_widening():
     assert fixed==settings and not repairs
 
 
+def test_single_row_rotation_confirms_but_does_not_originate_hour_pattern():
+    rows,settings=literal()
+    peer=source(owner='DRIVER_13',name='DRIVER_13_03.log',
+                messages=['[DRIVER_13] Run TASK mode.'])
+    peer.block[0].text=peer.block[0].text.replace('18:00:00','03:00:00')
+    rows.lines=peer.block
+    settings.file_patterns=[r'^DRIVER_13_18\.log$',r'^DRIVER_13_\d{2}\.log$']
+    fixed,repairs=generalize_file_patterns(settings,rows,CONTEXT)
+    assert repairs
+    assert match_file(fixed,'DRIVER_13_03.log')==dict(submodule='DRIVER_13',hour='03')
+    assert inspect_settings(fixed,rows,CONTEXT)['complete']
+
+
+def test_settings_reject_confirmed_hour_hidden_by_broad_first_pattern():
+    rows,settings=literal()
+    settings.file_patterns=[r'^DRIVER_13_\d{2}\.log$',
+                            r'^DRIVER_13_(?P<hour>\d{2})\.log$']
+    checked=inspect_settings(settings,rows,CONTEXT)
+    assert not checked['complete']
+    assert 'missing_file_hour_capture' in checked['issues'][0]['problems']
+    fixed,repairs=generalize_file_patterns(settings,rows,CONTEXT)
+    assert repairs and inspect_settings(fixed,rows,CONTEXT)['complete']
+
+
 def test_date_and_hour_are_preserved_but_process_owner_is_not_widened():
     rows,settings=literal(filename='trace_DRIVER_13_20261006_18.txt')
     settings.process_file_patterns=list(settings.file_patterns)

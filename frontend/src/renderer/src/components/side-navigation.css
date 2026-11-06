@@ -7,6 +7,8 @@
 .app-side-navigation-group > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 0; height: 68px; padding: var(--space-3) var(--space-1); border: 0; border-radius: var(--radius-l); background: transparent; color: var(--fg-tertiary); font: 400 14px/18px var(--font-sans); cursor: pointer; }
 .app-side-navigation-group > button svg { flex: 0 0 auto; width: 27px; height: 27px; stroke-width: 1.8; }
 .app-side-navigation-group > button > span { flex: 0 0 auto; }
+.app-side-navigation-group > button.has-anomaly-scope { height: 86px; gap: 5px; }
+.app-anomaly-scope { padding: 1px 8px; border: 1px solid currentColor; border-radius: 999px; font: 700 10px/15px var(--font-sans); white-space: nowrap; }
 .app-side-navigation-group > button[aria-current='page'] { background: var(--accent-weak); color: var(--accent-ink); }
 .app-side-navigation-group > button:not(:disabled):hover { background: var(--fill-hover); color: var(--fg-secondary); }
 .app-side-navigation-group > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -1431,6 +1431,26 @@
         }
       }
     },
+    "/profiles/proposals/progress": {
+      "get": {
+        "operationId": "getProfileProposalProgress",
+        "summary": "AI 프로파일 후보 생성 단계 조회",
+        "description": "실제로 완료된 처리 단계의 진행률. LLM 호출 시간의 예상 완료율은 아니다. 조회는 생성 작업을 변경하거나 취소하지 않는다.",
+        "tags": ["profiles"],
+        "parameters": [
+          {"name": "progress_id", "in": "query", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {"description": "진행 상태", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProfileProposalProgress"}}}},
+          "404": {"description": "진행 상태 없음", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
+        },
+        "x-implementation": "implemented",
+        "x-phase": "P0",
+        "x-owner": "BE 1 + FE",
+        "x-screens": ["SC-02a"],
+        "x-requirements": ["FR-05"]
+      }
+    },
     "/profiles/detail": {
       "get": {
         "operationId": "getProfile",
@@ -4165,7 +4185,7 @@
               "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
               "minLength": 1
             },
-            "description": ""
+            "description": "공정 실행 ID면 해당 공정과 하위 Step·Function·Subfunction에 연결된 사건을 함께 조회한다. 그 밖의 실행 ID는 해당 실행의 사건만 조회한다."
           },
           {
             "name": "candidate_type",
@@ -8459,6 +8479,13 @@
             "title": "Instructions",
             "default": "",
             "description": "재제안 보완 요청. 원문 전체나 키를 받지 않음."
+          },
+          "progress_id": {
+            "anyOf": [
+              {"type": "string", "format": "uuid"},
+              {"type": "null"}
+            ],
+            "description": "선택적 진행 상태 조회용 임의 UUID. 결과 식별자로 사용하지 않음."
           }
         },
         "additionalProperties": false,
@@ -8469,6 +8496,21 @@
           "samples"
         ],
         "title": "ProfileProposalRequest"
+      },
+      "ProfileProposalProgress": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "progress_id": {"type": "string", "format": "uuid"},
+          "status": {"type": "string", "enum": ["running", "completed", "failed"]},
+          "stage": {"type": "string", "enum": ["checking_files", "reading_samples", "preparing_input", "generating", "validating", "full_trial", "repairing_full_trial", "saving", "completed", "failed"]},
+          "percent": {"type": "integer", "minimum": 0, "maximum": 100},
+          "completed_kinds": {"type": "integer", "minimum": 0, "maximum": 3},
+          "total_kinds": {"type": "integer", "default": 3},
+          "repair_attempt": {"type": "integer", "minimum": 0, "maximum": 5, "default": 0},
+          "max_repair_attempts": {"type": "integer", "default": 5}
+        },
+        "required": ["progress_id", "status", "stage", "percent", "completed_kinds"]
       },
       "ProfileRecord": {
         "type": "object",
@@ -8515,6 +8557,10 @@
           "allow_alarm_unavailable": {
             "type": "boolean",
             "description": "알람만 읽을 수 없을 때 명시적 경고를 수락.",
+            "default": false
+          },
+          "full": {
+            "type": "boolean",
             "default": false
           }
         },
@@ -8563,6 +8609,16 @@
           "allow_alarm_unavailable": {
             "type": "boolean",
             "description": "검증 때 수락한 알람 미관측 경고."
+          },
+          "full_trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FullTrial"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -10405,6 +10461,17 @@
         ],
         "title": "AnalysisResponse"
       },
+      "AnalysisProgress": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "stage": {"type": "string", "enum": ["queued", "preparing_input", "searching", "judging", "validating", "completed"]},
+          "percent": {"type": "integer", "minimum": 0, "maximum": 100},
+          "round": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}], "default": null},
+          "total_rounds": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}], "default": null}
+        },
+        "required": ["stage", "percent"]
+      },
       "Analysis": {
         "allOf": [
           {
@@ -10675,6 +10742,9 @@
               }
             ],
             "title": "Finished At"
+          },
+          "progress": {
+            "anyOf": [{"$ref": "#/components/schemas/AnalysisProgress"}, {"type": "null"}]
           }
         },
         "additionalProperties": false,
@@ -15501,6 +15571,81 @@
           "ts"
         ],
         "title": "TobyFileNeighbor"
+      },
+      "FullTrial": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checked_files": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unparsed_lines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "partial_lines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed_files": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "pair_statuses": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "missing_metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "examples": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "can_approve": {
+            "type": "boolean"
+          },
+          "file_captures": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "files",
+          "checked_files",
+          "lines",
+          "unparsed_lines",
+          "partial_lines",
+          "failed_files",
+          "pair_statuses",
+          "missing_metadata",
+          "file_captures",
+          "examples",
+          "can_approve"
+        ]
       }
     },
     "securitySchemes": {

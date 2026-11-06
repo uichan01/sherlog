@@ -99,7 +99,7 @@ class ProfileService:
         roots, aliases = module_scope(settings,module)
         return selection, module, settings, tag, roots, aliases
 
-    async def _scan(self, profile, selection):
+    async def _scan(self, profile, selection, *, full=False):
         selection, module, settings, tag, roots, aliases = self._selection(selection)
         catalogs = {}
         available = []
@@ -129,9 +129,13 @@ class ProfileService:
                     continue
                 available.append(file)
         # 종류·파일 이름 묶음마다 대표 파일 하나(DATA). 종류마다 첫 파일만 고르면 Submodule 함수 줄을 못 본다(-257)
-        chosen = quick_check_files(available)
+        chosen = available if full else quick_check_files(available)
+        sample_files = quick_check_files(available)
         jobs = [FileJob(root_dir(roots[file.source_root]['path_template']) / file.source_file,file,
-                        pm=None if file.log_type == 'alarm' else module.pm) for file in chosen]
+                        pm=None if file.log_type == 'alarm' else module.pm) for file in chosen
+                if not (full and file.log_type is None and not file.source_file.lower().endswith('.log'))]
+        sample_jobs = [FileJob(root_dir(roots[file.source_root]['path_template']) / file.source_file,file,
+                        pm=None if file.log_type == 'alarm' else module.pm) for file in sample_files]
         probe_files = [{'path':str(job.path),'base':str(root_dir(roots[job.log_file.source_root]['path_template']))}
                        for job in jobs if job.log_file.log_type is not None]
         try:
@@ -141,7 +145,7 @@ class ProfileService:
                 revalidation()
             raise
         signature = digest({'catalogs':catalogs,'access':proof})
-        return {'selection':selection,'settings':settings,'tag':tag,'roots':roots,'aliases':aliases,'jobs':jobs,
+        return {'selection':selection,'settings':settings,'tag':tag,'roots':roots,'aliases':aliases,'jobs':jobs,'sample_jobs':sample_jobs,
                 'files':chosen,'signature':signature,'warnings':warnings}
 
     async def _finish(self, callback):
@@ -160,9 +164,10 @@ class ProfileService:
             self.validating = True
             try:
                 row = self.repository.get(version);precondition(row,expected);profile = load_profile(row)
-                before = await self._scan(profile,body.selection)
-                report = await self.runner.run(before['jobs'],profile,before['aliases'])
-                after = await self._scan(profile,body.selection)
+                before = await self._scan(profile,body.selection,full=body.full)
+                report = await self.runner.run(before['sample_jobs'],profile,before['aliases'])
+                full_trial = await self.runner.run_full(before['jobs'],profile,before['aliases']) if body.full else None
+                after = await self._scan(profile,body.selection,full=body.full)
                 if (before['tag'],before['signature']) != (after['tag'],after['signature']):
                     revalidation()
                 warnings = list(before['warnings'])
@@ -173,13 +178,22 @@ class ProfileService:
                     warnings.append('UNKNOWN_FILES')
                 if any(item.verdict=='partial' for item in report.log_types):
                     warnings.append('PARTIAL_PARSE_COVERAGE')
+                if full_trial is not None:
+                    if full_trial.unparsed_lines or full_trial.partial_lines or full_trial.failed_files:
+                        warnings.append('FULL_PARSE_FAILURE')
+                    if full_trial.missing_metadata:
+                        warnings.append('FULL_METADATA_MISSING')
+                    if any(name not in ('paired', 'range_cut', 'leading_orphan_end') and count
+                           for name, count in full_trial.pair_statuses.items()):
+                        warnings.append('FULL_EXECUTION_PAIR_REVIEW')
                 if 'alarm' not in kinds or kinds['alarm'].verdict == 'none' or kinds['alarm'].failed_files:
                     warnings.append('ALARM_UNAVAILABLE_ACCEPTED' if body.allow_alarm_unavailable else 'ALARM_UNAVAILABLE_NOT_ACCEPTED')
                 validation = ProfileValidation(report=report,selection=before['selection'],
                     checked_at=datetime.now(timezone.utc).isoformat().replace('+00:00','Z'),warnings=sorted(set(warnings)),
-                    roots=before['roots'],files=before['files'],allow_alarm_unavailable=body.allow_alarm_unavailable)
+                    roots=before['roots'],files=before['files'],allow_alarm_unavailable=body.allow_alarm_unavailable,
+                    full_trial=full_trial)
                 saved = validation.model_dump(mode='json')
-                saved['_approval'] = {'format':1,'rules':rules_digest(profile),'settings':before['tag'],
+                saved['_approval'] = {'format':2 if body.full else 1,'rules':rules_digest(profile),'settings':before['tag'],
                                       'signature':before['signature'],'max_lines':200}
                 def commit():
                     with self.settings.guard:
@@ -188,7 +202,8 @@ class ProfileService:
                         def save(unit):
                             current = row_for(unit,version);precondition(current,expected)
                             if load_profile(current).status != 'approved':
-                                changed = profile.model_copy(update={'status':'validated' if eligible(report,body.allow_alarm_unavailable) else 'draft'})
+                                ready = eligible(report,body.allow_alarm_unavailable) and (full_trial is None or full_trial.can_approve)
+                                changed = profile.model_copy(update={'status':'validated' if ready else 'draft'})
                                 unit.execute('UPDATE parsing_profile SET profile_json=?,validation_json=? WHERE profile_version=?',
                                     (encode_json(changed.model_dump(mode='json')),encode_json(saved),version))
                             return record_tag(row_for(unit,version))
@@ -205,12 +220,14 @@ class ProfileService:
                 return public_record(row),record_tag(row)
             validation = public_record(row).validation
             saved = json.loads(row['validation_json']);stamp = saved.get('_approval',{})
-            if (profile.status != 'validated' or validation is None or stamp.get('format') != 1
+            required_format = 2 if profile.source == 'llm' else stamp.get('format')
+            if (profile.status != 'validated' or validation is None or stamp.get('format') != required_format
                     or stamp.get('max_lines') != 200 or stamp.get('rules') != rules_digest(profile)
-                    or not eligible(validation.report,validation.allow_alarm_unavailable)):
+                    or not eligible(validation.report,validation.allow_alarm_unavailable)
+                    or (profile.source == 'llm' and not (validation.full_trial and validation.full_trial.can_approve))):
                 revalidation()
             try:
-                scan = await self._scan(profile,validation.selection)
+                scan = await self._scan(profile,validation.selection,full=stamp['format']==2)
             except ApiError as error:
                 if error.code == 'BUSY':
                     raise

@@ -8,7 +8,7 @@ import { ProposalSamplePicker } from './ProposalSamplePicker.tsx'
 import './proposal.css'
 
 const mib=(bytes:number)=>`${(bytes/1024/1024).toLocaleString('ko-KR',{maximumFractionDigits:1})} MiB`
-// AI 요청은 진행률을 주지 않아 경과 시간만 보인다
+// 시간 대신 서버가 완료한 처리 단계만 퍼센트에 반영한다.
 export function Elapsed({since}:{since:number}){const [now,setNow]=useState(Date.now());useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer)},[]);const s=Math.max(0,Math.floor((now-since)/1000));return <>{Math.floor(s/60)}:{String(s%60).padStart(2,'0')}</>}
 
 export function ProposalDialog({api,logs,onClose,onCreated,name='',version=1,instructions=''}:{api:BackendApi;logs:LogSelection;onClose:()=>void;onCreated:(id:string)=>Promise<void>;name?:string;version?:number;instructions?:string}) {
@@ -29,9 +29,9 @@ export function ProposalDialog({api,logs,onClose,onCreated,name='',version=1,ins
     {(state.error||openError)&&<p role="alert" className="proposal-catalog-error">{state.error||openError}</p>}
     <ProposalSamplePicker model={model} state={state} disabled={busy||Boolean(created)}/>
     {state.alarmConfigured===false&&<p className="caption">등록된 별도 알람 경로가 없음 · 같은 모듈 폴더에 알람 파일이 있으면 위 목록에서 Alarm으로 지정 가능 · 다른 경로에 있다면 모듈·경로 관리에서 알람 경로를 등록한 뒤 이 창을 다시 열기</p>}
-    {state.working&&state.startedAt&&<p role="status" className="proposal-progress">AI 후보 생성 중 · <Elapsed since={state.startedAt}/> 경과 · 창을 닫아도 계속 생성</p>}
+    {state.working&&state.startedAt&&<p role="status" className="proposal-progress">AI 후보 생성 중 · 단계 진행률 {state.progressPercent}% · {state.progressStage} · <Elapsed since={state.startedAt}/> 경과</p>}
     {created&&<p role="status">후보 초안 저장됨 · 검토 가능</p>}
     <p id="proposal-reason" role="status" className="caption">{state.working?'':created?'생성된 후보는 아직 승인되지 않음':model.reason()}</p></div>
-    <DialogFooter><Button variant="outline" disabled={locked} onClick={onClose}>{state.working?'닫기 · 계속 생성':'나중에'}</Button>{created?<Button disabled={busy} onClick={()=>void open(created)}>저장된 후보 검토</Button>:<Button disabled={busy||Boolean(model.reason())} aria-describedby="proposal-reason" onClick={async()=>{const id=await model.propose();if(id&&mounted.current)await open(id)}}>{state.working?'AI 후보 생성 중':'AI 후보 생성'}</Button>}</DialogFooter>
+    <DialogFooter><Button variant="outline" disabled={locked} onClick={onClose}>{state.working?'닫기 · 계속 생성':'나중에'}</Button>{created?<Button disabled={busy} onClick={()=>void open(created)}>{state.working?`시험 파싱 중 · ${state.progressPercent}%`:'저장된 후보 검토'}</Button>:<Button disabled={busy||Boolean(model.reason())} aria-describedby="proposal-reason" onClick={async()=>{const id=await model.propose();if(id&&mounted.current)await open(id)}}>{state.working?`${state.progressStage} · ${state.progressPercent}%`:'AI 후보 생성'}</Button>}</DialogFooter>
   </DialogContent></Dialog>
 }

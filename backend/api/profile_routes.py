@@ -1,6 +1,7 @@
 import re
 from typing import Annotated, Literal
 from urllib.parse import urlencode
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
@@ -10,7 +11,7 @@ from api.models import ErrorResponse
 from api.profile_models import ProfileCreate, ProfileDraftWrite, ProfileRecord, ProfileSummaryPage, ProfileValidation, ProfileValidationRequest
 from api.profile_repository import public_record, record_tag
 from api.profile_service import ProfileService
-from api.proposal_models import ProfileProposalRequest
+from api.proposal_models import ProfileProposalRequest, ProfileProposalProgress
 from api.runtime import get_runtime
 from api.settings_service import invalid
 
@@ -26,6 +27,8 @@ async def profile_input(request: Request):
     path = request.url.path
     if path in ('/api/profiles','/api/profiles/proposals'):
         allowed = {'status','limit','cursor'} if request.method == 'GET' else set()
+    elif path == '/api/profiles/proposals/progress':
+        allowed = {'progress_id'}
     else:
         allowed = {'profile_version'}
     for name in request.query_params:
@@ -91,6 +94,16 @@ async def propose_profile(body: ProfileProposalRequest,request: Request,response
     response.headers['Location']='/api/profiles/detail?' + urlencode({'profile_version':value.profile_version})
     response.headers['Cache-Control']='no-store'
     return value
+
+
+@router.get('/proposals/progress',operation_id='getProfileProposalProgress',response_model=ProfileProposalProgress,
+            dependencies=[Depends(profile_input)],responses=ERRORS)
+def get_profile_proposal_progress(progress_id: UUID,request: Request,response: Response):
+    service = getattr(get_runtime(request),'proposals',None)
+    if service is None:
+        raise ApiError(503,'NOT_READY','프로파일 제안 서비스가 준비되지 않았습니다.',retryable=True)
+    response.headers['Cache-Control']='no-store'
+    return service.progress(progress_id)
 
 
 @router.get('/detail',operation_id='getProfile',response_model=ProfileRecord,

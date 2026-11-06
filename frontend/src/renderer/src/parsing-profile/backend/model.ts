@@ -5,8 +5,8 @@ import type { LogSelection } from '../../log-selection/types.ts'
 export type ProfileApi = Pick<BackendApi,'getSettings'|'listProfiles'|'getProfile'|'createProfile'|'replaceProfileDraft'|'validateProfile'|'approveProfile'|'deleteProfile'>
 export type StatusFilter = '' | 'draft' | 'validated' | 'approved'
 class RequestError extends Error { code: string; constructor(code: string,message: string){super(message);this.code=code} }
-const messages: Record<string,string> = {EDIT_CONFLICT:'다른 곳에서 프로파일이 변경됨 · 입력은 유지함 · 편집을 취소하고 최신 프로파일을 다시 조회 필요',REVALIDATION_REQUIRED:'규칙·설정·표본이 바뀜 · 현재 파일로 다시 검증 필요',CURSOR_STALE:'프로파일 목록이 바뀜 · 첫 페이지부터 다시 조회 필요',BUSY:'다른 표본 검증이 진행 중 · 잠시 후 다시 시도 필요',QUERY_BUDGET_EXCEEDED:'표본 검증 시간이 초과됨 · 파일과 규칙 확인 필요',BACKEND_NOT_READY:'백엔드가 준비되지 않음 · 연결 상태 확인 필요',RESOURCE_NOT_FOUND:'프로파일이나 등록된 모듈 찾기 실패 · 최신 목록과 설정 확인 필요'}
-function result<T>(response: BackendResult<T>): T {if(response.ok)return response.data;throw new RequestError(response.error.code,messages[response.error.code]||`프로파일 요청 실패 (${response.error.code}). ${(response.error.details||[]).slice(0,5).map(item=>[item.field,item.reason].filter(Boolean).join(': ')).join(' · ')}`)}
+const messages: Record<string,string> = {EDIT_CONFLICT:'다른 곳에서 프로파일이 변경됨 · 입력은 유지함 · 편집을 취소하고 최신 프로파일을 다시 조회 필요',REVALIDATION_REQUIRED:'규칙·설정·표본이 바뀜 · 현재 파일로 다시 검증 필요',CURSOR_STALE:'프로파일 목록이 바뀜 · 첫 페이지부터 다시 조회 필요',BUSY:'다른 표본 검증이 진행 중 · 잠시 후 다시 시도 필요',QUERY_BUDGET_EXCEEDED:'표본 검증 시간이 초과됨 · 파일과 규칙 확인 필요',BACKEND_NOT_READY:'백엔드가 준비되지 않음 · 연결 상태 확인 필요',RESOURCE_NOT_FOUND:'프로파일이나 등록된 모듈 찾기 실패 · 최신 목록과 설정 확인 필요',VALIDATION_ERROR:'요청 입력 형식이 맞지 않음 · 앱과 분석 엔진을 재시작해 버전을 맞춘 뒤 다시 시도하세요. 계속되면 선택 날짜·모듈과 입력값을 확인하세요'}
+function result<T>(response: BackendResult<T>): T {if(response.ok)return response.data;const error=response.error,details=(error.details||[]).slice(0,5).map(item=>[item.field,item.reason].filter(Boolean).join(': ')).join(' · '),message=messages[error.code]||`프로파일 요청 실패 (${error.code})`;throw new RequestError(error.code,`${message}${details?` · 서버 검사: ${details}`:''}${error.request_id?` (요청 ID: ${error.request_id})`:''}`)}
 function tagged<T>(response: BackendResult<T>) {const value=result(response);if(!response.ok||!response.etag)throw Error('편집 토큰(ETag)이 없음 · 다시 조회 필요');return {value,etag:response.etag}}
 export function reportAllows(validation: ApiProfileValidation | null) {
   if(!validation)return false
@@ -45,7 +45,7 @@ export class BackendProfileModel {
   async select(id:string){
     if(this.state.working)return
     const serial=++this.detailSerial;this.patch({selectedId:id,record:null,etag:'',loading:true,error:'',notice:'',live:null,fresh:false,allowAlarm:false,warningsAccepted:false,conflict:false})
-    try {const detail=tagged(await this.api.getProfile({query:{profile_version:id}}));if(serial!==this.detailSerial)return;if(detail.value.profile_version!==id)throw Error('다른 프로파일의 조회 결과');this.patch({record:structuredClone(detail.value),etag:detail.etag,loading:false});await this.validate()}
+    try {const detail=tagged(await this.api.getProfile({query:{profile_version:id}}));if(serial!==this.detailSerial)return;if(detail.value.profile_version!==id)throw Error('다른 프로파일의 조회 결과');this.patch({record:structuredClone(detail.value),etag:detail.etag,loading:false});const saved=detail.value.validation;const root=saved&&Object.entries(saved.roots).find(([key])=>key!=='alarm')?.[1];if(detail.value.profile.source==='llm'&&saved?.full_trial&&saved.selection.module_id===this.logs.moduleId&&saved.selection.target_date===this.logs.date&&root?.path_template.replaceAll('{날짜}',this.logs.date)===this.logs.resolvedPath){this.patch({live:structuredClone(saved),fresh:true,allowAlarm:saved.allow_alarm_unavailable})}else await this.validate(detail.value.profile.source==='llm')}
     catch(error){if(serial===this.detailSerial)this.patch({loading:false,error:error instanceof Error?error.message:'상세 조회 실패'})}
   }
   allowAlarm(value:boolean){if(this.busy())return;this.patch({allowAlarm:value,fresh:false,warningsAccepted:false,notice:''})}
@@ -66,20 +66,20 @@ export class BackendProfileModel {
       this.detailSerial++;this.patch({record:structuredClone(saved.value),selectedId:saved.value.profile_version,etag:saved.etag,working:false,conflict:false,notice:'프로파일을 저장함 · 현재 파일의 표본 확인 중'});await this.load();await this.validate();return true
     }catch(error){if(serial===this.mutationSerial)this.fail(error);return false}
   }
-  async validate(){
+  async validate(full=false){
     if(this.busy()||!this.state.record||this.state.conflict)return
     const serial=++this.mutationSerial,id=this.state.selectedId,allow=this.state.allowAlarm,etag=this.state.etag
     this.patch({working:true,error:'',notice:'',fresh:false,live:null,warningsAccepted:false})
     try {await this.scope();if(serial!==this.mutationSerial)return
-      const validation=tagged(await this.api.validateProfile({query:{profile_version:id},if_match:etag,body:{selection:{module_id:this.logs.moduleId,target_date:this.logs.date},allow_alarm_unavailable:allow}}));if(serial!==this.mutationSerial)return
+      const validation=tagged(await this.api.validateProfile({query:{profile_version:id},if_match:etag,body:{selection:{module_id:this.logs.moduleId,target_date:this.logs.date},allow_alarm_unavailable:allow,...(full?{full:true}:{})}}));if(serial!==this.mutationSerial)return
       const live=validation.value,root=Object.entries(live.roots).find(([key])=>key!=='alarm')?.[1]
       if(live.selection.module_id!==this.logs.moduleId||live.selection.target_date!==this.logs.date||live.report.profile_version!==id||live.allow_alarm_unavailable!==allow||!root||root.path_template.replaceAll('{날짜}',this.logs.date)!==this.logs.resolvedPath)throw Error('현재 모듈·날짜·경로와 검증 결과가 다름')
       const detail=tagged(await this.api.getProfile({query:{profile_version:id}}));if(serial!==this.mutationSerial)return
       if(detail.etag!==validation.etag||detail.value.profile_version!==id)throw new RequestError('EDIT_CONFLICT',messages.EDIT_CONFLICT)
-      this.patch({record:structuredClone(detail.value),etag:detail.etag,live:structuredClone(live),fresh:true,working:false,notice:'현재 파일의 종류별 앞 200행 표본 검증을 마침 · 전체 파싱 결과는 아님'})
+      this.patch({record:structuredClone(detail.value),etag:detail.etag,live:structuredClone(live),fresh:true,working:false,notice:full?'선택 기간 전체 시험 파싱을 완료했습니다. 실행 짝과 메타데이터 결과를 확인하세요.':'대표 파일 앞 200줄을 검증했습니다.'})
     }catch(error){if(serial===this.mutationSerial)this.fail(error)}
   }
-  approvalReason(){const s=this.state;if(this.busy())return '요청이 진행 중';if(s.conflict)return '최신 프로파일을 다시 조회 필요';if(s.record?.profile.status==='approved')return '이미 승인된 프로파일';if(!s.fresh||!s.live)return '현재 모듈·날짜로 먼저 검증 필요';if(!reportAllows(s.live)||s.record?.profile.status!=='validated')return '필수 로그 또는 Alarm 수락 조건을 확인하고 다시 검증 필요';if(s.live.warnings.length&&!s.warningsAccepted)return '검증 경고를 읽고 확인 필요';return ''}
+  approvalReason(){const s=this.state;if(this.busy())return '요청이 진행 중';if(s.conflict)return '최신 프로파일 다시 조회 필요';if(s.record?.profile.status==='approved')return '이미 승인된 프로파일';if(!s.fresh||!s.live)return '현재 모듈·날짜로 먼저 검증 필요';if(s.record?.profile.source==='llm'&&!s.live.full_trial)return '선택 기간 전체 시험 파싱 필요';if(s.live.full_trial&&!s.live.full_trial.can_approve)return '전체 시험 파싱의 미파싱 줄·누락 메타데이터 확인 필요';if(!reportAllows(s.live)||s.record?.profile.status!=='validated')return '필수 로그 또는 Alarm 수락 조건 확인 필요';return ''}
   async approve(){
     if(this.approvalReason())return
     const serial=++this.mutationSerial,id=this.state.selectedId;this.patch({working:true,error:'',notice:''})
@@ -101,7 +101,7 @@ export class BackendProfileModel {
       this.patch({working:false});await this.load();return ''
     }catch(error){if(serial===this.mutationSerial)this.patch({working:false});return error instanceof Error?error.message:'프로파일 삭제 실패'}
   }
-  selection(){const s=this.state;if(this.busy()||s.conflict||s.record?.profile.status!=='approved'||!s.fresh||!s.live||!reportAllows(s.live)||(s.live.warnings.length&&!s.warningsAccepted))return null;return structuredClone({source:'backend' as const,logs:this.logs,profile_version:s.record.profile_version,allow_alarm_unavailable:s.live.allow_alarm_unavailable,validation:s.live})}
+  selection(){const s=this.state;if(this.busy()||s.conflict||s.record?.profile.status!=='approved'||!s.fresh||!s.live||!reportAllows(s.live))return null;return structuredClone({source:'backend' as const,logs:this.logs,profile_version:s.record.profile_version,allow_alarm_unavailable:s.live.allow_alarm_unavailable,validation:s.live})}
   dispose=()=>{this.listSerial++;this.detailSerial++;this.mutationSerial++}
 }
 export type BackendReadingSelection = NonNullable<ReturnType<BackendProfileModel['selection']>> & {baselines?:import('../../../../shared/api-types.ts').ApiBaselineChoice[]}

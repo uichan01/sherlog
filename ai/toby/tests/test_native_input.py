@@ -36,9 +36,9 @@ class NativeInputTest(unittest.TestCase):
         self.be.row_factory = sqlite3.Row
         self.addCleanup(self.be.close)
         self.be.executescript('''
-            CREATE TABLE parsed_event(job_id,event_id,file_id,ts,pm,message);
+            CREATE TABLE parsed_event(job_id,event_id,file_id,ts,pm,message,event_type,attrs_json);
             CREATE TABLE log_file(job_id,file_id,source_root,source_file);
-            CREATE TABLE execution(job_id,execution_id,execution_type,start_event_id);
+            CREATE TABLE execution(job_id,execution_id,execution_type,start_event_id,pairing_status);
             CREATE TABLE incident(job_id,incident_id,execution_id);
             CREATE TABLE incident_evidence(job_id,incident_id,event_id,role);
             CREATE TABLE baseline_execution(baseline_id,job_id,execution_id,included);
@@ -46,10 +46,10 @@ class NativeInputTest(unittest.TestCase):
         self.be.execute("INSERT INTO log_file VALUES('j','f','PM','run.log')")
         for n, line in reversed(list(enumerate(raw, 1))):
             ts, pm, message = HEADER.match(line).groups()
-            self.be.execute('INSERT INTO parsed_event VALUES(?,?,?,?,?,?)',
-                ('j', f'PM/run.log:{n}', 'f', ts.replace('/', '-').replace(' ', 'T'), pm, SOURCE.sub('', message)))
-        self.be.executemany('INSERT INTO execution VALUES(?,?,?,?)',
-            [('j', 'be-normal', 'process', 'PM/run.log:1'), ('j', 'be-target', 'process', 'PM/run.log:4')])
+            self.be.execute('INSERT INTO parsed_event VALUES(?,?,?,?,?,?,?,?)',
+                ('j', f'PM/run.log:{n}', 'f', ts.replace('/', '-').replace(' ', 'T'), pm, SOURCE.sub('', message), None, '{}'))
+        self.be.executemany('INSERT INTO execution VALUES(?,?,?,?,?)',
+            [('j', 'be-normal', 'process', 'PM/run.log:1', None), ('j', 'be-target', 'process', 'PM/run.log:4', None)])
         self.be.execute("INSERT INTO incident VALUES('j','incident','be-target')")
         self.be.execute("INSERT INTO incident_evidence VALUES('j','incident','PM/run.log:9','trigger')")
         self.be.execute("INSERT INTO baseline_execution VALUES('baseline','j','be-normal',1)")
@@ -76,6 +76,22 @@ class NativeInputTest(unittest.TestCase):
         from ai.toby.input_quality import TobyInputError
         with self.assertRaises(TobyInputError):
             build_snapshot(self.be, 'j', 'incident', max_events=100)
+
+    def test_parsed_alarm_activation_remains_an_alarm_when_body_says_warning(self):
+        self.be.execute("INSERT INTO parsed_event VALUES(?,?,?,?,?,?,?,?)", (
+            'j', 'PM/run.log:10', 'f', '2026-11-02T10:00:02.000', 'PM',
+            '[SCAMS] [ACT][0164034][PM][Leak rate Warning!][Severity:1]',
+            'alarm_act', '{}'))
+        self.be.execute("UPDATE incident SET execution_id=NULL WHERE incident_id='incident'")
+        self.be.execute("UPDATE incident_evidence SET event_id='PM/run.log:10' WHERE incident_id='incident'")
+        snapshot = build_snapshot(self.be, 'j', 'incident', max_events=100)
+        self.addCleanup(snapshot.close)
+        self.assertEqual(snapshot.incident['kind'], 'EXPLICIT_ALARM')
+        self.assertIsNone(snapshot.incident['process_id'])
+        anchor = snapshot.db.execute('SELECT kind,message FROM events WHERE id=?',
+                                     (snapshot.incident['anchor_event_id'],)).fetchone()
+        self.assertEqual(anchor['kind'], 'alarm')
+        self.assertIn('Warning!', anchor['message'])
 
     def test_incomplete_input_is_rejected_before_model(self):
         with self.assertRaisesRegex(ValueError, 'budget exceeded'):

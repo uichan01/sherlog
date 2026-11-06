@@ -112,8 +112,8 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const viewedState=useSyncExternalStore(viewedJob?.subscribe||noSubscription,viewedJob?.snapshot||noJobSnapshot)
   const [actualResult,setActualResult]=useState<ApiJobProgress|null>(null)
   const [resultNavigation,setResultNavigation]=useState<ResultNavigationRequest>({section:designPreview?.section || 'results',sequence:0})
-  function openResultSection(section:ResultSection) {
-    setResultNavigation(value=>({section,sequence:value.sequence+1}));setResultSection(resultNames[section])
+  function openResultSection(section:ResultSection,processExecutionId?:string) {
+    setResultNavigation(value=>({section,sequence:value.sequence+1,...(section==='anomaly'&&processExecutionId?{processExecutionId}:{})}));setResultSection(resultNames[section])
     if(!actualResult&&!result){setStep('empty-results');return}
     setStep(actualResult?'backend-results':'results')
   }

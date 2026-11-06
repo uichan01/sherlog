@@ -16,6 +16,7 @@ IDENTIFIER = re.compile(r'[A-Za-z_][\w.:-]*')
 NUMBER = re.compile(r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?')
 UNIT = re.compile(r'^\s*(?:\[(?P<bracket>[A-Za-z%°µμΩ][\w%°µμΩ/*^+-]{0,23})\]|(?P<plain>[A-Za-z%°µμΩ][\w%°µμΩ/*^+-]{0,23}))')
 BOUNDARY = re.compile(r'\b(?P<verb>Run|End)\s+(?P<name>[A-Za-z_][\w.:-]*)')
+SUBFUNCTION_FRAME = re.compile(r'^(?P<name>'+IDENTIFIER.pattern+r')[ \t]+(?P<verb>Start|End)\.$')
 SCALAR = re.compile(r'(?P<name>[\wµμΩ][\w ./-]*?)\s*[:=]\s*(?P<value>'+NUMBER.pattern+r')'
     r'\s*(?:\[(?P<bracket_unit>[A-Za-z%°µμΩ][\w%°µμΩ/*^+-]{0,23})\]|(?P<unit>[A-Za-z%°µμΩ][\w%°µμΩ/*^+-]{0,23}))?\s*[.;]?')
 SOURCE_LOCATION=re.compile(r'^\s*\(\s*\d+\s*-\s*[A-Za-z]\s*-[^()\r\n]+\)\s*')
@@ -209,6 +210,21 @@ def inspect_fields(raw, event, kind, context):
                 problems.append('wrong_capture:status')
             else:
                 anchors['status'] = status['value']
+    elif event.event_type == 'function_end' and not re.search(
+            r'\b(?:End|Completed?|Finished?)\b', event.message, re.IGNORECASE):
+        # A captured state word alone does not terminate a Run/End execution.
+        problems.append('wrong_role:function_end_without_terminal_marker')
+    if event.event_type in ('subfunction_start', 'subfunction_end'):
+        frame = SUBFUNCTION_FRAME.fullmatch(event.message)
+        if frame:
+            expected['subfunction'] = dict(value=frame['name'], source='complete_boundary_name')
+            role = 'subfunction_start' if frame['verb'] == 'Start' else 'subfunction_end'
+            if event.event_type != role:
+                problems.append('wrong_role:subfunction_boundary')
+            if event.attrs.get('subfunction') != frame['name']:
+                problems.append('wrong_capture:subfunction')
+            else:
+                anchors['subfunction'] = frame['name']
     # Explicit ERROR marker corroborates the event role, unlike a former model
     # prediction alone. Unknown free-text statements do not acquire a role here.
     if re.search(r'(?:^|\]\s*)ERROR\s*:', raw) or re.match(r'ERROR\s*:',without_source_location(event.message)):

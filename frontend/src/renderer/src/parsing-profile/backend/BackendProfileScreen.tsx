@@ -11,7 +11,7 @@ import { Card } from '../../components/ui/card'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
 import { BackendProfileModel, type BackendReadingSelection, type StatusFilter } from './model.ts'
-import { ValidationSummary, profileWarningLabel } from './ValidationSummary'
+import { ValidationSummary } from './ValidationSummary'
 import { Elapsed, ProposalDialog } from './ProposalDialog'
 import { forgetProposal, keptProposal } from './proposalModel.ts'
 import { BackendProfileReview } from './BackendProfileReview'
@@ -27,15 +27,14 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
   const [model]=useState(()=>new BackendProfileModel(api,logs)),state=useSyncExternalStore(model.subscribe,model.snapshot)
   const [editor,setEditor]=useState<Editor|null>(null),[editorError,setEditorError]=useState(''),[approveOpen,setApproveOpen]=useState(false)
   const [chooserOpen,setChooserOpen]=useState(false),[removal,setRemoval]=useState<{row:ApiProfileSummary;error:string}|null>(null)
-  const [confirmation,setConfirmation]=useState<'alarm'|'warnings'|null>(null)
+  const [confirmation,setConfirmation]=useState<'alarm'|null>(null)
   const [proposal,setProposal]=useState<{name:string;version:number;instructions:string}|null>(null),[reviewOpen,setReviewOpen]=useState(false)
   const chooserButton=useRef<HTMLButtonElement|null>(null)
   const focusReturn=useRef<HTMLButtonElement|null>(null),busy=model.busy(),record=state.record,validation=state.live||record?.validation
   const alarmReport=state.live?.report.log_types.find(item=>item.log_type==='alarm')
   const alarmUnavailable=!alarmReport||alarmReport.verdict==='none'||Object.keys(alarmReport.failed_files||{}).length>0
-  const unknownFiles=state.live?.report.unknown_files||[]
   useEffect(()=>{void model.load();return model.dispose},[model])
-  const nextReason = busy ? '요청 처리 중' : !record ? '사용할 프로파일을 선택하거나 등록 필요' : !state.fresh ? '현재 날짜·모듈로 표본 검증 필요' : record.profile.status !== 'approved' ? '표본 검증과 경고를 확인한 뒤 프로파일 승인 필요' : !model.selection() ? '필수 로그 검증과 경고 확인·Alarm 수락 조건 확인 필요' : '승인한 프로파일과 표본 검증을 확인함 · 다음은 선택적인 비교 기준'
+  const nextReason = busy ? '요청 처리 중' : !record ? '사용할 프로파일을 선택하거나 등록 필요' : !state.fresh ? '현재 날짜·모듈로 표본 검증 필요' : record.profile.status !== 'approved' ? '필수 로그와 Alarm 제외 조건을 확인한 뒤 프로파일 승인 필요' : !model.selection() ? alarmUnavailable&&!state.allowAlarm ? 'Alarm 로그를 읽지 못함 · 위의 알람 없이 검사를 선택하면 다음 단계로 이동 가능' : '필수 Sequence·Submodule 로그 검증 필요' : '승인한 프로파일과 표본 검증을 확인함 · 다음은 선택적인 비교 기준'
   function edit(mode:'new'|'edit'|'copy',button:HTMLButtonElement){if(busy)return;focusReturn.current=button;setChooserOpen(false);setEditorError('');setEditor({editing:mode==='edit',name:mode==='new'?'':record?.profile.name||'',version:mode==='copy'?(record?.profile.version||0)+1:mode==='edit'?record!.profile.version:1,rules:JSON.stringify(mode==='new'?[]:record?.profile.log_types||[],null,2),original:mode==='new'?null:structuredClone(record!.profile)})}
   async function save(){if(!editor)return;setEditorError('');try{
     const rules:unknown=JSON.parse(editor.rules);if(!Array.isArray(rules)||!rules.length)throw Error('로그 종류별 규칙 JSON 배열을 1개 이상 입력 필요')
@@ -49,7 +48,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
   async function reviewKept(id:string){await model.select(id);if(model.snapshot().record?.profile_version!==id)return;forgetProposal(logs);await model.load();setReviewOpen(true)}
   const startProposal=()=>{setChooserOpen(false);setProposal({name:'',version:1,instructions:''})}
   const proposalDialog=proposal&&<ProposalDialog api={api} logs={logs} {...proposal} onClose={()=>setProposal(null)} onCreated={async id=>{await model.select(id);if(model.snapshot().record?.profile_version!==id)throw Error('저장된 후보 열기 실패 · 프로파일 목록에서 다시 선택 필요');await model.load();setChooserOpen(false);setProposal(null);setReviewOpen(true)}}/>
-  if(reviewOpen)return <main className="selection-main profile-main backend-profile-main reading-main"><h1 className="title-1" tabIndex={-1}>프로파일 검토</h1><AnalysisSteps current={2} logLabel={`${logs.date} · ${logs.moduleId}`} profileLabel={record?`${record.profile.name} v${record.profile.version}`:undefined}/><BackendProfileReview model={model} onBack={()=>setReviewOpen(false)} onRepropose={instructions=>{if(record)setProposal({name:record.profile.name,version:record.profile.version+1,instructions})}}/>{proposalDialog}</main>
+  if(reviewOpen)return <main className="selection-main profile-main backend-profile-main reading-main"><h1 className="title-1" tabIndex={-1}>프로파일 검토</h1><AnalysisSteps current={2} logLabel={`${logs.date} · ${logs.moduleId}`} profileLabel={record?`${record.profile.name} v${record.profile.version}`:undefined}/><BackendProfileReview model={model} onBack={()=>setReviewOpen(false)} onRepropose={()=>{if(record)setProposal({name:record.profile.name,version:record.profile.version+1,instructions:''})}}/>{proposalDialog}</main>
   return <main className="selection-main profile-main backend-profile-main reading-main">
     <h1 className="title-1" tabIndex={-1}>새 분석 · 파싱 기준</h1><AnalysisSteps current={2} logLabel={`${logs.date} · ${logs.moduleId}`} profileLabel={record?`${record.profile.name} v${record.profile.version}`:undefined}/>
     <Card className="selection-panel backend-profile-panel profile-panel profile-reading-card">
@@ -61,15 +60,15 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
         </div>
         {!record && !state.loading && !state.listing && <div className="profile-empty-state"><p>{state.page?.items.length ? '프로파일 선택 필요' : '등록된 프로파일이 없음'}</p></div>}
         {aiOff&&<p className="caption">AI 사용 꺼짐 · 분석 설정 › AI 접속 › AI 사용</p>}
-        {!proposal&&keptState?.working&&keptState.startedAt&&<p role="status" className="profile-proposal-status">AI 후보 생성 중 · <Elapsed since={keptState.startedAt}/> 경과 <Button size="sm" variant="outline" onClick={()=>setProposal({name:keptState.name,version:keptState.version,instructions:keptState.instructions})}>창 열기</Button></p>}
-        {!proposal&&keptState?.created&&<p role="status" className="profile-proposal-status">AI 후보 준비됨 · {keptState.name} v{keptState.version} <Button size="sm" disabled={busy} onClick={()=>void reviewKept(keptState.created)}>검토</Button></p>}
+        {!proposal&&keptState?.working&&keptState.startedAt&&<p role="status" className="profile-proposal-status">AI 후보 생성 중 · 단계 진행률 {keptState.progressPercent}% · {keptState.progressStage} · <Elapsed since={keptState.startedAt}/> 경과 <Button size="sm" variant="outline" onClick={()=>setProposal({name:keptState.name,version:keptState.version,instructions:keptState.instructions})}>창 열기</Button></p>}
+        {!proposal&&keptState?.created&&<p role={keptState.failed?'alert':'status'} className="profile-proposal-status">{keptState.failed?'AI 후보 저장됨 · 전체 검증 확인 필요':'AI 후보 준비됨'} · {keptState.name} v{keptState.version} <Button size="sm" disabled={busy} onClick={()=>void reviewKept(keptState.created)}>검토</Button></p>}
         {!proposal&&keptState&&!keptState.working&&!keptState.created&&keptState.failed&&<p role="alert" className="profile-proposal-status">AI 후보 생성 실패 · {keptState.failed} <Button size="sm" variant="outline" onClick={()=>setProposal({name:keptState.name,version:keptState.version,instructions:keptState.instructions})}>창 열기</Button></p>}
         {state.listError && !chooserOpen && <p role="alert">{state.listError} 프로파일 선택에서 다시 조회 필요</p>}
-        {state.error && <Alert variant="destructive" role="alert"><AlertTitle>프로파일 요청 실패</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>}
+        {state.error && <Alert variant="destructive" role="alert"><AlertTitle>프로파일 요청 실패</AlertTitle><AlertDescription>{state.error}{record&&!busy&&!state.conflict&&<Button variant="outline" size="sm" onClick={()=>void model.validate(record.profile.source==='llm')}>표본 검사 다시 시도</Button>}</AlertDescription></Alert>}
         <ValidationSummary value={validation||null} fresh={state.fresh}/>
         {record && <>
-          {state.fresh&&state.live&&<div className="profile-reading-notices">{!state.allowAlarm&&alarmUnavailable&&<Button variant="outline" size="sm" disabled={busy} onClick={()=>setConfirmation('alarm')}>알람 없이 검사</Button>}{state.live.warnings.length>0&&!state.warningsAccepted&&<Button variant="outline" size="sm" disabled={busy} onClick={()=>setConfirmation('warnings')}>검증 안내 확인 ({state.live.warnings.length})</Button>}{state.live.allow_alarm_unavailable&&<span className="caption">알람을 제외하고 검사함</span>}</div>}
-          {record.profile.status!=='approved' && <div className="backend-profile-toolbar profile-reading-actions"><Button variant={model.approvalReason()?'outline':'default'} disabled={Boolean(model.approvalReason())} onClick={()=>setApproveOpen(true)}>프로파일 승인</Button><span className="caption">{model.approvalReason()||'검사 결과를 확인했으면 승인 필요'}</span></div>}
+          {state.fresh&&state.live&&<div className="profile-reading-notices">{!state.allowAlarm&&alarmUnavailable&&<Button variant="outline" size="sm" disabled={busy} onClick={()=>setConfirmation('alarm')}>알람 없이 검사</Button>}{state.live.allow_alarm_unavailable&&<span className="caption">알람을 제외하고 검사함</span>}</div>}
+          {record.profile.status!=='approved' && <div className="backend-profile-toolbar profile-reading-actions"><Button variant={model.approvalReason()?'outline':'default'} disabled={Boolean(model.approvalReason())} onClick={()=>setApproveOpen(true)}>프로파일 승인</Button>{model.approvalReason()&&<span className="caption">{model.approvalReason()}</span>}</div>}
         </>}
       </div>
     </Card>
@@ -93,14 +92,8 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
     </DialogContent></Dialog>
     <Dialog open={Boolean(confirmation)} onOpenChange={open=>{if(!open&&!busy)setConfirmation(null)}}>
       <DialogContent className="profile-reading-confirmation">
-        <DialogHeader><DialogTitle>{confirmation==='alarm'?'알람 로그 제외':'검증 안내 확인'}</DialogTitle><DialogDescription>{confirmation==='alarm'?'알람 로그를 읽을 수 없어 알람 기반 분석이 제한됨 · 동의하면 알람을 제외하고 현재 표본을 다시 검사함':'현재 프로파일로 검사한 범위 확인 필요'}</DialogDescription></DialogHeader>
-        {confirmation==='warnings'&&<ul className="profile-warning-items">{state.live?.warnings.map(code=><li key={code}>{code==='UNKNOWN_FILES'?<>
-          <strong>{unknownFiles.length?`분류하지 못한 파일이 ${unknownFiles.length}개 있음`:'분류하지 못한 파일이 있음'}</strong>
-          <p>현재 프로파일의 파일명 규칙과 맞지 않아 이번 표본 검사에서 읽지 않음 · 분석에 필요한 파일인지 확인 필요</p>
-          <p className="caption">표의 읽기 비율은 검사한 표본 기준이며, 폴더의 모든 파일을 읽었다는 뜻은 아님</p>
-          {unknownFiles.length?<details className="profile-unknown-files"><summary>파일 목록 보기 ({unknownFiles.length}개)</summary><ul aria-label="미분류 파일 목록">{unknownFiles.map((file,index)=><li key={`${index}:${file}`}>{file}</li>)}</ul></details>:<p className="caption">검사 결과에 파일 목록이 포함되지 않음</p>}
-        </>:profileWarningLabel(code)}</li>)}</ul>}
-        <DialogFooter><Button variant="outline" disabled={busy} onClick={()=>setConfirmation(null)}>취소</Button><Button disabled={busy||!state.fresh} onClick={async()=>{if(confirmation==='alarm'){model.allowAlarm(true);setConfirmation(null);await model.validate()}else{model.acceptWarnings(true);setConfirmation(null)}}}>{confirmation==='alarm'?'동의하고 다시 검사':'안내 확인'}</Button></DialogFooter>
+        <DialogHeader><DialogTitle>알람 로그 제외</DialogTitle><DialogDescription>알람 로그를 읽을 수 없어 알람 기반 분석이 제한됨 · 동의하면 알람을 제외하고 현재 표본을 다시 검사함</DialogDescription></DialogHeader>
+        <DialogFooter><Button variant="outline" disabled={busy} onClick={()=>setConfirmation(null)}>취소</Button><Button disabled={busy||!state.fresh} onClick={async()=>{model.allowAlarm(true);setConfirmation(null);await model.validate(record?.profile.source==='llm')}}>동의하고 다시 검사</Button></DialogFooter>
       </DialogContent>
     </Dialog>
     <Dialog open={approveOpen} onOpenChange={open=>{if(!state.working)setApproveOpen(open)}}><DialogContent className="backend-profile-dialog"><DialogHeader><DialogTitle>검증한 프로파일 승인</DialogTitle><DialogDescription>현재 모듈·날짜의 표본과 경고를 확인한 규칙을 승인해 저장함 · 승인된 규칙은 수정할 수 없고 새 버전으로만 변경 가능</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" disabled={state.working} onClick={()=>setApproveOpen(false)}>승인 취소</Button><Button disabled={Boolean(model.approvalReason())} onClick={async()=>{await model.approve();setApproveOpen(false)}}>검증 결과 승인</Button></DialogFooter></DialogContent></Dialog>

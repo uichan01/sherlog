@@ -1,7 +1,8 @@
 """HTTP inputs; sample kinds are explicit user labels, never filename guesses."""
 from typing import Annotated, Literal
+from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from api.models import ApiModel
 from api.proposal_limits import MAX_FILES
@@ -34,3 +35,20 @@ class ProfileProposalRequest(ApiModel):
     version: int = Field(ge=1)
     samples: SampleSelection
     instructions: str = Field(default='', max_length=2000)
+    progress_id: UUID | None = None
+
+    @field_validator('progress_id', mode='before')
+    @classmethod
+    def parse_progress_id(cls, value):
+        return UUID(value) if isinstance(value, str) else value
+
+
+class ProfileProposalProgress(ApiModel):
+    progress_id: UUID
+    status: Literal['running', 'completed', 'failed']
+    stage: Literal['checking_files', 'reading_samples', 'preparing_input', 'generating', 'validating', 'full_trial', 'repairing_full_trial', 'saving', 'completed', 'failed']
+    percent: int = Field(ge=0, le=100)
+    completed_kinds: int = Field(ge=0, le=3)
+    total_kinds: int = 3
+    repair_attempt: int = Field(default=0, ge=0, le=5)
+    max_repair_attempts: int = 5

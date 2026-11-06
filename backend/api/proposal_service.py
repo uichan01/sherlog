@@ -20,10 +20,60 @@ from parsing.catalog import root_dir
 from parsing.models import LogFile
 from parsing.profile import ParsingProfile
 from parsing.runner import FileJob
-from parsing.sampling import LogSample, SAMPLE_TOKENS
+from parsing.sampling import (LogSample, SampleLine, SAMPLE_TOKENS, _private_pattern,
+                              _pseudonym, _shape, estimate_tokens)
+from parsing.engine import decode_line
 
 KINDS = ('sequence', 'submodule', 'alarm')
 WORKER = Path(__file__).with_name('proposal_sample_worker.py')
+FULL_TRIAL_REPAIRS = 5
+
+
+def repair_trial_samples(samples, trial, jobs):
+    """Add bounded, pseudonymized failed full-period lines to the next model input."""
+    by_id = {f'{job.log_file.source_root}/{job.log_file.source_file}': job for job in jobs}
+    wanted = {}
+    for reason in ('unparsed', 'partial', 'recipe', 'wafer', 'lot', 'slot'):
+        for event_id in trial.examples.get(reason, [])[:5]:
+            prefix, _, line = event_id.rpartition(':')
+            job = by_id.get(prefix)
+            if job is not None and line.isdigit() and job.log_file.log_type in KINDS:
+                wanted.setdefault((job.log_file.log_type, job.log_file.source_file), set()).add(int(line))
+    additions = {kind: [] for kind in KINDS}
+    for (kind, source_file), line_numbers in list(wanted.items())[:12]:
+        job = next(job for job in jobs if job.log_file.log_type == kind and job.log_file.source_file == source_file)
+        with job.path.open('rb') as stream:
+            for line_no, raw in enumerate(stream, 1):
+                if line_no not in line_numbers:
+                    continue
+                text = decode_line(raw.rstrip(b'\r\n'), ('utf-8', 'cp949'))[0]
+                if line_no == 1:
+                    text = text.lstrip('\ufeff')
+                if text.strip():
+                    additions[kind].append((source_file, line_no, text[:800]))
+                if len(additions[kind]) >= 15:
+                    break
+    repaired = []
+    for sample in samples:
+        rows = additions[sample.log_type]
+        if not rows:
+            repaired.append(sample)
+            continue
+        hide = _private_pattern(rows)
+        extra = [SampleLine(source_file=source_file, line_no=line_no,
+            text=hide.sub(lambda match: _pseudonym(match.group(), sample.seed), text) if hide else text,
+            shape=_shape(text, hide)) for source_file, line_no, text in rows]
+        existing = {(line.source_file, line.line_no) for line in sample.block + sample.lines}
+        extra = [line for line in extra if (line.source_file, line.line_no) not in existing]
+        # Keep the sequential block and trial failures; discard optional old
+        # examples from the tail if the next prompt approaches its sample budget.
+        lines = extra + list(sample.lines)
+        cost = lambda values: sum(estimate_tokens(row.text) for row in values)
+        while lines and cost(sample.block + lines) > SAMPLE_TOKENS - 1000 and len(lines) > len(extra):
+            lines.pop()
+        repaired.append(sample.model_copy(update={'lines':lines,
+            'used_tokens':cost(sample.block + lines), 'total_lines':sample.total_lines + len(extra)}))
+    return repaired
 
 
 def changed():
@@ -35,15 +85,31 @@ def timeout():
 
 
 class ProposalService:
-    def __init__(self, profiles, provider=None, *, timeout_s=120):
+    def __init__(self, profiles, provider=None, *, timeout_s=900):
         self.profiles = profiles
         self.provider = provider
-        self.timeout_s = min(timeout_s, 120)
+        self.timeout_s = min(timeout_s, 900)
         self.sampler = CatalogRunner(timeout=30, max_workers=1)
         self.tasks = set()
         self.provider_tasks = set()
         self.active = False
         self.closed = False
+        self.progress_state = None
+
+    def _progress(self, body, stage, percent, *, status='running', completed_kinds=None, repair_attempt=None):
+        if body.progress_id is None:
+            return
+        previous = self.progress_state if self.progress_state and self.progress_state['progress_id'] == body.progress_id else None
+        self.progress_state = {'progress_id':body.progress_id, 'status':status, 'stage':stage,
+            'percent':max(percent, previous['percent'] if previous else 0),
+            'completed_kinds':completed_kinds if completed_kinds is not None else previous['completed_kinds'] if previous else 0,
+            'total_kinds':3, 'repair_attempt':repair_attempt if repair_attempt is not None else previous['repair_attempt'] if previous else 0,
+            'max_repair_attempts':FULL_TRIAL_REPAIRS}
+
+    def progress(self, progress_id):
+        if self.progress_state is None or self.progress_state['progress_id'] != progress_id:
+            raise ApiError(404, 'RESOURCE_NOT_FOUND', '해당 AI 후보 생성 진행 상태를 찾을 수 없습니다.')
+        return self.progress_state
 
     def _result(self, result):
         try:
@@ -134,6 +200,7 @@ class ProposalService:
             selected_pm=snapshot['module'].pm,pm_aliases=snapshot['aliases'],target_date=body.samples.target_date,
             selected_file_kinds=file_kinds,observed_submodules=owners)
             for sample in samples]
+        completed_kinds = 0
 
         async def counted(request):
             try:
@@ -149,6 +216,8 @@ class ProposalService:
             return count
 
         async def generated(request,count):
+            nonlocal completed_kinds
+            self._progress(body, 'generating', 30)
             try:
                 raw = await self._invoke(self.provider.generate(request.model_copy(deep=True), max_output_tokens=OUTPUT_TOKENS), deadline)
             except TimeoutError:
@@ -181,6 +250,8 @@ class ProposalService:
                 raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.', details=[
                     ErrorDetail(field='generation.stage', reason='schema'),
                     ErrorDetail(field='generation.log_type', reason=request.sample.log_type)]) from None
+            completed_kinds += 1
+            self._progress(body, 'generating', 30 + completed_kinds * 18, completed_kinds=completed_kinds)
             return profile,output,count
 
         if getattr(self.provider,'parallel_kinds',False):
@@ -211,6 +282,7 @@ class ProposalService:
         if self.provider is None:
             raise ApiError(503, 'AI_UNAVAILABLE', 'AI 프로파일 생성기가 연결되지 않았습니다.')
         self.active = True
+        self._progress(body, 'checking_files', 5)
         task = asyncio.current_task();self.tasks.add(task)
         deadline = time.monotonic()+self.timeout_s
         requested = datetime.now(timezone.utc).isoformat().replace('+00:00','Z')
@@ -220,19 +292,49 @@ class ProposalService:
                     raise ApiError(409, 'RESOURCE_IN_USE', '같은 프로파일 버전이 이미 등록되어 있습니다.')
             async with asyncio.timeout(self.timeout_s):
                 before = await self._snapshot(body)
+                self._progress(body, 'reading_samples', 15)
                 payload = {'files':[{k:v for k,v in file.items() if k != 'metadata'} for file in before['files']]}
                 data = self._result(await self.sampler.run(payload,worker=WORKER))
                 samples = [LogSample.model_validate(item) for item in data['samples']]
-                profile, outputs, counts = await self._candidate(body,samples,deadline,before)
-                after = await self._snapshot(body,profile)
-                if after['signature'] != before['signature']:
-                    changed()
+                self._progress(body, 'preparing_input', 25)
                 jobs = [FileJob(Path(file['path']),file['metadata'],pm=None if file['log_type']=='alarm' else before['module'].pm)
                         for file in before['files']]
-                report = await self.profiles.runner.run(jobs,profile,before['aliases'])
-                if not report.can_proceed or any(item.verdict=='none' or item.failed_files for item in report.log_types):
-                    raise ApiError(422, 'UNSUPPORTED_PROFILE', '후보 규칙의 200행 표본 검증을 통과하지 못했습니다.',
-                                   details=[ErrorDetail(field='generation.stage', reason='sample')])
+                candidate_body = body
+                repair_count = 0
+                for attempt in range(FULL_TRIAL_REPAIRS + 1):
+                    profile, outputs, counts = await self._candidate(candidate_body,samples,deadline,before)
+                    self._progress(body, 'validating', 88)
+                    after = await self._snapshot(body,profile)
+                    if after['signature'] != before['signature']:
+                        changed()
+                    report = await self.profiles.runner.run(jobs,profile,before['aliases'])
+                    if not report.can_proceed or any(item.verdict=='none' or item.failed_files for item in report.log_types):
+                        raise ApiError(422, 'UNSUPPORTED_PROFILE', '후보 규칙의 200행 표본 검증을 통과하지 못했습니다.',
+                                       details=[ErrorDetail(field='generation.stage', reason='sample')])
+                    self._progress(body, 'full_trial', 89 + attempt, repair_attempt=attempt)
+                    whole = await self.profiles._scan(profile,before['selection'],full=True)
+                    if whole['tag'] != before['tag']:
+                        changed()
+                    trial = await self.profiles.runner.run_full(whole['jobs'],profile,before['aliases'])
+                    if trial.can_approve:
+                        break
+                    if attempt == FULL_TRIAL_REPAIRS:
+                        raise ApiError(422, 'UNSUPPORTED_PROFILE', '전체 기간 시험 파싱이 자동 수정 5회 후에도 통과하지 못했습니다.',
+                                       details=[ErrorDetail(field='generation.stage', reason='full_trial')])
+                    if any(reason != 'unknown_log_type' for reason in trial.failed_files.values()):
+                        raise ApiError(422, 'UNSUPPORTED_PROFILE', '전체 기간 파일 읽기 실패는 AI 규칙 수정으로 해결할 수 없습니다.',
+                                       details=[ErrorDetail(field='generation.stage', reason='full_trial_file')])
+                    repair_count = attempt + 1
+                    self._progress(body, 'repairing_full_trial', 89 + repair_count,
+                                   repair_attempt=repair_count, completed_kinds=0)
+                    samples = repair_trial_samples(samples, trial, whole['jobs'])
+                    feedback = (f'Full-period trial failed. Repair the parsing rules for the extra failed raw lines '
+                        f'and file names in the sample. Preserve formats that already passed. '
+                        f'Unparsed={trial.unparsed_lines}; partial={trial.partial_lines}; '
+                        f'missing metadata={trial.missing_metadata}; '
+                        f'unrecognized files={list(trial.failed_files)[:8]}; '
+                        f'failure examples={ {k:v[:5] for k,v in trial.examples.items() if k in ("unparsed","partial","recipe","wafer","lot","slot")} }.')
+                    candidate_body = body.model_copy(update={'instructions':(body.instructions+'\n'+feedback)[-3000:]})
                 final = await self._snapshot(body,profile)
                 if final['signature'] != before['signature']:
                     changed()
@@ -246,26 +348,32 @@ class ProposalService:
                 'field_validation':{s.log_type:None if o.field_validation is None else o.field_validation.model_dump(mode='json')
                                     for s,o in zip(samples,outputs)},
                 'sample_refs':[], 'samples':{}, 'requested_at':requested,
+                'full_trial_repairs':repair_count,
+                'full_trial':trial.model_dump(mode='json'),
                 'generated_at':datetime.now(timezone.utc).isoformat().replace('+00:00','Z'),
                 'policy':{'context_tokens':CONTEXT_TOKENS,'reserved_output_tokens':OUTPUT_TOKENS,
                     'sample_tokens':SAMPLE_TOKENS,'sample_counter':'DATA utf8-bytes/3 estimate',
                     'counted_input_tokens':dict(zip(KINDS,counts)), 'seed':0,'validation_max_lines':200,
                     'sample_validation_scope':'full_selected_sample',
                     'original_validation_scope':'first_200_physical_lines_per_selected_file',
+                    'generation_full_trial_scope':'all_files_for_selected_period',
                     'unseen_message_policy':'retain_unparsed_without_automatic_approval',
                     **getattr(self.provider,'generation_policy',{'max_repairs_per_kind':MAX_REPAIRS}),
                     'usage_semantics':'usage=final call; aggregate_usage=all attempts'}}
             for sample in samples:
                 rows = sample.block+sample.lines
                 for line in rows:
-                    source = next(f for f in before['files'] if f['source_file']==line.source_file and f['log_type']==sample.log_type)
-                    generation['sample_refs'].append({'source_root':source['source_root'],'source_file':line.source_file,
+                    source = next((f for f in before['files'] if f['source_file']==line.source_file and f['log_type']==sample.log_type),None)
+                    root = source['source_root'] if source else next(job.log_file.source_root for job in whole['jobs']
+                        if job.log_file.source_file==line.source_file and job.log_file.log_type==sample.log_type)
+                    generation['sample_refs'].append({'source_root':root,'source_file':line.source_file,
                                                      'line_no':line.line_no,'log_type':sample.log_type})
                 stats = next(item for item in report.log_types if item.log_type==sample.log_type)
                 generation['samples'][sample.log_type] = {'total_lines':sample.total_lines,'selected_lines':len(rows),
                     'estimated_sample_tokens':sample.used_tokens,'validation':{'total':stats.total,'passed':stats.passed,'rate':stats.rate}}
             if task.cancelling():
                 raise asyncio.CancelledError()
+            self._progress(body, 'saving', 95)
             def commit():
                 with self.profiles.settings.guard:
                     if self.profiles.settings.get()[1] != before['tag']:
@@ -279,10 +387,15 @@ class ProposalService:
                         return row
                     return self.profiles.database.write(save)
             row = await self.profiles._finish(commit)
+            self._progress(body, 'completed', 100, status='completed')
             return public_record(row),record_tag(row)
         except TimeoutError:
             raise timeout() from None
         finally:
+            if (body.progress_id is not None and self.progress_state is not None
+                    and self.progress_state['progress_id'] == body.progress_id
+                    and self.progress_state['status'] == 'running'):
+                self._progress(body, 'failed', self.progress_state['percent'], status='failed')
             self.active = False;self.tasks.discard(task)
 
     async def close(self):
