@@ -32,10 +32,18 @@
 .actual-result-main .result-table-scroll { max-height:500px;overflow:auto; }
 .actual-result-main table { width:100%; }.actual-result-main table thead th { position:sticky;top:0;z-index:1;background:var(--surface-subtle); }
 .actual-executions { width:100%;min-width:0;table-layout:auto;font-size:13px; }
-/* -343: every column hugs its content with the same side padding so fields sit evenly apart; the last column (보기) takes the rest */
-.sl-table.actual-executions th,.sl-table.actual-executions td { width:1%;padding-inline:16px;white-space:nowrap; }
+/* -352: columns share the table width (content + an equal share of the rest, measured at the 1263px list) (auto layout never narrows a column below its content, so Job IDs stay whole); same side padding, 24px at both table ends */
+.sl-table.actual-executions th,.sl-table.actual-executions td { padding-inline:16px;white-space:nowrap; }
 .sl-table.actual-executions th:first-child,.sl-table.actual-executions td:first-child { padding-left:24px; }
-.sl-table.actual-executions th:last-child,.sl-table.actual-executions td:last-child { width:auto; }.actual-timeline { min-width:1100px; }
+.sl-table.actual-executions th:last-child,.sl-table.actual-executions td:last-child { padding-right:24px; }
+.sl-table.actual-executions th:nth-child(1),.sl-table.actual-executions td:nth-child(1) { width:26%; }
+.sl-table.actual-executions th:nth-child(2),.sl-table.actual-executions td:nth-child(2) { width:10%; }
+.sl-table.actual-executions th:nth-child(3),.sl-table.actual-executions td:nth-child(3) { width:13.5%; }
+.sl-table.actual-executions th:nth-child(4),.sl-table.actual-executions td:nth-child(4) { width:9%; }
+.sl-table.actual-executions th:nth-child(5),.sl-table.actual-executions td:nth-child(5) { width:11.5%; }
+.sl-table.actual-executions th:nth-child(6),.sl-table.actual-executions td:nth-child(6) { width:11.5%; }
+.sl-table.actual-executions th:nth-child(7),.sl-table.actual-executions td:nth-child(7) { width:10%; }
+.sl-table.actual-executions th:nth-child(8),.sl-table.actual-executions td:nth-child(8) { width:8.5%; }.actual-timeline { min-width:1100px; }
 .actual-executions td { white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
 .actual-executions .result-status { display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px; }
 .actual-executions .result-row-actions { display:flex;align-items:center;justify-content:flex-start;gap:var(--space-1);white-space:nowrap; }
