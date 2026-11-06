@@ -49,7 +49,7 @@ let app
   }
   await reading.getByRole('button', { name: '프로파일 선택', exact: true }).click()
   // -310: a new install has the built-in profile and AI off, so AI generation is refused before its dialog opens
-  await expect(picker.getByRole('table').getByText('기본', { exact: true })).toBeVisible()
+  await expect(picker.getByRole('button', { name: '기본 v7 선택', exact: true })).toBeVisible()
   await checkCreateActions()
   await expect(picker.getByRole('button', { name: 'AI로 새 프로파일 만들기', exact: true })).toBeDisabled()
   await page.keyboard.press('Escape')
@@ -75,13 +75,13 @@ let app
   expect((await reading.locator('.profile-current-selection').boundingBox()).height).toBeLessThanOrEqual(80)
   await expect(reading.getByRole('region', { name: '실제 표본 검증 리포트', exact: true })).toBeVisible()
   await expect(reading.locator('.profile-validation-details')).toHaveCount(0)
-  await reading.getByRole('button', { name: '알람 없이 검사', exact: true }).click()
-  const alarmConsent = page.getByRole('dialog', { name: '알람 로그 제외', exact: true })
-  await alarmConsent.getByRole('button', { name: '취소', exact: true }).click()
+  // This fixture intentionally lacks Submodule; required-log recovery precedes optional Alarm exclusion.
+  await expect(reading.getByText('필수 로그를 읽지 못했어요', { exact: true })).toBeVisible()
+  await expect(reading.getByRole('button', { name: '알람 제외 여부 확인', exact: true })).toHaveCount(0)
+  await reading.getByRole('button', { name: '프로파일 변경', exact: true }).click()
+  await expect(picker).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(reading.getByText('알람을 제외하고 검사함', { exact: true })).toHaveCount(0)
-  await reading.getByRole('button', { name: '알람 없이 검사', exact: true }).click()
-  await alarmConsent.getByRole('button', { name: '동의하고 다시 검사', exact: true }).click()
-  await expect(reading.getByText('알람을 제외하고 검사함', { exact: true })).toBeVisible()
   await expect(reading.getByRole('button', { name: /^검증 안내 확인/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '다음 · 비교 기준', exact: true })).toBeDisabled()
   await page.screenshot({ path: join(output, 'reading-compact.png') })
