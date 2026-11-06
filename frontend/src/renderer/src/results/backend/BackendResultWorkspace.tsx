@@ -57,7 +57,7 @@ function Executions({data,busy,pairProcesses=false,onSelect,onTimeline,onPage}:{
       <td className="mono-2">{executionTime(row.start_ts)}</td>
       <td title={`${row.duration.method} · ${row.duration.reason||'저장된 시각 근거'}`}>{executionDuration(row)}</td>
       <td><Badge variant="outline" title={`${show(row.end_status)} · ${row.pairing_status}`} className={`result-status is-${executionTone(row)}`}>{executionStatus(row)}</Badge></td>
-      <td><div className="result-row-actions"><Button variant="ghost" size="icon-sm" title="타임라인 보기" disabled={row.execution_type!=='process'} aria-label={`실행 ${row.execution_id} 타임라인`} onClick={event=>{event.stopPropagation();onTimeline(row.execution_id)}}><ChartGantt aria-hidden="true"/></Button><Button variant="ghost" size="icon-sm" title="상세 보기" aria-label={`실행 ${row.execution_id} 상세`} onClick={event=>{event.stopPropagation();onSelect(row.execution_id)}}><FileSearch aria-hidden="true"/></Button></div></td>
+      <td><div className="result-row-actions"><Button variant="outline" size="icon-sm" title="타임라인 보기" disabled={row.execution_type!=='process'} aria-label={`실행 ${row.execution_id} 타임라인`} onClick={event=>{event.stopPropagation();onTimeline(row.execution_id)}}><ChartGantt aria-hidden="true"/></Button><Button variant="outline" size="icon-sm" title="상세 보기" aria-label={`실행 ${row.execution_id} 상세`} onClick={event=>{event.stopPropagation();onSelect(row.execution_id)}}><FileSearch aria-hidden="true"/></Button></div></td>
     </tr>
   })}</tbody></table></div>{!data.items.length&&<p className="result-empty" role="status">조건에 맞는 저장 실행 없음 · 빈 목록은 정상이라는 뜻이 아님</p>}<Pages page={data.page} busy={busy} onPage={onPage}/></>
 }
