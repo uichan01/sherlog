@@ -9,7 +9,6 @@ const relationLabels = {
   unrelated: '관련 없음으로 판단', separate_or_recovered: '별도 관측 또는 복구된 징후',
 }
 const recoveryLabels = { recovered: '복구 관측됨', not_observed: '검사 구간에서 복구 미관측', unknown: '복구 여부 미확인' }
-const observationLabels = { directly_observed: '직접 관측', inferred: '추정', unknown: '관측 상태 미확인' }
 const roleLabels = { direct_failure: '직접 오류', preceding_signal: '선행 신호', other_observation: '기타 관측' }
 const strengthLabels = { high: '높음', medium: '중간', low: '낮음' }
 const causeLabels = { direct_log_evidence: '로그상 직접 근거 있음', plausible: '관련 가능성 있음', unknown: '원인 확인 불가' }
@@ -30,15 +29,15 @@ function SourceLink({ toby, id, onEvidence }: Props & { id: string }) {
   </Button>
 }
 
-function Sources({ ids, ...props }: Props & { ids: string[] }) {
-  return <div className="actual-ai-links">{[...new Set(ids)].map(id => <SourceLink key={id} {...props} id={id}/>)}{!ids.length && <span className="actual-ai-empty">제시된 근거 없음</span>}</div>
+function Sources({ ids, emptyLabel = '제시된 근거 없음', ...props }: Props & { ids: string[]; emptyLabel?: string }) {
+  return <div className="actual-ai-links">{[...new Set(ids)].map(id => <SourceLink key={id} {...props} id={id}/>)}{!ids.length && <span className="actual-ai-empty">{emptyLabel}</span>}</div>
 }
 
 function EvidenceDetails({ supporting, counter, ...props }: Props & { supporting: string[]; counter: string[] }) {
-  return <details className="actual-ai-evidence-details"><summary>지지·반증 근거 보기</summary>
+  return <div className="actual-ai-evidence-details">
     <strong>지지 근거</strong><Sources {...props} ids={supporting}/>
     <strong>반증·복구 근거</strong><Sources {...props} ids={counter}/>
-  </details>
+  </div>
 }
 
 export function TobyAnalysisDetails({ toby: t, onEvidence }: Props) {
@@ -56,7 +55,16 @@ export function TobyAnalysisDetails({ toby: t, onEvidence }: Props) {
     <dl className="actual-ai-roles">
       {roles.map(([label, id, empty]) => <Fragment key={label}><dt>{label}</dt><dd>{id ? <SourceLink {...props} id={id}/> : empty}</dd></Fragment>)}
       <dt>관측된 중단 기록</dt><dd><Sources {...props} ids={t.abort_observation_event_ids}/></dd>
-      <dt>병렬·주변 실행 근거</dt><dd><Sources {...props} ids={t.parallel_context_event_ids}/></dd>
+      <dt>AI가 인용한 주변 로그</dt><dd><Sources {...props} ids={t.parallel_context_event_ids} emptyLabel="인용한 주변 로그 없음"/></dd>
+      <dt>다른 실행과 사건의 관계</dt><dd>{assessments.length ? <div className="actual-ai-related-executions">
+        {assessments.map((assessment, index) => <article className="actual-ai-observation" key={`${assessment.execution_id}-${index}`}>
+          <div className="actual-ai-status-tags"><strong>{relationLabels[assessment.relation]}</strong><span>{recoveryLabels[assessment.recovery_status]}</span></div>
+          <p><strong>관련성 판단 이유</strong> · {assessment.reason}</p>
+          <Sources {...props} ids={assessment.signal_event_ids}/>
+          <EvidenceDetails {...props} supporting={assessment.supporting_event_ids} counter={assessment.counter_event_ids}/>
+          <small>실행 ID: {assessment.execution_id}</small>
+        </article>)}
+      </div> : <span className="actual-ai-empty">관계를 따로 판단한 실행 없음</span>}</dd>
     </dl>
     {unfinished(t) && <p className="actual-ai-contract-note">마지막 관측 위치는 End가 확인되지 않은 실행의 마지막 기록 · 오류 발생 지점이나 PC 종료 원인 아님</p>}
 
@@ -84,32 +92,6 @@ export function TobyAnalysisDetails({ toby: t, onEvidence }: Props) {
       })}
       {!t.cause_candidates.length && <p className="actual-ai-empty">제시된 원인 후보 없음 · 관측 사실과 조사 위치 확인</p>}
     </div>
-
-    <details className="actual-ai-observations" open={!t.cause_candidates.length}>
-      <summary>관측별 판단 · {t.findings.length}건</summary>
-      {t.findings.map((finding, index) => <article className="actual-ai-observation" key={`${finding.event_id}-${index}`}>
-        <div className="actual-ai-status-tags"><Badge variant="outline">{observationLabels[finding.observation_status]}</Badge>
-          <span>{relationLabels[finding.incident_relation]}</span><span>{recoveryLabels[finding.recovery_status]}</span>
-        </div>
-        <p>{finding.description}</p>
-        <SourceLink {...props} id={finding.event_id}/>
-        <div className="actual-ai-relation-reason"><strong>관련성 판단 이유</strong><p>{finding.relation_reason || '별도 판단 이유 미제공'}</p></div>
-        <EvidenceDetails {...props} supporting={finding.evidence_event_ids} counter={finding.counter_event_ids ?? []}/>
-      </article>)}
-      {!t.findings.length && <p>별도로 정리된 관측 사실 없음</p>}
-    </details>
-
-    <details className="actual-ai-observations">
-      <summary>다른 실행과의 관련성 검토 · {assessments.length}건</summary>
-      {assessments.map((assessment, index) => <article className="actual-ai-observation" key={`${assessment.execution_id}-${index}`}>
-        <div className="actual-ai-status-tags"><strong>{relationLabels[assessment.relation]}</strong><span>{recoveryLabels[assessment.recovery_status]}</span></div>
-        <p><strong>관련성 판단 이유</strong> · {assessment.reason}</p>
-        <Sources {...props} ids={assessment.signal_event_ids}/>
-        <EvidenceDetails {...props} supporting={assessment.supporting_event_ids} counter={assessment.counter_event_ids}/>
-        <small>실행 ID: {assessment.execution_id}</small>
-      </article>)}
-      {!assessments.length && <p>저장된 별도 검토 결과 없음 · 다른 실행을 모두 확인했다는 뜻 아님</p>}
-    </details>
 
     <details className="actual-ai-context"><summary>분석 대상 · 정상 기준 · 원문 목록</summary>
       <dl className="actual-ai-roles">

@@ -32,6 +32,6 @@ export function ProposalDialog({api,logs,onClose,onCreated,name='',version=1,ins
     {state.working&&state.startedAt&&<p role="status" className="proposal-progress">AI 후보 생성 중 · 단계 진행률 {state.progressPercent}% · {state.progressStage} · <Elapsed since={state.startedAt}/> 경과</p>}
     {created&&<p role="status">후보 초안 저장됨 · 검토 가능</p>}
     <p id="proposal-reason" role="status" className="caption">{state.working?'':created?'생성된 후보는 아직 승인되지 않음':model.reason()}</p></div>
-    <DialogFooter><Button variant="outline" disabled={locked} onClick={onClose}>{state.working?'닫기 · 계속 생성':'나중에'}</Button>{created?<Button disabled={busy} onClick={()=>void open(created)}>저장된 후보 검토</Button>:<Button disabled={busy||Boolean(model.reason())} aria-describedby="proposal-reason" onClick={async()=>{const id=await model.propose();if(id&&mounted.current)await open(id)}}>{state.working?`AI 후보 생성 중 · ${state.progressPercent}%`:'AI 후보 생성'}</Button>}</DialogFooter>
+    <DialogFooter><Button variant="outline" disabled={locked} onClick={onClose}>{state.working?'닫기 · 계속 생성':'나중에'}</Button>{created?<Button disabled={busy} onClick={()=>void open(created)}>{state.working?`시험 파싱 중 · ${state.progressPercent}%`:'저장된 후보 검토'}</Button>:<Button disabled={busy||Boolean(model.reason())} aria-describedby="proposal-reason" onClick={async()=>{const id=await model.propose();if(id&&mounted.current)await open(id)}}>{state.working?`${state.progressStage} · ${state.progressPercent}%`:'AI 후보 생성'}</Button>}</DialogFooter>
   </DialogContent></Dialog>
 }

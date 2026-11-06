@@ -37,6 +37,10 @@ def _trial_file(path, log_file, log_profile, profile_version, pm, pm_aliases):
     missing = Counter()
     examples = defaultdict(list)
     for event in events:
+        if event.parse_status in (ParseStatus.UNPARSED, ParseStatus.PARTIAL):
+            label = event.parse_status.value
+            if len(examples[label]) < 5:
+                examples[label].append(event.event_id)
         if event.event_type != EventType.PROCESS_RUN:
             continue
         fields = ('recipe', 'wafer', 'lot', 'slot') if event.process_type and event.process_type.value == 'PROC' else ('recipe',)

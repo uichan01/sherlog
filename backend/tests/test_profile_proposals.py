@@ -184,6 +184,36 @@ def test_selected_samples_generate_one_new_unapproved_draft_with_real_usage_meta
     assert json.loads(runtime.profiles.repository.get('candidate-v1')['validation_json'])=={}
 
 
+def test_full_period_failure_line_is_sent_to_ai_and_repaired_before_saving(prepared):
+    client,runtime,day,provider=prepared
+    (day/'sequence_2.log').write_text('[2026-10-06 18:00:00] OTHER FOO\n',encoding='utf-8')
+
+    async def repairing(request, *, max_output_tokens):
+        provider.requests.append(request)
+        value=profile(request.name,request.version)
+        value['source']='llm'
+        value['log_types']=[kind for kind in value['log_types'] if kind['log_type']==request.sample.log_type]
+        if request.sample.log_type=='sequence':
+            value['log_types'][0]['file_patterns']=[r'^sequence(?:_\d+)?\.log$']
+            if any('OTHER FOO' in line.text for line in request.sample.lines):
+                value['log_types'][0]['rules'].append({'id':'other','regex':r'^OTHER FOO$',
+                    'template':'OTHER FOO','event_type':'info'})
+        return ProposalOutput(profile_json=json.dumps(value),model='stub-for-tests',prompt_version='test-only-v1',
+                              reasons=['Synthetic contract response'],usage=provider.usage)
+
+    provider.generate=repairing
+    result=post(client)
+    assert result.status_code==201,result.text
+    generation=json.loads(runtime.profiles.repository.get('candidate-v1')['generation_json'])
+    assert generation['full_trial_repairs']==1
+    assert generation['full_trial']['can_approve'] is True
+    retries=[request for request in provider.requests if request.sample.log_type=='sequence']
+    assert len(retries)==2
+    assert any(line.source_file=='20261006/sequence_2.log' and line.line_no==1
+               and 'OTHER FOO' in line.text for line in retries[1].sample.lines)
+    assert 'Full-period trial failed' in retries[1].instructions
+
+
 def test_default_runtime_does_not_generate_fake_candidates_and_honors_ai_setting(prepared):
     client,runtime,_,provider=prepared;runtime.proposals.provider=None
     error(post(client),503,'AI_UNAVAILABLE');assert count(runtime)==0

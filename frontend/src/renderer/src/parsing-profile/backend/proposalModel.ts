@@ -3,7 +3,7 @@ import type { ApiLogFilePage, ApiSampleFile, ApiSettings } from '../../../../sha
 import type { LogSelection } from '../../log-selection/types.ts'
 import {chooseSamples, PROPOSAL_FILE_BYTES, PROPOSAL_TOTAL_BYTES, type AutoFile} from './proposalAutoSelect.ts'
 
-type Api = Pick<BackendApi,'getSettings'|'listCatalogFiles'|'proposeProfile'|'getProfileProposalProgress'>
+type Api = Pick<BackendApi,'getSettings'|'listCatalogFiles'|'proposeProfile'|'getProfileProposalProgress'|'validateProfile'>
 export const sampleKey = (file: {source_root:string;source_file:string}) => JSON.stringify([file.source_root,file.source_file])
 export const proposalKinds = ['sequence','submodule','alarm'] as const
 export const MAX_PROPOSAL_FILES = 500
@@ -83,6 +83,7 @@ export class ProposalModel {
   private sizes=new Map<string,number>()  // catalog bytes: BE refuses a file over 4 MiB or a selection over 16 MiB
   private initialized=false
   private progressTimer:ReturnType<typeof setTimeout>|undefined
+  private progressActiveId=''
   private signature=''
   private listeners=new Set<()=>void>()
   constructor(api:Api,logs:LogSelection,name='',version=1,instructions='') {
@@ -94,15 +95,16 @@ export class ProposalModel {
   private patch(value:Partial<State>){if(!this.disposed){this.state={...this.state,...value};this.listeners.forEach(fn=>fn())}}
   private stopProgress(){if(this.progressTimer)clearTimeout(this.progressTimer);this.progressTimer=undefined}
   private async pollProgress(id:string,serial:number){
-    if(this.disposed||serial!==this.serial||!this.state.working)return
+    if(this.disposed||serial!==this.serial||!this.state.working||this.progressActiveId!==id)return
     try{
       const response=await this.api.getProfileProposalProgress({query:{progress_id:id}})
-      if(response.ok&&response.data.progress_id===id&&serial===this.serial&&!this.disposed){
-        const stages:Record<string,string>={checking_files:'파일 확인',reading_samples:'표본 읽기',preparing_input:'AI 입력 준비',generating:`AI 규칙 생성 ${response.data.completed_kinds}/${response.data.total_kinds}종류`,validating:'규칙 검증',saving:'후보 저장',completed:'완료',failed:'실패'}
-        this.patch({progressPercent:Math.max(this.state.progressPercent,response.data.percent),progressStage:stages[response.data.stage]||'처리 중'})
+      if(response.ok&&response.data.progress_id===id&&serial===this.serial&&!this.disposed&&this.progressActiveId===id){
+        const retry=`${response.data.repair_attempt}/${response.data.max_repair_attempts}`
+        const stages:Record<string,string>={checking_files:'파일 확인',reading_samples:'표본 읽기',preparing_input:'AI 입력 준비',generating:`AI 규칙 생성 ${response.data.completed_kinds}/${response.data.total_kinds}종류${response.data.repair_attempt?` · 재시도 ${retry}`:''}`,validating:'규칙 검증',full_trial:`전체 기간 시험 파싱${response.data.repair_attempt?` · 재시도 ${retry}`:''}`,repairing_full_trial:`실패 로그를 AI에 전달 · 재시도 ${retry}`,saving:'후보 저장',completed:'완료',failed:'실패'}
+        this.patch({progressPercent:Math.max(this.state.progressPercent,Math.floor(response.data.percent*.9)),progressStage:stages[response.data.stage]||'처리 중'})
       }
     }catch{/* 상태 조회만 실패한 경우 원래 생성 요청의 결과를 기다린다 */}
-    if(serial===this.serial&&!this.disposed&&this.state.working)this.progressTimer=setTimeout(()=>void this.pollProgress(id,serial),1000)
+    if(serial===this.serial&&!this.disposed&&this.state.working&&this.progressActiveId===id)this.progressTimer=setTimeout(()=>void this.pollProgress(id,serial),1000)
   }
   private catalog(source:SampleSource,value:Partial<Catalog>){this.patch({catalogs:{...this.state.catalogs,[source]:{...this.state.catalogs[source],...value}}})}
   private clearSelections(source?:SampleSource){
@@ -242,7 +244,7 @@ export class ProposalModel {
   }
   async propose():Promise<string|null>{
     if(this.reason()||this.disposed)return null
-    const serial=++this.serial,s=structuredClone(this.state),progressId=crypto.randomUUID();this.patch({working:true,startedAt:Date.now(),progressPercent:0,progressStage:'요청 준비',created:'',failed:'',error:''})
+    const serial=++this.serial,s=structuredClone(this.state),progressId=crypto.randomUUID();this.progressActiveId=progressId;this.patch({working:true,startedAt:Date.now(),progressPercent:0,progressStage:'요청 준비',created:'',failed:'',error:''})
     try{
       const settings=unwrap(await this.api.getSettings({}));if(serial!==this.serial||this.disposed)return null
       if(JSON.stringify(this.context(settings))!==this.signature)throw Error(messages.SOURCE_CHANGED)
@@ -252,9 +254,14 @@ export class ProposalModel {
       if(serial!==this.serial||this.disposed)return null
       const record=unwrap(response)
       if(!response.ok||!response.etag||!record.profile_version||record.profile.name!==s.name.trim()||record.profile.version!==s.version||record.profile.source!=='llm'||record.profile.status!=='draft'||record.validation!==null)throw Error('후보 응답 확인 실패 · 목록에서 저장 여부 확인 필요')
-      this.patch({working:false,progressPercent:100,progressStage:'완료',created:record.profile_version});return record.profile_version
+      this.progressActiveId='';this.stopProgress()
+      this.patch({progressPercent:90,progressStage:'최종 승인용 전체 기간 시험 파싱',created:record.profile_version})
+      const validation=unwrap(await this.api.validateProfile({query:{profile_version:record.profile_version},if_match:response.etag,body:{selection:{module_id:this.logs.moduleId,target_date:this.logs.date},allow_alarm_unavailable:false,full:true}}))
+      if(serial!==this.serial||this.disposed)return null
+      if(validation.selection.module_id!==this.logs.moduleId||validation.selection.target_date!==this.logs.date||!validation.full_trial)throw Error('전체 기간 시험 파싱 응답이 현재 선택과 다름 · 프로파일 목록에서 다시 확인 필요')
+      this.patch({working:false,progressPercent:100,progressStage:'완료'});return record.profile_version
     }catch(error){const reason=error instanceof Error?error.message:'AI 제안 요청 실패',message=`${this.state.progressStage} 단계 · ${reason}`;if(serial===this.serial)this.patch({working:false,progressStage:'실패',error:message,failed:message});return null}
-    finally{this.stopProgress()}
+    finally{this.progressActiveId='';this.stopProgress()}
   }
   dispose=()=>{this.stopProgress();this.disposed=true;this.initialized=false;this.serial++;this.catalogSerial.module++;this.catalogSerial.alarm++}
 }

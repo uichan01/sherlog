@@ -1,10 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { FollowupModel, incidentTitle, byTime, executionLabel, metricRows, sourceLabel, AI_OFF, alarmBars } from '../src/renderer/src/results/backend/followupModel.ts'
+import { FollowupModel, incidentTitle, byTime, executionLabel, metricRows, sourceLabel, AI_OFF, alarmBars, analysisFailure } from '../src/renderer/src/results/backend/followupModel.ts'
 const ok=data=>({ok:true,status:200,data}),fail=code=>({ok:false,status:503,error:{code}})
 const page={provisional:false,next_cursor:null,previous_cursor:null},item=id=>({job_id:'j',incident_id:id,execution_id:'p',candidate_type:'error',classification:null,title:'code candidate'}),event={job_id:'j',event:{event_id:'e',source_file:'s.log',line_no:1}},detail=id=>({incident:{...item(id),metrics:{zero:0},feedback:[]},evidence:[{role:'trigger',record:event}],latest_analysis_id:null}),analysis=(extra={})=>({job_id:'j',incident_id:'i',analysis_id:'a',status:'queued',purpose:'explanation',response:null,validation:{},...extra})
 function fixture(){const calls=[];const api={listIncidents:async input=>{calls.push(input);return ok({items:[item('i')],coverage:[{state:'partial'}],page})},getIncident:async input=>ok(detail(input.path.incident_id)),listAnalyses:async()=>ok({items:[],page}),getAnalysis:async()=>ok(analysis()),createAnalysis:async()=>fail('AI_UNAVAILABLE'),cancelAnalysis:async()=>ok(analysis({status:'cancelled'}))};return {api,calls,model:new FollowupModel(api,'j',false)}}
 const defer=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolve:r=>resolve(r)}}
+test('AI input failures distinguish unclassified anchors from ambiguous incidents',()=>{
+ const prefix='AI_INPUT_INVALID: 로그의 필수 시각·소속 또는 사건 연결을 확인하지 못해 분석 입력을 만들 수 없습니다. '
+ assert.match(analysisFailure(prefix+'INCIDENT_ANCHOR_NOT_CLASSIFIED: missing','a'),/사건 후보로 분류되지 않음/)
+ assert.match(analysisFailure(prefix+'INCIDENT_ANCHOR_AMBIGUOUS: duplicate','a'),/여러 AI 사건 후보/)
+ assert.match(analysisFailure(prefix+'timestamp missing','a'),/시각을 확인하지 못함/)
+})
 test('real incident filters and opaque cursors, partial coverage and null classification preserved; no AI auto-call',async()=>{const f=fixture();await f.model.list({execution_id:'p',candidate_type:'error'},'opaque');assert.deepEqual(f.calls[0].query,{execution_id:'p',candidate_type:'error',limit:100,cursor:'opaque'});assert.equal(f.model.snapshot().incidents.data.items[0].classification,null);await f.model.select('i');assert.equal(f.model.snapshot().incident.data.incident.metrics.zero,0);assert.equal(f.model.snapshot().analyses.data.items.length,0)})
 test('empty/no-files and stale cursor errors never become a normal analysis',async()=>{const f=fixture();f.api.listIncidents=async()=>ok({items:[],coverage:[{state:'no_files'}],page});await f.model.list();assert.equal(f.model.snapshot().incidents.data.coverage[0].state,'no_files');f.api.listIncidents=async()=>fail('CURSOR_STALE');await f.model.list();assert.equal(f.model.snapshot().incidents.data,null);assert.match(f.model.snapshot().incidents.error,/첫 페이지/)})
 test('foreign incidents, duplicate IDs and wrong-filter response rejected',async()=>{for(const items of [[{...item('i'),job_id:'other'}],[item('i'),item('i')],[{...item('i'),candidate_type:'alarm'}]]){const f=fixture();f.api.listIncidents=async()=>ok({items,coverage:[],page});await f.model.list({candidate_type:'error'});assert.equal(f.model.snapshot().incidents.data,null);assert.ok(f.model.snapshot().incidents.error)}})

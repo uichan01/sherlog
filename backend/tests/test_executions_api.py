@@ -250,6 +250,26 @@ def test_process_key_and_day_counts_leave_start_less_process_apart(prepared):
     assert valid(client.get(JOB + '/summary'), 'JobSummary')['process_counts'] == {'proc': 2, 'post': 1, 'orphan_end': 1}
 
 
+def test_process_key_uses_validated_recipe_prefix_from_ai_profile(prepared):
+    client, runtime, _ = prepared
+    def save(unit):
+        run(unit, 'proc-prefix', ordinal=2, attrs={
+            'lot': 'L7', 'recipe_reference_prefix': 'L7_PJ2@261006180002/Module1/RUN/Process/'})
+        run(unit, 'post-prefix', ordinal=3, group=None, process_type='POST', attrs={
+            'recipe_reference_prefix': 'PJ3@261006180003/Module1/RUN/Post/'})
+        run(unit, 'wrong-lot', ordinal=4, attrs={
+            'lot': 'L8', 'recipe_reference_prefix': 'L9_PJ4@261006180004/Module1/RUN/Process/'})
+        run(unit, 'unknown-format', ordinal=5, attrs={
+            'recipe_reference_prefix': 'L10@time/Module1/RUN/Process/'})
+    runtime.database.write(save)
+    keys = {row['execution_id']: row['attributes']['process_key'] for row in
+            valid(client.get(JOB + '/executions'), 'ExecutionPage')['items']}
+    assert keys['proc-prefix']['value'] == 'L7_PJ2@261006180002'
+    assert keys['post-prefix']['value'] == 'PJ3@261006180003'
+    assert keys['wrong-lot']['state'] == 'missing'
+    assert keys['unknown-format']['state'] == 'missing'
+
+
 @pytest.mark.parametrize('kind,stamps', [
     ('process_run', ['2026-10-06T18:00:00.5'] * 4),
     ('alarm_act', [f'2026-10-06T23:{minute:02d}:00' for minute in range(4)]),

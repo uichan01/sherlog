@@ -46,7 +46,9 @@ class ProfileProposalRequest(ApiModel):
 class ProfileProposalProgress(ApiModel):
     progress_id: UUID
     status: Literal['running', 'completed', 'failed']
-    stage: Literal['checking_files', 'reading_samples', 'preparing_input', 'generating', 'validating', 'saving', 'completed', 'failed']
+    stage: Literal['checking_files', 'reading_samples', 'preparing_input', 'generating', 'validating', 'full_trial', 'repairing_full_trial', 'saving', 'completed', 'failed']
     percent: int = Field(ge=0, le=100)
     completed_kinds: int = Field(ge=0, le=3)
     total_kinds: int = 3
+    repair_attempt: int = Field(default=0, ge=0, le=5)
+    max_repair_attempts: int = 5

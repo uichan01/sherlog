@@ -130,7 +130,8 @@ class ProfileService:
         chosen = available if full else quick_check_files(available)
         sample_files = quick_check_files(available)
         jobs = [FileJob(root_dir(roots[file.source_root]['path_template']) / file.source_file,file,
-                        pm=None if file.log_type == 'alarm' else module.pm) for file in chosen]
+                        pm=None if file.log_type == 'alarm' else module.pm) for file in chosen
+                if not (full and file.log_type is None and not file.source_file.lower().endswith('.log'))]
         sample_jobs = [FileJob(root_dir(roots[file.source_root]['path_template']) / file.source_file,file,
                         pm=None if file.log_type == 'alarm' else module.pm) for file in sample_files]
         probe_files = [{'path':str(job.path),'base':str(root_dir(roots[job.log_file.source_root]['path_template']))}

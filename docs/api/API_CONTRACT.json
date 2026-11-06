@@ -4020,7 +4020,7 @@
               "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
               "minLength": 1
             },
-            "description": ""
+            "description": "공정 실행 ID면 해당 공정과 하위 Step·Function·Subfunction에 연결된 사건을 함께 조회한다. 그 밖의 실행 ID는 해당 실행의 사건만 조회한다."
           },
           {
             "name": "candidate_type",
@@ -8338,10 +8338,12 @@
         "properties": {
           "progress_id": {"type": "string", "format": "uuid"},
           "status": {"type": "string", "enum": ["running", "completed", "failed"]},
-          "stage": {"type": "string", "enum": ["checking_files", "reading_samples", "preparing_input", "generating", "validating", "saving", "completed", "failed"]},
+          "stage": {"type": "string", "enum": ["checking_files", "reading_samples", "preparing_input", "generating", "validating", "full_trial", "repairing_full_trial", "saving", "completed", "failed"]},
           "percent": {"type": "integer", "minimum": 0, "maximum": 100},
           "completed_kinds": {"type": "integer", "minimum": 0, "maximum": 3},
-          "total_kinds": {"type": "integer", "default": 3}
+          "total_kinds": {"type": "integer", "default": 3},
+          "repair_attempt": {"type": "integer", "minimum": 0, "maximum": 5, "default": 0},
+          "max_repair_attempts": {"type": "integer", "default": 5}
         },
         "required": ["progress_id", "status", "stage", "percent", "completed_kinds"]
       },
@@ -10272,6 +10274,17 @@
         ],
         "title": "AnalysisResponse"
       },
+      "AnalysisProgress": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "stage": {"type": "string", "enum": ["queued", "preparing_input", "searching", "judging", "validating", "completed"]},
+          "percent": {"type": "integer", "minimum": 0, "maximum": 100},
+          "round": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}], "default": null},
+          "total_rounds": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}], "default": null}
+        },
+        "required": ["stage", "percent"]
+      },
       "Analysis": {
         "allOf": [
           {
@@ -10542,6 +10555,9 @@
               }
             ],
             "title": "Finished At"
+          },
+          "progress": {
+            "anyOf": [{"$ref": "#/components/schemas/AnalysisProgress"}, {"type": "null"}]
           }
         },
         "additionalProperties": false,

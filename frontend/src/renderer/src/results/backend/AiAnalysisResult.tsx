@@ -1,7 +1,7 @@
 import type { ApiAnalysis, ApiAnalysisResponse, ApiCitation, ApiEvidenceRef } from '../../../../shared/api-types.ts'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
-import { classifications, purposes } from './followupModel.ts'
+import { classifications } from './followupModel.ts'
 import { TobyAnalysisDetails } from './TobyAnalysisDetails'
 import { TobyRetrievalHistory } from './TobyRetrievalHistory'
 
@@ -49,7 +49,7 @@ export function AiAnalysisResult({ analysis, response, onEvidence }: {
     <header className="actual-ai-heading">
       <div><Badge className="actual-ai-badge">AI 추정</Badge><h3>선택 사건 원인 분석</h3></div>
     </header>
-    <p className="actual-ai-summary">원인 후보 {candidateCount}개 · 근거 강도와 근거 수는 원인일 확률 아님</p>
+    <p className="actual-ai-summary">원인 후보 {candidateCount}개</p>
 
     {toby ? <TobyAnalysisDetails toby={toby} onEvidence={onEvidence}/> : <>
     {response.selection_reason && <section className="actual-ai-selection" aria-label="AI 선별 설명">
@@ -89,7 +89,6 @@ export function AiAnalysisResult({ analysis, response, onEvidence }: {
     </section>
 
     <details className="actual-ai-limitations"><summary>분석 한계 · {response.limitations.length}개</summary>{response.limitations.length ? <ul>{response.limitations.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul> : <p>저장된 분석 한계 없음</p>}</details>
-    <p className="actual-ai-meta">{shown(analysis.model)} · {purposes[analysis.purpose]} · 프롬프트 {shown(analysis.prompt_version)} · 인용 위치 검증 완료{toby && ' · 인과관계 정확성은 별도 검토 필요'}</p>
     <details className="actual-ai-validation"><summary>분석 정보 · 저장된 검증 보고서</summary>
       <dl className="actual-ai-roles"><dt>분석 ID</dt><dd>{analysis.analysis_id}</dd>
         <dt>작업 / 사건 ID</dt><dd>{analysis.job_id}<br/>{analysis.incident_id}</dd>

@@ -463,7 +463,7 @@ AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
 | path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
-| query | `execution_id` | string | 아니오 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| query | `execution_id` | string | 아니오 | 공정 실행 ID면 해당 공정과 하위 Step·Function·Subfunction에 연결된 사건을 함께 조회한다. 그 밖의 실행 ID는 해당 실행의 사건만 조회한다. |
 | query | `candidate_type` | string | 아니오 |  |
 | query | `classification` | string | 아니오 | API 제안 코드: 핵심 오류 / 특이사항 / 관련 알람 / 참고 알람. AI와 BE 합의 대상. |
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
@@ -1227,10 +1227,12 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `progress_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `status` | string | 예 |  값: running, completed, failed |
-| `stage` | string | 예 |  값: checking_files, reading_samples, preparing_input, generating, validating, saving, completed, failed |
+| `stage` | string | 예 |  값: checking_files, reading_samples, preparing_input, generating, validating, full_trial, repairing_full_trial, saving, completed, failed |
 | `percent` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `completed_kinds` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `total_kinds` | integer | 아니오 |  기본값: 3 |
+| `repair_attempt` | integer | 아니오 |  기본값: 0 |
+| `max_repair_attempts` | integer | 아니오 |  기본값: 5 |
 
 ### `ProfileRecord`
 
@@ -1557,6 +1559,15 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `engine` | string | 아니오 |  값: evidence, toby 기본값: "evidence" |
 | `toby` | TobyExplanation / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
+### `AnalysisProgress`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `stage` | string | 예 |  값: queued, preparing_input, searching, judging, validating, completed |
+| `percent` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `round` | integer / null | 아니오 |  기본값: null |
+| `total_rounds` | integer / null | 아니오 |  기본값: null |
+
 ### `Analysis`
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
@@ -1573,6 +1584,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `error_message` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `requested_at` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `finished_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `progress` | AnalysisProgress / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `ExecutionRef`
 
