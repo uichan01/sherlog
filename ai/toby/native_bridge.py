@@ -60,10 +60,14 @@ def build_corpus(unit, job_id, *, max_events, allow_unpositioned=False):
                 raise ValueError('Duplicate native source identity')
             event_ids[eid], source_roots[eid] = row['event_id'], row['source_root']
             reverse[row['event_id']] = eid
+            # Alarm activation and message severity/content are separate axes.
+            # Keep the raw "Warning" body, but classify the ACT event as alarm.
+            if row.get('event_type') == 'alarm_act':
+                db.execute("UPDATE events SET kind='alarm' WHERE id=?", (eid,))
             # DATA's approved header severity can expose an error even when
             # native message keywords do not. This is a candidate observation.
             basis = error_signal(row['message'], event_type=row.get('event_type'), attrs=json.loads(row.get('attrs_json', '{}')))
-            if basis:
+            if basis and row.get('event_type') != 'alarm_act':
                 db.execute("UPDATE events SET kind='error' WHERE id=? AND kind NOT IN ('run','end','step_start')", (eid,))
         db.commit()
         reconstruct(db)
@@ -171,8 +175,10 @@ def build_snapshot(unit, job_id, incident_id, *, max_events):
                     ('ABORTED_EXECUTION', 'END_NOT_RECORDED', 'OPEN_AT_CAPTURE_END')]
         if boundary:
             candidates = boundary
-        if len(candidates) != 1:
-            raise TobyInputError('사건을 Toby 실행·원문에 유일하게 연결하지 못했습니다.')
+        if not candidates:
+            raise TobyInputError('INCIDENT_ANCHOR_NOT_CLASSIFIED: 사건 기준 원문은 읽었지만 Toby의 오류·알람·실행 사건 후보에 포함되지 않았습니다.')
+        if len(candidates) > 1:
+            raise TobyInputError('INCIDENT_ANCHOR_AMBIGUOUS: 같은 사건 기준 원문에 둘 이상의 Toby 사건 후보가 연결되어 하나를 확정할 수 없습니다.')
         executions = {}
         for row in _rows(unit, 'SELECT * FROM execution WHERE job_id=?', (job_id,)):
             try:
@@ -187,6 +193,16 @@ def build_snapshot(unit, job_id, incident_id, *, max_events):
                       _rows(unit, 'SELECT event_id,ts FROM parsed_event WHERE job_id=?', (job_id,))
                       if row['event_id'] in reverse}
         incident = candidates[0]
+        # The backend knows whether its selected capture was complete. Toby's
+        # local corpus can only see an open Run at its own edge, so preserve a
+        # backend-confirmed missing End for the uniquely mapped same execution.
+        if (backend_run is not None and run_id is not None
+                and incident['execution_id'] == run_id
+                and backend_run['pairing_status'] == 'missing_end'
+                and incident['kind'] == 'OPEN_AT_CAPTURE_END'):
+            incident = {**incident, 'kind': 'END_NOT_RECORDED',
+                        'detail': 'Backend observed no End in the completed capture'}
+            db.execute("UPDATE executions SET status='END_NOT_RECORDED' WHERE id=?", (run_id,))
         metrics = json.loads(backend.get('metrics_json', '{}'))
         if metrics.get('rule_id') == 'error_signal_candidate':
             incident = {**incident,'kind':'ERROR_SIGNAL_CANDIDATE',

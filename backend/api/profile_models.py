@@ -9,6 +9,7 @@ from api.settings_models import RootConfig
 from parsing.models import LogFile
 from parsing.profile import ParsingProfile
 from parsing.validator import ProfileReport
+from parsing.full_trial import FullTrial
 
 NonEmpty = Annotated[str, Field(min_length=1)]
 
@@ -43,6 +44,7 @@ class ProfileValidation(ApiModel):
     roots: dict[str, RootConfig]
     files: list[LogFile]
     allow_alarm_unavailable: bool
+    full_trial: FullTrial | None = None
 
 
 class ProfileRecord(ApiModel):
@@ -55,6 +57,7 @@ class ProfileRecord(ApiModel):
 class ProfileValidationRequest(ApiModel):
     selection: Selection
     allow_alarm_unavailable: bool = Field(json_schema_extra={'default': False})
+    full: bool = Field(default=False, json_schema_extra={'default': False})
 
 
 def draft_schema(schema, manual=False):

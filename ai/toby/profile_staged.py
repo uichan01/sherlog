@@ -260,10 +260,16 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                     rule_examples={key:[dict(source_file=row['source_file'],line_no=row['line_no'])
                                         for row in groups_by_id[owners[key]]['lines']] for key in rules}
                     checked=await runner.run(dict(profile=candidate.model_dump(mode='json'),sample=sample,
-                        protected=protected,context=context,resolve_order=True,rule_examples=rule_examples),worker=CHECK_WORKER)
+                        protected=protected,context=context,resolve_order=True,rule_examples=rule_examples,
+                        recover_alarm=final_review and retry==MAX_REPAIRS),worker=CHECK_WORKER)
                     if 'error' in checked:
                         raise InvalidProposalResponse('Generated rules could not be validated')
                     source_repairs.update({item['rule_id']:item for item in checked.get('server_rule_repairs',[])})
+                    for item in checked.get('server_rule_repairs',[]):
+                        if item.get('repair_kind')=='source_observed_alarm_frame':
+                            owner=row_owner.get((item['source_file'],item['line_no']))
+                            if owner:
+                                owners[item['rule_id']]=owner
                     rules={item['id']:GeneratedRule.model_validate(item).model_copy(update={'template':''})
                            for item in checked['compiled_profile']['log_types'][0]['rules']}
                     shadowed={issue['rule_id'] for issue in checked['issues']

@@ -5,7 +5,7 @@ import time
 
 from pydantic import BaseModel, ValidationError
 
-from api.analysis_models import AnalysisResponse, AnalysisSummaryPage
+from api.analysis_models import AnalysisProgress, AnalysisResponse, AnalysisSummaryPage
 from api.analysis_provider import AnalysisPlan, AnalysisValidation, AnalysisInputInvalid, CONTEXT_TOKENS, OUTPUT_TOKENS
 from api.analysis_repository import AnalysisRepository, MESSAGES, duplicate
 from api.catalog_paging import digest, invalid_cursor
@@ -33,6 +33,7 @@ class Work:
     children: set = field(default_factory=set)
     coordinator_done: bool = False
     cancel_code: str = 'USER_CANCELLED'
+    progress: AnalysisProgress = field(default_factory=lambda: AnalysisProgress(stage='queued', percent=0))
 
 
 class AnalysisService:
@@ -51,6 +52,13 @@ class AnalysisService:
         self.admissions = set()
         self.tasks = set()
         self.publications = set()
+
+    @staticmethod
+    def _set_progress(work, stage, percent, round_no=None, total_rounds=None):
+        if work.signal.is_set() or percent < work.progress.percent:
+            return
+        work.progress = AnalysisProgress(stage=stage, percent=percent,
+            round=round_no, total_rounds=total_rounds)
 
     def _release(self, work):
         if work.coordinator_done and not work.children and self.owned.get(work.key) is work:
@@ -194,9 +202,17 @@ class AnalysisService:
         try:
             if work.signal.is_set() or not await self.repository.start(context.job_id, work.analysis_id):
                 raise RequestCancelled()
+            self._set_progress(work, 'preparing_input', 5)
             if getattr(work.provider, 'engine', None) == 'toby':
                 from api.toby_response import public_response, validation_report, verify_stored_sources
-                result = await self._invoke(work, work.provider.explain(self.database, context, work.deadline))
+                loop = asyncio.get_running_loop()
+                def progress(stage, percent, round_no=None, total_rounds=None):
+                    try:
+                        loop.call_soon_threadsafe(self._set_progress, work, stage, percent, round_no, total_rounds)
+                    except RuntimeError:
+                        pass  # An interrupted server cannot publish stale progress.
+                result = await self._invoke(work, work.provider.explain(self.database, context, work.deadline, progress=progress))
+                self._set_progress(work, 'validating', 95)
                 await self.repository.attach_toby_audit(context.job_id, work.analysis_id, result)
                 response = public_response(result)
                 if len(response.model_dump_json().encode('utf-8')) > self.repository.max_bytes:
@@ -248,6 +264,11 @@ class AnalysisService:
         with self.budget.snapshot() as unit:
             value = self.repository.get_unit(unit, job_id, analysis_id)
             self.budget.bounded(value)
+            if value.status in ('queued', 'running'):
+                work = next((item for item in self.owned.values()
+                    if item.key[0] == job_id and item.analysis_id == analysis_id), None)
+                if work is not None:
+                    value = value.model_copy(update={'progress':work.progress})
             return value
 
     def list(self, job_id, incident_id, limit, cursor):

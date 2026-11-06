@@ -49,8 +49,17 @@ class IncidentService:
         with self.budget.snapshot() as unit:
             saved = job_row(unit, job_id)
             execution_id = filters.get('execution_id')
-            if execution_id is not None and unit.scalar('SELECT 1 FROM execution WHERE job_id=? AND execution_id=?', (job_id, execution_id)) is None:
-                raise ApiError(404, 'RESOURCE_NOT_FOUND', '실행을 찾을 수 없습니다.')
+            related_ids = None
+            if execution_id is not None:
+                selected = unit.fetchone('SELECT execution_type FROM execution WHERE job_id=? AND execution_id=?', (job_id, execution_id))
+                if selected is None:
+                    raise ApiError(404, 'RESOURCE_NOT_FOUND', '실행을 찾을 수 없습니다.')
+                if selected['execution_type'] == 'process':
+                    related_ids = {row['execution_id'] for row in unit.fetchall('''WITH RECURSIVE related(execution_id) AS (
+                        SELECT execution_id FROM execution WHERE job_id=? AND execution_id=?
+                        UNION SELECT e.execution_id FROM execution e JOIN related r ON e.parent_execution_id=r.execution_id
+                        WHERE e.job_id=?
+                    ) SELECT execution_id FROM related''', (job_id, execution_id, job_id))}
             candidates = self._summaries(unit, job_id)
             config = json.loads(saved['config_json'])
             job = Job(**{k: saved[k] for k in ('job_id', 'profile_version', 'module_id', 'target_date', 'status', 'stage', 'progress', 'created_at', 'started_at', 'finished_at')},
@@ -62,7 +71,9 @@ class IncidentService:
             provisional = saved['status'] in ACTIVE
             if cursor and provisional:
                 stale()
-            items = [r for r in candidates if all(v is None or getattr(r, k) == v for k, v in filters.items())]
+            items = [r for r in candidates if (related_ids is None or r.execution_id in related_ids)
+                     and all(v is None or (k == 'execution_id' and related_ids is not None) or getattr(r, k) == v
+                             for k, v in filters.items())]
             start, end = 0, min(limit, len(items))
             if anchor:
                 index = anchor[0] - 1

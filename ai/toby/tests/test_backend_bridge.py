@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 from ai.toby.backend_bridge import (_raw_ids_in_model_requests, analyze_stored_incident,
                                     _legacy_build_normal_reference as build_normal_reference,
-                                    _legacy_build_snapshot as build_snapshot)
+                                    _legacy_build_snapshot as build_snapshot,
+                                    build_snapshot as native_build_snapshot)
 from ai.toby.parallel_evidence_tools import InvestigationToolsV3
 
 
@@ -83,6 +84,38 @@ class BackendBridgeTest(unittest.TestCase):
             initial = tools.initial()
             self.assertEqual(initial["anchor"]["id"], snapshot.incident["anchor_event_id"])
             self.assertIn(row["id"], [x["id"] for x in initial["protected_raw_events"]])
+        finally:
+            snapshot.close()
+
+    def test_missing_process_end_is_analyzable_when_next_run_is_observed(self):
+        self.be.execute("UPDATE execution SET end_event_id=NULL,pairing_status='missing_end' WHERE execution_id='proc'")
+        self.be.execute("UPDATE parsed_event SET message='Process status pending',status=NULL WHERE event_id='Module1/sequence_10.log:7'")
+        self.be.execute("INSERT INTO parsed_event VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+            'job','Module1/sequence_10.log:8','seq','proc',8,'Module1',
+            '2026-11-02T10:00:07.000','FNC_PROC',None,None,'PROC',
+            'FNC_PROC ===> Run PROCESS mode.','{}'))
+        self.be.execute("UPDATE incident SET candidate_type='structure' WHERE incident_id='inc'")
+        self.be.execute("DELETE FROM incident_evidence WHERE incident_id='inc'")
+        self.be.execute("INSERT INTO incident_evidence VALUES(?,?,?,?)",
+                        ('job','inc','Module1/sequence_10.log:1','trigger'))
+        snapshot=native_build_snapshot(self.be,'job','inc')
+        try:
+            self.assertEqual(snapshot.incident['kind'],'END_NOT_RECORDED')
+            self.assertIsNone(snapshot.db.execute(
+                "SELECT end_event_id FROM executions WHERE id=?",(snapshot.incident['execution_id'],)).fetchone()[0])
+        finally:
+            snapshot.close()
+
+    def test_complete_capture_missing_end_keeps_backend_observation(self):
+        self.be.execute("UPDATE execution SET end_event_id=NULL,pairing_status='missing_end' WHERE execution_id='proc'")
+        self.be.execute("UPDATE parsed_event SET message='Process status pending',status=NULL WHERE event_id='Module1/sequence_10.log:7'")
+        self.be.execute("UPDATE incident SET candidate_type='structure' WHERE incident_id='inc'")
+        self.be.execute("DELETE FROM incident_evidence WHERE incident_id='inc'")
+        self.be.execute("INSERT INTO incident_evidence VALUES(?,?,?,?)",
+                        ('job','inc','Module1/sequence_10.log:1','trigger'))
+        snapshot=native_build_snapshot(self.be,'job','inc')
+        try:
+            self.assertEqual(snapshot.incident['kind'],'END_NOT_RECORDED')
         finally:
             snapshot.close()
 

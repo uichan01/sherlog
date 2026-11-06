@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import sqlite3
 import subprocess
 import sys
@@ -48,9 +49,9 @@ class TobyProvider:
                     context_version=self.context_version, tokenizer_version=self.tokenizer_version,
                     rounds=self.rounds)
 
-    async def explain(self, database, context, deadline):
+    async def explain(self, database, context, deadline, *, progress=None):
         stop = threading.Event()
-        task = asyncio.create_task(asyncio.to_thread(self._explain, database, context, deadline, stop))
+        task = asyncio.create_task(asyncio.to_thread(self._explain, database, context, deadline, stop, progress))
         try:
             return await asyncio.shield(task)
         except asyncio.CancelledError:
@@ -61,7 +62,9 @@ class TobyProvider:
                 pass
             raise
 
-    def _explain(self, database, context, deadline, stop):
+    def _explain(self, database, context, deadline, stop, progress=None):
+        if progress:
+            progress('preparing_input', 5)
         def runner(db, incident, normal, **options):
             if stop.is_set() or time.monotonic() >= deadline:
                 raise TimeoutError()
@@ -80,6 +83,8 @@ class TobyProvider:
                 if os.name == 'nt':
                     options['creationflags'] = subprocess.CREATE_NO_WINDOW
                 process = subprocess.Popen([sys.executable, '-m', 'api.toby_worker', str(folder)], **options)
+                if progress:
+                    progress('searching', 15, 1, self.rounds)
                 lines = queue.Queue()
                 def reader():
                     for line in process.stdout:
@@ -98,6 +103,14 @@ class TobyProvider:
                             message = json.loads(lines.get(timeout=.05))
                         except queue.Empty:
                             continue
+                        if progress:
+                            user = message['messages'][-1]['content']
+                            match = re.search(r'\[ROUND (\d+)/(\d+)\]\s*$', user)
+                            if match:
+                                number, total = map(int, match.groups())
+                                progress('searching', min(80, 20 + int(60 * (number - 1) / max(1, total))), number, total)
+                            else:
+                                progress('judging', 85)
                         tokens = self.count_tokens(message['model'], message['messages'])
                         if type(tokens) is not int or tokens < 0:
                             raise ValueError('Invalid model token count')
@@ -110,7 +123,10 @@ class TobyProvider:
                     result_file = folder / 'result.json'
                     if result_file.stat().st_size > 16 * 1024 * 1024:
                         raise ValueError('Toby audit exceeds storage budget')
-                    return json.loads(result_file.read_text(encoding='utf-8'))
+                    result = json.loads(result_file.read_text(encoding='utf-8'))
+                    if progress:
+                        progress('validating', 92)
+                    return result
                 finally:
                     if process.poll() is None:
                         process.kill()

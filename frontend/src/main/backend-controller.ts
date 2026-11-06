@@ -199,7 +199,7 @@ export class BackendController {
       run.requests.add(req)
       req.on('error', () => finish(localError('BACKEND_REQUEST_FAILED')))
       timer = setTimeout(() => { req.destroy(); finish(localError('BACKEND_REQUEST_TIMEOUT')) },
-        operationId === 'proposeProfile' || operationId === 'createAnalysis' ? 130_000 : operationId === 'validateProfile' ? 70_000 : 10_000)
+        operationId === 'proposeProfile' ? 930_000 : operationId === 'createAnalysis' ? 130_000 : operationId === 'validateProfile' ? (JSON.parse(prepared.body || '{}').full ? 650_000 : 70_000) : 10_000)
       req.end(prepared.body)
     })
   }

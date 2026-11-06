@@ -6,12 +6,12 @@ const logs={moduleId:'PM1',date:'20261015',resolvedPath:'C:/logs/20261015',dataS
 const files=['sequence','submodule','alarm'].map(kind=>({source_root:'PM1',source_file:`20261015/${kind}.log`,date:logs.date,size:100,mtime:1}))
 const ok=(data)=>({ok:true,status:200,data,etag:'"1"'}),failure=code=>({ok:false,status:503,error:{code}})
 function fixture(){const calls=[],settings={modules:[{module_id:'PM1',equipment_id:'EQ1',pm:'PM1',root:{path_template:'C:/logs/{날짜}'}}],alarm_roots:{},defaults:{ai_enabled:true}}
- const api={getSettings:async()=>ok(settings),listCatalogFiles:async input=>{calls.push(['list',input]);return ok({items:files,page:{provisional:false,next_cursor:null,previous_cursor:null},total_files:3})},proposeProfile:async input=>{calls.push(['propose',input]);return ok({profile_version:'candidate-v1',profile:{name:'candidate',version:1,source:'llm',status:'draft'},validation:null,generation:{}})}}
+ const api={getSettings:async()=>ok(settings),listCatalogFiles:async input=>{calls.push(['list',input]);return ok({items:files,page:{provisional:false,next_cursor:null,previous_cursor:null},total_files:3})},proposeProfile:async input=>{calls.push(['propose',input]);return ok({profile_version:'candidate-v1',profile:{name:'candidate',version:1,source:'llm',status:'draft'},validation:null,generation:{}})},getProfileProposalProgress:async()=>ok({progress_id:'unused',status:'running',stage:'generating',percent:30,completed_kinds:0,total_kinds:3,repair_attempt:0,max_repair_attempts:5}),validateProfile:async input=>{calls.push(['validate',input]);return ok({selection:{module_id:logs.moduleId,target_date:logs.date},full_trial:{can_approve:true}})}}
  const model=new ProposalModel(api,logs);return {api,model,calls,settings}
 }
 async function ready(f){await f.model.loadAll();f.model.edit({name:'candidate',version:1,instructions:'custom request'});for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i])}
 test('requires explicit types; forwards registered relative references and reproposal feedback',async()=>{
- const f=fixture();await f.model.loadAll();f.model.edit({name:'candidate'});assert.match(f.model.reason(),/각각/);assert.equal(await f.model.propose(),null);assert.equal(f.calls.length,1);for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i]);assert.equal(f.model.reason(),'');f.model.edit({instructions:'custom request'});assert.equal(await f.model.propose(),'candidate-v1');assert.deepEqual(f.calls.at(-1)[1].body,{name:'candidate',version:1,samples:{module_id:'PM1',target_date:logs.date,files:files.map((file,i)=>({source_root:file.source_root,source_file:file.source_file,log_type:['sequence','submodule','alarm'][i]}))},instructions:'custom request'});f.model.dispose()
+  const f=fixture();await f.model.loadAll();f.model.edit({name:'candidate'});assert.match(f.model.reason(),/각각/);assert.equal(await f.model.propose(),null);assert.equal(f.calls.length,1);for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i]);assert.equal(f.model.reason(),'');f.model.edit({instructions:'custom request'});assert.equal(await f.model.propose(),'candidate-v1');const submitted=f.calls.find(([name])=>name==='propose')[1].body;assert.match(submitted.progress_id,/^[0-9a-f-]{36}$/);assert.deepEqual({...submitted,progress_id:undefined},{name:'candidate',version:1,samples:{module_id:'PM1',target_date:logs.date,files:files.map((file,i)=>({source_root:file.source_root,source_file:file.source_file,log_type:['sequence','submodule','alarm'][i]}))},instructions:'custom request',progress_id:undefined});assert.equal(f.calls.at(-1)[0],'validate');f.model.dispose()
 })
 test('unlisted files and unsupported kinds cannot become samples; reload clears all selections',async()=>{
  const f=fixture();await ready(f);f.model.choose({source_root:'PM1',source_file:'other'},'alarm');f.model.choose(files[0],'unknown');assert.equal(f.model.snapshot().selected.length,3);await f.model.loadAll();assert.equal(f.model.snapshot().selected.length,0);f.model.dispose()
@@ -51,7 +51,7 @@ test('separate alarm references are forwarded unchanged; module files cannot imp
  f.model.choose(files[0],'alarm');assert.equal(f.model.snapshot().selected[0].log_type,'sequence')
  f.model.choose(f.alarmFile,'sequence','alarm');assert.equal(f.model.snapshot().selected.at(-1).log_type,'alarm')
  assert.equal(await f.model.propose(),'candidate-v1')
- assert.deepEqual(f.calls.at(-1)[1].body.samples.files.at(-1),{source_root:'alarm',source_file:files[2].source_file,log_type:'alarm'})
+ assert.deepEqual(f.calls.find(([name])=>name==='propose')[1].body.samples.files.at(-1),{source_root:'alarm',source_file:files[2].source_file,log_type:'alarm'})
  f.model.dispose()
 })
 

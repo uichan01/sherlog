@@ -33,9 +33,9 @@ def _owner_pattern(owner, known):
     return re.escape(owner)
 
 
-def _time_slots(name, rows, header, fmt, owner_span):
+def _time_slots(name, rows, header, fmt, owner_span, *, min_rows=2):
     timestamps = []
-    if len(rows) < 2:
+    if len(rows) < min_rows:
         return []
     for row in rows:
         match = header.match(row.text)
@@ -220,10 +220,15 @@ def generalize_file_patterns(settings, sample, context):
             if not matched:
                 continue
             peer_fact = owners.get(peer, {})
-            if owner_span and (peer_fact.get('status')!='verified' or matched['submodule']!=peer_fact['owner']):
-                break
+            if owner_span:
+                captured_owner=matched['submodule']
+                observed_owners=peer_fact.get('owners', [])
+                if (peer_fact.get('status')=='verified' and captured_owner!=peer_fact['owner']) or (
+                        peer_fact.get('status')!='verified' and (
+                            captured_owner not in known or any(value!=captured_owner for value in observed_owners))):
+                    break
             expected = _time_slots(PurePosixPath(peer).name, peer_rows, header,
-                                   settings.header.ts_format, peer_fact.get('span'))
+                                   settings.header.ts_format, peer_fact.get('span'), min_rows=1)
             expected_values={s['field']:s['value'] for s in expected}
             if any(matched.groupdict().get(s['field']) != expected_values.get(s['field'])
                    for s in slots if s['field']!='submodule'):

@@ -101,4 +101,3 @@
 .log-selection-main .catalog-toolbar .catalog-manage:hover:not(:disabled) { border-color:var(--accent-strong); background:var(--accent-weak); }
 .log-selection-main .catalog-toolbar .catalog-refresh:hover:not(:disabled) { background:var(--fill-hover); }
 .catalog-loading { margin:0; padding:var(--space-3) var(--space-4) 0; }
-

@@ -13,7 +13,7 @@ from parsing.proposal_templates import message_groups
 from parsing.validator import PROCESS_WORD
 from parsing.profile import HeaderRule
 from parsing.proposal_file_ownership import file_owner_evidence, file_owner_problems
-from parsing.proposal_filename_generalization import other_kind_matches
+from parsing.proposal_filename_generalization import other_kind_matches, _time_slots
 
 # Same explicit PROCESS marker recognized by DATA; no equipment/function names.
 PROCESS_BOUNDARY=re.compile(r'\[(?P<submodule>[A-Za-z_][\w.:-]*)\]\s*(?:===>\s*)?'
@@ -222,6 +222,21 @@ def inspect_settings(settings, sample, context):
     ownership = file_owner_evidence(sample, context)
     owner_problems = file_owner_problems(settings, ownership)
     collisions = other_kind_matches(settings, context)
+    source_rows={}
+    for row in {(r.source_file,r.line_no):r for r in sample.block+sample.lines}.values():
+        source_rows.setdefault(row.source_file,[]).append(row)
+    time_problems={}
+    for source, rows in source_rows.items():
+        name=PurePosixPath(source).name
+        owner=ownership.get(source,{})
+        owner_span=owner.get('span') if owner.get('status')=='verified' else None
+        expected=_time_slots(name,rows,header,settings.header.ts_format,owner_span)
+        actual=next((match for rx in patterns if (match:=rx.match(name))),None)
+        if actual:
+            for slot in expected:
+                field=slot['field']
+                if actual.groupdict().get(field)!=slot['value']:
+                    time_problems.setdefault(source,[]).append('missing_file_'+field+'_capture')
     total = 0
     probed=set()
     for group in groups:
@@ -229,7 +244,7 @@ def inspect_settings(settings, sample, context):
             total += 1
             raw = row['text']
             found = header.match(raw)
-            problems=list(owner_problems.get(row['source_file'], []))
+            problems=list(owner_problems.get(row['source_file'], []))+time_problems.get(row['source_file'],[])
             if collisions:
                 problems.append('file_pattern_matches_other_log_type')
             if not any(rx.match(PurePosixPath(row['source_file']).name) for rx in patterns):

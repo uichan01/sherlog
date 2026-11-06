@@ -2,7 +2,7 @@
 
 > API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.
 
-계약 47개 동작 중 구현 47개·계획 0개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
+계약 48개 동작 중 구현 48개·계획 0개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
 
 범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.
 
@@ -155,6 +155,20 @@ profile.status=draft, source=manual만 허용. 같은 version_id는 409. 승인�
 요청 JSON: `ProfileProposalRequest` (아래 DTO 필드표 참조).
 
 성공: `201` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `503`, `504`, `404`.
+
+## `getProfileProposalProgress` — AI 프로파일 후보 생성 단계 조회
+
+`GET /api/profiles/proposals/progress`
+
+구현: implemented · 단계: P0 · 담당: BE 1 + FE · 화면: SC-02a · 요구사항: FR-05
+
+실제로 완료된 처리 단계의 진행률. LLM 호출 시간의 예상 완료율은 아니다. 조회는 생성 작업을 변경하거나 취소하지 않는다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| query | `progress_id` | string | 예 |  |
+
+성공: `200` ProfileProposalProgress. 오류: `404`.
 
 ## `getProfile` — 프로파일 상세
 
@@ -465,7 +479,7 @@ AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
 | path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
-| query | `execution_id` | string | 아니오 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
+| query | `execution_id` | string | 아니오 | 공정 실행 ID면 해당 공정과 하위 Step·Function·Subfunction에 연결된 사건을 함께 조회한다. 그 밖의 실행 ID는 해당 실행의 사건만 조회한다. |
 | query | `candidate_type` | string | 아니오 |  |
 | query | `classification` | string | 아니오 | API 제안 코드: 핵심 오류 / 특이사항 / 관련 알람 / 참고 알람. AI와 BE 합의 대상. |
 | query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
@@ -1221,6 +1235,20 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `version` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `samples` | SampleSelection | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `instructions` | string | 아니오 | 재제안 보완 요청. 원문 전체나 키를 받지 않음. 기본값: "" |
+| `progress_id` | string / null | 아니오 | 선택적 진행 상태 조회용 임의 UUID. 결과 식별자로 사용하지 않음. |
+
+### `ProfileProposalProgress`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `progress_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `status` | string | 예 |  값: running, completed, failed |
+| `stage` | string | 예 |  값: checking_files, reading_samples, preparing_input, generating, validating, full_trial, repairing_full_trial, saving, completed, failed |
+| `percent` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `completed_kinds` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `total_kinds` | integer | 아니오 |  기본값: 3 |
+| `repair_attempt` | integer | 아니오 |  기본값: 0 |
+| `max_repair_attempts` | integer | 아니오 |  기본값: 5 |
 
 ### `ProfileRecord`
 
@@ -1237,6 +1265,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `selection` | Selection | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `allow_alarm_unavailable` | boolean | 예 | 알람만 읽을 수 없을 때 명시적 경고를 수락. 기본값: false |
+| `full` | boolean | 아니오 |  기본값: false |
 
 ### `ProfileValidation`
 
@@ -1249,6 +1278,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `roots` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `files` | LogFile[] | 예 | 샘플 범위의 파일 크기·mtime. 승인 직전 변경 시 재검증. |
 | `allow_alarm_unavailable` | boolean | 예 | 검증 때 수락한 알람 미관측 경고. |
+| `full_trial` | FullTrial / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `BaselineChoice`
 
@@ -1547,6 +1577,15 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `engine` | string | 아니오 |  값: evidence, toby 기본값: "evidence" |
 | `toby` | TobyExplanation / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
+### `AnalysisProgress`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `stage` | string | 예 |  값: queued, preparing_input, searching, judging, validating, completed |
+| `percent` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `round` | integer / null | 아니오 |  기본값: null |
+| `total_rounds` | integer / null | 아니오 |  기본값: null |
+
 ### `Analysis`
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
@@ -1563,6 +1602,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `error_message` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `requested_at` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `finished_at` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `progress` | AnalysisProgress / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `ExecutionRef`
 
@@ -2455,3 +2495,19 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `ts` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `FullTrial`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `files` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `checked_files` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `lines` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unparsed_lines` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `partial_lines` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `failed_files` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `pair_statuses` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `missing_metadata` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `examples` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `can_approve` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `file_captures` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |

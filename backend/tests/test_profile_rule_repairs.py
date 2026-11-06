@@ -89,6 +89,77 @@ def test_string_assignment_is_not_an_execution_start():
     assert checked['examples'][0]['captured']['attrs']==dict(field_name='configuration',field_value='MODE_A')
 
 
+def test_success_word_outside_process_files_is_not_a_process_result():
+    rows=sample(['Retry SUCCESS.'],kind='submodule')
+    rule=dict(id='retry',regex=r'^Retry (?P<status>SUCCESS)\.$',template='',event_type='process_result')
+    profile=candidate([rule],header=HEADER,kind='submodule')
+    profile.log_types[0].process_file_patterns=[r'^proc\.log$']
+    compiled,issues=compile_templates(profile,rows)
+    checked=check_sample(rows,compiled)
+    assert 'missing_process_file_pattern' in checked['issues'][0]['problems']
+    location=dict(source_file=rows.block[0].source_file,line_no=rows.block[0].line_no)
+    fixed,repairs=repair_supported_rules(compiled,{**checked,'issues':checked['issues']+issues},
+        {'retry':['Retry SUCCESS.']},None,{'retry':[location]})
+    fixed,issues=compile_templates(fixed,rows)
+    assert repairs and not issues
+    assert fixed.log_types[0].rules[0].event_type.value=='info'
+    assert check_sample(rows,fixed)['complete']
+
+
+def test_status_message_without_end_marker_does_not_create_orphan_function_end():
+    rows=sample(['[UNIT_A] TempChk => Disabled!'],kind='submodule')
+    rule=dict(id='state',regex=r'^\[(?P<submodule>[A-Za-z_]\w*)\] (?P<function>[A-Za-z_]\w*) => (?P<status>Disabled)!$',
+              template='',event_type='function_end')
+    profile=candidate([rule],header=HEADER,kind='submodule')
+    compiled,_=compile_templates(profile,rows)
+    checked=check_sample(rows,compiled)
+    assert 'wrong_role:function_end_without_terminal_marker' in checked['issues'][0]['problems']
+    location=dict(source_file=rows.block[0].source_file,line_no=rows.block[0].line_no)
+    fixed,repairs=repair_supported_rules(compiled,checked,{'state':['[UNIT_A] TempChk => Disabled!']},
+                                        None,{'state':[location]})
+    assert repairs and fixed.log_types[0].rules[0].event_type.value=='info'
+    fixed,_=compile_templates(fixed,rows)
+    assert check_sample(rows,fixed)['complete']
+
+
+def test_subfunction_start_and_end_preserve_the_same_complete_name():
+    from analysis.pairing import pair_runs
+    rows=sample(['subfunction4 Start.','subfunction4 End.'],kind='submodule')
+    start=dict(id='start',regex=r'^subfunction(?P<subfunction>\d+) Start\.$',
+               template='',event_type='subfunction_start')
+    end=dict(id='end',regex=r'^(?P<subfunction>\S+) End\.$',
+             template='',event_type='subfunction_end')
+    profile=candidate([start,end],header=HEADER,kind='submodule')
+    compiled,template_issues=compile_templates(profile,rows)
+    checked=check_sample(rows,compiled)
+    assert 'wrong_capture:subfunction' in checked['issues'][0]['problems']
+    assert not template_issues
+    locations={r.id:[dict(source_file=rows.block[0].source_file,line_no=n)]
+               for r,n in zip(compiled.log_types[0].rules,(1,2))}
+    fixed,repairs=repair_supported_rules(compiled,checked,
+        {'start':['subfunction4 Start.'],'end':['subfunction4 End.']},None,locations)
+    fixed,template_issues=compile_templates(fixed,rows)
+    assert not template_issues and len(repairs)==1
+    assert check_sample(rows,fixed)['complete']
+    events=parse_sample_lines([(r.line_no,r.text) for r in rows.block],source_file=rows.block[0].source_file,
+                              log_profile=fixed.log_types[0],profile_version=fixed.version_id)
+    assert [e.attrs['subfunction'] for e in events]==['subfunction4','subfunction4']
+    assert [p.status for p in pair_runs(events,complete=True)]==['paired']
+
+
+def test_process_result_repair_does_not_retype_mixed_process_locations():
+    rows=sample(['Retry SUCCESS.'],kind='submodule')
+    rule=dict(id='retry',regex=r'^Retry (?P<status>SUCCESS)\.$',template='',event_type='process_result')
+    profile=candidate([rule],header=HEADER,kind='submodule')
+    profile.log_types[0].process_file_patterns=[r'^proc\.log$']
+    checked=check_sample(rows,profile)
+    locations=[dict(source_file=rows.block[0].source_file,line_no=1),
+               dict(source_file='20261006/proc.log',line_no=2)]
+    fixed,repairs=repair_supported_rules(profile,checked,
+        {'retry':['Retry SUCCESS.','Retry SUCCESS.']},None,{'retry':locations})
+    assert fixed==profile and not repairs
+
+
 def test_punctuation_record_keeps_its_actual_text_without_an_invented_module():
     rule=dict(id='punctuation',regex=r'^(?P<submodule>\w+) -+$',template='',event_type='process_note')
     rows=sample(['---','---'])
@@ -228,3 +299,20 @@ def test_source_warning_cannot_become_an_error_even_when_regex_matches():
     assert repairs and checked['complete'] and not issues
     assert profile.log_types[0].rules[0].event_type.value=='info'
     assert profile.log_types[0].rules[0].level.value=='WARN'
+
+
+def test_mentor_process_arguments_gain_verified_slot_but_unknown_layout_stays_opaque():
+    from parsing.models import ProcessType
+    lines = sample(['[FUNC_FNC_PROC] ===> Run PROCESS [(@RMS@)]DUMMYLOT003_PJ2@202610071000/TEST_RCP_03.rcp DUMMYLOT003.C01 DUMMYLOT003 12 mode.'],kind='submodule')
+    rule = dict(id='run',regex=r'^\[(?P<submodule>FUNC_FNC_PROC)\] ===> Run PROCESS \[\(@RMS@\)\]'
+                r'(?P<recipe>\S+\.rcp) (?P<args>.*?) mode\.$',template='',event_type='process_run')
+    value = candidate([rule],header=HEADER,kind='submodule')
+    value.log_types[0].process_type_map={'FUNC_FNC_PROC':ProcessType.PROC}
+    fixed,repairs=prepare_source_rules(value,lines)
+    assert repairs
+    match=__import__('re').match(fixed.log_types[0].rules[0].regex,
+        lines.block[0].text.split('] ',1)[1])
+    assert match and match['slot']=='12' and match['wafer']=='DUMMYLOT003.C01'
+    other=sample(['[FUNC_FNC_PROC] ===> Run PROCESS [(@RMS@)]DUMMYLOT003_PJ2@202610071000/TEST_RCP_03.rcp DUMMYLOT003.C01 DUMMYLOT003 mode.'],kind='submodule')
+    unchanged,_=prepare_source_rules(value,other)
+    assert 'slot' not in __import__('re').compile(unchanged.log_types[0].rules[0].regex).groupindex

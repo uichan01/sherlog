@@ -132,6 +132,10 @@ class ExecutionService:
                     break
                 anchor = [rows[-1]['ordinal'], rows[-1]['execution_id']]
             items = items[:limit]
+            if filters['execution_type'] == 'process' and items and job['status'] in TERMINAL:
+                counts = self._candidate_counts(unit, job_id, [item.execution_id for item in items])
+                items = [item.model_copy(update={'metrics': {**item.metrics, 'candidate_count': counts.get(item.execution_id, 0)}})
+                         for item in items]
             if direction == 'before':
                 items.reverse()
             next_cursor = previous_cursor = None
@@ -143,6 +147,20 @@ class ExecutionService:
             result = ExecutionPage(items=items, page={'next_cursor': next_cursor, 'previous_cursor': previous_cursor, 'provisional': provisional})
             self.bounded(result)
             return result
+
+    @staticmethod
+    def _candidate_counts(unit, job_id, process_ids):
+        """One query for the visible page; count exactly the incidents in each process subtree."""
+        rows = unit.fetchall('''WITH RECURSIVE scope(process_id,execution_id) AS (
+            SELECT execution_id,execution_id FROM execution
+            WHERE job_id=? AND execution_type='process' AND execution_id IN (SELECT value FROM json_each(?))
+            UNION
+            SELECT s.process_id,c.execution_id FROM execution c JOIN scope s ON c.parent_execution_id=s.execution_id
+            WHERE c.job_id=?
+        ) SELECT s.process_id,COUNT(i.incident_id) AS candidate_count FROM scope s
+        LEFT JOIN incident i ON i.job_id=? AND i.execution_id=s.execution_id
+        GROUP BY s.process_id''', (job_id, array(process_ids), job_id, job_id))
+        return {row['process_id']: row['candidate_count'] for row in rows}
 
     def summary(self, job_id):
         # Serialize cache fills, not progress polling. AI and feedback never enter

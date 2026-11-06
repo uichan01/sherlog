@@ -40,7 +40,7 @@ dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따�
 | `frontend` | test | `npm ci` → `test:model` → `build:web`(타입 검사 포함) | `cd frontend` → `npm ci` → `npm run test:model` → `npm run build:web` |
 | `api-contract` | test | API 계약·참고 조회 검사, CI 스크립트 테스트(`test_ai_review.py`) | `python scripts/check_api_contract.py` 외 `.gitlab-ci.yml`의 명령 |
 | `ai-review` | test | MR에서만, 코드가 바뀌었을 때. Claude가 리뷰해 MR 댓글 하나를 고쳐 씀. 실패해도 병합을 막지 않음 (2-1) | `python -m unittest discover -s .gitlab -p test_ai_review.py` (API 호출 없이) |
-| `secrets` | test | MR에서만, 항상. MR의 커밋들을 gitleaks로 검사(키 · 토큰 모양 문자열) + `dummy_logs/` 밖에 `*.log`가 추가되면 실패(커밋마다, 한글 경로 포함). `synthetic_logs/team/`은 예외(`backend` 잡이 생성기 출력과 파일 목록·바이트까지 대조). **병합을 막음** (S15P31B107-141) | gitleaks 설치 후 `gitleaks git --redact --log-opts="origin/dev..HEAD" .` |
+| `secrets` | test | MR에서만, 항상. MR의 커밋들을 gitleaks로 검사(키 · 토큰 모양 문자열) + 허용된 합성 경로(`dummy_logs/`, `sample_log/0/`, `synthetic_logs/team/`) 밖에 `*.log`가 추가되면 실패(커밋마다, 한글 경로 포함). `sample_log/0/`은 복합 합성 사례 전용이며 `synthetic_logs/team/`은 생성기 출력과 대조한다. **병합을 막음** (S15P31B107-141) | gitleaks 설치 후 `gitleaks git --redact --log-opts="origin/dev..HEAD" .` |
 | `windows-backend-bundle` | test | Linux Python에서 Windows ZIP/wheel 조립·해시/입력 검사·오프라인 재조립 | `python scripts/build_windows_backend.py` → `--verify` → `--offline --output .build/windows/offline-backend` |
 | `package-backend` | package | 수동 선택(안 눌러도 MR 통과 · 태그는 자동). Windows용 Python · wheel · 백엔드 번들 조립 (-88 빌더) | `python scripts/build_windows_backend.py` → `--verify` |
 | `package-windows` | package | `package-backend` 다음. `electronuserland/builder:wine`에서 NSIS 설치파일 → Package Registry `sherlog-windows/<버전>-pipeline.<번호>` (태그는 `<태그 버전>`, package.json과 다르면 실패) | Windows에서 `cd frontend` → `npm run package:win` ([WINDOWS_PACKAGING](WINDOWS_PACKAGING.md)) |
@@ -52,7 +52,7 @@ dev 병합      ─▶ tested-in-mr ─▶ api-contract (+ 바뀐 경로에 따�
 
   | 잡 | 이 경로가 바뀌면 |
   | --- | --- |
-  | `backend` | `backend/` · `ai/toby/`(실제 provider 어댑터 회귀) · `docs/api/` · `docs/architecture/`(스키마 테스트가 테이블 정의와 대조) · `log_generator/` · `dummy_logs/` · `synthetic_logs/` · `.python-version` · `.gitlab-ci.yml` |
+  | `backend` | `backend/` · `ai/toby/`(실제 provider 어댑터 회귀) · `docs/api/` · `docs/architecture/`(스키마 테스트가 테이블 정의와 대조) · `log_generator/` · `dummy_logs/` · `sample_log/0/` · `synthetic_logs/` · `.python-version` · `.gitlab-ci.yml` |
   | `frontend` | `frontend/` · `docs/api/` · `docs/design/`(CSS import) · `.gitlab-ci.yml` |
   | `windows-backend-bundle` | 아래 문단의 경로 및 `ai/toby/`(동봉 AI 소스 목록 검증) |
   | `api-contract` | 항상. 잡이 하나도 없으면 파이프라인이 생기지 않아 병합이 막히므로 조건을 걸지 않습니다 |
@@ -94,7 +94,7 @@ MR 데이터(제목·본문·diff·바뀐 파일 전체) + AGENTS.md · REVIEW.m
 | `preview-deploy` 실패 | 잡 로그 끝의 `docker compose ps -a` · `logs --tail=80` 출력. 서버에 들어가지 않아도 됩니다 |
 | 카드가 안 옴 | `notify-*` 잡이 빨간지 확인 — 웹훅 전송 실패는 잡 실패로 드러납니다 |
 | 내 코드와 무관하게 실패 | `dev`에서도 같은 잡이 실패하는지 확인 후 담당자에게 공유 |
-| `secrets` 빨강 | 로그에 `leaks found`면 커밋에 키 모양 문자열이 있음(값은 가려서 찍힘). **진짜 키면 커밋을 고쳐도 이미 서버에 올라간 것** → 키부터 폐기 · 재발급하고, 브랜치 히스토리에서 빼서(rebase) 다시 push. 테스트용 가짜 값이면 그 줄 끝에 `# gitleaks:allow`. `dummy_logs/ · synthetic_logs/team/ 밖에 로그 파일` 이면 더미 로그는 `dummy_logs/`로 옮기고, 생성 로그는 `python log_generator/generate_site.py --team`으로 `synthetic_logs/team`에 만들며, 실제 설비 로그는 커밋에서 뺍니다 |
+| `secrets` 빨강 | 로그에 `leaks found`면 커밋에 키 모양 문자열이 있음(값은 가려서 찍힘). **진짜 키면 커밋을 고쳐도 이미 서버에 올라간 것** → 키부터 폐기 · 재발급하고, 브랜치 히스토리에서 빼서(rebase) 다시 push. 테스트용 가짜 값이면 그 줄 끝에 `# gitleaks:allow`. 허용 경로 밖의 로그 파일은 실제 설비 로그가 아닌지 확인하고, 더미는 `dummy_logs/`, 복합 합성 사례 0번은 `sample_log/0/`, 생성 로그는 `synthetic_logs/team/`에만 둡니다 |
 | `ai-review` 주황 · 댓글이 안 달림 | 잡 로그 마지막 줄 `ai-review 실패: <종류>` — `Stopped … api_error=401`은 Claude 토큰 만료·회수, `api_error=429`는 좌석 사용량 한도, `HTTPError 401/403`은 GitLab 토큰. 병합은 막히지 않습니다 |
 
 MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 있습니다. 로그 끝 몇 줄은 넣지 않습니다. 대개 `Job failed: exit code 1` 같은 마무리 줄이라 원인을 알 수 없기 때문입니다.

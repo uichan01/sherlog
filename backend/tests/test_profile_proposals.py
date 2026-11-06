@@ -6,6 +6,8 @@ from pathlib import Path
 import secrets
 import sys
 import threading
+import time
+from uuid import uuid4
 from contextlib import nullcontext
 
 from fastapi.testclient import TestClient
@@ -60,6 +62,39 @@ def body(name='candidate',version=1):
 
 def post(client,value=None):
     return client.post('/api/profiles/proposals',json=body() if value is None else value)
+
+
+def test_proposal_reports_completed_stages_without_estimated_llm_time(prepared):
+    client, runtime, day, provider = prepared
+    token = str(uuid4())
+    request = body('progress-check')
+    request['progress_id'] = token
+    original = provider.generate
+
+    async def delayed(*args, **kwargs):
+        await asyncio.sleep(.12)
+        return await original(*args, **kwargs)
+
+    provider.generate = delayed
+    result = []
+    thread = threading.Thread(target=lambda: result.append(post(client, request)))
+    thread.start()
+    seen = []
+    try:
+        while thread.is_alive():
+            row = client.get('/api/profiles/proposals/progress', params={'progress_id': token})
+            if row.status_code == 200:
+                seen.append(row.json())
+            time.sleep(.02)
+    finally:
+        thread.join(timeout=5)
+    assert result and result[0].status_code == 201, result[0].text if result else 'no result'
+    assert seen and any(item['stage'] == 'generating' and item['percent'] < 100 for item in seen)
+    assert all(a['percent'] <= b['percent'] for a, b in zip(seen, seen[1:]))
+    done = client.get('/api/profiles/proposals/progress', params={'progress_id': token})
+    assert done.status_code == 200 and done.json()['percent'] == 100
+    assert done.json()['status'] == 'completed'
+    assert client.get('/api/profiles/proposals/progress', params={'progress_id': str(uuid4())}).status_code == 404
 
 
 def count(runtime):
@@ -147,6 +182,36 @@ def test_selected_samples_generate_one_new_unapproved_draft_with_real_usage_meta
     assert 'OK V1' not in json.dumps(generation)
     assert str(day) not in json.dumps([r.model_dump(mode='json') for r in provider.requests])
     assert json.loads(runtime.profiles.repository.get('candidate-v1')['validation_json'])=={}
+
+
+def test_full_period_failure_line_is_sent_to_ai_and_repaired_before_saving(prepared):
+    client,runtime,day,provider=prepared
+    (day/'sequence_2.log').write_text('[2026-10-06 18:00:00] OTHER FOO\n',encoding='utf-8')
+
+    async def repairing(request, *, max_output_tokens):
+        provider.requests.append(request)
+        value=profile(request.name,request.version)
+        value['source']='llm'
+        value['log_types']=[kind for kind in value['log_types'] if kind['log_type']==request.sample.log_type]
+        if request.sample.log_type=='sequence':
+            value['log_types'][0]['file_patterns']=[r'^sequence(?:_\d+)?\.log$']
+            if any('OTHER FOO' in line.text for line in request.sample.lines):
+                value['log_types'][0]['rules'].append({'id':'other','regex':r'^OTHER FOO$',
+                    'template':'OTHER FOO','event_type':'info'})
+        return ProposalOutput(profile_json=json.dumps(value),model='stub-for-tests',prompt_version='test-only-v1',
+                              reasons=['Synthetic contract response'],usage=provider.usage)
+
+    provider.generate=repairing
+    result=post(client)
+    assert result.status_code==201,result.text
+    generation=json.loads(runtime.profiles.repository.get('candidate-v1')['generation_json'])
+    assert generation['full_trial_repairs']==1
+    assert generation['full_trial']['can_approve'] is True
+    retries=[request for request in provider.requests if request.sample.log_type=='sequence']
+    assert len(retries)==2
+    assert any(line.source_file=='20261006/sequence_2.log' and line.line_no==1
+               and 'OTHER FOO' in line.text for line in retries[1].sample.lines)
+    assert 'Full-period trial failed' in retries[1].instructions
 
 
 def test_default_runtime_does_not_generate_fake_candidates_and_honors_ai_setting(prepared):

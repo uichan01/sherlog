@@ -1,5 +1,6 @@
 """Bounded joins of stored evidence; never parse files or perform BE 2 pairing."""
 import json
+import re
 
 from analysis.ordering import elapsed_us
 from api.errors import ApiError
@@ -7,6 +8,7 @@ from api.execution_models import Execution
 
 MAX_EVIDENCE = 10000
 MAX_DEPTH = 128
+PROCESS_KEY_PREFIX = re.compile(r'^(?P<key>(?:(?P<lot>[^/\\\s]+)_)?(?P<pj>PJ\d+)@(?P<at>\d{12}))[/\\]')
 
 
 def budget_exceeded():
@@ -155,6 +157,15 @@ class ExecutionResolver:
                 if not all(isinstance(v, str) for v in (pj, at, lot or '')):
                     invalid_evidence()
                 attrs['process_key'] = f'{lot}_{pj}@{at}' if lot else f'{pj}@{at}'
+            elif isinstance(attrs.get('recipe_reference_prefix'), str):
+                # AI profiles may preserve the complete recipe path prefix without
+                # separately naming its PJ/time captures. Reuse only the exact
+                # process token already present in that parsed attribute.
+                match = PROCESS_KEY_PREFIX.match(attrs['recipe_reference_prefix'])
+                if match and all(not attrs.get(name) or attrs[name] == value for name, value in
+                                 (('lot', match.group('lot')), ('pj', match.group('pj')),
+                                  ('job_time', match.group('at')))):
+                    attrs['process_key'] = match.group('key')
             for key, mapping in values.items():
                 value = attrs.get(key)
                 if value is None or value == '':

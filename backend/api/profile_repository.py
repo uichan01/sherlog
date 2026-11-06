@@ -56,7 +56,8 @@ def public_record(row):
     try:
         profile = load_profile(row)
         saved = json.loads(row['validation_json'])
-        validation = None if not saved else ProfileValidation.model_validate({key:saved[key] for key in ProfileValidation.model_fields})
+        validation = None if not saved else ProfileValidation.model_validate(
+            {key:saved[key] for key in ProfileValidation.model_fields if key in saved})
         generation = json.loads(row['generation_json'])
         generation = public_metadata({key:value for key,value in generation.items() if key in PUBLIC_GENERATION})
         return ProfileRecord(profile_version=row['profile_version'], profile=profile, validation=validation, generation=generation)

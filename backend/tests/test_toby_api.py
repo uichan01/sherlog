@@ -165,6 +165,31 @@ def test_toby_cancel_terminates_model_worker(prepared):
     assert not runtime.analyses.owned
 
 
+def test_toby_reports_actual_search_stage_while_model_is_waiting(prepared):
+    client, runtime, _ = prepared
+    gate = threading.Event()
+    with model_server(gate=gate, search=True) as (url, _, entered):
+        configure(runtime, url)
+        accepted = client.post(BASE, json=dict(purpose='explanation'))
+        assert accepted.status_code == 202
+        assert entered.wait(5)
+        location = accepted.headers['location']
+        progress = None
+        for _ in range(100):
+            progress = client.get(location).json().get('progress')
+            if progress and progress['stage'] == 'searching' and progress['percent'] >= 20:
+                break
+            time.sleep(.02)
+        assert progress is not None
+        assert progress['stage'] == 'searching'
+        assert progress['round'] == 1
+        assert progress['total_rounds'] == 1
+        gate.set()
+        completed = finish(client, location)
+        assert completed['status'] == 'completed'
+        assert completed['progress'] is None
+
+
 def test_toby_token_budget_rejects_before_model_network(prepared):
     client, runtime, _ = prepared
     with model_server() as (url, calls, _):
