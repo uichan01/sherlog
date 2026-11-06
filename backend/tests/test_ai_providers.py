@@ -63,14 +63,15 @@ def test_broken_module_never_logs_key_and_leaves_ai_unavailable(monkeypatch, cap
 def run_bootstrap(tmp_path, ai, env=None):
     process = start_process(env=env)
     lines = queue.Queue()
-    threading.Thread(target=lambda: [lines.put(line) for line in process.stdout], daemon=True).start()
+    threading.Thread(target=lambda: [*map(lines.put, process.stdout), lines.put(None)], daemon=True).start()  # None: stdout closed
     try:
         process.stdin.write(json.dumps({'session': secrets.token_urlsafe(32), 'result_directory': str(tmp_path / 'results'), 'ai': ai}) + '\n')
         process.stdin.flush()
         try:
-            return json.loads(lines.get(timeout=15)), process
+            line = lines.get(timeout=15)  # a rejected bootstrap exits without ready -> None right away, not after 15 s (-350)
         except queue.Empty:
-            return None, process
+            line = None
+        return (json.loads(line) if line else None), process
     finally:
         process.stdin.close()
         try:
