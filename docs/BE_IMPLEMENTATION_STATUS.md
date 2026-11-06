@@ -1,5 +1,7 @@
 # BE 구현 현황과 남은 작업
 
+> 2026-11-06 KST · FE -338(하수연, 기준 origin/dev `edac1667`, 로컬 구현·검증, 리뷰·dev 병합 전): 타임라인 원문 팝업의 양방향 스크롤을 위해 기존 getSource에 선택 커서 입력과 before_cursor/after_cursor 응답을 더했다. 최초 앞뒤 15행, 추가 페이지 15행, 서버 서명·작업/이벤트/파일 snapshot 결합·10분 만료이며 기존 경로/수정 확인·저장 EOF·1MiB 예산을 유지한다. 새 라우트·DB 변경 없음. 격리 원문 API 45개와 API 계약, FE 20개·Electron 양방향 스크롤 검증 통과. 실제 설비/패키징 검증은 별도다. [원문 API](SOURCE_API.md)·[팝업](TIMELINE_EVIDENCE_POPUP.md). 기존 BE 30개 집계와 다른 담당자 상태는 바꾸지 않는다.
+
 > 2026-11-06 KST · -330(금준영, 기준 origin/dev `2e41830`, 로컬 검증·dev 미병합): 작업 요약(`GET /jobs/{job_id}/summary`)의 alarm_histogram·first_ts·last_ts를 분석 범위 끝(`config.observation_end`)까지만 센다. 자정을 넘는 공정 때문에 읽은 다음 날 알람이 그날 알람 구간에 보이던 문제(팀 로그 10-06 PM1에 10-07 알람 5건). 실행기의 범위 밖 제외(late)와 같은 기준이며 저장 형식·API 계약 변경 없음. 다른 담당자 기록과 상태는 변경하지 않는다.
 
 > 2026-11-06 KST · -323(금준영, 기준 origin/dev `110ae09`, 로컬 검증·dev 미병합): 그 구간에서 같은 키의 첫 공정 Run보다 앞에 나온 공정 End를 짝 맞춤이 `leading`으로 표시하고(실행 metrics `before_first_run`), 사건 후보는 이 orphan_end를 구조 이상으로 만들지 않는다. 하루 끝의 range_cut과 같은 관측 한계 규칙이다. pairing_status·저장 형식·API 계약 변경 없음. 다른 담당자 기록과 상태는 변경하지 않는다.

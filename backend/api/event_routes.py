@@ -16,7 +16,9 @@ ERRORS = {status: {'model': ErrorResponse} for status in (401, 403, 404, 422, 50
 
 
 async def evidence_input(request: Request):
-    allowed = {'event_id', 'before', 'after'} if request.url.path.endswith('/source') else {'event_id'}
+    allowed = {'event_id', 'before', 'after', 'cursor'} if request.url.path.endswith('/source') else {'event_id'}
+    if 'cursor' in request.query_params and any(name in request.query_params for name in ('before', 'after')):
+        invalid('query')
     for name in request.query_params:
         if name not in allowed or len(request.query_params.getlist(name)) != 1:
             invalid('query')
@@ -49,9 +51,10 @@ def get_event(job_id: JobId, event_id: EventId, response: Response, events: Serv
 
 @router.get('/{job_id}/source', operation_id='getSource', response_model=SourceExcerpt,
             dependencies=[Depends(evidence_input)],
-            responses={**ERRORS, **{status: {'model': ErrorResponse} for status in (409, 410, 413)}})
+            responses={**ERRORS, **{status: {'model': ErrorResponse} for status in (400, 409, 410, 413)}})
 async def get_source(job_id: JobId, event_id: EventId, request: Request, response: Response,
-                     events: Service, before: Context = 15, after: Context = 15):
-    result = await connected(request, events.source(job_id, event_id, before, after))
+                     events: Service, before: Context = 15, after: Context = 15,
+                     cursor: Annotated[str | None, Query(min_length=1, max_length=2048)] = None):
+    result = await connected(request, events.source(job_id, event_id, before, after, cursor))
     response.headers['Cache-Control'] = 'no-store'
     return result
