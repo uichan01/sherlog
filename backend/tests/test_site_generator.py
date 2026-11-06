@@ -28,6 +28,9 @@ from generate_site import (DEMO_SCENARIOS, PATCH_ALARM, PATCH_STEP, PATCH_WARNIN
 PROFILE = ParsingProfile.model_validate_json((REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json").read_text(encoding="utf-8"))
 FIELDS = ("log_type", "ts", "pm", "event_type", "level", "process_type", "submodule", "function", "args", "status")
 
+# 생성 세트(fixture)를 만드는 데 대부분의 시간이 든다 → 일부만 빼면 남은 테스트가 생성 비용을 떠안으므로 파일째 slow (-350, slow_tests.txt)
+pytestmark = pytest.mark.slow
+
 
 @pytest.fixture(scope="module")
 def site(tmp_path_factory):
