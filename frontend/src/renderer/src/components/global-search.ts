@@ -16,7 +16,7 @@ const pages: Array<Omit<GlobalSearchItem, 'unavailable'>> = [
   { id:'analysis', label:'새 분석', description:'로그 날짜와 모듈 선택', destination:'analysis', keywords:['로그','실행','분석 시작'] },
   { id:'results', label:'공정 분석', description:'모듈·날짜별 공정 분석 결과', destination:'results', keywords:['결과','실행','웨이퍼','공정'] },
   { id:'anomaly', label:'이상 분석', description:'핵심 오류와 특이사항', destination:'anomaly', keywords:['오류','알람','이상'] },
-  { id:'comparison', label:'모듈 비교', description:'공정군별 수행 시간 비교', destination:'comparison', keywords:['비교','모듈'] },
+  { id:'comparison', label:'모듈 비교', description:'고른 공정별 수행 시간 비교', destination:'comparison', keywords:['비교','모듈'] },
   { id:'patch', label:'패치 비교', description:'패치 전후 로그와 수행 변화 비교', destination:'patch', keywords:['비교','패치','버전','업데이트'] },
   { id:'heatmap', label:'기준 비교', description:'정상 기준 대비 실행별 편차 히트맵', destination:'heatmap', keywords:['비교','기준','히트맵','정상'] },
   { id:'settings', label:'분석 설정', description:'모듈 경로와 분석 기본값 관리', destination:'settings', keywords:['관리','환경','설정'] },

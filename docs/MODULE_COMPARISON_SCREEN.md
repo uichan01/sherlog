@@ -2,6 +2,8 @@
 
 기준일: 2026-10-28. 최신 `origin/dev`의 `04a8435`를 반영한 뒤 `feat/module-comparison-screen`에서 구현했다. 실제 Jira 이슈를 새로 생성하지 않았다.
 
+> 2026-11-06 -377: 실제 앱의 모듈 비교(`results/comparison-api/ModuleComparisonScreen.tsx`)는 공정군(그룹)을 만들지 않고 **공정을 골라** 비교한다. 고른 공정 하나가 표의 한 열이고(같은 설비의 공정 둘이면 열 둘), 2~6개, 첫 공정과 같은 레시피·공정 종류·프로파일만 고른다. 비교 기준은 첫 공정 또는 고른 공정의 중앙값이다. 자세한 내용은 [비교 FE](COMPARISON_FRONTEND_INTEGRATION.md#모듈-비교)를 따른다. 아래는 백엔드 없이 여는 개발용 합성 미리보기(`results/module-comparison/`)의 기록이며, 이 미리보기의 공정군 비교와 목록·상세·타임라인 진입 버튼은 실제 앱에 없다.
+
 ## 범위와 진입
 
 - 제공된 13_Module_Comparison 이미지의 공정군 선택, 단계별 수행 시간 표, 차이가 큰 단계, 선택 단계 막대 그래프 구조를 반영했다.
