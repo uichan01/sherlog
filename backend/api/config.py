@@ -28,7 +28,9 @@ class AiConnection:
         if not url.hostname or url.username or url.password or url.query or url.fragment or \
                 url.scheme not in ('http', 'https'):
             raise ValueError('AI base URL must be http(s) without credentials or a query.')
-        if not printable(self.model, 1, 200):
+        if not isinstance(self.model, str) or not 1 <= len(self.model) <= 200 or \
+                self.model != self.model.strip() or not self.model.isascii() or \
+                not all(32 <= ord(c) <= 126 for c in self.model):
             raise ValueError('AI model is invalid.')
         if self.api_key != '' and not printable(self.api_key, 1, 1024):
             raise ValueError('AI key is invalid.')

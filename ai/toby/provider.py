@@ -1,8 +1,8 @@
 """Factory for the desktop backend's private AI connection bootstrap.
 
-No LLM or tokenizer download happens at startup. The known-model tokenizer is
+No LLM or tokenizer download happens at startup. The GPT-4o tokenizer is
 loaded on the first explicit analysis; offline deployments must cache it first.
-Other model families require their own matching tokenizer before enabling AI.
+For other models this is an estimate, not an exact server token count.
 """
 from functools import lru_cache
 
@@ -13,10 +13,9 @@ from ai.toby.profile_staged import StagedProfileProposalProvider
 
 
 def create_providers(connection):
-    # Do not silently count an arbitrary private model as GPT-4o.
-    if not (connection.model == 'gpt-4o' or connection.model.startswith('gpt-4o-')):
-        raise ValueError('Configure a matching tokenizer for this model family.')
-    encoding_name = tiktoken.encoding_name_for_model(connection.model)
+    # Keep the existing GPT-4o budget estimate for OpenAI-compatible private
+    # models until the server supplies a model-specific tokenizer or token API.
+    encoding_name = tiktoken.encoding_name_for_model('gpt-4o')
 
     @lru_cache(maxsize=1)
     def encoding():
@@ -25,7 +24,7 @@ def create_providers(connection):
     def count(model, messages):
         if model != connection.model:
             raise ValueError('Tokenizer model mismatch')
-        # Same tokenizer and 128-token framing reserve as the verified local runs.
+        # Same GPT-4o estimate and 128-token framing reserve as the local runs.
         encoder = encoding()
         return 131 + sum(3 + sum(len(encoder.encode(value, disallowed_special=()))
                                 for value in message.values()) for message in messages)

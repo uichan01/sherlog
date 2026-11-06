@@ -19,7 +19,16 @@ def test_factory_does_not_download_or_call_model_at_startup(monkeypatch):
     assert set(providers) == {'analysis_provider', 'proposal_provider'}
     plan = providers['analysis_provider'].metadata().model_dump()
     assert plan['rounds'] == 5 and 'private-test-key' not in json.dumps(plan)
-    assert create_providers(AiConnection('https://host/v1', 'unknown-private-model')) == {}
+    private = create_providers(AiConnection('https://host/v1', 'private-model 120b'))
+    assert set(private) == {'analysis_provider', 'proposal_provider'}
+
+
+def test_private_model_uses_the_existing_gpt4o_budget_estimate():
+    private = create_providers(AiConnection('https://host/v1', 'private-model 120b'))
+    count = private['analysis_provider'].count_tokens
+    assert count('private-model 120b', [{'role': 'user', 'content': 'hello world'}]) > 0
+    with pytest.raises(ValueError, match='mismatch'):
+        count('other-model', [{'role': 'user', 'content': 'hello world'}])
 
 
 def test_connection_key_is_request_scoped_and_does_not_change_legacy_auth(monkeypatch):
