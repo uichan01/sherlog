@@ -83,11 +83,11 @@
 .actual-timeline-more { padding-top:var(--space-2);border-top:1px solid var(--line); }
 .actual-log-workspace { display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:var(--space-2);align-items:stretch; }
 .actual-log-workspace .actual-timeline { min-width:960px;table-layout:fixed; }
-.actual-timeline col.is-time { width:112px; }.actual-timeline col.is-level { width:64px; }.actual-timeline col.is-kind { width:92px; }.actual-timeline col.is-submodule { width:140px; }.actual-timeline col.is-event { width:120px; }.actual-timeline col.is-file { width:200px; }
-.actual-log-workspace .actual-log-source { height:auto;min-height:0;padding:0;white-space:normal;text-align:left;overflow-wrap:anywhere; }
+.actual-timeline col.is-time { width:112px; }.actual-timeline col.is-level { width:64px; }.actual-timeline col.is-kind { width:92px; }.actual-timeline col.is-submodule { width:140px; }.actual-timeline col.is-event { width:120px; }
+.actual-log-workspace .actual-log-source { height:auto;min-height:0;padding:0;white-space:normal;text-align:left;overflow-wrap:anywhere;color:inherit;font:inherit; }  /* -358: the time cell opens the evidence; reads as plain text */
 .actual-log-workspace .actual-timeline tr.is-located { outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-weak); }
 .actual-log-workspace .actual-timeline thead th { position:sticky;top:0;z-index:1; }
-.actual-log-workspace .actual-timeline td { height:auto;max-width:none;padding-block:6px;white-space:normal;overflow-wrap:anywhere;vertical-align:top; }
+.actual-log-workspace .actual-timeline td { height:auto;max-width:none;padding-block:6px;white-space:normal;overflow-wrap:anywhere;vertical-align:middle; }
 .actual-log-workspace .actual-message > span { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap; }
 .actual-log-minimap { position:relative;min-height:120px;cursor:pointer;touch-action:none;user-select:none; }
 .actual-log-minimap-times { position:absolute;inset:0 26px 0 0; }.actual-log-minimap-times time { position:absolute;right:4px;font:10px/14px var(--font-sans);font-variant-numeric:tabular-nums;color:var(--fg-tertiary);white-space:nowrap; }
