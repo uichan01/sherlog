@@ -126,7 +126,7 @@ Toby가 보낸 실제 프롬프트에 원문이 있었는지 확인하고, 답�
 
 `TobyProvider`를 `create_app(..., analysis_provider=provider)`에 주입한다. 프로세스별 별도 Toby 스냅샷으로 실행하므로 전역 사용량이 다른 분석과 섞이지 않는다. 취소·시간 초과 시 소유한 자식 프로세스를 종료하고 임시 원문 파일을 정리한다. DB 트랜잭션을 연 상태로 모델 호출하지 않는다. 중복 요청은 기존 분석 ID를 포함한 409다.
 
-제공자는 `base_url/model/count_tokens/tokenizer_version/rounds`를 서버 구성에서 받는다. `count_tokens(model,messages)`는 매 모델 호출 전 전체 메시지와 해당 모델의 채팅 포맷을 포함한 입력 토큰을 세어야 한다. 각 요청의 입력+예약 출력 30,000 한도를 worker가 확인한다. 모델마다 다른 tokenizer를 임의로 대체하지 않는다. 제공자가 없으면 기존처럼 AI_UNAVAILABLE이다. 독립 CLI는 기존 `GMS_API_KEY`/`OPENAI_API_KEY` 환경 인증을 유지한다. 데스크톱 연결은 아래 비공개 파이프 경로를 사용한다.
+제공자는 `base_url/model/count_tokens/tokenizer_version/rounds`를 서버 구성에서 받는다. `count_tokens(model,messages)`는 매 모델 호출 전 입력 토큰을 추정한다. 현재 표준 제공자는 모델에 관계없이 GPT-4o 인코딩·프레이밍을 적용하고, 그 추정 입력과 예약 출력의 합이 30,000을 넘으면 worker가 요청을 막는다. 다른 모델의 실제 토큰 수·채팅 포맷과 다를 수 있으므로 서버 한도 준수는 보장하지 않는다. 제공자가 없으면 기존처럼 AI_UNAVAILABLE이다. 독립 CLI는 기존 `GMS_API_KEY`/`OPENAI_API_KEY` 환경 인증을 유지한다. 데스크톱 연결은 아래 비공개 파이프 경로를 사용한다.
 
 이 API의 초기 검증 당시 표준 기동 제공자·전체 로그 실행기는 후속이었다. 이후 자동 실행기 검증은 [전체 경로](TOBY_JOB_PIPELINE_RESULTS.md), 최신 표준 기동 연결은 아래 기록을 따른다.
 
