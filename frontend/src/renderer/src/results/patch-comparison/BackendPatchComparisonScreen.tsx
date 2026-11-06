@@ -8,7 +8,7 @@ import { Badge } from '../../components/ui/badge'
 import { SherlogSelect } from '../../components/ui/select'
 import { SelectableTableRow } from '../../components/ui/selectable-table-row'
 import { patchBlocked, patchModel, patchOptions, patchScope, type PatchSide } from './backendModel.ts'
-import { byChange, byDelta, patchBand, patchBands, patchChanges as changes, patchPercent, patchReason, patchSeconds, patchWarning, stepLabel, type PatchChange } from './presentation.ts'
+import { byChange, byStepOrder, patchBand, patchBands, patchChanges as changes, patchPercent, patchReason, patchSeconds, patchWarning, stepLabel, type PatchChange } from './presentation.ts'
 import './style.css'
 import './backend.css'
 
@@ -42,13 +42,14 @@ export function BackendPatchComparisonScreen({api,job}:{api:BackendApi;job?:ApiJ
   {s.runs[side]&&!rows.length&&<p>{s.scope} 완료 공정 없음</p>}
   {rows.length>0&&<div className="patch-table-scroll"><table className="sl-table"><thead><tr>{['선택','시작','웨이퍼 / 슬롯','결과','소요'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rows.map(x=>{const on=picked.includes(x.execution_id);return <SelectableTableRow key={x.execution_id} aria-selected={on} disabled={s.busy} onSelect={()=>model.pick(side,x.execution_id)}><td><input type="checkbox" aria-label={`${name} ${clock(x.start_ts)} 공정 선택`} checked={on} disabled={s.busy} onChange={()=>model.pick(side,x.execution_id)}/></td><td className="mono-2">{clock(x.start_ts)}</td><td>{x.attributes.wafer.value??'미기록'} / {x.attributes.slot.value??'미기록'}</td><td>{x.end_status??'미기록'}</td><td className="is-num">{patchSeconds(x.duration.value_ms)}</td></SelectableTableRow>})}</tbody></table></div>}
  </div>}
- const steps=result?byDelta(result.steps).map(x=>({...x,band:patchBand(x,limits.orange,limits.red)})):[]
+ const orderedSteps=useMemo(()=>result?byStepOrder(result.steps):[],[result])
+ const steps=orderedSteps.map(x=>({...x,band:patchBand(x,limits.orange,limits.red)}))
  const all:Row[]=result?[...result.events,...result.alarms,...result.incidents]:[]
  const breakdown=(...kinds:PatchChange[])=>result?`로그 ${tally(result.events,...kinds)} · 알람 ${tally(result.alarms,...kinds)} · 사건 ${tally(result.incidents,...kinds)}`:''
  const summary=result?[['새로 생김',tally(all,'added'),breakdown('added')],['사라짐',tally(all,'removed'),breakdown('removed')],['횟수 증가·감소',tally(all,'increased','decreased'),breakdown('increased','decreased')],['수행 시간 큰 차이',steps.filter(x=>x.band==='red').length,`주의 ${steps.filter(x=>x.band==='orange').length} · 경계 ${limits.orange}% / ${limits.red}%`]] as const:[]
  const frequencyRows=useMemo(()=>result?[...result.alarms.map(row=>({id:`alarm:${row.pm}:${row.alarm_id}`,label:`${row.pm??'PM 미기록'} · 알람 ${row.alarm_id??'ID 미기록'}`,before:row.before_per_process,after:row.after_per_process})),...result.events.filter(row=>row.level==='ERROR').map(row=>({id:`event:${row.pm}:${row.submodule}:${row.template}`,label:row.template,before:row.before_per_process,after:row.after_per_process}))].sort((a,b)=>Math.max(b.before,b.after)-Math.max(a.before,a.after)):[],[result])
  const frequencyMax=Math.max(1,...frequencyRows.flatMap(row=>[row.before,row.after]))
- const chartRows=useMemo(()=>result?.steps.filter(row=>row.before_ms!==null||row.after_ms!==null).slice(0,16)??[],[result])
+ const chartRows=useMemo(()=>orderedSteps.filter(row=>row.before_ms!==null||row.after_ms!==null).slice(0,16),[orderedSteps])
  const chartMax=Math.max(1,...chartRows.flatMap(row=>[row.before_ms??0,row.after_ms??0]))
  const chartSides=(['before','after'] as const).map(side=>({side,points:chartPoints(chartRows,side,chartMax)}))
  const limit=(key:'orange'|'red',text:string)=><label>{text}<input type="number" min={0} step={1} value={limits[key]} aria-label={`${text} 경계 %`} onChange={e=>{if(e.target.value!=='')model.setLimit(key,Number(e.target.value))}}/>%</label>
