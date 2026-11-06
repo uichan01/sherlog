@@ -9,6 +9,7 @@ import { BackendController } from './backend-controller'
 import { registerBackendIpc, trustedFrame } from './backend-ipc'
 import { backendLaunch } from './backend-launch'
 import { registerTimelineExportIpc } from './timeline-export-ipc'
+import { RecentPickerDirectory } from './recent-picker-directory'
 
 let mainWindow: BrowserWindow | null = null
 let rendererAddress = ''
@@ -70,6 +71,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
   let selecting = false
+  const recentPickerDirectory = new RecentPickerDirectory(app.getPath('userData'))
   function registerPicker(channel: string, options: OpenDialogOptions, errorMessage: string) {
   ipcMain.handle(channel, async (event): Promise<FolderSelection> => {
     const win = mainWindow
@@ -79,8 +81,10 @@ app.whenReady().then(() => {
     if (selecting) return { status: 'cancelled' }
     selecting = true
     try {
-      const result = await dialog.showOpenDialog(win, options)
+      const defaultPath = recentPickerDirectory.get()
+      const result = await dialog.showOpenDialog(win, defaultPath ? { ...options, defaultPath } : options)
       if (result.canceled || !result.filePaths[0]) return { status: 'cancelled' }
+      recentPickerDirectory.remember(result.filePaths[0], options.properties?.includes('openDirectory') ?? false)
       return { status: 'selected', path: result.filePaths[0] }
     } catch {
       return { status: 'error', message: errorMessage }
