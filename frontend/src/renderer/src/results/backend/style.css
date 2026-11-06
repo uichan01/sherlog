@@ -5,10 +5,6 @@
 .actual-result-header { display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);min-height:54px; }
 .actual-result-header>div:first-child { display:grid;gap:var(--space-1); }
 .actual-result-header .result-toolbar { justify-content:flex-end;flex-wrap:wrap; }
-.actual-result-main .result-context { padding:var(--space-3) var(--space-4); }
-.actual-result-main .result-context { flex-wrap:wrap;min-width:0; }
-.actual-result-main .result-context>span { min-width:0;overflow-wrap:anywhere; }
-.actual-result-main .result-context>span:last-child { margin-left:auto; }
 .actual-summary { display:grid;gap:var(--space-4);min-width:0; }
 .actual-summary .result-counts,.actual-summary .result-metrics { gap:10px; }
 .actual-summary .result-counts>button,.actual-summary .result-metrics>div { min-height:68px;padding:10px 12px;border-radius:var(--radius-m);background:var(--surface);box-shadow:none; }
@@ -103,7 +99,7 @@
 .actual-result-main .result-filter-row input[type=number] { width:88px; }.actual-timeline-filters input { max-width:210px; }
 @media(max-width:1200px){.actual-list-panel .result-panel-heading>h2,.actual-list-panel .result-panel-heading>.caption{width:100%}.actual-execution-filters{margin-left:0;justify-content:flex-start}}
 @media(max-width:1000px){.actual-result-facts{grid-template-columns:1fr}}
-@media(max-width:700px){.actual-result-header,.actual-detail-heading{align-items:stretch;flex-direction:column}.actual-result-header .result-toolbar{justify-content:flex-start}.actual-result-main .result-context>span:last-child{margin-left:0}.actual-wafer-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.actual-detail-times{grid-template-columns:1fr}.actual-timeline-actions .actual-csv{margin-left:0}}
+@media(max-width:700px){.actual-result-header,.actual-detail-heading{align-items:stretch;flex-direction:column}.actual-result-header .result-toolbar{justify-content:flex-start}.actual-wafer-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.actual-detail-times{grid-template-columns:1fr}.actual-timeline-actions .actual-csv{margin-left:0}}
 .actual-followup { display:grid;gap:12px;font-size:13px; }
 .actual-anomaly-histogram { overflow:hidden; }
 .actual-anomaly-histogram .result-panel-heading { padding:10px 14px; }

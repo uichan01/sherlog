@@ -1,9 +1,7 @@
 .result-target-bar { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-4); padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface); }
 .result-target-bar.is-compact { min-height:58px; padding:var(--space-3) var(--space-4); }
-.result-target-bar.is-compact .result-target-label { display:none; }
 .result-target-summary { display:flex; flex:1; flex-wrap:wrap; align-items:center; gap:var(--space-2); min-width:0; margin:0; font-size:14px; }
 .result-target-summary span { overflow-wrap:anywhere; }
-.result-target-label { display:flex; align-items:center; gap:var(--space-2); color:var(--accent); }
 .result-target-bar dl { margin:0; display:flex; flex-wrap:wrap; gap:var(--space-3) var(--space-5); flex:1; min-width:0; }
 .result-target-bar dl>div { display:grid; gap:var(--space-1); min-width:0; }
 .result-target-bar dt { display:flex; align-items:center; gap:var(--space-1); color:var(--fg-secondary); font-size:12px; }
