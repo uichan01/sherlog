@@ -17,14 +17,22 @@
 .actual-api-cell.is-low { background:var(--success-weak); }
 .actual-api-cell.is-red { background:var(--danger-weak); }
 .actual-api-cell.is-orange { background:var(--warning-weak); }
-.actual-api-cell.is-unavailable { background:var(--surface-subtle); }
+.actual-api-heatmap .actual-api-cell { color:var(--heatmap-text); }
+.actual-api-cell.is-unavailable { background:var(--heatmap-unavailable); color:#fff; }
 
-.actual-api-cell.is-high.level-1 { background:color-mix(in srgb,var(--accent) 10%,var(--surface)); }
-.actual-api-cell.is-high.level-2 { background:color-mix(in srgb,var(--accent) 20%,var(--surface)); }
-.actual-api-cell.is-high.level-3 { background:color-mix(in srgb,var(--accent) 30%,var(--surface)); }
-.actual-api-cell.is-low.level-1 { background:color-mix(in srgb,var(--success) 10%,var(--surface)); }
-.actual-api-cell.is-low.level-2 { background:color-mix(in srgb,var(--success) 20%,var(--surface)); }
-.actual-api-cell.is-low.level-3 { background:color-mix(in srgb,var(--success) 30%,var(--surface)); }
+.actual-comparison-panel { --heatmap-low:#3b82f6; --heatmap-high:#ef4444; --heatmap-text:#111827; --heatmap-unavailable:#4b5563; }
+[data-theme='dark'] .actual-comparison-panel { --heatmap-low:#2563eb; --heatmap-high:#dc2626; --heatmap-text:#fff; }
+.actual-heatmap-heading { display:flex; align-items:flex-start; gap:var(--space-5); flex-wrap:wrap; }
+.actual-heatmap-heading-copy { flex:1 1 260px; min-width:0; display:grid; gap:var(--space-2); }
+.actual-heatmap-legend { width:100%; max-width:400px; flex:0 1 400px; margin-left:auto; display:grid; gap:var(--space-1); }
+.actual-heatmap-legend-labels { display:grid; grid-template-columns:1fr 1fr 1fr; gap:var(--space-2); font-size:12px; color:var(--fg-secondary); }
+.actual-heatmap-legend-labels span:nth-child(2) { text-align:center; }
+.actual-heatmap-legend-labels span:last-child { text-align:right; }
+.actual-heatmap-legend-bar { height:12px; border:1px solid var(--line); border-radius:var(--radius-s); background:linear-gradient(90deg,var(--heatmap-low),var(--surface) 50%,var(--heatmap-high)); }
+.actual-heatmap-legend-ticks { display:flex; justify-content:space-between; font-size:12px; font-variant-numeric:tabular-nums; }
+.actual-heatmap-legend p { margin:0; line-height:1.6; }
+.actual-heatmap-unavailable { display:flex; align-items:center; justify-content:flex-end; gap:var(--space-2); text-align:right; }
+.actual-heatmap-unavailable i { width:16px; height:16px; flex:none; border:1px solid var(--line); border-radius:3px; background:var(--heatmap-unavailable); }
 
 .actual-module-comparison { gap: var(--space-4); padding-bottom: var(--space-8); }
 .actual-module-heading { min-height: 52px; display: flex; align-items: center; }

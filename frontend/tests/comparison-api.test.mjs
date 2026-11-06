@@ -10,6 +10,22 @@ async function group(m,j,ids=['x'],key='R · PROC'){await m.pickJob(j);m.pickSco
 const baseline={baseline_id:'b',module_id:'module',profile_version:'opaque-v1',recipe:'R',process_type:'PROC',version:1,items:[{key:'process',occurrence:1,kind:'duration',unit:'ms'}]}
 const harness=(overrides={})=>new ComparisonModel({listJobs:async()=>ok(page([job('a'),job('b')])),listExecutions:async r=>ok(page([execution('x',r.path.job_id)])),listBaselines:async()=>ok(page([baseline])),getBaseline:async()=>ok(baseline),...overrides})
 async function ready(m){await m.jobs();await m.job('a');await m.baseline('b')}
+test('baseline select all spans pages, deduplicates and excludes previous-day ends; clear removes every selection',async()=>{
+ const calls=[],m=harness({listExecutions:async r=>{calls.push(r.query);return ok(r.query.cursor?page([execution('x'),execution('y'),execution('orphan','a',{pairing_status:'orphan_end'})]):{...page([execution('x')]),page:{next_cursor:'next',previous_cursor:null}})}})
+ await ready(m);m.toggle(execution('old'));await m.selectAll()
+ assert.deepEqual(m.snapshot().selected.map(x=>x.execution_id),['x','y']);assert.equal(calls.at(-1).cursor,'next');assert.equal(calls.at(-1).recipe,'R');assert.equal(m.snapshot().busy,false)
+ m.clearSelection();assert.deepEqual(m.snapshot().selected,[])
+})
+test('baseline select all refuses more than 200 without silently truncating or losing existing selection; accepts exactly 200',async()=>{
+ let size=201;const m=harness({listExecutions:async()=>ok(page(Array.from({length:size},(_,i)=>execution('x'+i))))});await ready(m);m.toggle(execution('old'));await m.selectAll()
+ assert.deepEqual(m.snapshot().selected.map(x=>x.execution_id),['old']);assert.match(m.snapshot().error,/200/)
+ size=200;await m.selectAll();assert.equal(m.snapshot().selected.length,200);assert.equal(m.snapshot().error,'')
+})
+test('baseline select all is atomic on a page failure and discards a late response after changing the analysis',async()=>{
+ let later=false,release;const m=harness({listExecutions:async r=>r.query.cursor?later?new Promise(resolve=>release=resolve):{ok:false,status:503,error:{code:'QUERY_BUDGET_EXCEEDED'}}:ok({...page([execution('x')]),page:{next_cursor:'next',previous_cursor:null}})})
+ await ready(m);m.toggle(execution('old'));await m.selectAll();assert.deepEqual(m.snapshot().selected.map(x=>x.execution_id),['old']);assert.match(m.snapshot().error,/QUERY_BUDGET_EXCEEDED/)
+ later=true;const pending=m.selectAll();while(!release)await new Promise(resolve=>setTimeout(resolve));await m.job('b');release(ok(page([execution('y')])));await pending;assert.equal(m.snapshot().job.job_id,'b');assert.deepEqual(m.snapshot().selected,[])
+})
 test('heatmap forwards real IDs and preserves null/reason without fabricating zeros',async()=>{let sent;const m=harness({compareBaseline:async input=>{sent=input;return ok({baseline_id:'b',cells:[{execution:{job_id:'a',execution_id:'x'},key:'process',occurrence:1,value:1,sigma:null,reason:'zero_stddev'}],warnings:['zero_stddev']})}});await ready(m);m.toggle(execution('x'));await m.heat();assert.deepEqual(sent,{path:{baseline_id:'b'},body:{executions:[{job_id:'a',execution_id:'x'}]}});assert.equal(m.snapshot().heat.cells[0].sigma,null);assert.equal(m.snapshot().heat.cells[0].reason,'zero_stddev');m.toggle(execution('x'));assert.equal(m.snapshot().heat,null)})
 test('late comparison cannot restore results after input change or disposal',async()=>{let finish;const m=harness({compareBaseline:()=>new Promise(r=>finish=r)});await ready(m);m.toggle(execution('x'));const request=m.heat();m.reference('first');finish(ok({baseline_id:'b',cells:[],warnings:[]}));await request;assert.equal(m.snapshot().heat,null);const request2=m.heat();m.dispose();finish(ok({baseline_id:'b',cells:[],warnings:[]}));await request2;assert.equal(m.snapshot().heat,null)})
 test('job switch clears selection, baseline and old comparison data',async()=>{const m=harness();await ready(m);m.toggle(execution('x'));await m.job('b');assert.equal(m.snapshot().baseline,null);assert.equal(m.snapshot().selected.length,0);assert.equal(m.snapshot().job.job_id,'b')})

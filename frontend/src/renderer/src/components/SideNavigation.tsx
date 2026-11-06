@@ -12,9 +12,9 @@ const groups = [
   { label:'비교', items:[
     { label:'모듈 비교', Icon:Columns3Icon, page:'comparison' },
     { label:'패치 비교', Icon:GitCompareArrowsIcon, page:'patch' },
+    { label:'기준 비교', Icon:ChartNoAxesCombinedIcon, page:'heatmap' },
   ] },
   { label:'관리', items:[
-    { label:'정상 기준', Icon:ChartNoAxesCombinedIcon, page:'heatmap' },
     { label:'분석 설정', Icon:SettingsIcon, page:'settings' },
   ] },
 ] as const
