@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BackendResultModel,attribute,duration,clockTime,shortDuration,jobLogTypes } from '../src/renderer/src/results/backend/model.ts'
+import { BackendResultModel,attribute,duration,clockTime,shortDuration,jobLogTypes,processSubmodules } from '../src/renderer/src/results/backend/model.ts'
 const ok=data=>({ok:true,status:200,data,etag:null}),fail=(code,status=409)=>({ok:false,status,error:{code}})
 const page={next_cursor:null,previous_cursor:null,provisional:false}
 const job={job_id:'j1',module_id:'Module1',equipment_id:'EQ1',pm:'Module1',target_date:'20261006',profile_version:'v1',mode:'full',status:'cancelled'}
@@ -82,4 +82,14 @@ test('-359 the log type filter lists the distinct types of the job files across 
  assert.deepEqual(calls.map(c=>[c.path.job_id,c.query.limit,c.query.cursor]),[['j1',100,undefined],['j1',100,'c2']])
  await assert.rejects(jobLogTypes({listJobFiles:async()=>({ok:false,error:{code:'RESOURCE_NOT_FOUND'}})},'j1'),/RESOURCE_NOT_FOUND/)
  let n=0;assert.deepEqual(await jobLogTypes({listJobFiles:async()=>({ok:true,data:{items:[{log_type:`t${n++}`}],page:{next_cursor:'again'}}})},'j1',3),['t0','t1','t2'])  // page cap
+})
+
+test('-370 the submodule filter lists the distinct submodules of the process across timeline pages',async()=>{
+ const ev=submodule=>({event:{submodule}})
+ const pages={'':{items:[ev('FUNC_FNC_PROC'),ev('AGN_GSP'),ev(null)],page:{next_cursor:'c2'}},c2:{items:[ev('PHY_GAS01'),ev('FUNC_FNC_PROC')],page:{next_cursor:null}}}
+ const calls=[],api={getTimeline:async input=>{calls.push(input);return {ok:true,data:pages[input.query.cursor||'']}}}
+ assert.deepEqual(await processSubmodules(api,'j1','p1'),['AGN_GSP','FUNC_FNC_PROC','PHY_GAS01'])
+ assert.deepEqual(calls.map(c=>[c.path.job_id,c.query.execution_id,c.query.limit,c.query.cursor]),[['j1','p1',500,undefined],['j1','p1',500,'c2']])
+ await assert.rejects(processSubmodules({getTimeline:async()=>({ok:false,error:{code:'RESOURCE_NOT_FOUND'}})},'j1','p1'),/RESOURCE_NOT_FOUND/)
+ let n=0;assert.equal((await processSubmodules({getTimeline:async()=>({ok:true,data:{items:[ev(`s${n++}`)],page:{next_cursor:'x'}}})},'j1','p1',2)).length,2)  // page cap
 })
