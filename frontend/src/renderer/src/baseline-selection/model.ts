@@ -31,7 +31,7 @@ export class BaselineModel {
       if (!validCatalog(catalog, this.reading)) throw new Error('Mismatched catalog')
       // 저장된 기본값 계약이 없어 자동으로 기준을 선택하지 않는다.
       this.patch({ loading: false, catalog: structuredClone(catalog), selected: Object.fromEntries(catalog.recipes.map(row => [scopeKey(row), null])) })
-    } catch { if (request === this.request) this.patch({ loading: false, error: '정상 기준 목록을 불러오지 못했어요. 다시 조회해 주세요.' }) }
+    } catch { if (request === this.request) this.patch({ loading: false, error: '정상 기준 목록 불러오기 실패 · 다시 조회' }) }
   }
   options(row: RecipeScope): BaselineOption[] {
     return this.state.catalog?.baselines.filter(item => item.moduleId === this.reading.logs.moduleId && item.profileId === this.reading.profile.id && item.recipe === row.recipe && item.processType === row.processType) || []
@@ -50,9 +50,9 @@ export class BaselineModel {
     this.patch({ catalog: { ...catalog, baselines: [...catalog.baselines.filter(base => base.id !== item.id), structuredClone(item)] }, selected: { ...this.state.selected, [scopeKey(row)]: item.id } })
   }
   blockedReason(): string {
-    if (this.state.loading) return '레시피와 정상 기준을 조회하고 있어요.'
-    if (this.state.error) return '목록을 다시 조회해 주세요. 조회 실패를 기준 없음으로 처리하지 않아요.'
-    if (!this.state.catalog) return '비교 기준 조회 전이에요.'
+    if (this.state.loading) return '레시피와 정상 기준 조회 중'
+    if (this.state.error) return '목록 다시 조회 필요 · 조회 실패를 기준 없음으로 처리하지 않음'
+    if (!this.state.catalog) return '비교 기준 조회 전'
     return ''
   }
   selection(): ComparisonSelection | null {

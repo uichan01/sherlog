@@ -29,7 +29,7 @@ export function makeResultDataset(handoff: ResultHandoff): ResultDataset {
       status: stopped ? 'stopped' : unknown ? 'unknown' : warning ? 'warning' : 'normal', reason: absent ? '실행 안 됨 · 합성 예시' : stopped ? 'Process ABORTED 관측 · 목업' : unknown ? '관측 범위 잘림 · End 미확인' : warning ? '기준 이탈 후보 · 목업' : '명시적 오류 후보 없음 · 목업',
       completedSteps: absent ? 0 : stopped ? 4 : unknown ? 7 : process === 'PROC' ? 9 : 5, totalSteps: process === 'PROC' ? 9 : 5, events,
       candidates: absent || (!stopped && !warning) ? [] : evidence.slice(0, stopped ? 5 : 2).map((event, index) => ({ id: `${id}:candidate-${index}`, title: event.message, kind: event.level === 'ERROR' ? '중단 관련 후보' : event.type === 'parameter' ? '값 이상 후보' : '알람 관련 후보', classification: null,
-        fact: `${event.file}:${event.line}에서 ${event.message}를 관측한 합성 예시예요.`, impact: stopped ? 'PROC에서 ABORTED가 관측되고 POST 실행은 없는 합성 사례예요.' : '명시적인 중단은 없으며 수치 비교가 필요한 합성 사례예요.', check: '관련 시점의 장치 상태와 원문을 확인해 주세요. 로그에 없는 HW 원인을 확정할 수 없어요.', evidence: [event.id] })) })
+        fact: `${event.file}:${event.line}에서 ${event.message}를 관측한 합성 예시`, impact: stopped ? 'PROC에서 ABORTED가 관측되고 POST 실행은 없는 합성 사례' : '명시적인 중단은 없고 수치 비교가 필요한 합성 사례', check: '관련 시점의 장치 상태와 원문 확인 · 로그에 없는 HW 원인은 확정하지 않음', evidence: [event.id] })) })
   }
   return { source: 'mock', runId: handoff.runId, requestKey: handoff.snapshot.requestKey, executions }
 }

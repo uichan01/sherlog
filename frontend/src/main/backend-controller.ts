@@ -13,7 +13,7 @@ type Run = { child: ChildProcessWithoutNullStreams; token: string; port: number 
   closed: boolean; exit: Promise<void>; requests: Set<ClientRequest>; abortStartup: () => void }
 
 export function localError(code: string, status = 0): BackendResult<never> {
-  return { ok: false, status, error: { code, message: '백엔드 연결 상태와 요청을 확인해 주세요.',
+  return { ok: false, status, error: { code, message: '백엔드 연결 상태와 요청 확인 필요',
     retryable: true, request_id: randomUUID(), details: [] } }
 }
 

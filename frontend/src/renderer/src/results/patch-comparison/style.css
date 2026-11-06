@@ -414,7 +414,8 @@
 
 .patch-frequency-bars em {
   color: var(--fg-secondary);
-  font: 12px/1.2 var(--font-mono);
+  font: 12px/1.2 var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-style: normal;
   text-align: right;
 }
@@ -478,7 +479,8 @@
 
 .patch-chart-wrap > span {
   color: var(--fg-secondary);
-  font: 12px/1.2 var(--font-mono);
+  font: 12px/1.2 var(--font-sans);
+  font-variant-numeric: tabular-nums;
 }
 
 .patch-chart svg {

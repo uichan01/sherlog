@@ -26,7 +26,7 @@ function createWindow(): void {
   if (developmentUrl) {
     const url = new URL(developmentUrl)
     if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') {
-      throw new Error('개발 화면은 로컬 개발 서버에서만 열 수 있어요.')
+      throw new Error('개발 화면은 로컬 개발 서버에서만 열림')
     }
   }
   const rendererUrl = developmentUrl || pathToFileURL(rendererFile).href
@@ -74,7 +74,7 @@ app.whenReady().then(() => {
   ipcMain.handle(channel, async (event): Promise<FolderSelection> => {
     const win = mainWindow
     if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) {
-      throw new Error('허용되지 않은 요청이에요.')
+      throw new Error('허용되지 않은 요청')
     }
     if (selecting) return { status: 'cancelled' }
     selecting = true
@@ -87,8 +87,8 @@ app.whenReady().then(() => {
     } finally { selecting = false }
   })
   }
-  registerPicker(SELECT_FOLDER_CHANNEL, { title:'로그 폴더 선택', buttonLabel:'폴더 선택', properties:['openDirectory'] }, '폴더 선택창을 열지 못했어요. 잠시 후 다시 선택해 주세요.')
-  registerPicker(SELECT_ALARM_FILE_CHANNEL, { title:'알람 로그 파일 선택', buttonLabel:'파일 선택', properties:['openFile'], filters:[{name:'로그 파일',extensions:['log','txt']}] }, '알람 파일 선택창을 열지 못했어요. 잠시 후 다시 선택해 주세요.')
+  registerPicker(SELECT_FOLDER_CHANNEL, { title:'로그 폴더 선택', buttonLabel:'폴더 선택', properties:['openDirectory'] }, '폴더 선택창 열기 실패 · 잠시 후 다시 선택')
+  registerPicker(SELECT_ALARM_FILE_CHANNEL, { title:'알람 로그 파일 선택', buttonLabel:'파일 선택', properties:['openFile'], filters:[{name:'로그 파일',extensions:['log','txt']}] }, '알람 파일 선택창 열기 실패 · 잠시 후 다시 선택')
   createWindow()
   void backend.start()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })

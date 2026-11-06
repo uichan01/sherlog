@@ -25,7 +25,7 @@ const messages: Record<string, string> = {
 }
 function value<T>(result: BackendResult<T>): T {
   if (result.ok) return result.data
-  throw Error(messages[result.error.code] || `판단 요청을 처리하지 못했어요. (${result.error.code})`)
+  throw Error(messages[result.error.code] || `판단 요청 처리 실패 (${result.error.code})`)
 }
 function feedback(value: ApiFeedback) {
   if (!value || !['confirmed', 'irrelevant', 'note', 'classification_override'].includes(value.action)
@@ -96,7 +96,7 @@ export class IncidentFeedbackModel {
       this.patch({ feedback: structuredClone(current), note: action === 'note' ? '' : this.state.note, needsRefresh: false, notice: '판단 저장됨' })
       return true
     } catch (error) {
-      if (serial === this.serial) this.patch({ error: `${acknowledged ? '저장 응답은 받았으나 이력 확인 실패 · ' : ''}${error instanceof Error ? error.message : '저장 결과 확인 실패'} 입력은 유지했어요. 이력을 다시 불러온 뒤 확인해 주세요.`, needsRefresh: true })
+      if (serial === this.serial) this.patch({ error: `${acknowledged ? '저장 응답은 받았으나 이력 확인 실패 · ' : ''}${error instanceof Error ? error.message : '저장 결과 확인 실패'} 입력 유지 · 이력을 다시 불러온 뒤 확인`, needsRefresh: true })
       return false
     } finally { if (serial === this.serial) this.patch({ saving: false }) }
   }

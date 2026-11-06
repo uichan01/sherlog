@@ -22,7 +22,7 @@ export function createMockProgressAdapter({ delay = 250, stageMs = 1800 } = {}):
     s.percent = failed ? 40 : Math.min(100, Math.floor(elapsed / (stageMs * 5) * 100))
     s.status = failed ? run.scenario === 'partial' ? 'partial' : 'failed' : count === 5 ? 'completed' : 'running'
     s.resultAvailable = s.status === 'completed' || s.status === 'partial'
-    s.failure = failed ? { stage: 'pair', file: run.file, message: '실행 짝 맞추기에 실패한 합성 상황이에요. 실제 로그 오류가 아니에요.' } : null
+    s.failure = failed ? { stage: 'pair', file: run.file, message: '실행 짝 맞추기 실패 합성 상황 · 실제 로그 오류 아님' } : null
     s.stages = STAGES.map((id, index) => ({ id, status: failed && index === 2 ? 'failed' : failed && index > 2 ? 'pending' : index < count ? id === 'compare' && run.skip ? 'skipped' : 'completed' : index === count ? 'running' : 'pending', elapsedMs: Math.max(0, Math.min(stageMs, elapsed - index * stageMs)) }))
     return structuredClone(s)
   }

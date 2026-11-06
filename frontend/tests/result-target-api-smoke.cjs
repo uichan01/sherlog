@@ -41,7 +41,7 @@ async function byDate(dialog, date) {
   for(const name of ['공정 분석','이상 분석','모듈 비교','패치 비교','정상 기준']){
     await nav().getByRole('button',{name,exact:true}).click()
     const empty=page.locator('[data-analysis-page="empty-results"]')
-    await expect(empty).toContainText('확인할 분석을 선택해 주세요')
+    await expect(empty).toContainText('확인할 분석 선택')
     await expect(empty).not.toContainText('아직 확인할')
     await expect(empty.getByRole('button',{name:'저장된 분석 선택',exact:true})).toBeVisible()
     await nav().getByRole('button',{name:'홈',exact:true}).click()

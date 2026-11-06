@@ -19,7 +19,7 @@ export function alarmHistogram(events: ResultEvent[]): AlarmBin[] {
   const minutes = unique.map(event => logMinute(event.time)).filter((value): value is number => value !== null)
   if (!minutes.length) return []
   const start = Math.min(...minutes), last = Math.max(...minutes)
-  if (last - start > 1440) throw Error('합성 분포 범위는 최대 24시간이에요.')
+  if (last - start > 1440) throw Error('합성 분포 범위는 최대 24시간')
   const counts = new Map<number, number>()
   for (const event of unique) {
     const minute = logMinute(event.time)
