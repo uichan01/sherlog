@@ -1814,6 +1814,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `source` | string | 예 |  값: manual, llm |
 | `log_types` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `can_proceed` | boolean / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `builtin` | string / null | 예 | 앱 기본 프로파일(-348): 'latest'는 가장 높은 버전의 기본, 'previous'는 지난 분석이 참조할 수 있어 남긴 이전 기본, 아니면 null |
 
 ### `BaselineSummary`
 
