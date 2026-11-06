@@ -89,3 +89,4 @@
 .backend-profile-main .profile-validation-summary .sl-table tbody th { font:500 13px/20px var(--font-sans); background:transparent; }
 .backend-profile-main .profile-validation-summary .sl-table td { font:400 13px/20px var(--font-sans); font-variant-numeric:tabular-nums; }
 @media(max-width:800px) { .profile-current-selection > .sh-button { grid-column:1 / -1; justify-self:end; } }
+.profile-sample-mark { color:var(--fg-secondary); font-weight:400; cursor:help; }

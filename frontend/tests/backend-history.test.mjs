@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {BackendHistoryModel} from '../src/renderer/src/home/backendHistory.ts'
+import {BackendHistoryModel, historyMonth} from '../src/renderer/src/home/backendHistory.ts'
 const job=(id,status='completed',module_id='m1')=>({job_id:id,module_id,equipment_id:module_id==='m1'?'EQ-A':'EQ-B',pm:'PM1',target_date:'20261014',profile_version:'rules-v1',status,stage:status,progress:status==='completed'?100:0,created_at:'2026-10-30T01:00:00Z',started_at:null,finished_at:null,mode:'full'})
 const ok=(items=[],page={})=>({ok:true,status:200,data:{items,page:{next_cursor:null,previous_cursor:null,provisional:false,...page}}})
 const failed=(code,status=409,details=[])=>({ok:false,status,error:{code,details}})
@@ -88,4 +88,11 @@ test('late queue status cannot resurrect a job completed while the list was pend
  const waiting=pending();const a=api(async({query})=>query.mode==='full'&&query.status==='queued'?waiting.promise:ok())
  const m=new BackendHistoryModel(a);m.observe(job('a','queued'));const read=m.refresh();await tick();m.observe(job('a','completed'))
  waiting.resolve(ok([job('a','queued')]));await read;assert.equal(m.snapshot().activeRows.length,0);m.dispose()
+})
+
+test('-331: the history calendar opens on this month only when it has analyses, else on the latest month with some',()=>{
+ assert.equal(historyMonth(['20261007','20261009','20260930'],'2026-11'),'2026-10')
+ assert.equal(historyMonth(['20261007','20261105'],'2026-11'),'2026-11')
+ assert.equal(historyMonth([],'2026-11'),'2026-11')
+ assert.equal(historyMonth(['bad','2026-10-07'],'2026-11'),'2026-11')
 })

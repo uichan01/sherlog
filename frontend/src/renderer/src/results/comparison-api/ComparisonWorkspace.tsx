@@ -22,10 +22,11 @@ const at=(iso:string)=>{const d=new Date(iso);return Number.isNaN(d.getTime())?i
 const jobLabel=(x:ApiJobListItem)=>`${day(x.target_date)} · ${x.equipment_id} / ${x.pm} (분석 ${at(x.created_at)})`
 const fileLine=(eventId:string)=>eventId.split('/').pop()??eventId
 const measured=(value:number|null,unit:string|undefined)=>unit==='ms'?patchSeconds(value):`${number(value)} ${unit??''}`.trim()
-export function ComparisonWorkspace({api,mode,job,onBack}:{api:BackendApi;mode:'heatmap'|'comparison';job:ApiJobProgress;onBack:()=>void}){
+// -331: `job` only preselects the analysis; the sidebar opens the heatmap without one (it has its own select)
+export function ComparisonWorkspace({api,mode,job}:{api:BackendApi;mode:'heatmap'|'comparison';job?:ApiJobProgress|null;onBack?:()=>void}){
  const [model]=useState(()=>new ComparisonModel(api)),s=useSyncExternalStore(model.subscribe,model.snapshot)
  const [cell,setCell]=useState<ApiBaselineCell|null>(null)
- useEffect(()=>{let active=true;void model.jobs().then(()=>{if(active&&model.snapshot().jobs?.items.some(x=>x.job_id===job.job_id))void model.job(job.job_id)});return()=>{active=false;model.dispose()}},[model,job.job_id])
+ useEffect(()=>{let active=true;void model.jobs().then(()=>{if(active&&job&&model.snapshot().jobs?.items.some(x=>x.job_id===job.job_id))void model.job(job.job_id)});return()=>{active=false;model.dispose()}},[model,job?.job_id])
  useEffect(()=>setCell(null),[s.heat])
  // -325: a new heatmap result is announced by moving to it
  const heatHeading=useRef<HTMLHeadingElement>(null)

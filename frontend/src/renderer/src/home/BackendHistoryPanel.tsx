@@ -8,15 +8,16 @@ import { Badge } from '../components/ui/badge'
 import { formatDate, monthCells, moveMonth } from '../log-selection/calendar.ts'
 import { jobStatus } from '../analysis-progress/backend/model.ts'
 import { useCalendarKeyboard } from '../components/useCalendarKeyboard'
-import { activeJob, emptyHistoryFilter, type BackendHistoryModel, type HistoryFilter } from './backendHistory.ts'
+import { activeJob, emptyHistoryFilter, historyMonth, type BackendHistoryModel, type HistoryFilter } from './backendHistory.ts'
 import './backend-history.css'
 
 export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; onOpen: (job: ApiJobListItem, result: boolean) => Promise<void> }) {
   const state = useSyncExternalStore(model.subscribe, model.snapshot)
   const [opening, setOpening] = useState(''), [error, setError] = useState(''), [deleting, setDeleting] = useState('')
-  const [month, setMonth] = useState(() => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}` })
+  const [picked, setMonth] = useState('')  // '' until the user moves the calendar
   const { filter } = state
   const rows = state.rows.filter(row=>!activeJob(row.job))
+  const now = new Date(), month = picked || historyMonth(rows.map(row => row.job.target_date), `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`)
   const calendar = useCalendarKeyboard(monthCells(month).filter((date): date is string => date !== null), filter.start === filter.end ? filter.start.replaceAll('-', '') : '')
   const busy = state.loading || Boolean(state.deleting) || Boolean(state.cancelling)
   const deleteTarget = rows.find(row => row.id === deleting)?.job
@@ -26,13 +27,13 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
     if (opening || busy) return
     setOpening(job.job_id); setError('')
     try { await onOpen(job, !activeJob(job)) }
-    catch (failure) { setError(failure instanceof Error ? failure.message : '작업을 열지 못했어요. 다시 시도해 주세요.') }
+    catch (failure) { setError(failure instanceof Error ? failure.message : '작업 열기 실패 · 다시 시도') }
     finally { setOpening('') }
   }
   return <div className="home-columns backend-home-columns">
     <Card className="home-calendar" role="region" aria-label="분석 이력 달력">
       <div className="home-calendar-heading"><h2 className="title-3">{month.replace('-','년 ')}월</h2><Button variant="ghost" size="icon" aria-label="이력 달력 이전 달" onClick={() => setMonth(moveMonth(month,-1))}>‹</Button><Button variant="ghost" size="icon" aria-label="이력 달력 다음 달" onClick={() => setMonth(moveMonth(month,1))}>›</Button></div>
-      <p id={calendar.helpId} className="visually-hidden">방향키로 날짜를 탐색하고 Enter 또는 Space로 이력 날짜 필터를 적용하거나 해제해요. 위아래는 일주일, Home과 End는 같은 주의 처음과 마지막 날짜예요. 월은 이전 달과 다음 달 버튼으로 바꿔요.</p>
+      <p id={calendar.helpId} className="visually-hidden">방향키로 날짜 이동 · Enter 또는 Space로 이력 날짜 필터 적용·해제 · 위아래는 일주일 · Home과 End는 같은 주의 처음과 마지막 날짜 · 달은 이전·다음 달 버튼으로 바꿈</p>
       <div className="home-calendar-grid" {...calendar.groupProps} aria-label={`${month} 분석 이력 날짜`}>{['일','월','화','수','목','금','토'].map(day => <span className="caption" key={day}>{day}</span>)}{monthCells(month).map((date,index) => {
         if (!date) return <span key={`blank-${index}`}/>
         const value = `${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6)}`
@@ -54,8 +55,8 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
       </div>
       {(state.error || error || state.deleteError) && <div className="backend-history-notice" role="alert"><p>{error || state.deleteError || state.error}</p></div>}
       {state.notice && <p className="backend-history-note" role="status">{state.notice}</p>}
-      {state.page.provisional && <p className="backend-history-note" role="status">진행 중인 분석이 있어 목록이 바뀔 수 있어요.</p>}
-      {deleting && <div className="backend-history-delete" role="region" aria-label="분석 삭제 확인"><strong>이 분석 결과를 삭제할까요?</strong>{deleteTarget&&<p>{deleteTarget.equipment_id} / {deleteTarget.pm} / {formatDate(deleteTarget.target_date)}<br/>작업 ID: {deleting}</p>}<p>저장된 결과와 판단 이력이 삭제돼요. 원본 로그 파일은 유지돼요.</p><Button variant="outline" disabled={Boolean(state.deleting)} onClick={() => setDeleting('')}>삭제 취소</Button><Button variant="outline" disabled={busy} onClick={() => void model.remove(deleting).then(done => {if(done)setDeleting('')})}>{state.deleting?'삭제 중…':'분석 결과 삭제'}</Button></div>}
+      {state.page.provisional && <p className="backend-history-note" role="status">진행 중인 분석 있음 · 목록이 바뀔 수 있음</p>}
+      {deleting && <div className="backend-history-delete" role="region" aria-label="분석 삭제 확인"><strong>이 분석 결과를 삭제할까요?</strong>{deleteTarget&&<p>{deleteTarget.equipment_id} / {deleteTarget.pm} / {formatDate(deleteTarget.target_date)}<br/>작업 ID: {deleting}</p>}<p>저장된 결과와 판단 이력 삭제 · 원본 로그 파일은 유지</p><Button variant="outline" disabled={Boolean(state.deleting)} onClick={() => setDeleting('')}>삭제 취소</Button><Button variant="outline" disabled={busy} onClick={() => void model.remove(deleting).then(done => {if(done)setDeleting('')})}>{state.deleting?'삭제 중…':'분석 결과 삭제'}</Button></div>}
       <div className="home-table-wrap"><table className="sl-table" aria-label="실제 분석 작업 이력"><thead><tr>{['분석 일시','로그 날짜','모듈','프로파일','상태','작업'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>{rows.map(row => {
         const job = row.job
         return <tr key={row.id} data-job-id={row.id} title={`작업 ID: ${row.id}`} className={activeJob(job)?'home-row-active':undefined}>
@@ -65,7 +66,7 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
         </tr>
       })}</tbody></table>{!rows.length&&<p className="home-empty" role="status">{state.loading?'분석 이력 불러오는 중…':state.error?'목록 불러오기 실패 · 새로고침':'조건에 맞는 저장된 분석 없음'}</p>}</div>
       <div className="home-pagination"><Button variant="outline" disabled={!state.page.previous_cursor||busy} onClick={() => {setDeleting('');void model.page('previous')}}>이전 이력</Button><span>{state.pageNumber} 페이지</span><Button variant="outline" disabled={!state.page.next_cursor||busy} onClick={() => {setDeleting('');void model.page('next')}}>다음 이력</Button></div>
-      <div className="backend-history-note"><span className="caption">이 PC의 서버에 저장된 분석 이력</span><details><summary>목록 안내</summary><p className="caption">달력 표시는 현재 페이지 기준이에요. 날짜를 선택하면 해당 날짜의 서버 이력을 조회해요. 새로고침하면 첫 페이지부터 확인해요.</p></details></div>
+      <div className="backend-history-note"><span className="caption">이 PC의 서버에 저장된 분석 이력</span><details><summary>목록 안내</summary><p className="caption">달력 점은 현재 페이지 기준 · 날짜를 고르면 그 날짜의 이력 조회</p></details></div>
     </Card>
   </div>
 }
