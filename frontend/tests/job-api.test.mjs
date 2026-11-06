@@ -11,49 +11,6 @@ const page={items:[],page:{next_cursor:null,previous_cursor:null,provisional:tru
 const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}}
 const tick=()=>new Promise(r=>setTimeout(r,0))
 
-test('batch sends date-ordered requests once, retains success and classifies duplicate/full/other failures',async()=>{
- const f=fixture();const selected={...structuredClone(choice),logs:{...choice.logs,dates:['20261018','20261015','20261017','20261016']},baselines:[{recipe:'R',process_type:'PROC',baseline_id:'b'}]}
- const model=new BackendJobModel(f.api,selected,'',false),sent=[]
- f.api.createJob=async({body})=>{sent.push(body);if(body.target_date==='20261016')return fail(409,'JOB_IN_PROGRESS',[{field:'job_id',reason:'existing'}]);if(body.target_date==='20261017')return fail(503,'BUSY');if(body.target_date==='20261018')return fail(422,'VALIDATION_ERROR');return ok(job())}
- await model.submit(true);await model.submit(true)
- assert.deepEqual(sent.map(b=>b.target_date),['20261015','20261016','20261017','20261018'])
- for(const body of sent){assert.equal(body.module_id,choice.logs.moduleId);assert.equal(body.profile_version,choice.profile_version);assert.deepEqual(body.baselines,selected.baselines)}
- assert.deepEqual(model.snapshot().batchResults.map(row=>row.outcome),['accepted','duplicate','full','failed'])
- assert.equal(model.snapshot().batchResults[1].jobId,'existing');assert.equal(model.snapshot().job.job_id,'job-1');assert.equal(model.snapshot().batchComplete,true)
- assert.equal(allAdmitted(model.snapshot()),false)  // -317: 실패가 있으면 접수 결과 화면에 머문다
- model.dispose()
-})
-
-test('batch duplicate clicks are blocked and uncertain admission stops unsent dates without retrying successful ones',async()=>{
- const f=fixture(),pending=defer(),sent=[]
- const model=new BackendJobModel(f.api,{...choice,logs:{...choice.logs,dates:['20261015','20261016','20261017']}},'',false)
- f.api.createJob=async({body})=>{sent.push(body.target_date);return sent.length===1?pending.promise:fail(0,'CONNECTION_LOST')}
- const submitting=model.submit(true);await tick();await model.submit(true);assert.deepEqual(sent,['20261015'])
- pending.resolve(ok(job()));await submitting
- assert.deepEqual(sent,['20261015','20261016']);assert.deepEqual(model.snapshot().batchResults.map(row=>row.outcome),['accepted','uncertain','not_sent'])
- await model.submit(true);assert.equal(sent.length,2);model.dispose()
-})
-
-test('batch disposed response cannot start subsequent dates; invalid cap never posts',async()=>{
- const f=fixture(),pending=defer();let posts=0
- const selected={...choice,logs:{...choice.logs,dates:['20261015','20261016']}}
- const model=new BackendJobModel(f.api,selected,'',false);f.api.createJob=async()=>{posts++;return pending.promise}
- const submission=model.submit(true);await tick();model.dispose();pending.resolve(ok(job()));await submission
- assert.equal(posts,1);assert.equal(model.snapshot().batchComplete,false)
- const invalid=new BackendJobModel(f.api,{...selected,logs:{...selected.logs,dates:Array(11).fill('20261015')}},'',false)
- await invalid.submit(true);assert.equal(posts,1);assert.match(invalid.snapshot().error,/1~10/);invalid.dispose()
-})
-
-test('batch all failures still settle; changed templates cannot reuse a matching first-day path',async()=>{
- const f=fixture(),selected={...choice,logs:{...choice.logs,dates:['20261015','20261016']}}
- let posts=0;f.api.createJob=async()=>{posts++;return fail(503,'BUSY')}
- const model=new BackendJobModel(f.api,selected,'',false)
- await model.submit(false);assert.equal(posts,0);await model.submit(true)
- assert.equal(model.snapshot().batchComplete,true);assert.equal(model.snapshot().id,'');assert.deepEqual(model.snapshot().batchResults.map(row=>row.outcome),['full','full']);model.dispose()
- f.api.getSettings=async()=>ok({modules:[{module_id:'Module1',pm:'Module1',root:{...root,path_template:choice.logs.resolvedPath}}]})
- const changed=new BackendJobModel(f.api,selected,'',false);await changed.submit(true)
- assert.equal(posts,2);assert.equal(changed.snapshot().batchComplete,true);assert.ok(changed.snapshot().batchResults.every(row=>row.outcome==='not_sent'));changed.dispose()
-})
 function fixture(initialId='',auto=false){const calls=[];const api={getSettings:async()=>ok({modules:[{module_id:'Module1',equipment_id:'EQ1',pm:'Module1',root}]}),getConnectionStatus:async()=>({state:'ready',code:null}),createJob:async input=>{calls.push(['create',input]);return ok(job())},getJob:async input=>{calls.push(['get',input]);return ok(job())},cancelJob:async input=>{calls.push(['cancel',input]);return ok(job({status:'cancelled',stage:'cancelled',finished_at:'2026-10-28T00:01:00Z'}))},listJobFiles:async input=>{calls.push(['files',input]);return ok(page)}};return {calls,api,model:new BackendJobModel(api,choice,initialId,auto)}}
 
 test('actual admission requires consent, exact validated scope and sends no baselines or invented counts',async()=>{
@@ -109,12 +66,12 @@ test('terminal progress prioritizes server status without turning failed or canc
  const complete=progressView(job({status:'completed',stage:'saving',progress:100}));assert.equal(complete.label,'분석 완료');assert.ok(complete.steps.every(x=>x.state==='completed'))
 })
 
-test('-317: the wizard leaves on its own only when every date or the single job was accepted',async()=>{
+test('-317·-340: the wizard leaves on its own only after the one job was accepted; an old multi-date reading submits only its shown date',async()=>{
  const f=fixture(),single=new BackendJobModel(f.api,choice,'',false);assert.equal(allAdmitted(single.snapshot()),false)
  await single.submit(true);assert.equal(allAdmitted(single.snapshot()),true);single.dispose()
- const g=fixture(),batch=new BackendJobModel(g.api,{...structuredClone(choice),logs:{...choice.logs,dates:['20261015','20261016']}},'',false)
- g.api.createJob=async({body})=>ok(job({job_id:'job-'+body.target_date,target_date:body.target_date}))
- await batch.submit(true);assert.deepEqual(batch.snapshot().batchResults.map(row=>row.outcome),['accepted','accepted']);assert.equal(allAdmitted(batch.snapshot()),true);batch.dispose()
+ const g=fixture(),failed=new BackendJobModel(g.api,choice,'',false);g.api.createJob=async()=>fail(409,'BUSY');await failed.submit(true);assert.equal(allAdmitted(failed.snapshot()),false);failed.dispose()
+ const h=fixture(),legacy=new BackendJobModel(h.api,{...structuredClone(choice),logs:{...choice.logs,dates:['20261014','20261015','20261016']}},'',false)
+ await legacy.submit(true);assert.deepEqual(h.calls.filter(c=>c[0]==='create').map(c=>c[1].body.target_date),['20261015']);legacy.dispose()
 })
 test('-327: a finished job reads its file list on its own; a running one waits until it ends',async()=>{
  const done=fixture('job-1');done.api.getJob=async()=>ok(job({status:'completed',stage:'saving',progress:100,finished_at:'2026-10-28T00:01:00Z'}))
