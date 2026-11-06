@@ -37,7 +37,7 @@ def _json(value):
 
 
 class ProfileProposalProvider:
-    """Generate, execute DATA checks, and repair at most twice per log kind.
+    """Generate, execute DATA checks, and repair at most MAX_REPAIRS times per log kind.
 
     Only schema/sample errors are repairable. HTTP, usage, refusal, truncation,
     timeout and cancellation never trigger an automatic model retry.
