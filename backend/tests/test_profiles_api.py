@@ -106,6 +106,53 @@ def test_built_in_profile_is_always_there_and_a_raised_version_is_added(tmp_path
     assert listing(tmp_path/'c',True)[0]==[('기본-v8','draft',None)]         # kept as it is, startup does not fail
 
 
+def test_profile_delete_refuses_each_reference_and_removes_only_that_row(running, tmp_path, monkeypatch):
+    """-349: a profile goes only when nothing points at it. Each reference (analysis, normal baseline, module default,
+    the app's latest built-in) alone refuses with 409 PROFILE_IN_USE and a count; the row and every other row stay."""
+    client,runtime,_=running
+    def delete(version,tag=None,**extra):
+        return client.request('DELETE','/api/profiles/detail',params={'profile_version':version},
+                              headers={} if tag is None else {'If-Match':tag},**extra)
+    def refused(version,field,reason):
+        response=delete(version,get(client,version).headers['etag']);error(response,409,'PROFILE_IN_USE')
+        assert [(d['field'],d['reason']) for d in response.json()['error']['details']]==[(field,reason)]
+        assert get(client,version).status_code==200
+    for name in ('job','base','default','free'):
+        assert create(client,profile(name)).status_code==201
+    runtime.profiles.initialize()                                             # built-in 기본-v7
+    raised=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'));raised['version']=8
+    (tmp_path/'raised.json').write_text(json.dumps(raised),encoding='utf-8')
+    monkeypatch.setattr('api.profile_service.DEFAULT_PROFILE',tmp_path/'raised.json');runtime.profiles.initialize()
+    approved={v:{**get(client,v).json()['profile'],'status':'approved'} for v in ('job-v1','base-v1','default-v1')}
+    def references(unit):                                                     # analyses and baselines need approved rules
+        unit.executemany('UPDATE parsing_profile SET profile_json=? WHERE profile_version=?',[(json.dumps(v),k) for k,v in approved.items()])
+        unit.executemany('INSERT INTO analysis_job(job_id,profile_version,module_id,target_date,status,config_json,created_at,started_at,finished_at) VALUES (?,?,?,?,?,?,?,?,?)',
+                         [(key,'job-v1',MODULE,'20261006','completed','{}',*(['2026-10-27T00:00:00Z']*3)) for key in ('j1','j2')])
+        unit.execute('INSERT INTO normal_baseline(baseline_id,profile_version,module_id,recipe,process_type,version,metrics_json) VALUES (?,?,?,?,?,?,?)',
+                     ('b1','base-v1',MODULE,'R','PROC',1,'{}'))
+    runtime.database.write(references)
+    settings,tag=runtime.settings.get();settings.modules[0].default_profile_version='default-v1';runtime.settings.replace(settings,tag)
+    assert validate(client,get(client,'free-v1').headers['etag'],version='free-v1').status_code==200  # its own data goes too
+    error(delete('free-v1'),428,'IF_MATCH_REQUIRED')                         # same ETag precondition as other writes
+    error(delete('free-v1','"stale"'),412,'EDIT_CONFLICT')
+    error(delete('missing-v1','"x"'),404,'RESOURCE_NOT_FOUND')
+    error(delete('free-v1',get(client,'free-v1').headers['etag'],content=b'{}'),422,'VALIDATION_ERROR')
+    refused('job-v1','analysis_job','이 프로파일로 접수한 분석이 2건 있습니다.')
+    refused('base-v1','normal_baseline','이 프로파일로 만든 정상 기준이 1개 있습니다.')
+    refused('default-v1','modules','모듈 1개의 기본 프로파일입니다: EQ1/Module1')
+    refused('기본-v8','builtin','앱 기본 프로파일의 최신 버전입니다.')
+    before={x['profile_version']:get(client,x['profile_version']).headers['etag'] for x in client.get('/api/profiles').json()['items']}
+    for version in ('free-v1','기본-v7'):                                     # unused draft, unused older built-in
+        response=delete(version,before[version])
+        assert response.status_code==204 and response.content==b'' and response.headers['cache-control']=='no-store'
+        error(get(client,version),404,'RESOURCE_NOT_FOUND')
+    left={x['profile_version']:get(client,x['profile_version']).headers['etag'] for x in client.get('/api/profiles').json()['items']}
+    assert left=={k:v for k,v in before.items() if k not in ('free-v1','기본-v7')}  # nothing else changed
+    assert [x['builtin'] for x in client.get('/api/profiles').json()['items'] if x['name']=='기본']==['latest']
+    settings,tag=runtime.settings.get();settings.modules[0].default_profile_version=None;runtime.settings.replace(settings,tag)
+    assert delete('default-v1',left['default-v1']).status_code==204          # refusal was only the module default
+
+
 def test_create_detail_summary_and_data_version_id_are_not_reissued(running):
     client,runtime,_=running
     value=profile('한글/실험:수동',4);version='한글/실험:수동-v4'

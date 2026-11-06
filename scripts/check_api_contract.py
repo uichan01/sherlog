@@ -212,6 +212,9 @@ def check_runtime_routes(doc):
         if path in ('/profiles/draft','/profiles/validate','/profiles/approve'):
             header = next(p for p in actual['parameters'] if p['name']=='If-Match')
             assert header['in']=='header' and header['required'], 'Runtime profile If-Match contract drift'
+    deletion = runtime['paths']['/api/profiles/detail']['delete']
+    assert set(deletion['responses']) == set(doc['paths']['/profiles/detail']['delete']['responses']), 'Runtime profile delete status drift'
+    assert next(p for p in deletion['parameters'] if p['name']=='If-Match')['required'], 'Runtime profile If-Match contract drift'
     for path, method in (('/modules/check','post'), ('/modules/path-template','post'), ('/modules/pm-candidates','post'), ('/modules/discover','post'), ('/modules/dates','get'), ('/modules/files','get')):
         expected = doc['paths'][path][method]
         actual = runtime['paths']['/api'+path][method]

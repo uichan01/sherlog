@@ -166,6 +166,7 @@ export interface BackendOperations {
   proposeProfile: { input: { body: ApiProfileProposalRequest }; output: ApiProfileRecord }
   getProfileProposalProgress: { input: { query: { "progress_id": string } }; output: ApiProfileProposalProgress }
   getProfile: { input: { query: { "profile_version": string } }; output: ApiProfileRecord }
+  deleteProfile: { input: { query: { "profile_version": string }; if_match: string }; output: null }
   replaceProfileDraft: { input: { query: { "profile_version": string }; if_match: string; body: ApiProfileDraftWrite }; output: ApiProfileRecord }
   validateProfile: { input: { query: { "profile_version": string }; if_match: string; body: ApiProfileValidationRequest }; output: ApiProfileValidation }
   approveProfile: { input: { query: { "profile_version": string }; if_match: string }; output: ApiProfileRecord }
@@ -202,4 +203,4 @@ export interface BackendOperations {
   comparePatches: { input: { body: ApiPatchComparisonRequest }; output: ApiPatchComparison }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfileProposalProgress","getProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","compareBaseline","compareModules","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary","comparePatches"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfileProposalProgress","getProfile","deleteProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","compareBaseline","compareModules","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary","comparePatches"] as const

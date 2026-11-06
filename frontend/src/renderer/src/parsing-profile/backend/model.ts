@@ -2,7 +2,7 @@ import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiParsingProfile, ApiProfileRecord, ApiProfileSummaryPage, ApiProfileValidation } from '../../../../shared/api-types.ts'
 import type { LogSelection } from '../../log-selection/types.ts'
 
-export type ProfileApi = Pick<BackendApi,'getSettings'|'listProfiles'|'getProfile'|'createProfile'|'replaceProfileDraft'|'validateProfile'|'approveProfile'>
+export type ProfileApi = Pick<BackendApi,'getSettings'|'listProfiles'|'getProfile'|'createProfile'|'replaceProfileDraft'|'validateProfile'|'approveProfile'|'deleteProfile'>
 export type StatusFilter = '' | 'draft' | 'validated' | 'approved'
 class RequestError extends Error { code: string; constructor(code: string,message: string){super(message);this.code=code} }
 const messages: Record<string,string> = {EDIT_CONFLICT:'다른 곳에서 프로파일이 변경됨 · 입력은 유지함 · 편집을 취소하고 최신 프로파일을 다시 조회 필요',REVALIDATION_REQUIRED:'규칙·설정·표본이 바뀜 · 현재 파일로 다시 검증 필요',CURSOR_STALE:'프로파일 목록이 바뀜 · 첫 페이지부터 다시 조회 필요',BUSY:'다른 표본 검증이 진행 중 · 잠시 후 다시 시도 필요',QUERY_BUDGET_EXCEEDED:'표본 검증 시간이 초과됨 · 파일과 규칙 확인 필요',BACKEND_NOT_READY:'백엔드가 준비되지 않음 · 연결 상태 확인 필요',RESOURCE_NOT_FOUND:'프로파일이나 등록된 모듈 찾기 실패 · 최신 목록과 설정 확인 필요',VALIDATION_ERROR:'요청 입력 형식이 맞지 않음 · 앱과 분석 엔진을 재시작해 버전을 맞춘 뒤 다시 시도하세요. 계속되면 선택 날짜·모듈과 입력값을 확인하세요'}
@@ -87,6 +87,19 @@ export class BackendProfileModel {
       if(saved.value.profile_version!==id||saved.value.profile.status!=='approved')throw Error('승인 상태 확인 실패')
       this.patch({record:structuredClone(saved.value),etag:saved.etag,working:false,notice:'프로파일을 승인해 실제 저장함 · 승인된 규칙은 불변이며 변경하려면 새 버전으로 복사 필요'});await this.load()
     }catch(error){if(serial===this.mutationSerial)this.fail(error)}
+  }
+  // -349: '' when deleted, else the reason to show. A refusal keeps the current selection and its validation as they are;
+  // deleting the selected profile clears it first, then the list reload picks the default again.
+  async remove(row:{profile_version:string}):Promise<string>{
+    if(this.busy())return '요청이 진행 중'
+    const serial=++this.mutationSerial,id=row.profile_version,selected=id===this.state.selectedId&&Boolean(this.state.etag);this.patch({working:true,error:'',notice:''})
+    try {const etag=selected?this.state.etag:tagged(await this.api.getProfile({query:{profile_version:id}})).etag;if(serial!==this.mutationSerial)return ''
+      const response=await this.api.deleteProfile({query:{profile_version:id},if_match:etag});if(serial!==this.mutationSerial)return ''
+      if(!response.ok){const {code,message,details}=response.error;this.patch({working:false})
+        return code==='PROFILE_IN_USE'?[message,...(details||[]).map(item=>item.reason)].join(' '):code==='EDIT_CONFLICT'?'다른 곳에서 프로파일이 바뀜 · 목록을 다시 조회한 뒤 삭제 필요':messages[code]||`프로파일 삭제 실패 (${code})`}
+      if(id===this.state.selectedId){this.detailSerial++;this.patch({selectedId:'',record:null,etag:'',live:null,fresh:false,allowAlarm:false,warningsAccepted:false,conflict:false})}
+      this.patch({working:false});await this.load();return ''
+    }catch(error){if(serial===this.mutationSerial)this.patch({working:false});return error instanceof Error?error.message:'프로파일 삭제 실패'}
   }
   selection(){const s=this.state;if(this.busy()||s.conflict||s.record?.profile.status!=='approved'||!s.fresh||!s.live||!reportAllows(s.live)||(s.live.warnings.length&&!s.warningsAccepted))return null;return structuredClone({source:'backend' as const,logs:this.logs,profile_version:s.record.profile_version,allow_alarm_unavailable:s.live.allow_alarm_unavailable,validation:s.live})}
   dispose=()=>{this.listSerial++;this.detailSerial++;this.mutationSerial++}

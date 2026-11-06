@@ -16,6 +16,21 @@ test('-348: without a module default the latest built-in profile is picked befor
  f.api.getProfile=async input=>ok({profile_version:input.query.profile_version,profile:{...profile(),status:'approved'},validation:null,generation:{}})
  const model=f.model();await model.load();assert.equal(model.snapshot().selectedId,'기본-v8');model.dispose()
 })
+test('-349: deleting refreshes the list, a refusal shows the reasons and keeps the selection, the selected one is cleared',async()=>{
+ const f=fixture(),row=(name,builtin=null)=>({profile_version:`${name}-v1`,name,version:1,status:'approved',source:'manual',log_types:['sequence'],can_proceed:null,builtin})
+ let items=[row('기본','latest'),row('used'),row('spare')];const deleted=[],lists=[]
+ f.api.listProfiles=async()=>{lists.push(1);return ok({items:structuredClone(items),page:{next_cursor:null,previous_cursor:null,provisional:false}})}
+ f.api.getProfile=async input=>{f.calls.push(['get',input]);return ok({profile_version:input.query.profile_version,profile:{...profile(),status:'approved'},validation:null,generation:{}},`"${input.query.profile_version}"`)}
+ f.api.deleteProfile=async input=>{deleted.push(input);if(input.query.profile_version==='used-v1')return {ok:false,status:409,error:{code:'PROFILE_IN_USE',message:'사용 중인 프로파일은 삭제할 수 없습니다.',details:[{field:'analysis_job',reason:'이 프로파일로 접수한 분석이 2건 있습니다.'}]}};items=items.filter(x=>x.profile_version!==input.query.profile_version);return {ok:true,status:204,data:null,etag:null}}
+ const model=f.model();await model.load();assert.equal(model.snapshot().selectedId,'기본-v1');const fresh=model.snapshot().fresh
+ assert.equal(await model.remove({profile_version:'used-v1'}),'사용 중인 프로파일은 삭제할 수 없습니다. 이 프로파일로 접수한 분석이 2건 있습니다.')
+ assert.deepEqual(deleted.at(-1),{query:{profile_version:'used-v1'},if_match:'"used-v1"'});assert.equal(model.snapshot().selectedId,'기본-v1');assert.equal(model.snapshot().fresh,fresh);assert.equal(model.snapshot().working,false)
+ const before=lists.length;assert.equal(await model.remove({profile_version:'spare-v1'}),'');assert.equal(lists.length,before+1)
+ assert.deepEqual(model.snapshot().page.items.map(x=>x.profile_version),['기본-v1','used-v1']);assert.equal(model.snapshot().selectedId,'기본-v1')
+ items=[row('기본','latest'),row('mine')];await model.select('mine-v1');const etag=model.snapshot().etag,gets=f.calls.length
+ assert.equal(await model.remove({profile_version:'mine-v1'}),'');assert.equal(deleted.at(-1).if_match,etag);assert.equal(f.calls[gets][1].query.profile_version,'기본-v1')  // no extra read: the selected ETag is used
+ assert.equal(model.snapshot().selectedId,'기본-v1');assert.notEqual(model.snapshot().record?.profile_version,'mine-v1');model.dispose()
+})
 test('opaque profile IDs and stored reports are rechecked against current files on selection',async()=>{
  const f=fixture();f.record().profile.status='validated';f.record().validation=validation(true);const model=f.model();await model.load();assert.equal(model.snapshot().selectedId,id);assert.equal(model.snapshot().record.profile.description,'preserve');assert.equal(model.snapshot().fresh,true);assert.equal(f.calls.filter(([name])=>name==='validate').length,1);assert.ok(model.approvalReason());assert.equal(model.selection(),null);assert.equal(f.calls[0][1].query.profile_version,id);model.dispose()
 })

@@ -8,8 +8,9 @@ import threading
 from api.catalog_paging import CatalogPaging, digest, stale
 from api.catalog_service import DEFAULT_PROFILE, date_value
 from api.errors import ApiError
+from api.models import ErrorDetail
 from api.profile_models import ProfileValidation, ProfileSummaryPage
-from api.profile_repository import BUILTIN_NAME, BUILTIN_NOTE, ProfileRepository, load_profile, precondition, public_record, record_tag, row_for, rules_digest
+from api.profile_repository import BUILTIN_NAME, BUILTIN_NOTE, BUILTIN_SQL, ProfileRepository, load_profile, precondition, public_record, record_tag, row_for, rules_digest
 from api.profile_runner import ProfileRunner
 from api.settings_service import find_module, module_scope
 from parsing.catalog import quick_check_files, root_dir
@@ -246,6 +247,33 @@ class ProfileService:
                     return self.database.write(save)
             approved = await self._finish(commit)
             return public_record(approved),record_tag(approved)
+
+    async def delete(self, version, expected):
+        """-349: remove one profile row; its validation and generation data live in that row and go with it.
+        Refused while anything still points at it: an analysis, a normal baseline, a module's default, or the app's latest
+        built-in. The settings guard stops a settings save from naming it as a default meanwhile; the DB foreign keys
+        (ON DELETE RESTRICT) are the last stop for analyses and baselines."""
+        async with self.operation():
+            def commit():
+                with self.settings.guard:
+                    settings, _ = self.settings.get()
+                    modules = [f'{module.equipment_id}/{module.pm}' for module in settings.modules if module.default_profile_version == version]
+                    def remove(unit):
+                        precondition(row_for(unit, version), expected)
+                        jobs = unit.scalar('SELECT count(*) FROM analysis_job WHERE profile_version=?', (version,))
+                        baselines = unit.scalar('SELECT count(*) FROM normal_baseline WHERE profile_version=?', (version,))
+                        latest = unit.scalar('SELECT profile_version FROM parsing_profile WHERE ' + BUILTIN_SQL +
+                                             " ORDER BY json_extract(profile_json,'$.version') DESC LIMIT 1")
+                        reasons = (('analysis_job', jobs and f'이 프로파일로 접수한 분석이 {jobs}건 있습니다.'),
+                                   ('normal_baseline', baselines and f'이 프로파일로 만든 정상 기준이 {baselines}개 있습니다.'),
+                                   ('modules', modules and f'모듈 {len(modules)}개의 기본 프로파일입니다: ' + ', '.join(modules)),
+                                   ('builtin', latest == version and '앱 기본 프로파일의 최신 버전입니다.'))
+                        details = [ErrorDetail(field=field, reason=reason) for field, reason in reasons if reason]
+                        if details:
+                            raise ApiError(409, 'PROFILE_IN_USE', '사용 중인 프로파일은 삭제할 수 없습니다.', details=details)
+                        unit.execute('DELETE FROM parsing_profile WHERE profile_version=?', (version,))
+                    self.database.write(remove)
+            await self._finish(commit)
 
     async def close(self):
         self.closed = True;self.runner.closed = True

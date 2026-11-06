@@ -1570,6 +1570,142 @@
         "x-requirements": [
           "FR-05"
         ]
+      },
+      "delete": {
+        "operationId": "deleteProfile",
+        "summary": "파싱 프로파일 삭제",
+        "description": "-349: 아무 데도 쓰이지 않는 프로파일 행 하나만 지운다(그 행의 검증·생성 기록 포함). 이 프로파일로 접수한 분석, 이 프로파일로 만든 정상 기준, 모듈의 기본 프로파일 지정, 앱 기본 프로파일의 최신 버전 중 하나라도 있으면 409 PROFILE_IN_USE로 거부하고 error.details에 이유별 field(analysis_job·normal_baseline·modules·builtin)와 건수를 담는다. 다른 행·분석 결과·원본 로그는 바꾸지 않는다.",
+        "tags": [
+          "profiles"
+        ],
+        "parameters": [
+          {
+            "name": "profile_version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분.",
+              "minLength": 1
+            },
+            "description": "DATA 문자열 키를 URL 인코딩 쿼리로 전달. /와 :를 경로 조각으로 쓰지 않음."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "",
+              "minLength": 1
+            },
+            "description": "GET 응답 ETag. 누락 428, 변경되었으면 412. DB 컬럼을 추가하지 않고 계산."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "삭제 완료"
+          },
+          "401": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "API_SPEC.md 공통 오류 규칙 참조",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "x-phase": "P0",
+        "x-implementation": "implemented",
+        "x-owner": "BE 1",
+        "x-screens": [
+          "SC-02a"
+        ],
+        "x-requirements": [
+          "FR-05"
+        ]
       }
     },
     "/profiles/draft": {
