@@ -4,7 +4,7 @@ from pathlib import Path
 
 from analysis.hierarchy import Segment, build_hierarchy
 from analysis.incidents import build_incidents
-from test_hierarchy import dummy_hierarchy, ev, process
+from test_hierarchy import dummy_hierarchy, ev, process, sequence_of
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from domain_review_reference import evaluate  # noqa: E402
@@ -49,6 +49,32 @@ def rules(incidents):
 
 def items(incident):
     return {m["metric_key"]: (m["value"], m["null_reason"]) for m in incident.metrics["items"]}
+
+
+def test_aborted_process_takes_the_aborted_function_its_step_waited_for():
+    p = proc(1, 0, steps=(1,), status="ABORTED")  # Run 0 · Step 100 · End 300 · 결과 350
+    called = func(10, 110, e(11, "error", 120, sub="Submodule3", level="ERROR", message="ERROR : Gas flow"),
+                  status="ABORTED")  # Step 안에서 Run, 공정 End 전에 End ABORTED
+    outside = func(20, 500, sub="Submodule3", name="G", status="ABORTED")  # 공정 밖
+    recovered = func(30, 130, e(31, "error", 140, sub="Submodule4", level="ERROR", message="ERROR : Timeout"),
+                     sub="Submodule4", name="R")  # 같은 Step에서 오류 뒤 SUCCESS로 끝난 함수
+    got = build(p, called + outside, recovered, sequence_of(p, called + outside, recovered))
+    assert rules(got) == {"process_aborted": 1, "function_aborted": 1, "error": 1}
+    aborted = next(i for i in got if i.metrics["rule_id"] == "process_aborted")
+    assert aborted.metrics["linked_execution_ids"] == ["function:submodule:10"]
+    assert dict(aborted.evidence)["submodule:11"] == "related"  # 함수 안 ERROR가 공정 사건 근거로
+    assert "submodule:31" not in dict(aborted.evidence)  # 정상 종료한 함수의 오류는 중단 근거에 섞지 않는다
+    assert items(aborted)["error.count"] == (1, None)  # 자손 줄을 두 번 세지 않는다
+    apart = next(i for i in got if i.metrics["rule_id"] == "function_aborted")
+    assert (apart.execution_id, apart.scope[2]) == ("function:submodule:20", 2)  # 공정 밖은 반복 묶음 대상(tier 2)
+    timeout = next(i for i in got if i.metrics["rule_id"] == "error")
+    assert (timeout.execution_id, timeout.scope[2]) == ("function:submodule:30", 1)  # 공정 안의 따로 남는 오류
+    # 정상 공정의 Step 아래 Function 중단은 따로 남지만 공정 사건(tier 1)이다
+    ok = proc(1, 0, steps=(1,))
+    inside = func(10, 110, status="ABORTED")
+    got = build(ok, inside, sequence_of(ok, inside))
+    assert [(i.metrics["rule_id"], i.execution_id, i.scope[2]) for i in got] == [
+        ("function_aborted", "function:submodule:10", 1)]
 
 
 def test_aborted_process_takes_the_called_function_and_keeps_other_aborts_apart():
@@ -189,8 +215,9 @@ def test_every_incident_has_evidence_valid_metrics_and_is_deterministic():
             assert {eid for eid, _ in i.evidence} <= events and i.metrics["rules_version"] == "rules-demo-v1"
             assert all(evaluate("metric", m) == {"valid": True} for m in i.metrics["items"])
             assert i.metrics.get("classification") is None  # 최종 4분류는 AI가 한다
-        # 멘토 더미: 오류 세트는 공정 중단 3건, 두 세트 모두 함수 ABORTED와 함수 안 알람. 따로 남는 ERROR는 없다
-        expected = {"error": {"process_aborted": 3, "function_aborted": 80, "alarm": 10},
+        # 멘토 더미: 오류 세트는 공정 중단 3건, 두 세트 모두 함수 ABORTED와 함수 안 알람. 따로 남는 ERROR는 없다.
+        # -337: 18:37 중단 공정의 Step이 부른 FUNCTION34 중단은 공정 사건에 합쳐져 Function 중단이 하나 줄었다
+        expected = {"error": {"process_aborted": 3, "function_aborted": 79, "alarm": 10},
                     "success": {"function_aborted": 77, "alarm": 9}}
         assert rules(got) == expected[kind]
 
