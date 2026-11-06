@@ -152,7 +152,7 @@ class ExecutionService:
 
         A candidate on a Step/Function counts for its nearest process (the D04 '주의' rule). Counts are
         computed at read time, never stored. While the job runs, or when a bound is hit, they are null,
-        never a guessed 0. Non-process rows are returned unchanged."""
+        never a guessed 0 (also for a reversed start/end). Non-process rows are returned unchanged."""
         processes = [item for item in items if item.execution_type == 'process']
         if not processes:
             return items
@@ -180,7 +180,7 @@ class ExecutionService:
             if item.execution_type == 'process':
                 start, end = ts_micros(item.start_ts), ts_micros(item.end_ts)
                 alarm_count = (bisect_right(alarms, end) - bisect_left(alarms, start)
-                               if alarms is not None and start is not None and end is not None else None)
+                               if alarms is not None and start is not None and end is not None and start <= end else None)
                 item = item.model_copy(update={'metrics': {**item.metrics,
                     'candidate_count': None if candidates is None else candidates[item.execution_id],
                     'alarm_count': alarm_count}})

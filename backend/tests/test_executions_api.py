@@ -391,6 +391,7 @@ def test_process_rows_count_owned_candidates_and_alarms_inside_their_time(prepar
         run(unit, 'pa', job='counts', group='wa', start='2026-10-06T10:00:00', end='2026-10-06T10:10:00')
         run(unit, 'pb', job='counts', group='wb', ordinal=2, start='2026-10-06T11:00:00', end='2026-10-06T11:10:00')
         run(unit, 'open', job='counts', group='wc', ordinal=3, pairing='missing_end', start='2026-10-06T12:00:00', end=None)
+        run(unit, 'reversed', job='counts', group='wd', ordinal=4, start='2026-10-06T10:10:00', end='2026-10-06T10:00:00')  # End before Run
         run(unit, 'fa', job='counts', group='wa', parent='pa', execution_type='function',
             start='2026-10-06T10:01:00', end='2026-10-06T10:02:00')
         for key, owner in [('i1', 'pa'), ('i2', 'fa'), ('i3', 'pb'), ('i4', None)]:  # i2 counts for its process, i4 for none
@@ -405,10 +406,10 @@ def test_process_rows_count_owned_candidates_and_alarms_inside_their_time(prepar
             valid(client.get('/api/jobs/counts/executions'), 'ExecutionPage')['items']}
     if status == 'analyzing':  # still running: unknown, not a guessed 0
         assert {key: (m['candidate_count'], m['alarm_count']) for key, m in rows.items()} == {
-            'pa': (None, None), 'pb': (None, None), 'open': (None, None)}
+            'pa': (None, None), 'pb': (None, None), 'open': (None, None), 'reversed': (None, None)}
         return
     assert {key: (m['candidate_count'], m['alarm_count']) for key, m in rows.items()} == {
-        'pa': (2, 3), 'pb': (1, 0), 'open': (0, None)}  # no end time: alarms cannot be counted
+        'pa': (2, 3), 'pb': (1, 0), 'open': (0, None), 'reversed': (0, None)}  # no end / reversed times: alarms cannot be counted
     assert rows['pa']['expected_process_types'] == ['PROC', 'POST']  # stored keys stay
     detail = valid(client.get('/api/jobs/counts/executions/pa'), 'Execution')['metrics']
     assert (detail['candidate_count'], detail['alarm_count']) == (2, 3)
