@@ -17,8 +17,6 @@
 .backend-home-history .home-status.is-parsing,.backend-home-history .home-status.is-analyzing { color:var(--accent-ink); background:var(--accent-weak); }
 .backend-home-history .home-status.is-cancelled { color:var(--fg-secondary); background:var(--fill-weak); }
 .backend-history-note { padding:var(--space-3) var(--space-5); border-top:1px solid var(--line); display:flex; gap:var(--space-3); flex-wrap:wrap; justify-content:space-between; color:var(--fg-secondary); font-size:11px; }
-.backend-history-note details { max-width:360px; }
-.backend-history-note summary { cursor:pointer; }
 .home-main .backend-job-shortcut { padding:var(--space-4) var(--space-5); gap:var(--space-2); }
 .home-main .backend-job-shortcut > strong { font-size:14px; }
 .home-main .backend-job-shortcut > span { color:var(--fg-secondary); font-size:12px; }
