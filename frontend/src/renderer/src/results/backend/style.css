@@ -73,7 +73,7 @@
 .actual-detail-times strong { overflow-wrap:anywhere;font:13px/20px var(--font-sans);font-variant-numeric:tabular-nums; }
 .actual-evidence-actions { padding-top:var(--space-1); }
 .actual-timeline-actions .actual-csv { margin-left:auto; }
-.actual-timeline-scroll { max-height:560px; }
+.actual-timeline-scroll { max-height:560px; }.actual-timeline-scroll::-webkit-scrollbar { width:0;height:8px; }.actual-timeline-scroll::-webkit-scrollbar-thumb { border-radius:4px;background:var(--line-control); }  /* -376: the minimap is the vertical scrollbar; the horizontal one stays for narrow windows */
 .actual-back { justify-self:start;margin-left:calc(-1 * var(--space-2));color:var(--fg-secondary); }
 .actual-timeline-quick { align-items:center; }.actual-timeline-quick .actual-timeline-actions { display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-left:auto; }
 .actual-timeline-more { padding-top:var(--space-2);border-top:1px solid var(--line); }
@@ -96,8 +96,8 @@
 .actual-log-workspace .actual-timeline td { height:auto;max-width:none;padding-block:6px;white-space:normal;overflow-wrap:anywhere;vertical-align:middle; }
 .actual-log-workspace .actual-message > span { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap; }
 .actual-log-minimap { position:relative;min-height:120px;cursor:pointer;touch-action:none;user-select:none; }
-.actual-log-minimap-times { position:absolute;inset:0 26px 0 0; }.actual-log-minimap-times time { position:absolute;right:4px;font:10px/14px var(--font-sans);font-variant-numeric:tabular-nums;color:var(--fg-tertiary);white-space:nowrap; }
-.actual-log-minimap-track { position:absolute;inset:0 0 0 auto;width:22px;border-radius:var(--radius-s);background:var(--surface-subtle);overflow:hidden; }
+.actual-log-minimap-times { position:absolute;inset:0 0 0 26px; }.actual-log-minimap-times time { position:absolute;left:4px;font:10px/14px var(--font-sans);font-variant-numeric:tabular-nums;color:var(--fg-tertiary);white-space:nowrap; }
+.actual-log-minimap-track { position:absolute;inset:0 auto 0 0;width:22px;border-radius:var(--radius-s);background:var(--surface-subtle);overflow:hidden; }
 .actual-log-minimap-track i { position:absolute;left:4px;right:4px;background:var(--line-control); }
 .actual-log-minimap-track i.is-error { background:var(--danger); }.actual-log-minimap-track i.is-warn { background:var(--warning); }  /* -360: same width as other rows, colour only */
 .actual-log-minimap-track span { position:absolute;left:0;right:0;min-height:6px;border:1px solid var(--accent);background:var(--accent-weak);opacity:.55;pointer-events:none; }
