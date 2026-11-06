@@ -4,8 +4,8 @@
 
 ## 앱에서 선택
 
-- 로그 루트: `dummy_logs/0/logs` (날짜 `20261006`, PM 폴더 `PM1`, 원문 모듈명 `Module1`)
-- 알람 파일: `dummy_logs/0/alarms/20261006.log` (알람 PM `PM1`; 모듈 별칭으로 `PM1`을 지정)
+- 로그 루트: `sample_log/0/logs` (날짜 `20261006`, PM 폴더 `PM1`, 원문 모듈명 `Module1`)
+- 알람 파일: `sample_log/0/alarms/20261006.log` (알람 PM `PM1`; 모듈 별칭으로 `PM1`을 지정)
 - 기본 `dummy-etch` 프로파일 또는 이 표본으로 생성·검증한 AI 프로파일 사용. 기본 프로파일은 Sequence와 Alarm을 읽고 주요 Gas 수치·ERROR를 파싱하지만, 새 `Evacuation requested`·압력 수치 문장은 일부 `unparsed`로 남는다. 전체 수치 분석에는 이 표본으로 만든 프로파일의 전체 기간 시험 파싱 결과를 확인한다.
 
 ## 넣은 상황
