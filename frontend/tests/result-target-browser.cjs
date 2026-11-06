@@ -18,6 +18,7 @@ let server,browser,page
   const trigger=page.getByRole('button',{name:'다른 분석 보기',exact:true})
   await trigger.focus();await page.keyboard.press('Enter')
   let dialog=page.getByRole('dialog',{name:'다른 분석 결과 선택',exact:true})
+  await expect(dialog.getByRole('heading',{name:'다른 분석 결과 선택',exact:true})).toBeFocused()
   await expect(dialog.getByRole('alert')).toContainText('분석 목록 불러오기 실패')
   await expect(dialog).toContainText('등록 모듈 불러오기 실패')
   await dialog.getByRole('button',{name:'다시 조회',exact:true}).click()
