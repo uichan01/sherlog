@@ -24,6 +24,7 @@ import '../style.css'
 import './style.css'
 
 const show=(value:unknown)=>value===null||value===undefined?'—':String(value)
+const incidentCount=(value:unknown)=>typeof value==='number'&&Number.isInteger(value)&&value>0?String(value):''
 const viewTitles={list:'공정 분석 결과',detail:'실행 상세',timeline:'공정 타임라인',incidents:'이상 분석'} as const
 // -319: time of day; the date only when an event is not on the analysed day (a process can cross midnight)
 const logTime=(ts:string|null|undefined,day:string)=>{if(!ts)return '—';const [date,time]=ts.split('T');return time===undefined||date===day?time??date:`${date.slice(5).replace('-','/')} ${time}`}
@@ -49,6 +50,7 @@ function Executions({data,busy,pairProcesses=false,onSelect,onTimeline,onPage,on
     if(post)displayRows.push(post)
   }
   return <><div className="result-table-scroll"><table className="sl-table actual-executions" aria-label="실제 공정 실행 목록"><thead><tr>{['공정 ID','공정','레시피','슬롯','시작','소요','상태','보기'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{displayRows.map(row=>{
+    const count=incidentCount(row.metrics.candidate_count)
     return <tr key={row.execution_id} className={row.process_type==='POST'?'result-post':''}>
       <td className="mono-2 actual-process-key" title={`${attribute(row.attributes.process_key)} · Run PROCESS 줄의 LOT_PJ@시각(POST는 PJ@시각)`}>{attribute(row.attributes.process_key)}</td>
       <td>{show(row.process_type)}</td>
@@ -57,7 +59,7 @@ function Executions({data,busy,pairProcesses=false,onSelect,onTimeline,onPage,on
       <td className="mono-2">{executionTime(row.start_ts)}</td>
       <td title={`${row.duration.method} · ${row.duration.reason||'저장된 시각 근거'}`}>{executionDuration(row)}</td>
       <td><Badge variant="outline" title={`${show(row.end_status)} · ${row.pairing_status}`} className={`result-status is-${executionTone(row)}`}>{executionStatus(row)}</Badge></td>
-      <td><div className="result-row-actions"><Button variant="ghost" size="icon-sm" title="타임라인 보기" disabled={row.execution_type!=='process'} aria-label={`실행 ${row.execution_id} 타임라인`} onClick={event=>{event.stopPropagation();onTimeline(row.execution_id)}}><ChartGantt aria-hidden="true"/></Button>{onAnomaly?<Button variant="ghost" size="sm" title="이상 분석" aria-label={`실행 ${row.execution_id} 이상 분석 · 후보 ${show(row.metrics.candidate_count)}건`} onClick={event=>{event.stopPropagation();onAnomaly(row.execution_id)}}><TriangleAlert aria-hidden="true"/><span>{show(row.metrics.candidate_count)}</span></Button>:<Button variant="ghost" size="icon-sm" title="상세 보기" aria-label={`실행 ${row.execution_id} 상세`} onClick={event=>{event.stopPropagation();onSelect(row.execution_id)}}><FileSearch aria-hidden="true"/></Button>}</div></td>
+      <td><div className="result-row-actions"><Button variant="ghost" size="icon-sm" title="타임라인 보기" disabled={row.execution_type!=='process'} aria-label={`실행 ${row.execution_id} 타임라인`} onClick={event=>{event.stopPropagation();onTimeline(row.execution_id)}}><ChartGantt aria-hidden="true"/></Button>{onAnomaly?<Button variant="ghost" size="sm" title="이상 분석" aria-label={`실행 ${row.execution_id} 이상 분석${count?` · 후보 ${count}건`:''}`} onClick={event=>{event.stopPropagation();onAnomaly(row.execution_id)}}><TriangleAlert aria-hidden="true"/>{count&&<span>{count}</span>}</Button>:<Button variant="ghost" size="icon-sm" title="상세 보기" aria-label={`실행 ${row.execution_id} 상세`} onClick={event=>{event.stopPropagation();onSelect(row.execution_id)}}><FileSearch aria-hidden="true"/></Button>}</div></td>
     </tr>
   })}</tbody></table></div>{!data.items.length&&<p className="result-empty" role="status">조건에 맞는 저장 실행 없음 · 빈 목록은 정상이라는 뜻이 아님</p>}<Pages page={data.page} busy={busy} onPage={onPage}/></>
 }
