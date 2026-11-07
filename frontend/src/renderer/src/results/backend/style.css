@@ -134,13 +134,13 @@
 .actual-incident-list { max-height:min(760px,calc(100vh - 190px));overflow-y:auto;overscroll-behavior:auto;scrollbar-gutter:stable; }
 .actual-incident-detail:empty { display:none; }
 .actual-incident-grid:has(>.actual-incident-detail:empty) { grid-template-columns:minmax(0,1fr); }
-.actual-incident-list>button { display:flex;flex-direction:column;justify-content:space-between;gap:8px;flex-shrink:0;min-height:104px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-m);background:var(--surface);color:var(--fg);text-align:left;cursor:pointer;overflow-wrap:anywhere; }
+.actual-incident-list>button { display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;flex-shrink:0;min-height:104px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-m);background:var(--surface);color:var(--fg);text-align:left;cursor:pointer;overflow-wrap:anywhere; }
 .actual-incident-list>button:hover { background:var(--surface-subtle); }
 .actual-incident-list>button[aria-pressed='true'] { border-color:var(--accent);background:var(--accent-weak); }
 .actual-incident-list>button:focus-visible { outline:none;border-color:var(--accent); }
 .actual-incident-list>button>div { display:flex;align-items:center;justify-content:space-between;gap:var(--space-2); }
 .actual-incident-list time { color:var(--fg-secondary);font:10px var(--font-sans);font-variant-numeric:tabular-nums; }
-.actual-incident-list>button>strong { font-size:12px;line-height:1.4; }.actual-incident-list>button>span { color:var(--fg-secondary);font-size:11px;line-height:1.4; }
+.actual-incident-list>button>strong { align-self:center;font-size:12px;line-height:1.4; }.actual-incident-list>button>span { color:var(--fg-secondary);font-size:11px;line-height:1.4; }
 .actual-candidate-badge { min-height:24px;padding:2px 8px;border-color:var(--line);background:var(--surface-subtle);color:var(--fg-secondary);font-size:11px;font-weight:650; }
 .actual-incident-list>button.is-error .actual-candidate-badge,.actual-candidate-badge.is-error { border-color:color-mix(in srgb,var(--danger) 22%,var(--line));background:var(--danger-weak);color:var(--danger); }
 .actual-incident-list>button.is-alarm .actual-candidate-badge,.actual-candidate-badge.is-alarm { border-color:color-mix(in srgb,var(--warning) 28%,var(--line));background:var(--warning-weak);color:var(--warning); }
