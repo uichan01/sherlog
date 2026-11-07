@@ -23,8 +23,10 @@ export function ResultEmptyScreen({ section, links, onHome, onSettings, onNew, r
         <item.Icon aria-hidden="true" />
         <h2>{resultPicker ? '확인할 분석 선택' : item.description}</h2>
         <p>{resultPicker ? '저장된 분석 결과를 고르면 이 메뉴에서 바로 표시' : '새 분석을 완료하면 이 메뉴에서 결과 표시'}</p>
-        {resultPicker}
-        <Button variant={resultPicker ? 'outline' : 'default'} onClick={onNew}>{resultPicker ? '다른 로그로 새 분석' : '새 분석 시작'}</Button>
+        <div className="result-empty-actions">
+          {resultPicker}
+          <Button variant={resultPicker ? 'outline' : 'default'} onClick={onNew}>새 분석 시작</Button>
+        </div>
       </Card>
     </main>
   </div>

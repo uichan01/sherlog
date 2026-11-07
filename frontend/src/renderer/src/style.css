@@ -38,6 +38,8 @@ html body[data-scroll-locked] { overflow:visible!important; }
 .result-empty-card h2 { margin: 0 0 var(--space-2); font-size: 20px; }
 .result-empty-card p { font-size: 15px; line-height: 22px; }
 .result-empty-card p { margin: 0 0 var(--space-6); color: var(--fg-secondary); }
+.result-empty-actions { display: flex; align-items: center; justify-content: center; gap: var(--space-4); flex-wrap: wrap; }
+.result-empty-actions .result-target-bar { min-height: 0; padding: 0; border: 0; background: transparent; }
 .selection-theme { position: relative; width: 36px; height: 36px; padding: 0; border-radius: var(--radius-full); background: transparent; }
 .design-theme { width: 36px; height: 36px; background: var(--fill-weak); mask: url('./assets/log-selection/784fc.svg') center / 36px 36px no-repeat; }
 .selection-sun { position: absolute; font-size: 20px; }
