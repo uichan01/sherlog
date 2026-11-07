@@ -16,10 +16,13 @@ export function TimelineSourceEvidence(props:Props){
     {props.event.data&&<>
       <div className="source-identity"><strong title={props.event.data.record.event.source_file}>{fileName(props.event.data.record.event.source_file)}</strong><span>{props.event.data.record.event.line_no}행</span><time>{props.event.data.record.event.ts??'시각 정보 없음'}</time></div>
       {props.event.data.record.event.parse_status!=='ok'&&<p role="status">일부 항목을 읽지 못한 기록입니다. {props.event.data.record.event.unparsed_reason}</p>}
-      {props.event.data.links.length>0&&<details className="source-related"><summary>연결된 기록 {props.event.data.links.length}개</summary>{props.event.data.links.map((link,i)=>{
-        const other=link.from_event_id===props.eventId?link.to_event_id:link.from_event_id
-        return <div key={i}><span>{link.link_type==='duplicate'?'같은 기록':link.link_type==='call'?'호출 관계':'관련 기록'}{link.certainty==='inferred'?' (추정)':''}</span><Button variant="link" title={other} onClick={()=>props.onEvent(other)}>{linkLabel(other)}</Button></div>
-      })}</details>}
+      {props.event.data.links.length>0&&<section className="source-related" aria-label={`연결된 기록 ${props.event.data.links.length}개`}>
+        <div className="source-related-heading"><strong>연결된 기록</strong><span>{props.event.data.links.length}개</span></div>
+        <div className="source-related-list">{props.event.data.links.map((link,i)=>{
+          const other=link.from_event_id===props.eventId?link.to_event_id:link.from_event_id
+          return <div key={i}><span>{link.link_type==='duplicate'?'같은 기록':link.link_type==='call'?'호출 관계':'관련 기록'}{link.certainty==='inferred'?' (추정)':''}</span><Button variant="link" title={other} onClick={()=>props.onEvent(other)}>{linkLabel(other)}</Button></div>
+        })}</div>
+      </section>}
     </>}
     {props.source.data&&!props.source.loading&&!props.source.error&&<SourceLines key={props.eventId} api={props.api} initial={props.source.data} retry={props.retry}/>}
   </section>

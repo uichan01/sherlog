@@ -22,9 +22,13 @@
 .source-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; padding-bottom: 12px; }
 .source-identity strong { overflow-wrap: anywhere; }
 .source-identity time, .source-boundary { color: var(--fg-secondary); font-size: 12px; }
-.source-related { margin-bottom: 12px; }
-.source-related summary { cursor: pointer; }
-.source-related > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.source-related { display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;align-items:start;margin-bottom:12px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-s);background:var(--surface-subtle); }
+.source-related-heading { display:flex;align-items:center;gap:6px;white-space:nowrap; }
+.source-related-heading>span { color:var(--fg-secondary);font-size:12px; }
+.source-related-list { display:grid;gap:4px;min-width:0; }
+.source-related-list>div { display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0; }
+.source-related-list>div>span { color:var(--fg-secondary);white-space:nowrap; }
+.source-related-list .sh-button { min-width:0;padding:0;height:auto;justify-content:flex-start;overflow-wrap:anywhere; }
 .source-window-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 12px; }
 .source-boundary { min-height: 18px; margin: 8px 0; }
 .source-window { overflow-anchor: none; position: relative; }

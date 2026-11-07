@@ -95,7 +95,7 @@ export function Incidents({api,jobId,processExecutionId='',hasNormalBaseline,ala
 // -319: VS Code-like minimap beside the integrated log, replacing the separate distribution chart. Marks follow the rendered
 // rows (a wrapped message is taller); time marks show where along the process the view is. A click jumps to the row there
 // (an ERROR/WARN row close by wins) and highlights it; a drag scrolls.
-export function LogMinimap({target,rows}:{target:RefObject<HTMLDivElement|null>;rows:[id:string,tone:string,time:string][]}){
+export function LogMinimap({target,rows,selectedId}:{target:RefObject<HTMLDivElement|null>;rows:[id:string,tone:string,time:string][];selectedId?:string}){
   const [marks,setMarks]=useState<{top:number;height:number}[]>([]),[view,setView]=useState({top:0,height:1})
   const drag=useRef<{y:number;moved:boolean}|null>(null)
   const key=rows.map(row=>row.join(':')).join('|')
@@ -119,12 +119,13 @@ export function LogMinimap({target,rows}:{target:RefObject<HTMLDivElement|null>;
     row.classList.remove('is-located');void row.offsetWidth;row.classList.add('is-located')
     window.setTimeout(()=>row.classList.remove('is-located'),1600)
   }
-  return <div className="actual-log-minimap" aria-hidden="true" title="미니맵 · 빨강 ERROR · 노랑 WARN · 누르면 그 줄로 이동 · 끌면 스크롤"
+  return <div className="actual-log-minimap" role="scrollbar" aria-label="통합 로그 위치 미니맵" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(view.top*100)} tabIndex={0} title="실제 로그 위치 · 빨강 ERROR · 노랑 WARN · 파랑 실행 · 누르거나 끌어서 이동"
+    onKeyDown={event=>{const box=target.current;if(!box)return;if(event.key==='Home'){event.preventDefault();box.scrollTop=0}else if(event.key==='End'){event.preventDefault();box.scrollTop=box.scrollHeight}else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();box.scrollTop+=event.key==='ArrowUp'?-box.clientHeight/3:box.clientHeight/3}}}
     onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);drag.current={y:event.clientY,moved:false}}}
     onPointerMove={event=>{const d=drag.current;if(!d||!(event.buttons&1))return;if(Math.abs(event.clientY-d.y)>3)d.moved=true;if(d.moved)scrollTo(event)}}
     onPointerUp={event=>{const d=drag.current;drag.current=null;if(d&&!d.moved)jump(event)}}>
     <div className="actual-log-minimap-times">{times.map((index,k)=><time key={index} style={{top:`${marks[index].top*100}%`,transform:`translateY(-${k/Math.max(1,times.length-1)*100}%)`}}>{rows[index]?.[2]}</time>)}</div>
-    <div className="actual-log-minimap-track">{marks.map((mark,i)=><i key={rows[i]?.[0]??i} className={rows[i]?.[1]} style={{top:`${mark.top*100}%`,height:`max(1px, calc(${mark.height*100}% - 1px))`}}/>)}<span style={{top:`${view.top*100}%`,height:`${view.height*100}%`}}/></div>
+    <div className="actual-log-minimap-track">{marks.map((mark,i)=><i key={rows[i]?.[0]??i} className={`${rows[i]?.[1]??''}${rows[i]?.[0]===selectedId?' is-selected':''}`} style={{top:`${mark.top*100}%`,height:`max(1px, calc(${mark.height*100}% - 1px))`}}/>)}<span style={{top:`${view.top*100}%`,height:`${view.height*100}%`}}/></div>
   </div>
 }
 // the row whose middle is closest to the fraction; bonus lets an ERROR/WARN row a few pixels away win over a plain row
