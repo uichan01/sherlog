@@ -237,6 +237,7 @@
 @media(max-width: 1100px) { .actual-incident-grid { grid-template-columns:minmax(0,1fr); }.actual-incident-list { max-height:min(620px,calc(100vh - 160px)); }.actual-result-main .actual-anomaly-filters { flex-wrap:wrap; }.actual-result-main .actual-anomaly-filters>input { flex-basis:55%; } }
 
 .actual-incident-grid.is-empty { grid-template-columns: minmax(0, 1fr); }
+.actual-result-main .actual-incident-empty { min-height:120px;display:grid;place-items:center;padding:var(--space-5);border-color:var(--line);background:var(--surface);color:var(--fg-secondary);font-size:14px;font-weight:650; }
 
 .execution-id-dialog[data-slot='dialog-content'] { width:calc(100vw - 32px);max-width:440px;gap:var(--space-3);padding:var(--space-5);background:var(--surface);color:var(--fg);border-color:var(--line); }
 .execution-id-value { display:block;min-width:0;max-height:140px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-s);background:var(--surface-subtle);font:12px/1.6 var(--font-mono); }
