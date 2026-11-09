@@ -107,6 +107,6 @@ let app
   for(const kind of ['Sequence','Submodule','Alarm'])await count(kind,0)
   await dialog.getByRole('button',{name:'나중에',exact:true}).click();await expect(dialog).not.toBeVisible()
   const profiles=await page.evaluate(()=>window.sherlog.backend.listProfiles({}))
-  expect(profiles).toMatchObject({ok:true,data:{items:[{profile_version:'기본-v7'}]}})
+  expect(profiles).toMatchObject({ok:true,data:{items:[{profile_version:'기본-v8'}]}})
   console.log('PASS: batch selection, real drag/drop, source guards, pagination, keyboard, themes and responsive layout; no AI request')
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await app?.close()})

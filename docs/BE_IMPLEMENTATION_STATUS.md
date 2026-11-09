@@ -1,5 +1,7 @@
 # BE 구현 현황과 남은 작업
 
+> 2026-11-09 KST · -233(금준영, 기준 origin/dev `20de5b0f`, 로컬 검증·MR 검토 대기): 공정 ID 조립(`execution_repository.PROCESS_KEY_PREFIX`)이 `@` 뒤 12자리와 14자리를 모두 받는다(DATA 기본 프로파일 v8과 같게). 앱 시작 때 -348 규칙으로 `기본-v8`이 더해진다. 계약 변경 없음.
+
 > 2026-11-06 KST · -367(이어진, 시작 기준 9104a65c, MR 전 origin/dev e7291fba 통합): Policy의 `ai_enabled`와 프로파일 생성·사건 해석의 AI_DISABLED 차단을 제거했다. 기존 boolean 필드는 설정/snapshot 읽기에서 버리며 새 API/저장에서는 제외한다. 접속 제공자가 있으면 명시적 요청에 사용하고 없으면 AI_UNAVAILABLE이다. SQLite DDL·원문·기존 이력은 변경하지 않는다. 통합 검증: FE 모델391개·브리지23개·관련 BE273개·프로파일/사건 Electron 팝업·빌드/API 계약 통과. 별도 Toby 진행률 검사1건은 수정 전 HEAD의 격리 사본에서도 동일하게 실패한 기존 문제이며 MR에 제한으로 명시한다. 기능 브랜치 검증 완료·dev 미병합이며 실제 외부 모델 검증은 별도다. 기존 BE30개 분모/집계와 다른 담당자 상태는 변경하지 않는다. [설정 계약](SETTINGS_API.md#-367-접속-설정으로-ai-사용-판단)·[화면 검증](AI_CONNECTION_SETTINGS.md#새-분석에서-바로-설정하기--367)
 
 > 2026-11-06 KST · -372 정상 기준 학습 표본 분석 삭제(금준영, 기준 origin/dev `22ddf652`, 로컬 검증·MR 검토 대기): 이어진 -86 이력 삭제 보호와 -81 정상 기준 읽기를 11-06 금준영 결정으로 바꿨다. `deleteJob`에 `detach_baselines`(기본 false)를 더했다(계약 변경). 값이 없으면 다른 사유를 먼저 보고 정상 기준 참조만 남을 때 409 `baseline_sample`과 기준 목록(details `field=baseline`, JSON)을 준다. 값이 있으면 같은 트랜잭션에서 그 작업의 baseline_execution 행만 지우고 삭제한다. 기준은 불변 그대로이며 비교·편차 사건은 저장 통계로 계속 동작한다. 기준 상세·목록·AI 근거는 metrics가 인용하지만 저장 작업에 없는 job_id를 삭제된 표본으로 보고 `deleted_sample_jobs`를 주며 그 원문 인용만 뺀다. 다른 작업 AI 입력이 기준 표본으로만 인용한 것은 막지 않는다. 자동 보관 정리는 그대로 표본 분석을 건너뛴다. DB 구조 변경 없음. [이력 API](HISTORY_API.md#정상-기준-학습-표본-분석-삭제-372)
@@ -29,7 +31,7 @@
 
 > 2026-11-06 KST · -318 공정 분석 결과(금준영, 기준 origin/dev `110ae09`, 로컬 검증·dev 미병합): 실행 속성 `process_key`(Run PROCESS 줄의 `LOT_PJ@시각`·`PJ@시각`)와 요약 `process_counts`(proc·post·orphan_end)를 더했다(계약 필드 추가). 저장 형식·DB는 바꾸지 않는다. 다른 담당자 기록과 상태는 변경하지 않는다.
 
-> 2026-11-05 KST · -310(금준영, 기준 origin/dev `078a440`, 로컬 검증·dev 미병합): `LocalConfig.default_profile`(앱 `python -m api`·미리보기 서버만 켬)이면 실행 시 프로파일 저장소가 비어 있을 때만 기본 프로파일 `기본-v7`(dummy_etch.json, 승인)을 넣는다. 기존 프로파일·데이터는 건드리지 않는다. 미리보기 시드의 프로파일 등록은 지웠다. API 계약 변경 없음. 다른 담당자 기록과 상태는 변경하지 않는다.
+> 2026-11-05 KST · -310(금준영, 기준 origin/dev `078a440`, 로컬 검증·dev 미병합): `LocalConfig.default_profile`(앱 `python -m api`·미리보기 서버만 켬)이면 실행 시 프로파일 저장소가 비어 있을 때만 기본 프로파일 `기본-v8`(dummy_etch.json, 승인)을 넣는다. 기존 프로파일·데이터는 건드리지 않는다. 미리보기 시드의 프로파일 등록은 지웠다. API 계약 변경 없음. 다른 담당자 기록과 상태는 변경하지 않는다.
 
 > 2026-11-05 KST · -234 알람 경로 PM별(금준영, 기준 origin/dev `c250cf0`): 설정 `ModuleConfig.alarm_root`(선택, 없으면 설비별 `alarm_roots`)를 더하고 카탈로그·분석 실행 범위·프로파일 검증이 같은 규칙을 쓴다. 기존 설정·DB는 그대로 열린다. dev 병합(!272). 다른 담당자 상태는 변경하지 않는다.
 

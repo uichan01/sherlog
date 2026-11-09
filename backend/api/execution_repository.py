@@ -8,7 +8,7 @@ from api.execution_models import Execution
 
 MAX_EVIDENCE = 10000
 MAX_DEPTH = 128
-PROCESS_KEY_PREFIX = re.compile(r'^(?P<key>(?:(?P<lot>[^/\\\s]+)_)?(?P<pj>PJ\d+)@(?P<at>\d{12}))[/\\]')
+PROCESS_KEY_PREFIX = re.compile(r'^(?P<key>(?:(?P<lot>[^/\\\s]+)_)?(?P<pj>PJ\d+)@(?P<at>\d{12}(?:\d{2})?))[/\\]')
 
 
 def budget_exceeded():

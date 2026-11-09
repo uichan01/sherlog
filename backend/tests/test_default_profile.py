@@ -35,7 +35,7 @@ def parse_module_file(path, dataset):
 
 
 def test_profile_is_the_approved_first_version():
-    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v7", "approved")
+    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v8", "approved")
     assert [t.log_type for t in PROFILE.log_types] == ["sequence", "submodule", "alarm"]
 
 
@@ -58,6 +58,33 @@ def test_non_utf8_line_is_reported_not_read_as_cp949(tmp_path):
     path.write_bytes(b"[2026/10/06 18:03:58.821][Module1] (  408-I-Func_code.cpp      ) " + "가".encode("cp949") + b"\r\n")
     events, _ = parse_file(path, source_root="Module1", source_file=path.name, log_profile=log_type_of(path.name),
                            profile_version=PROFILE.version_id, pm="Module1")
+    assert "decode_error" in events[0].unparsed_reason.split(",")
+
+
+@pytest.mark.parametrize("name, message, key", [
+    ("FUNC_FNC_PROC_18.log", "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT001_PJ2@26100618324312/Module1/RUN/"
+     "Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT001.A01 DUMMYLOT001 16 mode.", "DUMMYLOT001_PJ2@26100618324312"),
+    ("FUNC_FNC_POST_18.log", "[FUNC_FNC_POST] ===> Run PROCESS  [(@RMS@)]PJ2@26100618324312/Module1/RUN/"
+     "Process/Module1/Process/TEST/TEST_ISD_01.rcp mode.", "PJ2@26100618324312"),
+])
+def test_process_start_reads_a_fourteen_digit_value_after_at(tmp_path, name, message, key):
+    # -233: 실제 로그의 `@` 뒤는 14자리다(11-06). 뜻은 가정하지 않고 12자리와 같이 공정 시작으로 읽는다
+    path = tmp_path / name
+    path.write_text(f"[2026/10/06 18:32:43.094][Module1] (  174-I-Func_code.cpp      ) {message}\n", encoding="utf-8")
+    (event,), _ = parse_file(path, source_root="Module1", source_file=name, log_profile=log_type_of(name),
+                             profile_version=PROFILE.version_id, pm="Module1")
+    assert (event.parse_status, event.event_type, event.attrs["job_time"]) == (ParseStatus.OK, EventType.PROCESS_RUN, "26100618324312")
+    from api.execution_repository import PROCESS_KEY_PREFIX  # AI 프로파일의 레시피 경로 앞부분에서 공정 ID를 꺼낼 때
+    assert PROCESS_KEY_PREFIX.match(message.split("[(@RMS@)]")[1]).group("key") == key
+
+
+def test_non_utf8_alarm_line_is_reported_not_read_as_cp949(tmp_path):
+    # -233: 알람도 UTF-8로 본다(MQ-19). 예전 기본값(utf-8·cp949)이면 CP949로 다시 읽혀 경고 없이 통과했다
+    path = tmp_path / "20261006.log"
+    path.write_bytes(b"[2026/10/06 18:03:58.821][PM6] " + "\uac00".encode("cp949") + b"\r\n")
+    assert alarm_type().encodings == ["utf-8"]
+    events, _ = parse_file(path, source_root="alarm", source_file=path.name, log_profile=alarm_type(),
+                           profile_version=PROFILE.version_id)
     assert "decode_error" in events[0].unparsed_reason.split(",")
 
 
