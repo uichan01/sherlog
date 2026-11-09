@@ -110,7 +110,7 @@ def test_public_analysis_keeps_partial_input_notice_and_validates_physical_neigh
 
 
 @pytest.mark.parametrize('boundary', ['trigger','start'])
-def test_missing_required_boundary_fails_as_input_error_without_model_call(prepared,boundary):
+def test_missing_trigger_fails_but_missing_start_limits_analysis(prepared,boundary):
     client, runtime, _ = prepared
     def remove_time(unit):
         query = ("SELECT event_id FROM incident_evidence WHERE job_id='j1' AND incident_id='i1' AND role='trigger'"
@@ -122,7 +122,15 @@ def test_missing_required_boundary_fails_as_input_error_without_model_call(prepa
     with model_server() as (url, calls, _):
         configure(runtime,url)
         accepted = client.post(BASE,json={'purpose':'explanation'})
-        value = finish(client,accepted.headers['location'],'failed')
+        value = finish(client,accepted.headers['location'],'failed' if boundary == 'trigger' else 'completed')
+    if boundary == 'start':
+        assert calls
+        toby = value['response']['toby']
+        assert toby['result_quality'] == 'limited'
+        assert eid not in {row['event_id'] for row in toby['sources']}
+        assert any('실행 시작' in text for text in value['response']['limitations'])
+        verify_stored_sources(runtime.database,'j1',AnalysisResponse.model_validate(value['response']))
+        return
     assert not calls and value['response'] is None
     assert 'sequence.log' in value['error_message']
     with runtime.database.reader() as unit:

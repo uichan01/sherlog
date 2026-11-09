@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from api.toby_adapter import TobyStorageAdapter
 from api.analysis_provider import AnalysisInputInvalid
+from ai.toby.failures import TobyFailure
 
 
 class TobyPlan(BaseModel):
@@ -25,7 +26,7 @@ class TobyPlan(BaseModel):
     context_version: str
     tokenizer_version: str
     rounds: int
-    input_version: str = 'toby-native-input-v2'
+    input_version: str = 'toby-native-input-v5-deviation-batches'
     search_memory_version: str = 'observed-search-memory-v1'
     search_ledger: bool = True
     input_tokens: int = 0  # Each dynamic request is counted by the worker before transmission.
@@ -34,10 +35,11 @@ class TobyPlan(BaseModel):
 
 class TobyProvider:
     engine = 'toby'
-    prompt_version = 'toby-v4-input-quality-v1'
+    timeout_s = 600
+    prompt_version = 'toby-v4-deviation-batches-v1'
     context_version = 'toby-v1'  # Also used as the stored public validation schema version.
 
-    def __init__(self, *, base_url, model, count_tokens, tokenizer_version, rounds=5, api_key=None):
+    def __init__(self, *, base_url, model, count_tokens, tokenizer_version, rounds=10, api_key=None):
         if not callable(count_tokens) or not tokenizer_version or not 1 <= rounds <= 20:
             raise ValueError('Toby requires a configured tokenizer and search budget.')
         self.base_url, self.model = base_url, model
@@ -73,7 +75,7 @@ class TobyProvider:
                 with closing(sqlite3.connect(folder / 'snapshot.db')) as target:
                     db.backup(target)
                 (folder / 'input.json').write_text(json.dumps(dict(incident=incident, normal=normal,
-                    base_url=self.base_url, model=self.model, rounds=self.rounds), ensure_ascii=False), encoding='utf-8')
+                    base_url=self.base_url, model=self.model, rounds=self.rounds, deadline=deadline), ensure_ascii=False), encoding='utf-8')
                 env = os.environ.copy()
                 # Source-tree and packaged imports use explicit application paths.
                 backend = Path(__file__).resolve().parents[1]
@@ -111,18 +113,28 @@ class TobyProvider:
                                 progress('searching', min(80, 20 + int(60 * (number - 1) / max(1, total))), number, total)
                             else:
                                 progress('judging', 85)
-                        tokens = self.count_tokens(message['model'], message['messages'])
+                        try:
+                            tokens = self.count_tokens(message['model'], message['messages'])
+                        except Exception:
+                            raise TobyFailure('AI_TOKENIZER_FAILED') from None
                         if type(tokens) is not int or tokens < 0:
-                            raise ValueError('Invalid model token count')
+                            raise TobyFailure('AI_TOKENIZER_FAILED')
                         if stop.is_set():
                             raise TimeoutError()
                         process.stdin.write(json.dumps(dict(tokens=tokens)) + '\n')
                         process.stdin.flush()
                     if process.returncode:
-                        raise ValueError('Toby worker failed')
+                        error_file = folder / 'error.json'
+                        code = 'AI_WORKER_FAILED'
+                        if error_file.exists() and error_file.stat().st_size < 1024:
+                            try:
+                                code = json.loads(error_file.read_text(encoding='utf-8')).get('code', code)
+                            except (ValueError, AttributeError):
+                                pass
+                        raise TobyFailure(code)
                     result_file = folder / 'result.json'
                     if result_file.stat().st_size > 16 * 1024 * 1024:
-                        raise ValueError('Toby audit exceeds storage budget')
+                        raise TobyFailure('EVIDENCE_BUDGET_EXCEEDED')
                     result = json.loads(result_file.read_text(encoding='utf-8'))
                     if progress:
                         progress('validating', 92)

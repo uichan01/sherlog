@@ -24,7 +24,7 @@ ATTR_KEYS = ("lot", "pj", "recipe", "wafer", "slot", "step_no", "step_name", "su
              "error", "target_function", "target_submodule", "owner", "observed_header_level")
 # event_batches(file_id, fields=FIELDS)로 읽을 열. log_type은 파일 쪽 값이라 흐름에서 채운다
 FIELDS = ("event_id", "pm", "ts", "submodule", "function", "status", "event_type", "process_type", "level",
-          "message", "attrs_json", "params_json")
+          "message", "attrs_json", "params_json", "parse_status")
 _NO_ATTRS: dict = {}  # 읽기 전용으로 공유한다
 
 
@@ -44,6 +44,7 @@ class Event(NamedTuple):
     message: str
     attrs: dict
     params: tuple = ()  # param 줄만 (이름, 값, 단위). 나머지 줄은 풀지 않는다(-186)
+    parse_status: str = 'ok'
 
 
 def _events(rows: Iterable[dict], log_type: str, pool: dict) -> List[Event]:
@@ -64,7 +65,8 @@ def _events(rows: Iterable[dict], log_type: str, pool: dict) -> List[Event]:
         params = (tuple((v["name"], v["value"], v.get("unit")) for v in json.loads(r["params_json"]))
                   if et == "param" and r["params_json"] not in (None, "[]") else ())
         out.append(Event(r["event_id"], log_type, same(pm, pm), r["ts"], same(sub, sub), same(fn, fn), same(st, st),
-                         same(et, et), same(pt, pt), same(lv, lv), r["message"], attrs, params))
+                         same(et, et), same(pt, pt), same(lv, lv), r["message"], attrs, params,
+                         r.get('parse_status', 'ok')))
     return out
 
 

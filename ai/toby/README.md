@@ -1,15 +1,16 @@
 # Toby: 사건 하나의 로그 탐색과 확인 지점 안내
 
+
 Toby는 **규칙이 선택한 사건 하나**를 출발점으로 로그를 조회하고, LLM이 관측된 오류·선행 신호·중단 전파·확인 불가 사항을 구분하도록 하는 AI 모듈이다. 이 폴더에는 여러 파일 파싱·시계열 통합, 실행 복원, 선택적 정상 기준, 규칙 사건 탐지, 조회 도구, LLM 분석, 근거 검증까지 독립 실행 가능한 파이프라인을 담았다. 규칙에 걸리지 않은 새 사건을 하루 전체에서 자동 발견하는 기능은 이 모듈의 입력 범위가 아니다.
 
 ## 현재 연결 상태
 
-2026-11-05 `origin/dev`의 구현을 기준으로 확인했다. 아래 실행·연동 안내는 현재 코드 기준이며, 버전별 실험은 문서 끝의 변경 이력과 각 결과 문서에서 구분한다.
+2026-11-09 이슈 -486의 구현을 기준으로 확인했다. 아래 실행·연동 안내는 현재 코드 기준이며, 버전별 실험은 문서 끝의 변경 이력과 각 결과 문서에서 구분한다.
 
 - **파싱 프로파일:** `provider.py`가 `profile_staged.py`의 `StagedProfileProposalProvider`를 주입한다. 현재 작업 프롬프트는 `profile-proposal-v20-source-filename-repair`다. v19의 파일명 일반화에 상대 경로/basename 불일치·부분 소속 캡처 보정을 더했다. 선택 최대500파일과 실패 상세를 공개 계약에 반영했고, Toby 사건 탐색의 도구/라운드 예산과는 별개다. 실제 GPT-4o108파일 생성 및4,618줄 전체 파싱 결과는 [프로파일 결과](../../docs/PROFILE_STAGED_RESULTS.md#프로파일-생성-거부와-표본-선택-개선)를 따른다. 기존 승인본을 자동 변경하지 않는다.
 - **생성 절차와 예산:** 헤더 설정을 검증한 뒤 메시지 모양을 최대 3개씩 묶어 규칙을 생성·검사한다. 설정·규칙 묶음·마지막 검토의 각 단계에서 최대 2회 수정하며, 종류 전체를 통틀어 2회라는 뜻은 아니다. 종류별 총 32회 모델 요청, 최대 3종류 병렬, API 전체 120초 및 요청별 입력+예약출력 30,000토큰 예산을 적용한다. 전체 선택 표본에 알려진 검사 실패가 남으면 저장하지 않으며, 사용자의 승인은 별도다.
 - **생성 코드 구분:** `profile_provider.py`의 `ProfileProposalProvider`는 현재 단계별 provider가 상속하는 공통 기반과 이전 비교 경로다. 표준 앱이 이 클래스를 직접 주입하는 것은 아니다. 현재 단계별 프롬프트는 `profile_staged_prompt.py`에 있다. 프로파일 생성은 Toby의 사건 탐색 라운드를 실행하지 않는다.
-- **사건 분석:** 같은 factory가 `TobyProvider`를 주입해 공개 `AnalysisService`와 연결한다. 현재 `prompt_version=toby-v4-input-quality-v1`, `input_version=toby-native-input-v2`, `context_version=toby-v1`이며 탐색 기억은 기본 활성화다. 접수·저장·조회·취소·진행 중 중복 요청 차단과 실제 모델 연결은 구현돼 있다. [분석 API](../../docs/TOBY_ANALYSIS_API.md)와 [프론트 연결](../../docs/TOBY_FRONTEND_INTEGRATION.md)을 참고한다.
+- **사건 분석:** 같은 factory가 `TobyProvider`를 주입해 공개 `AnalysisService`와 연결한다. 현재 `prompt_version=toby-v4-deviation-batches-v1`, `input_version=toby-native-input-v5-deviation-batches`, `context_version=toby-v1`이며 탐색 기억은 기본 활성화다. 접수·저장·조회·취소·진행 중 중복 요청 차단과 실제 모델 연결은 구현돼 있다. [분석 API](../../docs/TOBY_ANALYSIS_API.md)와 [프론트 연결](../../docs/TOBY_FRONTEND_INTEGRATION.md)을 참고한다. 대량 편차의 후속 분할 실행은 -487에서 연결한다.
 - **데스크톱 접속:** 표준 BE 부트스트랩의 접속값을 사용하며 키는 비공개 stdin 파이프로 전달한다. 모델 ID는 제한하지 않으며, 현재 factory는 모든 모델의 입력 예산을 GPT-4o 방식으로 추정한다. 기동만으로 LLM을 호출하지 않는다. [기동 지원 범위](../../docs/TOBY_ANALYSIS_API.md#표준-데스크톱-기동-연결-2026-11-04)를 따른다.
 
 ## 실행 흐름
@@ -28,7 +29,7 @@ Toby는 **규칙이 선택한 사건 하나**를 출발점으로 로그를 조�
                              │
           사건 원문·Process/Step/Function 경계·관측 사실
                              │
-                 LLM 탐색 요청 (최대 5라운드)
+                 LLM 탐색 요청 (최대 10라운드)
                              │
       SQLite 조회 도구 → 요약·정상 비교·선별 원문(20개/페이지)
                              │
@@ -41,16 +42,18 @@ Toby는 **규칙이 선택한 사건 하나**를 출발점으로 로그를 조�
 
 ### 탐색 라운드와 LLM 호출 횟수
 
-**현재 표준 서비스 설정은 탐색 최대 5라운드이며, 전체 LLM 호출을 5회로 제한한다는 뜻은 아니다.**
+**현재 표준 서비스 설정은 탐색 최대 10라운드이며, 전체 LLM 호출을 10회로 제한한다는 뜻은 아니다.**
 
 | 구간 | 실제 동작 |
 | --- | --- |
 | 탐색 | 라운드마다 LLM이 검색 또는 종료를 선택한다. 검색이면 코드가 최대 2개 조회 도구를 실행한다. SQLite 도구 실행 자체는 LLM 호출이 아니다. |
-| 조기 종료 | 모델의 종료 요청을 코드가 관측 이력 기준으로 검사하고 수락하면 5라운드 전에 끝날 수 있다. |
-| 최종 판단 | 탐색 후 LLM을 1회 호출한다. 5라운드를 모두 사용하면 이 단계까지 기본 6회다. |
+| 조기 종료 | 모델의 종료 요청을 코드가 관측 이력 기준으로 검사하고 수락하면 10라운드 전에 끝날 수 있다. |
+| 최종 판단 | 탐색 후 LLM을 1회 호출한다. 10라운드를 모두 사용하면 이 단계까지 기본 11회다. |
 | 조건부 후속 처리 | 병렬·앞선 실행의 관련성 검토, 재검토, 응답 형식 수정·재시도가 있으면 모델 호출이 더 늘어난다. |
 
-표준 factory는 `rounds=5`를 주입한다. `TobyProvider`와 `scripts/run_toby_backend.py --rounds`는 1~20 범위로 설정할 수 있지만 공개 분석 요청 본문에는 이 옵션이 없다. 서비스의 전체 120초 제한·취소·토큰 예산 때문에 설정한 라운드를 모두 수행하지 못할 수도 있다. 실제 모델 요청은 비공개 `api_calls`/요청 감사 원장으로 확인하고, 공개 `retrieval_history`의 조회 횟수와 구분한다. 파싱 프로파일 생성의 호출 예산은 이 5라운드와 별개다.
+표준 factory는 `rounds=10`을 주입한다. `TobyProvider`와 `scripts/run_toby_backend.py --rounds`는 1~20 범위로 설정할 수 있지만 공개 분석 요청 본문에는 이 옵션이 없다. Toby 전체 제한은 600초이며 잔여 60초 미만이면 최종 판단 시간을 남기고 추가 탐색을 종료한다. 취소·토큰·시간 예산 때문에 10회 수행을 보장하지 않는다. 실제 요청은 비공개 `api_calls`/요청 감사 원장으로 확인하고 공개 `retrieval_history`의 도구 횟수와 구분한다. 파싱 프로파일 생성의 호출 예산은 별개다. 독립 실행도 counter가 없으면 GPT-4o 토크나이저로 요청당 입력+예약출력 30,000을 검사한다.
+
+30,000토큰은 각 모델 요청의 입력과 예약 출력 합계 한도다. 이전 라운드의 조회 결과·기억을 다시 전송하면 그 요청의 입력에도 포함된다. 서비스는 요청마다 검사하며, GPT-4o 외 모델에서는 현재 토크나이저의 값이 추정치다. 독립 CLI는 토큰 계산기를 별도로 전달하지 않아 동일한 사전 검사를 보장하지 않는다. 연동 오류 점검과 남은 한계는 [2026-11-09 점검](../../docs/TOBY_INTEGRATION_AUDIT_2026-11-09.md)을 참고한다.
 
 초기 입력은 **선택 사건의 원문**, 해당 Process의 실행 그래프(최대 200개), 경계 이벤트(최대 80개), 관측된 오류·수치 차이·열린 실행 끝·겹친 실행 개요를 포함한다. 특정 정답 Step이나 원인 위치는 제공하지 않는다. 정상 기준은 사용자가 별도로 선택한 성공 Process에서 만든다. 선택하지 않았거나 비교 가능한 표본이 없으면 기준 부재를 그대로 전달한다. 성공 상태만으로 엔지니어가 승인한 정상이라고 가정하지 않는다.
 
@@ -88,7 +91,7 @@ python -m ai.toby --target C:\logs\target --normal C:\logs\normal --output C:\an
 
 ## 백엔드 연결 계약
 
-`analyze_incident_from_db(db, incident, normal_baseline, *, base_url, model, dry_run=False, rounds=5)`는 **Toby의 SQLite 스키마**를 받는다. 백엔드 저장소 연결에는 `backend/api/toby_adapter.py`의 `TobyStorageAdapter(database).analyze(job_id, incident_id, ...)`를 사용한다. 이 어댑터가 백엔드의 완료된 full 작업·사건·적용 정상 기준을 확인한다. 이후 `native_bridge.py`가 저장된 작업 전체의 message·PM·시각·원문 위치를 원본 파일/행 순서로 읽고 **독립 실행과 같은 insert_event→reconstruct→detect 경로**로 Toby 메모리 DB와 사건을 구성한다. BE 트리를 LLM 트리로 복사하지 않는다. 원본 파일을 다시 읽지는 않는다. 실제 모델 요청마다 보낸 원문 ID를 기록하고 최종 인용 ID가 그 원문에 있었는지도 확인한다. 요약에 ID만 등장한 행은 원문 인용으로 인정하지 않는다.
+`analyze_incident_from_db(db, incident, normal_baseline, *, base_url, model, dry_run=False, rounds=10)`는 **Toby의 SQLite 스키마**를 받는다. 백엔드 저장소 연결에는 `backend/api/toby_adapter.py`의 `TobyStorageAdapter(database).analyze(job_id, incident_id, ...)`를 사용한다. 이 어댑터가 백엔드의 종료된 full 작업·사건·적용 정상 기준을 확인한다. 이후 `native_bridge.py`가 저장된 작업 전체의 message·PM·시각·원문 위치를 원본 파일/행 순서로 읽고 독립 실행과 같은 insert_event→reconstruct 경로로 Toby 메모리 DB를 구성한다. 직접 오류·알람·ABORT는 detect로 사건을 연결하고, BE 통계·구조 규칙 사건은 저장된 규칙·실행·근거를 검증해 연결한다. BE 트리를 LLM 트리로 복사하지 않으며 원본 파일을 다시 읽지도 않는다. 실제 모델 요청마다 보낸 원문 ID를 기록하고 최종 인용 ID가 그 원문에 있었는지도 확인한다. 요약에 ID만 등장한 행은 원문 인용으로 인정하지 않는다.
 
 완료된 백엔드 DB를 별도 프로세스에서 점검할 때는 백엔드 앱을 종료한 뒤 다음 명령을 실행한다. 백엔드가 실행 중인 결과 폴더는 단일 소유 잠금으로 보호되므로 두 번째 작업자가 직접 열 수 없다. 실행 중 점검에는 백엔드가 승인한 읽기 스냅샷을 사용해야 한다.
 
@@ -103,7 +106,7 @@ from api.toby_adapter import TobyStorageAdapter
 
 result = TobyStorageAdapter(database).analyze(
     job_id, incident_id, base_url=llm_base_url, model=llm_model,
-    rounds=5, count_tokens=matching_sync_model_tokenizer,
+    rounds=10, count_tokens=matching_sync_model_tokenizer,
 )
 ```
 
@@ -115,7 +118,7 @@ result = TobyStorageAdapter(database).analyze(
 
 native 검색에 편입하는 행은 원래 PM·message와 밀리초 시각을 전제로 한다. 대상 작업의 **주변 행에만 PM/시각이 없으면** 실행·시간 귀속을 만들지 않고 `input_quality`로 분리한다. 누락 건수와 최대 10개 표본의 원문 발췌(각 400자), 파일·행, 물리적 앞뒤 위치를 전달하며 생략 여부를 표시한다. 전체 원문은 BE에 남는다. 반면 **선택 사건 기준점이나 해당 실행 시작의 PM/시각이 없으면** 모델 호출 전에 `AI_INPUT_INVALID`로 거부한다. 정상 기준 corpus는 PM/시각 누락을 허용하지 않는다. [파싱–Toby 예외 처리](../../docs/PARSER_TOBY_FALLBACK.md)를 따른다.
 
-원문 경로 충돌, 사건/정상 실행의 유일한 매핑 실패, 지원하지 않는 시각 정밀도, 전체 작업 또는 정상 corpus의 기본 20만 이벤트 한도 초과도 실패한다. 이전 BE 트리 변환으로 자동 대체하지 않는다. DATA의 모든 프로파일 형식에 대한 동등성을 검증한 것은 아니다. 같은 파일 집합과 정상 표본의 동등성은 다음 도구로 점검한다.
+원문 경로 충돌, 사건 실행의 유일한 매핑 실패, 지원하지 않는 시각 정밀도는 입력 오류다. 대상 작업이 20만 이벤트를 넘으면 선택 실행/Process의 시작~종료(미종료는 관측 끝)와 같은 PM의 앞 600초·뒤 120초, 직접 사건 근거로 범위를 줄이며 제한 사실을 입력에 남긴다. 줄인 범위도 20만을 넘으면 근거 예산 오류로 중단한다. 정상 corpus 재구성이 불가능해도 승인 통계가 있으면 기준 ID·저장 통계는 유지하고 원문 비교 불가를 명시한다. 승인 통계는 실행 평균/수행 시간, 원문 표본 범위는 개별 수치의 기술 통계로 구분한다. 이전 BE 트리 변환으로 자동 대체하지 않으며 DATA의 모든 프로파일 동등성을 검증한 것은 아니다. 다음 도구는 정상 원문 기반 비교를 점검한다.
 
 ```powershell
 python scripts/check_toby_input_parity.py --result-directory C:\SHERLOG\results --reference-db C:\analysis\standalone\target.sqlite --reference-analysis C:\analysis\standalone\analysis.json --job-id JOB_ID --incident-id INCIDENT_ID --baseline-id BASELINE_ID --output C:\analysis\parity.json
@@ -190,13 +193,13 @@ Content-Type: application/json
 
 2026-10-30 합성 로그 30건(`gpt-4o`, 온도 0, 최대 탐색 5라운드)의 실제 재호출에서 정답 근거 원문은 30/30건 입력에 있었고, 단절 9/9건은 마지막 관측 위치를 맞혔다. 나머지 21건의 첫 신호는 18/21건, 역할에 맞는 위치를 합친 수치는 **27/30건**이다. 당시 최종 결정적 검증 코드를 같은 실제 LLM 응답에 재적용한 결과는 19/21건, 합계 **28/30건**이었다(추가 LLM 호출 없음). 직접 오류가 있는 18건 모두 적어도 한 핵심 오류 후보를 제시했지만, 독립 오류 두 개를 모두 후보로 올리는 데는 2/2건 실패했다. 30건 모두 인용 ID는 유효했고, 복구된 경고를 핵심 후보로 올린 사례는 없었다. 새 호출 총 95회, 입력 705,770토큰, 출력 14,320토큰이었다. 이 집합은 이전 실패를 우선 뽑은 **동일 합성 생성기** 사례다. 실제 설비 성능으로 일반화할 수 없다.
 
-현재 공개 서비스에는 `toby-v1` 동적 원문 검증, 비공개 요청 감사 저장, 결과 조회, 진행 중 중복 요청 차단, 소유 worker의 취소·전체 120초 제한이 연결돼 있다. 초기 `evidence-v1` 고정 패킷 검증과 분리한 경로다. 실제 HTTP→LLM→저장/조회와 정상 기준 적용 조건은 [작업 API 검증](../../docs/TOBY_JOB_PIPELINE_RESULTS.md), [독립/BE 입력 대조](../../docs/TOBY_INPUT_PARITY_RESULTS.md), [실행 파이프라인 대조](../../docs/TOBY_PAIRED_PIPELINE_RESULTS.md)에 기록돼 있다. 이 문서 수정에서는 LLM을 새로 호출하지 않았다.
+현재 공개 서비스에는 `toby-v1` 동적 원문 검증, 비공개 요청 감사, 결과 조회, 진행 중 중복 요청 차단, 소유 worker의 취소·600초 제한이 연결돼 있다. 인증/접속/토큰/용량/저장 오류를 분리하고, 최종 DB 저장 일시 실패를 재시도한다. FE의 상태 조회 일시 실패도 최대 3회 재조회한다. 초기 `evidence-v1` 고정 패킷과 별도 경로다. 과거 입력 대조는 [독립/BE 입력 대조](../../docs/TOBY_INPUT_PARITY_RESULTS.md), 이번 실제 GPT-4o 호출은 [2026-11-09 연동 검증](../../docs/TOBY_INTEGRATION_AUDIT_2026-11-09.md)을 따른다. 연동 성공은 원인 추론 정확도를 보장하지 않는다.
 
 남은 검증은 다음과 같다.
 
 - 최신 코드·모델·프롬프트를 고정한 30건 재평가. 위 **28/30은 2026-10-30 저장 응답의 재검증 기록**이며 현재 버전의 새 호출 성능을 뜻하지 않는다. 당시 첫 신호 오답 2건과 복수 직접 오류 누락 2건의 개선 여부도 별도 확인해야 한다.
 - 실제 설비·사내 모델·다양한 파싱 형식에 대한 품질 검증. 인용 ID·출처 검증 통과는 물리적 원인이나 설명 내용 전체의 정답을 보장하지 않는다. 공개 검증도 `numbers/claims=not_checked`, `causal_correctness=not_verified`를 구분한다.
-- 하루 176MB급 실제 부하 검증. 현재 native 입력은 **사건 PM의 좁은 시간 창이 아니라 대상 작업 전체**를 메모리 corpus로 구성하며 기본 20만 이벤트 한도를 둔다. 정상 source job도 별도 corpus를 구성한다. 이 상한을 넘는 대규모 로그를 지원한다고 주장하지 않는다.
+- 하루 176MB급 실제 부하 검증. 기본 20만 이벤트 이하 작업은 전체 corpus를 유지하고 초과할 때만 사건 범위로 제한한다. 합성 210,009줄 중 선택 범위 9줄과 원인 단서 보존을 확인했지만, 하나의 사건 범위가 20만 줄을 넘는 경우 및 임의의 과거·다른 PM까지 탐색하는 범용 DB 도구로 전환한 것은 아니다.
 
 ## 파싱 프로파일 변경 이력
 

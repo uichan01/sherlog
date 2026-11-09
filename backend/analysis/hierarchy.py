@@ -127,6 +127,22 @@ def _segment(n, seg, minutes, threshold, execs, attribution):
             spans.extend(_steps(n, evs, start, stop, rec, execs))
         spans.append((start, stop, eid))
     _attribute(evs, spans, execs, attribution, threshold)
+    # A missing terminal event is an observation, not proof that no End was
+    # written. Retain uncertainty over the actual physical span, including
+    # unpositioned rows; do not reinterpret arbitrary raw text as an End.
+    uncertain = [i for i, e in enumerate(evs)
+                 if getattr(e, 'parse_status', 'ok') in ('partial', 'unparsed')]
+    for start, stop, eid in spans:
+        left = bisect_right(uncertain, start - 1)
+        right = bisect_right(uncertain, stop)
+        if right > left:
+            execs[eid]['metrics']['parsing_quality'] = {
+                'incomplete_rows': right - left,
+                'sample_event_ids': [evs[i].event_id for i in uncertain[left:min(right, left + 12)]],
+                'samples_truncated': right - left > 12,
+                'scope': 'execution_physical_span',
+                'end_absence_confirmed': False,
+            }
 
 
 def _steps(n, evs, start, stop, process, execs):

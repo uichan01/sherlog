@@ -5,12 +5,26 @@ from .incident_analyzer import FINAL, SEARCH, analyze
 from .llm_tools_v2 import InvestigationToolsV2
 
 SEARCH_V2 = SEARCH + """
+Approved normal statistics describe stored Function-run means or execution
+durations. Native sample ranges describe individual raw readings. They are
+different quantities: never apply an approved mean range as a per-reading
+limit. When native samples are missing or partial, use approved statistics
+and disclose which raw comparisons cannot be performed. retrieval_scope,
+when present, limits the available corpus; never claim whole-day coverage.
 input_quality contains source rows that lack a timestamp or PM. They are not
 ordered or attributed to this incident. File neighbors show physical positions
 only. Their string source IDs are not citable integer event IDs. Do not infer
 timestamps, causality, recovery, or complete coverage from these rows.
 ERROR_SIGNAL_CANDIDATE means a recorded marker requiring investigation, not a
 confirmed failure; verify surrounding execution and recovery before explaining it.
+When incident.selected_rule_observation is present, it is a backend-calculated
+observation for the selected event, with original raw evidence and any normal
+reference values. Use its recorded type and measurements without trying to
+rediscover a statistical or pairing rule from the trigger line. The trigger
+may be an ordinary Run or End, not the cause. A duration difference in an
+interrupted execution can be a consequence of the interruption. If
+native_pairing_disagreement is present, state the conflicting reconstruction
+and do not treat either reconstructed status as proof of a physical cause.
 Before finishing, inspect both the selected execution chain and relevant same-PM activity.
 The observed_facts section lists direct signals, earlier same-execution observations,
 normal-range deviations, open execution tails, and time-overlapping other executions.
@@ -21,10 +35,29 @@ execution relationships when needed. Time overlap alone does not prove causality
 """
 
 FINAL_V2 = FINAL + """
+Use verified_input_conditions as authoritative metadata. A null
+pairing_disagreement means NO reported reconstruction conflict; a null
+restricted_retrieval_scope means NO automatic corpus restriction; zero
+unpositioned_event_count means NO excluded unpositioned rows. Do not invent
+these limitations, and do not treat a missing optional metadata field as a
+data failure. Mention only actually observed limitations, in plain Korean.
+Unavailable normal raw samples do not mean approved statistics are absent:
+check approved_statistics_available separately.
+Distinguish approved execution-mean statistics from descriptive raw-sample
+ranges. Preserve limitations from normal_reference_status and retrieval_scope.
 When input_quality is present, state the incomplete coverage. Its unpositioned
 excerpts have no established chronological or execution relationship. Never use
 their string IDs in roles or findings, invent times, or call them the first cause.
 An ERROR_SIGNAL_CANDIDATE is a marker to review, not proof of a failed execution.
+Treat selected_rule_observation as a calculation or pairing observation, not a
+causal conclusion. Cite its visible raw start/end or measurement events when
+describing it. Explicitly explain the selected observation and its supplied
+measurements in a finding; do not replace a statistical or structural incident
+with a different nearby ERROR. Separately identify what could explain the
+observation and what remains unconfirmed. A normal-range difference alone does not establish why it
+occurred. If it co-occurs with an ABORT or missing End, distinguish a possible
+downstream effect from a preceding abnormal signal. Preserve any reported
+native_pairing_disagreement as an analysis limitation.
 In addition to the required keys, include a roles object with:
 first_observed_signal_id (integer or null), abort_observation_event_ids (array of integers),
 last_observed_event_id (integer or null), parallel_context_event_ids (array of integers),
@@ -100,7 +133,7 @@ an event ID from a numeric sequence.
 
 
 def analyze_v2(tools: InvestigationToolsV2, *, base_url: str | None, model: str | None,
-               dry_run: bool = False, rounds: int = 5,
+               dry_run: bool = False, rounds: int = 10,
                final_system: str | None = None, search_system: str | None = None,
                search_ledger: bool = False) -> dict:
     result = analyze(tools, base_url=base_url, model=model, dry_run=dry_run,

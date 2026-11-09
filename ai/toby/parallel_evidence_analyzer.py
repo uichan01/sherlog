@@ -104,7 +104,7 @@ def _followup_input(tools: InvestigationToolsV3, first_answer: dict, *, max_raw_
 
 
 def analyze_v3(tools: InvestigationToolsV3, *, base_url: str | None, model: str | None,
-               dry_run: bool = False, rounds: int = 5) -> dict:
+               dry_run: bool = False, rounds: int = 10) -> dict:
     result = analyze_v2(tools, base_url=base_url, model=model, dry_run=dry_run, rounds=rounds)
     result["strategy"] = "Toby-v3-parallel-followup"
     if dry_run:

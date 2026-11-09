@@ -8,12 +8,14 @@ def public_response(result):
     if not refs['valid_for_publication'] or result['status'] != 'VALID_CITATIONS':
         raise ValueError('Toby result did not pass raw-evidence validation.')
     detail = TobyExplanation(
+        result_quality=result.get('result_quality', 'validated'),
         **{key: refs[key] for key in ('anchor_event_id', 'process_execution_id', 'incident_execution_id',
               'baseline_id', 'primary_event_id', 'first_observed_signal_id', 'last_observed_event_id',
               'abort_observation_event_ids', 'parallel_context_event_ids', 'findings', 'cause_candidates', 'sources', 'parallel_assessments')},
         incident_kind=result['incident']['kind'], cause_status=answer['roles']['cause_status'],
         physical_cause_confirmed=answer['physical_cause_confirmed'],
-        retrieval_history=retrieval_history(result), input_quality=result.get('input_quality'))
+        retrieval_history=retrieval_history(result), input_quality=result.get('input_quality'),
+        selected_observation=refs.get('selected_observation'))
     calls = [item.get('usage', {}) for item in result.get('api_calls', [])]
     def total(key):
         return sum(item[key] for item in calls) if calls and all(type(item.get(key)) is int for item in calls) else None

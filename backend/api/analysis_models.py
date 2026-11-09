@@ -175,6 +175,7 @@ class TobyInputQuality(ApiModel):
 
 
 class TobyExplanation(ApiModel):
+    result_quality: Literal['validated', 'limited', 'facts_only'] = 'validated'
     incident_kind: NonEmpty
     anchor_event_id: NonEmpty
     process_execution_id: NonEmpty | None
@@ -193,6 +194,7 @@ class TobyExplanation(ApiModel):
     sources: list[TobySource] = Field(max_length=1000)
     retrieval_history: TobyRetrievalHistory | None = None
     input_quality: TobyInputQuality | None = None
+    selected_observation: 'TobySelectedObservation | None' = None
 
     @model_validator(mode='after')
     def linked(self):
@@ -205,6 +207,17 @@ class TobyExplanation(ApiModel):
             ids.extend([candidate.lead_event_id, *candidate.supporting_event_ids, *candidate.counter_event_ids])
         for assessment in self.parallel_assessments:
             ids.extend([*assessment.signal_event_ids, *assessment.supporting_event_ids, *assessment.counter_event_ids])
+        if self.selected_observation is not None:
+            observation = self.selected_observation
+            if (observation.baseline_id != self.baseline_id
+                    or (observation.rule_id == 'duration_deviation') != (self.incident_kind == 'DURATION_DEVIATION')
+                    or self.incident_kind not in ('DURATION_DEVIATION', 'PARAMETER_OUT_OF_RANGE')):
+                raise ValueError('Selected observation does not match the incident and baseline.')
+            ids.extend(observation.evidence_event_ids)
+            for metric in observation.metrics:
+                ids.extend(metric.evidence_event_ids)
+            for explanation in observation.explanations:
+                ids.extend([*explanation.supporting_event_ids, *explanation.counter_event_ids])
         if any(value is not None and value not in known for value in ids):
             raise ValueError('Every Toby role and claim must cite a validated raw source.')
         if (self.last_observed_event_id is not None
@@ -213,6 +226,90 @@ class TobyExplanation(ApiModel):
         return self
 
 
+class TobyDeviationMetric(ApiModel):
+    item_id: NonEmpty
+    target: NonEmpty
+    occurrence: int = Field(ge=1)
+    comparison_scope: Literal['elapsed_between_recorded_boundaries', 'function_execution_mean']
+    unit: NonEmpty
+    observed: float | None = Field(allow_inf_nan=False)
+    baseline_mean: float | None = Field(allow_inf_nan=False)
+    baseline_lower: float | None = Field(allow_inf_nan=False)
+    baseline_upper: float | None = Field(allow_inf_nan=False)
+    change_percent: float | None = Field(allow_inf_nan=False)
+    readings: int | None = Field(ge=0)
+    summary: str = Field(min_length=1, max_length=4000)
+    evidence_event_ids: list[NonEmpty] = Field(max_length=100)
+    evidence_truncated: bool
+
+
+class TobyDeviationExplanation(ApiModel):
+    item_id: NonEmpty
+    status: Literal['log_supported', 'possible', 'unknown']
+    deviation_role: Literal['possible_cause', 'possible_consequence', 'undetermined']
+    explanation: str = Field(min_length=1, max_length=4000)
+    supporting_event_ids: list[NonEmpty] = Field(max_length=100)
+    counter_event_ids: list[NonEmpty] = Field(max_length=100)
+    review_status: Literal['reviewed', 'not_reviewed', 'failed'] = 'reviewed'
+
+
+class TobyDeviationBatchSummary(ApiModel):
+    total_items: int = Field(ge=1)
+    displayed_items: int = Field(ge=0, le=500)
+    group_count: int = Field(ge=1)
+    reviewed_items: int = Field(ge=0)
+    failed_items: int = Field(ge=0)
+    not_reviewed_items: int = Field(ge=0)
+    extra_calls: int = Field(ge=0, le=6)
+    stop_reason: NonEmpty
+
+
+class TobySelectedObservation(ApiModel):
+    rule_id: Literal['duration_deviation', 'parameter_out_of_range']
+    baseline_id: NonEmpty
+    baseline_version: int | None = Field(ge=1)
+    evidence_event_ids: list[NonEmpty] = Field(max_length=100)
+    items_truncated: bool
+    evidence_truncated: bool
+    metrics: list[TobyDeviationMetric] = Field(max_length=500)
+    explanations: list[TobyDeviationExplanation] = Field(max_length=500)
+    batch_summary: TobyDeviationBatchSummary | None = None
+
+    @model_validator(mode='after')
+    def complete(self):
+        metrics = {m.item_id: m for m in self.metrics}
+        if (len(metrics) != len(self.metrics) or len(self.explanations) != len(metrics)
+                or {e.item_id for e in self.explanations} != set(metrics)):
+            raise ValueError('Each selected deviation needs exactly one explanation.')
+        for metric in self.metrics:
+            expected = ('elapsed_between_recorded_boundaries' if self.rule_id == 'duration_deviation'
+                        else 'function_execution_mean')
+            if metric.comparison_scope != expected:
+                raise ValueError('Deviation comparison scope differs from its rule.')
+        for explanation in self.explanations:
+            if explanation.review_status != 'reviewed' and (
+                    explanation.status != 'unknown' or explanation.deviation_role != 'undetermined'
+                    or explanation.supporting_event_ids or explanation.counter_event_ids):
+                raise ValueError('Unreviewed deviations cannot publish causal explanations.')
+            if explanation.status == 'unknown':
+                if explanation.deviation_role != 'undetermined':
+                    raise ValueError('Unknown cause cannot establish the deviation role.')
+            elif not explanation.supporting_event_ids:
+                raise ValueError('An explanation needs supporting raw evidence.')
+        if self.batch_summary:
+            batch = self.batch_summary
+            if (batch.displayed_items != len(metrics) or batch.total_items < len(metrics)
+                    or batch.group_count > batch.total_items
+                    or batch.reviewed_items + batch.failed_items + batch.not_reviewed_items != batch.total_items
+                    or self.items_truncated != (batch.displayed_items < batch.total_items)):
+                raise ValueError('Deviation review coverage is inconsistent.')
+            for state, count in [('reviewed', batch.reviewed_items), ('failed', batch.failed_items), ('not_reviewed', batch.not_reviewed_items)]:
+                if sum(e.review_status == state for e in self.explanations) > count:
+                    raise ValueError('Displayed reviews exceed the declared coverage.')
+        return self
+
+
+TobyExplanation.model_rebuild()
 AnalysisResponse.model_rebuild()
 
 

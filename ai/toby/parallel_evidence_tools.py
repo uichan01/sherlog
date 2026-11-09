@@ -38,6 +38,26 @@ def is_recovery(message: str) -> bool:
 class InvestigationToolsV3(InvestigationToolsV2):
     def initial(self) -> dict:
         context = super().initial()
+        selected = self.incident.get('selected_rule_observation')
+        if selected:
+            # A BE-computed candidate can be anchored on an ordinary Run or
+            # End. Its comparison and boundary rows must remain visible raw
+            # evidence rather than only numeric IDs in the rule summary.
+            protected = context['protected_raw_events']
+            chosen = []
+            seen = set()
+            selected_ids = [x['event_id'] for x in selected['evidence']]
+            selected_ids.extend(eid for item in selected.get('items', [])
+                                for eid in item.get('evidence_event_ids', []))
+            for event_id in selected_ids:
+                if event_id in seen:
+                    continue
+                row = self.db.execute('SELECT * FROM events WHERE id=?', (event_id,)).fetchone()
+                if row is not None:
+                    chosen.append(event_dict(row))
+                    seen.add(event_id)
+            context['protected_raw_events'] = [*chosen, *[row for row in protected if row['id'] not in seen][:32]]
+            self.visible.update(row['id'] for row in context['protected_raw_events'])
         facts = context["observed_facts"]
         lifecycle = classify_signal_ids(self, [x["event_id"] for x in facts["explicit_signals"]])
         facts["signal_lifecycles"] = [dict(event_id=event_id, **state)

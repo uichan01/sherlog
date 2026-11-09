@@ -32,4 +32,4 @@ def create_providers(connection):
     return {'proposal_provider': StagedProfileProposalProvider(connection, count),
         'analysis_provider': TobyProvider(base_url=connection.base_url, model=connection.model,
         api_key=connection.api_key, count_tokens=count,
-        tokenizer_version=f'tiktoken-{tiktoken.__version__}-{encoding_name}-chat-plus-128', rounds=5)}
+        tokenizer_version=f'tiktoken-{tiktoken.__version__}-{encoding_name}-chat-plus-128', rounds=10)}
