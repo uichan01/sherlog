@@ -24,7 +24,7 @@ test('explanations never merge different certainty, cause direction or evidence'
 
 test('combined notice retains parsing and facts-only limitations', () => {
   assert.match(analysisWarning(true, 'limited'), /일부 로그.*검증된 항목/)
-  assert.match(analysisWarning(true, 'facts_only'), /일부 로그.*원인은 확인할 수 없습니다/)
+  assert.match(analysisWarning(true, 'facts_only'), /일부 로그.*AI 판단 검증 실패/)
   assert.equal(analysisWarning(false, 'validated'), '')
 })
 

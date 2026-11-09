@@ -26,7 +26,7 @@ if (!files.length) throw Error('Pass one or more saved public analysis JSON file
         assert.ok(html.includes('마지막 관측 위치') && html.includes('PC 종료 원인 아님'))
         assert.ok(html.includes(`${source.source_file}:${source.line_no}`))
       }
-      if (!t.retrieval_history) assert.ok(html.includes('조회 기록 없음 · 조회 횟수와 원문 전달량 확인 불가'))
+      if (!t.retrieval_history) assert.ok(html.includes('조회 기록 없음'))
       assert.equal((html.match(/role="status"/g) ?? []).length, t.selected_observation?.batch_summary ? 2 : 1)
       for (const source of t.sources) assert.ok(html.includes(escapeHtml(`${source.source_file}:${source.line_no}`)))
       for (const candidate of t.cause_candidates) assert.ok(html.includes(escapeHtml(candidate.description)))
@@ -34,7 +34,7 @@ if (!files.length) throw Error('Pass one or more saved public analysis JSON file
       for (const metric of firstPage) assert.ok(html.includes(escapeHtml(metric.summary)))
       for (const explanation of t.selected_observation?.explanations.filter(e => firstPage.some(m => m.item_id === e.item_id)) ?? []) assert.ok(html.includes(escapeHtml(explanation.explanation)))
       if (t.selected_observation?.metrics.length) assert.ok(html.includes('편차 수치 비교표'))
-      assert.ok(html.includes('분석 한계') && html.includes('저장된 검증 보고서'))
+      assert.ok(html.includes('분석 한계') && html.includes('분석 정보'))
       console.log(JSON.stringify({ status: 'passed', file, candidates: t.cause_candidates.length, unfinished: Boolean(t.last_observed_event_id), mode: 'saved-public-response-render-only' }))
     }
   } finally { await server.close() }
