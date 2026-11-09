@@ -36,8 +36,7 @@
 .backend-history-new { position:absolute; right:calc(50% + 38px); top:50%; transform:translateY(-50%); color:var(--danger); font-size:10px; font-weight:800; letter-spacing:.02em; white-space:nowrap; }
 .backend-home-history .home-filters { flex-wrap:wrap; }
 
-.backend-history-actions .backend-history-delete-icon { width:28px; height:28px; padding:4px; color:var(--danger); }
-.backend-history-actions .backend-history-delete-icon:hover { color:var(--danger); background:var(--danger-weak); }
+.backend-history-actions .backend-history-delete-icon { width:28px; height:28px; padding:4px; color:var(--fg); }  /* -478: plain like 결과 보기; the confirm dialog keeps the red button */
 
 .home-main .home-job-queue { border:1px solid var(--line); background:var(--surface); color:var(--fg); padding:var(--space-4) var(--space-5); gap:var(--space-4); box-shadow:none; }
 .home-queue-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }

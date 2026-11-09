@@ -140,8 +140,7 @@
 .backend-comparison-main .baseline-compatibility { padding:12px 16px;font-size:12px;color:var(--fg-secondary); }
 .backend-comparison-main .baseline-table th:nth-child(n+4),.backend-comparison-main .baseline-table td:nth-child(n+4) { text-align:center; }
 .backend-comparison-main .baseline-choice-button,.backend-comparison-main .baseline-delete-icon { width:32px;height:32px;padding:6px; }
-.backend-comparison-main .baseline-delete-icon { color:var(--danger); }
-.backend-comparison-main .baseline-delete-icon:not(:disabled):hover { color:var(--danger);background:var(--danger-weak); }
+.backend-comparison-main .baseline-delete-icon { color:var(--fg); }  /* -478: same outline icon button as 선택; the confirm dialog keeps the red button */
 .backend-comparison-main .baseline-panel .baseline-selection-summary { display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:10px 16px;font-size:12px; }
 .baseline-selection-summary .sh-button { min-height:28px;font-size:12px; }
 .backend-comparison-main .baseline-choice-button[aria-pressed='true'] { color:var(--accent-ink);background:var(--accent-weak);border-color:var(--accent); }
