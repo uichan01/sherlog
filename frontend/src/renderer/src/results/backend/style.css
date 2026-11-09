@@ -32,6 +32,10 @@
 /* -352: columns share the table width (content + an equal share of the rest, measured at the 1263px list) (auto layout never narrows a column below its content, so Job IDs stay whole); same side padding, 24px at both table ends */
 .sl-table.actual-executions th,.sl-table.actual-executions td { padding-inline:16px;white-space:nowrap; }
 .sl-table.actual-executions th:first-child,.sl-table.actual-executions td:first-child { padding-left:24px; }
+/* 11-09 팀미팅: 중단 행은 옅은 빨강 배경과 왼쪽 빨강 띠로 강조(POST 회색 배경보다 우선) */
+.sl-table.actual-executions tbody tr.is-stopped { background:var(--danger-weak); }
+.sl-table.actual-executions tbody tr.is-stopped>td:first-child { box-shadow:inset 3px 0 0 var(--danger); }
+.sl-table.actual-executions tbody tr.is-stopped .actual-process-key { color:var(--danger); font-weight:600; }
 .sl-table.actual-executions th:last-child,.sl-table.actual-executions td:last-child { padding-right:24px; }
 .sl-table.actual-executions th:nth-child(1),.sl-table.actual-executions td:nth-child(1) { width:26%; }
 .sl-table.actual-executions th:nth-child(2),.sl-table.actual-executions td:nth-child(2) { width:10%; }
