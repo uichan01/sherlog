@@ -42,7 +42,6 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
   return <div className="home-columns backend-home-columns">
     <Card className="home-calendar" role="region" aria-label="분석 이력 달력">
       <div className="home-calendar-heading"><h2 className="title-3">{month.replace('-','년 ')}월</h2><Button variant="ghost" size="icon" aria-label="이력 달력 이전 달" onClick={() => setMonth(moveMonth(month,-1))}>‹</Button><Button variant="ghost" size="icon" aria-label="이력 달력 다음 달" onClick={() => setMonth(moveMonth(month,1))}>›</Button></div>
-      <p id={calendar.helpId} className="visually-hidden">방향키로 날짜 이동 · Enter 또는 Space로 이력 날짜 필터 적용·해제 · 위아래는 일주일 · Home과 End는 같은 주의 처음과 마지막 날짜 · 달은 이전·다음 달 버튼으로 바꿈</p>
       <div className="home-calendar-grid" {...calendar.groupProps} aria-label={`${month} 분석 이력 날짜`}>{['일','월','화','수','목','금','토'].map(day => <span className="caption" key={day}>{day}</span>)}{monthCells(month).map((date,index) => {
         if (!date) return <span key={`blank-${index}`}/>
         const value = `${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6)}`
@@ -61,17 +60,16 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
         <label>설비 / PM<SherlogSelect aria-label="실제 이력 모듈" disabled={Boolean(state.deleting)} value={filter.module} onChange={event => change({module:event.target.value})}><option value="">전체 모듈</option>{state.modules.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</SherlogSelect></label>
         <label>상태<SherlogSelect aria-label="실제 이력 상태" disabled={Boolean(state.deleting)} value={filter.status} onChange={event => change({status:event.target.value as HistoryFilter['status']})}><option value="">전체 상태</option>{Object.entries(jobStatus).filter(([value])=>['completed','failed','cancelled'].includes(value)).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</SherlogSelect></label>
         <label>분석 종류<SherlogSelect aria-label="실제 이력 분석 종류" disabled={Boolean(state.deleting)} value={filter.mode} onChange={event => change({mode:event.target.value as HistoryFilter['mode']})}><option value="full">전체 분석</option><option value="process_index">공정 색인</option></SherlogSelect></label>
-        <Button variant="ghost" size="icon" className="home-filter-reset" title="조건 초기화" aria-label="조건 초기화" disabled={mutating} onClick={() => change(emptyHistoryFilter())}><RotateCcwIcon aria-hidden="true" /></Button>
+        <Button variant="ghost" size="icon" className="home-filter-reset" aria-label="조건 초기화" disabled={mutating} onClick={() => change(emptyHistoryFilter())}><RotateCcwIcon aria-hidden="true" /></Button>
       </div>
       {(state.error || error || state.deleteError) && <div className="backend-history-notice" role="alert"><p>{error || state.deleteError || state.error}</p></div>}
       {state.notice && <p className="backend-history-note" role="status">{state.notice}</p>}
-      {state.page.provisional && <p className="backend-history-note" role="status">진행 중인 분석 있음 · 목록이 바뀔 수 있음</p>}
       <div className="home-table-wrap"><table className="sl-table" aria-label="실제 분석 작업 이력"><thead><tr>{['분석 일시','로그 날짜','모듈','프로파일','상태','작업'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>{rows.map(row => {
         const job = row.job
         return <tr key={row.id} data-job-id={row.id} title={`작업 ID: ${row.id}`} className={activeJob(job)?'home-row-active':undefined}>
           <td className="mono-2">{new Date(job.created_at).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})}</td><td className="mono-2">{job.target_date.slice(4,6)}/{job.target_date.slice(6)}</td><td className="backend-history-module">{job.equipment_id} · {job.pm}</td><td className="mono-2">{job.profile_version}</td>
           <td><div className="backend-history-status">{state.freshCompleted.includes(row.id)&&<span className="backend-history-new" aria-label="새 분석 결과">NEW</span>}<Badge variant="outline" className={`home-status is-${job.status}`}>{jobStatus[job.status]}{activeJob(job)?` ${job.progress}%`:''}</Badge></div>{job.status==='queued'&&job.stage==='awaiting_executor'&&<span className="caption backend-history-id">실행기 연결 대기</span>}</td>
-          <td><div className="backend-history-actions"><Button variant="outline" size="xs" disabled={busy||Boolean(opening)} aria-label={`${row.id} ${activeJob(job)?'상태 보기':'결과 보기'}`} onClick={() => void open(job)}>{opening===row.id?'여는 중…':activeJob(job)?'상태 보기':'결과 보기'}</Button><Button variant="outline" size="icon" className="backend-history-delete-icon" title="분석 결과 삭제" aria-label={`${row.id} 삭제`} disabled={busy||Boolean(opening)||activeJob(job)} onClick={() => {setError('');setDeleting(row.id)}}><Trash2Icon aria-hidden="true"/></Button></div></td>
+          <td><div className="backend-history-actions"><Button variant="outline" size="xs" disabled={busy||Boolean(opening)} aria-label={`${row.id} ${activeJob(job)?'상태 보기':'결과 보기'}`} onClick={() => void open(job)}>{opening===row.id?'여는 중…':activeJob(job)?'상태 보기':'결과 보기'}</Button><Button variant="outline" size="icon" className="backend-history-delete-icon" aria-label={`${row.id} 삭제`} disabled={busy||Boolean(opening)||activeJob(job)} onClick={() => {setError('');setDeleting(row.id)}}><Trash2Icon aria-hidden="true"/></Button></div></td>
         </tr>
       })}</tbody></table>{!rows.length&&<p className="home-empty" role="status">{state.loading?'분석 이력 불러오는 중…':state.error?'목록 불러오기 실패 · 새로고침':'조건에 맞는 저장된 분석 없음'}</p>}</div>
       <HistoryPagination current={currentPage} total={pageCount} disabled={mutating} onPage={page => {setDeleting('');model.page(page)}}/>
@@ -80,7 +78,7 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
       <DialogContent className="backend-history-delete-dialog">
         <DialogHeader>
           <DialogTitle>분석 결과를 삭제할까요?</DialogTitle>
-          <DialogDescription>삭제한 결과는 복구할 수 없음 · 원본 로그는 유지</DialogDescription>
+          <DialogDescription>복구할 수 없음</DialogDescription>
         </DialogHeader>
         {deleteTarget && <p className="backend-history-delete-target">{deleteTarget.equipment_id} · {deleteTarget.pm} · {formatDate(deleteTarget.target_date)}</p>}
         <DialogFooter>
@@ -91,7 +89,7 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
     </Dialog>
     <Dialog open={Boolean(warning)} onOpenChange={open => { if (!open) model.cancelBaselineWarning() }}>
       <DialogContent className="backend-history-baseline-dialog">
-        <DialogHeader><DialogTitle>정상 기준 학습 표본 분석 삭제</DialogTitle><DialogDescription>이 분석은 아래 정상 기준의 학습 표본 · 기준의 평균·표준편차·범위는 그대로 유지 · 이 분석에서 온 학습 원문 근거(파일·행)만 사라짐 · 되돌릴 수 없음</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>정상 기준 학습 표본 분석 삭제</DialogTitle><DialogDescription>학습 원문 근거가 삭제되며 되돌릴 수 없음</DialogDescription></DialogHeader>
         {warning && warning.baselines.length > 0 && <ul className="backend-history-baselines" aria-label="학습 표본으로 쓴 정상 기준">{warning.baselines.map(label => <li key={label}>{label}</li>)}</ul>}
         <DialogFooter><Button variant="outline" onClick={() => model.cancelBaselineWarning()}>취소</Button><Button variant="destructive" onClick={() => { if (warning) void model.remove(warning.id, true).then(done => { if (done) setDeleting('') }) }}>기준 유지하고 삭제</Button></DialogFooter>
       </DialogContent>
