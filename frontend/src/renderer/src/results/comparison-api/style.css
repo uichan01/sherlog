@@ -47,7 +47,6 @@
 .actual-module-summary.is-preview { border-color: var(--accent); background: var(--accent-weak); }
 .actual-module-summary-title { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .actual-module-summary-title strong { color: var(--accent-ink); }
-.actual-module-summary .caption { min-width: 0; margin: 0; }
 .actual-module-summary .sh-button { flex: 0 0 auto; min-height: 30px; font-weight: 650; }
 .actual-module-status { margin: 0; color: var(--fg-secondary); font-size: 12px; }
 .actual-module-error { padding: var(--space-3) var(--space-4); border: 1px solid var(--danger); border-radius: var(--radius-m); background: var(--danger-weak); color: var(--danger); }
@@ -94,6 +93,5 @@
 
 @media(max-width:760px) {
   .actual-module-summary { grid-template-columns: minmax(0,1fr) auto; }
-  .actual-module-summary .caption { grid-column: 1 / -1; }
   .actual-module-picker-toolbar, .actual-module-required { align-items: stretch; flex-direction: column; }
 }
