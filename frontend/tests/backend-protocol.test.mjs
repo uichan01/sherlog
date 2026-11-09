@@ -1,10 +1,25 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { prepareOperation, validate } from '../src/main/backend-protocol.ts'
+import { prepareOperation, validate, OperationInputError, inputIssues } from '../src/main/backend-protocol.ts'
 import { registerBackendIpc, trustedFrame } from '../src/main/backend-ipc.ts'
 import { operationIds } from '../src/shared/api-types.ts'
 import { operationChannel } from '../src/shared/backend.ts'
+
+test('-476: bridge validation reports contract-owned fields without echoing input', () => {
+  const profile={name:'private-log-text',version:1,source:'manual',status:'draft',log_types:[{log_type:'sequence'}]}
+  assert.throws(()=>prepareOperation('createProfile',{body:{profile}}),error=>{
+    assert.ok(error instanceof OperationInputError)
+    assert.ok(error.details.some(d=>d.field==='body.profile.log_types[0].file_patterns'))
+    assert.ok(error.details.some(d=>d.field==='body.profile.log_types[0].header'))
+    assert.ok(!JSON.stringify(error.details).includes('private-log-text'))
+    return true
+  })
+  const details=inputIssues({type:'object',properties:{},additionalProperties:false},{'secret-key':'secret-value'})
+  assert.ok(!JSON.stringify(details).includes('secret'))
+  assert.ok(inputIssues({type:'array',items:{type:'integer'}},Array(20).fill('bad')).length<=8)
+  assert.equal(inputIssues({type:'string'},'valid').length,0)
+})
 
 test('only implemented operations and declared input fields can reach HTTP', () => {
   assert.equal(validate({not:{type:'null'}},null),false)

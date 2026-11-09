@@ -10,7 +10,28 @@ const summary=()=>({job:{...job,config:{mode:'full'}},results_available:false,ex
 const defer=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolve:r=>resolve(r)}}
 function fixture(){const calls=[];let sourceError=false;const api={getJobSummary:async input=>{calls.push(['summary',input]);return ok(summary())},listExecutions:async input=>{calls.push(['list',input]);return ok({items:[],page})},getExecution:async input=>{calls.push(['detail',input]);return ok(row(input.path.execution_id))},getTimeline:async input=>{calls.push(['timeline',input]);return ok({items:[event('e1')],page,untimed_count:1,previous_error_event_id:'earlier',next_error_event_id:'later'})},getEvent:async input=>{calls.push(['event',input]);return ok({record:event(input.query.event_id),links:[]})},getSource:async input=>{calls.push(['source',input]);return sourceError?fail('SOURCE_MISSING',410):ok({job_id:'j1',event_id:input.query.event_id,source_root:'Module1',source_file:'20261006/s.log',state:'appended',lines:[{line_no:1,text:'raw',is_target:true}],truncated_before:false,truncated_after:false})}};return {api,calls,model:new BackendResultModel(api,job),sourceError:()=>sourceError=true}}
 test('read-only initialization preserves server empty result and distinguishes nonterminal summary error',async()=>{
- const f=fixture();await f.model.initialize();assert.equal(f.model.snapshot().summary.data.results_available,false);assert.deepEqual(f.model.snapshot().executions.data.items,[]);assert.deepEqual(f.calls.map(c=>c[0]),['summary','list']);f.api.getJobSummary=async()=>fail('JOB_NOT_TERMINAL');await f.model.summary();assert.equal(f.model.snapshot().summary.data,null);assert.match(f.model.snapshot().summary.error,/종료되지/);f.model.dispose()
+ const f=fixture();await f.model.initialize();assert.equal(f.model.snapshot().summary.data.results_available,false);assert.deepEqual(f.model.snapshot().executions.data.items,[]);assert.deepEqual(f.calls.map(c=>c[0]),['list','summary']);f.api.getJobSummary=async()=>fail('JOB_NOT_TERMINAL');await f.model.summary();assert.equal(f.model.snapshot().summary.data,null);assert.match(f.model.snapshot().summary.error,/종료되지/);f.model.dispose()
+})
+test('initial list is visible before summary finishes and expensive reads do not overlap',async()=>{
+ const f=fixture(),list=defer(),totals=defer();let listPending=true,summaryCalls=0
+ f.api.listExecutions=()=>list.promise
+ f.api.getJobSummary=()=>{assert.equal(listPending,false);summaryCalls++;return totals.promise}
+ const initializing=f.model.initialize();assert.equal(summaryCalls,0)
+ listPending=false;list.resolve(ok({items:[row()],page}));await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(summaryCalls,1);assert.equal(f.model.snapshot().executions.data.items[0].execution_id,'p1');assert.equal(f.model.snapshot().summary.loading,true)
+ totals.resolve(ok(summary()));await initializing;assert.equal(f.model.snapshot().summary.error,'');f.model.dispose()
+})
+test('initial list failure still allows an independent summary',async()=>{
+ const f=fixture();f.api.listExecutions=async()=>fail('QUERY_BUDGET_EXCEEDED',503)
+ await f.model.initialize();assert.match(f.model.snapshot().executions.error,/조회 한도/);assert.equal(f.model.snapshot().summary.data.results_available,false);f.model.dispose()
+})
+test('disposed initialization cannot start a delayed summary after reopening',async()=>{
+ const f=fixture(),old=defer();let lists=0,summaries=0
+ f.api.listExecutions=()=>++lists===1?old.promise:Promise.resolve(ok({items:[row('new')],page}))
+ f.api.getJobSummary=async()=>{summaries++;return ok(summary())}
+ const previous=f.model.initialize();f.model.dispose();await f.model.initialize()
+ old.resolve(ok({items:[row('old')],page}));await previous
+ assert.equal(summaries,1);assert.equal(f.model.snapshot().executions.data.items[0].execution_id,'new');f.model.dispose()
 })
 test('summary wrong job/profile is rejected rather than mixing datasets',async()=>{for(const change of [{job_id:'other'},{profile_version:'v2'},{module_id:'Module2'}]){const f=fixture();f.api.getJobSummary=async()=>ok({...summary(),job:{...summary().job,...change}});await f.model.summary();assert.equal(f.model.snapshot().summary.data,null);assert.ok(f.model.snapshot().summary.error);f.model.dispose()}})
 test('list uses server filters and exact cursor, fixes process scope and clears stale selection',async()=>{
