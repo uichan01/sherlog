@@ -50,6 +50,7 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
         return <button key={date} type="button" className={`home-day${dates.has(date)?' has-history':''}`} {...calendar.dateProps(date)} disabled={mutating} aria-label={`${formatDate(date)}${dates.has(date)?' 분석 이력 있음':''}`} aria-pressed={selected} onClick={() => change({start:selected?'':value,end:selected?'':value})}>{Number(date.slice(6))}{dates.has(date)&&<i className="home-history-dot" aria-hidden="true"/>}</button>
       })}</div>
       <p className="caption home-calendar-legends"><span><i className="home-calendar-history-key" aria-hidden="true"/>분석 이력 있음</span></p>
+      {state.calendarError && <div className="home-calendar-feedback"><p className="caption" role="status">{state.calendarError}</p><Button variant="ghost" size="sm" disabled={state.loading || busy} onClick={() => void model.refresh()}>달력 다시 확인</Button></div>}
       {filter.start && filter.start === filter.end && <Button variant="ghost" size="sm" disabled={mutating} onClick={() => change({start:'',end:''})}>날짜 선택 해제</Button>}
     </Card>
     <Card className="home-history backend-home-history" role="region" aria-label="최근 분석 이력">
