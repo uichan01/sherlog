@@ -63,8 +63,8 @@
 .actual-execution-filters .sh-button[data-size='icon']:hover { border-color:var(--accent);color:var(--accent);background:var(--accent-weak); }
 .actual-list-loading { position:absolute;z-index:2;right:var(--space-4);top:var(--space-3);margin:0!important;padding:var(--space-1) var(--space-2);border:1px solid var(--accent);border-radius:var(--radius-s);background:var(--accent-weak);color:var(--accent-ink);font-size:12px; }
 .actual-list-panel .result-table-scroll { max-height:none;overflow-x:auto; }  /* -343: full Job IDs are never clipped; scroll on narrow windows */
-.actual-list-panel .actual-executions th,.actual-list-panel .actual-executions td { padding-block:10px; }
-.actual-list-panel .actual-executions tbody tr { height:58px; }
+.actual-list-panel .actual-executions th,.actual-list-panel .actual-executions td { padding-block:var(--space-1); }
+.actual-list-panel .actual-executions tbody tr { height:auto; }
 .actual-list-panel .actual-result-content>nav { min-height:60px;margin-top:auto;padding:var(--space-3) var(--space-4);border-top:1px solid var(--line); }
 .actual-detail-heading { display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-4); }
 .actual-detail-heading>div:first-child { display:grid;gap:var(--space-1);min-width:0; }
@@ -94,7 +94,7 @@
 .actual-log-workspace .sh-button.actual-log-source { height:auto;min-height:0;padding:0;white-space:normal;text-align:left;overflow-wrap:anywhere;color:inherit;font:inherit; }  /* -358: the time cell opens the evidence; reads as plain text */
 .actual-log-workspace .actual-timeline tr.is-located { outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-weak); }
 .actual-log-workspace .actual-timeline thead th { position:sticky;top:0;z-index:1; }
-.actual-log-workspace .actual-timeline td { height:auto;max-width:none;padding-block:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle; }
+.actual-log-workspace .actual-timeline td { height:auto;max-width:none;padding-block:var(--space-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle; }
 .actual-log-workspace .actual-message > span { display:block;overflow:hidden;text-overflow:ellipsis;white-space:pre; }  /* -405: one line per event, the full message is in the hover title and the source popup */
 .actual-log-workspace .actual-timeline .actual-log-badge { max-width:100%;padding:1px 8px;border-color:var(--line);background:var(--surface-subtle);color:var(--fg-secondary);font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis; }  /* -405: level and log type share one neutral badge; ERROR/WARN stay on the row colour */
 .actual-log-workspace .actual-timeline td.is-same-time { opacity:.35; }  /* -405: a time equal to the row above fades, so bursts read as one block */

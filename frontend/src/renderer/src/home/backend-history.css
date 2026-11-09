@@ -12,7 +12,7 @@
 .home-main .backend-home-history th:nth-child(4) { width:22%; }
 .home-main .backend-home-history th:nth-child(5) { width:14%; }
 .home-main .backend-home-history th:nth-child(6) { width:19%; }
-.home-main .backend-home-history td { white-space:normal; padding:var(--space-3) var(--space-2); }
+.home-main .backend-home-history td { white-space:normal; padding:var(--space-1) var(--space-2); }
 .backend-history-id { display:block; margin-top:var(--space-1); color:var(--fg-secondary); }
 .backend-home-history .home-status.is-queued { color:var(--warning); background:var(--warning-weak); }
 .backend-home-history .home-status.is-parsing,.backend-home-history .home-status.is-analyzing { color:var(--accent-ink); background:var(--accent-weak); }

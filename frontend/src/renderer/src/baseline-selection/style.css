@@ -22,7 +22,7 @@
 .baseline-table-scroll { overflow-x: auto; }
 .baseline-table { min-width: 880px; table-layout: fixed; font-size: 12px; line-height: 20px; }
 .baseline-table th { text-align: left; }
-.baseline-table thead th { padding: var(--space-3); height: auto; font-size: 11px; }
+.baseline-table thead th { padding: var(--space-2) var(--space-3); height: auto; font-size: 11px; }
 .baseline-table th:nth-child(1) { width: 21%; }
 .baseline-table th:nth-child(2) { width: 12%; }
 .baseline-table th:nth-child(3) { width: 29%; }
