@@ -3,6 +3,9 @@
 .app-side-navigation { position: sticky; top: var(--appbar); display: flex; flex-direction: column; justify-content: center; gap: 40px; align-self: start; height: calc(100vh - var(--appbar)); overflow: hidden; padding: var(--space-4) var(--space-3); background: var(--surface); border-right: 1px solid var(--line); }
 .app-side-navigation-group { display: flex; flex: 0 0 auto; flex-direction: column; justify-content: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
 .app-side-navigation-group:first-child { border-top: 0; }
+/* -509: 상단 바 햄버거 버튼으로 접으면 메뉴 열을 없애고 본문이 그 폭을 쓴다 */
+:root[data-nav-collapsed] .app-with-navigation { grid-template-columns: minmax(0,1fr); }
+:root[data-nav-collapsed] .app-side-navigation { display: none; }
 .app-side-navigation-group h2 { margin: 0 0 8px; color: var(--fg-secondary); font: 700 12px/16px var(--font-sans); text-align: center; }
 .app-side-navigation-group > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 0; height: 68px; padding: var(--space-3) var(--space-1); border: 0; border-radius: var(--radius-l); background: transparent; color: var(--fg-tertiary); font: 400 14px/18px var(--font-sans); cursor: pointer; }
 .app-side-navigation-group > button svg { flex: 0 0 auto; width: 27px; height: 27px; stroke-width: 1.8; }

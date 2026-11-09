@@ -58,7 +58,7 @@ import { Button } from './components/ui/button'
 import { GlobalSearch } from './components/GlobalSearch'
 import type { GlobalSearchDestination } from './components/global-search'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
-import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Menu, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { LogSelectionScreen } from './log-selection/LogSelectionScreen'
 import { createMockAdapter } from './log-selection/mockAdapter.ts'
@@ -199,6 +199,8 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const [logs, setLogs] = useState<LogSelection | null>(null)
   const [logDraft, setLogDraft] = useState<LogSelectionDraft | null>(null)
   const [theme, setTheme] = useState(initialTheme)
+  // -509: 왼쪽 메뉴 접힘은 앱 전체에 적용하고 다음 실행에도 기억한다
+  const [navCollapsed, setNavCollapsed] = useState(() => { try { return localStorage.getItem('sherlog.navCollapsed') === '1' } catch { return false } })
   const updateProgress = useCallback((update: ProgressUpdate) => {
     if (progress) setEntries(rows => updateHistory(rows, progress.key, update))
   }, [progress])
@@ -370,6 +372,10 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     document.documentElement.style.colorScheme = theme
     try { localStorage.setItem('sherlog.theme', theme) } catch { /* 화면 전환은 유지 */ }
   }, [theme])
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-nav-collapsed', navCollapsed)
+    try { localStorage.setItem('sherlog.navCollapsed', navCollapsed ? '1' : '0') } catch { /* 이번 실행 동안만 유지 */ }
+  }, [navCollapsed])
   const draftSummaries: AnalysisDraftSummary[] = drafts.map(item => {
     const date = item.logDraft ? item.logDraft.date : item.logs?.date
     const moduleName = item.logDraft?.modules.find(row => row.id === item.logDraft?.moduleId)?.name || item.logs?.moduleId.replace(/^module/i, 'Module')
@@ -385,7 +391,8 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   return <TooltipProvider delayDuration={300}>
     <div inert={wizardOpen} aria-hidden={wizardOpen || undefined}>
     <header className="selection-appbar">
-      <img className="sl-logo" src={theme === 'dark' ? sherlogLogoDark : sherlogLogo} alt="SHERLOG" />
+      <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className="app-navigation-toggle" aria-label={navCollapsed ? '메뉴 펼치기' : '메뉴 접기'} onClick={() => setNavCollapsed(value => !value)}><Menu aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>{navCollapsed ? '메뉴 펼치기' : '메뉴 접기'}</TooltipContent></Tooltip>
+      <button type="button" className="sl-logo-home" aria-label="SHERLOG 홈으로 이동" onClick={goHome}><img className="sl-logo" src={theme === 'dark' ? sherlogLogoDark : sherlogLogo} alt="" /></button>
       <nav className="common-navigation" aria-label="화면 이동">
         <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="뒤로가기" disabled={!canGoBack} onClick={goBack}><ArrowLeft aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>{settingsNavigationLocked?'편집 내용을 저장하거나 되돌린 뒤 이동':'뒤로가기'}</TooltipContent></Tooltip>
         <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="앞으로가기" disabled={!canGoForward} onClick={goForward}><ArrowRight aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>{settingsNavigationLocked?'편집 내용을 저장하거나 되돌린 뒤 이동':'앞으로가기'}</TooltipContent></Tooltip>
