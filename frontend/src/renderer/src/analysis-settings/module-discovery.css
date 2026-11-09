@@ -4,7 +4,6 @@
 .discovery-candidate { display:grid; gap:var(--space-2); padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface-subtle); overflow-wrap:anywhere; }
 .discovery-check { display:flex; gap:var(--space-2); align-items:center; cursor:pointer; }
 .discovery-check input { accent-color:var(--accent); width:18px; height:18px; }
-.discovery-mock { padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-m); background:var(--warning-weak); font-size:13px; }
 
 /* -315: modules ticked under earlier roots (other PCs) */
 .discovery-kept ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-1); }

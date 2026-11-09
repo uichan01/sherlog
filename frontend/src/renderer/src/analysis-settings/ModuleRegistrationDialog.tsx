@@ -2,7 +2,7 @@ import { ModuleDiscoveryDialog } from './ModuleDiscoveryDialog'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { FolderOpenIcon } from 'lucide-react'
 import { Button } from '../components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog'
 import { selectFolder } from '../platform'
 import { PathTemplateModel } from './pathTemplate.ts'
 import { PmCandidatesModel } from './pmCandidates.ts'
@@ -43,12 +43,12 @@ function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { se
     try {
       const result = await selectFolder()
       if (!alive.current) return
-      if (result.status === 'cancelled') { setNotice('폴더 선택을 취소함 · 기존 입력은 유지됨'); return }
+      if (result.status === 'cancelled') return
       if (result.status === 'error') throw Error(result.message)
       const suggestion = folderSuggestions(result.path)
       setManual(null);paths.edit('path', result.path); paths.edit('date', suggestion.date)
       if (!nameEdited.current) setPm(suggestion.name)
-      setNotice(suggestion.name && !nameEdited.current ? '폴더에서 찾은 이름을 입력함 · 아래에서 이름의 근거 확인 가능' : '폴더를 선택함')
+      if (!suggestion.name || nameEdited.current) setNotice('폴더를 선택함')
     } catch (error) { if (alive.current) setPickError(error instanceof Error ? error.message : '폴더 선택 실패') }
     finally { if (alive.current) setPicking(false) }
   }
@@ -60,16 +60,16 @@ function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { se
   const used=[pm,...aliasList]
   const duplicate = saved.saved.data.modules.find(row => row.equipmentId===equipment && used.some(name=>name&&[row.name,...(row.aliases??[])].includes(name)))
   const errors: { field: RegistrationField; message: string }[] = []
-  if (!equipment.trim() || equipment.trim() !== equipment) errors.push({field:'equipment', message:'설비 식별번호를 앞뒤 공백 없이 입력 필요'})
-  if (!pm.trim() || pm !== pm.trim() || pm.toLowerCase() === 'alarm') errors.push({field:'pm', message:'로그에 기록된 PM 이름 입력 필요 · 앞뒤 공백과 예약어 alarm은 사용 불가'})
-  if (duplicate && !errors.some(error=>error.field==='pm')) errors.push({field:'pm', message:'같은 설비에 등록된 PM 이름 또는 별칭 · 다른 이름 확인 필요'})
-  if (new Set(used).size !== used.length || aliasList.some(name=>!name)) errors.push({field:'aliases', message:'별칭이 비어 있거나 PM 이름과 중복됨 · 쉼표로 구분한 이름 확인 필요'})
-  if (!template) errors.push({field:'path', message:'로그 폴더를 선택하고 날짜별 경로 확인 필요'})
+  if (!equipment.trim() || equipment.trim() !== equipment) errors.push({field:'equipment', message:'설비 식별번호 입력 필요'})
+  if (!pm.trim() || pm !== pm.trim() || pm.toLowerCase() === 'alarm') errors.push({field:'pm', message:'PM 이름 입력 필요'})
+  if (duplicate && !errors.some(error=>error.field==='pm')) errors.push({field:'pm', message:'이미 등록된 PM 이름'})
+  if (new Set(used).size !== used.length || aliasList.some(name=>!name)) errors.push({field:'aliases', message:'별칭 확인 필요'})
+  if (!template) errors.push({field:'path', message:'로그 폴더 선택 필요'})
   else if (pathProblem(template)) errors.push({field:'path', message:pathProblem(template)})
   const invalid = (field: RegistrationField) => attempted && errors.some(error=>error.field===field)
   const fieldError = (field: RegistrationField) => invalid(field) ? <span className="module-field-error" id={`registration-${field}-error`}>{errors.find(error=>error.field===field)!.message}</span> : null
   const blocked = locked || names.loading || paths.busy() || saved.conflict || settings.dirty()
-  const reason = locked || names.loading ? '요청 처리 중' : paths.busy() ? '날짜별 경로 확인 중' : saved.conflict ? '설정이 변경됨 · 최신 모듈 목록을 다시 불러오기' : settings.dirty() ? '편집 중인 설정을 먼저 저장하거나 되돌리기' : ''
+  const reason = locked || names.loading ? '요청 처리 중' : paths.busy() ? '날짜별 경로 확인 중' : saved.conflict ? '설정 변경됨' : settings.dirty() ? '먼저 저장 또는 되돌리기' : ''
   function focusField(field: RegistrationField) {
     if (field === 'aliases' || field === 'path' && manual !== null) {
       if (advancedRef.current) advancedRef.current.open = true
@@ -87,32 +87,29 @@ function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { se
     const result = await settings.registerModule({ name: pm, equipmentId:equipment, aliases:aliasList, pathTemplate: template, sourceType: 'REAL', maskingScope: '' })
     if (result && alive.current) onClose()
   }
-  return <Dialog open onOpenChange={open => { if (!open && !locked) onClose() }}><DialogContent className="settings-dialog module-registration" showCloseButton={!locked} onCloseAutoFocus={event => { event.preventDefault(); returnFocus?.focus() }}>
-    <DialogHeader><DialogTitle>모듈 추가</DialogTitle><DialogDescription>설비 식별번호와 로그에 적힌 PM 이름 확인 필요 · 등록하면 바로 저장됨</DialogDescription></DialogHeader>
-    <p className="caption">필수 항목을 입력한 뒤 등록 필요 · 빠진 항목은 등록을 누르면 표시됨</p>
-    <div className="module-registration-folder"><span className="module-field-heading">로그 폴더 <span className="module-required">필수</span></span><Button ref={node=>{fieldRefs.current.path=node??undefined}} aria-invalid={invalid('path')} aria-describedby={invalid('path')?'registration-path-error':undefined} variant="outline" disabled={locked} onClick={() => void pick()}><FolderOpenIcon aria-hidden="true"/>{picking ? '폴더 선택 중…' : '로그 폴더 선택'}</Button><span className="mono-2">{state.path || '날짜별 로그가 있는 폴더를 선택 필요'}</span>{fieldError('path')}</div>
+  return <Dialog open onOpenChange={open => { if (!open && !locked) onClose() }}><DialogContent className="settings-dialog module-registration" aria-describedby={undefined} showCloseButton={!locked} onCloseAutoFocus={event => { event.preventDefault(); returnFocus?.focus() }}>
+    <DialogHeader><DialogTitle>모듈 추가</DialogTitle></DialogHeader>
+    <div className="module-registration-folder"><span className="module-field-heading">로그 폴더 <span className="module-required">필수</span></span><Button ref={node=>{fieldRefs.current.path=node??undefined}} aria-invalid={invalid('path')} aria-describedby={invalid('path')?'registration-path-error':undefined} variant="outline" disabled={locked} onClick={() => void pick()}><FolderOpenIcon aria-hidden="true"/>{picking ? '폴더 선택 중…' : '로그 폴더 선택'}</Button><span className="mono-2">{state.path || '로그 폴더 선택'}</span>{fieldError('path')}</div>
     {notice && <p className="caption" role="status">{notice}</p>}{pickError && <p role="alert">{pickError}</p>}
-    <label className="settings-field"><span className="module-field-heading">설비 식별번호 <span className="module-required">필수</span></span><input ref={node=>{fieldRefs.current.equipment=node??undefined}} aria-required="true" aria-invalid={invalid('equipment')} aria-describedby={invalid('equipment')?'registration-equipment-error':undefined} aria-label="설비 식별번호" value={equipment} disabled={locked} placeholder="예: ETCH-01 · 장비 명판의 식별번호" onChange={event=>setEquipment(event.target.value)}/><span className="caption">같은 설비의 PM은 같은 번호로 등록함 · 다른 설비에는 같은 PM 이름 사용 가능</span>{fieldError('equipment')}</label>
-    <section className="module-name-evidence module-pm-candidates" aria-label="로그에서 찾은 PM 이름"><div><strong>로그에서 PM 이름 찾기</strong><Button variant="outline" disabled={locked||names.loading||!template||Boolean(pathProblem(template))||!dateValue(state.date)} onClick={()=>void candidates.load(template,dateValue(state.date))}>{names.loading?'확인 중…':'PM 이름 후보 조회'}</Button></div>{names.error&&<p role="alert">{names.error}</p>}{names.result&&<><p className="caption">표본 파일 {names.result.sampled_files}개 · {names.result.sampled_lines}줄에서 확인함 · 전체 로그 검사가 아님</p>{names.result.state==='none'?<p>표본에서 PM 이름 찾기 실패 · 날짜·경로를 확인하거나 이름을 직접 입력 필요</p>:<><p>사용할 이름 선택 필요 · 자동 등록하지 않음</p>{names.result.candidates.map(candidate=><div key={candidate.pm}><Button variant="outline" disabled={locked} onClick={()=>{nameEdited.current=true;setPm(candidate.pm)}}>{candidate.pm} 사용</Button><span className="caption"> {candidate.line_count}줄</span><ul>{candidate.evidence.map((ref,index)=><li key={index}>{ref.source_file} · {ref.line_no}행</li>)}</ul></div>)}</>}</>}</section>
-    <label className="settings-field"><span className="module-field-heading">PM 이름 <span className="module-required">필수</span></span><input ref={node=>{fieldRefs.current.pm=node??undefined}} aria-required="true" aria-label="모듈 이름" aria-invalid={Boolean(duplicate)||invalid('pm')} aria-describedby={`module-pm-format module-name-hint${invalid('pm') ? ' registration-pm-error' : ''}${duplicate ? ' module-name-duplicate' : ''}`} value={pm} disabled={locked} placeholder="예: PM1 또는 Module1" onChange={event => { nameEdited.current = true; setPm(event.target.value) }}/><span className="caption" id="module-pm-format">로그에 기록된 이름을 그대로 입력 필요</span>{fieldError('pm')}</label>
-    {duplicate && <div className="module-name-duplicate" id="module-name-duplicate" role="alert"><strong>설비 {equipment}에 같은 PM 이름 또는 별칭이 등록되어 있음</strong><p className="mono-2">기존 경로: {duplicate.pathTemplate}</p><p>기존 모듈을 사용하려면 이 창을 닫기 · 경로를 바꾸려면 목록에서 해당 모듈 수정 가능</p></div>}
+    <label className="settings-field"><span className="module-field-heading">설비 식별번호 <span className="module-required">필수</span></span><input ref={node=>{fieldRefs.current.equipment=node??undefined}} aria-required="true" aria-invalid={invalid('equipment')} aria-describedby={invalid('equipment')?'registration-equipment-error':undefined} aria-label="설비 식별번호" value={equipment} disabled={locked} placeholder="예: ETCH-01" onChange={event=>setEquipment(event.target.value)}/>{fieldError('equipment')}</label>
+    <section className="module-name-evidence module-pm-candidates" aria-label="로그에서 찾은 PM 이름"><div><strong>로그에서 PM 이름 찾기</strong><Button variant="outline" disabled={locked||names.loading||!template||Boolean(pathProblem(template))||!dateValue(state.date)} onClick={()=>void candidates.load(template,dateValue(state.date))}>{names.loading?'확인 중…':'PM 이름 후보 조회'}</Button></div>{names.error&&<p role="alert">{names.error}</p>}{names.result&&<><p className="caption">표본 파일 {names.result.sampled_files}개 · {names.result.sampled_lines}줄</p>{names.result.state==='none'?<p>PM 이름 찾기 실패</p>:<>{names.result.candidates.map(candidate=><div key={candidate.pm}><Button variant="outline" disabled={locked} onClick={()=>{nameEdited.current=true;setPm(candidate.pm)}}>{candidate.pm} 사용</Button><span className="caption"> {candidate.line_count}줄</span><ul>{candidate.evidence.map((ref,index)=><li key={index}>{ref.source_file} · {ref.line_no}행</li>)}</ul></div>)}</>}</>}</section>
+    <label className="settings-field"><span className="module-field-heading">PM 이름 <span className="module-required">필수</span></span><input ref={node=>{fieldRefs.current.pm=node??undefined}} aria-required="true" aria-label="모듈 이름" aria-invalid={Boolean(duplicate)||invalid('pm')} aria-describedby={`module-name-hint${invalid('pm') ? ' registration-pm-error' : ''}${duplicate ? ' module-name-duplicate' : ''}`} value={pm} disabled={locked} placeholder="예: PM1 또는 Module1" onChange={event => { nameEdited.current = true; setPm(event.target.value) }}/>{fieldError('pm')}</label>
+    {duplicate && <div className="module-name-duplicate" id="module-name-duplicate" role="alert"><strong>설비 {equipment}에 같은 PM 이름 또는 별칭이 등록되어 있음</strong><p className="mono-2">기존 경로: {duplicate.pathTemplate}</p></div>}
     <div className="module-name-evidence" id="module-name-hint" role="region" aria-label="모듈 이름 확인 근거">
       <div><span className="caption">폴더에서 찾은 이름</span><strong className="mono-2">{folderName || (state.path ? '이름 특정 불가' : '폴더 선택 전')}</strong></div>
       <div><span className="caption">입력한 이름</span><strong className="mono-2">{pm || '미입력'}</strong></div>
-      {folderName && pm && <p className={`caption module-name-match${pm !== folderName ? ' is-different' : ''}`}>{pm === folderName ? '입력한 이름이 폴더명과 같음' : '입력한 이름이 폴더명과 다름'}{pm !== folderName && <Button variant="outline" size="sm" disabled={locked} onClick={() => { nameEdited.current = true; setPm(folderName) }}>폴더 이름 사용</Button>}</p>}
-      <p className="caption">폴더명은 참고용 · 위 표본 후보의 근거를 확인하거나 PM 이름을 직접 입력 필요</p>
+      {folderName && pm && pm !== folderName && <p className="caption module-name-match is-different"><Button variant="outline" size="sm" disabled={locked} onClick={() => { nameEdited.current = true; setPm(folderName) }}>폴더 이름 사용</Button></p>}
     </div>
     {needsDate && dateField}
-    {state.path && !pm && <p className="caption">폴더명에서 이름 찾기 실패 · 모듈 이름을 직접 입력 필요</p>}
-    {state.loading && <p className="caption" role="status">날짜별 로그 경로를 확인 중…</p>}
-    {manual === null && state.result?.state === 'matched' && <p className="caption" role="status">날짜별 폴더로 자동 설정함</p>}
-    {manual === null && state.result?.state === 'ambiguous' && <fieldset disabled={locked}><legend>날짜가 여러 위치에 있음 · 사용할 경로 선택 필요</legend>{state.result.candidates.map(candidate => <label className="sl-check module-registration-candidate" key={candidate}><input type="radio" name="module-registration-path" checked={state.candidate === candidate} onChange={() => paths.choose(candidate)}/><span className="mono-2">{candidate}</span></label>)}</fieldset>}
+    {state.path && !pm && <p className="caption">이름 찾기 실패</p>}
+    {state.loading && <p className="caption" role="status">경로 확인 중…</p>}
+    {manual === null && state.result?.state === 'ambiguous' && <fieldset disabled={locked}><legend>경로 선택 필요</legend>{state.result.candidates.map(candidate => <label className="sl-check module-registration-candidate" key={candidate}><input type="radio" name="module-registration-path" checked={state.candidate === candidate} onChange={() => paths.choose(candidate)}/><span className="mono-2">{candidate}</span></label>)}</fieldset>}
     {state.error && <p role="alert">{state.error}</p>}
-    {state.path && !paths.busy() && (state.error || state.result?.state === 'not_found') && <div><p className="caption">로그 날짜를 확인하거나 고급 설정에서 경로를 직접 입력 필요</p><Button variant="outline" disabled={locked || Boolean(paths.reason())} onClick={() => void lookup()}>경로 다시 확인</Button></div>}
+    {state.path && !paths.busy() && (state.error || state.result?.state === 'not_found') && <div><p className="caption">로그 날짜 확인 필요</p><Button variant="outline" disabled={locked || Boolean(paths.reason())} onClick={() => void lookup()}>경로 다시 확인</Button></div>}
     <details ref={advancedRef} className="module-registration-details"><summary>고급 설정</summary>
       <div className="module-advanced-content">
-        <section className="module-advanced-section"><label className="settings-field"><span className="module-field-heading">별칭 <span className="module-optional">선택 사항</span></span><input ref={node=>{fieldRefs.current.aliases=node??undefined}} aria-invalid={invalid('aliases')} aria-describedby={invalid('aliases')?'registration-aliases-error':undefined} aria-label="별칭" value={aliases} disabled={locked} placeholder="예: PM6, CH1" onChange={event=>setAliases(event.target.value)}/><span className="caption">같은 설비의 알람 등에서 다른 이름으로 적힐 때만 쉼표로 구분함</span>{fieldError('aliases')}</label></section>
-        <section className="module-advanced-section"><h3 className="label-1">로그 경로 직접 입력</h3>{!needsDate && dateField}<label className="settings-field"><span>로그 경로 틀</span><input ref={manualRef} aria-invalid={invalid('path')} aria-describedby={invalid('path')?'registration-path-error':undefined} className="mono-2" value={template} disabled={locked} placeholder="D:\EQLog\{날짜}\PM1" onChange={event => setManual(event.target.value)}/></label><p className="caption">날짜가 바뀌는 위치에 {'{날짜}'}를 한 번 넣음 · 직접 입력한 경로는 폴더 접근이나 로그 내용을 확인한 결과가 아님</p></section>
+        <section className="module-advanced-section"><label className="settings-field"><span className="module-field-heading">별칭 <span className="module-optional">선택 사항</span></span><input ref={node=>{fieldRefs.current.aliases=node??undefined}} aria-invalid={invalid('aliases')} aria-describedby={invalid('aliases')?'registration-aliases-error':undefined} aria-label="별칭" value={aliases} disabled={locked} placeholder="예: PM6, CH1" onChange={event=>setAliases(event.target.value)}/>{fieldError('aliases')}</label></section>
+        <section className="module-advanced-section"><h3 className="label-1">로그 경로 직접 입력</h3>{!needsDate && dateField}<label className="settings-field"><span>로그 경로 틀</span><input ref={manualRef} aria-invalid={invalid('path')} aria-describedby={invalid('path')?'registration-path-error':undefined} className="mono-2" value={template} disabled={locked} placeholder="D:\EQLog\{날짜}\PM1" onChange={event => setManual(event.target.value)}/></label></section>
       </div>
     </details>
     {saved.error && <p role="alert">{saved.error}</p>}

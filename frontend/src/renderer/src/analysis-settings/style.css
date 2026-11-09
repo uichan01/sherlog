@@ -79,7 +79,6 @@
 /* -315: the save bar stays in view while the defaults are edited; picks and module edits save at once */
 .settings-savebar { position: sticky; bottom: var(--space-3); z-index: 2; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 .settings-alarm-input input[readonly] { cursor: default; }
-.settings-alarm-rule code { font-family: inherit; font-weight: 600; }
 
 /* -328: read-only values shown as text, not a disabled input */
 .settings-readonly-value{overflow-wrap:anywhere}
