@@ -17,6 +17,13 @@ html body[data-scroll-locked] { overflow:visible!important; }
 :where(code, pre, [class*='mono'], .selection-path, .selection-module-path) { word-break: normal; overflow-wrap: anywhere; }
 .selection-appbar { position: sticky; top: 0; width: 100%; height: var(--appbar); display: flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--line); z-index: 20; }
 .sl-logo { display: block; width: auto; height: 28px; flex: none; background: transparent; object-fit: contain; }
+.common-navigation { display:flex; align-items:center; gap:2px; flex:none; }
+.common-navigation button { color:var(--fg-secondary); }
+.common-navigation button:not(:disabled):hover { color:var(--fg); background:var(--fill-hover); }
+.common-navigation button:disabled { color:var(--fg-disabled); opacity:.55; }
+.common-navigation svg { width:17px; height:17px; stroke-width:1.8; }
+.common-navigation .is-spinning { animation:common-navigation-spin .8s linear infinite; }
+@keyframes common-navigation-spin { to { transform:rotate(360deg); } }
 .selection-breadcrumb { color: var(--fg-secondary); font-size: 12px; }
 .global-search { position: relative; display: flex; align-items: center; width: min(320px,32vw); margin-left: auto; color: var(--fg-tertiary); }
 .global-search > svg { position: absolute; left: 12px; width: 17px; height: 17px; pointer-events: none; }

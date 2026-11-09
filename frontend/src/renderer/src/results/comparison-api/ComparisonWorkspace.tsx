@@ -30,16 +30,18 @@ const fileLine=(eventId:string)=>eventId.split('/').pop()??eventId
 const lineLabel=(eventId:string)=>{const [file,line]=fileLine(eventId).split(/:(?=\d+$)/);return line?`${file} ${line}행`:file}  // -494: 파일 이름 · n행
 const measured=(value:number|null,unit:string|undefined)=>unit==='ms'?patchSeconds(value):`${number(value)} ${unit&&unit!=='unknown'?unit:''}`.trim()  // -494: 기록되지 않은 단위(unknown)는 붙이지 않는다
 // -331: `job` only preselects the analysis; the sidebar opens the heatmap without one (it has its own select)
-export function ComparisonWorkspace({api,mode,job}:{api:BackendApi;mode:'heatmap'|'comparison';job?:ApiJobProgress|null;onBack?:()=>void}){
+export function ComparisonWorkspace({api,mode,job,refreshRequest=0}:{api:BackendApi;mode:'heatmap'|'comparison';job?:ApiJobProgress|null;onBack?:()=>void;refreshRequest?:number}){
  const [model]=useState(()=>new ComparisonModel(api)),s=useSyncExternalStore(model.subscribe,model.snapshot)
  const [pick,setPick]=useState<[number,number]|null>(null)  // -494: 고른 칸(공정 행, 항목 열)
  const [view,setView]=useState('duration')  // -494: 히트맵 항목. 기본은 공정·Step 수행 시간, 센서 파라미터는 하나씩 골라 본다
  const [creatorJob,setCreatorJob]=useState<ApiJobListItem|null>(null),[creating,setCreating]=useState(false),[choosingAnalysis,setChoosingAnalysis]=useState(false),[saved,setSaved]=useState<ApiBaseline|null>(null)
  const creationTrigger=useRef<HTMLButtonElement>(null)
+ const refreshSeen=useRef(refreshRequest)
  const openCreator=(target=s.job)=>{if(!target){setChoosingAnalysis(true);return}setCreatorJob(target);setCreating(true)}
  const created=(baseline:ApiBaseline)=>{setSaved(baseline);void model.createdBaseline(baseline)}
  useEffect(()=>{let active=true;void model.jobs().then(()=>{if(active&&job&&model.snapshot().jobs?.items.some(x=>x.job_id===job.job_id))void model.job(job.job_id)});return()=>{active=false;model.dispose()}},[model,job?.job_id])
  useEffect(()=>{setPick(null);setView('duration')},[s.heat])
+ useEffect(()=>{if(refreshSeen.current===refreshRequest)return;refreshSeen.current=refreshRequest;void model.jobs()},[model,refreshRequest])
  // -325: a new heatmap result is announced by moving to it
  const heatHeading=useRef<HTMLHeadingElement>(null)
  useEffect(()=>{if(mode==='heatmap'&&s.heat){heatHeading.current?.scrollIntoView({behavior:'smooth',block:'start'});heatHeading.current?.focus({preventScroll:true})}},[mode,s.heat])
