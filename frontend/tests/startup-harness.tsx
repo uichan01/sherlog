@@ -6,6 +6,6 @@ export function mountConnectionNotice(onRecovered: () => void) {
   const node = document.createElement('div')
   document.body.append(node)
   const root = createRoot(node)
-  root.render(createElement(BackendConnectionNotice, { onRecovered }))
+  root.render(createElement(BackendConnectionNotice, { onRecovered, target: document.querySelector<HTMLElement>('.page-connection-slot') || undefined }))
   return { unmount() { root.unmount(); node.remove() } }
 }
