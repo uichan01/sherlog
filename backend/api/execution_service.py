@@ -150,16 +150,22 @@ class ExecutionService:
 
     @staticmethod
     def _candidate_counts(unit, job_id, process_ids):
-        """One query for the visible page; count exactly the incidents in each process subtree."""
-        rows = unit.fetchall('''WITH RECURSIVE scope(process_id,execution_id) AS (
-            SELECT execution_id,execution_id FROM execution
-            WHERE job_id=? AND execution_type='process' AND execution_id IN (SELECT value FROM json_each(?))
+        """Walk incident owners upward instead of expanding every visible process subtree."""
+        # CROSS JOIN fixes the small incident-owner set as the outer loop. A
+        # regular join can scan the whole job before looking up sparse owners.
+        rows = unit.fetchall('''WITH RECURSIVE owners(execution_id,candidate_count) AS (
+            SELECT execution_id,COUNT(*) FROM incident
+            WHERE job_id=? AND execution_id IS NOT NULL GROUP BY execution_id
+        ), lineage(owner_id,execution_id,parent_execution_id) AS (
+            SELECT e.execution_id,e.execution_id,e.parent_execution_id FROM owners o CROSS JOIN execution e
+            WHERE e.job_id=? AND e.execution_id=o.execution_id
             UNION
-            SELECT s.process_id,c.execution_id FROM execution c JOIN scope s ON c.parent_execution_id=s.execution_id
-            WHERE c.job_id=?
-        ) SELECT s.process_id,COUNT(i.incident_id) AS candidate_count FROM scope s
-        LEFT JOIN incident i ON i.job_id=? AND i.execution_id=s.execution_id
-        GROUP BY s.process_id''', (job_id, array(process_ids), job_id, job_id))
+            SELECT l.owner_id,e.execution_id,e.parent_execution_id FROM lineage l CROSS JOIN execution e
+            WHERE e.job_id=? AND e.execution_id=l.parent_execution_id
+        ) SELECT l.execution_id AS process_id,SUM(o.candidate_count) AS candidate_count
+        FROM lineage l JOIN owners o ON o.execution_id=l.owner_id
+        WHERE l.execution_id IN (SELECT value FROM json_each(?))
+        GROUP BY l.execution_id''', (job_id, job_id, job_id, array(process_ids)))
         return {row['process_id']: row['candidate_count'] for row in rows}
 
     def summary(self, job_id):
