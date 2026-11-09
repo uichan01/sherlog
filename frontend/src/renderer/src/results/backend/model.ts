@@ -9,7 +9,7 @@ interface Load<T>{data:T|null;loading:boolean;error:string}
 type Slots={[K in keyof Reads]:Load<Reads[K]>}
 type View='list'|'detail'|'timeline'|'incidents'
 // -319: screens the user came through, so '돌아가기' returns to the previous screen, not always to the list
-export interface ResultStep {view:View;executionId:string;processId:string;timelineFilters:TimelineFilters}
+export interface ResultStep {view:View;executionId:string;processId:string;incidentProcessId?:string;timelineFilters:TimelineFilters}
 interface Context {view:View;executionId:string;processId:string;incidentProcessId:string;eventId:string;executionQuery:ExecutionQuery;childType:ApiExecution['execution_type'];timelineFilters:TimelineFilters;history:ResultStep[]}
 type State=Slots&Context
 const empty=<T>():Load<T>=>({data:null,loading:false,error:''})
@@ -68,7 +68,7 @@ export class BackendResultModel {
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
   private patch(change:Partial<State>){this.state={...this.state,...change};this.listeners.forEach(fn=>fn())}
   private clear(...keys:(keyof Reads)[]){for(const key of keys){this.serial[key]++;this.patch({[key]:empty()} as Partial<State>)}}
-  private remember(){const {view,executionId,processId,timelineFilters}=this.state;this.patch({history:[...this.state.history,{view,executionId,processId,timelineFilters:structuredClone(timelineFilters)}]})}
+  private remember(){const {view,executionId,processId,incidentProcessId,timelineFilters}=this.state;this.patch({history:[...this.state.history,{view,executionId,processId,incidentProcessId,timelineFilters:structuredClone(timelineFilters)}]})}
   private async read<K extends keyof Reads>(key:K,fetch:()=>Promise<BackendResult<Reads[K]>>,validate:(data:Reads[K])=>void):Promise<Reads[K]|undefined>{
     const serial=++this.serial[key];this.patch({[key]:{data:null,loading:true,error:''}} as Partial<State>)
     try{const data=value(await fetch());if(serial!==this.serial[key])return;validate(data);const saved=structuredClone(data);this.patch({[key]:{data:saved,loading:false,error:''}} as Partial<State>);return saved}
@@ -100,7 +100,8 @@ export class BackendResultModel {
     return this.read('children',()=>this.api.listExecutions({path:{job_id:this.job.job_id},query:{execution_type:type,parent_execution_id:id,limit:100,...(cursor?{cursor}:{})}}),page=>this.page(page,type,id))
   }
   clearEvidence(){this.clear('event','source');this.patch({eventId:''})}
-  showIncidents(processId=''){this.clear('detail','children','timeline','event','source');this.patch({view:'incidents',executionId:'',processId:'',incidentProcessId:processId,eventId:'',history:[]})}
+  // -405: one process's candidates opened from the list·detail·timeline keep the way back; the whole list (menu) starts fresh
+  showIncidents(processId=''){if(processId&&this.state.view!=='incidents')this.remember();this.clear('detail','children','timeline','event','source');this.patch({view:'incidents',executionId:'',processId:'',incidentProcessId:processId,eventId:'',...(processId?{}:{history:[]})})}
   backToList(){this.clear('detail','children','timeline','event','source');this.patch({view:'list',executionId:'',processId:'',eventId:'',history:[]})}
   openTimeline(){const row=this.state.detail.data;if(row?.execution_type!=='process')return;if(this.state.view!=='timeline')this.remember();this.patch({view:'timeline',processId:row.execution_id,timelineFilters:{}});return this.timeline({})}
   openExecutionTimeline(id:string,filters:TimelineFilters={}){
@@ -112,7 +113,7 @@ export class BackendResultModel {
   back(){
     const history=this.state.history,step=history.at(-1)
     if(!step)return this.backToList()
-    const done=step.view==='detail'?this.selectExecution(step.executionId):step.view==='timeline'?this.openExecutionTimeline(step.processId,step.timelineFilters):step.view==='incidents'?this.showIncidents():this.backToList()
+    const done=step.view==='detail'?this.selectExecution(step.executionId):step.view==='timeline'?this.openExecutionTimeline(step.processId,step.timelineFilters):step.view==='incidents'?this.showIncidents(step.incidentProcessId):this.backToList()
     this.patch({history:history.slice(0,-1)})  // the calls above remembered the screen being left; going back drops it instead
     return done
   }

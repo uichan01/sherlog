@@ -133,12 +133,12 @@ export function LogMinimap({target,rows,selectedId}:{target:RefObject<HTMLDivEle
   </div>
 }
 // minimap tones and what they mean; BackendResultWorkspace picks the tone per event (-405 legend)
-const minimapTones=[['is-error','ERROR 레벨'],['is-warn','WARN 레벨 · 알람'],['is-run','실행 시작(공정·Step·함수 Run)'],['is-param','파라미터 값'],['is-info','그 밖의 INFO']] as const
+const minimapTones=[['is-error','ERROR 레벨'],['is-warn','WARN 레벨 · 알람'],['is-run','실행 시작(공정·Step·함수 Run)'],['is-param','파라미터 값']] as const
 const loud=new Set<string|undefined>(['is-error','is-warn','is-alarm'])
 export function MinimapLegend(){
   return <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="미니맵 색 안내"><CircleHelp aria-hidden="true"/></Button></TooltipTrigger><TooltipContent side="bottom" align="end" className="actual-minimap-legend">
-    <p>오른쪽 미니맵 · 한 칸이 이벤트 하나</p>
-    <ul>{minimapTones.map(([tone,label])=><li key={tone}><i className={tone}/>{label}</li>)}<li><i className="is-selected"/>지금 고른 행</li><li><i className="is-view"/>표에 보이는 범위</li></ul>
+    <p>미니맵 정보</p>
+    <ul>{minimapTones.map(([tone,label])=><li key={tone}><i className={tone}/>{label}</li>)}</ul>
   </TooltipContent></Tooltip>
 }
 // fraction (0~1, in rows) of the table scroll position y; rows are pixel boxes measured from the table

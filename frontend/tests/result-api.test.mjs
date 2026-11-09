@@ -80,6 +80,19 @@ test('-319: back returns to the screen the user came from, with its filters, the
  await f.model.back();assert.equal(f.model.snapshot().view,'list')
  f.model.dispose()
 })
+test('-405: one process\'s candidates opened from the timeline go back to it, then to the list; the menu list starts fresh',async()=>{
+ const f=fixture();await f.model.initialize()
+ await f.model.openExecutionTimeline('p1');await f.model.timeline({level:'ERROR'});f.model.showIncidents('p1')
+ assert.equal(f.model.snapshot().incidentProcessId,'p1');assert.deepEqual(f.model.snapshot().history.map(s=>s.view),['list','timeline'])
+ f.model.showIncidents('p1');assert.equal(f.model.snapshot().history.length,2)  // same screen again adds no step
+ await f.model.back();assert.equal(f.model.snapshot().view,'timeline');assert.equal(f.model.snapshot().processId,'p1');assert.deepEqual(f.model.snapshot().timelineFilters,{level:'ERROR'})
+ await f.model.openExecutionTimeline('p1');f.model.showIncidents('p1');await f.model.openExecutionTimeline('p1')
+ await f.model.back();assert.equal(f.model.snapshot().view,'incidents');assert.equal(f.model.snapshot().incidentProcessId,'p1')  // scope survives a round trip
+ await f.model.back();assert.equal(f.model.snapshot().view,'timeline')
+ await f.model.back();assert.equal(f.model.snapshot().view,'list')
+ f.model.showIncidents('p1');f.model.showIncidents();assert.deepEqual(f.model.snapshot().history,[])
+ f.model.dispose()
+})
 
 test('-353 list cells show the start to the second and the duration as h/m/s',()=>{
  assert.equal(clockTime('2026-10-06T00:03:00.609'),'00:03:00')
