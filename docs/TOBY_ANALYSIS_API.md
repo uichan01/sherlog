@@ -120,7 +120,7 @@ RB0_001에서 독립 실행 DB와 66,567 events·6,495 executions·11,388 readin
 
 `validation.evidence_version=toby-v1`은 `schema/citations/roles/sources` 네 가지를 검사한다. `numbers/claims`는 `not_checked`이다. 이는 기존 evidence-v1의 의미 검증을 실행한 것처럼 표시하지 않기 위함이다. 인용 유효성이 원인 정답을 보증하지 않는다. 근거 강도도 확률이 아니다.
 
-`findings[].incident_relation`은 사건과의 관계(`direct_log_link`, `plausible`, `not_established`, `unrelated`)이고, `recovery_status`는 복구 관측 상태(`recovered`, `not_observed`, `unknown`)이다. `recovered`를 관계 필드에 쓴 모델 응답은 Toby의 최종 스키마 검사에서 한 번 교정 재요청하며, 다시 잘못 오면 `INVALID_SCHEMA`로 공개를 막는다. 병렬 검토 이후에도 같은 필드 계약을 재검사한다. 복구됐다는 사실만으로 사건과 무관하다고 단정하지 않는다.
+`findings[].incident_relation`은 사건과의 관계(`direct_log_link`, `plausible`, `not_established`, `unrelated`)이고, `recovery_status`는 복구 관측 상태(`recovered`, `not_observed`, `unknown`)이다. 모델이 두 필드를 모두 `recovered`로 쓴 경우에는 복구 상태를 보존하고 관계만 보수적으로 `not_established`로 정규화하며, 원래 잘못된 값과 정규화 경고를 비공개 감사 기록에 남긴다. 이는 복구 사실만으로 사건과 무관하다고 단정하지 않기 위한 처리다. 그 밖의 관계값 오류는 한 번 교정 재요청하고, 다시 잘못 오면 `INVALID_SCHEMA`로 공개를 막는다. 병렬 검토 이후에도 같은 필드 계약을 재검사한다.
 
 Toby가 보낸 실제 프롬프트에 원문이 있었는지 확인하고, 답변의 모든 ID를 그 출처 목록과 대조하며, 최종 파일·행을 DB에서 재확인한다. 실패 결과는 completed로 표시하지 않으며 원본과 오류를 비공개 input_json에 보존한다. 요청 접수와 완료 시 사건/정상 기준 스냅샷을 재확인한다.
 
