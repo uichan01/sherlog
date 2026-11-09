@@ -18,7 +18,7 @@ def test_factory_does_not_download_or_call_model_at_startup(monkeypatch):
     providers = create_providers(AiConnection('https://host/v1', 'gpt-4o', 'private-test-key'))
     assert set(providers) == {'analysis_provider', 'proposal_provider'}
     plan = providers['analysis_provider'].metadata().model_dump()
-    assert plan['rounds'] == 5 and 'private-test-key' not in json.dumps(plan)
+    assert plan['rounds'] == 10 and 'private-test-key' not in json.dumps(plan)
     private = create_providers(AiConnection('https://host/v1', 'private-model 120b'))
     assert set(private) == {'analysis_provider', 'proposal_provider'}
 

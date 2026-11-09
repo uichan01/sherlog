@@ -75,7 +75,7 @@ def baseline_from_ingested_db(db, source: Path, output: Path) -> dict:
 
 
 def evaluate(case: Path, logs: Path, output: Path, *, model: str, base_url: str, dry_run: bool,
-             search_ledger: bool = False) -> dict:
+             search_ledger: bool = False, rounds: int = 10) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     truth = read_json(case / "ground_truth.json")
     with gzip.open(case / "event_mapping.json.gz", "rt", encoding="utf-8") as source:
@@ -113,6 +113,7 @@ def evaluate(case: Path, logs: Path, output: Path, *, model: str, base_url: str,
             "first_anomaly_event_ids": first_ids,
             "core_error_event_ids": core_ids,
             "model": model if not dry_run else None,
+            "max_search_rounds": rounds,
             "baseline_source_policy": None,
         }
         if target is None:
@@ -129,7 +130,7 @@ def evaluate(case: Path, logs: Path, output: Path, *, model: str, base_url: str,
         score["selected_incident"] = chosen
         tools = InvestigationToolsV3(db, chosen, baseline)
         result = analyze_v4(tools, base_url=base_url, model=model, dry_run=dry_run,
-                            search_ledger=search_ledger)
+                            search_ledger=search_ledger, rounds=rounds)
         (output / "analysis.json").write_text(
             json.dumps(result, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
         score["status"] = result["status"]
@@ -222,6 +223,7 @@ def main() -> None:
     parser.add_argument("--base-url", default=GMS_ENDPOINT)
     parser.add_argument("--live", action="store_true", help="Call the configured LLM; default is offline dry run")
     parser.add_argument("--search-ledger", action="store_true")
+    parser.add_argument("--rounds", type=int, default=10, choices=range(1, 21))
     parser.add_argument("--dataset")
     parser.add_argument("--case")
     parser.add_argument("--resume", action="store_true")
@@ -243,7 +245,7 @@ def main() -> None:
             saved = read_json(score_path)
             stale_open_selection = (saved.get("status") == "NO_TARGET_RULE_INCIDENT"
                                     and saved.get("target_process_status") == "END_NOT_RECORDED")
-            if not stale_open_selection:
+            if not stale_open_selection and saved.get('max_search_rounds') == args.rounds:
                 scores.append(saved)
                 print("SKIP", item["dataset"], item["case"], flush=True)
                 continue
@@ -253,7 +255,7 @@ def main() -> None:
             with TemporaryDirectory() as temp:
                 logs = extract_logs(case, item["archive_sha256"], Path(temp))
                 score = evaluate(case, logs, folder, model=args.model, base_url=args.base_url,
-                                 dry_run=dry_run, search_ledger=args.search_ledger)
+                                 dry_run=dry_run, search_ledger=args.search_ledger, rounds=args.rounds)
         except Exception as exc:
             score = {"dataset": item["dataset"], "case": item["case"],
                      "status": "EXCEPTION", "error": f"{type(exc).__name__}: {exc}"}

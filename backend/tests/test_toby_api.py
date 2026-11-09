@@ -15,7 +15,7 @@ from test_profiles_api import running
 
 @contextmanager
 def model_server(*, gate=None, enriched_finding=False, search=False, headers=False,
-                 invalid_relation=None):
+                 invalid_relation=None, search_rounds=0, http_error=None, invalid_extra=False):
     calls = []
     entered = threading.Event()
     class Handler(BaseHTTPRequestHandler):
@@ -28,9 +28,18 @@ def model_server(*, gate=None, enriched_finding=False, search=False, headers=Fal
                 value['_test_authorization'] = self.headers.get('Authorization')
             calls.append(value)
             entered.set()
+            if http_error is not None:
+                self.send_response(http_error)
+                self.end_headers()
+                return
             if gate is not None:
                 gate.wait(15)
-            if len(calls) == 1:
+            if search_rounds and len(calls) <= search_rounds:
+                document, _ = json.JSONDecoder().raw_decode(value['messages'][1]['content'])
+                answer = dict(phase='search', requests=[dict(tool='get_events_around',
+                    event_id=document['anchor']['id'], before_seconds=60 + len(calls), after_seconds=10)],
+                    reason='Inspect another time range')
+            elif len(calls) == 1:
                 answer = (dict(phase='search', requests=[dict(tool='get_process_inventory')], reason='Inspect process')
                           if search else dict(phase='finish', requests=[], reason='No more evidence'))
             else:
@@ -53,6 +62,10 @@ def model_server(*, gate=None, enriched_finding=False, search=False, headers=Fal
                     answer['findings'][0]['incident_relation'] = (
                         'recovered' if invalid_relation == 'unrepairable' or len(calls) == 2
                         else 'not_established')
+                if invalid_extra:
+                    answer['findings'].append(dict(event_id=999999,evidence_event_ids=[999999],
+                        observation_status='directly_observed',incident_relation='plausible',
+                        recovery_status='unknown',description='Must not be published'))
             body = json.dumps(dict(usage=dict(prompt_tokens=20, completion_tokens=10), model='test',
                 choices=[dict(finish_reason='stop', message=dict(content=json.dumps(answer)))])).encode()
             try:
@@ -138,17 +151,50 @@ def test_repeated_invalid_relation_is_not_published(prepared):
         configure(runtime, url)
         accepted = client.post(BASE, json=dict(purpose='explanation'))
         assert accepted.status_code == 202, accepted.text
-        value = finish(client, accepted.headers['location'], status='failed')
+        value = finish(client, accepted.headers['location'])
     assert len(calls) == 3
-    assert value['status'] == 'failed'
-    assert value['response'] is None
-    assert value['error_message'].startswith('AI_RESPONSE_INVALID')
+    assert value['status'] == 'completed'
+    assert value['response']['toby']['result_quality'] == 'facts_only'
+    assert value['response']['toby']['findings'] == []
+    assert value['response']['toby']['cause_candidates'] == []
+    assert value['response']['toby']['sources']
+    assert value['response']['toby']['cause_status'] == 'unknown'
     with runtime.database.reader() as unit:
         stored = json.loads(unit.scalar('SELECT input_json FROM ai_analysis WHERE analysis_id=?',
                                         (value['analysis_id'],)))
     result = stored['toby_private_result']
-    assert result['status'] == 'INVALID_SCHEMA'
-    assert any('incident_relation' in issue for issue in result['schema_issues'])
+    assert result['status'] == 'VALID_CITATIONS'
+    assert result['partial_result']['original_answer']['findings'][0]['incident_relation'] == 'recovered'
+
+
+def test_one_invalid_claim_does_not_erase_independent_valid_claim(prepared):
+    client,runtime,_=prepared
+    with model_server(invalid_extra=True) as (url,calls,_):
+        configure(runtime,url)
+        accepted=client.post(BASE,json={'purpose':'explanation'})
+        value=finish(client,accepted.headers['location'])
+    toby=value['response']['toby']
+    assert len(calls)==3
+    assert toby['result_quality']=='limited'
+    assert len(toby['findings'])==1
+    assert toby['findings'][0]['description']=='Test observation'
+    assert 'Must not be published' not in json.dumps(value)
+    assert all(s['event_id']!='999999' for s in toby['sources'])
+
+
+def test_positioned_incident_survives_unpositioned_run_boundary(prepared):
+    client,runtime,_=prepared
+    runtime.database.write(lambda unit: unit.execute(
+        "UPDATE parsed_event SET ts=NULL WHERE job_id='j1' AND event_type='process_run'"))
+    with model_server(search=True) as (url,calls,_):
+        configure(runtime,url)
+        accepted=client.post(BASE,json={'purpose':'explanation'})
+        value=finish(client,accepted.headers['location'])
+    toby=value['response']['toby']
+    assert toby['result_quality']=='limited'
+    assert toby['input_quality']['unpositioned_count']>0
+    assert toby['process_execution_id'] is None
+    assert toby['findings']
 
 
 def test_toby_executed_tool_history_survives_api_storage_and_legacy_reads(prepared):
@@ -236,7 +282,7 @@ def test_toby_reports_actual_search_stage_while_model_is_waiting(prepared):
         assert completed['progress'] is None
 
 
-def test_toby_token_budget_rejects_before_model_network(prepared):
+def test_toby_token_budget_rejects_before_model_network(prepared, record_property):
     client, runtime, _ = prepared
     with model_server() as (url, calls, _):
         configure(runtime, url, counter=lambda model, messages: 30000)
@@ -244,6 +290,46 @@ def test_toby_token_budget_rejects_before_model_network(prepared):
         value = finish(client, accepted.headers['location'], 'failed')
     assert not calls
     assert value['response'] is None
+    record_property('token_budget_public_diagnostic', value['error_message'])
+    assert value['error_message'].startswith('TOKEN_BUDGET_EXCEEDED:')
+
+
+def test_ten_search_rounds_reach_worker_and_use_per_request_token_budget(prepared):
+    client, runtime, _ = prepared
+    counts = []
+    def count(model, messages):
+        counts.append(messages)
+        return 27000  # Each request fits with 3000 output tokens; total exceeds 30k.
+    with model_server(search_rounds=10) as (url, calls, _):
+        runtime.analyses.provider = TobyProvider(base_url=url, model='test',
+            count_tokens=count, tokenizer_version='synthetic-test-only')
+        accepted = client.post(BASE, json=dict(purpose='explanation'))
+        assert accepted.status_code == 202, accepted.text
+        value = finish(client, accepted.headers['location'])
+    assert value['status'] == 'completed'
+    assert len(calls) == len(counts) == 11  # Ten search requests and final judgement.
+    history = value['response']['toby']['retrieval_history']
+    assert history['tool_calls'] == 10
+    assert [item['round'] for item in history['calls']] == list(range(1, 11))
+    assert '[ROUND 10/10]' in calls[9]['messages'][1]['content']
+    assert 'SEARCH HISTORY' in calls[9]['messages'][1]['content']
+    assert all(call['max_tokens'] == 3000 for call in calls)
+    with runtime.database.reader() as unit:
+        stored = json.loads(unit.scalar('SELECT input_json FROM ai_analysis WHERE analysis_id=?',
+                                        (value['analysis_id'],)))
+    assert stored['rounds'] == 10
+
+
+def test_worker_transport_failure_does_not_publish_an_answer(prepared, record_property):
+    client, runtime, _ = prepared
+    with model_server(http_error=401) as (url, calls, _):
+        configure(runtime, url)
+        accepted = client.post(BASE, json=dict(purpose='explanation'))
+        value = finish(client, accepted.headers['location'], 'failed')
+    assert len(calls) == 1
+    assert value['response'] is None
+    record_property('http_401_public_diagnostic', value['error_message'])
+    assert value['error_message'].startswith('AI_AUTH_FAILED:')
 
 
 def test_toby_does_not_claim_selection_support(prepared):
@@ -252,3 +338,31 @@ def test_toby_does_not_claim_selection_support(prepared):
     response = client.post(BASE, json=dict(purpose='selection'))
     assert response.status_code == 409
     assert response.json()['error']['code'] == 'PURPOSE_NOT_SUPPORTED'
+
+
+@pytest.mark.parametrize('http_code,diagnostic', [(403,'AI_AUTH_FAILED'), (404,'AI_MODEL_NOT_FOUND'),
+    (429,'AI_RATE_LIMITED'), (503,'AI_SERVER_ERROR'), (400,'AI_REQUEST_REJECTED')])
+def test_http_failures_remain_distinct_through_worker(prepared, http_code, diagnostic):
+    client, runtime, _ = prepared
+    with model_server(http_error=http_code) as (url, calls, _):
+        configure(runtime, url)
+        accepted = client.post(BASE, json=dict(purpose='explanation'))
+        # Retryable HTTP errors use real worker backoff (1+2+4 seconds).
+        until = time.monotonic() + 15
+        while time.monotonic() < until and client.get(accepted.headers['location']).json()['status'] in ('queued','running'):
+            time.sleep(.05)
+        value = finish(client, accepted.headers['location'], 'failed')
+    assert calls and value['response'] is None
+    assert value['error_message'].startswith(diagnostic + ':')
+
+
+def test_token_counter_failure_is_not_a_model_response_failure(prepared):
+    client, runtime, _ = prepared
+    def broken(*args): raise RuntimeError('PRIVATE tokenizer detail')
+    with model_server() as (url, calls, _):
+        configure(runtime, url, counter=broken)
+        accepted = client.post(BASE, json=dict(purpose='explanation'))
+        value = finish(client, accepted.headers['location'], 'failed')
+    assert not calls
+    assert value['error_message'].startswith('AI_TOKENIZER_FAILED:')
+    assert 'PRIVATE' not in value['error_message']

@@ -1,6 +1,7 @@
 """The private Toby audit records actual model requests without credentials."""
 import io
 import json
+import time
 import unittest
 from unittest.mock import patch
 
@@ -39,8 +40,22 @@ class RequestAuditTest(unittest.TestCase):
     def test_exact_token_budget_rejects_before_network(self):
         with patch("ai.toby.incident_analyzer.urllib.request.urlopen") as network:
             with request_audit([], count_tokens=lambda model, messages: 29_990):
-                with self.assertRaisesRegex(ValueError, "30,000 token"):
+                with self.assertRaisesRegex(ValueError, "TOKEN_BUDGET_EXCEEDED"):
                     _json_response("http://localhost:8000/v1", "local-test", "system", "user", 50)
+        network.assert_not_called()
+
+    def test_expired_deadline_fails_before_network(self):
+        with patch('ai.toby.incident_analyzer.urllib.request.urlopen') as network:
+            with request_audit([], count_tokens=lambda *args: 20, deadline=time.monotonic()-1):
+                with self.assertRaisesRegex(ValueError, 'AI_TIMEOUT'):
+                    _json_response('http://localhost/v1', 'test', 's', 'u', 50)
+        network.assert_not_called()
+
+    def test_cli_without_counter_still_rejects_token_overflow(self):
+        with patch('ai.toby.incident_analyzer.estimate_tokens', return_value=30000), \
+                patch('ai.toby.incident_analyzer.urllib.request.urlopen') as network:
+            with self.assertRaisesRegex(ValueError, 'TOKEN_BUDGET_EXCEEDED'):
+                _json_response('http://localhost/v1', 'test', 's', 'u', 50)
         network.assert_not_called()
 
 

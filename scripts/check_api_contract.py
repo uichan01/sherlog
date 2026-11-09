@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / '.codex-build/api-docs-deps'))
 sys.path.insert(0, str(ROOT / 'backend'))
 try:
@@ -152,7 +153,8 @@ def check_runtime_routes(doc):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime execution schema drift: ' + name
     for name in ('AnalysisCreate','Analysis','AnalysisSummary','AnalysisSummaryPage','AnalysisResponse','AnalysisUsage','Citation','EvidenceRef','CitedText','StatisticRef','EventNumber','IncidentNumber','ExecutionNumber','BaselineNumber','ExecutionState'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime analysis schema drift: '+name
-    for name in ('TobyExplanation', 'TobyFinding', 'TobyCauseCandidate', 'TobyParallelAssessment',
+    for name in ('TobyExplanation', 'TobyDeviationMetric', 'TobyDeviationExplanation', 'TobySelectedObservation',
+                 'TobyFinding', 'TobyCauseCandidate', 'TobyParallelAssessment',
                  'TobySource', 'TobyRetrievalHistory', 'TobyToolCall', 'TobyToolArguments',
                  'TobyInputQuality', 'TobyUnpositionedSource', 'TobyFileNeighbor'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime Toby schema drift: '+name

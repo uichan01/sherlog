@@ -71,7 +71,7 @@ class InvestigationTools:
                                metric=reading["metric"], unit=reading["unit"], value=reading["value"],
                                normal_min=ref["min"], normal_max=ref["max"], sample_count=ref["sample_count"],
                                outside_normal_range=not ref["min"] <= reading["value"] <= ref["max"],
-                               basis="selected_normal_sample_range_not_fault_confirmation"))
+                               basis="selected_normal_raw_sample_range_not_approved_function_mean_or_fault_confirmation"))
         return output
 
     def _rank(self, event: sqlite3.Row, counts: Counter) -> tuple[int,list[str]]:
@@ -140,16 +140,46 @@ class InvestigationTools:
           AND (process_id=? OR id IN (?,?,?)) AND kind IN ('run','end','step_start','alarm')
           ORDER BY ts,id LIMIT 80""",(self.anchor["pm"],self.process_id,self.anchor["id"],start_id,end_id))]
         self.visible.update(e["id"] for e in boundary)
-        from .input_quality import read_quality
+        from .input_quality import read_quality, read_parsing_quality
         quality = read_quality(self.db)
         return {**({'input_quality':quality} if quality else {}),
+                **({'parsing_quality': read_parsing_quality(self.db)} if read_parsing_quality(self.db) else {}),
+                "verified_input_conditions": {
+                    "unpositioned_event_count": quality.get('unpositioned_count', 0) if quality else 0,
+                    "pairing_disagreement": self.incident.get('selected_rule_observation', {}).get('native_pairing_disagreement'),
+                    "restricted_retrieval_scope": self.incident.get('retrieval_scope'),
+                    "approved_statistics_available": bool(self.normal.get('approved_statistics')),
+                    "normal_raw_status": self.normal.get('native_sample_status', 'available' if self.normal.get('source') else 'unavailable'),
+                },
                 "incident":self.incident,"anchor":event_dict(self.anchor),
                 "execution_graph":execution,"boundary_events":boundary,
                 "graph_truncated":len(execution)==200,"boundaries_truncated":len(boundary)==80,
                 "normal_source":self.normal.get("source"),
+                "normal_reference_status": self.normal.get('native_sample_status', 'available' if self.normal.get('source') else 'unavailable'),
+                "approved_normal_statistics": self.normal.get('approved_statistics', [])[:12],
+                "approved_statistics_limited": len(self.normal.get('approved_statistics', [])) > 12,
+                "normal_comparison_semantics": self.normal.get('comparison_semantics'),
                 "normal_source_policy":self.normal.get("source_policy")}
 
     def call(self, tool: str, **args) -> dict:
+        allowed = {
+            'get_process_inventory': {'cursor'},
+            'get_execution_context': {'execution_id', 'relation', 'cursor'},
+            'get_events_around': {'event_id', 'before_seconds', 'after_seconds', 'cursor'},
+            'get_normal_comparison': {'execution_id', 'cursor'},
+            'get_parameter_history': {'module', 'metric', 'cursor'},
+            'open_events': {'event_ids'},
+        }
+        if not isinstance(tool, str) or tool not in allowed:
+            raise ValueError('unknown tool')
+        if set(args) - allowed[tool]:
+            raise ValueError('unsupported tool arguments')
+        for key in ('execution_id', 'event_id', 'cursor', 'before_seconds', 'after_seconds'):
+            if key in args and (type(args[key]) is not int or args[key] < 0):
+                raise ValueError(f'{key} must be a nonnegative integer')
+        for key in ('relation', 'module', 'metric'):
+            if key in args and (not isinstance(args[key], str) or not 1 <= len(args[key]) <= 200):
+                raise ValueError(f'{key} must be a nonempty bounded string')
         cursor=args.get("cursor",0)
         signature=json.dumps({"tool":tool,"args":{k:v for k,v in args.items() if k!="cursor"}},
                              sort_keys=True,ensure_ascii=False)
@@ -222,7 +252,7 @@ class InvestigationTools:
             execution=self.db.execute("SELECT * FROM executions WHERE id=?",(eid,)).fetchone()
             if execution is None or execution["pm"]!=self.anchor["pm"]:
                 raise ValueError("unknown execution")
-            column="step_id" if execution["kind"]=="step" else "execution_id"
+            column={'process': 'process_id', 'step': 'step_id'}.get(execution['kind'], 'execution_id')
             rows=self.db.execute(f"SELECT e.* FROM events e WHERE e.{column}=? ORDER BY e.ts,e.id",(eid,)).fetchall()
             recipe=execution["recipe"] or self._process_recipe()
             steps=sorted({self._step_name(e["step_id"]) for e in rows})
@@ -240,13 +270,24 @@ class InvestigationTools:
                                   if comparison["outside_normal_range"])
             start=cursor*PAGE
             page=deviations[start:start+PAGE]
+            # An approved baseline belongs to the selected Process. A different
+            # execution found through time search must not inherit its ranges.
+            in_scope = (self.process_id is not None and recipe == self.normal.get('approved_recipe')
+                        and (eid == self.process_id or bool(rows) and all(e['process_id'] == self.process_id for e in rows)))
+            approved = self.normal.get('approved_statistics', []) if in_scope else []
             self.visible.update(x["event_id"] for x in page)
             return {"summary":{"execution_id":eid,"recipe":recipe,
                 "step":steps[0] if len(steps)==1 else None,"steps":steps,
                 "reference_selection":"each_event_recipe_and_step",
                 "normal_source":self.normal.get("source"),"rows_scanned":len(rows),
+                "approved_statistics": approved[start:start+PAGE],
+                "approved_statistics_scope": 'selected_process' if in_scope else 'not_applicable_to_requested_execution',
+                "approved_recipe": self.normal.get('approved_recipe'),
+                "approved_process_type": self.normal.get('approved_process_type'),
+                "comparison_semantics": self.normal.get('comparison_semantics'),
+                "native_sample_status": self.normal.get('native_sample_status'),
                 "deviation_count":len(deviations),"cursor":cursor,
-                "next_cursor":cursor+1 if start+PAGE<len(deviations) else None},
+                "next_cursor":cursor+1 if start+PAGE<max(len(deviations), len(approved)) else None},
                 "deviations":page,
                 "raw_events":[event_dict(self.db.execute("SELECT * FROM events WHERE id=?",(x["event_id"],)).fetchone())
                               for x in page]}
@@ -273,6 +314,11 @@ class InvestigationTools:
             # These IDs denote summarized records; open_events may retrieve
             # their raw messages, but summaries alone are not valid citations.
             self.visible.update(checkpoints)
+            # Recovery markers do not necessarily contain a numeric reading.
+            # Include their raw rows when they define a summarized boundary.
+            row_ids = {row['id'] for row in rows}
+            rows = [*rows, *[row for eid in checkpoints if eid not in row_ids
+                             if (row := self.db.execute('SELECT * FROM events WHERE id=?', (eid,)).fetchone())]]
             result = self._page(rows,cursor,summary={"module":module,"metric":metric,"scope":scope,
                                 "parameter_history":history}, priority_event_ids=checkpoints)
             result['normal_comparisons'] = [comparison for row in result['raw_events']

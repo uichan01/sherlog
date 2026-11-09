@@ -1436,19 +1436,51 @@
         "operationId": "getProfileProposalProgress",
         "summary": "AI 프로파일 후보 생성 단계 조회",
         "description": "실제로 완료된 처리 단계의 진행률. LLM 호출 시간의 예상 완료율은 아니다. 조회는 생성 작업을 변경하거나 취소하지 않는다.",
-        "tags": ["profiles"],
+        "tags": [
+          "profiles"
+        ],
         "parameters": [
-          {"name": "progress_id", "in": "query", "required": true, "schema": {"type": "string", "format": "uuid"}}
+          {
+            "name": "progress_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
         ],
         "responses": {
-          "200": {"description": "진행 상태", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProfileProposalProgress"}}}},
-          "404": {"description": "진행 상태 없음", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
+          "200": {
+            "description": "진행 상태",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileProposalProgress"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "진행 상태 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
         },
         "x-implementation": "implemented",
         "x-phase": "P0",
         "x-owner": "BE 1 + FE",
-        "x-screens": ["SC-02a"],
-        "x-requirements": ["FR-05"]
+        "x-screens": [
+          "SC-02a"
+        ],
+        "x-requirements": [
+          "FR-05"
+        ]
       }
     },
     "/profiles/detail": {
@@ -8597,8 +8629,13 @@
           },
           "progress_id": {
             "anyOf": [
-              {"type": "string", "format": "uuid"},
-              {"type": "null"}
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
             ],
             "description": "선택적 진행 상태 조회용 임의 UUID. 결과 식별자로 사용하지 않음."
           }
@@ -8616,16 +8653,65 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "progress_id": {"type": "string", "format": "uuid"},
-          "status": {"type": "string", "enum": ["running", "completed", "failed"]},
-          "stage": {"type": "string", "enum": ["checking_files", "reading_samples", "preparing_input", "generating", "validating", "full_trial", "repairing_full_trial", "saving", "completed", "failed"]},
-          "percent": {"type": "integer", "minimum": 0, "maximum": 100},
-          "completed_kinds": {"type": "integer", "minimum": 0, "maximum": 3},
-          "total_kinds": {"type": "integer", "default": 3},
-          "repair_attempt": {"type": "integer", "minimum": 0, "maximum": 5, "default": 0},
-          "max_repair_attempts": {"type": "integer", "default": 5}
+          "progress_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "failed"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "checking_files",
+              "reading_samples",
+              "preparing_input",
+              "generating",
+              "validating",
+              "full_trial",
+              "repairing_full_trial",
+              "saving",
+              "completed",
+              "failed"
+            ]
+          },
+          "percent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "completed_kinds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "total_kinds": {
+            "type": "integer",
+            "default": 3
+          },
+          "repair_attempt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "default": 0
+          },
+          "max_repair_attempts": {
+            "type": "integer",
+            "default": 5
+          }
         },
-        "required": ["progress_id", "status", "stage", "percent", "completed_kinds"]
+        "required": [
+          "progress_id",
+          "status",
+          "stage",
+          "percent",
+          "completed_kinds"
+        ]
       },
       "ProfileRecord": {
         "type": "object",
@@ -10580,12 +10666,51 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "stage": {"type": "string", "enum": ["queued", "preparing_input", "searching", "judging", "validating", "completed"]},
-          "percent": {"type": "integer", "minimum": 0, "maximum": 100},
-          "round": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}], "default": null},
-          "total_rounds": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}], "default": null}
+          "stage": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "preparing_input",
+              "searching",
+              "judging",
+              "validating",
+              "completed"
+            ]
+          },
+          "percent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "total_rounds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
         },
-        "required": ["stage", "percent"]
+        "required": [
+          "stage",
+          "percent"
+        ]
       },
       "Analysis": {
         "allOf": [
@@ -10859,7 +10984,14 @@
             "title": "Finished At"
           },
           "progress": {
-            "anyOf": [{"$ref": "#/components/schemas/AnalysisProgress"}, {"type": "null"}]
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -13605,6 +13737,16 @@
       },
       "TobyExplanation": {
         "properties": {
+          "result_quality": {
+            "type": "string",
+            "enum": [
+              "validated",
+              "limited",
+              "facts_only"
+            ],
+            "title": "Result Quality",
+            "default": "validated"
+          },
           "incident_kind": {
             "type": "string",
             "minLength": 1,
@@ -13764,6 +13906,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/TobyInputQuality"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected_observation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TobySelectedObservation"
               },
               {
                 "type": "null"
@@ -15799,6 +15951,359 @@
           "examples",
           "can_approve"
         ]
+      },
+      "TobyDeviationMetric": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Item Id"
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Target"
+          },
+          "occurrence": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Occurrence"
+          },
+          "comparison_scope": {
+            "type": "string",
+            "enum": [
+              "elapsed_between_recorded_boundaries",
+              "function_execution_mean"
+            ],
+            "title": "Comparison Scope"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Unit"
+          },
+          "observed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed"
+          },
+          "baseline_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Mean"
+          },
+          "baseline_lower": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Lower"
+          },
+          "baseline_upper": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Upper"
+          },
+          "change_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Percent"
+          },
+          "readings": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readings"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Summary"
+          },
+          "evidence_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Evidence Event Ids"
+          },
+          "evidence_truncated": {
+            "type": "boolean",
+            "title": "Evidence Truncated"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item_id",
+          "target",
+          "occurrence",
+          "comparison_scope",
+          "unit",
+          "observed",
+          "baseline_mean",
+          "baseline_lower",
+          "baseline_upper",
+          "change_percent",
+          "readings",
+          "summary",
+          "evidence_event_ids",
+          "evidence_truncated"
+        ],
+        "title": "TobyDeviationMetric"
+      },
+      "TobyDeviationExplanation": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Item Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "log_supported",
+              "possible",
+              "unknown"
+            ],
+            "title": "Status"
+          },
+          "deviation_role": {
+            "type": "string",
+            "enum": [
+              "possible_cause",
+              "possible_consequence",
+              "undetermined"
+            ],
+            "title": "Deviation Role"
+          },
+          "explanation": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Explanation"
+          },
+          "supporting_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Supporting Event Ids"
+          },
+          "counter_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Counter Event Ids"
+          },
+          "review_status": {
+            "type": "string",
+            "enum": [
+              "reviewed",
+              "not_reviewed",
+              "failed"
+            ],
+            "title": "Review Status",
+            "default": "reviewed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item_id",
+          "status",
+          "deviation_role",
+          "explanation",
+          "supporting_event_ids",
+          "counter_event_ids"
+        ],
+        "title": "TobyDeviationExplanation"
+      },
+      "TobySelectedObservation": {
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "enum": [
+              "duration_deviation",
+              "parameter_out_of_range"
+            ],
+            "title": "Rule Id"
+          },
+          "baseline_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Baseline Id"
+          },
+          "baseline_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Version"
+          },
+          "evidence_event_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Evidence Event Ids"
+          },
+          "items_truncated": {
+            "type": "boolean",
+            "title": "Items Truncated"
+          },
+          "evidence_truncated": {
+            "type": "boolean",
+            "title": "Evidence Truncated"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/TobyDeviationMetric"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Metrics"
+          },
+          "explanations": {
+            "items": {
+              "$ref": "#/components/schemas/TobyDeviationExplanation"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Explanations"
+          },
+          "batch_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TobyDeviationBatchSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rule_id",
+          "baseline_id",
+          "baseline_version",
+          "evidence_event_ids",
+          "items_truncated",
+          "evidence_truncated",
+          "metrics",
+          "explanations"
+        ],
+        "title": "TobySelectedObservation"
+      },
+      "TobyDeviationBatchSummary": {
+        "properties": {
+          "total_items": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Total Items"
+          },
+          "displayed_items": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Displayed Items"
+          },
+          "group_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Group Count"
+          },
+          "reviewed_items": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Reviewed Items"
+          },
+          "failed_items": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Failed Items"
+          },
+          "not_reviewed_items": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Not Reviewed Items"
+          },
+          "extra_calls": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Extra Calls"
+          },
+          "stop_reason": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Stop Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total_items",
+          "displayed_items",
+          "group_count",
+          "reviewed_items",
+          "failed_items",
+          "not_reviewed_items",
+          "extra_calls",
+          "stop_reason"
+        ],
+        "title": "TobyDeviationBatchSummary"
       }
     },
     "securitySchemes": {

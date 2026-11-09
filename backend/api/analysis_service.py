@@ -2,6 +2,7 @@
 import asyncio
 from dataclasses import dataclass, field
 import time
+import sqlite3
 
 from pydantic import BaseModel, ValidationError
 
@@ -13,6 +14,9 @@ from api.errors import ApiError
 from api.execution_service import ExecutionService
 from api.evidence_packet import verify_plan
 from api.evidence_validation import EvidenceInvalid, verify_response, verify_reviews
+from ai.toby.failures import TobyFailure
+from storage.errors import StorageError
+from api.job_repository import now
 
 
 class RequestCancelled(Exception):
@@ -37,11 +41,12 @@ class Work:
 
 
 class AnalysisService:
-    def __init__(self, database, settings, provider=None, *, timeout_s=120, output_tokens=None):
+    def __init__(self, database, settings, provider=None, *, timeout_s=None, output_tokens=None):
         self.database, self.settings, self.provider = database, settings, provider
         self.repository = AnalysisRepository(database)
         self.budget = ExecutionService(database)
-        self.timeout_s = min(timeout_s, 120)
+        limit = getattr(provider, 'timeout_s', 120)
+        self.timeout_s = min(timeout_s if timeout_s is not None else limit, limit)
         self.output_tokens = getattr(provider, 'output_tokens', OUTPUT_TOKENS) if output_tokens is None else output_tokens
         if type(self.output_tokens) is not int or not 1 <= self.output_tokens <= 30000:
             raise ValueError('Invalid reserved output budget.')
@@ -52,6 +57,19 @@ class AnalysisService:
         self.admissions = set()
         self.tasks = set()
         self.publications = set()
+        self.storage_failures = set()
+
+    async def _finish(self, context, analysis_id, status, **kwargs):
+        for attempt in range(3):
+            try:
+                await self.repository.finish(context, analysis_id, status, **kwargs)
+                return
+            except (StorageError, sqlite3.Error, OSError):
+                if attempt < 2:
+                    await asyncio.sleep(.05 * 2**attempt)
+        # Never claim completion when durable publication failed. A later read
+        # retries the small failed-state write; app startup also recovers active jobs.
+        self.storage_failures.add((context.job_id, analysis_id))
 
     @staticmethod
     def _set_progress(work, stage, percent, round_no=None, total_rounds=None):
@@ -214,10 +232,10 @@ class AnalysisService:
                 await self.repository.attach_toby_audit(context.job_id, work.analysis_id, result)
                 response = public_response(result)
                 if len(response.model_dump_json().encode('utf-8')) > self.repository.max_bytes:
-                    raise ValueError('Response too large')
+                    raise TobyFailure('EVIDENCE_BUDGET_EXCEEDED')
                 await asyncio.to_thread(verify_stored_sources, self.database, context.job_id, response)
                 validation = validation_report()
-                await self.repository.finish(context, work.analysis_id, 'completed', response=response, validation=validation)
+                await self._finish(context, work.analysis_id, 'completed', response=response, validation=validation)
                 return
             raw = await self._invoke(work, work.provider.generate(context.model_copy(deep=True), plan.model_copy(deep=True), max_output_tokens=plan.output_tokens))
             validation['schema'] = 'failed'
@@ -237,30 +255,50 @@ class AnalysisService:
             if any(validation.get(k) != 'passed' for k in ('schema', 'citations', 'numbers', 'claims')):
                 raise ValueError('Validation failed.')
             verify_reviews(response, provider_report.reviews)
-            await self.repository.finish(context, work.analysis_id, 'completed', response=response, validation=validation)
+            await self._finish(context, work.analysis_id, 'completed', response=response, validation=validation)
         except RequestCancelled:
-            await self.repository.finish(context, work.analysis_id, 'cancelled', code=work.cancel_code, response=response, validation=validation)
+            await self._finish(context, work.analysis_id, 'cancelled', code=work.cancel_code, response=response, validation=validation)
         except asyncio.CancelledError:
-            await self.repository.finish(context, work.analysis_id, 'cancelled', code='APP_SHUTDOWN', response=response, validation=validation)
+            await self._finish(context, work.analysis_id, 'cancelled', code='APP_SHUTDOWN', response=response, validation=validation)
             raise
         except TimeoutError:
-            await self.repository.finish(context, work.analysis_id, 'failed', code='AI_TIMEOUT', response=response, validation=validation)
+            await self._finish(context, work.analysis_id, 'failed', code='AI_TIMEOUT', response=response, validation=validation)
         except EvidenceInvalid as error:
             validation[error.stage] = 'failed'
-            await self.repository.finish(context, work.analysis_id, 'failed', code='AI_RESPONSE_INVALID', response=response, validation=validation)
+            await self._finish(context, work.analysis_id, 'failed', code='AI_RESPONSE_INVALID', response=response, validation=validation)
         except AnalysisInputInvalid as error:
-            await self.repository.finish(context, work.analysis_id, 'failed',
+            await self._finish(context, work.analysis_id, 'failed',
                 code='AI_INPUT_INVALID: ' + str(error)[:2000], response=response, validation=validation)
+        except TobyFailure as error:
+            await self._finish(context, work.analysis_id, 'failed', code=error.code,
+                                         response=response, validation=validation)
+        except (StorageError, sqlite3.Error, OSError):
+            await self._finish(context, work.analysis_id, 'failed', code='AI_STORAGE_FAILED', validation=validation)
         except (ValidationError, ValueError, TypeError, KeyError):
-            await self.repository.finish(context, work.analysis_id, 'failed', code='AI_RESPONSE_INVALID', response=response, validation=validation)
-        except ApiError:
-            await self.repository.finish(context, work.analysis_id, 'failed', code='SOURCE_CHANGED', response=response, validation=validation)
+            await self._finish(context, work.analysis_id, 'failed', code='AI_RESPONSE_INVALID', response=response, validation=validation)
+        except ApiError as error:
+            code = (error.code if error.code in ('SOURCE_CHANGED', 'EVIDENCE_TOO_LARGE',
+                    'TOKEN_BUDGET_EXCEEDED', 'EVIDENCE_BUDGET_EXCEEDED') else 'AI_INPUT_INVALID')
+            await self._finish(context, work.analysis_id, 'failed', code=code, response=response, validation=validation)
         except Exception:
-            await self.repository.finish(context, work.analysis_id, 'failed', code='AI_UNAVAILABLE', response=response, validation=validation)
+            await self._finish(context, work.analysis_id, 'failed', code='AI_UNAVAILABLE', response=response, validation=validation)
 
     def get(self, job_id, analysis_id):
+        failed_storage = (job_id, analysis_id) in self.storage_failures
+        if failed_storage:
+            try:
+                self.database.write(lambda unit: unit.execute(
+                    "UPDATE ai_analysis SET status='failed',response_json=NULL,error_message='AI_STORAGE_FAILED',finished_at=? WHERE job_id=? AND analysis_id=? AND status IN ('queued','running')",
+                    (now(), job_id, analysis_id)))
+                self.storage_failures.discard((job_id, analysis_id))
+                failed_storage = False
+            except (StorageError, sqlite3.Error, OSError):
+                pass
         with self.budget.snapshot() as unit:
             value = self.repository.get_unit(unit, job_id, analysis_id)
+            if failed_storage and value.status in ('queued', 'running'):
+                return value.model_copy(update=dict(status='failed', response=None, progress=None,
+                    finished_at=now(), error_message='AI_STORAGE_FAILED: ' + MESSAGES['AI_STORAGE_FAILED']))
             self.budget.bounded(value)
             if value.status in ('queued', 'running'):
                 work = next((item for item in self.owned.values()

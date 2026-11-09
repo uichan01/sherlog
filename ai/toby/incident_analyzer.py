@@ -11,23 +11,28 @@ import urllib.error
 import urllib.request
 from .llm_tools import InvestigationTools
 from .log_pipeline import NUMBER, extract_readings
+from .failures import TobyFailure, failure_code
+from .token_budget import estimate_tokens
 
 GMS_ENDPOINT="https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions"
 CALL_USAGE=[]
 _REQUEST_AUDIT: ContextVar[list | None] = ContextVar("toby_request_audit", default=None)
 _TOKEN_COUNTER: ContextVar[object | None] = ContextVar("toby_token_counter", default=None)
 _CONNECTION_KEY: ContextVar[str | None] = ContextVar("toby_connection_key", default=None)
+_REQUEST_DEADLINE: ContextVar[float | None] = ContextVar('toby_deadline', default=None)
 
 
 @contextmanager
-def request_audit(records: list, *, count_tokens=None, api_key: str | None = None):
+def request_audit(records: list, *, count_tokens=None, api_key: str | None = None, deadline=None):
     """Capture exact model inputs privately without changing Toby decisions."""
     token = _REQUEST_AUDIT.set(records)
     counter_token = _TOKEN_COUNTER.set(count_tokens)
     key_token = _CONNECTION_KEY.set(api_key)
+    deadline_token = _REQUEST_DEADLINE.set(deadline)
     try:
         yield
     finally:
+        _REQUEST_DEADLINE.reset(deadline_token)
         _CONNECTION_KEY.reset(key_token)
         _TOKEN_COUNTER.reset(counter_token)
         _REQUEST_AUDIT.reset(token)
@@ -59,38 +64,49 @@ primary_event_id is the most useful raw event for an engineer to inspect, or nul
 FINAL += "\nphysical_cause_confirmed MUST be true or false, NEVER null; use false when uncertain. limitations MUST be an array. Write descriptions and limitations in Korean."
 
 
-def _json_response(base_url: str, model: str, system: str, user: str, max_tokens: int = 3000) -> dict:
+def _json_response(base_url: str, model: str, system: str, user: str, max_tokens: int = 3000, *, retry_truncated: bool = True) -> dict:
     url=base_url.rstrip("/")
     if not url.endswith("/chat/completions"):
         url += "/chat/completions"
     payload={"model":model,"messages":[{"role":"system","content":system},
         {"role":"user","content":user}],"max_tokens":max_tokens,"temperature":0,
         "response_format":{"type":"json_object"}}
-    counter = _TOKEN_COUNTER.get()
+    counter = _TOKEN_COUNTER.get() or estimate_tokens
     input_tokens = None
     if counter is not None:
-        input_tokens = counter(model, payload["messages"])
+        try:
+            input_tokens = counter(model, payload["messages"])
+        except Exception:
+            raise TobyFailure('AI_TOKENIZER_FAILED') from None
         if type(input_tokens) is not int or input_tokens < 0:
-            raise ValueError("Toby requires an exact nonnegative model token count")
+            raise TobyFailure('AI_TOKENIZER_FAILED')
         if input_tokens + max_tokens > 30_000:
-            raise ValueError("Toby model request exceeds the 30,000 token context limit")
+            raise TobyFailure('TOKEN_BUDGET_EXCEEDED')
     data=json.dumps(payload,ensure_ascii=False).encode("utf-8")
     req=urllib.request.Request(url,data=data,headers={"Content-Type":"application/json",
         "Authorization":"Bearer "+_api_key(base_url)})
     began=time.perf_counter()
     for attempt in range(4):
+        remaining = (_REQUEST_DEADLINE.get() - time.monotonic()) if _REQUEST_DEADLINE.get() else 180
+        if remaining <= 0:
+            raise TobyFailure('AI_TIMEOUT')
         try:
-            with urllib.request.urlopen(req,timeout=180) as response:
+            with urllib.request.urlopen(req,timeout=min(180, remaining)) as response:
                 body=json.load(response)
             break
         except urllib.error.HTTPError as error:
             if error.code not in (429,500,502,503,504) or attempt==3:
-                raise
+                raise TobyFailure(failure_code(error)) from None
             time.sleep(2**attempt)
-        except (urllib.error.URLError,TimeoutError):
+        except (urllib.error.URLError,TimeoutError) as error:
             if attempt==3:
-                raise
+                raise TobyFailure(failure_code(error)) from None
             time.sleep(2**attempt)
+    if (not isinstance(body, dict) or not isinstance(body.get('choices'), list) or not body['choices']
+            or not isinstance(body['choices'][0], dict)
+            or not isinstance(body['choices'][0].get('message'), dict)
+            or not isinstance(body['choices'][0]['message'].get('content'), str)):
+        raise TobyFailure('AI_RESPONSE_INVALID')
     CALL_USAGE.append({"usage":body.get("usage",{}),"elapsed_seconds":round(time.perf_counter()-began,3),
                        "model":body.get("model",model)})
     content=body["choices"][0]["message"]["content"].strip()
@@ -104,9 +120,12 @@ def _json_response(base_url: str, model: str, system: str, user: str, max_tokens
     if content.startswith("```"):
         content=content.split("\n",1)[-1].rsplit("```",1)[0].strip()
     try:
-        return json.loads(content)
+        parsed = json.loads(content)
+        if not isinstance(parsed, dict):
+            raise TobyFailure('AI_RESPONSE_INVALID')
+        return parsed
     except json.JSONDecodeError as exc:
-        if body["choices"][0].get("finish_reason")=="length" and max_tokens<6000:
+        if retry_truncated and body["choices"][0].get("finish_reason")=="length" and max_tokens<6000:
             return _json_response(base_url,model,system,user,max_tokens=6000)
         raise ValueError(f"LLM returned invalid JSON (finish_reason={body['choices'][0].get('finish_reason')}, chars={len(content)})") from exc
 
@@ -116,6 +135,30 @@ def _bounded(value: dict, max_chars: int) -> str:
     copy=json.loads(json.dumps(value,ensure_ascii=False,default=str))
     while len(json.dumps(copy,ensure_ascii=False))>max_chars:
         nested=[o.get("result",{}) for o in copy.get("tool_results",[])]
+        # Tool summaries can be larger than their raw page (many channels,
+        # normal comparisons, or execution groups). Preserve raw evidence by
+        # reducing only these descriptive lists first, with explicit coverage.
+        bulk=[]
+        def metadata_lists(node, path=()):
+            if not isinstance(node,dict):
+                return
+            for key,child in node.items():
+                if key in ('raw_events','protected_raw_events','boundary_events'):
+                    continue
+                if isinstance(child,list) and child and key not in ('required_raw_event_ids',):
+                    bulk.append((len(json.dumps(child,ensure_ascii=False)),node,key,path+(key,)))
+                elif isinstance(child,dict):
+                    metadata_lists(child,path+(key,))
+        for index,node in enumerate(nested):
+            metadata_lists(node,(str(index),))
+        if bulk:
+            _,node,key,path=max(bulk,key=lambda x:x[0])
+            node[key].pop()
+            omissions=copy.setdefault('omitted_tool_metadata',{})
+            label='.'.join(path)
+            omissions[label]=omissions.get(label,0)+1
+            copy['tool_metadata_complete']=False
+            continue
         with_raw=[x for x in nested if x.get("raw_events")]
         if with_raw:
             max(with_raw,key=lambda x:len(x["raw_events"]))["raw_events"].pop()
@@ -132,7 +175,7 @@ def _bounded(value: dict, max_chars: int) -> str:
         elif copy.get("search_summaries"):
             copy["search_summaries"].pop()
         else:
-            raise ValueError("metadata alone exceeds request budget")
+            raise TobyFailure('EVIDENCE_BUDGET_EXCEEDED')
     return json.dumps(copy,ensure_ascii=False,default=str)
 
 
@@ -162,7 +205,7 @@ def _final_context_text(value: dict, required_raw_ids: set[int], max_chars=52000
             packet['normal_comparisons'] = [c for c in packet.get('normal_comparisons', [])
                                             if c['event_id'] != optional['id']]
         else:
-            raise ValueError('final_evidence_budget_exceeded: partition incident evidence')
+            raise TobyFailure('EVIDENCE_BUDGET_EXCEEDED')
     included = {r['id'] for r in packet.get('raw_events', [])}
     if not (required_raw_ids & original_ids) <= included:
         raise ValueError('Required raw evidence was lost from final context')
@@ -215,7 +258,7 @@ def _compact_history(history: list[dict], max_chars: int = 8000) -> list[dict]:
         compact.insert(0, {'earlier_rounds_omitted': omitted,
                           'full_history_available_in_private_audit': True})
     if size() > max_chars:
-        raise ValueError('Search history metadata exceeds its context budget')
+        raise TobyFailure('EVIDENCE_BUDGET_EXCEEDED')
     return compact
 
 
@@ -299,7 +342,7 @@ def _search_memory(trace: list[dict], max_chars: int = 10000) -> dict:
         memory['known_raw_event_ids'].pop()
         memory['known_ids_omitted'] += 1
     if size() > max_chars:
-        raise ValueError('Search memory metadata exceeds its context budget')
+        raise TobyFailure('EVIDENCE_BUDGET_EXCEEDED')
     return memory
 
 
@@ -345,13 +388,31 @@ def _schema_issues(answer: dict) -> list[str]:
 
 
 def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | None,
-            rounds: int = 5, dry_run: bool = False, final_system: str | None = None,
+            rounds: int = 10, dry_run: bool = False, final_system: str | None = None,
             search_system: str | None = None, search_ledger: bool = False) -> dict:
     CALL_USAGE.clear()
     initial=tools.initial()
+    from .selected_observation import (PROMPT as OBSERVATION_PROMPT, build_observation,
+                                       explanation_issues, referenced_ids, retain_unexplained_measurements)
+    observation = build_observation(tools.incident)
+    require_roles = observation is not None or (final_system is not None and 'roles' in final_system)
     from .search_completion import check_completion
     final_system=final_system or FINAL
+    if observation is not None:
+        final_system = final_system.replace(
+            'Return a JSON object only with keys primary_event_id, findings, physical_cause_confirmed, limitations.',
+            'Return a JSON object with keys selected_observation_explanations, primary_event_id, findings, '
+            'physical_cause_confirmed, limitations, roles. selected_observation_explanations is REQUIRED.')
+        final_system = OBSERVATION_PROMPT + '\n' + final_system
+        initial['selected_observation'] = observation
     search_system=search_system or SEARCH
+    constraints_prompt = ('\nInput may be incomplete. Read incident.analysis_constraints and parsing_quality. '
+        'Use verified event timestamps for time queries when execution identity is unavailable; never invent '
+        'a parent/child relationship. Missing parsed End or recovery is not proof of absence in raw logs. '
+        'If a normal reference is unavailable, investigate observed raw events without inventing a baseline. '
+        'Report supported observations even when their cause or execution ownership remains unknown.')
+    search_system += constraints_prompt
+    final_system += constraints_prompt
     search_system += ("\nget_parameter_history summarizes the requested module/metric through the incident, "
                       "using each record's own Step reference, identifier groups, first departure, numeric "
                       "return/re-exit and last sample; important checkpoint raw events are paged. "
@@ -396,6 +457,10 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
     completion_feedback=''
     completion=None
     for number in range(1,rounds+1):
+        if _REQUEST_DEADLINE.get() and _REQUEST_DEADLINE.get() - time.monotonic() < 60:
+            trace.append({'round': number, 'decision': {'phase': 'budget_stop'},
+                          'stop_reason': 'time_reserved_for_final_judgement'})
+            break
         history_text=("\n[SEARCH HISTORY: tool observations are facts; LLM reasons are unverified]\n"+
                       json.dumps(_compact_history(history),ensure_ascii=False) if search_ledger and history else "")
         memory_text=("\n[SEARCH MEMORY: observed rows, not a diagnosis]\n"+
@@ -444,6 +509,8 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
         trace[-1]["tool_results"]=outputs
         # Retain exactly what this search request was shown for completion checks.
         trace[-1]['presented_tool_results']=json.loads(latest).get('tool_results', [])
+        if json.loads(latest).get('omitted_tool_metadata'):
+            trace[-1]['omitted_tool_metadata']=json.loads(latest)['omitted_tool_metadata']
         completion=check_completion(tools,visible_initial,trace)
         completion_feedback='\n[SEARCH COMPLETION CHECK: unresolved observations, not causes]\n'+json.dumps(completion,ensure_ascii=False)
         if search_ledger:
@@ -459,6 +526,10 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
     completion['status']='budget_exhausted' if completion['pending_count'] else 'no_pending_observed_history'
     unique={e["id"]:e for e in [*(memory['raw_events'] if memory else []),*protected,*evidence]}
     final_context={"incident":initial["incident"],"anchor":initial["anchor"],
+                   "verified_input_conditions": initial.get('verified_input_conditions', {}),
+                   "normal_reference_status": initial.get('normal_reference_status'),
+                   "approved_normal_statistics": initial.get('approved_normal_statistics', []),
+                   "normal_comparison_semantics": initial.get('normal_comparison_semantics'),
                    "execution_graph":initial["execution_graph"],
                    "boundary_events":initial["boundary_events"],
                    "raw_events":list(unique.values()),
@@ -468,6 +539,8 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
         final_context["observed_facts"]=initial["observed_facts"]
     if 'input_quality' in initial:
         final_context['input_quality'] = initial['input_quality']
+    if 'parsing_quality' in initial:
+        final_context['parsing_quality'] = initial['parsing_quality']
     if search_ledger:
         final_context["search_history"]=_compact_history(history)
         final_context['search_memory']={key: value for key, value in memory.items() if key != 'raw_events'}
@@ -478,17 +551,38 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
         final_context['normal_comparison_scope'] = 'retained_representatives_only_not_full_process'
     required_raw_ids={r['id'] for r in [*protected, *(memory['raw_events'] if memory else [])]}
     required_raw_ids.update(r['id'] for r in evidence if r.get('kind') in ('error', 'alarm'))
-    final_text=_final_context_text(final_context, required_raw_ids)
+    if observation is not None:
+        final_context['selected_observation'] = observation
+    final_text = _final_context_text(final_context, required_raw_ids)
+    provided=json.loads(final_text)
+    visible={provided['anchor']['id'], *(e['id'] for e in provided.get('boundary_events', [])),
+             *(e['id'] for e in provided.get('raw_events', []))}
     answer=_json_response(base_url,model,final_system,final_text,max_tokens=3000)
-    raw_schema_issues=_schema_issues(answer)
+    from .partial_output import issues as partial_issues, retain_valid_parts, invalid_model_response
+    def output_issues(value):
+        return (_schema_issues(value) + explanation_issues(value, observation, visible)
+                + partial_issues(value, visible, tools.incident['kind'], require_roles=require_roles))
+    raw_schema_issues=output_issues(answer)
     normalization_warnings=[]
     _normalize_recovered_relation(answer, normalization_warnings)
-    issues=_schema_issues(answer)
+    issues=output_issues(answer)
     if issues:
-        answer=_json_response(base_url,model,final_system+"\nCorrect these schema errors: "+", ".join(issues),
-                              final_text+"\n[PREVIOUS ANSWER]\n"+json.dumps(answer,ensure_ascii=False),max_tokens=3000)
+        try:
+            answer=_json_response(base_url,model,final_system+"\nCorrect these schema errors: "+", ".join(issues),
+                                  final_text+"\n[PREVIOUS ANSWER]\n"+json.dumps(answer,ensure_ascii=False),max_tokens=3000)
+        except ValueError as error:
+            if not invalid_model_response(error):
+                raise
+            normalization_warnings.append('unreadable_repair_response_original_items_revalidated')
         _normalize_recovered_relation(answer, normalization_warnings)
-        issues=_schema_issues(answer)
+        issues=output_issues(answer)
+    withheld_explanations = retain_unexplained_measurements(answer, observation)
+    if withheld_explanations:
+        normalization_warnings.append('measurement_only_cause_explanation_withheld_after_repair')
+    partial_result = (retain_valid_parts(answer, visible, tools.incident['kind'], observation)
+                      if output_issues(answer) else None)
+    if partial_result:
+        normalization_warnings.append('invalid_claims_withheld_after_repair')
     if answer.get("physical_cause_confirmed") is None:
         answer["physical_cause_confirmed"]=False
         normalization_warnings.append("null_physical_cause_conservatively_set_false")
@@ -497,7 +591,12 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
         normalization_warnings.append("string_limitations_wrapped_as_array")
     if completion['pending_count'] and isinstance(answer.get('limitations'),list):
         answer['limitations'].append(f"탐색 예산 내에 관련 수치 {completion['pending_count']}개 계열의 이전·후속 이력 확인을 마치지 못했습니다.")
-    issues=_schema_issues(answer)
+    normal_status = initial.get('normal_reference_status')
+    if normal_status in ('all_training_raw_deleted', 'partial_training_raw', 'training_raw_cannot_be_reconstructed'):
+        answer.setdefault('limitations', []).append('승인된 정상 통계는 유지되지만 정상 원문의 일부 또는 전체를 비교할 수 없습니다. 원문 표본 범위와 승인된 실행 평균 범위를 구분해야 합니다.')
+    if any(t.get('stop_reason') == 'time_reserved_for_final_judgement' for t in trace):
+        answer.setdefault('limitations', []).append('최종 판단 시간을 확보하기 위해 추가 탐색을 종료했습니다.')
+    issues=_schema_issues(answer) + explanation_issues(answer, observation, visible)
     provided=json.loads(final_text)
     visible={provided["anchor"]["id"]}
     visible.update(e["id"] for e in provided.get("boundary_events",[]))
@@ -509,7 +608,9 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
             if observed and observed[0] in ("error","alarm","warning"):
                 finding["observation_status"]="directly_observed"
                 normalization_warnings.append(f"observed_log_event_{eid}_was_labeled_inferred")
-    cited=[]
+    cited=referenced_ids(observation, answer.get('selected_observation_explanations'))
+    if partial_result:
+        cited.append(tools.anchor['id'])  # Verified incident remains accessible even if every claim was rejected.
     for finding in answer.get("findings",[]):
         cited.extend(finding.get("evidence_event_ids",[]))
         if finding.get("event_id") is not None:
@@ -526,6 +627,9 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
     return {"status":status,"schema_issues":issues,"raw_schema_issues":raw_schema_issues,
             "normalization_warnings":normalization_warnings,
             "incident":tools.incident,"answer":answer,"invalid_citation_ids":invalid,
+            "selected_observation": observation,
+            "withheld_observation_explanations": withheld_explanations,
+            "partial_result": partial_result,
             "sources":source,"trace":trace,"llm_called":True,
             "search_history":history if search_ledger else None,
             "search_memory":memory,
