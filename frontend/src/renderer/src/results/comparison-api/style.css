@@ -64,7 +64,8 @@
 .heat-source-head { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); font-size:12px; }
 .heat-source-head strong { margin-right:var(--space-1); color:var(--fg-secondary); }
 .actual-busy { position:fixed; right:var(--space-6); bottom:var(--space-6); z-index:40; margin:0; padding:6px 12px; border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface); box-shadow:var(--shadow-pop); font-size:12px; color:var(--fg-secondary); pointer-events:none; }
-.heat-detail-scale { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; height:12px; }
+.heat-detail-scale { position:relative; display:grid; grid-template-columns:repeat(7,1fr); gap:2px; height:12px; margin-top:8px; }
+.heat-detail-scale b { position:absolute; top:-8px; width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:7px solid var(--fg); transform:translateX(-50%); }
 .heat-detail-scale i { border:1px solid var(--line); border-radius:2px; }
 .heat-source-line { padding:2px 8px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--surface); color:var(--fg); font:inherit; font-size:12px; cursor:pointer; }
 .heat-source-line[aria-pressed=true] { border-color:var(--accent); background:var(--accent-weak); }

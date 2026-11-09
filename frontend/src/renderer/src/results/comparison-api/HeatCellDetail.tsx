@@ -26,7 +26,9 @@ export function HeatCellDetail({ process, column, cell, item, version, format, d
   return <div className="heat-detail-body" role="region" aria-label="비교 선택 상세">
     <div className="heat-detail-head"><p className="caption mono-2">{process}</p><h3 className="title-3">{column}</h3></div>
     <p className="heat-detail-figure"><strong>{format(cell.value)}</strong><span>{sigma === null ? `σ 계산 불가${cell.reason ? ` · ${reason(cell.reason)}` : ''}` : signed}</span></p>
-    <div className="heat-detail-scale" aria-hidden="true">{STEPS.map(s => <i key={s} title={s === 0 ? '기준 평균(0σ)' : `${s > 0 ? '+' : '−'}${Math.abs(s)}σ`} style={{ background: heatmapBackground(s) }}/>)}</div>
+    {/* 색 막대 위 ▼가 이 칸의 σ 위치(±3σ 밖은 막대 끝 바깥쪽) */}
+    <div className="heat-detail-scale" aria-hidden="true">{STEPS.map(s => <i key={s} title={s === 0 ? '기준 평균(0σ)' : `${s > 0 ? '+' : '−'}${Math.abs(s)}σ`} style={{ background: heatmapBackground(s) }}/>)}
+      {sigma !== null && <b style={{ left: `${(Math.max(-3.5, Math.min(3.5, sigma)) + 3.5) / 7 * 100}%` }}/>}</div>
     {item && cell.value !== null && <p className="heat-detail-delta">정상 기준 평균보다 <strong>{delta(cell.value - item.mean)}</strong></p>}
     {item && <section className="heat-baseline" aria-label="정상 기준">
       <h4>정상 기준 v{version}</h4>
