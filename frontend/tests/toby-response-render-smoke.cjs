@@ -6,6 +6,7 @@ const assert = require('node:assert/strict')
 const React = require('react')
 const { renderToStaticMarkup } = require('react-dom/server')
 const { createServer } = require('vite')
+const escapeHtml = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#x27;')
 const files = process.argv.slice(2)
 if (!files.length) throw Error('Pass one or more saved public analysis JSON files')
 ;(async () => {
@@ -15,18 +16,25 @@ if (!files.length) throw Error('Pass one or more saved public analysis JSON file
     for (const file of files) {
       const saved = JSON.parse(readFileSync(file, 'utf8')), analysis = saved.value ?? saved, response = analysis.response
       assert.equal(response.engine, 'toby')
-      const html = renderToStaticMarkup(React.createElement(AiAnalysisResult, { analysis, response, onEvidence: () => {}, onRefresh: () => {}, refreshing: false }))
+      const html = renderToStaticMarkup(React.createElement(AiAnalysisResult, { analysis, response, onEvidence: () => {}, parsingIncomplete: true }))
       const t = response.toby
       assert.ok(html.includes(`원인 후보 ${t.cause_candidates.length}개`))
       if (!t.first_observed_signal_id) assert.ok(html.includes('사건과 연결된 첫 신호 미확인'))
       if (!t.primary_event_id) assert.ok(html.includes('우선 조사 위치 미확인'))
       if (t.last_observed_event_id) {
         const source = t.sources.find(source => source.event_id === t.last_observed_event_id)
-        assert.ok(html.includes('마지막 관측 위치') && html.includes('PC 종료 원인을 뜻하지 않습니다'))
+        assert.ok(html.includes('마지막 관측 위치') && html.includes('PC 종료 원인 아님'))
         assert.ok(html.includes(`${source.source_file}:${source.line_no}`))
       }
-      if (!t.retrieval_history) assert.ok(html.includes('조회 기록이 저장되어 있지 않습니다'))
-      assert.ok(html.includes('근거 강도와 근거 수는 원인일 확률이 아닙니다'))
+      if (!t.retrieval_history) assert.ok(html.includes('조회 기록 없음 · 조회 횟수와 원문 전달량 확인 불가'))
+      assert.equal((html.match(/role="status"/g) ?? []).length, t.selected_observation?.batch_summary ? 2 : 1)
+      for (const source of t.sources) assert.ok(html.includes(escapeHtml(`${source.source_file}:${source.line_no}`)))
+      for (const candidate of t.cause_candidates) assert.ok(html.includes(escapeHtml(candidate.description)))
+      const firstPage = t.selected_observation?.metrics.slice(0, 20) ?? []
+      for (const metric of firstPage) assert.ok(html.includes(escapeHtml(metric.summary)))
+      for (const explanation of t.selected_observation?.explanations.filter(e => firstPage.some(m => m.item_id === e.item_id)) ?? []) assert.ok(html.includes(escapeHtml(explanation.explanation)))
+      if (t.selected_observation?.metrics.length) assert.ok(html.includes('편차 수치 비교표'))
+      assert.ok(html.includes('분석 한계') && html.includes('저장된 검증 보고서'))
       console.log(JSON.stringify({ status: 'passed', file, candidates: t.cause_candidates.length, unfinished: Boolean(t.last_observed_event_id), mode: 'saved-public-response-render-only' }))
     }
   } finally { await server.close() }
