@@ -13,7 +13,7 @@ test('a saved connection is enough without reading or writing an AI switch',asyn
 })
 test('missing, unreadable or unavailable desktop settings never become ready',async()=>{
  for(const value of [summary({saved:false}),summary({readable:false}),summary({baseUrl:''}),summary({model:''})]){const f=fixture({}, {read:async()=>({ok:true,settings:value})});assert.equal(await f.model.check(),false)}
- const f=fixture(),browser=new ProfileAiSetupModel(f.api,undefined);assert.equal(await browser.check(),false);assert.match(browser.snapshot().error,/Electron/)
+ const f=fixture(),browser=new ProfileAiSetupModel(f.api,undefined);assert.equal(await browser.check(),false);assert.match(browser.snapshot().error,/설치한 앱/)
 })
 test('unsaved edits block continuation; read failures can be retried',async()=>{
  const f=fixture();assert.equal(await f.model.check(),true);f.model.setConnectionDirty(true);assert.equal(f.model.canContinue(),false);assert.equal(await f.model.check(),false)

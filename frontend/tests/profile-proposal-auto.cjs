@@ -31,7 +31,7 @@ let app
  await expect(dialog.getByRole('list',{name:'Sequence에 추가한 파일',exact:true}).locator('li')).toHaveCount(1)
  await expect(dialog.getByRole('list',{name:'Submodule에 추가한 파일',exact:true}).locator('li')).toHaveCount(106)
  await expect(dialog.getByRole('list',{name:'Alarm에 추가한 파일',exact:true}).locator('li')).toHaveCount(1)
- await expect(dialog.getByText(/종류 미확인 1개는 직접 지정/)).toBeVisible()
+ await expect(dialog.getByText(/종류 미확인 1개/)).toBeVisible()
  await expect(dialog.getByText(new RegExp(`^${date} · 108/500개 · `))).toBeVisible()
  await page.screenshot({path:join(output,'PROFILE_AUTO_SELECTION.png')})
  const profiles=await page.evaluate(()=>window.sherlog.backend.listProfiles({}))
