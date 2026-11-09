@@ -65,7 +65,7 @@ function SourceLines({api,initial,retry}:{api:BackendApi;initial:ApiSourceExcerp
   }
   function more(){const node=scroll.current;if(!node||error||blocked)return;if(node.scrollTop<18)void load('before');else if(node.scrollHeight-node.clientHeight-node.scrollTop<18)void load('after')}
   return <>
-    <div className="source-window-toolbar"><span>{lines[0]?.line_no}–{lines.at(-1)?.line_no}행</span><Button variant="outline" size="sm" onClick={retry}>선택한 행으로</Button></div>
+    <div className="source-window-toolbar"><span>{lines[0]?.line_no}–{lines.at(-1)?.line_no}행{pages.some(page=>page.state==='appended')?' · 추가 기록 있음':''}</span><Button variant="outline" size="sm" onClick={retry}>선택한 행으로</Button></div>
     {error&&<div className="source-page-error" role="alert"><p>{error}</p><Button variant="outline" size="sm" onClick={retry}>처음부터 다시 조회</Button>{!blocked&&<Button variant="outline" size="sm" onClick={()=>{setError('');void load(scroll.current&&scroll.current.scrollTop<18?'before':'after')}}>추가 행 다시 조회</Button>}</div>}
     {!blocked&&<>
       <div ref={scroll} className="actual-source source-window" role="region" aria-label="실제 원문 행" aria-busy={busy!==null} tabIndex={0} onScroll={more}>
