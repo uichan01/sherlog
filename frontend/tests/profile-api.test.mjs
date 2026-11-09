@@ -40,6 +40,16 @@ test('actual validation forwards scope/ETag/explicit alarm consent and raw DATA 
 test('changing alarm consent invalidates validation; informational warnings do not block approval or handoff',async()=>{
  const f=fixture(),model=f.model();await model.load();await model.validate();model.allowAlarm(true);assert.equal(model.snapshot().fresh,false);await model.approve();assert.equal(f.calls.filter(([name])=>name==='approve').length,0);await model.validate();assert.equal(model.approvalReason(),'');await model.approve();assert.equal(model.snapshot().record.profile.status,'approved');const call=f.calls.find(([name])=>name==='approve')[1];assert.deepEqual(call,{query:{profile_version:id},if_match:'"validated"'});assert.equal(model.selection().source,'backend');model.selection().validation.warnings.push('mutated');assert.equal(model.snapshot().live.warnings.length,1);model.dispose()
 })
+test('-394: a refused manual registration keeps the current selection and says why; a saved one is selected and checked',async()=>{
+ const f=fixture(),model=f.model();await model.load();const before=model.snapshot();assert.equal(before.fresh,true)
+ for(const [code,reason] of [['RESOURCE_IN_USE',/같은 이름·버전/],['VALIDATION_ERROR',/규칙 JSON이 서버 형식 검사/]]){
+  f.api.createProfile=async()=>({ok:false,status:code==='RESOURCE_IN_USE'?409:422,error:{code,message:'server text'}})
+  assert.match(await model.create({...profile(),name:'새 규칙'}),reason)
+  const after=model.snapshot();assert.equal(after.fresh,true);assert.equal(after.live,before.live);assert.equal(after.selectedId,id);assert.equal(after.error,'');assert.equal(after.working,false)
+ }
+ const validations=f.calls.filter(([name])=>name==='validate').length;f.api.createProfile=fixture().api.createProfile
+ assert.equal(await model.create(profile()),'');assert.equal(model.snapshot().selectedId,id);assert.equal(f.calls.filter(([name])=>name==='validate').length,validations+1);assert.equal(model.snapshot().fresh,true);model.dispose()
+})
 test('draft replacement preserves optional fields and invalidates old proof; approved profiles cannot be edited',async()=>{
  const f=fixture(),model=f.model();await model.load();const changed={...profile(),description:'updated'};assert.equal(await model.save(changed,true),true);assert.equal(f.calls.find(([name])=>name==='replace')[1].if_match,'"validated"');assert.equal(model.snapshot().record.profile.log_types[0].continuation,true);assert.equal(model.snapshot().fresh,true);assert.ok(model.snapshot().record.validation);f.record().profile.status='approved';await model.select(id);assert.equal(await model.save(changed,true),false);model.dispose()
 })

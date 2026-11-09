@@ -29,7 +29,7 @@ export function BackendProfileReview({model,onBack,onRepropose}:{model:BackendPr
     next.status='draft'
     if(header)target.header.regex=pattern
     else {const selected=target.rules.find(item=>item.id===ruleId);if(!selected)return;selected.regex=pattern;selected.template=template}
-    if(await model.save(next,true))setEditing(false)
+    if(await model.save(next))setEditing(false)
   }
   return <section className="actual-profile-review" aria-label="실제 프로파일 후보 검토">
     <div className="backend-profile-toolbar profile-review-heading"><h2 className="title-2">{profile.name} v{profile.version} · 프로파일 검토</h2><Badge variant="outline">{profile.source==='llm'?'AI 제안':'수동 규칙'} · {{draft:'검토 전',validated:'표본 검증됨',approved:'승인됨'}[profile.status]}</Badge><Button variant="outline" className="profile-review-back" disabled={locked} onClick={onBack}><ArrowLeftIcon aria-hidden="true"/>파싱 기준으로</Button></div>
