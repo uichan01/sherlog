@@ -1,6 +1,7 @@
 import { SherlogSelect } from '../../components/ui/select'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject } from 'react'
-import { RotateCcw } from 'lucide-react'
+import { CircleHelp, RotateCcw } from 'lucide-react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
 import type { BackendApi } from '../../../../shared/backend.ts'
 import type { ApiAlarmBin } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
@@ -98,14 +99,15 @@ export function Incidents({api,jobId,processExecutionId='',hasNormalBaseline,par
 // rows (a wrapped message is taller); time marks show where along the process the view is. A click jumps to the row there
 // (an ERROR/WARN row close by wins) and highlights it; a drag scrolls.
 export function LogMinimap({target,rows,selectedId}:{target:RefObject<HTMLDivElement|null>;rows:[id:string,tone:string,time:string][];selectedId?:string}){
-  const [marks,setMarks]=useState<{top:number;height:number}[]>([]),[view,setView]=useState({top:0,height:1})
-  const drag=useRef<{y:number;moved:boolean}|null>(null)
+  const [view,setView]=useState({top:0,height:1})
+  const drag=useRef<{y:number;moved:boolean}|null>(null),boxes=useRef<{top:number;height:number}[]>([])
   const key=rows.map(row=>row.join(':')).join('|')
+  // -405: one event = one equal slot, so a wrapped long message or the window width does not change the map
+  const marks=useMemo(()=>rows.map((_,i)=>({top:i/rows.length,height:1/rows.length})),[rows.length])
   useLayoutEffect(()=>{
     const box=target.current;if(!box)return
-    const ratio=()=>Math.max(1,box.scrollHeight)
-    const measureView=()=>setView({top:box.scrollTop/ratio(),height:Math.min(1,box.clientHeight/ratio())})
-    const measure=()=>{setMarks([...box.querySelectorAll<HTMLElement>('tbody tr')].map(row=>({top:row.offsetTop/ratio(),height:row.offsetHeight/ratio()})));measureView()}
+    const measureView=()=>{const top=rowFraction(boxes.current,box.scrollTop);setView({top,height:Math.max(0,rowFraction(boxes.current,box.scrollTop+box.clientHeight)-top)})}
+    const measure=()=>{boxes.current=[...box.querySelectorAll<HTMLElement>('tbody tr')].map(row=>({top:row.offsetTop,height:row.offsetHeight}));measureView()}
     measure()
     const observer=new ResizeObserver(measure);observer.observe(box);if(box.firstElementChild)observer.observe(box.firstElementChild)
     box.addEventListener('scroll',measureView,{passive:true})
@@ -113,15 +115,15 @@ export function LogMinimap({target,rows,selectedId}:{target:RefObject<HTMLDivEle
   },[target,key])
   const times=[0,1,2,3,4].map(k=>nearest(marks,k/4,()=>0)).filter((index,k,all)=>index>=0&&all.findIndex(other=>rows[other]?.[2]===rows[index]?.[2])===k)
   const fraction=(event:PointerEvent<HTMLDivElement>)=>{const rect=event.currentTarget.getBoundingClientRect();return Math.min(1,Math.max(0,(event.clientY-rect.top)/Math.max(1,rect.height)))}
-  const scrollTo=(event:PointerEvent<HTMLDivElement>)=>{const box=target.current;if(box)box.scrollTop=fraction(event)*box.scrollHeight-box.clientHeight/2}
+  const scrollTo=(event:PointerEvent<HTMLDivElement>)=>{const box=target.current,list=boxes.current;if(!box||!list.length)return;const at=fraction(event)*list.length,i=Math.min(list.length-1,Math.floor(at)),row=list[i];box.scrollTop=row.top+(at-i)*row.height-box.clientHeight/2}
   const jump=(event:PointerEvent<HTMLDivElement>)=>{
-    const box=target.current,index=nearest(marks,fraction(event),i=>rows[i]?.[1]?0.012:0),row=box?.querySelectorAll<HTMLElement>('tbody tr')[index]
+    const box=target.current,index=nearest(marks,fraction(event),i=>loud.has(rows[i]?.[1])?0.012:0),row=box?.querySelectorAll<HTMLElement>('tbody tr')[index]
     if(!box||!row)return
     box.scrollTop=row.offsetTop-box.clientHeight/2+row.offsetHeight/2
     row.classList.remove('is-located');void row.offsetWidth;row.classList.add('is-located')
     window.setTimeout(()=>row.classList.remove('is-located'),1600)
   }
-  return <div className="actual-log-minimap" role="scrollbar" aria-label="통합 로그 위치 미니맵" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(view.top*100)} tabIndex={0} title="실제 로그 위치 · 빨강 ERROR · 노랑 WARN · 파랑 실행 · 누르거나 끌어서 이동"
+  return <div className="actual-log-minimap" role="scrollbar" aria-label="통합 로그 위치 미니맵" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(view.top*100)} tabIndex={0} title="통합 로그 위치 · 한 칸이 이벤트 하나 · 누르거나 끌어서 이동"
     onKeyDown={event=>{const box=target.current;if(!box)return;if(event.key==='Home'){event.preventDefault();box.scrollTop=0}else if(event.key==='End'){event.preventDefault();box.scrollTop=box.scrollHeight}else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();box.scrollTop+=event.key==='ArrowUp'?-box.clientHeight/3:box.clientHeight/3}}}
     onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);drag.current={y:event.clientY,moved:false}}}
     onPointerMove={event=>{const d=drag.current;if(!d||!(event.buttons&1))return;if(Math.abs(event.clientY-d.y)>3)d.moved=true;if(d.moved)scrollTo(event)}}
@@ -130,7 +132,21 @@ export function LogMinimap({target,rows,selectedId}:{target:RefObject<HTMLDivEle
     <div className="actual-log-minimap-track">{marks.map((mark,i)=><i key={rows[i]?.[0]??i} className={`${rows[i]?.[1]??''}${rows[i]?.[0]===selectedId?' is-selected':''}`} style={{top:`${mark.top*100}%`,height:`max(1px, calc(${mark.height*100}% - 1px))`}}/>)}<span style={{top:`${view.top*100}%`,height:`${view.height*100}%`}}/></div>
   </div>
 }
-// the row whose middle is closest to the fraction; bonus lets an ERROR/WARN row a few pixels away win over a plain row
+// minimap tones and what they mean; BackendResultWorkspace picks the tone per event (-405 legend)
+const minimapTones=[['is-error','ERROR 레벨'],['is-warn','WARN 레벨 · 알람'],['is-run','실행 시작(공정·Step·함수 Run)'],['is-param','파라미터 값'],['is-info','그 밖의 INFO']] as const
+const loud=new Set<string|undefined>(['is-error','is-warn','is-alarm'])
+export function MinimapLegend(){
+  return <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="미니맵 색 안내"><CircleHelp aria-hidden="true"/></Button></TooltipTrigger><TooltipContent side="bottom" align="end" className="actual-minimap-legend">
+    <p>오른쪽 미니맵 · 한 칸이 이벤트 하나</p>
+    <ul>{minimapTones.map(([tone,label])=><li key={tone}><i className={tone}/>{label}</li>)}<li><i className="is-selected"/>지금 고른 행</li><li><i className="is-view"/>표에 보이는 범위</li></ul>
+  </TooltipContent></Tooltip>
+}
+// fraction (0~1, in rows) of the table scroll position y; rows are pixel boxes measured from the table
+function rowFraction(rows:{top:number;height:number}[],y:number){
+  let i=-1;while(i+1<rows.length&&rows[i+1].top<=y)i++
+  return i<0?0:(i+Math.min(1,(y-rows[i].top)/Math.max(1,rows[i].height)))/rows.length
+}
+// the row whose middle is closest to the fraction; bonus lets an ERROR/WARN/alarm row a few slots away win over a plain row
 function nearest(marks:{top:number;height:number}[],fraction:number,bonus:(index:number)=>number){
   let best=-1,distance=Infinity
   marks.forEach((mark,i)=>{const d=Math.abs(mark.top+mark.height/2-fraction)-bonus(i);if(d<distance){best=i;distance=d}})
