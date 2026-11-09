@@ -6,13 +6,13 @@ export type PatchBand = 'none' | 'orange' | 'red' | 'unavailable'
 export const patchBands: Record<PatchBand, string> = { none: '차이 작음', orange: '주의', red: '큰 차이', unavailable: '비교 불가' }
 
 export function patchWarning(value: string): string {
-  if (value === 'profile_changed') return 'A·B 파싱 프로파일 다름 · 로그 형식 차이가 결과에 영향 가능'
+  if (value === 'profile_changed') return 'A·B 프로파일 다름'
   const unobserved = /^alarm_unobserved:(before|after)$/.exec(value)
-  if (unobserved) return `${unobserved[1] === 'before' ? 'A' : 'B'} 날 알람 파일 미관측 · 알람 비교 불완전`
+  if (unobserved) return `${unobserved[1] === 'before' ? 'A' : 'B'} 날 알람 미관측`
   const match = /^(incidents|alarms|events)_truncated:([0-9]+)$/.exec(value)
   if (!match) return value
   const names: Record<string, string> = { incidents: '사건', alarms: '알람', events: 'WARN·ERROR 로그 패턴' }
-  return `${names[match[1]]} ${Number(match[2]).toLocaleString('ko-KR')}종류 중 변화 큰 500종류만 표시 · 요약도 표시 목록 기준`
+  return `${names[match[1]]} 변화 큰 500종류만 표시`
 }
 
 // 새로 생김·사라짐을 먼저, 그다음 증가·감소, 같은 것은 마지막. 같은 변화 안에서는 서버 순서(공정당 차이 큰 순)를 유지한다

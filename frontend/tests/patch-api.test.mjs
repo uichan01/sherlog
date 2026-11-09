@@ -50,7 +50,7 @@ test('preserves all event changes, zero counts and server order without inventin
 })
 test('empty event list remains empty, and truncation warning explains only returned patterns',async()=>{
  const m=setup({comparePatches:async()=>ok({...result,events:[],warnings:['events_truncated:1182']})});await ready(m);await m.compare();assert.deepEqual(m.snapshot().result.events,[]);
- assert.match(patchWarning('events_truncated:1182'),/WARN·ERROR 로그 패턴 1,182종류.*500/);assert.match(patchWarning('alarm_unobserved:after'),/^B 날 알람/);assert.match(patchWarning('alarms_truncated:501'),/알람/);assert.match(patchWarning('incidents_truncated:501'),/사건/);assert.match(patchWarning('profile_changed'),/프로파일/);assert.equal(patchWarning('unknown_warning'),'unknown_warning');assert.equal(patchWarning('events_truncated:invalid'),'events_truncated:invalid')
+ assert.match(patchWarning('events_truncated:1182'),/^WARN·ERROR 로그 패턴 변화 큰 500종류만 표시$/);assert.match(patchWarning('alarm_unobserved:after'),/^B 날 알람/);assert.match(patchWarning('alarms_truncated:501'),/알람/);assert.match(patchWarning('incidents_truncated:501'),/사건/);assert.match(patchWarning('profile_changed'),/프로파일/);assert.equal(patchWarning('unknown_warning'),'unknown_warning');assert.equal(patchWarning('events_truncated:invalid'),'events_truncated:invalid')
 })
 
 test('-307: only completed processes of one recipe and type can be picked, and only the picked ones are sent',async()=>{

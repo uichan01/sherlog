@@ -5,7 +5,7 @@ import { scope } from '../comparison-api/model.ts'
 // -307: A/B 분석(날)을 고르고, 레시피·공정 종류 하나에서 양쪽 공정을 직접 고른다. 여러 개를 고르면 그 평균으로 비교한다
 export type PatchApi=Pick<BackendApi,'listJobs'|'listExecutions'|'comparePatches'>
 export type PatchSide='before'|'after'
-const errors:Record<string,string>={BASELINE_SCOPE_MISMATCH:'같은 모듈의 완료 분석만 비교 가능',BASELINE_SAMPLE_INVALID:'완료한 전체 분석의 공정만 비교 가능',QUERY_BUDGET_EXCEEDED:'조회 한도 초과 · 고른 공정 수를 줄여 다시 실행',RESOURCE_NOT_FOUND:'분석을 찾지 못함 · 목록 새로 조회',CURSOR_STALE:'목록이 바뀜 · 첫 페이지부터 다시 조회',BACKEND_NOT_READY:'백엔드 연결 확인 필요'}
+const errors:Record<string,string>={BASELINE_SCOPE_MISMATCH:'같은 모듈의 완료 분석만 비교 가능',BASELINE_SAMPLE_INVALID:'완료한 전체 분석의 공정만 비교 가능',QUERY_BUDGET_EXCEEDED:'조회 한도 초과',RESOURCE_NOT_FOUND:'분석을 찾지 못함',CURSOR_STALE:'목록 변경, 다시 조회',BACKEND_NOT_READY:'백엔드 연결 확인 필요'}
 function take<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(`${Object.hasOwn(errors,r.error.code)?errors[r.error.code]:'패치 비교 요청 실패'} (${r.error.code})`)}
 // Run~End가 다 있는(paired) 공정만 고를 수 있다(공정 안 범위가 있어야 센다). 중단 공정도 고를 수 있다: 패치 뒤 중단이 가장 먼저 볼 변화다.
 // 수행 시간은 서버가 SUCCESS만 쓰므로 중단 공정은 횟수 비교에만 들어간다
