@@ -90,18 +90,23 @@
 .actual-timeline-more-actions { display:flex;gap:var(--space-2);margin-left:auto; }
 .actual-log-workspace { display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:var(--space-2);align-items:stretch; }
 .actual-log-workspace .actual-timeline { min-width:960px;table-layout:fixed; }
-.actual-timeline col.is-time { width:112px; }.actual-timeline col.is-level { width:64px; }.actual-timeline col.is-kind { width:92px; }.actual-timeline col.is-submodule { width:140px; }.actual-timeline col.is-event { width:120px; }
+.actual-timeline col.is-time { width:112px; }.actual-timeline col.is-level { width:80px; }.actual-timeline col.is-kind { width:104px; }.actual-timeline col.is-submodule { width:140px; }.actual-timeline col.is-event { width:120px; }
 .actual-log-workspace .sh-button.actual-log-source { height:auto;min-height:0;padding:0;white-space:normal;text-align:left;overflow-wrap:anywhere;color:inherit;font:inherit; }  /* -358: the time cell opens the evidence; reads as plain text */
 .actual-log-workspace .actual-timeline tr.is-located { outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-weak); }
 .actual-log-workspace .actual-timeline thead th { position:sticky;top:0;z-index:1; }
-.actual-log-workspace .actual-timeline td { height:auto;max-width:none;padding-block:6px;white-space:normal;overflow-wrap:anywhere;vertical-align:middle; }
-.actual-log-workspace .actual-message > span { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap; }
+.actual-log-workspace .actual-timeline td { height:auto;max-width:none;padding-block:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle; }
+.actual-log-workspace .actual-message > span { display:block;overflow:hidden;text-overflow:ellipsis;white-space:pre; }  /* -405: one line per event, the full message is in the hover title and the source popup */
+.actual-log-workspace .actual-timeline .actual-log-badge { max-width:100%;padding:1px 8px;border-color:var(--line);background:var(--surface-subtle);color:var(--fg-secondary);font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis; }  /* -405: level and log type share one neutral badge; ERROR/WARN stay on the row colour */
+.actual-log-workspace .actual-timeline td.is-same-time { opacity:.35; }  /* -405: a time equal to the row above fades, so bursts read as one block */
+.actual-log-workspace .actual-timeline tbody tr:nth-child(even):not(.is-error):not(.is-warn):not([aria-selected='true']):not(:hover) { background:color-mix(in srgb,var(--surface-subtle) 60%,transparent); }  /* -405 zebra; hover and selection keep their own colour */
 .actual-log-minimap { position:relative;min-height:120px;cursor:pointer;touch-action:none;user-select:none; }
 .actual-log-minimap-times { position:absolute;inset:0 0 0 26px; }.actual-log-minimap-times time { position:absolute;left:4px;font:10px/14px var(--font-sans);font-variant-numeric:tabular-nums;color:var(--fg-tertiary);white-space:nowrap; }
 .actual-log-minimap-track { position:absolute;inset:0 auto 0 0;width:22px;border-radius:var(--radius-s);background:var(--surface-subtle);overflow:hidden; }
 .actual-log-minimap-track i { position:absolute;left:4px;right:4px;background:var(--line-control); }
 .actual-log-minimap-track i.is-error { background:var(--danger); }.actual-log-minimap-track i.is-warn,.actual-log-minimap-track i.is-alarm { background:var(--warning); }.actual-log-minimap-track i.is-run { background:var(--accent); }.actual-log-minimap-track i.is-param { background:var(--infer); }.actual-log-minimap-track i.is-info { background:var(--line-control); }.actual-log-minimap-track i.is-selected { left:1px;right:1px;box-shadow:0 0 0 1px var(--fg);z-index:2; }
 .actual-log-minimap-track span { position:absolute;left:0;right:0;min-height:6px;border:1px solid var(--accent);background:var(--accent-weak);opacity:.55;pointer-events:none; }
+.actual-minimap-legend { max-width:260px;text-align:left; }.actual-minimap-legend p { margin:0 0 6px;font-weight:600; }.actual-minimap-legend ul { display:grid;gap:4px;margin:0;padding:0;list-style:none; }.actual-minimap-legend li { display:flex;align-items:center;gap:8px; }
+.actual-minimap-legend i { flex:none;width:14px;height:8px;border-radius:2px;background:var(--line-control); }.actual-minimap-legend i.is-error { background:var(--danger); }.actual-minimap-legend i.is-warn { background:var(--warning); }.actual-minimap-legend i.is-run { background:var(--accent); }.actual-minimap-legend i.is-param { background:var(--infer); }  /* -405: swatches reuse the minimap colours */
 .actual-result-facts { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3);margin:0; }.actual-result-facts dt { color:var(--fg-secondary); }.actual-result-facts dd { margin:var(--space-2) 0;overflow-wrap:anywhere; }
 .actual-source { max-height:350px;overflow:auto;font:12px/1.7 var(--font-mono); }.actual-source>div { display:flex;gap:var(--space-3);min-width:max-content; }.actual-source span { min-width:5ch;color:var(--fg-secondary); }.actual-source code { white-space:pre; }.actual-source .is-target { background:var(--accent-weak);outline:1px solid var(--accent);outline-offset:-1px; }
 .actual-result-main .result-filter-row input[type=number] { width:88px; }.actual-timeline-filters input { max-width:210px; }

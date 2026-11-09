@@ -1,5 +1,5 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
-import type { ApiJobProgress, ApiJobSummary, ApiExecution, ApiExecutionPage, ApiTimeline, ApiEventDetail, ApiSourceExcerpt, BackendOperations } from '../../../../shared/api-types.ts'
+import type { ApiJobProgress, ApiJobSummary, ApiExecution, ApiExecutionPage, ApiTimeline, ApiEventDetail, ApiEventRecord, ApiSourceExcerpt, BackendOperations } from '../../../../shared/api-types.ts'
 
 export type ResultApi=Pick<BackendApi,'getJobSummary'|'listExecutions'|'getExecution'|'getTimeline'|'getEvent'|'getSource'>
 export type ExecutionQuery=NonNullable<BackendOperations['listExecutions']['input']['query']>
@@ -9,7 +9,7 @@ interface Load<T>{data:T|null;loading:boolean;error:string}
 type Slots={[K in keyof Reads]:Load<Reads[K]>}
 type View='list'|'detail'|'timeline'|'incidents'
 // -319: screens the user came through, so '돌아가기' returns to the previous screen, not always to the list
-export interface ResultStep {view:View;executionId:string;processId:string;timelineFilters:TimelineFilters}
+export interface ResultStep {view:View;executionId:string;processId:string;incidentProcessId?:string;timelineFilters:TimelineFilters}
 interface Context {view:View;executionId:string;processId:string;incidentProcessId:string;eventId:string;executionQuery:ExecutionQuery;childType:ApiExecution['execution_type'];timelineFilters:TimelineFilters;history:ResultStep[]}
 type State=Slots&Context
 const empty=<T>():Load<T>=>({data:null,loading:false,error:''})
@@ -28,6 +28,16 @@ export function parseTime(text:string):string|undefined|null{const t=text.trim()
   const [,y,mo,d,h,mi,sec='00']=m,days=new Date(Number(y),Number(mo),0).getDate()
   if(Number(mo)<1||Number(mo)>12||Number(d)<1||Number(d)>days||Number(h)>23||Number(mi)>59||Number(sec)>59)return null
   return `${y}-${mo}-${d}T${h}:${mi}:${sec}`}
+// -405: the sequence log repeats submodule lines. On screen each such pair is one row (the submodule record, with the
+// sequence copy as its twin); a sequence line without a twin on this page stays its own row. CSV and the API keep both.
+export type TimelineRow={record:ApiEventRecord;twin?:ApiEventRecord}
+export function pairTimelineRows(items:ApiEventRecord[]):TimelineRow[]{
+  const key=(r:ApiEventRecord)=>JSON.stringify([r.event.ts,r.event.level,r.event.submodule,r.event.event_type,r.event.message])
+  const rows:TimelineRow[]=items.map(record=>({record})),open=new Map<string,number[]>(),paired=new Set<number>()
+  items.forEach((r,i)=>{if(r.event.log_type==='submodule'&&r.event.ts){const k=key(r);open.set(k,[...(open.get(k)??[]),i])}})
+  items.forEach((r,i)=>{if(r.event.log_type!=='sequence'||!r.event.ts)return;const j=open.get(key(r))?.shift();if(j===undefined)return;rows[j].twin=r;paired.add(i)})
+  return rows.filter((_,i)=>!paired.has(i))
+}
 // -359: log types that actually exist in this job, for the timeline filter (files are few per day; bounded pages)
 export async function jobLogTypes(api:Pick<BackendApi,'listJobFiles'>,jobId:string,maxPages=20):Promise<string[]>{
   const types=new Set<string>();let cursor:string|null=null
@@ -68,7 +78,7 @@ export class BackendResultModel {
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
   private patch(change:Partial<State>){this.state={...this.state,...change};this.listeners.forEach(fn=>fn())}
   private clear(...keys:(keyof Reads)[]){for(const key of keys){this.serial[key]++;this.patch({[key]:empty()} as Partial<State>)}}
-  private remember(){const {view,executionId,processId,timelineFilters}=this.state;this.patch({history:[...this.state.history,{view,executionId,processId,timelineFilters:structuredClone(timelineFilters)}]})}
+  private remember(){const {view,executionId,processId,incidentProcessId,timelineFilters}=this.state;this.patch({history:[...this.state.history,{view,executionId,processId,incidentProcessId,timelineFilters:structuredClone(timelineFilters)}]})}
   private async read<K extends keyof Reads>(key:K,fetch:()=>Promise<BackendResult<Reads[K]>>,validate:(data:Reads[K])=>void):Promise<Reads[K]|undefined>{
     const serial=++this.serial[key];this.patch({[key]:{data:null,loading:true,error:''}} as Partial<State>)
     try{const data=value(await fetch());if(serial!==this.serial[key])return;validate(data);const saved=structuredClone(data);this.patch({[key]:{data:saved,loading:false,error:''}} as Partial<State>);return saved}
@@ -100,7 +110,8 @@ export class BackendResultModel {
     return this.read('children',()=>this.api.listExecutions({path:{job_id:this.job.job_id},query:{execution_type:type,parent_execution_id:id,limit:100,...(cursor?{cursor}:{})}}),page=>this.page(page,type,id))
   }
   clearEvidence(){this.clear('event','source');this.patch({eventId:''})}
-  showIncidents(processId=''){this.clear('detail','children','timeline','event','source');this.patch({view:'incidents',executionId:'',processId:'',incidentProcessId:processId,eventId:'',history:[]})}
+  // -405: one process's candidates opened from the list·detail·timeline keep the way back; the whole list (menu) starts fresh
+  showIncidents(processId=''){if(processId&&this.state.view!=='incidents')this.remember();this.clear('detail','children','timeline','event','source');this.patch({view:'incidents',executionId:'',processId:'',incidentProcessId:processId,eventId:'',...(processId?{}:{history:[]})})}
   backToList(){this.clear('detail','children','timeline','event','source');this.patch({view:'list',executionId:'',processId:'',eventId:'',history:[]})}
   openTimeline(){const row=this.state.detail.data;if(row?.execution_type!=='process')return;if(this.state.view!=='timeline')this.remember();this.patch({view:'timeline',processId:row.execution_id,timelineFilters:{}});return this.timeline({})}
   openExecutionTimeline(id:string,filters:TimelineFilters={}){
@@ -112,7 +123,7 @@ export class BackendResultModel {
   back(){
     const history=this.state.history,step=history.at(-1)
     if(!step)return this.backToList()
-    const done=step.view==='detail'?this.selectExecution(step.executionId):step.view==='timeline'?this.openExecutionTimeline(step.processId,step.timelineFilters):step.view==='incidents'?this.showIncidents():this.backToList()
+    const done=step.view==='detail'?this.selectExecution(step.executionId):step.view==='timeline'?this.openExecutionTimeline(step.processId,step.timelineFilters):step.view==='incidents'?this.showIncidents(step.incidentProcessId):this.backToList()
     this.patch({history:history.slice(0,-1)})  // the calls above remembered the screen being left; going back drops it instead
     return done
   }
