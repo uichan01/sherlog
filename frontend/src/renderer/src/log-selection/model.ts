@@ -53,7 +53,7 @@ export class SelectionModel {
       this.pendingDraft=null
       this.patch({modules:registration.modules,moduleId:selected?.id||'',month:draft?.month||registration.initialMonth,date:restored?draft!.date:'',registering:false})
       if(selected)await this.loadMonth(!restored)
-      if(draft?.moduleId&&!restored&&request===this.registerRequest)this.patch({dateNotice:'보관한 모듈의 경로나 접근 상태 변경됨 · 모듈과 날짜 다시 선택'})
+      if(draft?.moduleId&&!restored&&request===this.registerRequest)this.patch({dateNotice:'모듈 변경됨 · 다시 선택'})
     }catch(error){if(request===this.registerRequest)this.patch({registering:false,registrationError:error instanceof Error?error.message:'등록된 설정 조회 실패'})}
   }
   snapshot = (): SelectionState => this.state
@@ -99,7 +99,7 @@ export class SelectionModel {
       const date = this.state.date
       // a date picked in another month stays picked while the user browses (the backend keeps it across month moves)
       const available = Boolean(date && (!date.startsWith(this.state.month.replace('-', '')) || days.some(day => day.date === date && day.hasLogs)))
-      this.patch({ days, calendarLoading: false, date: available ? date : '', dateNotice: date && !available ? '선택한 모듈에 이 날짜의 로그 폴더 없음 · 다른 날짜 선택' : '' })
+      this.patch({ days, calendarLoading: false, date: available ? date : '', dateNotice: date && !available ? '해당 날짜 로그 없음' : '' })
       if (this.state.date) await this.loadSummary()
     } catch (error) {
       if (request === this.calendarRequest) this.patch({ calendarError: this.source==='backend'&&error instanceof Error?error.message:'날짜 목록 조회 실패', calendarLoading: false })
@@ -141,10 +141,10 @@ export class SelectionModel {
   }
   blockedReason(): string {
     const state = this.state
-    if (state.registering) return '저장된 모듈과 접근 상태 확인 중'
-    if (state.registrationError) return '설정·접근 상태 다시 조회 필요'
-    if (!state.modules.length) return this.source==='backend'?'분석 설정에서 모듈과 로그 경로 등록 필요':'로그 폴더 등록 필요'
-    if (!state.moduleId) return state.modules.some(m => m.access === 'busy') ? '경로 조회가 바쁨 · 잠시 뒤 목록 새로고침' : '접근 가능한 모듈 없음 · 경로와 권한 확인'
+    if (state.registering) return '접근 상태 확인 중'
+    if (state.registrationError) return '다시 조회 필요'
+    if (!state.modules.length) return this.source==='backend'?'모듈·경로 등록 필요':'로그 폴더 등록 필요'
+    if (!state.moduleId) return state.modules.some(m => m.access === 'busy') ? '조회 중 · 새로고침' : '접근 가능 모듈 없음'
     if (state.calendarLoading) return '로그가 있는 날짜 조회 중'
     if (state.calendarError) return '날짜 목록 다시 조회 필요'
     if (!state.date) return '로그가 있는 날짜 선택 필요'
