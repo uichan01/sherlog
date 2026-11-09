@@ -155,14 +155,14 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
           <div className="home-calendar-grid" {...calendar.groupProps} aria-label={`${month} 분석 이력 날짜`}>
             {['일', '월', '화', '수', '목', '금', '토'].map(day => <span className="caption" key={day}>{day}</span>)}
             {monthCells(month).map((date, index) => date
-              ? <button key={date} className="home-day" {...calendar.dateProps(date)} aria-label={`${formatDate(date)}${dates.has(date) ? ' 로그 있음 · 분석함' : ' 로그 없음'}`} aria-pressed={filter.date === date} onClick={() => change({ date: filter.date === date ? '' : date })}>
+              ? <button key={date} className={`home-day${dates.has(date) ? ' has-history' : ''}`} {...calendar.dateProps(date)} aria-label={`${formatDate(date)}${dates.has(date) ? ' 로그 있음 · 분석함' : ' 로그 없음'}`} aria-pressed={filter.date === date} onClick={() => change({ date: filter.date === date ? '' : date })}>
                 {Number(date.slice(6))}{dates.has(date) && <span className="home-history-dot" aria-hidden="true" />}
               </button>
               : <span key={`empty-${index}`} />)}
           </div>
           <div className="home-calendar-legends caption" aria-label="달력 표시 안내">
             <span><i className="home-calendar-key is-log" aria-hidden="true" />로그 있음</span>
-            <span><i className="home-calendar-key is-analyzed" aria-hidden="true" />분석함</span>
+            <span><i className="home-calendar-history-key" aria-hidden="true" />분석함</span>
           </div>
           <p className="caption">날짜를 누르면 그날 로그의 분석만 보임</p>
           {filter.date && <p className="caption">{formatDate(filter.date)} 이력만 표시 중</p>}
