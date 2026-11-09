@@ -4,16 +4,16 @@
 import { operationIds } from '../../shared/api-types'
 import type { BackendApi, BackendResult, ConnectionStatus } from '../../shared/backend'
 import type { DesktopApi, FolderSelection } from '../../shared/desktop'
-import { prepareOperation, validResponse } from '../../main/backend-protocol'
+import { prepareOperation, validResponse, OperationInputError, type InputIssue } from '../../main/backend-protocol'
 
-function localError(code: string, status = 0): BackendResult<never> {
+function localError(code: string, status = 0, details: InputIssue[] = []): BackendResult<never> {
   return { ok: false, status, error: { code, message: '백엔드 연결 상태와 요청 확인 필요',
-    retryable: true, request_id: crypto.randomUUID(), details: [] } }
+    retryable: code !== 'VALIDATION_ERROR', request_id: crypto.randomUUID(), details } }
 }
 
 async function invoke(operationId: string, input: unknown): Promise<BackendResult<unknown>> {
   let prepared: ReturnType<typeof prepareOperation>
-  try { prepared = prepareOperation(operationId, input) } catch { return localError('VALIDATION_ERROR', 422) }
+  try { prepared = prepareOperation(operationId, input) } catch (error) { return localError('VALIDATION_ERROR', 422, error instanceof OperationInputError ? error.details : []) }
   const timeout = operationId === 'proposeProfile' ? 930_000 : operationId === 'createAnalysis' ? 130_000 : operationId === 'validateProfile' ? (JSON.parse(prepared.body || '{}').full ? 650_000 : 70_000) : 10_000
   let response: Response
   try {

@@ -77,3 +77,10 @@ AI 생성의 전체 기간 시험 파싱은 실패할 때마다 `unparsed_lines`
 AI 후보 생성 요청에는 선택적 `progress_id`(UUID)를 보낼 수 있다. `GET /api/profiles/proposals/progress?progress_id=...`는 파일 확인→표본 읽기→AI 입력 준비→세 로그 종류 생성→표본 검증→저장의 **완료된 단계**와 0~100%를 반환한다. LLM 응답 대기 시간의 예상 완료율은 아니므로 한 단계에서 퍼센트가 멈출 수 있다. 식별자가 다르면 다른 요청의 진행 상태를 반환하지 않는다. 생성 요청이 끝나면 성공 또는 실패 상태가 남고 새 요청이 시작되면 덮어쓴다.
 
 기존 실행 중인 백엔드는 새 `full` 필드를 모른다. 빠른 검증은 `full`을 생략하고, 전체 기간 검증을 사용하려면 앱의 Python 분석 엔진을 재시작해야 한다. `VALIDATION_ERROR` 화면에는 서버 검사 영역과 요청 ID를 표시한다.
+
+
+## 수동 입력 오류 위치 (-476)
+
+2026-11-09 로컬 구현·검증, MR·dev 병합 전. `POST /api/profiles`와 `PUT /api/profiles/draft`의 422 `VALIDATION_ERROR`는 기존 `details`에 `body.profile.log_types[0].rules[0].regex` 같은 위치와 고정된 안내를 최대 8개 제공한다. 누락 항목은 필수 입력 안내, 정규식 컴파일 실패는 정규식 문법 안내, 그 밖의 모델 조건은 형식·규칙 조건 안내다. 모델 전체 조건은 관련 상위 위치까지만 표시할 수 있다.
+
+허용된 모델 필드 이름과 배열 번호만 사용한다. Pydantic의 input/msg/ctx, 정규식 원문, 임의 사전 키는 응답에 포함하지 않는다. 다른 endpoint의 입력 오류 정책과 실제 정규식·저장·ETag 판정은 유지한다. 기존 ErrorDetail DTO 안의 보완이며 생성 타입과 API 계약 변경은 없다.

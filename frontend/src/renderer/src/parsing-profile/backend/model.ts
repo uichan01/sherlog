@@ -1,29 +1,31 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiParsingProfile, ApiProfileRecord, ApiProfileSummaryPage, ApiProfileValidation } from '../../../../shared/api-types.ts'
 import type { LogSelection } from '../../log-selection/types.ts'
+import { manualError, type ManualError } from './manualErrors.ts'
 
 export type ProfileApi = Pick<BackendApi,'getSettings'|'listProfiles'|'getProfile'|'createProfile'|'replaceProfileDraft'|'validateProfile'|'approveProfile'|'deleteProfile'>
 export type StatusFilter = '' | 'draft' | 'validated' | 'approved'
-class RequestError extends Error { code: string; constructor(code: string,message: string){super(message);this.code=code} }
+class RequestError extends Error { code: string; response?: Extract<BackendResult<never>,{ok:false}>['error']; constructor(code: string,message: string,response?: Extract<BackendResult<never>,{ok:false}>['error']){super(message);this.code=code;this.response=response} }
 const messages: Record<string,string> = {EDIT_CONFLICT:'다른 곳에서 프로파일이 변경됨 · 입력은 유지함 · 편집을 취소하고 최신 프로파일을 다시 조회 필요',REVALIDATION_REQUIRED:'규칙·설정·표본이 바뀜 · 현재 파일로 다시 검증 필요',CURSOR_STALE:'프로파일 목록이 바뀜 · 첫 페이지부터 다시 조회 필요',BUSY:'다른 표본 검증이 진행 중 · 잠시 후 다시 시도 필요',QUERY_BUDGET_EXCEEDED:'표본 검증 시간이 초과됨 · 파일과 규칙 확인 필요',BACKEND_NOT_READY:'분석 엔진이 준비되지 않음 · 연결 상태 확인 필요',BACKEND_REQUEST_FAILED:'분석 엔진 연결이 끊김 · 분석 엔진을 다시 연결한 뒤 다시 시도 필요',RESOURCE_NOT_FOUND:'프로파일이나 등록된 모듈 찾기 실패 · 최신 목록과 설정 확인 필요',VALIDATION_ERROR:'요청 입력 형식이 맞지 않음 · 앱과 분석 엔진을 재시작해 버전을 맞춘 뒤 다시 시도하세요. 계속되면 선택 날짜·모듈과 입력값을 확인하세요'}
 // -394: what a manual registration's refusal means for the person who typed the rules
 const createMessages: Record<string,string> = {VALIDATION_ERROR:'규칙 JSON이 서버 형식 검사를 통과하지 못함 · 각 항목의 log_type·file_patterns·header·rules와 정규식 확인 필요',RESOURCE_IN_USE:'같은 이름·버전의 프로파일이 이미 있음 · 버전을 올려 저장 필요'}
-function result<T>(response: BackendResult<T>, own: Record<string,string> = {}): T {if(response.ok)return response.data;const error=response.error,details=(error.details||[]).slice(0,5).map(item=>[item.field,item.reason].filter(Boolean).join(': ')).join(' · '),message=own[error.code]||messages[error.code]||`프로파일 요청 실패 (${error.code})`;throw new RequestError(error.code,`${message}${details?` · 서버 검사: ${details}`:''}${error.request_id?` (요청 ID: ${error.request_id})`:''}`)}
+function result<T>(response: BackendResult<T>, own: Record<string,string> = {}): T {if(response.ok)return response.data;const error=response.error,details=(error.details||[]).slice(0,5).map(item=>[item.field,item.reason].filter(Boolean).join(': ')).join(' · '),message=own[error.code]||messages[error.code]||`프로파일 요청 실패 (${error.code})`;throw new RequestError(error.code,`${message}${details?` · 서버 검사: ${details}`:''}${error.request_id?` (요청 ID: ${error.request_id})`:''}`,error)}
 function tagged<T>(response: BackendResult<T>, own?: Record<string,string>) {const value=result(response,own);if(!response.ok||!response.etag)throw Error('편집 토큰(ETag)이 없음 · 다시 조회 필요');return {value,etag:response.etag}}
 export function reportAllows(validation: ApiProfileValidation | null) {
   if(!validation)return false
   const kinds=new Map(validation.report.log_types.map(row=>[row.log_type,row])),alarm=kinds.get('alarm')
   return validation.report.can_proceed && ['sequence','submodule'].every(kind=>kinds.has(kind)&&kinds.get(kind)!.verdict!=='none') && (Boolean(alarm&&alarm.verdict!=='none'&&!Object.keys(alarm.failed_files||{}).length)||validation.allow_alarm_unavailable)
 }
-interface State { page:ApiProfileSummaryPage|null; filter:StatusFilter; listing:boolean; listError:string; record:ApiProfileRecord|null; selectedId:string; etag:string; loading:boolean; working:boolean; error:string; notice:string; live:ApiProfileValidation|null; fresh:boolean; allowAlarm:boolean; warningsAccepted:boolean; conflict:boolean }
+interface State { manualError:ManualError|null; page:ApiProfileSummaryPage|null; filter:StatusFilter; listing:boolean; listError:string; record:ApiProfileRecord|null; selectedId:string; etag:string; loading:boolean; working:boolean; error:string; notice:string; live:ApiProfileValidation|null; fresh:boolean; allowAlarm:boolean; warningsAccepted:boolean; conflict:boolean }
 export class BackendProfileModel {
-  private state:State={page:null,filter:'',listing:false,listError:'',record:null,selectedId:'',etag:'',loading:false,working:false,error:'',notice:'',live:null,fresh:false,allowAlarm:false,warningsAccepted:false,conflict:false}
+  private state:State={manualError:null,page:null,filter:'',listing:false,listError:'',record:null,selectedId:'',etag:'',loading:false,working:false,error:'',notice:'',live:null,fresh:false,allowAlarm:false,warningsAccepted:false,conflict:false}
   private listeners=new Set<()=>void>();private listSerial=0;private detailSerial=0;private mutationSerial=0
   private api:ProfileApi;private logs:LogSelection
   constructor(api:ProfileApi,logs:LogSelection){this.api=api;this.logs=structuredClone(logs)}
   snapshot=()=>this.state
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
   private patch(change:Partial<State>){this.state={...this.state,...change};this.listeners.forEach(fn=>fn())}
+  clearManualError(){this.patch({manualError:null})}
   busy(){return this.state.working||this.state.loading}
   async load(cursor?:string){
     const serial=++this.listSerial,filter=this.state.filter;this.patch({listing:true,listError:''})
@@ -61,20 +63,20 @@ export class BackendProfileModel {
   // Replaces the selected draft's rules; the old proof is invalid from the start.
   async save(profile:ApiParsingProfile):Promise<boolean>{
     if(this.busy()||this.state.conflict||!this.state.record||this.state.record.profile.status==='approved')return false
-    const serial=++this.mutationSerial,id=this.state.selectedId;this.patch({working:true,error:'',notice:'',fresh:false,live:null,warningsAccepted:false})
+    const serial=++this.mutationSerial,id=this.state.selectedId;this.patch({manualError:null,working:true,error:'',notice:'',fresh:false,live:null,warningsAccepted:false})
     try {const saved=tagged(await this.api.replaceProfileDraft({query:{profile_version:id},if_match:this.state.etag,body:{profile:structuredClone(profile)}}));if(serial!==this.mutationSerial)return false
       if(!this.matches(saved.value,profile)||saved.value.profile_version!==id)throw Error('저장 응답의 프로파일 ID가 다름')
       this.detailSerial++;this.patch({record:structuredClone(saved.value),selectedId:saved.value.profile_version,etag:saved.etag,working:false,conflict:false,notice:'프로파일을 저장함 · 현재 파일의 표본 확인 중'});await this.load();await this.validate();return true
-    }catch(error){if(serial===this.mutationSerial)this.fail(error);return false}
+    }catch(error){if(serial===this.mutationSerial){this.fail(error);const display=manualError(error instanceof RequestError&&error.response?error.response:{code:"SAVE_FAILED",message:"",details:[],retryable:false,request_id:""},profile.log_types);this.patch({error:display.summary,manualError:display})}return false}
   }
   // -394: '' when registered, else the reason for the editor. A refused registration keeps the current selection and its validation.
   async create(profile:ApiParsingProfile):Promise<string>{
     if(this.busy())return '요청이 진행 중'
-    const serial=++this.mutationSerial;this.patch({working:true,notice:''})
+    const serial=++this.mutationSerial;this.patch({manualError:null,working:true,notice:''})
     try {const saved=tagged(await this.api.createProfile({body:{profile:structuredClone(profile)}}),createMessages);if(serial!==this.mutationSerial)return ''
       if(!this.matches(saved.value,profile))throw Error('저장 응답의 프로파일이 다름')
       this.detailSerial++;this.patch({record:structuredClone(saved.value),selectedId:saved.value.profile_version,etag:saved.etag,working:false,error:'',conflict:false,live:null,fresh:false,warningsAccepted:false,notice:'프로파일을 저장함 · 현재 파일의 표본 확인 중'});await this.load();await this.validate();return ''
-    }catch(error){if(serial===this.mutationSerial)this.patch({working:false});return error instanceof Error?error.message:'프로파일 저장 실패'}
+    }catch(error){if(serial===this.mutationSerial)this.patch({working:false,manualError:manualError(error instanceof RequestError&&error.response?error.response:{code:'SAVE_FAILED',message:'',details:[],retryable:false,request_id:''},profile.log_types)});return error instanceof Error?error.message:'프로파일 저장 실패'}
   }
   private matches(saved:ApiProfileRecord,profile:ApiParsingProfile){return saved.profile.status==='draft'&&saved.profile.name===profile.name&&saved.profile.version===profile.version&&saved.profile.source===profile.source&&saved.validation===null}
   async validate(full=false){
