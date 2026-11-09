@@ -82,6 +82,7 @@
 .profile-alarm-path { overflow-wrap:anywhere; }
 .profile-empty-state { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-3); padding:var(--space-3); border:1px dashed var(--line-control); border-radius:var(--radius-m); }
 .profile-picker-dialog { width:min(840px,calc(100vw - 48px)); max-width:min(840px,calc(100vw - 48px)); }
+.profile-results .profile-row-icon { width:32px;height:32px;padding:6px;color:var(--fg); }  /* -479: same outline icon buttons as the baseline list */
 .profile-picker-dialog [data-slot='select-trigger'] { background:var(--fill-weak); color:var(--fg); border:1px solid var(--line-control); border-radius:var(--radius-s); padding:var(--space-2) 34px var(--space-2) var(--space-2); }
 .profile-picker-dialog .backend-profile-toolbar { align-items:flex-end; gap:var(--space-2); }
 .profile-picker-dialog .backend-profile-toolbar > label { gap:var(--space-1); }
