@@ -14,10 +14,11 @@ type Props = {
   delta: (value: number) => string             // 부호 붙은 차이
   reason: (value: string | null) => string
   deleted: number                             // 학습 표본 분석이 지워진 수(그 원문은 없음)
+  few: boolean                                // 서버 low_sample_count 경고가 이 항목에 있음(D06, 5개 미만)
 }
 
 // -494: 고른 칸 하나의 수치(값·σ, 색 막대)와 그 색을 정한 정상 기준. 통계는 서버 값 그대로 쓴다
-export function HeatCellDetail({ process, column, cell, item, version, format, delta, reason, deleted }: Props) {
+export function HeatCellDetail({ process, column, cell, item, version, format, delta, reason, deleted, few }: Props) {
   const sigma = cell.sigma
   const signed = sigma === null ? '' : `${sigma > 0 ? '+' : ''}${sigma.toLocaleString('ko-KR', { maximumFractionDigits: 3 })}σ`
   const outside = !!item && cell.value !== null && (cell.value < item.lower || cell.value > item.upper)
@@ -33,7 +34,7 @@ export function HeatCellDetail({ process, column, cell, item, version, format, d
       <dl>
         <dt>평균</dt><dd>{format(item.mean)}</dd>
         <dt>표준편차</dt><dd>{format(item.stddev)}</dd>
-        <dt>표본</dt><dd>{item.sample_count}개 · 최소 {format(item.min)} · 최대 {format(item.max)}</dd>
+        <dt>표본</dt><dd>{item.sample_count}개 · 최소 {format(item.min)} · 최대 {format(item.max)}{few && <span className="heat-outside">5개 미만</span>}</dd>
         <dt>허용 범위</dt><dd>{format(item.lower)} ~ {format(item.upper)} <span className="caption">({RANGE[item.range.mode] ?? item.range.mode})</span>{outside && <span className="heat-outside">범위 밖</span>}</dd>
       </dl>
       {deleted > 0 && <p className="caption">학습 표본 분석 {deleted}개 삭제됨 · 그 원문 없음</p>}
