@@ -29,7 +29,7 @@ export function SideNavigation({ current, onHome, onSettings, onResults, onAnoma
       const action = page === 'home' ? onHome : page === 'settings' ? onSettings : page === 'results' ? onResults : page === 'anomaly' ? onAnomaly : page === 'comparison' ? onComparison : page === 'patch' ? onPatch : page === 'heatmap' ? onHeatmap : undefined
       const active = page === current
       const unavailable = !active && !action
-      const reason = unavailable ? '확인할 분석 결과를 먼저 선택해 주세요.' : ''
+      const reason = unavailable ? '분석 결과를 먼저 선택' : ''
       return <button key={item.label} type="button" ref={page==='home'?homeRef:undefined} aria-label={item.label} aria-current={active?'page':undefined} className={active&&page==='anomaly'?'has-anomaly-scope':undefined} disabled={busy||unavailable} title={busy?'설정 처리 중에는 이동 불가':reason||undefined} onClick={action}>
         <item.Icon aria-hidden="true" /><span>{item.label}</span>{active&&page==='anomaly'&&<small className="app-anomaly-scope">{anomalyScope??'전체'}</small>}
       </button>
