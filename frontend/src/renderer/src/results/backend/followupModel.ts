@@ -111,7 +111,7 @@ export class FollowupModel {
         }
         next=row.parent_execution_id
       }
-      throw Error('공정에 연결되지 않은 독립 실행이에요. 원문 근거와 관련 실행 상세에서 확인해 주세요.')
+      throw Error('공정에 연결되지 않은 독립 실행이에요. 원문 근거에서 확인해 주세요.')
     }catch(error){if(current())this.patch({timelineProcess:{data:null,loading:false,error:error instanceof Error?error.message:'상위 공정을 조회하지 못했어요.'}})}
   }
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
