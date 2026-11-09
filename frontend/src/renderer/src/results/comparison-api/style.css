@@ -117,7 +117,6 @@
 .actual-module-required small { color: var(--fg-secondary); line-height: 1.5; }
 .actual-module-required .sh-button { flex: 0 0 auto; }
 .actual-module-options { min-height: 48px; padding: 0 var(--space-1); }
-.actual-module-options > .caption { flex: 1 1 300px; }
 .actual-module-workspace { align-items: start; }
 .result-main .actual-module-table-panel { min-width: 0; padding: 0; overflow: hidden; }
 .actual-module-table-panel .result-panel-heading { padding: var(--space-4); }
