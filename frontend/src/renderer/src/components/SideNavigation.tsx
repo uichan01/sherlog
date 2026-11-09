@@ -19,7 +19,7 @@ const groups = [
   ] },
 ] as const
 
-export function SideNavigation({ current, onHome, onSettings, onResults, onAnomaly, onComparison, onPatch, onHeatmap, actual = false, busy = false, homeRef, anomalyScope }: ResultLinks & {
+export function SideNavigation({ current, onHome, onSettings, onResults, onAnomaly, onComparison, onPatch, onHeatmap, busy = false, homeRef, anomalyScope }: ResultLinks & {
   current:'home'|'settings'|'results'|'anomaly'|'comparison'|'patch'|'heatmap'; onHome?:()=>void; onSettings?:()=>void; onResults?:()=>void; onAnomaly?:()=>void; onComparison?:()=>void; onPatch?:()=>void; onHeatmap?:()=>void; busy?:boolean; homeRef?:Ref<HTMLButtonElement>; anomalyScope?:'전체'|'특정 공정'
 }) {
   return <nav className="app-side-navigation" aria-label="분석 메뉴">{groups.map(group => <section key={group.label || 'home'} className="app-side-navigation-group" aria-label={group.label || undefined}>
@@ -29,7 +29,7 @@ export function SideNavigation({ current, onHome, onSettings, onResults, onAnoma
       const action = page === 'home' ? onHome : page === 'settings' ? onSettings : page === 'results' ? onResults : page === 'anomaly' ? onAnomaly : page === 'comparison' ? onComparison : page === 'patch' ? onPatch : page === 'heatmap' ? onHeatmap : undefined
       const active = page === current
       const unavailable = !active && !action
-      const reason = unavailable ? actual && (page==='comparison'||page==='patch'||page==='heatmap') ? '실제 결과의 비교 화면은 아직 연결되지 않음' : '분석 작업의 결과를 먼저 열기' : ''
+      const reason = unavailable ? '확인할 분석 결과를 먼저 선택해 주세요.' : ''
       return <button key={item.label} type="button" ref={page==='home'?homeRef:undefined} aria-label={item.label} aria-current={active?'page':undefined} className={active&&page==='anomaly'?'has-anomaly-scope':undefined} disabled={busy||unavailable} title={busy?'설정 처리 중에는 이동 불가':reason||undefined} onClick={action}>
         <item.Icon aria-hidden="true" /><span>{item.label}</span>{active&&page==='anomaly'&&<small className="app-anomaly-scope">{anomalyScope??'전체'}</small>}
       </button>

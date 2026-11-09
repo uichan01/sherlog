@@ -28,7 +28,7 @@ html body[data-scroll-locked] { overflow:visible!important; }
 .global-search-results button[aria-selected='true'] { background: var(--accent-weak); color: var(--accent-ink); }
 .global-search-results button:disabled { color: var(--fg-tertiary); cursor: default; }
 .global-search-results button span { display: grid; gap: 2px; min-width: 0; }
-.global-search-results strong { font-size: 13px; }
+.global-search-results strong { font-size: 13px;overflow-wrap:anywhere; }
 .global-search-results small { overflow: hidden; color: var(--fg-secondary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .global-search-results em { flex: none; color: var(--fg-tertiary); font-size: 10px; font-style: normal; }
 .global-search-results p { margin: 0; padding: var(--space-4); color: var(--fg-secondary); font-size: 12px; text-align: center; }
