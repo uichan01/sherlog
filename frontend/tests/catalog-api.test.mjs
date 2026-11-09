@@ -18,8 +18,8 @@ test('calendar follows all snapshot pages and validates real month, duplicates a
  const f=fixture();f.api.listLogDates=async({query})=>ok(query.cursor?page([{date:'20261016',analyzed:false}]):page([{date:'20261015',analyzed:true}],'second'))
  const a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal);assert.deepEqual((await a.getMonth('PM1','2026-10',signal)).map(day=>day.date),['20261015','20261016'])
  f.api.listLogDates=async()=>ok(page([{date:'20261115',analyzed:false}]))
- await assert.rejects(a.getMonth('PM1','2026-10',signal),/다른 날짜/)
- f.api.listLogDates=async()=>ok(page([],'repeat'));await assert.rejects(a.getMonth('PM1','2026-10',signal),/반복/)
+ await assert.rejects(a.getMonth('PM1','2026-10',signal),/날짜 목록 오류/)
+ f.api.listLogDates=async()=>ok(page([],'repeat'));await assert.rejects(a.getMonth('PM1','2026-10',signal),/날짜 목록 오류/)
 })
 test('-316: a date summary is the final total from one one-item page, without fabricating timestamps/recipes',async()=>{
  const f=fixture(),a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal);const result=await a.getSummary('PM1','20261015',signal)
@@ -29,13 +29,13 @@ test('-316: a date summary is the final total from one one-item page, without fa
 test('stale cursors and permissions are errors, never zero-file successes; a fresh full-list retry recovers',async()=>{
  const f=fixture(),a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal)
  const good=f.api.listCatalogFiles;f.api.listCatalogFiles=async()=>({ok:false,status:409,error:{code:'CURSOR_STALE'}})
- await assert.rejects(a.getSummary('PM1','20261015',signal),/처음부터/)
+ await assert.rejects(a.getSummary('PM1','20261015',signal),/목록 변경됨/)
  f.api.listCatalogFiles=good;assert.equal((await a.getSummary('PM1','20261015',signal)).file_count,101)
  f.api.listLogDates=async()=>({ok:false,status:403,error:{code:'ROOT_ACCESS_DENIED'}});await assert.rejects(a.getMonth('PM1','2026-10',signal),/권한/)
 })
 test('changed settings reject list queries until a fresh registration; failed/aborted startup never falls back',async()=>{
  const f=fixture(),a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal);f.change();await assert.rejects(a.getSummary('PM1','20261015',signal),/설정 변경/);await a.loadRegistered(signal);assert.equal((await a.getSummary('PM1','20261015',signal)).file_count,101)
- f.api.getConnectionStatus=async()=>({state:'failed'});await assert.rejects(a.loadRegistered(signal),/백엔드/)
+ f.api.getConnectionStatus=async()=>({state:'failed'});await assert.rejects(a.loadRegistered(signal),/연결 확인/)
  const abort=new AbortController();abort.abort();await assert.rejects(a.loadRegistered(abort.signal),{name:'AbortError'})
 })
 test('real selection model returns backend-only metadata and clears stale page replies on module/date changes',async()=>{
@@ -46,8 +46,8 @@ test('real selection model returns backend-only metadata and clears stale page r
 })
 test('wrong dates, a page that disagrees with its total and provisional totals fail validation',async()=>{
  const f=fixture(),a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal)
- for(const [files,total] of [[[{...file(),date:'20261016'}],1],[[file(),file()],2],[[],3],[[file()],-1]]){f.api.listCatalogFiles=async()=>ok({...page(files),total_files:total});await assert.rejects(a.getSummary('PM1','20261015',signal),/응답/)}
- f.api.listCatalogFiles=async()=>ok({items:[file()],page:{next_cursor:null,previous_cursor:null,provisional:true},total_files:1});await assert.rejects(a.getSummary('PM1','20261015',signal),/응답/)
+ for(const [files,total] of [[[{...file(),date:'20261016'}],1],[[file(),file()],2],[[],3],[[file()],-1]]){f.api.listCatalogFiles=async()=>ok({...page(files),total_files:total});await assert.rejects(a.getSummary('PM1','20261015',signal),/파일 목록 불일치/)}
+ f.api.listCatalogFiles=async()=>ok({items:[file()],page:{next_cursor:null,previous_cursor:null,provisional:true},total_files:1});await assert.rejects(a.getSummary('PM1','20261015',signal),/파일 목록 불일치/)
  f.api.listCatalogFiles=async()=>ok({...page([]),total_files:0});assert.equal((await a.getSummary('PM1','20261015',signal)).file_count,0)
 })
 
@@ -129,13 +129,13 @@ test('-341: still busy after one retry says the path scan is busy, never 확인 
  assert.equal(app.snapshot().checks.PM1,undefined);assert.equal(app.snapshot().checkErrors.PM1,'경로 조회가 바쁨 · 잠시 뒤 다시 확인')
  const selection=selectionModel(be.api);await selection.loadRegistered()
  assert.deepEqual(selection.snapshot().modules.map(row=>row.access),['busy','busy'])
- assert.equal(selection.blockedReason(),'경로 조회가 바쁨 · 잠시 뒤 목록 새로고침')
+ assert.equal(selection.blockedReason(),'조회 중 · 새로고침')
  app.dispose();selection.dispose()
 })
 test('-341: other check failures are not retried and still show as 확인 실패',async()=>{
  const be=limitedBackend();be.api.checkModule=async({query})=>{be.calls.push(`check ${query.module_id}`);return {ok:false,status:503,error:{code:'ROOT_UNAVAILABLE'}}}
  const selection=selectionModel(be.api);await selection.loadRegistered()
  assert.deepEqual(selection.snapshot().modules.map(row=>row.access),['error','error']);assert.deepEqual(be.calls,['check PM1','check PM2'])
- assert.equal(selection.blockedReason(),'접근 가능한 모듈 없음 · 경로와 권한 확인')
+ assert.equal(selection.blockedReason(),'접근 가능 모듈 없음')
  selection.dispose()
 })
