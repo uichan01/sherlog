@@ -1,7 +1,16 @@
-[2026/10/09 11:22:06.788][Module3] (  313-I-Func_code.cpp      ) [Submodule5] ===> Run FUNCTION9 mode.
-[2026/10/09 11:22:06.788][Module3] (  813-I-Func_code.cpp      ) wafer id : Wafer03
-[2026/10/09 11:22:06.798][Module3] (  404-I-Func_code.cpp      ) subfunction3 Start.
-[2026/10/09 11:22:06.841][Module3] (  147-I-Func_code.cpp      ) submodule3 temp : 30.8
-[2026/10/09 11:22:06.843][Module3] (  759-I-Func_code.cpp      ) subfunction3 End.
-[2026/10/09 11:22:06.846][Module3] (  553-I-Func_code.cpp      ) Runtime is 0.058(sec)
-[2026/10/09 11:22:06.851][Module3] (  821-I-Func_code.cpp      ) [Submodule5] ===> End FUNCTION9 mode [SUCCESS]
+[2026/10/09 11:06:15.929][Module3] (  117-I-Func_code.cpp      ) [Submodule5] ===> Run FUNCTION9 mode.
+[2026/10/09 11:06:15.929][Module3] (  410-I-Func_code.cpp      ) wafer id : Wafer18
+[2026/10/09 11:06:15.935][Module3] (  406-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/09 11:06:15.948][Module3] (  140-I-Func_code.cpp      ) submodule1 temp : 32.2
+[2026/10/09 11:06:15.949][Module3] (  718-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/09 11:06:15.952][Module3] (  217-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/09 11:06:16.032][Module3] (  565-I-Func_code.cpp      ) submodule5 temp : 36.2
+[2026/10/09 11:06:16.033][Module3] (  392-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/09 11:06:16.035][Module3] (  864-I-Func_code.cpp      ) Runtime is 0.106(sec)
+[2026/10/09 11:06:16.038][Module3] (  801-I-Func_code.cpp      ) [Submodule5] ===> End FUNCTION9 mode [SUCCESS]
+[2026/10/09 11:17:49.028][Module3] (  685-I-Func_code.cpp      ) [Submodule5] ===> Run FUNCTION114 arg1 arg2 mode.
+[2026/10/09 11:17:49.032][Module3] (  886-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/09 11:17:49.124][Module3] (  507-I-Func_code.cpp      ) submodule5 temp : 35.9
+[2026/10/09 11:17:49.125][Module3] (  666-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/09 11:17:49.126][Module3] (  430-I-Func_code.cpp      ) Runtime is 0.098(sec)
+[2026/10/09 11:17:49.132][Module3] (  643-I-Func_code.cpp      ) [Submodule5] ===> End FUNCTION114 mode [SUCCESS]

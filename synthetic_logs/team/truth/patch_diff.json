@@ -23,7 +23,7 @@
       "date": "20261010",
       "process_type": "PROC",
       "recipe": "TEST_RCP_02",
-      "runs": 7,
+      "runs": 6,
       "delta_ms": 60000,
       "step_no": 2,
       "step_name": "STEPNAME4"
@@ -34,7 +34,7 @@
       "date": "20261010",
       "process_type": "PROC",
       "recipe": "TEST_RCP_02",
-      "runs": 7,
+      "runs": 6,
       "delta_ms": 60000
     },
     {
@@ -45,7 +45,7 @@
       "level": "WARN",
       "message": "WARNING : transient wait, recovered",
       "a": 0,
-      "b": 7
+      "b": 6
     },
     {
       "item": "alarm_count",
@@ -101,7 +101,7 @@
       "date": "20261010",
       "process_type": "PROC",
       "recipe": "TEST_RCP_02",
-      "runs": 10,
+      "runs": 9,
       "delta_ms": 60000,
       "step_no": 2,
       "step_name": "STEPNAME4"
@@ -112,7 +112,7 @@
       "date": "20261010",
       "process_type": "PROC",
       "recipe": "TEST_RCP_02",
-      "runs": 10,
+      "runs": 9,
       "delta_ms": 60000
     },
     {
@@ -123,7 +123,7 @@
       "level": "WARN",
       "message": "WARNING : transient wait, recovered",
       "a": 0,
-      "b": 10
+      "b": 9
     },
     {
       "item": "alarm_count",

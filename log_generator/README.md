@@ -61,22 +61,37 @@ python log_generator/generate_site.py --output datasets/site-small --pms 3 --day
   20261006/PM1/sequence_00.log, Submodule1_00.log, FUNC_FNC_PROC_00.log, FUNC_FNC_POST_00.log, …   Base\날짜\모듈 폴더(1차 멘토링 구조)
   20261006/PM2/ …  20261006/PM3/ …  20261007/…                                                        폴더는 PMn, 로그 줄 머리는 [Modulen]
   Module1_alarm/20261006.log  Module2_alarm/ …  Module3_alarm/ …                                      PM마다 SCAMS 알람 루트
-  truth/labels.jsonl  processes.jsonl  metadata.json
+  truth/labels.jsonl  processes.jsonl  metadata.json  noise.json
 ```
 
 - 줄 모양과 줄별 정답은 `generate_dataset.py`의 `RunBuilder`를 그대로 씁니다. PM n의 줄 머리와 레시피 경로는 `Module<n>`입니다.
-- PM마다 공정(PROC → 2초 뒤 POST)을 날짜를 넘어 이어서 돌립니다. 공정 사이 대기는 15~45분, PM마다 하루 약 22장입니다. Step 길이는 레시피·Step마다 고정(PROC 60~300초, POST 30~120초)입니다.
+- PM마다 공정(PROC → 2초 뒤 POST)을 날짜를 넘어 이어서 돌립니다. 공정 사이 대기는 15~45분, PM마다 하루 약 22장입니다. Step 길이의 기준은 레시피·Step마다 고정(PROC 60~300초, POST 30~120초)이고, 실제 길이는 노이즈 N6만큼 흔들립니다.
 - 웨이퍼 배정(S15P31B107-171, 4차 멘토링): FOUP(LOT `DUMMYLOT001`, `DUMMYLOT002`, …)마다 웨이퍼 25장이고 로드 포트는 A·B·C를 차례로 씁니다. 웨이퍼 k(슬롯 k-1)는 PM ((k-1) mod PM 수)+1이 맡아, PM n 로그의 PROC 줄 웨이퍼 값은 늘 `LOT.<포트>0n`입니다(3대면 PM1이 슬롯 0·3·6…). PM마다 제 몫을 차례로 돌고 FOUP 경계에서 서로 기다리지 않습니다. POST 줄에는 LOT·웨이퍼가 없습니다.
 - PROC 안의 함수 Run 뒤에는 `wafer id : Wafer<k>` 줄이 있고, 한 공정 동안 값이 바뀌지 않습니다(멘토 더미는 줄마다 무작위).
 - 자정 넘김: PM1은 날이 바뀌기 전 마지막 PROC를 23시 50분대에 시작해 자정 뒤에 끝내고, POST는 다음 날 폴더에서 시작합니다(그 전 공정이 끝나면 그때까지 쉽니다).
-- 공정과 무관한 Submodule 함수 실행을 PM마다 시간당 10회 넣습니다. 같은 Submodule의 같은 함수가 겹치면 다시 뽑습니다. 다른 함수끼리는 지금 같은 Submodule에서 겹칠 수 있고, BE 2의 Subfunction 귀속에서 구조 후보가 됩니다(DATA 설계 10장 4번). -173에서 의도하지 않은 겹침은 없애고, 겹침은 정답에 표시한 노이즈로만 넣습니다.
-- 알람은 PM마다 날마다 공정과 무관한 4~6건입니다. 알람 줄의 PM 이름은 `PM<n>`이라 로그 줄 머리 이름(`Module<n>`)과 다릅니다. 분석 설정에서 모듈의 별칭(`aliases`)으로 잇습니다(`metadata.json`의 `pm_aliases`). 설정은 설비마다 알람 파일 하나라, 기본(PM마다 알람 루트)은 PM마다 설비를 하나씩(`EQ1`~`EQ3`) 등록합니다. `generate_site(..., alarm_layout="equipment")`면 설비 하나에 `alarm/YYYYMMDD.log` 하나로 씁니다.
+- 공정과 무관한 Submodule 함수 실행을 PM마다 시간당 10회 넣습니다. 같은 Submodule 안에서는 함수 실행이 다른 함수끼리도 겹치지 않게 다시 뽑습니다(-173). Subfunction 줄에는 함수 이름이 없어 겹치면 BE 2가 귀속을 가리지 못하기 때문입니다. 겹친 실행(N3)은 노이즈로도 넣지 않습니다(11-06 결정).
+- 알람은 PM마다 날마다 공정과 무관한 4~6건(노이즈 N4)입니다. 알람 줄의 PM 이름은 `PM<n>`이라 로그 줄 머리 이름(`Module<n>`)과 다릅니다. 분석 설정에서 모듈의 별칭(`aliases`)으로 잇습니다(`metadata.json`의 `pm_aliases`). 설정은 설비마다 알람 파일 하나라, 기본(PM마다 알람 루트)은 PM마다 설비를 하나씩(`EQ1`~`EQ3`) 등록합니다. `generate_site(..., alarm_layout="equipment")`면 설비 하나에 `alarm/YYYYMMDD.log` 하나로 씁니다.
 - `generate_site(..., scenarios={PM 번호: (시나리오, "HH:MM")})`는 첫날 그 시각 뒤 첫 공정을 `generate_dataset.py`의 그 시나리오 대상 공정으로 만듭니다. 사건 정답은 `truth/incidents.json`(핵심 오류·전파·관련 알람·확인할 곳, 근거는 출력 폴더 기준 `날짜/모듈 폴더/파일:행`·알람은 `alarm/날짜.log:행`, 원인은 가설)입니다. 넣을 자리가 없거나 없는 PM·시나리오면 오류를 냅니다.
 - 모든 파일은 CRLF·UTF-8이고, 기록이 없는 시간에는 시간 파일이 없습니다. 같은 시드면 바이트 단위로 같습니다.
 - 출력 폴더가 비어 있지 않으면, 이 생성기가 만든 폴더(`truth/metadata.json`의 `generator`)일 때만 지우고 다시 씁니다. 실제 로그 폴더를 잘못 가리켜도 지우지 않습니다.
 - `truth/labels.jsonl`은 모든 줄의 필드 정답입니다. `source_root`는 모듈 로그면 로그에 적힌 PM 이름(`Module1`), 알람이면 알람 루트 폴더 이름(`Module1_alarm`·`alarm`)이고, `source_file`은 출력 폴더 기준 상대 경로(`20261006/PM1/…`)입니다. 알람 줄의 `pm`은 별칭을 적용한 이름(`Module1`)입니다. backend의 `tests/test_site_generator.py`가 기본 프로파일로 읽은 결과와 비교합니다.
 - `truth/processes.jsonl`은 공정 하나(PROC·POST 따로, D03)에 한 줄입니다: `pm`·`folder`·`process_type`·`recipe`·`lot`·`wafer`·`slot`(POST는 비움)·`date`(시작 날짜)·`start_ts`·`end_ts`·`status`(End가 없으면 비움)·`scenario`(넣은 대상 공정만)·`evidence`(공정 파일의 시작 줄 `날짜/모듈 폴더/파일:행`). 테스트가 기본 프로파일로 읽은 공정 시작과 수·날짜·위치가 같은지 확인합니다.
-- 4차 멘토링 시나리오(-172), 노이즈(-173), 사이트 검증기(-174)는 뒤 작업입니다.
+- 4차 멘토링 시나리오(-172), 사이트 검증기(-174)는 뒤 작업입니다.
+
+#### 노이즈 (S15P31B107-173)
+
+사건이 아닌 흔들림을 넣고 정답에 노이즈로 표시해, 프로그램이 잘못 짚은 수(오탐)를 잴 수 있게 합니다(생성기 계획 5장). 비율은 `truth/metadata.json`의 `noise`, 실제로 넣은 위치는 `truth/noise.json`에 씁니다. 실제 규모 하루(`--day`)는 측정용이라 넣지 않습니다.
+
+| ID | 내용 | 기본 비율 | 정답 |
+|---|---|---|---|
+| N1 | 문자열 끝 줄바꿈이 남긴 빈 줄(10-29 멘토). 파서는 이벤트 없이 `blank`로만 셉니다(-231) | sequence에 같이 쓰지 않는 줄 5,000줄에 1 | `noise.json`의 `blank_lines`(빈 줄 위치) |
+| N1 | 메시지가 두 줄로 쪼개짐. 둘째 줄은 줄 머리 없이 메시지 끝 단어이고, 기본 프로파일(continuation 꺼짐)은 못 읽은 줄로 남깁니다. 모양은 가정(멘토 샘플 대기)이고 N5의 ERROR·WARNING 줄에만 생깁니다 | 그 줄의 1/16(전체로 약 50,000줄에 1) | `split_lines`, 둘째 줄의 줄별 정답 `noise: "N1"` |
+| N2 | PM이 쉬는 구간. 정시에 시작해 그 시간에는 그 PM의 파일이 없습니다. 앞 구간 02~11시, 뒤 구간 12~21시 안이라 자정 넘김과 겹치지 않습니다 | 날마다 1~2구간, 구간마다 2~3시간 | `idle` |
+| N4 | 공정과 무관한 알람 ACT·CLR(반은 RCV도) | PM마다 하루 4~6건 | `background_alarms`(ACT 위치), 알람 줄 정답 `noise: "N4"` |
+| N5 | 공정 시간 밖 함수의 복구된 `ERROR : Timeout Error` → `WARNING : retry after Timeout Error` → `Retry SUCCESS.` 공정 안이면 패치·모듈 비교가 고른 공정의 차이로 세므로 공정 시간 밖에만 둡니다 | 공정 밖 함수 실행의 1/60(PM마다 하루 약 2건) | `recovered_errors`(ERROR 위치), 세 줄의 정답 `noise: "N5"` |
+| N6 | Step 길이의 PM별 고정 차이와 흔들림. M1(Step 하나가 1~3초 김, 멘토: 1초 차이도 특이사항)보다 충분히 작게 둡니다 | PM별 ±150ms 안, σ 100ms(정상 기준 세트는 σ = 기준 × cv) | `step_offset_ms`, `step_jitter_ms`. `baseline_truth.json`의 평균에도 듭니다 |
+
+N3(같은 Submodule 안 겹친 실행)는 넣지 않습니다. backend의 `tests/test_site_generator.py`가 빈 줄·쪼개진 줄이 정답 위치에만 있는지, 기본 프로파일이 빈 줄을 건너뛰고 둘째 줄을 못 읽은 줄로 남기는지, 쉬는 구간에 파일이 없는지, N5가 공정 시간 밖이고 바로 뒤에 `Retry SUCCESS.`가 오는지, 로그에서 잰 Step 길이의 흔들림이 1초의 절반 안인지 확인합니다.
 
 ### 실제 규모 하루 (`--day`, S15P31B107-175)
 
@@ -87,7 +102,7 @@ python log_generator/generate_site.py --day --output datasets/site-day --pms 1 -
 
 파싱 속도·저장 측정용입니다(설계 문서 9장). PM 3대 × 1일, PM마다 약 176MB·205만 줄·파일 2,200여 개(Submodule 90개 + sequence·PROC·POST, 24시간)로 실제 환경 수치(하루 176MB·2,231개)에 맞춥니다. 3대를 만드는 데 2분쯤 걸립니다.
 
-- 공정은 사이트와 같게 짜고, 남은 시간은 Submodule마다 시간당 같은 바이트가 되게 공정과 무관한 함수 실행으로 채웁니다. Submodule 16 이상은 공급 생성기 15개의 함수 목록을 돌려 씁니다. 같은 Submodule의 같은 함수는 겹치지 않습니다.
+- 공정은 사이트와 같게 짜고, 남은 시간은 Submodule마다 시간당 같은 바이트가 되게 공정과 무관한 함수 실행으로 채웁니다. Submodule 16 이상은 공급 생성기 15개의 함수 목록을 돌려 씁니다. 같은 Submodule 안의 함수 실행은 다른 함수끼리도 겹치지 않습니다(-173). 노이즈는 넣지 않습니다.
 - 한 시간씩 만들어 바로 쓰므로 하루치를 메모리에 쌓지 않습니다. 시간을 넘긴 실행의 줄은 다음 시간 파일에 씁니다.
 - 줄별 정답·시나리오·알람 파일은 없습니다. 정답은 `truth/processes.jsonl`(위 사이트와 같은 형식)뿐입니다.
 - 측정: backend에서 `python -m parsing.bench "../datasets/site-day/{날짜}/PM1" 20261006 --workers 1 4 8`.
@@ -117,7 +132,7 @@ python log_generator/generate_site.py --ab --output datasets/patch-ab
 패치 비교는 고른 공정의 Run~End 안만 봅니다(-307). 그래서 세 차이 모두 패치한 레시피 PROC 공정 안에 넣습니다. 그 공정들을 고르면 차이가 모두 보이고, 공정 사이의 줄·알람은 비교에 들어가지 않습니다.
 
 - 이 밖의 줄은 A와 내용·시각이 같습니다. 새 줄의 난수를 A 줄을 다 뽑은 뒤에 쓰기 때문입니다. 더한 줄만큼 행 번호는 밀립니다. 파라미터 값 차이는 넣지 않았습니다(-211 범위 밖).
-- Step을 늘려 다음 공정이나 같은 함수 실행과 겹치게 되면 말없이 쓰지 않고 오류로 멈춥니다.
+- Step을 늘려 다음 공정이나 같은 Submodule의 함수 실행과 겹치게 되면 말없이 쓰지 않고 오류로 멈춥니다.
 - 차이 정답은 `B/truth/patch_diff.json`입니다. 목록에 없는 (PM, 날짜, 항목)은 차이가 0입니다.
 
 ```json
@@ -141,7 +156,7 @@ python log_generator/generate_site.py --ab --output datasets/patch-ab
 | `event_count` | PM · 줄 날짜 · Submodule · 줄 문장 | A·B 줄 수 `a`·`b`(B는 그날 패치한 공정 수와 같습니다) |
 | `alarm_count` | 알람 줄의 PM 이름 `alarm_pm` · 알람 파일 날짜 · 알람 ID | A·B의 그날 ACT 줄 수 `a`·`b`(차이 3건은 모두 패치한 공정 안) |
 
-backend의 `tests/test_site_generator.py`가 두 세트에서 Step·공정 시간, (PM·날짜·Submodule·종류·수준)별 줄 수, 알람 ID별 ACT 수를 직접 세어 차이가 이 파일과 같고 나머지는 같은지, A의 줄이 B에 모두 그대로 있는지 확인합니다. B도 기본 프로파일로 모든 줄을 정답대로 읽고 같은 함수·공정이 겹치지 않는지 사이트와 같은 테스트를 거칩니다.
+backend의 `tests/test_site_generator.py`가 두 세트에서 Step·공정 시간, (PM·날짜·Submodule·종류·수준)별 줄 수, 알람 ID별 ACT 수를 직접 세어 차이가 이 파일과 같고 나머지는 같은지, A의 줄이 B에 모두 그대로 있는지 확인합니다. B도 기본 프로파일로 모든 줄을 정답대로 읽고 같은 Submodule의 함수 실행·공정이 겹치지 않는지 사이트와 같은 테스트를 거칩니다. 노이즈는 A·B가 같고(빈 줄은 만든 순서대로 뽑아 B에 더한 줄 뒤에만 더 생길 수 있음), 노이즈 줄은 패치 차이로 세지 않습니다.
 
 ### 정상 기준 세트 (`--baseline`, S15P31B107-240)
 
@@ -150,7 +165,7 @@ python log_generator/generate_site.py --baseline --output datasets/baseline-set
 python log_generator/generate_site.py --baseline --output datasets/baseline-set --pms 3 --days 3 --cv 0.05
 ```
 
-정상 기준 편차·σ 히트맵(-82)과 모듈 비교(-83)의 계산을 검증하는 데이터입니다. 보통 사이트는 Step 길이가 레시피·Step마다 고정이라 σ가 0입니다. 이 세트는 Step 길이를 공정마다 평균 = 그 고정값, σ = 평균 × `--cv`(기본 5%)인 정규분포로 뽑습니다. 기본은 PM 3대 × 3일이고, 앞 2일(10-06~07)은 기준 기간, 마지막 날(10-08)은 비교 기간입니다.
+정상 기준 편차·σ 히트맵(-82)과 모듈 비교(-83)의 계산을 검증하는 데이터입니다. 보통 사이트는 Step 길이가 레시피·Step마다 정한 기준에서 N6(σ 100ms)만큼만 흔들립니다. 이 세트는 Step 길이를 공정마다 평균 = 그 고정값, σ = 평균 × `--cv`(기본 5%)인 정규분포로 뽑습니다. 기본은 PM 3대 × 3일이고, 앞 2일(10-06~07)은 기준 기간, 마지막 날(10-08)은 비교 기간입니다.
 
 - 비교 기간에는 `BASELINE_SHIFT` 한 항목만 평균이 20% 깁니다: Module2(폴더 PM2) `TEST_RCP_01` PROC Step 3(`Pressure`, 평균 86초 → 103.2초, 약 4σ). 다른 항목은 기준 기간과 같은 분포입니다.
 - Step 길이는 따로 뽑는 난수라 레시피 고르기·알람 같은 다른 뽑기 규칙은 보통 사이트와 같습니다. 길이가 달라지므로 공정 시작 시각은 보통 사이트와 다릅니다.
@@ -194,6 +209,7 @@ python log_generator/generate_site.py --team   # 저장소의 synthetic_logs/tea
 | 10-10 | 패치 후(Step +60초, WARNING 줄, 알람 +3) | `truth/patch_diff.json` |
 
 - 모든 날의 Step 길이가 σ 5%로 흔들립니다(`--cv`). 그래서 비교 화면에 5% 근처 색이 몇 칸 나올 수 있습니다.
+- 노이즈는 빈 줄(N1)·쉬는 구간(N2)·알람(N4)·복구 오류(N5)·PM별 Step 차이(N6)를 넣습니다. 쪼개진 메시지(N1)는 모양이 멘토 확인 전이고 AI 프로파일 초안의 전체 기간 시험(미파싱 0이어야 승인)을 막으므로 넣지 않습니다(11-09). 위치는 `truth/noise.json`, 개수는 폴더 `README.md`의 '사건이 아닌 것'에 있습니다.
 - 패치 전으로는 10-08을 씁니다. 10-09는 PM2의 Step이 늘어난 날이라 패치와 무관한 차이가 섞입니다.
 - 시나리오·정상 기준·패치는 서로 다른 날에만 넣습니다. 같은 날에 겹치면 정답이 서로를 망가뜨리므로 `generate_site`가 오류로 거부합니다.
 - 이 옵션을 더해도 다른 세트(보통 사이트·시연·A/B·정상 기준)의 로그는 바이트까지 같습니다. 정답 JSON·README는 저장소에 올리는 파일을 어느 OS에서 만들어도 같도록 LF로 씁니다(전에는 Windows에서 CRLF).

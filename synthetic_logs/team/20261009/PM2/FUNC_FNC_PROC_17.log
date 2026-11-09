@@ -1,18 +1,16 @@
-[2026/10/09 17:02:21.584][Module2] (  791-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT011_PJ1@261009170221/Module2/RUN/Process/Module2/Process/TEST/TEST_RCP_01.rcp DUMMYLOT011.B02 DUMMYLOT011 19 mode.
-[2026/10/09 17:02:21.763][Module2] (  672-I-Func_code.cpp      ) [FUNC_FNC_PROC] TempChk => Disabled!
-[2026/10/09 17:02:21.768][Module2] (  625-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] WaitEndALC is MODE_SUCCESS..
-[2026/10/09 17:02:22.768][Module2] (  434-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Prepare Process.
-[2026/10/09 17:02:23.768][Module2] (  496-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 1 Step [STEPNAME9] Process.
-[2026/10/09 17:05:52.961][Module2] (  854-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 2 Step [Ramp1] Process.
-[2026/10/09 17:08:20.195][Module2] (  850-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 3 Step [Pressure] Process.
-[2026/10/09 17:09:54.044][Module2] (  470-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 4 Step [Ramp2] Process.
-[2026/10/09 17:11:27.701][Module2] (  696-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 5 Step [Ramp1] Process.
-[2026/10/09 17:15:17.154][Module2] (  658-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 6 Step [STEPNAME4] Process.
-[2026/10/09 17:20:12.191][Module2] (  890-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 7 Step [Pressure] Process.
-[2026/10/09 17:23:22.312][Module2] (  465-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 8 Step [STEPNAME9] Process.
-[2026/10/09 17:26:47.582][Module2] (  173-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 9 Step [STEPNAME8] Process.
-[2026/10/09 17:30:51.289][Module2] (  308-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 10 Step [Ramp2] Process.
-[2026/10/09 17:34:27.251][Module2] (  701-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 11 Step [STEPNAME4] Process.
-[2026/10/09 17:37:25.929][Module2] (  116-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Post Process
-[2026/10/09 17:37:26.179][Module2] (  541-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> End  mode [SUCCESS]
-[2026/10/09 17:37:27.179][Module2] (  246-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run SUCCESS.
+[2026/10/09 17:23:20.054][Module2] (  644-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT009_PJ1@261009172320/Module2/RUN/Process/Module2/Process/TEST/TEST_RCP_03.rcp DUMMYLOT009.C02 DUMMYLOT009 1 mode.
+[2026/10/09 17:23:20.475][Module2] (  165-I-Func_code.cpp      ) [FUNC_FNC_PROC] TempChk => Disabled!
+[2026/10/09 17:23:20.480][Module2] (  687-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] WaitEndALC is MODE_SUCCESS..
+[2026/10/09 17:23:21.480][Module2] (  614-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Prepare Process.
+[2026/10/09 17:23:22.480][Module2] (  346-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 1 Step [STEPNAME5] Process.
+[2026/10/09 17:25:43.132][Module2] (  222-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 2 Step [STEPNAME4] Process.
+[2026/10/09 17:27:41.762][Module2] (  277-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 3 Step [Pressure] Process.
+[2026/10/09 17:30:08.754][Module2] (  318-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 4 Step [Etch] Process.
+[2026/10/09 17:34:16.268][Module2] (  382-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 5 Step [Dechuck] Process.
+[2026/10/09 17:35:21.770][Module2] (  680-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 6 Step [Dechuck] Process.
+[2026/10/09 17:38:08.980][Module2] (  836-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 7 Step [Ramp2] Process.
+[2026/10/09 17:39:40.217][Module2] (  302-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 8 Step [Ramp1] Process.
+[2026/10/09 17:42:23.565][Module2] (  800-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 9 Step [Ramp1] Process.
+[2026/10/09 17:44:46.568][Module2] (  151-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Post Process
+[2026/10/09 17:44:46.818][Module2] (  424-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> End  mode [SUCCESS]
+[2026/10/09 17:44:47.818][Module2] (  290-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run SUCCESS.

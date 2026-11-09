@@ -1,12 +1,15 @@
-[2026/10/07 23:42:24.539][Module1] (  808-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION119 mode.
-[2026/10/07 23:42:24.542][Module1] (  166-I-Func_code.cpp      ) subfunction2 Start.
-[2026/10/07 23:42:24.569][Module1] (  584-I-Func_code.cpp      ) submodule2 temp : 32.9
-[2026/10/07 23:42:24.572][Module1] (  558-I-Func_code.cpp      ) subfunction2 End.
-[2026/10/07 23:42:24.573][Module1] (  543-I-Func_code.cpp      ) subfunction5 Start.
-[2026/10/07 23:42:24.663][Module1] (  748-I-Func_code.cpp      ) submodule5 temp : 35.8
-[2026/10/07 23:42:24.665][Module1] (  611-I-Func_code.cpp      ) subfunction5 End.
-[2026/10/07 23:42:24.667][Module1] (  824-I-Func_code.cpp      ) subfunction5 Start.
-[2026/10/07 23:42:24.745][Module1] (  359-I-Func_code.cpp      ) submodule5 temp : 35.8
-[2026/10/07 23:42:24.746][Module1] (  137-I-Func_code.cpp      ) subfunction5 End.
-[2026/10/07 23:42:24.748][Module1] (  285-I-Func_code.cpp      ) Runtime is 0.209(sec)
-[2026/10/07 23:42:24.752][Module1] (  250-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION119 mode [SUCCESS]
+[2026/10/07 23:43:02.774][Module1] (  235-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION22 arg1 arg2 mode.
+[2026/10/07 23:43:02.783][Module1] (  718-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/07 23:43:02.848][Module1] (  504-I-Func_code.cpp      ) submodule4 temp : 32.2
+[2026/10/07 23:43:02.849][Module1] (  221-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/07 23:43:02.850][Module1] (  337-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 23:43:02.865][Module1] (  440-I-Func_code.cpp      ) submodule1 temp : 29.3
+[2026/10/07 23:43:02.868][Module1] (  628-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/07 23:43:02.872][Module1] (  406-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/07 23:43:02.885][Module1] (  631-I-Func_code.cpp      ) submodule1 temp : 29.0
+[2026/10/07 23:43:02.886][Module1] (  596-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/07 23:43:05.889][Module1] (  255-I-Func_code.cpp      ) ERROR : Timeout Error
+[2026/10/07 23:43:05.915][Module1] (  353-I-Func_code.cpp      ) WARNING : retry after Timeout Error
+[2026/10/07 23:43:05.931][Module1] (  319-I-Func_code.cpp      ) Retry SUCCESS.
+[2026/10/07 23:43:05.931][Module1] (  191-I-Func_code.cpp      ) Runtime is 3.157(sec)
+[2026/10/07 23:43:05.932][Module1] (  618-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION22 mode [SUCCESS]

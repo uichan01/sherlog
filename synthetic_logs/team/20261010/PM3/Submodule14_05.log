@@ -1,10 +1,21 @@
-[2026/10/10 05:32:45.971][Module3] (  823-I-Func_code.cpp      ) [Submodule14] ===> Run FUNCTION141 mode.
-[2026/10/10 05:32:45.971][Module3] (  868-I-Func_code.cpp      ) wafer id : Wafer09
-[2026/10/10 05:32:45.973][Module3] (  626-I-Func_code.cpp      ) subfunction5 Start.
-[2026/10/10 05:32:46.052][Module3] (  333-I-Func_code.cpp      ) submodule5 temp : 29.8
-[2026/10/10 05:32:46.055][Module3] (  224-I-Func_code.cpp      ) subfunction5 End.
-[2026/10/10 05:32:46.059][Module3] (  250-I-Func_code.cpp      ) subfunction5 Start.
-[2026/10/10 05:32:46.136][Module3] (  742-I-Func_code.cpp      ) submodule5 temp : 30.3
-[2026/10/10 05:32:46.137][Module3] (  739-I-Func_code.cpp      ) subfunction5 End.
-[2026/10/10 05:32:46.140][Module3] (  471-I-Func_code.cpp      ) Runtime is 0.169(sec)
-[2026/10/10 05:32:46.145][Module3] (  512-I-Func_code.cpp      ) [Submodule14] ===> End FUNCTION141 mode [SUCCESS]
+[2026/10/10 05:07:24.618][Module3] (  375-I-Func_code.cpp      ) [Submodule14] ===> Run FUNCTION140 arg1 arg2 mode.
+[2026/10/10 05:07:24.624][Module3] (  496-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/10 05:07:24.680][Module3] (  545-I-Func_code.cpp      ) submodule4 temp : 32.1
+[2026/10/10 05:07:24.681][Module3] (  796-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/10 05:07:24.682][Module3] (  664-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/10 05:07:24.704][Module3] (  347-I-Func_code.cpp      ) submodule2 temp : 29.7
+[2026/10/10 05:07:24.706][Module3] (  391-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/10 05:07:24.710][Module3] (  220-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/10 05:07:24.724][Module3] (  243-I-Func_code.cpp      ) submodule1 temp : 28.6
+[2026/10/10 05:07:24.727][Module3] (  452-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/10 05:07:24.730][Module3] (  678-I-Func_code.cpp      ) Runtime is 0.112(sec)
+[2026/10/10 05:07:24.735][Module3] (  369-I-Func_code.cpp      ) [Submodule14] ===> End FUNCTION140 mode [SUCCESS]
+[2026/10/10 05:42:47.455][Module3] (  835-I-Func_code.cpp      ) [Submodule14] ===> Run FUNCTION36 mode.
+[2026/10/10 05:42:47.461][Module3] (  127-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/10 05:42:47.528][Module3] (  813-I-Func_code.cpp      ) submodule4 temp : 32.1
+[2026/10/10 05:42:47.531][Module3] (  143-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/10 05:42:47.533][Module3] (  148-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/10 05:42:47.599][Module3] (  685-I-Func_code.cpp      ) submodule4 temp : 33.1
+[2026/10/10 05:42:47.600][Module3] (  156-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/10 05:42:47.603][Module3] (  169-I-Func_code.cpp      ) Runtime is 0.148(sec)
+[2026/10/10 05:42:47.612][Module3] (  336-I-Func_code.cpp      ) [Submodule14] ===> End FUNCTION36 mode [SUCCESS]

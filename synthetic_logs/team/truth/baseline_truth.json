@@ -22,14 +22,14 @@
       "key": "process",
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 31,
-        "mean_ms": 362399.452,
-        "sigma_ms": 9193.608
+        "count": 21,
+        "mean_ms": 362792.238,
+        "sigma_ms": 7610.861
       },
       "compare": {
         "count": 13,
-        "mean_ms": 361213.462,
-        "sigma_ms": 10729.036
+        "mean_ms": 360517.0,
+        "sigma_ms": 11531.549
       }
     },
     {
@@ -38,19 +38,19 @@
       "recipe": "TEST_ISD_01",
       "key": "step:1:STEPNAME8",
       "set": {
-        "mean_ms": 120000,
-        "sigma_ms": 6000.0
+        "mean_ms": 120139,
+        "sigma_ms": 6006.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 31,
-        "mean_ms": 119582.871,
-        "sigma_ms": 5080.482
+        "count": 21,
+        "mean_ms": 120597.476,
+        "sigma_ms": 5028.787
       },
       "compare": {
         "count": 13,
-        "mean_ms": 120570.385,
-        "sigma_ms": 6604.777
+        "mean_ms": 119604.385,
+        "sigma_ms": 7043.719
       }
     },
     {
@@ -59,19 +59,19 @@
       "recipe": "TEST_ISD_01",
       "key": "step:2:Ramp1",
       "set": {
-        "mean_ms": 116000,
-        "sigma_ms": 5800.0
+        "mean_ms": 116139,
+        "sigma_ms": 5806.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 31,
-        "mean_ms": 116677.258,
-        "sigma_ms": 6609.731
+        "count": 21,
+        "mean_ms": 115327.476,
+        "sigma_ms": 4477.288
       },
       "compare": {
         "count": 13,
-        "mean_ms": 115524.077,
-        "sigma_ms": 5392.364
+        "mean_ms": 115255.615,
+        "sigma_ms": 6059.486
       }
     },
     {
@@ -80,19 +80,19 @@
       "recipe": "TEST_ISD_01",
       "key": "step:3:Pressure",
       "set": {
-        "mean_ms": 94000,
-        "sigma_ms": 4700.0
+        "mean_ms": 94139,
+        "sigma_ms": 4706.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 31,
-        "mean_ms": 93319.065,
-        "sigma_ms": 4403.8
+        "count": 21,
+        "mean_ms": 94240.333,
+        "sigma_ms": 3486.308
       },
       "compare": {
         "count": 13,
-        "mean_ms": 93038.462,
-        "sigma_ms": 4943.594
+        "mean_ms": 93317.615,
+        "sigma_ms": 4733.129
       }
     },
     {
@@ -101,19 +101,19 @@
       "recipe": "TEST_ISD_01",
       "key": "step:4:Ramp1",
       "set": {
-        "mean_ms": 30000,
-        "sigma_ms": 1500.0
+        "mean_ms": 30139,
+        "sigma_ms": 1506.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 31,
-        "mean_ms": 30280.839,
-        "sigma_ms": 1785.432
+        "count": 21,
+        "mean_ms": 30009.905,
+        "sigma_ms": 1525.519
       },
       "compare": {
         "count": 13,
-        "mean_ms": 29517.462,
-        "sigma_ms": 1415.467
+        "mean_ms": 29788.615,
+        "sigma_ms": 1104.82
       }
     },
     {
@@ -123,14 +123,14 @@
       "key": "process",
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 336526.462,
-        "sigma_ms": 8812.393
+        "count": 12,
+        "mean_ms": 337686.167,
+        "sigma_ms": 6730.102
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 336106.889,
-        "sigma_ms": 5460.486
+        "count": 4,
+        "mean_ms": 338650.25,
+        "sigma_ms": 5789.957
       }
     },
     {
@@ -139,19 +139,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:1:Ramp1",
       "set": {
-        "mean_ms": 32000,
-        "sigma_ms": 1600.0
+        "mean_ms": 32139,
+        "sigma_ms": 1606.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 32402.308,
-        "sigma_ms": 1625.504
+        "count": 12,
+        "mean_ms": 32369.0,
+        "sigma_ms": 2211.267
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 32662.778,
-        "sigma_ms": 1333.745
+        "count": 4,
+        "mean_ms": 32488.0,
+        "sigma_ms": 1002.351
       }
     },
     {
@@ -160,19 +160,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:2:Dechuck",
       "set": {
-        "mean_ms": 62000,
-        "sigma_ms": 3100.0
+        "mean_ms": 62139,
+        "sigma_ms": 3106.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 62689.538,
-        "sigma_ms": 3799.926
+        "count": 12,
+        "mean_ms": 61894.417,
+        "sigma_ms": 3490.356
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 62365.222,
-        "sigma_ms": 3000.205
+        "count": 4,
+        "mean_ms": 61317.75,
+        "sigma_ms": 3206.022
       }
     },
     {
@@ -181,19 +181,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:3:STEPNAME9",
       "set": {
-        "mean_ms": 76000,
-        "sigma_ms": 3800.0
+        "mean_ms": 76139,
+        "sigma_ms": 3806.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 74290.231,
-        "sigma_ms": 3225.499
+        "count": 12,
+        "mean_ms": 77392.083,
+        "sigma_ms": 3182.323
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 74359.111,
-        "sigma_ms": 4215.734
+        "count": 4,
+        "mean_ms": 78784.25,
+        "sigma_ms": 2575.895
       }
     },
     {
@@ -202,19 +202,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:4:Etch",
       "set": {
-        "mean_ms": 101000,
-        "sigma_ms": 5050.0
+        "mean_ms": 101139,
+        "sigma_ms": 5056.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 103531.385,
-        "sigma_ms": 6261.274
+        "count": 12,
+        "mean_ms": 100177.167,
+        "sigma_ms": 2675.592
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 102064.444,
-        "sigma_ms": 5203.102
+        "count": 4,
+        "mean_ms": 101248.75,
+        "sigma_ms": 2114.592
       }
     },
     {
@@ -223,19 +223,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:5:STEPNAME9",
       "set": {
-        "mean_ms": 62000,
-        "sigma_ms": 3100.0
+        "mean_ms": 62139,
+        "sigma_ms": 3106.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 61035.615,
-        "sigma_ms": 3184.771
+        "count": 12,
+        "mean_ms": 63256.083,
+        "sigma_ms": 1430.08
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 62132.889,
-        "sigma_ms": 3594.299
+        "count": 4,
+        "mean_ms": 62312.0,
+        "sigma_ms": 3003.617
       }
     },
     {
@@ -245,14 +245,14 @@
       "key": "process",
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 21,
-        "mean_ms": 2065413.619,
-        "sigma_ms": 34346.663
+        "count": 11,
+        "mean_ms": 2074648.909,
+        "sigma_ms": 34284.605
       },
       "compare": {
         "count": 6,
-        "mean_ms": 2057062.667,
-        "sigma_ms": 32976.562
+        "mean_ms": 2054992.333,
+        "sigma_ms": 32388.58
       }
     },
     {
@@ -261,19 +261,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:10:Ramp2",
       "set": {
-        "mean_ms": 199000,
-        "sigma_ms": 9950.0
+        "mean_ms": 199139,
+        "sigma_ms": 9956.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 21,
-        "mean_ms": 199722.619,
-        "sigma_ms": 9665.519
+        "count": 11,
+        "mean_ms": 200133.636,
+        "sigma_ms": 7795.546
       },
       "compare": {
         "count": 6,
-        "mean_ms": 190577.167,
-        "sigma_ms": 3215.04
+        "mean_ms": 194514.333,
+        "sigma_ms": 11504.838
       }
     },
     {
@@ -282,19 +282,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:11:STEPNAME4",
       "set": {
-        "mean_ms": 167000,
-        "sigma_ms": 8350.0
+        "mean_ms": 167139,
+        "sigma_ms": 8356.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 21,
-        "mean_ms": 165621.381,
-        "sigma_ms": 7050.536
+        "count": 11,
+        "mean_ms": 172433.364,
+        "sigma_ms": 5475.72
       },
       "compare": {
         "count": 6,
-        "mean_ms": 168962.667,
-        "sigma_ms": 8732.886
+        "mean_ms": 173745.0,
+        "sigma_ms": 8850.65
       }
     },
     {
@@ -303,19 +303,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:1:STEPNAME9",
       "set": {
-        "mean_ms": 204000,
-        "sigma_ms": 10200.0
+        "mean_ms": 204139,
+        "sigma_ms": 10206.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 21,
-        "mean_ms": 202636.905,
-        "sigma_ms": 6999.872
+        "count": 11,
+        "mean_ms": 201711.455,
+        "sigma_ms": 12200.293
       },
       "compare": {
         "count": 6,
-        "mean_ms": 201267.333,
-        "sigma_ms": 8485.979
+        "mean_ms": 202090.833,
+        "sigma_ms": 7619.078
       }
     },
     {
@@ -324,19 +324,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:2:Ramp1",
       "set": {
-        "mean_ms": 142000,
-        "sigma_ms": 7100.0
+        "mean_ms": 142139,
+        "sigma_ms": 7106.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 21,
-        "mean_ms": 138733.429,
-        "sigma_ms": 6944.782
+        "count": 11,
+        "mean_ms": 144941.091,
+        "sigma_ms": 8660.885
       },
       "compare": {
         "count": 6,
-        "mean_ms": 142425.667,
-        "sigma_ms": 9369.162
+        "mean_ms": 145185.667,
+        "sigma_ms": 6268.119
       }
     },
     {
@@ -345,19 +345,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:3:Pressure",
       "set": {
-        "mean_ms": 86000,
-        "sigma_ms": 4300.0
+        "mean_ms": 86139,
+        "sigma_ms": 4306.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 21,
-        "mean_ms": 87292.381,
-        "sigma_ms": 4484.825
+        "count": 11,
+        "mean_ms": 87195.455,
+        "sigma_ms": 5188.955
       },
       "compare": {
         "count": 6,
-        "mean_ms": 85338.333,
-        "sigma_ms": 3345.405
+        "mean_ms": 81442.167,
+        "sigma_ms": 1881.961
       }
     },
     {
@@ -366,19 +366,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:4:Ramp2",
       "set": {
-        "mean_ms": 106000,
-        "sigma_ms": 5300.0
+        "mean_ms": 106139,
+        "sigma_ms": 5306.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 21,
-        "mean_ms": 106564.81,
-        "sigma_ms": 6440.608
+        "count": 11,
+        "mean_ms": 106525.364,
+        "sigma_ms": 7111.577
       },
       "compare": {
         "count": 6,
-        "mean_ms": 104056.833,
-        "sigma_ms": 5717.859
+        "mean_ms": 103349.167,
+        "sigma_ms": 5619.663
       }
     },
     {
@@ -387,19 +387,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:5:Ramp1",
       "set": {
-        "mean_ms": 225000,
-        "sigma_ms": 11250.0
+        "mean_ms": 225139,
+        "sigma_ms": 11256.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 21,
-        "mean_ms": 222874.619,
-        "sigma_ms": 12175.305
+        "count": 11,
+        "mean_ms": 219890.455,
+        "sigma_ms": 10834.88
       },
       "compare": {
         "count": 6,
-        "mean_ms": 225932.333,
-        "sigma_ms": 13766.01
+        "mean_ms": 216404.167,
+        "sigma_ms": 7193.379
       }
     },
     {
@@ -408,19 +408,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:6:STEPNAME4",
       "set": {
-        "mean_ms": 283000,
-        "sigma_ms": 14150.0
+        "mean_ms": 283139,
+        "sigma_ms": 14156.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 21,
-        "mean_ms": 289153.286,
-        "sigma_ms": 15509.277
+        "count": 11,
+        "mean_ms": 282632.818,
+        "sigma_ms": 12751.554
       },
       "compare": {
         "count": 6,
-        "mean_ms": 278262.5,
-        "sigma_ms": 4199.316
+        "mean_ms": 280314.333,
+        "sigma_ms": 16639.031
       }
     },
     {
@@ -429,19 +429,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:7:Pressure",
       "set": {
-        "mean_ms": 190000,
-        "sigma_ms": 9500.0
+        "mean_ms": 190139,
+        "sigma_ms": 9506.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 21,
-        "mean_ms": 190599.429,
-        "sigma_ms": 7518.203
+        "count": 11,
+        "mean_ms": 191705.727,
+        "sigma_ms": 13046.415
       },
       "compare": {
         "count": 6,
-        "mean_ms": 188082.167,
-        "sigma_ms": 7866.488
+        "mean_ms": 193394.5,
+        "sigma_ms": 6927.378
       }
     },
     {
@@ -450,19 +450,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:8:STEPNAME9",
       "set": {
-        "mean_ms": 201000,
-        "sigma_ms": 10050.0
+        "mean_ms": 201139,
+        "sigma_ms": 10056.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 21,
-        "mean_ms": 199069.476,
-        "sigma_ms": 9965.626
+        "count": 11,
+        "mean_ms": 201962.455,
+        "sigma_ms": 7130.96
       },
       "compare": {
         "count": 6,
-        "mean_ms": 202404.833,
-        "sigma_ms": 9100.317
+        "mean_ms": 202939.833,
+        "sigma_ms": 10763.073
       }
     },
     {
@@ -471,19 +471,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:9:STEPNAME8",
       "set": {
-        "mean_ms": 262000,
-        "sigma_ms": 13100.0
+        "mean_ms": 262139,
+        "sigma_ms": 13106.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 21,
-        "mean_ms": 260605.095,
-        "sigma_ms": 15261.603
+        "count": 11,
+        "mean_ms": 262973.091,
+        "sigma_ms": 14493.011
       },
       "compare": {
         "count": 6,
-        "mean_ms": 267263.333,
-        "sigma_ms": 5228.921
+        "mean_ms": 259125.167,
+        "sigma_ms": 7242.218
       }
     },
     {
@@ -493,14 +493,14 @@
       "key": "process",
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 1499998.538,
-        "sigma_ms": 23703.764
+        "count": 12,
+        "mean_ms": 1496422.0,
+        "sigma_ms": 34713.964
       },
       "compare": {
-        "count": 10,
-        "mean_ms": 1491806.7,
-        "sigma_ms": 29778.716
+        "count": 3,
+        "mean_ms": 1488237.667,
+        "sigma_ms": 9786.706
       }
     },
     {
@@ -509,19 +509,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:1:Ramp1",
       "set": {
-        "mean_ms": 177000,
-        "sigma_ms": 8850.0
+        "mean_ms": 177139,
+        "sigma_ms": 8856.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 172844.462,
-        "sigma_ms": 7023.536
+        "count": 12,
+        "mean_ms": 178537.083,
+        "sigma_ms": 10018.147
       },
       "compare": {
-        "count": 10,
-        "mean_ms": 179413.9,
-        "sigma_ms": 8987.113
+        "count": 3,
+        "mean_ms": 170175.0,
+        "sigma_ms": 5816.081
       }
     },
     {
@@ -530,19 +530,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:2:STEPNAME4",
       "set": {
-        "mean_ms": 241000,
-        "sigma_ms": 12050.0
+        "mean_ms": 241139,
+        "sigma_ms": 12056.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 245437.692,
-        "sigma_ms": 9813.142
+        "count": 12,
+        "mean_ms": 238070.583,
+        "sigma_ms": 10958.05
       },
       "compare": {
-        "count": 10,
-        "mean_ms": 240897.7,
-        "sigma_ms": 11679.925
+        "count": 3,
+        "mean_ms": 235971.333,
+        "sigma_ms": 7819.381
       }
     },
     {
@@ -551,19 +551,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:3:Pressure",
       "set": {
-        "mean_ms": 71000,
-        "sigma_ms": 3550.0
+        "mean_ms": 71139,
+        "sigma_ms": 3556.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 71970.538,
-        "sigma_ms": 2239.097
+        "count": 12,
+        "mean_ms": 71727.0,
+        "sigma_ms": 3255.647
       },
       "compare": {
-        "count": 10,
-        "mean_ms": 69483.6,
-        "sigma_ms": 2915.59
+        "count": 3,
+        "mean_ms": 72696.333,
+        "sigma_ms": 2282.032
       }
     },
     {
@@ -572,19 +572,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:4:STEPNAME8",
       "set": {
-        "mean_ms": 293000,
-        "sigma_ms": 14650.0
+        "mean_ms": 293139,
+        "sigma_ms": 14656.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 289905.462,
-        "sigma_ms": 11808.058
+        "count": 12,
+        "mean_ms": 302833.5,
+        "sigma_ms": 10726.372
       },
       "compare": {
-        "count": 10,
-        "mean_ms": 286903.4,
-        "sigma_ms": 13173.306
+        "count": 3,
+        "mean_ms": 294468.333,
+        "sigma_ms": 11735.354
       }
     },
     {
@@ -593,19 +593,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:5:STEPNAME4",
       "set": {
-        "mean_ms": 76000,
-        "sigma_ms": 3800.0
+        "mean_ms": 76139,
+        "sigma_ms": 3806.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 76607.923,
-        "sigma_ms": 4023.635
+        "count": 12,
+        "mean_ms": 76310.25,
+        "sigma_ms": 1871.522
       },
       "compare": {
-        "count": 10,
-        "mean_ms": 75575.4,
-        "sigma_ms": 3379.537
+        "count": 3,
+        "mean_ms": 73629.0,
+        "sigma_ms": 2686.283
       }
     },
     {
@@ -614,19 +614,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:6:STEPNAME9",
       "set": {
-        "mean_ms": 156000,
-        "sigma_ms": 7800.0
+        "mean_ms": 156139,
+        "sigma_ms": 7806.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 155718.769,
-        "sigma_ms": 9606.971
+        "count": 12,
+        "mean_ms": 154808.667,
+        "sigma_ms": 6263.17
       },
       "compare": {
-        "count": 10,
-        "mean_ms": 152613.0,
-        "sigma_ms": 8574.483
+        "count": 3,
+        "mean_ms": 150139.0,
+        "sigma_ms": 2741.971
       }
     },
     {
@@ -635,19 +635,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:7:STEPNAME5",
       "set": {
-        "mean_ms": 192000,
-        "sigma_ms": 9600.0
+        "mean_ms": 192139,
+        "sigma_ms": 9606.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 196057.615,
-        "sigma_ms": 9676.81
+        "count": 12,
+        "mean_ms": 191896.167,
+        "sigma_ms": 8221.734
       },
       "compare": {
-        "count": 10,
-        "mean_ms": 197059.5,
-        "sigma_ms": 11651.492
+        "count": 3,
+        "mean_ms": 203140.333,
+        "sigma_ms": 1254.603
       }
     },
     {
@@ -656,19 +656,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:8:STEPNAME6",
       "set": {
-        "mean_ms": 289000,
-        "sigma_ms": 14450.0
+        "mean_ms": 289139,
+        "sigma_ms": 14456.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 288922.231,
-        "sigma_ms": 12147.624
+        "count": 12,
+        "mean_ms": 279688.25,
+        "sigma_ms": 18414.3
       },
       "compare": {
-        "count": 10,
-        "mean_ms": 287333.4,
-        "sigma_ms": 21452.511
+        "count": 3,
+        "mean_ms": 285359.0,
+        "sigma_ms": 14116.358
       }
     },
     {
@@ -679,13 +679,13 @@
       "expected_shift_ms": 0,
       "baseline": {
         "count": 10,
-        "mean_ms": 1330564.4,
-        "sigma_ms": 25709.746
+        "mean_ms": 1321770.8,
+        "sigma_ms": 22127.809
       },
       "compare": {
-        "count": 6,
-        "mean_ms": 1321569.667,
-        "sigma_ms": 12390.811
+        "count": 8,
+        "mean_ms": 1324447.75,
+        "sigma_ms": 23621.791
       }
     },
     {
@@ -694,19 +694,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:1:STEPNAME5",
       "set": {
-        "mean_ms": 138000,
-        "sigma_ms": 6900.0
+        "mean_ms": 138139,
+        "sigma_ms": 6906.95
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 10,
-        "mean_ms": 133803.7,
-        "sigma_ms": 4725.731
+        "mean_ms": 141514.6,
+        "sigma_ms": 6872.143
       },
       "compare": {
-        "count": 6,
-        "mean_ms": 137005.333,
-        "sigma_ms": 5523.445
+        "count": 8,
+        "mean_ms": 140533.75,
+        "sigma_ms": 3837.609
       }
     },
     {
@@ -715,19 +715,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:2:STEPNAME4",
       "set": {
-        "mean_ms": 122000,
-        "sigma_ms": 6100.0
+        "mean_ms": 122139,
+        "sigma_ms": 6106.95
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 10,
-        "mean_ms": 121904.4,
-        "sigma_ms": 4929.491
+        "mean_ms": 119612.7,
+        "sigma_ms": 5821.356
       },
       "compare": {
-        "count": 6,
-        "mean_ms": 124696.333,
-        "sigma_ms": 6818.568
+        "count": 8,
+        "mean_ms": 123980.5,
+        "sigma_ms": 7460.021
       }
     },
     {
@@ -736,19 +736,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:3:Pressure",
       "set": {
-        "mean_ms": 161000,
-        "sigma_ms": 8050.0
+        "mean_ms": 161139,
+        "sigma_ms": 8056.95
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 10,
-        "mean_ms": 165990.7,
-        "sigma_ms": 7327.622
+        "mean_ms": 162702.6,
+        "sigma_ms": 7725.251
       },
       "compare": {
-        "count": 6,
-        "mean_ms": 157470.667,
-        "sigma_ms": 7448.814
+        "count": 8,
+        "mean_ms": 160444.75,
+        "sigma_ms": 3886.694
       }
     },
     {
@@ -757,19 +757,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:4:Etch",
       "set": {
-        "mean_ms": 247000,
-        "sigma_ms": 12350.0
+        "mean_ms": 247139,
+        "sigma_ms": 12356.95
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 10,
-        "mean_ms": 254584.5,
-        "sigma_ms": 11462.472
+        "mean_ms": 244103.7,
+        "sigma_ms": 13521.679
       },
       "compare": {
-        "count": 6,
-        "mean_ms": 250973.833,
-        "sigma_ms": 10816.039
+        "count": 8,
+        "mean_ms": 246210.875,
+        "sigma_ms": 16388.564
       }
     },
     {
@@ -778,19 +778,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:5:Dechuck",
       "set": {
-        "mean_ms": 71000,
-        "sigma_ms": 3550.0
+        "mean_ms": 71139,
+        "sigma_ms": 3556.95
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 10,
-        "mean_ms": 72756.0,
-        "sigma_ms": 1681.645
+        "mean_ms": 70971.3,
+        "sigma_ms": 2376.798
       },
       "compare": {
-        "count": 6,
-        "mean_ms": 70452.833,
-        "sigma_ms": 3801.434
+        "count": 8,
+        "mean_ms": 71649.375,
+        "sigma_ms": 2295.688
       }
     },
     {
@@ -799,19 +799,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:6:Dechuck",
       "set": {
-        "mean_ms": 177000,
-        "sigma_ms": 8850.0
+        "mean_ms": 177139,
+        "sigma_ms": 8856.95
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 10,
-        "mean_ms": 176648.4,
-        "sigma_ms": 8092.038
+        "mean_ms": 178300.9,
+        "sigma_ms": 5724.257
       },
       "compare": {
-        "count": 6,
-        "mean_ms": 179567.333,
-        "sigma_ms": 4673.482
+        "count": 8,
+        "mean_ms": 176533.75,
+        "sigma_ms": 9647.411
       }
     },
     {
@@ -820,19 +820,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:7:Ramp2",
       "set": {
-        "mean_ms": 93000,
-        "sigma_ms": 4650.0
+        "mean_ms": 93139,
+        "sigma_ms": 4656.95
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 10,
-        "mean_ms": 92290.6,
-        "sigma_ms": 4540.28
+        "mean_ms": 93359.0,
+        "sigma_ms": 2631.022
       },
       "compare": {
-        "count": 6,
-        "mean_ms": 93471.333,
-        "sigma_ms": 1548.592
+        "count": 8,
+        "mean_ms": 96326.375,
+        "sigma_ms": 4010.597
       }
     },
     {
@@ -841,19 +841,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:8:Ramp1",
       "set": {
-        "mean_ms": 163000,
-        "sigma_ms": 8150.0
+        "mean_ms": 163139,
+        "sigma_ms": 8156.95
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 10,
-        "mean_ms": 166518.8,
-        "sigma_ms": 5775.042
+        "mean_ms": 165526.8,
+        "sigma_ms": 9046.028
       },
       "compare": {
-        "count": 6,
-        "mean_ms": 162290.5,
-        "sigma_ms": 7025.197
+        "count": 8,
+        "mean_ms": 164190.25,
+        "sigma_ms": 5975.591
       }
     },
     {
@@ -862,19 +862,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:9:Ramp1",
       "set": {
-        "mean_ms": 143000,
-        "sigma_ms": 7150.0
+        "mean_ms": 143139,
+        "sigma_ms": 7156.95
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 10,
-        "mean_ms": 143499.4,
-        "sigma_ms": 9735.776
+        "mean_ms": 143085.6,
+        "sigma_ms": 4755.881
       },
       "compare": {
-        "count": 6,
-        "mean_ms": 143096.167,
-        "sigma_ms": 7086.652
+        "count": 8,
+        "mean_ms": 142099.0,
+        "sigma_ms": 5140.901
       }
     },
     {
@@ -884,14 +884,14 @@
       "key": "process",
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 35,
-        "mean_ms": 365425.743,
-        "sigma_ms": 10232.859
+        "count": 25,
+        "mean_ms": 362315.88,
+        "sigma_ms": 8376.218
       },
       "compare": {
-        "count": 16,
-        "mean_ms": 361681.312,
-        "sigma_ms": 10297.334
+        "count": 11,
+        "mean_ms": 358234.818,
+        "sigma_ms": 9857.161
       }
     },
     {
@@ -900,19 +900,19 @@
       "recipe": "TEST_ISD_01",
       "key": "step:1:STEPNAME8",
       "set": {
-        "mean_ms": 120000,
-        "sigma_ms": 6000.0
+        "mean_ms": 119890,
+        "sigma_ms": 5994.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 35,
-        "mean_ms": 122022.2,
-        "sigma_ms": 7163.811
+        "count": 25,
+        "mean_ms": 118336.72,
+        "sigma_ms": 6422.433
       },
       "compare": {
-        "count": 16,
-        "mean_ms": 117717.438,
-        "sigma_ms": 5402.366
+        "count": 11,
+        "mean_ms": 119117.364,
+        "sigma_ms": 6592.508
       }
     },
     {
@@ -921,19 +921,19 @@
       "recipe": "TEST_ISD_01",
       "key": "step:2:Ramp1",
       "set": {
-        "mean_ms": 116000,
-        "sigma_ms": 5800.0
+        "mean_ms": 115890,
+        "sigma_ms": 5794.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 35,
-        "mean_ms": 116714.229,
-        "sigma_ms": 6245.041
+        "count": 25,
+        "mean_ms": 117641.44,
+        "sigma_ms": 4784.684
       },
       "compare": {
-        "count": 16,
-        "mean_ms": 115842.25,
-        "sigma_ms": 5742.708
+        "count": 11,
+        "mean_ms": 114314.0,
+        "sigma_ms": 6434.674
       }
     },
     {
@@ -942,19 +942,19 @@
       "recipe": "TEST_ISD_01",
       "key": "step:3:Pressure",
       "set": {
-        "mean_ms": 94000,
-        "sigma_ms": 4700.0
+        "mean_ms": 93890,
+        "sigma_ms": 4694.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 35,
-        "mean_ms": 94199.286,
-        "sigma_ms": 5112.802
+        "count": 25,
+        "mean_ms": 93917.04,
+        "sigma_ms": 3760.823
       },
       "compare": {
-        "count": 16,
-        "mean_ms": 94954.125,
-        "sigma_ms": 5519.309
+        "count": 11,
+        "mean_ms": 92524.727,
+        "sigma_ms": 5825.595
       }
     },
     {
@@ -963,19 +963,19 @@
       "recipe": "TEST_ISD_01",
       "key": "step:4:Ramp1",
       "set": {
-        "mean_ms": 30000,
-        "sigma_ms": 1500.0
+        "mean_ms": 29890,
+        "sigma_ms": 1494.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 35,
-        "mean_ms": 29968.057,
-        "sigma_ms": 1294.627
+        "count": 25,
+        "mean_ms": 29837.6,
+        "sigma_ms": 1194.027
       },
       "compare": {
-        "count": 16,
-        "mean_ms": 30629.562,
-        "sigma_ms": 1351.036
+        "count": 11,
+        "mean_ms": 29699.818,
+        "sigma_ms": 1619.908
       }
     },
     {
@@ -985,14 +985,14 @@
       "key": "process",
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 330475.727,
-        "sigma_ms": 10984.63
+        "count": 10,
+        "mean_ms": 333306.9,
+        "sigma_ms": 8924.633
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 337683.0,
-        "sigma_ms": 4879.282
+        "count": 3,
+        "mean_ms": 332961.667,
+        "sigma_ms": 3826.815
       }
     },
     {
@@ -1001,19 +1001,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:1:Ramp1",
       "set": {
-        "mean_ms": 32000,
-        "sigma_ms": 1600.0
+        "mean_ms": 31890,
+        "sigma_ms": 1594.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 31650.909,
-        "sigma_ms": 1510.13
+        "count": 10,
+        "mean_ms": 31360.6,
+        "sigma_ms": 1873.096
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 32793.429,
-        "sigma_ms": 1774.332
+        "count": 3,
+        "mean_ms": 31156.667,
+        "sigma_ms": 915.928
       }
     },
     {
@@ -1022,19 +1022,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:2:Dechuck",
       "set": {
-        "mean_ms": 62000,
-        "sigma_ms": 3100.0
+        "mean_ms": 61890,
+        "sigma_ms": 3094.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 61123.273,
-        "sigma_ms": 3343.705
+        "count": 10,
+        "mean_ms": 63239.4,
+        "sigma_ms": 3859.269
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 62512.0,
-        "sigma_ms": 3207.423
+        "count": 3,
+        "mean_ms": 62385.667,
+        "sigma_ms": 1438.453
       }
     },
     {
@@ -1043,19 +1043,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:3:STEPNAME9",
       "set": {
-        "mean_ms": 76000,
-        "sigma_ms": 3800.0
+        "mean_ms": 75890,
+        "sigma_ms": 3794.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 75903.0,
-        "sigma_ms": 5198.194
+        "count": 10,
+        "mean_ms": 73932.2,
+        "sigma_ms": 3311.586
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 76282.857,
-        "sigma_ms": 2979.73
+        "count": 3,
+        "mean_ms": 72981.0,
+        "sigma_ms": 2524.876
       }
     },
     {
@@ -1064,19 +1064,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:4:Etch",
       "set": {
-        "mean_ms": 101000,
-        "sigma_ms": 5050.0
+        "mean_ms": 100890,
+        "sigma_ms": 5044.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 99481.818,
-        "sigma_ms": 5552.298
+        "count": 10,
+        "mean_ms": 99531.0,
+        "sigma_ms": 5269.292
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 102451.857,
-        "sigma_ms": 5709.244
+        "count": 3,
+        "mean_ms": 99487.667,
+        "sigma_ms": 627.294
       }
     },
     {
@@ -1085,19 +1085,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:5:STEPNAME9",
       "set": {
-        "mean_ms": 62000,
-        "sigma_ms": 3100.0
+        "mean_ms": 61890,
+        "sigma_ms": 3094.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 59769.545,
-        "sigma_ms": 3591.326
+        "count": 10,
+        "mean_ms": 62723.3,
+        "sigma_ms": 2406.813
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 61061.571,
-        "sigma_ms": 4318.16
+        "count": 3,
+        "mean_ms": 64261.333,
+        "sigma_ms": 3346.869
       }
     },
     {
@@ -1105,16 +1105,16 @@
       "process_type": "PROC",
       "recipe": "TEST_RCP_01",
       "key": "process",
-      "expected_shift_ms": 17200.0,
+      "expected_shift_ms": 17178.0,
       "baseline": {
-        "count": 18,
-        "mean_ms": 2060011.056,
-        "sigma_ms": 26232.395
+        "count": 9,
+        "mean_ms": 2052889.444,
+        "sigma_ms": 31260.721
       },
       "compare": {
         "count": 8,
-        "mean_ms": 2081001.5,
-        "sigma_ms": 22076.16
+        "mean_ms": 2094057.625,
+        "sigma_ms": 19848.232
       }
     },
     {
@@ -1123,19 +1123,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:10:Ramp2",
       "set": {
-        "mean_ms": 199000,
-        "sigma_ms": 9950.0
+        "mean_ms": 198890,
+        "sigma_ms": 9944.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 18,
-        "mean_ms": 199057.722,
-        "sigma_ms": 8190.548
+        "count": 9,
+        "mean_ms": 199772.889,
+        "sigma_ms": 10666.74
       },
       "compare": {
         "count": 8,
-        "mean_ms": 201018.625,
-        "sigma_ms": 10927.151
+        "mean_ms": 202422.625,
+        "sigma_ms": 8645.789
       }
     },
     {
@@ -1144,19 +1144,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:11:STEPNAME4",
       "set": {
-        "mean_ms": 167000,
-        "sigma_ms": 8350.0
+        "mean_ms": 166890,
+        "sigma_ms": 8344.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 18,
-        "mean_ms": 163983.222,
-        "sigma_ms": 7491.432
+        "count": 9,
+        "mean_ms": 164610.556,
+        "sigma_ms": 7535.487
       },
       "compare": {
         "count": 8,
-        "mean_ms": 168587.25,
-        "sigma_ms": 7353.974
+        "mean_ms": 163553.125,
+        "sigma_ms": 9394.236
       }
     },
     {
@@ -1165,19 +1165,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:1:STEPNAME9",
       "set": {
-        "mean_ms": 204000,
-        "sigma_ms": 10200.0
+        "mean_ms": 203890,
+        "sigma_ms": 10194.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 18,
-        "mean_ms": 202741.944,
-        "sigma_ms": 9708.389
+        "count": 9,
+        "mean_ms": 200716.889,
+        "sigma_ms": 9541.505
       },
       "compare": {
         "count": 8,
-        "mean_ms": 201139.375,
-        "sigma_ms": 3716.606
+        "mean_ms": 209712.625,
+        "sigma_ms": 5277.925
       }
     },
     {
@@ -1186,19 +1186,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:2:Ramp1",
       "set": {
-        "mean_ms": 142000,
-        "sigma_ms": 7100.0
+        "mean_ms": 141890,
+        "sigma_ms": 7094.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 18,
-        "mean_ms": 141476.5,
-        "sigma_ms": 6795.105
+        "count": 9,
+        "mean_ms": 141636.444,
+        "sigma_ms": 8545.684
       },
       "compare": {
         "count": 8,
-        "mean_ms": 144237.25,
-        "sigma_ms": 4806.44
+        "mean_ms": 140784.625,
+        "sigma_ms": 3848.971
       }
     },
     {
@@ -1207,19 +1207,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:3:Pressure",
       "set": {
-        "mean_ms": 86000,
-        "sigma_ms": 4300.0
+        "mean_ms": 85890,
+        "sigma_ms": 4294.5
       },
-      "expected_shift_ms": 17200.0,
+      "expected_shift_ms": 17178.0,
       "baseline": {
-        "count": 18,
-        "mean_ms": 85888.333,
-        "sigma_ms": 3575.881
+        "count": 9,
+        "mean_ms": 82638.222,
+        "sigma_ms": 3676.341
       },
       "compare": {
         "count": 8,
-        "mean_ms": 99558.0,
-        "sigma_ms": 3824.876
+        "mean_ms": 105512.25,
+        "sigma_ms": 4058.126
       }
     },
     {
@@ -1228,19 +1228,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:4:Ramp2",
       "set": {
-        "mean_ms": 106000,
-        "sigma_ms": 5300.0
+        "mean_ms": 105890,
+        "sigma_ms": 5294.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 18,
-        "mean_ms": 106802.444,
-        "sigma_ms": 6182.027
+        "count": 9,
+        "mean_ms": 104487.111,
+        "sigma_ms": 5431.294
       },
       "compare": {
         "count": 8,
-        "mean_ms": 104983.625,
-        "sigma_ms": 5391.744
+        "mean_ms": 111464.375,
+        "sigma_ms": 2704.804
       }
     },
     {
@@ -1249,19 +1249,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:5:Ramp1",
       "set": {
-        "mean_ms": 225000,
-        "sigma_ms": 11250.0
+        "mean_ms": 224890,
+        "sigma_ms": 11244.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 18,
-        "mean_ms": 225247.167,
-        "sigma_ms": 10812.529
+        "count": 9,
+        "mean_ms": 221690.0,
+        "sigma_ms": 7798.199
       },
       "compare": {
         "count": 8,
-        "mean_ms": 221231.625,
-        "sigma_ms": 9296.718
+        "mean_ms": 219866.0,
+        "sigma_ms": 7487.521
       }
     },
     {
@@ -1270,19 +1270,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:6:STEPNAME4",
       "set": {
-        "mean_ms": 283000,
-        "sigma_ms": 14150.0
+        "mean_ms": 282890,
+        "sigma_ms": 14144.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 18,
-        "mean_ms": 281327.889,
-        "sigma_ms": 15171.815
+        "count": 9,
+        "mean_ms": 286476.444,
+        "sigma_ms": 11916.554
       },
       "compare": {
         "count": 8,
-        "mean_ms": 281709.25,
-        "sigma_ms": 13358.488
+        "mean_ms": 288701.625,
+        "sigma_ms": 17634.545
       }
     },
     {
@@ -1291,19 +1291,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:7:Pressure",
       "set": {
-        "mean_ms": 190000,
-        "sigma_ms": 9500.0
+        "mean_ms": 189890,
+        "sigma_ms": 9494.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 18,
-        "mean_ms": 189424.667,
-        "sigma_ms": 8103.154
+        "count": 9,
+        "mean_ms": 187597.333,
+        "sigma_ms": 13439.883
       },
       "compare": {
         "count": 8,
-        "mean_ms": 192481.125,
-        "sigma_ms": 10701.407
+        "mean_ms": 190705.0,
+        "sigma_ms": 10392.367
       }
     },
     {
@@ -1312,19 +1312,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:8:STEPNAME9",
       "set": {
-        "mean_ms": 201000,
-        "sigma_ms": 10050.0
+        "mean_ms": 200890,
+        "sigma_ms": 10044.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 18,
-        "mean_ms": 198017.833,
-        "sigma_ms": 8552.467
+        "count": 9,
+        "mean_ms": 200731.333,
+        "sigma_ms": 8325.194
       },
       "compare": {
         "count": 8,
-        "mean_ms": 204899.5,
-        "sigma_ms": 7751.486
+        "mean_ms": 198907.75,
+        "sigma_ms": 11389.614
       }
     },
     {
@@ -1333,19 +1333,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:9:STEPNAME8",
       "set": {
-        "mean_ms": 262000,
-        "sigma_ms": 13100.0
+        "mean_ms": 261890,
+        "sigma_ms": 13094.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 18,
-        "mean_ms": 263520.056,
-        "sigma_ms": 10696.046
+        "count": 9,
+        "mean_ms": 259922.556,
+        "sigma_ms": 11168.777
       },
       "compare": {
         "count": 8,
-        "mean_ms": 258624.625,
-        "sigma_ms": 9497.619
+        "mean_ms": 259878.5,
+        "sigma_ms": 10656.191
       }
     },
     {
@@ -1355,14 +1355,14 @@
       "key": "process",
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 1491440.909,
-        "sigma_ms": 15888.234
+        "count": 10,
+        "mean_ms": 1493488.4,
+        "sigma_ms": 44536.468
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 1490717.429,
-        "sigma_ms": 22960.578
+        "count": 3,
+        "mean_ms": 1511024.667,
+        "sigma_ms": 22569.501
       }
     },
     {
@@ -1371,19 +1371,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:1:Ramp1",
       "set": {
-        "mean_ms": 177000,
-        "sigma_ms": 8850.0
+        "mean_ms": 176890,
+        "sigma_ms": 8844.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 175425.545,
-        "sigma_ms": 8984.222
+        "count": 10,
+        "mean_ms": 177383.0,
+        "sigma_ms": 10865.939
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 175424.571,
-        "sigma_ms": 5345.0
+        "count": 3,
+        "mean_ms": 179597.333,
+        "sigma_ms": 1685.407
       }
     },
     {
@@ -1392,19 +1392,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:2:STEPNAME4",
       "set": {
-        "mean_ms": 241000,
-        "sigma_ms": 12050.0
+        "mean_ms": 240890,
+        "sigma_ms": 12044.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 236462.091,
-        "sigma_ms": 10022.607
+        "count": 10,
+        "mean_ms": 245856.4,
+        "sigma_ms": 14483.993
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 242478.571,
-        "sigma_ms": 6329.107
+        "count": 3,
+        "mean_ms": 242383.0,
+        "sigma_ms": 3216.765
       }
     },
     {
@@ -1413,19 +1413,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:3:Pressure",
       "set": {
-        "mean_ms": 71000,
-        "sigma_ms": 3550.0
+        "mean_ms": 70890,
+        "sigma_ms": 3544.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 70079.818,
-        "sigma_ms": 4526.522
+        "count": 10,
+        "mean_ms": 68328.9,
+        "sigma_ms": 3027.31
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 68445.143,
-        "sigma_ms": 4267.1
+        "count": 3,
+        "mean_ms": 73351.667,
+        "sigma_ms": 2228.88
       }
     },
     {
@@ -1434,19 +1434,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:4:STEPNAME8",
       "set": {
-        "mean_ms": 293000,
-        "sigma_ms": 14650.0
+        "mean_ms": 292890,
+        "sigma_ms": 14644.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 298858.909,
-        "sigma_ms": 16003.625
+        "count": 10,
+        "mean_ms": 288159.8,
+        "sigma_ms": 12968.486
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 292776.429,
-        "sigma_ms": 13131.261
+        "count": 3,
+        "mean_ms": 289672.667,
+        "sigma_ms": 13106.755
       }
     },
     {
@@ -1455,19 +1455,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:5:STEPNAME4",
       "set": {
-        "mean_ms": 76000,
-        "sigma_ms": 3800.0
+        "mean_ms": 75890,
+        "sigma_ms": 3794.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 77919.273,
-        "sigma_ms": 2320.309
+        "count": 10,
+        "mean_ms": 76236.8,
+        "sigma_ms": 3672.528
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 78850.143,
-        "sigma_ms": 2236.811
+        "count": 3,
+        "mean_ms": 74642.333,
+        "sigma_ms": 933.222
       }
     },
     {
@@ -1476,19 +1476,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:6:STEPNAME9",
       "set": {
-        "mean_ms": 156000,
-        "sigma_ms": 7800.0
+        "mean_ms": 155890,
+        "sigma_ms": 7794.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 153420.0,
-        "sigma_ms": 4837.941
+        "count": 10,
+        "mean_ms": 155674.5,
+        "sigma_ms": 6236.064
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 155122.857,
-        "sigma_ms": 5530.163
+        "count": 3,
+        "mean_ms": 154777.333,
+        "sigma_ms": 3319.472
       }
     },
     {
@@ -1497,19 +1497,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:7:STEPNAME5",
       "set": {
-        "mean_ms": 192000,
-        "sigma_ms": 9600.0
+        "mean_ms": 191890,
+        "sigma_ms": 9594.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 194369.182,
-        "sigma_ms": 6926.285
+        "count": 10,
+        "mean_ms": 191341.5,
+        "sigma_ms": 9567.055
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 193451.571,
-        "sigma_ms": 8639.625
+        "count": 3,
+        "mean_ms": 193977.333,
+        "sigma_ms": 4214.659
       }
     },
     {
@@ -1518,19 +1518,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:8:STEPNAME6",
       "set": {
-        "mean_ms": 289000,
-        "sigma_ms": 14450.0
+        "mean_ms": 288890,
+        "sigma_ms": 14444.5
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 11,
-        "mean_ms": 282336.0,
-        "sigma_ms": 15440.215
+        "count": 10,
+        "mean_ms": 287902.9,
+        "sigma_ms": 16593.758
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 281657.714,
-        "sigma_ms": 13823.335
+        "count": 3,
+        "mean_ms": 300093.0,
+        "sigma_ms": 12747.877
       }
     },
     {
@@ -1541,13 +1541,13 @@
       "expected_shift_ms": 0,
       "baseline": {
         "count": 16,
-        "mean_ms": 1331809.812,
-        "sigma_ms": 27262.495
+        "mean_ms": 1311223.938,
+        "sigma_ms": 21668.592
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 1322510.111,
-        "sigma_ms": 21085.246
+        "count": 4,
+        "mean_ms": 1304700.0,
+        "sigma_ms": 12876.506
       }
     },
     {
@@ -1556,19 +1556,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:1:STEPNAME5",
       "set": {
-        "mean_ms": 138000,
-        "sigma_ms": 6900.0
+        "mean_ms": 137890,
+        "sigma_ms": 6894.5
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 16,
-        "mean_ms": 138265.312,
-        "sigma_ms": 5770.486
+        "mean_ms": 136028.062,
+        "sigma_ms": 7240.433
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 139362.556,
-        "sigma_ms": 10818.032
+        "count": 4,
+        "mean_ms": 136836.5,
+        "sigma_ms": 3817.274
       }
     },
     {
@@ -1577,19 +1577,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:2:STEPNAME4",
       "set": {
-        "mean_ms": 122000,
-        "sigma_ms": 6100.0
+        "mean_ms": 121890,
+        "sigma_ms": 6094.5
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 16,
-        "mean_ms": 121198.938,
-        "sigma_ms": 5393.401
+        "mean_ms": 123698.562,
+        "sigma_ms": 6815.883
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 121196.111,
-        "sigma_ms": 6941.53
+        "count": 4,
+        "mean_ms": 120313.75,
+        "sigma_ms": 5431.03
       }
     },
     {
@@ -1598,19 +1598,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:3:Pressure",
       "set": {
-        "mean_ms": 161000,
-        "sigma_ms": 8050.0
+        "mean_ms": 160890,
+        "sigma_ms": 8044.5
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 16,
-        "mean_ms": 163367.438,
-        "sigma_ms": 6678.632
+        "mean_ms": 163355.688,
+        "sigma_ms": 7484.056
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 166094.556,
-        "sigma_ms": 6881.171
+        "count": 4,
+        "mean_ms": 160219.25,
+        "sigma_ms": 7980.266
       }
     },
     {
@@ -1619,19 +1619,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:4:Etch",
       "set": {
-        "mean_ms": 247000,
-        "sigma_ms": 12350.0
+        "mean_ms": 246890,
+        "sigma_ms": 12344.5
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 16,
-        "mean_ms": 252069.375,
-        "sigma_ms": 15032.623
+        "mean_ms": 244303.062,
+        "sigma_ms": 12311.755
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 247286.444,
-        "sigma_ms": 9925.019
+        "count": 4,
+        "mean_ms": 243665.75,
+        "sigma_ms": 4932.306
       }
     },
     {
@@ -1640,19 +1640,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:5:Dechuck",
       "set": {
-        "mean_ms": 71000,
-        "sigma_ms": 3550.0
+        "mean_ms": 70890,
+        "sigma_ms": 3544.5
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 16,
-        "mean_ms": 70195.0,
-        "sigma_ms": 3662.74
+        "mean_ms": 71023.188,
+        "sigma_ms": 3126.273
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 70058.444,
-        "sigma_ms": 3760.277
+        "count": 4,
+        "mean_ms": 72085.25,
+        "sigma_ms": 4069.325
       }
     },
     {
@@ -1661,19 +1661,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:6:Dechuck",
       "set": {
-        "mean_ms": 177000,
-        "sigma_ms": 8850.0
+        "mean_ms": 176890,
+        "sigma_ms": 8844.5
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 16,
-        "mean_ms": 179770.938,
-        "sigma_ms": 9324.255
+        "mean_ms": 174582.312,
+        "sigma_ms": 7002.609
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 180373.778,
-        "sigma_ms": 9648.447
+        "count": 4,
+        "mean_ms": 172280.75,
+        "sigma_ms": 5741.648
       }
     },
     {
@@ -1682,19 +1682,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:7:Ramp2",
       "set": {
-        "mean_ms": 93000,
-        "sigma_ms": 4650.0
+        "mean_ms": 92890,
+        "sigma_ms": 4644.5
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 16,
-        "mean_ms": 92217.438,
-        "sigma_ms": 4516.745
+        "mean_ms": 90599.438,
+        "sigma_ms": 3602.15
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 93529.444,
-        "sigma_ms": 3189.099
+        "count": 4,
+        "mean_ms": 90660.5,
+        "sigma_ms": 370.952
       }
     },
     {
@@ -1703,19 +1703,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:8:Ramp1",
       "set": {
-        "mean_ms": 163000,
-        "sigma_ms": 8150.0
+        "mean_ms": 162890,
+        "sigma_ms": 8144.5
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 16,
-        "mean_ms": 164100.25,
-        "sigma_ms": 7943.453
+        "mean_ms": 161437.75,
+        "sigma_ms": 8031.686
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 159740.889,
-        "sigma_ms": 10599.3
+        "count": 4,
+        "mean_ms": 163571.25,
+        "sigma_ms": 9796.417
       }
     },
     {
@@ -1724,19 +1724,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:9:Ramp1",
       "set": {
-        "mean_ms": 143000,
-        "sigma_ms": 7150.0
+        "mean_ms": 142890,
+        "sigma_ms": 7144.5
       },
       "expected_shift_ms": 0,
       "baseline": {
         "count": 16,
-        "mean_ms": 148057.188,
-        "sigma_ms": 6632.295
+        "mean_ms": 143621.312,
+        "sigma_ms": 7969.608
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 142253.0,
-        "sigma_ms": 8477.383
+        "count": 4,
+        "mean_ms": 142538.25,
+        "sigma_ms": 4407.133
       }
     },
     {
@@ -1746,14 +1746,14 @@
       "key": "process",
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 22,
-        "mean_ms": 361113.045,
-        "sigma_ms": 9549.773
+        "count": 31,
+        "mean_ms": 362964.774,
+        "sigma_ms": 12560.12
       },
       "compare": {
-        "count": 16,
-        "mean_ms": 360682.125,
-        "sigma_ms": 9821.298
+        "count": 8,
+        "mean_ms": 362739.0,
+        "sigma_ms": 10196.685
       }
     },
     {
@@ -1762,19 +1762,19 @@
       "recipe": "TEST_ISD_01",
       "key": "step:1:STEPNAME8",
       "set": {
-        "mean_ms": 120000,
-        "sigma_ms": 6000.0
+        "mean_ms": 120139,
+        "sigma_ms": 6006.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 22,
-        "mean_ms": 120375.727,
-        "sigma_ms": 5616.773
+        "count": 31,
+        "mean_ms": 120141.71,
+        "sigma_ms": 6632.12
       },
       "compare": {
-        "count": 16,
-        "mean_ms": 119937.5,
-        "sigma_ms": 6445.258
+        "count": 8,
+        "mean_ms": 121127.875,
+        "sigma_ms": 6183.557
       }
     },
     {
@@ -1783,19 +1783,19 @@
       "recipe": "TEST_ISD_01",
       "key": "step:2:Ramp1",
       "set": {
-        "mean_ms": 116000,
-        "sigma_ms": 5800.0
+        "mean_ms": 116139,
+        "sigma_ms": 5806.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 22,
-        "mean_ms": 115674.182,
-        "sigma_ms": 4242.102
+        "count": 31,
+        "mean_ms": 115612.742,
+        "sigma_ms": 7283.438
       },
       "compare": {
-        "count": 16,
-        "mean_ms": 114419.562,
-        "sigma_ms": 4776.237
+        "count": 8,
+        "mean_ms": 114420.375,
+        "sigma_ms": 6615.251
       }
     },
     {
@@ -1804,19 +1804,19 @@
       "recipe": "TEST_ISD_01",
       "key": "step:3:Pressure",
       "set": {
-        "mean_ms": 94000,
-        "sigma_ms": 4700.0
+        "mean_ms": 94139,
+        "sigma_ms": 4706.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 22,
-        "mean_ms": 92346.273,
-        "sigma_ms": 4324.281
+        "count": 31,
+        "mean_ms": 94351.258,
+        "sigma_ms": 4687.548
       },
       "compare": {
-        "count": 16,
-        "mean_ms": 94327.312,
-        "sigma_ms": 3895.963
+        "count": 8,
+        "mean_ms": 94667.25,
+        "sigma_ms": 4284.011
       }
     },
     {
@@ -1825,19 +1825,19 @@
       "recipe": "TEST_ISD_01",
       "key": "step:4:Ramp1",
       "set": {
-        "mean_ms": 30000,
-        "sigma_ms": 1500.0
+        "mean_ms": 30139,
+        "sigma_ms": 1506.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 22,
-        "mean_ms": 30166.864,
-        "sigma_ms": 1476.115
+        "count": 31,
+        "mean_ms": 30336.935,
+        "sigma_ms": 1306.062
       },
       "compare": {
-        "count": 16,
-        "mean_ms": 29454.375,
-        "sigma_ms": 1530.451
+        "count": 8,
+        "mean_ms": 29961.5,
+        "sigma_ms": 1630.425
       }
     },
     {
@@ -1847,14 +1847,14 @@
       "key": "process",
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 338258.333,
-        "sigma_ms": 8894.373
+        "count": 8,
+        "mean_ms": 337474.0,
+        "sigma_ms": 5424.674
       },
       "compare": {
         "count": 8,
-        "mean_ms": 334497.875,
-        "sigma_ms": 5648.154
+        "mean_ms": 334557.25,
+        "sigma_ms": 6487.969
       }
     },
     {
@@ -1863,19 +1863,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:1:Ramp1",
       "set": {
-        "mean_ms": 32000,
-        "sigma_ms": 1600.0
+        "mean_ms": 32139,
+        "sigma_ms": 1606.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 31981.042,
-        "sigma_ms": 1561.469
+        "count": 8,
+        "mean_ms": 32866.25,
+        "sigma_ms": 1610.839
       },
       "compare": {
         "count": 8,
-        "mean_ms": 31708.625,
-        "sigma_ms": 1312.642
+        "mean_ms": 32250.875,
+        "sigma_ms": 899.657
       }
     },
     {
@@ -1884,19 +1884,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:2:Dechuck",
       "set": {
-        "mean_ms": 62000,
-        "sigma_ms": 3100.0
+        "mean_ms": 62139,
+        "sigma_ms": 3106.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 60579.542,
-        "sigma_ms": 2856.589
+        "count": 8,
+        "mean_ms": 62915.25,
+        "sigma_ms": 2915.786
       },
       "compare": {
         "count": 8,
-        "mean_ms": 60934.25,
-        "sigma_ms": 4024.783
+        "mean_ms": 62915.5,
+        "sigma_ms": 2427.663
       }
     },
     {
@@ -1905,19 +1905,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:3:STEPNAME9",
       "set": {
-        "mean_ms": 76000,
-        "sigma_ms": 3800.0
+        "mean_ms": 76139,
+        "sigma_ms": 3806.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 77793.25,
-        "sigma_ms": 4371.51
+        "count": 8,
+        "mean_ms": 76187.5,
+        "sigma_ms": 3816.534
       },
       "compare": {
         "count": 8,
-        "mean_ms": 76762.875,
-        "sigma_ms": 3475.964
+        "mean_ms": 75101.75,
+        "sigma_ms": 3133.797
       }
     },
     {
@@ -1926,19 +1926,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:4:Etch",
       "set": {
-        "mean_ms": 101000,
-        "sigma_ms": 5050.0
+        "mean_ms": 101139,
+        "sigma_ms": 5056.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 102604.25,
-        "sigma_ms": 5965.662
+        "count": 8,
+        "mean_ms": 101943.125,
+        "sigma_ms": 2644.238
       },
       "compare": {
         "count": 8,
-        "mean_ms": 98799.125,
-        "sigma_ms": 3823.895
+        "mean_ms": 100492.5,
+        "sigma_ms": 3997.211
       }
     },
     {
@@ -1947,19 +1947,19 @@
       "recipe": "TEST_ISD_02",
       "key": "step:5:STEPNAME9",
       "set": {
-        "mean_ms": 62000,
-        "sigma_ms": 3100.0
+        "mean_ms": 62139,
+        "sigma_ms": 3106.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 62748.292,
-        "sigma_ms": 2569.239
+        "count": 8,
+        "mean_ms": 60948.375,
+        "sigma_ms": 2839.271
       },
       "compare": {
         "count": 8,
-        "mean_ms": 63697.625,
-        "sigma_ms": 1492.857
+        "mean_ms": 61230.875,
+        "sigma_ms": 3207.529
       }
     },
     {
@@ -1969,14 +1969,14 @@
       "key": "process",
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 10,
-        "mean_ms": 2071426.4,
-        "sigma_ms": 34093.042
+        "count": 14,
+        "mean_ms": 2074244.0,
+        "sigma_ms": 30465.833
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 2043869.0,
-        "sigma_ms": 50040.982
+        "count": 6,
+        "mean_ms": 2055937.167,
+        "sigma_ms": 14129.542
       }
     },
     {
@@ -1985,19 +1985,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:10:Ramp2",
       "set": {
-        "mean_ms": 199000,
-        "sigma_ms": 9950.0
+        "mean_ms": 199139,
+        "sigma_ms": 9956.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 10,
-        "mean_ms": 199029.1,
-        "sigma_ms": 9851.178
+        "count": 14,
+        "mean_ms": 199562.286,
+        "sigma_ms": 6852.405
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 191251.857,
-        "sigma_ms": 6809.892
+        "count": 6,
+        "mean_ms": 200135.167,
+        "sigma_ms": 10204.905
       }
     },
     {
@@ -2006,19 +2006,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:11:STEPNAME4",
       "set": {
-        "mean_ms": 167000,
-        "sigma_ms": 8350.0
+        "mean_ms": 167139,
+        "sigma_ms": 8356.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 10,
-        "mean_ms": 168202.3,
-        "sigma_ms": 5904.037
+        "count": 14,
+        "mean_ms": 167880.857,
+        "sigma_ms": 7829.279
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 168158.429,
-        "sigma_ms": 8113.262
+        "count": 6,
+        "mean_ms": 160760.667,
+        "sigma_ms": 9687.181
       }
     },
     {
@@ -2027,19 +2027,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:1:STEPNAME9",
       "set": {
-        "mean_ms": 204000,
-        "sigma_ms": 10200.0
+        "mean_ms": 204139,
+        "sigma_ms": 10206.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 10,
-        "mean_ms": 208307.8,
-        "sigma_ms": 13556.727
+        "count": 14,
+        "mean_ms": 208050.0,
+        "sigma_ms": 12766.759
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 203901.857,
-        "sigma_ms": 11922.169
+        "count": 6,
+        "mean_ms": 207376.0,
+        "sigma_ms": 10299.205
       }
     },
     {
@@ -2048,19 +2048,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:2:Ramp1",
       "set": {
-        "mean_ms": 142000,
-        "sigma_ms": 7100.0
+        "mean_ms": 142139,
+        "sigma_ms": 7106.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 10,
-        "mean_ms": 141867.4,
-        "sigma_ms": 6552.3
+        "count": 14,
+        "mean_ms": 141270.714,
+        "sigma_ms": 11627.459
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 140875.571,
-        "sigma_ms": 9848.92
+        "count": 6,
+        "mean_ms": 141354.667,
+        "sigma_ms": 6578.621
       }
     },
     {
@@ -2069,19 +2069,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:3:Pressure",
       "set": {
-        "mean_ms": 86000,
-        "sigma_ms": 4300.0
+        "mean_ms": 86139,
+        "sigma_ms": 4306.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 10,
-        "mean_ms": 86061.2,
-        "sigma_ms": 4466.887
+        "count": 14,
+        "mean_ms": 83809.357,
+        "sigma_ms": 3935.243
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 84113.429,
-        "sigma_ms": 3445.608
+        "count": 6,
+        "mean_ms": 86239.167,
+        "sigma_ms": 3206.677
       }
     },
     {
@@ -2090,19 +2090,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:4:Ramp2",
       "set": {
-        "mean_ms": 106000,
-        "sigma_ms": 5300.0
+        "mean_ms": 106139,
+        "sigma_ms": 5306.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 10,
-        "mean_ms": 105019.4,
-        "sigma_ms": 3437.219
+        "count": 14,
+        "mean_ms": 105240.357,
+        "sigma_ms": 6084.045
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 105870.286,
-        "sigma_ms": 4038.102
+        "count": 6,
+        "mean_ms": 105857.167,
+        "sigma_ms": 4907.495
       }
     },
     {
@@ -2111,19 +2111,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:5:Ramp1",
       "set": {
-        "mean_ms": 225000,
-        "sigma_ms": 11250.0
+        "mean_ms": 225139,
+        "sigma_ms": 11256.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 10,
-        "mean_ms": 227151.5,
-        "sigma_ms": 11864.855
+        "count": 14,
+        "mean_ms": 230958.643,
+        "sigma_ms": 10106.073
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 226197.571,
-        "sigma_ms": 11871.039
+        "count": 6,
+        "mean_ms": 225760.167,
+        "sigma_ms": 6975.818
       }
     },
     {
@@ -2132,19 +2132,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:6:STEPNAME4",
       "set": {
-        "mean_ms": 283000,
-        "sigma_ms": 14150.0
+        "mean_ms": 283139,
+        "sigma_ms": 14156.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 10,
-        "mean_ms": 287891.8,
-        "sigma_ms": 14640.785
+        "count": 14,
+        "mean_ms": 282597.643,
+        "sigma_ms": 18102.553
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 277707.0,
-        "sigma_ms": 13320.423
+        "count": 6,
+        "mean_ms": 281579.0,
+        "sigma_ms": 11578.633
       }
     },
     {
@@ -2153,19 +2153,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:7:Pressure",
       "set": {
-        "mean_ms": 190000,
-        "sigma_ms": 9500.0
+        "mean_ms": 190139,
+        "sigma_ms": 9506.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 10,
-        "mean_ms": 189750.8,
-        "sigma_ms": 9847.9
+        "count": 14,
+        "mean_ms": 188474.857,
+        "sigma_ms": 7388.373
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 189116.0,
-        "sigma_ms": 6337.39
+        "count": 6,
+        "mean_ms": 187862.5,
+        "sigma_ms": 10202.657
       }
     },
     {
@@ -2174,19 +2174,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:8:STEPNAME9",
       "set": {
-        "mean_ms": 201000,
-        "sigma_ms": 10050.0
+        "mean_ms": 201139,
+        "sigma_ms": 10056.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 10,
-        "mean_ms": 197409.3,
-        "sigma_ms": 4484.878
+        "count": 14,
+        "mean_ms": 199578.143,
+        "sigma_ms": 9367.873
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 194330.429,
-        "sigma_ms": 11282.772
+        "count": 6,
+        "mean_ms": 204281.667,
+        "sigma_ms": 10566.757
       }
     },
     {
@@ -2195,19 +2195,19 @@
       "recipe": "TEST_RCP_01",
       "key": "step:9:STEPNAME8",
       "set": {
-        "mean_ms": 262000,
-        "sigma_ms": 13100.0
+        "mean_ms": 262139,
+        "sigma_ms": 13106.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 10,
-        "mean_ms": 258203.7,
-        "sigma_ms": 22438.18
+        "count": 14,
+        "mean_ms": 264281.929,
+        "sigma_ms": 13269.318
       },
       "compare": {
-        "count": 7,
-        "mean_ms": 259773.143,
-        "sigma_ms": 14287.134
+        "count": 6,
+        "mean_ms": 252182.0,
+        "sigma_ms": 10284.912
       }
     },
     {
@@ -2217,14 +2217,14 @@
       "key": "process",
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 1497253.667,
-        "sigma_ms": 28961.827
+        "count": 9,
+        "mean_ms": 1506533.667,
+        "sigma_ms": 30269.111
       },
       "compare": {
-        "count": 8,
-        "mean_ms": 1509765.25,
-        "sigma_ms": 21434.779
+        "count": 7,
+        "mean_ms": 1487556.0,
+        "sigma_ms": 26345.031
       }
     },
     {
@@ -2233,19 +2233,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:1:Ramp1",
       "set": {
-        "mean_ms": 177000,
-        "sigma_ms": 8850.0
+        "mean_ms": 177139,
+        "sigma_ms": 8856.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 178576.333,
-        "sigma_ms": 7051.117
+        "count": 9,
+        "mean_ms": 174576.444,
+        "sigma_ms": 8214.351
       },
       "compare": {
-        "count": 8,
-        "mean_ms": 179628.5,
-        "sigma_ms": 4839.442
+        "count": 7,
+        "mean_ms": 172655.0,
+        "sigma_ms": 7084.599
       }
     },
     {
@@ -2254,19 +2254,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:2:STEPNAME4",
       "set": {
-        "mean_ms": 241000,
-        "sigma_ms": 12050.0
+        "mean_ms": 241139,
+        "sigma_ms": 12056.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 239632.583,
-        "sigma_ms": 9627.766
+        "count": 9,
+        "mean_ms": 247820.222,
+        "sigma_ms": 16877.497
       },
       "compare": {
-        "count": 8,
-        "mean_ms": 239427.875,
-        "sigma_ms": 5863.331
+        "count": 7,
+        "mean_ms": 244621.286,
+        "sigma_ms": 9551.845
       }
     },
     {
@@ -2275,19 +2275,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:3:Pressure",
       "set": {
-        "mean_ms": 71000,
-        "sigma_ms": 3550.0
+        "mean_ms": 71139,
+        "sigma_ms": 3556.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 71310.417,
-        "sigma_ms": 2852.221
+        "count": 9,
+        "mean_ms": 70432.889,
+        "sigma_ms": 3942.931
       },
       "compare": {
-        "count": 8,
-        "mean_ms": 72072.0,
-        "sigma_ms": 2192.026
+        "count": 7,
+        "mean_ms": 72428.714,
+        "sigma_ms": 3500.154
       }
     },
     {
@@ -2296,19 +2296,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:4:STEPNAME8",
       "set": {
-        "mean_ms": 293000,
-        "sigma_ms": 14650.0
+        "mean_ms": 293139,
+        "sigma_ms": 14656.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 291755.708,
-        "sigma_ms": 13223.469
+        "count": 9,
+        "mean_ms": 293181.667,
+        "sigma_ms": 16678.163
       },
       "compare": {
-        "count": 8,
-        "mean_ms": 304145.25,
-        "sigma_ms": 8346.628
+        "count": 7,
+        "mean_ms": 287994.0,
+        "sigma_ms": 11126.452
       }
     },
     {
@@ -2317,19 +2317,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:5:STEPNAME4",
       "set": {
-        "mean_ms": 76000,
-        "sigma_ms": 3800.0
+        "mean_ms": 76139,
+        "sigma_ms": 3806.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 75417.0,
-        "sigma_ms": 3550.962
+        "count": 9,
+        "mean_ms": 77626.778,
+        "sigma_ms": 3229.715
       },
       "compare": {
-        "count": 8,
-        "mean_ms": 77447.875,
-        "sigma_ms": 3736.201
+        "count": 7,
+        "mean_ms": 77149.857,
+        "sigma_ms": 4247.639
       }
     },
     {
@@ -2338,19 +2338,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:6:STEPNAME9",
       "set": {
-        "mean_ms": 156000,
-        "sigma_ms": 7800.0
+        "mean_ms": 156139,
+        "sigma_ms": 7806.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 154901.833,
-        "sigma_ms": 8729.57
+        "count": 9,
+        "mean_ms": 156096.444,
+        "sigma_ms": 6681.219
       },
       "compare": {
-        "count": 8,
-        "mean_ms": 155974.25,
-        "sigma_ms": 6636.23
+        "count": 7,
+        "mean_ms": 153309.286,
+        "sigma_ms": 10984.787
       }
     },
     {
@@ -2359,19 +2359,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:7:STEPNAME5",
       "set": {
-        "mean_ms": 192000,
-        "sigma_ms": 9600.0
+        "mean_ms": 192139,
+        "sigma_ms": 9606.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 195357.167,
-        "sigma_ms": 8159.565
+        "count": 9,
+        "mean_ms": 190113.0,
+        "sigma_ms": 8245.9
       },
       "compare": {
-        "count": 8,
-        "mean_ms": 191156.875,
-        "sigma_ms": 7530.117
+        "count": 7,
+        "mean_ms": 191295.429,
+        "sigma_ms": 8959.063
       }
     },
     {
@@ -2380,19 +2380,19 @@
       "recipe": "TEST_RCP_02",
       "key": "step:8:STEPNAME6",
       "set": {
-        "mean_ms": 289000,
-        "sigma_ms": 14450.0
+        "mean_ms": 289139,
+        "sigma_ms": 14456.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 24,
-        "mean_ms": 287759.583,
-        "sigma_ms": 15945.426
+        "count": 9,
+        "mean_ms": 294204.222,
+        "sigma_ms": 17899.444
       },
       "compare": {
-        "count": 8,
-        "mean_ms": 287336.75,
-        "sigma_ms": 15301.163
+        "count": 7,
+        "mean_ms": 285530.857,
+        "sigma_ms": 13615.251
       }
     },
     {
@@ -2402,14 +2402,14 @@
       "key": "process",
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 1317425.538,
-        "sigma_ms": 27769.351
+        "count": 16,
+        "mean_ms": 1322351.312,
+        "sigma_ms": 23820.463
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 1309444.222,
-        "sigma_ms": 20173.41
+        "count": 2,
+        "mean_ms": 1311797.5,
+        "sigma_ms": 7912.5
       }
     },
     {
@@ -2418,19 +2418,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:1:STEPNAME5",
       "set": {
-        "mean_ms": 138000,
-        "sigma_ms": 6900.0
+        "mean_ms": 138139,
+        "sigma_ms": 6906.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 141416.308,
-        "sigma_ms": 5309.306
+        "count": 16,
+        "mean_ms": 139073.125,
+        "sigma_ms": 8297.789
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 134634.444,
-        "sigma_ms": 3520.331
+        "count": 2,
+        "mean_ms": 135405.0,
+        "sigma_ms": 4952.0
       }
     },
     {
@@ -2439,19 +2439,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:2:STEPNAME4",
       "set": {
-        "mean_ms": 122000,
-        "sigma_ms": 6100.0
+        "mean_ms": 122139,
+        "sigma_ms": 6106.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 120538.0,
-        "sigma_ms": 4810.39
+        "count": 16,
+        "mean_ms": 121852.375,
+        "sigma_ms": 5817.168
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 123588.111,
-        "sigma_ms": 8275.705
+        "count": 2,
+        "mean_ms": 122441.0,
+        "sigma_ms": 5426.0
       }
     },
     {
@@ -2460,19 +2460,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:3:Pressure",
       "set": {
-        "mean_ms": 161000,
-        "sigma_ms": 8050.0
+        "mean_ms": 161139,
+        "sigma_ms": 8056.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 160691.538,
-        "sigma_ms": 5477.945
+        "count": 16,
+        "mean_ms": 159573.25,
+        "sigma_ms": 7777.283
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 158834.111,
-        "sigma_ms": 7203.083
+        "count": 2,
+        "mean_ms": 159883.0,
+        "sigma_ms": 9374.0
       }
     },
     {
@@ -2481,19 +2481,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:4:Etch",
       "set": {
-        "mean_ms": 247000,
-        "sigma_ms": 12350.0
+        "mean_ms": 247139,
+        "sigma_ms": 12356.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 242775.769,
-        "sigma_ms": 8549.71
+        "count": 16,
+        "mean_ms": 249900.688,
+        "sigma_ms": 12714.277
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 240162.778,
-        "sigma_ms": 14386.962
+        "count": 2,
+        "mean_ms": 238558.0,
+        "sigma_ms": 3761.0
       }
     },
     {
@@ -2502,19 +2502,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:5:Dechuck",
       "set": {
-        "mean_ms": 71000,
-        "sigma_ms": 3550.0
+        "mean_ms": 71139,
+        "sigma_ms": 3556.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 71206.385,
-        "sigma_ms": 3580.476
+        "count": 16,
+        "mean_ms": 71179.25,
+        "sigma_ms": 2473.764
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 72700.222,
-        "sigma_ms": 2933.743
+        "count": 2,
+        "mean_ms": 69837.0,
+        "sigma_ms": 28.0
       }
     },
     {
@@ -2523,19 +2523,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:6:Dechuck",
       "set": {
-        "mean_ms": 177000,
-        "sigma_ms": 8850.0
+        "mean_ms": 177139,
+        "sigma_ms": 8856.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 175287.385,
-        "sigma_ms": 11904.296
+        "count": 16,
+        "mean_ms": 183479.062,
+        "sigma_ms": 8423.214
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 178278.778,
-        "sigma_ms": 8491.161
+        "count": 2,
+        "mean_ms": 185687.0,
+        "sigma_ms": 1449.0
       }
     },
     {
@@ -2544,19 +2544,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:7:Ramp2",
       "set": {
-        "mean_ms": 93000,
-        "sigma_ms": 4650.0
+        "mean_ms": 93139,
+        "sigma_ms": 4656.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 93257.769,
-        "sigma_ms": 6967.176
+        "count": 16,
+        "mean_ms": 92077.312,
+        "sigma_ms": 5520.224
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 93467.778,
-        "sigma_ms": 2945.664
+        "count": 2,
+        "mean_ms": 90529.5,
+        "sigma_ms": 5743.5
       }
     },
     {
@@ -2565,19 +2565,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:8:Ramp1",
       "set": {
-        "mean_ms": 163000,
-        "sigma_ms": 8150.0
+        "mean_ms": 163139,
+        "sigma_ms": 8156.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 165247.231,
-        "sigma_ms": 8569.465
+        "count": 16,
+        "mean_ms": 160801.375,
+        "sigma_ms": 6880.363
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 160743.0,
-        "sigma_ms": 7810.744
+        "count": 2,
+        "mean_ms": 168796.5,
+        "sigma_ms": 16255.5
       }
     },
     {
@@ -2586,19 +2586,19 @@
       "recipe": "TEST_RCP_03",
       "key": "step:9:Ramp1",
       "set": {
-        "mean_ms": 143000,
-        "sigma_ms": 7150.0
+        "mean_ms": 143139,
+        "sigma_ms": 7156.95
       },
       "expected_shift_ms": 0,
       "baseline": {
-        "count": 13,
-        "mean_ms": 144418.308,
-        "sigma_ms": 6953.996
+        "count": 16,
+        "mean_ms": 141824.312,
+        "sigma_ms": 8923.676
       },
       "compare": {
-        "count": 9,
-        "mean_ms": 144457.889,
-        "sigma_ms": 3547.36
+        "count": 2,
+        "mean_ms": 138048.0,
+        "sigma_ms": 4142.0
       }
     }
   ]

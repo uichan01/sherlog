@@ -1,18 +1,16 @@
-[2026/10/07 20:04:54.341][Module1] (  759-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT005_PJ1@261007200454/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_01.rcp DUMMYLOT005.B01 DUMMYLOT005 12 mode.
-[2026/10/07 20:04:54.645][Module1] (  559-I-Func_code.cpp      ) [FUNC_FNC_PROC] TempChk => Disabled!
-[2026/10/07 20:04:54.650][Module1] (  559-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] WaitEndALC is MODE_SUCCESS..
-[2026/10/07 20:04:55.650][Module1] (  747-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Prepare Process.
-[2026/10/07 20:04:56.650][Module1] (  330-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 1 Step [STEPNAME9] Process.
-[2026/10/07 20:08:22.005][Module1] (  323-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 2 Step [Ramp1] Process.
-[2026/10/07 20:10:43.162][Module1] (  344-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 3 Step [Pressure] Process.
-[2026/10/07 20:12:17.325][Module1] (  111-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 4 Step [Ramp2] Process.
-[2026/10/07 20:14:09.051][Module1] (  408-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 5 Step [Ramp1] Process.
-[2026/10/07 20:17:46.054][Module1] (  600-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 6 Step [STEPNAME4] Process.
-[2026/10/07 20:22:26.387][Module1] (  529-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 7 Step [Pressure] Process.
-[2026/10/07 20:25:41.577][Module1] (  822-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 8 Step [STEPNAME9] Process.
-[2026/10/07 20:29:06.990][Module1] (  120-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 9 Step [STEPNAME8] Process.
-[2026/10/07 20:33:32.124][Module1] (  488-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 10 Step [Ramp2] Process.
-[2026/10/07 20:36:46.659][Module1] (  492-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 11 Step [STEPNAME4] Process.
-[2026/10/07 20:39:30.307][Module1] (  284-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Post Process
-[2026/10/07 20:39:30.557][Module1] (  890-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> End  mode [SUCCESS]
-[2026/10/07 20:39:31.557][Module1] (  613-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run SUCCESS.
+[2026/10/07 20:35:00.564][Module1] (  247-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT004_PJ1@261007203500/Module1/RUN/Process/Module1/Process/TEST/TEST_RCP_03.rcp DUMMYLOT004.A01 DUMMYLOT004 15 mode.
+[2026/10/07 20:35:00.668][Module1] (  519-I-Func_code.cpp      ) [FUNC_FNC_PROC] TempChk => Disabled!
+[2026/10/07 20:35:00.673][Module1] (  162-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] WaitEndALC is MODE_SUCCESS..
+[2026/10/07 20:35:01.673][Module1] (  552-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Prepare Process.
+[2026/10/07 20:35:02.673][Module1] (  845-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 1 Step [STEPNAME5] Process.
+[2026/10/07 20:37:21.178][Module1] (  506-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 2 Step [STEPNAME4] Process.
+[2026/10/07 20:39:29.069][Module1] (  442-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 3 Step [Pressure] Process.
+[2026/10/07 20:42:08.662][Module1] (  325-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 4 Step [Etch] Process.
+[2026/10/07 20:46:06.910][Module1] (  670-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 5 Step [Dechuck] Process.
+[2026/10/07 20:47:21.005][Module1] (  585-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 6 Step [Dechuck] Process.
+[2026/10/07 20:50:25.555][Module1] (  454-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 7 Step [Ramp2] Process.
+[2026/10/07 20:51:59.027][Module1] (  612-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 8 Step [Ramp1] Process.
+[2026/10/07 20:54:43.594][Module1] (  128-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 9 Step [Ramp1] Process.
+[2026/10/07 20:57:12.975][Module1] (  453-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Post Process
+[2026/10/07 20:57:13.225][Module1] (  706-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> End  mode [SUCCESS]
+[2026/10/07 20:57:14.225][Module1] (  506-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run SUCCESS.

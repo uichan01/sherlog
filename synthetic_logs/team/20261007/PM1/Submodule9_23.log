@@ -1,6 +1,18 @@
-[2026/10/07 23:59:16.414][Module1] (  721-I-Func_code.cpp      ) [Submodule9] ===> Run FUNCTION127 arg1 arg2 mode.
-[2026/10/07 23:59:16.423][Module1] (  230-I-Func_code.cpp      ) subfunction2 Start.
-[2026/10/07 23:59:16.448][Module1] (  671-I-Func_code.cpp      ) submodule2 temp : 32.5
-[2026/10/07 23:59:16.451][Module1] (  761-I-Func_code.cpp      ) subfunction2 End.
-[2026/10/07 23:59:16.453][Module1] (  295-I-Func_code.cpp      ) Runtime is 0.039(sec)
-[2026/10/07 23:59:16.459][Module1] (  338-I-Func_code.cpp      ) [Submodule9] ===> End FUNCTION127 mode [SUCCESS]
+[2026/10/07 23:08:36.433][Module1] (  143-I-Func_code.cpp      ) [Submodule9] ===> Run FUNCTION27 mode.
+[2026/10/07 23:08:36.443][Module1] (  567-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 23:08:36.522][Module1] (  792-I-Func_code.cpp      ) submodule5 temp : 33.5
+[2026/10/07 23:08:36.524][Module1] (  897-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 23:08:36.526][Module1] (  827-I-Func_code.cpp      ) Runtime is 0.093(sec)
+[2026/10/07 23:08:36.530][Module1] (  535-I-Func_code.cpp      ) [Submodule9] ===> End FUNCTION27 mode [SUCCESS]
+[2026/10/07 23:41:56.746][Module1] (  389-I-Func_code.cpp      ) [Submodule9] ===> Run FUNCTION26 arg1 mode.
+[2026/10/07 23:41:56.751][Module1] (  877-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/07 23:41:56.808][Module1] (  858-I-Func_code.cpp      ) submodule4 temp : 32.0
+[2026/10/07 23:41:56.810][Module1] (  761-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/07 23:41:56.814][Module1] (  276-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/07 23:41:56.873][Module1] (  566-I-Func_code.cpp      ) submodule4 temp : 32.2
+[2026/10/07 23:41:56.876][Module1] (  577-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/07 23:41:56.877][Module1] (  394-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/07 23:41:56.940][Module1] (  430-I-Func_code.cpp      ) submodule4 temp : 32.4
+[2026/10/07 23:41:56.942][Module1] (  577-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/07 23:41:56.946][Module1] (  698-I-Func_code.cpp      ) Runtime is 0.200(sec)
+[2026/10/07 23:41:56.953][Module1] (  694-I-Func_code.cpp      ) [Submodule9] ===> End FUNCTION26 mode [SUCCESS]

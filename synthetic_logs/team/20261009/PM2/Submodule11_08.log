@@ -1,16 +1,7 @@
-[2026/10/09 08:30:24.213][Module2] (  800-I-Func_code.cpp      ) [Submodule11] ===> Run FUNCTION132 arg1 arg2 mode.
-[2026/10/09 08:30:24.218][Module2] (  499-I-Func_code.cpp      ) subfunction1 Start.
-[2026/10/09 08:30:24.232][Module2] (  544-I-Func_code.cpp      ) submodule1 temp : 28.8
-[2026/10/09 08:30:24.233][Module2] (  544-I-Func_code.cpp      ) subfunction1 End.
-[2026/10/09 08:30:24.235][Module2] (  431-I-Func_code.cpp      ) Runtime is 0.022(sec)
-[2026/10/09 08:30:24.244][Module2] (  466-I-Func_code.cpp      ) [Submodule11] ===> End FUNCTION132 mode [SUCCESS]
-[2026/10/09 08:49:37.634][Module2] (  463-I-Func_code.cpp      ) [Submodule11] ===> Run FUNCTION31 mode.
-[2026/10/09 08:49:37.634][Module2] (  316-I-Func_code.cpp      ) wafer id : Wafer17
-[2026/10/09 08:49:37.638][Module2] (  638-I-Func_code.cpp      ) subfunction3 Start.
-[2026/10/09 08:49:37.679][Module2] (  855-I-Func_code.cpp      ) submodule3 temp : 30.4
-[2026/10/09 08:49:37.680][Module2] (  554-I-Func_code.cpp      ) subfunction3 End.
-[2026/10/09 08:49:37.682][Module2] (  608-I-Func_code.cpp      ) subfunction3 Start.
-[2026/10/09 08:49:37.723][Module2] (  502-I-Func_code.cpp      ) submodule3 temp : 30.7
-[2026/10/09 08:49:37.724][Module2] (  470-I-Func_code.cpp      ) subfunction3 End.
-[2026/10/09 08:49:37.725][Module2] (  812-I-Func_code.cpp      ) Runtime is 0.091(sec)
-[2026/10/09 08:49:37.734][Module2] (  471-I-Func_code.cpp      ) [Submodule11] ===> End FUNCTION31 mode [SUCCESS]
+[2026/10/09 08:35:19.597][Module2] (  898-I-Func_code.cpp      ) [Submodule11] ===> Run FUNCTION31 mode.
+[2026/10/09 08:35:19.597][Module2] (  130-I-Func_code.cpp      ) wafer id : Wafer11
+[2026/10/09 08:35:19.605][Module2] (  845-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/09 08:35:19.621][Module2] (  626-I-Func_code.cpp      ) submodule1 temp : 28.9
+[2026/10/09 08:35:19.623][Module2] (  526-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/09 08:35:19.626][Module2] (  551-I-Func_code.cpp      ) Runtime is 0.029(sec)
+[2026/10/09 08:35:19.629][Module2] (  460-I-Func_code.cpp      ) [Submodule11] ===> End FUNCTION31 mode [SUCCESS]

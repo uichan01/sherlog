@@ -45,7 +45,7 @@ def test_day_lines_are_all_read_and_bench_counts_them(tmp_path):
         line = (tmp_path / path).read_text(encoding="utf-8").splitlines()[int(no) - 1]
         assert "===> Run PROCESS" in line and f"/{row['recipe']}.rcp" in line and row["start_ts"][11:] in line
 
-    # 채운 함수 실행은 공정 안의 실행·다른 채운 실행과 같은 함수끼리 겹치지 않고, 모두 끝난다
+    # 채운 함수 실행은 공정 안의 실행·다른 채운 실행과 같은 Submodule 안에서 겹치지 않고(-173, 다른 함수끼리도), 모두 끝난다
     by_type = {t.log_type: t for t in PROFILE.log_types}
     events = []
     for f in files:
@@ -54,7 +54,7 @@ def test_day_lines_are_all_read_and_bench_counts_them(tmp_path):
                                  log_profile=by_type["submodule"], profile_version=PROFILE.version_id, pm=pm["pm"])[0]
     state, runs = {}, 0
     for e in sorted(events, key=lambda e: e.ts):  # 정렬이 안정적이라 같은 시각이면 파일 안 순서를 지킨다
-        key = (e.submodule, e.function)
+        key = e.submodule
         if e.event_type == EventType.FUNCTION_RUN:
             assert not state.get(key), key  # 앞 실행이 끝나기 전에 다시 Run
             state[key], runs = True, runs + 1

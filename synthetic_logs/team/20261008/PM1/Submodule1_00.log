@@ -1,0 +1,45 @@
+[2026/10/08 00:05:13.533][Module1] (  890-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION1 arg1 mode.
+[2026/10/08 00:05:13.533][Module1] (  231-I-Func_code.cpp      ) wafer id : Wafer22
+[2026/10/08 00:05:13.539][Module1] (  266-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/08 00:05:13.595][Module1] (  354-I-Func_code.cpp      ) submodule4 temp : 32.4
+[2026/10/08 00:05:13.598][Module1] (  175-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/08 00:05:13.600][Module1] (  893-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/08 00:05:13.664][Module1] (  384-I-Func_code.cpp      ) submodule4 temp : 32.6
+[2026/10/08 00:05:13.667][Module1] (  276-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/08 00:05:13.668][Module1] (  472-I-Func_code.cpp      ) Runtime is 0.135(sec)
+[2026/10/08 00:05:13.671][Module1] (  773-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION1 mode [SUCCESS]
+[2026/10/08 00:06:22.245][Module1] (  185-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION10 mode.
+[2026/10/08 00:06:22.245][Module1] (  625-I-Func_code.cpp      ) wafer id : Wafer22
+[2026/10/08 00:06:22.254][Module1] (  354-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/08 00:06:22.270][Module1] (  453-I-Func_code.cpp      ) submodule1 temp : 29.2
+[2026/10/08 00:06:22.273][Module1] (  671-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/08 00:06:22.276][Module1] (  728-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/08 00:06:22.292][Module1] (  687-I-Func_code.cpp      ) submodule1 temp : 29.4
+[2026/10/08 00:06:22.293][Module1] (  404-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/08 00:06:22.297][Module1] (  828-I-Func_code.cpp      ) Runtime is 0.052(sec)
+[2026/10/08 00:06:22.306][Module1] (  899-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION10 mode [SUCCESS]
+[2026/10/08 00:12:44.356][Module1] (  670-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION102 mode.
+[2026/10/08 00:12:44.356][Module1] (  125-I-Func_code.cpp      ) wafer id : Wafer22
+[2026/10/08 00:12:44.368][Module1] (  626-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/08 00:12:44.461][Module1] (  728-I-Func_code.cpp      ) submodule5 temp : 32.5
+[2026/10/08 00:12:44.462][Module1] (  525-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/08 00:12:44.463][Module1] (  488-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/08 00:12:44.517][Module1] (  679-I-Func_code.cpp      ) submodule4 temp : 32.0
+[2026/10/08 00:12:44.518][Module1] (  456-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/08 00:12:44.520][Module1] (  173-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/08 00:12:44.557][Module1] (  338-I-Func_code.cpp      ) submodule3 temp : 31.0
+[2026/10/08 00:12:44.560][Module1] (  333-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/08 00:12:44.561][Module1] (  494-I-Func_code.cpp      ) Runtime is 0.205(sec)
+[2026/10/08 00:12:44.562][Module1] (  369-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION102 mode [SUCCESS]
+[2026/10/08 00:28:28.060][Module1] (  766-I-Func_code.cpp      ) [Submodule1] ===> Run FUNCTION102 mode.
+[2026/10/08 00:28:28.071][Module1] (  634-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/08 00:28:28.126][Module1] (  568-I-Func_code.cpp      ) submodule4 temp : 32.4
+[2026/10/08 00:28:28.128][Module1] (  656-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/08 00:28:28.131][Module1] (  750-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/08 00:28:28.176][Module1] (  523-I-Func_code.cpp      ) submodule3 temp : 30.9
+[2026/10/08 00:28:28.179][Module1] (  409-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/08 00:28:28.183][Module1] (  528-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/08 00:28:28.228][Module1] (  821-I-Func_code.cpp      ) submodule3 temp : 31.1
+[2026/10/08 00:28:28.230][Module1] (  375-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/08 00:28:28.234][Module1] (  404-I-Func_code.cpp      ) Runtime is 0.174(sec)
+[2026/10/08 00:28:28.236][Module1] (  710-I-Func_code.cpp      ) [Submodule1] ===> End FUNCTION102 mode [SUCCESS]

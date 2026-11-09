@@ -1,13 +1,32 @@
-[2026/10/10 11:00:37.596][Module1] (  635-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION23 mode.
-[2026/10/10 11:00:37.596][Module1] (  462-I-Func_code.cpp      ) wafer id : Wafer25
-[2026/10/10 11:00:37.598][Module1] (  875-I-Func_code.cpp      ) subfunction1 Start.
-[2026/10/10 11:00:37.613][Module1] (  222-I-Func_code.cpp      ) submodule1 temp : 25.3
-[2026/10/10 11:00:37.614][Module1] (  754-I-Func_code.cpp      ) subfunction1 End.
-[2026/10/10 11:00:37.616][Module1] (  715-I-Func_code.cpp      ) subfunction3 Start.
-[2026/10/10 11:00:37.656][Module1] (  689-I-Func_code.cpp      ) submodule3 temp : 28.4
-[2026/10/10 11:00:37.657][Module1] (  438-I-Func_code.cpp      ) subfunction3 End.
-[2026/10/10 11:00:37.658][Module1] (  361-I-Func_code.cpp      ) subfunction4 Start.
-[2026/10/10 11:00:37.717][Module1] (  360-I-Func_code.cpp      ) submodule4 temp : 29.3
-[2026/10/10 11:00:37.719][Module1] (  866-I-Func_code.cpp      ) subfunction4 End.
-[2026/10/10 11:00:37.723][Module1] (  431-I-Func_code.cpp      ) Runtime is 0.127(sec)
-[2026/10/10 11:00:37.732][Module1] (  674-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION23 mode [SUCCESS]
+[2026/10/10 11:09:14.219][Module1] (  772-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION23 mode.
+[2026/10/10 11:09:14.227][Module1] (  669-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/10 11:09:14.268][Module1] (  530-I-Func_code.cpp      ) submodule3 temp : 30.6
+[2026/10/10 11:09:14.270][Module1] (  332-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/10 11:09:14.272][Module1] (  546-I-Func_code.cpp      ) Runtime is 0.053(sec)
+[2026/10/10 11:09:14.275][Module1] (  601-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION23 mode [SUCCESS]
+[2026/10/10 11:14:35.683][Module1] (  823-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION22 arg1 arg2 mode.
+[2026/10/10 11:14:35.683][Module1] (  191-I-Func_code.cpp      ) wafer id : Wafer04
+[2026/10/10 11:14:35.688][Module1] (  596-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/10 11:14:35.748][Module1] (  578-I-Func_code.cpp      ) submodule4 temp : 28.9
+[2026/10/10 11:14:35.750][Module1] (  188-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/10 11:14:35.753][Module1] (  538-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/10 11:14:35.808][Module1] (  579-I-Func_code.cpp      ) submodule4 temp : 28.9
+[2026/10/10 11:14:35.809][Module1] (  344-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/10 11:14:35.813][Module1] (  547-I-Func_code.cpp      ) Runtime is 0.130(sec)
+[2026/10/10 11:14:35.821][Module1] (  366-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION22 mode [SUCCESS]
+[2026/10/10 11:29:35.867][Module1] (  399-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION23 mode.
+[2026/10/10 11:29:35.877][Module1] (  703-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/10 11:29:35.958][Module1] (  838-I-Func_code.cpp      ) submodule5 temp : 32.4
+[2026/10/10 11:29:35.961][Module1] (  245-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/10 11:29:35.965][Module1] (  771-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/10 11:29:35.979][Module1] (  679-I-Func_code.cpp      ) submodule1 temp : 29.1
+[2026/10/10 11:29:35.982][Module1] (  427-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/10 11:29:35.985][Module1] (  728-I-Func_code.cpp      ) Runtime is 0.118(sec)
+[2026/10/10 11:29:35.989][Module1] (  677-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION23 mode [SUCCESS]
+[2026/10/10 11:31:00.490][Module1] (  106-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION23 mode.
+[2026/10/10 11:31:00.490][Module1] (  160-I-Func_code.cpp      ) wafer id : Wafer04
+[2026/10/10 11:31:00.497][Module1] (  168-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/10 11:31:00.551][Module1] (  192-I-Func_code.cpp      ) submodule4 temp : 29.0
+[2026/10/10 11:31:00.552][Module1] (  193-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/10 11:31:00.555][Module1] (  267-I-Func_code.cpp      ) Runtime is 0.065(sec)
+[2026/10/10 11:31:00.556][Module1] (  363-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION23 mode [SUCCESS]
