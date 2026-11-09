@@ -1,4 +1,5 @@
 import type { ApiProfileValidation } from '../../../../shared/api-types.ts'
+import { captureSummary, exampleRows, failedRows, missingSummary, pairSummary } from './fullTrial.ts'
 
 const kinds = [['sequence','Sequence'], ['submodule','Submodule'], ['alarm','Alarm']] as const
 const warningLabels: Record<string,string> = {
@@ -42,11 +43,14 @@ export function ValidationSummary({ value, fresh }: { value: ApiProfileValidatio
       <h3>전체 기간 시험 파싱</h3>
       <p>{value.full_trial.checked_files.toLocaleString('ko-KR')} / {value.full_trial.files.toLocaleString('ko-KR')}개 파일 · {value.full_trial.lines.toLocaleString('ko-KR')}줄 검사</p>
       <p>미파싱 {value.full_trial.unparsed_lines.toLocaleString('ko-KR')}줄 · 부분 파싱 {value.full_trial.partial_lines.toLocaleString('ko-KR')}줄 · 읽기 실패 {Object.keys(value.full_trial.failed_files).length}개 파일</p>
-      <p>실행 짝: {Object.entries(value.full_trial.pair_statuses).map(([key,count])=>`${key} ${count}`).join(' · ')||'기록 없음'}</p>
-      <p>공정 시작 메타데이터 누락: {Object.entries(value.full_trial.missing_metadata).map(([key,count])=>`${key} ${count}`).join(' · ')||'없음'}</p>
-      <p>파일 이름 캡처: {Object.entries(value.full_trial.file_captures).map(([key,count])=>`${key} ${count}`).join(' · ')||'없음'}</p>
+      <p>실행 짝: {pairSummary(value.full_trial)}</p>
+      <p>공정 시작 메타데이터 누락: {missingSummary(value.full_trial)}</p>
+      <p>파일 이름에서 읽은 값: {captureSummary(value.full_trial)}</p>
       {!value.full_trial.can_approve&&<p role="alert">미파싱·부분 파싱·메타데이터 누락을 해결한 뒤 다시 검사하세요.</p>}
-      <details><summary>검사 예시와 실패 파일</summary><pre>{JSON.stringify({examples:value.full_trial.examples,failed_files:value.full_trial.failed_files},null,2)}</pre></details>
+      <details><summary>검사 예시와 실패 파일</summary>{exampleRows(value.full_trial).length+failedRows(value.full_trial).length?<ul className="profile-full-trial-examples">
+        {exampleRows(value.full_trial).map(row=><li key={row.key}><strong>{row.label}</strong> <span className="mono-2">{row.ids.join(' · ')}</span></li>)}
+        {failedRows(value.full_trial).map(row=><li key={row.file}><strong>읽기 실패</strong> <span className="mono-2">{row.file}</span> · {row.reason}</li>)}
+      </ul>:<p>없음</p>}</details>
     </div>}
   </section>
 }
