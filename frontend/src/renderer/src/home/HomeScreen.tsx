@@ -8,7 +8,7 @@ import { ArchiveIcon, PlusIcon, RotateCcwIcon } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog'
 import { monthCells, moveMonth, formatDate } from '../log-selection/calendar.ts'
 import { STAGE_NAMES } from '../analysis-progress/types.ts'
 import { activeEntry, emptyFilter, entryStatus, filteredHistory, pageHistory, statusName, type HistoryEntry, type HistoryFilter } from './model.ts'
@@ -90,7 +90,6 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
       <div className="home-heading">
         <div>
           <h1 className="title-1" tabIndex={-1}>분석</h1>
-          <p className="caption">로그를 고르고 기준을 정해 분석을 시작</p>
         </div>
         <div className="home-heading-actions">
           <Button variant="outline" className="home-drafts-action" disabled={Boolean(active) || !canStart} onClick={() => { setDeletingDraft(''); setDraftsOpen(true) }}><ArchiveIcon aria-hidden="true" />임시 보관함{drafts.length > 0 && <span className="home-drafts-count" aria-label={`${drafts.length}개`}>{drafts.length}</span>}</Button>
@@ -99,10 +98,9 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
       </div>
 
       <Dialog open={draftsOpen} onOpenChange={open => { setDraftsOpen(open); if (!open) setDeletingDraft('') }}>
-        <DialogContent className="home-drafts-dialog">
+        <DialogContent className="home-drafts-dialog" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>임시 보관함</DialogTitle>
-            <DialogDescription>현재 앱을 실행하는 동안 보관한 분석 · 이어서 작성할 초안을 선택</DialogDescription>
           </DialogHeader>
           {drafts.length ? <ul className="home-drafts-list" aria-label="임시 보관한 분석">
             {drafts.map(item => <li key={item.id}>
@@ -122,7 +120,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
                 </>}
               </div>
             </li>)}
-          </ul> : <div className="home-drafts-empty" role="status"><ArchiveIcon aria-hidden="true" /><strong>임시 보관한 분석이 없음</strong><span>분석 창을 닫을 때 ‘임시 저장’을 고르면 여기에 모임</span></div>}
+          </ul> : <div className="home-drafts-empty" role="status"><ArchiveIcon aria-hidden="true" /><strong>임시 보관한 분석이 없음</strong></div>}
         </DialogContent>
       </Dialog>
 
@@ -151,7 +149,6 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
             <Button variant="ghost" size="icon" aria-label="이력 달력 이전 달" onClick={() => setMonth(moveMonth(month, -1))}>‹</Button>
             <Button variant="ghost" size="icon" aria-label="이력 달력 다음 달" onClick={() => setMonth(moveMonth(month, 1))}>›</Button>
           </div>
-          <p id={calendar.helpId} className="visually-hidden">방향키로 날짜를 탐색하고 Enter 또는 Space로 이력 날짜 필터를 적용하거나 해제함 · 위아래는 일주일, Home과 End는 같은 주의 처음과 마지막 날짜 · 월은 이전 달과 다음 달 버튼으로 바꿈</p>
           <div className="home-calendar-grid" {...calendar.groupProps} aria-label={`${month} 분석 이력 날짜`}>
             {['일', '월', '화', '수', '목', '금', '토'].map(day => <span className="caption" key={day}>{day}</span>)}
             {monthCells(month).map((date, index) => date
@@ -164,7 +161,6 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
             <span><i className="home-calendar-key is-log" aria-hidden="true" />로그 있음</span>
             <span><i className="home-calendar-history-key" aria-hidden="true" />분석함</span>
           </div>
-          <p className="caption">날짜를 누르면 그날 로그의 분석만 보임</p>
           {filter.date && <p className="caption">{formatDate(filter.date)} 이력만 표시 중</p>}
         </Card>
 
@@ -175,7 +171,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
               <span className="caption" aria-live="polite">{rows.length}건 · 로그 날짜{selectedDateRange && ` ${selectedDateRange}`}</span>
             </div>
             <div className="home-history-retention caption">
-              <span>이 PC에서 한 분석 · 최근 50건까지 보관</span>
+              <span>최근 50건</span>
               <Button variant="link" size="sm" disabled={!onSettings} onClick={onSettings}>보관 설정</Button>
             </div>
           </div>
@@ -186,7 +182,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
             <div className="home-status-filters" role="group" aria-label="이력 상태">
               {[['', '전체'], ['completed', '완료'], ['running', '분석중'], ['failed', '실패']].map(([value, label]) => <button key={label} type="button" aria-pressed={filter.status === value} onClick={() => change({ status: value })}>{label}</button>)}
             </div>
-            <Button variant="ghost" size="icon" className="home-filter-reset" title="조건 초기화" aria-label="조건 초기화" onClick={resetFilters}><RotateCcwIcon aria-hidden="true" /></Button>
+            <Button variant="ghost" size="icon" className="home-filter-reset" aria-label="조건 초기화" onClick={resetFilters}><RotateCcwIcon aria-hidden="true" /></Button>
           </div>
           {filter.start && filter.end && filter.start > filter.end && <p role="alert" className="home-filter-error">시작 날짜가 끝 날짜보다 늦음</p>}
           <div className="home-table-wrap">
