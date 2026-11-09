@@ -35,6 +35,6 @@ let app
  await expect(dialog.getByText(new RegExp(`^${date} · 108/500개 · `))).toBeVisible()
  await page.screenshot({path:join(output,'PROFILE_AUTO_SELECTION.png')})
  const profiles=await page.evaluate(()=>window.sherlog.backend.listProfiles({}))
- expect(profiles).toMatchObject({ok:true,data:{items:[{profile_version:'기본-v7'}]}})
+ expect(profiles).toMatchObject({ok:true,data:{items:[{profile_version:'기본-v8'}]}})
  console.log('PASS: automatic selection across catalog pages, 108 selected, 1 unknown retained; no AI generation; isolated Electron/HTTP')
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await app?.close()})
