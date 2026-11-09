@@ -13,7 +13,7 @@ let server,browser,page
  await page.addInitScript(()=>{window.nextFolder={status:'selected',path:'C:\\MOCK_ONLY\\Logs'};window.sherlog={selectFolder:async()=>window.nextFolder}})
  await page.goto(base)
  const dialog=page.getByRole('dialog',{name:'모듈 추가',exact:true})
- await expect(dialog.getByRole('note')).toContainText('목업 후보')
+ await expect(dialog.getByRole('note')).toHaveCount(0)
  for(const label of ['다른 날짜에서 찾기','탐색 정보','경로 직접 입력','마스킹 정보 (선택)'])await expect(dialog.getByText(label,{exact:true})).toHaveCount(0)
  await dialog.getByRole('textbox',{name:'설비 식별번호',exact:true}).fill('EQ-DEMO')
  await dialog.getByRole('button',{name:'로그 루트 폴더 선택',exact:true}).click()
