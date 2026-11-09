@@ -34,7 +34,8 @@ export function ValidationSummary({ value, fresh }: { value: ApiProfileValidatio
       const files = value?.files.filter(file => file.log_type === kind) || []
       const firstName = files[0]?.source_file.split(/[\\/]/).at(-1)
       const alarmExcluded = kind === 'alarm' && value?.allow_alarm_unavailable && row?.total === 0
-      const result = !value ? '검사 전' : !row ? '검사 정보 없음' : alarmExcluded ? '제외 동의 · 표본 없음' : !row.total ? '검사한 행 없음' : `${row.passed.toLocaleString('ko-KR')} / ${row.total.toLocaleString('ko-KR')}줄 읽음`
+      const unreadable = Object.keys(row?.failed_files || {}).length  // -395: a locked or denied file is not a rule problem
+      const result = !value ? '검사 전' : !row ? '검사 정보 없음' : alarmExcluded ? '제외 동의 · 표본 없음' : !row.total ? unreadable ? `읽기 실패 · 파일 ${unreadable}개` : '검사한 행 없음' : `${row.passed.toLocaleString('ko-KR')} / ${row.total.toLocaleString('ko-KR')}줄 읽음`
       return <tr key={kind}><th scope="row">{label}</th><td>{row ? <>{firstName || (row.files ? `${row.files}개 파일` : '찾은 파일 없음')}{firstName && row.files > 1 ? ` 외 ${row.files - 1}개` : ''}</> : '—'}</td><td><span title={row?.total ? sample : undefined} className={`profile-read-result ${!fresh ? 'is-pending' : alarmExcluded ? 'is-warning' : row?.verdict === 'all' ? 'is-success' : row?.verdict === 'none' ? 'is-failed' : 'is-warning'}`}>{result}</span></td></tr>
     })}</tbody></table></div>
     {value?.full_trial&&<div className="profile-full-trial" role="region" aria-label="전체 기간 시험 파싱 결과">
