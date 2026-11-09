@@ -67,7 +67,7 @@ test('-307: bands follow the user limits without a new request; new or gone item
  assert.deepEqual([2.9,-5,19.99,-20].map(x=>patchBand(step('process',x),3,20)),['none','orange','orange','red'])
  assert.deepEqual(byChange(['same','increased','removed','added','decreased','added'].map((change,i)=>({change,i}))).map(x=>x.i),[3,5,2,1,4,0])
  assert.deepEqual([step('process',0),step('step:2:STEPNAME4',0),step('step:3:Pressure',0,2)].map(stepLabel),['공정 전체','Step 2 · STEPNAME4','Step 3 · Pressure (#2)'])
- assert.deepEqual([patchSeconds(66579.881,true),patchSeconds(-86.8,true),patchSeconds(237520.286),patchSeconds(null),patchPercent(28.031),patchPercent(-0.29)],['+66.6초','-0.1초','237.5초','—','+28%','-0.3%'])
+ assert.deepEqual([patchSeconds(66579.881,true),patchSeconds(-86.8,true),patchSeconds(237520.286),patchSeconds(null),patchPercent(28.031),patchPercent(-0.29),patchPercent(-0.04),patchPercent(0.04),patchSeconds(-40,true)],['+66.6초','-0.1초','237.5초','—','+28%','-0.3%','0%','0%','0초'])
  const m=setup();m.setLimit('orange',2);m.setLimit('red',-1);m.setLimit('red',Number.NaN);assert.deepEqual(m.snapshot().limits,{orange:2,red:10})
  assert.equal(patchReason('not_in_before'),'A에 없음');assert.equal(patchReason('new_reason'),'new_reason')
 })

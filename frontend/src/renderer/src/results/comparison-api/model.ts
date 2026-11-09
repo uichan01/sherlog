@@ -15,7 +15,9 @@ export const scopeKey=(s:{recipe:string;process_type:string}|null)=>s?`${s.recip
 export type Picked={job:ApiJobListItem;run:ApiExecution}
 type Picking={job:ApiJobListItem|null;runs:ApiExecution[]|null;scope:string}
 const noPick:Picking={job:null,runs:null,scope:''}
-const take=<T>(r:BackendResult<T>):T=>{if(r.ok)return r.data;throw Error(`비교 API: ${r.error.code} · 입력 범위와 연결 상태 확인`)}
+// -410: 패치 비교·결과 화면처럼 자주 나는 코드는 한국어로 이유를 보이고 코드는 괄호에 남긴다
+const errors:Record<string,string>={BACKEND_NOT_READY:'백엔드 연결 확인 뒤 다시 조회',QUERY_BUDGET_EXCEEDED:'조회 한도 초과 · 고른 공정이 많거나 분석 기록이 커서 서버가 한 번에 읽지 못함',RESOURCE_NOT_FOUND:'분석을 찾지 못함 · 목록 새로 조회',CURSOR_STALE:'목록이 바뀜 · 첫 페이지부터 다시 조회'}
+const take=<T>(r:BackendResult<T>):T=>{if(r.ok)return r.data;throw Error(`${Object.hasOwn(errors,r.error.code)?errors[r.error.code]:'비교 요청 실패 · 입력 범위와 연결 상태 확인'} (${r.error.code})`)}
 type State={busy:boolean;error:string;jobs:ApiJobListPage|null;job:ApiJobListItem|null;executions:ApiExecutionPage|null;catalog:ApiBaselineSummaryPage|null;baseline:ApiBaseline|null;selected:ApiExecution[];picks:Picked[];pick:Picking;reference:'median'|'first';heat:ApiBaselineComparison|null;modules:ApiModuleComparison|null;source:ApiSourceExcerpt|null}
 export class ComparisonModel{
  private state:State={busy:false,error:'',jobs:null,job:null,executions:null,catalog:null,baseline:null,selected:[],picks:[],pick:noPick,reference:'first',heat:null,modules:null,source:null}
