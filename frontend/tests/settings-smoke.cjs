@@ -14,7 +14,7 @@ async function flow(page,label,app){
  const original=await row.locator('td').nth(1).innerText(),edit=row.getByRole('button',{name:'모듈 1 수정',exact:true})
  await edit.click();let editor=page.getByRole('dialog',{name:'모듈 경로 수정',exact:true}),path=editor.getByRole('textbox',{name:'로그 경로 틀',exact:true})
  await path.fill('relative');await expect(editor.getByRole('button',{name:'저장',exact:true})).toBeDisabled();await editor.getByRole('button',{name:'취소',exact:true}).click();await expect(row).toContainText(original);await expect(row).toContainText('이 PC');await expect(edit).toBeFocused()
- await edit.click();const pick=editor.getByRole('button',{name:app?'날짜 폴더로 경로 지정':'목업 날짜 폴더로 경로 지정',exact:true})
+ await edit.click();const pick=editor.getByRole('button',{name:'날짜 폴더로 경로 지정',exact:true})
  if(app){
   await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({canceled:true,filePaths:[]})});await pick.click();await expect(path).toHaveValue(original)
   await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>{throw Error('test-only')}});await pick.click();await expect(editor.getByRole('alert')).toContainText('폴더 선택창');await expect(path).toHaveValue(original)
@@ -49,7 +49,7 @@ async function flow(page,label,app){
  const first=page.getByRole('tab',{name:'모듈 · 로그 경로',exact:true});await first.focus();await page.keyboard.press('End');await expect(page.getByRole('tab',{name:'AI 접속',exact:true})).toBeFocused();await page.keyboard.press('ArrowLeft');await expect(page.getByRole('tab',{name:'분석 기본값',exact:true})).toBeFocused()
  await page.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true}).fill('101');await expect(save).toBeDisabled();await expect(main.getByRole('alert')).toContainText('0~100%')
  await page.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true}).fill('8');await page.getByRole('spinbutton',{name:'끝 기록 없음 판정 공백 (분)',exact:true}).fill('12');await page.getByRole('spinbutton',{name:'AI에 보낼 최대 근거 줄 수',exact:true}).fill('200')
-  await save.click();await expect(main).toContainText('목업 설정 저장됨');await expect(main.locator('.settings-savebar')).toHaveCount(0)
+  await save.click();await expect(main).toContainText('설정 저장됨');await expect(main.locator('.settings-savebar')).toHaveCount(0)
  // -328: AI 사용은 AI 접속 탭에서 켜면 바로 저장
  await page.getByRole('tab',{name:'AI 접속',exact:true}).click();await page.getByRole('checkbox',{name:'AI 사용',exact:true}).check();await expect(main).toContainText('AI 사용 켬 · 저장됨');await expect(page.getByRole('checkbox',{name:'AI 사용',exact:true})).toBeChecked();await expect(main.locator('.settings-savebar')).toHaveCount(0);await page.getByRole('tab',{name:'분석 기본값',exact:true}).click()
  await page.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true}).fill('20')
@@ -81,7 +81,7 @@ async function flow(page,label,app){
   await page.reload();await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();await page.getByRole('tab',{name:'분석 기본값',exact:true}).click();await expect(page.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true})).toHaveValue('5');passed.push('browser: reload resets mock settings')
   for(const scenario of ['settings-save-failure','settings-check-failure']){
    await page.goto(`http://127.0.0.1:5194/harness.html?scenario=${scenario}`);await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click()
-   if(scenario==='settings-save-failure'){await page.getByRole('tab',{name:'분석 기본값',exact:true}).click();await page.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true}).fill('8');await page.getByRole('button',{name:'목업 설정 저장',exact:true}).click();await expect(page.getByRole('alert')).toContainText('설정 요청 실패');await page.getByRole('button',{name:'목업 설정 저장',exact:true}).click();await expect(page.locator('.settings-main')).toContainText('목업 설정 저장됨');await expect(page.locator('.settings-savebar')).toHaveCount(0)}
+   if(scenario==='settings-save-failure'){await page.getByRole('tab',{name:'분석 기본값',exact:true}).click();await page.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true}).fill('8');await page.getByRole('button',{name:'목업 설정 저장',exact:true}).click();await expect(page.getByRole('alert')).toContainText('설정 요청 실패');await page.getByRole('button',{name:'목업 설정 저장',exact:true}).click();await expect(page.locator('.settings-main')).toContainText('설정 저장됨');await expect(page.locator('.settings-savebar')).toHaveCount(0)}
    else{const row=page.locator('.settings-main tbody tr').first();await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await expect(row.getByRole('alert')).toContainText('실패');await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await expect(row).toContainText('이 PC')}
    passed.push(`browser: injected ${scenario} and retry`)
   }

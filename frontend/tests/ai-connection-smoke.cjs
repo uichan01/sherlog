@@ -22,7 +22,7 @@ async function save(panel){await panel.getByRole('button',{name:'저장하고 �
  await expect(panel.getByRole('button',{name:'저장하고 엔진 재시작',exact:true})).toBeFocused()
  await expect(panel.getByLabel('새 AI API 키',{exact:true})).toHaveValue(secret)
  await save(panel)
- await expect(panel).toContainText('AI 접속 설정 저장 · 엔진 재시작됨',{timeout:30000})
+ await expect(panel).toContainText('저장됨 · 엔진 재시작됨',{timeout:30000})
  await expect(panel.getByLabel('새 AI API 키',{exact:true})).toHaveCount(0)
  const summary=await page.evaluate(()=>window.sherlog.aiConnection.read());expect(summary.ok).toBe(true);expect(summary.settings.hasKey).toBe(true);expect(JSON.stringify(summary)).not.toContain(secret)
  expect(readFileSync(file).includes(Buffer.from(secret))).toBe(false)
@@ -38,10 +38,10 @@ async function save(panel){await panel.getByRole('button',{name:'저장하고 �
  expect(foreign).toEqual({ok:false,code:'CALLER_NOT_ALLOWED'})
  // Keeping a saved key while moving to remote HTTP is refused; existing encrypted settings remain.
  await panel.getByRole('textbox',{name:'AI 접속 주소',exact:true}).fill('http://10.1.1.1:8000/v1')
- await save(panel);await expect(panel.getByRole('alert')).toContainText('원격 HTTP 주소에는 API 키를 보내지 않음')
+ await save(panel);await expect(panel.getByRole('alert')).toContainText('원격 HTTP에는 키 전송 불가')
  expect((await page.evaluate(()=>window.sherlog.aiConnection.read())).settings.baseUrl).toBe('https://example.invalid/v1')
  await selectOption(panel.getByRole('combobox',{name:'AI 인증 방식',exact:true}),'remove')
- await save(panel);await expect(panel).toContainText('AI 접속 설정 저장 · 엔진 재시작됨',{timeout:30000})
+ await save(panel);await expect(panel).toContainText('저장됨 · 엔진 재시작됨',{timeout:30000})
  expect((await page.evaluate(()=>window.sherlog.aiConnection.read())).settings.hasKey).toBe(false)
  // Existing backend rule remains authoritative: invalid startup settings disable AI, not ordinary APIs.
  await app.evaluate(async({safeStorage,app})=>{const fs=process.getBuiltinModule('fs'),path=process.getBuiltinModule('path');fs.writeFileSync(path.join(app.getPath('userData'),'ai-connection.bin'),safeStorage.encryptString(JSON.stringify({base_url:'http://example.invalid/v1',model:'gpt-4o',api_key:'synthetic-test-invalid-key'})))})
@@ -49,7 +49,7 @@ async function save(panel){await panel.getByRole('button',{name:'저장하고 �
  expect((await page.evaluate(()=>window.sherlog.backend.getSettings({}))).ok).toBe(true)
  await page.getByRole('tab',{name:'분석 기본값',exact:true}).click();await page.getByRole('tab',{name:'AI 접속',exact:true}).click();await expect(panel).toContainText('저장된 접속값을 읽을 수 없음')
  await panel.getByRole('button',{name:'접속 설정 삭제',exact:true}).click();await page.getByRole('dialog',{name:'AI 접속 설정 삭제',exact:true}).getByRole('button',{name:'삭제하고 재시작',exact:true}).click()
- await expect(panel).toContainText('AI 접속 설정 삭제 · 엔진 재시작됨',{timeout:30000})
+ await expect(panel).toContainText('삭제됨 · 엔진 재시작됨',{timeout:30000})
  // OS encryption unavailable is a refusal, not a plaintext fallback.
  await app.evaluate(({safeStorage})=>{globalThis.aiOriginalEncryption=safeStorage.isEncryptionAvailable;safeStorage.isEncryptionAvailable=()=>false})
  await page.getByRole('tab',{name:'분석 기본값',exact:true}).click();await page.getByRole('tab',{name:'AI 접속',exact:true}).click();await expect(panel).toContainText('암호화 저장 불가')
