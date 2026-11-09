@@ -96,6 +96,8 @@
 .actual-log-workspace .actual-timeline thead th { position:sticky;top:0;z-index:1; }
 .actual-log-workspace .actual-timeline td { height:auto;max-width:none;padding-block:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle; }
 .actual-log-workspace .actual-message > span { display:block;overflow:hidden;text-overflow:ellipsis;white-space:pre; }  /* -405: one line per event, the full message is in the hover title and the source popup */
+.actual-log-workspace .actual-timeline td.is-same-time { opacity:.35; }  /* -405: a time equal to the row above fades, so bursts read as one block */
+.actual-log-workspace .actual-timeline tbody tr:nth-child(even):not(.is-error):not(.is-warn):not([aria-selected='true']):not(:hover) { background:color-mix(in srgb,var(--surface-subtle) 60%,transparent); }  /* -405 zebra; hover and selection keep their own colour */
 .actual-log-minimap { position:relative;min-height:120px;cursor:pointer;touch-action:none;user-select:none; }
 .actual-log-minimap-times { position:absolute;inset:0 0 0 26px; }.actual-log-minimap-times time { position:absolute;left:4px;font:10px/14px var(--font-sans);font-variant-numeric:tabular-nums;color:var(--fg-tertiary);white-space:nowrap; }
 .actual-log-minimap-track { position:absolute;inset:0 auto 0 0;width:22px;border-radius:var(--radius-s);background:var(--surface-subtle);overflow:hidden; }
