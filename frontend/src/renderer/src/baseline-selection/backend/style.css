@@ -174,3 +174,4 @@
 .baseline-sample-popover-body input { width:100%;min-height:36px;padding:8px;border:1px solid var(--line-control);border-radius:var(--radius-s);background:var(--surface);color:var(--fg);font:inherit; }
 .baseline-sample-popover-body p { margin:0;color:var(--fg-secondary);font-size:12px;line-height:18px; }
 .baseline-sample-popover-body .sh-button { white-space:normal;height:auto;min-height:34px;border:1px solid var(--line-control);background:var(--surface-subtle);padding:6px 10px; }
+.baseline-delete-copy { display:grid;gap:var(--space-1); }.baseline-delete-copy strong { color:var(--fg); }  /* -480 */
