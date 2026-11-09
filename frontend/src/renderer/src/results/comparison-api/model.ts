@@ -18,10 +18,10 @@ const noPick:Picking={job:null,runs:null,scope:''}
 // -410: 패치 비교·결과 화면처럼 자주 나는 코드는 한국어로 이유를 보이고 코드는 괄호에 남긴다
 const errors:Record<string,string>={BACKEND_NOT_READY:'백엔드 연결 확인 뒤 다시 조회',QUERY_BUDGET_EXCEEDED:'조회 한도 초과 · 고른 공정이 많거나 분석 기록이 커서 서버가 한 번에 읽지 못함',RESOURCE_NOT_FOUND:'분석을 찾지 못함 · 목록 새로 조회',CURSOR_STALE:'목록이 바뀜 · 첫 페이지부터 다시 조회'}
 const take=<T>(r:BackendResult<T>):T=>{if(r.ok)return r.data;throw Error(`${Object.hasOwn(errors,r.error.code)?errors[r.error.code]:'비교 요청 실패 · 입력 범위와 연결 상태 확인'} (${r.error.code})`)}
-type State={busy:boolean;error:string;jobs:ApiJobListPage|null;job:ApiJobListItem|null;executions:ApiExecutionPage|null;catalog:ApiBaselineSummaryPage|null;baseline:ApiBaseline|null;selected:ApiExecution[];picks:Picked[];pick:Picking;reference:'median'|'first';heat:ApiBaselineComparison|null;modules:ApiModuleComparison|null;source:ApiSourceExcerpt|null}
+type State={busy:boolean;error:string;jobs:ApiJobListPage|null;job:ApiJobListItem|null;executions:ApiExecutionPage|null;catalog:ApiBaselineSummaryPage|null;baseline:ApiBaseline|null;selected:ApiExecution[];picks:Picked[];pick:Picking;reference:'median'|'first';heat:ApiBaselineComparison|null;modules:ApiModuleComparison|null;source:ApiSourceExcerpt|null;sample:ApiSourceExcerpt|null}
 export class ComparisonModel{
- private state:State={busy:false,error:'',jobs:null,job:null,executions:null,catalog:null,baseline:null,selected:[],picks:[],pick:noPick,reference:'first',heat:null,modules:null,source:null}
- private listeners=new Set<()=>void>();private serial=0;private sourcing=0;private picking=0;private listing=0;private disposed=false
+ private state:State={busy:false,error:'',jobs:null,job:null,executions:null,catalog:null,baseline:null,selected:[],picks:[],pick:noPick,reference:'first',heat:null,modules:null,source:null,sample:null}
+ private listeners=new Set<()=>void>();private serial=0;private sourcing=0;private sampling=0;private picking=0;private listing=0;private disposed=false
  private referenceSet=false  // -324: 사용자가 비교 기준을 직접 고르면 그 값을 유지
  readonly api:ComparisonApi
  constructor(api:ComparisonApi){this.api=api}
@@ -30,7 +30,7 @@ export class ComparisonModel{
  snapshot=()=>this.state
  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
  private patch(p:Partial<State>){this.state={...this.state,...p};this.listeners.forEach(fn=>fn())}
- private reset(p:Partial<State>={}){this.serial++;this.patch({busy:false,error:'',heat:null,modules:null,source:null,...p})}
+ private reset(p:Partial<State>={}){this.serial++;this.patch({busy:false,error:'',heat:null,modules:null,source:null,sample:null,...p})}
  private async read(fn:(valid:()=>boolean)=>Promise<void>){const n=++this.serial;this.patch({busy:true,error:''});const valid=()=>!this.disposed&&n===this.serial;try{await fn(valid)}catch(e){if(valid())this.patch({error:e instanceof Error?e.message:'비교 API 조회 실패'})}finally{if(valid())this.patch({busy:false})}}
  jobs(cursor?:string){this.disposed=false;this.reset({jobs:null});return this.read(async valid=>{const data=take(await this.api.listJobs({query:{status:'completed',mode:'full',limit:100,...(cursor?{cursor}:{})}}));if(data.items.some(x=>x.status!=='completed'||x.mode!=='full'))throw Error('완료한 전체 분석만 비교 가능');if(valid())this.patch({jobs:data})})}
  job(id:string){const job=this.state.jobs?.items.find(x=>x.job_id===id);if(!job)return;this.reset({job,executions:null,catalog:null,baseline:null,selected:[]});return this.read(async valid=>{const baselines=take(await this.api.listBaselines({query:{module_id:job.module_id,profile_version:job.profile_version,limit:100}}));if(baselines.items.some(x=>x.module_id!==job.module_id||x.profile_version!==job.profile_version))throw Error('분석과 다른 기준 목록 응답');if(valid())this.patch({catalog:baselines})})}
@@ -92,10 +92,12 @@ export class ComparisonModel{
  reference(reference:'median'|'first'){this.referenceSet=true;this.reset({reference})}
  heat(){this.reset();return this.read(async valid=>{const {baseline,selected}=this.state;if(!baseline||!selected.length||selected.length>200)throw Error('기준과 비교 공정 1~200개 필요');const data=take(await this.api.compareBaseline({path:{baseline_id:baseline.baseline_id},body:{executions:selected.map(x=>({job_id:x.job_id,execution_id:x.execution_id}))}}));if(data.baseline_id!==baseline.baseline_id||data.cells.some(c=>!selected.some(x=>x.job_id===c.execution.job_id&&x.execution_id===c.execution.execution_id)||!baseline.items.some(x=>x.key===c.key)))throw Error('고른 공정과 다른 히트맵 응답');if(valid())this.patch({heat:data})})}
  modules(){this.reset();return this.read(async valid=>{const {picks,reference}=this.state,s=picks[0]&&usable(picks[0].run);if(!s||picks.length<2||picks.length>6)throw Error('공정 2~6개 필요');const request:ApiModuleGroup[]=picks.map(p=>({executions:[{job_id:p.job.job_id,execution_id:p.run.execution_id}]}));const data=take(await this.api.compareModules({body:{groups:request,reference}}));if(data.reference!==reference||data.recipe!==s.recipe||data.process_type!==s.process_type||data.groups.length!==request.length||data.groups.some(x=>x.selected_count!==1)||data.cells.some(c=>c.group_index<0||c.group_index>=picks.length))throw Error('모듈 비교 응답 범위 불일치');if(valid())this.patch({modules:data})})}
- clearSource(){this.sourcing++;this.patch({source:null})}
- // -494: 앞 원문은 새 원문이 올 때까지 둔다. 지웠다 다시 그리면 영역 높이가 줄었다 늘어 화면이 튄다
- // -494: 원문은 화면 전체의 확인 중(busy)과 따로 읽는다. 칸을 고를 때마다 다른 버튼이 잠기거나 '확인 중'이 뜨지 않게
- async source(job_id:string,event_id:string){const n=++this.sourcing,valid=()=>!this.disposed&&n===this.sourcing;try{const data=take(await this.api.getSource({path:{job_id},query:{event_id,before:3,after:3}}));if(data.job_id!==job_id||data.event_id!==event_id)throw Error('요청과 다른 원문 응답');if(valid())this.patch({source:data,error:''})}catch(e){if(valid())this.patch({error:e instanceof Error?e.message:'원문 조회 실패'})}}
+ clearSource(){this.sourcing++;this.sampling++;this.patch({source:null,sample:null})}
+ // -494: 원문은 화면 전체의 확인 중(busy)과 따로 읽고, 앞 원문은 새 원문이 올 때까지 둔다(지웠다 다시 그리면 화면이 튄다). 칸을 고를 때마다 다른 버튼이 잠기거나 '확인 중'이 뜨지 않게
+ source(job_id:string,event_id:string){const n=++this.sourcing;return this.excerpt(job_id,event_id,()=>!this.disposed&&n===this.sourcing,source=>({source}))}
+ // -494: 고른 칸과 같은 항목을 정상 기준 표본 공정에서 읽은 원문. 이 공정 원문과 나란히 보인다
+ sampleSource(job_id:string,event_id:string){const n=++this.sampling;return this.excerpt(job_id,event_id,()=>!this.disposed&&n===this.sampling,sample=>({sample}))}
+ private async excerpt(job_id:string,event_id:string,valid:()=>boolean,put:(data:ApiSourceExcerpt)=>Partial<State>){try{const data=take(await this.api.getSource({path:{job_id},query:{event_id,before:3,after:3}}));if(data.job_id!==job_id||data.event_id!==event_id)throw Error('요청과 다른 원문 응답');if(valid())this.patch({...put(data),error:''})}catch(e){if(valid())this.patch({error:e instanceof Error?e.message:'원문 조회 실패'})}}
  dispose=()=>{this.disposed=true;this.serial++;this.picking++}
 }
 

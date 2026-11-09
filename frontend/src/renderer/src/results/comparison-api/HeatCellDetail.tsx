@@ -1,4 +1,4 @@
-import type { ApiBaselineCell, ApiBaselineItem, ApiCitation } from '../../../../shared/api-types.ts'
+import type { ApiBaselineCell, ApiBaselineItem } from '../../../../shared/api-types.ts'
 import { heatmapBackground } from './heatmapPresentation.ts'
 
 const RANGE: Record<string, string> = { min_max: '표본 최소~최대', mean_3sigma: '평균 ± 3σ', percent: '평균 ± 비율', manual: '직접 입력' }
@@ -13,13 +13,11 @@ type Props = {
   format: (value: number | null) => string     // 화면 표시(초는 소수 1자리)
   delta: (value: number) => string             // 부호 붙은 차이
   reason: (value: string | null) => string
-  onSource: (ref: ApiCitation) => void       // 기준 표본의 원문 줄을 맵 아래 원문 영역에 연다
-  busy: boolean
   deleted: number                             // 학습 표본 분석이 지워진 수(그 원문은 없음)
 }
 
 // -494: 고른 칸 하나의 수치(값·σ, 색 막대)와 그 색을 정한 정상 기준. 통계는 서버 값 그대로 쓴다
-export function HeatCellDetail({ process, column, cell, item, version, format, delta, reason, onSource, busy, deleted }: Props) {
+export function HeatCellDetail({ process, column, cell, item, version, format, delta, reason, deleted }: Props) {
   const sigma = cell.sigma
   const signed = sigma === null ? '' : `${sigma > 0 ? '+' : ''}${sigma.toLocaleString('ko-KR', { maximumFractionDigits: 3 })}σ`
   const outside = !!item && cell.value !== null && (cell.value < item.lower || cell.value > item.upper)
@@ -38,9 +36,6 @@ export function HeatCellDetail({ process, column, cell, item, version, format, d
         <dt>표본</dt><dd>{item.sample_count}개 · 최소 {format(item.min)} · 최대 {format(item.max)}</dd>
         <dt>허용 범위</dt><dd>{format(item.lower)} ~ {format(item.upper)} <span className="caption">({RANGE[item.range.mode] ?? item.range.mode})</span>{outside && <span className="heat-outside">범위 밖</span>}</dd>
       </dl>
-      {item.sample_refs.length > 0 && <details className="heat-baseline-refs"><summary>기준을 만든 정상 공정 {item.sample_count}개의 원문 {item.sample_refs.length}줄</summary>
-        <div>{item.sample_refs.map((ref, i) => <button key={i} type="button" disabled={busy} onClick={() => onSource(ref)}>{ref.source_file.split('/').pop()} {ref.line_no}행 · {ref.ts?.slice(5, 19).replace('T', ' ') ?? '—'}</button>)}</div>
-      </details>}
       {deleted > 0 && <p className="caption">학습 표본 분석 {deleted}개 삭제됨 · 그 원문 없음</p>}
     </section>}
   </div>
