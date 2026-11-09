@@ -94,8 +94,8 @@
 .actual-log-workspace .sh-button.actual-log-source { height:auto;min-height:0;padding:0;white-space:normal;text-align:left;overflow-wrap:anywhere;color:inherit;font:inherit; }  /* -358: the time cell opens the evidence; reads as plain text */
 .actual-log-workspace .actual-timeline tr.is-located { outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-weak); }
 .actual-log-workspace .actual-timeline thead th { position:sticky;top:0;z-index:1; }
-.actual-log-workspace .actual-timeline td { height:auto;max-width:none;padding-block:6px;white-space:normal;overflow-wrap:anywhere;vertical-align:middle; }
-.actual-log-workspace .actual-message > span { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap; }
+.actual-log-workspace .actual-timeline td { height:auto;max-width:none;padding-block:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle; }
+.actual-log-workspace .actual-message > span { display:block;overflow:hidden;text-overflow:ellipsis;white-space:pre; }  /* -405: one line per event, the full message is in the hover title and the source popup */
 .actual-log-minimap { position:relative;min-height:120px;cursor:pointer;touch-action:none;user-select:none; }
 .actual-log-minimap-times { position:absolute;inset:0 0 0 26px; }.actual-log-minimap-times time { position:absolute;left:4px;font:10px/14px var(--font-sans);font-variant-numeric:tabular-nums;color:var(--fg-tertiary);white-space:nowrap; }
 .actual-log-minimap-track { position:absolute;inset:0 auto 0 0;width:22px;border-radius:var(--radius-s);background:var(--surface-subtle);overflow:hidden; }
