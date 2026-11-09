@@ -3,7 +3,6 @@ import { Plus, Trash2, AlertCircle } from 'lucide-react'
 import type { ApiBaselineItemRequest, ApiRangePolicy } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { SherlogSelect } from '../../components/ui/select'
-import { validRange } from './parameter.ts'
 
 const displayNumber = (value: number | null | undefined, fallback = '') => value == null ? fallback : Number.isFinite(value) ? String(value) : ''
 
@@ -25,7 +24,6 @@ function ParameterRange({ item, disabled, onChange }: { item: ApiBaselineItemReq
       <label>하한 ({item.unit})<input aria-label={`${item.key} 하한`} type="text" inputMode="decimal" disabled={disabled} value={lower} onChange={e => { setLower(e.target.value); onChange({ ...range, lower: number(e.target.value) }) }}/></label>
       <label>상한 ({item.unit})<input aria-label={`${item.key} 상한`} type="text" inputMode="decimal" disabled={disabled} value={upper} onChange={e => { setUpper(e.target.value); onChange({ ...range, upper: number(e.target.value) }) }}/></label>
     </>}
-    {!validRange(range, 'parameter') && <p role="status">하한은 상한보다 작게 · 비율은 0 초과 50 이하</p>}
   </div>
 }
 
@@ -44,17 +42,16 @@ export function ParameterItems({ items, disabled, error, draft, onDraftChange, o
   const errorId = useId(), message = useRef<HTMLDivElement>(null)
   useEffect(() => { if (error) message.current?.scrollIntoView({ block: 'nearest' }) }, [error])
   return <section className="baseline-parameters" aria-label="센서 파라미터 기준">
-    <div className="baseline-section-title"><span>3</span><div><h3 className="title-3">센서 파라미터 <small>선택 사항</small></h3><p>학습 표본에서 센서를 자동으로 찾아 추가합니다. 항목과 정상 범위를 확인해 주세요.</p></div></div>
+    <div className="baseline-section-title"><span>3</span><div><h3 className="title-3">센서 파라미터 <small>선택 사항</small></h3></div></div>
     {discovery}
     <div className="baseline-parameter-form">
-      <label>값 주인 (선택)<input value={owner} disabled={disabled} maxLength={200} aria-describedby={error ? errorId : undefined} aria-invalid={!!error && /[:\r\n]/.test(owner)} placeholder="예: submodule2" onChange={e => setOwner(e.target.value)}/></label>
-      <label>센서 이름 (필수)<input value={name} disabled={disabled} maxLength={200} aria-describedby={error ? errorId : undefined} aria-invalid={!!error} placeholder="예: temp" onChange={e => setName(e.target.value)}/></label>
-      <label>로그에 기록된 단위 (선택)<input value={unit} disabled={disabled} maxLength={80} aria-describedby={error ? errorId : undefined} placeholder="없으면 비움" onChange={e => setUnit(e.target.value)}/></label>
+      <label>값 주인 (선택)<input value={owner} disabled={disabled} maxLength={200} aria-describedby={error ? errorId : undefined} aria-invalid={!!error && /[:\r\n]/.test(owner)} onChange={e => setOwner(e.target.value)}/></label>
+      <label>센서 이름 (필수)<input value={name} disabled={disabled} maxLength={200} aria-describedby={error ? errorId : undefined} aria-invalid={!!error} onChange={e => setName(e.target.value)}/></label>
+      <label>단위 (선택)<input value={unit} disabled={disabled} maxLength={80} aria-describedby={error ? errorId : undefined} onChange={e => setUnit(e.target.value)}/></label>
       <Button variant="outline" disabled={disabled} onClick={() => { if (onAdd(owner, name, unit)) { onDraftChange({...draft,name:'',unit:''}) } }}><Plus aria-hidden="true"/>센서 항목 추가</Button>
     </div>
     {error && <div ref={message} id={errorId} role="alert" className="baseline-inline-error"><AlertCircle aria-hidden="true"/><p>{error}</p></div>}
-    <p className="caption">로그에 적힌 이름 그대로 · 실제 값은 미리보기에서 확인 · 단위가 없으면 unknown · 같은 PM의 공정 시간 안 관측값으로 계산</p>
-    {!items.length && <p className="baseline-empty" role="status">추가한 센서 없음 · 수행 시간만으로도 기준 생성 가능</p>}
+    {!items.length && <p className="baseline-empty" role="status">추가한 센서 없음</p>}
     {items.map(item => <section className="baseline-parameter-item" aria-label={item.key} key={item.key}>
       <div className="baseline-parameter-heading"><div><strong>{item.key.slice(6).split(':').join(' / ')}</strong><p className="caption">{item.unit === 'unknown' ? '단위 미기록' : `단위 ${item.unit}`}</p></div><Button variant="outline" size="sm" disabled={disabled} aria-label={`${item.key} 삭제`} onClick={() => onRemove(item)}><Trash2 aria-hidden="true"/>삭제</Button></div>
       <ParameterRange item={item} disabled={disabled} onChange={range => onPolicy(item.key, range)}/>
