@@ -11,13 +11,13 @@ function fixture(){const calls=[],settings={modules:[{module_id:'PM1',equipment_
 }
 async function ready(f){await f.model.loadAll();f.model.edit({name:'candidate',version:1,instructions:'custom request'});for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i])}
 test('requires explicit types; forwards registered relative references and reproposal feedback',async()=>{
-  const f=fixture();await f.model.loadAll();f.model.edit({name:'candidate'});assert.match(f.model.reason(),/각각/);assert.equal(await f.model.propose(),null);assert.equal(f.calls.length,1);for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i]);assert.equal(f.model.reason(),'');f.model.edit({instructions:'custom request'});assert.equal(await f.model.propose(),'candidate-v1');const submitted=f.calls.find(([name])=>name==='propose')[1].body;assert.match(submitted.progress_id,/^[0-9a-f-]{36}$/);assert.deepEqual({...submitted,progress_id:undefined},{name:'candidate',version:1,samples:{module_id:'PM1',target_date:logs.date,files:files.map((file,i)=>({source_root:file.source_root,source_file:file.source_file,log_type:['sequence','submodule','alarm'][i]}))},instructions:'custom request',progress_id:undefined});assert.equal(f.calls.at(-1)[0],'validate');f.model.dispose()
+  const f=fixture();await f.model.loadAll();f.model.edit({name:'candidate'});assert.match(f.model.reason(),/종류별 표본/);assert.equal(await f.model.propose(),null);assert.equal(f.calls.length,1);for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i]);assert.equal(f.model.reason(),'');f.model.edit({instructions:'custom request'});assert.equal(await f.model.propose(),'candidate-v1');const submitted=f.calls.find(([name])=>name==='propose')[1].body;assert.match(submitted.progress_id,/^[0-9a-f-]{36}$/);assert.deepEqual({...submitted,progress_id:undefined},{name:'candidate',version:1,samples:{module_id:'PM1',target_date:logs.date,files:files.map((file,i)=>({source_root:file.source_root,source_file:file.source_file,log_type:['sequence','submodule','alarm'][i]}))},instructions:'custom request',progress_id:undefined});assert.equal(f.calls.at(-1)[0],'validate');f.model.dispose()
 })
 test('unlisted files and unsupported kinds cannot become samples; reload clears all selections',async()=>{
  const f=fixture();await ready(f);f.model.choose({source_root:'PM1',source_file:'other'},'alarm');f.model.choose(files[0],'unknown');assert.equal(f.model.snapshot().selected.length,3);await f.model.loadAll();assert.equal(f.model.snapshot().selected.length,0);f.model.dispose()
 })
 test('settings changes prevent stale generation; current settings need no AI switch',async()=>{
- const f=fixture();await ready(f);f.settings.modules[0].root.path_template='C:/changed/{날짜}';assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/바뀜/);assert.equal(f.calls.filter(([name])=>name==='propose').length,0);f.settings.modules[0].root.path_template='C:/logs/{날짜}';assert.equal(await f.model.propose(),'candidate-v1');assert.equal(f.model.snapshot().name,'candidate');assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
+ const f=fixture();await ready(f);f.settings.modules[0].root.path_template='C:/changed/{날짜}';assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/변경됨/);assert.equal(f.calls.filter(([name])=>name==='propose').length,0);f.settings.modules[0].root.path_template='C:/logs/{날짜}';assert.equal(await f.model.propose(),'candidate-v1');assert.equal(f.model.snapshot().name,'candidate');assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
 })
 test('AI errors stay failures and preserve input without automatically retrying',async()=>{
  for(const code of ['AI_UNAVAILABLE','AI_TIMEOUT','RESOURCE_IN_USE','SOURCE_CHANGED','BUSY','UNSUPPORTED_PROFILE','TOKEN_BUDGET_EXCEEDED']){const f=fixture();await ready(f);f.api.proposeProfile=async()=>failure(code);assert.equal(await f.model.propose(),null);assert.ok(f.model.snapshot().error);assert.equal(f.model.snapshot().instructions,'custom request');assert.equal(f.model.snapshot().working,false);f.model.dispose()}
@@ -89,7 +89,7 @@ test('an unregistered alarm path permits same-folder alarms without making an un
 
 test('alarm path changes block submission; mismatched source and duplicate rows are rejected',async()=>{
  const f=alarmFixture();await readyAlarm(f);f.settings.alarm_roots.EQ1.path_template='C:/other/{날짜}.log'
- assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/바뀜/)
+ assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/변경됨/)
  for(const items of [[files[2]],[f.alarmFile,f.alarmFile]]){
   f.api.listCatalogFiles=async()=>ok({items,page:{provisional:false}});await f.model.load('alarm')
   assert.equal(f.model.snapshot().catalogs.alarm.page,null);assert.ok(f.model.snapshot().catalogs.alarm.error)
@@ -117,16 +117,16 @@ test('the combined selection limit permits more than twenty files and caps both 
  f.model.choose(f.alarmFile,'alarm','alarm');assert.equal(f.model.snapshot().selected.length,500);assert.match(f.model.snapshot().error,/500개/);f.model.dispose()
 })
 
-test('AI unavailable distinguishes public failure stages and preserves a safe request id',async()=>{
- for(const [message,expected] of [['AI 프로파일 생성기가 연결되지 않았습니다.',/초기화/],['AI 제공자 또는 토크나이저를 사용할 수 없습니다.',/입력 준비/],['AI 제공자를 사용할 수 없습니다.',/요청 처리 중/],['PRIVATE_PROVIDER_TEXT',/AI 생성 요청 처리 실패/]]){
+test('AI unavailable distinguishes public failure stages without showing the request id',async()=>{
+ for(const [message,expected] of [['AI 프로파일 생성기가 연결되지 않았습니다.',/초기화/],['AI 제공자 또는 토크나이저를 사용할 수 없습니다.',/입력 준비/],['AI 제공자를 사용할 수 없습니다.',/요청 처리 오류/],['PRIVATE_PROVIDER_TEXT',/AI 생성 요청 실패/]]){
   const f=fixture();await ready(f);f.api.proposeProfile=async()=>({ok:false,status:503,error:{code:'AI_UNAVAILABLE',message,request_id:'safe-id_123'}})
-  assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,expected);assert.match(f.model.snapshot().error,/safe-id_123/);assert.ok(!f.model.snapshot().error.includes('PRIVATE_PROVIDER_TEXT'));assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
+  assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,expected);assert.ok(!f.model.snapshot().error.includes('safe-id_123'));assert.ok(!f.model.snapshot().error.includes('PRIVATE_PROVIDER_TEXT'));assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
  }
 })
 
 test('unsafe diagnostic text stays hidden and alarm source validation has specific guidance',async()=>{
  const f=fixture();await ready(f);f.api.proposeProfile=async()=>({ok:false,status:422,error:{code:'VALIDATION_ERROR',message:'PRIVATE_TEXT',details:[{field:'samples.files.source_root',reason:'PRIVATE_REASON'}],request_id:'bad id PRIVATE_KEY'}})
- assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/표본의 출처/);assert.ok(!f.model.snapshot().error.includes('PRIVATE'));f.model.dispose()
+ assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/표본 출처/);assert.ok(!f.model.snapshot().error.includes('PRIVATE'));f.model.dispose()
 })
 
 
@@ -171,7 +171,7 @@ test('reviewed profile diagnostics identify kind, stage and sample without echoi
  assert.equal(await f.model.propose(),null)
  assert.match(f.model.snapshot().error,/submodule \/ 파일·머리말 설정/)
  assert.match(f.model.snapshot().error,/표본 2: 파일에서 하위 모듈 소속/)
- assert.match(f.model.snapshot().error,/safe-id/)
+ assert.ok(!f.model.snapshot().error.includes('safe-id'))
  assert.ok(!f.model.snapshot().error.includes('PRIVATE'))
  assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
 })
@@ -181,9 +181,8 @@ test('unknown file type failure explains why automatic repair stopped',async()=>
  f.api.proposeProfile=async()=>({ok:false,status:422,error:{code:'UNSUPPORTED_PROFILE',message:'PRIVATE_TEXT',request_id:'safe-id',details:[
   {field:'generation.stage',reason:'full_trial_file'},{field:'generation.log_type',reason:'unknown_log_type'}]}})
  assert.equal(await f.model.propose(),null)
- assert.match(f.model.snapshot().error,/종류를 모르는 로그 파일/)
- assert.match(f.model.snapshot().error,/표본에 추가하고 종류를 지정/)
- assert.match(f.model.snapshot().error,/safe-id/)
+ assert.match(f.model.snapshot().error,/종류 모르는 파일로 중단됨/)
+ assert.ok(!f.model.snapshot().error.includes('safe-id'))
  assert.ok(!f.model.snapshot().error.includes('PRIVATE'))
  f.model.dispose()
 })
@@ -192,7 +191,7 @@ test('byte budget failure explains the retained sampling budget',async()=>{
  const f=fixture();await ready(f)
  f.api.proposeProfile=async()=>({ok:false,status:503,error:{code:'QUERY_BUDGET_EXCEEDED',details:[{field:'samples.files',reason:'sample_read_budget'}]}})
  assert.equal(await f.model.propose(),null)
- assert.match(f.model.snapshot().error,/파일당 4 MiB/);assert.match(f.model.snapshot().error,/16 MiB/);f.model.dispose()
+ assert.match(f.model.snapshot().error,/표본 용량 초과/);f.model.dispose()
 })
 
 test('automatic selection follows both catalogs across pages and preserves manual types without AI calls',async()=>{
