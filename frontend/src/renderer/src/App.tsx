@@ -385,7 +385,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   return <TooltipProvider delayDuration={300}>
     <div inert={wizardOpen} aria-hidden={wizardOpen || undefined}>
     <header className="selection-appbar">
-      <img className="sl-logo" src={theme === 'dark' ? sherlogLogoDark : sherlogLogo} alt="SHERLOG" />
+      <button type="button" className="sl-logo-home" aria-label="SHERLOG 홈으로 이동" onClick={goHome}><img className="sl-logo" src={theme === 'dark' ? sherlogLogoDark : sherlogLogo} alt="" /></button>
       <nav className="common-navigation" aria-label="화면 이동">
         <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="뒤로가기" disabled={!canGoBack} onClick={goBack}><ArrowLeft aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>{settingsNavigationLocked?'편집 내용을 저장하거나 되돌린 뒤 이동':'뒤로가기'}</TooltipContent></Tooltip>
         <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="앞으로가기" disabled={!canGoForward} onClick={goForward}><ArrowRight aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>{settingsNavigationLocked?'편집 내용을 저장하거나 되돌린 뒤 이동':'앞으로가기'}</TooltipContent></Tooltip>
