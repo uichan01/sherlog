@@ -1763,7 +1763,11 @@
             "occurrence": 1,
             "value": 2000,
             "sigma": null,
-            "reason": "zero_stddev"
+            "reason": "zero_stddev",
+            "event_ids": [
+              "Module1/20261006/PM1/FUNC_FNC_PROC_10.log:5",
+              "Module1/20261006/PM1/FUNC_FNC_PROC_10.log:6"
+            ]
           }
         ],
         "warnings": []
