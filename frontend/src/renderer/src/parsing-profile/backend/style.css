@@ -86,6 +86,7 @@
 .profile-current-selection > .sh-button { border:1px solid var(--line-control); }
 .profile-status.is-approved { color:var(--success); background:var(--success-weak); }
 .profile-status.is-draft,.profile-status.is-validated { color:var(--warning); background:var(--warning-weak); }
+.profile-status.is-working { color:var(--accent); background:var(--accent-weak); }
 .profile-validation-summary { display:grid; gap:var(--space-3); min-width:0; }
 .profile-full-trial-examples { display:grid; gap:var(--space-1); margin:var(--space-2) 0 0; padding-left:var(--space-4); overflow-wrap:anywhere; } /* -477: event IDs are long file:line refs */
 .profile-validation-summary table { table-layout:fixed; min-width:540px; }
