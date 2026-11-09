@@ -90,12 +90,13 @@
 .actual-timeline-more-actions { display:flex;gap:var(--space-2);margin-left:auto; }
 .actual-log-workspace { display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:var(--space-2);align-items:stretch; }
 .actual-log-workspace .actual-timeline { min-width:960px;table-layout:fixed; }
-.actual-timeline col.is-time { width:112px; }.actual-timeline col.is-level { width:64px; }.actual-timeline col.is-kind { width:92px; }.actual-timeline col.is-submodule { width:140px; }.actual-timeline col.is-event { width:120px; }
+.actual-timeline col.is-time { width:112px; }.actual-timeline col.is-level { width:80px; }.actual-timeline col.is-kind { width:104px; }.actual-timeline col.is-submodule { width:140px; }.actual-timeline col.is-event { width:120px; }
 .actual-log-workspace .sh-button.actual-log-source { height:auto;min-height:0;padding:0;white-space:normal;text-align:left;overflow-wrap:anywhere;color:inherit;font:inherit; }  /* -358: the time cell opens the evidence; reads as plain text */
 .actual-log-workspace .actual-timeline tr.is-located { outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-weak); }
 .actual-log-workspace .actual-timeline thead th { position:sticky;top:0;z-index:1; }
 .actual-log-workspace .actual-timeline td { height:auto;max-width:none;padding-block:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle; }
 .actual-log-workspace .actual-message > span { display:block;overflow:hidden;text-overflow:ellipsis;white-space:pre; }  /* -405: one line per event, the full message is in the hover title and the source popup */
+.actual-log-workspace .actual-timeline .actual-log-badge { max-width:100%;padding:1px 8px;border-color:var(--line);background:var(--surface-subtle);color:var(--fg-secondary);font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis; }  /* -405: level and log type share one neutral badge; ERROR/WARN stay on the row colour */
 .actual-log-workspace .actual-timeline td.is-same-time { opacity:.35; }  /* -405: a time equal to the row above fades, so bursts read as one block */
 .actual-log-workspace .actual-timeline tbody tr:nth-child(even):not(.is-error):not(.is-warn):not([aria-selected='true']):not(:hover) { background:color-mix(in srgb,var(--surface-subtle) 60%,transparent); }  /* -405 zebra; hover and selection keep their own colour */
 .actual-log-minimap { position:relative;min-height:120px;cursor:pointer;touch-action:none;user-select:none; }
