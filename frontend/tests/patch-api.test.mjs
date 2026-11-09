@@ -12,6 +12,29 @@ const list=items=>({items,page:{next_cursor:null,previous_cursor:null,provisiona
 const result={before_processes:1,after_processes:1,before_jobs:1,after_jobs:1,before_day_processes:1,after_day_processes:1,incidents:[{rule_id:'error',candidate_type:'error',pm:'PM1',submodule:null,function:null,template:'ERROR',before:0,after:2,before_per_process:0,after_per_process:2,change:'added'}],alarms:[],events:[{pm:'PM1',submodule:'Submodule12',level:'WARN',template:'Pressure settling',before:0,after:31,before_per_process:0,after_per_process:31,change:'added'}],steps:[{recipe:'R',process_type:'PROC',key:'step:2:heat',occurrence:1,before_count:0,after_count:1,before_ms:null,after_ms:10,delta_ms:null,delta_percent:null,band:'unavailable',reason:'not_in_before'}],warnings:['profile_changed','incidents_truncated:501']}
 function setup(overrides={}){return new BackendPatchModel({listJobs:async()=>ok(list([a,b,foreign,changed])),listExecutions:async r=>ok(list(runs(r.path.job_id))),comparePatches:async()=>ok(result),...overrides})}
 async function ready(m){await m.initialize(a);await m.choose('after','b');m.setScope('R · PROC');m.pick('before','x-a');m.pick('after','x-b')}
+
+test('-492: bulk picks stay within the current recipe/type and side, invalidate results and send exactly those executions',async()=>{
+ let sent;const m=setup({listExecutions:async r=>ok(list([...runs(r.path.job_id),run(r.path.job_id,'other-'+r.path.job_id,{attributes:{...run('','').attributes,recipe:attr('OTHER')}})])),comparePatches:async r=>{sent=r;return ok({...result,before_processes:r.body.before.executions.length,after_processes:r.body.after.executions.length})}})
+ await ready(m);await m.compare();m.pickAll('before',true)
+ assert.equal(m.snapshot().result,null);assert.deepEqual(m.snapshot().picked,{before:['x-a','y-a','stop-a'],after:['x-b']})
+ m.pickAll('after',true);await m.compare()
+ assert.deepEqual(sent.body,{before:{executions:['x-a','y-a','stop-a'].map(execution_id=>({job_id:'a',execution_id}))},after:{executions:['x-b','y-b','stop-b'].map(execution_id=>({job_id:'b',execution_id}))}})
+ const compared=m.snapshot().result;m.pickAll('before',true);assert.equal(m.snapshot().result,compared)
+ m.pickAll('before',false);assert.equal(m.snapshot().result,null);assert.deepEqual(m.snapshot().picked,{before:[],after:['x-b','y-b','stop-b']});assert.match(patchBlocked(m.snapshot()),/A 공정/)
+ m.pickAll('before',true);m.pickAll('after',false);assert.deepEqual(m.snapshot().picked,{before:['x-a','y-a','stop-a'],after:[]});assert.match(patchBlocked(m.snapshot()),/B 공정/)
+ m.setScope('R · POST');m.pickAll('before',true);assert.deepEqual(m.snapshot().picked,{before:['post-a'],after:[]})
+})
+
+test('-492: bulk actions cannot change pending comparisons or select unloaded/empty rows',async()=>{
+ let finish;const m=setup({comparePatches:()=>new Promise(resolve=>finish=resolve)})
+ m.pickAll('before',true);assert.deepEqual(m.snapshot().picked,{before:[],after:[]})
+ await ready(m);const pending=m.compare();m.pickAll('before',true);m.pickAll('after',false)
+ assert.deepEqual(m.snapshot().picked,{before:['x-a'],after:['x-b']});finish(ok(result));await pending;assert.ok(m.snapshot().result)
+ let loaded;const loading=setup({listExecutions:r=>r.path.job_id==='a'?Promise.resolve(ok(list(runs('a')))):new Promise(resolve=>loaded=resolve)})
+ await loading.initialize(a);loading.setScope('R · PROC');loading.pick('before','x-a');const waiting=loading.choose('after','b')
+ loading.pickAll('after',true);assert.deepEqual(loading.snapshot().picked,{before:['x-a'],after:[]})
+ loaded(ok(list([])));await waiting;loading.pickAll('after',true);assert.deepEqual(loading.snapshot().picked,{before:['x-a'],after:[]})
+})
 test('forwards A/B IDs, preserves server counts, null, reason, band and warnings',async()=>{let sent;const m=setup({comparePatches:async x=>{sent=x;return ok(result)}});await ready(m);await m.compare();assert.deepEqual(sent,{body:{before:{executions:[{job_id:'a',execution_id:'x-a'}]},after:{executions:[{job_id:'b',execution_id:'x-b'}]}}});assert.deepEqual(m.snapshot().result,result);assert.equal(m.snapshot().result.steps[0].delta_percent,null)})
 test('same job, different module and missing selection block before requests',async()=>{let calls=0;const m=setup({comparePatches:async()=>{calls++;return ok(result)}});await m.initialize(a);assert.match(patchBlocked(m.snapshot()),/A/);m.choose('after','a');await m.compare();assert.match(m.snapshot().error,/서로 다른/);m.choose('after','foreign');await m.compare();assert.match(m.snapshot().error,/같은 모듈/);m.choose('after','');assert.match(patchBlocked(m.snapshot()),/선택/);assert.equal(calls,0)})
 test('different profiles are allowed; swap resets result and direction',async()=>{const m=setup({comparePatches:async r=>ok({...result,...r.body})});await ready(m);await m.choose('after','changed');assert.match(patchBlocked(m.snapshot()),/B 공정/);m.pick('after','x-changed');assert.equal(patchBlocked(m.snapshot()),'');await m.compare();m.swap();assert.equal(m.snapshot().result,null);assert.equal(m.snapshot().before.job_id,'changed');assert.equal(m.snapshot().after.job_id,'a')})

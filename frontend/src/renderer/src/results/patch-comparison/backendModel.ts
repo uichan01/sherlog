@@ -31,6 +31,12 @@ export class BackendPatchModel{
  setLimit(key:'orange'|'red',value:number){if(Number.isFinite(value)&&value>=0)this.patch({limits:{...this.state.limits,[key]:value}})}
  setScope(value:string){this.invalidate({scope:value,picked:{before:[],after:[]}})}
  pick(side:PatchSide,id:string){if(this.state.busy||!this.state.runs[side]?.some(x=>x.execution_id===id&&patchScope(x)===this.state.scope))return;const now=this.state.picked[side];this.invalidate({picked:{...this.state.picked,[side]:now.includes(id)?now.filter(x=>x!==id):[...now,id]}})}
+ pickAll(side:PatchSide,selected:boolean){
+  const s=this.state;if(s.busy||!s.scope||!s.runs[side])return
+  const ids=selected?s.runs[side].filter(x=>patchScope(x)===s.scope).map(x=>x.execution_id):[],now=s.picked[side]
+  if(ids.length===now.length&&ids.every(id=>now.includes(id)))return
+  this.invalidate({picked:{...s.picked,[side]:ids}})
+ }
  swap(){const s=this.state;this.loads.before++;this.loads.after++;this.invalidate({before:s.after,after:s.before,runs:{before:s.runs.after,after:s.runs.before},picked:{before:s.picked.after,after:s.picked.before}});return Promise.all((['before','after'] as const).filter(side=>this.state[side]&&!this.state.runs[side]).map(side=>this.load(side)))}
  compare(){if(this.state.busy)return;const blocked=patchBlocked(this.state);if(blocked){this.patch({error:blocked});return}const {before,after,picked}=this.state,refs=(job:ApiJobListItem,ids:string[])=>ids.map(execution_id=>({job_id:job.job_id,execution_id}));this.invalidate();return this.request(()=>this.api.comparePatches({body:{before:{executions:refs(before!,picked.before)},after:{executions:refs(after!,picked.after)}}}),data=>{if(data.before_jobs!==1||data.after_jobs!==1||data.before_processes!==picked.before.length||data.after_processes!==picked.after.length)throw Error('비교 응답의 A/B 공정이 선택과 다름')},result=>this.patch({result}))}
  // 한쪽 공정 목록 읽기. 비교 요청과 따로 센다(A를 읽는 중에 B를 골라도 A가 버려지지 않게)
