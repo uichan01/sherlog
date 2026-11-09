@@ -33,7 +33,7 @@ async function launch(name,extra={}){app=await electron.launch({args:[root,`--us
  await launch('failed',{SHERLOG_PYTHON_EXECUTABLE:join(directory,'missing-python.exe')})
  const notice=page.getByRole('alert',{name:'분석 엔진 연결',exact:true})
  await expect(notice).toContainText('분석 엔진 실행 실패',{timeout:25000})
- await notice.getByText('해결 방법과 진단 코드',{exact:true}).click();await expect(notice).toContainText('BACKEND_START_FAILED');await expect(notice).toContainText('삭제하거나 덮어쓰기 금지')
+ await notice.getByText('해결 방법과 진단 코드',{exact:true}).click();await expect(notice).toContainText('BACKEND_START_FAILED');await expect(notice).toContainText('보안 프로그램 차단 확인')
  await page.screenshot({path:join(output,'startup-failure.png'),fullPage:true})
  await notice.getByRole('button',{name:'다시 연결',exact:true}).click();await expect(notice).toContainText('분석 엔진 실행 실패')
  await app.close();app=null
@@ -41,7 +41,7 @@ async function launch(name,extra={}){app=await electron.launch({args:[root,`--us
  server=spawn(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'--config','vite.web.config.ts','--port','5199','--strictPort'],{cwd:root,env,stdio:'pipe'})
  let ready=false;for(let i=0;i<80;i++){try{if((await fetch('http://127.0.0.1:5199/')).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}expect(ready).toBe(true)
  browser=await chromium.launch({channel:'chrome',headless:true});page=await browser.newPage();await page.goto('http://127.0.0.1:5199/')
- await page.getByRole('button',{name:'사용 안내',exact:true}).click();await expect(page.getByRole('dialog',{name:'SHERLOG 시작하기',exact:true})).toContainText('시연용 목업');await page.keyboard.press('Escape')
+ await page.getByRole('button',{name:'사용 안내',exact:true}).click();await expect(page.getByRole('dialog',{name:'SHERLOG 시작하기',exact:true})).toContainText('설비와 로그 경로 등록');await page.keyboard.press('Escape')
  await expect(page.locator('.backend-connection-notice')).toHaveCount(0)
  // Component-state injection verifies every diagnostic; actual process failures
  // and packaged-runtime recovery are separate checks, not inferred here.

@@ -25,7 +25,7 @@ export function GlobalSearch({ modules, availableResults, onNavigate }: { module
       }} />
     {open&&query&&<div className="global-search-results" id={listId} role="listbox" aria-label="검색 결과">
       {results.map((item,index)=><button type="button" role="option" tabIndex={-1} id={`${listId}-${index}`} aria-selected={index===active} disabled={item.unavailable} key={item.id} onMouseDown={event=>event.preventDefault()} onClick={()=>choose(index)} onMouseEnter={()=>setActive(index)}>
-        <span title={`${item.label} — ${item.description}`}><strong>{item.label}</strong><small>{item.description}</small></span>{item.unavailable&&<em>결과 필요</em>}
+        <span title={item.description?`${item.label} — ${item.description}`:item.label}><strong>{item.label}</strong>{item.description&&<small>{item.description}</small>}</span>{item.unavailable&&<em>결과 필요</em>}
       </button>)}
       {!results.length&&<p role="status">일치하는 화면이나 모듈이 없음</p>}
     </div>}
