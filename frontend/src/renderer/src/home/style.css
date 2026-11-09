@@ -27,7 +27,7 @@
 .home-primary-action:hover { background: var(--accent-ink); }
 .home-drafts-action { position: relative; border-color: var(--accent); color: var(--accent-ink); background: var(--surface); }
 .home-drafts-action:hover { background: var(--accent-weak); }
-.home-drafts-count { min-width: 20px; height: 20px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-full); background: var(--accent-weak); color: var(--accent-ink); font-size: 11px; font-weight: 700; }
+.home-drafts-count { min-width: 20px; height: 20px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-full); background: var(--fill-weak); color: var(--fg-secondary); font-size: 11px; font-weight: 700; }  /* -527: neutral, so it never reads as a running-job count */
 
 .home-drafts-dialog { width: min(680px, calc(100vw - 32px)); max-width: 680px; padding: 22px; gap: 14px; }
 .home-drafts-dialog [data-slot='dialog-header'] { gap: 6px; }

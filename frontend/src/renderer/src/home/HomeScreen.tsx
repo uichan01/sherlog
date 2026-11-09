@@ -92,7 +92,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
           <h1 className="title-1" tabIndex={-1}>분석</h1>
         </div>
         <div className="home-heading-actions">
-          <Button variant="outline" className="home-drafts-action" disabled={Boolean(active) || !canStart} onClick={() => { setDeletingDraft(''); setDraftsOpen(true) }}><ArchiveIcon aria-hidden="true" />임시 보관함{drafts.length > 0 && <span className="home-drafts-count" aria-label={`${drafts.length}개`}>{drafts.length}</span>}</Button>
+          <Button variant="outline" className="home-drafts-action" disabled={Boolean(active) || !canStart} onClick={() => { setDeletingDraft(''); setDraftsOpen(true) }}><ArchiveIcon aria-hidden="true" />임시 보관함{drafts.length > 0 && <span className="home-drafts-count" aria-label={`임시 보관 ${drafts.length}개`} title={`임시 보관 ${drafts.length}개`}>{drafts.length}</span>}</Button>
           <Button className="home-primary-action" disabled={Boolean(active) || !canStart} onClick={onNew}><PlusIcon aria-hidden="true" />새 분석 시작</Button>
         </div>
       </div>
