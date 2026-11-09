@@ -25,7 +25,6 @@
 .job-row-head strong { font: 600 13px/18px var(--font-sans); overflow-wrap: anywhere; }
 .job-row-head span { color: var(--fg-tertiary); font-size: 12px; line-height: 16px; white-space: nowrap; }
 .job-panel li.is-waiting .job-row-head strong { color: var(--fg-tertiary); font-weight: 500; }
-.job-panel li.is-failed .job-row-head strong { color: var(--danger); }
 .job-row-main { display: flex; align-items: center; gap: var(--space-2); }
 .job-row-main .job-row-head { flex: 1; }
 .job-row-main button { flex: none; }
@@ -39,6 +38,13 @@
 .job-toast-action { margin-left: var(--space-2); padding: 0; border: 0; background: transparent; color: inherit; font: 700 14px/20px var(--font-sans); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .job-toast-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @keyframes job-toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+/* one-word state badge at the start of each job row (text, not colour alone) */
+.job-state { border-color: transparent; }
+.job-state.is-run { background: var(--accent-weak); color: var(--accent-ink); }
+.job-state.is-wait { background: var(--fill-weak); color: var(--fg-secondary); }
+.job-state.is-done { background: var(--success-weak); color: var(--success); }
+.job-state.is-fail { background: var(--danger-weak); color: var(--danger); }
 
 /* analysis status: the current step icon turns while the job runs */
 .live-step-spin { animation: job-rotate .9s linear infinite; }

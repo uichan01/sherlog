@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { ActivityIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, FileChartColumnIcon, LoaderCircleIcon, XIcon } from 'lucide-react'
 import type { ApiJobListItem } from '../../../shared/api-types.ts'
 import { Button } from './ui/button'
+import { Badge } from './ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import { formatDate } from '../log-selection/calendar.ts'
 import { jobName, type JobWatchModel } from './jobWatch.ts'
@@ -24,9 +25,10 @@ function JobRow({ job, finished, onOpen }: { job: ApiJobListItem; finished?: 'co
   const [opening, setOpening] = useState(false)
   const waiting = job.status === 'queued'
   const action = finished === 'completed' ? '결과 보기' : '상태 보기'
+  const state = finished === 'completed' ? ['done', '완료'] : finished === 'failed' ? ['fail', '실패'] : finished === 'cancelled' ? ['wait', '취소'] : waiting ? ['wait', '대기'] : ['run', '진행']
   const open = async () => { if (opening) return; setOpening(true); try { await onOpen(job, finished === 'completed') } finally { setOpening(false) } }
   return <li className={finished ? `is-${finished}` : waiting ? 'is-waiting' : 'is-running'}>
-    <div className="job-row-main"><div className="job-row-head"><strong>{jobName(job)}</strong><span>{formatDate(job.target_date)}</span></div><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={`${jobName(job)} ${action}`} disabled={opening} onClick={() => void open()}>{opening ? <LoaderCircleIcon className="job-spin" aria-hidden="true" /> : finished === 'completed' ? <FileChartColumnIcon aria-hidden="true" /> : <ActivityIcon aria-hidden="true" />}</Button></TooltipTrigger><TooltipContent>{action}</TooltipContent></Tooltip></div>
+    <div className="job-row-main"><div className="job-row-head"><Badge variant="outline" className={`job-state is-${state[0]}`}>{state[1]}</Badge><strong>{jobName(job)}</strong><span>{formatDate(job.target_date)}</span></div><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={`${jobName(job)} ${action}`} disabled={opening} onClick={() => void open()}>{opening ? <LoaderCircleIcon className="job-spin" aria-hidden="true" /> : finished === 'completed' ? <FileChartColumnIcon aria-hidden="true" /> : <ActivityIcon aria-hidden="true" />}</Button></TooltipTrigger><TooltipContent>{action}</TooltipContent></Tooltip></div>
     {!finished && !waiting && <div className="job-row-bar"><div className="sl-progress is-live" role="progressbar" aria-label={`${jobName(job)} 진행률`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.progress}><i style={{ width: `${job.progress}%` }} /></div><span className="job-row-pct">{job.progress}%</span></div>}
   </li>
 }
