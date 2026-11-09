@@ -303,6 +303,17 @@ def _search_memory(trace: list[dict], max_chars: int = 10000) -> dict:
     return memory
 
 
+def _normalize_recovered_relation(answer: dict, warnings: list[str]) -> None:
+    """Keep a recovery observation without inventing an incident link."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("findings"), list):
+        return
+    for n, finding in enumerate(answer["findings"]):
+        if (isinstance(finding, dict) and finding.get("incident_relation") == "recovered"
+                and finding.get("recovery_status") == "recovered"):
+            finding["incident_relation"] = "not_established"
+            warnings.append(f"finding_{n}_recovered_relation_conservatively_not_established")
+
+
 def _schema_issues(answer: dict) -> list[str]:
     issues=[]
     if not isinstance(answer,dict):
@@ -469,13 +480,15 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
     required_raw_ids.update(r['id'] for r in evidence if r.get('kind') in ('error', 'alarm'))
     final_text=_final_context_text(final_context, required_raw_ids)
     answer=_json_response(base_url,model,final_system,final_text,max_tokens=3000)
+    raw_schema_issues=_schema_issues(answer)
+    normalization_warnings=[]
+    _normalize_recovered_relation(answer, normalization_warnings)
     issues=_schema_issues(answer)
     if issues:
         answer=_json_response(base_url,model,final_system+"\nCorrect these schema errors: "+", ".join(issues),
                               final_text+"\n[PREVIOUS ANSWER]\n"+json.dumps(answer,ensure_ascii=False),max_tokens=3000)
+        _normalize_recovered_relation(answer, normalization_warnings)
         issues=_schema_issues(answer)
-    raw_schema_issues=issues.copy()
-    normalization_warnings=[]
     if answer.get("physical_cause_confirmed") is None:
         answer["physical_cause_confirmed"]=False
         normalization_warnings.append("null_physical_cause_conservatively_set_false")

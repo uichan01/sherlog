@@ -47,14 +47,16 @@
 .actual-module-summary.is-preview { border-color: var(--accent); background: var(--accent-weak); }
 .actual-module-summary-title { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .actual-module-summary-title strong { color: var(--accent-ink); }
-.actual-module-summary .caption { min-width: 0; margin: 0; }
 .actual-module-summary .sh-button { flex: 0 0 auto; min-height: 30px; font-weight: 650; }
 .actual-module-status { margin: 0; color: var(--fg-secondary); font-size: 12px; }
 .actual-module-error { padding: var(--space-3) var(--space-4); border: 1px solid var(--danger); border-radius: var(--radius-m); background: var(--danger-weak); color: var(--danger); }
 .actual-module-error p { margin: 0; }
 .result-main .actual-module-groups { padding: var(--space-4); }
 .actual-module-groups > h2, .actual-module-groups > p { margin: 0; }
-.actual-module-groups .comparison-group { min-height: 68px; flex: 1 1 220px; max-width: 520px; }
+.actual-module-groups .comparison-group-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }  /* -482: up to 6 picks = two even rows of three */
+.actual-module-groups .comparison-group { min-width: 0; min-height: 68px; }
+.actual-module-groups .comparison-group > :not(button) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* one line each so every block keeps the same height */
+.actual-module-groups .comparison-group-list > .actual-module-add { justify-self: start; align-self: center; }
 .actual-module-add { min-height: 36px; flex: 0 0 auto; border-color: transparent; background: transparent; padding-inline: var(--space-2); }
 .actual-module-required { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
 .actual-module-required > span { min-width: 0; display: grid; gap: var(--space-1); }
@@ -81,6 +83,7 @@
 /* -410: 고정 레이아웃은 공정 6개(14칸)를 650px에 나눠 시간·차이·열 제목이 겹친다. 내용 폭대로 두고 넘치면 가로 스크롤 */
 .actual-module-table.comparison-table { table-layout: auto; }
 .actual-module-comparison .comparison-cell { min-height: 36px; justify-content: center; font: inherit; font-variant-numeric: tabular-nums; }
+.actual-module-comparison .comparison-cell.is-selected { border-color: transparent; }  /* -484: no blue frame; the detail panel shows the chosen step */
 .actual-module-comparison .comparison-bars strong { font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
 .actual-module-delta.is-orange { color: var(--warning); font-weight: 650; }
 .actual-module-delta.is-red { color: var(--danger); font-weight: 650; }
@@ -93,7 +96,7 @@
 }
 
 @media(max-width:760px) {
+  .actual-module-groups .comparison-group-list { grid-template-columns: minmax(0, 1fr); }
   .actual-module-summary { grid-template-columns: minmax(0,1fr) auto; }
-  .actual-module-summary .caption { grid-column: 1 / -1; }
   .actual-module-picker-toolbar, .actual-module-required { align-items: stretch; flex-direction: column; }
 }

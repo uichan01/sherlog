@@ -48,9 +48,10 @@ def model_server(*, gate=None, enriched_finding=False, search=False, headers=Fal
                         observation_status='directly_observed', incident_relation='not_established',
                         recovery_status='unknown', description='Separate observed activity'))
                 if invalid_relation:
-                    answer['findings'][0]['recovery_status'] = 'recovered'
+                    answer['findings'][0]['recovery_status'] = (
+                        'unknown' if invalid_relation == 'unrepairable' else 'recovered')
                     answer['findings'][0]['incident_relation'] = (
-                        'recovered' if invalid_relation == 'always' or len(calls) == 2
+                        'recovered' if invalid_relation == 'unrepairable' or len(calls) == 2
                         else 'not_established')
             body = json.dumps(dict(usage=dict(prompt_tokens=20, completion_tokens=10), model='test',
                 choices=[dict(finish_reason='stop', message=dict(content=json.dumps(answer)))])).encode()
@@ -111,24 +112,29 @@ def test_toby_request_is_saved_and_read_without_private_prompts(prepared):
     assert invalid.status_code == 409
 
 
-def test_recovered_finding_in_relation_field_is_retried_before_publication(prepared):
+def test_recovered_finding_in_relation_field_keeps_recovery_and_uses_unknown_relation(prepared):
     client, runtime, _ = prepared
     with model_server(invalid_relation='once') as (url, calls, _):
         configure(runtime, url)
         accepted = client.post(BASE, json=dict(purpose='explanation'))
         assert accepted.status_code == 202, accepted.text
         value = finish(client, accepted.headers['location'])
-    assert len(calls) == 3  # search, invalid final answer, corrected final answer
-    assert 'finding_0_incident_relation' in calls[2]['messages'][0]['content']
+    assert len(calls) == 2  # search, final answer; safe normalization needs no new model call
     assert value['status'] == 'completed'
     finding = value['response']['toby']['findings'][0]
     assert finding['incident_relation'] == 'not_established'
     assert finding['recovery_status'] == 'recovered'
+    with runtime.database.reader() as unit:
+        stored = json.loads(unit.scalar('SELECT input_json FROM ai_analysis WHERE analysis_id=?',
+                                        (value['analysis_id'],)))
+    result = stored['toby_private_result']
+    assert any('recovered_relation' in warning for warning in result['normalization_warnings'])
+    assert any('incident_relation' in issue for issue in result['raw_schema_issues'])
 
 
 def test_repeated_invalid_relation_is_not_published(prepared):
     client, runtime, _ = prepared
-    with model_server(invalid_relation='always') as (url, calls, _):
+    with model_server(invalid_relation='unrepairable') as (url, calls, _):
         configure(runtime, url)
         accepted = client.post(BASE, json=dict(purpose='explanation'))
         assert accepted.status_code == 202, accepted.text
