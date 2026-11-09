@@ -90,6 +90,7 @@
 .actual-module-select-row { display: flex; align-items: center; gap: var(--space-2); }
 .actual-module-select-row > :first-child { flex: 1; min-width: 0; }
 .actual-module-picker-table td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.actual-module-picker-table tbody tr[aria-disabled='false'] { cursor: pointer; }
 
 @media(max-width:1100px) {
   .actual-module-detail { position: static; }
