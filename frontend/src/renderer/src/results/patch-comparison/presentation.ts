@@ -40,6 +40,7 @@ export function stepLabel(row: Pick<ApiPatchStepRow, 'key' | 'occurrence'>): str
   const name = row.key === 'process' ? '공정 전체' : step ? `Step ${step[1]} · ${step[2]}` : row.key
   return row.occurrence > 1 ? `${name} (#${row.occurrence})` : name
 }
-const signed = (value: number, digits: number) => `${value > 0 ? '+' : ''}${value.toLocaleString('ko-KR', { maximumFractionDigits: digits })}`
+// -410: a tiny change rounds to 0; never show '-0' or '+0'
+const signed = (value: number, digits: number) => { const text = value.toLocaleString('ko-KR', { maximumFractionDigits: digits }); return text === '0' || text === '-0' ? '0' : `${value > 0 ? '+' : ''}${text}` }
 export const patchSeconds = (ms: number | null, sign = false) => ms === null ? '—' : `${sign ? signed(ms / 1000, 1) : (ms / 1000).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}초`
 export const patchPercent = (value: number | null) => value === null ? '—' : `${signed(value, 1)}%`
