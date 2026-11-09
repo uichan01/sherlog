@@ -27,3 +27,10 @@ def quality_limitations(quality):
     if quality['samples_truncated']:
         lines.append('미해석 위치 목록은 일부 표본이며 전체 행은 작업의 원문 저장소에 보존됩니다.')
     return lines
+
+
+def read_parsing_quality(db):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='parsing_quality'").fetchone():
+        return None
+    row = db.execute('SELECT payload FROM parsing_quality').fetchone()
+    return json.loads(row[0]) if row else None

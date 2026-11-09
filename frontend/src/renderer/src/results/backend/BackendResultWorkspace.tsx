@@ -2,6 +2,7 @@ import { BackendPatchComparisonScreen } from '../patch-comparison/BackendPatchCo
 import { ComparisonWorkspace } from '../comparison-api/ComparisonWorkspace'
 import { ModuleComparisonScreen } from '../comparison-api/ModuleComparisonScreen'
 import { SherlogSelect } from '../../components/ui/select'
+import { hasIncompleteParsing } from './followupModel'
 import { Incidents, LogMinimap } from './FollowupScreens'
 import { ArrowLeft, ChartGantt, ChevronLeft, ChevronRight, FileSearch, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import { CsvExport } from './CsvExport'
@@ -92,6 +93,8 @@ export function BackendResultWorkspace({api,job,onHome,onSettings,onStatus,onOpe
   const [model]=useState(()=>new BackendResultModel(api,job)),state=useSyncExternalStore(model.subscribe,model.snapshot)
   const [comparisonMode,setComparisonMode]=useState<'heatmap'|'comparison'|'patch'|null>(null)
   const [logTypes,setLogTypes]=useState<string[]|null>(null)
+  const pendingEvidenceScroll=useRef('')
+  const selectInlineEvidence=(id:string)=>{pendingEvidenceScroll.current=id;void model.selectEvent(id)}
   useEffect(()=>{let live=true;setLogTypes(null);jobLogTypes(api,job.job_id).then(types=>{if(live)setLogTypes(types)},()=>{if(live)setLogTypes([])});return()=>{live=false}},[api,job.job_id])
   const [submodules,setSubmodules]=useState<string[]|null>(null)
   useEffect(()=>{if(!state.processId)return;let live=true;setSubmodules(null);processSubmodules(api,job.job_id,state.processId).then(names=>{if(live)setSubmodules(names)},()=>{if(live)setSubmodules([])});return()=>{live=false}},[api,job.job_id,state.processId])
@@ -103,6 +106,19 @@ export function BackendResultWorkspace({api,job,onHome,onSettings,onStatus,onOpe
   const shown=comparisonMode??(state.view==='incidents'?'anomaly':'results')
   useEffect(()=>{onShown?.(shown)},[shown,onShown])
   useEffect(()=>{if(state.eventId&&state.view!=='timeline'){const heading=document.querySelector<HTMLElement>('.actual-result-main [aria-label="실제 이벤트·원문 근거"] h2');heading?.focus();heading?.scrollIntoView({block:'nearest'})}},[state.eventId,state.view])
+  useEffect(()=>{
+    const id=pendingEvidenceScroll.current
+    if(!id||state.eventId!==id||state.view==='timeline'||state.event.loading||state.source.loading||state.source.data?.event_id!==id)return
+    const frame=requestAnimationFrame(()=>{
+      if(model.snapshot().eventId!==id||pendingEvidenceScroll.current!==id)return
+      const row=document.querySelector<HTMLElement>('.actual-result-main [aria-label="실제 이벤트·원문 근거"] .actual-source .is-target')
+      if(!row)return
+      pendingEvidenceScroll.current=''
+      row.tabIndex=-1;row.focus({preventScroll:true})
+      row.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+    })
+    return()=>cancelAnimationFrame(frame)
+  },[model,state.eventId,state.view,state.event.loading,state.source.loading,state.source.data])
   const summary=state.summary.data,detail=state.detail.data,event=state.event.data,source=state.source.data
   const lastExecutions=useRef<ApiExecutionPage|null>(null),logScroll=useRef<HTMLDivElement>(null)
   const previousView=state.history.at(-1)?.view??'list',day=`${job.target_date.slice(0,4)}-${job.target_date.slice(4,6)}-${job.target_date.slice(6,8)}`
@@ -154,7 +170,7 @@ export function BackendResultWorkspace({api,job,onHome,onSettings,onStatus,onOpe
       <div className="result-toolbar actual-evidence-actions">{detail.start_event_id&&<Button variant="outline" onClick={()=>void model.selectEvent(detail.start_event_id!)}>시작 이벤트 근거</Button>}{detail.end_event_id&&<Button variant="outline" onClick={()=>void model.selectEvent(detail.end_event_id!)}>종료 이벤트 근거</Button>}</div>
     </>}</Panel>{detail&&<Panel title="직접 하위 실행"><label>하위 계층<SherlogSelect aria-label="하위 실행 계층" value={state.childType} onChange={event=>void model.children(event.target.value as ApiExecution['execution_type'])}>{['step','function','subfunction','process'].map(s=><option key={s}>{s}</option>)}</SherlogSelect></label><ReadState value={state.children} retry={()=>void model.children()}/>{state.children.data&&<Executions data={state.children.data} busy={state.children.loading} onSelect={id=>void model.selectExecution(id)} onTimeline={id=>void model.openExecutionTimeline(id)} onPage={cursor=>void model.children(state.childType,cursor)}/>}</Panel>}</>}
     {state.view==='timeline'&&<Panel title="통합 로그" actions={<span className="caption">{timelineLabel(state.detail,state.processId,day)}</span>}><TimelineForm key={'filters-'+state.processId} day={day} logTypes={logTypes} submodules={submodules} initialFilters={state.timelineFilters} busy={state.timeline.loading} onApply={filters=>void model.timeline(filters)} actions={<CsvExport jobId={job.job_id} processId={state.processId} filters={state.timelineFilters}/>}/><ReadState value={state.timeline} retry={()=>void model.timeline()}/>{state.timeline.data&&<>{state.timeline.data.untimed_count>0&&<p className="caption">시각 미상 이벤트 {state.timeline.data.untimed_count}개 · 시각 추정 안 함</p>}<div className="actual-log-workspace"><div ref={logScroll} className="result-table-scroll actual-timeline-scroll" role="region" aria-label="통합 로그 표" tabIndex={0}><table className="sl-table actual-timeline"><colgroup><col className="is-time"/><col className="is-level"/><col className="is-kind"/><col className="is-submodule"/><col className="is-event"/><col/></colgroup><thead><tr>{['시각','레벨','로그 종류','서브모듈','이벤트','메시지'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{state.timeline.data.items.map(row=><SelectableTableRow key={row.event.event_id} aria-selected={state.eventId===row.event.event_id} disabled={state.timeline.loading} className={row.event.level==='ERROR'?'is-error':row.event.level==='WARN'?'is-warn':''} onSelect={()=>selectTimelineEvent(row.event.event_id)}><td className="mono-2"><Button variant="link" size="sm" className="actual-log-source mono-2" title={`${row.event.ts??'시각 미상'} · 원문 보기 · ${row.event.source_file}:${row.event.line_no}`} aria-label={`이벤트 ${row.event.event_id} 원문 로그 보기`} onClick={()=>selectTimelineEvent(row.event.event_id)}>{logTime(row.event.ts,day)}</Button></td><td>{show(row.event.level)}</td><td>{row.event.log_type}</td><td>{show(row.event.submodule)}</td><td>{show(row.event.event_type)}</td><td className="mono-2 actual-message"><span title={row.event.message}>{row.event.message}</span></td></SelectableTableRow>)}</tbody></table></div>{state.timeline.data.items.length>0&&<LogMinimap target={logScroll} selectedId={state.eventId} rows={state.timeline.data.items.map(row=>[row.event.event_id,row.event.level==='ERROR'?'is-error':row.event.level==='WARN'?'is-warn':row.event.event_type==='param'?'is-param':row.event.event_type?.includes('run')?'is-run':row.event.event_type?.startsWith('alarm_')?'is-alarm':'is-info',(row.event.ts?.split('T')[1]??'').slice(0,8)])}/>}</div>{!state.timeline.data.items.length&&<p className="result-empty" role="status">조건에 맞는 저장 이벤트 없음 · 오류가 없다는 뜻은 아님</p>}<Pages page={state.timeline.data.page} busy={state.timeline.loading} onPage={cursor=>void model.timeline(state.timelineFilters,cursor)}/></>}</Panel>}
-    {state.view==='incidents'&&<Incidents key={state.incidentProcessId||'all'} processExecutionId={state.incidentProcessId} api={api} jobId={job.job_id} hasNormalBaseline={summary?.job.config.baselines.some(item=>item.baseline_id!==null)??null} alarmBins={summary?.alarm_histogram} onClear={()=>model.clearEvidence()} onEvidence={id=>void model.selectEvent(id)} onExecution={id=>void model.selectExecution(id)} onTimeline={id=>void model.openExecutionTimeline(id)}/>}
+    {state.view==='incidents'&&<Incidents key={state.incidentProcessId||'all'} processExecutionId={state.incidentProcessId} api={api} jobId={job.job_id} parsingIncomplete={hasIncompleteParsing(summary?.coverage)} hasNormalBaseline={summary?.job.config.baselines.some(item=>item.baseline_id!==null)??null} alarmBins={summary?.alarm_histogram} onClear={()=>model.clearEvidence()} onEvidence={selectInlineEvidence} onExecution={id=>void model.selectExecution(id)} onTimeline={id=>void model.openExecutionTimeline(id)}/>}
     {state.eventId&&state.view==='timeline'&&<EvidencePresentation popup onClose={closeTimelineEvidence}><TimelineSourceEvidence api={api} eventId={state.eventId} event={state.event} source={state.source} onEvent={selectTimelineEvent} retry={()=>void model.selectEvent(state.eventId)}/></EvidencePresentation>}
     {state.eventId&&state.view!=='timeline'&&<EvidencePresentation popup={false} onClose={()=>model.clearEvidence()}><Panel title="실제 이벤트·원문 근거"><ReadState value={state.event} retry={()=>void model.selectEvent(state.eventId)}/>{event&&<>
       <p className="mono-2">{event.record.event.event_id} · {event.record.event.source_root} · {event.record.event.source_file}:{event.record.event.line_no}</p><p className="actual-message mono-2">{event.record.event.message}</p><p>시각 {show(event.record.event.ts)} · 파싱 {event.record.event.parse_status} · 사유 {show(event.record.event.unparsed_reason)}</p>

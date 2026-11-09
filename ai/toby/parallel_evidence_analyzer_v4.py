@@ -12,6 +12,7 @@ from .attribution_validation import validate_attribution
 from .parallel_evidence_analyzer import semantic_issues
 from .parallel_evidence_tools import InvestigationToolsV3
 from .review_context import build_review_input
+from .partial_output import invalid_model_response
 
 
 FOLLOWUP_SYSTEM = """선택된 사건과 다른 실행에서 관측한 징후의 관련 가능성을 검토한다.
@@ -92,6 +93,9 @@ def _validate(assessments: object, observed: list[dict], visible: set[int]) -> t
             issues.append("assessment_execution_id_invalid")
             continue
         eid = item["execution_id"]
+        if set(item) - {'execution_id','signal_event_ids','supporting_event_ids','counter_event_ids',
+                         'relation','recovery_status','reason'}:
+            issues.append(f'unknown_fields:{eid}')
         if eid in seen:
             issues.append(f"duplicate_parallel_assessment:{eid}")
         seen.add(eid)
@@ -104,9 +108,11 @@ def _validate(assessments: object, observed: list[dict], visible: set[int]) -> t
             issues.append(f"invalid_relation:{eid}")
         if item.get("recovery_status") not in ("recovered", "not_observed", "unknown"):
             issues.append(f"invalid_recovery_status:{eid}")
+        if not isinstance(item.get('reason'), str) or not 0 < len(item['reason'].strip()) <= 4000:
+            issues.append(f"invalid_reason:{eid}")
         for key in ("signal_event_ids", "supporting_event_ids", "counter_event_ids"):
             values = item.get(key)
-            if not isinstance(values, list) or any(type(x) is not int for x in values):
+            if not isinstance(values, list) or len(values) > 100 or any(type(x) is not int for x in values):
                 issues.append(f"invalid_{key}:{eid}")
             else:
                 cited.update(values)
@@ -120,7 +126,7 @@ def _validate(assessments: object, observed: list[dict], visible: set[int]) -> t
 
 
 def analyze_v4(tools: InvestigationToolsV3, *, base_url: str | None,
-               model: str | None, dry_run: bool = False, rounds: int = 5,
+               model: str | None, dry_run: bool = False, rounds: int = 10,
                search_ledger: bool = False) -> dict:
     result = analyze_v2(tools, base_url=base_url, model=model, dry_run=dry_run,
                         rounds=rounds, search_ledger=search_ledger)
@@ -132,8 +138,13 @@ def analyze_v4(tools: InvestigationToolsV3, *, base_url: str | None,
     result["parallel_followup_input"] = followup
     visible = {x["id"] for x in followup["raw_events"]}
     if observed:
-        response = _json_response(base_url, model, FOLLOWUP_SYSTEM,
-                                  json.dumps(followup, ensure_ascii=False), max_tokens=1500)
+        try:
+            response = _json_response(base_url, model, FOLLOWUP_SYSTEM,
+                                      json.dumps(followup, ensure_ascii=False), max_tokens=1500)
+        except ValueError as error:
+            if not invalid_model_response(error):
+                raise
+            response = {'parallel_assessments': []}
     else:
         response = {"parallel_assessments": []}
     first = response.get("parallel_assessments")
@@ -158,8 +169,13 @@ def analyze_v4(tools: InvestigationToolsV3, *, base_url: str | None,
                    "search_memory": followup['search_memory'],
                    "search_history": followup['search_history'],
                    "review_coverage": followup['review_coverage']}
-        revised = _json_response(base_url, model, REVIEW_SYSTEM,
-                                 json.dumps(payload, ensure_ascii=False), max_tokens=650)
+        try:
+            revised = _json_response(base_url, model, REVIEW_SYSTEM,
+                                     json.dumps(payload, ensure_ascii=False), max_tokens=650)
+        except ValueError as error:
+            if not invalid_model_response(error):
+                raise
+            revised = {'parallel_assessments': [], 'response_error': 'invalid_model_response'}
         review_calls.append({"execution_id": eid, "input": payload, "response": revised})
         items = revised.get("parallel_assessments")
         if isinstance(items, list) and len(items) == 1 and isinstance(items[0], dict) and items[0].get("execution_id") == eid:
@@ -173,6 +189,15 @@ def analyze_v4(tools: InvestigationToolsV3, *, base_url: str | None,
     result["parallel_relation_validation"] = (
         "INVALID_OUTPUT" if issues else "NEEDS_REVIEW" if warnings else "CONSISTENT_WITH_EXTRACTED_FACTS")
     result["invalid_parallel_citation_ids"] = invalid
+    # Invalid follow-up entries must not erase an otherwise usable analysis.
+    # Keep each independently verified assessment; never strip a bad citation
+    # and preserve the unsupported relation it was meant to establish.
+    if issues:
+        result['withheld_parallel_assessments'] = final
+        final = [item for item in final if isinstance(item, dict) and
+                 not _validate([item], [x for x in observed if x['execution_id'] == item.get('execution_id')], visible)[0]
+                 and isinstance(item.get('reason'), str) and 0 < len(item['reason'].strip()) <= 4000]
+        result['answer'].setdefault('limitations', []).append('다른 실행과의 관련성 검토 중 검증하지 못한 항목을 제외했습니다. 누락된 항목을 무관하거나 복구된 것으로 판단하지 않습니다.')
     result["answer"]["parallel_assessments"] = final
     cited = {eid for item in final for key in ("signal_event_ids", "supporting_event_ids", "counter_event_ids")
              for eid in item.get(key, []) if type(eid) is int}
@@ -183,14 +208,23 @@ def analyze_v4(tools: InvestigationToolsV3, *, base_url: str | None,
                                   "source_module": row[2], "ts": row[3]})
     result["sources"].sort(key=lambda x: x["event_id"])
     result["api_calls"] = CALL_USAGE.copy()
-    if issues and result["status"] == "VALID_CITATIONS":
-        result["status"] = "INVALID_PARALLEL_ASSESSMENT"
     if reconcile_answer(result) and result["status"] == "VALID_CITATIONS":
         result["status"] = "INCONSISTENT_FINAL_ANSWER"
     result["signal_lifecycles"] = observe_lifecycles(tools, result)
     resolve_first_signal(tools, result)
     validate_attribution(tools, result)
+    from .partial_output import issues as output_issues, retain_valid_parts
+    source_ids = {row['event_id'] for row in result['sources']}
+    remaining = output_issues(result['answer'], source_ids, tools.incident['kind'])
+    if remaining:
+        result['post_review_partial_result'] = retain_valid_parts(
+            result['answer'], source_ids, tools.incident['kind'], result.get('selected_observation'))
+        rejected = set((result.get('post_review_partial_result') or {}).get('rejected_lead_ids', []))
+        result['answer']['parallel_assessments'] = [item for item in result['answer'].get('parallel_assessments', [])
+            if not rejected.intersection([*item['signal_event_ids'], *item['supporting_event_ids'], *item['counter_event_ids']])]
     result["answer"]["cause_candidates"] = build_cause_candidates(result)
+    from .selected_observation import align_deviation_conclusion
+    align_deviation_conclusion(result)
     # Reconciliation may modify findings after the first model-answer check.
     # Keep Toby's publication status aligned with the public finding contract.
     from .incident_analyzer import _schema_issues

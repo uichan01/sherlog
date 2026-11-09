@@ -2156,6 +2156,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
 | --- | --- | --- | --- |
+| `result_quality` | string | 아니오 |  값: validated, limited, facts_only 기본값: "validated" |
 | `incident_kind` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `anchor_event_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `process_execution_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
@@ -2174,6 +2175,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `sources` | TobySource[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `retrieval_history` | TobyRetrievalHistory / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `input_quality` | TobyInputQuality / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `selected_observation` | TobySelectedObservation / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `TobyParallelAssessment`
 
@@ -2531,3 +2533,61 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `failure_fingerprints` | object | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `can_approve` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `file_captures` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyDeviationMetric`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `item_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `target` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `occurrence` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `comparison_scope` | string | 예 |  값: elapsed_between_recorded_boundaries, function_execution_mean |
+| `unit` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `observed` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `baseline_mean` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `baseline_lower` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `baseline_upper` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `change_percent` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `readings` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `summary` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `evidence_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `evidence_truncated` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyDeviationExplanation`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `item_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `status` | string | 예 |  값: log_supported, possible, unknown |
+| `deviation_role` | string | 예 |  값: possible_cause, possible_consequence, undetermined |
+| `explanation` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `supporting_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `counter_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `review_status` | string | 아니오 |  값: reviewed, not_reviewed, failed 기본값: "reviewed" |
+
+### `TobySelectedObservation`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `rule_id` | string | 예 |  값: duration_deviation, parameter_out_of_range |
+| `baseline_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `baseline_version` | integer / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `evidence_event_ids` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `items_truncated` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `evidence_truncated` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `metrics` | TobyDeviationMetric[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `explanations` | TobyDeviationExplanation[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `batch_summary` | TobyDeviationBatchSummary / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `TobyDeviationBatchSummary`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `total_items` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `displayed_items` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `group_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `reviewed_items` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `failed_items` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `not_reviewed_items` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `extra_calls` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `stop_reason` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |

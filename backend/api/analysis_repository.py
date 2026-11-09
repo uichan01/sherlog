@@ -19,6 +19,18 @@ from storage import encode_json
 
 ACTIVE = ('queued', 'running')
 MESSAGES = {
+    'AI_AUTH_FAILED': 'AI 인증에 실패했습니다. 키와 접속 권한을 확인하세요.',
+    'AI_MODEL_NOT_FOUND': 'AI 모델 또는 API 경로를 찾을 수 없습니다.',
+    'AI_REQUEST_REJECTED': 'AI 서버가 요청 형식을 거부했습니다. 지원 API 옵션을 확인하세요.',
+    'AI_RATE_LIMITED': 'AI 서버 요청 한도를 초과했습니다. 잠시 후 다시 요청하세요.',
+    'AI_SERVER_ERROR': 'AI 서버 내부 오류가 반복됐습니다. 서버 상태를 확인하세요.',
+    'AI_CONNECTION_FAILED': 'AI 서버에 연결하지 못했습니다. 주소와 네트워크를 확인하세요.',
+    'AI_WORKER_FAILED': 'AI 작업 프로세스가 종료됐습니다. 실행 환경을 확인하세요.',
+    'AI_TOKENIZER_FAILED': '토큰 계산기를 사용할 수 없습니다. 설치 파일과 토큰 캐시를 확인하세요.',
+    'TOKEN_BUDGET_EXCEEDED': '요청의 입력과 예약 출력이 30000토큰을 초과했습니다.',
+    'EVIDENCE_BUDGET_EXCEEDED': '필수 근거 또는 감사 기록이 허용 용량을 초과했습니다.',
+    'EVIDENCE_TOO_LARGE': '사건 근거가 허용 용량을 초과했습니다.',
+    'AI_STORAGE_FAILED': 'AI 결과를 저장하지 못했습니다. 디스크와 DB 상태를 확인하세요.',
     'AI_UNAVAILABLE': 'AI 제공자를 사용할 수 없습니다. 다시 요청하세요.',
     'AI_TIMEOUT': 'AI 분석 시간이 초과되었습니다. 다시 요청하세요.',
     'AI_RESPONSE_INVALID': 'AI 응답이 구조·근거 검증을 통과하지 못했습니다.',
@@ -227,8 +239,14 @@ class AnalysisRepository:
             if saved.get('_lifecycle', {}).get('cancel_requested'):
                 selected, error = 'cancelled', 'USER_CANCELLED'
             elif status == 'completed':
-                current = self.context(unit, context.job_id, context.incident_id, context.purpose, context.max_evidence_lines)
-                if digest(current.model_dump()) != saved['context_signature']:
+                try:
+                    current = self.context(unit, context.job_id, context.incident_id, context.purpose, context.max_evidence_lines)
+                    unchanged = digest(current.model_dump()) == saved['context_signature']
+                except ApiError:
+                    # Admission already validated this context. A source that
+                    # became invalid while the model ran is a changed source.
+                    unchanged = False
+                if not unchanged:
                     selected, error = 'failed', 'SOURCE_CHANGED'
             report = dict(validation or {'schema': 'not_checked', 'citations': 'not_checked'})
             if error == 'SOURCE_CHANGED':

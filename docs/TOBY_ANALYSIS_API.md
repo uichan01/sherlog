@@ -1,5 +1,28 @@
 # Toby 사건 원인 설명 API
 
+## 2026-11-09 현재 로컬 계약: 많은 편차
+
+
+## 2026-11-09 부분 결과 구현 이력
+
+입력은 `toby-native-input-v4-limited-context`, 프롬프트는 `toby-v4-partial-results-v1`이다. 아래 날짜별 버전은 구현 이력이다. 사건 기준 원문의 시각/PM은 필수지만 실행 시작 정보가 없어도 사건 주변으로 제한하여 분석할 수 있다. `toby.result_quality`는 validated(기존 검증), limited(일부 확인 제한), facts_only(확인된 사건 원문만 제공)이며 구버전 기본값은 validated다. 인과관계 정답을 보장하지 않는다. 무효한 응답 항목은1회 교정 후 의존 판단과 함께 제외하고 감사 기록에 보존한다. [처리 기준·검증](TOBY_PARTIAL_RESULTS_2026-11-09.md)을 따른다.
+
+## 2026-11-09 연동 점검과 10라운드
+
+표준 탐색 예산은 10라운드다. 최종 판단·조건부 후속 검토는 별도 호출이며 Toby 서비스 전체 제한은 600초, HTTP 요청은 최대 180초와 잔여 시간 중 작은 값이다. 잔여 60초 미만이면 추가 탐색을 종료하고 최종 판단을 시도한다. 모든 모델 요청은 입력+예약 출력 30,000토큰을 검사한다. 모의 worker 통합에서 탐색 10회+판단 1회를 검증했고, 저장 합성 로그와 새 정상 기준을 사용한 GPT-4o 실호출도 수행했다. 자세한 결과·남은 제약은 [연동 점검 기록](TOBY_INTEGRATION_AUDIT_2026-11-09.md)을 따른다.
+
+정상 학습 분석이 삭제되어도 `baseline_id`와 승인된 통계는 유지한다. 승인 파라미터 범위는 Function 실행별 평균의 범위이고, Toby의 정상 원문 범위는 개별 측정값의 표본 범위이므로 서로 대체하지 않는다. 다른 Process의 조회에는 선택 Process의 승인 기준을 자동 적용하지 않는다. 내부 입력에 원문 상태·시각/PM 미상 건수·실행 짝 충돌·자동 검색 범위 제한을 별도로 전달한다.
+
+실패 응답의 기존 `error_message`에는 `AI_AUTH_FAILED`, `AI_MODEL_NOT_FOUND`, `AI_REQUEST_REJECTED`, `AI_RATE_LIMITED`, `AI_SERVER_ERROR`, `AI_CONNECTION_FAILED`, `AI_TIMEOUT`, `AI_TOKENIZER_FAILED`, `TOKEN_BUDGET_EXCEEDED`, `EVIDENCE_BUDGET_EXCEEDED`, `AI_STORAGE_FAILED`, `AI_RESPONSE_INVALID` 등이 구분된다. 원격 오류 본문이나 키는 공개하지 않는다. 일시적 결과 조회 실패는 FE에서 최대 3회 재조회하며 새 LLM 분석을 생성하지 않는다. 공개 JSON 필드와 DB 스키마는 변경하지 않았다.
+
+## 2026-11-09 로컬 수정: 백엔드 계산·구조 사건 연결
+
+백엔드가 저장한 `duration_deviation`, `parameter_out_of_range`, `missing_end`, `orphan_end`, `duplicate_run`, `subfunction_end_missing`, `post_missing`는 원문 한 줄만으로 Toby의 독립 오류 탐지기가 재발견할 수 없는 사건이다. 해당 규칙은 저장된 사건 종류·실행 짝·적용 정상 기준을 검증한 뒤 Toby 조사 입력에 직접 연결한다. 시작·종료·측정 원문의 ID와 계산값을 `selected_rule_observation`으로 전달하며, 통계 이탈 자체를 물리적 원인으로 취급하지 않는다. Toby가 복원한 Run–End 상태와 백엔드 기록이 다르면 `native_pairing_disagreement`로 차이를 명시한다. 그 밖의 기존 오류·알람·ABORT는 원래의 독립 탐지 연결을 유지한다.
+
+재분석 식별을 위해 `input_version=toby-native-input-v3`, `prompt_version=toby-v4-recorded-incidents-v2`를 사용한다. 공개 응답 스키마 버전(`context_version=toby-v1`)은 그대로다.
+
+최초 검증은 저장 사건 대표 5종의 입력 재생과 `DRY_RUN`이었다. 이후 수행 시간·파라미터 편차, 정상 원문 삭제, 알람·중단·미종료·중복 실행·고립된 End를 실제 LLM으로 확인했다. 연동 성공과 모델 원인 판단 정확도는 별개이며 UI 화면 직접 검증·사내 LLM 재현은 별도다.
+
 Toby는 저장된 사건 하나를 탐색하는 `explanation`을 담당한다. 기존 `selection` 4분류는 별도 계약이다. 요청 경로는 `POST /api/jobs/{job_id}/incidents/{incident_id}/analyses`, 본문은 `{"purpose":"explanation"}`이다. 접수는 202이고 같은 분석 ID로 조회·취소한다. 사건 ID 안에 원문 경로의 `/`가 있어도 처리한다.
 
 ## 입력 생성 변경: toby-native-input-v2
@@ -158,3 +181,16 @@ RB2 미종료 사건 호출은 11.999초에 `AI_RESPONSE_INVALID`로 실패했�
 Python 배포 빌더와 Electron 사전 검사 양쪽의 ai/toby 파일 목록을 일치시켰다. 두 검사 간 목록 일치·Toby 모듈 누락 거부를 포함한 패키징 경계 테스트 10개와 FE bridge 단위16개를 통과했다. 설치파일 재생성·설치·화면 조작 결과는 아니다.
 
 추가5건 호출 중 S1_001/RM_001에서 Toby의 병렬 검토 후 findings에 추가되는 `counter_event_ids`와 `relation_reason`을 응답 모델이 거부하는 연결 결함을 확인했다. 두 필드를 명시적으로 계약에 추가하고 반증 ID도 BE 문자열 ID로 매핑·출처 검증한다. FE는 연관성 설명과 반증/복구 원문 링크를 표시한다. 알 수 없는 필드를 무조건 허용하거나 버리는 방식으로 처리하지 않는다. Toby 프롬프트·입력·판정 로직은 바꾸지 않았다. 기존 저장된 응답에서 두 필드가 없으면 빈 반증 목록/null 설명을 사용한다.
+# 편차 사실과 원인 설명 분리 (2026-11-09)
+
+로컬 미커밋 후속 계약. 기존 필드는 유지하고 `toby.selected_observation`(nullable)을 추가한다. 기존 저장 결과와 ERROR/알람/미종료 사건은 이 필드가 없거나 null이어도 읽는다. 수행 시간/파라미터 편차의 새 분석에만 사용한다. 모델/프롬프트 버전은 `toby-v4-selected-observation-v1`이다.
+
+- `rule_id`, `baseline_id`, `baseline_version`: 선택한 사건과 승인 기준 식별자. 정상 표본 원문이 삭제돼도 저장된 기준과 사건 계산을 사용한다.
+- `metrics[]`: 코드가 만드는 관측 사실. `item_id`, `target`, `occurrence`, `comparison_scope`, `unit`, `observed`, `baseline_mean`, `baseline_lower/upper`, `change_percent`, `readings`, `summary`, `evidence_event_ids`, `evidence_truncated`를 포함한다. 모델이 수치를 다시 작성하지 않는다. duration의 값과 평균은 ms, `change_percent`는 %다. 파라미터는 Function 실행 평균이며 단일 순간값의 허용 범위로 해석하지 않는다. exact duplicate 값/근거만 중복 제거한다.
+- `explanations[]`: LLM이 반환하는 `item_id`, `status(log_supported|possible|unknown)`, `deviation_role(possible_cause|possible_consequence|undetermined)`, `explanation`, `supporting_event_ids`, `counter_event_ids`. 각 metric에 정확히 하나가 필요하며 status는 **이탈 존재가 아니라 그 이유에 대한 설명 근거**다. 중단으로 짧아진 시간은 중단의 결과일 수 있다. unknown은 undetermined와 함께 반환한다.
+- 계산 근거와 설명 근거를 분리한다. 원인 설명에 계산 경계 ID를 반복해서 쓰도록 강요하지 않는다. 설명은 해당 `item_id`를 참조하고, 이유를 뒷받침하는 다른 원문을 인용할 수 있다. 모든 인용은 최종 입력에 실제 제공된 원문 ID여야 하며 API에서는 원래 파일/행의 이벤트 ID로 변환한다.
+- 파라미터 설명이 이탈 측정 원문만 인용하면서 원인 가능성을 주장하면 한 번 수정 요청한다. 여전히 같은 방식이면 계산 사실은 유지하고 설명을 원인 미확인으로 낮추며 이전 설명은 비공개 감사 기록에 보존한다. **한 측정 행에 원인까지 함께 적힌 경우에도 보수적으로 미확인 처리할 수 있는 한계**가 있다. 이것은 실제 인과관계의 자동 판정이 아니다.
+- 선택 편차의 원인 상태/후보는 해당 설명과 일치시킨다. 다른 ERROR는 기존 `findings`/`sources`에 유지하되 편차를 설명하는 근거와 연결되지 않은 후보는 그 편차의 원인 후보로 승격하지 않는다. 근거가 유효하다는 것만으로 설명이 정답이라고 보증하지 않는다.
+- `items_truncated`/`evidence_truncated`는 제공 범위의 제한이다. 입력 항목의 원문을 보호하고 필수 근거로도 예산을 넘으면 기존 예산 오류를 반환한다. 새 근거를 넣기 위해 기존 원인을 임의로 삭제하지 않는다.
+
+화면에는 기존 조사 위치/조회 기록과 함께 `확인된 편차` → `편차가 생긴 이유` → 지지·반증 근거를 표시한다. 이전 완료 결과에 새 필드를 소급 채우지 않으므로 재시작 후 새 분석이 필요하다.

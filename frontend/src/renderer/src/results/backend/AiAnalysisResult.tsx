@@ -1,3 +1,4 @@
+import { analysisWarning } from './tobyPresentation'
 import type { ApiAnalysis, ApiAnalysisResponse, ApiCitation, ApiEvidenceRef } from '../../../../shared/api-types.ts'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
@@ -27,13 +28,15 @@ function EvidenceLink({ response, reference, prefix, onEvidence }: {
   </Button>
 }
 
-export function AiAnalysisResult({ analysis, response, onEvidence }: {
+export function AiAnalysisResult({ analysis, response, onEvidence, parsingIncomplete=false }: {
   analysis: ApiAnalysis
+  parsingIncomplete?: boolean
   response: ApiAnalysisResponse
   onEvidence: (id: string) => void
 }) {
   const toby = response.engine === 'toby' ? response.toby : null
   const candidateCount = toby ? toby.cause_candidates.length : response.suspected_points.length
+  const warning = analysisWarning(parsingIncomplete, toby?.result_quality)
   const firstCandidateReference = response.suspected_points.flatMap(item => item.evidence_refs)[0]
   const firstSelectionReference = response.selection_evidence_refs[0]
   const firstCheck = firstCandidateReference || firstSelectionReference || (response.evidence[0] && {
@@ -49,7 +52,8 @@ export function AiAnalysisResult({ analysis, response, onEvidence }: {
     <header className="actual-ai-heading">
       <div><Badge className="actual-ai-badge">AI 추정</Badge><h3>선택 사건 원인 분석</h3></div>
     </header>
-    <p className="actual-ai-summary">원인 후보 {candidateCount}개</p>
+    {warning && <p className="actual-ai-baseline-warning actual-ai-quality-notice" role="status">{warning}</p>}
+    {!toby && <p className="actual-ai-summary">원인 후보 {candidateCount}개</p>}
 
     {toby ? <TobyAnalysisDetails toby={toby} onEvidence={onEvidence}/> : <>
     {response.selection_reason && <section className="actual-ai-selection" aria-label="AI 선별 설명">

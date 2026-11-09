@@ -35,6 +35,25 @@ class InvestigationToolsV2(InvestigationTools):
         start_ts = process["start_ts"] if process else (
             datetime.fromisoformat(anchor["ts"]) - timedelta(seconds=60)).isoformat()
         end_ts = anchor["ts"] if anchor["ts"] >= start_ts else start_ts
+        selected_tail = None
+        selected_execution = None
+        if self.incident.get('kind') in ('OPEN_AT_CAPTURE_END', 'END_NOT_RECORDED',
+                                        'DURATION_DEVIATION', 'PARAMETER_OUT_OF_RANGE'):
+            selected_execution = db.execute('SELECT * FROM executions WHERE id=?',
+                (self.incident.get('execution_id') or self.process_id,)).fetchone()
+            if selected_execution:
+                kind = selected_execution['kind']
+                if kind in ('process', 'step'):
+                    column = 'process_id' if kind == 'process' else 'step_id'
+                    selected_tail = db.execute(f'SELECT * FROM events WHERE {column}=? ORDER BY ts DESC,id DESC LIMIT 1',
+                        (selected_execution['id'],)).fetchone()
+                else:
+                    selected_tail = db.execute('''WITH RECURSIVE tree(id) AS
+                        (SELECT ? UNION ALL SELECT e.id FROM executions e JOIN tree t ON e.parent_id=t.id)
+                        SELECT * FROM events WHERE execution_id IN (SELECT id FROM tree)
+                        ORDER BY ts DESC,id DESC LIMIT 1''', (selected_execution['id'],)).fetchone()
+                if selected_tail:
+                    end_ts = max(end_ts, selected_tail['ts'])
 
         if process:
             rows = db.execute("""SELECT * FROM events WHERE pm=? AND ts BETWEEN ? AND ?
@@ -172,7 +191,8 @@ class InvestigationToolsV2(InvestigationTools):
                 unique_templates.setdefault((row["module"], row["template"]), row)
             novel_templates = list(unique_templates.values())[:12]
 
-        tails = []
+        tails = ([(selected_execution, selected_tail)] if selected_tail is not None and
+                 self.incident.get('kind') in ('OPEN_AT_CAPTURE_END', 'END_NOT_RECORDED') else [])
         if process:
             open_executions = db.execute("""WITH RECURSIVE tree(id) AS (
                  SELECT ? UNION ALL SELECT x.id FROM executions x JOIN tree t ON x.parent_id=t.id)

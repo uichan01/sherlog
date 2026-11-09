@@ -1,10 +1,43 @@
 import test from 'node:test'
+import { hasIncompleteParsing } from '../src/renderer/src/results/backend/followupModel.ts'
 import assert from 'node:assert/strict'
+test('AI parsing warning follows stored coverage, not baseline selection',()=>{
+  assert.equal(hasIncompleteParsing(undefined),false)
+  assert.equal(hasIncompleteParsing([{state:'observed',stats:{partial:0,unparsed:0}}]),false)
+  assert.equal(hasIncompleteParsing([{state:'observed',stats:{partial:0,unparsed:1}}]),true)
+  assert.equal(hasIncompleteParsing([{state:'partial',stats:null}]),true)
+  assert.equal(hasIncompleteParsing([{state:'out_of_scope',stats:null}]),false)
+})
 import { FollowupModel, incidentTitle, byTime, executionLabel, metricRows, sourceLabel, alarmBars, analysisFailure } from '../src/renderer/src/results/backend/followupModel.ts'
 const ok=data=>({ok:true,status:200,data}),fail=code=>({ok:false,status:503,error:{code}})
 const page={provisional:false,next_cursor:null,previous_cursor:null},item=id=>({job_id:'j',incident_id:id,execution_id:'p',candidate_type:'error',classification:null,title:'code candidate'}),event={job_id:'j',event:{event_id:'e',source_file:'s.log',line_no:1}},detail=id=>({incident:{...item(id),metrics:{zero:0},feedback:[]},evidence:[{role:'trigger',record:event}],latest_analysis_id:null}),analysis=(extra={})=>({job_id:'j',incident_id:'i',analysis_id:'a',status:'queued',purpose:'explanation',response:null,validation:{},...extra})
 function fixture(){const calls=[];const api={listIncidents:async input=>{calls.push(input);return ok({items:[item('i')],coverage:[{state:'partial'}],page})},getIncident:async input=>ok(detail(input.path.incident_id)),listAnalyses:async()=>ok({items:[],page}),getAnalysis:async()=>ok(analysis()),createAnalysis:async()=>fail('AI_UNAVAILABLE'),cancelAnalysis:async()=>ok(analysis({status:'cancelled'}))};return {api,calls,model:new FollowupModel(api,'j',false)}}
 const defer=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolve:r=>resolve(r)}}
+
+test('a transient status read failure resumes polling without making another AI request',async()=>{
+ const f=fixture();let reads=0,creates=0
+ f.api.createAnalysis=async()=>{creates++;return ok(analysis())}
+ f.api.getAnalysis=async()=>++reads===1?fail('BACKEND_PROTOCOL_ERROR'):ok(analysis({status:'failed',error_message:'AI_TIMEOUT'}))
+ const model=new FollowupModel(f.api,'j',true,5)
+ try{
+  await model.select('i');await model.mutate('create')
+  for(let n=0;n<50&&model.snapshot().analysis.data?.status!=='failed';n++)await new Promise(r=>setTimeout(r,5))
+  assert.equal(model.snapshot().analysis.data?.status,'failed');assert.equal(reads,2);assert.equal(creates,1)
+ }finally{model.dispose()}
+})
+
+test('status read retries stop after three retries and selection clears them',async()=>{
+ const f=fixture();let reads=0
+ f.api.createAnalysis=async()=>ok(analysis())
+ f.api.getAnalysis=async()=>{reads++;return fail('BACKEND_PROTOCOL_ERROR')}
+ const model=new FollowupModel(f.api,'j',true,2)
+ try{
+  await model.select('i');await model.mutate('create')
+  for(let n=0;n<50&&reads<4;n++)await new Promise(r=>setTimeout(r,5))
+  await new Promise(r=>setTimeout(r,30));assert.equal(reads,4)
+  await model.select('other');await new Promise(r=>setTimeout(r,30));assert.equal(reads,4)
+ }finally{model.dispose()}
+})
 test('AI input failures distinguish unclassified anchors from ambiguous incidents',()=>{
  const prefix='AI_INPUT_INVALID: 로그의 필수 시각·소속 또는 사건 연결을 확인하지 못해 분석 입력을 만들 수 없습니다. '
  assert.match(analysisFailure(prefix+'INCIDENT_ANCHOR_NOT_CLASSIFIED: missing','a'),/사건 후보로 분류되지 않음/)
@@ -68,11 +101,13 @@ test('Toby response retains multiple candidates and rejects invalid roles or for
   sources:[{job_id:'j',event_id:'e'}],abort_observation_event_ids:[],parallel_context_event_ids:[],
   findings:[{event_id:'e',evidence_event_ids:['e']}],cause_candidates:[{lead_event_id:'e',supporting_event_ids:['e'],counter_event_ids:[]},{lead_event_id:'e',supporting_event_ids:[],counter_event_ids:[]}]}
  const validation={schema:'passed',citations:'passed',roles:'passed',sources:'passed',evidence_version:'toby-v1',claims:'not_checked',numbers:'not_checked'}
- for(const change of [null,'missing_source','bad_counter','bad_parallel','closed_tail','foreign','failed_validation']){
+ for(const change of [null,'missing_source','bad_counter','bad_parallel','bad_metric','bad_explanation','closed_tail','foreign','failed_validation']){
   const data=structuredClone(t), report={...validation}
   if(change==='missing_source')data.cause_candidates[0].lead_event_id='unknown'
   if(change==='bad_counter')data.findings[0].counter_event_ids=['unknown']
   if(change==='bad_parallel')data.parallel_assessments=[{signal_event_ids:['e'],supporting_event_ids:[],counter_event_ids:['unknown']}]
+  if(change==='bad_metric')data.selected_observation={evidence_event_ids:['e'],metrics:[{evidence_event_ids:['unknown']}],explanations:[]}
+  if(change==='bad_explanation')data.selected_observation={evidence_event_ids:['e'],metrics:[],explanations:[{supporting_event_ids:['unknown'],counter_event_ids:[]}]}
   if(change==='closed_tail')data.last_observed_event_id='e'
   if(change==='foreign')data.sources[0].job_id='other'
   if(change==='failed_validation')report.roles='failed'

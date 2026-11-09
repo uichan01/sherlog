@@ -479,10 +479,13 @@ def test_baseline_keeps_comparing_after_its_sample_analysis_is_deleted(running, 
         applied = applied_baseline(unit, job_row, json.loads(job_row['config_json']), scope)
     assert (applied.deleted_sample_jobs, applied.included_samples, applied.evidence) == ([first], [], [])
     assert applied.items[0].mean == baseline['items'][0]['mean'] and applied.items[0].sample_refs == []
-    seen = {}  # Toby gets no baseline to rebuild a normal corpus from
+    seen = {}  # Approved statistics survive; deleted training raw cannot be reconstructed.
     monkeypatch.setattr('api.toby_adapter.analyze_stored_incident', lambda *args, **values: seen.update(values))
     TobyStorageAdapter(runtime.database).analyze(second, incident['incident_id'])
-    assert seen['baseline_id'] is None
+    assert seen['baseline_id'] == baseline['baseline_id']
+    assert seen['approved_baseline']['included_samples'] == []
+    assert seen['approved_baseline']['deleted_sample_jobs'] == [first]
+    assert seen['approved_baseline']['items'][0]['mean'] == baseline['items'][0]['mean']
     response = client.post(f"/api/normal-baselines/{baseline['baseline_id']}/compare",
                            json=dict(executions=[dict(job_id=second, execution_id=incident['execution_id'])]))
     assert response.status_code == 200 and response.json()['cells'][0]['sigma'] is not None

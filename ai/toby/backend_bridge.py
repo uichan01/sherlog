@@ -65,8 +65,8 @@ class TobySnapshot:
 def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                             baseline_id: str | None = None, base_url: str | None = None,
                             model: str | None = None, dry_run: bool = False,
-                            rounds: int = 5, max_events: int = MAX_SNAPSHOT_EVENTS,
-                            count_tokens=None, run_analysis=None) -> dict:
+                            rounds: int = 10, max_events: int = MAX_SNAPSHOT_EVENTS,
+                            count_tokens=None, run_analysis=None, approved_baseline=None) -> dict:
     """Run native Toby reconstruction/statistics and map citations back.
 
     ``baseline_id`` must be the BE-validated applied baseline for this Process;
@@ -79,7 +79,20 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
     with database.reader() as unit:
         snapshot = build_snapshot(unit, job_id, incident_id, max_events=max_events)
         try:
-            reference = build_normal_reference(unit, baseline_id, max_events=max_events)
+            selected = snapshot.incident.get('selected_rule_observation')
+            if (selected and selected['candidate_type'] in ('duration', 'parameter')
+                    and (baseline_id is None or selected['baseline_id'] != baseline_id)):
+                raise ValueError('Selected statistical incident has no matching applied normal baseline')
+            if approved_baseline is not None:
+                from .native_bridge import approved_normal_reference
+                reference = approved_normal_reference(unit, baseline_id, approved_baseline, max_events=max_events)
+            else:
+                try:
+                    reference = build_normal_reference(unit, baseline_id, max_events=max_events)
+                except ValueError:
+                    from .normal_baseline import load
+                    reference = load(None)
+                    reference.update(native_sample_status='training_raw_cannot_be_reconstructed')
         except BaseException:
             snapshot.close()
             raise
@@ -129,6 +142,13 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                 return None
             return snapshot.event_ids[event_id]
         answer = result.get("answer") or {}
+        assessments = answer.get('parallel_assessments', [])
+        unmapped = [item for item in assessments if not snapshot.execution_ids.get(item.get('execution_id'))]
+        if unmapped:
+            result['unmapped_parallel_assessments'] = unmapped
+            answer['parallel_assessments'] = [item for item in assessments if item not in unmapped]
+            answer.setdefault('limitations', []).append('일부 주변 실행의 백엔드 식별자를 확인하지 못해 실행 연결 항목을 제외했습니다. 원문 근거는 유지합니다.')
+            result['result_quality'] = 'limited'
         roles = answer.get("roles") or {}
         candidates = []
         for candidate in answer.get("cause_candidates") or []:
@@ -142,10 +162,26 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                 "physical_cause_status": candidate.get("physical_cause_status"),
                 "description": candidate.get("description"),
             })
+        selected = result.get('selected_observation')
+        if selected is not None:
+            selected = {**selected,
+                'evidence_event_ids': [mapped(eid) for eid in selected['evidence_event_ids']],
+                'metrics': [{**item, 'evidence_event_ids': [mapped(eid) for eid in item['evidence_event_ids']]}
+                            for item in selected['metrics']],
+                'explanations': [{**{key: item.get(key) for key in
+                    ('item_id', 'status', 'deviation_role', 'explanation')},
+                    'review_status': item.get('review_status', 'reviewed'),
+                    **{key: [mapped(eid) for eid in item.get(key, [])] for key in
+                       ('supporting_event_ids', 'counter_event_ids')}}
+                    for item in answer.get('selected_observation_explanations', [])
+                    if isinstance(item, dict)]}
         result["backend_refs"] = {
+            "selected_observation": selected,
             "anchor_event_id": snapshot.event_ids[snapshot.incident["anchor_event_id"]],
-            "process_execution_id": snapshot.execution_ids.get(snapshot.incident["process_id"]),
-            "incident_execution_id": snapshot.execution_ids.get(snapshot.incident["execution_id"]),
+            "process_execution_id": (snapshot.execution_ids.get(snapshot.incident["process_id"])
+                                     or snapshot.incident.get('backend_process_execution_id')),
+            "incident_execution_id": (snapshot.execution_ids.get(snapshot.incident["execution_id"])
+                                      or snapshot.incident.get('backend_incident_execution_id')),
             "sources": sources,
             "baseline_id": baseline_id,
             "primary_event_id": mapped(answer.get("primary_event_id")),

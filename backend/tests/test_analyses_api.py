@@ -470,3 +470,44 @@ def test_evidence_line_policy_counts_unique_raw_lines_preserving_roles(prepared)
     accepted=create(client);assert accepted.status_code==202,accepted.text
     finish(client,accepted.headers['location'])
     assert len(runtime.analyses.provider.calls[0][1].evidence)==2
+
+
+@pytest.mark.parametrize('persistent', [False, True])
+def test_final_write_failure_does_not_leave_infinite_running(prepared, monkeypatch, persistent):
+    from storage.errors import StorageError
+    client, runtime, _ = prepared
+    original = runtime.analyses.repository.finish
+    attempts = []
+    async def unreliable(*args, **kwargs):
+        attempts.append(1)
+        if persistent or len(attempts) < 3:
+            raise StorageError('DB_BUSY')
+        return await original(*args, **kwargs)
+    monkeypatch.setattr(runtime.analyses.repository, 'finish', unreliable)
+    accepted = create(client)
+    value = finish(client, accepted.headers['location'], 'failed' if persistent else 'completed')
+    assert len(attempts) == 3
+    if persistent:
+        assert value['response'] is None
+        assert value['error_message'].startswith('AI_STORAGE_FAILED:')
+    assert not runtime.analyses.storage_failures
+
+
+def test_failed_storage_state_is_visible_even_while_database_is_read_only(prepared, monkeypatch):
+    from storage.errors import StorageError
+    client, runtime, _ = prepared
+    original_write = runtime.database.write
+    async def cannot_finish(*args, **kwargs): raise StorageError('DB_DISK_FULL')
+    monkeypatch.setattr(runtime.analyses.repository, 'finish', cannot_finish)
+    accepted = create(client)
+    until = time.monotonic() + 3
+    while not runtime.analyses.storage_failures and time.monotonic() < until:
+        time.sleep(.01)
+    assert runtime.analyses.storage_failures
+    def cannot_write(*args): raise StorageError('DB_DISK_FULL')
+    monkeypatch.setattr(runtime.database, 'write', cannot_write)
+    value = finish(client, accepted.headers['location'], 'failed')
+    assert value['response'] is None and value['error_message'].startswith('AI_STORAGE_FAILED:')
+    monkeypatch.setattr(runtime.database, 'write', original_write)
+    assert finish(client, accepted.headers['location'], 'failed')['status'] == 'failed'
+    assert not runtime.analyses.storage_failures

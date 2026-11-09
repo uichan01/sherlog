@@ -194,6 +194,11 @@ def build_incidents(segments: Iterable[Segment], hierarchy: Hierarchy, *, rules_
         elif x.execution_type == "process" and x.metrics.get("before_first_run"):
             continue
         inc = b.new("structure", rule, x.execution_id, x.start_event_id or x.end_event_id)
+        quality = x.metrics.get('parsing_quality')
+        if quality:
+            inc['metrics'].update(parsing_quality=quality, review_required=True)
+            for event_id in quality['sample_event_ids']:
+                b.add(inc, event_id, 'related')
         if rule == "subfunction_end_missing":
             inc["metrics"]["observation"] = "END_NOT_RECORDED"
             b.add(inc, x.metrics.get("boundary_event_id"), "boundary")

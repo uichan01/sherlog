@@ -6,6 +6,7 @@ import sys
 
 from ai.toby.incident_analyzer import request_audit
 from ai.toby.service import analyze_incident_from_db
+from ai.toby.failures import failure_code
 
 
 def main():
@@ -30,14 +31,14 @@ def main():
     db.row_factory = sqlite3.Row
     try:
         audit = []
-        with request_audit(audit, count_tokens=count, api_key=auth['api_key']):
+        with request_audit(audit, count_tokens=count, api_key=auth['api_key'], deadline=args.get('deadline')):
             result = analyze_incident_from_db(db, args['incident'], args['normal'],
                 base_url=args['base_url'], model=args['model'], rounds=args['rounds'])
         result['private_prompt_audit'] = audit
         (folder / 'result.json').write_text(json.dumps(result, ensure_ascii=False), encoding='utf-8')
     except Exception as error:
         # Never print exception text: remote responses can contain credentials.
-        (folder / 'error.json').write_text(json.dumps({'type': type(error).__name__}), encoding='utf-8')
+        (folder / 'error.json').write_text(json.dumps({'code': failure_code(error)}), encoding='utf-8')
         return 1
     finally:
         db.close()

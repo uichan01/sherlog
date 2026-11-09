@@ -1,10 +1,11 @@
 """Regression: earlier evidence survives pagination without becoming a cause."""
 import json
+import time
 import unittest
 from unittest.mock import patch
 
 from ai.toby.backend_bridge import _raw_ids_in_model_requests
-from ai.toby.incident_analyzer import _compact_history, _final_context_text, _search_history_entry, _search_memory, analyze
+from ai.toby.incident_analyzer import _compact_history, _final_context_text, _search_history_entry, _search_memory, analyze, request_audit
 
 
 def event(number, value, *, step=1, unit='Pa'):
@@ -20,6 +21,18 @@ def trace_entry(number, rows):
 
 
 class SearchMemoryTest(unittest.TestCase):
+    def test_less_than_sixty_seconds_reserves_final_judgement(self):
+        class Tools:
+            incident = dict(kind='ABORTED_EXECUTION')
+            def initial(self):
+                return dict(incident=self.incident, anchor=dict(id=1), execution_graph=[], boundary_events=[])
+        answer=dict(primary_event_id=None, findings=[], physical_cause_confirmed=False, limitations=[])
+        with request_audit([], deadline=time.monotonic()+55), \
+                patch('ai.toby.incident_analyzer._json_response', return_value=answer) as call:
+            result=analyze(Tools(),base_url='mock',model='mock',rounds=10)
+        self.assertEqual(call.call_count,1)
+        self.assertEqual(result['trace'][0]['stop_reason'],'time_reserved_for_final_judgement')
+
     def test_boundary_volume_cannot_displace_required_final_error_or_earlier_memory(self):
         packet = dict(incident=dict(execution_id=1), anchor=dict(id=99), execution_graph=[],
                       boundary_events=[dict(id=i+100, message='Run ' * 100) for i in range(15)],
@@ -30,7 +43,7 @@ class SearchMemoryTest(unittest.TestCase):
 
     def test_required_final_evidence_over_budget_fails_explicitly(self):
         packet = dict(incident={}, anchor=dict(id=99), raw_events=[event(1, 1)])
-        with self.assertRaisesRegex(ValueError, 'final_evidence_budget_exceeded'):
+        with self.assertRaisesRegex(ValueError, 'EVIDENCE_BUDGET_EXCEEDED'):
             _final_context_text(packet, {1}, max_chars=50)
 
     def test_first_values_and_extremes_survive_later_pages_and_duplicates(self):

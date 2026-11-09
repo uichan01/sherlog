@@ -66,7 +66,6 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
       {(state.error || error || state.deleteError) && <div className="backend-history-notice" role="alert"><p>{error || state.deleteError || state.error}</p></div>}
       {state.notice && <p className="backend-history-note" role="status">{state.notice}</p>}
       {state.page.provisional && <p className="backend-history-note" role="status">진행 중인 분석 있음 · 목록이 바뀔 수 있음</p>}
-      {deleting && <div className="backend-history-delete" role="region" aria-label="분석 삭제 확인"><strong>이 분석 결과 삭제</strong>{deleteTarget&&<p>{deleteTarget.equipment_id} / {deleteTarget.pm} / {formatDate(deleteTarget.target_date)}<br/>작업 ID: {deleting}</p>}<p>저장된 결과와 판단 이력 삭제 · 원본 로그 파일은 유지</p><Button variant="outline" disabled={Boolean(state.deleting)} onClick={() => setDeleting('')}>삭제 취소</Button><Button variant="outline" disabled={busy} onClick={() => void model.remove(deleting).then(done => {if(done)setDeleting('')})}>{state.deleting?'삭제 중…':'분석 결과 삭제'}</Button></div>}
       <div className="home-table-wrap"><table className="sl-table" aria-label="실제 분석 작업 이력"><thead><tr>{['분석 일시','로그 날짜','모듈','프로파일','상태','작업'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>{rows.map(row => {
         const job = row.job
         return <tr key={row.id} data-job-id={row.id} title={`작업 ID: ${row.id}`} className={activeJob(job)?'home-row-active':undefined}>
@@ -77,6 +76,19 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
       })}</tbody></table>{!rows.length&&<p className="home-empty" role="status">{state.loading?'분석 이력 불러오는 중…':state.error?'목록 불러오기 실패 · 새로고침':'조건에 맞는 저장된 분석 없음'}</p>}</div>
       <HistoryPagination current={currentPage} total={pageCount} disabled={mutating} onPage={page => {setDeleting('');model.page(page)}}/>
     </Card>
+    <Dialog open={Boolean(deleting)} onOpenChange={open => { if (!open && !state.deleting) setDeleting('') }}>
+      <DialogContent className="backend-history-delete-dialog">
+        <DialogHeader>
+          <DialogTitle>분석 결과를 삭제할까요?</DialogTitle>
+          <DialogDescription>삭제한 결과는 복구할 수 없음 · 원본 로그는 유지</DialogDescription>
+        </DialogHeader>
+        {deleteTarget && <p className="backend-history-delete-target">{deleteTarget.equipment_id} · {deleteTarget.pm} · {formatDate(deleteTarget.target_date)}</p>}
+        <DialogFooter>
+          <Button variant="outline" disabled={Boolean(state.deleting)} onClick={() => setDeleting('')}>취소</Button>
+          <Button variant="destructive" disabled={Boolean(state.deleting)} onClick={() => { const id=deleting; setDeleting(''); void model.remove(id) }}>{state.deleting?'삭제 중…':'삭제'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     <Dialog open={Boolean(warning)} onOpenChange={open => { if (!open) model.cancelBaselineWarning() }}>
       <DialogContent className="backend-history-baseline-dialog">
         <DialogHeader><DialogTitle>정상 기준 학습 표본 분석 삭제</DialogTitle><DialogDescription>이 분석은 아래 정상 기준의 학습 표본 · 기준의 평균·표준편차·범위는 그대로 유지 · 이 분석에서 온 학습 원문 근거(파일·행)만 사라짐 · 되돌릴 수 없음</DialogDescription></DialogHeader>

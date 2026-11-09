@@ -21,7 +21,7 @@ def analyze_incident_from_db(
     base_url: str | None = None,
     model: str | None = None,
     dry_run: bool = False,
-    rounds: int = 5,
+    rounds: int = 10,
     search_ledger: bool = True,
 ) -> dict:
     """Investigate one rule-selected incident in the Toby SQLite schema.
@@ -43,6 +43,23 @@ def analyze_incident_from_db(
         result['input_quality'] = quality
         if result.get('answer') is not None:
             result['answer'].setdefault('limitations',[]).extend(quality_limitations(quality))
+    if result.get('answer') is not None:
+        from .input_quality import read_parsing_quality
+        limitations = result['answer'].setdefault('limitations', [])
+        limitations.extend(incident.get('analysis_constraints', []))
+        parsing = read_parsing_quality(db)
+        if parsing:
+            limitations.append(f"조회 범위에 일부 파싱하지 못한 로그 {parsing['incomplete_rows']}줄이 있습니다. 원문은 보존되지만 종료·복구 기록이 없었다고 확정할 수 없습니다.")
+        withheld = result.get('partial_result') or result.get('post_review_partial_result')
+        limited = bool(withheld or result.get('parallel_assessment_issues')
+                       or incident.get('analysis_constraints') or parsing or quality
+                       or (normal_baseline or {}).get('native_sample_status') in
+                       ('all_training_raw_deleted','partial_training_raw','training_raw_cannot_be_reconstructed'))
+        result['result_quality'] = ('facts_only' if withheld and
+                                     not result['answer'].get('findings') and
+                                     not result['answer'].get('parallel_assessments') else
+                                    'limited' if limited else 'validated')
+        result['answer']['limitations'] = list(dict.fromkeys(limitations))[:50]
     return result
 
 

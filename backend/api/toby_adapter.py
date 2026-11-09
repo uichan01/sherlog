@@ -17,14 +17,16 @@ class TobyStorageAdapter:
         self.repository = AnalysisRepository(database)
 
     def analyze(self, job_id: str, incident_id: str, *, base_url: str | None = None,
-                model: str | None = None, dry_run: bool = False, rounds: int = 5,
+                model: str | None = None, dry_run: bool = False, rounds: int = 10,
                 count_tokens=None, run_analysis=None) -> dict:
         # BE owns job readiness, incident identity and applied baseline policy.
         with self.database.reader() as unit:
             context = self.repository.context(unit, job_id, incident_id, "explanation", 1000)
             # -372: every included sample analysis deleted -> no raw normal corpus is left for Toby to rebuild
-            baseline_id = context.baseline.baseline_id if context.baseline and context.baseline.included_samples else None
+            baseline_id = context.baseline.baseline_id if context.baseline else None
+            approved_baseline = context.baseline.model_dump(mode='json') if context.baseline else None
         return analyze_stored_incident(self.database, job_id, incident_id,
                                        baseline_id=baseline_id, base_url=base_url,
                                        model=model, dry_run=dry_run, rounds=rounds,
-                                       count_tokens=count_tokens, run_analysis=run_analysis)
+                                       count_tokens=count_tokens, run_analysis=run_analysis,
+                                       approved_baseline=approved_baseline)
