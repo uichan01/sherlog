@@ -1,5 +1,7 @@
 # BE 구현 현황과 남은 작업
 
+> 2026-11-09 KST · -499(정의찬): 정상 기준 센서 자동 감지 `POST /api/normal-baselines/parameters`를 추가했다. 기존 표본 검증·같은 PM/시간·Function 평균 관측 함수를 재사용하고 단위 충돌·조회 한도를 명시한다. FE 자동 채움·사용자 범위/제외 보존·미리보기/저장에 연결했다. 관련 API 82건 및 격리 Electron의 자동 20센서→기준 저장→30/240/24 편차 생성 검증 완료. DB·Toby·기존 승인 기준은 변경하지 않았다. 공개 API는 50동작이며 MR 검토 대상이다. 기존 담당자/30개 이슈 집계와 다른 Jira 상태는 변경하지 않는다. [정상 기준 API](BASELINES_API.md), [화면 흐름](BASELINE_FRONTEND_INTEGRATION.md).
+
 > 2026-11-09 KST · DATA -475(금준영, 기준 origin/dev `570dfef7`, MR 검토 대기): Windows에서 전체 경로가 260자를 넘는 로그 파일이 파일 목록에서 경고 없이 빠지던 문제를 고쳤다. `parsing.catalog.root_dir`가 확장 경로(`\\?\`)를 돌려주고, BE `catalog_worker`의 날짜 폴더 경로와 `source_reader`의 열린 파일 비교를 같은 꼴로 맞췄다. API·DB·화면에 보이는 경로와 오류 코드는 그대로다. 기존 30개 BE 이슈 집계와 다른 담당자 상태는 바꾸지 않는다.
 
 > 2026-11-09 KST · FE -494(금준영, MR !380, dev `9f18f09c` 병합): 기준 비교 히트맵이 칸 하나의 원문을 열도록 `compareBaseline`의 `BaselineCell`에 `event_ids`(값을 읽은 원문 줄, 최대 8개)를 더했다. `analysis/baseline.compare`가 이미 만들던 근거를 응답에 실은 것이며 계산·DB·다른 API는 그대로다. 계약·예시·ENDPOINTS·FE 타입을 함께 갱신했다. 기존 30개 BE 이슈 집계와 다른 담당자 상태는 바꾸지 않는다.

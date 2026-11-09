@@ -123,13 +123,13 @@ def check_runtime_routes(doc):
         return value
     for name in ('ErrorDictionaryWrite','ErrorDictionaryRecord','ErrorDictionarySummary','ErrorDictionaryPage','ErrorDictionary','ErrorPattern','ErrorCategory'):
         assert dictionary_constraints(constraints(runtime['components']['schemas'][name])) == dictionary_constraints(constraints(doc['components']['schemas'][name])), 'Runtime dictionary schema drift: ' + name
-    for name in ('TrainingSample','RangePolicy','BaselineItemRequest','BaselineCreate','BaselineItem',
+    for name in ('BaselineSelection','BaselineParameters','BaselineParameterCandidate','TrainingSample','RangePolicy','BaselineItemRequest','BaselineCreate','BaselineItem',
                  'BaselinePreview','Baseline','BaselineSummary','BaselineSummaryPage',
                  'ExecutionRef','BaselineCompareRequest','BaselineCell','BaselineComparison',
                  'ModuleGroup','ModuleComparisonRequest','ModuleCell','TopItem','ModuleComparison',
                  'PatchComparisonRequest','PatchIncidentRow','PatchAlarmRow','PatchEventRow','PatchStepRow','PatchComparison'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime baseline schema drift: ' + name
-    for path in ('/normal-baselines','/normal-baselines/preview','/normal-baselines/{baseline_id}','/normal-baselines/{baseline_id}/compare',
+    for path in ('/normal-baselines/parameters','/normal-baselines','/normal-baselines/preview','/normal-baselines/{baseline_id}','/normal-baselines/{baseline_id}/compare',
                  '/comparisons/modules','/comparisons/patches'):
         for method, expected in doc['paths'][path].items():
             actual = runtime['paths']['/api'+path][method]

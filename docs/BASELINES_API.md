@@ -1,5 +1,16 @@
 # 정상 기준 API
 
+## 2026-11-09 센서 자동 감지 (로컬 구현·검증)
+
+`POST /api/normal-baselines/parameters` (`discoverBaselineParameters`)는 선택한 정상 표본에서 기준에 넣을 수 있는 센서를 조회한다. 요청은 `BaselineSelection`: `profile_version`, `module_id`, `recipe`, `process_type`, `samples[]`이며 통계나 항목 이름을 클라이언트에서 지정하지 않는다. 포함된 표본만 조회하고 기준을 저장하지 않는다.
+
+- 기존 `_sample`/`_readings`/`observe`를 재사용해 기준 계산과 동일한 모듈·프로파일·레시피·PROC/POST·완료 품질 조건을 검사한다. 같은 PM의 공정 시작~종료 사이에 있으며 Function에 귀속된 유한 수치만 후보가 된다. 파서가 놓쳤거나 Function 소속을 확인하지 못한 값을 새로 추정하지 않는다.
+- 응답은 요청 범위와 `candidates`, `total_candidates`, `truncated`다. 후보에는 `key`, `units`, `sample_count`(값이 있는 포함 공정 수), `observation_count`(Function 평균 관측 수), 실제 원문 `sample_refs` 최대 3개, `selectable`, `reason`이 있다.
+- 이름은 정확한 파싱 키를 쓴다. 같은 키의 단위가 여러 개면 `unit_conflict`, 입력 형식으로 표현할 수 없는 이름·단위이면 `invalid_key`다. 자동 단위 변환·파일명 기반 값 주인 추측은 하지 않는다.
+- 기존 합계 10,000이벤트·5초·1MiB 한도를 따른다. 초과 시 `QUERY_BUDGET_EXCEEDED`이며 센서 0개로 바꾸지 않는다. 키 순 최대 500개와 전체 발견 수·잘림 여부를 반환한다.
+- FE는 포함 표본이 바뀌면 재조회해 유효 센서를 자동 추가한다. 기본 범위 ±5%는 편집 가능한 초기값이며 센서별 안전 한계가 아니다. 전체 200항목 제한·미리보기·경고 확인·명시 저장은 유지한다. 기존 기준과 완료 분석은 자동 수정하지 않는다.
+- 로컬 검증: 관련 API 82건 통과, sample_log/2 센서 20종 자동 발견→기준 생성→편차 30/240/24개 확인. 격리 Electron에서도 자동 채움·범위 수정 보존·저장·새 분석을 확인했다. DB 스키마·Toby 판단 로직·LLM 호출은 변경하지 않았다. 공유/병합 전 상태다. 아래 날짜별 이력과 구분한다.
+
 > 2026-11-02 · S15P31B107-81 · MR !153 dev 5e0a070 병합·CI/Jira 완료 · 저장 크기 후속 -248
 
 `GET /api/normal-baselines`, `POST /api/normal-baselines/preview`, `POST /api/normal-baselines`, `GET /api/normal-baselines/{baseline_id}`, 그리고 -82의 `POST /api/normal-baselines/{baseline_id}/compare`를 제공한다. 기존 계약 기반 생성기로 정상 기준 4개 operationId도 Electron의 고정 bridge에 연결했다(당시 총 39개). -82 · -83 · -187 비교 API도 같은 생성기로 연결돼 지금 생성 bridge는 46개다. 비교 API(-82/-83 및 후속 패치 비교)의 bridge 연결(-196), FE 화면 연결(-219), 실제 분석 실행기(-84)는 별도 작업이다. 요청/응답은 [OpenAPI](api/API_CONTRACT.json)와 [필드표](api/ENDPOINTS.md)를 따른다.

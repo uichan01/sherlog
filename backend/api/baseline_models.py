@@ -57,23 +57,50 @@ class BaselineItemRequest(ApiModel):
     range: RangePolicy
 
 
-class BaselineCreate(ApiModel):
+class BaselineSelection(ApiModel):
     profile_version: NonEmpty
     module_id: str
     recipe: NonEmpty
     process_type: ProcessType
     samples: list[TrainingSample] = Field(min_length=1, max_length=200)
-    items: list[BaselineItemRequest] = Field(min_length=1, max_length=200)
 
     @model_validator(mode='after')
     def unique(self):
         if len({(s.job_id, s.execution_id) for s in self.samples}) != len(self.samples):
             raise ValueError('A training execution may be selected only once.')
-        if len({(v.key, v.occurrence) for v in self.items}) != len(self.items):
-            raise ValueError('A baseline item may be selected only once.')
         if not any(s.included for s in self.samples):
             raise ValueError('Select at least one included sample.')
         return self
+
+
+class BaselineCreate(BaselineSelection):
+    items: list[BaselineItemRequest] = Field(min_length=1, max_length=200)
+
+    @model_validator(mode='after')
+    def unique_items(self):
+        if len({(v.key, v.occurrence) for v in self.items}) != len(self.items):
+            raise ValueError('A baseline item may be selected only once.')
+        return self
+
+
+class BaselineParameterCandidate(ApiModel):
+    key: NonEmpty
+    units: list[NonEmpty] = Field(min_length=1)
+    sample_count: int = Field(ge=1)
+    observation_count: int = Field(ge=1)
+    sample_refs: list[Citation] = Field(min_length=1, max_length=3)
+    selectable: bool
+    reason: Literal['unit_conflict', 'invalid_key'] | None
+
+
+class BaselineParameters(ApiModel):
+    profile_version: NonEmpty
+    module_id: str
+    recipe: str
+    process_type: ProcessType
+    candidates: list[BaselineParameterCandidate] = Field(max_length=500)
+    total_candidates: int = Field(ge=0)
+    truncated: bool
 
 
 class BaselineItem(BaselineItemRequest):

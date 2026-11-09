@@ -6995,6 +6995,123 @@
           }
         }
       }
+    },
+    "/normal-baselines/parameters": {
+      "post": {
+        "summary": "Discover parameters from selected normal process samples",
+        "operationId": "discoverBaselineParameters",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaselineSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaselineParameters"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "tags": [
+          "normal-baselines"
+        ],
+        "x-owner": "BE 1 + BE 2",
+        "x-implementation": "implemented",
+        "x-phase": "P0",
+        "x-screens": [
+          "SC-03a"
+        ],
+        "x-requirements": [
+          "FR-14"
+        ],
+        "description": "Read-only discovery of numeric parameters in selected normal process samples. Uses the same PM, time, Function attribution, quality checks and budgets as baseline calculation. Mixed units remain visible and are not selected automatically. Does not create or update a baseline.",
+        "parameters": []
+      }
     }
   },
   "components": {
@@ -16313,6 +16430,173 @@
           "stop_reason"
         ],
         "title": "TobyDeviationBatchSummary"
+      },
+      "BaselineSelection": {
+        "properties": {
+          "profile_version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Profile Version"
+          },
+          "module_id": {
+            "type": "string",
+            "title": "Module Id"
+          },
+          "recipe": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Recipe"
+          },
+          "process_type": {
+            "type": "string",
+            "enum": [
+              "PROC",
+              "POST"
+            ],
+            "title": "Process Type"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingSample"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Samples"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "profile_version",
+          "module_id",
+          "recipe",
+          "process_type",
+          "samples"
+        ],
+        "title": "BaselineSelection"
+      },
+      "BaselineParameterCandidate": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Key"
+          },
+          "units": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Units"
+          },
+          "sample_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Sample Count"
+          },
+          "observation_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Observation Count"
+          },
+          "sample_refs": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Sample Refs"
+          },
+          "selectable": {
+            "type": "boolean",
+            "title": "Selectable"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unit_conflict",
+                  "invalid_key"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "units",
+          "sample_count",
+          "observation_count",
+          "sample_refs",
+          "selectable",
+          "reason"
+        ],
+        "title": "BaselineParameterCandidate"
+      },
+      "BaselineParameters": {
+        "properties": {
+          "profile_version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Profile Version"
+          },
+          "module_id": {
+            "type": "string",
+            "title": "Module Id"
+          },
+          "recipe": {
+            "type": "string",
+            "title": "Recipe"
+          },
+          "process_type": {
+            "type": "string",
+            "enum": [
+              "PROC",
+              "POST"
+            ],
+            "title": "Process Type"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/BaselineParameterCandidate"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Candidates"
+          },
+          "total_candidates": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Candidates"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "profile_version",
+          "module_id",
+          "recipe",
+          "process_type",
+          "candidates",
+          "total_candidates",
+          "truncated"
+        ],
+        "title": "BaselineParameters"
       }
     },
     "securitySchemes": {

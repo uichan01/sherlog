@@ -94,7 +94,7 @@ MR 데이터(제목·본문·diff·바뀐 파일 전체) + AGENTS.md · REVIEW.m
 | `preview-deploy` 실패 | 잡 로그 끝의 `docker compose ps -a` · `logs --tail=80` 출력. 서버에 들어가지 않아도 됩니다 |
 | 카드가 안 옴 | `notify-*` 잡이 빨간지 확인 — 웹훅 전송 실패는 잡 실패로 드러납니다 |
 | 내 코드와 무관하게 실패 | `dev`에서도 같은 잡이 실패하는지 확인 후 담당자에게 공유 |
-| `secrets` 빨강 | 로그에 `leaks found`면 커밋에 키 모양 문자열이 있음(값은 가려서 찍힘). **진짜 키면 커밋을 고쳐도 이미 서버에 올라간 것** → 키부터 폐기 · 재발급하고, 브랜치 히스토리에서 빼서(rebase) 다시 push. 테스트용 가짜 값이면 그 줄 끝에 `# gitleaks:allow`. 허용 경로 밖의 로그 파일은 실제 설비 로그가 아닌지 확인하고, 더미는 `dummy_logs/`, 합성 사례는 `sample_log/0/`·`sample_log/1/`, 팀 생성 로그는 `synthetic_logs/team/`에만 둡니다 |
+| `secrets` 빨강 | 로그에 `leaks found`면 커밋에 키 모양 문자열이 있음(값은 가려서 찍힘). **진짜 키면 커밋을 고쳐도 이미 서버에 올라간 것** → 키부터 폐기 · 재발급하고, 브랜치 히스토리에서 빼서(rebase) 다시 push. 테스트용 가짜 값이면 그 줄 끝에 `# gitleaks:allow`. 허용 경로 밖의 로그 파일은 실제 설비 로그가 아닌지 확인하고, 더미는 `dummy_logs/`, 합성 사례는 `sample_log/0/`·`sample_log/1/`·`sample_log/2/`, 팀 생성 로그는 `synthetic_logs/team/`에만 둡니다. `sample_log/2/build.py`는 정상 센서 자동 감지·다수 편차 사례를 재현하는 생성기입니다(-499). |
 | `ai-review` 주황 · 댓글이 안 달림 | 잡 로그 마지막 줄 `ai-review 실패: <종류>` — `Stopped … api_error=401`은 Claude 토큰 만료·회수, `api_error=429`는 좌석 사용량 한도, `HTTPError 401/403`은 GitLab 토큰. 병합은 막히지 않습니다 |
 
 MM 카드에는 실패 잡·빌드 로그·MR·커밋·변경 파일 링크가 있습니다. 로그 끝 몇 줄은 넣지 않습니다. 대개 `Job failed: exit code 1` 같은 마무리 줄이라 원인을 알 수 없기 때문입니다.

@@ -1,0 +1,53 @@
+{
+  "profile": "dummy-etch-v8",
+  "parsing": {
+    "files": 110,
+    "events": 11862,
+    "not_ok": 0
+  },
+  "normal_processes": 5,
+  "target_processes": 4,
+  "baseline_items": 33,
+  "baseline_parameter_items": 20,
+  "range_percent": 5,
+  "automatically_discovered_parameters": 20,
+  "incidents": [
+    {
+      "case": "moderate_30",
+      "start": "2026-11-09T09:00:00.000",
+      "parameter_items": 30,
+      "evidence_snapshot": 62,
+      "deferred_evidence": null,
+      "toby_input": "dry_run_passed"
+    },
+    {
+      "case": "many_240",
+      "start": "2026-11-09T10:00:00.000",
+      "parameter_items": 240,
+      "evidence_snapshot": 128,
+      "deferred_evidence": {
+        "total_rows": 482,
+        "snapshot_rows": 128,
+        "source_fingerprint": "c68c156860bee1b946c49618501885306333346f218f5c7f2e4967c428ef89a0",
+        "retrieval": "toby_database"
+      },
+      "toby_input": "dry_run_passed"
+    },
+    {
+      "case": "recovery_recurrence",
+      "start": "2026-11-09T11:00:00.000",
+      "parameter_items": 24,
+      "evidence_snapshot": 128,
+      "deferred_evidence": {
+        "total_rows": 482,
+        "snapshot_rows": 128,
+        "source_fingerprint": "67a926544d3fc76aa486006f99b3c5afd933f8b2ee09ceed7f46902c64d2feaf",
+        "retrieval": "toby_database"
+      },
+      "toby_input": "dry_run_passed"
+    }
+  ],
+  "normal_control_incidents": 0,
+  "ai_calls": 0,
+  "validation": "actual isolated HTTP job/baseline APIs plus Toby dry-run; no LLM call"
+}

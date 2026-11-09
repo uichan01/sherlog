@@ -98,7 +98,7 @@ class BaselineService:
             budget_exceeded()
         return model
 
-    def _sample(self, unit, sample, body, pm, remaining):
+    def _sample(self, unit, sample, body, pm, remaining, *, parameters=False):
         job = job_row(unit, sample.job_id)
         config = json.loads(job['config_json'])
         if (job['module_id'], job['profile_version']) != (body.module_id, body.profile_version):
@@ -179,7 +179,7 @@ class BaselineService:
             if (has_candidate or any(r['level'] == 'ERROR' for r in events)) and not (sample.reason and sample.reason.strip()):
                 reject('BASELINE_SAMPLE_REVIEW_REQUIRED', 'samples.reason', '명시적 포함 사유가 필요합니다.', 422)
         found = None
-        if any(v.kind == 'parameter' for v in body.items):
+        if parameters or any(v.kind == 'parameter' for v in getattr(body, 'items', [])):
             found, extra = self._readings(unit, sample.job_id, by_id.get(proc.start_event_id),
                                           by_id.get(proc.end_event_id), remaining - len(events))
             events = events + extra
@@ -250,6 +250,13 @@ class BaselineService:
             with self.database.reader() as unit, self.budget(unit):
                 result, _ = self.calculate(unit, body, settings)
                 return result
+
+    def discover_parameters(self, body):
+        from api.baseline_parameters import discover
+        with self.settings.guard:
+            settings, _ = self.settings.get()
+            with self.database.reader() as unit, self.budget(unit):
+                return self.bounded(discover(self, unit, body, settings))
 
     def create(self, body):
         with self.settings.guard:

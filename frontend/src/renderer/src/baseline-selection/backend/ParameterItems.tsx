@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Plus, Trash2, AlertCircle } from 'lucide-react'
 import type { ApiBaselineItemRequest, ApiRangePolicy } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
@@ -29,7 +29,7 @@ function ParameterRange({ item, disabled, onChange }: { item: ApiBaselineItemReq
   </div>
 }
 
-export function ParameterItems({ items, disabled, error, draft, onDraftChange, onAdd, onRemove, onPolicy }: {
+export function ParameterItems({ items, disabled, error, draft, onDraftChange, onAdd, onRemove, onPolicy, discovery }: {
   items: ApiBaselineItemRequest[]; disabled: boolean
   error: string
   draft: { owner: string; name: string; unit: string }
@@ -37,13 +37,15 @@ export function ParameterItems({ items, disabled, error, draft, onDraftChange, o
   onAdd: (owner: string, name: string, unit: string) => boolean
   onRemove: (item: ApiBaselineItemRequest) => void
   onPolicy: (key: string, range: ApiRangePolicy) => void
+  discovery?: ReactNode
 }) {
   const {owner,name,unit}=draft
   const setOwner=(owner:string)=>onDraftChange({...draft,owner}),setName=(name:string)=>onDraftChange({...draft,name}),setUnit=(unit:string)=>onDraftChange({...draft,unit})
   const errorId = useId(), message = useRef<HTMLDivElement>(null)
   useEffect(() => { if (error) message.current?.scrollIntoView({ block: 'nearest' }) }, [error])
   return <section className="baseline-parameters" aria-label="센서 파라미터 기준">
-    <div className="baseline-section-title"><span>3</span><div><h3 className="title-3">센서 파라미터 <small>선택 사항</small></h3><p>온도·전압처럼 기준에 넣을 센서 추가</p></div></div>
+    <div className="baseline-section-title"><span>3</span><div><h3 className="title-3">센서 파라미터 <small>선택 사항</small></h3><p>학습 표본에서 센서를 자동으로 찾아 추가합니다. 항목과 정상 범위를 확인해 주세요.</p></div></div>
+    {discovery}
     <div className="baseline-parameter-form">
       <label>값 주인 (선택)<input value={owner} disabled={disabled} maxLength={200} aria-describedby={error ? errorId : undefined} aria-invalid={!!error && /[:\r\n]/.test(owner)} placeholder="예: submodule2" onChange={e => setOwner(e.target.value)}/></label>
       <label>센서 이름 (필수)<input value={name} disabled={disabled} maxLength={200} aria-describedby={error ? errorId : undefined} aria-invalid={!!error} placeholder="예: temp" onChange={e => setName(e.target.value)}/></label>
