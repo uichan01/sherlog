@@ -191,4 +191,10 @@ def analyze_v4(tools: InvestigationToolsV3, *, base_url: str | None,
     resolve_first_signal(tools, result)
     validate_attribution(tools, result)
     result["answer"]["cause_candidates"] = build_cause_candidates(result)
+    # Reconciliation may modify findings after the first model-answer check.
+    # Keep Toby's publication status aligned with the public finding contract.
+    from .incident_analyzer import _schema_issues
+    result["post_review_schema_issues"] = _schema_issues(result["answer"])
+    if result["post_review_schema_issues"] and result["status"] == "VALID_CITATIONS":
+        result["status"] = "INVALID_SCHEMA"
     return result

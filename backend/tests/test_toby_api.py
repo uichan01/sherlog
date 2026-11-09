@@ -14,7 +14,8 @@ from test_profiles_api import running
 
 
 @contextmanager
-def model_server(*, gate=None, enriched_finding=False, search=False, headers=False):
+def model_server(*, gate=None, enriched_finding=False, search=False, headers=False,
+                 invalid_relation=None):
     calls = []
     entered = threading.Event()
     class Handler(BaseHTTPRequestHandler):
@@ -33,7 +34,7 @@ def model_server(*, gate=None, enriched_finding=False, search=False, headers=Fal
                 answer = (dict(phase='search', requests=[dict(tool='get_process_inventory')], reason='Inspect process')
                           if search else dict(phase='finish', requests=[], reason='No more evidence'))
             else:
-                document = json.loads(value['messages'][1]['content'])
+                document = json.loads(value['messages'][1]['content'].split('\n[PREVIOUS ANSWER]')[0])
                 eid = document['anchor']['id']
                 answer = dict(primary_event_id=eid, findings=[dict(event_id=eid, evidence_event_ids=[eid],
                     observation_status='directly_observed', incident_relation='plausible', recovery_status='unknown',
@@ -46,6 +47,11 @@ def model_server(*, gate=None, enriched_finding=False, search=False, headers=Fal
                     answer['findings'].append(dict(event_id=other, evidence_event_ids=[],
                         observation_status='directly_observed', incident_relation='not_established',
                         recovery_status='unknown', description='Separate observed activity'))
+                if invalid_relation:
+                    answer['findings'][0]['recovery_status'] = 'recovered'
+                    answer['findings'][0]['incident_relation'] = (
+                        'recovered' if invalid_relation == 'always' or len(calls) == 2
+                        else 'not_established')
             body = json.dumps(dict(usage=dict(prompt_tokens=20, completion_tokens=10), model='test',
                 choices=[dict(finish_reason='stop', message=dict(content=json.dumps(answer)))])).encode()
             try:
@@ -103,6 +109,40 @@ def test_toby_request_is_saved_and_read_without_private_prompts(prepared):
                                                      (value['analysis_id'],)))
     invalid = client.post(feedback_url, json=dict(action='confirmed', analysis_id=value['analysis_id']))
     assert invalid.status_code == 409
+
+
+def test_recovered_finding_in_relation_field_is_retried_before_publication(prepared):
+    client, runtime, _ = prepared
+    with model_server(invalid_relation='once') as (url, calls, _):
+        configure(runtime, url)
+        accepted = client.post(BASE, json=dict(purpose='explanation'))
+        assert accepted.status_code == 202, accepted.text
+        value = finish(client, accepted.headers['location'])
+    assert len(calls) == 3  # search, invalid final answer, corrected final answer
+    assert 'finding_0_incident_relation' in calls[2]['messages'][0]['content']
+    assert value['status'] == 'completed'
+    finding = value['response']['toby']['findings'][0]
+    assert finding['incident_relation'] == 'not_established'
+    assert finding['recovery_status'] == 'recovered'
+
+
+def test_repeated_invalid_relation_is_not_published(prepared):
+    client, runtime, _ = prepared
+    with model_server(invalid_relation='always') as (url, calls, _):
+        configure(runtime, url)
+        accepted = client.post(BASE, json=dict(purpose='explanation'))
+        assert accepted.status_code == 202, accepted.text
+        value = finish(client, accepted.headers['location'], status='failed')
+    assert len(calls) == 3
+    assert value['status'] == 'failed'
+    assert value['response'] is None
+    assert value['error_message'].startswith('AI_RESPONSE_INVALID')
+    with runtime.database.reader() as unit:
+        stored = json.loads(unit.scalar('SELECT input_json FROM ai_analysis WHERE analysis_id=?',
+                                        (value['analysis_id'],)))
+    result = stored['toby_private_result']
+    assert result['status'] == 'INVALID_SCHEMA'
+    assert any('incident_relation' in issue for issue in result['schema_issues'])
 
 
 def test_toby_executed_tool_history_survives_api_storage_and_legacy_reads(prepared):

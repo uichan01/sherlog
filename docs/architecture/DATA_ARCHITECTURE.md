@@ -211,7 +211,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 **버전과 기본 프로파일 [결정]**
 - 버전, 상태(초안 / 검증됨 / 승인됨), 만든 방식(수동 / LLM 후보를 고침)을 기록한다. 승인된 버전은 고치지 않고, 바꿀 때는 새 버전을 만든다.
 - 정상 기준은 프로파일 버전마다 따로 만든다(10-26). 버전이 바뀌면 원문에서 값을 뽑는 형식이 바뀌어 이전 기준과 정확히 비교할 수 없다. 그래서 버전을 올리면 그 PM의 정상 기준도 다시 만들어야 한다.
-- 더미 형식의 승인된 프로파일 하나를 기본으로 둔다. 손으로 쓰든 LLM 후보를 고쳐 승인하든 상관없다. 지금 기본 프로파일은 [`backend/parsing/profiles/dummy_etch.json`](../../backend/parsing/profiles/dummy_etch.json)(`dummy-etch-v7`, 수동 작성)이다. v7에서 Submodule 줄 머리의 소스 위치(`(  763-I-Func_code.cpp      )`)를 그룹으로 잡지 않게 해 `attrs.src`를 뺐다(11-05 -230, 9장 저장 측정). v6에서 sequence·Submodule 종류를 UTF-8 하나로만 읽고(5장 `encodings`), `wafer id :` 줄의 값을 `wafer_id`로 떼어 냈다(6.1). v5에서 LOT·웨이퍼 없는 POST 시작 줄 규칙(`process_run_post`)을 더했다(4.4). v4에서 `wafer id :` 줄의 값을 고정 이름 `wafer`로 읽게 했다(6.1). v3에서 생성기(10장)의 줄도 읽도록 Submodule 파일 이름 규칙을 대문자로 시작하는 이름 전체(`PHY_GAS01`, `AGN_GSP` 등)로 넓히고 `WARNING`·`Retry SUCCESS.`·`Gas valve`·`Gas flow … (setpoint …)`·Severity 없는 CLR 규칙을 더했다. 생성기 9개 시나리오의 모든 줄을 읽고 줄별 정답과 같다(테스트로 확인). v2에서 정규식의 선택 부분으로 두 모양을 함께 받던 규칙(인자 없는 Run, 단위 없는 값, Prepare·Post 줄)을 모양마다 나눴다. 템플릿 하나가 줄 모양 하나를 나타내야 검증기(7장)의 템플릿 검사와 공개 로그 채점이 맞는다. 더미 success·error 세트의 모든 줄과 알람 형식 예시 줄을 읽고, 출력은 6장의 예시와 같다(테스트로 확인).
+- 더미 형식의 승인된 프로파일 하나를 기본으로 둔다. 손으로 쓰든 LLM 후보를 고쳐 승인하든 상관없다. 지금 기본 프로파일은 [`backend/parsing/profiles/dummy_etch.json`](../../backend/parsing/profiles/dummy_etch.json)(`dummy-etch-v8`, 수동 작성)이다. v8에서 공정 시작 줄의 `@` 뒤 값을 12자리와 14자리 모두 읽게 했다(11-09 -233, 실제 로그는 14자리. 줄 시각인지 Job 생성 시각인지는 가정하지 않고 공정 ID 표시에만 쓴다). 알람 종류도 UTF-8 하나로만 읽는다(MQ-19, 예전 기본값은 utf-8·cp949). 이어진 줄은 지금처럼 붙이지 않는다(MQ-16). v7에서 Submodule 줄 머리의 소스 위치(`(  763-I-Func_code.cpp      )`)를 그룹으로 잡지 않게 해 `attrs.src`를 뺐다(11-05 -230, 9장 저장 측정). v6에서 sequence·Submodule 종류를 UTF-8 하나로만 읽고(5장 `encodings`), `wafer id :` 줄의 값을 `wafer_id`로 떼어 냈다(6.1). v5에서 LOT·웨이퍼 없는 POST 시작 줄 규칙(`process_run_post`)을 더했다(4.4). v4에서 `wafer id :` 줄의 값을 고정 이름 `wafer`로 읽게 했다(6.1). v3에서 생성기(10장)의 줄도 읽도록 Submodule 파일 이름 규칙을 대문자로 시작하는 이름 전체(`PHY_GAS01`, `AGN_GSP` 등)로 넓히고 `WARNING`·`Retry SUCCESS.`·`Gas valve`·`Gas flow … (setpoint …)`·Severity 없는 CLR 규칙을 더했다. 생성기 9개 시나리오의 모든 줄을 읽고 줄별 정답과 같다(테스트로 확인). v2에서 정규식의 선택 부분으로 두 모양을 함께 받던 규칙(인자 없는 Run, 단위 없는 값, Prepare·Post 줄)을 모양마다 나눴다. 템플릿 하나가 줄 모양 하나를 나타내야 검증기(7장)의 템플릿 검사와 공개 로그 채점이 맞는다. 더미 success·error 세트의 모든 줄과 알람 형식 예시 줄을 읽고, 출력은 6장의 예시와 같다(테스트로 확인).
   - 같은 End 줄이라도 상태에 따라 레벨이 다르다(SUCCESS는 INFO, ABORTED는 ERROR). 그래서 ABORTED 규칙을 먼저 두고 일반 규칙을 뒤에 둔다.
 - 채점용 수동 프로파일은 따로 두지 않는다. 그것으로는 더미와 같은 형식만 채점할 수 있기 때문이다. LLM 프로파일의 정확도는 10장의 정답 데이터로 잰다.
 
@@ -234,7 +234,7 @@ DATA는 어떤 형식의 원본 로그든 지정한 파싱 프로파일로 읽�
 |---|---|---|
 | `file_patterns` | 파일 이름 정규식 목록. `hour`·`date` 그룹으로 시각·날짜를 뽑는다 | `^(?P<submodule>[A-Z]\w*?)_(?P<hour>\d{2})\.log$`(기본 프로파일 v7. 이름에서 잡은 `submodule`은 그 파일 줄들의 기본값이 된다) |
 | `process_file_patterns` | 공정 줄이 있는 파일. ② 실행 색인은 이 파일만 읽는다 | `^(?P<submodule>FUNC_FNC_(?:PROC\|POST))_(?P<hour>\d{2})\.log$` |
-| `encodings` | 앞에서부터 시도할 인코딩 | `["utf-8", "cp949"]`(기본값). 기본 프로파일의 sequence·Submodule은 `["utf-8"]`. 실제 로그가 UTF-8이고(10-29) CP949로 다시 읽으면 깨진 줄이 `decode_error` 없이 통과한다 |
+| `encodings` | 앞에서부터 시도할 인코딩 | `["utf-8", "cp949"]`(기본값). 기본 프로파일은 sequence·Submodule·알람 모두 `["utf-8"]`(알람은 v8, -233·MQ-19). 실제 로그가 UTF-8이고(10-29) CP949로 다시 읽으면 깨진 줄이 `decode_error` 없이 통과한다 |
 | `header` | 줄 머리 정규식 하나(`regex`)와 시각 형식(`ts_format`, `strptime` 형식). `ts` 그룹이 있으면 시각 형식이 꼭 있어야 한다 | `[YYYY/MM/DD HH:mm:ss.SSS][Module1] (소스 위치) ` |
 | `rules` | 메시지 규칙 목록. 위에서부터 처음 맞는 규칙 하나를 쓴다. 규칙마다 `id`(겹칠 수 없음), `regex`, `template`(변수 자리는 `<*>`), `event_type`, `level`(없으면 `level_default`), `param_name`(그룹이 없을 때 쓰는 파라미터 이름) | `Runtime is <*>(<*>)` |
 | `level_group`, `level_map` | 로그에 레벨 글자가 있으면 그 글자를 잡는 그룹 이름과, 글자 → 레벨 표 | 더미에는 없음. 소스 위치 칸의 글자가 모두 `I`다 |
@@ -492,7 +492,7 @@ BE는 공정 시작 줄의 값으로 실행 열을 채운다. `recipe :`·`wafer
   - 모든 파일에 대해 결과가 정확히 하나씩 나온다. 다 받기 전에 그만두려면 `close()`를 부르고, 그러면 돌던 작업자도 끝난다.
 - **읽기와 글자 변환:**
   - 파일을 바이너리로 읽어 줄 단위로 나누고, 줄마다 바이트 위치를 기록한다.
-  - 프로파일의 `encodings`를 앞에서부터 시도한다(기본값은 UTF-8 다음 CP949. 기본 프로파일은 sequence·Submodule만 UTF-8 하나이고, 알람 종류는 `encodings`가 없어 기본값을 쓴다). 그래도 안 되는 글자는 대체 문자로 바꾸고 `decode_error`를 남긴다.
+  - 프로파일의 `encodings`를 앞에서부터 시도한다(기본값은 UTF-8 다음 CP949. 기본 프로파일은 sequence·Submodule·알람 모두 UTF-8 하나다. 알람은 v8(-233)부터). 그래도 안 되는 글자는 대체 문자로 바꾸고 `decode_error`를 남긴다.
   - CR을 뗀 뒤 공백뿐인 줄(빈 줄)은 이벤트를 만들지 않고 통계에도 넣지 않는다. 문자열 속 줄바꿈 때문에 생길 수 있고(10-29 멘토) 정보가 없다. continuation을 켠 종류에서도 앞 기록에 붙이지 않는다. 행 번호·바이트 위치는 원문대로 세므로 근거 위치는 그대로다(-146).
 - **안 쓰는 것:** pandas·polars는 쓰지 않는다. 줄 파싱에는 필요 없고, 수치 집계는 BE 몫이다.
 - **진입점 주의(BE 이어진에게 전달):** Windows에서는 작업자가 진입점 모듈을 다시 불러온다. 진입점은 `if __name__ == "__main__":` 아래에서 실행한다. 설치본은 묶은 실행 파일(frozen)이 아니고 앱에 넣은 Python(`sys.executable`)으로 작업자를 띄우므로 `freeze_support()`는 할 일이 없다. 동봉 Python에서 BE API가 DATA 작업자를 띄워 프로파일을 검증·승인하는 것은 -88이 확인했다([Windows 패키징](../WINDOWS_PACKAGING.md) 검증 결과). 동봉 Python의 `._pth`는 스크립트 폴더를 `sys.path`에 넣지 않으므로, DATA 모듈끼리는 지금처럼 `parsing.` 패키지 이름으로만 부른다(이름만 쓴 import는 설치본에서 깨진다. -99에서 BE 작업자 3개가 그랬다).
