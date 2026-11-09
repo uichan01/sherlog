@@ -27,8 +27,8 @@ function normalize(value: string) { return value.normalize('NFKC').toLocaleLower
 export function globalSearchItems(modules: SettingsModule[], availableResults: ReadonlySet<ResultSection>): GlobalSearchItem[] {
   const pageItems = pages.map(item => ({ ...item, unavailable:['results','anomaly','comparison','patch','heatmap'].includes(item.destination) && !availableResults.has(item.destination as ResultSection) }))
   const moduleItems = modules.map(module => ({
-    id:`module:${module.id}`, label:module.name, description:'등록 모듈 · 분석 설정에서 경로 확인', destination:'settings' as const,
-    keywords:['모듈',module.id,module.pathTemplate],
+    id:`module:${module.id}`, label:module.name, description:module.equipmentId ? `설비: ${module.equipmentId}` : '등록 모듈 경로 설정', destination:'settings' as const,
+    keywords:['모듈',module.id,module.pathTemplate,module.equipmentId || '',...(module.aliases || [])],
   }))
   return [...pageItems, ...moduleItems]
 }
