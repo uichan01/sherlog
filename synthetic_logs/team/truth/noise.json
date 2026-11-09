@@ -1,0 +1,256 @@
+{
+  "blank_lines": [
+    "20261007/PM1/Submodule8_16.log:3",
+    "20261008/PM1/Submodule12_14.log:16",
+    "20261008/PM1/Submodule12_22.log:6",
+    "20261009/PM1/Submodule8_06.log:30",
+    "20261006/PM2/Submodule8_14.log:19",
+    "20261008/PM2/Submodule10_03.log:10",
+    "20261008/PM2/Submodule1_16.log:3",
+    "20261008/PM2/Submodule8_14.log:15",
+    "20261009/PM2/Submodule10_06.log:18",
+    "20261009/PM2/Submodule12_20.log:5",
+    "20261010/PM2/Submodule3_05.log:3",
+    "20261008/PM3/Submodule11_12.log:17",
+    "20261008/PM3/Submodule11_18.log:11",
+    "20261008/PM3/Submodule8_21.log:10",
+    "20261009/PM3/Submodule15_11.log:27"
+  ],
+  "split_lines": [],
+  "idle": [
+    {
+      "pm": "Module1",
+      "folder": "PM1",
+      "start": "2026-10-06T13:00:00.000",
+      "end": "2026-10-06T16:00:00.000"
+    },
+    {
+      "pm": "Module1",
+      "folder": "PM1",
+      "start": "2026-10-07T18:00:00.000",
+      "end": "2026-10-07T20:00:00.000"
+    },
+    {
+      "pm": "Module1",
+      "folder": "PM1",
+      "start": "2026-10-08T06:00:00.000",
+      "end": "2026-10-08T08:00:00.000"
+    },
+    {
+      "pm": "Module1",
+      "folder": "PM1",
+      "start": "2026-10-08T19:00:00.000",
+      "end": "2026-10-08T21:00:00.000"
+    },
+    {
+      "pm": "Module1",
+      "folder": "PM1",
+      "start": "2026-10-09T08:00:00.000",
+      "end": "2026-10-09T11:00:00.000"
+    },
+    {
+      "pm": "Module1",
+      "folder": "PM1",
+      "start": "2026-10-10T02:00:00.000",
+      "end": "2026-10-10T05:00:00.000"
+    },
+    {
+      "pm": "Module1",
+      "folder": "PM1",
+      "start": "2026-10-10T17:00:00.000",
+      "end": "2026-10-10T20:00:00.000"
+    },
+    {
+      "pm": "Module2",
+      "folder": "PM2",
+      "start": "2026-10-06T07:00:00.000",
+      "end": "2026-10-06T09:00:00.000"
+    },
+    {
+      "pm": "Module2",
+      "folder": "PM2",
+      "start": "2026-10-07T03:00:00.000",
+      "end": "2026-10-07T05:00:00.000"
+    },
+    {
+      "pm": "Module2",
+      "folder": "PM2",
+      "start": "2026-10-07T13:00:00.000",
+      "end": "2026-10-07T16:00:00.000"
+    },
+    {
+      "pm": "Module2",
+      "folder": "PM2",
+      "start": "2026-10-08T19:00:00.000",
+      "end": "2026-10-08T21:00:00.000"
+    },
+    {
+      "pm": "Module2",
+      "folder": "PM2",
+      "start": "2026-10-09T02:00:00.000",
+      "end": "2026-10-09T05:00:00.000"
+    },
+    {
+      "pm": "Module2",
+      "folder": "PM2",
+      "start": "2026-10-09T12:00:00.000",
+      "end": "2026-10-09T14:00:00.000"
+    },
+    {
+      "pm": "Module2",
+      "folder": "PM2",
+      "start": "2026-10-10T02:00:00.000",
+      "end": "2026-10-10T05:00:00.000"
+    },
+    {
+      "pm": "Module2",
+      "folder": "PM2",
+      "start": "2026-10-10T19:00:00.000",
+      "end": "2026-10-10T21:00:00.000"
+    },
+    {
+      "pm": "Module3",
+      "folder": "PM3",
+      "start": "2026-10-06T04:00:00.000",
+      "end": "2026-10-06T06:00:00.000"
+    },
+    {
+      "pm": "Module3",
+      "folder": "PM3",
+      "start": "2026-10-06T15:00:00.000",
+      "end": "2026-10-06T18:00:00.000"
+    },
+    {
+      "pm": "Module3",
+      "folder": "PM3",
+      "start": "2026-10-07T16:00:00.000",
+      "end": "2026-10-07T18:00:00.000"
+    },
+    {
+      "pm": "Module3",
+      "folder": "PM3",
+      "start": "2026-10-08T06:00:00.000",
+      "end": "2026-10-08T08:00:00.000"
+    },
+    {
+      "pm": "Module3",
+      "folder": "PM3",
+      "start": "2026-10-09T03:00:00.000",
+      "end": "2026-10-09T06:00:00.000"
+    },
+    {
+      "pm": "Module3",
+      "folder": "PM3",
+      "start": "2026-10-09T13:00:00.000",
+      "end": "2026-10-09T15:00:00.000"
+    },
+    {
+      "pm": "Module3",
+      "folder": "PM3",
+      "start": "2026-10-10T19:00:00.000",
+      "end": "2026-10-10T21:00:00.000"
+    }
+  ],
+  "recovered_errors": [
+    "20261007/PM1/Submodule14_10.log:8",
+    "20261007/PM1/Submodule7_23.log:11",
+    "20261008/PM1/Submodule14_18.log:8",
+    "20261008/PM1/Submodule2_17.log:5",
+    "20261009/PM1/Submodule11_16.log:17",
+    "20261009/PM1/Submodule12_16.log:17",
+    "20261009/PM1/Submodule13_23.log:14",
+    "20261010/PM1/Submodule14_00.log:18",
+    "20261006/PM2/Submodule13_18.log:17",
+    "20261007/PM2/Submodule9_11.log:25",
+    "20261008/PM2/Submodule14_22.log:11",
+    "20261008/PM2/Submodule6_03.log:23",
+    "20261009/PM2/Submodule5_11.log:5",
+    "20261010/PM2/Submodule7_16.log:31",
+    "20261007/PM3/Submodule14_08.log:11",
+    "20261007/PM3/Submodule3_14.log:20",
+    "20261007/PM3/Submodule7_02.log:8",
+    "20261009/PM3/Submodule12_01.log:5",
+    "20261009/PM3/Submodule7_06.log:8",
+    "20261010/PM3/Submodule13_01.log:5"
+  ],
+  "background_alarms": [
+    "Module1_alarm/20261006.log:1",
+    "Module1_alarm/20261006.log:3",
+    "Module1_alarm/20261006.log:6",
+    "Module1_alarm/20261006.log:8",
+    "Module1_alarm/20261007.log:1",
+    "Module1_alarm/20261007.log:3",
+    "Module1_alarm/20261007.log:6",
+    "Module1_alarm/20261007.log:9",
+    "Module1_alarm/20261007.log:12",
+    "Module1_alarm/20261008.log:1",
+    "Module1_alarm/20261008.log:3",
+    "Module1_alarm/20261008.log:5",
+    "Module1_alarm/20261008.log:8",
+    "Module1_alarm/20261008.log:11",
+    "Module1_alarm/20261009.log:1",
+    "Module1_alarm/20261009.log:4",
+    "Module1_alarm/20261009.log:7",
+    "Module1_alarm/20261009.log:10",
+    "Module1_alarm/20261009.log:13",
+    "Module1_alarm/20261010.log:3",
+    "Module1_alarm/20261010.log:11",
+    "Module1_alarm/20261010.log:13",
+    "Module1_alarm/20261010.log:15",
+    "Module2_alarm/20261006.log:1",
+    "Module2_alarm/20261006.log:4",
+    "Module2_alarm/20261006.log:6",
+    "Module2_alarm/20261006.log:8",
+    "Module2_alarm/20261006.log:11",
+    "Module2_alarm/20261007.log:1",
+    "Module2_alarm/20261007.log:4",
+    "Module2_alarm/20261007.log:6",
+    "Module2_alarm/20261007.log:9",
+    "Module2_alarm/20261007.log:12",
+    "Module2_alarm/20261007.log:15",
+    "Module2_alarm/20261008.log:1",
+    "Module2_alarm/20261008.log:4",
+    "Module2_alarm/20261008.log:7",
+    "Module2_alarm/20261008.log:9",
+    "Module2_alarm/20261008.log:11",
+    "Module2_alarm/20261009.log:1",
+    "Module2_alarm/20261009.log:3",
+    "Module2_alarm/20261009.log:5",
+    "Module2_alarm/20261009.log:8",
+    "Module2_alarm/20261010.log:1",
+    "Module2_alarm/20261010.log:4",
+    "Module2_alarm/20261010.log:7",
+    "Module2_alarm/20261010.log:17",
+    "Module3_alarm/20261006.log:1",
+    "Module3_alarm/20261006.log:4",
+    "Module3_alarm/20261006.log:6",
+    "Module3_alarm/20261006.log:8",
+    "Module3_alarm/20261007.log:1",
+    "Module3_alarm/20261007.log:3",
+    "Module3_alarm/20261007.log:5",
+    "Module3_alarm/20261007.log:8",
+    "Module3_alarm/20261007.log:10",
+    "Module3_alarm/20261007.log:12",
+    "Module3_alarm/20261008.log:1",
+    "Module3_alarm/20261008.log:4",
+    "Module3_alarm/20261008.log:7",
+    "Module3_alarm/20261008.log:10",
+    "Module3_alarm/20261008.log:13",
+    "Module3_alarm/20261009.log:1",
+    "Module3_alarm/20261009.log:4",
+    "Module3_alarm/20261009.log:7",
+    "Module3_alarm/20261009.log:10",
+    "Module3_alarm/20261010.log:4",
+    "Module3_alarm/20261010.log:12",
+    "Module3_alarm/20261010.log:15",
+    "Module3_alarm/20261010.log:18",
+    "Module3_alarm/20261010.log:20",
+    "Module3_alarm/20261010.log:23"
+  ],
+  "step_offset_ms": {
+    "Module1": 139,
+    "Module2": -110,
+    "Module3": 139
+  },
+  "step_jitter_ms": 0
+}

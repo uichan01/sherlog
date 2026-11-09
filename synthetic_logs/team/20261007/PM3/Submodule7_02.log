@@ -1,14 +1,12 @@
-[2026/10/07 02:15:03.829][Module3] (  685-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION22 arg1 arg2 mode.
-[2026/10/07 02:15:03.829][Module3] (  130-I-Func_code.cpp      ) wafer id : Wafer06
-[2026/10/07 02:15:03.841][Module3] (  695-I-Func_code.cpp      ) subfunction5 Start.
-[2026/10/07 02:15:03.940][Module3] (  562-I-Func_code.cpp      ) submodule5 temp : 30.2
-[2026/10/07 02:15:03.941][Module3] (  755-I-Func_code.cpp      ) subfunction5 End.
-[2026/10/07 02:15:03.943][Module3] (  385-I-Func_code.cpp      ) Runtime is 0.114(sec)
-[2026/10/07 02:15:03.948][Module3] (  695-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION22 mode [SUCCESS]
-[2026/10/07 02:31:26.569][Module3] (  310-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION23 mode.
-[2026/10/07 02:31:26.569][Module3] (  689-I-Func_code.cpp      ) wafer id : Wafer06
-[2026/10/07 02:31:26.573][Module3] (  870-I-Func_code.cpp      ) subfunction4 Start.
-[2026/10/07 02:31:26.635][Module3] (  189-I-Func_code.cpp      ) submodule4 temp : 29.4
-[2026/10/07 02:31:26.636][Module3] (  594-I-Func_code.cpp      ) subfunction4 End.
-[2026/10/07 02:31:26.638][Module3] (  172-I-Func_code.cpp      ) Runtime is 0.069(sec)
-[2026/10/07 02:31:26.645][Module3] (  118-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION23 mode [SUCCESS]
+[2026/10/07 02:57:01.770][Module3] (  286-I-Func_code.cpp      ) [Submodule7] ===> Run FUNCTION119 mode.
+[2026/10/07 02:57:01.775][Module3] (  201-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/07 02:57:01.872][Module3] (  355-I-Func_code.cpp      ) submodule5 temp : 33.1
+[2026/10/07 02:57:01.874][Module3] (  875-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/07 02:57:01.875][Module3] (  731-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/07 02:57:01.919][Module3] (  788-I-Func_code.cpp      ) submodule3 temp : 30.1
+[2026/10/07 02:57:01.921][Module3] (  831-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/07 02:57:04.924][Module3] (  602-I-Func_code.cpp      ) ERROR : Timeout Error
+[2026/10/07 02:57:04.960][Module3] (  520-I-Func_code.cpp      ) WARNING : retry after Timeout Error
+[2026/10/07 02:57:04.984][Module3] (  102-I-Func_code.cpp      ) Retry SUCCESS.
+[2026/10/07 02:57:04.984][Module3] (  472-I-Func_code.cpp      ) Runtime is 3.214(sec)
+[2026/10/07 02:57:04.990][Module3] (  798-I-Func_code.cpp      ) [Submodule7] ===> End FUNCTION119 mode [SUCCESS]

@@ -1,15 +1,19 @@
-[2026/10/10 03:13:26.028][Module3] (  344-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT013_PJ1@261010031326/Module3/RUN/Process/Module3/Process/TEST/TEST_RCP_02.rcp DUMMYLOT013.A03 DUMMYLOT013 2 mode.
-[2026/10/10 03:13:26.213][Module3] (  674-I-Func_code.cpp      ) [FUNC_FNC_PROC] TempChk => Disabled!
-[2026/10/10 03:13:26.218][Module3] (  549-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] WaitEndALC is MODE_SUCCESS..
-[2026/10/10 03:13:27.218][Module3] (  368-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Prepare Process.
-[2026/10/10 03:13:28.218][Module3] (  784-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 1 Step [Ramp1] Process.
-[2026/10/10 03:16:33.676][Module3] (  190-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 2 Step [STEPNAME4] Process.
-[2026/10/10 03:21:27.882][Module3] (  577-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 3 Step [Pressure] Process.
-[2026/10/10 03:22:36.960][Module3] (  211-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 4 Step [STEPNAME8] Process.
-[2026/10/10 03:27:20.562][Module3] (  538-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 5 Step [STEPNAME4] Process.
-[2026/10/10 03:28:37.597][Module3] (  644-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 6 Step [STEPNAME9] Process.
-[2026/10/10 03:31:16.596][Module3] (  621-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 7 Step [STEPNAME5] Process.
-[2026/10/10 03:34:15.699][Module3] (  693-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 8 Step [STEPNAME6] Process.
-[2026/10/10 03:39:27.276][Module3] (  564-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Post Process
-[2026/10/10 03:39:27.526][Module3] (  893-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> End  mode [SUCCESS]
-[2026/10/10 03:39:28.526][Module3] (  358-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run SUCCESS.
+[2026/10/10 03:01:54.477][Module3] (  212-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 8 Step [STEPNAME9] Process.
+[2026/10/10 03:05:20.594][Module3] (  372-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 9 Step [STEPNAME8] Process.
+[2026/10/10 03:09:59.459][Module3] (  883-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 10 Step [Ramp2] Process.
+[2026/10/10 03:13:26.765][Module3] (  790-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 11 Step [STEPNAME4] Process.
+[2026/10/10 03:16:16.565][Module3] (  551-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Post Process
+[2026/10/10 03:16:16.815][Module3] (  474-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> End  mode [SUCCESS]
+[2026/10/10 03:16:17.815][Module3] (  410-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run SUCCESS.
+[2026/10/10 03:40:24.598][Module3] (  122-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT010_PJ1@261010034024/Module3/RUN/Process/Module3/Process/TEST/TEST_RCP_03.rcp DUMMYLOT010.A03 DUMMYLOT010 5 mode.
+[2026/10/10 03:40:25.004][Module3] (  701-I-Func_code.cpp      ) [FUNC_FNC_PROC] TempChk => Disabled!
+[2026/10/10 03:40:25.009][Module3] (  746-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] WaitEndALC is MODE_SUCCESS..
+[2026/10/10 03:40:26.009][Module3] (  224-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run Prepare Process.
+[2026/10/10 03:40:27.009][Module3] (  343-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 1 Step [STEPNAME5] Process.
+[2026/10/10 03:42:54.440][Module3] (  227-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 2 Step [STEPNAME4] Process.
+[2026/10/10 03:44:54.656][Module3] (  675-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 3 Step [Pressure] Process.
+[2026/10/10 03:47:43.001][Module3] (  319-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 4 Step [Etch] Process.
+[2026/10/10 03:51:47.203][Module3] (  645-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 5 Step [Dechuck] Process.
+[2026/10/10 03:52:57.377][Module3] (  566-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 6 Step [Dechuck] Process.
+[2026/10/10 03:56:03.947][Module3] (  681-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 7 Step [Ramp2] Process.
+[2026/10/10 03:57:39.141][Module3] (  858-I-Func_code.cpp      ) ===> [FUNC_FNC_PROC] Run 8 Step [Ramp1] Process.

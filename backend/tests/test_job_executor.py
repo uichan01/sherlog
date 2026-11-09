@@ -262,10 +262,12 @@ def differences(stored, labels):
     from test_generator_labels import FIELDS
 
     assert len(stored) == len(labels)  # no line lost or added on the way to SQLite
+    # -173: the second line of a split message (noise N1) has no header and must stay unparsed
     return [(label['source_file'], label['line_no'], {k: (got[k], label[k]) for k in label if k in got and got[k] != label[k]})
             for label in labels
             for got in [stored[(label['source_root'], label['source_file'], label['line_no'])]]
-            if got['parse_status'] != 'ok' or any(got[k] != label[k] for k in (*FIELDS, 'params'))]
+            if (got['parse_status'] != 'unparsed' if label.get('noise') == 'N1' else
+                got['parse_status'] != 'ok' or any(got[k] != label[k] for k in (*FIELDS, 'params')))]
 
 
 @pytest.mark.parametrize('scenario', [s if s in FAST else pytest.param(s, marks=pytest.mark.slow) for s in SCENARIOS])

@@ -1,12 +1,6 @@
-[2026/10/08 15:13:56.984][Module2] (  480-I-Func_code.cpp      ) [FUNC_FNC_POST] ===> Run PROCESS  [(@RMS@)]PJ1@261008151356/Module2/RUN/Process/Module2/Process/TEST/TEST_ISD_02.rcp mode.
-[2026/10/08 15:13:57.363][Module2] (  201-I-Func_code.cpp      ) [FUNC_FNC_POST] TempChk => Disabled!
-[2026/10/08 15:13:57.368][Module2] (  743-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] WaitEndALC is MODE_SUCCESS..
-[2026/10/08 15:13:58.368][Module2] (  343-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run Prepare Process.
-[2026/10/08 15:13:59.368][Module2] (  710-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 1 Step [Ramp1] Process.
-[2026/10/08 15:14:31.537][Module2] (  740-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 2 Step [Dechuck] Process.
-[2026/10/08 15:15:38.087][Module2] (  512-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 3 Step [STEPNAME9] Process.
-[2026/10/08 15:16:56.503][Module2] (  681-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 4 Step [Etch] Process.
-[2026/10/08 15:18:31.343][Module2] (  243-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 5 Step [STEPNAME9] Process.
-[2026/10/08 15:19:34.077][Module2] (  824-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run Post Process
-[2026/10/08 15:19:34.327][Module2] (  170-I-Func_code.cpp      ) [FUNC_FNC_POST] ===> End  mode [SUCCESS]
-[2026/10/08 15:19:35.327][Module2] (  853-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run SUCCESS.
+[2026/10/08 15:00:34.042][Module2] (  451-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 2 Step [Ramp1] Process.
+[2026/10/08 15:02:22.412][Module2] (  141-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 3 Step [Pressure] Process.
+[2026/10/08 15:03:56.421][Module2] (  588-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run 4 Step [Ramp1] Process.
+[2026/10/08 15:04:26.533][Module2] (  269-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run Post Process
+[2026/10/08 15:04:26.783][Module2] (  732-I-Func_code.cpp      ) [FUNC_FNC_POST] ===> End  mode [SUCCESS]
+[2026/10/08 15:04:27.783][Module2] (  787-I-Func_code.cpp      ) ===> [FUNC_FNC_POST] Run SUCCESS.

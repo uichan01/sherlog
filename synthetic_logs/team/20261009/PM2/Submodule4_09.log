@@ -1,9 +1,18 @@
-[2026/10/09 09:17:44.537][Module2] (  305-I-Func_code.cpp      ) [Submodule4] ===> Run FUNCTION112 mode.
-[2026/10/09 09:17:44.547][Module2] (  381-I-Func_code.cpp      ) subfunction3 Start.
-[2026/10/09 09:17:44.587][Module2] (  169-I-Func_code.cpp      ) submodule3 temp : 31.1
-[2026/10/09 09:17:44.588][Module2] (  317-I-Func_code.cpp      ) subfunction3 End.
-[2026/10/09 09:17:44.590][Module2] (  735-I-Func_code.cpp      ) subfunction4 Start.
-[2026/10/09 09:17:44.656][Module2] (  591-I-Func_code.cpp      ) submodule4 temp : 32.5
-[2026/10/09 09:17:44.657][Module2] (  188-I-Func_code.cpp      ) subfunction4 End.
-[2026/10/09 09:17:44.660][Module2] (  856-I-Func_code.cpp      ) Runtime is 0.123(sec)
-[2026/10/09 09:17:44.663][Module2] (  165-I-Func_code.cpp      ) [Submodule4] ===> End FUNCTION112 mode [SUCCESS]
+[2026/10/09 09:25:28.550][Module2] (  520-I-Func_code.cpp      ) [Submodule4] ===> Run FUNCTION8 arg1 arg2 arg3 mode.
+[2026/10/09 09:25:28.553][Module2] (  791-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/09 09:25:28.577][Module2] (  311-I-Func_code.cpp      ) submodule2 temp : 26.8
+[2026/10/09 09:25:28.579][Module2] (  202-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/09 09:25:28.580][Module2] (  801-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/09 09:25:28.607][Module2] (  577-I-Func_code.cpp      ) submodule2 temp : 26.7
+[2026/10/09 09:25:28.610][Module2] (  506-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/09 09:25:28.611][Module2] (  315-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/09 09:25:28.626][Module2] (  641-I-Func_code.cpp      ) submodule1 temp : 26.4
+[2026/10/09 09:25:28.629][Module2] (  323-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/09 09:25:28.631][Module2] (  707-I-Func_code.cpp      ) Runtime is 0.081(sec)
+[2026/10/09 09:25:28.635][Module2] (  741-I-Func_code.cpp      ) [Submodule4] ===> End FUNCTION8 mode [SUCCESS]
+[2026/10/09 09:44:27.286][Module2] (  656-I-Func_code.cpp      ) [Submodule4] ===> Run FUNCTION112 mode.
+[2026/10/09 09:44:27.293][Module2] (  505-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/09 09:44:27.321][Module2] (  704-I-Func_code.cpp      ) submodule2 temp : 26.8
+[2026/10/09 09:44:27.322][Module2] (  520-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/09 09:44:27.323][Module2] (  260-I-Func_code.cpp      ) Runtime is 0.037(sec)
+[2026/10/09 09:44:27.331][Module2] (  344-I-Func_code.cpp      ) [Submodule4] ===> End FUNCTION112 mode [SUCCESS]

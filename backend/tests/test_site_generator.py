@@ -1,7 +1,8 @@
 """합성 사이트 생성기(S15P31B107-170, -207, -171): PM별 로그·알람 루트, 시간 파일, CRLF, 재현성, 기본 프로파일로 모든 줄을
 정답대로 읽는지, 시연 세트(설비 하나 알람 · 오류 시나리오 3건)의 사건 정답이 실제 줄을 가리키는지,
 공정 정답(processes.jsonl)이 파서가 읽은 공정 시작과 같고 FOUP 배정·자정 넘김·고정 wafer id 규칙을 지키는지,
-패치 전후 비교 세트(-211)의 B가 A와 차이 정답만큼만 다른지, 정상 기준 세트(-240)의 정답 평균·σ가 로그에서 잰 값과 맞는지."""
+패치 전후 비교 세트(-211)의 B가 A와 차이 정답만큼만 다른지, 정상 기준 세트(-240)의 정답 평균·σ가 로그에서 잰 값과 맞는지,
+노이즈(-173)가 정답 위치에 있고 같은 Submodule 안의 함수 실행이 겹치지 않는지."""
 
 import hashlib
 import json
@@ -22,8 +23,10 @@ from parsing.profile import ParsingProfile
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "log_generator"))
-from generate_site import (DEMO_SCENARIOS, PATCH_ALARM, PATCH_STEP, PATCH_WARNING, generate_ab, generate_baseline,  # noqa: E402
-                           generate_site, generate_team, step_seconds, write_demo_readme)
+import generate_site as site_module  # noqa: E402
+from generate_site import (DEMO_SCENARIOS, IDLE_HOURS, PATCH_ALARM, PATCH_STEP, PATCH_WARNING, PM_OFFSET_MS,  # noqa: E402
+                           STEP_JITTER_MS, generate_ab, generate_baseline, generate_site, generate_team, step_seconds,
+                           write_demo_readme)
 
 PROFILE = ParsingProfile.model_validate_json((REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json").read_text(encoding="utf-8"))
 FIELDS = ("log_type", "ts", "pm", "event_type", "level", "process_type", "submodule", "function", "args", "status")
@@ -70,6 +73,20 @@ def team(tmp_path_factory):
     return out, generate_team(out, seed=42)
 
 
+@pytest.fixture(scope="module")
+def noisy(tmp_path_factory):
+    """N1을 기본 비율보다 훨씬 많이 넣은 작은 사이트. 기본 비율이면 작은 세트에 쪼개진 줄이 없을 수 있어 파서 동작을 따로 본다."""
+    out = tmp_path_factory.mktemp("noisy") / "noisy"
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(site_module, "BLANK_PER_LINES", 50)
+        mp.setattr(site_module, "SPLIT_SHARE", 1)
+        return out, generate_site(out, pms=1, days=1, seed=42)
+
+
+def noise_of(out):
+    return json.loads((out / "truth" / "noise.json").read_text(encoding="utf-8"))
+
+
 def line_at(out, ref):
     """`루트/상대경로:행` 근거가 가리키는 원문 줄."""
     path, no = ref.rsplit(":", 1)
@@ -100,20 +117,32 @@ def test_logs_follow_base_date_module_and_each_pm_has_an_alarm_root(site):
         assert 30 <= item["proc_runs"] == item["post_runs"] <= 60, item
 
 
-def test_files_are_crlf_and_an_hour_file_holds_only_its_hour(site):
-    out, _ = site
+@pytest.mark.parametrize("name", ["site", "noisy"])
+def test_files_are_crlf_and_an_hour_file_holds_only_its_hour(name, request):
+    """줄 머리가 없는 줄은 정답에 적은 N1(빈 줄·쪼개진 메시지의 둘째 줄)뿐이다."""
+    out, _ = request.getfixturevalue(name)
+    noise = noise_of(out)
+    blank, split = set(noise["blank_lines"]), set(noise["split_lines"])
     for path in out.rglob("*.log"):
         data = path.read_bytes()
         assert data.endswith(b"\r\n") and data.count(b"\n") == data.count(b"\r\n"), path
     for path in out.glob("*/PM?/*.log"):  # 빈 시간 파일이 없고, 줄의 날짜·시는 파일 위치와 같다
         day, hour = path.parent.parent.name, path.stem.rsplit("_", 1)[1]
         stamp = f"[{day[:4]}/{day[4:6]}/{day[6:]} {hour}:"
+        rel = path.relative_to(out).as_posix()
         lines = path.read_text(encoding="utf-8").splitlines()
-        assert lines and all(line.startswith(stamp) for line in lines), path
+        assert lines and lines[0].startswith(stamp), path
+        for no, line in enumerate(lines, 1):
+            ref = f"{rel}:{no}"
+            assert (line == "") == (ref in blank) and (ref in split) == (line != "" and not line.startswith("[")), ref
+            assert line.startswith(stamp) or ref in blank | split, ref
+    if name == "noisy":
+        assert blank and split
 
 
-@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline", "team"])
+@pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline", "team", "noisy"])
 def test_default_profile_reads_every_line_as_labelled(name, request):
+    """빈 줄(N1)은 이벤트가 없고 정답에도 없다. 쪼개진 메시지의 둘째 줄(N1)은 줄 머리가 없어 못 읽은 줄로 남는다."""
     out, meta = request.getfixturevalue(name)
     by_type = {t.log_type: t for t in PROFILE.log_types}
     roots = [(str(out / item["path_template"]), item["pm"], item["pm"]) for item in meta["pms"]]
@@ -132,6 +161,10 @@ def test_default_profile_reads_every_line_as_labelled(name, request):
     wrong = []
     for label in labels:
         event = events[(label["source_root"], label["source_file"], label["line_no"])]
+        if label["noise"] == "N1":
+            if (event.parse_status.value, event.unparsed_reason) != ("unparsed", "header_mismatch"):
+                wrong.append((label["source_root"], label["source_file"], label["line_no"], event.parse_status.value))
+            continue
         got = {name: getattr(getattr(event, name), "value", getattr(event, name)) for name in FIELDS}
         got["params"] = [{"name": p.name, "value": p.value, "unit": p.unit} for p in event.params]
         want = {name: label[name] for name in (*FIELDS, "params")}
@@ -141,17 +174,23 @@ def test_default_profile_reads_every_line_as_labelled(name, request):
 
 
 @pytest.mark.parametrize("name", ["site", "demo", "patched", "baseline", "team"])
-def test_the_same_function_never_overlaps_itself_on_one_pm(name, request):
+def test_function_runs_never_overlap_within_one_submodule(name, request):
+    """-173: 같은 Submodule 안에서는 다른 함수끼리도 겹치지 않는다(Subfunction 줄에는 함수 이름이 없어 겹치면 귀속을
+    가릴 수 없다). 하위 함수는 그 함수의 Run~End 안에서 차례로 돈다."""
     out, _ = request.getfixturevalue(name)
-    state = {}
-    for label in sorted((x for x in labels_of(out) if x["log_type"] == "submodule"), key=lambda x: x["ts"]):
-        key = (label["pm"], label["submodule"], label["function"])
-        if label["event_type"] == "function_run":
-            assert not state.get(key), key  # 앞 실행이 끝나기 전에 다시 Run
-            state[key] = True
-        elif label["event_type"] == "function_end":
-            assert state.get(key), key
-            state[key] = False
+    state, sub_open = {}, {}
+    for label in sorted((x for x in labels_of(out) if x["log_type"] == "submodule" and x["ts"]), key=lambda x: x["ts"]):
+        key = (label["pm"], label["submodule"])
+        kind = label["event_type"]
+        if kind == "function_run":
+            assert not state.get(key), (key, label["ts"])  # 앞 실행이 끝나기 전에 같은 Submodule에서 또 Run
+            state[key] = label["function"]
+        elif kind == "function_end":
+            assert state.get(key) == label["function"], (key, label["ts"])
+            state[key] = None
+        elif kind in ("subfunction_start", "subfunction_end") and key[1] not in ("FUNC_FNC_PROC", "FUNC_FNC_POST"):
+            assert state.get(key) and sub_open.get(key, False) == (kind == "subfunction_end"), (key, label["ts"])
+            sub_open[key] = kind == "subfunction_start"
 
 
 def rows_of(out):
@@ -294,7 +333,9 @@ def measured(out):
     줄 수: (PM, 날짜, Submodule, 종류, 수준), 알람: (알람 PM, 날짜, 알람 ID)의 ACT 수. 날짜는 차이 정답처럼 공정 시작·줄 시각 기준."""
     labels = labels_of(out)
     times, counts, alarms = {}, Counter(), Counter()
-    for x in sorted((x for x in labels if x["log_type"] == "submodule"), key=lambda x: (x["pm"], x["submodule"], x["ts"])):
+    # 노이즈 줄(N5 복구 오류는 공정 시간 밖, N1 둘째 줄은 시각 없음)은 패치·기준 비교가 세는 공정 안 줄이 아니다
+    for x in sorted((x for x in labels if x["log_type"] == "submodule" and not x["noise"]),
+                    key=lambda x: (x["pm"], x["submodule"], x["ts"])):
         date, ts = x["ts"][:10].replace("-", ""), datetime.fromisoformat(x["ts"])
         counts[x["pm"], date, x["submodule"], x["event_type"], x["level"]] += 1
         if x["event_type"] == "process_run":
@@ -464,9 +505,11 @@ def test_team_patch_day_differs_from_the_days_before_only_by_the_patch_truth(tea
     for d in (d for d in patch if d["item"] == "alarm_count"):
         assert alarms[d["alarm_pm"], d["date"], d["alarm_id"]] == d["b"] and d["b"] - d["a"] == PATCH_ALARM[1]
     recipe, step_no, seconds = PATCH_STEP
-    mean = step_seconds(recipe, step_no) * 1000
-    sigma = mean * json.loads((out / "truth" / "baseline_truth.json").read_text(encoding="utf-8"))["cv"]
+    offsets = noise_of(out)["step_offset_ms"]  # N6 PM별 고정 차이
+    cv = json.loads((out / "truth" / "baseline_truth.json").read_text(encoding="utf-8"))["cv"]
     for d in (d for d in patch if d["item"] == "step_time"):
+        mean = step_seconds(recipe, step_no) * 1000 + offsets[d["pm"]]
+        sigma = mean * cv
         for date, shift in (("20261009", 0), (d["date"], seconds * 1000)):
             values = times[d["pm"], "PROC", recipe, date, step_no]
             assert abs(statistics.fmean(values) - mean - shift) <= 4 * sigma / math.sqrt(len(values)), (d["pm"], date)
@@ -479,6 +522,56 @@ def test_rejects_roles_that_would_share_a_day(tmp_path):
     for kwargs in (dict(patched=True), dict(step_cv=0.05), dict(step_cv=0.05, baseline_days=(1, 3), patched=True, patch_from=3)):
         with pytest.raises(ValueError):
             generate_site(tmp_path / "x", **base, **kwargs)
+
+
+@pytest.mark.parametrize("name", ["site", "team"])
+def test_noise_is_where_the_truth_says_and_is_not_an_incident(name, request):
+    """-173: N2 쉬는 구간에는 그 PM의 파일이 없고, N4 알람·N5 복구 오류는 정답에 노이즈로 표시되며 사건 정답의 근거에 들지
+    않는다. N5 복구 오류는 공정 시간 밖이고 바로 뒤에 Retry SUCCESS가 온다."""
+    out, meta = request.getfixturevalue(name)
+    noise, labels = noise_of(out), labels_of(out)
+    by_ref = {f"{x['source_file']}:{x['line_no']}": x for x in labels if x["log_type"] == "submodule"}
+    assert meta["noise"]["N1"]["blank_per_lines"] and noise["idle"] and noise["recovered_errors"] and noise["background_alarms"]
+    folders = {item["pm"]: item["folder"] for item in meta["pms"]}
+    for w in noise["idle"]:
+        start, end = datetime.fromisoformat(w["start"]), datetime.fromisoformat(w["end"])
+        assert start.minute == 0 and IDLE_HOURS[0] <= (end - start) / timedelta(hours=1) <= IDLE_HOURS[1]
+        while start < end:  # 정시부터 쉬어 그 시간 파일이 하나도 없다
+            assert not list(out.glob(f"{start:%Y%m%d}/{folders[w['pm']]}/*_{start:%H}.log")), (w, start)
+            start += timedelta(hours=1)
+    rows = rows_of(out)
+    for ref in noise["recovered_errors"]:
+        x = by_ref[ref]
+        assert (x["noise"], x["event_type"], x["level"], x["process_type"]) == ("N5", "error", "ERROR", None)
+        assert not any(r["pm"] == x["pm"] and r["start_ts"] <= x["ts"] <= (r["end_ts"] or "9") for r in rows), ref
+        path, no = ref.rsplit(":", 1)
+        after = (out / path).read_text(encoding="utf-8").splitlines()[int(no):]
+        assert any(line.endswith("Retry SUCCESS.") for line in after[:4]), ref
+    acts = [f"{x['source_root']}/{x['source_file']}:{x['line_no']}" for x in labels if x["noise"] == "N4" and x["event_type"] == "alarm_act"]
+    assert acts == noise["background_alarms"]
+    assert {x["noise"] for x in labels} <= {None, "N1", "N4", "N5"}
+    incidents = out / "truth" / "incidents.json"
+    if incidents.exists():  # 사건 정답의 어떤 근거도 노이즈 줄을 가리키지 않는다
+        refs = {e for inc in json.loads(incidents.read_text(encoding="utf-8"))
+                for part in ("core_errors", "propagation", "recovered_errors", "related_alarms") for r in inc[part] for e in r["evidence"]}
+        assert refs and not refs & (set(noise["recovered_errors"]) | set(noise["background_alarms"]))
+
+
+def test_step_noise_is_far_smaller_than_a_one_second_step_difference(site):
+    """-173 N6: PM별 고정 차이와 흔들림은 M1(같은 레시피에서 PM 하나의 Step이 1~3초 김, 멘토: 1초 차이도 특이사항)보다
+    충분히 작다. 로그에서 잰 Step 길이가 기준 + PM 차이 근처에 있고, 그 차이는 1초의 1/2 안이다."""
+    out, _ = site
+    noise = noise_of(out)
+    assert PM_OFFSET_MS + 3 * STEP_JITTER_MS < 1000 / 2 and noise["step_jitter_ms"] == STEP_JITTER_MS
+    assert all(abs(ms) <= PM_OFFSET_MS for ms in noise["step_offset_ms"].values())
+    spread = []
+    for (pm, ptype, recipe, date, key), values in measured(out)[0].items():
+        if key != "process":
+            want = step_seconds(recipe, key) * 1000 + noise["step_offset_ms"][pm]
+            spread += [ms - want for ms in values]
+    # Step 끝은 다음 공정 줄이라 기준보다 30ms 남짓(첫 함수 시작 전 대기) 길게 잡힌다
+    assert abs(statistics.fmean(spread) - 30) < 10 and statistics.pstdev(spread) == pytest.approx(STEP_JITTER_MS, rel=0.1)
+    assert max(abs(x - 30) for x in spread) < 1000 / 2
 
 
 def test_committed_team_logs_match_the_generator(team):
