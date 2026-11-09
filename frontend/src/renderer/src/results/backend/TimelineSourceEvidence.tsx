@@ -33,8 +33,6 @@ function SourceLines({api,initial,retry}:{api:BackendApi;initial:ApiSourceExcerp
   const scroll=useRef<HTMLDivElement>(null),epoch=useRef(0),inflight=useRef(false)
   const anchor=useRef<{line:number;y:number}|null>(null)
   const lines=pages.flatMap(page=>page.lines),first=pages[0],last=pages.at(-1)!
-  const beforeStatus=busy==='before'?'앞 15줄을 불러오는 중…':first.before_cursor===null?'파일의 처음입니다.':first.before_cursor===undefined?'이 서버는 추가 행 조회를 지원하지 않아요.':''
-  const afterStatus=busy==='after'?'뒤 15줄을 불러오는 중…':last.after_cursor===null?'분석 당시 파일의 마지막입니다.':''
   useEffect(()=>()=>{epoch.current++},[])
   useEffect(()=>{
     const frame=requestAnimationFrame(()=>{
@@ -69,9 +67,9 @@ function SourceLines({api,initial,retry}:{api:BackendApi;initial:ApiSourceExcerp
   return <>
     <div className="source-window-toolbar"><span>{lines[0]?.line_no}–{lines.at(-1)?.line_no}행{pages.some(page=>page.state==='appended')?' · 추가 기록 있음 (분석 당시 범위)':''}</span><Button variant="outline" size="sm" onClick={retry}>선택한 행으로</Button></div>
     {error&&<div className="source-page-error" role="alert"><p>{error}</p><Button variant="outline" size="sm" onClick={retry}>처음부터 다시 조회</Button>{!blocked&&<Button variant="outline" size="sm" onClick={()=>{setError('');void load(scroll.current&&scroll.current.scrollTop<18?'before':'after')}}>추가 행 다시 조회</Button>}</div>}
-    {!blocked&&<>{beforeStatus&&<p className="source-boundary" role="status">{beforeStatus}</p>}
-      <div ref={scroll} className="actual-source source-window" role="region" aria-label="실제 원문 행" tabIndex={0} onScroll={more}>
+    {!blocked&&<>
+      <div ref={scroll} className="actual-source source-window" role="region" aria-label="실제 원문 행" aria-busy={busy!==null} tabIndex={0} onScroll={more}>
         {lines.map(line=><div key={line.line_no} data-line-no={line.line_no} className={line.is_target?'is-target':''}><span>{line.line_no}</span><code>{line.text}</code></div>)}
-      </div>{afterStatus&&<p className="source-boundary" role="status">{afterStatus}</p>}</>}
+      </div></>}
   </>
 }
