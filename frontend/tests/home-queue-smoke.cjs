@@ -42,6 +42,7 @@ async function capture(name){
  await app.evaluate(()=>{globalThis.__homeQueue.cancelBad=true})
  await queue.getByRole('button',{name:'q1 취소',exact:true}).click();await cancel.getByRole('button',{name:'분석 취소',exact:true}).click()
  await expect(cancel.getByRole('alert')).toContainText('취소 결과 확인 실패')
+ await cancel.getByRole('button',{name:'계속 유지',exact:true}).focus();await page.keyboard.press('Tab');await expect(cancel.getByRole('button',{name:'분석 취소',exact:true})).toBeFocused()
  await capture('cancel-failed')
  await page.waitForTimeout(3500);await expect(cancel.getByRole('alert')).toContainText('취소 결과 확인 실패');await expect(page.locator('.home-queue-list > li')).toHaveCount(3)
  expect(await app.evaluate(()=>globalThis.__homeQueue.cancelCalls)).toBe(1)

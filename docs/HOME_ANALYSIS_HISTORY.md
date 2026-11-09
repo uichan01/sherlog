@@ -22,6 +22,8 @@
 
 수정 전 Electron에서 취소 창 안의 오류가 없는 회귀 실패를 먼저 확인했다. 수정 후 홈/분석 진행 모델36개, 타입/API49작업 검사·Electron 빌드·Windows 실행 폴더 EXE 패키징과 아래 회귀가 통과했다.
 
+MR 전 최신 dev `9bd00185`의 원문 팝업 변경을 통합하고 타입/API 검사·빌드·모델36개와 개발 Electron의 전체 홈 회귀(Tab·Enter·Esc 포함)를 다시 통과했다. 위 EXE 결과는 착수 기준 `9c501ada`에 이 수정을 적용한 빌드이며 추가 dev 변경까지 포함한 EXE 재측정으로 표현하지 않는다. 통합본 홈 회귀의 추가 증빙은 `frontend/test-results/home-queue-PbokuK/`다.
+
 ```powershell
 # frontend에서 실행. 기본은 개발 Electron, --packaged는 새로 빌드한 실행 폴더 EXE
 node --experimental-strip-types --test tests/backend-history.test.mjs tests/analysis-progress.test.mjs
