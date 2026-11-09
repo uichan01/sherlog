@@ -1,8 +1,8 @@
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { calendarFocusDate } from '../log-selection/calendar.ts'
 
 export function useCalendarKeyboard(dates: string[], selected: string) {
-  const [focused, setFocused] = useState(''), helpId = useId()
+  const [focused, setFocused] = useState('')
   const tabDate = [focused, selected, ...dates].find(date => dates.includes(date))
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const date = (event.target as HTMLElement).dataset.date
@@ -13,8 +13,7 @@ export function useCalendarKeyboard(dates: string[], selected: string) {
     event.currentTarget.querySelector<HTMLButtonElement>(`[data-date="${next}"]`)?.focus()
   }
   return {
-    helpId,
-    groupProps: { role: 'group', 'aria-describedby': helpId, onKeyDown },
+    groupProps: { role: 'group', onKeyDown },
     dateProps: (date: string) => ({ 'data-date': date, tabIndex: date === tabDate ? 0 : -1, onFocus: () => setFocused(date) }),
   }
 }
