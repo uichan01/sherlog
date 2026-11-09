@@ -3,10 +3,12 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createServer } from 'node:http'
 import { AiConnectionStore } from '../src/main/ai-connection-storage.ts'
 import { registerAiConnectionIpc } from '../src/main/ai-connection-ipc.ts'
 import { registerBackendIpc, trustedFrame } from '../src/main/backend-ipc.ts'
-import { AI_CONNECTION_READ as read, AI_CONNECTION_SAVE as save, AI_CONNECTION_DELETE as remove } from '../src/shared/ai-connection.ts'
+import { AI_CONNECTION_READ as read, AI_CONNECTION_SAVE as save, AI_CONNECTION_DELETE as remove, AI_CONNECTION_TEST as probe } from '../src/shared/ai-connection.ts'
+import { testAiConnection } from '../src/main/ai-connection-test.ts'
 import { operationChannel } from '../src/shared/backend.ts'
 const secret='synthetic-test-secret',input={baseUrl:'https://example.invalid/v1',model:'gpt-4o',keyAction:'replace',apiKey:secret}
 function fixture(t){
@@ -52,9 +54,9 @@ test('malformed input, remote HTTP keys and unreadable saved key are rejected wi
   assert.throws(()=>store.save({baseUrl:input.baseUrl,model:input.model,keyAction:'keep'}),e=>e.code==='STORED_UNREADABLE')
   store.save({baseUrl:input.baseUrl,model:input.model,keyAction:'remove'});assert.equal(store.summary().readable,true)
 })
-function ipcFixture(t){
+function ipcFixture(t,check){
  const f=fixture(t),handlers={},trusted={},backend={getStatus:()=>({state:'ready',code:null}),hasPendingRequests:()=>false,invoke:async()=>({ok:true,data:{items:[]}}),restart:async()=>({state:'ready',code:null})}
- const locked=registerAiConnectionIpc({handle:(k,v)=>handlers[k]=v},f.store,backend,e=>e===trusted)
+ const locked=registerAiConnectionIpc({handle:(k,v)=>handlers[k]=v},f.store,backend,e=>e===trusted,check)
  registerBackendIpc({handle:(k,v)=>handlers[k]=v},backend,e=>e===trusted,locked)
  return {...f,handlers,trusted,backend,locked}
 }
@@ -97,4 +99,60 @@ test('stored config survives failed restart and deletion works without encryptio
  f.cipher.isEncryptionAvailable=()=>false
  const removed=await f.handlers[remove](f.trusted)
  assert.equal(removed.ok,true);assert.equal(removed.settings.saved,false)
+})
+
+async function serverFor(t,handler){
+ const server=createServer(handler)
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+ t.after(()=>{server.closeAllConnections();server.close()})
+ return `http://127.0.0.1:${server.address().port}/v1`
+}
+test('connection check makes a bounded chat request with current values and a private stored key, without saving or restarting',async t=>{
+ let received,called=0
+ const url=await serverFor(t,async(req,res)=>{let raw='';for await(const chunk of req)raw+=chunk;received={path:req.url,key:req.headers.authorization,body:JSON.parse(raw)};res.setHeader('Content-Type','application/json');res.end(JSON.stringify({choices:[{message:{content:'OK'},finish_reason:'stop'}]}))})
+ const f=ipcFixture(t);f.store.save(input);const before=readFileSync(f.store.file)
+ f.backend.restart=async()=>{called++;throw Error('must not restart')};f.backend.invoke=async()=>{called++;throw Error('must not use analysis APIs')}
+ const result=await f.handlers[probe](f.trusted,{baseUrl:url+'///',model:'private model 120b',keyAction:'keep'})
+ assert.equal(result.ok,true);assert.equal(typeof result.elapsedMs,'number');assert.equal(JSON.stringify(result).includes(secret),false)
+ assert.deepEqual(received,{path:'/v1/chat/completions',key:`Bearer ${secret}`,body:{model:'private model 120b',messages:[{role:'user',content:'Reply with OK.'}],max_tokens:128,stream:false}})
+ assert.deepEqual(readFileSync(f.store.file),before);assert.equal(called,0)
+})
+test('connection check is trusted-frame only and serializes probes and config mutations without locking normal analysis',async t=>{
+ let finish,seen=0
+ const f=ipcFixture(t,()=>{seen++;return new Promise(resolve=>finish=resolve)})
+ assert.equal((await f.handlers[probe]({},input)).code,'CALLER_NOT_ALLOWED')
+ assert.equal((await f.handlers[probe](f.trusted,input,'extra')).code,'VALIDATION_ERROR')
+ assert.equal((await f.handlers[probe](f.trusted,{...input,extra:'bad'})).code,'VALIDATION_ERROR')
+ const running=f.handlers[probe](f.trusted,input)
+ assert.equal((await f.handlers[probe](f.trusted,input)).code,'AI_TEST_BUSY')
+ assert.equal((await f.handlers[save](f.trusted,input)).code,'AI_TEST_BUSY')
+ assert.equal((await f.handlers[remove](f.trusted)).code,'AI_TEST_BUSY')
+ assert.equal(f.locked(),false);assert.equal(seen,1);assert.equal(existsSync(f.store.file),false)
+ finish({ok:true,elapsedMs:12});assert.equal((await running).ok,true)
+ assert.equal((await f.handlers[save](f.trusted,input)).ok,true)
+})
+test('probe reports safe HTTP categories without forwarding server bodies or following redirects',async()=>{
+ const value={base_url:'https://example.invalid/v1',model:'m',api_key:secret}
+ for(const [status,code] of [[401,'AI_AUTH_FAILED'],[403,'AI_ACCESS_DENIED'],[404,'AI_NOT_FOUND'],[429,'AI_RATE_LIMITED'],[503,'AI_SERVER_ERROR'],[400,'AI_REQUEST_REJECTED'],[302,'AI_REDIRECT_BLOCKED']]){
+   const result=await testAiConnection(value,{fetcher:async(_url,options)=>{assert.equal(options.redirect,'manual');return new Response(secret,{status})}})
+   assert.deepEqual(result,{ok:false,code,httpStatus:status});assert.equal(JSON.stringify(result).includes(secret),false)
+ }
+ let sent=0
+ assert.equal((await testAiConnection({...value,base_url:'http://example.invalid/v1'},{fetcher:async()=>{sent++}})).code,'INSECURE_KEY');assert.equal(sent,0)
+ assert.deepEqual(await testAiConnection(value,{fetcher:async()=>{throw Error(secret)}}),{ok:false,code:'AI_CONNECTION_FAILED'})
+})
+test('probe rejects malformed, empty and oversized responses, and distinguishes output limit',async()=>{
+ const value={base_url:'https://example.invalid/v1',model:'m'}
+ for(const raw of ['<html>proxy</html>','{}','null',JSON.stringify({choices:[{message:{content:''}}]}),JSON.stringify({choices:{0:{message:{content:'OK'}}}}),'x'.repeat(65_537)]){
+   assert.equal((await testAiConnection(value,{fetcher:async()=>new Response(raw)})).code,'AI_RESPONSE_INVALID')
+ }
+ assert.equal((await testAiConnection(value,{fetcher:async()=>Response.json({choices:[{message:{content:null},finish_reason:'length'}]})})).code,'AI_OUTPUT_LIMIT')
+})
+test('probe times out while waiting for a response body and does not follow real redirects',async t=>{
+ let redirected=0
+ const target=await serverFor(t,(_req,res)=>{redirected++;res.end('{}')})
+ const redirect=await serverFor(t,(_req,res)=>{res.writeHead(302,{Location:target});res.end()})
+ assert.equal((await testAiConnection({base_url:redirect,model:'m',api_key:secret})).code,'AI_REDIRECT_BLOCKED');assert.equal(redirected,0)
+ const stalled=await serverFor(t,(_req,res)=>{res.writeHead(200,{'Content-Type':'application/json'});res.write('{')})
+ assert.equal((await testAiConnection({base_url:stalled,model:'m'},{timeoutMs:80})).code,'AI_TIMEOUT')
 })

@@ -35,16 +35,20 @@ export class AiConnectionStore {
     const encryptionAvailable=this.cipher.isEncryptionAvailable(),saved=existsSync(this.file),value=this.privateValue()
     return {saved,readable:!saved||Boolean(value),encryptionAvailable,baseUrl:value?.base_url??'',model:value?.model??'',hasKey:Boolean(value?.api_key)}
   }
-  save(input:unknown):AiConnectionSummary {
+  resolve(input:unknown):AiConnection {
     if(!input||typeof input!=='object'||Array.isArray(input))throw new ConnectionError('VALIDATION_ERROR')
     const data=input as AiConnectionWrite
     if(Object.keys(data).some(k=>!['baseUrl','model','keyAction','apiKey'].includes(k))||!['keep','replace','remove'].includes(data.keyAction)|| (data.keyAction!=='replace'&&data.apiKey!==undefined)|| (data.keyAction==='replace'&&!printable(data.apiKey,1024)))throw new ConnectionError('VALIDATION_ERROR')
-    if(!this.cipher.isEncryptionAvailable())throw new ConnectionError('ENCRYPTION_UNAVAILABLE')
     const old=this.privateValue()
     if(data.keyAction==='keep'&&existsSync(this.file)&&!old)throw new ConnectionError('STORED_UNREADABLE')
     const key=data.keyAction==='replace'?data.apiKey:data.keyAction==='keep'?old?.api_key:undefined
     const value:AiConnection={base_url:data.baseUrl,model:data.model,...(key?{api_key:key}:{})}
     validateConnection(value)
+    return value
+  }
+  save(input:unknown):AiConnectionSummary {
+    const value=this.resolve(input)
+    if(!this.cipher.isEncryptionAvailable())throw new ConnectionError('ENCRYPTION_UNAVAILABLE')
     const temp=join(this.directory,`ai-connection-${randomUUID()}.tmp`)
     try{
       // Encrypt before creating any file. Never stage the plaintext or echo errors.

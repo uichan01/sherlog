@@ -20,6 +20,10 @@ export class ProfileAiSetupModel {
       read:()=>this.connectionRequest(()=>connection.read()),
       save:input=>this.connectionRequest(()=>connection.save(input),true),
       remove:()=>this.connectionRequest(()=>connection.remove(),true),
+      test:async input=>{
+        const epoch=this.epoch;this.patch({connectionBusy:true})
+        try{return await connection.test(input)}finally{if(epoch===this.epoch)this.patch({connectionBusy:false})}
+      },
     }
   }
   snapshot=()=>this.state
