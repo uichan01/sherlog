@@ -22,10 +22,11 @@ const focusable = 'button:not(:disabled), input:not(:disabled), select:not(:disa
 function nestedLayer() {
   return [...document.querySelectorAll<HTMLElement>('[data-slot="dialog-content"], [role="listbox"], [data-radix-popper-content-wrapper]')].some(node => node.getClientRects().length > 0 && !node.matches('[data-slot="tooltip-content"]') && !node.querySelector('[data-slot="tooltip-content"]'))
 }
-export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDiscard, blocked, children, closeRequest, pageKey, intent = 'new' }: {
+export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDiscard, blocked, children, closeRequest, pageKey, intent = 'new', connectionNoticeRef }: {
   open: boolean; current: number; canVisit: boolean[]; onVisit: (step: 1 | 2 | 3 | 4) => void
   onStore: () => void; onDiscard: () => void; blocked: boolean; children: ReactNode
   closeRequest: number; pageKey: string; intent?: 'new' | 'edit'
+  connectionNoticeRef?: (node: HTMLDivElement | null) => void
 }) {
   const panel = useRef<HTMLElement>(null), title = useRef<HTMLHeadingElement>(null)
   const closeFocus = useRef<HTMLElement | null>(null)
@@ -70,6 +71,7 @@ export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDi
           <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" className="wizard-close" disabled={blocked} aria-label="분석 창 닫기" onClick={() => close.current()}><XIcon aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>분석 창 닫기</TooltipContent></Tooltip>
         </header>
         <nav className="wizard-steps" aria-label={editing ? '분석 설정 변경 단계' : '새 분석 진행 단계'}>{labels.map((label, index) => <Button key={label} variant={current === index + 1 ? 'secondary' : 'ghost'} aria-current={current === index + 1 ? 'step' : undefined} disabled={blocked || !canVisit[index]} onClick={() => onVisit(index + 1 as 1 | 2 | 3 | 4)}><span>{index + 1}</span>{label}</Button>)}</nav>
+        <div className="wizard-connection-slot" ref={connectionNoticeRef} />
         {blocked && <p className="wizard-busy caption" role="status">요청 결과를 확인하는 동안 선택 변경과 닫기를 막음 · 응답을 확인하지 못했다면 반환된 작업 ID로 상태 확인 필요</p>}
         <div className="wizard-body">{children}</div><div className="wizard-actions" ref={setFooter} />
       </section>
