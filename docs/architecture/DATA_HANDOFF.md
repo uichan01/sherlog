@@ -39,7 +39,7 @@ process = [f for day in (date, next_date) for f in list_files(template, day, pro
 # 2. BE가 저장한 공정 줄로 start_ts·end_ts를 정한다(위 표)
 # 3. 나머지 로그(③): 그 범위에 걸친 파일. 알람 루트도 같은 함수로 따로 부른다
 targets = files_in_range(template, start_ts, end_ts, profile, pm)
-jobs = [FileJob(root_dir(template) / f.source_file, f, pm=pm) for f in targets]
+jobs = [FileJob(root_dir(template) / f.source_file, f, pm=pm) for f in targets]   # Windows에서 root_dir는 확장 경로(\\?\)라 260자를 넘는 파일도 열린다. 화면에 보일 땐 plain_path로 뗀다(-475)
 for result in parse_files(jobs, profile, workers=1):         # 실행기는 작업자 1개로 부른다. 파일이 끝나는 순서대로 하나씩
     if result.error:                                         # 그 파일만 실패(일시 오류는 이미 한 번 더 해 본 뒤). 나머지는 계속된다
         ...                                                  # "timeout", "unknown_log_type", "작업자가 비정상 종료했다", "예외이름: 내용"

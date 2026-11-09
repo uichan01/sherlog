@@ -5,6 +5,8 @@
 source_file은 `{날짜}` 앞부분이 가리키는 폴더 기준 상대 경로다.
 """
 
+import ntpath
+import os
 import re
 import stat
 from collections import Counter
@@ -17,6 +19,7 @@ from parsing.models import PROCESS_EVENTS, DaySummary, EventType, LogFile, Parse
 from parsing.profile import LogTypeProfile, ParsingProfile
 
 DATE_TOKEN = "{날짜}"
+LONG_PREFIX = "\\\\?\\"  # Windows 확장 경로 접두사(\\?\). 긴 경로를 열 때 쓴다(-475)
 QUICK_MAX_FILES = 20  # 빠른 확인(FR-04)에서 종류마다 볼 파일 수 상한. 이름 묶음이 더 많으면 파일이 많은 묶음부터
 
 
@@ -27,17 +30,38 @@ def _split(template: str) -> Tuple[str, str]:
     return prefix, suffix
 
 
+def os_path(path: str) -> Path:
+    """-475: Windows에서 260자(MAX_PATH)를 넘는 로그 경로도 stat·열기가 되도록 절대 경로에 확장 경로 접두사를 붙인다.
+    설비 PC는 보통 긴 경로 설정(LongPathsEnabled)이 꺼져 있어, 접두사 없이는 긴 파일의 stat이 FileNotFoundError를 내
+    목록에서 지워진 파일처럼 경고 없이 빠졌다. 접두사는 경로 정규화를 끄므로 먼저 절대 경로로 정규화한다. 다른 OS는 그대로."""
+    if os.name != "nt":
+        return Path(path)
+    full = ntpath.abspath(path)
+    if full.startswith(LONG_PREFIX):
+        return Path(full)
+    return Path(LONG_PREFIX + "UNC\\" + full[2:] if full.startswith("\\\\") else LONG_PREFIX + full)
+
+
+def plain_path(path) -> Path:
+    """사람에게 보이거나 OS가 접두사 없이 돌려준 경로와 비교할 때 쓰는 꼴: 확장 경로 접두사를 뗀다."""
+    text = str(path)
+    if text.startswith(LONG_PREFIX + "UNC\\"):
+        return Path("\\\\" + text[len(LONG_PREFIX) + 4:])
+    return Path(text[len(LONG_PREFIX):] if text.startswith(LONG_PREFIX) else text)
+
+
 def root_dir(template: str) -> Path:
-    """source_file의 기준 폴더. `{날짜}` 앞부분이 폴더 이름 중간에서 끝나도 그 폴더의 부모가 된다."""
+    """source_file의 기준 폴더. `{날짜}` 앞부분이 폴더 이름 중간에서 끝나도 그 폴더의 부모가 된다.
+    Windows에서는 확장 경로라 그 아래 파일 경로(root_dir / source_file)는 길이와 상관없이 열린다(-475)."""
     prefix, _ = _split(template)
-    return Path(prefix + "x").parent
+    return os_path(prefix + "x").parent
 
 
 def _reachable_root(template: str) -> Path:
     """기준 폴더가 없으면(없는 드라이브, 끊긴 공유 폴더) 오류를 낸다. 빈 목록으로 두면 "로그 없음"과 구분되지 않는다."""
     base = root_dir(template)
     if not stat.S_ISDIR(base.stat().st_mode):
-        raise FileNotFoundError(f"로그 기준 폴더에 접근할 수 없다: {base}")
+        raise FileNotFoundError(f"로그 기준 폴더에 접근할 수 없다: {plain_path(base)}")
     return base
 
 
@@ -55,7 +79,7 @@ def list_dates(template: str) -> List[str]:
             except ValueError:
                 continue
             try:
-                mode = Path(prefix + date + suffix).stat().st_mode
+                mode = os_path(prefix + date + suffix).stat().st_mode
             except FileNotFoundError:
                 continue
             if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
@@ -68,7 +92,7 @@ def list_files(template: str, date: str, profile: Optional[ParsingProfile], sour
     """그날의 로그 파일 목록. 파일 내용은 읽지 않는다. 그날 폴더가 없으면 빈 목록, 기준 폴더가 없으면 오류다."""
     prefix, suffix = _split(template)
     base = _reachable_root(template)
-    day = Path(prefix + date + suffix)
+    day = os_path(prefix + date + suffix)  # base와 같은 꼴이어야 relative_to가 된다
     try:
         day_info = day.stat()
     except FileNotFoundError:
