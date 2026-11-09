@@ -57,6 +57,35 @@ def create(client,value=None):
     return client.post('/api/profiles',json={'profile':value or profile()})
 
 
+def test_manual_input_diagnostics_are_located_and_redacted(running):
+    client, _, _ = running
+    invalid = profile()
+    del invalid['log_types'][0]['file_patterns']
+    response = create(client, invalid)
+    assert response.status_code == 422
+    assert {'field': 'body.profile.log_types[0].file_patterns', 'reason': '필수 항목을 입력해 주세요.'} in response.json()['error']['details']
+    invalid = profile()
+    invalid['log_types'][0]['rules'][0]['regex'] = '(private-log-secret'
+    response = create(client, invalid)
+    assert response.status_code == 422
+    assert {'field': 'body.profile.log_types[0].rules[0].regex', 'reason': '정규식 문법을 확인해 주세요.'} in response.json()['error']['details']
+    assert 'private-log-secret' not in response.text
+    saved = create(client)
+    assert saved.status_code == 201
+    response = client.put('/api/profiles/draft', params={'profile_version': 'synthetic-v1'}, headers={'If-Match': saved.headers['etag']}, json={'profile': invalid})
+    assert response.status_code == 422
+    assert response.json()['error']['details'][0]['field'] == 'body.profile.log_types[0].rules[0].regex'
+    assert 'private-log-secret' not in response.text
+
+
+def test_manual_diagnostics_do_not_echo_unknown_keys_or_context():
+    from api.errors import profile_input_details
+    details = profile_input_details([{'loc': ('body','profile','log_types',0,'level_map','secret-key'), 'type':'enum','input':'secret-value','msg':'secret-message','ctx':{'secret':'secret-context'}}])
+    public = json.dumps([d.model_dump() for d in details])
+    assert 'secret' not in public
+    assert details[0].field == 'body.profile.log_types[0].level_map'
+
+
 def get(client,version='synthetic-v1'):
     return client.get('/api/profiles/detail',params={'profile_version':version})
 
