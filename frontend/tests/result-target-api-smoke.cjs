@@ -147,7 +147,7 @@ async function byDate(dialog, date) {
   await expect(dialog.locator('tbody tr')).toHaveCount(10)
   for (const row of await dialog.locator('tbody tr').all()) await expect(row).toContainText('SYNTHETIC_EQ_B')
   await byDate(dialog, '2026-11-04')
-  await expect(dialog).toContainText('조건에 맞는 저장 결과 없음')
+  await expect(dialog).toContainText('조건에 맞는 결과 없음')
   await dialog.getByRole('button', { name: '조건 초기화', exact: true }).click()
   await expect(dialog.locator('tbody tr')).toHaveCount(10)
   await selectOption(dialog.getByRole('combobox', { name: '분석 상태', exact: true }), 'cancelled')

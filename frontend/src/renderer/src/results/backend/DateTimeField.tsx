@@ -12,15 +12,15 @@ const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 
 // -373: typing goes straight into the 24h text field; the icon inside it opens the app's own picker
 // (month calendar + bounded hour/minute/second lists — the native picker's lists wrap around endlessly)
-export function DateTimeField({ label, value, onChange, title, day }: { label: string; value?: string; onChange: (value?: string) => void; title?: string; day: string }) {
+export function DateTimeField({ label, value, onChange, day }: { label: string; value?: string; onChange: (value?: string) => void; day: string }) {
   const [draft, setDraft] = useState(displayTime(value)), [invalid, setInvalid] = useState(false), [open, setOpen] = useState(false)
   useEffect(() => { setDraft(displayTime(value)); setInvalid(false) }, [value])
   const commit = () => { const next = parseTime(draft); if (next === null) { setInvalid(true); return } setInvalid(false); if (next !== value) onChange(next) }
-  return <label title={title}>{label}<span className="actual-time-field">
+  return <label>{label}<span className="actual-time-field">
     <input type="text" inputMode="numeric" value={draft} placeholder="YYYY-MM-DD HH:MM:SS" aria-invalid={invalid || undefined}
       onChange={e => { setDraft(e.target.value); setInvalid(false) }} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit() } }}/>
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild><button type="button" className="actual-time-field-icon" aria-label={`${label} 시각 선택`} title={`${label} 시각 선택`}><CalendarDays aria-hidden="true"/></button></Popover.Trigger>
+      <Popover.Trigger asChild><button type="button" className="actual-time-field-icon" aria-label={`${label} 시각 선택`}><CalendarDays aria-hidden="true"/></button></Popover.Trigger>
       <Popover.Portal><Popover.Content className="actual-time-picker" side="bottom" align="end" sideOffset={6} collisionPadding={16} aria-label={`${label} 시각 선택`}>
         <TimePicker initial={parseTime(draft) || value || `${day}T00:00:00`} onCancel={() => setOpen(false)} onPick={next => { onChange(next); setOpen(false) }}/>
       </Popover.Content></Popover.Portal>

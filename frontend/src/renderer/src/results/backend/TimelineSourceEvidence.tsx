@@ -15,7 +15,7 @@ export function TimelineSourceEvidence(props:Props){
     {(props.event.error||props.source.error)&&<div role="alert"><p>{props.event.error||props.source.error}</p><Button variant="outline" onClick={props.retry}>원문 다시 조회</Button></div>}
     {props.event.data&&<>
       <div className="source-identity"><strong title={props.event.data.record.event.source_file}>{fileName(props.event.data.record.event.source_file)}</strong><span>{props.event.data.record.event.line_no}행</span><time>{props.event.data.record.event.ts??'시각 정보 없음'}</time></div>
-      {props.event.data.record.event.parse_status!=='ok'&&<p role="status">일부 항목을 읽지 못한 기록입니다. {props.event.data.record.event.unparsed_reason}</p>}
+      {props.event.data.record.event.parse_status!=='ok'&&<p role="status">일부 항목 읽기 실패 {props.event.data.record.event.unparsed_reason}</p>}
       {props.event.data.links.length>0&&<section className="source-related" aria-label={`연결된 기록 ${props.event.data.links.length}개`}>
         <div className="source-related-heading"><strong>연결된 기록</strong><span>{props.event.data.links.length}개</span></div>
         <div className="source-related-list">{props.event.data.links.map((link,i)=>{
@@ -55,17 +55,17 @@ function SourceLines({api,initial,retry}:{api:BackendApi;initial:ApiSourceExcerp
       if(!response.ok){
         const code=response.error.code
         if(['SOURCE_CHANGED','SOURCE_MISSING','SOURCE_ACCESS_DENIED'].includes(code))setBlocked(true)
-        throw Error(code==='CURSOR_STALE'?'조회 시간이 지났어요. 선택한 행부터 다시 조회해 주세요.':code==='SOURCE_CHANGED'?'원문 파일이 저장 당시와 달라졌어요.':code==='SOURCE_MISSING'?'원문 파일을 찾을 수 없어요.':code==='SOURCE_ACCESS_DENIED'?'원문 파일 접근 권한이 없어요.':`추가 행을 불러오지 못했어요 (${code}).`)
+        throw Error(code==='CURSOR_STALE'?'조회 시간 초과':code==='SOURCE_CHANGED'?'원문 파일 변경됨':code==='SOURCE_MISSING'?'원문 파일을 찾을 수 없어요.':code==='SOURCE_ACCESS_DENIED'?'원문 파일 접근 권한이 없어요.':`추가 행 불러오기 실패 (${code})`)
       }
       const next=extendSource(pages,response.data,direction),node=scroll.current
       if(node){const top=node.getBoundingClientRect().top;const row=Array.from(node.querySelectorAll<HTMLElement>('[data-line-no]')).find(row=>row.getBoundingClientRect().bottom>top);if(row)anchor.current={line:Number(row.dataset.lineNo),y:row.getBoundingClientRect().top-top}}
       setPages(next)
-    }catch(cause){if(serial===epoch.current)setError(cause instanceof Error?cause.message:'추가 행을 불러오지 못했어요.')}
+    }catch(cause){if(serial===epoch.current)setError(cause instanceof Error?cause.message:'추가 행 불러오기 실패')}
     finally{if(serial===epoch.current){inflight.current=false;setBusy(null)}}
   }
   function more(){const node=scroll.current;if(!node||error||blocked)return;if(node.scrollTop<18)void load('before');else if(node.scrollHeight-node.clientHeight-node.scrollTop<18)void load('after')}
   return <>
-    <div className="source-window-toolbar"><span>{lines[0]?.line_no}–{lines.at(-1)?.line_no}행{pages.some(page=>page.state==='appended')?' · 추가 기록 있음 (분석 당시 범위)':''}</span><Button variant="outline" size="sm" onClick={retry}>선택한 행으로</Button></div>
+    <div className="source-window-toolbar"><span>{lines[0]?.line_no}–{lines.at(-1)?.line_no}행{pages.some(page=>page.state==='appended')?' · 추가 기록 있음':''}</span><Button variant="outline" size="sm" onClick={retry}>선택한 행으로</Button></div>
     {error&&<div className="source-page-error" role="alert"><p>{error}</p><Button variant="outline" size="sm" onClick={retry}>처음부터 다시 조회</Button>{!blocked&&<Button variant="outline" size="sm" onClick={()=>{setError('');void load(scroll.current&&scroll.current.scrollTop<18?'before':'after')}}>추가 행 다시 조회</Button>}</div>}
     {!blocked&&<>
       <div ref={scroll} className="actual-source source-window" role="region" aria-label="실제 원문 행" aria-busy={busy!==null} tabIndex={0} onScroll={more}>
