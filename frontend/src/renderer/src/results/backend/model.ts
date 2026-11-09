@@ -14,8 +14,8 @@ interface Context {view:View;executionId:string;processId:string;incidentProcess
 type State=Slots&Context
 const empty=<T>():Load<T>=>({data:null,loading:false,error:''})
 const TIMELINE_PAGE=500  // -319: the API maximum, so the log minimap covers a whole process in most cases
-const messages:Record<string,string>={JOB_NOT_TERMINAL:'아직 종료되지 않은 작업 · 작업 상태에서 종료 여부 확인',CURSOR_STALE:'목록 변경 또는 커서 만료 · 첫 페이지부터 다시 조회',RESOURCE_NOT_FOUND:'작업·실행·이벤트 없음',SOURCE_CHANGED:'원문 파일이 저장 당시와 다름 · 저장된 이벤트는 유지 · 현재 원문을 과거 근거로 보이지 않음',SOURCE_MISSING:'원문 파일 없음 · 저장된 이벤트 상세는 계속 볼 수 있음',SOURCE_ACCESS_DENIED:'원문 파일 접근 권한 없음 · 저장된 이벤트 상세는 유지',SOURCE_UNAVAILABLE:'원문 연결 확인 뒤 다시 조회',QUERY_BUDGET_EXCEEDED:'조회 한도 초과 · 필터 범위를 좁혀 다시 조회',BACKEND_NOT_READY:'백엔드 연결 확인 뒤 다시 조회'}
-function value<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(messages[r.error.code]||`실제 결과 조회 실패 (${r.error.code}).`)}
+const messages:Record<string,string>={JOB_NOT_TERMINAL:'종료되지 않은 작업',CURSOR_STALE:'목록 변경, 다시 조회',RESOURCE_NOT_FOUND:'작업·실행·이벤트 없음',SOURCE_CHANGED:'원문 파일이 변경됨',SOURCE_MISSING:'원문 파일 없음',SOURCE_ACCESS_DENIED:'원문 접근 권한 없음',SOURCE_UNAVAILABLE:'원문 연결 확인 뒤 다시 조회',QUERY_BUDGET_EXCEEDED:'조회 한도 초과',BACKEND_NOT_READY:'백엔드 연결 확인'}
+function value<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(messages[r.error.code]||`결과 조회 실패 (${r.error.code})`)}
 // -318: Korean pairing labels; an ABORTED end is shown as 중단 whatever the pairing
 export const pairingLabel:Record<ApiExecution['pairing_status'],string>={paired:'완료',missing_end:'끝 기록 없음',orphan_end:'시작 기록 없음',duplicate_run:'시작 중복',range_cut:'관측 범위 밖',boundary_only:'경계만 관측'}
 export const executionStatus=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'중단':pairingLabel[row.pairing_status]??row.pairing_status
@@ -93,8 +93,8 @@ export class BackendResultModel {
     await this.list()
     if(initialization===this.initialization)await this.summary()
   }
-  summary(){return this.read('summary',()=>this.api.getJobSummary({path:{job_id:this.job.job_id}}),s=>{const j=s.job;if(j.job_id!==this.job.job_id||j.module_id!==this.job.module_id||j.target_date!==this.job.target_date||j.profile_version!==this.job.profile_version||j.config.mode!==this.job.mode||['queued','parsing','analyzing'].includes(j.status))throw Error('요약과 현재 작업의 식별 정보·종료 상태 불일치')})}
-  private page(page:ApiExecutionPage,type:ApiExecution['execution_type'],parent?:string){if(new Set(page.items.map(x=>x.execution_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.job.job_id||x.execution_type!==type||(parent!==undefined&&x.parent_execution_id!==parent)))throw Error('실행 목록과 현재 작업·계층 불일치')}
+  summary(){return this.read('summary',()=>this.api.getJobSummary({path:{job_id:this.job.job_id}}),s=>{const j=s.job;if(j.job_id!==this.job.job_id||j.module_id!==this.job.module_id||j.target_date!==this.job.target_date||j.profile_version!==this.job.profile_version||j.config.mode!==this.job.mode||['queued','parsing','analyzing'].includes(j.status))throw Error('요약 불일치')})}
+  private page(page:ApiExecutionPage,type:ApiExecution['execution_type'],parent?:string){if(new Set(page.items.map(x=>x.execution_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.job.job_id||x.execution_type!==type||(parent!==undefined&&x.parent_execution_id!==parent)))throw Error('실행 목록 불일치')}
   list(query:ExecutionQuery=this.state.executionQuery,cursor?:string){
     const {cursor:_cursor,limit:_limit,execution_type:_type,parent_execution_id:_parent,...filters}=query
     this.clear('detail','children','timeline','event','source');this.patch({view:'list',executionQuery:structuredClone(filters),executionId:'',processId:'',eventId:'',history:[],...(this.restoring?{}:{future:[]})})
@@ -103,7 +103,7 @@ export class BackendResultModel {
   async selectExecution(id:string){
     if(this.state.view!=='detail'||this.state.executionId!==id)this.remember()
     this.clear('children','timeline','event','source');this.patch({view:'detail',executionId:id,processId:'',eventId:'',childType:'step'})
-    const result=await this.read('detail',()=>this.api.getExecution({path:{job_id:this.job.job_id,execution_id:id}}),row=>{if(row.job_id!==this.job.job_id||row.execution_id!==id)throw Error('다른 작업·실행 상세 응답')})
+    const result=await this.read('detail',()=>this.api.getExecution({path:{job_id:this.job.job_id,execution_id:id}}),row=>{if(row.job_id!==this.job.job_id||row.execution_id!==id)throw Error('상세 응답 불일치')})
     if(result&&this.state.executionId===id)await this.children()
   }
   children(type:ApiExecution['execution_type']=this.state.childType,cursor?:string){
@@ -158,14 +158,14 @@ export class BackendResultModel {
     filters=Object.fromEntries(Object.entries(filters).filter(([,value])=>value!==undefined)) as TimelineFilters
     const process=this.state.processId;if(!process)return
     this.clear('event','source');this.patch({timelineFilters:structuredClone(filters),eventId:''})
-    return this.read('timeline',()=>this.api.getTimeline({path:{job_id:this.job.job_id},query:{...filters,execution_id:process,limit:TIMELINE_PAGE,...(cursor?{cursor}:{})}}),page=>{if(new Set(page.items.map(x=>x.event.event_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.job.job_id))throw Error('타임라인과 현재 작업 불일치')})
+    return this.read('timeline',()=>this.api.getTimeline({path:{job_id:this.job.job_id},query:{...filters,execution_id:process,limit:TIMELINE_PAGE,...(cursor?{cursor}:{})}}),page=>{if(new Set(page.items.map(x=>x.event.event_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.job.job_id))throw Error('타임라인 불일치')})
   }
   async selectEvent(id:string){
     this.clear('source');this.patch({eventId:id})
-    const result=await this.read('event',()=>this.api.getEvent({path:{job_id:this.job.job_id},query:{event_id:id}}),data=>{if(data.record.job_id!==this.job.job_id||data.record.event.event_id!==id)throw Error('다른 작업·이벤트 응답')})
+    const result=await this.read('event',()=>this.api.getEvent({path:{job_id:this.job.job_id},query:{event_id:id}}),data=>{if(data.record.job_id!==this.job.job_id||data.record.event.event_id!==id)throw Error('이벤트 응답 불일치')})
     if(result&&this.state.eventId===id)await this.source()
   }
   source(before=15,after=15){const id=this.state.eventId,event=this.state.event.data?.record.event;if(!event||event.event_id!==id||!Number.isInteger(before)||!Number.isInteger(after)||before<0||before>15||after<0||after>15)return
-    return this.read('source',()=>this.api.getSource({path:{job_id:this.job.job_id},query:{event_id:id,before,after}}),data=>{if(data.job_id!==this.job.job_id||data.event_id!==id||data.source_root!==event.source_root||data.source_file!==event.source_file||!['unchanged','appended'].includes(data.state))throw Error('원문 위치와 선택 이벤트 불일치')})}
+    return this.read('source',()=>this.api.getSource({path:{job_id:this.job.job_id},query:{event_id:id,before,after}}),data=>{if(data.job_id!==this.job.job_id||data.event_id!==id||data.source_root!==event.source_root||data.source_file!==event.source_file||!['unchanged','appended'].includes(data.state))throw Error('원문 위치 불일치')})}
   dispose=()=>{this.initialization++;for(const key of Object.keys(this.serial) as (keyof Reads)[])this.serial[key]++}
 }
