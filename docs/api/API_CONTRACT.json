@@ -7413,6 +7413,12 @@
             "title": "Continued",
             "type": "integer"
           },
+          "blank": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Blank",
+            "type": "integer"
+          },
           "unparsed_reasons": {
             "additionalProperties": {
               "type": "integer"
