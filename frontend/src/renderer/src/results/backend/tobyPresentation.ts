@@ -49,10 +49,10 @@ export function deviationReviewLabel(item: ApiTobyDeviationExplanation) {
 }
 
 export function analysisWarning(parsingIncomplete: boolean, quality?: ApiTobyExplanation['result_quality']) {
-  const parsing = parsingIncomplete ? '일부 로그 읽기 실패 ' : ''
+  const parsing = parsingIncomplete ? '일부 로그 읽기 실패 · ' : ''
   if (quality === 'facts_only') return `${parsing}AI 판단 검증 실패, 사건 원문만 표시`
   if (quality === 'limited') return `${parsing}검증된 항목만 표시`
-  return parsing.trim()
+  return parsing.replace(/ · $/, '')
 }
 
 export function metricNumber(value: number | null, unit = '') {
