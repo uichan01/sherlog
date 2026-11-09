@@ -49,9 +49,9 @@ export function deviationReviewLabel(item: ApiTobyDeviationExplanation) {
 }
 
 export function analysisWarning(parsingIncomplete: boolean, quality?: ApiTobyExplanation['result_quality']) {
-  const parsing = parsingIncomplete ? '일부 로그를 읽지 못해 분석 범위가 제한될 수 있습니다. ' : ''
-  if (quality === 'facts_only') return `${parsing}AI 판단이 검증을 통과하지 못해 확인된 사건 원문만 표시합니다. 원인은 확인할 수 없습니다.`
-  if (quality === 'limited') return `${parsing}검증된 항목만 표시합니다. 추가 제한 사항은 분석 한계에서 확인해 주세요.`
+  const parsing = parsingIncomplete ? '일부 로그 읽기 실패 ' : ''
+  if (quality === 'facts_only') return `${parsing}AI 판단 검증 실패, 사건 원문만 표시`
+  if (quality === 'limited') return `${parsing}검증된 항목만 표시`
   return parsing.trim()
 }
 
