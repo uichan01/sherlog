@@ -1,3 +1,6 @@
 # 합성 로그는 생성기가 쓴 바이트 그대로 둔다(로그는 CRLF, 정답·README는 LF). 줄바꿈 변환을 하면 OS마다 파일이 달라져
 # 저장소 로그와 생성기 출력이 같은지 보는 테스트가 깨진다
 /synthetic_logs/** -text
+# 센서 편차 검증 세트도 생성기 원문과 정답 바이트를 OS별 줄바꿈 변환 없이 보존한다.
+/sample_log/2/logs/** -text
+/sample_log/2/truth.json -text
