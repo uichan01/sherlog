@@ -14,7 +14,8 @@ const date = (value: string) => /^\d{8}$/.test(value) ? `${value.slice(4, 6)}/${
 export const jobName = (job: Pick<ApiJobListItem, 'equipment_id' | 'pm'>) => `${job.equipment_id} / ${job.pm}`
 export const completionText = (job: ApiJobListItem) => `${job.equipment_id} · ${date(job.target_date)} 분석이 끝났어요`
 
-function storedCollapsed(storage?: Pick<Storage, 'getItem'>) { try { return storage?.getItem(COLLAPSED_KEY) === '1' } catch { return false } }
+// collapsed unless the user opened it before
+function storedCollapsed(storage?: Pick<Storage, 'getItem'>) { try { return storage?.getItem(COLLAPSED_KEY) !== '0' } catch { return true } }
 
 export class JobWatchModel {
   private state: JobWatchState
@@ -60,8 +61,7 @@ export class JobWatchModel {
       // a partial answer could make a running job look finished; wait for a full one instead
       if (!results.every(result => result.ok && Array.isArray(result.data.items))) return
       const active = [...new Map(results.flatMap(result => result.ok ? result.data.items : []).filter(activeJob).map(job => [job.job_id, job])).values()].sort(queueOrder)
-      const before = new Set(this.state.active.map(job => job.job_id)), now = new Set(active.map(job => job.job_id))
-      const started = this.state.ready && active.some(job => !before.has(job.job_id))
+      const now = new Set(active.map(job => job.job_id))
       const ended = this.state.active.filter(job => !now.has(job.job_id))
       const finished: FinishedJob[] = []
       for (const job of ended) {
@@ -71,8 +71,7 @@ export class JobWatchModel {
         if (status === 'completed' || status === 'failed' || status === 'cancelled') finished.push({ job: { ...job, status, progress: response.ok ? response.data.progress : job.progress }, status })
       }
       const keep = this.state.finished.filter(item => !finished.some(next => next.job.job_id === item.job.job_id))
-      this.patch({ active, ready: true, finished: [...finished, ...keep].slice(0, 10), ...(started && this.state.collapsed ? { collapsed: false } : {}) })
-      if (started && this.state.collapsed === false) { try { this.storage?.setItem(COLLAPSED_KEY, '0') } catch { /* ignore */ } }
+      this.patch({ active, ready: true, finished: [...finished, ...keep].slice(0, 10) })
       const done = finished.filter(item => item.status === 'completed')
       if (done.length) this.toast(done.length === 1 ? completionText(done[0].job) : `분석 ${done.length}건이 끝났어요`, done[0].job)
     } catch {
