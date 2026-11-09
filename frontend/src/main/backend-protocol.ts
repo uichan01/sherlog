@@ -60,6 +60,41 @@ export function validate(schema: Schema, value: unknown, depth = 0): boolean {
   return true
 }
 
+export interface InputIssue { field: string; reason: string }
+export class OperationInputError extends Error {
+  details: InputIssue[]
+  constructor(details: InputIssue[]) { super('INVALID_INPUT'); this.details = details }
+}
+
+// Only contract property names and array indices are public. Never echo input values or unknown keys.
+export function inputIssues(schema: Schema, value: unknown, path = '', depth = 0): InputIssue[] {
+  const issue = (reason: string, field = path || 'body') => [{ field, reason }]
+  if (depth > 64) return issue('입력 구조가 너무 깊습니다.')
+  if (validate(schema, value, depth)) return []
+  if (schema.$ref) return inputIssues(contract.components.schemas[schema.$ref.split('/').at(-1)], value, path, depth + 1)
+  const child = (part: Schema, item: unknown, key = path) => inputIssues(part, item, key, depth + 1)
+  if (schema.allOf) return schema.allOf.flatMap((part: Schema) => child(part, value)).slice(0, 8)
+  if (schema.anyOf || schema.not || schema.if) return issue('허용된 입력 형식을 확인해 주세요.')
+  if (schema.type === 'object' || schema.properties || schema.required) {
+    if (!object(value)) return issue('객체 형식으로 입력해 주세요.')
+    const fields = Object.entries(schema.properties || {})
+    const errors = fields.flatMap(([key, part]) => {
+      const field = path ? `${path}.${key}` : key
+      if (!Object.hasOwn(value, key)) return schema.required?.includes(key) ? issue('필수 항목을 입력해 주세요.', field) : []
+      return child(part as Schema, value[key], field)
+    })
+    if (!errors.length) return issue('허용되지 않은 항목이나 입력 형식을 확인해 주세요.')
+    return errors.slice(0, 8)
+  }
+  if (schema.type === 'array') {
+    if (!Array.isArray(value)) return issue('배열 형식으로 입력해 주세요.')
+    const errors: InputIssue[] = []
+    for (let index = 0; index < value.length && errors.length < 8; index++) errors.push(...child(schema.items || {}, value[index], `${path}[${index}]`))
+    return errors.length ? errors.slice(0, 8) : issue('항목 개수와 중복 여부를 확인해 주세요.')
+  }
+  return issue(schema.enum || 'const' in schema ? '허용된 값을 선택해 주세요.' : schema.type === 'string' ? '문자열 형식과 길이를 확인해 주세요.' : '값의 형식과 범위를 확인해 주세요.')
+}
+
 export function prepareOperation(operationId: string, input: unknown) {
   const operation = operations.get(operationId)
   if (!operation || !object(input)) throw new Error('INVALID_OPERATION')
@@ -81,7 +116,8 @@ export function prepareOperation(operationId: string, input: unknown) {
     expected.properties.body = operation.definition.requestBody.content['application/json'].schema
     if (operation.definition.requestBody.required) expected.required.push('body')
   }
-  if (!validate(expected, input) || (typeof input.if_match === 'string' && /[\r\n]/.test(input.if_match))) throw new Error('INVALID_INPUT')
+  if (!validate(expected, input)) throw new OperationInputError(inputIssues(expected, input))
+  if (typeof input.if_match === 'string' && /[\r\n]/.test(input.if_match)) throw new OperationInputError([{field:'if_match',reason:'편집 토큰을 다시 조회해 주세요.'}])
   let path = operation.path
   for (const [name, value] of Object.entries((input.path || {}) as object)) path = path.replace('{' + name + '}', encodeURIComponent(String(value)))
   const query = new URLSearchParams()

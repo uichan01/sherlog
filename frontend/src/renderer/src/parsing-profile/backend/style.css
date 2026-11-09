@@ -15,6 +15,16 @@
 .backend-profile-dialog label { display:grid;gap:var(--space-2); }
 .backend-profile-dialog textarea { min-height:230px;resize:vertical;font:12px/1.6 var(--font-mono); }
 .backend-profile-dialog .caption { color:var(--fg-secondary);font-size:12px; }
+.manual-profile-error { color:var(--fg);padding:var(--space-3);border:1px solid var(--line-control);border-radius:var(--radius-s);background:var(--fill-weak);font-size:14px;line-height:1.6;min-width:0; }
+.manual-profile-error strong { color:var(--danger); }
+.manual-profile-error li { color:var(--fg-secondary); }
+.manual-profile-error ul { margin:8px 0;padding-left:20px; }
+.manual-profile-error details { margin-top:8px;color:var(--fg-secondary); }
+.manual-profile-error summary { cursor:pointer;width:fit-content;text-decoration:underline;text-underline-offset:3px; }
+.manual-profile-error pre { white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--font-mono);max-height:140px;overflow:auto; }
+.manual-profile-dialog[data-slot='dialog-content'] { background:var(--surface);color:var(--fg);border-color:var(--line); }
+.manual-profile-dialog [data-slot='dialog-title'],.manual-profile-dialog label { color:var(--fg); }
+.manual-profile-dialog [data-slot='dialog-description'] { color:var(--fg-secondary); }
 .backend-profile-main .profile-reading-card { padding:0; gap:0; overflow:hidden; }
 .profile-reading-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); flex-wrap:wrap; padding:var(--space-4); border-bottom:1px solid var(--line); }
 .profile-reading-heading > span { max-width:70%; overflow-wrap:anywhere; text-align:right; }

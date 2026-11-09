@@ -1,6 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BackendProfileModel, reportAllows } from '../src/renderer/src/parsing-profile/backend/model.ts'
+import { manualError } from '../src/renderer/src/parsing-profile/backend/manualErrors.ts'
+
+test('-476: manual editor keeps diagnostics separate from concise field guidance',async()=>{
+ const error={code:'VALIDATION_ERROR',message:'untrusted message',details:[{field:'body.profile.log_types[0].rules[3].regex',reason:'정규식 문법을 확인해 주세요.'}],request_id:'diagnostic-only',retryable:false}
+ const display=manualError(error,[{log_type:'sequence'}])
+ assert.deepEqual(display.hints,['Sequence → 메시지 규칙 4 → 정규식: 정규식 문법을 확인해 주세요.'])
+ assert.ok(!display.summary.includes('diagnostic-only'));assert.ok(display.details.join(' ').includes('diagnostic-only'))
+ const f=fixture(),model=f.model();await model.load();const before=model.snapshot()
+ f.api.createProfile=async()=>({ok:false,status:422,error})
+ await model.create(profile())
+ assert.equal(model.snapshot().selectedId,before.selectedId);assert.equal(model.snapshot().live,before.live)
+ assert.equal(model.snapshot().manualError.hints[0],display.hints[0])
+ model.clearManualError();assert.equal(model.snapshot().manualError,null);model.dispose()
+})
 const logs={version:1,moduleId:'Module1',date:'20261015',resolvedPath:'C:\\logs\\20261015',dataSource:'backend',pathSource:'settings-api',selectionRule:'process-start-date',summary:{date:'20261015',file_count:2,first_ts:null,last_ts:null,recipes:[]}}
 const id='수동/규칙:테스트@v1',root={path_template:'C:\\logs\\{날짜}',source_type:'SYNTHETIC',masking_scope:'test'}
 const profile=()=>({name:'수동/규칙:테스트',version:1,status:'draft',source:'manual',description:'preserve',log_types:[{log_type:'sequence',file_patterns:['^s[.]log$'],header:{regex:'x'},rules:[],continuation:true}]})

@@ -2,7 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { request, type ClientRequest } from 'node:http'
 import type { BackendResult, ConnectionStatus } from '../shared/backend.ts'
-import { prepareOperation, validResponse } from './backend-protocol.ts'
+import { prepareOperation, validResponse, OperationInputError, type InputIssue } from './backend-protocol.ts'
 import { saveTimelineCsv } from './timeline-export.ts'
 import type { TimelineExportResult } from '../shared/timeline-export.ts'
 import type { AiConnection } from './ai-connection.ts'
@@ -12,9 +12,9 @@ type Options = { command: string; args: string[]; cwd: string; resultDirectory: 
 type Run = { child: ChildProcessWithoutNullStreams; token: string; port: number | null; stopping: boolean;
   closed: boolean; exit: Promise<void>; requests: Set<ClientRequest>; abortStartup: () => void }
 
-export function localError(code: string, status = 0): BackendResult<never> {
+export function localError(code: string, status = 0, details: InputIssue[] = []): BackendResult<never> {
   return { ok: false, status, error: { code, message: '백엔드 연결 상태와 요청 확인 필요',
-    retryable: true, request_id: randomUUID(), details: [] } }
+    retryable: code !== 'VALIDATION_ERROR', request_id: randomUUID(), details } }
 }
 
 async function within(exit: Promise<void>, milliseconds: number): Promise<boolean> {
@@ -157,7 +157,7 @@ export class BackendController {
 
   private transport(run: Run, operationId: string, input: unknown): Promise<BackendResult<unknown>> {
     let prepared: ReturnType<typeof prepareOperation>
-    try { prepared = prepareOperation(operationId, input) } catch { return Promise.resolve(localError('VALIDATION_ERROR', 422)) }
+    try { prepared = prepareOperation(operationId, input) } catch (error) { return Promise.resolve(localError('VALIDATION_ERROR', 422, error instanceof OperationInputError ? error.details : [])) }
     if (!run.port || run.stopping || run.closed) return Promise.resolve(localError('BACKEND_NOT_READY'))
     return new Promise(resolve => {
       let done = false
