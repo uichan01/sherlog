@@ -81,6 +81,7 @@
 /* -410: 고정 레이아웃은 공정 6개(14칸)를 650px에 나눠 시간·차이·열 제목이 겹친다. 내용 폭대로 두고 넘치면 가로 스크롤 */
 .actual-module-table.comparison-table { table-layout: auto; }
 .actual-module-comparison .comparison-cell { min-height: 36px; justify-content: center; font: inherit; font-variant-numeric: tabular-nums; }
+.actual-module-comparison .comparison-cell.is-selected { border-color: transparent; }  /* -484: no blue frame; the detail panel shows the chosen step */
 .actual-module-comparison .comparison-bars strong { font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
 .actual-module-delta.is-orange { color: var(--warning); font-weight: 650; }
 .actual-module-delta.is-red { color: var(--danger); font-weight: 650; }
