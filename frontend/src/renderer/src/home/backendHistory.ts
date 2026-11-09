@@ -191,7 +191,7 @@ export class BackendHistoryModel {
         throw Error(response.error.code === 'RESOURCE_IN_USE' ? `이 분석은 ${reason || '다른 데이터'}에서 사용 중이라 삭제 불가` : response.error.code === 'JOB_ACTIVE' ? '진행 중인 분석은 삭제 불가 · 상태 새로고침 필요' : response.status === 404 ? '이미 삭제되었거나 찾을 수 없는 분석 · 목록 새로고침 필요' : '삭제 결과 확인 실패 · 목록을 새로고침한 뒤 확인 필요')
       }
       if (response.status !== 204 || response.data !== null) throw Error('삭제 응답 확인 실패 · 목록 새로고침 필요')
-      this.observed.delete(id); this.patch({ rows: this.state.rows.filter(row => row.id !== id), freshCompleted: this.state.freshCompleted.filter(value => value !== id), notice: '분석 결과를 삭제함 · 원본 로그 파일은 유지됨', deletedId: id, deleting: '' }); await this.refresh(); return true
+      this.observed.delete(id); this.patch({ rows: this.state.rows.filter(row => row.id !== id), freshCompleted: this.state.freshCompleted.filter(value => value !== id), notice: '', deletedId: id, deleting: '' }); await this.refresh(); return true
     } catch (error) { if (!this.disposed && serial === this.serial) this.patch({ deleteError: error instanceof Error ? error.message : '삭제 실패' }); return false }
     finally { if (!this.disposed && (serial === this.serial || this.state.deleting === '')) { this.patch({ deleting: '' }); this.schedule() } }
   }
