@@ -18,6 +18,8 @@
 
 `POST /api/normal-baselines/{baseline_id}/compare`(`compareBaseline`)는 히트맵용이다. 요청은 `executions`(1~200개 `{job_id, execution_id}`, 중복 422)이고 응답은 `BaselineComparison{baseline_id, cells, warnings}`다.
 
+- -494(2026-11-09): 셀마다 `event_ids`(값을 읽은 원문 줄의 이벤트 ID, 최대 8개)를 준다. 수행 시간은 시작·끝 경계 줄, 파라미터는 그 실행의 값 줄이고, 관측 항목이 없으면 빈 목록이다. 히트맵이 칸 하나의 원문을 `getSource`로 바로 연다. 계산(`analysis/baseline.compare`)은 바꾸지 않았고 이미 있던 근거를 응답에 실었다.
+
 - 각 실행은 학습 표본과 같은 범위 검사를 받는다. 완료·full 작업, 기준의 module_id·profile_version, 확인된 recipe, process_type이 맞아야 한다. 아니면 409 `BASELINE_SCOPE_MISMATCH`/`BASELINE_SAMPLE_INVALID`다. 품질(포함 사유·관측 범위)은 비교에 요구하지 않는다.
 - 값은 -80 `observe`/`compare` 그대로다. cell = (실행, 기준 항목) 하나이고 요청 순서 → 저장 항목 순서다. 파라미터 항목(-186)은 공정 창 안 Function 실행마다 cell 하나(occurrence = 실행 순서)다.
 - `sigma` = (값 − 평균) / σ. σ=0이면 sigma null·reason `zero_stddev`, 항목이 없으면 value·sigma null·reason `missing_item`, 단위가 다르면 `unit_mismatch`다. 비교할 수 없는 값을 0으로 채우지 않는다.

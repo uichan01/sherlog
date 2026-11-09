@@ -326,7 +326,7 @@ class BaselineService:
                     for r in compare(observations, metrics['items'], deviation_percent=settings.defaults.deviation_percent):
                         cells.append(dict(execution=dict(job_id=job_id, execution_id=execution_id), key=r['key'],
                                           occurrence=r['occurrence'], value=r['value'], sigma=r['sigma'],
-                                          reason=r['reason'] or r['sigma_reason']))
+                                          reason=r['reason'] or r['sigma_reason'], event_ids=r['event_ids'][:8]))
                 return self.bounded(BaselineComparison(baseline_id=baseline_id, cells=cells, warnings=metrics.get('warnings', [])))
 
     def compare_modules(self, body):

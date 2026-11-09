@@ -11552,6 +11552,14 @@
                 "type": "null"
               }
             ]
+          },
+          "event_ids": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string"
+            },
+            "description": "-494: 값을 읽은 원문 줄의 이벤트 ID. 수행 시간은 시작·끝 경계 줄, 파라미터는 그 실행의 값 줄. 관측 항목이 없으면 빈 목록. 최대 8개."
           }
         },
         "required": [
@@ -11560,7 +11568,8 @@
           "occurrence",
           "value",
           "sigma",
-          "reason"
+          "reason",
+          "event_ids"
         ]
       },
       "BaselineComparison": {
