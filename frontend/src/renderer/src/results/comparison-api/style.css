@@ -20,8 +20,12 @@
 .heat-layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:var(--space-4); align-items:stretch; min-height:400px; }
 .heat-main { min-width:0; display:grid; align-content:start; gap:var(--space-3); }
 .heat-map { min-width:0; display:grid; align-content:start; gap:var(--space-2); }
-.heat-map-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2); }
-.heat-map-toolbar .caption { margin-left:var(--space-2); color:var(--fg-secondary); }
+.heat-map-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2) var(--space-4); }
+.heat-map-zoom-group { display:flex; align-items:center; gap:var(--space-2); }
+.actual-comparison-panel label.heat-view-select { display:flex; align-items:center; gap:var(--space-2); font-size:12px; color:var(--fg-secondary); white-space:nowrap; }
+.heat-view-select > :last-child { min-width:220px; }
+/* 범례는 맵 바로 위 같은 줄 오른쪽(맵과 떨어지지 않게) */
+.heat-map-toolbar .actual-heatmap-legend { margin-left:auto; display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2) var(--space-4); }
 .heat-map-zoom { min-width:44px; text-align:center; font-size:12px; font-variant-numeric:tabular-nums; }
 .heat-map-scroll { overflow:auto; max-width:100%; width:fit-content; border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface); }
 .heat-map-grid { display:grid; gap:1px; width:max-content; background:var(--line); }
@@ -71,21 +75,20 @@
 @media(max-width:1100px) { .heat-layout { grid-template-columns:minmax(0,1fr); } .heat-detail { min-height:480px; } }
 
 .actual-comparison-panel { --heatmap-low:#3b82f6; --heatmap-high:#ef4444; --heatmap-text:#111827; --heatmap-unavailable:#4b5563; }
-/* -494: 다크 모드는 원색이 튀지 않게 채도를 낮춘 끝 색(라이트 모드의 파스텔 느낌에 맞춤) */
-[data-theme='dark'] .actual-comparison-panel { --heatmap-low:#5b7cb8; --heatmap-high:#b8636a; --heatmap-text:#fff; }
+/* -494: 다크 모드는 원색 대신 밝은 파스텔 끝 색(라이트 모드의 파스텔 느낌에 맞춤) */
+[data-theme='dark'] .actual-comparison-panel { --heatmap-low:#7aa2f7; --heatmap-high:#f7768e; --heatmap-mid:#30323b; --heatmap-text:#fff; }
 .actual-heatmap-heading { display:flex; align-items:flex-start; gap:var(--space-5); flex-wrap:wrap; }
 .actual-heatmap-heading-copy { flex:1 1 260px; min-width:0; display:grid; gap:var(--space-2); }
 /* -494: 범례는 칸과 같은 색 일곱 칸(−3σ~+3σ) */
-.actual-heatmap-legend { margin-left:auto; display:grid; justify-items:end; gap:var(--space-1); }
 .actual-heatmap-legend-scale { display:flex; align-items:flex-start; gap:2px; font-size:12px; color:var(--fg-secondary); }
-.actual-heatmap-legend-scale > span:first-child { margin-right:var(--space-2); line-height:18px; }
-.actual-heatmap-legend-scale > span:last-child { margin-left:var(--space-2); line-height:18px; }
-.actual-heatmap-legend-step { display:grid; justify-items:center; gap:2px; width:32px; }
-.actual-heatmap-legend-step i { width:32px; height:18px; border:1px solid var(--line); border-radius:3px; }
+.actual-heatmap-legend-scale > span:first-child { margin-right:var(--space-1); line-height:14px; }
+.actual-heatmap-legend-scale > span:last-child { margin-left:var(--space-1); line-height:14px; }
+.actual-heatmap-legend-step { display:grid; justify-items:center; gap:1px; width:28px; }
+.actual-heatmap-legend-step i { width:28px; height:14px; border:1px solid var(--line); border-radius:3px; }
 .actual-heatmap-legend-step small { font-size:11px; font-variant-numeric:tabular-nums; }
 .actual-heatmap-legend p { margin:0; line-height:1.6; }
 .actual-heatmap-unavailable { display:flex; align-items:center; justify-content:flex-end; gap:var(--space-2); text-align:right; }
-.actual-heatmap-unavailable i { width:16px; height:16px; flex:none; border:1px solid var(--line); border-radius:3px; background:var(--heatmap-unavailable); }
+.actual-heatmap-unavailable i { width:14px; height:14px; flex:none; border:1px solid var(--line); border-radius:3px; background:var(--heatmap-unavailable); }
 .actual-heatmap-unavailable i.is-empty { margin-left:var(--space-2); }
 
 .actual-module-comparison { gap: var(--space-4); padding-bottom: var(--space-8); }

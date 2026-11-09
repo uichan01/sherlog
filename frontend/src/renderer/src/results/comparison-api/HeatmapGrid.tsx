@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import type { ApiBaselineCell } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { Minus, Plus, RotateCcw } from 'lucide-react'
@@ -13,13 +13,15 @@ type Props = {
   describe: (cell: ApiBaselineCell, column: number) => string
   selected: [number, number] | null
   onSelect: (row: number, column: number) => void
+  before?: ReactNode  // 맵 바로 위 줄: 항목 고르기(앞), 색 범례(뒤). 범례는 맵과 떨어지지 않게 같은 줄에 둔다
+  after?: ReactNode
 }
 
 const HEAD = 28, MAX_HEIGHT = 560
 
 // -494: 칸은 색만 칠하고 수치는 hover 말풍선과 오른쪽 상세에서 본다. 처음엔 화면에 맞추고 확대·축소한다.
 // 확대해 스크롤해도 머리 줄과 공정 ID 열은 고정된다. 칸은 화살표 키로 옮긴다(탭 순서에는 고른 칸 하나만)
-export function HeatmapGrid({ rows, columns, cellAt, describe, selected, onSelect }: Props) {
+export function HeatmapGrid({ rows, columns, cellAt, describe, selected, onSelect, before, after }: Props) {
   const root = useRef<HTMLDivElement>(null), scroll = useRef<HTMLDivElement>(null), tip = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ width: 0, height: MAX_HEIGHT })
   const [zoom, setZoom] = useState(0)
@@ -78,11 +80,15 @@ export function HeatmapGrid({ rows, columns, cellAt, describe, selected, onSelec
   const hideTip = () => { if (tip.current) tip.current.hidden = true }
 
   return <div className="heat-map" ref={root}>
-    <div className="heat-map-toolbar" role="group" aria-label="히트맵 확대·축소">
-      <Button variant="outline" size="icon" aria-label="축소" title="축소" disabled={zoom === 0} onClick={() => setZoom(z => z - 1)}><Minus size={16}/></Button>
-      <span className="heat-map-zoom" aria-live="polite" aria-label={`배율 ${zoomName(zoom)}`}>{zoomName(zoom)}</span>
-      <Button variant="outline" size="icon" aria-label="확대" title="확대" disabled={zoom === HEAT_ZOOMS.length - 1} onClick={() => setZoom(z => z + 1)}><Plus size={16}/></Button>
-      <Button variant="outline" size="icon" aria-label="화면에 맞춤(100%)" title="화면에 맞춤(100%)" disabled={zoom === 0} onClick={() => setZoom(0)}><RotateCcw size={16}/></Button>
+    <div className="heat-map-toolbar">
+      {before}
+      <div className="heat-map-zoom-group" role="group" aria-label="히트맵 확대·축소">
+        <Button variant="outline" size="icon" aria-label="축소" title="축소" disabled={zoom === 0} onClick={() => setZoom(z => z - 1)}><Minus size={16}/></Button>
+        <span className="heat-map-zoom" aria-live="polite" aria-label={`배율 ${zoomName(zoom)}`}>{zoomName(zoom)}</span>
+        <Button variant="outline" size="icon" aria-label="확대" title="확대" disabled={zoom === HEAT_ZOOMS.length - 1} onClick={() => setZoom(z => z + 1)}><Plus size={16}/></Button>
+        <Button variant="outline" size="icon" aria-label="화면에 맞춤(100%)" title="화면에 맞춤(100%)" disabled={zoom === 0} onClick={() => setZoom(0)}><RotateCcw size={16}/></Button>
+      </div>
+      {after}
     </div>
     <div ref={scroll} className="heat-map-scroll" style={{ maxHeight: box.height + 2 }} onMouseOver={showTip} onMouseLeave={hideTip} onScroll={hideTip}>
       <div className="heat-map-grid" onKeyDown={move}

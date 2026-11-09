@@ -2,7 +2,8 @@
 export function heatmapBackground(sigma: number | null): string | undefined {
   if (sigma === null) return undefined
   const strength = Math.min(3, Math.abs(sigma)) / 3 * 100
-  return `color-mix(in srgb, var(${sigma < 0 ? '--heatmap-low' : '--heatmap-high'}) ${strength}%, var(--surface))`
+  // 가운데 색은 --heatmap-mid(라이트는 흰 화면, 다크는 배경보다 밝은 회색: 기준 근처 칸이 검은 구멍처럼 보이지 않게)
+  return `color-mix(in srgb, var(${sigma < 0 ? '--heatmap-low' : '--heatmap-high'}) ${strength}%, var(--heatmap-mid, var(--surface)))`
 }
 
 // -494: 칸은 색만 칠한다. 100%(화면에 맞춤)는 모든 열이 가로로 들어오고, 행은 보이는 높이에 들어오면 모두 보인다(넘치면 세로 스크롤).
