@@ -72,10 +72,9 @@ export function AiAnalysisResult({ analysis, response, onEvidence, parsingIncomp
       {response.suspected_points.map((candidate, index) => <article className="actual-ai-candidate" key={`${candidate.text}-${index}`}>
         <div className="actual-ai-candidate-heading"><strong>후보 {index + 1}</strong><Badge variant="secondary">근거 {candidate.evidence_refs.length}건</Badge></div>
         <p>{candidate.text}</p>
-        <p className="actual-ai-relation">AI가 제시한 예상 확인 지점 · 물리적 원인 확정 아님</p>
         {candidate.evidence_refs[0] && <EvidenceLink response={response} reference={candidate.evidence_refs[0]} prefix="후보 원문" onEvidence={onEvidence}/>}<details><summary>연결된 근거 보기</summary><div className="actual-ai-links">{candidate.evidence_refs.map((reference, referenceIndex) => <EvidenceLink key={`${reference.event_id}-${referenceIndex}`} response={response} reference={reference} prefix="지지" onEvidence={onEvidence}/>)}</div></details>
       </article>)}
-      {!candidateCount && <p className="actual-ai-empty">제시된 원인 후보 없음 · 관측 사실과 원문 근거 먼저 확인</p>}
+      {!candidateCount && <p className="actual-ai-empty">원인 후보 없음</p>}
     </div>
 
     {(firstCheck || earliestReference) && <dl className="actual-ai-roles">
@@ -89,11 +88,11 @@ export function AiAnalysisResult({ analysis, response, onEvidence, parsingIncomp
     <section className="actual-ai-trace" aria-label="분석 기록">
       <div className="actual-ai-trace-heading"><strong>분석 기록</strong><span>인용 {response.evidence.length}개</span></div>
       <p>입력 {shown(response.usage.input_tokens)} 토큰 · 출력 {shown(response.usage.output_tokens)} 토큰</p>
-      {toby ? <TobyRetrievalHistory history={toby.retrieval_history}/> : <p className="actual-ai-contract-note">도구 조회 횟수와 모델에 전달된 원문 행 수는 제공되지 않음</p>}
+      {toby && <TobyRetrievalHistory history={toby.retrieval_history}/>}
     </section>
 
     <details className="actual-ai-limitations"><summary>분석 한계 · {response.limitations.length}개</summary>{response.limitations.length ? <ul>{response.limitations.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul> : <p>저장된 분석 한계 없음</p>}</details>
-    <details className="actual-ai-validation"><summary>분석 정보 · 저장된 검증 보고서</summary>
+    <details className="actual-ai-validation"><summary>분석 정보</summary>
       <dl className="actual-ai-roles"><dt>분석 ID</dt><dd>{analysis.analysis_id}</dd>
         <dt>작업 / 사건 ID</dt><dd>{analysis.job_id}<br/>{analysis.incident_id}</dd>
         <dt>요청 시각 (UTC)</dt><dd>{shown(analysis.requested_at)}</dd><dt>완료 시각 (UTC)</dt><dd>{shown(analysis.finished_at)}</dd>

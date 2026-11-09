@@ -38,7 +38,7 @@ test('2000-character contract counts Unicode code points like the server, includ
   f.model.setNote('😀'.repeat(2000));assert.equal(await f.model.save('note'),true);assert.equal([...f.calls[0].body.note].length,2000)
 })
 test('successful POST with failed detail lookup is not claimed as verified, and saved draft survives reconciliation',async()=>{
-  const f=fixture();await f.model.initialize();f.model.setNote('saved once');f.api.getIncident=async()=>fail('QUERY_BUDGET_EXCEEDED');assert.equal(await f.model.save('note'),false);assert.equal(f.calls.length,1);assert.equal(f.rows.length,1);assert.equal(f.model.snapshot().feedback.length,0);assert.equal(f.model.snapshot().note,'saved once');assert.match(f.model.snapshot().error,/저장 응답/);assert.equal(f.model.canWrite(),false)
+  const f=fixture();await f.model.initialize();f.model.setNote('saved once');f.api.getIncident=async()=>fail('QUERY_BUDGET_EXCEEDED');assert.equal(await f.model.save('note'),false);assert.equal(f.calls.length,1);assert.equal(f.rows.length,1);assert.equal(f.model.snapshot().feedback.length,0);assert.equal(f.model.snapshot().note,'saved once');assert.match(f.model.snapshot().error,/이력 확인 실패/);assert.equal(f.model.canWrite(),false)
   f.api.getIncident=async()=>ok(detail(f.rows));await f.model.refresh();assert.equal(f.model.snapshot().feedback.length,1);assert.equal(f.model.snapshot().note,'saved once');assert.equal(f.calls.length,1)
 })
 test('wrong action, note, timestamp or AI provenance in append reply is rejected before rendering success',async()=>{

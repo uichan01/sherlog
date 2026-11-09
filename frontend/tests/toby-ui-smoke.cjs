@@ -111,7 +111,6 @@ const api = (operation, input) => page.evaluate(async ({ operation, input }) => 
   await expect(panel).toContainText('최초 관측 신호')
   if (t.last_observed_event_id) {
     await expect(panel).toContainText('마지막 관측 위치')
-    await expect(panel).toContainText('PC 종료 원인을 뜻하지 않습니다')
   } else if (!['OPEN_AT_CAPTURE_END', 'END_NOT_RECORDED'].includes(t.incident_kind)) await expect(panel).not.toContainText('마지막 관측 위치')
   for (const candidate of t.cause_candidates) await expect(panel).toContainText(candidate.description)
   for (const item of t.findings) {
@@ -130,8 +129,8 @@ const api = (operation, input) => page.evaluate(async ({ operation, input }) => 
     for (const tool of new Set(t.retrieval_history.calls.map(call => call.tool))) await expect(panel).toContainText(tool)
     expect(await panel.locator('.actual-ai-tool-calls > li').count()).toBe(t.retrieval_history.calls.length)
     await panel.getByText('호출 인자 보기', { exact: true }).first().click()
-    await expect(panel).toContainText('임시 조회용 ID')
-  } else await expect(panel).toContainText('조회 기록이 저장되어 있지 않습니다')
+    await expect(panel.locator('.actual-ai-tool-calls pre').first()).toBeVisible()
+  } else await expect(panel).toContainText('조회 기록 없음')
   const first = t.sources.find(source => source.event_id === (t.primary_event_id ?? t.last_observed_event_id)) ?? t.sources[0]
   await panel.getByRole('button', { name: new RegExp(first.source_file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':' + first.line_no) }).first().click()
   await expect(main.getByRole('region', { name: '실제 원문 행', exact: true })).toBeVisible()

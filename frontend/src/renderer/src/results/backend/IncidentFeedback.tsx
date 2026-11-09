@@ -23,11 +23,11 @@ export function IncidentFeedback({ api, jobId, incidentId }: { api: FeedbackApi;
     <div className="incident-feedback-heading"><h3 id={headingId}>사용자 판단</h3>{(state.needsRefresh || state.error) && <Button variant="outline" size="sm" disabled={state.loading || state.saving} onClick={() => void model.refresh()}>이력 다시 불러오기</Button>}</div>
     {decision && <p className="incident-feedback-decision"><span>최근 판단</span><Badge variant="outline">{labels[decision.action]}</Badge>{state.needsRefresh && <span className="caption">새로 확인 필요</span>}</p>}
     {state.loading && <p role="status">판단 이력 조회 중…</p>}
-    {!state.loading && !state.needsRefresh && !writable && !state.saving && <p role="status">분석이 끝난 뒤 판단 기록 가능</p>}
+    {!state.loading && !state.needsRefresh && !writable && !state.saving && <p role="status">분석 완료 후 기록 가능</p>}
     {state.error && <p role="alert" className="incident-feedback-error">{state.error}</p>}
     <div className="incident-feedback-actions"><Button variant="outline" disabled={!writable} onClick={() => void save('confirmed')}><CheckCheckIcon aria-hidden="true"/>확인함</Button><Button variant="outline" disabled={!writable} onClick={() => void save('irrelevant')}><XCircleIcon aria-hidden="true"/>관련 없음</Button></div>
     <label htmlFor={noteId}>검토 메모 <span className="caption">최대 2000자</span></label>
-    <textarea ref={input} id={noteId} value={state.note} maxLength={4000} aria-invalid={Boolean(state.noteError)} aria-describedby={state.noteError ? errorId : undefined} disabled={state.saving} onChange={event => model.setNote(event.target.value)} placeholder="확인한 내용이나 추가로 볼 점"/>
+    <textarea ref={input} id={noteId} value={state.note} maxLength={4000} aria-invalid={Boolean(state.noteError)} aria-describedby={state.noteError ? errorId : undefined} disabled={state.saving} onChange={event => model.setNote(event.target.value)}/>
     {state.noteError && <p role="alert" id={errorId} className="incident-feedback-error">{state.noteError}</p>}
     <div className="incident-feedback-actions"><Button variant="outline" disabled={!writable} onClick={() => void save('note')}><MessageSquareIcon aria-hidden="true"/>메모 저장</Button><span className="caption">{[...state.note].length}/2000자</span></div>
     {state.saving && <p role="status">판단 저장 중…</p>}

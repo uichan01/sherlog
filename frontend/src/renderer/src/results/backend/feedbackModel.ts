@@ -16,11 +16,11 @@ interface State {
 }
 const terminal = (status: State['status']) => status === 'completed' || status === 'failed' || status === 'cancelled'
 const messages: Record<string, string> = {
-  JOB_ACTIVE: '분석 중 · 끝난 뒤 판단 기록 가능',
+  JOB_ACTIVE: '분석 중',
   RESOURCE_NOT_FOUND: '작업 또는 사건 없음(삭제됨)',
-  FEEDBACK_LIMIT_REACHED: '이 사건의 판단 기록 한도 도달 · 기존 이력은 볼 수 있음',
-  QUERY_BUDGET_EXCEEDED: '판단 이력 처리 한도 초과 · 이력 다시 불러오기',
-  VALIDATION_ERROR: '입력 확인 · 메모는 공백 제외 1~2000자',
+  FEEDBACK_LIMIT_REACHED: '판단 기록 한도 도달',
+  QUERY_BUDGET_EXCEEDED: '이력 다시 불러오기',
+  VALIDATION_ERROR: '메모 1~2000자',
   BACKEND_NOT_READY: '연결 확인 뒤 이력 다시 불러오기',
 }
 function value<T>(result: BackendResult<T>): T {
@@ -78,7 +78,7 @@ export class IncidentFeedbackModel {
     if (!this.canWrite()) return false
     const note = action === 'note' ? this.state.note.trim() : undefined
     if (action === 'note' && (!note || [...note].length > 2000)) {
-      this.patch({ noteError: '메모는 공백 제외 1~2000자', notice: '' }); return false
+      this.patch({ noteError: '메모 1~2000자', notice: '' }); return false
     }
     const serial = ++this.serial
     let acknowledged = false
@@ -96,7 +96,7 @@ export class IncidentFeedbackModel {
       this.patch({ feedback: structuredClone(current), note: action === 'note' ? '' : this.state.note, needsRefresh: false, notice: '판단 저장됨' })
       return true
     } catch (error) {
-      if (serial === this.serial) this.patch({ error: `${acknowledged ? '저장 응답은 받았으나 이력 확인 실패 · ' : ''}${error instanceof Error ? error.message : '저장 결과 확인 실패'} 입력 유지 · 이력을 다시 불러온 뒤 확인`, needsRefresh: true })
+      if (serial === this.serial) this.patch({ error: `${acknowledged ? '이력 확인 실패 · ' : ''}${error instanceof Error ? error.message : '저장 결과 확인 실패'} 입력 유지`, needsRefresh: true })
       return false
     } finally { if (serial === this.serial) this.patch({ saving: false }) }
   }

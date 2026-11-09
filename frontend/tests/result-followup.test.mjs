@@ -40,13 +40,13 @@ test('status read retries stop after three retries and selection clears them',as
 })
 test('AI input failures distinguish unclassified anchors from ambiguous incidents',()=>{
  const prefix='AI_INPUT_INVALID: 로그의 필수 시각·소속 또는 사건 연결을 확인하지 못해 분석 입력을 만들 수 없습니다. '
- assert.match(analysisFailure(prefix+'INCIDENT_ANCHOR_NOT_CLASSIFIED: missing','a'),/사건 후보로 분류되지 않음/)
- assert.match(analysisFailure(prefix+'INCIDENT_ANCHOR_AMBIGUOUS: duplicate','a'),/여러 AI 사건 후보/)
- assert.match(analysisFailure(prefix+'timestamp missing','a'),/시각을 확인하지 못함/)
+ assert.match(analysisFailure(prefix+'INCIDENT_ANCHOR_NOT_CLASSIFIED: missing'),/AI 사건 후보로 분류 안 됨/)
+ assert.match(analysisFailure(prefix+'INCIDENT_ANCHOR_AMBIGUOUS: duplicate'),/여러 사건 후보에 연결됨/)
+ assert.match(analysisFailure(prefix+'timestamp missing'),/근거 시각 확인 실패/)
 })
 test('real incident filters and opaque cursors, partial coverage and null classification preserved; no AI auto-call',async()=>{const f=fixture();await f.model.list({execution_id:'p',candidate_type:'error'},'opaque');assert.deepEqual(f.calls[0].query,{execution_id:'p',candidate_type:'error',limit:100,cursor:'opaque'});assert.equal(f.model.snapshot().incidents.data.items[0].classification,null);await f.model.select('i');assert.equal(f.model.snapshot().incident.data.incident.metrics.zero,0);assert.equal(f.model.snapshot().analyses.data.items.length,0)})
 test('opening a process-scoped anomaly view requests incidents for that process',async()=>{const f=fixture();await f.model.initialize({execution_id:'p'});assert.equal(f.calls[0].query.execution_id,'p');assert.equal(f.model.snapshot().query.execution_id,'p')})
-test('empty/no-files and stale cursor errors never become a normal analysis',async()=>{const f=fixture();f.api.listIncidents=async()=>ok({items:[],coverage:[{state:'no_files'}],page});await f.model.list();assert.equal(f.model.snapshot().incidents.data.coverage[0].state,'no_files');f.api.listIncidents=async()=>fail('CURSOR_STALE');await f.model.list();assert.equal(f.model.snapshot().incidents.data,null);assert.match(f.model.snapshot().incidents.error,/첫 페이지/)})
+test('empty/no-files and stale cursor errors never become a normal analysis',async()=>{const f=fixture();f.api.listIncidents=async()=>ok({items:[],coverage:[{state:'no_files'}],page});await f.model.list();assert.equal(f.model.snapshot().incidents.data.coverage[0].state,'no_files');f.api.listIncidents=async()=>fail('CURSOR_STALE');await f.model.list();assert.equal(f.model.snapshot().incidents.data,null);assert.match(f.model.snapshot().incidents.error,/목록 변경됨/)})
 test('foreign incidents, duplicate IDs and wrong-filter response rejected',async()=>{for(const items of [[{...item('i'),job_id:'other'}],[item('i'),item('i')],[{...item('i'),candidate_type:'alarm'}]]){const f=fixture();f.api.listIncidents=async()=>ok({items,coverage:[],page});await f.model.list({candidate_type:'error'});assert.equal(f.model.snapshot().incidents.data,null);assert.ok(f.model.snapshot().incidents.error)}})
 test('late incident/detail/history and disposed responses cannot replace new selection',async()=>{const f=fixture(),d=defer();f.api.getIncident=()=>d.promise;const wait=f.model.select('old');await f.model.list();d.resolve(ok(detail('old')));await wait;assert.equal(f.model.snapshot().incident.data,null);assert.equal(f.model.snapshot().incidentId,'');const d2=defer();f.api.listIncidents=()=>d2.promise;const pending=f.model.list();f.model.dispose();d2.resolve(ok({items:[item('i')],coverage:[],page}));await pending;assert.equal(f.model.snapshot().incidents.data,null)})
 test('explicit AI unavailable failures retain incident and do not fabricate an accepted request',async()=>{for(const code of ['AI_UNAVAILABLE','ANALYSIS_IN_PROGRESS','TOKEN_BUDGET_EXCEEDED']){const f=fixture();f.api.createAnalysis=async()=>fail(code);await f.model.select('i');await f.model.mutate('create','selection');assert.ok(f.model.snapshot().actionError);assert.equal(f.model.snapshot().analysis.data,null);assert.equal(f.model.snapshot().incidentId,'i')}})
@@ -165,7 +165,7 @@ test('orphan executions and missing execution references explain why a process t
   const f=fixture();f.api.getIncident=async()=>ok({...detail('i'),incident:{...item('i'),execution_id:id}})
   f.api.getExecution=async()=>ok(executionRow('fn','function'))
   await f.model.select('i');await settleTimeline(f.model)
-  assert.equal(f.model.snapshot().timelineProcess.data,null);assert.match(f.model.snapshot().timelineProcess.error,/공정에 연결되지/);f.model.dispose()
+  assert.equal(f.model.snapshot().timelineProcess.data,null);assert.match(f.model.snapshot().timelineProcess.error,/공정 미연결/);f.model.dispose()
  }
 })
 test('invalid, cyclic, missing and foreign parent chains never become a timeline target',async()=>{

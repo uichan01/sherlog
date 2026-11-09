@@ -51,7 +51,7 @@ async function launch() {
   for (const index of [2, 4]) {
     await choose(index) // standalone Function, no execution
     await expect(timelineButton).toBeDisabled()
-    await expect(incidents).toContainText('공정에 연결되지 않은')
+    await expect(incidents).toContainText('공정 미연결')
     await incidents.getByRole('button', { name: '확인 지점 보기', exact: true }).click()
     const popup = page.getByRole('dialog', { name: '원문 근거', exact: true })
     await expect(popup.getByRole('region', { name: '실제 원문 행', exact: true })).toBeVisible()
