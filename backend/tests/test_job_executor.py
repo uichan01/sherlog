@@ -87,6 +87,50 @@ def test_target_day_processes_are_stored_and_the_job_completes(ready, mode):
         assert len(response.json()['items']) == (2 if path.endswith('executions') else 1)
 
 
+def test_every_file_and_line_of_the_day_is_stored_or_reported(ready):
+    """-231: disk -> catalog -> log_file -> stats -> parsed_event lose nothing without a recorded reason.
+
+    Every target-day file has a log_file row (an unknown name fails as UNKNOWN_LOG_TYPE with an issue). Every physical
+    line of a read file is ok/partial/unparsed/continued/blank and every counted event is a stored row. A next-day file
+    that was not read starts after the observation end, and lines after the end stay stored (only executions anchored
+    there are left to the next day's job).
+    """
+    from collections import Counter
+
+    _, _, site, _ = ready
+    day_inputs(site)
+    day = site / '20261006' / 'PM1'
+    (day / 'sub_05.log').write_bytes(b'[2026-10-06 05:00:00.000][PM6] OK a\r\n\r\n \t\r\n' + b'\0' * 8 + b' \r\n'
+                                     b'[2026-10-06 05:00:01.000][PM6] stray\r\n[2026-10-06 05:00:02.000][PM6] OK tail')
+    (day / 'sub_05_1.log').write_bytes(b'[2026-10-06 05:30:00.000][PM6] OK split\n')  # size-split name: no file rule
+    write(site, '20261007', 'sub_01.log', [('01:00:00.000', 'OK tomorrow')])
+    client, runtime, _, _, ctx = started(ready, allow_alarm_unavailable=True)
+    call(client, run_job, ctx)
+
+    job = rows(runtime)[0]
+    end = json.loads(job['config_json'])['observation_end']
+    files = {r['source_file']: r for r in rows(runtime, 'log_file')}
+    events = rows(runtime, 'parsed_event')
+    stored = Counter(r['file_id'] for r in events)
+    assert {f'20261006/PM1/{p.name}' for p in day.iterdir()} <= files.keys()
+    unread = [p.name for p in (site / '20261007' / 'PM1').iterdir() if f'20261007/PM1/{p.name}' not in files]
+    assert unread == ['sub_01.log'] and f'2026-10-07T{unread[0][-6:-4]}:00:00' > end
+    for name, r in files.items():
+        meta = json.loads(r['parse_stats_json'])
+        if r['log_type'] is None:
+            assert (name, meta['state'], meta['error'], stored[r['file_id']]) == ('20261006/PM1/sub_05_1.log', 'failed', 'UNKNOWN_LOG_TYPE', 0)
+            continue
+        data, s = (site / name).read_bytes(), meta['stats']
+        assert (meta['state'], r['size_bytes'], r['line_count'], r['read_offset']) == (
+            'parsed', len(data), data.count(b'\n'), data.rfind(b'\n') + 1), name
+        assert s['ok'] + s['partial'] + s['unparsed'] + s['continued'] + s['blank'] == data.count(b'\n') + (not data.endswith(b'\n')), name
+        assert stored[r['file_id']] == s['ok'] + s['partial'] + s['unparsed'], name
+    assert json.loads(files['20261006/PM1/sub_05.log']['parse_stats_json'])['stats']['blank'] == 2
+    assert {'UNKNOWN_FILES', 'UNKNOWN_LOG_TYPE'} <= {i['code'] for i in json.loads(job['error_json'])['issues']}
+    late = {r['event_id'] for r in events if r['ts'] and r['ts'] > end}
+    assert late and not late & {r['start_event_id'] for r in rows(runtime, 'execution')}
+
+
 def generated(running, tmp_path, scenario):
     """Point the module (and its equipment alarm root) at one generator day with the approved dummy_etch profile."""
     from api.settings_models import RootConfig

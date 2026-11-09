@@ -191,11 +191,12 @@ class ParseStats(BaseModel):
     partial: int = Field(ge=0)
     unparsed: int = Field(ge=0)
     continued: int = Field(default=0, ge=0)  # continuation으로 앞 기록에 붙인 줄. 줄 머리가 조금 다른 줄도 여기에 숨을 수 있다
+    blank: int = Field(default=0, ge=0)  # 이벤트를 만들지 않은 빈 줄(공백뿐인 줄 포함). total + blank = 읽은 원문 줄 수(-231)
     unparsed_reasons: Dict[str, int] = {}
     rule_hits: Dict[str, int] = {}
     elapsed_ms: float = Field(ge=0)
 
     @property
     def total(self) -> int:
-        """빈 줄을 뺀 전체 줄 수. 앞 기록에 붙인 줄도 센다(-146부터 빈 줄은 이벤트도 통계도 만들지 않는다)."""
+        """빈 줄을 뺀 전체 줄 수. 앞 기록에 붙인 줄도 센다(-146부터 빈 줄은 이벤트를 만들지 않고, -231부터 blank로만 센다)."""
         return self.ok + self.partial + self.unparsed + self.continued

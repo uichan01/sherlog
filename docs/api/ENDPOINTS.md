@@ -1010,6 +1010,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `partial` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `unparsed` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `continued` | integer | 아니오 |  기본값: 0 |
+| `blank` | integer | 아니오 |  기본값: 0 |
 | `unparsed_reasons` | object | 아니오 |  기본값: {} |
 | `rule_hits` | object | 아니오 |  기본값: {} |
 | `elapsed_ms` | number | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
