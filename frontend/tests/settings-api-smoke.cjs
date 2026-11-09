@@ -39,7 +39,7 @@ const settings=async page=>{await page.getByRole('navigation',{name:'분석 메�
  const alarmFolder=join(directory,'PM1_alarm');mkdirSync(alarmFolder,{recursive:true})
  await app.evaluate(({dialog},path)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path]})},alarmFolder)
  const alarm=main.locator('fieldset').filter({hasText:'EQ-01'});await alarm.getByRole('button',{name:/ 알람 폴더 선택$/}).click()
- await expect(main).toContainText('알람 경로 저장');await expect(alarm).toContainText('파일 이름 규칙 {날짜}.log');await expect(main.getByText('마스킹 정보 (선택)')).toHaveCount(0)
+ await expect(main).toContainText('알람 경로 저장');await expect(alarm).toContainText('파일명 규칙: {날짜}.log');await expect(main.getByText('마스킹 정보 (선택)')).toHaveCount(0)
  saved=await page.evaluate(()=>window.sherlog.backend.getSettings({}));expect(saved.data.modules[0].alarm_root).toMatchObject({path_template:join(alarmFolder,'{날짜}.log'),masking_scope:''})
  // -315: delete saves at once and 모듈 추가 stays usable (no hidden 설정 저장)
  await main.getByRole('button',{name:'모듈 추가',exact:true}).click();const extra=page.getByRole('dialog',{name:'모듈 추가',exact:true})

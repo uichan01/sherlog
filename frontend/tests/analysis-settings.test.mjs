@@ -55,6 +55,14 @@ test('names/default references and numeric ranges block invalid draft',()=>{
 test('dirty/discard and leave confirmation preserve last saved state',()=>{
  const m=new SettingsModel(adapter(),initialSettings());assert.equal(m.dirty(),false);m.edit('deviationPercent',8);assert.equal(m.requestLeave(),false);assert.equal(m.snapshot().leaveRequested,true);m.cancelLeave();assert.equal(m.dirty(),true);m.discard();assert.equal(m.snapshot().draft.deviationPercent,5);assert.equal(m.requestLeave(),true);m.dispose()
 })
+test('-391: 되돌리기 checks the connection column again and a save in a conflict says why',async()=>{
+ let checks=0;const a=adapter(),check=a.check;a.check=async(...args)=>{checks++;return check(...args)}
+ const m=new SettingsModel(a,initialSettings());await m.check(m.snapshot().draft.modules[0].id);assert.equal(checks,1)
+ m.edit('deviationPercent',8);m.discard();assert.deepEqual(m.snapshot().checks,{})
+ await new Promise(r=>setTimeout(r,0));assert.equal(checks,1+m.snapshot().draft.modules.length);assert.ok(Object.values(m.snapshot().checks).every(row=>row?.status==='available'))
+ a.save=async()=>{throw Object.assign(Error('conflict'),{conflict:true})};m.edit('deviationPercent',8);assert.equal(await m.save(),false);assert.equal(m.snapshot().conflict,true)
+ m.edit('deviationPercent',9);assert.equal(m.snapshot().error,'');assert.equal(await m.save(),false);assert.match(m.snapshot().error,/최신 설정/);assert.equal(m.snapshot().draft.deviationPercent,9);m.dispose()
+})
 test('save is immutable, duplicate start blocked and future capture cannot alter old snapshot',async()=>{
  const task=deferred();let calls=0;const a=adapter();a.save=async(data,revision)=>{calls++;await task.promise;return {version:1,source:'mock',revision:revision+1,data}};const m=new SettingsModel(a,initialSettings());m.edit('deviationPercent',8);const save=m.save();await m.save();m.edit('deviationPercent',20);assert.equal(calls,1);task.resolve();await save;assert.equal(m.snapshot().saved.data.deviationPercent,8);const old=m.capture();m.edit('deviationPercent',9);await m.save();assert.equal(old.data.deviationPercent,8);const copy=m.capture();copy.data.modules[0].name='changed';assert.equal(m.capture().data.modules[0].name,'Module1');m.dispose()
 })
