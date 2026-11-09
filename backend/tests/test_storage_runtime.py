@@ -339,6 +339,46 @@ def test_foreign_key_corruption_is_detected_on_startup(tmp_path):
     assert error.value.code == 'DB_CORRUPT'
 
 
+def test_existing_result_startup_stays_within_one_integrity_traversal_work_budget(tmp_path, monkeypatch):
+    settings = DatabaseSettings(tmp_path)
+    with Database(settings) as db:
+        db.write(seed)
+        def samples(unit):
+            unit.execute("UPDATE log_file SET size_bytes=1000000 WHERE job_id='j1'")
+            unit.executemany('''INSERT INTO parsed_event(job_id,event_id,file_id,execution_id,byte_offset,event_type,ts,message,parse_status)
+                VALUES ('j1',?,'f1','x1',?,'param','2026-10-06T18:00:00.5','synthetic','ok')''',
+                [(f'Module1/test.log:{number+3}', (number+2)*100) for number in range(8000)])
+        db.write(samples)
+    single_pass_steps = 0
+    def measure():
+        nonlocal single_pass_steps
+        single_pass_steps += 1000
+        return 0
+    with closing(sqlite3.connect((tmp_path/'sherlog.db').as_uri()+'?mode=ro', uri=True)) as check:
+        check.set_progress_handler(measure, 1000)
+        assert check.execute('PRAGMA foreign_key_check').fetchone() is None
+    assert single_pass_steps > 50000
+    # Bound actual VM work, not wall time: reopening may validate all references
+    # once plus metadata/setup work, even as result rows grow. Never skip checks.
+    budget = single_pass_steps + max(50000, single_pass_steps//4)
+    startup_steps = 0
+    def progress():
+        nonlocal startup_steps
+        startup_steps += 1000
+        return int(startup_steps > budget)
+    original = Database._connect
+    def bounded_connect(self, *args, **kwargs):
+        connection = original(self, *args, **kwargs)
+        connection.set_progress_handler(progress, 1000)
+        return connection
+    monkeypatch.setattr(Database, '_connect', bounded_connect)
+    with Database(settings) as reopened:
+        assert reopened.is_ready()
+        with reopened.reader() as reader:
+            assert reader.scalar('SELECT count(*) FROM parsed_event') == 8002
+            assert reader.scalar("SELECT ts FROM parsed_event WHERE event_id='Module1/test.log:8002'") == '2026-10-06T18:00:00.5'
+
+
 def test_same_process_and_path_alias_cannot_own_same_db(database):
     alias = database.path.parent / 'unused' / '..'
     with pytest.raises(StorageError) as error:

@@ -220,7 +220,10 @@ class Database:
             except BaseException:
                 connection.rollback()
                 raise
-        self._verify(connection, sql)
+            self._verify(connection, sql)
+        # Existing results were fully checked by the read-only probe while the
+        # owner lock is held, before any writable handle or repository access.
+        # Do not scan all stored foreign-key references a second time here.
         if connection.execute('PRAGMA journal_mode=WAL').fetchone()[0] != 'wal':
             raise StorageError('DB_NOT_READY')
         # Connection-local guards disappear at close; shipped main DDL/version
