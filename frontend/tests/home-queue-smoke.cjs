@@ -50,7 +50,7 @@ async function capture(name){
  await expect(queue.locator('[data-queue-job-id="q2"]')).toContainText('대기 1번째');expect(await app.evaluate(()=>globalThis.__homeQueue.cancelCalls)).toBe(2)
  await app.evaluate(()=>{globalThis.__homeQueue.cancelPending=true})
  await queue.getByRole('button',{name:'run 취소',exact:true}).click();await cancel.getByRole('button',{name:'분석 취소',exact:true}).focus();await page.keyboard.press('Enter')
- await expect(cancel).not.toBeVisible();await expect(queue).toContainText('취소 요청됨 · 서버 확정 대기');await expect(queue.getByRole('button',{name:'run 취소',exact:true})).toBeDisabled()
+ await expect(cancel).not.toBeVisible();await expect(queue).toContainText('취소 요청됨');await expect(queue.getByRole('button',{name:'run 취소',exact:true})).toBeDisabled()
  await capture('cancel-pending');await page.waitForTimeout(3500);expect(await app.evaluate(()=>globalThis.__homeQueue.cancelCalls)).toBe(3)
  await app.evaluate(()=>{const s=globalThis.__homeQueue;s.jobs.find(j=>j.job_id==='run').status='completed';Object.assign(s.jobs.find(j=>j.job_id==='q2'),{status:'analyzing',stage:'analysis',progress:75})})
  await expect(queue.locator('li')).toHaveCount(1,{timeout:8000});await expect(queue.getByRole('progressbar')).toHaveAttribute('aria-valuenow','75')

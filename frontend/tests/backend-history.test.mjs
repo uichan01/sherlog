@@ -68,7 +68,7 @@ test('calendar-only budget, cursor, page, response and transport failures preser
   assert.equal(m.snapshot().loading,false,failure);assert.equal(m.snapshot().error,'',failure)
   assert.deepEqual(m.snapshot().rows.map(row=>row.id),['later'],failure)
   assert.deepEqual(m.snapshot().calendarDates,['20261006','20261014'],failure)
-  assert.match(m.snapshot().calendarError,/마지막/,failure)
+  assert.match(m.snapshot().calendarError,/갱신 실패/,failure)
   assert.doesNotMatch(m.snapshot().calendarError,/private|날짜나 모듈/,failure)
   assert.deepEqual(m.snapshot().activeRows.map(row=>row.job_id),['waiting'],failure)
   broken=false;await m.refresh();assert.equal(m.snapshot().calendarError,'',failure)
@@ -85,11 +85,11 @@ test('failed calendar reads never show dates cached for a different module/statu
  }))
  await m.refresh();m.setFilter({start:'2026-10-20',end:'2026-10-20',module:'m2',status:'failed',mode:'process_index'});await tick()
  assert.equal(m.snapshot().error,'');assert.deepEqual(m.snapshot().rows.map(row=>row.id),['filtered'])
- assert.deepEqual(m.snapshot().calendarDates,[]);assert.match(m.snapshot().calendarError,/불러오지 못/);m.dispose()
+ assert.deepEqual(m.snapshot().calendarDates,[]);assert.match(m.snapshot().calendarError,/불러오기 실패/);m.dispose()
 })
 test('stale server cursor restarts the full collection once',async()=>{
  let starts=0;const calls=[],m=new BackendHistoryModel(api(async({query})=>{if(query.status)return ok();calls.push(query.cursor);if(!query.cursor){starts++;return ok([job(`a${starts}`)],{next_cursor:'next'})}return starts===1?failed('CURSOR_STALE'):ok([job('b')])}));await m.refresh()
- assert.deepEqual(calls,[undefined,'next',undefined,'next']);assert.deepEqual(m.snapshot().rows.map(row=>row.id),['a2','b']);assert.match(m.snapshot().notice,/첫 페이지/);m.dispose()
+ assert.deepEqual(calls,[undefined,'next',undefined,'next']);assert.deepEqual(m.snapshot().rows.map(row=>row.id),['a2','b']);assert.match(m.snapshot().notice,/목록 갱신/);m.dispose()
 })
 test('filter changes and disposal ignore late responses; invalid ranges do not query',async()=>{
  const old=pending();let count=0;const m=new BackendHistoryModel(api(async({query})=>query.status?ok():++count===1?old.promise:ok([job('new')])));const reading=m.refresh();await tick();m.setFilter({module:'m1'});await tick();old.resolve(ok([job('old')]));await reading;assert.equal(m.snapshot().rows[0].id,'new');m.setFilter({start:'2026-11-01',end:'2026-10-01'});await tick();assert.match(m.snapshot().error,/끝 날짜/);assert.equal(count,2);m.dispose()
@@ -155,7 +155,7 @@ test('queue failures preserve last confirmed rows and retry reads without retryi
  const a=api(async({query})=>query.status?broken?failed('ROOT_UNAVAILABLE',503):ok(query.mode==='full'&&query.status==='queued'?[q]:[]):ok())
  a.cancelJob=async()=>{writes++;return failed('BACKEND_REQUEST_TIMEOUT',0)}
  const m=new BackendHistoryModel(a);await m.refresh();assert.equal(m.snapshot().activeRows.length,1)
- broken=true;await m.refresh();assert.equal(m.snapshot().activeRows.length,1);assert.match(m.snapshot().queueError,/마지막/)
+ broken=true;await m.refresh();assert.equal(m.snapshot().activeRows.length,1);assert.match(m.snapshot().queueError,/확인 실패/)
  assert.equal(await m.cancel('queue'),false);assert.equal(writes,1);assert.equal(m.snapshot().activeRows.length,1);m.dispose()
 })
 
