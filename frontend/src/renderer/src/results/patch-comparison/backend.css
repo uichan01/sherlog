@@ -47,7 +47,7 @@
 .backend-patch .patch-panel>.backend-patch-empty { min-height:52px;margin:0;padding:var(--space-3) var(--space-4);display:flex;align-items:center;box-sizing:border-box; }
 .backend-patch .patch-table-scroll { max-height:560px; overflow:auto; }
 .backend-patch .sl-table { min-width:680px; }
-.backend-patch .sl-table th,.backend-patch .sl-table td { max-width:360px; padding:13px 16px!important; white-space:normal; overflow-wrap:anywhere; font-size:13px!important; }
+.backend-patch .sl-table th,.backend-patch .sl-table td { max-width:360px; padding:var(--space-2) 16px!important; white-space:normal; overflow-wrap:anywhere; font-size:13px!important; }
 .backend-patch .sl-table tbody th>span,.backend-patch-band>span { display:block; margin-top:var(--space-1); color:var(--fg-secondary); font-size:11px; font-weight:400; }
 .backend-patch .patch-events tbody tr { cursor:default; }
 .backend-patch .patch-events tbody tr:hover { background:var(--surface-subtle); }

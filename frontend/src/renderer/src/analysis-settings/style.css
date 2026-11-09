@@ -9,7 +9,7 @@
 .settings-tabs .sl-tab:focus-visible { outline-offset: -2px; border-radius: var(--radius-s); }
 .settings-panel { border: 1px solid var(--line); background: var(--surface); padding: var(--space-4); gap: var(--space-3); box-shadow: none; }
 .settings-table-wrap { overflow-x: auto; }.settings-table { min-width: 800px; width: 100%; table-layout: fixed; }
-.settings-main .settings-table th, .settings-main .settings-table td { padding: var(--space-3); white-space: normal; vertical-align: top; overflow-wrap: anywhere; }
+.settings-main .settings-table th, .settings-main .settings-table td { padding: var(--space-2) var(--space-3); white-space: normal; vertical-align: top; overflow-wrap: anywhere; }
 .settings-table th:nth-child(1) { width: 20%; }.settings-table th:nth-child(2) { width: 46%; }.settings-table th:nth-child(3) { width: 16%; }.settings-table th:nth-child(4) { width: 18%; }
 .settings-field { display: flex; flex-direction: column; gap: var(--space-2); font-size: 14px; min-width: 0; }
 .settings-field input { background: var(--fill-weak); color: var(--fg); border: 1px solid var(--line-control); border-radius: var(--radius-m); padding: 6px 8px; height: var(--control-m); min-width: 0; width: 100%; font: inherit; }
@@ -25,7 +25,7 @@
 .settings-main .sh-button[data-variant='outline'] { border: 1px solid var(--line-control); }
 @media(max-width:700px) { .settings-defaults { grid-template-columns: 1fr; } }
 
-.settings-main .settings-table td { vertical-align: middle; padding-block: var(--space-2); font-size: 13px; }
+.settings-main .settings-table td { vertical-align: middle; padding-block: var(--space-1); font-size: 13px; }
 .settings-main .settings-table td.mono-2 { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 13px; }
 .settings-main .settings-table td .caption { display: block; margin-top: var(--space-1); font-size: 11px; }
 .settings-row-actions { display: flex; gap: var(--space-1); flex-wrap: nowrap; }
@@ -59,7 +59,7 @@
 .settings-profile-default-action { display:grid;grid-template-columns:minmax(220px,360px) auto;align-items:end;gap:var(--space-6);padding:2px; }
 .settings-profile-pagination { display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap;padding:2px; }
 .settings-profiles [data-slot='select-trigger'] { padding:var(--space-2) 34px var(--space-2) var(--space-2);border:1px solid var(--line-control);border-radius:var(--radius-m);color:var(--fg);background:var(--fill-weak);max-width:100%; }
-.settings-profiles table { width:100%;font-size:13px; }.settings-profiles th,.settings-profiles td { padding:var(--space-3);overflow-wrap:anywhere; }.settings-profiles tr[aria-selected='true'] { background:var(--accent-weak); }
+.settings-profiles table { width:100%;font-size:13px; }.settings-profiles th,.settings-profiles td { padding:var(--space-2) var(--space-3);overflow-wrap:anywhere; }.settings-profiles tr[aria-selected='true'] { background:var(--accent-weak); }
 .settings-profile-scroll { max-height:350px;overflow:auto; }.settings-profile-scroll th { position:sticky;top:0;background:var(--surface-subtle); }.settings-profiles pre { white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;font:13px/1.6 var(--font-mono); }
 
 .settings-alarm-panel > fieldset { min-width:0; border:1px solid var(--line); border-radius:var(--radius-m); padding:var(--space-4); margin-top:var(--space-3); }

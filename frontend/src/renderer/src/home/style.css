@@ -130,7 +130,7 @@
 .home-history thead,
 .home-history tr { position: relative; }
 .home-main .home-history th,
-.home-main .home-history td { text-align: left; font-size: 11px; padding: var(--space-3); vertical-align: middle; max-width: 180px; overflow-wrap: anywhere; border: 0; }
+.home-main .home-history td { text-align: left; font-size: 11px; padding: var(--space-2) var(--space-3); vertical-align: middle; max-width: 180px; overflow-wrap: anywhere; border: 0; }
 .home-main .home-history td { white-space: normal; }
 .home-main .home-history th:nth-child(1),
 .home-main .home-history td:nth-child(1),

@@ -14,7 +14,7 @@
 .profile-selection-row > button { margin-left: auto; }
 .profile-table-scroll { overflow-x: auto; }
 .profile-results { min-width: 920px; }
-.profile-results td, .profile-results tbody th { padding: var(--space-3) var(--space-2); border-bottom: 0; vertical-align: middle; }
+.profile-results td, .profile-results tbody th { padding: var(--space-2); border-bottom: 0; vertical-align: middle; }
 .profile-results th { text-align: left; }
 .profile-results td:nth-child(2) { overflow-wrap: anywhere; max-width: 340px; }
 .profile-results tbody tr { position: relative; }

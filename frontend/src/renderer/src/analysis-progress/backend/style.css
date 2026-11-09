@@ -18,7 +18,7 @@
 .backend-job-scroll { overflow:auto;max-height:400px; }.backend-job-scroll table { min-width:800px;width:100%; }
 .backend-job-scroll thead th { position:sticky;top:0;background:var(--surface-subtle); }
 .backend-job-scroll .sl-table th,
-.backend-job-scroll .sl-table td { height:52px; padding-block:var(--space-3); vertical-align:middle; }
+.backend-job-scroll .sl-table td { height:auto; padding-block:var(--space-1); vertical-align:middle; }
 .backend-job-scroll .sl-table details > summary { min-height:28px; display:flex; align-items:center; }
 .backend-job-scroll .sl-table details[open] { padding-block:var(--space-1); }
 .backend-job-scroll .sl-table pre { margin:var(--space-2) 0 0; padding:var(--space-3); border-radius:var(--radius-s); background:var(--surface-subtle); }
