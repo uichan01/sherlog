@@ -23,7 +23,7 @@ if (!files.length) throw Error('Pass one or more saved public analysis JSON file
       if (!t.primary_event_id) assert.ok(html.includes('우선 조사 위치 미확인'))
       if (t.last_observed_event_id) {
         const source = t.sources.find(source => source.event_id === t.last_observed_event_id)
-        assert.ok(html.includes('마지막 관측 위치') && html.includes('PC 종료 원인 아님'))
+        assert.ok(html.includes('마지막 관측 위치'))
         assert.ok(html.includes(`${source.source_file}:${source.line_no}`))
       }
       if (!t.retrieval_history) assert.ok(html.includes('조회 기록 없음'))

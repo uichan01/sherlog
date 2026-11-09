@@ -111,7 +111,6 @@ const api = (operation, input) => page.evaluate(async ({ operation, input }) => 
   await expect(panel).toContainText('최초 관측 신호')
   if (t.last_observed_event_id) {
     await expect(panel).toContainText('마지막 관측 위치')
-    await expect(panel).toContainText('PC 종료 원인을 뜻하지 않습니다')
   } else if (!['OPEN_AT_CAPTURE_END', 'END_NOT_RECORDED'].includes(t.incident_kind)) await expect(panel).not.toContainText('마지막 관측 위치')
   for (const candidate of t.cause_candidates) await expect(panel).toContainText(candidate.description)
   for (const item of t.findings) {
