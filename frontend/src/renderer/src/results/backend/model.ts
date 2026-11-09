@@ -1,5 +1,5 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
-import type { ApiJobProgress, ApiJobSummary, ApiExecution, ApiExecutionPage, ApiTimeline, ApiEventDetail, ApiSourceExcerpt, BackendOperations } from '../../../../shared/api-types.ts'
+import type { ApiJobProgress, ApiJobSummary, ApiExecution, ApiExecutionPage, ApiTimeline, ApiEventDetail, ApiEventRecord, ApiSourceExcerpt, BackendOperations } from '../../../../shared/api-types.ts'
 
 export type ResultApi=Pick<BackendApi,'getJobSummary'|'listExecutions'|'getExecution'|'getTimeline'|'getEvent'|'getSource'>
 export type ExecutionQuery=NonNullable<BackendOperations['listExecutions']['input']['query']>
@@ -28,6 +28,16 @@ export function parseTime(text:string):string|undefined|null{const t=text.trim()
   const [,y,mo,d,h,mi,sec='00']=m,days=new Date(Number(y),Number(mo),0).getDate()
   if(Number(mo)<1||Number(mo)>12||Number(d)<1||Number(d)>days||Number(h)>23||Number(mi)>59||Number(sec)>59)return null
   return `${y}-${mo}-${d}T${h}:${mi}:${sec}`}
+// -405: the sequence log repeats submodule lines. On screen each such pair is one row (the submodule record, with the
+// sequence copy as its twin); a sequence line without a twin on this page stays its own row. CSV and the API keep both.
+export type TimelineRow={record:ApiEventRecord;twin?:ApiEventRecord}
+export function pairTimelineRows(items:ApiEventRecord[]):TimelineRow[]{
+  const key=(r:ApiEventRecord)=>JSON.stringify([r.event.ts,r.event.level,r.event.submodule,r.event.event_type,r.event.message])
+  const rows:TimelineRow[]=items.map(record=>({record})),open=new Map<string,number[]>(),paired=new Set<number>()
+  items.forEach((r,i)=>{if(r.event.log_type==='submodule'&&r.event.ts){const k=key(r);open.set(k,[...(open.get(k)??[]),i])}})
+  items.forEach((r,i)=>{if(r.event.log_type!=='sequence'||!r.event.ts)return;const j=open.get(key(r))?.shift();if(j===undefined)return;rows[j].twin=r;paired.add(i)})
+  return rows.filter((_,i)=>!paired.has(i))
+}
 // -359: log types that actually exist in this job, for the timeline filter (files are few per day; bounded pages)
 export async function jobLogTypes(api:Pick<BackendApi,'listJobFiles'>,jobId:string,maxPages=20):Promise<string[]>{
   const types=new Set<string>();let cursor:string|null=null

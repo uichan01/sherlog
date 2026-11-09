@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BackendResultModel,attribute,duration,clockTime,shortDuration,jobLogTypes,processSubmodules,displayTime,parseTime } from '../src/renderer/src/results/backend/model.ts'
+import { BackendResultModel,attribute,duration,clockTime,shortDuration,jobLogTypes,pairTimelineRows,processSubmodules,displayTime,parseTime } from '../src/renderer/src/results/backend/model.ts'
 const ok=data=>({ok:true,status:200,data,etag:null}),fail=(code,status=409)=>({ok:false,status,error:{code}})
 const page={next_cursor:null,previous_cursor:null,provisional:false}
 const job={job_id:'j1',module_id:'Module1',equipment_id:'EQ1',pm:'Module1',target_date:'20261006',profile_version:'v1',mode:'full',status:'cancelled'}
@@ -137,4 +137,17 @@ test('-371 filter times show and parse as 24h YYYY-MM-DD HH:MM:SS',()=>{
  assert.equal(parseTime(''),undefined)  // empty clears the bound
  for(const bad of ['2026-10-06','2026-13-01 00:00:00','2026-02-30 10:00:00','2026-10-06 24:00:00','2026/10/06 10:00:00','오후 04:00'])assert.equal(parseTime(bad),null,bad)
  assert.equal(parseTime('2028-02-29 23:59:59'),'2028-02-29T23:59:59')  // leap day
+})
+test('-405: a sequence line that repeats a submodule line becomes that row\'s twin; the rest stay as rows in order',()=>{
+ const ev=(id,log_type,message,ts='2026-10-06T18:31:39.609',extra={})=>({job_id:'j1',file_id:id,execution_id:'p1',event:{event_id:id,log_type,ts,level:'INFO',submodule:'S8',event_type:'function_end',message,source_file:`${log_type}.log`,line_no:1,...extra}})
+ const rows=pairTimelineRows([
+  ev('q1','sequence','End A'),ev('s1','submodule','End A'),    // sequence first, same time: paired
+  ev('s2','submodule','End A'),                                 // a second identical submodule line has no twin left
+  ev('q2','sequence','only in sequence'),                       // no submodule copy: stays
+  ev('s3','submodule','End B'),ev('q3','sequence','End B','2026-10-06T18:31:40.000'),  // other time: not a twin
+  ev('s4','submodule','End C',undefined,{level:'ERROR'}),ev('q4','sequence','End C'),  // other level: not a twin
+  ev('s5','submodule','x',null),ev('q5','sequence','x',null),   // no time: never paired
+ ])
+ assert.deepEqual(rows.map(r=>[r.record.event.event_id,r.twin?.event.event_id??null]),[['s1','q1'],['s2',null],['q2',null],['s3',null],['q3',null],['s4',null],['q4',null],['s5',null],['q5',null]])
+ assert.deepEqual(pairTimelineRows([]),[])
 })
