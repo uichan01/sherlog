@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from api.baseline_models import (Baseline, BaselineCompareRequest, BaselineComparison, BaselineCreate, BaselinePreview,
                                  BaselineSummaryPage, ModuleComparison, ModuleComparisonRequest, PatchComparison,
                                  PatchComparisonRequest, ProcessType)
+from api.baseline_models import BaselineSelection, BaselineParameters
 from api.baseline_service import BaselineService
 from api.errors import ApiError
 from api.models import ErrorResponse
@@ -56,6 +57,13 @@ def list_baselines(response: Response, service: Service, module_id: str | None =
 def preview_baseline(body: BaselineCreate, response: Response, service: Service):
     response.headers['Cache-Control'] = 'no-store'
     return service.preview(body)
+
+
+@router.post('/parameters', operation_id='discoverBaselineParameters', response_model=BaselineParameters,
+             dependencies=[Depends(baseline_input)], responses={**ERRORS, **{s: {'model': ErrorResponse} for s in (404, 409, 503)}})
+def discover_baseline_parameters(body: BaselineSelection, response: Response, service: Service):
+    response.headers['Cache-Control'] = 'no-store'
+    return service.discover_parameters(body)
 
 
 @router.post('', operation_id='createBaseline', response_model=Baseline, status_code=201,

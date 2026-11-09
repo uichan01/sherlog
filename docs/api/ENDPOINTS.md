@@ -2,7 +2,7 @@
 
 > API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.
 
-계약 49개 동작 중 구현 49개·계획 0개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
+계약 50개 동작 중 구현 50개·계획 0개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
 
 범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.
 
@@ -932,6 +932,18 @@ DATA ErrorDictionary 형식을 엄격히 검증한다. name-vN 식별자를 유�
 요청 JSON: `PatchComparisonRequest` (아래 DTO 필드표 참조).
 
 성공: `200` PatchComparison. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
+
+## `discoverBaselineParameters` — Discover parameters from selected normal process samples
+
+`POST /api/normal-baselines/parameters`
+
+구현: implemented · 단계: P0 · 담당: BE 1 + BE 2 · 화면: SC-03a · 요구사항: FR-14
+
+Read-only discovery of numeric parameters in selected normal process samples. Uses the same PM, time, Function attribution, quality checks and budgets as baseline calculation. Mixed units remain visible and are not selected automatically. Does not create or update a baseline.
+
+요청 JSON: `BaselineSelection` (아래 DTO 필드표 참조).
+
+성공: `200` BaselineParameters. 오류: `401`, `403`, `422`, `500`, `404`, `409`, `503`.
 
 ## DTO 필드
 
@@ -2591,3 +2603,37 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `not_reviewed_items` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `extra_calls` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `stop_reason` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselineSelection`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `profile_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_type` | string | 예 |  값: PROC, POST |
+| `samples` | TrainingSample[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselineParameterCandidate`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `key` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `units` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `sample_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `observation_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `sample_refs` | Citation[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `selectable` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `reason` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `BaselineParameters`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `profile_version` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `module_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `recipe` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `process_type` | string | 예 |  값: PROC, POST |
+| `candidates` | BaselineParameterCandidate[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `total_candidates` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `truncated` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
