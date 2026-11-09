@@ -2,6 +2,7 @@
 import asyncio
 from io import BytesIO
 import os
+import shutil
 import sqlite3
 
 from jsonschema import Draft202012Validator
@@ -296,6 +297,23 @@ def test_blank_lines_and_unterminated_target_limit():
     assert not result['truncated_before'] and not result['truncated_after']
     raw=b'a'*LINE_LIMIT
     assert len(excerpt(BytesIO(raw),offset=0,line_no=1,size=len(raw),encodings=['utf-8'],before=0,after=0)['lines'][0]['text'])==LINE_LIMIT
+
+
+
+@pytest.mark.skipif(os.name!='nt',reason='Windows 경로 길이 한도(MAX_PATH 260자)에만 있는 문제다')
+def test_source_under_a_long_windows_path_is_read(tmp_path):
+    # -475: 기준 폴더는 확장 경로이고 OS가 돌려준 열린 파일 경로는 접두사가 없다. 같은 꼴로 비교해야 긴 경로 원문이 열린다
+    from parsing.catalog import os_path
+    root=tmp_path/('a'*100)/('b'*100)
+    day=os_path(str(root/'20261006'));day.mkdir(parents=True)
+    raw=b'first\nsecond\n';(day/'sequence.log').write_bytes(raw)
+    try:
+        assert len(str(root/'20261006'/'sequence.log'))>260
+        result=read_source({'template':str(root/'{날짜}'),'source_file':'20261006/sequence.log','offset':6,'line_no':2,
+                            'size':len(raw),'mtime':(day/'sequence.log').stat().st_mtime,'encodings':['utf-8'],'before':1,'after':0})
+    finally:
+        shutil.rmtree(os_path(str(tmp_path/('a'*100))))
+    assert [line['text'] for line in result['lines']]==['first','second'] and result['state']=='unchanged'
 
 
 def test_open_handle_outside_root_is_rejected_before_reading(running,monkeypatch):

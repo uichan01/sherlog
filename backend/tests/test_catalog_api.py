@@ -278,16 +278,17 @@ def test_worker_reads_only_metadata_even_with_profile_and_partial_failure_is_rai
     _, _, logs = running
     payload = {'operation':'files','template':str(logs / '{날짜}'),'target_date':'20261006','profile':PROFILE,'pm':'Module1'}
     original_open = Path.open
+    # -475: Windows에서 작업자는 확장 경로(\\?\)로 연다. 접두사를 떼고 비교해야 이 감시가 조용히 꺼지지 않는다
     def refuse(self, *args, **kwargs):
-        if self.is_relative_to(logs): raise AssertionError('Log content read')
+        if catalog.plain_path(self).is_relative_to(logs): raise AssertionError('Log content read')
         return original_open(self,*args,**kwargs)
     monkeypatch.setattr(Path,'open',refuse)
     result = catalog_worker.dispatch(payload)
     assert len(result['items']) == 4
     original_iter = Path.iterdir
     def partial(self):
-        if self == logs / '20261006':
-            yield logs / '20261006' / 'notes.txt'
+        if catalog.plain_path(self) == logs / '20261006':
+            yield self / 'notes.txt'
             raise PermissionError('PRIVATE_SYNTHETIC_PARTIAL_FAILURE')
         yield from original_iter(self)
     monkeypatch.setattr(Path,'iterdir',partial)

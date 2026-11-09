@@ -52,7 +52,7 @@ def dispatch(data):
         dates = [date for date in dates if date.startswith(data['month'])]
         identities = []
         for date in dates:
-            path = Path(template.replace('{날짜}', date))
+            path = catalog.os_path(template.replace('{날짜}', date))  # -475: base(root_dir)와 같은 확장 경로 꼴
             contained(path, base)
             try:
                 identities.append(identity(path))
@@ -78,7 +78,7 @@ def dispatch(data):
         def days_identity():
             values = []
             for date in dates:
-                day = Path(template.replace('{날짜}', date))
+                day = catalog.os_path(template.replace('{날짜}', date))
                 contained(day, base)
                 try:
                     values.append(identity(day))
