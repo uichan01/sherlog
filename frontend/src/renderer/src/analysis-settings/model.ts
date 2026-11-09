@@ -222,7 +222,7 @@ export class SettingsModel {
       if(problem)throw Error(problem)
       this.patch({picking:''})  // editModule refuses while busy
       this.editModule(id,{alarmRoot:{path_template:value,source_type:module.alarmRoot?.source_type??'REAL',masking_scope:module.alarmRoot?.masking_scope??''}})
-      if(this.dirty())await this.save(`알람 경로 저장 · 파일 이름 규칙 ${alarmFileRule(value)}`)
+      if(this.dirty())await this.save(`알람 경로 저장 · 파일명 규칙 ${alarmFileRule(value)}`)
       else{this.patch({notice:'같은 알람 경로 · 변경 없음'});void this.refreshChecks()}
     }catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'알람 경로 지정 실패'})}
     finally{if(generation===this.generation)this.patch({picking:''})}
@@ -246,7 +246,9 @@ export class SettingsModel {
     }catch(error){if(generation===this.generation&&serial===this.checkSerial.get(id))this.patch({checking:{...this.state.checking,[id]:false},checkErrors:{...this.state.checkErrors,[id]:this.source==='backend'&&error instanceof Error?error.message:'목업 연결 확인 실패'}})}
   }
   async save(notice?: string): Promise<boolean> {
-    if(this.busy()||this.state.conflict||!this.dirty())return false
+    if(this.busy()||!this.dirty())return false
+    // -391: an immediate save (alarm folder, module edit or delete) in a conflict must say why it did not save
+    if(this.state.conflict){this.patch({error:'다른 곳에서 설정 변경됨 · 편집 내용 유지 · 최신 설정을 불러온 뒤 수정'});return false}
     const issues=this.problems();if(issues.length){this.patch({error:issues[0]});return false}  // an immediate save must not fail silently
     const data=structuredClone(this.state.draft),revision=this.state.saved.revision,generation=this.generation
     const signal=(this.saveAbort=new AbortController()).signal;this.patch({saving:true,error:'',notice:''})
@@ -262,6 +264,7 @@ export class SettingsModel {
   discard() {
     if(this.busy())return
     this.generation++;this.checkAbort.forEach(abort=>abort.abort());this.patch({draft:structuredClone(this.state.saved.data),checks:{},checking:{},checkErrors:{},notice:this.source==='backend'?'마지막 서버 저장값으로 되돌림':'마지막 세션 저장값으로 되돌림',error:'',leaveRequested:false})
+    void this.refreshChecks()  // -391: the cleared connection column is checked again, not left at 미확인
   }
   requestLeave(target: SettingsDestination = 'home') { if(!this.state.loaded&&!this.state.loading)return true;if(this.busy())return false;if(this.dirty()){this.patch({leaveRequested:true,leaveTarget:target});return false}return true }
   cancelLeave() { this.patch({leaveRequested:false}) }
