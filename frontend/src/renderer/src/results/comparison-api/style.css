@@ -17,7 +17,8 @@
 .actual-heat-bounds { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); }
 /* -494: 칸은 색만 칠한 타일. 맞춤 화면에 전체가 들어오고, 확대해 스크롤해도 머리 줄·공정 ID 열은 고정. 수치는 hover·오른쪽 상세 */
 /* 오른쪽 상세는 맵 높이(최소 420px)에 맞추고 안에서 스크롤한다. 상세가 길어도 맵 아래에 빈 공간이 생기지 않게 */
-.heat-layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:var(--space-4); align-items:stretch; min-height:480px; }
+.heat-layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:var(--space-4); align-items:stretch; min-height:400px; }
+.heat-main { min-width:0; display:grid; align-content:start; gap:var(--space-3); }
 .heat-map { min-width:0; display:grid; align-content:start; gap:var(--space-2); }
 .heat-map-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2); }
 .heat-map-toolbar .caption { margin-left:var(--space-2); color:var(--fg-secondary); }
@@ -34,7 +35,7 @@
 .actual-api-cell[aria-pressed=true] { position:relative; z-index:1; outline:2px solid var(--fg); outline-offset:-1px; }
 .actual-api-cell:focus-visible { position:relative; z-index:1; outline:2px solid var(--accent); outline-offset:-1px; }
 .actual-api-cell.is-unavailable { background:var(--heatmap-unavailable); }
-.heat-map-empty, .heat-swatch.is-empty, .actual-heatmap-unavailable i.is-empty { background:repeating-linear-gradient(45deg,var(--surface) 0 3px,var(--line) 3px 4px); }
+.heat-map-empty, .actual-heatmap-unavailable i.is-empty { background:repeating-linear-gradient(45deg,var(--surface) 0 3px,var(--line) 3px 4px); }
 .heat-map-tip { position:fixed; z-index:60; transform:translate(-50%,calc(-100% - 6px)); pointer-events:none; display:grid; gap:2px; padding:6px 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--surface); box-shadow:var(--shadow-pop); font-size:12px; white-space:nowrap; }
 .heat-map-tip[hidden] { display:none; }
 .heat-map-tip.is-below { transform:translate(-50%,6px); }
@@ -42,30 +43,36 @@
 .heat-map-tip span { color:var(--fg-secondary); }
 .heat-detail { position:relative; min-width:0; border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface-subtle); }
 .heat-detail-scroll { position:absolute; inset:0; overflow:auto; padding:var(--space-3) var(--space-4); }
-.heat-detail > .caption { margin:0; }
-.heat-detail-body { display:flex; flex-direction:column; gap:var(--space-3); min-width:0; min-height:100%; }
-.heat-detail-body h3, .heat-detail-body h4, .heat-detail-body p { margin:0; }
-.heat-detail-body h3 { overflow-wrap:anywhere; }
-.heat-detail-values { flex:1 1 0; min-height:150px; overflow:auto; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--surface); }
-.heat-detail-values table { width:100%; table-layout:fixed; }
-.heat-detail-values th, .heat-detail-values td { padding:6px 8px; font-size:12px; }
-.heat-detail-values thead th:nth-child(2) { width:80px; }
-.heat-detail-values thead th:nth-child(3) { width:68px; }
-.heat-detail-values thead th:not(:first-child) { text-align:right; }
-.heat-detail-values td.numeric { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.heat-detail-pick > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.heat-detail-values tr[aria-current=true] th, .heat-detail-values tr[aria-current=true] td { background:var(--accent-weak); font-weight:650; }
-.heat-detail-pick { display:flex; align-items:center; gap:var(--space-2); width:100%; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
-.heat-swatch { width:12px; height:12px; flex:none; border:1px solid var(--line); border-radius:2px; }
-.heat-detail-cell { display:grid; gap:var(--space-2); font-size:13px; }
-.heat-detail-cell .actual-heat-bounds .sh-button { min-height:28px; }
+.heat-detail > .heat-detail-scroll > .caption { margin:0; }
+.heat-detail-body { display:grid; align-content:start; gap:var(--space-3); min-width:0; font-size:13px; }
+.heat-detail-body h3, .heat-detail-body h4, .heat-detail-body p, .heat-detail-body dl { margin:0; }
+.heat-detail-head { display:grid; gap:2px; } .heat-detail-head h3 { overflow-wrap:anywhere; }
+.heat-detail-body h4 { font-size:12px; font-weight:650; color:var(--fg-secondary); }
 .heat-detail-figure { display:flex; align-items:baseline; flex-wrap:wrap; gap:var(--space-2); }
-.heat-detail-figure strong { font-size:20px; font-variant-numeric:tabular-nums; }
-.heat-detail-figure span { color:var(--fg-secondary); font-variant-numeric:tabular-nums; }
+.heat-detail-figure strong { font-size:24px; font-variant-numeric:tabular-nums; }
+.heat-detail-figure span, .heat-detail-delta strong { font-variant-numeric:tabular-nums; }
+.heat-detail-figure span { color:var(--fg-secondary); font-size:14px; }
+.heat-why, .heat-baseline { display:grid; gap:var(--space-2); padding-top:var(--space-3); border-top:1px solid var(--line); }
+.heat-why-scale { position:relative; display:grid; grid-template-columns:repeat(7,1fr); gap:2px; height:16px; }
+.heat-why-scale i { border:1px solid var(--line); border-radius:2px; }
+.heat-why-scale b { position:absolute; top:-4px; bottom:-4px; width:3px; border-radius:2px; background:var(--fg); transform:translateX(-50%); }
+.heat-why-ticks { display:grid; grid-template-columns:repeat(7,1fr); font-size:11px; text-align:center; color:var(--fg-secondary); font-variant-numeric:tabular-nums; }
+.heat-why-formula { color:var(--fg-secondary); line-height:1.6; font-variant-numeric:tabular-nums; }
+.heat-why-formula strong { color:var(--fg); }
+.heat-baseline dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px var(--space-3); }
+.heat-baseline dt { color:var(--fg-secondary); } .heat-baseline dd { margin:0; font-variant-numeric:tabular-nums; }
+.heat-outside { margin-left:6px; padding:1px 6px; border-radius:var(--radius-s); background:var(--danger-weak); color:var(--danger); font-size:11px; font-weight:650; }
+/* 원문 로그: 고른 공정의 시작·끝 줄과 기준 표본의 원문. 히트맵 아래 빈 곳에 둔다 */
+.heat-evidence { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface-subtle); }
+.heat-evidence-title { margin-right:var(--space-1); font-size:12px; font-weight:650; color:var(--fg-secondary); }
+.heat-evidence-refs { flex-basis:100%; font-size:12px; }
+.heat-evidence-refs > div { display:flex; flex-wrap:wrap; gap:0 var(--space-3); max-height:160px; overflow:auto; }
+@media(max-width:1100px) { .heat-layout { grid-template-columns:minmax(0,1fr); } .heat-detail { min-height:400px; } }
 @media(max-width:1100px) { .heat-layout { grid-template-columns:minmax(0,1fr); } .heat-detail { min-height:480px; } }
 
 .actual-comparison-panel { --heatmap-low:#3b82f6; --heatmap-high:#ef4444; --heatmap-text:#111827; --heatmap-unavailable:#4b5563; }
-[data-theme='dark'] .actual-comparison-panel { --heatmap-low:#2563eb; --heatmap-high:#dc2626; --heatmap-text:#fff; }
+/* -494: 다크 모드는 원색이 튀지 않게 채도를 낮춘 끝 색(라이트 모드의 파스텔 느낌에 맞춤) */
+[data-theme='dark'] .actual-comparison-panel { --heatmap-low:#5b7cb8; --heatmap-high:#b8636a; --heatmap-text:#fff; }
 .actual-heatmap-heading { display:flex; align-items:flex-start; gap:var(--space-5); flex-wrap:wrap; }
 .actual-heatmap-heading-copy { flex:1 1 260px; min-width:0; display:grid; gap:var(--space-2); }
 /* -494: 범례는 칸과 같은 색 일곱 칸(−3σ~+3σ) */
