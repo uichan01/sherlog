@@ -1,5 +1,6 @@
 """Real HTTP/SQLite execution queries over synthetic stored evidence, not -84."""
 import json
+import time
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -352,6 +353,53 @@ def test_bulk_page_avoids_n_plus_one_and_query_budget_recovers(prepared, monkeyp
     error(client.get(JOB + '/executions/p1'), 503, 'QUERY_BUDGET_EXCEEDED')
     runtime.executions.max_response_bytes = 1024 * 1024
     valid(client.get(JOB + '/executions/p1'), 'Execution')
+
+
+def test_process_candidate_counts_ignore_unrelated_descendants_within_a_fixed_sql_work_budget(prepared, monkeypatch):
+    client, runtime, day = prepared
+    seed(runtime, day, job='other')
+    def save(unit):
+        run(unit, 'p2', ordinal=2, attrs={'recipe': 'R2'})
+        run(unit, 'p3', ordinal=3)
+        run(unit, 'step', parent='p1', execution_type='step')
+        run(unit, 'function', parent='step', execution_type='function')
+        run(unit, 'orphan', execution_type='function')
+        run(unit, 'p1', job='other')
+        unit.executemany('''INSERT INTO execution(job_id,execution_id,parent_execution_id,execution_type,ordinal,pairing_status,metrics_json)
+            VALUES ('j1',?,'p1','function',?,'missing_end','{}')''',
+            [(f'no-incident-{index}', index + 10) for index in range(12000)])
+        unit.executemany('''INSERT INTO incident(job_id,incident_id,execution_id,candidate_type,metrics_json)
+            VALUES (?,?,?,'error','{}')''', [('j1', 'direct-1', 'p1'), ('j1', 'direct-2', 'p1'),
+            ('j1', 'child-1', 'function'), ('j1', 'child-2', 'function'), ('j1', 'child-3', 'function'),
+            ('j1', 'second', 'p2'), ('j1', 'unlinked', None), ('j1', 'outside', 'orphan'), ('other', 'direct-1', 'p1')])
+    runtime.database.write(save)
+    original = UnitOfWork._run
+    def bounded_work(self, sql, *args, **kwargs):
+        if 'WITH RECURSIVE' not in sql or 'candidate_count' not in sql:
+            return original(self, sql, *args, **kwargs)
+        # Deterministic VM work bound: no machine-speed timing assertion. Sparse
+        # incidents must not require visiting all 12,000 unrelated descendants.
+        steps = 0
+        def progress():
+            nonlocal steps
+            steps += 1000
+            return int(steps > 50000)
+        self._connection.set_progress_handler(progress, 1000)
+        try:
+            return original(self, sql, *args, **kwargs)
+        finally:
+            self._connection.set_progress_handler(lambda: int(time.monotonic() >= self._deadline), 1000)
+    monkeypatch.setattr(UnitOfWork, '_run', bounded_work)
+    first = valid(client.get(JOB + '/executions', params={'limit': 1}), 'ExecutionPage')
+    assert [(item['execution_id'], item['metrics']['candidate_count']) for item in first['items']] == [('p1', 5)]
+    second = valid(client.get(JOB + '/executions', params={'limit': 1, 'cursor': first['page']['next_cursor']}), 'ExecutionPage')
+    assert [(item['execution_id'], item['metrics']['candidate_count']) for item in second['items']] == [('p2', 1)]
+    previous = valid(client.get(JOB + '/executions', params={'limit': 1, 'cursor': second['page']['previous_cursor']}), 'ExecutionPage')
+    assert previous['items'] == first['items']
+    filtered = valid(client.get(JOB + '/executions', params={'recipe': 'R2', 'limit': 20}), 'ExecutionPage')
+    assert [(item['execution_id'], item['metrics']['candidate_count']) for item in filtered['items']] == [('p2', 1)]
+    all_items = valid(client.get(JOB + '/executions'), 'ExecutionPage')['items']
+    assert {item['execution_id']: item['metrics']['candidate_count'] for item in all_items} == {'p1': 5, 'p2': 1, 'p3': 0}
 
 
 def test_wafer_tile_model_rejects_overlapping_counts():

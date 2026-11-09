@@ -60,6 +60,7 @@ export class BackendResultModel {
   readonly job:ApiJobProgress
   private api:ResultApi
   private serial:Record<keyof Reads,number>={summary:0,executions:0,detail:0,children:0,timeline:0,event:0,source:0}
+  private initialization=0
   private listeners=new Set<()=>void>()
   private state:State={summary:empty(),executions:empty(),detail:empty(),children:empty(),timeline:empty(),event:empty(),source:empty(),view:'list',executionId:'',processId:'',incidentProcessId:'',eventId:'',executionQuery:{},childType:'step',timelineFilters:{},history:[]}
   constructor(api:ResultApi,job:ApiJobProgress){this.api=api;this.job=structuredClone(job)}
@@ -73,7 +74,13 @@ export class BackendResultModel {
     try{const data=value(await fetch());if(serial!==this.serial[key])return;validate(data);const saved=structuredClone(data);this.patch({[key]:{data:saved,loading:false,error:''}} as Partial<State>);return saved}
     catch(error){if(serial===this.serial[key])this.patch({[key]:{data:null,loading:false,error:error instanceof Error?error.message:'실제 결과 조회 실패'}} as Partial<State>)}
   }
-  initialize(){return Promise.all([this.summary(),this.list()])}
+  async initialize(){
+    const initialization=++this.initialization
+    // Show the list first: concurrent SQLite scans can exhaust the summary's
+    // fixed query budget on a full-day result before its own aggregation ends.
+    await this.list()
+    if(initialization===this.initialization)await this.summary()
+  }
   summary(){return this.read('summary',()=>this.api.getJobSummary({path:{job_id:this.job.job_id}}),s=>{const j=s.job;if(j.job_id!==this.job.job_id||j.module_id!==this.job.module_id||j.target_date!==this.job.target_date||j.profile_version!==this.job.profile_version||j.config.mode!==this.job.mode||['queued','parsing','analyzing'].includes(j.status))throw Error('요약과 현재 작업의 식별 정보·종료 상태 불일치')})}
   private page(page:ApiExecutionPage,type:ApiExecution['execution_type'],parent?:string){if(new Set(page.items.map(x=>x.execution_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.job.job_id||x.execution_type!==type||(parent!==undefined&&x.parent_execution_id!==parent)))throw Error('실행 목록과 현재 작업·계층 불일치')}
   list(query:ExecutionQuery=this.state.executionQuery,cursor?:string){
@@ -122,5 +129,5 @@ export class BackendResultModel {
   }
   source(before=15,after=15){const id=this.state.eventId,event=this.state.event.data?.record.event;if(!event||event.event_id!==id||!Number.isInteger(before)||!Number.isInteger(after)||before<0||before>15||after<0||after>15)return
     return this.read('source',()=>this.api.getSource({path:{job_id:this.job.job_id},query:{event_id:id,before,after}}),data=>{if(data.job_id!==this.job.job_id||data.event_id!==id||data.source_root!==event.source_root||data.source_file!==event.source_file||!['unchanged','appended'].includes(data.state))throw Error('원문 위치와 선택 이벤트 불일치')})}
-  dispose=()=>{for(const key of Object.keys(this.serial) as (keyof Reads)[])this.serial[key]++}
+  dispose=()=>{this.initialization++;for(const key of Object.keys(this.serial) as (keyof Reads)[])this.serial[key]++}
 }
