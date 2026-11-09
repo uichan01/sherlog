@@ -49,6 +49,21 @@ test('a failed queue read keeps the last known jobs instead of announcing them a
   t.model.dispose()
 })
 
+test('a job whose final state cannot be read stays in the queue and is announced once it can', async () => {
+  const t = setup([job('j1', 'parsing')])
+  let readFails = true
+  const getJob = t.model.api.getJob
+  t.model.api.getJob = async input => readFails ? { ok: false, status: 503, error: { code: 'BACKEND_NOT_READY' } } : getJob(input)
+  t.model.start(); await flush()
+  t.set([]); t.finish('j1', 'completed'); t.model.nudge(); await flush()
+  assert.deepEqual(t.model.snapshot().active.map(item => item.job_id), ['j1'])
+  assert.equal(t.model.snapshot().toast, null)
+  readFails = false; t.model.nudge(); await flush()
+  assert.deepEqual(t.model.snapshot().active, [])
+  assert.match(t.model.snapshot().toast.text, /분석이 끝났어요$/)
+  t.model.dispose()
+})
+
 test('the panel starts collapsed, remembers being opened, and a new job does not reopen it', async () => {
   const t = setup([job('j1', 'parsing')])
   assert.equal(t.model.snapshot().collapsed, true)

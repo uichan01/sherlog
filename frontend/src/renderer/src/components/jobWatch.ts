@@ -60,16 +60,19 @@ export class JobWatchModel {
       if (this.disposed) return
       // a partial answer could make a running job look finished; wait for a full one instead
       if (!results.every(result => result.ok && Array.isArray(result.data.items))) return
-      const active = [...new Map(results.flatMap(result => result.ok ? result.data.items : []).filter(activeJob).map(job => [job.job_id, job])).values()].sort(queueOrder)
-      const now = new Set(active.map(job => job.job_id))
+      const listed = [...new Map(results.flatMap(result => result.ok ? result.data.items : []).filter(activeJob).map(job => [job.job_id, job])).values()].sort(queueOrder)
+      const now = new Set(listed.map(job => job.job_id))
       const ended = this.state.active.filter(job => !now.has(job.job_id))
-      const finished: FinishedJob[] = []
+      const finished: FinishedJob[] = [], unresolved: ApiJobListItem[] = []
       for (const job of ended) {
-        const response = await this.api.getJob({ path: { job_id: job.job_id } })
+        const response = await this.api.getJob({ path: { job_id: job.job_id } }).catch(() => null)
         if (this.disposed) return
-        const status = response.ok && response.data.job_id === job.job_id ? response.data.status : null
-        if (status === 'completed' || status === 'failed' || status === 'cancelled') finished.push({ job: { ...job, status, progress: response.ok ? response.data.progress : job.progress }, status })
+        const status = response?.ok && response.data.job_id === job.job_id ? response.data.status : null
+        if (status === 'completed' || status === 'failed' || status === 'cancelled') finished.push({ job: { ...job, status, progress: response?.ok ? response.data.progress : job.progress }, status })
+        // the final state is unknown (read failed or not finished yet): keep it and ask again next time
+        else unresolved.push(job)
       }
+      const active = [...listed, ...unresolved].sort(queueOrder)
       const keep = this.state.finished.filter(item => !finished.some(next => next.job.job_id === item.job.job_id))
       this.patch({ active, ready: true, finished: [...finished, ...keep].slice(0, 10) })
       const done = finished.filter(item => item.status === 'completed')
