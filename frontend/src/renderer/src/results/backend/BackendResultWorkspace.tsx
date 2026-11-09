@@ -53,7 +53,9 @@ function Executions({data,busy,pairProcesses=false,onSelect,onTimeline,onPage,on
   }
   return <><div className="result-table-scroll"><table className="sl-table actual-executions" aria-label="실제 공정 실행 목록"><thead><tr>{['공정 ID','공정','레시피','슬롯','시작','소요','상태','보기'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{displayRows.map(row=>{
     const count=incidentCount(row.metrics.candidate_count)
-    return <tr key={row.execution_id} className={row.process_type==='POST'?'result-post':''}>
+    // 11-09 팀미팅: 중단 공정은 행 전체를 강조해 목록에서 바로 보이게 한다
+    const rowClass=[row.process_type==='POST'?'result-post':'',executionTone(row)==='stopped'?'is-stopped':''].filter(Boolean).join(' ')
+    return <tr key={row.execution_id} className={rowClass||undefined}>
       <td className="mono-2 actual-process-key" title={`${attribute(row.attributes.process_key)} · Run PROCESS 줄의 LOT_PJ@시각(POST는 PJ@시각)`}>{attribute(row.attributes.process_key)}</td>
       <td>{show(row.process_type)}</td>
       <td>{attribute(row.attributes.recipe)}</td>
