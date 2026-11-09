@@ -59,6 +59,8 @@ import { GlobalSearch } from './components/GlobalSearch'
 import type { GlobalSearchDestination } from './components/global-search'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
 import { ArrowLeft, ArrowRight, Menu, RefreshCw } from 'lucide-react'
+import { JobPanel, JobStrip, JobToast } from './components/JobActivity'
+import { JobWatchModel } from './components/jobWatch.ts'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { LogSelectionScreen } from './log-selection/LogSelectionScreen'
 import { createMockAdapter } from './log-selection/mockAdapter.ts'
@@ -125,6 +127,8 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const [source] = useState(() => adapter || (window.sherlog?.backend ? createBackendCatalogAdapter(window.sherlog.backend) : createMockAdapter()))
   const [realHistory] = useState(() => source.source==='backend' && window.sherlog?.backend ? new BackendHistoryModel(window.sherlog.backend) : null)
   const realHistoryState=useSyncExternalStore(realHistory?.subscribe||noSubscription,realHistory?.snapshot||noJobSnapshot)
+  // -527: queue watcher for the app-bar strip, the off-home job panel and the completion toast
+  const [jobWatch] = useState(() => source.source==='backend' && window.sherlog?.backend ? new JobWatchModel(window.sherlog.backend) : null)
   const admissionBlocked=Boolean(realState?.submitting||realState?.uncertain||(!realState?.job&&realState?.suggestedId))
   const [profileStore] = useState(() => createSessionProfileStore(profileAdapter || createMockProfileAdapter()))
   const profileSource = profileStore.adapter
@@ -274,6 +278,8 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     setResultNavigation(value=>({section,sequence:value.sequence+1}))
     setStep('backend-results')
   }
+  // -527: the job panel and toast open a job's result or status; failures surface on the screen they open
+  function openFromActivity(job:ApiJobListItem,wantResult:boolean) { return openActualHistory(job,wantResult).catch(()=>openActualStatus(job.job_id)) }
   async function openActualHistory(job:ApiJobListItem,wantResult:boolean) {
     if(!window.sherlog?.backend)throw Error('백엔드 연결이 필요함')
     if(wantResult){
@@ -287,6 +293,8 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   }
   useEffect(()=>{void viewedJob?.initialize();return()=>viewedJob?.dispose()},[viewedJob])
   useEffect(()=>{realHistory?.initialize();return()=>realHistory?.dispose()},[realHistory])
+  useEffect(()=>{jobWatch?.start();return()=>jobWatch?.dispose()},[jobWatch])
+  useEffect(()=>{jobWatch?.nudge()},[jobWatch,realState?.job?.job_id,realState?.job?.status,realHistoryState?.activeRows?.length])
   useEffect(()=>{const id=realHistoryState?.deletedId;if(!id)return;if(realState?.id===id)setRealJob(null);if(viewedState?.id===id)setViewedJob(null);if(actualResult?.job_id===id)setActualResult(null);try{if(localStorage.getItem(REAL_JOB_KEY)===id)localStorage.removeItem(REAL_JOB_KEY)}catch{}},[realHistoryState?.deletedId])
   useEffect(()=>{if(realState?.job)realHistory?.observe(realState.job)},[realHistory,realState?.job])
   useEffect(()=>{if(viewedState?.job)realHistory?.observe(viewedState.job)},[realHistory,viewedState?.job])
@@ -399,6 +407,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
         <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="현재 화면 새로고침" disabled={!canRefresh||refreshing||Boolean(activeResultControls?.refreshing)} onClick={()=>void refreshCurrent()}><RefreshCw className={refreshing||activeResultControls?.refreshing?'is-spinning':undefined} aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>현재 화면 새로고침</TooltipContent></Tooltip>
       </nav>
       <span className="selection-breadcrumb"><button type="button" className="home-link" onClick={goHome}>홈</button>{page === 'settings' ? ' › 분석 설정' : page === 'results' || page === 'empty-results' || page === 'backend-results' ? ` › ${resultSection}` : page === 'backend-job' ? ' › 분석 상태' : page === 'progress' ? ' › 분석 진행' : ''}</span>
+      <JobStrip model={jobWatch} />
       <GlobalSearch modules={settingsModel.snapshot().draft.modules} availableResults={new Set((['results','anomaly','comparison','patch','heatmap'] as const).filter(section=>Boolean(({results:resultLinks.onResults,anomaly:resultLinks.onAnomaly,comparison:resultLinks.onComparison,patch:resultLinks.onPatch,heatmap:resultLinks.onHeatmap})[section])))} onNavigate={navigateFromSearch} />
       <UsageGuide onSettings={() => setStep('settings')} />
       <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="selection-theme" aria-label={theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
@@ -406,6 +415,8 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
       </Button></TooltipTrigger><TooltipContent>{theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'}</TooltipContent></Tooltip><span className="design-header-line" aria-hidden="true" />
     </header>
     <div className="page-connection-slot" ref={setPageConnectionTarget} />
+    <JobPanel model={jobWatch} visible={page !== 'home' && !wizardOpen} onOpen={openFromActivity} />
+    <JobToast model={jobWatch} onOpen={openFromActivity} />
     {progress && <div data-analysis-page="progress" hidden={page !== 'progress'}><ProgressScreen reanalysis={progress.intent === 'edit'} key={progress.key} receipt={progress.receipt} adapter={progressSource} initialSnapshot={progress.initialSnapshot} onResult={value => { setResult(value); setStep('results') }} onUpdate={updateProgress} onHome={() => setStep('home')} onBack={() => setStep(4)} onProfile={() => setStep(2)} /></div>}
     {result && <div data-analysis-page="results" hidden={page !== 'results'}><ResultWorkspace navigation={resultNavigation} onSectionChange={updateResultSection} key={result.runId} handoff={result} onHome={goHome} onSettings={() => setStep('settings')} onEdit={() => { setWizardIntent('edit'); setLogs(result.request.selection.reading.logs); setReading(result.request.selection.reading); setComparison(result.request.selection); setStep(4) }} /></div>}
     <div data-analysis-page="empty-results" hidden={page!=='empty-results'}>{page==='empty-results'&&(resultNavigation.section==='patch'||resultNavigation.section==='comparison'||resultNavigation.section==='heatmap')&&window.sherlog?.backend?<div className="app-with-navigation"><SideNavigation current={resultNavigation.section} onHome={goHome} onSettings={()=>setStep('settings')} {...resultLinks}/>{resultNavigation.section==='patch'?<BackendPatchComparisonScreen api={window.sherlog.backend} refreshRequest={comparisonRefresh}/>:resultNavigation.section==='heatmap'?<ComparisonWorkspace api={window.sherlog.backend} mode="heatmap" refreshRequest={comparisonRefresh}/>:<ModuleComparisonScreen api={window.sherlog.backend} refreshRequest={comparisonRefresh}/>}</div>:<ResultEmptyScreen section={resultNavigation.section} links={resultLinks} onHome={goHome} onSettings={()=>setStep('settings')} onNew={newAnalysis} resultPicker={window.sherlog?.backend&&page==='empty-results'?<ResultTargetSwitcher api={window.sherlog.backend} job={null} onOpen={showActualResult}/>:undefined}/>}</div>
