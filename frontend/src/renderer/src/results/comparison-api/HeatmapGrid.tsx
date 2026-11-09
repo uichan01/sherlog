@@ -95,7 +95,8 @@ export function HeatmapGrid({ rows, columns, cellAt, describe, selected, onSelec
           <div key={x.id} className="heat-map-row mono-2" title={x.label} data-current={r === row && !!selected}>{r % rowStep === 0 || (selected && r === row) ? x.label : ''}</div>,
           ...columns.map((y, c) => {
             const cell = cellAt(r, c), key = `${x.id}|${y.key}#${y.occurrence}`
-            if (!cell) return <span key={key} className="heat-map-empty" data-r={r} data-c={c} role="img" aria-label={`${x.label} · ${y.label} · 관측 항목 없음`}/>
+            // 빗금 칸도 초점을 받아야 화살표 이동이 그 앞에서 끊기지 않는다(AI 리뷰 2회차)
+            if (!cell) return <span key={key} className="heat-map-empty" data-r={r} data-c={c} role="img" tabIndex={r === row && c === column ? 0 : -1} aria-label={`${x.label} · ${y.label} · 관측 항목 없음`}/>
             const on = !!selected && r === row && c === column
             return <button key={key} type="button" className={`actual-api-cell ${cell.sigma === null ? 'is-unavailable' : ''}`} style={{ background: heatmapBackground(cell.sigma) }}
               data-r={r} data-c={c} tabIndex={r === row && c === column ? 0 : -1} aria-pressed={on} aria-label={`${x.label} · ${y.label} · ${describe(cell, c)}`}

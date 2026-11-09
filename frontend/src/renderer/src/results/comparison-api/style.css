@@ -36,7 +36,7 @@
 .actual-api-cell { display:block; width:100%; height:100%; min-width:0; padding:0; border:0; border-radius:0; background:var(--surface); cursor:pointer; }
 .actual-api-cell:hover { box-shadow:inset 0 0 0 1px var(--fg); }
 .actual-api-cell[aria-pressed=true] { position:relative; z-index:1; outline:2px solid var(--fg); outline-offset:-1px; }
-.actual-api-cell:focus-visible { position:relative; z-index:1; outline:2px solid var(--accent); outline-offset:-1px; }
+.actual-api-cell:focus-visible, .heat-map-empty:focus-visible { position:relative; z-index:1; outline:2px solid var(--accent); outline-offset:-1px; }
 .actual-api-cell.is-unavailable { background:var(--heatmap-unavailable); }
 .heat-map-empty, .actual-heatmap-legend-item i.is-empty { background:repeating-linear-gradient(45deg,var(--surface) 0 3px,var(--line) 3px 4px); }
 .heat-map-tip { position:fixed; z-index:60; transform:translate(-50%,calc(-100% - 6px)); pointer-events:none; display:grid; gap:2px; padding:6px 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--surface); box-shadow:var(--shadow-pop); font-size:12px; white-space:nowrap; }
