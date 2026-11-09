@@ -89,7 +89,8 @@
 .backend-patch .backend-patch-level { font-weight:700; white-space:nowrap; }
 .backend-patch-level.is-warn { color:var(--warning); }
 .backend-patch-level.is-error { color:var(--danger); }
-.backend-patch .sl-table .is-num { text-align:right; font-variant-numeric:tabular-nums; }
+/* 11-09 팀미팅: 숫자 칸도 머리글(A 평균·B 평균·차이·A·B)과 같은 왼쪽 정렬로 머리글 바로 아래에 둔다. 자릿수는 고정폭 숫자로 맞춘다 */
+.backend-patch .sl-table .is-num { text-align:left; font-variant-numeric:tabular-nums; }
 .backend-patch-scope { display:grid; gap:var(--space-2); padding-block:var(--space-3); border-block:1px solid var(--line); }
 .backend-patch-scope [data-slot='select-trigger'] { width:100%; }
 .backend-patch-result-title { margin:var(--space-2) 0 0; scroll-margin-top:calc(var(--appbar,72px) + var(--space-4)); }
