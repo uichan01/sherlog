@@ -11,7 +11,7 @@ function take<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(`${Obje
 // 수행 시간은 서버가 SUCCESS만 쓰므로 중단 공정은 횟수 비교에만 들어간다
 export const patchScope=(x:ApiExecution)=>{const s=x.pairing_status==='paired'?scope(x):null;return s?`${s.recipe} · ${s.process_type}`:''}
 export type PatchState={busy:boolean;error:string;jobs:ApiJobListPage|null;before:ApiJobListItem|null;after:ApiJobListItem|null;runs:Record<PatchSide,ApiExecution[]|null>;scope:string;picked:Record<PatchSide,string[]>;limits:{orange:number;red:number};result:ApiPatchComparison|null}
-export function patchBlocked(s:Pick<PatchState,'before'|'after'|'scope'|'picked'>){if(!s.before||!s.after)return '패치 버전 1(A)·2(B) 분석 선택 필요';if(s.before.job_id===s.after.job_id)return '서로 다른 두 분석 선택 필요';if(s.before.module_id!==s.after.module_id)return '같은 모듈의 분석만 비교 가능';if(!s.scope)return '레시피·공정 선택 필요';if(!s.picked.before.length)return 'A 공정 1개 이상 선택 필요';if(!s.picked.after.length)return 'B 공정 1개 이상 선택 필요';return ''}
+export function patchBlocked(s:Pick<PatchState,'before'|'after'|'scope'|'picked'>){if(!s.before||!s.after)return '패치 버전 A·B 분석 선택 필요';if(s.before.job_id===s.after.job_id)return '서로 다른 두 분석 선택 필요';if(s.before.module_id!==s.after.module_id)return '같은 모듈의 분석만 비교 가능';if(!s.scope)return '레시피·공정 선택 필요';if(!s.picked.before.length)return 'A 공정 1개 이상 선택 필요';if(!s.picked.after.length)return 'B 공정 1개 이상 선택 필요';return ''}
 // 같은 모듈이고 다른 쪽과 다른 분석만 고를 수 있게 보여 준다
 export const patchOptions=(s:Pick<PatchState,'jobs'|'before'|'after'>,side:PatchSide)=>{const other=s[side==='before'?'after':'before'];return (s.jobs?.items??[]).filter(x=>x.job_id!==other?.job_id&&(!other||x.module_id===other.module_id))}
 export class BackendPatchModel{

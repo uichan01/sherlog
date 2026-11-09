@@ -18,7 +18,7 @@ const clock=(value:string|null)=>value?.split('T')[1]??value??'—'
 const day=(value:string)=>/^\d{8}$/.test(value)?`${value.slice(0,4)}-${value.slice(4,6)}-${value.slice(6)}`:value
 const at=(iso:string)=>{const d=new Date(iso);return Number.isNaN(d.getTime())?iso:d.toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}
 const label=(job:ApiJobListItem)=>`${day(job.target_date)} · ${job.equipment_id} / ${job.pm} (분석 ${at(job.created_at)})`
-const sides:{side:PatchSide;name:string;title:string}[]=[{side:'before',name:'A',title:'패치 버전 1 (A)'},{side:'after',name:'B',title:'패치 버전 2 (B)'}]
+const sides:{side:PatchSide;name:string;title:string}[]=[{side:'before',name:'A',title:'패치 버전 A'},{side:'after',name:'B',title:'패치 버전 B'}]
 type Row=ApiPatchIncidentRow|ApiPatchAlarmRow|ApiPatchEventRow
 const tally=(rows:Row[],...kinds:PatchChange[])=>rows.filter(x=>kinds.includes(x.change)).length
 // 나타난 고른 공정 수가 먼저(있었다/없었다), 횟수·공정당 값은 그 아래
