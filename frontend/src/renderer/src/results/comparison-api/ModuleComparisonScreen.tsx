@@ -27,12 +27,14 @@ let shown:'percent'|'seconds'='percent'
 // -324: 모듈 비교는 분석 결과를 먼저 고르지 않아도 사이드바에서 바로 연다. 결과 화면에서 열면 그 분석을 공정 고르기 창의 첫 분석으로 고른다
 // -410: 전에 창에서 다른 분석을 봤어도 고른 공정이 없으면 지금 결과의 분석으로 바꾼다
 // -377: 그룹 대신 공정을 고른다. 고른 공정 하나가 표의 한 열이다
-export function ModuleComparisonScreen({api,job=null}:{api:BackendApi;job?:ApiJobProgress|null}){
+export function ModuleComparisonScreen({api,job=null,refreshRequest=0}:{api:BackendApi;job?:ApiJobProgress|null;refreshRequest?:number}){
  const [model]=useState(()=>moduleComparisonModel(api)),s=useSyncExternalStore(model.subscribe,model.snapshot)
  const [cell,setCell]=useState<ApiModuleCell|null>(null)
  const [pickerOpen,setPickerOpen]=useState(false),[display,setDisplay]=useState<'percent'|'seconds'>(()=>shown),opener=useRef<HTMLButtonElement>(null)
+ const refreshSeen=useRef(refreshRequest)
  const jobId=job?.job_id
  useEffect(()=>{const preselect=()=>{const now=model.snapshot();if(jobId&&!now.picks.length&&now.pick.job?.job_id!==jobId&&now.jobs?.items.some(x=>x.job_id===jobId))void model.pickJob(jobId)};if(model.snapshot().jobs)preselect();else void model.refreshJobs().then(preselect)},[model,jobId])
+ useEffect(()=>{if(refreshSeen.current===refreshRequest)return;refreshSeen.current=refreshRequest;void model.refreshJobs()},[model,refreshRequest])
  // 모델이 앱 동안 남으므로 공정 고르기 창을 열 때마다 새로 끝난 분석까지 목록을 다시 읽는다(비교 결과는 그대로). 창을 닫으면 초점을 이 버튼으로 돌린다(창을 닫자마자 비교가 돌아도 비활성이 아니게 둔다)
  const openPicker=()=>{setPickerOpen(true);void model.refreshJobs()}
  useEffect(()=>setCell(null),[s.modules])

@@ -93,6 +93,21 @@ test('-405: one process\'s candidates opened from the timeline go back to it, th
  f.model.showIncidents('p1');f.model.showIncidents();assert.deepEqual(f.model.snapshot().history,[])
  f.model.dispose()
 })
+test('-497: internal result history supports forward and a new navigation clears the future',async()=>{
+ const f=fixture();await f.model.initialize();await f.model.openExecutionTimeline('p1');await f.model.selectExecution('child')
+ await f.model.back();assert.equal(f.model.snapshot().view,'timeline');assert.equal(f.model.canForward(),true)
+ await f.model.forward();assert.equal(f.model.snapshot().view,'detail');assert.equal(f.model.snapshot().executionId,'child');assert.equal(f.model.canForward(),false)
+ await f.model.back();await f.model.openExecutionTimeline('p2');assert.equal(f.model.snapshot().processId,'p2');assert.deepEqual(f.model.snapshot().future,[])
+ f.model.dispose()
+})
+test('-497: refreshing the current result reuses read APIs and preserves back/forward history',async()=>{
+ const f=fixture();await f.model.initialize();await f.model.selectExecution('p1');await f.model.back()
+ assert.equal(f.model.snapshot().view,'list');assert.equal(f.model.canForward(),true)
+ const before=f.calls.length;await f.model.refresh()
+ assert.deepEqual(f.calls.slice(before).map(([name])=>name).sort(),['list','summary']);assert.equal(f.model.canForward(),true)
+ await f.model.forward();assert.equal(f.model.snapshot().view,'detail');assert.equal(f.model.snapshot().executionId,'p1')
+ f.model.dispose()
+})
 
 test('-353 list cells show the start to the second and the duration as h/m/s',()=>{
  assert.equal(clockTime('2026-10-06T00:03:00.609'),'00:03:00')

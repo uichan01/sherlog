@@ -109,6 +109,11 @@ export class SettingsModel {
       void this.refreshChecks()
     }catch(error){if(generation===this.generation)this.patch({loading:false,error:error instanceof Error?error.message:'설정 불러오기 실패'})}
   }
+  refresh(){
+    if(this.busy())return Promise.resolve()
+    // 편집 중에는 서버 값으로 덮어쓰지 않고 현재 경로의 연결 상태만 갱신한다.
+    return this.dirty()?this.refreshChecks():this.load()
+  }
   // -315: the connection column is checked on its own after load and every save, not only on the row's refresh button.
   // One request at a time, one run at a time: the BE runs at most 2 path scans at once (CatalogRunner), so a burst would
   // make the next 모듈 추가 discovery BUSY. A newer run waits for the older one, which stops at its next module.
