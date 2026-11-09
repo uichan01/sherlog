@@ -37,7 +37,7 @@ export function HeatCellDetail({ process, column, cell, item, version, format, d
         <dt>표본</dt><dd>{item.sample_count}개 · 최소 {format(item.min)} · 최대 {format(item.max)}{few && <span className="heat-outside">5개 미만</span>}</dd>
         <dt>허용 범위</dt><dd>{format(item.lower)} ~ {format(item.upper)} <span className="caption">({RANGE[item.range.mode] ?? item.range.mode})</span>{outside && <span className="heat-outside">범위 밖</span>}</dd>
       </dl>
-      {deleted > 0 && <p className="caption">학습 표본 분석 {deleted}개 삭제됨 · 그 원문 없음</p>}
+      {deleted > 0 && <p className="caption">학습 표본 분석 {deleted}개 삭제됨</p>}
     </section>}
   </div>
 }

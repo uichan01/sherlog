@@ -16,8 +16,8 @@ export type Picked={job:ApiJobListItem;run:ApiExecution}
 type Picking={job:ApiJobListItem|null;runs:ApiExecution[]|null;scope:string}
 const noPick:Picking={job:null,runs:null,scope:''}
 // -410: 패치 비교·결과 화면처럼 자주 나는 코드는 한국어로 이유를 보이고 코드는 괄호에 남긴다
-const errors:Record<string,string>={BACKEND_NOT_READY:'백엔드 연결 확인 뒤 다시 조회',QUERY_BUDGET_EXCEEDED:'조회 한도 초과 · 고른 공정이 많거나 분석 기록이 커서 서버가 한 번에 읽지 못함',RESOURCE_NOT_FOUND:'분석을 찾지 못함 · 목록 새로 조회',CURSOR_STALE:'목록이 바뀜 · 첫 페이지부터 다시 조회'}
-const take=<T>(r:BackendResult<T>):T=>{if(r.ok)return r.data;throw Error(`${Object.hasOwn(errors,r.error.code)?errors[r.error.code]:'비교 요청 실패 · 입력 범위와 연결 상태 확인'} (${r.error.code})`)}
+const errors:Record<string,string>={BACKEND_NOT_READY:'백엔드 연결 확인',QUERY_BUDGET_EXCEEDED:'조회 한도 초과',RESOURCE_NOT_FOUND:'분석을 찾지 못함',CURSOR_STALE:'목록 변경, 다시 조회'}
+const take=<T>(r:BackendResult<T>):T=>{if(r.ok)return r.data;throw Error(`${Object.hasOwn(errors,r.error.code)?errors[r.error.code]:'비교 요청 실패'} (${r.error.code})`)}
 type State={busy:boolean;error:string;jobs:ApiJobListPage|null;job:ApiJobListItem|null;executions:ApiExecutionPage|null;catalog:ApiBaselineSummaryPage|null;baseline:ApiBaseline|null;selected:ApiExecution[];picks:Picked[];pick:Picking;reference:'median'|'first';heat:ApiBaselineComparison|null;modules:ApiModuleComparison|null;source:ApiSourceExcerpt|null;sample:ApiSourceExcerpt|null}
 export class ComparisonModel{
  private state:State={busy:false,error:'',jobs:null,job:null,executions:null,catalog:null,baseline:null,selected:[],picks:[],pick:noPick,reference:'first',heat:null,modules:null,source:null,sample:null}
@@ -46,9 +46,9 @@ export class ComparisonModel{
    do{
     const data=sameScope(take(await this.runs(job,b,cursor)),job,b);if(!valid())return
     for(const row of data.items){if(ids.has(row.execution_id))continue;ids.add(row.execution_id);selected.push(row)}
-    if(selected.length>200)throw Error('전체 공정이 200개를 초과해 한 번에 선택할 수 없습니다. 비교할 공정을 200개 이내로 직접 선택해 주세요.')
+    if(selected.length>200)throw Error('공정이 200개 초과')
     cursor=data.page.next_cursor||undefined
-    if(cursor){if(cursors.has(cursor))throw Error('공정 목록 페이지가 반복됩니다. 다시 조회해 주세요.');cursors.add(cursor)}
+    if(cursor){if(cursors.has(cursor))throw Error('목록 반복, 다시 조회');cursors.add(cursor)}
    }while(cursor)
    if(valid())this.reset({selected})
   })
@@ -58,7 +58,7 @@ export class ComparisonModel{
  // directly and select it without fabricating a catalog entry or saving twice.
  createdBaseline(saved:ApiBaseline){
   const job=this.state.job
-  if(!job||saved.module_id!==job.module_id||saved.profile_version!==job.profile_version){this.patch({error:'저장한 기준과 현재 분석의 모듈·프로파일이 다릅니다.'});return}
+  if(!job||saved.module_id!==job.module_id||saved.profile_version!==job.profile_version){this.patch({error:'모듈·프로파일 다름'});return}
   this.reset({baseline:null,executions:null,selected:[]})
   return this.read(async valid=>{
    const catalog=take(await this.api.listBaselines({query:{module_id:job.module_id,profile_version:job.profile_version,limit:100}}))
@@ -67,7 +67,7 @@ export class ComparisonModel{
    this.patch({catalog})
    const baseline=take(await this.api.getBaseline({path:{baseline_id:saved.baseline_id}}))
    if(!valid())return
-   if(baseline.baseline_id!==saved.baseline_id||baseline.module_id!==job.module_id||baseline.profile_version!==job.profile_version||baseline.recipe!==saved.recipe||baseline.process_type!==saved.process_type||baseline.version!==saved.version)throw Error('저장한 기준과 다시 읽은 기준이 다릅니다.')
+   if(baseline.baseline_id!==saved.baseline_id||baseline.module_id!==job.module_id||baseline.profile_version!==job.profile_version||baseline.recipe!==saved.recipe||baseline.process_type!==saved.process_type||baseline.version!==saved.version)throw Error('기준 불일치')
    const executions=sameScope(take(await this.runs(job,baseline)),job,baseline)
    if(valid())this.patch({baseline,executions})
   })
@@ -85,7 +85,7 @@ export class ComparisonModel{
   const picks=this.state.picks.filter(x=>x.job.job_id!==job.job_id||x.run.execution_id!==id),first=picks[0]
   if(picks.length===this.state.picks.length){
    if(picks.length>=6){this.patch({error:'비교할 공정은 2~6개'});return}
-   if(first&&(scopeKey(usable(first.run))!==key||first.job.profile_version!==job.profile_version)){this.patch({error:'첫 공정과 같은 레시피·공정 종류·프로파일의 공정만 비교 가능'});return}
+   if(first&&(scopeKey(usable(first.run))!==key||first.job.profile_version!==job.profile_version)){this.patch({error:'레시피·공정·프로파일 일치 필요'});return}
    picks.push({job,run})}
   this.reset({picks,reference:this.autoReference(picks.length)})}
  remove(index:number){if(this.state.busy)return;const picks=this.state.picks.filter((_,i)=>i!==index);this.reset({picks,reference:this.autoReference(picks.length)})}

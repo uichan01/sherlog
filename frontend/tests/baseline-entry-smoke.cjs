@@ -60,7 +60,7 @@ async function call(method,input){return page.evaluate(async({method,input})=>{c
  expect(layout.header).toBeLessThan(3);expect(layout.footer).toBeLessThan(3)
  for(const theme of ['light','dark']){await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);await page.screenshot({path:join(directory,`creator-${theme}.png`)})}
  await creator.getByRole('button',{name:'이 기준으로 저장',exact:true}).click();await expect(creator).toHaveCount(0)
- await expect(main).toContainText('새 기준이 선택됐습니다.')
+ await expect(main.getByRole('combobox',{name:'정상 기준',exact:true})).not.toHaveAttribute('data-value','')
  const selected=await main.getByRole('combobox',{name:'정상 기준',exact:true}).getAttribute('data-value')
  expect(selected).toBeTruthy();expect(selected).not.toBe(baseline.baseline_id)
  const saved=await call('getBaseline',{path:{baseline_id:selected}})
