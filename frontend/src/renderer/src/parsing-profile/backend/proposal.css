@@ -32,7 +32,6 @@
 .proposal-kind-target li>span { flex:1; min-width:0; overflow-wrap:anywhere; font:400 12px/18px var(--font-sans); }
 .proposal-kind-target small { display:block; color:var(--fg-secondary); font:400 11px/16px var(--font-sans); }
 .proposal-kind-target .sh-button { flex-shrink:0; }
-.proposal-drop-hint { margin:0; font:400 12px/18px var(--font-sans); color:var(--fg-secondary); }
 .proposal-kind-ready { color:var(--success); font:500 12px/18px var(--font-sans); }
 .proposal-transfer .is-drop-target { border-color:var(--accent); border-style:solid; background:var(--accent-weak); outline:2px solid var(--accent); outline-offset:1px; }
 .proposal-transfer-summary { margin:0; padding:var(--space-3); background:var(--surface-subtle); border-radius:var(--radius-s); font:500 12px/20px var(--font-sans); }

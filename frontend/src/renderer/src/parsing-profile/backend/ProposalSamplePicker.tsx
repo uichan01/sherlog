@@ -38,7 +38,7 @@ export function ProposalSamplePicker({model,state,disabled}:{model:ProposalModel
     if(!dragged.current||locked)return
     event.preventDefault()
     if(kind)add(dragged.current,kind)
-    else if(dragged.current.every(file=>selectedKeys.has(sampleKey(file)))){model.remove(dragged.current);setNotice('파일을 사용 가능한 목록으로 돌려보냄')}
+    else if(dragged.current.every(file=>selectedKeys.has(sampleKey(file)))){model.remove(dragged.current);setNotice('')}
     end()
   }
   const allChecked=available.length>0&&available.every(file=>checked.includes(sampleKey(file)))
@@ -64,17 +64,15 @@ export function ProposalSamplePicker({model,state,disabled}:{model:ProposalModel
               <label><input type="checkbox" aria-label={`${sourceLabel(source)} ${file.source_file} 파일 선택`} checked={checked.includes(key)} disabled={locked} onChange={event=>setChecked(event.target.checked?[...checked,key]:checked.filter(value=>value!==key))}/><span title={file.source_file}>{file.source_file}</span></label><GripVerticalIcon aria-hidden="true" size={16}/>
             </li>
           })}
-          {!catalog.loading&&catalog.page&&!available.length&&<li role="status">{search?'현재 페이지에 일치하는 미선택 파일이 없음':!catalog.page.items.length?'선택 날짜에 파일이 없음':'현재 페이지의 파일을 모두 표본으로 옮김'}</li>}
+          {!catalog.loading&&catalog.page&&!available.length&&(search||!catalog.page.items.length)&&<li role="status">{search?'해당 없음':'선택 날짜에 파일이 없음'}</li>}
         </ul>
         <div className="proposal-page-buttons"><Button variant="outline" size="sm" disabled={locked||catalog.loading||!catalog.page?.page.previous_cursor} onClick={()=>void model.load(source,catalog.page!.page.previous_cursor!)}>이전 {source==='alarm'?'알람':'표본'} 페이지</Button><Button variant="outline" size="sm" disabled={locked||catalog.loading||!catalog.page?.page.next_cursor} onClick={()=>void model.load(source,catalog.page!.page.next_cursor!)}>다음 {source==='alarm'?'알람':'표본'} 페이지</Button></div>
       </section>
       <section className="proposal-chosen" aria-label="선택한 표본">
-        <div className="proposal-transfer-heading"><h4 className="title-3">선택한 표본 <span className="caption">{state.selected.length}/{MAX_PROPOSAL_FILES}개</span></h4><Button variant="outline" size="sm" disabled={locked||!state.selected.length} onClick={()=>{model.remove(state.selected);setNotice('모든 표본을 선택 해제함')}}>모두 선택 해제</Button></div>
+        <div className="proposal-transfer-heading"><h4 className="title-3">선택한 표본 <span className="caption">{state.selected.length}/{MAX_PROPOSAL_FILES}개</span></h4><Button variant="outline" size="sm" disabled={locked||!state.selected.length} onClick={()=>{model.remove(state.selected);setNotice('')}}>모두 선택 해제</Button></div>
         {proposalKinds.map(kind=>{const files=state.selected.filter(file=>file.log_type===kind);return <section key={kind} className={`proposal-kind-target ${dropTarget===kind?'is-drop-target':''}`} aria-label={`${labels[kind]} 선택 표본`} onDragOver={event=>over(event,kind,kind)} onDrop={event=>drop(event,kind)} onDragLeave={event=>{if(!(event.relatedTarget instanceof Node&&event.currentTarget.contains(event.relatedTarget)))setDropTarget(null)}}>
           <div className="proposal-transfer-heading"><h5>{labels[kind]} <span>{files.length}개</span></h5><span className={files.length?'proposal-kind-ready':'caption'}>{files.length?'선택됨':'최소 1개 필요'}</span></div>
-          {kind==='alarm'&&state.alarmConfigured&&<p className="caption">알람 경로의 파일만 추가 가능</p>}
           <ul aria-label={`${labels[kind]}에 추가한 파일`}>{files.map(file=>{const owner=model.sourceOf(file)!;return <li key={sampleKey(file)} draggable={!locked} onDragStart={event=>begin(event,[{...file,source:owner}])} onDragEnd={end}><GripVerticalIcon aria-hidden="true" size={14}/><span title={file.source_file}>{file.source_file}<small>{sourceLabel(owner)}</small></span><Button variant="ghost" size="sm" disabled={locked} aria-label={`${sourceLabel(owner)} ${file.source_file} 선택 해제`} onClick={()=>{model.remove([file]);setNotice('파일을 선택 해제함')}}><XIcon aria-hidden="true" size={14}/></Button></li>})}</ul>
-          {!files.length&&<p className="proposal-drop-hint">여기로 끌어 놓거나 왼쪽의 추가 버튼을 사용</p>}
         </section>})}
       </section>
     </div>
