@@ -56,20 +56,20 @@ test('-412: creation from a selected analysis finds its page and loads only that
  const f=fixture(),calls=[]
  f.api.listJobs=async input=>{calls.push(input.query);return ok(input.query.cursor?{items:[{job_id:'j',module_id:'m',profile_version:'v',status:'completed',mode:'full'}],page}:{items:[],page:{...page,next_cursor:'older'}})}
  await f.model.initialize('j');assert.equal(f.model.snapshot().jobId,'j');assert.equal(f.model.snapshot().executions.items[0].job_id,'j');assert.equal(calls[1].cursor,'older')
- const wrong=fixture();wrong.api.listJobs=async()=>ok({items:[{job_id:'j',module_id:'m',profile_version:'other',status:'completed',mode:'full'}],page});await wrong.model.initialize('j');assert.equal(wrong.model.snapshot().executions,null);assert.match(wrong.model.snapshot().error,/프로파일/)
+ const wrong=fixture();wrong.api.listJobs=async()=>ok({items:[{job_id:'j',module_id:'m',profile_version:'other',status:'completed',mode:'full'}],page});await wrong.model.initialize('j');assert.equal(wrong.model.snapshot().executions,null);assert.match(wrong.model.snapshot().error,/완료 작업 선택 필요/)
 })
 async function ready(f){await f.model.initialize();await f.model.executions('j');f.model.scope(JSON.stringify(['R','PROC']));f.model.sample('p','included','reviewed');await idle(f.model)}
 test('real scope and cursor requests, immutable server version and checked selection',async()=>{const f=fixture();await ready(f);await f.model.catalog('signed');assert.equal(f.calls.at(-1)[1].query.cursor,'signed');await f.model.choose('b');assert.deepEqual(f.model.choices(),[{recipe:'R',process_type:'PROC',baseline_id:'b'}]);await f.model.preview();await f.model.save();assert.equal(f.calls.some(x=>x[0]==='save'),false);f.model.accept(true);await f.model.save();assert.equal(f.model.snapshot().saved.version,1);assert.equal('version' in f.calls.find(x=>x[0]==='save')[1].body,false)})
-test('sample/policy changes invalidate preview and require warning acknowledgement again',async()=>{const f=fixture();await ready(f);await f.model.preview();f.model.accept(true);f.model.sample('p','included','changed');await idle(f.model);assert.equal(f.model.snapshot().preview,null);assert.equal(f.model.snapshot().warningsAccepted,false);await f.model.preview();f.model.policy({mode:'manual',lower:10,upper:1});assert.equal(f.model.snapshot().preview,null);await f.model.preview();assert.match(f.model.snapshot().error,/数字|숫자/);assert.equal(f.calls.filter(x=>x[0]==='preview').length,2)})
+test('sample/policy changes invalidate preview and require warning acknowledgement again',async()=>{const f=fixture();await ready(f);await f.model.preview();f.model.accept(true);f.model.sample('p','included','changed');await idle(f.model);assert.equal(f.model.snapshot().preview,null);assert.equal(f.model.snapshot().warningsAccepted,false);await f.model.preview();f.model.policy({mode:'manual',lower:10,upper:1});assert.equal(f.model.snapshot().preview,null);await f.model.preview();assert.match(f.model.snapshot().error,/범위 값 확인/);assert.equal(f.calls.filter(x=>x[0]==='preview').length,2)})
 test('step keys come from actual start event attrs and occurrence, not synthesized durations',async()=>{const f=fixture();await ready(f);await f.model.stepItems('j p');assert.deepEqual(f.model.snapshot().items.map(x=>[x.key,x.occurrence]),[['process',1],['step:1:Etch',1]])})
 test('foreign list/detail and job scopes cannot become a chosen baseline or samples',async()=>{const f=fixture();await f.model.initialize();f.api.getBaseline=async()=>ok({...baseline,module_id:'other'});await f.model.choose('b');assert.equal(f.model.choices().length,0);assert.ok(f.model.snapshot().error);f.api.listExecutions=async()=>ok({items:[{...row,job_id:'other'}],page});await f.model.executions('j');assert.equal(f.model.snapshot().executions,null);assert.ok(f.model.snapshot().error)})
 test('ambiguous save and malformed success block duplicate save until explicit reconciliation',async()=>{for(const response of [fail('BACKEND_REQUEST_TIMEOUT',0),ok({...baseline,version:0})]){const f=fixture();await ready(f);await f.model.preview();f.model.accept(true);let calls=0;f.api.createBaseline=async()=>{calls++;return response};await f.model.save();assert.equal(f.model.snapshot().uncertain,true);await f.model.save();assert.equal(calls,1);f.model.retryAfterChecking();assert.equal(f.model.snapshot().preview,null);assert.equal(f.model.snapshot().uncertain,false)}})
 test('duplicate preview/save calls are suppressed and disposed/StrictMode old replies are ignored',async()=>{const f=fixture();await ready(f);let finish;let calls=0;f.api.previewBaseline=()=>{calls++;return new Promise(r=>finish=r)};const pending=f.model.preview();await f.model.preview();assert.equal(calls,1);f.model.dispose();finish(ok({...scope,items:[item],samples:[],warnings:[]}));await pending;assert.equal(f.model.snapshot().preview,null);await f.model.initialize();assert.equal(f.model.snapshot().busy,false);assert.ok(f.model.snapshot().catalog)})
-test('excluded samples retain reasons and can be removed',async()=>{const f=fixture();await ready(f);f.model.sample('p','excluded','bad run');assert.equal(f.model.snapshot().samples['j p'].included,false);assert.equal(f.model.snapshot().samples['j p'].reason,'bad run');assert.throws(()=>f.model.body(),/포함할 표본/);f.model.sample('p','');assert.deepEqual(f.model.snapshot().samples,{})})
+test('excluded samples retain reasons and can be removed',async()=>{const f=fixture();await ready(f);f.model.sample('p','excluded','bad run');assert.equal(f.model.snapshot().samples['j p'].included,false);assert.equal(f.model.snapshot().samples['j p'].reason,'bad run');assert.throws(()=>f.model.body(),/표본 1~200개/);f.model.sample('p','');assert.deepEqual(f.model.snapshot().samples,{})})
 
 test('frozen preload API methods can be called through the lifecycle guard',async()=>{const f=fixture();Object.freeze(f.api);await f.model.initialize();assert.equal(f.model.snapshot().error,'');assert.ok(f.model.snapshot().catalog);assert.ok(f.model.snapshot().jobs)})
 
-test('draft baseline references are re-read and checked before restoring selection',async()=>{const f=fixture(),m=new BackendBaselineModel(f.api,'m','v',[{recipe:'R',process_type:'PROC',baseline_id:'b'}]);await m.initialize();assert.equal(m.choices()[0].baseline_id,'b');m.dispose();const wrong=new BackendBaselineModel(f.api,'m','v',[{recipe:'other',process_type:'PROC',baseline_id:'b'}]);await wrong.initialize();assert.equal(wrong.choices().length,0);assert.match(wrong.snapshot().error,/임시 보관/);wrong.dispose()})
+test('draft baseline references are re-read and checked before restoring selection',async()=>{const f=fixture(),m=new BackendBaselineModel(f.api,'m','v',[{recipe:'R',process_type:'PROC',baseline_id:'b'}]);await m.initialize();assert.equal(m.choices()[0].baseline_id,'b');m.dispose();const wrong=new BackendBaselineModel(f.api,'m','v',[{recipe:'other',process_type:'PROC',baseline_id:'b'}]);await wrong.initialize();assert.equal(wrong.choices().length,0);assert.match(wrong.snapshot().error,/임시 기준 확인 실패/);wrong.dispose()})
 
 test('-311: samples from several analyses stay when the list refreshes or another analysis opens',async()=>{
  const f=fixture(),jobs=[{job_id:'j',module_id:'m',profile_version:'v',status:'completed',mode:'full'},{job_id:'k',module_id:'m',profile_version:'v',status:'completed',mode:'full'}]
@@ -89,7 +89,7 @@ test('-317: one included sample uses a ±5% range, two or more go back to min~ma
  f.model.sample('p','');await idle(f.model);assert.deepEqual(modes(),['percent'])  // 다시 1개
  await f.model.stepItems('j p');assert.deepEqual(modes(),['percent'])  // 다시 읽은 Step 항목도 비율
  f.model.policy({mode:'manual',lower:1,upper:2});f.model.sample('p','included');await idle(f.model);assert.deepEqual(modes(),['manual'])  // 사용자가 고른 범위는 그대로
- f.model.clearSamples();assert.throws(()=>f.model.body(),/포함할 표본/)
+ f.model.clearSamples();assert.throws(()=>f.model.body(),/표본 1~200개/)
 })
 
 
@@ -113,15 +113,15 @@ test('parameter keys, unit defaults, duplicates and per-item ranges stay separat
 test('parameter range validation blocks empty, equal, reversed and infinite bounds before transport',async()=>{
  const f=fixture();await ready(f);f.model.parameter('submodule2','temp','C')
  for(const range of [{mode:'manual',lower:NaN,upper:5},{mode:'manual',lower:5,upper:5},{mode:'manual',lower:6,upper:5},{mode:'manual',lower:-Infinity,upper:5},{mode:'percent',percent:0},{mode:'percent',percent:51}]){
- f.model.parameterPolicy('param:submodule2:temp',range);await f.model.preview();assert.equal(f.calls.filter(x=>x[0]==='preview').length,0);assert.match(f.model.snapshot().error,/숫자/)
+ f.model.parameterPolicy('param:submodule2:temp',range);await f.model.preview();assert.equal(f.calls.filter(x=>x[0]==='preview').length,0);assert.match(f.model.snapshot().error,/범위 값 확인/)
  }
  f.model.parameterPolicy('param:submodule2:temp',{mode:'manual',lower:-10,upper:0});await f.model.preview();assert.equal(f.calls.filter(x=>x[0]==='preview').length,1)
- f.model.policy({mode:'manual',lower:-1,upper:0});assert.throws(()=>f.model.body(),/수행 시간/)
+ f.model.policy({mode:'manual',lower:-1,upper:0});assert.throws(()=>f.model.body(),/^Error: process: 범위 값 확인$/)
 })
 
 test('server missing or mismatched sensor samples preserve input and never enable save',async()=>{
  const f=fixture();await ready(f);f.model.parameter('submodule1','temp','wrong-unit');f.api.previewBaseline=async()=>fail('BASELINE_ITEMS_INVALID',422)
- await f.model.preview();assert.match(f.model.snapshot().error,/센서 이름/);assert.equal(f.model.snapshot().items.find(x=>x.kind==='parameter').unit,'wrong-unit');assert.equal(f.model.snapshot().preview,null)
+ await f.model.preview();assert.match(f.model.snapshot().error,/기준 항목 확인 필요/);assert.equal(f.model.snapshot().items.find(x=>x.kind==='parameter').unit,'wrong-unit');assert.equal(f.model.snapshot().preview,null)
  await f.model.save();assert.equal(f.calls.some(x=>x[0]==='save'),false)
 })
 test('-471: deleting a baseline drops it from the selection and list; an in-use refusal comes back with its reasons',async()=>{
