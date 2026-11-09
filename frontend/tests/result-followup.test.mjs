@@ -132,11 +132,11 @@ test('-326: readable incident labels — no type prefix, no internal execution i
 })
 test('selected execution labels drop stale replies; AI has no settings switch',async()=>{
  const f=fixture();f.api.getSettings=async()=>ok({defaults:{}})
- let resolve;f.api.getExecution=input=>new Promise(r=>resolve=()=>r(ok({execution_id:input.path.execution_id,execution_type:'process',process_type:'POST',name:null,step_no:null,attributes:{recipe:{state:'missing',value:null,candidates:[]},process_key:{state:'confirmed',value:'PJ1@261006012645',candidates:[]}}})))
+ let resolve;f.api.getExecution=input=>new Promise(r=>resolve=()=>r(ok({job_id:'j',execution_id:input.path.execution_id,execution_type:'process',process_type:'POST',name:null,step_no:null,attributes:{recipe:{state:'missing',value:null,candidates:[]},process_key:{state:'confirmed',value:'PJ1@261006012645',candidates:[]}}})))
  await f.model.initialize();await new Promise(r=>setTimeout(r,0));assert.equal('aiEnabled' in f.model.snapshot(),false)
  await f.model.select('i');assert.equal(f.model.snapshot().execution,null);resolve();await new Promise(r=>setTimeout(r,0))
  assert.equal(executionLabel(f.model.snapshot().execution),'PJ1@261006012645 · POST')
- const pending=f.api.getExecution;let late;f.api.getExecution=input=>new Promise(r=>late=()=>r(ok({execution_id:input.path.execution_id,execution_type:'process',process_type:'PROC',name:null,step_no:null,attributes:{recipe:{state:'missing',value:null,candidates:[]},process_key:{state:'confirmed',value:'OLD',candidates:[]}}})))
+ const pending=f.api.getExecution;let late;f.api.getExecution=input=>new Promise(r=>late=()=>r(ok({job_id:'j',execution_id:input.path.execution_id,execution_type:'process',process_type:'PROC',name:null,step_no:null,attributes:{recipe:{state:'missing',value:null,candidates:[]},process_key:{state:'confirmed',value:'OLD',candidates:[]}}})))
  await f.model.select('i');f.api.getExecution=pending;await f.model.select('i');resolve();await new Promise(r=>setTimeout(r,0));late();await new Promise(r=>setTimeout(r,0))
  assert.equal(executionLabel(f.model.snapshot().execution),'PJ1@261006012645 · POST')  // the earlier selection's late reply never wins
  const g=fixture();await g.model.initialize();assert.equal('aiEnabled' in g.model.snapshot(),false)
@@ -147,4 +147,45 @@ test('-326: alarm minutes that would overlap share one bar and keep their total 
  const bars=alarmBars([bin('00:00','00:01',1),bin('00:05','00:06',2),bin('12:00','12:01',1),bin('23:58','23:59',3)],60)  // slot = 24 min
  assert.deepEqual(bars.map(b=>[b.start.slice(11,16),b.end.slice(11,16),b.count]),[['00:00','00:06',3],['12:00','12:01',1],['23:58','23:59',3]])
  assert.deepEqual(alarmBars([],60),[])
+})
+
+
+const executionRow=(id,type,parent=null)=>({job_id:'j',execution_id:id,execution_type:type,parent_execution_id:parent})
+const settleTimeline=async model=>{for(let n=0;n<50&&model.snapshot().timelineProcess.loading;n++)await new Promise(resolve=>setImmediate(resolve));assert.equal(model.snapshot().timelineProcess.loading,false)}
+test('incident timeline follows Function and Step parents to a process, retaining the incident label',async()=>{
+ const f=fixture(),seen=[]
+ f.api.getIncident=async()=>ok({...detail('i'),incident:{...item('i'),execution_id:'fn'}})
+ const rows={fn:executionRow('fn','function','step'),step:executionRow('step','step','p'),p:executionRow('p','process')}
+ f.api.getExecution=async input=>{seen.push(input.path.execution_id);return ok(rows[input.path.execution_id])}
+ await f.model.select('i');await settleTimeline(f.model)
+ assert.deepEqual(seen,['fn','step','p']);assert.equal(f.model.snapshot().execution.execution_id,'fn');assert.equal(f.model.snapshot().timelineProcess.data.execution_id,'p');f.model.dispose()
+})
+test('orphan executions and missing execution references explain why a process timeline is unavailable',async()=>{
+ for(const id of ['fn',null]){
+  const f=fixture();f.api.getIncident=async()=>ok({...detail('i'),incident:{...item('i'),execution_id:id}})
+  f.api.getExecution=async()=>ok(executionRow('fn','function'))
+  await f.model.select('i');await settleTimeline(f.model)
+  assert.equal(f.model.snapshot().timelineProcess.data,null);assert.match(f.model.snapshot().timelineProcess.error,/공정에 연결되지/);f.model.dispose()
+ }
+})
+test('invalid, cyclic, missing and foreign parent chains never become a timeline target',async()=>{
+ for(const kind of ['cycle','foreign','missing','deep']){
+  const f=fixture();let calls=0
+  f.api.getExecution=async input=>{calls++;const id=input.path.execution_id;return kind==='missing'?fail('RESOURCE_NOT_FOUND'):ok({...executionRow(id,'step',kind==='deep'?id+'x':id),...(kind==='foreign'?{job_id:'other'}:{})})}
+  await f.model.select('i');await settleTimeline(f.model)
+  assert.equal(f.model.snapshot().timelineProcess.data,null);assert.ok(f.model.snapshot().timelineProcess.error);assert.ok(calls<=32);f.model.dispose()
+ }
+})
+test('late parent lookup cannot change a newly selected incident, cleared list or disposed screen',async()=>{
+ for(const destination of ['incident','list','dispose']){
+  const f=fixture(),pending=defer();let calls=0
+  f.api.getExecution=async input=>++calls===1?pending.promise:ok(executionRow(input.path.execution_id,'process'))
+  await f.model.select('old')
+  if(destination==='incident')await f.model.select('new');else if(destination==='list')await f.model.list();else f.model.dispose()
+  pending.resolve(ok(executionRow('p','function','old-parent')));await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(calls,destination==='incident'?2:1)
+  if(destination==='incident')assert.equal(f.model.snapshot().timelineProcess.data.execution_id,'p')
+  else if(destination==='list')assert.equal(f.model.snapshot().timelineProcess.data,null)
+  f.model.dispose()
+ }
 })
