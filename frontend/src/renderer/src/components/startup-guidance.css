@@ -9,9 +9,15 @@
 .startup-help .body-2,
 .startup-steps li,
 .startup-steps p { word-break: keep-all; overflow-wrap: break-word; }
-.backend-connection-notice { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 30; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow-y: auto; padding: var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-l); background: var(--surface); color: var(--fg); font-size: 14px; line-height: 1.6; }
-.backend-connection-notice p { margin: var(--space-2) 0; color: var(--fg-secondary); }
-.backend-connection-notice details { margin-bottom: var(--space-3); }
-.backend-connection-notice summary { cursor: pointer; }
-.backend-connection-notice .caption { display: block; margin-bottom: var(--space-3); }
-.backend-connection-notice button { border: 1px solid var(--line-control); color: var(--fg); }
+.backend-connection-notice { display:flex;align-items:flex-start;gap:var(--space-3);min-width:0;padding:var(--space-3) var(--space-4);border:1px solid var(--warning);border-radius:var(--radius-m);background:var(--warning-weak);color:var(--fg);font:13px/1.5 var(--font-sans); }
+.backend-notice-icon { width:20px;height:20px;flex:none;color:var(--warning);margin-top:1px; }
+.backend-notice-message { flex:1;min-width:0; }
+.backend-connection-notice p { margin:var(--space-1) 0;color:var(--fg-secondary); }
+.backend-connection-notice details { max-height:120px;overflow:auto; }
+.backend-connection-notice summary { cursor:pointer;color:var(--fg-secondary);font-size:12px; }
+.backend-connection-notice .caption { display:block; }
+.backend-connection-notice button { flex:none;border:1px solid var(--line-control);background:var(--surface);color:var(--fg); }
+.page-connection-slot:has(> *) { padding:var(--space-3) var(--space-6) 0; }
+.wizard-connection-slot { flex:none; }
+.wizard-connection-slot:has(> *) { padding:var(--space-3) var(--space-6);border-bottom:1px solid var(--line); }
+@media(max-width:700px) { .page-connection-slot:has(> *),.wizard-connection-slot:has(> *) { padding:var(--space-2) var(--space-3); }.backend-connection-notice { flex-wrap:wrap; }.backend-notice-message { min-width:160px; } }

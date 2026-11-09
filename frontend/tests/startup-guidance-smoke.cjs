@@ -12,7 +12,7 @@ async function launch(name,extra={}){app=await electron.launch({args:[root,`--us
  await launch('fresh')
  await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus()),{timeout:25000}).toMatchObject({state:'ready'})
  await expect(page.locator('.startup-guide')).toHaveCount(0)
- await expect(page.getByRole('button',{name:'사용 안내',exact:true})).toHaveText('')
+ await expect(page.getByRole('button',{name:'사용 안내',exact:true})).toHaveText('?')
  await expect(page.locator('.backend-connection-notice')).toHaveCount(0)
  await page.getByRole('button',{name:'사용 안내',exact:true}).click()
  const help=page.getByRole('dialog',{name:'SHERLOG 시작하기',exact:true})
