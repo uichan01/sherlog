@@ -6,7 +6,7 @@ export type FollowupApi = Pick<BackendApi, 'listIncidents' | 'getIncident' | 'li
 type Load<T> = {data:T|null;loading:boolean;error:string}
 type Reads = {incidents:ApiIncidentSummaryPage;incident:ApiIncidentDetail;analyses:ApiAnalysisSummaryPage;analysis:ApiAnalysis}
 // execution: the selected incident's execution, only for a readable label (-326)
-type State = {[K in keyof Reads]:Load<Reads[K]>} & {query:IncidentQuery;incidentId:string;analysisId:string;working:boolean;actionError:string;notice:string;execution:ApiExecution|null}
+type State = {[K in keyof Reads]:Load<Reads[K]>} & {query:IncidentQuery;incidentId:string;analysisId:string;working:boolean;actionError:string;notice:string;execution:ApiExecution|null;timelineProcess:Load<ApiExecution>}
 const empty = <T>():Load<T> => ({data:null,loading:false,error:''})
 
 export function hasIncompleteParsing(coverage: {state:string;stats:{partial:number;unparsed:number}|null}[]|undefined):boolean {
@@ -72,7 +72,7 @@ export function executionLabel(row:ApiExecution|null){if(!row)return null;const 
   if(row.execution_type==='step')return [row.step_no!==null?`Step ${row.step_no}`:'Step',row.name].filter(Boolean).join(' ')
   return [executionKinds[row.execution_type],row.name].filter(Boolean).join(' ')}
 export class FollowupModel {
-  private state:State={incidents:empty(),incident:empty(),analyses:empty(),analysis:empty(),query:{},incidentId:'',analysisId:'',working:false,actionError:'',notice:'',execution:null}
+  private state:State={incidents:empty(),incident:empty(),analyses:empty(),analysis:empty(),query:{},incidentId:'',analysisId:'',working:false,actionError:'',notice:'',execution:null,timelineProcess:empty()}
   private serial:Record<keyof Reads,number>={incidents:0,incident:0,analyses:0,analysis:0}
   private epoch=0
   private disposed=false
@@ -88,15 +88,40 @@ export class FollowupModel {
   initialize(query:IncidentQuery={}){this.disposed=false;this.patch({working:false});return this.list(query)}
 
 
-  private async readExecution(id:string,epoch:number){if(!this.api.getExecution)return;try{const r=await this.api.getExecution({path:{job_id:this.jobId,execution_id:id}});if(epoch===this.epoch&&!this.disposed&&r.ok&&r.data.execution_id===id)this.patch({execution:structuredClone(r.data)})}catch{/* label falls back to the evidence */}}
+  private async readExecution(id:string,epoch:number){
+    const current=()=>epoch===this.epoch&&!this.disposed
+    this.patch({timelineProcess:{data:null,loading:true,error:''}})
+    try{
+      if(!this.api.getExecution)throw Error('실행 정보를 조회할 수 없어요.')
+      const visited=new Set<string>()
+      let next:string|null=id
+      while(next){
+        if(!current())return
+        if(visited.has(next)||visited.size>=32)throw Error('실행 연결이 올바르지 않아 상위 공정을 확인할 수 없어요.')
+        visited.add(next)
+        const r=await this.api.getExecution({path:{job_id:this.jobId,execution_id:next}})
+        if(!current())return
+        if(!r.ok)throw Error('상위 공정을 조회하지 못했어요. 사건을 다시 선택해 주세요.')
+        const row=r.data
+        if(row.job_id!==this.jobId||row.execution_id!==next)throw Error('실행 정보가 현재 분석과 일치하지 않아요.')
+        if(next===id)this.patch({execution:structuredClone(row)})
+        if(row.execution_type==='process'){
+          this.patch({timelineProcess:{data:structuredClone(row),loading:false,error:''}})
+          return
+        }
+        next=row.parent_execution_id
+      }
+      throw Error('공정에 연결되지 않은 독립 실행이에요. 원문 근거와 관련 실행 상세에서 확인해 주세요.')
+    }catch(error){if(current())this.patch({timelineProcess:{data:null,loading:false,error:error instanceof Error?error.message:'상위 공정을 조회하지 못했어요.'}})}
+  }
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
   private patch(change:Partial<State>){if(!this.disposed){this.state={...this.state,...change};this.listeners.forEach(fn=>fn())}}
   private stopPoll(){if(this.pollTimer)clearTimeout(this.pollTimer);this.pollTimer=undefined}
   private schedulePoll(){this.stopPoll();if(this.autoPoll&&!this.disposed&&activeAnalysis(this.state.analysis.data)&&!this.state.analysis.loading&&!this.state.analysis.error)this.pollTimer=setTimeout(()=>void this.analysis(),this.pollMs)}
   private clear(...keys:(keyof Reads)[]){if(keys.includes('analysis')){this.stopPoll();this.pollFailures=0}for(const key of keys){this.serial[key]++;this.patch({[key]:empty()} as Partial<State>)}}
   private async read<K extends keyof Reads>(key:K,request:()=>Promise<BackendResult<Reads[K]>>,validate:(x:Reads[K])=>void){const n=++this.serial[key];this.patch({[key]:{data:null,loading:true,error:''}} as Partial<State>);try{const data=value(await request());if(n!==this.serial[key]||this.disposed)return;validate(data);this.patch({[key]:{data:structuredClone(data),loading:false,error:''}} as Partial<State>);return data}catch(e){if(n===this.serial[key])this.patch({[key]:{data:null,loading:false,error:e instanceof Error?e.message:'조회 실패'}} as Partial<State>)}}
-  list(query:IncidentQuery=this.state.query,cursor?:string){query=Object.fromEntries(Object.entries(query).filter(([,value])=>value!==undefined)) as IncidentQuery;if(this.state.working)return;this.epoch++;this.clear('incident','analyses','analysis');this.patch({query:structuredClone(query),incidentId:'',analysisId:'',actionError:'',notice:''});return this.read('incidents',()=>this.api.listIncidents({path:{job_id:this.jobId},query:{...query,limit:100,...(cursor?{cursor}:{})}}),page=>{if(new Set(page.items.map(x=>x.incident_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.jobId||query.candidate_type&&x.candidate_type!==query.candidate_type||query.classification&&x.classification!==query.classification))throw Error('사건 목록의 작업·필터 불일치')})}
-  async select(id:string){if(this.state.working)return;this.epoch++;this.clear('analyses','analysis');this.patch({incidentId:id,analysisId:'',actionError:'',notice:'',execution:null});const epoch=this.epoch;const data=await this.read('incident',()=>this.api.getIncident({path:{job_id:this.jobId,incident_id:id}}),x=>{if(x.incident.job_id!==this.jobId||x.incident.incident_id!==id||!x.evidence.length||x.evidence.some(e=>e.record.job_id!==this.jobId))throw Error('사건과 근거의 작업 정보 불일치')});if(data?.incident.execution_id)void this.readExecution(data.incident.execution_id,epoch);if(data&&this.state.incidentId===id)await this.history()}
+  list(query:IncidentQuery=this.state.query,cursor?:string){query=Object.fromEntries(Object.entries(query).filter(([,value])=>value!==undefined)) as IncidentQuery;if(this.state.working)return;this.epoch++;this.clear('incident','analyses','analysis');this.patch({query:structuredClone(query),incidentId:'',analysisId:'',actionError:'',notice:'',execution:null,timelineProcess:empty()});return this.read('incidents',()=>this.api.listIncidents({path:{job_id:this.jobId},query:{...query,limit:100,...(cursor?{cursor}:{})}}),page=>{if(new Set(page.items.map(x=>x.incident_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.jobId||query.candidate_type&&x.candidate_type!==query.candidate_type||query.classification&&x.classification!==query.classification))throw Error('사건 목록의 작업·필터 불일치')})}
+  async select(id:string){if(this.state.working)return;this.epoch++;this.clear('analyses','analysis');this.patch({incidentId:id,analysisId:'',actionError:'',notice:'',execution:null,timelineProcess:empty()});const epoch=this.epoch;const data=await this.read('incident',()=>this.api.getIncident({path:{job_id:this.jobId,incident_id:id}}),x=>{if(x.incident.job_id!==this.jobId||x.incident.incident_id!==id||!x.evidence.length||x.evidence.some(e=>e.record.job_id!==this.jobId))throw Error('사건과 근거의 작업 정보 불일치')});if(data?.incident.execution_id)void this.readExecution(data.incident.execution_id,epoch);else if(data&&epoch===this.epoch)this.patch({timelineProcess:{data:null,loading:false,error:'공정에 연결되지 않은 기록이에요. 원문 근거에서 확인해 주세요.'}});if(data&&this.state.incidentId===id)await this.history()}
   async history(cursor?:string){const id=this.state.incidentId;if(!id)return;const page=await this.read('analyses',()=>this.api.listAnalyses({path:{job_id:this.jobId,incident_id:id},query:{limit:100,...(cursor?{cursor}:{})}}),page=>{if(new Set(page.items.map(x=>x.analysis_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.jobId||x.incident_id!==id))throw Error('다른 사건의 AI 이력')});if(page&&!cursor&&this.state.incidentId===id&&!this.state.analysisId){const latest=page.items.find(row=>row.purpose==='explanation');if(latest)await this.analysis(latest.analysis_id)}return page}
   async analysis(id=this.state.analysisId){
     if(!id||this.disposed)return

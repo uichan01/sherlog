@@ -36,3 +36,21 @@ MR 준비 시 최신 dev `c7680fd9`를 통합한 뒤 빌드·API 계약과 Elect
 결과 모델·원문 페이지 결합·브리지 테스트 `node --experimental-strip-types --test tests/source-window.test.mjs tests/result-api.test.mjs tests/backend-protocol.test.mjs` 20개가 통과했다. 원문 API 기존/추가 테스트 45개, 46 API 계약 검사, 타입 검사와 Electron 빌드가 통과했다. Electron에서는 양방향 15행 추가·앞 행 추가 후 스크롤 유지·위 조작 항목을 합성 저장 결과로 검증했다. 패키징·실제 설비 파일 검증은 포함하지 않는다.
 
 `tests/backend-integration.test.mjs`의 실제 Node→Python 브리지 1개도 통과했다. 서버 재시작 후 세션별 서명 커서가 달라지는 것은 허용하되 저장 원문 내용은 동일해야 한다. 기존 이벤트/원문 늦은 응답은 모델 테스트로 확인했으며, 추가 페이지의 이벤트 변경/닫기 이후 응답 무시는 unmount epoch 코드 검토로 확인했다. 추가 페이지의 지연·네트워크 실패를 UI에서 강제 주입한 테스트는 수행하지 않았다.
+
+
+## 2026-11-09 이상 분석 원문 팝업 통일
+
+이상 분석의 파일·행 버튼, 확인 지점, AI 응답의 근거를 누르면 타임라인과 같은 이동 가능한 비모달 팝업을 연다. 하단 인라인 원문 영역으로 화면을 이동하지 않는다. 다른 근거를 누르면 같은 창의 위치를 유지하고 내용을 갱신한다. 닫기·Esc는 마지막으로 누른 근거 버튼에 초점을 돌리며, 필터·사건·화면 이동 시에는 원문 선택을 해제한다.
+
+기존 이벤트·원문 API와 앞뒤 15행의 스크롤 추가 조회, 원문 변경 감지와 오류 안내를 재사용한다. 실행 상세의 인라인 원문 표시는 유지한다. 이 절은 앞선 338·380번의 이상 분석 제외 범위에서 추가된 FE 로컬 변경이며 사용자 요청에 따라 Jira 이슈 없이 진행한 변경이며 최종 제출·병합 상태는 GitLab MR에서 확인한다.
+
+검증: 타입 검사·Electron 빌드, 원문/결과 모델 23개 통과. `floating-source-smoke.cjs`에서 합성 저장 결과와 실제 Electron→IPC→Python API로 타임라인·이상 분석의 팝업 이동·동일 창 근거 전환·위치 유지·X/Esc 후 마지막 근거 초점 복귀·필터 변경 시 종료·15행 추가 조회·파일 변경 감지·라이트/다크를 확인했다. 로컬 증빙은 `frontend/test-results/floating-source-tQGcHl/`이다. 실제 설비 로그·AI 호출·설치 EXE는 검증하지 않았다.
+
+
+## 이상 분석의 타임라인 대상 공정 확인
+
+일부 사건의 `execution_id`는 공정이 아니라 Step·Function을 가리킨다. 공정만 받는 타임라인 API에 이 값을 직접 보내던 경로를 수정했다. 기존 getExecution으로 부모 연결을 따라 실제 process를 확인한 뒤에만 타임라인 버튼을 활성화한다. 현재 사건의 실행 이름과 관련 실행 상세는 원래 실행을 유지한다.
+
+상위 공정이 없는 독립 실행·실행 미연결 기록은 원문 근거와 관련 실행 상세를 이용하도록 안내한다. 조회 실패·다른 작업 응답·순환/32단계를 넘는 연결은 타임라인 대상으로 사용하지 않는다. 사건·목록 변경 또는 화면 종료 후 도착한 응답은 버린다. API·BE·DB는 변경하지 않는다.
+
+검증: 타입 검사·Electron 빌드와 후속 결과 모델 25개 통과. `incident-timeline-smoke.cjs`에서 실제 Electron→IPC→Python API로 process·Step·Function→Step→process의 동일 공정 타임라인 109행 조회와, 독립 Function·실행 없는 사건의 안내 및 원문 팝업 사용을 확인했다. 증빙은 `frontend/test-results/incident-timeline-JgUMKD/`이다. 합성 저장 결과이며 실제 설비 로그·AI 호출은 사용하지 않았다.

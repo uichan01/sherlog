@@ -170,3 +170,10 @@ MR !224 리뷰 보완: 직접 범위/비율에 미완성 숫자가 남은 채 �
 - 재현: 합성 baseline-api-smoke.json fixture를 준비한 뒤 npm --prefix frontend run build, node frontend/tests/baseline-entry-smoke.cjs. 증빙은 Git 제외인 frontend/test-results/baseline-entry-* 아래에 생성한다.
 - 기존 새 분석 마법사 경로는 공통 컴포넌트와 모델 회귀·빌드로 검토했으며, 이번 변경 뒤 마법사 전체를 실제 클릭하는 검증은 수행하지 않았다. S02 대용량 실제 설비 데이터·설치 패키지·실제 권한 장애 점검은 미확인이다. 412번 전체 점검을 완료로 표시하지 않는다.
 - 2026-11-09 사용자 병합 요청에 따라 최신 dev f11f903d를 통합했다. 정상 기준 삭제 UI·삭제된 초안 기준 무시와 공통 생성 팝업을 모두 보존했다. 통합 후 Electron 실제 생성·저장·자동 선택·히트맵 흐름을 다시 통과했다. BE·API·DB 계약 변경은 이번 FE 커밋에 없다. MR·병합 상태는 GitLab 기록을 따른다.
+
+
+## 2026-11-09 정상 기준 생성 창 닫기 정리
+
+정상 기준 만들기 창의 하단 `닫기` 버튼을 제거하고 상단 X와 Esc로 닫는다. 작성 내용 유지, 계산·저장 중 닫기 제한, 저장 성공 후 자동 종료·기준 선택 동작을 유지한다. 하단에는 정상 범위 계산과 저장 동작만 둔다. API·저장 계약 변경은 없다.
+
+검증: `baseline-entry-smoke.cjs`의 격리 Electron·합성 데이터에서 하단 닫기 없음, 상단 X·Esc 닫기와 초점 복귀·표본 유지, 실제 정상 범위 계산·저장 후 자동 종료·선택·비교를 통과했다. 1366/1920 크기와 라이트/다크 증빙은 `frontend/test-results/baseline-entry-gWTJBf/`이다.
