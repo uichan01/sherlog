@@ -14,7 +14,6 @@ from api.errors import ApiError
 from api.execution_service import ExecutionService
 from api.evidence_packet import verify_plan
 from api.evidence_validation import EvidenceInvalid, verify_response, verify_reviews
-from ai.toby.failures import TobyFailure
 from storage.errors import StorageError
 from api.job_repository import now
 
@@ -215,12 +214,16 @@ class AnalysisService:
 
     async def _run(self, work, context, plan):
         response = None
+        toby_failures = ()
         validation = {k: 'not_checked' for k in ('schema', 'citations', 'numbers', 'claims')}
         try:
             if work.signal.is_set() or not await self.repository.start(context.job_id, work.analysis_id):
                 raise RequestCancelled()
             self._set_progress(work, 'preparing_input', 5)
             if getattr(work.provider, 'engine', None) == 'toby':
+                # Backend-only preview deployments do not install the AI package.
+                from ai.toby.failures import TobyFailure
+                toby_failures = (TobyFailure,)
                 from api.toby_response import public_response, validation_report, verify_stored_sources
                 loop = asyncio.get_running_loop()
                 def progress(stage, percent, round_no=None, total_rounds=None):
@@ -270,7 +273,7 @@ class AnalysisService:
         except AnalysisInputInvalid as error:
             await self._finish(context, work.analysis_id, 'failed',
                 code='AI_INPUT_INVALID: ' + str(error)[:2000], response=response, validation=validation)
-        except TobyFailure as error:
+        except toby_failures as error:
             await self._finish(context, work.analysis_id, 'failed', code=error.code,
                                          response=response, validation=validation)
         except (StorageError, sqlite3.Error, OSError):
