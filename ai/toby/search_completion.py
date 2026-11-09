@@ -63,7 +63,7 @@ def check_completion(tools, initial: dict, trace: list[dict]) -> dict:
     for key, obligation in obligations.items():
         matched = None
         for history in histories:
-            if (history.get('version') != 'parameter-history-v1' or history.get('process_id') != tools.process_id
+            if (history.get('version') not in ('parameter-history-v1', 'parameter-history-v2') or history.get('process_id') != tools.process_id
                     or history.get('investigated_until', '') < tools.anchor['ts']
                     or (history.get('module'), history.get('metric')) != key[:2]):
                 continue

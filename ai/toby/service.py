@@ -34,9 +34,16 @@ def analyze_incident_from_db(
         raise ValueError("base_url and model are required for a live analysis")
     if rounds < 1:
         raise ValueError("rounds must be positive")
-    tools = InvestigationToolsV3(db, incident, normal_baseline or load(None))
+    from .deviation_batches import prepare, complete, fit_primary
+    plan = prepare(db, incident)
+    normal = normal_baseline or load(None)
+    tools = fit_primary(db, plan, normal) if plan else InvestigationToolsV3(db, incident, normal)
     result = analyze_v4(tools, base_url=base_url, model=model,
                         dry_run=dry_run, rounds=rounds, search_ledger=search_ledger)
+    if plan and not dry_run:
+        result = complete(tools, result, plan, base_url=base_url, model=model)
+    elif plan:
+        result['deviation_batch_plan'] = plan['incident']['deviation_overview']
     from .input_quality import read_quality, quality_limitations
     quality = read_quality(db)
     if quality:
@@ -51,7 +58,9 @@ def analyze_incident_from_db(
         if parsing:
             limitations.append(f"조회 범위에 일부 파싱하지 못한 로그 {parsing['incomplete_rows']}줄이 있습니다. 원문은 보존되지만 종료·복구 기록이 없었다고 확정할 수 없습니다.")
         withheld = result.get('partial_result') or result.get('post_review_partial_result')
+        batches = (result.get('selected_observation') or {}).get('batch_summary') or {}
         limited = bool(withheld or result.get('parallel_assessment_issues')
+                       or batches.get('failed_items') or batches.get('not_reviewed_items')
                        or incident.get('analysis_constraints') or parsing or quality
                        or (normal_baseline or {}).get('native_sample_status') in
                        ('all_training_raw_deleted','partial_training_raw','training_raw_cannot_be_reconstructed'))

@@ -21,7 +21,7 @@ class TobyStorageAdapter:
                 count_tokens=None, run_analysis=None) -> dict:
         # BE owns job readiness, incident identity and applied baseline policy.
         with self.database.reader() as unit:
-            context = self.repository.context(unit, job_id, incident_id, "explanation", 1000)
+            context = self.repository.context(unit, job_id, incident_id, "explanation", 1000, defer_statistical=True)
             # -372: every included sample analysis deleted -> no raw normal corpus is left for Toby to rebuild
             baseline_id = context.baseline.baseline_id if context.baseline else None
             approved_baseline = context.baseline.model_dump(mode='json') if context.baseline else None

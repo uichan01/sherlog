@@ -62,6 +62,8 @@ class AnalysisContext(ApiModel):
     execution: Execution | None
     process: Execution | None
     baseline: BaselineEvidence | None
+    # Private admission snapshot only. Toby retrieves the full evidence from DB.
+    deferred_evidence: dict | None = None
 
 
 class ExcludedRef(EvidenceRef):

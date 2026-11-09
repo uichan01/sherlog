@@ -59,6 +59,18 @@ class SearchCompletionTest(unittest.TestCase):
         result = self.tools.call('get_parameter_history', module='METER', metric=self.metric)
         return result, [dict(tool_results=[dict(request=dict(tool='get_parameter_history'), result=result)])]
 
+    def test_ready_without_numeric_reading_is_visible_and_separates_recurrence(self):
+        original=dict(self.db.execute("SELECT * FROM events WHERE module='METER' AND message LIKE '%14.0%'").fetchone())
+        original.update(id=100,ts='2026-11-04T10:00:09.000',message='channel_id=X; Ready',source_line=100)
+        self.db.execute('INSERT INTO events ('+','.join(original)+') VALUES ('+','.join('?' for _ in original)+')',tuple(original.values()))
+        eid=self.db.execute("SELECT id FROM events WHERE module='METER' AND ts='2026-11-04T10:00:15.000'").fetchone()[0]
+        self.db.execute('UPDATE readings SET value=14 WHERE event_id=?',(eid,))
+        result,_=self.history()
+        series=next(s for s in result['summary']['parameter_history']['series'] if s['identity'].get('identifiers')=={'channel_id':'x'} and s['unit']=='Hz')
+        assert series['episodes'][0]['end_reason']=='recorded_recovery_boundary'
+        assert series['episodes'][0]['return_event_id']==100
+        assert 100 in {r['id'] for r in result['raw_events']}
+
     def test_departure_return_reexit_and_each_steps_reference_are_preserved(self):
         result, _ = self.history()
         series = next(s for s in result['summary']['parameter_history']['series']

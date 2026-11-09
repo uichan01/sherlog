@@ -1,5 +1,6 @@
 """Writer-serialized admission, cancellation and terminal publication."""
 import json
+import hashlib
 import secrets
 
 from pydantic import ValidationError
@@ -77,7 +78,7 @@ class AnalysisRepository:
             missing()
         return row
 
-    def context(self, unit, job_id, incident_id, purpose, maximum):
+    def context(self, unit, job_id, incident_id, purpose, maximum, *, defer_statistical=False):
         job = job_row(unit, job_id)
         config = json.loads(job['config_json'])
         row = self.incident(unit, job_id, incident_id)
@@ -91,13 +92,30 @@ class AnalysisRepository:
             WHERE v.job_id=? AND v.incident_id=?''', (job_id, incident_id))
         if not size['count']:
             raise ApiError(409, 'INCIDENT_EVIDENCE_REQUIRED', '실제 사건 근거가 있는 후보만 AI에 요청할 수 있습니다.')
-        if size['count'] > 1000 or size['size'] > self.max_bytes:
+        metrics = unit.scalar('SELECT metrics_json FROM incident WHERE job_id=? AND incident_id=?', (job_id, incident_id))
+        large_statistical = (defer_statistical and json.loads(metrics).get('rule_id') in
+            ('duration_deviation', 'parameter_out_of_range') and (size['count'] > 128 or size['size'] > self.max_bytes))
+        if not large_statistical and (size['count'] > 1000 or size['size'] > self.max_bytes):
             self.too_large()
-        rows = unit.fetchall('''SELECT e.*,f.source_root,f.source_file,f.log_type,j.profile_version,v.role
+        evidence_sql = '''SELECT e.*,f.source_root,f.source_file,f.log_type,j.profile_version,v.role
             FROM incident_evidence v JOIN parsed_event e ON e.job_id=v.job_id AND e.event_id=v.event_id
             JOIN log_file f ON f.job_id=e.job_id AND f.file_id=e.file_id JOIN analysis_job j ON j.job_id=e.job_id
-            WHERE v.job_id=? AND v.incident_id=? ORDER BY e.event_id,v.role''', (job_id, incident_id))
-        metrics = unit.scalar('SELECT metrics_json FROM incident WHERE job_id=? AND incident_id=?', (job_id, incident_id))
+            WHERE v.job_id=? AND v.incident_id=? ORDER BY e.event_id,v.role'''
+        deferred = None
+        if large_statistical:
+            # Hash every row in bounded pages: omitted snapshot rows still take
+            # part in SOURCE_CHANGED validation. This is not LLM raw coverage.
+            fingerprint = hashlib.sha256()
+            rows = []
+            for offset in range(0, size['count'], 128):
+                page = unit.fetchall(evidence_sql+' LIMIT 128 OFFSET ?', (job_id, incident_id, offset))
+                fingerprint.update(encode_json(page).encode('utf-8'))
+                if not rows:
+                    rows = page
+            deferred = dict(total_rows=size['count'], snapshot_rows=len(rows),
+                source_fingerprint=fingerprint.hexdigest(), retrieval='toby_database')
+        else:
+            rows = unit.fetchall(evidence_sql, (job_id, incident_id))
         execution, process = execution_scope(unit, job_id, row['execution_id'])
         baseline = applied_baseline(unit, job, config, process)
         try:
@@ -105,6 +123,7 @@ class AnalysisRepository:
                 purpose=purpose, candidate_type=row['candidate_type'], metrics=json.loads(metrics),
                 profile_version=job['profile_version'], rules_version=config['policy']['rules_version'],
                 max_evidence_lines=maximum, execution=execution, process=process, baseline=baseline,
+                deferred_evidence=deferred,
                 evidence=[dict(role=r['role'], record=EventRecord(job_id=job_id, file_id=r['file_id'],
                     execution_id=r['execution_id'], event=restore_event(r))) for r in rows])
         except (ValueError, TypeError, KeyError):
@@ -124,7 +143,8 @@ class AnalysisRepository:
             duplicate(value)
 
     def insert(self, unit, context, plan, maximum):
-        current = self.context(unit, context.job_id, context.incident_id, context.purpose, maximum)
+        current = self.context(unit, context.job_id, context.incident_id, context.purpose, maximum,
+                               defer_statistical=context.deferred_evidence is not None)
         if digest(current.model_dump()) != digest(context.model_dump()):
             raise ApiError(409, 'SOURCE_CHANGED', MESSAGES['SOURCE_CHANGED'])
         self.available(unit, context.job_id, context.incident_id, context.purpose)
@@ -240,7 +260,8 @@ class AnalysisRepository:
                 selected, error = 'cancelled', 'USER_CANCELLED'
             elif status == 'completed':
                 try:
-                    current = self.context(unit, context.job_id, context.incident_id, context.purpose, context.max_evidence_lines)
+                    current = self.context(unit, context.job_id, context.incident_id, context.purpose, context.max_evidence_lines,
+                                           defer_statistical=context.deferred_evidence is not None)
                     unchanged = digest(current.model_dump()) == saved['context_signature']
                 except ApiError:
                     # Admission already validated this context. A source that

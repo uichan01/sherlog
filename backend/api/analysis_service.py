@@ -115,7 +115,8 @@ class AnalysisService:
     def _context(self, job_id, incident_id, purpose):
         settings, tag = self.settings.get()
         with self.budget.snapshot() as unit:
-            context = self.repository.context(unit, job_id, incident_id, purpose, settings.defaults.max_evidence_lines)
+            context = self.repository.context(unit, job_id, incident_id, purpose, settings.defaults.max_evidence_lines,
+                defer_statistical=getattr(self.provider, 'engine', None) == 'toby')
             self.repository.available(unit, job_id, incident_id, purpose)
         return context, settings, tag
 
