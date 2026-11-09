@@ -82,3 +82,8 @@ test('-471: deleting a baseline drops it from the selection and list; an in-use 
  assert.match(await f.model.deleteBaseline('b'),/분석이 2건/);assert.equal(f.model.snapshot().busy,false)
  f.api.deleteBaseline=async()=>fail('BACKEND_NOT_READY',0);assert.equal(await f.model.deleteBaseline('b'),'분석 엔진 연결 확인 필요')
 })
+test('-471: a draft choice whose baseline was deleted meanwhile is dropped without blocking the step',async()=>{
+ const f=fixture();f.api.getBaseline=async()=>({ok:false,status:404,error:{code:'RESOURCE_NOT_FOUND',message:'',details:[]}})
+ const m=new BackendBaselineModel(f.api,'m','v',[{recipe:'R',process_type:'PROC',baseline_id:'gone'}]);await m.initialize()
+ assert.equal(m.snapshot().error,'');assert.deepEqual(m.choices(),[]);assert.ok(m.snapshot().catalog)
+})
