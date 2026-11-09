@@ -16,7 +16,7 @@
 .reading-main .profile-table-scroll { border: 1px solid var(--line); border-radius: var(--radius-m); }
 .reading-main .profile-results { min-width: 660px; width: 100%; }
 .reading-main .profile-results thead th { padding: var(--space-2) var(--space-3); background: var(--surface-subtle); color: var(--fg-secondary); font-size: 12px; line-height: 18px; font-weight: 700; }
-.reading-main .profile-results tbody tr { height: 88px; }
+.reading-main .profile-results tbody tr { height: auto; }
 .reading-main .profile-results tbody th { padding: var(--space-2) var(--space-3); color: var(--fg); font-size: 14px; line-height: 20px; font-weight: 700; }
 .reading-main .profile-results td { padding: var(--space-2) var(--space-3); font-size: 13px; line-height: 20px; }
 .reading-main .profile-results td:nth-child(2) { max-width: 320px; white-space: normal; }
