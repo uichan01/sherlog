@@ -29,7 +29,7 @@ export function ActiveJobQueue({model,onOpen}:{model:BackendHistoryModel;onOpen:
     else setCancelError(model.snapshot().queueError||'작업 상태 변경됨')
   }
   return <Card className="home-job-queue" role="region" aria-label="진행·대기 중인 분석">
-    <div className="home-queue-heading"><div><h2 ref={heading} tabIndex={-1} className="title-3">진행·대기 중</h2><p className="caption">진행 {running.length}개 / 대기 {queued.length}개</p></div></div>
+    <div className="home-queue-heading"><div><h2 ref={heading} tabIndex={-1} className="title-3">분석 대기 목록</h2></div></div>
     {(state.queueError||openError)&&<p role="alert" className="home-queue-error">{openError||state.queueError}</p>}
     <ul className="home-queue-list">{[...running,...queued].map(job=>{
       const waiting=job.status==='queued'
