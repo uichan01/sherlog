@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { GripVertical, RotateCcw, X } from 'lucide-react'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog'
+import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog'
 import { Button } from '../../components/ui/button'
 import './floating-evidence.css'
 
@@ -54,7 +54,7 @@ function EvidenceWindow({ children, onClose }:{ children:ReactNode; onClose:()=>
     setPosition(previous=>fit({x:previous.x+step.x*(event.shiftKey?50:10),y:previous.y+step.y*(event.shiftKey?50:10)}))
   }
   return <Dialog open modal={false} onOpenChange={open=>{if(!open)onClose()}}>
-    <DialogContent ref={setPanel} className="actual-evidence-popup" style={{left:position.x,top:position.y}} showCloseButton={false}
+    <DialogContent ref={setPanel} className="actual-evidence-popup" style={{left:position.x,top:position.y}} showCloseButton={false} aria-describedby={undefined}
       onInteractOutside={event=>event.preventDefault()}
       onOpenAutoFocus={event=>{event.preventDefault();handle.current?.focus({preventScroll:true})}}
       onCloseAutoFocus={event=>{
@@ -67,9 +67,9 @@ function EvidenceWindow({ children, onClose }:{ children:ReactNode; onClose:()=>
       }}>
       <header className="actual-evidence-popup-heading">
         <button ref={handle} type="button" className="actual-evidence-move" aria-label="원문 근거 창 이동" onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={()=>{drag.current=null}} onKeyDown={keyboard}>
-          <GripVertical aria-hidden="true"/><span><DialogTitle asChild><span>원문 근거</span></DialogTitle><DialogDescription asChild><span>드래그 또는 방향키로 창 이동</span></DialogDescription></span>
+          <GripVertical aria-hidden="true"/><span><DialogTitle asChild><span>원문 근거</span></DialogTitle></span>
         </button>
-        <Button variant="ghost" size="icon-sm" aria-label="원문 근거 위치 초기화" title="처음 위치로 이동" onClick={()=>setPosition(fit(initialPosition()))}><RotateCcw aria-hidden="true"/></Button>
+        <Button variant="ghost" size="icon-sm" aria-label="원문 근거 위치 초기화" onClick={()=>setPosition(fit(initialPosition()))}><RotateCcw aria-hidden="true"/></Button>
         <Button variant="ghost" size="icon-sm" aria-label="원문 근거 닫기" onClick={onClose}><X aria-hidden="true"/></Button>
       </header>
       <div className="actual-evidence-popup-body">{children}</div>

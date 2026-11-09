@@ -45,11 +45,11 @@ function TargetPicker({ api, current, onOpen }: { api: BackendApi; current: ApiJ
     <div className="result-target-messages" aria-live="polite">
       {state.settingsNotice && <p>{state.settingsNotice}</p>}{state.notice && <p>{state.notice}</p>}
       {state.loading && <p role="status">분석 목록 불러오는 중…</p>}
-      {state.selecting && <p role="status">선택한 분석 상태 확인 중…</p>}
+      {state.selecting && <p role="status">상태 확인 중…</p>}
       {state.error && <div className="result-target-error" role="alert"><span>{state.error}</span><Button variant="outline" disabled={Boolean(state.selecting)} onClick={() => void model.apply(filter)}>다시 조회</Button></div>}
     </div>
     <div className="result-target-list" aria-label="선택 가능한 분석 결과" aria-busy={state.loading}>
-      {!state.loading && !state.error && !state.rows.length && <p className="result-target-empty" role="status">{state.page.next_cursor ? '이 페이지에 종료된 결과 없음 · 다음 페이지 확인' : '조건에 맞는 저장 결과 없음 · 날짜·설비·상태 변경'}</p>}
+      {!state.loading && !state.error && !state.rows.length && <p className="result-target-empty" role="status">{state.page.next_cursor ? '종료된 결과 없음' : '조건에 맞는 결과 없음'}</p>}
       {state.rows.length > 0 && <table className="sl-table result-target-table"><thead><tr><th scope="col">로그 날짜</th><th scope="col">설비 · 모듈</th><th scope="col">프로파일</th><th scope="col">상태</th><th scope="col">분석 시각</th><th scope="col"><span className="sr-only">열기</span></th></tr></thead>
         <tbody>{state.rows.map(row => <tr key={row.job_id} className={row.job_id === current?.job_id ? 'is-current' : ''}>
           <td>{targetDate(row.target_date)}</td><td>{row.equipment_id} · {row.pm}</td><td>{row.profile_version}</td>
@@ -57,6 +57,6 @@ function TargetPicker({ api, current, onOpen }: { api: BackendApi; current: ApiJ
           <td><Button size="xs" variant="outline" aria-label={`${targetDate(row.target_date)} ${row.equipment_id} ${row.pm} ${targetTime(row.created_at)} 결과 열기`} disabled={row.job_id === current?.job_id || state.loading || Boolean(state.selecting)} onClick={() => void choose(row)}>{state.selecting === row.job_id ? '확인 중…' : row.job_id === current?.job_id ? '현재 결과' : '열기'}</Button></td>
         </tr>)}</tbody></table>}
     </div>
-    <footer className="result-target-footer"><p>실패·취소한 분석은 저장된 부분 결과만 표시</p><nav aria-label="분석 선택 목록 페이지"><Button variant="outline" disabled={state.loading || Boolean(state.selecting) || !state.page.previous_cursor} onClick={() => void model.page(state.page.previous_cursor!, -1)}>이전</Button><span>{state.pageNumber}페이지</span><Button variant="outline" disabled={state.loading || Boolean(state.selecting) || !state.page.next_cursor} onClick={() => void model.page(state.page.next_cursor!, 1)}>다음</Button></nav></footer>
+    <footer className="result-target-footer"><nav aria-label="분석 선택 목록 페이지"><Button variant="outline" disabled={state.loading || Boolean(state.selecting) || !state.page.previous_cursor} onClick={() => void model.page(state.page.previous_cursor!, -1)}>이전</Button><span>{state.pageNumber}페이지</span><Button variant="outline" disabled={state.loading || Boolean(state.selecting) || !state.page.next_cursor} onClick={() => void model.page(state.page.next_cursor!, 1)}>다음</Button></nav></footer>
   </>
 }
