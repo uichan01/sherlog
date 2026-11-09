@@ -277,6 +277,28 @@ class BaselineService:
                     return baseline
             return self.database.write(save)
 
+    def delete(self, baseline_id):
+        """-471: remove a baseline nobody has used yet (e.g. made by mistake) with its sample rows; the training
+        analyses stay. Refused with 409 BASELINE_IN_USE while an analysis chose it (that also covers every process
+        compared against it and every AI request about those) or a module default names it. Settings guard as in
+        create; the execution foreign key (ON DELETE RESTRICT) is the last stop."""
+        with self.settings.guard:
+            settings, _ = self.settings.get()
+            modules = [f'{m.equipment_id}/{m.pm}' for m in settings.modules if baseline_id in m.default_baselines]
+            def remove(unit):
+                if unit.scalar('SELECT 1 FROM normal_baseline WHERE baseline_id=?', (baseline_id,)) is None:
+                    raise ApiError(404, 'RESOURCE_NOT_FOUND', '정상 기준을 찾을 수 없습니다.')
+                jobs = unit.scalar('''SELECT count(DISTINCT j.job_id) FROM analysis_job AS j, json_each(j.config_json,'$.baselines') AS b
+                    WHERE json_extract(b.value,'$.baseline_id')=?''', (baseline_id,))
+                reasons = (('analysis_job', jobs and f'이 기준을 고른 분석이 {jobs}건 있습니다. 그 분석을 먼저 삭제하세요.'),
+                           ('modules', modules and f'모듈 {len(modules)}개의 기본 정상 기준입니다: ' + ', '.join(modules)))
+                details = [ErrorDetail(field=field, reason=reason) for field, reason in reasons if reason]
+                if details:
+                    raise ApiError(409, 'BASELINE_IN_USE', '사용 중인 정상 기준은 삭제할 수 없습니다.', details=details)
+                unit.execute('DELETE FROM baseline_execution WHERE baseline_id=?', (baseline_id,))
+                unit.execute('DELETE FROM normal_baseline WHERE baseline_id=?', (baseline_id,))
+            self.database.write(remove)
+
     def compare(self, baseline_id, body):
         """-82: each referenced process against the stored items (-80 compare). Same scope checks as a sample.
 

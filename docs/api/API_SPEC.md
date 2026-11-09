@@ -186,6 +186,7 @@ P1 모듈 비교는 2~6개의 `(job_id,recipe,process_type)` 공정군이다. �
 | 409 | PROFILE_NOT_APPROVED, BASELINE_SCOPE_MISMATCH, REVALIDATION_REQUIRED | 선택/검증을 고쳐 새 요청. 호환 안 되는 기준을 자동 생략하지 않음 |
 | 409 | CURSOR_STALE, RESOURCE_IN_USE, JOB_ACTIVE | 갱신/삭제 조건 미충족. 진행 중 결과 삭제 불가 |
 | 409 | PROFILE_IN_USE | 분석·정상 기준·모듈 기본값이 쓰거나 앱 기본 프로파일의 최신 버전이라 삭제 불가. details에 이유와 건수 |
+| 409 | BASELINE_IN_USE | 이 정상 기준을 고른 분석이나 모듈 기본 정상 기준 지정이 있어 삭제 불가(-471). details에 이유와 건수 |
 | 409 | SOURCE_CHANGED, RESULT_DIRECTORY_CHANGE_REQUIRES_MIGRATION | 원문 변경 또는 결과 저장 위치 변경에 별도 절차 필요 |
 | 410 | SOURCE_MISSING | 원문 유실. 저장된 파싱 결과는 계속 표시 |
 | 412 / 428 | EDIT_CONFLICT / IF_MATCH_REQUIRED | 최신 리소스를 읽고 편집 충돌 해결 |

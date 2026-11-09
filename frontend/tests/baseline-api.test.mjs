@@ -73,3 +73,12 @@ test('server missing or mismatched sensor samples preserve input and never enabl
  await f.model.preview();assert.match(f.model.snapshot().error,/센서 이름/);assert.equal(f.model.snapshot().items.find(x=>x.kind==='parameter').unit,'wrong-unit');assert.equal(f.model.snapshot().preview,null)
  await f.model.save();assert.equal(f.calls.some(x=>x[0]==='save'),false)
 })
+test('-471: deleting a baseline drops it from the selection and list; an in-use refusal comes back with its reasons',async()=>{
+ const f=fixture();await f.model.initialize();await f.model.choose('b');assert.equal(f.model.choices().length,1)
+ const deleted=[];f.api.deleteBaseline=async x=>{deleted.push(x.path.baseline_id);return {ok:true,status:204,data:null}}
+ f.api.listBaselines=async()=>ok({items:[],page})
+ assert.equal(await f.model.deleteBaseline('b'),'');assert.deepEqual(deleted,['b']);assert.deepEqual(f.model.choices(),[]);assert.deepEqual(f.model.snapshot().catalog.items,[]);assert.equal(f.model.snapshot().busy,false)
+ f.api.deleteBaseline=async()=>({ok:false,status:409,error:{code:'BASELINE_IN_USE',message:'사용 중인 정상 기준은 삭제할 수 없습니다.',details:[{field:'analysis_job',reason:'이 기준을 고른 분석이 2건 있습니다. 그 분석을 먼저 삭제하세요.'}]}})
+ assert.match(await f.model.deleteBaseline('b'),/분석이 2건/);assert.equal(f.model.snapshot().busy,false)
+ f.api.deleteBaseline=async()=>fail('BACKEND_NOT_READY',0);assert.equal(await f.model.deleteBaseline('b'),'분석 엔진 연결 확인 필요')
+})
