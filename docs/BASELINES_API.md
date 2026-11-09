@@ -60,6 +60,8 @@
 
 새 버전 생성은 설정의 default_baselines나 과거 작업 config/실행의 baseline_id를 바꾸지 않는다. 포함/제외 표본 모두 기존 이력·보존(-86)의 참조 보호를 적용해 학습 원천 작업의 삭제를 막는다. 기존 기준을 변경하거나 덮어쓰는 API는 없다.
 
+-471(2026-11-09): `DELETE /api/normal-baselines/{baseline_id}`(`deleteBaseline`, 204)는 잘못 만든 기준처럼 **아무 분석도 고르지 않은** 기준 하나와 그 baseline_execution 행만 지운다. 학습에 쓴 분석·원본 로그는 그대로 둔다. 이 기준을 고른 분석(작업 config.baselines — 이미 비교한 실행과 그 AI 요청도 이 작업에 속함)이나 모듈 기본 정상 기준 지정이 있으면 409 `BASELINE_IN_USE`로 거부하고 details에 이유별 field(`analysis_job`·`modules`)와 건수를 담는다. 그 분석을 먼저 지우면 기준도 지울 수 있다. settings.guard → 단일 writer 순서로 잠그고, 실행의 baseline_id 외래 키(ON DELETE RESTRICT)가 마지막 방어선이다. 남은 버전 번호는 다시 매기지 않는다. FE는 새 분석 ③의 기준 목록 `삭제` 버튼과 확인 대화상자로 연결했다.
+
 -372(2026-11-06): 사용자가 경고를 확인하면 `deleteJob?detach_baselines=true`로 표본 분석을 지운다. 기준은 그대로이고 그 분석의 baseline_execution 행만 함께 지운다. 상세 `deleted_sample_jobs`는 지운 표본 분석 job_id 목록(metrics가 인용하지만 저장 작업에 없는 것), `samples`는 남은 행, 항목 `sample_refs`는 지운 분석 인용을 뺀 값이라 빈 배열일 수 있다(계약 minItems 해제). 목록 `deleted_sample_jobs`는 그 수다. 비교(-82)·실행기 편차(-182)는 저장 통계만 쓰므로 그대로 동작하고, AI 근거는 남은 표본 원문만 인용한다. 자세한 규칙과 한계는 [이력 API](HISTORY_API.md#정상-기준-학습-표본-분석-삭제-372).
 
 ## 목록과 오류

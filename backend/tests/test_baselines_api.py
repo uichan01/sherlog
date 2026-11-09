@@ -320,6 +320,32 @@ def test_deleted_sample_analyses_leave_the_baseline_values_and_comparisons(prepa
     assert cell['value'] == 200 and cell['reason'] is None
 
 
+def test_delete_removes_an_unused_baseline_and_refuses_one_in_use(prepared):
+    """-471: an unused baseline goes with its sample rows; the training analysis stays. An analysis that chose it or
+    a module default refuses with 409 BASELINE_IN_USE and one reason each; nothing changes."""
+    c, runtime, _ = prepared
+    kept, wrong = (valid(c.post(URL, json=request()), 'Baseline', 201) for _ in range(2))
+    response = c.delete(URL + '/' + wrong['baseline_id'])
+    assert response.status_code == 204 and response.headers['cache-control'] == 'no-store'
+    error(c.get(URL + '/' + wrong['baseline_id']), 404, 'RESOURCE_NOT_FOUND')
+    error(c.delete(URL + '/' + wrong['baseline_id']), 404, 'RESOURCE_NOT_FOUND')
+    assert [r['baseline_id'] for r in valid(c.get(URL), 'BaselineSummaryPage')['items']] == [kept['baseline_id']]
+    with runtime.database.reader() as u:
+        assert u.scalar('SELECT count(*) FROM baseline_execution WHERE baseline_id=?', (wrong['baseline_id'],)) == 0
+        assert u.scalar("SELECT count(*) FROM analysis_job WHERE job_id='j1'") == 1
+    settings, tag = runtime.settings.get()
+    data = settings.model_dump(mode='json'); data['modules'][0]['default_baselines'] = [kept['baseline_id']]
+    data['modules'][0]['default_profile_version'] = 'synthetic-v1'
+    assert c.put('/api/settings', headers={'If-Match': tag}, json=data).status_code == 200
+    runtime.database.write(lambda u: u.execute("UPDATE analysis_job SET config_json=json_set(config_json,'$.baselines',json(?))",
+        (encode_json([dict(recipe='R1', process_type='PROC', baseline_id=kept['baseline_id'])]),)))
+    response = c.delete(URL + '/' + kept['baseline_id'])
+    error(response, 409, 'BASELINE_IN_USE')
+    assert [d['field'] for d in response.json()['error']['details']] == ['analysis_job', 'modules']
+    assert '1건' in response.json()['error']['details'][0]['reason']
+    assert valid(c.get(URL + '/' + kept['baseline_id']), 'Baseline') == kept
+
+
 def test_new_version_does_not_change_settings_or_job_snapshot(prepared):
     c, runtime, _ = prepared
     old = valid(c.post(URL, json=request()), 'Baseline', 201)

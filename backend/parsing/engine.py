@@ -183,6 +183,7 @@ class _LineParser:
         self.source_root, self.source_file = source_root, source_file
         self.log_profile, self.profile_version, self.pm = log_profile, profile_version, pm
         self.rule_hits: Counter = Counter()
+        self.blank = 0
 
     def parse_chunk(self, data: bytes, *, offset: int, line_no: int, mark_incomplete_tail: bool) -> List[ParsedEvent]:
         lines = data.split(b"\n")
@@ -208,7 +209,8 @@ class _LineParser:
         # 앞의 UTF-8 BOM(이어 붙인 파일이면 1행이 아니어도 온다)과 NUL 채움을 떼고, 그 뒤에 이어 쓴 줄을 읽는다.
         # NUL만 있던 줄은 빈 줄로 건너뛰지 않고 실패 줄로 남긴다
         text = text.lstrip("\ufeff\0") or (text if nul else "")
-        if not text.strip():  # 문자열 속 줄바꿈이 남긴 빈 줄(10-29 멘토). 정보가 없어 건너뛰고 행 번호는 그대로 센다
+        if not text.strip() and not nul:  # 문자열 속 줄바꿈이 남긴 빈 줄(10-29 멘토). 이벤트 없이 수만 센다(-231). 행 번호는 그대로
+            self.blank += 1
             return None
         head = self.header_re.match(text)
         if head is None and log_profile.continuation and events and not nul:  # NUL 줄은 붙이지 않고 사유와 함께 따로 남긴다
@@ -321,6 +323,7 @@ class _LineParser:
             partial=counts[ParseStatus.PARTIAL],
             unparsed=counts[ParseStatus.UNPARSED],
             continued=sum(e.message.count("\n") for e in events),  # 원문 줄에는 줄바꿈이 없어 붙인 줄만 센다
+            blank=self.blank,
             unparsed_reasons=dict(Counter(r for e in events if e.unparsed_reason for r in e.unparsed_reason.split(","))),
             rule_hits=dict(self.rule_hits),
             elapsed_ms=(time.perf_counter() - started) * 1000,

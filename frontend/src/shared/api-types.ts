@@ -10,7 +10,7 @@ export type ApiParsedEvent = { "event_id": string; "source_root": string; "sourc
 export type ApiLogFile = { "source_root": string; "source_file": string; "date": string; "hour"?: number | null; "log_type"?: string | null; "is_process_file"?: boolean; "size": number; "mtime": number }
 export type ApiDaySummary = { "date": string; "file_count": number; "first_ts"?: string | null; "last_ts"?: string | null; "recipes"?: Array<string>; "unknown_files"?: Array<string> }
 export type ApiFileState = { "source_root": string; "source_file": string; "pm"?: string | null; "log_type": string; "date"?: string | null; "hour"?: number | null; "size": number; "mtime": number; "read_offset": number; "line_count": number; "profile_version": string }
-export type ApiParseStats = { "source_root": string; "source_file": string; "ok": number; "partial": number; "unparsed": number; "continued"?: number; "unparsed_reasons"?: { [key: string]: number }; "rule_hits"?: { [key: string]: number }; "elapsed_ms": number }
+export type ApiParseStats = { "source_root": string; "source_file": string; "ok": number; "partial": number; "unparsed": number; "continued"?: number; "blank"?: number; "unparsed_reasons"?: { [key: string]: number }; "rule_hits"?: { [key: string]: number }; "elapsed_ms": number }
 export type ApiHeaderRule = { "regex": string; "ts_format"?: string | null }
 export type ApiLogTypeProfile = { "log_type": string; "file_patterns": Array<string>; "process_file_patterns"?: Array<string>; "encodings"?: Array<string>; "header": ApiHeaderRule; "rules": Array<ApiMessageRule>; "level_group"?: string | null; "level_map"?: { [key: string]: ApiLevel }; "level_default"?: ApiLevel; "continuation"?: boolean; "process_type_map"?: { [key: string]: ApiProcessType } }
 export type ApiMessageRule = { "id": string; "regex": string; "template": string; "event_type": ApiEventType; "level"?: ApiLevel | null; "param_name"?: string | null }
@@ -193,6 +193,7 @@ export interface BackendOperations {
   createBaseline: { input: { body: ApiBaselineCreate }; output: ApiBaseline }
   previewBaseline: { input: { body: ApiBaselineCreate }; output: ApiBaselinePreview }
   getBaseline: { input: { path: { "baseline_id": string } }; output: ApiBaseline }
+  deleteBaseline: { input: { path: { "baseline_id": string } }; output: null }
   compareBaseline: { input: { path: { "baseline_id": string }; body: ApiBaselineCompareRequest }; output: ApiBaselineComparison }
   compareModules: { input: { body: ApiModuleComparisonRequest }; output: ApiModuleComparison }
   getJobSummary: { input: { path: { "job_id": string } }; output: ApiJobSummary }
@@ -203,4 +204,4 @@ export interface BackendOperations {
   comparePatches: { input: { body: ApiPatchComparisonRequest }; output: ApiPatchComparison }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfileProposalProgress","getProfile","deleteProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","compareBaseline","compareModules","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary","comparePatches"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfileProposalProgress","getProfile","deleteProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","deleteBaseline","compareBaseline","compareModules","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary","comparePatches"] as const

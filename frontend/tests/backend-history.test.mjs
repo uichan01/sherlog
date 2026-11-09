@@ -17,6 +17,37 @@ test('collects server cursor pages and paginates ten at a time in memory',async(
  const calls=[],m=new BackendHistoryModel(api(async({query})=>{if(query.status)return ok();calls.push(query.cursor);return query.cursor==='next'?ok(second):ok(first,{next_cursor:'next'})}));await m.refresh()
  assert.deepEqual(calls,[undefined,'next']);assert.equal(m.snapshot().rows.length,12);m.page(2);assert.equal(m.snapshot().pageNumber,2);m.page(99);assert.equal(m.snapshot().pageNumber,2);m.page(1);assert.equal(m.snapshot().pageNumber,1);m.dispose()
 })
+
+test('calendar marks survive a completed date-filter read, including an empty date, and update after deletion',async()=>{
+ let items=[{...job('early'),target_date:'20261006'},job('later'),job('active','queued')]
+ const m=new BackendHistoryModel(api(async({query})=>{
+  if(query.limit===10)return ok()
+  return ok(items.filter(row=>(!query.date_from||row.target_date>=query.date_from)&&(!query.date_to||row.target_date<=query.date_to)))
+ },async({path})=>{items=items.filter(row=>row.job_id!==path.job_id);return {ok:true,status:204,data:null}}))
+ await m.refresh();assert.deepEqual(m.snapshot().calendarDates,['20261006','20261014'])
+ m.setFilter({start:'2026-10-14',end:'2026-10-14'});await tick()
+ assert.equal(m.snapshot().loading,false);assert.deepEqual(m.snapshot().rows.map(row=>row.id),['later','active'])
+ assert.deepEqual(m.snapshot().calendarDates,['20261006','20261014'])
+ m.setFilter({start:'2026-10-13',end:'2026-10-13'});await tick()
+ assert.equal(m.snapshot().loading,false);assert.equal(m.snapshot().rows.length,0)
+ assert.deepEqual(m.snapshot().calendarDates,['20261006','20261014'])
+ m.setFilter({start:'2026-10-14',end:'2026-10-14'});await tick();assert.equal(await m.remove('later'),true)
+ assert.deepEqual(m.snapshot().calendarDates,['20261006']);m.dispose()
+})
+
+test('calendar date queries retain module/status/mode and collect every cursor page',async()=>{
+ const queries=[],late={...job('late','failed','m2'),mode:'process_index'},early={...late,job_id:'early',target_date:'20261006'}
+ const m=new BackendHistoryModel(api(async({query})=>{
+  if(query.limit===10)return ok()
+  queries.push(query)
+  if(query.date_from)return ok([late])
+  return query.cursor?ok([early]):ok([late],{next_cursor:'calendar-next'})
+ }))
+ m.setFilter({start:'2026-10-14',end:'2026-10-14',module:'m2',status:'failed',mode:'process_index'});await tick()
+ assert.deepEqual(m.snapshot().rows.map(row=>row.id),['late']);assert.deepEqual(m.snapshot().calendarDates,['20261014','20261006'])
+ assert.deepEqual(queries[1],{mode:'process_index',limit:500,module_id:'m2',status:'failed'})
+ assert.equal(queries[2].cursor,'calendar-next');m.dispose()
+})
 test('stale server cursor restarts the full collection once',async()=>{
  let starts=0;const calls=[],m=new BackendHistoryModel(api(async({query})=>{if(query.status)return ok();calls.push(query.cursor);if(!query.cursor){starts++;return ok([job(`a${starts}`)],{next_cursor:'next'})}return starts===1?failed('CURSOR_STALE'):ok([job('b')])}));await m.refresh()
  assert.deepEqual(calls,[undefined,'next',undefined,'next']);assert.deepEqual(m.snapshot().rows.map(row=>row.id),['a2','b']);assert.match(m.snapshot().notice,/첫 페이지/);m.dispose()

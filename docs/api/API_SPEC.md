@@ -50,7 +50,7 @@ JobSummary.day는 DATA DaySummary와 같은 필드명이다. file_count는 **해
 
 DaySummary와 ProfileReport의 `unknown_files`는 파일 이름 규칙에 맞지 않아 읽지 않은 파일의 `source_file` 목록이며 기본값은 빈 배열이다. BE 1은 DATA가 반환한 목록을 API 응답에 보존하고, FE 1은 로그 선택·프로파일 검증 화면에서 미확인 파일을 확인할 수 있게 표시한다. 빈 목록을 파싱 오류 0건의 증거로 사용하지 않으며, ProfileReport.can_proceed만으로 이 목록을 숨기지 않는다. `file_count`·카탈로그의 `total_files`와 이 목록의 길이는 별도 값이다. 루트 접근 실패는 `403 ROOT_ACCESS_DENIED` 또는 경로 확인의 실패 상태·작업의 unavailable 근거로 제공하며, 성공한 빈 `unknown_files`로 대체하지 않는다.
 
-ParseStats의 `continued`는 앞 기록에 이어 붙인 물리 행 수이며 전체 행 수를 계산할 때 `ok + partial + unparsed`에 더한다. LogTypeReport의 `continued`·`continued_examples`는 이어 붙인 행 수와 원문 예시다. 검증 리포트의 `total`은 이 행들을 제외한 기록 수이므로 성공률의 분모에 `continued`를 다시 더하지 않는다. BE 1은 이 값을 보존하고 FE 1은 파싱 통계와 검증 리포트의 집계 기준을 구분한다.
+ParseStats의 `continued`는 앞 기록에 이어 붙인 물리 행 수이며 전체 행 수를 계산할 때 `ok + partial + unparsed`에 더한다. `blank`(-231)는 이벤트를 만들지 않은 빈 행 수이며, 넷에 더하면 읽은 원문 행 수(줄바꿈 없는 마지막 행 포함)다. LogTypeReport의 `continued`·`continued_examples`는 이어 붙인 행 수와 원문 예시다. 검증 리포트의 `total`은 이 행들을 제외한 기록 수이므로 성공률의 분모에 `continued`를 다시 더하지 않는다. BE 1은 이 값을 보존하고 FE 1은 파싱 통계와 검증 리포트의 집계 기준을 구분한다.
 
 최신 dev의 `frontend/src/renderer/src/log-selection/types.ts`와 mockAdapter.ts는 실제 로그 선택 화면에 쓰이지만 아직 HTTP 계약은 아니다. 다음 매핑을 후속 FE 어댑터에 적용한다. 기존 화면·타입을 이번 문서 작업에서 변경하지 않았다.
 
@@ -186,6 +186,7 @@ P1 모듈 비교는 2~6개의 `(job_id,recipe,process_type)` 공정군이다. �
 | 409 | PROFILE_NOT_APPROVED, BASELINE_SCOPE_MISMATCH, REVALIDATION_REQUIRED | 선택/검증을 고쳐 새 요청. 호환 안 되는 기준을 자동 생략하지 않음 |
 | 409 | CURSOR_STALE, RESOURCE_IN_USE, JOB_ACTIVE | 갱신/삭제 조건 미충족. 진행 중 결과 삭제 불가 |
 | 409 | PROFILE_IN_USE | 분석·정상 기준·모듈 기본값이 쓰거나 앱 기본 프로파일의 최신 버전이라 삭제 불가. details에 이유와 건수 |
+| 409 | BASELINE_IN_USE | 이 정상 기준을 고른 분석이나 모듈 기본 정상 기준 지정이 있어 삭제 불가(-471). details에 이유와 건수 |
 | 409 | SOURCE_CHANGED, RESULT_DIRECTORY_CHANGE_REQUIRES_MIGRATION | 원문 변경 또는 결과 저장 위치 변경에 별도 절차 필요 |
 | 410 | SOURCE_MISSING | 원문 유실. 저장된 파싱 결과는 계속 표시 |
 | 412 / 428 | EDIT_CONFLICT / IF_MATCH_REQUIRED | 최신 리소스를 읽고 편집 충돌 해결 |

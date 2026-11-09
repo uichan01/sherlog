@@ -27,14 +27,14 @@ function baselineLabel(reason: string) {
   try { const b = JSON.parse(reason); return typeof b?.recipe === 'string' && typeof b.process_type === 'string' && Number.isInteger(b.version) ? `${b.recipe} · ${b.process_type} · v${b.version}` : '' } catch { return '' }
 }
 export interface BaselineWarning { id: string; baselines: string[] }
-interface State { baselineWarning: BaselineWarning | null; activeRows: ApiJobListItem[]; queueError: string; cancelling: string; cancelRequested: string[]; rows: HistoryRow[]; freshCompleted: string[]; active: boolean; loading: boolean; error: string; notice: string; deletedId: string; deleting: string; deleteError: string; page: ApiPageInfo; pageNumber: number; filter: HistoryFilter; modules: { id: string; label: string }[] }
+interface State { calendarDates: string[]; baselineWarning: BaselineWarning | null; activeRows: ApiJobListItem[]; queueError: string; cancelling: string; cancelRequested: string[]; rows: HistoryRow[]; freshCompleted: string[]; active: boolean; loading: boolean; error: string; notice: string; deletedId: string; deleting: string; deleteError: string; page: ApiPageInfo; pageNumber: number; filter: HistoryFilter; modules: { id: string; label: string }[] }
 const blankPage = (): ApiPageInfo => ({ next_cursor: null, previous_cursor: null, provisional: false })
 function valid(job: ApiJobListItem) {
   return typeof job?.job_id === 'string' && Boolean(job.job_id.trim()) && job.job_id.length <= 200 && typeof job.module_id === 'string' && typeof job.equipment_id === 'string' && typeof job.pm === 'string' && ['queued','parsing','analyzing','completed','failed','cancelled'].includes(job.status) && /^\d{8}$/.test(job.target_date) && Number.isFinite(Date.parse(job.created_at)) && Number.isFinite(job.progress) && job.progress >= 0 && job.progress <= 100
 }
 function matches(job: ApiJobListItem, f: HistoryFilter) { return job.mode === f.mode && (!f.start || job.target_date >= f.start.replaceAll('-', '')) && (!f.end || job.target_date <= f.end.replaceAll('-', '')) && (!f.module || job.module_id === f.module) && (!f.status || job.status === f.status) }
 export class BackendHistoryModel {
-  private state: State = { baselineWarning: null, activeRows: [], queueError: '', cancelling: '', cancelRequested: [], rows: [], freshCompleted: [], active: false, loading: false, error: '', notice: '', deletedId: '', deleting: '', deleteError: '', page: blankPage(), pageNumber: 1, filter: emptyHistoryFilter(), modules: [] }
+  private state: State = { calendarDates: [], baselineWarning: null, activeRows: [], queueError: '', cancelling: '', cancelRequested: [], rows: [], freshCompleted: [], active: false, loading: false, error: '', notice: '', deletedId: '', deleting: '', deleteError: '', page: blankPage(), pageNumber: 1, filter: emptyHistoryFilter(), modules: [] }
   private listeners = new Set<() => void>()
   private serial = 0
   private observed = new Map<string, ApiJobListItem>()
@@ -58,7 +58,9 @@ export class BackendHistoryModel {
     if (this.state.pageNumber === 1 && matches(job, this.state.filter) && !rows.some(row => row.id === job.job_id)) rows.unshift({ id: job.job_id, job: structuredClone(job), error: '' })
     const activeRows=this.state.activeRows.filter(row=>row.job_id!==job.job_id)
     if(activeJob(job))activeRows.push(structuredClone(job))
-    this.patch({ activeRows: activeRows.sort(queueOrder), rows, freshCompleted, modules: this.modules([...rows.map(row => row.job), job]) }); this.schedule()
+    const calendarDates = !activeJob(job) && matches(job, { ...this.state.filter, start: '', end: '' })
+      ? [...new Set([...this.state.calendarDates, job.target_date])] : this.state.calendarDates
+    this.patch({ calendarDates, activeRows: activeRows.sort(queueOrder), rows, freshCompleted, modules: this.modules([...rows.map(row => row.job), job]) }); this.schedule()
   }
   private modules(items: ApiJobListItem[]) { return [...new Map([...this.state.modules, ...items.map(job => ({ id: job.module_id, label: `${job.equipment_id} / ${job.pm}` }))].map(item => [item.id, item])).values()].sort((a,b) => a.label.localeCompare(b.label)) }
   setVisible(value: boolean) { if (this.visible === value || this.disposed) return; this.visible = value; if (value) void this.refresh(); else { this.clearTimer(); this.serial++; this.patch({ loading: false }) } }
@@ -86,27 +88,35 @@ export class BackendHistoryModel {
         await new Promise(resolve => setTimeout(resolve, 200))
       }
       const baseQuery: NonNullable<BackendOperations['listJobs']['input']['query']> = { mode: f.mode, limit: 500, ...(f.start && { date_from: f.start.replaceAll('-', '') }), ...(f.end && { date_to: f.end.replaceAll('-', '') }), ...(f.module && { module_id: f.module }), ...(f.status && { status: f.status }) }
-      const items: ApiJobListItem[] = []
-      const cursors = new Set<string>()
-      let cursor: string | undefined
-      let provisional = false
-      while (true) {
-        const response = await this.api.listJobs({ query: { ...baseQuery, ...(cursor && { cursor }) } })
-        if (serial !== this.serial || this.disposed) return
-        if (!response.ok) {
-          if (cursor && !staleRetried && ['CURSOR_STALE','INVALID_CURSOR'].includes(response.error.code)) { this.patch({ notice: '목록 변경을 반영해 첫 페이지부터 다시 확인 중', loading: false }); await this.read(true); return }
-          throw Error(response.error.code === 'QUERY_BUDGET_EXCEEDED' ? '조회 범위가 너무 넓음 · 날짜나 모듈 조건을 좁히기' : '분석 이력을 불러오지 못함 · 잠시 후 자동으로 다시 확인')
+      // Calendar marks use the same module/status/mode, independently of the selected date range.
+      const calendarQuery = { ...baseQuery }; delete calendarQuery.date_from; delete calendarQuery.date_to
+      let historyItems: ApiJobListItem[] = [], calendarItems: ApiJobListItem[] = [], provisional = false
+      for (const [index, query] of (f.start || f.end ? [baseQuery, calendarQuery] : [baseQuery]).entries()) {
+        const items: ApiJobListItem[] = []
+        const cursors = new Set<string>()
+        let cursor: string | undefined
+        while (true) {
+          const response = await this.api.listJobs({ query: { ...query, ...(cursor && { cursor }) } })
+          if (serial !== this.serial || this.disposed) return
+          if (!response.ok) {
+            if (cursor && !staleRetried && ['CURSOR_STALE','INVALID_CURSOR'].includes(response.error.code)) { this.patch({ notice: '목록 변경을 반영해 첫 페이지부터 다시 확인 중', loading: false }); await this.read(true); return }
+            throw Error(response.error.code === 'QUERY_BUDGET_EXCEEDED' ? '조회 범위가 너무 넓음 · 날짜나 모듈 조건을 좁히기' : '분석 이력을 불러오지 못함 · 잠시 후 자동으로 다시 확인')
+          }
+          const page = response.data.page
+          if (!Array.isArray(response.data.items) || response.data.items.some(job => !valid(job)) || !page || typeof page.provisional !== 'boolean' || ![page.next_cursor, page.previous_cursor].every(value => value === null || typeof value === 'string')) throw Error('분석 이력 응답 확인 실패')
+          items.push(...response.data.items)
+          provisional ||= page.provisional
+          const next = page.next_cursor
+          if (!next) break
+          if (cursors.has(next) || items.length > 5000) throw Error('분석 이력 페이지 응답 확인 실패')
+          cursors.add(next); cursor = next
         }
-        const page = response.data.page
-        if (!Array.isArray(response.data.items) || response.data.items.some(job => !valid(job)) || !page || typeof page.provisional !== 'boolean' || ![page.next_cursor, page.previous_cursor].every(value => value === null || typeof value === 'string')) throw Error('분석 이력 응답 확인 실패')
-        items.push(...response.data.items)
-        provisional ||= page.provisional
-        const next = page.next_cursor
-        if (!next) break
-        if (cursors.has(next) || items.length > 5000) throw Error('분석 이력 페이지 응답 확인 실패')
-        cursors.add(next); cursor = next
+        if (new Set(items.map(job => job.job_id)).size !== items.length) throw Error('분석 이력 응답 확인 실패')
+
+        calendarItems = items
+        if (index === 0) historyItems = items
       }
-      if (new Set(items.map(job => job.job_id)).size !== items.length) throw Error('분석 이력 응답 확인 실패')
+      const items = historyItems
       const page = { ...blankPage(), provisional }
       // Separate status queries keep an active job visible to admission checks even when the history filter hides it.
       const active: Awaited<ReturnType<Api['listJobs']>>[] = []
@@ -133,9 +143,13 @@ export class BackendHistoryModel {
       const activeRows=activeKnown?[...queue.values()].sort(queueOrder):this.state.activeRows
       const rows = items.map(job => { const live = this.observed.get(job.job_id); return { id: job.job_id, job: live && live !== observed.get(job.job_id) ? live : job, error: '' } }).filter(row => matches(row.job, f))
       for (const job of items) if (this.observed.get(job.job_id) === observed.get(job.job_id)) this.observed.delete(job.job_id)
+      const calendarDates = [...new Set(calendarItems.map(job => {
+        const live = this.observed.get(job.job_id)
+        return live && live !== observed.get(job.job_id) ? live : job
+      }).filter(job => !activeJob(job) && matches(job, { ...f, start: '', end: '' })).map(job => job.target_date))]
       const terminalCount = rows.filter(row => !activeJob(row.job)).length
       const pageCount = Math.max(1, Math.ceil(terminalCount / 10))
-      this.patch({ activeRows, queueError: activeKnown?'':'진행·대기 목록 확인 실패 · 마지막 확인값 표시', cancelRequested: this.state.cancelRequested.filter(id=>activeRows.some(row=>row.job_id===id)), rows, freshCompleted, page, pageNumber: Math.min(this.state.pageNumber, pageCount), modules: this.modules(items), active: activeKnown ? knownActive : this.state.active || knownActive })
+      this.patch({ calendarDates, activeRows, queueError: activeKnown?'':'진행·대기 목록 확인 실패 · 마지막 확인값 표시', cancelRequested: this.state.cancelRequested.filter(id=>activeRows.some(row=>row.job_id===id)), rows, freshCompleted, page, pageNumber: Math.min(this.state.pageNumber, pageCount), modules: this.modules(items), active: activeKnown ? knownActive : this.state.active || knownActive })
     } catch (error) { if (serial === this.serial && !this.disposed) this.patch({ error: error instanceof Error ? error.message : '목록 조회 실패', queueError:'진행·대기 상태 갱신 실패 · 마지막 확인값을 표시함' }) }
     finally { if (serial === this.serial && !this.disposed) { this.patch({ loading: false }); this.schedule() } }
   }

@@ -1,5 +1,7 @@
 # BE 구현 현황과 남은 작업
 
+> 2026-11-09 KST · -471 정상 기준 삭제(강현지, 기준 origin/dev `c7680fd9`, 로컬 검증·MR 검토 대기): `deleteBaseline`(DELETE /api/normal-baselines/{baseline_id}, 204)을 추가했다(계약 변경, 공개 작업 49개). 아무 분석도 고르지 않은 기준과 그 학습 표본 행만 지우고 학습 분석은 남긴다. 이 기준을 고른 분석이나 모듈 기본 정상 기준 지정이 있으면 409 `BASELINE_IN_USE`(이유별 건수). 새 분석 ③ 기준 목록에 삭제 버튼·확인 대화상자를 붙였다. [정상 기준 API](BASELINES_API.md)
+
 > 2026-11-09 KST · -233(금준영, 기준 origin/dev `20de5b0f`, 로컬 검증·MR 검토 대기): 공정 ID 조립(`execution_repository.PROCESS_KEY_PREFIX`)이 `@` 뒤 12자리와 14자리를 모두 받는다(DATA 기본 프로파일 v8과 같게). 앱 시작 때 -348 규칙으로 `기본-v8`이 더해진다. 계약 변경 없음.
 
 > 2026-11-06 KST · -367(이어진, 시작 기준 9104a65c, MR 전 origin/dev e7291fba 통합): Policy의 `ai_enabled`와 프로파일 생성·사건 해석의 AI_DISABLED 차단을 제거했다. 기존 boolean 필드는 설정/snapshot 읽기에서 버리며 새 API/저장에서는 제외한다. 접속 제공자가 있으면 명시적 요청에 사용하고 없으면 AI_UNAVAILABLE이다. SQLite DDL·원문·기존 이력은 변경하지 않는다. 통합 검증: FE 모델391개·브리지23개·관련 BE273개·프로파일/사건 Electron 팝업·빌드/API 계약 통과. 별도 Toby 진행률 검사1건은 수정 전 HEAD의 격리 사본에서도 동일하게 실패한 기존 문제이며 MR에 제한으로 명시한다. 기능 브랜치 검증 완료·dev 미병합이며 실제 외부 모델 검증은 별도다. 기존 BE30개 분모/집계와 다른 담당자 상태는 변경하지 않는다. [설정 계약](SETTINGS_API.md#-367-접속-설정으로-ai-사용-판단)·[화면 검증](AI_CONNECTION_SETTINGS.md#새-분석에서-바로-설정하기--367)

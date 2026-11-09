@@ -23,14 +23,14 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
   const currentPage = Math.min(state.pageNumber, pageCount)
   const rows = historyRows.slice((currentPage - 1) * 10, currentPage * 10)
   const shown = useRef('')  // keeps the month while a filter or reload empties the rows
-  const now = new Date(), month = calendarMonth(picked, filter.start, rows.map(row => row.job.target_date), state.loading, shown.current, `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`)
+  const now = new Date(), month = calendarMonth(picked, filter.start, state.calendarDates, state.loading, shown.current, `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`)
   shown.current = month
   const calendar = useCalendarKeyboard(monthCells(month).filter((date): date is string => date !== null), filter.start === filter.end ? filter.start.replaceAll('-', '') : '')
   const mutating = Boolean(state.deleting) || Boolean(state.cancelling)
   const busy = mutating || Boolean(opening)
   const deleteTarget = rows.find(row => row.id === deleting)?.job
   const warning = state.baselineWarning
-  const dates = new Set(historyRows.map(row => row.job.target_date))
+  const dates = new Set(state.calendarDates)
   function change(values: Partial<HistoryFilter>) { setError(''); setDeleting(''); model.setFilter(values) }
   async function open(job: ApiJobListItem) {
     if (opening || busy) return
@@ -47,9 +47,9 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
         if (!date) return <span key={`blank-${index}`}/>
         const value = `${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6)}`
         const selected = filter.start === value && filter.end === value
-        return <button key={date} type="button" className="home-day" {...calendar.dateProps(date)} disabled={mutating} aria-label={`${formatDate(date)}${dates.has(date)?' 분석 이력 있음':''}`} aria-pressed={selected} onClick={() => change({start:selected?'':value,end:selected?'':value})}>{Number(date.slice(6))}{dates.has(date)&&<i className="home-history-dot" aria-hidden="true"/>}</button>
+        return <button key={date} type="button" className={`home-day${dates.has(date)?' has-history':''}`} {...calendar.dateProps(date)} disabled={mutating} aria-label={`${formatDate(date)}${dates.has(date)?' 분석 이력 있음':''}`} aria-pressed={selected} onClick={() => change({start:selected?'':value,end:selected?'':value})}>{Number(date.slice(6))}{dates.has(date)&&<i className="home-history-dot" aria-hidden="true"/>}</button>
       })}</div>
-      <p className="caption home-calendar-legends"><span><i className="home-history-dot" aria-hidden="true"/>분석 이력 있음</span></p>
+      <p className="caption home-calendar-legends"><span><i className="home-calendar-history-key" aria-hidden="true"/>분석 이력 있음</span></p>
       {filter.start && filter.start === filter.end && <Button variant="ghost" size="sm" disabled={mutating} onClick={() => change({start:'',end:''})}>날짜 선택 해제</Button>}
     </Card>
     <Card className="home-history backend-home-history" role="region" aria-label="최근 분석 이력">

@@ -5728,6 +5728,110 @@
           "FR-14",
           "FR-15"
         ]
+      },
+      "delete": {
+        "operationId": "deleteBaseline",
+        "summary": "정상 기준 삭제",
+        "description": "-471: 아무 분석도 고르지 않은 정상 기준 하나와 그 학습 표본 행(baseline_execution)만 지운다. 학습에 쓴 분석·원본 로그는 그대로 둔다. 이 기준을 고른 분석(config.baselines, 이미 비교한 실행과 그 AI 요청 포함)이나 모듈의 기본 정상 기준 지정이 있으면 409 BASELINE_IN_USE로 거부하고 error.details에 이유별 field(analysis_job·modules)와 건수를 담는다. 없는 기준은 404. 기존 기준을 고치거나 버전을 다시 매기지 않는다.",
+        "tags": [
+          "normal-baselines"
+        ],
+        "parameters": [
+          {
+            "name": "baseline_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Baseline Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "x-phase": "P0",
+        "x-implementation": "implemented",
+        "x-owner": "BE 2",
+        "x-screens": [
+          "SC-03a"
+        ],
+        "x-requirements": [
+          "FR-14"
+        ]
       }
     },
     "/normal-baselines/{baseline_id}/compare": {
@@ -7411,6 +7515,12 @@
             "default": 0,
             "minimum": 0,
             "title": "Continued",
+            "type": "integer"
+          },
+          "blank": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Blank",
             "type": "integer"
           },
           "unparsed_reasons": {

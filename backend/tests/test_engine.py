@@ -227,11 +227,13 @@ def test_continuation_joins_lines_without_header(tmp_path):
 
 @pytest.mark.parametrize("continuation", [False, True])
 def test_blank_lines_are_skipped_but_keep_line_numbers(tmp_path, continuation):
-    # CRLF 빈 줄과 공백뿐인 줄은 이벤트·통계에 넣지 않는다. 글자가 있는 줄 머리 없는 줄은 그대로 드러난다
+    # CRLF 빈 줄과 공백뿐인 줄은 이벤트를 만들지 않고 blank로만 센다. 글자가 있는 줄 머리 없는 줄은 그대로 드러난다
     lines = [(HEAD + "Runtime is 1.0(sec)").encode(), b"", b" \t", (HEAD + "Runtime is 2.0(sec)").encode(), b"stray text"]
     path = write(tmp_path, "Submodule1_10.log", lines)
     events, stats = parse(path, profile(continuation=continuation))
     raw = path.read_bytes()
+    # 모든 원문 줄이 통계 어딘가에 남는다. blank가 없으면 원문 줄 수와 통계의 차이에 남은 사유가 없다(-231)
+    assert (stats.blank, stats.total + stats.blank) == (2, raw.count(b"\n"))
     assert events[0].message == "Runtime is 1.0(sec)"  # continuation이 켜져도 빈 줄을 붙이지 않는다
     assert events[1].line_no == 4 and raw[events[1].byte_offset:].startswith(lines[3])
     if continuation:
@@ -276,6 +278,8 @@ START, RUNTIME = (HEAD + "subfunction1 Start.").encode(), (HEAD + "Runtime is 1.
     # NUL만 있는 줄·파일 끝의 NUL 채움은 빈 줄로 건너뛰지 않는다
     (START + b"\r\n" + b"\0" * 64 + b"\r\n" + RUNTIME + b"\r\n", [("ok", None), ("unparsed", "header_mismatch,nul_bytes"), ("ok", None)]),
     (START + b"\r\n" + RUNTIME + b"\r\n" + b"\0" * 4096, [("ok", None), ("ok", None), ("unparsed", "header_mismatch,nul_bytes")]),
+    # NUL 채움 뒤 공백만 남은 줄도 빈 줄이 아니다. 전에는 NUL을 뗀 뒤 공백뿐이라 사유 없이 사라졌다(-231)
+    (START + b"\r\n" + b"\0" * 64 + b" \t\r\n" + RUNTIME + b"\r\n", [("ok", None), ("unparsed", "header_mismatch,nul_bytes"), ("ok", None)]),
     # 줄 안의 NUL은 어느 칸이든 드러난다(소스 위치 칸이면 값은 맞게 읽혀도 partial)
     (HEAD.replace("Func_code", "Func\0code").encode() + b"subfunction1 Start.\r\n" + START.replace(b"Start", b"St\0art") + b"\r\n",
      [("partial", "nul_bytes"), ("unparsed", "no_rule_matched,nul_bytes")]),
