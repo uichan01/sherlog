@@ -12,14 +12,14 @@ export function pathProblem(path: string, optional = false, serverPaths = SERVER
   const value = path.replaceAll('/', '\\')
   const posix = serverPaths && /^\/[^/]/.test(path)
   if (!posix && (value.startsWith('\\\\?\\') || value.startsWith('\\\\.\\') || (!/^[a-z]:\\/i.test(value) && !/^\\\\[^\\@:\s]+\\[^\\:\s]+/.test(value)))) return serverPaths ? '/로 시작하는 서버 절대 경로 필요' : 'Windows 로컬 또는 UNC 절대 경로 필요'
-  if (value.split('\\').some(part => part === '..' || part === '.') || /[<>"|?*\x00-\x1f]/.test(value) || value.slice(2).includes(':')) return '상위 이동·장치 경로·사용할 수 없는 문자 불가'
+  if (value.split('\\').some(part => part === '..' || part === '.') || /[<>"|?*\x00-\x1f]/.test(value) || value.slice(2).includes(':')) return '사용할 수 없는 경로'
   if ((value.match(/\{날짜\}/g) || []).length !== 1 || /[{}]/.test(value.replace('{날짜}', ''))) return '{날짜} 자리는 정확히 하나'
   return ''
 }
 export function inferTemplate(path: string): string {
   const value = path.replaceAll('/', '\\'), pieces = value.split('\\')
   const dates = pieces.filter(part => /^\d{8}$/.test(part) && new Date(Date.UTC(Number(part.slice(0,4)), Number(part.slice(4,6))-1, Number(part.slice(6)))).toISOString().slice(0,10).replaceAll('-','') === part)
-  if (dates.length !== 1) throw Error('YYYYMMDD 날짜 폴더가 정확히 하나 든 폴더 선택 필요')
+  if (dates.length !== 1) throw Error('날짜 폴더 포함 폴더 선택')
   const template = pieces.map(part => part === dates[0] ? '{날짜}' : part).join('\\')
   if (pathProblem(template)) throw Error(pathProblem(template))
   return template
@@ -32,7 +32,7 @@ export function alarmFileProblem(path: string): string {
 export function inferAlarmTemplate(path: string): string {
   const normalized=path.replaceAll('/','\\'), parts=normalized.split('\\')
   const candidates=parts.map((part,index)=>({index,match:part.match(/^(\d{8})(\.(?:log|txt))?$/i)})).filter(row=>row.match)
-  if(candidates.length!==1)throw Error('날짜(YYYYMMDD)가 한 번 든 알람 로그 파일 선택 필요')
+  if(candidates.length!==1)throw Error('날짜 포함 파일 선택')
   const candidate=candidates[0],date=candidate.match![1]
   if(new Date(Date.UTC(Number(date.slice(0,4)),Number(date.slice(4,6))-1,Number(date.slice(6)))).toISOString().slice(0,10).replaceAll('-','')!==date)throw Error('알람 파일 날짜 확인 필요')
   parts[candidate.index]=`{날짜}${candidate.match![2]||''}`
@@ -89,13 +89,13 @@ export class SettingsModel {
   constructor(adapter: SettingsAdapter, initial: SettingsData) { this.adapter = adapter; this.state = { loaded:!adapter.load,loading:false,conflict:false,saved: { version:1, source:adapter.source, revision:0, data:structuredClone(initial) }, draft:structuredClone(initial), saving:false, picking:'', notice:'', error:'', checks:{}, checking:{}, checkErrors:{}, leaveRequested:false,leaveTarget:'home' } }
   get source() { return this.adapter.source }
   get discoveryAvailable() { return Boolean(this.adapter.discoverModules) }
-  discoverModules = async (input:DiscoveryRequest,signal:AbortSignal) => { if(!this.adapter.discoverModules)throw Error('모듈 탐색 API 미연결');return this.adapter.discoverModules(input,signal) }
+  discoverModules = async (input:DiscoveryRequest,signal:AbortSignal) => { if(!this.adapter.discoverModules)throw Error('모듈 탐색 불가');return this.adapter.discoverModules(input,signal) }
   inferPathTemplate = async (pm: string, path: string, date: string, signal: AbortSignal) => {
-    if(this.source!=='backend'||!this.adapter.inferPathTemplate)throw Error('날짜 경로 추론 API 미연결')
+    if(this.source!=='backend'||!this.adapter.inferPathTemplate)throw Error('경로 추론 불가')
     return this.adapter.inferPathTemplate(pm,path,date,signal)
   }
   pmCandidates = async (path:string,date:string,signal:AbortSignal) => {
-    if(!this.adapter.pmCandidates)throw Error('PM 이름 후보 API 미연결')
+    if(!this.adapter.pmCandidates)throw Error('PM 이름 후보 불가')
     return this.adapter.pmCandidates(path,date,signal)
   }
   problems(data = this.state.draft) { return settingsProblems(data,this.source==='backend') }
@@ -160,12 +160,12 @@ export class SettingsModel {
     try {
       const result = await this.adapter.save(data, revision, signal)
       if (generation !== this.generation) return false
-      if (result.source !== this.source || result.version !== 1 || result.revision !== revision + 1 || this.problems(result.data).length || result.data.modules.length!==data.modules.length || new Set(result.data.modules.map(row=>row.id)).size!==result.data.modules.length || values.some(value=>!result.data.modules.some(row=>row.equipmentId===value.equipmentId && row.name===value.name && row.pathTemplate===value.pathTemplate && row.sourceType===value.sourceType && row.maskingScope===value.maskingScope && JSON.stringify(row.aliases||[])===JSON.stringify(value.aliases||[])))) throw Error('모듈 등록 응답 확인 실패 · 최신 목록 다시 조회 필요')
+      if (result.source !== this.source || result.version !== 1 || result.revision !== revision + 1 || this.problems(result.data).length || result.data.modules.length!==data.modules.length || new Set(result.data.modules.map(row=>row.id)).size!==result.data.modules.length || values.some(value=>!result.data.modules.some(row=>row.equipmentId===value.equipmentId && row.name===value.name && row.pathTemplate===value.pathTemplate && row.sourceType===value.sourceType && row.maskingScope===value.maskingScope && JSON.stringify(row.aliases||[])===JSON.stringify(value.aliases||[])))) throw Error('모듈 등록 확인 실패')
       this.patch({ saved: structuredClone(result), draft: structuredClone(result.data), saving: false, notice: `모듈 ${values.length}개 등록 · 저장됨` })
       void this.refreshChecks()
       return true
     } catch (error) {
-      if (generation === this.generation) this.patch({ saving: false, conflict: Boolean(error && typeof error === 'object' && 'conflict' in error && error.conflict), error: error instanceof Error ? error.message : '모듈 등록 실패 · 입력 확인 후 다시 시도' })
+      if (generation === this.generation) this.patch({ saving: false, conflict: Boolean(error && typeof error === 'object' && 'conflict' in error && error.conflict), error: error instanceof Error ? error.message : '모듈 등록 실패' })
       return false
     }
   }
@@ -188,12 +188,11 @@ export class SettingsModel {
     try {
       const selected=await choose()
       if(generation!==this.generation)return
-      if(selected.status==='cancelled'){this.patch({notice:'폴더 선택 취소 · 기존 경로 유지'});return}
+      if(selected.status==='cancelled')return
       if(selected.status==='error')throw Error(selected.message)
       const path=browserMock?'C:\\SHERLOG_DEMO\\20261014\\Module1':selected.path
       const template=inferTemplate(path)
       this.patch({picking:''});if(onTemplate)onTemplate(template);else this.editModule(id,{pathTemplate:template})
-      this.patch({notice:browserMock?'브라우저 목업 경로 · 실제 폴더 아님':'선택 경로의 날짜 자리만 {날짜}로 바꿈 · 접근 권한·파일 존재는 저장 뒤 확인'})
     } catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'폴더 선택 실패'})}
     finally{if(generation===this.generation)this.patch({picking:''})}
   }
@@ -203,11 +202,10 @@ export class SettingsModel {
     try{
       const selected=await choose()
       if(generation!==this.generation)return
-      if(selected.status==='cancelled'){this.patch({notice:'알람 파일 선택 취소 · 기존 경로 유지'});return}
+      if(selected.status==='cancelled')return
       if(selected.status==='error')throw Error(selected.message)
       const value=inferAlarmTemplate(browserMock?'D:\\SCAMS\\Alarm\\20261014.log':selected.path)
       this.patch({picking:''});if(equipmentId){const old=this.state.draft.alarmRoots?.[equipmentId];this.edit('alarmRoots',{...this.state.draft.alarmRoots,[equipmentId]:{path_template:value,source_type:old?.source_type ?? 'REAL',masking_scope:old?.masking_scope ?? ''}})}else this.edit('alarmFileTemplate',value)
-      this.patch({notice:browserMock?'브라우저 목업 알람 파일 경로 · 실제 파일 아님':'알람 파일 경로만 선택 · 파일 내용·접근 권한 미확인'})
     }catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'알람 파일 선택 실패'})}
     finally{if(generation===this.generation)this.patch({picking:''})}
   }
@@ -220,22 +218,22 @@ export class SettingsModel {
     try{
       const selected=await choose()
       if(generation!==this.generation)return
-      if(selected.status==='cancelled'){this.patch({notice:'선택 취소 · 기존 알람 경로 유지'});return}
+      if(selected.status==='cancelled')return
       if(selected.status==='error')throw Error(selected.message)
       const path=selected.path.replace(/[\\/]+$/,''),slash=path.includes('/')&&!path.includes('\\')?'/':'\\'
       const value=`${path}${slash}{날짜}.log`,problem=alarmFileProblem(value)
       if(problem)throw Error(problem)
       this.patch({picking:''})  // editModule refuses while busy
       this.editModule(id,{alarmRoot:{path_template:value,source_type:module.alarmRoot?.source_type??'REAL',masking_scope:module.alarmRoot?.masking_scope??''}})
-      if(this.dirty())await this.save(`알람 경로 저장 · 파일명 규칙 ${alarmFileRule(value)}`)
-      else{this.patch({notice:'같은 알람 경로 · 변경 없음'});void this.refreshChecks()}
+      if(this.dirty())await this.save('알람 경로 저장')
+      else{this.patch({notice:'변경 없음'});void this.refreshChecks()}
     }catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'알람 경로 지정 실패'})}
     finally{if(generation===this.generation)this.patch({picking:''})}
   }
   async clearModuleAlarm(id: string) {
     if(this.busy()||!this.state.draft.modules.find(row=>row.id===id)?.alarmRoot)return false
     this.editModule(id,{alarmRoot:null})
-    return this.save('알람 경로 지움 · 저장됨')
+    return this.save('알람 경로 삭제')
   }
   async check(id: string) {
     const module=this.state.draft.modules.find(row=>row.id===id)
@@ -253,7 +251,7 @@ export class SettingsModel {
   async save(notice?: string): Promise<boolean> {
     if(this.busy()||!this.dirty())return false
     // -391: an immediate save (alarm folder, module edit or delete) in a conflict must say why it did not save
-    if(this.state.conflict){this.patch({error:'다른 곳에서 설정 변경됨 · 편집 내용 유지 · 최신 설정을 불러온 뒤 수정'});return false}
+    if(this.state.conflict){this.patch({error:'다른 곳에서 설정 변경됨'});return false}
     const issues=this.problems();if(issues.length){this.patch({error:issues[0]});return false}  // an immediate save must not fail silently
     const data=structuredClone(this.state.draft),revision=this.state.saved.revision,generation=this.generation
     const signal=(this.saveAbort=new AbortController()).signal;this.patch({saving:true,error:'',notice:''})
@@ -261,14 +259,14 @@ export class SettingsModel {
       const result=await this.adapter.save(structuredClone(data),revision,signal)
       if(generation!==this.generation)return false
       if(result.source!==this.source||result.version!==1||result.revision!==revision+1||(this.source==='mock'&&JSON.stringify(result.data)!==JSON.stringify(data))||this.problems(result.data).length)throw Error('Mismatched save')
-      this.patch({saved:structuredClone(result),draft:structuredClone(result.data),saving:false,notice:notice??(this.source==='backend'?'설정 저장됨 · 새 분석부터 적용':'목업 설정 저장됨 · 이번 세션만 · 실제 API·디스크 저장 없음')})
+      this.patch({saved:structuredClone(result),draft:structuredClone(result.data),saving:false,notice:notice??'설정 저장됨'})
       void this.refreshChecks()
       return true
-    }catch(error){if(generation===this.generation)this.patch({saving:false,conflict:Boolean(error && typeof error==='object' && 'conflict' in error && error.conflict),error:this.source==='backend'&&error instanceof Error?error.message:'목업 설정 저장 실패 · 편집 내용 유지'});return false}
+    }catch(error){if(generation===this.generation)this.patch({saving:false,conflict:Boolean(error && typeof error==='object' && 'conflict' in error && error.conflict),error:this.source==='backend'&&error instanceof Error?error.message:'설정 저장 실패'});return false}
   }
   discard() {
     if(this.busy())return
-    this.generation++;this.checkAbort.forEach(abort=>abort.abort());this.patch({draft:structuredClone(this.state.saved.data),checks:{},checking:{},checkErrors:{},notice:this.source==='backend'?'마지막 서버 저장값으로 되돌림':'마지막 세션 저장값으로 되돌림',error:'',leaveRequested:false})
+    this.generation++;this.checkAbort.forEach(abort=>abort.abort());this.patch({draft:structuredClone(this.state.saved.data),checks:{},checking:{},checkErrors:{},notice:'되돌림',error:'',leaveRequested:false})
     void this.refreshChecks()  // -391: the cleared connection column is checked again, not left at 미확인
   }
   requestLeave(target: SettingsDestination = 'home') { if(!this.state.loaded&&!this.state.loading)return true;if(this.busy())return false;if(this.dirty()){this.patch({leaveRequested:true,leaveTarget:target});return false}return true }

@@ -27,7 +27,7 @@ test('only fresh unique server IDs may differ from a settings PUT; no unrequeste
  const saved=structuredClone(body);saved.modules[2].module_id='issued-3'
  assert.equal(savedSettingsMatch(body,saved,previous),true)
  for(const mutate of [s=>s.modules[2].module_id='id-1',s=>s.modules[2].module_id=null,s=>s.modules[0].module_id='unexpected',s=>s.modules[2].equipment_id='other',s=>s.alarm_roots={},s=>s.defaults.max_evidence_lines=99]){const bad=structuredClone(saved);mutate(bad);assert.equal(savedSettingsMatch(body,bad,previous),false)}
- view.defaultModule='local-new';assert.throws(()=>settingsWrite(view,previous),/먼저 등록/)
+ view.defaultModule='local-new';assert.throws(()=>settingsWrite(view,previous),/모듈 등록 후 선택/)
 })
 const single={state:'single',sampled_files:1,sampled_lines:20,candidates:[{pm:'PM1',line_count:5,evidence:[{source_file:'sequence.log',line_no:4}]}]}
 test('PM candidates preserve evidence, distinguish none/error and discard late replies after path/date change',async()=>{

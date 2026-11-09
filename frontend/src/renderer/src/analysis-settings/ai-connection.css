@@ -11,17 +11,12 @@
 .ai-connection-status { display:grid;gap:var(--space-3);justify-items:start; }
 .ai-connection-status:empty { display:none; }
 .ai-connection-status [role='alert'] { width:100%; }
-.ai-connection-help { display:flex;align-items:center;justify-content:space-between;gap:var(--space-5);padding-top:var(--space-4);border-top:1px solid var(--line); }
-.ai-connection-help p { max-width:900px; }
-.ai-connection-help .sh-button { flex:0 0 auto; }
 .ai-connection-confirm[data-slot='dialog-content'] { max-width:460px;background:var(--surface);color:var(--fg); }
 @media(max-width:760px){
   .ai-connection-fields{grid-template-columns:1fr}
   .ai-connection-heading-actions{justify-content:flex-start}
   .ai-connection-actions{align-items:stretch;flex-direction:column-reverse}
   .ai-connection-actions .sh-button{width:100%}
-  .ai-connection-help{align-items:stretch;flex-direction:column}
-  .ai-connection-help .sh-button{width:100%}
 }
 
 .ai-connection-retry{margin-left:8px}
