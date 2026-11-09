@@ -48,6 +48,45 @@ test('calendar date queries retain module/status/mode and collect every cursor p
  assert.deepEqual(queries[1],{mode:'process_index',limit:500,module_id:'m2',status:'failed'})
  assert.equal(queries[2].cursor,'calendar-next');m.dispose()
 })
+
+test('calendar-only budget, cursor, page, response and transport failures preserve a successful filtered list and recover',async()=>{
+ const early={...job('early'),target_date:'20261006'},later=job('later')
+ for(const failure of ['budget','cursor-stale','cursor-loop','page-limit','malformed','transport']){
+  let broken=false
+  const m=new BackendHistoryModel(api(async({query})=>{
+   if(query.limit===10)return ok(query.mode==='full'&&query.status==='queued'?[job('waiting','queued','m2')]:[])
+   if(query.date_from)return ok([later])
+   if(!broken)return ok([early,later])
+   if(failure==='budget')return failed('QUERY_BUDGET_EXCEEDED',503)
+   if(failure==='cursor-stale')return query.cursor?failed('CURSOR_STALE'):ok([early],{next_cursor:'next'})
+   if(failure==='cursor-loop')return ok([early],{next_cursor:'loop'})
+   if(failure==='page-limit')return ok(Array.from({length:5001},(_,index)=>job(`many-${index}`)),{next_cursor:'more'})
+   if(failure==='malformed')return ok([{...early,progress:200}])
+   throw Error('private transport diagnostic')
+  }))
+  await m.refresh();broken=true;m.setFilter({start:'2026-10-14',end:'2026-10-14'});await tick()
+  assert.equal(m.snapshot().loading,false,failure);assert.equal(m.snapshot().error,'',failure)
+  assert.deepEqual(m.snapshot().rows.map(row=>row.id),['later'],failure)
+  assert.deepEqual(m.snapshot().calendarDates,['20261006','20261014'],failure)
+  assert.match(m.snapshot().calendarError,/마지막/,failure)
+  assert.doesNotMatch(m.snapshot().calendarError,/private|날짜나 모듈/,failure)
+  assert.deepEqual(m.snapshot().activeRows.map(row=>row.job_id),['waiting'],failure)
+  broken=false;await m.refresh();assert.equal(m.snapshot().calendarError,'',failure)
+  assert.deepEqual(m.snapshot().rows.map(row=>row.id),['later'],failure);m.dispose()
+ }
+})
+
+test('failed calendar reads never show dates cached for a different module/status/mode',async()=>{
+ const filtered={...job('filtered','failed','m2'),target_date:'20261020',mode:'process_index'}
+ const m=new BackendHistoryModel(api(async({query})=>{
+  if(query.limit===10)return ok()
+  if(query.date_from)return ok([filtered])
+  return query.mode==='full'?ok([job('old')]):failed('QUERY_BUDGET_EXCEEDED',503)
+ }))
+ await m.refresh();m.setFilter({start:'2026-10-20',end:'2026-10-20',module:'m2',status:'failed',mode:'process_index'});await tick()
+ assert.equal(m.snapshot().error,'');assert.deepEqual(m.snapshot().rows.map(row=>row.id),['filtered'])
+ assert.deepEqual(m.snapshot().calendarDates,[]);assert.match(m.snapshot().calendarError,/불러오지 못/);m.dispose()
+})
 test('stale server cursor restarts the full collection once',async()=>{
  let starts=0;const calls=[],m=new BackendHistoryModel(api(async({query})=>{if(query.status)return ok();calls.push(query.cursor);if(!query.cursor){starts++;return ok([job(`a${starts}`)],{next_cursor:'next'})}return starts===1?failed('CURSOR_STALE'):ok([job('b')])}));await m.refresh()
  assert.deepEqual(calls,[undefined,'next',undefined,'next']);assert.deepEqual(m.snapshot().rows.map(row=>row.id),['a2','b']);assert.match(m.snapshot().notice,/첫 페이지/);m.dispose()
