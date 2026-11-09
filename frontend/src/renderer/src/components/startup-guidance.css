@@ -9,8 +9,9 @@
 .startup-help .body-2,
 .startup-steps li,
 .startup-steps p { word-break: keep-all; overflow-wrap: break-word; }
-.backend-connection-notice { display:flex;align-items:flex-start;gap:var(--space-3);min-width:0;padding:var(--space-3) var(--space-4);border:1px solid var(--warning);border-radius:var(--radius-m);background:var(--warning-weak);color:var(--fg);font:13px/1.5 var(--font-sans); }
-.backend-notice-icon { width:20px;height:20px;flex:none;color:var(--warning);margin-top:1px; }
+.backend-connection-notice { display:flex;align-items:flex-start;gap:var(--space-3);min-width:0;padding:var(--space-3) var(--space-4);border:1px solid var(--danger);border-radius:var(--radius-m);background:var(--danger-weak);color:var(--fg);font:13px/1.5 var(--font-sans); }
+.backend-connection-notice[hidden] { display:none; }
+.backend-notice-icon { width:20px;height:20px;flex:none;color:var(--danger);margin-top:1px; }
 .backend-notice-message { flex:1;min-width:0; }
 .backend-connection-notice p { margin:var(--space-1) 0;color:var(--fg-secondary); }
 .backend-connection-notice details { max-height:120px;overflow:auto; }
