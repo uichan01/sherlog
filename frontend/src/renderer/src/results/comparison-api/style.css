@@ -15,16 +15,51 @@
 .actual-heat-select label { flex:1; min-width:0; }
 .actual-heat-runs td.numeric, .actual-api-cell strong { font-variant-numeric:tabular-nums; }
 .actual-heat-bounds { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); }
-.actual-api-heatmap { table-layout:fixed; }
-.actual-api-heatmap th { width:180px; }
-.actual-api-cell { display:grid; gap:var(--space-1); padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-s); color:var(--fg); background:var(--surface); width:100%; min-width:145px; font:inherit; text-align:left; overflow-wrap:anywhere; cursor:pointer; }
-.actual-api-cell[aria-pressed=true] { outline:2px solid var(--accent); outline-offset:-2px; }
-.actual-api-cell.is-high { background:var(--accent-weak); }
-.actual-api-cell.is-low { background:var(--success-weak); }
-.actual-api-cell.is-red { background:var(--danger-weak); }
-.actual-api-cell.is-orange { background:var(--warning-weak); }
-.actual-api-heatmap .actual-api-cell { color:var(--heatmap-text); }
-.actual-api-cell.is-unavailable { background:var(--heatmap-unavailable); color:#fff; }
+/* -494: 칸은 색만 칠한 타일. 맞춤 화면에 전체가 들어오고, 확대해 스크롤해도 머리 줄·공정 ID 열은 고정. 수치는 hover·오른쪽 상세 */
+.heat-layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:var(--space-4); align-items:start; }
+.heat-map { min-width:0; display:grid; gap:var(--space-2); }
+.heat-map-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2); }
+.heat-map-toolbar .caption { margin-left:var(--space-2); color:var(--fg-secondary); }
+.heat-map-zoom { min-width:44px; text-align:center; font-size:12px; font-variant-numeric:tabular-nums; }
+.heat-map-scroll { overflow:auto; max-width:100%; width:fit-content; border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface); }
+.heat-map-grid { display:grid; gap:1px; width:max-content; background:var(--line); }
+.heat-map-corner, .heat-map-col, .heat-map-row { min-width:0; overflow:hidden; white-space:nowrap; background:var(--surface); color:var(--fg-secondary); font-size:11px; }
+.heat-map-corner { position:sticky; top:0; left:0; z-index:3; display:flex; align-items:center; padding:0 var(--space-2); font-weight:600; }
+.heat-map-col { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:center; font-variant-numeric:tabular-nums; }
+.heat-map-row { position:sticky; left:0; z-index:1; display:flex; align-items:center; padding:0 var(--space-2); color:var(--fg); text-overflow:ellipsis; }
+.heat-map-col[data-current=true], .heat-map-row[data-current=true] { color:var(--fg); font-weight:700; }
+.actual-api-cell { display:block; width:100%; height:100%; min-width:0; padding:0; border:0; border-radius:0; background:var(--surface); cursor:pointer; }
+.actual-api-cell:hover { box-shadow:inset 0 0 0 1px var(--fg); }
+.actual-api-cell[aria-pressed=true] { position:relative; z-index:1; outline:2px solid var(--fg); outline-offset:-1px; }
+.actual-api-cell:focus-visible { position:relative; z-index:1; outline:2px solid var(--accent); outline-offset:-1px; }
+.actual-api-cell.is-unavailable { background:var(--heatmap-unavailable); }
+.heat-map-empty, .heat-swatch.is-empty, .actual-heatmap-unavailable i.is-empty { background:repeating-linear-gradient(45deg,var(--surface) 0 3px,var(--line) 3px 4px); }
+.heat-map-tip { position:fixed; z-index:60; transform:translate(-50%,calc(-100% - 6px)); pointer-events:none; display:grid; gap:2px; padding:6px 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--surface); box-shadow:var(--shadow-pop); font-size:12px; white-space:nowrap; }
+.heat-map-tip[hidden] { display:none; }
+.heat-map-tip.is-below { transform:translate(-50%,6px); }
+.heat-map-tip strong { font-variant-numeric:tabular-nums; }
+.heat-map-tip span { color:var(--fg-secondary); }
+.heat-detail { position:sticky; top:calc(var(--appbar,48px) + var(--space-4)); min-width:0; padding:var(--space-3) var(--space-4); border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface-subtle); }
+.heat-detail > .caption { margin:0; }
+.heat-detail-body { display:grid; gap:var(--space-3); min-width:0; }
+.heat-detail-body h3, .heat-detail-body h4, .heat-detail-body p { margin:0; }
+.heat-detail-body h3 { overflow-wrap:anywhere; }
+.heat-detail-values { max-height:300px; overflow:auto; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--surface); }
+.heat-detail-values table { width:100%; table-layout:fixed; }
+.heat-detail-values th, .heat-detail-values td { padding:6px 8px; font-size:12px; }
+.heat-detail-values thead th:nth-child(2) { width:80px; }
+.heat-detail-values thead th:nth-child(3) { width:68px; }
+.heat-detail-values thead th:not(:first-child) { text-align:right; }
+.heat-detail-values td.numeric { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.heat-detail-pick > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.heat-detail-values tr[aria-current=true] th, .heat-detail-values tr[aria-current=true] td { background:var(--accent-weak); font-weight:650; }
+.heat-detail-pick { display:flex; align-items:center; gap:var(--space-2); width:100%; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.heat-swatch { width:12px; height:12px; flex:none; border:1px solid var(--line); border-radius:2px; }
+.heat-detail-cell { display:grid; gap:var(--space-2); }
+.heat-detail-figure { display:flex; align-items:baseline; flex-wrap:wrap; gap:var(--space-2); }
+.heat-detail-figure strong { font-size:20px; font-variant-numeric:tabular-nums; }
+.heat-detail-figure span { color:var(--fg-secondary); font-variant-numeric:tabular-nums; }
+@media(max-width:1100px) { .heat-layout { grid-template-columns:minmax(0,1fr); } .heat-detail { position:static; } }
 
 .actual-comparison-panel { --heatmap-low:#3b82f6; --heatmap-high:#ef4444; --heatmap-text:#111827; --heatmap-unavailable:#4b5563; }
 [data-theme='dark'] .actual-comparison-panel { --heatmap-low:#2563eb; --heatmap-high:#dc2626; --heatmap-text:#fff; }
