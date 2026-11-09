@@ -2,7 +2,7 @@
 
 > API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.
 
-계약 48개 동작 중 구현 48개·계획 0개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
+계약 49개 동작 중 구현 49개·계획 0개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
 
 범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.
 
@@ -640,6 +640,20 @@ completed 작업의 process 표본만 받음. 포함 표본 최소 1개·항목�
 | path | `baseline_id` | string | 예 |  |
 
 성공: `200` Baseline. 오류: `401`, `403`, `422`, `500`, `404`, `503`.
+
+## `deleteBaseline` — 정상 기준 삭제
+
+`DELETE /api/normal-baselines/{baseline_id}`
+
+구현: implemented · 단계: P0 · 담당: BE 2 · 화면: SC-03a · 요구사항: FR-14
+
+-471: 아무 분석도 고르지 않은 정상 기준 하나와 그 학습 표본 행(baseline_execution)만 지운다. 학습에 쓴 분석·원본 로그는 그대로 둔다. 이 기준을 고른 분석(config.baselines, 이미 비교한 실행과 그 AI 요청 포함)이나 모듈의 기본 정상 기준 지정이 있으면 409 BASELINE_IN_USE로 거부하고 error.details에 이유별 field(analysis_job·modules)와 건수를 담는다. 없는 기준은 404. 기존 기준을 고치거나 버전을 다시 매기지 않는다.
+
+| 위치 | 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- | --- |
+| path | `baseline_id` | string | 예 |  |
+
+성공: `204` 본문 없음. 오류: `401`, `403`, `422`, `500`, `404`, `409`, `503`.
 
 ## `compareBaseline` — 정상 기준 대비 히트맵
 

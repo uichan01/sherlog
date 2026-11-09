@@ -116,10 +116,10 @@
 .backend-comparison-main .baseline-api-content > .baseline-api-actions { margin:var(--space-3) var(--space-4); }
 .backend-comparison-main .baseline-api-scroll { max-width:100%; }
 .backend-comparison-main .baseline-table { min-width:720px; }
-.backend-comparison-main .baseline-table th:nth-child(1) { width:34%; }
+.backend-comparison-main .baseline-table th:nth-child(1) { width:36%; }
 .backend-comparison-main .baseline-table th:nth-child(2) { width:14%; }
-.backend-comparison-main .baseline-table th:nth-child(3) { width:28%; }
-.backend-comparison-main .baseline-table th:nth-child(4) { width:24%; }
+.backend-comparison-main .baseline-table th:nth-child(3) { width:30%; }
+.backend-comparison-main .baseline-table th:nth-child(4),.backend-comparison-main .baseline-table th:nth-child(5) { width:10%; }
 .backend-comparison-footer > [role='status'] { flex:1;min-width:200px;overflow-wrap:anywhere; }
 @media(max-width:700px) {
   .backend-comparison-heading { align-items:stretch; }
@@ -138,8 +138,10 @@
 .baseline-saved-notice { display:flex;align-items:center;gap:8px;font-size:12px;color:var(--success); }
 .baseline-saved-notice svg { width:16px;height:16px;flex:none; }
 .backend-comparison-main .baseline-compatibility { padding:12px 16px;font-size:12px;color:var(--fg-secondary); }
-.backend-comparison-main .baseline-table th:last-child,.backend-comparison-main .baseline-table td:last-child { text-align:right;padding-right:16px; }
-.backend-comparison-main .baseline-choice-button { min-width:112px;justify-content:center; }
+.backend-comparison-main .baseline-table th:nth-child(n+4),.backend-comparison-main .baseline-table td:nth-child(n+4) { text-align:center; }
+.backend-comparison-main .baseline-choice-button,.backend-comparison-main .baseline-delete-icon { width:32px;height:32px;padding:6px; }
+.backend-comparison-main .baseline-delete-icon { color:var(--danger); }
+.backend-comparison-main .baseline-delete-icon:not(:disabled):hover { color:var(--danger);background:var(--danger-weak); }
 .backend-comparison-main .baseline-panel .baseline-selection-summary { display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:10px 16px;font-size:12px; }
 .baseline-selection-summary .sh-button { min-height:28px;font-size:12px; }
 .backend-comparison-main .baseline-choice-button[aria-pressed='true'] { color:var(--accent-ink);background:var(--accent-weak);border-color:var(--accent); }

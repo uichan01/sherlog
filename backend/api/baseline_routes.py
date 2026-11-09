@@ -75,6 +75,13 @@ def get_baseline(baseline_id: Annotated[str, Path(min_length=1)], response: Resp
     return service.detail(baseline_id)
 
 
+@router.delete('/{baseline_id}', operation_id='deleteBaseline', status_code=204,
+               dependencies=[Depends(baseline_input)], responses={**ERRORS, **{s: {'model': ErrorResponse} for s in (404, 409, 503)}})
+def delete_baseline(baseline_id: Annotated[str, Path(min_length=1)], service: Service):
+    service.delete(baseline_id)
+    return Response(status_code=204, headers={'Cache-Control': 'no-store'})
+
+
 @router.post('/{baseline_id}/compare', operation_id='compareBaseline', response_model=BaselineComparison,
              dependencies=[Depends(baseline_input)], responses={**ERRORS, **{s: {'model': ErrorResponse} for s in (404, 409, 503)}})
 def compare_baseline(baseline_id: Annotated[str, Path(min_length=1)], body: BaselineCompareRequest, response: Response,
