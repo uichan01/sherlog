@@ -46,7 +46,7 @@ test('file pages are merged for one scroll list and stale/late responses are not
 })
 test('wrong admission scope is uncertain and wrong job ID is never displayed as current job',async()=>{
  const f=fixture();f.api.createJob=async()=>ok(job({module_id:'Module2'}));await f.model.submit(true);assert.equal(f.model.snapshot().uncertain,true);assert.equal(f.model.snapshot().job,null);assert.equal(f.model.snapshot().suggestedId,'job-1');f.model.dispose()
- const g=fixture('job-1');g.api.getJob=async()=>ok(job({job_id:'wrong'}));await g.model.initialize();assert.equal(g.model.snapshot().job,null);assert.match(g.model.snapshot().error,/ID/);g.model.dispose()
+ const g=fixture('job-1');g.api.getJob=async()=>ok(job({job_id:'wrong'}));await g.model.initialize();assert.equal(g.model.snapshot().job,null);assert.match(g.model.snapshot().error,/작업 응답 오류/);g.model.dispose()
 })
 test('automatic polling stops on server terminal state and on read failure',async()=>{
  for(const response of [ok(job({status:'failed',finished_at:'done'})),fail(503,'BACKEND_NOT_READY')]){const f=fixture('',true);let reads=0;f.api.getJob=async()=>{reads++;return response};await f.model.submit(true);await new Promise(r=>setTimeout(r,1650));assert.equal(reads,1);await new Promise(r=>setTimeout(r,1600));assert.equal(reads,1);if(response.ok)assert.equal(f.model.snapshot().job.status,'failed');else{assert.equal(f.model.snapshot().job.status,'queued');assert.ok(f.model.snapshot().error)}f.model.dispose()}
