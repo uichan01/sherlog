@@ -58,7 +58,7 @@ export function BackendConnectionNotice({ onRecovered, target }: { onRecovered?:
     <AlertCircle className="backend-notice-icon" aria-hidden="true"/>
     <div className="backend-notice-message">
     <strong>{message.title}</strong>
-    <p>{message.action}</p><details><summary>해결 방법과 진단 코드</summary><p>반복되는 경우 진단 코드와 발생 시점을 담당자에게 전달 필요 · 기존 결과는 보존하고, 결과 폴더를 임의로 삭제하거나 덮어쓰기 금지</p><span className="caption">진단 코드: {message.code}</span><p>설치본에는 Python이 포함됨 · 별도로 Python을 설치할 필요는 없음</p></details>
+    {message.action && <p>{message.action}</p>}<details><summary>해결 방법과 진단 코드</summary><span className="caption">진단 코드: {message.code}</span></details>
     </div>
     <Button variant="outline" size="sm" disabled={retrying} onClick={() => void retry()}>{retrying ? '다시 연결하는 중…' : '다시 연결'}</Button>
   </aside>
