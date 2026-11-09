@@ -26,9 +26,11 @@
 .home-main .backend-home-history .sh-button:disabled { opacity:.45; }
 .backend-history-notice { margin: var(--space-4) var(--space-5); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-left: 3px solid var(--danger); border-radius: var(--radius-m); background: var(--danger-weak); color: var(--fg); font-size: 13px; line-height: 20px; display: grid; gap: var(--space-2); }
 .backend-history-notice p { margin: 0; color: var(--fg-secondary); overflow-wrap: anywhere; }
-.backend-history-delete { margin:var(--space-4) var(--space-5); padding:var(--space-4); border:1px solid var(--danger); border-radius:var(--radius-m); background:var(--danger-weak); }
-.backend-history-delete p { margin:var(--space-2) 0 var(--space-3); color:var(--fg-secondary); font-size:13px; }
-.backend-history-delete .sh-button + .sh-button { margin-left:var(--space-2); }
+.backend-history-delete-dialog[data-slot='dialog-content'] { width:min(420px,calc(100vw - 32px)); gap:var(--space-3); padding:var(--space-5); }
+.backend-history-delete-dialog [data-slot='dialog-header'] { gap:var(--space-2); padding-right:var(--space-5); }
+.backend-history-delete-dialog [data-slot='dialog-title'],
+.backend-history-delete-dialog [data-slot='dialog-description'] { margin:0; }
+.backend-history-delete-target { margin:0; padding:var(--space-3); border-radius:var(--radius-m); background:var(--surface-subtle); color:var(--fg-secondary); font-size:13px; line-height:18px; }
 .backend-history-status { display:flex; align-items:center; justify-content:center; gap:var(--space-1); flex-wrap:nowrap; }
 .backend-history-actions { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); width:auto; }
 .backend-history-status { position:relative; width:100%; min-height:22px; }
