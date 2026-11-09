@@ -12,6 +12,22 @@ const reply=input=>ok({recipe:'R',process_type:'PROC',reference:input.body.refer
 const baseline={baseline_id:'b',module_id:'module',profile_version:'opaque-v1',recipe:'R',process_type:'PROC',version:1,items:[{key:'process',occurrence:1,kind:'duration',unit:'ms'}]}
 const harness=(overrides={})=>new ComparisonModel({listJobs:async()=>ok(page([job('a'),job('b')])),listExecutions:async r=>ok(page([execution('x',r.path.job_id)])),listBaselines:async()=>ok(page([baseline])),getBaseline:async()=>ok(baseline),...overrides})
 async function ready(m){await m.jobs();await m.job('a');await m.baseline('b')}
+
+test('-412: a newly saved baseline is selected even outside the first catalog page, without another save',async()=>{
+ const saved={...baseline,baseline_id:'new',version:2},calls=[]
+ const m=harness({getBaseline:async r=>{calls.push(r.path.baseline_id);return ok(saved)}})
+ await m.jobs();await m.job('a');await m.createdBaseline(saved)
+ assert.equal(m.snapshot().baseline.baseline_id,'new');assert.equal(m.snapshot().catalog.items[0].baseline_id,'b');assert.equal(m.snapshot().executions.items[0].job_id,'a');assert.deepEqual(calls,['new'])
+ await m.createdBaseline({...saved,module_id:'other'});assert.match(m.snapshot().error,/모듈/);assert.deepEqual(calls,['new'])
+})
+
+test('-412: a late saved-baseline refresh cannot replace another analysis, and refresh failure can be retried',async()=>{
+ let finish;const saved={...baseline,baseline_id:'new',version:2},m=harness({getBaseline:()=>new Promise(r=>finish=r)})
+ await m.jobs();await m.job('a');const pending=m.createdBaseline(saved);await new Promise(r=>setTimeout(r,0));await m.job('b');finish(ok(saved));await pending;assert.equal(m.snapshot().job.job_id,'b');assert.equal(m.snapshot().baseline,null)
+ let failing=true;const retry=harness({getBaseline:async()=>failing?{ok:false,status:503,error:{code:'BACKEND_NOT_READY'}}:ok(saved)})
+ await retry.jobs();await retry.job('a');await retry.createdBaseline(saved);assert.ok(retry.snapshot().error);assert.equal(retry.snapshot().baseline,null)
+ failing=false;await retry.createdBaseline(saved);assert.equal(retry.snapshot().baseline.baseline_id,'new');assert.equal(retry.snapshot().error,'')
+})
 test('baseline select all spans pages, deduplicates and excludes previous-day ends; clear removes every selection',async()=>{
  const calls=[],m=harness({listExecutions:async r=>{calls.push(r.query);return ok(r.query.cursor?page([execution('x'),execution('y'),execution('orphan','a',{pairing_status:'orphan_end'})]):{...page([execution('x')]),page:{next_cursor:'next',previous_cursor:null}})}})
  await ready(m);m.toggle(execution('old'));await m.selectAll()

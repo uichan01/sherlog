@@ -52,6 +52,24 @@ export class ComparisonModel{
   })
  }
  clearSelection(){if(!this.state.busy)this.reset({selected:[]})}
+ // A saved baseline may not be on the first catalog page. Re-read its identity
+ // directly and select it without fabricating a catalog entry or saving twice.
+ createdBaseline(saved:ApiBaseline){
+  const job=this.state.job
+  if(!job||saved.module_id!==job.module_id||saved.profile_version!==job.profile_version){this.patch({error:'저장한 기준과 현재 분석의 모듈·프로파일이 다릅니다.'});return}
+  this.reset({baseline:null,executions:null,selected:[]})
+  return this.read(async valid=>{
+   const catalog=take(await this.api.listBaselines({query:{module_id:job.module_id,profile_version:job.profile_version,limit:100}}))
+   if(!valid())return
+   if(catalog.items.some(x=>x.module_id!==job.module_id||x.profile_version!==job.profile_version))throw Error('분석과 다른 기준 목록 응답')
+   this.patch({catalog})
+   const baseline=take(await this.api.getBaseline({path:{baseline_id:saved.baseline_id}}))
+   if(!valid())return
+   if(baseline.baseline_id!==saved.baseline_id||baseline.module_id!==job.module_id||baseline.profile_version!==job.profile_version||baseline.recipe!==saved.recipe||baseline.process_type!==saved.process_type||baseline.version!==saved.version)throw Error('저장한 기준과 다시 읽은 기준이 다릅니다.')
+   const executions=sameScope(take(await this.runs(job,baseline)),job,baseline)
+   if(valid())this.patch({baseline,executions})
+  })
+ }
  // 공정을 고를 분석 하나를 고르면 그 분석의 공정을 모두 읽는다(500개까지). 고른 공정이 있으면 레시피·공정은 첫 공정으로 고정
  // 비교 요청과 따로 센다: 공정 고르기 창에서 분석을 바꿔도 진행 중인 모듈 비교 결과가 버려지지 않게
  pickJob(id:string){const job=this.state.jobs?.items.find(x=>x.job_id===id)??null,first=this.state.picks[0],n=++this.picking;this.patch({pick:{job,runs:null,scope:first?scopeKey(usable(first.run)):''}});if(!job)return

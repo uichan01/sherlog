@@ -81,7 +81,7 @@
 .baseline-save-bar > p { flex:1;min-width:200px; }
 
 
-.baseline-creation-dialog { width:calc(100vw - 160px);max-width:960px;height:80dvh;max-height:760px;display:flex;flex-direction:column;gap:0;padding:0;overflow:hidden;z-index:60;border:1px solid var(--line-strong);border-radius:var(--radius-xl);background:var(--surface);color:var(--fg);box-shadow:none;font-family:var(--font-sans); }
+.baseline-creation-dialog[data-slot='dialog-content'] { width:calc(100vw - 160px);max-width:960px;height:80dvh;max-height:760px;display:flex;flex-direction:column;gap:0;padding:0;overflow:clip;z-index:60;border:1px solid var(--line-strong);border-radius:var(--radius-xl);background:var(--surface);color:var(--fg);box-shadow:none;font-family:var(--font-sans); }
 .baseline-creation-header { display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-4);padding:var(--space-5) var(--space-6);border-bottom:1px solid var(--line);flex:none; }
 .baseline-creation-header > div { display:grid;gap:var(--space-2); }
 .baseline-creation-header [data-slot="dialog-title"] { outline:none;margin:0; }
