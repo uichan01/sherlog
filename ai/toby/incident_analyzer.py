@@ -54,6 +54,7 @@ IDs must come from supplied data. At most two requests per round. Check the obse
 FINAL = """Return a JSON object only with keys primary_event_id, findings, physical_cause_confirmed, limitations.
 findings is an array of objects with event_id, evidence_event_ids, observation_status, incident_relation, recovery_status, description.
 observation_status: directly_observed|inferred|unknown. incident_relation: direct_log_link|plausible|not_established|unrelated. recovery_status: recovered|not_observed|unknown.
+Keep the relationship and recovery fields separate: recovered is valid only for recovery_status, never for incident_relation. A recovery record alone does not prove that an observation is unrelated to the selected incident.
 primary_event_id is the most useful raw event for an engineer to inspect, or null. For an ABORT/ALARM boundary, seek an earlier abnormal event. For a Run with no End in the supplied capture, consider the last observed unfinished child event after the Run. An open execution does not prove a log cutoff, PC shutdown, or hardware failure; the capture may be incomplete. A downstream ABORT, selected alarm, or Run/End boundary is not a proven source. Distinguish what the logs say from a physical hardware cause. Use only supplied raw event IDs. An event's module is the log source, not necessarily the failed hardware. If logs do not show a cause, use null and explain the limit."""
 FINAL += "\nphysical_cause_confirmed MUST be true or false, NEVER null; use false when uncertain. limitations MUST be an array. Write descriptions and limitations in Korean."
 
@@ -318,6 +319,17 @@ def _schema_issues(answer: dict) -> list[str]:
         for n, finding in enumerate(answer["findings"]):
             if not isinstance(finding,dict) or type(finding.get("event_id"))!=int or not isinstance(finding.get("evidence_event_ids"),list):
                 issues.append(f"finding_{n}_invalid")
+                continue
+            if any(type(eid) is not int for eid in finding["evidence_event_ids"]):
+                issues.append(f"finding_{n}_evidence_event_ids_not_integer_array")
+            if finding.get("observation_status") not in ("directly_observed", "inferred", "unknown"):
+                issues.append(f"finding_{n}_observation_status_invalid")
+            if finding.get("incident_relation") not in ("direct_log_link", "plausible", "not_established", "unrelated"):
+                issues.append(f"finding_{n}_incident_relation_must_be_direct_log_link_plausible_not_established_or_unrelated")
+            if finding.get("recovery_status") not in ("recovered", "not_observed", "unknown"):
+                issues.append(f"finding_{n}_recovery_status_invalid")
+            if not isinstance(finding.get("description"),str) or not finding["description"]:
+                issues.append(f"finding_{n}_description_missing")
     return issues
 
 
