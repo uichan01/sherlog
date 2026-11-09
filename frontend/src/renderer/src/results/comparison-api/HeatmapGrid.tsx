@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { ApiBaselineCell } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
-import { Minus, Plus } from 'lucide-react'
+import { Minus, Plus, RotateCcw } from 'lucide-react'
 import { HEAT_ZOOMS, heatCellSize, heatmapBackground, labelEvery, rowLabelWidth, shortStepLabel, zoomName } from './heatmapPresentation.ts'
 
 export type HeatRow = { id: string; label: string }
@@ -40,7 +40,8 @@ export function HeatmapGrid({ rows, columns, cellAt, describe, selected, onSelec
 
   const label = rowLabelWidth(rows.map(x => x.label))
   const size = heatCellSize({ width: box.width, height: box.height - HEAD, rows: rows.length, columns: columns.length, label, zoom: HEAT_ZOOMS[zoom] })
-  const rowStep = labelEvery(size.height, 12), columnStep = labelEvery(size.width, 22)
+  // 열 이름은 가장 긴 짧은 이름(temp12 등)이 들어갈 만큼 칸을 건너 쓴다. 칸보다 긴 이름이 잘려 'emp'처럼 보이지 않게
+  const rowStep = labelEvery(size.height, 12), columnStep = labelEvery(size.width + 1, Math.max(0, ...columns.map(x => shortStepLabel(x).length)) * 7 + 6)
 
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-r]')
@@ -79,16 +80,18 @@ export function HeatmapGrid({ rows, columns, cellAt, describe, selected, onSelec
   return <div className="heat-map" ref={root}>
     <div className="heat-map-toolbar" role="group" aria-label="히트맵 확대·축소">
       <Button variant="outline" size="icon" aria-label="축소" title="축소" disabled={zoom === 0} onClick={() => setZoom(z => z - 1)}><Minus size={16}/></Button>
-      <span className="heat-map-zoom" aria-live="polite">{zoomName(zoom)}</span>
+      <span className="heat-map-zoom" aria-live="polite" aria-label={`배율 ${zoomName(zoom)}`}>{zoomName(zoom)}</span>
       <Button variant="outline" size="icon" aria-label="확대" title="확대" disabled={zoom === HEAT_ZOOMS.length - 1} onClick={() => setZoom(z => z + 1)}><Plus size={16}/></Button>
-      <Button variant="outline" size="sm" disabled={zoom === 0} onClick={() => setZoom(0)}>화면에 맞춤</Button>
-      <span className="caption">공정 {rows.length}개 · 항목 {columns.length}개 · 칸을 누르거나 화살표 키로 옮기면 오른쪽에 수치</span>
+      <Button variant="outline" size="icon" aria-label="화면에 맞춤(100%)" title="화면에 맞춤(100%)" disabled={zoom === 0} onClick={() => setZoom(0)}><RotateCcw size={16}/></Button>
     </div>
     <div ref={scroll} className="heat-map-scroll" style={{ maxHeight: box.height + 2 }} onMouseOver={showTip} onMouseLeave={hideTip} onScroll={hideTip}>
       <div className="heat-map-grid" onKeyDown={move}
         style={{ gridTemplateColumns: `${label}px repeat(${columns.length}, ${size.width}px)`, gridTemplateRows: `${HEAD}px repeat(${rows.length}, ${size.height}px)` }}>
-        <div className="heat-map-corner">공정 ID</div>
-        {columns.map((x, c) => <div key={`${x.key}#${x.occurrence}`} className="heat-map-col" title={x.label} data-current={c === column && !!selected}>{c % columnStep === 0 || (selected && c === column) ? shortStepLabel(x) : ''}</div>)}
+        <div className="heat-map-corner" style={{ gridArea: '1 / 1' }}>공정 ID</div>
+        {/* 이름을 쓰는 머리 칸은 건너뛴 칸까지 걸친다(좁은 칸에 갇혀 잘리지 않게). 고른 열은 머리 칸에 굵게 표시 */}
+        {columns.map((x, c) => c % columnStep ? null : <div key={`${x.key}#${x.occurrence}`} className="heat-map-col" title={columns.slice(c, c + columnStep).map(y => y.label).join(', ')}
+          style={{ gridRow: 1, gridColumn: `${c + 2} / span ${Math.min(columnStep, columns.length - c)}` }}
+          data-current={!!selected && column >= c && column < c + columnStep}>{shortStepLabel(x)}</div>)}
         {rows.map((x, r) => [
           <div key={x.id} className="heat-map-row mono-2" title={x.label} data-current={r === row && !!selected}>{r % rowStep === 0 || (selected && r === row) ? x.label : ''}</div>,
           ...columns.map((y, c) => {
