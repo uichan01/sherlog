@@ -11,19 +11,19 @@ export type SampleSource = 'module' | 'alarm'
 export type SampleRef = {source:SampleSource;source_root:string;source_file:string}
 type Catalog = {page:ApiLogFilePage|null;loading:boolean;error:string}
 const messages:Record<string,string> = {
-  AI_UNAVAILABLE:'AI 생성 요청 처리 실패 · 접속 설정과 분석 엔진 상태 확인 필요',
-  AI_TIMEOUT:'AI 제안 시간이 초과됨 · 목록에서 저장 여부를 확인한 뒤 다시 요청 필요',
-  VALIDATION_ERROR:'선택 파일이나 요청 입력 형식이 서버 조건과 맞지 않음 · 파일 종류·날짜를 확인하고 업데이트 직후라면 앱을 재시작 필요',
-  BUSY:'다른 AI 제안이 진행 중 · 잠시 후 다시 시도 필요',
-  RESOURCE_IN_USE:'같은 이름과 버전이 이미 있음 · 기존 후보를 조회하거나 버전을 올리기',
-  SOURCE_CHANGED:'선택한 파일이나 설정이 바뀜 · 파일 목록을 다시 조회 필요',
-  CURSOR_STALE:'파일 목록이 바뀜 · 처음부터 다시 조회하고 표본 선택 필요',
-  UNSUPPORTED_PROFILE:'AI 후보가 규칙·파일 검사 통과 실패 · 표본과 요청 내용 확인 필요',
-  TOKEN_BUDGET_EXCEEDED:'선택한 표본이 AI 입력 한도를 넘음 · 파일 수를 줄이기',
-  ALARM_ROOT_NOT_CONFIGURED:'선택한 설비의 알람 경로가 등록되지 않음 · 경로 설정을 확인한 뒤 다시 조회 필요',
-  ROOT_NOT_FOUND:'등록된 로그 기준 경로를 찾을 수 없음 · 경로 설정 확인 필요',
-  ROOT_ACCESS_DENIED:'로그 경로에 접근할 권한이 없음 · 공유 경로 권한 확인 필요',
-  ROOT_UNAVAILABLE:'로그 경로 조회 실패 · 연결을 확인한 뒤 다시 조회 필요',
+  AI_UNAVAILABLE:'AI 생성 요청 실패',
+  AI_TIMEOUT:'AI 제안 시간 초과',
+  VALIDATION_ERROR:'요청 형식 불일치',
+  BUSY:'다른 AI 제안 진행 중',
+  RESOURCE_IN_USE:'같은 이름·버전 있음',
+  SOURCE_CHANGED:'파일·설정 변경됨. 다시 조회',
+  CURSOR_STALE:'파일 목록 변경됨. 다시 조회',
+  UNSUPPORTED_PROFILE:'AI 후보 검증 실패',
+  TOKEN_BUDGET_EXCEEDED:'표본이 AI 입력 한도 초과',
+  ALARM_ROOT_NOT_CONFIGURED:'알람 경로 미등록',
+  ROOT_NOT_FOUND:'로그 경로 없음',
+  ROOT_ACCESS_DENIED:'로그 경로 권한 없음',
+  ROOT_UNAVAILABLE:'로그 경로 조회 실패',
 }
 const diagnosticLabels:Record<string,string> = {
   file_pattern_mismatch:'파일명 규칙이 표본 파일과 맞지 않음',
@@ -50,17 +50,17 @@ const stageLabels:Record<string,string> = {settings:'파일·머리말 설정',r
 function unwrap<T>(response:BackendResult<T>):T {
   if(response.ok)return response.data
   const error=response.error
-  let message=messages[error.code]||`요청 마치기 실패 (${error.code}) · 프로파일 목록에서 저장 여부 확인 필요`
+  let message=messages[error.code]||`요청 마무리 실패 (${error.code})`
   if(error.code==='AI_UNAVAILABLE'){
     // Match only reviewed public server messages. Never echo arbitrary provider text.
-    if(error.message==='AI 프로파일 생성기가 연결되지 않았습니다.')message='분석 엔진의 AI 프로파일 생성기 초기화 실패 · AI 접속 설정 확인 후 엔진 재시작 필요'
-    else if(error.message==='AI 제공자 또는 토크나이저를 사용할 수 없습니다.')message='AI 입력 준비 실패 · 모델에 맞는 토크나이저와 캐시·실행 환경 확인 필요'
-    else if(error.message==='AI 제공자를 사용할 수 없습니다.')message='AI 생성 요청 처리 중 오류 · 접속 주소·인증·AI 서버 상태 확인 필요'
+    if(error.message==='AI 프로파일 생성기가 연결되지 않았습니다.')message='AI 생성기 초기화 실패'
+    else if(error.message==='AI 제공자 또는 토크나이저를 사용할 수 없습니다.')message='AI 입력 준비 실패'
+    else if(error.message==='AI 제공자를 사용할 수 없습니다.')message='AI 요청 처리 오류'
   }
-  if(error.code==='VALIDATION_ERROR'&&error.details?.some(detail=>detail.field==='samples.files.source_root'))message='선택한 표본의 출처가 등록된 경로와 다름 · 파일 목록을 새로 조회하고 별도 알람 경로의 파일은 알람 목록에서 선택 필요'
+  if(error.code==='VALIDATION_ERROR'&&error.details?.some(detail=>detail.field==='samples.files.source_root'))message='표본 출처가 등록 경로와 다름'
   if(error.code==='UNSUPPORTED_PROFILE'&&error.details?.length){
     if(error.details.some(d=>d.field==='generation.log_type'&&d.reason==='unknown_log_type')){
-      message='전체 기간에 종류를 모르는 로그 파일이 있어 중단됨 · 자동 선택에서 빠진 파일을 표본에 추가하고 종류를 지정한 뒤 다시 실행하세요'
+      message='종류 모르는 파일로 중단됨'
     }else{
       const stage=stageLabels[error.details.find(d=>d.field==='generation.stage')?.reason??'']
       const kind=error.details.find(d=>d.field==='generation.log_type')?.reason
@@ -69,11 +69,10 @@ function unwrap<T>(response:BackendResult<T>):T {
         const file=/^samples\.files\.(\d{1,3})$/.exec(d.field??'')
         return file&&Number(file[1])<MAX_PROPOSAL_FILES&&diagnosticLabels[d.reason]?[`표본 ${Number(file[1])+1}: ${diagnosticLabels[d.reason]}`]:[]
       }))]
-      if(stage||problems.length)message=`AI 후보 검증 실패 (${label}${stage??'규칙·파일 검사'}). ${problems.slice(0,3).join(' / ')}${problems.length>3?' / 추가 오류 있음':''} 표본 종류와 원문 형식 확인 필요`
+      if(stage||problems.length)message=`AI 후보 검증 실패 (${label}${stage??'규칙·파일 검사'}). ${problems.slice(0,3).join(' / ')}${problems.length>3?' / 추가 오류 있음':''}`
     }
   }
-  if(error.code==='QUERY_BUDGET_EXCEEDED'&&error.details?.some(d=>d.reason==='sample_read_budget'))message='표본 읽기 용량을 초과함 · 파일당 4 MiB, 선택 파일 합계 16 MiB 이내로 대표 파일 선택 필요'
-  if(typeof error.request_id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(error.request_id))message+=` (요청 ID: ${error.request_id})`
+  if(error.code==='QUERY_BUDGET_EXCEEDED'&&error.details?.some(d=>d.reason==='sample_read_budget'))message='표본 용량 초과'
   throw Error(message)
 }
 interface State { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; startedAt:number|null; progressPercent:number; progressStage:string; created:string; failed:string; error:string; name:string; version:number; instructions:string }
@@ -124,9 +123,9 @@ export class ProposalModel {
   initialize(){this.disposed=false;if(this.initialized)return;this.initialized=true;this.patch({configuring:false,working:false,selecting:false});void this.loadAll()}
   selectedBytes(){return this.state.selected.reduce((sum,file)=>sum+(this.sizes.get(sampleKey(file))??0),0)}
   private tooBig(keys:string[],rest:ApiSampleFile[]){
-    if(keys.some(key=>(this.sizes.get(key)??0)>PROPOSAL_FILE_BYTES))return '파일당 4 MiB를 넘는 파일은 표본으로 쓸 수 없음'
+    if(keys.some(key=>(this.sizes.get(key)??0)>PROPOSAL_FILE_BYTES))return '파일당 4 MiB 초과'
     const bytes=rest.reduce((sum,file)=>sum+(this.sizes.get(sampleKey(file))??0),0)+keys.reduce((sum,key)=>sum+(this.sizes.get(key)??0),0)
-    return bytes>PROPOSAL_TOTAL_BYTES?'표본 합계 16 MiB 초과 · 파일 수를 줄이기':''
+    return bytes>PROPOSAL_TOTAL_BYTES?'표본 합계 16 MiB 초과':''
   }
   async loadAll(){
     if(this.state.working||this.state.configuring||this.state.selecting||this.disposed)return
@@ -148,13 +147,13 @@ export class ProposalModel {
     for(const file of unique){
       const catalog=this.state.catalogs[file.source]
       const known=catalog?.page?.items.some(row=>sampleKey(row)===sampleKey(file))||this.selectionSources.get(sampleKey(file))===file.source&&this.state.selected.some(row=>sampleKey(row)===sampleKey(file))
-      if(!known||catalog.loading){this.patch({error:'파일 목록이 바뀜 · 현재 목록에서 다시 선택 필요'});return false}
+      if(!known||catalog.loading){this.patch({error:'파일 목록 변경됨. 다시 선택'});return false}
       if(!proposalKinds.includes(kind)||(file.source==='alarm'&&kind!=='alarm')||(file.source==='module'&&this.state.alarmConfigured&&kind==='alarm')){
-        this.patch({error:'파일 출처에 맞는 종류로 옮기기 · 별도 알람 경로의 파일은 Alarm 표본으로만 사용 가능'});return false
+        this.patch({error:'알람 경로 파일은 Alarm만 가능'});return false
       }
     }
     const keys=new Set(unique.map(sampleKey)),rest=this.state.selected.filter(file=>!keys.has(sampleKey(file)))
-    if(rest.length+unique.length>MAX_PROPOSAL_FILES){this.patch({error:`표본은 전체 ${MAX_PROPOSAL_FILES}개까지 선택 가능 · 선택할 파일 수를 줄이기`});return false}
+    if(rest.length+unique.length>MAX_PROPOSAL_FILES){this.patch({error:`표본은 ${MAX_PROPOSAL_FILES}개까지 선택 가능`});return false}
     const big=this.tooBig(unique.map(sampleKey),rest);if(big){this.patch({error:big});return false}
     for(const file of unique)this.selectionSources.set(sampleKey(file),file.source)
     this.patch({selected:[...rest,...unique.map(file=>({source_root:file.source_root,source_file:file.source_file,log_type:kind}))],error:''})
@@ -188,10 +187,10 @@ export class ProposalModel {
       const query:Parameters<Api['listCatalogFiles']>[0]['query']={module_id:this.logs.moduleId,target_date:this.logs.date,limit:100,...(source==='alarm'?{source:'alarm' as const}:{}),...(cursor?{cursor}:{})}
       const response=await this.api.listCatalogFiles({query})
       if(serial!==this.catalogSerial[source]||this.disposed)return
-      if(source==='alarm'&&!response.ok&&['VALIDATION_ERROR','INVALID_INPUT'].includes(response.error.code))throw Error('현재 버전은 별도 알람 표본 조회를 지원하지 않음 · 앱과 분석 엔진을 업데이트한 뒤 다시 조회 필요')
+      if(source==='alarm'&&!response.ok&&['VALIDATION_ERROR','INVALID_INPUT'].includes(response.error.code))throw Error('알람 표본 조회 미지원')
       const page=unwrap(response)
-      if(page.page.provisional||new Set(page.items.map(sampleKey)).size!==page.items.length)throw Error('파일 목록 확정 실패 · 다시 조회 필요')
-      if(source==='alarm'&&page.items.some(file=>file.source_root!=='alarm'))throw Error('알람 파일의 출처 확인 실패 · 다시 조회 필요')
+      if(page.page.provisional||new Set(page.items.map(sampleKey)).size!==page.items.length)throw Error('파일 목록 확정 실패')
+      if(source==='alarm'&&page.items.some(file=>file.source_root!=='alarm'))throw Error('알람 파일 출처 확인 실패')
       for(const file of page.items)this.sizes.set(sampleKey(file),file.size)
       this.catalog(source,{page:structuredClone(page),loading:false})
     }catch(error){if(serial===this.catalogSerial[source]&&!this.disposed){this.clearSelections(source);this.catalog(source,{loading:false,error:error instanceof Error?error.message:'파일 목록 조회 실패'})}}
@@ -204,18 +203,17 @@ export class ProposalModel {
       if(serial!==this.serial||this.disposed)return
       if(JSON.stringify(this.context(settings))!==this.signature)throw Error(messages.SOURCE_CHANGED)
       const sources:SampleSource[]=this.state.alarmConfigured?['module','alarm']:['module'],files:AutoFile[]=[]
-      let capped=false
       for(const source of sources){
         let cursor:string|undefined;const seen=new Set<string>()
         for(let pageNo=0;pageNo<10;pageNo++){
           const page=unwrap(await this.api.listCatalogFiles({query:{module_id:this.logs.moduleId,target_date:this.logs.date,limit:500,...(source==='alarm'?{source:'alarm' as const}:{}),...(cursor?{cursor}:{})}}))
           if(serial!==this.serial||this.disposed)return
-          if(page.page.provisional||page.items.some(f=>source==='alarm'&&f.source_root!=='alarm'))throw Error('파일 목록 확정 실패 · 목록을 새로 조회 필요')
+          if(page.page.provisional||page.items.some(f=>source==='alarm'&&f.source_root!=='alarm'))throw Error('파일 목록 확정 실패')
           files.push(...page.items.map(f=>({...f,source})))
           const next=page.page.next_cursor
           if(!next)break
-          if(seen.has(next))throw Error('파일 목록이 반복되어 자동 선택을 중단함 · 목록을 새로 조회 필요')
-          seen.add(next);cursor=next;if(pageNo===9)capped=true
+          if(seen.has(next))throw Error('파일 목록 반복. 자동 선택 중단')
+          seen.add(next);cursor=next
         }
       }
       if(new Set(files.map(sampleKey)).size!==files.length)throw Error(messages.SOURCE_CHANGED)
@@ -226,23 +224,22 @@ export class ProposalModel {
       const picked=chooseSamples(files,this.state.selected,Boolean(this.state.alarmConfigured),MAX_PROPOSAL_FILES)
       const missing=proposalKinds.filter(k=>!picked.selected.some(f=>f.log_type===k))
       for(const file of files)if(picked.selected.some(f=>sampleKey(f)===sampleKey(file)))this.selectionSources.set(sampleKey(file),file.source)
-      const note=`${picked.added}개 추가 · 전체 ${picked.selected.length}개 · 파일명·등록 경로 기준 추천이므로 종류를 확인`+
-        (picked.unknown?` 종류 미확인 ${picked.unknown}개는 직접 지정`:'')+
+      const note=`${picked.added}개 추가 · 전체 ${picked.selected.length}개`+
+        (picked.unknown?` 종류 미확인 ${picked.unknown}개`:'')+
         (picked.oversize+picked.omitted?` 용량·개수 제한으로 ${picked.oversize+picked.omitted}개 제외.`:'')+
-        (missing.length?` ${missing.join('·')} 표본이 필요함`:'')+
-        (capped?' 파일 목록은 경로별 최대 5,000개까지 확인함':'')
+        (missing.length?` ${missing.join('·')} 표본 필요`:'')
       this.patch({selected:picked.selected,selecting:false,selectionNote:note})
     }catch(error){if(serial===this.serial)this.patch({selecting:false,error:error instanceof Error?error.message:'표본 자동 선택 실패'})}
   }
   reason(){const s=this.state
     if(s.selecting)return '표본 파일을 자동으로 선택 중'
     if(s.working||s.configuring||Object.values(s.catalogs).some(c=>c.loading))return '요청 처리 중'
-    if(s.alarmConfigured===null)return '설정과 파일 목록을 먼저 조회 필요'
-    if(!s.catalogs.module.page)return '모듈 파일 목록을 다시 조회 필요'
-    if(s.alarmConfigured&&!s.catalogs.alarm.page)return '알람 파일 목록을 다시 조회 필요'
-    if(!s.name.trim()||s.name.trim().length>200||!Number.isSafeInteger(s.version)||s.version<1)return '이름과 1 이상의 정수 버전 입력 필요'
-    if(s.instructions.length>2000)return '추가 요청은 2000자 이내로 입력 필요'
-    if(!proposalKinds.every(kind=>s.selected.some(file=>file.log_type===kind)))return 'Sequence·Submodule·Alarm 표본을 각각 1개 이상 지정 필요'
+    if(s.alarmConfigured===null)return '설정·파일 목록 조회 필요'
+    if(!s.catalogs.module.page)return '모듈 파일 목록 조회 필요'
+    if(s.alarmConfigured&&!s.catalogs.alarm.page)return '알람 파일 목록 조회 필요'
+    if(!s.name.trim()||s.name.trim().length>200||!Number.isSafeInteger(s.version)||s.version<1)return '이름·버전 입력 필요'
+    if(s.instructions.length>2000)return '추가 요청 2000자 이내'
+    if(!proposalKinds.every(kind=>s.selected.some(file=>file.log_type===kind)))return '종류별 표본 1개 이상 필요'
     return ''
   }
   async propose():Promise<string|null>{
@@ -256,12 +253,12 @@ export class ProposalModel {
       const response=await this.api.proposeProfile({body:{name:s.name.trim(),version:s.version,samples:{module_id:this.logs.moduleId,target_date:this.logs.date,files:s.selected},instructions:s.instructions.trim(),progress_id:progressId}})
       if(serial!==this.serial||this.disposed)return null
       const record=unwrap(response)
-      if(!response.ok||!response.etag||!record.profile_version||record.profile.name!==s.name.trim()||record.profile.version!==s.version||record.profile.source!=='llm'||record.profile.status!=='draft'||record.validation!==null)throw Error('후보 응답 확인 실패 · 목록에서 저장 여부 확인 필요')
+      if(!response.ok||!response.etag||!record.profile_version||record.profile.name!==s.name.trim()||record.profile.version!==s.version||record.profile.source!=='llm'||record.profile.status!=='draft'||record.validation!==null)throw Error('후보 응답 확인 실패')
       this.progressActiveId='';this.stopProgress()
-      this.patch({progressPercent:90,progressStage:'최종 승인용 전체 기간 시험 파싱',created:record.profile_version})
+      this.patch({progressPercent:90,progressStage:'전체 기간 시험 파싱',created:record.profile_version})
       const validation=unwrap(await this.api.validateProfile({query:{profile_version:record.profile_version},if_match:response.etag,body:{selection:{module_id:this.logs.moduleId,target_date:this.logs.date},allow_alarm_unavailable:false,full:true}}))
       if(serial!==this.serial||this.disposed)return null
-      if(validation.selection.module_id!==this.logs.moduleId||validation.selection.target_date!==this.logs.date||!validation.full_trial)throw Error('전체 기간 시험 파싱 응답이 현재 선택과 다름 · 프로파일 목록에서 다시 확인 필요')
+      if(validation.selection.module_id!==this.logs.moduleId||validation.selection.target_date!==this.logs.date||!validation.full_trial)throw Error('시험 파싱 응답 불일치')
       this.patch({working:false,progressPercent:100,progressStage:'완료'});return record.profile_version
     }catch(error){const reason=error instanceof Error?error.message:'AI 제안 요청 실패',message=`${this.state.progressStage} 단계 · ${reason}`;if(serial===this.serial)this.patch({working:false,progressStage:'실패',error:message,failed:message});return null}
     finally{this.progressActiveId='';this.stopProgress()}

@@ -17,7 +17,7 @@ export function manualError(error: ApiErrorBody, rules: unknown = []): ManualErr
     return `${location}: ${detail.reason}`
   })
   return {
-    summary: validation ? '입력한 규칙을 확인해 주세요.' : error.code === 'RESOURCE_IN_USE' ? '같은 이름과 버전이 이미 있어요. 버전을 바꿔 주세요.' : error.code === 'EDIT_CONFLICT' ? '다른 곳에서 규칙이 변경됐어요. 입력은 유지했어요. 최신 프로파일을 다시 조회해 주세요.' : error.code === 'BACKEND_NOT_READY' ? '분석 엔진에 연결한 뒤 다시 저장해 주세요.' : '저장 결과를 확인하지 못했어요. 프로파일 목록에서 저장 여부를 확인해 주세요.',
+    summary: validation ? '규칙 확인 필요' : error.code === 'RESOURCE_IN_USE' ? '같은 이름·버전 있음' : error.code === 'EDIT_CONFLICT' ? '규칙 변경됨. 다시 조회 필요' : error.code === 'BACKEND_NOT_READY' ? '분석 엔진 연결 필요' : '저장 여부를 목록에서 확인',
     hints: validation ? [...new Set(hints)].slice(0, 3) : [],
     details: [`오류 코드: ${error.code}`, ...(error.details || []).slice(0, 8).map(d => `${d.field || 'body'}: ${d.reason}`), ...(error.request_id ? [`요청 ID: ${error.request_id}`] : [])],
   }

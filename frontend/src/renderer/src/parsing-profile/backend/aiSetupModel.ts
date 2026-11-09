@@ -48,10 +48,10 @@ export class ProfileAiSetupModel {
       const [connection,status]=await Promise.all([this.connection?.read(),this.api.getConnectionStatus()])
       if(!valid())return false
       this.patch({connection:connection?.ok?connection.settings:null,backendReady:status.state==='ready'})
-      if(!this.connection)this.patch({error:'AI 접속 설정은 설치한 Electron 앱에서 변경할 수 있습니다.'})
-      else if(!connection?.ok)this.patch({error:'AI 접속 설정을 읽지 못했습니다. 접속 설정에서 다시 읽어 주세요.'})
+      if(!this.connection)this.patch({error:'설치한 앱에서만 변경 가능'})
+      else if(!connection?.ok)this.patch({error:'AI 설정 읽기 실패'})
       return this.ready()
-    }catch{if(valid())this.patch({error:'AI 설정을 확인하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.'});return false}
+    }catch{if(valid())this.patch({error:'AI 설정 확인 실패'});return false}
     finally{if(valid())this.patch({checking:false})}
   }
 }

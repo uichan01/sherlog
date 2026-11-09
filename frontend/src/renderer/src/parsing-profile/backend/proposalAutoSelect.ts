@@ -22,7 +22,7 @@ export function suggestedKind(file:AutoFile, separateAlarm:boolean):Kind|null{
 
 export function chooseSamples(files:AutoFile[], existing:ApiSampleFile[], separateAlarm:boolean, maxFiles:number){
   const known=new Map(files.map(f=>[key(f),f]))
-  if(existing.some(f=>!known.has(key(f))))throw Error('선택한 파일을 다시 확인 실패 · 목록을 새로 조회 필요')
+  if(existing.some(f=>!known.has(key(f))))throw Error('파일 재확인 실패')
   const selected=[...existing], keys=new Set(existing.map(key)), candidates=new Map<Kind,AutoFile[]>(kinds.map(k=>[k,[]]))
   let bytes=existing.reduce((n,f)=>n+known.get(key(f))!.size,0),unknown=0,oversize=0,omitted=0
   for(const file of files){
