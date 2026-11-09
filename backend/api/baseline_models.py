@@ -171,6 +171,9 @@ class BaselineCell(ApiModel):
     value: Number | None
     sigma: Number | None
     reason: str | None
+    # -494: lines the value was read from (duration: its start and end boundary lines; parameter: that run's reading
+    # lines), so a heatmap cell opens its own source. Empty when the item was not observed. At most 8 per cell
+    event_ids: list[str] = Field(max_length=8)
 
 
 class BaselineComparison(ApiModel):

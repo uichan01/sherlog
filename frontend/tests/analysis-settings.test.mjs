@@ -55,6 +55,12 @@ test('names/default references and numeric ranges block invalid draft',()=>{
 test('dirty/discard and leave confirmation preserve last saved state',()=>{
  const m=new SettingsModel(adapter(),initialSettings());assert.equal(m.dirty(),false);m.edit('deviationPercent',8);assert.equal(m.requestLeave(),false);assert.equal(m.snapshot().leaveRequested,true);m.cancelLeave();assert.equal(m.dirty(),true);m.discard();assert.equal(m.snapshot().draft.deviationPercent,5);assert.equal(m.requestLeave(),true);m.dispose()
 })
+test('-497: common refresh preserves an edited settings draft and only reloads clean settings',async()=>{
+ let loads=0;const a=adapter();a.load=async()=>({version:1,source:'mock',revision:1,data:initialSettings()});const load=a.load;a.load=async()=>{loads++;return load()}
+ const m=new SettingsModel(a,initialSettings());await m.load();assert.equal(loads,1)
+ m.edit('deviationPercent',8);await m.refresh();assert.equal(loads,1);assert.equal(m.snapshot().draft.deviationPercent,8);assert.equal(m.dirty(),true)
+ m.discard();await m.refresh();assert.equal(loads,2);assert.equal(m.snapshot().draft.deviationPercent,5);m.dispose()
+})
 test('-391: 되돌리기 checks the connection column again and a save in a conflict says why',async()=>{
  let checks=0;const a=adapter(),check=a.check;a.check=async(...args)=>{checks++;return check(...args)}
  const m=new SettingsModel(a,initialSettings());await m.check(m.snapshot().draft.modules[0].id);assert.equal(checks,1)

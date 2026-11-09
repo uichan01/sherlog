@@ -1738,6 +1738,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `value` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `sigma` | number / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `reason` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `event_ids` | string[] | 예 | -494: 값을 읽은 원문 줄의 이벤트 ID. 수행 시간은 시작·끝 경계 줄, 파라미터는 그 실행의 값 줄. 관측 항목이 없으면 빈 목록. 최대 8개. |
 
 ### `BaselineComparison`
 

@@ -388,6 +388,13 @@ def test_compare_returns_value_sigma_and_reasons_per_execution_and_item(prepared
     assert [(x['execution']['execution_id'], x['key'], x['value'], x['sigma'], x['reason']) for x in got['cells']] == [
         ('p3', 'process', 400.0, 2.0, None), ('p3', 'step:1:Etch', None, None, 'missing_item'),
         ('p1', 'process', 100.0, -1.0, None), ('p1', 'step:1:Etch', None, None, 'missing_item')]
+    # -494: a cell names the lines its value was read from (start and end of the process); an unobserved item has none
+    with runtime.database.reader() as u:
+        starts = {r['execution_id']: r['start_event_id'] for r in u.fetchall(
+            "SELECT execution_id,start_event_id FROM execution WHERE job_id='j1' AND execution_id IN ('p1','p3')")}
+    process = [x for x in got['cells'] if x['key'] == 'process']
+    assert all(len(x['event_ids']) == 2 and x['event_ids'][0] == starts[x['execution']['execution_id']] for x in process)
+    assert all(x['event_ids'] == [] for x in got['cells'] if x['reason'] == 'missing_item')
 
     single = valid(c.post(URL, json=request(items=items[:1])), 'Baseline', 201)  # p1 only: σ=0
     got = valid(c.post(URL + '/' + single['baseline_id'] + '/compare', json=dict(executions=refs[:1])), 'BaselineComparison')

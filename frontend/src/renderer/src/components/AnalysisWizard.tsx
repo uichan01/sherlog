@@ -72,7 +72,6 @@ export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDi
         </header>
         <nav className="wizard-steps" aria-label={editing ? '분석 설정 변경 단계' : '새 분석 진행 단계'}>{labels.map((label, index) => <Button key={label} variant={current === index + 1 ? 'secondary' : 'ghost'} aria-current={current === index + 1 ? 'step' : undefined} disabled={blocked || !canVisit[index]} onClick={() => onVisit(index + 1 as 1 | 2 | 3 | 4)}><span>{index + 1}</span>{label}</Button>)}</nav>
         <div className="wizard-connection-slot" ref={connectionNoticeRef} />
-        {blocked && <p className="wizard-busy caption" role="status">요청 결과를 확인하는 동안 선택 변경과 닫기를 막음 · 응답을 확인하지 못했다면 반환된 작업 ID로 상태 확인 필요</p>}
         <div className="wizard-body">{children}</div><div className="wizard-actions" ref={setFooter} />
       </section>
     </div>

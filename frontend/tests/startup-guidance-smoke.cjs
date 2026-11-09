@@ -26,7 +26,7 @@ async function launch(name,extra={}){app=await electron.launch({args:[root,`--us
  // Save a synthetic module through the real settings API; no user data touched.
  const saved=await page.evaluate(async()=>{const api=window.sherlog.backend,initial=await api.getSettings({});return api.replaceSettings({if_match:initial.etag,body:{...initial.data,modules:[{module_id:null,equipment_id:'DEMO-EQ',pm:'PM1',aliases:[],root:{path_template:'C:\\Synthetic\\{날짜}\\PM1',source_type:'SYNTHETIC',masking_scope:'synthetic only'},default_profile_version:null,default_baselines:[]}]}})})
  expect(saved.ok).toBe(true)
- await page.reload();await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus())).toMatchObject({state:'ready'})
+ await page.reload();await expect(page.locator('.backend-connection-notice')).toHaveCount(0);await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus())).toMatchObject({state:'ready'})
  await expect(page.getByRole('heading',{name:'SHERLOG를 처음 사용하시나요?',exact:true})).toHaveCount(0)
  await page.getByRole('button',{name:'사용 안내',exact:true}).click();await expect(help).toBeVisible();await page.keyboard.press('Escape')
  await app.close();app=null
@@ -46,18 +46,21 @@ async function launch(name,extra={}){app=await electron.launch({args:[root,`--us
  // Component-state injection verifies every diagnostic; actual process failures
  // and packaged-runtime recovery are separate checks, not inferred here.
  const failures=[['BACKEND_START_FAILED','분석 엔진 실행 실패'],['BACKEND_START_TIMEOUT','분석 엔진의 시작 시간이 초과됨'],['BACKEND_EXITED','분석 엔진이 종료됨'],['BACKEND_PROTOCOL_ERROR','분석 엔진의 시작 응답 읽기 실패'],['BACKEND_HEALTH_FAILED','분석 엔진의 준비 상태 확인 실패'],['BACKEND_STOP_FAILED','분석 엔진 종료 확인 실패'],['BACKEND_UNAVAILABLE','분석 엔진의 연결 상태 가져오기 실패']]
- for(const [state,code,title] of [['starting',null,'분석 엔진 연결 중'],['stopping',null,'분석 엔진 종료 중'],...failures.map(([code,title])=>['failed',code,title])]){
+ for(const [state,code,title] of [['starting',null,''],['stopping',null,''],...failures.map(([code,title])=>['failed',code,title])]){
   await page.evaluate(async({root,state,code})=>{
    const {mountConnectionNotice}=await import('/@fs/'+root.replaceAll('\\','/')+'/tests/startup-harness.tsx')
    window.sherlog={backend:{getConnectionStatus:()=>Promise.resolve({state,code}),restart:()=>Promise.resolve({state:'ready',code:null})}}
    window.testRoot=mountConnectionNotice(()=>{})
   },{root,state,code})
-  const diagnostic=page.getByRole(state==='failed'?'alert':'status',{name:'분석 엔진 연결',exact:true})
+  if(state!=='failed'){
+   await expect(page.locator('.backend-connection-notice')).toHaveCount(0)
+   await page.evaluate(()=>window.testRoot.unmount())
+   continue
+  }
+  const diagnostic=page.getByRole('alert',{name:'분석 엔진 연결',exact:true})
   await expect(diagnostic).toContainText(title)
-  if(state==='failed'){
-   const details=diagnostic.getByText('해결 방법과 진단 코드',{exact:true});await details.focus();await page.keyboard.press('Enter')
-   await expect(diagnostic).toContainText('진단 코드: '+code);await expect(diagnostic.getByRole('button',{name:'다시 연결',exact:true})).toBeEnabled()
-  }else await expect(diagnostic.getByRole('button')).toHaveCount(0)
+  const details=diagnostic.getByText('해결 방법과 진단 코드',{exact:true});await details.focus();await page.keyboard.press('Enter')
+  await expect(diagnostic).toContainText('진단 코드: '+code);await expect(diagnostic.getByRole('button',{name:'다시 연결',exact:true})).toBeEnabled()
   for(const size of [{width:1366,height:768},{width:1920,height:1080}]){
    await page.setViewportSize(size)
    for(const theme of ['light','dark']){
@@ -80,7 +83,7 @@ async function launch(name,extra={}){app=await electron.launch({args:[root,`--us
  await expect.poll(()=>page.evaluate(()=>window.polls)).toBe(2)
  await page.getByRole('button',{name:'다시 연결',exact:true}).click()
  await page.evaluate(()=>{document.querySelector('.backend-connection-notice button').click();window.resolvePoll({state:'failed',code:'BACKEND_EXITED'})})
- await expect(page.getByRole('button',{name:'다시 연결하는 중…',exact:true})).toBeDisabled();expect(await page.evaluate(()=>window.calls)).toBe(1)
+ await expect(page.locator('.backend-connection-notice[hidden]')).toHaveCount(1);expect(await page.locator('.backend-connection-notice button').isDisabled()).toBe(true);expect(await page.evaluate(()=>window.calls)).toBe(1)
  await page.evaluate(()=>window.resolveRestart({state:'ready',code:null}));await expect(page.locator('.backend-connection-notice')).toHaveCount(0);expect(await page.evaluate(()=>window.recovered)).toBe(1)
  await page.evaluate(()=>window.testRoot.unmount())
  await page.evaluate(async(root)=>{
@@ -92,6 +95,6 @@ async function launch(name,extra={}){app=await electron.launch({args:[root,`--us
  await page.getByRole('button',{name:'다시 연결',exact:true}).click();await expect(page.getByRole('alert',{name:'분석 엔진 연결'})).toContainText('연결 상태 가져오기 실패')
  await expect(page.locator('.backend-connection-notice')).not.toContainText('private')
  await page.evaluate(()=>window.testRoot.unmount())
- writeFileSync(join(output,'startup-guidance-smoke.json'),JSON.stringify({timestamp:new Date().toISOString(),directory,passed:['real Electron icon-only help; no inline guide','guide keyboard dismissal/focus and light/dark','real settings save and reload keep icon help available','missing Python diagnostic and retry','browser mock disclosure and no false startup error','starting/stopping and all seven failure diagnostics, keyboard details, 1366/1920 light/dark unclipped inline notice','deferred poll cannot overwrite retry; duplicate retry prevented']},null,2))
+ writeFileSync(join(output,'startup-guidance-smoke.json'),JSON.stringify({timestamp:new Date().toISOString(),directory,passed:['real Electron icon-only help; no inline guide','guide keyboard dismissal/focus and light/dark','real settings save and reload hide transient connection status','missing Python diagnostic and retry','browser mock disclosure and no false startup error','starting/stopping hidden; all seven failure diagnostics, keyboard details, 1366/1920 light/dark unclipped inline notice','deferred poll cannot overwrite retry; duplicate retry prevented']},null,2))
  console.log('PASS: startup guide, real Electron startup failure, themes, browser help and retry race guards')
 })().catch(async error=>{console.error(error);if(page)await page.screenshot({path:join(output,'startup-guidance-error.png')}).catch(()=>{});process.exitCode=1}).finally(async()=>{await app?.close();await browser?.close();server?.kill()})

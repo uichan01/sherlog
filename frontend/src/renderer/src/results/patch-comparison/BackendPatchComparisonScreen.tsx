@@ -27,9 +27,11 @@ const counts=(x:Row,total:[number,number])=><>{([[x.before_seen,total[0],x.befor
 const chartPoints=(rows:ApiPatchStepRow[],side:'before'|'after',maximum:number)=>rows.flatMap((row,index)=>{const value=side==='before'?row.before_ms:row.after_ms;return value===null?[]:[{index,x:rows.length===1?380:index/(rows.length-1)*760,y:178-value/maximum*166}]})
 const chartPath=(points:{index:number;x:number;y:number}[])=>points.map((p,i)=>`${i&&points[i-1].index===p.index-1?'L':'M'}${p.x},${p.y}`).join(' ')
 
-export function BackendPatchComparisonScreen({api,job}:{api:BackendApi;job?:ApiJobProgress|null}){
+export function BackendPatchComparisonScreen({api,job,refreshRequest=0}:{api:BackendApi;job?:ApiJobProgress|null;refreshRequest?:number}){
  const [model]=useState(()=>patchModel(api)),s=useSyncExternalStore(model.subscribe,model.snapshot)
+ const refreshSeen=useRef(refreshRequest)
  useEffect(()=>{void model.initialize(job)},[model,job])
+ useEffect(()=>{if(refreshSeen.current===refreshRequest)return;refreshSeen.current=refreshRequest;void model.jobs()},[model,refreshRequest])
  const id=useId(),resultHeading=useRef<HTMLHeadingElement>(null),[jump,setJump]=useState(0)
  // 실행 뒤 결과가 아래에 붙기만 하면 못 볼 수 있어 결과 제목으로 옮긴다
  useEffect(()=>{if(jump){resultHeading.current?.scrollIntoView({behavior:'smooth',block:'start'});resultHeading.current?.focus({preventScroll:true})}},[jump])

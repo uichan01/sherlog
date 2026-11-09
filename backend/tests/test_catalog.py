@@ -1,9 +1,11 @@
+import os
+import shutil
 from pathlib import Path
 
 import pytest
 
 from parsing.catalog import (QUICK_MAX_FILES, files_in_range, index_day, index_processes, list_dates, list_files,
-                             quick_check_files, root_dir, summarize_day)
+                             os_path, plain_path, quick_check_files, root_dir, summarize_day)
 from parsing.models import PROCESS_EVENTS, EventType, LogFile
 from parsing.profile import ParsingProfile
 
@@ -108,7 +110,25 @@ def test_date_slot_inside_a_folder_name(tmp_path):
         (tmp_path / name / "PM1").mkdir(parents=True)
     template = str(tmp_path / "log_{날짜}" / "PM1")
     assert list_dates(template) == ["20261006", "20261007"]
-    assert root_dir(template) == tmp_path
+    assert plain_path(root_dir(template)) == tmp_path
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows 경로 길이 한도(MAX_PATH 260자)에만 있는 문제다")
+def test_files_past_the_windows_path_limit_are_listed_and_read(tmp_path):
+    # -475: 설비 PC는 긴 경로 설정이 꺼져 있다. 접두사 없이 stat하면 260자를 넘는 파일이 지워진 파일처럼 목록에서 경고 없이 빠졌다
+    root = tmp_path / ("a" * 100) / ("b" * 100)
+    day = os_path(str(root / "20261006"))
+    day.mkdir(parents=True)
+    (day / "sequence_09.log").write_bytes(b"x\r\n")
+    template = str(root / "{날짜}")
+    try:
+        assert len(str(root / "20261006" / "sequence_09.log")) > 260
+        assert list_dates(template) == ["20261006"]
+        (f,) = list_files(template, "20261006", PROFILE, "Module1")
+        assert (f.source_file, f.log_type) == ("20261006/sequence_09.log", "sequence")
+        assert (root_dir(template) / f.source_file).read_bytes() == b"x\r\n"
+    finally:
+        shutil.rmtree(os_path(str(tmp_path / ("a" * 100))))  # pytest 정리는 접두사 없이 지우다 긴 경로에서 실패한다
 
 
 def test_index_reads_only_process_files(monkeypatch):

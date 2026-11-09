@@ -19,9 +19,12 @@ ref = dict(job_id='synthetic-result-job', event_id=error)
 response = dict(classification='core_error', selection_reason='합성 저장 응답 · 실제 AI 결과 아님', observed_facts=[dict(text='합성 오류 기록이 있어요.', evidence_refs=[ref])], suspected_points=[], evidence=[citation], limitations=['실제 AI 제공자를 호출하지 않은 합성 저장 응답이에요.'], next_checks=['원문 시각과 행을 확인해 주세요.'], usage=dict(input_tokens=None, output_tokens=None), selection_evidence_refs=[ref])
 
 def seed(unit):
+    # Synthetic child and standalone executions reproduce incident-to-timeline routing.
+    for execution_id, parent in [('f-child', 's1'), ('f-orphan', None)]:
+        unit.execute("INSERT INTO execution(job_id,execution_id,parent_execution_id,execution_type,ordinal,pairing_status,metrics_json) VALUES ('synthetic-result-job',?,?,'function',1,'missing_end','{}')", (execution_id, parent))
     for i in range(102):
         key = f'i{i:03}'
-        unit.execute('INSERT INTO incident(job_id,incident_id,execution_id,candidate_type,metrics_json,feedback_json) VALUES (?,?,?,?,?,?)', ('synthetic-result-job', key, 'p1', 'parameter' if i == 101 else 'error', encode_json({'fixture': True, 'count': 1}), '[]'))
+        unit.execute('INSERT INTO incident(job_id,incident_id,execution_id,candidate_type,metrics_json,feedback_json) VALUES (?,?,?,?,?,?)', ('synthetic-result-job', key, {1: 's1', 2: 'f-orphan', 3: 'f-child', 4: None}.get(i, 'p1'), 'parameter' if i == 101 else 'error', encode_json({'fixture': True, 'count': 1}), '[]'))
         unit.execute('INSERT INTO incident_evidence VALUES (?,?,?,?)', ('synthetic-result-job', key, error, 'trigger'))
     unit.execute('INSERT INTO incident_evidence VALUES (?,?,?,?)', ('synthetic-result-job', 'i000', fixture['start'], 'preceding'))
     for key, status, purpose, requested, body, validation in [

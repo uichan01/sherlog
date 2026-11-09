@@ -3,7 +3,7 @@ import os
 from pathlib import Path, PureWindowsPath
 import stat
 
-from parsing.catalog import root_dir
+from parsing.catalog import plain_path, root_dir
 from parsing.engine import decode_line
 
 BLOCK = 8192
@@ -166,7 +166,8 @@ def source_page(stream, data):
 def read_source(data):
     base, path = source_path(data['template'], data['source_file'])
     with path.open('rb') as stream:
-        if not opened_path(stream, path).is_relative_to(base):
+        # -475: OS가 돌려준 열린 파일 경로는 확장 경로 접두사가 없으므로 base도 접두사를 떼고 비교한다
+        if not opened_path(stream, path).is_relative_to(plain_path(base)):
             raise PermissionError('Opened source escapes root.')
         initial = os.fstat(stream.fileno())
         check_stat(initial, data['size'], data['mtime'])

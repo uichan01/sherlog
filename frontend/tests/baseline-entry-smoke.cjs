@@ -33,6 +33,8 @@ async function call(method,input){return page.evaluate(async({method,input})=>{c
  await page.locator(`[data-slot="select-item"][data-value="${target.job_id}"]`).click()
  await expect(creator).toBeVisible();await expectSelectValue(creator.getByRole('combobox',{name:'학습할 완료 분석',exact:true}),target.job_id)
  await expect(creator.locator('.baseline-dialog-context')).toContainText(target.equipment_id)
+ await expect(creator.locator('footer').getByRole('button',{name:'닫기',exact:true})).toHaveCount(0)
+ await expect(creator.getByRole('button',{name:'정상 기준 만들기 닫기',exact:true})).toBeVisible()
  await expect(page.locator('.analysis-wizard')).not.toBeVisible()
  await selectOption(creator.getByRole('combobox',{name:'기준 Recipe와 공정',exact:true}),JSON.stringify([baseline.recipe,baseline.process_type]))
  const checkbox=creator.getByRole('checkbox',{name:/^공정 \d+ 학습에 포함$/}).first()
@@ -42,6 +44,9 @@ async function call(method,input){return page.evaluate(async({method,input})=>{c
  await page.getByRole('textbox',{name:`공정 ${ordinal} 표본 사유`,exact:true}).fill('합성 데이터의 오류 후보를 검토한 테스트 표본')
  await page.keyboard.press('Escape');await expect(creator).toBeVisible()
  await page.keyboard.press('Escape');await expect(creator).toHaveCount(0)
+ await main.getByRole('button',{name:'정상 기준 만들기',exact:true}).click();await expect(checkbox).toBeChecked()
+ await creator.getByRole('button',{name:'정상 기준 만들기 닫기',exact:true}).click();await expect(creator).toHaveCount(0)
+ await expect(main.getByRole('button',{name:'정상 기준 만들기',exact:true})).toBeFocused()
  await main.getByRole('button',{name:'정상 기준 만들기',exact:true}).click();await expect(checkbox).toBeChecked()
  for(const size of [{width:1366,height:768},{width:1920,height:1080}]){
   await page.setViewportSize(size)
