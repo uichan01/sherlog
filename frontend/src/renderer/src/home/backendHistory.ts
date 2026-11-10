@@ -1,5 +1,6 @@
 import type { BackendApi } from '../../../shared/backend.ts'
 import type { ApiJobListItem, ApiJobProgress, ApiPageInfo, BackendOperations } from '../../../shared/api-types.ts'
+import { analysisDeleted } from '../results/deletedAnalyses.ts'
 
 type Api = Pick<BackendApi, 'listJobs' | 'deleteJob' | 'cancelJob' | 'getConnectionStatus'>
 export type HistoryFilter = { start: string; end: string; module: string; status: '' | ApiJobListItem['status']; mode: ApiJobListItem['mode'] }
@@ -178,6 +179,8 @@ export class BackendHistoryModel {
     const serial = ++this.serial; this.clearTimer(); this.patch({ deleting: id, deleteError: '', notice: '', baselineWarning: null })
     try {
       const response = await this.api.deleteJob({ path: { job_id: id }, ...(detachBaselines && { query: { detach_baselines: true } }) })
+      // The server deletion still affects other screens if this history view was closed meanwhile.
+      if (response.ok && response.status === 204 && response.data === null) analysisDeleted(this.api, id)
       if (this.disposed || serial !== this.serial) return false
       if (!response.ok) {
         const details = response.error.details ?? []

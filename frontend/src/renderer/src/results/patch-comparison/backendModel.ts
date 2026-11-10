@@ -1,6 +1,7 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiExecution, ApiJobListItem, ApiJobListPage, ApiJobProgress, ApiPatchComparison } from '../../../../shared/api-types.ts'
 import { scope } from '../comparison-api/model.ts'
+import { withoutDeletedAnalyses } from '../deletedAnalyses.ts'
 
 // -307: A/B 분석(날)을 고르고, 레시피·공정 종류 하나에서 양쪽 공정을 직접 고른다. 여러 개를 고르면 그 평균으로 비교한다
 export type PatchApi=Pick<BackendApi,'listJobs'|'listExecutions'|'comparePatches'>
@@ -31,10 +32,18 @@ export class BackendPatchModel{
  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
  private patch(p:Partial<PatchState>){this.state={...this.state,...p};this.listeners.forEach(fn=>fn())}
  private invalidate(p:Partial<PatchState>={}){this.serial++;this.patch({busy:false,error:'',result:null,...p})}
+ removeJob(id:string){
+  const s=this.state,before=s.before?.job_id===id,after=s.after?.job_id===id,jobs=s.jobs?{...s.jobs,items:s.jobs.items.filter(j=>j.job_id!==id)}:null
+  if(!before&&!after){this.patch({jobs});return}
+  if(before)this.loads.before++
+  if(after)this.loads.after++
+  const nextBefore=before?null:s.before,nextAfter=after?null:s.after
+  this.invalidate({jobs,before:nextBefore,after:nextAfter,runs:{before:before?null:s.runs.before,after:after?null:s.runs.after},picked:{before:before?[]:s.picked.before,after:after?[]:s.picked.after},...(!nextBefore&&!nextAfter?{scope:''}:{})})
+ }
  private async request<T>(fetch:()=>Promise<BackendResult<T>>,check:(data:T)=>void,save:(data:T)=>void):Promise<T|undefined>{const n=++this.serial;this.patch({busy:true,error:''});try{const data=take(await fetch());if(n!==this.serial)return;check(data);const copy=structuredClone(data);save(copy);return copy}catch(e){if(n===this.serial)this.patch({error:e instanceof Error?e.message:'패치 비교 요청 실패'})}finally{if(n===this.serial)this.patch({busy:false})}}
  // 화면을 다시 열면(다른 메뉴에 다녀오거나 다른 결과를 열어도) 고른 A/B·공정·결과를 그대로 둔다. A가 비어 있을 때만 연 결과로 채운다
  initialize(seed?:ApiJobProgress|null){const initial=this.state.jobs?Promise.resolve():this.jobs(),serial=this.serial;return initial.then(()=>{if(serial===this.serial&&seed&&this.state.jobs?.items.some(x=>x.job_id===seed.job_id)&&!this.state.before)return this.choose('before',seed.job_id)})}
- jobs(cursor?:string){this.invalidate({jobs:null});return this.request(()=>this.api.listJobs({query:{status:'completed',mode:'full',limit:100,...(cursor?{cursor}:{})}}),data=>{if(data.items.some(x=>x.status!=='completed'||x.mode!=='full')||new Set(data.items.map(x=>x.job_id)).size!==data.items.length)throw Error('분석 목록 범위가 다름')},jobs=>this.patch({jobs}))}
+ jobs(cursor?:string){this.invalidate({jobs:null});return this.request(()=>this.api.listJobs({query:{status:'completed',mode:'full',limit:100,...(cursor?{cursor}:{})}}),data=>{if(data.items.some(x=>x.status!=='completed'||x.mode!=='full')||new Set(data.items.map(x=>x.job_id)).size!==data.items.length)throw Error('분석 목록 범위가 다름')},jobs=>this.patch({jobs:{...jobs,items:withoutDeletedAnalyses(this.api,jobs.items)}}))}
  choose(side:PatchSide,id:string){
   const job=id?this.state.jobs?.items.find(x=>x.job_id===id):null;if(id&&!job)return
   if(side==='after'&&job){const error=pairProblem(this.state.before,job);if(error){this.patch({error});return}}
