@@ -45,6 +45,7 @@ const shot = async name => page.screenshot({
     name: '분석 메뉴',
     exact: true
   });
+  await page.locator('.app-navigation-toggle').click();
   for (const name of ['공정 분석', '이상 분석', '모듈 비교', '패치 비교', '기준 비교']) {
     await nav().getByRole('button', {
       name,
