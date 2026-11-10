@@ -12,6 +12,7 @@ delete env.ELECTRON_RUN_AS_NODE
 delete env.ELECTRON_RENDERER_URL
 
 async function verify(page, resultHeading) {
+  await page.locator('.app-navigation-toggle').click()
   const controls = page.getByRole('navigation', { name: '화면 이동', exact: true })
   const back = controls.getByRole('button', { name: '뒤로가기', exact: true })
   const forward = controls.getByRole('button', { name: '앞으로가기', exact: true })
