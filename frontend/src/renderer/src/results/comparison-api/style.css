@@ -59,22 +59,10 @@
 .heat-baseline dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px var(--space-3); }
 .heat-baseline dt { color:var(--fg-secondary); } .heat-baseline dd { margin:0; font-variant-numeric:tabular-nums; }
 .heat-outside { margin-left:6px; padding:1px 6px; border-radius:var(--radius-s); background:var(--danger-weak); color:var(--danger); font-size:11px; font-weight:650; }
-/* 원문: 고른 칸 값의 원문 줄(event_ids)을 맵 아래에 바로 편다. 줄 이름을 누르면 그 줄로, 기준 표본 원문도 여기에 연다 */
-.heat-source { grid-column:1 / -1; display:grid; gap:var(--space-3); padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface-subtle); min-width:0; }
-/* 이 공정과 정상 기준 표본을 위아래로 나란히: 같은 폭이라 줄 시각을 바로 비교한다 */
-.heat-source-pane { display:grid; gap:var(--space-2); min-width:0; }
-.heat-source-pane + .heat-source-pane { padding-top:var(--space-3); border-top:1px solid var(--line); }
-.heat-source-head { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); font-size:12px; min-height:32px; }
-.heat-source-head > [role=combobox], .heat-source-head > button[data-slot] { min-width:280px; }
-.heat-source-head strong { margin-right:var(--space-1); color:var(--fg-secondary); }
 .actual-busy { position:fixed; right:var(--space-6); bottom:var(--space-6); z-index:40; margin:0; padding:6px 12px; border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface); box-shadow:var(--shadow-pop); font-size:12px; color:var(--fg-secondary); pointer-events:none; }
 .heat-detail-scale { position:relative; display:grid; grid-template-columns:repeat(7,1fr); gap:2px; height:12px; margin-top:8px; }
 .heat-detail-scale b { position:absolute; top:-8px; width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:7px solid var(--fg); transform:translateX(-50%); }
 .heat-detail-scale i { border:1px solid var(--line); border-radius:2px; }
-.heat-source-line { padding:2px 8px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--surface); color:var(--fg); font:inherit; font-size:12px; cursor:pointer; }
-.heat-source-line[aria-pressed=true] { border-color:var(--accent); background:var(--accent-weak); }
-.heat-source-file { margin:0; font-size:12px; color:var(--fg-secondary); overflow-wrap:anywhere; }
-.heat-source .actual-source { max-height:180px; overflow:auto; }
 .heat-baseline-refs { font-size:12px; } .heat-baseline-refs summary { cursor:pointer; color:var(--fg-secondary); }
 .heat-baseline-refs > div { display:grid; gap:2px; max-height:160px; overflow:auto; margin-top:var(--space-1); }
 .heat-baseline-refs button { padding:2px 0; border:0; background:none; color:var(--accent-ink, var(--accent)); font:inherit; text-align:left; cursor:pointer; }
