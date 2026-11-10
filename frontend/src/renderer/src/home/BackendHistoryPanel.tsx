@@ -8,6 +8,8 @@ import { Badge } from '../components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog'
 import { formatDate, monthCells, moveMonth } from '../log-selection/calendar.ts'
 import { jobStatus } from '../analysis-progress/backend/model.ts'
+// -536: the history list says just 완료 / 실패, like the queue rows above it (the job status screen keeps its own wording)
+const historyStatus = { ...jobStatus, completed: '완료', failed: '실패' }
 import { useCalendarKeyboard } from '../components/useCalendarKeyboard'
 import { activeJob, calendarMonth, emptyHistoryFilter, type BackendHistoryModel, type HistoryFilter } from './backendHistory.ts'
 import { HistoryPagination } from './HistoryPagination'
@@ -58,7 +60,7 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
         <label>시작<input type="date" aria-label="실제 이력 시작 날짜" disabled={Boolean(state.deleting)} value={filter.start} onChange={event => change({start:event.target.value})}/></label>
         <label>끝<input type="date" aria-label="실제 이력 끝 날짜" disabled={Boolean(state.deleting)} value={filter.end} onChange={event => change({end:event.target.value})}/></label>
         <label>설비 / PM<SherlogSelect aria-label="실제 이력 모듈" disabled={Boolean(state.deleting)} value={filter.module} onChange={event => change({module:event.target.value})}><option value="">전체 모듈</option>{state.modules.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</SherlogSelect></label>
-        <label>상태<SherlogSelect aria-label="실제 이력 상태" disabled={Boolean(state.deleting)} value={filter.status} onChange={event => change({status:event.target.value as HistoryFilter['status']})}><option value="">전체 상태</option>{Object.entries(jobStatus).filter(([value])=>['completed','failed','cancelled'].includes(value)).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</SherlogSelect></label>
+        <label>상태<SherlogSelect aria-label="실제 이력 상태" disabled={Boolean(state.deleting)} value={filter.status} onChange={event => change({status:event.target.value as HistoryFilter['status']})}><option value="">전체 상태</option>{Object.entries(historyStatus).filter(([value])=>['completed','failed','cancelled'].includes(value)).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</SherlogSelect></label>
         <label>분석 종류<SherlogSelect aria-label="실제 이력 분석 종류" disabled={Boolean(state.deleting)} value={filter.mode} onChange={event => change({mode:event.target.value as HistoryFilter['mode']})}><option value="full">전체 분석</option><option value="process_index">공정 색인</option></SherlogSelect></label>
         <Button variant="ghost" size="icon" className="home-filter-reset" aria-label="조건 초기화" disabled={mutating} onClick={() => change(emptyHistoryFilter())}><RotateCcwIcon aria-hidden="true" /></Button>
       </div>
@@ -68,7 +70,7 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
         const job = row.job
         return <tr key={row.id} data-job-id={row.id} title={`작업 ID: ${row.id}`} className={activeJob(job)?'home-row-active':undefined}>
           <td className="mono-2">{new Date(job.created_at).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})}</td><td className="mono-2">{job.target_date.slice(4,6)}/{job.target_date.slice(6)}</td><td className="backend-history-module">{job.equipment_id} · {job.pm}</td><td className="mono-2">{job.profile_version}</td>
-          <td><div className="backend-history-status">{state.freshCompleted.includes(row.id)&&<span className="backend-history-new" aria-label="새 분석 결과">NEW</span>}<Badge variant="outline" className={`home-status is-${job.status}`}>{jobStatus[job.status]}{activeJob(job)?` ${job.progress}%`:''}</Badge></div>{job.status==='queued'&&job.stage==='awaiting_executor'&&<span className="caption backend-history-id">실행기 연결 대기</span>}</td>
+          <td><div className="backend-history-status">{state.freshCompleted.includes(row.id)&&<span className="backend-history-new" aria-label="새 분석 결과">NEW</span>}<Badge variant="outline" className={`home-status is-${job.status}`}>{historyStatus[job.status]}{activeJob(job)?` ${job.progress}%`:''}</Badge></div>{job.status==='queued'&&job.stage==='awaiting_executor'&&<span className="caption backend-history-id">실행기 연결 대기</span>}</td>
           <td><div className="backend-history-actions"><Button variant="outline" size="xs" disabled={busy||Boolean(opening)} aria-label={`${row.id} ${activeJob(job)?'상태 보기':'결과 보기'}`} onClick={() => void open(job)}>{opening===row.id?'여는 중…':activeJob(job)?'상태 보기':'결과 보기'}</Button><Button variant="outline" size="icon" className="backend-history-delete-icon" aria-label={`${row.id} 삭제`} disabled={busy||Boolean(opening)||activeJob(job)} onClick={() => {setError('');setDeleting(row.id)}}><Trash2Icon aria-hidden="true"/></Button></div></td>
         </tr>
       })}</tbody></table>{!rows.length&&<p className="home-empty" role="status">{state.loading?'분석 이력 불러오는 중…':state.error?'목록 불러오기 실패 · 새로고침':'조건에 맞는 저장된 분석 없음'}</p>}</div>

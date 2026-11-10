@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
-import { ActivityIcon, ArrowRightIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, CircleAlertIcon, FileChartColumnIcon, LoaderCircleIcon, XIcon } from 'lucide-react'
+import { ActivityIcon, ArrowRightIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, CircleAlertIcon, LoaderCircleIcon, XIcon } from 'lucide-react'
 import type { ApiJobListItem } from '../../../shared/api-types.ts'
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
@@ -14,11 +14,13 @@ type Open = (job: ApiJobListItem, result: boolean) => Promise<void> | void
 export type OpenRun = (key: string) => Promise<void> | void
 const noSubscription = () => () => {}
 const empty = { active: [], finished: [], toast: null, collapsed: false, ready: false, clearedRuns: [] }
-function useWatch(model: JobWatchModel | null) {
+export function useWatch(model: JobWatchModel | null) {
   return useSyncExternalStore(model?.subscribe || noSubscription, model?.snapshot || (() => empty))
 }
 /** -528: AI profile generations kept for this app run (running, or finished and not reviewed yet). */
 export function useProposalRuns() { return useSyncExternalStore(subscribeProposalRuns, proposalRuns) }
+/** -536: generations to list: running, or finished and not opened or dismissed yet (a cancelled one has neither result) */
+export const shownRuns = (runs: ProposalRun[], cleared: string[]) => runs.filter(run => run.state.startedAt !== null && (run.state.working || ((run.state.created || run.state.failed) && !cleared.includes(runId(run.key, run.state)))))
 export const runPlace = (run: ProposalRun) => `${run.logs.moduleName || run.logs.moduleId} · ${formatDate(run.logs.date)}`
 
 /** -527: thin moving strip under the app bar while analyses or AI profile generations run (every screen). */
@@ -28,14 +30,14 @@ export function JobStrip({ model }: { model: JobWatchModel | null }) {
   return count ? <span className="job-strip" role="status" aria-label={`작업 ${count}건 진행 중`}><i /></span> : null
 }
 
-function JobRow({ job, finished, onOpen }: { job: ApiJobListItem; finished?: 'completed' | 'failed' | 'cancelled'; onOpen: Open }) {
+function JobRow({ job, finished, onOpen }: { job: ApiJobListItem; finished?: 'completed' | 'failed'; onOpen: Open }) {
   const [opening, setOpening] = useState(false)
   const waiting = job.status === 'queued'
   const action = finished === 'completed' ? '결과 보기' : '상태 보기'
-  const state = finished === 'completed' ? ['done', '완료'] : finished === 'failed' ? ['fail', '실패'] : finished === 'cancelled' ? ['wait', '취소'] : waiting ? ['wait', '대기'] : ['run', '진행']
+  const state = finished === 'completed' ? ['done', '완료'] : finished === 'failed' ? ['fail', '실패'] : waiting ? ['wait', '대기'] : ['run', '진행']
   const open = async () => { if (opening) return; setOpening(true); try { await onOpen(job, finished === 'completed') } finally { setOpening(false) } }
   return <li className={finished ? `is-${finished}` : waiting ? 'is-waiting' : 'is-running'}>
-    <div className="job-row-main"><div className="job-row-head"><Badge variant="outline" className={`job-state is-${state[0]}`}>{state[1]}</Badge><strong>{jobName(job)}</strong><span>{formatDate(job.target_date)}</span></div><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={`${jobName(job)} ${action}`} disabled={opening} onClick={() => void open()}>{opening ? <LoaderCircleIcon className="job-spin" aria-hidden="true" /> : finished === 'completed' ? <FileChartColumnIcon aria-hidden="true" /> : <ActivityIcon aria-hidden="true" />}</Button></TooltipTrigger><TooltipContent>{action}</TooltipContent></Tooltip></div>
+    <div className="job-row-main"><div className="job-row-head"><Badge variant="outline" className={`job-state is-${state[0]}`}>{state[1]}</Badge><strong>{jobName(job)}</strong><span>{formatDate(job.target_date)}</span></div><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={`${jobName(job)} ${action}`} disabled={opening} onClick={() => void open()}>{opening ? <LoaderCircleIcon className="job-spin" aria-hidden="true" /> : finished ? <ArrowRightIcon aria-hidden="true" /> : <ActivityIcon aria-hidden="true" />}</Button></TooltipTrigger><TooltipContent>{action}</TooltipContent></Tooltip></div>
     {!finished && !waiting && <div className="job-row-bar"><div className="sl-progress is-live" role="progressbar" aria-label={`${jobName(job)} 진행률`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.progress}><i style={{ width: `${job.progress}%` }} /></div><span className="job-row-pct">{job.progress}%</span></div>}
   </li>
 }
@@ -56,7 +58,7 @@ function RunRow({ run, onOpenRun }: { run: ProposalRun; onOpenRun: OpenRun }) {
  *  -528: analyses and AI profile generations under their own subheadings. */
 export function JobPanel({ model, visible, onOpen, onOpenRun }: { model: JobWatchModel | null; visible: boolean; onOpen: Open; onOpenRun: OpenRun }) {
   const { active, finished, collapsed, clearedRuns } = useWatch(model)
-  const runs = useProposalRuns().filter(run => run.state.startedAt !== null && (run.state.working || ((run.state.created || run.state.failed) && !clearedRuns.includes(runId(run.key, run.state)))))
+  const runs = shownRuns(useProposalRuns(), clearedRuns)
   const running = active.length + runs.filter(run => run.state.working).length
   if (!model || !visible || (!active.length && !finished.length && !runs.length)) return null
   const jobs = active.length + finished.length

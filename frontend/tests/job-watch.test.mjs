@@ -158,3 +158,29 @@ test('-541: notify shows a plain toast with no action and hides it after the toa
   assert.equal(model.snapshot().toast, null)
   model.dispose()
 })
+
+test('-536: a job the app submitted is watched before any poll lists it, so a fast finish still stays as a finished row', async () => {
+  const t = setup([])
+  t.model.start(); await flush()
+  t.model.observe(job('j1', 'queued'))
+  t.model.observe(job('j1', 'parsing'))                                                   // already watched: no duplicate
+  t.model.observe(job('j2', 'completed'))                                                 // a finished job alone is not watched
+  assert.deepEqual(t.model.snapshot().active.map(item => item.job_id), ['j1'])
+  t.finish('j1', 'completed'); t.model.nudge(); await flush()                             // never listed as active
+  assert.deepEqual(t.model.snapshot().finished.map(item => [item.job.job_id, item.status]), [['j1', 'completed']])
+  assert.match(t.model.snapshot().toast.text, /분석이 끝났어요$/)
+  t.model.dispose()
+})
+
+test('-536: a cancelled job leaves at once; a finished job or run is dismissed one at a time', async () => {
+  const t = setup([job('j1', 'parsing'), job('j2', 'parsing'), job('j3', 'queued')])
+  t.model.start(); await flush()
+  t.set([]); t.finish('j1', 'completed'); t.finish('j2', 'failed'); t.finish('j3', 'cancelled'); t.model.nudge(); await flush()
+  assert.deepEqual(t.model.snapshot().active, [])
+  assert.deepEqual(t.model.snapshot().finished.map(item => item.job.job_id).sort(), ['j1', 'j2'])
+  t.model.dismissJob('j2'); t.model.dismissJob('nope')
+  assert.deepEqual(t.model.snapshot().finished.map(item => item.job.job_id), ['j1'])
+  t.model.dismissRun('key:5'); t.model.dismissRun('key:5')
+  assert.deepEqual(t.model.snapshot().clearedRuns, ['key:5'])
+  t.model.dispose()
+})

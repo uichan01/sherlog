@@ -24,7 +24,7 @@ async function call(method,input){return page.evaluate(async({method,input})=>{c
   await page.getByRole('banner').getByRole('button',{name:'홈',exact:true}).click()
   const queue=page.getByRole('region',{name:'진행·대기 중인 분석',exact:true})
   await expect(queue.locator('li')).toHaveCount(0,{timeout:12000})
-  await expect(page.getByRole('table',{name:'실제 분석 작업 이력',exact:true}).locator(`tr[data-job-id="${jobId}"]`)).toContainText('분석 완료',{timeout:12000})
+  await expect(page.getByRole('table',{name:'실제 분석 작업 이력',exact:true}).locator(`tr[data-job-id="${jobId}"] .home-status`)).toHaveText('완료',{timeout:12000})
   console.log('PASS actual API/executor: wizard admission returns home, job completes, terminal row appears in history; no AI calls')
   return
  }

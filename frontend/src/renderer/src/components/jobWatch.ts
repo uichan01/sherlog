@@ -5,7 +5,8 @@ import { activeJob, queueOrder } from '../home/backendHistory.ts'
 // -527: watch the analysis queue on every screen (the home history only polls while home is visible),
 // so the app bar strip, the off-home job panel and the completion toast stay current.
 type Api = Pick<BackendApi, 'listJobs' | 'getJob'>
-export type FinishedJob = { job: ApiJobListItem; status: 'completed' | 'failed' | 'cancelled' }
+// -536: a cancelled job is the user's own doing, so it leaves the lists at once; completed and failed ones stay until opened or dismissed
+export type FinishedJob = { job: ApiJobListItem; status: 'completed' | 'failed' }
 // -528: a toast opens either a job (결과 보기) or an AI profile generation run (검토 / 확인)
 export type JobToast = { id: number; text: string; job?: ApiJobListItem; run?: string; action?: string; failed?: boolean }
 export interface JobWatchState { active: ApiJobListItem[]; finished: FinishedJob[]; toast: JobToast | null; collapsed: boolean; ready: boolean; clearedRuns: string[] }
@@ -60,6 +61,14 @@ export class JobWatchModel {
   clearFinished(runs: string[] = []) { this.patch({ finished: [], clearedRuns: [...this.state.clearedRuns, ...runs].slice(-20) }) }
   /** -541: a plain result toast from any screen (no action) */
   notify(text: string) { this.show({ text }) }
+  /** -536: a job the app itself submitted or shows; a fast one can end before a poll ever lists it as active. */
+  observe(job: ApiJobListItem) {
+    if (this.disposed || !activeJob(job) || this.state.active.some(item => item.job_id === job.job_id)) return
+    this.patch({ active: [...this.state.active, job].sort(queueOrder) }); this.schedule()
+  }
+  /** -536: the user opened or dismissed a finished job / generation run, so the home queue and the panel drop it. */
+  dismissJob(id: string) { if (this.state.finished.some(item => item.job.job_id === id)) this.patch({ finished: this.state.finished.filter(item => item.job.job_id !== id) }) }
+  dismissRun(id: string) { if (!this.state.clearedRuns.includes(id)) this.patch({ clearedRuns: [...this.state.clearedRuns, id].slice(-20) }) }
   notifyProposal(run: string, notice: Pick<JobToast, 'text' | 'action' | 'failed'>) { this.show({ ...notice, run }) }
   dismissToast() { clearTimeout(this.toastTimer); this.patch({ toast: null }) }
   private schedule() {
@@ -85,7 +94,8 @@ export class JobWatchModel {
         const response = await this.api.getJob({ path: { job_id: job.job_id } }).catch(() => null)
         if (this.disposed || generation !== this.generation) return
         const status = response?.ok && response.data.job_id === job.job_id ? response.data.status : null
-        if (status === 'completed' || status === 'failed' || status === 'cancelled') finished.push({ job: { ...job, status, progress: response?.ok ? response.data.progress : job.progress }, status })
+        if (status === 'completed' || status === 'failed') finished.push({ job: { ...job, status, progress: response?.ok ? response.data.progress : job.progress }, status })
+        else if (status === 'cancelled') continue
         // the final state is unknown (read failed or not finished yet): keep it and ask again next time
         else unresolved.push(job)
       }
