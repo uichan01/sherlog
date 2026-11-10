@@ -1,3 +1,4 @@
+const {skipModuleAlarms}=require('./module-alarm-helper.cjs')
 // Production built renderer -> preload -> main -> real owned Python catalog worker.
 const { _electron: electron, expect } = require('@playwright/test')
 const { resolve, join } = require('node:path')
@@ -23,7 +24,7 @@ async function selectDate(button){await button.click()}
    await app.evaluate(({dialog},path)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path]})},logs)
    await dialog.getByRole('button',{name:'로그 루트 폴더 선택',exact:true}).click();await dialog.getByRole('checkbox').first().check()
    await dialog.getByLabel('PM 이름 직접 입력 PM 이름',{exact:true}).fill(name)
-   await dialog.getByRole('button',{name:'선택한 모듈 등록',exact:true}).click();await expect(dialog).not.toBeVisible()
+   await dialog.getByRole('button',{name:'선택한 모듈 등록',exact:true}).click();await expect(dialog).not.toBeVisible();await skipModuleAlarms(page)
  }
  // Register from a real folder, then exercise an unavailable saved path through the existing editor.
  await settings.getByRole('button',{name:'모듈 2 수정',exact:true}).click();const missingEditor=page.getByRole('dialog',{name:'모듈 경로 수정',exact:true})

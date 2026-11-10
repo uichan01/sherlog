@@ -60,5 +60,5 @@ test('-234: each PM keeps its own alarm root; folder pick means YYYYMMDD.log ins
  assert.equal(m.snapshot().error,'');assert.equal(alarmFileRule(m.snapshot().draft.modules[0].alarmRoot.path_template),'alarm_{날짜}.txt')
  await m.pickModuleAlarm('id-2',async()=>({status:'selected',path:'E:\\SCAMS\\PM2_alarm\\'}))
  assert.equal(m.snapshot().draft.modules[1].alarmRoot.path_template,'E:\\SCAMS\\PM2_alarm\\{날짜}.log');assert.equal(m.snapshot().draft.modules[0].alarmRoot.path_template,'D:\\Alarm\\PM1\\alarm_{날짜}.txt')
- await m.pickModuleAlarm('id-2',async()=>({status:'cancelled'}));assert.equal(m.snapshot().draft.modules[1].alarmRoot.path_template,'E:\\SCAMS\\PM2_alarm\\{날짜}.log')
+ assert.equal(await m.pickModuleAlarm('id-2',async()=>({status:'cancelled'})),false);assert.equal(m.snapshot().draft.modules[1].alarmRoot.path_template,'E:\\SCAMS\\PM2_alarm\\{날짜}.log')
 })

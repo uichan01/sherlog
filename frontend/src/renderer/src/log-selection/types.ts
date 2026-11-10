@@ -4,6 +4,7 @@ export interface ModuleInfo {
   name: string
   equipmentId?: string
   pm?: string
+  alarmRegistered?: boolean
   pathTemplate: string
   location: 'local' | 'shared'
   access: 'available' | 'denied' | 'missing' | 'error' | 'unknown' | 'busy'  // busy: BE path scans full even after a retry (-341)
