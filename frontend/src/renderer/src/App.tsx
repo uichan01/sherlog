@@ -75,6 +75,7 @@ function initialTheme(): 'light' | 'dark' {
 const REAL_JOB_KEY = 'sherlog.last-real-job'
 type AppStep = 1 | 2 | 3 | 4 | 'review' | 'baseline-create' | 'progress' | 'home' | 'settings' | 'results' | 'empty-results' | 'backend-job' | 'backend-results'
 type PreparationStep = 1 | 2 | 3 | 4 | 'review' | 'baseline-create'
+type AppPage = Exclude<AppStep, PreparationStep>
 type WizardIntent = 'new' | 'edit'
 type AnalysisDraft = {
   id: string
@@ -94,7 +95,7 @@ type AnalysisDraft = {
   backendReady: boolean
   intent: WizardIntent
 }
-type SherlogHistoryState = { sherlog: true; index: number; step: AppStep; section: ResultSection }
+type SherlogHistoryState = { sherlog: true; index: number; step: AppPage; section: ResultSection }
 type HistoryPosition = { index: number; max: number }
 const resultNames:Record<ResultSection,string>={results:'공정 분석',anomaly:'이상 분석',comparison:'모듈 비교',patch:'패치 비교',heatmap:'기준 비교'}
 const resultSections:Record<string,ResultSection>={'공정 분석':'results','웨이퍼':'results','웨이퍼 결과':'results','이상 분석':'anomaly','모듈 비교':'comparison','패치 비교':'patch','기준 비교':'heatmap','정상 기준':'heatmap'}
@@ -102,11 +103,11 @@ const noSubscription = () => () => {}
 const noJobSnapshot = () => null
 const preparationNames: Record<PreparationStep, string> = { 1: '로그 선택', 2: '파싱 기준', 3: '비교 기준', 4: '확인 · 분석 시작', review: '프로파일 검토', 'baseline-create': '정상 기준 만들기' }
 function restoreRealJob() { try { const id=localStorage.getItem(REAL_JOB_KEY);return window.sherlog?.backend&&id?new BackendJobModel(window.sherlog.backend,null,id):null } catch { return null } }
-function isAppStep(value:unknown):value is AppStep { return value===1||value===2||value===3||value===4||['review','baseline-create','progress','home','settings','results','empty-results','backend-job','backend-results'].includes(String(value)) }
+function isAppPage(value:unknown):value is AppPage { return typeof value==='string'&&['progress','home','settings','results','empty-results','backend-job','backend-results'].includes(value) }
 function historyState(value:unknown):SherlogHistoryState|null {
   if(!value||typeof value!=='object')return null
   const state=value as Partial<SherlogHistoryState>
-  return state.sherlog===true&&Number.isSafeInteger(state.index)&&isAppStep(state.step)&&(state.section==='results'||state.section==='anomaly'||state.section==='comparison'||state.section==='patch'||state.section==='heatmap')?state as SherlogHistoryState:null
+  return state.sherlog===true&&Number.isSafeInteger(state.index)&&isAppPage(state.step)&&(state.section==='results'||state.section==='anomaly'||state.section==='comparison'||state.section==='patch'||state.section==='heatmap')?state as SherlogHistoryState:null
 }
 export default function App({ adapter, profileAdapter, baselineAdapter, reviewAdapter, creationAdapter, confirmationAdapter, progressAdapter, settingsAdapter }: { adapter?: LogSelectionAdapter; profileAdapter?: ProfileAdapter; baselineAdapter?: BaselineAdapter; reviewAdapter?: ReviewAdapter; creationAdapter?: CreationAdapter; confirmationAdapter?: ConfirmationAdapter; progressAdapter?: ProgressAdapter; settingsAdapter?: SettingsAdapter }) {
   const [settingsModel] = useState(() => new SettingsModel(settingsAdapter || (window.sherlog?.backend ? createBackendSettingsAdapter(window.sherlog.backend) : createMockSettingsAdapter()), window.sherlog?.backend && !settingsAdapter ? emptyBackendSettings() : initialSettings()))
@@ -171,7 +172,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const [baselineBusy,setBaselineBusy]=useState(false)
   const page = wizardOpen || isPreparation(step) ? background : step
   function setStep(value: typeof step) {
-    if(page==='backend-results'&&value!=='backend-results')resultControls?.clearForward()
+    if(!isPreparation(value)&&page==='backend-results'&&value!=='backend-results')resultControls?.clearForward()
     if (isPreparation(value)) { setDraftStep(value); if (!wizardOpen) setBackground(page === 'backend-job' ? 'home' : page); setWizardOpen(true); setHasDraft(true) }
     else { setWizardOpen(false); setBackground(value) }
     if(value!=='backend-job')setViewedJob(null)
@@ -332,7 +333,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   useEffect(() => { if (!admitted) return; const timer = setTimeout(finishAdmission, 1800); return () => clearTimeout(timer) }, [admitted, activeDraftId])
   useEffect(()=>{resultRef.current=result},[result])
   useEffect(() => {
-    const initial:SherlogHistoryState={sherlog:true,index:0,step,section:resultNavigation.section}
+    const initial:SherlogHistoryState={sherlog:true,index:0,step:page,section:resultNavigation.section}
     history.replaceState(initial,'',location.href)
     history.pushState({...initial,index:1},'',location.href)
     historyIndex.current=1;historyReady.current=true;setHistoryPosition({index:1,max:1})
@@ -349,12 +350,12 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     // 브라우저 개발 화면의 첫 진입점에 보호 기록을 한 번만 만든다.
   },[])
   useEffect(()=>{
-    if(!historyReady.current)return
+    if(!historyReady.current||wizardOpen)return
     const current=historyState(history.state)
-    if(current?.step===step&&current.section===resultNavigation.section)return
-    const next:SherlogHistoryState={sherlog:true,index:historyIndex.current+1,step,section:resultNavigation.section}
+    if(current?.step===page&&current.section===resultNavigation.section)return
+    const next:SherlogHistoryState={sherlog:true,index:historyIndex.current+1,step:page,section:resultNavigation.section}
     history.pushState(next,'',location.href);historyIndex.current=next.index;setHistoryPosition({index:next.index,max:next.index})
-  },[step,resultNavigation.section])
+  },[page,wizardOpen,resultNavigation.section])
   useEffect(() => {
     if (!designPreviewEnabled) return
     try {
