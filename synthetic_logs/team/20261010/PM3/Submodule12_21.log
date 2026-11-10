@@ -1,0 +1,24 @@
+[2026/10/10 21:42:02.915][Module3] (  854-I-Func_code.cpp      ) [Submodule12] ===> Run FUNCTION33 arg1 mode.
+[2026/10/10 21:42:02.915][Module3] (  682-I-Func_code.cpp      ) wafer id : Wafer24
+[2026/10/10 21:42:02.925][Module3] (  748-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/10 21:42:02.983][Module3] (  791-I-Func_code.cpp      ) submodule4 temp : 32.0
+[2026/10/10 21:42:02.985][Module3] (  726-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/10 21:42:02.986][Module3] (  855-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/10 21:42:03.086][Module3] (  393-I-Func_code.cpp      ) submodule5 temp : 32.9
+[2026/10/10 21:42:03.088][Module3] (  565-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/10 21:42:03.089][Module3] (  386-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/10 21:42:03.130][Module3] (  801-I-Func_code.cpp      ) submodule3 temp : 31.8
+[2026/10/10 21:42:03.131][Module3] (  766-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/10 21:42:03.132][Module3] (  349-I-Func_code.cpp      ) Runtime is 0.217(sec)
+[2026/10/10 21:42:03.137][Module3] (  132-I-Func_code.cpp      ) [Submodule12] ===> End FUNCTION33 mode [SUCCESS]
+[2026/10/10 21:45:34.774][Module3] (  824-I-Func_code.cpp      ) WARNING : transient wait, recovered
+[2026/10/10 21:49:51.922][Module3] (  527-I-Func_code.cpp      ) [Submodule12] ===> Run FUNCTION32 mode.
+[2026/10/10 21:49:51.922][Module3] (  135-I-Func_code.cpp      ) wafer id : Wafer24
+[2026/10/10 21:49:51.924][Module3] (  354-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/10 21:49:51.964][Module3] (  848-I-Func_code.cpp      ) submodule3 temp : 31.0
+[2026/10/10 21:49:51.967][Module3] (  661-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/10 21:49:51.971][Module3] (  164-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/10 21:49:52.051][Module3] (  264-I-Func_code.cpp      ) submodule5 temp : 33.2
+[2026/10/10 21:49:52.053][Module3] (  763-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/10 21:49:52.057][Module3] (  232-I-Func_code.cpp      ) Runtime is 0.135(sec)
+[2026/10/10 21:49:52.064][Module3] (  173-I-Func_code.cpp      ) [Submodule12] ===> End FUNCTION32 mode [SUCCESS]

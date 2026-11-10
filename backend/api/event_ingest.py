@@ -1,0 +1,336 @@
+"""BE 1 bounded transport. BE 2 DTO/segment semantics remain owned by -180.
+
+One DATA FileResult is still resident. No day-wide collection, JSON hydration on
+read, schema change, prefetch queue, or implicit job completion is performed here.
+"""
+from dataclasses import asdict, dataclass
+import asyncio
+import json
+from pathlib import Path
+import time
+import threading
+import uuid
+
+from api.errors import ApiError
+from api.job_repository import file_record, job_row
+from parsing.models import PROCESS_EVENTS
+from storage import encode_json
+
+
+SCALARS = ('event_id', 'byte_offset', 'pm', 'ts', 'submodule', 'function', 'status',
+           'event_type', 'process_type', 'level', 'level_source', 'message',
+           'parse_status', 'unparsed_reason')
+COLUMNS = SCALARS + ('args_json', 'params_json', 'attrs_json')
+DEFAULT_FIELDS = ('event_id', 'line_no', 'byte_offset', 'ts', 'submodule',
+                  'function', 'event_type', 'process_type', 'status')
+INSERT = ('INSERT INTO parsed_event(job_id,file_id,' + ','.join(COLUMNS) +
+          ') VALUES (' + ','.join('?' for _ in range(len(COLUMNS) + 2)) + ')')
+
+
+async def data_results(jobs, profile, **options):
+    """Offload blocking DATA pipe reads, with one in-flight next() and no prefetch.
+
+    Relay cancellation into DATA, then drain the in-flight next() before close.
+    Repeated task cancellation must not close a still-running Python generator.
+    """
+    from parsing.runner import parse_files
+    options.setdefault('workers', 1)
+    own_cancel = options.get('cancel_event') is None
+    cancel = threading.Event() if own_cancel else options['cancel_event']
+    options['cancel_event'] = cancel
+    iterator = parse_files(jobs, profile, **options)
+    try:
+        while True:
+            work = asyncio.create_task(asyncio.to_thread(next, iterator, None))
+            try:
+                item = await asyncio.shield(work)
+            except asyncio.CancelledError:
+                cancel.set()
+                while not work.done():
+                    try:
+                        await asyncio.shield(work)
+                    except asyncio.CancelledError:
+                        continue  # shutdown may follow a user cancellation
+                    except Exception:
+                        break
+                if not work.cancelled():
+                    work.exception()  # consume DATA's cancellation/worker failure
+                del work
+                raise
+            if item is None:
+                return
+            yield item
+            del item
+    finally:
+        if own_cancel:
+            cancel.set()
+        await asyncio.to_thread(iterator.close)
+
+
+@dataclass(frozen=True)
+class BatchLimits:
+    max_rows: int = 5000
+    max_bytes: int = 4 * 1024 * 1024
+
+    def __post_init__(self):
+        if (type(self.max_rows) is not int or not 1 <= self.max_rows <= 5000 or
+                type(self.max_bytes) is not int or not 256 <= self.max_bytes <= 16 * 1024 * 1024):
+            raise ValueError('Batch limits must be 1..5000 rows and 256..16777216 bytes.')
+
+
+@dataclass
+class IngestMetrics:
+    files: int = 0
+    failed_files: int = 0
+    events: int = 0
+    batches: int = 0
+    input_wait_seconds: float = 0
+    parse_reported_seconds: float = 0
+    elapsed_seconds: float = 0
+    serialization_seconds: float = 0
+    write_wait_seconds: float = 0
+    sql_seconds: float = 0
+    max_batch_rows: int = 0
+    max_batch_bytes: int = 0
+    db_bytes: int | None = None
+    wal_bytes: int | None = None
+    shm_bytes: int | None = None
+    max_observed_db_bytes: int | None = None
+    max_observed_wal_bytes: int | None = None
+    max_observed_shm_bytes: int | None = None
+
+    def sample(self, database):
+        for name, suffix in (('db', ''), ('wal', '-wal'), ('shm', '-shm')):
+            try:
+                size = Path(str(database.path) + suffix).stat().st_size
+            except FileNotFoundError:
+                size = 0
+            except OSError:
+                size = None
+            setattr(self, name + '_bytes', size)
+            peak = 'max_observed_' + name + '_bytes'
+            if size is not None:
+                setattr(self, peak, max(getattr(self, peak) or 0, size))
+
+
+def invalid(code='INVALID_EVENT_INPUT'):
+    return ApiError(409, code, '이벤트 입력·파일 처리 상태를 확인하세요.')
+
+
+class EventIngest:
+    def __init__(self, context, limits=None):
+        self.context = context
+        self.database = context.service.database
+        self.limits = limits or BatchLimits()
+        self.metrics = IngestMetrics()
+
+    async def _write(self, callback):
+        def measured(unit, row):
+            start = time.perf_counter()
+            try:
+                return callback(unit, row)
+            finally:
+                self.metrics.sql_seconds += time.perf_counter() - start
+        start = time.perf_counter()
+        try:
+            return await self.context.service.repository.batch(self.context.job_id, measured)
+        finally:
+            self.metrics.write_wait_seconds += time.perf_counter() - start
+            self.metrics.sample(self.database)
+
+    async def consume(self, source):
+        """Own/close an async FileResult iterator; await every commit before anext.
+
+        Exceptions leave committed batches and pending file metadata for the job
+        failure/cancellation path. Callers must propagate them to JobService.
+        """
+        iterator = aiter(source)
+        started = time.perf_counter()
+        try:
+            while True:
+                await self.context.checkpoint()
+                start = time.perf_counter()
+                try:
+                    result = await anext(iterator)
+                except StopAsyncIteration:
+                    break
+                finally:
+                    self.metrics.input_wait_seconds += time.perf_counter() - start
+                try:
+                    await self._file(result)
+                finally:
+                    del result  # release before the next DATA result is decoded
+            self.metrics.elapsed_seconds = time.perf_counter() - started
+            return asdict(self.metrics)
+        finally:
+            close = getattr(iterator, 'aclose', None)
+            if close is not None:
+                await close()
+
+    async def _file(self, result):
+        job = result.job
+        log = job.log_file
+        if job.state is not None:
+            raise invalid('INCREMENTAL_REUSE_UNSUPPORTED')
+        token = uuid.uuid4().hex
+
+        def reserve(unit, row):
+            file = unit.fetchone('SELECT * FROM log_file WHERE job_id=? AND source_root=? AND source_file=?',
+                                 (self.context.job_id, log.source_root, log.source_file))
+            if row['status'] != 'parsing' or file is None:
+                raise invalid()
+            meta = json.loads(file['parse_stats_json'])
+            if file_record(file).state != 'pending' or '_event_stream' in meta:
+                raise invalid('FILE_ALREADY_INGESTED')
+            if (file['log_type'], file['size_bytes'], file['mtime'], file['read_offset'], file['line_count']) != (log.log_type, log.size, log.mtime, 0, 0):
+                raise invalid('SOURCE_CHANGED')
+            meta['_event_stream'] = dict(token=token, phase='writing', stored_events=0, last_line=0)
+            unit.execute('UPDATE log_file SET parse_stats_json=? WHERE job_id=? AND file_id=?',
+                         (encode_json(meta), self.context.job_id, file['file_id']))
+            return file['file_id'], row['profile_version'], json.loads(row['config_json'])['mode']
+        file_id, profile, mode = await self._write(reserve)
+
+        def update(unit, row, values=(), *, finish=False, state=None, stats=None, error=None, last_line=0):
+            if row['status'] != 'parsing':
+                raise invalid()
+            record = unit.fetchone('SELECT parse_stats_json FROM log_file WHERE job_id=? AND file_id=?',
+                                   (self.context.job_id, file_id))
+            meta = json.loads(record['parse_stats_json'])
+            stream = meta.get('_event_stream', {})
+            if stream.get('token') != token or stream.get('phase') != 'writing' or meta.get('state', 'pending') != 'pending':
+                raise invalid('FILE_ALREADY_INGESTED')
+            if values:
+                unit.executemany(INSERT, values)
+                stream['stored_events'] += len(values)
+                stream['last_line'] = last_line
+            if state is not None:
+                meta.update(stats=stats, error=error, state='failed' if error else ('parsed' if finish else 'pending'))
+                unit.execute('UPDATE log_file SET size_bytes=?,mtime=?,read_offset=?,line_count=? WHERE job_id=? AND file_id=?',
+                             (state.size, state.mtime, state.read_offset, state.line_count, self.context.job_id, file_id))
+            elif error:
+                meta.update(state='failed', stats=None, error=error)
+            if finish:
+                stream['phase'] = 'failed' if error else 'stored'
+            unit.execute('UPDATE log_file SET parse_stats_json=? WHERE job_id=? AND file_id=?',
+                         (encode_json(meta), self.context.job_id, file_id))
+
+        if result.error is not None or result.read is None:
+            code = 'PARSE_TIMEOUT' if result.error == 'timeout' else ('UNKNOWN_LOG_TYPE' if result.error == 'unknown_log_type' else 'FILE_PARSE_FAILED')
+            await self._write(lambda u, r: update(u, r, finish=True, error=code))
+            await self.context.issue(code, '파일 파싱을 완료하지 못했습니다.', source_root=log.source_root)
+            self.metrics.failed_files += 1
+            self.metrics.files += 1
+            return
+        read = result.read
+        state = read.state
+        if ((state.source_root, state.source_file, state.log_type, state.profile_version, state.size, state.mtime) !=
+                (log.source_root, log.source_file, log.log_type, profile, log.size, log.mtime) or
+                (read.stats.source_root, read.stats.source_file) != (log.source_root, log.source_file)):
+            raise invalid('SOURCE_CHANGED')
+        stats = read.stats.model_dump(mode='json', exclude={'source_root', 'source_file'})
+        self.metrics.parse_reported_seconds += read.stats.elapsed_ms / 1000
+        await self._write(lambda u, r: update(u, r, state=state, stats=stats))
+        batch, size, previous_line, previous_offset, stored_line = [], 0, 0, -1, 0
+
+        async def flush():
+            nonlocal batch, size
+            if not batch:
+                return
+            await self._write(lambda u, r: update(u, r, batch, last_line=stored_line))
+            self.metrics.events += len(batch)
+            self.metrics.batches += 1
+            self.metrics.max_batch_rows = max(self.metrics.max_batch_rows, len(batch))
+            self.metrics.max_batch_bytes = max(self.metrics.max_batch_bytes, size)
+            batch, size = [], 0
+
+        for event in read.events:
+            if ((event.source_root, event.source_file, event.log_type, event.profile_version) !=
+                    (log.source_root, log.source_file, log.log_type, profile) or
+                    event.line_no <= previous_line or event.byte_offset <= previous_offset or
+                    event.line_no > state.line_count + 1 or event.byte_offset >= state.size):
+                raise invalid()
+            previous_line, previous_offset = event.line_no, event.byte_offset
+            if mode == 'process_index' and event.event_type not in PROCESS_EVENTS:
+                continue
+            start = time.perf_counter()
+            fields = event.model_dump(mode='json')
+            values = ((self.context.job_id, file_id) + tuple(fields[c] for c in SCALARS) +
+                      tuple(encode_json(fields[c]) for c in ('args', 'params', 'attrs')))
+            row_bytes = len(encode_json(list(values)).encode('utf-8'))
+            self.metrics.serialization_seconds += time.perf_counter() - start
+            if row_bytes > self.limits.max_bytes:
+                raise ApiError(413, 'EVENT_TOO_LARGE', '단일 이벤트가 저장 배치 크기를 초과했습니다.')
+            if batch and (len(batch) >= self.limits.max_rows or size + row_bytes > self.limits.max_bytes):
+                await flush()
+            batch.append(values)
+            size += row_bytes
+            stored_line = event.line_no
+            del fields, values
+        await flush()
+        await self._write(lambda u, r: update(u, r, finish=True, state=state, stats=stats))
+        self.metrics.files += 1
+
+
+def iter_file_batches(context, file_id, *, fields=DEFAULT_FIELDS, limits=None):
+    """Internal primitive DB projection, in physical line order, short snapshots.
+
+    Numeric source-line key windows use the existing (job_id,event_id) PK.
+    They avoid a day-wide sort/scan and do not require a schema-v2 index change.
+    JSON columns stay TEXT; the -180 adapter chooses/decodes only needed fields.
+    """
+    limits = limits or BatchLimits()
+    fields = tuple(fields)
+    if not fields or len(set(fields)) != len(fields) or set(fields) - set(COLUMNS + ('line_no',)):
+        raise ValueError('Select unique, allowlisted event fields.')
+    database = context.service.database
+    after, seen = 0, 0
+    while True:
+        with database.reader() as unit, unit.query_budget(5):
+            row = job_row(unit, context.job_id)
+            if (row['status'] not in ('parsing', 'analyzing') or context.cancellation.is_set() or
+                    json.loads(row['error_json'] or '{}').get('cancel_requested')):
+                raise invalid('INVALID_JOB_STATE')
+            file = unit.fetchone('SELECT * FROM log_file WHERE job_id=? AND file_id=?', (context.job_id, file_id))
+            if file is None:
+                raise invalid()
+            stream = json.loads(file['parse_stats_json']).get('_event_stream', {})
+            if stream.get('phase') != 'stored' or file_record(file).state != 'parsed':
+                raise invalid('FILE_NOT_READY')
+            end = stream['last_line']
+            if after >= end:
+                if seen != stream['stored_events']:
+                    raise invalid('EVENT_COUNT_MISMATCH')
+                return
+            keys, key_bytes = [], 2
+            for line in range(after + 1, min(end, after + limits.max_rows) + 1):
+                key = f"{file['source_root']}/{file['source_file']}:{line}"
+                cost = len(json.dumps(key, ensure_ascii=False).encode('utf-8')) + 1
+                if key_bytes + cost > limits.max_bytes:
+                    break
+                keys.append(key)
+                key_bytes += cost
+            if not keys:
+                raise ApiError(413, 'EVENT_TOO_LARGE', '이벤트 키가 조회 배치 크기를 초과했습니다.')
+            expressions = {c: ('CAST(q.key AS INTEGER)+?' if c == 'line_no' else 'e.' + c) for c in fields}
+            # CROSS JOIN keeps the bounded key list outermost, then PK lookups.
+            join = (' FROM json_each(?) q CROSS JOIN parsed_event e'
+                    ' ON e.job_id=? AND e.event_id=q.value AND e.file_id=? ORDER BY CAST(q.key AS INTEGER)')
+            args = (encode_json(keys), context.job_id, file_id)
+            costs = '+'.join('24' if c == 'line_no' else f'coalesce(length(CAST(e.{c} AS BLOB)),0)+24' for c in fields)
+            sizes = unit.fetchall('SELECT CAST(q.key AS INTEGER) AS ordinal,' + costs + ' AS bytes' + join, args)
+            take, used = len(keys), 0
+            for item in sizes:
+                if used + item['bytes'] > limits.max_bytes:
+                    take = item['ordinal']
+                    break
+                used += item['bytes']
+            if sizes and take <= sizes[0]['ordinal']:
+                raise ApiError(413, 'EVENT_TOO_LARGE', '단일 이벤트가 조회 배치 크기를 초과했습니다.')
+            selected = keys[:take]
+            params = ((after + 1,) if 'line_no' in fields else ()) + (encode_json(selected), context.job_id, file_id)
+            rows = unit.fetchall('SELECT ' + ','.join(expressions[c] + ' AS ' + c for c in fields) + join, params)
+            after += take
+            seen += len(rows)
+        if rows:
+            yield rows
+        del rows, sizes, keys, selected

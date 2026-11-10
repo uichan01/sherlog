@@ -4,14 +4,23 @@
 
 개발을 시작하기 전에 반드시 `docs/PROJECT_SPEC.md`를 읽고 프로젝트의 목적, 기능 범위, 데이터 흐름, 담당자 구분을 확인한다.
 
+백엔드(BE) 코드·테스트·설정·API·저장 구조 또는 관련 문서를 변경하기 전에는 반드시 [BE 전체 작업표](docs/BE_IMPLEMENTATION_STATUS.md)를 먼저 읽는다. 담당자·현재 구현 범위·선행 작업·우선순위·남은 작업을 확인한 뒤 착수한다. 작업표는 기준일의 스냅샷이므로 착수할 작업과 선행 작업은 실제 Jira 및 최신 `dev`의 구현과 대조한다.
+
+BE 작업으로 구현 범위·완료/대기 상태·의존성·다음 작업 순서가 바뀌면 같은 커밋 또는 MR에서 `docs/BE_IMPLEMENTATION_STATUS.md`의 기준일과 관련 작업표·집계를 함께 갱신한다. MR 검토 대기, `dev` 병합 완료, 실제 외부 연동/검증 대기를 구분하고, 다른 담당자의 확인되지 않은 작업을 완료로 표시하지 않는다.
+
 코드나 문서를 변경하기 전에는 `docs/BRANCH_STRATEGY.md`도 읽고 브랜치 역할과 Merge Request 흐름을 확인한다.
+
+Jira 이슈 생성·수정이나 Jira 연동 작업을 할 때는 `docs/JIRA_CONVENTION.md`를 읽고 프로젝트·담당 파트·완료 조건을 확인한다. 자동화의 실제 등록·검증 상태는 `docs/JIRA_AUTOMATION.md`로 확인하고, 자동화 결과는 Jira를 다시 조회해 검증한다.
+
+Jira 이슈·브랜치·커밋·MR 작업은 `sherlog-jira-gitlab` 스킬(`.agents/skills/`, Claude Code는 `.claude/skills/`)의 절차를 따른다. 연결 방법과 오류 안내는 [에이전트 스킬 사용 가이드](docs/AGENT_SKILL_GUIDE.md)에 있다.
 
 ## 브랜치 작업 원칙
 
 - `main`은 배포 브랜치, `dev`는 통합 개발 브랜치로 사용한다.
-- 일반 작업은 최신 `origin/dev`에서 `feat/<topic>` 브랜치를 생성해 진행한다.
+- 일반 작업은 Jira Task·Bug를 확보한 뒤 최신 `origin/dev`에서 `feat/<ISSUE-KEY>-<topic>` 브랜치를 생성해 진행한다. 이전에 만든 브랜치·커밋 이름은 고치지 않는다.
 - `main`과 `dev`에는 직접 기능을 구현하거나 커밋하지 않는다.
 - `feat/*` Merge Request의 Target은 항상 `dev`로 설정한다.
+- MR은 리뷰 준비가 끝났을 때 연다. Draft MR은 쓰지 않는다. CI는 MR을 열어야 돈다 — `feat/*` push만으로는 돌지 않으니 MR 전에는 로컬에서 테스트한다.
 - `feat/*` 브랜치는 `dev` 병합 완료를 확인한 직후 원격과 로컬에서 모두 삭제한다.
 - `dev`에서 `main`으로의 병합은 사용자가 배포를 명시적으로 요청한 경우에만 진행한다.
 - 상세 명령과 예외 절차는 `docs/BRANCH_STRATEGY.md`를 따른다.
@@ -28,6 +37,7 @@
 
 ## 변경 원칙
 
+- `docs` 아래 Markdown 파일명은 확장자 `.md`를 유지하고, 본문 이름은 영문 대문자·숫자·언더바로 작성한다. 이름을 변경하면 관련 문서 링크도 함께 갱신한다.
 - 담당 영역의 인터페이스를 변경하면 관련 담당자와 데이터 형식을 함께 갱신한다.
 - 실제 설비 로그와 API 키를 Git에 커밋하지 않는다.
 - 기능 또는 역할이 변경되면 `docs/PROJECT_SPEC.md`도 함께 수정한다.

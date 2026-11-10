@@ -1,0 +1,30 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {ProfileManagementModel} from '../src/renderer/src/analysis-settings/profileManagementModel.ts'
+import {settingsView,settingsWrite} from '../src/renderer/src/analysis-settings/backendAdapter.ts'
+import {BackendProfileModel} from '../src/renderer/src/parsing-profile/backend/model.ts'
+const ok=(data,etag='"1"')=>({ok:true,status:200,data,etag}),fail=code=>({ok:false,status:409,error:{code}}),page={next_cursor:null,previous_cursor:null,provisional:false}
+const root={path_template:'C:\\logs\\{날짜}',source_type:'SYNTHETIC',masking_scope:'unit only'},logs={dataSource:'backend',moduleId:'Module1',date:'20261006',resolvedPath:'C:\\logs\\20261006'}
+const data=()=>({modules:[{module_id:'Module1',equipment_id:'EQ1',pm:'Module1',aliases:['PM1'],root,default_profile_version:'old',default_baselines:[]}],alarm_roots:{},default_module_id:'Module1',defaults:{missing_end_minutes:10,deviation_percent:5,max_evidence_lines:100,rules_version:'r1'},result_directory:'C:\\results',retention_count:20,remember_last_selection:true})
+const profile=id=>({profile_version:id,profile:{name:id,version:1,status:'approved',source:'manual',log_types:[]},validation:null,generation:{}})
+const defer=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolve:value=>resolve(value)}}
+test('default profile round-trip changes only explicit preference and preserves hidden settings/legacy fields',()=>{
+ const original=data(),view=settingsView(original);assert.equal(view.modules[0].defaultProfileVersion,'old');view.modules[0].defaultProfileVersion='new/opaque:v1';const next=settingsWrite(view,original);assert.equal(next.modules[0].default_profile_version,'new/opaque:v1');assert.deepEqual(next.modules[0].aliases,original.modules[0].aliases);assert.deepEqual(next.defaults,original.defaults);view.modules[0].defaultProfileVersion=null;assert.equal(settingsWrite(view,original).modules[0].default_profile_version,null);delete view.modules[0].defaultProfileVersion;assert.equal(settingsWrite(view,original).modules[0].default_profile_version,'old')
+})
+test('default baseline references prohibit profile change without clearing those references',()=>{
+ const original=data();original.modules[0].default_baselines=['base-1'];const view=settingsView(original);assert.equal(view.modules[0].defaultBaselineCount,1);view.modules[0].defaultProfileVersion=null;assert.throws(()=>settingsWrite(view,original),/프로파일 변경 불가/);assert.deepEqual(original.modules[0].default_baselines,['base-1'])
+})
+test('management list/detail read-only calls preserve filters, cursors and opaque version IDs',async()=>{
+ const calls=[],m=new ProfileManagementModel({listProfiles:async input=>{calls.push(input);return ok({items:[],page})},getProfile:async input=>{calls.push(input);return ok(profile(input.query.profile_version))}});await m.filter('approved');await m.load('signed');await m.select('한글/버전:2');assert.deepEqual(calls[1],{query:{limit:100,status:'approved',cursor:'signed'}});assert.equal(m.snapshot().record.profile_version,'한글/버전:2');m.dispose()
+})
+test('management rejects stale/invalid pages and ignores details after filter or disposal',async()=>{
+ const pending=defer(),m=new ProfileManagementModel({listProfiles:async()=>ok({items:[],page}),getProfile:()=>pending.promise});const old=m.select('old');await m.filter('draft');pending.resolve(ok(profile('old')));await old;assert.equal(m.snapshot().record,null);m.dispose()
+ const bad=new ProfileManagementModel({listProfiles:async()=>ok({items:[{profile_version:'same',status:'draft'},{profile_version:'same',status:'draft'}],page}),getProfile:async()=>ok(profile('wrong'))});await bad.load();assert.ok(bad.snapshot().listError);await bad.select('wanted');assert.ok(bad.snapshot().error);bad.dispose()
+})
+test('saved default outside current page is preferred; stored approval never grants fresh validation',async()=>{
+ const calls=[],api={getSettings:async()=>ok(data()),listProfiles:async()=>ok({items:[{profile_version:'first',status:'approved'}],page}),getProfile:async input=>{calls.push(input.query.profile_version);return ok(profile(input.query.profile_version))},validateProfile:async()=>fail('VALIDATION_REQUIRED')};const m=new BackendProfileModel(api,logs);await m.load();assert.equal(m.snapshot().selectedId,'old');assert.deepEqual(calls,['old']);assert.equal(m.snapshot().fresh,false);assert.equal(m.selection(),null);await m.select('manual');await m.load();assert.equal(m.snapshot().selectedId,'manual');m.dispose()
+})
+test('late default settings cannot override manual profile selection and scope changes stop auto-selection',async()=>{
+ const pending=defer(),api={getSettings:()=>pending.promise,listProfiles:async()=>ok({items:[{profile_version:'first',status:'approved'}],page}),getProfile:async input=>ok(profile(input.query.profile_version)),validateProfile:async()=>fail('VALIDATION_REQUIRED')};const m=new BackendProfileModel(api,logs),old=m.load();await new Promise(r=>setTimeout(r,0));const manual=m.select('manual');pending.resolve(ok(data()));await manual;await old;assert.equal(m.snapshot().selectedId,'manual');m.dispose()
+ const other=new BackendProfileModel({...api,getSettings:async()=>ok({...data(),modules:[{...data().modules[0],root:{...root,path_template:'D:\\changed\\{날짜}'}}]})},logs);await other.load();assert.match(other.snapshot().listError,/경로 변경됨/);assert.equal(other.snapshot().record,null);other.dispose()
+})

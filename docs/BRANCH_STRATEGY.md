@@ -35,10 +35,10 @@ main
 git fetch origin
 git switch dev
 git pull --ff-only origin dev
-git switch -c feat/<topic>
+git switch -c feat/<ISSUE-KEY>-<topic>
 ```
 
-브랜치 이름은 영문 소문자와 하이픈을 사용합니다.
+브랜치 설명부는 영문 소문자와 하이픈을 사용합니다. 새 작업은 Jira Task·Bug를 먼저 확보하고 `feat/<ISSUE-KEY>-<topic>` 형식을 사용하며, 이슈 키는 Jira의 대문자 원형을 보존합니다. 세부 기준은 [Jira 컨벤션](JIRA_CONVENTION.md)을 따르고, 에이전트에게 맡길 때는 [에이전트 스킬 사용 가이드](AGENT_SKILL_GUIDE.md)를 봅니다. 키가 없는 아래 예시처럼 이미 만든 브랜치·커밋 이름은 고치지 않습니다.
 
 ```text
 feat/log-parser
@@ -46,7 +46,10 @@ feat/run-end-pairing
 feat/analysis-api
 feat/result-timeline
 feat/update-readme
+feat/S15P31B107-123-run-end-pairing
 ```
+
+위 이슈 번호는 형식 예시입니다. 실제 Jira 이슈 생성 결과를 사용합니다. Jira 컨벤션 도입 전 브랜치는 기존 이름을 유지하고 해당 작업 이슈와 커밋·MR로 연결합니다.
 
 하나의 브랜치에는 하나의 목적만 담습니다. 서로 독립적인 변경은 별도 브랜치로 분리합니다.
 
@@ -85,6 +88,10 @@ Merge Request 설정은 다음 기준을 따릅니다.
 | 제목 | 변경 목적을 한 문장으로 작성 |
 | 설명 | 변경 내용, 검증 방법, 영향 범위 작성 |
 
+Jira에 연결된 작업은 커밋과 MR 제목에 실제 이슈 키를 포함하고 MR 본문에 주 작업 이슈 링크를 남깁니다. 예: `[S15P31B107-123] End 누락 실행의 페어링 상태 판정`. 참고용으로 연결한 다른 이슈는 주 작업 이슈와 구분합니다.
+
+웹에서 Merge Request를 만들면 본문에 [기본 템플릿](../.gitlab/merge_request_templates/Default.md)(주 작업 이슈·변경 내용·검증 방법·영향 범위·아래 체크리스트)이 채워집니다. 체크리스트를 바꿀 때는 템플릿도 함께 고칩니다.
+
 Merge Request를 올리기 전에 확인합니다.
 
 - [ ] 최신 `dev` 변경을 반영했는가
@@ -93,8 +100,9 @@ Merge Request를 올리기 전에 확인합니다.
 - [ ] 관련 문서와 데이터 계약을 갱신했는가
 - [ ] Source가 `feat/*`, Target이 `dev`인가
 - [ ] `Delete source branch` 옵션을 활성화했는가
+- [ ] 리뷰 받을 준비가 끝났는가 (Draft MR은 쓰지 않음 — CI는 MR을 열면 돎)
 
-리뷰 반영 후 Merge Request로 `dev`에 병합합니다.
+**Merge Request는 리뷰 받을 준비가 끝났을 때 엽니다.** CI는 MR을 열어야 돕니다. `feat/*` 브랜치에 push만 해서는 돌지 않으므로 MR 전에는 로컬에서 테스트합니다([CI 파이프라인](CI_PIPELINE.md)). Draft MR은 쓰지 않습니다. 리뷰 반영 후 Merge Request로 `dev`에 병합합니다.
 
 ## 병합 후 기능 브랜치 삭제
 

@@ -1,0 +1,830 @@
+[
+  {
+    "caseName": "RB0_001",
+    "label": "새 실호출",
+    "listTitle": "가스 관련 실행에서 공정 중단",
+    "unfinished": false,
+    "title": "PROC 실행 중단 · ABORTED",
+    "fact": "선택한 공정의 ABORTED 종료 기록이 확인됩니다.",
+    "time": "08:17:03.985",
+    "model": "gpt-4o",
+    "requested_at": "2026-11-04T00:43:08.109677Z",
+    "analysis_id": "2e7074cb7ab66b7a3e7c183dd14358e7",
+    "response": {
+      "classification": null,
+      "selection_reason": null,
+      "observed_facts": [],
+      "suspected_points": [],
+      "evidence": [
+        {
+          "job_id": "20b5353ea0496353a05d88efee549118",
+          "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:146",
+          "source_root": "Module1",
+          "source_file": "20261006/FUNC_FNC_PROC_08.log",
+          "line_no": 146,
+          "ts": "2026-10-06T08:17:03.975"
+        },
+        {
+          "job_id": "20b5353ea0496353a05d88efee549118",
+          "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:147",
+          "source_root": "Module1",
+          "source_file": "20261006/FUNC_FNC_PROC_08.log",
+          "line_no": 147,
+          "ts": "2026-10-06T08:17:03.985"
+        },
+        {
+          "job_id": "20b5353ea0496353a05d88efee549118",
+          "event_id": "Module1/20261006/PHY_GAS01_08.log:2",
+          "source_root": "Module1",
+          "source_file": "20261006/PHY_GAS01_08.log",
+          "line_no": 2,
+          "ts": "2026-10-06T08:17:03.813"
+        },
+        {
+          "job_id": "20b5353ea0496353a05d88efee549118",
+          "event_id": "Module1/20261006/PHY_GAS01_08.log:3",
+          "source_root": "Module1",
+          "source_file": "20261006/PHY_GAS01_08.log",
+          "line_no": 3,
+          "ts": "2026-10-06T08:17:03.933"
+        },
+        {
+          "job_id": "20b5353ea0496353a05d88efee549118",
+          "event_id": "Module1/20261006/PHY_GAS01_08.log:4",
+          "source_root": "Module1",
+          "source_file": "20261006/PHY_GAS01_08.log",
+          "line_no": 4,
+          "ts": "2026-10-06T08:17:03.935"
+        }
+      ],
+      "limitations": [
+        "로그에서 물리적 원인을 명확히 확인할 수 없음.",
+        "가스 흐름 오류가 직접적인 원인으로 보이나, 다른 모듈과의 연관성은 명확하지 않음."
+      ],
+      "next_checks": [],
+      "usage": {
+        "input_tokens": 14475,
+        "output_tokens": 536
+      },
+      "selection_evidence_refs": [],
+      "engine": "toby",
+      "toby": {
+        "incident_kind": "ABORTED_EXECUTION",
+        "anchor_event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:147",
+        "process_execution_id": "process:Module1%2F20261006%2FFUNC_FNC_PROC_08.log:130",
+        "incident_execution_id": "process:Module1%2F20261006%2FFUNC_FNC_PROC_08.log:130",
+        "baseline_id": "0d40831be757a1eae5b4155e74ca35d2",
+        "primary_event_id": "Module1/20261006/PHY_GAS01_08.log:4",
+        "first_observed_signal_id": "Module1/20261006/PHY_GAS01_08.log:3",
+        "last_observed_event_id": null,
+        "abort_observation_event_ids": [
+          "Module1/20261006/FUNC_FNC_PROC_08.log:147"
+        ],
+        "parallel_context_event_ids": [],
+        "cause_status": "direct_log_evidence",
+        "findings": [
+          {
+            "event_id": "Module1/20261006/PHY_GAS01_08.log:4",
+            "evidence_event_ids": [
+              "Module1/20261006/PHY_GAS01_08.log:2",
+              "Module1/20261006/PHY_GAS01_08.log:3"
+            ],
+            "counter_event_ids": [],
+            "relation_reason": null,
+            "observation_status": "directly_observed",
+            "incident_relation": "direct_log_link",
+            "recovery_status": "not_observed",
+            "description": "가스 흐름이 설정값보다 낮아 오류 발생."
+          },
+          {
+            "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:146",
+            "evidence_event_ids": [],
+            "counter_event_ids": [],
+            "relation_reason": null,
+            "observation_status": "directly_observed",
+            "incident_relation": "plausible",
+            "recovery_status": "not_observed",
+            "description": "기능 중단 오류 발생."
+          }
+        ],
+        "cause_candidates": [
+          {
+            "role": "direct_failure",
+            "lead_event_id": "Module1/20261006/PHY_GAS01_08.log:4",
+            "supporting_event_ids": [
+              "Module1/20261006/PHY_GAS01_08.log:2",
+              "Module1/20261006/PHY_GAS01_08.log:3"
+            ],
+            "counter_event_ids": [],
+            "incident_relation": "direct_log_link",
+            "evidence_strength": "high",
+            "physical_cause_status": "not_confirmed",
+            "description": "가스 흐름이 설정값보다 낮아 오류 발생."
+          },
+          {
+            "role": "other_observation",
+            "lead_event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:146",
+            "supporting_event_ids": [],
+            "counter_event_ids": [],
+            "incident_relation": "plausible",
+            "evidence_strength": "low",
+            "physical_cause_status": "not_confirmed",
+            "description": "기능 중단 오류 발생."
+          }
+        ],
+        "parallel_assessments": [],
+        "physical_cause_confirmed": false,
+        "sources": [
+          {
+            "job_id": "20b5353ea0496353a05d88efee549118",
+            "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:146",
+            "source_root": "Module1",
+            "source_file": "20261006/FUNC_FNC_PROC_08.log",
+            "line_no": 146,
+            "ts": "2026-10-06T08:17:03.975",
+            "source_module": "FUNC_FNC_PROC"
+          },
+          {
+            "job_id": "20b5353ea0496353a05d88efee549118",
+            "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:147",
+            "source_root": "Module1",
+            "source_file": "20261006/FUNC_FNC_PROC_08.log",
+            "line_no": 147,
+            "ts": "2026-10-06T08:17:03.985",
+            "source_module": "FUNC_FNC_PROC"
+          },
+          {
+            "job_id": "20b5353ea0496353a05d88efee549118",
+            "event_id": "Module1/20261006/PHY_GAS01_08.log:2",
+            "source_root": "Module1",
+            "source_file": "20261006/PHY_GAS01_08.log",
+            "line_no": 2,
+            "ts": "2026-10-06T08:17:03.813",
+            "source_module": "PHY_GAS01"
+          },
+          {
+            "job_id": "20b5353ea0496353a05d88efee549118",
+            "event_id": "Module1/20261006/PHY_GAS01_08.log:3",
+            "source_root": "Module1",
+            "source_file": "20261006/PHY_GAS01_08.log",
+            "line_no": 3,
+            "ts": "2026-10-06T08:17:03.933",
+            "source_module": "PHY_GAS01"
+          },
+          {
+            "job_id": "20b5353ea0496353a05d88efee549118",
+            "event_id": "Module1/20261006/PHY_GAS01_08.log:4",
+            "source_root": "Module1",
+            "source_file": "20261006/PHY_GAS01_08.log",
+            "line_no": 4,
+            "ts": "2026-10-06T08:17:03.935",
+            "source_module": "PHY_GAS01"
+          }
+        ]
+      }
+    },
+    "raw": [
+      {
+        "job_id": "20b5353ea0496353a05d88efee549118",
+        "event_id": "Module1/20261006/PHY_GAS01_08.log:2",
+        "source_root": "Module1",
+        "source_file": "20261006/PHY_GAS01_08.log",
+        "line_no": 2,
+        "ts": "2026-10-06T08:17:03.813",
+        "source_module": "PHY_GAS01",
+        "message": "Gas valve Open set signal sent to HW.",
+        "level": "INFO",
+        "raw": "[2026/10/06 08:17:03.813][Module1] (  699-I-Func_code.cpp      ) Gas valve Open set signal sent to HW."
+      },
+      {
+        "job_id": "20b5353ea0496353a05d88efee549118",
+        "event_id": "Module1/20261006/PHY_GAS01_08.log:3",
+        "source_root": "Module1",
+        "source_file": "20261006/PHY_GAS01_08.log",
+        "line_no": 3,
+        "ts": "2026-10-06T08:17:03.933",
+        "source_module": "PHY_GAS01",
+        "message": "Gas flow : 0.2 slm (setpoint : 10.0 slm)",
+        "level": "DEBUG",
+        "raw": "[2026/10/06 08:17:03.933][Module1] (  300-I-Func_code.cpp      ) Gas flow : 0.2 slm (setpoint : 10.0 slm)"
+      },
+      {
+        "job_id": "20b5353ea0496353a05d88efee549118",
+        "event_id": "Module1/20261006/PHY_GAS01_08.log:4",
+        "source_root": "Module1",
+        "source_file": "20261006/PHY_GAS01_08.log",
+        "line_no": 4,
+        "ts": "2026-10-06T08:17:03.935",
+        "source_module": "PHY_GAS01",
+        "message": "ERROR : Gas flow below setpoint after valve Open command",
+        "level": "ERROR",
+        "raw": "[2026/10/06 08:17:03.935][Module1] (  708-I-Func_code.cpp      ) ERROR : Gas flow below setpoint after valve Open command"
+      },
+      {
+        "job_id": "20b5353ea0496353a05d88efee549118",
+        "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:146",
+        "source_root": "Module1",
+        "source_file": "20261006/FUNC_FNC_PROC_08.log",
+        "line_no": 146,
+        "ts": "2026-10-06T08:17:03.975",
+        "source_module": "FUNC_FNC_PROC",
+        "message": "[FUNC_FNC_PROC] ERROR : Function aborted (Step 4 [Etch], AGN_GSP setflow)",
+        "level": "ERROR",
+        "raw": "[2026/10/06 08:17:03.975][Module1] (  162-I-Func_code.cpp      ) [FUNC_FNC_PROC] ERROR : Function aborted (Step 4 [Etch], AGN_GSP setflow)"
+      },
+      {
+        "job_id": "20b5353ea0496353a05d88efee549118",
+        "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:147",
+        "source_root": "Module1",
+        "source_file": "20261006/FUNC_FNC_PROC_08.log",
+        "line_no": 147,
+        "ts": "2026-10-06T08:17:03.985",
+        "source_module": "FUNC_FNC_PROC",
+        "message": "[FUNC_FNC_PROC] ===> End  mode [ABORTED]",
+        "level": "ERROR",
+        "raw": "[2026/10/06 08:17:03.985][Module1] (  604-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> End  mode [ABORTED]"
+      }
+    ],
+    "call_history": {
+      "calls": [
+        {
+          "round": 1,
+          "tool": "get_execution_context",
+          "request": {
+            "tool": "get_execution_context",
+            "execution_id": 10,
+            "relation": "parents_children"
+          },
+          "summary": {
+            "execution_ids": [
+              10
+            ],
+            "relation": "parents_children",
+            "execution_boundaries": [
+              {
+                "id": 10,
+                "kind": "process",
+                "name": "PROCESS",
+                "module": "FUNC_FNC_PROC",
+                "status": "ABORTED",
+                "start_event_id": 132,
+                "end_event_id": 149,
+                "start_ts": "2026-10-06T08:17:00.871",
+                "end_ts": "2026-10-06T08:17:03.985",
+                "edge_basis": "direct_run"
+              }
+            ],
+            "rows_scanned": 2,
+            "candidate_count": 1,
+            "raw_count": 1,
+            "cursor": 0,
+            "next_cursor": null
+          },
+          "error": null,
+          "raw_returned": 1,
+          "unread_next_page": false
+        },
+        {
+          "round": 1,
+          "tool": "get_events_around",
+          "request": {
+            "tool": "get_events_around",
+            "event_id": 132,
+            "before_seconds": 5,
+            "after_seconds": 5
+          },
+          "summary": {
+            "scope": "same_pm_time_window",
+            "start": "2026-10-06T08:16:55.871000",
+            "end": "2026-10-06T08:17:05.871000",
+            "includes_other_processes": true,
+            "rows_scanned": 386,
+            "candidate_count": 141,
+            "raw_count": 20,
+            "cursor": 0,
+            "next_cursor": 1
+          },
+          "error": null,
+          "raw_returned": 20,
+          "unread_next_page": true
+        }
+      ],
+      "model_calls": 3,
+      "scanned_rows": 388,
+      "raw_returned": 21,
+      "model_visible_raw_count": 23,
+      "final_raw_count": 22,
+      "pending_queries": 1,
+      "stopped_by_model": true
+    }
+  },
+  {
+    "caseName": "RB1_001",
+    "label": "Interlock 사례",
+    "listTitle": "Interlock 알람이 함께 관측된 중단",
+    "unfinished": false,
+    "title": "PROC 실행 중단 · ABORTED",
+    "fact": "선택한 공정의 ABORTED 종료 기록이 확인됩니다.",
+    "time": "08:17:03.567",
+    "model": "gpt-4o",
+    "requested_at": "2026-11-04T00:18:11.079867Z",
+    "analysis_id": "f4a79c27c9aa071b3884fe31e2ce6b30",
+    "response": {
+      "classification": null,
+      "selection_reason": null,
+      "observed_facts": [],
+      "suspected_points": [],
+      "evidence": [
+        {
+          "job_id": "0a0066cb613610d333cd756009c77a84",
+          "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:121",
+          "source_root": "Module1",
+          "source_file": "20261006/FUNC_FNC_PROC_08.log",
+          "line_no": 121,
+          "ts": "2026-10-06T08:17:03.557"
+        },
+        {
+          "job_id": "0a0066cb613610d333cd756009c77a84",
+          "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:122",
+          "source_root": "Module1",
+          "source_file": "20261006/FUNC_FNC_PROC_08.log",
+          "line_no": 122,
+          "ts": "2026-10-06T08:17:03.567"
+        },
+        {
+          "job_id": "0a0066cb613610d333cd756009c77a84",
+          "event_id": "Module1/20261006/sequence_08.log:616",
+          "source_root": "Module1",
+          "source_file": "20261006/sequence_08.log",
+          "line_no": 616,
+          "ts": "2026-10-06T08:17:03.527"
+        },
+        {
+          "job_id": "0a0066cb613610d333cd756009c77a84",
+          "event_id": "Module1/20261006/sequence_08.log:618",
+          "source_root": "Module1",
+          "source_file": "20261006/sequence_08.log",
+          "line_no": 618,
+          "ts": "2026-10-06T08:17:03.567"
+        },
+        {
+          "job_id": "0a0066cb613610d333cd756009c77a84",
+          "event_id": "Module1/20261006/Submodule8_08.log:266",
+          "source_root": "Module1",
+          "source_file": "20261006/Submodule8_08.log",
+          "line_no": 266,
+          "ts": "2026-10-06T08:17:03.527"
+        },
+        {
+          "job_id": "0a0066cb613610d333cd756009c77a84",
+          "event_id": "Module1/20261006/VALUE_INTERLOCK_08.log:1",
+          "source_root": "Module1",
+          "source_file": "20261006/VALUE_INTERLOCK_08.log",
+          "line_no": 1,
+          "ts": "2026-10-06T08:17:03.522"
+        }
+      ],
+      "limitations": [
+        "로그에서 물리적 원인을 명확히 확인할 수 없습니다.",
+        "VALUE_INTERLOCK 알람이 발생했지만, 직접적인 물리적 원인으로 연결되지 않았습니다."
+      ],
+      "next_checks": [],
+      "usage": {
+        "input_tokens": 32133,
+        "output_tokens": 478
+      },
+      "selection_evidence_refs": [],
+      "engine": "toby",
+      "toby": {
+        "incident_kind": "ABORTED_EXECUTION",
+        "anchor_event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:122",
+        "process_execution_id": "process:Module1%2F20261006%2FFUNC_FNC_PROC_08.log:113",
+        "incident_execution_id": "process:Module1%2F20261006%2FFUNC_FNC_PROC_08.log:113",
+        "baseline_id": "a2485b76202502b692b342168409acd5",
+        "primary_event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:121",
+        "first_observed_signal_id": "Module1/20261006/VALUE_INTERLOCK_08.log:1",
+        "last_observed_event_id": null,
+        "abort_observation_event_ids": [
+          "Module1/20261006/sequence_08.log:616",
+          "Module1/20261006/Submodule8_08.log:266",
+          "Module1/20261006/FUNC_FNC_PROC_08.log:122",
+          "Module1/20261006/sequence_08.log:618"
+        ],
+        "parallel_context_event_ids": [],
+        "cause_status": "direct_log_evidence",
+        "findings": [
+          {
+            "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:121",
+            "evidence_event_ids": [
+              "Module1/20261006/VALUE_INTERLOCK_08.log:1",
+              "Module1/20261006/sequence_08.log:616"
+            ],
+            "counter_event_ids": [],
+            "relation_reason": null,
+            "observation_status": "directly_observed",
+            "incident_relation": "direct_log_link",
+            "recovery_status": "not_observed",
+            "description": "Step 4 [Etch]에서 Submodule8의 FUNCTION124가 중단되었습니다. VALUE_INTERLOCK 모듈에서 발생한 알람(65909)과 관련이 있을 수 있습니다."
+          }
+        ],
+        "cause_candidates": [
+          {
+            "role": "direct_failure",
+            "lead_event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:121",
+            "supporting_event_ids": [
+              "Module1/20261006/VALUE_INTERLOCK_08.log:1",
+              "Module1/20261006/sequence_08.log:616"
+            ],
+            "counter_event_ids": [],
+            "incident_relation": "direct_log_link",
+            "evidence_strength": "high",
+            "physical_cause_status": "not_confirmed",
+            "description": "Step 4 [Etch]에서 Submodule8의 FUNCTION124가 중단되었습니다. VALUE_INTERLOCK 모듈에서 발생한 알람(65909)과 관련이 있을 수 있습니다."
+          }
+        ],
+        "parallel_assessments": [],
+        "physical_cause_confirmed": false,
+        "sources": [
+          {
+            "job_id": "0a0066cb613610d333cd756009c77a84",
+            "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:121",
+            "source_root": "Module1",
+            "source_file": "20261006/FUNC_FNC_PROC_08.log",
+            "line_no": 121,
+            "ts": "2026-10-06T08:17:03.557",
+            "source_module": "FUNC_FNC_PROC"
+          },
+          {
+            "job_id": "0a0066cb613610d333cd756009c77a84",
+            "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:122",
+            "source_root": "Module1",
+            "source_file": "20261006/FUNC_FNC_PROC_08.log",
+            "line_no": 122,
+            "ts": "2026-10-06T08:17:03.567",
+            "source_module": "FUNC_FNC_PROC"
+          },
+          {
+            "job_id": "0a0066cb613610d333cd756009c77a84",
+            "event_id": "Module1/20261006/sequence_08.log:616",
+            "source_root": "Module1",
+            "source_file": "20261006/sequence_08.log",
+            "line_no": 616,
+            "ts": "2026-10-06T08:17:03.527",
+            "source_module": "Submodule8"
+          },
+          {
+            "job_id": "0a0066cb613610d333cd756009c77a84",
+            "event_id": "Module1/20261006/sequence_08.log:618",
+            "source_root": "Module1",
+            "source_file": "20261006/sequence_08.log",
+            "line_no": 618,
+            "ts": "2026-10-06T08:17:03.567",
+            "source_module": "FUNC_FNC_PROC"
+          },
+          {
+            "job_id": "0a0066cb613610d333cd756009c77a84",
+            "event_id": "Module1/20261006/Submodule8_08.log:266",
+            "source_root": "Module1",
+            "source_file": "20261006/Submodule8_08.log",
+            "line_no": 266,
+            "ts": "2026-10-06T08:17:03.527",
+            "source_module": "Submodule8"
+          },
+          {
+            "job_id": "0a0066cb613610d333cd756009c77a84",
+            "event_id": "Module1/20261006/VALUE_INTERLOCK_08.log:1",
+            "source_root": "Module1",
+            "source_file": "20261006/VALUE_INTERLOCK_08.log",
+            "line_no": 1,
+            "ts": "2026-10-06T08:17:03.522",
+            "source_module": "VALUE_INTERLOCK"
+          }
+        ]
+      }
+    },
+    "raw": [
+      {
+        "job_id": "0a0066cb613610d333cd756009c77a84",
+        "event_id": "Module1/20261006/VALUE_INTERLOCK_08.log:1",
+        "source_root": "Module1",
+        "source_file": "20261006/VALUE_INTERLOCK_08.log",
+        "line_no": 1,
+        "ts": "2026-10-06T08:17:03.522",
+        "source_module": "VALUE_INTERLOCK",
+        "message": "ALARM OCCURRED : [5201] Value Interlock",
+        "level": "WARN",
+        "raw": "[2026/10/06 08:17:03.522][Module1] (  749-I-Func_code.cpp      ) ALARM OCCURRED : [5201] Value Interlock"
+      },
+      {
+        "job_id": "0a0066cb613610d333cd756009c77a84",
+        "event_id": "Module1/20261006/Submodule8_08.log:266",
+        "source_root": "Module1",
+        "source_file": "20261006/Submodule8_08.log",
+        "line_no": 266,
+        "ts": "2026-10-06T08:17:03.527",
+        "source_module": "Submodule8",
+        "message": "[Submodule8] ===> End FUNCTION124 mode [ABORTED]",
+        "level": "ERROR",
+        "raw": "[2026/10/06 08:17:03.527][Module1] (  157-I-Func_code.cpp      ) [Submodule8] ===> End FUNCTION124 mode [ABORTED]"
+      },
+      {
+        "job_id": "0a0066cb613610d333cd756009c77a84",
+        "event_id": "Module1/20261006/sequence_08.log:616",
+        "source_root": "Module1",
+        "source_file": "20261006/sequence_08.log",
+        "line_no": 616,
+        "ts": "2026-10-06T08:17:03.527",
+        "source_module": "Submodule8",
+        "message": "[Submodule8] ===> End FUNCTION124 mode [ABORTED]",
+        "level": "ERROR",
+        "raw": "[2026/10/06 08:17:03.527][Module1] [Submodule8] ===> End FUNCTION124 mode [ABORTED]"
+      },
+      {
+        "job_id": "0a0066cb613610d333cd756009c77a84",
+        "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:121",
+        "source_root": "Module1",
+        "source_file": "20261006/FUNC_FNC_PROC_08.log",
+        "line_no": 121,
+        "ts": "2026-10-06T08:17:03.557",
+        "source_module": "FUNC_FNC_PROC",
+        "message": "[FUNC_FNC_PROC] ERROR : Function aborted (Step 4 [Etch], Submodule8 FUNCTION124)",
+        "level": "ERROR",
+        "raw": "[2026/10/06 08:17:03.557][Module1] (  140-I-Func_code.cpp      ) [FUNC_FNC_PROC] ERROR : Function aborted (Step 4 [Etch], Submodule8 FUNCTION124)"
+      },
+      {
+        "job_id": "0a0066cb613610d333cd756009c77a84",
+        "event_id": "Module1/20261006/FUNC_FNC_PROC_08.log:122",
+        "source_root": "Module1",
+        "source_file": "20261006/FUNC_FNC_PROC_08.log",
+        "line_no": 122,
+        "ts": "2026-10-06T08:17:03.567",
+        "source_module": "FUNC_FNC_PROC",
+        "message": "[FUNC_FNC_PROC] ===> End  mode [ABORTED]",
+        "level": "ERROR",
+        "raw": "[2026/10/06 08:17:03.567][Module1] (  424-I-Func_code.cpp      ) [FUNC_FNC_PROC] ===> End  mode [ABORTED]"
+      },
+      {
+        "job_id": "0a0066cb613610d333cd756009c77a84",
+        "event_id": "Module1/20261006/sequence_08.log:618",
+        "source_root": "Module1",
+        "source_file": "20261006/sequence_08.log",
+        "line_no": 618,
+        "ts": "2026-10-06T08:17:03.567",
+        "source_module": "FUNC_FNC_PROC",
+        "message": "[FUNC_FNC_PROC] ===> End  mode [ABORTED]",
+        "level": "ERROR",
+        "raw": "[2026/10/06 08:17:03.567][Module1] [FUNC_FNC_PROC] ===> End  mode [ABORTED]"
+      }
+    ],
+    "call_history": {
+      "calls": [
+        {
+          "round": 1,
+          "tool": "get_events_around",
+          "request": {
+            "tool": "get_events_around",
+            "event_id": 65909,
+            "before_seconds": 5,
+            "after_seconds": 5
+          },
+          "summary": {
+            "scope": "same_pm_time_window",
+            "start": "2026-10-06T08:16:58.522000",
+            "end": "2026-10-06T08:17:08.522000",
+            "includes_other_processes": true,
+            "rows_scanned": 101,
+            "candidate_count": 61,
+            "raw_count": 20,
+            "cursor": 0,
+            "next_cursor": 1
+          },
+          "error": null,
+          "raw_returned": 20,
+          "unread_next_page": true
+        },
+        {
+          "round": 1,
+          "tool": "get_execution_context",
+          "request": {
+            "tool": "get_execution_context",
+            "execution_id": 287,
+            "relation": "parents_children"
+          },
+          "summary": {
+            "execution_ids": [
+              280,
+              287
+            ],
+            "relation": "parents_children",
+            "execution_boundaries": [
+              {
+                "id": 280,
+                "kind": "step",
+                "name": "Step 4 [Etch]",
+                "module": "FUNC_FNC_PROC",
+                "status": "BOUNDARY_INFERRED",
+                "start_event_id": 120,
+                "end_event_id": null,
+                "start_ts": "2026-10-06T08:17:03.392",
+                "end_ts": "2026-10-06T08:17:03.567",
+                "edge_basis": "observed_step_start"
+              },
+              {
+                "id": 287,
+                "kind": "function",
+                "name": "FUNCTION124",
+                "module": "Submodule8",
+                "status": "ABORTED",
+                "start_event_id": 2450,
+                "end_event_id": 2451,
+                "start_ts": "2026-10-06T08:17:03.422",
+                "end_ts": "2026-10-06T08:17:03.527",
+                "edge_basis": "observed_run_with_time_parent"
+              }
+            ],
+            "rows_scanned": 6,
+            "candidate_count": 4,
+            "raw_count": 4,
+            "cursor": 0,
+            "next_cursor": null
+          },
+          "error": null,
+          "raw_returned": 4,
+          "unread_next_page": false
+        }
+      ],
+      "model_calls": 3,
+      "scanned_rows": 107,
+      "raw_returned": 24,
+      "model_visible_raw_count": 56,
+      "final_raw_count": 20,
+      "pending_queries": 1,
+      "stopped_by_model": true
+    }
+  },
+  {
+    "caseName": "RB2_002",
+    "label": "미종료 사례",
+    "listTitle": "End가 기록되지 않은 공정",
+    "unfinished": true,
+    "title": "End가 확인되지 않은 PROC 실행",
+    "fact": "제공된 로그에서 Run에 대응하는 End가 확인되지 않습니다.",
+    "time": "21:04:02.746",
+    "model": "gpt-4o",
+    "requested_at": "2026-11-02T07:45:11.241978Z",
+    "analysis_id": "b54b8ee3762209c06a986b66e776f18d",
+    "response": {
+      "classification": null,
+      "selection_reason": null,
+      "observed_facts": [],
+      "suspected_points": [],
+      "evidence": [
+        {
+          "job_id": "backend-smoke-RB2_002",
+          "event_id": "Module1/20261006/Submodule10_21.log:2",
+          "source_root": "Module1",
+          "source_file": "20261006/Submodule10_21.log",
+          "line_no": 2,
+          "ts": "2026-10-06T21:04:02.746"
+        }
+      ],
+      "limitations": [
+        "로그에 명확한 이상 원인이 기록되어 있지 않음.",
+        "공급된 캡처에서 프로세스 실행이 끝나지 않았으며, 로그가 불완전할 가능성이 있음."
+      ],
+      "next_checks": [],
+      "usage": {
+        "input_tokens": 43734,
+        "output_tokens": 494
+      },
+      "selection_evidence_refs": [],
+      "engine": "toby",
+      "toby": {
+        "incident_kind": "OPEN_AT_CAPTURE_END",
+        "anchor_event_id": "Module1/20261006/FUNC_FNC_PROC_21.log:1",
+        "process_execution_id": "process:Module1/20261006/FUNC_FNC_PROC_21.log:1",
+        "incident_execution_id": "process:Module1/20261006/FUNC_FNC_PROC_21.log:1",
+        "baseline_id": null,
+        "primary_event_id": null,
+        "first_observed_signal_id": null,
+        "last_observed_event_id": "Module1/20261006/Submodule10_21.log:2",
+        "abort_observation_event_ids": [],
+        "parallel_context_event_ids": [],
+        "cause_status": "unknown",
+        "findings": [],
+        "cause_candidates": [],
+        "parallel_assessments": [],
+        "physical_cause_confirmed": false,
+        "sources": [
+          {
+            "job_id": "backend-smoke-RB2_002",
+            "event_id": "Module1/20261006/Submodule10_21.log:2",
+            "source_root": "Module1",
+            "source_file": "20261006/Submodule10_21.log",
+            "line_no": 2,
+            "ts": "2026-10-06T21:04:02.746",
+            "source_module": "Submodule10"
+          }
+        ]
+      }
+    },
+    "raw": [
+      {
+        "job_id": "backend-smoke-RB2_002",
+        "event_id": "Module1/20261006/Submodule10_21.log:2",
+        "source_root": "Module1",
+        "source_file": "20261006/Submodule10_21.log",
+        "line_no": 2,
+        "ts": "2026-10-06T21:04:02.746",
+        "source_module": "Submodule10",
+        "message": "subfunction1 Start.",
+        "level": "DEBUG",
+        "raw": "[2026/10/06 21:04:02.746][Module1] (  239-I-Func_code.cpp      ) subfunction1 Start."
+      }
+    ],
+    "call_history": {
+      "calls": [
+        {
+          "round": 1,
+          "tool": "get_events_around",
+          "request": {
+            "tool": "get_events_around",
+            "event_id": 1855,
+            "before_seconds": 10,
+            "after_seconds": 10
+          },
+          "summary": {
+            "scope": "same_pm_time_window",
+            "start": "2026-10-06T21:03:50.171000",
+            "end": "2026-10-06T21:04:10.171000",
+            "includes_other_processes": true,
+            "rows_scanned": 72,
+            "candidate_count": 40,
+            "raw_count": 20,
+            "cursor": 0,
+            "next_cursor": 1
+          },
+          "error": null,
+          "raw_returned": 20,
+          "unread_next_page": true
+        },
+        {
+          "round": 2,
+          "tool": "get_events_around",
+          "request": {
+            "tool": "get_events_around",
+            "event_id": 20440,
+            "before_seconds": 10,
+            "after_seconds": 10
+          },
+          "summary": {
+            "scope": "same_pm_time_window",
+            "start": "2026-10-06T21:03:52.746000",
+            "end": "2026-10-06T21:04:12.746000",
+            "includes_other_processes": true,
+            "rows_scanned": 72,
+            "candidate_count": 40,
+            "raw_count": 20,
+            "cursor": 0,
+            "next_cursor": 1
+          },
+          "error": null,
+          "raw_returned": 20,
+          "unread_next_page": false
+        },
+        {
+          "round": 3,
+          "tool": "get_events_around",
+          "request": {
+            "tool": "get_events_around",
+            "event_id": 20440,
+            "before_seconds": 10,
+            "after_seconds": 10,
+            "cursor": 1
+          },
+          "summary": {
+            "scope": "same_pm_time_window",
+            "start": "2026-10-06T21:03:52.746000",
+            "end": "2026-10-06T21:04:12.746000",
+            "includes_other_processes": true,
+            "rows_scanned": 72,
+            "candidate_count": 40,
+            "raw_count": 20,
+            "cursor": 1,
+            "next_cursor": null
+          },
+          "error": null,
+          "raw_returned": 20,
+          "unread_next_page": false
+        }
+      ],
+      "model_calls": 5,
+      "scanned_rows": 216,
+      "raw_returned": 60,
+      "model_visible_raw_count": 72,
+      "final_raw_count": 41,
+      "pending_queries": 1,
+      "stopped_by_model": true
+    }
+  }
+]

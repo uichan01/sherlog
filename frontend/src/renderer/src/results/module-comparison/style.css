@@ -1,0 +1,39 @@
+.module-comparison { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.comparison-seed { padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); background: var(--accent-weak); border-left: 4px solid var(--accent); border-radius: var(--radius-m); font-size: 12px; }
+.comparison-seed > strong { color: var(--accent-ink); }
+.result-main .comparison-groups { padding: var(--space-4); gap: var(--space-3); }
+.comparison-group-list { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
+.comparison-group { position: relative; display: flex; flex-direction: column; gap: var(--space-1); flex: 1 1 180px; padding: var(--space-2) var(--space-8) var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface-subtle); font-size: 11px; }
+.comparison-group button { position: absolute; right: var(--space-1); top: var(--space-1); }
+.comparison-options { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; font-size: 12px; }
+.comparison-options label { display: inline-flex; align-items: center; gap: var(--space-2); }
+.comparison-workspace { display: grid; grid-template-columns: minmax(0,2.6fr) minmax(300px,1fr); gap: var(--space-4); align-items: start; }
+.comparison-table { width: 100%; min-width: 650px; table-layout: fixed; }
+.comparison-table th:first-child { width: 210px; }
+.result-main .comparison-table td { padding: var(--space-1); }
+.comparison-table tbody th .caption { display: block; margin-top: var(--space-1); }
+.comparison-cell { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); width: 100%; min-height: 56px; padding: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-s); background: transparent; color: var(--fg); font: 11px/18px var(--font-sans); font-variant-numeric: tabular-nums; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.comparison-cell.is-orange, .comparison-top > .is-orange > strong { color: var(--warning); background: var(--warning-weak); }
+.comparison-cell.is-red, .comparison-top > .is-red > strong { color: var(--danger); background: var(--danger-weak); }
+.comparison-cell.is-selected { border-color: var(--accent); }
+.result-main .comparison-detail { padding: var(--space-4); gap: var(--space-4); }
+.comparison-top { display: flex; flex-direction: column; gap: var(--space-3); }
+.comparison-top button { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: flex-start; text-align: left; background: transparent; border: 0; color: var(--fg); font: 12px/20px var(--font-sans); cursor: pointer; padding: 0; }
+.comparison-top strong { padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); }
+.comparison-top span { flex: 1; min-width: 100px; }
+.comparison-bars { display: flex; flex-direction: column; gap: var(--space-3); }
+.comparison-bars > div { display: grid; grid-template-columns: 80px minmax(0,1fr) 60px; gap: var(--space-2); align-items: center; font-size: 10px; }
+.comparison-bars i { display: block; height: 18px; border-radius: var(--radius-xs); background: var(--line-control); }
+.comparison-bars i.is-selected { background: var(--accent); }
+.comparison-bars strong { font: 10px/18px var(--font-sans); font-variant-numeric:tabular-nums; }
+.comparison-selected { padding: var(--space-3); border-left: 4px solid var(--accent); border-radius: var(--radius-s); background: var(--accent-weak); display: flex; flex-direction: column; gap: var(--space-2); font-size: 11px; line-height: 18px; overflow-wrap: anywhere; }
+.comparison-baseline-action { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding-top: var(--space-1); }
+.comparison-baseline-action .sh-button { min-height: 40px; }
+.comparison-baseline-action .caption { margin: 0; color: var(--fg-secondary); }
+.comparison-picker { max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-2); }
+.comparison-picker-row { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.comparison-picker-row > span { display: flex; flex-direction: column; gap: var(--space-1); }
+.comparison-picker-row input { margin-top: var(--space-1); accent-color: var(--accent); }
+.comparison-picker-row .caption { font-size: 11px; color: var(--fg-secondary); }
+.result-main .comparison-error { padding: var(--space-4); gap: var(--space-3); }
+@media(max-width:1100px) { .comparison-workspace { grid-template-columns: minmax(0,1fr); } }

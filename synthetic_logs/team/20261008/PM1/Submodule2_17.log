@@ -1,0 +1,9 @@
+[2026/10/08 17:59:01.010][Module1] (  584-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION5 arg1 arg2 mode.
+[2026/10/08 17:59:01.016][Module1] (  124-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/08 17:59:01.112][Module1] (  100-I-Func_code.cpp      ) submodule5 temp : 32.9
+[2026/10/08 17:59:01.113][Module1] (  197-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/08 17:59:04.114][Module1] (  594-I-Func_code.cpp      ) ERROR : Timeout Error
+[2026/10/08 17:59:04.124][Module1] (  403-I-Func_code.cpp      ) WARNING : retry after Timeout Error
+[2026/10/08 17:59:04.157][Module1] (  542-I-Func_code.cpp      ) Retry SUCCESS.
+[2026/10/08 17:59:04.157][Module1] (  352-I-Func_code.cpp      ) Runtime is 3.147(sec)
+[2026/10/08 17:59:04.159][Module1] (  636-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION5 mode [SUCCESS]

@@ -1,0 +1,3147 @@
+{
+  "version": "domain-22-v2",
+  "status": "decided",
+  "production_enabled": false,
+  "decisions": [
+    {
+      "id": "D01",
+      "status": "decided",
+      "owners": [
+        "BE2",
+        "DATA"
+      ],
+      "decision_mode": "user_acceptance",
+      "authorization_ref": "D01"
+    },
+    {
+      "id": "D02",
+      "status": "decided",
+      "owners": [
+        "BE2"
+      ],
+      "decision_mode": "user_delegation",
+      "authorization_ref": "D02"
+    },
+    {
+      "id": "D03",
+      "status": "decided",
+      "owners": [
+        "BE2",
+        "DATA",
+        "FE2"
+      ],
+      "decision_mode": "user_delegation",
+      "authorization_ref": "D03"
+    },
+    {
+      "id": "D04",
+      "status": "decided",
+      "owners": [
+        "BE2",
+        "FE2"
+      ],
+      "decision_mode": "user_delegation",
+      "authorization_ref": "D04"
+    },
+    {
+      "id": "D05",
+      "status": "decided",
+      "owners": [
+        "BE2",
+        "AI",
+        "FE2"
+      ],
+      "decision_mode": "user_delegation",
+      "authorization_ref": "D05"
+    },
+    {
+      "id": "D06",
+      "status": "decided",
+      "owners": [
+        "BE2",
+        "BE1"
+      ],
+      "decision_mode": "user_delegation",
+      "authorization_ref": "D06"
+    }
+  ],
+  "cases": [
+    {
+      "id": "fraction-tie",
+      "kind": "order",
+      "decision_ids": [
+        "D01"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §3",
+      "input": {
+        "events": [
+          {
+            "event_id": 3,
+            "ts": "2026-10-27 10:00:00.500000",
+            "file_id": 2,
+            "byte_offset": 0
+          },
+          {
+            "event_id": 2,
+            "ts": "2026-10-27 10:00:00.5",
+            "file_id": 1,
+            "byte_offset": 80
+          },
+          {
+            "event_id": 1,
+            "ts": "2026-10-27 10:00:00.500000",
+            "file_id": 1,
+            "byte_offset": 0
+          }
+        ]
+      },
+      "expected": {
+        "source_ids": [
+          1,
+          2,
+          3
+        ],
+        "timeline_ids": [
+          1,
+          2,
+          3
+        ],
+        "inversion_ids": []
+      }
+    },
+    {
+      "id": "time-reversal",
+      "kind": "order",
+      "decision_ids": [
+        "D01"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §3",
+      "input": {
+        "events": [
+          {
+            "event_id": 1,
+            "ts": "2026-10-27 10:00:02",
+            "file_id": 1,
+            "byte_offset": 0
+          },
+          {
+            "event_id": 2,
+            "ts": "2026-10-27 10:00:01",
+            "file_id": 1,
+            "byte_offset": 80
+          }
+        ]
+      },
+      "expected": {
+        "source_ids": [
+          1,
+          2
+        ],
+        "timeline_ids": [
+          2,
+          1
+        ],
+        "inversion_ids": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "midnight-order",
+      "kind": "order",
+      "decision_ids": [
+        "D01",
+        "D03"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §3",
+      "input": {
+        "events": [
+          {
+            "event_id": 2,
+            "ts": "2026-10-28 00:00:01",
+            "file_id": 2,
+            "byte_offset": 0
+          },
+          {
+            "event_id": 1,
+            "ts": "2026-10-27 23:59:59.999999",
+            "file_id": 1,
+            "byte_offset": 0
+          }
+        ]
+      },
+      "expected": {
+        "source_ids": [
+          1,
+          2
+        ],
+        "timeline_ids": [
+          1,
+          2
+        ],
+        "inversion_ids": []
+      }
+    },
+    {
+      "id": "paired-duration",
+      "kind": "duration",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "pairing_status": "paired",
+        "start": "2026-10-27 10:00:00",
+        "end": "2026-10-27 10:00:01.500001",
+        "boundary": null
+      },
+      "expected": {
+        "duration_ms": "1500.001",
+        "method": "run_end",
+        "null_reason": null
+      }
+    },
+    {
+      "id": "negative-duration",
+      "kind": "duration",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "pairing_status": "paired",
+        "start": "2026-10-27 10:00:00",
+        "end": "2026-10-27 09:59:59",
+        "boundary": null
+      },
+      "expected": {
+        "duration_ms": null,
+        "method": "unavailable",
+        "null_reason": "negative_duration"
+      }
+    },
+    {
+      "id": "boundary-only",
+      "kind": "duration",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "pairing_status": "boundary_only",
+        "start": "2026-10-27 10:00:00",
+        "end": null,
+        "boundary": "2026-10-27 10:00:02"
+      },
+      "expected": {
+        "duration_ms": "2000",
+        "method": "boundary_only",
+        "null_reason": null
+      }
+    },
+    {
+      "id": "missing-boundary",
+      "kind": "duration",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "pairing_status": "missing_end",
+        "start": "2026-10-27 10:00:00",
+        "end": null,
+        "boundary": null
+      },
+      "expected": {
+        "duration_ms": null,
+        "method": "unavailable",
+        "null_reason": "missing_end"
+      }
+    },
+    {
+      "id": "range-cut-duration",
+      "kind": "duration",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "pairing_status": "range_cut",
+        "start": "2026-10-27 10:00:00",
+        "end": null,
+        "boundary": "2026-10-27 10:00:02"
+      },
+      "expected": {
+        "duration_ms": null,
+        "method": "unavailable",
+        "null_reason": "incomplete_boundary"
+      }
+    },
+    {
+      "id": "orphan-duration",
+      "kind": "duration",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "pairing_status": "orphan_end",
+        "start": null,
+        "end": "2026-10-27 10:00:02",
+        "boundary": null
+      },
+      "expected": {
+        "duration_ms": null,
+        "method": "unavailable",
+        "null_reason": "incomplete_boundary"
+      }
+    },
+    {
+      "id": "before-ten-minutes",
+      "kind": "timeout",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "elapsed_ms": 599999,
+        "threshold_minutes": 10,
+        "coverage": "observed",
+        "ingestion_complete": true,
+        "actual_end": false,
+        "boundary_available": false
+      },
+      "expected": {
+        "pairing_status": "missing_end",
+        "candidate": false
+      }
+    },
+    {
+      "id": "exactly-ten-minutes",
+      "kind": "timeout",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "elapsed_ms": 600000,
+        "threshold_minutes": 10,
+        "coverage": "observed",
+        "ingestion_complete": true,
+        "actual_end": false,
+        "boundary_available": false
+      },
+      "expected": {
+        "pairing_status": "missing_end",
+        "candidate": true
+      }
+    },
+    {
+      "id": "after-ten-minutes",
+      "kind": "timeout",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "elapsed_ms": 600001,
+        "threshold_minutes": 10,
+        "coverage": "observed",
+        "ingestion_complete": true,
+        "actual_end": false,
+        "boundary_available": false
+      },
+      "expected": {
+        "pairing_status": "missing_end",
+        "candidate": true
+      }
+    },
+    {
+      "id": "cut-after-ten-minutes",
+      "kind": "timeout",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "elapsed_ms": 900000,
+        "threshold_minutes": 10,
+        "coverage": "partial",
+        "ingestion_complete": true,
+        "actual_end": false,
+        "boundary_available": false
+      },
+      "expected": {
+        "pairing_status": "range_cut",
+        "candidate": false
+      }
+    },
+    {
+      "id": "configured-two-minutes",
+      "kind": "timeout",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "elapsed_ms": 120000,
+        "threshold_minutes": 2,
+        "coverage": "observed",
+        "ingestion_complete": true,
+        "actual_end": false,
+        "boundary_available": false
+      },
+      "expected": {
+        "pairing_status": "missing_end",
+        "candidate": true
+      }
+    },
+    {
+      "id": "duplicate-run",
+      "kind": "duplicate",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "events": [
+          {
+            "id": 1,
+            "type": "run",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          },
+          {
+            "id": 2,
+            "type": "run",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          },
+          {
+            "id": 3,
+            "type": "end",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "run": 2,
+          "end": 3,
+          "status": "paired"
+        },
+        {
+          "run": 1,
+          "end": null,
+          "status": "duplicate_run"
+        }
+      ]
+    },
+    {
+      "id": "overlapping-same-function",
+      "kind": "duplicate",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §4, DATA_HANDOFF.md §3",
+      "input": {
+        "events": [
+          {
+            "id": 1,
+            "type": "run",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          },
+          {
+            "id": 2,
+            "type": "run",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          },
+          {
+            "id": 3,
+            "type": "end",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          },
+          {
+            "id": 4,
+            "type": "end",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "run": 2,
+          "end": 3,
+          "status": "paired"
+        },
+        {
+          "run": 1,
+          "end": 4,
+          "status": "paired"
+        }
+      ]
+    },
+    {
+      "id": "orphan-end",
+      "kind": "duplicate",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "events": [
+          {
+            "id": 1,
+            "type": "end",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "run": null,
+          "end": 1,
+          "status": "orphan_end"
+        }
+      ]
+    },
+    {
+      "id": "cross-job-boundary",
+      "kind": "duplicate",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "events": [
+          {
+            "id": 1,
+            "type": "run",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          },
+          {
+            "id": 2,
+            "type": "end",
+            "job_id": 2,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "run": null,
+          "end": 2,
+          "status": "orphan_end"
+        },
+        {
+          "run": 1,
+          "end": null,
+          "status": "missing_end"
+        }
+      ]
+    },
+    {
+      "id": "cross-level-boundary",
+      "kind": "duplicate",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §4",
+      "input": {
+        "events": [
+          {
+            "id": 1,
+            "type": "run",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          },
+          {
+            "id": 2,
+            "type": "end",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "subfunction",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "run": null,
+          "end": 2,
+          "status": "orphan_end"
+        },
+        {
+          "run": 1,
+          "end": null,
+          "status": "missing_end"
+        }
+      ]
+    },
+    {
+      "id": "metadata-conflict",
+      "kind": "metadata",
+      "decision_ids": [
+        "D03"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §5",
+      "input": {
+        "values": [
+          "W07",
+          "W08"
+        ],
+        "evidence_refs": [
+          11,
+          12
+        ]
+      },
+      "expected": {
+        "state": "conflict",
+        "value": null,
+        "evidence_refs": [
+          11,
+          12
+        ]
+      }
+    },
+    {
+      "id": "metadata-missing",
+      "kind": "metadata",
+      "decision_ids": [
+        "D03"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §5",
+      "input": {
+        "values": [],
+        "evidence_refs": []
+      },
+      "expected": {
+        "state": "missing",
+        "value": null,
+        "evidence_refs": []
+      }
+    },
+    {
+      "id": "metadata-agrees",
+      "kind": "metadata",
+      "decision_ids": [
+        "D03"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §5",
+      "input": {
+        "values": [
+          "W07",
+          "W07"
+        ],
+        "evidence_refs": [
+          11,
+          12
+        ]
+      },
+      "expected": {
+        "state": "confirmed",
+        "value": "W07",
+        "evidence_refs": [
+          11,
+          12
+        ]
+      }
+    },
+    {
+      "id": "midnight-group",
+      "kind": "group",
+      "decision_ids": [
+        "D03"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §5",
+      "input": {
+        "same_job_pm": true,
+        "relation_evidence": [
+          11,
+          12
+        ],
+        "metadata_conflict": false,
+        "wafer_run_id": 7,
+        "proc_start": "2026-10-27 23:59:00",
+        "post_end": "2026-10-28 00:03:00",
+        "confirmed_candidates": 1,
+        "relation_kind": "explicit",
+        "identity_state": "missing"
+      },
+      "expected": {
+        "grouped": false,
+        "wafer_run_id": null
+      }
+    },
+    {
+      "id": "post-without-proof",
+      "kind": "group",
+      "decision_ids": [
+        "D03"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §5",
+      "input": {
+        "same_job_pm": true,
+        "relation_evidence": [],
+        "metadata_conflict": false,
+        "wafer_run_id": 7,
+        "confirmed_candidates": 1,
+        "relation_kind": "explicit",
+        "identity_state": "missing"
+      },
+      "expected": {
+        "grouped": false,
+        "wafer_run_id": null
+      }
+    },
+    {
+      "id": "conflicting-wafer",
+      "kind": "group",
+      "decision_ids": [
+        "D03"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §5",
+      "input": {
+        "same_job_pm": true,
+        "relation_evidence": [
+          11,
+          12
+        ],
+        "metadata_conflict": true,
+        "wafer_run_id": 7,
+        "confirmed_candidates": 1,
+        "relation_kind": "explicit",
+        "identity_state": "missing"
+      },
+      "expected": {
+        "grouped": false,
+        "wafer_run_id": null
+      }
+    },
+    {
+      "id": "different-pm",
+      "kind": "group",
+      "decision_ids": [
+        "D03"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §5",
+      "input": {
+        "same_job_pm": false,
+        "relation_evidence": [
+          11,
+          12
+        ],
+        "metadata_conflict": false,
+        "wafer_run_id": 7,
+        "confirmed_candidates": 1,
+        "relation_kind": "explicit",
+        "identity_state": "missing"
+      },
+      "expected": {
+        "grouped": false,
+        "wafer_run_id": null
+      }
+    },
+    {
+      "id": "wafer-dedup-and-priority",
+      "kind": "tiles",
+      "decision_ids": [
+        "D04"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §6",
+      "input": {
+        "groups": [
+          {
+            "wafer_run_id": "W1",
+            "runs": [
+              {
+                "pairing_status": "paired",
+                "end_status": "ABORTED",
+                "coverage": "observed",
+                "candidate_ids": [
+                  1
+                ]
+              },
+              {
+                "pairing_status": "range_cut",
+                "end_status": null,
+                "coverage": "partial",
+                "candidate_ids": []
+              }
+            ]
+          },
+          {
+            "wafer_run_id": "W2",
+            "runs": [
+              {
+                "pairing_status": "paired",
+                "end_status": "SUCCESS",
+                "coverage": "observed",
+                "candidate_ids": [
+                  2
+                ]
+              },
+              {
+                "pairing_status": "range_cut",
+                "end_status": null,
+                "coverage": "partial",
+                "candidate_ids": []
+              }
+            ]
+          },
+          {
+            "wafer_run_id": "W3",
+            "runs": [
+              {
+                "pairing_status": "paired",
+                "end_status": "SUCCESS",
+                "coverage": "observed",
+                "candidate_ids": [
+                  3,
+                  4
+                ]
+              },
+              {
+                "pairing_status": "paired",
+                "end_status": "SUCCESS",
+                "coverage": "observed",
+                "candidate_ids": [
+                  3
+                ]
+              }
+            ]
+          },
+          {
+            "wafer_run_id": "W4",
+            "runs": [
+              {
+                "pairing_status": "paired",
+                "end_status": "SUCCESS",
+                "coverage": "observed",
+                "candidate_ids": []
+              },
+              {
+                "pairing_status": "paired",
+                "end_status": "SUCCESS",
+                "coverage": "observed",
+                "candidate_ids": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "wafer_states": {
+          "W1": "interrupted",
+          "W2": "unknown",
+          "W3": "attention",
+          "W4": "clear"
+        },
+        "tiles": {
+          "total": 4,
+          "interrupted": 1,
+          "attention": 1,
+          "clear": 1,
+          "unknown": 1
+        },
+        "candidate_count": 4
+      }
+    },
+    {
+      "id": "empty-and-unrecognized-end",
+      "kind": "tiles",
+      "decision_ids": [
+        "D04"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §6",
+      "input": {
+        "groups": [
+          {
+            "wafer_run_id": "W1",
+            "runs": []
+          },
+          {
+            "wafer_run_id": "W2",
+            "runs": [
+              {
+                "pairing_status": "paired",
+                "end_status": "OTHER",
+                "coverage": "observed",
+                "candidate_ids": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "wafer_states": {
+          "W1": "unknown",
+          "W2": "unknown"
+        },
+        "tiles": {
+          "total": 2,
+          "interrupted": 0,
+          "attention": 0,
+          "clear": 0,
+          "unknown": 2
+        },
+        "candidate_count": 0
+      }
+    },
+    {
+      "id": "paired-aborted-before-ai",
+      "kind": "classification",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §7",
+      "input": {
+        "state": "not_requested",
+        "validation_passed": false,
+        "task_type": "selection",
+        "ai_classification": null,
+        "feedback": null,
+        "end_status": "ABORTED",
+        "candidate_type": "aborted"
+      },
+      "expected": {
+        "classification": null,
+        "end_status": "ABORTED",
+        "candidate_type": "aborted",
+        "feedback": null
+      }
+    },
+    {
+      "id": "valid-ai-selection",
+      "kind": "classification",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §7",
+      "input": {
+        "state": "completed",
+        "validation_passed": true,
+        "task_type": "selection_and_explanation",
+        "ai_classification": "core_error",
+        "feedback": null,
+        "end_status": "ABORTED",
+        "candidate_type": "aborted"
+      },
+      "expected": {
+        "classification": "core_error",
+        "end_status": "ABORTED",
+        "candidate_type": "aborted",
+        "feedback": null
+      }
+    },
+    {
+      "id": "unrelated-feedback-keeps-ai",
+      "kind": "classification",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §7",
+      "input": {
+        "state": "completed",
+        "validation_passed": true,
+        "task_type": "selection",
+        "ai_classification": "core_error",
+        "feedback": "unrelated",
+        "end_status": "ABORTED",
+        "candidate_type": "aborted"
+      },
+      "expected": {
+        "classification": "core_error",
+        "end_status": "ABORTED",
+        "candidate_type": "aborted",
+        "feedback": "unrelated"
+      }
+    },
+    {
+      "id": "confirmed-feedback-keeps-ai",
+      "kind": "classification",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §7",
+      "input": {
+        "state": "completed",
+        "validation_passed": true,
+        "task_type": "selection",
+        "ai_classification": "anomaly",
+        "feedback": "confirmed",
+        "end_status": "ABORTED",
+        "candidate_type": "aborted"
+      },
+      "expected": {
+        "classification": "anomaly",
+        "end_status": "ABORTED",
+        "candidate_type": "aborted",
+        "feedback": "confirmed"
+      }
+    },
+    {
+      "id": "explanation-only",
+      "kind": "classification",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §7",
+      "input": {
+        "state": "completed",
+        "validation_passed": true,
+        "task_type": "explanation",
+        "ai_classification": "core_error",
+        "feedback": null,
+        "end_status": "ABORTED",
+        "candidate_type": "aborted"
+      },
+      "expected": {
+        "classification": null,
+        "end_status": "ABORTED",
+        "candidate_type": "aborted",
+        "feedback": null
+      }
+    },
+    {
+      "id": "invalid-evidence",
+      "kind": "classification",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §7",
+      "input": {
+        "state": "completed",
+        "validation_passed": false,
+        "task_type": "selection",
+        "ai_classification": "core_error",
+        "feedback": null,
+        "end_status": "ABORTED",
+        "candidate_type": "aborted"
+      },
+      "expected": {
+        "classification": null,
+        "end_status": "ABORTED",
+        "candidate_type": "aborted",
+        "feedback": null
+      }
+    },
+    {
+      "id": "failed-ai",
+      "kind": "classification",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §7",
+      "input": {
+        "state": "failed",
+        "validation_passed": true,
+        "task_type": "selection",
+        "ai_classification": "core_error",
+        "feedback": null,
+        "end_status": "ABORTED",
+        "candidate_type": "aborted"
+      },
+      "expected": {
+        "classification": null,
+        "end_status": "ABORTED",
+        "candidate_type": "aborted",
+        "feedback": null
+      }
+    },
+    {
+      "id": "below-five",
+      "kind": "deviation",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §8",
+      "input": {
+        "value": "104.999",
+        "reference": "100",
+        "unit": "ms",
+        "reference_unit": "ms",
+        "threshold_percent": 5
+      },
+      "expected": {
+        "percent": "4.99900",
+        "candidate": false,
+        "color": "none",
+        "null_reason": null
+      }
+    },
+    {
+      "id": "exactly-five",
+      "kind": "deviation",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §8",
+      "input": {
+        "value": "105",
+        "reference": "100",
+        "unit": "ms",
+        "reference_unit": "ms",
+        "threshold_percent": 5
+      },
+      "expected": {
+        "percent": "5.00",
+        "candidate": false,
+        "color": "orange",
+        "null_reason": null
+      }
+    },
+    {
+      "id": "above-five",
+      "kind": "deviation",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §8",
+      "input": {
+        "value": "105.001",
+        "reference": "100",
+        "unit": "ms",
+        "reference_unit": "ms",
+        "threshold_percent": 5
+      },
+      "expected": {
+        "percent": "5.00100",
+        "candidate": true,
+        "color": "orange",
+        "null_reason": null
+      }
+    },
+    {
+      "id": "negative-five",
+      "kind": "deviation",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §8",
+      "input": {
+        "value": "95",
+        "reference": "100",
+        "unit": "ms",
+        "reference_unit": "ms",
+        "threshold_percent": 5
+      },
+      "expected": {
+        "percent": "-5.00",
+        "candidate": false,
+        "color": "orange",
+        "null_reason": null
+      }
+    },
+    {
+      "id": "exactly-ten",
+      "kind": "deviation",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §8",
+      "input": {
+        "value": "110",
+        "reference": "100",
+        "unit": "ms",
+        "reference_unit": "ms",
+        "threshold_percent": 5
+      },
+      "expected": {
+        "percent": "10.0",
+        "candidate": true,
+        "color": "red",
+        "null_reason": null
+      }
+    },
+    {
+      "id": "zero-observed",
+      "kind": "deviation",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §8",
+      "input": {
+        "value": "0",
+        "reference": "100",
+        "unit": "ms",
+        "reference_unit": "ms",
+        "threshold_percent": 5
+      },
+      "expected": {
+        "percent": "-100",
+        "candidate": true,
+        "color": "red",
+        "null_reason": null
+      }
+    },
+    {
+      "id": "zero-reference",
+      "kind": "deviation",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §8",
+      "input": {
+        "value": "1",
+        "reference": "0",
+        "unit": "ms",
+        "reference_unit": "ms",
+        "threshold_percent": 5
+      },
+      "expected": {
+        "percent": null,
+        "candidate": null,
+        "color": null,
+        "null_reason": "zero_reference"
+      }
+    },
+    {
+      "id": "missing-value",
+      "kind": "deviation",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §8",
+      "input": {
+        "value": null,
+        "reference": "100",
+        "unit": "ms",
+        "reference_unit": "ms",
+        "threshold_percent": 5
+      },
+      "expected": {
+        "percent": null,
+        "candidate": null,
+        "color": null,
+        "null_reason": "missing_value"
+      }
+    },
+    {
+      "id": "unit-mismatch",
+      "kind": "deviation",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "existing_contract",
+      "source": "DOMAIN_DECISIONS.md §8",
+      "input": {
+        "value": "1",
+        "reference": "1000",
+        "unit": "s",
+        "reference_unit": "ms",
+        "threshold_percent": 5
+      },
+      "expected": {
+        "percent": null,
+        "candidate": null,
+        "color": null,
+        "null_reason": "unit_mismatch"
+      }
+    },
+    {
+      "id": "metric-zero-occurrence-two",
+      "kind": "metric",
+      "decision_ids": [
+        "D05",
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §7",
+      "input": {
+        "rules_version": "domain-22-v2",
+        "evidence_refs": [
+          11
+        ],
+        "metric_key": "step.duration",
+        "occurrence": 2,
+        "value": 0,
+        "unit": "ms",
+        "null_reason": null
+      },
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "metric-null-reason",
+      "kind": "metric",
+      "decision_ids": [
+        "D05",
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §7",
+      "input": {
+        "rules_version": "domain-22-v2",
+        "evidence_refs": [
+          11
+        ],
+        "metric_key": "step.duration",
+        "occurrence": 2,
+        "value": null,
+        "unit": "ms",
+        "null_reason": "missing_boundary"
+      },
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "metric-missing-reason",
+      "kind": "metric",
+      "decision_ids": [
+        "D05",
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §7",
+      "input": {
+        "rules_version": "domain-22-v2",
+        "evidence_refs": [
+          11
+        ],
+        "metric_key": "step.duration",
+        "occurrence": 2,
+        "value": null,
+        "unit": "ms",
+        "null_reason": null
+      },
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "metric-no-evidence",
+      "kind": "metric",
+      "decision_ids": [
+        "D05",
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md §7",
+      "input": {
+        "rules_version": "domain-22-v2",
+        "evidence_refs": [],
+        "metric_key": "step.duration",
+        "occurrence": 2,
+        "value": 0,
+        "unit": "ms",
+        "null_reason": null
+      },
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "repeated-step-separate",
+      "kind": "compatibility",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "existing_contract",
+      "source": "API_SPEC.md section 7; DOMAIN_DECISIONS.md section 8",
+      "input": {
+        "observed": {
+          "recipe": "R1",
+          "process_type": "PROC",
+          "profile_version": "v1",
+          "metric_key": "step.duration",
+          "occurrence": 2,
+          "unit": "ms"
+        },
+        "baseline": {
+          "recipe": "R1",
+          "process_type": "PROC",
+          "profile_version": "v1",
+          "metric_key": "step.duration",
+          "occurrence": 1,
+          "unit": "ms"
+        }
+      },
+      "expected": {
+        "comparable": false,
+        "mismatched_fields": [
+          "occurrence"
+        ]
+      }
+    },
+    {
+      "id": "different-profile",
+      "kind": "compatibility",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "existing_contract",
+      "source": "API_SPEC.md section 7; DOMAIN_DECISIONS.md section 8",
+      "input": {
+        "observed": {
+          "recipe": "R1",
+          "process_type": "PROC",
+          "profile_version": "v2",
+          "metric_key": "step.duration",
+          "occurrence": 1,
+          "unit": "ms"
+        },
+        "baseline": {
+          "recipe": "R1",
+          "process_type": "PROC",
+          "profile_version": "v1",
+          "metric_key": "step.duration",
+          "occurrence": 1,
+          "unit": "ms"
+        }
+      },
+      "expected": {
+        "comparable": false,
+        "mismatched_fields": [
+          "profile_version"
+        ]
+      }
+    },
+    {
+      "id": "compatible-same-occurrence",
+      "kind": "compatibility",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "existing_contract",
+      "source": "API_SPEC.md section 7; DOMAIN_DECISIONS.md section 8",
+      "input": {
+        "observed": {
+          "recipe": "R1",
+          "process_type": "PROC",
+          "profile_version": "v1",
+          "metric_key": "step.duration",
+          "occurrence": 1,
+          "unit": "ms"
+        },
+        "baseline": {
+          "recipe": "R1",
+          "process_type": "PROC",
+          "profile_version": "v1",
+          "metric_key": "step.duration",
+          "occurrence": 1,
+          "unit": "ms"
+        }
+      },
+      "expected": {
+        "comparable": true,
+        "mismatched_fields": []
+      }
+    },
+    {
+      "id": "verified-file-continuation",
+      "kind": "cross_file",
+      "decision_ids": [
+        "D01"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "same_scope": true,
+        "continuation_confirmed": true,
+        "candidate_count": 1,
+        "evidence_refs": [
+          1,
+          2
+        ]
+      },
+      "expected": {
+        "linkable": true
+      }
+    },
+    {
+      "id": "filename-proximity-insufficient",
+      "kind": "cross_file",
+      "decision_ids": [
+        "D01"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "same_scope": true,
+        "continuation_confirmed": false,
+        "candidate_count": 1,
+        "evidence_refs": [
+          1,
+          2
+        ]
+      },
+      "expected": {
+        "linkable": false
+      }
+    },
+    {
+      "id": "ambiguous-cross-file-run",
+      "kind": "cross_file",
+      "decision_ids": [
+        "D01"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "same_scope": true,
+        "continuation_confirmed": true,
+        "candidate_count": 2,
+        "evidence_refs": [
+          1,
+          2
+        ]
+      },
+      "expected": {
+        "linkable": false
+      }
+    },
+    {
+      "id": "end-present-after-fourteen-minutes",
+      "kind": "timeout",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "elapsed_ms": 840000,
+        "threshold_minutes": 10,
+        "coverage": "observed",
+        "ingestion_complete": true,
+        "actual_end": true,
+        "boundary_available": false
+      },
+      "expected": {
+        "pairing_status": "paired",
+        "candidate": false
+      }
+    },
+    {
+      "id": "ingestion-not-finished",
+      "kind": "timeout",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "elapsed_ms": 900000,
+        "threshold_minutes": 10,
+        "coverage": "observed",
+        "ingestion_complete": false,
+        "actual_end": false,
+        "boundary_available": false
+      },
+      "expected": {
+        "pairing_status": "range_cut",
+        "candidate": false
+      }
+    },
+    {
+      "id": "verified-parent-end-before-timeout",
+      "kind": "timeout",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "elapsed_ms": 2000,
+        "threshold_minutes": 10,
+        "coverage": "observed",
+        "ingestion_complete": true,
+        "actual_end": false,
+        "boundary_available": true
+      },
+      "expected": {
+        "pairing_status": "boundary_only",
+        "candidate": false
+      }
+    },
+    {
+      "id": "missing-end-before-threshold-final",
+      "kind": "timeout",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "elapsed_ms": 5000,
+        "threshold_minutes": 10,
+        "coverage": "observed",
+        "ingestion_complete": true,
+        "actual_end": false,
+        "boundary_available": false
+      },
+      "expected": {
+        "pairing_status": "missing_end",
+        "candidate": false
+      }
+    },
+    {
+      "id": "reversed-observation-time",
+      "kind": "timeout",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "elapsed_ms": -1000,
+        "threshold_minutes": 10,
+        "coverage": "observed",
+        "ingestion_complete": true,
+        "actual_end": false,
+        "boundary_available": false
+      },
+      "expected": {
+        "pairing_status": "missing_end",
+        "candidate": null,
+        "null_reason": "invalid_observation_time"
+      }
+    },
+    {
+      "id": "different-parent-not-duplicate",
+      "kind": "duplicate",
+      "decision_ids": [
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "events": [
+          {
+            "id": 1,
+            "type": "run",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1"
+          },
+          {
+            "id": 2,
+            "type": "run",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P2",
+            "source_stream": "S1"
+          },
+          {
+            "id": 3,
+            "type": "end",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P2",
+            "source_stream": "S1"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "run": 2,
+          "end": 3,
+          "status": "paired"
+        },
+        {
+          "run": 1,
+          "end": null,
+          "status": "missing_end"
+        }
+      ]
+    },
+    {
+      "id": "explicit-parallel-call-identity",
+      "kind": "duplicate",
+      "decision_ids": [
+        "D01",
+        "D02"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "events": [
+          {
+            "id": 1,
+            "type": "run",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1",
+            "call_id": "A"
+          },
+          {
+            "id": 2,
+            "type": "run",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1",
+            "call_id": "B"
+          },
+          {
+            "id": 3,
+            "type": "end",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1",
+            "call_id": "A"
+          },
+          {
+            "id": 4,
+            "type": "end",
+            "job_id": 1,
+            "module": "PM1",
+            "level": "function",
+            "name": "WaitSeconds",
+            "parent_execution_id": "P1",
+            "source_stream": "S1",
+            "call_id": "B"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "run": 1,
+          "end": 3,
+          "status": "paired"
+        },
+        {
+          "run": 2,
+          "end": 4,
+          "status": "paired"
+        }
+      ]
+    },
+    {
+      "id": "post-missing-wafer-but-explicit-relation",
+      "kind": "group",
+      "decision_ids": [
+        "D03"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "same_job_pm": true,
+        "same_profile": true,
+        "relation_evidence": [
+          11,
+          12
+        ],
+        "metadata_conflict": false,
+        "wafer_run_id": 7,
+        "confirmed_candidates": 1,
+        "relation_kind": "explicit",
+        "identity_state": "missing"
+      },
+      "expected": {
+        "grouped": false,
+        "wafer_run_id": null
+      }
+    },
+    {
+      "id": "post-two-proc-candidates",
+      "kind": "group",
+      "decision_ids": [
+        "D03"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "same_job_pm": true,
+        "same_profile": true,
+        "relation_evidence": [
+          11,
+          12
+        ],
+        "metadata_conflict": false,
+        "wafer_run_id": 7,
+        "confirmed_candidates": 2,
+        "relation_kind": "explicit",
+        "identity_state": "missing"
+      },
+      "expected": {
+        "grouped": false,
+        "wafer_run_id": null
+      }
+    },
+    {
+      "id": "slot-only-is-not-wafer-identity",
+      "kind": "group",
+      "decision_ids": [
+        "D03"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "same_job_pm": true,
+        "same_profile": true,
+        "relation_evidence": [
+          11,
+          12
+        ],
+        "metadata_conflict": false,
+        "wafer_run_id": 7,
+        "confirmed_candidates": 1,
+        "relation_kind": "identity_and_sequence",
+        "identity_state": "slot_only",
+        "same_stream": true,
+        "intervening_proc": false
+      },
+      "expected": {
+        "grouped": false,
+        "wafer_run_id": null
+      }
+    },
+    {
+      "id": "confirmed-identity-and-sequence",
+      "kind": "group",
+      "decision_ids": [
+        "D03"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "same_job_pm": true,
+        "same_profile": true,
+        "relation_evidence": [
+          11,
+          12
+        ],
+        "metadata_conflict": false,
+        "wafer_run_id": 7,
+        "confirmed_candidates": 1,
+        "relation_kind": "identity_and_sequence",
+        "identity_state": "confirmed",
+        "same_stream": true,
+        "intervening_proc": false
+      },
+      "expected": {
+        "grouped": false,
+        "wafer_run_id": null
+      }
+    },
+    {
+      "id": "new-proc-breaks-inferred-post-relation",
+      "kind": "group",
+      "decision_ids": [
+        "D03"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "same_job_pm": true,
+        "same_profile": true,
+        "relation_evidence": [
+          11,
+          12
+        ],
+        "metadata_conflict": false,
+        "wafer_run_id": 7,
+        "confirmed_candidates": 1,
+        "relation_kind": "identity_and_sequence",
+        "identity_state": "confirmed",
+        "same_stream": true,
+        "intervening_proc": true
+      },
+      "expected": {
+        "grouped": false,
+        "wafer_run_id": null
+      }
+    },
+    {
+      "id": "required-post-is-missing",
+      "kind": "tiles",
+      "decision_ids": [
+        "D04"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "groups": [
+          {
+            "wafer_run_id": "W1",
+            "expected_parts_present": false,
+            "runs": [
+              {
+                "pairing_status": "paired",
+                "end_status": "SUCCESS",
+                "coverage": "observed",
+                "candidate_ids": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "wafer_states": {
+          "W1": "unknown"
+        },
+        "tiles": {
+          "total": 1,
+          "interrupted": 0,
+          "attention": 0,
+          "clear": 0,
+          "unknown": 1
+        },
+        "candidate_count": 0
+      }
+    },
+    {
+      "id": "child-abort-with-process-success",
+      "kind": "tiles",
+      "decision_ids": [
+        "D04"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "groups": [
+          {
+            "wafer_run_id": "W1",
+            "runs": [
+              {
+                "pairing_status": "paired",
+                "end_status": "SUCCESS",
+                "coverage": "observed",
+                "candidate_ids": [
+                  1
+                ],
+                "child_end_status": "ABORTED"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "wafer_states": {
+          "W1": "attention"
+        },
+        "tiles": {
+          "total": 1,
+          "interrupted": 0,
+          "attention": 1,
+          "clear": 0,
+          "unknown": 0
+        },
+        "candidate_count": 1
+      }
+    },
+    {
+      "id": "complete-success-training",
+      "kind": "training_sample",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "job_terminal": true,
+        "pairing_status": "paired",
+        "end_status": "SUCCESS",
+        "coverage": "observed",
+        "compatible": true,
+        "has_candidates": false
+      },
+      "expected": {
+        "eligible": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "aborted-training-rejected",
+      "kind": "training_sample",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "job_terminal": true,
+        "pairing_status": "paired",
+        "end_status": "ABORTED",
+        "coverage": "observed",
+        "compatible": true,
+        "has_candidates": false
+      },
+      "expected": {
+        "eligible": false,
+        "reasons": [
+          "incomplete_or_unsuccessful"
+        ]
+      }
+    },
+    {
+      "id": "partial-training-rejected",
+      "kind": "training_sample",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "job_terminal": true,
+        "pairing_status": "paired",
+        "end_status": "SUCCESS",
+        "coverage": "partial",
+        "compatible": true,
+        "has_candidates": false
+      },
+      "expected": {
+        "eligible": false,
+        "reasons": [
+          "incomplete_coverage"
+        ]
+      }
+    },
+    {
+      "id": "recovered-warning-training-needs-choice",
+      "kind": "training_sample",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "job_terminal": true,
+        "pairing_status": "paired",
+        "end_status": "SUCCESS",
+        "coverage": "observed",
+        "compatible": true,
+        "has_candidates": true
+      },
+      "expected": {
+        "eligible": false,
+        "reasons": [
+          "candidate_requires_user_selection"
+        ]
+      }
+    },
+    {
+      "id": "recovered-warning-explicitly-included",
+      "kind": "training_sample",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "job_terminal": true,
+        "pairing_status": "paired",
+        "end_status": "SUCCESS",
+        "coverage": "observed",
+        "compatible": true,
+        "has_candidates": true,
+        "explicit_include": true,
+        "include_reason": "사용자가 복구 근거 확인"
+      },
+      "expected": {
+        "eligible": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "zero-training-samples",
+      "kind": "sample_policy",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "values": []
+      },
+      "expected": {
+        "valid": false,
+        "sample_count": 0,
+        "warnings": [],
+        "sigma_available": false
+      }
+    },
+    {
+      "id": "one-training-sample",
+      "kind": "sample_policy",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "values": [
+          100
+        ]
+      },
+      "expected": {
+        "valid": true,
+        "sample_count": 1,
+        "warnings": [
+          "low_sample_count",
+          "zero_stddev"
+        ],
+        "sigma_available": false
+      }
+    },
+    {
+      "id": "two-training-samples",
+      "kind": "sample_policy",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "values": [
+          90,
+          110
+        ]
+      },
+      "expected": {
+        "valid": true,
+        "sample_count": 2,
+        "warnings": [
+          "low_sample_count"
+        ],
+        "sigma_available": true
+      }
+    },
+    {
+      "id": "five-training-samples",
+      "kind": "sample_policy",
+      "decision_ids": [
+        "D06"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md",
+      "input": {
+        "values": [
+          90,
+          95,
+          100,
+          105,
+          110
+        ]
+      },
+      "expected": {
+        "valid": true,
+        "sample_count": 5,
+        "warnings": [],
+        "sigma_available": true
+      }
+    },
+    {
+      "id": "same-unrecovered-alarm-episode",
+      "kind": "incident_merge",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "left": {
+          "job_id": "J1",
+          "process_id": "P1",
+          "execution_id": "F1",
+          "occurrence": 1,
+          "signal": "alarm:1",
+          "episode_id": "E1",
+          "anchor_confirmed": false,
+          "anchor_id": null
+        },
+        "right": {
+          "job_id": "J1",
+          "process_id": "P1",
+          "execution_id": "F1",
+          "occurrence": 1,
+          "signal": "alarm:1",
+          "episode_id": "E1",
+          "anchor_confirmed": false,
+          "anchor_id": null
+        }
+      },
+      "expected": {
+        "merge": true
+      }
+    },
+    {
+      "id": "recovered-then-recurred",
+      "kind": "incident_merge",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "left": {
+          "job_id": "J1",
+          "process_id": "P1",
+          "execution_id": "F1",
+          "occurrence": 1,
+          "signal": "alarm:1",
+          "episode_id": "E1",
+          "anchor_confirmed": false,
+          "anchor_id": null
+        },
+        "right": {
+          "job_id": "J1",
+          "process_id": "P1",
+          "execution_id": "F1",
+          "occurrence": 1,
+          "signal": "alarm:1",
+          "episode_id": "E2",
+          "anchor_confirmed": false,
+          "anchor_id": null
+        }
+      },
+      "expected": {
+        "merge": false
+      }
+    },
+    {
+      "id": "overlapping-other-process",
+      "kind": "incident_merge",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "left": {
+          "job_id": "J1",
+          "process_id": "P1",
+          "execution_id": "F1",
+          "occurrence": 1,
+          "signal": "alarm:1",
+          "episode_id": "E1",
+          "anchor_confirmed": false,
+          "anchor_id": null
+        },
+        "right": {
+          "job_id": "J1",
+          "process_id": "P2",
+          "execution_id": "F1",
+          "occurrence": 1,
+          "signal": "alarm:1",
+          "episode_id": "E1",
+          "anchor_confirmed": false,
+          "anchor_id": null
+        }
+      },
+      "expected": {
+        "merge": false
+      }
+    },
+    {
+      "id": "same-function-next-occurrence",
+      "kind": "incident_merge",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "left": {
+          "job_id": "J1",
+          "process_id": "P1",
+          "execution_id": "F1",
+          "occurrence": 1,
+          "signal": "alarm:1",
+          "episode_id": "E1",
+          "anchor_confirmed": false,
+          "anchor_id": null
+        },
+        "right": {
+          "job_id": "J1",
+          "process_id": "P1",
+          "execution_id": "F1",
+          "occurrence": 2,
+          "signal": "alarm:1",
+          "episode_id": "E1",
+          "anchor_confirmed": false,
+          "anchor_id": null
+        }
+      },
+      "expected": {
+        "merge": false
+      }
+    },
+    {
+      "id": "verified-abort-propagation",
+      "kind": "incident_merge",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "left": {
+          "job_id": "J1",
+          "process_id": "P1",
+          "execution_id": "F1",
+          "occurrence": 1,
+          "signal": "alarm:1",
+          "episode_id": "E1",
+          "anchor_confirmed": true,
+          "anchor_id": "END-P1"
+        },
+        "right": {
+          "job_id": "J1",
+          "process_id": "P1",
+          "execution_id": "F2",
+          "occurrence": 2,
+          "signal": "other",
+          "episode_id": "E1",
+          "anchor_confirmed": true,
+          "anchor_id": "END-P1"
+        }
+      },
+      "expected": {
+        "merge": true
+      }
+    },
+    {
+      "id": "context-exact-budget",
+      "kind": "context",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "retrieved": [
+          "1",
+          "2",
+          "3"
+        ],
+        "included_raw": [
+          "1"
+        ],
+        "included_summary": [
+          "2"
+        ],
+        "excluded": [
+          "3"
+        ],
+        "visible_event_ids": [
+          "1"
+        ],
+        "mandatory_ids": [
+          "1"
+        ],
+        "exclusion_reasons": {
+          "3": "unrelated"
+        },
+        "tokenizer_available": true,
+        "input_tokens": 28800,
+        "reserved_output_tokens": 1200,
+        "max_evidence_lines": 200
+      },
+      "expected": {
+        "valid": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "context-over-budget",
+      "kind": "context",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "retrieved": [
+          "1",
+          "2",
+          "3"
+        ],
+        "included_raw": [
+          "1"
+        ],
+        "included_summary": [
+          "2"
+        ],
+        "excluded": [
+          "3"
+        ],
+        "visible_event_ids": [
+          "1"
+        ],
+        "mandatory_ids": [
+          "1"
+        ],
+        "exclusion_reasons": {
+          "3": "unrelated"
+        },
+        "tokenizer_available": true,
+        "input_tokens": 28801,
+        "reserved_output_tokens": 1200,
+        "max_evidence_lines": 200
+      },
+      "expected": {
+        "valid": false,
+        "reasons": [
+          "evidence_budget_exceeded"
+        ]
+      }
+    },
+    {
+      "id": "mandatory-evidence-only-in-summary",
+      "kind": "context",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "retrieved": [
+          "1",
+          "2",
+          "3"
+        ],
+        "included_raw": [
+          "1"
+        ],
+        "included_summary": [
+          "2"
+        ],
+        "excluded": [
+          "3"
+        ],
+        "visible_event_ids": [
+          "1"
+        ],
+        "mandatory_ids": [
+          "1",
+          "2"
+        ],
+        "exclusion_reasons": {
+          "3": "unrelated"
+        },
+        "tokenizer_available": true,
+        "input_tokens": 28800,
+        "reserved_output_tokens": 1200,
+        "max_evidence_lines": 200
+      },
+      "expected": {
+        "valid": false,
+        "reasons": [
+          "mandatory_evidence_missing"
+        ]
+      }
+    },
+    {
+      "id": "summary-id-is-not-visible-raw",
+      "kind": "context",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "retrieved": [
+          "1",
+          "2",
+          "3"
+        ],
+        "included_raw": [
+          "1"
+        ],
+        "included_summary": [
+          "2"
+        ],
+        "excluded": [
+          "3"
+        ],
+        "visible_event_ids": [
+          "1",
+          "2"
+        ],
+        "mandatory_ids": [
+          "1"
+        ],
+        "exclusion_reasons": {
+          "3": "unrelated"
+        },
+        "tokenizer_available": true,
+        "input_tokens": 28800,
+        "reserved_output_tokens": 1200,
+        "max_evidence_lines": 200
+      },
+      "expected": {
+        "valid": false,
+        "reasons": [
+          "visible_ids_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "tokenizer-required",
+      "kind": "context",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "retrieved": [
+          "1",
+          "2",
+          "3"
+        ],
+        "included_raw": [
+          "1"
+        ],
+        "included_summary": [
+          "2"
+        ],
+        "excluded": [
+          "3"
+        ],
+        "visible_event_ids": [
+          "1"
+        ],
+        "mandatory_ids": [
+          "1"
+        ],
+        "exclusion_reasons": {
+          "3": "unrelated"
+        },
+        "tokenizer_available": false,
+        "input_tokens": 28800,
+        "reserved_output_tokens": 1200,
+        "max_evidence_lines": 200
+      },
+      "expected": {
+        "valid": false,
+        "reasons": [
+          "tokenizer_unavailable"
+        ]
+      }
+    },
+    {
+      "id": "verified-observation-source",
+      "kind": "citations",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "job_id": "J1",
+        "events": [
+          {
+            "job_id": "J1",
+            "event_id": "E1",
+            "source_module": "VALUE_INTERLOCK"
+          },
+          {
+            "job_id": "J1",
+            "event_id": "E2",
+            "source_module": "Submodule8"
+          }
+        ],
+        "included_raw": [
+          "E1"
+        ],
+        "citations": [
+          {
+            "job_id": "J1",
+            "event_id": "E1"
+          }
+        ],
+        "first_event_id": "E1",
+        "llm_source_module": "VALUE_INTERLOCK",
+        "llm_terminal_status": "ABORTED",
+        "observed_terminal_status": "ABORTED",
+        "claims_physical_cause": false
+      },
+      "expected": {
+        "citations_valid": true,
+        "resolved_source": "VALUE_INTERLOCK",
+        "source_module_conflict": false,
+        "needs_review": false,
+        "physical_cause": "unconfirmed"
+      }
+    },
+    {
+      "id": "source-module-corrected-from-original",
+      "kind": "citations",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "job_id": "J1",
+        "events": [
+          {
+            "job_id": "J1",
+            "event_id": "E1",
+            "source_module": "VALUE_INTERLOCK"
+          },
+          {
+            "job_id": "J1",
+            "event_id": "E2",
+            "source_module": "Submodule8"
+          }
+        ],
+        "included_raw": [
+          "E1"
+        ],
+        "citations": [
+          {
+            "job_id": "J1",
+            "event_id": "E1"
+          }
+        ],
+        "first_event_id": "E1",
+        "llm_source_module": "Submodule8",
+        "llm_terminal_status": "ABORTED",
+        "observed_terminal_status": "ABORTED",
+        "claims_physical_cause": false
+      },
+      "expected": {
+        "citations_valid": true,
+        "resolved_source": "VALUE_INTERLOCK",
+        "source_module_conflict": true,
+        "needs_review": false,
+        "physical_cause": "unconfirmed"
+      }
+    },
+    {
+      "id": "summary-only-id-rejected",
+      "kind": "citations",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "job_id": "J1",
+        "events": [
+          {
+            "job_id": "J1",
+            "event_id": "E1",
+            "source_module": "VALUE_INTERLOCK"
+          },
+          {
+            "job_id": "J1",
+            "event_id": "E2",
+            "source_module": "Submodule8"
+          }
+        ],
+        "included_raw": [
+          "E1"
+        ],
+        "citations": [
+          {
+            "job_id": "J1",
+            "event_id": "E2"
+          }
+        ],
+        "first_event_id": "E2",
+        "llm_source_module": "VALUE_INTERLOCK",
+        "llm_terminal_status": "ABORTED",
+        "observed_terminal_status": "ABORTED",
+        "claims_physical_cause": false
+      },
+      "expected": {
+        "citations_valid": false,
+        "resolved_source": null,
+        "source_module_conflict": false,
+        "needs_review": true,
+        "physical_cause": "unconfirmed"
+      }
+    },
+    {
+      "id": "foreign-job-citation-rejected",
+      "kind": "citations",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "job_id": "J1",
+        "events": [
+          {
+            "job_id": "J1",
+            "event_id": "E1",
+            "source_module": "VALUE_INTERLOCK"
+          },
+          {
+            "job_id": "J1",
+            "event_id": "E2",
+            "source_module": "Submodule8"
+          }
+        ],
+        "included_raw": [
+          "E1"
+        ],
+        "citations": [
+          {
+            "job_id": "J2",
+            "event_id": "E1"
+          }
+        ],
+        "first_event_id": "E1",
+        "llm_source_module": "VALUE_INTERLOCK",
+        "llm_terminal_status": "ABORTED",
+        "observed_terminal_status": "ABORTED",
+        "claims_physical_cause": false
+      },
+      "expected": {
+        "citations_valid": false,
+        "resolved_source": null,
+        "source_module_conflict": false,
+        "needs_review": true,
+        "physical_cause": "unconfirmed"
+      }
+    },
+    {
+      "id": "ai-cannot-change-aborted-to-success",
+      "kind": "citations",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "job_id": "J1",
+        "events": [
+          {
+            "job_id": "J1",
+            "event_id": "E1",
+            "source_module": "VALUE_INTERLOCK"
+          },
+          {
+            "job_id": "J1",
+            "event_id": "E2",
+            "source_module": "Submodule8"
+          }
+        ],
+        "included_raw": [
+          "E1"
+        ],
+        "citations": [
+          {
+            "job_id": "J1",
+            "event_id": "E1"
+          }
+        ],
+        "first_event_id": "E1",
+        "llm_source_module": "VALUE_INTERLOCK",
+        "llm_terminal_status": "SUCCESS",
+        "observed_terminal_status": "ABORTED",
+        "claims_physical_cause": false
+      },
+      "expected": {
+        "citations_valid": true,
+        "resolved_source": "VALUE_INTERLOCK",
+        "source_module_conflict": false,
+        "needs_review": true,
+        "physical_cause": "unconfirmed"
+      }
+    },
+    {
+      "id": "valid-citation-is-not-hw-proof",
+      "kind": "citations",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "job_id": "J1",
+        "events": [
+          {
+            "job_id": "J1",
+            "event_id": "E1",
+            "source_module": "VALUE_INTERLOCK"
+          },
+          {
+            "job_id": "J1",
+            "event_id": "E2",
+            "source_module": "Submodule8"
+          }
+        ],
+        "included_raw": [
+          "E1"
+        ],
+        "citations": [
+          {
+            "job_id": "J1",
+            "event_id": "E1"
+          }
+        ],
+        "first_event_id": "E1",
+        "llm_source_module": "VALUE_INTERLOCK",
+        "llm_terminal_status": "ABORTED",
+        "observed_terminal_status": "ABORTED",
+        "claims_physical_cause": true
+      },
+      "expected": {
+        "citations_valid": true,
+        "resolved_source": "VALUE_INTERLOCK",
+        "source_module_conflict": false,
+        "needs_review": true,
+        "physical_cause": "unconfirmed"
+      }
+    },
+    {
+      "id": "end-missing-not-proof-of-log-cutoff",
+      "kind": "p2_observation",
+      "decision_ids": [
+        "D02",
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "actual_end": false,
+        "ingestion_complete": true,
+        "cutoff_evidence_refs": []
+      },
+      "expected": {
+        "end_not_recorded": true,
+        "ingestion_incomplete": false,
+        "log_cutoff_suspected": false,
+        "physical_cause": "unconfirmed"
+      }
+    },
+    {
+      "id": "ingestion-open-not-log-cutoff",
+      "kind": "p2_observation",
+      "decision_ids": [
+        "D02",
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "actual_end": false,
+        "ingestion_complete": false,
+        "cutoff_evidence_refs": []
+      },
+      "expected": {
+        "end_not_recorded": true,
+        "ingestion_incomplete": true,
+        "log_cutoff_suspected": false,
+        "physical_cause": "unconfirmed"
+      }
+    },
+    {
+      "id": "separate-cutoff-evidence",
+      "kind": "p2_observation",
+      "decision_ids": [
+        "D02",
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "actual_end": false,
+        "ingestion_complete": true,
+        "cutoff_evidence_refs": [
+          5
+        ]
+      },
+      "expected": {
+        "end_not_recorded": true,
+        "ingestion_incomplete": false,
+        "log_cutoff_suspected": true,
+        "physical_cause": "unconfirmed"
+      }
+    },
+    {
+      "id": "fingerprint-object-order-stable",
+      "kind": "fingerprint",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "left": {
+          "job": "J1",
+          "incident": "I1",
+          "purpose": "selection_and_explanation",
+          "profile": "V1",
+          "baseline": null,
+          "model": {
+            "name": "M1"
+          },
+          "prompt": "P2",
+          "context": "C1",
+          "rules": "domain-22-v2",
+          "visible": [
+            "E1"
+          ],
+          "snapshot": "S1",
+          "budget": {
+            "input_limit": 30000,
+            "reserved_output": 1200
+          }
+        },
+        "right": {
+          "budget": {
+            "input_limit": 30000,
+            "reserved_output": 1200
+          },
+          "snapshot": "S1",
+          "visible": [
+            "E1"
+          ],
+          "rules": "domain-22-v2",
+          "context": "C1",
+          "prompt": "P2",
+          "model": {
+            "name": "M1"
+          },
+          "baseline": null,
+          "profile": "V1",
+          "purpose": "selection_and_explanation",
+          "incident": "I1",
+          "job": "J1"
+        }
+      },
+      "expected": {
+        "same": true
+      }
+    },
+    {
+      "id": "fingerprint-baseline-version-change",
+      "kind": "fingerprint",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "left": {
+          "job": "J1",
+          "incident": "I1",
+          "purpose": "selection_and_explanation",
+          "profile": "V1",
+          "baseline": null,
+          "model": {
+            "name": "M1"
+          },
+          "prompt": "P2",
+          "context": "C1",
+          "rules": "domain-22-v2",
+          "visible": [
+            "E1"
+          ],
+          "snapshot": "S1",
+          "budget": {
+            "input_limit": 30000,
+            "reserved_output": 1200
+          }
+        },
+        "right": {
+          "job": "J1",
+          "incident": "I1",
+          "purpose": "selection_and_explanation",
+          "profile": "V1",
+          "baseline": "B1:V2",
+          "model": {
+            "name": "M1"
+          },
+          "prompt": "P2",
+          "context": "C1",
+          "rules": "domain-22-v2",
+          "visible": [
+            "E1"
+          ],
+          "snapshot": "S1",
+          "budget": {
+            "input_limit": 30000,
+            "reserved_output": 1200
+          }
+        }
+      },
+      "expected": {
+        "same": false
+      }
+    },
+    {
+      "id": "fingerprint-context-version-change",
+      "kind": "fingerprint",
+      "decision_ids": [
+        "D05"
+      ],
+      "basis": "delegated_decision",
+      "source": "DOMAIN_DECISIONS.md; P2_INTEGRATION_DECISIONS.md",
+      "input": {
+        "left": {
+          "job": "J1",
+          "incident": "I1",
+          "purpose": "selection_and_explanation",
+          "profile": "V1",
+          "baseline": null,
+          "model": {
+            "name": "M1"
+          },
+          "prompt": "P2",
+          "context": "C1",
+          "rules": "domain-22-v2",
+          "visible": [
+            "E1"
+          ],
+          "snapshot": "S1",
+          "budget": {
+            "input_limit": 30000,
+            "reserved_output": 1200
+          }
+        },
+        "right": {
+          "job": "J1",
+          "incident": "I1",
+          "purpose": "selection_and_explanation",
+          "profile": "V1",
+          "baseline": null,
+          "model": {
+            "name": "M1"
+          },
+          "prompt": "P2",
+          "context": "C2",
+          "rules": "domain-22-v2",
+          "visible": [
+            "E1"
+          ],
+          "snapshot": "S1",
+          "budget": {
+            "input_limit": 30000,
+            "reserved_output": 1200
+          }
+        }
+      },
+      "expected": {
+        "same": false
+      }
+    }
+  ],
+  "peer_reviewers": [],
+  "authorization": {
+    "source": "user_message",
+    "date": "2026-10-27",
+    "instructions": {
+      "D01": "너가 추천한대로 진행해줘.",
+      "D02": "너가 알아서 제일 좋은 방향으로 진행해줘.",
+      "D03": "너가 알아서 제일 좋은 방향으로 진행해줘.",
+      "D04": "너가 알아서 제일 좋은 방향으로 진행해줘.",
+      "D05": "P2_INCIDENT_ANALYSIS_DESIGN.md를 같이 보내줄게. 이걸 참고해서 너가 알아서 제일 좋은 방향으로 진행해줘.",
+      "D06": "너가 알아서 제일 좋은 방향으로 진행해줘."
+    }
+  },
+  "p2_source_sha256": "ca5dfda764d9c77d54dafbfbad919510dadba9c9874826c54142ec72b38d5973",
+  "case_count": 99
+}

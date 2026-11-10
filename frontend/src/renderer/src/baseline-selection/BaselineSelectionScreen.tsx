@@ -1,0 +1,55 @@
+import { SherlogSelect } from '../components/ui/select'
+import { AnalysisFooter } from '../components/AnalysisWizard'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { InfoIcon, PlusIcon } from 'lucide-react'
+import { AnalysisSteps } from '../components/AnalysisSteps'
+import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert'
+import { Badge } from '../components/ui/badge'
+import { Button } from '../components/ui/button'
+import { Card } from '../components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog'
+import { formatDate } from '../log-selection/calendar.ts'
+import type { ReadingSelection } from '../parsing-profile/types.ts'
+import { BaselineModel } from './model.ts'
+import { scopeKey, type BaselineAdapter, type ComparisonSelection, type RecipeScope, type BaselineOption } from './types.ts'
+import './style.css'
+
+export function BaselineSelectionScreen({ reading, adapter, onBack, onLogs, onCreate, createdBaseline, onNext }: { reading: ReadingSelection; adapter: BaselineAdapter; onBack: () => void; onLogs: () => void; onCreate?: (row: RecipeScope) => void; createdBaseline?: BaselineOption; onNext?: (selection: ComparisonSelection) => void }) {
+  const [model] = useState(() => new BaselineModel(adapter, reading))
+  const state = useSyncExternalStore(model.subscribe, model.snapshot)
+  const [handoff, setHandoff] = useState<ComparisonSelection | null>(null)
+  useEffect(() => { void model.load(); return model.dispose }, [model])
+  useEffect(() => { setHandoff(null) }, [state.catalog])
+  useEffect(() => { if (createdBaseline) model.useCreatedBaseline(createdBaseline) }, [model, createdBaseline])
+  const blocked = model.blockedReason()
+  const moduleName = reading.logs.moduleId.replace(/^module/, 'Module')
+  const selectedCount = Object.values(state.selected).filter(Boolean).length
+  function next() { const selection = model.selection(); if (selection) { setHandoff(selection); onNext?.(selection) } }
+  return <main className="selection-main profile-main baseline-main">
+    <h1 className="title-1" tabIndex={-1}>새 분석 · 비교 기준</h1>
+    <AnalysisSteps current={3} logLabel={`${formatDate(reading.logs.date)} · ${moduleName}`} profileLabel={`${reading.profile.name} v${reading.profile.version}`} onLogs={onLogs} onProfile={onBack} />
+    <Alert role="note" className="selection-preview"><InfoIcon aria-hidden="true" /><AlertTitle>비교 기준 데이터는 목업</AlertTitle></Alert>
+    <Card role="region" className="selection-panel baseline-panel" aria-labelledby="baseline-table-title">
+      <div className="baseline-panel-heading"><h2 id="baseline-table-title" className="title-3">레시피별 정상 기준</h2><span className="caption"><Badge variant="outline">선택</Badge> 이 폴더에서 찾은 레시피·공정 {state.catalog?.recipes.length ?? '—'}개 · 목업</span></div>
+
+      {state.loading && <p role="status">레시피와 정상 기준 불러오는 중…</p>}
+      {state.error && <Alert variant="destructive"><AlertTitle>비교 기준 조회 실패</AlertTitle><AlertDescription>{state.error}<Button variant="secondary" onClick={() => void model.load()}>비교 기준 다시 조회</Button></AlertDescription></Alert>}
+      {state.catalog && !state.catalog.recipes.length && <p role="status">확인된 레시피 없음 · 정상 기준 없이 진행 가능</p>}
+      {state.catalog && state.catalog.recipes.length > 0 && <div className="baseline-table-scroll"><table className="sl-table baseline-table" aria-label="레시피별 목업 정상 기준"><thead><tr><th scope="col">레시피 · 공정</th><th scope="col">이 폴더 실행</th><th scope="col">정상 기준</th><th scope="col">학습 실행</th><th scope="col">기준 관리</th></tr></thead><tbody>
+        {state.catalog.recipes.map(row => {
+          const key = scopeKey(row); const options = model.options(row); const selected = options.find(item => item.id === state.selected[key])
+          return <tr key={key}><th scope="row" className="is-mono">{row.recipe}<span className="baseline-process caption">{row.processType}</span></th><td>{row.executionCount}회 · 목업</td><td>
+            <div className="baseline-select-cell"><SherlogSelect aria-label={`${row.recipe} ${row.processType} 정상 기준`} value={state.selected[key] || ''} onChange={event => { setHandoff(null); model.choose(key, event.target.value || null) }}><option value="">비교하지 않기</option>{options.map(item => <option key={item.id} value={item.id}>{item.name} v{item.version}</option>)}</SherlogSelect>
+              {!options.length && <span className="caption baseline-no-option">호환되는 정상 기준 없음</span>}
+            </div>
+          </td><td>{selected ? <Dialog><DialogTrigger asChild><Button variant="ghost" size="sm" aria-label={`${row.recipe} ${row.processType} 학습 정보 보기`}>{selected.trainingCount}회 사용 · {selected.excludedCount}회 제외</Button></DialogTrigger><DialogContent className="profile-dialog baseline-dialog"><DialogHeader><DialogTitle>정상 기준 학습 정보 · 목업</DialogTitle><DialogDescription>{selected.name} v{selected.version} · {moduleName} · {row.recipe} · {row.processType}</DialogDescription></DialogHeader><p>학습 {selected.trainingCount}회 · 제외 {selected.excludedCount}회</p></DialogContent></Dialog> : '—'}</td><td><Button variant="outline" size="sm" className="baseline-create-button" disabled={!onCreate || Boolean(blocked)} aria-label={`${row.recipe} ${row.processType} 정상 기준 만들기`} onClick={() => onCreate?.(row)}><PlusIcon aria-hidden="true" />정상 기준 만들기</Button></td></tr>
+        })}
+      </tbody></table></div>}
+
+      {state.catalog && <section className="baseline-inline-choice" role="region" aria-label="이번 비교 선택"><h3 className="label-2">이번 분석</h3><p className="caption">{formatDate(reading.logs.date)} · {moduleName} · {reading.profile.name} v{reading.profile.version} · {reading.alarm.include ? 'Alarm 포함' : 'Alarm 제외'}</p><ul>{state.catalog.recipes.map(row => <li key={scopeKey(row)}><span className="mono-2">{row.recipe} · {row.processType}</span><span> → {model.options(row).find(item => item.id === state.selected[scopeKey(row)])?.name || '비교 안 함'}</span></li>)}</ul></section>}
+      {state.catalog && <p role="status" className="baseline-summary">이번 분석 · {selectedCount}/{state.catalog.recipes.length}개 레시피·공정 범위 비교{selectedCount === 0 ? ' · 명시적인 오류만 확인' : ''}</p>}
+    </Card>
+    <AnalysisFooter className="selection-footer profile-footer wizard-navigation-footer baseline-footer"><span className="profile-footer-rule" aria-hidden="true"><span /></span><Button variant="secondary" size="lg" aria-label="이전 · 파싱 기준" onClick={onBack}>이전</Button>{blocked && <p id="baseline-next-reason" className="caption" role="status">{blocked}</p>}<div className="wizard-forward-actions"><Button size="lg" disabled={Boolean(blocked)} aria-describedby={blocked ? 'baseline-next-reason' : undefined} onClick={next}>다음</Button></div></AnalysisFooter>
+    {!onNext && handoff && <Card className="selection-panel" role="region" aria-label="확인 단계 전달값"><h2 className="title-3">④로 보낼 선택 준비됨 · 목업</h2><p>{handoff.explicitErrorsOnly ? '모든 범위 비교 안 함' : `${handoff.choices.filter(item => item.baseline).length}개 범위 정상 기준 비교`} · {handoff.reading.alarm.include ? 'Alarm 포함' : 'Alarm 제외'}</p><ul>{handoff.choices.map(item => <li key={scopeKey(item)}>{item.recipe} · {item.processType} → {item.baseline ? `${item.baseline.name} v${item.baseline.version}` : '비교 안 함'}</li>)}</ul><Button variant="secondary" onClick={() => setHandoff(null)}>비교 기준 계속 확인</Button></Card>}
+  </main>
+}

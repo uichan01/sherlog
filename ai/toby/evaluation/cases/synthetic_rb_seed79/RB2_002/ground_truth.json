@@ -1,0 +1,32 @@
+{
+  "scenario_id": "RB2_002",
+  "scenario_type": "pc_shutdown_incomplete_log",
+  "target_process_start_event_id": "EVT-0001",
+  "has_core_error": false,
+  "core_error_ids": [],
+  "first_anomaly_event_id": "EVT-0053",
+  "investigation_targets": [
+    {
+      "step_number": 2,
+      "submodule": "Submodule10",
+      "function": "FUNCTION29"
+    }
+  ],
+  "evidence_event_ids": [
+    "EVT-0052",
+    "EVT-0053"
+  ],
+  "propagation_event_ids": [],
+  "recovered_error_ids": [],
+  "related_alarm_event_ids": [],
+  "anomaly_details": {
+    "type": "abrupt_log_cutoff",
+    "open_function_run_event_id": "EVT-0052",
+    "open_subfunction_start_event_id": "EVT-0053",
+    "cause_is_hypothesis": true
+  },
+  "expected_process_status": "INTERRUPTED",
+  "ground_truth_scope": "synthetic_scenario",
+  "hardware_root_cause_verified": false,
+  "synthetic_assumption": true
+}

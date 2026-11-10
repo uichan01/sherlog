@@ -1,0 +1,283 @@
+workflow:
+  # 새 커밋이 오면 옛 파이프라인의 interruptible 잡만 취소 (-350). 기본값(conservative)은 interruptible: false인 preview-deploy가
+  # 시작된 dev 파이프라인을 통째로 남겨서, 미리보기가 기다리지 않는 backend-slow(약 15분)가 머지마다 끝까지 돌며 러너 자리를 쌓아 먹는다
+  auto_cancel: { on_new_commit: interruptible }
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
+    # feat/* push는 돌리지 않는다 (-117에서 넣었다가 뺌). 대부분 push 직후 MR이 열려 같은 커밋을 두 번 돌렸고,
+    # MR · dev 잡이 기다리는 동안 러너 자리의 36%를 차지했다 (10/29 ~ 10/30 측정). 병합 관문은 MR 파이프라인
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+stages: [test, deploy, package]
+
+default:
+  interruptible: true                   # 같은 브랜치 · MR · dev에 새 커밋이 오면 옛 파이프라인 잡은 취소해도 된다 (배포만 예외)
+
+# dev 머지 결과가 MR 브랜치(두 번째 부모)와 파일까지 같으면 그 내용은 MR 파이프라인에서 이미 통과했다 (Pipelines must succeed)
+# → 테스트 잡은 바로 성공, 배포 · 알림은 그대로 (-160). 다르면(그사이 dev가 앞서 나감) 평소대로 테스트. 10/25 ~ 10/30 머지 104번 중 71번이 같음
+tested-in-mr:
+  stage: .pre
+  image: { name: zricethezav/gitleaks:v8.30.1, entrypoint: [""] }   # git이 들어 있고 secrets 잡이 이미 받아 둔 이미지
+  allow_failure: true                   # 판정이 실패하면 변수가 없어 평소대로 테스트
+  variables: { GIT_DEPTH: "2" }         # 머지 커밋과 두 부모
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
+  script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    # 비상 모드(SKIP_BE_TESTS_IN_MR, 아래 backend)에는 MR이 BE 테스트를 건너뛰었으므로 "MR에서 통과"로 보지 않는다
+    - if [ "$SKIP_BE_TESTS_IN_MR" != true ] && git rev-parse -q --verify HEAD^2 > /dev/null && git diff --quiet HEAD^2 HEAD; then echo TESTED_IN_MR=1; else echo TESTED_IN_MR=0; fi | tee tested.env
+  artifacts: { reports: { dotenv: tested.env } }   # 뒤 단계 잡에 환경 변수로 들어감
+
+.skip-if-tested-in-mr:
+  before_script:                        # before_script와 script는 한 셸이라 exit 0이면 script 없이 성공
+    - '[ "$TESTED_IN_MR" != 1 ] || { echo "MR 파이프라인에서 같은 내용이 이미 통과 — 건너뜀 (tested-in-mr 잡)"; exit 0; }'
+
+# backend · frontend는 테스트가 읽는 경로가 바뀔 때만 (문서만 바뀐 MR은 api-contract만 돈다). 태그 · Run pipeline은 항상
+backend:
+  extends: .skip-if-tested-in-mr
+  stage: test
+  image: python:3.14.10-slim               # 운영/개발 기준 Python 3.14.10과 맞춤
+  rules:
+    # 비상 모드 (-346, CI 변수 SKIP_BE_TESTS_IN_MR=true): MR에서는 건너뛰고(각자 로컬 pytest), dev 머지 뒤에는 바뀐 경로와 상관없이 돌린다.
+    # dev 파이프라인은 다음 머지에 취소되므로 changes로 거르면 취소된 머지의 BE 변경이 검사 없이 지나갈 수 있다
+    - if: $SKIP_BE_TESTS_IN_MR == "true" && $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - if: $SKIP_BE_TESTS_IN_MR == "true" && $CI_PIPELINE_SOURCE == "push"
+    - changes:
+        - .python-version
+        - .gitlab-ci.yml
+        - backend/**/*
+        - ai/toby/**/*                  # BE provider tests import the sibling Toby package
+        - docs/api/**/*                 # 계약 검사 테스트
+        - docs/architecture/**/*        # test_sqlite_schema가 테이블 정의 문서와 대조
+        - docs/requirements/DOMAIN_REVIEW_CASES.json   # test_pairing · test_ordering 정답 예제
+        - scripts/domain_review_reference.py           # test_incidents metrics 검사
+        - log_generator/**/*
+        - dummy_logs/**/*
+        - sample_log/0/**/*            # 검증된 복합 합성 사례만 허용
+        - sample_log/1/**/*            # 하루치 수치 이력 탐색 합성 사례
+        - sample_log/2/**/*            # 센서 자동 감지·다수 편차 합성 사례
+        - synthetic_logs/**/*         # test_site_generator가 저장소의 팀 세트를 생성기 출력과 대조
+  variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip" }
+  cache: { key: pip, paths: [.pip] }
+  script:
+    - cd backend
+    - pip install -r requirements-dev.lock
+    - pytest --junitxml=junit.xml
+  artifacts:
+    when: always                        # 실패해도 Tests 탭에 어느 테스트가 깨졌는지 남김
+    reports: { junit: backend/junit.xml }
+
+# 오래 걸리는 테스트(pytest -m slow: tests/slow_tests.txt의 1초 넘는 테스트 222개 -350, CSV 10만 행 내보내기 -116, 생성기 시나리오 e2e -183)는
+# 병합을 막지 않고 병합 뒤에 잡는다 (-350, 11/06 MR backend 20분 → 리스크 감수 팀 결정):
+#   MR은 ▶ 버튼(누르면 돌고 실패해도 병합은 됨) · dev 병합 · 태그 · Run pipeline은 항상, tested-in-mr로 건너뛰지도 않음(MR에서 안 돌았으니까)
+#   실패하면 MM 실패 카드. 미리보기 배포는 이 잡을 기다리지 않는다(preview-deploy needs)
+backend-slow:
+  extends: backend
+  before_script: []                     # .skip-if-tested-in-mr 끄기
+  rules:
+    - if: $SKIP_BE_TESTS_IN_MR == "true" && $CI_PIPELINE_SOURCE == "merge_request_event"   # 비상 모드 (-346, backend 참고)
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual
+      allow_failure: true               # rules의 manual은 기본 false라 안 누르면 파이프라인이 blocked로 멈춘다
+    - when: on_success
+  script:
+    - cd backend
+    - pip install -r requirements-dev.lock
+    - pytest -m slow --junitxml=junit.xml
+
+frontend:
+  extends: .skip-if-tested-in-mr
+  stage: test
+  image: node:24-slim                   # package.json engines >=22.12
+  rules:
+    - changes:
+        - .gitlab-ci.yml
+        - frontend/**/*
+        - docs/api/**/*                 # API 타입 생성 · 프로토콜 테스트
+        - docs/design/**/*              # tokens.css · components.css import
+  variables: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }   # 웹 검사에는 Electron 실행 파일이 필요 없다
+  cache: { key: { files: [frontend/package-lock.json] }, paths: [frontend/.npm] }
+  script:
+    - cd frontend
+    - npm ci --cache .npm --no-audit --no-fund
+    - npm run test:model
+    - npm run test:bridge:unit
+    - npm run build:web                 # typecheck 포함
+
+api-contract:                           # 조건 없이 항상 — 파이프라인에 잡이 하나는 있어야 Pipelines must succeed로 병합된다
+  extends: .skip-if-tested-in-mr
+  stage: test
+  image: python:3.14.10-slim
+  variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip" }
+  cache: { key: pip, paths: [.pip] }    # backend와 같은 lock이라 캐시를 같이 쓴다
+  script:
+    - pip install -r backend/requirements-dev.lock
+    - python scripts/check_api_contract.py
+    - python -m unittest discover -s scripts -p test_api_contract.py
+    - python scripts/api_query_reference.py
+    - python scripts/domain_review_reference.py
+    - python -m unittest discover -s scripts -p test_domain_review.py
+    - python -m unittest discover -s scripts -p test_windows_backend.py
+    - python -m unittest discover -s .gitlab -p "test_*.py"
+
+# MR AI 리뷰 (S15P31B107-101): 찾기 1번 + 검증 1번 → MR 댓글 하나를 고쳐 씀. 형식 · 기준은 .gitlab/ai_review.py · REVIEW.md
+# 막지 않음(allow_failure). 끄기: CI 변수 AI_REVIEW_ENABLED를 true 말고 다른 값으로 — MR 없이 바로 꺼진다
+# Claude는 Claude Code 구독 토큰(CLAUDE_CODE_OAUTH_TOKEN, 11월 말 좌석 회수까지)으로 부른다 — API 크레딧을 받을 수 없어서
+# 비밀 변수 2개는 Environment scope `ai-review` → 이 잡에만 들어간다 (다른 잡 · 의존성 설치 스크립트는 못 읽음)
+ai-review:
+  stage: test
+  image: python:3.14.10-slim
+  allow_failure: true
+  environment: { name: ai-review, action: prepare }   # 배포가 아니라 변수 범위용
+  rules:
+    - if: $AI_REVIEW_ENABLED != "true"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:                          # 문서만 바뀐 MR은 건너뜀
+        - .gitlab-ci.yml
+        - .gitlab/**/*
+        - backend/**/*
+        - frontend/**/*
+        - scripts/**/*
+        - log_generator/**/*
+        - deploy/**/*
+  variables: { DISABLE_AUTOUPDATER: "1", CLAUDE_CODE_VERSION: "2.1.312" }
+  # Claude Code 실행 파일을 러너 캐시에 둔다 (-148): 설치(apt-get 10초 + 내려받기 23초)는 캐시가 없을 때만.
+  # 버전을 올리면 키가 바뀌어 새로 설치된다. 캐시 저장은 리뷰가 끝난 뒤라 댓글 시점을 늦추지 않음
+  cache: { key: "claude-code-$CLAUDE_CODE_VERSION", paths: [.claude-code/] }
+  script:
+    - |
+      if ! .claude-code/claude --version 2>/dev/null | grep -q "$CLAUDE_CODE_VERSION"; then   # 캐시가 없거나 깨졌으면 설치
+        apt-get update -qq && apt-get install -y -qq curl > /dev/null
+        curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_CODE_VERSION"
+        mkdir -p .claude-code && cp -L "$HOME/.local/bin/claude" .claude-code/claude
+      fi
+    - export PATH="$CI_PROJECT_DIR/.claude-code:$PATH"
+    - python .gitlab/ai_review.py
+
+# 키 · 실제 설비 로그 커밋 막기 (S15P31B107-141): MR의 커밋들을 gitleaks로 검사 + 허용한 합성 경로 밖에 *.log가 추가되면 실패.
+# sample_log/0/·sample_log/1/·sample_log/2/는 합성 검증 사례만 허용. synthetic_logs/team/은 생성기 출력과 파일 목록·바이트까지 대조한다 (-306).
+# 막는 잡이다(allow_failure 없음). dev는 MR로만 들어오므로 MR에서만 돈다. 오탐이면 docs/CI_PIPELINE.md 3장
+secrets:
+  stage: test
+  image: { name: zricethezav/gitleaks:v8.30.1, entrypoint: [""] }
+  variables: { GIT_DEPTH: "0" }         # MR 시작 커밋까지 있어야 범위를 잡는다 (리포 25MB라 전체 clone도 몇 초)
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - RANGE="$CI_MERGE_REQUEST_DIFF_BASE_SHA..$CI_COMMIT_SHA"
+    - gitleaks git --no-banner --redact --log-opts="$RANGE" .   # --redact: 찾은 값은 로그에 가려서 찍음
+    # 커밋마다 본다(중간에 넣었다 뺀 로그도) · quotePath=false: 한글 경로가 "\355..."로 감싸여 .log$를 빠져나가지 않게
+    - LOGS=$(git -c core.quotePath=false log --no-renames --diff-filter=A --name-only --format= "$RANGE" | grep -E '\.log$' | grep -v -E '^(dummy_logs/|synthetic_logs/team/|sample_log/0/|sample_log/1/|sample_log/2/)' | sort -u || true)
+    - '[ -z "$LOGS" ] || { echo "허용된 합성 로그 경로(dummy_logs/ · synthetic_logs/team/ · sample_log/0/ · sample_log/1/ · sample_log/2/) 밖에 로그 파일이 추가됨 (실제 설비 로그는 커밋 금지):"; echo "$LOGS"; exit 1; }'
+
+windows-backend-bundle:
+  extends: .skip-if-tested-in-mr
+  stage: test
+  image: python:3.14.10-slim
+  rules:
+    - changes:
+        - .python-version
+        - .gitlab-ci.yml
+        - backend/**/*
+        - ai/toby/**/*                  # bundled AI source inventory is verified too
+        - deploy/windows/**/*
+        - scripts/build_windows_backend.py
+        - frontend/scripts/check-backend-bundle.cjs
+  script:
+    - python scripts/build_windows_backend.py
+    - python scripts/build_windows_backend.py --verify
+    - python scripts/build_windows_backend.py --offline --output .build/windows/offline-backend
+  # Verify Linux assembly only; no installer, release or binary artifact upload.
+
+preview-deploy:
+  stage: deploy
+  tags: [ec2-deploy]
+  resource_group: preview
+  interruptible: false                  # 배포 도중에 끊기면 미리보기가 반쯤 바뀐 채로 남는다
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
+  needs:                                # backend-slow(약 15분)는 기다리지 않는다 (-350). 나머지 테스트 잡은 경로 조건이 있어 optional
+    - { job: api-contract }
+    - { job: backend, optional: true }
+    - { job: frontend, optional: true }
+    - { job: windows-backend-bundle, optional: true }
+  script:
+    - docker compose -f deploy/preview/compose.yml up -d --build --remove-orphans --wait
+  after_script:                         # 실패했을 때만 컨테이너 상태 · 로그를 잡 로그에 (팀원은 서버에 못 들어가니까)
+    - '[ "$CI_JOB_STATUS" = success ] || docker compose -f deploy/preview/compose.yml ps -a'
+    - '[ "$CI_JOB_STATUS" = success ] || docker compose -f deploy/preview/compose.yml logs --tail=80'
+  environment:
+    name: preview
+    url: https://k15b107.p.ssafy.io
+
+# Windows 설치파일 (S15P31B107-99): Windows PC 없이 EC2에서 만든다. 번들 구성은 docs/WINDOWS_PACKAGING.md (-88)
+# MR · Run pipeline에서는 package-backend 버튼을 누를 때만(선택. 안 누르면 package-windows는 skipped, 파이프라인은 통과), 릴리스 태그에서는 자동.
+# 번들 조립 검증은 backend가 바뀌면 test 단계 windows-backend-bundle이 자동으로 한다.
+package-backend:                        # Windows용 embeddable Python + wheel + 백엔드 (Windows 런타임을 실행하지 않고 조립만)
+  stage: package
+  image: python:3.14.10-slim
+  needs: []
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "web"
+      when: manual
+      allow_failure: true               # rules의 manual은 기본 false라 안 누르면 파이프라인이 blocked로 멈춘다
+  script:
+    - python scripts/build_windows_backend.py
+    - python scripts/build_windows_backend.py --verify
+  artifacts: { paths: [.build/windows/backend/], expire_in: 1 day }
+
+package-windows:                        # electron-builder가 Wine으로 NSIS 설치파일 생성 (Python은 Wine에서 안 돌림)
+  stage: package
+  image: electronuserland/builder:wine
+  needs: [package-backend]
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "web"
+  variables: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }   # 리눅스용 Electron은 필요 없다. Windows용은 electron-builder가 받는다
+  script:
+    - node --version
+    - cd frontend
+    # 릴리스 태그는 태그 버전 그대로(v0.2.0 → 0.2.0), MR · Run pipeline은 <버전>-pipeline.<번호> (-247)
+    # 설치파일 이름은 package.json 버전을 따르므로 태그와 다르면 빌드 전에 멈춘다
+    - |
+      APP_VERSION=$(node -p "require('./package.json').version")
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        [ "${CI_COMMIT_TAG#v}" = "$APP_VERSION" ] || { echo "태그 $CI_COMMIT_TAG ≠ frontend/package.json $APP_VERSION — package.json 버전을 먼저 올리세요"; exit 1; }
+        VERSION="$APP_VERSION"
+      else
+        VERSION="$APP_VERSION-pipeline.$CI_PIPELINE_IID"
+      fi
+    - npm ci --no-audit --no-fund
+    - npm run package:win               # beforePack이 번들과 현재 backend 소스 일치를 검사
+    - ls -la release/*.exe && sha256sum release/*.exe
+    # 설치파일은 100MB를 넘을 수 있어 artifact 대신 Package Registry에 올린다 (CI-CD 검토 8-2)
+    - FILE=$(ls release/*.exe | head -1)
+    - >-
+      curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file "$FILE"
+      "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/sherlog-windows/$VERSION/${FILE##*/}"
+    - echo "다운로드 → $CI_PROJECT_URL/-/packages (sherlog-windows $VERSION)"
+
+.notify:                                # Mattermost 카드 알림 — 형식은 .gitlab/ci_notify.py
+  stage: .post
+  image: python:3.14.10-slim
+  script:
+    - python .gitlab/ci_notify.py
+
+notify-success:                         # 성공은 dev만 (MR 성공은 조용히)
+  extends: .notify
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"
+      when: on_success
+  variables: { STATUS: success, PREVIEW_URL: "https://k15b107.p.ssafy.io" }
+
+notify-failure:                         # 실패는 어디서든 + 실행한 사람 멘션
+  extends: .notify
+  when: on_failure
+  variables: { STATUS: failed }

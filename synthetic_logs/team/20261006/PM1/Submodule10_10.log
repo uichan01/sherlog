@@ -1,0 +1,19 @@
+[2026/10/06 10:58:34.652][Module1] (  148-I-Func_code.cpp      ) [Submodule10] ===> Run FUNCTION29 arg1 arg2 mode.
+[2026/10/06 10:58:34.652][Module1] (  256-I-Func_code.cpp      ) wafer id : Wafer04
+[2026/10/06 10:58:34.664][Module1] (  130-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 10:58:34.692][Module1] (  702-I-Func_code.cpp      ) submodule2 temp : 27.1
+[2026/10/06 10:58:34.694][Module1] (  352-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 10:58:34.695][Module1] (  341-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 10:58:34.762][Module1] (  246-I-Func_code.cpp      ) submodule4 temp : 29.4
+[2026/10/06 10:58:34.764][Module1] (  811-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 10:58:34.768][Module1] (  295-I-Func_code.cpp      ) ERROR : Sensor Read Error
+[2026/10/06 10:58:34.770][Module1] (  294-I-Func_code.cpp      ) [Submodule10] ===> End FUNCTION29 mode [ABORTED]
+[2026/10/06 10:59:04.005][Module1] (  180-I-Func_code.cpp      ) [Submodule10] ===> Run FUNCTION28 mode.
+[2026/10/06 10:59:04.015][Module1] (  132-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/06 10:59:04.112][Module1] (  223-I-Func_code.cpp      ) submodule5 temp : 33.6
+[2026/10/06 10:59:04.115][Module1] (  469-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/06 10:59:04.117][Module1] (  417-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 10:59:04.172][Module1] (  122-I-Func_code.cpp      ) submodule4 temp : 32.0
+[2026/10/06 10:59:04.175][Module1] (  277-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 10:59:04.179][Module1] (  607-I-Func_code.cpp      ) Runtime is 0.174(sec)
+[2026/10/06 10:59:04.189][Module1] (  760-I-Func_code.cpp      ) [Submodule10] ===> End FUNCTION28 mode [SUCCESS]

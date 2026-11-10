@@ -1,0 +1,22 @@
+[2026/10/06 17:11:14.702][Module1] (  737-I-Func_code.cpp      ) [Submodule8] ===> Run FUNCTION25 arg1 mode.
+[2026/10/06 17:11:14.713][Module1] (  577-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 17:11:14.727][Module1] (  758-I-Func_code.cpp      ) submodule1 temp : 28.7
+[2026/10/06 17:11:14.729][Module1] (  400-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 17:11:14.731][Module1] (  103-I-Func_code.cpp      ) Runtime is 0.029(sec)
+[2026/10/06 17:11:14.739][Module1] (  372-I-Func_code.cpp      ) [Submodule8] ===> End FUNCTION25 mode [SUCCESS]
+[2026/10/06 17:12:53.276][Module1] (  244-I-Func_code.cpp      ) [Submodule8] ===> Run FUNCTION25 arg1 mode.
+[2026/10/06 17:12:53.280][Module1] (  131-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 17:12:53.334][Module1] (  889-I-Func_code.cpp      ) submodule4 temp : 31.5
+[2026/10/06 17:12:53.336][Module1] (  638-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 17:12:53.340][Module1] (  847-I-Func_code.cpp      ) Runtime is 0.064(sec)
+[2026/10/06 17:12:53.348][Module1] (  521-I-Func_code.cpp      ) [Submodule8] ===> End FUNCTION25 mode [SUCCESS]
+[2026/10/06 17:49:44.629][Module1] (  686-I-Func_code.cpp      ) [Submodule8] ===> Run FUNCTION124 mode.
+[2026/10/06 17:49:44.629][Module1] (  204-I-Func_code.cpp      ) wafer id : Wafer10
+[2026/10/06 17:49:44.633][Module1] (  612-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/06 17:49:44.650][Module1] (  887-I-Func_code.cpp      ) submodule1 temp : 26.4
+[2026/10/06 17:49:44.651][Module1] (  577-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/06 17:49:44.652][Module1] (  269-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 17:49:44.694][Module1] (  356-I-Func_code.cpp      ) submodule3 temp : 28.0
+[2026/10/06 17:49:44.696][Module1] (  645-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 17:49:44.700][Module1] (  692-I-Func_code.cpp      ) Runtime is 0.071(sec)
+[2026/10/06 17:49:44.707][Module1] (  762-I-Func_code.cpp      ) [Submodule8] ===> End FUNCTION124 mode [SUCCESS]

@@ -1,0 +1,278 @@
+{
+  "$defs": {
+    "EventType": {
+      "enum": [
+        "process_run",
+        "process_end",
+        "process_result",
+        "process_note",
+        "step_run",
+        "function_run",
+        "function_end",
+        "subfunction_start",
+        "subfunction_end",
+        "runtime",
+        "param",
+        "error",
+        "alarm_act",
+        "alarm_clr",
+        "alarm_rcv",
+        "info"
+      ],
+      "title": "EventType",
+      "type": "string"
+    },
+    "HeaderRule": {
+      "additionalProperties": false,
+      "description": "줄 머리. 이 정규식이 줄 앞부분에 맞으면 나머지가 message가 된다.",
+      "properties": {
+        "regex": {
+          "title": "Regex",
+          "type": "string"
+        },
+        "ts_format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ts Format"
+        }
+      },
+      "required": [
+        "regex"
+      ],
+      "title": "HeaderRule",
+      "type": "object"
+    },
+    "Level": {
+      "enum": [
+        "ERROR",
+        "WARN",
+        "INFO",
+        "DEBUG"
+      ],
+      "title": "Level",
+      "type": "string"
+    },
+    "LogTypeProfile": {
+      "additionalProperties": false,
+      "description": "로그 종류 하나(Sequence, Submodule, Alarm 또는 이름 붙인 범용 종류)의 규칙 세트.",
+      "properties": {
+        "log_type": {
+          "minLength": 1,
+          "title": "Log Type",
+          "type": "string"
+        },
+        "file_patterns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "File Patterns",
+          "type": "array"
+        },
+        "process_file_patterns": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Process File Patterns",
+          "type": "array"
+        },
+        "encodings": {
+          "default": [
+            "utf-8",
+            "cp949"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Encodings",
+          "type": "array"
+        },
+        "header": {
+          "$ref": "#/$defs/HeaderRule"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/MessageRule"
+          },
+          "minItems": 1,
+          "title": "Rules",
+          "type": "array"
+        },
+        "level_group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Level Group"
+        },
+        "level_map": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Level"
+          },
+          "default": {},
+          "title": "Level Map",
+          "type": "object"
+        },
+        "level_default": {
+          "$ref": "#/$defs/Level",
+          "default": "INFO"
+        },
+        "continuation": {
+          "default": false,
+          "title": "Continuation",
+          "type": "boolean"
+        },
+        "process_type_map": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ProcessType"
+          },
+          "default": {},
+          "title": "Process Type Map",
+          "type": "object"
+        }
+      },
+      "required": [
+        "log_type",
+        "file_patterns",
+        "header",
+        "rules"
+      ],
+      "title": "LogTypeProfile",
+      "type": "object"
+    },
+    "MessageRule": {
+      "additionalProperties": false,
+      "description": "메시지 규칙 하나. 위에서부터 처음 맞는 규칙 하나를 쓴다.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "regex": {
+          "title": "Regex",
+          "type": "string"
+        },
+        "template": {
+          "title": "Template",
+          "type": "string"
+        },
+        "event_type": {
+          "$ref": "#/$defs/EventType"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Level"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "param_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Param Name"
+        }
+      },
+      "required": [
+        "id",
+        "regex",
+        "template",
+        "event_type"
+      ],
+      "title": "MessageRule",
+      "type": "object"
+    },
+    "ProcessType": {
+      "enum": [
+        "PROC",
+        "POST"
+      ],
+      "title": "ProcessType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "validated",
+        "approved"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "manual",
+        "llm"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Description"
+    },
+    "log_types": {
+      "items": {
+        "$ref": "#/$defs/LogTypeProfile"
+      },
+      "minItems": 1,
+      "title": "Log Types",
+      "type": "array"
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "status",
+    "source",
+    "log_types"
+  ],
+  "title": "ParsingProfile",
+  "type": "object"
+}

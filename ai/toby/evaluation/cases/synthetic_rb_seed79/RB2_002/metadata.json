@@ -1,0 +1,22 @@
+{
+  "scenario_id": "RB2_002",
+  "scenario": "RB2",
+  "seed": 12738645401019840123,
+  "recipe": "TEST_RCP_01",
+  "normal_variation": 0.15,
+  "noise_ratio": 0.05,
+  "background_function_sessions": 3000,
+  "background_process_runs": 103,
+  "minimum_log_lines": 70830,
+  "assumptions": "Synthetic conditional temperature and function timing distributions; no verified equipment behavior.",
+  "source_generator": "log_generator/log_gen.py",
+  "base_scenario": "RS2",
+  "source_case": "RS2_002",
+  "target_scale": 10.0,
+  "source_log_lines": 7083,
+  "source_log_bytes": 646219,
+  "generated_log_lines": 70935,
+  "generated_log_bytes": 6473531,
+  "target_event_count": 53,
+  "scaling_method": "normal background Function and Process sessions; target raw events preserved"
+}

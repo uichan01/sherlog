@@ -1,0 +1,48 @@
+/* Attached normal-baseline creation layout; no changes to calculation contracts. */
+.creation-main > .creation-intro { margin: 0; color: var(--fg-secondary); }
+.creation-overview { grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr) minmax(0, 3fr); }
+.creation-overview > div:last-of-type { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.creation-overview > div:last-of-type > .caption { grid-column: 1 / -1; }
+.creation-overview .creation-path { padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface-subtle); }
+.creation-selection { grid-template-columns: minmax(0, 2.4fr) minmax(260px, 1fr); align-items: stretch; }
+.creation-runs, .creation-items, .creation-preview { padding: 0; gap: 0; overflow: hidden; min-width: 0; }
+.creation-panel-heading, .creation-items > h2 { padding: var(--space-4); border-bottom: 1px solid var(--line); }
+.creation-panel-heading p { margin-top: var(--space-1); }
+.creation-items > .sl-check { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); align-items: flex-start; }
+.creation-items > .creation-item-row:not(.is-disabled) { cursor: pointer; }
+.creation-items > .creation-item-row:not(.is-disabled):hover { background: var(--surface-subtle); }
+.creation-items > .creation-item-row.is-selected { background: var(--accent-weak); }
+.creation-items > .creation-item-row.is-disabled { cursor: not-allowed; }
+.creation-items > .creation-item-row:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.creation-items > p { padding: var(--space-3) var(--space-4); background: var(--surface-subtle); }
+.creation-items > .creation-item-group { padding-block: var(--space-2); border-bottom: 1px solid var(--line); }
+.creation-items > .sl-check input { margin-top: var(--space-1); }
+.creation-run-table { min-width: 610px; }
+.creation-run-table th:nth-child(2) { min-width: 125px; }
+.creation-run-table td:last-child { min-width: 140px; }
+.creation-panel .creation-run-table td, .creation-panel .creation-run-table tbody th { padding: var(--space-2); vertical-align: middle; }
+.creation-preview-heading { align-items: center; }
+.creation-preview-tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); flex-wrap: wrap; }
+.creation-preview .creation-bulk { justify-content: flex-end; gap: var(--space-2); padding-left: var(--space-3); border-left: 1px solid var(--line); }
+.creation-preview .creation-percent-input { display: inline-flex; align-items: center; gap: var(--space-1); }
+.creation-preview .creation-percent-input .creation-number { flex: 0 0 56px; width: 56px; height: 32px; min-height: 32px; margin: 0; padding: var(--space-1) var(--space-2); text-align: right; }
+.creation-preview-heading .creation-bulk-error { flex-basis: 100%; color: var(--danger); text-align: right; }
+.creation-range-table { min-width: 960px; width: 100%; table-layout: fixed; }
+.creation-range-table th:first-child { width: 20%; min-width: 0; }
+.creation-range-table th:nth-child(2) { width: 8%; }
+.creation-range-table th:nth-child(3) { width: 19%; }
+.creation-range-table th:nth-child(4) { width: 14%; }
+.creation-range-table th:nth-child(5) { width: 18%; }
+.creation-range-table th:nth-child(6) { width: 21%; }
+.creation-range-table td:nth-child(3), .creation-range-table td:nth-child(4), .creation-range-table td:last-child { min-width: 0; }
+.creation-panel .creation-range-table td, .creation-panel .creation-range-table tbody th { padding: var(--space-2); vertical-align: middle; }
+.creation-panel .creation-range-table td:nth-child(3), .creation-panel .creation-range-table td:nth-child(4), .creation-panel .creation-range-table td:nth-child(5) { vertical-align: top; }
+.creation-range-table [data-slot='select-trigger'] { height: 32px; min-height: 32px; margin-top: var(--space-1); padding: var(--space-1) 30px var(--space-1) var(--space-1); font-size: 11px; }
+.creation-range-table td:nth-child(5) > .creation-number, .creation-range-table td:nth-child(5) > .creation-manual { margin-top: var(--space-1); }
+.creation-range-table .creation-adjusted-badge { margin-left: var(--space-2); }
+.creation-range-table .creation-auto-reference { margin-top: var(--space-1); white-space: nowrap; }
+.creation-range-table .creation-number { min-height: 28px; padding: var(--space-1); margin-top: 0; }
+.creation-range-table .creation-manual { gap: var(--space-1); }
+.creation-main .creation-footer { justify-content: flex-end; margin-top: var(--space-2); }
+.creation-main .creation-footer > p { margin-right: auto; }
+@media (max-width: 1100px) { .creation-selection, .creation-overview { grid-template-columns: minmax(0, 1fr); } }

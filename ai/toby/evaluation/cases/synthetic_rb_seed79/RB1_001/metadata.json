@@ -1,0 +1,22 @@
+{
+  "scenario_id": "RB1_001",
+  "scenario": "RB1",
+  "seed": 7423600027184223340,
+  "recipe": "TEST_RCP_03",
+  "normal_variation": 0.15,
+  "noise_ratio": 0.05,
+  "background_function_sessions": 3000,
+  "background_process_runs": 114,
+  "minimum_log_lines": 65660,
+  "assumptions": "Synthetic conditional temperature and function timing distributions; no verified equipment behavior.",
+  "source_generator": "log_generator/log_gen.py",
+  "base_scenario": "RS1",
+  "source_case": "RS1_001",
+  "target_scale": 10.0,
+  "source_log_lines": 6566,
+  "source_log_bytes": 599809,
+  "generated_log_lines": 65909,
+  "generated_log_bytes": 6020520,
+  "target_event_count": 68,
+  "scaling_method": "normal background Function and Process sessions; target raw events preserved"
+}

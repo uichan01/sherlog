@@ -1,0 +1,92 @@
+{
+  "environment": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.14",
+    "sqlite": "3.53.1",
+    "logical_cpus": 20
+  },
+  "events": 2000000,
+  "large_process_events": 1000000,
+  "insert_seconds": 159.949,
+  "database_mib": 787.45,
+  "optional_index_build_seconds": 13.288,
+  "optional_index_extra_mib": 146.0,
+  "before": {
+    "whole_large_process": {
+      "median_ms": 2571.681,
+      "max_ms": 2631.076,
+      "rows": 200,
+      "plan": [
+        "SEARCH parsed_event USING INDEX ix_parsed_event_3 (job_id=? AND execution_id=? AND ts>? AND ts<?)",
+        "LIST SUBQUERY 1",
+        "SEARCH execution USING INDEX ix_execution_4 (job_id=? AND parent_execution_id=?)",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    },
+    "one_second_bucket": {
+      "median_ms": 6.883,
+      "max_ms": 15.129,
+      "rows": 200,
+      "plan": [
+        "SEARCH parsed_event USING INDEX ix_parsed_event_3 (job_id=? AND execution_id=? AND ts>? AND ts<?)",
+        "LIST SUBQUERY 1",
+        "SEARCH execution USING INDEX ix_execution_4 (job_id=? AND parent_execution_id=?)",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    },
+    "job_histogram": {
+      "median_ms": 1673.957,
+      "max_ms": 1710.159,
+      "rows": 0,
+      "plan": [
+        "SCAN parsed_event",
+        "USE TEMP B-TREE FOR GROUP BY"
+      ]
+    },
+    "progress_row": {
+      "median_ms": 0.013,
+      "max_ms": 0.086,
+      "rows": 1,
+      "plan": [
+        "SEARCH analysis_job USING INDEX sqlite_autoindex_analysis_job_1 (job_id=?)"
+      ]
+    },
+    "bounded_reference_first_page": {
+      "median_ms": 14.073,
+      "max_ms": 16.555,
+      "rows": 200,
+      "windows": 1
+    },
+    "bounded_reference_deep_page": {
+      "median_ms": 15.685,
+      "max_ms": 19.715,
+      "rows": 200,
+      "windows": 1
+    }
+  },
+  "after": {
+    "expression_index_first_page": {
+      "median_ms": 0.172,
+      "max_ms": 0.373,
+      "rows": 200,
+      "plan": [
+        "SEARCH parsed_event USING INDEX bench_optional_time_key (job_id=? AND <expr>>? AND <expr><?)",
+        "LIST SUBQUERY 1",
+        "SEARCH execution USING INDEX ix_execution_4 (job_id=? AND parent_execution_id=?)",
+        "CREATE BLOOM FILTER"
+      ]
+    },
+    "expression_index_deep_page": {
+      "median_ms": 0.163,
+      "max_ms": 0.295,
+      "rows": 200,
+      "plan": [
+        "SEARCH parsed_event USING INDEX bench_optional_time_key (job_id=? AND <expr>>? AND <expr><?)",
+        "LIST SUBQUERY 1",
+        "SEARCH execution USING INDEX ix_execution_4 (job_id=? AND parent_execution_id=?)",
+        "CREATE BLOOM FILTER"
+      ]
+    }
+  },
+  "scope": "shipped DDL + synthetic rows; warmed local DB. Parsing, HTTP, AI, renderer and target PC are not measured."
+}

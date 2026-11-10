@@ -1,0 +1,37 @@
+{
+  "preceding_normal_pressure": {
+    "source_file": "20261106/PM1/Submodule1_11.log",
+    "line_no": 32,
+    "time": "2026-11-06T11:02:35.000"
+  },
+  "first_pressure_deviation": {
+    "source_file": "20261106/PM1/Submodule1_11.log",
+    "line_no": 33,
+    "time": "2026-11-06T11:02:40.000"
+  },
+  "last_pressure": {
+    "source_file": "20261106/PM1/Submodule1_11.log",
+    "line_no": 238,
+    "time": "2026-11-06T11:19:45.000"
+  },
+  "direct_error": {
+    "source_file": "20261106/PM1/Submodule2_11.log",
+    "line_no": 2,
+    "time": "2026-11-06T11:19:48.000"
+  },
+  "communication_warning": {
+    "source_file": "20261106/PM1/Submodule3_11.log",
+    "line_no": 2,
+    "time": "2026-11-06T11:19:38.000"
+  },
+  "communication_recovery": {
+    "source_file": "20261106/PM1/Submodule3_11.log",
+    "line_no": 3,
+    "time": "2026-11-06T11:19:39.000"
+  },
+  "process_end": {
+    "source_file": "20261106/PM1/FUNC_FNC_PROC_11.log",
+    "line_no": 5,
+    "time": "2026-11-06T11:19:51.000"
+  }
+}

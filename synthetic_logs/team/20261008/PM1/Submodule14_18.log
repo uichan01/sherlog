@@ -1,0 +1,21 @@
+[2026/10/08 18:04:46.341][Module1] (  199-I-Func_code.cpp      ) [Submodule14] ===> Run FUNCTION141 mode.
+[2026/10/08 18:04:46.348][Module1] (  596-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/08 18:04:46.364][Module1] (  216-I-Func_code.cpp      ) submodule1 temp : 28.7
+[2026/10/08 18:04:46.366][Module1] (  890-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/08 18:04:46.368][Module1] (  481-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/08 18:04:46.385][Module1] (  682-I-Func_code.cpp      ) submodule1 temp : 28.9
+[2026/10/08 18:04:46.387][Module1] (  685-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/08 18:04:49.391][Module1] (  433-I-Func_code.cpp      ) ERROR : Timeout Error
+[2026/10/08 18:04:49.402][Module1] (  151-I-Func_code.cpp      ) WARNING : retry after Timeout Error
+[2026/10/08 18:04:49.442][Module1] (  781-I-Func_code.cpp      ) Retry SUCCESS.
+[2026/10/08 18:04:49.442][Module1] (  334-I-Func_code.cpp      ) Runtime is 3.101(sec)
+[2026/10/08 18:04:49.444][Module1] (  834-I-Func_code.cpp      ) [Submodule14] ===> End FUNCTION141 mode [SUCCESS]
+[2026/10/08 18:57:03.034][Module1] (  805-I-Func_code.cpp      ) [Submodule14] ===> Run FUNCTION142 mode.
+[2026/10/08 18:57:03.038][Module1] (  435-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/08 18:57:03.077][Module1] (  700-I-Func_code.cpp      ) submodule3 temp : 30.1
+[2026/10/08 18:57:03.078][Module1] (  693-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/08 18:57:03.082][Module1] (  264-I-Func_code.cpp      ) subfunction5 Start.
+[2026/10/08 18:57:03.184][Module1] (  746-I-Func_code.cpp      ) submodule5 temp : 33.4
+[2026/10/08 18:57:03.187][Module1] (  314-I-Func_code.cpp      ) subfunction5 End.
+[2026/10/08 18:57:03.189][Module1] (  367-I-Func_code.cpp      ) Runtime is 0.155(sec)
+[2026/10/08 18:57:03.190][Module1] (  550-I-Func_code.cpp      ) [Submodule14] ===> End FUNCTION142 mode [SUCCESS]

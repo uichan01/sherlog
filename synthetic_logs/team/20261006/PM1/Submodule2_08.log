@@ -1,0 +1,22 @@
+[2026/10/06 08:05:18.211][Module1] (  492-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION2 mode.
+[2026/10/06 08:05:18.211][Module1] (  290-I-Func_code.cpp      ) wafer id : Wafer22
+[2026/10/06 08:05:18.216][Module1] (  860-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/06 08:05:18.255][Module1] (  219-I-Func_code.cpp      ) submodule3 temp : 34.2
+[2026/10/06 08:05:18.258][Module1] (  279-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/06 08:05:18.262][Module1] (  629-I-Func_code.cpp      ) Runtime is 0.051(sec)
+[2026/10/06 08:05:18.270][Module1] (  803-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION2 mode [SUCCESS]
+[2026/10/06 08:15:00.604][Module1] (  829-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION2 mode.
+[2026/10/06 08:15:00.616][Module1] (  759-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/06 08:15:00.641][Module1] (  821-I-Func_code.cpp      ) submodule2 temp : 33.3
+[2026/10/06 08:15:00.643][Module1] (  498-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/06 08:15:00.645][Module1] (  222-I-Func_code.cpp      ) Runtime is 0.041(sec)
+[2026/10/06 08:15:00.646][Module1] (  509-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION2 mode [SUCCESS]
+[2026/10/06 08:17:20.737][Module1] (  386-I-Func_code.cpp      ) [Submodule2] ===> Run FUNCTION106 mode.
+[2026/10/06 08:17:20.742][Module1] (  464-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 08:17:20.799][Module1] (  176-I-Func_code.cpp      ) submodule4 temp : 35.2
+[2026/10/06 08:17:20.801][Module1] (  398-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 08:17:20.805][Module1] (  248-I-Func_code.cpp      ) subfunction4 Start.
+[2026/10/06 08:17:20.869][Module1] (  488-I-Func_code.cpp      ) submodule4 temp : 35.1
+[2026/10/06 08:17:20.872][Module1] (  360-I-Func_code.cpp      ) subfunction4 End.
+[2026/10/06 08:17:20.875][Module1] (  247-I-Func_code.cpp      ) Runtime is 0.138(sec)
+[2026/10/06 08:17:20.876][Module1] (  501-I-Func_code.cpp      ) [Submodule2] ===> End FUNCTION106 mode [SUCCESS]

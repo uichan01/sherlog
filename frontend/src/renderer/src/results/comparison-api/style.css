@@ -1,0 +1,177 @@
+.actual-comparison-main { display:grid; gap:var(--space-4); }
+.actual-comparison-main > .result-toolbar { justify-content:space-between; }
+.baseline-create-entry { gap:var(--space-2); }
+.baseline-empty-entry { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-m);background:var(--surface-subtle); }
+.baseline-empty-entry p { margin:0; }
+.baseline-analysis-picker label { display:grid;gap:var(--space-2);min-width:0; }
+.baseline-analysis-picker { max-width:560px; }
+.actual-comparison-panel { padding:var(--space-4); display:grid; gap:var(--space-3); min-width:0; }
+.actual-comparison-panel label { display:grid; gap:var(--space-2); }
+.actual-comparison-picker-content { display:grid; gap:var(--space-3); min-width:0; }
+.actual-comparison-picker-content[hidden] { display:none; }
+.actual-comparison-scroll { overflow:auto; max-width:100%; max-height:520px; }
+.actual-comparison-scroll table { min-width:720px; }
+.actual-comparison-scroll .sl-table th { white-space:normal; overflow-wrap:anywhere; max-width:260px; }
+/* -325: refresh icon next to its select; one value per column with tabular numbers */
+.actual-heat-select { display:flex; align-items:flex-end; gap:var(--space-2); }
+.actual-heat-select label { flex:1; min-width:0; }
+.actual-heat-runs td.numeric, .actual-api-cell strong { font-variant-numeric:tabular-nums; }
+.actual-heat-bounds { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); }
+/* -494: 칸은 색만 칠한 타일. 맞춤 화면에 전체가 들어오고, 확대해 스크롤해도 머리 줄·공정 ID 열은 고정. 수치는 hover·오른쪽 상세 */
+/* 오른쪽 상세는 맵 높이(최소 420px)에 맞추고 안에서 스크롤한다. 상세가 길어도 맵 아래에 빈 공간이 생기지 않게 */
+.heat-layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:var(--space-4); align-items:stretch; }
+.heat-main { min-width:0; min-height:360px; display:grid; align-content:start; gap:var(--space-3); }
+.heat-map { min-width:0; display:grid; align-content:start; gap:var(--space-2); }
+.heat-map-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2) var(--space-4); }
+.actual-comparison-panel label.heat-view-select { display:flex; align-items:center; gap:var(--space-2); font-size:12px; color:var(--fg-secondary); white-space:nowrap; }
+.heat-view-select > :last-child { min-width:220px; }
+/* 범례는 맵 바로 위 같은 줄 오른쪽(맵과 떨어지지 않게) */
+.heat-map-toolbar .actual-heatmap-legend { margin-left:auto; }
+.heat-map-scroll { overflow:auto; max-width:100%; width:fit-content; border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface); }
+.heat-map-grid { display:grid; gap:1px; width:max-content; background:var(--line); }
+.heat-map-corner, .heat-map-col, .heat-map-row { min-width:0; overflow:hidden; white-space:nowrap; background:var(--surface); color:var(--fg-secondary); font-size:11px; }
+.heat-map-corner { position:sticky; top:0; left:0; z-index:3; display:flex; align-items:center; padding:0 var(--space-2); font-weight:600; }
+.heat-map-group { position:sticky; top:0; z-index:2; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:0 4px; background:var(--surface); color:var(--fg-secondary); font-size:11px; font-weight:600; line-height:20px; }
+.heat-map-col { position:sticky; top:20px; z-index:2; display:flex; align-items:center; justify-content:center; font-variant-numeric:tabular-nums; }
+.heat-map-row { position:sticky; left:0; z-index:1; display:flex; align-items:center; padding:0 var(--space-2); color:var(--fg); text-overflow:ellipsis; }
+.heat-map-col[data-current=true], .heat-map-row[data-current=true] { color:var(--fg); font-weight:700; }
+.actual-api-cell { display:block; width:100%; height:100%; min-width:0; padding:0; border:0; border-radius:0; background:var(--surface); cursor:pointer; }
+.actual-api-cell:hover { box-shadow:inset 0 0 0 1px var(--fg); }
+.actual-api-cell[aria-pressed=true] { position:relative; z-index:1; outline:2px solid var(--fg); outline-offset:-1px; }
+.actual-api-cell:focus-visible, .heat-map-empty:focus-visible { position:relative; z-index:1; outline:2px solid var(--accent); outline-offset:-1px; }
+.actual-api-cell.is-unavailable { background:var(--heatmap-unavailable); }
+.heat-map-empty, .actual-heatmap-legend-item i.is-empty { background:repeating-linear-gradient(45deg,var(--surface) 0 3px,var(--line) 3px 4px); }
+.heat-map-tip { position:fixed; z-index:60; transform:translate(-50%,calc(-100% - 6px)); pointer-events:none; display:grid; gap:2px; padding:6px 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--surface); box-shadow:var(--shadow-pop); font-size:12px; white-space:nowrap; }
+.heat-map-tip[hidden] { display:none; }
+.heat-map-tip.is-below { transform:translate(-50%,6px); }
+.heat-map-tip strong { font-variant-numeric:tabular-nums; }
+.heat-map-tip span { color:var(--fg-secondary); }
+.heat-detail { position:relative; min-width:0; border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface-subtle); }
+.heat-detail-scroll { position:absolute; inset:0; overflow:auto; padding:var(--space-3) var(--space-4); }
+.heat-detail > .heat-detail-scroll > .caption { margin:0; }
+.heat-detail-body { display:grid; align-content:start; gap:var(--space-3); min-width:0; font-size:13px; }
+.heat-detail-body h3, .heat-detail-body h4, .heat-detail-body p, .heat-detail-body dl { margin:0; }
+.heat-detail-head { display:grid; gap:2px; } .heat-detail-head h3 { overflow-wrap:anywhere; }
+.heat-detail-body h4 { font-size:12px; font-weight:650; color:var(--fg-secondary); }
+.heat-detail-figure { display:flex; align-items:baseline; flex-wrap:wrap; gap:var(--space-2); }
+.heat-detail-figure strong { font-size:24px; font-variant-numeric:tabular-nums; }
+.heat-detail-figure span, .heat-detail-delta strong { font-variant-numeric:tabular-nums; }
+.heat-detail-figure span { color:var(--fg-secondary); font-size:14px; }
+.heat-baseline { display:grid; gap:var(--space-2); padding-top:var(--space-3); border-top:1px solid var(--line); }
+.heat-baseline dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px var(--space-3); }
+.heat-baseline dt { color:var(--fg-secondary); } .heat-baseline dd { margin:0; font-variant-numeric:tabular-nums; }
+.heat-outside { margin-left:6px; padding:1px 6px; border-radius:var(--radius-s); background:var(--danger-weak); color:var(--danger); font-size:11px; font-weight:650; }
+.actual-busy { position:fixed; right:var(--space-6); bottom:var(--space-6); z-index:40; margin:0; padding:6px 12px; border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface); box-shadow:var(--shadow-pop); font-size:12px; color:var(--fg-secondary); pointer-events:none; }
+.heat-detail-scale { position:relative; display:grid; grid-template-columns:repeat(7,1fr); gap:2px; height:12px; margin-top:8px; }
+.heat-detail-scale b { position:absolute; top:-8px; width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:7px solid var(--fg); transform:translateX(-50%); }
+.heat-detail-scale i { border:1px solid var(--line); border-radius:2px; }
+.heat-baseline-refs { font-size:12px; } .heat-baseline-refs summary { cursor:pointer; color:var(--fg-secondary); }
+.heat-baseline-refs > div { display:grid; gap:2px; max-height:160px; overflow:auto; margin-top:var(--space-1); }
+.heat-baseline-refs button { padding:2px 0; border:0; background:none; color:var(--accent-ink, var(--accent)); font:inherit; text-align:left; cursor:pointer; }
+@media(max-width:1100px) { .heat-layout { grid-template-columns:minmax(0,1fr); } .heat-detail { min-height:400px; } }
+
+.actual-comparison-panel { --heatmap-low:#3b82f6; --heatmap-high:#ef4444; --heatmap-text:#111827; --heatmap-unavailable:#4b5563; }
+/* -494: 다크 모드는 원색 대신 밝은 파스텔 끝 색(라이트 모드의 파스텔 느낌에 맞춤) */
+[data-theme='dark'] .actual-comparison-panel { --heatmap-low:#7aa2f7; --heatmap-high:#f7768e; --heatmap-mid:#30323b; --heatmap-text:#fff; }
+.actual-heatmap-heading { display:flex; align-items:flex-start; gap:var(--space-5); flex-wrap:wrap; }
+.actual-heatmap-heading-copy { flex:1 1 260px; min-width:0; display:grid; gap:var(--space-2); }
+/* -494: 범례는 칸과 같은 색 일곱 칸(−3σ~+3σ) */
+/* 한 줄 범례: 낮음 −3σ [일곱 칸] +3σ 높음 · 계산 불가 · 관측 항목 없음 */
+.actual-heatmap-legend { display:flex; align-items:center; flex-wrap:nowrap; gap:var(--space-4); font-size:12px; color:var(--fg-secondary); white-space:nowrap; }
+.actual-heatmap-legend-scale { display:flex; align-items:center; gap:2px; }
+.actual-heatmap-legend-scale > span:first-child { margin-right:var(--space-2); } .actual-heatmap-legend-scale > span:last-child { margin-left:var(--space-2); }
+.actual-heatmap-legend-scale i, .actual-heatmap-legend-item i { width:24px; height:14px; flex:none; border:1px solid var(--line); border-radius:3px; }
+.actual-heatmap-legend-item { display:flex; align-items:center; gap:var(--space-2); }
+.actual-heatmap-legend-item i { width:14px; } .actual-heatmap-legend-item i.is-unavailable { background:var(--heatmap-unavailable); }
+
+.actual-module-comparison { gap: var(--space-4); padding-bottom: var(--space-8); }
+.actual-module-heading { min-height: 52px; display: flex; align-items: center; }
+.actual-module-heading h1 { margin: 0; }
+.actual-module-summary { min-height: 44px; padding: var(--space-2) var(--space-3); display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: var(--space-2) var(--space-4); font-size: 12px; }
+.actual-module-summary.is-preview { border-color: var(--accent); background: var(--accent-weak); }
+.actual-module-summary-title { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.actual-module-summary-title strong { color: var(--accent-ink); }
+.actual-module-summary .sh-button { flex: 0 0 auto; min-height: 30px; font-weight: 650; }
+.actual-module-status { margin: 0; color: var(--fg-secondary); font-size: 12px; }
+.actual-module-error { padding: var(--space-3) var(--space-4); border: 1px solid var(--danger); border-radius: var(--radius-m); background: var(--danger-weak); color: var(--danger); }
+.actual-module-error p { margin: 0; }
+.result-main .actual-module-groups { padding: var(--space-4); }
+.actual-module-groups > h2, .actual-module-groups > p { margin: 0; }
+/* -482: 같은 폭 카드 → -534: 공정 최대 6개를 한 줄에(빈 칸 다음에 '공정 고르기'). 좁은 창은 아래 미디어 쿼리에서 3열 */
+.actual-module-groups .comparison-group-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); align-items: stretch; }
+.actual-module-groups .comparison-group { min-width: 0; }  /* -530: 두 줄(공정 ID · 설비/PM·시각)이라 높이는 내용대로. -534: 한 줄에 6개 놓느라 폭이 좁아 세 줄(공정 ID / 설비·PM / 시작 시각). 첫 공정 표시는 ✕와 겹치지 않게 셋째 줄 끝에 */
+.actual-module-groups .comparison-group > :not(button) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* one line each so every block keeps the same height */
+.actual-module-groups .comparison-group > strong { white-space: normal; overflow-wrap: anywhere; }  /* -540: 공정 ID는 말줄임 대신 여러 줄(파싱된 ID가 길 때). 같은 줄 카드는 grid stretch로 높이를 맞춤 */
+.actual-module-groups .comparison-group-list > .actual-module-add { justify-self: start; align-self: center; }
+.actual-module-add { min-height: 36px; flex: 0 0 auto; border-color: var(--line); background: transparent; padding-inline: var(--space-2); }
+.actual-module-required { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
+.actual-module-required > span { min-width: 0; display: grid; gap: var(--space-1); }
+.actual-module-required small { color: var(--fg-secondary); line-height: 1.5; }
+.actual-module-required .sh-button { flex: 0 0 auto; }
+.actual-module-options { min-height: 48px; padding: 0 var(--space-1); }
+.actual-module-workspace { align-items: start; }
+.result-main .actual-module-table-panel { min-width: 0; padding: 0; overflow: hidden; }
+.actual-module-table-panel .result-panel-heading { padding: var(--space-4); }
+.actual-module-table-panel .result-table-scroll { max-height: none; overflow-x: auto; overflow-y: visible; }
+.actual-module-table-panel .result-empty { padding: var(--space-4); }
+.actual-module-detail { position: sticky; top: calc(var(--appbar, 72px) + var(--space-4)); }
+.actual-module-detail > h2, .actual-module-detail > h3, .actual-module-detail > p { margin-top: 0; }
+.actual-module-picker[data-slot='dialog-content'] { width: min(900px, calc(100vw - 48px)); max-width: 900px; max-height: min(760px, calc(100vh - 48px)); }
+.actual-module-picker-toolbar { display: flex; align-items: end; gap: var(--space-3); }
+.actual-module-picker-toolbar label { display: grid; flex: 1; gap: var(--space-2); font-size: 12px; }
+.actual-module-picker-list { min-height: 120px; max-height: 430px; overflow-y: auto; display: grid; align-content: start; gap: var(--space-2); padding-right: var(--space-1); }
+.actual-module-picked-count { margin-right: auto; align-self: center; }
+
+/* -324/-377: 단계·기준·고른 공정마다 시간·차이를 따로 둔 표. 숫자도 화면 글꼴(자릿수 정렬만 고정) */
+.actual-module-table th, .actual-module-table td { font-variant-numeric: tabular-nums; }
+/* -530: 공정마다 한 칸(시간 위·차이 아래). 단계·기준은 고정 폭으로 두고 가로 스크롤해도 왼쪽에 붙여 둔다. 공정 열은 같은 폭, 넘치면 가로 스크롤 */
+/* 표는 열 폭의 합만큼만(패널을 채우려 늘리지 않음) → 공정 6개도 한눈에 */
+.actual-module-table.comparison-table { table-layout: fixed; width: calc(172px + var(--picks, 2) * 122px); min-width: 0; }
+.actual-module-table col.is-step { width: 112px; }
+.actual-module-table col.is-ref { width: 60px; }
+.actual-module-table thead th { text-align: center; white-space: normal; overflow-wrap: anywhere; font-size: 11px; padding-inline: var(--space-1); }  /* -540: 긴 공정 ID는 옆 열을 침범하지 않고 여러 줄. 보통 ID(16자, 12px에서 117px)가 114px 칸에서 한 글자만 넘어가지 않게 11px */
+.actual-module-table tr > :nth-child(-n+2) { position: sticky; z-index: 1; background: var(--surface); }
+.actual-module-table thead tr > :nth-child(-n+2) { z-index: 2; background: var(--surface-subtle); }
+.actual-module-table tr > :first-child { left: 0; white-space: normal; overflow-wrap: anywhere; }
+.actual-module-table thead tr > :first-child { text-align: center; }
+/* 열 사이 옅은 세로선(sticky 칸과 같이 움직이게 box-shadow). 기준 칸이 오른쪽 선까지 맡아 첫 공정 칸과 겹치지 않게 */
+.actual-module-table tr > :nth-child(2) { left: 112px; text-align: center; box-shadow: inset 1px 0 var(--line), inset -1px 0 var(--line); }
+.actual-module-table tr > :nth-child(n+4) { box-shadow: inset 1px 0 var(--line); }
+/* 행 호버는 표 공통(--fill-hover)이 구분선 색과 같아 선이 묻힌다 → 제목행처럼 더 옅게, 고정 칸도 같이 */
+.actual-module-table.sl-table tbody tr:hover, .actual-module-table.sl-table tbody tr:hover > :nth-child(-n+2) { background: var(--surface-subtle); }
+.actual-module-comparison .actual-module-table .comparison-cell { align-items: center; gap: 0; }
+.actual-module-table .comparison-cell .actual-module-delta { font-weight: 650; }
+.actual-module-table .comparison-cell.is-none .actual-module-delta { font-weight: 400; color: var(--fg-secondary); }
+.actual-module-comparison .comparison-cell { min-height: 36px; justify-content: center; font: inherit; font-variant-numeric: tabular-nums; }
+/* -530: 호버한 칸은 옅은 테두리, 선택한 칸은 차이 색(회색·주황·빨강) 테두리로 표시(-484의 파란 테두리 대신) */
+.actual-module-comparison .actual-module-table .comparison-cell:hover { border-color: var(--line-strong); }
+.actual-module-comparison .actual-module-table .comparison-cell.is-selected { border-color: var(--fg-secondary); box-shadow: inset 0 0 0 1px var(--fg-secondary); }
+.actual-module-comparison .actual-module-table .comparison-cell.is-orange.is-selected { border-color: var(--warning); box-shadow: inset 0 0 0 1px var(--warning); }
+.actual-module-comparison .actual-module-table .comparison-cell.is-red.is-selected { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.actual-module-comparison .comparison-bars strong { font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* -530: 상세는 표 칸과 같은 색 — 막대·값·선택 칸 상자를 차이 정도(회색·주황·빨강)로. 고른 공정 줄은 굵게 */
+.actual-module-detail .comparison-bars .is-orange i { background: var(--warning); }
+.actual-module-detail .comparison-bars .is-red i { background: var(--danger); }
+.actual-module-detail .comparison-bars .is-orange strong { color: var(--warning); }
+.actual-module-detail .comparison-bars .is-red strong { color: var(--danger); }
+.actual-module-detail .comparison-bars .is-selected > span, .actual-module-detail .comparison-bars .is-selected > strong { font-weight: 650; color: var(--fg); }
+.actual-module-detail .comparison-bars .is-selected.is-orange > strong { color: var(--warning); }
+.actual-module-detail .comparison-bars .is-selected.is-red > strong { color: var(--danger); }
+.actual-module-detail .comparison-selected { border-left: 0; background: var(--surface-subtle); box-shadow: inset 0 0 0 1px var(--line); }
+.actual-module-detail .comparison-selected.is-orange { background: var(--warning-weak); box-shadow: none; }
+.actual-module-detail .comparison-selected.is-red { background: var(--danger-weak); box-shadow: none; }
+.actual-module-select-row { display: flex; align-items: center; gap: var(--space-2); }
+.actual-module-select-row > :first-child { flex: 1; min-width: 0; }
+.actual-module-picker-table td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.actual-module-picker-table tbody tr[aria-disabled='false'] { cursor: pointer; }
+
+@media(max-width:1100px) {
+  .actual-module-detail { position: static; }
+  .actual-module-groups .comparison-group-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media(max-width:760px) {
+  .actual-module-groups .comparison-group-list { grid-template-columns: minmax(0, 1fr); }
+  .actual-module-summary { grid-template-columns: minmax(0,1fr) auto; }
+  .actual-module-picker-toolbar, .actual-module-required { align-items: stretch; flex-direction: column; }
+}

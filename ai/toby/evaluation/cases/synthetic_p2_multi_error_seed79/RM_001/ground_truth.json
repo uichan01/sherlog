@@ -1,0 +1,70 @@
+{
+  "scenario_id": "RM_001",
+  "scenario_type": "two_direct_errors_one_process",
+  "target_process_start_event_id": "EVT-0001",
+  "has_core_error": true,
+  "core_error_ids": [
+    "EVT-0078",
+    "EVT-0080"
+  ],
+  "first_anomaly_event_id": "EVT-0077",
+  "investigation_targets": [
+    {
+      "step_number": 4,
+      "submodule": "PHY_GAS01",
+      "function": "setflow"
+    }
+  ],
+  "evidence_event_ids": [
+    "EVT-0075",
+    "EVT-0076",
+    "EVT-0077",
+    "EVT-0079",
+    "EVT-0078",
+    "EVT-0080"
+  ],
+  "propagation_event_ids": [
+    "EVT-0081",
+    "EVT-0082",
+    "EVT-0083",
+    "EVT-0084",
+    "EVT-0085",
+    "EVT-0086"
+  ],
+  "recovered_error_ids": [],
+  "related_alarm_event_ids": [],
+  "anomaly_details": {
+    "type": "two_direct_errors_one_process",
+    "order": [
+      "cause1",
+      "error1",
+      "cause2",
+      "error2"
+    ]
+  },
+  "expected_process_status": "ABORTED",
+  "ground_truth_scope": "synthetic_scenario",
+  "hardware_root_cause_verified": false,
+  "synthetic_assumption": true,
+  "injected_incidents": [
+    {
+      "name": "gas",
+      "observed_cause_event_id": "EVT-0077",
+      "direct_error_event_id": "EVT-0078",
+      "source_module": "PHY_GAS01"
+    },
+    {
+      "name": "vacuum",
+      "observed_cause_event_id": "EVT-0079",
+      "direct_error_event_id": "EVT-0080",
+      "source_module": "PHY_VAC01"
+    }
+  ],
+  "expected_order": [
+    "cause1",
+    "error1",
+    "cause2",
+    "error2"
+  ],
+  "ground_truth_note": "Observed measurements are synthetic antecedents, not proven hardware causes."
+}

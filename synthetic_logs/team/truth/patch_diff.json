@@ -1,0 +1,138 @@
+{
+  "before": "같은 사이트의 20261010 앞 날짜(패치 전)",
+  "rule": "패치 날의 아래 차이 밖의 줄은 패치 전 날과 같은 규칙으로 만든다",
+  "patch": {
+    "step": [
+      "TEST_RCP_02",
+      2,
+      60
+    ],
+    "warning": [
+      "Submodule12",
+      "WARNING : transient wait, recovered"
+    ],
+    "alarm": [
+      "0164034",
+      3
+    ]
+  },
+  "differences": [
+    {
+      "item": "step_time",
+      "pm": "Module1",
+      "date": "20261010",
+      "process_type": "PROC",
+      "recipe": "TEST_RCP_02",
+      "runs": 6,
+      "delta_ms": 60000,
+      "step_no": 2,
+      "step_name": "STEPNAME4"
+    },
+    {
+      "item": "process_time",
+      "pm": "Module1",
+      "date": "20261010",
+      "process_type": "PROC",
+      "recipe": "TEST_RCP_02",
+      "runs": 6,
+      "delta_ms": 60000
+    },
+    {
+      "item": "event_count",
+      "pm": "Module1",
+      "date": "20261010",
+      "submodule": "Submodule12",
+      "level": "WARN",
+      "message": "WARNING : transient wait, recovered",
+      "a": 0,
+      "b": 6
+    },
+    {
+      "item": "alarm_count",
+      "pm": "Module1",
+      "alarm_pm": "PM1",
+      "date": "20261010",
+      "alarm_id": "0164034",
+      "a": 0,
+      "b": 3
+    },
+    {
+      "item": "step_time",
+      "pm": "Module2",
+      "date": "20261010",
+      "process_type": "PROC",
+      "recipe": "TEST_RCP_02",
+      "runs": 6,
+      "delta_ms": 60000,
+      "step_no": 2,
+      "step_name": "STEPNAME4"
+    },
+    {
+      "item": "process_time",
+      "pm": "Module2",
+      "date": "20261010",
+      "process_type": "PROC",
+      "recipe": "TEST_RCP_02",
+      "runs": 6,
+      "delta_ms": 60000
+    },
+    {
+      "item": "event_count",
+      "pm": "Module2",
+      "date": "20261010",
+      "submodule": "Submodule12",
+      "level": "WARN",
+      "message": "WARNING : transient wait, recovered",
+      "a": 0,
+      "b": 6
+    },
+    {
+      "item": "alarm_count",
+      "pm": "Module2",
+      "alarm_pm": "PM2",
+      "date": "20261010",
+      "alarm_id": "0164034",
+      "a": 1,
+      "b": 4
+    },
+    {
+      "item": "step_time",
+      "pm": "Module3",
+      "date": "20261010",
+      "process_type": "PROC",
+      "recipe": "TEST_RCP_02",
+      "runs": 9,
+      "delta_ms": 60000,
+      "step_no": 2,
+      "step_name": "STEPNAME4"
+    },
+    {
+      "item": "process_time",
+      "pm": "Module3",
+      "date": "20261010",
+      "process_type": "PROC",
+      "recipe": "TEST_RCP_02",
+      "runs": 9,
+      "delta_ms": 60000
+    },
+    {
+      "item": "event_count",
+      "pm": "Module3",
+      "date": "20261010",
+      "submodule": "Submodule12",
+      "level": "WARN",
+      "message": "WARNING : transient wait, recovered",
+      "a": 0,
+      "b": 9
+    },
+    {
+      "item": "alarm_count",
+      "pm": "Module3",
+      "alarm_pm": "PM3",
+      "date": "20261010",
+      "alarm_id": "0164034",
+      "a": 3,
+      "b": 6
+    }
+  ]
+}

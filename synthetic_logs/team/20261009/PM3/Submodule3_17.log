@@ -1,0 +1,22 @@
+[2026/10/09 17:04:16.992][Module3] (  518-I-Func_code.cpp      ) [Submodule3] ===> Run FUNCTION109 arg1 mode.
+[2026/10/09 17:04:16.992][Module3] (  178-I-Func_code.cpp      ) wafer id : Wafer24
+[2026/10/09 17:04:16.994][Module3] (  239-I-Func_code.cpp      ) subfunction1 Start.
+[2026/10/09 17:04:17.007][Module3] (  362-I-Func_code.cpp      ) submodule1 temp : 32.3
+[2026/10/09 17:04:17.010][Module3] (  579-I-Func_code.cpp      ) subfunction1 End.
+[2026/10/09 17:04:17.011][Module3] (  249-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/09 17:04:17.034][Module3] (  894-I-Func_code.cpp      ) submodule2 temp : 33.3
+[2026/10/09 17:04:17.036][Module3] (  326-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/09 17:04:17.037][Module3] (  781-I-Func_code.cpp      ) Runtime is 0.045(sec)
+[2026/10/09 17:04:17.039][Module3] (  672-I-Func_code.cpp      ) [Submodule3] ===> End FUNCTION109 mode [SUCCESS]
+[2026/10/09 17:06:44.897][Module3] (  471-I-Func_code.cpp      ) [Submodule3] ===> Run FUNCTION7 arg1 mode.
+[2026/10/09 17:06:44.907][Module3] (  291-I-Func_code.cpp      ) subfunction3 Start.
+[2026/10/09 17:06:44.948][Module3] (  563-I-Func_code.cpp      ) submodule3 temp : 34.2
+[2026/10/09 17:06:44.949][Module3] (  578-I-Func_code.cpp      ) subfunction3 End.
+[2026/10/09 17:06:44.951][Module3] (  731-I-Func_code.cpp      ) Runtime is 0.054(sec)
+[2026/10/09 17:06:44.952][Module3] (  527-I-Func_code.cpp      ) [Submodule3] ===> End FUNCTION7 mode [SUCCESS]
+[2026/10/09 17:48:52.027][Module3] (  326-I-Func_code.cpp      ) [Submodule3] ===> Run FUNCTION6 mode.
+[2026/10/09 17:48:52.034][Module3] (  765-I-Func_code.cpp      ) subfunction2 Start.
+[2026/10/09 17:48:52.060][Module3] (  536-I-Func_code.cpp      ) submodule2 temp : 30.6
+[2026/10/09 17:48:52.063][Module3] (  663-I-Func_code.cpp      ) subfunction2 End.
+[2026/10/09 17:48:52.066][Module3] (  448-I-Func_code.cpp      ) Runtime is 0.039(sec)
+[2026/10/09 17:48:52.073][Module3] (  769-I-Func_code.cpp      ) [Submodule3] ===> End FUNCTION6 mode [SUCCESS]

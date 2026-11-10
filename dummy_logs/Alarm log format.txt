@@ -1,0 +1,26 @@
+{ALARM_BASE_PATH}\YYYYMMDD.log
+
+[YYYY/MM/DD HH:mm:ss.SSS][SCAMS] [{ACT/CLR/RCV}][{ALARM_ID}][Module]Message
+
+ACT : 알람 발생 (실질적으로 중요한 정보)
+CLR : 알람 처리
+RCV : 다른 모듈에서 수신
+
+예시)
+[2026/10/09 09:25:59.313][SCAMS] [ACT][0160722][PM6][submodule1 WARNING alarm occurred!][Severity:1]
+[2026/10/09 09:25:59.314][SCAMS] [CLR][0160722][PM6][Severity:1]
+[2026/10/09 09:26:36.975][SCAMS] [ACT][0164034][PM6][ submodule2 Warning! Leak rate is over than warning limitation.Leak Limit Exceed=0.0 (flow=47.1 lklmt=47.1)][Severity:1]
+[2026/10/09 09:26:36.976][SCAMS] [CLR][0164034][PM6][Severity:1]
+[2026/10/09 09:32:35.131][SCAMS] [CLR][0160722][PM6][Severity:1]
+[2026/10/09 09:32:35.612][SCAMS] [RCV][0160722][PM6][Severity:1][By:, RID:0002->Clear]
+[2026/10/09 09:32:35.612][SCAMS] [ACT][0160722][PM6][submodule1 WARNING alarm occurred!][Severity:1]
+[2026/10/09 09:25:59.312][SCAMS] [RCV][0160722][PM6][Severity:1][By:, RID:0002->Clear]
+[2026/10/09 11:38:36.492][SCAMS] [ACT][0160697][PM6][V_ITK Hardware Interlock with RF Generator][Severity:2]
+[2026/10/09 11:38:36.493][SCAMS] [CLR][0160697][PM6][Severity:2]
+[2026/10/09 11:46:57.423][SCAMS] [ACT][0161113][PM6][PRC Do you want to start dechucking sequence?][Severity:2]
+[2026/10/09 11:46:59.913][SCAMS] [RCV][0161113][PM6][Severity:2][By:admin, RID:0061->Yes (Parameter Dechuck)]
+[2026/10/09 11:46:59.943][SCAMS] [CLR][0161113][PM6][Severity:2]
+[2026/10/09 11:48:08.832][SCAMS] [CLR][0160722][PM6][Severity:1]
+[2026/10/09 11:48:09.311][SCAMS] [RCV][0160722][PM6][Severity:1][By:, RID:0002->Clear]
+[2026/10/09 11:48:09.312][SCAMS] [ACT][0160722][PM6][submodule1 WARNING alarm occurred!][Severity:1]
+[2026/10/09 11:48:09.313][SCAMS] [CLR][0160722][PM6][Severity:1]
