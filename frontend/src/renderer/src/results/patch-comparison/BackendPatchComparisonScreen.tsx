@@ -8,6 +8,7 @@ import { Badge } from '../../components/ui/badge'
 import { SherlogSelect } from '../../components/ui/select'
 import { SelectableTableRow } from '../../components/ui/selectable-table-row'
 import { patchBlocked, patchModel, patchOptions, patchScope, type PatchSide } from './backendModel.ts'
+import { watchDeletedAnalyses } from '../deletedAnalyses.ts'
 import { byChange, byStepOrder, patchBand, patchBands, patchChanges as changes, patchPercent, patchReason, patchSeconds, patchWarning, stepLabel, type PatchChange } from './presentation.ts'
 import './style.css'
 import './backend.css'
@@ -28,6 +29,7 @@ const chartPath=(points:{index:number;x:number;y:number}[])=>points.map((p,i)=>`
 export function BackendPatchComparisonScreen({api,job,refreshRequest=0}:{api:BackendApi;job?:ApiJobProgress|null;refreshRequest?:number}){
  const [model]=useState(()=>patchModel(api)),s=useSyncExternalStore(model.subscribe,model.snapshot)
  const refreshSeen=useRef(refreshRequest)
+ useEffect(()=>watchDeletedAnalyses(api,id=>model.removeJob(id)),[api,model])
  useEffect(()=>{void model.initialize(job)},[model,job])
  useEffect(()=>{if(refreshSeen.current===refreshRequest)return;refreshSeen.current=refreshRequest;void model.jobs()},[model,refreshRequest])
  const id=useId(),resultHeading=useRef<HTMLElement>(null),[jump,setJump]=useState(0),[pickerOpen,setPickerOpen]=useState(()=>!model.snapshot().result)
@@ -37,7 +39,7 @@ export function BackendPatchComparisonScreen({api,job,refreshRequest=0}:{api:Bac
  const [changeTab,setChangeTab]=useState('events')
  useEffect(()=>{if(result)setChangeTab(result.events.length?'events':result.alarms.length?'alarms':result.incidents.length?'incidents':'events')},[result])
  useEffect(()=>{if(!result)setPickerOpen(true)},[result])
- const choose=({side,title}:typeof sides[number])=>{const chosen=s[side],rows=patchOptions(s,side);return <label><span id={`${id}-${side}`}>{title}</span><SherlogSelect aria-labelledby={`${id}-${side}`} value={chosen?.job_id??''} disabled={s.busy||(side==='after'&&(!s.before||!rows.length))} onChange={e=>void model.choose(side,e.target.value)}><option value="">{side==='after'&&!s.before?'A를 먼저 선택':side==='after'&&!rows.length?'같은 프로파일의 이후 분석 없음':'분석 선택'}</option>{[...(chosen&&!rows.some(x=>x.job_id===chosen.job_id)?[chosen]:[]),...rows].map(x=><option key={x.job_id} value={x.job_id}>{label(x)}</option>)}</SherlogSelect></label>}
+ const choose=({side,title}:typeof sides[number])=>{const chosen=s[side],rows=patchOptions(s,side);return <label><span id={`${id}-${side}`}>{title}</span><SherlogSelect aria-labelledby={`${id}-${side}`} value={chosen?.job_id??''} disabled={s.busy||!rows.length||(side==='after'&&!s.before)} onChange={e=>void model.choose(side,e.target.value)}><option value="">{side==='after'&&!s.before?'A를 먼저 선택':side==='after'&&!rows.length?'같은 프로파일의 이후 분석 없음':'분석 선택'}</option>{[...(chosen&&!rows.some(x=>x.job_id===chosen.job_id)?[chosen]:[]),...rows].map(x=><option key={x.job_id} value={x.job_id}>{label(x)}</option>)}</SherlogSelect></label>}
  const scopeCount=(side:PatchSide,key:string)=>(s.runs[side]??[]).filter(x=>patchScope(x)===key).length
  const scopes=[...new Set([...(s.runs.before??[]),...(s.runs.after??[])].map(patchScope).filter(Boolean))].sort()
  const runs=({side,name}:typeof sides[number])=>{const rows=(s.runs[side]??[]).filter(x=>patchScope(x)===s.scope),picked=s.picked[side];return <div className="backend-patch-runs" role="group" aria-label={`${name} 비교 공정`}><div className="backend-patch-runs-header"><p className="title-4">{name} 공정 {picked.length}개 선택</p><div className="backend-patch-runs-actions"><Button variant="outline" size="sm" aria-label={`${name} 공정 전체 선택`} disabled={s.busy||!rows.length||rows.every(x=>picked.includes(x.execution_id))} onClick={()=>model.pickAll(side,true)}>전체 선택</Button><Button variant="outline" size="sm" aria-label={`${name} 공정 전체 해제`} disabled={s.busy||!picked.length} onClick={()=>model.pickAll(side,false)}>전체 해제</Button></div></div>
