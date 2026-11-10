@@ -30,6 +30,10 @@ if (!files.length) throw Error('Pass one or more saved public analysis JSON file
       assert.equal((html.match(/role="status"/g) ?? []).length, t.selected_observation?.batch_summary ? 2 : 1)
       for (const source of t.sources) assert.ok(html.includes(escapeHtml(`${source.source_file}:${source.line_no}`)))
       for (const candidate of t.cause_candidates) assert.ok(html.includes(escapeHtml(candidate.description)))
+      for (const finding of t.findings.filter(item => item.event_id === t.anchor_event_id && !t.cause_candidates.some(c => c.lead_event_id === item.event_id))) {
+        assert.ok(html.includes('선택 사건의 확인된 경과'))
+        assert.ok(html.includes(escapeHtml(finding.description)))
+      }
       const firstPage = t.selected_observation?.metrics.slice(0, 20) ?? []
       for (const metric of firstPage) assert.ok(html.includes(escapeHtml(metric.summary)))
       for (const explanation of t.selected_observation?.explanations.filter(e => firstPage.some(m => m.item_id === e.item_id)) ?? []) assert.ok(html.includes(escapeHtml(explanation.explanation)))

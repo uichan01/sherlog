@@ -9,7 +9,7 @@ import re
 
 
 RECOVERY = re.compile(r"\b(recovered|restored|cleared|normalized|normalised|retry\s+success|ready)\b", re.I)
-NEGATED = re.compile(r"\b(not|never|failed\s+to)\s+(?:be\s+)?(?:recovered|restored|cleared|ready)\b", re.I)
+NEGATED = re.compile(r"\b(not|never|no|failed\s+to)\s+(?:be\s+|fully\s+)?(?:recovered|restored|cleared|normalized|normalised|retry\s+success|ready)\b", re.I)
 IDENTIFIER = re.compile(r"\b([A-Za-z][A-Za-z0-9_]*(?:_id|_no|_number))\s*[:=]\s*([A-Za-z0-9_.-]+)", re.I)
 
 
@@ -23,11 +23,19 @@ def _recovery(message: str) -> bool:
 
 def _matching_request(first: str, later: str) -> bool:
     left, right = _identifiers(first), _identifiers(later)
-    return not left or not right or bool(left & right)
+    shared_keys = {k for k, _ in left} & {k for k, _ in right}
+    # A shared channel must not override a conflicting request identity.
+    return ((not left or not right or bool(left & right)) and
+            all({v for k, v in left if k == key} & {v for k, v in right if k == key}
+                for key in shared_keys))
 
 
 def classify_signal_ids(tools, ids) -> dict[int, dict]:
-    """Classify selected signals using same-execution events up to anchor."""
+    """Keep pre-incident history separate from the selected signal's outcome.
+
+    Only the anchor itself may look beyond the incident, within its own
+    execution. An unrelated later recovery must not erase a preceding cause.
+    """
     ids = {x for x in ids if type(x) is int}
     output: dict[int, dict] = {}
     for event_id in ids:
@@ -37,30 +45,67 @@ def classify_signal_ids(tools, ids) -> dict[int, dict]:
         recovery_id = event_id if _recovery(row["message"]) else None
         recurrence_id = None
         recurrence_basis = None
+        end_ts = tools.anchor['ts']
+        terminal_id = None
+        terminal_status = None
+        after_anchor = event_id == tools.anchor['id'] and row['execution_id'] is not None
+        if after_anchor:
+            execution = tools.db.execute('SELECT end_event_id,end_ts FROM executions WHERE id=?',
+                                         (row['execution_id'],)).fetchone()
+            tail = tools.db.execute('SELECT id,ts FROM events WHERE execution_id=? ORDER BY ts DESC,id DESC LIMIT 1',
+                                   (row['execution_id'],)).fetchone()
+            if execution and execution['end_ts'] and execution['end_ts'] >= row['ts']:
+                end_ts, terminal_id = execution['end_ts'], execution['end_event_id']
+            elif tail:
+                end_ts = max(end_ts, tail['ts'])
+            if terminal_id is not None:
+                terminal = tools.db.execute('SELECT message FROM events WHERE id=?', (terminal_id,)).fetchone()
+                match = re.search(r'\bEnd\b.*\bmode\s*\[([^]]+)\]', terminal['message'], re.I) if terminal else None
+                terminal_status = match[1].upper() if match else None
+        recovery_basis = None
+        ambiguous_retry = False
         if row["execution_id"] is not None:
             later = tools.db.execute("""SELECT id,ts,kind,message FROM events
                 WHERE execution_id=? AND (ts>? OR (ts=? AND id>?)) AND ts<=?
                 ORDER BY ts,id""", (row["execution_id"], row["ts"], row["ts"], event_id,
-                                     tools.anchor["ts"])).fetchall()
+                                     end_ts))
             for item in later:
                 if not _matching_request(row["message"], item["message"]):
                     continue
                 if _recovery(item["message"]):
+                    left, right = _identifiers(row['message']), _identifiers(item['message'])
+                    linked = bool(left & right)
+                    # An unlabelled retry after another independent error is
+                    # not enough to identify which error was resolved.
+                    if after_anchor and (ambiguous_retry and not linked or left and not linked):
+                        continue
                     recovery_id = item["id"]
                     recurrence_id = None
                     recurrence_basis = None
+                    recovery_basis = ('matching_identifier' if linked else
+                                      'same_execution_retry_success' if re.search(r'\bretry\s+success\b', item['message'], re.I)
+                                      else 'same_execution_recovery_word')
                 elif recovery_id is not None and item["kind"] in ("error", "alarm", "warning"):
                     recurrence_id = item["id"]
                     left, right = _identifiers(row["message"]), _identifiers(item["message"])
                     recurrence_basis = ("matching_identifier" if left and right and left & right else
                                         "same_execution_only")
+                elif after_anchor and item['kind'] in ('error', 'alarm'):
+                    if not re.search(r'\bretry\s+after\b', item['message'], re.I):
+                        ambiguous_retry = True
         status = ("recurred_after_recovery" if recurrence_id is not None and
                   recurrence_basis == "matching_identifier" else
                   "possible_recurrence_same_execution" if recurrence_id is not None else
+                  "recovered_after_incident" if recovery_id is not None and after_anchor and recovery_id != event_id else
                   "recovered_before_incident" if recovery_id is not None else "not_observed")
         output[event_id] = {"status": status, "recovery_event_id": recovery_id,
                             "recurrence_event_id": recurrence_id,
                             "recurrence_basis": recurrence_basis,
+                            "recovery_basis": recovery_basis,
+                            "terminal_event_id": terminal_id,
+                            "terminal_status": terminal_status,
+                            "observed_from": row['ts'], "observed_until": end_ts,
+                            "scope": 'selected_signal_same_execution' if after_anchor else 'before_incident',
                             "basis": "same_execution_message_chronology_not_causal_proof"}
     return output
 
@@ -85,7 +130,8 @@ def resolve_first_signal(tools, result: dict) -> None:
     recovered = old_status == "recovered_before_incident"
     unrelated = first_finding.get("incident_relation") in ("not_established", "unrelated")
     recurrence_possible = old_status in ("recurred_after_recovery", "possible_recurrence_same_execution")
-    llm_recovered = first_finding.get("recovery_status") == "recovered" and not recurrence_possible
+    llm_recovered = (first_finding.get("recovery_status") == "recovered" and not recurrence_possible
+                     and old_status != 'recovered_after_incident')
     if not (recovered or unrelated or llm_recovered):
         result["first_signal_resolution"] = {"changed": False, "reason": "no_recovered_or_unrelated_first_signal"}
         return

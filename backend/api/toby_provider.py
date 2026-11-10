@@ -36,7 +36,7 @@ class TobyPlan(BaseModel):
 class TobyProvider:
     engine = 'toby'
     timeout_s = 600
-    prompt_version = 'toby-v4-deviation-batches-v1'
+    prompt_version = 'toby-v4-incident-outcome-v1'
     context_version = 'toby-v1'  # Also used as the stored public validation schema version.
 
     def __init__(self, *, base_url, model, count_tokens, tokenizer_version, rounds=10, api_key=None):

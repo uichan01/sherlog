@@ -16,10 +16,11 @@ def build_cause_candidates(analysis: dict) -> list[dict]:
     parallel_signals = {event_id for item in assessments
                         for event_id in item.get("signal_event_ids", [])}
     candidates = []
+    observation_only = set((analysis.get('incident_interpretation') or {}).get('observation_only_event_ids', []))
 
     for finding in answer.get("findings") or []:
         event_id = finding.get("event_id")
-        if type(event_id) is not int or event_id not in known or event_id in parallel_signals:
+        if type(event_id) is not int or event_id not in known or event_id in parallel_signals or event_id in observation_only:
             continue
         lifecycle_status = lifecycles.get(event_id, {}).get("status")
         if (lifecycle_status == "recovered_before_incident" or

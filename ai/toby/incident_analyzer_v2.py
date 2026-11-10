@@ -32,9 +32,32 @@ These are generic search positions, not a supplied diagnosis. Do not follow only
 parent/child ABORT chain when other modules or concurrent executions have evidence.
 Use get_events_around for time-overlapping evidence and get_execution_context for
 execution relationships when needed. Time overlap alone does not prove causality.
+For a selected ERROR or alarm, also inspect its own execution AFTER the event
+for retry, recovery, recurrence and terminal status. A pre-incident search alone
+cannot establish its outcome. Do not stop merely because the selected error
+message was found again. Seek additional explanatory evidence; when none is
+available, report that the cause remains unknown without inventing one.
 """
 
 FINAL_V2 = FINAL + """
+The selected incident is the question, not an independently discovered cause.
+Do not just paraphrase its ERROR/alarm as the diagnosis. Explain what additional
+raw evidence establishes about the preceding sequence, possible cause, recovery,
+or later outcome, and what remains unknown. Cite those additional raw IDs in
+evidence_event_ids or counter_event_ids. If no additional explanatory evidence
+was obtained, explicitly state that the occurrence is confirmed but its cause
+is unknown; do not claim root-cause discovery or invent a separate candidate.
+For the selected event, include relation_reason explaining what the additional
+evidence contributes and why it relates to this incident. Listing surrounding
+IDs without explaining their relationship is not a causal explanation.
+Preserve recovery observations recognized during search in the final answer.
+signal_lifecycles distinguishes recovery before a later incident from recovery
+after the selected signal. A selected error that later recovered still occurred:
+retain it as an observation with recovered status and cite its recovery record.
+A successful execution End alone does not prove that every earlier warning
+was resolved. Review subsequent recurrence and request/channel identity.
+For recurrence or ambiguous recovery use uncertainty, not a claim of lasting
+recovery. Recovery evidence is not evidence of a physical hardware cause.
 Use verified_input_conditions as authoritative metadata. A null
 pairing_disagreement means NO reported reconstruction conflict; a null
 restricted_retrieval_scope means NO automatic corpus restriction; zero

@@ -125,6 +125,16 @@ export function TobyAnalysisDetails({ toby: t, onEvidence }: Props) {
       </div> : <span className="actual-ai-empty">관계를 따로 판단한 실행 없음</span>}</dd>
     </dl>
 
+    {t.findings.filter(finding => finding.event_id === t.anchor_event_id &&
+      !t.cause_candidates.some(candidate => candidate.lead_event_id === finding.event_id)).map(finding =>
+      <section className="actual-ai-observation" key={`outcome-${finding.event_id}`}>
+        <h4>선택 사건의 확인된 경과</h4>
+        <p>{finding.description}</p>
+        <p className="actual-ai-empty">{recoveryLabels[finding.recovery_status]}</p>
+        <SourceLink {...props} id={finding.event_id}/>
+        <EvidenceDetails {...props} supporting={finding.evidence_event_ids} counter={finding.counter_event_ids ?? []}/>
+      </section>)}
+
     <div className="actual-ai-candidates">
       <h4>원인 후보 {t.cause_candidates.length}개</h4>
       {t.cause_candidates.map((candidate, index) => {

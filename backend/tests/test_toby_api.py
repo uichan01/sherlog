@@ -177,7 +177,10 @@ def test_one_invalid_claim_does_not_erase_independent_valid_claim(prepared):
     assert len(calls)==3
     assert toby['result_quality']=='limited'
     assert len(toby['findings'])==1
-    assert toby['findings'][0]['description']=='Test observation'
+    assert toby['findings'][0]['event_id']==toby['anchor_event_id']
+    assert toby['findings'][0]['observation_status']=='directly_observed'
+    assert '추가 근거' in toby['findings'][0]['description']
+    assert toby['cause_status']=='unknown' and not toby['cause_candidates']
     assert 'Must not be published' not in json.dumps(value)
     assert all(s['event_id']!='999999' for s in toby['sources'])
 
@@ -307,7 +310,8 @@ def test_ten_search_rounds_reach_worker_and_use_per_request_token_budget(prepare
         assert accepted.status_code == 202, accepted.text
         value = finish(client, accepted.headers['location'])
     assert value['status'] == 'completed'
-    assert len(calls) == len(counts) == 11  # Ten search requests and final judgement.
+    assert len(calls) == len(counts) == 12  # Ten searches, final judgement, and one echo repair.
+    assert 'selected_error_restated' in calls[-1]['messages'][0]['content']
     history = value['response']['toby']['retrieval_history']
     assert history['tool_calls'] == 10
     assert [item['round'] for item in history['calls']] == list(range(1, 11))
