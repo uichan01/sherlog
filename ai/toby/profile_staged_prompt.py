@@ -11,7 +11,7 @@ from parsing.proposal_stages import ProfileSettings, process_settings_evidence
 from parsing.validator import REQUIRED
 from parsing.proposal_fields import NUMBER
 
-PROMPT_VERSION='profile-proposal-v21-structural-capture-validation'
+PROMPT_VERSION='profile-proposal-v23-partial-coverage'
 BATCH_GROUPS=3
 
 

@@ -20,6 +20,7 @@ from parsing.proposal_stages import ProfileSettings
 from parsing.proposal_rule_repairs import preserve_unbound_parameters
 from ai.toby.profile_prompt_selection import fit_model_examples,MAX_MODEL_ROWS
 from ai.toby.profile_rule_exchange import generation_session,matching,publish
+from parsing.profile_quality import CoverageChoice, sample_acceptable, MIN_PARSE_PERCENT
 
 logger=logging.getLogger('sherlog.profile_proposal')
 
@@ -37,7 +38,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
     generation_policy=dict(max_calls_per_kind=MAX_GENERATION_CALLS,max_repairs_per_stage=MAX_REPAIRS,
                            rule_batch_groups=BATCH_GROUPS,final_review_passes=1,parallel_kinds=3,
                            max_model_rows_per_group=MAX_MODEL_ROWS,token_budgeted_examples=True,
-                           full_sample_validation=True)
+                           full_sample_validation=True,minimum_parse_percent=MIN_PARSE_PERCENT)
 
     def _model_messages(self,messages):
         return fit_model_examples(messages,self._count,CONTEXT_TOKENS-OUTPUT_TOKENS)
@@ -57,6 +58,21 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
         attempts=[]
         candidate=previous.model_copy(deep=True)
         feedback=None
+        choice=CoverageChoice()
+        last_reasons=[]
+
+        def selected_output():
+            selected, result = choice.finish()
+            review={**result['review_required']}
+            if not result['complete']:
+                review['unparsed_sample_rows']=result['total']-result['passed']-result.get('continued',0)
+            return ProposalOutput(profile_json=selected.model_dump_json(),model=self.connection.model,
+                prompt_version='profile-proposal-v23-partial-coverage',reasons=last_reasons,
+                usage=attempts[-1].usage,attempts=attempts,
+                selection=dict(attempt=choice.attempt,reason=choice.reason,total=result['total'],
+                               passed=result['passed']+result.get('continued',0)),
+                field_validation=FieldValidation(sample_rows=result['total'],identifier_probes=result['probe_total'],
+                    passed_identifier_probes=result['probe_passed'],review_required=review))
         try:
             for number in range(1,MAX_REPAIRS+2):
                 checked=await runner.run(dict(sample=request.sample.model_dump(mode='json'),
@@ -91,15 +107,15 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                     counted_input_tokens=count,usage=usage,
                     outcome='valid' if valid else 'sample_invalid',
                     sample_total=revised['total'],sample_passed=revised['passed']))
-                if valid:
-                    return ProposalOutput(profile_json=candidate.model_dump_json(),model=self.connection.model,
-                        prompt_version='profile-proposal-v22-scoped-full-trial',reasons=patch.reasons,
-                        usage=usage,attempts=attempts,
-                        field_validation=FieldValidation(sample_rows=revised['total'],
-                            identifier_probes=revised['probe_total'],
-                            passed_identifier_probes=revised['probe_passed'],
-                            review_required=revised['review_required']))
+                if patch is not None:
+                    last_reasons=patch.reasons
+                if choice.consider(total=revised['total'],passed=revised['passed']+revised.get('continued',0),
+                    eligible=patch is not None and sample_acceptable(revised),complete=valid,attempt=len(attempts),
+                    payload=(candidate,revised)):
+                    return selected_output()
                 feedback=self._sample_feedback(revised)
+            if choice.finish() is not None:
+                return selected_output()
             raise InvalidProposalResponse('Scoped full-trial repair failed',stage='sample',
                 issues=revised.get('issues',[]))
         finally:
@@ -112,6 +128,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
         attempts, reasons, protected=[],[],{}
         source_repairs={}
         file_repairs=[]
+        choice=CoverageChoice()
         context=dict(selected_pm=request.selected_pm,pm_aliases=request.pm_aliases,target_date=request.target_date,
                      log_type=request.sample.log_type,selected_file_kinds=request.selected_file_kinds,
                      observed_submodules=request.observed_submodules)
@@ -152,14 +169,19 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                                    ('file_variable_slots','server_file_variable_repairs')):
                     if count:=sum(r['repair_kind']==kind for r in file_repairs):
                         review[label]=count
+            if not checked['complete']:
+                review['unparsed_sample_rows']=checked['total']-checked['passed']-checked.get('continued',0)
             return ProposalOutput(profile_json=json.dumps(checked['compiled_profile'],ensure_ascii=False),
                 model=self.connection.model,prompt_version=PROMPT_VERSION,reasons=list(dict.fromkeys(reasons))[:20],
                 usage=attempts[-1].usage,attempts=attempts,
+                selection=dict(attempt=choice.attempt,reason=choice.reason,total=checked['total'],
+                               passed=checked['passed']+checked.get('continued',0)),
                 field_validation=FieldValidation(sample_rows=checked['total'],identifier_probes=checked['probe_total'],
                     passed_identifier_probes=checked['probe_passed'],review_required=review))
 
         try:
             feedback=None
+            settings_choice=CoverageChoice()
             for retry in range(MAX_REPAIRS+1):
                 content,usage,counted=await call(settings_messages(request,feedback))
                 try:
@@ -185,18 +207,23 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                 logger.info('Profile settings check: kind=%s problems=%s',request.sample.log_type,
                     json.dumps(dict(Counter(problem for issue in preview['issues'] for problem in issue['problems'])),
                                separators=(',',':')))
-                if preview['complete']:
-                    settings=ProfileSettings.model_validate_json(json.dumps(preview['settings']),strict=True)
-                    file_repairs=preview.get('server_file_repairs', [])
-                    if file_repairs:
-                        reasons.append('원문으로 확인한 파일명 소속과 시각 가변부를 보완했습니다. 표본 외 파일의 종류와 본문 호환성도 검토하세요.')
-                    reasons.extend(reply.reasons)
+                if settings_choice.consider(total=preview['total'],passed=preview['passed'],
+                    eligible=sample_acceptable(preview),complete=preview['complete'],attempt=len(attempts),
+                    payload=(preview,reply.reasons)):
                     break
                 feedback=dict(stage='settings',total=preview['total'],passed=preview['passed'],
                               current_settings=preview['settings'],failures=preview['issues'][:24])
             else:
-                raise InvalidProposalResponse('Header/settings validation failed after bounded repairs',
-                    stage='settings', issues=(preview.get('issues', []) if 'preview' in locals() else []))
+                if settings_choice.finish() is None:
+                    raise InvalidProposalResponse('Header/settings validation failed after bounded repairs',
+                        stage='settings', issues=(preview.get('issues', []) if 'preview' in locals() else []))
+
+            preview,header_reasons=settings_choice.payload
+            settings=ProfileSettings.model_validate_json(json.dumps(preview['settings']),strict=True)
+            file_repairs=preview.get('server_file_repairs', [])
+            if file_repairs:
+                reasons.append('원문으로 확인한 파일명 소속과 시각 가변부를 보완했습니다. 표본 외 파일의 종류와 본문 호환성도 검토하세요.')
+            reasons.extend(header_reasons)
 
             all_groups=preview['groups']
             groups_by_id={group['group_id']:group for group in all_groups}
@@ -371,8 +398,10 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                            'valid' if checked['complete'] else 'sample_invalid',sorted(expected),checked)
                     logger.info('Profile sample check: kind=%s problems=%s',request.sample.log_type,
                                 json.dumps(checked['problem_counts'],separators=(',',':')))
-                    if checked['complete'] and not schema_errors:
-                        return output(checked)
+                    if choice.consider(total=checked['total'],passed=checked['passed']+checked.get('continued',0),
+                        eligible=not schema_errors and sample_acceptable(checked),
+                        complete=checked['complete'] and not schema_errors,attempt=len(attempts),payload=checked):
+                        return output(choice.payload)
                     pending=unresolved(checked)|{issue['group_id'] for issue in schema_errors}
                     batch=[group for group in batch if group['group_id'] in pending]
                     if not batch:
@@ -391,6 +420,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                     # validation remains mandatory before any profile is stored.
                     pending_ids={group['group_id'] for group in batch}
                     logger.info('Profile batch incomplete: kind=%s groups=%s',request.sample.log_type,sorted(pending_ids))
+            if choice.finish() is not None:
+                return output(choice.payload)
             raise InvalidProposalResponse('Full selected sample did not pass validation', stage='sample',
                                           issues=checked.get('issues', []) if checked else [])
         finally:

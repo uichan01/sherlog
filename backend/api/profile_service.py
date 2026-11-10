@@ -17,6 +17,7 @@ from parsing.catalog import quick_check_files, root_dir
 from parsing.models import LogFile
 from parsing.profile import ParsingProfile
 from parsing.runner import FileJob
+from parsing.profile_quality import report_acceptable
 from storage import encode_json
 
 PROBE = Path(__file__).with_name('profile_probe_worker.py')
@@ -184,6 +185,8 @@ class ProfileService:
                         warnings.append('FULL_PARSE_FAILURE')
                     if full_trial.missing_metadata:
                         warnings.append('FULL_METADATA_MISSING')
+                    if full_trial.can_approve and (full_trial.unparsed_lines or full_trial.partial_lines):
+                        warnings.append('PARTIAL_PROFILE_ACCEPTED')
                     if any(name not in ('paired', 'range_cut', 'leading_orphan_end') and count
                            for name, count in full_trial.pair_statuses.items()):
                         warnings.append('FULL_EXECUTION_PAIR_REVIEW')
@@ -203,7 +206,9 @@ class ProfileService:
                         def save(unit):
                             current = row_for(unit,version);precondition(current,expected)
                             if load_profile(current).status != 'approved':
-                                ready = eligible(report,body.allow_alarm_unavailable) and (full_trial is None or full_trial.can_approve)
+                                ready = (eligible(report,body.allow_alarm_unavailable)
+                                    and (profile.source != 'llm' or report_acceptable(report,allow_alarm=body.allow_alarm_unavailable))
+                                    and (full_trial is None or full_trial.can_approve))
                                 changed = profile.model_copy(update={'status':'validated' if ready else 'draft'})
                                 unit.execute('UPDATE parsing_profile SET profile_json=?,validation_json=? WHERE profile_version=?',
                                     (encode_json(changed.model_dump(mode='json')),encode_json(saved),version))
@@ -225,6 +230,8 @@ class ProfileService:
             if (profile.status != 'validated' or validation is None or stamp.get('format') != required_format
                     or stamp.get('max_lines') != 200 or stamp.get('rules') != rules_digest(profile)
                     or not eligible(validation.report,validation.allow_alarm_unavailable)
+                    or (profile.source == 'llm' and not report_acceptable(validation.report,
+                        allow_alarm=validation.allow_alarm_unavailable))
                     or (profile.source == 'llm' and not (validation.full_trial and validation.full_trial.can_approve))):
                 revalidation()
             try:

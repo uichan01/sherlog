@@ -14,7 +14,7 @@ from api.profile_models import Selection
 from api.profile_repository import public_record, record_tag
 from api.profile_service import PROBE
 from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
-                                  ProposalBudgetExceeded, ProposalInput, ProposalOutput, aggregate_usage)
+                                  ProposalBudgetExceeded, ProposalInput, ProposalOutput, accepted_output)
 from api.settings_service import invalid
 from parsing.catalog import root_dir
 from parsing.models import LogFile
@@ -23,16 +23,34 @@ from parsing.runner import FileJob
 from parsing.sampling import (LogSample, SampleLine, SAMPLE_TOKENS, _private_pattern,
                               _pseudonym, _shape, estimate_tokens)
 from parsing.engine import decode_line
+from parsing.profile_quality import CoverageChoice, MIN_PARSE_PERCENT, report_acceptable
 
 KINDS = ('sequence', 'submodule', 'alarm')
 WORKER = Path(__file__).with_name('proposal_sample_worker.py')
 FULL_TRIAL_REPAIRS = 5
 
 
+def generation_usage(rounds):
+    """Count discarded repair replies too; unavailable usage must remain unknown."""
+    result = {}
+    for kind in KINDS:
+        calls = []
+        for row in rounds:
+            output = row['outputs'].get(kind)
+            if output is None:
+                continue
+            calls.extend([item.get('usage') for item in output.get('attempts', [])]
+                         or [output.get('usage')])
+        result[kind] = {key: (sum(call[key] for call in calls)
+            if calls and all(call is not None and call.get(key) is not None for call in calls) else None)
+            for key in ('input_tokens', 'output_tokens')}
+    return result
+
+
 def trial_diagnostic(trial, attempt):
     """Bounded event IDs and counts; never copy raw log text into diagnostics."""
     return dict(attempt=attempt,files=trial.files,checked_files=trial.checked_files,
-        unparsed_lines=trial.unparsed_lines,partial_lines=trial.partial_lines,
+        lines=trial.lines,unparsed_lines=trial.unparsed_lines,partial_lines=trial.partial_lines,
         missing_metadata=trial.missing_metadata,failed_files=trial.failed_files,
         failure_event_ids=trial.failure_event_ids,
         failure_ids_truncated=trial.failure_ids_truncated,
@@ -257,7 +275,7 @@ class ProposalService:
                     raise ValueError('Candidate kind mismatch.')
                 if output.attempts:
                     if ([a.attempt for a in output.attempts] != list(range(1, len(output.attempts)+1))
-                            or output.attempts[-1].outcome != 'valid'
+                            or not accepted_output(output)
                             or output.attempts[-1].usage != output.usage
                             or output.attempts[0].counted_input_tokens != count):
                         raise ValueError('Inconsistent generation attempt accounting.')
@@ -321,7 +339,7 @@ class ProposalService:
                 if ([item.log_type for item in revised.log_types]!=[kind]
                         or (revised.name,revised.version,revised.status,revised.source)
                         !=(body.name,body.version,'draft','llm')
-                        or not output.attempts or output.attempts[-1].outcome!='valid'):
+                        or not output.attempts or not accepted_output(output)):
                     raise ValueError('Invalid scoped repair result')
                 for usage in [output.usage]+[item.usage for item in output.attempts]:
                     if usage is not None and ((usage.input_tokens or 0)+(usage.output_tokens or 0)>CONTEXT_TOKENS
@@ -370,18 +388,38 @@ class ProposalService:
                 candidate_body = body
                 repair_count = 0
                 affected=set()
+                choice = CoverageChoice()
+                generation_rounds = []
                 for attempt in range(FULL_TRIAL_REPAIRS + 1):
                     if attempt == 0:
                         profile, outputs, counts = await self._candidate(candidate_body,samples,deadline,before)
                     else:
-                        profile, outputs, counts = await self._repair_candidate(candidate_body,samples,deadline,
-                            before,profile,outputs,counts,affected)
+                        try:
+                            profile, outputs, counts = await self._repair_candidate(candidate_body,samples,deadline,
+                                before,profile,outputs,counts,affected)
+                        except ApiError as error:
+                            # A failed model repair must not destroy an already measured 90% candidate.
+                            # Authentication, cancellation, file changes and infrastructure failures still propagate.
+                            if choice.payload is None or error.code != 'UNSUPPORTED_PROFILE':
+                                raise
+                            choice.reason = 'repair_failed'
+                            self.trial_attempts.append(dict(attempt=attempt,repair_error=error.code))
+                            generation_rounds.append(dict(attempt=attempt,
+                                outputs={kind:dict(usage=None,attempts=[]) for kind in affected}))
+                            break
+                    generation_rounds.append(dict(attempt=attempt,outputs={kind:output.model_dump(mode='json',
+                        exclude={'profile_json','reasons'}) for kind,output in zip(KINDS,outputs)
+                        if attempt == 0 or kind in affected}))
                     self._progress(body, 'validating', 88)
                     after = await self._snapshot(body,profile)
                     if after['signature'] != before['signature']:
                         changed()
                     report = await self.profiles.runner.run(jobs,profile,before['aliases'])
                     if not report.can_proceed or any(item.verdict=='none' or item.failed_files for item in report.log_types):
+                        if choice.payload is not None:
+                            choice.reason = 'no_improvement'
+                            self.trial_attempts.append(dict(attempt=attempt,repair_error='sample_validation_failed'))
+                            break
                         raise ApiError(422, 'UNSUPPORTED_PROFILE', '후보 규칙의 200행 표본 검증을 통과하지 못했습니다.',
                                        details=[ErrorDetail(field='generation.stage', reason='sample')])
                     self._progress(body, 'full_trial', 89 + attempt, repair_attempt=attempt)
@@ -390,7 +428,15 @@ class ProposalService:
                         changed()
                     trial = await self.profiles.runner.run_full(whole['jobs'],profile,before['aliases'])
                     self.trial_attempts.append(trial_diagnostic(trial,attempt))
-                    if trial.can_approve:
+                    if any(reason != 'unknown_log_type' for reason in trial.failed_files.values()):
+                        raise ApiError(422, 'UNSUPPORTED_PROFILE', '전체 기간 파일 읽기 실패는 AI 규칙 수정으로 해결할 수 없습니다.',
+                                       details=[ErrorDetail(field='generation.stage', reason='full_trial_file')])
+                    passed = trial.lines - trial.unparsed_lines - trial.partial_lines
+                    eligible = trial.can_approve and report_acceptable(report)
+                    stop = choice.consider(total=trial.lines,passed=passed,eligible=eligible,
+                        complete=passed == trial.lines,attempt=attempt,
+                        payload=(profile,outputs,counts,report,trial,whole['signature']))
+                    if stop:
                         break
                     if 'unknown_log_type' in trial.failed_files.values():
                         raise ApiError(422,'UNSUPPORTED_PROFILE',
@@ -398,11 +444,10 @@ class ProposalService:
                             details=[ErrorDetail(field='generation.stage',reason='full_trial_file'),
                                      ErrorDetail(field='generation.log_type',reason='unknown_log_type')])
                     if attempt == FULL_TRIAL_REPAIRS:
+                        if choice.payload is not None:
+                            break
                         raise ApiError(422, 'UNSUPPORTED_PROFILE', '전체 기간 시험 파싱이 자동 수정 5회 후에도 통과하지 못했습니다.',
                                        details=[ErrorDetail(field='generation.stage', reason='full_trial')])
-                    if any(reason != 'unknown_log_type' for reason in trial.failed_files.values()):
-                        raise ApiError(422, 'UNSUPPORTED_PROFILE', '전체 기간 파일 읽기 실패는 AI 규칙 수정으로 해결할 수 없습니다.',
-                                       details=[ErrorDetail(field='generation.stage', reason='full_trial_file')])
                     repair_count = attempt + 1
                     self._progress(body, 'repairing_full_trial', 89 + repair_count,
                                    repair_attempt=repair_count, completed_kinds=0)
@@ -418,6 +463,11 @@ class ProposalService:
                         f'unrecognized files={list(trial.failed_files)[:8]}; '
                         f'failure examples={ {k:v[:5] for k,v in trial.examples.items() if k in ("unparsed","partial","recipe","wafer","lot","slot")} }.')
                     candidate_body = body.model_copy(update={'instructions':(body.instructions+'\n'+feedback)[-3000:]})
+                if choice.finish() is not None:
+                    profile,outputs,counts,report,trial,whole_signature = choice.payload
+                    checked_scope = await self.profiles._scan(profile,before['selection'],full=True)
+                    if checked_scope['tag'] != before['tag'] or checked_scope['signature'] != whole_signature:
+                        changed()
                 final = await self._snapshot(body,profile)
                 if final['signature'] != before['signature']:
                     changed()
@@ -426,14 +476,17 @@ class ProposalService:
                 'reasons':{s.log_type:o.reasons for s,o in zip(samples,outputs)},
                 'usage':{s.log_type:None if o.usage is None else o.usage.model_dump(mode='json') for s,o in zip(samples,outputs)},
                 'attempts':{s.log_type:[a.model_dump(mode='json') for a in o.attempts] for s,o in zip(samples,outputs)},
-                'aggregate_usage':{s.log_type:(aggregate_usage(o.attempts).model_dump(mode='json') if o.attempts
-                    else None if o.usage is None else o.usage.model_dump(mode='json')) for s,o in zip(samples,outputs)},
+                'aggregate_usage':generation_usage(generation_rounds),
                 'field_validation':{s.log_type:None if o.field_validation is None else o.field_validation.model_dump(mode='json')
                                     for s,o in zip(samples,outputs)},
                 'sample_refs':[], 'samples':{}, 'requested_at':requested,
                 'full_trial_repairs':repair_count,
                 'full_trial':trial.model_dump(mode='json'),
                 'full_trial_attempts':self.trial_attempts,
+                'generation_rounds':generation_rounds,
+                'selection':{'attempt':choice.attempt,'reason':choice.reason,
+                    'minimum_parse_percent':MIN_PARSE_PERCENT,
+                    'rate':float(choice.score),'partial':bool(trial.unparsed_lines or trial.partial_lines)},
                 'generated_at':datetime.now(timezone.utc).isoformat().replace('+00:00','Z'),
                 'policy':{'context_tokens':CONTEXT_TOKENS,'reserved_output_tokens':OUTPUT_TOKENS,
                     'sample_tokens':SAMPLE_TOKENS,'sample_counter':'DATA utf8-bytes/3 estimate',
@@ -441,9 +494,9 @@ class ProposalService:
                     'sample_validation_scope':'full_selected_sample',
                     'original_validation_scope':'first_200_physical_lines_per_selected_file',
                     'generation_full_trial_scope':'all_files_for_selected_period',
-                    'unseen_message_policy':'retain_unparsed_without_automatic_approval',
+                    'unseen_message_policy':'retain_raw_and_warn_at_90_percent_with_user_approval',
                     **getattr(self.provider,'generation_policy',{'max_repairs_per_kind':MAX_REPAIRS}),
-                    'usage_semantics':'usage=final call; aggregate_usage=all attempts'}}
+                    'usage_semantics':'usage/attempts=selected provider output; aggregate_usage=all generation/repair calls, including discarded replies; missing usage=null'}}
             for sample in samples:
                 rows = sample.block+sample.lines
                 for line in rows:

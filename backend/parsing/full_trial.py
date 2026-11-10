@@ -12,6 +12,7 @@ from analysis.pairing import pair_runs
 from parsing.engine import match_file, parse_file
 from parsing.models import EventType, ParseStatus
 from parsing.runner import run_jobs
+from parsing.profile_quality import sufficient
 
 BOUNDARIES = {EventType.PROCESS_RUN, EventType.PROCESS_END, EventType.FUNCTION_RUN,
               EventType.FUNCTION_END, EventType.SUBFUNCTION_START, EventType.SUBFUNCTION_END}
@@ -141,5 +142,6 @@ def trial_parse(jobs, profile, *, pm_aliases=None, workers=2, timeout_s=60, canc
                      failure_fingerprints={field:hashlib.sha256(json.dumps(sorted(parts),
                          ensure_ascii=False).encode('utf-8')).hexdigest()
                          for field,parts in fingerprint_parts.items()},
-                     can_approve=not failed and counts['checked'] == len(jobs) and counts['unparsed'] == 0
-                     and counts['partial'] == 0 and not missing)
+                     can_approve=not failed and counts['checked'] == len(jobs) and not missing
+                     and sufficient(counts['lines'], counts['lines']-counts['unparsed']-counts['partial'])
+                     and (profile.source == 'llm' or not (counts['unparsed'] or counts['partial'])))
