@@ -36,6 +36,7 @@ export class JobWatchModel {
   private polling = false
   private again = false
   private disposed = false
+  private generation = 0
   private toastSerial = 0
   private api: Api
   private storage: Pick<Storage, 'getItem' | 'setItem'> | undefined
@@ -47,10 +48,10 @@ export class JobWatchModel {
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   snapshot = () => this.state
   private patch(next: Partial<JobWatchState>) { this.state = { ...this.state, ...next }; for (const listener of this.listeners) listener() }
-  start() { if (!this.disposed) void this.poll() }
+  start() { this.disposed = false; this.generation++; void this.poll() }
   /** Poll now, e.g. right after the app submits or cancels a job. */
   nudge() { void this.poll() }
-  dispose() { this.disposed = true; clearTimeout(this.timer); clearTimeout(this.toastTimer); this.listeners.clear() }
+  dispose() { this.disposed = true; this.generation++; this.again = false; clearTimeout(this.timer); clearTimeout(this.toastTimer); this.listeners.clear() }
   setCollapsed(collapsed: boolean) {
     try { this.storage?.setItem(COLLAPSED_KEY, collapsed ? '1' : '0') } catch { /* keep it for this run only */ }
     this.patch({ collapsed })
@@ -66,11 +67,12 @@ export class JobWatchModel {
   private async poll() {
     if (this.disposed) return
     if (this.polling) { this.again = true; return }
+    const generation = this.generation
     this.polling = true
     try {
       const results = await Promise.all((['full', 'process_index'] as const).flatMap(mode =>
         (['queued', 'parsing', 'analyzing'] as const).map(status => this.api.listJobs({ query: { mode, status, limit: 20 } }))))
-      if (this.disposed) return
+      if (this.disposed || generation !== this.generation) return
       // a partial answer could make a running job look finished; wait for a full one instead
       if (!results.every(result => result.ok && Array.isArray(result.data.items))) return
       const listed = [...new Map(results.flatMap(result => result.ok ? result.data.items : []).filter(activeJob).map(job => [job.job_id, job])).values()].sort(queueOrder)
@@ -79,7 +81,7 @@ export class JobWatchModel {
       const finished: FinishedJob[] = [], unresolved: ApiJobListItem[] = []
       for (const job of ended) {
         const response = await this.api.getJob({ path: { job_id: job.job_id } }).catch(() => null)
-        if (this.disposed) return
+        if (this.disposed || generation !== this.generation) return
         const status = response?.ok && response.data.job_id === job.job_id ? response.data.status : null
         if (status === 'completed' || status === 'failed' || status === 'cancelled') finished.push({ job: { ...job, status, progress: response?.ok ? response.data.progress : job.progress }, status })
         // the final state is unknown (read failed or not finished yet): keep it and ask again next time
@@ -94,7 +96,7 @@ export class JobWatchModel {
       // the connection notice already explains backend failures; keep the last known queue and retry
     } finally {
       this.polling = false
-      if (this.again) { this.again = false; void this.poll() } else this.schedule()
+      if (!this.disposed && (this.again || generation !== this.generation)) { this.again = false; void this.poll() } else this.schedule()
     }
   }
   private show(toast: Omit<JobToast, 'id'>) {
