@@ -11,6 +11,9 @@ from api.profile_repository import load_profile,row_for
 from api.settings_service import find_module,module_scope
 
 
+MAX_RUNNING = 3
+
+
 class JobContext:
     """Trusted executor port. All code-result writes go through batch boundaries."""
     def __init__(self, service, job_id, cancellation):
@@ -43,9 +46,9 @@ class JobContext:
         from api.event_ingest import DEFAULT_FIELDS, iter_file_batches
         return iter_file_batches(self, file_id, fields=DEFAULT_FIELDS if fields is None else fields, limits=limits)
 
-    def file_pipeline(self, *, limits=None):
+    def file_pipeline(self, *, limits=None, report_progress=False):
         from api.file_pipeline import FilePipeline
-        return FilePipeline(self, limits=limits)
+        return FilePipeline(self, limits=limits, report_progress=report_progress)
 
     async def complete(self, *, required_ok):
         await self.service.repository.complete(self.job_id,required_ok=required_ok)
@@ -119,19 +122,23 @@ class JobService:
         finally:self.admissions.discard(task)
 
     def _pump(self):
-        """Start the oldest queued job unless one is running. The event loop is single-threaded,
-        so the tasks check and the dispatch below cannot interleave with another _pump."""
-        if self.executor is None or self.closed or self.tasks:return
-        job_id=self.repository.next_queued()
-        if job_id is None:return
-        signal=asyncio.Event();self.signals[job_id]=signal
-        task=asyncio.create_task(self._run(job_id,signal));self.tasks[job_id]=task
-        def done(task):
-            self.tasks.pop(job_id,None);self.signals.pop(job_id,None)
-            if not task.cancelled():task.exception()
-            if self.on_terminal is not None:self.on_terminal()
-            self._pump()
-        task.add_done_callback(done)
+        """Fill independent execution slots in admission order on the event loop.
+
+        A dispatched task can still have a queued DB row until start() commits.
+        Reserve its slot in tasks immediately and exclude it from later picks.
+        """
+        if self.executor is None or self.closed:return
+        while len(self.tasks)<MAX_RUNNING:
+            job_id=self.repository.next_queued(excluding=self.tasks)
+            if job_id is None:return
+            signal=asyncio.Event();self.signals[job_id]=signal
+            task=asyncio.create_task(self._run(job_id,signal));self.tasks[job_id]=task
+            def done(task, job_id=job_id):
+                self.tasks.pop(job_id,None);self.signals.pop(job_id,None)
+                if not task.cancelled():task.exception()
+                if self.on_terminal is not None:self.on_terminal()
+                self._pump()
+            task.add_done_callback(done)
 
     async def _run(self, job_id, signal):
         try:

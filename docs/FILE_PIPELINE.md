@@ -6,6 +6,8 @@
 
 `JobContext.file_pipeline()`은 접수 시 고정한 루트·PM·별칭·승인 프로파일을 사용한다. 별도 metadata 자식 작업자로 파일을 선택하고, DATA 결과를 [EventIngest](EVENT_INGEST.md)에 하나씩 넘겨 SQLite 커밋 후 다음 결과를 받는다. 코디네이터에는 파일 메타데이터만 남으며 하루치 이벤트 목록은 만들지 않는다. DATA는 현재 파일 하나의 전체 결과를 메모리에 보유하므로 단일 대형 파일의 메모리 상한을 보장하지 않는다.
 
+2026-11-10 -529: 기본 실행기는 `file_pipeline(report_progress=True)`로 파일 커밋에 따른 진행률을 사용한다. 공정 파일은 0~30%, 나머지 신규 파일은 30~50%에 배정하고 완료된 파일의 크기(빈 파일은 1)를 가중치로 쓴다. 실제 파일 결과·이벤트 저장 뒤 정수 퍼센트가 달라질 때만 보고하며 기존 진행률을 되돌리지 않는다. 재사용 파일은 이번 처리량에 다시 세지 않는다. 기본값 False는 기존 사용자 주입 실행기의 진행률 소유권을 유지한다. 다음 DATA 결과를 받기 전과 취소/종료 시 중첩 결과 스트림도 닫는다. 100%나 BE 분석 완료를 이 단계에서 만들지 않는다.
+
 ```python
 async with ctx.file_pipeline(limits=BatchLimits(5000, 4 * 1024 * 1024)) as files:
     process_report = await files.process_files()
