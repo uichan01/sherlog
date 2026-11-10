@@ -8,6 +8,7 @@ import { Plus, RefreshCwIcon } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog'
 import { StandaloneBaselineCreator } from '../../baseline-selection/backend/StandaloneBaselineCreator'
 import { ComparisonModel } from './model.ts'
+import { watchDeletedAnalyses } from '../deletedAnalyses.ts'
 import { HeatmapLegend } from './HeatmapLegend'
 import { HeatmapGrid } from './HeatmapGrid'
 import { HeatCellDetail } from './HeatCellDetail'
@@ -37,6 +38,7 @@ export function ComparisonWorkspace({api,mode,job,refreshRequest=0}:{api:Backend
  const [creatorJob,setCreatorJob]=useState<ApiJobListItem|null>(null),[creating,setCreating]=useState(false),[choosingAnalysis,setChoosingAnalysis]=useState(false),[saved,setSaved]=useState<ApiBaseline|null>(null)
  const creationTrigger=useRef<HTMLButtonElement>(null)
  const refreshSeen=useRef(refreshRequest)
+ useEffect(()=>watchDeletedAnalyses(api,id=>model.removeJob(id)),[api,model])
  const openCreator=(target=s.job)=>{if(!target){setChoosingAnalysis(true);return}setCreatorJob(target);setCreating(true)}
  const created=(baseline:ApiBaseline)=>{setSaved(baseline);void model.createdBaseline(baseline)}
  useEffect(()=>{let active=true;void model.jobs().then(()=>{if(active&&job&&model.snapshot().jobs?.items.some(x=>x.job_id===job.job_id))void model.job(job.job_id)});return()=>{active=false;model.dispose()}},[model,job?.job_id])

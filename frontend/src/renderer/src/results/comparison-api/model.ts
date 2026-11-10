@@ -1,5 +1,6 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiBaseline, ApiBaselineComparison, ApiBaselineSummaryPage, ApiExecution, ApiExecutionPage, ApiJobListItem, ApiJobListPage, ApiModuleComparison, ApiModuleGroup, ApiSourceExcerpt } from '../../../../shared/api-types.ts'
+import { withoutDeletedAnalyses } from '../deletedAnalyses.ts'
 
 export type ComparisonApi=Pick<BackendApi,'listJobs'|'listExecutions'|'listBaselines'|'getBaseline'|'compareBaseline'|'compareModules'|'getSource'>
 // -325: the heatmap lists only processes of the baseline's recipe·type; a previous-day process end (orphan_end) is not this day's process
@@ -31,8 +32,18 @@ export class ComparisonModel{
  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
  private patch(p:Partial<State>){this.state={...this.state,...p};this.listeners.forEach(fn=>fn())}
  private reset(p:Partial<State>={}){this.serial++;this.patch({busy:false,error:'',heat:null,modules:null,source:null,sample:null,...p})}
+ removeJob(id:string){
+  const s=this.state,picks=s.picks.filter(p=>p.job.job_id!==id),target=s.job?.job_id===id,picking=s.pick.job?.job_id===id
+  const jobs=s.jobs?{...s.jobs,items:s.jobs.items.filter(j=>j.job_id!==id)}:null
+  if(picking)this.picking++
+  this.sourcing++;this.sampling++
+  const pick=picking?noPick:s.pick
+  if(target||picks.length!==s.picks.length){
+   this.reset({jobs,picks,pick,reference:this.autoReference(picks.length),...(target?{job:null,executions:null,catalog:null,baseline:null,selected:[]}:{} )})
+  }else this.patch({jobs,pick,...(s.source?.job_id===id?{source:null}:{}),...(s.sample?.job_id===id?{sample:null}:{})})
+ }
  private async read(fn:(valid:()=>boolean)=>Promise<void>){const n=++this.serial;this.patch({busy:true,error:''});const valid=()=>!this.disposed&&n===this.serial;try{await fn(valid)}catch(e){if(valid())this.patch({error:e instanceof Error?e.message:'비교 API 조회 실패'})}finally{if(valid())this.patch({busy:false})}}
- jobs(cursor?:string){this.disposed=false;this.reset({jobs:null});return this.read(async valid=>{const data=take(await this.api.listJobs({query:{status:'completed',mode:'full',limit:100,...(cursor?{cursor}:{})}}));if(data.items.some(x=>x.status!=='completed'||x.mode!=='full'))throw Error('완료한 전체 분석만 비교 가능');if(valid())this.patch({jobs:data})})}
+ jobs(cursor?:string){this.disposed=false;this.reset({jobs:null});return this.read(async valid=>{const data=take(await this.api.listJobs({query:{status:'completed',mode:'full',limit:100,...(cursor?{cursor}:{})}}));if(data.items.some(x=>x.status!=='completed'||x.mode!=='full'))throw Error('완료한 전체 분석만 비교 가능');if(valid())this.patch({jobs:{...data,items:withoutDeletedAnalyses(this.api,data.items)}})})}
  job(id:string){const job=this.state.jobs?.items.find(x=>x.job_id===id);if(!job)return;this.reset({job,executions:null,catalog:null,baseline:null,selected:[]});return this.read(async valid=>{const baselines=take(await this.api.listBaselines({query:{module_id:job.module_id,profile_version:job.profile_version,limit:100}}));if(baselines.items.some(x=>x.module_id!==job.module_id||x.profile_version!==job.profile_version))throw Error('분석과 다른 기준 목록 응답');if(valid())this.patch({catalog:baselines})})}
  private runs(job:ApiJobListItem,b:ApiBaseline,cursor?:string){return this.api.listExecutions({path:{job_id:job.job_id},query:{execution_type:'process',recipe:b.recipe,process_type:b.process_type,limit:100,...(cursor?{cursor}:{})}})}
  executionPage(cursor:string){const job=this.state.job,b=this.state.baseline;if(!job||!b)return;this.reset({executions:null});return this.read(async valid=>{const data=sameScope(take(await this.runs(job,b,cursor)),job,b);if(valid())this.patch({executions:data})})}
@@ -78,7 +89,7 @@ export class ComparisonModel{
   return (async()=>{try{const runs:ApiExecution[]=[];let cursor:string|undefined;do{const p=take(await this.api.listExecutions({path:{job_id:id},query:{execution_type:'process',limit:500,...(cursor?{cursor}:{})}}));if(p.items.some(x=>x.job_id!==id||x.execution_type!=='process'))throw Error('공정 목록 범위가 다름');runs.push(...p.items);if(runs.length>500)throw Error('한 분석의 공정은 500개까지');cursor=p.page.next_cursor||undefined}while(cursor)
    if(!this.disposed&&n===this.picking&&this.state.pick.job?.job_id===id)this.patch({pick:{...this.state.pick,runs}})}catch(e){if(!this.disposed&&n===this.picking)this.patch({error:e instanceof Error?e.message:'공정 목록 읽기 실패',pick:{...this.state.pick,job:null}})}})()}  // 실패하면 '읽는 중'을 지우고 다시 고를 수 있게
  // -324: 모듈 비교가 공정 고르기 창을 열 때 완료 분석 목록만 새로 읽는다. jobs()와 달리 비교 결과를 지우거나 진행 중인 비교를 버리지 않게 따로 센다
- refreshJobs(){const n=++this.listing;return (async()=>{try{const data=take(await this.api.listJobs({query:{status:'completed',mode:'full',limit:100}}));if(data.items.some(x=>x.status!=='completed'||x.mode!=='full'))throw Error('완료한 전체 분석만 비교 가능');if(n===this.listing)this.patch({jobs:data})}catch(e){if(n===this.listing)this.patch({error:e instanceof Error?e.message:'분석 목록 조회 실패'})}})()}
+ refreshJobs(){const n=++this.listing;return (async()=>{try{const data=take(await this.api.listJobs({query:{status:'completed',mode:'full',limit:100}}));if(data.items.some(x=>x.status!=='completed'||x.mode!=='full'))throw Error('완료한 전체 분석만 비교 가능');if(n===this.listing)this.patch({jobs:{...data,items:withoutDeletedAnalyses(this.api,data.items)}})}catch(e){if(n===this.listing)this.patch({error:e instanceof Error?e.message:'분석 목록 조회 실패'})}})()}
  pickScope(value:string){if(!this.state.picks.length)this.patch({pick:{...this.state.pick,scope:value}})}
  // 체크하면 바로 비교할 공정에 넣고, 다시 체크하면 뺀다. 첫 공정과 레시피·공정 종류·프로파일이 같아야 하고 2~6개
  pickToggle(id:string){const {job,runs,scope:key}=this.state.pick,run=runs?.find(x=>x.execution_id===id),s=run&&usable(run);if(this.state.busy||!job||!run||!s||scopeKey(s)!==key)return
