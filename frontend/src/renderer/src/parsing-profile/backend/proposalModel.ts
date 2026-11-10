@@ -3,7 +3,7 @@ import type { ApiLogFilePage, ApiSampleFile, ApiSettings } from '../../../../sha
 import type { LogSelection } from '../../log-selection/types.ts'
 import {chooseSamples, PROPOSAL_FILE_BYTES, PROPOSAL_TOTAL_BYTES, type AutoFile} from './proposalAutoSelect.ts'
 
-type Api = Pick<BackendApi,'getSettings'|'listCatalogFiles'|'proposeProfile'|'getProfileProposalProgress'|'validateProfile'>
+type Api = Pick<BackendApi,'getSettings'|'listCatalogFiles'|'proposeProfile'|'getProfileProposalProgress'|'validateProfile'|'cancelProfileProposal'>
 export const sampleKey = (file: {source_root:string;source_file:string}) => JSON.stringify([file.source_root,file.source_file])
 export const proposalKinds = ['sequence','submodule','alarm'] as const
 export const MAX_PROPOSAL_FILES = 500
@@ -75,11 +75,11 @@ function unwrap<T>(response:BackendResult<T>):T {
   if(error.code==='QUERY_BUDGET_EXCEEDED'&&error.details?.some(d=>d.reason==='sample_read_budget'))message='표본 용량 초과'
   throw Error(message)
 }
-interface State { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; startedAt:number|null; progressPercent:number; progressStage:string; created:string; failed:string; error:string; name:string; version:number; instructions:string }
+export interface ProposalState { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; startedAt:number|null; progressPercent:number; progressStage:string; created:string; failed:string; error:string; name:string; version:number; instructions:string }
 const emptyCatalog=():Catalog=>({page:null,loading:false,error:''})
 export class ProposalModel {
-  private state:State
-  private api:Api; private logs:LogSelection; private serial=0; private disposed=false
+  private state:ProposalState
+  private api:Api; readonly logs:LogSelection; private serial=0; private disposed=false; private viewers=0
   private catalogSerial:Record<SampleSource,number>={module:0,alarm:0}
   private selectionSources=new Map<string,SampleSource>()
   private sizes=new Map<string,number>()  // catalog bytes: BE refuses a file over 4 MiB or a selection over 16 MiB
@@ -94,7 +94,7 @@ export class ProposalModel {
   }
   snapshot=()=>this.state
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
-  private patch(value:Partial<State>){if(!this.disposed){this.state={...this.state,...value};this.listeners.forEach(fn=>fn())}}
+  private patch(value:Partial<ProposalState>){if(!this.disposed){this.state={...this.state,...value};this.listeners.forEach(fn=>fn())}}
   private stopProgress(){if(this.progressTimer)clearTimeout(this.progressTimer);this.progressTimer=undefined}
   private async pollProgress(id:string,serial:number){
     if(this.disposed||serial!==this.serial||!this.state.working||this.progressActiveId!==id)return
@@ -140,7 +140,7 @@ export class ProposalModel {
       await Promise.all([this.load('module'),...(context.alarm?[this.load('alarm')]:[])])
     }catch(error){if(serial===this.serial)this.patch({configuring:false,error:error instanceof Error?error.message:'설정 불러오기 실패'})}
   }
-  edit(value:Partial<Pick<State,'name'|'version'|'instructions'>>){if(!this.state.working)this.patch({...value,error:''})}
+  edit(value:Partial<Pick<ProposalState,'name'|'version'|'instructions'>>){if(!this.state.working)this.patch({...value,error:''})}
   assign(files:SampleRef[],kind:ApiSampleFile['log_type']):boolean{
     if(this.state.working||this.state.configuring||this.state.selecting||this.disposed||!files.length)return false
     const unique=[...new Map(files.map(file=>[sampleKey(file),file])).values()]
@@ -263,19 +263,46 @@ export class ProposalModel {
     }catch(error){const reason=error instanceof Error?error.message:'AI 제안 요청 실패',message=`${this.state.progressStage} 단계 · ${reason}`;if(serial===this.serial)this.patch({working:false,progressStage:'실패',error:message,failed:message});return null}
     finally{this.progressActiveId='';this.stopProgress()}
   }
+  // -528: only the AI request itself can be stopped; once a candidate is saved the full-period trial finishes on its own
+  canCancel(){return this.state.working&&!this.state.created&&Boolean(this.progressActiveId)&&Boolean(this.api.cancelProfileProposal)}
+  async cancel(){
+    if(!this.canCancel())return false
+    const id=this.progressActiveId;this.serial++;this.progressActiveId='';this.stopProgress()
+    this.patch({working:false,progressStage:'취소',error:'',failed:''})
+    try{await this.api.cancelProfileProposal!(id)}catch{/* the request may have just ended; its reply is ignored either way */}
+    return true
+  }
+  /** -528: an open dialog shows this run itself, so no toast is needed while one is attached. */
+  attach(){this.viewers++;return()=>{this.viewers--}}
+  watched(){return this.viewers>0}
   dispose=()=>{this.stopProgress();this.disposed=true;this.initialized=false;this.serial++;this.catalogSerial.module++;this.catalogSerial.alarm++}
 }
 
 // -313: one proposal per module·date·path while the app runs, so the user can close the dialog or leave the step
 // during a long AI request and come back to its progress or result
 const kept=new Map<string,ProposalModel>()
-const keepKey=(logs:LogSelection)=>JSON.stringify([logs.moduleId,logs.date,logs.resolvedPath])
+export const proposalKey=(logs:LogSelection)=>JSON.stringify([logs.moduleId,logs.date,logs.resolvedPath])
+// -528: every kept proposal is a background task; the home queue, job panel, strip and toasts read this list
+export type ProposalRun={key:string;logs:LogSelection;model:ProposalModel;state:ProposalState}
+let runs:ProposalRun[]=[]
+const runListeners=new Set<()=>void>(),unwatch=new Map<string,()=>void>()
+function publish(){runs=[...kept].map(([key,model])=>({key,logs:model.logs,model,state:model.snapshot()}));runListeners.forEach(fn=>fn())}
+export const subscribeProposalRuns=(fn:()=>void)=>{runListeners.add(fn);return()=>{runListeners.delete(fn)}}
+export const proposalRuns=()=>runs
+function drop(key:string){unwatch.get(key)?.();unwatch.delete(key);kept.get(key)?.dispose();kept.delete(key)}
 export function proposalFor(api:Api,logs:LogSelection,name='',version=1,instructions=''){
-  const key=keepKey(logs);let model=kept.get(key);const s=model?.snapshot()
+  const key=proposalKey(logs);let model=kept.get(key);const s=model?.snapshot()
   // a re-proposal (another name·version·request) replaces a finished or failed one; a running one stays
-  if(model&&s&&name&&!s.working&&(s.name!==name||s.version!==version||s.instructions!==instructions)){model.dispose();model=undefined}
-  if(!model){model=new ProposalModel(api,logs,name,version,instructions);kept.set(key,model)}
+  if(model&&s&&name&&!s.working&&(s.name!==name||s.version!==version||s.instructions!==instructions)){drop(key);model=undefined}
+  if(!model){model=new ProposalModel(api,logs,name,version,instructions);kept.set(key,model);unwatch.set(key,model.subscribe(publish));publish()}
   return model
 }
-export const keptProposal=(logs:LogSelection)=>kept.get(keepKey(logs))
-export function forgetProposal(logs:LogSelection){const key=keepKey(logs);kept.get(key)?.dispose();kept.delete(key)}
+export const keptProposal=(logs:LogSelection)=>kept.get(proposalKey(logs))
+export function forgetProposal(logs:LogSelection){drop(proposalKey(logs));publish()}
+/** -528: stop a running generation (the backend saves nothing) and remove it from every list. */
+export async function cancelProposal(key:string){
+  const model=kept.get(key)
+  if(!model||!await model.cancel())return false
+  if(kept.get(key)===model){drop(key);publish()}
+  return true
+}

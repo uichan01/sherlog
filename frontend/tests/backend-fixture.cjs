@@ -21,6 +21,7 @@ input.on('line', line => {
         response.statusCode = 204; return response.end()
       }
       if (request.url === '/api/settings') return // Hold until cancellation/crash.
+      if (request.url === '/api/profiles/proposals') { request.on('close', () => { if (capture) writeFileSync(capture + '.closed', 'proposal') }); return } // -528: hold until the app cancels
       response.statusCode = 404
       response.end(JSON.stringify({ error: { code: 'RESOURCE_NOT_FOUND', message: 'synthetic', request_id: 'synthetic', details: [], retryable: false } }))
     }).listen(0, '127.0.0.1', () => {

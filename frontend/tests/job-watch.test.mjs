@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { JobWatchModel, completionText } from '../src/renderer/src/components/jobWatch.ts'
+import { JobWatchModel, completionText, proposalNotice, runId } from '../src/renderer/src/components/jobWatch.ts'
 
 const job = (id, status, extra = {}) => ({ job_id: id, status, stage: status === 'queued' ? 'queued' : 'parsing', progress: 30, mode: 'full', equipment_id: 'ETCH-01', pm: 'Module1', target_date: '20261006', created_at: `2026-11-10T00:00:0${id.slice(-1)}Z`, ...extra })
 const flush = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setTimeout(resolve, 0)) }
@@ -77,4 +77,24 @@ test('the panel starts collapsed, remembers being opened, and a new job does not
   const reopened = new JobWatchModel({ listJobs: async () => ({ ok: true, data: { items: [] } }), getJob: async () => ({ ok: false }) }, { getItem: () => '0', setItem: () => {} })
   assert.equal(reopened.snapshot().collapsed, false)
   reopened.dispose()
+})
+
+test('-528: a background AI profile generation toasts once when it ends, unless its dialog shows it or it was cancelled', () => {
+  const run = { name: 'etch-01-ai', working: false, startedAt: 5, created: 'etch-01-ai-v1', failed: '', progressStage: '완료' }
+  assert.deepEqual(proposalNotice(true, run, false), { text: 'etch-01-ai 프로파일이 준비됐어요', action: '검토' })
+  assert.equal(proposalNotice(false, run, false), null)                                   // already finished before: no repeat
+  assert.equal(proposalNotice(true, run, true), null)                                     // its dialog is open and goes on to review
+  assert.equal(proposalNotice(true, { ...run, working: true }, false), null)
+  assert.equal(proposalNotice(true, { ...run, created: '', progressStage: '취소' }, false), null)
+  assert.deepEqual(proposalNotice(true, { ...run, created: '', failed: '파일 확인 단계 · AI 제안 시간 초과', progressStage: '실패' }, false), { text: 'AI 프로파일을 만들지 못했어요', action: '확인', failed: true })
+  assert.deepEqual(proposalNotice(true, { ...run, failed: '시험 파싱 실패' }, false), { text: 'etch-01-ai 프로파일을 확인해 주세요', action: '확인', failed: true })
+  assert.notEqual(runId('k', { startedAt: 1 }), runId('k', { startedAt: 2 }))
+})
+
+test('-528: a generation toast carries its run; clearing finished work also hides finished runs', () => {
+  const t = setup([])
+  t.model.notifyProposal('key', { text: 'etch-01-ai 프로파일이 준비됐어요', action: '검토' })
+  assert.deepEqual([t.model.snapshot().toast.run, t.model.snapshot().toast.action, t.model.snapshot().toast.job], ['key', '검토', undefined])
+  t.model.clearFinished(['key:5']); assert.deepEqual(t.model.snapshot().clearedRuns, ['key:5'])
+  t.model.dispose()
 })

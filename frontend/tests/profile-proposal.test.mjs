@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ProposalModel,MAX_PROPOSAL_FILES,proposalFor,keptProposal,forgetProposal} from '../src/renderer/src/parsing-profile/backend/proposalModel.ts'
+import {ProposalModel,MAX_PROPOSAL_FILES,proposalFor,keptProposal,forgetProposal,proposalKey,proposalRuns,subscribeProposalRuns,cancelProposal} from '../src/renderer/src/parsing-profile/backend/proposalModel.ts'
 import {chooseSamples,suggestedKind,PROPOSAL_FILE_BYTES,PROPOSAL_TOTAL_BYTES} from '../src/renderer/src/parsing-profile/backend/proposalAutoSelect.ts'
 const logs={moduleId:'PM1',date:'20261015',resolvedPath:'C:/logs/20261015',dataSource:'backend'}
 const files=['sequence','submodule','alarm'].map(kind=>({source_root:'PM1',source_file:`20261015/${kind}.log`,date:logs.date,size:100,mtime:1}))
@@ -262,4 +262,18 @@ test('-313: only a failed generation request counts as a failure; a picking erro
  assert.match(f.model.snapshot().error,/4 MiB/);assert.equal(f.model.snapshot().failed,'')
  const g=fixture();await ready(g);g.api.proposeProfile=async()=>failure('AI_TIMEOUT');assert.equal(await g.model.propose(),null);assert.ok(g.model.snapshot().failed)
  g.api.proposeProfile=()=>new Promise(()=>{});void g.model.propose();assert.equal(g.model.snapshot().failed,'');f.model.dispose();g.model.dispose()
+})
+test('-528: kept proposals are listed as background runs; cancel stops only the AI request and drops the run',async()=>{
+ const f=fixture(),key=proposalKey(logs),seen=[];const stop=subscribeProposalRuns(()=>seen.push(proposalRuns().length))
+ let release;f.api.proposeProfile=input=>{f.calls.push(['propose',input]);return new Promise(resolve=>release=resolve)}
+ const model=proposalFor(f.api,logs);assert.deepEqual(proposalRuns().map(run=>[run.key,run.model]),[[key,model]])
+ await ready({model});const done=model.propose();await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(proposalRuns()[0].state.working,true);assert.equal(model.canCancel(),false)            // no cancel path (e.g. mock): ✕ stays hidden
+ assert.equal(await cancelProposal(key),false);assert.equal(proposalRuns().length,1)
+ const cancelled=[];f.api.cancelProfileProposal=async id=>{cancelled.push(id);release(failure('REQUEST_CANCELLED'))}
+ assert.equal(model.canCancel(),true);const detach=model.attach();assert.equal(model.watched(),true);detach();assert.equal(model.watched(),false)
+ assert.equal(await cancelProposal(key),true)
+ assert.deepEqual(cancelled,[f.calls.find(([name])=>name==='propose')[1].body.progress_id])        // the same request is closed
+ assert.equal(await done,null);assert.equal(proposalRuns().length,0);assert.equal(keptProposal(logs),undefined)
+ assert.ok(!f.calls.some(([name])=>name==='validate'));stop();assert.ok(seen.length>2)
 })
