@@ -1,0 +1,16 @@
+.module-alarm-onboarding { width:min(560px,calc(100vw - 32px)); }
+.module-alarm-onboarding>p { margin:0; }
+.alarm-onboarding-count { margin-left:12px;color:var(--fg-secondary);font-size:14px;font-weight:500; }
+.alarm-onboarding-steps { display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:0;list-style:none;max-height:100px;overflow:auto; }
+.alarm-onboarding-steps li { display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border:1px solid var(--line);border-radius:var(--radius-s);font-size:12px; }
+.alarm-onboarding-steps li[aria-current] { border-color:var(--accent);background:var(--accent-weak);color:var(--accent-ink);font-weight:600; }
+.alarm-onboarding-steps svg { width:14px;height:14px; }
+.alarm-onboarding-module { display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:var(--radius-m);padding:16px; }
+.alarm-onboarding-module>svg { color:var(--warning);flex-shrink:0; }
+.alarm-onboarding-module>div { display:grid;gap:4px;min-width:0;overflow-wrap:anywhere; }
+.alarm-onboarding-module>div>span { color:var(--fg-secondary);font-size:13px; }
+.alarm-onboarding-status { margin-left:auto;flex-shrink:0;padding:4px 8px;border-radius:var(--radius-s);font-size:12px; }
+.alarm-onboarding-status.is-missing { color:var(--warning);background:var(--warning-weak); }
+.alarm-onboarding-status.is-registered,.alarm-onboarding-steps .is-registered { color:var(--success);background:var(--success-weak); }
+.alarm-onboarding-folder { display:grid;gap:12px; }
+.alarm-onboarding-folder>p { margin:0;overflow-wrap:anywhere;padding:12px;background:var(--surface-subtle);border-radius:var(--radius-s);font-size:13px; }

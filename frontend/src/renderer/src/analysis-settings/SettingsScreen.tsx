@@ -113,9 +113,9 @@ function ModuleAlarmCell({model,row}:{model:SettingsModel;row:SettingsModule}){
   const path=root?.path_template||legacy?.path_template||'',name=`${row.equipmentId??''} · ${row.name}`
   const registered=Boolean(path),saved=state.saved.data.modules.some(item=>item.id===row.id)
   const status=registered?(root?'등록됨':'설비 공통'):'미등록'
-  async function pick(){await model.pickModuleAlarm(row.id,selectFolder);if(!model.snapshot().error)setOpen(false)}
+  async function pick(){if(await model.pickModuleAlarm(row.id,selectFolder))setOpen(false)}
   return <>
-    <Button ref={trigger} variant="ghost" size="icon-sm" className={`settings-alarm-action${registered?' is-registered':''}`} disabled={busy||!saved||Boolean(pathProblem(row.pathTemplate))} aria-label={`${name} 알람 경로 관리 — ${status}`} title={`알람 경로 ${status}`} onClick={()=>setOpen(true)}>
+    <Button ref={trigger} variant="ghost" size="icon-sm" className={`settings-alarm-action ${registered?'is-registered':'is-missing'}`} disabled={busy||!saved||Boolean(pathProblem(row.pathTemplate))} aria-label={`${name} 알람 경로 관리 — ${status}`} title={`알람 경로 ${status}`} onClick={()=>setOpen(true)}>
       {registered?<BellRingIcon aria-hidden="true"/>:<BellPlusIcon aria-hidden="true"/>}
     </Button>
     <Dialog open={open} onOpenChange={value=>{if(!busy)setOpen(value)}}><DialogContent className="settings-dialog settings-alarm-dialog" aria-describedby={undefined} showCloseButton={!busy} onCloseAutoFocus={event=>{event.preventDefault();trigger.current?.focus()}}>

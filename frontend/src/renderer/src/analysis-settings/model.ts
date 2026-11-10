@@ -218,23 +218,23 @@ export class SettingsModel {
   }
   // -234: 알람 로그는 PM(모듈)마다. 고른 폴더 안의 날짜 파일 `YYYYMMDD.log`를 쓴다(-351: 파일로 지정은 없앰)
   // -315: 고르면 바로 저장한다(모듈 표와 같은 규칙)
-  async pickModuleAlarm(id: string, choose: () => Promise<FolderSelection>) {
+  async pickModuleAlarm(id: string, choose: () => Promise<FolderSelection>): Promise<boolean> {
     const module=this.state.draft.modules.find(row=>row.id===id)
-    if(this.busy()||!module)return
+    if(this.busy()||!module)return false
     const generation=this.generation;this.patch({picking:`alarm:${id}`,notice:'',error:''})
     try{
       const selected=await choose()
-      if(generation!==this.generation)return
-      if(selected.status==='cancelled')return
+      if(generation!==this.generation)return false
+      if(selected.status==='cancelled')return false
       if(selected.status==='error')throw Error(selected.message)
       const path=selected.path.replace(/[\\/]+$/,''),slash=path.includes('/')&&!path.includes('\\')?'/':'\\'
       const value=`${path}${slash}{날짜}.log`,problem=alarmFileProblem(value)
       if(problem)throw Error(problem)
       this.patch({picking:''})  // editModule refuses while busy
       this.editModule(id,{alarmRoot:{path_template:value,source_type:module.alarmRoot?.source_type??'REAL',masking_scope:module.alarmRoot?.masking_scope??''}})
-      if(this.dirty())await this.save('알람 경로 저장')
-      else{this.patch({notice:'변경 없음'});void this.refreshChecks()}
-    }catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'알람 경로 지정 실패'})}
+      if(this.dirty())return await this.save('알람 경로 저장')
+      this.patch({notice:'변경 없음'});void this.refreshChecks();return true
+    }catch(error){if(generation===this.generation)this.patch({error:error instanceof Error?error.message:'알람 경로 지정 실패'});return false}
     finally{if(generation===this.generation)this.patch({picking:''})}
   }
   async clearModuleAlarm(id: string) {
