@@ -17,6 +17,7 @@ import { BackendPatchComparisonScreen } from './results/patch-comparison/Backend
 import { ModuleComparisonScreen } from './results/comparison-api/ModuleComparisonScreen'
 import { ComparisonWorkspace } from './results/comparison-api/ComparisonWorkspace'
 import { SideNavigation } from './components/SideNavigation'
+import { NavigationMenuProvider, NavigationMenuToggle } from './components/NavigationMenu'
 import type { ResultHandoff } from './analysis-progress/types.ts'
 import { ParsingProfileScreen } from './parsing-profile/ParsingProfileScreen'
 import { BaselineSelectionScreen } from './baseline-selection/BaselineSelectionScreen'
@@ -57,7 +58,7 @@ import { Button } from './components/ui/button'
 import { GlobalSearch } from './components/GlobalSearch'
 import type { GlobalSearchDestination } from './components/global-search'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
-import { ArrowLeft, ArrowRight, Menu, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react'
 import { JobPanel, JobStrip, JobToast } from './components/JobActivity'
 import { JobWatchModel, proposalNotice, runId } from './components/jobWatch.ts'
 import { proposalKey, proposalRuns, subscribeProposalRuns } from './parsing-profile/backend/proposalModel.ts'
@@ -205,7 +206,6 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   const [logDraft, setLogDraft] = useState<LogSelectionDraft | null>(null)
   const [theme, setTheme] = useState(initialTheme)
   // -509: 왼쪽 메뉴 접힘은 앱 전체에 적용하고 다음 실행에도 기억한다
-  const [navCollapsed, setNavCollapsed] = useState(() => { try { return localStorage.getItem('sherlog.navCollapsed') === '1' } catch { return false } })
   const updateProgress = useCallback((update: ProgressUpdate) => {
     if (progress) setEntries(rows => updateHistory(rows, progress.key, update))
   }, [progress])
@@ -401,10 +401,6 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     document.documentElement.style.colorScheme = theme
     try { localStorage.setItem('sherlog.theme', theme) } catch { /* 화면 전환은 유지 */ }
   }, [theme])
-  useEffect(() => {
-    document.documentElement.toggleAttribute('data-nav-collapsed', navCollapsed)
-    try { localStorage.setItem('sherlog.navCollapsed', navCollapsed ? '1' : '0') } catch { /* 이번 실행 동안만 유지 */ }
-  }, [navCollapsed])
   const draftSummaries: AnalysisDraftSummary[] = drafts.map(item => {
     const date = item.logDraft ? item.logDraft.date : item.logs?.date
     const moduleName = item.logDraft?.modules.find(row => row.id === item.logDraft?.moduleId)?.name || item.logs?.moduleId.replace(/^module/i, 'Module')
@@ -417,10 +413,10 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
       stepLabel: preparationNames[item.step]
     }
   })
-  return <TooltipProvider delayDuration={300}>
+  return <NavigationMenuProvider><TooltipProvider delayDuration={300}>
     <div inert={wizardOpen} aria-hidden={wizardOpen || undefined}>
     <header className="selection-appbar">
-      <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className="app-navigation-toggle" aria-label={navCollapsed ? '메뉴 펼치기' : '메뉴 접기'} onClick={() => setNavCollapsed(value => !value)}><Menu aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>{navCollapsed ? '메뉴 펼치기' : '메뉴 접기'}</TooltipContent></Tooltip>
+      <NavigationMenuToggle />
       <button type="button" className="sl-logo-home" aria-label="SHERLOG 홈으로 이동" onClick={goHome}><img className="sl-logo" src={theme === 'dark' ? sherlogLogoDark : sherlogLogo} alt="" /></button>
       <nav className="common-navigation" aria-label="화면 이동">
         <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="뒤로가기" disabled={!canGoBack} onClick={goBack}><ArrowLeft aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>{settingsNavigationLocked?'편집 내용 저장 또는 되돌리기 필요':'뒤로가기'}</TooltipContent></Tooltip>
@@ -457,5 +453,5 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     {realJob?.choice && (!realState?.id || admissionDone) && <WizardPage page="4" active={step === 4 && logs?.dataSource === 'backend'}><BackendJobScreen key={realJob.viewKey} model={realJob} preparation onEdit={setStep} onResults={showActualResult} onHome={finishAdmission} onBack={() => setStep(3)} /></WizardPage>}
     </AnalysisWizard>
     {source.source === 'backend' && <BackendConnectionNotice target={wizardOpen ? wizardConnectionTarget : pageConnectionTarget} onRecovered={() => { const state = settingsModel.snapshot(); if (!state.loaded && !state.loading) void settingsModel.load() }} />}
-  </TooltipProvider>
+  </TooltipProvider></NavigationMenuProvider>
 }

@@ -20,7 +20,8 @@ html body[data-scroll-locked] { overflow:visible!important; }
 /* -509: 로고를 누르면 홈. 햄버거 버튼과 로고 사이는 좁게 */
 .sl-logo-home { display: flex; flex: none; align-items: center; padding: 0; border: 0; border-radius: var(--radius-s); background: transparent; cursor: pointer; }
 .sl-logo-home:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.selection-appbar .app-navigation-toggle { flex: none; margin-right: calc(var(--space-3) - var(--space-6)); }
+.app-navigation-menu-trigger { display: flex; align-items: center; align-self: stretch; flex: none; margin-right: calc(var(--space-3) - var(--space-6)); }
+.selection-appbar .app-navigation-toggle { flex: none; }
 .common-navigation { display:flex; align-items:center; gap:2px; flex:none; }
 .common-navigation button { color:var(--fg-secondary); }
 .common-navigation button:not(:disabled):hover { color:var(--fg); background:var(--fill-hover); }
