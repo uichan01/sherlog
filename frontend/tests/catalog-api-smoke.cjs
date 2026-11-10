@@ -48,7 +48,7 @@ async function selectDate(button){await button.click()}
  writeFileSync(join(day,'added-after-snapshot.log'),'synthetic new file')
  await selectDate(dayButton);await expect(main).toContainText('파일 106개')
  await page.evaluate(async()=>{const value=await window.sherlog.backend.getSettings({});const saved=await window.sherlog.backend.replaceSettings({if_match:value.etag,body:{...value.data,retention_count:31}});if(!saved.ok)throw Error(saved.error.code)})
- await selectDate(dayButton);await expect(main.getByRole('alert')).toContainText('서버 설정 변경')
+ await selectDate(dayButton);await expect(main.getByRole('alert')).toContainText('설정 변경됨')
  await main.getByRole('button',{name:'목록 새로고침',exact:true}).click();await selectDate(dayButton);await expect(main).toContainText('파일 106개')
  await main.getByRole('region',{name:'분석할 모듈',exact:true}).screenshot({path:join(output,'catalog-module-controls.png')});await page.screenshot({path:join(output,'catalog-api-light.png'),fullPage:true})
  // The header is intentionally inert behind the wizard. Use the real user flow.
