@@ -48,7 +48,9 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
   // -395: the confirm/approve dialogs often close after their button is gone or disabled (approved, re-checking); land on the next usable control, else the wizard title as the wizard does (the h1 is hidden there)
   const dialogReturn=useRef<HTMLElement|null>(null),nextButton=useRef<HTMLButtonElement|null>(null),title=useRef<HTMLHeadingElement|null>(null)
   const restoreFocus=(event:Event)=>{event.preventDefault();const usable=(node:HTMLElement|null)=>node?.isConnected&&!(node as HTMLButtonElement).disabled?node:null;(usable(dialogReturn.current)||usable(nextButton.current)||document.getElementById('wizard-title')||title.current)?.focus()}
-  useEffect(()=>{void model.load();return model.dispose},[model])
+  // -531: dispose drops replies in flight, so also forget the -502 adoption below; otherwise React StrictMode's
+  // mount → cleanup → mount (dev) drops the adopting select and never resends it, leaving ② on '불러오는 중'
+  useEffect(()=>{void model.load();return()=>{model.dispose();adopted.current=null}},[model])
   // -313: a proposal keeps running after its dialog closes; its progress or result shows here
   const kept=keptProposal(logs),keptState=useSyncExternalStore(kept?.subscribe??noSubscription,kept?.snapshot??noSnapshot)
   // -502: pressing AI 생성 means going on with that profile, so the running one stands as the selection and '다음' waits.
