@@ -99,6 +99,7 @@
 .settings-alarm-action { color:var(--fg-secondary);position:relative; }
 .settings-alarm-action svg { width:15px;height:15px; }
 .settings-main .settings-alarm-action.is-registered { color:var(--success);background:var(--success-weak); }
+.settings-main .settings-alarm-action.is-missing { color:var(--warning);background:var(--warning-weak); }
 .settings-path-pagination { display:flex;align-items:center;gap:var(--space-3);margin-left:auto; }
 .settings-path-pagination span { min-width:48px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums; }
 .settings-path-empty { padding:var(--space-6);text-align:center;color:var(--fg-secondary); }

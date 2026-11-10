@@ -32,7 +32,7 @@ export function createBackendCatalogAdapter(api: CatalogApi, now = () => new Dat
       const deadline=Date.now()+21000
       while(true){active(signal);const status=await api.getConnectionStatus();active(signal);if(status.state==='ready')break;if(status.state==='failed'||status.state==='stopped'||Date.now()>deadline)throw Error('연결 확인 후 재조회');await new Promise<void>(resolve=>setTimeout(resolve,200))}
       const response=await api.getSettings({});active(signal);const initial=unwrap(response);if(!response.ok||!response.etag)throw Error('설정 조회 토큰 없음')
-      const modules: ModuleInfo[]=initial.modules.map(row=>({id:row.module_id!,equipmentId:row.equipment_id,pm:row.pm,name:`${row.equipment_id} · ${row.pm}`,pathTemplate:row.root.path_template,location:row.root.path_template.startsWith('\\\\')?'shared':'local',access:'unknown'}))
+      const modules: ModuleInfo[]=initial.modules.map(row=>({id:row.module_id!,equipmentId:row.equipment_id,pm:row.pm,alarmRegistered:Boolean(row.alarm_root?.path_template||initial.alarm_roots?.[row.equipment_id]?.path_template),name:`${row.equipment_id} · ${row.pm}`,pathTemplate:row.root.path_template,location:row.root.path_template.startsWith('\\\\')?'shared':'local',access:'unknown'}))
       for(const row of modules){try{active(signal);const response=await catalogRead(signal,()=>api.checkModule({query:{module_id:row.id}}));active(signal)
         if(!response.ok&&response.error.code==='BUSY'){row.access='busy';continue}  // still busy after the retry: not a path problem
         const access=unwrap(response);if(access.module_id!==row.id)throw Error('다른 모듈 접근 결과');row.access=access.state}catch(error){active(signal);row.access='error'}}

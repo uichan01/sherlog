@@ -24,6 +24,7 @@
     "test:drafts": "node tests/draft-restore-smoke.cjs",
     "test:accessibility": "node tests/accessibility-smoke.cjs",
     "test:modules:discovery:api": "node tests/module-discovery-api-smoke.cjs",
+    "test:modules:alarms": "node tests/module-alarm-onboarding-smoke.cjs",
     "test:modules:discovery": "node tests/module-discovery-smoke.cjs",
     "dev:modules:discovery": "vite --config vite.test.config.ts --port 5198 --strictPort",
     "test:startup": "node tests/startup-guidance-smoke.cjs",

@@ -2,7 +2,7 @@ import { ModulePathsDialog } from '../analysis-settings/ModulePathsDialog'
 import type { SettingsSnapshot } from '../analysis-settings/types.ts'
 import { AnalysisFooter } from '../components/AnalysisWizard'
 import { AnalysisSteps } from '../components/AnalysisSteps'
-import { CalendarDaysIcon, RefreshCwIcon, FolderOpenIcon } from 'lucide-react'
+import { BellPlusIcon, BellRingIcon, CalendarDaysIcon, RefreshCwIcon, FolderOpenIcon } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
@@ -77,7 +77,7 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
       <div className="log-module-body log-module-pickers">
        <label><span className="label-2">설비</span><SearchablePicker label="설비" value={equipment} options={equipments} disabled={state.registering||!equipments.length} onChange={chooseEquipment}/></label>
        <label><span className="label-2">모듈</span><SearchablePicker label="모듈" value={state.moduleId} options={visibleModules.map(item=>({value:item.id,label:item.pm??item.name,detail:item.access==='available'?undefined:accessLabel(item.access),disabled:item.access!=='available'}))} disabled={state.registering||!equipment||!visibleModules.length} onChange={value=>{setFocusedDate('');void model.chooseModule(value)}}/></label>
-       <div className="log-selected-access">{module&&<Badge variant="outline" className={module.access==='available'?'selection-available':'selection-denied'}>{real?accessLabel(module.access):'목업 · '+accessLabel(module.access)}</Badge>}</div>
+       <div className="log-selected-access">{module&&<><Badge variant="outline" className={module.access==='available'?'selection-available':'selection-denied'}>{real?accessLabel(module.access):'목업 · '+accessLabel(module.access)}</Badge>{real&&<Badge variant="outline" className={`log-alarm-status ${module.alarmRegistered?'is-registered':'is-missing'}`}>{module.alarmRegistered?<BellRingIcon aria-hidden="true"/>:<BellPlusIcon aria-hidden="true"/>}알람 {module.alarmRegistered?'등록됨':'미등록'}</Badge>}</>}</div>
       </div>
     </Card>
     <Card role="region" className="selection-panel selection-date-panel" aria-labelledby="date-title">

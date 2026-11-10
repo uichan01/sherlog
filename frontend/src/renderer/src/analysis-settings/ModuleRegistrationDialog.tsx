@@ -1,4 +1,5 @@
 import { ModuleDiscoveryDialog } from './ModuleDiscoveryDialog'
+import { ModuleAlarmOnboarding } from './ModuleAlarmOnboarding'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { FolderOpenIcon } from 'lucide-react'
 import { Button } from '../components/ui/button'
@@ -121,5 +122,14 @@ function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { se
 }
 
 export function ModuleRegistrationDialog(props: { settings: SettingsModel; onClose: () => void; returnFocus: HTMLButtonElement | null }) {
-  return props.settings.discoveryAvailable ? <ModuleDiscoveryDialog {...props} /> : <LegacyModuleRegistrationDialog {...props} />
+  const [originalIds] = useState(() => new Set(props.settings.snapshot().saved.data.modules.map(row => row.id)))
+  const [alarmIds, setAlarmIds] = useState<string[]>([])
+  function registeredOrCancelled() {
+    const saved = props.settings.snapshot().saved.data
+    const missing = saved.modules.filter(row => !originalIds.has(row.id) && !row.alarmRoot?.path_template && !(row.equipmentId && saved.alarmRoots?.[row.equipmentId]?.path_template))
+    if (props.settings.source === 'backend' && missing.length) setAlarmIds(missing.map(row => row.id))
+    else props.onClose()
+  }
+  if (alarmIds.length) return <ModuleAlarmOnboarding settings={props.settings} moduleIds={alarmIds} onClose={props.onClose} returnFocus={props.returnFocus}/>
+  return props.settings.discoveryAvailable ? <ModuleDiscoveryDialog {...props} onClose={registeredOrCancelled}/> : <LegacyModuleRegistrationDialog {...props} onClose={registeredOrCancelled}/>
 }

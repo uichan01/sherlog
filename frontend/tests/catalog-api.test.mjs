@@ -22,6 +22,19 @@ test('calendar follows all snapshot pages and validates real month, duplicates a
  await assert.rejects(a.getMonth('PM1','2026-10',signal),/날짜 목록 오류/)
  f.api.listLogDates=async()=>ok(page([],'repeat'));await assert.rejects(a.getMonth('PM1','2026-10',signal),/날짜 목록 오류/)
 })
+
+test('alarm registration badges follow module roots and equipment fallback without implying access',async()=>{
+ const f=fixture(),saved=setting()
+ saved.modules[0].alarm_root={path_template:'C:\\alarm1\\{날짜}.log'}
+ saved.alarm_roots={}
+ f.api.getSettings=async()=>ok(saved,'"alarms"')
+ let result=await f.adapter().loadRegistered(new AbortController().signal)
+ assert.deepEqual(result.modules.map(row=>row.alarmRegistered),[true,false])
+ saved.alarm_roots.EQ1={path_template:'C:\\legacy\\{날짜}.log'}
+ result=await f.adapter().loadRegistered(new AbortController().signal)
+ assert.deepEqual(result.modules.map(row=>row.alarmRegistered),[true,true])
+ assert.equal(result.modules[1].access,'missing')
+})
 test('-316: a date summary is the final total from one one-item page, without fabricating timestamps/recipes',async()=>{
  const f=fixture(),a=f.adapter(),signal=new AbortController().signal;await a.loadRegistered(signal);const result=await a.getSummary('PM1','20261015',signal)
  assert.deepEqual(result,{date:'20261015',file_count:101,first_ts:null,last_ts:null,recipes:[]})

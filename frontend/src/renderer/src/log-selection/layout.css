@@ -107,7 +107,10 @@
 .log-picker-trigger { width:100%;justify-content:space-between;min-width:0; }
 .log-picker-trigger>span { min-width:0;overflow:hidden;text-overflow:ellipsis; }
 .log-picker-trigger>svg { flex-shrink:0; }
-.log-selected-access { display:flex;align-items:center;min-height:40px; }
+.log-selected-access { display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:40px; }
+.log-alarm-status.is-registered { color:var(--success);background:var(--success-weak); }
+.log-alarm-status.is-missing { color:var(--warning);background:var(--warning-weak); }
+.log-alarm-status svg { width:14px;height:14px; }
 .log-picker-popup { z-index:80;width:var(--radix-popover-trigger-width);min-width:220px;max-width:calc(100vw - 24px);padding:8px;border:1px solid var(--line-control);border-radius:var(--radius-m);background:var(--surface);color:var(--fg); }
 .log-picker-popup>input { width:100%;box-sizing:border-box;min-height:36px;margin-bottom:8px; }
 .log-picker-options { max-height:240px;overflow:auto; }
