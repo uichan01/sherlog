@@ -61,6 +61,8 @@ async function call(method,input){return page.evaluate(async({method,input})=>{c
  expect(layout.header).toBeLessThan(3);expect(layout.footer).toBeLessThan(3)
  for(const theme of ['light','dark']){await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);await page.screenshot({path:join(directory,`creator-${theme}.png`)})}
  await creator.getByRole('button',{name:'이 기준으로 저장',exact:true}).click();await expect(creator).toHaveCount(0)
+ // -541: 저장 알림은 앱 토스트(4초)로 뜨고 사라진다
+ const toast=page.locator('.job-toast');await expect(toast).toHaveText(/^정상 기준 v\d+을 저장했어요$/);await page.screenshot({path:join(directory,'saved-toast.png')});await expect(toast).toHaveCount(0,{timeout:8000})
  await expect(main.getByRole('combobox',{name:'정상 기준',exact:true})).not.toHaveAttribute('data-value','')
  const selected=await main.getByRole('combobox',{name:'정상 기준',exact:true}).getAttribute('data-value')
  expect(selected).toBeTruthy();expect(selected).not.toBe(baseline.baseline_id)
@@ -69,6 +71,7 @@ async function call(method,input){return page.evaluate(async({method,input})=>{c
  expect(saved.samples.some(x=>x.job_id===target.job_id&&x.included)).toBe(true)
  await main.getByRole('button',{name:'전체 선택',exact:true}).click();await main.getByRole('button',{name:'히트맵 비교',exact:true}).click()
  const heat=main.getByRole('region',{name:'실제 히트맵',exact:true});await expect(heat).toBeVisible()
+ await expect(main.getByRole('button',{name:'비교 대상 수정',exact:true})).toBeVisible()
  await heat.locator('button.actual-api-cell').first().click();await expect(main.getByRole('region',{name:'비교 선택 상세',exact:true})).toBeVisible()
  await page.screenshot({path:join(directory,'saved-comparison.png')})
  console.log('PASS: comparison entry, no-analysis picker, selected analysis scope, draft reopen, real preview/save/auto-selection/heatmap, 1366/1920 and light/dark')

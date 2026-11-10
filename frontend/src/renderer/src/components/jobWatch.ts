@@ -7,7 +7,7 @@ import { activeJob, queueOrder } from '../home/backendHistory.ts'
 type Api = Pick<BackendApi, 'listJobs' | 'getJob'>
 export type FinishedJob = { job: ApiJobListItem; status: 'completed' | 'failed' | 'cancelled' }
 // -528: a toast opens either a job (결과 보기) or an AI profile generation run (검토 / 확인)
-export type JobToast = { id: number; text: string; job?: ApiJobListItem; run?: string; action: string; failed?: boolean }
+export type JobToast = { id: number; text: string; job?: ApiJobListItem; run?: string; action?: string; failed?: boolean }
 export interface JobWatchState { active: ApiJobListItem[]; finished: FinishedJob[]; toast: JobToast | null; collapsed: boolean; ready: boolean; clearedRuns: string[] }
 type RunState = { name: string; working: boolean; startedAt: number | null; created: string; failed: string; progressStage: string }
 /** -528: id of one generation run (the same module·date can run again later) */
@@ -58,6 +58,8 @@ export class JobWatchModel {
   }
   /** Clears finished jobs and hides the given finished generation runs (their card stays on the analysis' ② until reviewed). */
   clearFinished(runs: string[] = []) { this.patch({ finished: [], clearedRuns: [...this.state.clearedRuns, ...runs].slice(-20) }) }
+  /** -541: a plain result toast from any screen (no action) */
+  notify(text: string) { this.show({ text }) }
   notifyProposal(run: string, notice: Pick<JobToast, 'text' | 'action' | 'failed'>) { this.show({ ...notice, run }) }
   dismissToast() { clearTimeout(this.toastTimer); this.patch({ toast: null }) }
   private schedule() {

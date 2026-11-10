@@ -87,7 +87,7 @@ export function JobToast({ model, onOpen, onOpenRun }: { model: JobWatchModel | 
   return <div className="job-toast-host" role="status" aria-live="polite">
     <div className="sl-toast job-toast" key={toast.id}>
       {toast.failed ? <CircleAlertIcon aria-hidden="true" /> : <CheckIcon aria-hidden="true" />}<span>{toast.text}</span>
-      <button type="button" className="job-toast-action" onClick={act}>{toast.action}</button>
+      {toast.action && <button type="button" className="job-toast-action" onClick={act}>{toast.action}</button>}
     </div>
   </div>
 }

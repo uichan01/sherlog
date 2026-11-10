@@ -149,3 +149,12 @@ test('-528: a generation toast carries its run; clearing finished work also hide
   t.model.clearFinished(['key:5']); assert.deepEqual(t.model.snapshot().clearedRuns, ['key:5'])
   t.model.dispose()
 })
+
+test('-541: notify shows a plain toast with no action and hides it after the toast delay', async () => {
+  const model = new JobWatchModel({ listJobs: async () => ({ ok: false }), getJob: async () => ({ ok: false }) }, undefined, { active: 60_000, idle: 60_000, toast: 5 })
+  model.notify('정상 기준 v2을 저장했어요')
+  assert.deepEqual([model.snapshot().toast.text, model.snapshot().toast.action], ['정상 기준 v2을 저장했어요', undefined])
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(model.snapshot().toast, null)
+  model.dispose()
+})
