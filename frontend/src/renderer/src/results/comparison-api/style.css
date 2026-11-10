@@ -157,6 +157,17 @@
 .actual-module-comparison .actual-module-table .comparison-cell.is-orange.is-selected { border-color: var(--warning); box-shadow: inset 0 0 0 1px var(--warning); }
 .actual-module-comparison .actual-module-table .comparison-cell.is-red.is-selected { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
 .actual-module-comparison .comparison-bars strong { font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* -530: 상세는 표 칸과 같은 색 — 막대·값·선택 칸 상자를 차이 정도(회색·주황·빨강)로. 고른 공정 줄은 굵게 */
+.actual-module-detail .comparison-bars .is-orange i { background: var(--warning); }
+.actual-module-detail .comparison-bars .is-red i { background: var(--danger); }
+.actual-module-detail .comparison-bars .is-orange strong { color: var(--warning); }
+.actual-module-detail .comparison-bars .is-red strong { color: var(--danger); }
+.actual-module-detail .comparison-bars .is-selected > span, .actual-module-detail .comparison-bars .is-selected > strong { font-weight: 650; color: var(--fg); }
+.actual-module-detail .comparison-bars .is-selected.is-orange > strong { color: var(--warning); }
+.actual-module-detail .comparison-bars .is-selected.is-red > strong { color: var(--danger); }
+.actual-module-detail .comparison-selected { border-left: 0; background: var(--surface-subtle); box-shadow: inset 0 0 0 1px var(--line); }
+.actual-module-detail .comparison-selected.is-orange { background: var(--warning-weak); box-shadow: none; }
+.actual-module-detail .comparison-selected.is-red { background: var(--danger-weak); box-shadow: none; }
 .actual-module-select-row { display: flex; align-items: center; gap: var(--space-2); }
 .actual-module-select-row > :first-child { flex: 1; min-width: 0; }
 .actual-module-picker-table td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
