@@ -132,14 +132,22 @@
 
 /* -324/-377: 단계·기준·고른 공정마다 시간·차이를 따로 둔 표. 숫자도 화면 글꼴(자릿수 정렬만 고정) */
 .actual-module-table th, .actual-module-table td { font-variant-numeric: tabular-nums; }
-.actual-module-table thead th[scope=colgroup] { text-align: center; }
-/* -410: 고정 레이아웃은 공정 6개(14칸)를 650px에 나눠 시간·차이·열 제목이 겹친다. 내용 폭대로 두고 넘치면 가로 스크롤 */
-.actual-module-table.comparison-table { table-layout: auto; }
+/* -530: 공정마다 한 칸(시간 위·차이 아래). 단계·기준은 고정 폭으로 두고 가로 스크롤해도 왼쪽에 붙여 둔다. 공정 열은 같은 폭, 넘치면 가로 스크롤 */
+.actual-module-table.comparison-table { table-layout: fixed; min-width: calc(300px + var(--picks, 2) * 168px); }
+.actual-module-table col.is-step { width: 200px; }
+.actual-module-table col.is-ref { width: 100px; }
+.actual-module-table thead th { text-align: center; overflow-wrap: anywhere; }
+.actual-module-table thead th .caption { display: block; font-weight: 400; }
+.actual-module-table tr > :nth-child(-n+2) { position: sticky; z-index: 1; background: var(--surface); }
+.actual-module-table thead tr > :nth-child(-n+2) { z-index: 2; background: var(--surface-subtle); }
+.actual-module-table tr > :first-child { left: 0; }
+.actual-module-table tr > :nth-child(2) { left: 200px; box-shadow: inset -1px 0 var(--line); }
+.actual-module-comparison .actual-module-table .comparison-cell { align-items: center; gap: 0; }
+.actual-module-table .comparison-cell .actual-module-delta { font-weight: 650; }
+.actual-module-table .comparison-cell.is-none .actual-module-delta { font-weight: 400; color: var(--fg-secondary); }
 .actual-module-comparison .comparison-cell { min-height: 36px; justify-content: center; font: inherit; font-variant-numeric: tabular-nums; }
 .actual-module-comparison .comparison-cell.is-selected { border-color: transparent; }  /* -484: no blue frame; the detail panel shows the chosen step */
 .actual-module-comparison .comparison-bars strong { font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
-.actual-module-delta.is-orange { color: var(--warning); font-weight: 650; }
-.actual-module-delta.is-red { color: var(--danger); font-weight: 650; }
 .actual-module-select-row { display: flex; align-items: center; gap: var(--space-2); }
 .actual-module-select-row > :first-child { flex: 1; min-width: 0; }
 .actual-module-picker-table td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
