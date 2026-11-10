@@ -61,6 +61,14 @@
 .home-queue-identity { display:flex; align-items:baseline; gap:var(--space-2); flex-wrap:wrap; }
 .home-queue-identity span { color:var(--fg-tertiary); font-size:12px; }
 .home-queue-list li.is-waiting .home-queue-identity strong { color:var(--fg-tertiary); font-weight:500; }
+/* -528: dark subheadings stand in for the card title; actions sit at the right end whatever their count */
+.home-queue-group { display:grid; gap:var(--space-1); }
+.home-queue-group + .home-queue-group { margin-top:var(--space-3); }
+.home-queue-group-title { margin:0; padding-bottom:var(--space-1); border-bottom:1px solid var(--line); font:700 13px/18px var(--font-sans); color:var(--fg); }
+.home-queue-group-title:focus { outline:none; }
+.home-queue-group .home-queue-list li:first-child { border-top:0; }
+.home-queue-actions { justify-content:flex-end; }
+@media(min-width:851px) { .home-queue-group .home-queue-list li { grid-template-columns:minmax(200px,1.2fr) minmax(140px,2fr) 40px calc(var(--control-m) * 2 + var(--space-2)); } }
 .home-queue-pct { font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; text-align:right; }
 .home-queue-actions .sh-button, .home-queue-actions button { height:28px; min-height:28px; }
 @media(max-width:850px) { .home-queue-list li, .home-queue-list li.is-running { grid-template-columns:minmax(0,1fr); } .home-queue-pct { text-align:left; } }

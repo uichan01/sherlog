@@ -81,6 +81,33 @@ START='2026-10-06T23:58:00'
 END='2026-10-07T00:05:00'
 
 
+def test_committed_file_progress_advances_within_each_parsing_phase(stage_ready):
+    _,_,site,_=stage_ready;process_inputs(site)
+    write(site,'20261006','sub_23.log',[('23:59:02.000','OK detail')])
+    client,runtime,_,key,ctx=started(stage_ready,allow_alarm_unavailable=True)
+    observed=[];advance=ctx.advance
+    async def record(status,stage,progress):
+        await advance(status,stage,progress)
+        job=runtime.jobs.repository.get(key)
+        observed.append((progress,job.files_done,len(rows(runtime,'parsed_event'))))
+    ctx.advance=record
+    async def execute():
+        async with ctx.file_pipeline(report_progress=True) as pipeline:
+            await pipeline.process_files()
+            assert runtime.jobs.repository.get(key).progress==30
+            await pipeline.read_window(START,END)
+            assert runtime.jobs.repository.get(key).progress==50
+            await ctx.advance('parsing','extended_window',55)
+            write(site,'20261007','sub_00.log',[('00:00:02.000','OK extra')])
+            await pipeline.read_window(START,END)
+            assert runtime.jobs.repository.get(key).progress==55
+    call(client,execute)
+    assert any(0<p<30 and done==1 and events>0 for p,done,events in observed)
+    assert any(p==50 and done==3 for p,done,_ in observed)
+    assert [p for p,_,_ in observed]==sorted(p for p,_,_ in observed)
+    assert runtime.jobs.repository.get(key).status=='parsing'
+
+
 def test_full_preserves_process_contents_and_never_reparses_overlapping_windows(stage_ready,monkeypatch):
     _,_,site,_=stage_ready;process_inputs(site)
     write(site,'20261006','sub_23.log',[('23:59:02.120000','OK detail')])

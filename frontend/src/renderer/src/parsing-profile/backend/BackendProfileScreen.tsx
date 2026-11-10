@@ -25,7 +25,7 @@ import './style.css'
 
 interface Editor { editing:boolean; name:string; version:number; rules:string; original:ApiParsingProfile|null }
 const noSubscription=()=>()=>{},noSnapshot=()=>null
-export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelection;api:BackendApi;onBack:()=>void;onSubmit?:(value:BackendReadingSelection)=>void}) {
+export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{logs:LogSelection;api:BackendApi;onBack:()=>void;onSubmit?:(value:BackendReadingSelection)=>void;onBackground?:()=>void}) {
   const [model]=useState(()=>new BackendProfileModel(api,logs)),state=useSyncExternalStore(model.subscribe,model.snapshot)
   const [aiSetup]=useState(()=>new ProfileAiSetupModel(api,window.sherlog?.aiConnection));useSyncExternalStore(aiSetup.subscribe,aiSetup.snapshot)
   const [aiSetupOpen,setAiSetupOpen]=useState(false),aiCreateButton=useRef<HTMLButtonElement|null>(null)
@@ -77,7 +77,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
 
   async function startProposal(initial={name:'',version:1,instructions:''}){if(busy||aiSetup.busy())return;aiSetupFocus.current=document.activeElement instanceof HTMLButtonElement?document.activeElement:null;aiSetupContinuing.current=false;pendingProposal.current=initial;setChooserOpen(false);if(await aiSetup.check())setProposal(initial);else setAiSetupOpen(true)}
   const aiSetupDialog=aiSetupOpen&&<AiProfileSetupDialog model={aiSetup} restoreFocus={()=>{if(!aiSetupContinuing.current)(aiSetupFocus.current?.isConnected?aiSetupFocus.current:aiCreateButton.current)?.focus()}} onClose={()=>setAiSetupOpen(false)} onContinue={async()=>{if(await aiSetup.check()){aiSetupContinuing.current=true;setAiSetupOpen(false);setProposal(pendingProposal.current)}}}/>
-  const proposalDialog=proposal&&<ProposalDialog api={api} logs={logs} {...proposal} onClose={()=>setProposal(null)} onCreated={async id=>{await model.select(id);if(model.snapshot().record?.profile_version!==id)throw Error('후보 열기 실패');await model.load();setChooserOpen(false);setProposal(null);setReviewOpen(true)}}/>
+  const proposalDialog=proposal&&<ProposalDialog api={api} logs={logs} {...proposal} onBackground={onBackground} onClose={()=>setProposal(null)} onCreated={async id=>{await model.select(id);if(model.snapshot().record?.profile_version!==id)throw Error('후보 열기 실패');await model.load();setChooserOpen(false);setProposal(null);setReviewOpen(true)}}/>
   if(reviewOpen)return <main className="selection-main profile-main backend-profile-main reading-main"><h1 className="title-1" tabIndex={-1}>프로파일 검토</h1><AnalysisSteps current={2} logLabel={`${logs.date} · ${logs.moduleId}`} profileLabel={record?`${record.profile.name} v${record.profile.version}`:undefined}/><BackendProfileReview model={model} onBack={()=>setReviewOpen(false)} onRepropose={()=>{if(record)void startProposal({name:record.profile.name,version:record.profile.version+1,instructions:''})}}/>{proposalDialog}{aiSetupDialog}</main>
   return <main className="selection-main profile-main backend-profile-main reading-main">
     <h1 ref={title} className="title-1" tabIndex={-1}>새 분석 · 파싱 기준</h1><AnalysisSteps current={2} logLabel={`${logs.date} · ${logs.moduleId}`} profileLabel={pendingAi&&keptState?`${keptState.name} v${keptState.version} · 생성 중`:record?`${record.profile.name} v${record.profile.version}`:undefined}/>

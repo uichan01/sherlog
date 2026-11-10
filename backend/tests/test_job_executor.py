@@ -1,6 +1,7 @@
 """Default executor (-84): actual catalog -> DATA -> SQLite -> BE 2 -> stored rows -> read APIs."""
 import asyncio
 import json
+import threading
 
 import pytest
 
@@ -9,7 +10,7 @@ from api.job_executor import path_id, run_job
 from parsing.profile import ParsingProfile
 from test_file_pipeline import started, write
 from test_generator_labels import SCENARIOS
-from test_jobs_api import call, rows
+from test_jobs_api import call, cancel, create, get, rows, until
 from test_profiles_api import MODULE, profile, running  # noqa: F401  pytest fixture
 
 FILES = {'sequence': r'^sequence_(?P<hour>\d{2})[.]log$', 'submodule': r'^(?P<submodule>proc|sub)_(?P<hour>\d{2})[.]log$',
@@ -53,6 +54,74 @@ def day_inputs(site):
 
 def owners(runtime):
     return {r['event_id'].rsplit('/', 1)[1]: r['execution_id'] for r in rows(runtime, 'parsed_event')}
+
+
+def test_progress_tracks_committed_files_and_result_batches_before_terminal_success(ready):
+    from api.event_ingest import BatchLimits
+    _,_,site,_=ready;day_inputs(site)
+    client,runtime,_,key,ctx=started(ready,allow_alarm_unavailable=True)
+    observed=[];advance=ctx.advance
+    async def record(status,stage,progress):
+        await advance(status,stage,progress)
+        job=runtime.jobs.repository.get(key)
+        observed.append((status,stage,progress,job.files_done,len(rows(runtime,'execution'))))
+    ctx.advance=record
+    call(client,run_job,ctx,limits=BatchLimits(max_rows=1))
+    assert any(0<progress<30 and files>0 for _,_,progress,files,_ in observed)
+    assert any(30<progress<=50 and files>0 for _,_,progress,files,_ in observed)
+    assert any(stage=='saving' and 80<progress<100 and count>0 for _,stage,progress,_,count in observed)
+    assert [p for _,_,p,_,_ in observed]==sorted(p for _,_,p,_,_ in observed)
+    assert all(progress<100 for _,_,progress,_,_ in observed)
+    assert runtime.jobs.repository.get(key).status=='completed' and runtime.jobs.repository.get(key).progress==100
+
+
+@pytest.mark.parametrize('cancel_first',[False,True])
+def test_three_real_analyses_overlap_and_keep_results_and_source_evidence_separate(ready,monkeypatch,cancel_first):
+    """Real DATA children and BE calculations, gated only to prove execution overlap."""
+    from api import job_executor
+    client,runtime,site,_=ready
+    for date in ('20261006','20261007','20261008'):
+        write(site,date,'proc_10.log',[('10:00:00.000','PROC RUN'),('10:00:01.000','PROC END SUCCESS')])
+        write(site,date,'sub_10.log',[('10:00:00.500','OK detail')])
+    entered=set();guard=threading.Lock();release=threading.Event()
+    analyze=job_executor.analyze_job
+    def held(ctx,*args,**kwargs):
+        with guard:entered.add(ctx.job_id)
+        assert release.wait(20),'parallel analyses did not reach the calculation stage'
+        return analyze(ctx,*args,**kwargs)
+    monkeypatch.setattr(job_executor,'analyze_job',held)
+    runtime.jobs.executor=run_job
+    keys=[]
+    try:
+        for date in ('20261006','20261007','20261008'):
+            response=create(client,target_date=date,allow_alarm_unavailable=True)
+            assert response.status_code==202,response.text
+            keys.append(response.json()['job_id'])
+        until(lambda:len(entered)==3)
+        assert entered==set(keys)
+        assert all(get(client,key).json()['status']=='analyzing' for key in keys)
+        assert len(runtime.jobs.tasks)==3
+        assert {row['job_id'] for row in rows(runtime,'parsed_event')}==set(keys)
+        if cancel_first:
+            assert cancel(client,keys[0]).status_code==202
+            assert all(get(client,key).json()['status']=='analyzing' for key in keys[1:])
+    finally:release.set()
+    completed=keys[1:] if cancel_first else keys
+    until(lambda:all(get(client,key).json()['status']=='completed' for key in completed))
+    until(lambda:not runtime.jobs.tasks)
+    if cancel_first:assert get(client,keys[0]).json()['status']=='cancelled'
+    with runtime.database.reader() as unit:
+        assert not unit.fetchall('PRAGMA foreign_key_check')
+        for key,date in zip(keys,('20261006','20261007','20261008')):
+            if cancel_first and key==keys[0]:continue
+            executions=unit.fetchall('SELECT * FROM execution WHERE job_id=?',(key,))
+            assert len(executions)==1 and executions[0]['pairing_status']=='paired'
+            evidence=unit.fetchone('SELECT f.source_file,e.ts,e.event_id FROM execution x '
+                'JOIN parsed_event e ON e.job_id=x.job_id AND e.event_id=x.start_event_id '
+                'JOIN log_file f ON f.job_id=e.job_id AND f.file_id=e.file_id WHERE x.job_id=?',(key,))
+            assert evidence['source_file']==f'{date}/PM1/proc_10.log'
+            assert evidence['ts']==f'{date[:4]}-{date[4:6]}-{date[6:]}T10:00:00.000'
+            assert evidence['event_id']==f'Module1/{date}/PM1/proc_10.log:1'
 
 
 @pytest.mark.parametrize('mode', ['full', 'process_index'])

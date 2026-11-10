@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { prepareOperation, validate, OperationInputError, inputIssues } from '../src/main/backend-protocol.ts'
 import { registerBackendIpc, trustedFrame } from '../src/main/backend-ipc.ts'
 import { operationIds } from '../src/shared/api-types.ts'
-import { operationChannel } from '../src/shared/backend.ts'
+import { operationChannel, CANCEL_PROPOSAL_CHANNEL } from '../src/shared/backend.ts'
 
 test('-476: bridge validation reports contract-owned fields without echoing input', () => {
   const profile={name:'private-log-text',version:1,source:'manual',status:'draft',log_types:[{log_type:'sequence'}]}
@@ -121,10 +121,14 @@ test('analysis transport accepts typed provenance and requires current completio
 })
 
 test('IPC exposes fixed operation handlers and rejects foreign windows/subframes/extra arguments', async () => {
-  const handlers=new Map();const calls=[]
+  const handlers=new Map();const calls=[],cancelled=[]
   registerBackendIpc({handle:(name,fn)=>handlers.set(name,fn)},
-    {getStatus:()=>({state:'ready',code:null}),restart:async()=>({state:'ready',code:null}),invoke:(...args)=>{calls.push(args);return {ok:true}}}, event=>event.allowed)
-  assert.equal(handlers.size,operationIds.length+2)
+    {getStatus:()=>({state:'ready',code:null}),restart:async()=>({state:'ready',code:null}),invoke:(...args)=>{calls.push(args);return {ok:true}},cancelProposal:id=>{cancelled.push(id);return true}}, event=>event.allowed)
+  assert.equal(handlers.size,operationIds.length+3)
+  // -528: proposal cancel takes exactly one progress id from the trusted window
+  const cancel=handlers.get(CANCEL_PROPOSAL_CHANNEL),id='3f2c5a8e-1b7d-4c2e-9a6f-0d1e2f3a4b5c'
+  cancel({allowed:false},id);cancel({allowed:true},'../x');cancel({allowed:true},id,'extra');cancel({allowed:true},id)
+  assert.deepEqual(cancelled,[id])
   assert.equal(handlers.has('sherlog:backend:fetch'),false)
   const handler=handlers.get(operationChannel('getHealth'))
   assert.equal(handler({allowed:false},{}).error.code,'CALLER_NOT_ALLOWED')

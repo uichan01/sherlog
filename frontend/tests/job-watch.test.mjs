@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { JobWatchModel, completionText } from '../src/renderer/src/components/jobWatch.ts'
+import { JobWatchModel, completionText, proposalNotice, runId } from '../src/renderer/src/components/jobWatch.ts'
 
 const job = (id, status, extra = {}) => ({ job_id: id, status, stage: status === 'queued' ? 'queued' : 'parsing', progress: 30, mode: 'full', equipment_id: 'ETCH-01', pm: 'Module1', target_date: '20261006', created_at: `2026-11-10T00:00:0${id.slice(-1)}Z`, ...extra })
 const flush = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setTimeout(resolve, 0)) }
@@ -20,6 +20,57 @@ test('watches running and queued jobs in queue order', async () => {
   const t = setup([job('j2', 'queued'), job('j1', 'parsing')])
   t.model.start(); await flush()
   assert.deepEqual(t.model.snapshot().active.map(item => item.job_id), ['j1', 'j2'])
+  t.model.dispose()
+})
+
+test('the same watcher resumes after effect cleanup and keeps publishing progress', async () => {
+  const t = setup([job('j1', 'parsing')])
+  t.model.start()
+  t.model.dispose()
+  const changes = []
+  const unsubscribe = t.model.subscribe(() => changes.push(t.model.snapshot().active))
+  t.model.start(); await flush()
+  assert.deepEqual(t.model.snapshot().active.map(item => item.job_id), ['j1'])
+  t.set([job('j1', 'parsing', { progress: 42 })]); t.model.nudge(); await flush()
+  assert.equal(t.model.snapshot().active[0].progress, 42)
+  assert.ok(changes.some(items => items.some(item => item.progress === 42)))
+  unsubscribe(); t.model.dispose()
+})
+
+test('a response from the previous effect cannot publish jobs or a completion toast after restart', async () => {
+  const t = setup([job('j2', 'parsing')]), pending = [], changes = []
+  const current = t.model.api.listJobs
+  let calls = 0
+  t.model.api.listJobs = async input => ++calls <= 6
+    ? new Promise(resolve => pending.push(() => resolve({ ok: true, data: { items: input.query.mode === 'full' && input.query.status === 'parsing' ? [job('j1', 'parsing')] : [] } })))
+    : current(input)
+  t.model.start()
+  assert.equal(pending.length, 6)
+  t.model.dispose()
+  t.model.subscribe(() => changes.push(t.model.snapshot()))
+  t.model.start()
+  pending.forEach(resolve => resolve()); await flush()
+  assert.deepEqual(t.model.snapshot().active.map(item => item.job_id), ['j2'])
+  assert.ok(changes.length > 0)
+  assert.ok(changes.every(state => !state.active.some(item => item.job_id === 'j1') && state.toast === null))
+  t.model.dispose()
+})
+
+test('a terminal response from the previous effect cannot announce a completion after restart', async () => {
+  const t = setup([job('j1', 'parsing')])
+  t.model.start(); await flush()
+  let resolveTerminal
+  t.model.api.getJob = async () => new Promise(resolve => { resolveTerminal = resolve })
+  t.set([]); t.model.nudge(); await flush()
+  assert.equal(typeof resolveTerminal, 'function')
+  t.model.dispose()
+  t.set([job('j1', 'parsing', { progress: 45 })])
+  const changes = []
+  t.model.subscribe(() => changes.push(t.model.snapshot()))
+  t.model.start()
+  resolveTerminal({ ok: true, data: job('j1', 'completed', { progress: 100 }) }); await flush()
+  assert.equal(t.model.snapshot().active[0].progress, 45)
+  assert.ok(changes.every(state => state.toast === null && state.finished.length === 0))
   t.model.dispose()
 })
 
@@ -77,4 +128,24 @@ test('the panel starts collapsed, remembers being opened, and a new job does not
   const reopened = new JobWatchModel({ listJobs: async () => ({ ok: true, data: { items: [] } }), getJob: async () => ({ ok: false }) }, { getItem: () => '0', setItem: () => {} })
   assert.equal(reopened.snapshot().collapsed, false)
   reopened.dispose()
+})
+
+test('-528: a background AI profile generation toasts once when it ends, unless its dialog shows it or it was cancelled', () => {
+  const run = { name: 'etch-01-ai', working: false, startedAt: 5, created: 'etch-01-ai-v1', failed: '', progressStage: '완료' }
+  assert.deepEqual(proposalNotice(true, run, false), { text: 'etch-01-ai 프로파일이 준비됐어요', action: '검토' })
+  assert.equal(proposalNotice(false, run, false), null)                                   // already finished before: no repeat
+  assert.equal(proposalNotice(true, run, true), null)                                     // its dialog is open and goes on to review
+  assert.equal(proposalNotice(true, { ...run, working: true }, false), null)
+  assert.equal(proposalNotice(true, { ...run, created: '', progressStage: '취소' }, false), null)
+  assert.deepEqual(proposalNotice(true, { ...run, created: '', failed: '파일 확인 단계 · AI 제안 시간 초과', progressStage: '실패' }, false), { text: 'AI 프로파일을 만들지 못했어요', action: '확인', failed: true })
+  assert.deepEqual(proposalNotice(true, { ...run, failed: '시험 파싱 실패' }, false), { text: 'etch-01-ai 프로파일을 확인해 주세요', action: '확인', failed: true })
+  assert.notEqual(runId('k', { startedAt: 1 }), runId('k', { startedAt: 2 }))
+})
+
+test('-528: a generation toast carries its run; clearing finished work also hides finished runs', () => {
+  const t = setup([])
+  t.model.notifyProposal('key', { text: 'etch-01-ai 프로파일이 준비됐어요', action: '검토' })
+  assert.deepEqual([t.model.snapshot().toast.run, t.model.snapshot().toast.action, t.model.snapshot().toast.job], ['key', '검토', undefined])
+  t.model.clearFinished(['key:5']); assert.deepEqual(t.model.snapshot().clearedRuns, ['key:5'])
+  t.model.dispose()
 })

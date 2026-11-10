@@ -102,7 +102,7 @@ def test_queue_capacity_and_duplicate_scope(prepared):
     error(create(client,target_date='20261011'),503,'BUSY')
 
 
-def test_queue_runs_one_job_at_a_time_in_admission_order(prepared):
+def test_queue_fills_three_slots_and_refills_in_admission_order(prepared):
     client,runtime,_=prepared;started=[];gates=defaultdict(threading.Event)
     async def executor(ctx):
         started.append(ctx.job_id)
@@ -110,16 +110,89 @@ def test_queue_runs_one_job_at_a_time_in_admission_order(prepared):
         await ctx.put_file(file(state='parsed',read_offset=100,line_count=1))
         await ctx.catalog_complete();await ctx.advance('analyzing','pairing',100);await ctx.complete(required_ok=True)
     runtime.jobs.executor=executor
-    keys=[create(client,target_date=day).json()['job_id'] for day in ('20261006','20261007','20261008')]
-    until(lambda:started==keys[:1])
-    waiting=[get(client,key).json() for key in keys[1:]]
+    keys=[create(client,target_date=f'202610{day:02d}').json()['job_id'] for day in range(1,7)]
+    until(lambda:started==keys[:3])
+    waiting=[get(client,key).json() for key in keys[3:]]
     assert all((job['status'],job['stage'])==('queued','waiting_turn') for job in waiting)
-    assert cancel(client,keys[2]).status_code==202 and get(client,keys[2]).json()['status']=='cancelled'
-    gates[keys[0]].set();until(lambda:started==keys[:2])
-    assert get(client,keys[0]).json()['status']=='completed' and len(runtime.jobs.tasks)==1
-    gates[keys[1]].set();until(lambda:get(client,keys[1]).json()['status']=='completed')
+    assert all(get(client,key).json()['status']=='parsing' for key in keys[:3])
+    assert cancel(client,keys[3]).status_code==202 and get(client,keys[3]).json()['status']=='cancelled'
+    gates[keys[1]].set();until(lambda:started==keys[:3]+[keys[4]])
+    assert get(client,keys[1]).json()['status']=='completed' and len(runtime.jobs.tasks)==3
+    assert get(client,keys[5]).json()['status']=='queued'
+    gates[keys[0]].set();until(lambda:started==keys[:3]+keys[4:])
+    for key in keys:gates[key].set()
+    until(lambda:all(get(client,key).json()['status']=='completed' for key in keys if key!=keys[3]))
     until(lambda:not runtime.jobs.tasks)
-    assert started==keys[:2] and get(client,keys[2]).json()['status']=='cancelled'
+    assert started==keys[:3]+keys[4:] and get(client,keys[3]).json()['status']=='cancelled'
+    assert not runtime.jobs.signals
+
+
+def test_dispatch_reserves_queued_rows_before_start_commits(prepared):
+    client,runtime,_=prepared;started=[]
+    keys=[create(client,target_date=f'202610{day:02d}').json()['job_id'] for day in range(1,6)]
+    async def executor(ctx):
+        started.append(ctx.job_id)
+        await ctx.cancellation.wait();await ctx.checkpoint()
+    async def dispatch():
+        runtime.jobs.executor=executor
+        for _ in range(3):runtime.jobs._pump()
+        assert list(runtime.jobs.tasks)==keys[:3]
+        # No await has allowed the tasks to change their queued database rows.
+        assert all(row['status']=='queued' for row in rows(runtime))
+    call(client,dispatch)
+    until(lambda:started==keys[:3])
+    assert len(set(started))==3
+
+
+@pytest.mark.parametrize('outcome',['cancel','exception','incomplete'])
+def test_parallel_terminal_job_does_not_interrupt_peers_and_releases_its_slot(prepared,outcome):
+    client,runtime,_=prepared;started=[];release=threading.Event();finish=threading.Event()
+    async def executor(ctx):
+        started.append(ctx.job_id)
+        await ctx.put_file(file(state='parsed',read_offset=100,line_count=3))
+        if ctx.job_id==started[0]:
+            if outcome=='cancel':
+                await ctx.cancellation.wait();await ctx.checkpoint()
+            else:
+                while not release.is_set():await asyncio.sleep(.01)
+                if outcome=='exception':raise RuntimeError('PRIVATE_MARKER')
+            return
+        await ctx.advance('parsing','independent',25)
+        while not finish.is_set():await asyncio.sleep(.01)
+        await ctx.catalog_complete();await ctx.advance('analyzing','pairing',100);await ctx.complete(required_ok=True)
+    runtime.jobs.executor=executor
+    keys=[create(client,target_date=f'202610{day:02d}').json()['job_id'] for day in range(1,5)]
+    until(lambda:started==keys[:3])
+    until(lambda:all(get(client,key).json()['progress']==25 for key in keys[1:3]))
+    if outcome=='cancel':assert cancel(client,keys[0]).status_code==202
+    else:release.set()
+    until(lambda:started==keys)
+    assert get(client,keys[0]).json()['status']==('cancelled' if outcome=='cancel' else 'failed')
+    assert all(get(client,key).json()['status']=='parsing' for key in keys[1:])
+    assert len(runtime.jobs.tasks)==3
+    finish.set()
+    until(lambda:all(get(client,key).json()['status']=='completed' for key in keys[1:]))
+    until(lambda:not runtime.jobs.tasks)
+    assert len(rows(runtime,'log_file'))==4 and not runtime.jobs.signals
+
+
+def test_shutdown_drains_all_parallel_executors_and_cancels_waiting_jobs(prepared):
+    client,runtime,_=prepared;started=[];cleaned=[]
+    async def executor(ctx):
+        await ctx.put_file(file(state='parsed',read_offset=100,line_count=3))
+        started.append(ctx.job_id)
+        try:await asyncio.Event().wait()
+        finally:
+            await asyncio.sleep(.01);cleaned.append(ctx.job_id)
+    runtime.jobs.executor=executor
+    keys=[create(client,target_date=f'202610{day:02d}').json()['job_id'] for day in range(1,6)]
+    until(lambda:len(started)==3)
+    call(client,runtime.jobs.close)
+    assert set(started)==set(cleaned)==set(keys[:3])
+    assert all(get(client,key).json()['status']=='cancelled' for key in keys)
+    assert len(rows(runtime,'log_file'))==3
+    assert all(row['line_count']==3 for row in rows(runtime,'log_file'))
+    assert not runtime.jobs.tasks and not runtime.jobs.signals
 
 
 @pytest.mark.parametrize('change',['date','mode','index-baseline','index-alarm','duplicate-baseline','unknown-module','unknown-profile','draft','baseline','extra'])

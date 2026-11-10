@@ -25,9 +25,27 @@
 
 설정·루트 확인은 파일 본문을 읽지 않는다. 설정 ETag를 다시 확인한 뒤 settings.guard→단일 writer 순서로 접수한다. 같은 module_id·target_date·mode의 queued/parsing/analyzing은 409 JOB_IN_PROGRESS와 기존 job_id, 활성(대기+실행) 작업이 10개(`MAX_ACTIVE`)면 503 BUSY다. 두 검사는 INSERT와 같은 트랜잭션에서 반복해 동시 요청이 모두 접수되지 않게 한다.
 
-### 대기열 (-295)
+<a id="대기열--295"></a>
 
-다른 모듈·날짜의 작업이 진행 중이어도 거절하지 않고 queued로 접수한다. 별도 큐 없이 analysis_job의 queued 행이 대기열이다. **실행은 full/process_index 합쳐 한 번에 1개**(SQLite 단일 writer·설비 PC 자원, 목표 PC 측정 -89 후 조정)이며, 실행 중 작업이 끝나면(completed/failed/cancelled) created_at 순으로 가장 오래된 queued 작업을 시작한다. 실행기가 있으면 대기 작업의 stage는 `waiting_turn`, 실행기를 주입하지 않은 runtime에서만 `awaiting_executor`다. 대기 중 취소는 실행 없이 바로 cancelled이고 대기열은 다음 작업으로 넘어간다. 대기열은 메모리에 따로 보관하지 않으므로 앱 종료(cancelled APP_SHUTDOWN)·비정상 종료 후 재기동(failed PROCESS_INTERRUPTED) 때 대기 작업도 실행 중 작업과 같이 종료 확정되며 이어서 실행하지 않는다. 대기 순번 필드는 없고 화면은 listJobs의 활성 상태를 created_at 순으로 정렬해 계산한다.
+### 대기열과 병렬 실행 (-295, -529)
+
+다른 모듈·날짜의 작업이 진행 중이어도 거절하지 않고 queued로 접수한다. 별도 큐 없이 analysis_job의 queued 행이 대기열이다. **실행은 full/process_index 합쳐 최대 3개**(`api.job_service.MAX_RUNNING`)이며, 빈 실행 자리를 created_at·job_id 순으로 채운다. 세 자리가 모두 사용 중이면 나머지는 대기하고, 한 작업이 완료·실패·취소되어 소유 실행기가 정리되면 가장 오래된 대기 작업을 시작한다. 실행기가 있으면 대기 작업의 stage는 `waiting_turn`, 실행기를 주입하지 않은 runtime에서만 `awaiting_executor`다. 대기 중 취소는 실행 없이 바로 cancelled다. 앱 종료(cancelled APP_SHUTDOWN)·비정상 종료 후 재기동(failed PROCESS_INTERRUPTED) 때 대기 작업도 실행 중 작업과 같이 종료 확정되며 이어서 실행하지 않는다. 대기 순번 필드는 없고 화면은 listJobs의 queued 상태를 created_at 순으로 정렬해 계산한다.
+
+각 작업은 별도 JobContext·취소 신호·파일 파이프라인과 DATA 작업자(분석당 1개)를 소유하며 진행률·파일·결과는 job_id로 구분한다. 하나의 취소·실패는 다른 작업에 전파하지 않는다. 실행을 예약한 뒤 queued→parsing 저장이 끝나기 전에도 그 job_id와 실행 자리를 예약해 중복 실행을 막는다. SQLite 쓰기는 기존 단일 writer에서 짧은 배치별로 직렬 처리하고, 파일 파싱·분석 계산은 작업 간에 겹쳐 수행한다. 동시에 CPU·디스크·메모리를 공유하므로 세 작업 전체의 처리 시간이 단일 실행 대비 3배 빨라진다는 보장은 없다. HTTP·DB 구조, 활성 작업 합계 10개와 중복 접수 규칙은 유지한다.
+
+2026-11-10 -529 검증(Windows, Python 3.14.10): 실제 HTTP·SQLite 생명주기 검사에서 3개 동시 진행·접수 순 대기/보충·중복 디스패치 방지·작업별 취소/실패·전체 종료를 확인했다. 기본 실행기의 합성 로그를 세 날짜로 접수해 실제 DATA 파싱 뒤 BE 계산 구간이 겹치는지 확인했고, 완료 결과의 공정 시작 원문 파일명·Timestamp·행 번호와 FK를 job_id별로 대조했다. 한 분석을 취소해도 나머지 두 결과가 저장됐다. 작업·기본 실행기·파일·중단 복구·이력 회귀 138개(slow 포함)와 별도 병렬 실행/취소 2개가 통과했다. 실제 설비·목표 PC 대용량 성능·Electron 수동 동시 분석 조작은 별도다.
+
+같은 날 Electron 후속: 최초에는 세 작업의 처리 행 수가 14,014·12,012·6,006으로 함께 증가해도 `progress`는 모두 0이었다. 기본 실행기가 공정 파일 전체 완료 뒤에만 30을 보고하던 표시 한계였다. 이제 완료된 파일 결과·이벤트 배치의 커밋 뒤 선택 파일 크기 비율로 공정 파일 0~30%, 나머지 파일 30~50%를 갱신한다. BE 계산은 완료 전 50%를 유지하고, 결과 저장은 실제 커밋 행 비율로 80~99%를 갱신한다. 100%는 기존 필수 완료 검증을 통과해야 한다. 전체 파일 수는 열거 확정 전까지 기존처럼 null이며 시간에 따른 임의 증가는 없다. 단일 큰 파일은 DATA 결과 수신·저장 완료 전까지 해당 파일 몫이 늘지 않는다.
+
+격리 Electron의 고정 IPC→실제 Python 경로에서 합성 분석 4개를 접수해 3개 진행·1개 대기, 진행 막대 12%·10%·7%, 하나 취소 후 다음 작업 시작을 확인했다. 나머지 세 작업은 각각 25파일·48,049행·24공정을 저장했다. 설정·프로파일은 공개 API로 준비했고 결과 행·실행기·진행률은 주입하지 않았다. Git 제외 증빙은 `output/parallel-electron-529/verification.json`과 `three-advancing-progress-bars.png`다. 앱 재기동·화면 확인과 자동화 검증이며 사용자의 수동 새 분석 마법사 조작·실제 설비 성능과 구분한다.
+
+진행률 보완 후 `test_file_pipeline/test_event_ingest/test_executor_recovery/test_jobs_api/test_job_executor`의 slow 포함117개(390.79초)와 추가 관측 구간의 단조 증가·100% 완료 경계2개(5.77초)가 통과했다. 위138개는 보완 전 상한 변경 때의 이력 조회 포함 검사이며 다른 테스트 묶음이다.
+
+```powershell
+cd backend
+.venv/Scripts/python.exe -m pytest tests/test_job_executor.py tests/test_file_pipeline.py tests/test_executor_recovery.py tests/test_history_api.py tests/test_jobs_api.py -m "slow or not slow" -q
+.venv/Scripts/python.exe -m pytest tests/test_job_executor.py -k three_real -q
+```
 
 결과는 항상 새 job_id다. 당시 equipment_id·pm(로그 이름)·roots(그 설비의 알람 루트 포함)·같은 설비의 pm_aliases·policy·baselines·mode·Alarm 수락과 observation_start/end를 config_json에 고정한다. 작업 컬럼의 module_id·날짜·프로파일·상태·진행률은 JSON에 중복 저장하지 않는다. 응답(JobProgress·목록)은 module_id와 함께 접수 시점의 equipment_id·pm 사본을 표시용으로 준다. 모듈 이름·경로를 바꾸거나 모듈을 지워도 과거 작업은 당시 이름으로 보이고 같은 module_id로 이어진다. 최초 관측 범위와 파일 수·읽은 줄 수는 미확정 null이다. 설정을 바꿔도 과거 snapshot은 바뀌지 않는다.
 
@@ -43,7 +61,7 @@ create_app(config, job_executor=executor) 또는 open_runtime(config, job_execut
 | --- | --- |
 | advance(status, stage, progress) | parsing→analyzing, 단계/진행률 보고. 역전·범위 밖 진행률 거부 |
 | put_file(JobFile) | 파일 상태·원래 DATA read_offset/line_count/ParseStats 보고. 확정 파일의 재작성/카운터 역전 거부 |
-| file_pipeline(limits=...) | [BE 1 파일 단계](FILE_PIPELINE.md): snapshot 기반 metadata 선택·job 내 중복 파싱 방지·DATA 순차 저장·소유 worker 취소. async with로 소유하며 BE 2 계산/완료는 호출하지 않음 |
+| file_pipeline(limits=..., report_progress=False) | [BE 1 파일 단계](FILE_PIPELINE.md): snapshot 기반 metadata 선택·job 내 중복 파싱 방지·DATA 순차 저장·소유 worker 취소. 기본 실행기는 report_progress=True로 파일 커밋량을 보고한다. async with로 소유하며 BE 2 계산/완료는 호출하지 않음 |
 | catalog_complete(start, end) | 파일 열거 확정, 실제 관측한 로그 현지 시각 또는 null. 이후 새 파일 추가 거부 |
 | write_batch(callback) | 단일 writer 안에서 취소·terminal 확인 후 callback(unit, job_id) 실행. 오류는 배치 전체 롤백 |
 | checkpoint() / cancellation | 취소를 DB의 안전한 배치 경계에서 확정. event는 대기 중 I/O 취소를 알리는 신호 |

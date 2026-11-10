@@ -62,6 +62,25 @@ test('only declared empty 204 responses succeed and return typed null',async()=>
     assert.equal(invalid.error.code,'BACKEND_PROTOCOL_ERROR')
   } finally {await ctx.close()}
 })
+test('-528: cancelling a running AI proposal closes only that request and reports REQUEST_CANCELLED',async()=>{
+  const ctx=setup()
+  try {
+    assert.equal((await ctx.controller.start()).state,'ready')
+    const progress_id='3f2c5a8e-1b7d-4c2e-9a6f-0d1e2f3a4b5c'
+    const body={name:'synthetic-ai-proposal',version:1,progress_id,samples:{module_id:'mod-demo-1',target_date:'20261006',files:['sequence','submodule','alarm'].map(log_type=>({source_root:'Module1',source_file:`20261006/${log_type}.log`,log_type}))}}
+    const pending=ctx.controller.invoke('proposeProfile',{body})
+    await new Promise(resolve=>setTimeout(resolve,200))
+    assert.equal(ctx.controller.cancelProposal('00000000-0000-0000-0000-000000000000'),false)
+    assert.equal(ctx.controller.cancelProposal(progress_id),true)
+    const result=await pending
+    assert.equal(result.ok,false);assert.equal(result.error.code,'REQUEST_CANCELLED')
+    assert.equal(ctx.controller.hasPendingRequests(),false)
+    assert.equal(ctx.controller.cancelProposal(progress_id),false)
+    await new Promise(resolve=>setTimeout(resolve,200))
+    assert.equal(readFileSync(ctx.capture+'.closed','utf8'),'proposal')
+    assert.equal((await ctx.controller.invoke('getHealth',{})).ok,true)
+  } finally {await ctx.close()}
+})
 for (const [mode,code] of [['malformed','BACKEND_PROTOCOL_ERROR'],['no-ready','BACKEND_START_TIMEOUT'],['health-failed','BACKEND_HEALTH_FAILED'],['exit','BACKEND_EXITED']]) {
   test('startup failure is explicit and sanitized: '+mode,async()=>{
     const ctx=setup(mode,{startupMs:mode==='no-ready'?300:5000})
