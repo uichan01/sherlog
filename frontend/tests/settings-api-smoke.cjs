@@ -75,6 +75,16 @@ const settings=async page=>{await page.getByRole('navigation',{name:'분석 메�
  await app.close();app=null
  page=await launch();main=await settings(page);await expect(main.getByRole('button',{name:'모듈 추가',exact:true})).toBeEnabled({timeout:25000});await expect(main.locator('tbody tr')).toHaveCount(2)
  await main.getByRole('tab',{name:'분석 기본값',exact:true}).click();await expect(main.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true})).toHaveValue('9');await expect(main.getByRole('spinbutton',{name:'보관할 분석 결과 수',exact:true})).toHaveValue('60')
+ // Restore only analysis defaults in the draft; preserve saved routes and require explicit save.
+ const beforeRestore=await page.evaluate(()=>window.sherlog.backend.getSettings({}));expect(beforeRestore.ok).toBe(true)
+ const restore=main.getByRole('button',{name:'기본값 복구',exact:true});await restore.focus();await page.keyboard.press('Enter')
+ for(const [label,value] of [['끝 기록 없음 판정 공백 (분)','10'],['정상 기준 허용 편차 (%)','5'],['AI에 보낼 최대 근거 줄 수','100'],['보관할 분석 결과 수','20']])await expect(main.getByRole('spinbutton',{name:label,exact:true})).toHaveValue(value)
+ await expect(main.getByRole('combobox',{name:'처음 고를 모듈',exact:true})).toContainText('자동 선택')
+ expect((await page.evaluate(()=>window.sherlog.backend.getSettings({}))).data).toEqual(beforeRestore.data)
+ await main.getByRole('button',{name:'되돌리기',exact:true}).click();await expect(main.getByRole('spinbutton',{name:'보관할 분석 결과 수',exact:true})).toHaveValue('60')
+ await restore.click();await main.getByRole('button',{name:'설정 저장',exact:true}).click();await expect(main).toContainText('설정 저장됨');await expect(main.locator('.settings-savebar')).toHaveCount(0)
+ const restored=await page.evaluate(()=>window.sherlog.backend.getSettings({}));expect(restored.data).toEqual({...beforeRestore.data,default_module_id:null,retention_count:20,defaults:{...beforeRestore.data.defaults,missing_end_minutes:10,deviation_percent:5,max_evidence_lines:100}})
+ await page.screenshot({path:join(output,'settings-restore-defaults.png'),fullPage:true})
  // Many modules: pagination, whole-list search, equipment/alarm filters and aligned cells.
  await page.evaluate(async()=>{const saved=await window.sherlog.backend.getSettings({});const template=saved.data.modules[0];const modules=Array.from({length:23},(_,i)=>({...template,module_id:null,equipment_id:'RACK-'+String(i+1).padStart(2,'0'),pm:'Module1',aliases:[],alarm_root:i%2===0?template.alarm_root:null}));const result=await window.sherlog.backend.replaceSettings({if_match:saved.etag,body:{...saved.data,modules,default_module_id:null,alarm_roots:{}}});if(!result.ok)throw Error(result.error.code)})
  await app.close();app=null;page=await launch();main=await settings(page)
