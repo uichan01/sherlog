@@ -85,11 +85,11 @@ export function AiAnalysisResult({ analysis, response, onEvidence, parsingIncomp
 
     {response.next_checks.length > 0 && <section className="actual-ai-next-checks"><h4>추가 확인 사항</h4><ul>{response.next_checks.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></section>}
 
-    <section className="actual-ai-trace" aria-label="분석 기록">
-      <div className="actual-ai-trace-heading"><strong>분석 기록</strong><span>인용 {response.evidence.length}개</span></div>
+    <details className="actual-ai-trace" aria-label="분석 기록">
+      <summary className="actual-ai-trace-heading">분석 기록 · 인용 {response.evidence.length}개</summary>
       <p>입력 {shown(response.usage.input_tokens)} 토큰 · 출력 {shown(response.usage.output_tokens)} 토큰</p>
       {toby && <TobyRetrievalHistory history={toby.retrieval_history}/>}
-    </section>
+    </details>
 
     <details className="actual-ai-limitations"><summary>분석 한계 · {response.limitations.length}개</summary>{response.limitations.length ? <ul>{response.limitations.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul> : <p>저장된 분석 한계 없음</p>}</details>
     <details className="actual-ai-validation"><summary>분석 정보</summary>

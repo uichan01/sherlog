@@ -66,9 +66,7 @@ async function flow(label, registration) {
   await page.keyboard.press('End'); await expect(tabs.getByRole('tab').last()).toBeFocused()
   await page.keyboard.press('Home'); await expect(first).toBeFocused()
   await activate(page.getByRole('navigation', { name: '분석 메뉴' }).getByRole('button', { name: '홈', exact: true }))
-  const helpButton = page.getByRole('button', { name: '사용 안내', exact: true })
-  await activate(helpButton); await expect(page.getByRole('dialog', { name: 'SHERLOG 시작하기' })).toBeVisible()
-  await page.keyboard.press('Escape'); await expect(helpButton).toBeFocused()
+  await expect(page.getByRole('button', { name: '사용 안내', exact: true })).toHaveCount(0)
   for (const name of ['다크 테마로 전환', '라이트 테마로 전환']) await activate(page.getByRole('button', { name, exact: true }))
   const start = page.getByRole('button', { name: '새 분석 시작', exact: true })
   await activate(start)
@@ -119,7 +117,7 @@ async function flow(label, registration) {
     await expect(cell).toHaveCSS('outline-width', '2px')
     await page.screenshot({ path: join(out, `${label}-keyboard-${theme}.png`) })
   }
-  passed.push(`${label}: keyboard search/Escape, settings tabs, help focus return, theme, wizard 1–4, calendar roving/selection, result status labels, heatmap range text and dialog focus return`)
+  passed.push(`${label}: keyboard search/Escape, settings tabs, no usage guide, theme, wizard 1–4, calendar roving/selection, result status labels, heatmap range text and dialog focus return`)
 }
 ;(async () => {
   server = await startMockRenderer(root, env, 5197)

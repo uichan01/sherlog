@@ -64,15 +64,15 @@ export function BackendPatchComparisonScreen({api,job,refreshRequest=0}:{api:Bac
    <div className="backend-patch-picker-actions"><Button variant="outline" disabled={s.busy||!s.before||!s.after} onClick={()=>void model.swap()}><ArrowLeftRightIcon aria-hidden="true"/>A/B 바꾸기</Button>{s.jobs?.page.previous_cursor&&<Button variant="outline" disabled={s.busy} onClick={()=>void model.jobs(s.jobs!.page.previous_cursor!)}>이전 목록</Button>}{s.jobs?.page.next_cursor&&<Button variant="outline" disabled={s.busy} onClick={()=>void model.jobs(s.jobs!.page.next_cursor!)}>다음 목록</Button>}<Button disabled={s.busy||!!blocked} onClick={async()=>{if(await model.compare())setJump(n=>n+1)}}>패치 비교 실행</Button></div>
    {blocked&&<p className="backend-patch-blocked" role="status">{blocked}</p>}{s.jobs&&!s.jobs.items.length&&<p>완료한 전체 분석 없음</p>}
   </Card>
-  {s.busy&&<p className="backend-patch-status" role="status">서버 확인 중</p>}{s.error&&<p className="backend-patch-error" role="alert">{s.error}</p>}
+  {s.busy&&<p className="backend-patch-status" role="status">조회 중</p>}{s.error&&<p className="backend-patch-error" role="alert">{s.error}</p>}
   {s.before&&s.after&&s.before.profile_version!==s.after.profile_version&&<p role="note">A·B 프로파일 다름</p>}
   {result&&<>
    <h2 ref={resultHeading} tabIndex={-1} className="title-3 backend-patch-result-title">비교 결과</h2>
    <div className="patch-targets">{sides.map(({side,name})=><span key={side}>{name}: {s[side]&&label(s[side]!)} · {s.scope} 공정 {s.picked[side].length}개</span>)}</div>
    {!!result.warnings.length&&<div className="patch-disclosure backend-patch-notice" role="note"><InfoIcon aria-hidden="true"/><div>
-    <p className="backend-patch-notice-warning" role="region" aria-label="패치 비교 경고"><strong>확인할 점</strong> {result.warnings.map(x=>`${patchWarning(x)} (${x})`).join(' · ')}</p>
+    <p className="backend-patch-notice-warning" role="region" aria-label="패치 비교 경고"><strong>확인할 점</strong> {result.warnings.map(x=>patchWarning(x)).join(' · ')}</p>
    </div></div>}
-   <div className="patch-summary" aria-label="실제 패치 비교 요약">{summary.map(([text,value,detail])=><Card key={text} className="patch-summary-card"><span>{text}</span><strong>{value}<small>종류</small></strong><p>{detail}</p></Card>)}</div>
+   <div className="patch-summary" aria-label="실제 패치 비교 요약">{summary.map(([text,value])=><Card key={text} className="patch-summary-card"><span>{text}</span><strong>{value}<small>종류</small></strong></Card>)}</div>
    <div className="backend-patch-dashboard">
     <div className="backend-patch-primary">
      {table('WARN·ERROR 로그','실제 패치 로그 변화',result.events,['수준','PM / Submodule','문장 패턴'],x=><><td><span className={`backend-patch-level is-${x.level.toLowerCase()}`}>{x.level}</span></td><th scope="row">{x.pm??'미기록'} / {x.submodule??'미기록'}</th><td>{x.template}</td></>)}

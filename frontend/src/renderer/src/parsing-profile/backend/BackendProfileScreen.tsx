@@ -148,7 +148,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit}:{logs:LogSelecti
     </DialogContent></Dialog>
     <Dialog open={Boolean(confirmation)} onOpenChange={open=>{if(!open&&!busy)setConfirmation(null)}}>
       <DialogContent className="profile-reading-confirmation" onCloseAutoFocus={restoreFocus}>
-        <DialogHeader><DialogTitle>{confirmation==='alarm'?'알람 로그 제외':'검증 내용 확인'}</DialogTitle><DialogDescription>{confirmation==='alarm'?'알람 제외 후 재검사함':'검사 범위 확인 필요'}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{confirmation==='alarm'?'알람 로그 제외':'검증 내용 확인'}</DialogTitle>{confirmation==='alarm'&&<DialogDescription>알람 기반 분석을 제외합니다.</DialogDescription>}</DialogHeader>
         {confirmation==='warnings'&&<ul className="profile-warning-items">{state.live?.warnings.map(code=><li key={code}>{code==='UNKNOWN_FILES'?<>
           <strong>{unknownFiles.length?`분류하지 못한 파일이 ${unknownFiles.length}개 있음`:'분류하지 못한 파일이 있음'}</strong>
           {unknownFiles.length?<details className="profile-unknown-files"><summary>파일 목록 보기 ({unknownFiles.length}개)</summary><ul aria-label="미분류 파일 목록">{unknownFiles.map((file,index)=><li key={`${index}:${file}`}>{file}</li>)}</ul></details>:null}

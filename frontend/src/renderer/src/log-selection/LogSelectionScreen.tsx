@@ -54,13 +54,13 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
   return <main className="selection-main log-selection-main">
     <h1 className="title-1" tabIndex={-1}>로그 선택</h1>
     <AnalysisSteps current={1} logLabel={state.date ? `${formatDate(state.date)} · ${module?.name}` : undefined} />
-    {real && !state.modules.length && !state.registering && !state.registrationError && <Card className="selection-panel selection-registration"><h2 className="title-3">등록된 모듈 없음</h2><p>모듈 추가 필요</p></Card>}
+    {real && !state.modules.length && !state.registering && !state.registrationError && <Card className="selection-panel selection-registration"><h2 className="title-3">등록된 모듈 없음</h2></Card>}
     {!real && !state.modules.length && <Card role="region" className="selection-panel selection-registration" aria-labelledby="register-title">
       <div><h2 id="register-title" className="title-3">로그 폴더 등록</h2></div>
       <Button variant="secondary" size="lg" disabled={picking || state.registering} onClick={register}>{picking || state.registering ? '폴더 선택 중…' : isDesktop ? '로그 폴더 등록' : '목업 폴더 등록'}</Button>
     </Card>}
     {!real && state.selectedPath && <div className="selection-path mono-2"><strong>{state.pathSource === 'electron' ? '실제 선택 경로' : '목업 선택 경로'}</strong><span>{state.selectedPath}</span></div>}
-    <p className="selection-notice caption" role="status">{notice}</p>
+    {notice && <p className="selection-notice caption" role="status">{notice}</p>}
     {(pickerError || state.registrationError) && <Alert variant="destructive" className="selection-error"><AlertTitle>{real?'설정·접근 상태 조회 실패':'폴더 등록 실패'}</AlertTitle><AlertDescription>{pickerError || state.registrationError}</AlertDescription></Alert>}
     <Card role="region" className="selection-panel" aria-labelledby="module-title">
       <div className="log-panel-heading log-module-heading"><div className="log-module-title"><h2 id="module-title" className="title-3">분석할 모듈</h2></div>

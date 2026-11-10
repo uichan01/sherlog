@@ -124,6 +124,8 @@ const api = (operation, input) => page.evaluate(async ({ operation, input }) => 
     await panel.evaluate(node => node.scrollIntoView({ block: 'center' }))
     await panel.screenshot({ path: join(output, 'toby-relations-light.png') })
   }
+  await expect(panel.locator('.actual-ai-trace')).not.toHaveAttribute('open', '');
+  await panel.locator('.actual-ai-trace > summary').click();
   if (t.retrieval_history) {
     await panel.getByText(`실제 도구 조회 기록 · ${t.retrieval_history.calls.length}건`, { exact: true }).click()
     for (const tool of new Set(t.retrieval_history.calls.map(call => call.tool))) await expect(panel).toContainText(tool)

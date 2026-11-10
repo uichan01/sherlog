@@ -53,12 +53,12 @@ export function ParsingProfileScreen({ logs, adapter, onBack, onNext, onReview, 
   return <main className="selection-main profile-main reading-main">
     <h1 className="title-1" tabIndex={-1}>새 분석 · 파싱 기준</h1>
     <AnalysisSteps current={2} logLabel={`${formatDate(logs.date)} · ${moduleName}`} profileLabel={profile ? `${profile.name} v${profile.version}` : undefined} onLogs={onBack} />
-    <Alert role="note" className="selection-preview"><InfoIcon aria-hidden="true" /><AlertTitle>읽기 결과는 목업</AlertTitle><AlertDescription>프로파일·줄 수·성공률·모듈 대응표는 예시 · 실제 파일을 읽거나 파싱·권한 확인·AI 호출을 하지 않음</AlertDescription></Alert>
+    <Alert role="note" className="selection-preview"><InfoIcon aria-hidden="true" /><AlertTitle>목업 미리보기</AlertTitle></Alert>
     {onResumeReview && <Button variant="secondary" className="profile-resume" onClick={onResumeReview}>검토 중 후보 계속 보기</Button>}
     <Card role="region" className="selection-panel profile-panel" aria-labelledby="profile-title">
       <div className="reading-panel-heading"><h2 className="title-3" id="profile-title">파싱 프로파일</h2><p className="mono-2 profile-path">{logs.resolvedPath} · 로그 파일 {logs.summary.file_count}개 · 목업</p></div>
       <div className="reading-panel-body">
-      <div className="profile-selection-row"><div className="profile-selection-copy"><span className="profile-selection-eyebrow">선택한 프로파일</span><strong>{profile ? `${profile.name} v${profile.version}` : '선택 전'}</strong><span className="profile-selection-meta">Sequence · Submodule · Alarm</span></div><Badge variant="outline" className="profile-summary-status">{summary}</Badge><ProfilePicker profiles={state.profiles} selectedId={state.profileId} disabled={state.listing || Boolean(state.listError) || picking} onApply={id => void model.chooseProfile(id)} onReview={onReview} /></div>
+      <div className="profile-selection-row"><div className="profile-selection-copy"><span className="profile-selection-eyebrow">선택한 프로파일</span><strong>{profile ? `${profile.name} v${profile.version}` : '선택 전'}</strong></div><Badge variant="outline" className="profile-summary-status">{summary}</Badge><ProfilePicker profiles={state.profiles} selectedId={state.profileId} disabled={state.listing || Boolean(state.listError) || picking} onApply={id => void model.chooseProfile(id)} onReview={onReview} /></div>
       {state.listing && <p role="status">프로파일 목록을 불러오고 있음…</p>}
       {state.listError && <Alert variant="destructive"><AlertTitle>목록 조회 실패</AlertTitle><AlertDescription>{state.listError}<Button variant="secondary" onClick={() => void model.load()}>프로파일 다시 조회</Button></AlertDescription></Alert>}
       {!state.listing && !state.listError && !state.profiles.some(item => item.status === 'approved') && <p role="status">선택할 수 있는 승인된 프로파일이 없음</p>}
@@ -67,7 +67,7 @@ export function ParsingProfileScreen({ logs, adapter, onBack, onNext, onReview, 
         {!state.preview && <tr><td colSpan={4}>{state.checking ? '앞 200줄의 목업 읽기 결과를 확인 중…' : '확인된 읽기 결과가 없음'}</td></tr>}
       </tbody></table></div>
       {state.previewError && <Alert variant="destructive"><AlertTitle>읽기 검사 실패</AlertTitle><AlertDescription>{state.previewError}<Button variant="secondary" onClick={() => void model.check()}>읽기 다시 검사</Button></AlertDescription></Alert>}
-      {state.preview && state.preview.rows.some(row => row.kind !== 'Alarm' && row.readLines === 0) && <Alert variant="destructive"><AlertTitle>필수 로그를 읽지 못함</AlertTitle><AlertDescription>Sequence와 Submodule 모두 읽혀야 함 · 프로파일을 바꾼 뒤 다시 확인 필요</AlertDescription></Alert>}
+      {state.preview && state.preview.rows.some(row => row.kind !== 'Alarm' && row.readLines === 0) && <Alert variant="destructive"><AlertTitle>필수 로그를 읽지 못함</AlertTitle><AlertDescription>필수 로그 읽기 실패</AlertDescription></Alert>}
       {model.needsAlarmWarning() && <Alert className="profile-alarm-warning"><AlertTitle>Alarm 없이 분석함</AlertTitle><AlertDescription>알람 로그 읽기 실패 · 진행하면 알람 연결 결과는 포함하지 않음<label className="sl-check"><input type="checkbox" checked={state.skipAlarmConfirmed} onChange={event => model.confirmSkipAlarm(event.target.checked)} />Alarm 없이 분석하는 것을 확인함</label></AlertDescription></Alert>}
       <div className="profile-alarm-field sl-field"><label htmlFor="alarm-folder">알람 로그 폴더</label><div className="profile-folder-row"><div className="sl-input is-l"><input id="alarm-folder" value={state.alarmFolder} readOnly /></div><Button variant="secondary" size="lg" disabled={picking || state.listing || state.checking} onClick={browseAlarm}>{picking ? '폴더 선택 중…' : '알람 폴더 찾아보기'}</Button></div></div>
       {notice && <p role="status" className="caption">{notice}</p>}{pickerError && <p role="alert">{pickerError}</p>}

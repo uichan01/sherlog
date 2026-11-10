@@ -161,24 +161,8 @@ const shot = async name => page.screenshot({
   await search.press('Escape');
   await search.press('Escape');
   await expect(search).toHaveValue('');
-  const help = page.getByRole('button', {
-    name: '사용 안내',
-    exact: true
-  });
-  await help.click();
-  const dialog = page.getByRole('dialog', {
-    name: 'SHERLOG 시작하기',
-    exact: true
-  });
-  await expect(dialog).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(help).toBeFocused();
-  await help.click();
-  await dialog.getByRole('button', {
-    name: '설비·로그 경로 등록',
-    exact: true
-  }).click();
-  await expect(page.locator('.settings-main')).toBeVisible();
+  await expect(page.getByRole('button', {name:'사용 안내',exact:true})).toHaveCount(0);
+  await page.getByRole('navigation', {name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();
   await page.getByRole('tab', {
     name: '분석 기본값',
     exact: true
@@ -367,15 +351,7 @@ const shot = async name => page.screenshot({
     name: '분석 엔진 연결',
     exact: true
   })).toBeVisible();
-  await page.getByRole('button', {
-    name: '사용 안내',
-    exact: true
-  }).click();
-  await expect(page.getByRole('dialog', {
-    name: 'SHERLOG 시작하기',
-    exact: true
-  })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button',{name:'사용 안내',exact:true})).toHaveCount(0);
   await page.getByRole('combobox', {
     name: '화면 및 모듈 검색',
     exact: true
@@ -386,7 +362,7 @@ const shot = async name => page.screenshot({
   }).press('Enter');
   await expect(page.locator('.settings-main')).toBeVisible();
   findings.push({
-    check: 'engine failed: help and navigation remain usable',
+    check: 'engine failed: navigation remains usable',
     passed: true
   });
   await shot('engine-off-settings');

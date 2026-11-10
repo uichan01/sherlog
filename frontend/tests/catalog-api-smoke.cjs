@@ -27,7 +27,7 @@ async function selectDate(button){await button.click()}
  }
  // Register from a real folder, then exercise an unavailable saved path through the existing editor.
  await settings.getByRole('button',{name:'모듈 2 수정',exact:true}).click();const missingEditor=page.getByRole('dialog',{name:'모듈 경로 수정',exact:true})
- await missingEditor.getByRole('textbox',{name:'로그 경로 틀',exact:true}).fill(join(directory,'missing','{날짜}'));await missingEditor.getByRole('button',{name:'저장',exact:true}).click()
+ await app.evaluate(({dialog},path)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path]})},join(directory,'missing',date));await missingEditor.getByRole('button',{name:'로그 폴더 변경',exact:true}).click();await missingEditor.getByRole('button',{name:'저장',exact:true}).click()
  await expect(settings).toContainText('모듈 수정 · 저장됨')
  await expect(settings.locator('tbody tr')).toHaveCount(2)
  await pathsDialog.getByRole('button',{name:'로그 선택으로 돌아가기',exact:true}).click();await expect(pathsDialog).not.toBeVisible();await expect(page.getByRole('dialog',{name:'새 분석',exact:true})).toBeVisible()
@@ -48,7 +48,7 @@ async function selectDate(button){await button.click()}
  writeFileSync(join(day,'added-after-snapshot.log'),'synthetic new file')
  await selectDate(dayButton);await expect(main).toContainText('파일 106개')
  await page.evaluate(async()=>{const value=await window.sherlog.backend.getSettings({});const saved=await window.sherlog.backend.replaceSettings({if_match:value.etag,body:{...value.data,retention_count:31}});if(!saved.ok)throw Error(saved.error.code)})
- await selectDate(dayButton);await expect(main.getByRole('alert')).toContainText('서버 설정 변경')
+ await selectDate(dayButton);await expect(main.getByRole('alert')).toContainText('설정 변경됨')
  await main.getByRole('button',{name:'목록 새로고침',exact:true}).click();await selectDate(dayButton);await expect(main).toContainText('파일 106개')
  await main.getByRole('region',{name:'분석할 모듈',exact:true}).screenshot({path:join(output,'catalog-module-controls.png')});await page.screenshot({path:join(output,'catalog-api-light.png'),fullPage:true})
  // The header is intentionally inert behind the wizard. Use the real user flow.
