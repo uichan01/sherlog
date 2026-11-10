@@ -112,11 +112,22 @@ test('connection check makes a bounded chat request with current values and a pr
  const url=await serverFor(t,async(req,res)=>{let raw='';for await(const chunk of req)raw+=chunk;received={path:req.url,key:req.headers.authorization,body:JSON.parse(raw)};res.setHeader('Content-Type','application/json');res.end(JSON.stringify({choices:[{message:{content:'OK'},finish_reason:'stop'}]}))})
  const f=ipcFixture(t);f.store.save(input);const before=readFileSync(f.store.file)
  f.backend.restart=async()=>{called++;throw Error('must not restart')};f.backend.invoke=async()=>{called++;throw Error('must not use analysis APIs')}
- const result=await f.handlers[probe](f.trusted,{baseUrl:url+'///',model:'private model 120b',keyAction:'keep'})
+ const result=await f.handlers[probe](f.trusted,{baseUrl:url+'/chat/completions',model:'private model 120b',keyAction:'keep'})
  assert.equal(result.ok,true);assert.equal(typeof result.elapsedMs,'number');assert.equal(JSON.stringify(result).includes(secret),false)
  assert.deepEqual(received,{path:'/v1/chat/completions',key:`Bearer ${secret}`,body:{model:'private model 120b',messages:[{role:'user',content:'Reply with OK.'}],max_tokens:128,stream:false}})
  assert.deepEqual(readFileSync(f.store.file),before);assert.equal(called,0)
 })
+test('probe sends the configured full or custom endpoint unchanged',async()=>{
+ for(const endpoint of ['https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions','https://example.invalid/custom/completion/','https://example.invalid/v1']){
+   let sent=0
+   const result=await testAiConnection({base_url:endpoint,model:'m'},{fetcher:async(url)=>{
+     sent++;assert.equal(url,endpoint)
+     return Response.json({choices:[{message:{content:'OK'},finish_reason:'stop'}]})
+   }})
+   assert.equal(result.ok,true);assert.equal(sent,1)
+ }
+})
+
 test('connection check is trusted-frame only and serializes probes and config mutations without locking normal analysis',async t=>{
  let finish,seen=0
  const f=ipcFixture(t,()=>{seen++;return new Promise(resolve=>finish=resolve)})

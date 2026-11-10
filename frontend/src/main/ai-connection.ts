@@ -5,6 +5,7 @@ import { join } from 'node:path'
 // -193: OpenAI-compatible endpoint for the backend bootstrap. Stored only as an OS-encrypted
 // file in userData; never in argv, environment, logs or the results DB. -278 writes it through
 // AiConnectionStore and fixed trusted-frame IPC; the backend remains authoritative for validation.
+// base_url is the full request URL, used unchanged by probes and AI providers (-542).
 export type AiConnection = { base_url: string; model: string; api_key?: string }
 export const AI_CONNECTION_FILE = 'ai-connection.bin'
 

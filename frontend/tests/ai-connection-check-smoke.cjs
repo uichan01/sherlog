@@ -19,7 +19,7 @@ let app,page,server,mode=200,calls=0,lastRequest
    res.end(mode===200?JSON.stringify({choices:[{message:{content:'OK'},finish_reason:'stop'}]}):JSON.stringify({error:{message:secret}}))
  })
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
- const address=`http://127.0.0.1:${server.address().port}/v1`
+ const address=`http://127.0.0.1:${server.address().port}/v1/chat/completions`
  app=await electron.launch({args:[root,`--user-data-dir=${userData}`],env})
  page=await app.firstWindow();page.setDefaultTimeout(15000);await page.setViewportSize({width:1440,height:1000})
  await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus()),{timeout:30000}).toMatchObject({state:'ready'})
