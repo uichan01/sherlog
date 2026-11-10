@@ -1,8 +1,11 @@
 import os
 import shutil
+import stat
+from datetime import datetime
 from pathlib import Path
 
 import pytest
+from parsing import catalog
 
 from parsing.catalog import (QUICK_MAX_FILES, files_in_range, index_day, index_processes, list_dates, list_files,
                              os_path, plain_path, quick_check_files, root_dir, summarize_day)
@@ -78,19 +81,78 @@ def test_file_that_vanishes_while_listing_is_skipped(tmp_path, monkeypatch, erro
     day.mkdir()
     for name in ("Submodule1_10.log", "Submodule2_10.log"):
         (day / name).write_bytes(b"x\r\n")
-    real_stat = Path.stat
 
-    def stat(self, *args, **kwargs):
-        if self.name == "Submodule2_10.log":
-            raise error(self)
-        return real_stat(self, *args, **kwargs)
+    def answer(entry, follow_symlinks):
+        if entry.name == "Submodule2_10.log":
+            raise error(entry.path)
+        return entry.stat(follow_symlinks=follow_symlinks)
 
-    monkeypatch.setattr(Path, "stat", stat)
+    _entries_answer(monkeypatch, answer)
     if listed is None:
         with pytest.raises(error):
             list_files(str(tmp_path / "{날짜}"), "20261006", PROFILE, "Module1")
     else:
         assert [f.source_file for f in list_files(str(tmp_path / "{날짜}"), "20261006", PROFILE, "Module1")] == listed
+
+
+def test_today_and_yesterday_ask_each_file_for_its_size(tmp_path, monkeypatch):
+    # -510: Windows 폴더 목록은 설비가 열어 둔 파일의 크기를 닫힐 때까지 옛 값으로 준다(실측 51,000 → 실제 58,000).
+    # 그 값으로 목록을 만들면 읽을 때 SOURCE_CHANGED로 작업이 실패한다. 쓰는 중일 수 있는 오늘·어제 폴더는 파일마다 묻는다
+    today = datetime.now().strftime("%Y%m%d")
+    for date in (today, "20261006"):
+        (tmp_path / date).mkdir()
+        (tmp_path / date / "Submodule1_10.log").write_bytes(b"x" * 100)
+    _entries_answer(monkeypatch, lambda entry, follow_symlinks: os.stat_result((stat.S_IFREG | 0o644, 0, 0, 1, 0, 0, 1, 0, 0, 0)))
+    template = str(tmp_path / "{날짜}")
+    assert [f.size for f in list_files(template, today, PROFILE, "Module1")] == [100]
+    assert [f.size for f in list_files(template, "20261006", PROFILE, "Module1")] == [1]  # 지난 날은 폴더 목록 값
+
+
+def _entries_answer(monkeypatch, answer):
+    """목록이 폴더 항목(DirEntry)에서 받는 stat을 answer(진짜 항목, follow_symlinks)의 값으로 바꾼다(-510)."""
+    real_scandir = os.scandir
+
+    class Entry:
+        def __init__(self, entry):
+            self.name, self.path, self._entry = entry.name, entry.path, entry
+
+        def is_symlink(self):
+            return False
+
+        def stat(self, *, follow_symlinks=True):
+            return answer(self._entry, follow_symlinks)
+
+    class Scan:
+        def __init__(self, path):
+            self.inner = real_scandir(path)
+
+        def __enter__(self):
+            return (Entry(e) for e in self.inner)
+
+        def __exit__(self, *exc):
+            self.inner.close()
+
+    monkeypatch.setattr(catalog.os, "scandir", Scan)
+
+
+def test_link_pointing_outside_the_root_is_refused(tmp_path):
+    # -510: 파일마다 resolve하지 않는 대신 링크 파일만 따라간다. 기준 폴더 밖을 가리키면 목록 전체를 거부한다
+    root, outside = tmp_path / "logs", tmp_path / "secret"
+    (root / "20261006").mkdir(parents=True)
+    outside.mkdir()
+    (outside / "Submodule1_10.log").write_bytes(b"x\r\n")
+    (root / "20261006" / "Submodule2_10.log").write_bytes(b"x\r\n")
+    try:
+        os.symlink(outside / "Submodule1_10.log", root / "20261006" / "Submodule1_10.log")
+    except (OSError, NotImplementedError):
+        pytest.skip("이 환경은 심볼릭 링크를 만들 수 없다")
+    with pytest.raises(PermissionError):
+        list_files(str(root / "{날짜}"), "20261006", PROFILE, "Module1")
+    inside = root / "20261006" / "Submodule3_10.log"
+    os.symlink(root / "20261006" / "Submodule2_10.log", inside)
+    (root / "20261006" / "Submodule1_10.log").unlink()
+    assert [f.source_file for f in list_files(str(root / "{날짜}"), "20261006", PROFILE, "Module1")] == [
+        "20261006/Submodule2_10.log", "20261006/Submodule3_10.log"]
 
 
 def test_file_name_with_an_hour_outside_the_day_is_an_unknown_file(tmp_path):
