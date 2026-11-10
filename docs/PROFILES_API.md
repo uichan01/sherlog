@@ -1,5 +1,7 @@
 # 프로파일 등록·검증·승인 API
 
+2026-11-10 로컬 후속: AI 프로파일의 전체 기간90% 부분 허용과 개선 정체 시 최선 결과 반환을 적용한다. `full_trial.can_approve`는 완벽한 파싱을 뜻하지 않는다. 미파싱/부분 파싱 수와 `PARTIAL_PROFILE_ACCEPTED` 경고를 함께 확인한다. 사용자 승인·최신 원문 서명·파일/메타데이터 검사는 유지하며, `generation.selection`에 선택 회차·중단 이유·비율을 제공한다. [정확한 조건과 검증](PROFILE_PARTIAL_ACCEPTANCE_2026-11-10.md)을 따른다. 아래 이전 기록 중 전부 통과를 요구하는 설명은 이번 정책으로 대체된다.
+
 > 2026-10-27 · S15P31B107-69 · Python 3.12 · BE 1 이어진
 
 수동 프로파일을 등록하고 합성 또는 사용자가 등록한 로그 표본으로 검증한 뒤 승인한다. [설정 API](SETTINGS_API.md)의 모듈(module_id)·설비별 루트와 [카탈로그 API](CATALOG_API.md)의 파일 참조를 사용한다. HTTP는 기존 로컬 세션·Host·Origin 정책을 따른다. -70은 [AI 후보 제안 BE 연동](PROFILE_PROPOSALS_API.md)을 제공한다. 실제 AI 제공자는 아직 없으며 기본 호출은 503이다. 실제 후보 생성 검증과 Electron HTTP 연결은 후속 작업이다.

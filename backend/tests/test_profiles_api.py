@@ -490,7 +490,8 @@ def test_ai_profile_requires_whole_period_trial_before_approval(running):
     assert quick.status_code==200 and quick.json()['full_trial'] is None
     error(approve(client,quick.headers['etag'],version),409,'REVALIDATION_REQUIRED')
     good='[2026-10-06 18:00:00] OK V1\n'
-    (day/'sequence.log').write_text(good*201+'not parsed after sample\n',encoding='utf-8')
+    # The whole period remains below 90%, although the first 200 rows all pass.
+    (day/'sequence.log').write_text(good*201+'not parsed after sample\n'*30,encoding='utf-8')
     failed=client.post('/api/profiles/validate',params={'profile_version':version},
         headers={'If-Match':quick.headers['etag']},json={'selection':{'module_id':MODULE,'target_date':'20261006'},
         'allow_alarm_unavailable':False,'full':True})
@@ -498,7 +499,7 @@ def test_ai_profile_requires_whole_period_trial_before_approval(running):
     trial=failed.json()['full_trial']
     Draft202012Validator({'$ref':'#/components/schemas/FullTrial',
         'components':CONTRACT['components']}).validate(trial)
-    assert trial['checked_files']==trial['files']==3 and trial['unparsed_lines']==1
+    assert trial['checked_files']==trial['files']==3 and trial['unparsed_lines']==30
     assert not trial['can_approve'] and 'FULL_PARSE_FAILURE' in failed.json()['warnings']
     error(approve(client,failed.headers['etag'],version),409,'REVALIDATION_REQUIRED')
     (day/'sequence.log').write_text(good*202,encoding='utf-8')

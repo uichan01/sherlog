@@ -17,7 +17,7 @@ BUILTIN_SQL = ("json_extract(profile_json,'$.name')='" + BUILTIN_NAME + "' AND "
                "json_extract(profile_json,'$.description') LIKE '앱 기본 프로파일.%' AND json_extract(profile_json,'$.status')='approved'")
 
 PUBLIC_GENERATION = {'model', 'prompt_version', 'sample_refs', 'samples', 'reasons', 'usage', 'attempts',
-                     'aggregate_usage', 'field_validation', 'policy', 'requested_at', 'generated_at'}
+                     'aggregate_usage', 'field_validation', 'policy', 'requested_at', 'generated_at', 'selection'}
 PRIVATE_KEYS = {'key', 'api_key', 'access_token', 'token', 'authorization', 'password', 'secret',
                 'prompt', 'raw_prompt', 'request', 'response', 'raw_response'}
 
