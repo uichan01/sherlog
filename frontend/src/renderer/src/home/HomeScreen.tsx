@@ -1,4 +1,5 @@
 import { ActiveJobQueue } from './ActiveJobQueue'
+import type { JobWatchModel } from '../components/jobWatch.ts'
 import { SherlogSelect } from '../components/ui/select'
 import { BackendHistory } from './BackendHistoryPanel'
 import type { BackendHistoryModel } from './backendHistory.ts'
@@ -39,13 +40,15 @@ interface HomeScreenProps extends ResultLinks {
   onRealOpen?: (job: ApiJobListItem, result: boolean) => Promise<void>
   /** -528: open the analysis whose AI profile generation runs in the background, at its ② step */
   onRunOpen?: (key: string) => Promise<void> | void
+  /** -536: finished jobs and generation runs stay on the queue until opened or dismissed */
+  jobWatch?: JobWatchModel | null
   realJobPanel?: ReactNode
   drafts?: AnalysisDraftSummary[]
   onOpenDraft?: (id: string) => void
   onDeleteDraft?: (id: string) => void
 }
 
-export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAnomaly, onComparison, onPatch, onHeatmap, actual, currentId, canStart = true, realJobPanel, realMode = false, realHistory, onRealOpen, onRunOpen = () => {}, drafts = [], onOpenDraft, onDeleteDraft }: HomeScreenProps) {
+export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAnomaly, onComparison, onPatch, onHeatmap, actual, currentId, canStart = true, realJobPanel, realMode = false, realHistory, onRealOpen, onRunOpen = () => {}, jobWatch = null, drafts = [], onOpenDraft, onDeleteDraft }: HomeScreenProps) {
   const [filter, setFilter] = useState(emptyFilter)
   const [month, setMonth] = useState('2026-10')
   const [page, setPage] = useState(1)
@@ -127,7 +130,7 @@ export function HomeScreen({ entries, onNew, onOpen, onSettings, onResults, onAn
       </Dialog>
 
       {realJobPanel}
-      {realMode && realHistory && onRealOpen && <ActiveJobQueue model={realHistory} onOpen={onRealOpen} onOpenRun={onRunOpen}/>}
+      {realMode && realHistory && onRealOpen && <ActiveJobQueue model={realHistory} watch={jobWatch} onOpen={onRealOpen} onOpenRun={onRunOpen}/>}
 
       {active && <Card role="region" aria-label="진행 중인 분석" className="home-active">
         <div>

@@ -1,5 +1,5 @@
 import { BackendComparisonScreen } from './baseline-selection/backend/BackendComparisonScreen'
-import { BackendHistoryModel } from './home/backendHistory.ts'
+import { BackendHistoryModel, activeJob } from './home/backendHistory.ts'
 import { AnalysisWizard, WizardPage } from './components/AnalysisWizard'
 import type { ResultSection, ResultNavigationRequest, ResultLinks } from './components/navigation'
 import { BackendResultWorkspace, type ResultNavigationControls } from './results/backend/BackendResultWorkspace'
@@ -289,10 +289,13 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
       if(!response.ok)throw Error(response.status===404?'서버에서 작업 찾기 실패':'작업 결과 상태 확인 실패 · 다시 조회 필요')
       if(response.data.job_id!==job.job_id)throw Error('다른 작업의 응답')
       realHistory?.observe(response.data)
-      if(['completed','failed','cancelled'].includes(response.data.status)){showActualResult(response.data);return}
+      if(['completed','failed','cancelled'].includes(response.data.status)){showActualResult(response.data);seenJob(job.job_id);return}
     }
     openActualStatus(job.job_id)
+    if(!activeJob(job))seenJob(job.job_id)
   }
+  // -536: opening a finished job anywhere (queue, panel, history, toast) confirms it: its queue row and NEW mark go
+  function seenJob(id:string){realHistory?.markSeen(id);jobWatch?.dismissJob(id)}
   useEffect(()=>{void viewedJob?.initialize();return()=>viewedJob?.dispose()},[viewedJob])
   useEffect(()=>{realHistory?.initialize();return()=>realHistory?.dispose()},[realHistory])
   useEffect(()=>{jobWatch?.start();return()=>jobWatch?.dispose()},[jobWatch])
@@ -300,11 +303,13 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   // -528: an AI profile generation runs behind other work; its row, status and toast open the analysis it belongs to at ②.
   // async so a missing draft always comes back as a rejected promise (the toast's .catch, the rows' try/await)
   async function openProposalRun(key:string) {
-    if(wizardOpen&&logs&&proposalKey(logs)===key){setStep(2);return}
+    // -536: opening a finished generation confirms it, like a finished job
+    const run=proposalRuns().find(item=>item.key===key),seen=()=>{if(run&&!run.state.working)jobWatch?.dismissRun(runId(key,run.state))}
+    if(wizardOpen&&logs&&proposalKey(logs)===key){setStep(2);seen();return}
     const stored=drafts.find(row=>row.logs&&proposalKey(row.logs)===key)
     if(!stored)throw Error('이 생성을 시작한 분석을 임시 보관함에서 찾지 못함')
     if(wizardOpen&&activeDraftId!==stored.id)storeDraft()
-    openDraft(stored.id)
+    openDraft(stored.id);seen()
   }
   const runs=useSyncExternalStore(subscribeProposalRuns,proposalRuns),runsWorking=useRef(new Set<string>())
   useEffect(()=>{
@@ -317,8 +322,8 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     }
     runsWorking.current=working
   },[runs,jobWatch])
-  useEffect(()=>{const id=realHistoryState?.deletedId;if(!id)return;if(realState?.id===id)setRealJob(null);if(viewedState?.id===id)setViewedJob(null);if(actualResult?.job_id===id)setActualResult(null);try{if(localStorage.getItem(REAL_JOB_KEY)===id)localStorage.removeItem(REAL_JOB_KEY)}catch{}},[realHistoryState?.deletedId])
-  useEffect(()=>{if(realState?.job)realHistory?.observe(realState.job)},[realHistory,realState?.job])
+  useEffect(()=>{const id=realHistoryState?.deletedId;if(!id)return;if(realState?.id===id)setRealJob(null);if(viewedState?.id===id)setViewedJob(null);jobWatch?.dismissJob(id);if(actualResult?.job_id===id)setActualResult(null);try{if(localStorage.getItem(REAL_JOB_KEY)===id)localStorage.removeItem(REAL_JOB_KEY)}catch{}},[realHistoryState?.deletedId])
+  useEffect(()=>{if(realState?.job){realHistory?.observe(realState.job);jobWatch?.observe(realState.job)}},[realHistory,jobWatch,realState?.job])
   useEffect(()=>{if(viewedState?.job)realHistory?.observe(viewedState.job)},[realHistory,viewedState?.job])
   useEffect(()=>{realHistory?.setVisible(page==='home'&&!wizardOpen)},[realHistory,page,wizardOpen])
   const statusModel=viewedJob||realJob,statusState=viewedState||realState
@@ -438,7 +443,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     <div data-analysis-page="empty-results" hidden={page!=='empty-results'}>{page==='empty-results'&&(resultNavigation.section==='patch'||resultNavigation.section==='comparison'||resultNavigation.section==='heatmap')&&window.sherlog?.backend?<div className="app-with-navigation"><SideNavigation current={resultNavigation.section} onHome={goHome} onSettings={()=>setStep('settings')} {...resultLinks}/>{resultNavigation.section==='patch'?<BackendPatchComparisonScreen api={window.sherlog.backend} refreshRequest={comparisonRefresh}/>:resultNavigation.section==='heatmap'?<ComparisonWorkspace api={window.sherlog.backend} mode="heatmap" refreshRequest={comparisonRefresh} notify={text=>jobWatch?.notify(text)}/>:<ModuleComparisonScreen api={window.sherlog.backend} refreshRequest={comparisonRefresh}/>}</div>:<ResultEmptyScreen section={resultNavigation.section} links={resultLinks} onHome={goHome} onSettings={()=>setStep('settings')} onNew={newAnalysis} resultPicker={window.sherlog?.backend&&page==='empty-results'?<ResultTargetSwitcher api={window.sherlog.backend} job={null} onOpen={showActualResult}/>:undefined}/>}</div>
     {actualResult&&window.sherlog?.backend&&<div data-analysis-page="backend-results" hidden={page!=='backend-results'}><BackendResultWorkspace navigation={resultNavigation} key={actualResult.job_id} api={window.sherlog.backend} notify={text=>jobWatch?.notify(text)} job={actualResult} onHome={goHome} onSettings={()=>setStep('settings')} onStatus={()=>openActualStatus(actualResult.job_id)} onPatch={()=>openResultSection('patch')} onSectionChange={openResultSection} onShown={showResultName} onNavigationChange={setResultControls} onOpenJob={showActualResult}/></div>}
     {statusModel && (!statusModel.choice || statusState?.id || !hasDraft) && <div data-analysis-page="backend-job" hidden={page!=='backend-job'}><div className="app-with-navigation"><SideNavigation current="home" onHome={goHome} onSettings={()=>setStep('settings')} {...resultLinks}/><BackendJobScreen key={statusModel.viewKey} model={statusModel} onResults={showActualResult} onHome={goHome} onBack={newAnalysis}/></div></div>}
-    <div data-analysis-page="home" hidden={page !== 'home'}><HomeScreen realHistory={realHistory} onRealOpen={openActualHistory} onRunOpen={openProposalRun} realJobPanel={realJob&&!realState?.job&&<aside className="backend-job-shortcut" aria-label="마지막 실제 작업"><strong>{realState?.job?jobStatus[realState.job.status]:realState?.submitting?'실제 작업 접수 중':'작업 확인 중'}</strong><span className="sr-only">{realState?.id||'아직 작업 ID 없음'}</span>{realState?.job&&<span>{realState.job.target_date.slice(4,6)}/{realState.job.target_date.slice(6)} · {realState.job.pm}</span>}<Button variant="outline" onClick={()=>{if(realJob.choice&&!realState?.id)setStep(4);else openActualStatus(realState?.id||'')}}>실제 작업 상태 열기</Button></aside>} realMode={source.source==='backend'} canStart={!admissionBlocked} entries={entries} drafts={draftSummaries} onOpenDraft={openDraft} onDeleteDraft={deleteDraft} onNew={newAnalysis} onOpen={openHistory} onSettings={() => setStep('settings')} {...resultLinks} currentId={progress?.key} /></div>
+    <div data-analysis-page="home" hidden={page !== 'home'}><HomeScreen realHistory={realHistory} onRealOpen={openActualHistory} onRunOpen={openProposalRun} jobWatch={jobWatch} realJobPanel={realJob&&!realState?.job&&<aside className="backend-job-shortcut" aria-label="마지막 실제 작업"><strong>{realState?.job?jobStatus[realState.job.status]:realState?.submitting?'실제 작업 접수 중':'작업 확인 중'}</strong><span className="sr-only">{realState?.id||'아직 작업 ID 없음'}</span>{realState?.job&&<span>{realState.job.target_date.slice(4,6)}/{realState.job.target_date.slice(6)} · {realState.job.pm}</span>}<Button variant="outline" onClick={()=>{if(realJob.choice&&!realState?.id)setStep(4);else openActualStatus(realState?.id||'')}}>실제 작업 상태 열기</Button></aside>} realMode={source.source==='backend'} canStart={!admissionBlocked} entries={entries} drafts={draftSummaries} onOpenDraft={openDraft} onDeleteDraft={deleteDraft} onNew={newAnalysis} onOpen={openHistory} onSettings={() => setStep('settings')} {...resultLinks} currentId={progress?.key} /></div>
     <div data-analysis-page="settings" hidden={page !== 'settings'}><SettingsScreen resultLinks={resultLinks} model={settingsModel} onHome={() => setStep('home')} /></div>
     </div>
     <AnalysisWizard connectionNoticeRef={setWizardConnectionTarget} intent={wizardIntent} pageKey={String(step)} closeRequest={closeRequest} open={wizardOpen} current={current} blocked={closeBlocked} canVisit={visitableSteps({ logs, logDraft, profileReady: Boolean(reading || actualReading), comparisonReady: Boolean(comparison || (actualReading && realJob?.choice)) })} onVisit={setStep} onStore={storeDraft} onDiscard={discardDraft}>
