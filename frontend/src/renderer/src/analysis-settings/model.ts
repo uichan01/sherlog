@@ -6,6 +6,9 @@ import type { PathCheck, SettingsAdapter, SettingsData, SettingsModule, Settings
 // 미리보기 API 연결판(-189)의 BE는 리눅스 컨테이너라 `/data/logs/...` 같은 서버 경로를 쓴다. Electron · 목업 빌드는 Windows 경로만.
 const SERVER_PATHS = import.meta.env?.VITE_SHERLOG_API === '1'
 
+// Initial values in SETTINGS_API.md; only fields editable on the analysis defaults tab.
+export const ANALYSIS_DEFAULTS = Object.freeze({defaultModule:'',missingEndMinutes:10,deviationPercent:5,maxEvidenceLines:100,retentionCount:20})
+
 export function pathProblem(path: string, optional = false, serverPaths = SERVER_PATHS): string {
   if (!path && optional) return ''
   if (!path.trim() || path.trim() !== path) return '앞뒤 공백 없는 절대 경로 필요'
@@ -143,6 +146,10 @@ export class SettingsModel {
     this.patch({ draft:{...this.state.draft,modules:this.state.draft.modules.map(row => row.id === id ? {...row,...values} : row)}, notice:'', error:'' })
   }
   edit<K extends Exclude<keyof SettingsData,'modules'>>(key: K, value: SettingsData[K]) { if (!this.busy()) this.patch({ draft:{...this.state.draft,[key]:value}, notice:'',error:'' }) }
+  restoreAnalysisDefaults() {
+    if(this.busy())return
+    this.patch({draft:{...this.state.draft,...ANALYSIS_DEFAULTS},notice:'기본값 복구됨',error:''})
+  }
   addModule(values: Omit<SettingsModule,'id'> = {name:'',pathTemplate:''}): string { if (this.busy() || this.state.draft.modules.length >= 50) return ''; const id=`custom-${crypto.randomUUID()}`; this.patch({draft:{...this.state.draft,modules:[...this.state.draft.modules,{id,...values}]},notice:''}); return id }
   async registerModule(values: Omit<SettingsModule,'id'>): Promise<boolean> { return this.registerModules([values]) }
   async registerModules(values: Omit<SettingsModule,'id'>[]): Promise<boolean> {

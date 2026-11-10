@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SettingsModel, settingsProblems, pathProblem, inferTemplate, inferAlarmTemplate, alarmFileProblem, alarmFileRule } from '../src/renderer/src/analysis-settings/model.ts'
+import { SettingsModel, settingsProblems, pathProblem, inferTemplate, inferAlarmTemplate, alarmFileProblem, alarmFileRule, ANALYSIS_DEFAULTS } from '../src/renderer/src/analysis-settings/model.ts'
 test('-315: the alarm rule shows the dated file name, or the whole template when the date is a folder', () => {
  assert.equal(alarmFileRule('D:\\SCAMS\\PM1_alarm\\{날짜}.log'), '{날짜}.log')
  assert.equal(alarmFileRule('D:\\SCAMS\\alarm_{날짜}.txt'), 'alarm_{날짜}.txt')
@@ -10,6 +10,29 @@ import { initialSettings } from '../src/renderer/src/analysis-settings/mockAdapt
 import { folderSuggestions } from '../src/renderer/src/analysis-settings/moduleSuggestions.ts'
 const adapter=()=>({source:'mock',save:async(data,revision)=>({version:1,source:'mock',revision:revision+1,data:structuredClone(data)}),check:async row=>({source:'mock',moduleId:row.id,pathTemplate:row.pathTemplate,status:'available',days:['20261014']})})
 function deferred(){let resolve;const promise=new Promise(r=>resolve=r);return {resolve,promise}}
+
+test('restore analysis defaults edits only the tab fields, supports discard and saves explicitly',async()=>{
+ let calls=0;const a=adapter(),save=a.save;a.save=async(...args)=>{calls++;return save(...args)}
+ const initial={...initialSettings(),missingEndMinutes:35,deviationPercent:12,maxEvidenceLines:200,retentionCount:40,rememberLast:false,resultDirectory:'C:\\results'}
+ const m=new SettingsModel(a,initial)
+ m.editModule('module1',{name:'ChangedPM'});m.restoreAnalysisDefaults()
+ const expected={...initial,modules:m.snapshot().draft.modules,...ANALYSIS_DEFAULTS}
+ assert.deepEqual(m.snapshot().draft,expected);assert.deepEqual(m.capture().data,initial);assert.equal(calls,0);assert.equal(m.dirty(),true)
+ m.discard();assert.deepEqual(m.snapshot().draft,initial)
+ m.restoreAnalysisDefaults();await m.save();assert.equal(calls,1);assert.deepEqual(m.capture().data,{...initial,...ANALYSIS_DEFAULTS});assert.equal(m.dirty(),false)
+ m.restoreAnalysisDefaults();assert.equal(m.dirty(),false);assert.equal(calls,1)
+})
+
+test('restore defaults is ignored while loading or saving',async()=>{
+ const loading=deferred(),saving=deferred(),a={...adapter(),load:()=>loading.promise,save:()=>saving.promise}
+ const m=new SettingsModel(a,{...initialSettings(),deviationPercent:15}),before=m.snapshot().draft
+ m.restoreAnalysisDefaults();assert.equal(m.snapshot().draft,before)
+ const load=m.load();m.restoreAnalysisDefaults();assert.equal(m.snapshot().draft,before)
+ loading.resolve({version:1,source:'mock',revision:1,data:initialSettings()});await load
+ m.edit('deviationPercent',9);const save=m.save(),pending=m.snapshot().draft
+ m.restoreAnalysisDefaults();assert.equal(m.snapshot().draft,pending)
+ saving.resolve({version:1,source:'mock',revision:2,data:structuredClone(pending)});await save
+})
 
 test('folder suggestions only use explicit module names and a unique valid date', () => {
  assert.deepEqual(folderSuggestions('D:\\EQLog\\20261014\\PM1'), {name:'PM1',date:'2026-10-14'})
