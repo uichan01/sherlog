@@ -117,12 +117,19 @@ class AnalysisRepository:
         else:
             rows = unit.fetchall(evidence_sql, (job_id, incident_id))
         execution, process = execution_scope(unit, job_id, row['execution_id'])
+        comparison_scope_basis = None
+        if process is None and config.get('baselines'):
+            from api.toby_comparison_scope import comparison_process
+            process = comparison_process(unit, job_id, incident_id)
+            if process is not None:
+                comparison_scope_basis = 'unique_pm_process_interval'
         baseline = applied_baseline(unit, job, config, process)
         try:
             context = AnalysisContext(job_id=job_id, incident_id=incident_id, execution_id=row['execution_id'],
                 purpose=purpose, candidate_type=row['candidate_type'], metrics=json.loads(metrics),
                 profile_version=job['profile_version'], rules_version=config['policy']['rules_version'],
                 max_evidence_lines=maximum, execution=execution, process=process, baseline=baseline,
+                comparison_scope_basis=comparison_scope_basis,
                 deferred_evidence=deferred,
                 evidence=[dict(role=r['role'], record=EventRecord(job_id=job_id, file_id=r['file_id'],
                     execution_id=r['execution_id'], event=restore_event(r))) for r in rows])

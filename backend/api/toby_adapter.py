@@ -29,4 +29,6 @@ class TobyStorageAdapter:
                                        baseline_id=baseline_id, base_url=base_url,
                                        model=model, dry_run=dry_run, rounds=rounds,
                                        count_tokens=count_tokens, run_analysis=run_analysis,
-                                       approved_baseline=approved_baseline)
+                                       approved_baseline=approved_baseline,
+                                       comparison_process_id=(context.process.execution_id
+                                           if context.comparison_scope_basis and context.process else None))

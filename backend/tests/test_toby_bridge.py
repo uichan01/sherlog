@@ -73,6 +73,84 @@ def test_real_backend_applied_baseline_is_used(prepared):
     assert result["initial_context"]["normal_source"] == "b1"
 
 
+def test_missing_incident_execution_uses_unique_reconstructed_process_baseline(prepared):
+    from api.analysis_repository import AnalysisRepository
+    _, runtime, day = prepared
+    attach_baseline(runtime, day)
+    native_fixture_messages(runtime, 'normal')
+    runtime.database.write(lambda u: u.execute("UPDATE incident SET execution_id=NULL WHERE job_id='j1' AND incident_id='i1'"))
+    with runtime.database.reader() as unit, unit.query_budget(2), patch(
+            'ai.toby.native_bridge.build_snapshot', side_effect=AssertionError('No full corpus at admission')):
+        context = AnalysisRepository(runtime.database).context(unit, 'j1', 'i1', 'explanation', 1000)
+    assert context.execution_id is None and context.execution is None
+    assert context.comparison_scope_basis == 'unique_pm_process_interval'
+    assert context.process.execution_id == 'p1'
+    assert context.baseline.baseline_id == 'b1'
+    result = TobyStorageAdapter(runtime.database).analyze('j1', 'i1', dry_run=True)
+    assert result['backend_refs']['baseline_id'] == 'b1'
+    assert result['initial_context']['normal_source'] == 'b1'
+    assert result['normal_reference_resolution']['native_match'] is True
+
+
+def test_native_mismatch_drops_comparison_instead_of_failing_incident(prepared):
+    from ai.toby.backend_bridge import build_snapshot
+    _, runtime, day = prepared
+    attach_baseline(runtime, day)
+    native_fixture_messages(runtime, 'normal')
+    runtime.database.write(lambda u: u.execute("UPDATE incident SET execution_id=NULL WHERE job_id='j1' AND incident_id='i1'"))
+    def mismatch(*args, **kwargs):
+        snapshot = build_snapshot(*args, **kwargs)
+        snapshot.execution_ids[snapshot.incident['process_id']] = None
+        return snapshot
+    with patch('ai.toby.backend_bridge.build_snapshot', side_effect=mismatch):
+        result = TobyStorageAdapter(runtime.database).analyze('j1', 'i1', dry_run=True)
+    assert result['status'] == 'DRY_RUN'
+    assert result['backend_refs']['baseline_id'] is None
+    assert result['initial_context']['normal_source'] is None
+    assert result['normal_reference_resolution']['native_match'] is False
+
+
+def test_fallback_baseline_remains_in_admission_fingerprint(prepared):
+    from api.analysis_repository import AnalysisRepository
+    from api.catalog_paging import digest
+    _, runtime, day = prepared
+    attach_baseline(runtime, day)
+    runtime.database.write(lambda u: u.execute("UPDATE incident SET execution_id=NULL WHERE job_id='j1' AND incident_id='i1'"))
+    repository = AnalysisRepository(runtime.database)
+    with runtime.database.reader() as unit:
+        first = repository.context(unit, 'j1', 'i1', 'explanation', 1000)
+    runtime.database.write(lambda u: u.execute("UPDATE baseline_execution SET reason='changed provenance' WHERE baseline_id='b1'"))
+    with runtime.database.reader() as unit:
+        changed = repository.context(unit, 'j1', 'i1', 'explanation', 1000)
+    assert digest(first.model_dump()) != digest(changed.model_dump())
+
+
+@pytest.mark.parametrize('variant', ['other_pm', 'ambiguous_process', 'no_selection', 'missing_end'])
+def test_missing_execution_does_not_borrow_unrelated_baseline(prepared, variant):
+    from api.analysis_repository import AnalysisRepository
+    _, runtime, day = prepared
+    attach_baseline(runtime, day)
+    native_fixture_messages(runtime, 'normal')
+    def change(u):
+        u.execute("UPDATE incident SET execution_id=NULL WHERE job_id='j1' AND incident_id='i1'")
+        if variant == 'other_pm':
+            u.execute("UPDATE parsed_event SET pm='PM-other' WHERE job_id='j1' AND event_type='error'")
+        elif variant == 'ambiguous_process':
+            u.execute("""INSERT INTO execution SELECT job_id,'duplicate',parent_execution_id,execution_type,
+                ordinal,step_no,wafer_run_id,start_event_id,end_event_id,pairing_status,baseline_id,metrics_json
+                FROM execution WHERE job_id='j1' AND execution_id='p1'""")
+        elif variant == 'missing_end':
+            u.execute("UPDATE execution SET end_event_id=NULL,pairing_status='missing_end' WHERE job_id='j1' AND execution_id='p1'")
+        else:
+            config = json.loads(u.scalar("SELECT config_json FROM analysis_job WHERE job_id='j1'"))
+            config['baselines'] = []
+            u.execute("UPDATE analysis_job SET config_json=? WHERE job_id='j1'", (encode_json(config),))
+    runtime.database.write(change)
+    with runtime.database.reader() as unit:
+        context = AnalysisRepository(runtime.database).context(unit, 'j1', 'i1', 'explanation', 1000)
+    assert context.baseline is None and context.process is None
+
+
 def test_actual_hierarchy_metadata_reaches_toby(prepared):
     _, runtime, _ = prepared
     with runtime.database.reader() as unit:

@@ -26,7 +26,7 @@ class TobyPlan(BaseModel):
     context_version: str
     tokenizer_version: str
     rounds: int
-    input_version: str = 'toby-native-input-v5-deviation-batches'
+    input_version: str = 'toby-native-input-v6-alarm-baseline'
     search_memory_version: str = 'observed-search-memory-v1'
     search_ledger: bool = True
     input_tokens: int = 0  # Each dynamic request is counted by the worker before transmission.
@@ -36,7 +36,7 @@ class TobyPlan(BaseModel):
 class TobyProvider:
     engine = 'toby'
     timeout_s = 600
-    prompt_version = 'toby-v4-incident-outcome-v1'
+    prompt_version = 'toby-v4-alarm-outcome-v1'
     context_version = 'toby-v1'  # Also used as the stored public validation schema version.
 
     def __init__(self, *, base_url, model, count_tokens, tokenizer_version, rounds=10, api_key=None):

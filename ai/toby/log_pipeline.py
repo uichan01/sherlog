@@ -50,6 +50,9 @@ def connect(path: Path) -> sqlite3.Connection:
       event_id INTEGER NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL, unit TEXT NOT NULL,
       PRIMARY KEY(event_id,metric,unit));
     CREATE INDEX IF NOT EXISTS reading_metric ON readings(metric,unit,value);
+    CREATE TABLE IF NOT EXISTS alarm_observations (
+      event_id INTEGER PRIMARY KEY, action TEXT NOT NULL, alarm_id TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS alarm_identity ON alarm_observations(alarm_id,event_id);
     """)
     return db
 
@@ -90,6 +93,8 @@ def insert_event(db, *, ts, pm, message, source_file, source_line):
         return None
     for metric, value, unit in extract_readings(message):
         db.execute("INSERT OR IGNORE INTO readings VALUES(?,?,?,?)", (cur.lastrowid, metric, value, unit))
+    from .alarm_lifecycle import record_alarm
+    record_alarm(db, cur.lastrowid, message)
     return cur.lastrowid
 
 
