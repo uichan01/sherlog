@@ -1,3 +1,4 @@
+const {chooseModule}=require('./module-picker-helper.cjs')
 const { selectOption } = require('./select-helper.cjs')
 const {startMockRenderer}=require('./mock-desktop.cjs')
 const { chromium, _electron: electron, expect } = require('@playwright/test')
@@ -78,7 +79,7 @@ async function flow(page,label,register){
  async function start(date,module='Module1'){
   await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await register()
   const logLayout=await page.locator('[data-analysis-page="1"] main').boundingBox();expect(logLayout.width).toBeLessThanOrEqual(homeLayout.width);const contentWidth=await page.evaluate(()=>innerWidth);const modalLayout=await page.locator('.analysis-wizard').boundingBox();expect(Math.abs(modalLayout.x-(contentWidth-modalLayout.width)/2)).toBeLessThan(1)
-  if(module!=='Module1')await page.getByRole('radio',{name:module,exact:true}).check()
+  if(module!=='Module1')await chooseModule(page,module)
   await page.getByRole('button',{name:`${date} 로그 있음`,exact:true}).click()
   for(const name of ['다음 · 파싱 기준','다음 · 비교 기준','다음','분석 시작 · 목업'])await page.getByRole('button',{name,exact:true}).click()
   await expect(page.locator('.progress-main')).toBeVisible()

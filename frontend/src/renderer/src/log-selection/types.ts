@@ -2,6 +2,8 @@ export type PathSource = 'electron' | 'browser-mock' | 'fixture' | 'settings-api
 export interface ModuleInfo {
   id: string
   name: string
+  equipmentId?: string
+  pm?: string
   pathTemplate: string
   location: 'local' | 'shared'
   access: 'available' | 'denied' | 'missing' | 'error' | 'unknown' | 'busy'  // busy: BE path scans full even after a retry (-341)

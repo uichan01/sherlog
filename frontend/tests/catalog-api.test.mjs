@@ -12,6 +12,7 @@ function fixture(){let tag='"1"';const calls=[];const api={getConnectionStatus:a
 test('registration loads canonical saved PMs/access/default and uses current month without fake paths',async()=>{
  const f=fixture(),a=f.adapter(),result=await a.loadRegistered(new AbortController().signal)
  assert.equal(result.initialMonth,'2026-10');assert.equal(result.defaultModuleId,'PM1');assert.equal(result.modules[0].pathTemplate,'C:\\logs\\{날짜}');assert.equal(result.modules[1].access,'missing');assert.equal(a.source,'backend')
+ assert.equal(result.modules[0].equipmentId,'EQ1');assert.equal(result.modules[0].pm,'PM1')
  await assert.rejects(a.registerPath('C:\\new',new AbortController().signal),/분석 설정/)
 })
 test('calendar follows all snapshot pages and validates real month, duplicates and cursor cycles',async()=>{

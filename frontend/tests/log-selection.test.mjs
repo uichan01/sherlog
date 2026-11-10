@@ -273,3 +273,12 @@ test('-316·-340: the chosen date shows its file count; an empty date or a faile
   assert.equal(m.snapshot().summaryError, 'offline'); assert.equal(m.selection(), null)
   fail = false; await m.loadSummary(); assert.equal(m.selection().date, '20261005'); m.dispose()
 })
+
+
+test('equipment change clears module/date/results and rejects late reads before another module is selected',async()=>{
+ let resolveSummary;const m=new SelectionModel(adapter({source:'backend',loadRegistered:async()=>({modules:structuredClone(MOCK_MODULES),initialMonth:'2026-10'}),getMonth:async()=>[day('20261014')],getSummary:()=>new Promise(resolve=>resolveSummary=resolve)}))
+ await m.loadRegistered();const pending=m.chooseDate('20261014');assert.equal(m.snapshot().summaryLoading,true)
+ m.clearModule();assert.equal(m.snapshot().moduleId,'');assert.equal(m.snapshot().date,'');assert.deepEqual(m.snapshot().days,[]);assert.equal(m.snapshot().summary,null);assert.match(m.blockedReason(),/모듈 선택/)
+ resolveSummary({date:'20261014',file_count:99,first_ts:null,last_ts:null,recipes:[]});await pending;assert.equal(m.snapshot().summary,null);assert.equal(m.selection(),null)
+ await m.chooseModule('module2');assert.equal(m.snapshot().moduleId,'module2');assert.equal(m.snapshot().date,'')
+})

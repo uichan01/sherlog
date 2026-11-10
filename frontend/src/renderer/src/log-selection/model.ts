@@ -117,6 +117,10 @@ export class SelectionModel {
     this.patch({ moduleId, ...(this.source==='backend'?{date:''}:{}) })
     await this.loadMonth(this.source==='backend')
   }
+  clearModule() {
+    this.calendarRequest++;this.calendarAbort?.abort();this.clearSummary()
+    this.patch({moduleId:'',date:'',days:[],calendarLoading:false,calendarError:'',dateNotice:''})
+  }
   async chooseDate(date: string) {
     if (!this.state.days.some(day => day.date === date && day.hasLogs) || this.state.calendarLoading) return
     this.clearSummary()
@@ -144,7 +148,7 @@ export class SelectionModel {
     if (state.registering) return '접근 상태 확인 중'
     if (state.registrationError) return '다시 조회 필요'
     if (!state.modules.length) return this.source==='backend'?'모듈·경로 등록 필요':'로그 폴더 등록 필요'
-    if (!state.moduleId) return state.modules.some(m => m.access === 'busy') ? '조회 중 · 새로고침' : '접근 가능 모듈 없음'
+    if (!state.moduleId) return state.modules.some(m=>m.access==='available')?'분석할 모듈 선택 필요':state.modules.some(m => m.access === 'busy') ? '조회 중 · 새로고침' : '접근 가능 모듈 없음'
     if (state.calendarLoading) return '로그가 있는 날짜 조회 중'
     if (state.calendarError) return '날짜 목록 다시 조회 필요'
     if (!state.date) return '로그가 있는 날짜 선택 필요'

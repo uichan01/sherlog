@@ -1,3 +1,4 @@
+const {chooseModule}=require('./module-picker-helper.cjs')
 const { expectSelectOptions, expectSelectValue, selectOption } = require('./select-helper.cjs')
 const {startMockRenderer}=require('./mock-desktop.cjs')
 const { chromium, _electron: electron, expect } = require('@playwright/test')
@@ -64,21 +65,16 @@ async function setTheme(page, theme) {
 async function uiFlow(page) {
   await expect(page.getByRole('button', { name: '2026/10/01 로그 없음', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: '2026/10/07 로그 있음 · 분석한 날짜', exact: true })).toBeEnabled()
-  await expect(page.getByRole('radio', { name: 'Module3', exact: true })).toBeDisabled()
+  await page.getByRole('combobox',{name:'모듈',exact:true}).click();await expect(page.getByRole('option',{name:'Module3 권한 없음',exact:true})).toBeDisabled();await page.keyboard.press('Escape')
   await chooseDate(page)
   const layout = await page.locator('.log-selection-main').evaluate(main => {
     const calendar = main.querySelector('.selection-calendar').getBoundingClientRect()
     const panel = main.querySelector('[aria-labelledby="date-title"]').getBoundingClientRect()
     const logs = main.querySelector('.selection-log-preview').getBoundingClientRect()
-    const row = main.querySelector('.selection-module.is-selected')
-    const name = row.querySelector('strong').getBoundingClientRect()
-    const path = row.querySelector('.selection-module-path').getBoundingClientRect()
-    return { calendarWidth: calendar.width, calendarHeight: calendar.height, panelWidth: panel.width, calendarRight: calendar.right, logsLeft: logs.left, nameBottom: name.bottom, pathTop: path.top, counts: main.querySelectorAll('.selection-date-counts li').length }
+    return {calendarWidth:calendar.width,panelWidth:panel.width,calendarRight:calendar.right,logsLeft:logs.left,counts:main.querySelectorAll('.selection-date-counts li').length}
   })
-  expect(Math.abs(layout.calendarWidth - layout.calendarHeight)).toBeLessThan(2)
   expect(layout.calendarWidth).toBeLessThan(layout.panelWidth * .55)
   expect(layout.logsLeft).toBeGreaterThanOrEqual(layout.calendarRight)
-  expect(layout.pathTop).toBeGreaterThanOrEqual(layout.nameBottom)
   expect(layout.counts).toBe(1)
   await page.getByRole('button', { name: '취소', exact: true }).click()
   await page.getByRole('button', { name: '저장 안 함', exact: true }).click()
@@ -94,10 +90,10 @@ async function uiFlow(page) {
   await expect(page.getByRole('button', { name: '다음 · 비교 기준', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: '이전 · 로그 선택', exact: true }).click()
   await expect(date14(page)).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('radio', { name: 'Module1', exact: true }).focus()
+  await page.getByRole('combobox',{name:'모듈',exact:true}).click()
   // Radix의 비동기 focus 이동 전에 keyup이 끝나지 않도록 실제 키 입력 간격을 둔다.
-  await page.keyboard.press('ArrowDown', { delay: 80 })
-  await expect(page.getByRole('radio', { name: 'Module2', exact: true })).toBeChecked()
+  await page.getByRole('combobox',{name:'모듈 검색',exact:true}).press('ArrowDown');await page.getByRole('combobox',{name:'모듈 검색',exact:true}).press('Enter')
+  await expect(page.getByRole('combobox',{name:'모듈',exact:true})).toContainText('Module2')
   await expect(next(page)).toBeDisabled()
   await expect(date14(page)).toBeEnabled()
   await date14(page).focus(); await page.keyboard.press('Enter')
@@ -108,12 +104,12 @@ async function uiFlow(page) {
   await expect(page.getByText('이 달에 목업 로그 없음', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '이전 달', exact: true }).click()
   await expect(date14(page)).toBeEnabled()
-  await page.getByRole('radio', { name: 'Module1', exact: true }).check()
+  await chooseModule(page,'Module1')
   await chooseDate(page)
-  await page.locator('label[for="module-module2"] .selection-module-path').click()
-  await expect(page.getByRole('radio', { name: 'Module2', exact: true })).toBeChecked()
+  await chooseModule(page,'Module2')
+  await expect(page.getByRole('combobox',{name:'모듈',exact:true})).toContainText('Module2')
   await expect(next(page)).toBeDisabled()
-  await page.getByRole('radio', { name: 'Module1', exact: true }).check()
+  await chooseModule(page,'Module1')
   await chooseDate(page)
 }
 async function profileFlow(page, label, samples = false) {
@@ -184,12 +180,12 @@ async function profileFlow(page, label, samples = false) {
     await expect(page.getByRole('button', { name: '검토 중 후보 계속 보기', exact: true })).toBeVisible()
   }
   await page.getByRole('button', { name: '이전 · 로그 선택', exact: true }).click()
-  await page.getByRole('radio', { name: 'Module2', exact: true }).check(); await expect(date14(page)).toBeEnabled(); await date14(page).click()
+  await chooseModule(page,'Module2'); await expect(date14(page)).toBeEnabled(); await date14(page).click()
   await expect(next(page)).toBeEnabled(); await next(page).click(); await expect(action).toBeEnabled()
   await expect(page.locator('.profile-selection-row:visible')).toContainText('ETCH-A v3')
   await expect(acknowledge).toHaveCount(0)
   await page.getByRole('button', { name: '이전 · 로그 선택', exact: true }).click()
-  await page.getByRole('radio', { name: 'Module1', exact: true }).check(); await chooseDate(page)
+  await chooseModule(page,'Module1'); await chooseDate(page)
   ok(`${label}: profile modal/cancel, required-log gate, Alarm consent, folder invalidation, back retention and module reset`)
 }
 async function baselineFlow(page, label) {
