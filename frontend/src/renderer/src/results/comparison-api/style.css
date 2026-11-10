@@ -138,7 +138,6 @@
 .actual-module-table col.is-step { width: 112px; }
 .actual-module-table col.is-ref { width: 60px; }
 .actual-module-table thead th { text-align: center; white-space: nowrap; font-size: 12px; padding-inline: var(--space-1); }
-.actual-module-table thead th .caption { display: block; font-weight: 400; }
 .actual-module-table tr > :nth-child(-n+2) { position: sticky; z-index: 1; background: var(--surface); }
 .actual-module-table thead tr > :nth-child(-n+2) { z-index: 2; background: var(--surface-subtle); }
 .actual-module-table tr > :first-child { left: 0; white-space: normal; overflow-wrap: anywhere; }
