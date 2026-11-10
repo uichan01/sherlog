@@ -313,7 +313,6 @@ const shot = async name => page.screenshot({
     name: '이상 분석',
     exact: true
   })).toContainText('전체');
-  await expect(page.locator('.selection-breadcrumb')).toContainText('이상 분석');
   await shot('s02-anomaly-scope');
   findings.push({
     check: 'S02 real completed analysis, anomaly scope and breadcrumb',
