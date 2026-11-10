@@ -242,6 +242,7 @@ def test_page_hydrates_once_not_per_row_and_uses_ts_index(timeline, monkeypatch)
     monkeypatch.setattr(UnitOfWork, 'fetchall', measured)
     valid(get(client, limit=20), 'Timeline')
     assert sum('SELECT e.*,f.source_root' in sql for sql in calls) == 1
+    assert sum('WITH RECURSIVE' in sql for sql in calls) == 1  # -511: 공정 범위는 페이지마다 한 번만 찾는다
     assert any('INDEXED BY ix_parsed_event_2' in sql and 'e.ts>=:bucket' in sql for sql in calls)
     assert not any('OFFSET ' in sql or 'row_number(' in sql.lower() for sql in calls)
 

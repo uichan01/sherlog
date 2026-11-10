@@ -439,6 +439,33 @@ def test_sqlite_vm_budget_interrupts_real_query_then_new_reader_recovers(prepare
         assert unit.scalar('SELECT 1') == 1
 
 
+def test_completion_stores_day_event_summary_so_summary_does_not_rescan(prepared, monkeypatch):
+    # -511: 공정 첫·끝 시각과 분당 알람 수는 그날 이벤트 전체를 훑어야 나온다(349만 줄이면 1.6초). 결과 조회 한도(2초)를
+    # 넘지 않게 완료 때 한 번 저장한다. 저장한 값은 다시 훑은 값과 같아야 한다
+    from functools import partial
+    from api.job_repository import JobRepository
+    client, runtime, day = prepared
+    seed(runtime, day, job='done', status='analyzing')
+    def save(unit):
+        event(unit, job='done', kind='process_run', ts='2026-10-06T08:00:00.25', process_type='PROC')
+        event(unit, job='done', kind='process_end', ts='2026-10-06T09:00:00', process_type='PROC')
+        event(unit, job='done', kind='alarm_act', ts='2026-10-06T08:30:10')
+        event(unit, job='done', kind='alarm_act', ts='2026-10-06T08:30:50')
+        event(unit, job='done', kind='alarm_act', ts='2026-10-07T00:00:01')  # 분석 범위 뒤
+    runtime.database.write(save)
+    with runtime.database.reader() as unit:
+        scanned = runtime.executions._event_summary(unit, 'done', '2026-10-07T00:00:00')
+    client.portal.call(partial(JobRepository(runtime.database).complete, 'done', required_ok=True))
+    with runtime.database.reader() as unit:
+        config = json.loads(unit.scalar("SELECT config_json FROM analysis_job WHERE job_id='done'"))
+    stored = config['_lifecycle']['event_summary']
+    assert (stored['first_ts'], stored['last_ts'], stored['alarm_histogram']) == scanned
+    monkeypatch.setattr(runtime.executions, '_event_summary', lambda *a: pytest.fail('completed job must not rescan its events'))
+    result = valid(client.get('/api/jobs/done/summary'), 'JobSummary')
+    assert (result['day']['first_ts'], result['day']['last_ts']) == ('2026-10-06T08:00:00.25', '2026-10-06T09:00:00')
+    assert [(b['start'], b['count']) for b in result['alarm_histogram']] == [('2026-10-06T08:30:00', 2)]
+
+
 def test_executor_preserves_unknown_file_list_in_terminal_summary(prepared):
     from functools import partial
     from api.job_repository import JobRepository
