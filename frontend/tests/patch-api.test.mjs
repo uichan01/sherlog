@@ -4,7 +4,7 @@ import {BackendPatchModel,patchBlocked,patchOptions,patchScope,patchIsLater} fro
 import {byChange,byStepOrder,patchBand,patchChanges,patchReason,patchSeconds,patchPercent,patchWarning,stepLabel} from '../src/renderer/src/results/patch-comparison/presentation.ts'
 const ok=data=>({ok:true,status:200,data,etag:null})
 const job=(id,extra={})=>({job_id:id,module_id:'module',equipment_id:'EQ',pm:'PM1',profile_version:'profile',target_date:'20261106',created_at:'2026-11-06T08:00:00Z',status:'completed',mode:'full',...extra})
-const a=job('a'),b=job('b',{target_date:'20261107',created_at:'2026-11-07T08:00:00Z'}),foreign=job('foreign',{module_id:'another',equipment_id:'EQ2'}),changed=job('changed',{profile_version:'profile-v2',target_date:'20261108',created_at:'2026-11-08T08:00:00Z'})
+const a=job('a'),b=job('b',{target_date:'20261107',created_at:'2026-11-07T08:00:00Z'}),foreign=job('foreign',{module_id:'another',equipment_id:'EQ2'}),changed=job('changed',{target_date:'20261108',created_at:'2026-11-08T08:00:00Z'})
 const attr=value=>({state:value?'confirmed':'missing',value,candidates:[]})
 const run=(job_id,execution_id,extra={})=>({job_id,execution_id,execution_type:'process',pairing_status:'paired',end_status:'SUCCESS',process_type:'PROC',start_ts:'2026-11-06T01:00:00',attributes:{recipe:attr('R'),lot:attr(null),wafer:attr(null),slot:attr(null)},duration:{value_ms:1000,method:'run_end',reason:null},metrics:{},...extra})
 const runs=job=>[run(job,'x-'+job),run(job,'y-'+job),run(job,'stop-'+job,{end_status:'ABORTED'}),run(job,'post-'+job,{process_type:'POST'}),run(job,'open-'+job,{pairing_status:'missing_end'})]
@@ -37,7 +37,7 @@ test('-492: bulk actions cannot change pending comparisons or select unloaded/em
 })
 test('forwards A/B IDs, preserves server counts, null, reason, band and warnings',async()=>{let sent;const m=setup({comparePatches:async x=>{sent=x;return ok(result)}});await ready(m);await m.compare();assert.deepEqual(sent,{body:{before:{executions:[{job_id:'a',execution_id:'x-a'}]},after:{executions:[{job_id:'b',execution_id:'x-b'}]}}});assert.deepEqual(m.snapshot().result,result);assert.equal(m.snapshot().result.steps[0].delta_percent,null)})
 test('same job, different module and missing selection block before requests',async()=>{let calls=0;const m=setup({comparePatches:async()=>{calls++;return ok(result)}});await m.initialize(a);assert.match(patchBlocked(m.snapshot()),/A/);m.choose('after','a');assert.match(m.snapshot().error,/서로 다른/);m.choose('after','foreign');assert.match(m.snapshot().error,/같은 모듈/);await m.compare();m.choose('after','');assert.match(patchBlocked(m.snapshot()),/선택/);assert.equal(calls,0)})
-test('different profiles are allowed; swapping a chronological pair is rejected',async()=>{const m=setup({comparePatches:async r=>ok({...result,...r.body})});await ready(m);await m.choose('after','changed');assert.match(patchBlocked(m.snapshot()),/B 공정/);m.pick('after','x-changed');assert.equal(patchBlocked(m.snapshot()),'');await m.compare();const compared=m.snapshot().result;m.swap();assert.equal(m.snapshot().result,compared);assert.match(m.snapshot().error,/이후/);assert.equal(m.snapshot().before.job_id,'a');assert.equal(m.snapshot().after.job_id,'changed')})
+test('swapping a chronological pair is rejected',async()=>{const m=setup({comparePatches:async r=>ok({...result,...r.body})});await ready(m);await m.choose('after','changed');assert.match(patchBlocked(m.snapshot()),/B 공정/);m.pick('after','x-changed');assert.equal(patchBlocked(m.snapshot()),'');await m.compare();const compared=m.snapshot().result;m.swap();assert.equal(m.snapshot().result,compared);assert.match(m.snapshot().error,/이후/);assert.equal(m.snapshot().before.job_id,'a');assert.equal(m.snapshot().after.job_id,'changed')})
 test('duplicate compare prevented and old response discarded after new input',async()=>{let resolve,calls=0;const m=setup({comparePatches:()=>{calls++;return new Promise(r=>resolve=r)}});await ready(m);const pending=m.compare();await m.compare();while(!calls)await new Promise(r=>setTimeout(r));assert.equal(calls,1);await m.choose('before','b');resolve(ok(result));await pending;assert.equal(m.snapshot().result,null);assert.equal(m.snapshot().before.job_id,'b')})
 test('503 preserves selections and explicit retry works; response IDs checked',async()=>{let count=0;const m=setup({comparePatches:async()=>++count===1?{ok:false,status:503,error:{code:'QUERY_BUDGET_EXCEEDED'}}:count===2?ok({...result,after_jobs:2}):ok(result)});await ready(m);await m.compare();assert.match(m.snapshot().error,/QUERY_BUDGET_EXCEEDED/);assert.equal(m.snapshot().after.job_id,'b');await m.compare();assert.equal(m.snapshot().result,null);assert.match(m.snapshot().error, /A\/B/);await m.compare();assert.deepEqual(m.snapshot().result,result)})
 test('cursor navigation retains A/B, clears old results and validates completed/full pages',async()=>{let cursor;const m=setup({listJobs:async r=>{cursor=r.query.cursor;return ok(list(cursor?[job('next')]:[a,b]))}});await ready(m);await m.compare();await m.jobs('cursor');assert.equal(cursor,'cursor');assert.equal(m.snapshot().before.job_id,'a');assert.equal(m.snapshot().after.job_id,'b');assert.equal(m.snapshot().result,null);const invalid=setup({listJobs:async()=>ok(list([job('bad',{mode:'process_index'})]))});await invalid.initialize();assert.equal(invalid.snapshot().jobs,null);assert.match(invalid.snapshot().error,/목록 범위/)})
@@ -111,4 +111,23 @@ test('invalid B is never selected or submitted, and moving A clears only incompa
  await m.choose('before','a');assert.equal(m.snapshot().after.job_id,'changed');assert.deepEqual(m.snapshot().picked.after,['x-changed'])
  await m.choose('before','changed');assert.equal(m.snapshot().after,null);assert.deepEqual(m.snapshot().picked.after,[])
  assert.match(patchBlocked({before:b,after:a,scope:'R · PROC',picked:{before:['x'],after:['y']}}),/이후/)
+})
+
+
+test('B excludes other profile versions and missing identities; direct selection and submit are guarded',async()=>{
+ const other=job('other',{profile_version:'profile-v2',target_date:'20261108'}),missing=job('missing',{profile_version:'',target_date:'20261108'});let calls=0
+ const m=setup({listJobs:async()=>ok(list([a,b,other,missing])),comparePatches:async()=>{calls++;return ok(result)}})
+ await ready(m);assert.deepEqual(patchOptions(m.snapshot(),'after').map(x=>x.job_id),['b'])
+ await m.choose('after','other');assert.equal(m.snapshot().after.job_id,'b');assert.match(m.snapshot().error,/같은 프로파일 버전/)
+ for(const after of [other,missing])assert.match(patchBlocked({...m.snapshot(),after}),/같은 프로파일 버전/)
+ assert.match(patchBlocked({...m.snapshot(),before:{...a,profile_version:''},after:missing}),/같은 프로파일 버전/)
+ assert.deepEqual(patchOptions({...m.snapshot(),before:{...a,profile_version:''}},'after'),[])
+ await m.compare();assert.equal(calls,1)
+})
+
+test('changing A to another profile clears B and its picks even when B is later on the same module',async()=>{
+ const other=job('other',{profile_version:'profile-v2'}),m=setup({listJobs:async()=>ok(list([a,b,other]))})
+ await ready(m);await m.compare();await m.choose('before','other')
+ assert.equal(m.snapshot().after,null);assert.equal(m.snapshot().runs.after,null);assert.deepEqual(m.snapshot().picked.after,[]);assert.equal(m.snapshot().result,null)
+ assert.deepEqual(patchOptions(m.snapshot(),'after'),[])
 })
