@@ -100,9 +100,9 @@ def test_public_analysis_keeps_partial_input_notice_and_validates_physical_neigh
     assert quality['samples'][0]['event_id'] == eid
     assert any('sequence.log' in text for text in response['limitations'])
     assert eid not in {x['event_id'] for x in response['toby']['sources']}
-    assert len(calls) == 2
+    assert len(calls) == 3  # Includes one repair of the anchor-only answer.
     assert json.JSONDecoder().raw_decode(calls[0]['messages'][1]['content'])[0]['input_quality'] == quality
-    assert json.loads(calls[-1]['messages'][1]['content'])['input_quality'] == quality
+    assert json.loads(calls[-1]['messages'][1]['content'].split('\n[PREVIOUS ANSWER]')[0])['input_quality'] == quality
     verify_stored_sources(runtime.database,'j1',AnalysisResponse.model_validate(response))
     quality['samples'][0]['previous']['ts'] = '2020-01-01T00:00:00.000'
     with pytest.raises(ValueError,match='neighbor'):

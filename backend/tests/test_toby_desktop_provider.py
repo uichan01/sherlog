@@ -54,7 +54,7 @@ def test_desktop_key_reaches_only_http_header_via_worker_pipe(prepared, monkeypa
         assert response.status_code == 202, response.text
         result = finish(client, response.headers['location'])
     assert result['status'] == 'completed'
-    assert len(calls) == 2 and all(c.pop('_test_authorization') == f'Bearer {key}' for c in calls)
+    assert len(calls) == 3 and all(c.pop('_test_authorization') == f'Bearer {key}' for c in calls)
     assert key not in json.dumps(result) and key not in json.dumps(calls)
     with runtime.database.reader() as unit:
         stored = unit.scalar('SELECT input_json FROM ai_analysis WHERE analysis_id=?', (result['analysis_id'],))

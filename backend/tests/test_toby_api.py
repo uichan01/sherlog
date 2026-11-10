@@ -55,7 +55,8 @@ def model_server(*, gate=None, enriched_finding=False, search=False, headers=Fal
                     answer['findings'][0].update(counter_event_ids=[other], relation_reason='Observed counter evidence')
                     answer['findings'].append(dict(event_id=other, evidence_event_ids=[],
                         observation_status='directly_observed', incident_relation='not_established',
-                        recovery_status='unknown', description='Separate observed activity'))
+                        recovery_status='unknown', description='Separate observed activity',
+                        relation_reason='Observed boundary activity'))
                 if invalid_relation:
                     answer['findings'][0]['recovery_status'] = (
                         'unknown' if invalid_relation == 'unrepairable' else 'recovered')
@@ -100,15 +101,15 @@ def test_toby_request_is_saved_and_read_without_private_prompts(prepared):
     assert value['response']['toby']['sources'][0]['job_id'] == 'j1'
     assert value['validation']['evidence_version'] == 'toby-v1'
     assert value['validation']['claims'] == 'not_checked'
-    assert value['response']['usage'] == dict(input_tokens=40, output_tokens=20)
-    assert len(calls) == 2
+    assert value['response']['usage'] == dict(input_tokens=60, output_tokens=30)
+    assert len(calls) == 3  # Includes one repair of the anchor-only answer.
     history = value['response']['toby']['retrieval_history']
-    assert history['model_calls'] == 2 and history['tool_calls'] == 0
+    assert history['model_calls'] == 3 and history['tool_calls'] == 0
     assert history['calls'] == [] and history['model_visible_raw_count'] > 0
     assert 'private_prompt_audit' not in json.dumps(value)
     with runtime.database.reader() as unit:
         stored = json.loads(unit.scalar('SELECT input_json FROM ai_analysis WHERE analysis_id=?', (value['analysis_id'],)))
-    assert len(stored['toby_private_result']['private_prompt_audit']) == 2
+    assert len(stored['toby_private_result']['private_prompt_audit']) == 3
     assert stored['search_memory_version'] == 'observed-search-memory-v1'
     assert stored['search_ledger'] is True
     history = client.get(BASE).json()
@@ -207,12 +208,12 @@ def test_toby_executed_tool_history_survives_api_storage_and_legacy_reads(prepar
         accepted = client.post(BASE, json=dict(purpose='explanation'))
         value = finish(client, accepted.headers['location'])
     history = value['response']['toby']['retrieval_history']
-    assert history['model_calls'] == len(calls) == 2
+    assert history['model_calls'] == len(calls) == 3  # Includes one repair of the anchor-only answer.
     assert history['tool_calls'] == 1
     assert history['calls'][0]['tool'] == 'get_process_inventory'
     assert history['calls'][0]['status'] == 'succeeded'
     assert history['calls'][0]['rows_scanned'] > 0
-    final_input = json.loads(calls[-1]['messages'][1]['content'])
+    final_input = json.loads(calls[-1]['messages'][1]['content'].split('\n[PREVIOUS ANSWER]')[0])
     assert final_input['search_memory']['version'] == 'observed-search-memory-v1'
     assert final_input['search_history'][0]['tool_observations'][0]['tool'] == 'get_process_inventory'
     assert not history['stopped_by_model']  # Final answer followed the one-round search budget.
@@ -237,7 +238,9 @@ def test_toby_enriched_findings_preserve_reason_and_validate_counter_sources(pre
         value = finish(client, accepted.headers['location'])
     detail = value['response']['toby']
     finding = detail['findings'][0]
-    assert finding['relation_reason'] == 'Observed counter evidence'
+    # Run/End boundaries are not cause evidence, so the selected error stays an observation only.
+    assert finding['relation_reason'] == '선택한 사건 자체의 기록이며, 별도의 원인 단서를 찾았다는 의미는 아닙니다.'
+    assert detail['findings'][1]['relation_reason'] == 'Observed boundary activity'
     assert finding['counter_event_ids']
     assert set(finding['counter_event_ids']) <= {item['event_id'] for item in detail['sources']}
     assert client.get(accepted.headers['location']).json()['response']['toby'] == detail
