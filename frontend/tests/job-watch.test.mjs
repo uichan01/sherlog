@@ -23,6 +23,57 @@ test('watches running and queued jobs in queue order', async () => {
   t.model.dispose()
 })
 
+test('the same watcher resumes after effect cleanup and keeps publishing progress', async () => {
+  const t = setup([job('j1', 'parsing')])
+  t.model.start()
+  t.model.dispose()
+  const changes = []
+  const unsubscribe = t.model.subscribe(() => changes.push(t.model.snapshot().active))
+  t.model.start(); await flush()
+  assert.deepEqual(t.model.snapshot().active.map(item => item.job_id), ['j1'])
+  t.set([job('j1', 'parsing', { progress: 42 })]); t.model.nudge(); await flush()
+  assert.equal(t.model.snapshot().active[0].progress, 42)
+  assert.ok(changes.some(items => items.some(item => item.progress === 42)))
+  unsubscribe(); t.model.dispose()
+})
+
+test('a response from the previous effect cannot publish jobs or a completion toast after restart', async () => {
+  const t = setup([job('j2', 'parsing')]), pending = [], changes = []
+  const current = t.model.api.listJobs
+  let calls = 0
+  t.model.api.listJobs = async input => ++calls <= 6
+    ? new Promise(resolve => pending.push(() => resolve({ ok: true, data: { items: input.query.mode === 'full' && input.query.status === 'parsing' ? [job('j1', 'parsing')] : [] } })))
+    : current(input)
+  t.model.start()
+  assert.equal(pending.length, 6)
+  t.model.dispose()
+  t.model.subscribe(() => changes.push(t.model.snapshot()))
+  t.model.start()
+  pending.forEach(resolve => resolve()); await flush()
+  assert.deepEqual(t.model.snapshot().active.map(item => item.job_id), ['j2'])
+  assert.ok(changes.length > 0)
+  assert.ok(changes.every(state => !state.active.some(item => item.job_id === 'j1') && state.toast === null))
+  t.model.dispose()
+})
+
+test('a terminal response from the previous effect cannot announce a completion after restart', async () => {
+  const t = setup([job('j1', 'parsing')])
+  t.model.start(); await flush()
+  let resolveTerminal
+  t.model.api.getJob = async () => new Promise(resolve => { resolveTerminal = resolve })
+  t.set([]); t.model.nudge(); await flush()
+  assert.equal(typeof resolveTerminal, 'function')
+  t.model.dispose()
+  t.set([job('j1', 'parsing', { progress: 45 })])
+  const changes = []
+  t.model.subscribe(() => changes.push(t.model.snapshot()))
+  t.model.start()
+  resolveTerminal({ ok: true, data: job('j1', 'completed', { progress: 100 }) }); await flush()
+  assert.equal(t.model.snapshot().active[0].progress, 45)
+  assert.ok(changes.every(state => state.toast === null && state.finished.length === 0))
+  t.model.dispose()
+})
+
 test('a completed job leaves the queue with a toast; a failed one only shows in the finished list', async () => {
   const t = setup([job('j1', 'parsing'), job('j2', 'queued')])
   t.model.start(); await flush()

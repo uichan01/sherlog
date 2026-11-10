@@ -13,7 +13,7 @@ from storage import encode_json
 
 ACTIVE = ('queued','parsing','analyzing')
 TERMINAL = ('completed','failed','cancelled')
-# Queued + running jobs. One runs at a time (JobService._pump); the rest wait in created_at order.
+# Queued + running jobs. JobService owns execution slots; remaining jobs wait in admission order.
 MAX_ACTIVE = 10  # ponytail: fixed cap, revisit with the -89 target-PC measurements
 # UTC strings may omit fractions or use 1..6 digits. Compare at exact microsecond
 # precision without changing the stored/output spelling or using floating point.
@@ -68,9 +68,11 @@ class JobRepository:
         if len(rows) >= MAX_ACTIVE:
             raise ApiError(503,'BUSY',f'분석 대기열이 가득 찼습니다(최대 {MAX_ACTIVE}개).',retryable=True)
 
-    def next_queued(self):
+    def next_queued(self, *, excluding=()):
+        reserved=tuple(excluding)
+        pending=' AND job_id NOT IN ('+','.join('?' for _ in reserved)+')' if reserved else ''
         with self.database.reader() as unit:
-            return unit.scalar(f"SELECT job_id FROM analysis_job WHERE status='queued' ORDER BY {CREATED_KEY},job_id LIMIT 1")
+            return unit.scalar(f"SELECT job_id FROM analysis_job WHERE status='queued'{pending} ORDER BY {CREATED_KEY},job_id LIMIT 1",reserved)
 
     def insert(self, unit, body, module_id, config, issues, stage='awaiting_executor'):
         self.capacity(unit,module_id,body.target_date,body.mode)

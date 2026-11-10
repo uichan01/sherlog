@@ -13,7 +13,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from api.catalog_runner import CatalogRunner
 from api.errors import ApiError
-from api.event_ingest import BatchLimits, IngestMetrics
+from api.event_ingest import BatchLimits, IngestMetrics, data_results
 from api.job_repository import file_record, job_row
 from api.profile_repository import load_profile, row_for
 from parsing.catalog import root_dir
@@ -44,10 +44,11 @@ class FilePipeline:
     Call seal_catalog() after all full windows have been supplied. Neither this
     stage nor returning FileStageResult calls JobContext.complete().
     """
-    def __init__(self, context, *, limits=None):
+    def __init__(self, context, *, limits=None, report_progress=False):
         self.context = context
         self.database = context.service.database
         self.limits = limits or BatchLimits()
+        self.report_progress = report_progress
         self.runner = CatalogRunner(timeout=30, max_workers=1)  # -510: 화면이 기다리지 않는 분석 목록. 공유 경로 여유
         self.gate = asyncio.Lock()
         self.active = False
@@ -174,7 +175,7 @@ class FilePipeline:
             following = await self._catalog(source, date=self.next_day.strftime('%Y%m%d'))
             files = [file for file in current + following if file.is_process_file]
             await self._stage('parsing')
-            report = await self._ingest(files, seal=self.config['mode'] == 'process_index')
+            report = await self._ingest(files, seal=self.config['mode'] == 'process_index', progress_range=(0,30))
             self.process_done = True
             return report
 
@@ -218,14 +219,40 @@ class FilePipeline:
                     await self._problem('ALARM_UNAVAILABLE', source_root='alarm')
                 await self.context.issue('ALARM_UNAVAILABLE', '알람 파일 입력이 없어 미관측으로 남깁니다.', source_root='alarm')
             await self._stage('parsing')
-            return await self._ingest(files, alarm_complete=alarm_complete)
+            return await self._ingest(files, alarm_complete=alarm_complete, progress_range=(30,50))
 
     def _existing(self):
         with self.database.reader() as unit:
             return {(row['source_root'], row['source_file']): row for row in
                     unit.fetchall('SELECT * FROM log_file WHERE job_id=?', (self.context.job_id,))}
 
-    async def _ingest(self, candidates, *, seal=False, alarm_complete=None):
+    async def _parsed_results(self, jobs, progress_range):
+        """Report only files whose DATA result and event batches have committed.
+
+        Weight by selected bytes, with at most one update per percentage point.
+        The remaining full-window inputs have their own fixed progress interval,
+        so discovering them cannot move the process-file progress backwards.
+        """
+        source=data_results(jobs,self.profile,workers=1,pm_aliases=self.config['pm_aliases'])
+        start,end=progress_range
+        total=sum(max(job.log_file.size,1) for job in jobs)
+        completed=0;reported=start
+        if self.report_progress:
+            reported=max(start,self.context.service.repository.get(self.context.job_id).progress)
+        try:
+            async for result in source:
+                weight=max(result.job.log_file.size,1)
+                yield result
+                del result
+                completed+=weight
+                progress=start+(end-start)*completed//total
+                if self.report_progress and progress>reported:
+                    await self.context.advance('parsing','parsing',progress)
+                    reported=progress
+        finally:
+            await source.aclose()
+
+    async def _ingest(self, candidates, *, seal=False, alarm_complete=None, progress_range=(0,30)):
         unique = {}
         for file in candidates:
             key = (file.source_root, file.source_file)
@@ -259,8 +286,8 @@ class FilePipeline:
         if seal:
             await self._seal()
         if jobs:
-            metrics = await self._wait(lambda: self.context.persist_parsed_files(
-                jobs, self.profile, limits=self.limits, workers=1, pm_aliases=self.config['pm_aliases']))
+            metrics = await self._wait(lambda: self.context.persist_files(
+                self._parsed_results(jobs,progress_range), limits=self.limits))
         else:
             empty = IngestMetrics()
             empty.sample(self.database)

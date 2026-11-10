@@ -27,7 +27,7 @@ PROCESS_EVENTS = {'process_run', 'process_end', 'process_result', 'process_note'
 
 async def run_job(ctx, *, limits=None):
     limits = limits or BatchLimits()
-    async with ctx.file_pipeline(limits=limits) as files:
+    async with ctx.file_pipeline(limits=limits, report_progress=True) as files:
         process = await files.process_files()
         start, end = await asyncio.to_thread(process_window, ctx, process.file_ids, files.target_day)
         await ctx.advance('parsing', 'process_files', 30)
@@ -211,7 +211,14 @@ async def save(ctx, executions, attribution, links, incidents, baseline_ids, *, 
         ('INSERT INTO incident_evidence VALUES (?,?,?,?)',
          [(path_id(i.incident_id), e, role) for i in incidents for e, role in i.evidence]),
     ]
+    total=sum(len(values) for _,values in plan)
+    committed=0;reported=80
     for sql, values in plan:
         for i in range(0, len(values), chunk):
             part = values[i:i + chunk]
             await ctx.write_batch(lambda unit, job_id: unit.executemany(sql, [(job_id, *v) for v in part]))
+            committed+=len(part)
+            progress=80+19*committed//total
+            if progress>reported:
+                await ctx.advance('analyzing','saving',progress)
+                reported=progress
