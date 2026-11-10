@@ -142,6 +142,7 @@
 .actual-module-table thead tr > :nth-child(-n+2) { z-index: 2; background: var(--surface-subtle); }
 .actual-module-table tr > :first-child { left: 0; white-space: normal; overflow-wrap: anywhere; }
 .actual-module-table tr > :nth-child(2) { left: 112px; box-shadow: inset 1px 0 var(--line), inset -1px 0 var(--line-strong); }
+.actual-module-table tr > :nth-child(2) { text-align: center; }
 .actual-module-table tr > :nth-child(n+3) { box-shadow: inset 1px 0 var(--line); }  /* 공정 열 사이 옅은 세로선(sticky 칸과 같이 box-shadow로) */
 .actual-module-comparison .actual-module-table .comparison-cell { align-items: center; gap: 0; }
 .actual-module-table .comparison-cell .actual-module-delta { font-weight: 650; }
