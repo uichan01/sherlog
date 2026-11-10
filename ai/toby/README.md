@@ -99,7 +99,7 @@ python -m ai.toby --target C:\logs\target --normal C:\logs\normal --output C:\an
 python scripts/run_toby_backend.py --result-directory C:\SHERLOG\results --job-id JOB_ID --incident-id INCIDENT_ID --dry-run --output C:\analysis\toby-dry-run.json
 ```
 
-실제 모델 호출에서는 `--dry-run`을 빼고 `GMS_API_KEY`를 프로세스 환경에 설정한다. `--base-url`, `--model`, `--rounds`로 서버와 탐색 한도를 변경할 수 있다. 출력 파일에는 프롬프트 감사 원장을 넣지 않으며, 원문 로그가 포함될 수 있으므로 로컬에 보관한다.
+실제 모델 호출에서는 `--dry-run`을 빼고 `GMS_API_KEY`를 프로세스 환경에 설정한다. `--base-url`, `--model`, `--rounds`로 서버와 탐색 한도를 변경할 수 있다. `--base-url`과 `OPENAI_BASE_URL`에는 `/chat/completions`까지 포함한 전체 요청 URL을 지정한다. 사용자 정의 경로도 그대로 사용하며 경로를 자동으로 붙이지 않는다(-542). 출력 파일에는 프롬프트 감사 원장을 넣지 않으며, 원문 로그가 포함될 수 있으므로 로컬에 보관한다.
 
 ```python
 from api.toby_adapter import TobyStorageAdapter

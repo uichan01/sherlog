@@ -24,6 +24,19 @@ class _Response:
 
 
 class RequestAuditTest(unittest.TestCase):
+    def test_configured_endpoint_is_sent_unchanged(self):
+        for endpoint in (
+            'https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions',
+            'http://localhost:8000/custom/completion/',
+            'http://localhost:8000/v1',
+        ):
+            with self.subTest(endpoint=endpoint), \
+                    patch('ai.toby.incident_analyzer._api_key', return_value='synthetic'), \
+                    patch('ai.toby.incident_analyzer.urllib.request.urlopen', return_value=_Response()) as network:
+                with request_audit([], count_tokens=lambda *args: 12):
+                    _json_response(endpoint, 'local-test', 'system', 'user', 50)
+                self.assertEqual(network.call_args.args[0].full_url, endpoint)
+
     def test_exact_prompt_and_usage_are_recorded_without_key(self):
         records = []
         with patch("ai.toby.incident_analyzer.urllib.request.urlopen", return_value=_Response()):

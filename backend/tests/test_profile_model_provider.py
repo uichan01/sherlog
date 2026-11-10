@@ -10,6 +10,7 @@ from api.config import AiConnection
 from api.proposal_provider import MAX_REPAIRS, InvalidProposalResponse, ProposalInput
 from ai.toby.profile_prompt import PROMPT_VERSION, build_messages
 from ai.toby.profile_provider import ProfileProposalProvider
+from ai.toby.profile_staged import StagedProfileProposalProvider
 from parsing.sampling import LogSample, SampleLine, ShapeCount
 from test_profile_proposals import body, count, post
 from test_profiles_api import error, profile, running
@@ -35,7 +36,7 @@ def completion(kind='sequence', name='candidate'):
 
 
 def provider(handler, counter=lambda model, messages: 100):
-    return ProfileProposalProvider(AiConnection('https://host/v1', 'gpt-4o', KEY), counter,
+    return ProfileProposalProvider(AiConnection('https://host/v1/chat/completions', 'gpt-4o', KEY), counter,
                                    transport=httpx.MockTransport(handler))
 
 
@@ -66,6 +67,22 @@ def test_complete_prompt_is_counted_and_sent_without_credentials_or_schema_chang
     assert output.usage.input_tokens == 120 and output.usage.output_tokens == 90
     assert KEY not in json.dumps(calls) and KEY not in output.model_dump_json()
     assert 'step_no' in calls[0]['messages'][0]['content']
+
+
+@pytest.mark.parametrize('endpoint', [
+    'https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions',
+    'https://host/custom/completion/',
+    'https://host/v1',
+])
+@pytest.mark.parametrize('provider_type', [ProfileProposalProvider, StagedProfileProposalProvider])
+def test_configured_endpoint_is_sent_unchanged(endpoint, provider_type):
+    def handler(req):
+        assert str(req.url) == endpoint
+        return httpx.Response(200, json=completion())
+
+    impl = provider_type(AiConnection(endpoint, 'gpt-4o', KEY), lambda *args: 100,
+                         transport=httpx.MockTransport(handler))
+    asyncio.run(impl._call(build_messages(request()), max_output_tokens=8000))
 
 
 def test_context_preserves_every_selected_raw_line_and_shape_coverage():

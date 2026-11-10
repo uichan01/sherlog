@@ -8,7 +8,7 @@ export async function testAiConnection(value:AiConnection, options:{timeoutMs?:n
   const controller=new AbortController(),start=Date.now()
   const timer=setTimeout(()=>controller.abort(),options.timeoutMs??30_000)
   try{
-    const response=await (options.fetcher??fetch)(value.base_url.replace(/\/+$/,'')+'/chat/completions',{
+    const response=await (options.fetcher??fetch)(value.base_url,{
       method:'POST',redirect:'manual',signal:controller.signal,
       headers:{'Content-Type':'application/json',Accept:'application/json',...(value.api_key?{Authorization:`Bearer ${value.api_key}`}:{})},
       body:JSON.stringify({model:value.model,messages:[{role:'user',content:'Reply with OK.'}],max_tokens:128,stream:false})

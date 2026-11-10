@@ -4,6 +4,8 @@
 
 ## 현재 구현 범위
 
+2026-11-10 -542: 제공자는 접속 설정의 `base_url`을 최종 요청 URL로 그대로 사용한다. `/chat/completions`를 추가하지 않으며 끝 슬래시도 보존한다. GMS 전체 주소와 기존 `/v1` 설정의 변경 방법은 [AI 접속 설정](AI_CONNECTION_SETTINGS.md)을 따른다. 아래 과거 버전의 경로 설명은 당시 기록이다.
+
 최신 작업 구현은 `profile-proposal-v20-source-filename-repair`다(-305, 로컬 브랜치). 기존 v19의 파일명 일반화에 더해, 모델이 상대 경로 전체에 적용한 규칙이나 소속 식별자를 일부만 캡처한 규칙을 실제 basename·본문 출처 근거로 보정한다. 근거가 부족한 파일에는 소속을 추정해 채우지 않고 기존 수동 검토를 유지한다. 공개 표본 선택 한도는 20→500개이며 읽기·토큰·시간 예산은 유지한다. [재현·검증·한계](PROFILE_STAGED_RESULTS.md#프로파일-생성-거부와-표본-선택-개선)를 따른다. 아래 버전 설명은 이력이다.
 
 실패 응답은 기존 `ErrorResponse.details`에 `generation.stage`(settings/rules/sample/schema/call_limit), `generation.log_type`, `samples.files.<0부터 시작하는 인덱스>`와 검토된 문제 코드를 제공한다. 예를 들어 `file_pattern_mismatch`, `missing_or_wrong_file_capture:submodule`을 FE가 한글 설명으로 바꾼다. 원문·프롬프트·모델 응답·키는 공개 진단에 포함하지 않는다. 결과 저장 폴더의 `profile-failures/<request_id>.json`에 같은 코드·상세와 기록 시각을 최대100건 보관한다. 저장 실패는 기존 API 오류를 대체하지 않는다. 과거 요청 ID의 상세는 소급 복구하지 못한다.
