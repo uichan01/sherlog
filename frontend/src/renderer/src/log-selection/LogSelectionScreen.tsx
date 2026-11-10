@@ -7,7 +7,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
 import { Alert, AlertTitle, AlertDescription } from '../components/ui/alert'
-import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group'
+import { SearchablePicker } from './SearchablePicker'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { isDesktop, selectFolder } from '../platform'
 import { calendarFocusDate, formatDate, formatDateLong, monthCells } from './calendar.ts'
@@ -20,6 +20,7 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
   const state = useSyncExternalStore(model.subscribe, model.snapshot)
   const real = model.source === 'backend'
   const [pathsOpen, setPathsOpen] = useState(false)
+  const [equipmentId,setEquipmentId]=useState('')
   const [picking, setPicking] = useState(false)
   const [notice, setNotice] = useState('')
   const [pickerError, setPickerError] = useState('')
@@ -31,6 +32,12 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
   const blocked = picking ? '폴더 선택 중' : model.blockedReason()
   const [year, month] = state.month.split('-')
   const module = state.modules.find(item => item.id === state.moduleId)
+  const equipmentKey=(item:typeof state.modules[number])=>JSON.stringify(item.equipmentId??null)
+  const equipments=[...new Map(state.modules.map(item=>[equipmentKey(item),{value:equipmentKey(item),label:item.equipmentId||(real?'설비 미지정':'데모 설비')}])).values()]
+  const equipment=module?equipmentKey(module):equipments.some(item=>item.value===equipmentId)?equipmentId:equipments.length===1?equipments[0].value:''
+  const visibleModules=state.modules.filter(item=>equipmentKey(item)===equipment)
+  const accessLabel=(access:typeof state.modules[number]['access'])=>({available:'접근 가능',denied:'권한 없음',missing:'경로 없음',error:'확인 실패',unknown:'미확인',busy:'경로 조회 바쁨'}[access])
+  function chooseEquipment(value:string){setEquipmentId(value);model.clearModule();setFocusedDate('');const rows=state.modules.filter(item=>equipmentKey(item)===value);if(rows.length===1&&rows[0].access==='available')void model.chooseModule(rows[0].id)}
   const cells = monthCells(state.month)
   const calendarCells = [...cells, ...Array(Math.max(0, 42 - cells.length)).fill(null)]
   const availableDates = calendarCells.filter((date): date is string => Boolean(date && !state.calendarLoading && state.days.some(day => day.date === date && day.hasLogs)))
@@ -62,21 +69,15 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
     {!real && state.selectedPath && <div className="selection-path mono-2"><strong>{state.pathSource === 'electron' ? '실제 선택 경로' : '목업 선택 경로'}</strong><span>{state.selectedPath}</span></div>}
     {notice && <p className="selection-notice caption" role="status">{notice}</p>}
     {(pickerError || state.registrationError) && <Alert variant="destructive" className="selection-error"><AlertTitle>{real?'설정·접근 상태 조회 실패':'폴더 등록 실패'}</AlertTitle><AlertDescription>{pickerError || state.registrationError}</AlertDescription></Alert>}
-    <Card role="region" className="selection-panel" aria-labelledby="module-title">
+    <Card role="region" className="selection-panel log-module-panel" aria-labelledby="module-title">
       <div className="log-panel-heading log-module-heading"><div className="log-module-title"><h2 id="module-title" className="title-3">분석할 모듈</h2></div>
         {real && <div className="catalog-toolbar" role="group" aria-label="모듈 목록 관리"><Button variant="outline" size="sm" className="catalog-refresh" disabled={state.registering} onClick={()=>void model.loadRegistered()}><RefreshCwIcon aria-hidden="true" />{state.registering?'새로고침 중…':'목록 새로고침'}</Button><Button variant="outline" size="sm" className="catalog-manage" disabled={!window.sherlog?.backend || state.registering} onClick={() => setPathsOpen(true)}><FolderOpenIcon aria-hidden="true" />모듈·경로 관리</Button></div>}
       </div>
       {real && state.registering && <p role="status" className="catalog-loading caption">접근 상태 확인 중</p>}
-      <div className="log-module-body">
-      {!state.modules.length ? real && <p className="body-3">{state.registering?'조회 중':'등록된 모듈 없음'}</p> : <RadioGroup className="selection-modules" aria-label="분석할 모듈 하나 선택" orientation="vertical" value={state.moduleId} onValueChange={value => void model.chooseModule(value)}>
-        {state.modules.map(item => <label key={item.id} htmlFor={`module-${item.id}`} className={`selection-module${item.id === state.moduleId ? ' is-selected' : ''}${item.access !== 'available' ? ' is-denied' : ''}`}>
-          <RadioGroupItem id={`module-${item.id}`} value={item.id} aria-label={item.name} disabled={item.access !== 'available'} />
-          <strong className="label-2">{item.name}</strong>
-          <span className="mono-2 selection-module-path">{item.pathTemplate.replaceAll('{날짜}', state.date || '{날짜}')}</span>
-          <Badge variant="outline" className={item.access !== 'available' ? 'selection-denied' : 'selection-available'}>{real?({available:'접근 가능',denied:'권한 없음',missing:'경로 없음',error:'확인 실패',unknown:'미확인',busy:'경로 조회 바쁨'}[item.access]):item.access !== 'available' ? '목업 · 권한 없음' : `목업 · ${item.location === 'local' ? '이 PC' : '연결됨'}`}</Badge>
-          {real && item.access !== 'available' && <span className="log-module-warning caption">{item.access==='busy'?'목록 새로고침':'경로·권한 확인'}</span>}
-        </label>)}
-      </RadioGroup>}
+      <div className="log-module-body log-module-pickers">
+       <label><span className="label-2">설비</span><SearchablePicker label="설비" value={equipment} options={equipments} disabled={state.registering||!equipments.length} onChange={chooseEquipment}/></label>
+       <label><span className="label-2">모듈</span><SearchablePicker label="모듈" value={state.moduleId} options={visibleModules.map(item=>({value:item.id,label:item.pm??item.name,detail:item.access==='available'?undefined:accessLabel(item.access),disabled:item.access!=='available'}))} disabled={state.registering||!equipment||!visibleModules.length} onChange={value=>{setFocusedDate('');void model.chooseModule(value)}}/></label>
+       <div className="log-selected-access">{module&&<Badge variant="outline" className={module.access==='available'?'selection-available':'selection-denied'}>{real?accessLabel(module.access):'목업 · '+accessLabel(module.access)}</Badge>}</div>
       </div>
     </Card>
     <Card role="region" className="selection-panel selection-date-panel" aria-labelledby="date-title">
@@ -117,10 +118,10 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
               : state.summaryLoading ? <p role="status">파일 수 조회 중…</p>
               : state.summaryError ? <div role="alert"><p>{state.summaryError}</p><Button variant="secondary" size="sm" onClick={() => void model.loadSummary()}>다시 조회</Button></div>
               : state.summary && <><ul className="selection-date-counts" aria-label="파일 수"><li className={state.summary.file_count ? undefined : 'is-empty'}><span className="selection-date-name">{formatDateLong(state.date)}</span><strong>파일 {state.summary.file_count}개</strong></li></ul><p className="selection-log-path mono-2">{module?.pathTemplate.replaceAll('{날짜}', state.date)}</p></>}
-            {(state.dateNotice || state.calendarLoading || state.calendarError || (state.modules.length > 0 && !state.days.length)) && <div className="selection-date-help">
+            {(state.dateNotice || state.calendarLoading || state.calendarError || (state.moduleId && !state.days.length)) && <div className="selection-date-help">
               {state.dateNotice && <p className="caption" role="status">{state.dateNotice}</p>}
               {state.calendarLoading && <p role="status">날짜 목록 조회 중…</p>}
-              {state.modules.length > 0 && !state.calendarLoading && !state.calendarError && !state.days.length && <p role="status">{real?'이 달에 날짜 폴더 없음':'이 달에 목업 로그 없음'}</p>}
+              {state.moduleId && !state.calendarLoading && !state.calendarError && !state.days.length && <p role="status">{real?'이 달에 날짜 폴더 없음':'이 달에 목업 로그 없음'}</p>}
               {state.calendarError && <div role="alert"><p>{state.calendarError}</p><Button variant="secondary" size="sm" onClick={() => void model.loadMonth()}>날짜 다시 조회</Button></div>}
             </div>}
           </div>
