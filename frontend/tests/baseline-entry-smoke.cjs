@@ -1,5 +1,6 @@
 // Real Electron/IPC/Python over a copy of the synthetic baseline fixture; no AI.
 const { _electron: electron, expect } = require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const { selectOption, expectSelectValue } = require('./select-helper.cjs')
 const { resolve, join, sep } = require('node:path')
 const { mkdtempSync, readFileSync, writeFileSync, cpSync } = require('node:fs')
@@ -22,7 +23,7 @@ async function call(method,input){return page.evaluate(async({method,input})=>{c
  const jobs=(await call('listJobs',{query:{status:'completed',mode:'full',limit:100}})).items
  const target=jobs.find(x=>x.module_id===baseline.module_id&&x.profile_version===baseline.profile_version)
  expect(target).toBeTruthy()
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'기준 비교',exact:true}).click()
+ await (await analysisMenu(page)).getByRole('button',{name:'기준 비교',exact:true}).click()
  const main=page.locator('.actual-comparison-main'),creator=page.getByRole('dialog',{name:'정상 기준 만들기',exact:true})
  await main.getByRole('button',{name:'정상 기준 만들기',exact:true}).click()
  const picker=page.getByRole('dialog',{name:'학습할 분석 선택',exact:true});await expect(picker).toBeVisible()

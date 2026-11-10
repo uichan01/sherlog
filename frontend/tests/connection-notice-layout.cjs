@@ -1,5 +1,6 @@
 // Real Electron and only its owned Python process; isolated synthetic logs/userData, no AI.
 const {_electron:electron,expect}=require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const {resolve,join}=require('node:path')
 const {mkdirSync,mkdtempSync,writeFileSync}=require('node:fs')
 const {execFileSync}=require('node:child_process')
@@ -18,7 +19,7 @@ async function stopOwnedBackend(){
  await expect(notice()).toBeVisible({timeout:15000})
 }
 async function retry(){await notice().getByRole('button',{name:'다시 연결',exact:true}).click();await expect(page.locator('.backend-connection-notice')).toHaveCount(0,{timeout:25000});await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus())).toMatchObject({state:'ready'})}
-async function navigate(label){await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:label,exact:true}).click()}
+async function navigate(label){await (await analysisMenu(page)).getByRole('button',{name:label,exact:true}).click()}
 ;(async()=>{
  app=await electron.launch({args:[root,'--user-data-dir='+userData],env});page=await app.firstWindow();page.setDefaultTimeout(15000);await page.setViewportSize({width:1366,height:768})
  await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus()),{timeout:25000}).toMatchObject({state:'ready'})

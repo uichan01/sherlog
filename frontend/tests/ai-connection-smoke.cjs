@@ -1,5 +1,6 @@
 // Real Electron / OS safeStorage / owned Python. Synthetic connection values only; never calls an LLM.
 const { _electron:electron,expect }=require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const { selectOption }=require('./select-helper.cjs')
 const { resolve,join }=require('node:path')
 const { mkdirSync,mkdtempSync,readFileSync,writeFileSync }=require('node:fs')
@@ -9,7 +10,7 @@ const env={...process.env,SHERLOG_PYTHON_EXECUTABLE:process.env.SHERLOG_PYTHON_E
 const secret='synthetic-test-secret-278'
 let app,page
 async function launch(){app=await electron.launch({args:[root,`--user-data-dir=${userData}`],env});page=await app.firstWindow();await page.setViewportSize({width:1440,height:1000});await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus()),{timeout:25000}).toMatchObject({state:'ready'})}
-async function card(){await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();await page.getByRole('tab',{name:'AI 접속',exact:true}).click();const panel=page.getByRole('region',{name:'AI 접속 설정',exact:true});await expect(panel.getByRole('button',{name:'저장하고 엔진 재시작',exact:true})).toBeEnabled();return panel}
+async function card(){await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click();await page.getByRole('tab',{name:'AI 접속',exact:true}).click();const panel=page.getByRole('region',{name:'AI 접속 설정',exact:true});await expect(panel.getByRole('button',{name:'저장하고 엔진 재시작',exact:true})).toBeEnabled();return panel}
 async function save(panel){await panel.getByRole('button',{name:'저장하고 엔진 재시작',exact:true}).click();const dialog=page.getByRole('dialog',{name:'AI 접속 설정 저장',exact:true});await dialog.getByRole('button',{name:'저장하고 재시작',exact:true}).click()}
 ;(async()=>{
  await launch();let panel=await card()

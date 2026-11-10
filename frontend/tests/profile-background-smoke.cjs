@@ -2,6 +2,7 @@
 // The AI reply, its progress and the full-period trial are simulated over IPC (no AI provider or real LLM call);
 // the wizard, drafts, home queue, job panel, toast and the cancel IPC channel are the real ones.
 const {_electron:electron,expect}=require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const {resolve,join}=require('node:path'),{mkdtempSync,mkdirSync,writeFileSync}=require('node:fs')
 const root=resolve(__dirname,'..'),out=join(root,'test-results');mkdirSync(out,{recursive:true})
 const directory=mkdtempSync(join(out,'profile-background-')),logs=join(directory,'logs'),now=new Date(),year=now.getFullYear(),month=String(now.getMonth()+1).padStart(2,'0'),date=`${year}${month}15`,day=join(logs,date);mkdirSync(day,{recursive:true})
@@ -50,7 +51,7 @@ async function startProposal(name){
  await expect(page.getByRole('status',{name:'작업 1건 진행 중',exact:true})).toBeAttached();await shot('home-running')
 
  // 3. another screen: the job panel lists it under 프로파일 생성
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click()
+ await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click()
  const panel=page.getByRole('region',{name:'작업',exact:true});await expect(panel).toContainText('작업 1건 진행 중');if(await panel.getByRole('button',{name:'작업 패널 펼치기',exact:true}).count())await panel.getByRole('button',{name:'작업 패널 펼치기',exact:true}).click();await expect(panel).toContainText('프로파일 생성');await expect(panel).toContainText('bg-ai')
  await shot('panel-running')
 

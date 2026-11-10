@@ -2,6 +2,7 @@ const { expectSelectValue, selectOption } = require('./select-helper.cjs')
 const {startMockRenderer}=require('./mock-desktop.cjs')
 const {navigationFlow}=require('./navigation-flow.cjs')
 const {chromium,_electron:electron,expect}=require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const {spawn}=require('node:child_process')
 const {resolve,join}=require('node:path')
 const {mkdtempSync,writeFileSync}=require('node:fs')
@@ -9,7 +10,7 @@ const {tmpdir}=require('node:os')
 const root=resolve(__dirname,'..'),output=resolve(root,'test-results'),passed=[]
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
 async function flow(page,label,register){
- for(const name of ['공정 분석','이상 분석','모듈 비교','패치 비교','기준 비교']){const b=page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name,exact:true});await expect(b).toBeEnabled();await expect(b).not.toHaveAttribute('title',/결과를 먼저/)}
+ for(const name of ['공정 분석','이상 분석','모듈 비교','패치 비교','기준 비교']){const b=(await analysisMenu(page)).getByRole('button',{name,exact:true});await expect(b).toBeEnabled();await expect(b).not.toHaveAttribute('title',/결과를 먼저/)}
  await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await register()
  await page.getByRole('button',{name:'2026/10/14 로그 있음',exact:true}).click()
  for(const name of ['다음 · 파싱 기준','다음 · 비교 기준','다음','분석 시작 · 목업']){const button=page.getByRole('button',{name,exact:true});await expect(button).toBeEnabled();await button.press('Enter')}
@@ -28,7 +29,7 @@ async function flow(page,label,register){
  await main.getByRole('button',{name:'WR-1014-07 PROC 이상 분석',exact:true}).click()
  await expect(main.getByRole('heading',{name:'이상 분석',exact:true})).toBeFocused()
  await expect(main.getByRole('region',{name:'선택 이상 후보 상세',exact:true})).toContainText('WR-1014-07')
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'공정 분석',exact:true}).click()
+ await (await analysisMenu(page)).getByRole('button',{name:'공정 분석',exact:true}).click()
  await main.getByRole('button',{name:'WR-1014-07 PROC 상세',exact:true}).click()
  await expect(main.getByRole('heading',{name:'Wafer #07 실행 상세',exact:true})).toBeFocused()
  await expect(main.getByRole('heading',{name:'AI 해석 · 미요청',exact:true})).toBeVisible()
@@ -63,12 +64,12 @@ async function flow(page,label,register){
  await page.screenshot({path:resolve(output,`${label}-results-dark.png`),fullPage:true})
  for(const width of [1440,1280,1000]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false)}
  await expect(main.locator('.result-panel').first()).toHaveCSS('box-shadow','none')
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'공정 분석',exact:true}).click();await expect(main.getByRole('heading',{name:'공정 분석 결과',exact:true})).toBeFocused()
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'홈',exact:true}).click();await expect(page.getByRole('heading',{name:'분석',exact:true})).toBeFocused()
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'공정 분석',exact:true}).press('Enter');await expect(main.getByRole('heading',{name:'공정 분석 결과',exact:true})).toBeFocused()
+ await (await analysisMenu(page)).getByRole('button',{name:'공정 분석',exact:true}).click();await expect(main.getByRole('heading',{name:'공정 분석 결과',exact:true})).toBeFocused()
+ await (await analysisMenu(page)).getByRole('button',{name:'홈',exact:true}).click();await expect(page.getByRole('heading',{name:'분석',exact:true})).toBeFocused()
+ await (await analysisMenu(page)).getByRole('button',{name:'공정 분석',exact:true}).press('Enter');await expect(main.getByRole('heading',{name:'공정 분석 결과',exact:true})).toBeFocused()
 
  await page.setViewportSize({width:1440,height:1000})
- const navigation=page.getByRole('navigation',{name:'분석 메뉴',exact:true})
+ const navigation=(await analysisMenu(page))
  await navigation.getByRole('button',{name:'이상 분석',exact:true}).click()
  await expect(main.getByRole('heading',{name:'이상 분석',exact:true})).toBeFocused()
  await expect(navigation.locator('[aria-current="page"]')).toHaveText('이상 분석')

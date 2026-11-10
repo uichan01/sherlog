@@ -1,4 +1,5 @@
 const { chromium, _electron: electron, expect } = require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const { startMockRenderer } = require('./mock-desktop.cjs')
 const { resolve, join } = require('node:path')
 const { mkdirSync, mkdtempSync, writeFileSync } = require('node:fs')
@@ -65,7 +66,7 @@ async function flow(label, registration) {
   await expect(tabs.getByRole('tab').nth(1)).toBeFocused(); await expect(tabs.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('End'); await expect(tabs.getByRole('tab').last()).toBeFocused()
   await page.keyboard.press('Home'); await expect(first).toBeFocused()
-  await activate(page.getByRole('navigation', { name: '분석 메뉴' }).getByRole('button', { name: '홈', exact: true }))
+  await activate((await analysisMenu(page)).getByRole('button', { name: '홈', exact: true }))
   await expect(page.getByRole('button', { name: '사용 안내', exact: true })).toHaveCount(0)
   for (const name of ['다크 테마로 전환', '라이트 테마로 전환']) await activate(page.getByRole('button', { name, exact: true }))
   const start = page.getByRole('button', { name: '새 분석 시작', exact: true })
@@ -100,7 +101,7 @@ async function flow(label, registration) {
   await expect(page.locator('.result-main h1')).toBeFocused()
   // Status cards have readable text even without color; result row actions are real buttons.
   for (const status of ['중단', '주의', '특이사항 없음']) await expect(page.locator('.result-main').getByRole('button', { name: new RegExp(`^${status}\\s`) })).toBeVisible()
-  await activate(page.getByRole('navigation', { name: '분석 메뉴' }).getByRole('button', { name: '기준 비교', exact: true }))
+  await activate((await analysisMenu(page)).getByRole('button', { name: '기준 비교', exact: true }))
   const heatmap = page.getByRole('region', { name: '정상 기준 히트맵', exact: true })
   await expect(heatmap.locator('.heat-cell.is-outside').first()).toContainText('범위 밖')
   await expect(heatmap.locator('.heat-cell.is-outside').first()).toHaveAttribute('aria-label', /정상 범위 밖/)

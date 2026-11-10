@@ -1,6 +1,7 @@
 // Production renderer -> real backend. Profile APIs remain available while the confirmed
 // settings information architecture exposes only paths, defaults and AI connection.
 const { _electron: electron, expect } = require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const { resolve, join } = require('node:path')
 const { mkdirSync, mkdtempSync } = require('node:fs')
 
@@ -36,8 +37,7 @@ let app
   )
   expect(profiles.ok).toBe(true)
 
-  await page
-    .getByRole('navigation', { name: '분석 메뉴', exact: true })
+  await (await analysisMenu(page))
     .getByRole('button', { name: '분석 설정', exact: true })
     .click()
   const main = page.locator('.settings-main')

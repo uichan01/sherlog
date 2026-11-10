@@ -1,4 +1,5 @@
 const {_electron:electron,chromium,expect}=require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const {resolve,join}=require('node:path')
 const {mkdtempSync,mkdirSync,writeFileSync}=require('node:fs')
 const {spawn}=require('node:child_process')
@@ -18,7 +19,7 @@ async function launch(name,extra={}){app=await electron.launch({args:[root,`--us
  await page.screenshot({path:join(output,'startup-first-run-dark.png'),fullPage:true})
  await page.getByRole('button',{name:'라이트 테마로 전환',exact:true}).click()
  await page.screenshot({path:join(output,'startup-first-run-light.png'),fullPage:true})
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();await expect(page.locator('.settings-main')).toBeVisible()
+ await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click();await expect(page.locator('.settings-main')).toBeVisible()
  // Save a synthetic module through the real settings API; no user data touched.
  const saved=await page.evaluate(async()=>{const api=window.sherlog.backend,initial=await api.getSettings({});return api.replaceSettings({if_match:initial.etag,body:{...initial.data,modules:[{module_id:null,equipment_id:'DEMO-EQ',pm:'PM1',aliases:[],root:{path_template:'C:\\Synthetic\\{날짜}\\PM1',source_type:'SYNTHETIC',masking_scope:'synthetic only'},default_profile_version:null,default_baselines:[]}]}})})
  expect(saved.ok).toBe(true)

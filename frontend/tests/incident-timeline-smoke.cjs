@@ -1,5 +1,6 @@
 // Actual Electron/IPC/Python with synthetic stored executions; no AI calls.
 const { _electron: electron, expect } = require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const { resolve, join } = require('node:path')
 const { mkdirSync, mkdtempSync, writeFileSync } = require('node:fs')
 const { spawnSync } = require('node:child_process')
@@ -29,7 +30,7 @@ async function launch() {
   await launch()
   await page.getByRole('button', { name: 'synthetic-result-job 결과 보기', exact: true }).click()
   const main = page.locator('.actual-result-main')
-  await page.getByRole('navigation', { name: '분석 메뉴', exact: true }).getByRole('button', { name: '이상 분석', exact: true }).click()
+  await (await analysisMenu(page)).getByRole('button', { name: '이상 분석', exact: true }).click()
   const incidents = main.getByRole('region', { name: '실제 이상 분석', exact: true })
   const timelineButton = incidents.getByRole('button', { name: '타임라인에서 보기', exact: true })
   async function choose(index) {
