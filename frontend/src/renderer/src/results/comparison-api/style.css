@@ -108,10 +108,10 @@
 .result-main .actual-module-groups { padding: var(--space-4); }
 .actual-module-groups > h2, .actual-module-groups > p { margin: 0; }
 .actual-module-groups .comparison-group-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }  /* -482: up to 6 picks = two even rows of three */
-.actual-module-groups .comparison-group { min-width: 0; min-height: 68px; }
+.actual-module-groups .comparison-group { min-width: 0; }  /* -530: 두 줄(공정 ID · 설비/PM·시각)이라 높이는 내용대로 */
 .actual-module-groups .comparison-group > :not(button) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* one line each so every block keeps the same height */
 .actual-module-groups .comparison-group-list > .actual-module-add { justify-self: start; align-self: center; }
-.actual-module-add { min-height: 36px; flex: 0 0 auto; border-color: transparent; background: transparent; padding-inline: var(--space-2); }
+.actual-module-add { min-height: 36px; flex: 0 0 auto; border-color: var(--line); background: transparent; padding-inline: var(--space-2); }
 .actual-module-required { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
 .actual-module-required > span { min-width: 0; display: grid; gap: var(--space-1); }
 .actual-module-required small { color: var(--fg-secondary); line-height: 1.5; }
@@ -133,15 +133,17 @@
 /* -324/-377: 단계·기준·고른 공정마다 시간·차이를 따로 둔 표. 숫자도 화면 글꼴(자릿수 정렬만 고정) */
 .actual-module-table th, .actual-module-table td { font-variant-numeric: tabular-nums; }
 /* -530: 공정마다 한 칸(시간 위·차이 아래). 단계·기준은 고정 폭으로 두고 가로 스크롤해도 왼쪽에 붙여 둔다. 공정 열은 같은 폭, 넘치면 가로 스크롤 */
-.actual-module-table.comparison-table { table-layout: fixed; min-width: calc(300px + var(--picks, 2) * 168px); }
-.actual-module-table col.is-step { width: 200px; }
-.actual-module-table col.is-ref { width: 100px; }
-.actual-module-table thead th { text-align: center; overflow-wrap: anywhere; }
+/* 표는 열 폭의 합만큼만(패널을 채우려 늘리지 않음) → 공정 6개도 한눈에 */
+.actual-module-table.comparison-table { table-layout: fixed; width: calc(172px + var(--picks, 2) * 122px); min-width: 0; }
+.actual-module-table col.is-step { width: 112px; }
+.actual-module-table col.is-ref { width: 60px; }
+.actual-module-table thead th { text-align: center; white-space: nowrap; font-size: 12px; padding-inline: var(--space-1); }
 .actual-module-table thead th .caption { display: block; font-weight: 400; }
 .actual-module-table tr > :nth-child(-n+2) { position: sticky; z-index: 1; background: var(--surface); }
 .actual-module-table thead tr > :nth-child(-n+2) { z-index: 2; background: var(--surface-subtle); }
-.actual-module-table tr > :first-child { left: 0; }
-.actual-module-table tr > :nth-child(2) { left: 200px; box-shadow: inset -1px 0 var(--line); }
+.actual-module-table tr > :first-child { left: 0; white-space: normal; overflow-wrap: anywhere; }
+.actual-module-table tr > :nth-child(2) { left: 112px; box-shadow: inset 1px 0 var(--line), inset -1px 0 var(--line-strong); }
+.actual-module-table tr > :nth-child(n+3) { box-shadow: inset 1px 0 var(--line); }  /* 공정 열 사이 옅은 세로선(sticky 칸과 같이 box-shadow로) */
 .actual-module-comparison .actual-module-table .comparison-cell { align-items: center; gap: 0; }
 .actual-module-table .comparison-cell .actual-module-delta { font-weight: 650; }
 .actual-module-table .comparison-cell.is-none .actual-module-delta { font-weight: 400; color: var(--fg-secondary); }
