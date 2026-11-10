@@ -553,6 +553,8 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
     required_raw_ids.update(r['id'] for r in evidence if r.get('kind') in ('error', 'alarm'))
     if observation is not None:
         final_context['selected_observation'] = observation
+    from .incident_interpretation import add_outcome_evidence, interpretation_issues, retain_observed_interpretation
+    add_outcome_evidence(tools, final_context, required_raw_ids)
     final_text = _final_context_text(final_context, required_raw_ids)
     provided=json.loads(final_text)
     visible={provided['anchor']['id'], *(e['id'] for e in provided.get('boundary_events', [])),
@@ -561,7 +563,8 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
     from .partial_output import issues as partial_issues, retain_valid_parts, invalid_model_response
     def output_issues(value):
         return (_schema_issues(value) + explanation_issues(value, observation, visible)
-                + partial_issues(value, visible, tools.incident['kind'], require_roles=require_roles))
+                + partial_issues(value, visible, tools.incident['kind'], require_roles=require_roles)
+                + interpretation_issues(value, provided, visible))
     raw_schema_issues=output_issues(answer)
     normalization_warnings=[]
     _normalize_recovered_relation(answer, normalization_warnings)
@@ -583,6 +586,7 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
                       if output_issues(answer) else None)
     if partial_result:
         normalization_warnings.append('invalid_claims_withheld_after_repair')
+    interpretation = retain_observed_interpretation(answer, provided, visible)
     if answer.get("physical_cause_confirmed") is None:
         answer["physical_cause_confirmed"]=False
         normalization_warnings.append("null_physical_cause_conservatively_set_false")
@@ -613,6 +617,7 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
         cited.append(tools.anchor['id'])  # Verified incident remains accessible even if every claim was rejected.
     for finding in answer.get("findings",[]):
         cited.extend(finding.get("evidence_event_ids",[]))
+        cited.extend(finding.get('counter_event_ids', []))
         if finding.get("event_id") is not None:
             cited.append(finding["event_id"])
     if answer.get("primary_event_id") is not None:
@@ -630,6 +635,7 @@ def analyze(tools: InvestigationTools, *, base_url: str | None, model: str | Non
             "selected_observation": observation,
             "withheld_observation_explanations": withheld_explanations,
             "partial_result": partial_result,
+            "incident_interpretation": interpretation,
             "sources":source,"trace":trace,"llm_called":True,
             "search_history":history if search_ledger else None,
             "search_memory":memory,

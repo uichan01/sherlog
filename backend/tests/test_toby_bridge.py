@@ -139,7 +139,7 @@ def test_real_backend_incident_completes_toby_search_with_mock_model(prepared):
             answer = {"phase": "search", "requests": [{"tool": "get_process_inventory"}],
                       "reason": "Inspect process"}
         else:
-            final = json.loads(payload["messages"][1]["content"])
+            final = json.loads(payload["messages"][1]["content"].split('\n[PREVIOUS ANSWER]')[0])
             event_id = final["anchor"]["id"]
             answer = {"primary_event_id": event_id, "findings": [{
                 "event_id": event_id, "evidence_event_ids": [event_id],
@@ -156,6 +156,8 @@ def test_real_backend_incident_completes_toby_search_with_mock_model(prepared):
                                                               model="test-model", rounds=1,
                                                               count_tokens=lambda model, messages: 10)
     assert result["status"] == "VALID_CITATIONS"
-    assert len(requests) == len(result["private_prompt_audit"]) == 2
+    assert len(requests) == len(result["private_prompt_audit"]) == 3  # Includes one repair of the anchor-only answer.
+    assert result['answer']['roles']['cause_status']=='unknown'
+    assert not result['answer']['cause_candidates']
     assert result["backend_refs"]["valid_for_publication"] is True
     assert result["backend_refs"]["sources"][0]["event_id"] == result["backend_refs"]["anchor_event_id"]
