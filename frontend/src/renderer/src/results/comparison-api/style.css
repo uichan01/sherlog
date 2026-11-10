@@ -107,8 +107,9 @@
 .actual-module-error p { margin: 0; }
 .result-main .actual-module-groups { padding: var(--space-4); }
 .actual-module-groups > h2, .actual-module-groups > p { margin: 0; }
-.actual-module-groups .comparison-group-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }  /* -482: up to 6 picks = two even rows of three */
-.actual-module-groups .comparison-group { min-width: 0; }  /* -530: 두 줄(공정 ID · 설비/PM·시각)이라 높이는 내용대로 */
+/* -482: 같은 폭 카드 → -534: 공정 최대 6개를 한 줄에(빈 칸 다음에 '공정 고르기'). 좁은 창은 아래 미디어 쿼리에서 3열 */
+.actual-module-groups .comparison-group-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); align-items: stretch; }
+.actual-module-groups .comparison-group { min-width: 0; }  /* -530: 두 줄(공정 ID · 설비/PM·시각)이라 높이는 내용대로. -534: 한 줄에 6개 놓느라 폭이 좁아 세 줄(공정 ID / 설비·PM / 시작 시각). 첫 공정 표시는 ✕와 겹치지 않게 셋째 줄 끝에 */
 .actual-module-groups .comparison-group > :not(button) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* one line each so every block keeps the same height */
 .actual-module-groups .comparison-group-list > .actual-module-add { justify-self: start; align-self: center; }
 .actual-module-add { min-height: 36px; flex: 0 0 auto; border-color: var(--line); background: transparent; padding-inline: var(--space-2); }
@@ -175,6 +176,7 @@
 
 @media(max-width:1100px) {
   .actual-module-detail { position: static; }
+  .actual-module-groups .comparison-group-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media(max-width:760px) {
