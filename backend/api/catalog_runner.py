@@ -21,7 +21,7 @@ class CatalogRunner:
         self.tasks = set()
         self.closed = False
 
-    async def run(self, payload, *, worker=None):
+    async def run(self, payload, *, worker=None, timeout=None):
         if self.closed or self.active >= self.max_workers:
             raise ApiError(503, 'BUSY', '경로 조회가 혼잡합니다. 잠시 후 다시 시도하세요.', retryable=True)
         wire = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode('ascii')
@@ -41,7 +41,7 @@ class CatalogRunner:
             process = await asyncio.shield(creation)
             self.children.add(process)
             try:
-                output, _ = await asyncio.wait_for(process.communicate(wire), self.timeout)
+                output, _ = await asyncio.wait_for(process.communicate(wire), timeout or self.timeout)
             except TimeoutError:
                 raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '경로 조회 시간이 초과되었습니다. 연결 상태를 확인하세요.', retryable=True) from None
             if process.returncode != 0 or len(output) > MAX_BYTES:

@@ -88,21 +88,13 @@ def dispatch(data):
         day_before = days_identity()
         files = (catalog.list_files(template, data['target_date'], profile, data['pm']) if operation == 'files' else
                  catalog.files_in_range(template, data['start'], data['end'], profile, data['pm']))
-        identities = []
-        for file in files:
-            path = base / file.source_file
-            contained(path, base)
-            try:
-                info = path.stat()
-                if info.st_size != file.size or info.st_mtime != file.mtime:
-                    return {'changed': True}
-                identities.append(identity(path))
-            except FileNotFoundError:  # 목록을 만든 뒤 지워졌다. 기준 경로 없음이 아니라 다시 조회다
-                return {'changed': True}
+        # -510: 파일마다 다시 stat·resolve하지 않는다. 공유 경로에서는 그 왕복이 파일 수만큼 늘어 경로 조회 제한을 넘었다.
+        # 파일 크기·시각은 목록이 폴더를 한 번 읽어 얻어 items에 있고, 기준 폴더 밖 링크는 목록이 거부한다.
+        # 목록 중 추가·삭제는 날짜 폴더 비교가, 분석 직전 변화는 파일 파이프라인 재확인이 잡는다.
         day_after = days_identity()
         if day_before != day_after:
             return {'changed': True}
-        result = {'items': [file.model_dump(mode='json') for file in files], 'identity': identities}
+        result = {'items': [file.model_dump(mode='json') for file in files], 'identity': day_after}
     else:
         raise ValueError('Unknown operation.')
     if before != identity(base):

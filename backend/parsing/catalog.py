@@ -100,14 +100,10 @@ def list_files(template: str, date: str, profile: Optional[ParsingProfile], sour
     if stat.S_ISREG(day_info.st_mode):  # 알람처럼 날짜마다 파일 하나
         found = [(day, day_info)]
     elif stat.S_ISDIR(day_info.st_mode):
-        found = []
-        for path in day.iterdir():
-            try:
-                info = path.stat()
-            except FileNotFoundError:  # 열거한 뒤 지워졌거나 끊긴 링크다. 다른 오류는 부분 목록이 되지 않게 그대로 올린다
-                continue
-            if stat.S_ISREG(info.st_mode):
-                found.append((path, info))
+        # 오늘·어제 폴더는 설비가 아직 파일을 열어 둘 수 있다. Windows 폴더 목록은 열린 파일의 크기·시각을
+        # 닫히거나 디스크에 쓰일 때까지 옛 값으로 준다(11-10 실측). 그 값이면 읽을 때 SOURCE_CHANGED로 작업이 실패한다
+        live = date >= (datetime.now() - timedelta(days=1)).strftime("%Y%m%d")
+        found = _scan_files(day, base, exact=live)
         # 이름 문자열로 정렬한다. Path 비교는 Windows에서만 대소문자를 무시해 순서가 OS마다 달라진다
         found.sort(key=lambda item: item[0].name)
     else:
@@ -128,6 +124,34 @@ def list_files(template: str, date: str, profile: Optional[ParsingProfile], sour
             )
         )
     return files
+
+
+def _scan_files(day: Path, base: Path, exact: bool) -> List[Tuple[Path, os.stat_result]]:
+    """폴더 안의 일반 파일과 그 크기·수정 시각. exact가 아니면 폴더를 한 번 읽을 때 받는 값을 쓴다(-510).
+
+    Windows에서 os.scandir의 항목 정보(DirEntry.stat)는 폴더를 읽을 때 함께 오므로 파일마다 따로 묻지 않는다.
+    공유 경로(SMB)에서는 파일 하나를 따로 stat·resolve할 때마다 왕복이 생겨 2천 개 남짓한 하루 폴더도
+    경로 조회 제한(5초)을 넘겼다. exact면 파일마다 묻는다(쓰는 중일 수 있는 폴더).
+    링크 파일만 따라가 크기를 읽고, 기준 폴더 밖을 가리키면 거부한다.
+    """
+    found = []
+    base_real = None
+    with os.scandir(day) as entries:
+        for entry in entries:
+            path = Path(entry.path)
+            try:
+                if entry.is_symlink():
+                    info = path.stat()  # 링크가 가리키는 파일의 크기·시각
+                    base_real = base_real or base.resolve()
+                    if not path.resolve().is_relative_to(base_real):
+                        raise PermissionError("링크가 기준 폴더 밖을 가리킨다")
+                else:
+                    info = path.stat() if exact else entry.stat(follow_symlinks=False)
+            except FileNotFoundError:  # 열거한 뒤 지워졌거나 끊긴 링크다. 다른 오류는 부분 목록이 되지 않게 그대로 올린다
+                continue
+            if stat.S_ISREG(info.st_mode):
+                found.append((path, info))
+    return found
 
 
 def quick_check_files(files: List[LogFile]) -> List[LogFile]:
@@ -269,7 +293,8 @@ def discover_modules(selected: str, profile: ParsingProfile, target_date: Option
         base, target_date = base.parent, base.name
     if not stat.S_ISDIR(base.stat().st_mode):
         raise FileNotFoundError(f"로그 루트 폴더에 접근할 수 없다: {base}")
-    dates = sorted(child.name for child in base.iterdir() if _is_date(child.name) and child.is_dir())
+    with os.scandir(base) as entries:  # 항목 종류는 폴더를 읽을 때 함께 온다(-510, 날짜 폴더가 몇 년 치여도 왕복 없음)
+        dates = sorted(entry.name for entry in entries if _is_date(entry.name) and entry.is_dir())
     result = {"root": str(base), "date_count": len(dates), "oldest_date": dates[0] if dates else None,
               "newest_date": dates[-1] if dates else None, "scanned_dates": [], "modules": [],
               "sampled_files": 0, "sampled_lines": 0}
@@ -284,11 +309,12 @@ def discover_modules(selected: str, profile: ParsingProfile, target_date: Option
         return {"state": "date_missing", **result}
     seen: Dict[str, List[str]] = {}  # 폴더 이름("": 날짜 폴더 바로 아래 파일) → 그 모듈이 있는 날짜
     for date in scanned:
-        children = list((base / date).iterdir())
-        for child in children:
-            if child.is_dir():
-                seen.setdefault(child.name, []).append(date)
-        if any(child.is_file() for child in children):  # 모듈 폴더와 파일이 섞여 있어도 파일을 버리지 않는다
+        with os.scandir(base / date) as entries:
+            children = [(entry.name, entry.is_dir(), entry.is_file()) for entry in entries]
+        for name, is_dir, _ in children:
+            if is_dir:
+                seen.setdefault(name, []).append(date)
+        if any(is_file for _, _, is_file in children):  # 모듈 폴더와 파일이 섞여 있어도 파일을 버리지 않는다
             seen.setdefault("", []).append(date)
     for folder in sorted(seen):
         template = str(base / DATE_TOKEN / folder) if folder else str(base / DATE_TOKEN)

@@ -285,13 +285,17 @@ def test_worker_reads_only_metadata_even_with_profile_and_partial_failure_is_rai
     monkeypatch.setattr(Path,'open',refuse)
     result = catalog_worker.dispatch(payload)
     assert len(result['items']) == 4
-    original_iter = Path.iterdir
-    def partial(self):
-        if catalog.plain_path(self) == logs / '20261006':
-            yield self / 'notes.txt'
-            raise PermissionError('PRIVATE_SYNTHETIC_PARTIAL_FAILURE')
-        yield from original_iter(self)
-    monkeypatch.setattr(Path,'iterdir',partial)
+    original_scandir = os.scandir
+    class Partial:  # -510: 목록은 os.scandir로 폴더를 한 번 읽는다. 읽는 도중 실패하면 부분 목록이 아니라 오류다
+        def __init__(self, path): self.path, self.inner = path, original_scandir(path)
+        def __enter__(self):
+            if catalog.plain_path(Path(self.path)) != logs / '20261006': return self.inner
+            def entries():
+                yield next(e for e in self.inner if e.name == 'notes.txt')
+                raise PermissionError('PRIVATE_SYNTHETIC_PARTIAL_FAILURE')
+            return entries()
+        def __exit__(self, *exc): self.inner.close()
+    monkeypatch.setattr(catalog.os,'scandir',Partial)
     with pytest.raises(PermissionError): catalog_worker.dispatch(payload)
 
 
