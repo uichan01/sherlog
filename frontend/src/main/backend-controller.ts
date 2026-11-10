@@ -17,6 +17,11 @@ export function localError(code: string, status = 0, details: InputIssue[] = [])
     retryable: code !== 'VALIDATION_ERROR', request_id: randomUUID(), details } }
 }
 
+function proposalProgressId(input: unknown): string | null {
+  const id = (input as { body?: { progress_id?: unknown } } | null)?.body?.progress_id
+  return typeof id === 'string' && id ? id : null
+}
+
 async function within(exit: Promise<void>, milliseconds: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try { return await Promise.race([exit.then(() => true), new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), milliseconds) })]) }
@@ -29,6 +34,8 @@ export class BackendController {
   private status: ConnectionStatus = { state: 'stopped', code: null }
   private starting: Promise<ConnectionStatus> | null = null
   private stopping: Promise<ConnectionStatus> | null = null
+  // -528: running AI profile proposals by progress_id; closing the request makes the backend stop and save nothing
+  private proposals = new Map<string, () => void>()
 
   constructor(options: Options) { this.options = options }
   getStatus(): ConnectionStatus { return { ...this.status } }
@@ -149,6 +156,12 @@ export class BackendController {
     return this.transport(this.run, operationId, input)
   }
 
+  cancelProposal(progressId: string): boolean {
+    const cancel = this.proposals.get(progressId)
+    cancel?.()
+    return Boolean(cancel)
+  }
+
   async exportTimeline(input:unknown,destination:string,signal:AbortSignal):Promise<TimelineExportResult>{
     const run=this.run
     if(this.status.state!=='ready'||!run?.port||run.stopping||run.closed)return {status:'error',code:'BACKEND_NOT_READY'}
@@ -162,11 +175,13 @@ export class BackendController {
     return new Promise(resolve => {
       let done = false
       let timer: ReturnType<typeof setTimeout>
+      const progressId = operationId === 'proposeProfile' ? proposalProgressId(input) : null
       const finish = (result: BackendResult<unknown>) => {
         if (done) return
         done = true
         clearTimeout(timer)
         run.requests.delete(req)
+        if (progressId) this.proposals.delete(progressId)
         resolve(result)
       }
       const req = request({ hostname: '127.0.0.1', port: run.port, path: prepared.path, method: prepared.method,
@@ -197,6 +212,7 @@ export class BackendController {
         })
       })
       run.requests.add(req)
+      if (progressId) this.proposals.set(progressId, () => { req.destroy(); finish(localError('REQUEST_CANCELLED')) })
       req.on('error', () => finish(localError('BACKEND_REQUEST_FAILED')))
       timer = setTimeout(() => { req.destroy(); finish(localError('BACKEND_REQUEST_TIMEOUT')) },
         operationId === 'proposeProfile' ? 930_000 : operationId === 'createAnalysis' ? 130_000 : operationId === 'validateProfile' ? (JSON.parse(prepared.body || '{}').full ? 650_000 : 70_000) : 10_000)

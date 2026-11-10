@@ -11,15 +11,21 @@ function localError(code: string, status = 0, details: InputIssue[] = []): Backe
     retryable: code !== 'VALIDATION_ERROR', request_id: crypto.randomUUID(), details } }
 }
 
+const proposals = new Map<string, AbortController>()
 async function invoke(operationId: string, input: unknown): Promise<BackendResult<unknown>> {
   let prepared: ReturnType<typeof prepareOperation>
   try { prepared = prepareOperation(operationId, input) } catch (error) { return localError('VALIDATION_ERROR', 422, error instanceof OperationInputError ? error.details : []) }
   const timeout = operationId === 'proposeProfile' ? 930_000 : operationId === 'createAnalysis' ? 130_000 : operationId === 'validateProfile' ? (JSON.parse(prepared.body || '{}').full ? 650_000 : 70_000) : 10_000
+  // -528: a running AI proposal can be stopped by its progress_id (closing the request makes the backend save nothing)
+  const progressId = operationId === 'proposeProfile' ? (input as { body?: { progress_id?: unknown } })?.body?.progress_id : undefined
+  const cancel = typeof progressId === 'string' && progressId ? new AbortController() : null
+  if (cancel) proposals.set(progressId as string, cancel)
   let response: Response
   try {
-    response = await fetch(prepared.path, { method: prepared.method, body: prepared.body, signal: AbortSignal.timeout(timeout),
+    response = await fetch(prepared.path, { method: prepared.method, body: prepared.body, signal: cancel ? AbortSignal.any([AbortSignal.timeout(timeout), cancel.signal]) : AbortSignal.timeout(timeout),
       headers: { ...(prepared.body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(prepared.ifMatch === undefined ? {} : { 'If-Match': prepared.ifMatch }) } })
-  } catch (error) { return localError(error instanceof DOMException && error.name === 'TimeoutError' ? 'BACKEND_REQUEST_TIMEOUT' : 'BACKEND_REQUEST_FAILED') }
+  } catch (error) { return localError(cancel?.signal.aborted ? 'REQUEST_CANCELLED' : error instanceof DOMException && error.name === 'TimeoutError' ? 'BACKEND_REQUEST_TIMEOUT' : 'BACKEND_REQUEST_FAILED') }
+  finally { if (cancel) proposals.delete(progressId as string) }
   try {
     const text = await response.text()
     const etag = response.headers.get('etag')
@@ -47,7 +53,8 @@ if (import.meta.env.VITE_SHERLOG_API === '1') {
     backend: Object.freeze({
       ...Object.fromEntries(operationIds.map(operation => [operation, (input: unknown) => invoke(operation, input)])),
       getConnectionStatus: connectionStatus,
-      restart: connectionStatus
+      restart: connectionStatus,
+      cancelProfileProposal: async (progressId: string) => { proposals.get(progressId)?.abort() }
     }) as BackendApi,
     selectFolder: () => askPath('서버의 로그 폴더 경로 (합성 로그: /data/logs/YYYYMMDD/PMn)', '/data/logs/20261006/PM1'),
     selectAlarmFile: () => askPath('서버의 알람 파일 경로', '/data/logs/Module1_alarm/20261006.log'),
