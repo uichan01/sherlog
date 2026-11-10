@@ -127,7 +127,7 @@
 .actual-module-table.comparison-table { table-layout: fixed; width: calc(172px + var(--picks, 2) * 122px); min-width: 0; }
 .actual-module-table col.is-step { width: 112px; }
 .actual-module-table col.is-ref { width: 60px; }
-.actual-module-table thead th { text-align: center; white-space: nowrap; font-size: 12px; padding-inline: var(--space-1); }
+.actual-module-table thead th { text-align: center; white-space: normal; overflow-wrap: anywhere; font-size: 11px; padding-inline: var(--space-1); }  /* -540: 긴 공정 ID는 옆 열을 침범하지 않고 여러 줄. 보통 ID(16자, 12px에서 117px)가 114px 칸에서 한 글자만 넘어가지 않게 11px */
 .actual-module-table tr > :nth-child(-n+2) { position: sticky; z-index: 1; background: var(--surface); }
 .actual-module-table thead tr > :nth-child(-n+2) { z-index: 2; background: var(--surface-subtle); }
 .actual-module-table tr > :first-child { left: 0; white-space: normal; overflow-wrap: anywhere; }
