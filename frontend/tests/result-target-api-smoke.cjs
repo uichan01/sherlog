@@ -1,5 +1,6 @@
 // Real Electron/preload/main/FastAPI/SQLite, isolated synthetic saved results.
 const { _electron: electron, expect } = require('@playwright/test')
+const {pinMenu}=require('./menu-helper.cjs')
 const { selectOption } = require('./select-helper.cjs')
 const { resolve, join } = require('node:path')
 const { mkdirSync, mkdtempSync, cpSync, readFileSync, writeFileSync } = require('node:fs')
@@ -37,7 +38,7 @@ async function byDate(dialog, date) {
   await expect(history.getByRole('button', {name:'synthetic-result-job 결과 보기',exact:true})).toBeVisible()
   // A saved history entry is not yet an opened result after application startup.
   // Every result-menu entry must offer the same picker instead of claiming no data.
-  const nav=()=>page.getByRole('navigation',{name:'분석 메뉴',exact:true})
+  await pinMenu(page);const nav=()=>page.getByRole('navigation',{name:'분석 메뉴',exact:true})
   for(const name of ['공정 분석','이상 분석','모듈 비교','패치 비교','기준 비교']){
     await nav().getByRole('button',{name,exact:true}).click()
     const empty=page.locator('[data-analysis-page="empty-results"]')

@@ -1,5 +1,6 @@
 // Actual renderer -> IPC -> Python/SQLite over seeded synthetic evidence. No AI calls.
 const { _electron: electron, expect } = require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const { selectOption } = require('./select-helper.cjs')
 const { resolve, join } = require('node:path')
 const { mkdirSync, mkdtempSync, writeFileSync, appendFileSync, readFileSync } = require('node:fs')
@@ -91,7 +92,7 @@ async function launch(){
   // Anomaly evidence uses the same movable window, without scrolling the page below the incident.
   await popup.getByRole('button',{name:'원문 근거 닫기',exact:true}).click()
   await page.setViewportSize({width:1440,height:1000})
-  await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'이상 분석',exact:true}).click()
+  await (await analysisMenu(page)).getByRole('button',{name:'이상 분석',exact:true}).click()
   const incidents=main.getByRole('region',{name:'실제 이상 분석',exact:true})
   const allCandidates=incidents.getByRole('button',{name:/^전체 후보/})
   await expect(allCandidates).toBeVisible()
@@ -129,7 +130,7 @@ async function launch(){
   const anomalyReset=incidents.getByRole('button',{name:'필터 초기화',exact:true})
   await anomalyReset.focus();await anomalyReset.press('Enter')
   await expect(popup).not.toBeVisible()
-  await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'공정 분석',exact:true}).click()
+  await (await analysisMenu(page)).getByRole('button',{name:'공정 분석',exact:true}).click()
   await main.getByRole('button',{name:'실행 p1 타임라인',exact:true}).click()
   await errorRow.locator('td').first().click()
   await expect(evidence.getByRole('region',{name:'실제 원문 행',exact:true})).toBeVisible()

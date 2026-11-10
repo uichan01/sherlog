@@ -1,5 +1,6 @@
 // Real Electron/preload/main with a local HTTP stub; no external model or user settings.
 const {_electron:electron,expect}=require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const {createServer}=require('node:http')
 const {resolve,join}=require('node:path')
 const {mkdirSync,mkdtempSync,writeFileSync}=require('node:fs')
@@ -22,7 +23,7 @@ let app,page,server,mode=200,calls=0,lastRequest
  app=await electron.launch({args:[root,`--user-data-dir=${userData}`],env})
  page=await app.firstWindow();page.setDefaultTimeout(15000);await page.setViewportSize({width:1440,height:1000})
  await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus()),{timeout:30000}).toMatchObject({state:'ready'})
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click()
+ await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click()
  await page.getByRole('tab',{name:'AI 접속',exact:true}).click()
  const panel=page.getByRole('region',{name:'AI 접속 설정',exact:true})
  await expect(panel.getByLabel('AI 접속 주소',{exact:true})).toBeEnabled()

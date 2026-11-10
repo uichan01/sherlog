@@ -1,5 +1,6 @@
 // Actual renderer -> preload -> main -> owned Python -> settings file. Isolated userData only.
 const { _electron: electron, expect } = require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const { resolve, join } = require('node:path')
 const { mkdtempSync, mkdirSync, writeFileSync } = require('node:fs')
 const root=resolve(__dirname,'..'),output=resolve(root,'test-results');mkdirSync(output,{recursive:true})
@@ -9,7 +10,7 @@ writeFileSync(join(logs,'20261028','Submodule2_18.log'),'[2026/10/28 18:00:01.00
 const env={...process.env,SHERLOG_PYTHON_EXECUTABLE:python};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
 let app, debugPage
 const launch=async(extra={})=>{app=await electron.launch({args:[root,`--user-data-dir=${join(directory,'userData')}`],env:{...env,...extra}});const page=await app.firstWindow();await page.setViewportSize({width:1440,height:1000});debugPage=page;return page}
-const settings=async page=>{await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();return page.locator('.settings-main')}
+const settings=async page=>{await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click();return page.locator('.settings-main')}
 ;(async()=>{
  let page=await launch();let main=await settings(page)
  await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus()),{timeout:25000}).toMatchObject({state:'ready'})

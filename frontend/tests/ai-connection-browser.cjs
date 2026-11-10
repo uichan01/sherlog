@@ -1,4 +1,5 @@
 const { chromium,expect }=require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const { spawn }=require('node:child_process')
 const { resolve,join }=require('node:path')
 const root=resolve(__dirname,'..'),port=5202
@@ -8,7 +9,7 @@ const server=spawn(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),
  for(let i=0;i<80;i++){try{if((await fetch(`http://127.0.0.1:${port}`)).ok)break}catch{}if(i===79)throw Error('preview unavailable');await new Promise(resolve=>setTimeout(resolve,100))}
  browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1440,height:1000}})
  await page.goto(`http://127.0.0.1:${port}`)
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click()
+ await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click()
  await page.getByRole('tab',{name:'AI 접속',exact:true}).click()
  const card=page.getByRole('region',{name:'AI 접속 설정',exact:true})
  await expect(card).toContainText('설치한 앱에서만 입력·저장')

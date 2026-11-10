@@ -1,5 +1,6 @@
 // Real local backend and encrypted Electron settings; no model request is sent.
 const {_electron,expect}=require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const {selectOption}=require('./select-helper.cjs')
 const {resolve,join}=require('node:path'),{mkdirSync,mkdtempSync,writeFileSync}=require('node:fs')
 const root=resolve(__dirname,'..'),out=join(root,'test-results');mkdirSync(out,{recursive:true})
@@ -19,10 +20,10 @@ let app,page
  settings=await call('getSettings',{});await call('replaceSettings',{if_match:settings.etag,body:{...settings.data,modules:settings.data.modules.map(m=>({...m,default_profile_version:profile.data.profile_version}))}})
  await page.reload()
  // Keep the already-visited settings form mounted while the wizard saves elsewhere.
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();await page.getByRole('tab',{name:'AI 접속',exact:true}).click()
+ await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click();await page.getByRole('tab',{name:'AI 접속',exact:true}).click()
  const settingsPage=page.locator('[data-analysis-page="settings"]'),settingsPanel=settingsPage.getByRole('region',{name:'AI 접속 설정',exact:true,includeHidden:true})
  await expect(settingsPanel.getByRole('textbox',{name:'AI 접속 주소',exact:true})).toHaveValue('');await expect(settingsPanel.getByRole('button',{name:'저장하고 엔진 재시작',exact:true})).toBeEnabled()
- await settingsPage.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'홈',exact:true}).click()
+ await (await analysisMenu(settingsPage)).getByRole('button',{name:'홈',exact:true}).click()
  await page.getByRole('button',{name:'새 분석 시작',exact:true}).click();await page.locator('.log-selection-main').getByRole('button',{name:'2026/11/07 날짜 폴더 있음',exact:false}).click();await page.getByRole('button',{name:'다음 · 파싱 기준',exact:true}).click()
  const main=page.locator('.backend-profile-main'),create=main.getByRole('button',{name:'AI로 새 프로파일 만들기',exact:true})
  await expect(main).toContainText('inline-setup-profile');await expect(create).toBeEnabled();const path=await main.locator('.profile-path').textContent()
@@ -37,7 +38,7 @@ let app,page
  // Configured installations open generation directly on the next click.
  await create.click();await expect(proposal).toBeVisible();await expect(setup).not.toBeVisible();await page.keyboard.press('Escape');expect((await call('listProfiles',{})).data.items.filter(x=>x.source==='llm')).toHaveLength(0)
  await page.getByRole('button',{name:'분석 창 닫기',exact:true}).click();await page.getByRole('dialog',{name:'분석 작성 닫기',exact:true}).getByRole('button',{name:'임시 저장',exact:true}).click()
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click()
+ await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click()
  await expect(settingsPanel.getByRole('textbox',{name:'AI 접속 주소',exact:true})).toHaveValue('https://example.invalid/v1');await expect(settingsPanel.getByRole('textbox',{name:'AI 모델 이름',exact:true})).toHaveValue('gpt-4o-mini');await expect(settingsPanel).toContainText('API 키 저장됨 (값은 표시하지 않음)');await expect(settingsPanel.getByLabel('새 AI API 키',{exact:true})).toHaveCount(0);await expect(settingsPage.getByRole('region',{name:'AI 사용',exact:true})).toHaveCount(0)
  writeFileSync(join(out,'profile-ai-setup-smoke.json'),JSON.stringify({directory,passed:['missing setup is clickable from the page and chooser','cancel and nested save cancellation preserve selections and input','encrypted connection save and restart; no separate AI switch','unsaved fields block continuation; saved setup opens proposal without an AI call','configured direct path; light/dark','already-mounted settings form refreshes URL/model and stored-key status'],limits:['synthetic HTTPS endpoint only; actual model availability is not tested']},null,2));console.log('PASS inline AI setup: actual settings, encrypted IPC, restart and proposal handoff; no model request.')
 })().catch(async error=>{console.error(error);await page?.screenshot({path:join(out,'profile-ai-setup-error.png')}).catch(()=>{});process.exitCode=1}).finally(async()=>{await app?.close()})

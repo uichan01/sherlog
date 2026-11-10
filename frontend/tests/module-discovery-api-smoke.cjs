@@ -2,6 +2,7 @@ const { expectSelectValue, selectOption } = require('./select-helper.cjs')
 // Current production renderer -> fixed preload/main -> real discovery worker and atomic settings PUT.
 // Isolated synthetic files and userData. Only native folder-dialog return values are simulated.
 const {_electron:electron,expect}=require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const {resolve,join}=require('node:path'),{mkdirSync,mkdtempSync,writeFileSync}=require('node:fs')
 const root=resolve(__dirname,'..'),output=join(root,'test-results');mkdirSync(output,{recursive:true})
 const directory=mkdtempSync(join(output,'module-discovery-api-')),logs=join(directory,'logs'),folderless=join(directory,'direct'),noDates=join(directory,'no-dates')
@@ -10,7 +11,7 @@ for(const date of ['20261006','20261014']){log(join(logs,date,'PM1'),'Module1');
 mkdirSync(join(logs,'20261014','PM3'),{recursive:true});writeFileSync(join(logs,'20261014','PM3','Submodule1_10.log'),'unknown header\n');mkdirSync(join(logs,'20261002'),{recursive:true});mkdirSync(noDates,{recursive:true});log(join(folderless,'20261006'),'Module8')
 const env={...process.env,SHERLOG_PYTHON_EXECUTABLE:process.env.SHERLOG_PYTHON_EXECUTABLE||resolve(root,'../.build/windows/dev-python/python.exe')};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
 let app,page
-async function launch(){app=await electron.launch({args:[root,`--user-data-dir=${join(directory,'userData')}`],env});page=await app.firstWindow();await page.setViewportSize({width:1440,height:1000});await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus()),{timeout:25000}).toMatchObject({state:'ready'});await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();await expect(page.locator('.settings-main').getByRole('button',{name:'모듈 추가',exact:true})).toBeEnabled()}
+async function launch(){app=await electron.launch({args:[root,`--user-data-dir=${join(directory,'userData')}`],env});page=await app.firstWindow();await page.setViewportSize({width:1440,height:1000});await expect.poll(()=>page.evaluate(()=>window.sherlog.backend.getConnectionStatus()),{timeout:25000}).toMatchObject({state:'ready'});await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click();await expect(page.locator('.settings-main').getByRole('button',{name:'모듈 추가',exact:true})).toBeEnabled()}
 async function settings(){return page.evaluate(()=>window.sherlog.backend.getSettings({}))}
 async function pick(path){await app.evaluate(({dialog},path)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path]})},path);await page.getByRole('dialog',{name:'모듈 추가',exact:true}).getByRole('button',{name:/^(로그 루트 폴더 선택|다른 경로 추가)$/}).click()}
 ;(async()=>{

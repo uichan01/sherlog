@@ -1,7 +1,8 @@
 const {expect}=require('@playwright/test')
+const {pinMenu}=require('./menu-helper.cjs')
 // Uses the current result and changes only an unsaved draft; never writes settings.
 exports.navigationFlow=async function(page,{actual=false}={}){
- const nav=()=>page.getByRole('navigation',{name:'분석 메뉴',exact:true})
+ await pinMenu(page);const nav=()=>page.getByRole('navigation',{name:'분석 메뉴',exact:true})
  const settings=page.locator('.settings-main'),main=page.locator(actual?'.actual-result-main':'[data-analysis-page="results"] .result-main')
  await nav().getByRole('button',{name:'분석 설정',exact:true}).click()
  await expect(settings).toBeVisible()

@@ -1,4 +1,5 @@
 const {chromium,_electron:electron,expect}=require('@playwright/test')
+const {analysisMenu}=require('./menu-helper.cjs')
 const {spawn}=require('node:child_process'),{resolve,join}=require('node:path'),{mkdtempSync,writeFileSync}=require('node:fs'),{tmpdir}=require('node:os')
 const root=resolve(__dirname,'..'),output=resolve(root,'test-results'),passed=[]
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.ELECTRON_RENDERER_URL
@@ -6,9 +7,9 @@ async function server(port,config){const child=spawn(process.execPath,[resolve(r
 async function flow(page,label,app){
  page.setDefaultTimeout(10000)
  const main=page.locator('.settings-main'),save=main.locator('.settings-savebar button').last()
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();await expect(page.getByRole('heading',{name:'분석 설정',exact:true})).toBeFocused()
+ await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click();await expect(page.getByRole('heading',{name:'분석 설정',exact:true})).toBeFocused()
  await expect(main.locator('.settings-savebar')).toHaveCount(0);await expect(main.getByRole('note')).toContainText('목업')
- await expect(page.getByRole('navigation',{name:'분석 메뉴',exact:true})).toBeVisible()
+ await expect((await analysisMenu(page))).toBeVisible()
  let row=main.locator('tbody tr').first()
  await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await expect(row).toContainText('이 PC')
  const edit=row.getByRole('button',{name:'모듈 1 수정',exact:true})
@@ -53,9 +54,9 @@ async function flow(page,label,app){
  await page.getByRole('tab',{name:'AI 접속',exact:true}).click();await expect(page.getByRole('region',{name:'AI 접속 설정',exact:true})).toContainText('설치형 앱에서만 설정 가능');await page.getByRole('tab',{name:'분석 기본값',exact:true}).click()
  await page.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true}).fill('20')
  await expect(main.getByRole('button',{name:'새 분석 시작',exact:true})).toHaveCount(0)
- await page.locator('.selection-appbar').getByRole('button',{name:'홈',exact:true}).click();let dialog=page.getByRole('dialog',{name:'저장하지 않은 변경',exact:true});await expect(dialog).toBeVisible();await page.getByRole('button',{name:'계속 편집',exact:true}).click();await expect(page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'홈',exact:true})).toBeFocused()
+ await page.locator('.selection-appbar').getByRole('button',{name:'홈',exact:true}).click();let dialog=page.getByRole('dialog',{name:'저장하지 않은 변경',exact:true});await expect(dialog).toBeVisible();await page.getByRole('button',{name:'계속 편집',exact:true}).click();await expect((await analysisMenu(page)).getByRole('button',{name:'홈',exact:true})).toBeFocused()
  await page.locator('.selection-appbar').getByRole('button',{name:'홈',exact:true}).click();await page.getByRole('button',{name:'변경 버리고 계속',exact:true}).click()
- await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();await expect(page.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true})).toHaveValue('8')
+ await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click();await expect(page.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true})).toHaveValue('8')
  await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:resolve(output,`${label}-settings-defaults.png`),fullPage:true})
  await page.getByRole('button',{name:'다크 테마로 전환',exact:true}).click();await expect(main.locator('.settings-panel')).toHaveCSS('background-color','rgb(20, 21, 24)');await expect(page.locator('.selection-theme')).toHaveCSS('color','rgb(250, 250, 250)');await page.screenshot({path:resolve(output,`${label}-settings-defaults-dark.png`),fullPage:true});await page.getByRole('button',{name:'라이트 테마로 전환',exact:true}).click()
  await expect(main.locator('.settings-panel')).toHaveCSS('box-shadow','none');for(const width of [1440,1000]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false)}
@@ -66,9 +67,9 @@ async function flow(page,label,app){
  const web=await server(5195,'vite.web.config.ts'),harness=await server(5194,'vite.test.config.ts');let browser,app
  try{
   browser=await chromium.launch({channel:'chrome',headless:true});let page=await browser.newPage({viewport:{width:1440,height:1000}});await page.goto('http://127.0.0.1:5195/');await flow(page,'browser')
-  await page.reload();await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click();await page.getByRole('tab',{name:'분석 기본값',exact:true}).click();await expect(page.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true})).toHaveValue('5');passed.push('browser: reload resets mock settings')
+  await page.reload();await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click();await page.getByRole('tab',{name:'분석 기본값',exact:true}).click();await expect(page.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true})).toHaveValue('5');passed.push('browser: reload resets mock settings')
   for(const scenario of ['settings-save-failure','settings-check-failure']){
-   await page.goto(`http://127.0.0.1:5194/harness.html?scenario=${scenario}`);await page.getByRole('navigation',{name:'분석 메뉴',exact:true}).getByRole('button',{name:'분석 설정',exact:true}).click()
+   await page.goto(`http://127.0.0.1:5194/harness.html?scenario=${scenario}`);await (await analysisMenu(page)).getByRole('button',{name:'분석 설정',exact:true}).click()
    if(scenario==='settings-save-failure'){await page.getByRole('tab',{name:'분석 기본값',exact:true}).click();await page.getByRole('spinbutton',{name:'정상 기준 허용 편차 (%)',exact:true}).fill('8');await page.getByRole('button',{name:'목업 설정 저장',exact:true}).click();await expect(page.getByRole('alert')).toContainText('설정 요청 실패');await page.getByRole('button',{name:'목업 설정 저장',exact:true}).click();await expect(page.locator('.settings-main')).toContainText('설정 저장됨');await expect(page.locator('.settings-savebar')).toHaveCount(0)}
    else{const row=page.locator('.settings-main tbody tr').first();await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await expect(row.getByRole('alert')).toContainText('실패');await row.getByRole('button',{name:'모듈 1 연결 확인 · 목업',exact:true}).click();await expect(row).toContainText('이 PC')}
    passed.push(`browser: injected ${scenario} and retry`)
