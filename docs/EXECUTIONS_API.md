@@ -71,6 +71,7 @@ queued/parsing/analyzing 요약은 집계 전에 409 JOB_NOT_TERMINAL이다. 완
 - 미분류 파일은 실행기의 `JobContext.catalog_complete(unknown_files=[상대 source_file, ...])`로 확정한 목록을 보존한다. 파일/이벤트를 재파싱하지 않는다.
 - Coverage는 selected root별 observed/partial/no_files/unavailable/out_of_scope를 구분한다. 통계가 없으면 null, 실제 측정 0은 0이다. 파일 처리 미완료는 FILE_OBSERVATION_INCOMPLETE를 남긴다. 끝까지 읽은 파일도 부분 해석·미해석 행이 있으면 partial이며 FILE_PARSE_INCOMPLETE와 원래 통계를 제공한다.
 - alarm_histogram은 실제 관측한 alarm_act의 1분 반열린 구간이다. 분석 범위 끝(`config.observation_end`) 뒤의 줄은 세지 않는다(-330: 자정을 넘는 공정 때문에 함께 읽은 다음 날 파일의 나머지는 다음 날 작업의 몫이고, 실행기도 그 뒤에 시작한 실행·사건 후보를 뺀다). 자정을 날짜 연산으로 처리하며 시각 미상 이벤트나 미관측 구간을 임의의 분/0건으로 채우지 않는다.
+- first_ts·last_ts·alarm_histogram은 그날 이벤트 전체를 훑어야 나온다. 그래서 작업이 완료될 때(`JobRepository.complete`) 같은 쿼리로 한 번 계산해(쓰기 잠금 밖 읽기, 동시 분석의 저장을 막지 않음 -529) 내부 `_lifecycle.event_summary`에 저장하고, 요약은 그 값을 읽는다(-511). 349만 줄 날은 훑는 데 1.6초라 요청당 2초 예산 안에서 다른 집계와 함께 끝나지 않았다. 끝난 작업의 이벤트는 바뀌지 않아 다시 훑은 값과 같다. 그 전에 완료된 작업, 실패·취소 작업, 공정·알람 집계가 10,000개를 넘는 날은 저장값이 없어 조회 때 훑는다.
 - process_counts(-318)는 그날 공정 행 수다. proc·post는 시작 줄이 이 날 로그에 없는 공정(orphan_end)을 뺀 PROC·POST 수이고, orphan_end는 따로 센다. 전날 시작해 자정 뒤 끝난 공정은 전날 분석에서 짝을 맞추므로(D03) 화면 목록은 orphan_end 행을 기본으로 숨긴다.
 - execution_count는 전체 실행 행 수(계층 포함), incident_count는 코드 후보 수다. AI 핵심 오류 수로 대체하지 않는다.
 - wafer_tiles는 확인된 wafer_run_id를 배타적으로 센 total/interrupted/attention/clear/unknown이다. 우선순위는 실제 Process End ABORTED → 판단 불가 → 후보 주의 → 특이사항 없음이다. Function만 ABORTED인 것을 웨이퍼 중단으로 바꾸지 않는다. 미연결 process는 unlinked_execution_count로 분리한다. POST는 웨이퍼 실행에 들지 않으므로(D03, -149) 타일과 미연결 수 모두에서 빠진다.

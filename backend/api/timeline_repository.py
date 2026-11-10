@@ -61,19 +61,23 @@ class TimelineRepository:
         if process['execution_type'] != 'process':
             raise ApiError(422, 'VALIDATION_ERROR', 'process 실행을 선택하세요.')
         self.process = process
-        refs = sorted(metadata_event_refs(json.loads(process['metrics_json'])))
-        self.params = dict(job=job_id, process=process_id, shared=json.dumps(refs), **filters)
-        self.params.update(coarse_start=filters['start'][:19] if filters['start'] else None,
-                           coarse_end=second_after(filters['end']) if filters['end'] else None)
-        self.cte = '''WITH RECURSIVE scope(execution_id,start_event_id,end_event_id) AS (
+        refs = metadata_event_refs(json.loads(process['metrics_json']))
+        # -511: 공정 범위(하위 실행)는 한 번만 찾는다. 쿼리마다 재귀로 다시 찾으면 실행 1만4천 개 공정에서 쿼리당 0.06초라
+        # 한 페이지(쿼리 20번 안팎)가 결과 조회 한도 2초를 넘었다
+        scope = unit.fetchall('''WITH RECURSIVE scope(execution_id,start_event_id,end_event_id) AS (
             SELECT execution_id,start_event_id,end_event_id FROM execution WHERE job_id=:job AND execution_id=:process
             UNION ALL
             SELECT c.execution_id,c.start_event_id,c.end_event_id FROM scope p
               CROSS JOIN execution c INDEXED BY ix_execution_4 WHERE c.job_id=:job
-              AND c.parent_execution_id=p.execution_id AND c.execution_type<>'process'),
-            shared(event_id) AS (SELECT value FROM json_each(:shared)
-              UNION SELECT start_event_id FROM scope WHERE start_event_id IS NOT NULL
-              UNION SELECT end_event_id FROM scope WHERE end_event_id IS NOT NULL) '''
+              AND c.parent_execution_id=p.execution_id AND c.execution_type<>'process')
+            SELECT execution_id,start_event_id,end_event_id FROM scope''', dict(job=job_id, process=process_id))
+        shared = set(refs) | {row[name] for row in scope for name in ('start_event_id', 'end_event_id') if row[name] is not None}
+        self.params = dict(job=job_id, scope=json.dumps([row['execution_id'] for row in scope]),
+                           shared=json.dumps(sorted(shared)), **filters)
+        self.params.update(coarse_start=filters['start'][:19] if filters['start'] else None,
+                           coarse_end=second_after(filters['end']) if filters['end'] else None)
+        self.cte = '''WITH scope(execution_id) AS (SELECT value FROM json_each(:scope)),
+            shared(event_id) AS (SELECT value FROM json_each(:shared)) '''
         self.source = ''' FROM parsed_event e INDEXED BY ix_parsed_event_2
             JOIN log_file f ON f.job_id=e.job_id AND f.file_id=e.file_id '''
         self.scope = ''' e.job_id=:job AND (e.execution_id IN (SELECT execution_id FROM scope)
