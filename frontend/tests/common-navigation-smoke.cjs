@@ -175,7 +175,7 @@ const shot = async name => page.screenshot({
   const original = await retention.inputValue();
   await retention.fill(String(Number(original) + 1));
   await page.getByRole('banner').getByRole('button', {
-    name: '홈',
+    name: 'SHERLOG 홈으로 이동',
     exact: true
   }).click();
   const leave = page.getByRole('dialog', {
@@ -197,7 +197,7 @@ const shot = async name => page.screenshot({
   }).click();
   await expect(page.locator('[data-analysis-page="home"]')).toBeVisible();
   findings.push({
-    check: 'guide CTA, breadcrumb/search unsaved-change guards',
+    check: 'guide CTA, logo/search unsaved-change guards',
     passed: true
   });
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
@@ -315,7 +315,7 @@ const shot = async name => page.screenshot({
   })).toContainText('전체');
   await shot('s02-anomaly-scope');
   findings.push({
-    check: 'S02 real completed analysis, anomaly scope and breadcrumb',
+    check: 'S02 real completed analysis and anomaly scope',
     job_id: actualJob.job_id,
     files: actualJob.files_total,
     lines: actualJob.lines_read,
