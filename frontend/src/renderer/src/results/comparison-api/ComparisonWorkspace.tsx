@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { BackendApi } from '../../../../shared/backend.ts'
-import type { ApiBaseline, ApiBaselineCell, ApiCitation, ApiExecution, ApiJobListItem, ApiJobProgress, ApiSourceExcerpt } from '../../../../shared/api-types.ts'
+import type { ApiBaseline, ApiBaselineCell, ApiExecution, ApiJobListItem, ApiJobProgress } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { SherlogSelect } from '../../components/ui/select'
@@ -27,8 +27,6 @@ const clock=(value:string|null)=>value?.split('T')[1]??value??'—'
 const processName=(x:ApiExecution)=>x.attributes.process_key?.state==='confirmed'&&x.attributes.process_key.value?x.attributes.process_key.value:`${clock(x.start_ts)} 시작`
 const at=(iso:string)=>{const d=new Date(iso);return Number.isNaN(d.getTime())?iso:d.toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})}
 const jobLabel=(x:ApiJobListItem)=>`${day(x.target_date)} · ${x.equipment_id} / ${x.pm} (분석 ${at(x.created_at)})`
-const fileLine=(eventId:string)=>eventId.split('/').pop()??eventId
-const lineLabel=(eventId:string)=>{const [file,line]=fileLine(eventId).split(/:(?=\d+$)/);return line?`${file} ${line}행`:file}  // -494: 파일 이름 · n행
 const measured=(value:number|null,unit:string|undefined)=>unit==='ms'?patchSeconds(value):`${number(value)} ${unit&&unit!=='unknown'?unit:''}`.trim()  // -494: 기록되지 않은 단위(unknown)는 붙이지 않는다
 // -331: `job` only preselects the analysis; the sidebar opens the heatmap without one (it has its own select)
 export function ComparisonWorkspace({api,mode,job,refreshRequest=0}:{api:BackendApi;mode:'heatmap'|'comparison';job?:ApiJobProgress|null;onBack?:()=>void;refreshRequest?:number}){
@@ -63,16 +61,7 @@ export function ComparisonWorkspace({api,mode,job,refreshRequest=0}:{api:Backend
  const describe=(c:ApiBaselineCell,col:{key:string;occurrence:number})=>`${measured(c.value,itemOf(col)?.unit)} · ${c.sigma===null?'σ 계산 불가':`${number(c.sigma)}σ`}${c.reason?` · ${reason(c.reason)}`:''}`
  const cell=pick?cellAt(pick[0],pick[1])??null:null,run=pick?s.selected[pick[0]]:undefined
  const item=cell?b?.items.find(x=>x.key===cell.key&&(x.kind==='parameter'||x.occurrence===cell.occurrence)):undefined
- // -494: 칸을 고르면 그 칸 값의 원문 줄(event_ids 첫 줄)을 맵 아래 원문 영역에 바로 연다
- // -494: 정상 기준 표본 원문. 표본(공정)마다 그 항목 값을 읽은 줄이 이어져 오므로 같은 분석·파일로 이어진 줄을 표본 하나로 묶는다
- const samplesOf=(x:typeof item)=>(x?.sample_refs??[]).reduce<ApiCitation[][]>((all,ref)=>{const last=all.at(-1);if(last&&last[0].job_id===ref.job_id&&last[0].source_file===ref.source_file)last.push(ref);else all.push([ref]);return all},[])
- const samples=samplesOf(item),[sampleAt,setSampleAt]=useState(0),sample=samples[Math.min(sampleAt,samples.length-1)]
- const pickSample=(group:ApiCitation[]|undefined)=>{if(group)void model.sampleSource(group[0].job_id,group[0].event_id)}
- // -494: 칸을 고르면 그 칸 값의 원문 줄(event_ids 첫 줄)과 같은 항목의 정상 기준 표본 원문을 함께 연다
- const choose=(r:number,i:number)=>{setPick([r,i]);setSampleAt(0);const c=cellAt(r,i),id=c?.event_ids?.[0];if(c&&id)void model.source(c.execution.job_id,id);const col=columns[i];pickSample(samplesOf(col?b?.items.find(x=>x.key===col.key&&(x.kind==='parameter'||x.occurrence===col.occurrence)):undefined)[0])}
- const marked=(line:number)=>!!s.source&&!!cell?.event_ids?.some(id=>id.endsWith(`/${s.source!.source_file}:${line}`))
- const sampleMarked=(line:number)=>!!s.sample&&!!sample?.some(ref=>ref.source_file===s.sample!.source_file&&ref.line_no===line)
- const excerpt=(x:ApiSourceExcerpt,mark:(line:number)=>boolean)=><><p className="heat-source-file mono-2">{x.source_file}</p><div className="actual-source">{x.lines.map(l=><div key={l.line_no} className={l.is_target||mark(l.line_no)?'is-target':''}><span>{l.line_no}</span><code>{l.text}</code></div>)}</div></>
+ const choose=(r:number,i:number)=>setPick([r,i])
  // -494: 칸에 글자가 없으니 σ 계산 불가 칸의 이유는 맵 위에 모아 보인다(고르기 전에는 숨지 않게)
  const unavailable=s.heat?Object.entries(s.heat.cells.reduce<Record<string,number>>((all,c)=>{if(c.sigma===null&&inView(c.key)){const k=reason(c.reason)||'이유 없음';all[k]=(all[k]??0)+1}return all},{})):[]
  return <main className="selection-main result-main actual-comparison-main"><div className="result-toolbar"><h1 className="title-1" tabIndex={-1}>{title}</h1>{heat&&<Button ref={creationTrigger} className="baseline-create-entry" disabled={s.busy} onClick={()=>openCreator()}><Plus aria-hidden="true"/>정상 기준 만들기</Button>}</div>
@@ -90,7 +79,7 @@ export function ComparisonWorkspace({api,mode,job,refreshRequest=0}:{api:Backend
   before={params.length>0&&<label className="heat-view-select">히트맵 항목<SherlogSelect value={shown} onChange={e=>{model.clearSource();setPick(null);setView(e.target.value)}}>{hasDuration&&<option value="duration">수행 시간 (공정 · Step)</option>}{params.map(k=><option key={k} value={k}>센서 · {k.slice(6).split(':').join(' ')}</option>)}</SherlogSelect></label>}/>
  </div>
  <aside className="heat-detail"><div className="heat-detail-scroll">{cell&&run?<HeatCellDetail process={processName(run)} column={heatColumnLabel(cell)} cell={cell} item={item} version={b.version} format={v=>measured(v,item?.unit)} delta={v=>item?.unit==='ms'?patchSeconds(v,true):`${v>0?'+':''}${number(v)}`} reason={reason} deleted={b.deleted_sample_jobs.length} few={!!item&&s.heat.warnings.includes(`low_sample_count:${item.key}#${item.occurrence}`)}/>:pick?<p className="caption">관측값 없음</p>:null}</div></aside>
- {/* -498: 원문은 히트맵·상세 아래 전체 폭. 왼쪽 열에 두면 그 높이만큼 늘어난 상세 상자 아래가 빈다 */}{cell&&run&&<section className="heat-source" role="region" aria-label="비교 원문 근거"><div className="heat-source-pane"><div className="heat-source-head"><strong>이 공정</strong><span className="mono-2">{processName(run)}</span>{(cell.event_ids?.length??0)>1&&cell.event_ids.map(id=><button key={id} type="button" className="heat-source-line" aria-pressed={s.source?.event_id===id} onClick={()=>void model.source(cell.execution.job_id,id)}>{lineLabel(id)}</button>)}</div>{!cell.event_ids?.length?<p className="caption">원문 없음</p>:s.source&&excerpt(s.source,marked)}</div><div className="heat-source-pane"><div className="heat-source-head"><strong>정상 기준 표본</strong>{samples.length?<SherlogSelect aria-label="정상 기준 표본 고르기" value={String(samples.indexOf(sample))} onChange={e=>{const k=Number(e.target.value);setSampleAt(k);pickSample(samples[k])}}>{samples.map((g,k)=><option key={k} value={String(k)}>표본 {k+1}/{samples.length} · {g[0].ts?.slice(5,16).replace('T',' ')??'—'} · {g[0].source_file.split('/').pop()}</option>)}</SherlogSelect>:null}</div>{!samples.length?<p className="caption">표본 원문 없음</p>:s.sample&&excerpt(s.sample,sampleMarked)}</div></section>}</div>:<p>비교 결과 없음</p>}</Card>}
+ </div>:<p>비교 결과 없음</p>}</Card>}
  {!heat&&s.source&&<Card className="actual-comparison-panel" role="region" aria-label="비교 원문 근거"><h2 className="title-3">{s.source.source_file}</h2><div className="actual-source">{s.source.lines.map(x=><div key={x.line_no} className={x.is_target?'is-target':''}><span>{x.line_no}</span><code>{x.text}</code></div>)}</div></Card>}
  {heat&&<Dialog open={choosingAnalysis} onOpenChange={setChoosingAnalysis}><DialogContent className="baseline-analysis-picker" aria-describedby={undefined} onCloseAutoFocus={event=>{event.preventDefault();if(!creating)creationTrigger.current?.focus()}}><DialogTitle>학습할 분석 선택</DialogTitle>{s.error&&<p role="alert">{s.error}</p>}<label>학습할 분석<SherlogSelect disabled={s.busy} value="" onChange={e=>{const target=s.jobs?.items.find(x=>x.job_id===e.target.value);if(target){setSaved(null);void model.job(target.job_id);setChoosingAnalysis(false);openCreator(target)}}}><option value="">완료한 분석 선택</option>{s.jobs?.items.map(x=><option key={x.job_id} value={x.job_id}>{jobLabel(x)}</option>)}</SherlogSelect></label>{s.jobs&&!s.jobs.items.length&&<p role="status">완료한 분석 없음</p>}<Button variant="outline" disabled={s.busy} onClick={()=>void model.jobs()}>분석 목록 다시 조회</Button>{page(s.jobs?.page,c=>void model.jobs(c))}</DialogContent></Dialog>}
  {heat&&creatorJob&&<StandaloneBaselineCreator key={creatorJob.job_id} api={api} job={creatorJob} open={creating} onOpenChange={setCreating} onSaved={created} returnFocus={creationTrigger}/>}
