@@ -287,3 +287,8 @@
 @media(max-width:520px){.actual-wafer-tiles{grid-template-columns:1fr}.actual-result-content{padding:var(--space-3)}.actual-list-panel .actual-result-content{padding:0}.actual-result-header .result-toolbar,.actual-detail-heading .result-toolbar{width:100%;justify-content:stretch}.actual-result-header .result-toolbar .sh-button,.actual-detail-heading .result-toolbar .sh-button{flex:1}.actual-execution-filters label,.actual-execution-filters input,.actual-execution-filters [data-slot='select-trigger']{width:100%}}
 .actual-executions td.actual-process-key { white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600; }  /* -332: one line, full key in the title · -352: bold */
 .actual-orphan-note { display:flex;align-items:center;gap:var(--space-2);margin:0;padding:var(--space-2) var(--space-4);color:var(--fg-secondary);font-size:13px; }
+
+.actual-ai-trace > summary { cursor:pointer; color:var(--fg-secondary); font:600 13px/1.5 var(--font-sans); }
+
+.actual-ai-trace > summary::after { content:"⌄"; margin-left:auto; }
+.actual-ai-trace[open] > summary::after { transform:rotate(180deg); }

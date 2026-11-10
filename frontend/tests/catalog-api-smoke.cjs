@@ -27,7 +27,7 @@ async function selectDate(button){await button.click()}
  }
  // Register from a real folder, then exercise an unavailable saved path through the existing editor.
  await settings.getByRole('button',{name:'모듈 2 수정',exact:true}).click();const missingEditor=page.getByRole('dialog',{name:'모듈 경로 수정',exact:true})
- await missingEditor.getByRole('textbox',{name:'로그 경로 틀',exact:true}).fill(join(directory,'missing','{날짜}'));await missingEditor.getByRole('button',{name:'저장',exact:true}).click()
+ await app.evaluate(({dialog},path)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path]})},join(directory,'missing',date));await missingEditor.getByRole('button',{name:'로그 폴더 변경',exact:true}).click();await missingEditor.getByRole('button',{name:'저장',exact:true}).click()
  await expect(settings).toContainText('모듈 수정 · 저장됨')
  await expect(settings.locator('tbody tr')).toHaveCount(2)
  await pathsDialog.getByRole('button',{name:'로그 선택으로 돌아가기',exact:true}).click();await expect(pathsDialog).not.toBeVisible();await expect(page.getByRole('dialog',{name:'새 분석',exact:true})).toBeVisible()

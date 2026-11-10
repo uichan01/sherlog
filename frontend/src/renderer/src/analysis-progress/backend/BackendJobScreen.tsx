@@ -10,7 +10,7 @@ import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
-import { allAdmitted, isActive, type BackendJobModel } from './model.ts'
+import { isActive, type BackendJobModel } from './model.ts'
 import '../../analysis-confirmation/style.css'
 import '../style.css'
 import './style.css'
@@ -34,9 +34,9 @@ export function BackendJobScreen({model,onHome,onBack,onResults,preparation=fals
     {preparation&&choice&&!state.id&&<><section className="confirmation-intro"><h2 className="title-2">4. 확인 · 분석 시작</h2></section><BackendConfirmationSummary choice={choice} locked={busy||state.uncertain||Boolean(state.suggestedId)} onEdit={onEdit}/></>}
     {!preparation&&choice&&!state.id&&<Card className="selection-panel backend-job-panel" role="region" aria-label="실제 작업 요청 확인"><h2 className="title-3">접수할 선택</h2><dl className="backend-job-facts"><dt>모듈</dt><dd>{choice.logs.moduleId}</dd><dt>로그 날짜</dt><dd>{choice.logs.date}</dd><dt>승인 프로파일</dt><dd>{choice.profile_version}</dd><dt>모드</dt><dd>full</dd><dt>정상 기준</dt><dd>{baselineCount?`선택 기준 ${baselineCount}개 · 수행 시간 비교 요청`:'비교 없음'}</dd><dt>Alarm 미관측 수락</dt><dd>{choice.allow_alarm_unavailable?'예':'아니요'}</dd></dl>{!preparation&&<Button disabled={busy||state.uncertain||Boolean(state.suggestedId)} onClick={()=>void model.submit(true)}>{state.submitting?'서버에 접수 중…':'분석 시작'}</Button>}</Card>}
     {state.error&&<Alert variant="destructive" role="alert"><AlertTitle>작업 요청 확인 필요</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>}
-    {preparation&&choice&&job&&<AdmissionReceipt date={choice.logs.date} moduleName={choice.logs.moduleName||choice.logs.moduleId}/>}{preparation&&allAdmitted(state)&&<p role="status" className="caption">접수 완료</p>}
+    {preparation&&choice&&job&&<AdmissionReceipt date={choice.logs.date} moduleName={choice.logs.moduleName||choice.logs.moduleId}/>}
     {state.uncertain&&<Alert variant="destructive"><AlertTitle>접수 결과 확인 실패</AlertTitle><AlertDescription>접수 여부 불명 · 홈에서 확인</AlertDescription></Alert>}
-    {state.suggestedId&&!state.job&&<div><p>서버가 반환한 작업 ID: {state.suggestedId}</p><Button variant="outline" disabled={busy} onClick={()=>void model.resume(state.suggestedId)}>반환된 작업 조회</Button></div>}
+    {state.suggestedId&&!state.job&&<div><p>접수 번호: {state.suggestedId}</p><Button variant="outline" disabled={busy} onClick={()=>void model.resume(state.suggestedId)}>접수 상태 확인</Button></div>}
     {!preparation&&(state.id||job)&&<Card className="selection-panel progress-panel backend-job-panel" role="region" aria-label="실제 서버 작업 상태"><div className="progress-panel-heading backend-job-toolbar"><div><h2 className="title-2">{logLabel}</h2><p className="caption">프로파일 {profileLabel}</p></div><div className="progress-heading-actions">{job&&<dl className="backend-job-timing"><div><dt>접수</dt><dd>{when(job.created_at)}</dd></div><div><dt>시작</dt><dd>{job.started_at?when(job.started_at):'시작 전'}</dd></div><div><dt>종료</dt><dd>{job.finished_at?when(job.finished_at):'종료 전'}</dd></div></dl>}{!job&&<strong role="status">{state.reading?'작업 상태 조회 중':'작업 상태 미확인'}</strong>}{state.error&&<Button variant="outline" disabled={state.reading||busy} onClick={()=>void model.refresh()}>다시 조회</Button>}</div></div>
       {job&&<>
       {job.status==='queued'&&job.stage==='awaiting_executor'&&<Alert><AlertTitle>실행기 연결 대기</AlertTitle><AlertDescription>접수됨 · 시작 전</AlertDescription></Alert>}

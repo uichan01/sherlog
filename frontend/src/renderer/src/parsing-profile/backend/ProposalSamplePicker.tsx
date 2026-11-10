@@ -76,7 +76,6 @@ export function ProposalSamplePicker({model,state,disabled}:{model:ProposalModel
         </section>})}
       </section>
     </div>
-    <p role="status" className="proposal-transfer-summary">{proposalKinds.map(kind=>`${labels[kind]} ${state.selected.filter(file=>file.log_type===kind).length}개`).join(' / ')} — 총 {state.selected.length}/{MAX_PROPOSAL_FILES}개</p>
     {notice&&<p className="caption" role="status">{notice}</p>}
   </>
 }

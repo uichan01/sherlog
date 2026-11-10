@@ -26,7 +26,6 @@ import { createMockProgressAdapter } from './analysis-progress/mockAdapter.ts'
 import type { ProgressAdapter } from './analysis-progress/types.ts'
 import type { AnalysisPreviewReceipt } from './analysis-confirmation/types.ts'
 import { HomeScreen, type AnalysisDraftSummary } from './home/HomeScreen'
-import { UsageGuide } from './components/FirstRunGuide'
 import { BackendConnectionNotice } from './components/BackendConnectionNotice'
 import { SettingsScreen } from './analysis-settings/SettingsScreen'
 import { SettingsModel } from './analysis-settings/model.ts'
@@ -410,7 +409,6 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
       <span className="selection-breadcrumb"><button type="button" className="home-link" onClick={goHome}>홈</button>{page === 'settings' ? ' › 분석 설정' : page === 'results' || page === 'empty-results' || page === 'backend-results' ? ` › ${resultSection}` : page === 'backend-job' ? ' › 분석 상태' : page === 'progress' ? ' › 분석 진행' : ''}</span>
       <JobStrip model={jobWatch} />
       <GlobalSearch modules={settingsModel.snapshot().draft.modules} availableResults={new Set((['results','anomaly','comparison','patch','heatmap'] as const).filter(section=>Boolean(({results:resultLinks.onResults,anomaly:resultLinks.onAnomaly,comparison:resultLinks.onComparison,patch:resultLinks.onPatch,heatmap:resultLinks.onHeatmap})[section])))} onNavigate={navigateFromSearch} />
-      <UsageGuide onSettings={() => setStep('settings')} />
       <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="selection-theme" aria-label={theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
         <span className="design-theme" aria-hidden="true" /><span className="selection-sun" aria-hidden="true">☼</span>
       </Button></TooltipTrigger><TooltipContent>{theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'}</TooltipContent></Tooltip><span className="design-header-line" aria-hidden="true" />

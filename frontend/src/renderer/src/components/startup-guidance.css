@@ -1,14 +1,3 @@
-.selection-appbar .usage-guide-trigger { flex-shrink: 0; width: 36px; height: 36px; border: 1px solid var(--accent); border-radius: var(--radius-full); background: var(--accent-weak); color: var(--accent-ink); }
-.selection-appbar .usage-guide-trigger:hover { background: var(--fill-hover); }
-.selection-appbar .usage-guide-question { font-size: 20px; font-weight: 700; line-height: 1; }
-.startup-steps { display: grid; gap: var(--space-4); padding-left: var(--space-6); margin: 0; list-style: decimal; }
-.startup-steps li { padding-left: var(--space-1); font-size: 14px; line-height: 1.6; }
-.startup-steps p { color: var(--fg-secondary); margin: var(--space-1) 0 0; }
-.startup-help { max-height: 85vh; overflow-y: auto; word-break: keep-all; overflow-wrap: break-word; }
-.startup-help [data-slot='dialog-description'],
-.startup-help .body-2,
-.startup-steps li,
-.startup-steps p { word-break: keep-all; overflow-wrap: break-word; }
 .backend-connection-notice { display:flex;align-items:flex-start;gap:var(--space-3);min-width:0;padding:var(--space-3) var(--space-4);border:1px solid var(--danger);border-radius:var(--radius-m);background:var(--danger-weak);color:var(--fg);font:13px/1.5 var(--font-sans); }
 .backend-connection-notice[hidden] { display:none; }
 .backend-notice-icon { width:20px;height:20px;flex:none;color:var(--danger);margin-top:1px; }

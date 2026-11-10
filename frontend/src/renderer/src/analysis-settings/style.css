@@ -82,3 +82,41 @@
 
 /* -328: read-only values shown as text, not a disabled input */
 .settings-readonly-value{overflow-wrap:anywhere}
+
+/* Log and alarm paths share one compact, searchable module row. */
+.settings-path-toolbar { display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap;padding:var(--space-1); }
+.settings-path-search { flex:1 1 260px;display:flex;align-items:center;gap:var(--space-2);border:1px solid var(--line-control);border-radius:var(--radius-m);padding:0 var(--space-3);background:var(--fill-weak); }
+.settings-path-search svg { width:16px;height:16px;color:var(--fg-secondary);flex-shrink:0; }
+.settings-path-search input { width:100%;min-width:0;height:var(--control-l);border:0;background:transparent;color:var(--fg);font:inherit; }
+.settings-path-search:focus-within { outline:2px solid var(--accent);outline-offset:2px; }
+.settings-path-search input:focus-visible { outline:none; }
+.settings-path-filter { flex:0 1 180px;min-width:150px; }
+.settings-path-filter [data-slot='select-trigger'] { width:100%;height:var(--control-l);border:1px solid var(--line-control);border-radius:var(--radius-m);background:var(--surface); }
+.settings-module-panel .settings-table-wrap { max-height:580px;overflow:auto;scrollbar-gutter:stable; }
+.settings-module-panel .settings-table th { position:sticky;top:0;z-index:1;background:var(--surface-subtle); }
+.settings-module-panel .settings-table td { padding-block:var(--space-3); }
+.settings-path-value { display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px; }
+.settings-alarm-action { color:var(--fg-secondary);position:relative; }
+.settings-alarm-action svg { width:15px;height:15px; }
+.settings-main .settings-alarm-action.is-registered { color:var(--success);background:var(--success-weak); }
+.settings-path-pagination { display:flex;align-items:center;gap:var(--space-3);margin-left:auto; }
+.settings-path-pagination span { min-width:48px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums; }
+.settings-path-empty { padding:var(--space-6);text-align:center;color:var(--fg-secondary); }
+
+.settings-module-panel .settings-table th:nth-child(1) { width:20%; }
+.settings-module-panel .settings-table th:nth-child(2) { width:46%; }
+.settings-module-panel .settings-table th:nth-child(3) { width:12%; }
+.settings-module-panel .settings-table th:nth-child(4) { width:22%; }
+.settings-alarm-dialog { width:min(520px,calc(100vw - 32px)); }
+.settings-alarm-dialog-path { overflow-wrap:anywhere;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-m);background:var(--fill-weak);font-size:13px; }
+.settings-alarm-module { margin:0;color:var(--fg-secondary);font-size:14px; }
+.settings-editor-equipment { margin:0;color:var(--fg-secondary);font-size:13px; }
+.settings-editor-path { display:grid;gap:var(--space-3);min-width:0;padding-top:var(--space-3);border-top:1px solid var(--line); }
+.settings-editor-path p { margin:0;overflow-wrap:anywhere;font-size:13px;color:var(--fg-secondary);line-height:1.6; }
+.settings-editor-path .sh-button { justify-self:start; }
+.settings-module-name { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--fg); }
+.settings-module-name .settings-equipment-name { color:var(--fg-secondary);font-weight:400; }
+.settings-module-panel .settings-table { min-width:600px; }
+.settings-module-panel .settings-table th:nth-child(1) { width:56%; }
+.settings-module-panel .settings-table th:nth-child(2) { width:18%; }
+.settings-module-panel .settings-table th:nth-child(3) { width:26%; }
