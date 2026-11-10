@@ -9,6 +9,7 @@ from pydantic import Field
 
 from api.models import ApiModel
 from parsing.sampling import LogSample
+from parsing.profile_quality import sufficient
 
 CONTEXT_TOKENS = 30_000
 OUTPUT_TOKENS = 8_000
@@ -80,6 +81,23 @@ class ProposalOutput(ApiModel):
     usage: ProviderUsage | None = None
     attempts: list[ProposalAttempt] = Field(default_factory=list, max_length=MAX_GENERATION_CALLS)
     field_validation: FieldValidation | None = None
+    # Internal provider contract; stored in generation metadata, not a success claim for every row.
+    selection: dict = Field(default_factory=dict)
+
+
+def accepted_output(output):
+    if not output.attempts:
+        return True  # Legacy provider; independent file/full-period validation still required.
+    if output.attempts[-1].outcome == 'valid':
+        return True
+    choice = output.selection
+    return (choice.get('reason') in {'no_improvement', 'repair_limit'}
+            and type(choice.get('attempt')) is int
+            and 1 <= choice['attempt'] <= len(output.attempts)
+            and all(type(choice.get(key)) is int for key in ('total', 'passed'))
+            and sufficient(choice['total'], choice['passed'])
+            and output.field_validation is not None
+            and output.field_validation.identifier_probes == output.field_validation.passed_identifier_probes)
 
 
 class ProposalProvider(Protocol):

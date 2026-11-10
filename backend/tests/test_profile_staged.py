@@ -24,6 +24,38 @@ def settings(kind='sequence'):
     return {key:value for key,value in profile.items() if key not in ('rules','log_type')}
 
 
+def test_partial_generation_retries_once_then_returns_best_actual_sample():
+    value=request().model_copy(update={'sample':sample(['OK V1']*9+['Unknown payload'])})
+    calls=[]
+    def handler(req):
+        data=json.loads(json.loads(req.content)['messages'][1]['content'])
+        calls.append(data)
+        if len(calls)==1:
+            return response(dict(settings=settings(),reasons=['header']))
+        return response(dict(groups=[dict(group_id=group['group_id'],rules=(
+            [dict(id='ok',regex=r'^OK (?P<value>\w+)$',event_type='info')]
+            if group['lines'][0]['message'].startswith('OK ') else []))
+            for group in data['message_groups']],reasons=['검사 가능한 규칙 유지']))
+    output=asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
+    assert len(calls)==3  # Header + initial rules + one non-improving repair.
+    assert output.selection==dict(attempt=2,reason='no_improvement',total=10,passed=9)
+    assert output.field_validation.review_required['unparsed_sample_rows']==1
+    assert output.attempts[-1].outcome=='sample_invalid'
+
+
+def test_partial_scoped_repair_returns_best_without_inventing_matching_rule():
+    value=request().model_copy(update={'sample':sample(['OK V1']*9+['Unknown payload'])})
+    previous=ParsingProfile.model_validate(json.loads(completion()['choices'][0]['message']['content'])['profile'])
+    calls=[]
+    def handler(req):
+        calls.append(req)
+        return response(dict(reasons=['추가 규칙 미확인']))
+    output=asyncio.run(impl(handler).repair(value,previous,max_output_tokens=8000))
+    assert len(calls)==2
+    assert output.selection==dict(attempt=1,reason='no_improvement',total=10,passed=9)
+    assert ParsingProfile.model_validate_json(output.profile_json).log_types[0].rules==previous.log_types[0].rules
+
+
 def response(value):
     data=completion()
     data['choices'][0]['message']['content']=json.dumps(value)
