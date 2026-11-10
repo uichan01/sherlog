@@ -157,7 +157,7 @@ class ProfileProposalProvider:
         try:
             async with httpx.AsyncClient(timeout=120, trust_env=False, follow_redirects=False,
                                          transport=self.transport) as client:
-                async with client.stream('POST', self.connection.base_url.rstrip('/') + '/chat/completions',
+                async with client.stream('POST', self.connection.base_url,
                                          json=payload, headers=headers) as response:
                     if response.status_code != 200:
                         raise RuntimeError(f'Profile model HTTP status {response.status_code}')

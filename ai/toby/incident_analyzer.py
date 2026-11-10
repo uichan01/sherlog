@@ -65,9 +65,7 @@ FINAL += "\nphysical_cause_confirmed MUST be true or false, NEVER null; use fals
 
 
 def _json_response(base_url: str, model: str, system: str, user: str, max_tokens: int = 3000, *, retry_truncated: bool = True) -> dict:
-    url=base_url.rstrip("/")
-    if not url.endswith("/chat/completions"):
-        url += "/chat/completions"
+    url=base_url
     payload={"model":model,"messages":[{"role":"system","content":system},
         {"role":"user","content":user}],"max_tokens":max_tokens,"temperature":0,
         "response_format":{"type":"json_object"}}

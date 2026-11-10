@@ -11,7 +11,9 @@ def printable(value, low, high):
 
 @dataclass(frozen=True)
 class AiConnection:
-    """OpenAI-compatible endpoint (GMS or vLLM, -200). The key never leaves this object in repr/logs.
+    """Full OpenAI-compatible request URL (GMS or vLLM, -542); no path is appended.
+
+    The key never leaves this object in repr/logs.
 
     The in-house LLM is plain http with no key, reachable from approved IPs only (mentor MM 2026-11-04, -287), so
     http is accepted; a key is only sent over https or to loopback.

@@ -162,7 +162,7 @@ def main():
     parser.add_argument('--name', default='live-generated')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--key-file', type=Path)
-    parser.add_argument('--base-url', default='https://gms.ssafy.io/gmsapi/api.openai.com/v1')
+    parser.add_argument('--base-url', default='https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions')
     parser.add_argument('--model', default='gpt-4o')
     parser.add_argument('--live', action='store_true')
     args = parser.parse_args()
