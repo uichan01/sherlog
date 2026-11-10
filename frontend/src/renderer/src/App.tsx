@@ -296,8 +296,9 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
   useEffect(()=>{realHistory?.initialize();return()=>realHistory?.dispose()},[realHistory])
   useEffect(()=>{jobWatch?.start();return()=>jobWatch?.dispose()},[jobWatch])
   useEffect(()=>{jobWatch?.nudge()},[jobWatch,realState?.job?.job_id,realState?.job?.status,realHistoryState?.activeRows?.length])
-  // -528: an AI profile generation runs behind other work; its row, status and toast open the analysis it belongs to at ②
-  function openProposalRun(key:string) {
+  // -528: an AI profile generation runs behind other work; its row, status and toast open the analysis it belongs to at ②.
+  // async so a missing draft always comes back as a rejected promise (the toast's .catch, the rows' try/await)
+  async function openProposalRun(key:string) {
     if(wizardOpen&&logs&&proposalKey(logs)===key){setStep(2);return}
     const stored=drafts.find(row=>row.logs&&proposalKey(row.logs)===key)
     if(!stored)throw Error('이 생성을 시작한 분석을 임시 보관함에서 찾지 못함')
