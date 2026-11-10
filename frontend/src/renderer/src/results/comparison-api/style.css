@@ -108,10 +108,10 @@
 .result-main .actual-module-groups { padding: var(--space-4); }
 .actual-module-groups > h2, .actual-module-groups > p { margin: 0; }
 .actual-module-groups .comparison-group-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }  /* -482: up to 6 picks = two even rows of three */
-.actual-module-groups .comparison-group { min-width: 0; min-height: 68px; }
+.actual-module-groups .comparison-group { min-width: 0; }  /* -530: 두 줄(공정 ID · 설비/PM·시각)이라 높이는 내용대로 */
 .actual-module-groups .comparison-group > :not(button) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* one line each so every block keeps the same height */
 .actual-module-groups .comparison-group-list > .actual-module-add { justify-self: start; align-self: center; }
-.actual-module-add { min-height: 36px; flex: 0 0 auto; border-color: transparent; background: transparent; padding-inline: var(--space-2); }
+.actual-module-add { min-height: 36px; flex: 0 0 auto; border-color: var(--line); background: transparent; padding-inline: var(--space-2); }
 .actual-module-required { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
 .actual-module-required > span { min-width: 0; display: grid; gap: var(--space-1); }
 .actual-module-required small { color: var(--fg-secondary); line-height: 1.5; }
@@ -132,14 +132,42 @@
 
 /* -324/-377: 단계·기준·고른 공정마다 시간·차이를 따로 둔 표. 숫자도 화면 글꼴(자릿수 정렬만 고정) */
 .actual-module-table th, .actual-module-table td { font-variant-numeric: tabular-nums; }
-.actual-module-table thead th[scope=colgroup] { text-align: center; }
-/* -410: 고정 레이아웃은 공정 6개(14칸)를 650px에 나눠 시간·차이·열 제목이 겹친다. 내용 폭대로 두고 넘치면 가로 스크롤 */
-.actual-module-table.comparison-table { table-layout: auto; }
+/* -530: 공정마다 한 칸(시간 위·차이 아래). 단계·기준은 고정 폭으로 두고 가로 스크롤해도 왼쪽에 붙여 둔다. 공정 열은 같은 폭, 넘치면 가로 스크롤 */
+/* 표는 열 폭의 합만큼만(패널을 채우려 늘리지 않음) → 공정 6개도 한눈에 */
+.actual-module-table.comparison-table { table-layout: fixed; width: calc(172px + var(--picks, 2) * 122px); min-width: 0; }
+.actual-module-table col.is-step { width: 112px; }
+.actual-module-table col.is-ref { width: 60px; }
+.actual-module-table thead th { text-align: center; white-space: nowrap; font-size: 12px; padding-inline: var(--space-1); }
+.actual-module-table tr > :nth-child(-n+2) { position: sticky; z-index: 1; background: var(--surface); }
+.actual-module-table thead tr > :nth-child(-n+2) { z-index: 2; background: var(--surface-subtle); }
+.actual-module-table tr > :first-child { left: 0; white-space: normal; overflow-wrap: anywhere; }
+.actual-module-table thead tr > :first-child { text-align: center; }
+/* 열 사이 옅은 세로선(sticky 칸과 같이 움직이게 box-shadow). 기준 칸이 오른쪽 선까지 맡아 첫 공정 칸과 겹치지 않게 */
+.actual-module-table tr > :nth-child(2) { left: 112px; text-align: center; box-shadow: inset 1px 0 var(--line), inset -1px 0 var(--line); }
+.actual-module-table tr > :nth-child(n+4) { box-shadow: inset 1px 0 var(--line); }
+/* 행 호버는 표 공통(--fill-hover)이 구분선 색과 같아 선이 묻힌다 → 제목행처럼 더 옅게, 고정 칸도 같이 */
+.actual-module-table.sl-table tbody tr:hover, .actual-module-table.sl-table tbody tr:hover > :nth-child(-n+2) { background: var(--surface-subtle); }
+.actual-module-comparison .actual-module-table .comparison-cell { align-items: center; gap: 0; }
+.actual-module-table .comparison-cell .actual-module-delta { font-weight: 650; }
+.actual-module-table .comparison-cell.is-none .actual-module-delta { font-weight: 400; color: var(--fg-secondary); }
 .actual-module-comparison .comparison-cell { min-height: 36px; justify-content: center; font: inherit; font-variant-numeric: tabular-nums; }
-.actual-module-comparison .comparison-cell.is-selected { border-color: transparent; }  /* -484: no blue frame; the detail panel shows the chosen step */
+/* -530: 호버한 칸은 옅은 테두리, 선택한 칸은 차이 색(회색·주황·빨강) 테두리로 표시(-484의 파란 테두리 대신) */
+.actual-module-comparison .actual-module-table .comparison-cell:hover { border-color: var(--line-strong); }
+.actual-module-comparison .actual-module-table .comparison-cell.is-selected { border-color: var(--fg-secondary); box-shadow: inset 0 0 0 1px var(--fg-secondary); }
+.actual-module-comparison .actual-module-table .comparison-cell.is-orange.is-selected { border-color: var(--warning); box-shadow: inset 0 0 0 1px var(--warning); }
+.actual-module-comparison .actual-module-table .comparison-cell.is-red.is-selected { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
 .actual-module-comparison .comparison-bars strong { font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
-.actual-module-delta.is-orange { color: var(--warning); font-weight: 650; }
-.actual-module-delta.is-red { color: var(--danger); font-weight: 650; }
+/* -530: 상세는 표 칸과 같은 색 — 막대·값·선택 칸 상자를 차이 정도(회색·주황·빨강)로. 고른 공정 줄은 굵게 */
+.actual-module-detail .comparison-bars .is-orange i { background: var(--warning); }
+.actual-module-detail .comparison-bars .is-red i { background: var(--danger); }
+.actual-module-detail .comparison-bars .is-orange strong { color: var(--warning); }
+.actual-module-detail .comparison-bars .is-red strong { color: var(--danger); }
+.actual-module-detail .comparison-bars .is-selected > span, .actual-module-detail .comparison-bars .is-selected > strong { font-weight: 650; color: var(--fg); }
+.actual-module-detail .comparison-bars .is-selected.is-orange > strong { color: var(--warning); }
+.actual-module-detail .comparison-bars .is-selected.is-red > strong { color: var(--danger); }
+.actual-module-detail .comparison-selected { border-left: 0; background: var(--surface-subtle); box-shadow: inset 0 0 0 1px var(--line); }
+.actual-module-detail .comparison-selected.is-orange { background: var(--warning-weak); box-shadow: none; }
+.actual-module-detail .comparison-selected.is-red { background: var(--danger-weak); box-shadow: none; }
 .actual-module-select-row { display: flex; align-items: center; gap: var(--space-2); }
 .actual-module-select-row > :first-child { flex: 1; min-width: 0; }
 .actual-module-picker-table td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
