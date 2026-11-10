@@ -1,4 +1,5 @@
 """Job state and batch boundaries share the existing single writer transaction."""
+import asyncio
 from datetime import datetime, timezone
 import json
 import math
@@ -217,13 +218,34 @@ class JobRepository:
         await self.batch(job_id,save)
 
     async def complete(self, job_id, *, required_ok):
+        summary = await asyncio.to_thread(self._event_summary, job_id)
         def save(unit,row):
             count = unit.scalar("SELECT count(*) FROM log_file WHERE job_id=? AND coalesce(json_extract(parse_stats_json,'$.state'),'pending')='pending'",(job_id,))
             parsed = unit.scalar("SELECT count(*) FROM log_file WHERE job_id=? AND json_extract(parse_stats_json,'$.state')='parsed' AND log_type IN ('sequence','submodule')",(job_id,))
             if required_ok is not True or row['status']!='analyzing' or count or not parsed or not json.loads(row['config_json']).get('_lifecycle',{}).get('catalog_complete'):
                 raise ApiError(409,'JOB_NOT_READY','필수 처리·파일 열거·파일 상태를 확인하세요.')
+            if summary is not None:
+                config = json.loads(row['config_json'])
+                config.setdefault('_lifecycle',{})['event_summary'] = summary
+                unit.execute('UPDATE analysis_job SET config_json=? WHERE job_id=?',(encode_json(config),job_id))
             self._finish(unit,row,'completed')
         await self.batch(job_id,save)
+
+    def _event_summary(self, job_id):
+        """-511: 결과 요약의 공정 첫·끝 시각과 분당 알람 수를 완료 때 한 번 계산해 둔다.
+
+        그날 이벤트 전체를 훑어야 나오는 값이라 349만 줄이면 1.6초다. 결과 조회 한도(2초) 안에서 매번 훑으면 큰 날은
+        결과 요약을 볼 수 없었다. 이 작업의 저장은 이미 끝나 이벤트가 더 바뀌지 않으므로 저장한 값과 다시 훑은 값이 같다.
+        쓰기 잠금 밖(읽기)에서 센다. 분석 여러 개가 함께 돌 때 다른 작업의 저장을 막지 않는다(-529).
+        """
+        from api.execution_service import ExecutionService  # execution_service가 이 모듈을 import한다
+        with self.database.reader() as unit:
+            config = json.loads(job_row(unit,job_id)['config_json'])
+            try:
+                first, last, histogram = ExecutionService._event_summary(unit, job_id, config.get('observation_end'))
+            except ApiError:  # 증거 한도를 넘는 날은 저장하지 않는다. 조회가 전처럼 한도 초과를 알린다
+                return None
+        return {'first_ts': first, 'last_ts': last, 'alarm_histogram': histogram}
 
     async def fail(self, job_id, code='EXECUTOR_FAILED', message='분석 실행 중 오류가 발생했습니다.'):
         def save(unit):

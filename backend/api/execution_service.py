@@ -208,7 +208,9 @@ class ExecutionService:
         counts = unit.fetchone('''SELECT (SELECT count(*) FROM execution WHERE job_id=?) AS executions,
              (SELECT count(*) FROM incident WHERE job_id=?) AS incidents,
              EXISTS(SELECT 1 FROM parsed_event WHERE job_id=?) AS events''', (job_id, job_id, job_id))
-        first_ts, last_ts, histogram = self._event_summary(unit, job_id, job.config.observation_end)
+        stored = config.get('_lifecycle', {}).get('event_summary')  # -511: 완료 때 저장한 집계. 그 전에 끝난 작업은 다시 훑는다
+        first_ts, last_ts, histogram = ((stored['first_ts'], stored['last_ts'], stored['alarm_histogram']) if stored is not None
+                                        else self._event_summary(unit, job_id, job.config.observation_end))
         tiles, unlinked = self._tiles(unit, job, executions, coverage)
         return JobSummary(job=job, day={'date': job.target_date, 'file_count': file_count,
             'first_ts': first_ts, 'last_ts': last_ts,
