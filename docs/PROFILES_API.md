@@ -56,7 +56,7 @@ parsing_profile의 기존 4개 컬럼만 사용한다. name/version/status/sourc
 
 ## 시간 제한·목록·종료
 
-내용 검증은 전역 1개, DATA 자식 작업자는 최대 2개다. 파일당 30초 실패는 DATA failed_files에 남고 전체 내용 검증 60초 초과는 503 QUERY_BUDGET_EXCEEDED다. 메타데이터/권한 조회는 기존 카탈로그의 5초·2개 제한을 공유한다. 중복 내용 검증은 503 BUSY다.
+내용 검증은 전역 1개, DATA 자식 작업자는 최대 2개다. 파일당 30초 실패는 DATA failed_files에 남고 전체 내용 검증 60초 초과는 503 QUERY_BUDGET_EXCEEDED다. 메타데이터/권한 조회는 기존 카탈로그의 2개 제한을 공유한다. 표본 날짜의 파일 목록과 읽기 확인은 공유 경로를 위해 30초까지 기다린다(-510, 그 밖 카탈로그 조회는 5초). 중복 내용 검증은 503 BUSY다.
 
 DATA check_profile/run_jobs에 선택적 cancel_event와 mp_context를 추가했다. HTTP 검증은 spawn 컨텍스트를 명시해 스레드에서 fork하지 않는다. 취소 시 최대 50ms 간격으로 확인하고 기존 finally에서 자식 프로세스를 종료·join한다. HTTP 연결 취소·lifespan 종료는 검증 스레드와 소유한 프로세스 정리를 기다린 뒤 DB를 닫는다. frozen Windows 패키지(-88)와 실제 SMB/배포 PC 성능(-89)은 별도 검증한다.
 

@@ -155,7 +155,8 @@ class ProposalService:
         for source in sorted({file.source_root for file in body.samples.files}):
             catalogs[source] = self._result(await self.profiles.catalog.runner.run({'operation':'files',
                 'template':roots[source]['path_template'], 'pm':source, 'target_date':selection.target_date,
-                'profile':None if profile is None else profile.model_dump(mode='json')}))
+                'profile':None if profile is None else profile.model_dump(mode='json')},
+                timeout=30))  # -510: 제안은 화면이 15분까지 기다린다. 공유 경로 여유
         for file_index, file in enumerate(body.samples.files):
             item = next((item for item in catalogs[file.source_root]['items'] if item['source_file'] == file.source_file), None)
             if item is None:

@@ -107,7 +107,8 @@ class ProfileService:
         for key, root in roots.items():
             try:
                 result = await self.catalog.runner.run({'operation':'files','template':root['path_template'],
-                    'pm':key,'target_date':selection.target_date,'profile':profile.model_dump(mode='json')})
+                    'pm':key,'target_date':selection.target_date,'profile':profile.model_dump(mode='json')},
+                    timeout=30)  # -510: 표본 검증은 화면이 70초까지 기다린다. 공유 경로 여유
                 if key == 'alarm' and result.get('error'):
                     catalogs[key] = {'error':result['error']};warnings.append('ALARM_ROOT_UNAVAILABLE');continue
                 try:
@@ -139,7 +140,7 @@ class ProfileService:
         probe_files = [{'path':str(job.path),'base':str(root_dir(roots[job.log_file.source_root]['path_template']))}
                        for job in jobs if job.log_file.log_type is not None]
         try:
-            proof = self.catalog._result(await self.catalog.runner.run({'files':probe_files},worker=PROBE))
+            proof = self.catalog._result(await self.catalog.runner.run({'files':probe_files},worker=PROBE,timeout=30))
         except ApiError as error:
             if error.code == 'CURSOR_STALE':
                 revalidation()

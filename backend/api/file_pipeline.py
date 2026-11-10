@@ -48,7 +48,7 @@ class FilePipeline:
         self.context = context
         self.database = context.service.database
         self.limits = limits or BatchLimits()
-        self.runner = CatalogRunner(max_workers=1)
+        self.runner = CatalogRunner(timeout=30, max_workers=1)  # -510: 화면이 기다리지 않는 분석 목록. 공유 경로 여유
         self.gate = asyncio.Lock()
         self.active = False
         self.sealed = False
