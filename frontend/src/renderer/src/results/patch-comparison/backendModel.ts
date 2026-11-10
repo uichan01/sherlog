@@ -20,9 +20,9 @@ export function patchIsLater(before:ApiJobListItem,after:ApiJobListItem){
  const at=Date.parse(before.created_at),bt=Date.parse(after.created_at)
  return Number.isFinite(at)&&Number.isFinite(bt)&&bt>at
 }
-const pairProblem=(before:ApiJobListItem|null,after:ApiJobListItem|null)=>!before||!after?'패치 버전 A·B 분석 선택 필요':before.job_id===after.job_id?'서로 다른 두 분석 선택 필요':before.module_id!==after.module_id?'같은 모듈의 분석만 비교 가능':!patchIsLater(before,after)?'B는 A보다 이후 분석만 선택 가능':''
+const pairProblem=(before:ApiJobListItem|null,after:ApiJobListItem|null)=>!before||!after?'패치 버전 A·B 분석 선택 필요':before.job_id===after.job_id?'서로 다른 두 분석 선택 필요':before.module_id!==after.module_id?'같은 모듈의 분석만 비교 가능':!before.profile_version||before.profile_version!==after.profile_version?'같은 프로파일 버전의 분석만 비교 가능':!patchIsLater(before,after)?'B는 A보다 이후 분석만 선택 가능':''
 export function patchBlocked(s:Pick<PatchState,'before'|'after'|'scope'|'picked'>){const pair=pairProblem(s.before,s.after);if(pair)return pair;if(!s.scope)return '레시피·공정 선택 필요';if(!s.picked.before.length)return 'A 공정 1개 이상 선택 필요';if(!s.picked.after.length)return 'B 공정 1개 이상 선택 필요';return ''}
-export const patchOptions=(s:Pick<PatchState,'jobs'|'before'|'after'>,side:PatchSide)=>side==='before'?(s.jobs?.items??[]):(s.jobs?.items??[]).filter(x=>s.before&&x.job_id!==s.before.job_id&&x.module_id===s.before.module_id&&patchIsLater(s.before,x))
+export const patchOptions=(s:Pick<PatchState,'jobs'|'before'|'after'>,side:PatchSide)=>side==='before'?(s.jobs?.items??[]):(s.jobs?.items??[]).filter(x=>s.before&&x.job_id!==s.before.job_id&&x.module_id===s.before.module_id&&!!s.before.profile_version&&x.profile_version===s.before.profile_version&&patchIsLater(s.before,x))
 export class BackendPatchModel{
  private state:PatchState={busy:false,error:'',jobs:null,before:null,after:null,runs:{before:null,after:null},scope:'',picked:{before:[],after:[]},limits:{orange:5,red:10},result:null}
  private listeners=new Set<()=>void>();private serial=0;private loads={before:0,after:0};readonly api:PatchApi

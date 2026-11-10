@@ -137,8 +137,8 @@
 .backend-patch-chart-wrap .after circle { fill:var(--accent); r:3; }
 .backend-patch-chart>.caption { margin:0; padding:0 var(--space-4) var(--space-4); }
 
-.backend-patch-band.is-orange { background:var(--warning-weak); }
-.backend-patch-band.is-red { background:var(--danger-weak); }
+.backend-patch .sl-table .backend-patch-duration-row.is-orange>th,.backend-patch .sl-table .backend-patch-duration-row.is-orange>td { background:var(--warning-weak); }
+.backend-patch .sl-table .backend-patch-duration-row.is-red>th,.backend-patch .sl-table .backend-patch-duration-row.is-red>td { background:var(--danger-weak); }
 .backend-patch-band.is-unavailable { background:var(--surface-subtle); }
 .backend-patch-status { margin:0; color:var(--fg-secondary); font-size:12px; }
 .backend-patch-error { padding:var(--space-3) var(--space-4); border:1px solid var(--danger); border-radius:var(--radius-m); background:var(--danger-weak); color:var(--danger); }
