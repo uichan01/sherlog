@@ -66,7 +66,8 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                             baseline_id: str | None = None, base_url: str | None = None,
                             model: str | None = None, dry_run: bool = False,
                             rounds: int = 10, max_events: int = MAX_SNAPSHOT_EVENTS,
-                            count_tokens=None, run_analysis=None, approved_baseline=None) -> dict:
+                            count_tokens=None, run_analysis=None, approved_baseline=None,
+                            comparison_process_id=None) -> dict:
     """Run native Toby reconstruction/statistics and map citations back.
 
     ``baseline_id`` must be the BE-validated applied baseline for this Process;
@@ -79,6 +80,16 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
     with database.reader() as unit:
         snapshot = build_snapshot(unit, job_id, incident_id, max_events=max_events)
         try:
+            comparison_resolution = None
+            if comparison_process_id is not None:
+                native_process = snapshot.incident.get('process_id')
+                matched = snapshot.execution_ids.get(native_process) == comparison_process_id
+                comparison_resolution = dict(process_execution_id=comparison_process_id,
+                    basis='unique_pm_interval_and_native_identity', native_match=matched)
+                if not matched:
+                    baseline_id, approved_baseline = None, None
+                    snapshot.incident.setdefault('analysis_constraints', []).append(
+                        '시간상 비교 후보 공정을 Toby 실행과 유일하게 연결하지 못해 그 공정의 정상 기준을 사용하지 않았습니다.')
             selected = snapshot.incident.get('selected_rule_observation')
             if (selected and selected['candidate_type'] in ('duration', 'parameter')
                     and (baseline_id is None or selected['baseline_id'] != baseline_id)):
@@ -109,6 +120,8 @@ def analyze_stored_incident(database, job_id: str, incident_id: str, *,
                                                       base_url=base_url, model=model,
                                                       dry_run=dry_run, rounds=rounds)
         result["private_prompt_audit"] = prompt_audit
+        if comparison_resolution is not None:
+            result['normal_reference_resolution'] = comparison_resolution
         from .native_bridge import VERSION
         result['input_version'] = VERSION
         visible_raw_ids = _raw_ids_in_model_requests(prompt_audit)

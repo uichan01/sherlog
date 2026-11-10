@@ -64,6 +64,7 @@ class AnalysisContext(ApiModel):
     baseline: BaselineEvidence | None
     # Private admission snapshot only. Toby retrieves the full evidence from DB.
     deferred_evidence: dict | None = None
+    comparison_scope_basis: Literal['unique_pm_process_interval'] | None = None
 
 
 class ExcludedRef(EvidenceRef):

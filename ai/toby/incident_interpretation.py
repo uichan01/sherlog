@@ -45,7 +45,8 @@ def _verified_recovered(state, visible):
     return (state.get('status') == 'recovered_after_incident'
             and state.get('terminal_status') != 'ABORTED'
             and state.get('recovery_event_id') in visible
-            and state.get('recovery_basis') in ('matching_identifier', 'same_execution_retry_success'))
+            and state.get('recovery_basis') in ('matching_identifier', 'same_execution_retry_success',
+                                               'same_pm_alarm_id_clear'))
 
 
 def interpretation_issues(answer, packet, visible):
@@ -65,8 +66,15 @@ def interpretation_issues(answer, packet, visible):
         if _verified_recovered(state, visible) and (
                 finding.get('recovery_status') != 'recovered' or state['recovery_event_id'] not in refs):
             issues.append('selected_error_recovery_after_incident_not_acknowledged_or_cited')
+        if (state.get('alarm_id') and state.get('recovery_event_id') is None
+                and finding.get('recovery_status') == 'recovered'):
+            issues.append('alarm_recovery_requires_an_unambiguous_same_pm_code_clear_record')
         if (state.get('recurrence_event_id') in visible and finding.get('recovery_status') == 'recovered'):
             issues.append('selected_error_later_signal_requires_recurrence_or_uncertainty')
+        if (state.get('recurrence_basis') == 'same_pm_alarm_id'
+                and (finding.get('recovery_status') != 'unknown'
+                     or not {state['recovery_event_id'], state['recurrence_event_id']} <= refs)):
+            issues.append('alarm_clear_and_later_activation_require_both_records_and_uncertainty')
         if (state.get('recovery_event_id') in visible and state.get('terminal_event_id') in visible
                 and state.get('terminal_status') == 'ABORTED'
                 and (finding.get('recovery_status') != 'unknown' or not {state['recovery_event_id'], state['terminal_event_id']} <= refs)):
@@ -99,6 +107,8 @@ def retain_observed_interpretation(answer, packet, visible):
             if finding.get('recovery_status') != 'recovered' or recovery not in refs:
                 finding['recovery_status'] = 'recovered'
                 finding['description'] = '오류 이후 같은 실행에서 재시도 성공 또는 복구 기록이 확인됐습니다. 오류를 유발한 원인은 현재 근거만으로 확인할 수 없습니다.'
+                if state.get('recovery_basis') == 'same_pm_alarm_id_clear':
+                    finding['description'] = '같은 PM·알람 코드의 발생(ACT) 이후 해제(CLR)가 기록됐습니다. 알람 해제는 관측됐지만 실제 장비 문제의 해결 여부와 발생 원인은 확인할 수 없습니다.'
                 if terminal in visible and '[SUCCESS]' in raw[terminal]['message'].upper():
                     finding['description'] = '오류 이후 같은 실행에서 재시도 성공 또는 복구가 기록됐고 작업이 SUCCESS로 종료됐습니다. 오류를 유발한 원인은 현재 근거만으로 확인할 수 없습니다.'
                 corrected.append(aid)
@@ -108,17 +118,35 @@ def retain_observed_interpretation(answer, packet, visible):
                 counters.add(terminal)
             finding['counter_event_ids'] = sorted(set(finding.get('counter_event_ids', [])) | counters)
             finding['evidence_event_ids'] = [eid for eid in finding.get('evidence_event_ids', []) if eid not in counters]
+        elif (state.get('alarm_id') and state.get('recovery_event_id') is None
+              and finding.get('recovery_status') == 'recovered'):
+            finding['recovery_status'] = 'unknown'
+            finding['description'] = '알람 발생은 확인했지만 동일 PM·코드의 해제를 유일하게 연결하지 못했습니다. 응답(RCV)이나 확인 동작만으로 알람 또는 장비 문제가 해결됐다고 판단할 수 없습니다.'
+            corrected.append(aid)
         elif (state.get('recovery_event_id') in visible and state.get('terminal_event_id') in visible
               and state.get('terminal_status') == 'ABORTED'):
             finding['recovery_status'] = 'unknown'
             finding['counter_event_ids'] = sorted(set(finding.get('counter_event_ids', [])) | (outcome_ids & visible))
             finding['description'] = '재시도 성공 또는 복구 기록은 있지만 이후 같은 작업이 ABORTED로 종료됐습니다. 중단 원인과 이 오류의 최종 해소 여부는 확인할 수 없습니다.'
             corrected.append(aid)
-        elif state.get('recurrence_event_id') in visible and finding.get('recovery_status') == 'recovered':
+        elif state.get('recurrence_event_id') in visible and (
+                finding.get('recovery_status') == 'recovered' or
+                state.get('recurrence_basis') == 'same_pm_alarm_id' and (
+                    finding.get('recovery_status') != 'unknown'
+                    or not {state['recovery_event_id'], state['recurrence_event_id']} <= refs)):
             finding['recovery_status'] = 'unknown'
             finding['counter_event_ids'] = sorted(set(finding.get('counter_event_ids', [])) | (outcome_ids & visible))
-            finding['description'] = '복구 기록 이후 같은 실행에 추가 이상 신호가 기록됐습니다. 재발 여부와 발생 원인은 추가 확인이 필요합니다.'
+            finding['description'] = ('알람 해제(CLR) 이후 같은 PM·알람 코드의 새 발생(ACT)이 기록됐습니다. 최종 해소 여부와 발생 원인은 추가 확인이 필요합니다.'
+                                      if state.get('recurrence_basis') == 'same_pm_alarm_id' else
+                                      '복구 기록 이후 같은 실행에 추가 이상 신호가 기록됐습니다. 재발 여부와 발생 원인은 추가 확인이 필요합니다.')
             corrected.append(aid)
+        if state.get('alarm_id') and state.get('recovery_event_id') in visible:
+            # These are outcome observations, not evidence of what caused ACT.
+            outcome = outcome_ids & visible
+            finding['counter_event_ids'] = sorted(set(finding.get('counter_event_ids', [])) | outcome)
+            finding['evidence_event_ids'] = [eid for eid in finding.get('evidence_event_ids', []) if eid not in outcome]
+            if not str(finding.get('relation_reason') or '').strip():
+                finding['relation_reason'] = '같은 PM·알람 코드의 ACT 이후 CLR이 기록된 시간 순서를 연결했습니다. 발생 원인이나 장비 수리를 입증하는 연결은 아닙니다.'
         if not independent:
             observation_only.append(aid)
             if aid not in corrected and finding.get('recovery_status') != 'recovered':

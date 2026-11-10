@@ -13,8 +13,9 @@ from .normal_baseline import from_databases, load
 from .rule_detector import detect
 from .input_quality import TobyInputError
 from .failures import TobyFailure
+from .alarm_lifecycle import record_alarm
 
-VERSION = 'toby-native-input-v5-deviation-batches'
+VERSION = 'toby-native-input-v6-alarm-baseline'
 
 # These BE incidents are computed from execution pairing or an approved normal
 # baseline. A raw-line detector cannot rediscover them from the trigger alone.
@@ -91,6 +92,8 @@ def build_corpus(unit, job_id, *, max_events, allow_unpositioned=False, scope=No
             # Keep the raw "Warning" body, but classify the ACT event as alarm.
             if row.get('event_type') == 'alarm_act':
                 db.execute("UPDATE events SET kind='alarm' WHERE id=?", (eid,))
+            record_alarm(db, eid, row['message'], event_type=row.get('event_type'),
+                         attrs=json.loads(row.get('attrs_json') or '{}'))
             # DATA's approved header severity can expose an error even when
             # native message keywords do not. This is a candidate observation.
             basis = error_signal(row['message'], event_type=row.get('event_type'), attrs=json.loads(row.get('attrs_json', '{}')))

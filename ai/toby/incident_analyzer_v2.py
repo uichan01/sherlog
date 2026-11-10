@@ -37,6 +37,9 @@ for retry, recovery, recurrence and terminal status. A pre-incident search alone
 cannot establish its outcome. Do not stop merely because the selected error
 message was found again. Seek additional explanatory evidence; when none is
 available, report that the cause remains unknown without inventing one.
+For alarms without an execution ID, inspect lifecycle records of the same PM
+and alarm code. CLR is an observed alarm clear; RCV is a received response or
+operator action and alone does not establish clearance or hardware repair.
 """
 
 FINAL_V2 = FINAL + """
@@ -58,6 +61,10 @@ A successful execution End alone does not prove that every earlier warning
 was resolved. Review subsequent recurrence and request/channel identity.
 For recurrence or ambiguous recovery use uncertainty, not a claim of lasting
 recovery. Recovery evidence is not evidence of a physical hardware cause.
+For an alarm, same_pm_alarm_id_clear means ACT was followed by CLR for that
+PM/code. Cite CLR as outcome/counter evidence and describe alarm clearance,
+not hardware recovery. RCV alone does not prove clearance. Preserve uncertainty
+when another ACT occurs before a unique CLR or activation recurs after CLR.
 Use verified_input_conditions as authoritative metadata. A null
 pairing_disagreement means NO reported reconstruction conflict; a null
 restricted_retrieval_scope means NO automatic corpus restriction; zero

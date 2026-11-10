@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import re
+from .alarm_lifecycle import alarm_state
 
 
 RECOVERY = re.compile(r"\b(recovered|restored|cleared|normalized|normalised|retry\s+success|ready)\b", re.I)
@@ -39,8 +40,12 @@ def classify_signal_ids(tools, ids) -> dict[int, dict]:
     ids = {x for x in ids if type(x) is int}
     output: dict[int, dict] = {}
     for event_id in ids:
-        row = tools.db.execute("SELECT id,ts,module,message,execution_id FROM events WHERE id=?", (event_id,)).fetchone()
+        row = tools.db.execute("SELECT * FROM events WHERE id=?", (event_id,)).fetchone()
         if row is None:
+            continue
+        alarm = alarm_state(tools, row)
+        if alarm is not None:
+            output[event_id] = alarm
             continue
         recovery_id = event_id if _recovery(row["message"]) else None
         recurrence_id = None
