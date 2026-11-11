@@ -6,6 +6,7 @@ from pathlib import Path
 import httpx
 from pydantic import ValidationError
 
+import api
 from api.catalog_runner import CatalogRunner
 from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
                                   ProposalBudgetExceeded, ProposalAttempt, ProposalOutput, ProviderUsage)
@@ -19,7 +20,8 @@ logger = logging.getLogger('sherlog.profile_proposal')
 _SCHEMA_FIELDS = frozenset('profile reasons name version status source description log_types log_type file_patterns '
     'process_file_patterns encodings header regex ts_format rules id template event_type level param_name '
     'level_group level_map level_default continuation process_type_map'.split())
-CHECK_WORKER = Path(__file__).resolve().parents[2] / 'backend' / 'api' / 'proposal_check_worker.py'
+# -554: beside the api package, which is backend/api in the repo but app/api in the Windows bundle
+CHECK_WORKER = Path(api.__file__).resolve().with_name('proposal_check_worker.py')
 
 
 def _unique_object(pairs):
