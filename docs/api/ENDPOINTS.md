@@ -1746,7 +1746,34 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | --- | --- | --- | --- |
 | `baseline_id` | string | 예 | DB 참조 키 문자열을 그대로 사용. DATA 키와 BE 발급 ID를 구분. |
 | `cells` | BaselineCell[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `warnings` | string[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `baseline_processes` | integer | 예 | -545: 새로 뜬 것을 가릴 때 쓴 정상 기준 포함 표본 공정 수. 학습 분석이 삭제된 공정은 빠진다. 0이면 new_* 는 빈 목록이고 warnings에 samples_unavailable. |
+| `new_alarms` | BaselineNewAlarm[] | 예 | -545: 정상 기준 표본에 없던 알람. 횟수 많은 순, 최대 500행(넘으면 warnings에 new_alarms_truncated:<전체 수>). |
+| `new_events` | BaselineNewEvent[] | 예 | -545: 정상 기준 표본에 없던 WARN/ERROR 줄 묶음. 횟수 많은 순, 최대 500행(넘으면 new_events_truncated:<전체 수>). |
+| `warnings` | string[] | 예 | 기준의 계산 경고(low_sample_count 등). -545: samples_deleted:<n>(학습 분석 n개 삭제), samples_unavailable(남은 표본 없음), alarm_unobserved:baseline/compared(알람 파일을 다 읽지 못한 쪽, 그쪽 알람 판단은 불완전), new_*_truncated:<n> |
+
+### `BaselineNewAlarm`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `pm` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `alarm_id` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `count` | integer | 예 | 비교 공정 안에서 나온 횟수 |
+| `processes` | integer | 예 | 이 키가 나온 비교 공정 수 |
+| `job_id` | string | 예 | 가장 이른 줄의 작업 ID. 이벤트 ID는 작업마다 겹치므로 원문은 job_id·event_id로 연다. |
+| `event_id` | string | 예 | 비교 공정 안의 가장 이른 줄(알람은 ACT 줄). 원문 열기에 쓴다. |
+
+### `BaselineNewEvent`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `pm` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `submodule` | string / null | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `level` | string | 예 |  값: WARN, ERROR |
+| `template` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `count` | integer | 예 | 비교 공정 안에서 나온 횟수 |
+| `processes` | integer | 예 | 이 키가 나온 비교 공정 수 |
+| `job_id` | string | 예 | 가장 이른 줄의 작업 ID. 이벤트 ID는 작업마다 겹치므로 원문은 job_id·event_id로 연다. |
+| `event_id` | string | 예 | 비교 공정 안의 가장 이른 줄(알람은 ACT 줄). 원문 열기에 쓴다. |
 
 ### `ModuleComparisonRequest`
 
