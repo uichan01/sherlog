@@ -1,9 +1,13 @@
-from fastapi import Request
-from fastapi.exceptions import RequestValidationError
-from starlette.exceptions import HTTPException
-from starlette.responses import JSONResponse
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from api.models import ErrorBody, ErrorDetail, ErrorResponse
+
+if TYPE_CHECKING:  # -551: the Windows 7 profile tool imports ApiError without the web stack
+    from fastapi import Request
+    from fastapi.exceptions import RequestValidationError
+    from starlette.exceptions import HTTPException
 
 
 class ApiError(Exception):
@@ -18,6 +22,7 @@ class ApiError(Exception):
 
 
 def error_response(request_id: str, error: ApiError) -> JSONResponse:
+    from starlette.responses import JSONResponse
     payload = ErrorResponse(error=ErrorBody(
         code=error.code, message=error.message, request_id=request_id,
         details=error.details, retryable=error.retryable,

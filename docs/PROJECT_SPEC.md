@@ -1,4 +1,6 @@
 # SEMES 로그 분석 프로젝트 정보
+2026-11-11 AI -551: Windows 7에서는 앱(Electron 45·Python 3.14)이 실행되지 않으므로, 사내 LLM에 접속되는 Windows 7 PC에서 AI 프로파일 후보만 만드는 명령줄 도구(Python 3.8.10 embeddable)를 따로 둔다. 앱의 AI 생성과 같은 단계(표본 → 종류별 생성 → 200행 검증 → 전체 시험 파싱·자동 수정)로 만들고, 결과 `profile.json`·`report.json`은 Windows 11 앱의 '도구 결과 가져오기'(-555)로 AI 프로파일 초안으로 넣어 검증·승인·분석한다(예비로 수동 등록에 `log_types.json`을 붙여 넣을 수 있으나 그때는 100% 조건). 앱 실행 환경은 그대로 Windows 10 이상이다. [Windows 7 AI 프로파일 도구](WIN7_PROFILE_TOOL.md).
+
 2026-11-11 BE·FE -555: 파싱 기준 화면의 '도구 결과 가져오기'(Windows 7 도구 결과 가져오기)로 Windows 7 도구(-551)가 만든 `profile.json`(선택 `report.json`)을 AI 프로파일 초안(출처 llm)으로 등록한다(`importProfile`, POST /api/profiles/imports). 이 PC의 로그로 전체 기간 검증을 다시 통과해야 승인되며 규칙은 앱의 AI 생성과 같다(90% 이상이면 경고와 함께). 도구 보고서는 `generation.imported.tool_report`에 정해진 항목만 남고 검증·승인에 쓰지 않는다.
 
 2026-11-11 BE -545: 기준 비교(`compareBaseline`)는 수행 시간·파라미터 편차와 함께, 정상 기준의 포함 표본 공정에서는 한 번도 나오지 않았는데 비교 공정 안에서 나온 알람·WARN/ERROR 문장 틀을 횟수·나온 공정 수·가장 이른 원문 줄과 함께 돌려준다(5차 멘토링: 정상일 때 안 뜨던 알람·로그 확인). 세는 규칙은 패치 비교(-307)와 같고 DB는 그대로다. [기준 대비 비교](BASELINES_API.md#기준-대비-비교-82)를 따른다. FE 표시는 별도 이슈.

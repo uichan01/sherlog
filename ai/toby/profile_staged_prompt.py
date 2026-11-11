@@ -1,4 +1,5 @@
 """Separate shared settings from small batches of actual post-header messages."""
+from __future__ import annotations
 import json
 from pathlib import PurePosixPath
 
