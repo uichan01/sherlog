@@ -325,6 +325,20 @@ def test_reader_closes_snapshot_before_yield_and_detects_missing_rows(prepared):
     assert exc.value.code == 'EVENT_COUNT_MISMATCH'
 
 
+def test_single_page_file_reads_in_one_snapshot(prepared, monkeypatch):
+    client, runtime, day, key, ctx = setup(prepared)
+    item = result(day, lines=3)
+    register(client, ctx, item)
+    call(client, ctx.persist_files, once(item))
+    opened, original = [], type(runtime.database).reader
+    def counting(self):
+        opened.append(1)
+        return original(self)
+    monkeypatch.setattr(type(runtime.database), 'reader', counting)
+    assert [r['line_no'] for p in ctx.event_batches('f1') for r in p] == [1, 2, 3]
+    assert len(opened) == 1  # -300: the last page settles the count without another connection
+
+
 @pytest.mark.parametrize('change', ['profile', 'order', 'source', 'offset', 'state'])
 def test_invalid_input_is_never_silently_accepted(prepared, change):
     client, runtime, day, key, ctx = setup(prepared)

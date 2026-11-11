@@ -301,36 +301,44 @@ def iter_file_batches(context, file_id, *, fields=DEFAULT_FIELDS, limits=None):
                 if seen != stream['stored_events']:
                     raise invalid('EVENT_COUNT_MISMATCH')
                 return
+            # Digits never need JSON escaping, so a key's encoded size is the prefix's plus its digit count.
+            prefix = f"{file['source_root']}/{file['source_file']}:"
+            base = len(json.dumps(prefix, ensure_ascii=False).encode('utf-8')) + 1
             keys, key_bytes = [], 2
             for line in range(after + 1, min(end, after + limits.max_rows) + 1):
-                key = f"{file['source_root']}/{file['source_file']}:{line}"
-                cost = len(json.dumps(key, ensure_ascii=False).encode('utf-8')) + 1
+                cost = base + len(str(line))
                 if key_bytes + cost > limits.max_bytes:
                     break
-                keys.append(key)
+                keys.append(prefix + str(line))
                 key_bytes += cost
             if not keys:
                 raise ApiError(413, 'EVENT_TOO_LARGE', '이벤트 키가 조회 배치 크기를 초과했습니다.')
             expressions = {c: ('CAST(q.key AS INTEGER)+?' if c == 'line_no' else 'e.' + c) for c in fields}
-            # CROSS JOIN keeps the bounded key list outermost, then PK lookups.
-            join = (' FROM json_each(?) q CROSS JOIN parsed_event e'
-                    ' ON e.job_id=? AND e.event_id=q.value AND e.file_id=? ORDER BY CAST(q.key AS INTEGER)')
-            args = (encode_json(keys), context.job_id, file_id)
             costs = '+'.join('24' if c == 'line_no' else f'coalesce(length(CAST(e.{c} AS BLOB)),0)+24' for c in fields)
-            sizes = unit.fetchall('SELECT CAST(q.key AS INTEGER) AS ordinal,' + costs + ' AS bytes' + join, args)
-            take, used = len(keys), 0
-            for item in sizes:
-                if used + item['bytes'] > limits.max_bytes:
-                    take = item['ordinal']
+            # CROSS JOIN keeps the bounded key list outermost, then PK lookups. One pass: rows stream in line
+            # order with their size and stop at the byte limit, so rows past the cut never reach Python.
+            sql = ('SELECT ' + ','.join(expressions[c] + ' AS ' + c for c in fields) +
+                   ',CAST(q.key AS INTEGER) AS _ordinal,' + costs + ' AS _bytes'
+                   ' FROM json_each(?) q CROSS JOIN parsed_event e'
+                   ' ON e.job_id=? AND e.event_id=q.value AND e.file_id=? ORDER BY CAST(q.key AS INTEGER)')
+            params = ((after + 1,) if 'line_no' in fields else ()) + (encode_json(keys), context.job_id, file_id)
+            rows, take, used = [], len(keys), 0
+            for item in unit.iterate(sql, params):
+                if used + item['_bytes'] > limits.max_bytes:
+                    take = item['_ordinal']
                     break
-                used += item['bytes']
-            if sizes and take <= sizes[0]['ordinal']:
+                used += item['_bytes']
+                rows.append({c: item[c] for c in fields})
+            if not rows and take < len(keys):
                 raise ApiError(413, 'EVENT_TOO_LARGE', '단일 이벤트가 조회 배치 크기를 초과했습니다.')
-            selected = keys[:take]
-            params = ((after + 1,) if 'line_no' in fields else ()) + (encode_json(selected), context.job_id, file_id)
-            rows = unit.fetchall('SELECT ' + ','.join(expressions[c] + ' AS ' + c for c in fields) + join, params)
             after += take
             seen += len(rows)
+            # The last page settles the count in its own snapshot instead of opening one more.
+            done = after >= end
+            if done and seen != stream['stored_events']:
+                raise invalid('EVENT_COUNT_MISMATCH')
         if rows:
             yield rows
-        del rows, sizes, keys, selected
+        if done:
+            return
+        del rows, keys
