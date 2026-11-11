@@ -197,7 +197,9 @@
 
 /* -546: 접힌 비교 대상 요약 — 분석·정상 기준·공정이 폭의 1/3씩 같은 간격, 분석·정상 기준은 그 자리에서 바로 고른다 */
 .backend-patch-compact-summary.actual-heat-compact { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; }
-.actual-heat-compact dd { font-weight:400; }
+.actual-heat-compact dd { font-weight:400; min-width:0; }
+.actual-heat-compact .sherlog-select-trigger { width:100%; max-width:100%; }  /* 긴 분석 이름이 옆 칸을 덮지 않게 칸 폭에 맞춰 줄임 */
+.actual-heat-compact .sherlog-select-trigger > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 @media(max-width:800px) { .backend-patch-compact-summary.actual-heat-compact { grid-template-columns:1fr; } }
 /* -546: 펼친 비교 대상 — 분석·정상 기준 선택을 가로로 */
 .actual-heat-selects { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:var(--space-3); align-items:end; }
