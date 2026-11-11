@@ -47,7 +47,8 @@ export function ComparisonWorkspace({api,mode,job,refreshRequest=0,notify,onAnom
  const pickerId=useId(),[pickerOpen,setPickerOpen]=useState(true)
  useEffect(()=>{if(!s.heat)setPickerOpen(true)},[s.heat])
  useEffect(()=>{let active=true;void model.jobs().then(()=>{if(active&&job&&model.snapshot().jobs?.items.some(x=>x.job_id===job.job_id))void model.job(job.job_id)});return()=>{active=false;model.dispose()}},[model,job?.job_id])
- useEffect(()=>{setPick(null);setView('duration')},[s.heat])
+ // -546: 새 히트맵·항목을 바꾸면 왼쪽 맨 위 칸(첫 공정의 첫 항목)을 골라 둔다. 오른쪽 상세가 처음부터 보이게(원문은 읽지 않음, -537)
+ useEffect(()=>{setPick(s.heat?.cells.length?[0,0]:null);setView('duration')},[s.heat])
  useEffect(()=>{if(refreshSeen.current===refreshRequest)return;refreshSeen.current=refreshRequest;void model.jobs()},[model,refreshRequest])
  // -325: a new heatmap result is announced by moving to it
  const heatHeading=useRef<HTMLHeadingElement>(null)
@@ -90,7 +91,7 @@ export function ComparisonWorkspace({api,mode,job,refreshRequest=0,notify,onAnom
  {heat&&s.heat&&b&&<NewFindings heat={s.heat} picked={s.selected.length} source={s.source} onSource={(job,event)=>void model.source(job,event)} onClose={()=>model.clearSource()} onAnomaly={onAnomaly&&s.job?(processId?:string)=>onAnomaly(s.job!,processId):undefined}/>}
  {heat&&s.heat&&b&&<Card className="actual-comparison-panel" role="region" aria-label="실제 히트맵"><div className="actual-heatmap-heading"><div className="actual-heatmap-heading-copy"><h2 className="title-3" ref={heatHeading} tabIndex={-1}>실행별 기준 편차</h2><p className="caption">{b.recipe} · {b.process_type} · 정상 기준 v{b.version}</p></div></div>{/* -500: warnings는 항목마다 하나(low_sample_count:KEY#n)라 줄로 찍으면 히트맵 위에 쌓인다. 표본 부족은 고른 칸 상세에 */}{unavailable.length>0&&<p className="caption" role="note">σ 계산 불가 {unavailable.reduce((n,[,k])=>n+k,0)}칸 · {unavailable.map(([k,n])=>`${k} ${n}칸`).join(' · ')}</p>}
  {s.heat.cells.length?<div className="heat-layout"><div className="heat-main"><HeatmapGrid rows={s.selected.map(x=>({id:x.execution_id,label:processName(x)}))} columns={columns.map(x=>({...x,label:heatColumnLabel(x)}))} cellAt={cellAt} describe={(c,i)=>describe(c,columns[i])} selected={pick} onSelect={choose} after={<HeatmapLegend/>}
-  before={params.length>0&&<label className="heat-view-select">히트맵 항목<SherlogSelect value={shown} onChange={e=>{model.clearSource();setPick(null);setView(e.target.value)}}>{hasDuration&&<option value="duration">수행 시간 (공정 · Step)</option>}{params.map(k=><option key={k} value={k}>센서 · {k.slice(6).split(':').join(' ')}</option>)}</SherlogSelect></label>}/>
+  before={params.length>0&&<label className="heat-view-select">히트맵 항목<SherlogSelect value={shown} onChange={e=>{model.clearSource();setPick([0,0]);setView(e.target.value)}}>{hasDuration&&<option value="duration">수행 시간 (공정 · Step)</option>}{params.map(k=><option key={k} value={k}>센서 · {k.slice(6).split(':').join(' ')}</option>)}</SherlogSelect></label>}/>
  </div>
  <aside className="heat-detail"><div className="heat-detail-scroll">{cell&&run?<HeatCellDetail process={processName(run)} column={heatColumnLabel(cell)} cell={cell} item={item} version={b.version} format={v=>measured(v,item?.unit)} delta={v=>item?.unit==='ms'?patchSeconds(v,true):`${v>0?'+':''}${number(v)}`} reason={reason} deleted={b.deleted_sample_jobs.length} few={!!item&&s.heat.warnings.includes(`low_sample_count:${item.key}#${item.occurrence}`)}/>:pick?<p className="caption">관측값 없음</p>:null}</div></aside>
  </div>:<p>비교 결과 없음</p>}</Card>}
