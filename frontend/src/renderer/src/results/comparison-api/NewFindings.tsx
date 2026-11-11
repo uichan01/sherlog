@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDownIcon, ChevronRightIcon, FileTextIcon } from 'lucide-react'
+import { ChevronDownIcon, ChevronRightIcon, FileTextIcon, TriangleAlertIcon } from 'lucide-react'
 import type { ApiBaselineComparison, ApiSourceExcerpt } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
@@ -8,10 +8,12 @@ import { findingGroups, newFindingWarning } from './heatmapPresentation.ts'
 
 // -546: 정상 기준에 없던 로그·알람을 분석 대기 목록처럼 그룹마다 접고 편다(처음엔 접힘). 한 줄 = [뱃지] 이름 · 위치·횟수 · 원문 아이콘
 // 행이 없는 그룹은 제목 옆 개수(0)만 보이고 펼쳐도 아래에 아무것도 없다
-export function NewFindings({ heat, picked, source, onSource, onClose }: { heat: ApiBaselineComparison; picked: number; source: ApiSourceExcerpt | null; onSource: (job_id: string, event_id: string) => void; onClose: () => void }) {
+// onAnomaly: 오른쪽 위 아이콘으로 이 분석의 이상 분석 화면을 연다(없으면 아이콘도 없음)
+export function NewFindings({ heat, picked, source, onSource, onClose, onAnomaly }: { heat: ApiBaselineComparison; picked: number; source: ApiSourceExcerpt | null; onSource: (job_id: string, event_id: string) => void; onClose: () => void; onAnomaly?: () => void }) {
   const [opened, setOpened] = useState<string[]>([])
   const warned = heat.warnings.map(newFindingWarning).filter((x): x is string => !!x)
   return <Card className="actual-comparison-panel heat-findings" role="region" aria-label="정상 기준에 없던 로그·알람">
+    {onAnomaly && <Tooltip><TooltipTrigger asChild><Button className="heat-findings-anomaly" variant="outline" size="icon-sm" aria-label="이 분석의 이상 분석 보기" onClick={onAnomaly}><TriangleAlertIcon aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>이상 분석 보기</TooltipContent></Tooltip>}
     {warned.length > 0 && <p className="caption" role="note">{warned.join(' · ')}</p>}
     {!heat.baseline_processes ? <p>비교할 정상 기준 표본 없음</p> : findingGroups(heat).map(group => {
       const open = opened.includes(group.key), id = `heat-findings-${group.key}`

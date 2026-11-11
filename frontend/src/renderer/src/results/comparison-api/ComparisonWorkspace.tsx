@@ -32,7 +32,8 @@ const jobLabel=(x:ApiJobListItem)=>`${day(x.target_date)} · ${x.equipment_id} /
 const measured=(value:number|null,unit:string|undefined)=>unit==='ms'?patchSeconds(value):`${number(value)} ${unit&&unit!=='unknown'?unit:''}`.trim()  // -494: 기록되지 않은 단위(unknown)는 붙이지 않는다
 // -331: `job` only preselects the analysis; the sidebar opens the heatmap without one (it has its own select)
 // -541: notify = app toast (JobWatchModel)
-export function ComparisonWorkspace({api,mode,job,refreshRequest=0,notify}:{api:BackendApi;mode:'heatmap'|'comparison';job?:ApiJobProgress|null;onBack?:()=>void;refreshRequest?:number;notify?:(text:string)=>void}){
+// -546: onAnomaly = 고른 분석의 이상 분석 화면으로
+export function ComparisonWorkspace({api,mode,job,refreshRequest=0,notify,onAnomaly}:{api:BackendApi;mode:'heatmap'|'comparison';job?:ApiJobProgress|null;onBack?:()=>void;refreshRequest?:number;notify?:(text:string)=>void;onAnomaly?:(job:ApiJobListItem)=>void}){
  const [model]=useState(()=>new ComparisonModel(api)),s=useSyncExternalStore(model.subscribe,model.snapshot)
  const [pick,setPick]=useState<[number,number]|null>(null)  // -494: 고른 칸(공정 행, 항목 열)
  const [view,setView]=useState('duration')  // -494: 히트맵 항목. 기본은 공정·Step 수행 시간, 센서 파라미터는 하나씩 골라 본다
@@ -86,7 +87,7 @@ export function ComparisonWorkspace({api,mode,job,refreshRequest=0,notify}:{api:
  <Button disabled={s.busy||!b||!s.selected.length} onClick={async()=>{await model.heat();if(model.snapshot().heat)setPickerOpen(false)}}>히트맵 비교</Button>
  </div></Card>
  {/* -546: 히트맵과 같은 응답의 정상 기준에 없던 로그·알람. 원문은 행의 아이콘을 누를 때만 읽는다(-537처럼 자동으로 열지 않음) */}
- {heat&&s.heat&&b&&<NewFindings heat={s.heat} picked={s.selected.length} source={s.source} onSource={(job,event)=>void model.source(job,event)} onClose={()=>model.clearSource()}/>}
+ {heat&&s.heat&&b&&<NewFindings heat={s.heat} picked={s.selected.length} source={s.source} onSource={(job,event)=>void model.source(job,event)} onClose={()=>model.clearSource()} onAnomaly={onAnomaly&&s.job?()=>onAnomaly(s.job!):undefined}/>}
  {heat&&s.heat&&b&&<Card className="actual-comparison-panel" role="region" aria-label="실제 히트맵"><div className="actual-heatmap-heading"><div className="actual-heatmap-heading-copy"><h2 className="title-3" ref={heatHeading} tabIndex={-1}>실행별 기준 편차</h2><p className="caption">{b.recipe} · {b.process_type} · 정상 기준 v{b.version}</p></div></div>{/* -500: warnings는 항목마다 하나(low_sample_count:KEY#n)라 줄로 찍으면 히트맵 위에 쌓인다. 표본 부족은 고른 칸 상세에 */}{unavailable.length>0&&<p className="caption" role="note">σ 계산 불가 {unavailable.reduce((n,[,k])=>n+k,0)}칸 · {unavailable.map(([k,n])=>`${k} ${n}칸`).join(' · ')}</p>}
  {s.heat.cells.length?<div className="heat-layout"><div className="heat-main"><HeatmapGrid rows={s.selected.map(x=>({id:x.execution_id,label:processName(x)}))} columns={columns.map(x=>({...x,label:heatColumnLabel(x)}))} cellAt={cellAt} describe={(c,i)=>describe(c,columns[i])} selected={pick} onSelect={choose} after={<HeatmapLegend/>}
   before={params.length>0&&<label className="heat-view-select">히트맵 항목<SherlogSelect value={shown} onChange={e=>{model.clearSource();setPick(null);setView(e.target.value)}}>{hasDuration&&<option value="duration">수행 시간 (공정 · Step)</option>}{params.map(k=><option key={k} value={k}>센서 · {k.slice(6).split(':').join(' ')}</option>)}</SherlogSelect></label>}/>

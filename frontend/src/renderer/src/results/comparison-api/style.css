@@ -177,7 +177,9 @@
 }
 
 /* -546: 정상 기준에 없던 로그·알람 — 분석 대기 목록처럼 그룹마다 접고, 한 줄에 뱃지 · 이름 · 위치·횟수 · 원문 아이콘 */
-.heat-findings { display:grid; gap:var(--space-2); }
+.heat-findings { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:var(--space-3); row-gap:var(--space-2); }
+.heat-findings > * { grid-column:1; }
+.heat-findings > .heat-findings-anomaly { grid-column:2; grid-row:1; align-self:start; }  /* -546: 이상 분석으로 가는 아이콘은 오른쪽 위 */
 .heat-findings-group + .heat-findings-group { margin-top:var(--space-2); }
 .heat-findings-heading { margin:0; border-bottom:1px solid var(--line); }
 .heat-findings-heading button { display:flex; align-items:center; gap:var(--space-2); width:100%; padding:var(--space-2) 0; border:0; background:none; color:var(--fg); font:700 14px/20px var(--font-sans); text-align:left; cursor:pointer; }
