@@ -55,6 +55,7 @@ def test_default_admission_has_unknown_observation_and_waits_for_actual_executor
     client,runtime,_=prepared;r=create(client)
     assert r.status_code==202,r.text
     value=r.json();key=value['job_id']
+    assert len(key)==16 and int(key,16)>=0  # -512: 줄마다 반복되는 ID라 짧게 둔다
     assert value['status']=='queued' and value['stage']=='awaiting_executor' and value['started_at'] is None
     assert value['finished_at'] is None and value['files_total'] is None and value['files_done'] is None and value['lines_read'] is None
     assert client.get(r.headers['location']).json()==value and r.headers['cache-control']=='no-store'

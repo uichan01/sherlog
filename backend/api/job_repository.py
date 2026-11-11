@@ -86,7 +86,9 @@ class JobRepository:
             baseline = unit.fetchone('SELECT module_id,profile_version,recipe,process_type FROM normal_baseline WHERE baseline_id=?',(choice.baseline_id,))
             if baseline is None or tuple(baseline[k] for k in ('module_id','profile_version','recipe','process_type')) != (module_id,body.profile_version,choice.recipe,choice.process_type):
                 raise ApiError(409,'BASELINE_SCOPE_MISMATCH','정상 기준의 모듈·프로파일·레시피·공정 종류를 확인하세요.')
-        job_id = secrets.token_hex(16)
+        # -512: 작업 ID는 이벤트·실행·연결 행과 그 색인마다 반복된다(실제 규모 하루 약 1,150만 번). 32자면 그것만 약 370MB다.
+        # 무작위 64비트(16자)로도 한 PC의 작업 이력에서 겹칠 일이 없고, 겹치면 기본 키가 막아 작업 접수가 실패한다(조용히 섞이지 않는다)
+        job_id = secrets.token_hex(8)
         unit.execute('INSERT INTO analysis_job(job_id,profile_version,module_id,target_date,status,stage,config_json,error_json,created_at) VALUES (?,?,?,?,?,?,?,?,?)',
                      (job_id,body.profile_version,module_id,body.target_date,'queued',stage,encode_json(config),
                       encode_json({'issues':issues}) if issues else None,now()))

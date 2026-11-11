@@ -274,7 +274,9 @@ class FilePipeline:
         for key, file in sorted(unique.items()):
             if key in ids:
                 continue
-            file_id = uuid5(NAMESPACE_URL, '\0'.join((self.context.job_id, *key))).hex
+            # -512: 파일 ID는 이벤트 행과 시각 색인에 줄마다 들어간다. 앞 16자(64비트)면 한 작업의 파일 수천 개에서 겹치지 않고,
+            # 겹치면 (job_id, file_id) 기본 키가 막아 그 작업이 실패한다
+            file_id = uuid5(NAMESPACE_URL, '\0'.join((self.context.job_id, *key))).hex[:16]
             await self.context.put_file(dict(file_id=file_id, source_root=file.source_root, source_file=file.source_file,
                                              log_type=file.log_type, size_bytes=file.size, mtime=file.mtime,
                                              read_offset=0, line_count=0, state='pending', stats=None, error=None))
