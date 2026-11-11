@@ -199,3 +199,5 @@
 .backend-patch-compact-summary.actual-heat-compact { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; }
 .actual-heat-compact dd { font-weight:400; }
 @media(max-width:800px) { .backend-patch-compact-summary.actual-heat-compact { grid-template-columns:1fr; } }
+/* -546: 펼친 비교 대상 — 분석·정상 기준 선택을 가로로 */
+.actual-heat-selects { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:var(--space-3); align-items:end; }
