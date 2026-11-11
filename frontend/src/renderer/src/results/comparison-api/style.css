@@ -186,7 +186,7 @@
 .heat-findings-heading svg { width:16px; height:16px; color:var(--fg-secondary); flex-shrink:0; }
 .heat-findings-count { margin-left:var(--space-1); padding:0 6px; border-radius:999px; background:var(--surface-subtle); color:var(--fg-secondary); font-size:12px; font-weight:600; }
 .heat-findings-list { list-style:none; margin:0; padding:0; max-height:264px; overflow:auto; }
-.heat-findings-list li { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:var(--space-3); padding:var(--space-1) 0; border-top:1px solid var(--line); }
+.heat-findings-list li { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto auto; align-items:center; gap:var(--space-3); padding:var(--space-1) 0; border-top:1px solid var(--line); }
 .heat-findings-list li:first-child { border-top:0; }
 .heat-findings-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:600; }
 .heat-findings-meta { color:var(--fg-tertiary); font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -195,7 +195,7 @@
 .heat-finding-badge.is-error { background:var(--danger-weak); color:var(--danger); }
 .heat-finding-badge.is-warn { background:var(--warning-weak); color:var(--warning); }
 .heat-finding-badge.is-alarm { background:var(--accent-weak); color:var(--accent); }
-@media(max-width:760px) { .heat-findings-list li { grid-template-columns:auto minmax(0,1fr) auto; } .heat-findings-meta { grid-column:2 / 3; white-space:normal; } }
+@media(max-width:760px) { .heat-findings-list li { grid-template-columns:auto minmax(0,1fr) auto auto; } .heat-findings-meta { grid-column:2 / 3; white-space:normal; } }
 
 /* -546: 접힌 비교 대상 요약 — 분석·정상 기준·공정이 폭의 1/3씩 같은 간격, 분석·정상 기준은 그 자리에서 바로 고른다 */
 .backend-patch-compact-summary.actual-heat-compact { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; }

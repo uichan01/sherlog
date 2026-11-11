@@ -274,24 +274,24 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     else if(viewedState?.id!==id)setViewedJob(new BackendJobModel(window.sherlog.backend,null,id))
     setStep('backend-job')
   }
-  function showActualResult(job:ApiJobProgress,section:ResultSection='results') {
+  function showActualResult(job:ApiJobProgress,section:ResultSection='results',processExecutionId?:string) {
     setActualResult(structuredClone(job))
     setResultSection(resultNames[section])
-    setResultNavigation(value=>({section,sequence:value.sequence+1}))
+    setResultNavigation(value=>({section,sequence:value.sequence+1,...(section==='anomaly'&&processExecutionId?{processExecutionId}:{})}))
     setStep('backend-results')
   }
-  // -546: 기준 비교에서 고른 분석의 이상 분석으로(실패하면 알림만, 화면은 그대로)
-  const openAnomaly=(job:ApiJobListItem)=>{void openActualHistory(job,true,'anomaly').catch(error=>jobWatch?.notify(error instanceof Error?error.message:'이상 분석 열기 실패'))}
+  // -546: 기준 비교에서 고른 분석의 이상 분석으로, 공정을 주면 그 공정의 이상 분석으로(실패하면 알림만, 화면은 그대로)
+  const openAnomaly=(job:ApiJobListItem,processExecutionId?:string)=>{void openActualHistory(job,true,'anomaly',processExecutionId).catch(error=>jobWatch?.notify(error instanceof Error?error.message:'이상 분석 열기 실패'))}
   // -527: the job panel and toast open a job's result or status; failures surface on the screen they open
   function openFromActivity(job:ApiJobListItem,wantResult:boolean) { return openActualHistory(job,wantResult).catch(()=>openActualStatus(job.job_id)) }
-  async function openActualHistory(job:ApiJobListItem,wantResult:boolean,section:ResultSection='results') {
+  async function openActualHistory(job:ApiJobListItem,wantResult:boolean,section:ResultSection='results',processExecutionId?:string) {
     if(!window.sherlog?.backend)throw Error('백엔드 연결이 필요함')
     if(wantResult){
       const response=await window.sherlog.backend.getJob({path:{job_id:job.job_id}})
       if(!response.ok)throw Error(response.status===404?'서버에서 작업 찾기 실패':'작업 결과 상태 확인 실패 · 다시 조회 필요')
       if(response.data.job_id!==job.job_id)throw Error('다른 작업의 응답')
       realHistory?.observe(response.data)
-      if(['completed','failed','cancelled'].includes(response.data.status)){showActualResult(response.data,section);seenJob(job.job_id);return}
+      if(['completed','failed','cancelled'].includes(response.data.status)){showActualResult(response.data,section,processExecutionId);seenJob(job.job_id);return}
     }
     openActualStatus(job.job_id)
     if(!activeJob(job))seenJob(job.job_id)
