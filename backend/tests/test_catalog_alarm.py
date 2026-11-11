@@ -135,7 +135,7 @@ def test_actual_alarm_directory_access_denial_is_not_empty(alarms):
 ])
 def test_alarm_lookup_errors_never_become_empty_success(alarms, monkeypatch, kind, status, code):
     client, runtime, _, _ = alarms
-    async def failure(payload):
+    async def failure(payload, **_):
         assert payload['pm'] == 'alarm'
         return {'error': kind}
     monkeypatch.setattr(runtime.catalog.runner, 'run', failure)
@@ -184,7 +184,7 @@ def test_alarm_unregistered_during_lookup_rejects_late_result(alarms, monkeypatc
     _, runtime, _, _ = alarms
     async def run():
         started, release = asyncio.Event(), asyncio.Event()
-        async def delayed(payload):
+        async def delayed(payload, **_):
             started.set()
             await release.wait()
             return {'data': {'items': [], 'identity': []}}

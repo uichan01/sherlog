@@ -137,7 +137,9 @@ class CatalogService:
         if snapshot is not None and snapshot.context != context:
             stale()
         result = await self.runner.run({'operation': operation, 'template': template, 'pm': pm,
-                                        'month': month, 'target_date': target_date, 'profile': profile})
+                                        'month': month, 'target_date': target_date, 'profile': profile},
+                                       # -549: 달력 한 달은 날짜 30개를 확인해 Wi-Fi 공유에서 2~3초, 지연이 튀면 5초를 넘었다. 화면 요청 제한(10초) 안 여유
+                                       timeout=8 if operation == 'dates' else None)
         data = self._result(result, cursor=cursor is not None)
         if cursor is not None:
             # It may have expired/been evicted while filesystem work was in flight.
