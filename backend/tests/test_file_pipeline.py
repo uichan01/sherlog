@@ -376,6 +376,9 @@ def test_cancel_or_shutdown_while_real_data_is_busy_reaps_children_and_keeps_com
     runtime.jobs.executor=executor
     key=create(client,profile_version=value.version_id).json()['job_id']
     assert entered.wait(10),'second DATA file did not start'
+    # -552: DATA now runs ahead of storage, so a started second file no longer means the first is committed
+    deadline=time.monotonic()+10
+    while len(rows(runtime,'parsed_event'))<2 and time.monotonic()<deadline:time.sleep(.05)
     async def finish():
         if shutdown:await runtime.jobs.close()
         else:
@@ -402,3 +405,10 @@ def test_unsupported_window_is_rejected_before_metadata_work(stage_ready,start,e
             with pytest.raises(ApiError) as error:await pipeline.read_window(start,end)
             assert error.value.code=='INVALID_OBSERVATION_RANGE'
     call(client,execute)
+
+
+def test_parse_workers_use_up_to_four_alone_and_split_cpus_between_concurrent_jobs():
+    from api.file_pipeline import parse_workers
+    assert parse_workers(1, cpus=16)==min(runner.DEFAULT_WORKERS,16)
+    assert parse_workers(3, cpus=8)==min(runner.DEFAULT_WORKERS,2)
+    assert parse_workers(3, cpus=2)==1  # never 0 workers
