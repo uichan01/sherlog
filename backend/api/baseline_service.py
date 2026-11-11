@@ -60,10 +60,10 @@ def patch_rows(before, after, n_before, n_after, seen=({}, {})):
                                         tuple('' if x is None else str(x) for x in kv[0])))
 
 
-def earliest(first, key, row, job_id):
-    """-545: keep {key: (ts, job_id, event_id)} of the earliest row, so a found row opens its first line (event ids
-    repeat across jobs)."""
-    value = (ts_micros(row['ts']), job_id, row['event_id'])
+def earliest(first, key, row, job_id, processes):
+    """-545: keep {key: (ts, job_id, event_id, execution_id)} of the earliest row, so a found row opens its first line
+    (event ids repeat across jobs) and the process it was inside (the first by id when windows overlap)."""
+    value = (ts_micros(row['ts']), job_id, row['event_id'], min(e for j, e in processes if j == job_id))
     if key not in first or value < first[key]:
         first[key] = value
 
@@ -363,7 +363,8 @@ class BaselineService:
                                       key=lambda kn: (-kn[1], tuple('' if x is None else str(x) for x in kn[0])))
                         if len(rows) > MAX_PATCH_ROWS:
                             warnings.append(f'{name}_truncated:{len(rows)}')
-                        out.extend(dict(zip(fields, k), count=n, processes=len(seen[i][k]), job_id=first[i][k][1], event_id=first[i][k][2])
+                        out.extend(dict(zip(fields, k), count=n, processes=len(seen[i][k]), job_id=first[i][k][1], event_id=first[i][k][2],
+                                        execution_id=first[i][k][3])
                                    for k, n in rows[:MAX_PATCH_ROWS])
                     # an alarm row also carries its earliest ACT's Severity and message, as written (500 rows at most)
                     acts = {}
@@ -384,7 +385,7 @@ class BaselineService:
     def _inside_counts(self, unit, refs):
         """-545: processes [(job_id, execution_id)] -> (counts, seen, first, alarm_unobserved) by the -307 patch rule.
 
-        counts/seen/first are ([0] incidents, [1] alarms, [2] WARN/ERROR lines); first[i][key] = (ts, job_id, event_id) of
+        counts/seen/first are ([0] incidents, [1] alarms, [2] WARN/ERROR lines); first[i][key] = (ts, job_id, event_id, execution_id) of
         the earliest trigger or line inside the processes, so a row opens its own source.
         """
         counts, seen, first, unobserved = ({}, {}, {}), ({}, {}, {}), ({}, {}, {}), False
@@ -609,7 +610,7 @@ class BaselineService:
         """WARN/ERROR lines of one job inside the picked processes (alarm lines excluded, they are in alarms), added to
         counts {(pm, submodule, level, template): n} and seen {key: picked processes}. The next day's process files the
         job also stores are outside the picked windows, so the -298 observation_end cut is not needed any more.
-        first (-545), when given, keeps {key: (ts, job_id, event_id)} of the earliest line.
+        first (-545), when given, keeps {key: (ts, job_id, event_id, execution_id)} of the earliest line.
         """
         templates = {}
         for r in unit.fetchall('''SELECT event_id,pm,submodule,level,message,json_extract(attrs_json,'$.error') AS error,ts
@@ -624,12 +625,12 @@ class BaselineService:
                 counts[key] = counts.get(key, 0) + 1
                 seen.setdefault(key, set()).update(processes)
                 if first is not None:
-                    earliest(first, key, r, job_id)
+                    earliest(first, key, r, job_id, processes)
 
     def _patch_counts(self, unit, job_id, inside, counts, seen, first=None):
         """Stored candidates of one job whose trigger time is inside the picked processes, added to counts/seen:
         [0] incidents {-181 key: repeat_count}, [1] alarms {(pm, alarm_id): episodes} (the trigger is the ACT).
-        first (-545), when given, keeps first[i][key] = (ts, job_id, event_id) of the earliest trigger."""
+        first (-545), when given, keeps first[i][key] = (ts, job_id, event_id, execution_id) of the earliest trigger."""
         rows = unit.fetchall('''SELECT i.candidate_type,i.metrics_json,e.event_id,e.ts,e.pm,e.submodule,e.function,e.message,e.attrs_json
             FROM incident i JOIN incident_evidence v ON v.job_id=i.job_id AND v.incident_id=i.incident_id AND v.role='trigger'
             JOIN parsed_event e ON e.job_id=v.job_id AND e.event_id=v.event_id WHERE i.job_id=?''', (job_id,))
@@ -648,7 +649,7 @@ class BaselineService:
             counts[i][key] = counts[i].get(key, 0) + count
             seen[i].setdefault(key, set()).update(processes)
             if first is not None:
-                earliest(first[i], key, r, job_id)
+                earliest(first[i], key, r, job_id, processes)
 
     def detail(self, baseline_id):
         with self.database.reader() as unit, self.budget(unit):

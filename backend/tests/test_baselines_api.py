@@ -646,10 +646,10 @@ def test_compare_names_alarms_and_lines_never_seen_in_the_baseline_samples(prepa
                             'BaselineComparison')
     got = compare()
     assert (got['baseline_processes'], got['warnings']) == (2, ['low_sample_count:process#1'])  # the baseline's own
-    assert got['new_alarms'] == [dict(pm='Module1', alarm_id='160697', count=2, processes=2, job_id='j2', event_id=found['act'],
+    assert got['new_alarms'] == [dict(pm='Module1', alarm_id='160697', count=2, processes=2, job_id='j2', event_id=found['act'], execution_id='q1',
                                       severity='2', message='V_ITK Hardware Interlock')]  # the earliest ACT's, as written
     assert got['new_events'] == [dict(pm='Module1', submodule='sub1', level='WARN', template='valve stuck <*>',
-                                      count=2, processes=1, job_id='j2', event_id=found['valve'])]
+                                      count=2, processes=1, job_id='j2', event_id=found['valve'], execution_id='q2')]
     runtime.database.write(lambda u: u.execute("DELETE FROM log_file WHERE job_id='j1' AND log_type='alarm'"))
     assert compare()['warnings'][1:] == ['alarm_unobserved:baseline']
     assert c.delete('/api/jobs/j1', params=dict(detach_baselines='true')).status_code == 204

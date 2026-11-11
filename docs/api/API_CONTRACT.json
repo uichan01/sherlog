@@ -11787,6 +11787,11 @@
             "minLength": 1,
             "description": "비교 공정 안의 가장 이른 줄(알람은 ACT 줄). 원문 열기에 쓴다."
           },
+          "execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "그 줄이 든 비교 공정의 실행 ID(창이 겹치면 ID가 앞선 것). 공정별 이상 분석으로 갈 때 쓴다."
+          },
           "severity": {
             "anyOf": [
               {
@@ -11817,6 +11822,7 @@
           "processes",
           "job_id",
           "event_id",
+          "execution_id",
           "severity",
           "message"
         ]
@@ -11875,6 +11881,11 @@
             "type": "string",
             "minLength": 1,
             "description": "비교 공정 안의 가장 이른 줄(알람은 ACT 줄). 원문 열기에 쓴다."
+          },
+          "execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "그 줄이 든 비교 공정의 실행 ID(창이 겹치면 ID가 앞선 것). 공정별 이상 분석으로 갈 때 쓴다."
           }
         },
         "required": [
@@ -11885,7 +11896,8 @@
           "count",
           "processes",
           "job_id",
-          "event_id"
+          "event_id",
+          "execution_id"
         ]
       },
       "ModuleComparisonRequest": {
