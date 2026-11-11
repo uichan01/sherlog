@@ -65,27 +65,36 @@ def _reachable_root(template: str) -> Path:
     return base
 
 
-def list_dates(template: str) -> List[str]:
-    """로그가 있는 날짜(YYYYMMDD)를 오름차순으로. 폴더·파일 이름만 본다."""
+def list_dates(template: str, month: Optional[str] = None) -> List[str]:
+    """로그가 있는 날짜(YYYYMMDD)를 오름차순으로. 폴더·파일 이름만 본다. month(YYYYMM)를 주면 그 달만 본다."""
+    return [date for date, _ in dated_paths(template, month)]
+
+
+def dated_paths(template: str, month: Optional[str] = None) -> List[Tuple[str, os.stat_result]]:
+    """list_dates와 같은 날짜와 그 경로의 stat. 경로 조회 작업자가 식별값에 다시 stat하지 않게 함께 준다(-549).
+
+    날짜마다 경로 종류를 stat하므로 달을 먼저 거른다. 공유 경로(Wi-Fi SMB)에서 2년 치 729개를 모두 stat하면
+    날짜당 7~54ms라 한 달 달력 조회가 경로 조회 제한(5초)을 넘었다.
+    """
     prefix, suffix = _split(template)
     base = _reachable_root(template)
     head = Path(prefix + "x").name[:-1]  # `{날짜}` 바로 앞, 같은 이름 안의 글자(예: "log_")
-    dates = set()
+    dates = {}
     for child in base.iterdir():
         date = child.name[len(head) : len(head) + 8]
-        if child.name.startswith(head) and re.fullmatch(r"\d{8}", date):
+        if child.name.startswith(head) and re.fullmatch(r"\d{8}", date) and (month is None or date.startswith(month)):
             try:
                 datetime.strptime(date, '%Y%m%d')
             except ValueError:
                 continue
             try:
-                mode = os_path(prefix + date + suffix).stat().st_mode
+                info = os_path(prefix + date + suffix).stat()
             except FileNotFoundError:
                 continue
-            if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+            if not (stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode)):
                 raise OSError('Unsupported log path kind.')
-            dates.add(date)
-    return sorted(dates)
+            dates[date] = info
+    return sorted(dates.items())
 
 
 def list_files(template: str, date: str, profile: Optional[ParsingProfile], source_root: str) -> List[LogFile]:

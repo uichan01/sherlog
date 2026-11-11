@@ -95,6 +95,24 @@ def test_file_that_vanishes_while_listing_is_skipped(tmp_path, monkeypatch, erro
         assert [f.source_file for f in list_files(str(tmp_path / "{날짜}"), "20261006", PROFILE, "Module1")] == listed
 
 
+def test_month_calendar_checks_only_that_months_dates(tmp_path, monkeypatch):
+    # -549: 공유 경로에서는 날짜 폴더 stat 하나가 수~수십 ms다. 한 달 달력이 2년 치 날짜를 모두 stat하면 5초를 넘는다
+    for date in ("20261006", "20261031", "20261101", "20251006"):
+        (tmp_path / date / "PM1").mkdir(parents=True)
+    template = str(tmp_path / "{날짜}" / "PM1")
+    checked = []
+    real_stat = Path.stat
+
+    def counted(self, *args, **kwargs):
+        checked.append(self.parent.name)
+        return real_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", counted)
+    assert list_dates(template, "202610") == ["20261006", "20261031"]
+    assert set(checked) - {tmp_path.name, tmp_path.parent.name} <= {"20261006", "20261031"}
+    assert list_dates(template) == ["20251006", "20261006", "20261031", "20261101"]
+
+
 def test_today_and_yesterday_ask_each_file_for_its_size(tmp_path, monkeypatch):
     # -510: Windows 폴더 목록은 설비가 열어 둔 파일의 크기를 닫힐 때까지 옛 값으로 준다(실측 51,000 → 실제 58,000).
     # 그 값으로 목록을 만들면 읽을 때 SOURCE_CHANGED로 작업이 실패한다. 쓰는 중일 수 있는 오늘·어제 폴더는 파일마다 묻는다
