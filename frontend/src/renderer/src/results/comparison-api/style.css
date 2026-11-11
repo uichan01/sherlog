@@ -185,6 +185,7 @@
 .heat-findings-heading button { display:flex; align-items:center; gap:var(--space-2); width:100%; padding:var(--space-2) 0; border:0; background:none; color:var(--fg); font:700 14px/20px var(--font-sans); text-align:left; cursor:pointer; }
 .heat-findings-heading svg { width:16px; height:16px; color:var(--fg-secondary); flex-shrink:0; }
 .heat-findings-count { margin-left:var(--space-1); padding:0 6px; border-radius:999px; background:var(--surface-subtle); color:var(--fg-secondary); font-size:12px; font-weight:600; }
+.heat-findings-count.is-some { background:var(--accent-weak); color:var(--accent); }  /* 1개 이상이면 선택 색(옅은 파랑). 빨강은 ERROR 뱃지와 겹쳐 쓰지 않음, 0개는 회색 */
 .heat-findings-list { list-style:none; margin:0; padding:0; max-height:264px; overflow:auto; }
 .heat-findings-list li { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto auto; align-items:center; gap:var(--space-3); padding:var(--space-1) 0; border-top:1px solid var(--line); }
 .heat-findings-list li:first-child { border-top:0; }

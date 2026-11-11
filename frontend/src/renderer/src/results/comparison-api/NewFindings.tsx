@@ -19,7 +19,7 @@ export function NewFindings({ heat, picked, source, onSource, onClose, onAnomaly
       const open = opened.includes(group.key), id = `heat-findings-${group.key}`
       return <section key={group.key} className="heat-findings-group">
         <h2 className="heat-findings-heading"><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpened(open ? opened.filter(x => x !== group.key) : [...opened, group.key])}>
-          {open ? <ChevronDownIcon aria-hidden="true" /> : <ChevronRightIcon aria-hidden="true" />}{group.title}<span className="heat-findings-count">{group.rows.length}</span></button></h2>
+          {open ? <ChevronDownIcon aria-hidden="true" /> : <ChevronRightIcon aria-hidden="true" />}{group.title}<span className={`heat-findings-count${group.rows.length ? ' is-some' : ''}`}>{group.rows.length}</span></button></h2>
         {open && group.rows.length > 0 && <div id={id}><ul className="heat-findings-list">{group.rows.map(x => {
           const shown = source?.job_id === x.job_id && source.event_id === x.event_id
           return <li key={`${x.job_id}:${x.event_id}`}>
