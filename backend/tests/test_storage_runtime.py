@@ -90,6 +90,12 @@ def test_normal_policy_is_explicit_and_applied_to_writer_and_every_reader(tmp_pa
         DatabaseSettings(tmp_path, synchronous='OFF')
 
 
+def test_only_the_single_writer_gets_the_large_page_cache(tmp_path):
+    with Database(DatabaseSettings(tmp_path)) as db:
+        cache = db._submit(lambda: db._connection.execute('PRAGMA cache_size').fetchone()[0]).result()
+        assert cache == -database_module.WRITER_CACHE_KIB
+
+
 def test_constraint_midway_rolls_back_every_insert_even_if_callback_catches_it(database):
     def operation(unit):
         insert_profile(unit)

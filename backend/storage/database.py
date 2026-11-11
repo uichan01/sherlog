@@ -16,6 +16,7 @@ from storage.ownership import OwnerLock, ensure_single_file, local_directory
 
 SCHEMA = Path(__file__).with_name('schema.sql')
 SCHEMA_VERSION = 3
+WRITER_CACHE_KIB = 64 * 1024
 T = TypeVar('T')
 
 
@@ -192,6 +193,10 @@ class Database:
             connection.execute('PRAGMA synchronous=' + self.settings.synchronous)
             if connection.execute('PRAGMA foreign_keys').fetchone()[0] != 1:
                 raise StorageError('DB_UNSUPPORTED_SQLITE')
+            if not readonly:
+                # -553: the day's event inserts and execution_id fill touch time-ordered index pages all
+                # over the file; the 2 MiB default cache re-reads them. Only the single writer gets 64 MiB.
+                connection.execute(f'PRAGMA cache_size=-{WRITER_CACHE_KIB}')
             if readonly:
                 connection.execute('PRAGMA query_only=ON')
                 if check_wal and connection.execute('PRAGMA journal_mode').fetchone()[0] != 'wal':
