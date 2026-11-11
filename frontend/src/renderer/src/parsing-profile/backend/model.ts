@@ -3,12 +3,14 @@ import type { ApiParsingProfile, ApiProfileRecord, ApiProfileSummaryPage, ApiPro
 import type { LogSelection } from '../../log-selection/types.ts'
 import { manualError, type ManualError } from './manualErrors.ts'
 
-export type ProfileApi = Pick<BackendApi,'getSettings'|'listProfiles'|'getProfile'|'createProfile'|'replaceProfileDraft'|'validateProfile'|'approveProfile'|'deleteProfile'>
+export type ProfileApi = Pick<BackendApi,'getSettings'|'listProfiles'|'getProfile'|'createProfile'|'importProfile'|'replaceProfileDraft'|'validateProfile'|'approveProfile'|'deleteProfile'>
 export type StatusFilter = '' | 'draft' | 'validated' | 'approved'
 class RequestError extends Error { code: string; response?: Extract<BackendResult<never>,{ok:false}>['error']; constructor(code: string,message: string,response?: Extract<BackendResult<never>,{ok:false}>['error']){super(message);this.code=code;this.response=response} }
 const messages: Record<string,string> = {EDIT_CONFLICT:'프로파일 변경됨. 다시 조회 필요',REVALIDATION_REQUIRED:'다시 검증 필요',CURSOR_STALE:'목록 변경됨. 다시 조회 필요',BUSY:'다른 검증 진행 중',QUERY_BUDGET_EXCEEDED:'검증 시간 초과',BACKEND_NOT_READY:'분석 엔진 준비 안 됨',BACKEND_REQUEST_FAILED:'분석 엔진 연결 끊김',RESOURCE_NOT_FOUND:'프로파일·모듈 없음',VALIDATION_ERROR:'요청 형식 오류. 앱 재시작 필요'}
 // -394: what a manual registration's refusal means for the person who typed the rules
 const createMessages: Record<string,string> = {VALIDATION_ERROR:'규칙 JSON 검사 실패',RESOURCE_IN_USE:'같은 이름·버전 있음'}
+// -555: the Windows 7 tool's profile.json must be its untouched AI draft
+const importMessages: Record<string,string> = {VALIDATION_ERROR:'도구 결과 형식 확인 필요 (profile.json · AI 출처 · 초안 · 1MiB 이하)',RESOURCE_IN_USE:'같은 이름·버전 있음'}
 function result<T>(response: BackendResult<T>, own: Record<string,string> = {}): T {if(response.ok)return response.data;const error=response.error,details=(error.details||[]).slice(0,5).map(item=>[item.field,item.reason].filter(Boolean).join(': ')).join(' · '),message=own[error.code]||messages[error.code]||`프로파일 요청 실패 (${error.code})`;throw new RequestError(error.code,`${message}${details?` · 서버 검사: ${details}`:''}`,error)}
 function tagged<T>(response: BackendResult<T>, own?: Record<string,string>) {const value=result(response,own);if(!response.ok||!response.etag)throw Error('다시 조회 필요');return {value,etag:response.etag}}
 export function reportAllows(validation: ApiProfileValidation | null) {
@@ -77,6 +79,15 @@ export class BackendProfileModel {
       if(!this.matches(saved.value,profile))throw Error('저장 응답 불일치')
       this.detailSerial++;this.patch({record:structuredClone(saved.value),selectedId:saved.value.profile_version,etag:saved.etag,working:false,error:'',conflict:false,live:null,fresh:false,warningsAccepted:false,notice:'저장함. 표본 확인 중'});await this.load();await this.validate();return ''
     }catch(error){if(serial===this.mutationSerial)this.patch({working:false,manualError:manualError(error instanceof RequestError&&error.response?error.response:{code:'SAVE_FAILED',message:'',details:[],retryable:false,request_id:''},profile.log_types)});return error instanceof Error?error.message:'프로파일 저장 실패'}
+  }
+  // -555: an AI candidate the Windows 7 tool made. Saved as an AI draft and checked here like the app's own; a refusal keeps the selection.
+  async importTool(profile:ApiParsingProfile,report:Record<string,unknown>|null):Promise<string>{
+    if(this.busy())return '요청이 진행 중'
+    const serial=++this.mutationSerial;this.patch({working:true,notice:''})
+    try {const saved=tagged(await this.api.importProfile({body:{profile:structuredClone(profile),report:structuredClone(report)}}),importMessages);if(serial!==this.mutationSerial)return ''
+      if(!this.matches(saved.value,profile)||saved.value.profile.source!=='llm')throw Error('저장 응답 불일치')
+      this.detailSerial++;this.patch({record:structuredClone(saved.value),selectedId:saved.value.profile_version,etag:saved.etag,working:false,error:'',conflict:false,live:null,fresh:false,warningsAccepted:false,notice:'가져옴. 표본 확인 중'});await this.load();await this.validate();return ''
+    }catch(error){if(serial===this.mutationSerial)this.patch({working:false});return error instanceof Error?error.message:'도구 결과 가져오기 실패'}
   }
   private matches(saved:ApiProfileRecord,profile:ApiParsingProfile){return saved.profile.status==='draft'&&saved.profile.name===profile.name&&saved.profile.version===profile.version&&saved.profile.source===profile.source&&saved.validation===null}
   async validate(full=false){

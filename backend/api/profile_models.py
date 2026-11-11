@@ -60,11 +60,11 @@ class ProfileValidationRequest(ApiModel):
     full: bool = Field(default=False, json_schema_extra={'default': False})
 
 
-def draft_schema(schema, manual=False):
+def draft_schema(schema, source=None):
     ref = schema.pop('$ref')
     properties = {'status': {'const': 'draft'}}
-    if manual:
-        properties['source'] = {'const': 'manual'}
+    if source:
+        properties['source'] = {'const': source}
     schema['allOf'] = [{'$ref': ref}, {'properties': properties}]
 
 
@@ -86,10 +86,31 @@ class ProfileDraftWrite(ApiModel):
 
 
 class ProfileCreate(ProfileDraftWrite):
-    profile: ParsingProfile = Field(json_schema_extra=lambda schema: draft_schema(schema, manual=True))
+    profile: ParsingProfile = Field(json_schema_extra=lambda schema: draft_schema(schema, 'manual'))
 
     @model_validator(mode='after')
     def manual_only(self):
         if self.profile.source != 'manual':
             raise ValueError('Manual source required.')
+        return self
+
+
+IMPORT_PROFILE_BYTES = 1024 * 1024  # an app proposal's profile_json has the same cap (ProposalOutput)
+IMPORT_REPORT_BYTES = 64 * 1024
+
+
+class ProfileImport(ProfileDraftWrite):
+    """-555: a candidate the Windows 7 tool (-551) made with the app's AI flow; stored as an AI draft and validated again here."""
+    profile: ParsingProfile = Field(json_schema_extra=lambda schema: draft_schema(schema, 'llm'))
+    report: dict | None = Field(default=None, description='도구의 report.json. 출처 표시용으로 정해진 항목만 남기며 검증·승인에 쓰지 않는다')
+
+    @model_validator(mode='after')
+    def tool_candidate(self):
+        if self.profile.source != 'llm':
+            raise ValueError('AI source required.')
+        # UTF-8 bytes, not characters: Korean text is up to three bytes a character
+        if len(json.dumps(self.profile.model_dump(mode='json'), ensure_ascii=False).encode('utf-8')) > IMPORT_PROFILE_BYTES:
+            raise ValueError('Profile too large.')
+        if self.report is not None and len(json.dumps(self.report, ensure_ascii=False, allow_nan=False).encode('utf-8')) > IMPORT_REPORT_BYTES:
+            raise ValueError('Report too large.')
         return self
