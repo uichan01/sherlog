@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import re
 from typing import Annotated, Literal
 from urllib.parse import urlencode
@@ -8,8 +9,8 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from api.catalog_routes import connected
 from api.errors import ApiError
 from api.models import ErrorResponse
-from api.profile_models import ProfileCreate, ProfileDraftWrite, ProfileRecord, ProfileSummaryPage, ProfileValidation, ProfileValidationRequest
-from api.profile_repository import public_record, record_tag
+from api.profile_models import ProfileCreate, ProfileDraftWrite, ProfileImport, ProfileRecord, ProfileSummaryPage, ProfileValidation, ProfileValidationRequest
+from api.profile_repository import imported_generation, public_record, record_tag
 from api.profile_service import ProfileService
 from api.proposal_models import ProfileProposalRequest, ProfileProposalProgress
 from api.runtime import get_runtime
@@ -25,7 +26,7 @@ Version = Annotated[str,Query(min_length=1)]
 
 async def profile_input(request: Request):
     path = request.url.path
-    if path in ('/api/profiles','/api/profiles/proposals'):
+    if path in ('/api/profiles','/api/profiles/proposals','/api/profiles/imports'):
         allowed = {'status','limit','cursor'} if request.method == 'GET' else set()
     elif path == '/api/profiles/proposals/progress':
         allowed = {'progress_id'}
@@ -71,6 +72,18 @@ def list_profiles(response: Response,service: Service,
              dependencies=[Depends(profile_input)],responses={**ERRORS,201:{'headers':{'ETag':{'schema':{'type':'string'}},'Location':{'schema':{'type':'string'}}}}})
 async def create_profile(body: ProfileCreate,response: Response,service: Service):
     row = await service.repository.create(body.profile)
+    response.headers['ETag'] = record_tag(row)
+    response.headers['Location'] = '/api/profiles/detail?' + urlencode({'profile_version':body.profile.version_id})
+    response.headers['Cache-Control'] = 'no-store'
+    return public_record(row)
+
+
+@router.post('/imports',operation_id='importProfile',status_code=201,response_model=ProfileRecord,
+             dependencies=[Depends(profile_input)],responses={**ERRORS,201:{'headers':{'ETag':{'schema':{'type':'string'}},'Location':{'schema':{'type':'string'}}}}})
+async def import_profile(body: ProfileImport,response: Response,service: Service):
+    """-555: an AI candidate from the Windows 7 tool. Saved as an llm draft; validate/approve treat it like the app's own."""
+    now = datetime.now(timezone.utc).isoformat().replace('+00:00','Z')
+    row = await service.repository.create(body.profile, imported_generation(body.report, now))
     response.headers['ETag'] = record_tag(row)
     response.headers['Location'] = '/api/profiles/detail?' + urlencode({'profile_version':body.profile.version_id})
     response.headers['Cache-Control'] = 'no-store'

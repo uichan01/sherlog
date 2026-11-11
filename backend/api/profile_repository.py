@@ -17,7 +17,17 @@ BUILTIN_SQL = ("json_extract(profile_json,'$.name')='" + BUILTIN_NAME + "' AND "
                "json_extract(profile_json,'$.description') LIKE '앱 기본 프로파일.%' AND json_extract(profile_json,'$.status')='approved'")
 
 PUBLIC_GENERATION = {'model', 'prompt_version', 'sample_refs', 'samples', 'reasons', 'usage', 'attempts',
-                     'aggregate_usage', 'field_validation', 'policy', 'requested_at', 'generated_at', 'selection'}
+                     'aggregate_usage', 'field_validation', 'policy', 'requested_at', 'generated_at', 'selection', 'imported'}
+# -555: what an imported tool report may show. It stays under generation.imported.tool_report, never in the keys the
+# app's own AI generation fills (selection, samples, ...), so a tool claim cannot read as something this app checked.
+TOOL_REPORT_KEYS = ('tool', 'pm', 'date', 'all_lines_parsed', 'selection', 'full_trial', 'full_trial_repairs',
+                    'sample_validation', 'model', 'aggregate_usage')
+
+
+def imported_generation(report, imported_at):
+    return {'imported': {'from': 'win7_profile_tool', 'imported_at': imported_at,
+                         # private keys never reach the DB, not only the API response
+                         'tool_report': public_metadata({key: report[key] for key in TOOL_REPORT_KEYS if key in (report or {})})}}
 PRIVATE_KEYS = {'key', 'api_key', 'access_token', 'token', 'authorization', 'password', 'secret',
                 'prompt', 'raw_prompt', 'request', 'response', 'raw_response'}
 
@@ -80,8 +90,8 @@ class ProfileRepository:
         with self.database.reader() as reader:
             return row_for(reader, version)
 
-    async def create(self, profile):
-        return await self.database.awrite(lambda unit: self.insert(unit, profile))
+    async def create(self, profile, generation=None):
+        return await self.database.awrite(lambda unit: self.insert(unit, profile, generation))
 
     def insert(self, unit, profile, generation=None):
         if unit.scalar('SELECT count(*) FROM parsing_profile WHERE profile_version=?', (profile.version_id,)):

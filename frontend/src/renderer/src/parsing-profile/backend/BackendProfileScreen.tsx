@@ -34,6 +34,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
   useEffect(()=>{aiSetup.activate();return aiSetup.dispose},[aiSetup])
   const [editor,setEditor]=useState<Editor|null>(null),[editorError,setEditorError]=useState(''),[approveOpen,setApproveOpen]=useState(false)
   const [chooserOpen,setChooserOpen]=useState(false),[removal,setRemoval]=useState<{row:ApiProfileSummary;error:string}|null>(null)
+  const [importError,setImportError]=useState(''),importInput=useRef<HTMLInputElement|null>(null)
   const [confirmation,setConfirmation]=useState<'alarm'|'warnings'|null>(null)
   const [proposal,setProposal]=useState<{name:string;version:number;instructions:string}|null>(null),[reviewOpen,setReviewOpen]=useState(false)
   const chooserButton=useRef<HTMLButtonElement|null>(null),refreshButton=useRef<HTMLButtonElement|null>(null),removeButton=useRef<HTMLButtonElement|null>(null)
@@ -64,6 +65,19 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
   const editorAlert=useRef<HTMLDivElement|null>(null)
   useEffect(()=>{if(editor&&(editorError||state.manualError))editorAlert.current?.focus()},[editorError,state.manualError])
   function edit(mode:'new'|'edit'|'copy',button:HTMLButtonElement){if(busy)return;focusReturn.current=button;setChooserOpen(false);setEditorError('');model.clearManualError();setEditor({editing:mode==='edit',name:mode==='new'?'':record?.profile.name||'',version:mode==='copy'?(record?.profile.version||0)+1:mode==='edit'?record!.profile.version:1,rules:JSON.stringify(mode==='new'?[]:record?.profile.log_types||[],null,2),original:mode==='new'?null:structuredClone(record!.profile)})}
+  // -555: profile.json (and optionally report.json) from the Windows 7 tool; the API decides whether it is a valid AI draft
+  async function importFiles(files:FileList|null){
+    setImportError('');if(!files?.length)return  // a check started while the picker was open is reported by importTool, not dropped
+    try {if([...files].some(file=>file.size>2*1024*1024))throw Error('파일이 너무 큼 (2MiB 이하)')
+      const values=await Promise.all([...files].map(async file=>JSON.parse(await file.text()) as unknown))
+      const objects=values.filter((value):value is Record<string,unknown>=>typeof value==='object'&&value!==null&&!Array.isArray(value))
+      const profile=objects.find(value=>Array.isArray(value.log_types)),report=objects.find(value=>value!==profile&&typeof value.tool==='string')??null
+      if(!profile)throw Error('profile.json 선택 필요')
+      const refused=await model.importTool(profile as ApiParsingProfile,report)
+      if(refused)setImportError(refused);else{release();setChooserOpen(false)}
+    }catch(error){setImportError(error instanceof SyntaxError?'JSON 문법 오류':error instanceof Error?error.message:'도구 결과 확인 필요')}
+    finally{if(importInput.current)importInput.current.value=''}
+  }
   async function save(){if(!editor)return;setEditorError('');model.clearManualError();try{
     const rules:unknown=JSON.parse(editor.rules);if(!Array.isArray(rules)||!rules.length)throw Error('규칙 JSON 입력 필요')
     if(!editor.name.trim())throw Error('프로파일 이름 입력 필요')
@@ -88,7 +102,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
       <div className="profile-reading-content reading-panel-body">
         <div className="profile-current-selection profile-selection-row">
           <div className="profile-selection-copy"><span className="profile-selection-icon" aria-hidden="true"><FileTextIcon /></span><div className="profile-selection-identity"><span className="profile-selection-eyebrow">선택한 프로파일</span><div className="profile-selection-title">{pendingAi&&keptState ? <><strong className="profile-selected-name">{keptState.name}</strong><span className="profile-selected-version">버전 {keptState.version}</span></> : record ? <><strong className="profile-selected-name">{record.profile.name}</strong><span className="profile-selected-version">버전 {record.profile.version}</span></> : <strong className="profile-selected-name">{state.loading || state.listing ? '불러오는 중…' : '프로파일 선택 필요'}</strong>}<Badge variant="outline" className={`profile-status is-${pendingAi?'working':record?.profile.status||'empty'}`}>{pendingAi ? '생성 중' : record ? ({draft:'초안',validated:'검증됨',approved:'승인됨'}[record.profile.status] || record.profile.status) : '선택 필요'}</Badge></div></div></div>
-          <div className="profile-selection-actions"><Button ref={aiCreateButton} size="sm" aria-label="AI로 새 프로파일 만들기" disabled={busy} onClick={()=>void startProposal()}>AI 프로파일 생성</Button><Button size="sm" aria-label="수동 프로파일 등록" variant="outline" disabled={busy} onClick={event=>edit('new',event.currentTarget)}>수동 등록</Button>{record?.profile.source==='llm'&&<Button variant="outline" size="sm" disabled={busy} onClick={()=>setReviewOpen(true)}>프로파일 검토</Button>}<Button ref={chooserButton} aria-label="프로파일 선택" variant="outline" size="sm" disabled={busy} onClick={()=>setChooserOpen(true)}><ArrowLeftRightIcon aria-hidden="true" />{record?'프로파일 변경':'프로파일 선택'}</Button></div>
+          <div className="profile-selection-actions"><Button ref={aiCreateButton} size="sm" aria-label="AI로 새 프로파일 만들기" disabled={busy} onClick={()=>void startProposal()}>AI 프로파일 생성</Button><Button size="sm" aria-label="수동 프로파일 등록" variant="outline" disabled={busy} onClick={event=>edit('new',event.currentTarget)}>수동 등록</Button><Button size="sm" aria-label="Windows 7 도구 결과 가져오기" variant="outline" disabled={busy} onClick={()=>importInput.current?.click()}>도구 결과 가져오기</Button>{record?.profile.source==='llm'&&<Button variant="outline" size="sm" disabled={busy} onClick={()=>setReviewOpen(true)}>프로파일 검토</Button>}<Button ref={chooserButton} aria-label="프로파일 선택" variant="outline" size="sm" disabled={busy} onClick={()=>setChooserOpen(true)}><ArrowLeftRightIcon aria-hidden="true" />{record?'프로파일 변경':'프로파일 선택'}</Button></div>
         </div>
         {!record && !state.loading && !state.listing && <div className="profile-empty-state"><p>{state.page?.items.length ? '프로파일 선택 필요' : '등록된 프로파일이 없음'}</p></div>}
 
@@ -107,6 +121,8 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
           <div className="profile-proposal-status-copy"><strong>AI 프로파일 생성 실패</strong><span>{keptState.failed}</span></div>
           <Button size="sm" variant="outline" onClick={reopenKept}>오류 확인<ArrowRightIcon aria-hidden="true"/></Button>
         </section>}
+        <input ref={importInput} type="file" accept=".json,application/json" multiple hidden aria-label="도구 결과 파일" tabIndex={-1} onChange={event=>void importFiles(event.currentTarget.files)}/>
+        {importError && !chooserOpen && <p role="alert">{importError}</p>}
         {state.listError && !chooserOpen && <p role="alert">{state.listError} 다시 조회 필요</p>}
         {state.error && <Alert variant="destructive" role="alert"><AlertTitle>프로파일 요청 실패</AlertTitle><AlertDescription>{state.error}{record&&!busy&&!state.conflict&&<Button variant="outline" size="sm" onClick={()=>void model.validate(record.profile.source==='llm')}>표본 검사 다시 시도</Button>}</AlertDescription></Alert>}
         {!pendingAi&&<ValidationSummary value={validation||null} fresh={state.fresh}/>}
@@ -128,7 +144,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
     </Card>
     <Dialog open={chooserOpen} onOpenChange={open=>{if(!state.working)setChooserOpen(open)}}><DialogContent className="backend-profile-dialog profile-picker-dialog" aria-describedby={undefined} onCloseAutoFocus={event=>{event.preventDefault();chooserButton.current?.focus()}}><DialogHeader><DialogTitle>프로파일 선택</DialogTitle></DialogHeader>
       <div className="profile-picker-controls"><div className="backend-profile-toolbar"><label>상태<SherlogSelect aria-label="프로파일 승인 상태" value={state.filter} disabled={busy||state.listing} onChange={event=>void model.filter(event.target.value as StatusFilter)}><option value="">전체</option><option value="draft">초안</option><option value="validated">검증됨</option><option value="approved">승인됨</option></SherlogSelect></label><Button ref={refreshButton} aria-label="프로파일 목록 다시 조회" variant="outline" disabled={busy||state.listing} onClick={()=>void model.load()}>새로고침</Button></div>
-      <div className="profile-picker-create" role="group" aria-label="새 프로파일 등록"><Button aria-label="AI로 새 프로파일 만들기" disabled={busy} onClick={()=>void startProposal()}>AI 생성</Button><Button aria-label="수동 프로파일 등록" variant="outline" disabled={busy} onClick={event=>edit('new',event.currentTarget)}>직접 등록</Button></div></div>
+      <div className="profile-picker-create" role="group" aria-label="새 프로파일 등록"><Button aria-label="AI로 새 프로파일 만들기" disabled={busy} onClick={()=>void startProposal()}>AI 생성</Button><Button aria-label="수동 프로파일 등록" variant="outline" disabled={busy} onClick={event=>edit('new',event.currentTarget)}>직접 등록</Button><Button aria-label="Windows 7 도구 결과 가져오기" variant="outline" disabled={busy} onClick={()=>importInput.current?.click()}>도구 결과</Button></div>{importError&&<p role="alert" className="caption">{importError}</p>}</div>
       {state.listing&&<p role="status">프로파일을 불러오고 있음…</p>}{(state.listError||state.error)&&<p role="alert">{state.listError||state.error}</p>}
       {state.page&&!state.page.items.length&&<div className="profile-picker-empty"><p role="status">조건에 맞는 프로파일이 없음</p></div>}
       <div className="backend-profile-scroll profile-table-scroll"><table className="sl-table profile-results" aria-label="실제 프로파일 목록"><thead><tr><th>프로파일</th><th>버전</th><th>상태</th><th>로그 종류</th><th>선택</th><th>삭제</th></tr></thead><tbody>{state.page?.items.map(row=>{const select=async()=>{release();await model.select(row.profile_version);if(model.snapshot().record?.profile_version===row.profile_version)setChooserOpen(false)};return <SelectableTableRow key={row.profile_version} aria-selected={state.selectedId===row.profile_version} disabled={busy} onSelect={()=>void select()}><th scope="row">{row.name}{row.builtin&&<Badge variant="outline" className="profile-builtin">{row.builtin==='latest'?'최신 기본':'이전 기본'}</Badge>}</th><td>{row.version}</td><td>{{draft:'초안',validated:'검증됨',approved:'승인됨'}[row.status]||row.status}</td><td>{row.log_types.join(' · ')}</td><td><Button className="profile-row-icon" variant="outline" size="icon" disabled={busy} title="선택" aria-label={`${row.name} v${row.version} 선택`} onClick={()=>void select()}><CheckIcon aria-hidden="true"/></Button></td><td><Button className="profile-row-icon" variant="outline" size="icon" disabled={busy} title="삭제" aria-label={`${row.name} v${row.version} 삭제`} onClick={event=>{removeButton.current=event.currentTarget;setRemoval({row,error:''})}}><Trash2Icon aria-hidden="true"/></Button></td></SelectableTableRow>})}</tbody></table></div>

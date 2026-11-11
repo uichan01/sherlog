@@ -39,6 +39,7 @@
     "test:settings:api": "node tests/settings-api-smoke.cjs",
     "test:catalog:api": "node tests/catalog-api-smoke.cjs",
     "test:profiles:api": "node tests/profile-api-smoke.cjs",
+    "test:profiles:import": "node tests/profile-import-smoke.cjs",
     "test:ai:incident-setup": "node tests/incident-ai-setup-smoke.cjs",
     "test:profiles:ai-setup": "node tests/profile-ai-setup-smoke.cjs",
     "test:profiles:proposal": "node tests/profile-proposal-smoke.cjs",
