@@ -61,6 +61,8 @@ def test_import_refuses_other_sources_states_oversize_duplicates_and_extra_input
     client, _, _ = running
     assert client.post('/api/profiles/imports', json={'profile': profile()}).status_code == 422  # manual source
     assert client.post('/api/profiles/imports', json={'profile': {**tool_profile(), 'status': 'approved'}}).status_code == 422
+    korean = {'notes': '가' * 22000}  # 22,000 characters but 66,000 UTF-8 bytes: over 64 KiB
+    assert client.post('/api/profiles/imports', json={'profile': tool_profile(), 'report': korean}).status_code == 422
     big = {'notes': 'x' * (64 * 1024)}
     assert client.post('/api/profiles/imports', json={'profile': tool_profile(), 'report': big}).status_code == 422
     assert client.post('/api/profiles/imports', json={'profile': tool_profile(), 'extra': 1}).status_code == 422

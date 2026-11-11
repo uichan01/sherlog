@@ -108,8 +108,9 @@ class ProfileImport(ProfileDraftWrite):
     def tool_candidate(self):
         if self.profile.source != 'llm':
             raise ValueError('AI source required.')
-        if len(json.dumps(self.profile.model_dump(mode='json'), ensure_ascii=False)) > IMPORT_PROFILE_BYTES:
+        # UTF-8 bytes, not characters: Korean text is up to three bytes a character
+        if len(json.dumps(self.profile.model_dump(mode='json'), ensure_ascii=False).encode('utf-8')) > IMPORT_PROFILE_BYTES:
             raise ValueError('Profile too large.')
-        if self.report is not None and len(json.dumps(self.report, ensure_ascii=False, allow_nan=False)) > IMPORT_REPORT_BYTES:
+        if self.report is not None and len(json.dumps(self.report, ensure_ascii=False, allow_nan=False).encode('utf-8')) > IMPORT_REPORT_BYTES:
             raise ValueError('Report too large.')
         return self
