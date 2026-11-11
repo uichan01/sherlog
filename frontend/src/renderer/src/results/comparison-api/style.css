@@ -194,3 +194,8 @@
 .heat-finding-badge.is-warn { background:var(--warning-weak); color:var(--warning); }
 .heat-finding-badge.is-alarm { background:var(--accent-weak); color:var(--accent); }
 @media(max-width:760px) { .heat-findings-list li { grid-template-columns:auto minmax(0,1fr) auto; } .heat-findings-meta { grid-column:2 / 3; white-space:normal; } }
+
+/* -546: 접힌 비교 대상 요약 — 분석·정상 기준·공정이 폭의 1/3씩 같은 간격, 분석·정상 기준은 그 자리에서 바로 고른다 */
+.backend-patch-compact-summary.actual-heat-compact { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; }
+.actual-heat-compact dd { font-weight:400; }
+@media(max-width:800px) { .backend-patch-compact-summary.actual-heat-compact { grid-template-columns:1fr; } }
