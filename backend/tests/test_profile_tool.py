@@ -1,4 +1,5 @@
-"""-551 Windows 7 profile tool: the app's AI candidate without the app, pasteable into 수동 등록."""
+"""-551 Windows 7 profile tool: the app's AI candidate without the app, imported through 도구 결과 가져오기 (-555)
+(pasting log_types.json into 수동 등록 stays the fallback)."""
 import asyncio
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading
