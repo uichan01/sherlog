@@ -51,6 +51,7 @@ test('-545: alarms and lines never seen in the baseline read as one list, most f
   assert.deepEqual(newFindings({}), [])  // a response from before -545
   assert.equal(newFindingWarning('low_sample_count:process#1'), null)
   assert.match(newFindingWarning('samples_deleted:2'), /2개/)
-  assert.match(newFindingWarning('alarm_unobserved:baseline'), /정상 기준/)
+  assert.match(newFindingWarning('alarm_unobserved:baseline'), /정상 표본/)
+  assert.equal(newFindingWarning('samples_unavailable'), null)  // the empty list already says it
   assert.match(newFindingWarning('new_events_truncated:612'), /612종/)
 })

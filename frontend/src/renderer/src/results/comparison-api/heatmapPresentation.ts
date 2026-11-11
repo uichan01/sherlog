@@ -54,14 +54,13 @@ export function newFindings(heat: { new_alarms: NewAlarm[]; new_events: NewEvent
   ].sort((a, b) => b.count - a.count)  // 안정 정렬: 횟수가 같으면 알람 먼저, 그다음 서버 순서
 }
 
-// -545 경고만 문장으로. 기준 자체의 경고(low_sample_count 등)는 고른 칸 상세에 있으니 null
+// -545 경고만 짧게. 기준 자체의 경고(low_sample_count 등)는 고른 칸 상세에, 표본 없음(samples_unavailable)은 빈 목록 문구에 있으니 null
 export function newFindingWarning(value: string): string | null {
   const [code, n] = value.split(':')
-  if (code === 'samples_deleted') return `학습 분석 ${n}개가 삭제돼 남은 표본 공정만 정상으로 봤어요`
-  if (code === 'samples_unavailable') return '학습 분석이 모두 삭제돼 정상 기준 표본과 비교하지 못했어요'
-  if (value === 'alarm_unobserved:baseline') return '정상 기준 표본 쪽 알람 파일을 다 읽지 못해, 이미 있던 알람이 새로 뜬 것처럼 보일 수 있어요'
-  if (value === 'alarm_unobserved:compared') return '고른 공정 쪽 알람 파일을 다 읽지 못해, 새로 뜬 알람을 놓쳤을 수 있어요'
-  if (code === 'new_alarms_truncated') return `알람 ${n}종 중 500종만 보여요`
-  if (code === 'new_events_truncated') return `로그 ${n}종 중 500종만 보여요`
+  if (code === 'samples_deleted') return `학습 분석 ${n}개 삭제됨`
+  if (value === 'alarm_unobserved:baseline') return '정상 표본 알람 일부 미확인'
+  if (value === 'alarm_unobserved:compared') return '고른 공정 알람 일부 미확인'
+  if (code === 'new_alarms_truncated') return `알람 ${n}종 중 500종 표시`
+  if (code === 'new_events_truncated') return `로그 ${n}종 중 500종 표시`
   return null
 }
