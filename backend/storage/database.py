@@ -88,13 +88,29 @@ class UnitOfWork:
                 return None if row is None else row[0]
             return cursor.rowcount
         except sqlite3.Error as error:
-            self._error = (StorageError('DB_QUERY_TIMEOUT')
-                           if (getattr(error, 'sqlite_errorcode', 0) & 0xff) == sqlite3.SQLITE_INTERRUPT
-                           and self._deadline is not None else translate_error(error))
-            raise self._error from None
+            self._fail(error)
         except StorageError as error:
             self._error = error
             raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+
+    def _fail(self, error):
+        self._error = (StorageError('DB_QUERY_TIMEOUT')
+                       if (getattr(error, 'sqlite_errorcode', 0) & 0xff) == sqlite3.SQLITE_INTERRUPT
+                       and self._deadline is not None else translate_error(error))
+        raise self._error from None
+
+    def iterate(self, sql: str, parameters=()):
+        """Rows one at a time inside this unit; a caller that stops early never hydrates the rest (-300)."""
+        self._check()
+        cursor = None
+        try:
+            cursor = self._connection.execute(sql, parameters)
+            yield from cursor
+        except sqlite3.Error as error:
+            self._fail(error)
         finally:
             if cursor is not None:
                 cursor.close()
