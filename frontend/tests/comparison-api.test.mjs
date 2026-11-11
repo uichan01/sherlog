@@ -100,3 +100,11 @@ test('-312: a failed process list clears the pick so the analysis can be chosen 
 test('-325: processes load only after a baseline, filtered to its recipe·type, without previous-day ends',async()=>{const calls=[];const m=harness({listExecutions:async r=>{calls.push(r.query);return ok(page([execution('x',r.path.job_id),execution('o',r.path.job_id,{pairing_status:'orphan_end'})]))}});await m.jobs();await m.job('a');assert.equal(m.snapshot().executions,null);assert.equal(calls.length,0)
  await m.baseline('b');assert.deepEqual(calls.at(-1),{execution_type:'process',recipe:'R',process_type:'PROC',limit:100});assert.deepEqual(m.snapshot().executions.items.map(x=>x.execution_id),['x'])
  const other=harness({listExecutions:async r=>ok(page([execution('y',r.path.job_id,{attributes:{recipe:{state:'confirmed',value:'Other'}}})]))});await ready(other);assert.equal(other.snapshot().executions,null);assert.equal(other.snapshot().baseline,null);assert.match(other.snapshot().error,/다른 공정/)})
+test('-545: the heatmap keeps the alarms and lines the baseline samples never had; a row from another analysis is refused',async()=>{
+ const row={pm:'PM',alarm_id:'160697',count:2,processes:1,job_id:'a',event_id:'alarm.log:3'}
+ let reply={baseline_id:'b',cells:[],baseline_processes:5,new_alarms:[row],new_events:[],warnings:[]}
+ const m=harness({compareBaseline:async()=>ok(reply)});await ready(m);m.toggle(execution('x'));await m.heat()
+ assert.deepEqual(m.snapshot().heat.new_alarms,[row]);assert.equal(m.snapshot().heat.baseline_processes,5)
+ reply={...reply,new_alarms:[{...row,job_id:'other'}]};await m.heat()
+ assert.equal(m.snapshot().heat,null);assert.match(m.snapshot().error,/다른 히트맵 응답/)
+})
