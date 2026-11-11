@@ -3,6 +3,7 @@
 No default provider, credentials, model selection or simulated production result.
 One generate call consumes one DATA log-kind sample. Cancellation is required.
 """
+from __future__ import annotations
 from typing import Literal, Protocol
 
 from pydantic import Field

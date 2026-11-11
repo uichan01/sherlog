@@ -3,7 +3,6 @@ import json
 import logging
 from pathlib import Path
 
-import httpx
 from pydantic import ValidationError
 
 import api
@@ -149,13 +148,18 @@ class ProfileProposalProvider:
                     omitted_failure_examples=len(checked['issues'])-len(selected),
                     validated_examples=checked['examples'][:12], limitation=checked['limitation'])
 
-    async def _call(self, messages, max_output_tokens):
+    def _request(self, messages, max_output_tokens):
+        """Body and headers of one call; the Windows 7 profile tool sends the same over urllib (-551)."""
         payload = dict(model=self.connection.model, messages=messages, temperature=0,
                        max_tokens=max_output_tokens, stream=False,
                        response_format={'type':'json_object'})
-        headers = {'Authorization': 'Bearer ' + (self.connection.api_key or 'EMPTY')}
+        return payload, {'Authorization': 'Bearer ' + (self.connection.api_key or 'EMPTY')}
+
+    async def _call(self, messages, max_output_tokens):
+        payload, headers = self._request(messages, max_output_tokens)
         # The BE deadline covers generation, all repairs, and DATA validation.
         # Per-call clients are closed on success, exceptions and cancellation alike.
+        import httpx  # -551: the Windows 7 profile tool replaces _call and runs without httpx
         try:
             async with httpx.AsyncClient(timeout=120, trust_env=False, follow_redirects=False,
                                          transport=self.transport) as client:

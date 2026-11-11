@@ -1,4 +1,5 @@
 """Profile generation contract; patterns come only from the supplied DATA sample."""
+from __future__ import annotations
 import json
 
 from pydantic import Field

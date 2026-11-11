@@ -1,4 +1,5 @@
 """Whole-selection profile trial. Return compact evidence, never the raw day of logs."""
+from __future__ import annotations
 from collections import Counter, defaultdict
 import hashlib
 import json
