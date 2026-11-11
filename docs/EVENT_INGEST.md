@@ -4,13 +4,13 @@
 
 ## 범위와 연결 지점
 
-`JobContext.persist_files(source, limits=...)`는 비동기 `FileResult` 공급자를 소유한다. 결과 하나를 저장하고 참조를 해제한 뒤 다음 결과를 요청한다. writer 커밋을 기다리는 동안 다음 파일을 가져오거나 큐에 쌓지 않는다. 정상 종료·오류·취소에서 공급자의 `aclose()`를 호출한다.
+`JobContext.persist_files(source, limits=...)`는 비동기 `FileResult` 공급자를 소유한다. 결과 하나를 저장하고 참조를 해제한 뒤 다음 결과를 요청한다. `EventIngest` 자신은 writer 커밋을 기다리는 동안 다음 파일을 가져오거나 큐에 쌓지 않는다(DATA 공급자의 한 파일 앞 미리 받기는 아래). 정상 종료·오류·취소에서 공급자의 `aclose()`를 호출한다.
 
-기존 동기 DATA runner 연결은 `persist_parsed_files(jobs, profile, **options)`를 사용한다. blocking pipe 읽기를 스레드에서 한 번에 하나만 실행하며 기본 worker는 1이다(DATA 자체 runner의 기본 4는 유지). 실제 작업 설정의 `config.pm`·`config.pm_aliases`와 승인 프로파일을 호출자가 전달한다. thread 읽기가 취소되면 cancel_event를 DATA에 전달하고 진행 중 next()를 회수한 뒤 generator를 닫는다. DATA가 소유 작업자를 정리하며 연속 취소도 실행 중 generator를 먼저 닫지 않는다. 자체 생성한 event만 정상 종료에 set하고 호출자가 빌려준 event는 정상 완료 때 변경하지 않는다. 이미 진행 중인 대형 pipe 수신/역직렬화·네트워크 I/O의 취소 지연 상한은 별도 검증이 필요하다. 파일 메타데이터는 먼저 `put_file`로 등록해야 한다.
+기존 동기 DATA runner 연결은 `persist_parsed_files(jobs, profile, **options)`를 사용한다. blocking pipe 읽기를 스레드에서 실행하고, 결과 하나를 넘긴 직후 다음 파일의 next()를 하나 미리 요청한다(-552). 호출자가 이 파일을 저장하는 동안 DATA가 다음 파일을 파싱·전달하므로 DATA 시간이 저장 시간에 그대로 더해지지 않는다. 메모리에 머무는 DATA 결과는 저장 중인 것과 받는 중인 것 최대 2개다. `data_results`의 기본 worker는 1이고, 분석 실행기(`FilePipeline`)는 `parse_workers`로 정한다: 혼자 돌면 DATA 기본값(`min(CPU 수, 4)`), 분석이 동시에 돌면 CPU 수를 실행 중 분석 수로 나눈 값(최소 1, 최대 DATA 기본값)이다. 수는 파일 단계를 시작할 때 한 번 정하며, 나중에 들어온 분석 때문에 줄이지 않는다. 실제 작업 설정의 `config.pm`·`config.pm_aliases`와 승인 프로파일을 호출자가 전달한다. thread 읽기가 취소되면 cancel_event를 DATA에 전달하고 진행 중 next()를 회수한 뒤 generator를 닫는다. 다 받기 전에 닫히면(저장 실패·취소) 자체 생성한 event를 set하고, 미리 요청한 next()가 끝나기를 기다린 뒤 닫는다. 빌려준 event면 set하지 않으므로 그 파일 하나의 파싱이 끝날 때까지 기다린다. DATA가 소유 작업자를 정리하며 연속 취소도 실행 중 generator를 먼저 닫지 않는다. 자체 생성한 event만 정상 종료에 set하고 호출자가 빌려준 event는 정상 완료 때 변경하지 않는다. 이미 진행 중인 대형 pipe 수신/역직렬화·네트워크 I/O의 취소 지연 상한은 별도 검증이 필요하다. 파일 메타데이터는 먼저 `put_file`로 등록해야 한다.
 
 ```python
 metrics = await ctx.persist_parsed_files(
-    jobs, approved_profile, pm_aliases=config['pm_aliases'], workers=1,
+    jobs, approved_profile, pm_aliases=config['pm_aliases'], workers=parse_workers(running_jobs),
     limits=BatchLimits(max_rows=5000, max_bytes=4 * 1024 * 1024),
 )
 # 제한 조회 예시. 실제 BE 2 입력 열은 analysis.pipeline.FIELDS를 따른다.

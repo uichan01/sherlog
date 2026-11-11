@@ -7,6 +7,7 @@ import asyncio
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 import json
+import os
 import re
 import time
 from uuid import NAMESPACE_URL, uuid5
@@ -18,7 +19,12 @@ from api.job_repository import file_record, job_row
 from api.profile_repository import load_profile, row_for
 from parsing.catalog import root_dir
 from parsing.models import LogFile, TS_PATTERN
-from parsing.runner import FileJob
+from parsing.runner import DEFAULT_WORKERS, FileJob
+
+
+def parse_workers(running_jobs, cpus=None):
+    """-552: DATA's default (up to 4) alone; concurrent analyses split the CPUs, at least 1 each."""
+    return max(1, min(DEFAULT_WORKERS, (cpus or os.cpu_count() or 1) // max(1, running_jobs)))
 
 
 @dataclass(frozen=True)
@@ -233,7 +239,8 @@ class FilePipeline:
         The remaining full-window inputs have their own fixed progress interval,
         so discovering them cannot move the process-file progress backwards.
         """
-        source=data_results(jobs,self.profile,workers=1,pm_aliases=self.config['pm_aliases'])
+        source=data_results(jobs,self.profile,workers=parse_workers(len(getattr(self.context.service,'tasks',())) or 1),
+                            pm_aliases=self.config['pm_aliases'])
         start,end=progress_range
         total=sum(max(job.log_file.size,1) for job in jobs)
         completed=0;reported=start

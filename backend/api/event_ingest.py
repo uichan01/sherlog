@@ -1,7 +1,8 @@
 """BE 1 bounded transport. BE 2 DTO/segment semantics remain owned by -180.
 
-One DATA FileResult is still resident. No day-wide collection, JSON hydration on
-read, schema change, prefetch queue, or implicit job completion is performed here.
+At most two DATA FileResults are resident: the one being stored and the next one
+DATA is already producing (-552). No day-wide collection, JSON hydration on read,
+schema change, deeper prefetch queue, or implicit job completion is performed here.
 """
 from dataclasses import asdict, dataclass
 import asyncio
@@ -28,10 +29,12 @@ INSERT = ('INSERT INTO parsed_event(job_id,file_id,' + ','.join(COLUMNS) +
 
 
 async def data_results(jobs, profile, **options):
-    """Offload blocking DATA pipe reads, with one in-flight next() and no prefetch.
+    """Offload blocking DATA pipe reads, keeping one next() running one file ahead.
 
-    Relay cancellation into DATA, then drain the in-flight next() before close.
-    Repeated task cancellation must not close a still-running Python generator.
+    -552: the next file is parsed and received while the caller stores this one,
+    so DATA time overlaps storage instead of adding to it. Relay cancellation into
+    DATA, then drain the in-flight next() before close. Repeated task cancellation
+    must not close a still-running Python generator.
     """
     from parsing.runner import parse_files
     options.setdefault('workers', 1)
@@ -39,32 +42,37 @@ async def data_results(jobs, profile, **options):
     cancel = threading.Event() if own_cancel else options['cancel_event']
     options['cancel_event'] = cancel
     iterator = parse_files(jobs, profile, **options)
+    request = lambda: asyncio.create_task(asyncio.to_thread(next, iterator, None))
+    work = request()
     try:
         while True:
-            work = asyncio.create_task(asyncio.to_thread(next, iterator, None))
             try:
                 item = await asyncio.shield(work)
             except asyncio.CancelledError:
                 cancel.set()
-                while not work.done():
-                    try:
-                        await asyncio.shield(work)
-                    except asyncio.CancelledError:
-                        continue  # shutdown may follow a user cancellation
-                    except Exception:
-                        break
-                if not work.cancelled():
-                    work.exception()  # consume DATA's cancellation/worker failure
-                del work
                 raise
             if item is None:
                 return
+            work = request()
             yield item
             del item
     finally:
         if own_cancel:
             cancel.set()
+        interrupted = False
+        while not work.done():
+            try:
+                await asyncio.shield(work)
+            except asyncio.CancelledError:
+                interrupted = True  # shutdown may follow a user cancellation
+            except Exception:
+                break
+        if not work.cancelled():
+            work.exception()  # consume DATA's cancellation/worker failure
+        del work
         await asyncio.to_thread(iterator.close)
+        if interrupted:
+            raise asyncio.CancelledError()
 
 
 @dataclass(frozen=True)
@@ -159,7 +167,7 @@ class EventIngest:
                 try:
                     await self._file(result)
                 finally:
-                    del result  # release before the next DATA result is decoded
+                    del result  # release before waiting for the next DATA result
             self.metrics.elapsed_seconds = time.perf_counter() - started
             return asdict(self.metrics)
         finally:

@@ -37,6 +37,17 @@ def run_paused(action):
         print(json.dumps({'type': 'paused', 'worker_pid': worker_pid}), flush=True)
 
     _Worker.start = track_worker
+    from parsing import runner
+    parse_files = runner.parse_files
+    def held_parse_files(jobs, profile, **options):
+        # -552: the BE asks DATA for the next file while storing this one, so with a single file DATA would
+        # finish and reap its worker before the pause. Keep the pool open until cancelled, like a longer day.
+        jobs = list(jobs)
+        for index, item in enumerate(parse_files(jobs, profile, **options)):
+            yield item
+            if index == len(jobs) - 1:
+                options['cancel_event'].wait(60)
+    runner.parse_files = held_parse_files
     cli.run_job = partial(cli.run_job, limits=BatchLimits(max_rows=2))
     if action == 'crash':
         execute_many = UnitOfWork.executemany

@@ -60,6 +60,42 @@ def test_repeated_cancel_drains_data_thread_before_closing_generator(monkeypatch
     asyncio.run(asyncio.wait_for(check(),5))
 
 
+def test_next_file_is_requested_while_the_caller_stores_the_previous_one(monkeypatch):
+    from parsing import runner
+    asked=threading.Event()
+    def source(*args,**kwargs):
+        yield 'first'
+        asked.set()  # DATA was asked for the second file before the caller came back
+        yield 'second'
+    monkeypatch.setattr(runner,'parse_files',source)
+    async def check():
+        stream=data_results([],None)
+        assert await anext(stream)=='first'
+        while not asked.is_set():await asyncio.sleep(.01)  # the caller is still "storing" the first file
+        assert [item async for item in stream]==['second']
+    asyncio.run(asyncio.wait_for(check(),5))
+
+
+def test_closing_early_cancels_and_drains_the_file_already_requested(monkeypatch):
+    from parsing import runner
+    running=threading.Event();closed=threading.Event()
+    def source(*args,**kwargs):
+        try:
+            yield 'first'
+            running.set()
+            assert kwargs['cancel_event'].wait(3)  # DATA stops on its own cancel signal, like run_jobs
+            raise InterruptedError('File work cancelled.')
+        finally:closed.set()
+    monkeypatch.setattr(runner,'parse_files',source)
+    async def check():
+        stream=data_results([],None)
+        assert await anext(stream)=='first'
+        while not running.is_set():await asyncio.sleep(.01)
+        await stream.aclose()  # must not close the generator while another thread runs it
+        assert closed.is_set()
+    asyncio.run(asyncio.wait_for(check(),5))
+
+
 def setup(prepared, *, mode='full'):
     client, runtime, day = prepared
     key = create(client, mode=mode).json()['job_id']
