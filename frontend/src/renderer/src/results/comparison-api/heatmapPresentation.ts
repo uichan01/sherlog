@@ -41,3 +41,27 @@ export function heatColumnLabel(column: { key: string; occurrence: number }) {
   const name = column.key === 'process' ? '공정 전체' : step ? `Step ${step[1]} · ${step[2]}` : column.key
   return column.occurrence > 1 ? `${name} (#${column.occurrence})` : name
 }
+
+// -545: 정상 기준 표본 공정에는 없고 고른 공정 안에서 나온 알람·WARN/ERROR 로그. 알람과 로그를 한 목록에 횟수 많은 순으로
+type NewAlarm = { pm: string | null; alarm_id: string | null; count: number; processes: number; job_id: string; event_id: string }
+type NewEvent = { pm: string | null; submodule: string | null; level: 'WARN' | 'ERROR'; template: string; count: number; processes: number; job_id: string; event_id: string }
+export type NewFinding = { kind: '알람' | 'WARN' | 'ERROR'; title: string; context: string; count: number; processes: number; job_id: string; event_id: string }
+export function newFindings(heat: { new_alarms: NewAlarm[]; new_events: NewEvent[] }): NewFinding[] {
+  const { new_alarms: alarms = [], new_events: events = [] } = heat  // 옛 응답(-545 전)에는 없다
+  return [
+    ...alarms.map(x => ({ kind: '알람' as const, title: `알람 ${x.alarm_id ?? 'ID 미기록'}`, context: x.pm ?? 'PM 미기록', count: x.count, processes: x.processes, job_id: x.job_id, event_id: x.event_id })),
+    ...events.map(x => ({ kind: x.level, title: x.template, context: [x.pm, x.submodule].filter(Boolean).join(' / '), count: x.count, processes: x.processes, job_id: x.job_id, event_id: x.event_id })),
+  ].sort((a, b) => b.count - a.count)  // 안정 정렬: 횟수가 같으면 알람 먼저, 그다음 서버 순서
+}
+
+// -545 경고만 문장으로. 기준 자체의 경고(low_sample_count 등)는 고른 칸 상세에 있으니 null
+export function newFindingWarning(value: string): string | null {
+  const [code, n] = value.split(':')
+  if (code === 'samples_deleted') return `학습 분석 ${n}개가 삭제돼 남은 표본 공정만 정상으로 봤어요`
+  if (code === 'samples_unavailable') return '학습 분석이 모두 삭제돼 정상 기준 표본과 비교하지 못했어요'
+  if (value === 'alarm_unobserved:baseline') return '정상 기준 표본 쪽 알람 파일을 다 읽지 못해, 이미 있던 알람이 새로 뜬 것처럼 보일 수 있어요'
+  if (value === 'alarm_unobserved:compared') return '고른 공정 쪽 알람 파일을 다 읽지 못해, 새로 뜬 알람을 놓쳤을 수 있어요'
+  if (code === 'new_alarms_truncated') return `알람 ${n}종 중 500종만 보여요`
+  if (code === 'new_events_truncated') return `로그 ${n}종 중 500종만 보여요`
+  return null
+}

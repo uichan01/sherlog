@@ -12,7 +12,8 @@ import { watchDeletedAnalyses } from '../deletedAnalyses.ts'
 import { HeatmapLegend } from './HeatmapLegend'
 import { HeatmapGrid } from './HeatmapGrid'
 import { HeatCellDetail } from './HeatCellDetail'
-import { heatColumnLabel } from './heatmapPresentation.ts'
+import { heatColumnLabel, newFindings, newFindingWarning } from './heatmapPresentation.ts'
+import { Badge } from '../../components/ui/badge'
 import { executionStatus } from '../backend/model.ts'
 import { patchSeconds } from '../patch-comparison/presentation.ts'
 import '../module-comparison/style.css'
@@ -68,6 +69,8 @@ export function ComparisonWorkspace({api,mode,job,refreshRequest=0,notify}:{api:
  const item=cell?b?.items.find(x=>x.key===cell.key&&(x.kind==='parameter'||x.occurrence===cell.occurrence)):undefined
  const choose=(r:number,i:number)=>setPick([r,i])
  // -494: 칸에 글자가 없으니 σ 계산 불가 칸의 이유는 맵 위에 모아 보인다(고르기 전에는 숨지 않게)
+ // -545: 히트맵과 같은 응답의 새로 뜬 알람·로그. 원문은 행의 버튼을 누를 때만 읽는다(-537처럼 자동으로 열지 않음)
+ const findings=s.heat?newFindings(s.heat):[],warned=s.heat?s.heat.warnings.map(newFindingWarning).filter((x):x is string=>!!x):[]
  const unavailable=s.heat?Object.entries(s.heat.cells.reduce<Record<string,number>>((all,c)=>{if(c.sigma===null&&inView(c.key)){const k=reason(c.reason)||'이유 없음';all[k]=(all[k]??0)+1}return all},{})):[]
  return <main className="selection-main result-main actual-comparison-main"><div className="result-toolbar"><h1 className="title-1" tabIndex={-1}>{title}</h1>{heat&&<Button ref={creationTrigger} className="baseline-create-entry" disabled={s.busy} onClick={()=>openCreator()}><Plus aria-hidden="true"/>정상 기준 만들기</Button>}</div>
  {s.busy&&<p role="status" className="actual-busy">확인 중</p>}{/* -494: 화면 흐름 밖(오른쪽 아래)에 띄워 칸을 고를 때 내용이 밀리지 않게 */}{s.error&&<div role="alert"><p>{s.error}</p>{heat&&saved&&saved.module_id===s.job?.module_id&&saved.profile_version===s.job?.profile_version&&<Button variant="outline" disabled={s.busy} onClick={()=>void model.createdBaseline(saved)}>저장한 기준 다시 불러오기</Button>}</div>}
@@ -86,6 +89,10 @@ export function ComparisonWorkspace({api,mode,job,refreshRequest=0,notify}:{api:
  </div>
  <aside className="heat-detail"><div className="heat-detail-scroll">{cell&&run?<HeatCellDetail process={processName(run)} column={heatColumnLabel(cell)} cell={cell} item={item} version={b.version} format={v=>measured(v,item?.unit)} delta={v=>item?.unit==='ms'?patchSeconds(v,true):`${v>0?'+':''}${number(v)}`} reason={reason} deleted={b.deleted_sample_jobs.length} few={!!item&&s.heat.warnings.includes(`low_sample_count:${item.key}#${item.occurrence}`)}/>:pick?<p className="caption">관측값 없음</p>:null}</div></aside>
  </div>:<p>비교 결과 없음</p>}</Card>}
+ {heat&&s.heat&&b&&<Card className="actual-comparison-panel heat-new-findings" role="region" aria-label="정상 기준에 없던 알람·로그"><div className="actual-heatmap-heading-copy"><h2 className="title-3">정상 기준에 없던 알람·로그</h2><p className="caption">정상 기준 표본 공정 {s.heat.baseline_processes??0}개에서는 한 번도 없었고, 고른 공정 {s.selected.length}개 안에서 나온 것</p></div>
+  {warned.length>0&&<p className="caption" role="note">{warned.join(' · ')}</p>}
+  {findings.length?<ul className="backend-patch-change-list">{findings.map(x=>{const open=s.source?.job_id===x.job_id&&s.source.event_id===x.event_id;return <li key={`${x.kind}:${x.context}:${x.title}`} className="backend-patch-change-item"><div className="backend-patch-change-heading"><strong>{x.title}</strong><Badge variant="outline" className="is-added">{x.kind}</Badge></div><p className="backend-patch-change-context">{x.context} · {x.count.toLocaleString('ko-KR')}회 · 공정 {x.processes}/{s.selected.length}개</p><Button variant="outline" size="sm" aria-expanded={open} onClick={()=>open?model.clearSource():void model.source(x.job_id,x.event_id)}>{open?'원문 닫기':'원문 보기'}</Button>{open&&<div className="actual-source">{s.source!.lines.map(l=><div key={l.line_no} className={l.is_target?'is-target':''}><span>{l.line_no}</span><code>{l.text}</code></div>)}</div>}</li>})}</ul>:<p>{s.heat.baseline_processes?'정상 기준에 없던 알람·로그 없음':'비교할 정상 기준 표본 없음'}</p>}
+ </Card>}
  {!heat&&s.source&&<Card className="actual-comparison-panel" role="region" aria-label="비교 원문 근거"><h2 className="title-3">{s.source.source_file}</h2><div className="actual-source">{s.source.lines.map(x=><div key={x.line_no} className={x.is_target?'is-target':''}><span>{x.line_no}</span><code>{x.text}</code></div>)}</div></Card>}
  {heat&&<Dialog open={choosingAnalysis} onOpenChange={setChoosingAnalysis}><DialogContent className="baseline-analysis-picker" aria-describedby={undefined} onCloseAutoFocus={event=>{event.preventDefault();if(!creating)creationTrigger.current?.focus()}}><DialogTitle>학습할 분석 선택</DialogTitle>{s.error&&<p role="alert">{s.error}</p>}<label>학습할 분석<SherlogSelect disabled={s.busy} value="" onChange={e=>{const target=s.jobs?.items.find(x=>x.job_id===e.target.value);if(target){setSaved(null);void model.job(target.job_id);setChoosingAnalysis(false);openCreator(target)}}}><option value="">완료한 분석 선택</option>{s.jobs?.items.map(x=><option key={x.job_id} value={x.job_id}>{jobLabel(x)}</option>)}</SherlogSelect></label>{s.jobs&&!s.jobs.items.length&&<p role="status">완료한 분석 없음</p>}<Button variant="outline" disabled={s.busy} onClick={()=>void model.jobs()}>분석 목록 다시 조회</Button>{page(s.jobs?.page,c=>void model.jobs(c))}</DialogContent></Dialog>}
  {heat&&creatorJob&&<StandaloneBaselineCreator key={creatorJob.job_id} api={api} job={creatorJob} open={creating} onOpenChange={setCreating} onSaved={created} returnFocus={creationTrigger}/>}
