@@ -1761,6 +1761,8 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `processes` | integer | 예 | 이 키가 나온 비교 공정 수 |
 | `job_id` | string | 예 | 가장 이른 줄의 작업 ID. 이벤트 ID는 작업마다 겹치므로 원문은 job_id·event_id로 연다. |
 | `event_id` | string | 예 | 비교 공정 안의 가장 이른 줄(알람은 ACT 줄). 원문 열기에 쓴다. |
+| `severity` | string / null | 예 | 가장 이른 ACT 줄의 [Severity:N] 원문 값. 의미(단계)는 해석하지 않는다. 없으면 null. |
+| `message` | string / null | 예 | 가장 이른 ACT 줄의 알람 문구(앞뒤 공백 제거). 없으면 null. |
 
 ### `BaselineNewEvent`
 

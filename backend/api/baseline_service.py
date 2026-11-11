@@ -365,6 +365,17 @@ class BaselineService:
                             warnings.append(f'{name}_truncated:{len(rows)}')
                         out.extend(dict(zip(fields, k), count=n, processes=len(seen[i][k]), job_id=first[i][k][1], event_id=first[i][k][2])
                                    for k, n in rows[:MAX_PATCH_ROWS])
+                    # an alarm row also carries its earliest ACT's Severity and message, as written (500 rows at most)
+                    acts = {}
+                    for job_id, ids in group_by_job((r['job_id'], r['event_id']) for r in new_alarms).items():
+                        for a in unit.fetchall('''SELECT event_id,json_extract(attrs_json,'$.severity') AS severity,
+                            json_extract(attrs_json,'$.alarm_message') AS message FROM parsed_event
+                            WHERE job_id=? AND event_id IN (SELECT value FROM json_each(?))''', (job_id, array(sorted(ids)))):
+                            acts[job_id, a['event_id']] = a
+                    for r in new_alarms:
+                        a = acts.get((r['job_id'], r['event_id']))
+                        r['severity'] = None if a is None or a['severity'] is None else str(a['severity'])
+                        r['message'] = (str(a['message']).strip() or None) if a is not None and a['message'] is not None else None
                 else:
                     warnings.append('samples_unavailable')
                 return self.bounded(BaselineComparison(baseline_id=baseline_id, cells=cells, baseline_processes=len(normal),

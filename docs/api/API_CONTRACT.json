@@ -11786,6 +11786,28 @@
             "type": "string",
             "minLength": 1,
             "description": "비교 공정 안의 가장 이른 줄(알람은 ACT 줄). 원문 열기에 쓴다."
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "가장 이른 ACT 줄의 [Severity:N] 원문 값. 의미(단계)는 해석하지 않는다. 없으면 null."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "가장 이른 ACT 줄의 알람 문구(앞뒤 공백 제거). 없으면 null."
           }
         },
         "required": [
@@ -11794,7 +11816,9 @@
           "count",
           "processes",
           "job_id",
-          "event_id"
+          "event_id",
+          "severity",
+          "message"
         ]
       },
       "BaselineNewEvent": {

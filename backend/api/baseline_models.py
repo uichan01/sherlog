@@ -184,6 +184,8 @@ class BaselineNewAlarm(ApiModel):
     processes: int = Field(ge=1)  # 이 알람이 나온 비교 공정 수
     job_id: NonEmpty  # 가장 이른 ACT 줄(이벤트 ID는 작업마다 겹친다)
     event_id: NonEmpty
+    severity: str | None  # 그 ACT 줄의 [Severity:N] 원문 값(의미는 해석하지 않음), 없으면 null
+    message: str | None  # 그 ACT 줄의 알람 문구, 없으면 null
 
 
 class BaselineNewEvent(ApiModel):

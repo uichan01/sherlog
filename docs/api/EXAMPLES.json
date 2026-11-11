@@ -1778,7 +1778,9 @@
             "count": 2,
             "processes": 2,
             "job_id": "job-demo-1",
-            "event_id": "alarm/20261006.log:12"
+            "event_id": "alarm/20261006.log:12",
+            "severity": "2",
+            "message": "V_ITK Hardware Interlock with RF Generator"
           }
         ],
         "new_events": [

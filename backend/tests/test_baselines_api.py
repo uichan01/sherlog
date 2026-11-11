@@ -619,8 +619,8 @@ def test_compare_names_alarms_and_lines_never_seen_in_the_baseline_samples(prepa
         run(u, 'p3', ordinal=3, start='2026-10-06T11:00:00', end='2026-10-06T11:30:00')
         run(u, 'q1', job='j2', start='2026-10-06T10:00:00', end='2026-10-06T10:30:00')     # compared
         run(u, 'q2', job='j2', ordinal=2, start='2026-10-06T11:00:00', end='2026-10-06T11:30:00')
-        alarm = lambda job, ts, alarm_id: candidate(u, job, f'{job} {ts}', event(u, job=job, ts=ts, kind='alarm_act',
-                                                    attrs={'alarm_id': alarm_id}), {'rule_id': 'alarm'})
+        alarm = lambda job, ts, alarm_id, **attrs: candidate(u, job, f'{job} {ts}', event(u, job=job, ts=ts, kind='alarm_act',
+                                                             attrs={'alarm_id': alarm_id, **attrs}), {'rule_id': 'alarm'})
         warn(u, 'j1', '2026-10-06T10:05:00')                                    # 'slow pump 7' in a sample
         alarm('j1', '2026-10-06T11:05:00', '0164034')
         stuck = warn(u, 'j1', '2026-10-06T18:00:00.050')                         # only in the excluded p1
@@ -632,7 +632,7 @@ def test_compare_names_alarms_and_lines_never_seen_in_the_baseline_samples(prepa
             u.execute("UPDATE parsed_event SET message='valve stuck 3' WHERE job_id=? AND event_id=?", (job, key))
         alarm('j2', '2026-10-06T10:10:00', '0164034')                           # the samples had it
         alarm('j2', '2026-10-06T11:10:00', '0160697')
-        alarm('j2', '2026-10-06T10:20:00', '0160697')
+        alarm('j2', '2026-10-06T10:20:00', '0160697', severity='2', alarm_message=' V_ITK Hardware Interlock ')  # the earliest ACT
         alarm('j2', '2026-10-06T12:00:00', '0160722')                           # after q2: not compared
         u.execute("UPDATE parsed_event SET pm='Module1'")
         found['act'] = u.scalar("SELECT event_id FROM parsed_event WHERE job_id='j2' AND ts='2026-10-06T10:20:00'")
@@ -646,7 +646,8 @@ def test_compare_names_alarms_and_lines_never_seen_in_the_baseline_samples(prepa
                             'BaselineComparison')
     got = compare()
     assert (got['baseline_processes'], got['warnings']) == (2, ['low_sample_count:process#1'])  # the baseline's own
-    assert got['new_alarms'] == [dict(pm='Module1', alarm_id='160697', count=2, processes=2, job_id='j2', event_id=found['act'])]
+    assert got['new_alarms'] == [dict(pm='Module1', alarm_id='160697', count=2, processes=2, job_id='j2', event_id=found['act'],
+                                      severity='2', message='V_ITK Hardware Interlock')]  # the earliest ACT's, as written
     assert got['new_events'] == [dict(pm='Module1', submodule='sub1', level='WARN', template='valve stuck <*>',
                                       count=2, processes=1, job_id='j2', event_id=found['valve'])]
     runtime.database.write(lambda u: u.execute("DELETE FROM log_file WHERE job_id='j1' AND log_type='alarm'"))
