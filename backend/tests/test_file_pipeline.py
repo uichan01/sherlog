@@ -126,6 +126,7 @@ def test_full_preserves_process_contents_and_never_reparses_overlapping_windows(
             return first,window,again,pipeline
     first,window,again,pipeline=call(client,execute)
     assert len(first.file_ids)==2 and first.metrics['max_batch_rows']==1
+    assert all(len(file_id)==16 for file_id in first.file_ids)  # -512: 줄마다 반복되는 ID라 짧게 둔다
     assert window.reused_files==2 and window.failed_files==1 and window.alarm_files_ready is False
     assert again.reused_files==5 and again.metrics['events']==0
     assert all(value==1 for value in counts.values()) and len(counts)==5
