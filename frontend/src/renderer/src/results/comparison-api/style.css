@@ -189,7 +189,6 @@
 .heat-findings-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:600; }
 .heat-findings-meta { color:var(--fg-tertiary); font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .heat-findings-list .actual-source { grid-column:1 / -1; margin-bottom:var(--space-2); }
-.heat-findings-empty { margin:var(--space-2) 0; }
 .heat-finding-badge { min-width:64px; padding:1px 6px; border-radius:var(--radius-s); font-size:11px; font-weight:700; text-align:center; white-space:nowrap; }
 .heat-finding-badge.is-error { background:var(--danger-weak); color:var(--danger); }
 .heat-finding-badge.is-warn { background:var(--warning-weak); color:var(--warning); }
