@@ -213,16 +213,30 @@
 .actual-ai-deviation-details p { margin:0; overflow-wrap:anywhere; }
 .actual-ai-deviation-details > .actual-ai-contract-note { margin-top:var(--space-2); }
 .actual-ai-role-label { display:block; }
-.actual-ai-evidence-index { display:grid; gap:var(--space-2); min-width:0; }
-.actual-ai-evidence-index p { margin:0; }
-.actual-ai-evidence-index ol { list-style:none; margin:0; padding:0; }
-.actual-ai-evidence-index li { display:grid; grid-template-columns:60px minmax(0,1fr); gap:var(--space-2); align-items:start; padding:var(--space-2) 0; border-bottom:1px solid var(--line); }
-.actual-ai-evidence-index li > strong { font-size:12px; line-height:1.8; }
-.actual-ai-evidence-index li { scroll-margin-block:90px; border-radius:var(--radius-s); }
-.actual-ai-evidence-index li.is-highlighted { background:var(--accent-weak); outline:2px solid var(--accent); outline-offset:2px; }
-.actual-ai-evidence-index li:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-.actual-ai-response .actual-ai-evidence-index .actual-ai-source { display:block; }
-.actual-ai-evidence-index .actual-ai-source-meta { display:block; }
+.actual-ai-evidence-index { list-style:none; margin:0; padding:0; min-width:0; }
+.actual-ai-evidence-index li { padding:var(--space-2) 0; border-bottom:1px solid var(--line); }
+/* -562: the cause summary first, then the evidence as numbered steps */
+.actual-ai-headline { display:grid; gap:var(--space-3); padding:var(--space-4); border-left:4px solid var(--infer); background:var(--infer-weak); border-radius:0; }
+.actual-ai-headline-text { margin:0; font-size:18px; font-weight:600; line-height:1.55; overflow-wrap:anywhere; }
+.actual-ai-headline .actual-ai-first-look { justify-self:start; height:auto; white-space:normal; text-align:left; overflow-wrap:anywhere; }
+.actual-ai-caution { color:var(--warning); font-weight:600; }
+.actual-ai-steps { display:grid; gap:var(--space-2); min-width:0; }
+.actual-ai-steps > ol { counter-reset:ai-step; list-style:none; margin:0; padding:0; display:grid; }
+.actual-ai-steps > ol > li { counter-increment:ai-step; position:relative; display:grid; gap:var(--space-2); padding:var(--space-3) 0 var(--space-3) 36px; border-top:1px solid var(--line); min-width:0; }
+.actual-ai-steps > ol > li::before { content:counter(ai-step); position:absolute; left:0; top:var(--space-3); width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:600; background:var(--infer-weak); color:var(--infer); }
+.actual-ai-steps > ol > li > strong { font-size:14px; }
+.actual-ai-steps p { margin:0; overflow-wrap:anywhere; }
+.actual-ai-steps ul { margin:0; padding-left:var(--space-5); }
+.actual-ai-steps .actual-ai-roles { border-block:0; padding-block:0; }
+.actual-ai-step-label { font-size:12px; color:var(--fg-secondary); }
+.actual-ai-lines { display:grid; gap:var(--space-1); min-width:0; }
+.actual-ai-response .actual-ai-steps .actual-ai-source,.actual-ai-response .actual-ai-evidence-index .actual-ai-source { display:block; font-family:var(--font-mono, monospace); font-size:12px; font-weight:400; }
+.actual-ai-source-time { font-weight:600; margin-right:var(--space-2); }
+.actual-ai-source-message { display:block; color:var(--fg); white-space:pre-wrap; }
+.actual-ai-response details.actual-ai-more > summary { min-height:0; padding:0; border:0; background:none; color:var(--accent-ink); font-size:12px; font-weight:400; }
+.actual-ai-response details.actual-ai-more > summary::after { display:none; }
+.actual-ai-response details.actual-ai-more[open] { border:0; padding:0; background:none; display:grid; gap:var(--space-1); }
+.actual-ai-response details.actual-ai-more[open] > summary { margin:0; border:0; background:none; color:var(--accent-ink); }
 @media(max-width:700px){.actual-ai-metrics{min-width:580px}}
 .actual-ai-candidate { padding:var(--space-4); display:grid; gap:var(--space-2); border:1px solid color-mix(in srgb, var(--infer) 22%, var(--line)); border-radius:var(--radius-m); background:var(--surface); min-width:0; }
 .actual-ai-candidate-heading { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2); }
@@ -260,7 +274,6 @@
 .actual-ai-response details[open] > summary { margin:0 calc(-1 * var(--space-3)) var(--space-3); border:0; border-bottom:1px solid var(--line); border-radius:calc(var(--radius-s) - 1px) calc(var(--radius-s) - 1px) 0 0; }
 .actual-ai-response summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .actual-ai-response .actual-ai-source { display:flex; flex-wrap:wrap; justify-content:flex-start; padding-inline:0; height:auto; white-space:normal; overflow-wrap:anywhere; text-align:left; max-width:100%; min-width:0; }
-.actual-ai-source-meta { font-size:11px; color:var(--fg-secondary); font-weight:400; }
 .actual-ai-roles dd,.actual-ai-context,.actual-ai-tool-calls { overflow-wrap:anywhere; min-width:0; }
 .actual-ai-evidence-details > strong { display:block; margin-top:var(--space-2); }
 .actual-ai-retrieval { display:grid; gap:var(--space-2); }

@@ -1,4 +1,21 @@
-import type { ApiTobyDeviationExplanation, ApiTobyExplanation } from '../../../../shared/api-types.ts'
+import type { ApiTobyCauseCandidate, ApiTobyDeviationExplanation, ApiTobyExplanation } from '../../../../shared/api-types.ts'
+
+const strengthRank = { high: 0, medium: 1, low: 2 }
+
+// -562: the strongest stated log link leads; ties keep the AI's order.
+export function leadCandidate(t: ApiTobyExplanation) {
+  return t.cause_candidates.reduce<ApiTobyCauseCandidate | undefined>((best, item) =>
+    !best || strengthRank[item.evidence_strength] < strengthRank[best.evidence_strength] ? item : best, undefined)
+}
+
+// The headline only repeats validated AI text. It never writes a cause of its own.
+export function causeHeadline(t: ApiTobyExplanation) {
+  if (t.result_quality === 'facts_only') return 'AI 판단을 검증하지 못해 원인 요약 없음'
+  return leadCandidate(t)?.description || t.findings.find(item => item.event_id === t.anchor_event_id)?.description
+    || '로그에서 원인 후보를 찾지 못함'
+}
+
+export const logTime = (ts: string | null) => ts?.split('T').at(-1)?.replace('Z', '') || '시각 미상'
 
 export const unfinishedIncident = (t: ApiTobyExplanation) => ['OPEN_AT_CAPTURE_END', 'END_NOT_RECORDED'].includes(t.incident_kind)
 

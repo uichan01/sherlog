@@ -18,7 +18,9 @@ if (!files.length) throw Error('Pass one or more saved public analysis JSON file
       assert.equal(response.engine, 'toby')
       const html = renderToStaticMarkup(React.createElement(AiAnalysisResult, { analysis, response, onEvidence: () => {}, parsingIncomplete: true }))
       const t = response.toby
-      assert.ok(html.includes(`원인 후보 ${t.cause_candidates.length}개`))
+      // -562: the summary leads; the full candidate list folds away only when there is more than one
+      if (t.cause_candidates.length > 1) assert.ok(html.includes(`원인 후보 ${t.cause_candidates.length}개`))
+      assert.ok(html.includes('AI 원인 요약') && html.includes('이렇게 판단한 근거'))
       if (!t.first_observed_signal_id) assert.ok(html.includes('사건과 연결된 첫 신호 미확인'))
       if (!t.primary_event_id) assert.ok(html.includes('우선 조사 위치 미확인'))
       if (t.last_observed_event_id) {
@@ -31,7 +33,6 @@ if (!files.length) throw Error('Pass one or more saved public analysis JSON file
       for (const source of t.sources) assert.ok(html.includes(escapeHtml(`${source.source_file}:${source.line_no}`)))
       for (const candidate of t.cause_candidates) assert.ok(html.includes(escapeHtml(candidate.description)))
       for (const finding of t.findings.filter(item => item.event_id === t.anchor_event_id && !t.cause_candidates.some(c => c.lead_event_id === item.event_id))) {
-        assert.ok(html.includes('선택 사건의 확인된 경과'))
         assert.ok(html.includes(escapeHtml(finding.description)))
       }
       const firstPage = t.selected_observation?.metrics.slice(0, 20) ?? []
