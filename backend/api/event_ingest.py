@@ -13,7 +13,7 @@ import threading
 import uuid
 
 from api.errors import ApiError
-from api.job_repository import file_record, job_row
+from api.job_repository import JobCancelled, file_record, job_row
 from parsing.models import PROCESS_EVENTS
 from storage import encode_json
 
@@ -125,12 +125,22 @@ def invalid(code='INVALID_EVENT_INPUT'):
     return ApiError(409, code, '이벤트 입력·파일 처리 상태를 확인하세요.')
 
 
+def row_bytes(values):
+    """Batch budget of one row: UTF-8 bytes of its text values plus 8 per column.
+
+    -547: measured from the values instead of JSON-encoding the whole row a second time.
+    """
+    text = ''.join([v for v in values if type(v) is str])
+    return (len(text) if text.isascii() else len(text.encode('utf-8'))) + 8 * len(values)
+
+
 class EventIngest:
     def __init__(self, context, limits=None):
         self.context = context
         self.database = context.service.database
         self.limits = limits or BatchLimits()
         self.metrics = IngestMetrics()
+        self.job = None  # (profile_version, mode): fixed for a job, re-checked by every write
 
     async def _write(self, callback):
         def measured(unit, row):
@@ -156,7 +166,10 @@ class EventIngest:
         started = time.perf_counter()
         try:
             while True:
-                await self.context.checkpoint()
+                # -547: the in-memory signal, not a writer round trip per file. JobService.cancel
+                # sets it after the DB; every write below re-checks the job in the DB anyway.
+                if self.context.cancellation.is_set():
+                    raise JobCancelled()
                 start = time.perf_counter()
                 try:
                     result = await anext(iterator)
@@ -176,56 +189,64 @@ class EventIngest:
                 await close()
 
     async def _file(self, result):
+        """One writer transaction per stored batch (-547; before: check, reserve, stats, batches, finish).
+
+        The first write reserves the file and records its read state and stats, the last one marks
+        it stored. A file whose events fit one batch is reserved, stored and finished in one commit.
+        """
         job = result.job
         log = job.log_file
         if job.state is not None:
             raise invalid('INCREMENTAL_REUSE_UNSUPPORTED')
+        if self.job is None:
+            self.job = await self._write(lambda u, r: (r['profile_version'], json.loads(r['config_json'])['mode']))
+        profile, mode = self.job
         token = uuid.uuid4().hex
+        file_id = None
 
-        def reserve(unit, row):
-            file = unit.fetchone('SELECT * FROM log_file WHERE job_id=? AND source_root=? AND source_file=?',
-                                 (self.context.job_id, log.source_root, log.source_file))
-            if row['status'] != 'parsing' or file is None:
+        def write(unit, row, values=(), *, finish=False, state=None, stats=None, error=None, last_line=0):
+            if row['status'] != 'parsing' or row['profile_version'] != profile:
                 raise invalid()
-            meta = json.loads(file['parse_stats_json'])
-            if file_record(file).state != 'pending' or '_event_stream' in meta:
-                raise invalid('FILE_ALREADY_INGESTED')
-            if (file['log_type'], file['size_bytes'], file['mtime'], file['read_offset'], file['line_count']) != (log.log_type, log.size, log.mtime, 0, 0):
-                raise invalid('SOURCE_CHANGED')
-            meta['_event_stream'] = dict(token=token, phase='writing', stored_events=0, last_line=0)
-            unit.execute('UPDATE log_file SET parse_stats_json=? WHERE job_id=? AND file_id=?',
-                         (encode_json(meta), self.context.job_id, file['file_id']))
-            return file['file_id'], row['profile_version'], json.loads(row['config_json'])['mode']
-        file_id, profile, mode = await self._write(reserve)
-
-        def update(unit, row, values=(), *, finish=False, state=None, stats=None, error=None, last_line=0):
-            if row['status'] != 'parsing':
-                raise invalid()
-            record = unit.fetchone('SELECT parse_stats_json FROM log_file WHERE job_id=? AND file_id=?',
-                                   (self.context.job_id, file_id))
-            meta = json.loads(record['parse_stats_json'])
-            stream = meta.get('_event_stream', {})
-            if stream.get('token') != token or stream.get('phase') != 'writing' or meta.get('state', 'pending') != 'pending':
-                raise invalid('FILE_ALREADY_INGESTED')
+            if file_id is None:  # first write: reserve the file
+                file = unit.fetchone('SELECT * FROM log_file WHERE job_id=? AND source_root=? AND source_file=?',
+                                     (self.context.job_id, log.source_root, log.source_file))
+                if file is None:
+                    raise invalid()
+                meta = json.loads(file['parse_stats_json'])
+                if file_record(file).state != 'pending' or '_event_stream' in meta:
+                    raise invalid('FILE_ALREADY_INGESTED')
+                if (file['log_type'], file['size_bytes'], file['mtime'], file['read_offset'], file['line_count']) != (log.log_type, log.size, log.mtime, 0, 0):
+                    raise invalid('SOURCE_CHANGED')
+                stream = meta['_event_stream'] = dict(token=token, phase='writing', stored_events=0, last_line=0)
+                target = file['file_id']
+            else:
+                target = file_id
+                meta = json.loads(unit.fetchone('SELECT parse_stats_json FROM log_file WHERE job_id=? AND file_id=?',
+                                                (self.context.job_id, target))['parse_stats_json'])
+                stream = meta.get('_event_stream', {})
+                if stream.get('token') != token or stream.get('phase') != 'writing' or meta.get('state', 'pending') != 'pending':
+                    raise invalid('FILE_ALREADY_INGESTED')
             if values:
-                unit.executemany(INSERT, values)
+                prefix = (self.context.job_id, target)
+                unit.executemany(INSERT, [prefix + value for value in values])
                 stream['stored_events'] += len(values)
                 stream['last_line'] = last_line
             if state is not None:
                 meta.update(stats=stats, error=error, state='failed' if error else ('parsed' if finish else 'pending'))
                 unit.execute('UPDATE log_file SET size_bytes=?,mtime=?,read_offset=?,line_count=? WHERE job_id=? AND file_id=?',
-                             (state.size, state.mtime, state.read_offset, state.line_count, self.context.job_id, file_id))
+                             (state.size, state.mtime, state.read_offset, state.line_count, self.context.job_id, target))
             elif error:
                 meta.update(state='failed', stats=None, error=error)
             if finish:
                 stream['phase'] = 'failed' if error else 'stored'
             unit.execute('UPDATE log_file SET parse_stats_json=? WHERE job_id=? AND file_id=?',
-                         (encode_json(meta), self.context.job_id, file_id))
+                         (encode_json(meta), self.context.job_id, target))
+            return target
 
         if result.error is not None or result.read is None:
             code = {'timeout': 'PARSE_TIMEOUT', 'unknown_log_type': 'UNKNOWN_LOG_TYPE',
                     'too_large': 'FILE_TOO_LARGE'}.get(result.error, 'FILE_PARSE_FAILED')
-            await self._write(lambda u, r: update(u, r, finish=True, error=code))
+            await self._write(lambda u, r: write(u, r, finish=True, error=code))
             await self.context.issue(code, '크기 상한(8MiB)을 넘어 이 파일만 분석에서 뺐습니다.' if code == 'FILE_TOO_LARGE'
                                      else '파일 파싱을 완료하지 못했습니다.', source_root=log.source_root)
             self.metrics.failed_files += 1
@@ -239,18 +260,20 @@ class EventIngest:
             raise invalid('SOURCE_CHANGED')
         stats = read.stats.model_dump(mode='json', exclude={'source_root', 'source_file'})
         self.metrics.parse_reported_seconds += read.stats.elapsed_ms / 1000
-        await self._write(lambda u, r: update(u, r, state=state, stats=stats))
         batch, size, previous_line, previous_offset, stored_line = [], 0, 0, -1, 0
 
-        async def flush():
-            nonlocal batch, size
-            if not batch:
-                return
-            await self._write(lambda u, r: update(u, r, batch, last_line=stored_line))
-            self.metrics.events += len(batch)
-            self.metrics.batches += 1
-            self.metrics.max_batch_rows = max(self.metrics.max_batch_rows, len(batch))
-            self.metrics.max_batch_bytes = max(self.metrics.max_batch_bytes, size)
+        async def flush(finish):
+            nonlocal batch, size, file_id
+            rows, line = batch, stored_line
+            # The read state and stats go with the first write (partial-file evidence) and the last.
+            first = file_id is None
+            file_id = await self._write(lambda u, r: write(u, r, rows, last_line=line, finish=finish,
+                                                           **(dict(state=state, stats=stats) if first or finish else {})))
+            if rows:
+                self.metrics.events += len(rows)
+                self.metrics.batches += 1
+                self.metrics.max_batch_rows = max(self.metrics.max_batch_rows, len(rows))
+                self.metrics.max_batch_bytes = max(self.metrics.max_batch_bytes, size)
             batch, size = [], 0
 
         for event in read.events:
@@ -264,20 +287,19 @@ class EventIngest:
                 continue
             start = time.perf_counter()
             fields = event.model_dump(mode='json')
-            values = ((self.context.job_id, file_id) + tuple(fields[c] for c in SCALARS) +
-                      tuple(encode_json(fields[c]) for c in ('args', 'params', 'attrs')))
-            row_bytes = len(encode_json(list(values)).encode('utf-8'))
+            values = (tuple(fields[c] for c in SCALARS) +
+                      (encode_json(fields['args']), encode_json(fields['params']), encode_json(fields['attrs'])))
+            cost = row_bytes(values)
             self.metrics.serialization_seconds += time.perf_counter() - start
-            if row_bytes > self.limits.max_bytes:
+            if cost > self.limits.max_bytes:
                 raise ApiError(413, 'EVENT_TOO_LARGE', '단일 이벤트가 저장 배치 크기를 초과했습니다.')
-            if batch and (len(batch) >= self.limits.max_rows or size + row_bytes > self.limits.max_bytes):
-                await flush()
+            if batch and (len(batch) >= self.limits.max_rows or size + cost > self.limits.max_bytes):
+                await flush(False)
             batch.append(values)
-            size += row_bytes
+            size += cost
             stored_line = event.line_no
             del fields, values
-        await flush()
-        await self._write(lambda u, r: update(u, r, finish=True, state=state, stats=stats))
+        await flush(True)
         self.metrics.files += 1
 
 

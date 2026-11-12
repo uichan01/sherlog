@@ -5,21 +5,26 @@ from collections.abc import Mapping
 from storage.errors import StorageError
 
 
+_ENCODE = json.JSONEncoder(ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode
+
+
+def _check_keys(item):
+    # Recurse into containers only: one call per scalar dominated event ingest (-547).
+    if isinstance(item, dict):
+        if not all(isinstance(key, str) for key in item):
+            raise ValueError('JSON keys must be strings.')
+        item = item.values()
+    for child in item:
+        if isinstance(child, (dict, list, tuple)):
+            _check_keys(child)
+
+
 def encode_json(value: dict | list) -> str:
-    def check_keys(item):
-        if isinstance(item, dict):
-            if not all(isinstance(key, str) for key in item):
-                raise ValueError('JSON keys must be strings.')
-            for child in item.values():
-                check_keys(child)
-        elif isinstance(item, (list, tuple)):
-            for child in item:
-                check_keys(child)
     try:
         if not isinstance(value, (dict, list)):
             raise ValueError('Object or array required.')
-        check_keys(value)
-        return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+        _check_keys(value)
+        return _ENCODE(value)
     except (TypeError, ValueError, OverflowError, RecursionError):
         raise StorageError('DB_INVALID_JSON') from None
 
