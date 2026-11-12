@@ -28,11 +28,12 @@ function EvidenceLink({ response, reference, prefix, onEvidence }: {
   </Button>
 }
 
-export function AiAnalysisResult({ analysis, response, onEvidence, parsingIncomplete=false }: {
+export function AiAnalysisResult({ analysis, response, onEvidence, messages, parsingIncomplete=false }: {
   analysis: ApiAnalysis
   parsingIncomplete?: boolean
   response: ApiAnalysisResponse
   onEvidence: (id: string) => void
+  messages?: Record<string, string>
 }) {
   const toby = response.engine === 'toby' ? response.toby : null
   const candidateCount = toby ? toby.cause_candidates.length : response.suspected_points.length
@@ -55,7 +56,7 @@ export function AiAnalysisResult({ analysis, response, onEvidence, parsingIncomp
     {warning && <p className="actual-ai-baseline-warning actual-ai-quality-notice" role="status">{warning}</p>}
     {!toby && <p className="actual-ai-summary">원인 후보 {candidateCount}개</p>}
 
-    {toby ? <TobyAnalysisDetails toby={toby} onEvidence={onEvidence}/> : <>
+    {toby ? <TobyAnalysisDetails toby={toby} onEvidence={onEvidence} messages={messages} nextChecks={response.next_checks}/> : <>
     {response.selection_reason && <section className="actual-ai-selection" aria-label="AI 선별 설명">
       <strong>선별 설명</strong><p>{response.selection_reason}</p>
       {response.classification && <Badge variant="outline">{classifications[response.classification]}</Badge>}
@@ -83,7 +84,7 @@ export function AiAnalysisResult({ analysis, response, onEvidence, parsingIncomp
     </dl>}
     </>}
 
-    {response.next_checks.length > 0 && <section className="actual-ai-next-checks"><h4>추가 확인 사항</h4><ul>{response.next_checks.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></section>}
+    {!toby && response.next_checks.length > 0 && <section className="actual-ai-next-checks"><h4>추가 확인 사항</h4><ul>{response.next_checks.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></section>}
 
     <details className="actual-ai-trace" aria-label="분석 기록">
       <summary className="actual-ai-trace-heading">분석 기록 · 인용 {response.evidence.length}개</summary>

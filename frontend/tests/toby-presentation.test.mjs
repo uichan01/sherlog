@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analysisWarning, deviationExplanationGroups, deviationReviewLabel, evidenceOrder, investigationLocations, metricNumber } from '../src/renderer/src/results/backend/tobyPresentation.ts'
+import { analysisWarning, causeHeadline, deviationExplanationGroups, deviationReviewLabel, evidenceOrder, investigationLocations, leadCandidate, logTime, metricNumber } from '../src/renderer/src/results/backend/tobyPresentation.ts'
 
 const input = (extra = {}) => ({ incident_kind: 'EXPLICIT_ERROR', primary_event_id: 'a', first_observed_signal_id: 'a', last_observed_event_id: null,
   anchor_event_id: 'b', sources: [{ event_id: 'b' }, { event_id: 'a' }], ...extra })
@@ -41,4 +41,22 @@ test('unreviewed and failed items cannot look like reviewed unknown explanations
   assert.equal(deviationExplanationGroups([item, pending, failed]).length, 3)
   assert.equal(deviationReviewLabel(pending), 'AI 미검토')
   assert.equal(deviationReviewLabel(failed), 'AI 응답 확인 실패')
+})
+
+test('headline repeats the strongest candidate text, then the outcome, and never invents a cause', () => {
+  const candidate = (description, evidence_strength) => ({ description, evidence_strength })
+  const base = input({ findings: [{ event_id: 'b', description: '중단 경과' }], cause_candidates: [] })
+  assert.equal(causeHeadline(base), '중단 경과')
+  assert.equal(causeHeadline({ ...base, findings: [] }), '로그에서 원인 후보를 찾지 못함')
+  const ranked = { ...base, cause_candidates: [candidate('약한 후보', 'low'), candidate('첫 강한 후보', 'high'), candidate('둘째 강한 후보', 'high')] }
+  assert.equal(leadCandidate(ranked).description, '첫 강한 후보')
+  assert.equal(causeHeadline(ranked), '첫 강한 후보')
+  assert.equal(causeHeadline({ ...ranked, result_quality: 'facts_only' }), 'AI 판단을 검증하지 못해 원인 요약 없음')
+  assert.equal(leadCandidate(base), undefined)
+})
+
+test('log time keeps the clock part and marks a missing time', () => {
+  assert.equal(logTime('2026-10-06T11:08:18.991'), '11:08:18.991')
+  assert.equal(logTime('2026-10-06T11:08:18.991Z'), '11:08:18.991')
+  assert.equal(logTime(null), '시각 미상')
 })
