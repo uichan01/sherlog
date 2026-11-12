@@ -7672,6 +7672,12 @@
             "title": "Blank",
             "type": "integer"
           },
+          "incomplete_errors": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Incomplete Errors",
+            "type": "integer"
+          },
           "unparsed_reasons": {
             "additionalProperties": {
               "type": "integer"

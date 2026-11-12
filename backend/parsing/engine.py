@@ -15,7 +15,9 @@ from typing import Dict, List, NamedTuple, Optional, Tuple
 
 from parsing.models import (
     PROCESS_EVENTS,
+    EventType,
     FileState,
+    Level,
     LevelSource,
     LogFile,
     Param,
@@ -24,6 +26,7 @@ from parsing.models import (
     ParseStatus,
     make_event_id,
 )
+from parsing.error_signals import ERROR_WORDS
 from parsing.profile import PARAM_GROUPS, RESERVED_GROUPS, LogTypeProfile
 
 # 파일 이름에서만 뽑아 FileState에 쓰는 그룹. 이벤트의 attrs에는 넣지 않는다.
@@ -324,6 +327,9 @@ class _LineParser:
             unparsed=counts[ParseStatus.UNPARSED],
             continued=sum(e.message.count("\n") for e in events),  # 원문 줄에는 줄바꿈이 없어 붙인 줄만 센다
             blank=self.blank,
+            incomplete_errors=sum(e.parse_status is not ParseStatus.OK and bool(
+                e.event_type is EventType.ERROR or ERROR_WORDS.search(e.message)
+                or e.attrs.get("observed_header_level") == Level.ERROR.value) for e in events),
             unparsed_reasons=dict(Counter(r for e in events if e.unparsed_reason for r in e.unparsed_reason.split(","))),
             rule_hits=dict(self.rule_hits),
             elapsed_ms=(time.perf_counter() - started) * 1000,
