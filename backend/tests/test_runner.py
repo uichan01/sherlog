@@ -184,6 +184,8 @@ def test_only_transient_failures_are_retried_once(tmp_path, monkeypatch, kind, f
     assert results["other"] == (7, None)  # 다른 파일은 그대로 한 번
     assert len(results) == 2 and len(counter.read_text(encoding="utf-8").splitlines()) == attempts
     assert (results["flaky"][1] is None) == ok, results["flaky"]
+    if kind == "FileTooLarge":
+        assert results["flaky"][1] == "too_large"  # 다른 실패와 구분된다. BE가 그 파일만 뺀다(-513)
 
 
 def flaky_or_value(value=None, **kwargs):

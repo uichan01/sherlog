@@ -223,9 +223,11 @@ class EventIngest:
                          (encode_json(meta), self.context.job_id, file_id))
 
         if result.error is not None or result.read is None:
-            code = 'PARSE_TIMEOUT' if result.error == 'timeout' else ('UNKNOWN_LOG_TYPE' if result.error == 'unknown_log_type' else 'FILE_PARSE_FAILED')
+            code = {'timeout': 'PARSE_TIMEOUT', 'unknown_log_type': 'UNKNOWN_LOG_TYPE',
+                    'too_large': 'FILE_TOO_LARGE'}.get(result.error, 'FILE_PARSE_FAILED')
             await self._write(lambda u, r: update(u, r, finish=True, error=code))
-            await self.context.issue(code, '파일 파싱을 완료하지 못했습니다.', source_root=log.source_root)
+            await self.context.issue(code, '크기 상한(8MiB)을 넘어 이 파일만 분석에서 뺐습니다.' if code == 'FILE_TOO_LARGE'
+                                     else '파일 파싱을 완료하지 못했습니다.', source_root=log.source_root)
             self.metrics.failed_files += 1
             self.metrics.files += 1
             return

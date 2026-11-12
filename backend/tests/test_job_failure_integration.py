@@ -112,6 +112,22 @@ def test_required_and_optional_file_read_failures_preserve_other_results(live, s
     assert (summary['incident_count'] > 0) == (status == 'completed')
 
 
+def test_a_process_file_over_the_size_cap_is_left_out_alone_and_the_day_completes(live):
+    client, _, _, root = live
+    module = inputs(live, failed=True)
+    folder = root / 'site' / '20261006' / 'PM1'
+    line = (folder / 'proc_10.log').read_bytes().splitlines(keepends=True)[0]
+    big = folder / 'proc_11.log'
+    big.write_bytes(line * (8 * 1024 * 1024 // len(line) + 1))  # just over engine.MAX_FILE_BYTES (8MiB)
+    summary, files = terminal(submit(client, module), client, 'completed')
+    bad, = [f for f in files if f['state'] == 'failed']
+    assert (bad['source_file'].split('/')[-1], bad['error'], bad['stats']) == ('proc_11.log', 'FILE_TOO_LARGE', None)
+    assert any(f['source_file'].endswith('/proc_10.log') and f['state'] == 'parsed' for f in files)
+    codes = {i['code'] for i in summary['job']['issues'] if i['source_root'] == 'Module1'}
+    assert codes == {'FILE_TOO_LARGE'}  # no REQUIRED_FILE_FAILED: only this file is out, said on the file and the job
+    assert summary['results_available'] is True and summary['incident_count'] > 0
+
+
 @pytest.mark.parametrize('alarm,stat', [('unparsed', 'unparsed'), ('partial_parse', 'partial')])
 def test_full_read_with_uninterpretable_alarm_is_partial(live, alarm, stat):
     client, _, _, _ = live

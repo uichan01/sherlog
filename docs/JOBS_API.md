@@ -118,6 +118,7 @@ S15P31B107-194에서 Windows의 실제 HTTP, 카탈로그·DATA 작업자와 SQL
 | 등록 루트 열거 거부 | 모듈 check 200 및 state=denied. 접수 403 ROOT_ACCESS_DENIED | 등록 루트 위치와 Windows 접근 권한 |
 | 날짜 하위 폴더 열거 거부 | 파일 목록 403 ROOT_ACCESS_DENIED. 접수 202 후 failed, 동일 코드와 source_root 보존 | 해당 날짜의 모듈 하위 폴더 권한 |
 | 필수 공정 파일 또는 미관측을 수락하지 않은 Alarm 파일 읽기 실패 | 접수 202 후 failed. 실패 파일은 FILE_PARSE_FAILED, 작업에는 REQUIRED_FILE_FAILED도 기록 | 상대 파일명·권한·다른 파일의 커밋된 부분 결과 |
+| 크기 상한(8MiB, `engine.MAX_FILE_BYTES`)을 넘는 파일(-513) | 접수 202 후 completed 및 has_issues=true. 그 파일만 FILE_TOO_LARGE로 실패하고 나머지 파일로 분석을 끝낸다. 작업 문제에도 FILE_TOO_LARGE(REQUIRED_FILE_FAILED 없음). Alarm 파일이면 Alarm coverage는 unavailable. 공정·하위 파일이 모두 상한을 넘으면 읽은 공정 파일이 없어 failed | 그 파일의 크기(이어 붙인 파일·덤프인지) |
 | 미관측을 수락한 Alarm 파일 읽기 실패 | 접수 202 후 completed 및 has_issues=true. 실패 파일은 FILE_PARSE_FAILED, Alarm coverage는 unavailable | 보존된 공정 결과와 별도로 Alarm 입력을 확인 |
 | 끝까지 읽었으나 부분 해석·미해석 행 존재 | 접수 202 후 completed 및 has_issues=true. parsed 파일의 통계를 보존하고 요약·사건 조회는 coverage=partial, FILE_PARSE_INCOMPLETE | 파싱 프로파일과 파일별 통계. 해석이 불완전한 Alarm 수치는 미관측으로 유지 |
 

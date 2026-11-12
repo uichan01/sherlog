@@ -150,7 +150,7 @@ node --experimental-strip-types scripts/benchmark_analysis_job.mjs --root-templa
 
 ### 하루치 단일 파일
 
-`bench-cap`의 `Submodule1_00~23.log`를 시간순으로 이어 붙인 `Submodule1_00.log`(153,418,955바이트·1,663,638행) 하나로 바꾸면 완료 시나리오 명령(기동 포함)이 약 1분 만에 `FILE_PARSE_FAILED`·`REQUIRED_FILE_FAILED`·`EXECUTOR_FAILED`로 실패한다. DATA 파일 상한 8MiB(`engine.MAX_FILE_BYTES`, -239)에 따른 명시적 실패이며 파일을 자르거나 일부만 저장하지 않는다. 하루치 규모 단일 파일을 받으려면 DATA 스트리밍 처리가 필요하다(후속).
+`bench-cap`의 `Submodule1_00~23.log`를 시간순으로 이어 붙인 `Submodule1_00.log`(153,418,955바이트·1,663,638행) 하나로 바꾸면 완료 시나리오 명령(기동 포함)이 약 1분 만에 `FILE_PARSE_FAILED`·`REQUIRED_FILE_FAILED`·`EXECUTOR_FAILED`로 실패한다. DATA 파일 상한 8MiB(`engine.MAX_FILE_BYTES`, -239)에 따른 명시적 실패이며 파일을 자르거나 일부만 저장하지 않는다. 하루치 규모 단일 파일을 받으려면 DATA 스트리밍 처리가 필요하다(후속). 11-12 -513부터는 그 파일만 `FILE_TOO_LARGE`로 빠지고 나머지 파일로 분석이 끝난다(작업 has_issues, 실패 파일 목록에 사유 표시).
 
 ### 남은 조건
 
