@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import type { ApiTobyCauseCandidate, ApiTobyExplanation } from '../../../../shared/api-types.ts'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
@@ -14,7 +14,6 @@ const roleLabels = { direct_failure: '직접 오류', preceding_signal: '선행 
 const strengthLabels = { high: '높음', medium: '중간', low: '낮음' }
 const causeLabels = { direct_log_evidence: '로그상 직접 근거 있음', plausible: '관련 가능성 있음', unknown: '원인 확인 불가' }
 const shown = (value: unknown) => value === null || value === undefined ? '미제공' : String(value)
-const SHOWN_LINES = 3
 
 type Props = { toby: ApiTobyExplanation; onEvidence: (id: string) => void; messages?: Record<string, string> }
 
@@ -34,13 +33,21 @@ function SourceLink({ toby, id, onEvidence, messages, withMessage = false }: Pro
 }
 
 function Sources({ ids, emptyLabel = '제시된 근거 없음', withMessage = false, ...props }: Props & { ids: string[]; emptyLabel?: string; withMessage?: boolean }) {
-  const unique = [...new Set(ids)], head = withMessage ? unique.slice(0, SHOWN_LINES) : unique, rest = unique.slice(head.length)
+  const unique = [...new Set(ids)]
   return <div className={withMessage ? 'actual-ai-lines' : 'actual-ai-links'}>
-    {head.map(id => <SourceLink key={id} {...props} id={id} withMessage={withMessage}/>)}
-    {rest.length > 0 && <details className="actual-ai-more"><summary>외 {rest.length}건</summary>
-      {rest.map(id => <SourceLink key={id} {...props} id={id} withMessage={withMessage}/>)}</details>}
+    {unique.map(id => <SourceLink key={id} {...props} id={id} withMessage={withMessage}/>)}
     {!unique.length && <span className="actual-ai-empty">{emptyLabel}</span>}
   </div>
+}
+
+// One numbered step of the report: the key point stays visible, the cited log lines fold away.
+function Step({ no, title, keyPoint, log = false, count, children }: { no: string; title: string; keyPoint?: string | string[]; log?: boolean; count: number; children: ReactNode }) {
+  const points = (Array.isArray(keyPoint) ? keyPoint : [keyPoint]).filter((point): point is string => Boolean(point))
+  return <article className="actual-ai-step">
+    <h5><span className="actual-ai-step-no">{no}</span>{title}</h5>
+    {points.map(point => <p key={point} className={`actual-ai-step-key${log ? ' is-log' : ''}`}>{log ? <mark>{point}</mark> : point}</p>)}
+    <details className="actual-ai-evidence-toggle"><summary>근거 로그 보기 · {count}건</summary>{children}</details>
+  </article>
 }
 
 function EvidenceDetails({ supporting, counter, ...props }: Props & { supporting: string[]; counter: string[] }) {
@@ -70,53 +77,66 @@ export function TobyAnalysisDetails({ toby: t, onEvidence, messages, nextChecks 
   const firstSource = t.sources.find(source => source.event_id === firstLook)
   const aborts = t.abort_observation_event_ids
   const sourceIds = evidenceOrder(t)
+  const locations = investigationLocations(t)
+  const located = locations.flatMap(item => item.id ? [item.id] : [])
+  const said = (id: string | undefined) => id ? messages?.[id] : undefined
+  let no = 0
+  const section = () => ++no
   return <>
-    <section className="actual-ai-headline" aria-label="AI 원인 요약">
-      <p className="actual-ai-headline-text">{causeHeadline(t)}</p>
-      <div className="actual-ai-conclusion"><Badge variant="outline">{causeLabels[t.cause_status]}</Badge>
-        <span className="actual-ai-status-tags">
-          {lead && <span>근거 강도 {strengthLabels[lead.evidence_strength]}</span>}
-          {leading?.finding && <span>{recoveryLabels[leading.finding.recovery_status]}</span>}
-          {!t.physical_cause_confirmed && <span className="actual-ai-caution">물리적 원인 미확인</span>}
-        </span>
+    <section className="actual-ai-report-section" aria-label="AI 원인 요약">
+      <h4 className="actual-ai-section-title">{section()}. 원인 요약</h4>
+      <div className="actual-ai-headline">
+        <p className="actual-ai-headline-text">{causeHeadline(t)}</p>
+        <div className="actual-ai-conclusion"><Badge variant="outline">{causeLabels[t.cause_status]}</Badge>
+          <span className="actual-ai-status-tags">
+            {lead && <span>근거 강도 {strengthLabels[lead.evidence_strength]}</span>}
+            {leading?.finding && <span>{recoveryLabels[leading.finding.recovery_status]}</span>}
+            {!t.physical_cause_confirmed && <span className="actual-ai-caution">물리적 원인 미확인</span>}
+          </span>
+        </div>
+        {firstSource && <Button variant="outline" size="sm" className="actual-ai-first-look" onClick={() => onEvidence(firstSource.event_id)}>먼저 볼 로그 열기 · {firstSource.source_file}:{firstSource.line_no}</Button>}
       </div>
-      {firstSource && <Button variant="outline" size="sm" className="actual-ai-first-look" onClick={() => onEvidence(firstSource.event_id)}>먼저 볼 로그 열기 · {firstSource.source_file}:{firstSource.line_no}</Button>}
     </section>
 
-    <section className="actual-ai-steps" aria-label="판단 근거">
-      <h4>이렇게 판단한 근거</h4>
-      <ol>
-        <li><strong>{aborts.length ? `공정 중단 기록 ${aborts.length}건` : '선택한 사건 기록'}</strong>
-          {outcome && lead && <p>선택 사건의 확인된 경과 · {outcome.description} · {recoveryLabels[outcome.recovery_status]}</p>}
-          <Sources {...props} ids={aborts.length ? aborts : [t.anchor_event_id]} withMessage/>
-        </li>
-        <li><strong>처음 나타난 이상 신호</strong>
-          <dl className="actual-ai-roles">
-            {investigationLocations(t).map(({ labels, id, empty }) => <Fragment key={labels.join('|')}><dt>{labels.map(label => <span className="actual-ai-role-label" key={label}>{label}</span>)}</dt><dd>{id ? <SourceLink {...props} id={id} withMessage/> : <span className="actual-ai-empty">{empty}</span>}</dd></Fragment>)}
-          </dl>
-        </li>
-        {lead && leading && <li><strong>둘을 잇는 근거 · {relationLabels[lead.incident_relation]}</strong>
-          {leading.reasons.map(reason => <p key={reason}>{reason}</p>)}
-          <Sources {...props} ids={lead.supporting_event_ids} emptyLabel="지지 근거 없음" withMessage/>
-          {lead.counter_event_ids.length ? <><span className="actual-ai-step-label">반대·복구 근거</span><Sources {...props} ids={lead.counter_event_ids} withMessage/></>
-            : <p className="actual-ai-empty">반대·복구 근거 없음</p>}
-        </li>}
-        {(assessments.length > 0 || t.parallel_context_event_ids.length > 0) && <li><strong>다른 실행과의 관계</strong>
-          {assessments.map((assessment, index) => <article className="actual-ai-observation" key={`${assessment.execution_id}-${index}`}>
-            <div className="actual-ai-status-tags"><strong>{relationLabels[assessment.relation]}</strong><span>{recoveryLabels[assessment.recovery_status]}</span></div>
-            <p><strong>관련성 판단 이유</strong> · {assessment.reason}</p>
-            <Sources {...props} ids={assessment.signal_event_ids}/>
-            <EvidenceDetails {...props} supporting={assessment.supporting_event_ids} counter={assessment.counter_event_ids}/>
-            <small>실행 ID: {assessment.execution_id}</small>
-          </article>)}
-          {t.parallel_context_event_ids.length > 0 && <><span className="actual-ai-step-label">AI가 인용한 주변 로그</span><Sources {...props} ids={t.parallel_context_event_ids} withMessage/></>}
-        </li>}
-        {nextChecks.length > 0 && <li><strong>추가로 확인할 것</strong><ul>{nextChecks.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></li>}
-      </ol>
+    <section className="actual-ai-report-section" aria-label="판단 근거">
+      <h4 className="actual-ai-section-title">{section()}. 판단 근거</h4>
+      <Step no={`${no}.1`} title={aborts.length ? `공정 중단 기록 ${aborts.length}건` : '선택한 사건 기록'}
+        keyPoint={outcome && lead ? `${outcome.description} · ${recoveryLabels[outcome.recovery_status]}` : said(aborts[0] ?? t.anchor_event_id)}
+        log={!(outcome && lead)} count={aborts.length || 1}>
+        <Sources {...props} ids={aborts.length ? aborts : [t.anchor_event_id]} withMessage/>
+      </Step>
+      <Step no={`${no}.2`} title="처음 나타난 이상 신호" keyPoint={said(located[0])} log count={located.length}>
+        <dl className="actual-ai-roles">
+          {locations.map(({ labels, id, empty }) => <Fragment key={labels.join('|')}><dt>{labels.map(label => <span className="actual-ai-role-label" key={label}>{label}</span>)}</dt><dd>{id ? <SourceLink {...props} id={id} withMessage/> : <span className="actual-ai-empty">{empty}</span>}</dd></Fragment>)}
+        </dl>
+      </Step>
+      {lead && leading && <Step no={`${no}.3`} title={`둘을 잇는 근거 · ${relationLabels[lead.incident_relation]}`}
+        keyPoint={[...leading.reasons, `지지 근거 ${lead.supporting_event_ids.length}건 · ${lead.counter_event_ids.length ? `반대·복구 근거 ${lead.counter_event_ids.length}건` : '반대·복구 근거 없음'}`]}
+        count={lead.supporting_event_ids.length + lead.counter_event_ids.length}>
+        <span className="actual-ai-step-label">지지 근거</span>
+        <Sources {...props} ids={lead.supporting_event_ids} emptyLabel="지지 근거 없음" withMessage/>
+        {lead.counter_event_ids.length > 0 && <><span className="actual-ai-step-label">반대·복구 근거</span><Sources {...props} ids={lead.counter_event_ids} withMessage/></>}
+      </Step>}
+      {(assessments.length > 0 || t.parallel_context_event_ids.length > 0) && <Step no={`${no}.${lead ? 4 : 3}`} title="다른 실행과의 관계"
+        keyPoint={assessments.map(assessment => `${relationLabels[assessment.relation]} · ${assessment.reason}`)}
+        count={new Set([...assessments.flatMap(item => [...item.signal_event_ids, ...item.supporting_event_ids, ...item.counter_event_ids]), ...t.parallel_context_event_ids]).size}>
+        {assessments.map((assessment, index) => <article className="actual-ai-observation" key={`${assessment.execution_id}-${index}`}>
+          <div className="actual-ai-status-tags"><strong>{relationLabels[assessment.relation]}</strong><span>{recoveryLabels[assessment.recovery_status]}</span></div>
+          <Sources {...props} ids={assessment.signal_event_ids}/>
+          <EvidenceDetails {...props} supporting={assessment.supporting_event_ids} counter={assessment.counter_event_ids}/>
+          <small>실행 ID: {assessment.execution_id}</small>
+        </article>)}
+        {t.parallel_context_event_ids.length > 0 && <><span className="actual-ai-step-label">AI가 인용한 주변 로그</span><Sources {...props} ids={t.parallel_context_event_ids} withMessage/></>}
+      </Step>}
     </section>
 
-    {selected && <section className="actual-ai-deviations" aria-label="선택한 편차 분석">
-      <h4>확인된 편차</h4>
+    {nextChecks.length > 0 && <section className="actual-ai-report-section" aria-label="추가로 확인할 것">
+      <h4 className="actual-ai-section-title">{section()}. 추가로 확인할 것</h4>
+      <ol className="actual-ai-next-list">{nextChecks.map((item, index) => <li key={`${item}-${index}`}><span className="actual-ai-step-no">{no}.{index + 1}</span>{item}</li>)}</ol>
+    </section>}
+
+    {selected && <section className="actual-ai-report-section actual-ai-deviations" aria-label="선택한 편차 분석">
+      <h4 className="actual-ai-section-title">{section()}. 확인된 편차</h4>
       {selected.batch_summary && <p className="actual-ai-empty" role="status">전체 {selected.batch_summary.total_items}개 · AI 설명 검증 {selected.batch_summary.reviewed_items}개 · 응답 확인 실패 {selected.batch_summary.failed_items}개 · AI 미검토 {selected.batch_summary.not_reviewed_items}개</p>}
       {selected.metrics.length > 20 && <div className="actual-ai-links"><Button variant="outline" size="sm" disabled={metricPage === 0} onClick={() => setMetricPage(p => p - 1)}>이전 편차</Button><span>{metricPage + 1} / {Math.ceil(selected.metrics.length / 20)} 페이지</span><Button variant="outline" size="sm" disabled={(metricPage + 1) * 20 >= selected.metrics.length} onClick={() => setMetricPage(p => p + 1)}>다음 편차</Button></div>}
       <div className="actual-ai-metrics-scroll" tabIndex={0} role="region" aria-label="편차 수치 비교표">
@@ -161,6 +181,7 @@ export function TobyAnalysisDetails({ toby: t, onEvidence, messages, nextChecks 
       {selected.evidence_truncated && <p className="actual-ai-empty">일부 근거만 제공</p>}
     </section>}
 
+    <h4 className="actual-ai-section-title">{section()}. 참고 자료</h4>
     {t.cause_candidates.length > 1 && <details className="actual-ai-candidates-all"><summary>원인 후보 {t.cause_candidates.length}개 모두 보기</summary>
       <div className="actual-ai-candidates">{t.cause_candidates.map((candidate, index) => {
         const { finding, reasons } = explain(candidate)

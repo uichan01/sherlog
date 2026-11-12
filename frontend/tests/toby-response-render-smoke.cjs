@@ -20,7 +20,7 @@ if (!files.length) throw Error('Pass one or more saved public analysis JSON file
       const t = response.toby
       // -562: the summary leads; the full candidate list folds away only when there is more than one
       if (t.cause_candidates.length > 1) assert.ok(html.includes(`원인 후보 ${t.cause_candidates.length}개`))
-      assert.ok(html.includes('AI 원인 요약') && html.includes('이렇게 판단한 근거'))
+      assert.ok(html.includes('1. 원인 요약') && html.includes('2. 판단 근거'))
       if (!t.first_observed_signal_id) assert.ok(html.includes('사건과 연결된 첫 신호 미확인'))
       if (!t.primary_event_id) assert.ok(html.includes('우선 조사 위치 미확인'))
       if (t.last_observed_event_id) {
