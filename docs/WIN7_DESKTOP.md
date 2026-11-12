@@ -27,3 +27,5 @@ python scripts/build_win7_app.py --cache .local/win7
 ```
 
 산출물은 `.build/win7/desktop/SHERLOG-Win7-x64.zip`과 `SHA256SUMS.txt`입니다.
+
+동봉 Python 3.8에서 제안 제한 시간과 작업자 종료의 회귀를 확인하려면 `.build/win7/backend/python/python.exe -s -B backend/tests/test_win7_async.py`를 실행합니다.
