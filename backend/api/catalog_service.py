@@ -12,6 +12,9 @@ from api.settings_service import find_module, invalid, module_alarm_root, valida
 
 CANDIDATE_WORKER = Path(__file__).with_name('pm_candidate_worker.py')
 DISCOVERY_WORKER = Path(__file__).with_name('module_discovery_worker.py')
+# -563: discovery walks up to 30 recent date folders; on the mentor's company share that passed the 5 s default
+# (loopback 0.7 s). Other share reads were already raised in -549/-550. Electron waits a little longer (35 s).
+DISCOVERY_TIMEOUT_S = 30
 DEFAULT_PROFILE = Path(__file__).parents[1] / 'parsing/profiles/dummy_etch.json'
 
 
@@ -115,7 +118,7 @@ class CatalogService:
         if '{' in text or '}' in text or re.search(r'(^|[\\/])\(?MOCK\)?([\\/]|$)', text, re.I):
             invalid('selected_path')
         validate_root(RootConfig(path_template=text + '/{날짜}'), 'selected_path')
-        result = await self.runner.run(request.model_dump(mode='json'), worker=DISCOVERY_WORKER)
+        result = await self.runner.run(request.model_dump(mode='json'), worker=DISCOVERY_WORKER, timeout=DISCOVERY_TIMEOUT_S)
         return ModuleDiscoveryResult(**self._result(result))
 
     async def listing(self, *, operation, module_id, limit, cursor=None, month=None, target_date=None, profile_version=None,

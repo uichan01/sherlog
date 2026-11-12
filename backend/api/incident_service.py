@@ -55,10 +55,12 @@ class IncidentService:
                 if selected is None:
                     raise ApiError(404, 'RESOURCE_NOT_FOUND', '실행을 찾을 수 없습니다.')
                 if selected['execution_type'] == 'process':
+                    # -563: CROSS JOIN pins the order (as -511 timeline and execution_service): a plain join let SQLite
+                    # rescan the whole job's executions for every descendant, past the 2 s budget on a real process.
                     related_ids = {row['execution_id'] for row in unit.fetchall('''WITH RECURSIVE related(execution_id) AS (
                         SELECT execution_id FROM execution WHERE job_id=? AND execution_id=?
-                        UNION SELECT e.execution_id FROM execution e JOIN related r ON e.parent_execution_id=r.execution_id
-                        WHERE e.job_id=?
+                        UNION SELECT e.execution_id FROM related r CROSS JOIN execution e
+                        WHERE e.job_id=? AND e.parent_execution_id=r.execution_id
                     ) SELECT execution_id FROM related''', (job_id, execution_id, job_id))}
             candidates = self._summaries(unit, job_id)
             config = json.loads(saved['config_json'])

@@ -162,6 +162,10 @@ class ProposalService:
                     raise ValueError('Tokenizer count required.')
             except TimeoutError:
                 raise timeout() from None
+            except ProposalBudgetExceeded:
+                # -563: one row per message group already over the input budget is a sample-size problem, not a
+                # missing tokenizer. The mentor PC showed "AI 입력 준비 실패" for 425 sample files.
+                raise ApiError(422, 'TOKEN_BUDGET_EXCEEDED', '표본의 메시지 종류가 많아 AI 입력 한도를 넘습니다. 표본 파일 수를 줄이세요.') from None
             except Exception:
                 debug_log.exception('ai_proposal_tokens')
                 raise ApiError(503, 'AI_UNAVAILABLE', 'AI 제공자 또는 토크나이저를 사용할 수 없습니다.', retryable=True) from None
