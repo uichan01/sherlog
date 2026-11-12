@@ -4,7 +4,9 @@ import json
 import logging
 import os
 from pathlib import Path
+import platform
 import socket
+import sqlite3
 import sys
 import threading
 import time
@@ -23,6 +25,7 @@ from api.app import create_app
 from api.config import AiConnection, LocalConfig
 from api.job_executor import run_job
 from api.process_ownership import own_worker_tree
+from parsing import debug_log
 
 
 class LocalServer(uvicorn.Server):
@@ -107,6 +110,7 @@ def connection(ai):
     try:
         return AiConnection(**ai)
     except (ValueError, TypeError):
+        debug_log.exception('ai_connection')
         logging.getLogger('sherlog.api').warning('AI connection rejected; AI requests stay unavailable.')
         return None
 
@@ -117,6 +121,9 @@ def main(*, worker_job_name=None):
     sys.stdout.reconfigure(encoding='utf-8')
     sys.stderr.reconfigure(encoding='utf-8')
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(name)s %(message)s', stream=sys.stderr)
+    debug_log.install()
+    debug_log.event('backend_start', python=platform.python_version(), os=platform.platform(), sqlite=sqlite3.sqlite_version,
+                    cpus=os.cpu_count(), worker=worker_job_name is not None)
     try:
         # Raw readline avoids prefetching a shutdown command that follows bootstrap.
         bootstrap = sys.stdin.buffer.raw.readline(4097)
@@ -133,14 +140,17 @@ def main(*, worker_job_name=None):
         config = LocalConfig(session_token=data['session'], result_directory=data['result_directory'],
                              sqlite_synchronous=data.get('sqlite_synchronous', 'FULL'), ai=connection(ai), default_profile=True)
     except (ValueError, KeyError, TypeError):
+        debug_log.exception('backend_bootstrap')
         print('SHERLOG bootstrap rejected.', file=sys.stderr)
         return 2
     try:
         worker_job = own_worker_tree(worker_job_name)
         asyncio.run(serve(config))
     except Exception:
+        debug_log.exception('backend_startup')
         print('SHERLOG startup failed.', file=sys.stderr)
         return 1
+    debug_log.event('backend_stop')
     return 0
 
 

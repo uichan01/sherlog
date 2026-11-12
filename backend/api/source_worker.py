@@ -5,6 +5,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from api.source_reader import read_source, SourceChanged, SourceLineTooLarge
+from parsing import debug_log
 
 
 def main():
@@ -22,6 +23,7 @@ def main():
     except OSError:
         result = {'error': 'unavailable'}
     except Exception:
+        debug_log.exception('source_worker')
         result = {'error': 'invalid'}
     sys.stdout.buffer.write(json.dumps(result, ensure_ascii=True, allow_nan=False).encode('ascii'))
 

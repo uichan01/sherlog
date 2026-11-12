@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from api.catalog_worker import contained, identity
 from api.proposal_limits import FILE_BYTES, TOTAL_BYTES
 from parsing.sampling import select_sample
+from parsing import debug_log
 
 LINE_BYTES = 128 * 1024
 MAX_LINES = 100_000
@@ -81,6 +82,7 @@ def main():
     except (FileNotFoundError, NotADirectoryError):
         result = {'error':'missing'}
     except Exception:
+        debug_log.exception('proposal_sample_worker')
         result = {'error':'invalid'}
     wire = json.dumps(result, ensure_ascii=True, allow_nan=False).encode('ascii')
     sys.stdout.buffer.write(wire if len(wire) <= WIRE_BYTES else b'{"error":"budget"}')

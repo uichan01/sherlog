@@ -10,6 +10,7 @@ from api.errors import ApiError
 from api.job_models import JobFile, JobProgress
 from api.models import ErrorDetail
 from api.profile_repository import load_profile, row_for
+from parsing import debug_log
 from storage import encode_json
 
 ACTIVE = ('queued','parsing','analyzing')
@@ -126,6 +127,8 @@ class JobRepository:
     def _finish(self, unit, row, status, code=None, message=None):
         error = add_issue(row,code,message) if code else diagnostics(row)
         error.pop('cancel_requested',None)
+        debug_log.event('job_finish', status=status, stage=row['stage'], code=code,
+                        issues=[debug_log.code(issue.get('code')) for issue in error.get('issues',[])])
         unit.execute('UPDATE analysis_job SET status=?,progress=?,finished_at=?,error_json=? WHERE job_id=?',
             (status,100 if status=='completed' else row['progress'],now(),encode_json(error) if error else None,row['job_id']))
         if status in ('failed','cancelled'):

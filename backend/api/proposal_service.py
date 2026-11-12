@@ -20,6 +20,7 @@ from api.proposal_rounds import (KINDS, affected_trial_kinds, checked_candidate,
 from api.settings_service import invalid
 from parsing.catalog import root_dir
 from parsing.models import LogFile
+from parsing import debug_log
 from parsing.runner import FileJob
 from parsing.sampling import LogSample, SAMPLE_TOKENS
 from parsing.profile_quality import CoverageChoice, MIN_PARSE_PERCENT, report_acceptable
@@ -162,6 +163,7 @@ class ProposalService:
             except TimeoutError:
                 raise timeout() from None
             except Exception:
+                debug_log.exception('ai_proposal_tokens')
                 raise ApiError(503, 'AI_UNAVAILABLE', 'AI 제공자 또는 토크나이저를 사용할 수 없습니다.', retryable=True) from None
             if count + OUTPUT_TOKENS > CONTEXT_TOKENS:
                 raise ApiError(422, 'TOKEN_BUDGET_EXCEEDED', '전체 프롬프트와 예약 출력이 30000토큰을 초과합니다.')
@@ -180,6 +182,7 @@ class ProposalService:
                 raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.',
                                details=public_diagnostics(error, request, body)) from None
             except Exception:
+                debug_log.exception('ai_proposal')
                 raise ApiError(503, 'AI_UNAVAILABLE', 'AI 제공자를 사용할 수 없습니다.', retryable=True) from None
             try:
                 profile, output = checked_candidate(raw, request, count)

@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+from collections import Counter
 from datetime import datetime
 import functools
 import getpass
@@ -24,11 +25,13 @@ import logging
 import multiprocessing
 import os
 import pathlib
+import platform
 import re
 import socket
 import sys
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -63,6 +66,7 @@ from api.proposal_sample_worker import BudgetExceeded, SourceChanged, sample as 
 from ai.toby.profile_provider import MAX_RESPONSE_BYTES  # noqa: E402
 from ai.toby.profile_staged import StagedProfileProposalProvider  # noqa: E402
 from ai.toby.token_budget import estimate_tokens  # noqa: E402
+from parsing import debug_log  # noqa: E402
 from parsing.catalog import root_dir  # noqa: E402
 from parsing.full_trial import trial_parse  # noqa: E402
 from parsing.models import LogFile  # noqa: E402
@@ -165,6 +169,7 @@ def make_provider(connection):
     except Failure:
         raise
     except Exception as error:
+        debug_log.exception('tokenizer')
         raise Failure(f'토크나이저를 불러올 수 없습니다({type(error).__name__}, tiktoken_cache 확인).', 'AI_UNAVAILABLE') from None
 
     def count(model, messages):
@@ -242,6 +247,7 @@ async def off_loop(function, *args, **kwargs):
 
 def unavailable(error):
     """Name the failure type for diagnosis; never echo provider text (it may carry the URL or key)."""
+    debug_log.exception('ai_request', error)
     if isinstance(error, ApiError):  # the provider's local DATA check worker, not the network
         return Failure(f'이 PC의 DATA 검사 작업이 실패했습니다({error.code}). 다시 실행하세요.', error.code)
     return Failure(f'AI 서버에 연결할 수 없습니다({type(error).__name__}). 주소·모델·키·네트워크를 확인하세요.', 'AI_UNAVAILABLE')
@@ -362,6 +368,7 @@ class Tool:
             try:
                 count = await provider.count_input_tokens(request.model_copy(deep=True))
             except Exception as error:
+                debug_log.exception('tokenizer')
                 raise Failure(f'토크나이저를 사용할 수 없습니다({type(error).__name__}, tiktoken_cache 확인).', 'AI_UNAVAILABLE') from None
             if type(count) is not int or count < 0:
                 raise Failure('토크나이저 결과가 올바르지 않습니다.', 'AI_UNAVAILABLE')
@@ -459,6 +466,10 @@ class Tool:
                                                          for kind, output in zip(KINDS, outputs) if attempt == 0 or kind in affected}))
             await in_thread(self.routed, profile, selected)
             report = await off_loop(check_profile, jobs, profile, pm_aliases=self.aliases, max_lines=200, workers=2, timeout_s=30)
+            debug_log.event('tool_sample_check', attempt=attempt, can_proceed=report.can_proceed, kinds=[dict(
+                log_type=debug_log.code(row.log_type), files=row.files, total=row.total, passed=row.passed, verdict=row.verdict,
+                failed_files=len(row.failed_files), unmatched={debug_log.code(k): n for k, n in row.unmatched.items()})
+                for row in report.log_types])
             if not report.can_proceed or any(item.verdict == 'none' or item.failed_files for item in report.log_types):
                 if choice.payload is not None:
                     choice.reason = 'no_improvement'
@@ -469,6 +480,9 @@ class Tool:
             whole = await in_thread(self.period_jobs, profile)
             trial = await off_loop(trial_parse, whole, profile, pm_aliases=self.aliases, workers=2, timeout_s=60)
             attempts.append(trial_diagnostic(trial, attempt))
+            debug_log.event('tool_trial', attempt=attempt, files=trial.files, lines=trial.lines, unparsed=trial.unparsed_lines,
+                            partial=trial.partial_lines, failed_files=dict(Counter(debug_log.code(r) for r in trial.failed_files.values())),
+                            can_approve=trial.can_approve)
             if any(reason != 'unknown_log_type' for reason in trial.failed_files.values()):
                 raise Failure('전체 기간 파일 읽기에 실패했습니다. AI 규칙 수정으로 해결할 수 없습니다.', 'UNSUPPORTED_PROFILE')
             passed = trial.lines - trial.unparsed_lines - trial.partial_lines
@@ -587,6 +601,10 @@ def arguments(argv=None):
 
 def main(argv=None):
     options = arguments(argv)
+    debug_log.install()
+    started = time.monotonic()
+    debug_log.event('tool_start', python=platform.python_version(), os=platform.platform(), list=options.list,
+                    explicit_files=len(options.explicit), auto=not options.no_auto, timeout=options.timeout)
     tool = Tool(template=options.template, date=options.date, pm=options.pm, alarm_template=options.alarm_template,
                 name=options.name, version=options.version, instructions=options.instructions, aliases=options.aliases)
     out, done = None, False
@@ -609,11 +627,13 @@ def main(argv=None):
 
         async def run():
             selected = await in_thread(tool.selection, options.explicit, not options.no_auto)
+            debug_log.event('tool_samples', kinds=dict(Counter(debug_log.code(kind) for _, kind in selected)))
             print(f'표본 파일 {len(selected)}개: ' + ', '.join(f'{kind} {sum(1 for _, k in selected if k == kind)}' for kind in KINDS))
             return await tool.propose(provider, selected)
         try:
             profile, summary = bounded(run(), options.timeout)
         except TimeoutError:
+            debug_log.event('tool_failed', code='AI_TIMEOUT', seconds=round(time.monotonic() - started))
             print(f'실패(AI_TIMEOUT): {options.timeout}초 안에 끝나지 않았습니다.', file=sys.stderr)
             with contextlib.suppress(OSError):
                 out.rmdir()
@@ -624,6 +644,9 @@ def main(argv=None):
         write_outputs(out, profile, summary)
         done = True
         selection = summary['selection']
+        debug_log.event('tool_done', rate=selection['rate'], reason=debug_log.code(selection['reason']),
+                        manual_approvable=summary['manual_registration_approvable'], repairs=summary['full_trial_repairs'],
+                        seconds=round(time.monotonic() - started))
         print(f'완료: 전체 기간 {selection["rate"]:.1%} 읽음({selection["reason"]}). 결과 폴더: {out}')
         print('Windows 11 앱: 파싱 기준 → 도구 결과 가져오기 → profile.json과 report.json을 함께 고릅니다.')
         if not summary['manual_registration_approvable']:
@@ -631,10 +654,13 @@ def main(argv=None):
                   '전체 시험 파싱에서 모든 줄을 읽고 파일 실패·메타데이터 누락이 없어야 승인됩니다. 도구 결과 가져오기를 쓰십시오.')
         return 0
     except Failure as error:
+        debug_log.event('tool_failed', code=debug_log.code(error.code), seconds=round(time.monotonic() - started))
         print(f'실패({error.code}): {error}', file=sys.stderr)
     except FileNotFoundError:
+        debug_log.exception('tool')
         print('실패: 로그 경로나 그날 폴더를 찾을 수 없습니다(--template, --date 확인).', file=sys.stderr)
     except PermissionError:
+        debug_log.exception('tool')
         print('실패: 로그 폴더를 읽을 권한이 없습니다.', file=sys.stderr)
     finally:
         if out is not None and not done:

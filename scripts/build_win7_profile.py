@@ -34,7 +34,9 @@ WHEELS = {
 # The same pinned BPE file the app bundle ships (one source of truth for its hash).
 (TOKENIZER_URL, TOKENIZER_SHA256), = TOKENIZERS.items()
 TOKENIZER = (TOKENIZER_URL.rsplit('/', 1)[1], TOKENIZER_SHA256, TOKENIZER_URL)
-RUN = '@echo off\r\n"%~dp0python\\python.exe" -s -B -X utf8 "%~dp0app\\backend\\profile_tool.py" %*\r\n'
+# -556: program-only debug log next to the tool (logs\sherlog-debug-YYYYMMDD.log); setlocal keeps it out of the console
+RUN = ('@echo off\r\nsetlocal\r\nset "SHERLOG_DEBUG_LOG_DIR=%~dp0logs"\r\n'
+       '"%~dp0python\\python.exe" -s -B -X utf8 "%~dp0app\\backend\\profile_tool.py" %*\r\n')
 NAME = 'sherlog-win7-profile'
 
 

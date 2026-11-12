@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from parsing import catalog
 from parsing.profile import ParsingProfile
+from parsing import debug_log
 
 MAX_BYTES = 8 * 1024 * 1024
 
@@ -123,6 +124,7 @@ def main():
     except OSError:
         output = b'{"error":"unavailable"}'
     except Exception:
+        debug_log.exception('catalog_worker')
         output = b'{"error":"internal"}'
     sys.stdout.buffer.write(output)
 

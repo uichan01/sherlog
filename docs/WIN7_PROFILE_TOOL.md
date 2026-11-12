@@ -101,6 +101,8 @@ sherlog_profile.bat --template "D:\EQLog\{날짜}\PM1" --alarm-template "D:\Alar
 
 ## 6. 실패 메시지
 
+실패하면 도구 폴더의 `logs\sherlog-debug-YYYYMMDD.log`(-556)를 함께 받는다. 단계별 수치·실패 코드·예외 종류와 코드 위치만 들어 있고 로그 원문·파일 이름·AI 주소·키는 없다. [디버그 로그](DEBUG_LOG.md)
+
 | 메시지 | 할 일 |
 |---|---|
 | `표본에 로그 종류가 빠졌습니다` | `--list`로 이름을 보고 `--file 종류=파일`로 고른다 |

@@ -1,4 +1,5 @@
 import asyncio
+from collections import Counter
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import json
@@ -13,6 +14,7 @@ from api.profile_models import ProfileValidation, ProfileSummaryPage
 from api.profile_repository import BUILTIN_NAME, BUILTIN_NOTE, BUILTIN_SQL, ProfileRepository, load_profile, precondition, public_record, record_tag, row_for, rules_digest
 from api.profile_runner import ProfileRunner
 from api.settings_service import find_module, module_scope
+from parsing import debug_log
 from parsing.catalog import quick_check_files, root_dir
 from parsing.models import LogFile
 from parsing.profile import ParsingProfile
@@ -192,6 +194,18 @@ class ProfileService:
                         warnings.append('FULL_EXECUTION_PAIR_REVIEW')
                 if 'alarm' not in kinds or kinds['alarm'].verdict == 'none' or kinds['alarm'].failed_files:
                     warnings.append('ALARM_UNAVAILABLE_ACCEPTED' if body.allow_alarm_unavailable else 'ALARM_UNAVAILABLE_NOT_ACCEPTED')
+                debug_log.event('profile_validation', full=body.full, profile_source=profile.source, warnings=sorted(set(warnings)),
+                    found=dict(Counter(debug_log.code(file.log_type or 'unknown') for file in before['files'])),
+                    unknown_files=len(report.unknown_files), ambiguous_files=len(report.ambiguous_files),
+                    kinds=[dict(log_type=debug_log.code(item.log_type), files=item.files, total=item.total, passed=item.passed,
+                                verdict=item.verdict, continued=item.continued,
+                                failed=dict(Counter(debug_log.code(reason.split(':')[0]) for reason in item.failed_files.values())),
+                                unmatched={debug_log.code(reason): count for reason, count in item.unmatched.items()})
+                           for item in report.log_types],
+                    full_trial=None if full_trial is None else dict(files=full_trial.files, lines=full_trial.lines,
+                        unparsed=full_trial.unparsed_lines, partial=full_trial.partial_lines,
+                        failed_files=len(full_trial.failed_files), missing_metadata=sum(full_trial.missing_metadata.values()),
+                        can_approve=full_trial.can_approve))
                 validation = ProfileValidation(report=report,selection=before['selection'],
                     checked_at=datetime.now(timezone.utc).isoformat().replace('+00:00','Z'),warnings=sorted(set(warnings)),
                     roots=before['roots'],files=before['files'],allow_alarm_unavailable=body.allow_alarm_unavailable,

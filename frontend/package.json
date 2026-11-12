@@ -72,7 +72,7 @@
     "test:ai:settings:browser": "node tests/ai-connection-browser.cjs",
     "test:ai:settings:electron": "node tests/ai-connection-smoke.cjs",
     "test:ai:settings:check": "node tests/ai-connection-check-smoke.cjs",
-    "test:bridge:unit": "node --experimental-strip-types --test tests/backend-protocol.test.mjs tests/backend-controller.test.mjs tests/backend-launch.test.mjs tests/ai-connection.test.mjs",
+    "test:bridge:unit": "node --experimental-strip-types --test tests/backend-protocol.test.mjs tests/backend-controller.test.mjs tests/backend-launch.test.mjs tests/ai-connection.test.mjs tests/debug-log.test.mjs",
     "test:bridge": "node --experimental-strip-types --test tests/backend-integration.test.mjs",
     "test:bridge:electron": "node tests/backend-electron.cjs",
     "test:feedback:api": "node tests/incident-feedback-api-smoke.cjs",
