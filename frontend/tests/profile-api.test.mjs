@@ -64,22 +64,6 @@ test('-394: a refused manual registration keeps the current selection and says w
  const validations=f.calls.filter(([name])=>name==='validate').length;f.api.createProfile=fixture().api.createProfile
  assert.equal(await model.create(profile()),'');assert.equal(model.snapshot().selectedId,id);assert.equal(f.calls.filter(([name])=>name==='validate').length,validations+1);assert.equal(model.snapshot().fresh,true);model.dispose()
 })
-test('-555: a Windows 7 tool candidate is imported as an AI draft with its report; a refusal keeps the selection and says why',async()=>{
- const f=fixture(),model=f.model();await model.load();const before=model.snapshot()
- for(const [code,reason] of [['RESOURCE_IN_USE',/같은 이름·버전/],['VALIDATION_ERROR',/도구 결과 형식 확인 필요/]]){
-  f.api.importProfile=async()=>({ok:false,status:code==='RESOURCE_IN_USE'?409:422,error:{code,message:'server text'}})
-  assert.match(await model.importTool({...profile(),source:'llm'},null),reason)
-  const after=model.snapshot();assert.equal(after.selectedId,id);assert.equal(after.live,before.live);assert.equal(after.working,false)
- }
- const report={tool:'sherlog-win7-profile',all_lines_parsed:false}
- f.api.importProfile=async input=>{f.calls.push(['import',input]);return f.api.createProfile(input)}
- const validations=f.calls.filter(([name])=>name==='validate').length
- assert.equal(await model.importTool({...profile(),source:'llm'},report),'')
- const sent=f.calls.find(([name])=>name==='import')[1].body;assert.equal(sent.profile.source,'llm');assert.deepEqual(sent.report,report)
- assert.equal(model.snapshot().record.profile.source,'llm');assert.equal(f.calls.filter(([name])=>name==='validate').length,validations+1)
- f.api.importProfile=async input=>f.api.createProfile({body:{profile:{...input.body.profile,source:'manual'}}})
- assert.match(await model.importTool({...profile(),source:'llm'},null),/저장 응답 불일치/);model.dispose()  // a reply that is not the AI draft sent
-})
 test('draft replacement preserves optional fields and invalidates old proof; approved profiles cannot be edited',async()=>{
  const f=fixture(),model=f.model();await model.load();const changed={...profile(),description:'updated'};assert.equal(await model.save(changed,true),true);assert.equal(f.calls.find(([name])=>name==='replace')[1].if_match,'"validated"');assert.equal(model.snapshot().record.profile.log_types[0].continuation,true);assert.equal(model.snapshot().fresh,true);assert.ok(model.snapshot().record.validation);f.record().profile.status='approved';await model.select(id);assert.equal(await model.save(changed,true),false);model.dispose()
 })

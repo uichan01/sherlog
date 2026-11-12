@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from api.models import ErrorBody, ErrorDetail, ErrorResponse
 
-if TYPE_CHECKING:  # -551: the Windows 7 profile tool imports ApiError without the web stack
+if TYPE_CHECKING:  # fastapi is imported only when a response is built
     from fastapi import Request
     from fastapi.exceptions import RequestValidationError
     from starlette.exceptions import HTTPException

@@ -2,7 +2,7 @@
 
 > API_CONTRACT.json에서 생성한 조회용 문서. 각 경로의 구현 상태를 확인한다. planned는 미구현 계약안이다.
 
-계약 51개 동작 중 구현 51개·계획 0개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
+계약 50개 동작 중 구현 50개·계획 0개. 구현 표시는 실제 라우트와 대조하며 전체 분석·AI 실호출·목표 PC 검증 완료를 뜻하지 않는다.
 
 범위·오류·상태 정책은 [API_SPEC.md](API_SPEC.md), 타입·필수/선택·기본값은 [API_CONTRACT.json](API_CONTRACT.json)이 기준이다.
 
@@ -944,18 +944,6 @@ Read-only discovery of numeric parameters in selected normal process samples. Us
 요청 JSON: `BaselineSelection` (아래 DTO 필드표 참조).
 
 성공: `200` BaselineParameters. 오류: `401`, `403`, `422`, `500`, `404`, `409`, `503`.
-
-## `importProfile` — Windows 7 도구의 AI 프로파일 후보 가져오기
-
-`POST /api/profiles/imports`
-
-구현: implemented · 단계: P0 · 담당: BE 1 · 화면: SC-02a · 요구사항: FR-05
-
--555: Windows 7 도구(-551)가 만든 profile.json(source=llm, status=draft)과 선택적 report.json을 받아 AI 초안으로 저장한다. report는 generation.imported.tool_report에 정해진 항목만 남기고 검증·승인에 쓰지 않는다. 같은 version_id는 409. 승인 전에는 이 PC의 로그로 전체 기간 검증(validateProfile full=true)을 다시 통과해야 하며 규칙은 앱의 AI 생성과 같다.
-
-요청 JSON: `ProfileImport` (아래 DTO 필드표 참조).
-
-성공: `201` ProfileRecord. 오류: `401`, `403`, `422`, `500`, `409`, `404`, `503`.
 
 ## DTO 필드
 
@@ -2681,10 +2669,3 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `candidates` | BaselineParameterCandidate[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `total_candidates` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `truncated` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-
-### `ProfileImport`
-
-| 필드 | 타입 | 필수 | 설명/기본값 |
-| --- | --- | --- | --- |
-| `profile` | ParsingProfile & object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
-| `report` | object / null | 아니오 | 도구의 report.json. 출처 표시용으로 정해진 항목만 남기며 검증·승인에 쓰지 않는다 기본값: null |

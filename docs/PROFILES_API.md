@@ -16,7 +16,6 @@
 | --- | --- | --- |
 | listProfiles | GET /api/profiles?status=draft&limit=100 | 규칙 없는 요약 목록·snapshot 커서 |
 | createProfile | POST /api/profiles | 수동 draft 등록, 201·Location·ETag |
-| importProfile | POST /api/profiles/imports | Windows 7 도구(-551)의 AI 후보를 AI draft로 등록, 201·Location·ETag(-555) |
 | getProfile | GET /api/profiles/detail?profile_version=… | ProfileRecord·ETag |
 | replaceProfileDraft | PUT /api/profiles/draft?profile_version=… | 전체 규칙 교체·기존 검증 무효화 |
 | validateProfile | POST /api/profiles/validate?profile_version=… | ProfileValidation·새 ETag |
@@ -81,14 +80,6 @@ AI 후보 생성 요청에는 선택적 `progress_id`(UUID)를 보낼 수 있다
 
 기존 실행 중인 백엔드는 새 `full` 필드를 모른다. 빠른 검증은 `full`을 생략하고, 전체 기간 검증을 사용하려면 앱의 Python 분석 엔진을 재시작해야 한다. `VALIDATION_ERROR` 화면에는 서버 검사 영역과 요청 ID를 표시한다.
 
-
-## Windows 7 도구 결과 가져오기 (-555)
-
-2026-11-11 로컬 구현·검증, MR 전. 사내 LLM에 닿는 PC(Windows 7)에서 Windows 7 프로파일 도구(-551, `docs/WIN7_PROFILE_TOOL.md`)로 만든 후보를 앱 PC에 넣는다. 본문은 `{"profile": <도구의 profile.json>, "report": <도구의 report.json 또는 null>}`이다. `profile`은 status=draft, source=llm만 받고(수동 등록과 반대), 직렬화 1MiB·`report` 64KiB를 넘거나 정의되지 않은 필드·쿼리가 있으면 422 `VALIDATION_ERROR`, 같은 version_id는 409 `RESOURCE_IN_USE`다.
-
-- 저장된 생성 기록은 `generation.imported = {from: 'win7_profile_tool', imported_at, tool_report}`뿐이다. `tool_report`에는 report의 `tool·pm·date·all_lines_parsed·selection·full_trial·full_trial_repairs·sample_validation·model·aggregate_usage`만 남기고, 키·프롬프트처럼 비공개 키는 조회 때 지운다. 앱이 직접 만든 AI 생성의 `selection`·`samples`·`attempts` 자리에 넣지 않으므로 도구가 주장한 수치가 이 앱이 확인한 값처럼 보이지 않는다.
-- 검증·승인은 기존 API 그대로다. source=llm이므로 승인 전에 이 PC의 로그로 `validateProfile`(full=true)을 통과해야 하고, 전체 기간 90% 이상이면 `PARTIAL_PROFILE_ACCEPTED` 경고와 함께 승인할 수 있다. 같은 규칙을 수동 등록하면 지금처럼 모든 줄을 읽어야 승인된다.
-- 화면: 파싱 기준의 '도구 결과 가져오기' 버튼(접근성 이름 'Windows 7 도구 결과 가져오기', 프로파일 선택 창에서는 '도구 결과')으로 profile.json과 report.json을 함께 고른다. 파일은 2MiB 이하 JSON이어야 하고, 거절 이유는 버튼 아래에 보인다. 가져오면 그 프로파일이 선택되고 표본 검사가 시작된다.
 
 ## 수동 입력 오류 위치 (-476)
 

@@ -160,7 +160,6 @@ export type ApiTobyDeviationBatchSummary = { "total_items": number; "displayed_i
 export type ApiBaselineSelection = { "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "samples": Array<ApiTrainingSample> }
 export type ApiBaselineParameterCandidate = { "key": string; "units": Array<string>; "sample_count": number; "observation_count": number; "sample_refs": Array<ApiCitation>; "selectable": boolean; "reason": "unit_conflict" | "invalid_key" | null }
 export type ApiBaselineParameters = { "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "candidates": Array<ApiBaselineParameterCandidate>; "total_candidates": number; "truncated": boolean }
-export type ApiProfileImport = { "profile": unknown; "report"?: Record<string, unknown> | null }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }
@@ -213,7 +212,6 @@ export interface BackendOperations {
   getErrorDictionary: { input: { query: { "dictionary_version": string } }; output: ApiErrorDictionaryRecord }
   comparePatches: { input: { body: ApiPatchComparisonRequest }; output: ApiPatchComparison }
   discoverBaselineParameters: { input: { body: ApiBaselineSelection }; output: ApiBaselineParameters }
-  importProfile: { input: { body: ApiProfileImport }; output: ApiProfileRecord }
 }
 
-export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfileProposalProgress","getProfile","deleteProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","deleteBaseline","compareBaseline","compareModules","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary","comparePatches","discoverBaselineParameters","importProfile"] as const
+export const operationIds = ["getHealth","getSettings","replaceSettings","checkModule","inferPathTemplate","findPmCandidates","listLogDates","listCatalogFiles","listProfiles","createProfile","proposeProfile","getProfileProposalProgress","getProfile","deleteProfile","replaceProfileDraft","validateProfile","approveProfile","listJobs","createJob","getJob","deleteJob","cancelJob","listJobFiles","listExecutions","getExecution","getTimeline","getTimelineOverview","getEvent","getSource","listIncidents","getIncident","appendFeedback","listAnalyses","createAnalysis","getAnalysis","cancelAnalysis","listBaselines","createBaseline","previewBaseline","getBaseline","deleteBaseline","compareBaseline","compareModules","getJobSummary","discoverModules","createErrorDictionary","listErrorDictionaries","getErrorDictionary","comparePatches","discoverBaselineParameters"] as const

@@ -1,11 +1,13 @@
 # SEMES 로그 분석 프로젝트 정보
+2026-11-12 BE -559: Windows 7 AI 프로파일 도구(-551)와 앱의 '도구 결과 가져오기'(-555)를 제거했다. 사내 AI에 연결되는 Windows 10 이상 PC에서 앱의 AI 프로파일 생성을 쓴다. 아래 -551·-555 설명은 제거 전 기록이다.
+
 2026-11-12 DATA -513: 크기 상한(8MiB)을 넘는 로그 파일은 그 파일만 분석에서 빼고(`FILE_TOO_LARGE`, 진행 화면 파일 목록에 사유 표시) 나머지 파일로 그날 분석을 끝낸다. 작업은 문제 있음(has_issues)으로 남는다.
 
 2026-11-12 DATA -557 기본 프로파일 v9는 `sequence_HH.log`의 Sequence 이름에 대소문자 변형을 허용하고 같은 이름을 Submodule 규칙에서 제외한다. 기존 v8을 참조하는 결과와 정상 기준은 보존한다. 모듈에 별도 기본 버전이 지정되어 있으면 새 분석의 파싱 기준에서 `기본 v9`를 선택할 수 있다.
 
 2026-11-12 BE -556: 앱(Electron·백엔드·하위 작업자)과 Windows 7 도구가 실패를 추적할 디버그 로그를 자동으로 남긴다(앱 `%APPDATA%\SHERLOG\logs`, 도구 폴더 `logs`, 날짜별 JSON Lines). 오류 코드·개수·시간·판·예외 종류와 우리 코드 위치만 남기고 로그 원문·파일 이름·경로·프로파일 규칙·AI 주소·키·프롬프트·응답·예외 메시지는 남기지 않는다. 자동 전송은 없다. [디버그 로그](DEBUG_LOG.md).
 
-2026-11-11 AI -551: Windows 7에서는 앱(Electron 45·Python 3.14)이 실행되지 않으므로, 사내 LLM에 접속되는 Windows 7 PC에서 AI 프로파일 후보만 만드는 명령줄 도구(Python 3.8.10 embeddable)를 따로 둔다. 앱의 AI 생성과 같은 단계(표본 → 종류별 생성 → 200행 검증 → 전체 시험 파싱·자동 수정)로 만들고, 결과 `profile.json`·`report.json`은 Windows 11 앱의 '도구 결과 가져오기'(-555)로 AI 프로파일 초안으로 넣어 검증·승인·분석한다(예비로 수동 등록에 `log_types.json`을 붙여 넣을 수 있으나 그때는 100% 조건). 앱 실행 환경은 그대로 Windows 10 이상이다. [Windows 7 AI 프로파일 도구](WIN7_PROFILE_TOOL.md).
+2026-11-11 AI -551: Windows 7에서는 앱(Electron 45·Python 3.14)이 실행되지 않으므로, 사내 LLM에 접속되는 Windows 7 PC에서 AI 프로파일 후보만 만드는 명령줄 도구(Python 3.8.10 embeddable)를 따로 둔다. 앱의 AI 생성과 같은 단계(표본 → 종류별 생성 → 200행 검증 → 전체 시험 파싱·자동 수정)로 만들고, 결과 `profile.json`·`report.json`은 Windows 11 앱의 '도구 결과 가져오기'(-555)로 AI 프로파일 초안으로 넣어 검증·승인·분석한다(예비로 수동 등록에 `log_types.json`을 붙여 넣을 수 있으나 그때는 100% 조건). 앱 실행 환경은 그대로 Windows 10 이상이다. (도구와 문서는 -559에서 삭제).
 
 2026-11-11 BE·FE -555: 파싱 기준 화면의 '도구 결과 가져오기'(Windows 7 도구 결과 가져오기)로 Windows 7 도구(-551)가 만든 `profile.json`(선택 `report.json`)을 AI 프로파일 초안(출처 llm)으로 등록한다(`importProfile`, POST /api/profiles/imports). 이 PC의 로그로 전체 기간 검증을 다시 통과해야 승인되며 규칙은 앱의 AI 생성과 같다(90% 이상이면 경고와 함께). 도구 보고서는 `generation.imported.tool_report`에 정해진 항목만 남고 검증·승인에 쓰지 않는다.
 
