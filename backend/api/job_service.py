@@ -9,6 +9,7 @@ from api.job_models import JobFile,JobFilePage
 from api.job_repository import ACTIVE,JobCancelled,JobRepository
 from api.profile_repository import load_profile,row_for
 from api.settings_service import find_module,module_scope
+from parsing import debug_log
 
 
 MAX_RUNNING = 3
@@ -149,6 +150,7 @@ class JobService:
         except JobCancelled:pass
         except asyncio.CancelledError:raise
         except Exception:
+            debug_log.exception('job_run')
             await self.repository.fail(job_id)
 
     async def cancel(self, job_id):

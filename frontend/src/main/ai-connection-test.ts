@@ -1,6 +1,7 @@
 import type { AiConnection } from './ai-connection.ts'
 import { validateConnection, ConnectionError } from './ai-connection-storage.ts'
 import type { AiConnectionTestResult, AiConnectionTestCode } from '../shared/ai-connection.ts'
+import { debugLog, errorFields } from './debug-log.ts'
 
 // Fixed chat probe only. Never return/log provider bodies, prompts or credentials.
 export async function testAiConnection(value:AiConnection, options:{timeoutMs?:number;fetcher?:typeof fetch}={}):Promise<AiConnectionTestResult>{
@@ -31,6 +32,6 @@ export async function testAiConnection(value:AiConnection, options:{timeoutMs?:n
     const choice=Array.isArray(data?.choices)?data.choices[0]:null
     if(typeof choice?.message?.content!=='string'||!choice.message.content.trim())return {ok:false,code:choice?.finish_reason==='length'?'AI_OUTPUT_LIMIT':'AI_RESPONSE_INVALID'}
     return {ok:true,elapsedMs:Math.max(0,Date.now()-start)}
-  }catch{return {ok:false,code:controller.signal.aborted?'AI_TIMEOUT':'AI_CONNECTION_FAILED'}}
+  }catch(error){debugLog('ai_test_error',errorFields(error));return {ok:false,code:controller.signal.aborted?'AI_TIMEOUT':'AI_CONNECTION_FAILED'}}
   finally{clearTimeout(timer)}
 }

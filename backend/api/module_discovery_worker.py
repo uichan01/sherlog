@@ -6,6 +6,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from parsing.catalog import discover_modules
 from parsing.profile import ParsingProfile
+from parsing import debug_log
 
 DEFAULT_PROFILE = Path(__file__).parents[1] / 'parsing/profiles/dummy_etch.json'
 
@@ -23,6 +24,7 @@ def respond(data):
     except FileNotFoundError:
         return {'error': 'missing'}
     except Exception:
+        debug_log.exception('module_discovery_worker')
         return {'error': 'unavailable'}
 
 
@@ -31,6 +33,7 @@ def main():
         data = json.loads(sys.stdin.buffer.read(8 * 1024 * 1024 + 1))
         output = respond(data)
     except Exception:
+        debug_log.exception('module_discovery_worker')
         output = {'error': 'unavailable'}
     sys.stdout.buffer.write(json.dumps(output, ensure_ascii=True).encode('ascii'))
 

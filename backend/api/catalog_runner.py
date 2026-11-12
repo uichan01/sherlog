@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from api.errors import ApiError
+from parsing import debug_log
 
 WORKER = Path(__file__).with_name('catalog_worker.py')
 MAX_BYTES = 8 * 1024 * 1024
@@ -43,11 +44,14 @@ class CatalogRunner:
             try:
                 output, _ = await asyncio.wait_for(process.communicate(wire), timeout or self.timeout)
             except TimeoutError:
+                debug_log.event('worker_timeout', worker=(worker or WORKER).name, seconds=timeout or self.timeout)
                 raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '경로 조회 시간이 초과되었습니다. 연결 상태를 확인하세요.', retryable=True) from None
             if process.returncode != 0 or len(output) > MAX_BYTES:
+                debug_log.event('worker_failed', worker=(worker or WORKER).name, returncode=process.returncode, output_bytes=len(output))
                 raise ApiError(503, 'ROOT_UNAVAILABLE', '경로 조회를 완료할 수 없습니다.', retryable=True)
             return json.loads(output)
         except (OSError, ValueError):
+            debug_log.exception('worker_run', worker=(worker or WORKER).name)
             raise ApiError(503, 'ROOT_UNAVAILABLE', '경로 조회를 실행할 수 없습니다.', retryable=True) from None
         finally:
             if process is None and creation is not None:

@@ -28,6 +28,7 @@ from typing import Any, Callable, Dict, Generator, Iterable, List, NamedTuple, O
 from parsing.engine import IncrementalRead, read_incremental
 from parsing.models import FileState, LogFile
 from parsing.profile import ParsingProfile
+from parsing import debug_log
 
 MAX_WORKERS = 61  # Windows에서 한 번에 기다릴 수 있는 핸들 수(64)보다 작게
 # 하루 규모 측정(9장)에서 작업자 8개를 넘으면 부모가 결과를 받는 속도에 막혀 빨라지지 않고 메모리만 늘었다
@@ -175,4 +176,5 @@ def _serve(conn) -> None:
         try:
             conn.send((fn(**kwargs), None, False))
         except Exception as e:  # 잠긴 파일 같은 OS 오류는 다시 해 볼 만하다. 없는 파일은 다시 해도 없다
+            debug_log.exception('parse_file')
             conn.send((None, f"{type(e).__name__}: {e}", isinstance(e, OSError) and not isinstance(e, FileNotFoundError)))

@@ -9,6 +9,8 @@ import logging
 import os
 from pathlib import Path
 
+from parsing import debug_log
+
 PROVIDER_MODULE = 'ai.toby.provider'
 # -228: the Windows bundle ships tokenizer files here (app/tiktoken_cache) so nothing downloads after install
 BUNDLED_TOKENIZERS = Path(__file__).resolve().parents[1] / 'tiktoken_cache'
@@ -28,6 +30,7 @@ def create_providers(connection, module=PROVIDER_MODULE):
             raise ValueError('Unknown provider port.')
         return providers
     except Exception as error:
+        debug_log.exception('ai_providers')
         # Never log provider text: it may echo the endpoint key. Non-AI analysis continues.
         logger.warning('AI provider unavailable (%s); AI requests stay unavailable.', type(error).__name__)
         return {}
