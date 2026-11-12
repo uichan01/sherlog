@@ -161,7 +161,7 @@
 .actual-incident-heading h2 { margin:0;overflow-wrap:anywhere;font-size:20px;line-height:1.35; }
 .actual-incident-facts { display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px 14px;margin:0;padding:10px 0 12px;font-size:12px; }
 .actual-incident-facts dt { color:var(--fg-secondary); }.actual-incident-facts dd { margin:0;overflow-wrap:anywhere; }
-.actual-anomaly-ai { display:grid;gap:10px;padding:12px 14px;border:1px solid var(--infer);border-radius:var(--radius-m);background:var(--infer-weak); }
+.actual-anomaly-ai { display:grid;gap:10px;padding:12px 14px;border:1px solid var(--accent);border-radius:var(--radius-m);background:var(--accent-weak); }
 .actual-anomaly-ai h3,.actual-anomaly-ai p { margin:0; }
 .actual-anomaly-ai .actual-ai-baseline-warning { color:var(--danger);font-weight:600; }
 .actual-anomaly-ai h3 { font-size:15px; }.actual-anomaly-ai p { font-size:12px;line-height:1.5; }
@@ -186,11 +186,11 @@
 .actual-anomaly-meta { border-top:1px solid var(--line);padding-top:var(--space-3); }
 .actual-anomaly-meta .actual-anomaly-metrics { width:auto;margin:var(--space-2) 0; }.actual-anomaly-metrics th,.actual-anomaly-metrics td { padding:4px 12px 4px 0;font-size:12px;text-align:left;font-variant-numeric:tabular-nums; }.actual-anomaly-metrics th { color:var(--fg-secondary);font-weight:500; }
 .actual-incident-detail pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; }
-.actual-ai-response { border: 1px dashed var(--infer); background: var(--surface); border-radius: var(--radius-m); padding: var(--space-4); display:grid; gap:var(--space-3); min-width:0; }
+.actual-ai-response { border: 1px dashed var(--line-strong); background: var(--surface); border-radius: var(--radius-m); padding: var(--space-4); display:grid; gap:var(--space-3); min-width:0; }
 .actual-ai-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }
 .actual-ai-heading > div { display:flex; align-items:center; gap:var(--space-2); min-width:0; }
 .actual-ai-heading h3 { margin:0; overflow-wrap:anywhere; }
-.actual-ai-badge { border-radius:var(--radius-s); border:0; color:var(--infer); background:color-mix(in srgb, var(--infer) 12%, var(--surface)); }
+.actual-ai-badge { border-radius:var(--radius-s); border:0; color:var(--accent-ink); background:color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .actual-ai-summary,.actual-ai-relation,.actual-ai-meta,.actual-ai-trace p,.actual-ai-empty { color:var(--fg-secondary); }
 .actual-ai-summary,.actual-ai-meta,.actual-ai-relation,.actual-ai-trace p { margin:0; }
 .actual-ai-selection,.actual-ai-observations,.actual-ai-related-executions,.actual-ai-next-checks { display:grid; gap:var(--space-2); }
@@ -218,15 +218,15 @@
 /* -562: report layout. Only the cause summary keeps a purple fill; each step shows its key point and folds the log lines */
 .actual-ai-report-section { display:grid; gap:var(--space-3); min-width:0; }
 .actual-ai-response h4.actual-ai-section-title { margin:var(--space-2) 0 0; padding-bottom:var(--space-2); border-bottom:2px solid var(--line); font-size:16px; font-weight:700; line-height:1.4; }
-.actual-ai-headline { display:grid; gap:var(--space-3); padding:var(--space-4); border-left:4px solid var(--infer); background:var(--infer-weak); border-radius:0; }
+.actual-ai-headline { display:grid; gap:var(--space-3); padding:var(--space-4); border-left:4px solid var(--accent); background:var(--accent-weak); border-radius:0; }
 .actual-ai-headline-text { margin:0; font-size:18px; font-weight:700; line-height:1.55; overflow-wrap:anywhere; }
 .actual-ai-headline .actual-ai-first-look { justify-self:start; height:auto; white-space:normal; text-align:left; overflow-wrap:anywhere; }
 .actual-ai-caution { color:var(--warning); font-weight:600; }
 .actual-ai-step { display:grid; gap:var(--space-2); padding:var(--space-2) 0 var(--space-3); border-bottom:1px solid var(--line); min-width:0; }
 .actual-ai-step:last-child { border-bottom:0; }
 .actual-ai-step h5 { margin:0; display:flex; gap:var(--space-2); align-items:baseline; font-size:14px; font-weight:700; line-height:1.5; }
-.actual-ai-step-no { color:var(--infer); font-variant-numeric:tabular-nums; }
-.actual-ai-step-key { margin:0; padding-left:var(--space-3); border-left:3px solid var(--infer); font-size:14px; font-weight:600; line-height:1.6; overflow-wrap:anywhere; }
+.actual-ai-step-no { color:var(--accent-ink); font-variant-numeric:tabular-nums; }
+.actual-ai-step-key { margin:0; padding-left:var(--space-3); border-left:3px solid var(--accent); font-size:14px; font-weight:600; line-height:1.6; overflow-wrap:anywhere; }
 .actual-ai-step-key.is-log { font-family:var(--font-mono, monospace); font-size:13px; }
 .actual-ai-step-key mark { color:inherit; padding:0 2px; background:linear-gradient(transparent 55%, color-mix(in srgb, var(--highlight) 80%, transparent) 55%); }
 .actual-ai-step .actual-ai-roles { border-block:0; padding-block:0; }
@@ -243,18 +243,18 @@
 .actual-ai-next-list { list-style:none; margin:0; padding:0; display:grid; gap:var(--space-2); font-size:14px; font-weight:600; line-height:1.6; }
 .actual-ai-next-list li { display:flex; gap:var(--space-2); align-items:baseline; }
 @media(max-width:700px){.actual-ai-metrics{min-width:580px}}
-.actual-ai-candidate { padding:var(--space-4); display:grid; gap:var(--space-2); border:1px solid color-mix(in srgb, var(--infer) 22%, var(--line)); border-radius:var(--radius-m); background:var(--surface); min-width:0; }
+.actual-ai-candidate { padding:var(--space-4); display:grid; gap:var(--space-2); border:1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); border-radius:var(--radius-m); background:var(--surface); min-width:0; }
 .actual-ai-candidate-heading { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2); }
 .actual-ai-candidate-heading [data-slot='badge'] { border-radius:var(--radius-s); }
 .actual-ai-relation { font-size:11px; }
 .actual-ai-candidate details { font-size:12px; }
 .actual-ai-links { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-1) var(--space-2); min-width:0; }
 .actual-result-main .actual-ai-links .sh-button,.actual-result-main .actual-ai-candidate > .sh-button,.actual-result-main .actual-ai-roles .sh-button { padding-inline:0; justify-content:flex-start; overflow-wrap:anywhere; }
-.actual-ai-roles { margin:0; padding-block:var(--space-3); display:grid; grid-template-columns:180px minmax(0,1fr); align-items:start; gap:var(--space-2) var(--space-3); border-block:1px solid color-mix(in srgb, var(--infer) 18%, var(--line)); }
+.actual-ai-roles { margin:0; padding-block:var(--space-3); display:grid; grid-template-columns:180px minmax(0,1fr); align-items:start; gap:var(--space-2) var(--space-3); border-block:1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); }
 .actual-ai-roles dt { color:var(--fg-secondary); white-space:nowrap; }
 .actual-ai-roles dd { margin:0; min-width:0; }
 .actual-ai-next-checks ul,.actual-ai-limitations ul { margin:0; padding-left:var(--space-5); }
-.actual-ai-trace { padding-top:var(--space-3); display:grid; gap:var(--space-2); border-top:1px solid color-mix(in srgb, var(--infer) 18%, var(--line)); }
+.actual-ai-trace { padding-top:var(--space-3); display:grid; gap:var(--space-2); border-top:1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); }
 .actual-ai-trace-heading { display:flex; justify-content:space-between; gap:var(--space-3); }
 .actual-ai-trace-heading span { color:var(--fg-secondary); font-size:11px; }
 .actual-ai-contract-note { font-size:11px; }
