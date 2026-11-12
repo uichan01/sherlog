@@ -159,6 +159,52 @@ def test_roundtrip_order_projection_and_metrics(prepared):
     assert error.value.code == 'FILE_ALREADY_INGESTED'
 
 
+def test_a_file_that_fits_one_batch_is_stored_in_one_writer_transaction(prepared, monkeypatch):
+    client, runtime, day, key, ctx = setup(prepared)
+    items = [result(day, n) for n in (1, 2)]
+    for n, item in enumerate(items, 1):
+        register(client, ctx, item, n)
+    writes, original = [], type(runtime.database).awrite
+    async def counting(self, operation):
+        writes.append(1)
+        return await original(self, operation)
+    monkeypatch.setattr(type(runtime.database), 'awrite', counting)
+    async def source():
+        for item in items:
+            yield item
+    metrics = call(client, ctx.persist_files, source())
+    # -547: one read of the job's profile/mode, then one commit per file (before: check, reserve, stats, batch, finish)
+    assert len(writes) == 3 and metrics['events'] == 24 and metrics['batches'] == 2
+    saved = [json.loads(r['parse_stats_json']) for r in rows(runtime, 'log_file')]
+    assert [(m['state'], m['_event_stream']['phase'], m['_event_stream']['stored_events']) for m in saved] == [('parsed', 'stored', 12)] * 2
+
+
+def test_row_budget_counts_utf8_bytes_of_text_values():
+    from api.event_ingest import row_bytes
+    assert row_bytes(('ab', None, 3)) == 2 + 8 * 3
+    assert row_bytes(('가', 'b')) == 3 + 1 + 8 * 2  # Hangul is 3 bytes in UTF-8
+
+
+def test_failure_before_the_first_batch_leaves_no_reservation(prepared):
+    client, runtime, day, key, ctx = setup(prepared)
+    item = result(day, lines=3)
+    item.read.events[0] = item.read.events[0].model_copy(update={'profile_version': 'other'})
+    register(client, ctx, item)
+    with pytest.raises(ApiError):
+        call(client, ctx.persist_files, once(item))
+    saved = json.loads(rows(runtime, 'log_file')[0]['parse_stats_json'])
+    assert saved['state'] == 'pending' and '_event_stream' not in saved and not rows(runtime, 'parsed_event')
+
+
+def test_put_files_registers_all_or_none(prepared):
+    client, runtime, day, key, ctx = setup(prepared)
+    with pytest.raises(ApiError) as error:
+        call(client, ctx.put_files, [file(1), file(2, source_root='elsewhere')])
+    assert error.value.code == 'INVALID_JOB_STATE' and not rows(runtime, 'log_file')
+    call(client, ctx.put_files, [file(1), file(2)])
+    assert sorted(r['file_id'] for r in rows(runtime, 'log_file')) == ['f1', 'f2']
+
+
 def test_actual_data_and_final_incomplete_line(prepared):
     client, runtime, day, key, ctx = setup(prepared)
     path = day / 'sequence1.log'

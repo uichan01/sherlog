@@ -22,12 +22,13 @@ for batch in ctx.event_batches(file_id, fields=('event_id', 'line_no', 'ts', 'ev
 
 ## 저장과 실패 경계
 
-- 기본 최대 5,000행/직렬화 payload 4MiB. UTF-8로 계산한 SQL 인자 JSON 크기의 합이다. SQLite 페이지·Python 객체·RSS 크기와 같지 않다. 배치 한도 외에 직렬화 중인 이벤트 하나가 추가로 존재할 수 있다.
+- 기본 최대 5,000행/payload 4MiB. 행 하나의 크기는 SQL 인자 중 문자열 값의 UTF-8 바이트 합 + 열마다 8바이트다(-547 전에는 행 전체를 JSON으로 한 번 더 인코딩해 쟀다). SQLite 페이지·Python 객체·RSS 크기와 같지 않다. 배치 한도 외에 직렬화 중인 이벤트 하나가 추가로 존재할 수 있다.
+- 쓰기 트랜잭션은 배치마다 하나다(-547). 파일의 첫 배치가 예약(`_event_stream`)·읽기 상태·통계를 함께 쓰고, 마지막 배치가 parsed 확정을 함께 쓴다. 한 배치에 들어가는 파일(하루 대부분)은 커밋 한 번으로 끝난다. 전에는 파일마다 취소 확인·예약·통계·배치·확정으로 커밋이 5번 이상이었다. 작업의 프로파일 버전·모드는 작업당 한 번 읽고 쓸 때마다 다시 확인한다. 파일 사이 취소 확인은 writer 왕복 대신 메모리 취소 신호로 하고(`JobService.cancel`이 DB 다음에 켠다), 쓸 때마다 DB 상태를 다시 확인한다. 파일 실행 단계는 새 파일 메타데이터를 단계마다 한 트랜잭션으로 등록한다(`put_files`, 전부 아니면 아무것도).
 - 파일 결과 전체를 다른 목록으로 복제하지 않는다. DATA가 만드는 **파일 하나의 ParsedEvent 목록과 worker별 파일 메모리**는 여전히 존재한다. 큰 단일 파일의 DATA 스트리밍은 별도 후속이다. 하루치 전체 또는 segment 전체가 제한된다는 의미가 아니다.
 - 원래 event_id, byte_offset, 소수 초/현지 ts, PM, args/params/attrs JSON을 보존한다. 새 이벤트의 execution_id는 NULL이고 BE 2 귀속 결과로 후속 갱신한다. process_index는 공정 이벤트만 저장하되 DATA 전체 FileState/ParseStats를 보존한다.
 - 파일/프로파일/크기/mtime 일치와 증가하는 행 번호·바이트 위치를 확인한다. 기존 job의 증분 FileState 재사용은 거부한다. 단일 이벤트가 한도를 넘으면 `EVENT_TOO_LARGE`로 거부하고 자르지 않는다.
 - `parse_stats_json._event_stream`에 파일 예약 토큰·단계·저장 개수·마지막 저장 행을 기록한다. 같은 파일을 중복 소비하지 못한다. 모든 배치가 커밋된 후에만 파일을 parsed로 확정한다. 기존 스키마 v2/DDL·FK·FULL 기본 내구성은 유지한다.
-- 실패한 현재 배치는 롤백된다. 이전 커밋의 근거와 pending 파일의 실제 읽기 상태/통계는 남는다. 예외는 실행기에서 삼키지 않고 JobService로 전파해야 기존 실패/취소 경로가 pending 파일을 failed/cancelled로 확정한다. 재시도는 새 job에서 처음부터 읽는다.
+- 실패한 현재 배치는 롤백된다. 이전 커밋의 근거와 pending 파일의 실제 읽기 상태/통계는 남는다. 첫 배치를 쓰기 전에 실패한 파일(입력 검증·SOURCE_CHANGED·단일 이벤트 초과 등)은 예약 표시와 통계도 남기지 않고 pending 그대로다(-547). 예외는 실행기에서 삼키지 않고 JobService로 전파해야 기존 실패/취소 경로가 pending 파일을 failed/cancelled로 확정한다. 재시도는 새 job에서 처음부터 읽는다.
 - DATA timeout/알 수 없는 종류/파일 오류는 검토된 코드만 기록한다. DATA가 반환한 원시 예외 문자열·경로는 사용자 오류나 DB에 복사하지 않는다. 파일 실패를 정상으로 판정하지 않는다.
 
 ## 필요한 열만 읽기
