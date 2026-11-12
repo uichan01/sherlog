@@ -620,3 +620,47 @@ def test_parallel_kinds_preflight_all_budgets_before_any_model_call(running):
     runtime.proposals.provider=Parallel()
     error(post(client),422,'TOKEN_BUDGET_EXCEEDED')
     assert count(runtime)==0
+
+
+def test_settings_call_leaves_rare_groups_out_but_rule_batches_get_every_group():
+    """-566: the settings stage only writes the header and file settings. When every message form no longer fits,
+    it sends the forms that fit and the rule batches still cover every group of the sample."""
+    import re as _re
+    value=request().model_copy(update={'sample':sample([f'EV{c} ready' for c in 'ABCDEFGHIJKL'])})
+    def counter(model,messages):
+        data=json.loads(messages[1]['content'])
+        return 100+3000*len(data.get('message_groups',[])) if 'file_match_targets' in data else 100
+    seen=[]
+    def handler(req):
+        data=json.loads(json.loads(req.content)['messages'][1]['content'])
+        if 'file_match_targets' in data:
+            seen.append(('settings',len(data['message_groups']),data['model_selection']['omitted_groups']))
+            return response(dict(settings=settings(),reasons=['header']))
+        seen.append(('rules',[group['group_id'] for group in data['message_groups']]))
+        return response(dict(groups=[dict(group_id=group['group_id'],rules=[dict(id='ready',event_type='info',
+            regex='^'+_re.escape(group['lines'][0]['message'])+'$')]) for group in data['message_groups']],reasons=['rules']))
+    assert asyncio.run(impl(handler,counter).count_input_tokens(value))==100+3000*7   # the service preflight agrees
+    output=asyncio.run(impl(handler,counter).generate(value,max_output_tokens=8000))
+    assert seen[0]==('settings',7,5)                                    # (22000-100)//3000 groups fit
+    assert {gid for kind,*rest in seen[1:] for gid in rest[0]}=={f'G{i:03d}' for i in range(1,13)}
+    assert output.selection['reason']=='complete'
+
+
+def test_call_cap_returns_the_best_acceptable_snapshot_instead_of_failing(monkeypatch):
+    """-566: at the call cap a >=90% snapshot already found is returned (marked repair_limit), not thrown away."""
+    import ai.toby.profile_staged as module
+    monkeypatch.setattr(module,'MAX_GENERATION_CALLS',2)
+    value=request().model_copy(update={'sample':sample(['OK V1']*9+['Unknown payload'])})
+    calls=[]
+    def handler(req):
+        data=json.loads(json.loads(req.content)['messages'][1]['content'])
+        calls.append(data)
+        if len(calls)==1:
+            return response(dict(settings=settings(),reasons=['header']))
+        return response(dict(groups=[dict(group_id=group['group_id'],rules=(
+            [dict(id='ok',regex=r'^OK (?P<value>\w+)$',event_type='info')]
+            if group['lines'][0]['message'].startswith('OK ') else []))
+            for group in data['message_groups']],reasons=['rules']))
+    output=asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
+    assert len(calls)==2
+    assert output.selection==dict(attempt=2,reason='repair_limit',total=10,passed=9)
