@@ -2,7 +2,7 @@
 
 Parse workers turn ParsedEvent objects into column values, so the backend's single
 Python thread (one GIL with the receive thread and the SQLite writer) neither unpickles
-event objects nor converts them. Measured on a real-scale day: storing 155 -> 87 s.
+event objects nor converts them. Measured on a real-scale day (analysis.bench): storing 155.0 -> 99.8 s.
 
 Light on purpose: worker processes import this module (no web stack).
 """
