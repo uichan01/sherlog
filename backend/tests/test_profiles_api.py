@@ -120,13 +120,15 @@ def test_built_in_profile_is_always_there_and_a_raised_version_is_added(tmp_path
             tags={x['profile_version']:client.get('/api/profiles/detail',params={'profile_version':x['profile_version']}).headers['etag'] for x in items}
             return [(x['profile_version'],x['status'],x['builtin']) for x in items],tags
     assert listing(tmp_path/'a',False)[0]==[]                                # tests and other hosts: no seed
-    assert listing(tmp_path/'a',True)[0]==listing(tmp_path/'a',True)[0]==[('기본-v8','approved','latest')]
+    assert listing(tmp_path/'a',True)[0]==listing(tmp_path/'a',True)[0]==[('기본-v9','approved','latest')]
     assert listing(tmp_path/'b',False,profile())[0]==[('synthetic-v1','draft',None)]
-    rows,before=listing(tmp_path/'b',True)                                   # beside the user's profile (-348)
+    older=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'))
+    older['version']=8
+    (tmp_path/'older.json').write_text(json.dumps(older),encoding='utf-8')
+    with monkeypatch.context() as patch:
+        patch.setattr('api.profile_service.DEFAULT_PROFILE',tmp_path/'older.json')
+        rows,before=listing(tmp_path/'b',True)                               # beside the user's profile (-348)
     assert rows==[('synthetic-v1','draft',None),('기본-v8','approved','latest')]
-    raised=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'));raised['version']=9
-    (tmp_path/'raised.json').write_text(json.dumps(raised),encoding='utf-8')
-    monkeypatch.setattr('api.profile_service.DEFAULT_PROFILE',tmp_path/'raised.json')
     rows,after=listing(tmp_path/'b',True)
     assert rows==[('synthetic-v1','draft',None),('기본-v8','approved','previous'),('기본-v9','approved','latest')]
     assert {k:after[k] for k in before}==before                               # existing rows untouched
@@ -148,10 +150,13 @@ def test_profile_delete_refuses_each_reference_and_removes_only_that_row(running
         assert get(client,version).status_code==200
     for name in ('job','base','default','free'):
         assert create(client,profile(name)).status_code==201
-    runtime.profiles.initialize()                                             # built-in 기본-v8
-    raised=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'));raised['version']=9
-    (tmp_path/'raised.json').write_text(json.dumps(raised),encoding='utf-8')
-    monkeypatch.setattr('api.profile_service.DEFAULT_PROFILE',tmp_path/'raised.json');runtime.profiles.initialize()
+    older=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'))
+    older['version']=8
+    (tmp_path/'older.json').write_text(json.dumps(older),encoding='utf-8')
+    with monkeypatch.context() as patch:
+        patch.setattr('api.profile_service.DEFAULT_PROFILE',tmp_path/'older.json')
+        runtime.profiles.initialize()
+    runtime.profiles.initialize()
     approved={v:{**get(client,v).json()['profile'],'status':'approved'} for v in ('job-v1','base-v1','default-v1')}
     def references(unit):                                                     # analyses and baselines need approved rules
         unit.executemany('UPDATE parsing_profile SET profile_json=? WHERE profile_version=?',[(json.dumps(v),k) for k,v in approved.items()])
