@@ -52,6 +52,7 @@
 .actual-timeline tr.is-error { background:var(--danger-weak); }.actual-timeline tr.is-warn { background:var(--warning-weak); }
 .actual-timeline tr[aria-selected='true'] { outline:1px solid var(--accent);outline-offset:-1px;background:var(--accent-weak); }
 .actual-wafer-tiles { grid-template-columns:repeat(4,minmax(0,1fr)); }.actual-wafer-tiles strong { font-size:22px;line-height:28px;font-weight:500; }.actual-wafer-tiles small { margin-left:var(--space-1);font-size:12px; }.actual-wafer-tiles .is-stopped strong{color:var(--danger)}.actual-wafer-tiles .is-warning strong{color:var(--warning)}.actual-wafer-tiles .is-normal strong{color:var(--success)}.actual-wafer-tiles .is-unknown strong{color:var(--fg-secondary)}
+.actual-wafer-tiles .actual-wafer-unknown { display:block;margin:var(--space-1) 0 0;color:var(--fg-secondary);font-size:12px; } /* -564 */
 .actual-execution-type { display:block; }
 .actual-list-panel .result-panel-heading { min-height:76px; }
 .actual-list-panel .result-panel-heading>h2 { margin-right:auto; }

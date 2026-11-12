@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BackendBaselineModel } from '../src/renderer/src/baseline-selection/backend/model.ts'
+import { BackendBaselineModel, sampleInvalidReasons } from '../src/renderer/src/baseline-selection/backend/model.ts'
 const ok=data=>({ok:true,status:200,data}),fail=(code,status=409)=>({ok:false,status,error:{code}}),page={next_cursor:null,previous_cursor:null,provisional:false}
 const scope={module_id:'m',profile_version:'v',recipe:'R',process_type:'PROC'},item={key:'process',occurrence:1,kind:'duration',unit:'ms',range:{mode:'min_max'},sample_count:1,mean:100,stddev:0,min:100,max:100,lower:100,upper:100,sample_refs:[]}
 const row={job_id:'j',execution_id:'p',execution_type:'process',process_type:'PROC',attributes:{recipe:{state:'confirmed',value:'R'}},ordinal:1,step_no:null,start_event_id:'e'}
@@ -137,4 +137,13 @@ test('-471: a draft choice whose baseline was deleted meanwhile is dropped witho
  const f=fixture();f.api.getBaseline=async()=>({ok:false,status:404,error:{code:'RESOURCE_NOT_FOUND',message:'',details:[]}})
  const m=new BackendBaselineModel(f.api,'m','v',[{recipe:'R',process_type:'PROC',baseline_id:'gone'}]);await m.initialize()
  assert.equal(m.snapshot().error,'');assert.deepEqual(m.choices(),[]);assert.ok(m.snapshot().catalog)
+})
+
+test('-564: a refused sample says why instead of only "부적합 표본"',async()=>{
+ assert.equal(sampleInvalidReasons([{field:'samples',reason:'partial_evidence,required_file_incomplete'}]),'공정 안에 해석하지 못한 줄 있음 · 그날 끝까지 읽지 못한 필수 로그 파일 있음')
+ assert.equal(sampleInvalidReasons([{field:'samples',reason:'recipe_mismatch'}]),'recipe 불일치')
+ assert.equal(sampleInvalidReasons(undefined),'')
+ const f=fixture();f.api.discoverBaselineParameters=async()=>({ok:false,status:409,error:{code:'BASELINE_SAMPLE_INVALID',details:[{field:'samples',reason:'required_file_incomplete'}]}})
+ await ready(f);await f.model.discoverParameters()
+ assert.equal(f.model.snapshot().parameterDiscoveryError,'부적합 표본 · 그날 끝까지 읽지 못한 필수 로그 파일 있음')
 })
