@@ -85,3 +85,27 @@ def test_worker_checks_an_omitted_same_length_variant_and_feeds_it_back():
     output=asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
     assert output.attempts[-1].sample_total==128 and output.attempts[-1].sample_passed==128
     assert len(value.sample.block)==128
+
+
+def test_settings_stage_keeps_failing_and_common_groups_and_names_what_it_left_out():
+    """-566: real logs can have more message forms than one row each can fit. Only the settings call may leave
+    groups out; it keeps the failing group, then the most common forms, and says how many it omitted."""
+    groups=[dict(group_id=f'G{i:03d}',shape=f'form {i}',selected_lines=1,
+                 lines=[dict(source_file='log',line_no=i+1,message='X'*50)]) for i in range(40)]
+    shapes=[dict(shape=f'form {i}',count=i,sampled=1) for i in range(40)]+[dict(shape='never sampled',count=999,sampled=0)]
+    failure=dict(source_file='log',line_no=1,raw='X',problems=['header_mismatch'],rule_id=None)
+    data=dict(message_groups=groups,sample=dict(total_lines=41,shapes=shapes),validation_feedback=dict(failures=[failure]))
+    original=[dict(role='system',content='settings'),dict(role='user',content=json.dumps(data))]
+    counter=lambda x:len(x[1]['content'])
+    budget=counter(original)//3
+    with pytest.raises(ProposalBudgetExceeded):
+        fit_model_examples(original,counter,budget)                     # rules stage and old callers: unchanged
+    packed=fit_model_examples(original,counter,budget,optional_groups=True)
+    assert counter(packed)<=budget
+    kept=json.loads(packed[1]['content'])
+    ids=[group['group_id'] for group in kept['message_groups']]
+    common=[f'G{i:03d}' for i in range(39,0,-1)][:len(ids)-1]
+    assert 3<len(ids)<40 and set(ids)=={'G000',*common}               # failing group first, then by input count
+    assert kept['model_selection']['omitted_groups']==40-len(ids)
+    assert kept['model_selection']['omitted_shapes']==41-len(ids)
+    assert {shape['shape'] for shape in kept['sample']['shapes']}=={group['shape'] for group in kept['message_groups']}

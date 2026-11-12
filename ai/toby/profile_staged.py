@@ -32,6 +32,10 @@ def _schema_feedback(error):
         if isinstance(error,ValidationError) else [dict(type='invalid_json_or_group_scope')]))
 
 
+class _CallCap(Exception):
+    """The call cap was reached after an acceptable (>=90%) snapshot already exists."""
+
+
 class StagedProfileProposalProvider(ProfileProposalProvider):
     generation_session=staticmethod(generation_session)
     parallel_kinds=True
@@ -40,11 +44,12 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                            max_model_rows_per_group=MAX_MODEL_ROWS,token_budgeted_examples=True,
                            full_sample_validation=True,minimum_parse_percent=MIN_PARSE_PERCENT)
 
-    def _model_messages(self,messages):
-        return fit_model_examples(messages,self._count,CONTEXT_TOKENS-OUTPUT_TOKENS)
+    def _model_messages(self,messages,optional_groups=False):
+        return fit_model_examples(messages,self._count,CONTEXT_TOKENS-OUTPUT_TOKENS,optional_groups=optional_groups)
 
     async def count_input_tokens(self, request):
-        return self._count(self._model_messages(settings_messages(request)))
+        # -566: the settings call may leave rare groups out; the rule batches still get every group.
+        return self._count(self._model_messages(settings_messages(request),optional_groups=True))
 
     async def repair(self, request, previous, *, max_output_tokens):
         """Patch only rules implicated by newly sampled full-period failures."""
@@ -134,10 +139,12 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                      observed_submodules=request.observed_submodules)
         sample=request.sample.model_dump(mode='json')
 
-        async def call(messages):
+        async def call(messages,optional_groups=False):
             if len(attempts)>=MAX_GENERATION_CALLS:
+                if choice.payload is not None:  # -566: keep the best >=90% snapshot instead of discarding it
+                    raise _CallCap()
                 raise InvalidProposalResponse('Profile generation call limit exceeded', stage='call_limit')
-            messages=self._model_messages(messages)
+            messages=self._model_messages(messages,optional_groups)
             counted=self._count(messages)
             if counted+max_output_tokens>CONTEXT_TOKENS:
                 raise ProposalBudgetExceeded('Profile stage exceeds context budget')
@@ -183,7 +190,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
             feedback=None
             settings_choice=CoverageChoice()
             for retry in range(MAX_REPAIRS+1):
-                content,usage,counted=await call(settings_messages(request,feedback))
+                content,usage,counted=await call(settings_messages(request,feedback),optional_groups=True)
                 try:
                     reply=SettingsReply.model_validate_json(json.dumps(_json(content)),strict=True)
                     # Header separators are server-owned. Strip horizontal space
@@ -424,5 +431,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                 return output(choice.payload)
             raise InvalidProposalResponse('Full selected sample did not pass validation', stage='sample',
                                           issues=checked.get('issues', []) if checked else [])
+        except _CallCap:
+            choice.finish()
+            return output(choice.payload)
         finally:
             await runner.close()
