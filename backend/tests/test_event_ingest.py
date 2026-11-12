@@ -9,6 +9,7 @@ import pytest
 
 from api.errors import ApiError
 from api.event_ingest import BatchLimits, EventIngest, data_results
+from api.event_rows import RowRead
 from api.event_repository import event_row, restore_event
 from api.job_repository import JobCancelled
 from parsing.engine import IncrementalRead, read_incremental
@@ -196,6 +197,35 @@ def test_failure_before_the_first_batch_leaves_no_reservation(prepared):
     assert saved['state'] == 'pending' and '_event_stream' not in saved and not rows(runtime, 'parsed_event')
 
 
+def test_workers_send_rows_not_event_objects(prepared):
+    client, runtime, day = prepared
+    value = ParsingProfile.model_validate(profile())
+    path = day / 'sequence.log'
+    stat = path.stat()
+    log = LogFile(source_root='Module1', source_file='20261006/sequence.log', date='20261006',
+                  log_type='sequence', size=stat.st_size, mtime=stat.st_mtime)
+    async def first():
+        stream = data_results([FileJob(path, log, pm='Module1')], value)
+        try:
+            return await anext(stream)
+        finally:
+            await stream.aclose()
+    item = asyncio.run(first())
+    assert isinstance(item.read, RowRead) and item.read.rows
+    assert all(type(line) is int and type(row) is tuple for line, row in item.read.rows)
+    assert item.read.identities == {('Module1', '20261006/sequence.log', 'sequence', value.version_id)}
+
+
+def test_an_event_from_another_profile_mid_file_stores_nothing(prepared):
+    client, runtime, day, key, ctx = setup(prepared)
+    item = result(day, lines=6)
+    item.read.events[4] = item.read.events[4].model_copy(update={'profile_version': 'other'})
+    register(client, ctx, item)
+    with pytest.raises(ApiError) as error:
+        call(client, ctx.persist_files, once(item), limits=BatchLimits(2, 2048))
+    assert error.value.code == 'INVALID_EVENT_INPUT' and not rows(runtime, 'parsed_event')
+
+
 def test_put_files_registers_all_or_none(prepared):
     client, runtime, day, key, ctx = setup(prepared)
     with pytest.raises(ApiError) as error:
@@ -317,7 +347,8 @@ def test_mid_batch_sql_failure_rolls_back_only_current_batch(prepared, monkeypat
 def test_executor_failure_finalizes_partial_file_and_preserves_evidence(prepared):
     client, runtime, day = prepared
     item = result(day, lines=5)
-    item.read.events[4] = item.read.events[4].model_copy(update={'profile_version': 'PRIVATE'})
+    # A position error is caught mid-file (identities are checked once up front, -560).
+    item.read.events[4] = item.read.events[4].model_copy(update={'byte_offset': 0, 'message': 'PRIVATE'})
     async def executor(ctx):
         await ctx.put_file(file(size_bytes=500))
         await ctx.persist_files(once(item), limits=BatchLimits(2, 2048))

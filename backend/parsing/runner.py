@@ -45,7 +45,7 @@ class FileJob(NamedTuple):
 
 class FileResult(NamedTuple):
     job: FileJob
-    read: Optional[IncrementalRead]  # 실패하면 None
+    read: Optional[IncrementalRead]  # 실패하면 None. parse_files(reader=...)면 그 함수의 결과(-560: api.event_rows.RowRead)
     error: Optional[str] = None  # "timeout"·"too_large"(크기 상한 초과, -513)·"unknown_log_type" 또는 예외 내용
 
 
@@ -60,10 +60,13 @@ def parse_files(
     workers: Optional[int] = None,
     timeout_s: float = 30.0,
     cancel_event=None,
+    reader: Callable[..., Any] = read_incremental,
 ) -> Generator[FileResult, None, None]:
     """파일이 끝나는 순서대로 FileResult를 하나씩 내보낸다. 모든 job에 대해 정확히 하나씩 나온다.
 
     다 받기 전에 그만두려면 close()를 부른다. 돌던 작업자도 함께 끝난다.
+    reader는 작업자에서 read_incremental 대신 돌릴 함수다. 같은 인자를 받고 결과를 작업자 쪽에서 가공해
+    보낼 때 쓴다(-560: 분석 저장은 DB 행 모양으로 받는다, api.event_rows.read_rows). 모듈 수준 함수여야 한다.
     """
     by_type = {t.log_type: t for t in profile.log_types}
     jobs = list(jobs)
@@ -79,7 +82,7 @@ def parse_files(
             raise InterruptedError('File work cancelled.')
         if job.log_file.log_type is None:  # 이름 규칙에 안 맞는 파일은 읽을 규칙이 없다. 읽지 않고 실패로 알린다
             yield FileResult(job, None, "unknown_log_type")
-    for result in run_jobs(items, read_incremental, workers=workers, timeout_s=timeout_s, cancel_event=cancel_event):
+    for result in run_jobs(items, reader, workers=workers, timeout_s=timeout_s, cancel_event=cancel_event):
         yield FileResult(*result)
         del result  # release the prior payload before requesting/unpickling another file
 

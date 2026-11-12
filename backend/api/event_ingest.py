@@ -13,15 +13,13 @@ import threading
 import uuid
 
 from api.errors import ApiError
+from api.event_rows import COLUMNS, EVENT_TYPE, OFFSET, RowRead, read_rows, to_rows
 from api.job_repository import JobCancelled, file_record, job_row
 from parsing.models import PROCESS_EVENTS
 from storage import encode_json
 
 
-SCALARS = ('event_id', 'byte_offset', 'pm', 'ts', 'submodule', 'function', 'status',
-           'event_type', 'process_type', 'level', 'level_source', 'message',
-           'parse_status', 'unparsed_reason')
-COLUMNS = SCALARS + ('args_json', 'params_json', 'attrs_json')
+PROCESS_TYPES = frozenset(event.value for event in PROCESS_EVENTS)  # row values are plain strings
 DEFAULT_FIELDS = ('event_id', 'line_no', 'byte_offset', 'ts', 'submodule',
                   'function', 'event_type', 'process_type', 'status')
 INSERT = ('INSERT INTO parsed_event(job_id,file_id,' + ','.join(COLUMNS) +
@@ -35,13 +33,14 @@ async def data_results(jobs, profile, **options):
     so DATA time overlaps storage instead of adding to it. Relay cancellation into
     DATA, then drain the in-flight next() before close. Repeated task cancellation
     must not close a still-running Python generator.
+    -560: workers send parsed_event rows (api.event_rows), not ParsedEvent objects.
     """
     from parsing.runner import parse_files
     options.setdefault('workers', 1)
     own_cancel = options.get('cancel_event') is None
     cancel = threading.Event() if own_cancel else options['cancel_event']
     options['cancel_event'] = cancel
-    iterator = parse_files(jobs, profile, **options)
+    iterator = parse_files(jobs, profile, reader=read_rows, **options)
     request = lambda: asyncio.create_task(asyncio.to_thread(next, iterator, None))
     work = request()
     try:
@@ -253,11 +252,19 @@ class EventIngest:
             self.metrics.files += 1
             return
         read = result.read
+        if not isinstance(read, RowRead):  # in-process callers (tests, scripts) still pass ParsedEvent objects
+            start = time.perf_counter()
+            read = to_rows(read)
+            self.metrics.serialization_seconds += time.perf_counter() - start
         state = read.state
         if ((state.source_root, state.source_file, state.log_type, state.profile_version, state.size, state.mtime) !=
                 (log.source_root, log.source_file, log.log_type, profile, log.size, log.mtime) or
                 (read.stats.source_root, read.stats.source_file) != (log.source_root, log.source_file)):
             raise invalid('SOURCE_CHANGED')
+        # Every event must be this file's, in this job's profile version: checked once per file,
+        # before any write, from the distinct identities the worker reports (-560).
+        if read.identities - {(log.source_root, log.source_file, log.log_type, profile)}:
+            raise invalid()
         stats = read.stats.model_dump(mode='json', exclude={'source_root', 'source_file'})
         self.metrics.parse_reported_seconds += read.stats.elapsed_ms / 1000
         batch, size, previous_line, previous_offset, stored_line = [], 0, 0, -1, 0
@@ -276,19 +283,15 @@ class EventIngest:
                 self.metrics.max_batch_bytes = max(self.metrics.max_batch_bytes, size)
             batch, size = [], 0
 
-        for event in read.events:
-            if ((event.source_root, event.source_file, event.log_type, event.profile_version) !=
-                    (log.source_root, log.source_file, log.log_type, profile) or
-                    event.line_no <= previous_line or event.byte_offset <= previous_offset or
-                    event.line_no > state.line_count + 1 or event.byte_offset >= state.size):
+        for line_no, values in read.rows:
+            offset = values[OFFSET]
+            if (line_no <= previous_line or offset <= previous_offset or
+                    line_no > state.line_count + 1 or offset >= state.size):
                 raise invalid()
-            previous_line, previous_offset = event.line_no, event.byte_offset
-            if mode == 'process_index' and event.event_type not in PROCESS_EVENTS:
+            previous_line, previous_offset = line_no, offset
+            if mode == 'process_index' and values[EVENT_TYPE] not in PROCESS_TYPES:
                 continue
             start = time.perf_counter()
-            fields = event.model_dump(mode='json')
-            values = (tuple(fields[c] for c in SCALARS) +
-                      (encode_json(fields['args']), encode_json(fields['params']), encode_json(fields['attrs'])))
             cost = row_bytes(values)
             self.metrics.serialization_seconds += time.perf_counter() - start
             if cost > self.limits.max_bytes:
@@ -297,8 +300,7 @@ class EventIngest:
                 await flush(False)
             batch.append(values)
             size += cost
-            stored_line = event.line_no
-            del fields, values
+            stored_line = line_no
         await flush(True)
         self.metrics.files += 1
 
