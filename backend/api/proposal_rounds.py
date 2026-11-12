@@ -1,6 +1,6 @@
-"""Pure proposal-round rules shared by ProposalService and the Windows 7 profile tool (-551).
+"""Pure proposal-round rules of ProposalService (split out in -551).
 
-No web stack, database or settings: the tool runs this on Python 3.8 without them. Checks raise
+No web stack, database or settings. Checks raise
 ValueError/TypeError; callers map them to their own errors.
 """
 from api.proposal_provider import CONTEXT_TOKENS, OUTPUT_TOKENS, ProposalOutput, accepted_output

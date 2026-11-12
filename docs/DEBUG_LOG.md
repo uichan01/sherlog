@@ -1,13 +1,12 @@
 # 디버그 로그 (-556)
 
-멘토·현장 PC에서 앱이나 Windows 7 도구가 실패했을 때 **무엇이 어디서 실패했는지**를 추적하려고 자동으로 남기는 프로그램 기록이다. 사내 데이터(로그 원문·파일 이름·경로 등)는 넣지 않는다. 화면 기능이나 자동 전송은 없다. 사용자가 파일을 직접 보내 준다.
+멘토·현장 PC에서 앱이 실패했을 때 **무엇이 어디서 실패했는지**를 추적하려고 자동으로 남기는 프로그램 기록이다. 사내 데이터(로그 원문·파일 이름·경로 등)는 넣지 않는다. 화면 기능이나 자동 전송은 없다. 사용자가 파일을 직접 보내 준다.
 
 ## 1. 어디에 남나
 
 | 프로그램 | 위치 | 파일 |
 |---|---|---|
 | Windows 11 앱(설치본) | `%APPDATA%\SHERLOG\logs` (탐색기 주소창에 그대로 붙여 넣는다) | `sherlog-debug-YYYYMMDD.log` (날짜별 하나) |
-| Windows 7 AI 프로파일 도구 | 압축을 푼 도구 폴더의 `logs` (`sherlog_profile.bat`가 정한다) | 같음 |
 | 개발 실행(`npm run dev`) | `%APPDATA%\sherlog-frontend\logs` | 같음 |
 
 - Electron 메인이 폴더를 환경 변수 `SHERLOG_DEBUG_LOG_DIR`로 백엔드에 넘기고, 백엔드가 띄우는 모든 하위 작업 프로세스(경로 조회·표본·검사·파싱 작업자, AI 분석 작업자)가 같은 변수를 물려받아 같은 파일에 쓴다. 변수가 없으면(백엔드만 따로 실행, pytest) 아무것도 쓰지 않는다.
@@ -16,7 +15,7 @@
 
 ## 2. 멘토에게 받는 법
 
-1. 문제가 난 날짜의 `sherlog-debug-YYYYMMDD.log`를 그대로 보내 달라고 한다(Win11·Win7 각각).
+1. 문제가 난 날짜의 `sherlog-debug-YYYYMMDD.log`를 그대로 보내 달라고 한다.
 2. 텍스트(JSON 한 줄씩)라 보내기 전에 메모장으로 열어 담긴 내용을 확인할 수 있다.
 3. 언제 무엇을 눌렀는지(대략적인 시각)도 함께 받으면 `t` 값으로 줄을 찾기 쉽다.
 
@@ -46,12 +45,11 @@
 | `renderer_gone` / `renderer_unresponsive` / `renderer_error` / `renderer_load_failed` / `preload_error` / `main_exception` / `child_process_gone` | Electron | 이유·종료 코드, 오류 종류·위치 |
 | `ai_test` / `ai_test_error` | Electron | 결과 코드, `http`, 네트워크 오류 코드 |
 | `backend_start` / `backend_stop` | 백엔드 | `python`, `os`, `sqlite`, `cpus` |
-| `exception` | 백엔드·작업자·도구 | `where`(어디서), `chain`(예외 종류·오류 번호·`frames`), 백엔드 요청이면 `request_id`·`route`(경로 틀) |
-| `log` | 백엔드·도구 | 경고 이상 로그와 AI 프로파일 제안 진단(개수·코드만) |
+| `exception` | 백엔드·작업자 | `where`(어디서), `chain`(예외 종류·오류 번호·`frames`), 백엔드 요청이면 `request_id`·`route`(경로 틀) |
+| `log` | 백엔드 | 경고 이상 로그와 AI 프로파일 제안 진단(개수·코드만) |
 | `profile_validation` | 백엔드 | `found`(종류별 파일 수, 모르는 파일은 `unknown`), `kinds[]`, `unknown_files`, `full_trial`, `warnings` |
 | `job_finish` | 백엔드 | `status`, `stage`, `code`, `issues` |
 | `worker_failed` / `worker_timeout` | 백엔드 | `worker`(작업자 파일 이름), `returncode`, `seconds` |
-| `tool_start` / `tool_samples` / `tool_sample_check` / `tool_trial` / `tool_done` / `tool_failed` | Windows 7 도구 | 표본 수, 200행 검증과 전체 시험 파싱 수치, 실패 코드 |
 
 Electron의 `request` 실패에 있는 `request_id`는 백엔드가 준 값(16진수 32자리)이라 백엔드 `exception`의 `request_id`와 이어 볼 수 있다. 백엔드까지 가지 않은 실패(입력 검사 등)는 `null`이다.
 
@@ -65,7 +63,7 @@ Electron의 `request` 실패에 있는 `request_id`는 백엔드가 준 값(16�
 | `files`>0, `failed`가 있음 | 파일을 열거나 읽다가 실패했다. 같은 시각의 `exception`(`where: parse_file`)에서 예외 종류·`errno`를 본다 |
 | `total: 0` | 파일은 있으나 줄이 없다(빈 파일, 읽기 범위) |
 | `unmatched.decode_error` | 문자 인코딩이 프로파일(`encodings`)과 다르다 |
-| `unmatched.header_mismatch` | 줄 머리(시각·괄호 모양)가 프로파일과 다르다. 기본 프로파일이 이 로그 형식을 모른다 → AI 프로파일(Windows 7 도구)이나 수동 등록 |
+| `unmatched.header_mismatch` | 줄 머리(시각·괄호 모양)가 프로파일과 다르다. 기본 프로파일이 이 로그 형식을 모른다 → AI 프로파일 생성이나 수동 등록 |
 | `unmatched.ts_format_mismatch` | 줄 머리는 맞지만 시각 형식이 다르다 |
 | `unmatched.no_rule_matched`만 큼 | 줄 머리는 맞고 메시지 규칙이 없다 |
 

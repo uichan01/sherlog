@@ -1,11 +1,11 @@
 """Program-only debug log (-556): one JSON line per event under $SHERLOG_DEBUG_LOG_DIR.
 
-The desktop app sets the folder (%APPDATA%/SHERLOG/logs) for the backend and every child it starts;
-the Windows 7 tool's .bat sets <tool>/logs. Without the variable nothing is written.
+The desktop app sets the folder (%APPDATA%/SHERLOG/logs) for the backend and every child it starts.
+Without the variable nothing is written.
 
 Only codes, counts, durations, versions and exception types with our code positions go in. Callers must
 never pass log text, file or folder names, paths, profile rules, AI address/key/model/prompt/response or
-exception messages; exception() keeps no message by construction. Runs on Python 3.8 (the Windows 7 tool).
+exception messages; exception() keeps no message by construction.
 """
 import json
 import logging

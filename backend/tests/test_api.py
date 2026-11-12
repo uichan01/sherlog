@@ -49,7 +49,7 @@ def test_health_and_runtime_schema_match_implemented_contract(config):
                                        '/api/error-dictionaries', '/api/error-dictionaries/detail',
                                        '/api/modules/path-template', '/api/modules/pm-candidates', '/api/modules/discover', '/api/modules/dates', '/api/modules/files',
                                        '/api/profiles','/api/profiles/detail','/api/profiles/draft',
-                                       '/api/profiles/validate','/api/profiles/approve','/api/profiles/proposals','/api/profiles/proposals/progress','/api/profiles/imports',
+                                       '/api/profiles/validate','/api/profiles/approve','/api/profiles/proposals','/api/profiles/proposals/progress',
                                        '/api/jobs','/api/jobs/{job_id}','/api/jobs/{job_id}/cancel','/api/jobs/{job_id}/files',
                                        '/api/jobs/{job_id}/event','/api/jobs/{job_id}/source',
                                        '/api/jobs/{job_id}/executions','/api/jobs/{job_id}/executions/{execution_id}',
