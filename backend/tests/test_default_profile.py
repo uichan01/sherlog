@@ -35,7 +35,7 @@ def parse_module_file(path, dataset):
 
 
 def test_default_profile_is_approved():
-    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v9", "approved")
+    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v10", "approved")
     assert [t.log_type for t in PROFILE.log_types] == ["sequence", "submodule", "alarm"]
 
 
@@ -53,6 +53,23 @@ def test_sequence_filename_case_matches_only_sequence_and_parses(tmp_path, name)
     event, = events
     assert (event.parse_status, event.event_type) == (ParseStatus.OK, EventType.PROCESS_END)
     assert (event.source_file, event.line_no, event.ts) == (name, 1, "2026-10-06T08:00:02.100")
+
+
+def test_submodule_header_reads_lines_without_the_source_location(tmp_path):
+    # -565: the mentor PC's real Submodule files also carry "[time][PM] message" lines with no
+    # "( 408-I-Func_code.cpp )" source-location part.
+    # v9 required it, so these lines lost their time and sank to the end of the timeline as "시각 미상".
+    path = tmp_path / "FUNC_FNC_PROC_10.log"
+    path.write_text(
+        "[2026/11/03 10:37:56.907][PM4] Enter AppendArgStr()\n"
+        "[2026/11/03 10:37:52.655][PM4] (  408-I-Func_code.cpp      ) start mars\n",
+        encoding="utf-8",
+    )
+    events, _ = parse_file(path, source_root="PM4", source_file=path.name, log_profile=log_type_of(path.name),
+                           profile_version=PROFILE.version_id, pm="PM4")
+    assert [(e.line_no, e.ts) for e in events] == [(1, "2026-11-03T10:37:56.907"), (2, "2026-11-03T10:37:52.655")]
+    # No rule claims either message yet: only the time changes, the read-rate counts do not.
+    assert {e.parse_status for e in events} == {ParseStatus.UNPARSED}
 
 
 def test_sequence_filename_rule_keeps_backups_out_and_preserves_submodules():
