@@ -366,11 +366,12 @@ def test_nul_bytes_from_a_crash_are_shown_with_a_reason(tmp_path):
 
 
 def test_lines_glued_by_continuation_are_counted_and_shown(tmp_path):
-    # continuation은 줄 머리가 안 맞는 줄을 앞 기록에 붙인다. ( 파일.cpp )만 빠진 에러 줄도 붙어 성공률로는 안 보인다
+    # continuation은 줄 머리가 안 맞는 줄을 앞 기록에 붙인다. 머리가 깨진 에러 줄도 붙어 성공률로는 안 보인다
+    # (-565: v10부터 ( 파일.cpp )만 빠진 줄은 정상 머리말이라, 모듈 괄호가 없는 줄로 예를 든다)
     def glue(types):
         types["submodule"]["continuation"] = True
 
-    hidden = "[2026/10/06 18:03:58.900][Module1] ERROR : Sensor Read Error"
+    hidden = "[2026/10/06 18:03:58.900] ERROR : Sensor Read Error"
     path = tmp_path / "Submodule98_18.log"
     path.write_bytes(HEAD + b"subfunction1 Start.\r\n" + hidden.encode() + b"\r\n" + HEAD + b"subfunction1 End.\r\n")
     _, types = report_of([submodule_job(path)], edited(glue))

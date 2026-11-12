@@ -1,6 +1,6 @@
 {
   "name": "dummy-etch",
-  "version": 9,
+  "version": 10,
   "status": "approved",
   "source": "manual",
   "description": "멘토 더미 로그(dummy_logs/), SCAMS 알람 형식(Alarm log format.txt), 생성기(log_generator/) 기본 프로파일",
@@ -136,7 +136,7 @@
         "^(?P<submodule>FUNC_FNC_(?:PROC|POST))_(?P<hour>\\d{2})\\.log$"
       ],
       "header": {
-        "regex": "^\\[(?P<ts>[^\\]]+)\\]\\[(?P<module>[^\\]]+)\\]\\s+\\(\\s*[^)]+?\\s*\\)\\s+",
+        "regex": "^\\[(?P<ts>[^\\]]+)\\]\\[(?P<module>[^\\]]+)\\]\\s+(?:\\(\\s*[^)]+?\\s*\\)\\s+)?",
         "ts_format": "%Y/%m/%d %H:%M:%S.%f"
       },
       "rules": [

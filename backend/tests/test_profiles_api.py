@@ -120,21 +120,21 @@ def test_built_in_profile_is_always_there_and_a_raised_version_is_added(tmp_path
             tags={x['profile_version']:client.get('/api/profiles/detail',params={'profile_version':x['profile_version']}).headers['etag'] for x in items}
             return [(x['profile_version'],x['status'],x['builtin']) for x in items],tags
     assert listing(tmp_path/'a',False)[0]==[]                                # tests and other hosts: no seed
-    assert listing(tmp_path/'a',True)[0]==listing(tmp_path/'a',True)[0]==[('기본-v9','approved','latest')]
+    assert listing(tmp_path/'a',True)[0]==listing(tmp_path/'a',True)[0]==[('기본-v10','approved','latest')]
     assert listing(tmp_path/'b',False,profile())[0]==[('synthetic-v1','draft',None)]
     older=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'))
-    older['version']=8
+    older['version']=9
     (tmp_path/'older.json').write_text(json.dumps(older),encoding='utf-8')
     with monkeypatch.context() as patch:
         patch.setattr('api.profile_service.DEFAULT_PROFILE',tmp_path/'older.json')
         rows,before=listing(tmp_path/'b',True)                               # beside the user's profile (-348)
-    assert rows==[('synthetic-v1','draft',None),('기본-v8','approved','latest')]
+    assert rows==[('synthetic-v1','draft',None),('기본-v9','approved','latest')]
     rows,after=listing(tmp_path/'b',True)
-    assert rows==[('synthetic-v1','draft',None),('기본-v8','approved','previous'),('기본-v9','approved','latest')]
+    assert rows==[('synthetic-v1','draft',None),('기본-v9','approved','previous'),('기본-v10','approved','latest')]
     assert {k:after[k] for k in before}==before                               # existing rows untouched
-    mine=profile('기본',9)                                                   # a user's own '기본-v9' already there
-    assert listing(tmp_path/'c',False,mine)[0]==[('기본-v9','draft',None)]
-    assert listing(tmp_path/'c',True)[0]==[('기본-v9','draft',None)]         # kept as it is, startup does not fail
+    mine=profile('기본',10)                                                  # a user's own '기본-v10' already there
+    assert listing(tmp_path/'c',False,mine)[0]==[('기본-v10','draft',None)]
+    assert listing(tmp_path/'c',True)[0]==[('기본-v10','draft',None)]         # kept as it is, startup does not fail
 
 
 def test_profile_delete_refuses_each_reference_and_removes_only_that_row(running, tmp_path, monkeypatch):
@@ -151,7 +151,7 @@ def test_profile_delete_refuses_each_reference_and_removes_only_that_row(running
     for name in ('job','base','default','free'):
         assert create(client,profile(name)).status_code==201
     older=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'))
-    older['version']=8
+    older['version']=9
     (tmp_path/'older.json').write_text(json.dumps(older),encoding='utf-8')
     with monkeypatch.context() as patch:
         patch.setattr('api.profile_service.DEFAULT_PROFILE',tmp_path/'older.json')
@@ -174,14 +174,14 @@ def test_profile_delete_refuses_each_reference_and_removes_only_that_row(running
     refused('job-v1','analysis_job','이 프로파일로 접수한 분석이 2건 있습니다.')
     refused('base-v1','normal_baseline','이 프로파일로 만든 정상 기준이 1개 있습니다.')
     refused('default-v1','modules','모듈 1개의 기본 프로파일입니다: EQ1/Module1')
-    refused('기본-v9','builtin','앱 기본 프로파일의 최신 버전입니다.')
+    refused('기본-v10','builtin','앱 기본 프로파일의 최신 버전입니다.')
     before={x['profile_version']:get(client,x['profile_version']).headers['etag'] for x in client.get('/api/profiles').json()['items']}
-    for version in ('free-v1','기본-v8'):                                     # unused draft, unused older built-in
+    for version in ('free-v1','기본-v9'):                                     # unused draft, unused older built-in
         response=delete(version,before[version])
         assert response.status_code==204 and response.content==b'' and response.headers['cache-control']=='no-store'
         error(get(client,version),404,'RESOURCE_NOT_FOUND')
     left={x['profile_version']:get(client,x['profile_version']).headers['etag'] for x in client.get('/api/profiles').json()['items']}
-    assert left=={k:v for k,v in before.items() if k not in ('free-v1','기본-v8')}  # nothing else changed
+    assert left=={k:v for k,v in before.items() if k not in ('free-v1','기본-v9')}  # nothing else changed
     assert [x['builtin'] for x in client.get('/api/profiles').json()['items'] if x['name']=='기본']==['latest']
     settings,tag=runtime.settings.get();settings.modules[0].default_profile_version=None;runtime.settings.replace(settings,tag)
     assert delete('default-v1',left['default-v1']).status_code==204          # refusal was only the module default
