@@ -34,9 +34,31 @@ def parse_module_file(path, dataset):
     )
 
 
-def test_profile_is_the_approved_first_version():
-    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v8", "approved")
+def test_default_profile_is_approved():
+    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v9", "approved")
     assert [t.log_type for t in PROFILE.log_types] == ["sequence", "submodule", "alarm"]
+
+
+@pytest.mark.parametrize("name", ["sequence_08.log", "Sequence_08.log", "SEQUENCE_08.log"])
+def test_sequence_filename_case_matches_only_sequence_and_parses(tmp_path, name):
+    path = tmp_path / name
+    path.write_text(
+        "[2026/10/06 08:00:02.100][PM1] [FUNC_FNC_PROC] ===> End  mode [SUCCESS]\n", encoding="utf-8",
+    )
+    matches = [rules for rules in PROFILE.log_types if match_file(rules, name) is not None]
+    assert [rules.log_type for rules in matches] == ["sequence"]
+    assert match_file(matches[0], name) == {"hour": "08"}
+    events, _ = parse_file(path, source_root="PM1", source_file=name, log_profile=matches[0],
+                           profile_version=PROFILE.version_id, pm="PM1")
+    event, = events
+    assert (event.parse_status, event.event_type) == (ParseStatus.OK, EventType.PROCESS_END)
+    assert (event.source_file, event.line_no, event.ts) == (name, 1, "2026-10-06T08:00:02.100")
+
+
+def test_sequence_filename_rule_keeps_backups_out_and_preserves_submodules():
+    assert all(match_file(rules, "Sequence_08.log.bak") is None for rules in PROFILE.log_types)
+    assert log_type_of("SequenceDriver_08.log").log_type == "submodule"
+    assert log_type_of("FUNC_FNC_PROC_08.log").log_type == "submodule"
 
 
 def test_attrs_use_the_fixed_names():
