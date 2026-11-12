@@ -6228,7 +6228,7 @@
       "post": {
         "operationId": "discoverModules",
         "summary": "등록 전 로그 루트에서 모듈 후보 탐색",
-        "description": "selected_path 하나로 DATA discover_modules 결과를 필드·값 그대로 반환한다. target_date를 생략하면 최신 날짜 폴더 recent개(기본 30)를 훑는다. 날짜 폴더를 직접 고르면 그 날짜만 본다. 후보는 폴더 이름과 로그 속 PM 이름·파일/행 근거를 구분하며 자동 등록하지 않는다. 별도 프로세스·5초·8MiB 제한이며 경로 없음 404, 권한 없음 403, 그 밖 작업 실패 503이다. 후보 없음도 200과 no_dates/no_modules/date_missing state로 반환한다. -254 FE 탐색/다중 등록은 dev 병합됐으며 기존 inferPathTemplate/findPmCandidates는 호환·수동 입력 경로를 위해 유지한다. 삭제는 별도 호출자 점검 후 진행한다.",
+        "description": "selected_path 하나로 DATA discover_modules 결과를 필드·값 그대로 반환한다. target_date를 생략하면 최신 날짜 폴더 recent개(기본 30)를 훑는다. 날짜 폴더를 직접 고르면 그 날짜만 본다. 후보는 폴더 이름과 로그 속 PM 이름·파일/행 근거를 구분하며 자동 등록하지 않는다. 별도 프로세스·30초(-563: 느린 사내 공유 폴더에서 5초를 넘음, Electron은 35초)·8MiB 제한이며 경로 없음 404, 권한 없음 403, 그 밖 작업 실패 503이다. 후보 없음도 200과 no_dates/no_modules/date_missing state로 반환한다. -254 FE 탐색/다중 등록은 dev 병합됐으며 기존 inferPathTemplate/findPmCandidates는 호환·수동 입력 경로를 위해 유지한다. 삭제는 별도 호출자 점검 후 진행한다.",
         "tags": [
           "modules"
         ],

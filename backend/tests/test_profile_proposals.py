@@ -324,6 +324,17 @@ def test_exact_complete_input_plus_reserved_output_is_enforced(prepared,counted)
     assert not provider.requests and count(runtime)==0
 
 
+def test_groups_over_the_input_budget_report_the_budget_not_a_missing_tokenizer(prepared):
+    """-563: fit_model_examples raises ProposalBudgetExceeded while counting; that is a sample-size limit."""
+    from api.proposal_provider import ProposalBudgetExceeded
+    client,runtime,_,provider=prepared
+    async def over(request):raise ProposalBudgetExceeded('one row per group is over budget')
+    provider.count_input_tokens=over
+    response=post(client);error(response,422,'TOKEN_BUDGET_EXCEEDED')
+    assert response.json()['error']['message'].endswith('표본 파일 수를 줄이세요.')
+    assert not provider.requests and count(runtime)==0
+
+
 @pytest.mark.parametrize('change',['status','source','name','version','kind','regex','filename','parse','extra','json','usage'])
 def test_bad_candidate_is_not_stored(prepared,change,monkeypatch):
     client,runtime,_,provider=prepared

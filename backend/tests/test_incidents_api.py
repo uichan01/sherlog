@@ -1,5 +1,6 @@
 """Stored synthetic candidates/AI are fixtures; no -77/-84/provider success implied."""
 import json
+import time
 
 import pytest
 
@@ -134,6 +135,37 @@ def test_process_filter_includes_child_execution_incidents_only(prepared):
     assert [item['incident_id'] for item in child] == ['child']
     processes = valid(client.get('/api/jobs/j1/executions', params={'execution_type': 'process'}), 'ExecutionPage')['items']
     assert {item['execution_id']: item['metrics']['candidate_count'] for item in processes} == {'p1': 2, 'p2': 1}
+
+
+def test_process_filter_does_not_rescan_the_job_per_descendant(prepared, monkeypatch):
+    """-563: the mentor PC got 503 from the per-process list. The descendant walk must look executions up by
+    parent, not rescan all 12,000 unrelated executions of the job for each descendant."""
+    client, runtime, _ = prepared
+    def save(u):
+        run(u, 'step1', parent='p1', execution_type='step')
+        run(u, 'function1', parent='step1', execution_type='function')
+        run(u, 'p2', group='w2')
+        u.executemany('''INSERT INTO execution(job_id,execution_id,parent_execution_id,execution_type,ordinal,pairing_status,metrics_json)
+            VALUES ('j1',?,'p2','function',?,'paired','{}')''', [(f'unrelated-{i}', i + 10) for i in range(12000)])
+        candidate(u, 'child', execution='function1')
+    runtime.database.write(save)
+    original = UnitOfWork._run
+    def bounded_work(self, sql, *args, **kwargs):
+        if 'WITH RECURSIVE related' not in sql:
+            return original(self, sql, *args, **kwargs)
+        steps = 0  # Deterministic SQLite VM work bound, not a wall-clock assertion.
+        def progress():
+            nonlocal steps
+            steps += 1000
+            return int(steps > 50000)
+        self._connection.set_progress_handler(progress, 1000)
+        try:
+            return original(self, sql, *args, **kwargs)
+        finally:
+            self._connection.set_progress_handler(lambda: int(time.monotonic() >= self._deadline), 1000)
+    monkeypatch.setattr(UnitOfWork, '_run', bounded_work)
+    items = valid(client.get(BASE, params={'execution_id': 'p1'}), 'IncidentSummaryPage')['items']
+    assert {item['incident_id'] for item in items} == {'i1', 'child'}
 
 
 def test_paging_previous_ties_undated_and_changed_classification(prepared):
