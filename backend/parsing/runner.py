@@ -25,7 +25,7 @@ from multiprocessing.connection import wait
 from pathlib import Path
 from typing import Any, Callable, Dict, Generator, Iterable, List, NamedTuple, Optional, Tuple
 
-from parsing.engine import IncrementalRead, read_incremental
+from parsing.engine import FileTooLarge, IncrementalRead, read_incremental
 from parsing.models import FileState, LogFile
 from parsing.profile import ParsingProfile
 from parsing import debug_log
@@ -46,7 +46,7 @@ class FileJob(NamedTuple):
 class FileResult(NamedTuple):
     job: FileJob
     read: Optional[IncrementalRead]  # 실패하면 None
-    error: Optional[str] = None  # "timeout" 또는 예외 내용
+    error: Optional[str] = None  # "timeout"·"too_large"(크기 상한 초과, -513)·"unknown_log_type" 또는 예외 내용
 
 
 Item = Tuple[FileJob, dict]  # job과 작업 함수에 넘길 인자
@@ -175,6 +175,8 @@ def _serve(conn) -> None:
             return
         try:
             conn.send((fn(**kwargs), None, False))
+        except FileTooLarge:  # 다시 읽어도 같다. 다른 실패와 구분해 그 파일만 빼게 한다(-513)
+            conn.send((None, "too_large", False))
         except Exception as e:  # 잠긴 파일 같은 OS 오류는 다시 해 볼 만하다. 없는 파일은 다시 해도 없다
             debug_log.exception('parse_file')
             conn.send((None, f"{type(e).__name__}: {e}", isinstance(e, OSError) and not isinstance(e, FileNotFoundError)))

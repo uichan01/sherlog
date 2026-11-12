@@ -29,7 +29,7 @@ def parse_workers(running_jobs, cpus=None):
 
 @dataclass(frozen=True)
 class FileStageResult:
-    file_ids: tuple[str, ...]
+    file_ids: tuple[str, ...]  # parsed files only
     reused_files: int
     failed_files: int
     unknown_files: tuple[tuple[str, str], ...]
@@ -304,11 +304,14 @@ class FilePipeline:
         saved = self._existing()
         failed = [key for key in unique if file_record(saved[key]).state != 'parsed']
         for source, path in failed:
-            if unique[(source, path)].log_type is not None and (source != 'alarm' or not self.config.get('allow_alarm_unavailable')):
+            # -513: a file over the size cap is left out alone (FILE_TOO_LARGE on it, job has_issues); other failures stop the job
+            oversize = file_record(saved[(source, path)]).error == 'FILE_TOO_LARGE'
+            if unique[(source, path)].log_type is not None and not oversize and (source != 'alarm' or not self.config.get('allow_alarm_unavailable')):
                 await self._problem('REQUIRED_FILE_FAILED', source_root=source)
             if source == 'alarm':
                 alarm_complete = False
-        return FileStageResult(tuple(ids[key] for key in sorted(ids)), reused, len(failed),
+        # Only files with stored events: readers (process_window) cannot read a failed file (-513 lets one through)
+        return FileStageResult(tuple(ids[key] for key in sorted(ids) if key not in failed), reused, len(failed),
                                tuple(sorted(self.unknown)), alarm_complete, self.catalog_seconds, metrics)
 
     async def _seal(self, *, start=None, end=None):
