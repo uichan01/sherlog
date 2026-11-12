@@ -152,14 +152,14 @@ class EventIngest:
         Exceptions leave committed batches and pending file metadata for the job
         failure/cancellation path. Callers must propagate them to JobService.
         """
-        iterator = aiter(source)
+        iterator = source.__aiter__()
         started = time.perf_counter()
         try:
             while True:
                 await self.context.checkpoint()
                 start = time.perf_counter()
                 try:
-                    result = await anext(iterator)
+                    result = await iterator.__anext__()
                 except StopAsyncIteration:
                     break
                 finally:

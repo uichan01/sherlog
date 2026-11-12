@@ -32,7 +32,7 @@ def discover(service, unit, body, settings):
                     line_no=int(event_id.rsplit(':', 1)[1]), ts=row['ts'])
     candidates = []
     for key, entry in sorted(found.items())[:500]:
-        parts = key.removeprefix('param:').split(':')
+        parts = (key[6:] if key.startswith('param:') else key).split(':')
         valid_key = (key.startswith('param:') and 1 <= len(parts) <= 2 and
                      all(p.strip() == p and 0 < len(p) <= 200 and '\r' not in p and '\n' not in p for p in parts)
                      and all(0 < len(u) <= 80 and '\r' not in u and '\n' not in u for u in entry['units']))

@@ -35,7 +35,8 @@ class CatalogRunner:
         creation = None
         try:
             creation = asyncio.create_task(asyncio.create_subprocess_exec(
-                sys.executable, '-B', '-X', 'utf8', str(worker or WORKER), cwd=(worker or WORKER).parent.parent,
+                sys.executable, *(['-s'] if sys.flags.no_user_site else []),
+                '-B', '-X', 'utf8', str(worker or WORKER), cwd=(worker or WORKER).parent.parent,
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0,
             ))

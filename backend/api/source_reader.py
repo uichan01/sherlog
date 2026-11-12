@@ -125,7 +125,7 @@ def excerpt(stream, *, offset, line_no, size, encodings, before, after):
     following, truncated_after = forward(stream, offset + len(target[0]), size, remaining, after) if after else ([], False)
     lines = []
     for number, raw in enumerate(previous + target + following, line_no - len(previous)):
-        text, _ = decode_line(raw.removesuffix(b'\n').rstrip(b'\r'), encodings)
+        text, _ = decode_line((raw[:-1] if raw.endswith(b'\n') else raw).rstrip(b'\r'), encodings)
         if number == 1:
             text = text.lstrip('\ufeff')
         lines.append({'line_no': number, 'text': text, 'is_target': number == line_no})
@@ -154,7 +154,7 @@ def source_page(stream, data):
     first = line_no - len(raw) if previous else line_no
     lines = []
     for number, value in enumerate(raw, first):
-        text, _ = decode_line(value.removesuffix(b'\n').rstrip(b'\r'), data['encodings'])
+        text, _ = decode_line((value[:-1] if value.endswith(b'\n') else value).rstrip(b'\r'), data['encodings'])
         lines.append({'line_no': number, 'text': text.lstrip('\ufeff') if number == 1 else text,
                       'is_target': number == data['line_no']})
     return {'lines': lines, 'truncated_before': truncated if previous else False,

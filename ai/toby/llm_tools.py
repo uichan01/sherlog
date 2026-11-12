@@ -117,10 +117,10 @@ class InvestigationTools:
         start=cursor*PAGE
         chosen=ranked[start:start+PAGE]
         self.visible.update(e["id"] for _,e,_ in chosen)
-        return {"summary":summary|{"rows_scanned":len(rows),"candidate_count":len(ranked),
+        return {"summary":{**summary,"rows_scanned":len(rows),"candidate_count":len(ranked),
                                   "raw_count":len(chosen),"cursor":cursor,
                                   "next_cursor":cursor+1 if start+PAGE<len(ranked) else None},
-                "raw_events":[event_dict(e)|{"selection_reasons":why} for _,e,why in chosen]}
+                "raw_events":[{**event_dict(e),"selection_reasons":why} for _,e,why in chosen]}
 
     def initial(self) -> dict:
         execution=[]

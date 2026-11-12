@@ -52,10 +52,14 @@ function createWindow(): void {
   win.webContents.on('preload-error', (_event, _path, error) => debugLog('preload_error', errorFields(error)))
   win.on('unresponsive', () => debugLog('renderer_unresponsive'))
   // Renderer errors: the error type and place only. The message text can carry screen data.
-  win.webContents.on('console-message', event => {
-    if (event.level !== 'error') return
-    const type = /^Uncaught (\w+)/.exec(event.message)?.[1]
-    debugLog('renderer_error', { type: type ? code(type) : null, source: basename(event.sourceId.replace(/\\/g, '/')), line: event.lineNumber })
+  win.webContents.on('console-message', (event, ...legacy: unknown[]) => {
+    const [level, message, line, source] = legacy
+    if (event.level !== 'error' && level !== 3) return
+    const detail = event.message ?? (typeof message === 'string' ? message : '')
+    const sourceId = event.sourceId ?? (typeof source === 'string' ? source : '')
+    const type = /^Uncaught (\w+)/.exec(detail)?.[1]
+    debugLog('renderer_error', { type: type ? code(type) : null, source: basename(sourceId.replace(/\\/g, '/')),
+      line: event.lineNumber ?? (typeof line === 'number' ? line : null) })
   })
   win.webContents.on('will-navigate', (event, url) => {
     if (url !== rendererUrl) event.preventDefault()
@@ -70,7 +74,7 @@ app.whenReady().then(() => {
     os: `${version()} ${release()}`, arch: process.arch, packaged: app.isPackaged })
   backend = new BackendController({ ...backendLaunch({ isPackaged: app.isPackaged,
     resourcesPath: process.resourcesPath, appPath: app.getAppPath(), platform: process.platform,
-    pythonExecutable: process.env.SHERLOG_PYTHON_EXECUTABLE }),
+    pythonExecutable: process.env.SHERLOG_PYTHON_EXECUTABLE, disableUserSite: process.versions.electron.startsWith('22.') }),
     resultDirectory: join(app.getPath('userData'), 'results'),
     aiConnection: () => loadAiConnection(app.getPath('userData')) })
   const aiStore = new AiConnectionStore(app.getPath('userData'), {

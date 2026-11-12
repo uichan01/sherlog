@@ -122,7 +122,8 @@ export function prepareOperation(operationId: string, input: unknown) {
   for (const [name, value] of Object.entries((input.path || {}) as object)) path = path.replace('{' + name + '}', encodeURIComponent(String(value)))
   const query = new URLSearchParams()
   for (const [name, value] of Object.entries((input.query || {}) as object)) query.set(name, String(value))
-  if (query.size) path += '?' + query.toString()
+  const encodedQuery = query.toString()
+  if (encodedQuery) path += '?' + encodedQuery
   const body = input.body === undefined ? undefined : JSON.stringify(input.body)
   if (body && utf8Length(body) > 4 * 1024 * 1024) throw new Error('INVALID_INPUT')
   return { path, method: operation.method, body, ifMatch: input.if_match as string | undefined,

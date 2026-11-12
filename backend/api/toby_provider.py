@@ -84,7 +84,8 @@ class TobyProvider:
                                text=True, encoding='utf-8', env=env)
                 if os.name == 'nt':
                     options['creationflags'] = subprocess.CREATE_NO_WINDOW
-                process = subprocess.Popen([sys.executable, '-m', 'api.toby_worker', str(folder)], **options)
+                args = [sys.executable, *(['-s'] if sys.flags.no_user_site else []), '-m', 'api.toby_worker', str(folder)]
+                process = subprocess.Popen(args, **options)
                 if progress:
                     progress('searching', 15, 1, self.rounds)
                 lines = queue.Queue()

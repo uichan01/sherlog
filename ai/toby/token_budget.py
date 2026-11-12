@@ -1,12 +1,17 @@
 """Shared offline-cache GPT-4o estimate, including standalone calls."""
 from functools import lru_cache
+from os import environ
 from .failures import TobyFailure
 
 
 @lru_cache(maxsize=1)
 def encoding():
     import tiktoken
-    return tiktoken.encoding_for_model('gpt-4o')
+    try:
+        return tiktoken.encoding_for_model('gpt-4o')
+    except KeyError:
+        from .legacy_tokenizer import legacy_o200k
+        return legacy_o200k(environ['TIKTOKEN_CACHE_DIR'])
 
 
 def estimate_tokens(model, messages):

@@ -32,7 +32,7 @@ def unsupported_api_set(dll):
     return dll.startswith(('api-ms-win-', 'ext-ms-')) and not dll.startswith('api-ms-win-crt-') and dll not in WIN7_API_SETS
 
 
-def imports(data):
+def imports(data, *, include_delayed=True):
     """{dll name (lower): {function names}} from the import and delay-import tables."""
     pe = struct.unpack_from('<I', data, 0x3C)[0]
     if data[pe:pe + 4] != b'PE\0\0':
@@ -71,7 +71,7 @@ def imports(data):
             result.setdefault(text(name).lower(), set()).update(names(original or first))
             at += 20
     rva = struct.unpack_from('<I', data, directories + 13 * 8)[0]  # directory 13: delay imports
-    if rva:
+    if rva and include_delayed:
         at = offset(rva)
         while (entry := struct.unpack_from('<8I', data, at))[1]:
             result.setdefault(text(entry[1]).lower(), set()).update(names(entry[4]))
@@ -79,13 +79,17 @@ def imports(data):
     return result
 
 
-def risky(path):
+def risky(path, allowed_delay=()):
     """(problems that stop loading on Windows 7, run-time string hits and ordinal imports to review)."""
     data = Path(path).read_bytes()
     problems, review = [], []
+    direct = imports(data, include_delayed=False) if allowed_delay else {}
     for dll, functions in sorted(imports(data).items()):
         if unsupported_api_set(dll):
-            problems.append(dll)
+            if dll in allowed_delay and dll not in direct:
+                review.append(f'delay-load of {dll}')
+            else:
+                problems.append(dll)
         problems.extend(f'{dll}!{name}' for name in sorted(functions & WIN8_PLUS))
         review.extend(f'{dll}!{name}' for name in sorted(functions) if name.startswith('#'))
     imported = {item.rsplit('!', 1)[-1] for item in problems}
@@ -93,12 +97,13 @@ def risky(path):
     return problems, review
 
 
-def scan(folders):
+def scan(folders, *, allowed_delay=None):
+    allowed_delay = allowed_delay or {}
     bad = []
     for folder in folders:
         for path in sorted(Path(folder).rglob('*')):
             if path.suffix.lower() in ('.pyd', '.dll', '.exe') and path.is_file():
-                problems, review = risky(path)
+                problems, review = risky(path, allowed_delay.get(path, ()))
                 if problems:
                     bad.append(path)
                     print('WIN7 FAIL', path, ', '.join(problems))

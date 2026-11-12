@@ -82,8 +82,8 @@ def prepare(db, incident):
     subset['selected_rule_observation']['items'] = [by_id[key] for key in chosen]
     subset['selected_rule_observation']['items_truncated'] = True
     subset['deviation_overview'] = dict(total_items=len(items), total_groups=len(groups),
-        groups=[{k: v for k, v in group.items() if k not in ('last_ts', 'last_id', 'item_ids')}
-                | {'count': len(group['item_ids'])} for group in groups[:16]],
+        groups=[{**{k: v for k, v in group.items() if k not in ('last_ts', 'last_id', 'item_ids')},
+                 'count': len(group['item_ids'])} for group in groups[:16]],
         omitted_group_summaries=max(0, len(groups)-16),
         assigned_item_ids=chosen, grouping_is_not_causal_proof=True,
         remaining_metrics_are_not_normal=True)

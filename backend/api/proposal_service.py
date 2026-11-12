@@ -110,9 +110,11 @@ class ProposalService:
                            details=[ErrorDetail(field='samples.files', reason='sample_read_budget')])
         proof = self._result(await self.profiles.catalog.runner.run({'files':[
             {'path':file['path'],'base':file['base']} for file in selected]},worker=PROBE))
+        if len(selected) != len(proof['samples']):
+            raise ApiError(503, 'ROOT_UNAVAILABLE', '선택한 표본 파일을 확인하지 못했습니다.', retryable=True)
         if not all(item['readable'] for item in proof['samples']):
             raise ApiError(403, 'ROOT_ACCESS_DENIED', '선택한 표본 파일을 읽을 권한이 없습니다.')
-        for file, item in zip(selected, proof['samples'], strict=True):
+        for file, item in zip(selected, proof['samples']):
             file['identity'] = item['identity']
         signature = digest({'settings':tag, 'files':[(f['source_root'],f['source_file'],f['log_type'],f['identity']) for f in selected]})
         return {'selection':selection, 'module':module, 'aliases':aliases, 'settings':settings, 'tag':tag, 'files':selected, 'signature':signature}

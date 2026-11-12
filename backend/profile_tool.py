@@ -19,7 +19,6 @@ from collections import Counter
 from datetime import datetime
 import functools
 import getpass
-import hashlib
 import json
 import logging
 import multiprocessing
@@ -65,7 +64,8 @@ from api.proposal_rounds import (KINDS, affected_trial_kinds, checked_candidate,
 from api.proposal_sample_worker import BudgetExceeded, SourceChanged, sample as read_samples  # noqa: E402
 from ai.toby.profile_provider import MAX_RESPONSE_BYTES  # noqa: E402
 from ai.toby.profile_staged import StagedProfileProposalProvider  # noqa: E402
-from ai.toby.token_budget import estimate_tokens  # noqa: E402
+from ai.toby.legacy_tokenizer import read_o200k  # noqa: E402
+from ai.toby.token_budget import encoding, estimate_tokens  # noqa: E402
 from parsing import debug_log  # noqa: E402
 from parsing.catalog import root_dir  # noqa: E402
 from parsing.full_trial import trial_parse  # noqa: E402
@@ -78,18 +78,7 @@ from parsing.validator import check_profile  # noqa: E402
 
 FULL_TRIAL_REPAIRS = 5  # ProposalService
 MAX_FILES = 500  # the app's MAX_PROPOSAL_FILES
-O200K_URL = 'https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken'
-O200K_SHA256 = '446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d'
-# tiktoken 0.7+ o200k_base split pattern (tiktoken_ext/openai_public.py), verbatim
-O200K_PATTERN = '|'.join([
-    r"""[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?""",
-    r"""[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]+[\p{Ll}\p{Lm}\p{Lo}\p{M}]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?""",
-    r"""\p{N}{1,3}""",
-    r""" ?[^\s\p{L}\p{N}]+[\r\n/]*""",
-    r"""\s*[\r\n]+""",
-    r"""\s+(?!\S)""",
-    r"""\s+""",
-])
+
 
 
 class Failure(Exception):
@@ -100,29 +89,14 @@ class Failure(Exception):
 
 
 def _gpt4o_tokenizer():
-    """tiktoken 0.6 (the last Windows 7 build) predates gpt-4o: register o200k_base as 0.7+ defines it."""
-    # Only the bundled file: a missing or damaged cache would make tiktoken download it without a timeout.
+    """Load the shared estimate using the verified, offline token cache."""
     os.environ['TIKTOKEN_CACHE_DIR'] = str(BUNDLED_TOKENIZERS)
-    cached = BUNDLED_TOKENIZERS / hashlib.sha1(O200K_URL.encode()).hexdigest()
     try:
-        intact = hashlib.sha256(cached.read_bytes()).hexdigest() == O200K_SHA256
-    except OSError:
-        intact = False
-    if not intact:
-        raise Failure('토크나이저 파일이 없거나 손상되었습니다(tiktoken_cache 확인). 묶음을 다시 푸세요.', 'AI_UNAVAILABLE')
-    import tiktoken
-    import tiktoken.model
-    import tiktoken.registry
-    try:
-        tiktoken.encoding_name_for_model('gpt-4o')
-        return
-    except KeyError:
-        pass
-    from tiktoken.load import load_tiktoken_bpe
-    tiktoken.registry.ENCODINGS['o200k_base'] = tiktoken.Encoding(
-        name='o200k_base', pat_str=O200K_PATTERN, mergeable_ranks=load_tiktoken_bpe(O200K_URL, expected_hash=O200K_SHA256),
-        special_tokens={'<|endoftext|>': 199999, '<|endofprompt|>': 200018})
-    tiktoken.model.MODEL_TO_ENCODING['gpt-4o'] = 'o200k_base'
+        read_o200k(BUNDLED_TOKENIZERS)
+        encoding()
+    except (OSError, ValueError):
+        raise Failure('토크나이저 파일이 없거나 손상되었습니다(tiktoken_cache 확인). 묶음을 다시 푸세요.', 'AI_UNAVAILABLE') from None
+
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -157,7 +131,7 @@ def post(url, payload, headers, timeout=120):
 
 
 class UrllibProvider(StagedProfileProposalProvider):
-    """The app's staged provider; only the HTTP client differs (httpx needs Python 3.9+)."""
+    """The profile tool reuses the staged provider with a standard-library HTTP client."""
     async def _call(self, messages, max_output_tokens):
         payload, headers = self._request(messages, max_output_tokens)
         return await asyncio.get_running_loop().run_in_executor(None, post, self.connection.base_url, payload, headers)

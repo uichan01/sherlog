@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
 import stat
+import sys
 import threading
 import time
 from typing import Callable, Literal, TypeVar
@@ -41,6 +42,14 @@ def _repository_authorizer(action, first, second, database, trigger):
         settings = {'foreign_keys', 'busy_timeout', 'journal_mode', 'synchronous', 'user_version', 'query_only'}
         return sqlite3.SQLITE_OK if first in safe or (first in settings and second is None) else sqlite3.SQLITE_DENY
     return sqlite3.SQLITE_OK if action in allowed else sqlite3.SQLITE_DENY
+
+
+def _allow_internal_sql(*_):
+    return sqlite3.SQLITE_OK
+
+
+# SQLite's Python wrapper only supports clearing the callback with None from 3.11.
+INTERNAL_AUTHORIZER = _allow_internal_sql if sys.version_info < (3, 11) else None
 
 
 class UnitOfWork:
@@ -323,11 +332,11 @@ class Database:
             result = operation(unit)
             if unit._error is not None:
                 raise unit._error
-            connection.set_authorizer(None)
+            connection.set_authorizer(INTERNAL_AUTHORIZER)
             connection.commit()
             return result
         except BaseException as error:
-            connection.set_authorizer(None)
+            connection.set_authorizer(INTERNAL_AUTHORIZER)
             try:
                 connection.rollback()
             except sqlite3.Error:
@@ -368,7 +377,7 @@ class Database:
                 if unit is not None:
                     unit._active = False
                 if connection is not None:
-                    connection.set_authorizer(None)
+                    connection.set_authorizer(INTERNAL_AUTHORIZER)
                     try:
                         connection.rollback()
                     finally:
