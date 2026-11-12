@@ -296,6 +296,51 @@ def test_current_version_with_schema_drift_is_rejected_without_repair(tmp_path):
     assert path.read_bytes() == before
 
 
+EXECUTION_INDEX = "SELECT sql FROM sqlite_schema WHERE name='ix_parsed_event_3'"
+TIMELINE_PROBE = ('SELECT e.ts FROM parsed_event e INDEXED BY ix_parsed_event_3 WHERE e.job_id=? '
+                  'AND e.execution_id=? AND e.ts IS NOT NULL ORDER BY e.ts LIMIT 1')
+
+
+def execution_index(path):
+    with closing(sqlite3.connect(path)) as connection:
+        return connection.execute(EXECUTION_INDEX).fetchone()[0]
+
+
+def test_a_new_db_indexes_only_events_with_an_execution(tmp_path):
+    with Database(DatabaseSettings(tmp_path)) as db:
+        with db.reader() as unit:
+            assert unit.fetchall(TIMELINE_PROBE, ('job', 'execution')) == []  # `execution_id=?` implies the index's WHERE
+    assert execution_index(tmp_path / 'sherlog.db').endswith('WHERE execution_id IS NOT NULL')  # -561: inserts skip it
+
+
+def test_a_db_with_the_earlier_full_execution_index_opens_unchanged_and_answers_the_same(tmp_path):
+    settings = DatabaseSettings(tmp_path)
+    with Database(settings):
+        pass
+    path = tmp_path / 'sherlog.db'
+    with closing(sqlite3.connect(path)) as connection:
+        connection.execute('DROP INDEX ix_parsed_event_3')
+        connection.execute(database_module.FULL_EXECUTION_INDEX)  # how DBs made before -561 look
+        connection.commit()
+    with Database(settings) as db:
+        with db.reader() as unit:
+            assert unit.fetchall(TIMELINE_PROBE, ('job', 'execution')) == []  # the timeline's INDEXED BY still plans
+    assert execution_index(path) == database_module.FULL_EXECUTION_INDEX[:-1]  # opened, never rewritten
+
+
+def test_another_form_of_the_execution_index_is_still_schema_drift(tmp_path):
+    settings = DatabaseSettings(tmp_path)
+    with Database(settings):
+        pass
+    with closing(sqlite3.connect(tmp_path / 'sherlog.db')) as connection:
+        connection.execute('DROP INDEX ix_parsed_event_3')
+        connection.execute('CREATE INDEX ix_parsed_event_3 ON parsed_event (job_id, execution_id)')
+        connection.commit()
+    with pytest.raises(StorageError) as error:
+        Database(settings).open()
+    assert error.value.code == 'DB_SCHEMA_MISMATCH'
+
+
 def test_failed_initialization_rolls_back_schema_and_version_and_releases_owner(tmp_path, monkeypatch):
     bad = tmp_path / 'bad.sql'
     bad.write_text(database_module.SCHEMA.read_text(encoding='utf-8').replace('CREATE INDEX ix_analysis_job_1', 'INVALID INDEX ix_analysis_job_1'), encoding='utf-8')

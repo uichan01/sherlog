@@ -17,6 +17,10 @@ from storage.ownership import OwnerLock, ensure_single_file, local_directory
 SCHEMA = Path(__file__).with_name('schema.sql')
 SCHEMA_VERSION = 3
 WRITER_CACHE_KIB = 64 * 1024
+# -561: new result DBs index only rows that have an execution (event inserts skip the index). DBs made
+# before keep the full index and stay valid at the same version: the app never rewrites existing data.
+PARTIAL_EXECUTION_INDEX = 'CREATE INDEX ix_parsed_event_3 ON parsed_event (job_id, execution_id, ts) WHERE execution_id IS NOT NULL;'
+FULL_EXECUTION_INDEX = 'CREATE INDEX ix_parsed_event_3 ON parsed_event (job_id, execution_id, ts);'
 T = TypeVar('T')
 
 
@@ -299,10 +303,16 @@ class Database:
 
     @classmethod
     def _verify(cls, connection, sql):
-        with closing(sqlite3.connect(':memory:', isolation_level=None)) as expected:
-            expected.executescript(sql)
-            if cls._signature(connection) != cls._signature(expected):
-                raise StorageError('DB_SCHEMA_MISMATCH')
+        actual = cls._signature(connection)
+        # Either form of the per-execution index is the shipped schema (-561); nothing else may differ.
+        for text in dict.fromkeys((sql, sql.replace(PARTIAL_EXECUTION_INDEX, FULL_EXECUTION_INDEX),
+                                   sql.replace(FULL_EXECUTION_INDEX, PARTIAL_EXECUTION_INDEX))):
+            with closing(sqlite3.connect(':memory:', isolation_level=None)) as expected:
+                expected.executescript(text)
+                if actual == cls._signature(expected):
+                    break
+        else:
+            raise StorageError('DB_SCHEMA_MISMATCH')
         if connection.execute('PRAGMA foreign_key_check').fetchone() is not None:
             raise StorageError('DB_CORRUPT')
 

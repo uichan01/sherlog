@@ -267,7 +267,7 @@ input_json은 실제 요청의 model·prompt_version·근거 범위·수치·옵
 | --- | --- | --- |
 | `analysis_job` | `(module_id, target_date, created_at)` | 이력 검색 |
 | `parsed_event` | `(job_id, ts, file_id, byte_offset)` | 시각의 초 단위 후보 범위 조회. 정확한 비교·커서는 조회 규칙의 비교 키 사용 |
-| `parsed_event` | `(job_id, execution_id, ts)` | 실행 근거 조회 |
+| `parsed_event` | `(job_id, execution_id, ts)` | 실행 근거 조회. -561부터 새 DB는 `WHERE execution_id IS NOT NULL` 부분 색인(이벤트를 넣을 때 건드리지 않음). 전에 만든 DB의 전체 색인도 그대로 받는다 |
 | `execution` | `(job_id, parent_execution_id, ordinal)` | 실행 트리 |
 | `execution` | `(job_id, wafer_run_id)` | PROC·POST 묶음 |
 | `execution` | `(baseline_id)` | 기준 참조 확인 |
