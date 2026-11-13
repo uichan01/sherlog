@@ -483,7 +483,7 @@ AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최
 | query | `execution_id` | string / null | 아니오 | 공정 실행 ID면 해당 공정과 하위 Step·Function·Subfunction에 연결된 사건을 함께 조회한다. 그 밖의 실행 ID는 해당 실행의 사건만 조회한다. |
 | query | `candidate_type` | string / null | 아니오 | 코드가 생성한 후보 종류로 거른다. 생략하면 모든 종류를 조회한다. |
 | query | `classification` | string / null | 아니오 | 검증된 AI 분류로 거른다. unclassified는 아직 AI 분류가 없는 후보이며 응답의 classification=null에 해당한다. 생략하면 모든 분류를 조회한다. |
-| query | `search` | string / null | 아니오 | 최대 200자. 양끝 공백을 제거하고 후보 제목을 대소문자 구분 없이 검색한다. 페이지 구분 전에 전체 후보에 적용한다. |
+| query | `search` | string / null | 아니오 | 최대 200자. 양끝 공백을 제거하고 화면 메시지와 한글 후보 분류명을 대소문자 구분 없이 검색한다. 내부 영문 종류 접두어는 제외하며 페이지 구분 전에 전체 후보에 적용한다. |
 | query | `start` | string / null | 아니오 | 후보 최초 근거 시각의 시작 경계(포함). end와 함께 보내고 실제 존재하는 로컬 로그 시각이며 start < end여야 한다. 목록에만 적용하고 histogram 집계 범위는 유지한다. |
 | query | `end` | string / null | 아니오 | 후보 최초 근거 시각의 끝 경계(제외). start와 함께 보내야 한다. 시각 미상 후보는 시간 구간 선택 시 제외한다. |
 | query | `limit` | integer | 아니오 | 한 페이지의 반환 건수 상한. 기본 100, 최소 1, 최대 500. 전체 집계에는 영향을 주지 않는다. 기본값: 100 |

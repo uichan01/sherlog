@@ -2,11 +2,11 @@
 
 ## 후보 시간 분포 (-583, 2026-11-13)
 
-이상 분석 상단의 원시 알람 분포를 `listIncidents.histogram` 기반 후보 분포로 바꿨다. 전체·알람·오류·구조·시간·값 필터에 따라 제목, 막대, 접근성 이름과 목록이 함께 바뀐다. 검색·미분류·시간 구간 선택도 서버 필터로 처리하므로 첫 100개에 없는 후보를 놓치지 않는다. 목록은 현재 표시 수/조건에 맞는 전체 수를 보여 주고, 시각 미상 후보는 그래프 아래에 별도로 표시한다. 공정 하나의 이상 분석은 기존처럼 상단 그래프를 표시하지 않는다.
+이상 분석 상단의 원시 알람 분포를 `listIncidents.histogram` 기반 후보 분포로 바꿨다. 전체·알람·오류·구조·시간·값 필터에 따라 제목, 막대, 접근성 이름과 목록이 함께 바뀐다. 검색은 화면 메시지와 한글 후보 분류명(중단 관련 후보 포함)에 적용하고 내부 영문 종류 접두어는 제외한다. 검색·미분류·시간 구간 선택도 서버 필터로 처리하므로 첫 100개에 없는 후보를 놓치지 않는다. 목록은 현재 표시 수/조건에 맞는 전체 수를 보여 주고, 시각 미상 후보는 그래프 아래에 별도로 표시한다. 공정 하나의 이상 분석은 기존처럼 상단 그래프를 표시하지 않는다.
 
 검증은 저장된 합성 후보 127건(오류 122, 구조·시간·값 각 1, 알람 2; 시각 미상 1 포함)을 별도 사용자 폴더에 넣고 실제 Electron→IPC→FastAPI→SQLite 경로로 수행했다. 첫 100개/다음 27개에서 같은 합계, 다음 페이지에 있던 21시 후보의 막대 선택, 5종 필터, 전체 검색·검색 중 입력 초점 유지·빈 결과·연속 필터 변경·구간 해제를 통과했다. AI 생성 요청은 0회다. 사용자 실행 앱과 결과 DB는 이 시험에서 변경하지 않았다.
 
-재현: `npm run build` 후 `SHERLOG_PYTHON_EXECUTABLE`에 검증용 Python 경로를 지정하고 `npm run test:incidents:distribution`을 실행한다. `frontend/test-results/incident-distribution-*/`에 `result.json`, `all.png`, `error.png`, `alarm.png`를 남긴다. 이번 로컬 검증은 Windows·Python 3.11.9·Node 24.18이다. 관련 BE 57건(느린 통합 12건 포함), FE 모델 27건 및 계약 검사도 통과했다. dev 병합과 설치본 검증은 별도다.
+재현: `npm run build` 후 `SHERLOG_PYTHON_EXECUTABLE`에 검증용 Python 경로를 지정하고 `npm run test:incidents:distribution`을 실행한다. `frontend/test-results/incident-distribution-*/`에 `result.json`, `all.png`, `error.png`, `alarm.png`를 남긴다. 이번 로컬 검증은 Windows·Python 3.11.9·Node 24.18이다. 관련 BE 58건(느린 통합 12건 포함), FE 모델 27건 및 계약 검사도 통과했다. dev 병합과 설치본 검증은 별도다.
 
 아래 내용은 이전 연결 작업의 기록이다.
 

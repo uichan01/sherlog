@@ -73,6 +73,26 @@ def test_classification_and_message_search_are_global_filters(prepared):
     assert missing['total_count'] == total(missing) == 0
 
 
+def test_search_preserves_visible_korean_labels_without_matching_hidden_type_prefixes(prepared):
+    client, runtime, _ = prepared
+    def seed(unit):
+        for kind in ('alarm', 'error', 'structure', 'duration', 'parameter'):
+            candidate(unit, kind, kind=kind)
+        aborted = candidate(unit, 'aborted', kind='error')
+        unit.execute('UPDATE parsed_event SET message=? WHERE job_id=?', ('센서값 확인', 'j1'))
+        unit.execute('UPDATE parsed_event SET message=? WHERE job_id=? AND event_id=?', ('End Function', 'j1', aborted))
+    runtime.database.write(seed)
+    for label, expected in [('알람 관련 후보', {'alarm'}), ('오류 관련 후보', {'error', 'i1'}),
+                            ('구조 이상 후보', {'structure'}), ('시간 이상 후보', {'duration'}),
+                            ('값 이상 후보', {'parameter'}), ('중단 관련 후보', {'aborted'})]:
+        data = valid(client.get(BASE, params={'search': label}), 'IncidentSummaryPage')
+        assert {r['incident_id'] for r in data['items']} == expected
+        assert data['total_count'] == total(data) == len(expected)
+    for prefix in ('alarm', 'error', 'structure', 'duration', 'parameter'):
+        data = client.get(BASE, params={'search': prefix}).json()
+        assert data['total_count'] == total(data) == 0
+
+
 def test_untimed_evidence_and_midnight_are_counted_without_inventing_positions(prepared):
     client, runtime, _ = prepared
     runtime.database.write(lambda unit: (

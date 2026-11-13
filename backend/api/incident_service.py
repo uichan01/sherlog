@@ -12,7 +12,7 @@ from api.execution_models import Job, JobConfig
 from api.execution_repository import budget_exceeded
 from api.execution_service import ExecutionService
 from api.incident_models import Incident, IncidentDetail, IncidentSummary, IncidentSummaryPage
-from api.incident_distribution import classification_counts, histogram
+from api.incident_distribution import classification_counts, histogram, search_text
 from api.incident_repository import REQUEST_ORDER, invalid_incident, summaries
 from api.job_repository import ACTIVE, diagnostics, job_row
 
@@ -78,7 +78,7 @@ class IncidentService:
             items = [r for r in candidates if (related_ids is None or r.execution_id in related_ids)
                      and (execution_id is None or related_ids is not None or r.execution_id == execution_id)
                      and (filters.get('candidate_type') is None or r.candidate_type == filters['candidate_type'])
-                     and (not needle or needle in r.title.casefold())]
+                     and (not needle or needle in search_text(r))]
             counts = classification_counts(items)
             classification = filters.get('classification')
             if classification is not None:

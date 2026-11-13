@@ -48,6 +48,7 @@ async function launch(){
  await selectOption(filter,'')
  const search=incidents.getByRole('searchbox',{name:'이상 후보 검색',exact:true})
  await search.fill('needle');await expect(graph.getByRole('heading')).toHaveText('후보 1건');await expect(search).toBeFocused()
+ await search.fill('알람 관련 후보');await expect(graph.getByRole('heading')).toHaveText('후보 2건');await expect(incidents.locator('.actual-anomaly-filters')).toContainText('표시 2/2개')
  await search.fill('does-not-exist');await expect(graph.getByRole('heading')).toHaveText('후보 0건');await expect(graph).toContainText('조건에 맞는 후보 없음');await expect(search).toBeFocused()
  await search.fill('');await expect(graph.getByRole('heading')).toHaveText('후보 127건')
  await selectOption(filter,'error');await selectOption(filter,'alarm');await expect(graph.getByRole('heading')).toHaveText('알람 관련 후보 2건')
