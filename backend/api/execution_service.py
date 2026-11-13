@@ -317,12 +317,20 @@ class ExecutionService:
             process = nearest_process(chain)
             if process and process['execution_id'] in process_to_group:
                 warned.add(process_to_group[process['execution_id']])
+        # -568: lines left unread block grading only when one looks like an error. Stats saved before the
+        # count existed fall back to every partial/unparsed line, and alarm lines always count (alarm totals need them all).
+        blocked = {row['source_root'] for row in unit.fetchall('''SELECT DISTINCT source_root FROM log_file WHERE job_id=?
+            AND coalesce(json_extract(parse_stats_json,'$.stats.incomplete_errors'),
+                         json_extract(parse_stats_json,'$.stats.partial')+json_extract(parse_stats_json,'$.stats.unparsed'))>0''', (job.job_id,))}
+        def graded(c):  # a completed job has a complete catalog, so a partial root with only this issue lost only lines
+            return c['state'] in ('observed', 'no_files', 'out_of_scope') or (
+                c['state'] == 'partial' and c['source_root'] not in blocked | {'alarm'}
+                and {i['code'] for i in c['issues']} == {'FILE_PARSE_INCOMPLETE'})
         complete = (job.status == 'completed' and job.config.mode == 'full'
                     and ts_micros(job.config.observation_start) is not None and ts_micros(job.config.observation_end) is not None
                     and not any(issue.source_root is None for issue in job.issues)
-                    and all(c['state'] in ('observed', 'no_files', 'out_of_scope') for c in coverage)
-                    and all(c['stats'] is None or (c['stats']['partial'] == 0 and c['stats']['unparsed'] == 0) for c in coverage)
-                    and any(c['source_root'] == job.config.pm and c['state'] == 'observed' for c in coverage))
+                    and all(graded(c) for c in coverage)
+                    and any(c['source_root'] == job.config.pm and c['state'] in ('observed', 'partial') and graded(c) for c in coverage))
         tiles = dict(total=len(groups), interrupted=0, attention=0, clear=0, unknown=0)
         for key, runs in groups.items():
             # Possible types in a parsing map do not prove required parts. BE 2

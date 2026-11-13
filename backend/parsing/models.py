@@ -192,6 +192,8 @@ class ParseStats(BaseModel):
     unparsed: int = Field(ge=0)
     continued: int = Field(default=0, ge=0)  # continuation으로 앞 기록에 붙인 줄. 줄 머리가 조금 다른 줄도 여기에 숨을 수 있다
     blank: int = Field(default=0, ge=0)  # 이벤트를 만들지 않은 빈 줄(공백뿐인 줄 포함). total + blank = 읽은 원문 줄 수(-231)
+    # 부분 해석·미해석 줄 중 오류처럼 보이는 줄(ERROR 유형·오류 낱말·헤더 ERROR 레벨). 오류를 놓쳤을 수 있어 웨이퍼 판정을 막는다(-568)
+    incomplete_errors: int = Field(default=0, ge=0)
     unparsed_reasons: Dict[str, int] = {}
     rule_hits: Dict[str, int] = {}
     elapsed_ms: float = Field(ge=0)

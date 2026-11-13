@@ -408,16 +408,26 @@ def test_wafer_tile_model_rejects_overlapping_counts():
 
 
 @pytest.mark.parametrize('change,expected', [('proof', 'unknown'), ('parse-gap', 'unknown'), ('index', 'unknown'),
-                                          ('out-of-scope', 'clear'), ('extra-post', 'unknown')])
+                                          ('out-of-scope', 'clear'), ('extra-post', 'unknown'),
+                                          ('raw-gap', 'clear'), ('error-gap', 'unknown'), ('alarm-raw-gap', 'unknown')])
 def test_complete_group_requires_explicit_parts_and_observation(prepared, change, expected):
+    # parse-gap은 incomplete_errors가 없는 예전 통계라 지금처럼 판단 불가다. -568: 못 읽은 줄이 있어도 오류처럼 보이는 줄이
+    # 없으면(raw-gap) 판정하고, 있으면(error-gap) 판단 불가다. 알람 줄은 하나라도 못 읽으면 판단 불가다(alarm-raw-gap)
     client, runtime, day = prepared
-    seed(runtime, day, job='quality', alarm=False, mode='process_index' if change == 'index' else 'full')
+    seed(runtime, day, job='quality', alarm=change == 'alarm-raw-gap', mode='process_index' if change == 'index' else 'full')
+    gap = {'raw-gap': 0, 'error-gap': 1}
     def save(unit):
         for kind in ('PROC', 'POST'):
             run(unit, kind, job='quality', process_type=kind, metrics={} if change == 'proof' else None)
         if change == 'extra-post': run(unit, 'extra', job='quality', process_type='POST')
         if change == 'parse-gap':
             unit.execute("UPDATE log_file SET parse_stats_json=json_set(parse_stats_json,'$.stats.unparsed',1) WHERE job_id='quality'")
+        if change in gap:
+            unit.execute("UPDATE log_file SET parse_stats_json=json_set(parse_stats_json,'$.stats.unparsed',2,'$.stats.incomplete_errors',?) WHERE job_id='quality'", (gap[change],))
+        if change == 'alarm-raw-gap':
+            unit.execute('''INSERT INTO log_file(job_id,file_id,source_root,source_file,log_type,size_bytes,mtime,read_offset,line_count,parse_stats_json)
+                VALUES ('quality','a','alarm','20261006/alarm.log','alarm',10,0,10,2,?)''',
+                (encode_json({'state': 'parsed', 'stats': {'ok': 1, 'partial': 0, 'unparsed': 1, 'incomplete_errors': 0}, 'error': None}),))
     runtime.database.write(save)
     result = valid(client.get('/api/jobs/quality/summary'), 'JobSummary')
     assert result['wafer_tiles'][expected] == 1

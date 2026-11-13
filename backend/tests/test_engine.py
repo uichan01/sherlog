@@ -242,6 +242,18 @@ def test_blank_lines_are_skipped_but_keep_line_numbers(tmp_path, continuation):
         assert (len(events), events[2].line_no, events[2].parse_status, stats.total) == (3, 5, ParseStatus.UNPARSED, 3)
 
 
+def test_incomplete_lines_that_look_like_errors_are_counted_apart(tmp_path):
+    # -568: 웨이퍼 판정은 완전히 읽지 못한 줄 중 오류처럼 보이는 줄이 있을 때만 막는다. 드라이버 원시 데이터 같은 줄은 세지 않는다
+    lines = [b"0x1F 0x22 0x00 RX 128 bytes",                       # 줄 머리 없음, 오류 아님
+             (HEAD + "Driver buffer 3 ready").encode(),            # 규칙 없음, 오류 아님
+             b"[18:03:59] FATAL : interlock lost",                  # 줄 머리 없음 + 오류 낱말
+             (HEAD + "Heater fault detected on zone 2").encode(),   # 규칙 없음 + 오류 낱말
+             HEAD.replace("Module1", "Module2").encode() + b"ERROR : Valve stuck",  # 부분 해석(pm_mismatch)된 오류 줄
+             (HEAD + "ERROR : Sensor Read Error").encode()]         # 다 읽은 오류 줄은 세지 않는다
+    _, stats = parse(write(tmp_path, "Submodule1_10.log", lines), profile())
+    assert (stats.ok, stats.partial, stats.unparsed, stats.incomplete_errors) == (1, 1, 4, 3)
+
+
 def test_level_letter_from_the_log_wins_over_the_rule(tmp_path):
     log_profile = profile(
         header={
