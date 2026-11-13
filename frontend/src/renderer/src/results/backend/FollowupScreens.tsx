@@ -3,11 +3,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { CircleHelp, RotateCcw } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
 import type { BackendApi } from '../../../../shared/backend.ts'
-import type { ApiAlarmBin } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { Badge } from '../../components/ui/badge'
 import { Card } from '../../components/ui/card'
-import { FollowupModel, classifications, purposes, activeAnalysis, analysisStatus, incidentTitle, sourceLabel, byTime, executionLabel, metricRows, type IncidentQuery, alarmBars, analysisDiagnostic } from './followupModel.ts'
+import { FollowupModel, classifications, purposes, activeAnalysis, analysisStatus, incidentTitle, sourceLabel, byTime, executionLabel, metricRows, type IncidentQuery, analysisDiagnostic } from './followupModel.ts'
+import {IncidentDistribution,candidateLabels} from './IncidentDistribution'
 import { ProfileAiSetupModel } from '../../parsing-profile/backend/aiSetupModel.ts'
 import { AiProfileSetupDialog } from '../../parsing-profile/backend/AiProfileSetupDialog'
 import '../../parsing-profile/backend/style.css'
@@ -18,18 +18,16 @@ import { AiAnalysisResult } from './AiAnalysisResult'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { AiErrorDetails } from '../../ai-errors/AiErrorDetails'
 
-const BAR_SLOTS=60  // alarm bars across the span; about 10px each at 600px
 const shown=(x:unknown)=>x===null||x===undefined?'—':String(x)
 
 function Status({load,retry}:{load:{loading:boolean;error:string};retry:()=>void}){return <>{load.loading&&<p role="status">조회 중…</p>}{load.error&&<div><ErrorNotice text={load.error}/><Button variant="outline" onClick={retry}>다시 조회</Button></div>}</>}
-const candidateLabels:Record<string,string>={alarm:'알람 관련 후보',error:'오류 관련 후보',structure:'구조 이상 후보',duration:'시간 이상 후보',parameter:'값 이상 후보'}
 const candidateLabel=(type:string,title:string)=>type==='error'&&/abort|중단|end function|end step/i.test(title)?'중단 관련 후보':candidateLabels[type]||'기타 후보'
 const classificationEntries=[['all','전체 후보'],['unclassified','미분류 후보'],...Object.entries(classifications)] as const
 const incidentTime=(value:string|null)=>value?.split('T').at(-1)?.replace('Z','')||'—'
 // 목록은 첫 근거 시각순(서버). 자정을 넘긴 공정의 근거처럼 첫 후보와 날짜가 다르면 날짜를 붙여 순서가 보이게 한다
 const incidentWhen=(value:string|null,day:string|undefined)=>value&&day&&value.slice(0,10)!==day?`${value.slice(5,10).replace('-','/')} ${incidentTime(value)}`:incidentTime(value)
 const requested=(value:string)=>{const d=new Date(value);return Number.isNaN(d.getTime())?value:d.toLocaleString('ko-KR',{hour12:false})}
-export function Incidents({api,jobId,processExecutionId='',hasNormalBaseline,logWarnings=[],onLogDetails,alarmBins=[],onEvidence,onClear,onTimeline}:{api:BackendApi;jobId:string;processExecutionId?:string;hasNormalBaseline:boolean|null;logWarnings?:ParsingWarning[];onLogDetails?:()=>void;alarmBins?:ApiAlarmBin[];onEvidence:(id:string)=>void;onClear:()=>void;onTimeline:(id:string)=>void}){
+export function Incidents({api,jobId,processExecutionId='',hasNormalBaseline,logWarnings=[],onLogDetails,onEvidence,onClear,onTimeline}:{api:BackendApi;jobId:string;processExecutionId?:string;hasNormalBaseline:boolean|null;logWarnings?:ParsingWarning[];onLogDetails?:()=>void;onEvidence:(id:string)=>void;onClear:()=>void;onTimeline:(id:string)=>void}){
   const [model]=useState(()=>new FollowupModel(api,jobId)),s=useSyncExternalStore(model.subscribe,model.snapshot)
   const [aiSetup]=useState(()=>new ProfileAiSetupModel(api,window.sherlog?.aiConnection))
   useSyncExternalStore(aiSetup.subscribe,aiSetup.snapshot)
@@ -46,10 +44,16 @@ export function Incidents({api,jobId,processExecutionId='',hasNormalBaseline,log
   async function continueAi(){
     if(await aiSetup.check()&&pendingIncident.current===model.snapshot().incidentId){setSetupOpen(false);void model.mutate('create','explanation')}
   }
-  const [query,setQuery]=useState<IncidentQuery>(processExecutionId?{execution_id:processExecutionId}:{})
-  const [search,setSearch]=useState(''),[selectedMinute,setSelectedMinute]=useState(''),[classification,setClassification]=useState(processExecutionId?'all':'unclassified')
+  const initialQuery:IncidentQuery=processExecutionId?{execution_id:processExecutionId}:{classification:'unclassified'}
+  const [query,setQuery]=useState<IncidentQuery>(initialQuery)
+  const [search,setSearch]=useState(''),[classification,setClassification]=useState(processExecutionId?'all':'unclassified')
   const detailRef=useRef<HTMLDivElement>(null),[detailHeight,setDetailHeight]=useState<number|null>(null)
-  useEffect(()=>{void model.initialize(processExecutionId?{execution_id:processExecutionId}:{});return model.dispose},[model,processExecutionId])
+  useEffect(()=>{void model.initialize(processExecutionId?{execution_id:processExecutionId}:{classification:'unclassified'});return model.dispose},[model,processExecutionId])
+  useEffect(()=>{
+    if(search.trim()===(model.snapshot().query.search??''))return
+    const timer=setTimeout(()=>applyQuery({...model.snapshot().query,search:search.trim()||undefined}),250)
+    return ()=>clearTimeout(timer)
+  },[search,model])
   useLayoutEffect(()=>{const node=detailRef.current;if(!node)return;const measure=()=>{const height=Math.ceil(node.getBoundingClientRect().height);setDetailHeight(height>0?height:null)};measure();const observer=new ResizeObserver(measure);observer.observe(node);return()=>observer.disconnect()},[])
   const incident=s.incident.data,a=s.analysis.data,response=a?.status==='completed'?a.response:null
   // -562: AI-cited lines outside the collected logs also show their message (read-only lookups, at most 40)
@@ -64,22 +68,18 @@ export function Incidents({api,jobId,processExecutionId='',hasNormalBaseline,log
     return ()=>{live=false}
   },[response,incident,api])
   const choose=(id:string)=>{onClear();void model.select(id)}
-  // bins are minutes that had an ACT, not an even grid: place each at its time so gaps read as gaps.
-  // Minutes closer than one slot (1/BAR_SLOTS of the span) share a bar, so no bar covers another's click area.
-  const binFrom=alarmBins.length?Date.parse(alarmBins[0].start):0,binSpan=alarmBins.length?Math.max(1,Date.parse(alarmBins.at(-1)!.end)-binFrom):1,binDay=alarmBins[0]?.start.slice(0,10)
-  const bars=useMemo(()=>alarmBars(alarmBins,BAR_SLOTS),[alarmBins])
-  const items=useMemo(()=>{const needle=search.trim().toLocaleLowerCase('ko-KR');return(s.incidents.data?.items||[]).filter(row=>{if(classification==='unclassified'&&row.classification!==null)return false;if(selectedMinute){const bin=bars.find(item=>item.start===selectedMinute);if(bin&&(!row.start_ts||row.start_ts<bin.start||row.start_ts>=bin.end))return false}return !needle||`${incidentTitle(row.title)} ${candidateLabel(row.candidate_type,row.title)}`.toLocaleLowerCase('ko-KR').includes(needle)})},[s.incidents.data,search,classification,selectedMinute,bars])
-  const counts=useMemo(()=>{const rows=s.incidents.data?.items||[];return{all:rows.length,unclassified:rows.filter(row=>row.classification===null).length,...Object.fromEntries(Object.keys(classifications).map(key=>[key,rows.filter(row=>row.classification===key).length]))}as Record<string,number>},[s.incidents.data])
+  const items=s.incidents.data?.items??[]
+  const counts:Record<string,number>=useMemo(()=>{const rows=s.incidents.data?.items||[];return s.incidents.data?.classification_counts??{all:rows.length,unclassified:rows.filter(row=>row.classification===null).length,...Object.fromEntries(Object.keys(classifications).map(key=>[key,rows.filter(row=>row.classification===key).length]))}},[s.incidents.data])
   useEffect(()=>{if(items.length&&!items.some(row=>row.incident_id===s.incidentId))choose(items[0].incident_id)},[items,s.incidentId])
-  const maximum=Math.max(1,...bars.map(bin=>bin.count)),alarmTotal=alarmBins.reduce((sum,bin)=>sum+bin.count,0),firstDay=s.incidents.data?.items.find(row=>row.start_ts)?.start_ts?.slice(0,10)
-  const selectedBin=bars.find(bin=>bin.start===selectedMinute)
+  const firstDay=s.incidents.data?.items.find(row=>row.start_ts)?.start_ts?.slice(0,10)
+  const selectedBin=query.start&&query.end?{start:query.start,end:query.end}:null
   const binLabel=(value:string)=>`${value.slice(5,10).replace('-','/')} ${value.slice(11,16)}`
-  const empty=Boolean(s.incidents.data&&!s.incidents.data.items.length&&!query.candidate_type&&!query.classification&&!search.trim()&&!selectedMinute)
+  const empty=Boolean(s.incidents.data&&counts.all===0&&!query.candidate_type&&(!query.classification||query.classification==='unclassified')&&!search.trim()&&!query.start)
   // AI 분류 탭은 AI가 분류한 후보가 생기기 전에는 모두 0이라 숨긴다. 분류 필터가 걸려 있으면 풀 수 있게 계속 보인다
   const classified=Boolean(processExecutionId)||Object.keys(classifications).some(key=>counts[key])||classification!=='unclassified'
-  const applyQuery=(next:IncidentQuery)=>{const scoped=processExecutionId?{...next,execution_id:processExecutionId}:next;setQuery(scoped);onClear();void model.list(scoped)}
-  const chooseClassification=(next:string)=>{setClassification(next);setSelectedMinute('');const nextQuery={...query};if(next==='unclassified'||next==='all')delete nextQuery.classification;else nextQuery.classification=next as NonNullable<IncidentQuery['classification']>;applyQuery(nextQuery)}
-  const reset=()=>{setSearch('');setSelectedMinute('');setClassification(processExecutionId?'all':'unclassified');applyQuery({})}
+  const applyQuery=(next:IncidentQuery,keepTime=false)=>{const scoped={...next,...(processExecutionId?{execution_id:processExecutionId}:{}),...(!keepTime?{start:undefined,end:undefined}:{})};setQuery(scoped);onClear();void model.list(scoped)}
+  const chooseClassification=(next:string)=>{setClassification(next);applyQuery({...query,classification:next==='all'?undefined:next as NonNullable<IncidentQuery['classification']>})}
+  const reset=()=>{setSearch('');setClassification(processExecutionId?'all':'unclassified');applyQuery(initialQuery)}
   const day=incident?.incident.start_ts?.slice(0,10)
   const where=incident?(executionLabel(s.execution)??(incident.incident.execution_id?shown(incident.evidence[0]?.record.event.process_type):'공정 밖 기록')):''
   const aiText=a?activeAnalysis(a)?`AI ${analysisStatus[a.status]}${s.analysis.error?' · 자동 조회 중단':''}`:a.status==='failed'?'':a.status==='cancelled'?'AI 분석 취소됨':'완료 결과 표시 불가':''
@@ -90,12 +90,12 @@ export function Incidents({api,jobId,processExecutionId='',hasNormalBaseline,log
   return <section aria-label="실제 이상 분석" className="actual-followup">
     <Status load={s.incidents} retry={()=>void model.list()}/>
     {s.incidents.data&&<>
-      {!processExecutionId&&alarmBins.length>0&&<Card className="actual-anomaly-histogram result-panel"><div className="result-panel-heading"><h2>알람 {alarmTotal}건</h2></div><div className="actual-anomaly-bars">{bars.map(bin=><button type="button" key={bin.start} style={{left:`${Math.min((Date.parse(bin.start)-binFrom)/binSpan,1-1/BAR_SLOTS)*100}%`,width:`${100/BAR_SLOTS}%`}} aria-pressed={selectedMinute===bin.start} aria-label={`${incidentWhen(bin.start,binDay)} 알람 ${bin.count}건`} title={`${binLabel(bin.start)} · 알람 ${bin.count}건`} onClick={()=>{setSelectedMinute(value=>value===bin.start?'':bin.start);onClear()}}><i style={{height:`${Math.max(15,bin.count/maximum*100)}%`}}/></button>)}</div><div className="actual-anomaly-chart-labels"><span>{binLabel(alarmBins[0].start)}</span><span>{binLabel(alarmBins.at(-1)!.end)}</span></div></Card>}
+      {!processExecutionId&&<IncidentDistribution histogram={s.incidents.data.histogram} kind={query.candidate_type} start={query.start} end={query.end} disabled={s.working||s.incidents.loading} onSelect={bin=>applyQuery({...query,start:bin?.start,end:bin?.end},true)}/>}
       {!empty&&classified&&<nav className="actual-anomaly-classifications" aria-label="AI 최종 분류 상태">{classificationEntries.map(([key,label])=><button type="button" key={key} aria-pressed={classification===key} onClick={()=>chooseClassification(key)}><strong>{label}</strong><span>{counts[key]??0}</span></button>)}</nav>}
-      {!empty&&<Card className="actual-anomaly-filters"><label>후보 종류<SherlogSelect disabled={s.working} value={query.candidate_type||''} onChange={e=>applyQuery({...query,candidate_type:(e.target.value||undefined) as IncidentQuery['candidate_type']})}><option value="">전체</option>{Object.entries(candidateLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</SherlogSelect></label><input type="search" aria-label="이상 후보 검색" value={search} onChange={e=>setSearch(e.target.value)} placeholder="메시지 검색"/><Button variant="outline" disabled={s.working} onClick={reset}><RotateCcw size={16}/>필터 초기화</Button><strong>표시 {items.length}/{s.incidents.data.items.length}개</strong></Card>}
     </>}
+    {!empty&&<Card className="actual-anomaly-filters"><label>후보 종류<SherlogSelect disabled={s.working} value={query.candidate_type||''} onChange={e=>applyQuery({...query,candidate_type:(e.target.value||undefined) as IncidentQuery['candidate_type']})}><option value="">전체</option>{Object.entries(candidateLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</SherlogSelect></label><input type="search" aria-label="이상 후보 검색" value={search} maxLength={200} onChange={e=>setSearch(e.target.value)} placeholder="메시지 검색"/><Button variant="outline" disabled={s.working} onClick={reset}><RotateCcw size={16}/>필터 초기화</Button><strong>{s.incidents.loading?'조회 중…':`표시 ${items.length}/${s.incidents.data?.total_count??items.length}개`}</strong></Card>}
     {empty?<Card className="actual-incident-empty" role="status">이상 후보 없음</Card>:<div className={`actual-incident-grid${s.incidents.data&&!items.length?' is-empty':''}`}><Card className="actual-incident-list" aria-label="사건 목록" style={detailHeight?{maxHeight:`${detailHeight}px`}:undefined}>{items.map(x=><button type="button" className={`is-${x.candidate_type}`} key={x.incident_id} disabled={s.working} aria-pressed={s.incidentId===x.incident_id} onClick={()=>choose(x.incident_id)}><div><Badge className="actual-candidate-badge" variant="outline">{x.classification?classifications[x.classification]:candidateLabel(x.candidate_type,x.title)}</Badge><time>{incidentWhen(x.start_ts,firstDay)}</time></div><strong>{incidentTitle(x.title)}</strong></button>)}
-      {s.incidents.data&&!items.length&&<div role="status" className="result-empty">{selectedBin?<><p>{binLabel(selectedBin.start)} 구간에 후보 없음</p><Button variant="outline" size="sm" onClick={()=>setSelectedMinute('')}>구간 선택 해제</Button></>:<p>조건에 맞는 후보 없음</p>}</div>}
+      {s.incidents.data&&!items.length&&<div role="status" className="result-empty">{selectedBin?<><p>{binLabel(selectedBin.start)} 구간에 후보 없음</p><Button variant="outline" size="sm" onClick={()=>applyQuery(query)}>구간 선택 해제</Button></>:<p>조건에 맞는 후보 없음</p>}</div>}
       <div className="result-toolbar actual-incident-pages"><Button variant="outline" disabled={s.working||s.incidents.loading||!s.incidents.data?.page.previous_cursor} onClick={()=>{onClear();void model.list(s.query,s.incidents.data!.page.previous_cursor!)}}>이전</Button><Button variant="outline" disabled={s.working||s.incidents.loading||!s.incidents.data?.page.next_cursor} onClick={()=>{onClear();void model.list(s.query,s.incidents.data!.page.next_cursor!)}}>다음</Button></div>
     </Card><Card ref={detailRef} className="actual-incident-detail" role="region" aria-label="선택 이상 후보 상세"><Status load={s.incident} retry={()=>choose(s.incidentId)}/>{incident&&<>
       <header className="actual-incident-heading"><h2>{incidentTitle(incident.incident.title)}</h2><Badge className={`actual-candidate-badge is-${incident.incident.candidate_type}`} variant="outline">{incident.incident.classification?classifications[incident.incident.classification]:'미분류'} · {candidateLabel(incident.incident.candidate_type,incident.incident.title)}</Badge></header>

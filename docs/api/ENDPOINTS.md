@@ -479,12 +479,15 @@ AI 미요청이면 classification=null. 후보는 그대로 표시하며 빈 최
 
 | 위치 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- | --- |
-| path | `job_id` | string | 예 | 서버 발급 ID 또는 등록한 PM. URL 인코딩. |
-| query | `execution_id` | string | 아니오 | 공정 실행 ID면 해당 공정과 하위 Step·Function·Subfunction에 연결된 사건을 함께 조회한다. 그 밖의 실행 ID는 해당 실행의 사건만 조회한다. |
-| query | `candidate_type` | string | 아니오 |  |
-| query | `classification` | string | 아니오 | API 제안 코드: 핵심 오류 / 특이사항 / 관련 알람 / 참고 알람. AI와 BE 합의 대상. |
-| query | `limit` | integer | 아니오 | 반환 건수 상한. 기본값: 100 |
-| query | `cursor` | string | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. |
+| path | `job_id` | string | 예 | 서버가 발급한 분석 작업 ID. URL 인코딩. |
+| query | `execution_id` | string / null | 아니오 | 공정 실행 ID면 해당 공정과 하위 Step·Function·Subfunction에 연결된 사건을 함께 조회한다. 그 밖의 실행 ID는 해당 실행의 사건만 조회한다. |
+| query | `candidate_type` | string / null | 아니오 | 코드가 생성한 후보 종류로 거른다. 생략하면 모든 종류를 조회한다. |
+| query | `classification` | string / null | 아니오 | 검증된 AI 분류로 거른다. unclassified는 아직 AI 분류가 없는 후보이며 응답의 classification=null에 해당한다. 생략하면 모든 분류를 조회한다. |
+| query | `search` | string / null | 아니오 | 최대 200자. 양끝 공백을 제거하고 화면 메시지와 한글 후보 분류명을 대소문자 구분 없이 검색한다. 내부 영문 종류 접두어는 제외하며 페이지 구분 전에 전체 후보에 적용한다. |
+| query | `start` | string / null | 아니오 | 후보 최초 근거 시각의 시작 경계(포함). end와 함께 보내고 실제 존재하는 로컬 로그 시각이며 start < end여야 한다. 목록에만 적용하고 histogram 집계 범위는 유지한다. |
+| query | `end` | string / null | 아니오 | 후보 최초 근거 시각의 끝 경계(제외). start와 함께 보내야 한다. 시각 미상 후보는 시간 구간 선택 시 제외한다. |
+| query | `limit` | integer | 아니오 | 한 페이지의 반환 건수 상한. 기본 100, 최소 1, 최대 500. 전체 집계에는 영향을 주지 않는다. 기본값: 100 |
+| query | `cursor` | string / null | 아니오 | 같은 경로·필터·limit 전용 불투명 커서. 검색·분류·시간 구간 변경 시 이전 커서를 재사용할 수 없다. |
 
 성공: `200` IncidentSummaryPage. 오류: `401`, `403`, `422`, `500`, `400`, `409`, `404`, `503`.
 
@@ -2004,6 +2007,9 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `items` | IncidentSummary[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `page` | PageInfo | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `coverage` | Coverage[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `total_count` | integer / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `histogram` | IncidentHistogram / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `classification_counts` | IncidentClassificationCounts / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `AnalysisSummaryPage`
 
@@ -2682,3 +2688,29 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `candidates` | BaselineParameterCandidate[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `total_candidates` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `truncated` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `IncidentBin`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `start` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `end` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `IncidentHistogram`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `bins` | IncidentBin[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `untimed_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
+### `IncidentClassificationCounts`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `all` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unclassified` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `core_error` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `anomaly` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `related_alarm` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `reference_alarm` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
