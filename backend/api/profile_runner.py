@@ -3,7 +3,7 @@ import asyncio
 import multiprocessing
 import threading
 
-from api.errors import ApiError
+from api.errors import ApiError, budget_details
 from parsing.validator import check_profile
 from parsing.full_trial import trial_parse
 
@@ -26,7 +26,9 @@ class ProfileRunner:
         try:
             return await asyncio.wait_for(asyncio.shield(work), self.total_timeout)
         except TimeoutError:
-            raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '프로파일 검증 시간이 초과되었습니다.', retryable=True) from None
+            raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '프로파일 검증이 제한 시간 안에 끝나지 않았습니다.',
+                           details=budget_details('validation_timeout'), retryable=True,
+                           action='검증할 표본 파일 수를 줄여 다시 검증하세요.') from None
         finally:
             cancel.set()
             await asyncio.gather(work, return_exceptions=True)
@@ -43,7 +45,9 @@ class ProfileRunner:
         try:
             return await asyncio.wait_for(asyncio.shield(work), 600)
         except TimeoutError:
-            raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '전체 기간 시험 파싱 시간이 초과되었습니다.', retryable=True) from None
+            raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '전체 기간 시험 파싱이 제한 시간 안에 끝나지 않았습니다.',
+                           details=budget_details('trial_timeout'), retryable=True,
+                           action='분석 기간을 줄여 다시 시험하세요.') from None
         finally:
             cancel.set()
             await asyncio.gather(work, return_exceptions=True)

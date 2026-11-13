@@ -107,7 +107,8 @@ class ProposalService:
         # Reject over-budget selections before reading file bodies or calling AI.
         if any(f['metadata'].size > FILE_BYTES for f in selected) or sum(f['metadata'].size for f in selected) > TOTAL_BYTES:
             raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '표본은 파일당 4 MiB, 전체 16 MiB 이내로 선택하세요.',
-                           details=[ErrorDetail(field='samples.files', reason='sample_read_budget')])
+                           details=[ErrorDetail(field='samples.files', reason='sample_read_budget')],
+                           action='표본 파일 수를 줄여 다시 고르세요.')
         proof = self._result(await self.profiles.catalog.runner.run({'files':[
             {'path':file['path'],'base':file['base']} for file in selected]},worker=PROBE))
         if not all(item['readable'] for item in proof['samples']):
@@ -168,7 +169,8 @@ class ProposalService:
                 raise ApiError(422, 'TOKEN_BUDGET_EXCEEDED', '표본의 메시지 종류가 많아 AI 입력 한도를 넘습니다. 표본 파일 수를 줄이세요.') from None
             except Exception:
                 debug_log.exception('ai_proposal_tokens')
-                raise ApiError(503, 'AI_UNAVAILABLE', 'AI 제공자 또는 토크나이저를 사용할 수 없습니다.', retryable=True) from None
+                raise ApiError(503, 'AI_UNAVAILABLE', 'AI 제공자 또는 토크나이저를 사용할 수 없습니다.', retryable=True,
+                               action='분석 설정 > AI 연결에서 연결 시험을 눌러 확인하세요. 연결이 정상인데 계속되면 표본 파일 수를 줄여 보고, 진단 로그(%APPDATA%\\SHERLOG\\logs)를 담당자에게 전달하세요.') from None
             if count + OUTPUT_TOKENS > CONTEXT_TOKENS:
                 raise ApiError(422, 'TOKEN_BUDGET_EXCEEDED', '전체 프롬프트와 예약 출력이 30000토큰을 초과합니다.')
             return count

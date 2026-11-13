@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from api.errors import ApiError
+from api.errors import ApiError, budget_details
 from parsing import debug_log
 
 WORKER = Path(__file__).with_name('catalog_worker.py')
@@ -27,7 +27,8 @@ class CatalogRunner:
             raise ApiError(503, 'BUSY', '경로 조회가 혼잡합니다. 잠시 후 다시 시도하세요.', retryable=True)
         wire = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode('ascii')
         if len(wire) > MAX_BYTES:
-            raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '조회 크기 한도를 초과했습니다.', retryable=True)
+            raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '경로 조회 요청이 너무 큽니다.', details=budget_details('size_limit'),
+                           retryable=True, action='선택한 날짜·파일 수를 줄여 다시 시도하세요.')
         self.active += 1
         task = asyncio.current_task()
         self.tasks.add(task)
@@ -45,7 +46,9 @@ class CatalogRunner:
                 output, _ = await asyncio.wait_for(process.communicate(wire), timeout or self.timeout)
             except TimeoutError:
                 debug_log.event('worker_timeout', worker=(worker or WORKER).name, seconds=timeout or self.timeout)
-                raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '경로 조회 시간이 초과되었습니다. 연결 상태를 확인하세요.', retryable=True) from None
+                raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '로그 경로 조회가 제한 시간 안에 끝나지 않았습니다.',
+                               details=budget_details('path_timeout'), retryable=True,
+                               action='공유 폴더라면 네트워크 연결을 확인하고 다시 시도하세요. 상위 폴더를 골랐다면 날짜 폴더 하나를 직접 골라 범위를 줄여 보세요.') from None
             if process.returncode != 0 or len(output) > MAX_BYTES:
                 debug_log.event('worker_failed', worker=(worker or WORKER).name, returncode=process.returncode, output_bytes=len(output))
                 raise ApiError(503, 'ROOT_UNAVAILABLE', '경로 조회를 완료할 수 없습니다.', retryable=True)

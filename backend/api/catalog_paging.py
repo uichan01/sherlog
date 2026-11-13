@@ -8,7 +8,7 @@ import json
 import secrets
 import time
 
-from api.errors import ApiError
+from api.errors import ApiError, budget_details
 
 
 def digest(value):
@@ -75,7 +75,8 @@ class CatalogPaging:
     def create(self, binding, context, signature, items):
         size = len(json.dumps(items, ensure_ascii=True).encode('ascii'))
         if size > self.max_bytes:
-            raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '목록 크기가 조회 한도를 초과했습니다.', retryable=True)
+            raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '찾은 목록이 한도보다 큽니다.', details=budget_details('size_limit'),
+                           retryable=True, action='날짜·모듈 범위를 좁혀 다시 조회하세요.')
         now = time.monotonic()
         for sid, snapshot in tuple(self.snapshots.items()):
             if now - snapshot.created >= self.ttl:
