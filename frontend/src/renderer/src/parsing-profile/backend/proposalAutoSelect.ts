@@ -1,8 +1,10 @@
 import type { ApiLogFile, ApiSampleFile } from '../../../../shared/api-types.ts'
 
 export const PROPOSAL_FILE_BYTES=4*1024*1024
-export const PROPOSAL_TOTAL_BYTES=16*1024*1024
+export const PROPOSAL_ALARM_FILE_BYTES=16*1024*1024
+export const PROPOSAL_TOTAL_BYTES=32*1024*1024
 type Kind=ApiSampleFile['log_type']
+export const proposalFileByteLimit=(kind:Kind)=>kind==='alarm'?PROPOSAL_ALARM_FILE_BYTES:PROPOSAL_FILE_BYTES
 export type AutoFile=ApiLogFile & {source:'module'|'alarm'}
 const kinds:Kind[]=['sequence','submodule','alarm']
 const key=(file:Pick<ApiSampleFile,'source_root'|'source_file'>)=>JSON.stringify([file.source_root,file.source_file])
@@ -29,7 +31,7 @@ export function chooseSamples(files:AutoFile[], existing:ApiSampleFile[], separa
     if(keys.has(key(file)))continue
     const kind=suggestedKind(file,separateAlarm)
     if(!kind){unknown++;continue}
-    if(!Number.isSafeInteger(file.size)||file.size<0||file.size>PROPOSAL_FILE_BYTES){oversize++;continue}
+    if(!Number.isSafeInteger(file.size)||file.size<0||file.size>proposalFileByteLimit(kind)){oversize++;continue}
     candidates.get(kind)!.push(file)
   }
   // Interleave kinds and filename families so large families cannot consume

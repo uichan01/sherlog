@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from api.catalog_worker import contained, identity
-from api.proposal_limits import FILE_BYTES, TOTAL_BYTES
+from api.proposal_limits import TOTAL_BYTES, file_byte_limit
 from parsing.sampling import select_sample
 from parsing import debug_log
 
@@ -36,15 +36,16 @@ class BoundedFile:
         proof = identity(path) + [before.st_mode, before.st_ctime_ns]
         if proof != file['identity'] or not stat.S_ISREG(before.st_mode):
             raise SourceChanged()
-        if before.st_size > min(FILE_BYTES, self.budget[0]):
+        limit = min(file_byte_limit(file['log_type']), self.budget[0])
+        if before.st_size > limit:
             raise BudgetExceeded()
         with path.open('rb') as stream:
             import os
             opened = os.fstat(stream.fileno())
             if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns):
                 raise SourceChanged()
-            raw = stream.read(min(FILE_BYTES, self.budget[0]) + 1)
-        if len(raw) > min(FILE_BYTES, self.budget[0]):
+            raw = stream.read(limit + 1)
+        if len(raw) > limit:
             raise BudgetExceeded()
         self.budget[0] -= len(raw)
         lines = raw.split(b'\n')

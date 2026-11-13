@@ -16,6 +16,7 @@ from api.errors import ApiError
 from api.event_rows import COLUMNS, EVENT_TYPE, OFFSET, RowRead, read_rows, to_rows
 from api.job_repository import JobCancelled, file_record, job_row
 from parsing.models import PROCESS_EVENTS
+from parsing.engine import MAX_ALARM_FILE_BYTES, MAX_FILE_BYTES
 from storage import encode_json
 
 
@@ -246,7 +247,8 @@ class EventIngest:
             code = {'timeout': 'PARSE_TIMEOUT', 'unknown_log_type': 'UNKNOWN_LOG_TYPE',
                     'too_large': 'FILE_TOO_LARGE'}.get(result.error, 'FILE_PARSE_FAILED')
             await self._write(lambda u, r: write(u, r, finish=True, error=code))
-            await self.context.issue(code, '크기 상한(8MiB)을 넘어 이 파일만 분석에서 뺐습니다.' if code == 'FILE_TOO_LARGE'
+            limit_mib = (MAX_ALARM_FILE_BYTES if log.log_type == 'alarm' else MAX_FILE_BYTES) // (1024 * 1024)
+            await self.context.issue(code, f'크기 상한({limit_mib}MiB)을 넘어 이 파일만 분석에서 뺐습니다.' if code == 'FILE_TOO_LARGE'
                                      else '파일 파싱을 완료하지 못했습니다.', source_root=log.source_root)
             self.metrics.failed_files += 1
             self.metrics.files += 1

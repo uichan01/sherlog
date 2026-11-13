@@ -9,7 +9,7 @@ from api.catalog_runner import CatalogRunner
 from api.errors import ApiError
 from api.models import ErrorDetail
 from api.proposal_diagnostics import public_diagnostics
-from api.proposal_limits import FILE_BYTES, TOTAL_BYTES
+from api.proposal_limits import TOTAL_BYTES, file_byte_limit
 from api.profile_models import Selection
 from api.profile_repository import public_record, record_tag
 from api.profile_service import PROBE
@@ -105,8 +105,8 @@ class ProposalService:
                 'path':str(root_dir(roots[file.source_root]['path_template']) / file.source_file),
                 'base':str(root_dir(roots[file.source_root]['path_template'])), 'metadata':metadata})
         # Reject over-budget selections before reading file bodies or calling AI.
-        if any(f['metadata'].size > FILE_BYTES for f in selected) or sum(f['metadata'].size for f in selected) > TOTAL_BYTES:
-            raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '표본은 파일당 4 MiB, 전체 16 MiB 이내로 선택하세요.',
+        if any(f['metadata'].size > file_byte_limit(f['log_type']) for f in selected) or sum(f['metadata'].size for f in selected) > TOTAL_BYTES:
+            raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '표본은 Alarm 파일당 16 MiB, Sequence·Submodule 파일당 4 MiB, 전체 32 MiB 이내로 선택하세요.',
                            details=[ErrorDetail(field='samples.files', reason='sample_read_budget')],
                            action='표본 파일 수를 줄여 다시 고르세요.')
         proof = self._result(await self.profiles.catalog.runner.run({'files':[
