@@ -23,6 +23,8 @@ class ErrorBody(ApiModel):
     request_id: str = Field(min_length=1)
     details: list[ErrorDetail]
     retryable: bool
+    # -569: what the user can do next. Absent for codes a user cannot act on.
+    action: str | None = None
 
 
 class ErrorResponse(ApiModel):

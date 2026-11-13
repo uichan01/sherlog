@@ -1,10 +1,12 @@
 """Bounded joins of stored evidence; never parse files or perform BE 2 pairing."""
 import json
 import re
+import sys
 
 from analysis.ordering import elapsed_us
-from api.errors import ApiError
+from api.errors import ApiError, budget_details
 from api.execution_models import Execution
+from storage.errors import StorageError
 
 MAX_EVIDENCE = 10000
 MAX_DEPTH = 128
@@ -12,7 +14,14 @@ PROCESS_KEY_PREFIX = re.compile(r'^(?P<key>(?:(?P<lot>[^/\\\s]+)_)?(?P<pj>PJ\d+)
 
 
 def budget_exceeded():
-    raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '조회 범위가 한도를 초과했습니다. 필터를 좁혀 다시 조회하세요.', retryable=True)
+    # ~40 callers share this; the ones inside `except StorageError` translate DB_QUERY_TIMEOUT,
+    # the rest hit a row/size cap. Read the cause here instead of threading it through every caller.
+    handling = sys.exc_info()[1]
+    if isinstance(handling, StorageError) and handling.code == 'DB_QUERY_TIMEOUT':
+        raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '결과 조회가 제한 시간 안에 끝나지 않았습니다.',
+                       details=budget_details('query_timeout'), retryable=True)
+    raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '조회할 결과가 한도보다 많습니다.',
+                   details=budget_details('size_limit'), retryable=True)
 
 
 def invalid_evidence():

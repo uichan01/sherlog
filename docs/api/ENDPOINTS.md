@@ -2323,6 +2323,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `request_id` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `details` | ErrorDetail[] | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `retryable` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `action` | string / null | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
 ### `ErrorDetail`
 
