@@ -35,7 +35,7 @@ def parse_module_file(path, dataset):
 
 
 def test_default_profile_is_approved():
-    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v10", "approved")
+    assert (PROFILE.version_id, PROFILE.status) == ("dummy-etch-v11", "approved")
     assert [t.log_type for t in PROFILE.log_types] == ["sequence", "submodule", "alarm"]
 
 
@@ -115,6 +115,34 @@ def test_process_start_reads_a_fourteen_digit_value_after_at(tmp_path, name, mes
     assert (event.parse_status, event.event_type, event.attrs["job_time"]) == (ParseStatus.OK, EventType.PROCESS_RUN, "26100618324312")
     from api.execution_repository import PROCESS_KEY_PREFIX  # AI 프로파일의 레시피 경로 앞부분에서 공정 ID를 꺼낼 때
     assert PROCESS_KEY_PREFIX.match(message.split("[(@RMS@)]")[1]).group("key") == key
+
+
+@pytest.mark.parametrize("name", ["Sequence_10.log", "FUNC_FNC_POST_10.log"])
+def test_process_start_lines_of_other_shapes_still_open_a_process(tmp_path, name):
+    # -571: on the mentor PC (default v9) POST showed 0 processes and 23 "no start" processes were hidden:
+    # the End lines were read, but the Run lines did not fit either start rule and were read as a function "PROCESS".
+    run_lot_only = ("[FUNC_FNC_POST] ===> Run PROCESS  [(@RMS@)]LP3101_PJ1@26110310375270/PM4/RUN/Process/PM4/"
+                    "Process/ISD/ISD_CLEAN.rcp mode.")  # LOT but no wafer columns (11-06 real excerpt)
+    path = tmp_path / name
+    path.write_text("".join(f"[2026/11/03 10:{m}:00.000][PM4] {message}\n" for m, message in [
+        ("40", run_lot_only),
+        ("41", "[FUNC_FNC_POST] ===> End  mode [SUCCESS]"),
+        ("42", "[FUNC_FNC_PROC] ===> Run PROCESS  MANUAL START mode."),  # any other argument shape
+        ("43", "[FUNC_FNC_PROC] ===> End  mode [ABORTED]"),
+        ("44", "[FUNC_FNC_PROC] ===> Run PROCESS_CHECK 1 mode."),  # a different function name stays a function
+    ]), encoding="utf-8")
+    events, _ = parse_file(path, source_root="PM4", source_file=name, log_profile=log_type_of(name),
+                           profile_version=PROFILE.version_id, pm="PM4")
+    assert [(e.event_type, e.process_type, e.parse_status) for e in events] == [
+        (EventType.PROCESS_RUN, "POST", ParseStatus.OK), (EventType.PROCESS_END, "POST", ParseStatus.OK),
+        (EventType.PROCESS_RUN, "PROC", ParseStatus.OK), (EventType.PROCESS_END, "PROC", ParseStatus.OK),
+        (EventType.FUNCTION_RUN, None, ParseStatus.OK)]
+    assert {k: events[0].attrs.get(k) for k in ("lot", "pj", "job_time", "recipe", "wafer")} == dict(
+        lot="LP3101", pj="PJ1", job_time="26110310375270", recipe="ISD_CLEAN", wafer=None)
+    assert "recipe" not in events[2].attrs  # the catch-all start keeps the process but reads no columns
+    from analysis.pairing import pair_runs
+    assert [p.status for p in pair_runs(events, complete=True) if p.run and p.run.event_type is EventType.PROCESS_RUN
+            ] == ["paired", "paired"]
 
 
 def test_non_utf8_alarm_line_is_reported_not_read_as_cp949(tmp_path):

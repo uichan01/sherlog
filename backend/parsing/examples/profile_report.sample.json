@@ -1,5 +1,5 @@
 {
-  "profile_version": "dummy-etch-v10",
+  "profile_version": "dummy-etch-v11",
   "max_lines": 200,
   "can_proceed": true,
   "log_types": [
@@ -43,6 +43,32 @@
         },
         {
           "rule_id": "process_run_post",
+          "event_type": "process_run",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "shadowed_by": {},
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_run_lot_only",
+          "event_type": "process_run",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "shadowed_by": {},
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_run_other",
           "event_type": "process_run",
           "hits": 0,
           "passed": 0,
@@ -285,6 +311,32 @@
         },
         {
           "rule_id": "process_run_post",
+          "event_type": "process_run",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "shadowed_by": {},
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_run_lot_only",
+          "event_type": "process_run",
+          "hits": 0,
+          "passed": 0,
+          "problems": {},
+          "near_miss": 0,
+          "shadowed_by": {},
+          "total_ms": 0.0,
+          "slowest_ms": 0.0,
+          "review": [],
+          "examples": []
+        },
+        {
+          "rule_id": "process_run_other",
           "event_type": "process_run",
           "hits": 0,
           "passed": 0,

@@ -1,6 +1,8 @@
 # BE 구현 현황과 남은 작업
 
-> 2026-11-13 KST · DATA·BE Bug -568(금준영, 기준 origin/dev `08dd3fd4`, 로컬 구현·검증, MR 전): 11-12 멘토 실PC에서 그날 못 읽은 줄이 하나라도 있으면 웨이퍼가 전부 판단 불가가 됐다(못 읽은 줄 대부분은 드라이버 원시 데이터·빈 줄). DATA 엔진 통계에 `ParseStats.incomplete_errors`(부분 해석·미해석 줄 중 ERROR 유형·오류 낱말(`ERROR_WORDS`, 오류 사전과 같은 기준)·헤더 ERROR 레벨인 줄 수, 기본 0)를 더했다. `_tiles`는 그 수가 0이고 FILE_PARSE_INCOMPLETE 하나 때문에만 partial인 root를 판정 가능으로 본다. 알람 root는 지금처럼 못 읽은 줄 하나로도 판단 불가(알람 수가 미관측이 되므로)이고, 이 필드가 없는 예전 통계는 partial+unparsed로 계산해 지금처럼 판단 불가다. coverage 상태(partial)·FILE_PARSE_INCOMPLETE 경고·알람 미관측 판정·작업 has_issues는 그대로.
+> 2026-11-13 KST · DATA Bug -571(금준영, 기준 origin/dev `90b1e424`, 로컬 구현·검증, MR 전): 11-12 멘토 실PC(기본 v9)에서 POST 공정이 0개이고 시작 기록 없는 공정 23개가 숨겨졌다. POST 시작 줄이 두 공정 시작 규칙에 맞지 않아 일반 함수 규칙에 'PROCESS라는 함수'로 읽혔기 때문이다(End 줄만 공정으로 남음). 기본 프로파일 v11이 LOT만 있는 시작 줄(`process_run_lot_only`)과 그 밖의 `Run PROCESS` 줄(`process_run_other`, 속성 없음)을 공정 시작으로 읽는다. BE 코드는 바뀌지 않는다.
+
+> 2026-11-13 KST · DATA·BE Bug -568(금준영, 기준 origin/dev `08dd3fd4`, dev 병합 !467 `90b1e424`): 11-12 멘토 실PC에서 그날 못 읽은 줄이 하나라도 있으면 웨이퍼가 전부 판단 불가가 됐다(못 읽은 줄 대부분은 드라이버 원시 데이터·빈 줄). DATA 엔진 통계에 `ParseStats.incomplete_errors`(부분 해석·미해석 줄 중 ERROR 유형·오류 낱말(`ERROR_WORDS`, 오류 사전과 같은 기준)·헤더 ERROR 레벨인 줄 수, 기본 0)를 더했다. `_tiles`는 그 수가 0이고 FILE_PARSE_INCOMPLETE 하나 때문에만 partial인 root를 판정 가능으로 본다. 알람 root는 지금처럼 못 읽은 줄 하나로도 판단 불가(알람 수가 미관측이 되므로)이고, 이 필드가 없는 예전 통계는 partial+unparsed로 계산해 지금처럼 판단 불가다. coverage 상태(partial)·FILE_PARSE_INCOMPLETE 경고·알람 미관측 판정·작업 has_issues는 그대로.
 
 > 2026-11-13 KST · BE Bug -567(금준영, 기준 origin/dev `3f0b127a`, dev 병합 !466 `08dd3fd4`): 11-12 멘토 평가(Q2-7) "온도·파워 감시 함수는 감시가 끝나면 ABORTED로 끝나는 것이 일반적"에 따라, Submodule·Function 이름에 MON(MONITOR) 토큰이 있고(`(?:^|_)MON(?:ITOR)?(?=$|[_\d])`, 대소문자 무시) 자기 실행 안에 ERROR 줄·오류 신호가 없는 Function ABORTED는 `function_aborted` 후보를 만들지 않는다(금준영 11-13 결정). 오류 줄이 있거나, ABORTED 공정에 합쳐지는 경우는 그대로 후보다. 합성 로그(SubmoduleN·FUNCTIONnn) 시나리오 정답은 바뀌지 않았다. shortcut: SEMES 이름 관례에 기댄다.
 
