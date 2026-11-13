@@ -3,12 +3,13 @@ import type { BackendApi, BackendResult } from '../../../shared/backend.ts'
 import type { ApiRootConfig, ApiSettings } from '../../../shared/api-types.ts'
 import type { SettingsAdapter, SettingsData, SettingsSnapshot, SourceType } from './types.ts'
 import { BUSY_CHECK, BUSY_RETRY_MS, retryBusy } from '../lib/catalogBusy.ts'
+import { explainError } from '../components/error-info.ts'
 
 export class SettingsApiError extends Error { readonly conflict: boolean; constructor(message: string, conflict = false) { super(message); this.conflict=conflict } }
 function failed(result: Exclude<BackendResult<unknown>, {ok:true}>): never {
   const code=result.error.code
   const messages: Record<string,string> = { EDIT_CONFLICT:'다른 곳에서 설정 변경됨', BACKEND_NOT_READY:'백엔드 준비 안 됨', SETTINGS_WRITE_FAILED:'설정 저장 실패', RESOURCE_IN_USE:'다른 설정이 참조해 삭제 불가', RESULT_DIRECTORY_CHANGE_REQUIRES_MIGRATION:'실행 중 결과 폴더 변경 불가', BUSY:BUSY_CHECK }
-  throw new SettingsApiError(messages[code] || `설정 요청 실패 (${code})`,result.status===412)
+  throw new SettingsApiError(explainError(result.error,messages[code],'설정 요청 실패'),result.status===412)
 }
 function active(signal: AbortSignal) { if(signal.aborted)throw new DOMException('Aborted','AbortError') }
 function metadata(source: SourceType | undefined, scope: string | undefined, path: string): ApiRootConfig {

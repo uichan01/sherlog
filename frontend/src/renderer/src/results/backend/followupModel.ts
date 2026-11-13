@@ -1,5 +1,6 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiIncidentDetail, ApiIncidentSummaryPage, ApiAnalysis, ApiAnalysisSummaryPage, ApiAnalysisCreate, ApiExecution, ApiParsedEvent, BackendOperations } from '../../../../shared/api-types.ts'
+import { explainError } from '../../components/error-info.ts'
 
 export type IncidentQuery = Omit<NonNullable<BackendOperations['listIncidents']['input']['query']>, 'limit' | 'cursor'>
 export type FollowupApi = Pick<BackendApi, 'listIncidents' | 'getIncident' | 'listAnalyses' | 'getAnalysis' | 'createAnalysis' | 'cancelAnalysis'> & Partial<Pick<BackendApi, 'getExecution'>>
@@ -15,7 +16,7 @@ export function hasIncompleteParsing(coverage: {state:string;stats:{partial:numb
 }
 
 const messages:Record<string,string> = {AI_UNAVAILABLE:'AI 서버 응답 없음',JOB_NOT_READY:'분석 완료 후 요청 가능',INCIDENT_EVIDENCE_REQUIRED:'사건 원문 근거 없음',ANALYSIS_IN_PROGRESS:'같은 사건 AI 요청 진행 중',SOURCE_CHANGED:'근거 변경됨, 사건 다시 선택',TOKEN_BUDGET_EXCEEDED:'토큰 한도 초과',EVIDENCE_TOO_LARGE:'근거 크기 한도 초과',AI_TIMEOUT:'AI 응답 시간 초과',PURPOSE_NOT_SUPPORTED:'원인 설명만 지원',CURSOR_STALE:'목록 변경됨, 다시 조회'}
-function value<T>(r:BackendResult<T>):T {if(r.ok)return r.data;const e=r.error;throw Error(`${messages[e.code] || `요청 실패 (${e.code})`}${e.request_id?` (요청 ID: ${e.request_id})`:''}`)}
+function value<T>(r:BackendResult<T>):T {if(r.ok)return r.data;const e=r.error;throw Error(explainError(e,messages[e.code],'요청 실패'))}
 export function analysisFailure(raw:string|null):string {
   const code=raw?.split(':',1)[0]||''
   const diagnostics:Record<string,string> = {

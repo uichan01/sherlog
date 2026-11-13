@@ -1,12 +1,13 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiJobCreate, ApiJobFilePage, ApiJobProgress } from '../../../../shared/api-types.ts'
 import type { BackendReadingSelection } from '../../parsing-profile/backend/model.ts'
+import { explainError } from '../../components/error-info.ts'
 
 export type JobApi=Pick<BackendApi,'createJob'|'getJob'|'cancelJob'|'listJobFiles'|'getSettings'|'getConnectionStatus'>
 export const isActive=(job:ApiJobProgress|null)=>Boolean(job&&['queued','parsing','analyzing'].includes(job.status))
 export const jobStatus:Record<ApiJobProgress['status'],string>={queued:'접수·대기',parsing:'파싱 중',analyzing:'분석 중',completed:'분석 완료',failed:'분석 실패',cancelled:'취소됨'}
 const messages:Record<string,string>={JOB_IN_PROGRESS:'같은 작업 진행 중',BUSY:'대기열 가득 참',BACKEND_NOT_READY:'연결 상태 확인',RESOURCE_NOT_FOUND:'작업 또는 필요한 설정 없음',CURSOR_STALE:'목록 다시 조회'}
-function unwrap<T>(value:BackendResult<T>):T{if(value.ok)return value.data;throw Error(messages[value.error.code]||`작업 요청 실패 (${value.error.code})`)}
+function unwrap<T>(value:BackendResult<T>):T{if(value.ok)return value.data;throw Error(explainError(value.error,messages[value.error.code],'작업 요청 실패'))}
 // -317: 접수된 작업이 있을 때만 접수 결과를 잠시 보인 뒤 홈으로 간다(실패·불명확은 머문다)
 export const allAdmitted=(s:BackendJobState)=>Boolean(s.job)
 export interface BackendJobState { id:string; job:ApiJobProgress|null; submitting:boolean; reading:boolean; cancelling:boolean; cancelRequested:boolean; uncertain:boolean; notFound:boolean; error:string; errorCode:string; notice:string; files:ApiJobFilePage|null; filesLoading:boolean; filesError:string; suggestedId:string }
@@ -41,7 +42,7 @@ export class BackendJobModel {
       if(!module||module.root.path_template.replaceAll('{날짜}',this.choice.logs.date)!==this.choice.logs.resolvedPath||!expected||module.root.source_type!==expected.source_type||module.root.masking_scope!==expected.masking_scope)throw Error('모듈 변경됨 · 다시 확인')
       const body:ApiJobCreate={module_id:this.choice.logs.moduleId,target_date:this.choice.logs.date,profile_version:this.choice.profile_version,mode:'full',baselines:structuredClone(this.choice.baselines||[]),allow_alarm_unavailable:this.choice.allow_alarm_unavailable}
       sent=true;const response=await this.api.createJob({body});if(serial!==this.submitSerial)return
-      if(!response.ok){const code=response.error.code,existing=response.error.details?.find(item=>item.field==='job_id')?.reason||'';this.patch({submitting:false,errorCode:code,error:messages[code]||`작업 접수 실패 (${code})`,suggestedId:code==='JOB_IN_PROGRESS'?existing:'',uncertain:(response.status===0&&code!=='BACKEND_NOT_READY')||response.status>=500&&!['BUSY','BACKEND_NOT_READY','ROOT_UNAVAILABLE','QUERY_BUDGET_EXCEEDED'].includes(code)});return}
+      if(!response.ok){const code=response.error.code,existing=response.error.details?.find(item=>item.field==='job_id')?.reason||'';this.patch({submitting:false,errorCode:code,error:explainError(response.error,messages[code],'작업 접수 실패'),suggestedId:code==='JOB_IN_PROGRESS'?existing:'',uncertain:(response.status===0&&code!=='BACKEND_NOT_READY')||response.status>=500&&!['BUSY','BACKEND_NOT_READY','ROOT_UNAVAILABLE','QUERY_BUDGET_EXCEEDED'].includes(code)});return}
       const job=response.data;this.patch({suggestedId:job.job_id});this.check(job,job.job_id,true);this.epoch++;this.lastRead=Date.now();this.apply(job)
     }catch(error){if(serial===this.submitSerial)this.patch({submitting:false,uncertain:sent,error:error instanceof Error?error.message:'접수 응답 확인 실패'})}
   }
@@ -52,7 +53,7 @@ export class BackendJobModel {
     try {const deadline=Date.now()+21000
       while(true){const status=await this.api.getConnectionStatus();if(epoch!==this.epoch)return;if(status.state==='ready')break;if(['failed','stopped'].includes(status.state)||Date.now()>deadline)throw Error('연결 확인 후 재조회');await new Promise<void>(resolve=>setTimeout(resolve,200))}
       this.lastRead=Date.now();const response=await this.api.getJob({path:{job_id:id}});if(epoch!==this.epoch)return
-      if(!response.ok){this.patch({reading:false,notFound:response.status===404,error:messages[response.error.code]||`작업 조회 실패 (${response.error.code})`});return}
+      if(!response.ok){this.patch({reading:false,notFound:response.status===404,error:explainError(response.error,messages[response.error.code],'작업 조회 실패')});return}
       this.check(response.data,id);this.apply(response.data)
     }catch(error){if(epoch===this.epoch)this.patch({reading:false,error:error instanceof Error?error.message:'작업 조회 실패'})}
   }
@@ -61,7 +62,7 @@ export class BackendJobModel {
     if(Date.now()-this.lastRead<1000){if(!this.timer)this.schedule();return}
     this.stop();const epoch=this.epoch,id=s.id;this.lastRead=Date.now();this.patch({reading:true,error:''})
     try {const response=await this.api.getJob({path:{job_id:id}});if(epoch!==this.epoch)return
-      if(!response.ok){this.patch({reading:false,notFound:response.status===404,error:messages[response.error.code]||`작업 조회 실패 (${response.error.code})`});return}
+      if(!response.ok){this.patch({reading:false,notFound:response.status===404,error:explainError(response.error,messages[response.error.code],'작업 조회 실패')});return}
       this.check(response.data,id);this.apply(response.data)
     }catch(error){if(epoch===this.epoch)this.patch({reading:false,error:error instanceof Error?error.message:'작업 상태 조회 실패'})}
   }

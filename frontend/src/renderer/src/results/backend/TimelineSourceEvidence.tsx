@@ -3,6 +3,7 @@ import type { ApiEventDetail, ApiSourceExcerpt } from '../../../../shared/api-ty
 import type { BackendApi } from '../../../../shared/backend.ts'
 import { Button } from '../../components/ui/button'
 import { extendSource, type Direction } from './SourceWindow'
+import { explainError } from '../../components/error-info.ts'
 
 type Load<T>={data:T|null;loading:boolean;error:string}
 type Props={api:BackendApi;eventId:string;event:Load<ApiEventDetail>;source:Load<ApiSourceExcerpt>;onEvent:(id:string)=>void;retry:()=>void}
@@ -55,7 +56,7 @@ function SourceLines({api,initial,retry}:{api:BackendApi;initial:ApiSourceExcerp
       if(!response.ok){
         const code=response.error.code
         if(['SOURCE_CHANGED','SOURCE_MISSING','SOURCE_ACCESS_DENIED'].includes(code))setBlocked(true)
-        throw Error(code==='CURSOR_STALE'?'조회 시간 초과':code==='SOURCE_CHANGED'?'원문 파일 변경됨':code==='SOURCE_MISSING'?'원문 파일을 찾을 수 없어요.':code==='SOURCE_ACCESS_DENIED'?'원문 파일 접근 권한이 없어요.':`추가 행 불러오기 실패 (${code})`)
+        throw Error(code==='CURSOR_STALE'?'조회 시간 초과':code==='SOURCE_CHANGED'?'원문 파일 변경됨':code==='SOURCE_MISSING'?'원문 파일을 찾을 수 없어요.':code==='SOURCE_ACCESS_DENIED'?'원문 파일 접근 권한이 없어요.':explainError(response.error,undefined,'추가 행 불러오기 실패'))
       }
       const next=extendSource(pages,response.data,direction),node=scroll.current
       if(node){const top=node.getBoundingClientRect().top;const row=Array.from(node.querySelectorAll<HTMLElement>('[data-line-no]')).find(row=>row.getBoundingClientRect().bottom>top);if(row)anchor.current={line:Number(row.dataset.lineNo),y:row.getBoundingClientRect().top-top}}

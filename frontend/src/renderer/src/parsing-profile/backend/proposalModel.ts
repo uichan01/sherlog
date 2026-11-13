@@ -2,6 +2,7 @@ import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiLogFilePage, ApiSampleFile, ApiSettings } from '../../../../shared/api-types.ts'
 import type { LogSelection } from '../../log-selection/types.ts'
 import {chooseSamples, PROPOSAL_FILE_BYTES, PROPOSAL_TOTAL_BYTES, type AutoFile} from './proposalAutoSelect.ts'
+import { explainError } from '../../components/error-info.ts'
 
 type Api = Pick<BackendApi,'getSettings'|'listCatalogFiles'|'proposeProfile'|'getProfileProposalProgress'|'validateProfile'|'cancelProfileProposal'>
 export const sampleKey = (file: {source_root:string;source_file:string}) => JSON.stringify([file.source_root,file.source_file])
@@ -50,7 +51,7 @@ const stageLabels:Record<string,string> = {settings:'파일·머리말 설정',r
 function unwrap<T>(response:BackendResult<T>):T {
   if(response.ok)return response.data
   const error=response.error
-  let message=messages[error.code]||`요청 마무리 실패 (${error.code})`
+  let message=messages[error.code]||''
   if(error.code==='AI_UNAVAILABLE'){
     // Match only reviewed public server messages. Never echo arbitrary provider text.
     if(error.message==='AI 프로파일 생성기가 연결되지 않았습니다.')message='AI 생성기 초기화 실패'
@@ -73,7 +74,7 @@ function unwrap<T>(response:BackendResult<T>):T {
     }
   }
   if(error.code==='QUERY_BUDGET_EXCEEDED'&&error.details?.some(d=>d.reason==='sample_read_budget'))message='표본 용량 초과'
-  throw Error(message)
+  throw Error(explainError(error,message||undefined,'요청 마무리 실패'))
 }
 export interface ProposalState { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; startedAt:number|null; progressPercent:number; progressStage:string; created:string; failed:string; error:string; name:string; version:number; instructions:string }
 const emptyCatalog=():Catalog=>({page:null,loading:false,error:''})

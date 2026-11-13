@@ -1,5 +1,6 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiJobProgress, ApiJobSummary, ApiExecution, ApiExecutionPage, ApiTimeline, ApiEventDetail, ApiEventRecord, ApiSourceExcerpt, BackendOperations } from '../../../../shared/api-types.ts'
+import { explainError } from '../../components/error-info.ts'
 
 export type ResultApi=Pick<BackendApi,'getJobSummary'|'listExecutions'|'getExecution'|'getTimeline'|'getEvent'|'getSource'>
 export type ExecutionQuery=NonNullable<BackendOperations['listExecutions']['input']['query']>
@@ -15,7 +16,7 @@ type State=Slots&Context
 const empty=<T>():Load<T>=>({data:null,loading:false,error:''})
 const TIMELINE_PAGE=500  // -319: the API maximum, so the log minimap covers a whole process in most cases
 const messages:Record<string,string>={JOB_NOT_TERMINAL:'종료되지 않은 작업',CURSOR_STALE:'목록 변경, 다시 조회',RESOURCE_NOT_FOUND:'작업·실행·이벤트 없음',SOURCE_CHANGED:'원문 파일이 변경됨',SOURCE_MISSING:'원문 파일 없음',SOURCE_ACCESS_DENIED:'원문 접근 권한 없음',SOURCE_UNAVAILABLE:'원문 연결 확인 뒤 다시 조회',QUERY_BUDGET_EXCEEDED:'조회 한도 초과',BACKEND_NOT_READY:'백엔드 연결 확인'}
-function value<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(messages[r.error.code]||`결과 조회 실패 (${r.error.code})`)}
+function value<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(explainError(r.error,messages[r.error.code],'결과 조회 실패'))}
 // -318: Korean pairing labels; an ABORTED end is shown as 중단 whatever the pairing
 export const pairingLabel:Record<ApiExecution['pairing_status'],string>={paired:'완료',missing_end:'끝 기록 없음',orphan_end:'시작 기록 없음',duplicate_run:'시작 중복',range_cut:'관측 범위 밖',boundary_only:'경계만 관측'}
 export const executionStatus=(row:ApiExecution)=>row.end_status==='ABORTED'||row.end_status==='aborted'?'중단':pairingLabel[row.pairing_status]??row.pairing_status

@@ -10,6 +10,7 @@ import { PmCandidatesModel } from './pmCandidates.ts'
 import { dateValue } from './pathTemplate.ts'
 import { folderSuggestions } from './moduleSuggestions.ts'
 import { pathProblem, type SettingsModel } from './model.ts'
+import { ErrorNotice } from '../components/ErrorNotice'
 import './module-registration.css'
 
 type RegistrationField = 'equipment' | 'pm' | 'aliases' | 'path'
@@ -93,7 +94,7 @@ function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { se
     <div className="module-registration-folder"><span className="module-field-heading">로그 폴더 <span className="module-required">필수</span></span><Button ref={node=>{fieldRefs.current.path=node??undefined}} aria-invalid={invalid('path')} aria-describedby={invalid('path')?'registration-path-error':undefined} variant="outline" disabled={locked} onClick={() => void pick()}><FolderOpenIcon aria-hidden="true"/>{picking ? '폴더 선택 중…' : '로그 폴더 선택'}</Button><span className="mono-2">{state.path || '로그 폴더 선택'}</span>{fieldError('path')}</div>
     {notice && <p className="caption" role="status">{notice}</p>}{pickError && <p role="alert">{pickError}</p>}
     <label className="settings-field"><span className="module-field-heading">설비 식별번호 <span className="module-required">필수</span></span><input ref={node=>{fieldRefs.current.equipment=node??undefined}} aria-required="true" aria-invalid={invalid('equipment')} aria-describedby={invalid('equipment')?'registration-equipment-error':undefined} aria-label="설비 식별번호" value={equipment} disabled={locked} placeholder="예: ETCH-01" onChange={event=>setEquipment(event.target.value)}/>{fieldError('equipment')}</label>
-    <section className="module-name-evidence module-pm-candidates" aria-label="로그에서 찾은 PM 이름"><div><strong>로그에서 PM 이름 찾기</strong><Button variant="outline" disabled={locked||names.loading||!template||Boolean(pathProblem(template))||!dateValue(state.date)} onClick={()=>void candidates.load(template,dateValue(state.date))}>{names.loading?'확인 중…':'PM 이름 후보 조회'}</Button></div>{names.error&&<p role="alert">{names.error}</p>}{names.result&&<><p className="caption">표본 파일 {names.result.sampled_files}개 · {names.result.sampled_lines}줄</p>{names.result.state==='none'?<p>PM 이름 찾기 실패</p>:<>{names.result.candidates.map(candidate=><div key={candidate.pm}><Button variant="outline" disabled={locked} onClick={()=>{nameEdited.current=true;setPm(candidate.pm)}}>{candidate.pm} 사용</Button><span className="caption"> {candidate.line_count}줄</span><ul>{candidate.evidence.map((ref,index)=><li key={index}>{ref.source_file} · {ref.line_no}행</li>)}</ul></div>)}</>}</>}</section>
+    <section className="module-name-evidence module-pm-candidates" aria-label="로그에서 찾은 PM 이름"><div><strong>로그에서 PM 이름 찾기</strong><Button variant="outline" disabled={locked||names.loading||!template||Boolean(pathProblem(template))||!dateValue(state.date)} onClick={()=>void candidates.load(template,dateValue(state.date))}>{names.loading?'확인 중…':'PM 이름 후보 조회'}</Button></div>{names.error&&<ErrorNotice text={names.error}/>}{names.result&&<><p className="caption">표본 파일 {names.result.sampled_files}개 · {names.result.sampled_lines}줄</p>{names.result.state==='none'?<p>PM 이름 찾기 실패</p>:<>{names.result.candidates.map(candidate=><div key={candidate.pm}><Button variant="outline" disabled={locked} onClick={()=>{nameEdited.current=true;setPm(candidate.pm)}}>{candidate.pm} 사용</Button><span className="caption"> {candidate.line_count}줄</span><ul>{candidate.evidence.map((ref,index)=><li key={index}>{ref.source_file} · {ref.line_no}행</li>)}</ul></div>)}</>}</>}</section>
     <label className="settings-field"><span className="module-field-heading">PM 이름 <span className="module-required">필수</span></span><input ref={node=>{fieldRefs.current.pm=node??undefined}} aria-required="true" aria-label="모듈 이름" aria-invalid={Boolean(duplicate)||invalid('pm')} aria-describedby={`module-name-hint${invalid('pm') ? ' registration-pm-error' : ''}${duplicate ? ' module-name-duplicate' : ''}`} value={pm} disabled={locked} placeholder="예: PM1 또는 Module1" onChange={event => { nameEdited.current = true; setPm(event.target.value) }}/>{fieldError('pm')}</label>
     {duplicate && <div className="module-name-duplicate" id="module-name-duplicate" role="alert"><strong>설비 {equipment}에 같은 PM 이름 또는 별칭이 등록되어 있음</strong><p className="mono-2">기존 경로: {duplicate.pathTemplate}</p></div>}
     <div className="module-name-evidence" id="module-name-hint" role="region" aria-label="모듈 이름 확인 근거">
@@ -105,7 +106,7 @@ function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { se
     {state.path && !pm && <p className="caption">이름 찾기 실패</p>}
     {state.loading && <p className="caption" role="status">경로 확인 중…</p>}
     {manual === null && state.result?.state === 'ambiguous' && <fieldset disabled={locked}><legend>경로 선택 필요</legend>{state.result.candidates.map(candidate => <label className="sl-check module-registration-candidate" key={candidate}><input type="radio" name="module-registration-path" checked={state.candidate === candidate} onChange={() => paths.choose(candidate)}/><span className="mono-2">{candidate}</span></label>)}</fieldset>}
-    {state.error && <p role="alert">{state.error}</p>}
+    {state.error && <ErrorNotice text={state.error}/>}
     {state.path && !paths.busy() && (state.error || state.result?.state === 'not_found') && <div><p className="caption">로그 날짜 확인 필요</p><Button variant="outline" disabled={locked || Boolean(paths.reason())} onClick={() => void lookup()}>경로 다시 확인</Button></div>}
     <details ref={advancedRef} className="module-registration-details"><summary>고급 설정</summary>
       <div className="module-advanced-content">
@@ -113,7 +114,7 @@ function LegacyModuleRegistrationDialog({ settings, onClose, returnFocus }: { se
         <section className="module-advanced-section"><h3 className="label-1">로그 경로 직접 입력</h3>{!needsDate && dateField}<label className="settings-field"><span>로그 경로 틀</span><input ref={manualRef} aria-invalid={invalid('path')} aria-describedby={invalid('path')?'registration-path-error':undefined} className="mono-2" value={template} disabled={locked} placeholder="D:\EQLog\{날짜}\PM1" onChange={event => setManual(event.target.value)}/></label></section>
       </div>
     </details>
-    {saved.error && <p role="alert">{saved.error}</p>}
+    {saved.error && <ErrorNotice text={saved.error}/>}
     {saved.conflict && <Button variant="outline" disabled={locked} onClick={() => void settings.load()}>최신 모듈 목록 불러오기</Button>}
     {attempted && errors.length > 0 && <div className="module-validation-summary" role="alert"><strong>입력 내용 확인 필요 ({errors.length}개)</strong><ul>{errors.map(error=><li key={error.field}><button type="button" onClick={()=>focusField(error.field)}>{error.message}</button></li>)}</ul></div>}
     {reason && <p className="caption" id="module-registration-reason" role="status">{reason}</p>}

@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { selectFolder } from '../platform'
 import { pathProblem, type SettingsModel } from './model.ts'
 import { ModuleDiscoveryModel, candidateLabel } from './moduleDiscovery.ts'
+import { ErrorNotice } from '../components/ErrorNotice'
 import './module-registration.css'
 import './module-discovery.css'
 import './style.css'
@@ -53,14 +54,14 @@ export function ModuleDiscoveryDialog({settings,onClose,returnFocus}:{settings:S
   <div className="module-registration-folder"><div className="discovery-actions"><Button variant="outline" disabled={locked} onClick={()=>void pick()}>{state.path?'다른 경로 추가':'로그 루트 폴더 선택'}</Button><Button variant="outline" disabled={locked||!state.path} onClick={()=>void model.load()}>최근 날짜에서 다시 찾기</Button></div><span className={state.path?'mono-2':'caption'}>{state.path||'선택한 폴더 없음'}</span></div>
   {pickError&&<p role="alert">{pickError}</p>}
   {kept.length>0&&<section className="discovery-kept" aria-label="다른 경로에서 고른 모듈"><h3 className="title-3">다른 경로에서 고른 모듈 {kept.length}개</h3><ul>{kept.map(row=><li key={row.candidate.path_template}><strong>{candidateLabel(row.candidate)}</strong>{row.pm&&row.pm!==candidateLabel(row.candidate)&&<span className="caption">로그 속 PM: {row.pm}</span>}<span className="mono-2">{row.candidate.path_template}</span><Button variant="ghost" size="icon-sm" aria-label={`${candidateLabel(row.candidate)} 빼기`} disabled={locked} onClick={()=>model.unkeep(row.candidate.path_template)}><XIcon aria-hidden="true"/></Button></li>)}</ul></section>}
-  {state.loading&&<p role="status">모듈 후보 찾는 중…</p>}{state.error&&<div role="alert"><p>{state.error}</p><Button variant="outline" disabled={locked} onClick={()=>void model.load()}>다시 시도</Button></div>}
+  {state.loading&&<p role="status">모듈 후보 찾는 중…</p>}{state.error&&<div><ErrorNotice text={state.error}/><Button variant="outline" disabled={locked} onClick={()=>void model.load()}>다시 시도</Button></div>}
   {state.result&&state.result.state!=='found'&&<p role="status">{descriptions[state.result.state]}</p>}
   {state.choices.length>0&&<section className="discovery-candidates" aria-label="발견한 모듈 후보"><h3 className="title-3">등록할 모듈 선택</h3>{state.choices.map((row,index)=><div className="discovery-candidate" key={row.candidate.path_template}>
    <label className="discovery-check"><input type="checkbox" aria-label={`${candidateLabel(row.candidate)} 등록`} checked={row.selected} disabled={locked} onChange={e=>model.toggle(index,e.target.checked)}/><strong>{candidateLabel(row.candidate)}</strong></label>
    <p className="mono-2">{row.candidate.path_template}</p><p className="caption">확인한 날짜: {row.candidate.first_date} ~ {row.candidate.last_date} ({row.candidate.date_count}일)</p>
    {row.candidate.log_names.length>1?<label className="settings-field"><span>사용할 PM 이름</span><SherlogSelect aria-label={`${candidateLabel(row.candidate)} PM 이름`} aria-invalid={attempted&&row.selected&&(!row.pm.trim()||state.choices.some((other,i)=>i!==index&&other.selected&&other.pm===row.pm))} value={row.pm} disabled={locked} onChange={e=>model.name(index,e.target.value)}>{row.candidate.log_names.map(name=><option key={name.pm} value={name.pm}>{name.pm}</option>)}</SherlogSelect></label>:row.candidate.log_names.length===0?<label className="settings-field"><span>PM 이름 직접 입력</span><input aria-label={`${candidateLabel(row.candidate)} PM 이름`} aria-invalid={attempted&&row.selected&&(!row.pm.trim()||state.choices.some((other,i)=>i!==index&&other.selected&&other.pm===row.pm))} value={row.pm} disabled={locked} onChange={e=>model.name(index,e.target.value)}/></label>:null}
   </div>)}</section>}
-  {attempted&&errors.length>0&&<div role="alert" className="module-validation-summary"><strong>등록 내용 확인 필요</strong><ul>{[...new Set(errors)].map(error=><li key={error}>{error}</li>)}</ul></div>}{saved.error&&<div role="alert"><p>{saved.error}</p><Button variant="outline" disabled={locked} onClick={()=>void settings.load()}>최신 목록 불러오기</Button></div>}
+  {attempted&&errors.length>0&&<div role="alert" className="module-validation-summary"><strong>등록 내용 확인 필요</strong><ul>{[...new Set(errors)].map(error=><li key={error}>{error}</li>)}</ul></div>}{saved.error&&<div><ErrorNotice text={saved.error}/><Button variant="outline" disabled={locked} onClick={()=>void settings.load()}>최신 목록 불러오기</Button></div>}
   <DialogFooter><span className="caption">선택 {rows.length}개 · 한 번에 저장</span><Button variant="outline" disabled={settings.busy()||picking} onClick={onClose}>취소</Button><Button disabled={locked} onClick={()=>void register()}>{saved.saving?'등록 중…':settings.source==='mock'?'선택 모듈 등록':'선택한 모듈 등록'}</Button></DialogFooter>
  </DialogContent></Dialog>
 }

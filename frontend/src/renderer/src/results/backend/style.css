@@ -164,7 +164,9 @@
 .actual-incident-facts dt { color:var(--fg-secondary); }.actual-incident-facts dd { margin:0;overflow-wrap:anywhere; }
 .actual-anomaly-ai { display:grid;gap:10px;padding:12px 14px;border:1px solid var(--accent);border-radius:var(--radius-m);background:var(--accent-weak); }
 .actual-anomaly-ai h3,.actual-anomaly-ai p { margin:0; }
-.actual-anomaly-ai .actual-ai-baseline-warning { color:var(--danger);font-weight:600; }
+.actual-anomaly-ai .actual-ai-baseline-warning { color:var(--warning); }
+.actual-anomaly-ai .actual-ai-baseline-warning > summary { cursor:pointer;width:fit-content;font-weight:600; }
+.actual-anomaly-ai .actual-ai-baseline-warning > p { margin:4px 0 0;color:var(--fg-secondary); }
 .actual-anomaly-ai h3 { font-size:15px; }.actual-anomaly-ai p { font-size:12px;line-height:1.5; }
 .actual-anomaly-ai-controls { display:flex;align-items:center;flex-wrap:wrap;gap:10px; }
 .actual-anomaly-ai-controls [data-slot='select-trigger'] { min-width:150px; }

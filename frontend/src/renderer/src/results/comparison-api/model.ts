@@ -1,6 +1,7 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiBaseline, ApiBaselineComparison, ApiBaselineSummaryPage, ApiExecution, ApiExecutionPage, ApiJobListItem, ApiJobListPage, ApiModuleComparison, ApiModuleGroup, ApiSourceExcerpt } from '../../../../shared/api-types.ts'
 import { withoutDeletedAnalyses } from '../deletedAnalyses.ts'
+import { explainError } from '../../components/error-info.ts'
 
 export type ComparisonApi=Pick<BackendApi,'listJobs'|'listExecutions'|'listBaselines'|'getBaseline'|'compareBaseline'|'compareModules'|'getSource'>
 // -325: the heatmap lists only processes of the baseline's recipe·type; a previous-day process end (orphan_end) is not this day's process
@@ -18,7 +19,7 @@ type Picking={job:ApiJobListItem|null;runs:ApiExecution[]|null;scope:string}
 const noPick:Picking={job:null,runs:null,scope:''}
 // -410: 패치 비교·결과 화면처럼 자주 나는 코드는 한국어로 이유를 보이고 코드는 괄호에 남긴다
 const errors:Record<string,string>={BACKEND_NOT_READY:'백엔드 연결 확인',QUERY_BUDGET_EXCEEDED:'조회 한도 초과',RESOURCE_NOT_FOUND:'분석을 찾지 못함',CURSOR_STALE:'목록 변경, 다시 조회'}
-const take=<T>(r:BackendResult<T>):T=>{if(r.ok)return r.data;throw Error(`${Object.hasOwn(errors,r.error.code)?errors[r.error.code]:'비교 요청 실패'} (${r.error.code})`)}
+const take=<T>(r:BackendResult<T>):T=>{if(r.ok)return r.data;throw Error(explainError(r.error,Object.hasOwn(errors,r.error.code)?errors[r.error.code]:undefined,'비교 요청 실패'))}
 type State={busy:boolean;error:string;jobs:ApiJobListPage|null;job:ApiJobListItem|null;executions:ApiExecutionPage|null;catalog:ApiBaselineSummaryPage|null;baseline:ApiBaseline|null;selected:ApiExecution[];picks:Picked[];pick:Picking;reference:'median'|'first';heat:ApiBaselineComparison|null;modules:ApiModuleComparison|null;source:ApiSourceExcerpt|null;sample:ApiSourceExcerpt|null}
 export class ComparisonModel{
  private state:State={busy:false,error:'',jobs:null,job:null,executions:null,catalog:null,baseline:null,selected:[],picks:[],pick:noPick,reference:'first',heat:null,modules:null,source:null,sample:null}
