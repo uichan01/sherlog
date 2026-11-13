@@ -21,7 +21,7 @@ import { Card } from '../../components/ui/card'
 import { Badge } from '../../components/ui/badge'
 import { Alert, AlertTitle, AlertDescription } from '../../components/ui/alert'
 import { SelectableTableRow } from '../../components/ui/selectable-table-row'
-import { attribute, clockTime, duration, executionStatus, jobLogTypes, pairTimelineRows, processSubmodules, shortDuration, BackendResultModel, type ExecutionQuery, type TimelineFilters } from './model.ts'
+import { attribute, clockTime, duration, executionStatus, jobLogTypes, pairTimelineRows, processSubmodules, shortDuration, BackendResultModel, inWaferTile, type ExecutionQuery, type TimelineFilters, type WaferTile } from './model.ts'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import '../style.css'
 import './style.css'
@@ -103,7 +103,7 @@ export function BackendResultWorkspace({api,job,notify,onHome,onSettings,onStatu
   useEffect(()=>{let live=true;setLogTypes(null);jobLogTypes(api,job.job_id).then(types=>{if(live)setLogTypes(types)},()=>{if(live)setLogTypes([])});return()=>{live=false}},[api,job.job_id])
   const [submodules,setSubmodules]=useState<string[]|null>(null)
   useEffect(()=>{if(!state.processId)return;let live=true;setSubmodules(null);processSubmodules(api,job.job_id,state.processId).then(names=>{if(live)setSubmodules(names)},()=>{if(live)setSubmodules([])});return()=>{live=false}},[api,job.job_id,state.processId])
-  const [query,setQuery]=useState<ExecutionQuery>({}),[sortMode,setSortMode]=useState<'priority'|'start'>('start'),[statusFilter,setStatusFilter]=useState<'all'|'stopped'|'warning'|'normal'>('all'),[before,setBefore]=useState(15),[after,setAfter]=useState(15)
+  const [query,setQuery]=useState<ExecutionQuery>({}),[sortMode,setSortMode]=useState<'priority'|'start'>('start'),[statusFilter,setStatusFilter]=useState<WaferTile>('all'),[before,setBefore]=useState(15),[after,setAfter]=useState(15)
   useEffect(()=>{void model.initialize();return model.dispose},[model])
   useEffect(()=>{if(navigation?.section==='comparison'||navigation?.section==='heatmap'||navigation?.section==='patch')setComparisonMode(navigation.section);else if(navigation){setComparisonMode(null)};if(navigation?.section==='anomaly')model.showIncidents(navigation.processExecutionId);else if(navigation?.section==='results')model.backToList()},[navigation,model])
   useEffect(()=>{document.querySelector<HTMLElement>('.actual-result-main h1')?.focus()},[state.view])
@@ -122,7 +122,7 @@ export function BackendResultWorkspace({api,job,notify,onHome,onSettings,onStatu
   const visibleExecutions=state.executions.data||(state.executions.loading?lastExecutions.current:null)
   // -318: an END whose start line is not in this day's logs is hidden by default (D03: a process belongs to its start date)
   const [showOrphans,setShowOrphans]=useState(false),orphanCount=visibleExecutions?.items.filter(row=>row.pairing_status==='orphan_end').length??0
-  const filteredExecutions=visibleExecutions&&{...visibleExecutions,items:visibleExecutions.items.filter(row=>(showOrphans||row.pairing_status!=='orphan_end')&&(statusFilter==='all'||executionTone(row)===statusFilter))}
+  const filteredExecutions=visibleExecutions&&{...visibleExecutions,items:visibleExecutions.items.filter(row=>(showOrphans||row.pairing_status!=='orphan_end')&&inWaferTile(row,statusFilter,summary?.wafer_states))}
   const sortedExecutions=filteredExecutions?{...filteredExecutions,items:[...filteredExecutions.items].sort((a,b)=>{
     if(sortMode==='start')return (a.start_ts||'').localeCompare(b.start_ts||'')
     const priority={stopped:0,warning:1,unknown:2,normal:3}

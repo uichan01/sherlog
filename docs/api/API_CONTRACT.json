@@ -9577,6 +9577,19 @@
             "minimum": 0.0,
             "title": "Unlinked Execution Count"
           },
+          "wafer_states": {
+            "type": "object",
+            "title": "Wafer States",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "interrupted",
+                "attention",
+                "clear",
+                "unknown"
+              ]
+            }
+          },
           "process_counts": {
             "$ref": "#/components/schemas/ProcessCounts"
           },
@@ -9598,6 +9611,7 @@
           "results_available",
           "wafer_tiles",
           "unlinked_execution_count",
+          "wafer_states",
           "process_counts",
           "excluded_file_count"
         ],

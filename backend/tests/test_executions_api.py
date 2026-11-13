@@ -299,6 +299,8 @@ def test_d04_tiles_are_exclusive_child_abort_does_not_interrupt_wafer(prepared):
     runtime.database.write(save)
     result = valid(client.get('/api/jobs/tiles/summary'), 'JobSummary')
     assert result['wafer_tiles'] == {'total': 4, 'interrupted': 1, 'attention': 1, 'clear': 1, 'unknown': 1}
+    # -582: the per-wafer state the screen filters by is the one each tile counted (attention = a candidate on the wafer)
+    assert result['wafer_states'] == {'w0': 'interrupted', 'w1': 'unknown', 'w2': 'attention', 'w3': 'clear'}
     assert result['unlinked_execution_count'] == 1 and result['incident_count'] == 3
     assert result['execution_count'] == 11
 

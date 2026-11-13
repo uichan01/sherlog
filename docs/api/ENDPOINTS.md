@@ -1414,6 +1414,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `results_available` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `wafer_tiles` | WaferTiles | 예 | 확인된 wafer_run_id의 D04 배타 집계. 필요한 공정 구성/완전 관측/식별 증거가 없으면 unknown. |
 | `unlinked_execution_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `wafer_states` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `process_counts` | ProcessCounts | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `excluded_file_count` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
