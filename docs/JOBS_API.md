@@ -49,7 +49,7 @@ cd backend
 
 결과는 항상 새 job_id다. 당시 equipment_id·pm(로그 이름)·roots(그 설비의 알람 루트 포함)·같은 설비의 pm_aliases·policy·baselines·mode·Alarm 수락과 observation_start/end를 config_json에 고정한다. 작업 컬럼의 module_id·날짜·프로파일·상태·진행률은 JSON에 중복 저장하지 않는다. 응답(JobProgress·목록)은 module_id와 함께 접수 시점의 equipment_id·pm 사본을 표시용으로 준다. 모듈 이름·경로를 바꾸거나 모듈을 지워도 과거 작업은 당시 이름으로 보이고 같은 module_id로 이어진다. 최초 관측 범위와 파일 수·읽은 줄 수는 미확정 null이다. 설정을 바꿔도 과거 snapshot은 바뀌지 않는다.
 
-전용 Alarm 루트 접근 실패는 full의 allow_alarm_unavailable=true에서만 명시적 ALARM_UNAVAILABLE issue로 남기고 접수한다. process_index는 Alarm 접근을 수행하지 않는다. 필수 모듈 루트 실패는 빈 성공으로 대체하지 않는다. 날짜별 실제 파일 선택·다음 날 관측·필수 공정 파일 판단은 실행기(-84)가 수행한다.
+Alarm은 알람 경로에서만 읽는다. PM 경로 목록에 알람 모양 파일이 있어도 읽지 않는다(-578, 표본 검증과 같은 기준). 전용 Alarm 루트 접근 실패는 full의 allow_alarm_unavailable=true에서만 명시적 ALARM_UNAVAILABLE issue로 남기고 접수한다. process_index는 Alarm 접근을 수행하지 않는다. 필수 모듈 루트 실패는 빈 성공으로 대체하지 않는다. 날짜별 실제 파일 선택·다음 날 관측·필수 공정 파일 판단은 실행기(-84)가 수행한다.
 
 ## 상태와 실행기 포트
 
