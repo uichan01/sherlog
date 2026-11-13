@@ -16,7 +16,7 @@ if (!files.length) throw Error('Pass one or more saved public analysis JSON file
     for (const file of files) {
       const saved = JSON.parse(readFileSync(file, 'utf8')), analysis = saved.value ?? saved, response = analysis.response
       assert.equal(response.engine, 'toby')
-      const html = renderToStaticMarkup(React.createElement(AiAnalysisResult, { analysis, response, onEvidence: () => {}, parsingIncomplete: true }))
+      const html = renderToStaticMarkup(React.createElement(AiAnalysisResult, { analysis, response, onEvidence: () => {}, logWarnings: [{kind:'unknown', title:'로그 처리 상태 확인 필요', description:'이전 결과', action:'파일 처리 내역을 확인하세요.', sources:[]}] }))
       const t = response.toby
       // -562: the summary leads; the full candidate list folds away only when there is more than one
       if (t.cause_candidates.length > 1) assert.ok(html.includes(`원인 후보 ${t.cause_candidates.length}개`))

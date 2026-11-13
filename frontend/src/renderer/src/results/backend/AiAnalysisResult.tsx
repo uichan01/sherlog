@@ -5,6 +5,8 @@ import { Button } from '../../components/ui/button'
 import { classifications } from './followupModel.ts'
 import { TobyAnalysisDetails } from './TobyAnalysisDetails'
 import { TobyRetrievalHistory } from './TobyRetrievalHistory'
+import { AiParsingWarning } from './AiParsingWarning'
+import type { ParsingWarning } from './parsingWarnings'
 
 const shown = (value: unknown) => value === null || value === undefined ? '미제공' : String(value)
 
@@ -28,16 +30,17 @@ function EvidenceLink({ response, reference, prefix, onEvidence }: {
   </Button>
 }
 
-export function AiAnalysisResult({ analysis, response, onEvidence, messages, parsingIncomplete=false }: {
+export function AiAnalysisResult({ analysis, response, onEvidence, messages, logWarnings=[], onLogDetails }: {
   analysis: ApiAnalysis
-  parsingIncomplete?: boolean
+  logWarnings?: ParsingWarning[]
+  onLogDetails?: () => void
   response: ApiAnalysisResponse
   onEvidence: (id: string) => void
   messages?: Record<string, string>
 }) {
   const toby = response.engine === 'toby' ? response.toby : null
   const candidateCount = toby ? toby.cause_candidates.length : response.suspected_points.length
-  const warning = analysisWarning(parsingIncomplete, toby?.result_quality)
+  const warning = analysisWarning(toby?.result_quality)
   const firstCandidateReference = response.suspected_points.flatMap(item => item.evidence_refs)[0]
   const firstSelectionReference = response.selection_evidence_refs[0]
   const firstCheck = firstCandidateReference || firstSelectionReference || (response.evidence[0] && {
@@ -54,6 +57,7 @@ export function AiAnalysisResult({ analysis, response, onEvidence, messages, par
       <div><Badge className="actual-ai-badge">AI 추정</Badge><h3>선택 사건 원인 분석</h3></div>
     </header>
     {warning && <p className="actual-ai-baseline-warning actual-ai-quality-notice" role="status">{warning}</p>}
+    <AiParsingWarning warnings={logWarnings} onDetails={onLogDetails}/>
     {!toby && <p className="actual-ai-summary">원인 후보 {candidateCount}개</p>}
 
     {toby ? <TobyAnalysisDetails toby={toby} onEvidence={onEvidence} messages={messages} nextChecks={response.next_checks}/> : <>

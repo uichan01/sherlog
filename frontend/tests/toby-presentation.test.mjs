@@ -22,10 +22,11 @@ test('explanations never merge different certainty, cause direction or evidence'
   assert.deepEqual(groups[0].itemIds, ['a', 'b'])
 })
 
-test('combined notice retains parsing and facts-only limitations', () => {
-  assert.match(analysisWarning(true, 'limited'), /일부 로그.*검증된 항목/)
-  assert.match(analysisWarning(true, 'facts_only'), /일부 로그.*AI 판단 검증 실패/)
-  assert.equal(analysisWarning(false, 'validated'), '')
+test('AI validation notices stay independent of log processing warnings', () => {
+  assert.equal(analysisWarning('limited'), '검증된 항목만 표시')
+  assert.equal(analysisWarning('facts_only'), 'AI 판단 검증 실패, 사건 원문만 표시')
+  assert.equal(analysisWarning('validated'), '')
+  assert.equal(analysisWarning(undefined), '')
 })
 
 test('zero and negative deviation values remain numbers; only null is missing', () => {
