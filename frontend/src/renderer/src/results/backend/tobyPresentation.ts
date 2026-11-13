@@ -65,11 +65,10 @@ export function deviationReviewLabel(item: ApiTobyDeviationExplanation) {
   return { log_supported: '로그에 설명 근거 있음', possible: '가능한 설명', unknown: '이유 확인 불가' }[item.status]
 }
 
-export function analysisWarning(parsingIncomplete: boolean, quality?: ApiTobyExplanation['result_quality']) {
-  const parsing = parsingIncomplete ? '일부 로그 읽기 실패 · ' : ''
-  if (quality === 'facts_only') return `${parsing}AI 판단 검증 실패, 사건 원문만 표시`
-  if (quality === 'limited') return `${parsing}검증된 항목만 표시`
-  return parsing.replace(/ · $/, '')
+export function analysisWarning(quality?: ApiTobyExplanation['result_quality']) {
+  if (quality === 'facts_only') return 'AI 판단 검증 실패, 사건 원문만 표시'
+  if (quality === 'limited') return '검증된 항목만 표시'
+  return ''
 }
 
 export function metricNumber(value: number | null, unit = '') {

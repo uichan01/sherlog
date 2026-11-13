@@ -313,3 +313,9 @@
 
 .actual-ai-trace > summary::after { content:"⌄"; margin-left:auto; }
 .actual-ai-trace[open] > summary::after { transform:rotate(180deg); }
+
+.actual-ai-log-warnings { padding:var(--space-3); border:1px solid var(--border); border-radius:var(--radius-s); background:var(--surface-subtle); overflow-wrap:anywhere; }
+.actual-ai-log-warnings h4 { margin:0 0 var(--space-2); font-size:14px; }
+.actual-ai-log-warnings ul { display:grid; gap:var(--space-3); margin:0 0 var(--space-2); padding:0; list-style:none; }
+.actual-ai-log-warnings strong { font-size:13px; }
+.actual-ai-log-warnings p { margin:var(--space-1) 0 0; line-height:1.6; }
