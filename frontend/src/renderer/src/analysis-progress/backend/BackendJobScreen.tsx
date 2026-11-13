@@ -19,7 +19,7 @@ const day=(value:string)=>`${value.slice(0,4)}/${value.slice(4,6)}/${value.slice
 const when=(value:string)=>{const time=new Date(value);return Number.isNaN(time.getTime())?value:time.toLocaleString('ko-KR',{hour12:false})}
 const bytes=(n:number)=>n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KiB`:`${(n/1048576).toFixed(1)} MiB`
 const fileState:Record<ApiJobFile['state'],string>={pending:'대기',parsed:'읽음',failed:'실패',cancelled:'취소'}
-const fileProblem=(file:ApiJobFile)=>file.error==='FILE_TOO_LARGE'?'크기 상한(8MiB) 초과 · 이 파일만 분석에서 제외':file.error||(file.stats&&(file.stats.partial||file.stats.unparsed)?`부분 해석 ${file.stats.partial} · 미해석 ${file.stats.unparsed}`:'—')
+const fileProblem=(file:ApiJobFile)=>file.error==='FILE_TOO_LARGE'?`크기 상한(${file.log_type==='alarm'?16:8}MiB) 초과 · 이 파일만 분석에서 제외`:file.error||(file.stats&&(file.stats.partial||file.stats.unparsed)?`부분 해석 ${file.stats.partial} · 미해석 ${file.stats.unparsed}`:'—')
 export function BackendJobScreen({model,onHome,onBack,onResults,preparation=false,onEdit}:{onEdit?:(step:1|2|3)=>void;preparation?:boolean;model:BackendJobModel;onResults?:(job:ApiJobProgress)=>void;onHome:()=>void;onBack:()=>void}) {
   const state=useSyncExternalStore(model.subscribe,model.snapshot),[cancelOpen,setCancelOpen]=useState(false)
   const cancelButton=useRef<HTMLButtonElement>(null),heading=useRef<HTMLHeadingElement>(null),busy=state.submitting||state.cancelling,job=state.job,choice=model.choice

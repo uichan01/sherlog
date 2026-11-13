@@ -9,7 +9,6 @@ import re
 import time
 from collections import Counter
 from datetime import datetime
-from itertools import islice
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Tuple
 
@@ -39,15 +38,18 @@ TS_TAIL = re.compile(r"[.:,]?\d")
 # 이벤트 메모리가 원문의 약 60배라 7.4MB 파일이면 작업자 481MB·부모 457MB를 쓴다(64MB면 각각 3.6GB 넘고 30초 제한에 걸린다).
 # 멘토가 공유한 실제 가장 큰 파일(sequence 2.2MB·31,042줄)의 약 3.6배다
 MAX_FILE_BYTES = 8 * 1024 * 1024
+# Alarm logs commonly collect a whole day in one file; keep other kinds at 8 MiB.
+MAX_ALARM_FILE_BYTES = 16 * 1024 * 1024
 
 
 class FileTooLarge(ValueError):
     """MAX_FILE_BYTES보다 큰 파일. 다시 읽어도 같으므로 일시 오류가 아니다(runner가 재시도하지 않는다)."""
 
 
-def check_file_size(size: int, path: Path) -> None:
-    if size > MAX_FILE_BYTES:
-        raise FileTooLarge(f"{path.name}: {size:,} bytes > {MAX_FILE_BYTES:,}")
+def check_file_size(size: int, path: Path, limit: Optional[int] = None) -> None:
+    maximum = MAX_FILE_BYTES if limit is None else limit
+    if size > maximum:
+        raise FileTooLarge(f"{path.name}: {size:,} bytes > {maximum:,}")
 
 
 def match_file(log_profile: LogTypeProfile, file_name: str) -> Optional[Dict[str, str]]:
@@ -85,9 +87,23 @@ def parse_file(
     started = time.perf_counter()
     parser = _LineParser(path.name, source_root, source_file, log_profile, profile_version, pm, pm_aliases)
     with path.open("rb") as f:
-        # 앞 N줄만 읽어도 본다. 줄바꿈이 없는 파일은 첫 '줄'이 파일 전체다
-        check_file_size(os.fstat(f.fileno()).st_size, path)
-        data = f.read() if max_lines is None else b"".join(islice(f, max_lines))
+        if max_lines is None:
+            limit = MAX_ALARM_FILE_BYTES if log_profile.log_type == 'alarm' else MAX_FILE_BYTES
+            check_file_size(os.fstat(f.fileno()).st_size, path, limit)
+            data = f.read(limit + 1)
+            check_file_size(len(data), path, limit)
+        else:
+            # Limit the bytes actually read for a preview, not the whole file.
+            # readline's bound also protects a file with no newline.
+            parts, size = [], 0
+            for _ in range(max_lines):
+                line = f.readline(MAX_FILE_BYTES - size + 1)
+                if not line:
+                    break
+                size += len(line)
+                check_file_size(size, path)
+                parts.append(line)
+            data = b"".join(parts)
     events = parser.parse_chunk(data, offset=0, line_no=1, mark_incomplete_tail=False)
     return events, parser.stats(events, started)
 
@@ -147,9 +163,11 @@ def read_incremental(
 
     offset, line_no = (0, 1) if reset else (state.read_offset, state.line_count + 1)
     with path.open("rb") as f:
-        check_file_size(os.fstat(f.fileno()).st_size - offset, path)  # 이어 읽을 때는 새로 읽을 부분만 본다
+        limit = MAX_ALARM_FILE_BYTES if log_profile.log_type == 'alarm' else MAX_FILE_BYTES
+        check_file_size(os.fstat(f.fileno()).st_size - offset, path, limit)  # 이어 읽을 때는 새로 읽을 부분만 본다
         f.seek(offset)
-        data = f.read()
+        data = f.read(limit + 1)
+        check_file_size(len(data), path, limit)
         after = os.fstat(f.fileno())
     events = parser.parse_chunk(data, offset=offset, line_no=line_no, mark_incomplete_tail=True)
     complete = data.rfind(b"\n") + 1  # 마지막 줄바꿈까지의 길이

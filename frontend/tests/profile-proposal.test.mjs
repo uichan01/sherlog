@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ProposalModel,MAX_PROPOSAL_FILES,proposalFor,keptProposal,forgetProposal,proposalKey,proposalRuns,subscribeProposalRuns,cancelProposal} from '../src/renderer/src/parsing-profile/backend/proposalModel.ts'
-import {chooseSamples,suggestedKind,PROPOSAL_FILE_BYTES,PROPOSAL_TOTAL_BYTES} from '../src/renderer/src/parsing-profile/backend/proposalAutoSelect.ts'
+import {chooseSamples,suggestedKind,PROPOSAL_FILE_BYTES,PROPOSAL_ALARM_FILE_BYTES,PROPOSAL_TOTAL_BYTES} from '../src/renderer/src/parsing-profile/backend/proposalAutoSelect.ts'
 const logs={moduleId:'PM1',date:'20261015',resolvedPath:'C:/logs/20261015',dataSource:'backend'}
 const files=['sequence','submodule','alarm'].map(kind=>({source_root:'PM1',source_file:`20261015/${kind}.log`,date:logs.date,size:100,mtime:1}))
 const ok=(data)=>({ok:true,status:200,data,etag:'"1"'}),failure=code=>({ok:false,status:503,error:{code}})
@@ -251,15 +251,59 @@ test('automatic selection does not guess arbitrary module filenames and respects
  assert.deepEqual(new Set(picked.selected.map(x=>x.log_type)),new Set(['sequence','submodule','alarm']))
  assert.equal(chooseSamples(many,[],true,3).selected.length,3)
 })
-test('-313: picks stay within 4 MiB per file and 16 MiB in all, and the selection shows its bytes',async()=>{
- const f=fixture(),four=PROPOSAL_FILE_BYTES,extra=[1,2].map(n=>({...files[0],source_file:`20261015/sequence${n}.log`}))
+test('maximum alarm and total bytes are accepted by automatic and manual selection',async()=>{
+ const f=alarmFixture(),largeAlarm={...f.alarmFile,size:PROPOSAL_ALARM_FILE_BYTES}
+ const extraAlarm={...largeAlarm,source_file:'20261015/alarm_extra.log',size:8*1024*1024}
+ const moduleFiles=files.slice(0,2).map(file=>({...file,size:PROPOSAL_FILE_BYTES}))
+ f.api.listCatalogFiles=async input=>ok({items:input.query.source==='alarm'?[largeAlarm,extraAlarm]:moduleFiles,page:{provisional:false}})
+ await f.model.loadAll();f.model.edit({name:'candidate'})
+ await f.model.autoSelect()
+ assert.equal(f.model.selectedBytes(),PROPOSAL_TOTAL_BYTES)
+ assert.equal(f.model.snapshot().selected.filter(file=>file.log_type==='alarm').length,2)
+ assert.equal(f.model.reason(),'')
+ assert.equal(await f.model.propose(),'candidate-v1')
+ assert.equal(f.calls.find(([name])=>name==='propose')[1].body.samples.files.length,4)
+ f.model.remove(f.model.snapshot().selected)
+ f.model.choose(largeAlarm,'alarm','alarm')
+ assert.equal(f.model.selectedBytes(),PROPOSAL_ALARM_FILE_BYTES)
+ assert.equal(f.model.assign([{...extraAlarm,source:'alarm'}],'alarm'),true)
+ for(const [i,kind] of ['sequence','submodule'].entries())f.model.choose(moduleFiles[i],kind)
+ assert.equal(f.model.selectedBytes(),PROPOSAL_TOTAL_BYTES)
+ assert.equal(f.model.snapshot().error,'');f.model.dispose()
+})
+
+test('one byte above the alarm limit is rejected by auto, individual and batch selection',async()=>{
+ const f=alarmFixture(),tooLarge={...f.alarmFile,size:PROPOSAL_ALARM_FILE_BYTES+1}
+ f.api.listCatalogFiles=async input=>ok({items:input.query.source==='alarm'?[tooLarge]:files.slice(0,2),page:{provisional:false}})
+ await f.model.loadAll();await f.model.autoSelect()
+ assert.equal(f.model.snapshot().selected.some(file=>file.log_type==='alarm'),false)
+ assert.match(f.model.snapshot().selectionNote,/1개 제외/)
+ f.model.choose(tooLarge,'alarm','alarm');assert.match(f.model.snapshot().error,/Alarm 파일당 16 MiB/)
+ assert.equal(f.model.assign([{...tooLarge,source:'alarm'}],'alarm'),false)
+ assert.equal(f.model.snapshot().selected.some(file=>file.log_type==='alarm'),false)
+ f.model.dispose()
+})
+
+test('an additional byte above the total limit is excluded without losing the maximum alarm',()=>{
+ const file=(name,size,source='module')=>({...files[0],source_file:name,size,source,source_root:source==='alarm'?'alarm':'PM1'})
+ const inputs=[file('sequence.log',PROPOSAL_FILE_BYTES),file('submodule.log',PROPOSAL_FILE_BYTES),
+  file('alarm.log',PROPOSAL_ALARM_FILE_BYTES,'alarm'),file('alarm_extra.log',8*1024*1024,'alarm')]
+ const initial=chooseSamples(inputs,[],true,500)
+ assert.equal(initial.bytes,PROPOSAL_TOTAL_BYTES)
+ const result=chooseSamples([...inputs,file('alarm_last.log',1,'alarm')],initial.selected,true,500)
+ assert.equal(result.bytes,PROPOSAL_TOTAL_BYTES);assert.equal(result.omitted,1)
+ assert.deepEqual(result.selected,initial.selected)
+})
+
+test('non-alarm picks stay within 4 MiB per file and 32 MiB in all, and the selection shows its bytes',async()=>{
+ const f=fixture(),four=PROPOSAL_FILE_BYTES,extra=[1,2,3,4,5,6].map(n=>({...files[0],source_file:`20261015/sequence${n}.log`}))
  f.api.listCatalogFiles=async()=>ok({items:[{...files[0],size:four+1},...files.slice(1).map(file=>({...file,size:four})),...extra.map(file=>({...file,size:four}))],page:{provisional:false}})
  await f.model.loadAll();f.model.choose(files[0],'sequence');assert.match(f.model.snapshot().error,/4 MiB/);assert.equal(f.model.snapshot().selected.length,0)
- f.model.choose(files[1],'submodule');f.model.choose(files[2],'alarm');f.model.choose(extra[0],'sequence');f.model.choose(extra[1],'sequence')
- assert.equal(f.model.selectedBytes(),PROPOSAL_TOTAL_BYTES);assert.equal(f.model.snapshot().selected.length,4)           // exactly 16 MiB is allowed
- f.api.listCatalogFiles=async()=>ok({items:[...files.slice(1),...extra,{...files[0],source_file:'20261015/sequence3.log'}].map(file=>({...file,size:four})),page:{provisional:false}})
+ f.model.choose(files[1],'submodule');f.model.choose(files[2],'alarm');for(const file of extra)f.model.choose(file,'sequence')
+ assert.equal(f.model.selectedBytes(),PROPOSAL_TOTAL_BYTES);assert.equal(f.model.snapshot().selected.length,8)           // exactly 32 MiB is allowed
+ f.api.listCatalogFiles=async()=>ok({items:[...files.slice(1),...extra,{...files[0],source_file:'20261015/sequence7.log'}].map(file=>({...file,size:four})),page:{provisional:false}})
  await f.model.load('module','next')
- assert.equal(f.model.assign([{source:'module',source_root:'PM1',source_file:'20261015/sequence3.log'}],'sequence'),false);assert.match(f.model.snapshot().error,/16 MiB/)
+ assert.equal(f.model.assign([{source:'module',source_root:'PM1',source_file:'20261015/sequence7.log'}],'sequence'),false);assert.match(f.model.snapshot().error,/32 MiB/)
 })
 test('-313: one proposal per module and date outlives its dialog; the result and start time stay until reviewed',async()=>{
  const f=fixture(),first=proposalFor(f.api,logs);assert.equal(proposalFor(f.api,logs),first);assert.equal(keptProposal(logs),first)

@@ -127,7 +127,11 @@ def test_too_large_file_is_refused_before_reading(log, monkeypatch):
     with pytest.raises(engine.FileTooLarge):
         parse_file(path, source_root="Module1", source_file=log_file.source_file, log_profile=SUBMODULE,
                    profile_version=PROFILE.version_id, pm="Module1")
-    # 앞 N줄만 읽는 빠른 확인도 막는다. 줄바꿈이 없는 파일이면 첫 '줄'이 파일 전체라서다
+    # A preview may read the first two rows of a larger file, within the same byte budget.
+    events, _ = parse_file(path, source_root="Module1", source_file=log_file.source_file, log_profile=SUBMODULE,
+                          profile_version=PROFILE.version_id, pm="Module1", max_lines=2)
+    assert len(events) == 2
+    path.write_bytes(b'x' * (engine.MAX_FILE_BYTES + 1))
     with pytest.raises(engine.FileTooLarge):
         parse_file(path, source_root="Module1", source_file=log_file.source_file, log_profile=SUBMODULE,
                    profile_version=PROFILE.version_id, pm="Module1", max_lines=2)
