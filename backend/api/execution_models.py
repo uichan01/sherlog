@@ -166,6 +166,8 @@ class JobSummary(ApiModel):
     results_available: bool
     wafer_tiles: WaferTiles
     unlinked_execution_count: int = Field(ge=0)
+    # -582: the tile each wafer run was counted under, so the screen filters rows by the same rule as wafer_tiles
+    wafer_states: dict[str, Literal['interrupted', 'attention', 'clear', 'unknown']]
     process_counts: ProcessCounts
     # -580: files of a known log type the job could not use (over the size cap, unreadable alarm, ...)
     excluded_file_count: int = Field(ge=0)

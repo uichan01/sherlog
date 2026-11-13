@@ -3,6 +3,12 @@ import type { ApiJobProgress, ApiJobSummary, ApiExecution, ApiExecutionPage, Api
 import { explainError } from '../../components/error-info.ts'
 
 export type ResultApi=Pick<BackendApi,'getJobSummary'|'listExecutions'|'getExecution'|'getTimeline'|'getEvent'|'getSource'>
+export type WaferTile='all'|'stopped'|'warning'|'normal'
+const tileStates={stopped:'interrupted',warning:'attention',normal:'clear'} as const
+// -582: a wafer tile shows the rows of the wafers it counted (BE wafer_states), not a guess from one row's end/pairing status.
+// A row with no wafer (an unlinked POST or PROC) is in no tile, so it shows only under 'all'.
+export const inWaferTile=(row:Pick<ApiExecution,'wafer_run_id'>,tile:WaferTile,states:ApiJobSummary['wafer_states']|undefined)=>
+  tile==='all'||(row.wafer_run_id!==null&&states?.[row.wafer_run_id]===tileStates[tile])
 export type ExecutionQuery=NonNullable<BackendOperations['listExecutions']['input']['query']>
 export type TimelineFilters=Omit<BackendOperations['getTimeline']['input']['query'],'execution_id'|'cursor'|'anchor_event_id'|'limit'>
 interface Reads {summary:ApiJobSummary;executions:ApiExecutionPage;detail:ApiExecution;children:ApiExecutionPage;timeline:ApiTimeline;event:ApiEventDetail;source:ApiSourceExcerpt}
