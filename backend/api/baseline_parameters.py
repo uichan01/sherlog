@@ -7,13 +7,14 @@ from api.settings_service import find_module
 
 def discover(service, unit, body, settings):
     module = find_module(settings, body.module_id)
-    if load_profile(row_for(unit, body.profile_version)).status != 'approved':
+    profile = load_profile(row_for(unit, body.profile_version))
+    if profile.status != 'approved':
         reject('PROFILE_NOT_APPROVED', 'profile_version', 'approved_required')
     remaining, found = MAX_EVENTS, {}
     for sample in sorted(body.samples, key=lambda s: (s.job_id, s.execution_id)):
         if not sample.included:
             continue
-        observations, rows = service._sample(unit, sample, body, module.pm, remaining, parameters=True)
+        observations, rows = service._sample(unit, sample, body, module.pm, remaining, profile=profile, parameters=True)
         remaining -= len(rows)
         raw = {row['event_id']: row for row in rows}
         for observation in observations:

@@ -274,6 +274,33 @@ def files_in_range(template: str, start: str, end: str, profile: ParsingProfile,
     return files
 
 
+def source_file_window(template: str, source_file: str, profile: ParsingProfile,
+                       log_type: str) -> Optional[Tuple[datetime, datetime]]:
+    """Recover a saved file's catalog time slot without reopening the source."""
+    if DATE_TOKEN not in template:
+        return None
+    relative = os_path(template).relative_to(root_dir(template)).as_posix()
+    pattern = re.escape(relative).replace(re.escape(DATE_TOKEN), r"(\d{8})")
+    match = re.fullmatch(pattern + r"(?:/[^/]+)?", source_file)
+    if match is None:
+        return None
+    try:
+        day = datetime.strptime(match[1], "%Y%m%d")
+    except ValueError:
+        return None
+    kind, groups, _ = _classify(profile, PurePosixPath(source_file).name)
+    if kind != log_type:
+        return None
+    hour = groups.get("hour")
+    try:
+        if hour is None:
+            return day, day + timedelta(days=1)
+        start = day.replace(hour=int(hour))
+        return start, start + timedelta(hours=1)
+    except OverflowError:
+        return None
+
+
 def summarize_day(date: str, files: List[LogFile], process_events: List[ParsedEvent]) -> DaySummary:
     times = [e.ts for e in process_events if e.ts]
     recipes = {e.attrs["recipe"] for e in process_events if e.event_type is EventType.PROCESS_RUN and "recipe" in e.attrs}
