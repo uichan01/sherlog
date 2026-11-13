@@ -2,8 +2,6 @@ import type { ApiPatchStepRow } from '../../../../shared/api-types.ts'
 
 export const patchChanges = { added: '새로 생김', removed: '사라짐', increased: '증가', decreased: '감소', same: '변화 없음' }
 export type PatchChange = keyof typeof patchChanges
-export type PatchBand = 'none' | 'orange' | 'red' | 'unavailable'
-export const patchBands: Record<PatchBand, string> = { none: '차이 작음', orange: '주의', red: '큰 차이', unavailable: '비교 불가' }
 
 export function patchWarning(value: string): string {
   if (value === 'profile_changed') return 'A·B 프로파일 다름'
@@ -19,12 +17,6 @@ export function patchWarning(value: string): string {
 const rank: Record<PatchChange, number> = { added: 0, removed: 1, increased: 2, decreased: 2, same: 3 }
 export const byChange = <T extends { change: PatchChange }>(rows: T[]) => rows.map((row, i) => ({ row, i })).sort((a, b) => rank[a.row.change] - rank[b.row.change] || a.i - b.i).map(x => x.row)
 
-// 결과를 받은 뒤 사용자가 고친 경계로 다시 칠한다(재분석 없음). 서버가 비교하지 못한 칸(%가 null)은 그대로 비교 불가
-export function patchBand(row: Pick<ApiPatchStepRow, 'delta_percent'>, orange: number, red: number): PatchBand {
-  if (row.delta_percent === null) return 'unavailable'
-  const size = Math.abs(row.delta_percent)
-  return size >= red ? 'red' : size >= orange ? 'orange' : 'none'
-}
 // 공정 전체를 먼저, Step 번호와 반복 회차를 숫자 오름차순으로 표시한다.
 // 번호가 없는 항목은 끝에 두고, 같은 순위의 항목은 응답 순서를 유지한다.
 export const byStepOrder = (rows: ApiPatchStepRow[]) => {

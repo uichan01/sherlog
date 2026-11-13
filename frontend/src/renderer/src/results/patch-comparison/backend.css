@@ -159,9 +159,6 @@
 .backend-patch-runs .patch-table-scroll { max-height:320px; }
 .backend-patch-runs .sl-table { min-width:0; }
 .backend-patch .patch-panel header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--space-3); }
-.backend-patch-limits { display:flex; flex:0 1 auto; flex-wrap:wrap; justify-content:flex-end; gap:var(--space-3); max-width:100%; }
-.backend-patch-limits label { display:flex; align-items:center; gap:var(--space-2); white-space:nowrap; }
-.backend-patch-limits input { box-sizing:border-box; width:5.25rem; min-width:5.25rem; padding-inline:12px; font-variant-numeric:tabular-nums; }
 .backend-patch .sl-table tr.is-new { background:var(--accent-weak); }
 .backend-patch .sl-table tbody th { color:var(--fg); font-weight:600; }
 
@@ -169,9 +166,6 @@
  .backend-patch-dashboard { grid-template-columns:minmax(0,1fr); }
  .backend-patch-secondary { position:static;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start; }
  .backend-patch-side-details { grid-column:1 / -1; }
-}
-@media(max-width:1400px) {
- .backend-patch-limits { flex-basis:100%; justify-content:flex-start; }
 }
 @media(max-width:900px) {
  .backend-patch-inputs,.backend-patch-primary,.backend-patch-secondary { grid-template-columns:minmax(0,1fr); }
