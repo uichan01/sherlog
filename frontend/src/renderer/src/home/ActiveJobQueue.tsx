@@ -11,6 +11,7 @@ import { runPlace, shownRuns, useProposalRuns, useWatch, type OpenRun } from '..
 import { runId, type JobWatchModel } from '../components/jobWatch.ts'
 import { cancelProposal } from '../parsing-profile/backend/proposalModel.ts'
 import type { BackendHistoryModel } from './backendHistory.ts'
+import { ErrorNotice } from '../components/ErrorNotice'
 import './backend-history.css'
 
 // -528: the queue holds two kinds of background work under their own subheadings (an empty one is hidden):
@@ -50,7 +51,7 @@ export function ActiveJobQueue({model,watch,onOpen,onOpenRun}:{model:BackendHist
   const dismissButton=(label:string,dismiss:()=>void)=><Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon-sm" aria-label={label} onClick={()=>{dismiss();heading.current?.focus()}}><XIcon aria-hidden="true"/></Button></TooltipTrigger><TooltipContent>목록에서 지우기</TooltipContent></Tooltip>
   const endedBadge=(failed:boolean)=><Badge variant="outline" className={`job-state ${failed?'is-fail':'is-done'}`}>{failed?'실패':'완료'}</Badge>
   return <Card className="home-job-queue" role="region" aria-label="진행·대기 중인 분석">
-    {(state.queueError||openError)&&<p role="alert" className="home-queue-error">{openError||state.queueError}</p>}
+    {(state.queueError||openError)&&<ErrorNotice className="home-queue-error" text={openError||state.queueError}/>}
     {(activeRows.length>0||finished.length>0)&&<section className="home-queue-group" aria-label="로그 분석">
       <h2 ref={heading} tabIndex={-1} className="home-queue-group-title">로그 분석</h2>
       <ul className="home-queue-list">{[...running,...queued].map(job=>{
@@ -87,7 +88,7 @@ export function ActiveJobQueue({model,watch,onOpen,onOpenRun}:{model:BackendHist
         </li>
       })}</ul>
     </section>}
-    <Dialog open={Boolean(cancelId)} onOpenChange={value=>{if(!value&&!state.cancelling)setCancelId('')}}><DialogContent onCloseAutoFocus={restoreFocus} showCloseButton={!state.cancelling} onEscapeKeyDown={event=>{if(state.cancelling)event.preventDefault()}} onPointerDownOutside={event=>{if(state.cancelling)event.preventDefault()}}><DialogHeader><DialogTitle>분석 취소</DialogTitle><DialogDescription>{target?`${target.equipment_id} / ${target.pm} / ${formatDate(target.target_date)}`:'작업 상태 변경됨'}</DialogDescription></DialogHeader>{cancelError&&<p role="alert" className="home-queue-error">{cancelError}</p>}<DialogFooter><Button variant="outline" disabled={Boolean(state.cancelling)} onClick={()=>setCancelId('')}>계속 유지</Button><Button disabled={!target||Boolean(state.cancelling)} onClick={()=>void cancel()}>{state.cancelling?'취소 요청 중…':'분석 취소'}</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={Boolean(cancelId)} onOpenChange={value=>{if(!value&&!state.cancelling)setCancelId('')}}><DialogContent onCloseAutoFocus={restoreFocus} showCloseButton={!state.cancelling} onEscapeKeyDown={event=>{if(state.cancelling)event.preventDefault()}} onPointerDownOutside={event=>{if(state.cancelling)event.preventDefault()}}><DialogHeader><DialogTitle>분석 취소</DialogTitle><DialogDescription>{target?`${target.equipment_id} / ${target.pm} / ${formatDate(target.target_date)}`:'작업 상태 변경됨'}</DialogDescription></DialogHeader>{cancelError&&<ErrorNotice className="home-queue-error" text={cancelError}/>}<DialogFooter><Button variant="outline" disabled={Boolean(state.cancelling)} onClick={()=>setCancelId('')}>계속 유지</Button><Button disabled={!target||Boolean(state.cancelling)} onClick={()=>void cancel()}>{state.cancelling?'취소 요청 중…':'분석 취소'}</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={Boolean(stopKey)} onOpenChange={value=>{if(!value&&!stopping)setStopKey('')}}><DialogContent onCloseAutoFocus={restoreFocus} showCloseButton={!stopping} onEscapeKeyDown={event=>{if(stopping)event.preventDefault()}} onPointerDownOutside={event=>{if(stopping)event.preventDefault()}}><DialogHeader><DialogTitle>생성을 멈출까요?</DialogTitle><DialogDescription>{stopTarget?`${stopTarget.state.name} · 지금까지 만든 내용은 저장되지 않아요`:'이미 끝난 생성이에요'}</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" disabled={stopping} onClick={()=>setStopKey('')}>계속 생성</Button><Button disabled={!stopTarget?.model.canCancel()||stopping} onClick={()=>void stop()}>{stopping?'멈추는 중…':'멈추기'}</Button></DialogFooter></DialogContent></Dialog>
   </Card>
 }

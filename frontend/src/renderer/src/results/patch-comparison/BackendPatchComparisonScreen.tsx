@@ -10,6 +10,7 @@ import { SelectableTableRow } from '../../components/ui/selectable-table-row'
 import { patchBlocked, patchModel, patchOptions, patchScope, type PatchSide } from './backendModel.ts'
 import { watchDeletedAnalyses } from '../deletedAnalyses.ts'
 import { byChange, byStepOrder, patchBand, patchBands, patchChanges as changes, patchPercent, patchReason, patchSeconds, patchWarning, stepLabel, type PatchChange } from './presentation.ts'
+import { ErrorNotice } from '../../components/ErrorNotice'
 import './style.css'
 import './backend.css'
 
@@ -68,7 +69,7 @@ export function BackendPatchComparisonScreen({api,job,refreshRequest=0}:{api:Bac
    <div className="backend-patch-picker-actions">{s.jobs?.page.previous_cursor&&<Button variant="outline" disabled={s.busy} onClick={()=>void model.jobs(s.jobs!.page.previous_cursor!)}>이전 목록</Button>}{s.jobs?.page.next_cursor&&<Button variant="outline" disabled={s.busy} onClick={()=>void model.jobs(s.jobs!.page.next_cursor!)}>다음 목록</Button>}<Button disabled={s.busy||!!blocked} onClick={async()=>{if(await model.compare()){setPickerOpen(false);setJump(n=>n+1)}}}>패치 비교 실행</Button></div>
    {blocked&&s.before&&s.after&&s.scope&&<p className="backend-patch-blocked" role="status">{blocked}</p>}{s.jobs&&!s.jobs.items.length&&<p>완료한 전체 분석 없음</p>}</div>
   </Card>
-  {s.busy&&<p className="backend-patch-status" role="status">조회 중</p>}{s.error&&<p className="backend-patch-error" role="alert">{s.error}</p>}
+  {s.busy&&<p className="backend-patch-status" role="status">조회 중</p>}{s.error&&<ErrorNotice className="backend-patch-error" text={s.error}/>}
   {result&&<section ref={resultHeading} tabIndex={-1} className="backend-patch-results" aria-label="패치 비교 결과">
    {!!result.warnings.length&&<div className="patch-disclosure backend-patch-notice" role="note"><InfoIcon aria-hidden="true"/><div>
     <p className="backend-patch-notice-warning" role="region" aria-label="패치 비교 경고"><strong>확인할 점</strong> {result.warnings.map(x=>patchWarning(x)).join(' · ')}</p>

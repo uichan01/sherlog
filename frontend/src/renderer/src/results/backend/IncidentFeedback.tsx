@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button'
 import { Badge } from '../../components/ui/badge'
 import { IncidentFeedbackModel, type FeedbackApi, type FeedbackAction } from './feedbackModel.ts'
 import { classifications } from './followupModel.ts'
+import { ErrorNotice } from '../../components/ErrorNotice'
 import './feedback.css'
 
 const labels = { confirmed: '확인함', irrelevant: '관련 없음', note: '메모', classification_override: '사용자 분류 수정' }
@@ -24,7 +25,7 @@ export function IncidentFeedback({ api, jobId, incidentId }: { api: FeedbackApi;
     {decision && <p className="incident-feedback-decision"><span>최근 판단</span><Badge variant="outline">{labels[decision.action]}</Badge>{state.needsRefresh && <span className="caption">새로 확인 필요</span>}</p>}
     {state.loading && <p role="status">판단 이력 조회 중…</p>}
     {!state.loading && !state.needsRefresh && !writable && !state.saving && <p role="status">분석 완료 후 기록 가능</p>}
-    {state.error && <p role="alert" className="incident-feedback-error">{state.error}</p>}
+    {state.error && <ErrorNotice className="incident-feedback-error" text={state.error}/>}
     <div className="incident-feedback-actions"><Button variant="outline" disabled={!writable} onClick={() => void save('confirmed')}><CheckCheckIcon aria-hidden="true"/>확인함</Button><Button variant="outline" disabled={!writable} onClick={() => void save('irrelevant')}><XCircleIcon aria-hidden="true"/>관련 없음</Button></div>
     <label htmlFor={noteId}>검토 메모 <span className="caption">최대 2000자</span></label>
     <textarea ref={input} id={noteId} value={state.note} maxLength={4000} aria-invalid={Boolean(state.noteError)} aria-describedby={state.noteError ? errorId : undefined} disabled={state.saving} onChange={event => model.setNote(event.target.value)}/>

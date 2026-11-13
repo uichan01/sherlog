@@ -4,6 +4,7 @@ import type { BackendApi } from '../../../../shared/backend.ts'
 import { Button } from '../../components/ui/button'
 import { extendSource, type Direction } from './SourceWindow'
 import { explainError } from '../../components/error-info.ts'
+import { ErrorNotice } from '../../components/ErrorNotice'
 
 type Load<T>={data:T|null;loading:boolean;error:string}
 type Props={api:BackendApi;eventId:string;event:Load<ApiEventDetail>;source:Load<ApiSourceExcerpt>;onEvent:(id:string)=>void;retry:()=>void}
@@ -13,7 +14,7 @@ const linkLabel=(id:string)=>{const index=id.lastIndexOf(':');return index<0?fil
 export function TimelineSourceEvidence(props:Props){
   return <section role="region" aria-label="실제 이벤트·원문 근거" className="timeline-source-evidence">
     {(props.event.loading||props.source.loading)&&<p role="status">원문을 불러오는 중…</p>}
-    {(props.event.error||props.source.error)&&<div role="alert"><p>{props.event.error||props.source.error}</p><Button variant="outline" onClick={props.retry}>원문 다시 조회</Button></div>}
+    {(props.event.error||props.source.error)&&<div role="alert"><ErrorNotice announce={false} text={props.event.error||props.source.error}/><Button variant="outline" onClick={props.retry}>원문 다시 조회</Button></div>}
     {props.event.data&&<>
       <div className="source-identity"><strong title={props.event.data.record.event.source_file}>{fileName(props.event.data.record.event.source_file)}</strong><span>{props.event.data.record.event.line_no}행</span><time>{props.event.data.record.event.ts??'시각 정보 없음'}</time></div>
       {props.event.data.record.event.parse_status!=='ok'&&<p role="status">일부 항목 읽기 실패 {props.event.data.record.event.unparsed_reason}</p>}
@@ -67,7 +68,7 @@ function SourceLines({api,initial,retry}:{api:BackendApi;initial:ApiSourceExcerp
   function more(){const node=scroll.current;if(!node||error||blocked)return;if(node.scrollTop<18)void load('before');else if(node.scrollHeight-node.clientHeight-node.scrollTop<18)void load('after')}
   return <>
     <div className="source-window-toolbar"><span>{lines[0]?.line_no}–{lines.at(-1)?.line_no}행{pages.some(page=>page.state==='appended')?' · 추가 기록 있음':''}</span><Button variant="outline" size="sm" onClick={retry}>선택한 행으로</Button></div>
-    {error&&<div className="source-page-error" role="alert"><p>{error}</p><Button variant="outline" size="sm" onClick={retry}>처음부터 다시 조회</Button>{!blocked&&<Button variant="outline" size="sm" onClick={()=>{setError('');void load(scroll.current&&scroll.current.scrollTop<18?'before':'after')}}>추가 행 다시 조회</Button>}</div>}
+    {error&&<div className="source-page-error" role="alert"><ErrorNotice announce={false} text={error}/><Button variant="outline" size="sm" onClick={retry}>처음부터 다시 조회</Button>{!blocked&&<Button variant="outline" size="sm" onClick={()=>{setError('');void load(scroll.current&&scroll.current.scrollTop<18?'before':'after')}}>추가 행 다시 조회</Button>}</div>}
     {!blocked&&<>
       <div ref={scroll} className="actual-source source-window" role="region" aria-label="실제 원문 행" aria-busy={busy!==null} tabIndex={0} onScroll={more}>
         {lines.map(line=><div key={line.line_no} data-line-no={line.line_no} className={line.is_target?'is-target':''}><span>{line.line_no}</span><code>{line.text}</code></div>)}

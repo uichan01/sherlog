@@ -10,6 +10,7 @@ import { Badge } from '../../components/ui/badge'
 import { AnalysisFooter } from '../../components/AnalysisWizard'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog'
 import { ValidationSummary } from './ValidationSummary'
+import { ErrorNotice } from '../../components/ErrorNotice'
 import './proposal.css'
 
 export function BackendProfileReview({model,onBack,onRepropose}:{model:BackendProfileModel;onBack:()=>void;onRepropose:()=>void}) {
@@ -48,7 +49,7 @@ export function BackendProfileReview({model,onBack,onRepropose}:{model:BackendPr
     ].map(([label,value,tone])=><Card key={label} className={tone}><span className="caption">{label}</span><strong>{value}</strong></Card>)}</div>
     <div className="backend-profile-toolbar"><label className="profile-review-kind"><span>로그 종류</span><SherlogSelect aria-label="검토 로그 종류" value={group.log_type} disabled={locked} onChange={event=>{setKind(event.target.value);setRuleId('$header')}}>{profile.log_types.map(item=><option key={item.log_type} value={item.log_type}>{item.log_type}</option>)}</SherlogSelect></label></div>
     {!state.fresh&&report&&<p role="status" className="caption">다시 검증 필요</p>}
-    {state.error&&<p role="alert">{state.error}{!state.fresh&&!busy&&!state.conflict&&<Button variant="outline" size="sm" onClick={()=>void model.validate()}>다시 검사</Button>}</p>}
+    {state.error&&<div role="alert"><ErrorNotice announce={false} text={state.error}/>{!state.fresh&&!busy&&!state.conflict&&<Button variant="outline" size="sm" onClick={()=>void model.validate()}>다시 검사</Button>}</div>}
     {reason!==undefined&&<Card className="proposal-reason" key={group.log_type} role="region" aria-label="선정 근거"><details><summary className="title-3">규칙 선정 근거</summary><div className="proposal-reason-content">{Array.isArray(reason)?<ul>{reason.map((item,index)=><li key={index}>{typeof item==='string'?item:JSON.stringify(item)}</li>)}</ul>:<p>{typeof reason==='string'?reason:JSON.stringify(reason)}</p>}</div></details></Card>}
     <div className="proposal-review-columns">
       <Card className="proposal-rules proposal-rule-catalog" role="region" aria-label="후보 추출 규칙"><h3 className="title-3">추출 규칙</h3><div className="proposal-rule-list"><button type="button" disabled={locked} aria-pressed={header} onClick={()=>setRuleId('$header')}><strong>시각·헤더</strong><code>{group.header.regex}</code></button>{group.rules.map(item=>{const result=kindReport?.rules.find(row=>row.rule_id===item.id);return <button type="button" key={item.id} disabled={locked} aria-pressed={!header&&ruleId===item.id} onClick={()=>setRuleId(item.id)}><strong>{item.id}</strong><span className="caption">{item.event_type}{trial?'':` · ${result?`${result.passed}/${result.hits} 일치 표본 읽음`:'검증 전'}`}</span><code>{item.regex}</code>{result?.review?.length?<span className="proposal-rule-warning">검토 필요</span>:null}</button>})}</div>

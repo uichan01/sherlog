@@ -3,6 +3,7 @@ import { ArrowRightIcon, GripVerticalIcon, XIcon } from 'lucide-react'
 import type { ApiSampleFile } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { ProposalModel, proposalKinds, sampleKey, MAX_PROPOSAL_FILES, type SampleRef, type SampleSource } from './proposalModel.ts'
+import { ErrorNotice } from '../../components/ErrorNotice'
 
 type Kind=ApiSampleFile['log_type']
 const labels={sequence:'Sequence',submodule:'Submodule',alarm:'Alarm'}
@@ -54,7 +55,7 @@ export function ProposalSamplePicker({model,state,disabled}:{model:ProposalModel
           <Button variant="outline" size="sm" className="proposal-auto-select" disabled={locked||loading||state.alarmConfigured===null} onClick={()=>void model.autoSelect()}>{state.selecting?'표본 선택 중…':'표본 자동 선택'}</Button>
         </div>
         <label className="proposal-file-search">현재 페이지에서 파일 검색<input aria-label="현재 페이지에서 파일 검색" type="search" value={search} disabled={locked} onChange={event=>setSearch(event.target.value)}/></label>
-        {catalog.error&&<p className="proposal-catalog-error" role="alert">{catalog.error}</p>}
+        {catalog.error&&<ErrorNotice className="proposal-catalog-error" text={catalog.error}/>}
         <label className="proposal-check-all"><input type="checkbox" aria-label="현재 페이지의 미선택 파일 모두 체크" checked={allChecked} disabled={locked||catalog.loading||!available.length} onChange={event=>setChecked(event.target.checked?available.map(sampleKey):[])}/>현재 페이지 모두 체크 <span className="caption">{refs.length}개 체크</span></label>
         <div className="proposal-add-buttons">{proposalKinds.filter(kind=>allowed([{source,source_root:'',source_file:''}],kind)).map(kind=><Button variant="outline" size="sm" key={kind} disabled={locked||catalog.loading||!refs.length} onClick={()=>add(refs,kind)}><ArrowRightIcon aria-hidden="true" size={14}/>{labels[kind]}에 추가</Button>)}</div>
         <ul className="proposal-file-list" aria-label={source==='alarm'?'사용 가능한 알람 파일':'사용 가능한 모듈 파일'}>

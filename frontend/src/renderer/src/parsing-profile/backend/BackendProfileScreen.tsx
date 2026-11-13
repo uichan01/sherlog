@@ -110,8 +110,8 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
           <div className="profile-proposal-status-copy"><strong>AI 프로파일 생성 실패</strong><ErrorNotice announce={false} text={keptState.failed}/></div>
           <Button size="sm" variant="outline" onClick={reopenKept}>오류 확인<ArrowRightIcon aria-hidden="true"/></Button>
         </section>}
-        {state.listError && !chooserOpen && <p role="alert">{state.listError} 다시 조회 필요</p>}
-        {state.error && <Alert variant="destructive" role="alert"><AlertTitle>프로파일 요청 실패</AlertTitle><AlertDescription>{state.error}{record&&!busy&&!state.conflict&&<Button variant="outline" size="sm" onClick={()=>void model.validate(record.profile.source==='llm')}>표본 검사 다시 시도</Button>}</AlertDescription></Alert>}
+        {state.listError && !chooserOpen && <ErrorNotice text={state.listError}/>}
+        {state.error && <Alert variant="destructive" role="alert"><AlertTitle>프로파일 요청 실패</AlertTitle><AlertDescription><ErrorNotice announce={false} text={state.error}/>{record&&!busy&&!state.conflict&&<Button variant="outline" size="sm" onClick={()=>void model.validate(record.profile.source==='llm')}>표본 검사 다시 시도</Button>}</AlertDescription></Alert>}
         {!pendingAi&&<ValidationSummary value={validation||null} fresh={state.fresh}/>}
         {record && !pendingAi && <>
           {state.fresh&&state.live&&<>
@@ -149,7 +149,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
     </DialogContent></Dialog>
     {proposalDialog}{aiSetupDialog}
     <Dialog open={Boolean(removal)} onOpenChange={open=>{if(!open&&!state.working)setRemoval(null)}}><DialogContent className="backend-profile-dialog profile-delete-dialog" showCloseButton={!state.working} onCloseAutoFocus={event=>{event.preventDefault();/* -394: back to the row's 삭제, or to the list when the row is gone */(removeButton.current?.isConnected?removeButton.current:refreshButton.current?.isConnected?refreshButton.current:chooserButton.current)?.focus()}}><DialogHeader><DialogTitle>프로파일 삭제</DialogTitle><DialogDescription>{removal&&`${removal.row.name} v${removal.row.version}`}을 삭제합니다. 복구할 수 없습니다.</DialogDescription></DialogHeader>
-      {removal?.error&&<Alert variant="destructive" role="alert"><AlertTitle>삭제하지 않음</AlertTitle><AlertDescription>{removal.error}</AlertDescription></Alert>}
+      {removal?.error&&<Alert variant="destructive" role="alert"><AlertTitle>삭제하지 않음</AlertTitle><AlertDescription><ErrorNotice announce={false} text={removal.error}/></AlertDescription></Alert>}
       <DialogFooter><Button variant="outline" disabled={state.working} onClick={()=>setRemoval(null)}>{removal?.error?'닫기':'취소'}</Button>{!removal?.error&&<Button variant="destructive" disabled={state.working} onClick={async()=>{if(!removal)return;const error=await model.remove(removal.row);setRemoval(error?{...removal,error}:null)}}>{state.working?'삭제 중…':'삭제'}</Button>}</DialogFooter>
     </DialogContent></Dialog>
     <Dialog open={Boolean(confirmation)} onOpenChange={open=>{if(!open&&!busy)setConfirmation(null)}}>

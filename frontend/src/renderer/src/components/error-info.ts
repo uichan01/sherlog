@@ -6,6 +6,7 @@ export type ErrorInfo = { code: string; cause: string; message: string; action: 
 // -569: QUERY_BUDGET_EXCEEDED says which limit hit in details {field:'budget'}.
 const causes: Record<string, string> = {
   size_limit: '결과가 한도보다 많음', query_timeout: '결과 조회 시간 초과', path_timeout: '로그 경로 조회 시간 초과',
+  sample_timeout: '표본 파일 읽기 시간 초과', source_timeout: '원문 로그 읽기 시간 초과',
   validation_timeout: '프로파일 검증 시간 초과', trial_timeout: '전체 기간 시험 파싱 시간 초과',
 }
 // Machine reasons (snake_case codes) are for screens, not for people.
