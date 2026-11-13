@@ -222,12 +222,14 @@ export class ProposalModel {
       if(serial!==this.serial||this.disposed)return
       if(JSON.stringify(this.context(current))!==this.signature)throw Error(messages.SOURCE_CHANGED)
       const picked=chooseSamples(files,this.state.selected,Boolean(this.state.alarmConfigured),MAX_PROPOSAL_FILES)
-      const missing=proposalKinds.filter(k=>!picked.selected.some(f=>f.log_type===k))
+      const missing=this.requiredKinds().filter(k=>!picked.selected.some(f=>f.log_type===k))
+      const noAlarm=!picked.selected.some(f=>f.log_type==='alarm')&&!missing.includes('alarm')
       for(const file of files)if(picked.selected.some(f=>sampleKey(f)===sampleKey(file)))this.selectionSources.set(sampleKey(file),file.source)
       const note=`${picked.added}개 추가 · 전체 ${picked.selected.length}개`+
         (picked.unknown?` 종류 미확인 ${picked.unknown}개`:'')+
         (picked.oversize+picked.omitted?` 용량·개수 제한으로 ${picked.oversize+picked.omitted}개 제외.`:'')+
-        (missing.length?` ${missing.join('·')} 표본 필요`:'')
+        (missing.length?` ${missing.join('·')} 표본 필요`:'')+
+        (noAlarm?' 알람 표본 없이 알람 규칙 없는 후보를 만듭니다(분석할 때 알람 제외 동의 필요).':'')
       this.patch({selected:picked.selected,selecting:false,selectionNote:note})
     }catch(error){if(serial===this.serial)this.patch({selecting:false,error:error instanceof Error?error.message:'표본 자동 선택 실패'})}
   }
@@ -239,8 +241,13 @@ export class ProposalModel {
     if(s.alarmConfigured&&!s.catalogs.alarm.page)return '알람 파일 목록 조회 필요'
     if(!s.name.trim()||s.name.trim().length>200||!Number.isSafeInteger(s.version)||s.version<1)return '이름·버전 입력 필요'
     if(s.instructions.length>2000)return '추가 요청 2000자 이내'
-    if(!proposalKinds.every(kind=>s.selected.some(file=>file.log_type===kind)))return '종류별 표본 1개 이상 필요'
+    if(!this.requiredKinds().every(kind=>s.selected.some(file=>file.log_type===kind)))return '종류별 표본 1개 이상 필요'
     return ''
+  }
+  /** -572: Alarm is required only when the alarm folder lists files. A module with no alarm folder (or no alarm file that
+   *  day) still gets a candidate; validation then asks for the alarm-exclusion consent, as for a hand-written profile. */
+  requiredKinds():ApiSampleFile['log_type'][]{const s=this.state
+    return s.alarmConfigured&&s.catalogs.alarm.page?.items.length?[...proposalKinds]:['sequence','submodule']
   }
   async propose():Promise<string|null>{
     if(this.reason()||this.disposed)return null

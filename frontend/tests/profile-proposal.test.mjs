@@ -44,6 +44,22 @@ function alarmFixture(){
 }
 async function readyAlarm(f){await f.model.loadAll();f.model.edit({name:'candidate'});f.model.choose(files[0],'sequence');f.model.choose(files[1],'submodule');f.model.choose(f.alarmFile,'alarm','alarm')}
 
+test('-572: Alarm is required only when the alarm folder lists files',async()=>{
+ const plain=fixture();await plain.model.loadAll();plain.model.edit({name:'candidate'})        // no alarm folder
+ plain.model.choose(files[0],'sequence');plain.model.choose(files[1],'submodule')
+ assert.deepEqual(plain.model.requiredKinds(),['sequence','submodule']);assert.equal(plain.model.reason(),'')
+ assert.equal(await plain.model.propose(),'candidate-v1')
+ assert.deepEqual(plain.calls.find(([name])=>name==='propose')[1].body.samples.files.map(f=>f.log_type),['sequence','submodule'])
+ plain.model.dispose()
+ const listed=alarmFixture();await listed.model.loadAll();listed.model.edit({name:'candidate'})  // alarm folder with files
+ listed.model.choose(files[0],'sequence');listed.model.choose(files[1],'submodule')
+ assert.match(listed.model.reason(),/종류별 표본/);listed.model.dispose()
+ const empty=alarmFixture(),list=empty.api.listCatalogFiles                                      // alarm folder, nothing that day
+ empty.api.listCatalogFiles=async input=>input.query.source==='alarm'?ok({items:[],page:{provisional:false},total_files:0}):list(input)
+ await empty.model.loadAll();empty.model.edit({name:'candidate'});empty.model.choose(files[0],'sequence');empty.model.choose(files[1],'submodule')
+ assert.equal(empty.model.reason(),'');empty.model.dispose()
+})
+
 test('separate alarm references are forwarded unchanged; module files cannot impersonate the alarm root',async()=>{
  const f=alarmFixture();await readyAlarm(f)
  assert.equal(f.model.snapshot().catalogs.module.page.total_files,106)

@@ -15,7 +15,7 @@ from api.profile_repository import public_record, record_tag
 from api.profile_service import PROBE
 from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
                                   ProposalBudgetExceeded, ProposalInput)
-from api.proposal_rounds import (KINDS, affected_trial_kinds, checked_candidate, checked_repair, generation_usage,
+from api.proposal_rounds import (affected_trial_kinds, checked_candidate, checked_repair, generation_usage,
                                  repair_trial_samples, trial_diagnostic, trial_feedback)
 from api.settings_service import invalid
 from parsing.catalog import root_dir
@@ -57,7 +57,7 @@ class ProposalService:
         self.progress_state = {'progress_id':body.progress_id, 'status':status, 'stage':stage,
             'percent':max(percent, previous['percent'] if previous else 0),
             'completed_kinds':completed_kinds if completed_kinds is not None else previous['completed_kinds'] if previous else 0,
-            'total_kinds':3, 'repair_attempt':repair_attempt if repair_attempt is not None else previous['repair_attempt'] if previous else 0,
+            'total_kinds':len({file.log_type for file in body.samples.files}), 'repair_attempt':repair_attempt if repair_attempt is not None else previous['repair_attempt'] if previous else 0,
             'max_repair_attempts':FULL_TRIAL_REPAIRS}
 
     def progress(self, progress_id):
@@ -228,8 +228,9 @@ class ProposalService:
         file_kinds,owners=source_file_context(samples,dict(selected_pm=snapshot['module'].pm,
                                                           pm_aliases=snapshot['aliases']))
         profiles={kind.log_type:previous.model_copy(update={'log_types':[kind]}) for kind in previous.log_types}
-        updated_outputs=dict(zip(KINDS,outputs))
-        updated_counts=dict(zip(KINDS,counts))
+        kinds=[sample.log_type for sample in samples]  # -572: Alarm may be absent
+        updated_outputs=dict(zip(kinds,outputs))
+        updated_counts=dict(zip(kinds,counts))
         for sample in samples:
             kind=sample.log_type
             if kind not in affected:
@@ -255,8 +256,8 @@ class ProposalService:
             profiles[kind]=revised
             updated_outputs[kind]=output
             updated_counts[kind]=output.attempts[0].counted_input_tokens
-        merged=previous.model_copy(update={'log_types':[profiles[kind].log_types[0] for kind in KINDS]})
-        return merged,[updated_outputs[kind] for kind in KINDS],[updated_counts[kind] for kind in KINDS]
+        merged=previous.model_copy(update={'log_types':[profiles[kind].log_types[0] for kind in kinds]})
+        return merged,[updated_outputs[kind] for kind in kinds],[updated_counts[kind] for kind in kinds]
 
     async def propose(self, body):
         if self.closed or self.active or self.provider_tasks:
@@ -305,7 +306,7 @@ class ProposalService:
                                 outputs={kind:dict(usage=None,attempts=[]) for kind in affected}))
                             break
                     generation_rounds.append(dict(attempt=attempt,outputs={kind:output.model_dump(mode='json',
-                        exclude={'profile_json','reasons'}) for kind,output in zip(KINDS,outputs)
+                        exclude={'profile_json','reasons'}) for kind,output in zip([s.log_type for s in samples],outputs)
                         if attempt == 0 or kind in affected}))
                     self._progress(body, 'validating', 88)
                     after = await self._snapshot(body,profile)
@@ -382,7 +383,7 @@ class ProposalService:
                 'generated_at':datetime.now(timezone.utc).isoformat().replace('+00:00','Z'),
                 'policy':{'context_tokens':CONTEXT_TOKENS,'reserved_output_tokens':OUTPUT_TOKENS,
                     'sample_tokens':SAMPLE_TOKENS,'sample_counter':'DATA utf8-bytes/3 estimate',
-                    'counted_input_tokens':dict(zip(KINDS,counts)), 'seed':0,'validation_max_lines':200,
+                    'counted_input_tokens':dict(zip([s.log_type for s in samples],counts)), 'seed':0,'validation_max_lines':200,
                     'sample_validation_scope':'full_selected_sample',
                     'original_validation_scope':'first_200_physical_lines_per_selected_file',
                     'generation_full_trial_scope':'all_files_for_selected_period',

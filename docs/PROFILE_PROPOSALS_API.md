@@ -111,7 +111,7 @@ FE는 기존 `listCatalogFiles`를 모듈용(`source` 생략 또는 `module`)과
 
 instructions는 선택이며 기본 빈 문자열, 최대 2000자다. 원문 전체·키를 넣는 용도가 아니며 generation에 저장하지 않는다. API가 사용자 문장의 모든 비밀을 자동 식별하는 기능은 제공하지 않는다. 세션·Host·Origin과 공통 ErrorResponse를 사용하고 쿼리·추가 필드·중복 파일 참조를 거부한다.
 
-Sequence/Submodule/Alarm은 각각 최소 1개, 전체 최대 500개다. log_type은 사용자가 확인한 제안용 표본 종류이며 파일명으로 확정한 종류가 아니다. FE 자동 선택은 등록 경로·파일명 관례로 추천한 뒤 사용자가 수정할 수 있다. selection은 module_id로 받는다(이름·별칭 불가). Sequence/Submodule은 선택 PM 루트만, Alarm은 설정에 전용 alarm_root가 있으면 그 루트(source_root=alarm)만 사용한다. 전용 루트가 없으면 선택 PM 루트의 Alarm 파일을 사용한다.
+Sequence/Submodule은 각각 최소 1개, 전체 최대 500개다. Alarm은 선택이다(11-13 -572): 알람 파일이 없는 모듈은 Alarm 표본 없이 알람 규칙 없는 후보를 만들고, 검증에서 수동 등록 프로파일과 같은 알람 제외 동의(`ALARM_UNAVAILABLE_*`)를 받는다. FE는 알람 경로가 그날 파일을 보여 주면 Alarm 표본을 요구한다. 진행률의 `total_kinds`는 선택한 종류 수(2 또는 3)다. log_type은 사용자가 확인한 제안용 표본 종류이며 파일명으로 확정한 종류가 아니다. FE 자동 선택은 등록 경로·파일명 관례로 추천한 뒤 사용자가 수정할 수 있다. selection은 module_id로 받는다(이름·별칭 불가). Sequence/Submodule은 선택 PM 루트만, Alarm은 설정에 전용 alarm_root가 있으면 그 루트(source_root=alarm)만 사용한다. 전용 루트가 없으면 선택 PM 루트의 Alarm 파일을 사용한다.
 
 source_file은 등록 root_dir 기준 상대 경로이며 카탈로그에서 선택 날짜의 실제 파일과 일치해야 한다. 절대 경로·부모 이동·역슬래시·다른 PM/날짜 참조를 거부한다. 실제 경계 밖 링크도 거부한다. 설정·파일의 크기/수정 시각/식별 정보/읽기 권한을 표본 선택과 저장 전에 대조한다.
 

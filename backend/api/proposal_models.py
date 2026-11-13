@@ -22,8 +22,10 @@ class SampleSelection(Selection):
 
     @model_validator(mode='after')
     def complete_unique_selection(self):
-        if {file.log_type for file in self.files} != {'sequence', 'submodule', 'alarm'}:
-            raise ValueError('All three kinds are required.')
+        # -572: Alarm is optional. A module may have no alarm files; the candidate then has no alarm rules and
+        # validation asks for the same alarm-exclusion consent as a hand-written profile.
+        if not {'sequence', 'submodule'} <= {file.log_type for file in self.files}:
+            raise ValueError('Sequence and Submodule samples are required.')
         keys = [(file.source_root, file.source_file) for file in self.files]
         if len(keys) != len(set(keys)):
             raise ValueError('A file may be selected only once.')
