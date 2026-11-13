@@ -11,7 +11,7 @@ import { Card } from '../../components/ui/card'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
 import { BackendProfileModel, type BackendReadingSelection, type StatusFilter } from './model.ts'
-import { ValidationSummary, profileWarningLabel } from './ValidationSummary'
+import { ValidationSummary, ProfileWarningNote } from './ValidationSummary'
 import { Elapsed, ProposalDialog } from './ProposalDialog'
 import { forgetProposal, keptProposal } from './proposalModel.ts'
 import { BackendProfileReview } from './BackendProfileReview'
@@ -158,7 +158,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
         {confirmation==='warnings'&&<ul className="profile-warning-items">{state.live?.warnings.map(code=><li key={code}>{code==='UNKNOWN_FILES'?<>
           <strong>{unknownFiles.length?`분류하지 못한 파일이 ${unknownFiles.length}개 있음`:'분류하지 못한 파일이 있음'}</strong>
           {unknownFiles.length?<details className="profile-unknown-files"><summary>파일 목록 보기 ({unknownFiles.length}개)</summary><ul aria-label="미분류 파일 목록">{unknownFiles.map((file,index)=><li key={`${index}:${file}`}>{file}</li>)}</ul></details>:null}
-        </>:profileWarningLabel(code)}</li>)}</ul>}
+        </>:<ProfileWarningNote code={code} value={state.live}/>}</li>)}</ul>}
         <DialogFooter><Button variant="outline" disabled={busy} onClick={()=>setConfirmation(null)}>취소</Button><Button disabled={busy||!state.fresh} onClick={async()=>{if(confirmation==='alarm'){model.allowAlarm(true);setConfirmation(null);await model.validate(record?.profile.source==='llm')}else{model.acceptWarnings(true);setConfirmation(null)}}}>{confirmation==='alarm'?'동의하고 다시 검사':'안내 확인'}</Button></DialogFooter>
       </DialogContent>
     </Dialog>

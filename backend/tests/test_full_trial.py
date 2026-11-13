@@ -33,3 +33,27 @@ def test_process_slot_missing_is_visible_and_blocks_ai_approval(tmp_path):
     trial=trial_parse([job],changed,workers=1)
     assert trial.unparsed_lines==0 and trial.missing_metadata['slot']==1
     assert not trial.can_approve and trial.examples['slot']==['Module1/20261006/FUNC_FNC_PROC_18.log:1']
+
+
+def test_whole_period_counts_are_kept_per_log_type_and_old_checks_still_load(tmp_path):
+    # -579: the screen names which log type the unread lines are in, not only the day's total
+    from parsing.full_trial import FullTrial
+    kinds = ('sequence', 'submodule')
+    profile = ParsingProfile.model_validate({'name': 'kinds', 'version': 1, 'status': 'draft', 'source': 'manual', 'log_types': [
+        {'log_type': kind, 'file_patterns': ['^' + kind + r'\.log$'],
+         'header': {'regex': r'^\[(?P<ts>[^\]]+)\]\s*', 'ts_format': '%Y-%m-%d %H:%M:%S'},
+         'rules': [{'id': 'ok', 'regex': r'^OK (?P<value>\w+)$', 'template': 'OK <*>', 'event_type': 'info'}]} for kind in kinds]})
+    texts = {'sequence': '[2026-10-06 18:00:00] OK V1\nnot a log line\n', 'submodule': '[2026-10-06 18:00:01] OK V2\n'}
+    jobs = []
+    for kind in kinds:
+        path = tmp_path / (kind + '.log')
+        path.write_text(texts[kind], encoding='utf-8')
+        jobs.append(FileJob(path, LogFile(source_root='Module1', source_file='20261006/' + path.name, date='20261006',
+                                          log_type=kind, size=path.stat().st_size, mtime=path.stat().st_mtime), pm='Module1'))
+    trial = trial_parse(jobs, profile, workers=1)
+    assert trial.unparsed_lines == 1 and trial.lines == 3
+    assert {kind: value.model_dump() for kind, value in trial.kind_lines.items()} == {
+        'sequence': {'lines': 2, 'unparsed': 1, 'partial': 0}, 'submodule': {'lines': 1, 'unparsed': 0, 'partial': 0}}
+    saved = trial.model_dump(mode='json')
+    del saved['kind_lines']  # a check saved before -579
+    assert FullTrial.model_validate(saved).kind_lines == {}

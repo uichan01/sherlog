@@ -2561,6 +2561,14 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `line_no` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `ts` | string | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 
+### `TrialLines`
+
+| 필드 | 타입 | 필수 | 설명/기본값 |
+| --- | --- | --- | --- |
+| `lines` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `unparsed` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `partial` | integer | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+
 ### `FullTrial`
 
 | 필드 | 타입 | 필수 | 설명/기본값 |
@@ -2577,6 +2585,7 @@ DATA에서 추출한 타입은 현재 Pydantic 모델과 일치한다. 스키마
 | `failure_event_ids` | object | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `failure_ids_truncated` | object | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `failure_fingerprints` | object | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
+| `kind_lines` | object | 아니오 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `can_approve` | boolean | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 | `file_captures` | object | 예 | 이름대로의 값. 중첩 타입은 해당 DTO 참조. |
 

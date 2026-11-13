@@ -1,4 +1,5 @@
 import type { ApiProfileValidation } from '../../../../shared/api-types.ts'
+import { warningDetails } from './validationNotes.ts'
 
 const kinds = [['sequence','Sequence'], ['submodule','Submodule'], ['alarm','Alarm']] as const
 const warningLabels: Record<string,string> = {
@@ -15,6 +16,11 @@ const warningLabels: Record<string,string> = {
   ALARM_ROOT_OTHER_TYPES: '알람 경로에 다른 종류 파일',
 }
 export const profileWarningLabel = (code:string) => warningLabels[code] || '추가 확인 필요'
+// -579: the notice and, under it, which log types and how many lines it is about
+export function ProfileWarningNote({ code, value, strong = false }: { code: string; value: ApiProfileValidation | null; strong?: boolean }) {
+  const details = warningDetails(code, value)
+  return <>{strong ? <strong>{profileWarningLabel(code)}</strong> : profileWarningLabel(code)}{details.length > 0 && <ul className="profile-warning-details">{details.map(line => <li key={line}>{line}</li>)}</ul>}</>
+}
 export function ValidationSummary({ value, fresh }: { value: ApiProfileValidation | null; fresh: boolean }) {
   // -331: a quick check of the first lines of each file, not the full analysis; '100%' read as a perfect profile
   const sample = `파일별 앞 ${value?.report.max_lines ?? 200}줄 표본`

@@ -78,6 +78,8 @@
 .profile-warning-items > li + li { margin-top:var(--space-3); }
 .profile-warning-items p { margin:var(--space-2) 0 0; }
 .profile-warning-items .caption { color:var(--fg-secondary); font-size:12px; line-height:1.6; }
+/* -579: which log types and how many lines a notice is about */
+.profile-warning-details { margin:var(--space-1) 0 0; padding-left:var(--space-4); color:var(--fg-secondary); font-size:12px; line-height:1.6; font-weight:400; }
 .profile-unknown-files { margin-top:var(--space-3); }
 .profile-unknown-files summary { width:fit-content; cursor:pointer; color:var(--accent-ink); font-weight:600; }
 .profile-unknown-files ul { max-height:200px; overflow:auto; margin-top:var(--space-2); padding:var(--space-3) var(--space-3) var(--space-3) var(--space-6); border:1px solid var(--line); border-radius:var(--radius-s); background:var(--surface-subtle); }

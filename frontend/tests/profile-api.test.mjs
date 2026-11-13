@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { BackendProfileModel, reportAllows } from '../src/renderer/src/parsing-profile/backend/model.ts'
 import { manualError } from '../src/renderer/src/parsing-profile/backend/manualErrors.ts'
 import { profileDetails } from '../src/renderer/src/parsing-profile/backend/profileDetails.ts'
+import { warningDetails } from '../src/renderer/src/parsing-profile/backend/validationNotes.ts'
 
 test('-476: manual editor keeps diagnostics separate from concise field guidance',async()=>{
  const error={code:'VALIDATION_ERROR',message:'untrusted message',details:[{field:'body.profile.log_types[0].rules[3].regex',reason:'정규식 문법을 확인해 주세요.'}],request_id:'diagnostic-only',retryable:false}
@@ -107,4 +108,20 @@ test('-575: details show each kind\'s files, header, rule shapes and process nam
  assert.equal(alarm.encodings,'utf-8 · cp949')  // the profile default when a kind names none
  assert.equal(profileDetails({name:'후보',version:1,status:'draft',source:'llm',log_types:[]}).source,'AI 생성')
  assert.equal(profileDetails({name:'기본',version:10,status:'approved',source:'manual',log_types:[]},'previous').source,'앱 기본(이전)')
+})
+
+test('-579: validation notices name the log types and line counts they are about',()=>{
+ const kind=(log_type,total,passed,failed_files)=>({log_type,verdict:passed===total?'all':'partial',files:1,total,passed,info:0,rate:passed/total,rules:[],failed_files})
+ const value={selection:{module_id:'Module1',target_date:'20261015'},roots:{},checked_at:'2026-11-13',allow_alarm_unavailable:false,warnings:['PARTIAL_PARSE_COVERAGE','FULL_PARSE_FAILURE'],
+  files:[{source_root:'Module1',source_file:'20261015/sequence.log',log_type:'sequence'},{source_root:'Module1',source_file:'20261015/sub_1.log',log_type:'submodule'},{source_root:'Module1',source_file:'20261015/sub_2.log',log_type:'submodule'}],
+  report:{profile_version:'p',can_proceed:true,max_lines:200,log_types:[kind('sequence',200,200),kind('submodule',2400,2397,{'20261015/sub_2.log':'locked'})]},
+  full_trial:{files:3,checked_files:2,lines:12000,unparsed_lines:3,partial_lines:2,failed_files:{'20261015/sub_2.log':'locked'},pair_statuses:{},missing_metadata:{},file_captures:{},examples:{},can_approve:false,
+   kind_lines:{submodule:{lines:9000,unparsed:3,partial:2},sequence:{lines:3000,unparsed:0,partial:0}}}}
+ assert.deepEqual(warningDetails('PARTIAL_PARSE_COVERAGE',value),['Submodule: 표본 2,400줄 중 3줄 못 읽음 · 읽기 실패 파일 1개'])
+ assert.deepEqual(warningDetails('FULL_PARSE_FAILURE',value),['Submodule: 전체 9,000줄 중 미파싱 3 · 부분 파싱 2 · 읽기 실패 파일 1개'])
+ const old=structuredClone(value);delete old.full_trial.kind_lines  // checks saved before -579
+ assert.deepEqual(warningDetails('FULL_PARSE_FAILURE',old),['전체 12,000줄 중 미파싱 3 · 부분 파싱 2 · 읽기 실패 파일 1개'])
+ const lost=structuredClone(value);lost.files.push({source_root:'alarm',source_file:'20261015.log',log_type:'alarm'});lost.full_trial.failed_files['20261015.log']='locked'
+ assert.deepEqual(warningDetails('FULL_PARSE_FAILURE',lost),['Submodule: 전체 9,000줄 중 미파싱 3 · 부분 파싱 2 · 읽기 실패 파일 1개','Alarm: 읽기 실패 파일 1개'])
+ assert.deepEqual(warningDetails('UNKNOWN_FILES',value),[]);assert.deepEqual(warningDetails('PARTIAL_PARSE_COVERAGE',null),[])
 })
