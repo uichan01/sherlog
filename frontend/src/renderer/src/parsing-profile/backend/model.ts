@@ -52,6 +52,12 @@ export class BackendProfileModel {
     try {const detail=tagged(await this.api.getProfile({query:{profile_version:id}}));if(serial!==this.detailSerial)return;if(detail.value.profile_version!==id)throw Error('프로파일 불일치');this.patch({record:structuredClone(detail.value),etag:detail.etag,loading:false});const saved=detail.value.validation;const root=saved&&Object.entries(saved.roots).find(([key])=>key!=='alarm')?.[1];if(detail.value.profile.source==='llm'&&saved?.full_trial&&saved.selection.module_id===this.logs.moduleId&&saved.selection.target_date===this.logs.date&&root?.path_template.replaceAll('{날짜}',this.logs.date)===this.logs.resolvedPath){this.patch({live:structuredClone(saved),fresh:true,allowAlarm:saved.allow_alarm_unavailable})}else await this.validate(detail.value.profile.source==='llm')}
     catch(error){if(serial===this.detailSerial)this.patch({loading:false,error:error instanceof Error?error.message:'상세 조회 실패'})}
   }
+  /** -575: one profile for the picker's details view. Never touches the selection, its validation or the screen error. */
+  async details(id:string):Promise<ApiProfileRecord>{
+    const value=result(await this.api.getProfile({query:{profile_version:id}}))
+    if(value.profile_version!==id)throw Error('프로파일 불일치')
+    return structuredClone(value)
+  }
   allowAlarm(value:boolean){if(this.busy())return;this.patch({allowAlarm:value,fresh:false,warningsAccepted:false,notice:''})}
   acceptWarnings(value:boolean){if(!this.busy())this.patch({warningsAccepted:value})}
   private fail(error:unknown){const code=error instanceof RequestError?error.code:'';this.patch({working:false,error:error instanceof Error?error.message:'프로파일 요청 실패',fresh:false,warningsAccepted:false,conflict:code==='EDIT_CONFLICT'})}

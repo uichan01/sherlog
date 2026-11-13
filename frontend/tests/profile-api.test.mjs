@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BackendProfileModel, reportAllows } from '../src/renderer/src/parsing-profile/backend/model.ts'
 import { manualError } from '../src/renderer/src/parsing-profile/backend/manualErrors.ts'
+import { profileDetails } from '../src/renderer/src/parsing-profile/backend/profileDetails.ts'
 
 test('-476: manual editor keeps diagnostics separate from concise field guidance',async()=>{
  const error={code:'VALIDATION_ERROR',message:'untrusted message',details:[{field:'body.profile.log_types[0].rules[3].regex',reason:'정규식 문법을 확인해 주세요.'}],request_id:'diagnostic-only',retryable:false}
@@ -78,4 +79,32 @@ test('mismatched scope and response profile block validation and no AI endpoint 
 })
 test('duplicate validation click starts once and approval remains blocked while working',async()=>{
  const f=fixture(),model=f.model();await model.load();let finish,count=0;f.api.validateProfile=async()=>{count++;return new Promise(resolve=>finish=resolve)};const pending=model.validate();await new Promise(resolve=>setTimeout(resolve,0));await model.validate();await model.approve();assert.equal(f.calls.filter(([name])=>name==='approve').length,0);assert.equal(count,1);model.dispose();finish(ok(validation()));await pending;assert.equal(model.snapshot().fresh,false)
+})
+test('-575: the picker reads a profile for its details without changing the selection',async()=>{
+ const f=fixture(),model=f.model();await model.load();const before=model.snapshot()
+ const other={...f.record(),profile_version:'other-v2',profile:{...profile(),name:'other',version:2}}
+ f.api.getProfile=async input=>{f.calls.push(['get',input]);return input.query.profile_version==='other-v2'?ok(structuredClone(other),'"o"'):ok(structuredClone(f.record()),'"1"')}
+ const record=await model.details('other-v2')
+ assert.equal(record.profile.name,'other');record.profile.name='changed';assert.equal(other.profile.name,'other')
+ assert.equal(model.snapshot().selectedId,before.selectedId);assert.equal(model.snapshot().record,before.record);assert.equal(model.snapshot().live,before.live)
+ f.api.getProfile=async()=>({ok:false,status:404,error:{code:'RESOURCE_NOT_FOUND',message:'x',details:[],request_id:'r',retryable:false}})
+ await assert.rejects(model.details('gone-v1'),/프로파일·모듈 없음/);assert.equal(model.snapshot().error,before.error)
+ f.api.getProfile=async()=>ok(structuredClone(other))
+ await assert.rejects(model.details('another-v3'),/불일치/);model.dispose()
+})
+test('-575: details show each kind\'s files, header, rule shapes and process names in plain words',()=>{
+ const view=profileDetails({name:'기본',version:11,status:'approved',source:'manual',description:'built-in',log_types:[
+  {log_type:'sequence',file_patterns:['^(?i:sequence)_(?P<hour>\\d{2})\\.log$'],header:{regex:'^\\[(?P<ts>[^\\]]+)\\]',ts_format:'%Y/%m/%d %H:%M:%S.%f'},encodings:['utf-8'],
+   rules:[{id:'process_run',regex:'x',template:'[<*>] ===> Run PROCESS <*>',event_type:'process_run'},{id:'oops',regex:'y',template:'<*> ERROR <*>',event_type:'error',level:'ERROR'}],
+   process_type_map:{FUNC_FNC_PROC:'PROC',FUNC_FNC_POST:'POST'}},
+  {log_type:'alarm',file_patterns:['^\\d{8}\\.log$'],header:{regex:'^'},rules:[{id:'act',regex:'z',template:'[ACT]<*>',event_type:'alarm_act'}],continuation:true}]})
+ assert.equal(view.title,'기본 v11');assert.equal(view.status,'승인됨');assert.equal(view.source,'수동 작성');assert.equal(view.description,'built-in')
+ const [sequence,alarm]=view.kinds
+ assert.equal(sequence.label,'Sequence');assert.equal(sequence.tsFormat,'%Y/%m/%d %H:%M:%S.%f');assert.equal(sequence.encodings,'utf-8')
+ assert.equal(sequence.continuation,'붙이지 않음');assert.equal(sequence.processTypes,'FUNC_FNC_PROC → PROC · FUNC_FNC_POST → POST')
+ assert.deepEqual(sequence.rules.map(r=>[r.id,r.kind,r.level]),[['process_run','공정 시작','기본'],['oops','오류','ERROR']])
+ assert.equal(alarm.label,'Alarm');assert.equal(alarm.tsFormat,'시각 없음');assert.equal(alarm.continuation,'앞 줄에 붙임');assert.equal(alarm.processTypes,'')
+ assert.equal(alarm.encodings,'utf-8 · cp949')  // the profile default when a kind names none
+ assert.equal(profileDetails({name:'후보',version:1,status:'draft',source:'llm',log_types:[]}).source,'AI 생성')
+ assert.equal(profileDetails({name:'기본',version:10,status:'approved',source:'manual',log_types:[]},'previous').source,'앱 기본(이전)')
 })
