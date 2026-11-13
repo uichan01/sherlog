@@ -82,7 +82,7 @@ def test_full_trial_selects_best_then_validate_approve_and_preserve_raw(prepared
     assert saved['full_trial']['unparsed_lines']==100-expected_passed
     check=client.post('/api/profiles/validate',params={'profile_version':'candidate-v1'},
         headers={'If-Match':response.headers['etag']},json={'selection':{'module_id':MODULE,'target_date':'20261006'},
-            'full':True,'allow_alarm_unavailable':False})
+            'full':True,'allow_alarm_unavailable':True})  # -578: 이 사이트에는 알람 경로가 없다(PM 폴더의 alarm.log는 알람이 아님)
     assert check.status_code==200,check.text
     assert check.json()['full_trial']['can_approve'] is True
     assert ('PARTIAL_PROFILE_ACCEPTED' in check.json()['warnings'])==(expected_passed<100)

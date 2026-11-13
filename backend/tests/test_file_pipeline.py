@@ -301,6 +301,24 @@ def test_alarm_catalog_access_failure_preserves_explicit_optional_policy(stage_r
     assert 'ROOT_ACCESS_DENIED' in rows(runtime)[0]['error_json']
 
 
+@pytest.mark.parametrize('registered',[False,True])
+def test_alarm_shaped_file_in_pm_folder_is_never_read_as_alarm(stage_ready,registered):
+    # -578: 알람은 알람 경로에서만. PM 폴더의 20261006.log는 알람 경로가 없으면 미관측, 있으면 그 경로 파일만 읽는다
+    _,_,site,_=stage_ready;process_inputs(site)
+    write(site,'20261006','20261006.log',[('23:59:00.5','OK stray alarm')])
+    if registered:
+        alarm_root(stage_ready)
+    client,runtime,_,_,ctx=started(stage_ready,allow_alarm_unavailable=not registered)
+    async def execute():
+        async with ctx.file_pipeline() as pipeline:
+            await pipeline.process_files()
+            return await pipeline.read_window(START,END)
+    assert call(client,execute).alarm_files_ready is registered
+    alarms=[row for row in rows(runtime,'log_file') if row['log_type']=='alarm']
+    assert not any(row['source_file'].endswith('20261006.log') and row['source_root']!='alarm' for row in rows(runtime,'log_file'))
+    assert (bool(alarms) and all(row['source_root']=='alarm' for row in alarms)) if registered else not alarms
+
+
 def test_optional_alarm_parse_failure_keeps_file_failure_and_does_not_claim_ready(stage_ready,monkeypatch):
     _,_,site,_=stage_ready;process_inputs(site);alarm_root(stage_ready)
     client,runtime,_,_,ctx=started(stage_ready,allow_alarm_unavailable=True)

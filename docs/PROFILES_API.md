@@ -38,7 +38,7 @@ allow_alarm_unavailable은 명시적으로 보내야 한다. 스키마의 false 
 
 2026-11-04 보완: `report.log_types` 중 `verdict=partial`이 있으면 `warnings`에 `PARTIAL_PARSE_COVERAGE`를 추가한다. 원본 전체가 아니라 대표 파일·파일당 최대200줄을 검사한 결과이며 기존 승인 적격 정책은 유지한다. 미등록 메시지는 원문과 관측 헤더를 `unparsed`로 보존한다. 오류 표현/ERROR 헤더 레벨을 활용한 후보 분리는 파싱 성공이나 자동 AI 분석 완료를 뜻하지 않는다. [구현·검증 범위](PROFILE_STAGED_RESULTS.md#공정-인자와-미등록-메시지-보완)를 따른다.
 
-DATA `quick_check_files`로 표본 파일을 고른다: 종류·파일 이름 묶음(이름에서 숫자를 뗀 것)마다 가장 큰 파일 하나(종류당 최대 20개)와 종류를 모르는 파일 전부다(-257). 종류마다 첫 파일 하나만 고르던 때는 submodule이 늘 공정 파일이라 함수 줄을 확인하지 못했다. 고르는 파일이 바뀌어 표본 서명이 달라지므로, 이 변경 전에 검증만 하고 승인하지 않은 프로파일은 승인 전에 다시 검증해야 한다(승인된 프로파일은 그대로). 미분류 파일은 내용을 읽지 않고 unknown_files에 남긴다. 전용 alarm_root가 있으면 Alarm은 그 루트만 사용한다. PM 루트의 Sequence/Submodule을 전용 Alarm 루트의 파일로 대체하지 않는다.
+DATA `quick_check_files`로 표본 파일을 고른다: 종류·파일 이름 묶음(이름에서 숫자를 뗀 것)마다 가장 큰 파일 하나(종류당 최대 20개)와 종류를 모르는 파일 전부다(-257). 종류마다 첫 파일 하나만 고르던 때는 submodule이 늘 공정 파일이라 함수 줄을 확인하지 못했다. 고르는 파일이 바뀌어 표본 서명이 달라지므로, 이 변경 전에 검증만 하고 승인하지 않은 프로파일은 승인 전에 다시 검증해야 한다(승인된 프로파일은 그대로). 미분류 파일은 내용을 읽지 않고 unknown_files에 남긴다. Alarm은 알람 경로(모듈 alarm_root, 없으면 설비 alarm_roots)의 파일만 사용한다. 알람 경로가 없으면 PM 폴더에 알람 모양 파일(`YYYYMMDD.log`)이 있어도 Alarm 표본으로 쓰지 않고 Alarm 미관측(ALARM_UNAVAILABLE_*)으로 판정한다(-578). 분석(read_window)과 같은 기준이라, 검증을 통과한 뒤 분석이 ALARM_UNAVAILABLE로 멈추지 않는다. PM 루트의 Sequence/Submodule을 전용 Alarm 루트의 파일로 대체하지 않는다.
 
 `check_profile(..., max_lines=200, workers=2)`를 호출한다. 파일마다 처음 200개 물리 행까지만 읽는다. ProfileReport의 unknown_files·failed_files·review·shadowed_by·미매칭/시각 예시 등 DATA 필드를 삭제하거나 새 이름으로 바꾸지 않는다. 리포트의 total은 표본에서 DATA가 계산한 수치다. 전체 파일 행 수나 전체 파싱 성공률로 표시하지 않는다. files의 size/mtime도 전체 행 수를 뜻하지 않는다.
 

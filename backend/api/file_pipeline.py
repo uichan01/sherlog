@@ -215,6 +215,8 @@ class FilePipeline:
                     if source != 'alarm' or not self.config.get('allow_alarm_unavailable'):
                         raise
                     selected = []
+                if source != 'alarm':  # -578: PM 폴더의 알람 모양 파일은 쓰지 않는다. 알람은 알람 경로에서만(표본 검증과 같은 기준)
+                    selected = [file for file in selected if file.log_type != 'alarm']
                 files.extend(selected)
                 if source == 'alarm':
                     alarm_complete = dates <= {file.date for file in selected}

@@ -129,8 +129,8 @@ class ProfileService:
                 file = LogFile.model_validate(item)
                 if key == 'alarm' and file.log_type not in (None,'alarm'):
                     warnings.append('ALARM_ROOT_OTHER_TYPES');continue
-                if key != 'alarm' and 'alarm' in roots and file.log_type == 'alarm':
-                    continue
+                if key != 'alarm' and file.log_type == 'alarm':
+                    continue  # -578: 알람은 알람 경로에서만 읽는다(분석 read_window와 같은 기준). 없으면 알람 미관측 → 제외 동의
                 available.append(file)
         # 종류·파일 이름 묶음마다 대표 파일 하나(DATA). 종류마다 첫 파일만 고르면 Submodule 함수 줄을 못 본다(-257)
         chosen = available if full else quick_check_files(available)

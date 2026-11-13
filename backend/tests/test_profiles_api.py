@@ -220,7 +220,7 @@ def test_create_rejects_invalid_or_forged_data_profile(running,change):
 
 
 def test_real_draft_validate_approve_freezes_rules_and_keeps_unknown_files(running):
-    client,runtime,_=running
+    client,runtime,day=running;dedicated_alarm_root(runtime,day)  # -578: alarm logs live under the alarm path
     created=create(client);checked=validate(client,created.headers['etag'])
     assert checked.status_code==200,checked.text
     validation=checked.json()
@@ -240,7 +240,7 @@ def test_real_draft_validate_approve_freezes_rules_and_keeps_unknown_files(runni
 
 
 def test_approved_revalidation_returns_new_report_without_changing_any_saved_evidence(running):
-    client,runtime,day=running
+    client,runtime,day=running;dedicated_alarm_root(runtime,day)
     created=create(client);checked=validate(client,created.headers['etag']);accepted=approve(client,checked.headers['etag'])
     before=runtime.profiles.repository.get('synthetic-v1')
     (day/'sequence.log').write_text('broken new synthetic sample\n',encoding='utf-8')
@@ -290,6 +290,36 @@ def test_missing_required_profile_kind_is_not_approved_by_vacuous_data_can_proce
     assert checked.status_code==200 and checked.json()['report']['can_proceed']
     assert 'REQUIRED_LOG_TYPE_MISSING' in checked.json()['warnings']
     error(approve(client,checked.headers['etag']),409,'REVALIDATION_REQUIRED')
+
+
+def dedicated_alarm_root(runtime,day):
+    """The site layout: alarm logs in their own folder (-234), not in the PM day folder."""
+    alarm=day.parents[1]/'alarm'/day.name;alarm.mkdir(parents=True);(day/'alarm.log').rename(alarm/'alarm.log')
+    settings,tag=runtime.settings.get()
+    settings.alarm_roots['EQ1']=settings.modules[0].root.model_copy(update={'path_template':str(alarm.parent/'{날짜}')})
+    runtime.settings.replace(settings,tag)
+    return alarm/'alarm.log'
+
+
+def test_alarm_shaped_file_in_pm_folder_is_not_an_alarm_sample_without_alarm_root(running):
+    # -578: 분석은 알람 경로의 파일만 알람으로 센다. 검증도 같게 해서, 통과 뒤 분석이 ALARM_UNAVAILABLE로 멈추지 않게 동의를 먼저 묻는다
+    client,_,day=running;assert (day/'alarm.log').exists()
+    first=validate(client,create(client).headers['etag'])
+    assert first.status_code==200 and 'ALARM_UNAVAILABLE_NOT_ACCEPTED' in first.json()['warnings']
+    alarm=next(item for item in first.json()['report']['log_types'] if item['log_type']=='alarm')
+    assert alarm['files']==0 and alarm['verdict']=='none'
+    assert all(file['log_type']!='alarm' for file in first.json()['files'])
+    error(approve(client,first.headers['etag']),409,'REVALIDATION_REQUIRED')
+    accepted=validate(client,first.headers['etag'],allow=True)
+    assert accepted.status_code==200 and approve(client,accepted.headers['etag']).status_code==200
+
+
+def test_alarm_root_files_are_the_alarm_samples(running):
+    client,runtime,day=running;dedicated_alarm_root(runtime,day)
+    checked=validate(client,create(client).headers['etag'])
+    assert checked.status_code==200 and not any(code.startswith('ALARM_') for code in checked.json()['warnings'])
+    assert [file['source_root'] for file in checked.json()['files'] if file['log_type']=='alarm']==['alarm']
+    assert approve(client,checked.headers['etag']).status_code==200
 
 
 def test_alarm_only_unavailable_requires_explicit_acceptance_before_approval(running):
@@ -403,7 +433,7 @@ def test_request_boundaries_invalid_selection_and_unknown_resource(running):
 
 
 def test_data_file_timeouts_remain_in_report_and_prevent_approval(running):
-    client,runtime,_=running
+    client,runtime,day=running;dedicated_alarm_root(runtime,day)
     runtime.profiles.runner.timeout_s=.001
     checked=validate(client,create(client).headers['etag'])
     assert checked.status_code==200 and not checked.json()['report']['can_proceed']
@@ -484,7 +514,7 @@ def test_profile_runner_timeout_waits_for_cooperative_cleanup(monkeypatch):
 
 def test_ai_profile_requires_whole_period_trial_before_approval(running):
     client,runtime,day=running
-    (day/'notes.txt').unlink()
+    (day/'notes.txt').unlink();dedicated_alarm_root(runtime,day)
     proposed=profile('ai-trial')
     proposed['source']='llm'
     version='ai-trial-v1'
