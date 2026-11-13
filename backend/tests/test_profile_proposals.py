@@ -113,6 +113,26 @@ def test_provider_receives_cross_kind_filename_context_from_selected_samples(pre
     assert all(request.observed_submodules==[] for request in provider.requests)
 
 
+def test_a_module_without_alarm_files_still_gets_a_candidate(prepared):
+    # -572: the mentor PC could register a module with no alarm folder and validate the built-in profile
+    # without alarms, but AI generation demanded an Alarm sample, so it could not start at all.
+    client,runtime,day,provider=prepared
+    (day/'alarm.log').unlink()
+    request=body('no-alarm')
+    request['samples']['files']=[f for f in request['samples']['files'] if f['log_type']!='alarm']
+    request['progress_id']=str(uuid4())
+    result=post(client,request)
+    assert result.status_code==201,result.text
+    assert [r.sample.log_type for r in provider.requests]==['sequence','submodule']
+    assert [kind['log_type'] for kind in result.json()['profile']['log_types']]==['sequence','submodule']
+    with runtime.database.reader() as reader:
+        generation=json.loads(reader.scalar('SELECT generation_json FROM parsing_profile WHERE profile_version=?',
+                                            (result.json()['profile_version'],)))
+    assert set(generation['policy']['counted_input_tokens'])==set(generation['aggregate_usage'])=={'sequence','submodule'}
+    done=client.get('/api/profiles/proposals/progress',params={'progress_id':request['progress_id']}).json()
+    assert (done['status'],done['completed_kinds'],done['total_kinds'])==('completed',2,2)
+
+
 @pytest.mark.parametrize('daily_file,denied', [
     (False, False), (True, False),
     pytest.param(True, True, marks=pytest.mark.skipif(sys.platform != 'win32', reason='requires Windows ACLs')),
@@ -291,7 +311,7 @@ def test_provider_is_injected_at_app_construction(tmp_path):
 def test_invalid_or_foreign_selections_never_reach_provider(prepared,change):
     client,runtime,_,provider=prepared;value=body()
     files=value['samples']['files']
-    if change=='missing-kind':files.pop()
+    if change=='missing-kind':del files[1]  # Submodule (-572: only Alarm is optional)
     elif change=='duplicate':files.append(copy.deepcopy(files[0]))
     elif change=='other-root':files[0]['source_root']='OTHER_PM'
     elif change=='absolute':files[0]['source_file']='C:/PRIVATE_MARKER/secret.log'

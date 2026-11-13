@@ -62,6 +62,8 @@ def sample(data):
     output = []
     for kind in ('sequence', 'submodule', 'alarm'):
         files = [(file['source_file'], BoundedFile(file, budget)) for file in data['files'] if file['log_type'] == kind]
+        if not files and kind == 'alarm':
+            continue  # -572: optional kind
         chosen = select_sample(files, kind, seed=0)
         if not chosen.block and not chosen.lines:
             return {'error': 'invalid'}

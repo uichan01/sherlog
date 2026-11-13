@@ -15,6 +15,8 @@ def generation_usage(rounds):
     """Count discarded repair replies too; unavailable usage must remain unknown."""
     result = {}
     for kind in KINDS:
+        if not any(kind in row['outputs'] for row in rounds):
+            continue  # -572: a kind that was never generated (no Alarm sample) is absent, not unknown
         calls = []
         for row in rounds:
             output = row['outputs'].get(kind)
