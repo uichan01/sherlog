@@ -3,6 +3,9 @@ import json
 
 import pytest
 
+from pathlib import Path
+
+from api.catalog_runner import WORKER, timeout_error
 from api.errors import ACTIONS, ApiError, error_response
 from api.execution_repository import budget_exceeded
 from storage.errors import StorageError
@@ -45,3 +48,18 @@ def test_other_storage_errors_are_not_mistaken_for_a_timeout():
         except StorageError:
             budget_exceeded()
     assert body(caught.value)['details'][0]['reason'] == 'size_limit'
+
+
+@pytest.mark.parametrize('worker, cause', [
+    (WORKER, 'path_timeout'), (Path('module_discovery_worker.py'), 'path_timeout'),
+    (Path('profile_probe_worker.py'), 'sample_timeout'), (Path('proposal_sample_worker.py'), 'sample_timeout'),
+    (Path('source_worker.py'), 'source_timeout')])
+def test_a_runner_timeout_names_the_work_that_ran(worker, cause):
+    error = body(timeout_error(worker))
+    assert error['details'] == [{'field': 'budget', 'reason': cause}]
+    assert error['action']
+
+
+def test_timeout_table_names_real_workers():
+    from api.catalog_runner import TIMEOUTS
+    assert all((WORKER.parent / name).is_file() for name in TIMEOUTS)
