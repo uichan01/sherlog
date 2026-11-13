@@ -3,7 +3,7 @@ import pytest
 
 from storage import encode_json
 from test_baselines_api import prepared, request, valid
-from test_profiles_api import running
+from test_profiles_api import profile, running
 from test_executions_api import event, run
 
 URL = '/api/normal-baselines/parameters'
@@ -90,3 +90,45 @@ def test_read_budget_failure_is_explicit_not_an_empty_list(prepared, monkeypatch
     response = client.post(URL, json=body())
     assert response.status_code == 503
     assert response.json()['error']['code'] == 'QUERY_BUDGET_EXCEEDED'
+
+
+@pytest.mark.parametrize(('source_file', 'state', 'failure', 'allowed'), [
+    ('20261006/submodule_17.log', 'failed', 'FILE_TOO_LARGE', True),
+    ('20261006/submodule_19.log', 'failed', 'FILE_TOO_LARGE', True),
+    ('20261006/submodule_18.log', 'failed', 'FILE_TOO_LARGE', False),
+    ('20261007/submodule_00.log', 'failed', 'FILE_TOO_LARGE', True),
+    ('20261006/submodule.log', 'failed', 'FILE_TOO_LARGE', False),
+    ('20261006/submodule_24.log', 'failed', 'FILE_TOO_LARGE', False),
+    ('unknown/submodule_19.log', 'failed', 'FILE_TOO_LARGE', False),
+    ('20261006/submodule_19.log', 'failed', 'FILE_PARSE_FAILED', False),
+    ('20261006/submodule_19.log', 'parsed', None, False),
+])
+def test_oversize_file_must_be_outside_the_sample_window(prepared, source_file, state, failure, allowed):
+    client, runtime, _ = prepared
+    ids = parameters(runtime)
+
+    def add_file(unit):
+        value = profile(version=2)
+        value['status'] = 'approved'
+        value['log_types'][1]['file_patterns'].append(r'^submodule_(?P<hour>\d{2})\.log$')
+        unit.execute("INSERT INTO parsing_profile(profile_version,profile_json) VALUES ('synthetic-v2',?)",
+                     (encode_json(value),))
+        unit.execute("UPDATE analysis_job SET profile_version='synthetic-v2' WHERE job_id='j1'")
+        unit.execute('''INSERT INTO log_file(job_id,file_id,source_root,source_file,log_type,size_bytes,
+            mtime,read_offset,line_count,parse_stats_json) VALUES ('j1','skipped','Module1',?,'submodule',?,0,0,0,?)''',
+            (source_file, 10 * 1024 * 1024, encode_json({'state': state, 'error': failure})))
+
+    runtime.database.write(add_file)
+    discovery = client.post(URL, json={**body(), 'profile_version': 'synthetic-v2'})
+    preview = client.post('/api/normal-baselines/preview', json={**request(), 'profile_version': 'synthetic-v2'})
+    if allowed:
+        sensor, = valid(discovery, 'BaselineParameters')['candidates']
+        assert {ref['event_id'] for ref in sensor['sample_refs']} == set(ids[:2])
+        assert valid(preview, 'BaselinePreview')['items'][0]['mean'] == 100
+        return
+
+    for response in (discovery, preview):
+        assert response.status_code == 409, response.text
+        error = response.json()['error']
+        assert error['code'] == 'BASELINE_SAMPLE_INVALID'
+        assert error['details'] == [{'field': 'samples', 'reason': 'required_file_incomplete'}]

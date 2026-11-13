@@ -1,6 +1,7 @@
 """Bounded stored-sample calculation and writer-atomic immutable versions."""
 from bisect import bisect_right
 from contextlib import contextmanager
+from datetime import datetime
 from itertools import accumulate
 import json
 import secrets
@@ -10,6 +11,7 @@ from types import SimpleNamespace
 from analysis.baseline import (ItemRequest, build_items, compare, module_comparison, observe, readings, sample_reasons,
                                scope_mismatch)
 from analysis.hierarchy import Execution, Hierarchy
+from parsing.catalog import source_file_window
 from parsing.error_dictionary import _template_of
 from analysis.ordering import ts_micros
 from api.baseline_models import (Baseline, BaselineComparison, BaselinePreview, BaselineSummaryPage, ModuleComparison,
@@ -82,6 +84,26 @@ def reject(code, field, reason, status=409):
                    details=[ErrorDetail(field=field, reason=reason)])
 
 
+def required_file_incomplete(unit, job_id, config, profile, start, end):
+    rows = unit.fetchall('''SELECT source_root, source_file, log_type,
+        json_extract(parse_stats_json,'$.state') AS state,
+        json_extract(parse_stats_json,'$.error') AS error
+        FROM log_file WHERE job_id=? AND log_type IN ('sequence','submodule')
+        AND (coalesce(json_extract(parse_stats_json,'$.state'),'pending')!='parsed' OR read_offset<size_bytes)''', (job_id,))
+    for row in rows:
+        if (row['state'] != 'failed' or row['error'] != 'FILE_TOO_LARGE'
+                or profile is None or start is None or end is None):
+            return True
+        template = config.get('roots', {}).get(row['source_root'], {}).get('path_template')
+        if not template:
+            return True
+        window = source_file_window(template, row['source_file'], profile, row['log_type'])
+        # The catalog includes slots whose start equals End and excludes slots ending at Run.
+        if window is None or (window[0] <= end and start < window[1]):
+            return True
+    return False
+
+
 class BaselineService:
     def __init__(self, database, settings):
         self.database, self.settings = database, settings
@@ -106,7 +128,7 @@ class BaselineService:
             budget_exceeded()
         return model
 
-    def _sample(self, unit, sample, body, pm, remaining, *, parameters=False):
+    def _sample(self, unit, sample, body, pm, remaining, *, profile=None, parameters=False):
         job = job_row(unit, sample.job_id)
         config = json.loads(job['config_json'])
         if (job['module_id'], job['profile_version']) != (body.module_id, body.profile_version):
@@ -171,14 +193,17 @@ class BaselineService:
             reasons = [r for r in sample_reasons(proc, by_id, scope) if r != 'recipe_mismatch']
             start, end = by_id.get(proc.start_event_id), by_id.get(proc.end_event_id)
             lo, hi = ts_micros(config.get('observation_start')), ts_micros(config.get('observation_end'))
-            if (not config.get('_lifecycle', {}).get('catalog_complete') or lo is None or hi is None
-                    or start is None or end is None or ts_micros(start.ts) is None or ts_micros(end.ts) is None
-                    or not lo <= ts_micros(start.ts) <= ts_micros(end.ts) <= hi):
+            start_us = ts_micros(start.ts) if start else None
+            end_us = ts_micros(end.ts) if end else None
+            observed = (config.get('_lifecycle', {}).get('catalog_complete')
+                        and None not in (lo, hi, start_us, end_us) and lo <= start_us <= end_us <= hi)
+            if not observed:
                 reasons.append('incomplete_observation')
             if any(r['parse_status'] != 'ok' for r in events):
                 reasons.append('partial_evidence')
-            if unit.scalar('''SELECT 1 FROM log_file WHERE job_id=? AND log_type IN ('sequence','submodule')
-                AND (coalesce(json_extract(parse_stats_json,'$.state'),'pending')!='parsed' OR read_offset<size_bytes) LIMIT 1''', (sample.job_id,)):
+            if required_file_incomplete(unit, sample.job_id, config, profile,
+                                        datetime.fromisoformat(start.ts) if observed else None,
+                                        datetime.fromisoformat(end.ts) if observed else None):
                 reasons.append('required_file_incomplete')
             if reasons:
                 reject('BASELINE_SAMPLE_INVALID', 'samples', ','.join(sorted(set(reasons))))
@@ -226,7 +251,7 @@ class BaselineService:
         samples, raw, selected = [], {}, []
         remaining = MAX_EVENTS
         for sample in sorted(body.samples, key=lambda s: (s.job_id, s.execution_id)):
-            observations, events = self._sample(unit, sample, body, module.pm, remaining)
+            observations, events = self._sample(unit, sample, body, module.pm, remaining, profile=profile)
             remaining -= len(events)
             raw.update({(sample.job_id, r['event_id']): r for r in events})
             if sample.included:
