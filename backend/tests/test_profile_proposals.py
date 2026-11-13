@@ -351,7 +351,10 @@ def test_groups_over_the_input_budget_report_the_budget_not_a_missing_tokenizer(
     async def over(request):raise ProposalBudgetExceeded('one row per group is over budget')
     provider.count_input_tokens=over
     response=post(client);error(response,422,'TOKEN_BUDGET_EXCEEDED')
-    assert response.json()['error']['message'].endswith('표본 파일 수를 줄이세요.')
+    failure = response.json()['error']
+    assert '22,000' in failure['message']
+    assert {'field': 'generation.stage', 'reason': 'preparing_input'} in failure['details']
+    assert {'field': 'ai.reason', 'reason': 'TOKEN_BUDGET_EXCEEDED'} in failure['details']
     assert not provider.requests and count(runtime)==0
 
 

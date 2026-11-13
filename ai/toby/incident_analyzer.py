@@ -74,6 +74,8 @@ def _json_response(base_url: str, model: str, system: str, user: str, max_tokens
     if counter is not None:
         try:
             input_tokens = counter(model, payload["messages"])
+        except TobyFailure:
+            raise
         except Exception:
             raise TobyFailure('AI_TOKENIZER_FAILED') from None
         if type(input_tokens) is not int or input_tokens < 0:

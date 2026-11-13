@@ -134,7 +134,7 @@ test('the combined selection limit permits more than twenty files and caps both 
 })
 
 test('AI unavailable distinguishes public failure stages without showing the request id',async()=>{
- for(const [message,expected] of [['AI 프로파일 생성기가 연결되지 않았습니다.',/초기화/],['AI 제공자 또는 토크나이저를 사용할 수 없습니다.',/입력 준비/],['AI 제공자를 사용할 수 없습니다.',/요청 처리 오류/],['PRIVATE_PROVIDER_TEXT',/AI 생성 요청 실패/]]){
+ for(const [message,expected] of [['AI 프로파일 생성기가 연결되지 않았습니다.',/초기화/],['AI 제공자 또는 토크나이저를 사용할 수 없습니다.',/입력 준비/],['AI 제공자를 사용할 수 없습니다.',/요청 처리 오류/],['PRIVATE_PROVIDER_TEXT',/AI 기능 준비 실패/]]){
   const f=fixture();await ready(f);f.api.proposeProfile=async()=>({ok:false,status:503,error:{code:'AI_UNAVAILABLE',message,request_id:'safe-id_123'}})
   assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,expected);assert.ok(!f.model.snapshot().error.includes('safe-id_123'));assert.ok(!f.model.snapshot().error.includes('PRIVATE_PROVIDER_TEXT'));assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
  }
@@ -143,6 +143,16 @@ test('AI unavailable distinguishes public failure stages without showing the req
 test('unsafe diagnostic text stays hidden and alarm source validation has specific guidance',async()=>{
  const f=fixture();await ready(f);f.api.proposeProfile=async()=>({ok:false,status:422,error:{code:'VALIDATION_ERROR',message:'PRIVATE_TEXT',details:[{field:'samples.files.source_root',reason:'PRIVATE_REASON'}],request_id:'bad id PRIVATE_KEY'}})
  assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/표본 출처/);assert.ok(!f.model.snapshot().error.includes('PRIVATE'));f.model.dispose()
+})
+
+
+test('AI diagnostics retain actual server stage, kind and request id across reopening and clear on retry',async()=>{
+ const f=fixture();await ready(f);let calls=0
+ f.api.proposeProfile=async()=>{calls++;return {ok:false,status:503,error:{code:'AI_UNAVAILABLE',message:'PRIVATE RESPONSE',request_id:'a'.repeat(32),details:[{field:'ai.reason',reason:'AI_ACCESS_DENIED'},{field:'ai.http_status',reason:'403'},{field:'generation.stage',reason:'generating'},{field:'generation.log_type',reason:'submodule'}]}}}
+ await f.model.propose();const state=f.model.snapshot()
+ assert.equal(state.diagnostic.stage,'AI 규칙 생성');assert.equal(state.diagnostic.httpStatus,'403');assert.equal(state.diagnostic.logType,'Submodule');assert.equal(state.diagnostic.requestId,'a'.repeat(32));assert.match(state.error,/IP 허용/);assert.doesNotMatch(state.error,/PRIVATE|요청 준비 단계/);assert.equal(calls,1)
+ const detach=f.model.attach();detach();assert.equal(f.model.snapshot().diagnostic,state.diagnostic)
+ f.model.edit({instructions:'retry'});assert.equal(f.model.snapshot().diagnostic,null);assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
 })
 
 

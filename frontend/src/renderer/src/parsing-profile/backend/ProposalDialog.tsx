@@ -7,6 +7,7 @@ import { proposalFor, forgetProposal, MAX_PROPOSAL_FILES } from './proposalModel
 import { ProposalSamplePicker } from './ProposalSamplePicker.tsx'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import './proposal.css'
+import {AiErrorDetails} from '../../ai-errors/AiErrorDetails'
 
 const mib=(bytes:number)=>`${(bytes/1024/1024).toLocaleString('ko-KR',{maximumFractionDigits:1})} MiB`
 // 시간 대신 서버가 완료한 처리 단계만 퍼센트에 반영한다.
@@ -28,7 +29,8 @@ export function ProposalDialog({api,logs,onClose,onCreated,onBackground,name='',
     <div className="backend-profile-toolbar"><h3 className="title-3">분석할 표본</h3><span className="caption">{logs.date} · {state.selected.length}/{MAX_PROPOSAL_FILES}개 · {mib(model.selectedBytes())} / 16 MiB</span></div>
     {state.selectionNote&&<p role="status" className="proposal-transfer-summary">{state.selectionNote}</p>}
     {state.configuring&&<p role="status">등록된 모듈·알람 경로를 확인 중…</p>}
-    {(state.error||openError)&&<ErrorNotice className="proposal-catalog-error" text={state.error||openError}/>}
+    {state.diagnostic?<AiErrorDetails info={state.diagnostic}/>:state.error&&<ErrorNotice className="proposal-catalog-error" text={state.error}/>}
+    {openError&&<ErrorNotice className="proposal-catalog-error" text={openError}/>}
     <ProposalSamplePicker model={model} state={state} disabled={busy||Boolean(created)}/>
     {state.working&&state.startedAt&&<p role="status" className="proposal-progress">AI 후보 생성 중 · {state.progressPercent}% · {state.progressStage} · <Elapsed since={state.startedAt}/> 경과</p>}
     {created&&<p role="status">후보 초안 저장됨</p>}

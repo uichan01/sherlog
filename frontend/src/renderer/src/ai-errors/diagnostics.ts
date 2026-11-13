@@ -1,0 +1,86 @@
+// Only reviewed codes/fields reach the UI; never echo a provider body or exception text.
+export type AiDiagnostic = {title:string;description:string;action:string;code:string;stage:string;requestId?:string;httpStatus?:string;exceptionType?:string;logType?:string;notes:string[]}
+type PublicError = {code:string;message?:string;request_id?:string;details?:{field?:string|null;reason:string}[]}
+type Context = 'profile'|'analysis'|'connection'
+const catalog:Record<string,[string,string,string,string]> = {
+  AI_UNAVAILABLE:['AI 기능 준비 실패','AI 제공자를 사용할 수 없거나 처리 중 예기치 않은 오류가 발생했습니다.','AI 접속 설정을 저장하고 앱을 재시작하세요. 반복되면 오류 상세를 전달하세요.','AI 기능 준비'],
+  AI_INPUT_INVALID:['AI 입력 준비 실패','표본 또는 사건 근거를 AI 요청으로 구성하지 못했습니다.','표본과 파싱 결과를 확인하세요. 같은 오류가 반복되면 오류 상세를 전달하세요.','AI 입력 구성'],
+  AI_TOKENIZER_FAILED:['토큰 계산 실패','모델 요청 전 로컬 토크나이저로 입력 크기를 계산하지 못했습니다.','설치본의 토크나이저 파일·캐시 손상과 실행 환경을 확인하세요. 연결 확인은 토크나이저를 검사하지 않습니다.','입력 토큰 계산'],
+  AI_TOKENIZER_DOWNLOAD_FAILED:['토크나이저 다운로드 실패','토큰 계산에 필요한 파일을 다운로드하지 못했습니다.','폐쇄망에서는 토큰 캐시가 포함된 설치본을 사용하세요. TIKTOKEN_CACHE_DIR가 다른 폴더를 가리키는지도 확인하세요.','토크나이저 로딩'],
+  AI_TOKENIZER_CACHE_DENIED:['토크나이저 캐시 접근 거부','토크나이저 파일을 읽거나 캐시를 갱신할 권한이 없습니다.','설치 폴더와 토큰 캐시의 읽기·쓰기 권한을 확인하세요.','토크나이저 로딩'],
+  AI_AUTH_FAILED:['AI 인증 실패','서버가 API 인증을 거부했습니다.','AI 접속 설정의 키를 확인하고 연결 확인을 실행하세요.','AI 서버 인증'],
+  AI_ACCESS_DENIED:['AI 접근 권한 없음','서버가 현재 PC 또는 계정의 접근을 거부했습니다.','사내망 접속, PC의 IP 허용 목록과 모델 사용 권한을 관리자에게 확인하세요.','AI 서버 권한 확인'],
+  AI_MODEL_NOT_FOUND:['AI 모델 또는 경로 없음','설정한 모델 또는 API 요청 경로를 찾지 못했습니다.','전체 요청 URL과 서버에 등록된 정확한 모델 ID를 확인하세요.','AI 서버 요청'],
+  AI_NOT_FOUND:['AI 주소 또는 모델 없음','서버에서 요청 경로 또는 모델을 찾지 못했습니다.','전체 요청 URL과 모델 ID를 확인하세요.','연결 확인'],
+  AI_REDIRECT_BLOCKED:['AI 요청 주소 이동','설정한 주소가 다른 주소로 이동하도록 응답했습니다.','관리자에게 최종 API 요청 URL을 확인해 설정하세요.','AI 서버 요청'],
+  AI_REQUEST_REJECTED:['AI 요청 형식 거부','서버가 요청을 받았지만 처리할 수 없는 요청으로 거부했습니다.','모델 ID, 채팅 API, JSON 응답 형식과 출력 토큰 옵션 지원 여부를 확인하세요.','AI 서버 요청'],
+  AI_RATE_LIMITED:['AI 요청 한도 초과','서버의 호출량 또는 사용량 한도에 걸렸습니다.','잠시 후 재시도하고 계속되면 서버 사용량 한도를 확인하세요.','AI 서버 요청'],
+  AI_SERVER_ERROR:['AI 서버 오류','서버가 오류 응답을 반환했습니다.','서버 상태를 확인한 뒤 다시 요청하세요. 반복되면 HTTP 상태와 오류 상세를 관리자에게 전달하세요.','AI 서버 응답'],
+  AI_CONNECTION_FAILED:['AI 서버 연결 실패','서버와 통신을 시작하거나 유지하지 못했습니다.','전체 요청 URL, 사내망·VPN, 방화벽과 인증서를 확인하고 연결 확인을 실행하세요.','AI 서버 접속'],
+  AI_TIMEOUT:['AI 처리 시간 초과','허용 시간 안에 작업을 마치지 못했습니다.','서버 응답 속도·혼잡을 확인하고 표본 또는 분석 범위를 줄여 다시 요청하세요.','AI 작업 처리'],
+  TOKEN_BUDGET_EXCEEDED:['AI 입력 한도 초과','입력과 예약 출력의 합이 요청당 30,000토큰 한도를 초과했습니다.','표본 또는 분석 범위를 줄여 다시 요청하세요.','입력 토큰 검사'],
+  EVIDENCE_BUDGET_EXCEEDED:['AI 근거 용량 초과','필수 근거 또는 조회 기록이 허용 용량을 초과했습니다.','분석 기간·공정 범위를 줄여 다시 분석하세요.','AI 근거 구성'],
+  EVIDENCE_TOO_LARGE:['AI 근거 용량 초과','사건 근거가 허용 용량을 초과했습니다.','분석 기간·공정 범위를 줄여 다시 분석하세요.','AI 근거 구성'],
+  AI_RESPONSE_INVALID:['AI 응답 검증 실패','응답이 필요한 JSON 구조 또는 근거 검증을 통과하지 못했습니다.','모델의 JSON 응답 지원을 확인하세요. 반복되면 표본을 줄이거나 다른 모델로 요청하세요.','AI 응답 검증'],
+  AI_OUTPUT_LIMIT:['AI 출력 한도 도달','예약한 출력량 안에서 필요한 답변을 완료하지 못했습니다.','모델의 출력·추론 토큰 설정을 관리자에게 확인하세요.','AI 서버 응답'],
+  AI_WORKER_FAILED:['AI 작업 프로세스 오류','AI 작업 프로세스가 처리를 완료하지 못했습니다.','앱을 재시작하세요. 반복되면 오류 코드와 분석 ID를 전달하세요.','AI 작업 실행'],
+  AI_STORAGE_FAILED:['AI 결과 저장 실패','AI 처리 결과를 저장하지 못했습니다.','결과 저장 폴더 권한·디스크 공간과 DB 상태를 확인하세요.','AI 결과 저장'],
+  UNSUPPORTED_PROFILE:['AI 후보 검증 실패','생성한 파싱 후보가 표본·규칙 검사를 통과하지 못했습니다.','아래 검증 사유와 표본의 로그 종류를 확인한 뒤 대표 표본을 조정해 다시 생성하세요.','프로파일 검증'],
+  SOURCE_CHANGED:['AI 근거 변경됨','분석 도중 파일·설정 또는 사건 근거가 변경됐습니다.','사건과 파일 목록을 다시 조회한 뒤 요청하세요.','근거 확인'],
+  PROCESS_INTERRUPTED:['AI 분석 중단됨','앱 또는 분석 엔진이 종료돼 작업이 끝나지 않았습니다.','앱을 다시 실행한 뒤 해당 사건의 AI 분석을 요청하세요.','AI 작업 실행'],
+}
+const stages:Record<string,string>={initializing:'AI 생성기 초기화',preparing_input:'AI 입력 준비·토큰 검사',generating:'AI 규칙 생성',repairing_full_trial:'실패 규칙 수정',settings:'파일·머리말 설정',rules:'파싱 규칙',sample:'표본 검증',schema:'응답 구조 검사',call_limit:'자동 수정 횟수 검사',full_trial:'전체 기간 시험 파싱'}
+const kinds:Record<string,string>={sequence:'Sequence',submodule:'Submodule',alarm:'Alarm'}
+const safeId=(value?:string)=>value&&/^[a-f0-9]{32}$|^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)?value:undefined
+export function aiDiagnostic(code:string,context:Context='analysis'):AiDiagnostic|null {
+  const item=Object.hasOwn(catalog,code)?catalog[code]:null;if(!item)return null
+  const [title,description,action,stage]=item
+  const info:AiDiagnostic={title,description,action,stage,code,notes:[]}
+  if(code==='TOKEN_BUDGET_EXCEEDED'&&context==='profile'){
+    info.description='전체 30,000토큰 중 출력 8,000토큰을 예약하므로 입력 한도는 22,000토큰입니다. 대표 원문을 줄인 뒤에도 한도를 넘었습니다.'
+    info.action='표본 파일 수를 줄이고 필요한 로그 형식을 대표하는 파일만 선택해 다시 생성하세요. 반복 재시도만으로는 입력량이 줄지 않습니다.'
+  }
+  if(code==='AI_TIMEOUT'&&context==='connection')info.description='연결 확인 요청에 30초 안에 응답이 오지 않았습니다.'
+  return info
+}
+export function apiAiDiagnostic(error:PublicError,context:Context):AiDiagnostic|null {
+  const reason=error.details?.find(d=>d.field==='ai.reason')?.reason
+  const info=aiDiagnostic(reason&&Object.hasOwn(catalog,reason)?reason:error.code,context)
+  if(!info)return null
+  const validation=error.details?.find(d=>d.field==='ai.validation')?.reason
+  const validationText:Record<string,[string,string]>={
+    response_truncated:['AI 응답이 출력 토큰 한도에서 잘려 파싱 후보를 완성하지 못했습니다.','표본의 서로 다른 로그 형식을 줄여 재생성하거나 모델의 출력·추론 토큰 설정을 확인하세요.'],
+    response_refused:['모델이 답변을 거부하거나 응답 필터가 작동했습니다.','표본·추가 지시와 사내 모델의 이용 정책을 확인하세요.'],
+    response_envelope_invalid:['서버 응답의 choices·message·종료 상태 또는 토큰 사용량 형식이 예상과 다릅니다.','서버의 OpenAI 호환 채팅 응답 형식과 JSON 응답 지원을 확인하세요.'],
+    response_too_large:['서버 응답이 허용한 최대 크기를 초과했습니다.','표본 범위를 줄이고 모델의 출력 설정을 확인하세요.'],
+  }
+  if(validation&&Object.hasOwn(validationText,validation)){[info.description,info.action]=validationText[validation];info.title='AI 응답 검증 실패'}
+  if(error.code==='AI_UNAVAILABLE'&&!reason){
+    if(error.message==='AI 제공자 또는 토크나이저를 사용할 수 없습니다.'){
+      info.title='AI 입력 준비 실패';info.stage='AI 입력 구성'
+      info.description='이전 엔진의 통합 오류여서 토큰 한도 초과와 토크나이저 실패를 구분할 수 없습니다.'
+      info.action='대표 표본 수와 설치본의 토큰 캐시를 확인하세요. 상세 원인 구분이 반영된 엔진으로 갱신하세요.'
+    }else if(error.message==='AI 프로파일 생성기가 연결되지 않았습니다.')info.stage='AI 생성기 초기화'
+    else if(error.message==='AI 제공자를 사용할 수 없습니다.')info.title='AI 요청 처리 오류'
+  }
+  const stage=error.details?.find(d=>d.field==='generation.stage')?.reason
+  if(stage&&Object.hasOwn(stages,stage))info.stage=stages[stage]
+  const kind=error.details?.find(d=>d.field==='generation.log_type')?.reason
+  if(kind&&Object.hasOwn(kinds,kind))info.logType=kinds[kind]
+  const status=error.details?.find(d=>d.field==='ai.http_status')?.reason
+  if(status&&/^[1-5][0-9]{2}$/.test(status))info.httpStatus=status
+  const errorType=error.details?.find(d=>d.field==='ai.exception_type')?.reason
+  if(errorType&&['ValueError','TypeError','KeyError','AttributeError','RuntimeError','OSError','PermissionError','ImportError','ModuleNotFoundError','MemoryError'].includes(errorType))info.exceptionType=errorType
+  info.requestId=safeId(error.request_id)
+  return info
+}
+export const diagnosticText=(info:AiDiagnostic)=>`${info.title} · ${info.description} ${info.action}${info.notes.length?' '+info.notes.join(' / '):''}`
+export function diagnosticCopy(info:AiDiagnostic,analysisId?:string){
+  return [info.title,`단계: ${info.stage}`,info.description,`확인할 일: ${info.action}`,`오류 코드: ${info.code}`,
+    info.logType&&`표본 종류: ${info.logType}`,info.httpStatus&&`HTTP 상태: ${info.httpStatus}`,
+    info.exceptionType&&`예외 종류: ${info.exceptionType}`,info.requestId&&`요청 ID: ${info.requestId}`,safeId(analysisId)&&`분석 ID: ${analysisId}`,...info.notes].filter(Boolean).join('\n')
+}
+export class AiDiagnosticError extends Error {
+  readonly diagnostic:AiDiagnostic
+  constructor(info:AiDiagnostic){super(diagnosticText(info));this.diagnostic=info}
+}

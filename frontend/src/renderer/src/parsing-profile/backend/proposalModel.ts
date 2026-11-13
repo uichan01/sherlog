@@ -2,6 +2,7 @@ import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiLogFilePage, ApiSampleFile, ApiSettings } from '../../../../shared/api-types.ts'
 import type { LogSelection } from '../../log-selection/types.ts'
 import {chooseSamples, PROPOSAL_FILE_BYTES, PROPOSAL_TOTAL_BYTES, type AutoFile} from './proposalAutoSelect.ts'
+import {apiAiDiagnostic,AiDiagnosticError,type AiDiagnostic} from '../../ai-errors/diagnostics.ts'
 import { explainError } from '../../components/error-info.ts'
 
 type Api = Pick<BackendApi,'getSettings'|'listCatalogFiles'|'proposeProfile'|'getProfileProposalProgress'|'validateProfile'|'cancelProfileProposal'>
@@ -74,9 +75,11 @@ function unwrap<T>(response:BackendResult<T>):T {
     }
   }
   if(error.code==='QUERY_BUDGET_EXCEEDED'&&error.details?.some(d=>d.reason==='sample_read_budget'))message='표본 용량 초과'
+  const diagnostic=apiAiDiagnostic(error,'profile')
+  if(diagnostic){if(error.code==='UNSUPPORTED_PROFILE')diagnostic.notes=[message];throw new AiDiagnosticError(diagnostic)}
   throw Error(explainError(error,message||undefined,'요청 마무리 실패'))
 }
-export interface ProposalState { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; startedAt:number|null; progressPercent:number; progressStage:string; created:string; failed:string; error:string; name:string; version:number; instructions:string }
+export interface ProposalState { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; startedAt:number|null; progressPercent:number; progressStage:string; created:string; failed:string; error:string; diagnostic:AiDiagnostic|null; name:string; version:number; instructions:string }
 const emptyCatalog=():Catalog=>({page:null,loading:false,error:''})
 export class ProposalModel {
   private state:ProposalState
@@ -91,11 +94,11 @@ export class ProposalModel {
   private listeners=new Set<()=>void>()
   constructor(api:Api,logs:LogSelection,name='',version=1,instructions='') {
     this.api=api;this.logs=structuredClone(logs)
-    this.state={catalogs:{module:emptyCatalog(),alarm:emptyCatalog()},alarmConfigured:null,configuring:false,selecting:false,selectionNote:'',selected:[],working:false,startedAt:null,progressPercent:0,progressStage:'요청 준비',created:'',failed:'',error:'',name,version,instructions}
+    this.state={catalogs:{module:emptyCatalog(),alarm:emptyCatalog()},alarmConfigured:null,configuring:false,selecting:false,selectionNote:'',selected:[],working:false,startedAt:null,progressPercent:0,progressStage:'요청 준비',created:'',failed:'',error:'',diagnostic:null,name,version,instructions}
   }
   snapshot=()=>this.state
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
-  private patch(value:Partial<ProposalState>){if(!this.disposed){this.state={...this.state,...value};this.listeners.forEach(fn=>fn())}}
+  private patch(value:Partial<ProposalState>){if(!this.disposed){if('error' in value&&!('diagnostic' in value))value={...value,diagnostic:null};this.state={...this.state,...value};this.listeners.forEach(fn=>fn())}}
   private stopProgress(){if(this.progressTimer)clearTimeout(this.progressTimer);this.progressTimer=undefined}
   private async pollProgress(id:string,serial:number){
     if(this.disposed||serial!==this.serial||!this.state.working||this.progressActiveId!==id)return
@@ -268,7 +271,7 @@ export class ProposalModel {
       if(serial!==this.serial||this.disposed)return null
       if(validation.selection.module_id!==this.logs.moduleId||validation.selection.target_date!==this.logs.date||!validation.full_trial)throw Error('시험 파싱 응답 불일치')
       this.patch({working:false,progressPercent:100,progressStage:'완료'});return record.profile_version
-    }catch(error){const reason=error instanceof Error?error.message:'AI 제안 요청 실패',message=`${this.state.progressStage} 단계 · ${reason}`;if(serial===this.serial)this.patch({working:false,progressStage:'실패',error:message,failed:message});return null}
+    }catch(error){const diagnostic=error instanceof AiDiagnosticError?error.diagnostic:null;const reason=error instanceof Error?error.message:'AI 제안 요청 실패',message=`${diagnostic?.stage??this.state.progressStage} 단계 · ${reason}`;if(serial===this.serial)this.patch({working:false,progressStage:'실패',error:message,failed:message,diagnostic});return null}
     finally{this.progressActiveId='';this.stopProgress()}
   }
   // -528: only the AI request itself can be stopped; once a candidate is saved the full-period trial finishes on its own

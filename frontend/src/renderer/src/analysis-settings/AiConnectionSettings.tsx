@@ -8,20 +8,22 @@ import { Alert, AlertTitle, AlertDescription } from '../components/ui/alert'
 import { SherlogSelect } from '../components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog'
 import './ai-connection.css'
+import {aiDiagnostic} from '../ai-errors/diagnostics.ts'
+import {AiErrorDetails} from '../ai-errors/AiErrorDetails'
 
 const messages:Record<AiConnectionCode,string>={
   CALLER_NOT_ALLOWED:'이 창에서는 AI 접속 설정 변경 불가',
-  VALIDATION_ERROR:'주소·모델·키 형식 확인',
+  VALIDATION_ERROR:'AI 접속 주소·모델·키 형식이 올바르지 않습니다. 전체 API 요청 URL과 서버의 모델 ID를 확인하세요.',
   INSECURE_KEY:'원격 HTTP에는 키 전송 불가',
-  ENCRYPTION_UNAVAILABLE:'암호화 저장 불가',
-  STORED_UNREADABLE:'저장된 접속값 읽기 실패',
-  SAVE_FAILED:'AI 접속 설정 저장 실패',
-  DELETE_FAILED:'AI 접속 설정 삭제 실패',
+  ENCRYPTION_UNAVAILABLE:'Windows 암호화 저장 기능을 사용할 수 없습니다. 로그인 계정과 앱 실행 환경을 확인하세요.',
+  STORED_UNREADABLE:'저장된 AI 접속값을 읽지 못했습니다. 현재 Windows 계정에서 AI 접속값을 다시 입력해 저장하세요.',
+  SAVE_FAILED:'AI 접속 설정을 저장하지 못했습니다. 앱 데이터 폴더 권한과 디스크 공간을 확인하세요.',
+  DELETE_FAILED:'AI 접속 설정을 삭제하지 못했습니다. 앱 데이터 폴더 권한을 확인하고 다시 시도하세요.',
   AI_CONFIGURATION_BUSY:'엔진 재시작 중',
   AI_TEST_BUSY:'연결 확인 중 · 완료 후 재시도',
   ACTIVE_REQUESTS:'다른 요청 처리 중',
   ACTIVE_JOBS:'진행 중인 작업 있음',
-  BACKEND_CHECK_FAILED:'작업 확인 실패 · 연결 확인'
+  BACKEND_CHECK_FAILED:'분석 엔진의 작업 상태를 확인하지 못했습니다. 엔진 연결을 복구한 뒤 설정을 다시 저장하세요.'
 }
 const testMessages:Record<AiConnectionTestCode,string>={...messages,
   AI_AUTH_FAILED:'인증 실패 · API 키 확인',
@@ -42,6 +44,8 @@ export function AiConnectionSettings({api,blocked=false,onDirtyChange}:{api?:AiC
   const [confirm,setConfirm]=useState<'save'|'remove'|null>(null),[retry,setRetry]=useState(0)
   const [checking,setChecking]=useState(false),[testResult,setTestResult]=useState<AiConnectionTestResult|null>(null)
   const checkPending=useRef(false),checkEpoch=useRef(0)
+  const testDiagnostic=testResult&&!testResult.ok?aiDiagnostic(testResult.code,'connection'):null
+  if(testDiagnostic&&testResult&&!testResult.ok){testDiagnostic.stage='AI 연결 확인';if(testResult.httpStatus)testDiagnostic.httpStatus=String(testResult.httpStatus)}
   const key=useRef<HTMLInputElement>(null),confirmFocus=useRef<HTMLElement|null>(null)
   const dirty=Boolean(summary&&(baseUrl!==summary.baseUrl||model!==summary.model||keyAction!==(summary.hasKey?'keep':'remove')))
   useEffect(()=>{onDirtyChange?.(dirty)},[dirty,onDirtyChange])
@@ -95,7 +99,7 @@ export function AiConnectionSettings({api,blocked=false,onDirtyChange}:{api?:AiC
         <div className="ai-connection-actions"><Button type="button" variant="outline" disabled={!summary?.saved} onClick={event=>{confirmFocus.current=event.currentTarget;setConfirm('remove')}}>삭제</Button><div className="ai-connection-save-actions"><Button type="button" variant="outline" onClick={()=>void checkConnection()}>{checking?'연결 확인 중…':'연결 확인'}</Button><Button type="submit" disabled={!summary?.encryptionAvailable}>저장</Button></div></div>
       </fieldset></form>
       {checking&&<p role="status" className="ai-connection-test-result">확인 중 (최대 30초)</p>}
-      {testResult&&<p role={testResult.ok?'status':'alert'} className={`ai-connection-test-result${testResult.ok?'':' is-error'}`}>{testResult.ok?`연결 성공 · 모델 응답 확인 (${(testResult.elapsedMs/1000).toFixed(1)}초)${dirty?' · 저장 필요':''}`:`연결 확인 실패 · ${testMessages[testResult.code]}${testResult.httpStatus?` (HTTP ${testResult.httpStatus})`:''}`}</p>}
+      {testResult&&(testDiagnostic?<div className="ai-connection-test-result is-error"><AiErrorDetails info={testDiagnostic}/></div>:<p role={testResult.ok?'status':'alert'} className={`ai-connection-test-result${testResult.ok?'':' is-error'}`}>{testResult.ok?`연결 성공 · 모델 응답 확인 (${(testResult.elapsedMs/1000).toFixed(1)}초)${dirty?' · 저장 필요':''}`:`연결 확인 실패 · ${testMessages[testResult.code]}`}</p>)}
       <div className="ai-connection-status">{busy&&<p role="status">접속 설정 처리 중…</p>}{notice&&<p role="status">{notice}</p>}{blocked&&<p className="caption">다른 변경 사항 먼저 처리</p>}{error&&<Alert variant="destructive"><AlertTitle>AI 접속 설정 확인 필요</AlertTitle><AlertDescription>{error}{!summary&&<Button type="button" variant="outline" size="sm" className="ai-connection-retry" disabled={busy} onClick={()=>setRetry(value=>value+1)}>다시 읽기</Button>}</AlertDescription></Alert>}</div>
       <Dialog open={confirm!==null} onOpenChange={open=>{if(!open)setConfirm(null)}}><DialogContent className="ai-connection-confirm" aria-describedby={undefined} onCloseAutoFocus={event=>{event.preventDefault();confirmFocus.current?.focus()}}><DialogHeader><DialogTitle>{confirm==='remove'?'AI 접속 설정 삭제':'AI 접속 설정 저장'}</DialogTitle></DialogHeader><DialogFooter><Button variant="outline" onClick={()=>setConfirm(null)}>취소</Button><Button variant={confirm==='remove'?'destructive':'default'} onClick={()=>void update()}>{confirm==='remove'?'삭제하고 재시작':'저장하고 재시작'}</Button></DialogFooter></DialogContent></Dialog>
     </>}

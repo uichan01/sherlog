@@ -53,9 +53,13 @@ class ProfileProposalProvider:
         return self._count(build_messages(request))
 
     def _count(self, messages):
-        count = self.count_tokens(self.connection.model, messages)
+        from ai.toby.failures import TobyFailure, tokenizer_failure
+        try:
+            count = self.count_tokens(self.connection.model, messages)
+        except Exception as error:
+            raise tokenizer_failure(error) from None
         if type(count) is not int or count < 0:
-            raise ValueError('Invalid model token count')
+            raise TobyFailure('AI_TOKENIZER_FAILED')
         return count
 
     async def generate(self, request, *, max_output_tokens):
@@ -156,6 +160,7 @@ class ProfileProposalProvider:
         return payload, {'Authorization': 'Bearer ' + (self.connection.api_key or 'EMPTY')}
 
     async def _call(self, messages, max_output_tokens):
+        from ai.toby.failures import TobyFailure, http_failure_code
         payload, headers = self._request(messages, max_output_tokens)
         # The BE deadline covers generation, all repairs, and DATA validation.
         # Per-call clients are closed on success, exceptions and cancellation alike.
@@ -166,16 +171,16 @@ class ProfileProposalProvider:
                 async with client.stream('POST', self.connection.base_url,
                                          json=payload, headers=headers) as response:
                     if response.status_code != 200:
-                        raise RuntimeError(f'Profile model HTTP status {response.status_code}')
+                        raise TobyFailure(http_failure_code(response.status_code), http_status=response.status_code)
                     data = bytearray()
                     async for chunk in response.aiter_bytes():
                         data.extend(chunk)
                         if len(data) > MAX_RESPONSE_BYTES:
-                            raise InvalidProposalResponse('Profile model response is too large')
+                            raise InvalidProposalResponse('Profile model response is too large', reason='response_too_large')
         except httpx.TimeoutException:
             raise TimeoutError('Profile model timed out') from None
         except httpx.HTTPError:
-            raise RuntimeError('Profile model connection failed') from None
+            raise TobyFailure('AI_CONNECTION_FAILED') from None
         return data
 
     def _envelope(self, raw, max_output_tokens):
@@ -187,6 +192,10 @@ class ProfileProposalProvider:
                 raise ValueError()
             choice, message = choices[0], choices[0]['message']
             content = message['content']
+            if choice.get('finish_reason') == 'length':
+                raise InvalidProposalResponse('Profile model output truncated', reason='response_truncated')
+            if message.get('refusal') or choice.get('finish_reason') == 'content_filter':
+                raise InvalidProposalResponse('Profile model refused', reason='response_refused')
             if (choice.get('finish_reason') != 'stop' or message.get('refusal') or message.get('tool_calls')
                     or not isinstance(content, str) or not content.strip()):
                 raise ValueError()
@@ -198,8 +207,10 @@ class ProfileProposalProvider:
                         or (usage.output_tokens or 0) > max_output_tokens):
                     raise ValueError()
             return content, usage
+        except InvalidProposalResponse:
+            raise
         except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError):
-            raise InvalidProposalResponse('Profile model returned an invalid candidate') from None
+            raise InvalidProposalResponse('Profile model returned an invalid candidate', reason='response_envelope_invalid') from None
 
     def _output(self, content, usage, request):
         stage = 'content_json'
