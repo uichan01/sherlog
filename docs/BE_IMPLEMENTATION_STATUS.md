@@ -8,6 +8,8 @@
 
 > 2026-11-13 KST · DATA Bug -572(금준영, 기준 origin/dev `bd73e8c1`, 로컬 구현·검증, MR 전): 11-12 멘토 평가(A3-4) "알람 폴더가 없으면 파싱 기준 프로파일을 못 만든다". 모듈 등록·수동 등록·검증·분석은 알람 제외 동의로 진행되는데, AI 프로파일 생성만 Sequence·Submodule·Alarm 표본을 모두 요구했다. BE `SampleSelection`은 Sequence·Submodule만 필수로 하고, 표본 읽기·진행률(`total_kinds`)·전체 기간 재시도·사용량 집계가 선택한 종류만 다룬다. FE는 알람 경로가 그날 파일을 보여 줄 때만 Alarm 표본을 요구한다. 알람 없는 후보는 검증에서 기존 `ALARM_UNAVAILABLE_*` 동의 흐름을 탄다. API 스키마는 그대로이고 예시(`proposal-missing-kind`)만 Submodule 누락으로 바꿨다.
 
+> 2026-11-13 KST · AI -577(정의찬, 기준 dev `c39249c1`, 로컬 구현·MR 검토 대상): Alarm 표본 파일당 16MiB·합계 32MiB를 FE/BE 사전 검사·표본 작업자에 적용했다. Alarm 전체 파싱/추가분도 16MiB로 맞추며 다른 종류의 파싱 상한 8MiB는 유지한다. 실제 별도 경로의 최대 크기 4조건이 HTTP→자식 작업자→후보 DB 저장까지 통과했다(합성 로그·모의 제공자). 기존 BE 계획 집계 밖 후속 작업이다. dev 병합·설비 PC 메모리 및 실제 LLM 시험은 남아 있다. [검증](AI_ALARM_SAMPLE_LIMITS.md).
+
 > 2026-11-13 KST · DATA Bug -571(금준영, 기준 origin/dev `90b1e424`, dev 병합 !468 `bd73e8c1`): 11-12 멘토 실PC(기본 v9)에서 POST 공정이 0개이고 시작 기록 없는 공정 23개가 숨겨졌다. POST 시작 줄이 두 공정 시작 규칙에 맞지 않아 일반 함수 규칙에 'PROCESS라는 함수'로 읽혔기 때문이다(End 줄만 공정으로 남음). 기본 프로파일 v11이 LOT만 있는 시작 줄(`process_run_lot_only`)과 그 밖의 `Run PROCESS` 줄(`process_run_other`, 속성 없음)을 공정 시작으로 읽는다. BE 코드는 바뀌지 않는다.
 
 > 2026-11-13 KST · DATA·BE Bug -568(금준영, 기준 origin/dev `08dd3fd4`, dev 병합 !467 `90b1e424`): 11-12 멘토 실PC에서 그날 못 읽은 줄이 하나라도 있으면 웨이퍼가 전부 판단 불가가 됐다(못 읽은 줄 대부분은 드라이버 원시 데이터·빈 줄). DATA 엔진 통계에 `ParseStats.incomplete_errors`(부분 해석·미해석 줄 중 ERROR 유형·오류 낱말(`ERROR_WORDS`, 오류 사전과 같은 기준)·헤더 ERROR 레벨인 줄 수, 기본 0)를 더했다. `_tiles`는 그 수가 0이고 FILE_PARSE_INCOMPLETE 하나 때문에만 partial인 root를 판정 가능으로 본다. 알람 root는 지금처럼 못 읽은 줄 하나로도 판단 불가(알람 수가 미관측이 되므로)이고, 이 필드가 없는 예전 통계는 partial+unparsed로 계산해 지금처럼 판단 불가다. coverage 상태(partial)·FILE_PARSE_INCOMPLETE 경고·알람 미관측 판정·작업 has_issues는 그대로.

@@ -1,7 +1,7 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiLogFilePage, ApiSampleFile, ApiSettings } from '../../../../shared/api-types.ts'
 import type { LogSelection } from '../../log-selection/types.ts'
-import {chooseSamples, PROPOSAL_FILE_BYTES, PROPOSAL_TOTAL_BYTES, type AutoFile} from './proposalAutoSelect.ts'
+import {chooseSamples, proposalFileByteLimit, PROPOSAL_TOTAL_BYTES, type AutoFile} from './proposalAutoSelect.ts'
 import {apiAiDiagnostic,AiDiagnosticError,type AiDiagnostic} from '../../ai-errors/diagnostics.ts'
 import { explainError } from '../../components/error-info.ts'
 
@@ -86,7 +86,7 @@ export class ProposalModel {
   private api:Api; readonly logs:LogSelection; private serial=0; private disposed=false; private viewers=0
   private catalogSerial:Record<SampleSource,number>={module:0,alarm:0}
   private selectionSources=new Map<string,SampleSource>()
-  private sizes=new Map<string,number>()  // catalog bytes: BE refuses a file over 4 MiB or a selection over 16 MiB
+  private sizes=new Map<string,number>()  // Match BE limits: Alarm 16 MiB, other files 4 MiB, selection 32 MiB.
   private initialized=false
   private progressTimer:ReturnType<typeof setTimeout>|undefined
   private progressActiveId=''
@@ -126,10 +126,11 @@ export class ProposalModel {
   // -313: the model outlives the dialog (proposalFor), so reopening keeps the samples and a running request
   initialize(){this.disposed=false;if(this.initialized)return;this.initialized=true;this.patch({configuring:false,working:false,selecting:false});void this.loadAll()}
   selectedBytes(){return this.state.selected.reduce((sum,file)=>sum+(this.sizes.get(sampleKey(file))??0),0)}
-  private tooBig(keys:string[],rest:ApiSampleFile[]){
-    if(keys.some(key=>(this.sizes.get(key)??0)>PROPOSAL_FILE_BYTES))return '파일당 4 MiB 초과'
+  private tooBig(keys:string[],rest:ApiSampleFile[],kind:ApiSampleFile['log_type']){
+    const limit=proposalFileByteLimit(kind)
+    if(keys.some(key=>(this.sizes.get(key)??0)>limit))return `${kind==='alarm'?'Alarm ':''}파일당 ${limit/1024/1024} MiB 초과`
     const bytes=rest.reduce((sum,file)=>sum+(this.sizes.get(sampleKey(file))??0),0)+keys.reduce((sum,key)=>sum+(this.sizes.get(key)??0),0)
-    return bytes>PROPOSAL_TOTAL_BYTES?'표본 합계 16 MiB 초과':''
+    return bytes>PROPOSAL_TOTAL_BYTES?`표본 합계 ${PROPOSAL_TOTAL_BYTES/1024/1024} MiB 초과`:''
   }
   async loadAll(){
     if(this.state.working||this.state.configuring||this.state.selecting||this.disposed)return
@@ -158,7 +159,7 @@ export class ProposalModel {
     }
     const keys=new Set(unique.map(sampleKey)),rest=this.state.selected.filter(file=>!keys.has(sampleKey(file)))
     if(rest.length+unique.length>MAX_PROPOSAL_FILES){this.patch({error:`표본은 ${MAX_PROPOSAL_FILES}개까지 선택 가능`});return false}
-    const big=this.tooBig(unique.map(sampleKey),rest);if(big){this.patch({error:big});return false}
+    const big=this.tooBig(unique.map(sampleKey),rest,kind);if(big){this.patch({error:big});return false}
     for(const file of unique)this.selectionSources.set(sampleKey(file),file.source)
     this.patch({selected:[...rest,...unique.map(file=>({source_root:file.source_root,source_file:file.source_file,log_type:kind}))],error:''})
     return true
@@ -177,7 +178,7 @@ export class ProposalModel {
     if(kind&&!proposalKinds.includes(kind as ApiSampleFile['log_type']))return
     if(kind&&((source==='alarm'&&kind!=='alarm')||(source==='module'&&this.state.alarmConfigured&&kind==='alarm')))return
     if(kind&&rest.length>=MAX_PROPOSAL_FILES){this.patch({error:`표본은 전체 ${MAX_PROPOSAL_FILES}개까지 선택 가능`});return}
-    const big=kind?this.tooBig([sampleKey(file)],rest):'';if(big){this.patch({error:big});return}
+    const big=kind?this.tooBig([sampleKey(file)],rest,kind as ApiSampleFile['log_type']):'';if(big){this.patch({error:big});return}
     if(kind)this.selectionSources.set(sampleKey(file),source);else this.selectionSources.delete(sampleKey(file))
     this.patch({selected:kind?[...rest,{source_root:file.source_root,source_file:file.source_file,log_type:kind as ApiSampleFile['log_type']}]:rest,error:''})
   }

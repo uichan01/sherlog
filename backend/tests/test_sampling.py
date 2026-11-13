@@ -7,12 +7,22 @@ import pytest
 from parsing.catalog import list_files, root_dir
 from parsing.engine import parse_file
 from parsing.profile import ParsingProfile
-from parsing.sampling import SAMPLE_TOKENS, estimate_tokens, select_sample
+from parsing.sampling import PATH, SAMPLE_TOKENS, estimate_tokens, select_sample
 
 REPO = Path(__file__).resolve().parents[2]
 PROFILE = ParsingProfile.model_validate_json((REPO / "backend" / "parsing" / "profiles" / "dummy_etch.json").read_text(encoding="utf-8"))
 TEMPLATE = str(REPO / "dummy_logs" / "dummy_logs_error" / "{날짜}")
 ALARM = REPO / "dummy_logs" / "Alarm log format.txt"
+
+
+@pytest.mark.parametrize('text', [
+    'no path ' + 'A' * 4096,
+    r'open C:\logs\20261113\alarm.log and /var/log/alarm.log',
+    'prefix (folder/file.log), https://host/path and plain-token',
+    'relative/file\tother\\file\nplain',
+])
+def test_path_masking_keeps_existing_token_boundaries(text):
+    assert PATH.sub('<path>', text) == re.sub(r'\S*[\\/]\S*', '<path>', text)
 
 
 def files_of(log_type):

@@ -8,6 +8,7 @@ import { ProposalSamplePicker } from './ProposalSamplePicker.tsx'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import './proposal.css'
 import {AiErrorDetails} from '../../ai-errors/AiErrorDetails'
+import { PROPOSAL_FILE_BYTES, PROPOSAL_ALARM_FILE_BYTES, PROPOSAL_TOTAL_BYTES } from './proposalAutoSelect.ts'
 
 const mib=(bytes:number)=>`${(bytes/1024/1024).toLocaleString('ko-KR',{maximumFractionDigits:1})} MiB`
 // 시간 대신 서버가 완료한 처리 단계만 퍼센트에 반영한다.
@@ -26,7 +27,8 @@ export function ProposalDialog({api,logs,onClose,onCreated,onBackground,name='',
   return <Dialog open onOpenChange={value=>{if(!value&&!locked)onClose()}}><DialogContent className="backend-profile-dialog proposal-dialog" aria-describedby={undefined} showCloseButton={!locked} onEscapeKeyDown={event=>{if(locked)event.preventDefault()}} onPointerDownOutside={event=>{if(locked)event.preventDefault()}}>
     <DialogHeader><DialogTitle>AI 프로파일 생성</DialogTitle></DialogHeader>
     <div className="proposal-body"><div className="proposal-identity"><label>프로파일 이름<input aria-label="AI 프로파일 이름" maxLength={200} value={state.name} disabled={busy||Boolean(created)} onChange={event=>model.edit({name:event.target.value})}/></label><label>버전<input aria-label="AI 프로파일 버전" type="number" min={1} step={1} value={Number.isFinite(state.version)?state.version:''} disabled={busy||Boolean(created)} onChange={event=>model.edit({version:event.target.valueAsNumber})}/></label></div>
-    <div className="backend-profile-toolbar"><h3 className="title-3">분석할 표본</h3><span className="caption">{logs.date} · {state.selected.length}/{MAX_PROPOSAL_FILES}개 · {mib(model.selectedBytes())} / 16 MiB</span></div>
+    <div className="backend-profile-toolbar"><h3 className="title-3">분석할 표본</h3><span className="caption">{logs.date} · {state.selected.length}/{MAX_PROPOSAL_FILES}개 · {mib(model.selectedBytes())} / {mib(PROPOSAL_TOTAL_BYTES)}</span></div>
+    <p className="caption">파일당 한도: Sequence·Submodule {mib(PROPOSAL_FILE_BYTES)} · Alarm {mib(PROPOSAL_ALARM_FILE_BYTES)}</p>
     {state.selectionNote&&<p role="status" className="proposal-transfer-summary">{state.selectionNote}</p>}
     {state.configuring&&<p role="status">등록된 모듈·알람 경로를 확인 중…</p>}
     {state.diagnostic?<AiErrorDetails info={state.diagnostic}/>:state.error&&<ErrorNotice className="proposal-catalog-error" text={state.error}/>}
