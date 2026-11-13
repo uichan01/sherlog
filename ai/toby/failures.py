@@ -1,6 +1,5 @@
 """Public-safe failure identities; never transport remote bodies or secrets."""
 import urllib.error
-from api.proposal_provider import ProposalProviderFailure
 
 FAILURE_CODES = frozenset({
     'AI_AUTH_FAILED', 'AI_MODEL_NOT_FOUND', 'AI_REQUEST_REJECTED', 'AI_RATE_LIMITED',
@@ -12,7 +11,7 @@ FAILURE_CODES = frozenset({
 })
 
 
-class TobyFailure(ProposalProviderFailure):
+class TobyFailure(ValueError):
     def __init__(self, code, *, http_status=None):
         self.code = code if isinstance(code, str) and code in FAILURE_CODES else 'AI_WORKER_FAILED'
         self.http_status = http_status if type(http_status) is int and 100 <= http_status <= 599 else None

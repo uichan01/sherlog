@@ -11,7 +11,7 @@ import requests
 from api.config import AiConnection
 from api.errors import ApiError
 from api.proposal_models import ProfileProposalRequest
-from ai.toby.failures import TobyFailure
+from api.proposal_provider import ProposalProviderFailure
 from ai.toby.provider import create_providers
 from ai.toby.profile_staged import StagedProfileProposalProvider
 from parsing.profile import ParsingProfile
@@ -92,7 +92,7 @@ def test_input_build_exception_does_not_claim_tokenizer_or_network_failure(prepa
 def test_repair_keeps_access_failure_instead_of_schema_failure(prepared):
     _, runtime, _, impl = prepared
     async def repair(*args, **kwargs):
-        raise TobyFailure('AI_ACCESS_DENIED', http_status=403)
+        raise ProposalProviderFailure('AI_ACCESS_DENIED', http_status=403)
     impl.repair = repair
     snapshot = {'module':SimpleNamespace(pm='PM1'), 'aliases':{}}
     with pytest.raises(ApiError) as raised:

@@ -9,7 +9,7 @@ import api
 from api.catalog_runner import CatalogRunner
 from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
                                   ProposalBudgetExceeded, ProposalAttempt, ProposalOutput, ProviderUsage)
-from api.proposal_provider import FieldValidation
+from api.proposal_provider import FieldValidation, ProposalProviderFailure
 from ai.toby.profile_prompt import DraftReply, PROMPT_VERSION, build_messages, build_repair_messages, build_patch_messages
 from ai.toby.profile_patch import ProfilePatch, apply_scoped_patch, patch_scope
 from parsing.profile import ParsingProfile
@@ -53,13 +53,14 @@ class ProfileProposalProvider:
         return self._count(build_messages(request))
 
     def _count(self, messages):
-        from ai.toby.failures import TobyFailure, tokenizer_failure
+        from ai.toby.failures import tokenizer_failure
         try:
             count = self.count_tokens(self.connection.model, messages)
         except Exception as error:
-            raise tokenizer_failure(error) from None
+            failure = tokenizer_failure(error)
+            raise ProposalProviderFailure(failure.code, http_status=failure.http_status) from None
         if type(count) is not int or count < 0:
-            raise TobyFailure('AI_TOKENIZER_FAILED')
+            raise ProposalProviderFailure('AI_TOKENIZER_FAILED')
         return count
 
     async def generate(self, request, *, max_output_tokens):
@@ -160,7 +161,7 @@ class ProfileProposalProvider:
         return payload, {'Authorization': 'Bearer ' + (self.connection.api_key or 'EMPTY')}
 
     async def _call(self, messages, max_output_tokens):
-        from ai.toby.failures import TobyFailure, http_failure_code
+        from ai.toby.failures import http_failure_code
         payload, headers = self._request(messages, max_output_tokens)
         # The BE deadline covers generation, all repairs, and DATA validation.
         # Per-call clients are closed on success, exceptions and cancellation alike.
@@ -171,7 +172,7 @@ class ProfileProposalProvider:
                 async with client.stream('POST', self.connection.base_url,
                                          json=payload, headers=headers) as response:
                     if response.status_code != 200:
-                        raise TobyFailure(http_failure_code(response.status_code), http_status=response.status_code)
+                        raise ProposalProviderFailure(http_failure_code(response.status_code), http_status=response.status_code)
                     data = bytearray()
                     async for chunk in response.aiter_bytes():
                         data.extend(chunk)
@@ -180,7 +181,7 @@ class ProfileProposalProvider:
         except httpx.TimeoutException:
             raise TimeoutError('Profile model timed out') from None
         except httpx.HTTPError:
-            raise TobyFailure('AI_CONNECTION_FAILED') from None
+            raise ProposalProviderFailure('AI_CONNECTION_FAILED') from None
         return data
 
     def _envelope(self, raw, max_output_tokens):

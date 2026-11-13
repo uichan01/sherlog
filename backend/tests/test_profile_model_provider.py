@@ -11,7 +11,7 @@ from api.proposal_provider import MAX_REPAIRS, InvalidProposalResponse, Proposal
 from ai.toby.profile_prompt import PROMPT_VERSION, build_messages
 from ai.toby.profile_provider import ProfileProposalProvider
 from ai.toby.profile_staged import StagedProfileProposalProvider
-from ai.toby.failures import TobyFailure
+from api.proposal_provider import ProposalProviderFailure
 from parsing.sampling import LogSample, SampleLine, ShapeCount
 from test_profile_proposals import body, count, post
 from test_profiles_api import error, profile, running
@@ -160,7 +160,7 @@ def test_http_failures_are_not_retried_and_do_not_echo_server_text(status):
     def handler(req):
         calls.append(req)
         return httpx.Response(status, text=KEY, headers={'Location': 'https://other/private'})
-    with pytest.raises(TobyFailure) as raised:
+    with pytest.raises(ProposalProviderFailure) as raised:
         asyncio.run(provider(handler).generate(request(), max_output_tokens=8000))
     assert len(calls) == 1 and KEY not in str(raised.value)
 
