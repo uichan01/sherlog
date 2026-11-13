@@ -16191,6 +16191,30 @@
         ],
         "title": "TobyFileNeighbor"
       },
+      "TrialLines": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "-579: one log type share of the whole-period check.",
+        "properties": {
+          "lines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unparsed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "partial": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "lines",
+          "unparsed",
+          "partial"
+        ]
+      },
       "FullTrial": {
         "type": "object",
         "additionalProperties": false,
@@ -16261,6 +16285,12 @@
             "type": "object",
             "additionalProperties": {
               "type": "string"
+            }
+          },
+          "kind_lines": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TrialLines"
             }
           },
           "can_approve": {

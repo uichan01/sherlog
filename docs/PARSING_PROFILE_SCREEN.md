@@ -17,6 +17,8 @@
 
 ## 2026-10-30 실제 화면 단순화
 
+- 11-13 -579: 검증 안내(검증 내용 확인 창, 검토 화면, 상세 리포트)는 안내 한 줄 아래에 로그 종류별 줄 수를 보인다. `PARTIAL_PARSE_COVERAGE`는 표본 줄 수와 못 읽은 줄·읽기 실패 파일 수, `FULL_PARSE_FAILURE`는 `full_trial.kind_lines`의 종류별 전체 줄·미파싱·부분 파싱과 읽기 실패 파일 수. `kind_lines`가 없는 예전 기록은 합계 한 줄. 문구는 `validationNotes.ts`에서 만들고 `profile-api.test.mjs`에서 시험한다.
+
 사용자가 제공한 초기 시안과 Figma `03_NewAnalysis_Parsing` [40:5434](https://www.figma.com/design/K5MHVoa7MgUl9si8l1bmpl/SHERLOG?node-id=40-5434)의 디자인 컨텍스트·스크린샷을 읽기 전용으로 다시 확인했다. 아래 10/27 절은 목업 구현 당시 이력이며, 이번 변경은 실제 API를 사용하는 `BackendProfileScreen`의 표시 구조를 정리한다.
 
 - 기본 화면: 파싱 프로파일 패널 하나에 선택한 프로파일·승인 상태·선택 경로·파일 수, Sequence/Submodule/Alarm의 파일 및 표본 검증 요약을 표시한다. 기존 전체 프로파일 목록은 ‘프로파일 선택’ 창으로 옮겼다. 11-13 -575(멘토 Q3-6): 그 창의 각 행 `세부` 버튼이 읽기 전용 세부 창을 연다. 상태·출처·설명, 로그 종류별 파일 이름·공정 파일 규칙, 줄 머리·시각 형식·인코딩·머리 없는 줄 처리·공정 표기, 규칙 목록(이름·종류·줄 모양·레벨)을 보이고, 그 창에서 바로 선택할 수 있다. 세부 보기는 선택·검증 상태를 바꾸지 않는다(`BackendProfileModel.details`, 기존 `GET /api/profiles/detail`). 화면 확인용 목업: `frontend/tests/profile-details.html`.
