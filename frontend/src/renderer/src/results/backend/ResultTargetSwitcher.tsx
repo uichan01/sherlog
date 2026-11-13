@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../../components/ui/dialog'
 import { SherlogSelect } from '../../components/ui/select'
 import { ResultTargetModel, defaultTargetFilter, targetDate, targetStatus, targetTime, type TargetFilter } from './resultTargetModel.ts'
+import { ErrorNotice } from '../../components/ErrorNotice'
 import './result-target.css'
 
 export function ResultTargetSwitcher({ api, job, onOpen, compact = false }: { api: BackendApi; job: ApiJobProgress | null; onOpen: (job: ApiJobProgress) => void; compact?: boolean }) {
@@ -46,7 +47,7 @@ function TargetPicker({ api, current, onOpen }: { api: BackendApi; current: ApiJ
       {state.settingsNotice && <p>{state.settingsNotice}</p>}{state.notice && <p>{state.notice}</p>}
       {state.loading && <p role="status">분석 목록 불러오는 중…</p>}
       {state.selecting && <p role="status">상태 확인 중…</p>}
-      {state.error && <div className="result-target-error" role="alert"><span>{state.error}</span><Button variant="outline" disabled={Boolean(state.selecting)} onClick={() => void model.apply(filter)}>다시 조회</Button></div>}
+      {state.error && <div className="result-target-error" role="alert"><ErrorNotice announce={false} text={state.error}/><Button variant="outline" disabled={Boolean(state.selecting)} onClick={() => void model.apply(filter)}>다시 조회</Button></div>}
     </div>
     <div className="result-target-list" aria-label="선택 가능한 분석 결과" aria-busy={state.loading}>
       {!state.loading && !state.error && !state.rows.length && <p className="result-target-empty" role="status">{state.page.next_cursor ? '종료된 결과 없음' : '조건에 맞는 결과 없음'}</p>}

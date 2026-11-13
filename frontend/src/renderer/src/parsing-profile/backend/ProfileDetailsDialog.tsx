@@ -3,6 +3,7 @@ import type { ApiProfileRecord, ApiProfileSummary } from '../../../../shared/api
 import { Button } from '../../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
 import { profileDetails } from './profileDetails.ts'
+import { ErrorNotice } from '../../components/ErrorNotice'
 
 /** -575 (멘토 11-12 Q3-6): read-only details of one profile, opened from the profile picker. Selecting here is the same as the row's 선택. */
 export function ProfileDetailsDialog({row,load,selected,busy,returnFocus,onSelect,onClose}:{row:ApiProfileSummary|null;load:(id:string)=>Promise<ApiProfileRecord>;selected:boolean;busy:boolean;returnFocus:RefObject<HTMLElement|null>;onSelect:()=>void;onClose:()=>void}) {
@@ -19,7 +20,7 @@ export function ProfileDetailsDialog({row,load,selected,busy,returnFocus,onSelec
   return <Dialog open={Boolean(row)} onOpenChange={open=>{if(!open)onClose()}}><DialogContent className="backend-profile-dialog profile-details-dialog" onCloseAutoFocus={event=>{if(returnFocus.current?.isConnected){event.preventDefault();returnFocus.current.focus()}}}>
     <DialogHeader><DialogTitle>프로파일 세부{row?` · ${row.name} v${row.version}`:''}</DialogTitle><DialogDescription>규칙은 읽기만 할 수 있습니다. 줄 모양의 &lt;*&gt;는 값이 바뀌는 자리입니다.</DialogDescription></DialogHeader>
     {!current?.record&&!current?.error&&<p role="status">세부 내용을 불러오는 중…</p>}
-    {current?.error&&<p role="alert">{current.error}</p>}
+    {current?.error&&<ErrorNotice text={current.error}/>}
     {view&&<>
       <dl className="profile-details-meta"><div><dt>상태</dt><dd>{view.status}</dd></div><div><dt>출처</dt><dd>{view.source}</dd></div>{view.description&&<div className="profile-details-wide"><dt>설명</dt><dd>{view.description}</dd></div>}</dl>
       {view.kinds.map(kind=><section key={kind.label} className="profile-details-kind" aria-label={`${kind.label} 규칙`}>

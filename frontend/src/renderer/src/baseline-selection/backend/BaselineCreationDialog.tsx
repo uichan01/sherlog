@@ -10,6 +10,7 @@ import { ExecutionIdPopover } from './ExecutionIdPopover'
 import { BaselinePreview } from './BaselinePreview'
 import { readableDuration } from './duration'
 import { ParameterItems } from './ParameterItems'
+import { ErrorNotice } from '../../components/ErrorNotice'
 import '../style.css'
 import './style.css'
 const key=(x:{recipe:string;process_type:string})=>JSON.stringify([x.recipe,x.process_type])
@@ -51,11 +52,11 @@ export function BaselineCreationDialog({model,editing,setEditing,onSaved,returnF
   {s.parameterDiscovery?.truncated&&<p role="status">센서 500종까지만 표시</p>}
   {s.parameterNotice&&<p role="status">{s.parameterNotice}</p>}
   {s.parameterDiscovery?.candidates.filter(x=>!x.selectable).slice(0,10).map(x=><p role="status" key={x.key}>{x.key}: {x.reason==='unit_conflict'?`단위 불일치 (${x.units.join(', ')})`:'항목 이름·단위 확인 필요'}</p>)}
-  {s.parameterDiscoveryError&&<div role="alert" className="baseline-inline-error"><p>센서 조회 실패 · {s.parameterDiscoveryError}</p><Button variant="outline" disabled={s.busy||!included} onClick={()=>void model.discoverParameters()}>센서 다시 조회</Button></div>}
+  {s.parameterDiscoveryError&&<div role="alert" className="baseline-inline-error"><ErrorNotice announce={false} text={`센서 조회 실패 · ${s.parameterDiscoveryError}`}/><Button variant="outline" disabled={s.busy||!included} onClick={()=>void model.discoverParameters()}>센서 다시 조회</Button></div>}
  </div>}/>
  <section ref={previewPanel} className="baseline-editor-section baseline-review-section"><div className="baseline-section-title"><span>4</span><div><h3 className="title-3">기준 계산 후 저장</h3></div></div>
  {s.preview&&<BaselinePreview preview={s.preview} busy={s.busy} accepted={s.warningsAccepted} onAccept={value=>model.accept(value)}/>}
- {s.error&&<div ref={feedback} role="alert" className="baseline-inline-error"><strong>입력 확인 필요</strong><p>{s.error}</p></div>}
+ {s.error&&<div ref={feedback} role="alert" className="baseline-inline-error"><strong>입력 확인 필요</strong><ErrorNotice announce={false} text={s.error}/></div>}
  {s.uncertain&&<div role="alert"><p>저장 확인 실패 · 목록 확인</p><Button variant="outline" disabled={s.busy} onClick={()=>model.retryAfterChecking()}>다시 작성</Button></div>}
  </section></section>
  <footer className="baseline-creation-footer"><div className="baseline-save-bar"><p role="status">{s.busy?'확인 중…':s.saved?null:s.preview?(s.preview.warnings.length&&!s.warningsAccepted?'주의 사항 확인 필요':null):'정상 범위 계산 필요'}</p><div className="baseline-api-actions"><Button variant={s.preview?"outline":"default"} disabled={s.busy||s.uncertain} onClick={()=>void model.preview()}>{s.preview?'정상 범위 다시 계산':'정상 범위 계산하기'}</Button>{s.preview&&<Button disabled={s.busy||s.uncertain||!!s.preview.warnings.length&&!s.warningsAccepted} onClick={()=>void saveAndClose()}>이 기준으로 저장</Button>}</div></div>

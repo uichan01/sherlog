@@ -20,6 +20,7 @@ import { ProfileDetailsDialog } from './ProfileDetailsDialog'
 import { ProfileAiSetupModel } from './aiSetupModel.ts'
 import { Badge } from '../../components/ui/badge'
 import { SelectableTableRow } from '../../components/ui/selectable-table-row'
+import { ErrorNotice } from '../../components/ErrorNotice'
 import '../style.css'
 import '../layout.css'
 import './style.css'
@@ -106,11 +107,11 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
         </section>}
         {!proposal&&keptState&&!keptState.working&&!keptState.created&&keptState.failed&&<section role="alert" className="profile-proposal-status is-failed">
           <span className="profile-proposal-status-icon" aria-hidden="true"><CircleAlertIcon/></span>
-          <div className="profile-proposal-status-copy"><strong>AI 프로파일 생성 실패</strong><span>{keptState.failed}</span></div>
+          <div className="profile-proposal-status-copy"><strong>AI 프로파일 생성 실패</strong><ErrorNotice announce={false} text={keptState.failed}/></div>
           <Button size="sm" variant="outline" onClick={reopenKept}>오류 확인<ArrowRightIcon aria-hidden="true"/></Button>
         </section>}
-        {state.listError && !chooserOpen && <p role="alert">{state.listError} 다시 조회 필요</p>}
-        {state.error && <Alert variant="destructive" role="alert"><AlertTitle>프로파일 요청 실패</AlertTitle><AlertDescription>{state.error}{record&&!busy&&!state.conflict&&<Button variant="outline" size="sm" onClick={()=>void model.validate(record.profile.source==='llm')}>표본 검사 다시 시도</Button>}</AlertDescription></Alert>}
+        {state.listError && !chooserOpen && <ErrorNotice text={state.listError}/>}
+        {state.error && <Alert variant="destructive" role="alert"><AlertTitle>프로파일 요청 실패</AlertTitle><AlertDescription><ErrorNotice announce={false} text={state.error}/>{record&&!busy&&!state.conflict&&<Button variant="outline" size="sm" onClick={()=>void model.validate(record.profile.source==='llm')}>표본 검사 다시 시도</Button>}</AlertDescription></Alert>}
         {!pendingAi&&<ValidationSummary value={validation||null} fresh={state.fresh}/>}
         {record && !pendingAi && <>
           {state.fresh&&state.live&&<>
@@ -131,7 +132,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
     <Dialog open={chooserOpen} onOpenChange={open=>{if(!state.working)setChooserOpen(open)}}><DialogContent className="backend-profile-dialog profile-picker-dialog" aria-describedby={undefined} onCloseAutoFocus={event=>{event.preventDefault();chooserButton.current?.focus()}}><DialogHeader><DialogTitle>프로파일 선택</DialogTitle></DialogHeader>
       <div className="profile-picker-controls"><div className="backend-profile-toolbar"><label>상태<SherlogSelect aria-label="프로파일 승인 상태" value={state.filter} disabled={busy||state.listing} onChange={event=>void model.filter(event.target.value as StatusFilter)}><option value="">전체</option><option value="draft">초안</option><option value="validated">검증됨</option><option value="approved">승인됨</option></SherlogSelect></label><Button ref={refreshButton} aria-label="프로파일 목록 다시 조회" variant="outline" disabled={busy||state.listing} onClick={()=>void model.load()}>새로고침</Button></div>
       <div className="profile-picker-create" role="group" aria-label="새 프로파일 등록"><Button aria-label="AI로 새 프로파일 만들기" disabled={busy} onClick={()=>void startProposal()}>AI 생성</Button><Button aria-label="수동 프로파일 등록" variant="outline" disabled={busy} onClick={event=>edit('new',event.currentTarget)}>직접 등록</Button></div></div>
-      {state.listing&&<p role="status">프로파일을 불러오고 있음…</p>}{(state.listError||state.error)&&<p role="alert">{state.listError||state.error}</p>}
+      {state.listing&&<p role="status">프로파일을 불러오고 있음…</p>}{(state.listError||state.error)&&<ErrorNotice text={state.listError||state.error}/>}
       {state.page&&!state.page.items.length&&<div className="profile-picker-empty"><p role="status">조건에 맞는 프로파일이 없음</p></div>}
       <div className="backend-profile-scroll profile-table-scroll"><table className="sl-table profile-results" aria-label="실제 프로파일 목록"><thead><tr><th>프로파일</th><th>버전</th><th>상태</th><th>로그 종류</th><th>세부</th><th>선택</th><th>삭제</th></tr></thead><tbody>{state.page?.items.map(row=>{const select=async()=>{release();await model.select(row.profile_version);if(model.snapshot().record?.profile_version===row.profile_version)setChooserOpen(false)};return <SelectableTableRow key={row.profile_version} aria-selected={state.selectedId===row.profile_version} disabled={busy} onSelect={()=>void select()}><th scope="row">{row.name}{row.builtin&&<Badge variant="outline" className="profile-builtin">{row.builtin==='latest'?'최신 기본':'이전 기본'}</Badge>}</th><td>{row.version}</td><td>{{draft:'초안',validated:'검증됨',approved:'승인됨'}[row.status]||row.status}</td><td>{row.log_types.join(' · ')}</td><td><Button className="profile-row-icon" variant="outline" size="icon" title="세부" aria-label={`${row.name} v${row.version} 세부 보기`} onClick={event=>{detailButton.current=event.currentTarget;setDetailRow(row)}}><EyeIcon aria-hidden="true"/></Button></td><td><Button className="profile-row-icon" variant="outline" size="icon" disabled={busy} title="선택" aria-label={`${row.name} v${row.version} 선택`} onClick={()=>void select()}><CheckIcon aria-hidden="true"/></Button></td><td><Button className="profile-row-icon" variant="outline" size="icon" disabled={busy} title="삭제" aria-label={`${row.name} v${row.version} 삭제`} onClick={event=>{removeButton.current=event.currentTarget;setRemoval({row,error:''})}}><Trash2Icon aria-hidden="true"/></Button></td></SelectableTableRow>})}</tbody></table></div>
       <DialogFooter className="profile-picker-footer"><Button aria-label="이전 프로파일 페이지" variant="outline" disabled={busy||state.listing||!state.page?.page.previous_cursor} onClick={()=>void model.load(state.page!.page.previous_cursor!)}>이전</Button><Button aria-label="다음 프로파일 페이지" variant="outline" disabled={busy||state.listing||!state.page?.page.next_cursor} onClick={()=>void model.load(state.page!.page.next_cursor!)}>다음</Button><Button variant="outline" disabled={busy} onClick={()=>setChooserOpen(false)}>완료</Button></DialogFooter>
@@ -148,7 +149,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
     </DialogContent></Dialog>
     {proposalDialog}{aiSetupDialog}
     <Dialog open={Boolean(removal)} onOpenChange={open=>{if(!open&&!state.working)setRemoval(null)}}><DialogContent className="backend-profile-dialog profile-delete-dialog" showCloseButton={!state.working} onCloseAutoFocus={event=>{event.preventDefault();/* -394: back to the row's 삭제, or to the list when the row is gone */(removeButton.current?.isConnected?removeButton.current:refreshButton.current?.isConnected?refreshButton.current:chooserButton.current)?.focus()}}><DialogHeader><DialogTitle>프로파일 삭제</DialogTitle><DialogDescription>{removal&&`${removal.row.name} v${removal.row.version}`}을 삭제합니다. 복구할 수 없습니다.</DialogDescription></DialogHeader>
-      {removal?.error&&<Alert variant="destructive" role="alert"><AlertTitle>삭제하지 않음</AlertTitle><AlertDescription>{removal.error}</AlertDescription></Alert>}
+      {removal?.error&&<Alert variant="destructive" role="alert"><AlertTitle>삭제하지 않음</AlertTitle><AlertDescription><ErrorNotice announce={false} text={removal.error}/></AlertDescription></Alert>}
       <DialogFooter><Button variant="outline" disabled={state.working} onClick={()=>setRemoval(null)}>{removal?.error?'닫기':'취소'}</Button>{!removal?.error&&<Button variant="destructive" disabled={state.working} onClick={async()=>{if(!removal)return;const error=await model.remove(removal.row);setRemoval(error?{...removal,error}:null)}}>{state.working?'삭제 중…':'삭제'}</Button>}</DialogFooter>
     </DialogContent></Dialog>
     <Dialog open={Boolean(confirmation)} onOpenChange={open=>{if(!open&&!busy)setConfirmation(null)}}>

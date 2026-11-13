@@ -1,6 +1,7 @@
 import type { BackendApi } from '../../../shared/backend.ts'
 import type { ApiJobListItem, ApiJobProgress, ApiPageInfo, BackendOperations } from '../../../shared/api-types.ts'
 import { analysisDeleted } from '../results/deletedAnalyses.ts'
+import { explainError } from '../components/error-info.ts'
 
 type Api = Pick<BackendApi, 'listJobs' | 'deleteJob' | 'cancelJob' | 'getConnectionStatus'>
 export type HistoryFilter = { start: string; end: string; module: string; status: '' | ApiJobListItem['status']; mode: ApiJobListItem['mode'] }
@@ -106,7 +107,7 @@ export class BackendHistoryModel {
             if (serial !== this.serial || this.disposed) return
             if (!response.ok) {
               if (index === 0 && cursor && !staleRetried && ['CURSOR_STALE','INVALID_CURSOR'].includes(response.error.code)) { this.patch({ notice: '목록 갱신 중', loading: false }); await this.read(true); return }
-              throw Error(response.error.code === 'QUERY_BUDGET_EXCEEDED' ? '조회 범위 초과' : '이력 불러오기 실패')
+              throw Error(explainError(response.error, response.error.code === 'QUERY_BUDGET_EXCEEDED' ? '조회 범위 초과' : undefined, '이력 불러오기 실패'))
             }
             const page = response.data.page
             if (!Array.isArray(response.data.items) || response.data.items.some(job => !valid(job)) || !page || typeof page.provisional !== 'boolean' || ![page.next_cursor, page.previous_cursor].every(value => value === null || typeof value === 'string')) throw Error('응답 확인 실패')

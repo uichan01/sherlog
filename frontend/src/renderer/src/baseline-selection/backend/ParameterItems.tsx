@@ -3,6 +3,7 @@ import { Plus, Trash2, AlertCircle } from 'lucide-react'
 import type { ApiBaselineItemRequest, ApiRangePolicy } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { SherlogSelect } from '../../components/ui/select'
+import { ErrorNotice } from '../../components/ErrorNotice'
 
 const displayNumber = (value: number | null | undefined, fallback = '') => value == null ? fallback : Number.isFinite(value) ? String(value) : ''
 
@@ -50,7 +51,7 @@ export function ParameterItems({ items, disabled, error, draft, onDraftChange, o
       <label>단위 (선택)<input value={unit} disabled={disabled} maxLength={80} aria-describedby={error ? errorId : undefined} onChange={e => setUnit(e.target.value)}/></label>
       <Button variant="outline" disabled={disabled} onClick={() => { if (onAdd(owner, name, unit)) { onDraftChange({...draft,name:'',unit:''}) } }}><Plus aria-hidden="true"/>센서 항목 추가</Button>
     </div>
-    {error && <div ref={message} id={errorId} role="alert" className="baseline-inline-error"><AlertCircle aria-hidden="true"/><p>{error}</p></div>}
+    {error && <div ref={message} id={errorId} role="alert" className="baseline-inline-error"><AlertCircle aria-hidden="true"/><ErrorNotice announce={false} text={error}/></div>}
     {!items.length && <p className="baseline-empty" role="status">추가한 센서 없음</p>}
     {items.map(item => <section className="baseline-parameter-item" aria-label={item.key} key={item.key}>
       <div className="baseline-parameter-heading"><div><strong>{item.key.slice(6).split(':').join(' / ')}</strong><p className="caption">{item.unit === 'unknown' ? '단위 미기록' : `단위 ${item.unit}`}</p></div><Button variant="outline" size="sm" disabled={disabled} aria-label={`${item.key} 삭제`} onClick={() => onRemove(item)}><Trash2 aria-hidden="true"/>삭제</Button></div>

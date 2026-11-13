@@ -3,6 +3,7 @@ import type { ApiBaseline, ApiBaselineChoice, ApiBaselineCreate, ApiBaselineItem
 export type BaselineApi=Pick<BackendApi,'listBaselines'|'getBaseline'|'previewBaseline'|'createBaseline'|'deleteBaseline'|'listJobs'|'listExecutions'|'getEvent'|'discoverBaselineParameters'>
 import { parameterItem, validRange } from './parameter.ts'
 import type { ApiBaselineParameters } from '../../../../shared/api-types.ts'
+import { explainError } from '../../components/error-info.ts'
 // -564: the server says why a sample is refused (details[].reason, comma-joined); "부적합 표본" alone hid it on the mentor PC.
 const sampleReasons:Record<string,string>={completed_full_required:'완료된 전체 분석만 가능',no_completed_process:'완료한 공정 없음',process_required:'공정 실행만 가능',
   metadata_refs:'메타데이터 근거 확인 필요',foreign_or_missing_evidence:'공정 근거가 맞지 않음',incomplete_or_unsuccessful:'정상 완료 공정이 아님',
@@ -11,7 +12,7 @@ export function sampleInvalidReasons(details:{reason:string}[]|undefined){
   const codes=[...new Set((details||[]).flatMap(x=>x.reason.split(',')).map(x=>x.trim()).filter(Boolean))]
   return codes.map(code=>sampleReasons[code]||(code.endsWith('_mismatch')?`${code.slice(0,-9)} 불일치`:code)).join(' · ')
 }
-const take=<T>(r:BackendResult<T>):T=>{if(r.ok)return structuredClone(r.data);if(r.error.code==='BASELINE_SAMPLE_INVALID'){const why=sampleInvalidReasons(r.error.details);throw Error(why?`부적합 표본 · ${why}`:'부적합 표본')}throw Error(({BASELINE_SAMPLE_REVIEW_REQUIRED:'표본 포함 사유 필요',BASELINE_ITEMS_INVALID:'기준 항목 확인 필요',BASELINE_SCOPE_MISMATCH:'범위 불일치',CURSOR_STALE:'목록 다시 조회',RESOURCE_NOT_FOUND:'삭제된 기준',BACKEND_NOT_READY:'분석 엔진 연결 확인 필요'} as Record<string,string>)[r.error.code]||`정상 기준 요청 실패 (${r.error.code}). ${(r.error.details||[]).slice(0,3).map(x=>x.reason).join(' / ')}`)}
+const take=<T>(r:BackendResult<T>):T=>{if(r.ok)return structuredClone(r.data);if(r.error.code==='BASELINE_SAMPLE_INVALID'){const why=sampleInvalidReasons(r.error.details);throw Error(explainError(r.error,why?`부적합 표본 · ${why}`:'부적합 표본','부적합 표본'))}throw Error(explainError(r.error,({BASELINE_SAMPLE_REVIEW_REQUIRED:'표본 포함 사유 필요',BASELINE_ITEMS_INVALID:'기준 항목 확인 필요',BASELINE_SCOPE_MISMATCH:'범위 불일치',CURSOR_STALE:'목록 다시 조회',RESOURCE_NOT_FOUND:'삭제된 기준',BACKEND_NOT_READY:'분석 엔진 연결 확인 필요'} as Record<string,string>)[r.error.code],'정상 기준 요청 실패'))}
 const group=(r:{recipe:string;process_type:string})=>JSON.stringify([r.recipe,r.process_type])
 // 여러 분석(날짜)의 표본을 함께 담으므로 표본은 분석+공정으로 구분한다(같은 날을 다시 분석하면 공정 ID가 같다)
 export const sampleKey=(job_id:string,execution_id:string)=>`${job_id} ${execution_id}`
