@@ -17,24 +17,11 @@ from api.job_repository import TERMINAL, job_row, now
 from api.models import ErrorDetail
 from api.evidence_repository import applied_baseline, execution_scope
 from storage import encode_json
+from api.ai_failure_details import MESSAGES as AI_MESSAGES
 
 ACTIVE = ('queued', 'running')
 MESSAGES = {
-    'AI_AUTH_FAILED': 'AI 인증에 실패했습니다. 키와 접속 권한을 확인하세요.',
-    'AI_MODEL_NOT_FOUND': 'AI 모델 또는 API 경로를 찾을 수 없습니다.',
-    'AI_REQUEST_REJECTED': 'AI 서버가 요청 형식을 거부했습니다. 지원 API 옵션을 확인하세요.',
-    'AI_RATE_LIMITED': 'AI 서버 요청 한도를 초과했습니다. 잠시 후 다시 요청하세요.',
-    'AI_SERVER_ERROR': 'AI 서버 내부 오류가 반복됐습니다. 서버 상태를 확인하세요.',
-    'AI_CONNECTION_FAILED': 'AI 서버에 연결하지 못했습니다. 주소와 네트워크를 확인하세요.',
-    'AI_WORKER_FAILED': 'AI 작업 프로세스가 종료됐습니다. 실행 환경을 확인하세요.',
-    'AI_TOKENIZER_FAILED': '토큰 계산기를 사용할 수 없습니다. 설치 파일과 토큰 캐시를 확인하세요.',
-    'TOKEN_BUDGET_EXCEEDED': '요청의 입력과 예약 출력이 30000토큰을 초과했습니다.',
-    'EVIDENCE_BUDGET_EXCEEDED': '필수 근거 또는 감사 기록이 허용 용량을 초과했습니다.',
-    'EVIDENCE_TOO_LARGE': '사건 근거가 허용 용량을 초과했습니다.',
-    'AI_STORAGE_FAILED': 'AI 결과를 저장하지 못했습니다. 디스크와 DB 상태를 확인하세요.',
-    'AI_UNAVAILABLE': 'AI 제공자를 사용할 수 없습니다. 다시 요청하세요.',
-    'AI_TIMEOUT': 'AI 분석 시간이 초과되었습니다. 다시 요청하세요.',
-    'AI_RESPONSE_INVALID': 'AI 응답이 구조·근거 검증을 통과하지 못했습니다.',
+    **AI_MESSAGES,
     'AI_INPUT_INVALID': '로그의 필수 시각·소속 또는 사건 연결을 확인하지 못해 분석 입력을 만들 수 없습니다.',
     'SOURCE_CHANGED': '분석 근거가 변경되었습니다. 사건을 다시 조회하세요.',
     'PROCESS_INTERRUPTED': '앱 중단으로 AI 분석을 완료하지 못했습니다.',

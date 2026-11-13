@@ -10,6 +10,7 @@ import tiktoken
 
 from api.toby_provider import TobyProvider
 from ai.toby.profile_staged import StagedProfileProposalProvider
+from ai.toby.failures import tokenizer_failure
 
 
 def create_providers(connection):
@@ -19,7 +20,10 @@ def create_providers(connection):
 
     @lru_cache(maxsize=1)
     def encoding():
-        return tiktoken.get_encoding(encoding_name)
+        try:
+            return tiktoken.get_encoding(encoding_name)
+        except Exception as error:
+            raise tokenizer_failure(error) from None
 
     def count(model, messages):
         if model != connection.model:

@@ -9,6 +9,8 @@ from api.catalog_runner import CatalogRunner
 from api.errors import ApiError
 from api.models import ErrorDetail
 from api.proposal_diagnostics import public_diagnostics
+from api.ai_failure_details import proposal_failure
+from api.proposal_provider import ProposalProviderFailure
 from api.proposal_limits import TOTAL_BYTES, file_byte_limit
 from api.profile_models import Selection
 from api.profile_repository import public_record, record_tag
@@ -162,17 +164,16 @@ class ProposalService:
                 if type(count) is not int or count < 0:
                     raise ValueError('Tokenizer count required.')
             except TimeoutError:
-                raise timeout() from None
+                raise proposal_failure('AI_TIMEOUT', stage='preparing_input', kind=request.sample.log_type) from None
             except ProposalBudgetExceeded:
-                # -563: one row per message group already over the input budget is a sample-size problem, not a
-                # missing tokenizer. The mentor PC showed "AI 입력 준비 실패" for 425 sample files.
-                raise ApiError(422, 'TOKEN_BUDGET_EXCEEDED', '표본의 메시지 종류가 많아 AI 입력 한도를 넘습니다. 표본 파일 수를 줄이세요.') from None
-            except Exception:
+                raise proposal_failure('TOKEN_BUDGET_EXCEEDED', stage='preparing_input', kind=request.sample.log_type) from None
+            except ProposalProviderFailure as error:
+                raise proposal_failure(error.code, stage='preparing_input', kind=request.sample.log_type) from None
+            except Exception as error:
                 debug_log.exception('ai_proposal_tokens')
-                raise ApiError(503, 'AI_UNAVAILABLE', 'AI 제공자 또는 토크나이저를 사용할 수 없습니다.', retryable=True,
-                               action='분석 설정 > AI 연결에서 연결 시험을 눌러 확인하세요. 연결이 정상인데 계속되면 표본 파일 수를 줄여 보고, 진단 로그(%APPDATA%\\SHERLOG\\logs)를 담당자에게 전달하세요.') from None
+                raise proposal_failure('AI_INPUT_INVALID', stage='preparing_input', kind=request.sample.log_type, error=error) from None
             if count + OUTPUT_TOKENS > CONTEXT_TOKENS:
-                raise ApiError(422, 'TOKEN_BUDGET_EXCEEDED', '전체 프롬프트와 예약 출력이 30000토큰을 초과합니다.')
+                raise proposal_failure('TOKEN_BUDGET_EXCEEDED', stage='preparing_input', kind=request.sample.log_type)
             return count
 
         async def generated(request,count):
@@ -181,15 +182,17 @@ class ProposalService:
             try:
                 raw = await self._invoke(self.provider.generate(request.model_copy(deep=True), max_output_tokens=OUTPUT_TOKENS), deadline)
             except TimeoutError:
-                raise timeout() from None
+                raise proposal_failure('AI_TIMEOUT', stage='generating', kind=request.sample.log_type) from None
             except ProposalBudgetExceeded:
-                raise ApiError(422, 'TOKEN_BUDGET_EXCEEDED', '수정 요청의 전체 입력과 예약 출력을 30000토큰 안에 넣을 수 없습니다.') from None
+                raise proposal_failure('TOKEN_BUDGET_EXCEEDED', stage='generating', kind=request.sample.log_type) from None
+            except ProposalProviderFailure as error:
+                raise proposal_failure(error.code, stage='generating', kind=request.sample.log_type, http_status=error.http_status) from None
             except InvalidProposalResponse as error:
                 raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.',
                                details=public_diagnostics(error, request, body)) from None
-            except Exception:
+            except Exception as error:
                 debug_log.exception('ai_proposal')
-                raise ApiError(503, 'AI_UNAVAILABLE', 'AI 제공자를 사용할 수 없습니다.', retryable=True) from None
+                raise proposal_failure('AI_UNAVAILABLE', stage='generating', kind=request.sample.log_type, error=error) from None
             try:
                 profile, output = checked_candidate(raw, request, count)
             except (ValueError, TypeError):
@@ -246,15 +249,20 @@ class ProposalService:
                     profiles[kind].model_copy(deep=True),max_output_tokens=OUTPUT_TOKENS),deadline)
                 revised,output=checked_repair(raw,request)
             except TimeoutError:
-                raise timeout() from None
+                raise proposal_failure('AI_TIMEOUT', stage='repairing_full_trial', kind=kind) from None
             except ProposalBudgetExceeded:
-                raise ApiError(422,'TOKEN_BUDGET_EXCEEDED','규칙 수정 입력이 30000토큰 예산을 초과했습니다.') from None
+                raise proposal_failure('TOKEN_BUDGET_EXCEEDED', stage='repairing_full_trial', kind=kind) from None
+            except ProposalProviderFailure as error:
+                raise proposal_failure(error.code, stage='repairing_full_trial', kind=kind, http_status=error.http_status) from None
             except InvalidProposalResponse as error:
                 raise ApiError(422,'UNSUPPORTED_PROFILE','실패 규칙만 수정해도 표본 검증을 통과하지 못했습니다.',
                     details=public_diagnostics(error,request,body)) from None
             except (ValueError,TypeError):
                 raise ApiError(422,'UNSUPPORTED_PROFILE','규칙 수정 결과의 구조를 확인할 수 없습니다.',
                     details=[ErrorDetail(field='generation.stage',reason='schema')]) from None
+            except Exception as error:
+                debug_log.exception('ai_proposal_repair')
+                raise proposal_failure('AI_UNAVAILABLE', stage='repairing_full_trial', kind=kind, error=error) from None
             profiles[kind]=revised
             updated_outputs[kind]=output
             updated_counts[kind]=output.attempts[0].counted_input_tokens
@@ -265,7 +273,7 @@ class ProposalService:
         if self.closed or self.active or self.provider_tasks:
             raise ApiError(503, 'BUSY', '프로파일 제안이 진행 중입니다.', retryable=True)
         if self.provider is None:
-            raise ApiError(503, 'AI_UNAVAILABLE', 'AI 프로파일 생성기가 연결되지 않았습니다.')
+            raise proposal_failure('AI_UNAVAILABLE', stage='initializing')
         self.active = True
         self.trial_attempts = []
         self._progress(body, 'checking_files', 5)

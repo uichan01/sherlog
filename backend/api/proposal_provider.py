@@ -18,12 +18,22 @@ MAX_REPAIRS = 5
 MAX_GENERATION_CALLS = 64
 
 
+class ProposalProviderFailure(ValueError):
+    """Typed provider failure without importing the optional AI implementation."""
+
+    def __init__(self, code, *, http_status=None):
+        self.code = code
+        self.http_status = http_status
+        super().__init__(code)
+
+
 class InvalidProposalResponse(ValueError):
     """The model responded, but the candidate/usage was invalid (never a success)."""
-    def __init__(self, message, *, stage='schema', issues=()):
+    def __init__(self, message, *, stage='schema', issues=(), reason=None):
         super().__init__(message)
         self.stage = stage
         self.issues = list(issues)
+        self.reason = reason
 
 
 class ProposalBudgetExceeded(ValueError):

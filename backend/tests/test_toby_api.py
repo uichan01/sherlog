@@ -347,7 +347,7 @@ def test_toby_does_not_claim_selection_support(prepared):
     assert response.json()['error']['code'] == 'PURPOSE_NOT_SUPPORTED'
 
 
-@pytest.mark.parametrize('http_code,diagnostic', [(403,'AI_AUTH_FAILED'), (404,'AI_MODEL_NOT_FOUND'),
+@pytest.mark.parametrize('http_code,diagnostic', [(403,'AI_ACCESS_DENIED'), (404,'AI_MODEL_NOT_FOUND'),
     (429,'AI_RATE_LIMITED'), (503,'AI_SERVER_ERROR'), (400,'AI_REQUEST_REJECTED')])
 def test_http_failures_remain_distinct_through_worker(prepared, http_code, diagnostic):
     client, runtime, _ = prepared
@@ -363,13 +363,18 @@ def test_http_failures_remain_distinct_through_worker(prepared, http_code, diagn
     assert value['error_message'].startswith(diagnostic + ':')
 
 
-def test_token_counter_failure_is_not_a_model_response_failure(prepared):
+@pytest.mark.parametrize('code', ['AI_TOKENIZER_FAILED', 'AI_TOKENIZER_DOWNLOAD_FAILED', 'AI_TOKENIZER_CACHE_DENIED'])
+def test_token_counter_failure_is_not_a_model_response_failure(prepared, code):
     client, runtime, _ = prepared
-    def broken(*args): raise RuntimeError('PRIVATE tokenizer detail')
+    def broken(*args):
+        from ai.toby.failures import TobyFailure
+        if code == 'AI_TOKENIZER_FAILED':
+            raise RuntimeError('PRIVATE tokenizer detail')
+        raise TobyFailure(code)
     with model_server() as (url, calls, _):
         configure(runtime, url, counter=broken)
         accepted = client.post(BASE, json=dict(purpose='explanation'))
         value = finish(client, accepted.headers['location'], 'failed')
     assert not calls
-    assert value['error_message'].startswith('AI_TOKENIZER_FAILED:')
+    assert value['error_message'].startswith(code + ':')
     assert 'PRIVATE' not in value['error_message']

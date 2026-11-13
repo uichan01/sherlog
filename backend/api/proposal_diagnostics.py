@@ -24,6 +24,8 @@ STAGES = frozenset({'settings', 'rules', 'sample', 'schema', 'call_limit'})
 def public_diagnostics(error, request, body):
     details = [ErrorDetail(field='generation.stage', reason=error.stage if error.stage in STAGES else 'schema'),
                ErrorDetail(field='generation.log_type', reason=request.sample.log_type)]
+    if error.reason in {'response_truncated', 'response_refused', 'response_envelope_invalid', 'response_too_large'}:
+        details.append(ErrorDetail(field='ai.validation', reason=error.reason))
     sources = {row.source_file for row in request.sample.block + request.sample.lines}
     seen = set()
     for issue in error.issues[:24]:
