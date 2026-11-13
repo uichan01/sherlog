@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 // -570: the code moved under "자세히"; the shown text stays the screen's wording.
 import { errorInfo } from '../src/renderer/src/components/error-info.ts'
 import {BackendPatchModel,patchBlocked,patchOptions,patchScope,patchIsLater} from '../src/renderer/src/results/patch-comparison/backendModel.ts'
-import {byChange,byStepOrder,patchBand,patchChanges,patchReason,patchSeconds,patchPercent,patchWarning,stepLabel} from '../src/renderer/src/results/patch-comparison/presentation.ts'
+import {byChange,byStepOrder,patchChanges,patchReason,patchSeconds,patchPercent,patchWarning,stepLabel} from '../src/renderer/src/results/patch-comparison/presentation.ts'
 const ok=data=>({ok:true,status:200,data,etag:null})
 const job=(id,extra={})=>({job_id:id,module_id:'module',equipment_id:'EQ',pm:'PM1',profile_version:'profile',target_date:'20261106',created_at:'2026-11-06T08:00:00Z',status:'completed',mode:'full',...extra})
 const a=job('a'),b=job('b',{target_date:'20261107',created_at:'2026-11-07T08:00:00Z'}),foreign=job('foreign',{module_id:'another',equipment_id:'EQ2'}),changed=job('changed',{target_date:'20261108',created_at:'2026-11-08T08:00:00Z'})
@@ -86,10 +86,8 @@ test('-347: duration rows follow numeric Step order and occurrence regardless of
  assert.deepEqual(byStepOrder([]),[])
 })
 
-test('-307: bands follow the user limits without a new request; new or gone items first',()=>{
+test('-307: duration formatting, patch limits and change order',()=>{
  const step=(key,delta_percent,occurrence=1)=>({recipe:'R',process_type:'PROC',key,occurrence,before_count:1,after_count:1,before_ms:1000,after_ms:1000,delta_ms:0,delta_percent,band:'none',reason:null})
- assert.deepEqual([4.9,-5,9.99,10,null].map(x=>patchBand(step('process',x),5,10)),['none','orange','orange','red','unavailable'])
- assert.deepEqual([2.9,-5,19.99,-20].map(x=>patchBand(step('process',x),3,20)),['none','orange','orange','red'])
  assert.deepEqual(byChange(['same','increased','removed','added','decreased','added'].map((change,i)=>({change,i}))).map(x=>x.i),[3,5,2,1,4,0])
  assert.deepEqual([step('process',0),step('step:2:STEPNAME4',0),step('step:3:Pressure',0,2)].map(stepLabel),['공정 전체','Step 2 · STEPNAME4','Step 3 · Pressure (#2)'])
  assert.deepEqual([patchSeconds(66579.881,true),patchSeconds(-86.8,true),patchSeconds(237520.286),patchSeconds(null),patchPercent(28.031),patchPercent(-0.29),patchPercent(-0.04),patchPercent(0.04),patchSeconds(-40,true)],['+66.6초','-0.1초','237.5초','—','+28%','-0.3%','0%','0%','0초'])

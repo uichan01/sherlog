@@ -111,7 +111,15 @@
 .actual-module-options { min-height: 48px; padding: 0 var(--space-1); }
 .actual-module-workspace { align-items: start; }
 .result-main .actual-module-table-panel { min-width: 0; padding: 0; overflow: hidden; }
-.actual-module-table-panel .result-panel-heading { padding: var(--space-4); }
+.actual-module-table-panel .result-panel-heading { padding: var(--space-4) var(--space-4) var(--space-2); flex-wrap: wrap; justify-content: space-between; }
+.actual-module-limit-help { margin: 0; padding-inline: var(--space-4); }
+.actual-module-legend { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: var(--space-2) var(--space-4) var(--space-3); }
+.actual-module-legend > li { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 0 var(--space-2); }
+.actual-module-legend > .is-orange { background: var(--warning-weak); color: var(--warning); }
+.actual-module-legend > .is-red { background: var(--danger-weak); color: var(--danger); }
+.actual-module-legend > .is-unavailable { color: var(--fg-secondary); }
+.actual-module-top { display: grid; gap: var(--space-2); border-top: 1px solid var(--line); padding-top: var(--space-3); }
+.actual-module-top > p, .actual-module-top > h3 { margin: 0; }
 .actual-module-table-panel .result-table-scroll { max-height: none; overflow-x: auto; overflow-y: visible; }
 .actual-module-table-panel .result-empty { padding: var(--space-4); }
 .actual-module-detail { position: sticky; top: calc(var(--appbar, 72px) + var(--space-4)); }

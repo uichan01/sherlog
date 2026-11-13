@@ -1,0 +1,7 @@
+.backend-patch-limits { display:flex; flex:0 1 auto; flex-wrap:wrap; justify-content:flex-end; gap:var(--space-3); max-width:100%; }
+.backend-patch-limits label { display:flex; align-items:center; gap:var(--space-2); white-space:nowrap; }
+.backend-patch-limits input { box-sizing:border-box; width:5.25rem; min-width:5.25rem; padding-inline:12px; font-variant-numeric:tabular-nums; }
+.backend-patch-limits input[aria-invalid='true'] { border-color:var(--danger); }
+@media(max-width:1400px) {
+ .backend-patch-limits { flex-basis:100%; justify-content:flex-start; }
+}

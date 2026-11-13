@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 // -570: the code moved under "자세히"; the shown text stays the screen's wording.
 import { errorInfo } from '../src/renderer/src/components/error-info.ts'
 import { ComparisonModel, moduleComparisonModel } from '../src/renderer/src/results/comparison-api/model.ts'
+import { modulePresentation } from '../src/renderer/src/results/comparison-api/modulePresentation.ts'
 const ok=data=>({ok:true,status:200,data,etag:null})
 const page=items=>({items,page:{next_cursor:null,previous_cursor:null,provisional:false}})
 const job=id=>({job_id:id,module_id:'module',equipment_id:'EQ',pm:'PM',target_date:'20261103',profile_version:'opaque-v1',status:'completed',mode:'full'})
@@ -14,6 +15,32 @@ const reply=input=>ok({recipe:'R',process_type:'PROC',reference:input.body.refer
 const baseline={baseline_id:'b',module_id:'module',profile_version:'opaque-v1',recipe:'R',process_type:'PROC',version:1,items:[{key:'process',occurrence:1,kind:'duration',unit:'ms'}]}
 const harness=(overrides={})=>new ComparisonModel({listJobs:async()=>ok(page([job('a'),job('b')])),listExecutions:async r=>ok(page([execution('x',r.path.job_id)])),listBaselines:async()=>ok(page([baseline])),getBaseline:async()=>ok(baseline),...overrides})
 async function ready(m){await m.jobs();await m.job('a');await m.baseline('b')}
+
+test('-584: limits reclassify existing cells and the four worst distinct steps without another API call',async()=>{
+ const row=(key,group_index,delta_percent,band,occurrence=1)=>({key,group_index,delta_percent,band,occurrence})
+ const cells=[
+  row('process',0,0,'none'),row('process',1,12,'red'),row('step:1:Load',0,7,'orange'),
+  row('step:1:Load',1,-8,'orange'),row('step:2:Heat',1,-20,'red'),
+  row('step:3:Cool',1,7,'orange'),row('step:3:Cool',1,7,'orange',2),
+  row('step:4:Unload',1,null,'unavailable'),row('step:5:Check',1,50,'unavailable'),
+ ]
+ let calls=0
+ const m=harness({compareModules:async input=>{calls++;return ok({...reply(input).data,cells})}})
+ await m.jobs();await pickRun(m,'a');await pickRun(m,'b');await m.modules()
+ const result=m.snapshot().modules
+ const view=()=>modulePresentation(result.cells,m.snapshot().limits)
+ assert.deepEqual(cells.map(c=>view().bands.get(c)),cells.map(c=>c.band))
+ assert.deepEqual(view().top,[cells[4],cells[1],cells[3],cells[5]])
+ m.setLimit('orange',11);m.setLimit('red',4);m.setLimit('orange',-1);m.setLimit('red',NaN)
+ assert.deepEqual(m.snapshot().limits,{orange:5,red:10})
+ m.setLimit('red',25);m.setLimit('orange',10)
+ const updated=view()
+ assert.deepEqual(cells.map(c=>updated.bands.get(c)),['none','orange','none','none','orange','none','none','unavailable','unavailable'])
+ assert.deepEqual(updated.top,[cells[4],cells[1]])
+ assert.equal(updated.largest,cells[4]);assert.equal(calls,1);assert.equal(m.snapshot().modules,result)
+ await m.refreshJobs()
+ assert.deepEqual(m.snapshot().limits,{orange:10,red:25})
+})
 
 test('-412: a newly saved baseline is selected even outside the first catalog page, without another save',async()=>{
  const saved={...baseline,baseline_id:'new',version:2},calls=[]

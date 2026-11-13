@@ -1,5 +1,6 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiBaseline, ApiBaselineComparison, ApiBaselineSummaryPage, ApiExecution, ApiExecutionPage, ApiJobListItem, ApiJobListPage, ApiModuleComparison, ApiModuleGroup, ApiSourceExcerpt } from '../../../../shared/api-types.ts'
+import { defaultComparisonLimits, type ComparisonLimits } from '../comparisonBands.ts'
 import { withoutDeletedAnalyses } from '../deletedAnalyses.ts'
 import { explainError } from '../../components/error-info.ts'
 
@@ -20,9 +21,9 @@ const noPick:Picking={job:null,runs:null,scope:''}
 // -410: 패치 비교·결과 화면처럼 자주 나는 코드는 한국어로 이유를 보이고 코드는 괄호에 남긴다
 const errors:Record<string,string>={BACKEND_NOT_READY:'백엔드 연결 확인',QUERY_BUDGET_EXCEEDED:'조회 한도 초과',RESOURCE_NOT_FOUND:'분석을 찾지 못함',CURSOR_STALE:'목록 변경, 다시 조회'}
 const take=<T>(r:BackendResult<T>):T=>{if(r.ok)return r.data;throw Error(explainError(r.error,Object.hasOwn(errors,r.error.code)?errors[r.error.code]:undefined,'비교 요청 실패'))}
-type State={busy:boolean;error:string;jobs:ApiJobListPage|null;job:ApiJobListItem|null;executions:ApiExecutionPage|null;catalog:ApiBaselineSummaryPage|null;baseline:ApiBaseline|null;selected:ApiExecution[];picks:Picked[];pick:Picking;reference:'median'|'first';heat:ApiBaselineComparison|null;modules:ApiModuleComparison|null;source:ApiSourceExcerpt|null;sample:ApiSourceExcerpt|null}
+type State={busy:boolean;error:string;jobs:ApiJobListPage|null;job:ApiJobListItem|null;executions:ApiExecutionPage|null;catalog:ApiBaselineSummaryPage|null;baseline:ApiBaseline|null;selected:ApiExecution[];picks:Picked[];pick:Picking;reference:'median'|'first';limits:ComparisonLimits;heat:ApiBaselineComparison|null;modules:ApiModuleComparison|null;source:ApiSourceExcerpt|null;sample:ApiSourceExcerpt|null}
 export class ComparisonModel{
- private state:State={busy:false,error:'',jobs:null,job:null,executions:null,catalog:null,baseline:null,selected:[],picks:[],pick:noPick,reference:'first',heat:null,modules:null,source:null,sample:null}
+ private state:State={busy:false,error:'',jobs:null,job:null,executions:null,catalog:null,baseline:null,selected:[],picks:[],pick:noPick,reference:'first',limits:defaultComparisonLimits,heat:null,modules:null,source:null,sample:null}
  private listeners=new Set<()=>void>();private serial=0;private sourcing=0;private sampling=0;private picking=0;private listing=0;private disposed=false
  private referenceSet=false  // -324: 사용자가 비교 기준을 직접 고르면 그 값을 유지
  readonly api:ComparisonApi
@@ -102,6 +103,11 @@ export class ComparisonModel{
   this.reset({picks,reference:this.autoReference(picks.length)})}
  remove(index:number){if(this.state.busy)return;const picks=this.state.picks.filter((_,i)=>i!==index);this.reset({picks,reference:this.autoReference(picks.length)})}
  reference(reference:'median'|'first'){this.referenceSet=true;this.reset({reference})}
+ setLimit(key:keyof ComparisonLimits,value:number){
+  if(!Number.isFinite(value)||value<0)return
+  const limits={...this.state.limits,[key]:value}
+  if(limits.orange<=limits.red&&value!==this.state.limits[key])this.patch({limits})
+ }
  // -545: 새로 뜬 알람·로그 줄도 고른 분석의 것이어야 한다
  heat(){this.reset();return this.read(async valid=>{const {baseline,selected}=this.state;if(!baseline||!selected.length||selected.length>200)throw Error('기준과 비교 공정 1~200개 필요');const data=take(await this.api.compareBaseline({path:{baseline_id:baseline.baseline_id},body:{executions:selected.map(x=>({job_id:x.job_id,execution_id:x.execution_id}))}}));if(data.baseline_id!==baseline.baseline_id||data.cells.some(c=>!selected.some(x=>x.job_id===c.execution.job_id&&x.execution_id===c.execution.execution_id)||!baseline.items.some(x=>x.key===c.key))||[...data.new_alarms??[],...data.new_events??[]].some(x=>!selected.some(s=>s.job_id===x.job_id)))throw Error('고른 공정과 다른 히트맵 응답');if(valid())this.patch({heat:data})})}
  modules(){this.reset();return this.read(async valid=>{const {picks,reference}=this.state,s=picks[0]&&usable(picks[0].run);if(!s||picks.length<2||picks.length>6)throw Error('공정 2~6개 필요');const request:ApiModuleGroup[]=picks.map(p=>({executions:[{job_id:p.job.job_id,execution_id:p.run.execution_id}]}));const data=take(await this.api.compareModules({body:{groups:request,reference}}));if(data.reference!==reference||data.recipe!==s.recipe||data.process_type!==s.process_type||data.groups.length!==request.length||data.groups.some(x=>x.selected_count!==1)||data.cells.some(c=>c.group_index<0||c.group_index>=picks.length))throw Error('모듈 비교 응답 범위 불일치');if(valid())this.patch({modules:data})})}
