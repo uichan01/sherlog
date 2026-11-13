@@ -9,13 +9,30 @@
 
 두 API는 기존 세션·Host·Origin 검사를 따르고 `Cache-Control: no-store`를 반환한다. Electron에는 JSON 전용 고정 연산으로 추가했다. UI 화면을 실 API로 전환하는 작업은 후속이다. 정확한 DTO와 예시는 [계약](api/API_CONTRACT.json), [예시](api/EXAMPLES.json), [생성 목록](api/ENDPOINTS.md)을 따른다.
 
-목록은 `execution_id`, `candidate_type`, `classification`, `limit`(기본 100, 최대 500), `cursor`를 받는다. 실행 필터는 해당 실행에 직접 귀속된 사건에 적용하며 자손으로 확장하지 않는다. 다른 작업의 실행·사건 또는 없는 작업은 404다. 알 수 없는 쿼리, 중복 쿼리, GET 본문, 빈 ID, 잘못된 enum·limit는 422다. 미분류는 응답의 `null`이며 `classification=null` 문자열 필터는 받지 않는다.
+목록은 `execution_id`, `candidate_type`, `classification`, `search`, `start`, `end`, `limit`(기본 100, 최대 500), `cursor`를 받는다. 실행 필터는 공정(process)을 선택한 경우 하위 실행의 사건도 포함하며, 그 외 실행은 직접 귀속된 사건만 조회한다. 다른 작업의 실행·사건 또는 없는 작업은 404다. 알 수 없는 쿼리, 중복 쿼리, GET 본문, 빈 ID, 잘못된 enum·limit는 422다. 미분류는 응답에서 `null`이고, 필터는 `classification=unclassified`를 쓴다. `classification=null` 문자열은 받지 않는다.
 
 목록은 수치 근거·AI 원문·feedback·원문 이벤트 전체를 중첩하지 않는다. `items`와 `page`에 **`coverage`를 추가**해 빈 후보 결과를 관측 정상으로 해석하지 않도록 했다. 기존 작업 요약·미니맵과 같은 observed/partial/no_files/unavailable/out_of_scope 규칙을 사용한다. 진행 중 작업은 `page.provisional=true`, 이동 커서 없음이다. 최종 분류가 없거나 목록이 비어 있어도 정상·원인 확정 표시를 새로 만들지 않는다.
 
 제목은 `candidate_type: 대표 근거 message`로 만들며 메시지는 최대 500자로 제한한다. trigger를 우선하고 여러 근거면 event_id·role 순으로 대표를 고른다. trigger가 없는 사건도 실제 boundary 등 근거에서 제목을 파생한다. start_ts/end_ts는 같은 사건 근거의 실제 시각 최솟값·최댓값이며 시각이 모두 없으면 둘 다 null이다. 단일 시각이면 두 값이 같다. 목록은 최초 근거 시각 오름차순, 같은 시각은 incident_id 순이며 시각 미상은 마지막이다. 응답의 로그 시각 원형은 보존한다.
 
 상세는 `incident.metrics`, 기존 `feedback`, 역할별 `evidence.record`와 `latest_analysis_id`를 제공한다. EventRecord는 기존 `/event` API와 같은 DATA ParsedEvent이며 파일명·행 번호·시각·event_id로 `/event`와 `/source`에 이동할 수 있다. 원본 파일을 새로 읽지 않아 파일이 없어도 저장 근거 조회는 가능하다. 원문 파일의 실제 열기는 기존 source API의 변경·크기·경로 검사를 따른다. 근거 없는 사건은 500 `INCIDENT_EVIDENCE_INVALID`이며 성공한 빈 근거 배열로 숨기지 않는다.
+
+## 후보 시간 분포 (-583)
+
+2026-11-13: 이상 분석의 그래프와 목록이 같은 후보를 대상으로 보이도록 `listIncidents` 응답에 다음 필드를 추가했다. 기존 응답·예시와의 호환을 위해 선택 필드이나 현재 서버는 매번 채운다.
+
+| 필드 | 집계 범위 |
+| --- | --- |
+| `histogram.bins` | 실행·후보 종류·검색·AI 분류를 적용한 전체 후보의 분 단위 `start`, `end`, `count`. 페이지와 시간 선택 전 집계 |
+| `histogram.untimed_count` | 같은 범위에서 `start_ts=null`인 후보 수. 시간 막대에는 넣지 않음 |
+| `total_count` | 시간 선택까지 적용한 전체 후보 수. 페이지의 `items.length`와 구분 |
+| `classification_counts` | 실행·후보 종류·검색을 적용한 뒤, AI 분류·시간 선택 전의 `all`·`unclassified`·4분류 건수. 다른 분류 탭으로 이동할 수 있도록 유지 |
+
+`search`는 최대 200자이며 양끝 공백을 제거하고 제목을 대소문자 구분 없이 검색한다. `start`·`end`는 기존 로컬 로그 시각 형식을 쓰고 함께 제공해야 한다. 실제 존재하는 날짜이고 `start < end`여야 하며, 후보 최초 근거 시각을 **시작 포함·끝 제외**로 거른다. 잘못된 구간은 422다. 시각 미상 후보는 시간 구간을 선택하면 제외된다.
+
+막대를 눌러도 그래프 자체의 집계 범위를 줄이지 않는다. 따라서 시간 선택을 해제하거나 다른 막대를 선택할 수 있고, 다음 페이지의 후보도 선택 구간에 있으면 조회된다. 필터 변경은 커서 서명에 포함되어 이전 조건의 커서를 재사용할 수 없다. 날짜를 포함한 시각으로 집계해 자정을 넘겨도 다른 날의 같은 분이 섞이지 않는다. 원시 알람 ACT 수와 후보 수는 다르므로 화면에는 "알람 관련 후보"처럼 대상이 드러나는 이름을 쓴다.
+
+집계는 기존 최대 5,000개 후보 요약 snapshot을 재사용한다. 원문 전체 재조회·DB 스키마 변경·AI 호출은 추가하지 않는다. `backend/tests/test_incident_distribution.py`에서 페이지 초과·미분류·검색·구간 경계·자정·시각 미상을 검증하고, 화면 검증은 [후속 연결](RESULT_FOLLOWUP_INTEGRATION.md#후보-시간-분포--583-2026-11-13)에 기록한다.
 
 ## 코드·AI·사용자 판단
 

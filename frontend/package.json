@@ -57,6 +57,7 @@
     "test:results:targets:browser": "node tests/result-target-browser.cjs",
     "test:results:targets": "node tests/result-target-api-smoke.cjs",
     "test:results:followup": "node tests/result-followup-api-smoke.cjs",
+    "test:incidents:distribution": "node tests/incident-distribution-smoke.cjs",
     "test:toby:ui": "node tests/toby-ui-smoke.cjs",
     "test:export": "node --experimental-strip-types --test tests/timeline-export.test.mjs tests/timeline-export-ipc.test.mjs",
     "test:settings:profiles": "node tests/settings-profile-api-smoke.cjs",

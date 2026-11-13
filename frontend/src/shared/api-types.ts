@@ -100,7 +100,7 @@ export type ApiAnalysisSummary = { "job_id": string; "analysis_id": string; "inc
 export type ApiJobListPage = { "items": Array<ApiJobListItem>; "page": ApiPageInfo }
 export type ApiProfileSummaryPage = { "items": Array<ApiProfileSummary>; "page": ApiPageInfo }
 export type ApiBaselineSummaryPage = { "items": Array<ApiBaselineSummary>; "page": ApiPageInfo }
-export type ApiIncidentSummaryPage = { "items": Array<ApiIncidentSummary>; "page": ApiPageInfo; "coverage": Array<ApiCoverage> }
+export type ApiIncidentSummaryPage = { "items": Array<ApiIncidentSummary>; "page": ApiPageInfo; "coverage": Array<ApiCoverage>; "total_count"?: number | null; "histogram"?: ApiIncidentHistogram | null; "classification_counts"?: ApiIncidentClassificationCounts | null }
 export type ApiAnalysisSummaryPage = { "items": Array<ApiAnalysisSummary>; "page": ApiPageInfo }
 export type ApiEvidenceRef = { "job_id": string; "event_id": string }
 export type ApiCitedText = { "text": string; "evidence_refs": Array<ApiEvidenceRef>; "statistic_refs"?: Array<ApiStatisticRef>; "measurements"?: Array<ApiEventNumber | ApiIncidentNumber | ApiExecutionNumber | ApiBaselineNumber>; "states"?: Array<ApiExecutionState> }
@@ -161,6 +161,9 @@ export type ApiTobyDeviationBatchSummary = { "total_items": number; "displayed_i
 export type ApiBaselineSelection = { "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "samples": Array<ApiTrainingSample> }
 export type ApiBaselineParameterCandidate = { "key": string; "units": Array<string>; "sample_count": number; "observation_count": number; "sample_refs": Array<ApiCitation>; "selectable": boolean; "reason": "unit_conflict" | "invalid_key" | null }
 export type ApiBaselineParameters = { "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "candidates": Array<ApiBaselineParameterCandidate>; "total_candidates": number; "truncated": boolean }
+export type ApiIncidentBin = { "start": string; "end": string; "count": number }
+export type ApiIncidentHistogram = { "bins": Array<ApiIncidentBin>; "untimed_count": number }
+export type ApiIncidentClassificationCounts = { "all": number; "unclassified": number; "core_error": number; "anomaly": number; "related_alarm": number; "reference_alarm": number }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }
@@ -192,7 +195,7 @@ export interface BackendOperations {
   getTimelineOverview: { input: { path: { "job_id": string }; query: { "execution_id": string; "log_type"?: string; "submodule"?: string; "level"?: ApiLevel; "event_type"?: ApiEventType; "start"?: string; "end"?: string; "near_errors"?: boolean } }; output: ApiTimelineOverview }
   getEvent: { input: { path: { "job_id": string }; query: { "event_id": string } }; output: ApiEventDetail }
   getSource: { input: { path: { "job_id": string }; query: { "event_id": string; "before"?: number; "after"?: number; "cursor"?: string | null } }; output: ApiSourceExcerpt }
-  listIncidents: { input: { path: { "job_id": string }; query?: { "execution_id"?: string; "candidate_type"?: "alarm" | "error" | "structure" | "duration" | "parameter"; "classification"?: "core_error" | "anomaly" | "related_alarm" | "reference_alarm"; "limit"?: number; "cursor"?: string } }; output: ApiIncidentSummaryPage }
+  listIncidents: { input: { path: { "job_id": string }; query?: { "execution_id"?: string | null; "candidate_type"?: "alarm" | "error" | "structure" | "duration" | "parameter" | null; "classification"?: "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | "unclassified" | null; "search"?: string | null; "start"?: string | null; "end"?: string | null; "limit"?: number; "cursor"?: string | null } }; output: ApiIncidentSummaryPage }
   getIncident: { input: { path: { "incident_id": string; "job_id": string } }; output: ApiIncidentDetail }
   appendFeedback: { input: { path: { "incident_id": string; "job_id": string }; body: ApiFeedbackRequest }; output: ApiFeedback }
   listAnalyses: { input: { path: { "incident_id": string; "job_id": string }; query?: { "limit"?: number; "cursor"?: string } }; output: ApiAnalysisSummaryPage }

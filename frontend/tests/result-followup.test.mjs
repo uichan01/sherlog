@@ -14,6 +14,30 @@ const page={provisional:false,next_cursor:null,previous_cursor:null},item=id=>({
 function fixture(){const calls=[];const api={listIncidents:async input=>{calls.push(input);return ok({items:[item('i')],coverage:[{state:'partial'}],page})},getIncident:async input=>ok(detail(input.path.incident_id)),listAnalyses:async()=>ok({items:[],page}),getAnalysis:async()=>ok(analysis()),createAnalysis:async()=>fail('AI_UNAVAILABLE'),cancelAnalysis:async()=>ok(analysis({status:'cancelled'}))};return {api,calls,model:new FollowupModel(api,'j',false)}}
 const defer=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolve:r=>resolve(r)}}
 
+test('-583: unclassified, search and time filters reach the server with full distribution metadata',async()=>{
+ const f=fixture(),histogram={bins:[{start:'2026-10-06T18:00:00',end:'2026-10-06T18:01:00',count:126}],untimed_count:1}
+ f.api.listIncidents=async input=>{f.calls.push(input);return ok({items:[item('late')],page,histogram,total_count:1,classification_counts:{all:127,unclassified:127,core_error:0,anomaly:0,related_alarm:0,reference_alarm:0}})}
+ const query={classification:'unclassified',candidate_type:'error',search:'needle',start:'2026-10-06T21:00:00',end:'2026-10-06T21:01:00'}
+ await f.model.list(query)
+ assert.deepEqual(f.calls[0].query,{...query,limit:100})
+ assert.equal(f.model.snapshot().incidents.error,'')
+ assert.equal(f.model.snapshot().incidents.data.total_count,1)
+ assert.deepEqual(f.model.snapshot().incidents.data.histogram,histogram)
+ f.model.dispose()
+})
+
+test('-583: a late previous-filter response cannot replace the current distribution',async()=>{
+ const f=fixture(),old=defer()
+ f.api.listIncidents=async input=>input.query.candidate_type==='error'?old.promise:ok({items:[{...item('alarm'),candidate_type:'alarm'}],page,total_count:1,histogram:{bins:[],untimed_count:1}})
+ const pending=f.model.list({candidate_type:'error'})
+ await f.model.list({candidate_type:'alarm'})
+ old.resolve(ok({items:[item('error')],page,total_count:127,histogram:{bins:[],untimed_count:127}}));await pending
+ assert.equal(f.model.snapshot().query.candidate_type,'alarm')
+ assert.equal(f.model.snapshot().incidents.data.total_count,1)
+ assert.equal(f.model.snapshot().incidents.data.histogram.untimed_count,1)
+ f.model.dispose()
+})
+
 test('a transient status read failure resumes polling without making another AI request',async()=>{
  const f=fixture();let reads=0,creates=0
  f.api.createAnalysis=async()=>{creates++;return ok(analysis())}
