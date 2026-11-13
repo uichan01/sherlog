@@ -126,6 +126,7 @@ def test_a_process_file_over_the_size_cap_is_left_out_alone_and_the_day_complete
     codes = {i['code'] for i in summary['job']['issues'] if i['source_root'] == 'Module1'}
     assert codes == {'FILE_TOO_LARGE'}  # no REQUIRED_FILE_FAILED: only this file is out, said on the file and the job
     assert summary['results_available'] is True and summary['incident_count'] > 0
+    assert summary['excluded_file_count'] == 1  # -580: the result screen says one file was left out
 
 
 @pytest.mark.parametrize('alarm,stat', [('unparsed', 'unparsed'), ('partial_parse', 'partial')])

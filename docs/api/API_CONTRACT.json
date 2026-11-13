@@ -9579,6 +9579,11 @@
           },
           "process_counts": {
             "$ref": "#/components/schemas/ProcessCounts"
+          },
+          "excluded_file_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Excluded File Count"
           }
         },
         "additionalProperties": false,
@@ -9593,7 +9598,8 @@
           "results_available",
           "wafer_tiles",
           "unlinked_execution_count",
-          "process_counts"
+          "process_counts",
+          "excluded_file_count"
         ],
         "title": "JobSummary"
       },

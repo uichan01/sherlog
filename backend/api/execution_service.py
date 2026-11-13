@@ -197,6 +197,8 @@ class ExecutionService:
                                               'progress', 'created_at', 'started_at', 'finished_at')},
                   config=JobConfig(**{key: config[key] for key in JobConfig.model_fields}), issues=diagnostics(row).get('issues', []))
         coverage, file_count = self._coverage(unit, job, config)
+        excluded = unit.scalar("SELECT count(*) FROM log_file WHERE job_id=? AND log_type IS NOT NULL"
+                               " AND json_extract(parse_stats_json,'$.state')='failed'", (job_id,))
         rows = unit.fetchall("SELECT * FROM execution WHERE job_id=? AND execution_type='process' ORDER BY ordinal,execution_id LIMIT ?", (job_id, MAX_EVIDENCE + 1))
         if len(rows) > MAX_EVIDENCE:
             budget_exceeded()
@@ -218,7 +220,7 @@ class ExecutionService:
             'unknown_files': config.get('_lifecycle', {}).get('unknown_files', [])}, coverage=coverage,
             execution_count=counts['executions'], incident_count=counts['incidents'], alarm_histogram=histogram,
             results_available=bool((job.config.mode == 'full' and job.status == 'completed') or counts['events'] or counts['executions'] or counts['incidents']),
-            wafer_tiles=tiles, unlinked_execution_count=unlinked, process_counts={
+            wafer_tiles=tiles, unlinked_execution_count=unlinked, excluded_file_count=excluded, process_counts={
                 'proc': sum(e.process_type == 'PROC' and e.pairing_status != 'orphan_end' for e in executions),
                 'post': sum(e.process_type == 'POST' and e.pairing_status != 'orphan_end' for e in executions),
                 'orphan_end': sum(e.pairing_status == 'orphan_end' for e in executions)})

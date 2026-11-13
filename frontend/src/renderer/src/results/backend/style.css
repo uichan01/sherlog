@@ -23,6 +23,9 @@
 .actual-summary .result-counts>button:focus-visible { outline:2px solid var(--line-control);outline-offset:2px; }
 .actual-summary .result-metrics>div { display:grid;align-content:center;gap:var(--space-2); }
 .actual-summary .result-metrics strong { font-size:15px; }
+/* -580: files left out of the analysis */
+.actual-excluded-files { display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:var(--space-3) 0 0;padding:8px 12px;border:1px solid color-mix(in srgb,var(--warning) 24%,var(--line));border-radius:var(--radius-m);background:color-mix(in srgb,var(--warning) 6%,var(--surface));color:var(--fg);font-size:13px; }
+.actual-excluded-files>svg { width:16px;height:16px;color:var(--warning);flex:none; }
 .actual-result-main .sh-button[data-variant='outline'] { border:1px solid var(--line-control); }
 .actual-result-main .sh-button[data-variant='link'] { color:var(--accent);white-space:normal;text-align:left;height:auto; }
 .actual-result-main pre { overflow:auto;max-height:300px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--font-mono); }
