@@ -27,6 +27,9 @@ export const byStepOrder = (rows: ApiPatchStepRow[]) => {
 const reasons: Record<string, string> = { not_in_before: 'A에 없음', not_in_after: 'B에 없음', zero_reference: 'A 값 0', missing_item: '관측 항목 없음', reference_unavailable: '기준 항목 없음', unit_mismatch: '단위 불일치' }
 export const patchReason = (value: string) => reasons[value] ?? value
 
+// -603: the overlay chart draws steps only. The process total (about 10x a step) set the axis and flattened every step difference;
+// its A/B averages stay in the table's first row
+export const patchChartRows = (rows: ApiPatchStepRow[]) => rows.filter(row => row.key !== 'process' && (row.before_ms !== null || row.after_ms !== null)).slice(0, 16)
 export function stepLabel(row: Pick<ApiPatchStepRow, 'key' | 'occurrence'>): string {
   const step = /^step:([0-9]+):(.*)$/.exec(row.key)
   const name = row.key === 'process' ? '공정 전체' : step ? `Step ${step[1]} · ${step[2]}` : row.key
