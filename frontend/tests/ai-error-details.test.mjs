@@ -5,7 +5,7 @@ import {analysisDiagnostic} from '../src/renderer/src/results/backend/followupMo
 
 test('profile budgets and tokenizer failures have different corrective actions',()=>{
  const budget=aiDiagnostic('TOKEN_BUDGET_EXCEEDED','profile')
- assert.match(budget.description,/22,000/);assert.match(budget.description,/8,000/);assert.match(budget.action,/표본 파일 수/)
+ assert.match(budget.description,/18,000/);assert.match(budget.description,/8,000/);assert.match(budget.action,/표본 파일 수/)
  assert.match(aiDiagnostic('AI_TOKENIZER_DOWNLOAD_FAILED').action,/캐시/)
  assert.match(aiDiagnostic('AI_TOKENIZER_CACHE_DENIED').action,/권한/)
  assert.match(aiDiagnostic('AI_AUTH_FAILED').action,/키/)
@@ -40,6 +40,17 @@ test('truncated and incompatible model replies have distinct guidance',()=>{
   const info=apiAiDiagnostic({code:'UNSUPPORTED_PROFILE',details:[{field:'ai.validation',reason}]},'profile')
   assert.match(info.description,expected)
  }
+})
+
+test('-607: a broken reply names the part that broke, not every possible one',()=>{
+ const shown=part=>apiAiDiagnostic({code:'UNSUPPORTED_PROFILE',details:[{field:'ai.validation',reason:'response_envelope_invalid'},{field:'ai.envelope',reason:part}]},'profile')
+ assert.match(shown('finish_reason:eos').description,/finish_reason.*eos/)
+ assert.match(shown('reasoning_only').description,/reasoning_content/);assert.match(shown('reasoning_only').action,/추론/)
+ assert.match(shown('not_json').description,/JSON이 아닙니다/)
+ assert.match(shown('output_over').description,/출력 토큰/)
+ for(const part of ['finish_reason:eos','reasoning_only','not_json','output_over','choices','tool_calls','content_empty','usage_invalid'])
+  assert.doesNotMatch(shown(part).description,/choices·message·종료 상태/)
+ assert.match(shown('finish_reason:<script>').description,/choices·message·종료 상태/)  // unknown part: the general text stays
 })
 
 test('-604: a failed profile check shows the cause in one line and a short code with the same numbers',()=>{

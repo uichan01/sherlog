@@ -6,7 +6,7 @@ import logging
 from pydantic import ValidationError
 
 from api.catalog_runner import CatalogRunner
-from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, MAX_GENERATION_CALLS,
+from api.proposal_provider import (INPUT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, MAX_GENERATION_CALLS,
     FieldValidation, InvalidProposalResponse, ProposalAttempt, ProposalBudgetExceeded, ProposalOutput)
 from ai.toby.profile_patch import GeneratedRule
 from ai.toby.profile_patch import ProfilePatch, apply_scoped_patch, patch_scope
@@ -56,7 +56,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                            full_sample_validation=True,minimum_parse_percent=MIN_PARSE_PERCENT)
 
     def _model_messages(self,messages,optional_groups=False):
-        return fit_model_examples(messages,self._count,CONTEXT_TOKENS-OUTPUT_TOKENS,optional_groups=optional_groups)
+        return fit_model_examples(messages,self._count,INPUT_TOKENS,optional_groups=optional_groups)
 
     async def count_input_tokens(self, request):
         # -566: the settings call may leave rare groups out; the rule batches still get every group.
@@ -103,7 +103,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                 messages=self._model_messages(build_patch_messages(request,candidate,scope,
                     feedback or self._sample_feedback(checked)))
                 count=self._count(messages)
-                if count+max_output_tokens>CONTEXT_TOKENS:
+                if count>INPUT_TOKENS:
                     raise ProposalBudgetExceeded('Scoped repair exceeds context budget')
                 content,usage=self._envelope(await self._call(messages,max_output_tokens),max_output_tokens)
                 try:
@@ -159,7 +159,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                                               summary=failure_summary(last.get('result'),attempts))
             messages=self._model_messages(messages,optional_groups)
             counted=self._count(messages)
-            if counted+max_output_tokens>CONTEXT_TOKENS:
+            if counted>INPUT_TOKENS:
                 raise ProposalBudgetExceeded('Profile stage exceeds context budget')
             content,usage=self._envelope(await self._call(messages,max_output_tokens),max_output_tokens)
             return content,usage,counted

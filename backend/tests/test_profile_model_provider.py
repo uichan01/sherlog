@@ -115,6 +115,25 @@ def test_invalid_schema_diagnostics_never_log_model_text_or_extra_key(caplog):
     assert KEY not in caplog.text and 'private raw sample' not in caplog.text
 
 
+def test_server_input_count_over_our_budget_still_accepts_a_complete_reply():
+    """-607: a mentor's private model counted 23,900 input tokens for a request we counted within budget and
+    answered completely. The server's tokenizer is not ours; that reply is kept."""
+    data = completion()
+    data['usage'] = dict(prompt_tokens=23900, completion_tokens=6034, total_tokens=29934)
+    output = asyncio.run(provider(lambda req: httpx.Response(200, json=data)).generate(request(), max_output_tokens=8000))
+    assert (output.usage.input_tokens, output.usage.output_tokens) == (23900, 6034)
+
+
+def test_profile_calls_send_at_most_the_input_budget():
+    """-607: our own count of one call stays at or under 18,000, leaving room for a server that counts more."""
+    from api.proposal_provider import INPUT_TOKENS, ProposalBudgetExceeded
+    assert INPUT_TOKENS == 18_000
+    calls = []
+    with pytest.raises(ProposalBudgetExceeded):
+        asyncio.run(provider(calls.append, counter=lambda model, messages: INPUT_TOKENS + 1).generate(request(), max_output_tokens=8000))
+    assert not calls
+
+
 @pytest.mark.parametrize('fault', ['length', 'refusal', 'tool_calls', 'empty', 'bad-json', 'duplicate',
     'extra', 'approved', 'wrong-kind', 'wrong-name', 'bad-regex', 'usage-over', 'usage-bool', 'usage-negative'])
 def test_invalid_completion_never_becomes_a_candidate(fault):
@@ -142,9 +161,35 @@ def test_invalid_completion_never_becomes_a_candidate(fault):
         calls.append(req)
         return httpx.Response(200, json=data)
     impl = provider(handler)
-    with pytest.raises(InvalidProposalResponse):
+    with pytest.raises(InvalidProposalResponse) as raised:
         asyncio.run(impl.generate(request(), max_output_tokens=8000))
     assert len(calls) == (MAX_REPAIRS + 1 if fault in {'bad-json', 'duplicate', 'extra', 'approved', 'wrong-kind', 'wrong-name', 'bad-regex'} else 1)
+    # -607: a broken reply names the part that broke
+    part = {'tool_calls': 'tool_calls', 'empty': 'content_empty', 'usage-over': 'output_over',
+            'usage-bool': 'usage_invalid', 'usage-negative': 'usage_invalid'}.get(fault)
+    if part:
+        assert (raised.value.reason, raised.value.detail) == ('response_envelope_invalid', part)
+
+
+@pytest.mark.parametrize('change,part', [
+    (lambda d: d.update(choices=[]), 'choices'),
+    (lambda d: d['choices'][0].update(finish_reason='eos'), 'finish_reason:eos'),
+    (lambda d: d['choices'][0].update(finish_reason=None), 'finish_reason:null'),
+    (lambda d: d['choices'][0].update(finish_reason='stop; DROP'), 'finish_reason:other'),
+    (lambda d: d['choices'][0]['message'].update(content='', reasoning_content='thinking...'), 'reasoning_only'),
+])
+def test_broken_reply_part_reaches_the_public_error(change, part):
+    """-607: the part is a fixed code the error details accept (server text never passes through)."""
+    from api.proposal_diagnostics import ENVELOPE
+    data = completion()
+    change(data)
+    with pytest.raises(InvalidProposalResponse) as raised:
+        asyncio.run(provider(lambda req: httpx.Response(200, json=data)).generate(request(), max_output_tokens=8000))
+    assert (raised.value.reason, raised.value.detail) == ('response_envelope_invalid', part)
+    assert ENVELOPE.fullmatch(part)
+    with pytest.raises(InvalidProposalResponse) as html:
+        provider(lambda req: None)._envelope(b'<html>busy</html>', 8000)
+    assert html.value.detail == 'not_json'
 
 
 def test_unreported_usage_stays_null():

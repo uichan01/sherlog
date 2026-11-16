@@ -36,7 +36,7 @@ def test_initial_staged_budget_failure_precedes_network_and_is_persisted(prepare
     assert (response.status_code, result['code']) == (422, 'TOKEN_BUDGET_EXCEEDED')
     assert details['generation.stage'] == 'preparing_input'
     assert details['ai.reason'] == 'TOKEN_BUDGET_EXCEEDED'
-    assert '22,000' in result['message'] and '8,000' in result['message']
+    assert '18,000' in result['message'] and '8,000' in result['message']
     saved = runtime.database.settings.result_directory / 'profile-failures' / (result['request_id']+'.json')
     assert json.loads(saved.read_text(encoding='utf-8'))['details'] == result['details']
     assert count(runtime) == 0

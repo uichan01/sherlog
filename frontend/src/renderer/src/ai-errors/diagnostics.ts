@@ -59,7 +59,7 @@ export function aiDiagnostic(code:string,context:Context='analysis'):AiDiagnosti
   const [title,description,action,stage]=item
   const info:AiDiagnostic={title,description,action,stage,code,notes:[]}
   if(code==='TOKEN_BUDGET_EXCEEDED'&&context==='profile'){
-    info.description='전체 30,000토큰 중 출력 8,000토큰을 예약하므로 입력 한도는 22,000토큰입니다. 대표 원문을 줄인 뒤에도 한도를 넘었습니다.'
+    info.description='호출 하나의 입력 한도는 18,000토큰입니다(전체 30,000토큰 중 출력 8,000토큰 예약, 서버마다 토큰을 더 많이 세는 차이 여유 포함). 대표 원문을 줄인 뒤에도 한도를 넘었습니다.'
     info.action='표본 파일 수를 줄이고 필요한 로그 형식을 대표하는 파일만 선택해 다시 생성하세요. 반복 재시도만으로는 입력량이 줄지 않습니다.'
   }
   if(code==='AI_TIMEOUT'&&context==='connection')info.description='연결 확인 요청에 30초 안에 응답이 오지 않았습니다.'
@@ -77,6 +77,20 @@ export function apiAiDiagnostic(error:PublicError,context:Context):AiDiagnostic|
     response_too_large:['서버 응답이 허용한 최대 크기를 초과했습니다.','표본 범위를 줄이고 모델의 출력 설정을 확인하세요.'],
   }
   if(validation&&Object.hasOwn(validationText,validation)){[info.description,info.action]=validationText[validation];info.title='AI 응답 검증 실패'}
+  // -607: the server names which part of the reply broke; say that one instead of every possible one.
+  const part=validation==='response_envelope_invalid'?error.details?.find(d=>d.field==='ai.envelope')?.reason:undefined
+  const finish=part?.match(/^finish_reason:([A-Za-z_]{1,32})$/)?.[1]
+  const envelopeText:Record<string,[string,string]>={
+    not_json:['서버 응답 본문이 JSON이 아닙니다.','접속 주소가 채팅 API(…/chat/completions)인지, 중간 프록시가 응답을 바꾸지 않는지 확인하세요.'],
+    choices:['서버 응답에 choices가 정확히 하나 있지 않거나 message가 없습니다.','서버가 OpenAI 호환 채팅 응답 형식을 따르는지 관리자에게 확인하세요.'],
+    tool_calls:['모델이 답 대신 도구 호출(tool_calls)을 돌려줬습니다.','도구 호출을 쓰지 않는 채팅 모델·서버 설정인지 관리자에게 확인하세요.'],
+    content_empty:['서버 응답의 내용(content)이 비어 있습니다.','모델이 빈 답을 내는지 관리자에게 확인하세요. 같은 표본으로 다시 생성해 반복되는지도 확인하세요.'],
+    reasoning_only:['모델이 답을 reasoning_content에만 넣고 content를 비웠습니다(추론형 모델).','서버에서 추론 출력을 끄거나 추론형이 아닌 모델을 쓰도록 관리자에게 요청하세요.'],
+    usage_invalid:['서버 응답의 토큰 사용량(usage) 값 형식이 잘못됐습니다.','서버의 usage 응답(prompt_tokens·completion_tokens가 0 이상의 정수인지)을 관리자에게 확인하세요.'],
+    output_over:['서버 응답의 출력 토큰이 요청한 최대치를 넘었습니다.','서버가 max_tokens 옵션을 지키는지 관리자에게 확인하세요.'],
+  }
+  if(finish)[info.description,info.action]=[`서버 응답의 종료 상태(finish_reason)가 stop이 아니라 ${finish}입니다.`,'서버가 답을 끝까지 마쳤는지, 종료 상태 값이 무엇을 뜻하는지 관리자에게 확인하세요.']
+  else if(part&&Object.hasOwn(envelopeText,part))[info.description,info.action]=envelopeText[part]
   if(error.code==='AI_UNAVAILABLE'&&!reason){
     if(error.message==='AI 제공자 또는 토크나이저를 사용할 수 없습니다.'){
       info.title='AI 입력 준비 실패';info.stage='AI 입력 구성'

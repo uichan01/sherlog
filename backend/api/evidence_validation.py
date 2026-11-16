@@ -177,7 +177,8 @@ def verify_response(context, plan, response):
         numeric_text(response.selection_reason, verified_values, raw, response.selection_evidence_refs)
     elif response.classification is not None:
         fail('schema')
-    if ((response.usage.input_tokens is not None and response.usage.input_tokens + plan.output_tokens > 30000)
-            or (response.usage.output_tokens is not None and response.usage.output_tokens > plan.output_tokens)):
+    # -607: the server counts input with its own tokenizer and accepted the request; only an output over
+    # the reserved amount means the reply broke the budget.
+    if response.usage.output_tokens is not None and response.usage.output_tokens > plan.output_tokens:
         fail('budget')
     return conflicts
