@@ -8,7 +8,7 @@ from api.catalog_paging import digest
 from api.catalog_runner import CatalogRunner
 from api.errors import ApiError
 from api.models import ErrorDetail
-from api.proposal_diagnostics import public_diagnostics
+from api.proposal_diagnostics import public_diagnostics, summary_details
 from api.ai_failure_details import proposal_failure
 from api.proposal_provider import ProposalProviderFailure
 from api.proposal_limits import TOTAL_BYTES, file_byte_limit
@@ -329,13 +329,19 @@ class ProposalService:
                             self.trial_attempts.append(dict(attempt=attempt,repair_error='sample_validation_failed'))
                             break
                         raise ApiError(422, 'UNSUPPORTED_PROFILE', '후보 규칙의 200행 표본 검증을 통과하지 못했습니다.',
-                                       details=[ErrorDetail(field='generation.stage', reason='sample')])
+                                       details=[ErrorDetail(field='generation.stage', reason='sample'),
+                                                *summary_details(dict(total=sum(item.total for item in report.log_types),
+                                                    passed=sum(item.passed for item in report.log_types),repairs=attempt))])
                     self._progress(body, 'full_trial', 89 + attempt, repair_attempt=attempt)
                     whole = await self.profiles._scan(profile,before['selection'],full=True)
                     if whole['tag'] != before['tag']:
                         changed()
                     trial = await self.profiles.runner.run_full(whole['jobs'],profile,before['aliases'])
                     self.trial_attempts.append(trial_diagnostic(trial,attempt))
+                    # -604: whole-period counts for the one-line failure diagnostic (not for file-level failures: those lines were never read)
+                    counted = summary_details(dict(total=trial.lines,
+                        passed=trial.lines - trial.unparsed_lines - trial.partial_lines,
+                        unparsed=trial.unparsed_lines, partial=trial.partial_lines, repairs=attempt))
                     if any(reason != 'unknown_log_type' for reason in trial.failed_files.values()):
                         raise ApiError(422, 'UNSUPPORTED_PROFILE', '전체 기간 파일 읽기 실패는 AI 규칙 수정으로 해결할 수 없습니다.',
                                        details=[ErrorDetail(field='generation.stage', reason='full_trial_file')])
@@ -355,7 +361,7 @@ class ProposalService:
                         if choice.payload is not None:
                             break
                         raise ApiError(422, 'UNSUPPORTED_PROFILE', '전체 기간 시험 파싱이 자동 수정 5회 후에도 통과하지 못했습니다.',
-                                       details=[ErrorDetail(field='generation.stage', reason='full_trial')])
+                                       details=[ErrorDetail(field='generation.stage', reason='full_trial'), *counted])
                     repair_count = attempt + 1
                     self._progress(body, 'repairing_full_trial', 89 + repair_count,
                                    repair_attempt=repair_count, completed_kinds=0)
@@ -363,7 +369,7 @@ class ProposalService:
                     affected=affected_trial_kinds(trial,whole['jobs'])
                     if not affected:
                         raise ApiError(422,'UNSUPPORTED_PROFILE','전체 시험 파싱의 실패 원문을 수정 범위에 연결하지 못했습니다.',
-                            details=[ErrorDetail(field='generation.stage',reason='full_trial')])
+                            details=[ErrorDetail(field='generation.stage',reason='full_trial'), *counted])
                     feedback = trial_feedback(trial)
                     candidate_body = body.model_copy(update={'instructions':(body.instructions+'\n'+feedback)[-3000:]})
                 if choice.finish() is not None:

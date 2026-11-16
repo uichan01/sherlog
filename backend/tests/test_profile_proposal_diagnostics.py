@@ -89,3 +89,33 @@ def test_diagnostic_history_is_bounded_and_storage_failure_does_not_replace_api_
     blocker = tmp_path / 'blocked'
     blocker.write_text('file', encoding='utf-8')
     record_failure(blocker, 'f' * 32, error)
+
+
+def test_failure_summary_carries_counts_only_and_reaches_the_public_error(prepared, monkeypatch):
+    """-604: the one-line diagnostic is integers and family letters; names and text cannot pass through."""
+    from api.proposal_diagnostics import log_failure, summary_details
+    summary = dict(total=300, passed=261, probe_total=5, probe_passed=4, calls=41, problems={
+        'no_rule_matched': 36, 'wrong_role:function_boundary': 2, 'role_conflict:submodule_is_pm': 1,
+        'wrong_capture:PRIVATE_NAME': 4, 'PRIVATE_LOG TEXT': 7, 'identifier_probe:module': 1})
+    assert [d.model_dump() for d in summary_details(summary)] == [
+        dict(field='generation.summary', reason='t=300;p=261;pt=5;pp=4;c=41;N=36;R=3;W=4;I=1;M=7')]
+    assert [d.reason for d in summary_details(dict(total=14647, passed=14524, unparsed=120, partial=3, repairs=5))] == [
+        't=14647;p=14524;u=120;q=3;a=5']
+    assert summary_details(None) == [] and summary_details(dict(passed=1)) == [] and summary_details(dict(total='x', passed=1)) == []
+
+    client, runtime, _, provider = prepared
+    provider.failure = InvalidProposalResponse('PRIVATE_RESPONSE', stage='sample', summary=summary, issues=[
+        dict(source_file='20261006/sequence.log', problems=['no_rule_matched'], raw='PRIVATE_LOG')])
+    result = post(client).json()['error']
+    assert result['details'][:3] == [
+        dict(field='generation.stage', reason='sample'), dict(field='generation.log_type', reason='sequence'),
+        dict(field='generation.summary', reason='t=300;p=261;pt=5;pp=4;c=41;N=36;R=3;W=4;I=1;M=7')]
+    assert 'PRIVATE' not in json.dumps(result, ensure_ascii=False)
+    recorded = (runtime.database.settings.result_directory / 'profile-failures' / (result['request_id'] + '.json')).read_text(encoding='utf-8')
+    assert 't=300;p=261' in recorded and 'PRIVATE' not in recorded
+
+    events = []
+    monkeypatch.setattr('parsing.debug_log.event', lambda name, **fields: events.append((name, fields)))
+    log_failure(ApiError(422, 'UNSUPPORTED_PROFILE', 'x', details=[ErrorDetail(**d) for d in result['details']]))
+    assert events == [('ai_profile_failed', dict(code='UNSUPPORTED_PROFILE', stage='sample', kind='sequence',
+                                                  t=300, p=261, pt=5, pp=4, c=41, N=36, R=3, W=4, I=1, M=7))]

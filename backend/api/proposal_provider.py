@@ -29,11 +29,12 @@ class ProposalProviderFailure(ValueError):
 
 class InvalidProposalResponse(ValueError):
     """The model responded, but the candidate/usage was invalid (never a success)."""
-    def __init__(self, message, *, stage='schema', issues=(), reason=None):
+    def __init__(self, message, *, stage='schema', issues=(), reason=None, summary=None):
         super().__init__(message)
         self.stage = stage
         self.issues = list(issues)
         self.reason = reason
+        self.summary = summary  # -604: counts of the last check (proposal_diagnostics.summary_details), never log text
 
 
 class ProposalBudgetExceeded(ValueError):
