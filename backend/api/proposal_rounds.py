@@ -3,7 +3,7 @@
 No web stack, database or settings. Checks raise
 ValueError/TypeError; callers map them to their own errors.
 """
-from api.proposal_provider import CONTEXT_TOKENS, OUTPUT_TOKENS, ProposalOutput, accepted_output
+from api.proposal_provider import OUTPUT_TOKENS, ProposalOutput, accepted_output
 from parsing.engine import decode_line
 from parsing.profile import ParsingProfile
 from parsing.sampling import SampleLine, SAMPLE_TOKENS, _private_pattern, _pseudonym, _shape, estimate_tokens
@@ -110,9 +110,9 @@ def checked_candidate(raw, request, count):
                 or output.attempts[-1].usage != output.usage
                 or output.attempts[0].counted_input_tokens != count):
             raise ValueError('Inconsistent generation attempt accounting.')
+    # -607: only the output is ours to bound; the input count comes from the server's own tokenizer.
     for usage in [output.usage] + [a.usage for a in output.attempts]:
-        if usage is not None and ((usage.input_tokens or 0)+(usage.output_tokens or 0) > CONTEXT_TOKENS
-                or (usage.input_tokens or 0) > CONTEXT_TOKENS-OUTPUT_TOKENS or (usage.output_tokens or 0) > OUTPUT_TOKENS):
+        if usage is not None and (usage.output_tokens or 0) > OUTPUT_TOKENS:
             raise ValueError('Actual per-call usage exceeded budget.')
     return profile, output
 
@@ -127,8 +127,7 @@ def checked_repair(raw, request):
             or not output.attempts or not accepted_output(output)):
         raise ValueError('Invalid scoped repair result')
     for usage in [output.usage]+[item.usage for item in output.attempts]:
-        if usage is not None and ((usage.input_tokens or 0)+(usage.output_tokens or 0)>CONTEXT_TOKENS
-                or (usage.output_tokens or 0)>OUTPUT_TOKENS):
+        if usage is not None and (usage.output_tokens or 0)>OUTPUT_TOKENS:
             raise ValueError('Repair exceeded token budget')
     return revised, output
 

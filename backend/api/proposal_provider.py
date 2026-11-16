@@ -14,6 +14,9 @@ from parsing.profile_quality import sufficient
 
 CONTEXT_TOKENS = 30_000
 OUTPUT_TOKENS = 8_000
+# -607: what one profile call sends, counted with our GPT-4o tokenizer. A private model's tokenizer can count more
+# (a mentor's server: 23,900 for a 22,000 request), so leave room: 18,000 x 1.2 + 8,000 output stays within 30,000.
+INPUT_TOKENS = 18_000
 MAX_REPAIRS = 5
 MAX_GENERATION_CALLS = 64
 
@@ -29,12 +32,13 @@ class ProposalProviderFailure(ValueError):
 
 class InvalidProposalResponse(ValueError):
     """The model responded, but the candidate/usage was invalid (never a success)."""
-    def __init__(self, message, *, stage='schema', issues=(), reason=None, summary=None):
+    def __init__(self, message, *, stage='schema', issues=(), reason=None, summary=None, detail=None):
         super().__init__(message)
         self.stage = stage
         self.issues = list(issues)
         self.reason = reason
         self.summary = summary  # -604: counts of the last check (proposal_diagnostics.summary_details), never log text
+        self.detail = detail  # -607: which part of a broken reply (proposal_diagnostics.ENVELOPE), a fixed code
 
 
 class ProposalBudgetExceeded(ValueError):

@@ -15,7 +15,7 @@ from api.proposal_limits import TOTAL_BYTES, file_byte_limit
 from api.profile_models import Selection
 from api.profile_repository import public_record, record_tag
 from api.profile_service import PROBE
-from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
+from api.proposal_provider import (CONTEXT_TOKENS, INPUT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
                                   ProposalBudgetExceeded, ProposalInput)
 from api.proposal_rounds import (affected_trial_kinds, checked_candidate, checked_repair, generation_usage,
                                  repair_trial_samples, trial_diagnostic, trial_feedback)
@@ -172,7 +172,7 @@ class ProposalService:
             except Exception as error:
                 debug_log.exception('ai_proposal_tokens')
                 raise proposal_failure('AI_INPUT_INVALID', stage='preparing_input', kind=request.sample.log_type, error=error) from None
-            if count + OUTPUT_TOKENS > CONTEXT_TOKENS:
+            if count > INPUT_TOKENS:
                 raise proposal_failure('TOKEN_BUDGET_EXCEEDED', stage='preparing_input', kind=request.sample.log_type)
             return count
 

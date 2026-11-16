@@ -639,9 +639,9 @@ def test_settings_call_leaves_rare_groups_out_but_rule_batches_get_every_group()
         seen.append(('rules',[group['group_id'] for group in data['message_groups']]))
         return response(dict(groups=[dict(group_id=group['group_id'],rules=[dict(id='ready',event_type='info',
             regex='^'+_re.escape(group['lines'][0]['message'])+'$')]) for group in data['message_groups']],reasons=['rules']))
-    assert asyncio.run(impl(handler,counter).count_input_tokens(value))==100+3000*7   # the service preflight agrees
+    assert asyncio.run(impl(handler,counter).count_input_tokens(value))==100+3000*5   # the service preflight agrees
     output=asyncio.run(impl(handler,counter).generate(value,max_output_tokens=8000))
-    assert seen[0]==('settings',7,5)                                    # (22000-100)//3000 groups fit
+    assert seen[0]==('settings',5,7)                                    # (18000-100)//3000 groups fit (-607)
     assert {gid for kind,*rest in seen[1:] for gid in rest[0]}=={f'G{i:03d}' for i in range(1,13)}
     assert output.selection['reason']=='complete'
 

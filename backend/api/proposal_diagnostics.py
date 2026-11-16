@@ -28,6 +28,10 @@ FAMILIES = (('N', {'no_rule_matched'}), ('H', {'header_mismatch'}), ('R', {'wron
             ('F', {'file_pattern_mismatch', 'file_pattern_matches_other_log_type', 'ambiguous_file_submodule',
                    'missing_process_file_pattern', 'missing_process_type_map', 'wrong_file_owner',
                    'missing_or_wrong_file_capture'}))
+# -607: which part of a broken reply (ai.toby.profile_provider._envelope). Fixed codes; a server's finish_reason
+# is kept only when it is a short word.
+ENVELOPE = re.compile(r'not_json|choices|tool_calls|content_empty|reasoning_only|usage_invalid|output_over'
+                      r'|finish_reason:[A-Za-z_]{1,32}')
 SCALARS = (('t', 'total'), ('p', 'passed'), ('pt', 'probe_total'), ('pp', 'probe_passed'), ('c', 'calls'),
            ('u', 'unparsed'), ('q', 'partial'), ('a', 'repairs'))
 
@@ -61,6 +65,9 @@ def public_diagnostics(error, request, body):
                *summary_details(getattr(error, 'summary', None))]
     if error.reason in {'response_truncated', 'response_refused', 'response_envelope_invalid', 'response_too_large'}:
         details.append(ErrorDetail(field='ai.validation', reason=error.reason))
+        part = getattr(error, 'detail', None)
+        if error.reason == 'response_envelope_invalid' and isinstance(part, str) and ENVELOPE.fullmatch(part):
+            details.append(ErrorDetail(field='ai.envelope', reason=part))
     sources = {row.source_file for row in request.sample.block + request.sample.lines}
     seen = set()
     for issue in error.issues[:24]:
@@ -84,7 +91,7 @@ def log_failure(error):
     (`t`, `p`, ...) must not meet the record's own `t`/`pid`/`proc`, which silently dropped the line (-605)."""
     from parsing import debug_log
     found = {d.field: d.reason for d in error.details if d.field in
-             ('generation.stage', 'generation.log_type', 'generation.summary')}
+             ('generation.stage', 'generation.log_type', 'generation.summary', 'ai.envelope')}
     counts = {}
     for pair in found.get('generation.summary', '').split(';'):
         key, _, value = pair.partition('=')
@@ -92,7 +99,8 @@ def log_failure(error):
             counts[key] = int(value)
     debug_log.event('ai_profile_failed', code=debug_log.code(error.code),
                     stage=debug_log.code(found.get('generation.stage')),
-                    kind=debug_log.code(found.get('generation.log_type')), counts=counts)
+                    kind=debug_log.code(found.get('generation.log_type')), counts=counts,
+                    envelope=debug_log.code(found['ai.envelope'].replace(':', '.')) if 'ai.envelope' in found else None)
 
 
 def record_failure(directory, request_id, error, *, trial_attempts=()):

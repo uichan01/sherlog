@@ -43,6 +43,6 @@ def proposal_failure(reason, *, stage, kind=None, http_status=None, error=None):
         ('AI_TIMEOUT', 504) if reason == 'AI_TIMEOUT' else ('AI_UNAVAILABLE', 503))
     message = MESSAGES[reason]
     if reason == 'TOKEN_BUDGET_EXCEEDED':
-        message = '프로파일 입력 한도를 초과했습니다. 출력 8,000토큰을 예약하므로 입력은 22,000토큰 이하여야 합니다. 대표 표본 파일 수와 서로 다른 로그 형식을 줄여 다시 요청하세요.'
+        message = '프로파일 입력 한도를 초과했습니다. 호출 하나의 입력은 18,000토큰 이하여야 합니다(출력 8,000토큰 예약, 서버 토크나이저 차이 여유 포함). 대표 표본 파일 수와 서로 다른 로그 형식을 줄여 다시 요청하세요.'
     return ApiError(status, code, message, details=details,
                     retryable=reason in {'AI_TIMEOUT', 'AI_SERVER_ERROR', 'AI_CONNECTION_FAILED', 'AI_RATE_LIMITED'})

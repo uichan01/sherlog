@@ -352,7 +352,7 @@ def test_groups_over_the_input_budget_report_the_budget_not_a_missing_tokenizer(
     provider.count_input_tokens=over
     response=post(client);error(response,422,'TOKEN_BUDGET_EXCEEDED')
     failure = response.json()['error']
-    assert '22,000' in failure['message']
+    assert '18,000' in failure['message']
     assert {'field': 'generation.stage', 'reason': 'preparing_input'} in failure['details']
     assert {'field': 'ai.reason', 'reason': 'TOKEN_BUDGET_EXCEEDED'} in failure['details']
     assert not provider.requests and count(runtime)==0

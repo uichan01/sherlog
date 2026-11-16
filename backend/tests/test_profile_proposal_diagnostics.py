@@ -125,3 +125,22 @@ def test_failure_summary_carries_counts_only_and_reaches_the_public_error(prepar
              counts=dict(t=300, p=261, pt=5, pp=4, c=41, N=36, R=3, W=4, I=1, M=7)),
         dict(ev='ai_profile_failed', code='UNSUPPORTED_PROFILE', stage='schema', kind='other', counts={})]
     assert all(isinstance(line['t'], str) for line in lines)  # the record's own time field is intact
+
+
+@pytest.mark.parametrize('part,shown', [('finish_reason:eos', 'finish_reason:eos'), ('reasoning_only', 'reasoning_only'),
+                                        ('PRIVATE server text', None)])
+def test_broken_reply_part_is_a_public_detail_and_a_debug_log_field(prepared, monkeypatch, tmp_path, part, shown):
+    """-607: the screen states which part of the reply broke; anything but a fixed code is dropped."""
+    from api.proposal_diagnostics import log_failure
+    client, runtime, _, provider = prepared
+    provider.failure = InvalidProposalResponse('PRIVATE_RESPONSE', reason='response_envelope_invalid', detail=part)
+    result = post(client).json()['error']
+    details = {d['field']: d['reason'] for d in result['details']}
+    assert details['ai.validation'] == 'response_envelope_invalid'
+    assert details.get('ai.envelope') == shown
+    assert 'PRIVATE' not in json.dumps(result, ensure_ascii=False)
+    logs = tmp_path / 'logs'
+    monkeypatch.setenv('SHERLOG_DEBUG_LOG_DIR', str(logs))
+    log_failure(ApiError(422, result['code'], 'x', details=[ErrorDetail(**d) for d in result['details']]))
+    line = json.loads(next(logs.glob('sherlog-debug-*.log')).read_text(encoding='utf-8'))
+    assert line['envelope'] == (shown.replace(':', '.') if shown else None)

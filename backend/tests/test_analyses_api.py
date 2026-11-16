@@ -382,6 +382,14 @@ def test_strict_create_cancel_and_authentication(prepared):
     error(client.post(value.headers['location']+'/cancel',json={}),422,'VALIDATION_ERROR')
 
 
+def test_server_input_count_over_the_budget_does_not_fail_a_complete_reply(prepared):
+    """-607: the server counts input with its own tokenizer; a reply within the reserved output is kept."""
+    client,runtime,_=prepared
+    runtime.analyses.provider.change=lambda v:v['usage'].update(input_tokens=29500,output_tokens=29)
+    value=finish(client,create(client).headers['location'])
+    assert value['response']['usage']==dict(input_tokens=29500,output_tokens=29)
+
+
 def test_failed_validation_keeps_actual_usage_without_exposing_diagnostic_response(prepared):
     client,runtime,_=prepared;p=runtime.analyses.provider
     p.change=lambda v:v['usage'].update(input_tokens=17,output_tokens=29)

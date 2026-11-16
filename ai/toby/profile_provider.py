@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 import api
 from api.catalog_runner import CatalogRunner
-from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
+from api.proposal_provider import (INPUT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
                                   ProposalBudgetExceeded, ProposalAttempt, ProposalOutput, ProviderUsage)
 from api.proposal_provider import FieldValidation, ProposalProviderFailure
 from ai.toby.profile_prompt import DraftReply, PROMPT_VERSION, build_messages, build_repair_messages, build_patch_messages
@@ -73,7 +73,7 @@ class ProfileProposalProvider:
         try:
             for number in range(1, MAX_REPAIRS + 2):
                 count = self._count(messages)
-                if count + max_output_tokens > CONTEXT_TOKENS:
+                if count > INPUT_TOKENS:
                     raise ProposalBudgetExceeded('Profile request exceeds context budget')
                 raw = await self._call(messages, max_output_tokens)
                 content, usage = self._envelope(raw, max_output_tokens)
@@ -201,33 +201,54 @@ class ProfileProposalProvider:
         return data
 
     def _envelope(self, raw, max_output_tokens):
-        """Validate finish/usage before any repair; malformed usage is never hidden."""
+        """Validate finish/usage before any repair; malformed usage is never hidden.
+
+        -607: `part` names the check that broke (a fixed code, never server text), so the screen states that
+        cause instead of listing every possible one."""
+        part = 'not_json'
         try:
             data = _json(raw)
+            part = 'choices'
             choices = data['choices']
             if not isinstance(choices, list) or len(choices) != 1:
                 raise ValueError()
             choice, message = choices[0], choices[0]['message']
-            content = message['content']
+            if not isinstance(choice, dict) or not isinstance(message, dict):
+                raise ValueError()
+            content = message.get('content')
             if choice.get('finish_reason') == 'length':
                 raise InvalidProposalResponse('Profile model output truncated', reason='response_truncated')
             if message.get('refusal') or choice.get('finish_reason') == 'content_filter':
                 raise InvalidProposalResponse('Profile model refused', reason='response_refused')
-            if (choice.get('finish_reason') != 'stop' or message.get('refusal') or message.get('tool_calls')
-                    or not isinstance(content, str) or not content.strip()):
+            part = 'tool_calls'
+            if message.get('tool_calls'):
                 raise ValueError()
+            reasoning = message.get('reasoning_content') or message.get('reasoning')
+            part = 'reasoning_only' if isinstance(reasoning, str) and reasoning.strip() else 'content_empty'
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError()
+            finish = choice.get('finish_reason')
+            part = 'finish_reason:' + ('null' if finish is None else finish
+                                       if isinstance(finish, str) and finish.isascii() and finish.replace('_', '').isalpha()
+                                       and len(finish) <= 32 else 'other')
+            if finish != 'stop':
+                raise ValueError()
+            part = 'usage_invalid'
             usage_data, usage = data.get('usage'), None
             if usage_data is not None:
                 usage = ProviderUsage(input_tokens=usage_data.get('prompt_tokens'),
                                       output_tokens=usage_data.get('completion_tokens'))
-                if ((usage.input_tokens or 0) > CONTEXT_TOKENS-max_output_tokens
-                        or (usage.output_tokens or 0) > max_output_tokens):
+                # -607: the server's input count uses its own tokenizer and it accepted the request; only an
+                # output over what we asked for is a broken reply.
+                part = 'output_over'
+                if (usage.output_tokens or 0) > max_output_tokens:
                     raise ValueError()
             return content, usage
         except InvalidProposalResponse:
             raise
         except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError):
-            raise InvalidProposalResponse('Profile model returned an invalid candidate', reason='response_envelope_invalid') from None
+            raise InvalidProposalResponse('Profile model returned an invalid candidate', reason='response_envelope_invalid',
+                                          detail=part) from None
 
     def _output(self, content, usage, request):
         stage = 'content_json'
