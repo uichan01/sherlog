@@ -109,3 +109,28 @@ def test_every_worker_failure_survives_public_persistence():
     from api.analysis_repository import public_error
     for code in FAILURE_CODES:
         assert public_error(code).startswith(code + ': ')
+
+
+def test_output_limit_cut_reply_and_named_worker_failures():
+    """-609: a reply cut at the output limit is AI_OUTPUT_LIMIT, and runner errors name the worker that ran."""
+    from pathlib import Path
+    from ai.toby.failures import failure_code
+    from api.catalog_runner import timeout_error
+    assert failure_code(ValueError('LLM returned invalid JSON (finish_reason=length, chars=10)')) == 'AI_OUTPUT_LIMIT'
+    assert failure_code(ValueError('LLM returned invalid JSON (finish_reason=stop, chars=10)')) == 'AI_RESPONSE_INVALID'
+    assert 'PM 후보' in timeout_error(Path('pm_candidate_worker.py')).message
+    assert 'AI 후보 규칙' in timeout_error(Path('proposal_check_worker.py')).message
+    assert '경로 조회' in timeout_error(Path('catalog_worker.py')).message
+
+
+def test_crashed_worker_is_named_not_reported_as_a_log_path_problem(tmp_path):
+    import asyncio
+    from api.catalog_runner import CatalogRunner
+    from api.errors import ApiError
+    worker = tmp_path / 'api' / 'proposal_check_worker.py'
+    worker.parent.mkdir()
+    worker.write_text('import sys\nsys.exit(3)\n', encoding='utf-8')
+    with pytest.raises(ApiError) as raised:
+        asyncio.run(CatalogRunner(timeout=30).run({}, worker=worker))
+    assert raised.value.code == 'ROOT_UNAVAILABLE' and 'AI 후보 규칙 검사' in raised.value.message
+    assert '경로' not in raised.value.message and '네트워크' not in (raised.value.action or '')

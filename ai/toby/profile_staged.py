@@ -94,7 +94,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                 checked=await runner.run(dict(sample=request.sample.model_dump(mode='json'),
                     profile=candidate.model_dump(mode='json'),context=context),worker=CHECK_WORKER)
                 if 'error' in checked:
-                    raise InvalidProposalResponse('Previous candidate could not be checked',stage='sample')
+                    raise InvalidProposalResponse('Previous candidate could not be checked',stage='sample',reason='check_failed')
                 if checked['complete']:
                     raise InvalidProposalResponse('Full-trial failures are absent from repair sample',stage='sample')
                 scope=patch_scope(request.sample,checked)
@@ -374,9 +374,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                     checked=await runner.run(dict(profile=candidate.model_dump(mode='json'),sample=sample,
                         protected=protected,context=context,resolve_order=True,rule_examples=rule_examples,
                         recover_alarm=final_review and retry==MAX_REPAIRS),worker=CHECK_WORKER)
-                    if 'error' in checked:
-                        raise InvalidProposalResponse('Generated rules could not be validated',
-                                                      summary=failure_summary(last.get('result'),attempts))
+                    if 'error' in checked:  # -609: our checker failed, not the model; no counts of an older check
+                        raise InvalidProposalResponse('Generated rules could not be validated',stage='rules',reason='check_failed')
                     source_repairs.update({item['rule_id']:item for item in checked.get('server_rule_repairs',[])})
                     for item in checked.get('server_rule_repairs',[]):
                         if item.get('repair_kind')=='source_observed_alarm_frame':
@@ -406,8 +405,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                             protected=protected,context=context,resolve_order=True,
                             rule_examples={key:rule_examples[key] for key in rules}),worker=CHECK_WORKER)
                         if 'error' in checked:
-                            raise InvalidProposalResponse('Remaining rules could not be validated',
-                                                          summary=failure_summary(last.get('result'),attempts))
+                            raise InvalidProposalResponse('Remaining rules could not be validated',stage='rules',reason='check_failed')
                         source_repairs.update({item['rule_id']:item for item in checked.get('server_rule_repairs',[])})
                         rules={item['id']:GeneratedRule.model_validate(item).model_copy(update={'template':''})
                                for item in checked['compiled_profile']['log_types'][0]['rules']}

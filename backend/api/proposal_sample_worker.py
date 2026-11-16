@@ -67,7 +67,7 @@ def sample(data):
             continue  # -572: optional kind
         chosen = select_sample(files, kind, seed=0)
         if not chosen.block and not chosen.lines:
-            return {'error': 'invalid'}
+            return {'error': 'empty', 'kind': kind}  # -609: every selected file of this kind is empty
         output.append(chosen.model_dump(mode='json'))
     return {'data': {'samples': output}}
 

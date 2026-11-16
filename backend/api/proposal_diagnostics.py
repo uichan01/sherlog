@@ -63,7 +63,8 @@ def public_diagnostics(error, request, body):
     details = [ErrorDetail(field='generation.stage', reason=error.stage if error.stage in STAGES else 'schema'),
                ErrorDetail(field='generation.log_type', reason=request.sample.log_type),
                *summary_details(getattr(error, 'summary', None))]
-    if error.reason in {'response_truncated', 'response_refused', 'response_envelope_invalid', 'response_too_large'}:
+    if error.reason in {'response_truncated', 'response_refused', 'response_envelope_invalid', 'response_too_large',
+                        'check_failed'}:
         details.append(ErrorDetail(field='ai.validation', reason=error.reason))
         part = getattr(error, 'detail', None)
         if error.reason == 'response_envelope_invalid' and isinstance(part, str) and ENVELOPE.fullmatch(part):

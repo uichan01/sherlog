@@ -561,3 +561,29 @@ def test_shutdown_waits_for_async_provider_cleanup_without_double_cancellation(p
         assert task.cancelled() and stopped.is_set() and count(runtime)==0
         assert not runtime.proposals.provider_tasks and not runtime.proposals.sampler.children
     asyncio.run(scenario())
+
+
+def test_empty_required_sample_is_reported_before_any_ai_call(prepared):
+    """-609: an empty selected file is a sample problem, not an AI candidate or log-path problem."""
+    client,runtime,day,provider=prepared
+    (day/'sequence.log').write_bytes(b'')
+    response=post(client);error(response,422,'UNSUPPORTED_PROFILE')
+    failure=response.json()['error']
+    assert {'field':'generation.stage','reason':'reading_samples'} in failure['details'] and '빈 파일' in failure['message']
+    assert not provider.requests and count(runtime)==0
+
+
+def test_long_sample_line_names_the_sample_limit_not_the_file_list(prepared):
+    """-609: a line over 128 KiB is a sample read limit; '찾은 파일 목록이 한도보다 큽니다' was wrong."""
+    client,runtime,day,provider=prepared
+    (day/'sequence.log').write_bytes(b'x'*(128*1024+1))
+    response=post(client);error(response,503,'QUERY_BUDGET_EXCEEDED')
+    failure=response.json()['error']
+    assert {'field':'budget','reason':'sample_read_budget'} in failure['details'] and '파일 목록' not in failure['message']
+
+
+def test_rule_check_runner_failure_is_named_in_our_words(prepared):
+    """-609: the provider's rule-check runner timed out; its own error object (and text) is never passed on."""
+    client,runtime,_,provider=prepared;provider.failure=ApiError(503,'QUERY_BUDGET_EXCEEDED','PRIVATE_MARKER')
+    response=post(client);error(response,503,'QUERY_BUDGET_EXCEEDED')
+    assert 'AI 후보 규칙' in response.json()['error']['message'] and count(runtime)==0

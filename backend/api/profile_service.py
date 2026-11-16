@@ -251,8 +251,8 @@ class ProfileService:
             try:
                 scan = await self._scan(profile,validation.selection,full=stamp['format']==2)
             except ApiError as error:
-                if error.code == 'BUSY':
-                    raise
+                if error.code not in ('SOURCE_CHANGED', 'CURSOR_STALE'):
+                    raise  # -609: a missing path, denied access or timeout is not a change; revalidating would not help
                 revalidation()
             if scan['tag'] != stamp.get('settings') or scan['signature'] != stamp.get('signature'):
                 revalidation()

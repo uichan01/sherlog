@@ -4,7 +4,7 @@ import { warningDetails } from './validationNotes.ts'
 const kinds = [['sequence','Sequence'], ['submodule','Submodule'], ['alarm','Alarm']] as const
 const warningLabels: Record<string,string> = {
   ALARM_UNAVAILABLE_ACCEPTED: '알람 로그 없이 검사한 결과',
-  ALARM_UNAVAILABLE_NOT_ACCEPTED: '알람 로그 읽기 실패',
+  ALARM_UNAVAILABLE_NOT_ACCEPTED: '알람 로그를 쓸 수 없음(파일 없음·해석 실패·읽기 실패)',
   UNKNOWN_FILES: '분류 안 된 파일 있음',
   REQUIRED_LOG_TYPE_MISSING: '필수 로그 검사 결과 없음',
   PARTIAL_PARSE_COVERAGE: '일부 줄 읽지 못함',

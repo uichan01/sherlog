@@ -19,9 +19,9 @@ const catalog:Record<string,[string,string,string,string]> = {
   AI_CONNECTION_FAILED:['AI 서버 연결 실패','서버와 통신을 시작하거나 유지하지 못했습니다.','전체 요청 URL, 사내망·VPN, 방화벽과 인증서를 확인하고 연결 확인을 실행하세요.','AI 서버 접속'],
   AI_TIMEOUT:['AI 처리 시간 초과','허용 시간 안에 작업을 마치지 못했습니다.','서버 응답 속도·혼잡을 확인하고 표본 또는 분석 범위를 줄여 다시 요청하세요.','AI 작업 처리'],
   TOKEN_BUDGET_EXCEEDED:['AI 입력 한도 초과','입력과 예약 출력의 합이 요청당 30,000토큰 한도를 초과했습니다.','표본 또는 분석 범위를 줄여 다시 요청하세요.','입력 토큰 검사'],
-  EVIDENCE_BUDGET_EXCEEDED:['AI 근거 용량 초과','필수 근거 또는 조회 기록이 허용 용량을 초과했습니다.','분석 기간·공정 범위를 줄여 다시 분석하세요.','AI 근거 구성'],
-  EVIDENCE_TOO_LARGE:['AI 근거 용량 초과','사건 근거가 허용 용량을 초과했습니다.','분석 기간·공정 범위를 줄여 다시 분석하세요.','AI 근거 구성'],
-  AI_RESPONSE_INVALID:['AI 응답 검증 실패','응답이 필요한 JSON 구조 또는 근거 검증을 통과하지 못했습니다.','모델의 JSON 응답 지원을 확인하세요. 반복되면 표본을 줄이거나 다른 모델로 요청하세요.','AI 응답 검증'],
+  EVIDENCE_BUDGET_EXCEEDED:['AI 근거 용량 초과','이 사건의 필수 근거 또는 조회 기록이 AI에 한 번에 보낼 수 있는 양을 넘었습니다.','이 사건은 근거가 커서 AI 해석으로 다루기 어렵습니다. 타임라인과 원문으로 확인하세요.','AI 근거 구성'],
+  EVIDENCE_TOO_LARGE:['AI 근거 용량 초과','이 사건의 근거가 AI에 한 번에 보낼 수 있는 양을 넘었습니다.','이 사건은 근거가 커서 AI 해석으로 다루기 어렵습니다. 타임라인과 원문으로 확인하세요.','AI 근거 구성'],
+  AI_RESPONSE_INVALID:['AI 응답 검증 실패','응답이 필요한 JSON 구조가 아니거나, 응답을 근거와 맞춰 보는 처리에서 실패했습니다.','같은 요청을 다시 해 반복되는지 확인하세요. 반복되면 모델의 JSON 응답 지원을 확인하고 오류 코드와 디버그 로그를 전달하세요.','AI 응답 검증'],
   AI_OUTPUT_LIMIT:['AI 출력 한도 도달','예약한 출력량 안에서 필요한 답변을 완료하지 못했습니다.','모델의 출력·추론 토큰 설정을 관리자에게 확인하세요.','AI 서버 응답'],
   AI_WORKER_FAILED:['AI 작업 프로세스 오류','AI 작업 프로세스가 처리를 완료하지 못했습니다.','앱을 재시작하세요. 반복되면 오류 코드와 분석 ID를 전달하세요.','AI 작업 실행'],
   AI_STORAGE_FAILED:['AI 결과 저장 실패','AI 처리 결과를 저장하지 못했습니다.','결과 저장 폴더 권한·디스크 공간과 DB 상태를 확인하세요.','AI 결과 저장'],
@@ -29,7 +29,7 @@ const catalog:Record<string,[string,string,string,string]> = {
   SOURCE_CHANGED:['AI 근거 변경됨','분석 도중 파일·설정 또는 사건 근거가 변경됐습니다.','사건과 파일 목록을 다시 조회한 뒤 요청하세요.','근거 확인'],
   PROCESS_INTERRUPTED:['AI 분석 중단됨','앱 또는 분석 엔진이 종료돼 작업이 끝나지 않았습니다.','앱을 다시 실행한 뒤 해당 사건의 AI 분석을 요청하세요.','AI 작업 실행'],
 }
-const stages:Record<string,string>={initializing:'AI 생성기 초기화',preparing_input:'AI 입력 준비·토큰 검사',generating:'AI 규칙 생성',repairing_full_trial:'실패 규칙 수정',settings:'파일·머리말 설정',rules:'파싱 규칙',sample:'표본 검증',schema:'응답 구조 검사',call_limit:'자동 수정 횟수 검사',full_trial:'전체 기간 시험 파싱'}
+const stages:Record<string,string>={reading_samples:'표본 읽기',full_trial_file:'전체 기간 파일 읽기',initializing:'AI 생성기 초기화',preparing_input:'AI 입력 준비·토큰 검사',generating:'AI 규칙 생성',repairing_full_trial:'실패 규칙 수정',settings:'파일·머리말 설정',rules:'파싱 규칙',sample:'표본 검증',schema:'응답 구조 검사',call_limit:'자동 수정 횟수 검사',full_trial:'전체 기간 시험 파싱'}
 const kinds:Record<string,string>={sequence:'Sequence',submodule:'Submodule',alarm:'Alarm'}
 const safeId=(value?:string)=>value&&/^[a-f0-9]{32}$|^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)?value:undefined
 // -604: `generation.summary` (t=300;p=261;pt=5;pp=4;c=41;N=36;R=3 — integers and family letters only) becomes a sentence
@@ -63,6 +63,13 @@ export function aiDiagnostic(code:string,context:Context='analysis'):AiDiagnosti
     info.action='표본 파일 수를 줄이고 필요한 로그 형식을 대표하는 파일만 선택해 다시 생성하세요. 반복 재시도만으로는 입력량이 줄지 않습니다.'
   }
   if(code==='AI_TIMEOUT'&&context==='connection')info.description='연결 확인 요청에 30초 안에 응답이 오지 않았습니다.'
+  // -609: wording that fits the flow it happened in
+  if(code==='SOURCE_CHANGED'&&context==='profile'){
+    info.title='표본 파일 변경됨';info.stage='AI 프로파일 생성'
+    info.description='생성하는 동안 선택한 표본 파일이나 설정이 바뀌었습니다. 설비가 아직 쓰고 있는 오늘 날짜 파일이면 생기는 일입니다.'
+    info.action='설비가 쓰는 중인 파일을 표본에서 빼거나 지난 날짜를 골라 다시 생성하세요.'
+  }
+  if(code==='TOKEN_BUDGET_EXCEEDED'&&context==='analysis')info.action='이 사건은 근거가 커서 AI 해석으로 다루기 어렵습니다. 타임라인과 원문으로 확인하세요.'
   return info
 }
 export function apiAiDiagnostic(error:PublicError,context:Context):AiDiagnostic|null {
@@ -75,8 +82,9 @@ export function apiAiDiagnostic(error:PublicError,context:Context):AiDiagnostic|
     response_refused:['모델이 답변을 거부하거나 응답 필터가 작동했습니다.','표본·추가 지시와 사내 모델의 이용 정책을 확인하세요.'],
     response_envelope_invalid:['서버 응답의 choices·message·종료 상태 또는 토큰 사용량 형식이 예상과 다릅니다.','서버의 OpenAI 호환 채팅 응답 형식과 JSON 응답 지원을 확인하세요.'],
     response_too_large:['서버 응답이 허용한 최대 크기를 초과했습니다.','표본 범위를 줄이고 모델의 출력 설정을 확인하세요.'],
+    check_failed:['앱이 AI 후보 규칙을 표본에 적용해 보는 검사에서 오류가 났습니다. 모델 응답의 문제가 아닙니다.','같은 표본으로 다시 생성해 보세요. 반복되면 오류 상세와 디버그 로그를 전달하세요.'],
   }
-  if(validation&&Object.hasOwn(validationText,validation)){[info.description,info.action]=validationText[validation];info.title='AI 응답 검증 실패'}
+  if(validation&&Object.hasOwn(validationText,validation)){[info.description,info.action]=validationText[validation];info.title=validation==='check_failed'?'AI 후보 검사 오류':'AI 응답 검증 실패'}
   // -607: the server names which part of the reply broke; say that one instead of every possible one.
   const part=validation==='response_envelope_invalid'?error.details?.find(d=>d.field==='ai.envelope')?.reason:undefined
   const finish=part?.match(/^finish_reason:([A-Za-z_]{1,32})$/)?.[1]
@@ -101,6 +109,27 @@ export function apiAiDiagnostic(error:PublicError,context:Context):AiDiagnostic|
   }
   const stage=error.details?.find(d=>d.field==='generation.stage')?.reason
   if(stage&&Object.hasOwn(stages,stage))info.stage=stages[stage]
+  // -609: failures that are not about the AI candidate get their own sentence (never the server's free text)
+  if(error.code==='UNSUPPORTED_PROFILE'&&(stage==='full_trial_file'||stage==='reading_samples')){
+    const unknownKind=error.details?.some(d=>d.field==='generation.log_type'&&d.reason==='unknown_log_type')
+    info.title=stage==='reading_samples'?'표본 읽기 실패':unknownKind?'종류를 모르는 파일':'전체 기간 파일 읽기 실패'
+    const kindName=kinds[error.details?.find(d=>d.field==='generation.log_type')?.reason??'']
+    info.description=stage==='reading_samples'?`선택한 ${kindName?kindName+' ':''}표본 파일에서 읽을 줄을 찾지 못했습니다. 빈 파일이거나 읽는 중 오류가 났습니다.`
+      :unknownKind?'전체 기간에 종류를 확인할 수 없는 파일이 있습니다.'
+      :'선택한 날짜의 파일 가운데 끝까지 읽지 못한 파일이 있습니다(크기 상한 초과·시간 초과·접근 거부).'
+    info.action=stage==='reading_samples'?'빈 파일을 표본에서 빼거나 다른 파일을 고르세요. 반복되면 오류 상세와 디버그 로그를 전달하세요.'
+      :unknownKind?'실패 기록의 파일을 표본에 추가하고 로그 종류를 지정해 다시 생성하세요.'
+      :'선택한 날짜에 크기 상한(일반 8MiB·알람 16MiB)을 넘거나, 설비가 쓰는 중이거나, 읽을 권한이 없는 파일이 있는지 확인하세요. AI 규칙을 고쳐서는 해결되지 않습니다.'
+  }
+  if(context==='profile'&&reason==='AI_UNAVAILABLE'&&(stage==='generating'||stage==='repairing_full_trial')){
+    info.title='AI 후보 처리 오류'
+    info.description='AI 답을 받은 뒤 검사·적용하는 앱 내부 처리에서 예기치 않은 오류가 났습니다. AI 접속 문제가 아닙니다.'
+    info.action='같은 표본으로 다시 생성해 반복되는지 확인하세요. 반복되면 오류 상세(예외 종류)와 디버그 로그를 전달하세요.'
+  }
+  if(context==='profile'&&error.code==='TOKEN_BUDGET_EXCEEDED'&&stage&&stage!=='preparing_input'){
+    info.description='모델에 보낼 요청 한 번이 입력 한도(18,000토큰)를 넘었습니다. 한 줄이 매우 긴 로그 형식이 있거나 수정 요청이 길어졌을 수 있습니다.'
+    info.action='한 줄이 비정상적으로 긴 파일을 표본에서 빼고 다시 생성하세요. 표본 파일 수를 줄이는 것만으로는 해결되지 않을 수 있습니다.'
+  }
   const kind=error.details?.find(d=>d.field==='generation.log_type')?.reason
   if(kind&&Object.hasOwn(kinds,kind))info.logType=kinds[kind]
   const status=error.details?.find(d=>d.field==='ai.http_status')?.reason

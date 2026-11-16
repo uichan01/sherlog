@@ -6,7 +6,7 @@ import { explainError } from '../../components/error-info.ts'
 export type JobApi=Pick<BackendApi,'createJob'|'getJob'|'cancelJob'|'listJobFiles'|'getSettings'|'getConnectionStatus'>
 export const isActive=(job:ApiJobProgress|null)=>Boolean(job&&['queued','parsing','analyzing'].includes(job.status))
 export const jobStatus:Record<ApiJobProgress['status'],string>={queued:'접수·대기',parsing:'파싱 중',analyzing:'분석 중',completed:'분석 완료',failed:'분석 실패',cancelled:'취소됨'}
-const messages:Record<string,string>={JOB_IN_PROGRESS:'같은 작업 진행 중',BUSY:'대기열 가득 참',BACKEND_NOT_READY:'연결 상태 확인',RESOURCE_NOT_FOUND:'작업 또는 필요한 설정 없음',CURSOR_STALE:'목록 다시 조회'}
+const messages:Record<string,string>={JOB_IN_PROGRESS:'같은 작업 진행 중',BACKEND_NOT_READY:'연결 상태 확인',RESOURCE_NOT_FOUND:'작업 또는 필요한 설정 없음',CURSOR_STALE:'목록 다시 조회'}
 function unwrap<T>(value:BackendResult<T>):T{if(value.ok)return value.data;throw Error(explainError(value.error,messages[value.error.code],'작업 요청 실패'))}
 // -317: 접수된 작업이 있을 때만 접수 결과를 잠시 보인 뒤 홈으로 간다(실패·불명확은 머문다)
 export const allAdmitted=(s:BackendJobState)=>Boolean(s.job)
