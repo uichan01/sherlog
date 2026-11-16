@@ -71,6 +71,7 @@ app.whenReady().then(() => {
   backend = new BackendController({ ...backendLaunch({ isPackaged: app.isPackaged,
     resourcesPath: process.resourcesPath, appPath: app.getAppPath(), platform: process.platform,
     pythonExecutable: process.env.SHERLOG_PYTHON_EXECUTABLE }),
+    startupMs: app.isPackaged ? undefined : 120_000,
     resultDirectory: join(app.getPath('userData'), 'results'),
     aiConnection: () => loadAiConnection(app.getPath('userData')) })
   const aiStore = new AiConnectionStore(app.getPath('userData'), {

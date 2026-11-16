@@ -162,7 +162,11 @@ class ProfileProposalProvider:
 
     async def _call(self, messages, max_output_tokens):
         from ai.toby.failures import http_failure_code
+        from ai.toby import http_trace
         payload, headers = self._request(messages, max_output_tokens)
+        wire = json.dumps(payload, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode('utf-8')
+        headers = {**headers, 'Content-Type': 'application/json', 'Accept-Encoding': 'identity'}
+        trace = http_trace.start(self.connection.base_url, headers, wire)
         # The BE deadline covers generation, all repairs, and DATA validation.
         # Per-call clients are closed on success, exceptions and cancellation alike.
         import httpx  # imported per call, as since -551
@@ -170,17 +174,29 @@ class ProfileProposalProvider:
             async with httpx.AsyncClient(timeout=120, trust_env=False, follow_redirects=False,
                                          transport=self.transport) as client:
                 async with client.stream('POST', self.connection.base_url,
-                                         json=payload, headers=headers) as response:
+                                         content=wire, headers=headers) as response:
                     if response.status_code != 200:
+                        data = bytearray()
+                        async for chunk in response.aiter_bytes():
+                            data.extend(chunk)
+                            if len(data) > MAX_RESPONSE_BYTES:
+                                http_trace.failed(trace, 'response_truncated')
+                                break
+                        http_trace.finish(trace, response.status_code, response.headers, bytes(data))
                         raise ProposalProviderFailure(http_failure_code(response.status_code), http_status=response.status_code)
                     data = bytearray()
                     async for chunk in response.aiter_bytes():
                         data.extend(chunk)
                         if len(data) > MAX_RESPONSE_BYTES:
+                            http_trace.finish(trace, response.status_code, response.headers, bytes(data))
+                            http_trace.failed(trace, 'response_truncated')
                             raise InvalidProposalResponse('Profile model response is too large', reason='response_too_large')
+                    http_trace.finish(trace, response.status_code, response.headers, bytes(data))
         except httpx.TimeoutException:
+            http_trace.failed(trace, TimeoutError())
             raise TimeoutError('Profile model timed out') from None
         except httpx.HTTPError:
+            http_trace.failed(trace, ConnectionError())
             raise ProposalProviderFailure('AI_CONNECTION_FAILED') from None
         return data
 
