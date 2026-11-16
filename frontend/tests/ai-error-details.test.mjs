@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {aiDiagnostic,apiAiDiagnostic,diagnosticCopy} from '../src/renderer/src/ai-errors/diagnostics.ts'
+import {aiDiagnostic,apiAiDiagnostic,diagnosticCopy,failureSummary} from '../src/renderer/src/ai-errors/diagnostics.ts'
 import {analysisDiagnostic} from '../src/renderer/src/results/backend/followupModel.ts'
 
 test('profile budgets and tokenizer failures have different corrective actions',()=>{
@@ -40,4 +40,20 @@ test('truncated and incompatible model replies have distinct guidance',()=>{
   const info=apiAiDiagnostic({code:'UNSUPPORTED_PROFILE',details:[{field:'ai.validation',reason}]},'profile')
   assert.match(info.description,expected)
  }
+})
+
+test('-604: a failed profile check shows the cause in one line and a short code with the same numbers',()=>{
+  const details=[{field:'generation.stage',reason:'sample'},{field:'generation.log_type',reason:'sequence'},
+    {field:'generation.summary',reason:'t=300;p=261;pt=5;pp=4;c=41;N=36;R=3'}]
+  assert.deepEqual(failureSummary(details),[
+    '원인 요약: Sequence 표본 300줄 중 261줄(87%) 읽음 · 맞는 규칙이 없는 줄 36 · 시작·끝·오류 역할을 틀리게 읽음 3 · 이름 바꿔 넣기 검사 4/5 · 모델 호출 41회',
+    '진단 코드: SEQ-S 261/300 N36 R3 P4/5 C41'])
+  assert.deepEqual(failureSummary([{field:'generation.stage',reason:'full_trial'},{field:'generation.summary',reason:'t=14647;p=14524;u=120;q=3;a=5'}]),[
+    '원인 요약: 전체 기간 14,647줄 중 14,524줄(99%) 읽음 · 못 읽은 줄 120 · 일부만 읽은 줄 3 · 자동 수정 5회',
+    '진단 코드: ALL-F 14524/14647 U120 Q3 A5'])
+  for(const reason of ['t=1;p=2','t=3;p=1;PRIVATE=LOG','x','t=3;p=1;N=PRIVATE'])assert.deepEqual(failureSummary([{field:'generation.summary',reason}]),[])
+  assert.deepEqual(failureSummary([]),[]);assert.deepEqual(failureSummary(undefined),[])
+  const info=apiAiDiagnostic({code:'UNSUPPORTED_PROFILE',details},'profile')
+  assert.equal(info.summary.length,2)
+  assert.match(diagnosticCopy(info),/진단 코드: SEQ-S 261\/300 N36 R3 P4\/5 C41$/)
 })

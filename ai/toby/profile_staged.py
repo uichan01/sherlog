@@ -32,6 +32,17 @@ def _schema_feedback(error):
         if isinstance(error,ValidationError) else [dict(type='invalid_json_or_group_scope')]))
 
 
+def failure_summary(result, attempts):
+    """Counts of the last sample check for the one-line failure diagnostic (-604); no rows, names or text."""
+    if not result or 'total' not in result or 'passed' not in result:
+        return None
+    problems = result.get('problem_counts') or Counter(
+        problem for issue in result.get('issues', []) for problem in issue.get('problems', []))
+    return dict(total=result['total'], passed=result['passed'] + result.get('continued', 0),
+                probe_total=result.get('probe_total', 0), probe_passed=result.get('probe_passed', 0),
+                problems=dict(problems), calls=len(attempts))
+
+
 class _CallCap(Exception):
     """The call cap was reached after an acceptable (>=90%) snapshot already exists."""
 
@@ -122,7 +133,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
             if choice.finish() is not None:
                 return selected_output()
             raise InvalidProposalResponse('Scoped full-trial repair failed',stage='sample',
-                issues=revised.get('issues',[]))
+                issues=revised.get('issues',[]),summary=failure_summary(revised,attempts))
         finally:
             await runner.close()
 
@@ -133,6 +144,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
         attempts, reasons, protected=[],[],{}
         source_repairs={}
         file_repairs=[]
+        last={}  # -604: the newest check result, for the failure summary
         choice=CoverageChoice()
         context=dict(selected_pm=request.selected_pm,pm_aliases=request.pm_aliases,target_date=request.target_date,
                      log_type=request.sample.log_type,selected_file_kinds=request.selected_file_kinds,
@@ -143,7 +155,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
             if len(attempts)>=MAX_GENERATION_CALLS:
                 if choice.payload is not None:  # -566: keep the best >=90% snapshot instead of discarding it
                     raise _CallCap()
-                raise InvalidProposalResponse('Profile generation call limit exceeded', stage='call_limit')
+                raise InvalidProposalResponse('Profile generation call limit exceeded', stage='call_limit',
+                                              summary=failure_summary(last.get('result'),attempts))
             messages=self._model_messages(messages,optional_groups)
             counted=self._count(messages)
             if counted+max_output_tokens>CONTEXT_TOKENS:
@@ -157,6 +170,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                 sample_total=None if checked is None else checked['total'],
                 sample_passed=None if checked is None else checked['passed'])
             attempts.append(attempt)
+            if checked is not None:
+                last['result']=checked
             logger.info('Profile attempt: kind=%s metrics=%s',request.sample.log_type,
                         json.dumps(attempt.model_dump(mode='json'),separators=(',',':')))
 
@@ -223,7 +238,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
             else:
                 if settings_choice.finish() is None:
                     raise InvalidProposalResponse('Header/settings validation failed after bounded repairs',
-                        stage='settings', issues=(preview.get('issues', []) if 'preview' in locals() else []))
+                        stage='settings', issues=(preview.get('issues', []) if 'preview' in locals() else []),
+                        summary=failure_summary(last.get('result'),attempts))
 
             preview,header_reasons=settings_choice.payload
             settings=ProfileSettings.model_validate_json(json.dumps(preview['settings']),strict=True)
@@ -359,7 +375,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                         protected=protected,context=context,resolve_order=True,rule_examples=rule_examples,
                         recover_alarm=final_review and retry==MAX_REPAIRS),worker=CHECK_WORKER)
                     if 'error' in checked:
-                        raise InvalidProposalResponse('Generated rules could not be validated')
+                        raise InvalidProposalResponse('Generated rules could not be validated',
+                                                      summary=failure_summary(last.get('result'),attempts))
                     source_repairs.update({item['rule_id']:item for item in checked.get('server_rule_repairs',[])})
                     for item in checked.get('server_rule_repairs',[]):
                         if item.get('repair_kind')=='source_observed_alarm_frame':
@@ -389,7 +406,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                             protected=protected,context=context,resolve_order=True,
                             rule_examples={key:rule_examples[key] for key in rules}),worker=CHECK_WORKER)
                         if 'error' in checked:
-                            raise InvalidProposalResponse('Remaining rules could not be validated')
+                            raise InvalidProposalResponse('Remaining rules could not be validated',
+                                                          summary=failure_summary(last.get('result'),attempts))
                         source_repairs.update({item['rule_id']:item for item in checked.get('server_rule_repairs',[])})
                         rules={item['id']:GeneratedRule.model_validate(item).model_copy(update={'template':''})
                                for item in checked['compiled_profile']['log_types'][0]['rules']}
@@ -430,7 +448,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
             if choice.finish() is not None:
                 return output(choice.payload)
             raise InvalidProposalResponse('Full selected sample did not pass validation', stage='sample',
-                                          issues=checked.get('issues', []) if checked else [])
+                                          issues=checked.get('issues', []) if checked else [],
+                                          summary=failure_summary(checked or last.get('result'),attempts))
         except _CallCap:
             choice.finish()
             return output(choice.payload)

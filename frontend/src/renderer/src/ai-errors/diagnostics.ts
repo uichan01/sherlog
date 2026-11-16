@@ -1,5 +1,5 @@
 // Only reviewed codes/fields reach the UI; never echo a provider body or exception text.
-export type AiDiagnostic = {title:string;description:string;action:string;code:string;stage:string;requestId?:string;httpStatus?:string;exceptionType?:string;logType?:string;notes:string[]}
+export type AiDiagnostic = {title:string;description:string;action:string;code:string;stage:string;requestId?:string;httpStatus?:string;exceptionType?:string;logType?:string;notes:string[];summary?:string[]}
 type PublicError = {code:string;message?:string;request_id?:string;details?:{field?:string|null;reason:string}[]}
 type Context = 'profile'|'analysis'|'connection'
 const catalog:Record<string,[string,string,string,string]> = {
@@ -32,6 +32,28 @@ const catalog:Record<string,[string,string,string,string]> = {
 const stages:Record<string,string>={initializing:'AI 생성기 초기화',preparing_input:'AI 입력 준비·토큰 검사',generating:'AI 규칙 생성',repairing_full_trial:'실패 규칙 수정',settings:'파일·머리말 설정',rules:'파싱 규칙',sample:'표본 검증',schema:'응답 구조 검사',call_limit:'자동 수정 횟수 검사',full_trial:'전체 기간 시험 파싱'}
 const kinds:Record<string,string>={sequence:'Sequence',submodule:'Submodule',alarm:'Alarm'}
 const safeId=(value?:string)=>value&&/^[a-f0-9]{32}$|^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)?value:undefined
+// -604: `generation.summary` (t=300;p=261;pt=5;pp=4;c=41;N=36;R=3 — integers and family letters only) becomes a sentence
+// the user can read on the screen and a short code they can read out or type. The code holds the same numbers.
+const stageLetters:Record<string,string>={settings:'T',rules:'R',sample:'S',schema:'X',call_limit:'L',full_trial:'F',full_trial_file:'G'}
+const kindCodes:Record<string,string>={sequence:'SEQ',submodule:'SUB',alarm:'ALM'}
+const families:[string,string][]=[['N','맞는 규칙이 없는 줄'],['H','머리말이 안 맞는 줄'],['R','시작·끝·오류 역할을 틀리게 읽음'],['W','값을 잘못 뽑음'],['T','시각을 못 읽음'],['I','다른 이름에는 안 맞는 규칙'],['F','파일 규칙 불일치'],['M','그 밖의 문제']]
+export function failureSummary(details?:{field?:string|null;reason:string}[]):string[] {
+  const raw=details?.find(d=>d.field==='generation.summary')?.reason
+  if(!raw||!/^t=\d{1,9};p=\d{1,9}(;[A-Za-z]{1,2}=\d{1,9}){0,14}$/.test(raw))return []
+  const v:Record<string,number>=Object.fromEntries(raw.split(';').map(x=>{const [key,value]=x.split('=');return [key,Number(value)]}))
+  if(v.p>v.t)return []
+  const stage=details?.find(d=>d.field==='generation.stage')?.reason??'',kind=details?.find(d=>d.field==='generation.log_type')?.reason??''
+  const whole=stage.startsWith('full_trial'),n=(x:number)=>x.toLocaleString('ko-KR')
+  const text=[`${Object.hasOwn(kinds,kind)?kinds[kind]+' ':''}${whole?'전체 기간':'표본'} ${n(v.t)}줄 중 ${n(v.p)}줄(${v.t?Math.floor(v.p*100/v.t):0}%) 읽음`]
+  const code=[`${kindCodes[kind]??'ALL'}-${stageLetters[stage]??'X'}`,`${v.p}/${v.t}`]
+  if(v.u!==undefined){text.push(`못 읽은 줄 ${n(v.u)}`);code.push(`U${v.u}`)}
+  if(v.q!==undefined){text.push(`일부만 읽은 줄 ${n(v.q)}`);code.push(`Q${v.q}`)}
+  for(const [letter,label] of families)if(v[letter]){text.push(`${label} ${n(v[letter])}`);code.push(`${letter}${v[letter]}`)}
+  if(v.pt){text.push(`이름 바꿔 넣기 검사 ${v.pp??0}/${v.pt}`);code.push(`P${v.pp??0}/${v.pt}`)}
+  if(v.a!==undefined){text.push(`자동 수정 ${v.a}회`);code.push(`A${v.a}`)}
+  if(v.c!==undefined){text.push(`모델 호출 ${v.c}회`);code.push(`C${v.c}`)}
+  return [`원인 요약: ${text.join(' · ')}`,`진단 코드: ${code.join(' ')}`]
+}
 export function aiDiagnostic(code:string,context:Context='analysis'):AiDiagnostic|null {
   const item=Object.hasOwn(catalog,code)?catalog[code]:null;if(!item)return null
   const [title,description,action,stage]=item
@@ -72,13 +94,15 @@ export function apiAiDiagnostic(error:PublicError,context:Context):AiDiagnostic|
   const errorType=error.details?.find(d=>d.field==='ai.exception_type')?.reason
   if(errorType&&['ValueError','TypeError','KeyError','AttributeError','RuntimeError','OSError','PermissionError','ImportError','ModuleNotFoundError','MemoryError'].includes(errorType))info.exceptionType=errorType
   info.requestId=safeId(error.request_id)
+  const summary=failureSummary(error.details)
+  if(summary.length)info.summary=summary
   return info
 }
-export const diagnosticText=(info:AiDiagnostic)=>`${info.title} · ${info.description} ${info.action}${info.notes.length?' '+info.notes.join(' / '):''}`
+export const diagnosticText=(info:AiDiagnostic)=>`${info.title} · ${info.description} ${info.action}${info.notes.length?' '+info.notes.join(' / '):''}${info.summary?.length?' '+info.summary.join(' / '):''}`
 export function diagnosticCopy(info:AiDiagnostic,analysisId?:string){
   return [info.title,`단계: ${info.stage}`,info.description,`확인할 일: ${info.action}`,`오류 코드: ${info.code}`,
     info.logType&&`표본 종류: ${info.logType}`,info.httpStatus&&`HTTP 상태: ${info.httpStatus}`,
-    info.exceptionType&&`예외 종류: ${info.exceptionType}`,info.requestId&&`요청 ID: ${info.requestId}`,safeId(analysisId)&&`분석 ID: ${analysisId}`,...info.notes].filter(Boolean).join('\n')
+    info.exceptionType&&`예외 종류: ${info.exceptionType}`,info.requestId&&`요청 ID: ${info.requestId}`,safeId(analysisId)&&`분석 ID: ${analysisId}`,...info.notes,...(info.summary??[])].filter(Boolean).join('\n')
 }
 export class AiDiagnosticError extends Error {
   readonly diagnostic:AiDiagnostic
