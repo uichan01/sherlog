@@ -15,10 +15,9 @@ import { moduleComparisonModel, scopeKey, usable, type Picked } from './model.ts
 import { watchDeletedAnalyses } from '../deletedAnalyses.ts'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import '../module-comparison/style.css'
+import { reasonLabel as reason } from './reasons.ts'
 import './style.css'
 
-const reasons:Record<string,string>={zero_stddev:'표준편차 0',missing_item:'관측 항목 없음',unit_mismatch:'단위 불일치',zero_reference:'비교 기준값 0',reference_unavailable:'첫 공정에 기준 항목 없음'}
-const reason=(x:string|null)=>x?reasons[x]??x:''
 const day=(value:string)=>/^\d{8}$/.test(value)?`${value.slice(0,4)}-${value.slice(4,6)}-${value.slice(6)}`:value
 const clock=(value:string|null)=>value?.split('T')[1]??value??'—'
 // -530: 표 칸은 좁으니 초를 s로 줄여 칸마다 단위를 붙인다(차이 %는 그대로)
