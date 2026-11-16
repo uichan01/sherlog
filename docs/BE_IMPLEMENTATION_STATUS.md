@@ -1,5 +1,7 @@
 # BE 구현 현황과 남은 작업
 
+> 2026-11-16 KST · BE Bug -605(금준영, 기준 origin/dev `a5b4aca8`, 로컬 구현·검증, MR 전): -604(AI·BE·FE, `dev` 병합 `a5b4aca8`)가 AI 프로파일 생성 실패의 숫자 요약을 오류 상세 `generation.summary`와 디버그 로그 `ai_profile_failed`에 남기는데, 숫자 요약이 있는 실패에서는 디버그 로그 줄이 빠졌다. `proposal_diagnostics.log_failure`가 요약 키 `t`를 필드로 넘겨 `debug_log._write`의 시각 필드 `t`와 겹쳤고 디버그 로그는 예외를 삼킨다. 숫자를 `counts` 한 필드로 묶어 넘기도록 고치고, 시험을 실제 기록 함수로 파일에 쓰고 읽는 방식으로 바꿨다(수정 전 코드에서 실패 확인). 오류 상세·실패 창·`profile-failures` 기록은 그대로다. 문서의 디버그 로그 위치를 실제 위치 `%APPDATA%\sherlog-frontend\logs`로 정정했다(아래 -556 항목의 `%APPDATA%\SHERLOG\logs`는 틀린 표기). 설치본 0.1.7에는 이 수정이 없다.
+
 > 2026-11-13 KST · FE·BE -583(정의찬, 시작 dev `f30016b2`·최신 `9da3beda` 반영, 로컬 구현·검증, MR 검토 대상): 이상 분석 그래프가 후보 필터와 관계없이 원시 알람 분포를 그리던 문제를 수정했다. `listIncidents`에 전체 후보 집계(`histogram`, `total_count`, `classification_counts`)와 미분류·검색·시간 구간 필터를 추가해 100개 페이지 밖 후보도 집계·선택한다. 기존 후보 요약 snapshot을 재사용하며 DB 변경은 없다. API·예시·생성 타입·FE를 함께 갱신했다. 관련 BE 58건(느린 통합 12건 포함), FE 모델 27건 및 합성 127후보의 실제 Electron→API 화면 검증 통과. 로컬 검증은 Python 3.11.9이며 배포 Python 3.14.10·설비 PC 검증과 dev 병합은 남아 있다. 기존 계획 집계 밖의 후속 작업이다. [계약](INCIDENTS_API.md#후보-시간-분포--583).
 
 > 2026-11-13 KST · BE·FE Bug -582(금준영, 기준 origin/dev `f30016b2`, 로컬 구현·검증, MR 전): 결과 요약 `JobSummary`에 `wafer_states`(웨이퍼별로 wafer_tiles가 센 칸)를 더했다. 화면의 타일 필터가 이 값을 써서 타일 숫자와 거른 결과가 같다. 계약·예시·FE 생성 타입 갱신. 기존 계획 집계 밖의 후속 작업이다.

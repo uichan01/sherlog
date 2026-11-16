@@ -1,6 +1,6 @@
 """Program-only debug log (-556): one JSON line per event under $SHERLOG_DEBUG_LOG_DIR.
 
-The desktop app sets the folder (%APPDATA%/SHERLOG/logs) for the backend and every child it starts.
+The desktop app sets the folder (%APPDATA%/sherlog-frontend/logs) for the backend and every child it starts.
 Without the variable nothing is written.
 
 Only codes, counts, durations, versions and exception types with our code positions go in. Callers must

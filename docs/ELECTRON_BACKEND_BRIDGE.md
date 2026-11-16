@@ -8,7 +8,7 @@ Electron main이 자신이 실행한 Python 백엔드에만 연결한다. 기존
 
 main은 실행마다 32바이트 난수로 새 세션을 만들고, 자식 stdin에 `session`과 절대 `result_directory`를 담은 UTF-8 JSON 한 줄을 보낸다. AI 접속값이 저장돼 있으면 같은 줄에 `ai`를 더한다([AI 접속 설정 -193](ANALYSES_API.md#ai-접속-설정과-시작-주입--193)). Python은 `127.0.0.1:0`으로 한 번 바인딩하고 DB/설정/중단 복구 후 `{"type":"ready","port":…}`를 한 번 출력한다. main은 ready 형식과 포트 범위를 검사하고 세션을 붙인 health가 성공해야 `ready`로 표시한다. 기동 기한은 20초다.
 
-세션은 argv·URL·일반 로그·renderer 응답에 넣지 않는다. main은 자식 stderr를 비우되 원시 내용을 renderer나 앱 로그로 복사하지 않는다. 대신 코드·수·예외 종류와 코드 위치만 [디버그 로그](DEBUG_LOG.md)(`%APPDATA%\SHERLOG\logs`, -556)에 남기고, 그 폴더를 `SHERLOG_DEBUG_LOG_DIR`로 백엔드와 하위 작업자에 넘긴다. 잘못된 ready·health 실패·기동 시간 초과·자식 종료를 명시적인 실패 상태로 반환한다. 화면은 연결 실패와 `연결 다시 시도` 버튼을 표시한다. 재시작은 이전 자식 정리 후 새 세션과 포트로 실행한다.
+세션은 argv·URL·일반 로그·renderer 응답에 넣지 않는다. main은 자식 stderr를 비우되 원시 내용을 renderer나 앱 로그로 복사하지 않는다. 대신 코드·수·예외 종류와 코드 위치만 [디버그 로그](DEBUG_LOG.md)(`%APPDATA%\sherlog-frontend\logs`, -556)에 남기고, 그 폴더를 `SHERLOG_DEBUG_LOG_DIR`로 백엔드와 하위 작업자에 넘긴다. 잘못된 ready·health 실패·기동 시간 초과·자식 종료를 명시적인 실패 상태로 반환한다. 화면은 연결 실패와 `연결 다시 시도` 버튼을 표시한다. 재시작은 이전 자식 정리 후 새 세션과 포트로 실행한다.
 
 ## 개발 환경
 

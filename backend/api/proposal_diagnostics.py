@@ -80,7 +80,8 @@ def public_diagnostics(error, request, body):
 
 
 def log_failure(error):
-    """The same stage, kind and counts in the debug log (-604), as separate code/number fields."""
+    """The same stage, kind and counts in the debug log (-604). The counts go in one field: their keys
+    (`t`, `p`, ...) must not meet the record's own `t`/`pid`/`proc`, which silently dropped the line (-605)."""
     from parsing import debug_log
     found = {d.field: d.reason for d in error.details if d.field in
              ('generation.stage', 'generation.log_type', 'generation.summary')}
@@ -91,7 +92,7 @@ def log_failure(error):
             counts[key] = int(value)
     debug_log.event('ai_profile_failed', code=debug_log.code(error.code),
                     stage=debug_log.code(found.get('generation.stage')),
-                    kind=debug_log.code(found.get('generation.log_type')), **counts)
+                    kind=debug_log.code(found.get('generation.log_type')), counts=counts)
 
 
 def record_failure(directory, request_id, error, *, trial_attempts=()):

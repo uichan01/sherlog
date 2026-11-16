@@ -6,11 +6,13 @@
 
 | 프로그램 | 위치 | 파일 |
 |---|---|---|
-| Windows 11 앱(설치본) | `%APPDATA%\SHERLOG\logs` (탐색기 주소창에 그대로 붙여 넣는다) | `sherlog-debug-YYYYMMDD.log` (날짜별 하나) |
-| 개발 실행(`npm run dev`) | `%APPDATA%\sherlog-frontend\logs` | 같음 |
+| Windows 11 앱(설치본) | `%APPDATA%\sherlog-frontend\logs` (탐색기 주소창에 그대로 붙여 넣는다) | `sherlog-debug-YYYYMMDD.log` (날짜별 하나) |
+| 개발 실행(`npm run dev`) | 같음 | 같음 |
+
+> 2026-11-16 정정(-605): 설치본 위치를 `%APPDATA%\SHERLOG\logs`로 적었던 것은 틀렸다. 설치본도 앱 이름이 `sherlog-frontend`라 위 폴더를 쓴다.
 
 - Electron 메인이 폴더를 환경 변수 `SHERLOG_DEBUG_LOG_DIR`로 백엔드에 넘기고, 백엔드가 띄우는 모든 하위 작업 프로세스(경로 조회·표본·검사·파싱 작업자, AI 분석 작업자)가 같은 변수를 물려받아 같은 파일에 쓴다. 변수가 없으면(백엔드만 따로 실행, pytest) 아무것도 쓰지 않는다.
-- 앱을 지워도 남는다(설치 프로그램이 `%APPDATA%\SHERLOG`를 지우지 않는다).
+- 앱을 지워도 남는다(설치 프로그램이 `%APPDATA%\sherlog-frontend`를 지우지 않는다).
 - 하루 파일이 20MiB를 넘으면 그날은 더 쓰지 않는다. 오래된 파일은 지우지 않는다. 평소에는 하루 수 KB다. 성공한 조회(GET)는 남기지 않고 실패와 상태를 바꾸는 요청만 남기기 때문이다. 백엔드가 아직 안 떴거나 죽은 동안 화면이 계속 보내는 요청의 `BACKEND_NOT_READY`도 남기지 않는다(그 이유는 `backend_start_failed`·`backend_exit`에 있다).
 
 ## 2. 멘토에게 받는 법

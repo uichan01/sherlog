@@ -91,7 +91,7 @@ def test_diagnostic_history_is_bounded_and_storage_failure_does_not_replace_api_
     record_failure(blocker, 'f' * 32, error)
 
 
-def test_failure_summary_carries_counts_only_and_reaches_the_public_error(prepared, monkeypatch):
+def test_failure_summary_carries_counts_only_and_reaches_the_public_error(prepared, monkeypatch, tmp_path):
     """-604: the one-line diagnostic is integers and family letters; names and text cannot pass through."""
     from api.proposal_diagnostics import log_failure, summary_details
     summary = dict(total=300, passed=261, probe_total=5, probe_passed=4, calls=41, problems={
@@ -114,8 +114,14 @@ def test_failure_summary_carries_counts_only_and_reaches_the_public_error(prepar
     recorded = (runtime.database.settings.result_directory / 'profile-failures' / (result['request_id'] + '.json')).read_text(encoding='utf-8')
     assert 't=300;p=261' in recorded and 'PRIVATE' not in recorded
 
-    events = []
-    monkeypatch.setattr('parsing.debug_log.event', lambda name, **fields: events.append((name, fields)))
+    # -605: through the real writer. A count key equal to a record field (`t`) used to drop the line silently.
+    logs = tmp_path / 'logs'
+    monkeypatch.setenv('SHERLOG_DEBUG_LOG_DIR', str(logs))
     log_failure(ApiError(422, 'UNSUPPORTED_PROFILE', 'x', details=[ErrorDetail(**d) for d in result['details']]))
-    assert events == [('ai_profile_failed', dict(code='UNSUPPORTED_PROFILE', stage='sample', kind='sequence',
-                                                  t=300, p=261, pt=5, pp=4, c=41, N=36, R=3, W=4, I=1, M=7))]
+    log_failure(ApiError(422, 'UNSUPPORTED_PROFILE', 'x', details=[ErrorDetail(field='generation.stage', reason='schema')]))
+    lines = [json.loads(line) for path in logs.glob('sherlog-debug-*.log') for line in path.read_text(encoding='utf-8').splitlines()]
+    assert [{key: line[key] for key in ('ev', 'code', 'stage', 'kind', 'counts')} for line in lines] == [
+        dict(ev='ai_profile_failed', code='UNSUPPORTED_PROFILE', stage='sample', kind='sequence',
+             counts=dict(t=300, p=261, pt=5, pp=4, c=41, N=36, R=3, W=4, I=1, M=7)),
+        dict(ev='ai_profile_failed', code='UNSUPPORTED_PROFILE', stage='schema', kind='other', counts={})]
+    assert all(isinstance(line['t'], str) for line in lines)  # the record's own time field is intact
