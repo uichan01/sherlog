@@ -61,7 +61,7 @@ POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링�
 
 `ai/toby/profile_patch.py`가 패치 범위를 검증한다. `replacements`는 실제 실패한 rule_id에만 적용하고 규칙 분리/삭제를 허용한다. `additions`는 미매칭 원문이 있는 group_id에만 허용한다. 공통 `header/file_patterns/process_type_map/level` 설정은 대응 실패가 검출된 필드만 수정할 수 있다. 다른 규칙과 요청 식별 정보는 모델이 변경하지 못한다. 패치의 규칙 ID 중복도 최종 DATA 스키마로 거부한다.
 
-초안과 패치는 `template`을 생성할 필요가 없다. `backend/parsing/proposal_templates.py`가 **실제 header를 뺀 message**에서 이름 있는 캡처 구간을 `<*>`로 치환하고 나머지 문구를 보존한다. 겹치거나 공백만 사이에 둔 캡처는 합쳐 선택 인자를 처리한다. 변수 추출값 자체는 바꾸지 않는다. 한 규칙에서 서로 다른 상수 프레임이 나오면 `template_ambiguous`, 관측된 매칭이 없으면 `template_unobserved`로 수정 요청한다. 만능 템플릿을 만들어 통과시키지 않는다. regex 실행은 기존 취소 가능한 작업자 안에서 수행한다.
+초안과 패치는 `template`을 생성할 필요가 없다. `backend/parsing/proposal_templates.py`가 **실제 header를 뺀 message**에서 이름 있는 캡처 구간을 `<*>`로 치환하고 나머지 문구를 보존한다. 겹치거나 공백만 사이에 둔 캡처는 합쳐 선택 인자를 처리한다. 값이 빈 채로 잡힌 캡처도 `<*>` 자리로 센다(-606): 알람 RCV 줄의 `By:`처럼 값이 비기도 하는 필드를 한 규칙이 읽으면 템플릿은 `[By:<*>, RID:<*>->Clear]` 하나다. 이전에는 빈 값 줄에서 `[By:, …]`가 따로 나와 맞는 규칙이 `template_ambiguous`·`template_mismatch`로 떨어졌다. 변수 추출값 자체는 바꾸지 않는다. 한 규칙에서 서로 다른 상수 프레임이 나오면 `template_ambiguous`, 관측된 매칭이 없으면 `template_unobserved`로 수정 요청한다. 만능 템플릿을 만들어 통과시키지 않는다. regex 실행은 기존 취소 가능한 작업자 안에서 수행한다.
 
 패치 요청에는 대상 규칙·관련 원문 그룹·검사 피드백과 잠긴 규칙 ID를 제공한다. 이전 전체 JSON 응답을 대화에 반복하지 않는다. 패치 자체가 무효여도 원래 표본 실패 피드백을 보존해 다음 요청에 함께 전달한다. 매번 **전체 선택 표본과 기존 원문 근거**를 재검사하므로 부분 수정이 다른 줄을 망가뜨린 경우를 차단한다. 저장/반환되는 `profile_json`은 서버가 구성한 템플릿을 포함하며 공개 API/DB 형식은 유지한다.
 
