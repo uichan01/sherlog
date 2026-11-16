@@ -20,10 +20,11 @@ MESSAGES = {
     'AI_UNAVAILABLE': 'AI 기능을 준비하지 못했습니다. AI 접속 설정을 저장하고 앱을 재시작하세요. 반복되면 오류 상세를 전달하세요.',
     'AI_INPUT_INVALID': 'AI 요청 입력을 구성하지 못했습니다. 표본과 파싱 결과를 확인하고 반복되면 오류 상세를 전달하세요.',
     'AI_TIMEOUT': '허용 시간 안에 AI 작업을 마치지 못했습니다. 서버 응답 속도·혼잡을 확인하고 표본이나 분석 범위를 줄여 다시 요청하세요.',
-    'AI_RESPONSE_INVALID': 'AI 응답이 구조 또는 근거 검증을 통과하지 못했습니다. 모델의 JSON 응답 지원을 확인하고 반복되면 다른 모델이나 표본으로 재시도하세요.',
+    'AI_RESPONSE_INVALID': 'AI 응답이 필요한 형식이 아니거나, 응답을 근거와 맞춰 보는 처리에서 실패했습니다. 같은 요청을 다시 해 반복되면 오류 코드와 디버그 로그를 전달하세요.',
+    'AI_OUTPUT_LIMIT': 'AI 응답이 출력 토큰 한도에서 잘렸습니다. 모델의 출력·추론 토큰 설정을 관리자에게 확인하세요.',
     'TOKEN_BUDGET_EXCEEDED': '요청의 입력과 예약 출력을 합친 30,000토큰 한도를 초과했습니다. 표본 또는 분석 범위를 줄여 다시 요청하세요.',
-    'EVIDENCE_BUDGET_EXCEEDED': '필수 근거 또는 조회 기록이 허용 용량을 초과했습니다. 분석 기간·공정 범위를 줄여 다시 분석하세요.',
-    'EVIDENCE_TOO_LARGE': '사건 근거가 허용 용량을 초과했습니다. 분석 기간·공정 범위를 줄여 다시 분석하세요.',
+    'EVIDENCE_BUDGET_EXCEEDED': '이 사건의 필수 근거 또는 조회 기록이 AI에 한 번에 보낼 수 있는 양을 넘었습니다. 이 사건은 타임라인과 원문으로 확인하세요.',
+    'EVIDENCE_TOO_LARGE': '이 사건의 근거가 AI에 한 번에 보낼 수 있는 양을 넘었습니다. 이 사건은 타임라인과 원문으로 확인하세요.',
 }
 
 
@@ -42,7 +43,11 @@ def proposal_failure(reason, *, stage, kind=None, http_status=None, error=None):
     code, status = ('TOKEN_BUDGET_EXCEEDED', 422) if reason == 'TOKEN_BUDGET_EXCEEDED' else (
         ('AI_TIMEOUT', 504) if reason == 'AI_TIMEOUT' else ('AI_UNAVAILABLE', 503))
     message = MESSAGES[reason]
-    if reason == 'TOKEN_BUDGET_EXCEEDED':
+    if reason == 'TOKEN_BUDGET_EXCEEDED' and stage != 'preparing_input':
+        # -609: one later call (a very long line of one log form, or a long repair request) went over; fewer files do not help
+        message = ('모델에 보낼 요청 한 번이 입력 한도(18,000토큰)를 넘었습니다. 한 줄이 매우 긴 로그 형식이 있거나 수정 요청이 길어졌을 수 있습니다. '
+                   '한 줄이 비정상적으로 긴 파일을 표본에서 빼고 다시 생성하세요.')
+    elif reason == 'TOKEN_BUDGET_EXCEEDED':
         message = '프로파일 입력 한도를 초과했습니다. 호출 하나의 입력은 18,000토큰 이하여야 합니다(출력 8,000토큰 예약, 서버 토크나이저 차이 여유 포함). 대표 표본 파일 수와 서로 다른 로그 형식을 줄여 다시 요청하세요.'
     return ApiError(status, code, message, details=details,
                     retryable=reason in {'AI_TIMEOUT', 'AI_SERVER_ERROR', 'AI_CONNECTION_FAILED', 'AI_RATE_LIMITED'})

@@ -5,8 +5,8 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import time
 
 from api.catalog_paging import digest
-from api.catalog_runner import CatalogRunner
-from api.errors import ApiError
+from api.catalog_runner import CatalogRunner, worker_error
+from api.errors import ApiError, budget_details
 from api.models import ErrorDetail
 from api.proposal_diagnostics import public_diagnostics, summary_details
 from api.ai_failure_details import proposal_failure
@@ -26,6 +26,8 @@ from parsing import debug_log
 from parsing.runner import FileJob
 from parsing.sampling import LogSample, SAMPLE_TOKENS
 from parsing.profile_quality import CoverageChoice, MIN_PARSE_PERCENT, report_acceptable
+
+CHECK_WORKER = Path('proposal_check_worker.py')  # -609: the AI provider's rule-check worker, named in messages
 
 WORKER = Path(__file__).with_name('proposal_sample_worker.py')
 FULL_TRIAL_REPAIRS = 5
@@ -190,6 +192,14 @@ class ProposalService:
             except InvalidProposalResponse as error:
                 raise ApiError(422, 'UNSUPPORTED_PROFILE', 'AI 후보의 구조·규칙·버전 또는 사용량을 확인하세요.',
                                details=public_diagnostics(error, request, body)) from None
+            except ApiError as error:
+                # -609: the provider's rule-check runner timed out, was busy or crashed; say that in our words.
+                # Any other ApiError from the provider stays an unexpected failure (its text is never passed on).
+                local = worker_error(error.code, CHECK_WORKER)
+                if local is not None:
+                    raise local from None
+                debug_log.exception('ai_proposal')
+                raise proposal_failure('AI_UNAVAILABLE', stage='generating', kind=request.sample.log_type, error=error) from None
             except Exception as error:
                 debug_log.exception('ai_proposal')
                 raise proposal_failure('AI_UNAVAILABLE', stage='generating', kind=request.sample.log_type, error=error) from None
@@ -260,6 +270,12 @@ class ProposalService:
             except (ValueError,TypeError):
                 raise ApiError(422,'UNSUPPORTED_PROFILE','규칙 수정 결과의 구조를 확인할 수 없습니다.',
                     details=[ErrorDetail(field='generation.stage',reason='schema')]) from None
+            except ApiError as error:
+                local = worker_error(error.code, CHECK_WORKER)  # -609: as in generated()
+                if local is not None:
+                    raise local from None
+                debug_log.exception('ai_proposal_repair')
+                raise proposal_failure('AI_UNAVAILABLE', stage='repairing_full_trial', kind=kind, error=error) from None
             except Exception as error:
                 debug_log.exception('ai_proposal_repair')
                 raise proposal_failure('AI_UNAVAILABLE', stage='repairing_full_trial', kind=kind, error=error) from None
@@ -288,7 +304,20 @@ class ProposalService:
                 before = await self._snapshot(body)
                 self._progress(body, 'reading_samples', 15)
                 payload = {'files':[{k:v for k,v in file.items() if k != 'metadata'} for file in before['files']]}
-                data = self._result(await self.sampler.run(payload,worker=WORKER))
+                sampled = await self.sampler.run(payload,worker=WORKER)
+                # -609: these happen before any AI call; say so instead of a path or candidate problem
+                if sampled.get('error') == 'budget':
+                    raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '선택한 표본 파일이 읽기 한도(파일 크기·전체 용량, 파일 하나 10만 줄, 한 줄 128KiB)를 넘었습니다.',
+                                   details=budget_details('sample_read_budget'), retryable=True,
+                                   action='줄 수가 아주 많거나 한 줄이 비정상적으로 긴 파일(비정상 종료로 깨진 파일 등)을 표본에서 빼고 다시 생성하세요.')
+                if sampled.get('error') == 'empty' and sampled.get('kind') in ('sequence', 'submodule'):
+                    raise ApiError(422, 'UNSUPPORTED_PROFILE', f'선택한 {sampled["kind"]} 표본 파일에 읽을 줄이 없습니다(빈 파일).',
+                                   details=[ErrorDetail(field='generation.stage', reason='reading_samples'),
+                                            ErrorDetail(field='generation.log_type', reason=sampled['kind'])])
+                if sampled.get('error') == 'invalid':
+                    raise ApiError(422, 'UNSUPPORTED_PROFILE', '표본 파일을 읽는 중 오류가 났습니다.',
+                                   details=[ErrorDetail(field='generation.stage', reason='reading_samples')])
+                data = self._result(sampled)
                 samples = [LogSample.model_validate(item) for item in data['samples']]
                 self._progress(body, 'preparing_input', 25)
                 jobs = [FileJob(Path(file['path']),file['metadata'],pm=None if file['log_type']=='alarm' else before['module'].pm)

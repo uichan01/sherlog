@@ -68,3 +68,29 @@ test('-604: a failed profile check shows the cause in one line and a short code 
   assert.equal(info.summary.length,2)
   assert.match(diagnosticCopy(info),/진단 코드: SEQ-S 261\/300 N36 R3 P4\/5 C41$/)
 })
+
+test('-609: each failure says the cause it actually had',()=>{
+ const profile=(code,details,message)=>apiAiDiagnostic({code,message,details},'profile')
+ // a whole-day file that cannot be read is not fixed by changing samples
+ let info=profile('UNSUPPORTED_PROFILE',[{field:'generation.stage',reason:'full_trial_file'}],'전체 기간 파일 읽기 실패는 AI 규칙 수정으로 해결할 수 없습니다.')
+ assert.equal(info.title,'전체 기간 파일 읽기 실패');assert.match(info.description,/끝까지 읽지 못한 파일/);assert.match(info.action,/AI 규칙을 고쳐서는 해결되지 않습니다/)
+ info=profile('UNSUPPORTED_PROFILE',[{field:'generation.stage',reason:'reading_samples'},{field:'generation.log_type',reason:'sequence'}],'PRIVATE_TEXT')
+ assert.equal(info.title,'표본 읽기 실패');assert.match(info.description,/Sequence 표본 파일.*빈 파일/);assert.doesNotMatch(info.description,/PRIVATE/)
+ // our own rule checker failing is not a model reply problem
+ info=profile('UNSUPPORTED_PROFILE',[{field:'generation.stage',reason:'rules'},{field:'ai.validation',reason:'check_failed'}])
+ assert.equal(info.title,'AI 후보 검사 오류');assert.match(info.description,/모델 응답의 문제가 아닙니다/)
+ // a local error after the AI reply is not an AI connection problem
+ info=profile('AI_UNAVAILABLE',[{field:'generation.stage',reason:'generating'},{field:'ai.reason',reason:'AI_UNAVAILABLE'}])
+ assert.match(info.description,/AI 접속 문제가 아닙니다/);assert.doesNotMatch(info.action,/재시작/)
+ // a later call over the input budget is not solved by fewer files alone
+ info=profile('TOKEN_BUDGET_EXCEEDED',[{field:'generation.stage',reason:'generating'},{field:'ai.reason',reason:'TOKEN_BUDGET_EXCEEDED'}])
+ assert.match(info.description,/요청 한 번/)
+ info=profile('TOKEN_BUDGET_EXCEEDED',[{field:'generation.stage',reason:'preparing_input'},{field:'ai.reason',reason:'TOKEN_BUDGET_EXCEEDED'}])
+ assert.match(info.action,/표본 파일 수를 줄이고/)
+ // profile generation's SOURCE_CHANGED is about sample files, not incidents
+ assert.doesNotMatch(profile('SOURCE_CHANGED',[]).description,/사건/)
+ // an incident's evidence cannot be narrowed
+ for(const code of ['EVIDENCE_BUDGET_EXCEEDED','EVIDENCE_TOO_LARGE','TOKEN_BUDGET_EXCEEDED'])
+  assert.doesNotMatch(apiAiDiagnostic({code,details:[]},'analysis').action,/범위를 줄여/)
+ assert.doesNotMatch(apiAiDiagnostic({code:'AI_RESPONSE_INVALID',details:[]},'analysis').action,/표본/)
+})

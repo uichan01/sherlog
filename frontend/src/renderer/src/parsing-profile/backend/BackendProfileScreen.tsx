@@ -43,6 +43,10 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
   const focusReturn=useRef<HTMLButtonElement|null>(null),busy=model.busy()||aiSetup.busy(),record=state.record,validation=state.live||record?.validation
   const alarmReport=state.live?.report.log_types.find(item=>item.log_type==='alarm')
   const alarmUnavailable=!alarmReport||alarmReport.verdict==='none'||Object.keys(alarmReport.failed_files||{}).length>0
+  // -609: no alarm file (no path, no file that day, or no alarm rules) is not a read failure
+  const alarmIssue=!alarmReport?{short:'알람 로그 없음',title:'알람 로그를 찾지 못했어요',action:'알람 경로·이 날짜 알람 파일·알람 규칙 확인 또는 제외'}
+    :Object.keys(alarmReport.failed_files||{}).length>0?{short:'알람 로그 읽기 실패',title:'알람 로그를 읽지 못했어요',action:'알람 파일 접근 확인 또는 제외'}
+    :{short:'알람 로그 해석 실패',title:'알람 로그를 해석하지 못했어요',action:'프로파일의 알람 규칙 확인 또는 제외'}
   const unknownFiles=state.live?.report.unknown_files||[]
   const alarmChoiceNeeded=!state.allowAlarm&&alarmUnavailable
   const warningsNeeded=Boolean(state.live?.warnings.length)&&!state.warningsAccepted
@@ -63,7 +67,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
   const release=()=>{if(keptState?.working)setReleased(keptState.startedAt)}
   // when the run it waited for saves a profile, select it once; a failed run leaves the earlier selection as it was
   useEffect(()=>{const run=keptState?.startedAt??null;if(!keptState||keptState.working||!keptState.created||run===null||run===released||adopted.current===run||state.working||state.loading)return;adopted.current=run;if(state.record?.profile_version!==keptState.created)void model.select(keptState.created)},[keptState,released,state.working,state.loading,state.record,model])
-  const nextReason = pendingAi ? 'AI 프로파일 생성 중' : busy ? '요청 처리 중' : !record ? '프로파일 선택 필요' : !state.fresh ? '표본 검증 필요' : record.profile.status !== 'approved' ? '프로파일 승인 필요' : !model.selection() ? alarmUnavailable&&!state.allowAlarm ? '알람 로그 읽기 실패' : '필수 로그 검증 필요' : '승인·검증 완료'
+  const nextReason = pendingAi ? 'AI 프로파일 생성 중' : busy ? '요청 처리 중' : !record ? '프로파일 선택 필요' : !state.fresh ? '표본 검증 필요' : record.profile.status !== 'approved' ? '프로파일 승인 필요' : !model.selection() ? alarmUnavailable&&!state.allowAlarm ? alarmIssue.short : '필수 로그 검증 필요' : '승인·검증 완료'
   const editorAlert=useRef<HTMLDivElement|null>(null)
   useEffect(()=>{if(editor&&(editorError||state.manualError))editorAlert.current?.focus()},[editorError,state.manualError])
   function edit(mode:'new'|'edit'|'copy',button:HTMLButtonElement){if(busy)return;focusReturn.current=button;setChooserOpen(false);setEditorError('');model.clearManualError();setEditor({editing:mode==='edit',name:mode==='new'?'':record?.profile.name||'',version:mode==='copy'?(record?.profile.version||0)+1:mode==='edit'?record!.profile.version:1,rules:JSON.stringify(mode==='new'?[]:record?.profile.log_types||[],null,2),original:mode==='new'?null:structuredClone(record!.profile)})}
@@ -117,7 +121,7 @@ export function BackendProfileScreen({logs,api,onBack,onSubmit,onBackground}:{lo
           {state.fresh&&state.live&&<>
             {(missingRequired.length>0||alarmChoiceNeeded||warningsNeeded)&&<section className={`profile-reading-notices${missingRequired.length?' is-blocked':''}`} aria-label="파싱 기준 확인 필요">
               <span className="profile-notice-icon"><CircleAlertIcon aria-hidden="true"/></span>
-              <div className="profile-notice-copy"><strong>{missingRequired.length?'필수 로그를 읽지 못했어요':alarmChoiceNeeded?'알람 로그를 읽지 못했어요':'검사 결과를 확인해 주세요'}</strong><p id="profile-reading-action">{unreadableRequired.length?`${unreadableRequired.map(kind=>kind==='sequence'?'Sequence':'Submodule').join(', ')} 파일 열기 실패`:missingRequired.length?`${missingRequired.map(kind=>kind==='sequence'?'Sequence':'Submodule').join(', ')}에 맞는 프로파일 선택 필요`:alarmChoiceNeeded?'알람 경로 확인 또는 제외':`검증 안내 ${state.live.warnings.length}건`}</p></div>
+              <div className="profile-notice-copy"><strong>{missingRequired.length?'필수 로그를 읽지 못했어요':alarmChoiceNeeded?alarmIssue.title:'검사 결과를 확인해 주세요'}</strong><p id="profile-reading-action">{unreadableRequired.length?`${unreadableRequired.map(kind=>kind==='sequence'?'Sequence':'Submodule').join(', ')} 파일 열기 실패`:missingRequired.length?`${missingRequired.map(kind=>kind==='sequence'?'Sequence':'Submodule').join(', ')}에 맞는 프로파일 선택 필요`:alarmChoiceNeeded?alarmIssue.action:`검증 안내 ${state.live.warnings.length}건`}</p></div>
               <div className="profile-notice-actions">{missingRequired.length>0?<>
                 {warningsNeeded&&<Button variant="outline" size="sm" disabled={busy} onClick={event=>{dialogReturn.current=event.currentTarget;setConfirmation('warnings')}}>검사 내용 보기</Button>}
                 <Button variant="default" size="sm" disabled={busy} aria-describedby="profile-reading-action" onClick={()=>setChooserOpen(true)}>프로파일 변경<ArrowRightIcon aria-hidden="true"/></Button>

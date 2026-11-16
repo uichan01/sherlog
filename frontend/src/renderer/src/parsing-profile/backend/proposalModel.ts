@@ -16,7 +16,6 @@ const messages:Record<string,string> = {
   AI_UNAVAILABLE:'AI 생성 요청 실패',
   AI_TIMEOUT:'AI 제안 시간 초과',
   VALIDATION_ERROR:'요청 형식 불일치',
-  BUSY:'다른 AI 제안 진행 중',
   RESOURCE_IN_USE:'같은 이름·버전 있음',
   SOURCE_CHANGED:'파일·설정 변경됨. 다시 조회',
   CURSOR_STALE:'파일 목록 변경됨. 다시 조회',
@@ -25,7 +24,6 @@ const messages:Record<string,string> = {
   ALARM_ROOT_NOT_CONFIGURED:'알람 경로 미등록',
   ROOT_NOT_FOUND:'로그 경로 없음',
   ROOT_ACCESS_DENIED:'로그 경로 권한 없음',
-  ROOT_UNAVAILABLE:'로그 경로 조회 실패',
 }
 const diagnosticLabels:Record<string,string> = {
   file_pattern_mismatch:'파일명 규칙이 표본 파일과 맞지 않음',
@@ -48,7 +46,7 @@ const diagnosticLabels:Record<string,string> = {
   'consumed_without_capture:alarm_payload':'알람 메시지 일부 누락',
   'identifier_probe:module':'다른 모듈 이름에 적용되지 않는 규칙',
 }
-const stageLabels:Record<string,string> = {settings:'파일·머리말 설정',rules:'파싱 규칙',sample:'표본 검증',schema:'응답 구조',call_limit:'자동 수정 횟수'}
+const stageLabels:Record<string,string> = {settings:'파일·머리말 설정',rules:'파싱 규칙',sample:'표본 검증',schema:'응답 구조',call_limit:'자동 수정 횟수',full_trial:'전체 기간 시험 파싱',full_trial_file:'전체 기간 파일 읽기',reading_samples:'표본 읽기'}
 function unwrap<T>(response:BackendResult<T>):T {
   if(response.ok)return response.data
   const error=response.error
@@ -61,8 +59,11 @@ function unwrap<T>(response:BackendResult<T>):T {
   }
   if(error.code==='VALIDATION_ERROR'&&error.details?.some(detail=>detail.field==='samples.files.source_root'))message='표본 출처가 등록 경로와 다름'
   if(error.code==='UNSUPPORTED_PROFILE'&&error.details?.length){
+    const stageCode=error.details.find(d=>d.field==='generation.stage')?.reason
     if(error.details.some(d=>d.field==='generation.log_type'&&d.reason==='unknown_log_type')){
       message='종류 모르는 파일로 중단됨'
+    }else if(stageCode==='full_trial_file'||stageCode==='reading_samples'){
+      message=`${stageLabels[stageCode]} 실패`  // -609: not an AI candidate failure (server text is never echoed)
     }else{
       const stage=stageLabels[error.details.find(d=>d.field==='generation.stage')?.reason??'']
       const kind=error.details.find(d=>d.field==='generation.log_type')?.reason

@@ -7,7 +7,7 @@ FAILURE_CODES = frozenset({
     'EVIDENCE_BUDGET_EXCEEDED', 'AI_RESPONSE_INVALID', 'AI_WORKER_FAILED',
     'AI_STORAGE_FAILED', 'AI_TOKENIZER_FAILED',
     'AI_ACCESS_DENIED', 'AI_REDIRECT_BLOCKED',
-    'AI_TOKENIZER_DOWNLOAD_FAILED', 'AI_TOKENIZER_CACHE_DENIED',
+    'AI_TOKENIZER_DOWNLOAD_FAILED', 'AI_TOKENIZER_CACHE_DENIED', 'AI_OUTPUT_LIMIT',
 })
 
 
@@ -47,6 +47,8 @@ def failure_code(error):
         return 'AI_TIMEOUT'
     if isinstance(error, urllib.error.URLError):
         return 'AI_TIMEOUT' if isinstance(error.reason, TimeoutError) else 'AI_CONNECTION_FAILED'
+    if isinstance(error, ValueError) and str(error).startswith('LLM returned invalid JSON (finish_reason=length'):
+        return 'AI_OUTPUT_LIMIT'  # -609: incident_analyzer's own message after its retry at 6,000 output tokens
     if isinstance(error, (ValueError, TypeError, KeyError, AttributeError, IndexError)):
         return 'AI_RESPONSE_INVALID'
     return 'AI_WORKER_FAILED'

@@ -550,3 +550,15 @@ def test_ai_profile_requires_whole_period_trial_before_approval(running):
         'allow_alarm_unavailable':False,'full':True})
     assert checked.status_code==200 and checked.json()['full_trial']['can_approve']
     assert approve(client,checked.headers['etag'],version).status_code==200
+
+
+@pytest.mark.parametrize('status,code',[(403,'ROOT_ACCESS_DENIED'),(503,'QUERY_BUDGET_EXCEEDED')])
+def test_approval_keeps_a_path_or_time_error_instead_of_asking_to_revalidate(running,monkeypatch,status,code):
+    """-609: nothing changed; the folder cannot be read or the check timed out. Revalidating would not help."""
+    from api.errors import ApiError
+    client,runtime,day=running;dedicated_alarm_root(runtime,day)
+    checked=validate(client,create(client).headers['etag'])
+    assert checked.status_code==200
+    async def unreadable(*args,**kwargs):raise ApiError(status,code,'접근 실패')
+    monkeypatch.setattr(runtime.profiles,'_scan',unreadable)
+    error(approve(client,checked.headers['etag']),status,code)
