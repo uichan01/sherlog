@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 // -570: the code moved under "자세히"; the shown text stays the screen's wording.
 import { errorInfo } from '../src/renderer/src/components/error-info.ts'
 import {BackendPatchModel,patchBlocked,patchOptions,patchScope,patchIsLater} from '../src/renderer/src/results/patch-comparison/backendModel.ts'
-import {byChange,byStepOrder,patchChanges,patchReason,patchSeconds,patchPercent,patchWarning,stepLabel} from '../src/renderer/src/results/patch-comparison/presentation.ts'
+import {byChange,byStepOrder,patchChanges,patchChartRows,patchReason,patchSeconds,patchPercent,patchWarning,stepLabel} from '../src/renderer/src/results/patch-comparison/presentation.ts'
 const ok=data=>({ok:true,status:200,data,etag:null})
 const job=(id,extra={})=>({job_id:id,module_id:'module',equipment_id:'EQ',pm:'PM1',profile_version:'profile',target_date:'20261106',created_at:'2026-11-06T08:00:00Z',status:'completed',mode:'full',...extra})
 const a=job('a'),b=job('b',{target_date:'20261107',created_at:'2026-11-07T08:00:00Z'}),foreign=job('foreign',{module_id:'another',equipment_id:'EQ2'}),changed=job('changed',{target_date:'20261108',created_at:'2026-11-08T08:00:00Z'})
@@ -130,4 +130,11 @@ test('changing A to another profile clears B and its picks even when B is later 
  await ready(m);await m.compare();await m.choose('before','other')
  assert.equal(m.snapshot().after,null);assert.equal(m.snapshot().runs.after,null);assert.deepEqual(m.snapshot().picked.after,[]);assert.equal(m.snapshot().result,null)
  assert.deepEqual(patchOptions(m.snapshot(),'after'),[])
+})
+test('-603: the overlay chart draws steps only, never the process total',()=>{
+ const row=(key,before_ms,after_ms)=>({recipe:'R',process_type:'PROC',key,occurrence:1,before_count:1,after_count:1,before_ms,after_ms,delta_ms:null,delta_percent:null,band:'none',reason:null})
+ const rows=[row('process',2066600,2195700),row('step:1:Stabilize',203500,203900),row('step:2:Ramp1',142000,202400),row('step:3:Pressure',null,null)]
+ assert.deepEqual(patchChartRows(rows).map(x=>x.key),['step:1:Stabilize','step:2:Ramp1'])
+ assert.equal(Math.max(...patchChartRows(rows).flatMap(x=>[x.before_ms,x.after_ms])),203900)
+ assert.equal(patchChartRows(Array.from({length:20},(_,i)=>row('step:'+(i+1)+':s',1,2))).length,16)
 })

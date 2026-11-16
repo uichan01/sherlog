@@ -11,7 +11,7 @@ import { patchBlocked, patchModel, patchOptions, patchScope, type PatchSide } fr
 import { watchDeletedAnalyses } from '../deletedAnalyses.ts'
 import { comparisonBand, comparisonBandLabels } from '../comparisonBands.ts'
 import { ComparisonLimitInputs } from '../ComparisonLimitInputs.tsx'
-import { byChange, byStepOrder, patchChanges as changes, patchPercent, patchReason, patchSeconds, patchWarning, stepLabel, type PatchChange } from './presentation.ts'
+import { byChange, byStepOrder, patchChanges as changes, patchChartRows, patchPercent, patchReason, patchSeconds, patchWarning, stepLabel, type PatchChange } from './presentation.ts'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import './style.css'
 import './backend.css'
@@ -57,7 +57,7 @@ export function BackendPatchComparisonScreen({api,job,refreshRequest=0}:{api:Bac
  const summary=result?[['새로 생김',tally(all,'added'),breakdown('added')],['사라짐',tally(all,'removed'),breakdown('removed')],['횟수 증가·감소',tally(all,'increased','decreased'),breakdown('increased','decreased')],['수행 시간 큰 차이',steps.filter(x=>x.band==='red').length,`주의 ${steps.filter(x=>x.band==='orange').length}`]] as const:[]
  const frequencyRows=useMemo(()=>result?[...result.alarms.map(row=>({id:`alarm:${row.pm}:${row.alarm_id}`,label:`${row.pm??'PM 미기록'} · 알람 ${row.alarm_id??'ID 미기록'}`,before:row.before_per_process,after:row.after_per_process})),...result.events.filter(row=>row.level==='ERROR').map(row=>({id:`event:${row.pm}:${row.submodule}:${row.template}`,label:row.template,before:row.before_per_process,after:row.after_per_process}))].sort((a,b)=>Math.max(b.before,b.after)-Math.max(a.before,a.after)):[],[result])
  const frequencyMax=Math.max(1,...frequencyRows.flatMap(row=>[row.before,row.after]))
- const chartRows=useMemo(()=>orderedSteps.filter(row=>row.before_ms!==null||row.after_ms!==null).slice(0,16),[orderedSteps])
+ const chartRows=useMemo(()=>patchChartRows(orderedSteps),[orderedSteps])
  const chartMax=Math.max(1,...chartRows.flatMap(row=>[row.before_ms??0,row.after_ms??0]))
  const chartSides=(['before','after'] as const).map(side=>({side,points:chartPoints(chartRows,side,chartMax)}))
  const changeList=<T extends Row>(title:string,name:string,rows:T[],identity:(x:T)=>{title:string;context:string})=><div role="region" aria-label={name} className="backend-patch-change-content"><ul className="backend-patch-change-list">{byChange(rows).map((x,i)=>{const item=identity(x);return <li key={i} className="backend-patch-change-item"><div className="backend-patch-change-heading"><strong>{item.title}</strong><Badge variant="outline" className={'is-'+x.change}>{changes[x.change]}</Badge></div><p className="backend-patch-change-context">{item.context}</p><p className="backend-patch-change-counts"><span>패치 전 <b>{count(x.before)}회</b></span><span aria-hidden="true">→</span><span>패치 후 <b>{count(x.after)}회</b></span></p><p className="backend-patch-change-context backend-patch-seen">발생 공정 {x.before_seen}/{result!.before_processes} → {x.after_seen}/{result!.after_processes}</p>{(x.change==='increased'||x.change==='decreased')&&<p className="backend-patch-change-context">공정당 {short(x.before_per_process)}회 → {short(x.after_per_process)}회</p>}</li>})}</ul>{!rows.length&&<p className="backend-patch-tab-empty">{title} 없음</p>}</div>
