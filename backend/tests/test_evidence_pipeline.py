@@ -217,6 +217,19 @@ def test_only_applied_included_baseline_sample_can_be_a_raw_citation(prepared):
     runtime.database.write(lambda u:u.execute("UPDATE baseline_execution SET included=0 WHERE baseline_id='b1'"))
     with pytest.raises(ApiError) as raised:context(runtime)
     assert raised.value.code=='BASELINE_SCOPE_MISMATCH'
+    assert [(d.field,d.reason) for d in raised.value.details]==[('baseline.check','no_samples')]  # -608
+
+
+def test_many_citations_are_shared_out_instead_of_refusing_ai_evidence(prepared,monkeypatch):
+    """-608: a baseline citing more lines than the AI evidence holds keeps an even share per item; statistics stay."""
+    import api.evidence_repository as repository
+    _,runtime,day=prepared;attach_baseline(runtime,day,variant='two_samples')
+    assert len(context(runtime).baseline.items[0].sample_refs)==2
+    monkeypatch.setattr(repository,'MAX_CITATIONS',1)
+    b=context(runtime).baseline
+    assert len(b.items[0].sample_refs)==1 and len(b.evidence)==1
+    assert (b.items[0].mean,b.items[0].sample_count)==(10.0,2)
+    plan_for(context(runtime))
 
 
 def test_deleted_sample_analysis_keeps_the_applied_baseline_for_ai_evidence(prepared):
@@ -270,6 +283,11 @@ def test_baseline_profile_recipe_rules_choice_and_sample_scope_are_enforced(prep
     runtime.database.write(save)
     with pytest.raises(ApiError) as raised:context(runtime)
     assert raised.value.code=='BASELINE_SCOPE_MISMATCH'
+    # -608: each check names itself instead of one sentence for all
+    expected=dict(profile='sample_analysis',module='sample_analysis',recipe='recipe_or_type',rules='rules_version',
+                  frozen_choice='not_chosen',excluded_event='citation')[change]
+    assert [(d.field,d.reason) for d in raised.value.details]==[('baseline.check',expected)]
+    assert raised.value.message!='적용 정상 기준과 포함 표본의 출처·호환성을 확인하세요.' and raised.value.action
 
 
 class ModelAdapter:

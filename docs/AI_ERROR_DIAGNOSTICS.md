@@ -66,6 +66,7 @@ AI 프로파일 생성이 표본 검증이나 전체 기간 시험 파싱에서 
 - 출력 토큰이 요청한 최대치(프로파일 8,000, AI 해석 예약값)를 넘는 응답은 지금처럼 거절한다.
 - 프로파일 생성이 호출 하나에 보내는 입력을 앱 기준 18,000토큰으로 낮췄다(`api.proposal_provider.INPUT_TOKENS`). 서버가 20% 더 세어도 18,000 × 1.2 + 8,000 = 29,600으로 30,000 안이다. 넘치는 예시 줄은 지금처럼 대표 줄만 남기고 줄인다.
 - AI 해석의 입력 크기는 바꾸지 않았다(개발 PC 기록 최대 약 19,000토큰).
+- 응답 형식이 깨지면 공개 오류 상세 `ai.envelope`가 깨진 부위를 말하고(`not_json`, `choices`, `tool_calls`, `content_empty`, `reasoning_only`, `finish_reason:<값>`, `usage_invalid`, `output_over`), 화면은 그 원인 하나만 안내한다. 값 목록은 [프로파일 제안 API](PROFILE_PROPOSALS_API.md)에 있다.
 
 ## 화면 문구를 실제 원인에 맞춤 (-609, 2026-11-16)
 

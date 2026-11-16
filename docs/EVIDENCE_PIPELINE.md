@@ -8,7 +8,7 @@ AnalysisContext는 저장 incident_evidence, 사건 실행과 가장 가까운 P
 
 정상 기준은 Process.baseline_id와 작업 생성 당시 config.baselines의 동결 선택이 일치해야 한다. PM·recipe·PROC/POST·profile_version·rules_version을 대조한다. baseline_execution.included=1인 완료 full 작업의 호환 Process만 표본으로 허용하며 대상 Process 자체를 정상 표본으로 사용할 수 없다. item.sample_refs는 그 포함 실행 또는 자식의 실제 저장 이벤트/시작·종료여야 한다. 파라미터 항목(-186)은 포함 표본 공정의 Run~End 시각 안 param 줄도 허용한다(Function은 공정의 자식이 아니라 시각으로만 연결). 제외 표본·다른 기준·다른 recipe의 원문을 가져오지 않는다. 기준이 적용되지 않았으면 baseline=null이다. -372: 경고 뒤 지운 표본 분석(metrics가 인용하지만 저장 작업에 없는 job_id)은 `baseline.deleted_sample_jobs`로 보내고 그 인용·원문은 뺀다. 기준 값은 그대로 쓰며, 표본이 모두 지워졌으면 included_samples·evidence가 빈 채로 적용한다.
 
-기존 normal_baseline.metrics_json의 {rules_version,items}를 읽고 통계를 재계산하지 않는다. 계산 엔진(-80)과 정상 기준 API(-81)는 후속이다. 기준 관계는 최대 200개, 항목 200개, 고유 표본 원문 1,000개, 기준 JSON 1 MiB로 제한한다. 같은 이벤트를 여러 항목이 참조하면 출처·파일·행·시각이 일치해야 한다. 불일치는 409 BASELINE_SCOPE_MISMATCH다.
+기존 normal_baseline.metrics_json의 {rules_version,items}를 읽고 통계를 재계산하지 않는다. 계산 엔진(-80)과 정상 기준 API(-81)는 후속이다. 기준 관계는 최대 200개, 항목 200개, 고유 표본 원문 1,000개, 기준 JSON 1 MiB로 제한한다. 고유 표본 원문 1,000개는 거절 조건이 아니다(-608): 항목마다 `1,000 ÷ 항목 수`개까지 앞에서부터 담는다(통계는 모든 값으로 계산된 그대로). 기준을 만들 때 센서 항목은 인용을 400개까지 저장해, 센서 5종 기준(1,264줄)이 AI 해석에서 통째로 거절됐기 때문이다. AI 해석(Toby)은 통계만 모델에 보내고 인용 목록은 보내지 않는다. 기준 근거를 거절할 때는 걸린 검사를 `baseline.check` 상세와 문장으로 구분한다(`api/evidence_repository.CHECKS`). 같은 이벤트를 여러 항목이 참조하면 출처·파일·행·시각이 일치해야 한다. 불일치는 409 BASELINE_SCOPE_MISMATCH다.
 
 ## 실제 전송 입력
 
