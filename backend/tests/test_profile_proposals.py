@@ -207,7 +207,10 @@ def test_selected_samples_generate_one_new_unapproved_draft_with_real_usage_meta
     assert all(ref['line_no']==1 for ref in generation['sample_refs'])
     again=client.post('/api/profiles/validate',params={'profile_version':'candidate-v1'},headers={'If-Match':result.headers['etag']},
                       json={'selection':stored['selection'],'allow_alarm_unavailable':False,'full':True}).json()
-    same=lambda v:{k:v[k] for k in ('report','selection','warnings','roots','files','allow_alarm_unavailable','full_trial')}
+    def same(v):  # -614: parse timings (`*_ms`) differ run to run; everything else must match
+        clean=lambda x:({k:clean(y) for k,y in x.items() if not k.endswith('_ms')} if isinstance(x,dict) else
+                        [clean(y) for y in x] if isinstance(x,list) else x)
+        return clean({k:v[k] for k in ('report','selection','warnings','roots','files','allow_alarm_unavailable','full_trial')})
     assert same(again)==same(stored)  # what validateProfile(full=true) computes now
     assert generation['samples']['sequence']['validation']['total']==1
     assert 'OK V1' not in json.dumps(generation)
