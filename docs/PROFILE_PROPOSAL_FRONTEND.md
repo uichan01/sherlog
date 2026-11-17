@@ -1,5 +1,11 @@
 # AI 프로파일 후보 생성·검토 FE
 
+## 2026-11-17 -611 생성 뒤 전체 기간 검증을 다시 하지 않는다
+
+- 생성 응답에 전체 기간 검증(`validation.full_trial`)이 있으면 `validateProfile`을 부르지 않고 그 결과로 검토 화면을 연다. 응답 프로파일 상태는 `draft`나 `validated`다.
+- 응답에 검증이 없으면(서버가 저장하지 못함, -611 전 백엔드) 전처럼 validateProfile(full=true)를 부른다.
+- 시험: `tests/profile-proposal.test.mjs`에 두 경우를 더했다.
+
 ## 2026-11-17 -610 자동 선택이 기본 프로파일의 파일 종류를 먼저 쓴다
 
 - `표본 자동 선택`은 기본 프로파일(`builtin=latest`) 버전을 넣어 모듈 파일 목록을 받는다. 목록이 준 종류가 파일명 관례(sequence·submodule·func 접두어)보다 먼저다.
