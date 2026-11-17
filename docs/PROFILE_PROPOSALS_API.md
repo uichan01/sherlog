@@ -140,7 +140,7 @@ Sequence/Submodule은 각각 최소 1개, 전체 최대 500개다. Alarm은 선�
 
 source_file은 등록 root_dir 기준 상대 경로이며 카탈로그에서 선택 날짜의 실제 파일과 일치해야 한다. 절대 경로·부모 이동·역슬래시·다른 PM/날짜 참조를 거부한다. 실제 경계 밖 링크도 거부한다. 설정·파일의 크기/수정 시각/식별 정보/읽기 권한을 표본 선택과 저장 전에 대조한다.
 
-성공은 201 ProfileRecord·ETag·URL 인코딩한 상세 Location·Cache-Control: no-store다. name/version으로 DATA version_id를 사용한다. 승인·validated 상태로 승격하지 않고 **새 draft/llm**만 저장한다. validation_json은 빈 객체다. AI 제안을 사용하려면 별도로 validateProfile→approveProfile을 거친다. 중복 버전은 기존 값을 덮어쓰지 않고 409 RESOURCE_IN_USE다.
+성공은 201 ProfileRecord·ETag·URL 인코딩한 상세 Location·Cache-Control: no-store다. name/version으로 DATA version_id를 사용한다. 승인 상태로 저장하지 않는다. -611부터는 생성 때 한 전체 기간 시험과 200줄 표본 검사로 validateProfile(full=true)와 같은 검증(`_approval` 도장 포함)을 함께 저장해, 응답 프로파일은 그 검증에 따라 `validated` 또는 `draft`이고 `validation`이 채워진다(저장 실패 시 전처럼 draft·validation 없음). AI 제안을 사용하려면 approveProfile을 거친다(검증이 없거나 draft면 validateProfile 먼저). 중복 버전은 기존 값을 덮어쓰지 않고 409 RESOURCE_IN_USE다.
 
 ## DATA 샘플링과 검증
 
