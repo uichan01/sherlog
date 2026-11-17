@@ -1,13 +1,15 @@
 """Unseen rotation filenames, source-proven owner families and kind isolation."""
 import asyncio
 import json
+import re
 
 import pytest
 
 from api.catalog_runner import CatalogRunner
 from ai.toby.profile_provider import CHECK_WORKER
 from parsing.engine import match_file
-from parsing.proposal_filename_generalization import generalize_file_patterns, source_file_context, repair_filename_domain
+from parsing.proposal_filename_generalization import (generalize_file_patterns, other_kind_matches,
+                                                      repair_filename_domain, source_file_context)
 from parsing.proposal_stages import inspect_settings
 from test_profile_fields import CONTEXT
 from test_profile_file_ownership import config, source
@@ -81,10 +83,42 @@ def test_verified_hour_and_numbered_owner_family_cover_other_files():
     assert match_file(fixed,'DRIVER_7_03.log')==dict(submodule='DRIVER_7',hour='03')
     assert match_file(fixed,'DRIVER_204_23.log')==dict(submodule='DRIVER_204',hour='23')
     assert match_file(fixed,'DRIVER_204_24.log') is None
-    for name in ('sequence_03.log','20261007.log','OTHER_7_03.log','DRIVER_7_03.log.bak'):
+    # -612: another name family reads through the last, general fallback; other kinds still do not
+    assert match_file(fixed,'OTHER_7_03.log')==dict(submodule='OTHER_7',hour='03')
+    for name in ('sequence_03.log','20261007.log','DRIVER_7_03.log.bak'):
         assert match_file(fixed,name) is None
     assert inspect_settings(fixed,rows,context)['complete']
     assert generalize_file_patterns(fixed,rows,context)==(fixed,[])
+
+
+def test_name_first_seen_on_another_day_still_reads_as_submodule():
+    # -612: the model listed the sample's own names (as gpt-4o did on the 10/07 showcase). A file made only at an
+    # event on another day must not become an unknown-kind file; sequence/alarm names stay out.
+    rows,_=literal(owner='Submodule2')
+    rows.lines=source(owner='AGN_GSP',name='AGN_GSP_18.log').block
+    _,settings=config(r'^Submodule\d+_\d+\.log$')
+    settings.file_patterns.append(r'^AGN_GSP_\d+\.log$')
+    names,owners=source_file_context([rows],CONTEXT)
+    context={**CONTEXT,'log_type':'submodule','observed_submodules':owners,
+             'selected_file_kinds':{**names,'20261006/sequence_18.log':'sequence','Module2_alarm/20261006.log':'alarm'}}
+
+    async def run():
+        runner=CatalogRunner(timeout=10,max_workers=1)
+        try:
+            return await runner.run(dict(operation='settings',settings=settings.model_dump(mode='json'),
+                sample=rows.model_dump(mode='json'),context=context),worker=CHECK_WORKER)
+        finally:
+            await runner.close()
+    result=asyncio.run(run())
+    assert result['complete'],result
+    from parsing.proposal_stages import ProfileSettings
+    saved=ProfileSettings.model_validate_json(json.dumps(result['settings']))
+    for name in ('PHY_GAS01_09.log','VALUE_INTERLOCK_23.log','AGN_GSP_07.log'):
+        assert match_file(saved,name)==dict(submodule=name[:-7],hour=name[-6:-4])
+    for name in ('sequence_09.log','20261007.log','PHY_GAS01_24.log','PHY_GAS01_09.log.bak','9LOT_09.log'):
+        assert match_file(saved,name) is None
+    assert not any(re.match(rx,'PHY_GAS01_09.log') for rx in saved.process_file_patterns)
+    assert generalize_file_patterns(saved,rows,context)==(saved,[])
 
 
 def test_single_owner_does_not_prove_numbered_family():
@@ -92,7 +126,11 @@ def test_single_owner_does_not_prove_numbered_family():
     fixed,repairs=generalize_file_patterns(settings,rows,CONTEXT)
     assert repairs
     assert match_file(fixed,'DRIVER_13_03.log')==dict(submodule='DRIVER_13',hour='03')
-    assert match_file(fixed,'DRIVER_14_03.log') is None
+    assert not any(r'DRIVER_\d+' in rx for rx in fixed.file_patterns)
+    # -612: an unseen name is read by the general fallback only, which owns no selected file
+    assert match_file(fixed.model_copy(update={'file_patterns':fixed.file_patterns[-1:]}),
+                      'DRIVER_14_03.log')==dict(submodule='DRIVER_14',hour='03')
+    assert re.match(fixed.file_patterns[0],'DRIVER_13_18.log')
 
 
 @pytest.mark.parametrize('name',['DRIVER_13_07.log','DRIVER_13_18_18.log'])
@@ -151,7 +189,9 @@ def test_other_kind_collision_is_rejected_instead_of_silently_claimed():
     context={**CONTEXT,'log_type':'submodule','observed_submodules':['DRIVER_13','DRIVER_7'],
         'selected_file_kinds':{'DRIVER_7_03.log':'sequence'}}
     fixed,repairs=generalize_file_patterns(settings,rows,context)
-    assert fixed==settings and not repairs
+    assert not any(r'DRIVER_\d+' in rx for rx in fixed.file_patterns)
+    assert match_file(fixed,'DRIVER_7_03.log') is None  # -612: the general fallback excludes it too
+    assert not other_kind_matches(fixed,context)
     settings.file_patterns=[r'^(?P<submodule>\w+)_(?P<hour>\d{2})\.log$']
     checked=inspect_settings(settings,rows,context)
     assert not checked['complete']
@@ -163,8 +203,7 @@ def test_process_time_rotation_is_repaired_even_if_file_patterns_are_already_gen
     settings.file_patterns=[r'^(?P<submodule>DRIVER_\d+)_(?P<hour>\d{2})\.log$']
     settings.process_file_patterns=[r'^DRIVER_13_18\.log$']
     fixed,repairs=generalize_file_patterns(settings,rows,CONTEXT)
-    assert repairs and fixed.file_patterns==settings.file_patterns
-    import re
+    assert repairs and fixed.file_patterns[0]==settings.file_patterns[0]
     assert any(re.match(rx,'DRIVER_13_03.log') for rx in fixed.process_file_patterns)
     assert not any(re.match(rx,'DRIVER_7_03.log') for rx in fixed.process_file_patterns)
 

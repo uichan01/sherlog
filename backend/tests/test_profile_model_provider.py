@@ -261,7 +261,9 @@ def test_existing_api_samples_generates_validates_and_saves_unapproved_draft(run
     assert all(call['context']['selected_pm']=='Module1' and call['context']['target_date']=='20261006' for call in calls)
     assert all(call['message_groups'][0]['lines'] for call in calls)
     assert value['profile']['status'] == 'draft' and value['profile']['source'] == 'llm'
-    assert value['validation'] is None and count(runtime) == 1
+    # -611: the proposal stores its full-period check; this day has no readable alarm and an unknown file, so a draft
+    assert value['validation']['full_trial']['can_approve'] and count(runtime) == 1
+    assert value['validation']['warnings'] == ['ALARM_UNAVAILABLE_NOT_ACCEPTED', 'UNKNOWN_FILES']
     assert client.get(response.headers['location']).json() == value
     assert all(v == PROMPT_VERSION for v in value['generation']['prompt_version'].values())
     assert all(v['validation']['passed'] == 1 for v in value['generation']['samples'].values())
