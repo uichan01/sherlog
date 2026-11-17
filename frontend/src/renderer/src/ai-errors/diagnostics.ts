@@ -78,7 +78,8 @@ export function apiAiDiagnostic(error:PublicError,context:Context):AiDiagnostic|
   if(!info)return null
   const validation=error.details?.find(d=>d.field==='ai.validation')?.reason
   const validationText:Record<string,[string,string]>={
-    response_truncated:['AI 응답이 출력 토큰 한도에서 잘려 파싱 후보를 완성하지 못했습니다.','표본의 서로 다른 로그 형식을 줄여 재생성하거나 모델의 출력·추론 토큰 설정을 확인하세요.'],
+    // -610: rule generation first retries a cut reply in halves (a full-period repair does not)
+    response_truncated:['모델이 답을 출력 한도(8,000토큰) 안에 끝내지 못했습니다. 설명 문장(reasons)을 길게 쓰는 모델에서 생깁니다.','같은 표본으로 다시 생성해 보세요. 반복되면 모델의 출력·추론 설정을 관리자에게 확인하세요.'],
     response_refused:['모델이 답변을 거부하거나 응답 필터가 작동했습니다.','표본·추가 지시와 사내 모델의 이용 정책을 확인하세요.'],
     response_envelope_invalid:['서버 응답의 choices·message·종료 상태 또는 토큰 사용량 형식이 예상과 다릅니다.','서버의 OpenAI 호환 채팅 응답 형식과 JSON 응답 지원을 확인하세요.'],
     response_too_large:['서버 응답이 허용한 최대 크기를 초과했습니다.','표본 범위를 줄이고 모델의 출력 설정을 확인하세요.'],

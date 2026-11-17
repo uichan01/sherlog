@@ -65,7 +65,7 @@ class ProviderUsage(ApiModel):
 class ProposalAttempt(ApiModel):
     attempt: int = Field(ge=1, le=MAX_GENERATION_CALLS)
     phase: Literal['draft','settings','rules','final'] = 'draft'
-    group_ids: list[str] = Field(default_factory=list,max_length=3)
+    group_ids: list[str] = Field(default_factory=list,max_length=8)  # -610: ai.toby.profile_staged_prompt.BATCH_GROUPS
     counted_input_tokens: int = Field(ge=0, le=CONTEXT_TOKENS-OUTPUT_TOKENS)
     usage: ProviderUsage | None = None
     outcome: Literal['schema_invalid', 'sample_invalid', 'valid']

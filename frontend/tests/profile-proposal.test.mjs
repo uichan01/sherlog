@@ -6,7 +6,7 @@ const logs={moduleId:'PM1',date:'20261015',resolvedPath:'C:/logs/20261015',dataS
 const files=['sequence','submodule','alarm'].map(kind=>({source_root:'PM1',source_file:`20261015/${kind}.log`,date:logs.date,size:100,mtime:1}))
 const ok=(data)=>({ok:true,status:200,data,etag:'"1"'}),failure=code=>({ok:false,status:503,error:{code}})
 function fixture(){const calls=[],settings={modules:[{module_id:'PM1',equipment_id:'EQ1',pm:'PM1',root:{path_template:'C:/logs/{날짜}'}}],alarm_roots:{},defaults:{}}
- const api={getSettings:async()=>ok(settings),listCatalogFiles:async input=>{calls.push(['list',input]);return ok({items:files,page:{provisional:false,next_cursor:null,previous_cursor:null},total_files:3})},proposeProfile:async input=>{calls.push(['propose',input]);return ok({profile_version:'candidate-v1',profile:{name:'candidate',version:1,source:'llm',status:'draft'},validation:null,generation:{}})},getProfileProposalProgress:async()=>ok({progress_id:'unused',status:'running',stage:'generating',percent:30,completed_kinds:0,total_kinds:3,repair_attempt:0,max_repair_attempts:5}),validateProfile:async input=>{calls.push(['validate',input]);return ok({selection:{module_id:logs.moduleId,target_date:logs.date},full_trial:{can_approve:true}})}}
+ const api={getSettings:async()=>ok(settings),listProfiles:async()=>ok({items:[],page:{provisional:false}}),listCatalogFiles:async input=>{calls.push(['list',input]);return ok({items:files,page:{provisional:false,next_cursor:null,previous_cursor:null},total_files:3})},proposeProfile:async input=>{calls.push(['propose',input]);return ok({profile_version:'candidate-v1',profile:{name:'candidate',version:1,source:'llm',status:'draft'},validation:null,generation:{}})},getProfileProposalProgress:async()=>ok({progress_id:'unused',status:'running',stage:'generating',percent:30,completed_kinds:0,total_kinds:3,repair_attempt:0,max_repair_attempts:5}),validateProfile:async input=>{calls.push(['validate',input]);return ok({selection:{module_id:logs.moduleId,target_date:logs.date},full_trial:{can_approve:true}})}}
  const model=new ProposalModel(api,logs);return {api,model,calls,settings}
 }
 async function ready(f){await f.model.loadAll();f.model.edit({name:'candidate',version:1,instructions:'custom request'});for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i])}
@@ -235,6 +235,21 @@ test('automatic selection follows both catalogs across pages and preserves manua
  assert.match(f.model.snapshot().selectionNote,/종류 미확인 1개/)
  assert.equal(requests.length,3);assert.equal(requests[1].cursor,'next-page')
  assert.equal(f.calls.filter(([name])=>name==='propose').length,0);f.model.dispose()
+})
+
+test('automatic selection uses the built-in profile file types for names it does not know (-610)',async()=>{
+ const f=alarmFixture();await readyAlarm(f)
+ const gas={...files[1],source_file:'20261015/AGN_GSP_09.log'},requests=[]
+ f.api.listProfiles=async()=>ok({items:[{profile_version:'mine-v1',builtin:null},{profile_version:'base-v11',builtin:'latest'}],page:{provisional:false}})
+ f.api.listCatalogFiles=async input=>{requests.push(input.query);const alarm=input.query.source==='alarm'
+  return ok({items:alarm?[f.alarmFile]:[...files.slice(0,2),{...gas,log_type:input.query.profile_version?'submodule':null}],page:{provisional:false}})}
+ await f.model.autoSelect()
+ assert.deepEqual(requests.map(q=>q.profile_version),['base-v11',undefined])
+ assert.equal(f.model.snapshot().selected.find(x=>x.source_file===gas.source_file)?.log_type,'submodule')
+ assert.doesNotMatch(f.model.snapshot().selectionNote,/종류 미확인/)
+ f.api.listProfiles=async()=>failure('BUSY');requests.length=0
+ await f.model.autoSelect()  // no profile list: filenames only, as before
+ assert.deepEqual(requests.map(q=>q.profile_version),[undefined,undefined]);f.model.dispose()
 })
 
 test('automatic selection rejects partial, changed and repeating catalogs atomically',async()=>{
