@@ -380,7 +380,9 @@ def test_unknown_group_or_attempted_locked_rule_change_is_not_saved(running):
     client,runtime=prepare(running,handler)
     runtime.proposals.provider=impl(handler)
     error(post(client),422,'UNSUPPORTED_PROFILE')
-    assert count(runtime)==0 and 4<=len(calls)<=12
+    # -610: each kind stops after settings + MAX_REPAIRS+1 wrong-scope replies; how many a sibling's failure cancels
+    # first depends on timing (12 alone, 15 to 21 in a full run), so bound by the worst case, not a lucky one.
+    assert count(runtime)==0 and 4<=len(calls)<=3*(1+MAX_REPAIRS+1)
 
 
 def test_stage_budget_is_checked_before_its_network_call():
@@ -422,14 +424,16 @@ def test_factory_selects_staged_generator_without_network():
     assert isinstance(provider,StagedProfileProposalProvider)
 
 
-def test_rule_requests_contain_at_most_three_actual_message_groups():
-    value=request().model_copy(update={'sample':sample(['ALPHA A','BRAVO B','CHARLIE C','DELTA D'])})
-    sizes=[]
+def test_rule_requests_contain_at_most_batch_groups_actual_message_groups():
+    words=['ALPHA','BRAVO','CHARLIE','DELTA','ECHO','FOXTROT','GOLF','HOTEL','INDIA','JULIET']
+    value=request().model_copy(update={'sample':sample([word+' A' for word in words])})
+    sizes,locked=[],[]
     def handler(req):
         data=json.loads(json.loads(req.content)['messages'][1]['content'])
         if 'current_rules' not in data:
             return response(dict(settings=settings(),reasons=['header']))
         sizes.append(len(data['message_groups']))
+        locked.append(data['locked_rule_ids'])
         groups=[]
         for group in data['message_groups']:
             word=group['lines'][0]['message'].split()[0]
@@ -437,9 +441,10 @@ def test_rule_requests_contain_at_most_three_actual_message_groups():
                 regex='^'+re.escape(word)+r' (?P<value>\w+)$',event_type='info')]))
         return response(dict(groups=groups,reasons=['batch']))
     output=asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
-    assert sizes==[3,1]
+    assert sizes==[8,2]  # -610: BATCH_GROUPS=8
+    assert locked==[[],[]]  # -610: both first batches were sent before the first reply was checked (nothing locked yet)
     assert [a.attempt for a in output.attempts]==[1,2,3]
-    assert output.attempts[-1].sample_passed==4
+    assert output.attempts[-1].sample_passed==10
 
 
 def test_locked_rule_in_same_group_survives_a_peer_schema_error_and_mutation():
@@ -555,13 +560,14 @@ def test_total_call_cap_stops_before_another_network_request(monkeypatch):
 
 def test_failed_batch_does_not_stop_unrelated_later_groups_or_save_partial_result():
     value=request().model_copy(update={'sample':sample(['ALPHA A','BRAVO B','CHARLIE C','DELTA D'])})
-    seen=[]
+    seen,notes=[],[]
     def handler(req):
         data=json.loads(json.loads(req.content)['messages'][1]['content'])
         if 'current_rules' not in data:
             return response(dict(settings=settings(),reasons=['header']))
         group_ids=[group['group_id'] for group in data['message_groups']]
         seen.append(group_ids)
+        notes.append('repeated' in (data.get('validation_feedback') or {}))
         groups=[]
         for group in data['message_groups']:
             word=group['lines'][0]['message'].split()[0]
@@ -570,7 +576,11 @@ def test_failed_batch_does_not_stop_unrelated_later_groups_or_save_partial_resul
         return response(dict(groups=groups,reasons=['read']))
     with pytest.raises(InvalidProposalResponse,match='Full selected sample'):
         asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
-    assert seen==[['G001','G002','G003']]+[['G001']]*MAX_REPAIRS+[['G004']]+[['G001']]*(MAX_REPAIRS+1)
+    # -610: one batch of 4. The model answers the same request the same way, so an identical request is sent once more
+    # with a 'repeated' note and then left to the final review. That one keeps all its tries: its last one lets the
+    # server recover observed alarm frames (test_profile_alarm_recovery).
+    assert seen==[['G001','G002','G003','G004']]+[['G001']]*2+[['G001']]*(MAX_REPAIRS+1)
+    assert notes==[False,False,True,False,False]+[True]*(MAX_REPAIRS-1)
 
 
 @pytest.mark.parametrize('fail',[False,True])
@@ -664,3 +674,48 @@ def test_call_cap_returns_the_best_acceptable_snapshot_instead_of_failing(monkey
     output=asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
     assert len(calls)==2
     assert output.selection==dict(attempt=2,reason='repair_limit',total=10,passed=9)
+
+
+@pytest.mark.parametrize('stage',['settings','sample'])
+def test_a_kind_that_only_gets_cut_replies_fails_as_cut_not_as_a_sample_failure(stage):
+    """-610: when the newest reply was cut, the final failure says so (the screen shows the output-limit text),
+    instead of a settings or sample failure that never looked at a reply."""
+    value=request().model_copy(update={'sample':sample(['ALPHA A'])})
+    def handler(req):
+        data=json.loads(json.loads(req.content)['messages'][1]['content'])
+        if stage=='sample' and 'current_rules' not in data:
+            return response(dict(settings=settings(),reasons=['header']))
+        cut=completion();cut['choices'][0]['finish_reason']='length'
+        return httpx.Response(200,json=cut)
+    with pytest.raises(InvalidProposalResponse) as caught:
+        asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
+    assert (caught.value.stage,caught.value.reason)==(stage,'response_truncated')
+
+
+def test_reply_cut_at_the_output_limit_is_asked_again_in_halves():
+    """-610: a long-winded reply (a private model filled 8,000 tokens with reasons) is one failed try, not the end.
+    The batch is halved for the rest of the kind and the request carries a 'be short' instruction."""
+    words=['ALPHA','BRAVO','CHARLIE','DELTA','ECHO','FOXTROT']
+    value=request().model_copy(update={'sample':sample([word+' A' for word in words])})
+    seen,feedback=[],[]
+    def handler(req):
+        data=json.loads(json.loads(req.content)['messages'][1]['content'])
+        if 'current_rules' not in data:
+            if not feedback:
+                feedback.append(data.get('validation_feedback'))
+                cut=completion();cut['choices'][0]['finish_reason']='length'
+                return httpx.Response(200,json=cut)  # the settings reply is cut once too
+            feedback.append(data.get('validation_feedback'))
+            return response(dict(settings=settings(),reasons=['header']))
+        seen.append([group['group_id'] for group in data['message_groups']])
+        feedback.append(data.get('validation_feedback'))
+        if len(seen)==1:
+            cut=completion();cut['choices'][0]['finish_reason']='length'
+            return httpx.Response(200,json=cut)
+        return response(dict(groups=[dict(group_id=group['group_id'],rules=[dict(id='read',
+            regex='^'+re.escape(group['lines'][0]['message'].split()[0])+r' (?P<value>\w+)$',event_type='info')])
+            for group in data['message_groups']],reasons=['짧게']))
+    output=asyncio.run(impl(handler).generate(value,max_output_tokens=8000))
+    assert seen==[['G001','G002','G003','G004','G005','G006'],['G001','G002','G003'],['G004','G005','G006']]
+    assert feedback[1]['stage']=='output_limit' and feedback[3]['stage']=='output_limit'
+    assert [a.outcome for a in output.attempts][:2]==['schema_invalid','valid'] and output.attempts[-1].sample_passed==6

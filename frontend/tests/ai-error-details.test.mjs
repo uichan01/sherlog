@@ -36,7 +36,7 @@ test('legacy combined input errors remain explicitly uncertain',()=>{
  assert.match(info.description,/구분할 수 없/);assert.match(info.action,/표본.*캐시/)
 })
 test('truncated and incompatible model replies have distinct guidance',()=>{
- for(const [reason,expected] of [['response_truncated',/잘려/],['response_refused',/거부/],['response_envelope_invalid',/choices/]]){
+ for(const [reason,expected] of [['response_truncated',/출력 한도/],['response_refused',/거부/],['response_envelope_invalid',/choices/]]){
   const info=apiAiDiagnostic({code:'UNSUPPORTED_PROFILE',details:[{field:'ai.validation',reason}]},'profile')
   assert.match(info.description,expected)
  }
