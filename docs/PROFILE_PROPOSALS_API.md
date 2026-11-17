@@ -76,6 +76,19 @@ POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링�
 - 입력이 18,000(`INPUT_TOKENS`) 이하인지 **수정 호출마다** 다시 계산한다(-607 전: 입력+예약출력8,000≤30,000). 넘으면 표본/실패 원문을 몰래 잘라 계속하지 않고422 TOKEN_BUDGET_EXCEEDED로 종료한다. 수정 한도 후 검사 실패가 남으면422이며 DB에 초안을 저장하지 않는다.
 - 필수 값/형식 검사는 의미 정답 검사가 아니다. PM과 Submodule 구분, 레시피 의미, 선택 사항인 단위, 아직 관측하지 못한 이름·형식은 별도 검토/파일 평가가 필요하다.
 
+### 빠른 생성과 잘린 답 (-610)
+
+2026-11-17 · S15P31B107-610 · 금준영. 시연에서 생성이 1분 걸리던 것을 20초대로, 멘토 서버(0.1.10)의 `response_truncated` 실패를 이어지는 시도로 바꿨다.
+
+- **묶음 크기:** 규칙 호출 한 번에 문장 모양 최대 8개(`BATCH_GROUPS`, 전 3개)를 묻는다. 호출마다 약 1초의 고정 대기가 있어 적게 크게 묻는 편이 빠르다.
+- **첫 묶음 동시 전송:** 종류마다 처음 계획한 묶음 최대 6개(`EARLY_BATCHES`)를 한꺼번에 보낸다. 현재 규칙·잠긴 규칙 없이 보낸 요청이다. 답은 계획 순서대로 검사하고 이후 수정·마지막 점검은 그대로 하나씩 묻는다. 동시 호출은 세 종류 합쳐 최대 18개다. 이미 앞 묶음 규칙으로 읽힌 모양도 답을 받으므로 겹친 규칙은 기존 중복·가림 정리로 없앤다. 보낸 뒤 쓰지 않은 답(표본이 이미 다 읽혔거나 실패로 끝남)은 `aggregate_usage`에 들어가지 않는다.
+- **같은 요청 반복 금지:** 모델은 온도 0이라 같은 요청에 같은 답을 낸다. 실측에서 같은 틀린 수정이 다섯 번 왕복했다. 같은 묶음에서 이미 보낸 요청이 다시 만들어지면 피드백에 `repeated` 안내를 붙여 한 번 더 묻고, 그것도 보낸 적 있으면 그 묶음은 마지막 점검으로 넘긴다. 마지막 점검은 안내만 붙이고 시도를 다 쓴다: 마지막 시도에서 서버가 원문으로 확인한 알람 틀을 복구하기 때문이다(`test_profile_alarm_recovery`).
+- **잘린 답:** 출력 한도(8,000)에서 잘린 답은 생성 전체 실패가 아니라 실패한 시도 하나다(`outcome=schema_invalid`, usage 없음). 설정 단계는 "짧게" 피드백(`stage=output_limit`)으로 다시 묻고, 규칙 단계는 묶음이 둘 이상이면 반으로 나눠 앞 절반부터 묻는다. 그 종류의 이후 묶음도 줄어든 크기를 쓴다. 마지막 답이 잘린 채 실패하면 실패 이유가 `ai.validation=response_truncated`라 화면이 출력 한도를 원인으로 보인다. 전체 기간 자동 수정(`repair`)의 잘린 답은 전처럼 바로 실패한다.
+- **프롬프트:** reasons는 1~3개, 각 80자 이내, 규칙마다 쓰지 않는다. JSON은 들여쓰기 없이 한 줄.
+- **표본 자동 선택(FE):** 기본 프로파일(`builtin=latest`) 버전으로 모듈 파일 목록을 받아 그 파일 종류를 파일명 관례보다 먼저 쓴다. 전에는 `AGN_GSP_09`·`PHY_GAS01_09`처럼 관례 밖 이름이 "종류 미확인"으로 빠져, AI 후보의 파일 규칙에 없는 파일이 되어 전체 기간 시험이 `unknown_log_type`으로 실패했다. 기본 프로파일 목록을 못 받으면 전처럼 파일명만 본다.
+- **남은 한계:** AI가 쓰는 파일 이름 규칙은 표본에서 본 이름을 나열한다. 다른 날에 처음 나온 submodule 이름(예: 사건 때만 생기는 파일)은 그 프로파일로 "종류 모름"이 된다.
+- **실측:** 이 PC, OpenAI 직접 연결 gpt-4o, 시연 4차본 Module2 10/07(파일 310개, 표본 sequence 19·submodule 33·alarm 7 모양). 전체 22.3·23.5초(AI 호출 13~15초, 검증·전체 기간 시험 약 7초). 그날 8,102줄과 10/06 7,357줄 모두 미파싱·부분 0. 1회 비용 약 0.3달러(입력 약 10만·출력 약 5천 토큰). 같은 요청 반복을 막기 전 1회는 36.8초였다. GMS 경유·멘토 사내 서버는 측정하지 않았다.
+
 ### 원문으로 확인 가능한 필드와 일반화 검사
 
 - `ProposalInput.selected_pm`, `pm_aliases`, `target_date`는 BE의 기존 선택·등록 정보다. 상대 파일 정보와 함께 전달하며 절대 루트/자격증명은 넣지 않는다. Alarm은 다른 PM이 섞일 수 있어 선택 PM으로 덮지 않는다.
@@ -144,7 +157,7 @@ DATA는 알려진 SEMES LOT/wafer 자리에서 발견한 값을 같은 모양의
 | generate(request, max_output_tokens=8000) | 동일 입력으로 한 종류의 ParsingProfile JSON을 생성. 취소를 준수하고 모델·프롬프트 선택/보완은 AI가 담당 |
 | ProposalOutput | profile_json(최대 1MiB), model, prompt_version, reasons, usage, attempts/field_validation(선택) |
 | ProviderUsage 또는 null | 실제 제공된 input_tokens/output_tokens만 기록. 일부/전체 미제공은 null. 추정 샘플 토큰으로 채우지 않음 |
-| ProposalAttempt | attempt(종류 내1~32), phase(draft/settings/rules/final), group_ids(최대3), counted_input_tokens, usage, outcome(schema_invalid/sample_invalid/valid), sample_total/sample_passed. 원문 없음 |
+| ProposalAttempt | attempt(종류 내 1~64), phase(draft/settings/rules/final), group_ids(최대 8, -610 전 3), counted_input_tokens, usage, outcome(schema_invalid/sample_invalid/valid), sample_total/sample_passed. 원문 없음 |
 
 기존 비교 제공자는 세 종류를 순차, 현재 staged 제공자는 최대3개 병렬로 요청하며 **각 호출마다** 사전 입력이 18,000(`INPUT_TOKENS`) 이하인지 검사한다(-607 전: 전체 입력+예약 출력 8000≤30000). DATA UTF-8 바이트/3 추정치는 표본 선택에만 쓴다. 이 추정치를 모델 usage로 저장하거나 정확한 토큰 계산을 대신하지 않는다. 토큰 초과는 422 TOKEN_BUDGET_EXCEEDED이며 provider 생성 호출을 하지 않는다. 실제 제공 usage는 형식과 출력 토큰(≤ `max_tokens`)만 검사한다. 서버가 센 입력 토큰은 서버 토크나이저 값이라 실패 사유가 아니다(-607: 사내 모델이 앱 기준 22,000 이하 요청을 23,900으로 셌다). 생성·토큰 계산에서 발생한 원시 예외 메시지는 공개하지 않는다.
 
