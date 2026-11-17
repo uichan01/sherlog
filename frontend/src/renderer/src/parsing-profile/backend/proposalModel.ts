@@ -5,7 +5,7 @@ import {chooseSamples, proposalFileByteLimit, PROPOSAL_TOTAL_BYTES, type AutoFil
 import {apiAiDiagnostic,AiDiagnosticError,type AiDiagnostic} from '../../ai-errors/diagnostics.ts'
 import { explainError } from '../../components/error-info.ts'
 
-type Api = Pick<BackendApi,'getSettings'|'listCatalogFiles'|'proposeProfile'|'getProfileProposalProgress'|'validateProfile'|'cancelProfileProposal'>
+type Api = Pick<BackendApi,'getSettings'|'listProfiles'|'listCatalogFiles'|'proposeProfile'|'getProfileProposalProgress'|'validateProfile'|'cancelProfileProposal'>
 export const sampleKey = (file: {source_root:string;source_file:string}) => JSON.stringify([file.source_root,file.source_file])
 export const proposalKinds = ['sequence','submodule','alarm'] as const
 export const MAX_PROPOSAL_FILES = 500
@@ -209,10 +209,15 @@ export class ProposalModel {
       if(serial!==this.serial||this.disposed)return
       if(JSON.stringify(this.context(settings))!==this.signature)throw Error(messages.SOURCE_CHANGED)
       const sources:SampleSource[]=this.state.alarmConfigured?['module','alarm']:['module'],files:AutoFile[]=[]
+      // -610: the built-in profile's file types are the known type suggestedKind prefers. Without them AGN_GSP·PHY_GAS
+      // files stayed unknown and the generated candidate failed the full-period trial. No built-in: filenames only.
+      const profiles=await this.api.listProfiles({query:{limit:100}})
+      if(serial!==this.serial||this.disposed)return
+      const builtin=profiles.ok?profiles.data.items.find(p=>p.builtin==='latest')?.profile_version:undefined
       for(const source of sources){
         let cursor:string|undefined;const seen=new Set<string>()
         for(let pageNo=0;pageNo<10;pageNo++){
-          const page=unwrap(await this.api.listCatalogFiles({query:{module_id:this.logs.moduleId,target_date:this.logs.date,limit:500,...(source==='alarm'?{source:'alarm' as const}:{}),...(cursor?{cursor}:{})}}))
+          const page=unwrap(await this.api.listCatalogFiles({query:{module_id:this.logs.moduleId,target_date:this.logs.date,limit:500,...(source==='alarm'?{source:'alarm' as const}:builtin?{profile_version:builtin}:{}),...(cursor?{cursor}:{})}}))
           if(serial!==this.serial||this.disposed)return
           if(page.page.provisional||page.items.some(f=>source==='alarm'&&f.source_root!=='alarm'))throw Error('파일 목록 확정 실패')
           files.push(...page.items.map(f=>({...f,source})))
