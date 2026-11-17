@@ -175,7 +175,10 @@ def test_catalog_alarm_references_are_accepted_unchanged_by_proposal(prepared, t
         return
     assert result.status_code == 201, result.text
     record = result.json()
-    assert record['profile']['status'] == 'draft' and record['validation'] is None
+    assert record['profile']['status'] == 'validated' and record['validation']['full_trial']['can_approve']  # -611
+    approved = client.post('/api/profiles/approve', params={'profile_version': record['profile_version']},
+                           headers={'If-Match': result.headers['etag']})
+    assert approved.status_code == 200, approved.text  # -611: no second check before approval
     assert [request.sample.log_type for request in provider.requests] == ['sequence', 'submodule', 'alarm']
     assert record['generation']['samples']['alarm']['validation']['total'] == 1
     refs = record['generation']['sample_refs']
@@ -189,8 +192,12 @@ def test_selected_samples_generate_one_new_unapproved_draft_with_real_usage_meta
     result=post(client)
     assert result.status_code==201,result.text
     record=result.json();assert record['profile_version']=='candidate-v1'
-    assert record['profile']['status']=='draft' and record['profile']['source']=='llm'
-    assert record['validation'] is None and count(runtime)==1
+    # -611: stored with the full-period check the proposal already ran. This day has no readable alarm and a notes.txt,
+    # so it stays a draft with those warnings, exactly as validateProfile(full=true) leaves it (checked below).
+    assert record['profile']['status']=='draft' and record['profile']['source']=='llm' and count(runtime)==1
+    stored=record['validation'];assert stored['selection']=={'module_id':MODULE,'target_date':'20261006'}
+    assert stored['full_trial']['can_approve'] and stored['allow_alarm_unavailable'] is False
+    assert stored['warnings']==['ALARM_UNAVAILABLE_NOT_ACCEPTED','UNKNOWN_FILES']
     assert client.get(result.headers['location']).headers['etag']==result.headers['etag']
     assert result.headers['cache-control']=='no-store'
     assert [r.sample.log_type for r in provider.requests]==['sequence','submodule','alarm']
@@ -198,10 +205,15 @@ def test_selected_samples_generate_one_new_unapproved_draft_with_real_usage_meta
     assert generation['policy']['context_tokens']==30000 and generation['policy']['validation_max_lines']==200
     assert generation['sample_refs'][0]['source_root']=='Module1'
     assert all(ref['line_no']==1 for ref in generation['sample_refs'])
+    again=client.post('/api/profiles/validate',params={'profile_version':'candidate-v1'},headers={'If-Match':result.headers['etag']},
+                      json={'selection':stored['selection'],'allow_alarm_unavailable':False,'full':True}).json()
+    same=lambda v:{k:v[k] for k in ('report','selection','warnings','roots','files','allow_alarm_unavailable','full_trial')}
+    assert same(again)==same(stored)  # what validateProfile(full=true) computes now
     assert generation['samples']['sequence']['validation']['total']==1
     assert 'OK V1' not in json.dumps(generation)
     assert str(day) not in json.dumps([r.model_dump(mode='json') for r in provider.requests])
-    assert json.loads(runtime.profiles.repository.get('candidate-v1')['validation_json'])=={}
+    saved=json.loads(runtime.profiles.repository.get('candidate-v1')['validation_json'])
+    assert saved['_approval']['format']==2  # -611: a full-period stamp, as validateProfile(full=true) writes
 
 
 def test_full_period_failure_line_is_sent_to_ai_and_repaired_before_saving(prepared):

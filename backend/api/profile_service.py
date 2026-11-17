@@ -174,64 +174,75 @@ class ProfileService:
                 after = await self._scan(profile,body.selection,full=body.full)
                 if (before['tag'],before['signature']) != (after['tag'],after['signature']):
                     revalidation()
-                warnings = list(before['warnings'])
-                kinds = {item.log_type:item for item in report.log_types}
-                if any(name not in kinds for name in ('sequence','submodule')):
-                    warnings.append('REQUIRED_LOG_TYPE_MISSING')
-                if report.unknown_files:
-                    warnings.append('UNKNOWN_FILES')
-                if any(item.verdict=='partial' for item in report.log_types):
-                    warnings.append('PARTIAL_PARSE_COVERAGE')
-                if full_trial is not None:
-                    if full_trial.unparsed_lines or full_trial.partial_lines or full_trial.failed_files:
-                        warnings.append('FULL_PARSE_FAILURE')
-                    if full_trial.missing_metadata:
-                        warnings.append('FULL_METADATA_MISSING')
-                    if full_trial.can_approve and (full_trial.unparsed_lines or full_trial.partial_lines):
-                        warnings.append('PARTIAL_PROFILE_ACCEPTED')
-                    if any(name not in ('paired', 'range_cut', 'leading_orphan_end') and count
-                           for name, count in full_trial.pair_statuses.items()):
-                        warnings.append('FULL_EXECUTION_PAIR_REVIEW')
-                if 'alarm' not in kinds or kinds['alarm'].verdict == 'none' or kinds['alarm'].failed_files:
-                    warnings.append('ALARM_UNAVAILABLE_ACCEPTED' if body.allow_alarm_unavailable else 'ALARM_UNAVAILABLE_NOT_ACCEPTED')
-                debug_log.event('profile_validation', full=body.full, profile_source=profile.source, warnings=sorted(set(warnings)),
-                    found=dict(Counter(debug_log.code(file.log_type or 'unknown') for file in before['files'])),
-                    unknown_files=len(report.unknown_files), ambiguous_files=len(report.ambiguous_files),
-                    kinds=[dict(log_type=debug_log.code(item.log_type), files=item.files, total=item.total, passed=item.passed,
-                                verdict=item.verdict, continued=item.continued,
-                                failed=dict(Counter(debug_log.code(reason.split(':')[0]) for reason in item.failed_files.values())),
-                                unmatched={debug_log.code(reason): count for reason, count in item.unmatched.items()})
-                           for item in report.log_types],
-                    full_trial=None if full_trial is None else dict(files=full_trial.files, lines=full_trial.lines,
-                        unparsed=full_trial.unparsed_lines, partial=full_trial.partial_lines,
-                        failed_files=len(full_trial.failed_files), missing_metadata=sum(full_trial.missing_metadata.values()),
-                        can_approve=full_trial.can_approve))
-                validation = ProfileValidation(report=report,selection=before['selection'],
-                    checked_at=datetime.now(timezone.utc).isoformat().replace('+00:00','Z'),warnings=sorted(set(warnings)),
-                    roots=before['roots'],files=before['files'],allow_alarm_unavailable=body.allow_alarm_unavailable,
-                    full_trial=full_trial)
-                saved = validation.model_dump(mode='json')
-                saved['_approval'] = {'format':2 if body.full else 1,'rules':rules_digest(profile),'settings':before['tag'],
-                                      'signature':before['signature'],'max_lines':200}
-                def commit():
-                    with self.settings.guard:
-                        if self.settings.get()[1] != before['tag']:
-                            revalidation()
-                        def save(unit):
-                            current = row_for(unit,version);precondition(current,expected)
-                            if load_profile(current).status != 'approved':
-                                ready = (eligible(report,body.allow_alarm_unavailable)
-                                    and (profile.source != 'llm' or report_acceptable(report,allow_alarm=body.allow_alarm_unavailable))
-                                    and (full_trial is None or full_trial.can_approve))
-                                changed = profile.model_copy(update={'status':'validated' if ready else 'draft'})
-                                unit.execute('UPDATE parsing_profile SET profile_json=?,validation_json=? WHERE profile_version=?',
-                                    (encode_json(changed.model_dump(mode='json')),encode_json(saved),version))
-                            return record_tag(row_for(unit,version))
-                        return self.database.write(save)
-                tag = await self._finish(commit)
+                validation,saved = self.validation_record(profile,before,report,full_trial,body.allow_alarm_unavailable,body.full)
+                tag = await self._finish(self.validation_commit(version,expected,profile,before,saved,report,full_trial,
+                                                                body.allow_alarm_unavailable))
                 return validation, tag
             finally:
                 self.validating = False
+
+    def validation_record(self, profile, before, report, full_trial, allow_alarm_unavailable, full):
+        """The saved validation and its approval stamp for one scan, sample check and optional full trial.
+        -611: a proposal stores the same from the trial it already ran, so the screen does not run it again."""
+        warnings = list(before['warnings'])
+        kinds = {item.log_type:item for item in report.log_types}
+        if any(name not in kinds for name in ('sequence','submodule')):
+            warnings.append('REQUIRED_LOG_TYPE_MISSING')
+        if report.unknown_files:
+            warnings.append('UNKNOWN_FILES')
+        if any(item.verdict=='partial' for item in report.log_types):
+            warnings.append('PARTIAL_PARSE_COVERAGE')
+        if full_trial is not None:
+            if full_trial.unparsed_lines or full_trial.partial_lines or full_trial.failed_files:
+                warnings.append('FULL_PARSE_FAILURE')
+            if full_trial.missing_metadata:
+                warnings.append('FULL_METADATA_MISSING')
+            if full_trial.can_approve and (full_trial.unparsed_lines or full_trial.partial_lines):
+                warnings.append('PARTIAL_PROFILE_ACCEPTED')
+            if any(name not in ('paired', 'range_cut', 'leading_orphan_end') and count
+                   for name, count in full_trial.pair_statuses.items()):
+                warnings.append('FULL_EXECUTION_PAIR_REVIEW')
+        if 'alarm' not in kinds or kinds['alarm'].verdict == 'none' or kinds['alarm'].failed_files:
+            warnings.append('ALARM_UNAVAILABLE_ACCEPTED' if allow_alarm_unavailable else 'ALARM_UNAVAILABLE_NOT_ACCEPTED')
+        debug_log.event('profile_validation', full=full, profile_source=profile.source, warnings=sorted(set(warnings)),
+            found=dict(Counter(debug_log.code(file.log_type or 'unknown') for file in before['files'])),
+            unknown_files=len(report.unknown_files), ambiguous_files=len(report.ambiguous_files),
+            kinds=[dict(log_type=debug_log.code(item.log_type), files=item.files, total=item.total, passed=item.passed,
+                        verdict=item.verdict, continued=item.continued,
+                        failed=dict(Counter(debug_log.code(reason.split(':')[0]) for reason in item.failed_files.values())),
+                        unmatched={debug_log.code(reason): count for reason, count in item.unmatched.items()})
+                   for item in report.log_types],
+            full_trial=None if full_trial is None else dict(files=full_trial.files, lines=full_trial.lines,
+                unparsed=full_trial.unparsed_lines, partial=full_trial.partial_lines,
+                failed_files=len(full_trial.failed_files), missing_metadata=sum(full_trial.missing_metadata.values()),
+                can_approve=full_trial.can_approve))
+        validation = ProfileValidation(report=report,selection=before['selection'],
+            checked_at=datetime.now(timezone.utc).isoformat().replace('+00:00','Z'),warnings=sorted(set(warnings)),
+            roots=before['roots'],files=before['files'],allow_alarm_unavailable=allow_alarm_unavailable,
+            full_trial=full_trial)
+        saved = validation.model_dump(mode='json')
+        saved['_approval'] = {'format':2 if full else 1,'rules':rules_digest(profile),'settings':before['tag'],
+                              'signature':before['signature'],'max_lines':200}
+        return validation, saved
+
+    def validation_commit(self, version, expected, profile, before, saved, report, full_trial, allow_alarm_unavailable):
+        """The write of a validation_record; refused when the settings or the row changed since `before`/`expected`."""
+        def commit():
+            with self.settings.guard:
+                if self.settings.get()[1] != before['tag']:
+                    revalidation()
+                def save(unit):
+                    current = row_for(unit,version);precondition(current,expected)
+                    if load_profile(current).status != 'approved':
+                        ready = (eligible(report,allow_alarm_unavailable)
+                            and (profile.source != 'llm' or report_acceptable(report,allow_alarm=allow_alarm_unavailable))
+                            and (full_trial is None or full_trial.can_approve))
+                        changed = profile.model_copy(update={'status':'validated' if ready else 'draft'})
+                        unit.execute('UPDATE parsing_profile SET profile_json=?,validation_json=? WHERE profile_version=?',
+                            (encode_json(changed.model_dump(mode='json')),encode_json(saved),version))
+                    return record_tag(row_for(unit,version))
+                return self.database.write(save)
+        return commit
 
     async def approve(self, version, expected):
         async with self.operation():

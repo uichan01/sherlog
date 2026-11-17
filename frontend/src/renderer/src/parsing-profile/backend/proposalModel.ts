@@ -271,10 +271,11 @@ export class ProposalModel {
       const response=await this.api.proposeProfile({body:{name:s.name.trim(),version:s.version,samples:{module_id:this.logs.moduleId,target_date:this.logs.date,files:s.selected},instructions:s.instructions.trim(),progress_id:progressId}})
       if(serial!==this.serial||this.disposed)return null
       const record=unwrap(response)
-      if(!response.ok||!response.etag||!record.profile_version||record.profile.name!==s.name.trim()||record.profile.version!==s.version||record.profile.source!=='llm'||record.profile.status!=='draft'||record.validation!==null)throw Error('후보 응답 확인 실패')
+      if(!response.ok||!response.etag||!record.profile_version||record.profile.name!==s.name.trim()||record.profile.version!==s.version||record.profile.source!=='llm'||!['draft','validated'].includes(record.profile.status))throw Error('후보 응답 확인 실패')
       this.progressActiveId='';this.stopProgress()
       this.patch({progressPercent:90,progressStage:'전체 기간 시험 파싱',created:record.profile_version})
-      const validation=unwrap(await this.api.validateProfile({query:{profile_version:record.profile_version},if_match:response.etag,body:{selection:{module_id:this.logs.moduleId,target_date:this.logs.date},allow_alarm_unavailable:false,full:true}}))
+      // -611: the server stores the full-period check it already ran while generating; ask again only when it could not
+      const validation=record.validation?.full_trial?record.validation:unwrap(await this.api.validateProfile({query:{profile_version:record.profile_version},if_match:response.etag,body:{selection:{module_id:this.logs.moduleId,target_date:this.logs.date},allow_alarm_unavailable:false,full:true}}))
       if(serial!==this.serial||this.disposed)return null
       if(validation.selection.module_id!==this.logs.moduleId||validation.selection.target_date!==this.logs.date||!validation.full_trial)throw Error('시험 파싱 응답 불일치')
       this.patch({working:false,progressPercent:100,progressStage:'완료'});return record.profile_version

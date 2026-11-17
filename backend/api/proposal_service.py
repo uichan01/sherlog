@@ -77,6 +77,20 @@ class ProposalService:
                 changed()
             raise
 
+    async def _store_trial(self, row, profile, whole, trial):
+        """-611: store what validateProfile(full=true) would compute again (its 200-line check plus the full trial this
+        proposal already ran), so the screen does not read the whole period twice. A failure here only leaves the draft
+        unvalidated, as before -611: the screen then validates it itself."""
+        try:
+            report = await self.profiles.runner.run(whole['sample_jobs'],profile,whole['aliases'])
+            _,saved = self.profiles.validation_record(profile,whole,report,trial,False,True)
+            await self.profiles._finish(self.profiles.validation_commit(row['profile_version'],record_tag(row),profile,whole,
+                                                                       saved,report,trial,False))
+        except ApiError as error:
+            debug_log.event('proposal_validation_skipped', code=debug_log.code(error.code))
+            return row
+        return self.profiles.repository.get(row['profile_version'])
+
     async def _snapshot(self, body, profile=None):
         selection, module, settings, tag, roots, aliases = self.profiles._selection(Selection(module_id=body.samples.module_id, target_date=body.samples.target_date))
         selected = []
@@ -406,6 +420,7 @@ class ProposalService:
                     checked_scope = await self.profiles._scan(profile,before['selection'],full=True)
                     if checked_scope['tag'] != before['tag'] or checked_scope['signature'] != whole_signature:
                         changed()
+                    whole = checked_scope  # the scan the stored candidate's trial ran on
                 final = await self._snapshot(body,profile)
                 if final['signature'] != before['signature']:
                     changed()
@@ -462,6 +477,7 @@ class ProposalService:
                         return row
                     return self.profiles.database.write(save)
             row = await self.profiles._finish(commit)
+            row = await self._store_trial(row,profile,whole,trial)
             self._progress(body, 'completed', 100, status='completed')
             return public_record(row),record_tag(row)
         except TimeoutError:

@@ -89,6 +89,16 @@ POST /api/profiles/proposals(proposeProfile)의 파일 선택→DATA 샘플링�
 - **남은 한계:** AI가 쓰는 파일 이름 규칙은 표본에서 본 이름을 나열한다. 다른 날에 처음 나온 submodule 이름(예: 사건 때만 생기는 파일)은 그 프로파일로 "종류 모름"이 된다.
 - **실측:** 이 PC, OpenAI 직접 연결 gpt-4o, 시연 4차본 Module2 10/07(파일 310개, 표본 sequence 19·submodule 33·alarm 7 모양). 전체 22.3·23.5초(AI 호출 13~15초, 검증·전체 기간 시험 약 7초). 그날 8,102줄과 10/06 7,357줄 모두 미파싱·부분 0. 1회 비용 약 0.3달러(입력 약 10만·출력 약 5천 토큰). 같은 요청 반복을 막기 전 1회는 36.8초였다. GMS 경유·멘토 사내 서버는 측정하지 않았다.
 
+### 생성 결과에 전체 기간 검증을 함께 저장 (-611)
+
+2026-11-17 · S15P31B107-611 · 금준영.
+
+- proposeProfile은 후보를 저장한 뒤, 생성 중에 이미 한 전체 기간 시험 파싱과 그날 200줄 표본 검사로 validateProfile(full=true)와 같은 검증을 저장한다. 승인 도장(`_approval` format 2, 규칙 요약, 설정 태그, 파일 서명)도 같다.
+- 응답의 `validation`이 채워지고, 프로파일 상태는 그 검증에 따라 `validated`(승인 가능) 또는 `draft`(예: 알람 제외 동의가 필요)다. -611 전에는 늘 `draft`, `validation: null`이었다.
+- 화면은 `validation.full_trial`이 있으면 다시 검증하지 않고 바로 검토 화면으로 간다. 대신 서버가 200줄 표본 검사를 한 번 더 한다(약 1초). 실측(설치본과 같은 빌드, GMS gpt-4o, 시연 4차본 Module2 10/07): 생성 버튼부터 검토 화면까지 27.5·32.7초(-611 전 34.6·35.5초).
+- 이 저장이 실패하면(다른 검증이 진행 중, 설정 변경 등) 디버그 로그에 `proposal_validation_skipped`를 남기고 검증 없는 초안을 돌려준다. 화면은 전처럼 validateProfile을 부른다.
+- 승인 때는 전처럼 파일을 다시 조회해 저장한 서명과 비교한다. 생성 뒤 파일이 바뀌었으면 다시 검증을 요구한다.
+
 ### 원문으로 확인 가능한 필드와 일반화 검사
 
 - `ProposalInput.selected_pm`, `pm_aliases`, `target_date`는 BE의 기존 선택·등록 정보다. 상대 파일 정보와 함께 전달하며 절대 루트/자격증명은 넣지 않는다. Alarm은 다른 PM이 섞일 수 있어 선택 PM으로 덮지 않는다.
@@ -130,7 +140,7 @@ Sequence/Submodule은 각각 최소 1개, 전체 최대 500개다. Alarm은 선�
 
 source_file은 등록 root_dir 기준 상대 경로이며 카탈로그에서 선택 날짜의 실제 파일과 일치해야 한다. 절대 경로·부모 이동·역슬래시·다른 PM/날짜 참조를 거부한다. 실제 경계 밖 링크도 거부한다. 설정·파일의 크기/수정 시각/식별 정보/읽기 권한을 표본 선택과 저장 전에 대조한다.
 
-성공은 201 ProfileRecord·ETag·URL 인코딩한 상세 Location·Cache-Control: no-store다. name/version으로 DATA version_id를 사용한다. 승인·validated 상태로 승격하지 않고 **새 draft/llm**만 저장한다. validation_json은 빈 객체다. AI 제안을 사용하려면 별도로 validateProfile→approveProfile을 거친다. 중복 버전은 기존 값을 덮어쓰지 않고 409 RESOURCE_IN_USE다.
+성공은 201 ProfileRecord·ETag·URL 인코딩한 상세 Location·Cache-Control: no-store다. name/version으로 DATA version_id를 사용한다. 승인 상태로 저장하지 않는다. -611부터는 생성 때 한 전체 기간 시험과 200줄 표본 검사로 validateProfile(full=true)와 같은 검증(`_approval` 도장 포함)을 함께 저장해, 응답 프로파일은 그 검증에 따라 `validated` 또는 `draft`이고 `validation`이 채워진다(저장 실패 시 전처럼 draft·validation 없음). AI 제안을 사용하려면 approveProfile을 거친다(검증이 없거나 draft면 validateProfile 먼저). 중복 버전은 기존 값을 덮어쓰지 않고 409 RESOURCE_IN_USE다.
 
 ## DATA 샘플링과 검증
 
