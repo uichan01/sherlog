@@ -1,5 +1,4 @@
 """Bounded header-first generation with independently validated message rules."""
-import asyncio
 from collections import Counter
 import json
 import logging
@@ -13,7 +12,7 @@ from ai.toby.profile_patch import GeneratedRule
 from ai.toby.profile_patch import ProfilePatch, apply_scoped_patch, patch_scope
 from ai.toby.profile_provider import CHECK_WORKER, ProfileProposalProvider, _json
 from ai.toby.profile_prompt import build_patch_messages
-from ai.toby.profile_staged_prompt import (BATCH_GROUPS, EARLY_BATCHES, REPEATED, TRUNCATED, PROMPT_VERSION, RulesReply, SettingsReply,
+from ai.toby.profile_staged_prompt import (BATCH_GROUPS, REPEATED, TRUNCATED, PROMPT_VERSION, RulesReply, SettingsReply,
                                           rules_messages, settings_messages)
 from parsing.profile import ParsingProfile
 from parsing.profile import HeaderRule
@@ -52,7 +51,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
     generation_session=staticmethod(generation_session)
     parallel_kinds=True
     generation_policy=dict(max_calls_per_kind=MAX_GENERATION_CALLS,max_repairs_per_stage=MAX_REPAIRS,
-                           rule_batch_groups=BATCH_GROUPS,early_rule_batches=EARLY_BATCHES,final_review_passes=1,parallel_kinds=3,
+                           rule_batch_groups=BATCH_GROUPS,final_review_passes=1,parallel_kinds=3,
                            max_model_rows_per_group=MAX_MODEL_ROWS,token_budgeted_examples=True,
                            full_sample_validation=True,minimum_parse_percent=MIN_PARSE_PERCENT)
 
@@ -151,10 +150,9 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                      log_type=request.sample.log_type,selected_file_kinds=request.selected_file_kinds,
                      observed_submodules=request.observed_submodules)
         sample=request.sample.model_dump(mode='json')
-        unconsumed=set()  # -610: first rule calls already sent, reply not yet recorded; they count toward the call cap
 
-        async def call(messages,optional_groups=False,early=False):
-            if not early and len(attempts)+len(unconsumed)>=MAX_GENERATION_CALLS:  # early calls were counted when sent
+        async def call(messages,optional_groups=False):
+            if len(attempts)>=MAX_GENERATION_CALLS:
                 if choice.payload is not None:  # -566: keep the best >=90% snapshot instead of discarding it
                     raise _CallCap()
                 raise InvalidProposalResponse('Profile generation call limit exceeded', stage='call_limit',
@@ -277,41 +275,32 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                 return pending
 
             size=BATCH_GROUPS  # -610: halves after a reply is cut at the output limit
-            batch_plan=[(all_groups[start:start+size],False,None)
-                        for start in range(0,len(all_groups),size)]+[(None,True,None)]
-            # -610: each call waits ~1s plus its output, so asking the first batches one after another was most of the
-            # minute. They go out together now with no current rules; replies are checked below in plan order.
-            # shortcut: a reply left unread (sample already complete, or a failure) is not in aggregate_usage.
-            room=MAX_GENERATION_CALLS-len(attempts)
-            for index,(batch,final_review,_) in enumerate(batch_plan[:max(0,min(EARLY_BATCHES,len(batch_plan)-1,room))]):
-                task=asyncio.ensure_future(call(rules_messages(request,settings,batch,[],locked,None),early=True))
-                unconsumed.add(task)
-                batch_plan[index]=(batch,final_review,task)
-            for position,(batch,final_review,early) in enumerate(batch_plan):
+            batch_plan=[(all_groups[start:start+size],False)
+                        for start in range(0,len(all_groups),size)]+[(None,True)]
+            for position,(batch,final_review) in enumerate(batch_plan):
                 if batch is None:
                     if rules and checked is not None:
                         pending=unresolved(checked)
                         remaining=[group for group in all_groups if group['group_id'] in pending]
-                        batch_plan.extend((remaining[start:start+size],True,None)
+                        batch_plan.extend((remaining[start:start+size],True)
                                           for start in range(0,len(remaining),size))
                     continue
                 phase='final' if final_review else 'rules'
-                if early is None:  # an early reply already answers its whole batch
-                    if checked is not None:
-                        pending=unresolved(checked)
-                        batch=[group for group in batch if group['group_id'] in pending]
-                    if not batch:
-                        continue
-                    if len(batch)>size:  # planned before a cut reply shrank the size
-                        batch_plan.insert(position+1,(batch[size:],final_review,None))
-                        batch=batch[:size]
+                if checked is not None:
+                    pending=unresolved(checked)
+                    batch=[group for group in batch if group['group_id'] in pending]
+                if not batch:
+                    continue
+                if len(batch)>size:  # planned before a cut reply shrank the size
+                    batch_plan.insert(position+1,(batch[size:],final_review))
+                    batch=batch[:size]
                 feedback=None
                 sent=[]  # requests of this batch so far
                 for retry in range(MAX_REPAIRS+1):
                     # A formerly valid broad rule may fail on a later group.
                     # Include its owner in the bounded repair scope, rather than
                     # repeatedly editing only the rule it masks.
-                    if checked is not None and early is None:
+                    if checked is not None:
                         targets={group['group_id'] for group in batch}
                         conflicts={owners.get(issue.get('rule_id')) for issue in checked['issues']
                                    if row_owner.get((issue['source_file'],issue['line_no'])) in targets}
@@ -320,25 +309,20 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                     expected={group['group_id'] for group in batch}
                     current=[dict(group_id=owners[key],rule=rule.model_dump(mode='json'))
                              for key,rule in rules.items() if owners[key] in expected]
-                    if early is not None:
-                        content,usage,counted=await early
-                        unconsumed.discard(early)
-                        early=None
-                    else:
+                    messages=rules_messages(request,settings,batch,current,locked,feedback)
+                    if messages in sent:  # -610: say so once; if that was asked too, leave it to the final review
+                        feedback={**(feedback or {}),'repeated':REPEATED}
                         messages=rules_messages(request,settings,batch,current,locked,feedback)
-                        if messages in sent:  # -610: say so once; if that was asked too, leave it to the final review
-                            feedback={**(feedback or {}),'repeated':REPEATED}
-                            messages=rules_messages(request,settings,batch,current,locked,feedback)
-                            if messages in sent and not final_review:  # the final review's last try recovers alarms
-                                break
-                        sent.append(messages)
-                        content,usage,counted=await call(messages)
+                        if messages in sent and not final_review:  # the final review's last try recovers alarms
+                            break
+                    sent.append(messages)
+                    content,usage,counted=await call(messages)
                     cut=content is None
                     if cut:
                         record(phase,None,counted,'schema_invalid',sorted(expected))
                         if len(batch)>1:  # -610: ask about half now, the other half next
                             size=max(1,len(batch)//2)
-                            batch_plan.insert(position+1,(batch[size:],final_review,None))
+                            batch_plan.insert(position+1,(batch[size:],final_review))
                             batch=batch[:size]
                         feedback=TRUNCATED
                         continue
@@ -501,7 +485,4 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
             choice.finish()
             return output(choice.payload)
         finally:
-            for task in unconsumed:
-                task.cancel()
-            await asyncio.gather(*unconsumed,return_exceptions=True)
             await runner.close()

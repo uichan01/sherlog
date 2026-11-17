@@ -13,12 +13,10 @@ from parsing.validator import REQUIRED
 from parsing.proposal_fields import NUMBER
 
 PROMPT_VERSION='profile-proposal-v23-partial-coverage'
-# -610: groups per rule call. Each call costs ~1s of fixed latency on top of its output, so fewer bigger calls are
-# faster; a reply cut at the output limit halves it for the rest of that kind (profile_staged.generate).
-BATCH_GROUPS=8
-# -610: a kind's first rule batches go out together (their replies are still checked one by one, in order).
-# Bounded so 3 kinds never hold more than 18 calls open on a shared gateway or a small in-house server.
-EARLY_BATCHES=6
+# Groups per rule call, asked one after another. -610 tried 8 sent together for speed; -613 went back: long real
+# lines then lose examples to the input budget, and many open calls risk 429s on an in-house server.
+# A reply cut at the output limit halves it for the rest of that kind (profile_staged.generate).
+BATCH_GROUPS=3
 # -610: at temperature 0 the same request gets the same reply. Seen live: one wrong fix sent back five times.
 REPEATED='직전 요청과 같은 요청이다. 직전 답의 규칙이 같은 검증 실패를 냈다. failures의 uncaptured_variations·required_fixes가 가리키는 값을 이름 있는 그룹으로 캡처하도록 규칙을 바꾼다.'
 # -610: a long-winded model filled 8,000 output tokens mostly with `reasons`; ask for few, short ones.
