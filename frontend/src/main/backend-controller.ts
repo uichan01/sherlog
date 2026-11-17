@@ -6,6 +6,7 @@ import { prepareOperation, validResponse, OperationInputError, type InputIssue }
 import { saveTimelineCsv } from './timeline-export.ts'
 import type { TimelineExportResult } from '../shared/timeline-export.ts'
 import type { AiConnection } from './ai-connection.ts'
+import { code, debugLog, errorFields } from './debug-log.ts'
 
 type Options = { command: string; args: string[]; cwd: string; resultDirectory: string; startupMs?: number; shutdownMs?: number
   aiConnection?: () => AiConnection | null }
@@ -20,6 +21,18 @@ export function localError(code: string, status = 0, details: InputIssue[] = [])
 function proposalProgressId(input: unknown): string | null {
   const id = (input as { body?: { progress_id?: unknown } } | null)?.body?.progress_id
   return typeof id === 'string' && id ? id : null
+}
+
+/** Failures and state-changing calls only: polling reads (GET) that succeed would flood the file. BACKEND_NOT_READY
+ * is left out too: screens keep polling while the backend is down, and backend_start_failed/backend_exit already say why. */
+function traced(operationId: string, method: string | null, result: BackendResult<unknown>, started: number): BackendResult<unknown> {
+  if (result.ok ? method !== 'GET' : result.error?.code !== 'BACKEND_NOT_READY') {
+    // The backend's request_id (32 hex, also in its exception line); local errors carry a throwaway UUID.
+    const id = result.ok ? null : result.error?.request_id
+    debugLog('request', { op: code(operationId), method, status: result.status, ok: result.ok, code: result.ok ? null : code(result.error?.code),
+      request_id: typeof id === 'string' && /^[0-9a-f]{32}$/.test(id) ? id : null, ms: Date.now() - started })
+  }
+  return result
 }
 
 async function within(exit: Promise<void>, milliseconds: number): Promise<boolean> {
@@ -53,9 +66,11 @@ export class BackendController {
     const run: Run = { child, token, port: null, stopping: false, closed: false,
       exit: new Promise(resolve => { exited = resolve }), requests: new Set(), abortStartup: () => {} }
     this.run = run
+    const startedAt = Date.now()
     child.stderr.on('data', () => {}) // Drain diagnostics; never copy raw child output to renderer/logs.
     child.stdin.on('error', () => {})
-    child.once('close', () => {
+    child.once('close', (exitCode, signal) => {
+      debugLog('backend_exit', { code: exitCode, signal, stopping: run.stopping, ms: Date.now() - startedAt })
       run.closed = true
       exited()
       run.abortStartup()
@@ -76,6 +91,7 @@ export class BackendController {
         if (settled) return
         settled = true
         clearTimeout(timer)
+        debugLog(code ? 'backend_start_failed' : 'backend_ready', { code, stopping: run.stopping, ms: Date.now() - startedAt })
         if (code && !run.stopping && this.run === run) {
           this.status = { state: 'failed', code }
           this.force(run)
@@ -83,7 +99,7 @@ export class BackendController {
         resolve(this.getStatus())
       }
       run.abortStartup = () => finish(run.stopping ? null : 'BACKEND_EXITED')
-      child.once('error', () => finish('BACKEND_START_FAILED'))
+      child.once('error', error => { debugLog('backend_spawn_error', errorFields(error)); finish('BACKEND_START_FAILED') })
       timer = setTimeout(() => finish('BACKEND_START_TIMEOUT'), this.options.startupMs ?? 20_000)
       child.stdout.setEncoding('utf8')
       child.stdout.on('data', (chunk: string) => {
@@ -152,7 +168,7 @@ export class BackendController {
   }
 
   async invoke(operationId: string, input: unknown): Promise<BackendResult<unknown>> {
-    if (this.status.state !== 'ready' || !this.run) return localError('BACKEND_NOT_READY')
+    if (this.status.state !== 'ready' || !this.run) return traced(operationId, null, localError('BACKEND_NOT_READY'), Date.now())
     return this.transport(this.run, operationId, input)
   }
 
@@ -169,9 +185,10 @@ export class BackendController {
   }
 
   private transport(run: Run, operationId: string, input: unknown): Promise<BackendResult<unknown>> {
+    const started = Date.now()
     let prepared: ReturnType<typeof prepareOperation>
-    try { prepared = prepareOperation(operationId, input) } catch (error) { return Promise.resolve(localError('VALIDATION_ERROR', 422, error instanceof OperationInputError ? error.details : [])) }
-    if (!run.port || run.stopping || run.closed) return Promise.resolve(localError('BACKEND_NOT_READY'))
+    try { prepared = prepareOperation(operationId, input) } catch (error) { return Promise.resolve(traced(operationId, null, localError('VALIDATION_ERROR', 422, error instanceof OperationInputError ? error.details : []), started)) }
+    if (!run.port || run.stopping || run.closed) return Promise.resolve(traced(operationId, prepared.method, localError('BACKEND_NOT_READY'), started))
     return new Promise(resolve => {
       let done = false
       let timer: ReturnType<typeof setTimeout>
@@ -182,7 +199,7 @@ export class BackendController {
         clearTimeout(timer)
         run.requests.delete(req)
         if (progressId) this.proposals.delete(progressId)
-        resolve(result)
+        resolve(traced(operationId, prepared.method, result, started))
       }
       const req = request({ hostname: '127.0.0.1', port: run.port, path: prepared.path, method: prepared.method,
         agent: false, headers: { 'X-Sherlog-Session': run.token, ...(prepared.body === undefined ? {} : { 'Content-Type': 'application/json' }),
@@ -215,7 +232,8 @@ export class BackendController {
       if (progressId) this.proposals.set(progressId, () => { req.destroy(); finish(localError('REQUEST_CANCELLED')) })
       req.on('error', () => finish(localError('BACKEND_REQUEST_FAILED')))
       timer = setTimeout(() => { req.destroy(); finish(localError('BACKEND_REQUEST_TIMEOUT')) },
-        operationId === 'proposeProfile' ? 930_000 : operationId === 'createAnalysis' ? 130_000 : operationId === 'validateProfile' ? (JSON.parse(prepared.body || '{}').full ? 650_000 : 70_000) : 10_000)
+        operationId === 'proposeProfile' ? 930_000 : operationId === 'createAnalysis' ? 130_000 : operationId === 'validateProfile' ? (JSON.parse(prepared.body || '{}').full ? 650_000 : 70_000)
+          : operationId === 'discoverModules' ? 35_000 : 10_000) // -563: backend discovery limit is 30 s on slow shares
       req.end(prepared.body)
     })
   }

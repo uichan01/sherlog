@@ -197,6 +197,8 @@ class ExecutionService:
                                               'progress', 'created_at', 'started_at', 'finished_at')},
                   config=JobConfig(**{key: config[key] for key in JobConfig.model_fields}), issues=diagnostics(row).get('issues', []))
         coverage, file_count = self._coverage(unit, job, config)
+        excluded = unit.scalar("SELECT count(*) FROM log_file WHERE job_id=? AND log_type IS NOT NULL"
+                               " AND json_extract(parse_stats_json,'$.state')='failed'", (job_id,))
         rows = unit.fetchall("SELECT * FROM execution WHERE job_id=? AND execution_type='process' ORDER BY ordinal,execution_id LIMIT ?", (job_id, MAX_EVIDENCE + 1))
         if len(rows) > MAX_EVIDENCE:
             budget_exceeded()
@@ -211,14 +213,14 @@ class ExecutionService:
         stored = config.get('_lifecycle', {}).get('event_summary')  # -511: 완료 때 저장한 집계. 그 전에 끝난 작업은 다시 훑는다
         first_ts, last_ts, histogram = ((stored['first_ts'], stored['last_ts'], stored['alarm_histogram']) if stored is not None
                                         else self._event_summary(unit, job_id, job.config.observation_end))
-        tiles, unlinked = self._tiles(unit, job, executions, coverage)
+        tiles, unlinked, wafer_states = self._tiles(unit, job, executions, coverage)
         return JobSummary(job=job, day={'date': job.target_date, 'file_count': file_count,
             'first_ts': first_ts, 'last_ts': last_ts,
             'recipes': sorted({candidate.value for item in executions for candidate in item.attributes.recipe.candidates}),
             'unknown_files': config.get('_lifecycle', {}).get('unknown_files', [])}, coverage=coverage,
             execution_count=counts['executions'], incident_count=counts['incidents'], alarm_histogram=histogram,
             results_available=bool((job.config.mode == 'full' and job.status == 'completed') or counts['events'] or counts['executions'] or counts['incidents']),
-            wafer_tiles=tiles, unlinked_execution_count=unlinked, process_counts={
+            wafer_tiles=tiles, unlinked_execution_count=unlinked, wafer_states=wafer_states, excluded_file_count=excluded, process_counts={
                 'proc': sum(e.process_type == 'PROC' and e.pairing_status != 'orphan_end' for e in executions),
                 'post': sum(e.process_type == 'POST' and e.pairing_status != 'orphan_end' for e in executions),
                 'orphan_end': sum(e.pairing_status == 'orphan_end' for e in executions)})
@@ -317,13 +319,22 @@ class ExecutionService:
             process = nearest_process(chain)
             if process and process['execution_id'] in process_to_group:
                 warned.add(process_to_group[process['execution_id']])
+        # -568: lines left unread block grading only when one looks like an error. Stats saved before the
+        # count existed fall back to every partial/unparsed line, and alarm lines always count (alarm totals need them all).
+        blocked = {row['source_root'] for row in unit.fetchall('''SELECT DISTINCT source_root FROM log_file WHERE job_id=?
+            AND coalesce(json_extract(parse_stats_json,'$.stats.incomplete_errors'),
+                         json_extract(parse_stats_json,'$.stats.partial')+json_extract(parse_stats_json,'$.stats.unparsed'))>0''', (job.job_id,))}
+        def graded(c):  # a completed job has a complete catalog, so a partial root with only this issue lost only lines
+            return c['state'] in ('observed', 'no_files', 'out_of_scope') or (
+                c['state'] == 'partial' and c['source_root'] not in blocked | {'alarm'}
+                and {i['code'] for i in c['issues']} == {'FILE_PARSE_INCOMPLETE'})
         complete = (job.status == 'completed' and job.config.mode == 'full'
                     and ts_micros(job.config.observation_start) is not None and ts_micros(job.config.observation_end) is not None
                     and not any(issue.source_root is None for issue in job.issues)
-                    and all(c['state'] in ('observed', 'no_files', 'out_of_scope') for c in coverage)
-                    and all(c['stats'] is None or (c['stats']['partial'] == 0 and c['stats']['unparsed'] == 0) for c in coverage)
-                    and any(c['source_root'] == job.config.pm and c['state'] == 'observed' for c in coverage))
+                    and all(graded(c) for c in coverage)
+                    and any(c['source_root'] == job.config.pm and c['state'] in ('observed', 'partial') and graded(c) for c in coverage))
         tiles = dict(total=len(groups), interrupted=0, attention=0, clear=0, unknown=0)
+        states = {}
         for key, runs in groups.items():
             # Possible types in a parsing map do not prove required parts. BE 2
             # supplies its profile-based structural decision, not copied attrs.
@@ -349,7 +360,8 @@ class ExecutionService:
             else:
                 state = 'attention' if key in warned else 'clear'
             tiles[state] += 1
-        return tiles, unlinked
+            states[key] = state
+        return tiles, unlinked, states
 
     def invalidate(self, job_id):
         with self.guard:

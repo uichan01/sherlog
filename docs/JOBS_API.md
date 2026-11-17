@@ -31,7 +31,7 @@
 
 다른 모듈·날짜의 작업이 진행 중이어도 거절하지 않고 queued로 접수한다. 별도 큐 없이 analysis_job의 queued 행이 대기열이다. **실행은 full/process_index 합쳐 최대 3개**(`api.job_service.MAX_RUNNING`)이며, 빈 실행 자리를 created_at·job_id 순으로 채운다. 세 자리가 모두 사용 중이면 나머지는 대기하고, 한 작업이 완료·실패·취소되어 소유 실행기가 정리되면 가장 오래된 대기 작업을 시작한다. 실행기가 있으면 대기 작업의 stage는 `waiting_turn`, 실행기를 주입하지 않은 runtime에서만 `awaiting_executor`다. 대기 중 취소는 실행 없이 바로 cancelled다. 앱 종료(cancelled APP_SHUTDOWN)·비정상 종료 후 재기동(failed PROCESS_INTERRUPTED) 때 대기 작업도 실행 중 작업과 같이 종료 확정되며 이어서 실행하지 않는다. 대기 순번 필드는 없고 화면은 listJobs의 queued 상태를 created_at 순으로 정렬해 계산한다.
 
-각 작업은 별도 JobContext·취소 신호·파일 파이프라인과 DATA 작업자(분석당 1개)를 소유하며 진행률·파일·결과는 job_id로 구분한다. 하나의 취소·실패는 다른 작업에 전파하지 않는다. 실행을 예약한 뒤 queued→parsing 저장이 끝나기 전에도 그 job_id와 실행 자리를 예약해 중복 실행을 막는다. SQLite 쓰기는 기존 단일 writer에서 짧은 배치별로 직렬 처리하고, 파일 파싱·분석 계산은 작업 간에 겹쳐 수행한다. 동시에 CPU·디스크·메모리를 공유하므로 세 작업 전체의 처리 시간이 단일 실행 대비 3배 빨라진다는 보장은 없다. HTTP·DB 구조, 활성 작업 합계 10개와 중복 접수 규칙은 유지한다.
+각 작업은 별도 JobContext·취소 신호·파일 파이프라인과 DATA 작업자(혼자 돌면 최대 4개, 동시에 돌면 CPU 수를 실행 중 분석 수로 나눈 수, -552)를 소유하며 진행률·파일·결과는 job_id로 구분한다. 하나의 취소·실패는 다른 작업에 전파하지 않는다. 실행을 예약한 뒤 queued→parsing 저장이 끝나기 전에도 그 job_id와 실행 자리를 예약해 중복 실행을 막는다. SQLite 쓰기는 기존 단일 writer에서 짧은 배치별로 직렬 처리하고, 파일 파싱·분석 계산은 작업 간에 겹쳐 수행한다. 동시에 CPU·디스크·메모리를 공유하므로 세 작업 전체의 처리 시간이 단일 실행 대비 3배 빨라진다는 보장은 없다. HTTP·DB 구조, 활성 작업 합계 10개와 중복 접수 규칙은 유지한다.
 
 2026-11-10 -529 검증(Windows, Python 3.14.10): 실제 HTTP·SQLite 생명주기 검사에서 3개 동시 진행·접수 순 대기/보충·중복 디스패치 방지·작업별 취소/실패·전체 종료를 확인했다. 기본 실행기의 합성 로그를 세 날짜로 접수해 실제 DATA 파싱 뒤 BE 계산 구간이 겹치는지 확인했고, 완료 결과의 공정 시작 원문 파일명·Timestamp·행 번호와 FK를 job_id별로 대조했다. 한 분석을 취소해도 나머지 두 결과가 저장됐다. 작업·기본 실행기·파일·중단 복구·이력 회귀 138개(slow 포함)와 별도 병렬 실행/취소 2개가 통과했다. 실제 설비·목표 PC 대용량 성능·Electron 수동 동시 분석 조작은 별도다.
 
@@ -49,7 +49,7 @@ cd backend
 
 결과는 항상 새 job_id다. 당시 equipment_id·pm(로그 이름)·roots(그 설비의 알람 루트 포함)·같은 설비의 pm_aliases·policy·baselines·mode·Alarm 수락과 observation_start/end를 config_json에 고정한다. 작업 컬럼의 module_id·날짜·프로파일·상태·진행률은 JSON에 중복 저장하지 않는다. 응답(JobProgress·목록)은 module_id와 함께 접수 시점의 equipment_id·pm 사본을 표시용으로 준다. 모듈 이름·경로를 바꾸거나 모듈을 지워도 과거 작업은 당시 이름으로 보이고 같은 module_id로 이어진다. 최초 관측 범위와 파일 수·읽은 줄 수는 미확정 null이다. 설정을 바꿔도 과거 snapshot은 바뀌지 않는다.
 
-전용 Alarm 루트 접근 실패는 full의 allow_alarm_unavailable=true에서만 명시적 ALARM_UNAVAILABLE issue로 남기고 접수한다. process_index는 Alarm 접근을 수행하지 않는다. 필수 모듈 루트 실패는 빈 성공으로 대체하지 않는다. 날짜별 실제 파일 선택·다음 날 관측·필수 공정 파일 판단은 실행기(-84)가 수행한다.
+Alarm은 알람 경로에서만 읽는다. PM 경로 목록에 알람 모양 파일이 있어도 읽지 않는다(-578, 표본 검증과 같은 기준). 전용 Alarm 루트 접근 실패는 full의 allow_alarm_unavailable=true에서만 명시적 ALARM_UNAVAILABLE issue로 남기고 접수한다. process_index는 Alarm 접근을 수행하지 않는다. 필수 모듈 루트 실패는 빈 성공으로 대체하지 않는다. 날짜별 실제 파일 선택·다음 날 관측·필수 공정 파일 판단은 실행기(-84)가 수행한다.
 
 ## 상태와 실행기 포트
 
@@ -61,6 +61,7 @@ create_app(config, job_executor=executor) 또는 open_runtime(config, job_execut
 | --- | --- |
 | advance(status, stage, progress) | parsing→analyzing, 단계/진행률 보고. 역전·범위 밖 진행률 거부 |
 | put_file(JobFile) | 파일 상태·원래 DATA read_offset/line_count/ParseStats 보고. 확정 파일의 재작성/카운터 역전 거부 |
+| put_files([JobFile]) | put_file과 같은 검사로 여러 파일을 한 쓰기 트랜잭션에 등록. 하나라도 거부되면 아무것도 등록하지 않는다(-547) |
 | file_pipeline(limits=..., report_progress=False) | [BE 1 파일 단계](FILE_PIPELINE.md): snapshot 기반 metadata 선택·job 내 중복 파싱 방지·DATA 순차 저장·소유 worker 취소. 기본 실행기는 report_progress=True로 파일 커밋량을 보고한다. async with로 소유하며 BE 2 계산/완료는 호출하지 않음 |
 | catalog_complete(start, end) | 파일 열거 확정, 실제 관측한 로그 현지 시각 또는 null. 이후 새 파일 추가 거부 |
 | write_batch(callback) | 단일 writer 안에서 취소·terminal 확인 후 callback(unit, job_id) 실행. 오류는 배치 전체 롤백 |
@@ -118,6 +119,7 @@ S15P31B107-194에서 Windows의 실제 HTTP, 카탈로그·DATA 작업자와 SQL
 | 등록 루트 열거 거부 | 모듈 check 200 및 state=denied. 접수 403 ROOT_ACCESS_DENIED | 등록 루트 위치와 Windows 접근 권한 |
 | 날짜 하위 폴더 열거 거부 | 파일 목록 403 ROOT_ACCESS_DENIED. 접수 202 후 failed, 동일 코드와 source_root 보존 | 해당 날짜의 모듈 하위 폴더 권한 |
 | 필수 공정 파일 또는 미관측을 수락하지 않은 Alarm 파일 읽기 실패 | 접수 202 후 failed. 실패 파일은 FILE_PARSE_FAILED, 작업에는 REQUIRED_FILE_FAILED도 기록 | 상대 파일명·권한·다른 파일의 커밋된 부분 결과 |
+| 크기 상한(8MiB, `engine.MAX_FILE_BYTES`)을 넘는 파일(-513) | 접수 202 후 completed 및 has_issues=true. 그 파일만 FILE_TOO_LARGE로 실패하고 나머지 파일로 분석을 끝낸다. 작업 문제에도 FILE_TOO_LARGE(REQUIRED_FILE_FAILED 없음). Alarm 파일이면 Alarm coverage는 unavailable. 공정·하위 파일이 모두 상한을 넘으면 읽은 공정 파일이 없어 failed | 그 파일의 크기(이어 붙인 파일·덤프인지) |
 | 미관측을 수락한 Alarm 파일 읽기 실패 | 접수 202 후 completed 및 has_issues=true. 실패 파일은 FILE_PARSE_FAILED, Alarm coverage는 unavailable | 보존된 공정 결과와 별도로 Alarm 입력을 확인 |
 | 끝까지 읽었으나 부분 해석·미해석 행 존재 | 접수 202 후 completed 및 has_issues=true. parsed 파일의 통계를 보존하고 요약·사건 조회는 coverage=partial, FILE_PARSE_INCOMPLETE | 파싱 프로파일과 파일별 통계. 해석이 불완전한 Alarm 수치는 미관측으로 유지 |
 

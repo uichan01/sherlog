@@ -1,4 +1,5 @@
 """The session arrives over the parent's private input pipe, never argv."""
+from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal

@@ -6,6 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from api.catalog_worker import contained, identity
+from parsing import debug_log
 
 
 def probe(files):
@@ -40,6 +41,7 @@ def main():
     except (FileNotFoundError, NotADirectoryError):
         output = {'error': 'missing'}
     except Exception:
+        debug_log.exception('profile_probe_worker')
         output = {'error': 'unavailable'}
     sys.stdout.buffer.write(json.dumps(output, ensure_ascii=True).encode('ascii'))
 

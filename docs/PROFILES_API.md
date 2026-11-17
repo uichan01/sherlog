@@ -38,7 +38,7 @@ allow_alarm_unavailable은 명시적으로 보내야 한다. 스키마의 false 
 
 2026-11-04 보완: `report.log_types` 중 `verdict=partial`이 있으면 `warnings`에 `PARTIAL_PARSE_COVERAGE`를 추가한다. 원본 전체가 아니라 대표 파일·파일당 최대200줄을 검사한 결과이며 기존 승인 적격 정책은 유지한다. 미등록 메시지는 원문과 관측 헤더를 `unparsed`로 보존한다. 오류 표현/ERROR 헤더 레벨을 활용한 후보 분리는 파싱 성공이나 자동 AI 분석 완료를 뜻하지 않는다. [구현·검증 범위](PROFILE_STAGED_RESULTS.md#공정-인자와-미등록-메시지-보완)를 따른다.
 
-DATA `quick_check_files`로 표본 파일을 고른다: 종류·파일 이름 묶음(이름에서 숫자를 뗀 것)마다 가장 큰 파일 하나(종류당 최대 20개)와 종류를 모르는 파일 전부다(-257). 종류마다 첫 파일 하나만 고르던 때는 submodule이 늘 공정 파일이라 함수 줄을 확인하지 못했다. 고르는 파일이 바뀌어 표본 서명이 달라지므로, 이 변경 전에 검증만 하고 승인하지 않은 프로파일은 승인 전에 다시 검증해야 한다(승인된 프로파일은 그대로). 미분류 파일은 내용을 읽지 않고 unknown_files에 남긴다. 전용 alarm_root가 있으면 Alarm은 그 루트만 사용한다. PM 루트의 Sequence/Submodule을 전용 Alarm 루트의 파일로 대체하지 않는다.
+DATA `quick_check_files`로 표본 파일을 고른다: 종류·파일 이름 묶음(이름에서 숫자를 뗀 것)마다 가장 큰 파일 하나(종류당 최대 20개)와 종류를 모르는 파일 전부다(-257). 종류마다 첫 파일 하나만 고르던 때는 submodule이 늘 공정 파일이라 함수 줄을 확인하지 못했다. 고르는 파일이 바뀌어 표본 서명이 달라지므로, 이 변경 전에 검증만 하고 승인하지 않은 프로파일은 승인 전에 다시 검증해야 한다(승인된 프로파일은 그대로). 미분류 파일은 내용을 읽지 않고 unknown_files에 남긴다. Alarm은 알람 경로(모듈 alarm_root, 없으면 설비 alarm_roots)의 파일만 사용한다. 알람 경로가 없으면 PM 폴더에 알람 모양 파일(`YYYYMMDD.log`)이 있어도 Alarm 표본으로 쓰지 않고 Alarm 미관측(ALARM_UNAVAILABLE_*)으로 판정한다(-578). 분석(read_window)과 같은 기준이라, 검증을 통과한 뒤 분석이 ALARM_UNAVAILABLE로 멈추지 않는다. PM 루트의 Sequence/Submodule을 전용 Alarm 루트의 파일로 대체하지 않는다.
 
 `check_profile(..., max_lines=200, workers=2)`를 호출한다. 파일마다 처음 200개 물리 행까지만 읽는다. ProfileReport의 unknown_files·failed_files·review·shadowed_by·미매칭/시각 예시 등 DATA 필드를 삭제하거나 새 이름으로 바꾸지 않는다. 리포트의 total은 표본에서 DATA가 계산한 수치다. 전체 파일 행 수나 전체 파싱 성공률로 표시하지 않는다. files의 size/mtime도 전체 행 수를 뜻하지 않는다.
 
@@ -71,6 +71,8 @@ DATA check_profile/run_jobs에 선택적 cancel_event와 mp_context를 추가했
 ## AI 생성 프로파일 전체 기간 승인 검증 (2026-11-06)
 
 `POST /api/profiles/validate`에 `full: true`를 보내면 같은 선택 날짜의 모든 파일을 끝까지 시험 파싱한다. 기존 `report`는 대표 파일의 앞 200줄 표본이며, 새 `full_trial`은 전체 파일 수·검사 줄 수·미파싱/부분 파싱·읽기 실패·Run–End 짝·PROC 시작 메타데이터 누락을 구분해 반환한다. `file_captures`는 시간·모듈 파일명 캡처의 있음/없음 건수를 별도로 보여주며, 날짜별 파일처럼 캡처가 불필요한 형식도 있으므로 단독 실패 판정에 쓰지 않는다. 파일과 설정을 다시 확인하는 승인 서명도 전체 범위 기준으로 저장한다. AI 생성 프로파일(`source=llm`)은 `full_trial.can_approve=true`인 최신 검증이 있어야 승인된다. 실행 짝 이상은 실제 장애일 수 있으므로 자동 오류로 단정하지 않고 경고와 원문 ID를 보여준다. 승인 API는 동일 파일·설정 서명을 다시 검사한다. 수동 프로파일은 기존 빠른 검증 절차를 사용할 수 있다.
+
+`full_trial.kind_lines`(-579)는 로그 종류별 `{lines, unparsed, partial}`이다. 화면이 실패한 줄이 어느 종류에 있는지 보이는 데 쓴다. 이 필드가 생기기 전에 저장된 검증은 빈 값으로 읽는다.
 
 AI 생성의 전체 기간 시험 파싱은 실패할 때마다 `unparsed_lines`·`partial_lines`·필수 메타데이터 누락 건수와 실패 이벤트 ID를 회차별로 기록한다. 이벤트 ID는 실패 종류별 최대 1,000개를 보존하고 넘친 건수는 `failure_ids_truncated`로 표시한다. 전체 실패 ID의 `failure_fingerprints`도 남겨 표본으로 보존한 1,000개 밖의 변화까지 회차별로 비교할 수 있다. 최종 실패 시 요청 ID에 연결된 로컬 `profile-failures/<request_id>.json`의 `full_trial_attempts`에서 회차별 반복 실패를 확인할 수 있다. 성공한 프로파일에는 같은 이력이 내부 `generation_json.full_trial_attempts`로 저장된다. 원문 본문이나 LLM 응답은 이 진단에 저장하지 않는다. 재시도는 실패한 로그 종류만 대상으로 하고, 해당 종류에서도 실패 표본의 규칙만 범위 지정 패치로 바꾼다. 이미 통과한 규칙은 서버가 보존하며 패치 뒤 표본·전체 기간을 다시 검증한다. AI 제공자가 범위 지정 수정을 지원하지 않으면 전체 프로파일을 새로 생성해 덮지 않고 실패를 반환한다.
 

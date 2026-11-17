@@ -637,7 +637,7 @@ CREATE TABLE ai_analysis (
 -- PK・UNIQUE의 자동 인덱스와 중복 생성하지 않는 권장 인덱스 11개.
 CREATE INDEX ix_analysis_job_1 ON analysis_job (module_id, target_date, created_at);
 CREATE INDEX ix_parsed_event_2 ON parsed_event (job_id, ts, file_id, byte_offset);
-CREATE INDEX ix_parsed_event_3 ON parsed_event (job_id, execution_id, ts);
+CREATE INDEX ix_parsed_event_3 ON parsed_event (job_id, execution_id, ts) WHERE execution_id IS NOT NULL;
 CREATE INDEX ix_execution_4 ON execution (job_id, parent_execution_id, ordinal);
 CREATE INDEX ix_execution_5 ON execution (job_id, wafer_run_id);
 CREATE INDEX ix_execution_6 ON execution (baseline_id);

@@ -50,7 +50,7 @@ JobSummary.day는 DATA DaySummary와 같은 필드명이다. file_count는 **해
 
 DaySummary와 ProfileReport의 `unknown_files`는 파일 이름 규칙에 맞지 않아 읽지 않은 파일의 `source_file` 목록이며 기본값은 빈 배열이다. BE 1은 DATA가 반환한 목록을 API 응답에 보존하고, FE 1은 로그 선택·프로파일 검증 화면에서 미확인 파일을 확인할 수 있게 표시한다. 빈 목록을 파싱 오류 0건의 증거로 사용하지 않으며, ProfileReport.can_proceed만으로 이 목록을 숨기지 않는다. `file_count`·카탈로그의 `total_files`와 이 목록의 길이는 별도 값이다. 루트 접근 실패는 `403 ROOT_ACCESS_DENIED` 또는 경로 확인의 실패 상태·작업의 unavailable 근거로 제공하며, 성공한 빈 `unknown_files`로 대체하지 않는다.
 
-ParseStats의 `continued`는 앞 기록에 이어 붙인 물리 행 수이며 전체 행 수를 계산할 때 `ok + partial + unparsed`에 더한다. `blank`(-231)는 이벤트를 만들지 않은 빈 행 수이며, 넷에 더하면 읽은 원문 행 수(줄바꿈 없는 마지막 행 포함)다. LogTypeReport의 `continued`·`continued_examples`는 이어 붙인 행 수와 원문 예시다. 검증 리포트의 `total`은 이 행들을 제외한 기록 수이므로 성공률의 분모에 `continued`를 다시 더하지 않는다. BE 1은 이 값을 보존하고 FE 1은 파싱 통계와 검증 리포트의 집계 기준을 구분한다.
+ParseStats의 `continued`는 앞 기록에 이어 붙인 물리 행 수이며 전체 행 수를 계산할 때 `ok + partial + unparsed`에 더한다. `blank`(-231)는 이벤트를 만들지 않은 빈 행 수이며, 넷에 더하면 읽은 원문 행 수(줄바꿈 없는 마지막 행 포함)다. LogTypeReport의 `continued`·`continued_examples`는 이어 붙인 행 수와 원문 예시다. 검증 리포트의 `total`은 이 행들을 제외한 기록 수이므로 성공률의 분모에 `continued`를 다시 더하지 않는다. BE 1은 이 값을 보존하고 FE 1은 파싱 통계와 검증 리포트의 집계 기준을 구분한다. `incomplete_errors`(-568)는 부분 해석·미해석 행 중 ERROR 유형·오류 낱말·헤더 ERROR 레벨인 행 수다. 웨이퍼 판정(wafer_tiles)은 이 값이 0이면 못 읽은 행이 있어도 판정한다.
 
 최신 dev의 `frontend/src/renderer/src/log-selection/types.ts`와 mockAdapter.ts는 실제 로그 선택 화면에 쓰이지만 아직 HTTP 계약은 아니다. 다음 매핑을 후속 FE 어댑터에 적용한다. 기존 화면·타입을 이번 문서 작업에서 변경하지 않았다.
 
@@ -151,7 +151,7 @@ observed_facts/suspected_points의 각 항목은 text·evidence_refs와 선택�
 
 -69에서 아래 수동 프로파일 흐름을 구현했다. 호출·표본·동시성·오류의 실제 동작은 [프로파일 API](../PROFILES_API.md)를 따른다. 프로파일의 name/version/status/source는 DATA ParsingProfile에 한 번만 저장한다. profile_version은 DATA version_id다. 초안의 규칙을 수정하면 검증 상태를 무효화하고 draft로 되돌린다. 검증 성공 시 validated로 바꾸고, 승인 API만 approved로 바꿀 수 있다. 승인 직전에 규칙 ETag·샘플 루트 설정·파일 size/mtime와 검증 범위가 같고 can_proceed가 true인지 확인한다. 변경됐으면 409 REVALIDATION_REQUIRED이다. 승인 규칙은 덮어쓰지 않고 새 버전으로 등록한다. 승인된 규칙의 재검증은 새 리포트를 반환만 하며 과거 승인 근거를 덮어쓰지 않는다.
 
--70에서 AI 프로파일 제안의 BE 파이프라인과 주입 계약을 구현했다. 실제 AI 제공자는 아직 없으며 기본 runtime은 503이다. 아래 동작의 BE 계약 테스트는 테스트용 제공자로 실행했고 실제 AI 호출 성공을 뜻하지 않는다. [제안 API](../PROFILE_PROPOSALS_API.md)를 따른다. AI 프로파일 제안은 작업 큐 테이블을 새로 만들지 않고 최대 120초의 제한된 동기 호출로 제안한다. 프로파일이 없는 새 형식에서는 사용자가 각 샘플 파일의 log_type(sequence/submodule/alarm)을 지정하고 종류마다 최소 1개를 선택한다. 파일명을 보고 확정 분류한 것으로 취급하지 않는다. UI는 HTTP 대기 상태를 표시한다. 성공한 새 draft만 저장하고 생성 근거를 generation_json에 남긴다. 실패는 503/504 또는 검증 422다. 프로파일을 다시 제안하면 새 name/version 조합을 요청한다. 생성 실패를 진행 중 analysis_job으로 위장하지 않는다. 작업형 비동기 생성이 꼭 필요해지면 별도 설계한다.
+-70에서 AI 프로파일 제안의 BE 파이프라인과 주입 계약을 구현했다. 실제 AI 제공자는 아직 없으며 기본 runtime은 503이다. 아래 동작의 BE 계약 테스트는 테스트용 제공자로 실행했고 실제 AI 호출 성공을 뜻하지 않는다. [제안 API](../PROFILE_PROPOSALS_API.md)를 따른다. AI 프로파일 제안은 작업 큐 테이블을 새로 만들지 않고 최대 120초의 제한된 동기 호출로 제안한다. 프로파일이 없는 새 형식에서는 사용자가 각 샘플 파일의 log_type(sequence/submodule/alarm)을 지정하고 Sequence·Submodule은 최소 1개를 선택한다. Alarm은 알람 파일이 있을 때만 고른다(-572, 없으면 알람 규칙 없는 후보). 파일명을 보고 확정 분류한 것으로 취급하지 않는다. UI는 HTTP 대기 상태를 표시한다. 성공한 새 draft만 저장하고 생성 근거를 generation_json에 남긴다. 실패는 503/504 또는 검증 422다. 프로파일을 다시 제안하면 새 name/version 조합을 요청한다. 생성 실패를 진행 중 analysis_job으로 위장하지 않는다. 작업형 비동기 생성이 꼭 필요해지면 별도 설계한다.
 
 정상 기준은 완료된 process 표본과 포함/제외 사유, 항목별 범위 정책만 입력받는다. 클라이언트의 평균·표준편차·임의 baseline_id/version은 받지 않는다. 서버가 통계를 계산하고 version과 baseline_id를 배정한다. PM·recipe·process_type·profile_version이 맞아야 하며 포함 표본이 최소 1개여야 한다. 정상으로 확인한 표본 선택은 사용자의 판단이고 API가 로그에 없는 정상 원인을 확정하지 않는다.
 
@@ -198,7 +198,7 @@ P1 모듈 비교는 2~6개의 `(job_id,recipe,process_type)` 공정군이다. �
 | 503 | NOT_READY | lifespan 미시작 또는 주입한 runtime이 준비되지 않음 |
 | 404 / 503 | ROOT_NOT_FOUND / ROOT_UNAVAILABLE, REQUEST_CANCELLED | 카탈로그 기준 폴더 없음 / 경로 조회 실패 또는 연결 취소. 빈 성공 목록으로 대체하지 않음 |
 
-ErrorResponse는 오류 종류마다 다른 형태를 만들지 않는다. details는 `{field,reason}` 배열이다. 기존 리소스 안내는 field=`job_id` 또는 `analysis_id`, reason에 ID를 넣는다. 실패 응답 예시는 [EXAMPLES.json](EXAMPLES.json)을 따른다. 404/403/409는 선택 프로파일/기준 등 중첩 참조를 확인하는 API에도 적용된다.
+ErrorResponse는 오류 종류마다 다른 형태를 만들지 않는다. `message`는 무슨 일이 났는지, `action`(-569)은 사용자가 다음에 할 일이다. `action`은 `backend/api/errors.py`의 `ACTIONS` 표에서 코드별 기본값을 쓰고, 원인을 아는 호출부는 직접 넘긴다. 사용자가 할 수 있는 일이 없는 코드(로컬 보안 경계·프로토콜 오용)는 null이다. `QUERY_BUDGET_EXCEEDED`는 `details`에 `{field:'budget', reason}`으로 원인을 담는다: `size_limit`(목록·결과가 한도보다 큼), `query_timeout`(결과 DB 조회 시간 초과), `path_timeout`(경로 조회 시간 초과, 주로 공유 폴더), `sample_timeout`(표본 파일 읽기 시간 초과), `source_timeout`(원문 로그 읽기 시간 초과), `validation_timeout`(프로파일 검증 시간 초과), `trial_timeout`(전체 기간 시험 파싱 시간 초과). AI 표본 용량 초과는 기존 `{field:'samples.files', reason:'sample_read_budget'}`를 유지한다. details는 `{field,reason}` 배열이다. 기존 리소스 안내는 field=`job_id` 또는 `analysis_id`, reason에 ID를 넣는다. 실패 응답 예시는 [EXAMPLES.json](EXAMPLES.json)을 따른다. 404/403/409는 선택 프로파일/기준 등 중첩 참조를 확인하는 API에도 적용된다.
 
 이력 삭제는 terminal 작업만 허용한다. 학습 표본·설정 참조와 진행 중 AI를 먼저 확인하고 막힌 참조를 409로 알린다. 삭제 가능하면 조회 규칙의 순서로 모든 DB 관계를 한 트랜잭션에서 지우고 실패 시 롤백한다. 원본 로그는 삭제하지 않는다. 보관 건수 정리는 같은 보존 검사를 통과하는 오래된 결과만 대상으로 하고, 설정에서 선택 중인 프로파일/기준이나 학습 작업을 강제 삭제하지 않는다.
 

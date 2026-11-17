@@ -226,26 +226,31 @@ def test_values_under_other_names_are_flagged(rule_id, group, other):
 
 
 @pytest.mark.parametrize(
-    "line",
+    "line, rule_id, review",
     [
-        "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT003_PJ2@261006182241/Module1/RUN/Process/Module1/Process"
-        "/TEST/TEST_RCP_03.rcp DUMMYLOT003.A03 DUMMYLOT003 15 1 mode.",  # 인자가 하나 더 붙음
-        "[FUNC_FNC_POST] ===> Run PROCESS  [(@RMS@)]_PJ2@261006182241/Module1/RUN/Process/Module1/Process"
-        "/TEST/TEST_ISD_01.rcp mode.",  # Job 번호 모양이 다른 POST(LOT 자리에 `_`만 남음)
-        "[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]PJ2@261006182241/Module1/RUN/Process/Module1/Process"
-        "/TEST/TEST_RCP_03.rcp mode.",  # LOT·웨이퍼가 빠진 PROC. 웨이퍼 없는 규칙은 POST에만 쓴다
-        "[FUNC_FNC_PROC] ===> End PROCESS mode [SUCCESS]",
+        # -571: a Run PROCESS line no shaped rule fits now opens a process through process_run_other (v11), so the
+        # process is no longer dropped; its columns are empty, so the review still asks for a closer rule.
+        ("[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]DUMMYLOT003_PJ2@261006182241/Module1/RUN/Process/Module1/Process"
+         "/TEST/TEST_RCP_03.rcp DUMMYLOT003.A03 DUMMYLOT003 15 1 mode.",  # 인자가 하나 더 붙음
+         "process_run_other", "missing:recipe"),
+        ("[FUNC_FNC_POST] ===> Run PROCESS  [(@RMS@)]_PJ2@261006182241/Module1/RUN/Process/Module1/Process"
+         "/TEST/TEST_ISD_01.rcp mode.",  # Job 번호 모양이 다른 POST(LOT 자리에 `_`만 남음)
+         "process_run_other", "missing:recipe"),
+        ("[FUNC_FNC_PROC] ===> Run PROCESS  [(@RMS@)]PJ2@261006182241/Module1/RUN/Process/Module1/Process"
+         "/TEST/TEST_RCP_03.rcp mode.",  # LOT·웨이퍼가 빠진 PROC. 웨이퍼 없는 규칙은 POST에만 쓴다
+         "process_run_other", "missing:recipe"),
+        ("[FUNC_FNC_PROC] ===> End PROCESS mode [SUCCESS]", "function_end", "process_as_function"),
     ],
 )
-def test_process_line_read_as_function_is_flagged(tmp_path, line):
+def test_process_line_read_as_function_is_flagged(tmp_path, line, rule_id, review):
     # 공정 규칙이 놓친 공정 줄을 일반 함수 규칙이 받으면 ②에서 공정이 통째로 빠지는데 성공률은 그대로다(silent fail)
     path = tmp_path / "FUNC_FNC_PROC_18.log"
     path.write_bytes((DAY / path.name).read_bytes() + HEAD + line.encode() + b"\r\n")
     _, types = report_of([submodule_job(path)])
     t = types["submodule"]
     flagged = [r for r in t.rules if r.review]
-    assert len(flagged) == 1 and flagged[0].rule_id in ("function_run", "function_end")
-    assert flagged[0].review == ["process_as_function"] and flagged[0].examples[0].message == line
+    assert len(flagged) == 1 and flagged[0].rule_id == rule_id
+    assert flagged[0].review == [review] and flagged[0].examples[0].message == line
     assert t.verdict == "partial" and t.passed == t.total - 1
 
 
@@ -366,11 +371,12 @@ def test_nul_bytes_from_a_crash_are_shown_with_a_reason(tmp_path):
 
 
 def test_lines_glued_by_continuation_are_counted_and_shown(tmp_path):
-    # continuation은 줄 머리가 안 맞는 줄을 앞 기록에 붙인다. ( 파일.cpp )만 빠진 에러 줄도 붙어 성공률로는 안 보인다
+    # continuation은 줄 머리가 안 맞는 줄을 앞 기록에 붙인다. 머리가 깨진 에러 줄도 붙어 성공률로는 안 보인다
+    # (-565: v10부터 ( 파일.cpp )만 빠진 줄은 정상 머리말이라, 모듈 괄호가 없는 줄로 예를 든다)
     def glue(types):
         types["submodule"]["continuation"] = True
 
-    hidden = "[2026/10/06 18:03:58.900][Module1] ERROR : Sensor Read Error"
+    hidden = "[2026/10/06 18:03:58.900] ERROR : Sensor Read Error"
     path = tmp_path / "Submodule98_18.log"
     path.write_bytes(HEAD + b"subfunction1 Start.\r\n" + hidden.encode() + b"\r\n" + HEAD + b"subfunction1 End.\r\n")
     _, types = report_of([submodule_job(path)], edited(glue))

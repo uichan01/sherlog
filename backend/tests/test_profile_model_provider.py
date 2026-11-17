@@ -11,6 +11,7 @@ from api.proposal_provider import MAX_REPAIRS, InvalidProposalResponse, Proposal
 from ai.toby.profile_prompt import PROMPT_VERSION, build_messages
 from ai.toby.profile_provider import ProfileProposalProvider
 from ai.toby.profile_staged import StagedProfileProposalProvider
+from api.proposal_provider import ProposalProviderFailure
 from parsing.sampling import LogSample, SampleLine, ShapeCount
 from test_profile_proposals import body, count, post
 from test_profiles_api import error, profile, running
@@ -114,6 +115,25 @@ def test_invalid_schema_diagnostics_never_log_model_text_or_extra_key(caplog):
     assert KEY not in caplog.text and 'private raw sample' not in caplog.text
 
 
+def test_server_input_count_over_our_budget_still_accepts_a_complete_reply():
+    """-607: a mentor's private model counted 23,900 input tokens for a request we counted within budget and
+    answered completely. The server's tokenizer is not ours; that reply is kept."""
+    data = completion()
+    data['usage'] = dict(prompt_tokens=23900, completion_tokens=6034, total_tokens=29934)
+    output = asyncio.run(provider(lambda req: httpx.Response(200, json=data)).generate(request(), max_output_tokens=8000))
+    assert (output.usage.input_tokens, output.usage.output_tokens) == (23900, 6034)
+
+
+def test_profile_calls_send_at_most_the_input_budget():
+    """-607: our own count of one call stays at or under 18,000, leaving room for a server that counts more."""
+    from api.proposal_provider import INPUT_TOKENS, ProposalBudgetExceeded
+    assert INPUT_TOKENS == 18_000
+    calls = []
+    with pytest.raises(ProposalBudgetExceeded):
+        asyncio.run(provider(calls.append, counter=lambda model, messages: INPUT_TOKENS + 1).generate(request(), max_output_tokens=8000))
+    assert not calls
+
+
 @pytest.mark.parametrize('fault', ['length', 'refusal', 'tool_calls', 'empty', 'bad-json', 'duplicate',
     'extra', 'approved', 'wrong-kind', 'wrong-name', 'bad-regex', 'usage-over', 'usage-bool', 'usage-negative'])
 def test_invalid_completion_never_becomes_a_candidate(fault):
@@ -141,9 +161,35 @@ def test_invalid_completion_never_becomes_a_candidate(fault):
         calls.append(req)
         return httpx.Response(200, json=data)
     impl = provider(handler)
-    with pytest.raises(InvalidProposalResponse):
+    with pytest.raises(InvalidProposalResponse) as raised:
         asyncio.run(impl.generate(request(), max_output_tokens=8000))
     assert len(calls) == (MAX_REPAIRS + 1 if fault in {'bad-json', 'duplicate', 'extra', 'approved', 'wrong-kind', 'wrong-name', 'bad-regex'} else 1)
+    # -607: a broken reply names the part that broke
+    part = {'tool_calls': 'tool_calls', 'empty': 'content_empty', 'usage-over': 'output_over',
+            'usage-bool': 'usage_invalid', 'usage-negative': 'usage_invalid'}.get(fault)
+    if part:
+        assert (raised.value.reason, raised.value.detail) == ('response_envelope_invalid', part)
+
+
+@pytest.mark.parametrize('change,part', [
+    (lambda d: d.update(choices=[]), 'choices'),
+    (lambda d: d['choices'][0].update(finish_reason='eos'), 'finish_reason:eos'),
+    (lambda d: d['choices'][0].update(finish_reason=None), 'finish_reason:null'),
+    (lambda d: d['choices'][0].update(finish_reason='stop; DROP'), 'finish_reason:other'),
+    (lambda d: d['choices'][0]['message'].update(content='', reasoning_content='thinking...'), 'reasoning_only'),
+])
+def test_broken_reply_part_reaches_the_public_error(change, part):
+    """-607: the part is a fixed code the error details accept (server text never passes through)."""
+    from api.proposal_diagnostics import ENVELOPE
+    data = completion()
+    change(data)
+    with pytest.raises(InvalidProposalResponse) as raised:
+        asyncio.run(provider(lambda req: httpx.Response(200, json=data)).generate(request(), max_output_tokens=8000))
+    assert (raised.value.reason, raised.value.detail) == ('response_envelope_invalid', part)
+    assert ENVELOPE.fullmatch(part)
+    with pytest.raises(InvalidProposalResponse) as html:
+        provider(lambda req: None)._envelope(b'<html>busy</html>', 8000)
+    assert html.value.detail == 'not_json'
 
 
 def test_unreported_usage_stays_null():
@@ -159,7 +205,7 @@ def test_http_failures_are_not_retried_and_do_not_echo_server_text(status):
     def handler(req):
         calls.append(req)
         return httpx.Response(status, text=KEY, headers={'Location': 'https://other/private'})
-    with pytest.raises(RuntimeError) as raised:
+    with pytest.raises(ProposalProviderFailure) as raised:
         asyncio.run(provider(handler).generate(request(), max_output_tokens=8000))
     assert len(calls) == 1 and KEY not in str(raised.value)
 
@@ -215,7 +261,9 @@ def test_existing_api_samples_generates_validates_and_saves_unapproved_draft(run
     assert all(call['context']['selected_pm']=='Module1' and call['context']['target_date']=='20261006' for call in calls)
     assert all(call['message_groups'][0]['lines'] for call in calls)
     assert value['profile']['status'] == 'draft' and value['profile']['source'] == 'llm'
-    assert value['validation'] is None and count(runtime) == 1
+    # -611: the proposal stores its full-period check; this day has no readable alarm and an unknown file, so a draft
+    assert value['validation']['full_trial']['can_approve'] and count(runtime) == 1
+    assert value['validation']['warnings'] == ['ALARM_UNAVAILABLE_NOT_ACCEPTED', 'UNKNOWN_FILES']
     assert client.get(response.headers['location']).json() == value
     assert all(v == PROMPT_VERSION for v in value['generation']['prompt_version'].values())
     assert all(v['validation']['passed'] == 1 for v in value['generation']['samples'].values())

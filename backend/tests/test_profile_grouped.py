@@ -27,6 +27,22 @@ def test_source_templates_ignore_model_text_and_preserve_optional_argument_frame
     assert re.match(rule['regex'],'[UNIT_A] Run TASK_A arg1 arg2 mode.').group('args') == 'arg1 arg2'
 
 
+def test_empty_named_capture_is_a_template_slot_like_a_filled_one():
+    """-606: alarm RCV lines carry `By:` empty or filled. One rule reads both, so there must be one template."""
+    rule = dict(id='rcv', regex=r'^\[RCV\]\[(?P<alarm_id>\d+)\]\[By:(?P<by>[^,]*), RID:(?P<rid>\d+)->Clear\]$',
+                template='WRONG MODEL TEMPLATE', event_type='info')
+    profile = candidate([rule],header=dict(regex=r'^\[(?P<ts>[^\]]+)\]\s*',ts_format='%Y-%m-%d %H:%M:%S'))
+    for messages in (['[RCV][0160722][By:, RID:0002->Clear]', '[RCV][0004102][By:admin, RID:0031->Clear]'],
+                     ['[RCV][0004102][By:admin, RID:0031->Clear]', '[RCV][0160722][By:, RID:0002->Clear]']):
+        rows = sample(messages)
+        compiled, issues = compile_templates(profile,rows)
+        assert not issues, issues
+        assert compiled.log_types[0].rules[0].template == '[RCV][<*>][By:<*>, RID:<*>->Clear]'
+        checked = check_sample(rows,compiled)
+        assert checked['complete'],checked['issues']
+    assert re.match(rule['regex'],'[RCV][0160722][By:, RID:0002->Clear]').group('by') == ''
+
+
 def test_different_constant_frames_require_a_rule_split_not_a_wider_template():
     rule = dict(id='mixed',regex=r'^(?:BEGIN|FINISH) (?P<value>\w+)$',template='<*>',event_type='info')
     profile = candidate([rule],header=dict(regex=r'^\[(?P<ts>[^\]]+)\]\s*',ts_format='%Y-%m-%d %H:%M:%S'))

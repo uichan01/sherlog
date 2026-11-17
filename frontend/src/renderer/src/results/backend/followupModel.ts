@@ -1,12 +1,14 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
+import {aiDiagnostic,apiAiDiagnostic,AiDiagnosticError,diagnosticText,type AiDiagnostic} from '../../ai-errors/diagnostics.ts'
 import type { ApiIncidentDetail, ApiIncidentSummaryPage, ApiAnalysis, ApiAnalysisSummaryPage, ApiAnalysisCreate, ApiExecution, ApiParsedEvent, BackendOperations } from '../../../../shared/api-types.ts'
+import { explainError } from '../../components/error-info.ts'
 
 export type IncidentQuery = Omit<NonNullable<BackendOperations['listIncidents']['input']['query']>, 'limit' | 'cursor'>
 export type FollowupApi = Pick<BackendApi, 'listIncidents' | 'getIncident' | 'listAnalyses' | 'getAnalysis' | 'createAnalysis' | 'cancelAnalysis'> & Partial<Pick<BackendApi, 'getExecution'>>
 type Load<T> = {data:T|null;loading:boolean;error:string}
 type Reads = {incidents:ApiIncidentSummaryPage;incident:ApiIncidentDetail;analyses:ApiAnalysisSummaryPage;analysis:ApiAnalysis}
 // execution: the selected incident's execution, only for a readable label (-326)
-type State = {[K in keyof Reads]:Load<Reads[K]>} & {query:IncidentQuery;incidentId:string;analysisId:string;working:boolean;actionError:string;notice:string;execution:ApiExecution|null;timelineProcess:Load<ApiExecution>}
+type State = {[K in keyof Reads]:Load<Reads[K]>} & {query:IncidentQuery;incidentId:string;analysisId:string;working:boolean;actionError:string;actionDiagnostic:AiDiagnostic|null;notice:string;execution:ApiExecution|null;timelineProcess:Load<ApiExecution>}
 const empty = <T>():Load<T> => ({data:null,loading:false,error:''})
 
 export function hasIncompleteParsing(coverage: {state:string;stats:{partial:number;unparsed:number}|null}[]|undefined):boolean {
@@ -15,29 +17,17 @@ export function hasIncompleteParsing(coverage: {state:string;stats:{partial:numb
 }
 
 const messages:Record<string,string> = {AI_UNAVAILABLE:'AI 서버 응답 없음',JOB_NOT_READY:'분석 완료 후 요청 가능',INCIDENT_EVIDENCE_REQUIRED:'사건 원문 근거 없음',ANALYSIS_IN_PROGRESS:'같은 사건 AI 요청 진행 중',SOURCE_CHANGED:'근거 변경됨, 사건 다시 선택',TOKEN_BUDGET_EXCEEDED:'토큰 한도 초과',EVIDENCE_TOO_LARGE:'근거 크기 한도 초과',AI_TIMEOUT:'AI 응답 시간 초과',PURPOSE_NOT_SUPPORTED:'원인 설명만 지원',CURSOR_STALE:'목록 변경됨, 다시 조회'}
-function value<T>(r:BackendResult<T>):T {if(r.ok)return r.data;const e=r.error;throw Error(`${messages[e.code] || `요청 실패 (${e.code})`}${e.request_id?` (요청 ID: ${e.request_id})`:''}`)}
-export function analysisFailure(raw:string|null):string {
+function value<T>(r:BackendResult<T>):T {if(r.ok)return r.data;const e=r.error;const info=apiAiDiagnostic(e,'analysis');if(info)throw new AiDiagnosticError(info);throw Error(explainError(e,messages[e.code],'요청 실패'))}
+export function analysisDiagnostic(raw:string|null):AiDiagnostic {
   const code=raw?.split(':',1)[0]||''
-  const diagnostics:Record<string,string> = {
-    AI_AUTH_FAILED:'AI 인증 실패',
-    AI_MODEL_NOT_FOUND:'모델 또는 경로 없음',
-    AI_REQUEST_REJECTED:'AI 요청 형식 거부됨',
-    AI_RATE_LIMITED:'AI 요청 한도 초과',
-    AI_SERVER_ERROR:'AI 서버 오류',
-    AI_CONNECTION_FAILED:'AI 서버 연결 실패',
-    AI_WORKER_FAILED:'AI 작업 오류',
-    AI_TOKENIZER_FAILED:'토큰 계산 실패',
-    TOKEN_BUDGET_EXCEEDED:'토큰 한도 초과',
-    EVIDENCE_BUDGET_EXCEEDED:'근거 용량 초과',
-    EVIDENCE_TOO_LARGE:'근거 용량 초과',
-    AI_STORAGE_FAILED:'AI 결과 저장 실패',
-  }
-  if(diagnostics[code])return `${diagnostics[code]} (${code})`
+  const known=aiDiagnostic(code)
+  if(known&&code!=='AI_INPUT_INVALID')return known
   const input=raw?.startsWith('AI_INPUT_INVALID:')?raw.slice('AI_INPUT_INVALID:'.length).replace(/^ 로그의 필수 시각·소속 또는 사건 연결을 확인하지 못해 분석 입력을 만들 수 없습니다\.\s*/,''):''
   const detail=input.includes('INCIDENT_ANCHOR_NOT_CLASSIFIED:')?'AI 사건 후보로 분류 안 됨':input.includes('INCIDENT_ANCHOR_AMBIGUOUS:')?'여러 사건 후보에 연결됨':/timestamp|시각/i.test(input)?'근거 시각 확인 실패':/\bPM\b|모듈 소속/i.test(input)?'근거 PM 소속 확인 실패':/유일하게 연결하지 못|map uniquely/i.test(input)?'이전 분석에서 사건 연결 실패':'사건 근거 연결 실패'
-  const message=code==='AI_INPUT_INVALID'?detail:({AI_UNAVAILABLE:'AI 서버 호출 실패',AI_TIMEOUT:'AI 응답 시간 초과',AI_RESPONSE_INVALID:'AI 응답 검증 실패',SOURCE_CHANGED:'근거 변경됨, 사건 다시 선택',PROCESS_INTERRUPTED:'앱 중단으로 분석 미완료'} as Record<string,string>)[code]||'AI 분석 미완료'
-  return `${message} (${code||'UNKNOWN'})`
+  const message=code==='AI_INPUT_INVALID'?detail:'AI 분석 미완료'
+  return {title:message,description:code==='AI_INPUT_INVALID'?detail:'저장된 AI 분석을 완료하지 못했습니다.',action:code==='AI_INPUT_INVALID'?'원문 시각·PM 소속과 파싱 프로파일을 확인하고 사건을 다시 분석하세요.':'오류 상세와 분석 ID를 전달해 실행 상태를 확인하세요.',stage:code==='AI_INPUT_INVALID'?'AI 사건 근거 구성':'AI 분석',code:code==='AI_INPUT_INVALID'?code:'UNKNOWN',notes:[]}
 }
+export function analysisFailure(raw:string|null):string {const info=analysisDiagnostic(raw);return `${diagnosticText(info)} (${info.code})`}
 export const classifications = {core_error:'핵심 오류',anomaly:'특이사항',related_alarm:'관련 알람',reference_alarm:'참고 알람'}
 export const purposes = {selection:'중요도 선별',explanation:'설명',selection_and_explanation:'선별 및 설명'}
 export const activeAnalysis = (row:ApiAnalysis|null) => row?.status==='queued'||row?.status==='running'
@@ -72,7 +62,7 @@ export function executionLabel(row:ApiExecution|null){if(!row)return null;const 
   if(row.execution_type==='step')return [row.step_no!==null?`Step ${row.step_no}`:'Step',row.name].filter(Boolean).join(' ')
   return [executionKinds[row.execution_type],row.name].filter(Boolean).join(' ')}
 export class FollowupModel {
-  private state:State={incidents:empty(),incident:empty(),analyses:empty(),analysis:empty(),query:{},incidentId:'',analysisId:'',working:false,actionError:'',notice:'',execution:null,timelineProcess:empty()}
+  private state:State={incidents:empty(),incident:empty(),analyses:empty(),analysis:empty(),query:{},incidentId:'',analysisId:'',working:false,actionError:'',actionDiagnostic:null,notice:'',execution:null,timelineProcess:empty()}
   private serial:Record<keyof Reads,number>={incidents:0,incident:0,analyses:0,analysis:0}
   private epoch=0
   private disposed=false
@@ -115,12 +105,12 @@ export class FollowupModel {
     }catch(error){if(current())this.patch({timelineProcess:{data:null,loading:false,error:error instanceof Error?error.message:'상위 공정 조회 실패'}})}
   }
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
-  private patch(change:Partial<State>){if(!this.disposed){this.state={...this.state,...change};this.listeners.forEach(fn=>fn())}}
+  private patch(change:Partial<State>){if(!this.disposed){if('actionError' in change&&!('actionDiagnostic' in change))change={...change,actionDiagnostic:null};this.state={...this.state,...change};this.listeners.forEach(fn=>fn())}}
   private stopPoll(){if(this.pollTimer)clearTimeout(this.pollTimer);this.pollTimer=undefined}
   private schedulePoll(){this.stopPoll();if(this.autoPoll&&!this.disposed&&activeAnalysis(this.state.analysis.data)&&!this.state.analysis.loading&&!this.state.analysis.error)this.pollTimer=setTimeout(()=>void this.analysis(),this.pollMs)}
   private clear(...keys:(keyof Reads)[]){if(keys.includes('analysis')){this.stopPoll();this.pollFailures=0}for(const key of keys){this.serial[key]++;this.patch({[key]:empty()} as Partial<State>)}}
   private async read<K extends keyof Reads>(key:K,request:()=>Promise<BackendResult<Reads[K]>>,validate:(x:Reads[K])=>void){const n=++this.serial[key];this.patch({[key]:{data:null,loading:true,error:''}} as Partial<State>);try{const data=value(await request());if(n!==this.serial[key]||this.disposed)return;validate(data);this.patch({[key]:{data:structuredClone(data),loading:false,error:''}} as Partial<State>);return data}catch(e){if(n===this.serial[key])this.patch({[key]:{data:null,loading:false,error:e instanceof Error?e.message:'조회 실패'}} as Partial<State>)}}
-  list(query:IncidentQuery=this.state.query,cursor?:string){query=Object.fromEntries(Object.entries(query).filter(([,value])=>value!==undefined)) as IncidentQuery;if(this.state.working)return;this.epoch++;this.clear('incident','analyses','analysis');this.patch({query:structuredClone(query),incidentId:'',analysisId:'',actionError:'',notice:'',execution:null,timelineProcess:empty()});return this.read('incidents',()=>this.api.listIncidents({path:{job_id:this.jobId},query:{...query,limit:100,...(cursor?{cursor}:{})}}),page=>{if(new Set(page.items.map(x=>x.incident_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.jobId||query.candidate_type&&x.candidate_type!==query.candidate_type||query.classification&&x.classification!==query.classification))throw Error('사건 목록의 작업·필터 불일치')})}
+  list(query:IncidentQuery=this.state.query,cursor?:string){query=Object.fromEntries(Object.entries(query).filter(([,value])=>value!==undefined)) as IncidentQuery;if(this.state.working)return;this.epoch++;this.clear('incident','analyses','analysis');this.patch({query:structuredClone(query),incidentId:'',analysisId:'',actionError:'',notice:'',execution:null,timelineProcess:empty()});return this.read('incidents',()=>this.api.listIncidents({path:{job_id:this.jobId},query:{...query,limit:100,...(cursor?{cursor}:{})}}),page=>{if(new Set(page.items.map(x=>x.incident_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.jobId||query.candidate_type&&x.candidate_type!==query.candidate_type||query.classification&&(query.classification==='unclassified'?x.classification!==null:x.classification!==query.classification)))throw Error('사건 목록의 작업·필터 불일치')})}
   async select(id:string){if(this.state.working)return;this.epoch++;this.clear('analyses','analysis');this.patch({incidentId:id,analysisId:'',actionError:'',notice:'',execution:null,timelineProcess:empty()});const epoch=this.epoch;const data=await this.read('incident',()=>this.api.getIncident({path:{job_id:this.jobId,incident_id:id}}),x=>{if(x.incident.job_id!==this.jobId||x.incident.incident_id!==id||!x.evidence.length||x.evidence.some(e=>e.record.job_id!==this.jobId))throw Error('사건과 근거의 작업 정보 불일치')});if(data?.incident.execution_id)void this.readExecution(data.incident.execution_id,epoch);else if(data&&epoch===this.epoch)this.patch({timelineProcess:{data:null,loading:false,error:'공정 미연결 기록'}});if(data&&this.state.incidentId===id)await this.history()}
   async history(cursor?:string){const id=this.state.incidentId;if(!id)return;const page=await this.read('analyses',()=>this.api.listAnalyses({path:{job_id:this.jobId,incident_id:id},query:{limit:100,...(cursor?{cursor}:{})}}),page=>{if(new Set(page.items.map(x=>x.analysis_id)).size!==page.items.length||page.items.some(x=>x.job_id!==this.jobId||x.incident_id!==id))throw Error('다른 사건의 AI 이력')});if(page&&!cursor&&this.state.incidentId===id&&!this.state.analysisId){const latest=page.items.find(row=>row.purpose==='explanation');if(latest)await this.analysis(latest.analysis_id)}return page}
   async analysis(id=this.state.analysisId){
@@ -173,7 +163,7 @@ export class FollowupModel {
     this.stopPoll()
     const epoch=this.epoch,id=this.state.incidentId,analysisId=this.state.analysisId;this.patch({working:true,actionError:'',notice:''})
     try{const r=kind==='create'?await this.api.createAnalysis({path:{job_id:this.jobId,incident_id:id},body:{purpose}}):await this.api.cancelAnalysis({path:{job_id:this.jobId,analysis_id:analysisId}});const data=value(r);if(epoch!==this.epoch||this.disposed)return;this.validateAnalysis(data,id,kind==='cancel'?analysisId:undefined);this.clear('analysis');this.patch({analysisId:data.analysis_id,analysis:{data:structuredClone(data),loading:false,error:''},notice:kind==='create'?'':activeAnalysis(data)?'취소 접수됨':`AI ${analysisStatus[data.status]}`});this.schedulePoll();await this.history()}
-    catch(e){if(epoch===this.epoch)this.patch({actionError:e instanceof Error?e.message:'AI 요청 실패'})}finally{if(epoch===this.epoch){this.patch({working:false});this.schedulePoll()}}
+    catch(e){if(epoch===this.epoch)this.patch({actionError:e instanceof Error?e.message:'AI 요청 실패',actionDiagnostic:e instanceof AiDiagnosticError?e.diagnostic:null})}finally{if(epoch===this.epoch){this.patch({working:false});this.schedulePoll()}}
   }
   dispose=()=>{this.stopPoll();this.disposed=true;this.epoch++;for(const key of Object.keys(this.serial) as (keyof Reads)[])this.serial[key]++}
 }

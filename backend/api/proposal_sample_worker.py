@@ -6,8 +6,9 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from api.catalog_worker import contained, identity
-from api.proposal_limits import FILE_BYTES, TOTAL_BYTES
+from api.proposal_limits import TOTAL_BYTES, file_byte_limit
 from parsing.sampling import select_sample
+from parsing import debug_log
 
 LINE_BYTES = 128 * 1024
 MAX_LINES = 100_000
@@ -35,15 +36,16 @@ class BoundedFile:
         proof = identity(path) + [before.st_mode, before.st_ctime_ns]
         if proof != file['identity'] or not stat.S_ISREG(before.st_mode):
             raise SourceChanged()
-        if before.st_size > min(FILE_BYTES, self.budget[0]):
+        limit = min(file_byte_limit(file['log_type']), self.budget[0])
+        if before.st_size > limit:
             raise BudgetExceeded()
         with path.open('rb') as stream:
             import os
             opened = os.fstat(stream.fileno())
             if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns):
                 raise SourceChanged()
-            raw = stream.read(min(FILE_BYTES, self.budget[0]) + 1)
-        if len(raw) > min(FILE_BYTES, self.budget[0]):
+            raw = stream.read(limit + 1)
+        if len(raw) > limit:
             raise BudgetExceeded()
         self.budget[0] -= len(raw)
         lines = raw.split(b'\n')
@@ -61,9 +63,11 @@ def sample(data):
     output = []
     for kind in ('sequence', 'submodule', 'alarm'):
         files = [(file['source_file'], BoundedFile(file, budget)) for file in data['files'] if file['log_type'] == kind]
+        if not files and kind == 'alarm':
+            continue  # -572: optional kind
         chosen = select_sample(files, kind, seed=0)
         if not chosen.block and not chosen.lines:
-            return {'error': 'invalid'}
+            return {'error': 'empty', 'kind': kind}  # -609: every selected file of this kind is empty
         output.append(chosen.model_dump(mode='json'))
     return {'data': {'samples': output}}
 
@@ -81,6 +85,7 @@ def main():
     except (FileNotFoundError, NotADirectoryError):
         result = {'error':'missing'}
     except Exception:
+        debug_log.exception('proposal_sample_worker')
         result = {'error':'invalid'}
     wire = json.dumps(result, ensure_ascii=True, allow_nan=False).encode('ascii')
     sys.stdout.buffer.write(wire if len(wire) <= WIRE_BYTES else b'{"error":"budget"}')

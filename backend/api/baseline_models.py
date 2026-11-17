@@ -176,9 +176,38 @@ class BaselineCell(ApiModel):
     event_ids: list[str] = Field(max_length=8)
 
 
+class BaselineNewAlarm(ApiModel):
+    """-545: an alarm (pm, alarm id; ACT time) inside the compared processes, never inside the baseline's samples."""
+    pm: str | None
+    alarm_id: str | None
+    count: int = Field(ge=1)
+    processes: int = Field(ge=1)  # 이 알람이 나온 비교 공정 수
+    job_id: NonEmpty  # 가장 이른 ACT 줄(이벤트 ID는 작업마다 겹친다)
+    event_id: NonEmpty
+    execution_id: NonEmpty  # 그 줄이 든 비교 공정(공정별 이상 분석으로 가는 데 씀)
+    severity: str | None  # 그 ACT 줄의 [Severity:N] 원문 값(의미는 해석하지 않음), 없으면 null
+    message: str | None  # 그 ACT 줄의 알람 문구, 없으면 null
+
+
+class BaselineNewEvent(ApiModel):
+    """-545: WARN/ERROR lines with one (pm, submodule, level, template) never inside the baseline's samples."""
+    pm: str | None
+    submodule: str | None
+    level: Literal['WARN', 'ERROR']
+    template: str
+    count: int = Field(ge=1)
+    processes: int = Field(ge=1)
+    job_id: NonEmpty  # 가장 이른 줄
+    event_id: NonEmpty
+    execution_id: NonEmpty  # 그 줄이 든 비교 공정
+
+
 class BaselineComparison(ApiModel):
     baseline_id: NonEmpty
     cells: list[BaselineCell]
+    baseline_processes: int = Field(ge=0)  # -545: 새로 뜬 것을 가린 기준 포함 표본 공정 수(삭제된 분석 제외)
+    new_alarms: list[BaselineNewAlarm]
+    new_events: list[BaselineNewEvent]
     warnings: list[str]
 
 

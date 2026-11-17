@@ -1,4 +1,5 @@
 """Whole-selection profile trial. Return compact evidence, never the raw day of logs."""
+from __future__ import annotations
 from collections import Counter, defaultdict
 import hashlib
 import json
@@ -18,6 +19,14 @@ BOUNDARIES = {EventType.PROCESS_RUN, EventType.PROCESS_END, EventType.FUNCTION_R
               EventType.FUNCTION_END, EventType.SUBFUNCTION_START, EventType.SUBFUNCTION_END}
 
 
+class TrialLines(BaseModel):
+    """-579: one log type's share of the whole-period check, so a failure can name the kind."""
+    model_config = ConfigDict(extra='forbid')
+    lines: int = Field(ge=0)
+    unparsed: int = Field(ge=0)
+    partial: int = Field(ge=0)
+
+
 class FullTrial(BaseModel):
     model_config = ConfigDict(extra='forbid')
     files: int = Field(ge=0)
@@ -33,6 +42,7 @@ class FullTrial(BaseModel):
     failure_event_ids: dict[str, list[str]] = Field(default_factory=dict)
     failure_ids_truncated: dict[str, int] = Field(default_factory=dict)
     failure_fingerprints: dict[str, str] = Field(default_factory=dict)
+    kind_lines: dict[str, TrialLines] = Field(default_factory=dict)  # empty in checks saved before -579
     can_approve: bool
 
 
@@ -88,6 +98,7 @@ def trial_parse(jobs, profile, *, pm_aliases=None, workers=2, timeout_s=60, canc
              for job in jobs if job.log_file.log_type in by_type]
     failed = {job.log_file.source_file: 'unknown_log_type' for job in jobs if job.log_file.log_type not in by_type}
     counts = Counter()
+    kinds = defaultdict(Counter)
     missing = Counter()
     examples = defaultdict(list)
     failure_ids = defaultdict(list)
@@ -113,6 +124,7 @@ def trial_parse(jobs, profile, *, pm_aliases=None, workers=2, timeout_s=60, canc
         counts['lines'] += value['lines']
         counts['unparsed'] += value['unparsed']
         counts['partial'] += value['partial']
+        kinds[job.log_file.log_type].update(lines=value['lines'], unparsed=value['unparsed'], partial=value['partial'])
         missing.update(value['missing'])
         for field, ids in value['examples'].items():
             examples[field].extend(ids[:max(0, 5-len(examples[field]))])
@@ -137,6 +149,8 @@ def trial_parse(jobs, profile, *, pm_aliases=None, workers=2, timeout_s=60, canc
     return FullTrial(files=len(jobs), checked_files=counts['checked'], lines=counts['lines'],
                      unparsed_lines=counts['unparsed'], partial_lines=counts['partial'],
                      failed_files=failed, pair_statuses=dict(pair_statuses),
+                     kind_lines={kind: TrialLines(lines=c['lines'], unparsed=c['unparsed'], partial=c['partial'])
+                                 for kind, c in kinds.items()},
                      missing_metadata=dict(missing), file_captures=dict(file_captures), examples=dict(examples),
                      failure_event_ids=dict(failure_ids),failure_ids_truncated=dict(failure_ids_truncated),
                      failure_fingerprints={field:hashlib.sha256(json.dumps(sorted(parts),

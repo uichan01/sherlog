@@ -108,6 +108,10 @@ async function serverFor(t,handler){
  return `http://127.0.0.1:${server.address().port}/v1`
 }
 test('connection check makes a bounded chat request with current values and a private stored key, without saving or restarting',async t=>{
+ const traceRoot=mkdtempSync(join(tmpdir(),'sherlog-ai-http-trace-'))
+ const priorTraceRoot=process.env.SHERLOG_DEBUG_LOG_DIR
+ process.env.SHERLOG_DEBUG_LOG_DIR=traceRoot
+ t.after(()=>{if(priorTraceRoot===undefined)delete process.env.SHERLOG_DEBUG_LOG_DIR;else process.env.SHERLOG_DEBUG_LOG_DIR=priorTraceRoot;rmSync(traceRoot,{recursive:true,force:true})})
  let received,called=0
  const url=await serverFor(t,async(req,res)=>{let raw='';for await(const chunk of req)raw+=chunk;received={path:req.url,key:req.headers.authorization,body:JSON.parse(raw)};res.setHeader('Content-Type','application/json');res.end(JSON.stringify({choices:[{message:{content:'OK'},finish_reason:'stop'}]}))})
  const f=ipcFixture(t);f.store.save(input);const before=readFileSync(f.store.file)
@@ -116,6 +120,14 @@ test('connection check makes a bounded chat request with current values and a pr
  assert.equal(result.ok,true);assert.equal(typeof result.elapsedMs,'number');assert.equal(JSON.stringify(result).includes(secret),false)
  assert.deepEqual(received,{path:'/v1/chat/completions',key:`Bearer ${secret}`,body:{model:'private model 120b',messages:[{role:'user',content:'Reply with OK.'}],max_tokens:128,stream:false}})
  assert.deepEqual(readFileSync(f.store.file),before);assert.equal(called,0)
+ const names=readdirSync(join(traceRoot,'ai-http'))
+ assert.equal(names.filter(name=>name.endsWith('.request.http')).length,1)
+ assert.equal(names.filter(name=>name.endsWith('.response.http')).length,1)
+ const request=readFileSync(join(traceRoot,'ai-http',names.find(name=>name.endsWith('.request.http'))))
+ const response=readFileSync(join(traceRoot,'ai-http',names.find(name=>name.endsWith('.response.http'))))
+ assert.deepEqual(JSON.parse(request.subarray(request.indexOf('\r\n\r\n')+4).toString()),received.body)
+ assert.equal(request.includes(Buffer.from(secret)),false)
+ assert.deepEqual(JSON.parse(response.subarray(response.indexOf('\r\n\r\n')+4).toString()).choices[0].message.content,'OK')
 })
 test('probe sends the configured full or custom endpoint unchanged',async()=>{
  for(const endpoint of ['https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions','https://example.invalid/custom/completion/','https://example.invalid/v1']){

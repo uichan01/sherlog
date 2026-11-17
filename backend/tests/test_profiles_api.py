@@ -120,19 +120,21 @@ def test_built_in_profile_is_always_there_and_a_raised_version_is_added(tmp_path
             tags={x['profile_version']:client.get('/api/profiles/detail',params={'profile_version':x['profile_version']}).headers['etag'] for x in items}
             return [(x['profile_version'],x['status'],x['builtin']) for x in items],tags
     assert listing(tmp_path/'a',False)[0]==[]                                # tests and other hosts: no seed
-    assert listing(tmp_path/'a',True)[0]==listing(tmp_path/'a',True)[0]==[('기본-v8','approved','latest')]
+    assert listing(tmp_path/'a',True)[0]==listing(tmp_path/'a',True)[0]==[('기본-v11','approved','latest')]
     assert listing(tmp_path/'b',False,profile())[0]==[('synthetic-v1','draft',None)]
-    rows,before=listing(tmp_path/'b',True)                                   # beside the user's profile (-348)
-    assert rows==[('synthetic-v1','draft',None),('기본-v8','approved','latest')]
-    raised=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'));raised['version']=9
-    (tmp_path/'raised.json').write_text(json.dumps(raised),encoding='utf-8')
-    monkeypatch.setattr('api.profile_service.DEFAULT_PROFILE',tmp_path/'raised.json')
+    older=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'))
+    older['version']=10
+    (tmp_path/'older.json').write_text(json.dumps(older),encoding='utf-8')
+    with monkeypatch.context() as patch:
+        patch.setattr('api.profile_service.DEFAULT_PROFILE',tmp_path/'older.json')
+        rows,before=listing(tmp_path/'b',True)                               # beside the user's profile (-348)
+    assert rows==[('synthetic-v1','draft',None),('기본-v10','approved','latest')]
     rows,after=listing(tmp_path/'b',True)
-    assert rows==[('synthetic-v1','draft',None),('기본-v8','approved','previous'),('기본-v9','approved','latest')]
+    assert rows==[('synthetic-v1','draft',None),('기본-v10','approved','previous'),('기본-v11','approved','latest')]
     assert {k:after[k] for k in before}==before                               # existing rows untouched
-    mine=profile('기본',9)                                                   # a user's own '기본-v9' already there
-    assert listing(tmp_path/'c',False,mine)[0]==[('기본-v9','draft',None)]
-    assert listing(tmp_path/'c',True)[0]==[('기본-v9','draft',None)]         # kept as it is, startup does not fail
+    mine=profile('기본',11)                                                  # a user's own '기본-v11' already there
+    assert listing(tmp_path/'c',False,mine)[0]==[('기본-v11','draft',None)]
+    assert listing(tmp_path/'c',True)[0]==[('기본-v11','draft',None)]         # kept as it is, startup does not fail
 
 
 def test_profile_delete_refuses_each_reference_and_removes_only_that_row(running, tmp_path, monkeypatch):
@@ -148,10 +150,13 @@ def test_profile_delete_refuses_each_reference_and_removes_only_that_row(running
         assert get(client,version).status_code==200
     for name in ('job','base','default','free'):
         assert create(client,profile(name)).status_code==201
-    runtime.profiles.initialize()                                             # built-in 기본-v8
-    raised=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'));raised['version']=9
-    (tmp_path/'raised.json').write_text(json.dumps(raised),encoding='utf-8')
-    monkeypatch.setattr('api.profile_service.DEFAULT_PROFILE',tmp_path/'raised.json');runtime.profiles.initialize()
+    older=json.loads((ROOT/'backend/parsing/profiles/dummy_etch.json').read_text(encoding='utf-8'))
+    older['version']=10
+    (tmp_path/'older.json').write_text(json.dumps(older),encoding='utf-8')
+    with monkeypatch.context() as patch:
+        patch.setattr('api.profile_service.DEFAULT_PROFILE',tmp_path/'older.json')
+        runtime.profiles.initialize()
+    runtime.profiles.initialize()
     approved={v:{**get(client,v).json()['profile'],'status':'approved'} for v in ('job-v1','base-v1','default-v1')}
     def references(unit):                                                     # analyses and baselines need approved rules
         unit.executemany('UPDATE parsing_profile SET profile_json=? WHERE profile_version=?',[(json.dumps(v),k) for k,v in approved.items()])
@@ -169,14 +174,14 @@ def test_profile_delete_refuses_each_reference_and_removes_only_that_row(running
     refused('job-v1','analysis_job','이 프로파일로 접수한 분석이 2건 있습니다.')
     refused('base-v1','normal_baseline','이 프로파일로 만든 정상 기준이 1개 있습니다.')
     refused('default-v1','modules','모듈 1개의 기본 프로파일입니다: EQ1/Module1')
-    refused('기본-v9','builtin','앱 기본 프로파일의 최신 버전입니다.')
+    refused('기본-v11','builtin','앱 기본 프로파일의 최신 버전입니다.')
     before={x['profile_version']:get(client,x['profile_version']).headers['etag'] for x in client.get('/api/profiles').json()['items']}
-    for version in ('free-v1','기본-v8'):                                     # unused draft, unused older built-in
+    for version in ('free-v1','기본-v10'):                                     # unused draft, unused older built-in
         response=delete(version,before[version])
         assert response.status_code==204 and response.content==b'' and response.headers['cache-control']=='no-store'
         error(get(client,version),404,'RESOURCE_NOT_FOUND')
     left={x['profile_version']:get(client,x['profile_version']).headers['etag'] for x in client.get('/api/profiles').json()['items']}
-    assert left=={k:v for k,v in before.items() if k not in ('free-v1','기본-v8')}  # nothing else changed
+    assert left=={k:v for k,v in before.items() if k not in ('free-v1','기본-v10')}  # nothing else changed
     assert [x['builtin'] for x in client.get('/api/profiles').json()['items'] if x['name']=='기본']==['latest']
     settings,tag=runtime.settings.get();settings.modules[0].default_profile_version=None;runtime.settings.replace(settings,tag)
     assert delete('default-v1',left['default-v1']).status_code==204          # refusal was only the module default
@@ -215,7 +220,7 @@ def test_create_rejects_invalid_or_forged_data_profile(running,change):
 
 
 def test_real_draft_validate_approve_freezes_rules_and_keeps_unknown_files(running):
-    client,runtime,_=running
+    client,runtime,day=running;dedicated_alarm_root(runtime,day)  # -578: alarm logs live under the alarm path
     created=create(client);checked=validate(client,created.headers['etag'])
     assert checked.status_code==200,checked.text
     validation=checked.json()
@@ -235,7 +240,7 @@ def test_real_draft_validate_approve_freezes_rules_and_keeps_unknown_files(runni
 
 
 def test_approved_revalidation_returns_new_report_without_changing_any_saved_evidence(running):
-    client,runtime,day=running
+    client,runtime,day=running;dedicated_alarm_root(runtime,day)
     created=create(client);checked=validate(client,created.headers['etag']);accepted=approve(client,checked.headers['etag'])
     before=runtime.profiles.repository.get('synthetic-v1')
     (day/'sequence.log').write_text('broken new synthetic sample\n',encoding='utf-8')
@@ -285,6 +290,36 @@ def test_missing_required_profile_kind_is_not_approved_by_vacuous_data_can_proce
     assert checked.status_code==200 and checked.json()['report']['can_proceed']
     assert 'REQUIRED_LOG_TYPE_MISSING' in checked.json()['warnings']
     error(approve(client,checked.headers['etag']),409,'REVALIDATION_REQUIRED')
+
+
+def dedicated_alarm_root(runtime,day):
+    """The site layout: alarm logs in their own folder (-234), not in the PM day folder."""
+    alarm=day.parents[1]/'alarm'/day.name;alarm.mkdir(parents=True);(day/'alarm.log').rename(alarm/'alarm.log')
+    settings,tag=runtime.settings.get()
+    settings.alarm_roots['EQ1']=settings.modules[0].root.model_copy(update={'path_template':str(alarm.parent/'{날짜}')})
+    runtime.settings.replace(settings,tag)
+    return alarm/'alarm.log'
+
+
+def test_alarm_shaped_file_in_pm_folder_is_not_an_alarm_sample_without_alarm_root(running):
+    # -578: 분석은 알람 경로의 파일만 알람으로 센다. 검증도 같게 해서, 통과 뒤 분석이 ALARM_UNAVAILABLE로 멈추지 않게 동의를 먼저 묻는다
+    client,_,day=running;assert (day/'alarm.log').exists()
+    first=validate(client,create(client).headers['etag'])
+    assert first.status_code==200 and 'ALARM_UNAVAILABLE_NOT_ACCEPTED' in first.json()['warnings']
+    alarm=next(item for item in first.json()['report']['log_types'] if item['log_type']=='alarm')
+    assert alarm['files']==0 and alarm['verdict']=='none'
+    assert all(file['log_type']!='alarm' for file in first.json()['files'])
+    error(approve(client,first.headers['etag']),409,'REVALIDATION_REQUIRED')
+    accepted=validate(client,first.headers['etag'],allow=True)
+    assert accepted.status_code==200 and approve(client,accepted.headers['etag']).status_code==200
+
+
+def test_alarm_root_files_are_the_alarm_samples(running):
+    client,runtime,day=running;dedicated_alarm_root(runtime,day)
+    checked=validate(client,create(client).headers['etag'])
+    assert checked.status_code==200 and not any(code.startswith('ALARM_') for code in checked.json()['warnings'])
+    assert [file['source_root'] for file in checked.json()['files'] if file['log_type']=='alarm']==['alarm']
+    assert approve(client,checked.headers['etag']).status_code==200
 
 
 def test_alarm_only_unavailable_requires_explicit_acceptance_before_approval(running):
@@ -398,7 +433,7 @@ def test_request_boundaries_invalid_selection_and_unknown_resource(running):
 
 
 def test_data_file_timeouts_remain_in_report_and_prevent_approval(running):
-    client,runtime,_=running
+    client,runtime,day=running;dedicated_alarm_root(runtime,day)
     runtime.profiles.runner.timeout_s=.001
     checked=validate(client,create(client).headers['etag'])
     assert checked.status_code==200 and not checked.json()['report']['can_proceed']
@@ -479,7 +514,7 @@ def test_profile_runner_timeout_waits_for_cooperative_cleanup(monkeypatch):
 
 def test_ai_profile_requires_whole_period_trial_before_approval(running):
     client,runtime,day=running
-    (day/'notes.txt').unlink()
+    (day/'notes.txt').unlink();dedicated_alarm_root(runtime,day)
     proposed=profile('ai-trial')
     proposed['source']='llm'
     version='ai-trial-v1'
@@ -515,3 +550,15 @@ def test_ai_profile_requires_whole_period_trial_before_approval(running):
         'allow_alarm_unavailable':False,'full':True})
     assert checked.status_code==200 and checked.json()['full_trial']['can_approve']
     assert approve(client,checked.headers['etag'],version).status_code==200
+
+
+@pytest.mark.parametrize('status,code',[(403,'ROOT_ACCESS_DENIED'),(503,'QUERY_BUDGET_EXCEEDED')])
+def test_approval_keeps_a_path_or_time_error_instead_of_asking_to_revalidate(running,monkeypatch,status,code):
+    """-609: nothing changed; the folder cannot be read or the check timed out. Revalidating would not help."""
+    from api.errors import ApiError
+    client,runtime,day=running;dedicated_alarm_root(runtime,day)
+    checked=validate(client,create(client).headers['etag'])
+    assert checked.status_code==200
+    async def unreadable(*args,**kwargs):raise ApiError(status,code,'접근 실패')
+    monkeypatch.setattr(runtime.profiles,'_scan',unreadable)
+    error(approve(client,checked.headers['etag']),status,code)

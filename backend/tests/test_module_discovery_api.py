@@ -79,8 +79,8 @@ def test_worker_exception_codes_and_http_redaction(running,tmp_path,monkeypatch,
     monkeypatch.setattr(module_discovery_worker,'discover',fail)
     output=module_discovery_worker.respond({'selected_path':str(tmp_path)})
     assert output=={'error':kind}
-    async def run(data,*,worker=None):
-        assert worker==catalog_service.DISCOVERY_WORKER
+    async def run(data,*,worker=None,timeout=None):
+        assert worker==catalog_service.DISCOVERY_WORKER and timeout==catalog_service.DISCOVERY_TIMEOUT_S
         return output
     monkeypatch.setattr(runtime.catalog.runner,'run',run)
     error(discover(client,tmp_path),status,code)
@@ -112,6 +112,6 @@ def test_timeout_kills_and_reaps_discovery_child(running,tmp_path,monkeypatch):
     client,runtime,_=running
     worker=tmp_path/'slow_worker.py';worker.write_text('import time\ntime.sleep(30)\n',encoding='utf-8')
     monkeypatch.setattr(catalog_service,'DISCOVERY_WORKER',worker)
-    runtime.catalog.runner.timeout=.2
+    monkeypatch.setattr(catalog_service,'DISCOVERY_TIMEOUT_S',.2)  # -563: discovery has its own limit
     error(discover(client,tmp_path),503,'QUERY_BUDGET_EXCEEDED')
     assert runtime.catalog.runner.active==0 and not runtime.catalog.runner.children

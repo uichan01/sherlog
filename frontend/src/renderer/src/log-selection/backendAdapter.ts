@@ -3,13 +3,14 @@ import type { ApiSettings } from '../../../shared/api-types.ts'
 import { monthCells } from './calendar.ts'
 import { BUSY_RETRY_MS, retryBusy } from '../lib/catalogBusy.ts'
 import type { LogSelectionAdapter, ModuleInfo } from './types.ts'
+import { explainError } from '../components/error-info.ts'
 
 type CatalogApi = Pick<BackendApi,'getConnectionStatus'|'getSettings'|'checkModule'|'listLogDates'|'listCatalogFiles'>
 const active = (signal: AbortSignal) => { if(signal.aborted)throw new DOMException('Aborted','AbortError') }
 function unwrap<T>(response: BackendResult<T>): T {
   if(response.ok)return response.data
   const messages: Record<string,string> = { CURSOR_STALE:'목록 변경됨 · 다시 조회',ROOT_ACCESS_DENIED:'경로 접근 권한 없음',ROOT_NOT_FOUND:'로그 기준 경로 없음',ROOT_UNAVAILABLE:'로그 경로를 읽을 수 없음',RESOURCE_NOT_FOUND:'모듈 변경됨 · 다시 조회',QUERY_BUDGET_EXCEEDED:'조회 한도 초과',BUSY:'조회 중 · 잠시 후 재시도',BACKEND_NOT_READY:'연결 상태 확인' }
-  throw Error(messages[response.error.code] || `로그 목록 조회 실패 (${response.error.code})`)
+  throw Error(explainError(response.error,messages[response.error.code],'로그 목록 조회 실패'))
 }
 export function createBackendCatalogAdapter(api: CatalogApi, now = () => new Date(), busyRetryMs = BUSY_RETRY_MS): LogSelectionAdapter {
   let settings: ApiSettings | null=null,etag=''

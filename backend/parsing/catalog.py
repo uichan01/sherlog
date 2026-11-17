@@ -9,6 +9,7 @@ import ntpath
 import os
 import re
 import stat
+import time
 from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
@@ -65,27 +66,36 @@ def _reachable_root(template: str) -> Path:
     return base
 
 
-def list_dates(template: str) -> List[str]:
-    """로그가 있는 날짜(YYYYMMDD)를 오름차순으로. 폴더·파일 이름만 본다."""
+def list_dates(template: str, month: Optional[str] = None) -> List[str]:
+    """로그가 있는 날짜(YYYYMMDD)를 오름차순으로. 폴더·파일 이름만 본다. month(YYYYMM)를 주면 그 달만 본다."""
+    return [date for date, _ in dated_paths(template, month)]
+
+
+def dated_paths(template: str, month: Optional[str] = None) -> List[Tuple[str, os.stat_result]]:
+    """list_dates와 같은 날짜와 그 경로의 stat. 경로 조회 작업자가 식별값에 다시 stat하지 않게 함께 준다(-549).
+
+    날짜마다 경로 종류를 stat하므로 달을 먼저 거른다. 공유 경로(Wi-Fi SMB)에서 2년 치 729개를 모두 stat하면
+    날짜당 7~54ms라 한 달 달력 조회가 경로 조회 제한(5초)을 넘었다.
+    """
     prefix, suffix = _split(template)
     base = _reachable_root(template)
     head = Path(prefix + "x").name[:-1]  # `{날짜}` 바로 앞, 같은 이름 안의 글자(예: "log_")
-    dates = set()
+    dates = {}
     for child in base.iterdir():
         date = child.name[len(head) : len(head) + 8]
-        if child.name.startswith(head) and re.fullmatch(r"\d{8}", date):
+        if child.name.startswith(head) and re.fullmatch(r"\d{8}", date) and (month is None or date.startswith(month)):
             try:
                 datetime.strptime(date, '%Y%m%d')
             except ValueError:
                 continue
             try:
-                mode = os_path(prefix + date + suffix).stat().st_mode
+                info = os_path(prefix + date + suffix).stat()
             except FileNotFoundError:
                 continue
-            if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+            if not (stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode)):
                 raise OSError('Unsupported log path kind.')
-            dates.add(date)
-    return sorted(dates)
+            dates[date] = info
+    return sorted(dates.items())
 
 
 def list_files(template: str, date: str, profile: Optional[ParsingProfile], source_root: str) -> List[LogFile]:
@@ -100,10 +110,7 @@ def list_files(template: str, date: str, profile: Optional[ParsingProfile], sour
     if stat.S_ISREG(day_info.st_mode):  # 알람처럼 날짜마다 파일 하나
         found = [(day, day_info)]
     elif stat.S_ISDIR(day_info.st_mode):
-        # 오늘·어제 폴더는 설비가 아직 파일을 열어 둘 수 있다. Windows 폴더 목록은 열린 파일의 크기·시각을
-        # 닫히거나 디스크에 쓰일 때까지 옛 값으로 준다(11-10 실측). 그 값이면 읽을 때 SOURCE_CHANGED로 작업이 실패한다
-        live = date >= (datetime.now() - timedelta(days=1)).strftime("%Y%m%d")
-        found = _scan_files(day, base, exact=live)
+        found = _scan_files(day, base)
         # 이름 문자열로 정렬한다. Path 비교는 Windows에서만 대소문자를 무시해 순서가 OS마다 달라진다
         found.sort(key=lambda item: item[0].name)
     else:
@@ -126,16 +133,26 @@ def list_files(template: str, date: str, profile: Optional[ParsingProfile], sour
     return files
 
 
-def _scan_files(day: Path, base: Path, exact: bool) -> List[Tuple[Path, os.stat_result]]:
-    """폴더 안의 일반 파일과 그 크기·수정 시각. exact가 아니면 폴더를 한 번 읽을 때 받는 값을 쓴다(-510).
+RECENT_WRITE_S = 2 * 3600  # 폴더 목록의 수정 시각이 이보다 최근인 파일은 설비가 아직 쓰는 중일 수 있어 따로 묻는다(-550)
+
+
+def _scan_files(day: Path, base: Path) -> List[Tuple[Path, os.stat_result]]:
+    """폴더 안의 일반 파일과 그 크기·수정 시각. 폴더를 한 번 읽을 때 받는 값을 쓴다(-510).
 
     Windows에서 os.scandir의 항목 정보(DirEntry.stat)는 폴더를 읽을 때 함께 오므로 파일마다 따로 묻지 않는다.
     공유 경로(SMB)에서는 파일 하나를 따로 stat·resolve할 때마다 왕복이 생겨 2천 개 남짓한 하루 폴더도
-    경로 조회 제한(5초)을 넘겼다. exact면 파일마다 묻는다(쓰는 중일 수 있는 폴더).
+    경로 조회 제한(5초)을 넘겼다.
+
+    단, 쓰는 쪽(설비)이 열어 둔 파일은 폴더 목록 크기가 쓰는 쪽이 닫을 때까지 옛 값이다(11-10 실측 51,000 vs 58,000,
+    읽기만 하는 핸들은 영향 없음). 그 값이면 읽을 때 SOURCE_CHANGED로 작업이 실패한다. 그래서 폴더 목록의 수정 시각이
+    최근 2시간 안인 파일만 따로 묻는다(-550). 날짜 폴더 단위(오늘·어제)로 물으면 어제 폴더 2천 개를 다 물어 Wi-Fi 공유에서
+    15초~2분이 걸린다. shortcut: 설비가 한 파일을 2시간 넘게 닫지 않고 쓰면 옛 크기를 쓰고 읽을 때 SOURCE_CHANGED로
+    보이게 실패한다. 시간마다 새 파일을 여는 SEMES 로그 구조에서는 생기지 않을 것으로 본다(실제 설비 미확인).
     링크 파일만 따라가 크기를 읽고, 기준 폴더 밖을 가리키면 거부한다.
     """
     found = []
     base_real = None
+    recent = time.time() - RECENT_WRITE_S
     with os.scandir(day) as entries:
         for entry in entries:
             path = Path(entry.path)
@@ -146,7 +163,9 @@ def _scan_files(day: Path, base: Path, exact: bool) -> List[Tuple[Path, os.stat_
                     if not path.resolve().is_relative_to(base_real):
                         raise PermissionError("링크가 기준 폴더 밖을 가리킨다")
                 else:
-                    info = path.stat() if exact else entry.stat(follow_symlinks=False)
+                    info = entry.stat(follow_symlinks=False)
+                    if info.st_mtime >= recent:  # 쓰는 중일 수 있다: 실제 크기를 따로 묻는다
+                        info = path.stat()
             except FileNotFoundError:  # 열거한 뒤 지워졌거나 끊긴 링크다. 다른 오류는 부분 목록이 되지 않게 그대로 올린다
                 continue
             if stat.S_ISREG(info.st_mode):
@@ -253,6 +272,33 @@ def files_in_range(template: str, start: str, end: str, profile: ParsingProfile,
                 files.append(f)
         day += timedelta(days=1)
     return files
+
+
+def source_file_window(template: str, source_file: str, profile: ParsingProfile,
+                       log_type: str) -> Optional[Tuple[datetime, datetime]]:
+    """Recover a saved file's catalog time slot without reopening the source."""
+    if DATE_TOKEN not in template:
+        return None
+    relative = os_path(template).relative_to(root_dir(template)).as_posix()
+    pattern = re.escape(relative).replace(re.escape(DATE_TOKEN), r"(\d{8})")
+    match = re.fullmatch(pattern + r"(?:/[^/]+)?", source_file)
+    if match is None:
+        return None
+    try:
+        day = datetime.strptime(match[1], "%Y%m%d")
+    except ValueError:
+        return None
+    kind, groups, _ = _classify(profile, PurePosixPath(source_file).name)
+    if kind != log_type:
+        return None
+    hour = groups.get("hour")
+    try:
+        if hour is None:
+            return day, day + timedelta(days=1)
+        start = day.replace(hour=int(hour))
+        return start, start + timedelta(hours=1)
+    except OverflowError:
+        return None
 
 
 def summarize_day(date: str, files: List[LogFile], process_events: List[ParsedEvent]) -> DaySummary:

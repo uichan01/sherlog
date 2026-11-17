@@ -40,7 +40,7 @@ process = [f for day in (date, next_date) for f in list_files(template, day, pro
 # 3. 나머지 로그(③): 그 범위에 걸친 파일. 알람 루트도 같은 함수로 따로 부른다
 targets = files_in_range(template, start_ts, end_ts, profile, pm)
 jobs = [FileJob(root_dir(template) / f.source_file, f, pm=pm) for f in targets]   # Windows에서 root_dir는 확장 경로(\\?\)라 260자를 넘는 파일도 열린다. 화면에 보일 땐 plain_path로 뗀다(-475)
-for result in parse_files(jobs, profile, workers=1):         # 실행기는 작업자 1개로 부른다. 파일이 끝나는 순서대로 하나씩
+for result in parse_files(jobs, profile, workers=4):         # 실행기는 혼자 돌면 작업자 4개(-552). 파일이 끝나는 순서대로 하나씩
     if result.error:                                         # 그 파일만 실패(일시 오류는 이미 한 번 더 해 본 뒤). 나머지는 계속된다
         ...                                                  # "timeout", "unknown_log_type", "작업자가 비정상 종료했다", "예외이름: 내용"
     else:
@@ -80,7 +80,7 @@ for result in parse_files(jobs, profile, workers=1):         # 실행기는 작�
 - **경로 오류와 로그 없음을 구분한다.** 기준 폴더가 없으면 `FileNotFoundError`다. 화면에는 "경로에 접근할 수 없음"으로 보인다. 그날 폴더만 없으면 빈 목록이고, 이것이 "로그 없음"이다.
 - **정상 기준은 프로파일 버전마다 따로다.** 기준을 고를 때 작업의 `profile_version`과 같은지 확인한다. 추출 형식이 바뀌면 같은 항목 이름이라도 값을 비교할 수 없다(설계 5장).
 - **진입점:** 작업자 프로세스를 쓰므로 Windows에서는 진입점을 `if __name__ == "__main__":` 아래에서 실행한다. 설치본은 앱에 넣은 embeddable Python으로 작업자를 띄우므로 `freeze_support()`는 필요 없다(설계 9장, [Windows 패키징](../WINDOWS_PACKAGING.md)).
-- **결과는 받는 대로 저장한다.** `parse_files`는 한 번에 하나씩만 넘기므로, 받은 결과를 바로 저장하고 버리면 하루치 이벤트가 메모리에 쌓이지 않는다. 중간에 그만두려면 `close()`를 부른다. 작업자는 기본 `min(CPU 수, 4)`개, 파일당 30초 제한이다. 실행기는 `workers=1`로 부른다.
+- **결과는 받는 대로 저장한다.** `parse_files`는 한 번에 하나씩만 넘기므로, 받은 결과를 바로 저장하고 버리면 하루치 이벤트가 메모리에 쌓이지 않는다. 중간에 그만두려면 `close()`를 부른다. 작업자는 기본 `min(CPU 수, 4)`개, 파일당 30초 제한이다. 실행기는 혼자 돌면 이 기본값, 분석이 동시에 돌면 CPU를 나눈 수로 부르고, 한 파일 앞을 미리 받아 저장과 겹친다(-552, [이벤트 저장](../EVENT_INGEST.md)). 그래서 부모가 쥐는 결과는 최대 2개다. 분석 저장은 `parse_files(..., reader=api.event_rows.read_rows)`로 부른다(-560). 작업자가 `ParsedEvent` 대신 `RowRead`(줄 번호·`parsed_event` 열 값 목록, 파일에 나온 `(source_root, source_file, log_type, profile_version)` 묶음, 통계·상태)를 만들어 보내므로 백엔드 메인 프로세스가 이벤트 객체를 역직렬화·변환하지 않는다. 아래 예시처럼 `reader`를 주지 않으면 지금처럼 `IncrementalRead`다.
 - **빠른 확인(FR-04):** `check_profile(jobs, profile, max_lines=200)`에 `quick_check_files(files)`가 고른 파일을 넘긴다: 종류·파일 이름 묶음(이름에서 숫자를 뗀 것)마다 가장 큰 파일 하나(종류당 최대 20개)와, 종류를 모르는 파일 전부(읽지 않고 이름만 남는다). 종류마다 첫 파일만 넘기면 submodule은 공정 파일만 보게 된다(-257). `can_proceed`가 거짓이면 다음 단계로 못 간다.
 - **프로파일 HTTP 연결(-69):** [프로파일 API](../PROFILES_API.md)는 위 호출과 ProfileReport 원형을 사용한다. 200은 파일별 물리 행 상한이며 표본 수치를 전체 파일 행 수로 표시하지 않는다. Sequence/Submodule 누락·불일치를 차단하고 Alarm만 미관측이면 명시적 수락을 요구한다. 전용 alarm_root가 있으면 Alarm은 그 루트에서만 고른다. check_profile/run_jobs의 선택적 cancel_event는 is_set() 프로토콜을 사용한다. 지정 시 최대 50ms 간격으로 취소를 확인하고 InterruptedError와 기존 finally로 자식 프로세스를 정리한다. 선택적 mp_context로 프로세스 컨텍스트를 주입할 수 있으며 HTTP 검증은 spawn을 명시해 스레드에서 fork하지 않는다. 두 인자 미지정 호출의 기본 동작·DATA DTO·파싱/색인 인터페이스는 유지한다.
 

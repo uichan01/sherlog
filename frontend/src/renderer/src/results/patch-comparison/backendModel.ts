@@ -2,16 +2,19 @@ import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiExecution, ApiJobListItem, ApiJobListPage, ApiJobProgress, ApiPatchComparison } from '../../../../shared/api-types.ts'
 import { scope } from '../comparison-api/model.ts'
 import { withoutDeletedAnalyses } from '../deletedAnalyses.ts'
+import { explainError } from '../../components/error-info.ts'
 
 // -307: A/B 분석(날)을 고르고, 레시피·공정 종류 하나에서 양쪽 공정을 직접 고른다. 여러 개를 고르면 그 평균으로 비교한다
 export type PatchApi=Pick<BackendApi,'listJobs'|'listExecutions'|'comparePatches'>
+import { defaultComparisonLimits, type ComparisonLimits } from '../comparisonBands.ts'
+
 export type PatchSide='before'|'after'
 const errors:Record<string,string>={BASELINE_SCOPE_MISMATCH:'같은 모듈의 완료 분석만 비교 가능',BASELINE_SAMPLE_INVALID:'완료한 전체 분석의 공정만 비교 가능',QUERY_BUDGET_EXCEEDED:'조회 한도 초과',RESOURCE_NOT_FOUND:'분석을 찾지 못함',CURSOR_STALE:'목록 변경, 다시 조회',BACKEND_NOT_READY:'백엔드 연결 확인 필요'}
-function take<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(`${Object.hasOwn(errors,r.error.code)?errors[r.error.code]:'패치 비교 요청 실패'} (${r.error.code})`)}
+function take<T>(r:BackendResult<T>):T{if(r.ok)return r.data;throw Error(explainError(r.error,Object.hasOwn(errors,r.error.code)?errors[r.error.code]:undefined,'패치 비교 요청 실패'))}
 // Run~End가 다 있는(paired) 공정만 고를 수 있다(공정 안 범위가 있어야 센다). 중단 공정도 고를 수 있다: 패치 뒤 중단이 가장 먼저 볼 변화다.
 // 수행 시간은 서버가 SUCCESS만 쓰므로 중단 공정은 횟수 비교에만 들어간다
 export const patchScope=(x:ApiExecution)=>{const s=x.pairing_status==='paired'?scope(x):null;return s?`${s.recipe} · ${s.process_type}`:''}
-export type PatchState={busy:boolean;error:string;jobs:ApiJobListPage|null;before:ApiJobListItem|null;after:ApiJobListItem|null;runs:Record<PatchSide,ApiExecution[]|null>;scope:string;picked:Record<PatchSide,string[]>;limits:{orange:number;red:number};result:ApiPatchComparison|null}
+export type PatchState={busy:boolean;error:string;jobs:ApiJobListPage|null;before:ApiJobListItem|null;after:ApiJobListItem|null;runs:Record<PatchSide,ApiExecution[]|null>;scope:string;picked:Record<PatchSide,string[]>;limits:ComparisonLimits;result:ApiPatchComparison|null}
 // Log day is the comparison timeline; repeated analyses of one day use their creation time.
 export function patchIsLater(before:ApiJobListItem,after:ApiJobListItem){
  const day=(value:string)=>{if(!/^\d{8}$/.test(value))return null;const n=Date.parse(`${value.slice(0,4)}-${value.slice(4,6)}-${value.slice(6)}T00:00:00Z`);return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10).replaceAll('-','')===value?n:null}
@@ -25,7 +28,7 @@ const pairProblem=(before:ApiJobListItem|null,after:ApiJobListItem|null)=>!befor
 export function patchBlocked(s:Pick<PatchState,'before'|'after'|'scope'|'picked'>){const pair=pairProblem(s.before,s.after);if(pair)return pair;if(!s.scope)return '레시피·공정 선택 필요';if(!s.picked.before.length)return 'A 공정 1개 이상 선택 필요';if(!s.picked.after.length)return 'B 공정 1개 이상 선택 필요';return ''}
 export const patchOptions=(s:Pick<PatchState,'jobs'|'before'|'after'>,side:PatchSide)=>side==='before'?(s.jobs?.items??[]):(s.jobs?.items??[]).filter(x=>s.before&&x.job_id!==s.before.job_id&&x.module_id===s.before.module_id&&!!s.before.profile_version&&x.profile_version===s.before.profile_version&&patchIsLater(s.before,x))
 export class BackendPatchModel{
- private state:PatchState={busy:false,error:'',jobs:null,before:null,after:null,runs:{before:null,after:null},scope:'',picked:{before:[],after:[]},limits:{orange:5,red:10},result:null}
+ private state:PatchState={busy:false,error:'',jobs:null,before:null,after:null,runs:{before:null,after:null},scope:'',picked:{before:[],after:[]},limits:defaultComparisonLimits,result:null}
  private listeners=new Set<()=>void>();private serial=0;private loads={before:0,after:0};readonly api:PatchApi
  constructor(api:PatchApi){this.api=api}
  snapshot=()=>this.state

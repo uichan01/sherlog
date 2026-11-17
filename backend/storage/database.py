@@ -16,6 +16,11 @@ from storage.ownership import OwnerLock, ensure_single_file, local_directory
 
 SCHEMA = Path(__file__).with_name('schema.sql')
 SCHEMA_VERSION = 3
+WRITER_CACHE_KIB = 64 * 1024
+# -561: new result DBs index only rows that have an execution (event inserts skip the index). DBs made
+# before keep the full index and stay valid at the same version: the app never rewrites existing data.
+PARTIAL_EXECUTION_INDEX = 'CREATE INDEX ix_parsed_event_3 ON parsed_event (job_id, execution_id, ts) WHERE execution_id IS NOT NULL;'
+FULL_EXECUTION_INDEX = 'CREATE INDEX ix_parsed_event_3 ON parsed_event (job_id, execution_id, ts);'
 T = TypeVar('T')
 
 
@@ -88,13 +93,29 @@ class UnitOfWork:
                 return None if row is None else row[0]
             return cursor.rowcount
         except sqlite3.Error as error:
-            self._error = (StorageError('DB_QUERY_TIMEOUT')
-                           if (getattr(error, 'sqlite_errorcode', 0) & 0xff) == sqlite3.SQLITE_INTERRUPT
-                           and self._deadline is not None else translate_error(error))
-            raise self._error from None
+            self._fail(error)
         except StorageError as error:
             self._error = error
             raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+
+    def _fail(self, error):
+        self._error = (StorageError('DB_QUERY_TIMEOUT')
+                       if (getattr(error, 'sqlite_errorcode', 0) & 0xff) == sqlite3.SQLITE_INTERRUPT
+                       and self._deadline is not None else translate_error(error))
+        raise self._error from None
+
+    def iterate(self, sql: str, parameters=()):
+        """Rows one at a time inside this unit; a caller that stops early never hydrates the rest (-300)."""
+        self._check()
+        cursor = None
+        try:
+            cursor = self._connection.execute(sql, parameters)
+            yield from cursor
+        except sqlite3.Error as error:
+            self._fail(error)
         finally:
             if cursor is not None:
                 cursor.close()
@@ -176,6 +197,10 @@ class Database:
             connection.execute('PRAGMA synchronous=' + self.settings.synchronous)
             if connection.execute('PRAGMA foreign_keys').fetchone()[0] != 1:
                 raise StorageError('DB_UNSUPPORTED_SQLITE')
+            if not readonly:
+                # -553: the day's event inserts and execution_id fill touch time-ordered index pages all
+                # over the file; the 2 MiB default cache re-reads them. Only the single writer gets 64 MiB.
+                connection.execute(f'PRAGMA cache_size=-{WRITER_CACHE_KIB}')
             if readonly:
                 connection.execute('PRAGMA query_only=ON')
                 if check_wal and connection.execute('PRAGMA journal_mode').fetchone()[0] != 'wal':
@@ -278,10 +303,16 @@ class Database:
 
     @classmethod
     def _verify(cls, connection, sql):
-        with closing(sqlite3.connect(':memory:', isolation_level=None)) as expected:
-            expected.executescript(sql)
-            if cls._signature(connection) != cls._signature(expected):
-                raise StorageError('DB_SCHEMA_MISMATCH')
+        actual = cls._signature(connection)
+        # Either form of the per-execution index is the shipped schema (-561); nothing else may differ.
+        for text in dict.fromkeys((sql, sql.replace(PARTIAL_EXECUTION_INDEX, FULL_EXECUTION_INDEX),
+                                   sql.replace(FULL_EXECUTION_INDEX, PARTIAL_EXECUTION_INDEX))):
+            with closing(sqlite3.connect(':memory:', isolation_level=None)) as expected:
+                expected.executescript(text)
+                if actual == cls._signature(expected):
+                    break
+        else:
+            raise StorageError('DB_SCHEMA_MISMATCH')
         if connection.execute('PRAGMA foreign_key_check').fetchone() is not None:
             raise StorageError('DB_CORRUPT')
 

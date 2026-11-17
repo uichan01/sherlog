@@ -3,6 +3,7 @@ import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
 import { heatCell, stats, trainingProblem, type HeatmapAdapter, type HeatmapData } from './model.ts'
+import { ErrorNotice } from '../../components/ErrorNotice'
 import './style.css'
 
 const number = (value: number | null) => value === null ? '—' : value.toLocaleString('ko-KR',{maximumFractionDigits:3})
@@ -22,7 +23,7 @@ export function BaselineHeatmapScreen({ context, adapter }: { context:string; ad
   return <section className="baseline-heatmap" aria-label="정상 기준 히트맵">
     <div className="heatmap-heading"><div><h2 className="title-2">{name || '정상 기준'} · 실행별 히트맵</h2><p className="caption">{data?.scopeLabel} · v{version} · 학습 {ids.length}회 · 완료 비교 {targets.length}회 · 합성 기준/측정값 · 세션만 보관</p></div><Button ref={editButton} variant="outline" disabled={!data} onClick={event=>openEditor(event.currentTarget)}>학습 실행 수정</Button></div>
     {!data&&!error&&<p role="status">합성 히트맵 불러오는 중…</p>}
-    {error&&<Card className="result-panel" role="alert"><p>{error}</p><Button variant="outline" onClick={()=>setRetry(value=>value+1)}>히트맵 다시 조회</Button></Card>}
+    {error&&<Card className="result-panel" role="alert"><ErrorNotice announce={false} text={error}/><Button variant="outline" onClick={()=>setRetry(value=>value+1)}>히트맵 다시 조회</Button></Card>}
     {data&&<><Card className="result-panel heatmap-panel"><div className="heatmap-panel-header"><h2 className="title-3">실행별 히트맵</h2><p className="caption">기준 평균과의 차이 · 파랑 낮음 / 주황 높음 · −3σ ~ +3σ</p><p className="caption">중단·관측 잘림 {data.targets.length-targets.length}회 제외 · 비교 불가(회색)는 0 편차 아님</p></div>
       <div className="heatmap-scroll"><table className="heatmap-table" aria-label="실행별 정상 기준 편차"><colgroup><col style={{width:140}}/>{data.items.map(item=><col key={item.key}/>)}</colgroup><thead><tr><th scope="col">완료 실행 · 합성</th>{data.items.map((item,index)=><th scope="col" key={item.key}>{item.label}<span>{item.unit} · 회차 {item.occurrence}</span><span>{number(references[index].mean)} ± {number(references[index].sigma)}σ</span><span>학습 {references[index].count}개{references[index].count<5?' · 표본 부족':''}</span></th>)}</tr></thead><tbody>{targets.map(row=><tr key={row.id}><th scope="row">{row.label}</th>{data.items.map((item,index)=>{const cell=heatCell(row.values[item.key],item,references[index]),key=JSON.stringify([row.id,item.key]);return <td key={item.key}><button type="button" style={cell.sigma===null?undefined:{ background: `color-mix(in srgb, var(${cell.sigma<0?'--accent-weak':'--warning-weak'}) ${Math.min(100,Math.abs(cell.sigma)/3*100)}%, var(--surface))` }} className={`heat-cell is-${cell.tone}${cell.outside?' is-outside':''}`} aria-pressed={selection===key} aria-label={`${row.label} ${item.label}: ${number(cell.value)} ${item.unit}, ${cell.sigma===null?cell.reason:`${number(cell.sigma)}σ${cell.outside?", 정상 범위 밖":""}`}`} onClick={()=>setSelection(key)}><strong>{number(cell.value)}</strong><span>{cell.sigma===null?'계산 불가':`${cell.sigma>0?'+':''}${number(cell.sigma)}σ`}</span>{cell.outside&&<span>범위 밖</span>}</button></td>})}</tr>)}</tbody></table></div>
       {!targets.length&&<p role="status">비교 가능한 완료 실행 없음</p>}

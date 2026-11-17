@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+// -570: the code moved under "자세히"; the shown text stays the screen's wording.
+import { errorInfo } from '../src/renderer/src/components/error-info.ts'
 import {BackendPatchModel,patchBlocked,patchOptions,patchScope,patchIsLater} from '../src/renderer/src/results/patch-comparison/backendModel.ts'
-import {byChange,byStepOrder,patchBand,patchChanges,patchReason,patchSeconds,patchPercent,patchWarning,stepLabel} from '../src/renderer/src/results/patch-comparison/presentation.ts'
+import {byChange,byStepOrder,patchChanges,patchChartRows,patchReason,patchSeconds,patchPercent,patchWarning,stepLabel} from '../src/renderer/src/results/patch-comparison/presentation.ts'
 const ok=data=>({ok:true,status:200,data,etag:null})
 const job=(id,extra={})=>({job_id:id,module_id:'module',equipment_id:'EQ',pm:'PM1',profile_version:'profile',target_date:'20261106',created_at:'2026-11-06T08:00:00Z',status:'completed',mode:'full',...extra})
 const a=job('a'),b=job('b',{target_date:'20261107',created_at:'2026-11-07T08:00:00Z'}),foreign=job('foreign',{module_id:'another',equipment_id:'EQ2'}),changed=job('changed',{target_date:'20261108',created_at:'2026-11-08T08:00:00Z'})
@@ -39,7 +41,7 @@ test('forwards A/B IDs, preserves server counts, null, reason, band and warnings
 test('same job, different module and missing selection block before requests',async()=>{let calls=0;const m=setup({comparePatches:async()=>{calls++;return ok(result)}});await m.initialize(a);assert.match(patchBlocked(m.snapshot()),/A/);m.choose('after','a');assert.match(m.snapshot().error,/서로 다른/);m.choose('after','foreign');assert.match(m.snapshot().error,/같은 모듈/);await m.compare();m.choose('after','');assert.match(patchBlocked(m.snapshot()),/선택/);assert.equal(calls,0)})
 test('swapping a chronological pair is rejected',async()=>{const m=setup({comparePatches:async r=>ok({...result,...r.body})});await ready(m);await m.choose('after','changed');assert.match(patchBlocked(m.snapshot()),/B 공정/);m.pick('after','x-changed');assert.equal(patchBlocked(m.snapshot()),'');await m.compare();const compared=m.snapshot().result;m.swap();assert.equal(m.snapshot().result,compared);assert.match(m.snapshot().error,/이후/);assert.equal(m.snapshot().before.job_id,'a');assert.equal(m.snapshot().after.job_id,'changed')})
 test('duplicate compare prevented and old response discarded after new input',async()=>{let resolve,calls=0;const m=setup({comparePatches:()=>{calls++;return new Promise(r=>resolve=r)}});await ready(m);const pending=m.compare();await m.compare();while(!calls)await new Promise(r=>setTimeout(r));assert.equal(calls,1);await m.choose('before','b');resolve(ok(result));await pending;assert.equal(m.snapshot().result,null);assert.equal(m.snapshot().before.job_id,'b')})
-test('503 preserves selections and explicit retry works; response IDs checked',async()=>{let count=0;const m=setup({comparePatches:async()=>++count===1?{ok:false,status:503,error:{code:'QUERY_BUDGET_EXCEEDED'}}:count===2?ok({...result,after_jobs:2}):ok(result)});await ready(m);await m.compare();assert.match(m.snapshot().error,/QUERY_BUDGET_EXCEEDED/);assert.equal(m.snapshot().after.job_id,'b');await m.compare();assert.equal(m.snapshot().result,null);assert.match(m.snapshot().error, /A\/B/);await m.compare();assert.deepEqual(m.snapshot().result,result)})
+test('503 preserves selections and explicit retry works; response IDs checked',async()=>{let count=0;const m=setup({comparePatches:async()=>++count===1?{ok:false,status:503,error:{code:'QUERY_BUDGET_EXCEEDED'}}:count===2?ok({...result,after_jobs:2}):ok(result)});await ready(m);await m.compare();assert.equal(errorInfo(m.snapshot().error)?.code,'QUERY_BUDGET_EXCEEDED');assert.equal(m.snapshot().after.job_id,'b');await m.compare();assert.equal(m.snapshot().result,null);assert.match(m.snapshot().error, /A\/B/);await m.compare();assert.deepEqual(m.snapshot().result,result)})
 test('cursor navigation retains A/B, clears old results and validates completed/full pages',async()=>{let cursor;const m=setup({listJobs:async r=>{cursor=r.query.cursor;return ok(list(cursor?[job('next')]:[a,b]))}});await ready(m);await m.compare();await m.jobs('cursor');assert.equal(cursor,'cursor');assert.equal(m.snapshot().before.job_id,'a');assert.equal(m.snapshot().after.job_id,'b');assert.equal(m.snapshot().result,null);const invalid=setup({listJobs:async()=>ok(list([job('bad',{mode:'process_index'})]))});await invalid.initialize();assert.equal(invalid.snapshot().jobs,null);assert.match(invalid.snapshot().error,/목록 범위/)})
 test('-307: opening the screen again keeps A/B, picks and the result; an empty A takes the opened analysis',async()=>{let lists=0;const m=setup({listJobs:async()=>{lists++;return ok(list([a,b,foreign,changed]))}});await ready(m);await m.compare();await m.initialize(b);assert.equal(lists,1);assert.equal(m.snapshot().before.job_id,'a');assert.deepEqual(m.snapshot().picked,{before:['x-a'],after:['x-b']});assert.ok(m.snapshot().result);const fresh=setup();await fresh.initialize(null);assert.equal(fresh.snapshot().before,null);await fresh.initialize(b);assert.equal(fresh.snapshot().before.job_id,'b')})
 
@@ -84,10 +86,8 @@ test('-347: duration rows follow numeric Step order and occurrence regardless of
  assert.deepEqual(byStepOrder([]),[])
 })
 
-test('-307: bands follow the user limits without a new request; new or gone items first',()=>{
+test('-307: duration formatting, patch limits and change order',()=>{
  const step=(key,delta_percent,occurrence=1)=>({recipe:'R',process_type:'PROC',key,occurrence,before_count:1,after_count:1,before_ms:1000,after_ms:1000,delta_ms:0,delta_percent,band:'none',reason:null})
- assert.deepEqual([4.9,-5,9.99,10,null].map(x=>patchBand(step('process',x),5,10)),['none','orange','orange','red','unavailable'])
- assert.deepEqual([2.9,-5,19.99,-20].map(x=>patchBand(step('process',x),3,20)),['none','orange','orange','red'])
  assert.deepEqual(byChange(['same','increased','removed','added','decreased','added'].map((change,i)=>({change,i}))).map(x=>x.i),[3,5,2,1,4,0])
  assert.deepEqual([step('process',0),step('step:2:STEPNAME4',0),step('step:3:Pressure',0,2)].map(stepLabel),['공정 전체','Step 2 · STEPNAME4','Step 3 · Pressure (#2)'])
  assert.deepEqual([patchSeconds(66579.881,true),patchSeconds(-86.8,true),patchSeconds(237520.286),patchSeconds(null),patchPercent(28.031),patchPercent(-0.29),patchPercent(-0.04),patchPercent(0.04),patchSeconds(-40,true)],['+66.6초','-0.1초','237.5초','—','+28%','-0.3%','0%','0%','0초'])
@@ -130,4 +130,11 @@ test('changing A to another profile clears B and its picks even when B is later 
  await ready(m);await m.compare();await m.choose('before','other')
  assert.equal(m.snapshot().after,null);assert.equal(m.snapshot().runs.after,null);assert.deepEqual(m.snapshot().picked.after,[]);assert.equal(m.snapshot().result,null)
  assert.deepEqual(patchOptions(m.snapshot(),'after'),[])
+})
+test('-603: the overlay chart draws steps only, never the process total',()=>{
+ const row=(key,before_ms,after_ms)=>({recipe:'R',process_type:'PROC',key,occurrence:1,before_count:1,after_count:1,before_ms,after_ms,delta_ms:null,delta_percent:null,band:'none',reason:null})
+ const rows=[row('process',2066600,2195700),row('step:1:Stabilize',203500,203900),row('step:2:Ramp1',142000,202400),row('step:3:Pressure',null,null)]
+ assert.deepEqual(patchChartRows(rows).map(x=>x.key),['step:1:Stabilize','step:2:Ramp1'])
+ assert.equal(Math.max(...patchChartRows(rows).flatMap(x=>[x.before_ms,x.after_ms])),203900)
+ assert.equal(patchChartRows(Array.from({length:20},(_,i)=>row('step:'+(i+1)+':s',1,2))).length,16)
 })

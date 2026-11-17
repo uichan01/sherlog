@@ -1,8 +1,9 @@
 import type { BackendApi, BackendResult } from '../../../shared/backend.ts'
 import type { ApiProfileSummaryPage, ApiProfileRecord } from '../../../shared/api-types.ts'
+import { explainError } from '../components/error-info.ts'
 export type ManagementApi=Pick<BackendApi,'listProfiles'|'getProfile'>
 export type ProfileFilter=''|'draft'|'validated'|'approved'
-function value<T>(r:BackendResult<T>){if(r.ok)return r.data;throw Error(r.error.code==='CURSOR_STALE'?'목록 변경 · 다시 조회':`프로파일 조회 실패 (${r.error.code})`)}
+function value<T>(r:BackendResult<T>){if(r.ok)return r.data;throw Error(explainError(r.error,r.error.code==='CURSOR_STALE'?'목록 변경 · 다시 조회':undefined,'프로파일 조회 실패'))}
 interface State {filter:ProfileFilter;page:ApiProfileSummaryPage|null;listing:boolean;listError:string;id:string;record:ApiProfileRecord|null;loading:boolean;error:string}
 export class ProfileManagementModel{
   private api:ManagementApi;private listSerial=0;private detailSerial=0

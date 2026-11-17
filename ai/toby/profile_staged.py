@@ -6,13 +6,13 @@ import logging
 from pydantic import ValidationError
 
 from api.catalog_runner import CatalogRunner
-from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, MAX_GENERATION_CALLS,
+from api.proposal_provider import (INPUT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, MAX_GENERATION_CALLS,
     FieldValidation, InvalidProposalResponse, ProposalAttempt, ProposalBudgetExceeded, ProposalOutput)
 from ai.toby.profile_patch import GeneratedRule
 from ai.toby.profile_patch import ProfilePatch, apply_scoped_patch, patch_scope
 from ai.toby.profile_provider import CHECK_WORKER, ProfileProposalProvider, _json
 from ai.toby.profile_prompt import build_patch_messages
-from ai.toby.profile_staged_prompt import (BATCH_GROUPS, PROMPT_VERSION, RulesReply, SettingsReply,
+from ai.toby.profile_staged_prompt import (BATCH_GROUPS, REPEATED, TRUNCATED, PROMPT_VERSION, RulesReply, SettingsReply,
                                           rules_messages, settings_messages)
 from parsing.profile import ParsingProfile
 from parsing.profile import HeaderRule
@@ -32,6 +32,21 @@ def _schema_feedback(error):
         if isinstance(error,ValidationError) else [dict(type='invalid_json_or_group_scope')]))
 
 
+def failure_summary(result, attempts):
+    """Counts of the last sample check for the one-line failure diagnostic (-604); no rows, names or text."""
+    if not result or 'total' not in result or 'passed' not in result:
+        return None
+    problems = result.get('problem_counts') or Counter(
+        problem for issue in result.get('issues', []) for problem in issue.get('problems', []))
+    return dict(total=result['total'], passed=result['passed'] + result.get('continued', 0),
+                probe_total=result.get('probe_total', 0), probe_passed=result.get('probe_passed', 0),
+                problems=dict(problems), calls=len(attempts))
+
+
+class _CallCap(Exception):
+    """The call cap was reached after an acceptable (>=90%) snapshot already exists."""
+
+
 class StagedProfileProposalProvider(ProfileProposalProvider):
     generation_session=staticmethod(generation_session)
     parallel_kinds=True
@@ -40,11 +55,12 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                            max_model_rows_per_group=MAX_MODEL_ROWS,token_budgeted_examples=True,
                            full_sample_validation=True,minimum_parse_percent=MIN_PARSE_PERCENT)
 
-    def _model_messages(self,messages):
-        return fit_model_examples(messages,self._count,CONTEXT_TOKENS-OUTPUT_TOKENS)
+    def _model_messages(self,messages,optional_groups=False):
+        return fit_model_examples(messages,self._count,INPUT_TOKENS,optional_groups=optional_groups)
 
     async def count_input_tokens(self, request):
-        return self._count(self._model_messages(settings_messages(request)))
+        # -566: the settings call may leave rare groups out; the rule batches still get every group.
+        return self._count(self._model_messages(settings_messages(request),optional_groups=True))
 
     async def repair(self, request, previous, *, max_output_tokens):
         """Patch only rules implicated by newly sampled full-period failures."""
@@ -78,7 +94,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                 checked=await runner.run(dict(sample=request.sample.model_dump(mode='json'),
                     profile=candidate.model_dump(mode='json'),context=context),worker=CHECK_WORKER)
                 if 'error' in checked:
-                    raise InvalidProposalResponse('Previous candidate could not be checked',stage='sample')
+                    raise InvalidProposalResponse('Previous candidate could not be checked',stage='sample',reason='check_failed')
                 if checked['complete']:
                     raise InvalidProposalResponse('Full-trial failures are absent from repair sample',stage='sample')
                 scope=patch_scope(request.sample,checked)
@@ -87,7 +103,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                 messages=self._model_messages(build_patch_messages(request,candidate,scope,
                     feedback or self._sample_feedback(checked)))
                 count=self._count(messages)
-                if count+max_output_tokens>CONTEXT_TOKENS:
+                if count>INPUT_TOKENS:
                     raise ProposalBudgetExceeded('Scoped repair exceeds context budget')
                 content,usage=self._envelope(await self._call(messages,max_output_tokens),max_output_tokens)
                 try:
@@ -117,7 +133,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
             if choice.finish() is not None:
                 return selected_output()
             raise InvalidProposalResponse('Scoped full-trial repair failed',stage='sample',
-                issues=revised.get('issues',[]))
+                issues=revised.get('issues',[]),summary=failure_summary(revised,attempts))
         finally:
             await runner.close()
 
@@ -128,20 +144,30 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
         attempts, reasons, protected=[],[],{}
         source_repairs={}
         file_repairs=[]
+        last={}  # -604: the newest check result, for the failure summary
         choice=CoverageChoice()
         context=dict(selected_pm=request.selected_pm,pm_aliases=request.pm_aliases,target_date=request.target_date,
                      log_type=request.sample.log_type,selected_file_kinds=request.selected_file_kinds,
                      observed_submodules=request.observed_submodules)
         sample=request.sample.model_dump(mode='json')
 
-        async def call(messages):
+        async def call(messages,optional_groups=False):
             if len(attempts)>=MAX_GENERATION_CALLS:
-                raise InvalidProposalResponse('Profile generation call limit exceeded', stage='call_limit')
-            messages=self._model_messages(messages)
+                if choice.payload is not None:  # -566: keep the best >=90% snapshot instead of discarding it
+                    raise _CallCap()
+                raise InvalidProposalResponse('Profile generation call limit exceeded', stage='call_limit',
+                                              summary=failure_summary(last.get('result'),attempts))
+            messages=self._model_messages(messages,optional_groups)
             counted=self._count(messages)
-            if counted+max_output_tokens>CONTEXT_TOKENS:
+            if counted>INPUT_TOKENS:
                 raise ProposalBudgetExceeded('Profile stage exceeds context budget')
-            content,usage=self._envelope(await self._call(messages,max_output_tokens),max_output_tokens)
+            try:
+                content,usage=self._envelope(await self._call(messages,max_output_tokens),max_output_tokens)
+            except InvalidProposalResponse as error:
+                if error.reason!='response_truncated':
+                    raise
+                # -610: one long-winded reply is a failed try, not the end; the caller asks again shorter or smaller
+                return None,None,counted
             return content,usage,counted
 
         def record(phase,usage,counted,outcome,groups=(),checked=None):
@@ -150,6 +176,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                 sample_total=None if checked is None else checked['total'],
                 sample_passed=None if checked is None else checked['passed'])
             attempts.append(attempt)
+            if checked is not None:
+                last['result']=checked
             logger.info('Profile attempt: kind=%s metrics=%s',request.sample.log_type,
                         json.dumps(attempt.model_dump(mode='json'),separators=(',',':')))
 
@@ -179,11 +207,17 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                 field_validation=FieldValidation(sample_rows=checked['total'],identifier_probes=checked['probe_total'],
                     passed_identifier_probes=checked['probe_passed'],review_required=review))
 
+        cut=False  # -610: the newest reply was cut at the output limit; a final failure then names that, not the sample
         try:
             feedback=None
             settings_choice=CoverageChoice()
             for retry in range(MAX_REPAIRS+1):
-                content,usage,counted=await call(settings_messages(request,feedback))
+                content,usage,counted=await call(settings_messages(request,feedback),optional_groups=True)
+                cut=content is None
+                if cut:
+                    record('settings',None,counted,'schema_invalid')
+                    feedback=TRUNCATED
+                    continue
                 try:
                     reply=SettingsReply.model_validate_json(json.dumps(_json(content)),strict=True)
                     # Header separators are server-owned. Strip horizontal space
@@ -216,7 +250,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
             else:
                 if settings_choice.finish() is None:
                     raise InvalidProposalResponse('Header/settings validation failed after bounded repairs',
-                        stage='settings', issues=(preview.get('issues', []) if 'preview' in locals() else []))
+                        stage='settings', issues=(preview.get('issues', []) if 'preview' in locals() else []),
+                        summary=failure_summary(last.get('result'),attempts),reason='response_truncated' if cut else None)
 
             preview,header_reasons=settings_choice.payload
             settings=ProfileSettings.model_validate_json(json.dumps(preview['settings']),strict=True)
@@ -239,15 +274,16 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                         row_owner.get((issue['source_file'],issue['line_no']))) if owner)
                 return pending
 
-            batch_plan=[(all_groups[start:start+BATCH_GROUPS],False)
-                        for start in range(0,len(all_groups),BATCH_GROUPS)]+[(None,True)]
-            for batch,final_review in batch_plan:
+            size=BATCH_GROUPS  # -610: halves after a reply is cut at the output limit
+            batch_plan=[(all_groups[start:start+size],False)
+                        for start in range(0,len(all_groups),size)]+[(None,True)]
+            for position,(batch,final_review) in enumerate(batch_plan):
                 if batch is None:
                     if rules and checked is not None:
                         pending=unresolved(checked)
                         remaining=[group for group in all_groups if group['group_id'] in pending]
-                        batch_plan.extend((remaining[start:start+BATCH_GROUPS],True)
-                                          for start in range(0,len(remaining),BATCH_GROUPS))
+                        batch_plan.extend((remaining[start:start+size],True)
+                                          for start in range(0,len(remaining),size))
                     continue
                 phase='final' if final_review else 'rules'
                 if checked is not None:
@@ -255,7 +291,11 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                     batch=[group for group in batch if group['group_id'] in pending]
                 if not batch:
                     continue
+                if len(batch)>size:  # planned before a cut reply shrank the size
+                    batch_plan.insert(position+1,(batch[size:],final_review))
+                    batch=batch[:size]
                 feedback=None
+                sent=[]  # requests of this batch so far
                 for retry in range(MAX_REPAIRS+1):
                     # A formerly valid broad rule may fail on a later group.
                     # Include its owner in the bounded repair scope, rather than
@@ -265,12 +305,27 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                         conflicts={owners.get(issue.get('rule_id')) for issue in checked['issues']
                                    if row_owner.get((issue['source_file'],issue['line_no'])) in targets}
                         batch += [group for group in all_groups if group['group_id'] in conflicts-targets][
-                            :BATCH_GROUPS-len(batch)]
+                            :max(0,size-len(batch))]
                     expected={group['group_id'] for group in batch}
                     current=[dict(group_id=owners[key],rule=rule.model_dump(mode='json'))
                              for key,rule in rules.items() if owners[key] in expected]
                     messages=rules_messages(request,settings,batch,current,locked,feedback)
+                    if messages in sent:  # -610: say so once; if that was asked too, leave it to the final review
+                        feedback={**(feedback or {}),'repeated':REPEATED}
+                        messages=rules_messages(request,settings,batch,current,locked,feedback)
+                        if messages in sent and not final_review:  # the final review's last try recovers alarms
+                            break
+                    sent.append(messages)
                     content,usage,counted=await call(messages)
+                    cut=content is None
+                    if cut:
+                        record(phase,None,counted,'schema_invalid',sorted(expected))
+                        if len(batch)>1:  # -610: ask about half now, the other half next
+                            size=max(1,len(batch)//2)
+                            batch_plan.insert(position+1,(batch[size:],final_review))
+                            batch=batch[:size]
+                        feedback=TRUNCATED
+                        continue
                     try:
                         reply=RulesReply.model_validate_json(json.dumps(_json(content)),strict=True)
                         received=[item.group_id for item in reply.groups]
@@ -351,8 +406,8 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                     checked=await runner.run(dict(profile=candidate.model_dump(mode='json'),sample=sample,
                         protected=protected,context=context,resolve_order=True,rule_examples=rule_examples,
                         recover_alarm=final_review and retry==MAX_REPAIRS),worker=CHECK_WORKER)
-                    if 'error' in checked:
-                        raise InvalidProposalResponse('Generated rules could not be validated')
+                    if 'error' in checked:  # -609: our checker failed, not the model; no counts of an older check
+                        raise InvalidProposalResponse('Generated rules could not be validated',stage='rules',reason='check_failed')
                     source_repairs.update({item['rule_id']:item for item in checked.get('server_rule_repairs',[])})
                     for item in checked.get('server_rule_repairs',[]):
                         if item.get('repair_kind')=='source_observed_alarm_frame':
@@ -382,7 +437,7 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
                             protected=protected,context=context,resolve_order=True,
                             rule_examples={key:rule_examples[key] for key in rules}),worker=CHECK_WORKER)
                         if 'error' in checked:
-                            raise InvalidProposalResponse('Remaining rules could not be validated')
+                            raise InvalidProposalResponse('Remaining rules could not be validated',stage='rules',reason='check_failed')
                         source_repairs.update({item['rule_id']:item for item in checked.get('server_rule_repairs',[])})
                         rules={item['id']:GeneratedRule.model_validate(item).model_copy(update={'template':''})
                                for item in checked['compiled_profile']['log_types'][0]['rules']}
@@ -423,6 +478,11 @@ class StagedProfileProposalProvider(ProfileProposalProvider):
             if choice.finish() is not None:
                 return output(choice.payload)
             raise InvalidProposalResponse('Full selected sample did not pass validation', stage='sample',
-                                          issues=checked.get('issues', []) if checked else [])
+                                          issues=checked.get('issues', []) if checked else [],
+                                          summary=failure_summary(checked or last.get('result'),attempts),
+                                          reason='response_truncated' if cut else None)
+        except _CallCap:
+            choice.finish()
+            return output(choice.payload)
         finally:
             await runner.close()

@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog'
 import { selectFolder } from '../platform'
 import type { SettingsModel } from './model.ts'
+import { ErrorNotice } from '../components/ErrorNotice'
 import './module-alarm-onboarding.css'
 
 export function ModuleAlarmOnboarding({ settings, moduleIds, onClose, returnFocus }: { settings: SettingsModel; moduleIds: string[]; onClose: () => void; returnFocus: HTMLButtonElement | null }) {
@@ -56,7 +57,7 @@ export function ModuleAlarmOnboarding({ settings, moduleIds, onClose, returnFocu
     })}</ol>
     <div className="alarm-onboarding-module"><BellPlusIcon aria-hidden="true"/><div><span>{row?.equipmentId}</span><strong>{row?.name || '모듈이 삭제되었어요.'}</strong></div><span className={`alarm-onboarding-status ${registered ? 'is-registered' : 'is-missing'}`}>{registered ? '등록됨' : '미등록'}</span></div>
     {!registered && row && <div className="alarm-onboarding-folder"><Button variant="outline" disabled={busy} onClick={() => void pick()}><FolderOpenIcon aria-hidden="true"/>{picking ? '선택 중…' : path ? '폴더 변경' : '알람 폴더 선택'}</Button>{path && <p>{path}</p>}</div>}
-    {error && <p role="alert" className="settings-field-error">{error}</p>}
+    {error && <ErrorNotice className="settings-field-error" text={error}/>}
     {state.conflict && <Button variant="outline" disabled={busy} onClick={() => void settings.load().then(() => setError(''))}>최신 설정 불러오기</Button>}
     <DialogFooter><Button variant="outline" disabled={busy} onClick={next}>{registered || !row ? (index === moduleIds.length - 1 ? '완료' : '다음') : '건너뛰기'}</Button>{!registered && row && <Button disabled={busy || !path || state.conflict} onClick={() => void save()}>{state.saving ? '저장 중…' : index === moduleIds.length - 1 ? '등록 후 완료' : '등록 후 다음'}</Button>}</DialogFooter>
   </DialogContent></Dialog>

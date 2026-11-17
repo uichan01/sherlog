@@ -1,0 +1,5 @@
+.ai-error-details { border:1px solid var(--line-control); border-radius:8px; padding:12px; display:grid; gap:8px; min-width:0; text-align:left; }
+.ai-error-details p { margin:0; line-height:1.6; overflow-wrap:anywhere; }
+.ai-error-details summary { cursor:pointer; font-weight:600; }
+.ai-error-details pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; line-height:1.6; user-select:text; margin:8px 0; }
+.ai-error-details .ai-error-summary { font-weight:600; user-select:text; }

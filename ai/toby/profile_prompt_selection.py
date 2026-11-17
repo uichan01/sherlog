@@ -69,19 +69,38 @@ def _compact_feedback(value,limit,group_owner,depth=0):
     return result
 
 
-def fit_model_examples(messages,count_tokens,input_budget):
+def fit_model_examples(messages,count_tokens,input_budget,*,optional_groups=False):
     """Keep every group/schema/rule and whole source rows; shrink examples only.
 
     Even one representative per group may be too large. In that case fail
     before sending, rather than cutting a row/schema or weakening validation.
+
+    optional_groups (-566) is only for the staged settings call. It writes the
+    common header and file settings, and the rules stage still sends every
+    group of the full sample in its own batches. When one row per group is
+    still too large (real logs with many message forms), keep failing and the
+    most common groups first and leave the rest, with their shape counts, out
+    of this one call. The omitted counts stay visible in model_selection.
     """
     original=json.loads(messages[1]['content'])
     groups=original.get('message_groups',[])
     owner={_key(row):group['group_id'] for group in groups for row in group['lines']}
     failed={_key(row) for row in _failures(original.get('validation_feedback'))}
     available=sum(len(group['lines']) for group in groups)
-    for row_limit,feedback_limit in ((MAX_MODEL_ROWS,12),(3,8),(2,4),(1,3)):
+
+    def candidate(row_limit,feedback_limit,keep=None):
         data=deepcopy(original)
+        trimmed={}
+        if keep is not None:
+            data['message_groups']=[group for group in data.get('message_groups',[]) if group['group_id'] in keep]
+            shown={group.get('shape') for group in data['message_groups']}
+            sample=data.get('sample')
+            if isinstance(sample,dict) and isinstance(sample.get('shapes'),list):
+                kept=[shape for shape in sample['shapes'] if shape.get('shape') in shown]
+                trimmed['omitted_shapes']=len(sample['shapes'])-len(kept)
+                sample['shapes']=kept
+            trimmed.update(provided_groups=len(data['message_groups']),omitted_groups=len(groups)-len(data['message_groups']),
+                           omitted_groups_are_handled_by_rule_batches=True)
         provided=0
         for group in data.get('message_groups',[]):
             rows=group['lines']
@@ -92,8 +111,26 @@ def fit_model_examples(messages,count_tokens,input_budget):
         data['validation_feedback']=_compact_feedback(data.get('validation_feedback'),feedback_limit,owner)
         data['model_selection']=dict(available_group_rows=available,provided_group_rows=provided,
             omitted_group_rows=available-provided,max_rows_per_group=row_limit,
-            full_sample_validation_required=True,worker_validation_scope='full_selected_sample')
-        candidate=[dict(messages[0]),{**messages[1],'content':json.dumps(data,ensure_ascii=False,separators=(',',':'))}]
-        if count_tokens(candidate)<=input_budget:
-            return candidate
+            full_sample_validation_required=True,worker_validation_scope='full_selected_sample',**trimmed)
+        return [dict(messages[0]),{**messages[1],'content':json.dumps(data,ensure_ascii=False,separators=(',',':'))}]
+
+    for row_limit,feedback_limit in ((MAX_MODEL_ROWS,12),(3,8),(2,4),(1,3)):
+        packed=candidate(row_limit,feedback_limit)
+        if count_tokens(packed)<=input_budget:
+            return packed
+    if optional_groups and groups:
+        counts={shape.get('shape'):shape.get('count',0) for shape in (original.get('sample') or {}).get('shapes',[])
+                if isinstance(shape,dict)}
+        order=sorted(groups,key=lambda group:(not any(_key(row) in failed for row in group['lines']),
+                                              -counts.get(group.get('shape'),len(group['lines'])),group['group_id']))
+        best,low,high=None,1,len(order)
+        while low<=high:  # the most groups that still fit, one row each
+            middle=(low+high)//2
+            packed=candidate(1,3,{group['group_id'] for group in order[:middle]})
+            if count_tokens(packed)<=input_budget:
+                best,low=packed,middle+1
+            else:
+                high=middle-1
+        if best is not None:
+            return best
     raise ProposalBudgetExceeded('Required groups/schema and one complete source row per group exceed context budget')

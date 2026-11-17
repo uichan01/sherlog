@@ -1,5 +1,6 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiFeedback, ApiIncidentDetail, ApiJobProgress } from '../../../../shared/api-types.ts'
+import { explainError } from '../../components/error-info.ts'
 
 export type FeedbackAction = 'confirmed' | 'irrelevant' | 'note'
 export type FeedbackApi = Pick<BackendApi, 'getJob' | 'getIncident' | 'appendFeedback'>
@@ -25,7 +26,7 @@ const messages: Record<string, string> = {
 }
 function value<T>(result: BackendResult<T>): T {
   if (result.ok) return result.data
-  throw Error(messages[result.error.code] || `판단 요청 처리 실패 (${result.error.code})`)
+  throw Error(explainError(result.error,messages[result.error.code],'판단 요청 처리 실패'))
 }
 function feedback(value: ApiFeedback) {
   if (!value || !['confirmed', 'irrelevant', 'note', 'classification_override'].includes(value.action)

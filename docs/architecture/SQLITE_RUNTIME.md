@@ -12,8 +12,8 @@
 
 1. 폴더 안 `sherlog.db.lock`을 OS 파일 잠금으로 소유한다. 같은 폴더의 다른 앱은 `DB_IN_USE`로 거부한다. 잠금 파일은 정상 종료 후에도 남기며, 파일 존재 자체로 실행 중을 판단하지 않는다. 프로세스 종료/강제 종료 시 OS가 잠금을 해제한다. DB/잠금 파일의 심볼릭 링크와 하드 링크를 거부한다.
 2. **파일이 없는 경우만** 새 `sherlog.db`를 배타적으로 만들고, DDL과 `PRAGMA user_version=3`(storage/database.py의 SCHEMA_VERSION)를 하나의 트랜잭션으로 커밋한다. 초기 생성 실패는 DDL·버전을 롤백한다. 실패한 빈 파일을 자동 삭제하거나 다음 실행에서 재초기화하지 않는다.
-3. 기존 파일은 읽기 전용으로 먼저 검사한다. `user_version=3` 및 배포 DDL의 테이블·인덱스·트리거 SQL과 정확히 일치해야 한다. `foreign_key_check` 결과도 비어 있어야 한다. 그 뒤 쓰기 연결을 연다. 기존 파일에 초기 생성 DDL이나 자동 보정 SQL을 실행하지 않는다.
-4. 매 연결에 `foreign_keys=ON`, `busy_timeout=5000`, 선택한 `synchronous`를 적용한다. writer가 WAL을 설정·확인하고 reader도 WAL을 확인한다. SQLite 3.38+ 및 JSON 함수가 필요하다.
+3. 기존 파일은 읽기 전용으로 먼저 검사한다. `user_version=3` 및 배포 DDL의 테이블·인덱스·트리거 SQL과 정확히 일치해야 한다. 예외는 하나다: 실행별 이벤트 색인 `ix_parsed_event_3`은 새 DB가 `WHERE execution_id IS NOT NULL` 부분 색인으로 만들고(이벤트를 넣을 때 이 색인을 건드리지 않는다), 그 전에 만든 DB의 전체 색인도 같은 버전으로 그대로 받는다(-561). 둘 다 `execution_id = ?` 조회에 같은 답을 주고, 기존 DB는 고치지 않는다. `foreign_key_check` 결과도 비어 있어야 한다. 그 뒤 쓰기 연결을 연다. 기존 파일에 초기 생성 DDL이나 자동 보정 SQL을 실행하지 않는다.
+4. 매 연결에 `foreign_keys=ON`, `busy_timeout=5000`, 선택한 `synchronous`를 적용한다. writer 하나만 페이지 캐시를 64MiB(`cache_size=-65536`, 기본 2MiB)로 둔다. 하루치 이벤트 삽입과 `execution_id` 채우기가 시각순 색인 페이지를 파일 전체에 흩어 바꾸기 때문이다(-553). reader는 기본값이다. writer가 WAL을 설정·확인하고 reader도 WAL을 확인한다. SQLite 3.38+ 및 JSON 함수가 필요하다.
 
 **과거에 schema.sql만 수동 실행한 DB는 user_version=0이므로 거부한다.** 2026-10-30 모듈 식별 변경(analysis_job·normal_baseline의 pm → module_id)으로 버전 2가 되었고, 출시 전 로컬 더미 데이터뿐이라 팀 결정으로 버전 1 DB는 이전하지 않고 DB_UNSUPPORTED_VERSION으로 거부한다(새 결과 폴더로 시작). 0·알 수 없는 버전·상위 버전을 자동 채택하지 않는다. 마이그레이션은 별도 작업이며, 오류 해결 목적으로 기존 파일을 지우거나 버전 숫자만 올리지 않는다. 배포 데이터에 대한 업그레이드를 이번 작업에서 수행하지 않았다.
 

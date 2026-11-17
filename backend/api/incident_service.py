@@ -12,6 +12,7 @@ from api.execution_models import Job, JobConfig
 from api.execution_repository import budget_exceeded
 from api.execution_service import ExecutionService
 from api.incident_models import Incident, IncidentDetail, IncidentSummary, IncidentSummaryPage
+from api.incident_distribution import classification_counts, histogram, search_text
 from api.incident_repository import REQUEST_ORDER, invalid_incident, summaries
 from api.job_repository import ACTIVE, diagnostics, job_row
 
@@ -55,10 +56,12 @@ class IncidentService:
                 if selected is None:
                     raise ApiError(404, 'RESOURCE_NOT_FOUND', '실행을 찾을 수 없습니다.')
                 if selected['execution_type'] == 'process':
+                    # -563: CROSS JOIN pins the order (as -511 timeline and execution_service): a plain join let SQLite
+                    # rescan the whole job's executions for every descendant, past the 2 s budget on a real process.
                     related_ids = {row['execution_id'] for row in unit.fetchall('''WITH RECURSIVE related(execution_id) AS (
                         SELECT execution_id FROM execution WHERE job_id=? AND execution_id=?
-                        UNION SELECT e.execution_id FROM execution e JOIN related r ON e.parent_execution_id=r.execution_id
-                        WHERE e.job_id=?
+                        UNION SELECT e.execution_id FROM related r CROSS JOIN execution e
+                        WHERE e.job_id=? AND e.parent_execution_id=r.execution_id
                     ) SELECT execution_id FROM related''', (job_id, execution_id, job_id))}
             candidates = self._summaries(unit, job_id)
             config = json.loads(saved['config_json'])
@@ -71,9 +74,21 @@ class IncidentService:
             provisional = saved['status'] in ACTIVE
             if cursor and provisional:
                 stale()
+            needle = (filters.get('search') or '').strip().casefold()
             items = [r for r in candidates if (related_ids is None or r.execution_id in related_ids)
-                     and all(v is None or (k == 'execution_id' and related_ids is not None) or getattr(r, k) == v
-                             for k, v in filters.items())]
+                     and (execution_id is None or related_ids is not None or r.execution_id == execution_id)
+                     and (filters.get('candidate_type') is None or r.candidate_type == filters['candidate_type'])
+                     and (not needle or needle in search_text(r))]
+            counts = classification_counts(items)
+            classification = filters.get('classification')
+            if classification is not None:
+                items = [r for r in items if (r.classification or 'unclassified') == classification]
+            # The graph retains the full filtered distribution when a bar selects a time range.
+            distribution = histogram(items)
+            if filters.get('start') is not None:
+                lower, upper = ts_micros(filters['start']), ts_micros(filters['end'])
+                items = [r for r in items if r.start_ts is not None and lower <= ts_micros(r.start_ts) < upper]
+            total_count = len(items)
             start, end = 0, min(limit, len(items))
             if anchor:
                 index = anchor[0] - 1
@@ -89,7 +104,8 @@ class IncidentService:
                     previous = self.budget._cursor(binding, signature, [start + 1, items[start].incident_id], 'before')
                 if end < len(items):
                     following = self.budget._cursor(binding, signature, [end, items[end - 1].incident_id], 'after')
-            result = IncidentSummaryPage(items=items[start:end], coverage=coverage,
+            result = IncidentSummaryPage(items=items[start:end], coverage=coverage, total_count=total_count,
+                histogram=distribution, classification_counts=counts,
                 page=dict(previous_cursor=previous, next_cursor=following, provisional=provisional))
             self.budget.bounded(result)
             return result

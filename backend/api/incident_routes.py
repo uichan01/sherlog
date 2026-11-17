@@ -5,7 +5,9 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
 from api.errors import ApiError
-from api.incident_models import CandidateType, Classification, Feedback, FeedbackRequest, IncidentDetail, IncidentSummaryPage
+from api.incident_models import CandidateType, ClassificationFilter, Feedback, FeedbackRequest, IncidentDetail, IncidentSummaryPage
+from api.execution_models import LocalTime
+from analysis.ordering import ts_micros
 from api.incident_service import IncidentService
 from api.models import ErrorResponse
 from api.runtime import get_runtime
@@ -13,7 +15,7 @@ from api.settings_service import invalid
 
 router = APIRouter(prefix='/api/jobs')
 ERRORS = {status: {'model': ErrorResponse} for status in (401, 403, 404, 422, 500, 503)}
-FILTERS = {'execution_id', 'candidate_type', 'classification', 'limit', 'cursor'}
+FILTERS = {'execution_id', 'candidate_type', 'classification', 'search', 'start', 'end', 'limit', 'cursor'}
 
 
 async def incident_input(request: Request):
@@ -45,10 +47,20 @@ OptionalId = Annotated[str | None, Query(min_length=1)]
             dependencies=[Depends(incident_input)], responses={**ERRORS, **{s: {'model': ErrorResponse} for s in (400, 409)}})
 def list_incidents(job_id: JobId, response: Response, incidents: Service,
                    execution_id: OptionalId = None, candidate_type: CandidateType | None = None,
-                   classification: Classification | None = None,
+                   classification: ClassificationFilter | None = None,
+                   search: Annotated[str | None, Query(max_length=200)] = None,
+                   start: LocalTime | None = None, end: LocalTime | None = None,
                    limit: Annotated[int, Query(ge=1, le=500)] = 100, cursor: OptionalId = None):
+    if (start is None) != (end is None) or (start is not None and
+            (ts_micros(start) is None or ts_micros(end) is None or ts_micros(start) >= ts_micros(end))):
+        invalid('time_range')
     response.headers['Cache-Control'] = 'no-store'
-    return incidents.list(job_id, dict(execution_id=execution_id, candidate_type=candidate_type, classification=classification), limit, cursor)
+    filters = dict(execution_id=execution_id, candidate_type=candidate_type, classification=classification)
+    if search is not None:
+        filters['search'] = search
+    if start is not None:
+        filters.update(start=start, end=end)
+    return incidents.list(job_id, filters, limit, cursor)
 
 
 @router.get('/{job_id}/incidents/{incident_id:path}', operation_id='getIncident', response_model=IncidentDetail,

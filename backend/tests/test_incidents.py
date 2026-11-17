@@ -99,6 +99,21 @@ def test_aborted_process_takes_the_called_function_and_keeps_other_aborts_apart(
     assert next(i for i in got if i.metrics["rule_id"] == "function_aborted").execution_id == "function:submodule:20"
 
 
+def test_monitor_function_stopped_without_an_error_is_not_an_abort_candidate():
+    # -567 멘토 11-12: 온도·파워 감시 함수는 감시가 끝나면 ABORTED로 끝나는 것이 보통이다(FUNC_MON_*, MON_CNTRL).
+    # 오류 줄이 없으면 후보가 아니고, 오류 줄이 있거나 이름이 감시 함수가 아니면 지금처럼 후보다.
+    p = proc(1, 0)                                                         # 공정은 SUCCESS
+    quiet = func(10, 110, status="ABORTED", sub="FUNC_MON_GAS10", name="MON_FLOW")
+    named = func(20, 120, status="ABORTED", sub="FUNC_MON_TVP", name="PRESSURE")     # 이름은 Submodule에만
+    failed = func(30, 130, e(31, "error", 135, sub="FUNC_MON_PIN", level="ERROR", message="ERROR : WaitSeconds Error"),
+                  status="ABORTED", sub="FUNC_MON_PIN", name="MON_CNTRL")
+    plain = func(40, 140, status="ABORTED", sub="Submodule10", name="FUNCTION29")      # 합성 로그 이름
+    lookalike = func(50, 150, status="ABORTED", sub="COMMON_IO", name="MONTH_END")     # MON 토큰이 아님
+    got = build(p, quiet, named, failed, plain, lookalike)
+    aborted = sorted(i.execution_id for i in got if i.metrics["rule_id"] == "function_aborted")
+    assert aborted == ["function:submodule:30", "function:submodule:40", "function:submodule:50"]
+
+
 def test_errors_group_by_execution_and_template_and_warnings_only_precede():
     warn = e(2, "info", 105, sub="Submodule3", level="WARN", message="WARNING : slow")
     inner = [warn, e(3, "error", 110, sub="Submodule3", level="ERROR", message="ERROR : Timeout (100ms)"),

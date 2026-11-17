@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, type OpenDialogOptions } from 'electron'
-import { join } from 'node:path'
+import { release, version } from 'node:os'
+import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { SELECT_FOLDER_CHANNEL, SELECT_ALARM_FILE_CHANNEL, type FolderSelection } from '../shared/desktop'
 import { loadAiConnection } from './ai-connection'
@@ -10,12 +11,14 @@ import { registerBackendIpc, trustedFrame } from './backend-ipc'
 import { backendLaunch } from './backend-launch'
 import { registerTimelineExportIpc } from './timeline-export-ipc'
 import { RecentPickerDirectory } from './recent-picker-directory'
+import { code, debugLog, errorFields, startDebugLog } from './debug-log'
 
 let mainWindow: BrowserWindow | null = null
 let rendererAddress = ''
 let backend: BackendController | null = null
 let quitReady = false
 let quitting = false
+process.on('uncaughtExceptionMonitor', error => debugLog('main_exception', errorFields(error)))
 const primary = app.requestSingleInstanceLock()
 if (!primary) app.quit()
 else app.on('second-instance', () => { if (mainWindow?.isMinimized()) mainWindow.restore(); mainWindow?.show(); mainWindow?.focus() })
@@ -44,6 +47,16 @@ function createWindow(): void {
   win.once('ready-to-show', () => win.show())
   win.on('closed', () => { mainWindow = null })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('render-process-gone', (_event, details) => debugLog('renderer_gone', { reason: details.reason, code: details.exitCode }))
+  win.webContents.on('did-fail-load', (_event, errorCode) => debugLog('renderer_load_failed', { code: errorCode }))
+  win.webContents.on('preload-error', (_event, _path, error) => debugLog('preload_error', errorFields(error)))
+  win.on('unresponsive', () => debugLog('renderer_unresponsive'))
+  // Renderer errors: the error type and place only. The message text can carry screen data.
+  win.webContents.on('console-message', event => {
+    if (event.level !== 'error') return
+    const type = /^Uncaught (\w+)/.exec(event.message)?.[1]
+    debugLog('renderer_error', { type: type ? code(type) : null, source: basename(event.sourceId.replace(/\\/g, '/')), line: event.lineNumber })
+  })
   win.webContents.on('will-navigate', (event, url) => {
     if (url !== rendererUrl) event.preventDefault()
   })
@@ -52,9 +65,13 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   if (!primary) return
+  startDebugLog(join(app.getPath('userData'), 'logs'))
+  debugLog('app_start', { version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome,
+    os: `${version()} ${release()}`, arch: process.arch, packaged: app.isPackaged })
   backend = new BackendController({ ...backendLaunch({ isPackaged: app.isPackaged,
     resourcesPath: process.resourcesPath, appPath: app.getAppPath(), platform: process.platform,
     pythonExecutable: process.env.SHERLOG_PYTHON_EXECUTABLE }),
+    startupMs: app.isPackaged ? undefined : 120_000,
     resultDirectory: join(app.getPath('userData'), 'results'),
     aiConnection: () => loadAiConnection(app.getPath('userData')) })
   const aiStore = new AiConnectionStore(app.getPath('userData'), {
@@ -98,11 +115,13 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 })
 
+app.on('child-process-gone', (_event, details) => debugLog('child_process_gone', { type: details.type, reason: details.reason, code: details.exitCode }))
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
 app.on('before-quit', event => {
   if (quitReady || !backend) return
   event.preventDefault()
   if (quitting) return
   quitting = true
+  debugLog('app_quit')
   void backend.stop().finally(() => { quitReady = true; app.quit() })
 })

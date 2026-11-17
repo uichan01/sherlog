@@ -106,7 +106,7 @@ const api = (operation, input) => page.evaluate(async ({ operation, input }) => 
   const t = response.response.toby
   expect(response.response.engine).toBe('toby')
   const panel = incidents.getByRole('region', { name: 'AI 원인 분석 결과', exact: true })
-  await expect(panel).toContainText(`원인 후보 ${t.cause_candidates.length}개`)
+  if (t.cause_candidates.length > 1) await expect(panel).toContainText(`원인 후보 ${t.cause_candidates.length}개`) // -562: list folds only when there is more than one
   await expect(panel).toContainText('우선 조사 위치')
   await expect(panel).toContainText('최초 관측 신호')
   if (t.last_observed_event_id) {

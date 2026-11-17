@@ -158,7 +158,8 @@ def check_runtime_routes(doc):
                  'TobySource', 'TobyRetrievalHistory', 'TobyToolCall', 'TobyToolArguments',
                  'TobyInputQuality', 'TobyUnpositionedSource', 'TobyFileNeighbor'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime Toby schema drift: '+name
-    for name in ('IncidentSummary','Incident','IncidentSummaryPage','IncidentDetail','Evidence','Feedback','FeedbackRequest'):
+    for name in ('IncidentSummary','Incident','IncidentSummaryPage','IncidentDetail','Evidence','Feedback','FeedbackRequest',
+                 'IncidentBin','IncidentHistogram','IncidentClassificationCounts'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime incident schema drift: '+name
     for name in ('Timeline','TimelineBin','TimelineOverview'):
         assert constraints(runtime['components']['schemas'][name]) == constraints(doc['components']['schemas'][name]), 'Runtime timeline schema drift: '+name

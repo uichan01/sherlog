@@ -2,6 +2,7 @@ import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiParsingProfile, ApiProfileRecord, ApiProfileSummaryPage, ApiProfileValidation } from '../../../../shared/api-types.ts'
 import type { LogSelection } from '../../log-selection/types.ts'
 import { manualError, type ManualError } from './manualErrors.ts'
+import { explainError } from '../../components/error-info.ts'
 
 export type ProfileApi = Pick<BackendApi,'getSettings'|'listProfiles'|'getProfile'|'createProfile'|'replaceProfileDraft'|'validateProfile'|'approveProfile'|'deleteProfile'>
 export type StatusFilter = '' | 'draft' | 'validated' | 'approved'
@@ -9,7 +10,7 @@ class RequestError extends Error { code: string; response?: Extract<BackendResul
 const messages: Record<string,string> = {EDIT_CONFLICT:'프로파일 변경됨. 다시 조회 필요',REVALIDATION_REQUIRED:'다시 검증 필요',CURSOR_STALE:'목록 변경됨. 다시 조회 필요',BUSY:'다른 검증 진행 중',QUERY_BUDGET_EXCEEDED:'검증 시간 초과',BACKEND_NOT_READY:'분석 엔진 준비 안 됨',BACKEND_REQUEST_FAILED:'분석 엔진 연결 끊김',RESOURCE_NOT_FOUND:'프로파일·모듈 없음',VALIDATION_ERROR:'요청 형식 오류. 앱 재시작 필요'}
 // -394: what a manual registration's refusal means for the person who typed the rules
 const createMessages: Record<string,string> = {VALIDATION_ERROR:'규칙 JSON 검사 실패',RESOURCE_IN_USE:'같은 이름·버전 있음'}
-function result<T>(response: BackendResult<T>, own: Record<string,string> = {}): T {if(response.ok)return response.data;const error=response.error,details=(error.details||[]).slice(0,5).map(item=>[item.field,item.reason].filter(Boolean).join(': ')).join(' · '),message=own[error.code]||messages[error.code]||`프로파일 요청 실패 (${error.code})`;throw new RequestError(error.code,`${message}${details?` · 서버 검사: ${details}`:''}`,error)}
+function result<T>(response: BackendResult<T>, own: Record<string,string> = {}): T {if(response.ok)return response.data;const error=response.error,details=(error.details||[]).slice(0,5).map(item=>[item.field,item.reason].filter(Boolean).join(': ')).join(' · '),message=explainError(error,own[error.code]||messages[error.code],'프로파일 요청 실패');throw new RequestError(error.code,`${message}${details?` · 서버 검사: ${details}`:''}`,error)}
 function tagged<T>(response: BackendResult<T>, own?: Record<string,string>) {const value=result(response,own);if(!response.ok||!response.etag)throw Error('다시 조회 필요');return {value,etag:response.etag}}
 export function reportAllows(validation: ApiProfileValidation | null) {
   if(!validation)return false
@@ -51,6 +52,12 @@ export class BackendProfileModel {
     const serial=++this.detailSerial;this.patch({selectedId:id,record:null,etag:'',loading:true,error:'',notice:'',live:null,fresh:false,allowAlarm:false,warningsAccepted:false,conflict:false})
     try {const detail=tagged(await this.api.getProfile({query:{profile_version:id}}));if(serial!==this.detailSerial)return;if(detail.value.profile_version!==id)throw Error('프로파일 불일치');this.patch({record:structuredClone(detail.value),etag:detail.etag,loading:false});const saved=detail.value.validation;const root=saved&&Object.entries(saved.roots).find(([key])=>key!=='alarm')?.[1];if(detail.value.profile.source==='llm'&&saved?.full_trial&&saved.selection.module_id===this.logs.moduleId&&saved.selection.target_date===this.logs.date&&root?.path_template.replaceAll('{날짜}',this.logs.date)===this.logs.resolvedPath){this.patch({live:structuredClone(saved),fresh:true,allowAlarm:saved.allow_alarm_unavailable})}else await this.validate(detail.value.profile.source==='llm')}
     catch(error){if(serial===this.detailSerial)this.patch({loading:false,error:error instanceof Error?error.message:'상세 조회 실패'})}
+  }
+  /** -575: one profile for the picker's details view. Never touches the selection, its validation or the screen error. */
+  async details(id:string):Promise<ApiProfileRecord>{
+    const value=result(await this.api.getProfile({query:{profile_version:id}}))
+    if(value.profile_version!==id)throw Error('프로파일 불일치')
+    return structuredClone(value)
   }
   allowAlarm(value:boolean){if(this.busy())return;this.patch({allowAlarm:value,fresh:false,warningsAccepted:false,notice:''})}
   acceptWarnings(value:boolean){if(!this.busy())this.patch({warningsAccepted:value})}
@@ -109,7 +116,7 @@ export class BackendProfileModel {
     try {const etag=selected?this.state.etag:tagged(await this.api.getProfile({query:{profile_version:id}})).etag;if(serial!==this.mutationSerial)return ''
       const response=await this.api.deleteProfile({query:{profile_version:id},if_match:etag});if(serial!==this.mutationSerial)return ''
       if(!response.ok){const {code,message,details}=response.error;this.patch({working:false})
-        return code==='PROFILE_IN_USE'?[message,...(details||[]).map(item=>item.reason)].join(' '):code==='EDIT_CONFLICT'?'목록 다시 조회 필요':messages[code]||`프로파일 삭제 실패 (${code})`}
+        return code==='PROFILE_IN_USE'?[message,...(details||[]).map(item=>item.reason)].join(' '):code==='EDIT_CONFLICT'?'목록 다시 조회 필요':explainError(response.error,messages[code],'프로파일 삭제 실패')}
       if(id===this.state.selectedId){this.detailSerial++;this.patch({selectedId:'',record:null,etag:'',live:null,fresh:false,allowAlarm:false,warningsAccepted:false,conflict:false})}
       this.patch({working:false});await this.load();return ''
     }catch(error){if(serial===this.mutationSerial)this.patch({working:false});return error instanceof Error?error.message:'프로파일 삭제 실패'}

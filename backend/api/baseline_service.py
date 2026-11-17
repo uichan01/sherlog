@@ -1,6 +1,7 @@
 """Bounded stored-sample calculation and writer-atomic immutable versions."""
 from bisect import bisect_right
 from contextlib import contextmanager
+from datetime import datetime
 from itertools import accumulate
 import json
 import secrets
@@ -10,6 +11,7 @@ from types import SimpleNamespace
 from analysis.baseline import (ItemRequest, build_items, compare, module_comparison, observe, readings, sample_reasons,
                                scope_mismatch)
 from analysis.hierarchy import Execution, Hierarchy
+from parsing.catalog import source_file_window
 from parsing.error_dictionary import _template_of
 from analysis.ordering import ts_micros
 from api.baseline_models import (Baseline, BaselineComparison, BaselinePreview, BaselineSummaryPage, ModuleComparison,
@@ -60,6 +62,14 @@ def patch_rows(before, after, n_before, n_after, seen=({}, {})):
                                         tuple('' if x is None else str(x) for x in kv[0])))
 
 
+def earliest(first, key, row, job_id, processes):
+    """-545: keep {key: (ts, job_id, event_id, execution_id)} of the earliest row, so a found row opens its first line
+    (event ids repeat across jobs) and the process it was inside (the first by id when windows overlap)."""
+    value = (ts_micros(row['ts']), job_id, row['event_id'], min(e for j, e in processes if j == job_id))
+    if key not in first or value < first[key]:
+        first[key] = value
+
+
 def group_by_job(refs):
     """[(job_id, execution_id)] -> {job_id: {execution_id}} in first-seen job order."""
     found = {}
@@ -72,6 +82,26 @@ def group_by_job(refs):
 def reject(code, field, reason, status=409):
     raise ApiError(status, code, '정상 기준의 표본·범위·관측 상태를 확인하세요.',
                    details=[ErrorDetail(field=field, reason=reason)])
+
+
+def required_file_incomplete(unit, job_id, config, profile, start, end):
+    rows = unit.fetchall('''SELECT source_root, source_file, log_type,
+        json_extract(parse_stats_json,'$.state') AS state,
+        json_extract(parse_stats_json,'$.error') AS error
+        FROM log_file WHERE job_id=? AND log_type IN ('sequence','submodule')
+        AND (coalesce(json_extract(parse_stats_json,'$.state'),'pending')!='parsed' OR read_offset<size_bytes)''', (job_id,))
+    for row in rows:
+        if (row['state'] != 'failed' or row['error'] != 'FILE_TOO_LARGE'
+                or profile is None or start is None or end is None):
+            return True
+        template = config.get('roots', {}).get(row['source_root'], {}).get('path_template')
+        if not template:
+            return True
+        window = source_file_window(template, row['source_file'], profile, row['log_type'])
+        # The catalog includes slots whose start equals End and excludes slots ending at Run.
+        if window is None or (window[0] <= end and start < window[1]):
+            return True
+    return False
 
 
 class BaselineService:
@@ -98,7 +128,7 @@ class BaselineService:
             budget_exceeded()
         return model
 
-    def _sample(self, unit, sample, body, pm, remaining, *, parameters=False):
+    def _sample(self, unit, sample, body, pm, remaining, *, profile=None, parameters=False):
         job = job_row(unit, sample.job_id)
         config = json.loads(job['config_json'])
         if (job['module_id'], job['profile_version']) != (body.module_id, body.profile_version):
@@ -163,14 +193,17 @@ class BaselineService:
             reasons = [r for r in sample_reasons(proc, by_id, scope) if r != 'recipe_mismatch']
             start, end = by_id.get(proc.start_event_id), by_id.get(proc.end_event_id)
             lo, hi = ts_micros(config.get('observation_start')), ts_micros(config.get('observation_end'))
-            if (not config.get('_lifecycle', {}).get('catalog_complete') or lo is None or hi is None
-                    or start is None or end is None or ts_micros(start.ts) is None or ts_micros(end.ts) is None
-                    or not lo <= ts_micros(start.ts) <= ts_micros(end.ts) <= hi):
+            start_us = ts_micros(start.ts) if start else None
+            end_us = ts_micros(end.ts) if end else None
+            observed = (config.get('_lifecycle', {}).get('catalog_complete')
+                        and None not in (lo, hi, start_us, end_us) and lo <= start_us <= end_us <= hi)
+            if not observed:
                 reasons.append('incomplete_observation')
             if any(r['parse_status'] != 'ok' for r in events):
                 reasons.append('partial_evidence')
-            if unit.scalar('''SELECT 1 FROM log_file WHERE job_id=? AND log_type IN ('sequence','submodule')
-                AND (coalesce(json_extract(parse_stats_json,'$.state'),'pending')!='parsed' OR read_offset<size_bytes) LIMIT 1''', (sample.job_id,)):
+            if required_file_incomplete(unit, sample.job_id, config, profile,
+                                        datetime.fromisoformat(start.ts) if observed else None,
+                                        datetime.fromisoformat(end.ts) if observed else None):
                 reasons.append('required_file_incomplete')
             if reasons:
                 reject('BASELINE_SAMPLE_INVALID', 'samples', ','.join(sorted(set(reasons))))
@@ -218,7 +251,7 @@ class BaselineService:
         samples, raw, selected = [], {}, []
         remaining = MAX_EVENTS
         for sample in sorted(body.samples, key=lambda s: (s.job_id, s.execution_id)):
-            observations, events = self._sample(unit, sample, body, module.pm, remaining)
+            observations, events = self._sample(unit, sample, body, module.pm, remaining, profile=profile)
             remaining -= len(events)
             raw.update({(sample.job_id, r['event_id']): r for r in events})
             if sample.included:
@@ -310,6 +343,8 @@ class BaselineService:
         """-82: each referenced process against the stored items (-80 compare). Same scope checks as a sample.
 
         Cells follow the reference order, then the stored item order (parameter items: one cell per Function run).
+        -545: new_alarms/new_events are alarms and WARN/ERROR line templates inside the referenced processes that never
+        appear inside the baseline's included sample processes (the -307 patch counting rule, nothing stored anew).
         """
         refs = [(e.job_id, e.execution_id) for e in body.executions]
         if len(set(refs)) != len(refs):
@@ -334,7 +369,63 @@ class BaselineService:
                         cells.append(dict(execution=dict(job_id=job_id, execution_id=execution_id), key=r['key'],
                                           occurrence=r['occurrence'], value=r['value'], sigma=r['sigma'],
                                           reason=r['reason'] or r['sigma_reason'], event_ids=r['event_ids'][:8]))
-                return self.bounded(BaselineComparison(baseline_id=baseline_id, cells=cells, warnings=metrics.get('warnings', [])))
+                warnings = list(metrics.get('warnings', []))
+                normal = [(s['job_id'], s['execution_id']) for s in unit.fetchall(
+                    'SELECT job_id,execution_id FROM baseline_execution WHERE baseline_id=? AND included=1', (baseline_id,))]
+                deleted = deleted_sample_jobs(unit, baseline_id)
+                if deleted:
+                    warnings.append(f'samples_deleted:{len(deleted)}')
+                new_alarms, new_events = [], []
+                if normal:  # every sample analysis deleted: nothing to call new against
+                    sides = [self._inside_counts(unit, side) for side in (normal, refs)]
+                    for name, (_, _, _, unobserved) in zip(('baseline', 'compared'), sides):
+                        if unobserved:
+                            warnings.append(f'alarm_unobserved:{name}')
+                    (counts, _, _, _), (found, seen, first, _) = sides
+                    for i, name, fields, out in ((1, 'new_alarms', ('pm', 'alarm_id'), new_alarms),
+                                                 (2, 'new_events', ('pm', 'submodule', 'level', 'template'), new_events)):
+                        rows = sorted(((k, n) for k, n in found[i].items() if k not in counts[i]),
+                                      key=lambda kn: (-kn[1], tuple('' if x is None else str(x) for x in kn[0])))
+                        if len(rows) > MAX_PATCH_ROWS:
+                            warnings.append(f'{name}_truncated:{len(rows)}')
+                        out.extend(dict(zip(fields, k), count=n, processes=len(seen[i][k]), job_id=first[i][k][1], event_id=first[i][k][2],
+                                        execution_id=first[i][k][3])
+                                   for k, n in rows[:MAX_PATCH_ROWS])
+                    # an alarm row also carries its earliest ACT's Severity and message, as written (500 rows at most)
+                    acts = {}
+                    for job_id, ids in group_by_job((r['job_id'], r['event_id']) for r in new_alarms).items():
+                        for a in unit.fetchall('''SELECT event_id,json_extract(attrs_json,'$.severity') AS severity,
+                            json_extract(attrs_json,'$.alarm_message') AS message FROM parsed_event
+                            WHERE job_id=? AND event_id IN (SELECT value FROM json_each(?))''', (job_id, array(sorted(ids)))):
+                            acts[job_id, a['event_id']] = a
+                    for r in new_alarms:
+                        a = acts.get((r['job_id'], r['event_id']))
+                        r['severity'] = None if a is None or a['severity'] is None else str(a['severity'])
+                        r['message'] = (str(a['message']).strip() or None) if a is not None and a['message'] is not None else None
+                else:
+                    warnings.append('samples_unavailable')
+                return self.bounded(BaselineComparison(baseline_id=baseline_id, cells=cells, baseline_processes=len(normal),
+                                                       new_alarms=new_alarms, new_events=new_events, warnings=warnings))
+
+    def _inside_counts(self, unit, refs):
+        """-545: processes [(job_id, execution_id)] -> (counts, seen, first, alarm_unobserved) by the -307 patch rule.
+
+        counts/seen/first are ([0] incidents, [1] alarms, [2] WARN/ERROR lines); first[i][key] = (ts, job_id, event_id, execution_id) of
+        the earliest trigger or line inside the processes, so a row opens its own source.
+        """
+        counts, seen, first, unobserved = ({}, {}, {}), ({}, {}, {}), ({}, {}, {}), False
+        for job_id, ids in group_by_job(refs).items():
+            inside = self._patch_windows(unit, job_id, ids, dict(process=0, proc=0, post=0))
+            self._patch_counts(unit, job_id, inside, counts, seen, first)
+            self._patch_lines(unit, job_id, inside, counts[2], seen[2], first[2])
+            unobserved = unobserved or self._alarm_unobserved(unit, job_row(unit, job_id))
+        return counts, seen, first, unobserved
+
+    @staticmethod
+    def _alarm_unobserved(unit, job):
+        """-298: the executor's alarm coverage rule (ALARM_UNAVAILABLE or not fully parsed alarm files)."""
+        return (any(i['code'] == 'ALARM_UNAVAILABLE' for i in diagnostics(job).get('issues', []))
+                or not alarm_files_observed(unit, job['job_id']))
 
     def compare_modules(self, body):
         """-83/-279: 2~6 groups of picked processes (may span jobs), Step means side by side.
@@ -475,9 +566,7 @@ class BaselineService:
                             processes['process'] += r['n']
                             if r['t'] in ('PROC', 'POST'):
                                 processes[r['t'].lower()] += r['n']
-                        # -298: the executor's alarm coverage rule (ALARM_UNAVAILABLE or not fully parsed alarm files)
-                        if (any(i['code'] == 'ALARM_UNAVAILABLE' for i in diagnostics(jobs[job_id]).get('issues', []))
-                                or not alarm_files_observed(unit, job_id)):
+                        if self._alarm_unobserved(unit, jobs[job_id]):
                             warnings.append(f'alarm_unobserved:{name}')
                     found.append((counts, seen, runs, processes, picked))
         warnings = list(dict.fromkeys(warnings))
@@ -542,13 +631,14 @@ class BaselineService:
             return found
         return inside
 
-    def _patch_lines(self, unit, job_id, inside, counts, seen):
+    def _patch_lines(self, unit, job_id, inside, counts, seen, first=None):
         """WARN/ERROR lines of one job inside the picked processes (alarm lines excluded, they are in alarms), added to
         counts {(pm, submodule, level, template): n} and seen {key: picked processes}. The next day's process files the
         job also stores are outside the picked windows, so the -298 observation_end cut is not needed any more.
+        first (-545), when given, keeps {key: (ts, job_id, event_id, execution_id)} of the earliest line.
         """
         templates = {}
-        for r in unit.fetchall('''SELECT pm,submodule,level,message,json_extract(attrs_json,'$.error') AS error,ts
+        for r in unit.fetchall('''SELECT event_id,pm,submodule,level,message,json_extract(attrs_json,'$.error') AS error,ts
             FROM parsed_event WHERE job_id=? AND level IN ('WARN','ERROR') AND event_type NOT LIKE 'alarm%' AND ts IS NOT NULL''',
                                (job_id,)):
             processes = inside(r['ts'])
@@ -559,11 +649,14 @@ class BaselineService:
                 key = (r['pm'], r['submodule'], r['level'], templates[text])
                 counts[key] = counts.get(key, 0) + 1
                 seen.setdefault(key, set()).update(processes)
+                if first is not None:
+                    earliest(first, key, r, job_id, processes)
 
-    def _patch_counts(self, unit, job_id, inside, counts, seen):
+    def _patch_counts(self, unit, job_id, inside, counts, seen, first=None):
         """Stored candidates of one job whose trigger time is inside the picked processes, added to counts/seen:
-        [0] incidents {-181 key: repeat_count}, [1] alarms {(pm, alarm_id): episodes} (the trigger is the ACT)."""
-        rows = unit.fetchall('''SELECT i.candidate_type,i.metrics_json,e.ts,e.pm,e.submodule,e.function,e.message,e.attrs_json
+        [0] incidents {-181 key: repeat_count}, [1] alarms {(pm, alarm_id): episodes} (the trigger is the ACT).
+        first (-545), when given, keeps first[i][key] = (ts, job_id, event_id, execution_id) of the earliest trigger."""
+        rows = unit.fetchall('''SELECT i.candidate_type,i.metrics_json,e.event_id,e.ts,e.pm,e.submodule,e.function,e.message,e.attrs_json
             FROM incident i JOIN incident_evidence v ON v.job_id=i.job_id AND v.incident_id=i.incident_id AND v.role='trigger'
             JOIN parsed_event e ON e.job_id=v.job_id AND e.event_id=v.event_id WHERE i.job_id=?''', (job_id,))
         for r in rows:
@@ -580,6 +673,8 @@ class BaselineService:
                 i, key = 0, (rule, r['candidate_type'], r['pm'], r['submodule'], r['function'], template)
             counts[i][key] = counts[i].get(key, 0) + count
             seen[i].setdefault(key, set()).update(processes)
+            if first is not None:
+                earliest(first[i], key, r, job_id, processes)
 
     def detail(self, baseline_id):
         with self.database.reader() as unit, self.budget(unit):

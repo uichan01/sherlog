@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+// -570: the code moved under "자세히"; the shown text stays the screen's wording.
+import { errorInfo } from '../src/renderer/src/components/error-info.ts'
 import { ModuleDiscoveryModel, candidateLabel, displayModuleName, validateDiscovery } from '../src/renderer/src/analysis-settings/moduleDiscovery.ts'
 import { createMockDiscovery } from '../src/renderer/src/analysis-settings/mockDiscovery.ts'
 import { SettingsModel } from '../src/renderer/src/analysis-settings/model.ts'
@@ -57,7 +59,7 @@ test('missing saved candidates and late disposed saves are rejected without clai
 test('backend adapter detects only an existing fixed bridge operation and forwards the exact body',async()=>{
  const absent=createBackendSettingsAdapter({});assert.equal(absent.discoverModules,undefined)
  let body;const adapter=createBackendSettingsAdapter({discoverModules:async input=>{body=input;return {ok:true,status:200,data:fixture(),etag:null}}});await adapter.discoverModules({selected_path:'C:\\logs',recent:30},new AbortController().signal);assert.deepEqual(body,{body:{selected_path:'C:\\logs',recent:30}})
- const failure=createBackendSettingsAdapter({discoverModules:async()=>({ok:false,status:403,error:{code:'ROOT_FORBIDDEN'}})});await assert.rejects(failure.discoverModules({selected_path:'C:\\logs'},new AbortController().signal),/ROOT_FORBIDDEN/)
+ const failure=createBackendSettingsAdapter({discoverModules:async()=>({ok:false,status:403,error:{code:'ROOT_FORBIDDEN'}})});await assert.rejects(failure.discoverModules({selected_path:'C:\\logs'},new AbortController().signal),error=>errorInfo(error.message)?.code==='ROOT_FORBIDDEN')
 })
 test('synthetic mock is explicit and supports multiple names, no names, empty dates and no dates',async()=>{
  const discover=createMockDiscovery(),signal=new AbortController().signal

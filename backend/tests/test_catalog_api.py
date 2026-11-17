@@ -267,11 +267,28 @@ def test_pm_candidates_cite_file_and_line_and_never_register(running, monkeypatc
     ('missing',404,'ROOT_NOT_FOUND','missing'),('unavailable',503,'ROOT_UNAVAILABLE','error')])
 def test_filesystem_errors_are_not_empty_success_or_cached_access(running, monkeypatch, kind, status, code, state):
     client, runtime, _ = running
-    async def fail(_): return {'error':kind}
+    async def fail(_, **__): return {'error':kind}
     monkeypatch.setattr(runtime.catalog.runner, 'run', fail)
     error(files(client), status, code)
     error(client.get('/api/modules/dates', params={'module_id':MODULE,'month':'202610'}), status, code)
     assert client.post('/api/modules/check', params={'module_id':MODULE}).json()['state'] == state
+
+
+def test_folder_identity_ignores_folder_size_that_shares_report_inconsistently():
+    # -549: SMB는 같은 폴더 크기를 0과 1,048,576으로 번갈아 준다. 그걸 '바뀜'으로 보면 목록·검증·접수가 가끔 409로 끊긴다
+    import stat as mode
+    from types import SimpleNamespace
+
+    class Entry:
+        def __init__(self, kind, size):
+            self.info = SimpleNamespace(st_mode=kind, st_dev=1, st_ino=2, st_size=size, st_mtime_ns=3)
+        def stat(self):
+            return self.info
+        def resolve(self, strict=False):
+            return 'resolved'
+
+    assert catalog_worker.identity(Entry(mode.S_IFDIR, 0)) == catalog_worker.identity(Entry(mode.S_IFDIR, 1048576))
+    assert catalog_worker.identity(Entry(mode.S_IFREG, 0)) != catalog_worker.identity(Entry(mode.S_IFREG, 5))  # 파일 크기는 그대로 본다
 
 
 def test_worker_reads_only_metadata_even_with_profile_and_partial_failure_is_raised(running, monkeypatch):
@@ -305,7 +322,7 @@ def test_path_removed_after_listing_asks_to_look_again_not_root_missing(running,
     _, _, logs = running
     payload = {'operation':operation, 'template':str(logs / '{날짜}'), 'target_date':'20261006', 'month':'202610',
                'profile':PROFILE, 'pm':'Module1'}
-    name = 'list_files' if operation == 'files' else 'list_dates'
+    name = 'list_files' if operation == 'files' else 'dated_paths'  # -549: dates 작업은 날짜와 stat을 함께 받는다
     original = getattr(catalog, name)
     def listed_then_removed(*args):
         result = original(*args)
@@ -363,7 +380,7 @@ def test_path_change_during_lookup_rejects_late_result_without_caching(running, 
     _, runtime, logs = running
     async def run():
         started, release = asyncio.Event(), asyncio.Event()
-        async def delayed(_):
+        async def delayed(_, **__):
             started.set(); await release.wait()
             return {'data':{'items':[], 'identity':[]}}
         monkeypatch.setattr(runtime.catalog.runner,'run',delayed)
@@ -413,7 +430,7 @@ def test_snapshot_evicted_during_lookup_returns_stale_not_internal_error(running
     data = catalog_worker.dispatch({'operation':'files','template':str(logs / '{날짜}'),'target_date':'20261006','profile':None,'pm':'Module1'})
     async def run():
         started, release = asyncio.Event(), asyncio.Event()
-        async def delayed(_):
+        async def delayed(_, **__):
             started.set(); await release.wait(); return {'data':data}
         monkeypatch.setattr(runtime.catalog.runner,'run',delayed)
         task = asyncio.create_task(runtime.catalog.listing(operation='files',module_id=MODULE,target_date='20261006',limit=1,cursor=token))

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BackendResultModel,attribute,duration,clockTime,shortDuration,jobLogTypes,pairTimelineRows,processSubmodules,displayTime,parseTime } from '../src/renderer/src/results/backend/model.ts'
+import { BackendResultModel,attribute,duration,clockTime,shortDuration,jobLogTypes,pairTimelineRows,processSubmodules,displayTime,parseTime,inWaferTile } from '../src/renderer/src/results/backend/model.ts'
 const ok=data=>({ok:true,status:200,data,etag:null}),fail=(code,status=409)=>({ok:false,status,error:{code}})
 const page={next_cursor:null,previous_cursor:null,provisional:false}
 const job={job_id:'j1',module_id:'Module1',equipment_id:'EQ1',pm:'Module1',target_date:'20261006',profile_version:'v1',mode:'full',status:'cancelled'}
@@ -177,4 +177,17 @@ test('-405: a sequence line that repeats a submodule line becomes that row\'s tw
  ])
  assert.deepEqual(rows.map(r=>[r.record.event.event_id,r.twin?.event.event_id??null]),[['s1','q1'],['s2',null],['q2',null],['s3',null],['q3',null],['s4',null],['q4',null],['s5',null],['q5',null]])
  assert.deepEqual(pairTimelineRows([]),[])
+})
+
+test('-582: a wafer tile filters rows by the state that tile counted, candidates included',()=>{
+ const states={w1:'attention',w2:'clear',w3:'interrupted',w4:'unknown'}
+ const rows=[{id:'proc1',wafer_run_id:'w1'},{id:'post1',wafer_run_id:'w1'},{id:'proc2',wafer_run_id:'w2'},{id:'proc3',wafer_run_id:'w3'},
+  {id:'proc4',wafer_run_id:'w4'},{id:'post-alone',wafer_run_id:null}]
+ const pick=tile=>rows.filter(row=>inWaferTile(row,tile,states)).map(row=>row.id)
+ // a wafer with a candidate is '주의' even when every row ended SUCCESS and paired (was filtered as '특이사항 없음')
+ assert.deepEqual(pick('warning'),['proc1','post1'])
+ assert.deepEqual(pick('normal'),['proc2'])
+ assert.deepEqual(pick('stopped'),['proc3'])
+ assert.deepEqual(pick('all'),rows.map(row=>row.id))
+ assert.deepEqual(rows.filter(row=>inWaferTile(row,'warning',undefined)),[])  // summary not loaded yet
 })

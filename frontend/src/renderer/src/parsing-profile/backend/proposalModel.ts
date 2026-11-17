@@ -1,9 +1,11 @@
 import type { BackendApi, BackendResult } from '../../../../shared/backend.ts'
 import type { ApiLogFilePage, ApiSampleFile, ApiSettings } from '../../../../shared/api-types.ts'
 import type { LogSelection } from '../../log-selection/types.ts'
-import {chooseSamples, PROPOSAL_FILE_BYTES, PROPOSAL_TOTAL_BYTES, type AutoFile} from './proposalAutoSelect.ts'
+import {chooseSamples, proposalFileByteLimit, PROPOSAL_TOTAL_BYTES, type AutoFile} from './proposalAutoSelect.ts'
+import {apiAiDiagnostic,AiDiagnosticError,type AiDiagnostic} from '../../ai-errors/diagnostics.ts'
+import { explainError } from '../../components/error-info.ts'
 
-type Api = Pick<BackendApi,'getSettings'|'listCatalogFiles'|'proposeProfile'|'getProfileProposalProgress'|'validateProfile'|'cancelProfileProposal'>
+type Api = Pick<BackendApi,'getSettings'|'listProfiles'|'listCatalogFiles'|'proposeProfile'|'getProfileProposalProgress'|'validateProfile'|'cancelProfileProposal'>
 export const sampleKey = (file: {source_root:string;source_file:string}) => JSON.stringify([file.source_root,file.source_file])
 export const proposalKinds = ['sequence','submodule','alarm'] as const
 export const MAX_PROPOSAL_FILES = 500
@@ -14,7 +16,6 @@ const messages:Record<string,string> = {
   AI_UNAVAILABLE:'AI 생성 요청 실패',
   AI_TIMEOUT:'AI 제안 시간 초과',
   VALIDATION_ERROR:'요청 형식 불일치',
-  BUSY:'다른 AI 제안 진행 중',
   RESOURCE_IN_USE:'같은 이름·버전 있음',
   SOURCE_CHANGED:'파일·설정 변경됨. 다시 조회',
   CURSOR_STALE:'파일 목록 변경됨. 다시 조회',
@@ -23,7 +24,6 @@ const messages:Record<string,string> = {
   ALARM_ROOT_NOT_CONFIGURED:'알람 경로 미등록',
   ROOT_NOT_FOUND:'로그 경로 없음',
   ROOT_ACCESS_DENIED:'로그 경로 권한 없음',
-  ROOT_UNAVAILABLE:'로그 경로 조회 실패',
 }
 const diagnosticLabels:Record<string,string> = {
   file_pattern_mismatch:'파일명 규칙이 표본 파일과 맞지 않음',
@@ -46,11 +46,11 @@ const diagnosticLabels:Record<string,string> = {
   'consumed_without_capture:alarm_payload':'알람 메시지 일부 누락',
   'identifier_probe:module':'다른 모듈 이름에 적용되지 않는 규칙',
 }
-const stageLabels:Record<string,string> = {settings:'파일·머리말 설정',rules:'파싱 규칙',sample:'표본 검증',schema:'응답 구조',call_limit:'자동 수정 횟수'}
+const stageLabels:Record<string,string> = {settings:'파일·머리말 설정',rules:'파싱 규칙',sample:'표본 검증',schema:'응답 구조',call_limit:'자동 수정 횟수',full_trial:'전체 기간 시험 파싱',full_trial_file:'전체 기간 파일 읽기',reading_samples:'표본 읽기'}
 function unwrap<T>(response:BackendResult<T>):T {
   if(response.ok)return response.data
   const error=response.error
-  let message=messages[error.code]||`요청 마무리 실패 (${error.code})`
+  let message=messages[error.code]||''
   if(error.code==='AI_UNAVAILABLE'){
     // Match only reviewed public server messages. Never echo arbitrary provider text.
     if(error.message==='AI 프로파일 생성기가 연결되지 않았습니다.')message='AI 생성기 초기화 실패'
@@ -59,8 +59,11 @@ function unwrap<T>(response:BackendResult<T>):T {
   }
   if(error.code==='VALIDATION_ERROR'&&error.details?.some(detail=>detail.field==='samples.files.source_root'))message='표본 출처가 등록 경로와 다름'
   if(error.code==='UNSUPPORTED_PROFILE'&&error.details?.length){
+    const stageCode=error.details.find(d=>d.field==='generation.stage')?.reason
     if(error.details.some(d=>d.field==='generation.log_type'&&d.reason==='unknown_log_type')){
       message='종류 모르는 파일로 중단됨'
+    }else if(stageCode==='full_trial_file'||stageCode==='reading_samples'){
+      message=`${stageLabels[stageCode]} 실패`  // -609: not an AI candidate failure (server text is never echoed)
     }else{
       const stage=stageLabels[error.details.find(d=>d.field==='generation.stage')?.reason??'']
       const kind=error.details.find(d=>d.field==='generation.log_type')?.reason
@@ -73,16 +76,18 @@ function unwrap<T>(response:BackendResult<T>):T {
     }
   }
   if(error.code==='QUERY_BUDGET_EXCEEDED'&&error.details?.some(d=>d.reason==='sample_read_budget'))message='표본 용량 초과'
-  throw Error(message)
+  const diagnostic=apiAiDiagnostic(error,'profile')
+  if(diagnostic){if(error.code==='UNSUPPORTED_PROFILE')diagnostic.notes=[message];throw new AiDiagnosticError(diagnostic)}
+  throw Error(explainError(error,message||undefined,'요청 마무리 실패'))
 }
-export interface ProposalState { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; startedAt:number|null; progressPercent:number; progressStage:string; created:string; failed:string; error:string; name:string; version:number; instructions:string }
+export interface ProposalState { catalogs:Record<SampleSource,Catalog>; alarmConfigured:boolean|null; configuring:boolean; selecting:boolean; selectionNote:string; selected:ApiSampleFile[]; working:boolean; startedAt:number|null; progressPercent:number; progressStage:string; created:string; failed:string; error:string; diagnostic:AiDiagnostic|null; name:string; version:number; instructions:string }
 const emptyCatalog=():Catalog=>({page:null,loading:false,error:''})
 export class ProposalModel {
   private state:ProposalState
   private api:Api; readonly logs:LogSelection; private serial=0; private disposed=false; private viewers=0
   private catalogSerial:Record<SampleSource,number>={module:0,alarm:0}
   private selectionSources=new Map<string,SampleSource>()
-  private sizes=new Map<string,number>()  // catalog bytes: BE refuses a file over 4 MiB or a selection over 16 MiB
+  private sizes=new Map<string,number>()  // Match BE limits: Alarm 16 MiB, other files 4 MiB, selection 32 MiB.
   private initialized=false
   private progressTimer:ReturnType<typeof setTimeout>|undefined
   private progressActiveId=''
@@ -90,11 +95,11 @@ export class ProposalModel {
   private listeners=new Set<()=>void>()
   constructor(api:Api,logs:LogSelection,name='',version=1,instructions='') {
     this.api=api;this.logs=structuredClone(logs)
-    this.state={catalogs:{module:emptyCatalog(),alarm:emptyCatalog()},alarmConfigured:null,configuring:false,selecting:false,selectionNote:'',selected:[],working:false,startedAt:null,progressPercent:0,progressStage:'요청 준비',created:'',failed:'',error:'',name,version,instructions}
+    this.state={catalogs:{module:emptyCatalog(),alarm:emptyCatalog()},alarmConfigured:null,configuring:false,selecting:false,selectionNote:'',selected:[],working:false,startedAt:null,progressPercent:0,progressStage:'요청 준비',created:'',failed:'',error:'',diagnostic:null,name,version,instructions}
   }
   snapshot=()=>this.state
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
-  private patch(value:Partial<ProposalState>){if(!this.disposed){this.state={...this.state,...value};this.listeners.forEach(fn=>fn())}}
+  private patch(value:Partial<ProposalState>){if(!this.disposed){if('error' in value&&!('diagnostic' in value))value={...value,diagnostic:null};this.state={...this.state,...value};this.listeners.forEach(fn=>fn())}}
   private stopProgress(){if(this.progressTimer)clearTimeout(this.progressTimer);this.progressTimer=undefined}
   private async pollProgress(id:string,serial:number){
     if(this.disposed||serial!==this.serial||!this.state.working||this.progressActiveId!==id)return
@@ -122,10 +127,11 @@ export class ProposalModel {
   // -313: the model outlives the dialog (proposalFor), so reopening keeps the samples and a running request
   initialize(){this.disposed=false;if(this.initialized)return;this.initialized=true;this.patch({configuring:false,working:false,selecting:false});void this.loadAll()}
   selectedBytes(){return this.state.selected.reduce((sum,file)=>sum+(this.sizes.get(sampleKey(file))??0),0)}
-  private tooBig(keys:string[],rest:ApiSampleFile[]){
-    if(keys.some(key=>(this.sizes.get(key)??0)>PROPOSAL_FILE_BYTES))return '파일당 4 MiB 초과'
+  private tooBig(keys:string[],rest:ApiSampleFile[],kind:ApiSampleFile['log_type']){
+    const limit=proposalFileByteLimit(kind)
+    if(keys.some(key=>(this.sizes.get(key)??0)>limit))return `${kind==='alarm'?'Alarm ':''}파일당 ${limit/1024/1024} MiB 초과`
     const bytes=rest.reduce((sum,file)=>sum+(this.sizes.get(sampleKey(file))??0),0)+keys.reduce((sum,key)=>sum+(this.sizes.get(key)??0),0)
-    return bytes>PROPOSAL_TOTAL_BYTES?'표본 합계 16 MiB 초과':''
+    return bytes>PROPOSAL_TOTAL_BYTES?`표본 합계 ${PROPOSAL_TOTAL_BYTES/1024/1024} MiB 초과`:''
   }
   async loadAll(){
     if(this.state.working||this.state.configuring||this.state.selecting||this.disposed)return
@@ -154,7 +160,7 @@ export class ProposalModel {
     }
     const keys=new Set(unique.map(sampleKey)),rest=this.state.selected.filter(file=>!keys.has(sampleKey(file)))
     if(rest.length+unique.length>MAX_PROPOSAL_FILES){this.patch({error:`표본은 ${MAX_PROPOSAL_FILES}개까지 선택 가능`});return false}
-    const big=this.tooBig(unique.map(sampleKey),rest);if(big){this.patch({error:big});return false}
+    const big=this.tooBig(unique.map(sampleKey),rest,kind);if(big){this.patch({error:big});return false}
     for(const file of unique)this.selectionSources.set(sampleKey(file),file.source)
     this.patch({selected:[...rest,...unique.map(file=>({source_root:file.source_root,source_file:file.source_file,log_type:kind}))],error:''})
     return true
@@ -173,7 +179,7 @@ export class ProposalModel {
     if(kind&&!proposalKinds.includes(kind as ApiSampleFile['log_type']))return
     if(kind&&((source==='alarm'&&kind!=='alarm')||(source==='module'&&this.state.alarmConfigured&&kind==='alarm')))return
     if(kind&&rest.length>=MAX_PROPOSAL_FILES){this.patch({error:`표본은 전체 ${MAX_PROPOSAL_FILES}개까지 선택 가능`});return}
-    const big=kind?this.tooBig([sampleKey(file)],rest):'';if(big){this.patch({error:big});return}
+    const big=kind?this.tooBig([sampleKey(file)],rest,kind as ApiSampleFile['log_type']):'';if(big){this.patch({error:big});return}
     if(kind)this.selectionSources.set(sampleKey(file),source);else this.selectionSources.delete(sampleKey(file))
     this.patch({selected:kind?[...rest,{source_root:file.source_root,source_file:file.source_file,log_type:kind as ApiSampleFile['log_type']}]:rest,error:''})
   }
@@ -203,10 +209,15 @@ export class ProposalModel {
       if(serial!==this.serial||this.disposed)return
       if(JSON.stringify(this.context(settings))!==this.signature)throw Error(messages.SOURCE_CHANGED)
       const sources:SampleSource[]=this.state.alarmConfigured?['module','alarm']:['module'],files:AutoFile[]=[]
+      // -610: the built-in profile's file types are the known type suggestedKind prefers. Without them AGN_GSP·PHY_GAS
+      // files stayed unknown and the generated candidate failed the full-period trial. No built-in: filenames only.
+      const profiles=await this.api.listProfiles({query:{limit:100}})
+      if(serial!==this.serial||this.disposed)return
+      const builtin=profiles.ok?profiles.data.items.find(p=>p.builtin==='latest')?.profile_version:undefined
       for(const source of sources){
         let cursor:string|undefined;const seen=new Set<string>()
         for(let pageNo=0;pageNo<10;pageNo++){
-          const page=unwrap(await this.api.listCatalogFiles({query:{module_id:this.logs.moduleId,target_date:this.logs.date,limit:500,...(source==='alarm'?{source:'alarm' as const}:{}),...(cursor?{cursor}:{})}}))
+          const page=unwrap(await this.api.listCatalogFiles({query:{module_id:this.logs.moduleId,target_date:this.logs.date,limit:500,...(source==='alarm'?{source:'alarm' as const}:builtin?{profile_version:builtin}:{}),...(cursor?{cursor}:{})}}))
           if(serial!==this.serial||this.disposed)return
           if(page.page.provisional||page.items.some(f=>source==='alarm'&&f.source_root!=='alarm'))throw Error('파일 목록 확정 실패')
           files.push(...page.items.map(f=>({...f,source})))
@@ -222,12 +233,14 @@ export class ProposalModel {
       if(serial!==this.serial||this.disposed)return
       if(JSON.stringify(this.context(current))!==this.signature)throw Error(messages.SOURCE_CHANGED)
       const picked=chooseSamples(files,this.state.selected,Boolean(this.state.alarmConfigured),MAX_PROPOSAL_FILES)
-      const missing=proposalKinds.filter(k=>!picked.selected.some(f=>f.log_type===k))
+      const missing=this.requiredKinds().filter(k=>!picked.selected.some(f=>f.log_type===k))
+      const noAlarm=!picked.selected.some(f=>f.log_type==='alarm')&&!missing.includes('alarm')
       for(const file of files)if(picked.selected.some(f=>sampleKey(f)===sampleKey(file)))this.selectionSources.set(sampleKey(file),file.source)
       const note=`${picked.added}개 추가 · 전체 ${picked.selected.length}개`+
         (picked.unknown?` 종류 미확인 ${picked.unknown}개`:'')+
         (picked.oversize+picked.omitted?` 용량·개수 제한으로 ${picked.oversize+picked.omitted}개 제외.`:'')+
-        (missing.length?` ${missing.join('·')} 표본 필요`:'')
+        (missing.length?` ${missing.join('·')} 표본 필요`:'')+
+        (noAlarm?' 알람 표본 없이 알람 규칙 없는 후보를 만듭니다(분석할 때 알람 제외 동의 필요).':'')
       this.patch({selected:picked.selected,selecting:false,selectionNote:note})
     }catch(error){if(serial===this.serial)this.patch({selecting:false,error:error instanceof Error?error.message:'표본 자동 선택 실패'})}
   }
@@ -239,8 +252,13 @@ export class ProposalModel {
     if(s.alarmConfigured&&!s.catalogs.alarm.page)return '알람 파일 목록 조회 필요'
     if(!s.name.trim()||s.name.trim().length>200||!Number.isSafeInteger(s.version)||s.version<1)return '이름·버전 입력 필요'
     if(s.instructions.length>2000)return '추가 요청 2000자 이내'
-    if(!proposalKinds.every(kind=>s.selected.some(file=>file.log_type===kind)))return '종류별 표본 1개 이상 필요'
+    if(!this.requiredKinds().every(kind=>s.selected.some(file=>file.log_type===kind)))return '종류별 표본 1개 이상 필요'
     return ''
+  }
+  /** -572: Alarm is required only when the alarm folder lists files. A module with no alarm folder (or no alarm file that
+   *  day) still gets a candidate; validation then asks for the alarm-exclusion consent, as for a hand-written profile. */
+  requiredKinds():ApiSampleFile['log_type'][]{const s=this.state
+    return s.alarmConfigured&&s.catalogs.alarm.page?.items.length?[...proposalKinds]:['sequence','submodule']
   }
   async propose():Promise<string|null>{
     if(this.reason()||this.disposed)return null
@@ -253,14 +271,15 @@ export class ProposalModel {
       const response=await this.api.proposeProfile({body:{name:s.name.trim(),version:s.version,samples:{module_id:this.logs.moduleId,target_date:this.logs.date,files:s.selected},instructions:s.instructions.trim(),progress_id:progressId}})
       if(serial!==this.serial||this.disposed)return null
       const record=unwrap(response)
-      if(!response.ok||!response.etag||!record.profile_version||record.profile.name!==s.name.trim()||record.profile.version!==s.version||record.profile.source!=='llm'||record.profile.status!=='draft'||record.validation!==null)throw Error('후보 응답 확인 실패')
+      if(!response.ok||!response.etag||!record.profile_version||record.profile.name!==s.name.trim()||record.profile.version!==s.version||record.profile.source!=='llm'||!['draft','validated'].includes(record.profile.status))throw Error('후보 응답 확인 실패')
       this.progressActiveId='';this.stopProgress()
       this.patch({progressPercent:90,progressStage:'전체 기간 시험 파싱',created:record.profile_version})
-      const validation=unwrap(await this.api.validateProfile({query:{profile_version:record.profile_version},if_match:response.etag,body:{selection:{module_id:this.logs.moduleId,target_date:this.logs.date},allow_alarm_unavailable:false,full:true}}))
+      // -611: the server stores the full-period check it already ran while generating; ask again only when it could not
+      const validation=record.validation?.full_trial?record.validation:unwrap(await this.api.validateProfile({query:{profile_version:record.profile_version},if_match:response.etag,body:{selection:{module_id:this.logs.moduleId,target_date:this.logs.date},allow_alarm_unavailable:false,full:true}}))
       if(serial!==this.serial||this.disposed)return null
       if(validation.selection.module_id!==this.logs.moduleId||validation.selection.target_date!==this.logs.date||!validation.full_trial)throw Error('시험 파싱 응답 불일치')
       this.patch({working:false,progressPercent:100,progressStage:'완료'});return record.profile_version
-    }catch(error){const reason=error instanceof Error?error.message:'AI 제안 요청 실패',message=`${this.state.progressStage} 단계 · ${reason}`;if(serial===this.serial)this.patch({working:false,progressStage:'실패',error:message,failed:message});return null}
+    }catch(error){const diagnostic=error instanceof AiDiagnosticError?error.diagnostic:null;const reason=error instanceof Error?error.message:'AI 제안 요청 실패',message=`${diagnostic?.stage??this.state.progressStage} 단계 · ${reason}`;if(serial===this.serial)this.patch({working:false,progressStage:'실패',error:message,failed:message,diagnostic});return null}
     finally{this.progressActiveId='';this.stopProgress()}
   }
   // -528: only the AI request itself can be stopped; once a candidate is saved the full-period trial finishes on its own

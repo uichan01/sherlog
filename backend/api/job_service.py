@@ -9,6 +9,7 @@ from api.job_models import JobFile,JobFilePage
 from api.job_repository import ACTIVE,JobCancelled,JobRepository
 from api.profile_repository import load_profile,row_for
 from api.settings_service import find_module,module_scope
+from parsing import debug_log
 
 
 MAX_RUNNING = 3
@@ -27,6 +28,9 @@ class JobContext:
 
     async def put_file(self, file):
         await self.service.repository.put_file(self.job_id,JobFile.model_validate(file))
+
+    async def put_files(self, files):
+        await self.service.repository.put_files(self.job_id,[JobFile.model_validate(file) for file in files])
 
     async def catalog_complete(self, *, start=None, end=None, unknown_files=()):
         await self.service.repository.catalog_complete(self.job_id,start,end,unknown_files=unknown_files)
@@ -149,6 +153,7 @@ class JobService:
         except JobCancelled:pass
         except asyncio.CancelledError:raise
         except Exception:
+            debug_log.exception('job_run')
             await self.repository.fail(job_id)
 
     async def cancel(self, job_id):

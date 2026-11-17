@@ -10,7 +10,7 @@ export type ApiParsedEvent = { "event_id": string; "source_root": string; "sourc
 export type ApiLogFile = { "source_root": string; "source_file": string; "date": string; "hour"?: number | null; "log_type"?: string | null; "is_process_file"?: boolean; "size": number; "mtime": number }
 export type ApiDaySummary = { "date": string; "file_count": number; "first_ts"?: string | null; "last_ts"?: string | null; "recipes"?: Array<string>; "unknown_files"?: Array<string> }
 export type ApiFileState = { "source_root": string; "source_file": string; "pm"?: string | null; "log_type": string; "date"?: string | null; "hour"?: number | null; "size": number; "mtime": number; "read_offset": number; "line_count": number; "profile_version": string }
-export type ApiParseStats = { "source_root": string; "source_file": string; "ok": number; "partial": number; "unparsed": number; "continued"?: number; "blank"?: number; "unparsed_reasons"?: { [key: string]: number }; "rule_hits"?: { [key: string]: number }; "elapsed_ms": number }
+export type ApiParseStats = { "source_root": string; "source_file": string; "ok": number; "partial": number; "unparsed": number; "continued"?: number; "blank"?: number; "incomplete_errors"?: number; "unparsed_reasons"?: { [key: string]: number }; "rule_hits"?: { [key: string]: number }; "elapsed_ms": number }
 export type ApiHeaderRule = { "regex": string; "ts_format"?: string | null }
 export type ApiLogTypeProfile = { "log_type": string; "file_patterns": Array<string>; "process_file_patterns"?: Array<string>; "encodings"?: Array<string>; "header": ApiHeaderRule; "rules": Array<ApiMessageRule>; "level_group"?: string | null; "level_map"?: { [key: string]: ApiLevel }; "level_default"?: ApiLevel; "continuation"?: boolean; "process_type_map"?: { [key: string]: ApiProcessType } }
 export type ApiMessageRule = { "id": string; "regex": string; "template": string; "event_type": ApiEventType; "level"?: ApiLevel | null; "param_name"?: string | null }
@@ -19,7 +19,7 @@ export type ApiLineExample = { "source_file": string; "line_no": number; "messag
 export type ApiLogTypeReport = { "log_type": string; "files": number; "failed_files"?: { [key: string]: string }; "total": number; "passed": number; "info": number; "rate": number; "verdict": "all" | "partial" | "none"; "unmatched"?: { [key: string]: number }; "unmatched_examples"?: { [key: string]: Array<ApiLineExample> }; "event_counts"?: { [key: string]: number }; "alarm_unpaired"?: { [key: string]: number }; "continued"?: number; "continued_examples"?: Array<ApiLineExample>; "ts_examples"?: Array<string>; "rules": Array<ApiRuleReport>; "open_file_patterns"?: Array<string> }
 export type ApiRuleReport = { "rule_id": string; "event_type": ApiEventType; "hits": number; "passed": number; "problems"?: { [key: string]: number }; "near_miss"?: number; "shadowed_by"?: { [key: string]: number }; "total_ms": number; "slowest_ms": number; "review"?: Array<string>; "examples"?: Array<ApiLineExample> }
 export type ApiProfileReport = { "profile_version": string; "max_lines"?: number | null; "can_proceed": boolean; "log_types": Array<ApiLogTypeReport>; "unknown_files"?: Array<string>; "ambiguous_files"?: { [key: string]: Array<string> } }
-export type ApiErrorResponse = { "error": { "code": string; "message": string; "request_id": string; "details": Array<{ "field": string | null; "reason": string }>; "retryable": boolean } }
+export type ApiErrorResponse = { "error": { "code": string; "message": string; "request_id": string; "details": Array<{ "field": string | null; "reason": string }>; "retryable": boolean; "action"?: string | null } }
 export type ApiHealth = { "status": "ok" }
 export type ApiRootConfig = { "path_template": string; "source_type"?: "REAL" | "REAL_MASKED" | "MENTOR_DUMMY" | "SYNTHETIC"; "masking_scope"?: string }
 export type ApiModuleConfig = { "module_id": string | null; "equipment_id": string; "pm": string; "aliases": Array<string>; "root": ApiRootConfig; "alarm_root"?: ApiRootConfig | null; "default_profile_version": string | null; "default_baselines": Array<string> }
@@ -47,7 +47,7 @@ export type ApiCoverage = { "source_root": string; "state": "observed" | "partia
 export type ApiJob = { "job_id": string; "profile_version": string; "module_id": string; "target_date": string; "status": "queued" | "parsing" | "analyzing" | "completed" | "failed" | "cancelled"; "stage": string | null; "progress": number; "config": ApiJobConfig; "issues": Array<ApiIssue>; "created_at": string; "started_at": string | null; "finished_at": string | null }
 export type ApiAlarmBin = { "start": string; "end": string; "count": number }
 export type ApiProcessCounts = { "proc": number; "post": number; "orphan_end": number }
-export type ApiJobSummary = { "job": ApiJob; "day": ApiDaySummary; "coverage": Array<ApiCoverage>; "execution_count": number; "incident_count": number; "alarm_histogram": Array<ApiAlarmBin>; "results_available": boolean; "wafer_tiles": ApiWaferTiles; "unlinked_execution_count": number; "process_counts": ApiProcessCounts }
+export type ApiJobSummary = { "job": ApiJob; "day": ApiDaySummary; "coverage": Array<ApiCoverage>; "execution_count": number; "incident_count": number; "alarm_histogram": Array<ApiAlarmBin>; "results_available": boolean; "wafer_tiles": ApiWaferTiles; "unlinked_execution_count": number; "wafer_states": { [key: string]: "interrupted" | "attention" | "clear" | "unknown" }; "process_counts": ApiProcessCounts; "excluded_file_count": number }
 export type ApiJobFile = { "file_id": string; "source_root": string; "source_file": string; "log_type": string | null; "size_bytes": number; "mtime": number; "read_offset": number; "line_count": number; "state": "pending" | "parsed" | "failed" | "cancelled"; "stats": ApiParseStats | null; "error": string | null }
 export type ApiAttributeValue = { "state": "confirmed" | "missing" | "conflict"; "value": string | null; "candidates": Array<ApiAttributeCandidate> }
 export type ApiDuration = { "value_ms": number | null; "method": "run_end" | "boundary_only" | "unavailable"; "reason": string | null }
@@ -77,7 +77,9 @@ export type ApiBaselinePreview = { "profile_version": string; "module_id": strin
 export type ApiBaseline = { "baseline_id": string; "version": number; "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "items": Array<ApiBaselineItem>; "samples": Array<ApiTrainingSample>; "deleted_sample_jobs": Array<string>; "rules_version": string }
 export type ApiBaselineCompareRequest = { "executions": Array<ApiExecutionRef> }
 export type ApiBaselineCell = { "execution": ApiExecutionRef; "key": string; "occurrence": number; "value": number | null; "sigma": number | null; "reason": string | null; "event_ids": Array<string> }
-export type ApiBaselineComparison = { "baseline_id": string; "cells": Array<ApiBaselineCell>; "warnings": Array<string> }
+export type ApiBaselineComparison = { "baseline_id": string; "cells": Array<ApiBaselineCell>; "baseline_processes": number; "new_alarms": Array<ApiBaselineNewAlarm>; "new_events": Array<ApiBaselineNewEvent>; "warnings": Array<string> }
+export type ApiBaselineNewAlarm = { "pm": string | null; "alarm_id": string | null; "count": number; "processes": number; "job_id": string; "event_id": string; "execution_id": string; "severity": string | null; "message": string | null }
+export type ApiBaselineNewEvent = { "pm": string | null; "submodule": string | null; "level": "WARN" | "ERROR"; "template": string; "count": number; "processes": number; "job_id": string; "event_id": string; "execution_id": string }
 export type ApiModuleComparisonRequest = { "groups": Array<ApiModuleGroup>; "reference": "median" | "first" }
 export type ApiModuleCell = { "group_index": number; "key": string; "occurrence": number; "sample_count": number; "mean_ms": number | null; "reference_ms": number | null; "delta_ms": number | null; "delta_percent": number | null; "band": "none" | "orange" | "red" | "unavailable"; "reason": string | null }
 export type ApiModuleComparison = { "recipe": string; "process_type": "PROC" | "POST"; "groups": Array<ApiModuleGroupResult>; "reference": "median" | "first"; "cells": Array<ApiModuleCell>; "top_items": Array<ApiTopItem> }
@@ -98,7 +100,7 @@ export type ApiAnalysisSummary = { "job_id": string; "analysis_id": string; "inc
 export type ApiJobListPage = { "items": Array<ApiJobListItem>; "page": ApiPageInfo }
 export type ApiProfileSummaryPage = { "items": Array<ApiProfileSummary>; "page": ApiPageInfo }
 export type ApiBaselineSummaryPage = { "items": Array<ApiBaselineSummary>; "page": ApiPageInfo }
-export type ApiIncidentSummaryPage = { "items": Array<ApiIncidentSummary>; "page": ApiPageInfo; "coverage": Array<ApiCoverage> }
+export type ApiIncidentSummaryPage = { "items": Array<ApiIncidentSummary>; "page": ApiPageInfo; "coverage": Array<ApiCoverage>; "total_count"?: number | null; "histogram"?: ApiIncidentHistogram | null; "classification_counts"?: ApiIncidentClassificationCounts | null }
 export type ApiAnalysisSummaryPage = { "items": Array<ApiAnalysisSummary>; "page": ApiPageInfo }
 export type ApiEvidenceRef = { "job_id": string; "event_id": string }
 export type ApiCitedText = { "text": string; "evidence_refs": Array<ApiEvidenceRef>; "statistic_refs"?: Array<ApiStatisticRef>; "measurements"?: Array<ApiEventNumber | ApiIncidentNumber | ApiExecutionNumber | ApiBaselineNumber>; "states"?: Array<ApiExecutionState> }
@@ -131,7 +133,7 @@ export type ApiErrorDictionaryRecord = { "dictionary_version": string; "dictiona
 export type ApiErrorDictionaryPage = { "items": Array<ApiErrorDictionarySummary>; "page": ApiPageInfo }
 export type ApiErrorDictionarySummary = { "dictionary_version": string; "name": string; "version": number; "status": "draft" | "validated" | "approved" }
 export type ApiErrorCategory = { "id": string; "name": string; "description"?: string }
-export type ApiErrorBody = { "code": string; "message": string; "request_id": string; "details": Array<ApiErrorDetail>; "retryable": boolean }
+export type ApiErrorBody = { "code": string; "message": string; "request_id": string; "details": Array<ApiErrorDetail>; "retryable": boolean; "action"?: string | null }
 export type ApiErrorDetail = { "field": string | null; "reason": string }
 export type ApiErrorPattern = { "id": string; "category": string; "kind": "error" | "alarm"; "template"?: string | null; "alarm_id"?: string | null; "source"?: "manual" | "llm"; "note"?: string | null }
 export type ApiModuleGroup = { "executions": Array<ApiExecutionRef> }
@@ -150,7 +152,8 @@ export type ApiTobyToolCall = { "round": number; "tool": "get_process_inventory"
 export type ApiTobyInputQuality = { "unpositioned_count": number; "samples": Array<ApiTobyUnpositionedSource>; "samples_truncated": boolean }
 export type ApiTobyUnpositionedSource = { "event_id": string; "source_root": string; "source_file": string; "line_no": number; "missing_fields": Array<"ts" | "pm">; "raw_excerpt": string; "raw_truncated": boolean; "previous": ApiTobyFileNeighbor | null; "following": ApiTobyFileNeighbor | null; "association": "unestablished" }
 export type ApiTobyFileNeighbor = { "event_id": string; "line_no": number; "ts": string }
-export type ApiFullTrial = { "files": number; "checked_files": number; "lines": number; "unparsed_lines": number; "partial_lines": number; "failed_files": { [key: string]: string }; "pair_statuses": { [key: string]: number }; "missing_metadata": { [key: string]: number }; "examples": { [key: string]: Array<string> }; "failure_event_ids"?: { [key: string]: Array<string> }; "failure_ids_truncated"?: { [key: string]: number }; "failure_fingerprints"?: { [key: string]: string }; "can_approve": boolean; "file_captures": { [key: string]: number } }
+export type ApiTrialLines = { "lines": number; "unparsed": number; "partial": number }
+export type ApiFullTrial = { "files": number; "checked_files": number; "lines": number; "unparsed_lines": number; "partial_lines": number; "failed_files": { [key: string]: string }; "pair_statuses": { [key: string]: number }; "missing_metadata": { [key: string]: number }; "examples": { [key: string]: Array<string> }; "failure_event_ids"?: { [key: string]: Array<string> }; "failure_ids_truncated"?: { [key: string]: number }; "failure_fingerprints"?: { [key: string]: string }; "kind_lines"?: { [key: string]: ApiTrialLines }; "can_approve": boolean; "file_captures": { [key: string]: number } }
 export type ApiTobyDeviationMetric = { "item_id": string; "target": string; "occurrence": number; "comparison_scope": "elapsed_between_recorded_boundaries" | "function_execution_mean"; "unit": string; "observed": number | null; "baseline_mean": number | null; "baseline_lower": number | null; "baseline_upper": number | null; "change_percent": number | null; "readings": number | null; "summary": string; "evidence_event_ids": Array<string>; "evidence_truncated": boolean }
 export type ApiTobyDeviationExplanation = { "item_id": string; "status": "log_supported" | "possible" | "unknown"; "deviation_role": "possible_cause" | "possible_consequence" | "undetermined"; "explanation": string; "supporting_event_ids": Array<string>; "counter_event_ids": Array<string>; "review_status"?: "reviewed" | "not_reviewed" | "failed" }
 export type ApiTobySelectedObservation = { "rule_id": "duration_deviation" | "parameter_out_of_range"; "baseline_id": string; "baseline_version": number | null; "evidence_event_ids": Array<string>; "items_truncated": boolean; "evidence_truncated": boolean; "metrics": Array<ApiTobyDeviationMetric>; "explanations": Array<ApiTobyDeviationExplanation>; "batch_summary"?: ApiTobyDeviationBatchSummary | null }
@@ -158,6 +161,9 @@ export type ApiTobyDeviationBatchSummary = { "total_items": number; "displayed_i
 export type ApiBaselineSelection = { "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "samples": Array<ApiTrainingSample> }
 export type ApiBaselineParameterCandidate = { "key": string; "units": Array<string>; "sample_count": number; "observation_count": number; "sample_refs": Array<ApiCitation>; "selectable": boolean; "reason": "unit_conflict" | "invalid_key" | null }
 export type ApiBaselineParameters = { "profile_version": string; "module_id": string; "recipe": string; "process_type": "PROC" | "POST"; "candidates": Array<ApiBaselineParameterCandidate>; "total_candidates": number; "truncated": boolean }
+export type ApiIncidentBin = { "start": string; "end": string; "count": number }
+export type ApiIncidentHistogram = { "bins": Array<ApiIncidentBin>; "untimed_count": number }
+export type ApiIncidentClassificationCounts = { "all": number; "unclassified": number; "core_error": number; "anomaly": number; "related_alarm": number; "reference_alarm": number }
 
 export interface BackendOperations {
   getHealth: { input: Record<string, never>; output: ApiHealth }
@@ -189,7 +195,7 @@ export interface BackendOperations {
   getTimelineOverview: { input: { path: { "job_id": string }; query: { "execution_id": string; "log_type"?: string; "submodule"?: string; "level"?: ApiLevel; "event_type"?: ApiEventType; "start"?: string; "end"?: string; "near_errors"?: boolean } }; output: ApiTimelineOverview }
   getEvent: { input: { path: { "job_id": string }; query: { "event_id": string } }; output: ApiEventDetail }
   getSource: { input: { path: { "job_id": string }; query: { "event_id": string; "before"?: number; "after"?: number; "cursor"?: string | null } }; output: ApiSourceExcerpt }
-  listIncidents: { input: { path: { "job_id": string }; query?: { "execution_id"?: string; "candidate_type"?: "alarm" | "error" | "structure" | "duration" | "parameter"; "classification"?: "core_error" | "anomaly" | "related_alarm" | "reference_alarm"; "limit"?: number; "cursor"?: string } }; output: ApiIncidentSummaryPage }
+  listIncidents: { input: { path: { "job_id": string }; query?: { "execution_id"?: string | null; "candidate_type"?: "alarm" | "error" | "structure" | "duration" | "parameter" | null; "classification"?: "core_error" | "anomaly" | "related_alarm" | "reference_alarm" | "unclassified" | null; "search"?: string | null; "start"?: string | null; "end"?: string | null; "limit"?: number; "cursor"?: string | null } }; output: ApiIncidentSummaryPage }
   getIncident: { input: { path: { "incident_id": string; "job_id": string } }; output: ApiIncidentDetail }
   appendFeedback: { input: { path: { "incident_id": string; "job_id": string }; body: ApiFeedbackRequest }; output: ApiFeedback }
   listAnalyses: { input: { path: { "incident_id": string; "job_id": string }; query?: { "limit"?: number; "cursor"?: string } }; output: ApiAnalysisSummaryPage }

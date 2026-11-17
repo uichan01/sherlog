@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from api.catalog_worker import contained
 from parsing import catalog
 from parsing.profile import ParsingProfile
+from parsing import debug_log
 
 MAX_FILES = 20
 MAX_LINES = 200
@@ -73,6 +74,7 @@ def main():
     except (ValueError, TypeError, KeyError):
         output = {'error': 'invalid'}
     except Exception:
+        debug_log.exception('pm_candidate_worker')
         output = {'error': 'unavailable'}
     sys.stdout.buffer.write(json.dumps(output, ensure_ascii=True).encode('ascii'))
 

@@ -6,12 +6,15 @@ import re
 from api.catalog_models import AccessCheck, DateItemPage, LogFilePage, PathTemplateResult, PmCandidateResult, ModuleDiscoveryResult
 from api.catalog_paging import CatalogPaging, digest, stale
 from api.catalog_runner import CatalogRunner
-from api.errors import ApiError
+from api.errors import ApiError, budget_details
 from api.settings_models import RootConfig
 from api.settings_service import find_module, invalid, module_alarm_root, validate_root
 
 CANDIDATE_WORKER = Path(__file__).with_name('pm_candidate_worker.py')
 DISCOVERY_WORKER = Path(__file__).with_name('module_discovery_worker.py')
+# -563: discovery walks up to 30 recent date folders; on the mentor's company share that passed the 5 s default
+# (loopback 0.7 s). Other share reads were already raised in -549/-550. Electron waits a little longer (35 s).
+DISCOVERY_TIMEOUT_S = 30
 DEFAULT_PROFILE = Path(__file__).parents[1] / 'parsing/profiles/dummy_etch.json'
 
 
@@ -66,7 +69,8 @@ class CatalogService:
             if kind == 'invalid':
                 raise ApiError(422, 'UNSUPPORTED_PROFILE', '경로 또는 프로파일의 파일 분류 규칙을 확인하세요.')
             if kind == 'budget':
-                raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '조회 크기 한도를 초과했습니다.', retryable=True)
+                raise ApiError(503, 'QUERY_BUDGET_EXCEEDED', '찾은 파일 목록이 한도보다 큽니다.', details=budget_details('size_limit'),
+                               retryable=True, action='날짜·모듈 범위를 좁혀 다시 조회하세요.')
             raise ApiError(503, 'ROOT_UNAVAILABLE', '로그 경로 조회를 완료할 수 없습니다.', retryable=True)
         data = result['data']
         if data.get('changed'):
@@ -115,7 +119,7 @@ class CatalogService:
         if '{' in text or '}' in text or re.search(r'(^|[\\/])\(?MOCK\)?([\\/]|$)', text, re.I):
             invalid('selected_path')
         validate_root(RootConfig(path_template=text + '/{날짜}'), 'selected_path')
-        result = await self.runner.run(request.model_dump(mode='json'), worker=DISCOVERY_WORKER)
+        result = await self.runner.run(request.model_dump(mode='json'), worker=DISCOVERY_WORKER, timeout=DISCOVERY_TIMEOUT_S)
         return ModuleDiscoveryResult(**self._result(result))
 
     async def listing(self, *, operation, module_id, limit, cursor=None, month=None, target_date=None, profile_version=None,
@@ -137,7 +141,9 @@ class CatalogService:
         if snapshot is not None and snapshot.context != context:
             stale()
         result = await self.runner.run({'operation': operation, 'template': template, 'pm': pm,
-                                        'month': month, 'target_date': target_date, 'profile': profile})
+                                        'month': month, 'target_date': target_date, 'profile': profile},
+                                       # -549: 달력 한 달은 날짜 30개를 확인해 Wi-Fi 공유에서 2~3초, 지연이 튀면 5초를 넘었다. 화면 요청 제한(10초) 안 여유
+                                       timeout=8 if operation == 'dates' else None)
         data = self._result(result, cursor=cursor is not None)
         if cursor is not None:
             # It may have expired/been evicted while filesystem work was in flight.

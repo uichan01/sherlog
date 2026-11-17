@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+// -570: the code moved under "자세히"; the shown text stays the screen's wording.
+import { errorInfo } from '../src/renderer/src/components/error-info.ts'
 import { ComparisonModel, moduleComparisonModel } from '../src/renderer/src/results/comparison-api/model.ts'
+import { modulePresentation } from '../src/renderer/src/results/comparison-api/modulePresentation.ts'
 const ok=data=>({ok:true,status:200,data,etag:null})
 const page=items=>({items,page:{next_cursor:null,previous_cursor:null,provisional:false}})
 const job=id=>({job_id:id,module_id:'module',equipment_id:'EQ',pm:'PM',target_date:'20261103',profile_version:'opaque-v1',status:'completed',mode:'full'})
@@ -12,6 +15,32 @@ const reply=input=>ok({recipe:'R',process_type:'PROC',reference:input.body.refer
 const baseline={baseline_id:'b',module_id:'module',profile_version:'opaque-v1',recipe:'R',process_type:'PROC',version:1,items:[{key:'process',occurrence:1,kind:'duration',unit:'ms'}]}
 const harness=(overrides={})=>new ComparisonModel({listJobs:async()=>ok(page([job('a'),job('b')])),listExecutions:async r=>ok(page([execution('x',r.path.job_id)])),listBaselines:async()=>ok(page([baseline])),getBaseline:async()=>ok(baseline),...overrides})
 async function ready(m){await m.jobs();await m.job('a');await m.baseline('b')}
+
+test('-584: limits reclassify existing cells and the four worst distinct steps without another API call',async()=>{
+ const row=(key,group_index,delta_percent,band,occurrence=1)=>({key,group_index,delta_percent,band,occurrence})
+ const cells=[
+  row('process',0,0,'none'),row('process',1,12,'red'),row('step:1:Load',0,7,'orange'),
+  row('step:1:Load',1,-8,'orange'),row('step:2:Heat',1,-20,'red'),
+  row('step:3:Cool',1,7,'orange'),row('step:3:Cool',1,7,'orange',2),
+  row('step:4:Unload',1,null,'unavailable'),row('step:5:Check',1,50,'unavailable'),
+ ]
+ let calls=0
+ const m=harness({compareModules:async input=>{calls++;return ok({...reply(input).data,cells})}})
+ await m.jobs();await pickRun(m,'a');await pickRun(m,'b');await m.modules()
+ const result=m.snapshot().modules
+ const view=()=>modulePresentation(result.cells,m.snapshot().limits)
+ assert.deepEqual(cells.map(c=>view().bands.get(c)),cells.map(c=>c.band))
+ assert.deepEqual(view().top,[cells[4],cells[1],cells[3],cells[5]])
+ m.setLimit('orange',11);m.setLimit('red',4);m.setLimit('orange',-1);m.setLimit('red',NaN)
+ assert.deepEqual(m.snapshot().limits,{orange:5,red:10})
+ m.setLimit('red',25);m.setLimit('orange',10)
+ const updated=view()
+ assert.deepEqual(cells.map(c=>updated.bands.get(c)),['none','orange','none','none','orange','none','none','unavailable','unavailable'])
+ assert.deepEqual(updated.top,[cells[4],cells[1]])
+ assert.equal(updated.largest,cells[4]);assert.equal(calls,1);assert.equal(m.snapshot().modules,result)
+ await m.refreshJobs()
+ assert.deepEqual(m.snapshot().limits,{orange:10,red:25})
+})
 
 test('-412: a newly saved baseline is selected even outside the first catalog page, without another save',async()=>{
  const saved={...baseline,baseline_id:'new',version:2},calls=[]
@@ -41,7 +70,7 @@ test('baseline select all refuses more than 200 without silently truncating or l
 })
 test('baseline select all is atomic on a page failure and discards a late response after changing the analysis',async()=>{
  let later=false,release;const m=harness({listExecutions:async r=>r.query.cursor?later?new Promise(resolve=>release=resolve):{ok:false,status:503,error:{code:'QUERY_BUDGET_EXCEEDED'}}:ok({...page([execution('x')]),page:{next_cursor:'next',previous_cursor:null}})})
- await ready(m);m.toggle(execution('old'));await m.selectAll();assert.deepEqual(m.snapshot().selected.map(x=>x.execution_id),['old']);assert.match(m.snapshot().error,/QUERY_BUDGET_EXCEEDED/)
+ await ready(m);m.toggle(execution('old'));await m.selectAll();assert.deepEqual(m.snapshot().selected.map(x=>x.execution_id),['old']);assert.equal(errorInfo(m.snapshot().error)?.code,'QUERY_BUDGET_EXCEEDED')
  later=true;const pending=m.selectAll();while(!release)await new Promise(resolve=>setTimeout(resolve));await m.job('b');release(ok(page([execution('y')])));await pending;assert.equal(m.snapshot().job.job_id,'b');assert.deepEqual(m.snapshot().selected,[])
 })
 test('heatmap forwards real IDs and preserves null/reason without fabricating zeros',async()=>{let sent;const m=harness({compareBaseline:async input=>{sent=input;return ok({baseline_id:'b',cells:[{execution:{job_id:'a',execution_id:'x'},key:'process',occurrence:1,value:1,sigma:null,reason:'zero_stddev'}],warnings:['zero_stddev']})}});await ready(m);m.toggle(execution('x'));await m.heat();assert.deepEqual(sent,{path:{baseline_id:'b'},body:{executions:[{job_id:'a',execution_id:'x'}]}});assert.equal(m.snapshot().heat.cells[0].sigma,null);assert.equal(m.snapshot().heat.cells[0].reason,'zero_stddev');m.toggle(execution('x'));assert.equal(m.snapshot().heat,null)})
@@ -70,8 +99,8 @@ test('-377: a process from an analysis with another parsing profile is refused w
 test('-312: opening an analysis never picks a process by itself',async()=>{const m=harness();await m.jobs();await m.pickJob('a');assert.equal(m.snapshot().picks.length,0);assert.deepEqual(m.snapshot().pick.runs.map(x=>x.execution_id),['x']);assert.equal(m.snapshot().pick.scope,'')})
 test('module reference, null and server color/top_items survive transport; input change clears output',async()=>{let sent;const m=harness({compareModules:async input=>{sent=input;return ok({recipe:'R',process_type:'PROC',reference:input.body.reference,groups:input.body.groups.map(g=>({selected_count:g.executions.length,used_count:g.executions.length})),cells:[{group_index:0,key:'process',occurrence:1,mean_ms:0,reference_ms:0,delta_ms:0,delta_percent:null,band:'unavailable',reason:'zero_reference',sample_count:1}],top_items:[]})}});await m.jobs();await pickRun(m,'a');await pickRun(m,'b');m.reference('first');await m.modules();assert.equal(sent.body.reference,'first');assert.deepEqual(sent.body.groups,[{executions:[{job_id:'a',execution_id:'x'}]},{executions:[{job_id:'b',execution_id:'x'}]}]);assert.equal(m.snapshot().modules.cells[0].delta_percent,null);assert.equal(m.snapshot().modules.cells[0].band,'unavailable');m.remove(0);assert.equal(m.snapshot().modules,null)})
 test('-312: picking an analysis while a module comparison runs keeps that result',async()=>{let finish;const m=harness({compareModules:()=>new Promise(r=>finish=r)});await m.jobs();await pickRun(m,'a');await pickRun(m,'b');const run=m.modules();const pick=m.pickJob('a');finish(ok({recipe:'R',process_type:'PROC',reference:'first',groups:[{selected_count:1,used_count:1},{selected_count:1,used_count:1}],cells:[],top_items:[]}));await Promise.all([run,pick]);assert.ok(m.snapshot().modules);assert.equal(m.snapshot().pick.runs.length,1)})
-test('error preserves inputs for retry; mismatched response is not displayed',async()=>{let calls=0;const m=harness({compareBaseline:async()=>++calls===1?{ok:false,status:503,error:{code:'QUERY_BUDGET_EXCEEDED'}}:ok({baseline_id:'wrong',cells:[],warnings:[]})});await ready(m);m.toggle(execution('x'));await m.heat();assert.match(m.snapshot().error,/QUERY_BUDGET_EXCEEDED/);assert.equal(m.snapshot().selected.length,1);await m.heat();assert.equal(m.snapshot().heat,null);assert.match(m.snapshot().error,/다른 히트맵 응답/)})
-test('-410: a common error code shows a Korean reason and keeps the code; an unknown code stays visible',async()=>{let code='BACKEND_NOT_READY';const m=harness({listJobs:async()=>({ok:false,status:503,error:{code}})});await m.jobs();assert.equal(m.snapshot().error,'백엔드 연결 확인 (BACKEND_NOT_READY)');code='SOMETHING_NEW';await m.jobs();assert.match(m.snapshot().error,/비교 요청 실패.*\(SOMETHING_NEW\)/)})
+test('error preserves inputs for retry; mismatched response is not displayed',async()=>{let calls=0;const m=harness({compareBaseline:async()=>++calls===1?{ok:false,status:503,error:{code:'QUERY_BUDGET_EXCEEDED'}}:ok({baseline_id:'wrong',cells:[],warnings:[]})});await ready(m);m.toggle(execution('x'));await m.heat();assert.equal(errorInfo(m.snapshot().error)?.code,'QUERY_BUDGET_EXCEEDED');assert.equal(m.snapshot().selected.length,1);await m.heat();assert.equal(m.snapshot().heat,null);assert.match(m.snapshot().error,/다른 히트맵 응답/)})
+test('-410: a common error code shows a Korean reason and keeps the code; an unknown code stays visible',async()=>{let code='BACKEND_NOT_READY';const m=harness({listJobs:async()=>({ok:false,status:503,error:{code}})});await m.jobs();assert.equal(m.snapshot().error,'백엔드 연결 확인');assert.equal(errorInfo(m.snapshot().error)?.code,'BACKEND_NOT_READY');code='SOMETHING_NEW';await m.jobs();assert.equal(m.snapshot().error,'비교 요청 실패');assert.equal(errorInfo(m.snapshot().error)?.code,'SOMETHING_NEW')})
 test('selection limit 200, list cursors forwarded, source identity checked',async()=>{let cursor;const m=harness({listExecutions:async x=>{cursor=x.query.cursor;return ok(page([execution('x')]))},getSource:async()=>ok({job_id:'wrong',event_id:'e',lines:[]})});await ready(m);for(let i=0;i<201;i++)m.toggle(execution('x'+i));assert.equal(m.snapshot().selected.length,200);assert.match(m.snapshot().error,/200/);await m.executionPage('next');assert.equal(cursor,'next');await m.source('a','e');assert.equal(m.snapshot().source,null);assert.match(m.snapshot().error,/원문/)})
 
 test('-494: the previous source stays on screen until the next one arrives and loading it never sets the screen busy',async()=>{let finish;const m=harness({getSource:x=>x.query.event_id==='e1'?Promise.resolve(ok({job_id:'a',event_id:'e1',lines:[]})):new Promise(r=>finish=r)});await ready(m);await m.source('a','e1');assert.equal(m.snapshot().source.event_id,'e1');const next=m.source('a','e2');assert.equal(m.snapshot().source.event_id,'e1');assert.equal(m.snapshot().busy,false);finish(ok({job_id:'a',event_id:'e2',lines:[]}));await next;assert.equal(m.snapshot().source.event_id,'e2')})
@@ -100,3 +129,11 @@ test('-312: a failed process list clears the pick so the analysis can be chosen 
 test('-325: processes load only after a baseline, filtered to its recipe·type, without previous-day ends',async()=>{const calls=[];const m=harness({listExecutions:async r=>{calls.push(r.query);return ok(page([execution('x',r.path.job_id),execution('o',r.path.job_id,{pairing_status:'orphan_end'})]))}});await m.jobs();await m.job('a');assert.equal(m.snapshot().executions,null);assert.equal(calls.length,0)
  await m.baseline('b');assert.deepEqual(calls.at(-1),{execution_type:'process',recipe:'R',process_type:'PROC',limit:100});assert.deepEqual(m.snapshot().executions.items.map(x=>x.execution_id),['x'])
  const other=harness({listExecutions:async r=>ok(page([execution('y',r.path.job_id,{attributes:{recipe:{state:'confirmed',value:'Other'}}})]))});await ready(other);assert.equal(other.snapshot().executions,null);assert.equal(other.snapshot().baseline,null);assert.match(other.snapshot().error,/다른 공정/)})
+test('-545: the heatmap keeps the alarms and lines the baseline samples never had; a row from another analysis is refused',async()=>{
+ const row={pm:'PM',alarm_id:'160697',count:2,processes:1,job_id:'a',event_id:'alarm.log:3'}
+ let reply={baseline_id:'b',cells:[],baseline_processes:5,new_alarms:[row],new_events:[],warnings:[]}
+ const m=harness({compareBaseline:async()=>ok(reply)});await ready(m);m.toggle(execution('x'));await m.heat()
+ assert.deepEqual(m.snapshot().heat.new_alarms,[row]);assert.equal(m.snapshot().heat.baseline_processes,5)
+ reply={...reply,new_alarms:[{...row,job_id:'other'}]};await m.heat()
+ assert.equal(m.snapshot().heat,null);assert.match(m.snapshot().error,/다른 히트맵 응답/)
+})

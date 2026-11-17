@@ -7,6 +7,7 @@ import asyncio
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 import json
+import os
 import re
 import time
 from uuid import NAMESPACE_URL, uuid5
@@ -18,12 +19,17 @@ from api.job_repository import file_record, job_row
 from api.profile_repository import load_profile, row_for
 from parsing.catalog import root_dir
 from parsing.models import LogFile, TS_PATTERN
-from parsing.runner import FileJob
+from parsing.runner import DEFAULT_WORKERS, FileJob
+
+
+def parse_workers(running_jobs, cpus=None):
+    """-552: DATA's default (up to 4) alone; concurrent analyses split the CPUs, at least 1 each."""
+    return max(1, min(DEFAULT_WORKERS, (cpus or os.cpu_count() or 1) // max(1, running_jobs)))
 
 
 @dataclass(frozen=True)
 class FileStageResult:
-    file_ids: tuple[str, ...]
+    file_ids: tuple[str, ...]  # parsed files only
     reused_files: int
     failed_files: int
     unknown_files: tuple[tuple[str, str], ...]
@@ -209,6 +215,8 @@ class FilePipeline:
                     if source != 'alarm' or not self.config.get('allow_alarm_unavailable'):
                         raise
                     selected = []
+                if source != 'alarm':  # -578: PM 폴더의 알람 모양 파일은 쓰지 않는다. 알람은 알람 경로에서만(표본 검증과 같은 기준)
+                    selected = [file for file in selected if file.log_type != 'alarm']
                 files.extend(selected)
                 if source == 'alarm':
                     alarm_complete = dates <= {file.date for file in selected}
@@ -233,7 +241,8 @@ class FilePipeline:
         The remaining full-window inputs have their own fixed progress interval,
         so discovering them cannot move the process-file progress backwards.
         """
-        source=data_results(jobs,self.profile,workers=1,pm_aliases=self.config['pm_aliases'])
+        source=data_results(jobs,self.profile,workers=parse_workers(len(getattr(self.context.service,'tasks',())) or 1),
+                            pm_aliases=self.config['pm_aliases'])
         start,end=progress_range
         total=sum(max(job.log_file.size,1) for job in jobs)
         completed=0;reported=start
@@ -260,7 +269,7 @@ class FilePipeline:
                 await self._problem('SOURCE_CHANGED', source_root=file.source_root)
             unique[key] = file
         existing = self._existing()
-        jobs, ids, reused = [], {}, 0
+        jobs, ids, reused, new = [], {}, 0, []
         # Validate all reused inputs before admitting any new file metadata.
         for key, file in sorted(unique.items()):
             record = existing.get(key)
@@ -274,14 +283,18 @@ class FilePipeline:
         for key, file in sorted(unique.items()):
             if key in ids:
                 continue
-            file_id = uuid5(NAMESPACE_URL, '\0'.join((self.context.job_id, *key))).hex
-            await self.context.put_file(dict(file_id=file_id, source_root=file.source_root, source_file=file.source_file,
-                                             log_type=file.log_type, size_bytes=file.size, mtime=file.mtime,
-                                             read_offset=0, line_count=0, state='pending', stats=None, error=None))
+            # -512: 파일 ID는 이벤트 행과 시각 색인에 줄마다 들어간다. 앞 16자(64비트)면 한 작업의 파일 수천 개에서 겹치지 않고,
+            # 겹치면 (job_id, file_id) 기본 키가 막아 그 작업이 실패한다
+            file_id = uuid5(NAMESPACE_URL, '\0'.join((self.context.job_id, *key))).hex[:16]
+            new.append(dict(file_id=file_id, source_root=file.source_root, source_file=file.source_file,
+                            log_type=file.log_type, size_bytes=file.size, mtime=file.mtime,
+                            read_offset=0, line_count=0, state='pending', stats=None, error=None))
             ids[key] = file_id
             template = self.config['roots'][file.source_root]['path_template']
             jobs.append(FileJob(root_dir(template) / file.source_file, file,
                                 pm=None if file.source_root == 'alarm' else self.config['pm']))
+        if new:  # -547: one writer transaction for the stage's new files, not one per file
+            await self.context.put_files(new)
         self.log_files.update((ids[key], file) for key, file in unique.items())
         if seal:
             await self._seal()
@@ -295,11 +308,14 @@ class FilePipeline:
         saved = self._existing()
         failed = [key for key in unique if file_record(saved[key]).state != 'parsed']
         for source, path in failed:
-            if unique[(source, path)].log_type is not None and (source != 'alarm' or not self.config.get('allow_alarm_unavailable')):
+            # -513: a file over the size cap is left out alone (FILE_TOO_LARGE on it, job has_issues); other failures stop the job
+            oversize = file_record(saved[(source, path)]).error == 'FILE_TOO_LARGE'
+            if unique[(source, path)].log_type is not None and not oversize and (source != 'alarm' or not self.config.get('allow_alarm_unavailable')):
                 await self._problem('REQUIRED_FILE_FAILED', source_root=source)
             if source == 'alarm':
                 alarm_complete = False
-        return FileStageResult(tuple(ids[key] for key in sorted(ids)), reused, len(failed),
+        # Only files with stored events: readers (process_window) cannot read a failed file (-513 lets one through)
+        return FileStageResult(tuple(ids[key] for key in sorted(ids) if key not in failed), reused, len(failed),
                                tuple(sorted(self.unknown)), alarm_complete, self.catalog_seconds, metrics)
 
     async def _seal(self, *, start=None, end=None):

@@ -8,6 +8,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from api.config import LocalConfig
 from api.errors import ApiError, error_response
+from parsing import debug_log
 
 logger = logging.getLogger('sherlog.api')
 HOST = re.compile(rb'127\.0\.0\.1(?::([0-9]{1,5}))?')
@@ -44,6 +45,9 @@ class LocalBoundary:
                 raise
             await error_response(request_id, error)(scope, receive, tracked_send)
         except Exception:
+            route = scope.get('route')
+            debug_log.exception('api_request', request_id=request_id, method=scope.get('method'),
+                                route=getattr(route, 'path', None))
             if started:
                 raise RuntimeError('Response stream failed.') from None
             await error_response(request_id, ApiError(500, 'INTERNAL_ERROR', '요청 처리 중 오류가 발생했습니다.'))(scope, receive, tracked_send)

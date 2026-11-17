@@ -1,6 +1,7 @@
 import os
 import shutil
 import stat
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -95,17 +96,42 @@ def test_file_that_vanishes_while_listing_is_skipped(tmp_path, monkeypatch, erro
         assert [f.source_file for f in list_files(str(tmp_path / "{날짜}"), "20261006", PROFILE, "Module1")] == listed
 
 
-def test_today_and_yesterday_ask_each_file_for_its_size(tmp_path, monkeypatch):
-    # -510: Windows 폴더 목록은 설비가 열어 둔 파일의 크기를 닫힐 때까지 옛 값으로 준다(실측 51,000 → 실제 58,000).
-    # 그 값으로 목록을 만들면 읽을 때 SOURCE_CHANGED로 작업이 실패한다. 쓰는 중일 수 있는 오늘·어제 폴더는 파일마다 묻는다
-    today = datetime.now().strftime("%Y%m%d")
-    for date in (today, "20261006"):
-        (tmp_path / date).mkdir()
-        (tmp_path / date / "Submodule1_10.log").write_bytes(b"x" * 100)
-    _entries_answer(monkeypatch, lambda entry, follow_symlinks: os.stat_result((stat.S_IFREG | 0o644, 0, 0, 1, 0, 0, 1, 0, 0, 0)))
-    template = str(tmp_path / "{날짜}")
-    assert [f.size for f in list_files(template, today, PROFILE, "Module1")] == [100]
-    assert [f.size for f in list_files(template, "20261006", PROFILE, "Module1")] == [1]  # 지난 날은 폴더 목록 값
+def test_month_calendar_checks_only_that_months_dates(tmp_path, monkeypatch):
+    # -549: 공유 경로에서는 날짜 폴더 stat 하나가 수~수십 ms다. 한 달 달력이 2년 치 날짜를 모두 stat하면 5초를 넘는다
+    for date in ("20261006", "20261031", "20261101", "20251006"):
+        (tmp_path / date / "PM1").mkdir(parents=True)
+    template = str(tmp_path / "{날짜}" / "PM1")
+    checked = []
+    real_stat = Path.stat
+
+    def counted(self, *args, **kwargs):
+        checked.append(self.parent.name)
+        return real_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", counted)
+    assert list_dates(template, "202610") == ["20261006", "20261031"]
+    assert set(checked) - {tmp_path.name, tmp_path.parent.name} <= {"20261006", "20261031"}
+    assert list_dates(template) == ["20251006", "20261006", "20261031", "20261101"]
+
+
+def test_only_recently_written_files_are_asked_for_their_size(tmp_path, monkeypatch):
+    # -510·-550: Windows 폴더 목록은 설비가 열어 둔 파일의 크기를 닫힐 때까지 옛 값으로 준다(실측 51,000 → 실제 58,000).
+    # 그 값이면 읽을 때 SOURCE_CHANGED로 작업이 실패한다. 날짜와 상관없이 최근 2시간 안에 바뀐 파일만 따로 묻는다.
+    # 어제 폴더 전체를 묻던 때는 Wi-Fi 공유에서 2천 개에 15초~2분이 걸렸다
+    day = tmp_path / datetime.now().strftime("%Y%m%d")
+    day.mkdir()
+    for name in ("Submodule1_10.log", "Submodule2_10.log"):
+        (day / name).write_bytes(b"x" * 100)
+    old = time.time() - catalog.RECENT_WRITE_S - 60
+    os.utime(day / "Submodule1_10.log", (old, old))
+
+    def stale(entry, follow_symlinks):  # 폴더 목록이 옛 크기 1을 준다고 친다(수정 시각은 그대로)
+        real = entry.stat(follow_symlinks=follow_symlinks)
+        return os.stat_result((stat.S_IFREG | 0o644, 0, 0, 1, 0, 0, 1, int(real.st_atime), int(real.st_mtime), int(real.st_ctime)))
+
+    _entries_answer(monkeypatch, stale)
+    sizes = {f.source_file.split("/")[-1]: f.size for f in list_files(str(tmp_path / "{날짜}"), day.name, PROFILE, "Module1")}
+    assert sizes == {"Submodule1_10.log": 1, "Submodule2_10.log": 100}  # 오래된 파일은 폴더 목록 값, 최근 파일은 실제 크기
 
 
 def _entries_answer(monkeypatch, answer):

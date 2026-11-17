@@ -1,0 +1,10 @@
+/* -570: main line keeps the caller's color; the folded part stays quiet. */
+.error-notice { display: grid; gap: 4px; }
+.error-notice-title { margin: 0; color: var(--danger); }
+.error-notice-more { font-size: 13px; color: var(--fg-secondary); }
+.error-notice-more > summary { cursor: pointer; width: fit-content; color: var(--fg-secondary); }
+.error-notice-more > p, .error-notice-more > ul { margin: 6px 0 0; }
+.error-notice-more b { font-weight: 600; margin-right: 6px; }
+.error-notice-reference { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.error-notice-reference code { user-select: text; overflow-wrap: anywhere; }
+.error-notice-reference button { border: 1px solid currentColor; border-radius: 6px; background: transparent; color: inherit; padding: 1px 8px; font: inherit; cursor: pointer; }

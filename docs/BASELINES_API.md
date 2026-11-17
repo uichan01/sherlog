@@ -19,6 +19,7 @@
 
 - 서버에 저장된 completed/full 작업의 process 실행을 최대 200개 선택한다. module_id·profile_version·확인된 recipe·process_type이 일치해야 한다. 다른 설비의 동명 PM은 섞지 않는다.
 - 포함 표본은 paired/SUCCESS, 실제 관측 범위 안의 유효한 시작·종료, 필수 파일의 완전 읽기와 파싱 품질을 확인한다. 불완전 실행은 포함 사유가 있어도 거부한다. 후보/ERROR가 있는 실행은 명시적인 포함 사유가 필요하다. 제외 표본도 작업·실행·사유 관계를 저장한다.
+- -573: 크기 제한으로 제외된 필수 파일(`FILE_TOO_LARGE`)은 작업에 저장된 경로 틀과 프로파일로 확인한 파일 시간대가 선택 공정의 Run–End와 겹치지 않으면 표본을 막지 않는다. 시간별 파일은 해당 한 시간, 날짜별 파일은 해당 날짜 전체로 본다. 파일 시간대를 확인할 수 없거나 공정과 겹치거나 다른 이유로 필수 파일 처리가 불완전하면 `required_file_incomplete`로 거부한다. 센서 조회·미리보기·저장이 같은 기준을 적용한다.
 - `analysis.baseline.observe/build_items`를 재사용한다. 지원 값은 공정 전체와 Step 경계의 수행 시간(ms), 그리고 파라미터(-186)다.
 - 파라미터 항목(`kind: parameter`, key `param:{값 주인}:{이름}`, 예 `param:submodule2:temp`, 단위가 없으면 `unknown`): Function은 공정과 확인된 관계가 없으므로(D01) 표본 공정의 Run~End 시각 안, 같은 PM의 param 줄만 쓴다. 값은 Function 실행(Subfunction 줄은 부모 Function)마다 평균 하나이고 모든 표본의 실행 평균을 모아 통계를 낸다. occurrence는 1로 요청한다. `sample_count`는 값을 낸 표본 공정 수다. sample_refs는 그 param 줄이며 AI 근거 상한(항목당 400) 때문에 앞 400개까지만 남긴다(통계는 전체 값). 원인 연결이 아니라 "공정 시간에 관측"이다.
 - 같은 key/occurrence의 표본끼리 통계를 계산한다. 항목별 결측·단위 불일치의 제외 사유는 metrics_json.excluded_items에 남긴다. 유효 표본 0개인 항목은 422다. 5개 미만과 표본 1개의 σ=0 경고는 미리보기 및 저장 metrics_json.warnings에 남긴다.
@@ -27,14 +28,17 @@
 
 ## 기준 대비 비교(-82)
 
-`POST /api/normal-baselines/{baseline_id}/compare`(`compareBaseline`)는 히트맵용이다. 요청은 `executions`(1~200개 `{job_id, execution_id}`, 중복 422)이고 응답은 `BaselineComparison{baseline_id, cells, warnings}`다.
+`POST /api/normal-baselines/{baseline_id}/compare`(`compareBaseline`)는 히트맵용이다. 요청은 `executions`(1~200개 `{job_id, execution_id}`, 중복 422)이고 응답은 `BaselineComparison{baseline_id, cells, baseline_processes, new_alarms, new_events, warnings}`다.
 
 - -494(2026-11-09): 셀마다 `event_ids`(값을 읽은 원문 줄의 이벤트 ID, 최대 8개)를 준다. 수행 시간은 시작·끝 경계 줄, 파라미터는 그 실행의 값 줄이고, 관측 항목이 없으면 빈 목록이다. 히트맵이 칸 하나의 원문을 `getSource`로 바로 연다. 계산(`analysis/baseline.compare`)은 바꾸지 않았고 이미 있던 근거를 응답에 실었다.
+- -545(2026-11-11): **정상 기준 표본에 없던 알람·로그.** 5차 멘토링 답("정상일 때는 안 뜨던 로그·알람이 다른 시행에서 떴는지"가 중요, 무의미한 알람이 많음)에 따라 기준의 포함 표본 공정(`baseline_execution.included=1`, 제외한 표본은 정상으로 보지 않음)을 "정상", 요청한 공정을 "비교"로 두고 [패치 비교](#패치-전후-비교-187-공정-선택--280)와 같은 규칙(-307: 시각이 공정 Run~End 안인 것만, 알람은 (pm, alarm_id)·ACT 시각, 로그는 알람 줄을 뺀 WARN/ERROR의 (pm, submodule, level, 문장 틀))으로 센다. 비교 쪽에만 있는 키가 `new_alarms`·`new_events`(행마다 `count` 횟수, `processes` 나온 비교 공정 수, `job_id`·`event_id` 가장 이른 줄 — 이벤트 ID는 작업마다 겹치므로 둘 다, `execution_id` 그 줄이 든 비교 공정(공정별 이상 분석으로 가는 데 씀). 알람 행은 그 ACT 줄의 `severity`(`[Severity:N]` 원문 값, 단계 의미는 해석하지 않음)·`message`(알람 문구)도, 없으면 null)이고 횟수 많은 순이다. 정상에도 있던 키는 횟수가 늘어도 넣지 않는다(증감은 패치 비교). `baseline_processes`는 센 정상 공정 수다. 저장 구조는 그대로이며 기준 생성 때가 아니라 비교할 때 표본 공정을 다시 센다.
+  - 경고: `samples_deleted:<n>`(학습 분석 n개 삭제, -372 — 남은 표본만 정상으로 씀), `samples_unavailable`(남은 표본이 없어 `new_*`는 빈 목록), `alarm_unobserved:baseline|compared`(-298 규칙으로 알람 파일을 다 읽지 못한 쪽이 있음 — 정상 쪽이면 이미 있던 알람이 새로 뜬 것처럼 보일 수 있음), `new_alarms_truncated:<n>`·`new_events_truncated:<n>`(500행 초과).
+  - 비교 쪽 공정이 학습 표본과 같아도 거부하지 않는다(그 공정의 키는 정상에도 있으므로 새로 뜬 것이 아니다).
 
 - 각 실행은 학습 표본과 같은 범위 검사를 받는다. 완료·full 작업, 기준의 module_id·profile_version, 확인된 recipe, process_type이 맞아야 한다. 아니면 409 `BASELINE_SCOPE_MISMATCH`/`BASELINE_SAMPLE_INVALID`다. 품질(포함 사유·관측 범위)은 비교에 요구하지 않는다.
 - 값은 -80 `observe`/`compare` 그대로다. cell = (실행, 기준 항목) 하나이고 요청 순서 → 저장 항목 순서다. 파라미터 항목(-186)은 공정 창 안 Function 실행마다 cell 하나(occurrence = 실행 순서)다.
 - `sigma` = (값 − 평균) / σ. σ=0이면 sigma null·reason `zero_stddev`, 항목이 없으면 value·sigma null·reason `missing_item`, 단위가 다르면 `unit_mismatch`다. 비교할 수 없는 값을 0으로 채우지 않는다.
-- `warnings`는 기준을 만들 때의 경고(`low_sample_count`, `zero_stddev`)를 그대로 준다. 비교 결과는 저장하지 않는다(새 테이블 없음).
+- `warnings`는 기준을 만들 때의 경고(`low_sample_count`, `zero_stddev`)를 그대로 주고, 그 뒤에 -545 경고를 붙인다. 비교 결과는 저장하지 않는다(새 테이블 없음).
 - 원문 이벤트 합계는 기준 생성과 같은 10,000개·5초·1MiB 예산이다. 넘으면 503 `QUERY_BUDGET_EXCEEDED`다.
 
 ## 모듈 비교(-83, 공정 선택 -279)

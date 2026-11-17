@@ -41,3 +41,29 @@ export function heatColumnLabel(column: { key: string; occurrence: number }) {
   const name = column.key === 'process' ? '공정 전체' : step ? `Step ${step[1]} · ${step[2]}` : column.key
   return column.occurrence > 1 ? `${name} (#${column.occurrence})` : name
 }
+
+// -545: 정상 기준 표본 공정에는 없고 고른 공정 안에서 나온 로그·알람. 로그와 알람을 따로 접는 목록으로, 서버 순서(횟수 많은 순) 그대로
+type NewAlarm = { pm: string | null; alarm_id: string | null; count: number; processes: number; job_id: string; event_id: string; execution_id?: string; severity?: string | null; message?: string | null }
+type NewEvent = { pm: string | null; submodule: string | null; level: 'WARN' | 'ERROR'; template: string; count: number; processes: number; job_id: string; event_id: string; execution_id?: string }
+// badge: 앞에 두는 뱃지(로그는 수준, 알람은 원문 [Severity:N] 값 — 단계 의미는 해석하지 않는다), tone: 뱃지 색
+// process: 그 줄이 든 비교 공정(공정별 이상 분석으로 갈 때). -545 초기 응답에는 없다
+export type NewFinding = { badge: string; tone: 'error' | 'warn' | 'alarm'; title: string; context: string; count: number; processes: number; job_id: string; event_id: string; process?: string }
+export type FindingGroup = { key: 'events' | 'alarms'; title: string; rows: NewFinding[] }
+export function findingGroups(heat: { new_alarms?: NewAlarm[]; new_events?: NewEvent[] }): FindingGroup[] {
+  const { new_alarms: alarms = [], new_events: events = [] } = heat  // 옛 응답(-545 전)에는 없다
+  return [
+    { key: 'events', title: '정상 기준에 없던 로그', rows: events.map(x => ({ badge: x.level, tone: x.level === 'ERROR' ? 'error' as const : 'warn' as const, title: x.template, context: [x.pm, x.submodule].filter(Boolean).join(' / '), count: x.count, processes: x.processes, job_id: x.job_id, event_id: x.event_id, process: x.execution_id })) },
+    { key: 'alarms', title: '정상 기준에 없던 알람', rows: alarms.map(x => ({ badge: x.severity ? `Severity ${x.severity}` : '알람', tone: 'alarm' as const, title: [x.alarm_id ?? 'ID 미기록', x.message].filter(Boolean).join(' · '), context: x.pm ?? 'PM 미기록', count: x.count, processes: x.processes, job_id: x.job_id, event_id: x.event_id, process: x.execution_id })) },
+  ]
+}
+
+// -545 경고만 짧게. 기준 자체의 경고(low_sample_count 등)는 고른 칸 상세에, 표본 없음(samples_unavailable)은 빈 목록 문구에 있으니 null
+export function newFindingWarning(value: string): string | null {
+  const [code, n] = value.split(':')
+  if (code === 'samples_deleted') return `학습 분석 ${n}개 삭제됨`
+  if (value === 'alarm_unobserved:baseline') return '정상 표본 알람 일부 미확인'
+  if (value === 'alarm_unobserved:compared') return '고른 공정 알람 일부 미확인'
+  if (code === 'new_alarms_truncated') return `알람 ${n}종 중 500종 표시`
+  if (code === 'new_events_truncated') return `로그 ${n}종 중 500종 표시`
+  return null
+}

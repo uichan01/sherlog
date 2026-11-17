@@ -9,13 +9,17 @@ from datetime import datetime, timedelta
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from parsing import catalog
 from parsing.profile import ParsingProfile
+from parsing import debug_log
 
 MAX_BYTES = 8 * 1024 * 1024
 
 
-def identity(path):
-    value = path.stat()
-    return [str(path.resolve()), value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns]
+def identity(path, value=None):
+    value = value or path.stat()
+    # -549: 폴더 크기는 SMB가 같은 폴더에도 0과 색인 할당 크기(1,048,576 등)를 번갈아 준다. 폴더 변화는 수정 시각이 잡는다
+    size = 0 if stat.S_ISDIR(value.st_mode) else value.st_size
+    # strict: 미리 받은 stat을 쓸 때도 그 뒤 지워진 경로는 FileNotFoundError(다시 조회)다
+    return [str(path.resolve(strict=True)), value.st_dev, value.st_ino, size, value.st_mtime_ns]
 
 
 def contained(path, base):
@@ -48,16 +52,18 @@ def dispatch(data):
             return {'changed': True}
         return {}
     if operation == 'dates':
-        dates = catalog.list_dates(template)
-        dates = [date for date in dates if date.startswith(data['month'])]
-        identities = []
-        for date in dates:
+        dated = catalog.dated_paths(template, data['month'])
+        dates, identities = [date for date, _ in dated], []
+        base_real = base.resolve()  # -549: 날짜마다 다시 구하지 않는다(공유 경로 왕복)
+        for date, info in dated:
             path = catalog.os_path(template.replace('{날짜}', date))  # -475: base(root_dir)와 같은 확장 경로 꼴
-            contained(path, base)
             try:
-                identities.append(identity(path))
+                value = identity(path, info)  # -549: dated_paths가 이미 stat했다
             except FileNotFoundError:  # 목록을 만든 뒤 지워졌다. 기준 경로 없음이 아니라 다시 조회다
                 return {'changed': True}
+            if not Path(value[0]).is_relative_to(base_real):  # contained와 같은 검사, identity가 이미 구한 실제 경로로
+                raise PermissionError('Path escapes registered root.')
+            identities.append(value)
         result = {'items': dates, 'identity': identities}
     elif operation in ('files', 'range'):
         profile = None if data['profile'] is None else ParsingProfile.model_validate(data['profile'])
@@ -118,6 +124,7 @@ def main():
     except OSError:
         output = b'{"error":"unavailable"}'
     except Exception:
+        debug_log.exception('catalog_worker')
         output = b'{"error":"internal"}'
     sys.stdout.buffer.write(output)
 

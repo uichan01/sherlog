@@ -113,6 +113,26 @@ def test_provider_receives_cross_kind_filename_context_from_selected_samples(pre
     assert all(request.observed_submodules==[] for request in provider.requests)
 
 
+def test_a_module_without_alarm_files_still_gets_a_candidate(prepared):
+    # -572: the mentor PC could register a module with no alarm folder and validate the built-in profile
+    # without alarms, but AI generation demanded an Alarm sample, so it could not start at all.
+    client,runtime,day,provider=prepared
+    (day/'alarm.log').unlink()
+    request=body('no-alarm')
+    request['samples']['files']=[f for f in request['samples']['files'] if f['log_type']!='alarm']
+    request['progress_id']=str(uuid4())
+    result=post(client,request)
+    assert result.status_code==201,result.text
+    assert [r.sample.log_type for r in provider.requests]==['sequence','submodule']
+    assert [kind['log_type'] for kind in result.json()['profile']['log_types']]==['sequence','submodule']
+    with runtime.database.reader() as reader:
+        generation=json.loads(reader.scalar('SELECT generation_json FROM parsing_profile WHERE profile_version=?',
+                                            (result.json()['profile_version'],)))
+    assert set(generation['policy']['counted_input_tokens'])==set(generation['aggregate_usage'])=={'sequence','submodule'}
+    done=client.get('/api/profiles/proposals/progress',params={'progress_id':request['progress_id']}).json()
+    assert (done['status'],done['completed_kinds'],done['total_kinds'])==('completed',2,2)
+
+
 @pytest.mark.parametrize('daily_file,denied', [
     (False, False), (True, False),
     pytest.param(True, True, marks=pytest.mark.skipif(sys.platform != 'win32', reason='requires Windows ACLs')),
@@ -155,7 +175,10 @@ def test_catalog_alarm_references_are_accepted_unchanged_by_proposal(prepared, t
         return
     assert result.status_code == 201, result.text
     record = result.json()
-    assert record['profile']['status'] == 'draft' and record['validation'] is None
+    assert record['profile']['status'] == 'validated' and record['validation']['full_trial']['can_approve']  # -611
+    approved = client.post('/api/profiles/approve', params={'profile_version': record['profile_version']},
+                           headers={'If-Match': result.headers['etag']})
+    assert approved.status_code == 200, approved.text  # -611: no second check before approval
     assert [request.sample.log_type for request in provider.requests] == ['sequence', 'submodule', 'alarm']
     assert record['generation']['samples']['alarm']['validation']['total'] == 1
     refs = record['generation']['sample_refs']
@@ -169,8 +192,12 @@ def test_selected_samples_generate_one_new_unapproved_draft_with_real_usage_meta
     result=post(client)
     assert result.status_code==201,result.text
     record=result.json();assert record['profile_version']=='candidate-v1'
-    assert record['profile']['status']=='draft' and record['profile']['source']=='llm'
-    assert record['validation'] is None and count(runtime)==1
+    # -611: stored with the full-period check the proposal already ran. This day has no readable alarm and a notes.txt,
+    # so it stays a draft with those warnings, exactly as validateProfile(full=true) leaves it (checked below).
+    assert record['profile']['status']=='draft' and record['profile']['source']=='llm' and count(runtime)==1
+    stored=record['validation'];assert stored['selection']=={'module_id':MODULE,'target_date':'20261006'}
+    assert stored['full_trial']['can_approve'] and stored['allow_alarm_unavailable'] is False
+    assert stored['warnings']==['ALARM_UNAVAILABLE_NOT_ACCEPTED','UNKNOWN_FILES']
     assert client.get(result.headers['location']).headers['etag']==result.headers['etag']
     assert result.headers['cache-control']=='no-store'
     assert [r.sample.log_type for r in provider.requests]==['sequence','submodule','alarm']
@@ -178,10 +205,18 @@ def test_selected_samples_generate_one_new_unapproved_draft_with_real_usage_meta
     assert generation['policy']['context_tokens']==30000 and generation['policy']['validation_max_lines']==200
     assert generation['sample_refs'][0]['source_root']=='Module1'
     assert all(ref['line_no']==1 for ref in generation['sample_refs'])
+    again=client.post('/api/profiles/validate',params={'profile_version':'candidate-v1'},headers={'If-Match':result.headers['etag']},
+                      json={'selection':stored['selection'],'allow_alarm_unavailable':False,'full':True}).json()
+    def same(v):  # -614: parse timings (`*_ms`) differ run to run; everything else must match
+        clean=lambda x:({k:clean(y) for k,y in x.items() if not k.endswith('_ms')} if isinstance(x,dict) else
+                        [clean(y) for y in x] if isinstance(x,list) else x)
+        return clean({k:v[k] for k in ('report','selection','warnings','roots','files','allow_alarm_unavailable','full_trial')})
+    assert same(again)==same(stored)  # what validateProfile(full=true) computes now
     assert generation['samples']['sequence']['validation']['total']==1
     assert 'OK V1' not in json.dumps(generation)
     assert str(day) not in json.dumps([r.model_dump(mode='json') for r in provider.requests])
-    assert json.loads(runtime.profiles.repository.get('candidate-v1')['validation_json'])=={}
+    saved=json.loads(runtime.profiles.repository.get('candidate-v1')['validation_json'])
+    assert saved['_approval']['format']==2  # -611: a full-period stamp, as validateProfile(full=true) writes
 
 
 def test_full_period_failure_line_is_sent_to_ai_and_repaired_before_saving(prepared):
@@ -291,7 +326,7 @@ def test_provider_is_injected_at_app_construction(tmp_path):
 def test_invalid_or_foreign_selections_never_reach_provider(prepared,change):
     client,runtime,_,provider=prepared;value=body()
     files=value['samples']['files']
-    if change=='missing-kind':files.pop()
+    if change=='missing-kind':del files[1]  # Submodule (-572: only Alarm is optional)
     elif change=='duplicate':files.append(copy.deepcopy(files[0]))
     elif change=='other-root':files[0]['source_root']='OTHER_PM'
     elif change=='absolute':files[0]['source_file']='C:/PRIVATE_MARKER/secret.log'
@@ -321,6 +356,20 @@ def test_provider_failure_is_safe_and_creates_no_job_or_profile(prepared,failure
 def test_exact_complete_input_plus_reserved_output_is_enforced(prepared,counted):
     client,runtime,_,provider=prepared;provider.count=counted
     error(post(client),422 if counted==22001 else 503,'TOKEN_BUDGET_EXCEEDED' if counted==22001 else 'AI_UNAVAILABLE')
+    assert not provider.requests and count(runtime)==0
+
+
+def test_groups_over_the_input_budget_report_the_budget_not_a_missing_tokenizer(prepared):
+    """-563: fit_model_examples raises ProposalBudgetExceeded while counting; that is a sample-size limit."""
+    from api.proposal_provider import ProposalBudgetExceeded
+    client,runtime,_,provider=prepared
+    async def over(request):raise ProposalBudgetExceeded('one row per group is over budget')
+    provider.count_input_tokens=over
+    response=post(client);error(response,422,'TOKEN_BUDGET_EXCEEDED')
+    failure = response.json()['error']
+    assert '18,000' in failure['message']
+    assert {'field': 'generation.stage', 'reason': 'preparing_input'} in failure['details']
+    assert {'field': 'ai.reason', 'reason': 'TOKEN_BUDGET_EXCEEDED'} in failure['details']
     assert not provider.requests and count(runtime)==0
 
 
@@ -527,3 +576,29 @@ def test_shutdown_waits_for_async_provider_cleanup_without_double_cancellation(p
         assert task.cancelled() and stopped.is_set() and count(runtime)==0
         assert not runtime.proposals.provider_tasks and not runtime.proposals.sampler.children
     asyncio.run(scenario())
+
+
+def test_empty_required_sample_is_reported_before_any_ai_call(prepared):
+    """-609: an empty selected file is a sample problem, not an AI candidate or log-path problem."""
+    client,runtime,day,provider=prepared
+    (day/'sequence.log').write_bytes(b'')
+    response=post(client);error(response,422,'UNSUPPORTED_PROFILE')
+    failure=response.json()['error']
+    assert {'field':'generation.stage','reason':'reading_samples'} in failure['details'] and '빈 파일' in failure['message']
+    assert not provider.requests and count(runtime)==0
+
+
+def test_long_sample_line_names_the_sample_limit_not_the_file_list(prepared):
+    """-609: a line over 128 KiB is a sample read limit; '찾은 파일 목록이 한도보다 큽니다' was wrong."""
+    client,runtime,day,provider=prepared
+    (day/'sequence.log').write_bytes(b'x'*(128*1024+1))
+    response=post(client);error(response,503,'QUERY_BUDGET_EXCEEDED')
+    failure=response.json()['error']
+    assert {'field':'budget','reason':'sample_read_budget'} in failure['details'] and '파일 목록' not in failure['message']
+
+
+def test_rule_check_runner_failure_is_named_in_our_words(prepared):
+    """-609: the provider's rule-check runner timed out; its own error object (and text) is never passed on."""
+    client,runtime,_,provider=prepared;provider.failure=ApiError(503,'QUERY_BUDGET_EXCEEDED','PRIVATE_MARKER')
+    response=post(client);error(response,503,'QUERY_BUDGET_EXCEEDED')
+    assert 'AI 후보 규칙' in response.json()['error']['message'] and count(runtime)==0

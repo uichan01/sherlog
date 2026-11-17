@@ -268,11 +268,13 @@
           "unknown": 0
         },
         "unlinked_execution_count": 1,
+        "wafer_states": {},
         "process_counts": {
           "proc": 1,
           "post": 0,
           "orphan_end": 0
-        }
+        },
+        "excluded_file_count": 0
       },
       "status": "200"
     },
@@ -1748,7 +1750,7 @@
       }
     },
     {
-      "name": "표준편차 0은 0σ로 표시하지 않음",
+      "name": "표준편차 0은 0σ로 표시하지 않음 · 정상 표본에 없던 알람·로그",
       "operation_id": "compareBaseline",
       "part": "response",
       "body": {
@@ -1768,6 +1770,33 @@
               "Module1/20261006/PM1/FUNC_FNC_PROC_10.log:5",
               "Module1/20261006/PM1/FUNC_FNC_PROC_10.log:6"
             ]
+          }
+        ],
+        "baseline_processes": 5,
+        "new_alarms": [
+          {
+            "pm": "PM1",
+            "alarm_id": "160697",
+            "count": 2,
+            "processes": 2,
+            "job_id": "job-demo-1",
+            "event_id": "alarm/20261006.log:12",
+            "execution_id": "exec-demo-1",
+            "severity": "2",
+            "message": "V_ITK Hardware Interlock with RF Generator"
+          }
+        ],
+        "new_events": [
+          {
+            "pm": "PM1",
+            "submodule": "Submodule13",
+            "level": "ERROR",
+            "template": "Vacuum Error <*>",
+            "count": 1,
+            "processes": 1,
+            "job_id": "job-demo-1",
+            "event_id": "Module1/20261006/PM1/Submodule13.log:41",
+            "execution_id": "exec-demo-1"
           }
         ],
         "warnings": []
@@ -2516,7 +2545,26 @@
             },
             "issues": []
           }
-        ]
+        ],
+        "total_count": 1,
+        "histogram": {
+          "bins": [
+            {
+              "start": "2026-10-06T18:22:00",
+              "end": "2026-10-06T18:23:00",
+              "count": 1
+            }
+          ],
+          "untimed_count": 0
+        },
+        "classification_counts": {
+          "all": 1,
+          "unclassified": 1,
+          "core_error": 0,
+          "anomaly": 0,
+          "related_alarm": 0,
+          "reference_alarm": 0
+        }
       }
     },
     {
@@ -4191,8 +4239,8 @@
             },
             {
               "source_root": "Module1",
-              "source_file": "20261006/submodule.log",
-              "log_type": "submodule"
+              "source_file": "20261006/alarm.log",
+              "log_type": "alarm"
             }
           ]
         }

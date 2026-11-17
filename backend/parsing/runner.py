@@ -25,9 +25,10 @@ from multiprocessing.connection import wait
 from pathlib import Path
 from typing import Any, Callable, Dict, Generator, Iterable, List, NamedTuple, Optional, Tuple
 
-from parsing.engine import IncrementalRead, read_incremental
+from parsing.engine import FileTooLarge, IncrementalRead, read_incremental
 from parsing.models import FileState, LogFile
 from parsing.profile import ParsingProfile
+from parsing import debug_log
 
 MAX_WORKERS = 61  # Windows에서 한 번에 기다릴 수 있는 핸들 수(64)보다 작게
 # 하루 규모 측정(9장)에서 작업자 8개를 넘으면 부모가 결과를 받는 속도에 막혀 빨라지지 않고 메모리만 늘었다
@@ -44,8 +45,8 @@ class FileJob(NamedTuple):
 
 class FileResult(NamedTuple):
     job: FileJob
-    read: Optional[IncrementalRead]  # 실패하면 None
-    error: Optional[str] = None  # "timeout" 또는 예외 내용
+    read: Optional[IncrementalRead]  # 실패하면 None. parse_files(reader=...)면 그 함수의 결과(-560: api.event_rows.RowRead)
+    error: Optional[str] = None  # "timeout"·"too_large"(크기 상한 초과, -513)·"unknown_log_type" 또는 예외 내용
 
 
 Item = Tuple[FileJob, dict]  # job과 작업 함수에 넘길 인자
@@ -59,10 +60,13 @@ def parse_files(
     workers: Optional[int] = None,
     timeout_s: float = 30.0,
     cancel_event=None,
+    reader: Callable[..., Any] = read_incremental,
 ) -> Generator[FileResult, None, None]:
     """파일이 끝나는 순서대로 FileResult를 하나씩 내보낸다. 모든 job에 대해 정확히 하나씩 나온다.
 
     다 받기 전에 그만두려면 close()를 부른다. 돌던 작업자도 함께 끝난다.
+    reader는 작업자에서 read_incremental 대신 돌릴 함수다. 같은 인자를 받고 결과를 작업자 쪽에서 가공해
+    보낼 때 쓴다(-560: 분석 저장은 DB 행 모양으로 받는다, api.event_rows.read_rows). 모듈 수준 함수여야 한다.
     """
     by_type = {t.log_type: t for t in profile.log_types}
     jobs = list(jobs)
@@ -78,7 +82,7 @@ def parse_files(
             raise InterruptedError('File work cancelled.')
         if job.log_file.log_type is None:  # 이름 규칙에 안 맞는 파일은 읽을 규칙이 없다. 읽지 않고 실패로 알린다
             yield FileResult(job, None, "unknown_log_type")
-    for result in run_jobs(items, read_incremental, workers=workers, timeout_s=timeout_s, cancel_event=cancel_event):
+    for result in run_jobs(items, reader, workers=workers, timeout_s=timeout_s, cancel_event=cancel_event):
         yield FileResult(*result)
         del result  # release the prior payload before requesting/unpickling another file
 
@@ -174,5 +178,8 @@ def _serve(conn) -> None:
             return
         try:
             conn.send((fn(**kwargs), None, False))
+        except FileTooLarge:  # 다시 읽어도 같다. 다른 실패와 구분해 그 파일만 빼게 한다(-513)
+            conn.send((None, "too_large", False))
         except Exception as e:  # 잠긴 파일 같은 OS 오류는 다시 해 볼 만하다. 없는 파일은 다시 해도 없다
+            debug_log.exception('parse_file')
             conn.send((None, f"{type(e).__name__}: {e}", isinstance(e, OSError) and not isinstance(e, FileNotFoundError)))

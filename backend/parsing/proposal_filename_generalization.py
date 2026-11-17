@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import PurePosixPath
 import re
 
-from parsing.proposal_fields import source_observations
+from parsing.proposal_fields import IDENTIFIER, _renamed, source_observations
 from parsing.proposal_file_ownership import file_owner_evidence
 
 
@@ -57,13 +57,13 @@ def _time_slots(name, rows, header, fmt, owner_span, *, min_rows=2):
     return slots
 
 
-def _pattern(name, slots):
+def _pattern(name, slots, named=True):
     result, end = '^', 0
     for slot in sorted(slots, key=lambda slot: tuple(slot['span'])):
         start, stop = slot['span']
         if start < end:
             return None
-        result += re.escape(name[end:start])+'(?P<'+slot['field']+'>'+slot['pattern']+')'
+        result += re.escape(name[end:start])+('(?P<'+slot['field']+'>' if named else '(?:')+slot['pattern']+')'
         end = stop
     return result+re.escape(name[end:])+'$'
 
@@ -258,4 +258,61 @@ def generalize_file_patterns(settings, sample, context):
                 pattern=candidate,slots=[{k:v for k,v in s.items() if k!='pattern'} for s in slots],
                 evidence_lines=[r.line_no for r in rows[:8]],
                 limitation='Observed naming families only; unseen file bodies still require validation.'))
+    repairs += _unseen_owner_fallbacks(patterns, grouped, owners, header, settings.header.ts_format, context)
     return settings.model_copy(update={'file_patterns':patterns,'process_file_patterns':process_patterns}), repairs
+
+
+def _unseen_owner_fallbacks(patterns, grouped, owners, header, fmt, context):
+    """-612: a name first seen on another day (a file made only at an event) still reads as this kind.
+
+    Built from a verified filename whose hour/date its own rows prove: any identifier in its owner slot, time
+    slots kept general, the selected other-kind names of that shape excluded. Appended last, so selected files
+    keep their earlier pattern. Process status stays with the observed names (process_file_patterns untouched).
+    """
+    others = [PurePosixPath(s).name for s, kind in context.get('selected_file_kinds', {}).items()
+              if kind != context.get('log_type')]
+    built = []
+    for source, rows in grouped.items():
+        fact = owners.get(source, {})
+        name = PurePosixPath(source).name
+        # shortcut: a layout with no time in its names gets no fallback; add one when such a layout appears.
+        if fact.get('status') == 'verified' and (slots := _time_slots(name, rows, header, fmt, fact['span'])):
+            built.append((source, name, slots+[dict(
+                field='submodule', span=fact['span'], value=fact['owner'], pattern=IDENTIFIER.pattern)]))
+    repairs, tried = [], set()
+    for source, name, slots in sorted(built, key=lambda item: -len(item[2])):  # general time slots first
+        candidate = _pattern(name, slots)
+        owner = next(s['value'] for s in slots if s['field'] == 'submodule')
+        # Same-shaped files give the same candidate; check it once (up to 500 selected files, 10 s worker).
+        if not candidate or candidate in tried or _already_general(patterns, name, slots, [_renamed(owner)]):
+            continue
+        tried.add(candidate)
+        excluded = []
+        for other in others:
+            if found := re.match(candidate, other):
+                excluded.append(_pattern(other, [{**s, 'span': found.span(s['field']), 'pattern': re.escape(
+                    found[s['field']]) if s['field'] == 'submodule' else s['pattern']} for s in slots], named=False)[1:])
+        if excluded:
+            candidate = '^(?!'+'|'.join(dict.fromkeys(excluded))+')'+candidate[1:]
+        if any(_contradicts(candidate, peer, rows, owners.get(peer, {}), header, fmt) for peer, rows in grouped.items()):
+            continue
+        patterns.append(candidate)
+        repairs.append(dict(repair_kind='file_variable_slots', source_files=[source], pattern=candidate,
+            slots=[{k: v for k, v in s.items() if k != 'pattern'} for s in slots],
+            evidence_lines=[r.line_no for r in grouped[source][:8]],
+            limitation='Any owner name in this shape; files first seen on another day still require body validation.'))
+    return repairs
+
+
+def _contradicts(candidate, peer, rows, fact, header, fmt):
+    """A selected file it matches must not show another owner or another hour/date in its own rows."""
+    found = re.match(candidate, PurePosixPath(peer).name)
+    if not found:
+        return False
+    if fact.get('status') == 'verified' and list(found.span('submodule')) != fact['span']:
+        return True
+    if any(value != found['submodule'] for value in fact.get('owners', [])):  # a verified file has one owner
+        return True
+    expected = {s['field']: s['value'] for s in _time_slots(
+        PurePosixPath(peer).name, rows, header, fmt, fact.get('span'), min_rows=1)}
+    return any(found[field] != expected.get(field) for field in ('date', 'hour') if field in found.re.groupindex)

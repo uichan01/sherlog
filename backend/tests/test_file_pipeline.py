@@ -126,6 +126,7 @@ def test_full_preserves_process_contents_and_never_reparses_overlapping_windows(
             return first,window,again,pipeline
     first,window,again,pipeline=call(client,execute)
     assert len(first.file_ids)==2 and first.metrics['max_batch_rows']==1
+    assert all(len(file_id)==16 for file_id in first.file_ids)  # -512: 줄마다 반복되는 ID라 짧게 둔다
     assert window.reused_files==2 and window.failed_files==1 and window.alarm_files_ready is False
     assert again.reused_files==5 and again.metrics['events']==0
     assert all(value==1 for value in counts.values()) and len(counts)==5
@@ -300,6 +301,24 @@ def test_alarm_catalog_access_failure_preserves_explicit_optional_policy(stage_r
     assert 'ROOT_ACCESS_DENIED' in rows(runtime)[0]['error_json']
 
 
+@pytest.mark.parametrize('registered',[False,True])
+def test_alarm_shaped_file_in_pm_folder_is_never_read_as_alarm(stage_ready,registered):
+    # -578: 알람은 알람 경로에서만. PM 폴더의 20261006.log는 알람 경로가 없으면 미관측, 있으면 그 경로 파일만 읽는다
+    _,_,site,_=stage_ready;process_inputs(site)
+    write(site,'20261006','20261006.log',[('23:59:00.5','OK stray alarm')])
+    if registered:
+        alarm_root(stage_ready)
+    client,runtime,_,_,ctx=started(stage_ready,allow_alarm_unavailable=not registered)
+    async def execute():
+        async with ctx.file_pipeline() as pipeline:
+            await pipeline.process_files()
+            return await pipeline.read_window(START,END)
+    assert call(client,execute).alarm_files_ready is registered
+    alarms=[row for row in rows(runtime,'log_file') if row['log_type']=='alarm']
+    assert not any(row['source_file'].endswith('20261006.log') and row['source_root']!='alarm' for row in rows(runtime,'log_file'))
+    assert (bool(alarms) and all(row['source_root']=='alarm' for row in alarms)) if registered else not alarms
+
+
 def test_optional_alarm_parse_failure_keeps_file_failure_and_does_not_claim_ready(stage_ready,monkeypatch):
     _,_,site,_=stage_ready;process_inputs(site);alarm_root(stage_ready)
     client,runtime,_,_,ctx=started(stage_ready,allow_alarm_unavailable=True)
@@ -375,6 +394,9 @@ def test_cancel_or_shutdown_while_real_data_is_busy_reaps_children_and_keeps_com
     runtime.jobs.executor=executor
     key=create(client,profile_version=value.version_id).json()['job_id']
     assert entered.wait(10),'second DATA file did not start'
+    # -552: DATA now runs ahead of storage, so a started second file no longer means the first is committed
+    deadline=time.monotonic()+10
+    while len(rows(runtime,'parsed_event'))<2 and time.monotonic()<deadline:time.sleep(.05)
     async def finish():
         if shutdown:await runtime.jobs.close()
         else:
@@ -401,3 +423,10 @@ def test_unsupported_window_is_rejected_before_metadata_work(stage_ready,start,e
             with pytest.raises(ApiError) as error:await pipeline.read_window(start,end)
             assert error.value.code=='INVALID_OBSERVATION_RANGE'
     call(client,execute)
+
+
+def test_parse_workers_use_up_to_four_alone_and_split_cpus_between_concurrent_jobs():
+    from api.file_pipeline import parse_workers
+    assert parse_workers(1, cpus=16)==min(runner.DEFAULT_WORKERS,16)
+    assert parse_workers(3, cpus=8)==min(runner.DEFAULT_WORKERS,2)
+    assert parse_workers(3, cpus=2)==1  # never 0 workers

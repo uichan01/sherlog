@@ -72,10 +72,12 @@ queued/parsing/analyzing 요약은 집계 전에 409 JOB_NOT_TERMINAL이다. 완
 - Coverage는 selected root별 observed/partial/no_files/unavailable/out_of_scope를 구분한다. 통계가 없으면 null, 실제 측정 0은 0이다. 파일 처리 미완료는 FILE_OBSERVATION_INCOMPLETE를 남긴다. 끝까지 읽은 파일도 부분 해석·미해석 행이 있으면 partial이며 FILE_PARSE_INCOMPLETE와 원래 통계를 제공한다.
 - alarm_histogram은 실제 관측한 alarm_act의 1분 반열린 구간이다. 분석 범위 끝(`config.observation_end`) 뒤의 줄은 세지 않는다(-330: 자정을 넘는 공정 때문에 함께 읽은 다음 날 파일의 나머지는 다음 날 작업의 몫이고, 실행기도 그 뒤에 시작한 실행·사건 후보를 뺀다). 자정을 날짜 연산으로 처리하며 시각 미상 이벤트나 미관측 구간을 임의의 분/0건으로 채우지 않는다.
 - first_ts·last_ts·alarm_histogram은 그날 이벤트 전체를 훑어야 나온다. 그래서 작업이 완료될 때(`JobRepository.complete`) 같은 쿼리로 한 번 계산해(쓰기 잠금 밖 읽기, 동시 분석의 저장을 막지 않음 -529) 내부 `_lifecycle.event_summary`에 저장하고, 요약은 그 값을 읽는다(-511). 349만 줄 날은 훑는 데 1.6초라 요청당 2초 예산 안에서 다른 집계와 함께 끝나지 않았다. 끝난 작업의 이벤트는 바뀌지 않아 다시 훑은 값과 같다. 그 전에 완료된 작업, 실패·취소 작업, 공정·알람 집계가 10,000개를 넘는 날은 저장값이 없어 조회 때 훑는다.
+- excluded_file_count(-580)는 종류를 아는 로그 파일 중 이 작업이 쓰지 못한 파일 수다(`log_file` 상태 failed: 8MiB 크기 상한 초과, 알람 제외 동의 뒤 읽지 못한 알람 등). 결과 화면 요약이 0보다 크면 "분석에서 제외된 파일 n개"와 파일 처리 내역 버튼을 보이고, '읽은 로그 파일' 수에서 뺀다. 종류를 모르는 파일은 `day.unknown_files`로 따로 남는다.
+- wafer_states(-582)는 wafer_tiles가 각 웨이퍼(`wafer_run_id`)를 어느 칸으로 셌는지다(interrupted·attention·clear·unknown). 결과 화면의 웨이퍼 타일을 누르면 이 값으로 공정 행을 거른다. 전에는 화면이 행 하나의 끝 상태·짝 상태로 따로 판정해서, 이상 후보가 붙은 '주의' 웨이퍼가 '특이사항 없음'으로 걸렸다. 웨이퍼에 묶이지 않은 행(LOT 없는 POST 등)은 어느 칸에도 들지 않아 '처리한 웨이퍼'(전체)에서만 보인다.
 - process_counts(-318)는 그날 공정 행 수다. proc·post는 시작 줄이 이 날 로그에 없는 공정(orphan_end)을 뺀 PROC·POST 수이고, orphan_end는 따로 센다. 전날 시작해 자정 뒤 끝난 공정은 전날 분석에서 짝을 맞추므로(D03) 화면 목록은 orphan_end 행을 기본으로 숨긴다.
 - execution_count는 전체 실행 행 수(계층 포함), incident_count는 코드 후보 수다. AI 핵심 오류 수로 대체하지 않는다.
 - wafer_tiles는 확인된 wafer_run_id를 배타적으로 센 total/interrupted/attention/clear/unknown이다. 우선순위는 실제 Process End ABORTED → 판단 불가 → 후보 주의 → 특이사항 없음이다. Function만 ABORTED인 것을 웨이퍼 중단으로 바꾸지 않는다. 미연결 process는 unlinked_execution_count로 분리한다. POST는 웨이퍼 실행에 들지 않으므로(D03, -149) 타일과 미연결 수 모두에서 빠진다.
-- 식별 충돌, 누락 공정, 불완전 관측/파싱, 미확인 필수 구성, process_index 또는 미완료 분석이면 clear를 확정하지 않는다. 실제 중단 근거는 이런 공백과 함께 보존한다.
+- 식별 충돌, 누락 공정, 불완전 관측/파싱, 미확인 필수 구성, process_index 또는 미완료 분석이면 clear를 확정하지 않는다. 실제 중단 근거는 이런 공백과 함께 보존한다. -568: 불완전 파싱은 그 root 통계의 `incomplete_errors`(부분 해석·미해석 줄 중 오류처럼 보이는 줄)가 0이면 판정을 막지 않는다. 알람 root와 이 필드가 없는 예전 통계는 부분 해석·미해석 줄 하나로도 막는다. coverage 상태는 그대로 partial이다.
 
 코드 요약은 terminal 이후 동결된다. AI 응답·feedback은 코드 개수·타일을 변경하지 않으며 이 DTO에 AI 최신 분류를 섞어 캐시하지 않는다. 후속 AI/사용자 판단은 해당 상세 API에서 별도로 조회한다. summary를 1초 폴링에 사용하지 않는다.
 

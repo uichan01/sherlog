@@ -65,6 +65,7 @@ FINAL += "\nphysical_cause_confirmed MUST be true or false, NEVER null; use fals
 
 
 def _json_response(base_url: str, model: str, system: str, user: str, max_tokens: int = 3000, *, retry_truncated: bool = True) -> dict:
+    from . import http_trace
     url=base_url
     payload={"model":model,"messages":[{"role":"system","content":system},
         {"role":"user","content":user}],"max_tokens":max_tokens,"temperature":0,
@@ -74,6 +75,8 @@ def _json_response(base_url: str, model: str, system: str, user: str, max_tokens
     if counter is not None:
         try:
             input_tokens = counter(model, payload["messages"])
+        except TobyFailure:
+            raise
         except Exception:
             raise TobyFailure('AI_TOKENIZER_FAILED') from None
         if type(input_tokens) is not int or input_tokens < 0:
@@ -89,14 +92,19 @@ def _json_response(base_url: str, model: str, system: str, user: str, max_tokens
         if remaining <= 0:
             raise TobyFailure('AI_TIMEOUT')
         try:
+            trace = http_trace.start(url, req.headers, data)
             with urllib.request.urlopen(req,timeout=min(180, remaining)) as response:
-                body=json.load(response)
+                raw=response.read()
+                http_trace.finish(trace, getattr(response, 'status', 200), getattr(response, 'headers', {}), raw)
+                body=json.loads(raw)
             break
         except urllib.error.HTTPError as error:
+            http_trace.finish(trace, error.code, error.headers or {}, error.read())
             if error.code not in (429,500,502,503,504) or attempt==3:
                 raise TobyFailure(failure_code(error)) from None
             time.sleep(2**attempt)
         except (urllib.error.URLError,TimeoutError) as error:
+            http_trace.failed(trace, error)
             if attempt==3:
                 raise TobyFailure(failure_code(error)) from None
             time.sleep(2**attempt)

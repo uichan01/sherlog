@@ -11,6 +11,7 @@ import { Card } from '../../components/ui/card'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
 import { isActive, type BackendJobModel } from './model.ts'
+import { ErrorNotice } from '../../components/ErrorNotice'
 import '../../analysis-confirmation/style.css'
 import '../style.css'
 import './style.css'
@@ -18,7 +19,7 @@ const day=(value:string)=>`${value.slice(0,4)}/${value.slice(4,6)}/${value.slice
 const when=(value:string)=>{const time=new Date(value);return Number.isNaN(time.getTime())?value:time.toLocaleString('ko-KR',{hour12:false})}
 const bytes=(n:number)=>n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KiB`:`${(n/1048576).toFixed(1)} MiB`
 const fileState:Record<ApiJobFile['state'],string>={pending:'대기',parsed:'읽음',failed:'실패',cancelled:'취소'}
-const fileProblem=(file:ApiJobFile)=>file.error||(file.stats&&(file.stats.partial||file.stats.unparsed)?`부분 해석 ${file.stats.partial} · 미해석 ${file.stats.unparsed}`:'—')
+const fileProblem=(file:ApiJobFile)=>file.error==='FILE_TOO_LARGE'?`크기 상한(${file.log_type==='alarm'?16:8}MiB) 초과 · 이 파일만 분석에서 제외`:file.error||(file.stats&&(file.stats.partial||file.stats.unparsed)?`부분 해석 ${file.stats.partial} · 미해석 ${file.stats.unparsed}`:'—')
 export function BackendJobScreen({model,onHome,onBack,onResults,preparation=false,onEdit}:{onEdit?:(step:1|2|3)=>void;preparation?:boolean;model:BackendJobModel;onResults?:(job:ApiJobProgress)=>void;onHome:()=>void;onBack:()=>void}) {
   const state=useSyncExternalStore(model.subscribe,model.snapshot),[cancelOpen,setCancelOpen]=useState(false)
   const cancelButton=useRef<HTMLButtonElement>(null),heading=useRef<HTMLHeadingElement>(null),busy=state.submitting||state.cancelling,job=state.job,choice=model.choice
@@ -33,7 +34,7 @@ export function BackendJobScreen({model,onHome,onBack,onResults,preparation=fals
 
     {preparation&&choice&&!state.id&&<><section className="confirmation-intro"><h2 className="title-2">4. 확인 · 분석 시작</h2></section><BackendConfirmationSummary choice={choice} locked={busy||state.uncertain||Boolean(state.suggestedId)} onEdit={onEdit}/></>}
     {!preparation&&choice&&!state.id&&<Card className="selection-panel backend-job-panel" role="region" aria-label="실제 작업 요청 확인"><h2 className="title-3">접수할 선택</h2><dl className="backend-job-facts"><dt>모듈</dt><dd>{choice.logs.moduleId}</dd><dt>로그 날짜</dt><dd>{choice.logs.date}</dd><dt>승인 프로파일</dt><dd>{choice.profile_version}</dd><dt>모드</dt><dd>full</dd><dt>정상 기준</dt><dd>{baselineCount?`선택 기준 ${baselineCount}개 · 수행 시간 비교 요청`:'비교 없음'}</dd><dt>Alarm 미관측 수락</dt><dd>{choice.allow_alarm_unavailable?'예':'아니요'}</dd></dl>{!preparation&&<Button disabled={busy||state.uncertain||Boolean(state.suggestedId)} onClick={()=>void model.submit(true)}>{state.submitting?'서버에 접수 중…':'분석 시작'}</Button>}</Card>}
-    {state.error&&<Alert variant="destructive" role="alert"><AlertTitle>작업 요청 확인 필요</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>}
+    {state.error&&<Alert variant="destructive" role="alert"><AlertTitle>작업 요청 확인 필요</AlertTitle><AlertDescription><ErrorNotice announce={false} text={state.error}/></AlertDescription></Alert>}
     {preparation&&choice&&job&&<AdmissionReceipt date={choice.logs.date} moduleName={choice.logs.moduleName||choice.logs.moduleId}/>}
     {state.uncertain&&<Alert variant="destructive"><AlertTitle>접수 결과 확인 실패</AlertTitle><AlertDescription>접수 여부 불명 · 홈에서 확인</AlertDescription></Alert>}
     {state.suggestedId&&!state.job&&<div><p>접수 번호: {state.suggestedId}</p><Button variant="outline" disabled={busy} onClick={()=>void model.resume(state.suggestedId)}>접수 상태 확인</Button></div>}
@@ -47,7 +48,7 @@ export function BackendJobScreen({model,onHome,onBack,onResults,preparation=fals
       </>}
     </Card>}
     {!preparation&&job&&<Card className="selection-panel backend-job-panel" role="region" aria-label="실제 파일 처리 상태"><h2 className="title-3">파일 처리 상태</h2>
-      {state.filesLoading&&<p role="status">파일 처리 목록 조회 중…</p>}{state.filesError&&<p role="alert">{state.filesError} <Button variant="outline" size="sm" disabled={state.filesLoading||state.cancelling} onClick={()=>void model.loadFiles()}>다시 조회</Button></p>}
+      {state.filesLoading&&<p role="status">파일 처리 목록 조회 중…</p>}{state.filesError&&<div role="alert"><ErrorNotice announce={false} text={state.filesError}/><Button variant="outline" size="sm" disabled={state.filesLoading||state.cancelling} onClick={()=>void model.loadFiles()}>다시 조회</Button></div>}
       {state.files&&<>{state.files.page.provisional&&<p>확정 전 파일 목록</p>}{state.files.items.length>0&&<div className="backend-job-scroll"><table className="sl-table" aria-label="실제 작업 파일 목록"><thead><tr><th>출처</th><th>파일</th><th>종류</th><th>상태</th><th>크기</th><th>행</th><th>문제</th></tr></thead><tbody>{state.files.items.map(file=><tr key={file.file_id}><td>{file.source_root}</td><td>{file.source_file}</td><td>{file.log_type||'—'}</td><td>{fileState[file.state]??file.state}</td><td>{bytes(file.size_bytes)}</td><td>{file.line_count.toLocaleString('ko-KR')}</td><td>{fileProblem(file)}</td></tr>)}</tbody></table></div>}{!state.files.items.length&&<p role="status">처리 파일 없음</p>}</>}
     </Card>}
     {state.notice&&<p role="status">{state.notice}</p>}

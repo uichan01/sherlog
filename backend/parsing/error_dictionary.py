@@ -7,20 +7,18 @@ AI가 새 패턴을 받아 만든다. 분석 중에는 LLM을 부르지 않는�
 """
 
 import json
-import re
 from pathlib import Path
 from typing import Dict, Iterable, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from parsing.error_signals import ERROR_WORDS
 from parsing.models import EventType, Level, LevelSource, ParsedEvent, ParseStatus
 from parsing.sampling import NUMBER, PATH
 from parsing.validator import EXAMPLES, _fits, _generic, _parts
 
 ID = r"^[a-z][a-z0-9_]*$"
 SCHEMA_PATH = Path(__file__).parent / "schemas" / "error_dictionary.schema.json"
-# 못 읽은 줄 중 오류 후보로 볼 낱말. 프로파일이 오류로 읽지 못한 새 형태의 오류(FATAL :, Exception …)를 드러낸다
-ERROR_WORDS = re.compile(r"\b(?:error|fatal|fail(?:ed|ure)?|exception|abort(?:ed)?|fault)\b|오류|에러|실패|고장", re.IGNORECASE)
 
 
 class ErrorCategory(BaseModel):

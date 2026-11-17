@@ -1,4 +1,21 @@
-import type { ApiTobyDeviationExplanation, ApiTobyExplanation } from '../../../../shared/api-types.ts'
+import type { ApiTobyCauseCandidate, ApiTobyDeviationExplanation, ApiTobyExplanation } from '../../../../shared/api-types.ts'
+
+const strengthRank = { high: 0, medium: 1, low: 2 }
+
+// -562: the strongest stated log link leads; ties keep the AI's order.
+export function leadCandidate(t: ApiTobyExplanation) {
+  return t.cause_candidates.reduce<ApiTobyCauseCandidate | undefined>((best, item) =>
+    !best || strengthRank[item.evidence_strength] < strengthRank[best.evidence_strength] ? item : best, undefined)
+}
+
+// The headline only repeats validated AI text. It never writes a cause of its own.
+export function causeHeadline(t: ApiTobyExplanation) {
+  if (t.result_quality === 'facts_only') return 'AI 판단을 검증하지 못해 원인 요약 없음'
+  return leadCandidate(t)?.description || t.findings.find(item => item.event_id === t.anchor_event_id)?.description
+    || '로그에서 원인 후보를 찾지 못함'
+}
+
+export const logTime = (ts: string | null) => ts?.split('T').at(-1)?.replace('Z', '') || '시각 미상'
 
 export const unfinishedIncident = (t: ApiTobyExplanation) => ['OPEN_AT_CAPTURE_END', 'END_NOT_RECORDED'].includes(t.incident_kind)
 
@@ -48,11 +65,10 @@ export function deviationReviewLabel(item: ApiTobyDeviationExplanation) {
   return { log_supported: '로그에 설명 근거 있음', possible: '가능한 설명', unknown: '이유 확인 불가' }[item.status]
 }
 
-export function analysisWarning(parsingIncomplete: boolean, quality?: ApiTobyExplanation['result_quality']) {
-  const parsing = parsingIncomplete ? '일부 로그 읽기 실패 · ' : ''
-  if (quality === 'facts_only') return `${parsing}AI 판단 검증 실패, 사건 원문만 표시`
-  if (quality === 'limited') return `${parsing}검증된 항목만 표시`
-  return parsing.replace(/ · $/, '')
+export function analysisWarning(quality?: ApiTobyExplanation['result_quality']) {
+  if (quality === 'facts_only') return 'AI 판단 검증 실패, 사건 원문만 표시'
+  if (quality === 'limited') return '검증된 항목만 표시'
+  return ''
 }
 
 export function metricNumber(value: number | null, unit = '') {

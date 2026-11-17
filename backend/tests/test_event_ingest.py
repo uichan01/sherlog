@@ -9,6 +9,7 @@ import pytest
 
 from api.errors import ApiError
 from api.event_ingest import BatchLimits, EventIngest, data_results
+from api.event_rows import RowRead
 from api.event_repository import event_row, restore_event
 from api.job_repository import JobCancelled
 from parsing.engine import IncrementalRead, read_incremental
@@ -57,6 +58,42 @@ def test_repeated_cancel_drains_data_thread_before_closing_generator(monkeypatch
             await stream.aclose()
             assert closed.is_set()
         finally:release.set()
+    asyncio.run(asyncio.wait_for(check(),5))
+
+
+def test_next_file_is_requested_while_the_caller_stores_the_previous_one(monkeypatch):
+    from parsing import runner
+    asked=threading.Event()
+    def source(*args,**kwargs):
+        yield 'first'
+        asked.set()  # DATA was asked for the second file before the caller came back
+        yield 'second'
+    monkeypatch.setattr(runner,'parse_files',source)
+    async def check():
+        stream=data_results([],None)
+        assert await anext(stream)=='first'
+        while not asked.is_set():await asyncio.sleep(.01)  # the caller is still "storing" the first file
+        assert [item async for item in stream]==['second']
+    asyncio.run(asyncio.wait_for(check(),5))
+
+
+def test_closing_early_cancels_and_drains_the_file_already_requested(monkeypatch):
+    from parsing import runner
+    running=threading.Event();closed=threading.Event()
+    def source(*args,**kwargs):
+        try:
+            yield 'first'
+            running.set()
+            assert kwargs['cancel_event'].wait(3)  # DATA stops on its own cancel signal, like run_jobs
+            raise InterruptedError('File work cancelled.')
+        finally:closed.set()
+    monkeypatch.setattr(runner,'parse_files',source)
+    async def check():
+        stream=data_results([],None)
+        assert await anext(stream)=='first'
+        while not running.is_set():await asyncio.sleep(.01)
+        await stream.aclose()  # must not close the generator while another thread runs it
+        assert closed.is_set()
     asyncio.run(asyncio.wait_for(check(),5))
 
 
@@ -121,6 +158,81 @@ def test_roundtrip_order_projection_and_metrics(prepared):
     with pytest.raises(ApiError) as error:
         call(client, ctx.persist_files, once(item))
     assert error.value.code == 'FILE_ALREADY_INGESTED'
+
+
+def test_a_file_that_fits_one_batch_is_stored_in_one_writer_transaction(prepared, monkeypatch):
+    client, runtime, day, key, ctx = setup(prepared)
+    items = [result(day, n) for n in (1, 2)]
+    for n, item in enumerate(items, 1):
+        register(client, ctx, item, n)
+    writes, original = [], type(runtime.database).awrite
+    async def counting(self, operation):
+        writes.append(1)
+        return await original(self, operation)
+    monkeypatch.setattr(type(runtime.database), 'awrite', counting)
+    async def source():
+        for item in items:
+            yield item
+    metrics = call(client, ctx.persist_files, source())
+    # -547: one read of the job's profile/mode, then one commit per file (before: check, reserve, stats, batch, finish)
+    assert len(writes) == 3 and metrics['events'] == 24 and metrics['batches'] == 2
+    saved = [json.loads(r['parse_stats_json']) for r in rows(runtime, 'log_file')]
+    assert [(m['state'], m['_event_stream']['phase'], m['_event_stream']['stored_events']) for m in saved] == [('parsed', 'stored', 12)] * 2
+
+
+def test_row_budget_counts_utf8_bytes_of_text_values():
+    from api.event_ingest import row_bytes
+    assert row_bytes(('ab', None, 3)) == 2 + 8 * 3
+    assert row_bytes(('가', 'b')) == 3 + 1 + 8 * 2  # Hangul is 3 bytes in UTF-8
+
+
+def test_failure_before_the_first_batch_leaves_no_reservation(prepared):
+    client, runtime, day, key, ctx = setup(prepared)
+    item = result(day, lines=3)
+    item.read.events[0] = item.read.events[0].model_copy(update={'profile_version': 'other'})
+    register(client, ctx, item)
+    with pytest.raises(ApiError):
+        call(client, ctx.persist_files, once(item))
+    saved = json.loads(rows(runtime, 'log_file')[0]['parse_stats_json'])
+    assert saved['state'] == 'pending' and '_event_stream' not in saved and not rows(runtime, 'parsed_event')
+
+
+def test_workers_send_rows_not_event_objects(prepared):
+    client, runtime, day = prepared
+    value = ParsingProfile.model_validate(profile())
+    path = day / 'sequence.log'
+    stat = path.stat()
+    log = LogFile(source_root='Module1', source_file='20261006/sequence.log', date='20261006',
+                  log_type='sequence', size=stat.st_size, mtime=stat.st_mtime)
+    async def first():
+        stream = data_results([FileJob(path, log, pm='Module1')], value)
+        try:
+            return await anext(stream)
+        finally:
+            await stream.aclose()
+    item = asyncio.run(first())
+    assert isinstance(item.read, RowRead) and item.read.rows
+    assert all(type(line) is int and type(row) is tuple for line, row in item.read.rows)
+    assert item.read.identities == {('Module1', '20261006/sequence.log', 'sequence', value.version_id)}
+
+
+def test_an_event_from_another_profile_mid_file_stores_nothing(prepared):
+    client, runtime, day, key, ctx = setup(prepared)
+    item = result(day, lines=6)
+    item.read.events[4] = item.read.events[4].model_copy(update={'profile_version': 'other'})
+    register(client, ctx, item)
+    with pytest.raises(ApiError) as error:
+        call(client, ctx.persist_files, once(item), limits=BatchLimits(2, 2048))
+    assert error.value.code == 'INVALID_EVENT_INPUT' and not rows(runtime, 'parsed_event')
+
+
+def test_put_files_registers_all_or_none(prepared):
+    client, runtime, day, key, ctx = setup(prepared)
+    with pytest.raises(ApiError) as error:
+        call(client, ctx.put_files, [file(1), file(2, source_root='elsewhere')])
+    assert error.value.code == 'INVALID_JOB_STATE' and not rows(runtime, 'log_file')
+    call(client, ctx.put_files, [file(1), file(2)])
+    assert sorted(r['file_id'] for r in rows(runtime, 'log_file')) == ['f1', 'f2']
 
 
 def test_actual_data_and_final_incomplete_line(prepared):
@@ -235,7 +347,8 @@ def test_mid_batch_sql_failure_rolls_back_only_current_batch(prepared, monkeypat
 def test_executor_failure_finalizes_partial_file_and_preserves_evidence(prepared):
     client, runtime, day = prepared
     item = result(day, lines=5)
-    item.read.events[4] = item.read.events[4].model_copy(update={'profile_version': 'PRIVATE'})
+    # A position error is caught mid-file (identities are checked once up front, -560).
+    item.read.events[4] = item.read.events[4].model_copy(update={'byte_offset': 0, 'message': 'PRIVATE'})
     async def executor(ctx):
         await ctx.put_file(file(size_bytes=500))
         await ctx.persist_files(once(item), limits=BatchLimits(2, 2048))
@@ -323,6 +436,20 @@ def test_reader_closes_snapshot_before_yield_and_detects_missing_rows(prepared):
     with pytest.raises(ApiError) as exc:
         list(iterator)
     assert exc.value.code == 'EVENT_COUNT_MISMATCH'
+
+
+def test_single_page_file_reads_in_one_snapshot(prepared, monkeypatch):
+    client, runtime, day, key, ctx = setup(prepared)
+    item = result(day, lines=3)
+    register(client, ctx, item)
+    call(client, ctx.persist_files, once(item))
+    opened, original = [], type(runtime.database).reader
+    def counting(self):
+        opened.append(1)
+        return original(self)
+    monkeypatch.setattr(type(runtime.database), 'reader', counting)
+    assert [r['line_no'] for p in ctx.event_batches('f1') for r in p] == [1, 2, 3]
+    assert len(opened) == 1  # -300: the last page settles the count without another connection
 
 
 @pytest.mark.parametrize('change', ['profile', 'order', 'source', 'offset', 'state'])

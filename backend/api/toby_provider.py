@@ -115,6 +115,8 @@ class TobyProvider:
                                 progress('judging', 85)
                         try:
                             tokens = self.count_tokens(message['model'], message['messages'])
+                        except TobyFailure:
+                            raise
                         except Exception:
                             raise TobyFailure('AI_TOKENIZER_FAILED') from None
                         if type(tokens) is not int or tokens < 0:

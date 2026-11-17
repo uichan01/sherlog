@@ -6,6 +6,7 @@ import sqlite3
 
 from pydantic import BaseModel, ValidationError
 
+from parsing import debug_log
 from api.analysis_models import AnalysisProgress, AnalysisResponse, AnalysisSummaryPage
 from api.analysis_provider import AnalysisPlan, AnalysisValidation, AnalysisInputInvalid, CONTEXT_TOKENS, OUTPUT_TOKENS
 from api.analysis_repository import AnalysisRepository, MESSAGES, duplicate
@@ -158,6 +159,7 @@ class AnalysisService:
                     raise
                 raise ApiError(503, 'AI_UNAVAILABLE', MESSAGES['AI_UNAVAILABLE'], retryable=True) from None
             except Exception:
+                debug_log.exception('ai_analysis_tokens')
                 raise ApiError(503, 'AI_UNAVAILABLE', MESSAGES['AI_UNAVAILABLE'], retryable=True) from None
             if plan.input_tokens + plan.output_tokens > CONTEXT_TOKENS:
                 raise ApiError(413, 'TOKEN_BUDGET_EXCEEDED', '전체 프롬프트와 예약 출력이 30000토큰을 초과합니다.')
@@ -285,6 +287,7 @@ class AnalysisService:
                     'TOKEN_BUDGET_EXCEEDED', 'EVIDENCE_BUDGET_EXCEEDED') else 'AI_INPUT_INVALID')
             await self._finish(context, work.analysis_id, 'failed', code=code, response=response, validation=validation)
         except Exception:
+            debug_log.exception('ai_analysis')
             await self._finish(context, work.analysis_id, 'failed', code='AI_UNAVAILABLE', response=response, validation=validation)
 
     def get(self, job_id, analysis_id):

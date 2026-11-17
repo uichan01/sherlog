@@ -3,13 +3,13 @@ import json
 import logging
 from pathlib import Path
 
-import httpx
 from pydantic import ValidationError
 
+import api
 from api.catalog_runner import CatalogRunner
-from api.proposal_provider import (CONTEXT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
+from api.proposal_provider import (INPUT_TOKENS, OUTPUT_TOKENS, MAX_REPAIRS, InvalidProposalResponse,
                                   ProposalBudgetExceeded, ProposalAttempt, ProposalOutput, ProviderUsage)
-from api.proposal_provider import FieldValidation
+from api.proposal_provider import FieldValidation, ProposalProviderFailure
 from ai.toby.profile_prompt import DraftReply, PROMPT_VERSION, build_messages, build_repair_messages, build_patch_messages
 from ai.toby.profile_patch import ProfilePatch, apply_scoped_patch, patch_scope
 from parsing.profile import ParsingProfile
@@ -19,7 +19,8 @@ logger = logging.getLogger('sherlog.profile_proposal')
 _SCHEMA_FIELDS = frozenset('profile reasons name version status source description log_types log_type file_patterns '
     'process_file_patterns encodings header regex ts_format rules id template event_type level param_name '
     'level_group level_map level_default continuation process_type_map'.split())
-CHECK_WORKER = Path(__file__).resolve().parents[2] / 'backend' / 'api' / 'proposal_check_worker.py'
+# -554: beside the api package, which is backend/api in the repo but app/api in the Windows bundle
+CHECK_WORKER = Path(api.__file__).resolve().with_name('proposal_check_worker.py')
 
 
 def _unique_object(pairs):
@@ -52,9 +53,14 @@ class ProfileProposalProvider:
         return self._count(build_messages(request))
 
     def _count(self, messages):
-        count = self.count_tokens(self.connection.model, messages)
+        from ai.toby.failures import tokenizer_failure
+        try:
+            count = self.count_tokens(self.connection.model, messages)
+        except Exception as error:
+            failure = tokenizer_failure(error)
+            raise ProposalProviderFailure(failure.code, http_status=failure.http_status) from None
         if type(count) is not int or count < 0:
-            raise ValueError('Invalid model token count')
+            raise ProposalProviderFailure('AI_TOKENIZER_FAILED')
         return count
 
     async def generate(self, request, *, max_output_tokens):
@@ -67,7 +73,7 @@ class ProfileProposalProvider:
         try:
             for number in range(1, MAX_REPAIRS + 2):
                 count = self._count(messages)
-                if count + max_output_tokens > CONTEXT_TOKENS:
+                if count > INPUT_TOKENS:
                     raise ProposalBudgetExceeded('Profile request exceeds context budget')
                 raw = await self._call(messages, max_output_tokens)
                 content, usage = self._envelope(raw, max_output_tokens)
@@ -147,53 +153,102 @@ class ProfileProposalProvider:
                     omitted_failure_examples=len(checked['issues'])-len(selected),
                     validated_examples=checked['examples'][:12], limitation=checked['limitation'])
 
-    async def _call(self, messages, max_output_tokens):
+    def _request(self, messages, max_output_tokens):
+        """Body and headers of one call."""
         payload = dict(model=self.connection.model, messages=messages, temperature=0,
                        max_tokens=max_output_tokens, stream=False,
                        response_format={'type':'json_object'})
-        headers = {'Authorization': 'Bearer ' + (self.connection.api_key or 'EMPTY')}
+        return payload, {'Authorization': 'Bearer ' + (self.connection.api_key or 'EMPTY')}
+
+    async def _call(self, messages, max_output_tokens):
+        from ai.toby.failures import http_failure_code
+        from ai.toby import http_trace
+        payload, headers = self._request(messages, max_output_tokens)
+        wire = json.dumps(payload, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode('utf-8')
+        headers = {**headers, 'Content-Type': 'application/json', 'Accept-Encoding': 'identity'}
+        trace = http_trace.start(self.connection.base_url, headers, wire)
         # The BE deadline covers generation, all repairs, and DATA validation.
         # Per-call clients are closed on success, exceptions and cancellation alike.
+        import httpx  # imported per call, as since -551
         try:
             async with httpx.AsyncClient(timeout=120, trust_env=False, follow_redirects=False,
                                          transport=self.transport) as client:
                 async with client.stream('POST', self.connection.base_url,
-                                         json=payload, headers=headers) as response:
+                                         content=wire, headers=headers) as response:
                     if response.status_code != 200:
-                        raise RuntimeError(f'Profile model HTTP status {response.status_code}')
+                        data = bytearray()
+                        async for chunk in response.aiter_bytes():
+                            data.extend(chunk)
+                            if len(data) > MAX_RESPONSE_BYTES:
+                                http_trace.failed(trace, 'response_truncated')
+                                break
+                        http_trace.finish(trace, response.status_code, response.headers, bytes(data))
+                        raise ProposalProviderFailure(http_failure_code(response.status_code), http_status=response.status_code)
                     data = bytearray()
                     async for chunk in response.aiter_bytes():
                         data.extend(chunk)
                         if len(data) > MAX_RESPONSE_BYTES:
-                            raise InvalidProposalResponse('Profile model response is too large')
+                            http_trace.finish(trace, response.status_code, response.headers, bytes(data))
+                            http_trace.failed(trace, 'response_truncated')
+                            raise InvalidProposalResponse('Profile model response is too large', reason='response_too_large')
+                    http_trace.finish(trace, response.status_code, response.headers, bytes(data))
         except httpx.TimeoutException:
+            http_trace.failed(trace, TimeoutError())
             raise TimeoutError('Profile model timed out') from None
         except httpx.HTTPError:
-            raise RuntimeError('Profile model connection failed') from None
+            http_trace.failed(trace, ConnectionError())
+            raise ProposalProviderFailure('AI_CONNECTION_FAILED') from None
         return data
 
     def _envelope(self, raw, max_output_tokens):
-        """Validate finish/usage before any repair; malformed usage is never hidden."""
+        """Validate finish/usage before any repair; malformed usage is never hidden.
+
+        -607: `part` names the check that broke (a fixed code, never server text), so the screen states that
+        cause instead of listing every possible one."""
+        part = 'not_json'
         try:
             data = _json(raw)
+            part = 'choices'
             choices = data['choices']
             if not isinstance(choices, list) or len(choices) != 1:
                 raise ValueError()
             choice, message = choices[0], choices[0]['message']
-            content = message['content']
-            if (choice.get('finish_reason') != 'stop' or message.get('refusal') or message.get('tool_calls')
-                    or not isinstance(content, str) or not content.strip()):
+            if not isinstance(choice, dict) or not isinstance(message, dict):
                 raise ValueError()
+            content = message.get('content')
+            if choice.get('finish_reason') == 'length':
+                raise InvalidProposalResponse('Profile model output truncated', reason='response_truncated')
+            if message.get('refusal') or choice.get('finish_reason') == 'content_filter':
+                raise InvalidProposalResponse('Profile model refused', reason='response_refused')
+            part = 'tool_calls'
+            if message.get('tool_calls'):
+                raise ValueError()
+            reasoning = message.get('reasoning_content') or message.get('reasoning')
+            part = 'reasoning_only' if isinstance(reasoning, str) and reasoning.strip() else 'content_empty'
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError()
+            finish = choice.get('finish_reason')
+            part = 'finish_reason:' + ('null' if finish is None else finish
+                                       if isinstance(finish, str) and finish.isascii() and finish.replace('_', '').isalpha()
+                                       and len(finish) <= 32 else 'other')
+            if finish != 'stop':
+                raise ValueError()
+            part = 'usage_invalid'
             usage_data, usage = data.get('usage'), None
             if usage_data is not None:
                 usage = ProviderUsage(input_tokens=usage_data.get('prompt_tokens'),
                                       output_tokens=usage_data.get('completion_tokens'))
-                if ((usage.input_tokens or 0) > CONTEXT_TOKENS-max_output_tokens
-                        or (usage.output_tokens or 0) > max_output_tokens):
+                # -607: the server's input count uses its own tokenizer and it accepted the request; only an
+                # output over what we asked for is a broken reply.
+                part = 'output_over'
+                if (usage.output_tokens or 0) > max_output_tokens:
                     raise ValueError()
             return content, usage
+        except InvalidProposalResponse:
+            raise
         except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError):
-            raise InvalidProposalResponse('Profile model returned an invalid candidate') from None
+            raise InvalidProposalResponse('Profile model returned an invalid candidate', reason='response_envelope_invalid',
+                                          detail=part) from None
 
     def _output(self, content, usage, request):
         stage = 'content_json'

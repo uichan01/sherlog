@@ -11,6 +11,7 @@ from api.models import ApiModel
 
 CandidateType = Literal['alarm', 'error', 'structure', 'duration', 'parameter']
 Classification = Literal['core_error', 'anomaly', 'related_alarm', 'reference_alarm']
+ClassificationFilter = Literal['core_error', 'anomaly', 'related_alarm', 'reference_alarm', 'unclassified']
 FeedbackAction = Literal['confirmed', 'irrelevant', 'note', 'classification_override']
 
 FEEDBACK_RULES = [
@@ -84,7 +85,31 @@ class IncidentDetail(ApiModel):
     latest_analysis_id: NonEmpty | None
 
 
+class IncidentBin(ApiModel):
+    start: LocalTime
+    end: LocalTime
+    count: int = Field(ge=1)
+
+
+class IncidentHistogram(ApiModel):
+    bins: list[IncidentBin]
+    untimed_count: int = Field(ge=0)
+
+
+class IncidentClassificationCounts(ApiModel):
+    all: int = Field(ge=0)
+    unclassified: int = Field(ge=0)
+    core_error: int = Field(ge=0)
+    anomaly: int = Field(ge=0)
+    related_alarm: int = Field(ge=0)
+    reference_alarm: int = Field(ge=0)
+
+
 class IncidentSummaryPage(ApiModel):
     items: list[IncidentSummary]
     page: PageInfo
     coverage: list[Coverage]
+    # Optional for existing saved/mock API responses; the current service always supplies these.
+    total_count: int | None = Field(default=None, ge=0)
+    histogram: IncidentHistogram | None = None
+    classification_counts: IncidentClassificationCounts | None = None

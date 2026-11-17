@@ -13,6 +13,7 @@ import { isDesktop, selectFolder } from '../platform'
 import { calendarFocusDate, formatDate, formatDateLong, monthCells } from './calendar.ts'
 import { SelectionModel } from './model.ts'
 import type { LogSelection, LogSelectionAdapter, LogSelectionDraft } from './types.ts'
+import { ErrorNotice } from '../components/ErrorNotice'
 import './layout.css'
 
 export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNext, onCancel, onSettingsSaved }: { adapter: LogSelectionAdapter; initialDraft?: LogSelectionDraft | null; onDraftChange?: (draft: LogSelectionDraft) => void; onNext?: (value: LogSelection) => void; onCancel?: () => void; onSettingsSaved?: (saved: SettingsSnapshot) => void }) {
@@ -116,13 +117,13 @@ export function LogSelectionScreen({ adapter, initialDraft, onDraftChange, onNex
           <div className="selection-log-preview-body">
             {!state.date ? <div className="selection-log-empty"><CalendarDaysIcon aria-hidden="true" /><strong>로그가 있는 날짜 선택</strong></div>
               : state.summaryLoading ? <p role="status">파일 수 조회 중…</p>
-              : state.summaryError ? <div role="alert"><p>{state.summaryError}</p><Button variant="secondary" size="sm" onClick={() => void model.loadSummary()}>다시 조회</Button></div>
+              : state.summaryError ? <div role="alert"><ErrorNotice announce={false} text={state.summaryError}/><Button variant="secondary" size="sm" onClick={() => void model.loadSummary()}>다시 조회</Button></div>
               : state.summary && <><ul className="selection-date-counts" aria-label="파일 수"><li className={state.summary.file_count ? undefined : 'is-empty'}><span className="selection-date-name">{formatDateLong(state.date)}</span><strong>파일 {state.summary.file_count}개</strong></li></ul><p className="selection-log-path mono-2">{module?.pathTemplate.replaceAll('{날짜}', state.date)}</p></>}
             {(state.dateNotice || state.calendarLoading || state.calendarError || (state.moduleId && !state.days.length)) && <div className="selection-date-help">
               {state.dateNotice && <p className="caption" role="status">{state.dateNotice}</p>}
               {state.calendarLoading && <p role="status">날짜 목록 조회 중…</p>}
               {state.moduleId && !state.calendarLoading && !state.calendarError && !state.days.length && <p role="status">{real?'이 달에 날짜 폴더 없음':'이 달에 목업 로그 없음'}</p>}
-              {state.calendarError && <div role="alert"><p>{state.calendarError}</p><Button variant="secondary" size="sm" onClick={() => void model.loadMonth()}>날짜 다시 조회</Button></div>}
+              {state.calendarError && <div role="alert"><ErrorNotice announce={false} text={state.calendarError}/><Button variant="secondary" size="sm" onClick={() => void model.loadMonth()}>날짜 다시 조회</Button></div>}
             </div>}
           </div>
         </section>

@@ -13,6 +13,7 @@ const historyStatus = { ...jobStatus, completed: '완료', failed: '실패' }
 import { useCalendarKeyboard } from '../components/useCalendarKeyboard'
 import { activeJob, calendarMonth, emptyHistoryFilter, type BackendHistoryModel, type HistoryFilter } from './backendHistory.ts'
 import { HistoryPagination } from './HistoryPagination'
+import { ErrorNotice } from '../components/ErrorNotice'
 import './backend-history.css'
 
 export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; onOpen: (job: ApiJobListItem, result: boolean) => Promise<void> }) {
@@ -64,7 +65,7 @@ export function BackendHistory({ model, onOpen }: { model: BackendHistoryModel; 
         <label>분석 종류<SherlogSelect aria-label="실제 이력 분석 종류" disabled={Boolean(state.deleting)} value={filter.mode} onChange={event => change({mode:event.target.value as HistoryFilter['mode']})}><option value="full">전체 분석</option><option value="process_index">공정 색인</option></SherlogSelect></label>
         <Button variant="ghost" size="icon" className="home-filter-reset" aria-label="조건 초기화" disabled={mutating} onClick={() => change(emptyHistoryFilter())}><RotateCcwIcon aria-hidden="true" /></Button>
       </div>
-      {(state.error || error || state.deleteError) && <div className="backend-history-notice" role="alert"><p>{error || state.deleteError || state.error}</p></div>}
+      {(state.error || error || state.deleteError) && <div className="backend-history-notice" role="alert"><ErrorNotice announce={false} text={error || state.deleteError || state.error}/></div>}
       {state.notice && <p className="backend-history-note" role="status">{state.notice}</p>}
       <div className="home-table-wrap"><table className="sl-table" aria-label="실제 분석 작업 이력"><thead><tr>{['분석 일시','로그 날짜','모듈','프로파일','상태','작업'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>{rows.map(row => {
         const job = row.job

@@ -1,7 +1,6 @@
 import type { ApiBaselineCell, ApiBaselineItem } from '../../../../shared/api-types.ts'
 import { heatmapBackground } from './heatmapPresentation.ts'
 
-const RANGE: Record<string, string> = { min_max: '표본 최소~최대', mean_3sigma: '평균 ± 3σ', percent: '평균 ± 비율', manual: '직접 입력' }
 const STEPS = [-3, -2, -1, 0, 1, 2, 3]
 
 type Props = {
@@ -35,7 +34,7 @@ export function HeatCellDetail({ process, column, cell, item, version, format, d
         <dt>평균</dt><dd>{format(item.mean)}</dd>
         <dt>표준편차</dt><dd>{format(item.stddev)}</dd>
         <dt>표본</dt><dd>{item.sample_count}개 · 최소 {format(item.min)} · 최대 {format(item.max)}{few && <span className="heat-outside">5개 미만</span>}</dd>
-        <dt>허용 범위</dt><dd>{format(item.lower)} ~ {format(item.upper)} <span className="caption">({RANGE[item.range.mode] ?? item.range.mode})</span>{outside && <span className="heat-outside">범위 밖</span>}</dd>
+        <dt>허용 범위</dt><dd>{format(item.lower)} ~ {format(item.upper)}{outside && <span className="heat-outside">범위 밖</span>}</dd>
       </dl>
       {deleted > 0 && <p className="caption">학습 표본 분석 {deleted}개 삭제됨</p>}
     </section>}

@@ -17,6 +17,7 @@ from parsing.proposal_rule_repairs import repair_supported_rules,prepare_source_
 from parsing.proposal_alarm_recovery import recover_observed_alarm_rules
 from parsing.proposal_fields import source_observations
 from parsing.proposal_process_patterns import repair_process_frames,verified_process_rules
+from parsing import debug_log
 import re
 
 
@@ -101,6 +102,7 @@ def main():
             raise ValueError('budget')
         sys.stdout.buffer.write(wire)
     except Exception:
+        debug_log.exception('proposal_check_worker')
         sys.stdout.buffer.write(b'{"error":"validation_failed"}')
 
 

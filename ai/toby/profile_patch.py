@@ -1,4 +1,5 @@
 """Scoped rule patches. No model-generated mutation of unrelated rules/identity."""
+from __future__ import annotations
 import json
 
 from pydantic import Field

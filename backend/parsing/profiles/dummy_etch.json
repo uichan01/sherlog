@@ -1,6 +1,6 @@
 {
   "name": "dummy-etch",
-  "version": 8,
+  "version": 11,
   "status": "approved",
   "source": "manual",
   "description": "멘토 더미 로그(dummy_logs/), SCAMS 알람 형식(Alarm log format.txt), 생성기(log_generator/) 기본 프로파일",
@@ -11,7 +11,7 @@
         "utf-8"
       ],
       "file_patterns": [
-        "^sequence_(?P<hour>\\d{2})\\.log$"
+        "^(?i:sequence)_(?P<hour>\\d{2})\\.log$"
       ],
       "header": {
         "regex": "^\\[(?P<ts>[^\\]]+)\\]\\[(?P<module>[^\\]]+)\\]\\s+",
@@ -28,6 +28,18 @@
           "id": "process_run_post",
           "regex": "^\\[(?P<submodule>FUNC_FNC_POST)\\] ===> Run PROCESS\\s+\\[\\(@RMS@\\)\\](?P<pj>PJ\\d+)@(?P<job_time>\\d{12}(?:\\d{2})?)/\\S*?(?P<recipe>[^/\\s]+)\\.rcp\\s+mode\\.$",
           "template": "[<*>] ===> Run PROCESS  [(@RMS@)]<*>@<*>/<*>.rcp mode.",
+          "event_type": "process_run"
+        },
+        {
+          "id": "process_run_lot_only",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] ===> Run PROCESS\\s+\\[\\(@RMS@\\)\\](?P<lot>\\S+?)_(?P<pj>PJ\\d+)@(?P<job_time>\\d{12}(?:\\d{2})?)/\\S*?(?P<recipe>[^/\\s]+)\\.rcp\\s+mode\\.$",
+          "template": "[<*>] ===> Run PROCESS  [(@RMS@)]<*>_<*>@<*>/<*>.rcp mode.",
+          "event_type": "process_run"
+        },
+        {
+          "id": "process_run_other",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] ===> Run PROCESS\\s+.+$",
+          "template": "[<*>] ===> Run PROCESS <*>",
           "event_type": "process_run"
         },
         {
@@ -130,13 +142,13 @@
         "utf-8"
       ],
       "file_patterns": [
-        "^(?P<submodule>[A-Z]\\w*?)_(?P<hour>\\d{2})\\.log$"
+        "^(?!(?i:sequence)_\\d{2}\\.log$)(?P<submodule>[A-Z]\\w*?)_(?P<hour>\\d{2})\\.log$"
       ],
       "process_file_patterns": [
         "^(?P<submodule>FUNC_FNC_(?:PROC|POST))_(?P<hour>\\d{2})\\.log$"
       ],
       "header": {
-        "regex": "^\\[(?P<ts>[^\\]]+)\\]\\[(?P<module>[^\\]]+)\\]\\s+\\(\\s*[^)]+?\\s*\\)\\s+",
+        "regex": "^\\[(?P<ts>[^\\]]+)\\]\\[(?P<module>[^\\]]+)\\]\\s+(?:\\(\\s*[^)]+?\\s*\\)\\s+)?",
         "ts_format": "%Y/%m/%d %H:%M:%S.%f"
       },
       "rules": [
@@ -150,6 +162,18 @@
           "id": "process_run_post",
           "regex": "^\\[(?P<submodule>FUNC_FNC_POST)\\] ===> Run PROCESS\\s+\\[\\(@RMS@\\)\\](?P<pj>PJ\\d+)@(?P<job_time>\\d{12}(?:\\d{2})?)/\\S*?(?P<recipe>[^/\\s]+)\\.rcp\\s+mode\\.$",
           "template": "[<*>] ===> Run PROCESS  [(@RMS@)]<*>@<*>/<*>.rcp mode.",
+          "event_type": "process_run"
+        },
+        {
+          "id": "process_run_lot_only",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] ===> Run PROCESS\\s+\\[\\(@RMS@\\)\\](?P<lot>\\S+?)_(?P<pj>PJ\\d+)@(?P<job_time>\\d{12}(?:\\d{2})?)/\\S*?(?P<recipe>[^/\\s]+)\\.rcp\\s+mode\\.$",
+          "template": "[<*>] ===> Run PROCESS  [(@RMS@)]<*>_<*>@<*>/<*>.rcp mode.",
+          "event_type": "process_run"
+        },
+        {
+          "id": "process_run_other",
+          "regex": "^\\[(?P<submodule>FUNC_FNC_\\w+)\\] ===> Run PROCESS\\s+.+$",
+          "template": "[<*>] ===> Run PROCESS <*>",
           "event_type": "process_run"
         },
         {

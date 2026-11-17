@@ -10,6 +10,7 @@ from api.errors import ApiError
 from api.job_models import JobFile, JobProgress
 from api.models import ErrorDetail
 from api.profile_repository import load_profile, row_for
+from parsing import debug_log
 from storage import encode_json
 
 ACTIVE = ('queued','parsing','analyzing')
@@ -86,7 +87,9 @@ class JobRepository:
             baseline = unit.fetchone('SELECT module_id,profile_version,recipe,process_type FROM normal_baseline WHERE baseline_id=?',(choice.baseline_id,))
             if baseline is None or tuple(baseline[k] for k in ('module_id','profile_version','recipe','process_type')) != (module_id,body.profile_version,choice.recipe,choice.process_type):
                 raise ApiError(409,'BASELINE_SCOPE_MISMATCH','정상 기준의 모듈·프로파일·레시피·공정 종류를 확인하세요.')
-        job_id = secrets.token_hex(16)
+        # -512: 작업 ID는 이벤트·실행·연결 행과 그 색인마다 반복된다(실제 규모 하루 약 1,150만 번). 32자면 그것만 약 370MB다.
+        # 무작위 64비트(16자)로도 한 PC의 작업 이력에서 겹칠 일이 없고, 겹치면 기본 키가 막아 작업 접수가 실패한다(조용히 섞이지 않는다)
+        job_id = secrets.token_hex(8)
         unit.execute('INSERT INTO analysis_job(job_id,profile_version,module_id,target_date,status,stage,config_json,error_json,created_at) VALUES (?,?,?,?,?,?,?,?,?)',
                      (job_id,body.profile_version,module_id,body.target_date,'queued',stage,encode_json(config),
                       encode_json({'issues':issues}) if issues else None,now()))
@@ -124,6 +127,8 @@ class JobRepository:
     def _finish(self, unit, row, status, code=None, message=None):
         error = add_issue(row,code,message) if code else diagnostics(row)
         error.pop('cancel_requested',None)
+        debug_log.event('job_finish', status=status, stage=row['stage'], code=code,
+                        issues=[debug_log.code(issue.get('code')) for issue in error.get('issues',[])])
         unit.execute('UPDATE analysis_job SET status=?,progress=?,finished_at=?,error_json=? WHERE job_id=?',
             (status,100 if status=='completed' else row['progress'],now(),encode_json(error) if error else None,row['job_id']))
         if status in ('failed','cancelled'):
@@ -169,27 +174,33 @@ class JobRepository:
         await self.batch(job_id,save)
 
     async def put_file(self, job_id, file):
-        if file.read_offset>file.size_bytes or '\\' in file.source_file or ':' in file.source_file or PurePosixPath(file.source_file).is_absolute() or any(p in ('','.','..') for p in file.source_file.split('/')):
-            raise ApiError(422,'VALIDATION_ERROR','파일 위치와 읽기 상태를 확인하세요.')
-        if file.stats is not None and (file.stats.source_root,file.stats.source_file)!=(file.source_root,file.source_file):
-            raise ApiError(422,'VALIDATION_ERROR','파일 통계의 출처가 일치하지 않습니다.')
+        await self.put_files(job_id,[file])
+
+    async def put_files(self, job_id, files):
+        """Register files in one writer transaction, all or none (-547: one commit per file cost a day ~2,000 commits)."""
+        for file in files:
+            if file.read_offset>file.size_bytes or '\\' in file.source_file or ':' in file.source_file or PurePosixPath(file.source_file).is_absolute() or any(p in ('','.','..') for p in file.source_file.split('/')):
+                raise ApiError(422,'VALIDATION_ERROR','파일 위치와 읽기 상태를 확인하세요.')
+            if file.stats is not None and (file.stats.source_root,file.stats.source_file)!=(file.source_root,file.source_file):
+                raise ApiError(422,'VALIDATION_ERROR','파일 통계의 출처가 일치하지 않습니다.')
         def save(unit,row):
             config = json.loads(row['config_json'])
-            if row['status']!='parsing' or file.source_root not in config['roots']:
-                raise ApiError(409,'INVALID_JOB_STATE','파일 등록 단계와 루트를 확인하세요.')
-            old = unit.fetchone('SELECT * FROM log_file WHERE job_id=? AND file_id=?',(job_id,file.file_id))
-            if old is not None and (file_record(old).state!='pending' or (old['source_root'],old['source_file'])!=(file.source_root,file.source_file)
-                                    or file.read_offset<old['read_offset'] or file.line_count<old['line_count']):
-                raise ApiError(409,'RESOURCE_IN_USE','확정된 파일 상태를 덮어쓰거나 되돌릴 수 없습니다.')
-            if old is None and config.get('_lifecycle',{}).get('catalog_complete'):
-                raise ApiError(409,'INVALID_JOB_STATE','열거가 확정된 뒤 새 파일을 추가할 수 없습니다.')
-            stats = None if file.stats is None else file.stats.model_dump(mode='json',exclude={'source_root','source_file'})
-            values = (file.source_root,file.source_file,file.log_type,file.size_bytes,file.mtime,file.read_offset,file.line_count,
-                      encode_json({'state':file.state,'stats':stats,'error':file.error}),job_id,file.file_id)
-            if old is None:
-                unit.execute('INSERT INTO log_file(source_root,source_file,log_type,size_bytes,mtime,read_offset,line_count,parse_stats_json,job_id,file_id) VALUES (?,?,?,?,?,?,?,?,?,?)',values)
-            else:
-                unit.execute('UPDATE log_file SET source_root=?,source_file=?,log_type=?,size_bytes=?,mtime=?,read_offset=?,line_count=?,parse_stats_json=? WHERE job_id=? AND file_id=?',values)
+            for file in files:
+                if row['status']!='parsing' or file.source_root not in config['roots']:
+                    raise ApiError(409,'INVALID_JOB_STATE','파일 등록 단계와 루트를 확인하세요.')
+                old = unit.fetchone('SELECT * FROM log_file WHERE job_id=? AND file_id=?',(job_id,file.file_id))
+                if old is not None and (file_record(old).state!='pending' or (old['source_root'],old['source_file'])!=(file.source_root,file.source_file)
+                                        or file.read_offset<old['read_offset'] or file.line_count<old['line_count']):
+                    raise ApiError(409,'RESOURCE_IN_USE','확정된 파일 상태를 덮어쓰거나 되돌릴 수 없습니다.')
+                if old is None and config.get('_lifecycle',{}).get('catalog_complete'):
+                    raise ApiError(409,'INVALID_JOB_STATE','열거가 확정된 뒤 새 파일을 추가할 수 없습니다.')
+                stats = None if file.stats is None else file.stats.model_dump(mode='json',exclude={'source_root','source_file'})
+                values = (file.source_root,file.source_file,file.log_type,file.size_bytes,file.mtime,file.read_offset,file.line_count,
+                          encode_json({'state':file.state,'stats':stats,'error':file.error}),job_id,file.file_id)
+                if old is None:
+                    unit.execute('INSERT INTO log_file(source_root,source_file,log_type,size_bytes,mtime,read_offset,line_count,parse_stats_json,job_id,file_id) VALUES (?,?,?,?,?,?,?,?,?,?)',values)
+                else:
+                    unit.execute('UPDATE log_file SET source_root=?,source_file=?,log_type=?,size_bytes=?,mtime=?,read_offset=?,line_count=?,parse_stats_json=? WHERE job_id=? AND file_id=?',values)
         await self.batch(job_id,save)
 
     async def catalog_complete(self, job_id, start=None, end=None, *, unknown_files=()):

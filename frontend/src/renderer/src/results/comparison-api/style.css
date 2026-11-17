@@ -111,7 +111,15 @@
 .actual-module-options { min-height: 48px; padding: 0 var(--space-1); }
 .actual-module-workspace { align-items: start; }
 .result-main .actual-module-table-panel { min-width: 0; padding: 0; overflow: hidden; }
-.actual-module-table-panel .result-panel-heading { padding: var(--space-4); }
+.actual-module-table-panel .result-panel-heading { padding: var(--space-4) var(--space-4) var(--space-2); flex-wrap: wrap; justify-content: space-between; }
+.actual-module-limit-help { margin: 0; padding-inline: var(--space-4); }
+.actual-module-legend { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: var(--space-2) var(--space-4) var(--space-3); }
+.actual-module-legend > li { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 0 var(--space-2); }
+.actual-module-legend > .is-orange { background: var(--warning-weak); color: var(--warning); }
+.actual-module-legend > .is-red { background: var(--danger-weak); color: var(--danger); }
+.actual-module-legend > .is-unavailable { color: var(--fg-secondary); }
+.actual-module-top { display: grid; gap: var(--space-2); border-top: 1px solid var(--line); padding-top: var(--space-3); }
+.actual-module-top > p, .actual-module-top > h3 { margin: 0; }
 .actual-module-table-panel .result-table-scroll { max-height: none; overflow-x: auto; overflow-y: visible; }
 .actual-module-table-panel .result-empty { padding: var(--space-4); }
 .actual-module-detail { position: sticky; top: calc(var(--appbar, 72px) + var(--space-4)); }
@@ -175,3 +183,36 @@
   .actual-module-summary { grid-template-columns: minmax(0,1fr) auto; }
   .actual-module-picker-toolbar, .actual-module-required { align-items: stretch; flex-direction: column; }
 }
+
+/* -546: 정상 기준에 없던 로그·알람 — 분석 대기 목록처럼 그룹마다 접고, 한 줄에 뱃지 · 이름 · 위치·횟수 · 원문 아이콘 */
+.heat-findings { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:var(--space-3); row-gap:var(--space-2); }
+.heat-findings > * { grid-column:1; }
+.heat-findings > .heat-findings-anomaly { grid-column:2; grid-row:1; align-self:start; }  /* -546: 이상 분석으로 가는 아이콘은 오른쪽 위 */
+.heat-findings-group + .heat-findings-group { margin-top:var(--space-2); }
+.heat-findings-heading { margin:0; border-bottom:1px solid var(--line); }
+.heat-findings-heading button { display:flex; align-items:center; gap:var(--space-2); width:100%; padding:var(--space-2) 0; border:0; background:none; color:var(--fg); font:700 14px/20px var(--font-sans); text-align:left; cursor:pointer; }
+.heat-findings-heading svg { width:16px; height:16px; color:var(--fg-secondary); flex-shrink:0; }
+.heat-findings-count { margin-left:var(--space-1); padding:0 6px; border-radius:999px; background:var(--surface-subtle); color:var(--fg-secondary); font-size:12px; font-weight:600; }
+.heat-findings-count.is-some { background:var(--accent-weak); color:var(--accent); }  /* 1개 이상이면 선택 색(옅은 파랑). 빨강은 ERROR 뱃지와 겹쳐 쓰지 않음, 0개는 회색 */
+.heat-findings-list { list-style:none; margin:0; padding:0; max-height:264px; overflow:auto; }
+.heat-findings-list li { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto auto; align-items:center; gap:var(--space-3); padding:var(--space-1) 0; border-top:1px solid var(--line); }
+.heat-findings-list li:first-child { border-top:0; }
+.heat-findings-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:600; }
+.heat-findings-meta { color:var(--fg-tertiary); font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.heat-findings-list .actual-source { grid-column:1 / -1; margin-bottom:var(--space-2); }
+.heat-finding-badge { min-width:64px; padding:1px 6px; border-radius:var(--radius-s); font-size:11px; font-weight:700; text-align:center; white-space:nowrap; }
+.heat-finding-badge.is-error { background:var(--danger-weak); color:var(--danger); }
+.heat-finding-badge.is-warn { background:var(--warning-weak); color:var(--warning); }
+.heat-finding-badge.is-alarm { background:var(--accent-weak); color:var(--accent); }
+@media(max-width:760px) { .heat-findings-list li { grid-template-columns:auto minmax(0,1fr) auto auto; } .heat-findings-meta { grid-column:2 / 3; white-space:normal; } }
+
+/* -546: 접힌 비교 대상 요약 — 분석·정상 기준·공정이 폭의 1/3씩 같은 간격, 분석·정상 기준은 그 자리에서 바로 고른다 */
+.backend-patch-compact-summary.actual-heat-compact { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; }
+.actual-heat-compact dd { font-weight:400; min-width:0; }
+.actual-heat-compact .sherlog-select-trigger { width:100%; max-width:100%; }  /* 긴 분석 이름이 옆 칸을 덮지 않게 칸 폭에 맞춰 줄임 */
+.actual-heat-compact .sherlog-select-trigger > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+/* 선택 상자가 아닌 값(공정 수, 기준 목록 전 정상 기준)은 상자 안 글자와 같은 높이·들여쓰기에 둔다(상자 34px, 안쪽 여백 10px + 테두리 1px) */
+.actual-heat-compact dd:not(:has(.sherlog-select-trigger)) { display:flex; align-items:center; min-height:34px; padding-left:11px; }
+@media(max-width:800px) { .backend-patch-compact-summary.actual-heat-compact { grid-template-columns:1fr; } }
+/* -546: 펼친 비교 대상 — 분석·정상 기준 선택을 가로로 */
+.actual-heat-selects { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:var(--space-3); align-items:end; }

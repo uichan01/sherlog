@@ -1,17 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ProposalModel,MAX_PROPOSAL_FILES,proposalFor,keptProposal,forgetProposal,proposalKey,proposalRuns,subscribeProposalRuns,cancelProposal} from '../src/renderer/src/parsing-profile/backend/proposalModel.ts'
-import {chooseSamples,suggestedKind,PROPOSAL_FILE_BYTES,PROPOSAL_TOTAL_BYTES} from '../src/renderer/src/parsing-profile/backend/proposalAutoSelect.ts'
+import {chooseSamples,suggestedKind,PROPOSAL_FILE_BYTES,PROPOSAL_ALARM_FILE_BYTES,PROPOSAL_TOTAL_BYTES} from '../src/renderer/src/parsing-profile/backend/proposalAutoSelect.ts'
 const logs={moduleId:'PM1',date:'20261015',resolvedPath:'C:/logs/20261015',dataSource:'backend'}
 const files=['sequence','submodule','alarm'].map(kind=>({source_root:'PM1',source_file:`20261015/${kind}.log`,date:logs.date,size:100,mtime:1}))
 const ok=(data)=>({ok:true,status:200,data,etag:'"1"'}),failure=code=>({ok:false,status:503,error:{code}})
 function fixture(){const calls=[],settings={modules:[{module_id:'PM1',equipment_id:'EQ1',pm:'PM1',root:{path_template:'C:/logs/{날짜}'}}],alarm_roots:{},defaults:{}}
- const api={getSettings:async()=>ok(settings),listCatalogFiles:async input=>{calls.push(['list',input]);return ok({items:files,page:{provisional:false,next_cursor:null,previous_cursor:null},total_files:3})},proposeProfile:async input=>{calls.push(['propose',input]);return ok({profile_version:'candidate-v1',profile:{name:'candidate',version:1,source:'llm',status:'draft'},validation:null,generation:{}})},getProfileProposalProgress:async()=>ok({progress_id:'unused',status:'running',stage:'generating',percent:30,completed_kinds:0,total_kinds:3,repair_attempt:0,max_repair_attempts:5}),validateProfile:async input=>{calls.push(['validate',input]);return ok({selection:{module_id:logs.moduleId,target_date:logs.date},full_trial:{can_approve:true}})}}
+ const api={getSettings:async()=>ok(settings),listProfiles:async()=>ok({items:[],page:{provisional:false}}),listCatalogFiles:async input=>{calls.push(['list',input]);return ok({items:files,page:{provisional:false,next_cursor:null,previous_cursor:null},total_files:3})},proposeProfile:async input=>{calls.push(['propose',input]);return ok({profile_version:'candidate-v1',profile:{name:'candidate',version:1,source:'llm',status:'draft'},validation:null,generation:{}})},getProfileProposalProgress:async()=>ok({progress_id:'unused',status:'running',stage:'generating',percent:30,completed_kinds:0,total_kinds:3,repair_attempt:0,max_repair_attempts:5}),validateProfile:async input=>{calls.push(['validate',input]);return ok({selection:{module_id:logs.moduleId,target_date:logs.date},full_trial:{can_approve:true}})}}
  const model=new ProposalModel(api,logs);return {api,model,calls,settings}
 }
 async function ready(f){await f.model.loadAll();f.model.edit({name:'candidate',version:1,instructions:'custom request'});for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i])}
 test('requires explicit types; forwards registered relative references and reproposal feedback',async()=>{
   const f=fixture();await f.model.loadAll();f.model.edit({name:'candidate'});assert.match(f.model.reason(),/종류별 표본/);assert.equal(await f.model.propose(),null);assert.equal(f.calls.length,1);for(let i=0;i<3;i++)f.model.choose(files[i],['sequence','submodule','alarm'][i]);assert.equal(f.model.reason(),'');f.model.edit({instructions:'custom request'});assert.equal(await f.model.propose(),'candidate-v1');const submitted=f.calls.find(([name])=>name==='propose')[1].body;assert.match(submitted.progress_id,/^[0-9a-f-]{36}$/);assert.deepEqual({...submitted,progress_id:undefined},{name:'candidate',version:1,samples:{module_id:'PM1',target_date:logs.date,files:files.map((file,i)=>({source_root:file.source_root,source_file:file.source_file,log_type:['sequence','submodule','alarm'][i]}))},instructions:'custom request',progress_id:undefined});assert.equal(f.calls.at(-1)[0],'validate');f.model.dispose()
+})
+test('-611: a candidate that arrives with the full-period check is not checked again; one without it still is',async()=>{
+ const f=fixture();await ready(f)
+ const checked={selection:{module_id:logs.moduleId,target_date:logs.date},full_trial:{can_approve:true}}
+ f.api.proposeProfile=async input=>{f.calls.push(['propose',input]);return ok({profile_version:'candidate-v1',profile:{name:'candidate',version:1,source:'llm',status:'validated'},validation:checked,generation:{}})}
+ assert.equal(await f.model.propose(),'candidate-v1')
+ assert.equal(f.calls.filter(([name])=>name==='validate').length,0);assert.equal(f.model.snapshot().progressStage,'완료')
+ f.api.proposeProfile=async input=>{f.calls.push(['propose',input]);return ok({profile_version:'candidate-v1',profile:{name:'candidate',version:1,source:'llm',status:'draft'},validation:{...checked,full_trial:null},generation:{}})}
+ assert.equal(await f.model.propose(),'candidate-v1');assert.equal(f.calls.filter(([name])=>name==='validate').length,1);f.model.dispose()
 })
 test('unlisted files and unsupported kinds cannot become samples; reload clears all selections',async()=>{
  const f=fixture();await ready(f);f.model.choose({source_root:'PM1',source_file:'other'},'alarm');f.model.choose(files[0],'unknown');assert.equal(f.model.snapshot().selected.length,3);await f.model.loadAll();assert.equal(f.model.snapshot().selected.length,0);f.model.dispose()
@@ -43,6 +52,22 @@ function alarmFixture(){
  return {...f,alarmFile}
 }
 async function readyAlarm(f){await f.model.loadAll();f.model.edit({name:'candidate'});f.model.choose(files[0],'sequence');f.model.choose(files[1],'submodule');f.model.choose(f.alarmFile,'alarm','alarm')}
+
+test('-572: Alarm is required only when the alarm folder lists files',async()=>{
+ const plain=fixture();await plain.model.loadAll();plain.model.edit({name:'candidate'})        // no alarm folder
+ plain.model.choose(files[0],'sequence');plain.model.choose(files[1],'submodule')
+ assert.deepEqual(plain.model.requiredKinds(),['sequence','submodule']);assert.equal(plain.model.reason(),'')
+ assert.equal(await plain.model.propose(),'candidate-v1')
+ assert.deepEqual(plain.calls.find(([name])=>name==='propose')[1].body.samples.files.map(f=>f.log_type),['sequence','submodule'])
+ plain.model.dispose()
+ const listed=alarmFixture();await listed.model.loadAll();listed.model.edit({name:'candidate'})  // alarm folder with files
+ listed.model.choose(files[0],'sequence');listed.model.choose(files[1],'submodule')
+ assert.match(listed.model.reason(),/종류별 표본/);listed.model.dispose()
+ const empty=alarmFixture(),list=empty.api.listCatalogFiles                                      // alarm folder, nothing that day
+ empty.api.listCatalogFiles=async input=>input.query.source==='alarm'?ok({items:[],page:{provisional:false},total_files:0}):list(input)
+ await empty.model.loadAll();empty.model.edit({name:'candidate'});empty.model.choose(files[0],'sequence');empty.model.choose(files[1],'submodule')
+ assert.equal(empty.model.reason(),'');empty.model.dispose()
+})
 
 test('separate alarm references are forwarded unchanged; module files cannot impersonate the alarm root',async()=>{
  const f=alarmFixture();await readyAlarm(f)
@@ -118,7 +143,7 @@ test('the combined selection limit permits more than twenty files and caps both 
 })
 
 test('AI unavailable distinguishes public failure stages without showing the request id',async()=>{
- for(const [message,expected] of [['AI 프로파일 생성기가 연결되지 않았습니다.',/초기화/],['AI 제공자 또는 토크나이저를 사용할 수 없습니다.',/입력 준비/],['AI 제공자를 사용할 수 없습니다.',/요청 처리 오류/],['PRIVATE_PROVIDER_TEXT',/AI 생성 요청 실패/]]){
+ for(const [message,expected] of [['AI 프로파일 생성기가 연결되지 않았습니다.',/초기화/],['AI 제공자 또는 토크나이저를 사용할 수 없습니다.',/입력 준비/],['AI 제공자를 사용할 수 없습니다.',/요청 처리 오류/],['PRIVATE_PROVIDER_TEXT',/AI 기능 준비 실패/]]){
   const f=fixture();await ready(f);f.api.proposeProfile=async()=>({ok:false,status:503,error:{code:'AI_UNAVAILABLE',message,request_id:'safe-id_123'}})
   assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,expected);assert.ok(!f.model.snapshot().error.includes('safe-id_123'));assert.ok(!f.model.snapshot().error.includes('PRIVATE_PROVIDER_TEXT'));assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
  }
@@ -127,6 +152,16 @@ test('AI unavailable distinguishes public failure stages without showing the req
 test('unsafe diagnostic text stays hidden and alarm source validation has specific guidance',async()=>{
  const f=fixture();await ready(f);f.api.proposeProfile=async()=>({ok:false,status:422,error:{code:'VALIDATION_ERROR',message:'PRIVATE_TEXT',details:[{field:'samples.files.source_root',reason:'PRIVATE_REASON'}],request_id:'bad id PRIVATE_KEY'}})
  assert.equal(await f.model.propose(),null);assert.match(f.model.snapshot().error,/표본 출처/);assert.ok(!f.model.snapshot().error.includes('PRIVATE'));f.model.dispose()
+})
+
+
+test('AI diagnostics retain actual server stage, kind and request id across reopening and clear on retry',async()=>{
+ const f=fixture();await ready(f);let calls=0
+ f.api.proposeProfile=async()=>{calls++;return {ok:false,status:503,error:{code:'AI_UNAVAILABLE',message:'PRIVATE RESPONSE',request_id:'a'.repeat(32),details:[{field:'ai.reason',reason:'AI_ACCESS_DENIED'},{field:'ai.http_status',reason:'403'},{field:'generation.stage',reason:'generating'},{field:'generation.log_type',reason:'submodule'}]}}}
+ await f.model.propose();const state=f.model.snapshot()
+ assert.equal(state.diagnostic.stage,'AI 규칙 생성');assert.equal(state.diagnostic.httpStatus,'403');assert.equal(state.diagnostic.logType,'Submodule');assert.equal(state.diagnostic.requestId,'a'.repeat(32));assert.match(state.error,/IP 허용/);assert.doesNotMatch(state.error,/PRIVATE|요청 준비 단계/);assert.equal(calls,1)
+ const detach=f.model.attach();detach();assert.equal(f.model.snapshot().diagnostic,state.diagnostic)
+ f.model.edit({instructions:'retry'});assert.equal(f.model.snapshot().diagnostic,null);assert.equal(f.model.snapshot().selected.length,3);f.model.dispose()
 })
 
 
@@ -211,6 +246,21 @@ test('automatic selection follows both catalogs across pages and preserves manua
  assert.equal(f.calls.filter(([name])=>name==='propose').length,0);f.model.dispose()
 })
 
+test('automatic selection uses the built-in profile file types for names it does not know (-610)',async()=>{
+ const f=alarmFixture();await readyAlarm(f)
+ const gas={...files[1],source_file:'20261015/AGN_GSP_09.log'},requests=[]
+ f.api.listProfiles=async()=>ok({items:[{profile_version:'mine-v1',builtin:null},{profile_version:'base-v11',builtin:'latest'}],page:{provisional:false}})
+ f.api.listCatalogFiles=async input=>{requests.push(input.query);const alarm=input.query.source==='alarm'
+  return ok({items:alarm?[f.alarmFile]:[...files.slice(0,2),{...gas,log_type:input.query.profile_version?'submodule':null}],page:{provisional:false}})}
+ await f.model.autoSelect()
+ assert.deepEqual(requests.map(q=>q.profile_version),['base-v11',undefined])
+ assert.equal(f.model.snapshot().selected.find(x=>x.source_file===gas.source_file)?.log_type,'submodule')
+ assert.doesNotMatch(f.model.snapshot().selectionNote,/종류 미확인/)
+ f.api.listProfiles=async()=>failure('BUSY');requests.length=0
+ await f.model.autoSelect()  // no profile list: filenames only, as before
+ assert.deepEqual(requests.map(q=>q.profile_version),[undefined,undefined]);f.model.dispose()
+})
+
 test('automatic selection rejects partial, changed and repeating catalogs atomically',async()=>{
  for(const bad of ['failure','duplicate','loop','settings']){
   const f=fixture();await ready(f);const before=structuredClone(f.model.snapshot().selected)
@@ -235,15 +285,59 @@ test('automatic selection does not guess arbitrary module filenames and respects
  assert.deepEqual(new Set(picked.selected.map(x=>x.log_type)),new Set(['sequence','submodule','alarm']))
  assert.equal(chooseSamples(many,[],true,3).selected.length,3)
 })
-test('-313: picks stay within 4 MiB per file and 16 MiB in all, and the selection shows its bytes',async()=>{
- const f=fixture(),four=PROPOSAL_FILE_BYTES,extra=[1,2].map(n=>({...files[0],source_file:`20261015/sequence${n}.log`}))
+test('maximum alarm and total bytes are accepted by automatic and manual selection',async()=>{
+ const f=alarmFixture(),largeAlarm={...f.alarmFile,size:PROPOSAL_ALARM_FILE_BYTES}
+ const extraAlarm={...largeAlarm,source_file:'20261015/alarm_extra.log',size:8*1024*1024}
+ const moduleFiles=files.slice(0,2).map(file=>({...file,size:PROPOSAL_FILE_BYTES}))
+ f.api.listCatalogFiles=async input=>ok({items:input.query.source==='alarm'?[largeAlarm,extraAlarm]:moduleFiles,page:{provisional:false}})
+ await f.model.loadAll();f.model.edit({name:'candidate'})
+ await f.model.autoSelect()
+ assert.equal(f.model.selectedBytes(),PROPOSAL_TOTAL_BYTES)
+ assert.equal(f.model.snapshot().selected.filter(file=>file.log_type==='alarm').length,2)
+ assert.equal(f.model.reason(),'')
+ assert.equal(await f.model.propose(),'candidate-v1')
+ assert.equal(f.calls.find(([name])=>name==='propose')[1].body.samples.files.length,4)
+ f.model.remove(f.model.snapshot().selected)
+ f.model.choose(largeAlarm,'alarm','alarm')
+ assert.equal(f.model.selectedBytes(),PROPOSAL_ALARM_FILE_BYTES)
+ assert.equal(f.model.assign([{...extraAlarm,source:'alarm'}],'alarm'),true)
+ for(const [i,kind] of ['sequence','submodule'].entries())f.model.choose(moduleFiles[i],kind)
+ assert.equal(f.model.selectedBytes(),PROPOSAL_TOTAL_BYTES)
+ assert.equal(f.model.snapshot().error,'');f.model.dispose()
+})
+
+test('one byte above the alarm limit is rejected by auto, individual and batch selection',async()=>{
+ const f=alarmFixture(),tooLarge={...f.alarmFile,size:PROPOSAL_ALARM_FILE_BYTES+1}
+ f.api.listCatalogFiles=async input=>ok({items:input.query.source==='alarm'?[tooLarge]:files.slice(0,2),page:{provisional:false}})
+ await f.model.loadAll();await f.model.autoSelect()
+ assert.equal(f.model.snapshot().selected.some(file=>file.log_type==='alarm'),false)
+ assert.match(f.model.snapshot().selectionNote,/1개 제외/)
+ f.model.choose(tooLarge,'alarm','alarm');assert.match(f.model.snapshot().error,/Alarm 파일당 16 MiB/)
+ assert.equal(f.model.assign([{...tooLarge,source:'alarm'}],'alarm'),false)
+ assert.equal(f.model.snapshot().selected.some(file=>file.log_type==='alarm'),false)
+ f.model.dispose()
+})
+
+test('an additional byte above the total limit is excluded without losing the maximum alarm',()=>{
+ const file=(name,size,source='module')=>({...files[0],source_file:name,size,source,source_root:source==='alarm'?'alarm':'PM1'})
+ const inputs=[file('sequence.log',PROPOSAL_FILE_BYTES),file('submodule.log',PROPOSAL_FILE_BYTES),
+  file('alarm.log',PROPOSAL_ALARM_FILE_BYTES,'alarm'),file('alarm_extra.log',8*1024*1024,'alarm')]
+ const initial=chooseSamples(inputs,[],true,500)
+ assert.equal(initial.bytes,PROPOSAL_TOTAL_BYTES)
+ const result=chooseSamples([...inputs,file('alarm_last.log',1,'alarm')],initial.selected,true,500)
+ assert.equal(result.bytes,PROPOSAL_TOTAL_BYTES);assert.equal(result.omitted,1)
+ assert.deepEqual(result.selected,initial.selected)
+})
+
+test('non-alarm picks stay within 4 MiB per file and 32 MiB in all, and the selection shows its bytes',async()=>{
+ const f=fixture(),four=PROPOSAL_FILE_BYTES,extra=[1,2,3,4,5,6].map(n=>({...files[0],source_file:`20261015/sequence${n}.log`}))
  f.api.listCatalogFiles=async()=>ok({items:[{...files[0],size:four+1},...files.slice(1).map(file=>({...file,size:four})),...extra.map(file=>({...file,size:four}))],page:{provisional:false}})
  await f.model.loadAll();f.model.choose(files[0],'sequence');assert.match(f.model.snapshot().error,/4 MiB/);assert.equal(f.model.snapshot().selected.length,0)
- f.model.choose(files[1],'submodule');f.model.choose(files[2],'alarm');f.model.choose(extra[0],'sequence');f.model.choose(extra[1],'sequence')
- assert.equal(f.model.selectedBytes(),PROPOSAL_TOTAL_BYTES);assert.equal(f.model.snapshot().selected.length,4)           // exactly 16 MiB is allowed
- f.api.listCatalogFiles=async()=>ok({items:[...files.slice(1),...extra,{...files[0],source_file:'20261015/sequence3.log'}].map(file=>({...file,size:four})),page:{provisional:false}})
+ f.model.choose(files[1],'submodule');f.model.choose(files[2],'alarm');for(const file of extra)f.model.choose(file,'sequence')
+ assert.equal(f.model.selectedBytes(),PROPOSAL_TOTAL_BYTES);assert.equal(f.model.snapshot().selected.length,8)           // exactly 32 MiB is allowed
+ f.api.listCatalogFiles=async()=>ok({items:[...files.slice(1),...extra,{...files[0],source_file:'20261015/sequence7.log'}].map(file=>({...file,size:four})),page:{provisional:false}})
  await f.model.load('module','next')
- assert.equal(f.model.assign([{source:'module',source_root:'PM1',source_file:'20261015/sequence3.log'}],'sequence'),false);assert.match(f.model.snapshot().error,/16 MiB/)
+ assert.equal(f.model.assign([{source:'module',source_root:'PM1',source_file:'20261015/sequence7.log'}],'sequence'),false);assert.match(f.model.snapshot().error,/32 MiB/)
 })
 test('-313: one proposal per module and date outlives its dialog; the result and start time stay until reviewed',async()=>{
  const f=fixture(),first=proposalFor(f.api,logs);assert.equal(proposalFor(f.api,logs),first);assert.equal(keptProposal(logs),first)

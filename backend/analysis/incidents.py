@@ -4,6 +4,8 @@
 - error: 실제 End가 ABORTED인 공정·Function은 그 End가 기준점인 사건 하나다. 공정 오류 줄의 call 링크로 확인된
   Function과 Step의 자식으로 이어진(-337, sequence 기록 순서) Function의 중단은 공정 사건에 합친다. 그 밖의 ERROR 줄은 같은 실행·같은 문장 템플릿이면 한 사건이다(실행 경계가 곧 구간).
   귀속 실행이 없는 ERROR는 구간을 확인할 수 없어 줄마다 따로 둔다.
+  단, 이름에 MON(MONITOR) 토큰이 있는 감시 Function이 자기 실행 안에 오류 줄 없이 ABORTED로 끝나면 후보가 아니다
+  (-567 멘토 11-12: 감시가 끝나면 ABORTED로 멈추는 것이 보통). 공정 중단에 합쳐지는 경우와 오류 줄이 있는 경우는 그대로다.
 - WARN 줄(알람 제외)은 같은 실행의 사건이 있을 때만 preceding 근거다. 혼자서는 후보가 아니다.
 - alarm: 같은 PM·같은 알람 ID의 ACT부터 CLR까지가 한 구간이다. 다른 실행에서 다시 ACT하면 새 사건이다.
   알람 로그(SCAMS)와 모듈 로그의 같은 알람은 둘 다 근거로 남긴다(중복 출처를 지우지 않음).
@@ -19,6 +21,7 @@
   묶지 않는다. 목록 순서는 바꾸지 않고 metrics `selection`(tier·repeat_count·rank)만 준다.
 """
 
+import re
 from collections import defaultdict
 from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
 
@@ -28,6 +31,9 @@ from parsing.error_dictionary import _template_of
 from parsing.error_signals import error_signal
 
 _ALARM_ORDER = {"alarm_act": 0, "alarm_rcv": 1, "alarm_clr": 2}  # 같은 시각이면 발생 → 수신 → 처리
+# -567: 감시(MON·MONITOR) 함수는 감시가 끝나면 ABORTED로 끝나는 것이 보통이다(멘토 11-12, FUNC_MON_GAS10·MON_CNTRL 등).
+# shortcut: SEMES 이름 관례로 고른다. 다른 이름 체계가 오면 프로파일에서 감시 함수를 지정하게 한다.
+_MONITOR = re.compile(r"(?:^|_)MON(?:ITOR)?(?=$|[_\d])", re.I)
 
 
 class Incident(NamedTuple):
@@ -110,6 +116,11 @@ def build_incidents(segments: Iterable[Segment], hierarchy: Hierarchy, *, rules_
                     key=lambda x: (x.execution_type != "process", x.execution_id)):
         if x.execution_id in absorbed:
             continue
+        end = events[x.end_event_id]
+        if (x.execution_type == "function" and any(_MONITOR.search(name or "") for name in (end.submodule, end.function))
+                and not any(e.event_id != x.end_event_id and (e.event_type == "error" or e.event_id in signals)
+                            for e in subtree[x.execution_id])):
+            continue  # -567: 오류 줄 없이 멈춘 감시 함수는 중단 후보가 아니다. 오류가 있으면 아래처럼 후보로 둔다
         inc = b.new("error", "process_aborted" if x.execution_type == "process" else "function_aborted",
                     x.execution_id, x.end_event_id)
         b.add(inc, x.start_event_id, "boundary")

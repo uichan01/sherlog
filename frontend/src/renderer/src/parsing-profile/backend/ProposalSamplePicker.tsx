@@ -3,6 +3,7 @@ import { ArrowRightIcon, GripVerticalIcon, XIcon } from 'lucide-react'
 import type { ApiSampleFile } from '../../../../shared/api-types.ts'
 import { Button } from '../../components/ui/button'
 import { ProposalModel, proposalKinds, sampleKey, MAX_PROPOSAL_FILES, type SampleRef, type SampleSource } from './proposalModel.ts'
+import { ErrorNotice } from '../../components/ErrorNotice'
 
 type Kind=ApiSampleFile['log_type']
 const labels={sequence:'Sequence',submodule:'Submodule',alarm:'Alarm'}
@@ -54,7 +55,7 @@ export function ProposalSamplePicker({model,state,disabled}:{model:ProposalModel
           <Button variant="outline" size="sm" className="proposal-auto-select" disabled={locked||loading||state.alarmConfigured===null} onClick={()=>void model.autoSelect()}>{state.selecting?'표본 선택 중…':'표본 자동 선택'}</Button>
         </div>
         <label className="proposal-file-search">현재 페이지에서 파일 검색<input aria-label="현재 페이지에서 파일 검색" type="search" value={search} disabled={locked} onChange={event=>setSearch(event.target.value)}/></label>
-        {catalog.error&&<p className="proposal-catalog-error" role="alert">{catalog.error}</p>}
+        {catalog.error&&<ErrorNotice className="proposal-catalog-error" text={catalog.error}/>}
         <label className="proposal-check-all"><input type="checkbox" aria-label="현재 페이지의 미선택 파일 모두 체크" checked={allChecked} disabled={locked||catalog.loading||!available.length} onChange={event=>setChecked(event.target.checked?available.map(sampleKey):[])}/>현재 페이지 모두 체크 <span className="caption">{refs.length}개 체크</span></label>
         <div className="proposal-add-buttons">{proposalKinds.filter(kind=>allowed([{source,source_root:'',source_file:''}],kind)).map(kind=><Button variant="outline" size="sm" key={kind} disabled={locked||catalog.loading||!refs.length} onClick={()=>add(refs,kind)}><ArrowRightIcon aria-hidden="true" size={14}/>{labels[kind]}에 추가</Button>)}</div>
         <ul className="proposal-file-list" aria-label={source==='alarm'?'사용 가능한 알람 파일':'사용 가능한 모듈 파일'}>
@@ -71,7 +72,7 @@ export function ProposalSamplePicker({model,state,disabled}:{model:ProposalModel
       <section className="proposal-chosen" aria-label="선택한 표본">
         <div className="proposal-transfer-heading"><h4 className="title-3">선택한 표본 <span className="caption">{state.selected.length}/{MAX_PROPOSAL_FILES}개</span></h4><Button variant="outline" size="sm" disabled={locked||!state.selected.length} onClick={()=>{model.remove(state.selected);setNotice('')}}>모두 선택 해제</Button></div>
         {proposalKinds.map(kind=>{const files=state.selected.filter(file=>file.log_type===kind);return <section key={kind} className={`proposal-kind-target ${dropTarget===kind?'is-drop-target':''}`} aria-label={`${labels[kind]} 선택 표본`} onDragOver={event=>over(event,kind,kind)} onDrop={event=>drop(event,kind)} onDragLeave={event=>{if(!(event.relatedTarget instanceof Node&&event.currentTarget.contains(event.relatedTarget)))setDropTarget(null)}}>
-          <div className="proposal-transfer-heading"><h5>{labels[kind]} <span>{files.length}개</span></h5><span className={files.length?'proposal-kind-ready':'caption'}>{files.length?'선택됨':'최소 1개 필요'}</span></div>
+          <div className="proposal-transfer-heading"><h5>{labels[kind]} <span>{files.length}개</span></h5><span className={files.length?'proposal-kind-ready':'caption'}>{files.length?'선택됨':model.requiredKinds().includes(kind)?'최소 1개 필요':'선택 사항'}</span></div>
           <ul aria-label={`${labels[kind]}에 추가한 파일`}>{files.map(file=>{const owner=model.sourceOf(file)!;return <li key={sampleKey(file)} draggable={!locked} onDragStart={event=>begin(event,[{...file,source:owner}])} onDragEnd={end}><GripVerticalIcon aria-hidden="true" size={14}/><span title={file.source_file}>{file.source_file}<small>{sourceLabel(owner)}</small></span><Button variant="ghost" size="sm" disabled={locked} aria-label={`${sourceLabel(owner)} ${file.source_file} 선택 해제`} onClick={()=>{model.remove([file]);setNotice('파일을 선택 해제함')}}><XIcon aria-hidden="true" size={14}/></Button></li>})}</ul>
         </section>})}
       </section>
