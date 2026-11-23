@@ -58,7 +58,8 @@ import { Button } from './components/ui/button'
 import { GlobalSearch } from './components/GlobalSearch'
 import type { GlobalSearchDestination } from './components/global-search'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
-import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, RefreshCw, ScanSearch } from 'lucide-react'
+import { RegionZoomControls, useRegionZoom } from './components/RegionZoom'
 import { JobPanel, JobStrip, JobToast } from './components/JobActivity'
 import { JobWatchModel, proposalNotice, runId } from './components/jobWatch.ts'
 import { proposalKey, proposalRuns, subscribeProposalRuns } from './parsing-profile/backend/proposalModel.ts'
@@ -110,6 +111,7 @@ function historyState(value:unknown):SherlogHistoryState|null {
   return state.sherlog===true&&Number.isSafeInteger(state.index)&&isAppPage(state.step)&&(state.section==='results'||state.section==='anomaly'||state.section==='comparison'||state.section==='patch'||state.section==='heatmap')?state as SherlogHistoryState:null
 }
 export default function App({ adapter, profileAdapter, baselineAdapter, reviewAdapter, creationAdapter, confirmationAdapter, progressAdapter, settingsAdapter }: { adapter?: LogSelectionAdapter; profileAdapter?: ProfileAdapter; baselineAdapter?: BaselineAdapter; reviewAdapter?: ReviewAdapter; creationAdapter?: CreationAdapter; confirmationAdapter?: ConfirmationAdapter; progressAdapter?: ProgressAdapter; settingsAdapter?: SettingsAdapter }) {
+  const regionZoom = useRegionZoom()
   const [settingsModel] = useState(() => new SettingsModel(settingsAdapter || (window.sherlog?.backend ? createBackendSettingsAdapter(window.sherlog.backend) : createMockSettingsAdapter()), window.sherlog?.backend && !settingsAdapter ? emptyBackendSettings() : initialSettings()))
   useSyncExternalStore(settingsModel.subscribe, settingsModel.snapshot)
   const designPreviewEnabled = import.meta.env.DEV && !window.sherlog?.backend
@@ -433,6 +435,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
       </nav>
       <JobStrip model={jobWatch} />
       <GlobalSearch modules={settingsModel.snapshot().draft.modules} availableResults={new Set((['results','anomaly','comparison','patch','heatmap'] as const).filter(section=>Boolean(({results:resultLinks.onResults,anomaly:resultLinks.onAnomaly,comparison:resultLinks.onComparison,patch:resultLinks.onPatch,heatmap:resultLinks.onHeatmap})[section])))} onNavigate={navigateFromSearch} />
+      <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label="영역 확대" aria-keyshortcuts="Control+Alt+Z" onClick={regionZoom.start}><ScanSearch aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>영역 확대 (Ctrl+Alt+Z)</TooltipContent></Tooltip>
       <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="selection-theme" aria-label={theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
         <span className="design-theme" aria-hidden="true" /><span className="selection-sun" aria-hidden="true">☼</span>
       </Button></TooltipTrigger><TooltipContent>{theme === 'light' ? '다크 테마로 전환' : '라이트 테마로 전환'}</TooltipContent></Tooltip><span className="design-header-line" aria-hidden="true" />
@@ -448,7 +451,7 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     <div data-analysis-page="home" hidden={page !== 'home'}><HomeScreen realHistory={realHistory} onRealOpen={openActualHistory} onRunOpen={openProposalRun} jobWatch={jobWatch} realJobPanel={realJob&&!realState?.job&&<aside className="backend-job-shortcut" aria-label="마지막 실제 작업"><strong>{realState?.job?jobStatus[realState.job.status]:realState?.submitting?'실제 작업 접수 중':'작업 확인 중'}</strong><span className="sr-only">{realState?.id||'아직 작업 ID 없음'}</span>{realState?.job&&<span>{realState.job.target_date.slice(4,6)}/{realState.job.target_date.slice(6)} · {realState.job.pm}</span>}<Button variant="outline" onClick={()=>{if(realJob.choice&&!realState?.id)setStep(4);else openActualStatus(realState?.id||'')}}>실제 작업 상태 열기</Button></aside>} realMode={source.source==='backend'} canStart={!admissionBlocked} entries={entries} drafts={draftSummaries} onOpenDraft={openDraft} onDeleteDraft={deleteDraft} onNew={newAnalysis} onOpen={openHistory} onSettings={() => setStep('settings')} {...resultLinks} currentId={progress?.key} /></div>
     <div data-analysis-page="settings" hidden={page !== 'settings'}><SettingsScreen resultLinks={resultLinks} model={settingsModel} onHome={() => setStep('home')} /></div>
     </div>
-    <AnalysisWizard connectionNoticeRef={setWizardConnectionTarget} intent={wizardIntent} pageKey={String(step)} closeRequest={closeRequest} open={wizardOpen} current={current} blocked={closeBlocked} canVisit={visitableSteps({ logs, logDraft, profileReady: Boolean(reading || actualReading), comparisonReady: Boolean(comparison || (actualReading && realJob?.choice)) })} onVisit={setStep} onStore={storeDraft} onDiscard={discardDraft}>
+    <AnalysisWizard onZoom={regionZoom.start} connectionNoticeRef={setWizardConnectionTarget} intent={wizardIntent} pageKey={String(step)} closeRequest={closeRequest} open={wizardOpen} current={current} blocked={closeBlocked} canVisit={visitableSteps({ logs, logDraft, profileReady: Boolean(reading || actualReading), comparisonReady: Boolean(comparison || (actualReading && realJob?.choice)) })} onVisit={setStep} onStore={storeDraft} onDiscard={discardDraft}>
     {draftNotice && <p className="wizard-draft-notice caption" role="status">{draftNotice}</p>}
     <WizardPage page="1" active={step === 1}><LogSelectionScreen key={draft} adapter={source} initialDraft={logDraft} onDraftChange={setLogDraft} onSettingsSaved={saved => { setDraftSettings(saved); setLogs(null); setReading(null); setActualReading(null); setComparison(null); setReview(null); setCreation(null); setReviewed(null); setCreatedBaseline(null); if (realJob?.choice && !realState?.id && !realJob.blocksNew()) setRealJob(null); void settingsModel.load() }} onCancel={() => setCloseRequest(value => value + 1)} onNext={value => { if (!logs || logKey(logs) !== logKey(value)) { setReading(null); setActualReading(null); setComparison(null); setReview(null); setCreation(null); setReviewed(null); setCreatedBaseline(null); if (realJob?.choice && !realState?.id && !realJob.blocksNew()) setRealJob(null) }; setLogs(value);setStep(2) }} /></WizardPage>
     {logs && <WizardPage page="2" active={step === 2}>{logs.dataSource==='backend' ? (window.sherlog?.backend ? <BackendProfileScreen key={`${draft}:${logKey(logs)}`} logs={logs} api={window.sherlog.backend} onBack={()=>setStep(1)} onSubmit={prepareActualJob} onBackground={storeDraft}/> : <p role="alert">백엔드 연결 필요</p>) : <ParsingProfileScreen key={`${draft}:${logKey(logs)}`} logs={logs} adapter={profileSource} onBack={() => setStep(1)} onNext={value => { if (!reading || readingKey(reading) !== readingKey(value)) { setComparison(null); setCreation(null); setCreatedBaseline(null) }; setReading(value); setStep(3) }} onReview={startReview} onResumeReview={review && completedReview !== review.id && logKey(review.logs) === logKey(logs) ? () => setStep('review') : undefined} reviewedProfile={reviewed?.logsKey === logKey(logs) ? reviewed.profile : undefined} />}</WizardPage>}
@@ -460,5 +463,6 @@ export default function App({ adapter, profileAdapter, baselineAdapter, reviewAd
     {realJob?.choice && (!realState?.id || admissionDone) && <WizardPage page="4" active={step === 4 && logs?.dataSource === 'backend'}><BackendJobScreen key={realJob.viewKey} model={realJob} preparation onEdit={setStep} onResults={showActualResult} onHome={finishAdmission} onBack={() => setStep(3)} /></WizardPage>}
     </AnalysisWizard>
     {source.source === 'backend' && <BackendConnectionNotice target={wizardOpen ? wizardConnectionTarget : pageConnectionTarget} onRecovered={() => { const state = settingsModel.snapshot(); if (!state.loaded && !state.loading) void settingsModel.load() }} />}
+    <RegionZoomControls zoom={regionZoom} />
   </TooltipProvider></NavigationMenuProvider>
 }

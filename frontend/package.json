@@ -30,6 +30,8 @@
     "test:startup": "node tests/startup-guidance-smoke.cjs",
     "test:home": "node tests/home-smoke.cjs",
     "test:navigation": "node tests/common-header-navigation-smoke.cjs",
+    "test:zoom": "node --experimental-strip-types --test tests/region-zoom.test.mjs && node tests/region-zoom-smoke.cjs",
+    "test:zoom:electron": "node tests/region-zoom-smoke.cjs --electron",
     "test:navigation:menu": "node tests/navigation-menu-smoke.cjs",
     "test:home:queue": "node tests/home-queue-smoke.cjs",
     "test:home:queue:api": "node tests/live-executor-smoke.cjs --queue-home",
