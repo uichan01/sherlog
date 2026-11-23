@@ -1,0 +1,11 @@
+.region-zoom-layer { position:fixed; inset:0; z-index:2147483000; pointer-events:none; font-family:var(--font-sans); }
+.region-zoom-selection { position:absolute; inset:0; pointer-events:auto; cursor:crosshair; touch-action:none; user-select:none; background:rgb(0 0 0 / .12); }
+.region-zoom-rectangle { position:absolute; border:2px solid var(--accent); background:color-mix(in srgb,var(--accent) 12%,transparent); box-shadow:0 0 0 1px var(--surface); pointer-events:none; }
+.region-zoom-toolbar { position:absolute; top:12px; right:20px; display:flex; align-items:center; gap:6px; max-width:calc(100vw - 40px); padding:8px; border:1px solid var(--line); border-radius:var(--radius-m); background:var(--surface); color:var(--fg); box-shadow:var(--shadow-pop); pointer-events:auto; }
+.region-zoom-toolbar > span { padding:0 8px; font-size:13px; }
+.region-zoom-toolbar output { min-width:48px; text-align:center; font-size:13px; font-variant-numeric:tabular-nums; }
+.region-zoom-toolbar svg { width:17px; height:17px; }
+.wizard-zoom-content { width:100%; min-width:0; }
+.dialog-zoom-viewport { min-width:0; min-height:0; overflow:auto; }
+.dialog-zoom-content { display:grid; gap:var(--space-3); width:100%; min-width:0; }
+.wizard-scrim,[data-slot="dialog-overlay"],[data-slot="dialog-content"] { zoom:calc(1 / var(--region-page-scale,1)); }

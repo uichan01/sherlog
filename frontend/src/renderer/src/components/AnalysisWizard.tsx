@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { XIcon } from 'lucide-react'
+import { ScanSearch, XIcon } from 'lucide-react'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
@@ -22,11 +22,12 @@ const focusable = 'button:not(:disabled), input:not(:disabled), select:not(:disa
 function nestedLayer() {
   return [...document.querySelectorAll<HTMLElement>('[data-slot="dialog-content"], [role="listbox"], [data-radix-popper-content-wrapper]')].some(node => node.getClientRects().length > 0 && !node.matches('[data-slot="tooltip-content"]') && !node.querySelector('[data-slot="tooltip-content"]'))
 }
-export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDiscard, blocked, children, closeRequest, pageKey, intent = 'new', connectionNoticeRef }: {
+export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDiscard, blocked, children, closeRequest, pageKey, intent = 'new', connectionNoticeRef, onZoom }: {
   open: boolean; current: number; canVisit: boolean[]; onVisit: (step: 1 | 2 | 3 | 4) => void
   onStore: () => void; onDiscard: () => void; blocked: boolean; children: ReactNode
   closeRequest: number; pageKey: string; intent?: 'new' | 'edit'
   connectionNoticeRef?: (node: HTMLDivElement | null) => void
+  onZoom?: () => void
 }) {
   const panel = useRef<HTMLElement>(null), title = useRef<HTMLHeadingElement>(null)
   const closeFocus = useRef<HTMLElement | null>(null)
@@ -68,11 +69,12 @@ export function AnalysisWizard({ open, current, canVisit, onVisit, onStore, onDi
       <section className={`analysis-wizard${current === 4 ? ' is-confirmation' : ''}`} ref={panel} role="dialog" aria-modal="true" aria-labelledby="wizard-title">
         <header className="wizard-header">
           <div><h2 id="wizard-title" ref={title} tabIndex={-1}>{editing ? '분석 설정 변경' : '새 분석'}</h2></div>
+          {onZoom && <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" className="wizard-zoom" aria-label="영역 확대" onClick={onZoom}><ScanSearch aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>영역 확대 (Ctrl+Alt+Z)</TooltipContent></Tooltip>}
           <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" className="wizard-close" disabled={blocked} aria-label="분석 창 닫기" onClick={() => close.current()}><XIcon aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>분석 창 닫기</TooltipContent></Tooltip>
         </header>
         <nav className="wizard-steps" aria-label={editing ? '분석 설정 변경 단계' : '새 분석 진행 단계'}>{labels.map((label, index) => <Button key={label} variant={current === index + 1 ? 'secondary' : 'ghost'} aria-current={current === index + 1 ? 'step' : undefined} disabled={blocked || !canVisit[index]} onClick={() => onVisit(index + 1 as 1 | 2 | 3 | 4)}><span>{index + 1}</span>{label}</Button>)}</nav>
         <div className="wizard-connection-slot" ref={connectionNoticeRef} />
-        <div className="wizard-body">{children}</div><div className="wizard-actions" ref={setFooter} />
+        <div className="wizard-body" data-region-zoom-viewport><div className="wizard-zoom-content" data-region-zoom-content>{children}</div></div><div className="wizard-actions" ref={setFooter} />
       </section>
     </div>
     <Dialog open={open && closing} onOpenChange={setClosing}><DialogContent className="wizard-close-confirmation" onCloseAutoFocus={event => {

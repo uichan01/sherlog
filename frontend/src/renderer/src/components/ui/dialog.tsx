@@ -67,7 +67,7 @@ function DialogContent({
         )}
         {...props}
       >
-        {children}
+        <div className="dialog-zoom-viewport" data-region-zoom-viewport><div className="dialog-zoom-content" data-region-zoom-content>{children}</div></div>
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
